@@ -29,7 +29,15 @@
  * wrapToolsForLoop — these factories only implement data access + confirm emit.
  */
 import { isKiImage } from '@gruenerator/shared/media-library/contentOrigin';
-import { buildChatThreadSlug } from '@gruenerator/shared/utils';
+import {
+  boardAssigneeUserIds,
+  boardStatusOptions,
+  buildChatThreadSlug,
+  getBoardDoneStatusId,
+  type BoardAssignee,
+  type BoardAssigneeChange,
+  type NewBoardCard,
+} from '@gruenerator/shared/utils';
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
@@ -40,13 +48,22 @@ import {
   type ForbiddableArtifact,
 } from '../../../agents/langgraph/ChatGraph/nodes/fastPathGuards.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
-import { BoardCardError, updateCard } from '../../../services/boards/boardCardWriteService.js';
+import { BoardCardError, updateBoardCard } from '../../../services/boards/boardLiveWrites.js';
 import {
+  FIELD_IDS,
+  resolveStatusId,
   listUserBoards,
   loadBoardState,
   resolveCardDisplay,
   type BoardState,
 } from '../../../services/boards/BoardService.js';
+import {
+  listActiveProjectMemberIds,
+  listAssignableMembers,
+  matchAssignee,
+} from '../../../services/boards/cardAssignees.js';
+import { recordAssignment } from '../../../services/boards/cardAssignmentNotifications.js';
+import { CANVAS_SUBTYPE } from '../../../services/canvas/canvasRepository.js';
 import {
   trashCollaborativeDocument,
   type QueryRunner,
@@ -58,7 +75,9 @@ import { STUDIO_ASSET_SHARE_DELETE_MESSAGE } from '../../../services/studioAsset
 import { getSubtitlerProjectService } from '../../../services/subtitler/ProjectService.js';
 import { getReelTranscript, reelUrl, searchReels } from '../../../services/subtitler/reelSearch.js';
 import { toUserFacingMessage } from '../../../utils/errors/index.js';
+import { isUuid } from '../../../utils/params.js';
 import { formatShortGermanDate } from '../../../utils/stringUtils.js';
+import { OFFICE_SUBTYPES } from '../../docs/constants.js';
 import {
   listUserDocuments,
   officeKindLabel,
@@ -74,8 +93,10 @@ import { hasWriteAccess } from '../confirmController.js';
 import {
   readArtifactContent,
   subtypeToReadKind,
+  ArtifactNotReadableError,
   type ArtifactReadKind,
 } from '../services/artifactReader.js';
+import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 import { extractTextContent } from '../services/messageHelpers.js';
 import {
@@ -332,6 +353,12 @@ DATUM: "geaendert" ist das Datum der letzten Änderung. Tragen mehrere Treffer d
       .object({
         action: z.enum(['search', 'recent']),
         query: z.string().optional().describe('Suchbegriff (Pflicht bei action="search")'),
+        scope: z
+          .enum(['project', 'all'])
+          .optional()
+          .describe(
+            'search: "project" = nur Inhalte des Projekts dieses Chats (Standard im Projekt-Chat), "all" = alle eigenen Inhalte samt Reels'
+          ),
         limit: z.number().int().min(1).max(30).default(15),
       })
       .superRefine((input, ctx) => {
@@ -344,17 +371,30 @@ DATUM: "geaendert" ist das Datum der letzten Änderung. Tragen mehrere Treffer d
           });
         }
       }),
-    execute: async ({ action, query, limit }) => {
+    execute: async ({ action, query, scope, limit }) => {
       const userId = requireUserId(state);
       if (!userId) return { error: NO_SESSION };
 
       if (action === 'search') {
         const q = (query ?? '').trim();
         if (!q) return { error: 'Für die Suche wird ein Suchbegriff benötigt.' };
+        // Im Projekt-Chat sucht „finde das Dokument" im Projekt. Reels lassen sich
+        // nicht in ein Projekt teilen; sie kommen nur mit `scope: 'all'`.
+        const groupId = scope === 'all' ? null : (state.project?.id ?? null);
         const [hits, reelHits] = await Promise.all([
-          searchOfficeContent(userId, q, { limit }),
-          searchReels(userId, q, Math.min(limit, 5)),
+          // Canvas dazu: Präsentationen aus dem Chat sind Canvas-Zeilen ohne
+          // `content`, sie treffen also nur über den Titel — ohne den Subtyp
+          // fand die Suche sie gar nicht, während "recent" sie zeigte.
+          searchOfficeContent(userId, q, {
+            limit,
+            groupId,
+            subtypes: [...OFFICE_SUBTYPES, CANVAS_SUBTYPE],
+          }),
+          groupId ? Promise.resolve([]) : searchReels(userId, q, Math.min(limit, 5)),
         ]);
+        const scopeNote = groupId
+          ? 'Nur Inhalte dieses Projekts durchsucht; scope="all" sucht in allen eigenen Inhalten samt Reels.'
+          : null;
         const results = [
           ...hits.map((h) => ({
             ...makeRow(
@@ -375,7 +415,9 @@ DATUM: "geaendert" ist das Datum der letzten Änderung. Tragen mehrere Treffer d
           return {
             ...leeresErgebnis({
               filter: `Suchbegriff „${q}“ in Docs, Präsentationen, Tabellen, Boards und Reels (hochgeladene Dateien und Notebooks sind ausgenommen — dafür 'documents' bzw. 'notebooks')`,
-              hinweis: 'Versuche ein kürzeres oder anderes Stichwort',
+              hinweis: scopeNote
+                ? `Versuche ein kürzeres oder anderes Stichwort. ${scopeNote}`
+                : 'Versuche ein kürzeres oder anderes Stichwort',
             }),
             results,
           };
@@ -383,6 +425,7 @@ DATUM: "geaendert" ist das Datum der letzten Änderung. Tragen mehrere Treffer d
         return {
           resultCount: results.length,
           results,
+          ...(scopeNote ? { note: scopeNote } : {}),
           ...(hits.length >= limit
             ? {
                 hinweis: `Es gibt eventuell mehr als die ${hits.length} gezeigten Treffer; grenze mit einem genaueren Suchbegriff ein.`,
@@ -435,7 +478,7 @@ export function makeSearchThreadsTool(ctx: PersonalToolCtx): Tool {
 
 NUTZE WENN nach früheren Gesprächen gefragt wird ("worüber haben wir letztens gesprochen", "such in diesem Projekt", "was hatten wir zu X besprochen").
 - Ohne query: listet die zuletzt aktiven Chats (für "worüber haben wir zuletzt gechattet").
-- scope="space": nur die Chats des aktuellen Space durchsuchen (Standard, wenn der Chat in einem Space liegt).
+- scope="space": nur die Chats des aktuellen Projekts durchsuchen (Standard, wenn der Chat in einem Projekt liegt).
 - scope="all": alle eigenen Chats durchsuchen.
 - action="read": den Verlauf EINES Threads lesen (threadId aus einem Suchergebnis) — seine Zusammenfassung oder die letzten 10 Nachrichten, höchstens 4.000 Zeichen.`,
     inputSchema: z.object({
@@ -513,7 +556,7 @@ NUTZE WENN nach früheren Gesprächen gefragt wird ("worüber haben wir letztens
         results,
         durchsucht:
           threadIds != null
-            ? 'nur die Chats dieses Space (scope="all" durchsucht alle eigenen Chats)'
+            ? 'nur die Chats dieses Projekts (scope="all" durchsucht alle eigenen Chats)'
             : 'alle eigenen Chats',
       };
     },
@@ -529,7 +572,7 @@ export function makeDocumentsTool(ctx: PersonalToolCtx): Tool {
   return tool({
     description: `Zugriff auf die EIGENEN Dokumente, Tabellen und Präsentationen (nicht Boards — dafür 'boards_tasks').
 
-NUTZE FÜR: eigene Dokumente auflisten (list), Titel, Art und Link eines Dokuments per id holen (get — den INHALT liest read_artifact), umbenennen (rename), löschen (delete), mit einer Gruppe teilen (share_to_group). Umbenennen wirkt sofort; Löschen und Teilen werden der Person zur Bestätigung angezeigt. Um das GERADE ERSTELLTE Dokument zu teilen, share_to_group nur mit groupName aufrufen (id weglassen).`,
+NUTZE FÜR: eigene Dokumente auflisten (list), Titel, Art und Link eines Dokuments per id holen (get — den INHALT liest read_artifact), umbenennen (rename), löschen (delete), mit einem Projekt teilen (share_to_group). Umbenennen wirkt sofort; Löschen und Teilen werden der Person zur Bestätigung angezeigt. Um das GERADE ERSTELLTE Dokument zu teilen, share_to_group nur mit groupName aufrufen (id weglassen).`,
     inputSchema: z.object({
       action: z.enum(['list', 'get', 'rename', 'delete', 'share_to_group']),
       id: z
@@ -539,8 +582,14 @@ NUTZE FÜR: eigene Dokumente auflisten (list), Titel, Art und Link eines Dokumen
           'Dokument-ID (get/rename/delete/share; bei share weglassen für das zuletzt erstellte Dokument)'
         ),
       title: z.string().optional().describe('Neuer Titel (nur bei action="rename")'),
-      groupName: z.string().optional().describe('Zielgruppe (nur bei action="share_to_group")'),
-      permission: z.enum(['viewer', 'editor']).default('viewer'),
+      groupName: z.string().optional().describe('Zielprojekt (nur bei action="share_to_group")'),
+      // Docs, Tabellen, Boards sind zum gemeinsamen Weiterschreiben da: im
+      // Projekt standardmäßig bearbeitbar, wie die Teilen-Absicht im Chat und
+      // „Neu im Projekt anlegen" (`createInGroup`). Nur lesen auf Wunsch.
+      permission: z
+        .enum(['viewer', 'editor'])
+        .default('editor')
+        .describe('editor = Mitglieder bearbeiten mit (Standard), viewer = nur lesen'),
       confirm: z
         .boolean()
         .default(false)
@@ -670,7 +719,7 @@ NUTZE FÜR: eigene Dokumente auflisten (list), Titel, Art und Link eines Dokumen
       // public non-member groups with an empty role — never fall back to those).
       const groups = await findGroups(userId, groupName.trim(), 5);
       const group = groups.find((g) => g.role);
-      if (!group) return { error: `Keine Gruppe „${groupName}" gefunden, der du angehörst.` };
+      if (!group) return { error: `Kein Projekt „${groupName}" gefunden, der du angehörst.` };
       const action_: PendingAction = {
         actionId: newActionId(),
         threadId,
@@ -689,12 +738,12 @@ NUTZE FÜR: eigene Dokumente auflisten (list), Titel, Art und Link eines Dokumen
       };
       await emitToolConfirmAction(sse, action_, [
         { key: 'Dokument', value: shareTarget.title },
-        { key: 'Gruppe', value: group.name },
+        { key: 'Projekt', value: group.name },
         { key: 'Berechtigung', value: permission === 'editor' ? 'Bearbeiten' : 'Nur lesen' },
       ]);
       const note = `Bestätigung zum Teilen von „${shareTarget.title}" mit „${group.name}" angefordert.`;
       groundNote(sourceRegistry, 'Teilen', note);
-      return { ok: true, note };
+      return awaitingConfirmation(note);
     },
   });
 }
@@ -718,6 +767,7 @@ const READ_KIND_NOUN: Record<ArtifactReadKind, string> = {
   presentation: 'Präsentation',
   pdf: 'PDF',
   canvas: 'Canvas',
+  file: 'Datei',
 };
 
 /**
@@ -765,7 +815,7 @@ export function makeReadArtifactTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;
   const unchosenForeign = unchosenForeignOf(ctx);
   return tool({
-    description: `Öffnet ein eigenes Artefakt und liest seinen INHALT — Folientexte, Tabellenzellen, Dokumenttext, Board-Karten oder den Text eines erzeugten PDFs.
+    description: `Öffnet ein eigenes Artefakt und liest seinen INHALT — Folientexte, Tabellenzellen, Dokumenttext, Board-Karten, den Text eines erzeugten PDFs oder einer hochgeladenen Datei (auch einer, die in ein Projekt der Person geteilt ist: kind="file").
 
 NUTZE FÜR: "was steht in der Präsentation?", "vergleiche das PDF mit den Folien", "prüfe, ob Folie 5 stimmt", "fasse mein Dokument zusammen". Ohne diesen Aufruf kennst du den Inhalt NICHT — rate ihn niemals.
 
@@ -774,7 +824,7 @@ NUTZE FÜR: "was steht in der Präsentation?", "vergleiche das PDF mit den Folie
 Lange Inhalte kommen in Teilen zu ${ARTIFACT_READ_CHARS.toLocaleString('de-DE')} Zeichen. Steht im Ergebnis "weiter", rufe erneut mit "ab" auf, wenn du den Rest brauchst.`,
     inputSchema: z.object({
       kind: z
-        .enum(['doc', 'board', 'sheet', 'presentation', 'pdf'])
+        .enum(['doc', 'board', 'sheet', 'presentation', 'pdf', 'canvas', 'file'])
         .describe('Art des Artefakts. Bei Unsicherheit: die Art aus dem Suchtreffer übernehmen.'),
       id: z
         .string()
@@ -847,6 +897,9 @@ Lange Inhalte kommen in Teilen zu ${ARTIFACT_READ_CHARS.toLocaleString('de-DE')}
       try {
         content = await readArtifactContent({ id: targetId, kind, userId });
       } catch (error) {
+        // Es gibt das Artefakt, sein Text liegt nur (noch) nicht vor — ein
+        // eigener Satz, kein „nicht gefunden oder leer".
+        if (error instanceof ArtifactNotReadableError) return { error: toUserFacingMessage(error) };
         // A doc/board/sheet id lands in `WHERE cd.id = $2::uuid`. When the model
         // invents one, Postgres answers 22P02 and the raw SQL message went back
         // as the tool's result — "invalid input syntax for type uuid" tells the
@@ -864,7 +917,14 @@ Lange Inhalte kommen in Teilen zu ${ARTIFACT_READ_CHARS.toLocaleString('de-DE')}
             error: `„${targetId}" ist keine gültige id. Nimm die vollständige id aus einem Treffer von 'find_content' oder 'documents' (action="list") — oder lass "id" ganz weg, wenn du das ${noun} aus DIESEM Gespräch meinst.`,
           };
         }
-        return { error: toUserFacingMessage(error, `${noun} konnte nicht gelesen werden.`) };
+        // Ein Ausfall ist nie „leer": sonst antwortet das Modell ohne das Artefakt
+        // so, als stünde nichts darin (dieselbe Regel wie `notebook_quellen`).
+        return {
+          error: toUserFacingMessage(
+            error,
+            `${noun} ließ sich gerade nicht lesen — das heißt nicht, dass es leer ist. Sag das der Person, statt den Inhalt zu raten.`
+          ),
+        };
       }
       if (!content?.trim()) {
         return {
@@ -915,12 +975,162 @@ function collectCards(board: BoardState) {
   });
 }
 
+type AssigneeResolution =
+  | { ok: true; assignee: BoardAssignee }
+  | { ok: false; kind: 'ambiguous' | 'none'; result: Record<string, unknown> };
+
+/**
+ * Aus dem genannten Namen (oder einer Profil-Id) wird eine Person, die das Board
+ * sehen darf. Im Projekt-Chat gehen bei Namensgleichheit die Projektmitglieder
+ * vor; bleiben mehrere, entscheidet die Person — nie ein still gespeicherter Name,
+ * den Tagesbriefing und Benachrichtigung nicht zuordnen können.
+ */
+/** „mache ich selbst": das Modell kennt den eigenen Namen der Person nicht. */
+const SELF_ASSIGNEE = /^(ich|mich|mir|ich selbst|selbst|selber|me|myself)$/i;
+
+async function resolveCardAssignee(
+  boardId: string,
+  query: string,
+  projectId: string | null,
+  selfId: string | null
+): Promise<AssigneeResolution> {
+  const [members, projectMembers] = await Promise.all([
+    listAssignableMembers(boardId),
+    projectId ? listActiveProjectMemberIds(projectId) : Promise.resolve(null),
+  ]);
+  const wanted = selfId && SELF_ASSIGNEE.test(query.trim()) ? selfId : query;
+  const match = matchAssignee(wanted, members, projectMembers);
+  if (match.kind === 'one') return { ok: true, assignee: match.assignee };
+  if (match.kind === 'ambiguous') {
+    return {
+      ok: false,
+      kind: 'ambiguous',
+      result: {
+        error: `„${query.trim()}" passt auf mehrere Personen.`,
+        candidates: match.candidates.map((c) => ({ id: c.id, name: c.name })),
+        hinweis:
+          'Frag mit ask_human nach, wer gemeint ist, und ruf die Aktion dann mit der Profil-Id als assignee erneut auf.',
+      },
+    };
+  }
+  const names = members
+    .map((m) => (m.display_name || m.first_name || '').trim())
+    .filter(Boolean)
+    .slice(0, 10);
+  return {
+    ok: false,
+    kind: 'none',
+    result: {
+      error: `„${query.trim()}" kann auf diesem Board nicht zuständig sein: zuständig sein kann nur, wer das Board sieht.`,
+      ...(names.length ? { zuweisbar: names } : {}),
+    },
+  };
+}
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+const cardDraftSchema = z.object({
+  title: z.string().describe('Kartentitel'),
+  description: z.string().optional(),
+  status: z.string().optional().describe('Spalte per Name oder ID'),
+  assignee: z
+    .string()
+    .optional()
+    .describe(
+      'Name oder Profil-Id der zuständigen Person, „ich" für die Person selbst — nie zusätzlich in die Beschreibung'
+    ),
+  dueDate: z.string().optional().describe('Fälligkeit als YYYY-MM-DD'),
+});
+type CardDraft = z.infer<typeof cardDraftSchema>;
+
+/**
+ * Eine Karte für den Vorschlag: Spalte und Person aufgelöst, Termin geprüft.
+ * Eine Person, die das Board nicht sieht, kippt die Karte nicht: sie wird ohne
+ * Zuständige vorgeschlagen, und der Hinweis sagt dem Modell warum. Bis 12/2026
+ * brach `add_card` dort ab, und das Modell schrieb „Zuständig: Maria." in die
+ * Beschreibung, wo weder Tagesbriefing noch Benachrichtigung es finden.
+ * Mehrdeutige Namen bleiben eine Rückfrage — raten wäre schlimmer.
+ */
+async function prepareCardRow(
+  board: BoardState,
+  draft: CardDraft,
+  projectId: string | null,
+  selfId: string | null
+): Promise<{ row: NewBoardCard; hinweis: string | null } | { error: Record<string, unknown> }> {
+  const title = draft.title.trim();
+  if (!title) return { error: { error: 'Jede Karte braucht einen Titel.' } };
+  // Die Karten-Id steht schon im Vorschlag: die Bestätigung ordnet Verlauf und
+  // Benachrichtigung der richtigen Karte zu, und ein wiederholtes Bestätigen nach
+  // einem späten Fehler schreibt dieselbe Karte nicht ein zweites Mal.
+  const row: NewBoardCard = {
+    id: `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    title,
+  };
+  if (draft.status) {
+    const statusId = resolveStatusId(board.fields, draft.status);
+    if (!statusId) {
+      const columns = boardStatusOptions(board.fields).map((o) => o.name);
+      return {
+        error: {
+          error: `Spalte „${draft.status}" gibt es auf „${board.title}" nicht.`,
+          ...(columns.length ? { spalten: columns } : {}),
+        },
+      };
+    }
+    row.status = statusId;
+  }
+  if (draft.description?.trim()) row.description = draft.description.trim();
+  if (draft.dueDate?.trim()) {
+    const due = draft.dueDate.trim();
+    if (!ISO_DAY.test(due) || Number.isNaN(Date.parse(due))) {
+      return {
+        error: { error: `Termin „${due}" bei „${title}" ist kein Datum im Format YYYY-MM-DD.` },
+      };
+    }
+    row.dueDate = due;
+  }
+  let hinweis: string | null = null;
+  if (draft.assignee?.trim()) {
+    const resolved = await resolveCardAssignee(board.id, draft.assignee, projectId, selfId);
+    if (resolved.ok) {
+      row.assignee = resolved.assignee;
+    } else if (resolved.kind === 'ambiguous') {
+      return { error: { ...resolved.result, karte: title } };
+    } else {
+      const zuweisbar = (resolved.result.zuweisbar as string[] | undefined) ?? [];
+      hinweis = `„${title}": ${String(resolved.result.error)} Die Karte wird ohne Zuständige vorgeschlagen. Schreib den Namen NICHT in die Beschreibung; sag der Person, dass ${draft.assignee.trim()} das Board erst sehen muss (teilen), damit du sie zuweisen kannst.${zuweisbar.length ? ` Zuweisbar: ${zuweisbar.join(', ')}.` : ''}`;
+    }
+  }
+  return { row, hinweis };
+}
+
+/** Zuständige und Termine für die Bestätigungskarte — die Person sieht, was gesetzt wird. */
+function cardPreviewFacts(rows: NewBoardCard[]): Array<{ key: string; value: string }> {
+  const people = rows
+    .map((r) => (r.assignee && typeof r.assignee === 'object' ? r.assignee.name : null))
+    .filter((n): n is string => typeof n === 'string' && n !== '');
+  const dates = rows.map((r) => r.dueDate).filter((d): d is string => typeof d === 'string');
+  return [
+    ...(people.length ? [{ key: 'Zuständig', value: [...new Set(people)].join(', ') }] : []),
+    ...(dates.length
+      ? [{ key: 'Termin', value: [...new Set(dates)].map(formatDay).join(', ') }]
+      : []),
+  ];
+}
+
+function formatDay(iso: string): string {
+  const [y, m, d] = iso.split('-');
+  return `${d}.${m}.${y}`;
+}
+
 export function makeBoardsTasksTool(ctx: PersonalToolCtx): Tool {
   const { state, sse, threadId, sourceRegistry } = ctx;
   return tool({
     description: `Zugriff auf die EIGENEN Boards (Kanban) und deren Karten/Aufgaben.
 
-NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards), offene/eigene Aufgaben boardübergreifend (my_tasks), eine Karte hinzufügen (add_card, wird bestätigt), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign). boardId/cardId stammen aus einer vorherigen Liste.`,
+NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards), offene Aufgaben boardübergreifend (my_tasks: standardmäßig die der Person zugewiesenen und nicht erledigten; mine=false zeigt alle mit Datum oder Zuständigen, includeDone=true auch erledigte), Karten hinzufügen (add_card, wird bestätigt; mehrere auf einmal über cards in EINEM Aufruf), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign). boardId/cardId stammen aus einer vorherigen Liste. Im Projekt-Chat zeigen list_boards und my_tasks nur die Boards dieses Projekts; scope="all" sucht in allen.
+
+FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (YYYY-MM-DD), die Spalte in status — nie als „Zuständig: …" oder „bis …" in die Beschreibung. Zuständig sein kann nur, wer das Board sieht.`,
     inputSchema: z.object({
       action: z.enum([
         'list_boards',
@@ -940,20 +1150,61 @@ NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards
         .string()
         .optional()
         .describe('Ziel-Spalte/Status per Name oder ID (add_card/move_card)'),
-      assignee: z.string().optional().describe('Name der zuständigen Person (assign/add_card)'),
+      assignee: z
+        .string()
+        .optional()
+        .describe(
+          'Name oder Profil-Id der zuständigen Person, „ich" für die Person selbst (assign/add_card)'
+        ),
+      assigneeMode: z
+        .enum(['add', 'replace', 'remove'])
+        .default('add')
+        .describe(
+          'assign: "add" fügt die Person hinzu (Standard), "replace" ersetzt alle Zuständigen (ohne assignee: leeren), "remove" nimmt sie heraus'
+        ),
       dueDate: z
         .string()
         .optional()
         .describe('Fälligkeitsdatum ISO (YYYY-MM-DD), leer zum Entfernen'),
+      cards: z
+        .array(cardDraftSchema)
+        .max(50)
+        .optional()
+        .describe(
+          'add_card: mehrere Karten auf einmal (z. B. alle Aufgaben aus einem Protokoll) — EIN Aufruf, EINE Bestätigung; statt title/description/status/assignee/dueDate'
+        ),
+      scope: z
+        .enum(['project', 'all'])
+        .optional()
+        .describe(
+          'list_boards/my_tasks: "project" = nur die Boards des Projekts dieses Chats (Standard im Projekt-Chat), "all" = alle Boards der Person'
+        ),
+      mine: z
+        .boolean()
+        .default(true)
+        .describe('my_tasks: nur Karten, die der Person zugewiesen sind (Standard)'),
+      includeDone: z
+        .boolean()
+        .default(false)
+        .describe('my_tasks: auch Karten in der Erledigt-Spalte'),
       limit: z.number().int().min(1).max(30).default(15),
     }),
     execute: async (args) => {
       const userId = requireUserId(state);
       if (!userId) return { error: NO_SESSION };
       const { action, boardId, cardId } = args;
+      if (boardId && !isUuid(boardId)) {
+        // Live 10.12.2026: das Modell gab den Board-Titel als Id und lief in einen DB-Fehler.
+        return { error: `„${boardId}" ist keine boardId. Hol die Id zuerst mit list_boards.` };
+      }
+      // Im Projekt-Chat meint „meine Boards" die des Projekts; `scope: 'all'` öffnet alle.
+      const scopeGroupId = args.scope === 'all' ? null : (state.project?.id ?? null);
+      const scopeNote = scopeGroupId
+        ? 'Nur Boards dieses Projekts; scope="all" zeigt alle Boards der Person.'
+        : null;
 
       if (action === 'list_boards') {
-        const boards = await listUserBoards(userId, args.limit);
+        const boards = await listUserBoards(userId, args.limit, scopeGroupId);
         const results = boards.map((b) => ({
           ...makeRow(b.title, `/boards/${b.id}`, 'Board', officeSnippet('boards', b.content)),
           id: b.id,
@@ -961,7 +1212,7 @@ NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards
           ...changedAt(b.updated_at),
         }));
         groundRows(sourceRegistry, results);
-        return { resultCount: results.length, results };
+        return { resultCount: results.length, results, ...(scopeNote ? { note: scopeNote } : {}) };
       }
 
       if (action === 'get_cards') {
@@ -992,21 +1243,29 @@ NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards
       }
 
       if (action === 'my_tasks') {
-        // Scan the caller's boards and collect actionable cards — those carrying a
-        // due date or an assignee. Each card includes its `status` so the model
-        // can tell done from open. Capped at MAX_BOARDS (logged in the note).
+        // Standard wie das Tagesbriefing (`openCardsAssignedTo`): der Person
+        // zugewiesen (Profil-Id) und nicht erledigt. `mine: false` liest breiter
+        // — alles mit Datum oder Zuständigen —, für Team-Fragen im Projekt.
+        // Capped at MAX_BOARDS (logged in the note).
         const MAX_BOARDS = 12;
-        const boards = await listUserBoards(userId, MAX_BOARDS);
+        const mine = args.mine !== false;
+        const includeDone = args.includeDone === true;
+        const boards = await listUserBoards(userId, MAX_BOARDS, scopeGroupId);
         const tasks: Array<Record<string, unknown>> = [];
         for (const b of boards) {
           const board = await loadBoardState(b.id, userId);
           if (!board || board.boardType === 'whiteboard') continue;
+          const doneId = getBoardDoneStatusId(board.fields);
           const cards = collectCards(board);
-          for (const c of cards) {
-            if (c.dueDate || c.assignees.length) {
-              tasks.push({ ...c, board: board.title, boardId: b.id });
-            }
-          }
+          cards.forEach((c, i) => {
+            const cells = board.rows[i]?.cells ?? {};
+            const done = doneId !== null && cells[FIELD_IDS.STATUS] === doneId;
+            if (done && !includeDone) return;
+            const relevant = mine
+              ? boardAssigneeUserIds(cells[FIELD_IDS.ASSIGNEE]).includes(userId)
+              : Boolean(c.dueDate || c.assignees.length);
+            if (relevant) tasks.push({ ...c, done, board: board.title, boardId: b.id });
+          });
         }
         ground(
           sourceRegistry,
@@ -1020,46 +1279,89 @@ NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards
           groundNote(
             sourceRegistry,
             'Aufgaben',
-            'Keine anstehenden Aufgaben mit Fälligkeit oder Zuweisung auf den Boards gefunden.'
+            mine
+              ? 'Keine offenen Aufgaben gefunden, die der Person zugewiesen sind.'
+              : 'Keine anstehenden Aufgaben mit Fälligkeit oder Zuweisung auf den Boards gefunden.'
           );
         }
-        const note =
+        const notes = [
           boards.length >= MAX_BOARDS
-            ? `Hinweis: nur die ${MAX_BOARDS} zuletzt bearbeiteten Boards durchsucht.`
-            : undefined;
-        return { taskCount: tasks.length, tasks, ...(note ? { note } : {}) };
+            ? `Nur die ${MAX_BOARDS} zuletzt bearbeiteten Boards durchsucht.`
+            : null,
+          scopeNote,
+          mine && tasks.length === 0
+            ? 'mine=false zeigt alle Karten mit Datum oder Zuständigen, auch anderer Personen.'
+            : null,
+        ].filter(Boolean);
+        return {
+          taskCount: tasks.length,
+          tasks,
+          ...(notes.length ? { note: notes.join(' ') } : {}),
+        };
       }
 
       if (action === 'add_card') {
         const forbidden = refuseForbiddenAction(state, 'board');
         if (forbidden) return forbidden;
-        if (!boardId || !args.title?.trim())
-          return { error: 'add_card braucht boardId und title.' };
+        const drafts: CardDraft[] = args.cards?.length
+          ? args.cards
+          : args.title?.trim()
+            ? [
+                {
+                  title: args.title,
+                  description: args.description,
+                  status: args.status,
+                  assignee: args.assignee,
+                  dueDate: args.dueDate,
+                },
+              ]
+            : [];
+        if (!boardId || drafts.length === 0)
+          return { error: 'add_card braucht boardId und title (oder cards).' };
         if (!threadId) return { error: 'Hinzufügen ist in diesem Kontext nicht möglich.' };
         const board = await loadBoardState(boardId, userId);
         if (!board) return { error: 'Board nicht gefunden oder kein Zugriff.' };
-        const row: Record<string, unknown> = { title: args.title.trim() };
-        if (args.status) row.status = args.status;
-        if (args.description) row.description = args.description;
-        if (args.dueDate) row.dueDate = args.dueDate;
-        if (args.assignee) row.assignee = args.assignee;
+
+        const rows: NewBoardCard[] = [];
+        const hinweise: string[] = [];
+        for (const draft of drafts) {
+          const prepared = await prepareCardRow(
+            board,
+            draft,
+            state.project?.id ?? null,
+            requireUserId(state)
+          );
+          if ('error' in prepared) return prepared.error;
+          rows.push(prepared.row);
+          if (prepared.hinweis) hinweise.push(prepared.hinweis);
+        }
+
+        const titles = rows.map((r) => r.title);
+        const single = rows.length === 1;
         const pending: PendingAction = {
           actionId: newActionId(),
           threadId,
           userId,
-          title: 'Karte hinzufügen',
-          preview: `„${args.title.trim()}" → ${board.title}`,
+          title: single ? 'Karte hinzufügen' : `${rows.length} Karten hinzufügen`,
+          preview: single
+            ? `„${titles[0]}" → ${board.title}`
+            : `${rows.length} Karten → ${board.title}`,
           createdAt: Date.now(),
           type: 'modify_board',
-          payload: { boardId, rows: [row], responseText: '' },
+          payload: { boardId, rows, responseText: '' },
         };
         await emitToolConfirmAction(sse, pending, [
           { key: 'Board', value: board.title },
-          { key: 'Aufgabe', value: args.title.trim() },
+          single
+            ? { key: 'Aufgabe', value: titles[0] }
+            : { key: `${rows.length} Aufgaben`, value: titles.join(' · ') },
+          ...cardPreviewFacts(rows),
         ]);
-        const note = `Bestätigung zum Hinzufügen von „${args.title.trim()}" zu „${board.title}" angefordert.`;
+        const note = single
+          ? `Bestätigung zum Hinzufügen von „${titles[0]}" zu „${board.title}" angefordert.`
+          : `Bestätigung zum Hinzufügen von ${rows.length} Karten zu „${board.title}" angefordert (eine Karte zum Bestätigen).`;
         groundNote(sourceRegistry, 'Karte hinzufügen', note);
-        return { ok: true, note };
+        return awaitingConfirmation(note, hinweise.length ? { hinweise } : {});
       }
 
       // Direct card edits (edit_card/move_card/set_due/assign) — need write access.
@@ -1070,6 +1372,35 @@ NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards
       if (!boardId || !cardId) return { error: `${action} braucht boardId und cardId.` };
       if (!(await hasWriteAccess(boardId, userId))) {
         return { error: 'Keine Berechtigung, dieses Board zu bearbeiten.' };
+      }
+      let assigneeChange: BoardAssigneeChange | null = null;
+      if (action === 'assign') {
+        const who = args.assignee?.trim() ?? '';
+        const mode = args.assigneeMode;
+        if (!who) {
+          if (mode !== 'replace') {
+            return {
+              error:
+                'assign braucht assignee (Name oder Profil-Id); alle Zuständigen entfernt assigneeMode="replace" ohne assignee.',
+            };
+          }
+          assigneeChange = { mode: 'replace', person: null };
+        } else {
+          const resolved = await resolveCardAssignee(
+            boardId,
+            who,
+            state.project?.id ?? null,
+            requireUserId(state)
+          );
+          if (resolved.ok) {
+            assigneeChange = { mode, person: resolved.assignee };
+          } else if (mode === 'remove' && resolved.kind === 'none') {
+            // Ein Alt-Eintrag ohne Id (nackter Name) lässt sich nur über den Namen entfernen.
+            assigneeChange = { mode, person: { id: '', name: who, avatarRobotId: 1 } };
+          } else {
+            return resolved.result;
+          }
+        }
       }
       try {
         const changes =
@@ -1082,9 +1413,21 @@ NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards
               ? { status: args.status ?? '' }
               : action === 'set_due'
                 ? { dueDate: args.dueDate ?? null }
-                : { assignee: args.assignee ?? '' };
-        const result = await updateCard(boardId, cardId, changes);
+                : assigneeChange
+                  ? { assignees: assigneeChange }
+                  : {};
+        const result = await updateBoardCard(boardId, cardId, changes);
         if (result.applied.length === 0) return { ok: true, note: 'Keine Änderung nötig.' };
+        if (result.applied.includes('Zuständig')) {
+          await recordAssignment({
+            boardId,
+            cardId,
+            userId,
+            names: result.assigneeNames,
+            addedAssigneeIds: result.addedAssigneeIds,
+            cardTitle: result.cardTitle,
+          });
+        }
         const note = `Karte aktualisiert (${result.applied.join(', ')}).`;
         groundNote(sourceRegistry, 'Karte bearbeitet', note);
         return { ok: true, note };

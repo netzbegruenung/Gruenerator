@@ -19,8 +19,13 @@ import { forbidsNewResearch } from '../../../../agents/langgraph/ChatGraph/nodes
 import { promptCacheKeyForThread } from '../../../../services/ai/promptCacheKey.js';
 import { buildGlossaryVocabularyNote } from '../../../../services/chat/productGlossary.js';
 import { createLogger } from '../../../../utils/logger.js';
-import { type McpCatalog } from '../../agents/mcpCatalog.js';
-import { boundSystemNotebook, notebookForPrompt } from '../../agents/notebookSourceTools.js';
+import { type McpCatalog, withoutHiddenMcpTools } from '../../agents/mcpCatalog.js';
+import { canReadNamedPages } from '../../agents/namedPages.js';
+import {
+  boundSystemNotebook,
+  boundUserNotebook,
+  notebookForPrompt,
+} from '../../agents/notebookSourceTools.js';
 import { renderRecipeCatalog } from '../../agents/recipeCatalog.js';
 import { imageDeliveryNote } from '../../agents/searchImageHarvest.js';
 import { offerNote } from '../artifactOffer.js';
@@ -48,6 +53,7 @@ import {
   assembleToolCatalog,
   buildToolReplay,
   createLoopGuards,
+  attachmentNamesOf,
   rehydrateCarriedSources,
   seedTurnMaterial,
   wrapAssembledTools,
@@ -57,15 +63,17 @@ import { LOOP_CLIENT_TOOLS } from './clientToolRegistry.js';
 import { editedArtifactKinds, guardedArtifactKinds } from './editedArtifacts.js';
 import { createTurnClocks, resolveBudget } from './loopBudget.js';
 import { runAgenticLoop, TurnSuspendedError, type AnswerReplacement } from './loopEngine.js';
-import { createEnsureOwedTools, runOrderedArtifact } from './loopGuarantees.js';
+import { createEnsureOwedTools } from './loopGuarantees.js';
 import { MAX_SOURCES } from './loopGuards.js';
 import { resolveLoopLanes } from './loopLanes.js';
 import { createAnswerEmitter } from './loopSse.js';
 import { buildToolObservationReplay, spliceToolReplay } from './mcpReplay.js';
+import { ingestNamedPages } from './namedPageDocuments.js';
 import { buildUncoveredTermNote } from './questionTermCoverage.js';
 import { type RecipeRegistry } from './recipeRegistry.js';
 import { createRerankDegradedHook } from './rerankWarning.js';
-import { isPureArtifactOrder, rewritesSuppliedText } from './routing.js';
+import { rewritesSuppliedText } from './routing.js';
+import { createSecondArtifactGate } from './secondArtifact.js';
 import { createSourceRegistry } from './sourceRegistry.js';
 import {
   buildConnectorNotes,
@@ -198,9 +206,6 @@ export async function streamAgenticResponse(
     /** Suchfamilie auf die Picker-Auswahl eines gebundenen Agenten beschränken
      *  (siehe `buildChatToolCatalog.searchToolKeys`). */
     searchToolKeys?: readonly string[];
-    /** Nur diese Werkzeuge montieren (Präzisionsmodus der Notebook-Seite).
-     *  Fehlt ⇒ Katalog unverändert. */
-    toolAllowlist?: readonly string[];
     /** Fortsetzung nach einer Freigabe: `scopeKey` → wie oft er das Gate noch
      *  passieren darf. Genau die Einmal-Freigaben dieser Entscheidung. */
     grantedOnce?: ReadonlyMap<string, number>;
@@ -230,7 +235,6 @@ export async function streamAgenticResponse(
     toolHistory,
     disableMcp,
     searchToolKeys,
-    toolAllowlist,
     grantedOnce,
     resumeApproval,
   } = params;
@@ -249,6 +253,12 @@ export async function streamAgenticResponse(
   let resolution: Awaited<ReturnType<typeof resolveModel>> | null = null;
   let mcpCatalog: McpCatalog | null = null;
   let toolReplayMessages: ModelMessage[] = [];
+  // Die Schritte DIESES Zugs vor der Pause (Freigabe-Fortsetzung). Sie liefen
+  // nach der letzten Nutzernachricht und stehen deshalb dahinter, nicht wie
+  // die Beobachtungen früherer Turns davor (`spliceToolReplay`). Davor gesetzt
+  // las das Modell live (19.11.2026) zuletzt wieder den Auftrag „Mach ein
+  // Doodle …" und plante nach „Ablehnen" das Anlegen von vorn.
+  let resumeReplayMessages: ModelMessage[] = [];
   let synthName = '';
   // Außerhalb des try, damit die Attribution nach dem Loop noch erreichbar ist
   // — auch wenn der Loop selbst abgebrochen wurde (das Rezept war dann
@@ -298,11 +308,24 @@ export async function streamAgenticResponse(
           demotedFromProse: finalState.loopDemotedFromProse,
         }),
         agentId: agentConfig.identifier,
+        recipeMention: finalState.activeSkillMention ?? null,
         ...(finalState.complexity != null && { complexity: finalState.complexity }),
         ...(finalState.taskShape != null && { taskShape: finalState.taskShape }),
         materialChars: carriedMaterialChars,
       }
     );
+
+    // Benannte Webseiten VOR der Montage: eine lange wird hier ein Dokument des
+    // Threads, und `dokumente_lesen` legt seine Quellenliste beim Montieren
+    // fest (#6103). Dieselbe Freigabe wie `scrape_url`. Eine Fortsetzung nach
+    // einer Freigabe hat die Seite schon — ein zweiter Durchlauf legte sie doppelt an.
+    if (!resumeApproval) {
+      await ingestNamedPages({
+        state: finalState,
+        threadId: threadId ?? null,
+        allowed: canReadNamedPages(agentConfig, finalState),
+      });
+    }
 
     const assembled = await deps.assembleToolCatalog({
       state: finalState,
@@ -311,7 +334,6 @@ export async function streamAgenticResponse(
       ...(req && { req }),
       ...(disableMcp ? { disableMcp } : {}),
       ...(searchToolKeys?.length ? { searchToolKeys } : {}),
-      ...(toolAllowlist ? { toolAllowlist } : {}),
       threadId: threadId ?? null,
       toolHistory: toolHistory ?? null,
       ...(params.resumeApproval && { resumedSteps: params.resumeApproval.priorSteps }),
@@ -346,6 +368,7 @@ export async function streamAgenticResponse(
         sourceRegistry,
         toolHistory: toolHistory ?? null,
         skipTables: 'tabelle_auswerten' in tools,
+        attachmentNames: attachmentNamesOf(finalState),
         onInfo: (m) => log.info(m),
         onError: (m) => log.warn(m),
       });
@@ -394,6 +417,9 @@ export async function streamAgenticResponse(
       },
       serverNameFor: (name) => toolLabels.get(name)?.serverName,
       ...(grantedOnce ? { grantedOnce } : {}),
+      ...(resumeApproval?.denied.length
+        ? { deniedOnce: new Set(resumeApproval.denied.map((d) => d.call.scopeKey)) }
+        : {}),
     });
     askGate = createAskHumanGate();
     clientToolGate = createClientToolGate(async (call) => {
@@ -448,9 +474,14 @@ export async function streamAgenticResponse(
         }
       }
       for (const { call, reason } of resumeApproval.denied) {
+        // Der Zusatz ist nötig: mit bloßem „Vom Nutzer abgelehnt." schrieb das
+        // Modell live (19.11.2026, nuudel) „Ich lege jetzt … an" weiter, samt
+        // neu erfundener Termine. Das Präfix bleibt, `respondNode` zitiert es.
+        const afterDenial =
+          ' Der Aufruf wurde NICHT ausgeführt, es ist nichts passiert. Behaupte nichts anderes und frag kurz, was anders sein soll.';
         const error = reason?.trim()
-          ? `Vom Nutzer abgelehnt: ${reason.trim()}`
-          : 'Vom Nutzer abgelehnt.';
+          ? `Vom Nutzer abgelehnt (Begründung: ${reason.trim()}).${afterDenial}`
+          : `Vom Nutzer abgelehnt.${afterDenial}`;
         steps.push({
           toolCallId: call.toolCallId,
           toolName: call.toolName,
@@ -482,13 +513,10 @@ export async function streamAgenticResponse(
           `[Freigabe] ${resumeApproval.heldClientTool.toolName} nicht wieder eingesetzt — ein anderer Browser-Aufruf hält schon`
         );
       }
-      toolReplayMessages = [
-        ...toolReplayMessages,
-        ...buildToolObservationReplay(steps, new Set(Object.keys(wrapped)), {
-          sameTurn: true,
-          resultBudgetFor: (name) => toolResultBudget(name, toolLabels),
-        }),
-      ];
+      resumeReplayMessages = buildToolObservationReplay(steps, new Set(Object.keys(wrapped)), {
+        sameTurn: true,
+        resultBudgetFor: (name) => toolResultBudget(name, toolLabels),
+      });
     }
 
     // WS-5: "was kann @sally" must be grounded in the server's REAL tools, not
@@ -526,9 +554,13 @@ export async function streamAgenticResponse(
     // that editing is off).
     const preLoopEditNotes = buildPreLoopEditNotes(finalState);
     // Das gewählte Notebook, sonst das, mit dem der Thread zuletzt gearbeitet
-    // hat, sonst das, an das der Agent gebunden ist.
+    // hat, sonst das, an das der Agent gebunden ist — System-Notebook vor
+    // eigenem, dieselbe Reihenfolge wie `notebook_quellen` ohne notebookId.
     const promptNotebook = notebookForPrompt(
-      finalState.notebookIds?.[0] ?? finalState.threadNotebookId ?? boundSystemNotebook(finalState),
+      finalState.notebookIds?.[0] ??
+        finalState.threadNotebookId ??
+        boundSystemNotebook(finalState) ??
+        boundUserNotebook(finalState),
       finalState.userLocale ?? null
     );
     // The product vocabulary — term names only, so the model recognises a
@@ -541,7 +573,7 @@ export async function streamAgenticResponse(
         : '';
     const pinnedNote = buildPinnedToolNote(finalState.mentionPinnedTool ?? null, wrapped);
     const toolSystem = withInstructionHierarchy(
-      `${systemMessage}\n\n${buildToolUsageBlock(budget.maxSteps, researchBanned, Object.keys(wrapped), sourceRegistry.carriedSize > 0, promptNotebook)}${(finalState.notebookIds?.length ?? 0) > 0 ? NOTEBOOK_BARE_TOPIC_NOTE : ''}${pinnedNote}${mcpNote}${systemNote}${connectorCatalogNote}${carriedNote}${preLoopEditNotes}${glossaryNote}${renderRecipeCatalog(recipeCatalog, { remaining: recipeRegistry.remaining, pinnedTitle: recipeRegistry.pinnedTitle })}`
+      `${systemMessage}\n\n${buildToolUsageBlock(budget.maxSteps, researchBanned, Object.keys(wrapped), sourceRegistry.carriedSize > 0, promptNotebook, !!agentConfig.inlineSourceLinks)}${(finalState.notebookIds?.length ?? 0) > 0 ? NOTEBOOK_BARE_TOPIC_NOTE : ''}${pinnedNote}${mcpNote}${systemNote}${connectorCatalogNote}${carriedNote}${preLoopEditNotes}${glossaryNote}${renderRecipeCatalog(recipeCatalog, { remaining: recipeRegistry.remaining, pinnedTitle: recipeRegistry.pinnedTitle, projectRecipeIds: finalState.projectRecipeIds ?? [] })}`
     );
     const { abortSignal, toolBudgetDeadline } = createTurnClocks(
       budget,
@@ -580,13 +612,6 @@ export async function streamAgenticResponse(
       onWarn: (m: string) => log.warn(m),
     };
     const ensureOwedTools = createEnsureOwedTools(guaranteeContext);
-    // A pure order builds its artefact before the stream; the model only writes.
-    const orderedArtifactReplay = isPureArtifactOrder(
-      finalState.compoundGenerationKind,
-      lastUserText
-    )
-      ? await runOrderedArtifact(guaranteeContext)
-      : [];
 
     const lanes = resolveLoopLanes({
       resolution,
@@ -607,6 +632,10 @@ export async function streamAgenticResponse(
           }
         : null;
 
+    const secondArtifact = createSecondArtifactGate(
+      () => finalState,
+      () => Object.keys(wrapped)
+    );
     const loopResult = await deps.runAgenticLoop({
       model: lanes.model,
       repairModel: lanes.repairModel,
@@ -621,8 +650,15 @@ export async function streamAgenticResponse(
       ...(turnContext ? { turnContext } : {}),
       // Der Katalog ist vollständig montiert; welcher Schritt was davon
       // mitschickt, entscheidet der Umfang (toolScope.ts). Getter, weil ein
-      // Lader die Menge mitten im Lauf erweitern kann.
-      activeTools: (steps) => assembled.toolScope.activeTools(steps),
+      // Lader die Menge mitten im Lauf erweitern kann. Zuletzt fallen die
+      // zurückgestellten Werkzeuge eines grossen Konnektors heraus, bis
+      // `mcp_werkzeuge_suchen` sie freischaltet (#6445).
+      activeTools: (steps) =>
+        withoutHiddenMcpTools(
+          secondArtifact.tools(steps?.length ?? 0) ?? assembled.toolScope.activeTools(steps),
+          Object.keys(wrapped),
+          mcpCatalog?.hiddenTools
+        ),
       buildRepairSystem: (sources) => buildRepairSystem(sources, synthContext),
       // The image note rides on the source block because that is the ONLY thing
       // the tool-less repair writer sees of the tool work — it gets no tool
@@ -647,7 +683,7 @@ export async function streamAgenticResponse(
           : ''),
       // The reconstructed tool-call/result history goes in front of the
       // previous answer, where those calls happened (`spliceToolReplay`).
-      messages: [...spliceToolReplay(turnMessages, toolReplayMessages), ...orderedArtifactReplay],
+      messages: [...spliceToolReplay(turnMessages, toolReplayMessages), ...resumeReplayMessages],
       // The repair writer runs WITHOUT tools — it gets the plain history. Feeding
       // it the replay made it imitate the tool-call pattern in prose instead of
       // answering (live: the entire answer was "Let's perform web_search.").
@@ -658,9 +694,10 @@ export async function streamAgenticResponse(
       // No output cap (OpenWebUI-style): the model window is the backstop.
       // The old 4000-token floor truncated think-lane answers mid-sentence.
       //
-      // The auto policy grades a reasoning strength for every turn, and until
-      // now the loop resolved it and then dropped it: no phase ever sent the
-      // option that actually switches thinking on.
+      // Thinking in the loop is a Mistral-only switch: the option reaches only
+      // Mistral clients. Gemma in the loop never thinks, deliberately —
+      // `meliousFetch` pins `reasoning_effort: 'none'`, and #5494 measured no
+      // quality gain for 15–25 s per turn (see `ReasoningSetting`).
       //
       // `promptCacheKey` keeps the thread's turns on one Mistral prompt cache
       // (cached input is billed at 10 %). Ignored by every non-Mistral client.
@@ -672,10 +709,12 @@ export async function streamAgenticResponse(
         // it must end the tool work, not the sentence being written — one
         // stream holds tools and text, so a hard timeout could only cut prose.
         Date.now() >= toolBudgetDeadline ||
-        finalState.generatedImage != null ||
-        (finalState.sharepicVariants?.length ?? 0) > 0 ||
-        finalState.createdDocument != null ||
-        finalState.createdBoard != null,
+        ((finalState.generatedImage != null ||
+          (finalState.sharepicVariants?.length ?? 0) > 0 ||
+          finalState.createdDocument != null ||
+          finalState.createdBoard != null) &&
+          // Nach dem ersten Artefakt ein Schritt für ein zweites (#5957, secondArtifact.ts).
+          !secondArtifact.open()),
       onText: (delta) => emitter.pushAnswer(delta),
       onReasoning: (delta) => sse.send('reasoning_delta', { text: delta }),
       validateAnswer: createAnswerValidator(),
@@ -716,10 +755,14 @@ export async function streamAgenticResponse(
         // still has to accept. "Erledigt" would be the one claim the server
         // cannot make — nothing acknowledges the apply, and the change is not
         // in the document until someone says so.
+        // The pdf surface fills fields the person still checks in the editor.
+        const filled = finalState.editorFieldFillCount ?? 0;
         emitter.replaceAndStream(
           finalState.editToolSurface === 'doc'
             ? `${finalState.editorEditsSummary} — die Änderung erscheint als Vorschlag im Dokument, den du annehmen oder verwerfen kannst.`
-            : `Erledigt — ${finalState.editorEditsSummary}.`
+            : finalState.editToolSurface === 'pdf'
+              ? `Ich habe ${filled === 1 ? '1 Feld' : `${filled} Felder`} für das PDF vorgeschlagen – sie stehen im Editor zur Prüfung bereit.`
+              : `Erledigt — ${finalState.editorEditsSummary}.`
         );
       } else {
         degraded = 'no_answer';

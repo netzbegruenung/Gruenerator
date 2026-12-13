@@ -51,7 +51,11 @@ describe('group-share readers skip private recipes', () => {
   it('listMentionableTextForms (and every GROUP_SHARE_EXISTS user)', async () => {
     await listMentionableTextForms('u1', undefined, { viewerLocale: 'de-DE' });
     const where = rawSql[0]?.slice(rawSql[0].indexOf('WHERE (')) ?? '';
-    expect(where).toContain("tf.share_mode <> 'private' AND tf.moderation <> 'removed' AND EXISTS");
+    expect(where).toContain(
+      "tf.share_mode <> 'private' AND tf.moderation <> 'removed' AND (EXISTS"
+    );
+    // Eine LV-weite Freigabe läuft unter derselben Schranke.
+    expect(where).toContain('landesverband_recipe_shares');
   });
 
   it('listTextForms, shared-with-me half', async () => {

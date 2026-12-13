@@ -11,7 +11,8 @@ import useSidebarFavouritesStore, { useIsFavourite } from '../../../stores/sideb
 import { BoardDropdown } from './BoardDropdown';
 import { PresenceAvatars } from './PresenceAvatars';
 
-import type { BoardSettingsSection } from './board-overview/settings/BoardSettingsOverlay';
+import type { DeckExportFormat } from '../transfer/exportDeck';
+import type { BoardSettingsSection } from './board-overview/settings/BoardSettingsDialog';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 
 import { startTabLink } from '@/utils/startpage';
@@ -33,6 +34,7 @@ interface BoardInlineHeaderProps {
   onOpenSettings?: () => void;
   onOpenActivity?: () => void;
   onDuplicate?: () => void;
+  onExport?: (format: DeckExportFormat) => void;
   onOpenFullSettings?: (section: BoardSettingsSection) => void;
   compact?: boolean;
 }
@@ -53,6 +55,7 @@ export const BoardInlineHeader = memo(function BoardInlineHeader({
   onOpenSettings,
   onOpenActivity,
   onDuplicate,
+  onExport,
   onOpenFullSettings,
   compact,
 }: BoardInlineHeaderProps) {
@@ -75,6 +78,7 @@ export const BoardInlineHeader = memo(function BoardInlineHeader({
       onOpenSettings={onOpenSettings}
       onOpenActivity={onOpenActivity}
       onDuplicate={onDuplicate}
+      onExport={onExport}
       onOpenFullSettings={onOpenFullSettings}
       isFavourite={isFavourite}
       onToggleFavourite={() => toggleFavourite(boardId)}
@@ -131,7 +135,7 @@ export const BoardInlineHeader = memo(function BoardInlineHeader({
           className="flex items-center justify-center w-7 h-7 max-sm:hidden rounded-md hover:bg-grey-100 dark:hover:bg-[#2a2a2a] bg-transparent border-none cursor-pointer transition-colors"
         >
           {isFavourite ? (
-            <PiStarFill size={16} className="text-primary-600" />
+            <PiStarFill size={16} className="text-primary-600 dark:text-primary-400" />
           ) : (
             <PiStar size={16} className="text-grey-400" />
           )}

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -76,5 +76,43 @@ describe('KreisMap', () => {
     await screen.findByRole('button', { name: 'Bochum: 1 Rede' });
     expect(screen.getByTestId('kreis-selected')).toBeInTheDocument();
     expect(screen.queryByTestId('kreis-focus')).not.toBeInTheDocument();
+  });
+
+  // WCAG 1.4.13: hover content must be dismissible and hoverable.
+  it('keeps the tooltip while the pointer moves onto it and hides it with Escape', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve({ json: () => Promise.resolve(geo) }))
+    );
+    render(<KreisMap counts={{ '05911': 1 }} selected={null} onSelect={vi.fn()} />);
+    const bochum = await screen.findByRole('button', { name: 'Bochum: 1 Rede' });
+
+    fireEvent.mouseEnter(bochum);
+    expect(screen.getByTestId('kreis-tooltip')).toHaveTextContent('Bochum');
+
+    fireEvent.mouseLeave(bochum);
+    fireEvent.mouseEnter(screen.getByTestId('kreis-tooltip'));
+    await new Promise((r) => setTimeout(r, 250));
+    expect(screen.getByTestId('kreis-tooltip')).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByTestId('kreis-tooltip')).not.toBeInTheDocument();
+
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Essen: 0 Reden' }));
+    expect(screen.getByTestId('kreis-tooltip')).toHaveTextContent('Essen');
+  });
+
+  it('hides the tooltip with Escape while a district has keyboard focus', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve({ json: () => Promise.resolve(geo) }))
+    );
+    render(<KreisMap counts={{ '05911': 1 }} selected={null} onSelect={vi.fn()} />);
+    const bochum = await screen.findByRole('button', { name: 'Bochum: 1 Rede' });
+    act(() => bochum.focus());
+    expect(screen.getByTestId('kreis-tooltip')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByTestId('kreis-tooltip')).not.toBeInTheDocument();
+    expect(bochum).toHaveFocus();
   });
 });

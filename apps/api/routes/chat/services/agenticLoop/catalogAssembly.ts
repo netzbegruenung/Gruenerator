@@ -15,26 +15,37 @@
  */
 import { skillRole } from '@gruenerator/shared/agents';
 
+import {
+  agentNotebookDocIds,
+  searchScopedDocuments,
+} from '../../../../agents/langgraph/ChatGraph/nodes/agentNotebookScope.js';
+import { contentTypesOf } from '../../../../agents/langgraph/ChatGraph/nodes/classifierFilters.js';
 import { lastUserText } from '../../../../agents/langgraph/ChatGraph/nodes/classifierHeuristics.js';
 import { executeMultiDocFanout } from '../../../../agents/langgraph/ChatGraph/nodes/searchNode.js';
+import { namedProjectDocs } from '../../../../services/groups/projectCollabDocs.js';
 import { McpServerRegistry } from '../../../../services/mcp/McpServerRegistry.js';
 import { createLogger } from '../../../../utils/logger.js';
 import { makeAskHumanTool } from '../../agents/askHumanTool.js';
 import { preferredLvRecipeMention } from '../../agents/lvRecipePreference.js';
 import { loadMcpCatalog as loadMcpCatalogReal, type McpCatalog } from '../../agents/mcpCatalog.js';
-import { CRAWL_SNIPPET_CHARS, readNamedPages } from '../../agents/namedPages.js';
-import { boundSystemNotebook } from '../../agents/notebookSourceTools.js';
+import { MCP_TOOL_SEARCH } from '../../agents/mcpToolSearch.js';
+import { CRAWL_SNIPPET_CHARS, pageLabel, readNamedPages } from '../../agents/namedPages.js';
+import { boundSystemNotebook, boundUserNotebook } from '../../agents/notebookSourceTools.js';
+import { ARTIFACT_READ_CHARS } from '../../agents/personalDataTools.js';
 import {
   buildRecipeCatalog as buildRecipeCatalogReal,
   catalogDescription,
+  isUserRecipeRef,
   recommendedToolsFor,
   resolveRecipe as resolveRecipeReal,
   type RecipeCatalogEntry,
 } from '../../agents/recipeCatalog.js';
 import { makeRecipeTool } from '../../agents/recipeTools.js';
 import { buildChatToolCatalog as buildChatToolCatalogReal } from '../../agents/toolCatalog.js';
+import { readArtifactContent } from '../artifactReader.js';
 import { isTabularAttachment } from '../attachmentProcessingService.js';
 import { extractTextContent } from '../messageHelpers.js';
+import { isPdfWithTableCsv } from '../pdfTableCsv.js';
 import { sendChatWarning, type SSEWriter } from '../sseHelpers.js';
 import {
   getRecentThreadSources,
@@ -45,7 +56,7 @@ import {
 } from '../threadPersistenceService.js';
 import { isWolkePhoto } from '../wolkePhoto.js';
 
-import { loopAgentDefaultRecipe } from './agentDefaultRecipe.js';
+import { carriedProjectRecipes, loopAgentDefaultRecipe } from './agentDefaultRecipe.js';
 import { type AskHumanGate } from './askHumanGate.js';
 import {
   ATTACHED_DOC_SNIPPET_CHARS,
@@ -201,9 +212,6 @@ export async function assembleToolCatalog(
     /** Suchfamilie auf die Picker-Auswahl eines gebundenen Agenten beschränken
      *  (siehe `buildChatToolCatalog.searchToolKeys`). */
     searchToolKeys?: readonly string[];
-    /** Nur diese Werkzeuge montieren (siehe `buildChatToolCatalog.toolAllowlist`),
-     *  auch unter MCP, `rezept_laden` und `ask_human`. */
-    toolAllowlist?: readonly string[];
     threadId: string | null;
     /** Frühere Werkzeugschritte des Threads: eine Gruppe, die dort schon
      *  gebraucht wurde, bleibt offen (siehe `createToolScope`). */
@@ -221,12 +229,10 @@ export async function assembleToolCatalog(
     req,
     disableMcp,
     searchToolKeys,
-    toolAllowlist,
     threadId,
     toolHistory,
     resumedSteps,
   } = params;
-  const allowed = (name: string): boolean => !toolAllowlist || toolAllowlist.includes(name);
   const agentConfig = state.agentConfig;
 
   // Vor dem Werkzeugkatalog angelegt, obwohl `rezept_laden` erst weiter unten
@@ -242,7 +248,6 @@ export async function assembleToolCatalog(
     recipeRegistry,
     loop: { sse, state, ...(req && { req }), threadId },
     ...(searchToolKeys?.length ? { searchToolKeys } : {}),
-    ...(toolAllowlist ? { toolAllowlist } : {}),
   });
 
   // A connector mounts only when the turn is SCOPED to one: an @mention, its
@@ -397,6 +402,32 @@ export async function assembleToolCatalog(
     }
   }
 
+  // Folgeauftrag im Projekt: das Projekt-Rezept des vorigen Turns vorab, wie
+  // ein Agent-Default (`preloaded`) — wählt das Modell eine andere Textsorte,
+  // weicht es. Ein Agent-Default geht vor.
+  if (!agentDefault) {
+    for (const ref of carriedProjectRecipes(state, toolHistory?.lastTurnRecipes() ?? [])) {
+      const byId = isUserRecipeRef(ref);
+      const resolved = await deps.resolveRecipe({
+        mention: byId ? null : ref,
+        recipeId: byId ? ref : null,
+        userId: userId ?? null,
+        visualBlocks: state.visualBlocks ?? [],
+      });
+      if (!resolved || (byId ? resolved.id !== ref : resolved.mention !== ref)) continue;
+      recipeRegistry.register({
+        id: resolved.id,
+        mention: resolved.mention,
+        title: catalogDescription(resolved.title, 120),
+        body: resolved.body,
+        source: resolved.source,
+        recommendedTools: recommendedToolsFor(resolved.mention, isMounted),
+        preloaded: true,
+      });
+      log.info(`[Rezept] vorab geladen=${resolved.mention} (Projekt, voriger Turn)`);
+    }
+  }
+
   // Methoden-Rezepte des Turns (`@bundestag` → Bundestag-Recherche, oder
   // ausdrücklich gewählt): vorab in die Registry, als `methode`. Sie belegen den
   // Textsorten-Platz nicht — `rezept_laden` unten bleibt deshalb montiert, und
@@ -486,22 +517,29 @@ export async function assembleToolCatalog(
   let recipeCatalog: RecipeCatalogEntry[] = [];
   if (
     (!state.customSystemPrompt || state.roleBausteinActive) &&
-    state.enabledTools?.['rezept_laden'] !== false &&
-    allowed('rezept_laden')
+    state.enabledTools?.['rezept_laden'] !== false
   ) {
     recipeCatalog = await deps.buildRecipeCatalog({
       userLocale: state.userLocale,
       userId: userId ?? null,
       roles: state.userRoles,
       visualBlocks: state.visualBlocks ?? [],
+      projectRecipeRefs: state.projectRecipeIds ?? [],
+      projectRecipesExclusive: state.projectRecipesExclusive ?? false,
     });
     recipeCatalog = recipeCatalog
       .filter((entry) => pinnedKey === null || recipeKey(entry) !== pinnedKey)
-      .map((entry) =>
-        entry.recommendedTools
-          ? { ...entry, recommendedTools: entry.recommendedTools.filter(isMounted) }
-          : entry
-      );
+      .flatMap((entry) => {
+        if (!entry.recommendedTools) return [entry];
+        const recommendedTools = entry.recommendedTools.filter(isMounted);
+        // Ein Methoden-Rezept, das nur über seine Werkzeuge wirkt (Antragsgrün-
+        // Seite, nuudel-Umfrage), ist ohne eines davon ein Versprechen ohne
+        // Mittel: das Modell lud `antragsgruen-seite` und meldete „Seite
+        // angelegt", ohne dass `antragsgruen_seite_anlegen` montiert war (#5804).
+        if (recommendedTools.length === 0 && skillRole(entry.mention) === 'methode') return [];
+        return [{ ...entry, recommendedTools }];
+      });
+    const projectRecipeRefs = new Set(state.projectRecipeIds ?? []);
     if (recipeCatalog.length > 0) {
       tools.rezept_laden = makeRecipeTool({
         isMounted,
@@ -514,13 +552,21 @@ export async function assembleToolCatalog(
         // Landesgeschäftsstelle schreibt (aktive Rolle), lädt das Tool deterministisch dessen
         // Variante — die kleinen Loop-Modelle greifen sonst zuverlässig zur
         // generischen Vorlage, obwohl die LV-Zeile im Katalog steht.
-        preferLv: (mention) =>
-          preferredLvRecipeMention({
+        // Im Projekt nie weg von einem Projekt-Rezept, und mit „Nur Projekt-
+        // Rezepte" nur hin zu einem (`prioritizeProjectRecipes`).
+        preferLv: (mention) => {
+          if (projectRecipeRefs.has(mention)) return null;
+          const variant = preferredLvRecipeMention({
             mention,
             agentIdentifier: agentConfig.identifier ?? null,
             activeRole: state.activeRole ?? null,
+            projectLandesverband: state.projectLandesverband ?? null,
             userLocale: state.userLocale ?? null,
-          }),
+          });
+          return variant && state.projectRecipesExclusive && !projectRecipeRefs.has(variant)
+            ? null
+            : variant;
+        },
       });
     }
   }
@@ -529,23 +575,15 @@ export async function assembleToolCatalog(
   // Klärung, die der Client nicht fortsetzen kann, ist schlechter als keine
   // (dasselbe Gate wie `clarificationStage`). Der Aufruf wird in `wrapTools`
   // abgefangen, nie ausgeführt.
-  if (threadId != null && isLoopAskHumanEnabled() && allowed('ask_human')) {
+  if (threadId != null && isLoopAskHumanEnabled()) {
     tools.ask_human = makeAskHumanTool();
   }
 
-  // MCP- und verwaltete Werkzeuge kamen nach dem Katalog dazu; die Liste gilt
-  // auch für sie. Der Präzisionsmodus lädt sie gar nicht erst (`disableMcp`).
-  if (toolAllowlist) {
-    for (const name of Object.keys(tools)) if (!allowed(name)) delete tools[name];
-  }
-
-  // NACH allem Montieren und nach der Allowlist: der Umfang schneidet gegen die
+  // NACH allem Montieren: der Umfang schneidet gegen die
   // Namen, die dieser Turn wirklich hat. Die Lader werden anschliessend als
   // ganz normale Werkzeuge montiert — wie `rezept_laden`, damit sie Karten,
   // Wächter und Zeitgrenzen aus `wrapToolsForLoop` genauso bekommen. Im
-  // Schattenbetrieb gibt es keine Lader. Eine Allowlist ist schon der
-  // Zuschnitt, den der Agent will — ihn noch einmal hinter Lader zu stellen,
-  // versteckte das einzige Werkzeug eines Notebook-Agenten.
+  // Schattenbetrieb gibt es keine Lader.
   const toolScope = createToolScope({
     toolNames: Object.keys(tools),
     userText: state.lastUserTextNoMentions ?? lastUserText(state),
@@ -555,8 +593,26 @@ export async function assembleToolCatalog(
     // Ein Agent mit eigenem Notebook liest es mit `notebook_quellen` — der
     // Prompt sagt ihm das (`buildToolUsageBlock`), also darf das Werkzeug nicht
     // hinter „meine Inhalte" warten.
-    ...(boundSystemNotebook(state) != null && { keepVisible: ['notebook_quellen'] }),
-    enforce: isToolScopeEnforced() && !toolAllowlist,
+    keepVisible: [
+      ...((boundSystemNotebook(state) ?? boundUserNotebook(state)) != null
+        ? ['notebook_quellen']
+        : []),
+      // Im Projekt-Chat nennt der Prompt die Docs des Projekts und verweist auf
+      // `read_artifact`; `groups` sucht gezielt im Projekt und legt Texte an.
+      // Beide dürfen nicht hinter „meine Inhalte" warten — „Fasse das Protokoll
+      // zusammen" trifft dessen Hinweis nicht.
+      ...(state.project ? ['read_artifact', 'groups'] : []),
+      // Führt das Projekt ein Aufgaben-Board, nennt der Prompt dessen Karten und
+      // verweist für Änderungen auf `boards_tasks` — „Setz die Plakate auf
+      // erledigt" trifft den Hinweis von „meine Inhalte" nicht.
+      ...(state.projectTaskBoard?.board ? ['boards_tasks'] : []),
+      // In der KI-Seitenleiste des Sites-Editors ist jeder Turn eine Website-Bitte:
+      // die Website-Werkzeuge warten dort nicht hinter dem Lader.
+      ...(state.siteScope
+        ? ['sites_lesen', 'site_bearbeiten', 'site_neu_aufbauen', 'site_veroeffentlichen']
+        : []),
+    ],
+    enforce: isToolScopeEnforced(),
   });
   Object.assign(tools, toolScope.loaderTools());
 
@@ -673,6 +729,7 @@ const NOT_A_LOOKUP: ReadonlySet<string> = new Set([
   METHOD_RECIPE_TOOL,
   'ask_human',
   ...DEFERRABLE_GROUPS.map((g) => g.loaderTool),
+  MCP_TOOL_SEARCH,
 ]);
 
 /**
@@ -730,6 +787,20 @@ export function priorLookups(steps: PersistedStep[]): PriorLookup[] {
     });
 }
 
+/** Eine Tabelle, die `tabelle_auswerten` rechnet: die Datei selbst oder das PDF,
+ *  aus dem sie als CSV abgeleitet wurde (#6174). */
+function isComputedTable(title: string, attachmentNames: readonly string[]): boolean {
+  return isTabularAttachment(title, '') || isPdfWithTableCsv(title, attachmentNames);
+}
+
+/** Die Anhangsnamen dieses Turns und des Threads, für `isComputedTable`. */
+export function attachmentNamesOf(state: ChatGraphState): string[] {
+  return [
+    ...(state.turnTabularTexts ?? []).map((t) => t.name),
+    ...(state.threadAttachments ?? []).map((a) => a.name),
+  ];
+}
+
 /**
  * Cross-turn source rehydration: seed the registry with the sources gathered in
  * the last research turn so a follow-up grounds against research that ran turns
@@ -766,6 +837,8 @@ export async function rehydrateCarriedSources(params: {
   toolHistory?: ThreadToolHistory | null;
   /** Wie bei `seedAttachedDocuments`: eine gerechnete Tabelle wird nicht zitiert. */
   skipTables?: boolean;
+  /** Anhangsnamen des Threads — erkennt ein PDF, dessen Tabelle als CSV vorliegt. */
+  attachmentNames?: readonly string[];
   onInfo: (message: string) => void;
   onError: (message: string) => void;
 }): Promise<void> {
@@ -774,7 +847,7 @@ export async function rehydrateCarriedSources(params: {
       ? params.toolHistory.sources()
       : await getRecentThreadSources(params.threadId);
     const carried = params.skipTables
-      ? prior.filter((r) => !isTabularAttachment(r.title, ''))
+      ? prior.filter((r) => !isComputedTable(r.title, params.attachmentNames ?? []))
       : prior;
     if (carried.length > 0) {
       params.sourceRegistry.seedCarried(carried);
@@ -870,12 +943,16 @@ export async function seedAttachedDocuments(params: {
     const query = attachedDocsQuery(params.state);
     if (!query) return NOTHING_SEEDED;
 
-    const retrieved = await retrieveAttachedDocuments(params.state, query, { sources });
+    const contentType = contentTypesOf(params.state.detectedFilters);
+    const retrieved = await retrieveAttachedDocuments(params.state, query, {
+      sources,
+      ...(contentType && { contentType }),
+    });
     // Ein Tabellenauszug als Quelle [N] stach das berechnete Ergebnis aus: der
     // Schreiber hatte es zweimal im Prompt und zitierte trotzdem die grösste
     // Buchung aus dem Auszug (live 27.10.2026, B-0142 statt B-0060).
     const results = params.skipTables
-      ? retrieved.filter((r) => !isTabularAttachment(r.title, ''))
+      ? retrieved.filter((r) => !isComputedTable(r.title, attachmentNamesOf(params.state)))
       : retrieved;
     if (results.length === 0) {
       params.onInfo(
@@ -912,7 +989,16 @@ export async function seedAttachedDocuments(params: {
               type: 'tool-result' as const,
               toolCallId,
               toolName: params.toolName,
-              output: { type: 'text' as const, value: block },
+              // Mit der Art, sonst sieht der Planer nicht, dass schon gefiltert
+              // wurde, und sucht dieselbe Frage mit Filter noch einmal (live
+              // 25.11.2026). Im Ergebnis und nicht im Aufruf: `dokumente_lesen`
+              // hat kein solches Argument.
+              output: {
+                type: 'text' as const,
+                value: contentType
+                  ? `Gefiltert auf Inhaltstyp ${contentType.join('/')}.\n\n${block}`
+                  : block,
+              },
             },
           ],
         },
@@ -1064,10 +1150,18 @@ export async function seedAttachedPages(params: {
   onError: (message: string) => void;
 }): Promise<SeededAttachedDocuments> {
   if (!params.isMounted) return NOTHING_SEEDED;
-  const urls = resolveTurnMaterial(params.state).pageUrls;
+  // Eine Seite, die als Dokument des Threads vorliegt (`namedPageDocuments`,
+  // dieser oder ein früherer Turn), liest der Dokument-Seed — hier nicht noch
+  // einmal als gekürzte Quelle.
+  const documentLabels = new Set(params.state.documentSources.map((s) => s.label));
+  const urls = resolveTurnMaterial(params.state).pageUrls.filter(
+    (url) => !documentLabels.has(pageLabel(url))
+  );
   if (urls.length === 0) return NOTHING_SEEDED;
   try {
-    const { results } = await readNamedPages(urls);
+    // Schon gelesen, wenn `ingestNamedPages` vor der Montage lief — die langen
+    // Seiten sind dort Dokumente geworden, die kurzen liegen hier.
+    const results = params.state.prefetchedPages ?? (await readNamedPages(urls)).results;
     if (results.length === 0) {
       params.onInfo(
         `[Agentic] Vorab-Abruf über ${urls.length} @link-Seite(n) ohne lesbaren Inhalt`
@@ -1110,6 +1204,175 @@ export async function seedAttachedPages(params: {
     );
     return NOTHING_SEEDED;
   }
+}
+
+/**
+ * Die eigenen Notebooks des Agenten (`defaultNotebookIds` mit Nutzer-UUIDs),
+ * vorab gelesen wie im Einzeldurchlauf: eine Suche über ihre Dokumente, nur
+ * wenn der Turn selbst nichts gewählt hat (`agentNotebookDocIds`).
+ *
+ * Ohne den Abruf sah der Loop die Notebooks nie — `gruenerator_search` kennt
+ * nur System-Sammlungen, und der Prompt nannte sie nicht. Live 19.11.2026:
+ * ein Bürgermail-Agent mit drei eigenen Notebooks schrieb einmal aus dem
+ * System-Notebook Berlin und einmal „kein Zugriff auf interne Dokumente".
+ *
+ * Der Replay läuft unter `notebook_quellen` (`find`), wenn es montiert ist —
+ * das Werkzeug, mit dem der Planer in denselben Notebooks weiterlesen kann.
+ */
+export async function seedAgentNotebooks(params: {
+  state: ChatGraphState;
+  sourceRegistry: SourceRegistry;
+  isMounted: boolean;
+  onInfo: (message: string) => void;
+  onError: (message: string) => void;
+}): Promise<SeededAttachedDocuments> {
+  const { state } = params;
+  const documentIds = agentNotebookDocIds(state);
+  if (documentIds.length === 0) return NOTHING_SEEDED;
+  const query = attachedDocsQuery(state);
+  if (!query) return NOTHING_SEEDED;
+  try {
+    const results = await searchScopedDocuments({
+      query,
+      userId: state.agentConfig.userId,
+      documentIds,
+      documentNotebookIds: state.documentNotebookIds,
+    });
+    if (results.length === 0) {
+      params.onInfo(
+        `[Agentic] Vorab-Abruf über ${documentIds.length} Dokument(e) der Agent-Notebooks ohne Treffer`
+      );
+      return NOTHING_SEEDED;
+    }
+    const block = params.sourceRegistry.seedAttached(results, ATTACHED_DOC_SNIPPET_CHARS);
+    params.onInfo(
+      `[Agentic] ${results.length} Passage(n) aus den Notebooks des Agenten vorab abgerufen`
+    );
+    if (!params.isMounted) return { replay: [], delivered: true };
+
+    const toolCallId = `seed-agent-notebooks-${state.agentConfig.userId ?? 'anon'}`;
+    return {
+      delivered: true,
+      replay: [
+        {
+          role: 'assistant',
+          content: [
+            {
+              type: 'tool-call' as const,
+              toolCallId,
+              toolName: 'notebook_quellen',
+              input: { action: 'find', query },
+            },
+          ],
+        },
+        {
+          role: 'tool',
+          content: [
+            {
+              type: 'tool-result' as const,
+              toolCallId,
+              toolName: 'notebook_quellen',
+              output: { type: 'text' as const, value: block },
+            },
+          ],
+        },
+      ],
+    };
+  } catch (err) {
+    params.onError(
+      `[Agentic] Vorab-Abruf der Agent-Notebooks übersprungen: ${err instanceof Error ? err.message : err}`
+    );
+    return NOTHING_SEEDED;
+  }
+}
+
+/**
+ * Projekt-Dateien und -Docs, die die Nachricht beim Titel nennt („Lies
+ * 06_protokoll_buergerbus.md ganz“), vorab ganz gelesen — wie eine @datei.
+ *
+ * Gemessen 22.11.2026 (#5952, 18 Turns): mit den Auszügen der Vorab-Suche im
+ * Kontext riefen Gemma und „Klein“ `read_artifact` nie, Mistral Large in 2 von
+ * 6 Fällen; „letzter Satz“, „wie oft“ und Vergleiche wurden aus Auszügen
+ * geraten. Der Replay läuft unter `read_artifact` mit derselben Seitengröße
+ * und demselben `weiter`, damit der Planer bei langen Dateien selbst
+ * weiterliest. Erkannt wird nur ein Titel aus der Prompt-Liste
+ * (`namedProjectDocs`), keine Wortliste; Zugriff prüft der Leser.
+ */
+export async function seedNamedProjectDocs(params: {
+  state: ChatGraphState;
+  sourceRegistry: SourceRegistry;
+  isMounted: boolean;
+  onInfo: (message: string) => void;
+  onError: (message: string) => void;
+}): Promise<SeededAttachedDocuments> {
+  const { state } = params;
+  const userId = state.agentConfig.userId;
+  if (!state.project || !userId) return NOTHING_SEEDED;
+  const named = namedProjectDocs(
+    state.lastUserTextNoMentions ?? lastUserText(state),
+    state.projectDocs
+  );
+  if (named.length === 0) return NOTHING_SEEDED;
+
+  const replay: ModelMessage[] = [];
+  let delivered = false;
+  for (const doc of named) {
+    try {
+      const content = await readArtifactContent({ id: doc.id, kind: doc.kind, userId });
+      if (!content?.trim()) continue;
+      const truncated = content.length > ARTIFACT_READ_CHARS;
+      const excerpt = `${content.slice(0, ARTIFACT_READ_CHARS)}${truncated ? '\n…[gekürzt]' : ''}`;
+      const block = params.sourceRegistry.seedAttached(
+        [{ source: 'eigene-inhalte', title: doc.title, content: excerpt, documentId: doc.id }],
+        ARTIFACT_READ_CHARS
+      );
+      delivered = true;
+      if (!params.isMounted) continue;
+      const toolCallId = `seed-project-doc-${doc.id}`;
+      const output = {
+        kind: doc.kind,
+        title: doc.title,
+        content: block,
+        truncated,
+        gesamtZeichen: content.length,
+        ...(truncated ? { weiter: { ab: ARTIFACT_READ_CHARS } } : {}),
+      };
+      replay.push(
+        {
+          role: 'assistant',
+          content: [
+            {
+              type: 'tool-call' as const,
+              toolCallId,
+              toolName: 'read_artifact',
+              input: { kind: doc.kind, id: doc.id },
+            },
+          ],
+        },
+        {
+          role: 'tool',
+          content: [
+            {
+              type: 'tool-result' as const,
+              toolCallId,
+              toolName: 'read_artifact',
+              output: { type: 'json' as const, value: output },
+            },
+          ],
+        }
+      );
+    } catch (err) {
+      // Nicht lesbar (wird eingelesen, Ausfall): kein Seed — der Planer kann
+      // `read_artifact` selbst rufen und bekommt dann den eigenen Satz.
+      params.onError(
+        `[Agentic] Vorab-Lesen von „${doc.title}" übersprungen: ${err instanceof Error ? err.message : err}`
+      );
+    }
+  }
+  if (delivered) {
+    params.onInfo(`[Agentic] ${named.length} beim Namen genannte Projekt-Datei(en) vorab gelesen`);
+  }
+  return { replay, delivered };
 }
 
 /**
@@ -1156,9 +1419,34 @@ export async function seedTurnMaterial(params: {
     onInfo,
     onError,
   });
+  const agentNotebooks = await seedAgentNotebooks({
+    state,
+    sourceRegistry,
+    isMounted: isMounted('notebook_quellen'),
+    onInfo,
+    onError,
+  });
+  const projectDocs = await seedNamedProjectDocs({
+    state,
+    sourceRegistry,
+    isMounted: isMounted('read_artifact'),
+    onInfo,
+    onError,
+  });
   return {
-    replay: [...docs.replay, ...cloud.replay, ...pages.replay],
-    delivered: docs.delivered || cloud.delivered || pages.delivered,
+    replay: [
+      ...docs.replay,
+      ...cloud.replay,
+      ...pages.replay,
+      ...agentNotebooks.replay,
+      ...projectDocs.replay,
+    ],
+    delivered:
+      docs.delivered ||
+      cloud.delivered ||
+      pages.delivered ||
+      agentNotebooks.delivered ||
+      projectDocs.delivered,
     writerNote: unreadableCloudFilesNote(cloud.unreadable),
   };
 }

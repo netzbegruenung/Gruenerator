@@ -155,7 +155,16 @@ export const uploadOnlyBodySchema = z.object({
    * binaries) means no check.
    */
   collectionId: z.string().uuid().nullish(),
+  /**
+   * Gleich ins Projekt legen. Das Teilrecht wird vor dem Speichern geprüft (403,
+   * keine Datei bleibt liegen); scheitert das Teilen danach, verschwindet das
+   * Dokument wieder.
+   */
+  groupId: z.string().uuid().nullish(),
 });
+
+/** POST /documents/add-text — der optionale Projektteil; Titel und Text prüft die Route selbst. */
+export const addTextGroupBodySchema = z.object({ groupId: z.string().uuid().nullish() });
 
 export const uploadOnlyResponseSchema = z.object({
   success: z.literal(true),
@@ -204,6 +213,10 @@ export const documentContentSchema = z.object({
   source_type: z.string(),
   ocr_text: z.string(),
   created_at: z.union([z.string(), z.date()]),
+  /** A kept PDF original exists, so „Im PDF-Editor öffnen" can copy it (`POST /api/pdf-documents/from-document`). */
+  has_pdf_original: z.boolean(),
+  /** Any kept original, served by `GET /api/documents/:id/original` („Original herunterladen"). */
+  has_original: z.boolean(),
 });
 
 export const documentContentResponseSchema = z.object({
@@ -232,7 +245,8 @@ export type DocumentContentResponse = z.infer<typeof documentContentResponseSche
  * `kind` mirrors the branch taken in
  * apps/api/services/document-services/DocumentProcessingService/textExtraction.ts:
  *   - 'ocr'  → handed to Mistral OCR
- *   - 'text' → decoded as utf-8
+ *   - 'text'  → decoded as utf-8
+ *   - 'table' → read cell by cell and written as Markdown tables
  *
  * Adding an entry here is a promise the pipeline has to keep; extend
  * textExtraction.ts in the same change.
@@ -253,7 +267,20 @@ export const DOCUMENT_UPLOAD_FORMATS = [
   },
   { extension: '.txt', label: 'TXT', mimeTypes: ['text/plain'], kind: 'text' },
   { extension: '.md', label: 'MD', mimeTypes: ['text/markdown', 'text/x-markdown'], kind: 'text' },
-  { extension: '.csv', label: 'CSV', mimeTypes: ['text/csv'], kind: 'text' },
+  { extension: '.csv', label: 'CSV', mimeTypes: ['text/csv'], kind: 'table' },
+  {
+    extension: '.xlsx',
+    label: 'XLSX',
+    mimeTypes: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+    kind: 'table',
+  },
+  { extension: '.xls', label: 'XLS', mimeTypes: ['application/vnd.ms-excel'], kind: 'table' },
+  {
+    extension: '.ods',
+    label: 'ODS',
+    mimeTypes: ['application/vnd.oasis.opendocument.spreadsheet'],
+    kind: 'table',
+  },
   { extension: '.png', label: 'PNG', mimeTypes: ['image/png'], kind: 'ocr' },
   { extension: '.jpg', label: 'JPG', mimeTypes: ['image/jpeg', 'image/jpg'], kind: 'ocr' },
   { extension: '.jpeg', label: 'JPEG', mimeTypes: ['image/jpeg', 'image/jpg'], kind: 'ocr' },

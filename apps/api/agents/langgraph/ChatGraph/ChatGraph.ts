@@ -17,7 +17,8 @@
  * directly instead of the annotation-derived type.
  */
 
-import { resolveSkillMention } from '@gruenerator/shared/agents';
+import { resolveSharepicSizes } from '@gruenerator/contracts';
+import { LANDESVERBAENDE, resolveSkillMention } from '@gruenerator/shared/agents';
 
 import {
   isNotebookImplicitlySearchable,
@@ -34,6 +35,7 @@ import {
   applyAgentToolWhitelist,
   shouldApplyAgentToolWhitelist,
 } from '../../../routes/chat/agents/agentToolWhitelist.js';
+import { recipePipelineAgentId } from '../../../routes/chat/agents/pipelines/index.js';
 import { createLogger } from '../../../utils/logger.js';
 
 import type { ChatGraphInput, ChatGraphState, SearchIntent } from './types.js';
@@ -53,6 +55,19 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
     throw new Error(`Agent not found: ${input.agentId}`);
   }
 
+  // A transfer recipe (Einfache/Leichte Sprache) brings its whole agent: its
+  // turn is a chain of steps with separate contexts (`pipelines/`), which no
+  // recipe text can express. Routing, model choice, persona and the chain all
+  // key on the agent identifier, so taking the agent over is what makes the
+  // pinned recipe behave exactly like the agent did. Same gate as the scoping
+  // below: an explicitly selected non-default agent always wins.
+  const pipelineAgentId = recipePipelineAgentId(agentId, input.activeSkillMention);
+  const pipelineAgent = pipelineAgentId ? await getAgent(pipelineAgentId) : undefined;
+  if (pipelineAgent) {
+    agentConfig = pipelineAgent;
+    log.info(`[ChatGraph] Rezept ${input.activeSkillMention} übernimmt Agent ${pipelineAgentId}`);
+  }
+
   // Skill mentions carry the identifier of their owning agent (e.g.
   // /presse-berlin → gruenerator-oeffentlichkeitsarbeit-berlin). On the
   // default agent, adopt that agent's scoping (defaultFilter +
@@ -60,6 +75,13 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
   // pinned to the matching Landesverband. The skill body carries the voice;
   // model, provider and systemRole of the active agent stay untouched, and an
   // explicitly selected non-default agent always wins.
+  //
+  // The recipe also brings its owner's notebooks: since 11/2026 recipes stand
+  // in front of their agents (LV recipes in #6005, the rest in #6122), and
+  // without them `@presse-bayern-partei` on the universal agent searched
+  // `deutschland` while the Bayern agent searched Bayern, and `@wahlpruefstein`
+  // lost the federal programme notebooks.
+  const scopeNotebookIds: string[] = [];
   if (input.activeSkillMention && agentId === getDefaultAgentId()) {
     const skillAgentId = resolveSkillMention(input.activeSkillMention);
     if (skillAgentId && skillAgentId !== agentConfig.identifier) {
@@ -76,8 +98,19 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
           `[ChatGraph] Skill ${input.activeSkillMention} adopted scoping from agent ${skillAgentId}`
         );
       }
+      if (skillAgent) scopeNotebookIds.push(...(skillAgent.defaultNotebookIds ?? []));
     }
   }
+
+  // The Landesverband the project is set up for (`groups.landesverband`) binds
+  // its notebook like an LV agent does — a project "für den LV Bayern" searches
+  // Bayern without an @. The example scope follows from the notebook
+  // (`resolveExamplesLvScope`'s collection fallback), the recipe variant from
+  // `preferredLvRecipeMention`.
+  const projectLv = input.projectLandesverband
+    ? LANDESVERBAENDE.find((lv) => lv.id === input.projectLandesverband)
+    : undefined;
+  if (projectLv) scopeNotebookIds.push(projectLv.notebookId);
 
   // [agent-trace] Prove what the backend actually resolved for this turn — the
   // running shared package can be stale (dist vs source), so log the resolved
@@ -99,7 +132,15 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
   // having asked, so they go through the implicit gate. A notebook this instance
   // hides therefore never becomes an ambient source — only an explicit @mention
   // (see `streamContext.ts`) can still reach it.
-  const agentNotebookIds = agentConfig.defaultNotebookIds ?? [];
+  // The notebooks shared into the thread's project are bound the same way as an
+  // agent's: same gate for system slugs, same access check for user notebooks.
+  const agentNotebookIds = [
+    ...new Set([
+      ...(agentConfig.defaultNotebookIds ?? []),
+      ...scopeNotebookIds,
+      ...(input.projectNotebookIds ?? []),
+    ]),
+  ];
   const defaultNotebookSlugs = [
     ...agentNotebookIds.filter(isNotebookImplicitlySearchable),
     ...(input.defaultNotebookId && isNotebookImplicitlySearchable(input.defaultNotebookId)
@@ -137,6 +178,7 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
     userLocale: input.userLocale || 'de-DE',
     clientPlatform: input.clientPlatform || 'web',
     visualBlocks: input.visualBlocks ?? [],
+    sharepicSizes: input.sharepicSizes ?? resolveSharepicSizes(null),
     lastToolContext: null,
 
     // Attachment context
@@ -146,6 +188,7 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
     threadAttachments: input.threadAttachments || [],
     hasTabularAttachment: input.hasTabularAttachment ?? false,
     cloudConnectionCount: input.cloudConnectionCount ?? 0,
+    atlassianConnections: input.atlassianConnections ?? { jira: false, confluence: false },
     pdfFormAttachments: input.pdfFormAttachments || [],
     turnTabularTexts: input.turnTabularTexts ?? [],
     clientCanRunPython: input.clientCanRunPython ?? false,
@@ -220,6 +263,7 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
     roleBausteinActive: input.roleBausteinActive === true,
     userRoles: input.userRoles ?? [],
     activeRole: input.activeRole ?? null,
+    projectLandesverband: input.projectLandesverband ?? null,
 
     // Active skill (drives platform-specific prompt fragment in respondNode)
     activeSkillMention: input.activeSkillMention || null,
@@ -231,11 +275,17 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
     // User profile instructions (from profiles.custom_prompt)
     userInstructions: input.userInstructions || null,
     projectInstructions: input.projectInstructions ?? null,
+    projectDocs: input.projectDocs ?? null,
+    projectTaskBoard: input.projectTaskBoard ?? null,
+    project: input.project ?? null,
+    projectRecipeIds: input.projectRecipeIds ?? [],
+    projectRecipesExclusive: input.projectRecipesExclusive === true,
 
     // Memory context (will be set by controller before graph execution)
     memoryContext: null,
     memories: null,
     memoryEnabled: false,
+    scheduledTasksEnabled: false,
     memoryRetrieveTimeMs: 0,
 
     // Chat history context (will be set by controller when classifier detects past conversation reference)

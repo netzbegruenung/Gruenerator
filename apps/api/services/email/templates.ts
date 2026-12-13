@@ -35,7 +35,7 @@ export function baseLayout(content: string): string {
           </tr>
           <!-- Footer -->
           <tr>
-            <td style="padding:24px 32px;border-top:1px solid #e5e5e5;text-align:center;color:#888888;font-size:12px;line-height:1.5;">
+            <td style="padding:24px 32px;border-top:1px solid #e5e5e5;text-align:center;color:#666666;font-size:12px;line-height:1.5;">
               <p style="margin:0;">${escapeHtml(BRAND.name)} &mdash; KI-Werkzeuge f&uuml;r Gr&uuml;ne</p>
               <p style="margin:4px 0 0 0;">
                 <a href="${PRIMARY_URL}" style="color:${PRIMARY_COLOR};text-decoration:none;">${PRIMARY_URL.replace('https://', '')}</a>
@@ -74,7 +74,7 @@ function renderCtaBlock(url: string, label: string): string {
         </td>
       </tr>
     </table>
-    <p style="margin:0;font-size:13px;color:#888888;line-height:1.5;">
+    <p style="margin:0;font-size:13px;color:#666666;line-height:1.5;">
       Falls der Button nicht funktioniert, kopiere diesen Link in deinen Browser:<br>
       <a href="${escapeHtml(url)}" style="color:${PRIMARY_COLOR};word-break:break-all;">${escapeHtml(url)}</a>
     </p>`;
@@ -188,7 +188,7 @@ export function renderDocumentShareTemplate(params: DocumentShareTemplateParams)
         </td>
       </tr>
     </table>
-    <p style="margin:0;font-size:13px;color:#888888;line-height:1.5;">
+    <p style="margin:0;font-size:13px;color:#666666;line-height:1.5;">
       Falls der Button nicht funktioniert, kopiere diesen Link in deinen Browser:<br>
       <a href="${escapeHtml(documentUrl)}" style="color:${PRIMARY_COLOR};word-break:break-all;">${escapeHtml(documentUrl)}</a>
     </p>`;
@@ -242,7 +242,7 @@ export function renderGenericNotificationTemplate(params: GenericNotificationTem
         </td>
       </tr>
     </table>
-    <p style="margin:0;font-size:13px;color:#888888;line-height:1.5;">
+    <p style="margin:0;font-size:13px;color:#666666;line-height:1.5;">
       Falls der Button nicht funktioniert, kopiere diesen Link in deinen Browser:<br>
       <a href="${escapeHtml(actionUrl)}" style="color:${PRIMARY_COLOR};word-break:break-all;">${escapeHtml(actionUrl)}</a>
     </p>`
@@ -285,23 +285,23 @@ export function renderGroupInviteTemplate(params: GroupInviteTemplateParams): {
   const { groupName, inviterName, joinUrl } = params;
 
   const content = `
-    <h1 style="margin:0 0 16px 0;font-size:20px;color:#333333;">Einladung zur Gruppe „${escapeHtml(groupName)}"</h1>
+    <h1 style="margin:0 0 16px 0;font-size:20px;color:#333333;">Einladung zum Projekt „${escapeHtml(groupName)}"</h1>
     <p style="margin:0 0 16px 0;font-size:15px;color:#555555;line-height:1.6;">
-      <strong>${escapeHtml(inviterName)}</strong> hat dich eingeladen, der Gruppe
+      <strong>${escapeHtml(inviterName)}</strong> hat dich eingeladen, dem Projekt
       <strong>${escapeHtml(groupName)}</strong> in Grünerator beizutreten.
     </p>
     <p style="margin:0 0 24px 0;font-size:15px;color:#555555;line-height:1.6;">
-      In einer Gruppe teilt ihr Chats, Anweisungen und Wissen an einem gemeinsamen Ort —
+      In einem Projekt teilt ihr Chats, Anweisungen und Wissen an einem gemeinsamen Ort —
       ideal für die Zusammenarbeit im Team.
     </p>
-    ${renderCtaBlock(joinUrl, 'Gruppe beitreten')}`;
+    ${renderCtaBlock(joinUrl, 'Projekt beitreten')}`;
 
-  const text = `Einladung zur Gruppe „${groupName}"
+  const text = `Einladung zum Projekt „${groupName}"
 
-${inviterName} hat dich eingeladen, der Gruppe "${groupName}" in Grünerator beizutreten.
-In einer Gruppe teilt ihr Chats, Anweisungen und Wissen an einem gemeinsamen Ort.
+${inviterName} hat dich eingeladen, dem Projekt "${groupName}" in Grünerator beizutreten.
+In einem Projekt teilt ihr Chats, Anweisungen und Wissen an einem gemeinsamen Ort.
 
-Gruppe beitreten: ${joinUrl}
+Projekt beitreten: ${joinUrl}
 
 --
 ${BRAND.name} — KI-Werkzeuge für Grüne
@@ -595,7 +595,7 @@ export function renderContentSyncTemplate(params: ContentSyncTemplateParams): {
           : ''
       }${
         s.pruneSkippedReason
-          ? `<tr style="background-color:#fffbe6;"><td colspan="6" style="padding:4px 12px;border:1px solid #e5e5e5;color:#8a6d00;font-size:12px;">Nicht aufger&auml;umt: ${escapeHtml(s.pruneSkippedReason)}</td></tr>`
+          ? `<tr style="background-color:#fffbe6;"><td colspan="6" style="padding:4px 12px;border:1px solid #e5e5e5;color:#7a5f00;font-size:12px;">Nicht aufger&auml;umt: ${escapeHtml(s.pruneSkippedReason)}</td></tr>`
           : s.pruned
             ? `<tr><td colspan="6" style="padding:4px 12px;border:1px solid #e5e5e5;color:#666666;font-size:12px;">Aufger&auml;umt: ${s.pruned} Punkte gel&ouml;schter Seiten</td></tr>`
             : ''
@@ -633,7 +633,7 @@ export function renderContentSyncTemplate(params: ContentSyncTemplateParams): {
         }</td>
       </tr>
       <tr>
-        <td style="padding:2px 0 6px 0;color:#888888;font-size:12px;" colspan="2">
+        <td style="padding:2px 0 6px 0;color:#666666;font-size:12px;" colspan="2">
           304 unver&auml;ndert: ${extraction.skipped.not_modified} &middot;
           gleiche Bytes: ${extraction.skipped.same_bytes} &middot;
           frisch indexiert: ${extraction.skipped.freshly_indexed}
@@ -644,7 +644,7 @@ export function renderContentSyncTemplate(params: ContentSyncTemplateParams): {
 
   const content = `
     <h1 style="margin:0 0 8px 0;font-size:20px;color:#333333;">${statusIcon} ${title}</h1>
-    <p style="margin:0 0 24px 0;font-size:14px;color:#888888;">${dateStr} &middot; Dauer: ${totalDuration}s</p>
+    <p style="margin:0 0 24px 0;font-size:14px;color:#666666;">${dateStr} &middot; Dauer: ${totalDuration}s</p>
 
     <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin-bottom:24px;font-size:14px;">
       <tr>
@@ -808,14 +808,14 @@ export function renderLvSyncNotificationTemplate(params: LvSyncNotificationTempl
           <td style="padding:6px 12px;border:1px solid #e5e5e5;">
             <a href="${escapeHtml(a.url)}" style="color:${PRIMARY_COLOR};text-decoration:none;">${escapeHtml(a.title)}</a>
           </td>
-          <td style="padding:6px 12px;border:1px solid #e5e5e5;text-align:center;font-size:12px;color:#888;">${escapeHtml(typeLabels[a.type] || a.type)}</td>
+          <td style="padding:6px 12px;border:1px solid #e5e5e5;text-align:center;font-size:12px;color:#666666;">${escapeHtml(typeLabels[a.type] || a.type)}</td>
         </tr>`
     )
     .join('\n');
 
   const content = `
     <h1 style="margin:0 0 8px 0;font-size:20px;color:#333333;">Neue Inhalte indexiert</h1>
-    <p style="margin:0 0 24px 0;font-size:14px;color:#888888;">${escapeHtml(lvName)} &middot; ${dateStr}</p>
+    <p style="margin:0 0 24px 0;font-size:14px;color:#666666;">${escapeHtml(lvName)} &middot; ${dateStr}</p>
     <p style="margin:0 0 16px 0;font-size:15px;color:#555555;line-height:1.6;">
       Beim letzten Content-Sync wurden <strong>${newArticles.length} neue Artikel</strong> f&uuml;r ${escapeHtml(lvName)} indexiert:
     </p>
@@ -826,7 +826,7 @@ export function renderLvSyncNotificationTemplate(params: LvSyncNotificationTempl
       </tr>
       ${articleRows}
     </table>
-    <p style="margin:0;font-size:13px;color:#888888;">
+    <p style="margin:0;font-size:13px;color:#666666;">
       Diese Artikel sind jetzt im ${escapeHtml(BRAND.name)} durchsuchbar.
     </p>`;
 
@@ -842,55 +842,6 @@ Beim letzten Content-Sync wurden ${newArticles.length} neue Artikel für ${lvNam
 ${articleLines}
 
 Diese Artikel sind jetzt im ${BRAND.name} durchsuchbar.
-
---
-${BRAND.name} — KI-Werkzeuge für Grüne
-${PRIMARY_URL}`;
-
-  return { html: baseLayout(content), text };
-}
-
-export interface ContentDeliveryTemplateParams {
-  recipientName?: string;
-  contentTitle: string;
-  contentDescription?: string;
-  hasAttachment: boolean;
-}
-
-export function renderContentDeliveryTemplate(params: ContentDeliveryTemplateParams): {
-  html: string;
-  text: string;
-} {
-  const { recipientName, contentTitle, contentDescription, hasAttachment } = params;
-
-  const greeting = recipientName
-    ? `<p style="margin:0 0 16px 0;font-size:15px;color:#555555;line-height:1.6;">Hallo ${escapeHtml(recipientName)},</p>`
-    : '';
-
-  const descBlock = contentDescription
-    ? `<p style="margin:0 0 16px 0;font-size:15px;color:#555555;line-height:1.6;">${escapeHtml(contentDescription)}</p>`
-    : '';
-
-  const attachmentNote = hasAttachment
-    ? `<p style="margin:16px 0 0 0;font-size:13px;color:#888888;line-height:1.5;">Die Datei ist als Anhang beigef&uuml;gt.</p>`
-    : '';
-
-  const content = `
-    <h1 style="margin:0 0 16px 0;font-size:20px;color:#333333;">${escapeHtml(contentTitle)}</h1>
-    ${greeting}
-    ${descBlock}
-    <p style="margin:0 0 8px 0;font-size:15px;color:#555555;line-height:1.6;">
-      Dein Inhalt aus dem ${escapeHtml(BRAND.name)} ist bereit.
-    </p>
-    ${attachmentNote}`;
-
-  const greetingText = recipientName ? `Hallo ${recipientName},\n\n` : '';
-  const descText = contentDescription ? `${contentDescription}\n\n` : '';
-  const attachText = hasAttachment ? '\nDie Datei ist als Anhang beigefügt.' : '';
-
-  const text = `${contentTitle}
-
-${greetingText}${descText}Dein Inhalt aus dem ${BRAND.name} ist bereit.${attachText}
 
 --
 ${BRAND.name} — KI-Werkzeuge für Grüne

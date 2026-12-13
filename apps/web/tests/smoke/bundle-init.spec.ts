@@ -9,25 +9,43 @@ import { test, expect } from '@playwright/test';
  * not a function" or "Cannot read properties of undefined (reading
  * 'displayName')").
  *
- * Routes are picked to exercise each named vendor chunk in
- * `apps/web/vite.config.ts` advancedChunks.groups:
- *   - /imagine        → vendor-konva, pkg-canvas-editor
- *   - /boards         → vendor-collab, vendor-mermaid
- *   - /briefing       → vendor-recharts
- *   - /docs/<id>      → vendor-blocknote-export (lazy on Export click — not asserted here)
- *   - /chat, /start, /workplace, /settings → entry chunk only
+ * The entry's static closure is merged into a few `boot-*` chunks plus
+ * `vendor-react` (vite.config.ts advancedChunks.groups), so a module-init
+ * order mistake there would break EVERY route. The routes below pull in the
+ * lazy chunks that share modules with it (canvas editor, boards, charts):
+ *   - /imagine        → canvas editor (lazy)
+ *   - /boards         → collab, mermaid (lazy)
+ *   - /briefing       → recharts (lazy)
+ *   - /chat, /start, /workplace, /settings → boot chunks only
+ *
+ * Besides the chunk-init fingerprints, each route must mount React into #root
+ * and must not fail to load any JS asset (a renamed/missing chunk).
  *
  * The test fails on ANY pageerror or console-error matching the chunk-init
  * fingerprints. Other unrelated errors (network failures from missing API
  * stubs etc.) are tolerated by the matcher.
  */
 
+// Each engine words the same error differently, and the config runs all three.
+// Without the Firefox/WebKit variants the test is green there by construction
+// (measured: WebKit matched 1 of 4 error kinds, Firefox 2 of 4).
 const CHUNK_INIT_PATTERNS = [
   /TypeError: \w+ is not a function/i,
-  /Cannot read propert(y|ies) of undefined/i,
-  /Cannot read propert(y|ies) of null/i,
+  // V8
+  /Cannot read propert(y|ies) of (undefined|null)/i,
   /\w+ is not defined/i,
+  // SpiderMonkey
+  /can't access property .+ (of|is) (undefined|null)/i,
+  // JavaScriptCore
+  /(undefined|null) is not an object/i,
+  /Can't find variable/i,
 ];
+
+// Uncaught syntax errors mean a chunk uses syntax the engine cannot parse —
+// the cross-browser failure the build target is meant to prevent. Only
+// matched on pageerror: console errors carry JSON.parse noise from the
+// missing API.
+const PAGE_ONLY_PATTERNS = [/^SyntaxError:/];
 
 const ROUTES = [
   '/login',
@@ -64,9 +82,25 @@ for (const route of ROUTES) {
         })
     );
 
+    // index.html loads react-scan from unpkg on every localhost host, and the
+    // preview server is one. An unpinned third-party script is not part of
+    // the bundle: its latest release kept Firefox from reaching networkidle
+    // on /login (run 45568850041). Same block as tests/e2e/fixtures/apiFixtures.ts.
+    await page.route('**/react-scan/**', (route) => route.abort());
+
     page.on('pageerror', (err) => {
       const msg = `${err.name}: ${err.message}`;
-      if (CHUNK_INIT_PATTERNS.some((p) => p.test(msg))) errors.push(`pageerror ${msg}`);
+      if ([...CHUNK_INIT_PATTERNS, ...PAGE_ONLY_PATTERNS].some((p) => p.test(msg))) {
+        errors.push(`pageerror ${msg}`);
+      }
+    });
+
+    const failedAssets: string[] = [];
+    page.on('response', (res) => {
+      const url = new URL(res.url());
+      if (url.pathname.startsWith('/assets/') && res.status() >= 400) {
+        failedAssets.push(`${res.status()} ${url.pathname}`);
+      }
     });
 
     page.on('console', (msg) => {
@@ -82,5 +116,18 @@ for (const route of ROUTES) {
     await page.waitForTimeout(500);
 
     expect(errors, `chunk-init errors on ${route}:\n${errors.join('\n')}`).toEqual([]);
+    expect(failedAssets, `asset requests failed on ${route}`).toEqual([]);
+    // React mounted: #root holds rendered DOM (splash, login, or the page).
+    await expect(page.locator('#root > *').first()).toBeAttached({ timeout: 10_000 });
   });
 }
+
+test('boot closure stays a handful of files', async ({ request }) => {
+  // The static closure is what loads before first paint; a regression back to
+  // hundreds of tiny chunks shows up as many module scripts / preloads.
+  const html = await (await request.get('/')).text();
+  const boot =
+    html.match(/<(script type="module"|link rel="modulepreload")[^>]*assets\/js\//g) ?? [];
+  expect(boot.length).toBeGreaterThan(0);
+  expect(boot.length).toBeLessThanOrEqual(12);
+});

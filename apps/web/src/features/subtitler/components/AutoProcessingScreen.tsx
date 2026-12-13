@@ -1,12 +1,14 @@
 import { type JobErrorCode, type SubtitleSegment } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
-import { ProcessingState } from '@gruenerator/ui';
+import { ProcessingState, announce } from '@gruenerator/ui';
 import { motion, AnimatePresence } from 'motion/react';
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { MdCheck, MdError } from 'react-icons/md';
 
 import JobErrorNotice from '../../../components/common/JobErrorNotice';
 import { useDesktopNotify } from '../../../utils/desktopNotification';
+
+import type React from 'react';
 
 const POLL_INTERVAL = 2000;
 const POLL_INTERVAL_EXTENDED = 5000;
@@ -142,6 +144,19 @@ const AutoProcessingScreen: React.FC<AutoProcessingScreenProps> = ({
     };
   }, [uploadId, pollProgress]);
 
+  const label =
+    activeStepIndex === 0
+      ? 'Untertitel werden generiert...'
+      : status === 'complete'
+        ? ''
+        : 'Wird fertiggestellt...';
+
+  // Start, stage change and completion — not the progress percentage, which ticks.
+  const spoken = status === 'error' ? '' : status === 'complete' ? 'Fertig!' : label;
+  useEffect(() => {
+    announce(spoken, 'polite');
+  }, [spoken]);
+
   if (status === 'error') {
     return (
       <div className="flex flex-col items-center gap-md py-xl">
@@ -164,13 +179,6 @@ const AutoProcessingScreen: React.FC<AutoProcessingScreenProps> = ({
     );
   }
 
-  const label =
-    activeStepIndex === 0
-      ? 'Untertitel werden generiert...'
-      : status === 'complete'
-        ? ''
-        : 'Wird fertiggestellt...';
-
   return (
     <>
       <ProcessingState
@@ -180,7 +188,7 @@ const AutoProcessingScreen: React.FC<AutoProcessingScreenProps> = ({
           <AnimatePresence>
             {status === 'complete' && (
               <motion.div
-                className="flex items-center gap-sm font-medium text-primary-600"
+                className="flex items-center gap-sm font-medium text-primary-600 dark:text-primary-400"
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}

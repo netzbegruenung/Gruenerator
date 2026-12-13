@@ -9,6 +9,30 @@ export {
 // Confirm/reject flow for chat-proposed actions (shared POST; platform cards render around it)
 export { confirmChatAction, type ConfirmActionOutcome } from './lib/confirmAction';
 
+// Alt text of one carousel slide, and the sharepic placeholder bloom as data;
+// both barrels export them so web and app read the same values.
+export { slideAltText } from './lib/slideAltText';
+export {
+  BLOOM_COLORS,
+  BLOOM_FLOWERS,
+  BLOOM_TINT,
+  BLOOM_VIEWBOX,
+  DRAW_BEZIER,
+  TINT_DELAY_S,
+  TINT_DURATION_S,
+  TINT_OPACITY,
+  WILT_S,
+  bloomElapsedMs,
+  type BloomFlower,
+} from './lib/sharepicBloom';
+export {
+  countOpenConfirmCards,
+  useConfirmActionStore,
+  useConfirmCard,
+  type ConfirmCardStatus,
+  type ConfirmOutcomeHandler,
+} from './stores/confirmActionStore';
+
 // Chat Surface Context (per-surface agent/mode/model state)
 export {
   ChatSurfaceProvider,
@@ -77,21 +101,14 @@ export {
   supportsSourceTier,
 } from './lib/notebookSourceTier';
 
-// Notebook answer mode — shared registry for the notebook page's mode picker
+// Notebook composer modes — Magic Search and Manuell on the start pages
 export {
-  NOTEBOOK_ANSWER_MODES,
-  DEFAULT_NOTEBOOK_ANSWER_MODE,
-  notebookAnswerModeDef,
-  answerModeLabel,
-  answerModeAutoHint,
+  DEFAULT_NOTEBOOK_COMPOSER_MODE,
   NOTEBOOK_COMPOSER_MODES,
   notebookComposerModeDef,
-  toNotebookAnswerMode,
   detectMagicIntent,
-  composerModeRunsLiveSearch,
   composerSubmitAction,
   type MagicIntent,
-  type NotebookAnswerModeDef,
   type NotebookComposerMode,
   type NotebookComposerModeDef,
 } from './lib/notebookAnswerMode';
@@ -109,6 +126,7 @@ export {
   useChatConfigStore,
   useChatFetch,
   useChatEndpoints,
+  type ArtifactShareTarget,
   type ChatConfig,
   type ChatVoice,
   type ChatVoiceThread,
@@ -159,14 +177,14 @@ export {
   isThreadReadOnly,
   isThreadTeamChat,
   isThreadCollaborative,
+  isThreadTemporary,
   markThreadTeamShared,
   setThreadGroupId,
   subscribeThreadTags,
   resolveThreadBySlugSuffix,
-  requestThreadListReload,
-  subscribeThreadListReload,
   type ExternalThreadEntry,
 } from './runtime/GrueneratorThreadListAdapter';
+export { requestThreadListReload, subscribeThreadListReload } from './runtime/threadListReload';
 export { mayReplaceTurn } from './hooks/mayReplaceTurn';
 export { buildThreadPath } from './lib/threadPath';
 export { requestDailyBriefingNow, useDailyBriefing } from './hooks/useDailyBriefing';
@@ -210,6 +228,7 @@ export {
   type NotebookAdapterConfig,
   type NotebookMessageMetadata,
   type NotebookAdapterCallbacks,
+  type NotebookRecipeChoice,
   type SharepicContextConfig,
 } from './runtime/NotebookModelAdapter';
 export {
@@ -222,6 +241,8 @@ export {
   type CategoryFilterConfig,
 } from './components/notebook/NotebookComposer';
 export { type CategoryFilterField } from './components/notebook/NotebookSettingsPopover';
+export { type NotebookRecipeGroup } from './components/notebook/NotebookRecipeChip';
+export { useNotebookRecipeGroups } from './hooks/useNotebookRecipeGroups';
 
 // Thread Components
 export { GrueneratorThread } from './components/thread/GrueneratorThread';
@@ -235,6 +256,12 @@ export { ReadonlyThreadView } from './components/shared/ReadonlyThreadView';
 export { SharepicArtifactPanel } from './components/SharepicArtifactPanel';
 export { ArtifactPanel } from './components/ArtifactPanel';
 export { useDockedPanelActive } from './hooks/useDockedPanelActive';
+export {
+  useArtifactLiveStore,
+  useArtifactPanelExpanded,
+  type ResearchLogArtifact,
+  type ResearchLogStep,
+} from './stores/artifactLiveStore';
 export { useReportPanelDockable } from './hooks/useReportPanelDockable';
 export {
   composerActiveChipClass,
@@ -242,12 +269,15 @@ export {
   composerToolbarButtonClass,
 } from './lib/utils';
 export { useChatDensity, type ChatDensity } from './components/thread/chatDensityContext';
-export { GrueneratorComposer } from './components/thread/GrueneratorComposer';
+export {
+  AI_DISCLAIMER_COMPACT,
+  GrueneratorComposer,
+} from './components/thread/GrueneratorComposer';
+export { ComposerProjectPicker } from './components/thread/ComposerProjectPicker';
 export {
   type ComposerOption,
   ComposerOptionPicker,
 } from './components/thread/ComposerOptionPicker';
-export { type ComposerPreset } from './components/thread/PlusMenu';
 export { FileMentionPopover } from './components/thread/FileMentionPopover';
 export { DocumentChatPicker } from './components/thread/DocumentChatPicker';
 export { SkillLibraryModal } from './components/skills/SkillLibraryModal';
@@ -255,9 +285,9 @@ export { useSkillFavoritesStore } from './stores/skillFavoritesStore';
 export { PlusMenu } from './components/thread/PlusMenu';
 export { UserMessage } from './components/thread/UserMessage';
 export { AssistantMessage } from './components/thread/AssistantMessage';
-export { AnswerModeChip } from './components/message-parts/AnswerModeChip';
 export { WelcomeScreen } from './components/thread/WelcomeScreen';
 export { RecipeStarters } from './components/thread/RecipeStarters';
+export { useRecipeMentionRequest, type RecipeLink } from './hooks/useRecipeMentionRequest';
 export {
   GrueneratorThreadListItem,
   GrueneratorArchivedThreadListItem,
@@ -280,6 +310,20 @@ export { MessageSourcesButton } from './components/message-parts/MessageSourcesB
 export { MessageTTSButton } from './components/message-parts/MessageTTSButton';
 export { useMessageTTS, type TTSState } from './hooks/useMessageTTS';
 export { stripForSpeech } from './lib/speechText';
+export { pickGoogleFiles, type PickedGoogleFile } from './lib/googlePicker';
+export {
+  CLOUD_EXPORT_LABELS,
+  CloudExportError,
+  notifyCloudExportResult,
+  uploadToCloud,
+} from './lib/cloudExport';
+export {
+  CONNECTOR_SEND_LABELS,
+  fetchConnectorTargets,
+  notifyConnectorSendResult,
+  sendToConnector,
+} from './lib/connectorSend';
+export { ConnectorTargetDialog } from './components/ConnectorTargetDialog';
 
 // Citation Context
 export {
@@ -300,7 +344,12 @@ export {
   useCitationPanel,
   type CitationPanelSource,
 } from './context/CitationPanelContext';
-export { CitationSidePanel } from './components/message-parts/CitationSidePanel';
+export {
+  CitationSidePanel,
+  type CitationOriginalViewer,
+  type CitationOriginalViewerProps,
+  type CitationPdfMark,
+} from './components/message-parts/CitationSidePanel';
 
 // Layout & UI Components
 export { ChatLayout } from './components/ChatLayout';
@@ -403,6 +452,7 @@ export {
   useUserShareLinksQuery,
   useWolkeBrowseQuery,
   useConnectProvidersQuery,
+  useConnectedProvidersQuery,
   useConnectBrowseQuery,
   MCP_SERVER_MENTIONS_QUERY_KEY,
   type ChatShareLink,
@@ -440,6 +490,7 @@ export { domainHue, domainInitial, extractDomain, getHostname } from './lib/urlU
 export { cn } from './lib/utils';
 export { loadPhosphorModule } from './lib/phosphorAgentIcon';
 export { chatSuggestions } from './lib/suggestions';
+export { resolveSkillIcon } from './lib/skillIcons';
 export {
   agentsList,
   listedAgentsList,
@@ -472,6 +523,7 @@ export {
   setMentionLocale,
   getMentionLocale,
   setMentionLandesverbaende,
+  setScheduledTasksEnabled,
   setHiddenSkillMentions,
   setCustomAgents,
   getCustomAgentMentionables,
@@ -646,6 +698,7 @@ export {
   resolveDocumentSlug,
   clearDocumentSlugs,
   documentToSlug,
+  splitByOrigin,
   type DocumentMention,
   type DocumentSourceType,
   type NotebookCollectionItem,

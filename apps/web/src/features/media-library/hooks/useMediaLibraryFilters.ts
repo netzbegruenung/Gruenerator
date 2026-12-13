@@ -1,4 +1,9 @@
-import { mediathekFilterSchema, type MediathekFilter } from '@gruenerator/contracts';
+import {
+  canvasFormatIdSchema,
+  mediathekFilterSchema,
+  type CanvasFormatId,
+  type MediathekFilter,
+} from '@gruenerator/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
@@ -11,12 +16,15 @@ const SEARCH_DEBOUNCE_MS = 400;
 export interface MediaLibraryFilters {
   type: MediaTypeFilter;
   sort: SortOrder;
+  /** One design format (`?format=`); only read while the type is „Designs". */
+  format: CanvasFormatId | null;
   /** What is typed right now — drives the search field and the chip. */
   searchInput: string;
   /** {@link searchInput} after the debounce — drives the query. */
   search: string;
   setType: (type: MediaTypeFilter) => void;
   setSort: (sort: SortOrder) => void;
+  setFormat: (format: CanvasFormatId | null) => void;
   setSearchInput: (value: string) => void;
   reset: () => void;
   /** Anything narrower than „all media, newest first". */
@@ -32,6 +40,10 @@ export function useMediaLibraryFilters(): MediaLibraryFilters {
   const [params, setParams] = useSearchParams();
   const type = mediathekFilterSchema.catch('all').parse(params.get('typ'));
   const sort: SortOrder = params.get('sort') === 'oldest' ? 'oldest' : 'newest';
+  const format =
+    type === 'design'
+      ? canvasFormatIdSchema.nullable().catch(null).parse(params.get('format'))
+      : null;
 
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
@@ -55,7 +67,21 @@ export function useMediaLibraryFilters(): MediaLibraryFilters {
   );
 
   const setType = useCallback(
-    (value: MediaTypeFilter) => setParam('typ', value === 'all' ? null : value),
+    (value: MediaTypeFilter) =>
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (value === 'all') next.delete('typ');
+          else next.set('typ', value);
+          if (value !== 'design') next.delete('format');
+          return next;
+        },
+        { replace: true }
+      ),
+    [setParams]
+  );
+  const setFormat = useCallback(
+    (value: CanvasFormatId | null) => setParam('format', value),
     [setParam]
   );
   const setSort = useCallback(
@@ -70,6 +96,7 @@ export function useMediaLibraryFilters(): MediaLibraryFilters {
         const next = new URLSearchParams(prev);
         next.delete('typ');
         next.delete('sort');
+        next.delete('format');
         return next;
       },
       { replace: true }
@@ -79,10 +106,12 @@ export function useMediaLibraryFilters(): MediaLibraryFilters {
   return {
     type,
     sort,
+    format,
     searchInput,
     search,
     setType,
     setSort,
+    setFormat,
     setSearchInput,
     reset,
     isFiltered: type !== 'all' || sort !== 'newest' || searchInput.trim() !== '',

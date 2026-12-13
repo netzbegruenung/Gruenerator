@@ -6,11 +6,7 @@
 // runtime lives in GrueneratorChatRuntime.tsx and is loaded lazily.
 
 import { type ThreadMessageLike, type ToolCallMessagePart } from '@assistant-ui/react';
-import {
-  notebookAnswerModeReasonSchema,
-  notebookResolvedAnswerModeSchema,
-  type BrowserSessionMeta,
-} from '@gruenerator/contracts';
+import { type BrowserSessionMeta } from '@gruenerator/contracts';
 
 import {
   type ComputeData,
@@ -88,10 +84,6 @@ export interface LoadedMessage {
     browserSession?: BrowserSessionMeta;
     agentId?: string;
     toolCalls?: PersistedToolCall[];
-    /** Notebook answers only: the mode the answer ran in, and why (see
-     *  `notebookAnswerModeEventSchema`). Read defensively — `unknown` on purpose. */
-    answerMode?: unknown;
-    answerModeReason?: unknown;
     /** Notebook answers that ran with the Quellen-Ampel on. */
     sourceTier?: unknown;
     senderId?: string;
@@ -302,19 +294,11 @@ function buildCustomMetadata(metadata: LoadedMessage['metadata']): Record<string
   // native adapter, see lib/toolDerivedCustom.ts.
   Object.assign(custom, buildToolDerivedCustom(metadata.toolCalls));
 
-  // The notebook mode chip. Mobile reloads notebook threads through this
-  // converter, not `convertNotebookLoadedMessages`; validated, not copied.
-  const answerMode = notebookResolvedAnswerModeSchema.safeParse(metadata.answerMode);
-  if (answerMode.success) {
-    custom.answerMode = answerMode.data;
-    const reason = notebookAnswerModeReasonSchema.safeParse(metadata.answerModeReason);
-    if (reason.success) custom.answerModeReason = reason.data;
-  }
   if (metadata.sourceTier === 'documents-first') custom.sourceTier = metadata.sourceTier;
 
   // Derived: drives the message-action affordances (copy/regenerate context)
   // and the thumbs feedback button (traceId), so it must survive reload.
-  if (metadata.intent || metadata.traceId) {
+  if (metadata.intent || metadata.traceId || metadata.recipesUsed?.length) {
     custom.streamMetadata = {
       intent: metadata.intent ?? 'direct',
       searchCount: metadata.searchCount ?? 0,
@@ -367,30 +351,23 @@ export function convertNotebookLoadedMessages(messages: LoadedMessage[]): Thread
     // snake_case records its retrieval returned. On a notebook thread it is
     // always the latter, and mapping is what turns them into badges.
     const rawCitations = (m.metadata?.citations ?? []) as unknown[];
-    const answerMode = notebookResolvedAnswerModeSchema.safeParse(m.metadata?.answerMode);
-    const answerModeReason = notebookAnswerModeReasonSchema.safeParse(m.metadata?.answerModeReason);
+    const recipesUsed = m.metadata?.recipesUsed;
     const custom: Record<string, unknown> = {
       citations: mapRawCitationsToChat(rawCitations),
       rawCitations,
       sources: m.metadata?.sources ?? [],
       question: questionFor(idx),
       persistedMessageId: m.id,
-      // Reload half of the thumbs feedback: the buttons only show when the
-      // trace id is here, the same shape NotebookModelAdapter builds live.
-      ...(m.metadata?.traceId
+      // Reload half of the thumbs feedback (trace id) and of „Rezept: …" —
+      // the same shape NotebookModelAdapter builds live.
+      ...(m.metadata?.traceId || recipesUsed?.length
         ? {
             streamMetadata: {
               intent: 'direct',
               searchCount: 0,
-              traceId: m.metadata.traceId,
+              ...(m.metadata?.traceId && { traceId: m.metadata.traceId }),
+              ...(recipesUsed?.length && { recipesUsed }),
             },
-          }
-        : {}),
-      // The mode chip — the reload half of the live `answer_mode` event.
-      ...(answerMode.success
-        ? {
-            answerMode: answerMode.data,
-            ...(answerModeReason.success && { answerModeReason: answerModeReason.data }),
           }
         : {}),
       ...(m.metadata?.sourceTier === 'documents-first' ? { sourceTier: 'documents-first' } : {}),

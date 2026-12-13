@@ -13,7 +13,9 @@
  * Notebooks lesbar, ohne dass der user_id-Filter in `documentRetrieval` fällt.
  */
 import { applyContextCap } from '../../utils/contextCap.js';
+import { SENTENCE_OVERLAP_CHARS } from '../document-services/TextChunker/chunkPostProcessing.js';
 import { buildPageRangesFromRaw } from '../document-services/TextChunker/pageMarkerProcessing.js';
+import { projectSharedContentIdsSql } from '../groups/projectSharedContent.js';
 import { resolveWolkeDisplayUrl } from '../scrapers/utils/wolkeShareSecrets.js';
 import { uploadCopyKey } from '../search/SearchResultProcessor.js';
 
@@ -307,6 +309,30 @@ function matchesFilter(row: NotebookSourceRow, filter: SourceFilter | undefined)
   return true;
 }
 
+/** Alle Quellen eines Notebooks, gefiltert und sortiert — ohne Seitengrenze. */
+export async function allNotebookSources(
+  input: {
+    collectionId: string;
+    sortBy?: SourceSortBy | undefined;
+    order?: SortOrder | undefined;
+    filter?: SourceFilter | undefined;
+  },
+  deps: Pick<NotebookSourcesDeps, 'db' | 'helper'>
+): Promise<NotebookSourceRow[]> {
+  const links = await deps.helper.getCollectionDocuments(input.collectionId);
+  const rows = await fetchDocumentMetadata(
+    deps.db,
+    links.map((l) => l.document_id),
+    { withChars: true }
+  );
+  const sortBy = input.sortBy ?? 'date';
+  const order = input.order ?? (DESC_BY_DEFAULT.has(sortBy) ? 'desc' : 'asc');
+  return rows
+    .map(toSourceRow)
+    .filter((r) => matchesFilter(r, input.filter))
+    .sort(compareRows(sortBy, order));
+}
+
 export async function listNotebookSources(
   input: {
     collectionId: string;
@@ -318,18 +344,7 @@ export async function listNotebookSources(
   },
   deps: Pick<NotebookSourcesDeps, 'db' | 'helper'>
 ): Promise<{ total: number; items: NotebookSourceRow[] }> {
-  const links = await deps.helper.getCollectionDocuments(input.collectionId);
-  const rows = await fetchDocumentMetadata(
-    deps.db,
-    links.map((l) => l.document_id),
-    { withChars: true }
-  );
-  const sortBy = input.sortBy ?? 'date';
-  const order = input.order ?? (DESC_BY_DEFAULT.has(sortBy) ? 'desc' : 'asc');
-  const filtered = rows
-    .map(toSourceRow)
-    .filter((r) => matchesFilter(r, input.filter))
-    .sort(compareRows(sortBy, order));
+  const filtered = await allNotebookSources(input, deps);
   const offset = Math.max(0, Math.floor(input.offset ?? 0));
   const limit = Math.min(
     LIST_MAX_LIMIT,
@@ -404,12 +419,15 @@ export interface ReaderSource {
   ownerUserId: string;
   title: string;
   sourceUrl: string | null;
+  /** The kept upload (`documentOriginals.ts`); `null` for everything ingested before it or not uploaded. */
+  original: { path: string; filename: string | null; mimetype: string | null } | null;
 }
 
 /**
  * Der Zugriff des Dokument-Readers auf eine eigene Quelle: die Eigentümer*in
- * liest immer, alle anderen nur über `resolveSourceInNotebook` — dieselbe Regel
- * wie `notebook_quellen`. `null` ohne Zugriff, egal warum: ein fremdes Dokument
+ * liest immer, Mitglieder eines Projekts, in das die Datei geteilt ist, ebenso;
+ * alle anderen nur über `resolveSourceInNotebook` — dieselbe Regel wie
+ * `notebook_quellen`. `null` ohne Zugriff, egal warum: ein fremdes Dokument
  * sieht aus wie ein fehlendes.
  */
 export async function resolveReaderSource(
@@ -420,11 +438,20 @@ export async function resolveReaderSource(
     user_id: string | null;
     title: string | null;
     source_url: string | null;
-  }>('SELECT user_id, title, source_url FROM documents WHERE id = $1 AND deleted_at IS NULL', [
-    input.documentId,
-  ]);
+    file_path: string | null;
+    filename: string | null;
+    metadata: Record<string, unknown> | null;
+    project_shared: boolean | null;
+  }>(
+    `SELECT user_id, title, source_url, file_path, filename, metadata,
+            id::text IN ${projectSharedContentIdsSql('documents', '$2')} AS project_shared
+       FROM documents WHERE id = $1 AND deleted_at IS NULL`,
+    [input.documentId, input.userId]
+  );
   if (!row?.user_id) return null;
-  if (row.user_id !== input.userId) {
+  // Shared into a Projekt the reader actively belongs to: the same rule as the
+  // chat's document scope (`documentScopeAccess.ts`).
+  if (row.user_id !== input.userId && !row.project_shared) {
     if (!input.notebookId) return null;
     const shared = await resolveSourceInNotebook(
       { collectionId: input.notebookId, sourceId: input.documentId, userId: input.userId },
@@ -436,6 +463,13 @@ export async function resolveReaderSource(
     ownerUserId: row.user_id,
     title: row.title || '(ohne Titel)',
     sourceUrl: documentLink(row.source_url),
+    original: row.file_path
+      ? {
+          path: row.file_path,
+          filename: row.filename ?? null,
+          mimetype: typeof row.metadata?.mimetype === 'string' ? row.metadata.mimetype : null,
+        }
+      : null,
   };
 }
 
@@ -481,17 +515,79 @@ export function locateInOriginal(text: string, chunks: DocumentChunkItem[]): Chu
   });
 }
 
+/** Kürzeste Überlappung, die als Wiederholung gilt; ein kürzerer gleicher Anfang ist Zufall. */
+const MIN_CHUNK_OVERLAP = 20;
+
 /**
- * Offsets in den aus Chunks zusammengesetzten Text. Die Nutzlast-Offsets zeigen
- * ins Original und gelten hier NICHT.
+ * Wie viele Zeichen am Anfang von `next` schon am Ende von `joined` stehen.
+ * Der Chunker wiederholt die letzten Sätze eines Chunks am Anfang des nächsten
+ * (`sentenceRepack`) — byte-gleich, weil beide aus demselben Text geschnitten
+ * sind. Die frühste Fundstelle ist die längste Überlappung. Gesucht wird nur
+ * in den letzten `SENTENCE_OVERLAP_CHARS` Zeichen: ein Absatz, der im Text
+ * wirklich zweimal hintereinander steht, ist länger und bleibt doppelt.
  */
-export function locateInJoined(chunks: DocumentChunkItem[]): ChunkLocator[] {
-  let cursor = 0;
-  return chunks.map((c, i) => {
-    const start = cursor + (i === 0 ? 0 : 2);
-    cursor = start + c.text.length;
-    return { index: c.index, charStart: start, charEnd: cursor, pageNumber: c.pageNumber ?? null };
+function chunkOverlap(joined: string, next: string): number {
+  const probe = next.slice(0, MIN_CHUNK_OVERLAP);
+  if (probe.length < MIN_CHUNK_OVERLAP) return 0;
+  let pos = joined.indexOf(
+    probe,
+    Math.max(0, joined.length - Math.min(next.length, SENTENCE_OVERLAP_CHARS))
+  );
+  while (pos !== -1) {
+    if (next.startsWith(joined.slice(pos))) return joined.length - pos;
+    pos = joined.indexOf(probe, pos + 1);
+  }
+  return 0;
+}
+
+/**
+ * Der Text einer Quelle ohne gespeichertes Original: die Chunks in Reihenfolge,
+ * ihre Überlappung nur einmal. Bloß aneinandergehängt stand jede Überlappung
+ * doppelt im Text — eine Wortzählung lag dann um ein Viertel zu hoch (#6144).
+ * Die Offsets zeigen in diesen Text; die Nutzlast-Offsets zeigen ins Original
+ * und gelten hier NICHT. Ohne erkannte Überlappung trennt eine Leerzeile.
+ */
+export function joinChunks(chunks: readonly DocumentChunkItem[]): {
+  text: string;
+  chunkMap: ChunkLocator[];
+} {
+  let text = '';
+  const chunkMap = chunks.map((c, i) => {
+    const overlap = i === 0 ? 0 : chunkOverlap(text, c.text);
+    let start: number;
+    if (i === 0) {
+      start = 0;
+      text = c.text;
+    } else if (overlap > 0) {
+      start = text.length - overlap;
+      text += c.text.slice(overlap);
+    } else {
+      start = text.length + 2;
+      text = `${text}\n\n${c.text}`;
+    }
+    return {
+      index: c.index,
+      charStart: start,
+      charEnd: start + c.text.length,
+      pageNumber: c.pageNumber ?? null,
+    };
   });
+  return { text, chunkMap };
+}
+
+/**
+ * Der Lesetext einer Quelle: das gespeicherte Original, wo es eins gibt, sonst
+ * die Verkettung der Chunks — samt Offsets jedes Chunks im gewählten Text.
+ * Eine Regel für die Lese-Werkzeuge und die Zitat-Seitenleiste.
+ */
+export function composeSourceText(
+  original: string | null,
+  chunks: DocumentChunkItem[]
+): { text: string; fromOriginal: boolean; chunkMap: ChunkLocator[] } {
+  if (original?.trim()) {
+    return { text: original, fromOriginal: true, chunkMap: locateInOriginal(original, chunks) };
+  }
+  return { ...joinChunks(chunks), fromOriginal: false };
 }
 
 /** Der Fehlertext von `getDocumentChunks` für eine Quelle ohne Chunks. */
@@ -520,19 +616,11 @@ export async function readSourceText(
     deps.documentService.getDocumentChunks(input.ownerUserId, input.sourceId),
   ]);
   const chunks = chunksOrThrow(chunkResult);
-  const original = rows[0]?.markdown_content ?? '';
-  if (original.trim()) {
-    return {
-      text: original,
-      origin: 'original',
-      chunkMap: locateInOriginal(original, chunks),
-      chunks,
-    };
-  }
+  const composed = composeSourceText(rows[0]?.markdown_content ?? null, chunks);
   return {
-    text: chunks.map((c) => c.text).join('\n\n'),
-    origin: 'chunks',
-    chunkMap: locateInJoined(chunks),
+    text: composed.text,
+    origin: composed.fromOriginal ? 'original' : 'chunks',
+    chunkMap: composed.chunkMap,
     chunks,
   };
 }

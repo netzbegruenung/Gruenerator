@@ -1,4 +1,4 @@
-import { type NotebookDocumentRecord } from '@gruenerator/contracts';
+import { type NotebookDocumentRecord, type NotebookSourcePriority } from '@gruenerator/contracts';
 import { formatRelativeTime } from '@gruenerator/shared/utils';
 import {
   Button,
@@ -6,7 +6,12 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@gruenerator/ui';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -32,8 +37,33 @@ interface SourceTableProps {
   actions: RowAction[];
   onRemove: (ids: string[]) => Promise<void>;
   onReindex?: (ids: string[]) => Promise<void>;
+  /** Ohne Handler (keine Bearbeitungsrechte) erscheint das Untermenü „Priorität" nicht. */
+  onSetPriority?: (doc: NotebookDocumentRecord, priority: NotebookSourcePriority) => void;
   disabled?: boolean;
   footer?: ReactNode;
+}
+
+const PRIORITY_LEVELS: ReadonlyArray<{ value: NotebookSourcePriority; label: string }> = [
+  { value: 'high', label: 'Hoch' },
+  { value: 'normal', label: 'Normal' },
+  { value: 'low', label: 'Niedrig' },
+];
+
+/** Abzeichen nur für eine gesetzte Stufe; „Normal" bleibt unmarkiert. */
+function PriorityBadge({ priority }: { priority: NotebookDocumentRecord['priority'] }) {
+  if (priority === 'high')
+    return (
+      <span className="shrink-0 rounded-sm bg-primary-600/15 px-xs text-[11px] font-semibold text-primary-800 dark:text-primary-200">
+        Maßgeblich
+      </span>
+    );
+  if (priority === 'low')
+    return (
+      <span className="shrink-0 rounded-sm bg-grey-200 px-xs text-[11px] font-semibold text-grey-700 dark:bg-grey-700 dark:text-grey-200">
+        Nachrangig
+      </span>
+    );
+  return null;
 }
 
 const COLS =
@@ -46,6 +76,7 @@ export function SourceTable({
   actions,
   onRemove,
   onReindex,
+  onSetPriority,
   disabled = false,
   footer,
 }: SourceTableProps) {
@@ -122,107 +153,157 @@ export function SourceTable({
       ) : null}
 
       <div className="rounded-lg border border-grey-200 text-sm dark:border-grey-700">
-        <div
-          className={cn(
-            'grid items-center gap-sm rounded-t-lg bg-background-alt px-md py-sm text-xs tracking-wide text-grey-500 uppercase',
-            COLS
-          )}
-        >
-          <Checkbox
-            checked={allChecked}
-            onCheckedChange={(v) =>
-              setChecked(v === true ? new Set(rows.map((r) => r.id)) : new Set())
-            }
-            aria-label="Alle auswählen"
-          />
-          <span>Name</span>
-          <span className="hidden @min-[760px]:block">Umfang</span>
-          <span className="hidden @min-[760px]:block">Hinzugefügt</span>
-          <span className="hidden @min-[760px]:block">Status</span>
-          <span />
-        </div>
-
-        {rows.map((doc) => {
-          const isChecked = checked.has(doc.id);
-          const status = sourceStatus(doc);
-          const added = formatRelativeTime(doc.created_at);
-          const rowActions = actions.filter((a) => !a.when || a.when(doc));
-          return (
-            <div
-              key={doc.id}
-              className={cn(
-                'grid items-center gap-sm border-t border-grey-200 px-md py-sm dark:border-grey-700',
-                COLS,
-                isChecked && 'bg-secondary-600/8'
-              )}
-            >
+        {/* Ein Raster, das wie eine Tabelle aussieht, muss sich auch so vorlesen:
+            ohne die Rollen hörte man „Bereit" ohne Spalte und ohne Datei dazu. */}
+        <div role="table" aria-label="Quellen" aria-rowcount={rows.length + 1}>
+          <div
+            role="row"
+            className={cn(
+              'grid items-center gap-sm rounded-t-lg bg-background-alt px-md py-sm text-xs tracking-wide text-grey-500 uppercase',
+              COLS
+            )}
+          >
+            <div role="columnheader" className="flex items-center">
               <Checkbox
-                checked={isChecked}
-                onCheckedChange={(v) => toggle(doc.id, v === true)}
-                aria-label={`${doc.title} auswählen`}
+                checked={allChecked}
+                onCheckedChange={(v) =>
+                  setChecked(v === true ? new Set(rows.map((r) => r.id)) : new Set())
+                }
+                aria-label="Alle auswählen"
               />
-              <div className="flex min-w-0 items-center gap-sm">
-                <span
-                  aria-hidden
-                  className="inline-flex size-[30px] shrink-0 items-center justify-center rounded-md bg-secondary-600/15 text-[8px] font-bold text-secondary-700 dark:text-secondary-300"
-                >
-                  {kindLabel(doc)}
-                </span>
-                <div className="flex min-w-0 flex-col">
-                  <button
-                    type="button"
-                    onClick={() => onPreview(doc)}
-                    className="truncate text-left hover:text-secondary-700 hover:underline dark:hover:text-secondary-300"
+            </div>
+            <span role="columnheader">Name</span>
+            <span role="columnheader" className="hidden @min-[760px]:block">
+              Umfang
+            </span>
+            <span role="columnheader" className="hidden @min-[760px]:block">
+              Hinzugefügt
+            </span>
+            <span role="columnheader" className="hidden @min-[760px]:block">
+              Status
+            </span>
+            <span role="columnheader">
+              <span className="sr-only">Aktionen</span>
+            </span>
+          </div>
+
+          {rows.map((doc) => {
+            const isChecked = checked.has(doc.id);
+            const status = sourceStatus(doc);
+            const added = formatRelativeTime(doc.created_at);
+            const rowActions = actions.filter((a) => !a.when || a.when(doc));
+            return (
+              <div
+                key={doc.id}
+                role="row"
+                className={cn(
+                  'grid items-center gap-sm border-t border-grey-200 px-md py-sm dark:border-grey-700',
+                  COLS,
+                  isChecked && 'bg-secondary-600/8'
+                )}
+              >
+                <div role="cell" className="flex items-center">
+                  <Checkbox
+                    checked={isChecked}
+                    onCheckedChange={(v) => toggle(doc.id, v === true)}
+                    aria-label={`${doc.title} auswählen`}
+                  />
+                </div>
+                <div role="cell" className="flex min-w-0 items-center gap-sm">
+                  <span
+                    aria-hidden
+                    className="inline-flex size-[30px] shrink-0 items-center justify-center rounded-md bg-secondary-600/15 text-[8px] font-bold text-secondary-700 dark:text-secondary-300"
                   >
-                    {doc.title}
-                  </button>
-                  <span className="truncate text-xs text-grey-500 @min-[760px]:hidden">
-                    {[pagesLabel(doc), added, statusText(doc)]
-                      .filter((p) => p && p !== '—')
-                      .join(' · ')}
+                    {kindLabel(doc)}
                   </span>
-                  {status === 'failed' && doc.processing_error ? (
-                    <span
-                      className="truncate text-xs text-red-700 dark:text-red-400"
-                      title={doc.processing_error}
-                    >
-                      {doc.processing_error}
+                  <div className="flex min-w-0 flex-col">
+                    <div className="flex min-w-0 items-center gap-xs">
+                      <button
+                        type="button"
+                        onClick={() => onPreview(doc)}
+                        className="truncate text-left hover:text-secondary-700 hover:underline dark:hover:text-secondary-300"
+                      >
+                        {doc.title}
+                      </button>
+                      <PriorityBadge priority={doc.priority} />
+                    </div>
+                    <span className="truncate text-xs text-grey-500 @min-[760px]:hidden">
+                      {[pagesLabel(doc), added, statusText(doc)]
+                        .filter((p) => p && p !== '—')
+                        .join(' · ')}
                     </span>
-                  ) : null}
+                    {status === 'failed' && doc.processing_error ? (
+                      <span
+                        className="truncate text-xs text-red-700 dark:text-red-400"
+                        title={doc.processing_error}
+                      >
+                        {doc.processing_error}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+                <span role="cell" className="hidden text-grey-500 @min-[760px]:block">
+                  {pagesLabel(doc)}
+                </span>
+                <span role="cell" className="hidden text-grey-500 @min-[760px]:block">
+                  {added}
+                </span>
+                <span role="cell" className="hidden items-center gap-xs @min-[760px]:inline-flex">
+                  <StatusDot status={status} />
+                  {statusText(doc)}
+                </span>
+                <div role="cell" className="flex items-center">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Aktionen für ${doc.title}`}
+                      >
+                        <HiDotsHorizontal aria-hidden />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="min-w-[12.5rem]">
+                      <DropdownMenuItem onSelect={() => onPreview(doc)}>Vorschau</DropdownMenuItem>
+                      {rowActions.map((a) => (
+                        <DropdownMenuItem key={a.label} onSelect={() => a.onSelect(doc)}>
+                          {a.label}
+                        </DropdownMenuItem>
+                      ))}
+                      {onSetPriority ? (
+                        <DropdownMenuSub>
+                          <DropdownMenuSubTrigger disabled={disabled}>
+                            Priorität
+                          </DropdownMenuSubTrigger>
+                          <DropdownMenuSubContent>
+                            <DropdownMenuRadioGroup
+                              value={doc.priority ?? 'normal'}
+                              onValueChange={(v) => onSetPriority(doc, v as NotebookSourcePriority)}
+                            >
+                              {PRIORITY_LEVELS.map((level) => (
+                                <DropdownMenuRadioItem key={level.value} value={level.value}>
+                                  {level.label}
+                                </DropdownMenuRadioItem>
+                              ))}
+                            </DropdownMenuRadioGroup>
+                          </DropdownMenuSubContent>
+                        </DropdownMenuSub>
+                      ) : null}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        variant="destructive"
+                        disabled={disabled}
+                        onSelect={() => void onRemove([doc.id])}
+                      >
+                        Aus Notebook entfernen
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </div>
-              <span className="hidden text-grey-500 @min-[760px]:block">{pagesLabel(doc)}</span>
-              <span className="hidden text-grey-500 @min-[760px]:block">{added}</span>
-              <span className="hidden items-center gap-xs @min-[760px]:inline-flex">
-                <StatusDot status={status} />
-                {statusText(doc)}
-              </span>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon-sm" aria-label={`Aktionen für ${doc.title}`}>
-                    <HiDotsHorizontal aria-hidden />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-[12.5rem]">
-                  <DropdownMenuItem onSelect={() => onPreview(doc)}>Vorschau</DropdownMenuItem>
-                  {rowActions.map((a) => (
-                    <DropdownMenuItem key={a.label} onSelect={() => a.onSelect(doc)}>
-                      {a.label}
-                    </DropdownMenuItem>
-                  ))}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    variant="destructive"
-                    disabled={disabled}
-                    onSelect={() => void onRemove([doc.id])}
-                  >
-                    Aus Notebook entfernen
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
         {footer}
       </div>
     </div>

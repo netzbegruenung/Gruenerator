@@ -23,9 +23,25 @@ export type ApprovalVerdict =
  *
  * `tabelle_auswerten` lässt erzeugten Python-Code im Browser der Person laufen;
  * die Garantie-Schicht kennt es nicht.
+ *
+ * `nuudel_umfrage_anlegen` legt bei einem fremden Dienst eine öffentliche
+ * Umfrage an und schickt dabei Name und Adresse des Kontos mit — es fragt wie
+ * ein Konnektor-Werkzeug statt über eine eigene Karte. Bearbeiten und Löschen
+ * ändern dieselbe öffentliche Umfrage; beide können Antworten endgültig
+ * vernichten.
+ *
+ * `site_veroeffentlichen` stellt eine Website öffentlich ins Netz oder nimmt
+ * sie offline; Änderungen am Entwurf (`site_bearbeiten`) bleiben privat und
+ * fragen nicht. `site_neu_aufbauen` ersetzt die ganze Startseite: privat und
+ * zurücknehmbar, aber so viel auf einmal, dass die Person es vorher sehen soll.
  */
 export const INTERNAL_APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set<string>([
   'tabelle_auswerten',
+  'nuudel_umfrage_anlegen',
+  'nuudel_umfrage_bearbeiten',
+  'nuudel_umfrage_loeschen',
+  'site_veroeffentlichen',
+  'site_neu_aufbauen',
 ]);
 
 /**

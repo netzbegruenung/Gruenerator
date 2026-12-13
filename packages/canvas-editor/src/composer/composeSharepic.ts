@@ -144,6 +144,24 @@ const TEMPLATE_TYPE = {
   'gj-de': 'freeform-gj',
   'gj-at': 'freeform-gj-at',
 } as const satisfies Record<SharepicBrandId, ComposedSharepic['templateType']>;
+/** Arrows a teaser ends on; the slide draws its own beside it. */
+const TEASER_ARROWS = new Set('→➔➜➝➞⟶⇒>');
+
+/**
+ * The teaser without the arrows it ends on. A scan from the end instead of a
+ * regex: the text is model output, and `\s*[…]+\s*$` backtracks quadratically
+ * on a long run of arrows that does not end the string.
+ */
+function stripTeaserArrows(text: string): string {
+  const isSpace = (c: string) => /\s/.test(c);
+  let end = text.length;
+  while (end > 0 && isSpace(text[end - 1])) end--;
+  const arrowsEnd = end;
+  while (end > 0 && TEASER_ARROWS.has(text[end - 1])) end--;
+  if (end === arrowsEnd) return text;
+  while (end > 0 && isSpace(text[end - 1])) end--;
+  return text.slice(0, end);
+}
 /** Air between the text group and a photo in the slide. */
 const BILD_CLEARANCE = 50;
 const BILD_KARTE = { inset: 40, share: 0.4, pad: 16 } as const;
@@ -166,6 +184,18 @@ function inCapitals(slide: SharepicSlide): SharepicSlide {
           : item
     ),
   };
+}
+
+/**
+ * How much of a photo-strip slide the text panel takes: the event template's
+ * 60 % of the height. A format shorter than 4:5 (the square) keeps the panel
+ * as high as it is on 4:5, down to a quarter left for the photo — at 60 % of
+ * 1080 px a body text fell to 25 px and still ran into the logo.
+ */
+function textPanelHeight(canvas: CanvasFormat): number {
+  const { photo, canvas: reference } = VERANSTALTUNG_CONFIG;
+  const share = 1 - photo.height / reference.height;
+  return Math.min(canvas.height * 0.75, Math.max(canvas.height * share, reference.height * share));
 }
 
 export function composeSharepic(spec: SharepicSpec, options: ComposeOptions): ComposedSharepic {
@@ -360,9 +390,7 @@ function composeSlide(
     }
   } else if (bg.kind === 'foto-oben') {
     surface = bg.panelColor;
-    // The event template's strip share (40 %), on whatever height the format has.
-    areaTop =
-      (VERANSTALTUNG_CONFIG.photo.height * canvas.height) / VERANSTALTUNG_CONFIG.canvas.height;
+    areaTop = canvas.height - textPanelHeight(canvas);
     // The photo is cover-fitted to the whole canvas; move its middle into the strip.
     out.imageOffset = { x: 0, y: areaTop / 2 - canvas.height / 2 };
     out.imageScale = 1;
@@ -371,7 +399,7 @@ function composeSlide(
     // The colour carries the text at the top; the photo starts at a hard edge
     // (a soft fade reads as a smear on AT, and the posts cut it clean).
     surface = bg.panelColor;
-    areaBottom = canvas.height * 0.6;
+    areaBottom = textPanelHeight(canvas);
     // The lower strip, from where the text area ends: the photo's middle goes there.
     out.imageOffset = { x: 0, y: (areaBottom + canvas.height) / 2 - canvas.height / 2 };
     out.imageScale = 1;
@@ -562,7 +590,8 @@ function composeSlide(
   // A centred logo owns the middle of the footer, the arrow the right: the
   // source wraps left of both.
   // The teaser beside the arrow, in the body face; the source wraps left of it.
-  const weiter = swipeOn && spec.weiter ? spec.weiter : null;
+  // The arrow is drawn beside it: one the draft typed into the teaser would stand twice.
+  const weiter = (swipeOn && spec.weiter && stripTeaserArrows(spec.weiter)) || null;
   const weiterRight = arrowLeft - 14;
   // It shares the bottom row with the AI label: smaller type before it reaches the label.
   const weiterLeft = kiText

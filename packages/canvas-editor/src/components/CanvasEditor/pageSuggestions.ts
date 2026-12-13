@@ -18,7 +18,7 @@ import { useAnnounce } from '@ggraphic/editor/shell';
 import {
   SHAREPIC_DECK_TEXT_MAX,
   SHAREPIC_NEXT_SEITE_CANDIDATES_MAX,
-  sharepicFormatSchema,
+  seitenFormatOf,
 } from '@gruenerator/contracts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -99,8 +99,7 @@ export function usePageSuggestions({
   const composeSeite = vorlagen?.composeSeite;
   const draftNextSeite = vorlagen?.draftNextSeite;
   const fillSeite = vorlagen?.fillSeite;
-  const parsed = sharepicFormatSchema.safeParse(formatId);
-  const format = parsed.success ? parsed.data : null;
+  const format = seitenFormatOf(formatId);
   const replacing = mode === 'replace';
   const pageText = replacing ? buildPageText(currentState ?? {}) : '';
   const canPlace = replacing ? !pageText || !!fillSeite : !!addPage;

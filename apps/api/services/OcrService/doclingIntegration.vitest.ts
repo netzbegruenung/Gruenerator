@@ -9,7 +9,7 @@
  * Run with: pnpm --filter @gruenerator/api test
  */
 
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import {

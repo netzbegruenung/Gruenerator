@@ -16,6 +16,8 @@ import {
   SheetHeader,
   SheetTitle,
   toast,
+  useAnnouncement,
+  useMeasuredCornerReservation,
 } from '@gruenerator/ui';
 import { AudioLines, ChevronDown, ChevronRight, History, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
@@ -66,7 +68,7 @@ const PHONE_QUERY = '(max-width: 639px)';
  * folded behind a one-line summary (in the card's toolbar, or a bottom sheet on
  * a phone) and only open when someone wants to change them.
  */
-const VoicePage = () => {
+const VoicePage = ({ embedded = false }: { embedded?: boolean }) => {
   const profileVoice = useAuthStore((s) => s.user?.tts_voice_id ?? null);
   const [preset, setPreset] = useState<SpeechPreset>('vorlesefassung');
   const [text, setText] = useState('');
@@ -75,7 +77,19 @@ const VoicePage = () => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const isPhone = useMediaQuery(PHONE_QUERY);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // Nur auf dem Handy liegt die Leiste an der Unterkante; auf dem Desktop
+  // berührt sie keine Ecke und meldet von selbst nichts an (#6068).
+  const submitBarRef = useRef<HTMLDivElement>(null);
+  useMeasuredCornerReservation(submitBarRef, {
+    corner: ['bottom-left', 'bottom-right'],
+    axis: 'vertical',
+  });
   const generate = useGenerateSpeech();
+  useAnnouncement(
+    generate.isPending ? 'Sprache wird erzeugt … das dauert einen Moment.' : '',
+    'polite'
+  );
+  useAnnouncement(generate.error ? generate.error.message : '', 'assertive');
 
   const def = VOICE_PRESETS[preset];
   const canSubmit = text.trim().length > 0 && !generate.isPending;
@@ -190,9 +204,11 @@ const VoicePage = () => {
   );
 
   return (
-    <PageContainer maxWidth="sm" noPadTop className="max-sm:pb-28">
-      <header className="mb-lg flex items-start justify-between gap-md">
-        <div className="min-w-0">
+    <PageContainer maxWidth="sm" noPadTop className="max-sm:pb-28" embedded={embedded}>
+      <header
+        className={cn('mb-lg flex items-start justify-between gap-md', embedded && 'justify-end')}
+      >
+        <div className={cn('min-w-0', embedded && 'hidden')}>
           <h1 className="m-0 text-3xl font-semibold text-foreground-heading max-md:text-2xl">
             Grünerator Voice
           </h1>
@@ -206,7 +222,7 @@ const VoicePage = () => {
           size="sm"
           className="shrink-0 text-primary-600 dark:text-primary-400 max-sm:size-11 max-sm:rounded-full max-sm:border max-sm:border-grey-200 dark:max-sm:border-grey-700"
         >
-          <Link to="/studio/mediathek">
+          <Link to="/studio?typ=audio">
             <History aria-hidden="true" />
             <span className="max-sm:sr-only">Zuletzt vertont</span>
           </Link>
@@ -308,8 +324,11 @@ const VoicePage = () => {
 
         {/* On a phone the button is pinned to the bottom edge, so it stays in
             reach while the text scrolls; the page pads for it. */}
-        <div className="flex items-center justify-end gap-md max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:flex-col-reverse max-sm:gap-xxs max-sm:border-t max-sm:border-grey-200 max-sm:bg-background-pure max-sm:px-md max-sm:pt-sm max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] dark:max-sm:border-grey-700">
-          <p className="m-0 text-xs text-muted-foreground" aria-live="polite">
+        <div
+          ref={submitBarRef}
+          className="flex items-center justify-end gap-md max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:flex-col-reverse max-sm:gap-xxs max-sm:border-t max-sm:border-grey-200 max-sm:bg-background-pure max-sm:px-md max-sm:pt-sm max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] dark:max-sm:border-grey-700"
+        >
+          <p className="m-0 text-xs text-muted-foreground">
             {estimatedSeconds > 0
               ? `≈ ${formatAudioDuration(estimatedSeconds)} Min. Audio`
               : 'Dauer wird beim Eintippen geschätzt'}
@@ -326,15 +345,13 @@ const VoicePage = () => {
         </div>
 
         {generate.isPending ? (
-          <div role="status" aria-live="polite" className="flex items-center gap-sm text-sm">
+          <div className="flex items-center gap-sm text-sm">
             <Spinner />
             <span>Sprache wird erzeugt … das dauert einen Moment.</span>
           </div>
         ) : null}
         {generate.error ? (
-          <p role="alert" className="m-0 text-sm text-destructive">
-            {generate.error.message}
-          </p>
+          <p className="m-0 text-sm text-destructive">{generate.error.message}</p>
         ) : null}
         {result && playable && !generate.isPending ? (
           <VoiceResult

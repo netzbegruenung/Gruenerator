@@ -7,6 +7,8 @@ import axios, { type AxiosResponse, type AxiosRequestConfig } from 'axios';
 import sharp from 'sharp';
 
 import { env } from '../../config/env.js';
+import { uploadsPath } from '../../config/uploadsRoot.js';
+import { embedAiContentCredentials } from '../media/aiContentCredentials.js';
 import { recordOperation } from '../usage/UsageTrackingService.js';
 
 import type { Readable } from 'stream';
@@ -635,8 +637,7 @@ class FluxImageService {
   async download(resultUrl: string, options: DownloadOptions = {}): Promise<DownloadResult> {
     const now = new Date();
     const today = now.toISOString().split('T')[0];
-    const baseDir =
-      options.baseDir || path.join(process.cwd(), 'uploads', 'flux', 'results', today);
+    const baseDir = options.baseDir || uploadsPath('flux', 'results', today);
     const extension = options.extension || 'jpg';
     const nameBase =
       options.fileNameBase || `generated_image_${now.toISOString().replace(/[:.]/g, '-')}`;
@@ -666,14 +667,15 @@ class FluxImageService {
       writer.on('error', reject);
     });
 
-    if (options.transcodeToJpeg) {
-      fs.writeFileSync(filePath, await sharp(filePath).jpeg({ quality: 92 }).toBuffer());
-    }
+    const downloaded = options.transcodeToJpeg
+      ? await sharp(filePath).jpeg({ quality: 92 }).toBuffer()
+      : fs.readFileSync(filePath);
+    const buffer = await embedAiContentCredentials(downloaded);
+    fs.writeFileSync(filePath, buffer);
 
-    const stats = fs.statSync(filePath);
     const relativePath = path.join('uploads', 'flux', 'results', today, filename);
-    const base64 = fs.readFileSync(filePath).toString('base64');
-    return { filePath, relativePath, filename, size: stats.size, base64 };
+    const base64 = buffer.toString('base64');
+    return { filePath, relativePath, filename, size: buffer.length, base64 };
   }
 
   async generateFromPrompt(

@@ -1,3 +1,4 @@
+import '../image-studio/canvasHost';
 import { CanvasEditorSkeleton } from '@gruenerator/canvas-editor/skeleton';
 import { takeVorlageBeitrag } from '@gruenerator/chat';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
@@ -13,6 +14,7 @@ import { composeCreatorSharepic, creatorPhotoSrc } from '../image-studio/freitex
 import { mintCreatorCanvas } from '../image-studio/freitext/useSharepicCreator';
 
 import { fillSpecWithText } from './fillSpecWithText';
+import { recordVorlageNutzung } from './recordVorlageNutzung';
 
 /**
  * `/studio/vorlage/:id` — copies a Grünerator-Vorlage into a new canvas of the
@@ -70,6 +72,7 @@ export default function SharepicVorlageInstantiatePage(): JSX.Element {
           tweaks: {},
           attributions,
         });
+        recordVorlageNutzung('sharepic', vorlage.id);
         seedCanvasQuery(queryClient, canvas);
         void navigate(`/studio/canvas/${canvas.id}`, { replace: true });
       } catch (err) {

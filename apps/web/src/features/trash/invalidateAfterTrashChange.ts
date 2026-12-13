@@ -1,6 +1,7 @@
 import { requestThreadListReload } from '@gruenerator/chat';
 import { type TrashKind } from '@gruenerator/contracts';
 import { GROUPS_QUERY_KEY } from '@gruenerator/shared/groups';
+import { MENTION_RECIPES_KEY } from '@gruenerator/shared/grueneratoren';
 import { MEDIA_LIBRARY_QUERY_KEY } from '@gruenerator/shared/media-library';
 import { type QueryClient, type QueryKey } from '@tanstack/react-query';
 
@@ -19,6 +20,8 @@ const ALWAYS: readonly QueryKey[] = [['recent-activity'], ['content'], ['trash']
  *
  * The chat `@`-mention pickers (packages/chat `useMentionablesQuery`) cache the
  * same lists under their own `mention-*` keys, so they are listed next to the page caches.
+ * `mention-user-notebooks` is the exception in what it fetches: it reads through the
+ * `notebookCollections` entry (one request) and only re-derives the @mention registry.
  */
 const BY_KIND: Record<TrashKind, readonly QueryKey[]> = {
   collaborative_document: [
@@ -36,9 +39,9 @@ const BY_KIND: Record<TrashKind, readonly QueryKey[]> = {
   subtitler_project: [],
   user_agent: [['user-agents'], ['mention-user-agents']],
   user_template: [['userTemplates'], ['profileData'], ['user-templates', 'docs-and-boards']],
-  user_text_form: [['text-forms'], ['mention-textforms']],
+  user_text_form: [['text-forms'], MENTION_RECIPES_KEY],
   custom_prompt: [['mention-custom-agents']],
-  user_site: [['my-site']],
+  user_site: [['sites']],
   recurring_task: [['recurring-tasks']],
   user_letterhead: [LETTERHEADS_QUERY_KEY],
   user_document: [['userTexts']],
@@ -48,6 +51,7 @@ const BY_KIND: Record<TrashKind, readonly QueryKey[]> = {
   explainable: [['explainables']],
   podcast: [['podcasts']],
   studio_asset: [['studio-assets']],
+  video_ai_project: [['video-ai-projects']],
 };
 
 /** `kind: null` — a change across kinds (emptying the trash) touches only the shared lists. */

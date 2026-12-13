@@ -67,10 +67,10 @@ vi.mock('../../../../services/ai/modelHealth.js', async (importOriginal) => {
 const { crawledSeeds } = vi.hoisted(() => ({ crawledSeeds: [] as string[][] }));
 vi.mock('../../../../services/search/index.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  crawlAndDistill: (seeds: Array<{ url: string }>) => {
+  selectAndCrawlTopUrls: (seeds: Array<{ url: string }>) => {
     crawledSeeds.push(seeds.map((s) => s.url));
     return Promise.resolve(
-      seeds.map((s) => ({ ...s, crawled: true, content: 'Baubeginn ist 2027.' }))
+      seeds.map((s) => ({ ...s, crawled: true, fullContent: 'Baubeginn ist 2027.' }))
     );
   },
 }));
@@ -159,6 +159,7 @@ function fakeState(overrides: Partial<ChatGraphState> = {}): ChatGraphState {
       model: 'mistral-medium-2604',
       params: { temperature: 0.3 },
     },
+    documentSources: [],
     ...overrides,
   } as unknown as ChatGraphState;
 }
@@ -369,6 +370,7 @@ describe('streamAgenticResponse — Mistral prompt cache', () => {
     lastTurnArtifacts: () => [],
     lastTurnIntent: () => null,
     lastTurnOffer: () => null,
+    lastTurnRecipes: () => [],
     sources: () => [],
     lastGeneratedImageUrl: () => null,
   };
@@ -473,6 +475,34 @@ describe('streamAgenticResponse — degraded-Marker (#3221)', () => {
     expect(outcome.fullText).toContain('Erledigt');
   });
 
+  it('pdf-Fläche: stummes Modell bekommt den Prüfhinweis statt „Erledigt"', async () => {
+    for (const [count, wording] of [
+      [1, '1 Feld'],
+      [3, '3 Felder'],
+    ] as const) {
+      const { sse } = fakeSse();
+      const outcome = await streamAgenticResponse(
+        {
+          ...baseParams(
+            fakeState({
+              editToolSurface: 'pdf',
+              editorEditsSummary: `${count} Änderung am PDF (${count}× set_field)`,
+              editorFieldFillCount: count,
+            } as never),
+            'x'.repeat(4000),
+            'Frage?'
+          ),
+          sse,
+        },
+        fakeDeps({ provider: 'mistral', loopResult: { text: '   ' } })
+      );
+      expect(outcome.fullText).toBe(
+        `Ich habe ${wording} für das PDF vorgeschlagen – sie stehen im Editor zur Prüfung bereit.`
+      );
+      expect(outcome.fullText).not.toContain('set_field');
+    }
+  });
+
   // Die Dokument-Fläche VERSENDET ihre Bearbeitung (#3428): BlockNote macht
   // daraus Vorschlagsmarken, die erst eine Person annimmt. „Erledigt" wäre die
   // eine Behauptung, die der Server nicht decken kann.
@@ -517,6 +547,24 @@ describe('streamAgenticResponse — degraded-Marker (#3221)', () => {
     }
   });
 
+  it('hängt an einen abgebrochenen Halbtext den Abbruch-Hinweis (#5365)', async () => {
+    const { sse } = fakeSse();
+    const deps = fakeDeps({ provider: 'mistral' });
+    deps.runAgenticLoop = (async (p: LoopEngineParams) => {
+      p.onText('Frage 3: Wir wollen die Konzentration');
+      const err = new Error('stream aborted');
+      err.name = 'AbortError';
+      throw err;
+    }) as unknown as AgenticRespondDeps['runAgenticLoop'];
+    const outcome = await streamAgenticResponse(
+      { ...baseParams(fakeState(), 'x'.repeat(4000), 'Frage?'), sse },
+      deps
+    );
+    expect(outcome.degraded).toBe('aborted');
+    expect(outcome.fullText).toMatch(/^Frage 3: Wir wollen die Konzentration/);
+    expect(outcome.fullText).toContain('die Antwort ist unvollständig');
+  });
+
   it('fehlt bei einer echten Antwort', async () => {
     const { sse } = fakeSse();
     const outcome = await streamAgenticResponse(
@@ -542,6 +590,49 @@ describe('streamAgenticResponse — degraded-Marker (#3221)', () => {
     );
     expect(outcome.degraded).toBeUndefined();
     expect(outcome.fullText).toBe('Die vollständige Antwort steht.');
+  });
+});
+
+describe('streamAgenticResponse — zurückgestellte Konnektor-Werkzeuge (#6445)', () => {
+  it('schickt sie nicht mit, bis die Suche sie freischaltet — Schritt für Schritt gelesen', async () => {
+    const hidden = new Set(['mx__get_email_campaigns']);
+    const exec = { execute: async () => ({ content: 'ok' }) };
+    const catalog = {
+      ...EMPTY_CATALOG,
+      tools: {
+        mx__contacts_get_contacts: exec,
+        mx__get_email_campaigns: exec,
+        mcp_werkzeuge_suchen: exec,
+      } as unknown as ToolSet,
+      mcpCatalog: {
+        tools: {},
+        labels: new Map(),
+        catalogSummary: '',
+        scopedServerMissing: false,
+        scopedServerUnreachable: false,
+        hiddenTools: hidden,
+        close: async () => {},
+      },
+    };
+    let before: readonly string[] | undefined;
+    let after: readonly string[] | undefined;
+    const { sse } = fakeSse();
+    await streamAgenticResponse(
+      { ...baseParams(fakeState(), 'x'.repeat(4000), 'Zeig meine Kampagnen'), sse },
+      fakeDeps({
+        assemble: (async () => catalog) as never,
+        onLoop: (p) => {
+          before = p.activeTools?.([]);
+          hidden.delete('mx__get_email_campaigns');
+          after = p.activeTools?.([]);
+        },
+      })
+    );
+    expect(before).toContain('mx__contacts_get_contacts');
+    expect(before).toContain('mcp_werkzeuge_suchen');
+    expect(before).not.toContain('mx__get_email_campaigns');
+    // Nichts mehr zurückgestellt: kein Eingriff mehr, es geht der ganze Katalog.
+    expect(after).toBeUndefined();
   });
 });
 
@@ -834,36 +925,6 @@ describe('wrapAssembledTools — Zeitgrenze der Erstellungs-Werkzeuge', () => {
     ]) {
       expect(TOOL_TIMEOUT_OVERRIDES_MS[name], `${name} ohne eigene Grenze`).toBeGreaterThan(20_000);
     }
-  });
-});
-
-describe('streamAgenticResponse — toolAllowlist', () => {
-  it('reicht die Liste an die Katalog-Montage durch', async () => {
-    const { sse } = fakeSse();
-    const assemble = vi.fn(
-      async (_params: Parameters<AgenticRespondDeps['assembleToolCatalog']>[0]) => EMPTY_CATALOG
-    );
-    await streamAgenticResponse(
-      {
-        ...baseParams(fakeState(), 'x'.repeat(4000), 'Frage?'),
-        sse,
-        toolAllowlist: ['notebook_quellen'],
-      },
-      fakeDeps({ assemble: assemble as unknown as AgenticRespondDeps['assembleToolCatalog'] })
-    );
-    expect(assemble.mock.calls[0]![0]).toMatchObject({ toolAllowlist: ['notebook_quellen'] });
-  });
-
-  it('lässt das Feld weg, wenn keine Liste kommt', async () => {
-    const { sse } = fakeSse();
-    const assemble = vi.fn(
-      async (_params: Parameters<AgenticRespondDeps['assembleToolCatalog']>[0]) => EMPTY_CATALOG
-    );
-    await streamAgenticResponse(
-      { ...baseParams(fakeState(), 'x'.repeat(4000), 'Frage?'), sse },
-      fakeDeps({ assemble: assemble as unknown as AgenticRespondDeps['assembleToolCatalog'] })
-    );
-    expect(assemble.mock.calls[0]![0]).not.toHaveProperty('toolAllowlist');
   });
 });
 

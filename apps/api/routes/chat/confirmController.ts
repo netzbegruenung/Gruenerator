@@ -14,6 +14,8 @@
  * 6. On reject: action is deleted, no side effects
  */
 
+import { isNewBoardCard } from '@gruenerator/shared/utils';
+
 import { jsonBody } from '../../middleware/jsonBody.js';
 import { ensureHtml } from '../../services/docs/contentNormalization.js';
 import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
@@ -98,7 +100,7 @@ class ConfirmActionRefusal extends Error {
  */
 export async function executeAction(
   action: PendingAction
-): Promise<{ message: string; url?: string }> {
+): Promise<{ message: string; url?: string; appliedPassages?: string[] }> {
   switch (action.type) {
     case 'save_as_doc': {
       const { createDocumentWithContent } =
@@ -112,7 +114,8 @@ export async function executeAction(
         title,
         htmlContent,
         subtype || 'docs',
-        action.userId
+        action.userId,
+        'chat'
       );
       return {
         message: `Dokument **"${title}"** wurde erstellt.`,
@@ -159,6 +162,38 @@ export async function executeAction(
       };
     }
 
+    case 'edit_doc_text': {
+      const { documentId, ersetzungen } = action.payload;
+      if (!(await hasWriteAccess(documentId, action.userId))) {
+        throw new ConfirmActionRefusal('Keine Berechtigung, dieses Dokument zu bearbeiten.');
+      }
+      if (await isNonTextDocument(documentId)) {
+        throw new ConfirmActionRefusal(
+          'Präsentationen, Tabellen und Boards lassen sich nicht als Text ändern — bitte im Editor ändern.'
+        );
+      }
+      // The replacements the person saw, not a new plan — same function as the
+      // confirmed tool call.
+      const { applyDocumentReplacements } =
+        await import('../../services/docs/applyDocumentReplacements.js');
+      const written = await applyDocumentReplacements(documentId, action.userId, ersetzungen);
+      if (!written.ok) {
+        if (written.stale) {
+          // Every further click would fail the same way: drop the card's action.
+          await pendingActionStore.delete(action.threadId, action.actionId);
+          throw new ConfirmActionRefusal(
+            'Das Dokument hat sich seitdem geändert – bitte die Änderung neu anfordern.'
+          );
+        }
+        throw new ConfirmActionRefusal(written.error);
+      }
+      return {
+        message: `Dokument wurde geändert (${ersetzungen.length} Stelle${ersetzungen.length === 1 ? '' : 'n'}).`,
+        url: `/document/${documentId}`,
+        appliedPassages: written.appliedPassages,
+      };
+    }
+
     case 'modify_board': {
       const { boardId, rows } = action.payload;
 
@@ -166,8 +201,35 @@ export async function executeAction(
         throw new Error('Keine Berechtigung, dieses Board zu bearbeiten.');
       }
 
-      const { addRowsToBoard } = await import('../../services/boards/BoardService.js');
-      await addRowsToBoard(boardId, rows, action.userId);
+      // The payload comes back from storage: a malformed card refuses the whole action.
+      if (!Array.isArray(rows) || !rows.every(isNewBoardCard)) {
+        throw new Error('Die vorgeschlagenen Karten sind ungültig.');
+      }
+      const { addBoardCards } = await import('../../services/boards/boardLiveWrites.js');
+      // Throws when Hocuspocus is unreachable — the caller releases the claim, the card stays confirmable.
+      await addBoardCards(boardId, rows, action.userId);
+      // Eine im Chat aufgelöste Person (`boards_tasks` add_card) bekommt, was eine
+      // Zuweisung im Web auslöst: Verlaufseintrag und Benachrichtigung.
+      const assigned = rows.flatMap((row) => {
+        const a = row.assignee;
+        return row.id && a && typeof a === 'object' && a.id
+          ? [{ cardId: row.id, id: a.id, name: a.name ?? '' }]
+          : [];
+      });
+      if (assigned.length) {
+        const { recordAssignment } =
+          await import('../../services/boards/cardAssignmentNotifications.js');
+        for (const a of assigned) {
+          await recordAssignment({
+            boardId,
+            cardId: a.cardId,
+            userId: action.userId,
+            names: [a.name],
+            addedAssigneeIds: [a.id],
+            cardTitle: rows.find((r) => r.id === a.cardId)?.title ?? null,
+          });
+        }
+      }
       return {
         message: `Board wurde aktualisiert (${rows.length} Änderung${rows.length !== 1 ? 'en' : ''}).`,
         url: `/boards/${boardId}`,
@@ -194,7 +256,7 @@ export async function executeAction(
       const group = await createGroupForUser(action.userId, action.payload);
       const slug = group.slug_suffix ? buildGroupSlug(group.name, group.slug_suffix) : group.id;
       return {
-        message: `Gruppe **„${group.name}"** wurde erstellt.`,
+        message: `Projekt **„${group.name}"** wurde erstellt.`,
         url: `/gruppen/${slug}`,
       };
     }
@@ -216,7 +278,7 @@ export async function executeAction(
       return {
         message: outcome.alreadyMember
           ? `Du bist bereits Mitglied von **„${outcome.group.name}"**.`
-          : `Du bist der Gruppe **„${outcome.group.name}"** beigetreten.`,
+          : `Du bist dem Projekt **„${outcome.group.name}"** beigetreten.`,
         url: `/gruppen/${outcome.group.id}`,
       };
     }
@@ -344,11 +406,32 @@ export async function executeAction(
       } catch (err) {
         throw new ConfirmActionRefusal(err instanceof Error ? err.message : String(err));
       }
-      if (!updated) throw new ConfirmActionRefusal('Gruppe nicht gefunden.');
+      if (!updated) throw new ConfirmActionRefusal('Projekt nicht gefunden.');
       return {
         message: updated.is_public
           ? `Projekt **„${groupName}"** ist jetzt öffentlich gelistet.`
           : `Projekt **„${groupName}"** ist jetzt privat.`,
+        url: `/gruppen/${groupId}`,
+      };
+    }
+
+    case 'add_project_text': {
+      const { addTextToGroup } = await import('../../services/groups/createInGroup.js');
+      const { GroupShareForbiddenError } =
+        await import('../../services/groups/groupShareWriter.js');
+      const { groupId, groupName, title, content } = action.payload;
+      // Das Teilrecht wird beim Klick noch einmal geprüft: zwischen Karte und
+      // Klick kann das Projekt archiviert oder die Person ausgetreten sein.
+      try {
+        await addTextToGroup({ userId: action.userId, groupId, title, content });
+      } catch (err) {
+        if (err instanceof GroupShareForbiddenError) {
+          throw new ConfirmActionRefusal('Du kannst in diesem Projekt nichts anlegen.');
+        }
+        throw err;
+      }
+      return {
+        message: `**„${title}"** liegt jetzt im Projekt **„${groupName}"**.`,
         url: `/gruppen/${groupId}`,
       };
     }
@@ -376,16 +459,10 @@ export async function executeAction(
     }
 
     case 'create_user_agent': {
-      const { createUserAgentSafely, userAgentUrl } = await import('./agents/userAgentTools.js');
-      const agent = await createUserAgentSafely(action.userId, action.payload.input);
-      log.info(
-        `[ConfirmController] User agent created: "${agent.title}" (${agent.identifier}) — ` +
-          `tools=[${(agent.enabledTools ?? []).join(',')}] notebooks=${agent.defaultNotebookIds?.length ?? 0}`
-      );
-      return {
-        message: `Grünerator-Agent **„${agent.title}"** angelegt — die Rolle lässt sich jederzeit in den Einstellungen des Agenten oder im Chat verfeinern.`,
-        url: userAgentUrl(agent.identifier),
-      };
+      // Agents laufen aus: eine Karte, die vor dem Stopp entstand und noch offen
+      // im Chat steht, legt keinen Agent mehr an.
+      const { AGENT_CREATION_CLOSED } = await import('./agents/userAgentTools.js');
+      throw new ConfirmActionRefusal(AGENT_CREATION_CLOSED);
     }
 
     case 'share_user_agent': {
@@ -456,90 +533,38 @@ export async function executeAction(
     }
 
     case 'create_antragsgruen_site': {
-      const { orderAntragsgruenSite, SiteOrderRefused } =
-        await import('../../services/antragsgruen/hosting/sites.js');
-      const { AntragsgruenFormError } =
-        await import('../../services/antragsgruen/hosting/formClient.js');
+      const { runSiteOrder, OrderFailed } =
+        await import('../../services/antragsgruen/hosting/orderRunner.js');
       try {
-        const site = await orderAntragsgruenSite(action.userId, action.payload);
-        const agendaNote =
-          site.agendaSet === false
-            ? ' Die Tagesordnung konnte nicht gesetzt werden; sag mir Bescheid, dann versuche ich es noch einmal.'
-            : '';
-        const adminEmailNote = site.adminEmailHandedOver
-          ? ''
-          : ' Die Admin-E-Mail-Adresse der Veranstaltung steht noch auf dem Grünerator; trag unter „Einstellungen" deine eigene ein, sonst gehen Antworten auf Mails der Seite an uns.';
-        return {
-          message: `Die Antragsgrün-Seite **„${action.payload.title}"** steht unter ${site.url}. Antragsgrün schickt dir gleich eine Mail mit deinen Zugangsdaten.${agendaNote}${adminEmailNote}`,
-          url: site.url,
-        };
+        return await runSiteOrder(action.userId, action.payload);
       } catch (err) {
-        if (err instanceof SiteOrderRefused) throw new ConfirmActionRefusal(err.message);
-        if (err instanceof AntragsgruenFormError) {
-          log.warn(
-            `[antragsgruen-site] step=${err.step} site=${err.siteUrl ?? '-'}: ${err.message}`
-          );
-          throw new ConfirmActionRefusal(
-            err.step === 'check-subdomain'
-              ? `Die Adresse „${action.payload.subdomain}" ist bei Antragsgrün schon vergeben. Nimm eine andere.`
-              : err.siteUrl
-                ? `Die Seite steht unter ${err.siteUrl}, aber dich dort als Admin einzutragen hat nicht geklappt. Das holen wir von Hand nach.`
-                : 'Antragsgrün hat das Anlegen nicht angenommen. Es wurde nichts angelegt.'
-          );
-        }
+        if (err instanceof OrderFailed) throw new ConfirmActionRefusal(err.userText);
         throw err;
       }
     }
 
     case 'set_antragsgruen_agenda': {
-      const { orderAntragsgruenAgenda, SiteOrderRefused } =
-        await import('../../services/antragsgruen/hosting/sites.js');
-      const { AntragsgruenFormError } =
-        await import('../../services/antragsgruen/hosting/formClient.js');
+      const { runAgendaOrder, OrderFailed } =
+        await import('../../services/antragsgruen/hosting/orderRunner.js');
       try {
-        const items = await orderAntragsgruenAgenda(
+        return await runAgendaOrder(
           action.userId,
           action.payload.subdomain,
           action.payload.entries
         );
-        return { message: `Die Tagesordnung steht: ${items.length} Punkte.` };
       } catch (err) {
-        if (err instanceof SiteOrderRefused) throw new ConfirmActionRefusal(err.message);
-        if (err instanceof AntragsgruenFormError) {
-          log.warn(`[antragsgruen-agenda] step=${err.step}: ${err.message}`);
-          throw new ConfirmActionRefusal(
-            err.step === 'revoked'
-              ? 'Der Grünerator ist auf dieser Seite nicht mehr Admin — jemand hat ihn ausgetragen.'
-              : 'Antragsgrün hat die Tagesordnung nicht übernommen. Es wurde nichts geändert.'
-          );
-        }
+        if (err instanceof OrderFailed) throw new ConfirmActionRefusal(err.userText);
         throw err;
       }
     }
 
     case 'create_antragsgruen_motion': {
-      const { orderAntragsgruenMotion, SiteOrderRefused } =
-        await import('../../services/antragsgruen/hosting/sites.js');
-      const { AntragsgruenFormError } =
-        await import('../../services/antragsgruen/hosting/formClient.js');
+      const { runMotionOrder, OrderFailed } =
+        await import('../../services/antragsgruen/hosting/orderRunner.js');
       try {
-        const motion = await orderAntragsgruenMotion(action.userId, action.payload);
-        return {
-          message: `Der Antrag **„${action.payload.title}"** ist eingereicht (${motion.status || 'ungeprüft'}).`,
-          ...(motion.url && { url: motion.url }),
-        };
+        return await runMotionOrder(action.userId, action.payload);
       } catch (err) {
-        if (err instanceof SiteOrderRefused) throw new ConfirmActionRefusal(err.message);
-        if (err instanceof AntragsgruenFormError) {
-          log.warn(`[antragsgruen-motion] step=${err.step}: ${err.message}`);
-          throw new ConfirmActionRefusal(
-            err.step === 'revoked'
-              ? 'Der Grünerator ist auf dieser Seite nicht mehr Admin — jemand hat ihn ausgetragen. Darum reicht er dort nichts mehr ein.'
-              : err.step === 'create' || err.step === 'motion-type' || err.step === 'agenda-item'
-                ? `Antragsgrün hat den Antrag nicht angenommen: ${err.message}`
-                : 'Antragsgrün war nicht erreichbar oder hat unerwartet geantwortet. Es wurde nichts eingereicht.'
-          );
-        }
+        if (err instanceof OrderFailed) throw new ConfirmActionRefusal(err.userText);
         throw err;
       }
     }
@@ -612,7 +637,7 @@ router.post('/', async (req, res) => {
     }
 
     log.info(`Executing confirmed action ${actionId} (${action.type})`);
-    let result: { message: string; url?: string };
+    let result: Awaited<ReturnType<typeof executeAction>>;
     try {
       result = await executeAction(action);
     } catch (err) {
@@ -633,6 +658,7 @@ router.post('/', async (req, res) => {
       success: true,
       message: result.message,
       url: result.url,
+      ...(result.appliedPassages ? { appliedPassages: result.appliedPassages } : {}),
     });
   } catch (err) {
     if (err instanceof ConfirmActionRefusal) {

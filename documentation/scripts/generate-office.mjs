@@ -10,7 +10,7 @@
  *     two discriminated operation unions, plus their per-request caps),
  *   - the Grünerator-Spalte    (contracts … boardFlow.ts, sources / tasks /
  *     outputs / presets),
- *   - the sheet import limits  (apps/web … SheetImportDialog.tsx).
+ *   - the sheet import limits  (apps/web … readWorkbook.ts formats, ImportDialog.tsx size).
  *
  * ── Why this reads the runtime and not just the schema ──────────────────────
  *
@@ -61,7 +61,8 @@ const SRC = {
   boardFlow: 'packages/contracts/src/schemas/boardFlow.ts',
   applySheet: 'packages/sheets/src/ai/applySheetOperations.ts',
   docTypeMeta: 'packages/shared/src/docs/docTypeMeta.tsx',
-  sheetImport: 'apps/web/src/features/sheets/SheetImportDialog.tsx',
+  sheetImport: 'apps/web/src/features/sheets/readWorkbook.ts',
+  importDialog: 'apps/web/src/features/import/ImportDialog.tsx',
 };
 
 const OUT_FILE = 'documentation/src/generated/office.json';
@@ -161,28 +162,26 @@ function extractSheets() {
     );
   }
 
-  const imports = parse(SRC.sheetImport);
   return {
     operations,
     maxOperations: zodArrayMax(sf, 'sheetOperationsSchema'),
-    import: { formats: extractAcceptedExtensions(imports), maxSizeMB: extractMaxSizeMB(imports) },
+    import: {
+      formats: extractSheetExtensions(parse(SRC.sheetImport)),
+      maxSizeMB: extractMaxSizeMB(parse(SRC.importDialog)),
+    },
   };
 }
 
-/** `ACCEPTED_TYPES = { 'mime': ['.xlsx'], … }` → the flat, de-duplicated extensions. */
-function extractAcceptedExtensions(sf) {
-  const decl = findDeclaration(sf, 'ACCEPTED_TYPES');
-  if (!decl || !ts.isObjectLiteralExpression(decl)) {
-    fail(SRC.sheetImport, 'ACCEPTED_TYPES', 'an object literal of mime → extensions');
+/** `SHEET_IMPORT_EXTENSIONS = ['.xlsx', …] as const` → the sorted extensions. */
+function extractSheetExtensions(sf) {
+  const exts = constStringArray(sf, 'SHEET_IMPORT_EXTENSIONS');
+  if (exts.length === 0) {
+    fail(SRC.sheetImport, 'SHEET_IMPORT_EXTENSIONS', 'an array literal of file extensions');
   }
-  const out = new Set();
-  for (const [, value] of objectEntries(decl)) {
-    for (const ext of arrayStrings(value)) out.add(ext);
-  }
-  return [...out].sort();
+  return [...exts].sort();
 }
 
-/** The `maxSizeMB={25}` prop on the import dialog's UploadZone. */
+/** The `maxSizeMB={50}` prop on the import dialog's UploadZone. */
 function extractMaxSizeMB(sf) {
   let size;
   walk(sf, (node) => {
@@ -199,7 +198,7 @@ function extractMaxSizeMB(sf) {
     }
   });
   if (size === undefined)
-    fail(SRC.sheetImport, 'maxSizeMB', 'a numeric maxSizeMB prop on UploadZone');
+    fail(SRC.importDialog, 'maxSizeMB', 'a numeric maxSizeMB prop on UploadZone');
   return size;
 }
 

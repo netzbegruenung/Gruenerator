@@ -6,6 +6,12 @@ import { LEGACY_TOOL_ID_ALIASES } from '../config/toolRegistry';
 
 const MAX_FAVOURITES = 6;
 
+/** Ein Projekt in den Favoriten: `projekt:<groupId>` neben den Werkzeug-Ids. */
+export const projektFavouriteId = (groupId: string): string => `projekt:${groupId}`;
+
+/** Ein eigenes oder geteiltes Notebook in den Favoriten: `notebook:<collectionId>`. System-Notebooks behalten ihre Registry-Id. */
+export const notebookFavouriteId = (collectionId: string): string => `notebook:${collectionId}`;
+
 // Pinned ids survive tool renames in localStorage: map them onto the current
 // ids on rehydrate so the star state and favourites-first ordering keep
 // matching the renamed tiles. The alias map lives in the registry.
@@ -21,6 +27,10 @@ const canonicalizeIds = (ids: string[]): string[] => {
   }
   return result;
 };
+
+// Projekte was a fixed rail entry until the „Mehr“ menu; now it is a favourite
+// that starts pinned, so the rail looks the same until someone unpins it.
+const DEFAULT_FAVOURITES = ['projekte'];
 
 interface SidebarFavouritesState {
   favouriteIds: string[];
@@ -39,7 +49,7 @@ type SidebarFavouritesStore = SidebarFavouritesState & SidebarFavouritesActions;
 const useSidebarFavouritesStore = create<SidebarFavouritesStore>()(
   persist(
     (set, get) => ({
-      favouriteIds: [],
+      favouriteIds: DEFAULT_FAVOURITES,
 
       addFavourite: (id: string) => {
         const { favouriteIds } = get();
@@ -67,10 +77,16 @@ const useSidebarFavouritesStore = create<SidebarFavouritesStore>()(
     {
       name: 'sidebar-favourites',
       storage: createJSONStorage(() => localStorage),
-      version: 1,
-      migrate: (persisted) => {
+      version: 2,
+      migrate: (persisted, version) => {
         const state = persisted as SidebarFavouritesState;
-        return { ...state, favouriteIds: canonicalizeIds(state.favouriteIds ?? []) };
+        const ids = canonicalizeIds(state.favouriteIds ?? []);
+        // v2: the fixed Projekte entry became a favourite. Keep it in everyone's
+        // rail, even past the limit: dropping one of their own pins would be worse.
+        return {
+          ...state,
+          favouriteIds: version < 2 ? canonicalizeIds([...DEFAULT_FAVOURITES, ...ids]) : ids,
+        };
       },
     }
   )

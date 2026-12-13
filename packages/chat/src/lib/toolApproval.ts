@@ -91,6 +91,17 @@ export interface DecidedApprovalPill {
 }
 
 /**
+ * Id der Ergebniskarte eines live freigegebenen Aufrufs. In der pausierten
+ * Nachricht trägt die Freigabekarte die toolCallId des Aufrufs, und assistant-ui
+ * hängt die Fortsetzung an diese Nachricht an — eine zweite Karte mit derselben
+ * Id risse sie mit „Duplicate key toolCallId-…" ab. Nach dem Reload ist es
+ * umgekehrt (Pille `__approval`, Karte mit der echten Id).
+ */
+export function approvedRunCardId(toolCallId: string): string {
+  return `${toolCallId}__run`;
+}
+
+/**
  * Entschiedene Freigaben → die eingeklappten Pillen („Tabelle auswerten ·
  * Erlaubt"), die live über der Karte des Aufrufs standen, je toolCallId des
  * Aufrufs. Eigene Id, weil der ausgeführte Aufruf dieselbe toolCallId als Karte
@@ -136,6 +147,31 @@ const INTERNAL_APPROVAL_DISPLAY: Record<string, { title: string; description: st
   tabelle_auswerten: {
     title: 'Tabelle auswerten',
     description: 'Der Grünerator erzeugt dafür Python-Code und führt ihn in deinem Browser aus.',
+  },
+  nuudel_umfrage_anlegen: {
+    title: 'nuudel-Umfrage anlegen',
+    description:
+      'Legt die Umfrage auf nuudel.digitalcourage.de an, mit deinem Namen und deiner E-Mail-Adresse als Ersteller*in. nuudel schickt dir Teilnahme- und Admin-Link.',
+  },
+  nuudel_umfrage_bearbeiten: {
+    title: 'nuudel-Umfrage ändern',
+    description:
+      'Ändert deine Umfrage auf nuudel.digitalcourage.de. Wird ein Termin entfernt, auf den schon geantwortet wurde, löscht nuudel diese Antworten endgültig.',
+  },
+  nuudel_umfrage_loeschen: {
+    title: 'nuudel-Umfrage löschen',
+    description:
+      'Löscht deine Umfrage auf nuudel.digitalcourage.de endgültig, samt aller Antworten. Der Teilnahme-Link funktioniert danach nicht mehr.',
+  },
+  site_neu_aufbauen: {
+    title: 'Startseite neu aufbauen',
+    description:
+      'Ersetzt Titel, Spruch und alle Blöcke der Startseite durch einen neuen Entwurf aus deiner Beschreibung. Unterseiten und Impressum bleiben. Danach kannst du es unter der Antwort zurücknehmen.',
+  },
+  site_veroeffentlichen: {
+    title: 'Website veröffentlichen',
+    description:
+      'Stellt den aktuellen Entwurf deiner Website öffentlich unter grsites.de ins Netz, oder nimmt sie offline. Alle mit dem Link sehen danach diesen Stand.',
   },
 };
 

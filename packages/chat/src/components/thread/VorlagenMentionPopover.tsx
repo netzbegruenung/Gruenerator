@@ -55,12 +55,13 @@ export function VorlagenMentionPopover({
         }}
       >
         <div className="border-b border-border px-3 py-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-foreground-muted/70">
+          <span className="text-xs font-semibold uppercase tracking-wider text-foreground-muted">
             Sharepic-Vorlage
           </span>
           <div className="mt-2">
             <input
               type="text"
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- inside a popover opened by the user
               autoFocus
               value={filter}
               onChange={(e) => setFilter(e.target.value)}

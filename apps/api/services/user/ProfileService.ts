@@ -6,6 +6,7 @@ import { profiles } from '../../database/schema/core.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { type DeleteResult, getPostgresInstance } from '../../database/services/PostgresService.js';
 import { toUserFacingMessage } from '../../utils/errors/index.js';
+import { syncLandesverbandAccess } from '../groups/landesverbandProjects.js';
 import { deriveLandesverbandFromRoles } from '../landesverband/LandesverbandDerivationService.js';
 
 import { cleanUpBeforeProfileDelete } from './accountDeletionCleanup.js';
@@ -48,25 +49,6 @@ class ProfileService {
       return row ? toUserProfile(row) : null;
     } catch (error: unknown) {
       console.error('[ProfileService] Error getting profile by ID:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * Get user profile by Keycloak ID
-   */
-  async getProfileByKeycloakId(keycloakId: string): Promise<UserProfile | null> {
-    try {
-      const db = getDrizzleInstance();
-      const rows = await db
-        .select()
-        .from(profiles)
-        .where(eq(profiles.keycloak_id, keycloakId))
-        .limit(1);
-      const row = rows[0];
-      return row ? toUserProfile(row) : null;
-    } catch (error: unknown) {
-      console.error('[ProfileService] Error getting profile by Keycloak ID:', error);
       throw error;
     }
   }
@@ -171,9 +153,12 @@ class ProfileService {
         'bundestag_api_enabled',
         'memory_enabled',
         'proactive_briefing_enabled',
+        'scheduled_tasks_enabled',
+        'memory_auto_enabled',
         'reduce_motion',
         'reduce_transparency',
         'show_skip_link',
+        'show_page_elements',
         'deutschlandmodus',
         // SECURITY: `is_admin` intentionally excluded — the admin flag must never be
         // writable through the general profile-update path. Keeping it out of the
@@ -202,6 +187,7 @@ class ProfileService {
         'auth_source',
         'document_mode',
         'default_startpage',
+        'start_layout',
         'feedback_button',
         'tts_voice_id',
       ] as const;
@@ -472,6 +458,7 @@ class ProfileService {
       const updated = await this.updateProfile(userId, { user_defaults: defaults });
       if (generator === 'profile' && key === 'roles') {
         await deriveLandesverbandFromRoles(userId, value as { bundesland?: string }[]);
+        await syncLandesverbandAccess(userId);
       }
       return updated;
     } catch (error: unknown) {
@@ -513,6 +500,7 @@ class ProfileService {
           userId,
           (value as Record<string, unknown>).roles as { bundesland?: string }[]
         );
+        await syncLandesverbandAccess(userId);
       }
       return updated;
     } catch (error: unknown) {
@@ -546,23 +534,6 @@ class ProfileService {
   async deleteProfile(userId: string): Promise<DeleteResult> {
     try {
       console.log(`[ProfileService] Starting profile deletion for user ${userId}`);
-
-      // Look up basic info before deletion for logging purposes
-      const db = getDrizzleInstance();
-      const userInfoRows = await db
-        .select({ email: profiles.email, username: profiles.username })
-        .from(profiles)
-        .where(eq(profiles.id, userId))
-        .limit(1);
-
-      const userInfo = userInfoRows[0];
-      if (userInfo) {
-        console.log(
-          `[ProfileService] Deleting user profile: ${userInfo.email ?? 'N/A'} (${userInfo.username ?? 'N/A'})`
-        );
-      } else {
-        console.warn(`[ProfileService] User ${userId} not found in profiles table`);
-      }
 
       // Use the legacy PostgresService delete for DeleteResult compatibility
       const postgres = getPostgresInstance();

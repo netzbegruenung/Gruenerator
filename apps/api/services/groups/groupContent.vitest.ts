@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   hydrateGroupContent,
+  notifyContentShared,
   shareContentToGroup,
   type HydrateGroupContentDeps,
   type ShareContentDeps,
@@ -62,6 +63,16 @@ const base = {
 };
 
 describe('shareContentToGroup', () => {
+  it('refuses user_sites: a Website is shared only through its own endpoint', async () => {
+    const { deps, exec } = fakeDeps({ owner: { user_id: 'u1' } });
+    const out = await shareContentToGroup(
+      { ...base, contentType: 'user_sites', contentId: 's1' },
+      deps
+    );
+    expect(out.status).toBe(400);
+    expect(exec).not.toHaveBeenCalled();
+  });
+
   it('inserts a share for content the caller owns', async () => {
     const { deps, exec } = fakeDeps({ owner: { created_by: 'u1' } });
     const out = await shareContentToGroup(
@@ -281,6 +292,7 @@ describe('shareContentToGroup', () => {
   it.each([
     ['system_notebooks', 'kommunalwiki-notebook'],
     ['system_agents', 'gruenerator-antrag'],
+    ['system_recipes', 'wahlpruefstein-berlin'],
   ] as const)('shares a registered %s id without an ownership lookup', async (contentType, id) => {
     const { deps, exec } = fakeDeps();
     const out = await shareContentToGroup({ ...base, contentType, contentId: id }, deps);
@@ -302,6 +314,7 @@ describe('shareContentToGroup', () => {
   it.each([
     ['system_notebooks', 'kommunalwiki'],
     ['system_agents', 'gruenerator-gibt-es-nicht'],
+    ['system_recipes', 'rezept-gibt-es-nicht'],
   ] as const)('refuses a %s id that is in no registry (#3738)', async (contentType, id) => {
     const { deps, exec } = fakeDeps();
     const out = await shareContentToGroup({ ...base, contentType, contentId: id }, deps);
@@ -326,6 +339,18 @@ describe('shareContentToGroup', () => {
         actionUrl: '/projekte/g1?beitrag=s-new',
       })
     );
+  });
+});
+
+describe('notifyContentShared', () => {
+  it('stays silent for a Website: the feed hides it, the link would dead-end', async () => {
+    const { deps } = fakeDeps();
+    notifyContentShared(
+      { groupId: 'g1', userId: 'u1', contentType: 'user_sites', contentId: 's1' },
+      deps
+    );
+    await new Promise((r) => setTimeout(r, 0));
+    expect(deps.notify).not.toHaveBeenCalled();
   });
 });
 
@@ -399,6 +424,32 @@ describe('hydrateGroupContent', () => {
     return { deps, query };
   }
 
+  it('leaves a user_sites share out of the feed: excluded in SQL, ignored when it slips through', async () => {
+    const { deps, query } = fakeHydrateDeps();
+    const withSite: unknown[] = [
+      ...shares,
+      {
+        content_type: 'user_sites',
+        content_id: 's1',
+        shared_at: '2026-09-01T07:00:00Z',
+        permissions: { read: true, write: true },
+        shared_by_user_id: 'u1',
+        first_name: null,
+        display_name: 'Moritz',
+        share_id: 'share-s1',
+      },
+    ];
+    query.mockImplementation((async (sql: string) =>
+      sql.includes('FROM group_content_shares') ? withSite : []) as never);
+    const out = await hydrateGroupContent('g1', 'viewer', deps);
+    const sharesSql = (query.mock.calls as unknown as [string][])[0][0];
+    expect(sharesSql).toContain("gcs.content_type <> 'user_sites'");
+    expect(JSON.stringify(out)).not.toContain('s1');
+    expect(Object.values(out).flat()).not.toContainEqual(
+      expect.objectContaining({ contentType: 'user_sites' })
+    );
+  });
+
   it('resolves each share to its record and attaches the share metadata', async () => {
     const { deps } = fakeHydrateDeps();
     const out = await hydrateGroupContent('g1', 'viewer', deps);
@@ -460,9 +511,39 @@ describe('hydrateGroupContent', () => {
       'recipes',
       'system_agents',
       'system_notebooks',
+      'system_recipes',
       'templates',
       'texts',
       'user_agents',
+    ]);
+  });
+
+  it('resolves a shared system recipe from the registry, a dropped one disappears', async () => {
+    const share = (contentId: string) => ({
+      content_type: 'system_recipes',
+      content_id: contentId,
+      shared_at: '2026-11-24T10:00:00Z',
+      permissions: {},
+      shared_by_user_id: 'u2',
+      first_name: 'Jana',
+      display_name: null,
+      share_id: `share-${contentId}`,
+    });
+    const query = vi.fn(async (sql: string) =>
+      sql.includes('FROM group_content_shares')
+        ? [share('presse-bayern-partei'), share('gibt-es-nicht-mehr')]
+        : []
+    );
+    const { deps } = fakeHydrateDeps();
+    deps.postgres = { query } as unknown as HydrateGroupContentDeps['postgres'];
+    const out = await hydrateGroupContent('g1', 'viewer', deps);
+    expect(out.system_recipes).toEqual([
+      expect.objectContaining({
+        id: 'presse-bayern-partei',
+        mention: 'presse-bayern-partei',
+        contentType: 'system_recipes',
+        system: true,
+      }),
     ]);
   });
 

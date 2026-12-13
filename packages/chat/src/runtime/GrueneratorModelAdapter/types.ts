@@ -13,14 +13,7 @@ import type { CodeArtifact } from '../../stores/artifactLiveStore';
 import type { ToolKey, ThreadMode, SearchMode } from '../../stores/chatStore';
 import type { ConfirmActionData, DocumentCreatedData } from '../../types/messageMetadata';
 import type { ChatModelRunResult, ToolCallMessagePart } from '@assistant-ui/react';
-import type {
-  RoleRef,
-  BahnPayload,
-  NotebookAnswerMode,
-  NotebookAnswerModeReason,
-  NotebookDepth,
-  NotebookResolvedAnswerMode,
-} from '@gruenerator/contracts';
+import type { RoleRef, BahnPayload, NotebookDepth } from '@gruenerator/contracts';
 
 export type GrueneratorMessageMetadata = {
   progress?: ChatProgress;
@@ -43,16 +36,14 @@ export type GrueneratorMessageMetadata = {
   followUpSuggestions?: string[];
   agentId?: string;
   agentMention?: string;
-  confirmAction?: ConfirmActionData;
+  /** All confirm cards of the answer, in arrival order (one per actionId). */
+  confirmActions?: ConfirmActionData[];
   createdDocument?: DocumentCreatedData;
   /** Notebook found little relevant to answer with (`evidence_weak`); rendered
    *  as a quiet note under the answer instead of a toast (AssistantMessage.tsx). */
   evidenceWeak?: string;
   /** Wall time of the turn in ms, measured from the first byte to `done`. */
   turnDurationMs?: number;
-  /** Notebook answers only: the mode the answer ran in (`answer_mode` event). */
-  answerMode?: NotebookResolvedAnswerMode;
-  answerModeReason?: NotebookAnswerModeReason;
   [key: string]: unknown;
 };
 
@@ -74,9 +65,6 @@ export interface GrueneratorAdapterConfig {
   notebookFilters?: Record<string, string[]>;
   /** Notebook retrieval depth; defaults to `DEFAULT_NOTEBOOK_DEPTH`. */
   notebookMode?: NotebookDepth;
-  /** Notebook answer mode, sent as `answerMode`. Absent → field omitted, and
-   *  the server answers in chat mode (old behaviour). */
-  notebookAnswerMode?: NotebookAnswerMode;
   threadMode?: ThreadMode;
   searchMode?: SearchMode;
   customSystemPrompt?: string | null;

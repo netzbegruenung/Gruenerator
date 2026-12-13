@@ -1,13 +1,33 @@
 import {
-  Badge,
+  sharepicFormatSchema,
+  SHAREPIC_SIZE_LABELS,
+  type SharepicFormat,
+} from '@gruenerator/contracts';
+import { designLabel, DESIGN_FORMAT_OPTIONS } from '@gruenerator/shared/studio';
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   InteractiveCard,
 } from '@gruenerator/ui';
-import { ExternalLink, MoreHorizontal, Trash2 } from 'lucide-react';
+import {
+  BookmarkPlus,
+  Clapperboard,
+  Copy,
+  Download,
+  ExternalLink,
+  MessageSquare,
+  MoreHorizontal,
+  Pencil,
+  Scaling,
+  Share2,
+  Trash2,
+} from 'lucide-react';
 import { memo, type JSX } from 'react';
 
 import { galleryCard, overlayAction, overlayRow } from '../../../components/common/Gallery/parts';
@@ -19,23 +39,67 @@ import type { MediathekEntry } from '../hooks/useMediathek';
 import { cn } from '@/utils/cn';
 
 type LinkedEntry = Exclude<MediathekEntry, { kind: 'media' }>;
+type DesignEntry = Extract<LinkedEntry, { kind: 'canvas' }>;
+type ReelEntry = Extract<LinkedEntry, { kind: 'video' }>;
+
+/** The four sharepic sizes „Größe ändern" offers, named like the format strip where it has a tile. */
+const SIZE_OPTIONS = sharepicFormatSchema.options.map((format) => ({
+  format,
+  label:
+    DESIGN_FORMAT_OPTIONS.find((option) => option.format === format)?.label ??
+    `Beitrag · ${SHAREPIC_SIZE_LABELS[format]}`,
+}));
 
 export interface LinkedEntryCardProps {
   entry: LinkedEntry;
   onOpen: (entry: LinkedEntry) => void;
   onDelete: (entry: LinkedEntry) => void;
+  onRename?: (entry: LinkedEntry) => void;
+  /** Designs (PNG, a ZIP for several pages), Reels (the finished MP4), Video-Editor projects (exported in the editor). */
+  onDownload?: (entry: LinkedEntry) => void;
+  onShare?: (entry: LinkedEntry) => void;
+  /** A copy next to the original. */
+  onDuplicate?: (entry: LinkedEntry) => void;
+  /** Designs in a sharepic size only: a copy laid out for another one. */
+  onResize?: (entry: DesignEntry, format: SharepicFormat) => void;
+  /** Designs only. */
+  onSaveAsTemplate?: (entry: DesignEntry) => void;
+  /** Designs only: the editor with its chat open. */
+  onEditInChat?: (entry: DesignEntry) => void;
+  /** Reels only: the same video with its captions in the Video-Editor. */
+  onOpenInVideoEditor?: (entry: ReelEntry) => void;
+}
+
+/** The line under the title; a design is named after its format. */
+function kindLabel(entry: LinkedEntry): string {
+  if (entry.kind === 'canvas') return designLabel(entry);
+  return entry.kind === 'video' ? 'Reel' : 'Videoprojekt';
 }
 
 /**
- * A Reel or an editable canvas Sharepic in the Mediathek: same card as a media
- * file, but it opens its editor instead of the detail dialog — there is no file
- * behind it to download or describe.
+ * A Reel, a Video-Editor project or an editable canvas Sharepic in the
+ * Mediathek: same card as a media file, but it opens its editor instead of the
+ * detail dialog — there is no file behind it to download or describe.
  */
 export const LinkedEntryCard = memo(function LinkedEntryCard({
   entry,
   onOpen,
   onDelete,
+  onRename,
+  onDownload,
+  onShare,
+  onDuplicate,
+  onResize,
+  onSaveAsTemplate,
+  onEditInChat,
+  onOpenInVideoEditor,
 }: LinkedEntryCardProps): JSX.Element {
+  // „Größe ändern" lays a design out for another sharepic size; banners, decks and print have none.
+  const sizes =
+    entry.kind === 'canvas' && sharepicFormatSchema.safeParse(entry.format).success
+      ? SIZE_OPTIONS.filter((size) => size.format !== entry.format)
+      : [];
+
   const thumbnail =
     entry.kind === 'canvas'
       ? resolveApiAssetUrl(shareThumbnailPreviewUrl(entry.thumbnailUrl ?? undefined))
@@ -58,7 +122,7 @@ export const LinkedEntryCard = memo(function LinkedEntryCard({
           />
         ) : (
           <span className="select-none text-4xl" aria-hidden>
-            {entry.kind === 'video' ? '🎬' : '🖼'}
+            {entry.kind === 'canvas' ? '🖼' : '🎬'}
           </span>
         )}
 
@@ -78,6 +142,64 @@ export const LinkedEntryCard = memo(function LinkedEntryCard({
               <DropdownMenuItem onSelect={() => onOpen(entry)}>
                 <ExternalLink aria-hidden /> Im Editor öffnen
               </DropdownMenuItem>
+              {entry.kind === 'canvas' && onEditInChat && (
+                <DropdownMenuItem onSelect={() => onEditInChat(entry)}>
+                  <MessageSquare aria-hidden /> Im Chat bearbeiten
+                </DropdownMenuItem>
+              )}
+              {entry.kind === 'video' && onOpenInVideoEditor && (
+                <DropdownMenuItem onSelect={() => onOpenInVideoEditor(entry)}>
+                  <Clapperboard aria-hidden /> Im Video-Editor öffnen
+                </DropdownMenuItem>
+              )}
+              {(onDownload || onShare) && (
+                <>
+                  <DropdownMenuSeparator />
+                  {onDownload && (
+                    <DropdownMenuItem onSelect={() => onDownload(entry)}>
+                      <Download aria-hidden /> Herunterladen
+                    </DropdownMenuItem>
+                  )}
+                  {onShare && (
+                    <DropdownMenuItem onSelect={() => onShare(entry)}>
+                      <Share2 aria-hidden /> Teilen
+                    </DropdownMenuItem>
+                  )}
+                </>
+              )}
+              <DropdownMenuSeparator />
+              {onDuplicate && (
+                <DropdownMenuItem onSelect={() => onDuplicate(entry)}>
+                  <Copy aria-hidden /> Duplizieren
+                </DropdownMenuItem>
+              )}
+              {onRename && (
+                <DropdownMenuItem onSelect={() => onRename(entry)}>
+                  <Pencil aria-hidden /> Umbenennen
+                </DropdownMenuItem>
+              )}
+              {entry.kind === 'canvas' && onResize && sizes.length > 0 && (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    <Scaling aria-hidden /> Größe ändern
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    {sizes.map((size) => (
+                      <DropdownMenuItem
+                        key={size.format}
+                        onSelect={() => onResize(entry, size.format)}
+                      >
+                        {size.label}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              )}
+              {entry.kind === 'canvas' && onSaveAsTemplate && (
+                <DropdownMenuItem onSelect={() => onSaveAsTemplate(entry)}>
+                  <BookmarkPlus aria-hidden /> Als Vorlage speichern
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onSelect={() => onDelete(entry)}>
                 <Trash2 aria-hidden /> In den Papierkorb
@@ -87,17 +209,16 @@ export const LinkedEntryCard = memo(function LinkedEntryCard({
         </div>
       </div>
 
-      <div className="flex flex-col gap-2.5 px-4 pt-3.5 pb-4">
+      <div className="flex flex-col gap-1 px-4 pt-3.5 pb-4">
         <h3
           className="truncate text-[0.9375rem] font-semibold text-foreground-heading"
           title={entry.title}
         >
           {entry.title}
         </h3>
-        <div className="flex items-center gap-2 text-sm text-grey-600 dark:text-grey-400">
-          <Badge variant="outline">{entry.kind === 'video' ? 'Reel' : 'Sharepic'}</Badge>
-          <span className="truncate">{formatMediaDate(entry.date)}</span>
-        </div>
+        <p className="m-0 truncate text-sm text-grey-600 dark:text-grey-400">
+          {kindLabel(entry)} · {formatMediaDate(entry.date)}
+        </p>
       </div>
     </InteractiveCard>
   );

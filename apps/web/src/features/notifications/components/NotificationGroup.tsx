@@ -18,6 +18,7 @@ interface NotificationGroupProps {
   onDismiss: (id: string, isUnread: boolean) => void;
   navigate: (path: string) => void;
   refreshProfile: () => void;
+  refreshFriends: () => void;
 }
 
 const MAX_VISIBLE_ITEMS = 5;
@@ -27,7 +28,7 @@ function extractGroupName(items: Notification[]): string {
     const name = item.metadata?.groupName;
     if (typeof name === 'string') return name;
   }
-  return 'Gruppe';
+  return 'Projekt';
 }
 
 const NotificationGroup = memo(
@@ -38,6 +39,7 @@ const NotificationGroup = memo(
     onDismiss,
     navigate,
     refreshProfile,
+    refreshFriends,
   }: NotificationGroupProps) => {
     const hasUnread = items.some((n) => !n.is_read);
     const mostRecent = items[0];
@@ -50,6 +52,7 @@ const NotificationGroup = memo(
       navigate,
       markAsRead: onMarkAsRead,
       refreshProfile,
+      refreshFriends,
     };
     const actions = getNotificationActions(mostRecent.type, ctx);
 

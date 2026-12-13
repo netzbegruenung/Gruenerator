@@ -39,6 +39,8 @@ interface SeedOpts {
   alt?: McpAuthType[];
   // Where the user creates the API key for the bearer path.
   keyUrl?: string;
+  // Shown in the key dialog when the provider wants a special kind of key.
+  keyHint?: string;
   // Server-side only. The provider wants the key raw in this header instead of
   // `Authorization: Bearer` (Google answers that with "Expected OAuth 2 access
   // token").
@@ -62,9 +64,14 @@ const SEEDS: Seed[] = [
   // OAuth-or-key providers below: discovery + DCR checked live 2026-10-01.
   ['Sally', 'https://app.sally.io/api/v1/McpExternal', 'oauth', 'Termine, Aufzeichnungen, Zusammenfassungen und Transkripte abfragen.', 'https://sally.io', 'Produktivität', { alt: ['bearer'] }],
   ['HubSpot', 'https://app.hubspot.com/mcp/v1/http', 'bearer', 'Kontakte, Deals, Unternehmen und Marketing-Daten.', 'https://hubspot.com', 'CRM & Marketing'],
-  // Key path: Account > SMTP & API > API Keys, "MCP" option checked. The AS
-  // accepts public clients only (`token_endpoint_auth_methods_supported: none`).
-  ['Brevo', 'https://mcp.brevo.com/v1/brevo/mcp', 'oauth', 'Kontakte, E-Mail-Kampagnen, Newsletter-Listen und CRM verwalten.', 'https://brevo.com', 'CRM & Marketing', { alt: ['bearer'], keyUrl: 'https://app.brevo.com/settings/keys/api' }],
+  // Key only. Brevo's AS allowlists https redirect URIs (checked live
+  // 2026-12-09: DCR answers 400 "redirect_uri not allowed … an exact match
+  // against an allowlisted https redirect_uri"), so OAuth cannot work for us.
+  // A plain REST key (`xkeysib-…`) gets 401 from the MCP endpoint; the MCP
+  // key (a base64 JSON blob) is offered right after a key is generated, behind
+  // the switch "Erstelle einen MCP-Server-API-Schlüssel" (both checked live
+  // 2026-12-09: REST key 401, MCP key 200 with 324 tools).
+  ['Brevo', 'https://mcp.brevo.com/v1/brevo/mcp', 'bearer', 'Kontakte, E-Mail-Kampagnen, Newsletter-Listen und CRM verwalten.', 'https://brevo.com', 'CRM & Marketing', { keyUrl: 'https://app.brevo.com/settings/keys/api', keyHint: 'Ein normaler API-Schlüssel (beginnt mit „xkeysib-“) wird abgelehnt. Erzeuge unter „SMTP & API“ einen Schlüssel, schalte danach „Erstelle einen MCP-Server-API-Schlüssel“ ein und füge diesen MCP-Schlüssel hier ein.' }],
   ['Attio', 'https://mcp.attio.com/mcp', 'oauth', 'CRM für Beziehungen, Kontakte und Deals.', 'https://attio.com', 'CRM & Marketing'],
   ['Statista', 'https://api.statista.ai/v1/mcp', 'oauth', 'Statistiken, Konsumenten- und Marktdaten.', 'https://statista.com', 'Analyse & SEO', { alt: ['bearer'] }],
   ['SISTRIX', 'https://api.sistrix.com/mcp/', 'oauth', 'SEO-Metriken, Sichtbarkeit und Keyword-Rankings.', 'https://sistrix.com', 'Analyse & SEO', { alt: ['bearer'] }],
@@ -80,6 +87,14 @@ const SEEDS: Seed[] = [
   ['Typeform (EU – .com)', 'https://api.eu.typeform.com/mcp', 'oauth', 'Formulare und Antworten im EU-Rechenzentrum (api.eu.typeform.com) verwalten.', 'https://typeform.com', 'Formulare'],
   ['Typeform (EU – .eu)', 'https://api.typeform.eu/mcp', 'oauth', 'Formulare und Antworten im EU-Rechenzentrum (api.typeform.eu) verwalten.', 'https://typeform.com', 'Formulare'],
   ['Todoist', 'https://ai.todoist.net/mcp', 'oauth', 'Aufgaben, Projekte und To-do-Listen verwalten.', 'https://todoist.com', 'Produktivität', { alt: ['bearer'], keyUrl: 'https://app.todoist.com/app/settings/integrations/developer' }],
+  // Atlassian-AS with DCR + PKCE (registration_endpoint checked live
+  // 2026-11-19). Trello enables it by default on Premium/Enterprise; whether
+  // free workspaces get it and whether the AS accepts our redirect domain is
+  // only seen on a first connect. Replaces a Nango/Trello-app integration.
+  ['Trello', 'https://mcp.trello.com/v1', 'oauth', 'Boards, Listen und Karten lesen und anlegen.', 'https://trello.com', 'Produktivität'],
+  // Self-hosted bridge (github.com/Movm/kalender-digital-mcp): each request
+  // carries the user's own calendar API key (Premium), no delete tools.
+  ['Kalender.digital', 'https://kalender-mcp.moritz-waechter.de/mcp', 'bearer', 'Experimentell: Termine im eigenen Kalender lesen, anlegen und ändern (API-Key je Kalender, nur Premium).', 'https://kalender.digital', 'Produktivität', { keyUrl: 'https://kalender.digital/c/documentation/api?lang=de' }],
   ['Miro', 'https://mcp.miro.com/', 'oauth', 'Whiteboards, Boards und Diagramme lesen und bearbeiten.', 'https://miro.com', 'Produktivität'],
   // Goodnotes serves MCP without any auth (verified 2026-07-21).
   ['Goodnotes', 'https://claude-mcp-api.ml.goodnotes.com/mcp', 'none', 'Notizen und handschriftliche Dokumente durchsuchen und verwalten.', 'https://goodnotes.com', 'Produktivität'],
@@ -104,6 +119,7 @@ const RECOMMENDED: McpRegistryEntry[] = SEEDS.map(
     category,
     recommended: true,
     ...(opts?.keyUrl ? { keyUrl: opts.keyUrl } : {}),
+    ...(opts?.keyHint ? { keyHint: opts.keyHint } : {}),
     ...(opts?.setupUrl ? { requiresManualRegistration: true, setupUrl: opts.setupUrl } : {}),
   })
 );

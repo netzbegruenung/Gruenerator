@@ -36,6 +36,9 @@ export const recurring_tasks = pgTable(
     // Agent to run (own / group-shared / system). TEXT slug, never a UUID.
     // Null → the default universal agent.
     agent_identifier: text('agent_identifier'),
+    // Projekt der Aufgabe (#5939): dessen Anweisungen, Dateien, Notebooks und
+    // Rezepte gelten im Lauf, solange der Besitzer aktives Mitglied ist.
+    group_id: uuid('group_id'),
     title: text('title').notNull(),
     instruction: text('instruction').notNull(),
     delivery: text('delivery').$type<RecurringTaskDelivery>().notNull().default('document'),
@@ -58,6 +61,8 @@ export const recurring_tasks = pgTable(
     consecutive_failure_count: integer('consecutive_failure_count').notNull().default(0),
     /** 'auto_failures' ⇒ selbst abgeschaltet; null ⇒ von Hand pausiert. */
     paused_reason: text('paused_reason').$type<'auto_failures' | null>(),
+    // Optionales Ende: kein Lauf nach diesem Zeitpunkt. Null → unbegrenzt.
+    ends_at: timestamp('ends_at', { withTimezone: true }),
     next_run_at: timestamp('next_run_at', { withTimezone: true }).notNull(),
     last_run_at: timestamp('last_run_at', { withTimezone: true }),
     created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

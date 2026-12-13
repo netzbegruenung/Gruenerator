@@ -9,11 +9,13 @@ import express from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getDocumentChunks = vi.fn();
+const getSystemDocumentFullTextByUrl = vi.fn();
 const getDocumentById = vi.fn();
 
 vi.mock('../../services/document-services/DocumentSearchService/index.js', () => ({
   DocumentSearchService: class {
     getDocumentChunks = getDocumentChunks;
+    getSystemDocumentFullTextByUrl = getSystemDocumentFullTextByUrl;
   },
 }));
 vi.mock('../../services/document-services/PostgresDocumentService/index.js', () => ({
@@ -34,6 +36,11 @@ vi.mock('../../database/services/PostgresService.js', () => ({
 }));
 vi.mock('../notebook/notebookAccess.js', () => ({ checkNotebookAccess }));
 vi.mock('./helpers.js', () => ({ enrichDocumentWithPreview: vi.fn() }));
+const findSystemPdfSource = vi.fn();
+vi.mock('../../services/notebook/systemOriginals.js', () => ({
+  findSystemPdfSource,
+  loadSystemOriginal: vi.fn(),
+}));
 
 async function startApp(): Promise<{ base: string; close: () => void }> {
   const { default: router } = await import('./retrievalController.js');
@@ -57,12 +64,19 @@ beforeEach(() => {
     chunks: [{ index: 0, text: 'Text', tokens: 3, pageNumber: null }],
     chunkCount: 1,
   });
+  getSystemDocumentFullTextByUrl.mockReset().mockResolvedValue({
+    success: false,
+    fullText: '',
+    chunkCount: 0,
+    error: 'Document not found',
+  });
   getDocumentById.mockReset().mockResolvedValue(null);
   dbQuery
     .mockReset()
     .mockResolvedValue([{ user_id: 'owner-1', title: 'Entwurf', source_url: null }]);
   checkNotebookAccess.mockReset().mockResolvedValue({ exists: true, canRead: true });
   isDocumentInCollection.mockReset().mockResolvedValue(true);
+  findSystemPdfSource.mockReset().mockResolvedValue(null);
 });
 
 describe('GET /api/documents/chunks — Query-Transport', () => {
@@ -166,6 +180,171 @@ describe('GET /api/documents/:id/chunks — Quellen geteilter Notebooks', () => 
       const res = await fetch(`${base}/api/documents/doc-1/chunks`);
       expect(res.status).toBe(404);
       expect(getDocumentChunks).not.toHaveBeenCalled();
+    } finally {
+      close();
+    }
+  });
+});
+
+describe('GET /api/documents/:id/chunks — gespeichertes Original', () => {
+  it('meldet ein gespeichertes Original samt Dateiart', async () => {
+    dbQuery.mockResolvedValue([
+      {
+        user_id: 'user-1',
+        title: 'Antrag',
+        source_url: null,
+        file_path: 'user-1/doc-1.pdf',
+        filename: 'Antrag.pdf',
+        metadata: { mimetype: 'application/pdf' },
+      },
+    ]);
+    const { base, close } = await startApp();
+    try {
+      const body = (await (await fetch(`${base}/api/documents/doc-1/chunks`)).json()) as {
+        has_original: boolean;
+        original_mimetype: string | null;
+      };
+      expect(body.has_original).toBe(true);
+      expect(body.original_mimetype).toBe('application/pdf');
+    } finally {
+      close();
+    }
+  });
+
+  it('meldet kein Original ohne gespeicherte Datei', async () => {
+    dbQuery.mockResolvedValue([{ user_id: 'user-1', title: 'Antrag', source_url: null }]);
+    const { base, close } = await startApp();
+    try {
+      const body = (await (await fetch(`${base}/api/documents/doc-1/chunks`)).json()) as {
+        has_original: boolean;
+      };
+      expect(body.has_original).toBe(false);
+    } finally {
+      close();
+    }
+  });
+
+  it('meldet für ein Systemdokument ohne PDF kein Original', async () => {
+    const { base, close } = await startApp();
+    try {
+      const body = (await (
+        await fetch(`${base}/api/documents/doc-1/chunks?collectionId=grundsatz-system`)
+      ).json()) as { has_original: boolean };
+      expect(body.has_original).toBe(false);
+      expect(findSystemPdfSource).toHaveBeenCalledWith('grundsatz_documents', 'doc-1');
+    } finally {
+      close();
+    }
+  });
+
+  it('meldet ein gescraptes PDF einer Systemsammlung als Original', async () => {
+    findSystemPdfSource.mockResolvedValue({ url: 'https://lv.example/a.pdf', fileHash: null });
+    const { base, close } = await startApp();
+    try {
+      const body = (await (
+        await fetch(`${base}/api/documents/doc-1/chunks?collectionId=grundsatz-system`)
+      ).json()) as { has_original: boolean; original_mimetype: string | null };
+      expect(body.has_original).toBe(true);
+      expect(body.original_mimetype).toBe('application/pdf');
+    } finally {
+      close();
+    }
+  });
+
+  it('liefert die Chunks auch, wenn die PDF-Suche scheitert', async () => {
+    findSystemPdfSource.mockRejectedValue(new Error('content qdrant unavailable'));
+    const { base, close } = await startApp();
+    try {
+      const res = await fetch(`${base}/api/documents/doc-1/chunks?collectionId=grundsatz-system`);
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { has_original: boolean }).has_original).toBe(false);
+    } finally {
+      close();
+    }
+  });
+});
+
+describe('GET /api/documents/:id/chunks — ganzer Text für die Seitenleiste', () => {
+  const twoChunks = {
+    success: true,
+    chunks: [
+      { index: 0, text: 'Erster Absatz.', tokens: 3, pageNumber: null },
+      { index: 1, text: 'Zweiter Absatz.', tokens: 3, pageNumber: null },
+    ],
+    chunkCount: 2,
+  };
+  type Body = {
+    full_text: string;
+    chunk_map: Array<{ index: number; charStart: number; charEnd: number }>;
+  };
+
+  it('liefert das gespeicherte Original eines Nutzerdokuments samt Chunk-Offsets', async () => {
+    getDocumentChunks.mockResolvedValue(twoChunks);
+    const original = '# Titel\n\nErster Absatz.\n\nZweiter Absatz.';
+    dbQuery.mockImplementation(async (sql: string) =>
+      sql.includes('markdown_content')
+        ? [{ markdown_content: original }]
+        : [{ user_id: 'user-1', title: 'Eigenes', source_url: null }]
+    );
+    const { base, close } = await startApp();
+    try {
+      const body = (await (await fetch(`${base}/api/documents/doc-1/chunks`)).json()) as Body;
+      expect(body.full_text).toBe(original);
+      expect(body.chunk_map[1]).toMatchObject({
+        index: 1,
+        charStart: original.indexOf('Zweiter'),
+        charEnd: original.length,
+      });
+    } finally {
+      close();
+    }
+  });
+
+  it('verkettet die Chunks, wenn kein Original gespeichert ist', async () => {
+    getDocumentChunks.mockResolvedValue(twoChunks);
+    const { base, close } = await startApp();
+    try {
+      const body = (await (
+        await fetch(`${base}/api/documents/doc-1/chunks?collectionId=grundsatz-system`)
+      ).json()) as Body;
+      expect(body.full_text).toBe('Erster Absatz.\n\nZweiter Absatz.');
+      expect(body.chunk_map[1]).toMatchObject({ charStart: 16, charEnd: 31 });
+    } finally {
+      close();
+    }
+  });
+
+  it('liefert den full_text einer Systemquelle', async () => {
+    getDocumentChunks.mockResolvedValue(twoChunks);
+    getSystemDocumentFullTextByUrl.mockResolvedValue({
+      success: true,
+      fullText: 'Erster Absatz.\n\n## Teil 2\n\nZweiter Absatz.',
+      chunkCount: 1,
+    });
+    const { base, close } = await startApp();
+    try {
+      const body = (await (
+        await fetch(`${base}/api/documents/doc-1/chunks?collectionId=grundsatz-system`)
+      ).json()) as Body;
+      expect(body.full_text).toContain('## Teil 2');
+      expect(getSystemDocumentFullTextByUrl).toHaveBeenCalledWith(
+        'grundsatz_documents',
+        'doc-1',
+        undefined
+      );
+    } finally {
+      close();
+    }
+  });
+
+  it('liefert die Chunks weiter, wenn der Abruf des Originals scheitert', async () => {
+    getDocumentChunks.mockResolvedValue(twoChunks);
+    getSystemDocumentFullTextByUrl.mockRejectedValue(new Error('content qdrant unavailable'));
+    const { base, close } = await startApp();
+    try {
+      const res = await fetch(`${base}/api/documents/doc-1/chunks?collectionId=grundsatz-system`);
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as Body).full_text).toBe('Erster Absatz.\n\nZweiter Absatz.');
     } finally {
       close();
     }

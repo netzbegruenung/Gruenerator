@@ -23,6 +23,13 @@ export interface UserDefaultsRegistry {
   boards: Record<string, boolean>;
   popups: Record<string, boolean>;
   monitor: Record<string, boolean>;
+  canvasEditor: {
+    /**
+     * „Zuletzt verwendet“ im Farbpanel des Editors, neueste zuerst, höchstens 8.
+     * Kontoweit, damit dieselben Farben am Handy und am Rechner bereitstehen.
+     */
+    recentColors: string[];
+  };
 }
 
 export type UserDefaultsGenerator = keyof UserDefaultsRegistry;

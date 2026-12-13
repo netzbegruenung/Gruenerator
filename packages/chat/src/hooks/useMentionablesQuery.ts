@@ -12,15 +12,18 @@
 import {
   driveBrowseResponseSchema,
   driveProviderSchema,
+  googlePickerConfigResponseSchema,
   type DriveProvider,
   type SharepicVorlage,
 } from '@gruenerator/contracts';
 import { ApiError } from '@gruenerator/shared/api';
-import { useQuery } from '@tanstack/react-query';
+import { MENTION_RECIPES_KEY } from '@gruenerator/shared/grueneratoren';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 
 import { createChatApiClient } from '../context/ChatContext';
 import { formatFileSize } from '../lib/fileUtils';
+import { pickGoogleFiles, type PickedGoogleFile } from '../lib/googlePicker';
 import { setHiddenAgentIdentifiers } from '../lib/hiddenAgentsState';
 import {
   setHiddenSkillMentions,
@@ -66,6 +69,28 @@ function useMentionableFetch(): MentionableFetch {
   );
 }
 
+/**
+ * `mention-docs` and `mention-sheets` read the same `GET /api/docs` list and only
+ * differ in their filter, so both queries ride one request: `fetchQuery` joins a
+ * fetch that is already in flight (default `staleTime` 0 keeps later refetches,
+ * e.g. after a trash invalidation, fresh).
+ */
+function useSharedDocsListFetch(): MentionableFetch {
+  const get = useMentionableFetch();
+  const queryClient = useQueryClient();
+  return useMemo(
+    () =>
+      <T>(path: string) =>
+        path === '/api/docs'
+          ? (queryClient.fetchQuery({
+              queryKey: ['mention-docs-source'],
+              queryFn: () => get<T>(path),
+            }) as Promise<T>)
+          : get<T>(path),
+    [get, queryClient]
+  );
+}
+
 export function useCustomAgentsQuery() {
   const get = useMentionableFetch();
   return useQuery<CustomAgentMentionable[]>({
@@ -98,7 +123,7 @@ export function useUserAgentsQuery() {
 export function useTextformsQuery() {
   const get = useMentionableFetch();
   return useQuery<TextformMentionable[]>({
-    queryKey: ['mention-textforms'],
+    queryKey: MENTION_RECIPES_KEY,
     queryFn: () => syncTextforms(get),
     staleTime: STALE_TIME,
     retry: 1,
@@ -116,7 +141,7 @@ export function useBoardsQuery() {
 }
 
 export function useSheetsQuery() {
-  const get = useMentionableFetch();
+  const get = useSharedDocsListFetch();
   return useQuery<DocListItem[]>({
     queryKey: ['mention-sheets'],
     queryFn: () => syncSheets(get),
@@ -126,7 +151,7 @@ export function useSheetsQuery() {
 }
 
 export function useDocsQuery() {
-  const get = useMentionableFetch();
+  const get = useSharedDocsListFetch();
   return useQuery<DocListItem[]>({
     queryKey: ['mention-docs'],
     queryFn: () => syncDocs(get),
@@ -136,10 +161,20 @@ export function useDocsQuery() {
 }
 
 export function useUserNotebooksQuery() {
-  const get = useMentionableFetch();
+  const fetchViaHost = useChatConfigStore((s) => s.fetchUserNotebooks);
+  const plainGet = useMentionableFetch();
+  // With a host-supplied list the endpoint is read through the host's cache; the
+  // sync layer keeps its 401 → empty handling and registry feed unchanged.
+  const get = useMemo<MentionableFetch>(
+    () =>
+      fetchViaHost
+        ? <T>() => fetchViaHost().then((collections) => ({ collections }) as T)
+        : plainGet,
+    [fetchViaHost, plainGet]
+  );
   return useQuery<UserNotebookListItem[]>({
     queryKey: ['mention-user-notebooks'],
-    queryFn: () => syncUserNotebooks(get),
+    queryFn: () => syncUserNotebooks(get, plainGet),
     staleTime: STALE_TIME,
     retry: 1,
   });
@@ -295,6 +330,28 @@ export function useConnectProvidersQuery(enabled = true) {
 }
 
 /**
+ * Every connected Nango provider key, not just the drives — the document menu
+ * needs it for the Teams/Slack send targets. Fetched on open for the
+ * same reason as {@link useConnectProvidersQuery}.
+ */
+export function useConnectedProvidersQuery(enabled = true) {
+  const apiClient = useApiClient();
+  return useQuery<string[]>({
+    queryKey: ['connected-providers'],
+    queryFn: async () => {
+      const res = await apiClient.get<{ providers?: ChatConnectProvider[] }>(
+        '/api/connections/status'
+      );
+      return (res?.providers ?? []).filter((p) => p.connected).map((p) => p.provider);
+    },
+    staleTime: 0,
+    refetchOnMount: 'always',
+    enabled,
+    retry: 1,
+  });
+}
+
+/**
  * One folder of a connected drive (OneDrive, Google Drive), already in one
  * shape for both providers (`/api/connections/:provider/browse`). Jira and
  * Confluence have no folder view. A 403 means the grant expired: the picker
@@ -303,13 +360,18 @@ export function useConnectProvidersQuery(enabled = true) {
 export function useConnectBrowseQuery(
   provider: string | null,
   folderId: string | null,
-  enabled = true
+  enabled = true,
+  /** Suche beim Anbieter (Postfächer). */
+  search: string | null = null
 ) {
   const apiClient = useApiClient();
   return useQuery<ChatConnectFile[]>({
-    queryKey: ['mention-connect-browse', provider, folderId],
+    queryKey: ['mention-connect-browse', provider, folderId, search],
     queryFn: async () => {
-      const qs = folderId ? `?folderId=${encodeURIComponent(folderId)}` : '';
+      const params = new URLSearchParams();
+      if (folderId) params.set('folderId', folderId);
+      if (search) params.set('q', search);
+      const qs = params.size > 0 ? `?${params.toString()}` : '';
       const res = driveBrowseResponseSchema.parse(
         await apiClient.get<unknown>(`/api/connections/${provider}/browse${qs}`)
       );
@@ -326,6 +388,22 @@ export function useConnectBrowseQuery(
     staleTime: 15_000,
     retry: (count, error) => !(error instanceof ApiError && error.status === 403) && count < 1,
   });
+}
+
+/**
+ * Opens the Google Picker with the user's own token. Google Drive runs under
+ * the `drive.file` scope: the app only sees files picked here, so Google has
+ * no folder listing in the cloud browser. Resolves to `[]` on cancel; a 403
+ * (`ApiError`) means the grant expired, a 404 that the picker key is missing.
+ */
+export function useOpenGooglePicker(): () => Promise<PickedGoogleFile[]> {
+  const apiClient = useApiClient();
+  return async () => {
+    const config = googlePickerConfigResponseSchema.parse(
+      await apiClient.get<unknown>('/api/connections/google/picker')
+    );
+    return pickGoogleFiles(config);
+  };
 }
 
 // ── @vorlage (Sharepic-Vorlagen catalogue) ───────────────────────────────────

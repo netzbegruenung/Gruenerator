@@ -15,8 +15,6 @@ import type { CodeArtifact } from '../stores/artifactLiveStore';
 import type {
   ConfirmActionType,
   DocumentCreatedEvent,
-  NotebookAnswerModeReason,
-  NotebookResolvedAnswerMode,
   NotebookSourceTier,
   SocialPostPayload,
   BahnPayload,
@@ -74,7 +72,8 @@ export type ChatMessageMetadata = {
   streamMetadata?: StreamMetadata;
   threadId?: string;
   followUpSuggestions?: string[];
-  confirmAction?: ConfirmActionData;
+  /** All confirm cards of the answer, in arrival order (one per actionId). */
+  confirmActions?: ConfirmActionData[];
   createdDocument?: DocumentCreatedData;
   /** Turn was interrupted mid-stream (row still status='streaming' on reload);
    *  the partial text renders normally plus a subtle marker. */
@@ -99,9 +98,6 @@ export type ChatMessageMetadata = {
   answerText?: string;
   linkConfig?: LinkConfig;
   sourcesByCollection?: Record<string, unknown>;
-  /** The mode the notebook answer ran in (`answer_mode` event / persisted row). */
-  answerMode?: NotebookResolvedAnswerMode;
-  answerModeReason?: NotebookAnswerModeReason;
   /** Set when the turn ran with `documents-first`; live answers only, not persisted. */
   sourceTier?: NotebookSourceTier;
   [key: string]: unknown;

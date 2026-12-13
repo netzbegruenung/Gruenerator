@@ -109,9 +109,10 @@ export interface CardAssignee {
   name: string;
   avatarRobotId: number;
   /**
-   * Set when this assignee is an agent (not a person). Its `id` is the agent
-   * identifier slug; assigning it delegates the card's task to that agent. Agent
-   * ids must never be sent as `addedAssigneeIds` (those are cast to ::uuid[]).
+   * Set on agent chips assigned before 11/2026, when boards still offered agents
+   * (#6122). Stored cells keep them, so they still render; no picker creates new
+   * ones. Their `id` is the agent slug and must never be sent as
+   * `addedAssigneeIds` (those are cast to ::uuid[]).
    */
   agentId?: string;
 }
@@ -171,6 +172,10 @@ export const FIELD_IDS = {
   COMMENTS: 'field-comments',
   CHECKLIST: 'field-checklist',
   RECURRENCE: 'field-recurrence',
+  // End of a card's span in the Gantt view (start = due date). Not created with
+  // new boards: a cell exists only once someone sets an end. F0 — stored in
+  // board documents.
+  END_DATE: 'field-end-date',
 } as const;
 
 // ---------------------------------------------------------------------------

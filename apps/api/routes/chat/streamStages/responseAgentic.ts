@@ -16,6 +16,7 @@ import { streamAgenticResponse } from '../services/agenticLoop/agenticRespondSer
 import { applyCompaction, pruneMessages } from '../services/contextPruningService.js';
 
 import { liftLoopOutcome } from './loopResumeEnd.js';
+import { memoryUnavailableNote } from './memoryNote.js';
 
 import type { ChatGraphState, CreatedDocument } from '../../../agents/langgraph/ChatGraph/types.js';
 import type {
@@ -101,11 +102,14 @@ export async function runAgenticAnswer({
   // every agentic turn — not because the answer will be thin, but because
   // the search has not happened yet.
   // Der eingefügte Text geht in die Nachricht, nicht in den Prompt (#5431).
-  const { systemMessage, turnPaste } = await buildTurnPrompt(classifiedState, {
+  const { systemMessage: basePrompt, turnPaste } = await buildTurnPrompt(classifiedState, {
     retrievalExpected: true,
     loop: true,
     recallAsMessage: true,
   });
+  // Memory off (switch or „Temporärer Chat") leaves the loop without the
+  // `memory` tool; a „merk dir" must not be confirmed into the void.
+  const systemMessage = basePrompt + memoryUnavailableNote(classifiedState, lastUserText, 'loop');
   // Der Rückblick geht als eigene System-Nachricht mit (`turnContext`), belegt
   // aber weiter Kontext — fürs Kürzen zählt er mit.
   const turnContext = classifiedState.chatHistoryContext ?? null;

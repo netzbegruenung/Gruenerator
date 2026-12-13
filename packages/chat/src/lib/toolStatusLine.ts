@@ -7,8 +7,8 @@
 import { resolveToolEntry } from './toolRegistry';
 import { getToolMeta, getToolQuery } from './toolResults';
 
-import type { PartLike } from './narrationView';
 import type { SerializableCitation } from '../components/tool-ui/citation/schema';
+import type { PartLike } from './narrationView';
 
 /**
  * Retrieval tools that get NO card. A search pill only ever said "ich suche
@@ -47,6 +47,12 @@ const SEARCH_PROGRESS_TOOLS: ReadonlySet<string> = new Set([
   'website_werkzeug_laden',
   // … and the parliament group's.
   'parlament_werkzeuge_laden',
+  // … and the search that releases a large connector's held-back tools.
+  'mcp_werkzeuge_suchen',
+  // Memory never shows in the chat: what the assistant keeps is visible and
+  // manageable only in Einstellungen → Erinnerungen (and the project's
+  // „Gedächtnis" card). The answer text is the confirmation.
+  'memory',
 ]);
 
 /** Whether this tool reports through the status line instead of a card. */

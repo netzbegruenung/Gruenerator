@@ -5,7 +5,12 @@
 
 import * as crypto from 'crypto';
 
-import { type ModerationState, moderationStateSchema } from '@gruenerator/contracts';
+import {
+  type ModerationState,
+  moderationStateSchema,
+  type NotebookSourcePriority,
+  notebookSourcePrioritySchema,
+} from '@gruenerator/contracts';
 import { generateSlugSuffix } from '@gruenerator/shared/utils';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -152,6 +157,19 @@ interface CollectionDocument {
   document_id: string;
   added_at: string;
   added_by: string | null;
+  /** Stufe dieser Datei in diesem Notebook; `null` = normal. */
+  priority: NotebookSourcePriority | null;
+}
+
+/** Liest einen Verknüpfungspunkt; eine unbekannte Stufe gilt als normal. */
+function linkFromPayload(payload: Record<string, unknown>): CollectionDocument {
+  const parsed = notebookSourcePrioritySchema.safeParse(payload.priority);
+  return {
+    document_id: payload.document_id as string,
+    added_at: payload.added_at as string,
+    added_by: payload.added_by as string | null,
+    priority: parsed.success && parsed.data !== 'normal' ? parsed.data : null,
+  };
 }
 
 interface PublicAccessData {
@@ -459,6 +477,41 @@ class NotebookQdrantHelper {
 
     logger.info(`[backfillGroupShareModes] Done. scanned=${scanned} updated=${updated}`);
     return { scanned, updated };
+  }
+
+  /**
+   * Ids of `share_mode='private'` notebooks that still have
+   * `group_content_shares` rows — the input of the one-shot cleanup in
+   * `backfillNotebookGroupShareMode` (#5851). share_mode lives in Qdrant, so
+   * that cleanup cannot be plain SQL. Sees trashed points too: a trashed
+   * private notebook's rows are as dead. Rows whose notebook no longer exists
+   * in Qdrant are not returned.
+   */
+  async listPrivateNotebookIdsWithGroupShares(): Promise<string[]> {
+    await this.ensureInitialized();
+
+    const postgres = getPostgresInstance();
+    const shareRows = (await postgres.query(
+      `SELECT DISTINCT content_id FROM group_content_shares
+         WHERE content_type = 'notebook_collections'`
+    )) as Array<{ content_id: string }>;
+    const sharedIds = new Set(shareRows.map((r) => r.content_id));
+    if (sharedIds.size === 0) return [];
+
+    const allResults = await this.qdrantOps!.scrollDocuments(
+      this.qdrant.collections.notebook_collections,
+      {},
+      { limit: 100_000, withPayload: true }
+    );
+
+    const privateIds: string[] = [];
+    for (const point of allResults) {
+      const collectionId = point.payload.collection_id;
+      if (typeof collectionId !== 'string' || !sharedIds.has(collectionId)) continue;
+      if (normalizeShareMode(point.payload.share_mode) !== 'private') continue;
+      privateIds.push(collectionId);
+    }
+    return privateIds;
   }
 
   /**
@@ -1041,16 +1094,23 @@ class NotebookQdrantHelper {
     await this.ensureInitialized();
 
     try {
-      const points: QdrantPoint[] = documentIds.map((documentId) => ({
-        id: this.generateNumericId(`${collectionId}_${documentId}`),
-        vector: this.generateDummyVector(),
-        payload: {
-          collection_id: collectionId,
-          document_id: documentId,
-          added_at: new Date().toISOString(),
-          added_by: addedBy,
-        },
-      }));
+      // Ein Upsert ersetzt den ganzen Payload. Ein schon verknüpftes Dokument
+      // würde seine Priorität sonst beim erneuten Hinzufügen still verlieren.
+      const kept = await this.linkPriorities(collectionId, documentIds);
+      const points: QdrantPoint[] = documentIds.map((documentId) => {
+        const priority = kept.get(documentId);
+        return {
+          id: this.generateNumericId(`${collectionId}_${documentId}`),
+          vector: this.generateDummyVector(),
+          payload: {
+            collection_id: collectionId,
+            document_id: documentId,
+            added_at: new Date().toISOString(),
+            added_by: addedBy,
+            ...(priority && { priority }),
+          },
+        };
+      });
 
       await this.qdrantOps!.batchUpsert(
         this.qdrant.collections.notebook_collection_documents,
@@ -1074,6 +1134,47 @@ class NotebookQdrantHelper {
       logger.error(`Error adding documents to collection: ${message}`);
       throw new Error(`Failed to add documents to collection: ${message}`);
     }
+  }
+
+  /** Gespeicherte Stufen der genannten Dokumente in einem Notebook (nur high/low). */
+  private async linkPriorities(
+    collectionId: string,
+    documentIds: readonly string[]
+  ): Promise<Map<string, NotebookSourcePriority>> {
+    const out = new Map<string, NotebookSourcePriority>();
+    if (documentIds.length === 0) return out;
+    const points = await this.qdrantOps!.scrollDocuments(
+      this.qdrant.collections.notebook_collection_documents,
+      {
+        must: [
+          { key: 'collection_id', match: { value: collectionId } },
+          { key: 'document_id', match: { any: [...documentIds] } },
+        ],
+      },
+      { limit: documentIds.length, withPayload: true }
+    );
+    for (const point of points as ScrollPoint[]) {
+      const link = linkFromPayload(point.payload);
+      if (link.priority) out.set(link.document_id, link.priority);
+    }
+    return out;
+  }
+
+  /**
+   * Setzt die Stufe einer Datei in einem Notebook. Payload-Patch am
+   * Verknüpfungspunkt, kein Read-modify-write; `normal` löscht sie.
+   */
+  async setDocumentPriority(
+    collectionId: string,
+    documentId: string,
+    priority: NotebookSourcePriority
+  ): Promise<void> {
+    await this.ensureInitialized();
+    const collection = this.qdrant.collections.notebook_collection_documents;
+    await this.qdrant.writeClient(collection).setPayload(collection, {
+      payload: { priority: priority === 'normal' ? null : priority },
+      points: [this.generateNumericId(`${collectionId}_${documentId}`)],
+    });
   }
 
   /**
@@ -1298,11 +1399,7 @@ class NotebookQdrantHelper {
         for (const point of page) {
           const collectionId = String(point.payload.collection_id);
           const entry = byCollection.get(collectionId);
-          const doc: CollectionDocument = {
-            document_id: point.payload.document_id as string,
-            added_at: point.payload.added_at as string,
-            added_by: point.payload.added_by as string | null,
-          };
+          const doc = linkFromPayload(point.payload);
           if (entry) entry.push(doc);
           else byCollection.set(collectionId, [doc]);
         }
@@ -1351,11 +1448,7 @@ class NotebookQdrantHelper {
         { limit: 1000, withPayload: true }
       );
 
-      return results.map((result: ScrollPoint) => ({
-        document_id: result.payload.document_id as string,
-        added_at: result.payload.added_at as string,
-        added_by: result.payload.added_by as string | null,
-      }));
+      return results.map((result: ScrollPoint) => linkFromPayload(result.payload));
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       logger.error(`Error getting collection documents: ${message}`);

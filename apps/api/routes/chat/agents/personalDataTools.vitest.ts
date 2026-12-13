@@ -16,6 +16,8 @@ import {
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 
+const BOARD_ID = 'b1b1b1b1-0000-4000-8000-000000000001';
+
 // --- mocked services (lazy refs so vi.mock hoisting is safe) -----------------
 const searchOfficeContent = vi.fn<(...a: unknown[]) => unknown>();
 const listUserDocuments = vi.fn<(...a: unknown[]) => unknown>();
@@ -39,6 +41,9 @@ const recallPastChats = vi.fn<(...a: unknown[]) => unknown>();
 const listRecentThreads = vi.fn<(...a: unknown[]) => unknown>();
 const getThreadRecallContext = vi.fn<(...a: unknown[]) => unknown>();
 const resolveSpaceThreadIds = vi.fn<(...a: unknown[]) => unknown>();
+const listAssignableMembers = vi.fn<(...a: unknown[]) => unknown>();
+const listActiveProjectMemberIds = vi.fn<(...a: unknown[]) => unknown>();
+const recordAssignment = vi.fn<(...a: unknown[]) => unknown>();
 
 vi.mock('../../docs/docsSearch.js', () => ({
   searchOfficeContent: (...a: unknown[]) => searchOfficeContent(...a),
@@ -49,17 +54,36 @@ vi.mock('../../docs/docsSearch.js', () => ({
   officeSnippet: (_subtype: string | null, content: string | null) => content ?? '',
 }));
 vi.mock('../../../services/boards/BoardService.js', () => ({
+  FIELD_IDS: { STATUS: 'field-status', ASSIGNEE: 'field-assignee' },
+  resolveStatusId: (
+    fields: Array<{ typeOptions?: { options?: Array<{ id: string; name: string }> } }>,
+    status: string
+  ) =>
+    fields
+      .flatMap((f) => f.typeOptions?.options ?? [])
+      .find((o) => o.id === status || o.name.toLowerCase() === status.toLowerCase())?.id ?? null,
   listUserBoards: (...a: unknown[]) => listUserBoards(...a),
   loadBoardState: (...a: unknown[]) => loadBoardState(...a),
   resolveCardDisplay: (...a: unknown[]) => resolveCardDisplay(...a),
 }));
-vi.mock('../../../services/boards/boardCardWriteService.js', () => ({
+vi.mock('../../../services/boards/boardLiveWrites.js', () => ({
   BoardCardError: class extends Error {
     constructor(readonly refusal: string) {
       super(refusal);
     }
   },
-  updateCard: (...a: unknown[]) => updateCard(...a),
+  updateBoardCard: (...a: unknown[]) => updateCard(...a),
+}));
+vi.mock('../../../services/boards/cardAssignees.js', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../../services/boards/cardAssignees.js')>();
+  return {
+    ...real,
+    listAssignableMembers: (...a: unknown[]) => listAssignableMembers(...a),
+    listActiveProjectMemberIds: (...a: unknown[]) => listActiveProjectMemberIds(...a),
+  };
+});
+vi.mock('../../../services/boards/cardAssignmentNotifications.js', () => ({
+  recordAssignment: (...a: unknown[]) => recordAssignment(...a),
 }));
 vi.mock('../../../services/groups/groupQueries.js', () => ({
   findGroups: (...a: unknown[]) => findGroups(...a),
@@ -95,12 +119,15 @@ vi.mock('../../../services/subtitler/reelSearch.js', () => ({
   getReelTranscript: (...a: unknown[]) => getReelTranscript(...a),
   reelUrl: (id: string) => `/studio/video?project=${id}`,
 }));
-vi.mock('../services/artifactReader.js', async (importOriginal) => ({
-  // Die echte Zuordnung Untertyp → kind: genau sie prüfen die Trefferzeilen.
-  subtypeToReadKind: (await importOriginal<typeof import('../services/artifactReader.js')>())
-    .subtypeToReadKind,
-  readArtifactContent: (...a: unknown[]) => readArtifactContent(...a),
-}));
+vi.mock('../services/artifactReader.js', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../services/artifactReader.js')>();
+  return {
+    // Die echte Zuordnung Untertyp → kind: genau sie prüfen die Trefferzeilen.
+    subtypeToReadKind: real.subtypeToReadKind,
+    ArtifactNotReadableError: real.ArtifactNotReadableError,
+    readArtifactContent: (...a: unknown[]) => readArtifactContent(...a),
+  };
+});
 vi.mock('../services/pastChatRecallService.js', () => ({
   recallPastChats: (...a: unknown[]) => recallPastChats(...a),
   listRecentThreads: (...a: unknown[]) => listRecentThreads(...a),
@@ -186,9 +213,46 @@ describe('find_content', () => {
       query: 'klima',
       limit: 5,
     })) as { results: Array<{ title: string; url: string }>; resultCount: number };
-    expect(searchOfficeContent).toHaveBeenCalledWith('u1', 'klima', { limit: 5 });
+    expect(searchOfficeContent).toHaveBeenCalledWith('u1', 'klima', {
+      limit: 5,
+      groupId: null,
+      // Präsentationen aus dem Chat sind Canvas-Zeilen; ohne den Subtyp fand
+      // die Suche sie nicht, während "recent" sie zeigte.
+      subtypes: expect.arrayContaining(['docs', 'sheets', 'presentations', 'boards', 'canvas']),
+    });
     expect(out.resultCount).toBe(1);
     expect(out.results[0]).toMatchObject({ title: 'Klimaplan', url: '/office/d1' });
+  });
+
+  it('im Projekt-Chat sucht search nur im Projekt und ohne Reels, scope=all überall', async () => {
+    searchOfficeContent.mockResolvedValue([]);
+    const c = ctx('u1');
+    (c.state as unknown as { project: unknown }).project = { id: 'g1', documentIds: [] };
+    const out = (await exec(makeFindContentTool(c), {
+      action: 'search',
+      query: 'klima',
+      limit: 5,
+    })) as { hinweis?: string };
+    expect(searchOfficeContent).toHaveBeenLastCalledWith('u1', 'klima', {
+      limit: 5,
+      groupId: 'g1',
+      subtypes: expect.arrayContaining(['canvas']),
+    });
+    expect(searchReels).not.toHaveBeenCalled();
+    expect(out.hinweis).toMatch(/scope="all"/);
+
+    await exec(makeFindContentTool(c), {
+      action: 'search',
+      query: 'klima',
+      scope: 'all',
+      limit: 5,
+    });
+    expect(searchOfficeContent).toHaveBeenLastCalledWith('u1', 'klima', {
+      limit: 5,
+      groupId: null,
+      subtypes: expect.arrayContaining(['canvas']),
+    });
+    expect(searchReels).toHaveBeenCalled();
   });
 
   it('search rows carry the id and the read_artifact kind, not only a label in the url', async () => {
@@ -238,7 +302,7 @@ describe('find_content', () => {
   it('recent rows carry the activity date', async () => {
     aggregateRecentActivity.mockResolvedValue([
       {
-        id: 'b1',
+        id: BOARD_ID,
         title: 'Board X',
         href: '/boards/b1',
         type: 'board',
@@ -503,13 +567,27 @@ describe('documents', () => {
 // --- boards_tasks ------------------------------------------------------------
 describe('boards_tasks', () => {
   const board = {
-    id: 'b1',
+    id: BOARD_ID,
     title: 'Kampagne',
     boardType: 'kanban',
-    fields: [],
+    fields: [
+      {
+        id: 'field-status',
+        typeOptions: {
+          options: [
+            { id: 's-open', name: 'Offen' },
+            { id: 's-done', name: 'Erledigt', isDone: true },
+          ],
+        },
+      },
+    ],
     rows: [
       {
         id: 'r1',
+        cells: {
+          'field-status': 's-open',
+          'field-assignee': JSON.stringify([{ id: 'u1', name: 'Mia', avatarRobotId: 1 }]),
+        },
         snap: {
           cardTitle: 'Plakate',
           statusLabel: 'Offen',
@@ -519,7 +597,34 @@ describe('boards_tasks', () => {
       },
       {
         id: 'r2',
+        cells: {},
         snap: { cardTitle: 'Idee', statusLabel: 'Ideen', dueDate: null, assigneeNames: [] },
+      },
+      {
+        id: 'r3',
+        cells: {
+          'field-status': 's-done',
+          'field-assignee': JSON.stringify([{ id: 'u1', name: 'Mia', avatarRobotId: 1 }]),
+        },
+        snap: {
+          cardTitle: 'Erledigt schon',
+          statusLabel: 'Erledigt',
+          dueDate: '2026-07-01',
+          assigneeNames: ['Mia'],
+        },
+      },
+      {
+        id: 'r4',
+        cells: {
+          'field-status': 's-open',
+          'field-assignee': JSON.stringify([{ id: 'u2', name: 'Tom', avatarRobotId: 1 }]),
+        },
+        snap: {
+          cardTitle: 'Tom macht',
+          statusLabel: 'Offen',
+          dueDate: null,
+          assigneeNames: ['Tom'],
+        },
       },
     ],
   };
@@ -531,13 +636,13 @@ describe('boards_tasks', () => {
     loadBoardState.mockResolvedValue(board);
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
       action: 'get_cards',
-      boardId: 'b1',
+      boardId: BOARD_ID,
       limit: 15,
     })) as { cards: Array<{ title: string }> };
-    expect(out.cards).toHaveLength(2);
+    expect(out.cards).toHaveLength(4);
     expect(out.cards[0].title).toBe('Plakate');
     // resolved from state, never via a per-card getCardSnapshot reload:
-    expect(resolveCardDisplay).toHaveBeenCalledTimes(2);
+    expect(resolveCardDisplay).toHaveBeenCalledTimes(4);
   });
 
   it('get_cards: cardCount ist die Gesamtzahl, nicht die gezeigten 50', async () => {
@@ -548,7 +653,7 @@ describe('boards_tasks', () => {
     loadBoardState.mockResolvedValue({ ...board, rows });
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
       action: 'get_cards',
-      boardId: 'b1',
+      boardId: BOARD_ID,
       limit: 15,
     })) as { cardCount: number; shownCount: number; cards: unknown[]; hinweis?: string };
     expect(out.cardCount).toBe(120);
@@ -559,7 +664,7 @@ describe('boards_tasks', () => {
 
   it('list_boards rows carry the date of the last change (#5140)', async () => {
     listUserBoards.mockResolvedValue([
-      { id: 'b1', title: 'Kampagne', content: null, updated_at: '2026-10-29T12:00:00Z' },
+      { id: BOARD_ID, title: 'Kampagne', content: null, updated_at: '2026-10-29T12:00:00Z' },
     ]);
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
       action: 'list_boards',
@@ -568,22 +673,56 @@ describe('boards_tasks', () => {
     expect(out.results[0].geaendert).toBe('29.10.2026');
   });
 
-  it('my_tasks keeps only cards with a due date or assignee', async () => {
-    listUserBoards.mockResolvedValue([{ id: 'b1', title: 'Kampagne', content: null }]);
+  it('my_tasks zeigt standardmäßig nur offene Karten, die der Person zugewiesen sind', async () => {
+    listUserBoards.mockResolvedValue([{ id: BOARD_ID, title: 'Kampagne', content: null }]);
     loadBoardState.mockResolvedValue(board);
-    const out = (await exec(makeBoardsTasksTool(ctx('u1')), { action: 'my_tasks', limit: 15 })) as {
-      taskCount: number;
-      tasks: Array<{ title: string }>;
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'my_tasks',
+      mine: true,
+      includeDone: false,
+      limit: 15,
+    })) as { tasks: Array<{ title: string }> };
+    expect(out.tasks.map((t) => t.title)).toEqual(['Plakate']);
+  });
+
+  it('my_tasks mine=false liest breit (Datum oder Zuständige), includeDone zeigt Erledigtes', async () => {
+    listUserBoards.mockResolvedValue([{ id: BOARD_ID, title: 'Kampagne', content: null }]);
+    loadBoardState.mockResolvedValue(board);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'my_tasks',
+      mine: false,
+      includeDone: true,
+      limit: 15,
+    })) as { tasks: Array<{ title: string; done: boolean }> };
+    expect(out.tasks.map((t) => [t.title, t.done])).toEqual([
+      ['Plakate', false],
+      ['Erledigt schon', true],
+      ['Tom macht', false],
+    ]);
+  });
+
+  it('im Projekt-Chat suchen list_boards und my_tasks nur im Projekt, scope=all überall', async () => {
+    listUserBoards.mockResolvedValue([]);
+    const c = ctx('u1');
+    (c.state as unknown as { project: unknown }).project = { id: 'g1', documentIds: [] };
+    const listed = (await exec(makeBoardsTasksTool(c), { action: 'list_boards', limit: 15 })) as {
+      note?: string;
     };
-    expect(out.taskCount).toBe(1);
-    expect(out.tasks[0].title).toBe('Plakate');
+    expect(listUserBoards).toHaveBeenLastCalledWith('u1', 15, 'g1');
+    expect(listed.note).toMatch(/scope="all"/);
+    await exec(makeBoardsTasksTool(c), { action: 'my_tasks', mine: true, limit: 15 });
+    expect(listUserBoards).toHaveBeenLastCalledWith('u1', 12, 'g1');
+    await exec(makeBoardsTasksTool(c), { action: 'list_boards', scope: 'all', limit: 15 });
+    expect(listUserBoards).toHaveBeenLastCalledWith('u1', 15, null);
+    await exec(makeBoardsTasksTool(ctx('u1')), { action: 'list_boards', limit: 15 });
+    expect(listUserBoards).toHaveBeenLastCalledWith('u1', 15, null);
   });
 
   it('add_card emits a modify_board confirm (does not write directly)', async () => {
     loadBoardState.mockResolvedValue(board);
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
       action: 'add_card',
-      boardId: 'b1',
+      boardId: BOARD_ID,
       title: 'Flyer verteilen',
       limit: 15,
     })) as { ok?: boolean };
@@ -594,14 +733,43 @@ describe('boards_tasks', () => {
     ];
     expect(action.type).toBe('modify_board');
     expect(action.payload.rows).toHaveLength(1);
+    // Die Id steht schon im Vorschlag: ein wiederholtes Bestätigen schreibt die Karte nicht doppelt.
+    expect((action.payload.rows[0] as { id?: string }).id).toMatch(/^row-/);
     expect(updateCard).not.toHaveBeenCalled();
+  });
+
+  it('add_card legt die Spalten-Id in den Vorschlag und lehnt eine unbekannte Spalte ab', async () => {
+    loadBoardState.mockResolvedValue(board);
+    await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'add_card',
+      boardId: BOARD_ID,
+      title: 'Flyer',
+      status: 'offen',
+      limit: 15,
+    });
+    const [, action] = emitToolConfirmAction.mock.calls[0] as [
+      unknown,
+      { payload: { rows: Array<{ status?: string }> } },
+    ];
+    expect(action.payload.rows[0].status).toBe('s-open');
+
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'add_card',
+      boardId: BOARD_ID,
+      title: 'Flyer',
+      status: 'Später',
+      limit: 15,
+    })) as { error?: string; spalten?: string[] };
+    expect(out.error).toMatch(/Später/);
+    expect(out.spalten).toEqual(['Offen', 'Erledigt']);
+    expect(emitToolConfirmAction).toHaveBeenCalledTimes(1);
   });
 
   it('move_card is refused without write access', async () => {
     hasWriteAccess.mockResolvedValue(false);
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
       action: 'move_card',
-      boardId: 'b1',
+      boardId: BOARD_ID,
       cardId: 'r1',
       status: 'Erledigt',
       limit: 15,
@@ -615,29 +783,268 @@ describe('boards_tasks', () => {
     updateCard.mockResolvedValue({ ok: true, cardId: 'r1', applied: ['Status'] });
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
       action: 'move_card',
-      boardId: 'b1',
+      boardId: BOARD_ID,
       cardId: 'r1',
       status: 'Erledigt',
       limit: 15,
     })) as { ok?: boolean };
     expect(out.ok).toBe(true);
-    expect(updateCard).toHaveBeenCalledWith('b1', 'r1', { status: 'Erledigt' });
+    expect(updateCard).toHaveBeenCalledWith(BOARD_ID, 'r1', { status: 'Erledigt' });
   });
 
   it('a wrong card id comes back as the board refusal, not as a missing file', async () => {
-    const { BoardCardError } = await import('../../../services/boards/boardCardWriteService.js');
+    const { BoardCardError } = await import('../../../services/boards/boardLiveWrites.js');
     hasWriteAccess.mockResolvedValue(true);
     updateCard.mockRejectedValue(
       new BoardCardError('Karte Plakate bestellen nicht auf Board b1 gefunden.')
     );
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
       action: 'move_card',
-      boardId: 'b1',
+      boardId: BOARD_ID,
       cardId: 'Plakate bestellen',
       status: 'Erledigt',
       limit: 15,
     })) as { error?: string };
     expect(out.error).toBe('Karte Plakate bestellen nicht auf Board b1 gefunden.');
+  });
+
+  describe('Zuständige auflösen statt Namen speichern', () => {
+    const anna = {
+      user_id: '11111111-1111-4111-8111-111111111111',
+      source: 'group',
+      first_name: 'Anna',
+      display_name: 'Anna Berg',
+      avatar_robot_id: 3,
+    };
+    const anna2 = {
+      user_id: '22222222-2222-4222-8222-222222222222',
+      source: 'group',
+      first_name: 'Anna',
+      display_name: 'Anna Kurz',
+      avatar_robot_id: 1,
+    };
+    const projectCtx = () => {
+      const c = ctx('u1');
+      (c.state as unknown as { project: unknown }).project = { id: 'g1', documentIds: [] };
+      return c;
+    };
+
+    it('assign schreibt die Profil-Id und meldet die Zuweisung wie das Web', async () => {
+      hasWriteAccess.mockResolvedValue(true);
+      listAssignableMembers.mockResolvedValue([anna]);
+      updateCard.mockResolvedValue({
+        ok: true,
+        cardId: 'r1',
+        applied: ['Zuständig'],
+        addedAssigneeIds: [anna.user_id],
+        assigneeNames: ['Anna Berg'],
+        cardTitle: 'Plakate',
+      });
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'assign',
+        boardId: BOARD_ID,
+        cardId: 'r1',
+        assignee: 'anna berg',
+        assigneeMode: 'add',
+        limit: 15,
+      })) as { ok?: boolean };
+      expect(out.ok).toBe(true);
+      expect(updateCard).toHaveBeenCalledWith(BOARD_ID, 'r1', {
+        assignees: {
+          mode: 'add',
+          person: { id: anna.user_id, name: 'Anna Berg', avatarRobotId: 3 },
+        },
+      });
+      expect(recordAssignment).toHaveBeenCalledWith({
+        boardId: BOARD_ID,
+        cardId: 'r1',
+        userId: 'u1',
+        names: ['Anna Berg'],
+        addedAssigneeIds: [anna.user_id],
+        cardTitle: 'Plakate',
+      });
+    });
+
+    it('zwei Annas: Kandidaten zurück, nichts geschrieben', async () => {
+      hasWriteAccess.mockResolvedValue(true);
+      listAssignableMembers.mockResolvedValue([anna, anna2]);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'assign',
+        boardId: BOARD_ID,
+        cardId: 'r1',
+        assignee: 'Anna',
+        assigneeMode: 'add',
+        limit: 15,
+      })) as { candidates?: Array<{ id: string }> };
+      expect(out.candidates?.map((c) => c.id)).toEqual([anna.user_id, anna2.user_id]);
+      expect(updateCard).not.toHaveBeenCalled();
+      expect(recordAssignment).not.toHaveBeenCalled();
+    });
+
+    it('im Projekt-Chat entscheidet die Mitgliedschaft zwischen zwei Annas', async () => {
+      hasWriteAccess.mockResolvedValue(true);
+      listAssignableMembers.mockResolvedValue([anna, anna2]);
+      listActiveProjectMemberIds.mockResolvedValue(new Set([anna2.user_id]));
+      updateCard.mockResolvedValue({
+        ok: true,
+        cardId: 'r1',
+        applied: ['Zuständig'],
+        addedAssigneeIds: [anna2.user_id],
+        assigneeNames: ['Anna Kurz'],
+        cardTitle: 'Plakate',
+      });
+      await exec(makeBoardsTasksTool(projectCtx()), {
+        action: 'assign',
+        boardId: BOARD_ID,
+        cardId: 'r1',
+        assignee: 'Anna',
+        assigneeMode: 'add',
+        limit: 15,
+      });
+      expect(listActiveProjectMemberIds).toHaveBeenCalledWith('g1');
+      expect(updateCard).toHaveBeenCalledWith(BOARD_ID, 'r1', {
+        assignees: { mode: 'add', person: expect.objectContaining({ id: anna2.user_id }) },
+      });
+    });
+
+    it('wer das Board nicht sieht, wird nicht als Text gespeichert', async () => {
+      hasWriteAccess.mockResolvedValue(true);
+      listAssignableMembers.mockResolvedValue([anna]);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'assign',
+        boardId: BOARD_ID,
+        cardId: 'r1',
+        assignee: 'Bernd',
+        assigneeMode: 'add',
+        limit: 15,
+      })) as { error?: string; zuweisbar?: string[] };
+      expect(out.error).toMatch(/Bernd/);
+      expect(out.zuweisbar).toEqual(['Anna Berg']);
+      expect(updateCard).not.toHaveBeenCalled();
+    });
+
+    it('add_card schlägt die Karte ohne Zuständige vor, wenn die Person das Board nicht sieht', async () => {
+      // Live 10.12.2026: der Abbruch ließ das Modell „Zuständig: Maria." in die
+      // Beschreibung schreiben, wo kein Briefing und keine Benachrichtigung es findet.
+      loadBoardState.mockResolvedValue(board);
+      listAssignableMembers.mockResolvedValue([anna]);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_card',
+        boardId: BOARD_ID,
+        title: 'Kostenkalkulation',
+        assignee: 'Maria',
+        limit: 15,
+      })) as { needsConfirmation?: boolean; hinweise?: string[] };
+      expect(out.needsConfirmation).toBe(true);
+      expect(out.hinweise?.[0]).toMatch(/Maria/);
+      expect(out.hinweise?.[0]).toMatch(/NICHT in die Beschreibung/);
+      const [, action] = emitToolConfirmAction.mock.calls[0] as [
+        unknown,
+        { payload: { rows: Array<{ assignee?: unknown; description?: unknown }> } },
+      ];
+      expect(action.payload.rows[0].assignee).toBeUndefined();
+      expect(action.payload.rows[0].description).toBeUndefined();
+    });
+
+    it('add_card mit cards: eine Bestätigung für alle Karten, mit Personen und Terminen', async () => {
+      loadBoardState.mockResolvedValue(board);
+      listAssignableMembers.mockResolvedValue([anna]);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_card',
+        boardId: BOARD_ID,
+        cards: [
+          { title: 'Haushaltsentwurf', dueDate: '2027-01-05' },
+          { title: 'Flyer', assignee: 'Anna', status: 'offen' },
+          { title: 'Foyer anfragen' },
+        ],
+        limit: 15,
+      })) as { needsConfirmation?: boolean };
+      expect(out.needsConfirmation).toBe(true);
+      expect(emitToolConfirmAction).toHaveBeenCalledTimes(1);
+      const [, action, facts] = emitToolConfirmAction.mock.calls[0] as [
+        unknown,
+        {
+          title: string;
+          payload: { rows: Array<{ title: string; dueDate?: string; status?: string }> };
+        },
+        Array<{ key: string; value: string }>,
+      ];
+      expect(action.title).toBe('3 Karten hinzufügen');
+      expect(action.payload.rows.map((r) => r.title)).toEqual([
+        'Haushaltsentwurf',
+        'Flyer',
+        'Foyer anfragen',
+      ]);
+      expect(action.payload.rows[0].dueDate).toBe('2027-01-05');
+      expect(action.payload.rows[1].status).toBe('s-open');
+      expect(facts).toEqual(
+        expect.arrayContaining([
+          { key: 'Zuständig', value: 'Anna Berg' },
+          { key: 'Termin', value: '05.01.2027' },
+        ])
+      );
+    });
+
+    it('add_card: „ich" ist die Person selbst', async () => {
+      // Live 10.12.2026: „mache ich selbst" — das Modell kennt den eigenen Namen nicht.
+      loadBoardState.mockResolvedValue(board);
+      listAssignableMembers.mockResolvedValue([anna]);
+      await exec(makeBoardsTasksTool(ctx(anna.user_id)), {
+        action: 'add_card',
+        boardId: BOARD_ID,
+        cards: [{ title: 'Raum buchen', assignee: 'ich' }],
+        limit: 15,
+      });
+      const [, action] = emitToolConfirmAction.mock.calls[0] as [
+        unknown,
+        { payload: { rows: Array<{ assignee?: { id: string } }> } },
+      ];
+      expect(action.payload.rows[0].assignee?.id).toBe(anna.user_id);
+    });
+
+    it('ein Board-Titel als boardId bekommt einen Hinweis statt eines DB-Fehlers', async () => {
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'get_cards',
+        boardId: 'Test KVV Board',
+        limit: 15,
+      })) as { error?: string };
+      expect(out.error).toMatch(/list_boards/);
+      expect(loadBoardState).not.toHaveBeenCalled();
+    });
+
+    it('add_card lehnt einen Termin ab, der kein YYYY-MM-DD ist', async () => {
+      loadBoardState.mockResolvedValue(board);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_card',
+        boardId: BOARD_ID,
+        cards: [{ title: 'Haushalt', dueDate: '5. Januar' }],
+        limit: 15,
+      })) as { error?: string };
+      expect(out.error).toMatch(/YYYY-MM-DD/);
+      expect(emitToolConfirmAction).not.toHaveBeenCalled();
+    });
+
+    it('add_card legt die aufgelöste Person samt Karten-Id in den Vorschlag', async () => {
+      loadBoardState.mockResolvedValue(board);
+      listAssignableMembers.mockResolvedValue([anna]);
+      await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_card',
+        boardId: BOARD_ID,
+        title: 'Flyer',
+        assignee: 'Anna',
+        limit: 15,
+      });
+      const [, action] = emitToolConfirmAction.mock.calls[0] as [
+        unknown,
+        { payload: { rows: Array<{ id?: string; assignee?: unknown }> } },
+      ];
+      expect(action.payload.rows[0].assignee).toEqual({
+        id: anna.user_id,
+        name: 'Anna Berg',
+        avatarRobotId: 3,
+      });
+      expect(action.payload.rows[0].id).toMatch(/^row-/);
+    });
   });
 });
 
@@ -978,7 +1385,7 @@ describe('read_artifact', () => {
 
   it('says so when neither the conversation nor recent activity has that kind', async () => {
     aggregateRecentActivity.mockResolvedValueOnce([
-      { id: 'b1', title: 'Board', type: 'board', date: '2026-10-29' },
+      { id: BOARD_ID, title: 'Board', type: 'board', date: '2026-10-29' },
     ]);
     const c = artifactState('u1', [{ kind: 'sheet', ref: 'sheet-1', label: 'Budget' }]);
     const out = (await exec(makeReadArtifactTool(c), { kind: 'presentation' })) as {
@@ -1092,6 +1499,29 @@ describe('read_artifact', () => {
 
     expect(out.error).not.toMatch(/invalid input syntax|Database query failed/);
     expect(out.error).toMatch(/vollständige id/);
+  });
+
+  it('meldet eine Datei, die noch eingelesen wird, nicht als leer', async () => {
+    const { ArtifactNotReadableError } = await import('../services/artifactReader.js');
+    readArtifactContent.mockRejectedValueOnce(
+      new ArtifactNotReadableError('Die Datei wird gerade noch eingelesen.')
+    );
+    const out = (await exec(makeReadArtifactTool(ctx('u1')), {
+      kind: 'file',
+      id: '4b134e8c-1811-4516-bb84-c51399364175',
+    })) as { error?: string };
+    expect(out.error).toBe('Die Datei wird gerade noch eingelesen.');
+  });
+
+  it('ein Ausfall heißt nie „leer"', async () => {
+    readArtifactContent.mockRejectedValueOnce(
+      new Error('Unexpected token\n    at parse (x.js:1:2)')
+    );
+    const out = (await exec(makeReadArtifactTool(ctx('u1')), {
+      kind: 'doc',
+      id: '4b134e8c-1811-4516-bb84-c51399364175',
+    })) as { error?: string };
+    expect(out.error).toMatch(/nicht, dass es leer ist/);
   });
 
   it('lässt eine PDF-Referenz durch, die keine blanke uuid ist', async () => {
@@ -1214,7 +1644,7 @@ describe('search_threads', () => {
       threadIds: ['th1', 'th2'],
     });
     // Ein leerer Space ist keine leere Chat-Historie — das Ergebnis sagt es.
-    expect(out.durchsucht).toContain('nur die Chats dieses Space');
+    expect(out.durchsucht).toContain('nur die Chats dieses Projekts');
   });
 
   it('outside a Space the result says all chats were searched', async () => {

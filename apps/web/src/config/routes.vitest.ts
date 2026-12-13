@@ -42,6 +42,10 @@ const EXPECTED_PUBLIC_PATHS = [
   '/office/:id',
   // Legacy URL of the same page — links shared before the /office rename.
   '/docs/:id',
+  // Download target of the app QR codes: renders nothing, sends a phone to its
+  // store and everyone else to /apps (which is login-gated). A phone scanning the
+  // code must not meet a login first.
+  '/app',
   // Legally required to be reachable without an account.
   '/datenschutz',
   '/impressum',
@@ -52,6 +56,9 @@ const EXPECTED_PUBLIC_PATHS = [
   '/login',
   '/register',
   '/sites/login',
+  // Server-side sharepic renderer (services/canvas-render). Renders only the
+  // job it is handed; every image it loads needs the per-job asset token.
+  '/render-host',
   // 404 — anonymous visitors get "not found" instead of a login bounce.
   '*',
 ];
@@ -98,5 +105,18 @@ describe('studio reel paths', () => {
   it('keeps Untertitel on its existing paths', () => {
     expect(resolve('/studio/video')).toBe('/studio/video');
     expect(resolve('/reel')).toBe('/reel');
+  });
+});
+
+describe('sites legacy paths', () => {
+  const componentOf = (path: string) => routes.find((r) => r.path === path)?.component;
+
+  it('sites legacy paths redirect to /sites', () => {
+    const editor = componentOf('/sites');
+    const legacy = ['/sites/edit', '/sites/demo', '/sites/login'].map(componentOf);
+
+    expect(editor).toBeDefined();
+    expect(legacy.every((c) => c !== undefined && c !== editor)).toBe(true);
+    expect(new Set(legacy).size).toBe(1);
   });
 });

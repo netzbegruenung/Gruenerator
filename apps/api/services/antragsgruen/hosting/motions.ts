@@ -13,17 +13,18 @@
  * 3. `GET /rest/<konsultation>/motion-types` für die Abschnitte,
  * 4. `POST /rest/<konsultation>/motion` (snake_case), Antwort 201.
  *
- * Vorher prüft der Ablauf, dass das Grünerator-Konto noch Admin der Seite ist.
- * Die Person kann es austragen; dann darf es dort nichts mehr anlegen — auch
- * wenn die Seite eingeloggten Personen Anträge erlaubt.
+ * Vorher prüft der Ablauf, dass das Grünerator-Konto und die Person noch Admin
+ * der Seite sind (`requireAdmins`). Ist eines von beiden ausgetragen, legt der
+ * Grünerator dort nichts mehr an — auch wenn die Seite eingeloggten Personen
+ * Anträge erlaubt.
  */
 import * as cheerio from 'cheerio';
 
 import { markdownToHtml } from '../../markdown/MarkdownService.js';
+import { FormStepError, type FormClient } from '../../webForms/formClient.js';
 
 import { agendaOf, findAgendaItem } from './agenda.js';
-import { AntragsgruenFormError, FormClient } from './formClient.js';
-import { isSiteAdmin, login, type HostingConfig } from './session.js';
+import { botClient, login, requireAdmins, type HostingConfig } from './session.js';
 
 export interface MotionRequest {
   /** Startseite der Konsultation, wie in `antragsgruen_hosted_sites.url`. */
@@ -61,7 +62,7 @@ interface MotionType {
 export function splitSiteUrl(siteUrl: string): { origin: string; consultation: string } {
   const url = new URL(siteUrl);
   const consultation = url.pathname.split('/').filter(Boolean)[0];
-  if (!consultation) throw new AntragsgruenFormError(`Keine Konsultation in ${siteUrl}`, 'site');
+  if (!consultation) throw new FormStepError(`Keine Konsultation in ${siteUrl}`, 'site');
   return { origin: url.origin, consultation };
 }
 
@@ -84,7 +85,7 @@ async function restJson<T>(
   try {
     return { status: res.status, body: JSON.parse(res.html) as T };
   } catch {
-    throw new AntragsgruenFormError(`Keine JSON-Antwort (HTTP ${res.status})`, 'rest');
+    throw new FormStepError(`Keine JSON-Antwort (HTTP ${res.status})`, 'rest');
   }
 }
 
@@ -103,14 +104,13 @@ export function motionSections(
     else if (s === reason && req.reason)
       out.push({ section_id: s.id, data: markdownToHtml(req.reason) });
     else if (s.required === 'yes') {
-      throw new AntragsgruenFormError(
+      throw new FormStepError(
         `Der Antragstyp verlangt den Abschnitt „${s.title}" (${s.type}), den der Grünerator nicht füllen kann`,
         'motion-type'
       );
     }
   }
-  if (!body)
-    throw new AntragsgruenFormError('Der Antragstyp hat keinen Antragstext', 'motion-type');
+  if (!body) throw new FormStepError('Der Antragstyp hat keinen Antragstext', 'motion-type');
   return out;
 }
 
@@ -118,11 +118,12 @@ export function motionSections(
  * JWT aus der Session des Grünerator-Kontos und der Antragstyp der Seite.
  * Der REST-Login ginge im Wartungsmodus nicht (siehe Kopf).
  */
-export async function motionTypeOf(
+/** JWT aus der Session des Grünerator-Kontos (10 Minuten gültig, an die Seite gebunden). */
+export async function tokenOf(
   client: FormClient,
   origin: string,
   consultation: string
-): Promise<{ token: string; type: MotionType }> {
+): Promise<string> {
   const tokenPage = await client.request(`${origin}/${consultation}/token`);
   let token: string | undefined;
   try {
@@ -130,7 +131,16 @@ export async function motionTypeOf(
   } catch {
     token = undefined;
   }
-  if (!token) throw new AntragsgruenFormError('Kein Token für die Seite', 'token');
+  if (!token) throw new FormStepError('Kein Token für die Seite', 'token');
+  return token;
+}
+
+export async function motionTypeOf(
+  client: FormClient,
+  origin: string,
+  consultation: string
+): Promise<{ token: string; type: MotionType }> {
+  const token = await tokenOf(client, origin, consultation);
 
   const types = await restJson<{ items?: MotionType[] }>(
     client,
@@ -139,7 +149,7 @@ export async function motionTypeOf(
   );
   const type = types.body.items?.[0];
   if (types.status !== 200 || !type) {
-    throw new AntragsgruenFormError(`Keine Antragstypen (HTTP ${types.status})`, 'motion-type');
+    throw new FormStepError(`Keine Antragstypen (HTTP ${types.status})`, 'motion-type');
   }
   return { token, type };
 }
@@ -147,17 +157,13 @@ export async function motionTypeOf(
 export async function createMotionOnHostedSite(
   req: MotionRequest,
   config: HostingConfig,
-  client: FormClient = new FormClient()
+  client: FormClient = botClient()
 ): Promise<CreatedMotion> {
   const { origin, consultation } = splitSiteUrl(req.siteUrl);
   await login(client, config);
 
-  if (!(await isSiteAdmin(client, origin, consultation))) {
-    throw new AntragsgruenFormError(
-      'Das Grünerator-Konto ist auf dieser Seite nicht mehr Admin',
-      'revoked'
-    );
-  }
+  // Die Kontaktadresse ist die des Grünerator-Kontos der Person (`orderAntragsgruenMotion`).
+  await requireAdmins(client, origin, consultation, req.initiator.email);
 
   const { token, type } = await motionTypeOf(client, origin, consultation);
 
@@ -167,7 +173,7 @@ export async function createMotionOnHostedSite(
     const hit = findAgendaItem(items, req.agendaItem);
     if (!hit) {
       const list = items.map((i) => `${i.code ? `${i.code} ` : ''}${i.title}`).join(', ');
-      throw new AntragsgruenFormError(
+      throw new FormStepError(
         `Kein Tagesordnungspunkt „${req.agendaItem}"${list ? ` (vorhanden: ${list})` : ' — die Seite hat keine Tagesordnung'}`,
         'agenda-item'
       );
@@ -196,10 +202,7 @@ export async function createMotionOnHostedSite(
   });
   if (created.status !== 201 || typeof created.body.id !== 'number') {
     const detail = created.body.message ?? JSON.stringify(created.body.errors ?? '');
-    throw new AntragsgruenFormError(
-      `Antrag abgelehnt (HTTP ${created.status}): ${detail}`,
-      'create'
-    );
+    throw new FormStepError(`Antrag abgelehnt (HTTP ${created.status}): ${detail}`, 'create');
   }
   return {
     id: created.body.id,

@@ -38,10 +38,6 @@ export interface ReasoningStreamChunk {
   delta: string;
 }
 
-/** Reasoning strength for lanes that expose a dial. Lanes that only have
- *  on/off ignore it — reaching this module at all already means "on". */
-export type ThinkingEffort = 'low' | 'medium' | 'high';
-
 export interface ReasoningStreamParams {
   provider: string;
   model: string;
@@ -50,7 +46,6 @@ export interface ReasoningStreamParams {
   maxTokens?: number;
   temperature: number;
   signal?: AbortSignal;
-  effort?: ThinkingEffort;
 }
 
 interface ReasoningStreamConfig {
@@ -125,7 +120,7 @@ export class ReasoningStreamUnavailableError extends Error {
   }
 }
 
-function resolveConfig(provider: string, effort?: ThinkingEffort): ReasoningStreamConfig | null {
+function resolveConfig(provider: string): ReasoningStreamConfig | null {
   if (provider === 'cortecs') {
     return {
       endpoint: `${cortecsBaseUrl()}/chat/completions`,
@@ -156,7 +151,10 @@ function resolveConfig(provider: string, effort?: ThinkingEffort): ReasoningStre
       // (samt `prompt_tokens_details.cached_tokens`) als letzten Chunk an.
       // Ohne ihn verbucht dieser Pfad keinen einzigen Token — siehe unten.
       bodyExtras: {
-        reasoning_effort: effort ?? 'high',
+        // Reaching this module means "think". Melious' low/medium/high are the
+        // same 380–590 reasoning tokens (09.11.2026, #5494), so there is no
+        // grade to pass.
+        reasoning_effort: 'high',
         stream_options: { include_usage: true },
       },
     };
@@ -172,7 +170,7 @@ function resolveConfig(provider: string, effort?: ThinkingEffort): ReasoningStre
 export async function* streamWithReasoning(
   params: ReasoningStreamParams
 ): AsyncGenerator<ReasoningStreamChunk, void, unknown> {
-  const config = resolveConfig(params.provider, params.effort);
+  const config = resolveConfig(params.provider);
   if (!config) {
     throw new Error(`No reasoning-stream config for provider '${params.provider}'`);
   }

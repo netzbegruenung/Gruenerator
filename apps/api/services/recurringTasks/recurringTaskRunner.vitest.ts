@@ -16,6 +16,7 @@ const {
   createThreadMock,
   createMessageMock,
   consent,
+  loadProject,
 } = vi.hoisted(() => ({
   finishRun: vi.fn(async () => {}),
   setEmptyCount: vi.fn(async () => {}),
@@ -26,6 +27,7 @@ const {
   createThreadMock: vi.fn(async () => ({ id: 'thread-1' })),
   createMessageMock: vi.fn(async () => ({})),
   consent: vi.fn(async () => true),
+  loadProject: vi.fn(async (): Promise<unknown> => null),
 }));
 
 vi.mock('./recurringTasksRepository.js', () => ({
@@ -41,6 +43,7 @@ vi.mock('../../routes/chat/services/threadPersistenceService.js', () => ({
   createMessage: createMessageMock,
 }));
 
+vi.mock('../groups/projectRunContext.js', () => ({ loadProjectRunContext: loadProject }));
 vi.mock('../../middleware/requireAiConsent.js', () => ({ hasAiConsent: consent }));
 
 import { runRecurringTask, type RecurringRunnerDeps } from './recurringTaskRunner.js';
@@ -66,6 +69,7 @@ function task(overrides: Partial<RecurringTask> = {}): RecurringTask {
     locale: 'de-DE',
     config: null,
     consecutive_empty_count: 0,
+    group_id: null,
     next_run_at: new Date(),
     last_run_at: null,
     created_at: new Date(),
@@ -233,7 +237,8 @@ describe('runRecurringTask — die EINE Reparatur-Runde', () => {
       expect.any(String),
       'Besserer Entwurf',
       'blank',
-      'user-1'
+      'user-1',
+      'job'
     );
     expect(finishRun).toHaveBeenCalledWith(
       expect.objectContaining({ verdict: { ok: true, repaired: true } })
@@ -247,7 +252,13 @@ describe('runRecurringTask — die EINE Reparatur-Runde', () => {
     });
     await runRecurringTask(task(), RUN_ID, deps);
 
-    expect(createDoc).toHaveBeenCalledWith(expect.any(String), 'Erster Entwurf', 'blank', 'user-1');
+    expect(createDoc).toHaveBeenCalledWith(
+      expect.any(String),
+      'Erster Entwurf',
+      'blank',
+      'user-1',
+      'job'
+    );
     expect(finishRun).toHaveBeenCalledWith(
       expect.objectContaining({
         status: 'completed',
@@ -277,7 +288,8 @@ describe('runRecurringTask — Delivery unverändert', () => {
       'user-1',
       'gruenerator-universal',
       'Wochenbericht',
-      'chat'
+      'chat',
+      { createdVia: 'job' }
     );
     expect(createMessageMock).toHaveBeenCalledTimes(2);
     expect(finishRun).toHaveBeenCalledWith(
@@ -292,5 +304,90 @@ describe('runRecurringTask — Delivery unverändert', () => {
     const call = deps.runTurnMock.mock.calls[0]![0] as Record<string, unknown>;
     expect(call.agentId).toBe('mein-agent');
     expect(call.restrictToAgentTools).toBe(true);
+  });
+});
+
+describe('runRecurringTask — Projekt der Aufgabe (#5939)', () => {
+  const GROUP = '9d1f3a52-0000-4000-8000-000000000001';
+  const ctx = {
+    groupId: GROUP,
+    projectInstructions: { projectName: 'KV', text: 'Duze alle.' },
+    projectNotebookIds: [],
+    projectRecipeIds: [],
+    projectFileDocumentIds: [],
+  };
+
+  it('aktives Mitglied: Projektmaterial geht in den Lauf, der Thread liegt im Projekt', async () => {
+    loadProject.mockResolvedValueOnce(ctx);
+    const deps = makeDeps({ turns: [turn()] });
+    await runRecurringTask(task({ group_id: GROUP, delivery: 'thread' }), RUN_ID, deps);
+
+    expect(loadProject).toHaveBeenCalledWith(GROUP, 'user-1');
+    const call = deps.runTurnMock.mock.calls[0]![0] as Record<string, unknown>;
+    expect(call.project).toBe(ctx);
+    expect(createThreadMock).toHaveBeenCalledWith(
+      'user-1',
+      'gruenerator-universal',
+      'Wochenbericht',
+      'chat',
+      { groupId: GROUP, createdVia: 'job' }
+    );
+  });
+
+  it('kein aktives Mitglied (loadProjectRunContext liefert null): Lauf ohne Projekt, Thread ohne Projekt', async () => {
+    loadProject.mockResolvedValueOnce(null);
+    const deps = makeDeps({ turns: [turn()] });
+    await runRecurringTask(task({ group_id: GROUP, delivery: 'thread' }), RUN_ID, deps);
+
+    const call = deps.runTurnMock.mock.calls[0]![0] as Record<string, unknown>;
+    expect(call.project).toBeUndefined();
+    expect(createThreadMock).toHaveBeenCalledWith(
+      'user-1',
+      'gruenerator-universal',
+      'Wochenbericht',
+      'chat',
+      { createdVia: 'job' }
+    );
+    expect(finishRun).toHaveBeenCalledWith(expect.objectContaining({ status: 'completed' }));
+  });
+
+  it('Aufgabe ohne Projekt fragt die Mitgliedschaft gar nicht erst', async () => {
+    const deps = makeDeps({ turns: [turn()] });
+    await runRecurringTask(task(), RUN_ID, deps);
+    expect(loadProject).not.toHaveBeenCalled();
+  });
+});
+
+describe('runRecurringTask — letzter Lauf vor `ends_at`', () => {
+  const DAILY = 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0';
+
+  it('der letzte Lauf bekommt den Hinweis in der Anweisung, geprüft wird gegen die reine', async () => {
+    const deps = makeDeps({ turns: [turn()] });
+    // Morgen 23:59 Berlin: heute passt ein Lauf, morgen 9:00 auch → heute nicht letzter.
+    // Heute 23:59 UTC-Ende: nach dem jetzigen Lauf passt keiner mehr.
+    const endsAt = new Date(Date.now() + 60 * 60 * 1000);
+    await runRecurringTask(task({ rrule: DAILY, ends_at: endsAt }), RUN_ID, deps);
+
+    const params = deps.runTurnMock.mock.calls[0]![0] as { instruction: string };
+    expect(params.instruction).toContain('Fasse die Woche zusammen.');
+    expect(params.instruction).toContain('Dies ist der letzte Lauf dieser Aufgabe (endet am ');
+    expect(deps.verifyMock).toHaveBeenCalledWith(
+      expect.objectContaining({ instruction: 'Fasse die Woche zusammen.' })
+    );
+  });
+
+  it('liegt nach diesem Lauf noch einer vor dem Ende, bleibt die Anweisung unverändert', async () => {
+    const deps = makeDeps({ turns: [turn()] });
+    const endsAt = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+    await runRecurringTask(task({ rrule: DAILY, ends_at: endsAt }), RUN_ID, deps);
+    const params = deps.runTurnMock.mock.calls[0]![0] as { instruction: string };
+    expect(params.instruction).toBe('Fasse die Woche zusammen.');
+  });
+
+  it('ohne ends_at unverändert', async () => {
+    const deps = makeDeps({ turns: [turn()] });
+    await runRecurringTask(task({ rrule: DAILY, ends_at: null }), RUN_ID, deps);
+    const params = deps.runTurnMock.mock.calls[0]![0] as { instruction: string };
+    expect(params.instruction).toBe('Fasse die Woche zusammen.');
   });
 });

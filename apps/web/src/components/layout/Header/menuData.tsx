@@ -1,14 +1,21 @@
-import { PiGlobe } from 'react-icons/pi';
-import { RiSpyLine } from 'react-icons/ri';
+import { type StartPage } from '@gruenerator/contracts';
 
 import { getIcon, getIconById as getIconFromRegistry } from '../../../config/icons';
+import { START_PATH, startTabPath } from '../../../utils/startpage';
 
 import type { BadgeType } from '../../common/StatusBadge';
 import type { JSX, ComponentType } from 'react';
 import type { IconType } from 'react-icons';
 
+import { PiGlobe, RiSpyLine } from '@/config/shellIcons.generated';
+
 export interface MenuFlags {
   isAustrian?: boolean;
+  canSeeSites?: boolean;
+  /** The start-page setting: its tab is the bare `/start`, the other one `/start/<tab>`. */
+  home?: StartPage;
+  /** The one-page start layout: Workplace takes the Grünerator mark, Chat has no entry. */
+  combined?: boolean;
 }
 
 // Menu item type definition
@@ -47,19 +54,32 @@ export type DirectMenuItemsResult = Record<string, MenuItemType>;
 export const GLOBAL_SEARCH_ITEM_ID = 'globalSearch';
 
 // Direkte Menüpunkte ohne Dropdown
-export const getDirectMenuItems = (_flags: MenuFlags = {}): DirectMenuItemsResult => {
+export const getDirectMenuItems = ({
+  canSeeSites = false,
+  home = 'chat',
+  combined = false,
+}: MenuFlags = {}): DirectMenuItemsResult => {
   const items: DirectMenuItemsResult = {};
 
+  // Chat and Workplace are the two views of `/start` (formerly tabs at the top).
+  // The start-page view also owns `/` and the bare `/start`.
+  const homeAliases = (tab: StartPage) => (tab === home ? ['/', START_PATH] : []);
   items.startseite = {
     id: 'startseite',
-    path: '/',
+    path: startTabPath('chat', home),
+    title: 'Chat',
+    description: 'Mit dem Grünerator chatten',
+    icon: getIcon('navigation', 'home'),
+    exactActivePaths: ['/start/chat', ...homeAliases('chat')],
+  };
+
+  items.workplace = {
+    id: 'workplace',
+    path: startTabPath('arbeiten', home),
     title: 'Workplace',
     description: 'Erstellen, Dokumente & Medien',
-    icon: getIcon('navigation', 'home'),
-    // `/start` samt Tab-Pfaden; `activePaths` prüft auf `/start/`, trifft also
-    // `/startseite` nicht.
-    exactActivePaths: ['/'],
-    activePaths: ['/start'],
+    icon: getIcon('navigation', combined ? 'home' : 'workplace'),
+    exactActivePaths: ['/start/arbeiten', ...homeAliases('arbeiten')],
   };
 
   // No `path`: the sidebar opens the global search palette instead of
@@ -81,7 +101,7 @@ export const getDirectMenuItems = (_flags: MenuFlags = {}): DirectMenuItemsResul
     activePaths: ['/grueneratoren', '/agentura', '/agents'],
   };
 
-  if (import.meta.env.DEV) {
+  if (canSeeSites) {
     items.sites = {
       id: 'sites',
       path: '/sites',

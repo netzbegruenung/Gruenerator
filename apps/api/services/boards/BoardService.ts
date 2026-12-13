@@ -1,28 +1,30 @@
 import { promisify } from 'util';
-import { gunzip, gzip } from 'zlib';
+import { gzip } from 'zlib';
 
+import { type CreationOrigin } from '@gruenerator/contracts';
+import {
+  copyWhiteboardDoc,
+  whiteboardTexts as readWhiteboardTexts,
+} from '@gruenerator/shared/boards/whiteboardDoc';
+import { BOARD_FIELD_IDS, resolveBoardStatusId } from '@gruenerator/shared/utils';
 import * as Y from 'yjs';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
+import { loadYjsDoc } from '../docs/yjsDocLoader.js';
+import { type TxQuery } from '../groups/createInGroup.js';
 import { markdownToPlainText } from '../markdown/MarkdownService.js';
 
-const gunzipAsync = promisify(gunzip);
 const gzipAsync = promisify(gzip);
 const _log = createLogger('BoardService');
 
 const BOARDS_SUBTYPE = 'boards';
 
-// Well-known field IDs (must match frontend FIELD_IDS)
-export const FIELD_IDS = {
-  TITLE: 'field-title',
-  STATUS: 'field-status',
-  DESCRIPTION: 'field-description',
-  DUE_DATE: 'field-due-date',
-  LABELS: 'field-labels',
-  ASSIGNEE: 'field-assignee',
-  LINKED_DOCS: 'field-linked-docs',
-} as const;
+// Well-known field IDs, shared with the web board and Hocuspocus.
+export const FIELD_IDS = BOARD_FIELD_IDS;
+
+/** Die Spalten-Id zu einem Status, genannt per Id oder Name. */
+export const resolveStatusId = resolveBoardStatusId;
 
 export const BOARD_GENERATION_PROMPT = `Du bist ein Projektmanagement-Assistent. Erstelle eine Kanban-Board-Struktur als JSON basierend auf der Beschreibung.
 
@@ -137,44 +139,7 @@ const STATUS_COLORS = ['#8da4bf', '#c4b08b', '#7c9885', '#c9a0a0', '#b4a0c9'];
  * Load Yjs document from PostgreSQL (snapshots + incremental updates).
  */
 export async function loadBoardYjsDoc(boardId: string): Promise<Y.Doc | null> {
-  const db = getPostgresInstance();
-  const ydoc = new Y.Doc();
-  let hasData = false;
-
-  const snapshotResult = await db.query(
-    `SELECT snapshot_data, created_at FROM yjs_document_snapshots
-     WHERE document_id = $1 ORDER BY version DESC LIMIT 1`,
-    [boardId]
-  );
-
-  if (snapshotResult.length > 0) {
-    const dec = await gunzipAsync(snapshotResult[0].snapshot_data as Buffer);
-    Y.applyUpdate(ydoc, dec);
-    hasData = true;
-
-    const updates = await db.query(
-      `SELECT update_data FROM yjs_document_updates
-       WHERE document_id = $1 AND created_at > $2 ORDER BY created_at ASC`,
-      [boardId, snapshotResult[0].created_at]
-    );
-    for (const row of updates) {
-      const d = await gunzipAsync(row.update_data as Buffer);
-      Y.applyUpdate(ydoc, d);
-    }
-  } else {
-    const updates = await db.query(
-      `SELECT update_data FROM yjs_document_updates
-       WHERE document_id = $1 ORDER BY created_at ASC`,
-      [boardId]
-    );
-    for (const row of updates) {
-      const d = await gunzipAsync(row.update_data as Buffer);
-      Y.applyUpdate(ydoc, d);
-      hasData = true;
-    }
-  }
-
-  return hasData ? ydoc : null;
+  return loadYjsDoc(boardId);
 }
 
 /**
@@ -193,7 +158,15 @@ export interface BoardListItem {
  * `listBoards` contract handler; `content` carries the denormalized preview for
  * an optional snippet.
  */
-export async function listUserBoards(userId: string, limit: number): Promise<BoardListItem[]> {
+/**
+ * Die Boards, die die Person sehen darf, zuletzt bearbeitete zuerst. Mit
+ * `groupId` nur die, die in dieses Projekt geteilt sind (Projekt-Chat).
+ */
+export async function listUserBoards(
+  userId: string,
+  limit: number,
+  groupId: string | null = null
+): Promise<BoardListItem[]> {
   const db = getPostgresInstance();
   const result = await db.query(
     `SELECT cd.id, cd.title, cd.updated_at, cd.content
@@ -211,11 +184,39 @@ export async function listUserBoards(userId: string, limit: number): Promise<Boa
            WHERE gcs.content_type = 'collaborative_documents'
          )
        )
+       AND (
+         $4::uuid IS NULL
+         OR cd.id::text IN (
+           SELECT pgcs.content_id FROM group_content_shares pgcs
+           WHERE pgcs.group_id = $4::uuid AND pgcs.content_type = 'collaborative_documents'
+         )
+       )
      ORDER BY cd.updated_at DESC
      LIMIT $3`,
-    [BOARDS_SUBTYPE, userId, limit]
+    [BOARDS_SUBTYPE, userId, limit, groupId]
   );
   return result as unknown as BoardListItem[];
+}
+
+/**
+ * Board-Art aus `collaborative_documents.content`. Die Spalte ist `TEXT`, `pg`
+ * liefert also einen String mit JSON (`{board_type, preview}`); ein Objekt wie
+ * in Tests wird ebenso gelesen. Fehlt die Angabe oder ist sie unlesbar: Kanban.
+ */
+export function boardTypeOfContent(content: unknown): 'kanban' | 'whiteboard' {
+  let value = content;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return 'kanban';
+    }
+  }
+  return value !== null &&
+    typeof value === 'object' &&
+    (value as { board_type?: unknown }).board_type === 'whiteboard'
+    ? 'whiteboard'
+    : 'kanban';
 }
 
 export async function loadBoardState(boardId: string, userId: string): Promise<BoardState | null> {
@@ -235,23 +236,11 @@ export async function loadBoardState(boardId: string, userId: string): Promise<B
   if (boardResult.length === 0) return null;
 
   const title = boardResult[0].title as string;
-  const content = boardResult[0].content as { board_type?: string } | null;
-  const boardType = content?.board_type ?? 'kanban';
+  const boardType = boardTypeOfContent(boardResult[0].content);
 
   if (boardType === 'whiteboard') {
     const ydoc = await loadBoardYjsDoc(boardId);
-    const whiteboardTexts: string[] = [];
-    if (ydoc) {
-      const elements = ydoc.getArray('elements').toJSON() as Array<{
-        el?: { type?: string; text?: string; isDeleted?: boolean };
-      }>;
-      for (const item of elements) {
-        const el = item?.el;
-        if (el && !el.isDeleted && el.text && el.text.trim()) {
-          whiteboardTexts.push(el.text.trim());
-        }
-      }
-    }
+    const whiteboardTexts = ydoc ? readWhiteboardTexts(ydoc, null) : [];
     return { id: boardId, title, boardType, fields: [], rows: [], views: [], whiteboardTexts };
   }
 
@@ -575,14 +564,22 @@ export function postProcessBoardStructure(
 export async function createBoardDocument(
   title: string,
   userId: string,
-  boardType?: 'kanban' | 'whiteboard'
+  {
+    boardType,
+    query = (text, params) => getPostgresInstance().query(text, params),
+    createdVia = 'ui',
+  }: {
+    boardType?: 'kanban' | 'whiteboard' | undefined;
+    /** Eine offene Transaktion (`createInGroup`); ohne sie der Pool. */
+    query?: TxQuery;
+    createdVia?: CreationOrigin;
+  } = {}
 ): Promise<{ id: string; title: string }> {
-  const db = getPostgresInstance();
   const content = boardType ? JSON.stringify({ board_type: boardType }) : null;
-  const result = await db.query(
+  const result = await query(
     `INSERT INTO collaborative_documents
-      (title, created_by, last_edited_by, document_subtype, permissions, is_public, content)
-     VALUES ($1, $2, $2, $3, $4, false, $5::jsonb)
+      (title, created_by, last_edited_by, document_subtype, permissions, is_public, content, created_via)
+     VALUES ($1, $2, $2, $3, $4, false, $5::jsonb, $6)
      RETURNING id, title`,
     [
       title,
@@ -590,69 +587,53 @@ export async function createBoardDocument(
       BOARDS_SUBTYPE,
       JSON.stringify({ [userId]: { level: 'owner', granted_at: new Date().toISOString() } }),
       content,
+      createdVia,
     ]
   );
   return { id: result[0].id as string, title: result[0].title as string };
 }
 
 /**
- * Add rows to an existing board by loading the Yjs document,
- * appending rows to the 'rows' array, and persisting the update.
+ * Removes a board row created moments ago whose follow-up work failed (a duplicate whose Yjs
+ * copy threw), so no empty orphan stays in the library. Hard delete is right here: the row was
+ * never listed or shared and has no Yjs state, so there is nothing to restore.
  */
-export async function addRowsToBoard(
-  boardId: string,
-  rows: Array<Record<string, unknown>>,
-  userId: string
-): Promise<void> {
-  const MAX_ROWS_PER_UPDATE = 100;
-  if (rows.length > MAX_ROWS_PER_UPDATE) {
-    throw new Error(`Cannot add more than ${MAX_ROWS_PER_UPDATE} rows in one request`);
+export async function removeNewBoardDocument(boardId: string): Promise<void> {
+  await getPostgresInstance().query(
+    'DELETE FROM collaborative_documents WHERE id = $1 AND deleted_at IS NULL AND is_deleted = false',
+    [boardId]
+  );
+}
+
+/**
+ * Copies a whiteboard's ggraphic document (see `copyWhiteboardDoc`) to `targetId`. Nothing to
+ * copy when the source was never opened: the editor seeds the new whiteboard after first sync.
+ */
+export async function duplicateWhiteboardDoc(sourceId: string, targetId: string): Promise<void> {
+  const source = await loadBoardYjsDoc(sourceId);
+  if (!source) return;
+  const copy = copyWhiteboardDoc(source);
+  try {
+    await writeBoardYjsState(targetId, copy);
+    _log.info(`Duplicated whiteboard ${sourceId} to ${targetId}`);
+  } finally {
+    source.destroy();
+    copy.destroy();
   }
-  if (rows.length === 0) return;
+}
 
-  const doc = await loadBoardYjsDoc(boardId);
-  if (!doc) {
-    throw new Error(`Board ${boardId} not found or has no Yjs document`);
-  }
-
-  const yRows = doc.getArray('rows');
-  const now = new Date().toISOString();
-
-  doc.transact(() => {
-    for (const row of rows) {
-      const newRow = new Y.Map();
-      const rowId = row.id
-        ? String(row.id)
-        : `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      newRow.set('id', rowId);
-      newRow.set('createdBy', userId);
-      newRow.set('createdAt', now);
-
-      const cells = new Y.Map();
-      cells.set(FIELD_IDS.TITLE, String(row.title || ''));
-      cells.set(FIELD_IDS.STATUS, String(row.status || ''));
-      cells.set(FIELD_IDS.DESCRIPTION, String(row.description || ''));
-      cells.set(FIELD_IDS.DUE_DATE, row.dueDate ? String(row.dueDate) : null);
-      cells.set(FIELD_IDS.LABELS, []);
-      cells.set(FIELD_IDS.ASSIGNEE, String(row.assignee || ''));
-      cells.set(FIELD_IDS.LINKED_DOCS, '[]');
-      newRow.set('cells', cells);
-
-      yRows.push([newRow]);
-    }
-  });
-
-  const update = Y.encodeStateAsUpdate(doc);
-  const compressed = await gzipAsync(Buffer.from(update));
-  const db = getPostgresInstance();
-  await db.query(
+/**
+ * Writes a gzipped full-state row in `yjs_document_updates`. Only for a board nobody
+ * has open yet (a fresh duplicate): an open board's next store would overwrite it —
+ * card writes go through `boardLiveWrites`.
+ */
+async function writeBoardYjsState(boardId: string, doc: Y.Doc): Promise<void> {
+  const compressed = await gzipAsync(Buffer.from(Y.encodeStateAsUpdate(doc)));
+  await getPostgresInstance().query(
     `INSERT INTO yjs_document_updates (document_id, update_data, created_at)
      VALUES ($1, $2, CURRENT_TIMESTAMP)
      ON CONFLICT (document_id) DO UPDATE
        SET update_data = EXCLUDED.update_data, created_at = EXCLUDED.created_at`,
     [boardId, compressed]
   );
-
-  _log.info(`Added ${rows.length} rows to board ${boardId}`);
-  doc.destroy();
 }

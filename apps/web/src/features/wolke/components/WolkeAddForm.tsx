@@ -1,4 +1,4 @@
-import { Button } from '@gruenerator/ui';
+import { Button, FieldError } from '@gruenerator/ui';
 import { useAddShareLink, validateShareLink } from '@gruenerator/wolke';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
@@ -15,6 +15,7 @@ const INPUT_CLASS =
 const WolkeAddForm = ({ onSuccess, onError }: WolkeAddFormProps) => {
   const [url, setUrl] = useState('');
   const [label, setLabel] = useState('');
+  const [password, setPassword] = useState('');
   const [validationError, setValidationError] = useState('');
 
   const addMutation = useAddShareLink();
@@ -45,9 +46,10 @@ const WolkeAddForm = ({ onSuccess, onError }: WolkeAddFormProps) => {
     setValidationError('');
 
     try {
-      await addMutation.mutateAsync({ url, label });
+      await addMutation.mutateAsync({ url, label, password });
       setUrl('');
       setLabel('');
+      setPassword('');
       onSuccess?.('Wolke-Verbindung wurde erfolgreich hinzugefügt.');
     } catch (error) {
       onError?.(
@@ -62,7 +64,7 @@ const WolkeAddForm = ({ onSuccess, onError }: WolkeAddFormProps) => {
         Erstelle in deiner Wolke einen öffentlichen Freigabe-Link („Nur anzeigen" genügt) und füge
         ihn hier ein.{' '}
         <a
-          href="https://doku.gruenerator.eu/docs/guides/fortgeschrittene/gruene-wolke-einbinden"
+          href="https://doku.gruenerator.eu/docs/guides/verbinden/gruene-wolke-einbinden"
           target="_blank"
           rel="noopener noreferrer"
           className="text-primary-500 dark:text-primary-400 hover:underline"
@@ -79,11 +81,13 @@ const WolkeAddForm = ({ onSuccess, onError }: WolkeAddFormProps) => {
           placeholder="Wolke-Link einfügen..."
           required
           disabled={addMutation.isPending}
+          aria-invalid={validationError ? true : undefined}
+          aria-describedby={validationError ? 'wolke-url-error' : undefined}
           className={cn(INPUT_CLASS, isValidLink && 'border-primary-500')}
         />
-        {validationError && (
-          <span className="text-xs text-red-600 dark:text-red-400">{validationError}</span>
-        )}
+        <FieldError id="wolke-url-error" className="mt-0 text-xs text-red-600 dark:text-red-400">
+          {validationError}
+        </FieldError>
         {!isValidLink && !validationError && url.length > 0 && (
           <span className="text-xs text-grey-400">Das sieht nicht nach einem Wolke-Link aus</span>
         )}
@@ -107,6 +111,22 @@ const WolkeAddForm = ({ onSuccess, onError }: WolkeAddFormProps) => {
               disabled={addMutation.isPending}
               className={INPUT_CLASS}
             />
+            <div className="flex flex-col gap-xxs">
+              <input
+                id="wolke-password"
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Passwort (nur bei geschützter Freigabe)"
+                aria-label="Passwort der Freigabe (optional)"
+                disabled={addMutation.isPending}
+                className={INPUT_CLASS}
+              />
+              <span className="text-xs text-grey-400">
+                Wird verschlüsselt gespeichert und nie wieder angezeigt.
+              </span>
+            </div>
             <div className="flex justify-end">
               <Button type="submit" disabled={addMutation.isPending} size="sm">
                 {addMutation.isPending ? 'Wird hinzugefügt...' : 'Hinzufügen'}

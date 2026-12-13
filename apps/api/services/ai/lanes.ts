@@ -20,6 +20,8 @@
 
 import {
   GEMMA_31B_ALTERNATE,
+  GEMMA_31B_ON_CORTECS,
+  GEMMA_31B_ON_MELIOUS_ECO,
   GEMMA_31B_ON_MELIOUS_SPEED,
   GEMMA_31B_PRIMARY,
 } from './gemmaHosts.js';
@@ -51,27 +53,6 @@ const MISTRAL_LARGE = 'mistral-large-4';
  *  schreiben denselben Modellnamen verschieden, ein hart notierter Name
  *  überlebt den nächsten Wechsel als 404. */
 const GEMMA_4 = GEMMA_31B_PRIMARY.model;
-/**
- * Gemma 4 bei GreenPT — welche Gewichte, ist unbelegt (siehe GEMMA_4_GREENPT in
- * routes/chat/agents/providers.ts). PDF, Präsentation, Sheet und Dokument laufen
- * darauf statt auf Mistral.
- *
- * Gemessen am 03.08.2026 gegen die echten Prompts, Schemata und Validatoren
- * (langes PDF, 14-Folien-Deck): Mistral Medium 3.5 rief das Tool in keinem Lauf
- * auf. Es schrieb das JSON als Prosa und lief in `finish_reason=length`; der
- * Text-Fallback in aiObject rettete 2 von 4 Läufen. Mit größerem Budget wurde es
- * schlechter: 187 s bei 12.000 Tokens, 248 s bei 16.000, beide Male in
- * Wiederholung degeneriert. gemma4 auf GreenPT ruft `create_pdf_document` /
- * `create_presentation` sauber auf und terminiert: 10 von 10 gültig, 17–43 s.
- *
- * NICHT verallgemeinert: die anderen Struktur-Lanes sind ungemessen, und die
- * Sharepics sitzen aus einem eigenen gemessenen Grund auf Mistral.
- *
- * Voraussetzung ist das größere Output-Budget in services/ai/config.ts: bei
- * 4096 Tokens verliert ein abgeschnittener Tool-Call alles. Budget und Modell
- * gehören hier zusammen.
- */
-const GEMMA_4_GREENPT = 'gemma4';
 
 /**
  * Every routed lane. A `type` that is not here answers on `default`, and
@@ -120,6 +101,30 @@ export const AI_LANES = {
     structuredMode: 'tool',
   },
 
+  // — KI-Schnitt (services/videoAi/): eine Lane für alle vier Schritte, das
+  //   `label` des Aufrufs unterscheidet sie in Logs und Nutzung. `:speed` wie
+  //   `bundestag_read`. Stufe A (decideCut.ts): welche Sätze des Rohmaterials
+  //   in welcher Reihenfolge, mit Reasoning 8–11 s; 15 min Rohmaterial sind
+  //   ~12k Token, über der Schwelle, ab der `:balanced` am 60-s-Gateway
+  //   scheitert (Spike vom 10.11.2026, apps/api/evals/video-ai/spike-2026-11-10.md,
+  //   Abschnitt 5). Kontaktbögen (describeFrames.ts): ein 3×3-Raster pro
+  //   Aufruf, ohne Reasoning, 3–4 s und ~530 Prompt-Token (Spike, Abschnitt 3).
+  //   Gestaltung (decideDesign.ts): Titel, Bauchbinde, Einblendungen auf die
+  //   fertige Zeitleiste. Korrekturrunde (reviseEdl.ts): Feedback in eigenen
+  //   Worten → feste Ops auf den aktuellen Plan, mit Reasoning wie Stufe A.
+  video_ai: {
+    provider: GEMMA_31B_ON_MELIOUS_SPEED.provider,
+    model: GEMMA_31B_ON_MELIOUS_SPEED.model,
+    structuredMode: 'tool',
+  },
+  // Post-Texte zum fertig gerenderten KI-Schnitt-Video (render/postTexts.ts):
+  // eine Antwort mit sechs Plattformtexten, gleiche Modellwahl wie `video_ai`.
+  video_ai_posts: {
+    provider: GEMMA_31B_ON_MELIOUS_SPEED.provider,
+    model: GEMMA_31B_ON_MELIOUS_SPEED.model,
+    structuredMode: 'tool',
+  },
+
   // — Fertige Texte. Gemma 4 schreibt das beste Deutsch; es sitzt aus demselben
   //   Grund im Synth-Slot des Chat-Loops.
   //
@@ -154,21 +159,44 @@ export const AI_LANES = {
   // slot as `rede` — it is finished German prose, only meant for the ear.
   voice_script: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
 
-  // — Candidate-site content. Mistral, which the route always intended; it used
-  //   to say so with a top-level `provider` that selected the adapter without
-  //   selecting a matching model.
-  website: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
+  // — Candidate-site content. Gemma 4 on Melious `:eco` since 25.11.2026, instead
+  //   of Mistral Large 4 (€ per M tokens 0.25/0.50 against 1.156/3.553, see the
+  //   price table in gemmaHosts.ts). Measured 25.11.2026 with the real prompt,
+  //   schema and validator, forced tool call as `aiObject` sends it, 5
+  //   descriptions (one de-AT) × 2: 10/10 valid, 11–22 s, ~0.055 ct per page.
+  //   It streams the tool arguments in ~190 chunks, which the planned live build
+  //   of the preview needs; Mistral sent the whole tool call as one chunk.
+  //   Not `:speed`: in JSON mode it answered in a single chunk, keys sorted
+  //   alphabetically, and one run looped to the token limit.
+  website: { provider: 'melious', model: GEMMA_31B_ON_MELIOUS_ECO, structuredMode: 'tool' },
+
+  // — Flyer text → structured analysis. Gemma 4 on Cortecs since 25.11.2026, named
+  //   by host on purpose, not via GEMMA_31B_ALTERNATE: Melious (`:eco` and
+  //   `:balanced`) answered this tool call with HTTP 503 for every flyer without
+  //   an e-mail address (9/9: 7 on `:eco`, 2 on `:balanced`; the same text with
+  //   an address went through), while
+  //   Cortecs answered 8/8 valid, 10–22 s, ~0.03 ct per flyer (Mistral Large 4:
+  //   6.5–70 s, 0.3–0.7 ct). Swapping primary and alternate must not move this
+  //   row back onto Melious.
+  'flyer-analysis': {
+    provider: GEMMA_31B_ON_CORTECS.provider,
+    model: GEMMA_31B_ON_CORTECS.model,
+    structuredMode: 'tool',
+  },
 
   // — Artefakte über erzwungene Tool-Calls (aiObject). These had no
   //   lane at all, so both tables put them on `default` — GPT-OSS, which
   //   answers a forced tool call with prose. That killed a PDF generation in
   //   production: two attempts, both stop_reason=stop, no tool call.
   //
-  //   `doc_generation` liegt seit dem 03.08.2026 NICHT mehr auf Mistral: dort
-  //   ruft Medium 3.5 das Tool gar nicht auf und läuft ins Token-Limit,
-  //   während Gemma 4 auf GreenPT beides richtig macht. Messwerte und
-  //   Begründung bei GEMMA_4_GREENPT oben.
-  doc_generation: { provider: 'greenpt', model: GEMMA_4_GREENPT, structuredMode: 'tool' },
+  //   `doc_generation` liegt seit dem 03.08.2026 NICHT auf Mistral: Medium 3.5
+  //   rief das Tool in keinem Lauf auf und lief ins Token-Limit, Gemma 4 rief
+  //   `create_pdf_document` / `create_presentation` in 10 von 10 Läufen sauber
+  //   auf (gemessen auf GreenPT). Seit 19.11.2026 auf dem Gemma-Primär statt
+  //   GreenPT: dort riss der erste Versuch lokal 3 von 3 Mal das 60-s-Budget
+  //   (#5842), Melious lieferte danach in 10–14 s. Das grössere Output-Budget in
+  //   services/ai/config.ts gehört weiter dazu.
+  doc_generation: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
   board_generation: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
   canvas_ai_suggest: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
   // — Editor-Op-Planer (board/sheet/presentation), der `edit_document`-
@@ -185,6 +213,9 @@ export const AI_LANES = {
   editor_ops_board: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
   editor_ops_sheet: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
   editor_ops_presentation: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
+  // PDF-Editor: Formularfelder aus dem Chat füllen (set_field), gleiche Route wie die
+  // anderen Editor-Op-Planer.
+  pdf_field_fill: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
 
   // — Fast helper tasks. Alle auf der `standard`-Stufe: kurze Ausgabe, aber
   //   nutzersichtbare Latenz. Ein Edit an der Stufe bewegt alle fünf.
@@ -330,9 +361,7 @@ export function providerForModel(modelName = ''): ProviderName {
  * stand hier `'cortecs'` fest an erster Stelle, und der Wechsel auf Melious
  * hätte jede Mistral- und GreenPT-Lane weiter zuerst an Cortecs geschickt. Für
  * die Gemma-Lanes selbst ändert die Reihenfolge nichts: `laneFallback` filtert
- * den eigenen Primär heraus. Sie wirkt für die anderen — allen voran
- * `doc_generation` auf GreenPT, dessen Ausweichkette bis zum 28.08.2026 keinen
- * einzigen Host derselben Modellfamilie enthielt.
+ * den eigenen Primär heraus. Sie wirkt für die anderen, die Mistral-Lanes.
  *
  * Der Preis steht in `gemmaHosts.ts`: beide Hosts sind VORAUSBEZAHLT, ein
  * leeres Guthaben ist ein schneller Fehlschlag, und die verbleibenden Anbieter

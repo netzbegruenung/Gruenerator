@@ -67,13 +67,20 @@ function setup(load: (() => Promise<FolienVorlage[]>) | null, initialStil: 'cd' 
     getPages: pagesNow,
     replaceDeck: vi.fn((ops: Parameters<typeof replaceDeck>[1]) => replaceDeck(doc, ops, origin)),
   };
+  const onApplied = vi.fn();
   const tree = () => (
     <CanvasEditorProvider services={{}}>
-      <DeckVorlagenPicker load={load} pages={pagesNow()} deck={deck} locale="de-DE" />
+      <DeckVorlagenPicker
+        load={load}
+        pages={pagesNow()}
+        deck={deck}
+        locale="de-DE"
+        onApplied={onApplied}
+      />
     </CanvasEditorProvider>
   );
   const view = render(tree());
-  return { doc, undo, deck, pagesNow, user: userEvent.setup(), view, tree };
+  return { doc, undo, deck, pagesNow, user: userEvent.setup(), view, tree, onApplied };
 }
 
 describe('DeckVorlagenPicker', () => {
@@ -93,7 +100,7 @@ describe('DeckVorlagenPicker', () => {
   });
 
   it('restyles all pages after confirming and is undoable', async () => {
-    const { user, pagesNow, undo, deck, doc } = setup(async () => CATALOGUE, 'band');
+    const { user, pagesNow, undo, deck, doc, onApplied } = setup(async () => CATALOGUE, 'band');
     const before = pagesNow();
     await user.click(await screen.findByRole('button', { name: /Ruhig/ }));
 
@@ -108,6 +115,8 @@ describe('DeckVorlagenPicker', () => {
     const after = pagesNow();
     expect(after.map((p) => p.id)).toEqual(['p1', 'p2']);
     expect(readDeckStil(after)).toBe('ruhig');
+    // Counted once, as the style — the anonymous Vorlagen statistics.
+    expect(onApplied).toHaveBeenCalledExactlyOnceWith('ruhig');
     expect(after.every((p) => p.state.deckStil === 'ruhig')).toBe(true);
     // Texte und Notizen bleiben.
     const texts = (after[1]!.state.additionalTexts as { id: string; text: string }[]).map(
@@ -125,11 +134,12 @@ describe('DeckVorlagenPicker', () => {
   });
 
   it('does nothing on cancel', async () => {
-    const { user, deck, pagesNow } = setup(async () => CATALOGUE, 'band');
+    const { user, deck, pagesNow, onApplied } = setup(async () => CATALOGUE, 'band');
     const before = pagesNow();
     await user.click(await screen.findByRole('button', { name: /Ruhig/ }));
     await user.click(await screen.findByRole('button', { name: 'Abbrechen' }));
     expect(deck.replaceDeck).not.toHaveBeenCalled();
+    expect(onApplied).not.toHaveBeenCalled();
     expect(pagesNow()).toEqual(before);
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });

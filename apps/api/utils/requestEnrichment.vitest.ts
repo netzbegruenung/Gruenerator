@@ -20,7 +20,7 @@ beforeAll(async () => {
 beforeEach(() => {
   query.mockReset();
   query.mockResolvedValue([
-    { id: 't1', title: 'Mein Text', content: 'Inhalt', document_type: 'text', word_count: 1 },
+    { id: 't1', title: 'Mein Text', content: 'Inhalt', document_type: 'text' },
   ]);
 });
 
@@ -33,6 +33,7 @@ describe('fetchTextsByIds', () => {
     expect(sql).toContain('user_id = $2');
     expect(params).toEqual([['t1'], 'u1']);
     expect(result.knowledge).toHaveLength(1);
+    expect(result.knowledge[0]).toContain('**Wörter:** 1');
   });
 
   it('does not query without a user', async () => {
@@ -54,5 +55,22 @@ describe('enrichRequest', () => {
     expect(query).toHaveBeenCalledTimes(1);
     const [, params] = query.mock.calls[0] as [string, unknown[]];
     expect(params).toEqual([['t1'], 'u1']);
+  });
+});
+
+describe('formatSavedTexts', () => {
+  it('leaves no tag behind for nested or split tags', () => {
+    const { formatted } = new RequestEnricher().formatSavedTexts([
+      {
+        id: 't1',
+        title: 'T',
+        content: '<p>Hallo</p> <scr<script>ipt>alert(1)</scr</script>ipt> <<b>b>Welt',
+        document_type: 'text',
+      } as never,
+    ]);
+
+    expect(formatted[0]).not.toMatch(/<\/?\s*script/i);
+    expect(formatted[0]).toContain('Hallo');
+    expect(formatted[0]).toContain('Welt');
   });
 });

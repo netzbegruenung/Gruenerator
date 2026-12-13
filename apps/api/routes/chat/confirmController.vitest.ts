@@ -1,17 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { type NewBoardCard } from '@gruenerator/shared/utils';
+
 import { type PendingAction } from '../../agents/langgraph/ChatGraph/types.js';
 
 const repo = vi.hoisted(() => ({
   shareTextFormWithGroup: vi.fn(),
 }));
 vi.mock('../../services/user/textFormRepository.js', () => repo);
-vi.mock('./services/pendingActionStore.js', () => ({ pendingActionStore: {} }));
+const store = vi.hoisted(() => ({ delete: vi.fn() }));
+vi.mock('./services/pendingActionStore.js', () => ({ pendingActionStore: store }));
 vi.mock('./services/threadPersistenceService.js', () => ({}));
 const pg = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock('../../database/services/PostgresService.js', () => ({ getPostgresInstance: () => pg }));
 const docContent = vi.hoisted(() => ({ replaceDocumentHtml: vi.fn() }));
 vi.mock('../../services/docs/docContentService.js', () => docContent);
+
+const textEdit = vi.hoisted(() => ({
+  readDocumentMarkdown: vi.fn(),
+  writeDocumentMarkdown: vi.fn(),
+}));
+vi.mock('../../services/docs/docTextEditService.js', async (orig) => ({
+  ...(await orig<object>()),
+  ...textEdit,
+}));
 
 const deckEdit = vi.hoisted(() => ({ applyPlannedCanvasDeckOperations: vi.fn() }));
 vi.mock('../../services/presentations/canvasDeckEdit.js', () => deckEdit);
@@ -153,5 +165,107 @@ describe('apply_canvas_deck_edit', () => {
       message: 'Du hast keine Bearbeitungsrechte für diese Präsentation.',
     });
     await expect(executeAction(deckAction)).rejects.toThrow('keine Bearbeitungsrechte');
+  });
+});
+
+const boards = vi.hoisted(() => ({ addBoardCards: vi.fn() }));
+vi.mock('../../services/boards/boardLiveWrites.js', () => boards);
+const assignments = vi.hoisted(() => ({ recordAssignment: vi.fn() }));
+vi.mock('../../services/boards/cardAssignmentNotifications.js', () => assignments);
+
+describe('modify_board', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // hasWriteAccess: die Person besitzt das Board.
+    pg.query.mockResolvedValue([{ created_by: 'u1', permissions: null }]);
+  });
+
+  const boardAction = (rows: NewBoardCard[]): PendingAction => ({
+    ...action,
+    title: 'Karte hinzufügen',
+    type: 'modify_board',
+    payload: { boardId: 'b1', rows, responseText: '' },
+  });
+
+  it('meldet eine im Chat aufgelöste Person nach dem Anlegen wie das Web', async () => {
+    const anna = { id: '11111111-1111-4111-8111-111111111111', name: 'Anna', avatarRobotId: 2 };
+    await executeAction(boardAction([{ id: 'row-1', title: 'Flyer', assignee: anna }]));
+
+    expect(boards.addBoardCards).toHaveBeenCalledWith(
+      'b1',
+      [{ id: 'row-1', title: 'Flyer', assignee: anna }],
+      'u1'
+    );
+    expect(assignments.recordAssignment).toHaveBeenCalledWith({
+      boardId: 'b1',
+      cardId: 'row-1',
+      userId: 'u1',
+      names: ['Anna'],
+      addedAssigneeIds: [anna.id],
+      cardTitle: 'Flyer',
+    });
+  });
+
+  it('ein Name als Text (Board-Generierung) löst keine Benachrichtigung aus', async () => {
+    await executeAction(boardAction([{ title: 'Flyer', assignee: 'Mia' }]));
+    expect(assignments.recordAssignment).not.toHaveBeenCalled();
+  });
+
+  it('a failed live write rejects, so the route releases the claim and the card stays confirmable', async () => {
+    boards.addBoardCards.mockRejectedValue(
+      new Error('internal POST /internal/board/b1/rows failed')
+    );
+    await expect(executeAction(boardAction([{ title: 'Flyer' }]))).rejects.toThrow();
+    expect(assignments.recordAssignment).not.toHaveBeenCalled();
+  });
+
+  it('refuses a malformed stored card and writes nothing', async () => {
+    const bad = [{ title: 42 }] as unknown as NewBoardCard[];
+    await expect(executeAction(boardAction(bad))).rejects.toThrow('ungültig');
+    expect(boards.addBoardCards).not.toHaveBeenCalled();
+  });
+});
+
+describe('edit_doc_text', () => {
+  const edit: PendingAction = {
+    actionId: 'a3',
+    threadId: 't1',
+    userId: 'u1',
+    title: 'Dokument ändern',
+    preview: '',
+    createdAt: 0,
+    type: 'edit_doc_text',
+    payload: { documentId: 'd1', ersetzungen: [{ alt: 'Der Verkehr wächst.', neu: 'Er wächst.' }] },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    pg.query.mockResolvedValue([{ created_by: 'u1', permissions: null, document_subtype: 'docs' }]);
+    textEdit.readDocumentMarkdown.mockResolvedValue('# A\n\nDer Verkehr wächst.');
+  });
+
+  it('writes the stored replacements once and reports the new passages', async () => {
+    const result = await executeAction(edit);
+
+    expect(textEdit.writeDocumentMarkdown).toHaveBeenCalledTimes(1);
+    expect(textEdit.writeDocumentMarkdown).toHaveBeenCalledWith('d1', '# A\n\nEr wächst.', 'u1');
+    expect(result.appliedPassages).toEqual(['Er wächst.']);
+  });
+
+  it('refuses without write access and writes nothing', async () => {
+    pg.query.mockResolvedValue([
+      { created_by: 'other', permissions: null, document_subtype: 'docs' },
+    ]);
+
+    await expect(executeAction(edit)).rejects.toThrow('Keine Berechtigung');
+    expect(textEdit.writeDocumentMarkdown).not.toHaveBeenCalled();
+  });
+
+  it('refuses when the passage is gone', async () => {
+    textEdit.readDocumentMarkdown.mockResolvedValue('Ganz anderer Text');
+
+    await expect(executeAction(edit)).rejects.toThrow('bitte die Änderung neu anfordern');
+    expect(textEdit.writeDocumentMarkdown).not.toHaveBeenCalled();
+    expect(store.delete).toHaveBeenCalledWith('t1', 'a3');
   });
 });

@@ -21,13 +21,23 @@ import {
   ToolChoiceViolationError,
 } from 'ai';
 
+import { GEMMA_31B_ON_MELIOUS } from '../../../../services/ai/gemmaHosts.js';
+import { PANDA_LANE_MODEL } from '../../../../services/ai/textModelPolicy.js';
 import { classifyProviderError } from '../../../../services/providers/providerErrors.js';
 import { buildAiTelemetry } from '../../../../services/telemetry/langfuseTelemetry.js';
 import { recordDecision } from '../../../../utils/decisionJournal.js';
 import { createLogger } from '../../../../utils/logger.js';
 import { reportBackgroundError } from '../../../../utils/reportBackgroundError.js';
-import { createControlTokenFilter, stripToolControlTokens } from '../outputSanity.js';
-import { prefillAllowanceForModel } from '../prefillAllowance.js';
+import {
+  createControlTokenFilter,
+  createStrayPunctuationStepFilter,
+  stripToolControlTokens,
+} from '../outputSanity.js';
+import {
+  modelNameOfModel,
+  prefillAllowanceForModel,
+  providerOfModel,
+} from '../prefillAllowance.js';
 import { isWholesaleRefusal, refusalLanguage } from '../refusalDetection.js';
 import { createIdleDeadline, type IdleDeadline } from '../streamIdleDeadline.js';
 
@@ -36,6 +46,7 @@ import {
   DEGENERATE_FINISH_REASON,
   trimDegenerate,
 } from './degeneration.js';
+import { reportMidWordEnd } from './midWordEnd.js';
 import { toolsForProvider } from './providerTools.js';
 import { findSourceEchoCut } from './sourceRegistry.js';
 import { ANSWER_CONCRETELY_RULE } from './synthPrompt.js';
@@ -116,6 +127,78 @@ function mountedToolCeilingMs(tools: ToolSet): number {
 const TOOL_PHASE_IDLE_DEADLINE_MS = 45_000;
 
 /**
+ * Zuschlag auf das Fenster oben für Anbieter, die einen Werkzeugaufruf erst
+ * senden, wenn sein Argument fertig ist.
+ *
+ * Mistral streamt Werkzeugargumente nicht: Rohaufruf am 18.11.2026 (Large 4,
+ * ein Gastbeitrag als Argument), 70 Text-Chunks bis ~15 s, dann 44 s gar nichts,
+ * auch kein Keep-alive, dann der ganze Aufruf (6 kB) in einem Chunk. Auf der
+ * Leitung ist „schreibt ein langes Argument" von „ist tot" nicht zu
+ * unterscheiden, und die 45 s rissen genau so einen Ultra-Zug ab („silent for
+ * 45000ms after 245 chars"). 45 s Zuschlag decken bei ~33 Token/s rund 3.000
+ * Token Argument. Andere Anbieter bleiben ohne Messung bei 0.
+ *
+ * Schlüssel ist der Anbieter oder `anbieter/modell`; das Modell gewinnt.
+ *
+ * Panda (DeepSeek v4.1 Flash auf Melious) tut dasselbe, gemessen 19.11.2026 in
+ * 16 Rohläufen und über das SDK: ein Argument von 3.500–5.100 Zeichen kam nach
+ * 13–18 s Stille, eines von 9.400–14.400 Zeichen nach 31–42 s (~88 Token/s),
+ * jeweils in einem Chunk — auch mit `parallel_tool_calls: false` oder
+ * `tool_choice: 'required'`. Panda hat im Loop keine Ausweich-Lane
+ * (`resolveLoopLaneChain`), ein Abriss kostet also den ganzen Zug.
+ *
+ * Gemma 4 auf Melious `:balanced` ebenso, gemessen 23.11.2026 (#5959) am
+ * mitgeschnittenen Schritt 2 eines Präsentationsauftrags, direkt gegen Melious
+ * nachgespielt: Rollen-Chunk, Werkzeugname mit leerem Argument, dann nur
+ * `: keep-alive`-Kommentare (das SDK verwirft sie, die Frist läuft weiter), dann
+ * das ganze Argument in einem Chunk. Einzeln nach 20 s, bei 10 parallelen
+ * 33–43 s, einmal 58,4 s — der Lauf „silent for 45000ms after 0 chars", der danach
+ * die Lane als zäh markierte. `:speed` schreibt denselben Aufruf in 4–10 s und
+ * bleibt ohne Zuschlag. Der Schlüssel ist die Modell-Id des Objekts: das Tauschen
+ * auf `:speed` passiert erst auf der Leitung (`meliousWireModel`).
+ */
+const SILENT_TOOL_ARGUMENT_ALLOWANCE_MS: Readonly<Record<string, number>> = {
+  mistral: 45_000,
+  [`melious/${PANDA_LANE_MODEL}`]: 45_000,
+  [`melious/${GEMMA_31B_ON_MELIOUS.model}`]: 45_000,
+};
+
+export function silentToolArgumentAllowanceMs(model: LanguageModel): number {
+  const provider = providerOfModel(model);
+  return (
+    SILENT_TOOL_ARGUMENT_ALLOWANCE_MS[`${provider}/${modelNameOfModel(model)}`] ??
+    SILENT_TOOL_ARGUMENT_ALLOWANCE_MS[provider] ??
+    0
+  );
+}
+
+/**
+ * Wie lange ununterbrochenes Denken als Lebenszeichen zählt.
+ *
+ * Jedes Denk-Delta stellt die Leerlauf-Frist neu scharf. Ein Modell, das nur
+ * noch denkt, lief deshalb bis zur harten Decke (#5422: Large 4, fünf Minuten,
+ * kein Wort). Nach diesem Budget zählt Denken nicht mehr, und die Frist der
+ * Phase läuft ab wie bei Stille. Jeder andere Teil (Text, Werkzeug, Schritt)
+ * setzt das Budget zurück. Dieselbe Zahl wie `REASONING_PHASE_BUDGET_MS` im
+ * Single-Pass, mit derselben Begründung: sie fängt die Entgleisung, nicht das
+ * gründliche Denken eines Schritts.
+ */
+const REASONING_RUN_BUDGET_MS = 120_000;
+
+/**
+ * Das SDK meldet einen Abbruch als Stream-Teil `abort` und schliesst den Strom
+ * danach regulär (ai v7). Ohne diesen Fehler endete die harte Decke wie eine
+ * fertige Antwort: halber Text ohne Abbruch-Hinweis, leerer Text als „keine
+ * passende Antwort" (#5365, #5422).
+ */
+class StreamAbortedError extends Error {
+  constructor(reason: string | undefined) {
+    super(reason ?? 'stream aborted');
+    this.name = 'AbortError';
+  }
+}
+
+/**
  * Frist bis zum ERSTEN Lebenszeichen eines Planer-Versuchs, solange danach
  * noch eine Ausweich-Lane wartet.
  *
@@ -132,6 +215,24 @@ const TOOL_PHASE_IDLE_DEADLINE_MS = 45_000;
  * kommt für lange Prompts weiter oben drauf.
  */
 const FIRST_RESPONSE_DEADLINE_MS = 8_000;
+
+/**
+ * Lanes, deren erste Antwort ein stumm geschriebenes Werkzeugargument sein kann
+ * und die deshalb die kurze Frist oben NICHT bekommen; für sie gilt nur das
+ * Fenster der Werkzeugphase samt Zuschlag (`SILENT_TOOL_ARGUMENT_ALLOWANCE_MS`).
+ *
+ * Panda schreibt vor einem Werkzeugaufruf oft gar keinen Text: gemessen am
+ * 19.11.2026 in 2 von 16 Rohläufen, über das SDK mit „ohne Vorrede" in 3 von 3 —
+ * dann liefert das SDK 14–48 s lang keinen einzigen Stream-Teil, nicht einmal
+ * `start-step` oder mit `includeRawChunks` einen `raw`-Teil. Die 8 s rissen
+ * genau diese Züge ab, gaben sie an die nächste Stufe und vermerkten Panda als
+ * zäh. Der Preis: ein wirklich stummes Panda geht erst nach dem vollen Fenster
+ * an seinen Ausweich; Ablehnungen (5xx, 429) wechseln weiter sofort.
+ *
+ * Mistral steht trotz desselben Pufferns NICHT hier: Ultra schrieb in jedem
+ * gemessenen Lauf zuerst Text, und ein Zug ohne Vorrede ist dort nicht gemessen.
+ */
+const NO_FIRST_RESPONSE_DEADLINE: ReadonlySet<string> = new Set([`melious/${PANDA_LANE_MODEL}`]);
 
 /** Stream-Teile, die das SDK selbst erzeugt, bevor der Anbieter geantwortet hat. */
 /** finishReason, wenn das Modell auf dem werkzeuglosen Schlussschritt doch ein Werkzeug rief. */
@@ -153,10 +254,13 @@ export class ToolPhaseStallError extends Error {
  *  (prefillAllowance.ts). */
 function createToolPhaseIdle(
   p: LoopEngineParams,
+  model: LanguageModel,
   prefillMs: number
 ): { idle: IdleDeadline; idleMs: number } {
   const idleMs =
-    (p.toolActivity ? TOOL_PHASE_IDLE_DEADLINE_MS : mountedToolCeilingMs(p.tools)) + prefillMs;
+    (p.toolActivity
+      ? TOOL_PHASE_IDLE_DEADLINE_MS + silentToolArgumentAllowanceMs(model)
+      : mountedToolCeilingMs(p.tools)) + prefillMs;
   return {
     idle: createIdleDeadline(
       idleMs,
@@ -753,9 +857,12 @@ async function streamWithTools(
     `${unifiedSystem}${p.turnContext ?? ''}`,
     p.messages
   );
-  const { idle, idleMs } = createToolPhaseIdle(p, prefillMs);
+  const { idle, idleMs } = createToolPhaseIdle(p, model, prefillMs);
   const firstResponseMs = FIRST_RESPONSE_DEADLINE_MS + prefillMs;
-  let firstResponse: IdleDeadline | null = hasNextLane
+  const shortFirstResponse =
+    hasNextLane &&
+    !NO_FIRST_RESPONSE_DEADLINE.has(`${providerOfModel(model)}/${modelNameOfModel(model)}`);
+  let firstResponse: IdleDeadline | null = shortFirstResponse
     ? createIdleDeadline(firstResponseMs, () => new ToolPhaseStallError(firstResponseMs))
     : null;
   const prepareStep = buildPrepareStep(
@@ -863,6 +970,7 @@ async function streamWithTools(
     // The start of the copied register is already on the wire.
     return { text, finishReason, replacement: 'unified_source_echo' };
   }
+  reportMidWordEnd(text, finishReason, modelLabel(model), 'unified');
   return { text, finishReason };
 }
 
@@ -878,8 +986,10 @@ interface LaneProbe {
    *  already said so, and the writer, missing the failure note, announced a
    *  research plan with tool names and asked „Soll ich starten?". */
   sawToolResult: boolean;
-  /** Reasoning or text already reached the client. A second lane would
-   *  stream its own next to it, so the attempt is not repeated either. */
+  /** Answer text already reached the client. A second lane would stream its
+   *  own next to it, so the attempt is not repeated either. Reasoning does not
+   *  count: it is shown apart from the answer, and a lane that only thought
+   *  until its deadline left nothing a retry would duplicate (#5422). */
   sawOutput: boolean;
 }
 
@@ -977,14 +1087,13 @@ function observeLane(
           ]);
           if (next.done) return next;
           const part = next.value;
+          // The first-response deadline fired and the SDK closed the stream
+          // before the race saw it: surface the stall, not a bare abort.
+          if (part.type === 'abort' && waiting?.signal.aborted) await waiting.deadline;
           if (!SDK_PREAMBLE_PARTS.has(part.type)) onFirstResponse();
           if (part.type === 'tool-call') probe.sawToolCall = true;
           if (part.type === 'tool-result') probe.sawToolResult = true;
-          if (
-            (part.type === 'reasoning-delta' || part.type === 'text-delta') &&
-            part.text != null &&
-            part.text.length > 0
-          ) {
+          if (part.type === 'text-delta' && part.text != null && part.text.length > 0) {
             probe.sawOutput = true;
           }
           return next;
@@ -1137,7 +1246,9 @@ async function writeRepair(p: LoopEngineParams, deps: LoopDeps): Promise<string>
     });
     const { text, finishReason } = await drain(result, () => {}, p.onReasoning, idle);
     // What gets persisted and what every validator downstream reads.
-    return { text: stripToolControlTokens(text), finishReason };
+    const clean = stripToolControlTokens(text);
+    reportMidWordEnd(clean, finishReason, modelLabel(model), 'synth');
+    return { text: clean, finishReason };
   };
 
   /** A stalled or empty pass costs the user the whole turn, so try the sibling
@@ -1303,7 +1414,13 @@ async function writeRepair(p: LoopEngineParams, deps: LoopDeps): Promise<string>
   return retry.text;
 }
 
-type StreamPart = { type: string; text?: string; error?: unknown; finishReason?: string };
+type StreamPart = {
+  type: string;
+  text?: string;
+  error?: unknown;
+  finishReason?: string;
+  reason?: string;
+};
 
 interface Drainable {
   stream: AsyncIterable<StreamPart>;
@@ -1313,9 +1430,10 @@ async function drain(
   result: Drainable,
   onText: (d: string) => void,
   onReasoning: (d: string) => void,
-  /** Optional stall guard. Every chunk — text OR reasoning — counts as liveness,
-   *  so a thinking model is never mistaken for a hung one. */
-  idle?: { deadline: Promise<never>; clear: () => void; touch: () => void },
+  /** Optional stall guard. Every chunk counts as liveness, reasoning too, so a
+   *  thinking model is not mistaken for a hung one — but reasoning only up to
+   *  REASONING_RUN_BUDGET_MS without any other part in between. */
+  idle?: IdleDeadline,
   /**
    * Was ein Stillstand bedeutet. `throw` (Standard) für die Synth-Phase, die
    * darauf ihre Geschwister-Lane startet. `stop` für die Werkzeugphase: dort
@@ -1330,7 +1448,21 @@ async function drain(
   let stalled = false;
   let echoCut = false;
   const degeneration = createDegenerationGuard();
+  // Ein Schritt, dessen Text nur ein `}` ist, erreicht den Draht nicht (#6164).
+  const stray = createStrayPunctuationStepFilter();
+  const endStep = () => {
+    const { emit, dropped } = stray.endStep();
+    if (emit.length > 0) {
+      text += emit;
+      onText(emit);
+    }
+    if (dropped.length > 0) {
+      log.warn(`[Engine] dropped punctuation-only step text ${JSON.stringify(dropped)}`);
+    }
+  };
   const iterator = result.stream[Symbol.asyncIterator]();
+  let reasoningSince: number | null = null;
+  let reasoningOverrun = false;
   try {
     while (true) {
       // Racing the deadline is what makes a stall observable: awaiting `next()`
@@ -1352,20 +1484,49 @@ async function drain(
         next = await iterator.next();
       }
       if (next.done) break;
-      idle?.touch();
       const part = next.value;
+      if (part.type === 'abort') {
+        // Our own deadline fired and the SDK closed the stream before the race
+        // saw the rejection: that is a stall, not a bare abort.
+        if (idle?.signal.aborted) {
+          const stall: unknown = await idle.deadline.catch((err: unknown) => err);
+          if (onStall === 'stop' && stall instanceof ToolPhaseStallError) {
+            stalled = true;
+            break;
+          }
+          throw stall;
+        }
+        throw new StreamAbortedError(part.reason);
+      }
+      if (part.type.startsWith('reasoning')) {
+        reasoningSince ??= Date.now();
+        if (Date.now() - reasoningSince < REASONING_RUN_BUDGET_MS) {
+          idle?.touch();
+        } else if (!reasoningOverrun) {
+          reasoningOverrun = true;
+          log.warn(
+            `[Engine] reasoning ran ${REASONING_RUN_BUDGET_MS}ms without text or a tool call — no longer counting it as liveness`
+          );
+        }
+      } else {
+        reasoningOverrun = false;
+        reasoningSince = null;
+        idle?.touch();
+      }
       if (part.type === 'error') throw part.error;
       if (part.type === 'reasoning-delta' && part.text != null && part.text.length > 0) {
         onReasoning(part.text);
       } else if (part.type === 'text-delta' && part.text != null && part.text.length > 0) {
-        text += part.text;
-        onText(part.text);
+        const delta = stray.push(part.text);
+        if (delta.length === 0) continue;
+        text += delta;
+        onText(delta);
         // The writer started copying the source register out of its prompt
         // (#5409). What came before is the finished answer: stop pulling, keep
         // it, and report a clean stop — the caller replaces what the wire saw.
         // A marker split across two deltas is still found: the search reaches
         // back past the start of this one.
-        const echoAt = findSourceEchoCut(text, text.length - part.text.length - ECHO_LOOKBACK);
+        const echoAt = findSourceEchoCut(text, text.length - delta.length - ECHO_LOOKBACK);
         if (echoAt != null) {
           log.warn(
             `[Engine] writer is copying the source register after ${text.length} chars — stopping the stream, keeping ${echoAt}`
@@ -1402,6 +1563,8 @@ async function drain(
           void Promise.resolve(iterator.return?.()).catch(() => {});
           break;
         }
+      } else if (part.type === 'finish-step') {
+        endStep();
       } else if (part.type === 'finish') {
         finishReason = part.finishReason ?? null;
       }
@@ -1409,6 +1572,8 @@ async function drain(
   } finally {
     idle?.clear();
   }
+  // Ein Strom ohne `finish-step` (Stillstand, Testattrappe) hält sonst seinen Rest.
+  endStep();
   // Anything but a clean stop means the upstream cut the generation short:
   // `length` (an output cap — the answer paths set none, so this would be the
   // provider's own), `content-filter`, `error` or `other`. Previously only

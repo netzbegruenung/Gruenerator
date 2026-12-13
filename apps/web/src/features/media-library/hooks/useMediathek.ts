@@ -1,4 +1,5 @@
 import {
+  type CanvasFormatId,
   type MediathekFilter,
   type MediathekItem,
   type MediathekMediaItem,
@@ -32,6 +33,7 @@ const TRASH_KIND = {
   media: 'shared_media',
   canvas: 'collaborative_document',
   video: 'subtitler_project',
+  videoProject: 'collaborative_document',
 } as const satisfies Record<MediathekItem['kind'], TrashKind>;
 
 /** The card and dialog components speak `MediaItem`; the wire is a little wider. */
@@ -57,10 +59,17 @@ export function toMediaItem({
 export type MediathekEntry =
   { kind: 'media'; id: string; item: MediaItem } | Exclude<MediathekItem, { kind: 'media' }>;
 
-export function useMediathek(filters: { typ: MediathekFilter; search: string; sort: SortOrder }) {
+export function useMediathek(filters: {
+  typ: MediathekFilter;
+  search: string;
+  sort: SortOrder;
+  /** Narrows to the designs of one format. */
+  format?: CanvasFormatId | null;
+}) {
+  const format = filters.format ?? null;
   const queryClient = useQueryClient();
   const query = useInfiniteQuery({
-    queryKey: [...MEDIATHEK_QUERY_KEY, filters.typ, filters.search, filters.sort],
+    queryKey: [...MEDIATHEK_QUERY_KEY, filters.typ, filters.search, filters.sort, format],
     queryFn: async ({ pageParam }) => {
       const res = await getContractsClient().content.listMediathek({
         query: {
@@ -69,6 +78,7 @@ export function useMediathek(filters: { typ: MediathekFilter; search: string; so
           limit: String(PAGE_SIZE),
           offset: String(pageParam),
           ...(filters.search ? { search: filters.search } : {}),
+          ...(format ? { format } : {}),
         },
       });
       if (res.status !== 200) {
@@ -106,6 +116,9 @@ export function useMediathek(filters: { typ: MediathekFilter; search: string; so
         } else if (entry.kind === 'canvas') {
           const res = await getContractsClient().canvas.remove({ params: { id: entry.id } });
           if (res.status !== 200) return false;
+        } else if (entry.kind === 'videoProject') {
+          const res = await getContractsClient().videoProjects.delete({ params: { id: entry.id } });
+          if (res.status !== 200) return false;
         } else {
           await apiClient.delete(entry.deleteEndpoint.replace(/^\/api/, ''));
         }
@@ -130,6 +143,42 @@ export function useMediathek(filters: { typ: MediathekFilter; search: string; so
     [refresh]
   );
 
+  /** A copy of a design, Reel or Video-Editor project next to the original; true when that worked. */
+  const duplicate = useCallback(
+    async (entry: Exclude<MediathekEntry, { kind: 'media' }>): Promise<boolean> => {
+      const client = getContractsClient();
+      const res =
+        entry.kind === 'canvas'
+          ? await client.canvas.clone({ params: { id: entry.id }, body: {} })
+          : entry.kind === 'videoProject'
+            ? await client.videoProjects.duplicate({ params: { id: entry.id } })
+            : await client.subtitler.duplicateProject({ params: { projectId: entry.id } });
+      if (res.status === 201) refresh();
+      return res.status === 201;
+    },
+    [refresh]
+  );
+
+  /** A new title for any entry; true when that worked. */
+  const rename = useCallback(
+    async (entry: MediathekEntry, title: string): Promise<boolean> => {
+      if (entry.kind === 'media') return update(entry.id, { title });
+      const client = getContractsClient();
+      const res =
+        entry.kind === 'canvas'
+          ? await client.canvas.update({ params: { id: entry.id }, body: { title } })
+          : entry.kind === 'videoProject'
+            ? await client.videoProjects.update({ params: { id: entry.id }, body: { title } })
+            : await client.subtitler.updateProject({
+                params: { projectId: entry.id },
+                body: { title },
+              });
+      if (res.status === 200) refresh();
+      return res.status === 200;
+    },
+    [refresh, update]
+  );
+
   const lastPage = query.data?.pages.at(-1);
   return {
     entries,
@@ -141,5 +190,7 @@ export function useMediathek(filters: { typ: MediathekFilter; search: string; so
     loadMore: () => void query.fetchNextPage(),
     remove,
     update,
+    duplicate,
+    rename,
   };
 }

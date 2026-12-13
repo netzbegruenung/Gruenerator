@@ -81,6 +81,7 @@ import {
   withResearchedSources,
   type SourceRegistry,
 } from '../services/agenticLoop/sourceRegistry.js';
+import { DEFAULT_LOOP_BUDGET, TOOL_TIMEOUT_OVERRIDES_MS } from '../services/agenticLoop/types.js';
 import {
   explainableRefusalText,
   runExplainableGeneration,
@@ -99,7 +100,6 @@ import {
   runSharepicGeneration,
 } from '../services/intentExecutionService.js';
 import { loadLastGeneratedImage } from '../services/lastGeneratedImage.js';
-import { DEFAULT_LOOP_BUDGET, TOOL_TIMEOUT_OVERRIDES_MS } from '../services/agenticLoop/types.js';
 import { lastUserText } from '../services/messageHelpers.js';
 import { buildPdfEditBrief, loadLastPdfSpec } from '../services/pdfEditContext.js';
 import { berichtFuerKi } from '../services/sharepicBericht.js';
@@ -1184,7 +1184,7 @@ export function makeUmfragenTool(ctx: {
   return tool({
     description: `Ruft aktuelle Wahlumfragen ab: Sonntagsfrage (Parteiwerte, ${nationalWord} oder pro Bundesland) und themenbezogene Meinungsbilder.
 
-NUTZE WENN nach Umfragewerten, der Sonntagsfrage oder der Zustimmung zu einem Thema gefragt wird ("wie stehen die Grünen in Umfragen", "Sonntagsfrage ${isAT ? 'Wien' : 'Bayern'}"). NICHT für Parteipositionen oder Wahlergebnisse.`,
+NUTZE WENN nach Umfragewerten, der Sonntagsfrage oder der Zustimmung zu einem Thema gefragt wird ("wie stehen die Grünen in Umfragen", "Sonntagsfrage ${isAT ? 'Wien' : 'Bayern'}"). NICHT für Parteipositionen oder Wahlergebnisse, nicht für Nachrichten und Themen des Tages (dafür briefing_lesen).`,
     inputSchema: z.object({
       topic: z
         .string()
@@ -1381,7 +1381,7 @@ export function makeEditImageTool(ctx: {
   sse: SSEWriter;
   state: ChatGraphState;
   threadId: string | null;
-  /** Die Bilder dieses Turns (Anhänge, Wolke); `bild` adressiert sie per Nummer. */
+  /** Die Bilder dieses Turns (Anhänge, Wolke, frühere Fotos des Threads); `bild` adressiert sie per Nummer. */
   turnImages?: readonly TurnImage[];
   /** Ohne `bild` das zuletzt erzeugte Bild bearbeiten — nur dann sinnvoll. */
   lastImageDefault?: boolean;
@@ -1390,7 +1390,7 @@ export function makeEditImageTool(ctx: {
   const turnImages = ctx.turnImages ?? [];
   const lastImageDefault = ctx.lastImageDefault ?? true;
   return tool({
-    description: `Verändert ein Bild (KI-Bildbearbeitung, Bild-zu-Bild): ohne \`bild\` das Bild, das in diesem Gespräch zuletzt erzeugt wurde, mit \`bild\` ein Foto dieses Turns (angehängt oder aus der Wolke, Nummern wie im Systemprompt).
+    description: `Verändert ein Bild (KI-Bildbearbeitung, Bild-zu-Bild): ohne \`bild\` das Bild, das in diesem Gespräch zuletzt erzeugt wurde, mit \`bild\` ein Foto aus der Bildliste im Systemprompt (angehängt, aus der Wolke oder aus einer früheren Nachricht, Nummern wie dort).
 
 NUTZE WENN der*die Nutzer*in an DIESEM Bild etwas geändert haben möchte ("passe die Grafik an", "die Mühle an den Rand", "mach den Himmel dunkler", "noch einmal, aber mit Schnee"). Übergib die gewünschte Änderung als knappe deutsche Anweisung.
 Eigenes Foto + "erstelle ein Bild von mir, wie ich X mache" / "setz mich auf …": edit_image mit \`bild\` = Nummer des Fotos, \`anweisung\` = die Szene — nur so bleibt die Person erkennbar. Ein neues Motiv ohne Foto einer Person: generate_image, nicht dieses Werkzeug. Nicht für Fragen zum Bild.${lastImageDefault ? '' : '\nOhne `bild` gibt es in diesem Turn nichts zu bearbeiten: gib immer `bild` an.'}`,
@@ -1403,7 +1403,7 @@ Eigenes Foto + "erstelle ein Bild von mir, wie ich X mache" / "setz mich auf …
         .max(Math.max(turnImages.length, 1))
         .optional()
         .describe(
-          'Nummer eines Fotos dieses Turns als Vorlage; weglassen = zuletzt erzeugtes Bild'
+          'Nummer eines Fotos aus der Bildliste als Vorlage; weglassen = zuletzt erzeugtes Bild'
         ),
     }),
     execute: async ({ anweisung, bild }) => {
@@ -1485,6 +1485,8 @@ export function makeCreateSharepicTool(ctx: {
     description: `Erstellt ein Sharepic (gebrandete Social-Media-Grafik) aus einer Kernaussage.
 
 NUTZE NUR WENN der*die Nutzer*in ausdrücklich ein Sharepic/Spruchbild/Zitatbild/Karussell/eine Infografik/einen Dreizeiler verlangt hat — NICHT bei "Grafik", "Kachel" oder "Bild". ${briefInstruction(ctx.researchBanned === true, 'die konkrete, belegte Kernaussage')}
+
+Schreibe VOR dem Aufruf genau EINEN kurzen Satz, der sagt, welche Botschaft du wie ins Bild setzt (z. B. „Ich setze „Sichere Radwege für alle" klar und zuversichtlich in Szene."). Er steht da, während das Bild entsteht. Nenne darin kein Format, keine Farben und kein Foto – die wählt der Gestalter – und keine Frage.
 
 Fotos des Turns gehen automatisch mit; was fehlt oder geändert wurde, steht im Ergebnis unter "bericht" – sag es der Person.`,
     inputSchema: z.object({
@@ -1595,15 +1597,31 @@ const EDIT_ORDER_NOT_CREATE =
  * (`createTurn.ts`); this is the loop's half of that fix, deliberately reusing
  * the identical framing so both paths speak one format.
  */
+/**
+ * What `tabelle_auswerten` (or another compute tool) calculated THIS turn, as
+ * the numbers the artifact must use. Without it the generator saw only the raw
+ * table — clipped to `CONTEXT_CHARS` — and counted a survey itself (#6169).
+ * `computedResultFresh` gates it: the client forwards the last result with
+ * every request, and an earlier turn's numbers are no basis for this deck.
+ */
+function computedResultBlock(state: ChatGraphState): string {
+  const summary = state.computedResultFresh ? state.computedResult?.summary?.trim() : '';
+  if (!summary) return '';
+  return `BERECHNETES ERGEBNIS (per Code aus der Tabelle gerechnet — maßgeblich: jede Zahl, jeder Anteil und jede Zählung kommt ausschließlich hieraus; rechne nichts selbst aus dem Material nach):\n${summary}`;
+}
+
 function briefWithContext(
   prompt: string,
   state: ChatGraphState,
   sourceRegistry?: SourceRegistry
 ): string {
+  const material = [turnMaterialBlock(state.attachmentContext), computedResultBlock(state)]
+    .filter(Boolean)
+    .join('\n\n');
   const withHistory = withConversationContext(
     prompt,
     buildCreateTurnContext(state.messages ?? []),
-    turnMaterialBlock(state.attachmentContext)
+    material
   );
   return withResearchedSources(withHistory, sourceRegistry?.renderReference() ?? '');
 }
@@ -1666,6 +1684,8 @@ NUTZE WENN der*die Nutzer*in ${label === 'Präsentation' ? 'eine Präsentation/F
         req,
         userId,
         image,
+        // Im Team-Chat eines Projekts landet das Ergebnis im Projekt.
+        threadId: state.project ? state.threadId : null,
         // The loop's per-call timeout abandons but does not cancel — without
         // this the write happens anyway, into a turn that already gave up.
         ...(options?.abortSignal && { abandoned: options.abortSignal }),
@@ -1962,6 +1982,7 @@ NUTZE WENN der*die Nutzer*in ein Board/Kanban zum Thema möchte. ${briefInstruct
         userContent: briefWithContext(prompt, state),
         req,
         userId,
+        threadId: state.project ? state.threadId : null,
         // See makeCreateDocTool — abandoned ≠ cancelled.
         ...(options?.abortSignal && { abandoned: options.abortSignal }),
       });

@@ -213,6 +213,14 @@
         ]
       },
       {
+        "id": "sachsen-system",
+        "name": "Grüne Sachsen",
+        "description": "Pressemitteilungen, Beschlüsse und Landtagswahlprogramm 2024 der Grünen Sachsen",
+        "codes": [
+          "SN"
+        ]
+      },
+      {
         "id": "sachsen-anhalt-system",
         "name": "Grüne Sachsen-Anhalt",
         "description": "Pressemitteilungen, Beschlüsse und Landtagswahlprogramm 2026 der Grünen Sachsen-Anhalt (Landesverband & Fraktion)",
@@ -267,7 +275,7 @@
       },
       {
         "title": "Brevo",
-        "auth": "Anmeldung beim Dienst",
+        "auth": "Zugangsschlüssel",
         "description": "Kontakte, E-Mail-Kampagnen, Newsletter-Listen und CRM verwalten."
       },
       {
@@ -334,6 +342,11 @@
         "description": "Meeting-Notizen durchsuchen und Action Items extrahieren."
       },
       {
+        "title": "Kalender.digital",
+        "auth": "Zugangsschlüssel",
+        "description": "Experimentell: Termine im eigenen Kalender lesen, anlegen und ändern (API-Key je Kalender, nur Premium)."
+      },
+      {
         "title": "Miro",
         "auth": "Anmeldung beim Dienst",
         "description": "Whiteboards, Boards und Diagramme lesen und bearbeiten."
@@ -357,6 +370,11 @@
         "title": "Todoist",
         "auth": "Anmeldung beim Dienst",
         "description": "Aufgaben, Projekte und To-do-Listen verwalten."
+      },
+      {
+        "title": "Trello",
+        "auth": "Anmeldung beim Dienst",
+        "description": "Boards, Listen und Karten lesen und anlegen."
       }
     ],
     "Recht & Compliance": [

@@ -60,6 +60,8 @@ describe('routes.ts mount order', () => {
       { prefix: '/api/translation', mount: 'mountTranslationContractRouter(app)' },
       { prefix: '/api/voice', mount: 'mountSpeechContractRouter(app)' },
       { prefix: '/api/trash', mount: 'mountTrashContractRouter(app)' },
+      { prefix: '/api/video-render', mount: 'mountVideoRenderContractRouter(app)' },
+      { prefix: '/api/sharepic-mail', mount: 'mountSharepicMailContractRouter(app)' },
     ];
 
     for (const { prefix, mount } of cases) {
@@ -74,6 +76,15 @@ describe('routes.ts mount order', () => {
       expect(mountCall).toBeGreaterThan(-1);
       expect(guard, `${prefix} guard must precede ${mount}`).toBeLessThan(mountCall);
     }
+  });
+
+  it('gates the memory import preview with auth, consent and its limiter before the mount', () => {
+    const gate = firstIndexOf(
+      "app.use('/api/memory/import/preview', requireAuth, requireAiConsent, memoryImportPreviewLimiter)"
+    );
+    const mountCall = firstIndexOf('mountMemoryContractRouter(app)');
+    expect(gate).toBeGreaterThan(-1);
+    expect(gate).toBeLessThan(mountCall);
   });
 
   /**
@@ -114,11 +125,6 @@ describe('routes.ts mount order', () => {
         path: '/api/auth/user-templates/describe-image',
         auth: "app.use('/api/auth/user-templates', requireAuth",
         mount: 'mountUserTemplatesContractRouter(app)',
-      },
-      {
-        path: '/api/auth/notebook/:id/ask',
-        auth: "app.use('/api/auth/notebook', optionalAuth",
-        mount: 'mountNotebookContractRouter(app)',
       },
       {
         path: '/api/documents/upload-manual',
@@ -240,6 +246,11 @@ describe('routes.ts mount order', () => {
         auth: "app.use('/api/presentations', requireAuth",
         mount: 'mountPresentationsContractRouter(app)',
       },
+      {
+        path: '/api/sites/generate',
+        auth: "app.use('/api/sites', standardMutationLimiter, requireAuth)",
+        mount: 'mountSitesContractRouter(app)',
+      },
     ];
 
     for (const { path: aiPath, auth, mount } of cases) {
@@ -255,6 +266,50 @@ describe('routes.ts mount order', () => {
       expect(mountCall, `${mount} not found`).toBeGreaterThan(-1);
       expect(gate, `${aiPath} consent must follow its auth`).toBeGreaterThan(authCall);
       expect(gate, `${aiPath} consent must precede ${mount}`).toBeLessThan(mountCall);
+    }
+  });
+
+  /**
+   * Site generation sits inside the sites contract, so its limiter and consent gate go on the
+   * sub-path, after the /api/sites auth and sites-access gate and before the contract mount.
+   */
+  it('gates /api/sites/generate with consent and the AI limiter before the sites contract mounts', () => {
+    const auth = firstIndexOf("app.use('/api/sites', standardMutationLimiter, requireAuth)");
+    const gate = firstIndexOf(
+      "app.use('/api/sites/generate', requireSitesAccess, aiGenerationLimiter, requireAiConsent)"
+    );
+    const mountCall = firstIndexOf('mountSitesContractRouter(app)');
+
+    expect(auth).toBeGreaterThan(-1);
+    expect(
+      gate,
+      '/api/sites/generate needs aiGenerationLimiter and requireAiConsent'
+    ).toBeGreaterThan(-1);
+    expect(mountCall).toBeGreaterThan(-1);
+    expect(gate, 'the gate must follow the /api/sites auth').toBeGreaterThan(auth);
+    expect(gate, 'the gate must precede the sites contract mount').toBeLessThan(mountCall);
+  });
+
+  /**
+   * KI-Schnitt: creating a project and every correction round call a model,
+   * so both POSTs carry the generation limiter and the consent gate, after the
+   * prefix auth and before the contract mount.
+   */
+  it('gates the KI-Schnitt model calls before the contract mount', () => {
+    const auth = firstIndexOf("app.use('/api/video-ai', requireAuth");
+    const mountCall = firstIndexOf('mountVideoAiContractRouter(app)');
+    expect(auth).toBeGreaterThan(-1);
+    expect(mountCall).toBeGreaterThan(-1);
+
+    for (const aiPath of ['/api/video-ai/projects', '/api/video-ai/projects/:id/revise']) {
+      const gate = routesSource.search(
+        new RegExp(
+          `app\\.post\\(\\s*'${escapeRegExp(aiPath)}',\\s*aiGenerationLimiter,\\s*requireAiConsent`
+        )
+      );
+      expect(gate, `${aiPath} needs aiGenerationLimiter and requireAiConsent`).toBeGreaterThan(-1);
+      expect(gate, `${aiPath} gate must follow its auth`).toBeGreaterThan(auth);
+      expect(gate, `${aiPath} gate must precede the mount`).toBeLessThan(mountCall);
     }
   });
 

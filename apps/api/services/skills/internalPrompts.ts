@@ -34,6 +34,8 @@ import { env } from '../../config/env.js';
 import { toError } from '../../utils/errors/index.js';
 import { createLogger } from '../../utils/logger.js';
 
+import { CODE_RECIPE_BODIES } from './codeRecipes.js';
+
 const log = createLogger('internalPrompts');
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -60,7 +62,10 @@ const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---\r?\n/;
  */
 const BASE_REF = /\{\{base:([a-z0-9-]+)\}\}\n?/g;
 
-type Kind = 'skills' | 'agents' | 'rollen' | 'skills/_base';
+/** `{{recipe:<mention>}}` — see {@link resolveRecipeRefs}. */
+const RECIPE_REF = /\{\{recipe:([a-z0-9-]+)\}\}\n?/g;
+
+type Kind = 'skills' | 'agents' | 'rollen' | 'friends' | 'skills/_base';
 
 const caches = new Map<Kind, Map<string, string>>();
 
@@ -71,7 +76,10 @@ const caches = new Map<Kind, Map<string, string>>();
  */
 function warnOnRecipesWithoutBody(prompts: Map<string, string>): void {
   if (prompts.size === 0) return; // directory not rolled out — already warned
-  const missing = SKILLS.filter((s) => !prompts.has(s.mention)).map((s) => s.mention);
+  // A code recipe (`codeRecipes.ts`) has its body here, not in the intern repo.
+  const missing = SKILLS.filter(
+    (s) => !prompts.has(s.mention) && !(s.mention in CODE_RECIPE_BODIES)
+  ).map((s) => s.mention);
   if (missing.length > 0) {
     log.warn(
       `${missing.length} public recipe(s) have no internal body: ${missing.join(', ')} — ` +
@@ -131,6 +139,10 @@ function get(kind: Kind, id: string): string | null {
 export function getInternalSkillPrompt(mention: string): string | null {
   const body = get('skills', mention);
   if (!body) return null;
+  return resolveBaseRefs(mention, resolveRecipeRefs(mention, body)).trim();
+}
+
+function resolveBaseRefs(mention: string, body: string): string {
   return body.replace(BASE_REF, (_match, id: string) => {
     const base = get('skills/_base', id);
     if (base) return `${base}\n`;
@@ -138,6 +150,31 @@ export function getInternalSkillPrompt(mention: string): string | null {
     // about a block it cannot see. The recipe still works, minus the shared
     // craft rules — same degradation as a missing directory.
     log.error(`Recipe ${mention} references missing base block "${id}"`);
+    return '';
+  });
+}
+
+/**
+ * Bindet ein ganzes anderes Rezept ein (`{{recipe:<mention>}}`), samt dessen
+ * `{{base:…}}`-Blöcken. Eine Landesverbands-Variante ohne eigenen Korpus
+ * (`wahlpruefstein-berlin`, `presse-nrw`) ist so ihr LV-Kopf plus das
+ * allgemeine Rezept, ohne dessen Text zu kopieren. Nur eine Ebene tief: ein
+ * eingebundenes Rezept, das selbst ein Rezept einbindet, verliert diesen
+ * Marker (geloggt) — so kann keine Schleife entstehen.
+ */
+function resolveRecipeRefs(mention: string, body: string): string {
+  return body.replace(RECIPE_REF, (_match, id: string) => {
+    const included = id === mention ? null : get('skills', id);
+    if (included) {
+      return `${resolveBaseRefs(
+        id,
+        included.replace(RECIPE_REF, (_m, nested: string) => {
+          log.error(`Recipe ${id} (included by ${mention}) nests recipe "${nested}" — dropped`);
+          return '';
+        })
+      )}\n`;
+    }
+    log.error(`Recipe ${mention} references missing recipe "${id}"`);
     return '';
   });
 }
@@ -165,6 +202,16 @@ export function getInternalAgentPrompt(identifier: string): string | null {
  */
 export function getInternalRolePrompt(key: string): string | null {
   return get('rollen', key);
+}
+
+/**
+ * Ein Auftrag für Grünerator Friends außerhalb des Chats, etwa der proaktive
+ * Lauf (`friends/<friendId>-proaktiv.md`). Null heißt: nicht ausgerollt — der
+ * Aufrufer (`services/friends/proactiveRun.ts`) lässt den Lauf dann aus, statt
+ * mit einem leeren Auftrag zu schreiben.
+ */
+export function getInternalFriendPrompt(key: string): string | null {
+  return get('friends', key);
 }
 
 /** How many bodies are loaded. Boot diagnostics and the prompt endpoint use it. */

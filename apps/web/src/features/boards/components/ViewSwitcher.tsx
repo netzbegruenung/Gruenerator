@@ -96,6 +96,7 @@ export const ViewSwitcher = memo(function ViewSwitcher({
           <button
             className="flex items-center justify-center w-7 h-7 rounded-md bg-transparent text-grey-400 hover:text-foreground hover:bg-grey-100 dark:hover:bg-grey-800 border-none cursor-pointer transition-colors shrink-0"
             title="Ansicht hinzufügen"
+            aria-label="Ansicht hinzufügen"
           >
             <FiPlus size={14} />
           </button>

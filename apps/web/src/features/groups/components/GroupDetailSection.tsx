@@ -18,7 +18,7 @@ import {
   useGroupSharing,
 } from '../hooks/useGroups';
 
-import GroupInfoSection, { type GroupData } from './GroupInfoSection';
+import ProjectPage, { type GroupData } from './project/ProjectPage';
 
 interface GroupDetailSectionProps {
   groupId: string;
@@ -99,8 +99,13 @@ const GroupDetailSection = memo(
     const { addLink, updateLink, deleteLink, isAddingLink, isUpdatingLink } =
       useGroupLinks(groupId);
 
-    const { groupContent, isLoadingGroupContent, unshareContent, refetchGroupContent } =
-      useGroupSharing(groupId, { isActive: true });
+    const {
+      groupContent,
+      isLoadingGroupContent,
+      unshareContent,
+      setShareWrite,
+      refetchGroupContent,
+    } = useGroupSharing(groupId, { isActive: true });
 
     // Web keeps the raw bucket envelope in the query (`useGroupSharing`); the
     // feed and „Alle" read the flattened, pin-aware list derived from it.
@@ -254,7 +259,7 @@ const GroupDetailSection = memo(
               Kein Zugriff auf dieses Projekt
             </p>
             <p className="mt-xs text-sm text-grey-600 dark:text-grey-400">
-              {errorDetails?.message || 'Du bist nicht Mitglied dieser Gruppe.'}
+              {errorDetails?.message || 'Du bist nicht Mitglied dieses Projekts.'}
             </p>
             <button
               type="button"
@@ -268,7 +273,7 @@ const GroupDetailSection = memo(
       }
       return (
         <div className="rounded-md border border-red-200 bg-red-50 p-md text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-400">
-          Fehler beim Laden der Gruppendetails: {errorDetails?.message || 'Unbekannter Fehler'}
+          Fehler beim Laden der Projektdetails: {errorDetails?.message || 'Unbekannter Fehler'}
         </div>
       );
     }
@@ -284,7 +289,7 @@ const GroupDetailSection = memo(
         animate={{ opacity: 1 }}
         transition={{ duration: 0.3 }}
       >
-        <GroupInfoSection
+        <ProjectPage
           data={data}
           groupId={groupId}
           currentUserId={user?.id}
@@ -311,10 +316,29 @@ const GroupDetailSection = memo(
           feedItems={feedItems}
           isLoadingSharedContent={isLoadingGroupContent}
           onUnshareContent={(contentId, contentType) => {
-            if (window.confirm('Inhalt aus der Gruppe entfernen?')) {
-              unshareContent.mutate({ contentId, contentType });
-            }
+            if (!window.confirm('Aus dem Projekt entfernen?')) return;
+            unshareContent.mutate(
+              { contentId, contentType },
+              {
+                onSuccess: () => onSuccessMessage('Aus dem Projekt entfernt.'),
+                onError: (error) => onErrorMessage(error.message),
+              }
+            );
           }}
+          onSetShareWrite={(contentId, write) =>
+            setShareWrite.mutate(
+              { contentId, write },
+              {
+                onSuccess: () =>
+                  onSuccessMessage(
+                    write
+                      ? 'Mitglieder können jetzt bearbeiten.'
+                      : 'Mitglieder können jetzt nur lesen.'
+                  ),
+                onError: (error) => onErrorMessage(error.message),
+              }
+            )
+          }
           refetchSharedContent={refetchGroupContent}
           onUploadAvatar={(file) => uploadAvatar(file)}
           onDeleteAvatar={() => deleteAvatar()}

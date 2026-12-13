@@ -53,12 +53,17 @@ const TOOL_THEME: Record<string, ToolThemePair> = {
     dark: { tile: '#1C211D', icon: '#9CA99F', title: '#C0CCC3', desc: '#8A968C' },
   },
   projekte: {
-    light: { tile: '#DCE6F2', icon: '#2E4E7A', title: '#1E3A5E', desc: '#4F6784' },
-    dark: { tile: '#14202E', icon: '#7CA2CB', title: '#A2C0E4', desc: '#6E88AB' },
+    light: { tile: '#D6EBE8', icon: '#12504A', title: '#12504A', desc: '#34706A' },
+    dark: { tile: '#112423', icon: '#9AD6CF', title: '#9AD6CF', desc: '#74B0A9' },
   },
   scanner: {
     light: { tile: '#E6F0D6', icon: '#3E5A1E', title: '#31471A', desc: '#5B703E' },
     dark: { tile: '#202B14', icon: '#A6C57C', title: '#C4DAA2', desc: '#8DA66E' },
+  },
+  // The Studio's brand green, as on web (`canvas`, Studio design 11/2026).
+  studio: {
+    light: { tile: '#E1EFE5', icon: '#24412B', title: '#24412B', desc: '#335A3C' },
+    dark: { tile: '#14271D', icon: '#8FC9A9', title: '#B5DEC6', desc: '#7CA890' },
   },
   vorlagen: {
     light: { tile: '#DDEEEC', icon: '#1E4F49', title: '#193F3A', desc: '#456B66' },
@@ -79,6 +84,16 @@ const TOOL_THEME: Record<string, ToolThemePair> = {
     dark: { tile: '#2C121A', icon: '#EE6090', title: '#F2A6C0', desc: '#BA7892' },
   },
   reel: {
+    light: { tile: '#F5DEE6', icon: '#8A3E5C', title: '#6E2E48', desc: '#85576A' },
+    dark: { tile: '#2B1620', icon: '#CB8AA6', title: '#E4B0C6', desc: '#AB7E94' },
+  },
+  // Speeches are reels too: the same hue.
+  parteitage: {
+    light: { tile: '#F5DEE6', icon: '#8A3E5C', title: '#6E2E48', desc: '#85576A' },
+    dark: { tile: '#2B1620', icon: '#CB8AA6', title: '#E4B0C6', desc: '#AB7E94' },
+  },
+  // Same hue as reel, as on web (`studio-videoeditor`).
+  videoeditor: {
     light: { tile: '#F5DEE6', icon: '#8A3E5C', title: '#6E2E48', desc: '#85576A' },
     dark: { tile: '#2B1620', icon: '#CB8AA6', title: '#E4B0C6', desc: '#AB7E94' },
   },

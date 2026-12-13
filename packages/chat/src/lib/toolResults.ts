@@ -291,6 +291,13 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     iconKey: 'book',
     accent: 'personal',
   },
+  antragsgruen_seite_lesen: {
+    label: 'Anträge der eigenen Seite',
+    activeLabel: 'Lese die Anträge deiner Seite …',
+    iconKey: 'book',
+    accent: 'personal',
+    queryKeys: ['antrag'],
+  },
   antragsgruen_antrag_stellen: {
     label: 'Antrag bei Antragsgrün',
     activeLabel: 'Bereite den Antrag vor …',
@@ -314,12 +321,89 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
       return n == null ? null : `über ${n} ${n === 1 ? 'Dokument' : 'Dokumente'}`;
     },
   },
+  sites_werkzeuge_laden: {
+    label: 'Sites-Werkzeuge',
+    activeLabel: 'Öffne die Sites-Werkzeuge',
+    iconKey: 'book',
+    accent: 'retrieval',
+    summarize: () => 'Sites-Werkzeuge freigeschaltet',
+  },
+  sites_lesen: {
+    label: 'Website lesen',
+    activeLabel: 'Lese die Website …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  site_anlegen: {
+    label: 'Website anlegen',
+    activeLabel: 'Baue die Website …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  site_bearbeiten: {
+    label: 'Website ändern',
+    activeLabel: 'Ändere die Website …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  site_neu_aufbauen: {
+    label: 'Website neu aufbauen',
+    activeLabel: 'Baue die Startseite neu …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  site_veroeffentlichen: {
+    label: 'Website veröffentlichen',
+    activeLabel: 'Veröffentliche die Website …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  nuudel_werkzeuge_laden: {
+    label: 'nuudel-Werkzeuge',
+    activeLabel: 'Öffne die nuudel-Werkzeuge',
+    iconKey: 'book',
+    accent: 'retrieval',
+    summarize: () => 'nuudel-Werkzeuge freigeschaltet',
+  },
+  nuudel_umfrage_anlegen: {
+    label: 'nuudel-Umfrage',
+    activeLabel: 'Lege die Umfrage bei nuudel an …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  nuudel_umfrage_lesen: {
+    label: 'nuudel-Ergebnis',
+    activeLabel: 'Lese das Ergebnis bei nuudel …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  nuudel_umfrage_bearbeiten: {
+    label: 'nuudel-Umfrage ändern',
+    activeLabel: 'Ändere die Umfrage bei nuudel …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  nuudel_umfrage_loeschen: {
+    label: 'nuudel-Umfrage löschen',
+    activeLabel: 'Lösche die Umfrage bei nuudel …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
   antragsgruen_werkzeuge_laden: {
     label: 'Antragsgrün-Werkzeuge',
     activeLabel: 'Öffne die Antragsgrün-Werkzeuge',
     iconKey: 'book',
     accent: 'retrieval',
     summarize: () => 'Antragsgrün-Werkzeuge freigeschaltet',
+  },
+  // mcpToolSearch.ts: schaltet zurückgestellte Werkzeuge eines grossen
+  // Konnektors frei — nur Statuszeile, keine Karte.
+  mcp_werkzeuge_suchen: {
+    label: 'Werkzeugsuche',
+    activeLabel: 'Suche passende Werkzeuge',
+    iconKey: 'search',
+    accent: 'external',
+    summarize: () => 'Weitere Werkzeuge freigeschaltet',
   },
   // toolScope.ts: Lader der Parlamentsgruppe — nur Statuszeile, keine Karte.
   parlament_werkzeuge_laden: {
@@ -356,6 +440,20 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     iconKey: 'chart',
     accent: 'retrieval',
     queryKeys: ['topic', 'bundesland'],
+  },
+  briefing_lesen: {
+    label: 'Briefing gelesen',
+    activeLabel: 'Lese das Briefing',
+    iconKey: 'globe',
+    accent: 'retrieval',
+    queryKeys: ['suche', 'thema', 'land', 'landesverband'],
+  },
+  social_posts_lesen: {
+    label: 'Posts gelesen',
+    activeLabel: 'Lese die Posts der Grünen',
+    iconKey: 'globe',
+    accent: 'retrieval',
+    queryKeys: ['konto', 'landesverband', 'plattform', 'von', 'bis'],
   },
   abgeordnetenwatch: {
     label: 'Abgeordnetenwatch',
@@ -437,17 +535,13 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     activeLabel: 'Merke mir',
     iconKey: 'message-circle',
     accent: 'personal',
-    queryKeys: ['text'],
-    // Reload path: the live turn already got this line from wrapTools.ts.
+    // No saved text in the step row: memory is never shown in the chat, the
+    // entries live in Einstellungen → Erinnerungen. Same wording as wrapTools.ts.
     summarize: (_args, result) => {
-      const text = getString(result, 'text');
-      if (!text) return getString(result, 'error');
-      if (getBoolean(result, 'gespeichert')) {
-        return `${getString(result, 'hinweis') != null ? 'Bereits gemerkt' : 'Gemerkt'}: ${text}`;
-      }
-      if (getBoolean(result, 'aktualisiert')) return `Aktualisiert: ${text}`;
-      if (getBoolean(result, 'vergessen')) return `Vergessen: ${text}`;
-      return null;
+      if (getBoolean(result, 'gespeichert')) return 'Gemerkt';
+      if (getBoolean(result, 'aktualisiert')) return 'Aktualisiert';
+      if (getBoolean(result, 'vergessen')) return 'Vergessen';
+      return getString(result, 'error');
     },
   },
   recall_memory: {
@@ -536,6 +630,12 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     label: 'Wolke',
     activeLabel: 'Sehe in der Wolke nach',
     iconKey: 'cloud',
+    accent: 'personal',
+  },
+  atlassian: {
+    label: 'Jira & Confluence',
+    activeLabel: 'Sehe in Jira/Confluence nach',
+    iconKey: 'file',
     accent: 'personal',
   },
   text_uebersetzen: {

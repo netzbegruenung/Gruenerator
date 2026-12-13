@@ -1,15 +1,23 @@
-import { Button } from '@gruenerator/ui';
-import { motion } from 'motion/react';
-import React, { useState, useEffect, useCallback } from 'react';
 import {
-  FaPlus,
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@gruenerator/ui';
+import { motion } from 'motion/react';
+import { useState, useEffect, useCallback } from 'react';
+import {
+  FaChevronDown,
   FaEdit,
+  FaEllipsisH,
+  FaFileAlt,
+  FaPlus,
   FaShareAlt,
-  FaInstagram,
   FaTimes,
   FaDownload,
-  FaFileAlt,
 } from 'react-icons/fa';
+import { PiFilmSlate, PiSubtitles } from 'react-icons/pi';
 
 import CopyButton from '../../../components/common/CopyButton';
 import JobErrorNotice from '../../../components/common/JobErrorNotice';
@@ -17,11 +25,17 @@ import { Markdown } from '../../../components/common/Markdown';
 import { ShareMediaModal } from '../../../components/common/ShareMediaModal';
 import Spinner from '../../../components/common/Spinner';
 import apiClient from '../../../components/utils/apiClient';
+import { useCaptionsUrl } from '../../../hooks/useCaptionsUrl';
 import { useSubtitlerExportStore } from '../../../stores/subtitlerExportStore';
+import { type VttSegment } from '../../../utils/webVtt';
+
+import type React from 'react';
 
 interface VideoSuccessScreenProps {
   onReset: () => void;
   onEditAgain: () => void;
+  /** Opens the saved project in the video editor; absent without a saved project. */
+  onOpenInEditor?: () => void;
   isLoading: boolean;
   socialText?: string;
   uploadId?: string;
@@ -30,6 +44,8 @@ interface VideoSuccessScreenProps {
   onGenerateSocialText: () => void;
   isGeneratingSocialText: boolean;
   videoUrl?: string;
+  /** The transcript the video was subtitled with, for the preview's caption track. */
+  captions?: VttSegment[];
 }
 
 const AnimatedCheckmark = () => {
@@ -83,6 +99,7 @@ const AnimatedCheckmark = () => {
 const VideoSuccessScreen: React.FC<VideoSuccessScreenProps> = ({
   onReset,
   onEditAgain,
+  onOpenInEditor,
   isLoading,
   socialText,
   uploadId,
@@ -91,7 +108,9 @@ const VideoSuccessScreen: React.FC<VideoSuccessScreenProps> = ({
   onGenerateSocialText,
   isGeneratingSocialText,
   videoUrl,
+  captions,
 }) => {
+  const captionsUrl = useCaptionsUrl(captions);
   const [showSpinner, setShowSpinner] = useState(isLoading);
   const [showShareModal, setShowShareModal] = useState(false);
   const [canNativeShare, setCanNativeShare] = useState(false);
@@ -163,7 +182,7 @@ const VideoSuccessScreen: React.FC<VideoSuccessScreenProps> = ({
     document.body.removeChild(link);
   };
 
-  const handleShareToInstagram = useCallback(async () => {
+  const handleNativeShare = useCallback(async () => {
     if (!videoUrl) return;
     setIsSharing(true);
     try {
@@ -186,6 +205,15 @@ const VideoSuccessScreen: React.FC<VideoSuccessScreenProps> = ({
       setIsSharing(false);
     }
   }, [videoUrl, socialText]);
+
+  const shareProjectId = exportStore.projectId || projectId;
+  // One „Teilen“: the phone's share sheet with the file where it can take one
+  // (that was the Instagram button), the link dialog otherwise.
+  const canShare = (canNativeShare && !!videoUrl) || !!shareProjectId;
+  const handleShare = () => {
+    if (canNativeShare && videoUrl) void handleNativeShare();
+    else setShowShareModal(true);
+  };
 
   return (
     <div className="flex justify-center">
@@ -228,11 +256,16 @@ const VideoSuccessScreen: React.FC<VideoSuccessScreenProps> = ({
             >
               {videoUrl && (
                 <div className="flex shrink-0 justify-center overflow-hidden rounded-lg">
+                  {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Spur nur, wenn ein Transkript vorliegt (kein leerer Platzhalter), sonst Hinweis, siehe #6269 */}
                   <video
                     className="block aspect-[9/16] max-h-[60vh] rounded-lg object-contain max-md:max-h-[40vh]"
                     controls
                     src={videoUrl}
-                  />
+                  >
+                    {captionsUrl && (
+                      <track kind="captions" srcLang="de" label="Deutsch" src={captionsUrl} />
+                    )}
+                  </video>
                 </div>
               )}
               <div
@@ -255,63 +288,110 @@ const VideoSuccessScreen: React.FC<VideoSuccessScreenProps> = ({
                   Dein Video wurde erfolgreich mit Untertiteln versehen.
                 </p>
 
-                <div className="flex flex-wrap gap-md max-lg:justify-center">
-                  {videoUrl && (
-                    <Button
-                      variant="brand"
-                      size="brand-icon"
-                      onClick={handleDownload}
-                      title="Herunterladen"
-                    >
-                      <FaDownload />
-                    </Button>
-                  )}
-                  <Button
-                    variant="brand-outline"
-                    size="brand-icon"
-                    onClick={onEditAgain}
-                    title="Bearbeiten"
-                  >
-                    <FaEdit />
-                  </Button>
-                  {(exportStore.projectId || projectId) && (
-                    <Button
-                      variant="brand-outline"
-                      size="brand-icon"
-                      onClick={() => setShowShareModal(true)}
-                      title="Video Teilen"
-                    >
-                      <FaShareAlt />
-                    </Button>
-                  )}
-                  {videoUrl && canNativeShare && (
-                    <Button
-                      variant="brand-outline"
-                      size="brand-icon"
-                      onClick={handleShareToInstagram}
-                      disabled={isSharing}
-                      title="Auf Instagram posten"
-                    >
-                      {isSharing ? <Spinner size="small" /> : <FaInstagram />}
-                    </Button>
-                  )}
-                  <Button
-                    variant="brand-outline"
-                    size="brand-icon"
-                    onClick={onGenerateSocialText}
-                    disabled={isGeneratingSocialText || !!socialText}
-                    title="Beitragstext erstellen"
-                  >
-                    {isGeneratingSocialText ? <Spinner size="small" /> : <FaFileAlt />}
-                  </Button>
-                  <Button
-                    variant="brand-ghost"
-                    size="brand-icon"
-                    onClick={onReset}
-                    title="Neues Video"
-                  >
-                    <FaPlus />
-                  </Button>
+                <div className="flex flex-col gap-sm max-lg:w-full max-lg:max-w-sm max-lg:items-stretch">
+                  <div className="flex gap-sm">
+                    {videoUrl && (
+                      <Button
+                        variant="brand"
+                        size="brand-md"
+                        className="max-lg:flex-1 max-lg:px-4"
+                        onClick={handleDownload}
+                      >
+                        <FaDownload />
+                        Herunterladen
+                      </Button>
+                    )}
+                    {canShare && (
+                      <Button
+                        variant="brand-outline"
+                        size="brand-md"
+                        className="max-lg:flex-1 max-lg:px-4"
+                        onClick={handleShare}
+                        disabled={isSharing}
+                      >
+                        {isSharing ? <Spinner size="small" /> : <FaShareAlt />}
+                        Teilen
+                      </Button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-sm">
+                    {onOpenInEditor ? (
+                      // Two editors, so „Bearbeiten“ asks which one: the simple
+                      // subtitle editor and the video editor looked alike as icons.
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="brand-outline" size="brand" className="max-lg:flex-1">
+                            <FaEdit />
+                            Bearbeiten
+                            <FaChevronDown className="size-3" aria-hidden />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-72">
+                          <DropdownMenuItem
+                            onSelect={onEditAgain}
+                            className="items-start gap-sm py-2"
+                          >
+                            <PiSubtitles className="mt-0.5 size-5 text-primary-500" aria-hidden />
+                            <span className="flex flex-col">
+                              <span className="font-medium">Untertitel anpassen</span>
+                              <span className="text-xs text-foreground-muted">
+                                Text und Zeiten korrigieren
+                              </span>
+                            </span>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onSelect={onOpenInEditor}
+                            className="items-start gap-sm py-2"
+                          >
+                            <PiFilmSlate className="mt-0.5 size-5 text-primary-500" aria-hidden />
+                            <span className="flex flex-col">
+                              <span className="font-medium">Im Video Editor schneiden</span>
+                              <span className="text-xs text-foreground-muted">
+                                Kürzen, Clips, Musik. Untertitel wandern mit
+                              </span>
+                            </span>
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : (
+                      <Button
+                        variant="brand-outline"
+                        size="brand"
+                        className="max-lg:flex-1"
+                        onClick={onEditAgain}
+                      >
+                        <FaEdit />
+                        Bearbeiten
+                      </Button>
+                    )}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="brand-ghost"
+                          size="brand-icon"
+                          aria-label="Mehr"
+                          title="Mehr"
+                        >
+                          {isGeneratingSocialText ? <Spinner size="small" /> : <FaEllipsisH />}
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start">
+                        <DropdownMenuItem
+                          onSelect={onGenerateSocialText}
+                          disabled={isGeneratingSocialText || !!socialText}
+                        >
+                          <FaFileAlt aria-hidden />
+                          {isGeneratingSocialText
+                            ? 'Beitragstext wird erstellt …'
+                            : 'Beitragstext erstellen'}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={onReset}>
+                          <FaPlus aria-hidden />
+                          Neues Video
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                 </div>
               </div>
             </div>

@@ -22,8 +22,19 @@ describe('useParteitagFilters', () => {
       seatType: 'frauenplatz',
       topic: 'Klima',
       day: '2026-01-10',
-      outcome: 'gewaehlt',
       kreis: '05911',
+    });
+  });
+  it('ignores the retired ergebnis param', () => {
+    const { result } = renderHook(() => useParteitagFilters(), {
+      wrapper: wrap('/?ergebnis=unterlegen&bereich=kreis'),
+    });
+    expect(result.current[0]).toEqual({
+      area: 'kreis',
+      seatType: null,
+      topic: null,
+      day: null,
+      kreis: null,
     });
   });
   it('unknown url values are ignored', () => {
@@ -35,7 +46,6 @@ describe('useParteitagFilters', () => {
       seatType: null,
       topic: null,
       day: null,
-      outcome: null,
       kreis: null,
     });
   });

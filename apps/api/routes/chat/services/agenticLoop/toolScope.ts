@@ -169,7 +169,13 @@ interface DeferrableGroup {
    * `parlament_lesen`): sie werden erst gebraucht, wenn der Einstieg gelaufen ist.
    */
   readonly opensOn?: readonly string[];
-  readonly loaderDescription: string;
+  /**
+   * Was der Lader verspricht. Als Funktion bekommt sie die MONTIERTEN Werkzeuge
+   * der Gruppe: ein Lader, der ein fehlendes Werkzeug ankündigt, lädt das Modell
+   * ein, dessen Wirkung zu behaupten (#5804 — „Seite angelegt" ohne
+   * `antragsgruen_seite_anlegen`).
+   */
+  readonly loaderDescription: string | ((present: readonly string[]) => string);
 }
 
 /**
@@ -246,10 +252,68 @@ export const DEFERRABLE_GROUPS = [
       'antragsgruen_seite_anlegen',
       'antragsgruen_antrag_stellen',
       'antragsgruen_tagesordnung',
+      'antragsgruen_seite_lesen',
     ],
     hint: /antragsgr[üu]n|parteitag|landesdelegiertenkonferenz|\bldk\b|landesparteirat|\blpr\b|[äa]nderungsantr[äa]g|antragskommission|verfahrensvorschlag/i,
+    // Die Seiten-Werkzeuge montiert der Katalog nur mit Zugangsdaten des
+    // Grünerator-Kontos (`siteCreationConfigured`), alle vier zusammen.
+    loaderDescription: (present: readonly string[]) => {
+      const nrw = present.includes('antragsgruen');
+      const site = present.includes('antragsgruen_seite_anlegen');
+      return [
+        'Schaltet die Antragsgrün-Werkzeuge frei.',
+        nrw
+          ? ' Parteitage der GRÜNEN NRW: antragsgruen (finden), antragsgruen_lesen, antragsgruen_auswerten (exakte Zahlen).'
+          : '',
+        site
+          ? ' Eigene Seite auf antragsgruen.de: antragsgruen_seite_anlegen, antragsgruen_antrag_stellen, antragsgruen_tagesordnung (lesen/setzen), antragsgruen_seite_lesen (Anträge mit Zeilennummern, für Änderungsanträge).'
+          : '',
+        '\n\nNUTZE WENN es um ',
+        nrw
+          ? 'Parteitage der GRÜNEN NRW geht: LDK, Landesparteirat, Anträge, Änderungsanträge, Beschlüsse, Verfahrensvorschläge der Antragskommission'
+          : '',
+        nrw && site ? ' — oder um ' : '',
+        site ? 'eine eigene Antragsgrün-Seite für eine Versammlung' : '',
+        nrw && !site
+          ? '. Eine eigene Antragsgrün-Seite anlegen kann der Grünerator hier nicht.'
+          : '.',
+      ].join('');
+    },
+  },
+  {
+    // nuudel-Umfragen (Terminfindung, Auswahl): für die meisten Turns ohne Belang.
+    id: 'nuudel',
+    loaderTool: 'nuudel_werkzeuge_laden',
+    tools: [
+      'nuudel_umfrage_anlegen',
+      'nuudel_umfrage_lesen',
+      'nuudel_umfrage_bearbeiten',
+      'nuudel_umfrage_loeschen',
+    ],
+    // Kein bloßes „Umfrage": das meint meist Wahlumfragen (Werkzeug `umfragen`).
+    // Nur Wörter, die eine selbst gestellte Abstimmung meinen; alles andere
+    // entscheidet das Modell über den Lader.
+    hint: /nuudel|doodle|dudle|termin(?:umfrage|abstimmung|findung|suche|vorschl[äa]ge)|termin\s+(?:finden|abstimmen)|datumsumfrage|abstimmungslink|umfragelink/i,
     loaderDescription:
-      'Schaltet die Antragsgrün-Werkzeuge der GRÜNEN NRW frei: antragsgruen (Anträge, Änderungsanträge, Beschlüsse der Parteitage finden), antragsgruen_lesen und antragsgruen_auswerten (exakte Zahlen) sowie antragsgruen_seite_anlegen (eine eigene Antragsgrün-Seite auf antragsgruen.de anlegen), antragsgruen_antrag_stellen (einen Antrag auf dieser eigenen Seite einreichen) und antragsgruen_tagesordnung (ihre Tagesordnung lesen oder setzen).\n\nNUTZE WENN es um Parteitage der GRÜNEN NRW geht: LDK, Landesparteirat, Anträge, Änderungsanträge, Beschlüsse, Verfahrensvorschläge der Antragskommission — oder wenn jemand eine eigene Antragsgrün-Seite für eine Versammlung haben will.',
+      "Schaltet die nuudel-Werkzeuge frei: nuudel_umfrage_anlegen (Terminfindung oder Auswahl auf nuudel.digitalcourage.de anlegen), nuudel_umfrage_lesen (Ergebnis einer eigenen Umfrage: wer kann wann), nuudel_umfrage_bearbeiten (Titel, Beschreibung, Ablauf, Termine einer eigenen Umfrage ändern), nuudel_umfrage_loeschen (eigene Umfrage endgültig löschen).\n\nNUTZE WENN die Person für eine Gruppe eine Terminabstimmung (wie Doodle) oder eine eigene Abstimmung erstellen, auswerten, ändern oder löschen will. NICHT für Wahl- oder Meinungsumfragen (dafür 'umfragen').",
+  },
+  {
+    // Sites (Websites unter grsites.de): nur mit Freischaltung montiert (`sitesEntitled`), und
+    // auch dann für die meisten Turns ohne Belang.
+    id: 'sites',
+    loaderTool: 'sites_werkzeuge_laden',
+    tools: [
+      'sites_lesen',
+      'site_anlegen',
+      'site_bearbeiten',
+      'site_neu_aufbauen',
+      'site_veroeffentlichen',
+    ],
+    // Nur das Produktwort und die eigene Website; ein „Webseite" in einer Recherche meint fast
+    // immer eine fremde Seite (scrape_url, website_erkunden).
+    hint: /\bsites?\b|grsites|(?:meine|eigene|unsere)[nrs]?\s+website|kandidat\w*[- ]?(?:website|seite)|website\s+(?:bauen|erstellen|anlegen|veröffentlichen)/i,
+    loaderDescription:
+      'Schaltet die Sites-Werkzeuge frei: sites_lesen (eigene Websites auflisten oder eine Website als Gliederung mit Block-Ids lesen), site_anlegen (neue Website aus einer Beschreibung bauen), site_bearbeiten (Texte, Bilder, Blöcke, Farben, Unterseiten einer Website ändern), site_neu_aufbauen (Startseite einer bestehenden Website aus einer Beschreibung neu bauen), site_veroeffentlichen (Website veröffentlichen oder offline nehmen).\n\nNUTZE WENN die Person eine eigene Website für sich als Kandidat*in oder für ein Projekt bauen, ändern oder veröffentlichen will. NICHT zum Lesen fremder Webseiten (dafür scrape_url).',
   },
 ] as const satisfies readonly DeferrableGroup[];
 
@@ -374,8 +438,9 @@ export function createToolScope(params: {
       for (const group of DEFERRABLE_GROUPS) {
         const open = closed.get(group.id);
         if (!open) continue;
+        const describe = (group as DeferrableGroup).loaderDescription;
         tools[group.loaderTool] = tool({
-          description: group.loaderDescription,
+          description: typeof describe === 'function' ? describe(open.tools) : describe,
           inputSchema: z.object({}),
           execute: async () => {
             closed.delete(group.id);

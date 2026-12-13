@@ -79,9 +79,45 @@ const ALLOWLIST: readonly AllowEntry[] = [
   ['services/hocuspocus/src/auth.ts', 'collaborative_documents', HOCUSPOCUS],
   ['services/hocuspocus/src/persistence.ts', 'collaborative_documents', HOCUSPOCUS],
   [
+    'services/hocuspocus/src/siteRooms.ts',
+    'user_sites',
+    'bare-room guard: a trashed site keeps its Yjs rows closed to the no-row fallback',
+    'SELECT 1 FROM user_sites WHERE id = $1 LIMIT 1',
+  ],
+  [
+    'apps/api/services/sites/userSiteTrash.ts',
+    'user_sites',
+    'account deletion: a trashed site of the leaver is handed over or purged like a live one',
+    'INNER JOIN user_sites us ON us.id = sm.site_id',
+  ],
+  [
+    'apps/api/services/sites/userSiteTrash.ts',
+    'user_sites',
+    'account deletion: a trashed site the leaver created is handed over or purged too',
+    'SELECT id FROM user_sites WHERE user_id = $1 AND group_id IS NULL',
+  ],
+  [
+    'apps/api/services/sites/userSiteTrash.ts',
+    'user_sites',
+    "account deletion: locks the leaver's sites, trashed ones included, before handing them over",
+    'SELECT id FROM user_sites WHERE id IN (',
+  ],
+  [
+    'apps/api/services/groups/groupTrash.ts',
+    'user_sites',
+    'project purge: every site of the project goes with it (FK cascade), trashed ones included, so their Yjs rows and shares go too',
+    'SELECT id FROM user_sites WHERE group_id = $1',
+  ],
+  [
     'apps/api/services/docs/CollaborativeDocumentService.ts',
     'chat_threads',
     'purge: a purged document takes its chat thread along, trashed or not',
+  ],
+  [
+    'apps/api/services/sites/userSiteTrash.ts',
+    'chat_threads',
+    'purge: a purged Website takes the sidebar chats of every person along, trashed or not',
+    'WHERE site_id = ANY',
   ],
   [
     'apps/api/services/docs/CollaborativeDocumentService.ts',
@@ -169,6 +205,18 @@ const ALLOWLIST: readonly AllowEntry[] = [
   ],
   [
     'apps/api/services/contentReports/moderationTargets.ts',
+    'user_sites',
+    'moderation: a site the owner trashed is still removed or restored by the admin',
+    'where(eq(userSites.id, id))',
+  ],
+  [
+    'apps/api/services/contentReports/moderationTargets.ts',
+    'user_sites',
+    'moderation: the report queue shows a site the owner trashed, with its deletedAt',
+    'where(inArray(userSites.id, ids))',
+  ],
+  [
+    'apps/api/services/contentReports/moderationTargets.ts',
     'user_text_forms',
     'moderation: a recipe the owner trashed is still removed or restored by the admin',
     'where(eq(userTextForms.id, id))',
@@ -213,6 +261,7 @@ const ALLOWLIST: readonly AllowEntry[] = [
   ['apps/api/services/usage/userActivityStats.ts', 'shared_media', PERMANENT_CREATED_COUNT],
   ['apps/api/services/usage/userActivityStats.ts', 'subtitler_projects', PERMANENT_CREATED_COUNT],
   ['apps/api/services/usage/adminContentStats.ts', 'chat_threads', PERMANENT_CREATED_COUNT],
+  ['apps/api/services/wrapped/yearActivity.ts', 'chat_threads', PERMANENT_CREATED_COUNT],
   [
     'apps/api/services/usage/adminContentStats.ts',
     'collaborative_documents',
@@ -253,12 +302,6 @@ const ALLOWLIST: readonly AllowEntry[] = [
     `${NOT_SQL} (a test fixture matching SQL text)`,
   ],
   ['apps/api/services/migrations/backfillGroupSlugSuffixes.ts', 'groups', PERMANENT_BACKFILL],
-  [
-    'apps/api/routes/docs/docsContractRouter.ts',
-    'groups',
-    `${NOT_SQL} (an error message)`,
-    'unshare from groups',
-  ],
   ['apps/api/services/cleanup/uploadsCleanupService.ts', 'shared_media', PERMANENT_CLEANUP],
   ['apps/api/services/cleanup/uploadsCleanupService.ts', 'subtitler_projects', PERMANENT_CLEANUP],
   [

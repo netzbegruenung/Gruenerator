@@ -11,7 +11,7 @@ import { grueneratorPrint } from '../../composer/printService';
 import { axe } from '../../test-utils';
 import { VorlagenSection, type VorlagenSectionHandle } from '../sections/VorlagenSection';
 
-import type { CanvasVorlagenService } from '../../grueneratorHostServices';
+import type { CanvasVorlagenService, EigeneVorlage } from '../../grueneratorHostServices';
 import type { HeterogeneousPage } from '@ggraphic/editor/config';
 import type { CanvasVorlage, PrintVorlage, SharepicSeite } from '@gruenerator/contracts';
 
@@ -336,9 +336,7 @@ describe('VorlagenSection on a sharepic', () => {
       service: { composeSeite: vi.fn(async () => Promise.reject(new Error('x'))) },
     });
     await user.click(await seitenTile('Zwei Absätze'));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Die Seite ließ sich nicht einfügen.'
-    );
+    expect(await screen.findByText(/^Die Seite ließ sich nicht einfügen\./)).toBeInTheDocument();
     expect(deck.replaceDeck).not.toHaveBeenCalled();
   });
 
@@ -423,12 +421,15 @@ describe('VorlagenSection canvas Vorlagen', () => {
   });
 
   it('applies a copy of the stored pages', async () => {
+    const recordUse = vi.fn();
     const { deck, user } = setup(EMPTY, {
       formatId: 'profile-square',
-      service: { listCanvas: listCanvas() },
+      service: { listCanvas: listCanvas(), recordUse },
     });
     await user.click(await card('Danke-Sticker'));
     await waitFor(() => expect(deck.replaceDeck).toHaveBeenCalledTimes(1));
+    // One anonymous use, under the Vorlage's catalogue id.
+    expect(recordUse).toHaveBeenCalledExactlyOnceWith('canvas', CANVAS_CATALOGUE[0]!.id);
     const [ops] = deck.replaceDeck.mock.calls[0] as unknown as [
       { inserts: { configId: string; state: unknown }[]; removes: string[] },
     ];
@@ -503,9 +504,15 @@ describe('VorlagenSection on a print design', () => {
     });
 
     it('brings the whole Vorlage to an empty design and shows the picked side', async () => {
-      const { deck, onShowPage, user } = setup(EMPTY, { formatId: 'print-visitenkarte-quer' });
+      const recordUse = vi.fn();
+      const { deck, onShowPage, user } = setup(EMPTY, {
+        formatId: 'print-visitenkarte-quer',
+        service: { recordUse },
+      });
       await user.click(await side(2));
       await waitFor(() => expect(deck.replaceDeck).toHaveBeenCalledTimes(1));
+      // A side counts as its Vorlage, without the `#2` of the tile.
+      expect(recordUse).toHaveBeenCalledExactlyOnceWith('print', 'de-visitenkarte-quer');
       const ops = opsOf(deck);
       expect(ops.updates).toHaveLength(1);
       expect(ops.inserts).toHaveLength(1);
@@ -843,5 +850,116 @@ describe('VorlagenSection on a slide deck', () => {
       await waitFor(() => expect(document.querySelectorAll('details')).toHaveLength(2));
       expect(await axe(container)).toHaveNoViolations();
     });
+  });
+});
+
+describe('VorlagenSection „Meine"', () => {
+  const OWN_PAGE = { configId: 'freeform', state: { title: 'Mein Design' } };
+  const eigene = (over: Partial<EigeneVorlage>): EigeneVorlage => ({
+    id: 'x',
+    kind: 'design',
+    titel: 'Design',
+    format: 'post-portrait',
+    thumb: null,
+    updatedAt: '2026-11-28T10:00:00Z',
+    compose: vi.fn(async () => [OWN_PAGE]),
+    ...over,
+  });
+  const MINE = [
+    eigene({ id: 'v1', kind: 'vorlage', titel: 'OV-Termin', thumb: '/t/v1.png' }),
+    eigene({ id: 'd1', titel: 'Radweg jetzt' }),
+    eigene({ id: 'd2', titel: 'Story', format: 'story' }),
+  ];
+  const listMine = () => vi.fn(async () => MINE);
+  const meine = () => screen.getByRole('button', { name: 'Meine' });
+  const design = (titel: string) =>
+    screen.findByRole('button', { name: `Design „${titel}“ übernehmen` });
+
+  it('has no source tabs where the host offers no own designs', async () => {
+    setup(EMPTY);
+    await seitenTile('Zwei Absätze');
+    expect(screen.queryByRole('button', { name: 'Meine' })).toBeNull();
+  });
+
+  it('opens on the Grünerator catalogue and loads the own designs only when asked', async () => {
+    const service = { listMine: listMine() };
+    const { user } = setup(EMPTY, { service });
+    await seitenTile('Zwei Absätze');
+    expect(screen.getByRole('button', { name: 'Grünerator-Vorlagen' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(service.listMine).not.toHaveBeenCalled();
+
+    await user.click(meine());
+    await design('Radweg jetzt');
+    expect(service.listMine).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: /^Seite / })).toBeNull();
+  });
+
+  it('groups saved Vorlagen and recent designs, in the document’s format only', async () => {
+    const { user } = setup(EMPTY, { service: { listMine: listMine() } });
+    await user.click(meine());
+    await design('Radweg jetzt');
+    const vorlagen = screen.getByRole('region', { name: 'Meine Vorlagen' });
+    expect(within(vorlagen).getByRole('button', { name: 'Vorlage „OV-Termin“ anwenden' })).toBe(
+      screen.getByRole('button', { name: 'Vorlage „OV-Termin“ anwenden' })
+    );
+    expect(screen.getByRole('region', { name: 'Zuletzt bearbeitet' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Story/ })).toBeNull();
+  });
+
+  it('fills an empty design with the own design’s pages', async () => {
+    const { deck, user } = setup(EMPTY, { service: { listMine: listMine() } });
+    await user.click(meine());
+    await user.click(await design('Radweg jetzt'));
+    await waitFor(() => expect(deck.replaceDeck).toHaveBeenCalledTimes(1));
+    const [ops] = deck.replaceDeck.mock.calls[0] as unknown as [
+      { updates: { pageId: string; state: unknown }[]; inserts: unknown[]; removes: string[] },
+    ];
+    // Same template as the blank page: it is rewritten in place.
+    expect(ops.updates).toEqual([{ pageId: 'p1', state: OWN_PAGE.state }]);
+    expect(ops.inserts).toEqual([]);
+    expect(ops.removes).toEqual([]);
+  });
+
+  it('asks before an own design replaces a design with content', async () => {
+    const { deck, user } = setup(WITH_TEXT, { service: { listMine: listMine() } });
+    await user.click(meine());
+    await user.click(await design('Radweg jetzt'));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText('Design „Radweg jetzt“ verwenden?')).toBeInTheDocument();
+    expect(deck.replaceDeck).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Aktuelles ersetzen' }));
+    await waitFor(() => expect(deck.replaceDeck).toHaveBeenCalledTimes(1));
+  });
+
+  it('says when there is nothing of the format yet', async () => {
+    const { user } = setup(EMPTY, {
+      service: { listMine: vi.fn(async () => [eigene({ format: 'story' })]) },
+    });
+    await user.click(meine());
+    expect(await screen.findByText(/Noch keine eigenen Designs in diesem Format/)).toBeVisible();
+  });
+
+  it('says when the own designs fail to load and loads them again', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const failing = vi
+      .fn<() => Promise<EigeneVorlage[]>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(MINE);
+    const { user } = setup(EMPTY, { service: { listMine: failing } });
+    await user.click(meine());
+    const alert = await screen.findByRole('alert');
+    await user.click(within(alert).getByRole('button', { name: 'Erneut versuchen' }));
+    await design('Radweg jetzt');
+    warn.mockRestore();
+  });
+
+  it('has no axe findings', async () => {
+    const { container, user } = setup(EMPTY, { service: { listMine: listMine() } });
+    await user.click(meine());
+    await design('Radweg jetzt');
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

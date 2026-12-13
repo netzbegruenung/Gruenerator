@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
 import { createSourceRegistry, findSourceEchoCut } from './sourceRegistry.js';
+import { PRIORITY_RULE } from '../../../../services/search/contextSummary.js';
 
 import type { SearchResult } from '../../../../agents/langgraph/ChatGraph/types.js';
 
@@ -135,11 +136,12 @@ describe('createSourceRegistry', () => {
     const block = registry.register([result({ title: 'Lang', content: long })], {
       snippetChars: 6_000,
     });
-    // The default cap truncates the first source; the override keeps the second
-    // intact — and renderAll must honor the per-result cap, not re-apply the default.
+    // The override keeps the second intact in the tool's own block — and
+    // renderAll must not re-apply the default to it. Below the block budget
+    // renderAll shows the first source whole as well (`blockAllowance`).
     expect(block).toContain('ENDE');
     const all = registry.renderAll();
-    expect(all).not.toContain('SCHLUSS');
+    expect(all).toContain('SCHLUSS');
     expect(all).toContain('ENDE');
   });
 
@@ -520,6 +522,40 @@ describe('sourceRegistry.note', () => {
       expect(longestBody(block)).toBeLessThan(1500);
     });
 
+    /**
+     * Live 03.12.2026: a project turn with a block of ~27k still logged
+     * `cap hit: 5648 → 1500` (carried) and `15386 → 6000` (attached passages) —
+     * the per-registration cap bound although the budget had room for all of it.
+     */
+    it('shows every source whole while the block fits the budget', () => {
+      const reg = createSourceRegistry();
+      reg.seedCarried(filled(2, 5600, 'frueher'));
+      reg.seedAttached(filled(1, 15_000, 'anhang'), 6000);
+      const bodies = reg
+        .renderAll()
+        .split('\n')
+        .filter((l) => /^\[\d+\]/.test(l))
+        .map((l) => (l.split(' — ')[1] ?? '').length);
+      expect(bodies).toEqual([5600, 5600, 15_000]);
+      expect(reg.renderReference()).toContain('x'.repeat(14_000));
+    });
+
+    it('shares the room above the caps evenly once the full text no longer fits', () => {
+      const reg = createSourceRegistry();
+      reg.seedCarried(filled(2, 20_000, 'frueher'));
+      reg.register(filled(4, 1000, 'kurz'));
+      // Caps: 2x1500 + 4x1000 = 7000; the rest (31 000) lifts both long ones evenly.
+      const bodies = reg
+        .renderAll()
+        .split('\n')
+        .filter((l) => /^\[\d+\]/.test(l))
+        .map((l) => (l.split(' — ')[1] ?? '').length);
+      expect(bodies.slice(2)).toEqual([1000, 1000, 1000, 1000]);
+      expect(bodies[0]).toBe(bodies[1]);
+      expect(bodies.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(38_000);
+      expect(bodies[0]).toBeGreaterThan(16_000);
+    });
+
     it('never shortens a snippet below the evidence floor', () => {
       const reg = createSourceRegistry();
       reg.register(filled(200, 1500));
@@ -593,16 +629,17 @@ describe('sourceRegistry.note', () => {
     it('weitet dabei den Deckel des mitgeführten Eintrags auf', () => {
       // Der eigentliche Schaden der Dublette: 1500 Zeichen Budget gingen an eine
       // zweite Fassung derselben Datei. Ohne Zusammenführung greift die
-      // Aufweitung in `add` nie.
+      // Aufweitung in `add` nie. Unter dem Blockbudget steht die eine Quelle
+      // inzwischen ganz da (`blockAllowance`) — und genau einmal.
       const reg = createSourceRegistry();
       reg.seedCarried([doc({ content: 'x'.repeat(9000) })]);
       reg.seedAttached([doc({ content: 'y'.repeat(9000) })], 6000);
-      const line =
-        reg
-          .renderAll()
-          .split('\n')
-          .find((l) => l.startsWith('[1]')) ?? '';
-      expect(line.split(' — ')[1] ?? '').toHaveLength(6000);
+      const lines = reg
+        .renderAll()
+        .split('\n')
+        .filter((l) => /^\[\d+\]/.test(l));
+      expect(lines).toHaveLength(1);
+      expect(lines[0]?.split(' — ')[1] ?? '').toBe('y'.repeat(9000));
     });
 
     it('nimmt beim Wiederfund den frischen Inhalt, nicht den des Vorturns', () => {
@@ -772,5 +809,174 @@ describe('findSourceEchoCut', () => {
     const text = `${ANSWER} [2] (frühere Recherche) Titel`;
     expect(findSourceEchoCut(text, text.length - 5)).toBeNull();
     expect(findSourceEchoCut(text, ANSWER.length)).not.toBeNull();
+  });
+});
+
+// Live 26.11.2026 (#6103): a named page reached the model as an 8,000-char
+// prefix with no mark, and the answer counted authors on it as if it were the
+// whole homepage. Whatever is cut has to say so — in the line and on the chip.
+describe('source coverage', () => {
+  const page = (over: Partial<SearchResult> = {}) =>
+    result({
+      title: 'kommunal.de',
+      url: 'https://kommunal.de/',
+      content: 'x'.repeat(8_000),
+      ...over,
+    });
+
+  it('marks a source that is only part of a longer original, and reports the same numbers on the citation', () => {
+    const r = reg();
+    const line = r.register([page({ totalChars: 61_000 })], { snippetChars: 8_000 });
+    expect(line).toContain('[gelesen: 8.000 von 61.000 Zeichen, nicht das Ganze]');
+    expect(r.getCitations()[0]?.coverage).toEqual({ readChars: 8_000, totalChars: 61_000 });
+  });
+
+  it('counts its own cut when no original length is known', () => {
+    const r = reg();
+    const line = r.register([page({ content: 'y'.repeat(4_000) })]);
+    expect(line).toContain('[gelesen: 1.500 von 4.000 Zeichen');
+    expect(r.getCitations()[0]?.coverage).toEqual({ readChars: 1_500, totalChars: 4_000 });
+  });
+
+  it('says nothing for a source shown whole, and nothing for a passage of unknown length', () => {
+    const r = reg();
+    const line = r.register([
+      result({ title: 'A', content: 'kurz' }),
+      result({
+        title: 'B',
+        content: 'z'.repeat(3_000),
+        documentId: 'd1',
+        charStart: 500,
+        charEnd: 3_500,
+      }),
+    ]);
+    expect(line).not.toContain('[gelesen');
+    expect(r.getCitations().map((c) => c.coverage)).toEqual([undefined, undefined]);
+  });
+
+  it('adds up what further reads of the same document showed', () => {
+    const r = reg();
+    const doc = { documentId: 'page-1', totalChars: 30_000 };
+    r.register([result({ ...doc, content: 'a'.repeat(10_000) })], { snippetChars: 10_000 });
+    r.register(
+      [result({ ...doc, content: 'b'.repeat(10_000), charStart: 10_000, charEnd: 20_000 })],
+      { snippetChars: 10_000 }
+    );
+    expect(r.getCitations()[0]?.coverage).toEqual({ readChars: 20_000, totalChars: 30_000 });
+  });
+
+  it('reports a declared original as complete once it was shown whole', () => {
+    const r = reg();
+    const line = r.register([page({ content: 'k'.repeat(900), totalChars: 900 })]);
+    expect(line).not.toContain('[gelesen');
+    expect(r.getCitations()[0]?.coverage).toEqual({ readChars: 900, totalChars: 900 });
+  });
+});
+
+describe('source coverage across passages of one document', () => {
+  it('counts two read passages of the same document together on both citations', () => {
+    const r = reg();
+    const doc = { documentId: 'page-2', totalChars: 50_000 };
+    r.register(
+      [
+        result({ ...doc, content: 'a'.repeat(10_000), charStart: 0, charEnd: 10_000 }),
+        result({
+          ...doc,
+          content: 'b'.repeat(10_000),
+          charStart: 20_000,
+          charEnd: 30_000,
+          chunkIndex: 9,
+        }),
+      ],
+      { snippetChars: 10_000 }
+    );
+    const coverages = r.getCitations().map((c) => c.coverage);
+    expect(coverages).toEqual([
+      { readChars: 20_000, totalChars: 50_000 },
+      { readChars: 20_000, totalChars: 50_000 },
+    ]);
+  });
+});
+
+describe('source coverage for document reads', () => {
+  it('adds up two slices that only carry documentSourceId', () => {
+    const r = reg();
+    const slice = (from: number) =>
+      result({
+        documentSourceId: 'page-3',
+        content: 's'.repeat(10_000),
+        charStart: from,
+        charEnd: from + 10_000,
+        totalChars: 40_000,
+      });
+    r.register([slice(0)], { snippetChars: 12_000 });
+    r.register([slice(10_000)], { snippetChars: 12_000 });
+    expect(r.getCitations().at(-1)?.coverage).toEqual({ readChars: 20_000, totalChars: 40_000 });
+  });
+
+  it('counts an evaluation over the whole text as fully read', () => {
+    const r = reg();
+    const line = r.register([
+      result({
+        documentSourceId: 'page-4',
+        content: 'Häufigkeiten: A 3, B 2',
+        totalChars: 20_000,
+        readsWhole: true,
+      }),
+    ]);
+    expect(line).not.toContain('[gelesen');
+    expect(r.getCitations()[0]?.coverage).toEqual({ readChars: 20_000, totalChars: 20_000 });
+  });
+});
+
+describe('partial sources tell the model how to get the rest', () => {
+  it('names dokumente_lesen for an attached document and puts the rule under the returned block', () => {
+    const r = reg();
+    const block = r.seedAttached(
+      [result({ documentSourceId: 'page-5', content: 'p'.repeat(3_000), totalChars: 20_076 })],
+      6_000
+    );
+    expect(block).toContain(
+      '[gelesen: 3.000 von 20.076 Zeichen, nicht das Ganze – Rest mit dokumente_lesen (abschnitt, wortsuche, zaehlen)]'
+    );
+    expect(block).toContain('Zähle, summiere oder verallgemeinere über sie nicht so');
+  });
+
+  it('adds no rule to a block whose sources were shown whole', () => {
+    const r = reg();
+    expect(r.register([result({ content: 'ganz' })])).not.toContain('Zähle, summiere');
+  });
+});
+
+describe('source priority in snippets', () => {
+  it('snippetLine prefixes [maßgeblich] for a high source', () => {
+    const snip = createSourceRegistry().register([
+      result({ title: 'Wahlprogramm', content: 'x', priority: 'high' }),
+    ]);
+    expect(snip).toMatch(/^\[1\] \[maßgeblich\] Wahlprogramm/);
+  });
+
+  it('leaves a normal source line unchanged', () => {
+    const snip = createSourceRegistry().register([
+      result({ title: 'Notiz', content: 'x', priority: 'normal' }),
+    ]);
+    expect(snip).toMatch(/^\[1\] Notiz/);
+    expect(snip).not.toContain(PRIORITY_RULE);
+  });
+
+  it('appends the priority rule once when a marked source is rendered', () => {
+    const snip = createSourceRegistry().register([
+      result({ title: 'Wahlprogramm', content: 'x', priority: 'high' }),
+      result({ title: 'PM', content: 'y', url: 'https://pm', priority: 'low' }),
+    ]);
+    expect(snip.split(PRIORITY_RULE)).toHaveLength(2);
+  });
+
+  it('the attached-document seed carries the rule too', () => {
+    const block = createSourceRegistry().seedAttached([
+      result({ title: 'Wahlprogramm', content: 'x', priority: 'high' }),
+    ]);
+    expect(block).toContain('[maßgeblich] Wahlprogramm');
+    expect(block).toContain(PRIORITY_RULE);
   });
 });

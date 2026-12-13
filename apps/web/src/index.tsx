@@ -1,12 +1,3 @@
-import {
-  GRUENE_ASSET_CATALOG,
-  registerAssetCatalog,
-} from '@gruenerator/canvas-editor/grueneAssetCatalog';
-import {
-  GRUENE_BRAND_PACKS,
-  registerBrandPacks,
-} from '@gruenerator/canvas-editor/grueneBrandPacks';
-import { registerGrueneHostSeams } from '@gruenerator/canvas-editor/grueneHostSeams';
 import { registerDesktopSaver } from '@gruenerator/shared';
 import * as Sentry from '@sentry/react';
 import React, { useEffect } from 'react';
@@ -32,12 +23,9 @@ trackFocusModality();
 
 installBrandFonts();
 
-// The canvas editor's stickers, emoji and logos, and its brand packs, are host
-// data. Registered before anything renders: offscreen renders (chat previews, /mobile-render)
-// resolve saved assets through it too, without any React context.
-registerAssetCatalog(GRUENE_ASSET_CATALOG);
-registerBrandPacks(GRUENE_BRAND_PACKS);
-registerGrueneHostSeams();
+// The canvas editor's host data (stickers, emoji, logos, brand packs) is
+// registered by features/image-studio/canvasHost.ts, which every canvas entry
+// point imports first. Not here: it kept ~100 KB in the entry (#5891).
 
 // Tauri's webview ignores `<a download>`; route every shared export through the
 // native save dialog. Lazy, so the plugins never reach the web bundle's hot path.
@@ -152,24 +140,66 @@ if (!rootElement) {
   throw new Error('Root element not found');
 }
 
+// The production build loads the global stylesheet without blocking the first
+// paint (nonBlockingEntryCssPlugin in vite.config.ts), so the inline app shell
+// shows immediately. React must still not paint before it is applied.
+function whenAppCssReady(): Promise<void> {
+  const links = Array.from(document.querySelectorAll<HTMLLinkElement>('link[data-app-css]'));
+  return Promise.all(
+    links.map((link) => {
+      const apply = () => {
+        link.media = 'all';
+      };
+      if (link.media === 'all') return Promise.resolve();
+      if (link.sheet) {
+        apply();
+        return Promise.resolve();
+      }
+      return new Promise<void>((resolve) => {
+        const done = () => {
+          apply();
+          resolve();
+        };
+        // On error React still renders, unstyled, rather than never.
+        link.addEventListener('load', done, { once: true });
+        link.addEventListener('error', done, { once: true });
+      });
+    })
+  ).then(() => undefined);
+}
+
 const root = createRoot(rootElement);
-root.render(
-  // <React.StrictMode>
-  <Sentry.ErrorBoundary
-    fallback={({ error }) => (
-      <div style={{ padding: '2rem', fontFamily: 'system-ui, sans-serif' }}>
-        <h1>Etwas ist schiefgelaufen</h1>
-        <p>Bitte lade die Seite neu. Wenn der Fehler bleibt, kontaktiere den Support.</p>
-        <pre style={{ whiteSpace: 'pre-wrap', color: '#888', marginTop: '1rem' }}>
-          {error instanceof Error ? error.message : String(error)}
-        </pre>
-      </div>
-    )}
-  >
-    <App />
-  </Sentry.ErrorBoundary>
-  // </React.StrictMode>
+void whenAppCssReady().then(() =>
+  root.render(
+    // <React.StrictMode>
+    <Sentry.ErrorBoundary
+      fallback={({ error }) => (
+        <div style={{ padding: '2rem', fontFamily: 'system-ui, sans-serif' }}>
+          <h1>Etwas ist schiefgelaufen</h1>
+          <p>Bitte lade die Seite neu. Wenn der Fehler bleibt, kontaktiere den Support.</p>
+          <pre style={{ whiteSpace: 'pre-wrap', color: '#888', marginTop: '1rem' }}>
+            {error instanceof Error ? error.message : String(error)}
+          </pre>
+        </div>
+      )}
+    >
+      <App />
+    </Sentry.ErrorBoundary>
+    // </React.StrictMode>
+  )
 );
+
+// Core Web Vitals as Umami events, only with analytics consent (the same key
+// the Umami loader in index.html reads). Lazy so it stays out of the entry.
+let analyticsConsent = false;
+try {
+  analyticsConsent = localStorage.getItem('analyticsConsent') === 'true';
+} catch {
+  // storage blocked: no consent, nothing to report
+}
+if (analyticsConsent && import.meta.env.PROD) {
+  void import('./utils/reportWebVitals').then((m) => m.reportWebVitals());
+}
 
 // Register Service Worker for illustration caching (production only)
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

@@ -1,3 +1,6 @@
+import { useAnnouncement } from '@gruenerator/ui';
+
+import { type ShareMode } from '../types.js';
 import { type DocumentSharing } from '../useDocumentSharing.js';
 
 import { CollaboratorList } from './CollaboratorList.js';
@@ -13,6 +16,10 @@ interface ShareDialogBodyProps {
   /** Renders the save-as-template section when provided. */
   onSaveAsTemplate?: (title: string) => Promise<void>;
   defaultTemplateTitle?: string;
+  /** Access modes the owner may pick (default: all). */
+  shareModes?: readonly ShareMode[];
+  /** Kinds whose public link is always read-only: no link permission select, this hint instead. */
+  publicViewOnlyHint?: string;
 }
 
 /**
@@ -25,6 +32,8 @@ export const ShareDialogBody = ({
   shareUrl,
   onSaveAsTemplate,
   defaultTemplateTitle,
+  shareModes,
+  publicViewOnlyHint,
 }: ShareDialogBodyProps) => {
   const {
     collaborators,
@@ -39,7 +48,9 @@ export const ShareDialogBody = ({
     shareWithGroup,
     updateGroupPermission,
     unshareFromGroup,
+    error,
   } = sharing;
+  useAnnouncement(error ?? '', 'assertive');
 
   if (isLoading || !shareSettings) {
     return <p className="py-md text-sm text-grey-500">Laden…</p>;
@@ -51,6 +62,7 @@ export const ShareDialogBody = ({
         value={shareSettings.share_mode}
         onChange={(mode) => setShareMode.mutate(mode)}
         disabled={setShareMode.isPending}
+        modes={shareModes}
       />
 
       {shareSettings.share_mode !== 'private' && (
@@ -58,6 +70,7 @@ export const ShareDialogBody = ({
           shareUrl={shareUrl}
           linkPermission={shareSettings.share_permission}
           onLinkPermissionChange={(permission) => setSharePermission.mutate(permission)}
+          viewOnlyHint={shareSettings.share_mode === 'public' ? publicViewOnlyHint : undefined}
         />
       )}
 
@@ -71,6 +84,8 @@ export const ShareDialogBody = ({
         onRemove={(groupId) => unshareFromGroup.mutate(groupId)}
         isSharing={shareWithGroup.isPending}
       />
+
+      {error && <p className="m-0 text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       <CollaboratorList
         collaborators={collaborators}

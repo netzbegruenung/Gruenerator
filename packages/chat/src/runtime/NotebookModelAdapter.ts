@@ -1,11 +1,7 @@
 import {
-  notebookAnswerModeReasonSchema,
-  notebookResolvedAnswerModeSchema,
-  type NotebookAnswerMode,
-  type NotebookAnswerModeReason,
+  recipesUsedSchema,
   type NotebookCitation,
   type NotebookDepth,
-  type NotebookResolvedAnswerMode,
   type NotebookSource,
   type NotebookSourceTier,
 } from '@gruenerator/contracts';
@@ -15,26 +11,12 @@ import {
   type Citation as ChatCitation,
   type FallbackInfo,
 } from '../hooks/useChatGraphStream';
-import {
-  detectMagicIntent,
-  PRAEZISION_PROGRESS_MESSAGE,
-  toNotebookAnswerMode,
-} from '../lib/notebookAnswerMode';
 import { notifyWarning } from '../lib/notify';
 import { AUTO_MODEL_ID, resolveAutoModel } from '../lib/resolveAutoModel';
 import { parseSSELine } from '../lib/sseParser';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 import { useAgentStore } from '../stores/chatStore';
 
-import {
-  applyToolStepResult,
-  buildToolStepCard,
-  toolStepResultMessage,
-  toolStepTitle,
-  type ToolStepResultData,
-  type ToolStepStartData,
-} from './GrueneratorModelAdapter/toolStepCards';
-import { type ToolCallPart } from './GrueneratorModelAdapter/types';
 import {
   cancelStream,
   isNetworkDrop,
@@ -68,8 +50,6 @@ interface WireHistoryMessage {
   role: 'user' | 'assistant';
   content: string;
   citations?: Array<Record<string, unknown>>;
-  /** The mode an earlier answer ran in — the auto guard carries it forward. */
-  answerMode?: NotebookResolvedAnswerMode;
 }
 
 /**
@@ -124,15 +104,10 @@ function buildWireHistory(
           .filter((c) => c && typeof c === 'object')
           .map(pickHistoryCitation)
       : [];
-    const answerMode =
-      m.role === 'assistant'
-        ? notebookResolvedAnswerModeSchema.safeParse(custom?.answerMode)
-        : null;
     history.push({
       role: m.role,
       content: text,
       ...(citations.length > 0 && { citations }),
-      ...(answerMode?.success && { answerMode: answerMode.data }),
     });
   }
   return history.slice(-HISTORY_MAX_MESSAGES);
@@ -145,6 +120,7 @@ function mapToChatCitations(citations: Citation[]): ChatCitation[] {
     url: c.source_url ?? '',
     snippet: c.cited_text ?? '',
     citedText: c.cited_text,
+    quote: c.quote,
     source: c.collection_name ?? '',
     collectionName: c.collection_name,
     documentId: c.document_id,
@@ -159,6 +135,16 @@ export interface SharepicContextConfig {
   captureImage?: () => Promise<string | null>;
   getText?: () => string;
   systemPrompt?: string;
+}
+
+/**
+ * The recipe picked in the notebook composer. Goes out as the chat's
+ * `activeSkillMention` / `activeRecipeId`; it only shapes the answer.
+ */
+export interface NotebookRecipeChoice {
+  mention: string;
+  /** Set for a user recipe row — wins over the mention on the server. */
+  recipeId?: string | null;
 }
 
 export interface NotebookAdapterConfig {
@@ -177,11 +163,8 @@ export interface NotebookAdapterConfig {
   mode?: NotebookDepth;
   /** Source tier (Quellen-Ampel). Omitted ⇒ the server ranks every source equally. */
   sourceTier?: NotebookSourceTier;
-  /** Answer mode (Magic Search/Chat/Präzision). Omitted ⇒ the server answers in chat mode. */
-  answerMode?: NotebookAnswerMode;
-  /** Magic Search: with `auto`, a first question is read here at send time and
-   *  goes out as `chat`; later turns stay `auto`. */
-  magicSearch?: boolean;
+  /** Recipe for the answer's form. Omitted ⇒ the answer has no recipe. */
+  recipe?: NotebookRecipeChoice | null;
   endpoint?: string;
   documentIds?: string[];
   threadId?: string | null;
@@ -230,7 +213,7 @@ interface StreamCompletionData {
   sources: Source[];
   allSources: unknown[];
   sourcesByCollection?: Record<string, unknown>;
-  metadata?: { traceId?: string };
+  metadata?: { traceId?: string; recipesUsed?: unknown };
 }
 
 export interface NotebookAdapterCallbacks {
@@ -361,22 +344,9 @@ export function createNotebookModelAdapter(
 
       // The server's depth profile is the authority on what happens to
       // history (prompt inclusion is Ultra-only, `deep` rewrites the search
-      // query against it) — the client just avoids shipping payload no tier
-      // would use. `fast` (Grün-O-Mat) stays history-free — unless the auto
-      // guard or the precision loop may run: both read the conversation at
-      // every depth, while the RAG branch at `fast` still ignores it.
-      const historyForAnswerMode =
-        config.answerMode === 'auto' || config.answerMode === 'praezision';
-      const wireHistory =
-        config.mode !== 'fast' || historyForAnswerMode
-          ? buildWireHistory(messages, lastUserMessage)
-          : [];
-
-      const firstTurn = messages.filter((m) => m.role === 'user').length === 1;
-      const answerMode =
-        config.answerMode === 'auto' && config.magicSearch && firstTurn
-          ? toNotebookAnswerMode('auto', detectMagicIntent(question))
-          : config.answerMode;
+      // query against it). Sent at every depth: the decision about counts and
+      // pages reads the previous exchange for follow-ups, `fast` included.
+      const wireHistory = buildWireHistory(messages, lastUserMessage);
 
       const payload = {
         messages: [...wireHistory, { role: 'user', content: question }],
@@ -386,7 +356,8 @@ export function createNotebookModelAdapter(
         ...(config.filters && { filters: config.filters }),
         ...(config.mode && { mode: config.mode }),
         ...(config.sourceTier === 'documents-first' && { sourceTier: config.sourceTier }),
-        ...(answerMode && { answerMode }),
+        ...(config.recipe && { activeSkillMention: config.recipe.mention }),
+        ...(config.recipe?.recipeId && { activeRecipeId: config.recipe.recipeId }),
         ...(config.documentIds?.length && { documentIds: config.documentIds }),
         ...(config.threadId && { threadId: config.threadId }),
         model: selectedModel,
@@ -508,12 +479,6 @@ export function createNotebookModelAdapter(
     let resultIdAccum: string | undefined;
     let linkConfigAccum: LinkConfig | undefined;
     let evidenceWeakAccum: string | undefined;
-    let answerModeAccum: NotebookResolvedAnswerMode | null = null;
-    let answerModeReasonAccum: NotebookAnswerModeReason | null = null;
-    // Precision turns run the agentic loop: its tool steps render as cards
-    // above the answer text, keyed by stepId (parallel steps interleave).
-    const toolCards: ToolCallPart[] = [];
-    const toolCardsById = new Map<string, ToolCallPart>();
 
     /**
      * Live yields carry the text RAW. `useSmooth` (assistant-ui) only
@@ -536,20 +501,18 @@ export function createNotebookModelAdapter(
       if (linkConfigAccum) custom.linkConfig = linkConfigAccum;
       if (resultIdAccum) custom.resultId = resultIdAccum;
       if (sourcesByCollectionAccum) custom.sourcesByCollection = sourcesByCollectionAccum;
-      if (completionData?.metadata?.traceId) {
+      // „Rezept: …" under the answer reads `streamMetadata.recipesUsed`, as in the chat.
+      const recipesUsed = recipesUsedSchema.safeParse(completionData?.metadata?.recipesUsed).data;
+      if (completionData?.metadata?.traceId || recipesUsed?.length) {
         custom.streamMetadata = {
           intent: 'direct',
           searchCount: 0,
-          traceId: completionData.metadata.traceId,
+          ...(completionData?.metadata?.traceId && { traceId: completionData.metadata.traceId }),
+          ...(recipesUsed?.length && { recipesUsed }),
         };
       }
       if (evidenceWeakAccum) custom.evidenceWeak = evidenceWeakAccum;
-      if (answerModeAccum) custom.answerMode = answerModeAccum;
-      if (answerModeReasonAccum) custom.answerModeReason = answerModeReasonAccum;
-      // The Präzision loop does not apply the tier, so it shows no note.
-      if (config.sourceTier === 'documents-first' && answerModeAccum !== 'praezision') {
-        custom.sourceTier = config.sourceTier;
-      }
+      if (config.sourceTier === 'documents-first') custom.sourceTier = config.sourceTier;
       custom.question = question;
       custom.answerText = accumulatedText;
       // The recorded stream id IS the persisted assistant row (the placeholder),
@@ -557,21 +520,14 @@ export function createNotebookModelAdapter(
       if (final && completionData && ctx.turn.streamId)
         custom.persistedMessageId = ctx.turn.streamId;
 
-      const parts: Array<
-        { type: 'text'; text: string } | { type: 'reasoning'; text: string } | ToolCallPart
-      > = [];
+      const parts: Array<{ type: 'text'; text: string } | { type: 'reasoning'; text: string }> = [];
       if (accumulatedReasoning) {
         parts.push({ type: 'reasoning' as const, text: accumulatedReasoning });
       }
-      parts.push(...toolCards);
-      // No empty text part behind the cards: it would close the card run and
-      // hide the group header while the loop is still working.
-      if (accumulatedText || toolCards.length === 0) {
-        parts.push({
-          type: 'text' as const,
-          text: final ? normalizeCiteMarkers(accumulatedText) : accumulatedText,
-        });
-      }
+      parts.push({
+        type: 'text' as const,
+        text: final ? normalizeCiteMarkers(accumulatedText) : accumulatedText,
+      });
 
       return {
         content: parts,
@@ -604,58 +560,6 @@ export function createNotebookModelAdapter(
             }
             case 'stream_started': {
               ctx.turn.streamId = (data as { streamId: string }).streamId;
-              break;
-            }
-
-            case 'answer_mode': {
-              // Which mode this answer runs in — the chip on the message shows
-              // it from here on. An unknown mode shows no chip rather than a
-              // guessed one; an unknown reason just drops the hint.
-              const payload = data as { resolved?: unknown; reason?: unknown };
-              const resolved = notebookResolvedAnswerModeSchema.safeParse(payload.resolved);
-              if (!resolved.success) break;
-              answerModeAccum = resolved.data;
-              const reason = notebookAnswerModeReasonSchema.safeParse(payload.reason);
-              if (reason.success) answerModeReasonAccum = reason.data;
-              if (answerModeAccum === 'praezision') {
-                currentProgress = { stage: 'searching', message: PRAEZISION_PROGRESS_MESSAGE };
-              }
-              yield buildResult();
-              break;
-            }
-
-            case 'tool_step_start': {
-              const stepData = data as ToolStepStartData;
-              const title = toolStepTitle(stepData);
-              if (!toolCardsById.has(stepData.stepId)) {
-                const card = buildToolStepCard(stepData, title, stepData.narration);
-                // One contiguous run above the text: every card shares the
-                // first card's id, so the group renders as one (cf. chat's
-                // orderPushCard).
-                card.parentId = toolCards[0]?.toolCallId ?? card.toolCallId;
-                toolCardsById.set(stepData.stepId, card);
-                toolCards.push(card);
-              }
-              currentProgress = { stage: 'searching', message: title };
-              yield buildResult();
-              break;
-            }
-
-            case 'tool_step_result': {
-              const resultData = data as ToolStepResultData;
-              const pending = toolCardsById.get(resultData.stepId);
-              if (pending) {
-                const updated = applyToolStepResult(pending, resultData);
-                toolCardsById.set(resultData.stepId, updated);
-                toolCards[toolCards.indexOf(pending)] = updated;
-              }
-              // Parallel steps: the stage moves on only once none is running.
-              const stillOpen = toolCards.some((c) => c.result == null);
-              const message = toolStepResultMessage(resultData);
-              currentProgress = stillOpen
-                ? { ...currentProgress, stage: 'searching', message }
-                : { stage: 'generating', message };
-              yield buildResult();
               break;
             }
 

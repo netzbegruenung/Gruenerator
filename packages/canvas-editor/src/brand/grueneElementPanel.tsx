@@ -79,10 +79,13 @@ export const GRUENE_ELEMENT_PANEL: ElementPanelHost = {
   // The Balken are a German design element: Austrian users get none.
   brandItems: ({ locale, canAdd }) => (canAdd('balken') && locale === 'de-DE' ? BALKEN_ITEMS : []),
   useBlocks: useGrueneBlocks,
-  HostThumb: ({ thumb, size }) =>
-    thumb.mode === 'single' ? (
+  // The whiteboard kinds' tiles are not in this panel; only the Balken draw here.
+  HostThumb: ({ thumb, size }) => {
+    if (thumb.t !== 'balken') return null;
+    return thumb.mode === 'single' ? (
       <SingleBalkenPreviewIcon size={size} />
     ) : (
       <TripleBalkenPreviewIcon size={size} />
-    ),
+    );
+  },
 };

@@ -27,8 +27,8 @@ import {
   type ToolMeta,
 } from './toolResults';
 
-import type { KeyValueEntry, ToolResultVM, ToolViewKind } from './toolViewModels';
 import type { SerializableCitation } from '../components/tool-ui/citation/schema';
+import type { KeyValueEntry, ToolResultVM, ToolViewKind } from './toolViewModels';
 
 export const UI_TOOL_NAMES = z.enum([
   'gruenerator_search',
@@ -79,6 +79,7 @@ export const UI_TOOL_NAMES = z.enum([
   'fill_pdf_form',
   'reisekosten_abrechnung',
   'cloud_files',
+  'atlassian',
   'text_uebersetzen',
   'recurring_tasks',
   'user_agents',
@@ -98,6 +99,8 @@ export const UI_TOOL_NAMES = z.enum([
   'create_explainable',
   'create_board',
   'umfragen',
+  'briefing_lesen',
+  'social_posts_lesen',
   'abgeordnetenwatch',
   'summarize',
   'product_knowledge',
@@ -121,6 +124,8 @@ export const UI_TOOL_NAMES = z.enum([
   'website_werkzeug_laden',
   // Lader der Parlamentsgruppe (parlament_lesen, bundestag_reden, …).
   'parlament_werkzeuge_laden',
+  // Sucht zurückgestellte Werkzeuge eines grossen Konnektors (mcpToolSearch.ts).
+  'mcp_werkzeuge_suchen',
   // `@antragsgruennrw` und der Lader seiner Gruppe.
   'antragsgruen',
   'antragsgruen_lesen',
@@ -129,6 +134,20 @@ export const UI_TOOL_NAMES = z.enum([
   'antragsgruen_seite_anlegen',
   'antragsgruen_antrag_stellen',
   'antragsgruen_tagesordnung',
+  'antragsgruen_seite_lesen',
+  // nuudel-Umfragen und der Lader ihrer Gruppe.
+  'nuudel_werkzeuge_laden',
+  'nuudel_umfrage_anlegen',
+  'nuudel_umfrage_lesen',
+  'nuudel_umfrage_bearbeiten',
+  'nuudel_umfrage_loeschen',
+  // Sites (eigene Websites) und der Lader ihrer Gruppe.
+  'sites_werkzeuge_laden',
+  'sites_lesen',
+  'site_anlegen',
+  'site_bearbeiten',
+  'site_neu_aufbauen',
+  'site_veroeffentlichen',
 ]);
 export type UiToolName = z.infer<typeof UI_TOOL_NAMES>;
 
@@ -346,20 +365,15 @@ function parseTextNoteVM(args: unknown, result: unknown): ToolResultVM {
   return { kind: 'text-note', text };
 }
 
-// memory: the card is the only place the person sees what was kept, changed
-// or dropped — so it shows the text, never the model-facing `hinweis`.
+// memory draws no card in the chat (SEARCH_PROGRESS_TOOLS in toolStatusLine.ts);
+// the entry exists so a label resolves and the drift guard stays total. The
+// note names the action only, never the saved text or the model-facing `hinweis`.
 function parseMemoryVM(args: unknown, result: unknown): ToolResultVM {
   const error = getString(result, 'error');
   if (error) return { kind: 'text-note', text: error };
-  const text = getString(result, 'text');
-  if (!text) return parseGenericFallback(args, result);
-  if (getBoolean(result, 'gespeichert')) {
-    const already = getString(result, 'hinweis') != null;
-    return { kind: 'text-note', text: `${already ? 'Bereits gemerkt' : 'Gemerkt'}: ${text}` };
-  }
-  if (getBoolean(result, 'aktualisiert'))
-    return { kind: 'text-note', text: `Aktualisiert: ${text}` };
-  if (getBoolean(result, 'vergessen')) return { kind: 'text-note', text: `Vergessen: ${text}` };
+  if (getBoolean(result, 'gespeichert')) return { kind: 'text-note', text: 'Gemerkt' };
+  if (getBoolean(result, 'aktualisiert')) return { kind: 'text-note', text: 'Aktualisiert' };
+  if (getBoolean(result, 'vergessen')) return { kind: 'text-note', text: 'Vergessen' };
   return parseGenericFallback(args, result);
 }
 
@@ -998,6 +1012,46 @@ function parseCloudFilesVM(args: unknown, result: unknown): ToolResultVM {
   return parseGenericFallback(args, result);
 }
 
+// atlassian: Listen (`issues`, `pages`, `projects`, `spaces`, `sites`) werden zu
+// Zeilen, ein gelesener Vorgang/eine Seite zu einer Notiz; Fehler stehen in `error`.
+function parseAtlassianVM(args: unknown, result: unknown): ToolResultVM {
+  const error = getString(result, 'error');
+  if (error) return { kind: 'text-note', text: error };
+
+  const rows: KeyValueEntry[] = [];
+  for (const raw of getArray(result, 'issues') ?? []) {
+    rows.push({
+      label: getString(raw, 'key') ?? '—',
+      value: [getString(raw, 'summary'), getString(raw, 'status')].filter(Boolean).join(' · '),
+    });
+  }
+  for (const raw of getArray(result, 'pages') ?? []) {
+    rows.push({ label: getString(raw, 'title') ?? '—', value: getString(raw, 'excerpt') ?? '' });
+  }
+  for (const key of ['projects', 'spaces'] as const) {
+    for (const raw of getArray(result, key) ?? []) {
+      rows.push({ label: getString(raw, 'key') ?? '—', value: getString(raw, 'name') ?? '' });
+    }
+  }
+  for (const raw of getArray(result, 'sites') ?? []) {
+    rows.push({ label: getString(raw, 'name') ?? '—', value: getString(raw, 'url') ?? '' });
+  }
+  const note = getString(result, 'note');
+  if (rows.length > 0) {
+    if (note) rows.push({ label: 'Hinweis', value: note });
+    return { kind: 'key-value', entries: rows, citations: [], markdown: null, imageUrl: null };
+  }
+
+  const title = getString(result, 'summary') ?? getString(result, 'title');
+  if (title) {
+    const head = getString(result, 'key') ? `${getString(result, 'key')}: ${title}` : title;
+    return { kind: 'text-note', text: note ? `${head} · ${note}` : head };
+  }
+  const hinweis = getString(result, 'hinweis') ?? note;
+  if (hinweis) return { kind: 'text-note', text: hinweis };
+  return parseGenericFallback(args, result);
+}
+
 const DIP_SEARCH_URL = 'https://dip.bundestag.de/suche?term=';
 
 function isoToDe(iso: string): string {
@@ -1323,6 +1377,7 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
     text: getString(r, 'error') ?? getString(r, 'zusammenfassung') ?? '',
   })),
   cloud_files: entry('cloud_files', 'key-value', parseCloudFilesVM),
+  atlassian: entry('atlassian', 'key-value', parseAtlassianVM),
   text_uebersetzen: entry('text_uebersetzen', 'text-note', parseTranslationVM),
   recurring_tasks: entry('recurring_tasks', 'citations', parseRecurringTasksVM),
   user_agents: entry('user_agents', 'citations', parseUserAgentsVM),
@@ -1342,6 +1397,8 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   read_artifact: entry('read_artifact', 'text-note', parseReadArtifactVM),
   search_threads: entry('search_threads', 'citations', parsePersonalDataVM),
   umfragen: entry('umfragen', 'text-note', parseTextNoteVM),
+  briefing_lesen: entry('briefing_lesen', 'citations', parsePersonalDataVM),
+  social_posts_lesen: entry('social_posts_lesen', 'citations', parsePersonalDataVM),
   product_knowledge: entry('product_knowledge', 'text-note', parseTextNoteVM),
   summarize: entry('summarize', 'text-note', parseTextNoteVM),
   // The four below report through the status line and draw no card at all
@@ -1372,6 +1429,10 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   website_werkzeug_laden: entry('website_werkzeug_laden', 'text-note', () => ({
     kind: 'text-note',
     text: 'Website-Werkzeug freigeschaltet',
+  })),
+  mcp_werkzeuge_suchen: entry('mcp_werkzeuge_suchen', 'text-note', () => ({
+    kind: 'text-note',
+    text: 'Weitere Werkzeuge freigeschaltet',
   })),
   parlament_werkzeuge_laden: entry('parlament_werkzeuge_laden', 'text-note', () => ({
     kind: 'text-note',
@@ -1405,9 +1466,79 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
     kind: 'text-note',
     text: getString(r, 'error') ?? 'Bestätigung angefordert',
   })),
+  antragsgruen_seite_lesen: entry('antragsgruen_seite_lesen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text:
+      getString(r, 'error') ??
+      (getString(r, 'titel') ? `Antrag „${getString(r, 'titel')}" gelesen` : 'Anträge gelesen'),
+  })),
   antragsgruen_werkzeuge_laden: entry('antragsgruen_werkzeuge_laden', 'text-note', () => ({
     kind: 'text-note',
     text: 'Antragsgrün-Werkzeuge freigeschaltet',
+  })),
+  nuudel_werkzeuge_laden: entry('nuudel_werkzeuge_laden', 'text-note', () => ({
+    kind: 'text-note',
+    text: 'nuudel-Werkzeuge freigeschaltet',
+  })),
+  nuudel_umfrage_anlegen: entry('nuudel_umfrage_anlegen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text:
+      getString(r, 'error') ??
+      (getString(r, 'teilnahme_link')
+        ? `Umfrage „${getString(r, 'titel') ?? ''}" angelegt: ${getString(r, 'teilnahme_link')}`
+        : 'Umfrage angelegt'),
+  })),
+  nuudel_umfrage_lesen: entry('nuudel_umfrage_lesen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text:
+      getString(r, 'error') ??
+      (getString(r, 'titel')
+        ? `Ergebnis von „${getString(r, 'titel')}" gelesen`
+        : 'Umfrage gelesen'),
+  })),
+  nuudel_umfrage_bearbeiten: entry('nuudel_umfrage_bearbeiten', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text:
+      getString(r, 'error') ??
+      (getString(r, 'titel') ? `Umfrage „${getString(r, 'titel')}" geändert` : 'Umfrage geändert'),
+  })),
+  nuudel_umfrage_loeschen: entry('nuudel_umfrage_loeschen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text:
+      getString(r, 'error') ??
+      (getString(r, 'titel') ? `Umfrage „${getString(r, 'titel')}" gelöscht` : 'Umfrage gelöscht'),
+  })),
+  sites_werkzeuge_laden: entry('sites_werkzeuge_laden', 'text-note', () => ({
+    kind: 'text-note',
+    text: 'Sites-Werkzeuge freigeschaltet',
+  })),
+  sites_lesen: entry('sites_lesen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text:
+      getString(r, 'error') ??
+      (getString(r, 'subdomain')
+        ? `Website „${getString(r, 'subdomain')}" gelesen`
+        : 'Websites gelesen'),
+  })),
+  site_anlegen: entry('site_anlegen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text:
+      getString(r, 'error') ??
+      (getString(r, 'editor_link')
+        ? `Website „${getString(r, 'titel') ?? ''}" angelegt: ${getString(r, 'editor_link')}`
+        : 'Website angelegt'),
+  })),
+  site_bearbeiten: entry('site_bearbeiten', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'note') ?? getString(r, 'error') ?? 'Website geändert',
+  })),
+  site_neu_aufbauen: entry('site_neu_aufbauen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'note') ?? getString(r, 'error') ?? 'Startseite neu aufgebaut',
+  })),
+  site_veroeffentlichen: entry('site_veroeffentlichen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Website veröffentlicht',
   })),
 };
 

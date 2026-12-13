@@ -1,5 +1,6 @@
 'use client';
 
+import { coverageDetail, coverageLabel } from '@gruenerator/contracts';
 import { Popover, PopoverContent, PopoverTrigger } from '@gruenerator/ui';
 import { Microscope, FileText } from 'lucide-react';
 import { memo, useMemo } from 'react';
@@ -30,6 +31,7 @@ export function toPanelSource(c: Citation): CitationPanelSource | null {
     collectionId: c.collectionId,
     sourceUrl: c.url || undefined,
     citedText: c.citedText,
+    quote: c.quote,
     collectionName: c.collectionName,
     contentType: c.contentType,
   };
@@ -86,6 +88,8 @@ export const CitationBadge = memo(function CitationBadge({
     0,
     panelSources.findIndex((s) => s.citationId === citation.id)
   );
+  const canOpenPanel =
+    citationPanel.isAvailable && panelSources.some((s) => s.citationId === citation.id);
   const inspectorHref =
     documentId !== null && collectionId !== null && chunkIndex !== null && chunkInspectorHref
       ? chunkInspectorHref({ documentId, collectionId, chunkIndex })
@@ -94,11 +98,25 @@ export const CitationBadge = memo(function CitationBadge({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
+        {/* Sichtbar bleibt die kleine Marke; die Trefferfläche reicht per
+            Pseudo-Element 4 px darüber und darunter (≈ 26 px hoch). Nur vertikal,
+            weil benachbarte Marken [1][2] sich sonst gegenseitig überdecken. */}
         <button
-          className="inline-flex items-center justify-center min-w-[1.1rem] h-[1.1rem] text-[10px] font-semibold rounded-full px-0.5 mx-0.5 align-super cursor-pointer transition-opacity hover:opacity-80 bg-secondary-600 text-white dark:bg-primary-400 dark:text-grey-950"
+          type="button"
+          className="relative inline-flex items-center justify-center min-w-[1.1rem] h-[1.1rem] text-[10px] font-semibold rounded-full px-0.5 mx-0.5 align-super cursor-pointer transition-opacity hover:opacity-80 bg-secondary-600 text-white dark:bg-primary-400 dark:text-grey-950 before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']"
           aria-label={`Quelle ${citationId}: ${citation.title}`}
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
+          onClick={(e) => {
+            // Wie NotebookLM: Hover zeigt die Vorschau, ein Klick öffnet die
+            // Quelle direkt in der Seitenleiste. preventDefault hält Radix davon
+            // ab, das Popover dabei umzuschalten. Ohne Seitenleiste (oder bei
+            // einer Quelle, die sie nicht öffnen kann) bleibt der Klick beim Popover.
+            if (!canOpenPanel) return;
+            e.preventDefault();
+            setOpen(false);
+            citationPanel.open(panelSources, panelIndex);
+          }}
         >
           {citationId}
         </button>
@@ -117,6 +135,11 @@ export const CitationBadge = memo(function CitationBadge({
           title={citation.title}
           url={citation.url || undefined}
           body={citation.citedText || citation.snippet}
+          coverageNote={
+            citation.coverage && coverageLabel(citation.coverage)
+              ? `Nur zum Teil gelesen. ${coverageDetail(citation.coverage)}`
+              : null
+          }
           chip={
             citation.collectionName
               ? {

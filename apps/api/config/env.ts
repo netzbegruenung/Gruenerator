@@ -106,6 +106,20 @@ const envSchema = z.object({
    */
   BROWSER_AGENT_URL: z.string().optional(),
   /**
+   * Sharepic-Renderer (`services/canvas-render`, `services/canvasRender/`):
+   * Basis-URL des internen Dienstes. Ohne sie gibt es keine Server-PNGs, und
+   * jeder Aufruf endet in `CanvasRenderUnavailableError`.
+   */
+  CANVAS_RENDER_URL: z.string().optional(),
+  /** Das Token, mit dem sich die API beim Dienst ausweist (Header `x-internal-token`). Liegt auch im Dienst. */
+  CANVAS_RENDER_TOKEN: z.string().optional(),
+  /**
+   * Optional: signiert die Asset-Tokens der Render-Seite (`assetToken.ts`).
+   * Ohne ihn wird der Schlüssel aus `SESSION_SECRET` abgeleitet. NUR in der API,
+   * nie im Dienst, und nie gleich `CANVAS_RENDER_TOKEN` (dann bleibt der Renderer aus).
+   */
+  CANVAS_RENDER_ASSET_SECRET: z.string().optional(),
+  /**
    * Antragsgrün-Seiten für Personen anlegen (`services/antragsgruen/hosting/`):
    * das Grünerator-Konto bei antragsgruen.de. Ohne beide Werte wird das Werkzeug
    * `antragsgruen_seite_anlegen` nicht montiert. `ANTRAGSGRUEN_HOSTING_URL` nur
@@ -115,11 +129,31 @@ const envSchema = z.object({
   ANTRAGSGRUEN_BOT_PASSWORD: z.string().optional(),
   ANTRAGSGRUEN_HOSTING_URL: z.string().url().optional(),
   /**
+   * nuudel-Umfragen für Personen anlegen (`services/nuudel/`). Ohne Wert
+   * `https://nuudel.digitalcourage.de`; ein LEERER Wert ist der Notschalter und
+   * nimmt die Werkzeuge aus dem Chat. Eine andere Framadate-Instanz nur für Tests.
+   */
+  NUUDEL_URL: z.string().optional(),
+  /**
    * Wie der Browser-Dienst die API erreicht (für den Modell-Proxy). Default
    * `http://localhost:3001`; im Betrieb `browser-gateway:8898`, das nur den
    * Modell-Pfad durchlässt.
    */
   API_INTERNAL_BASE_URL: z.string().optional(),
+  /**
+   * Server render lane of the video editor (`services/videoRender/`): the
+   * render service's base URL (`npm run render-server` in gruenerator-videoeditor).
+   * Development falls back to `http://localhost:3050`; unset elsewhere the lane
+   * answers 503.
+   */
+  VIDEO_RENDER_URL: z.string().optional(),
+  /** Bearer token the render service expects (its `RENDER_SERVER_TOKEN`). */
+  VIDEO_RENDER_TOKEN: z.string().optional(),
+  /**
+   * How the render service reaches this API to fetch the media of a project.
+   * Default `http://127.0.0.1:${PORT}`.
+   */
+  VIDEO_RENDER_MEDIA_BASE_URL: z.string().optional(),
   /**
    * Where generated thumbnail variants are cached. Defaults to
    * `apps/api/uploads/thumb-cache`. Point it elsewhere to size or wipe the
@@ -127,6 +161,15 @@ const envSchema = z.object({
    * file under it is reproducible, so it can be deleted at any time.
    */
   THUMBNAIL_CACHE_DIR: z.string().optional(),
+  /**
+   * Wurzel aller Upload-Verzeichnisse (`shared-media`, `board-attachments`,
+   * `exports`, …). Standard: `apps/api/uploads`. Lokal teilen sich alle
+   * Worktrees eine Postgres-Datenbank; ohne gemeinsamen absoluten Pfad hier
+   * landet jede Datei im Worktree, dessen API sie angenommen hat, und die
+   * Zeile zeigt für jede andere API ins Leere (#4737). Gelesen wird nur über
+   * `config/uploadsRoot.ts`. Leer gilt als nicht gesetzt.
+   */
+  UPLOADS_DIR: z.string().optional(),
   ADMIN_TOKEN: z.string().optional(),
   // Comma-separated emails elevated to is_admin = true at session-parse time.
   // Runtime override — no DB write. Empty/unset → no overrides.
@@ -170,6 +213,34 @@ const envSchema = z.object({
   BASE_URL: z.string().optional(),
   AUTH_BASE_URL: z.string().optional(),
   WEB_BASE_URL: z.string().optional(),
+  /**
+   * Where the API reaches the web container from inside the deployment
+   * (`http://web:80`). Link previews fetch the app shell from there; unset,
+   * /api/preview/page answers 502 and nginx serves the shell itself.
+   */
+  WEB_INTERNAL_URL: z.string().optional(),
+  SITES_HOST: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*)?$/, {
+      message: 'SITES_HOST must be a bare hostname without scheme, port, path or trailing dot',
+    })
+    .optional(),
+  SITES_REPORT_EMAIL: z.string().trim().optional(),
+  /**
+   * Name, auf den eigene Domains von Websites zeigen (Prod `grsites.de`, beta `beta.grsites.de`):
+   * seine Adressen sind die des Servers, dessen nginx die Zertifikate per Timer holt (Salt).
+   * Unset = eigene Domains sind aus.
+   */
+  SITES_CUSTOM_DOMAIN_TARGET: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*)?$/, {
+      message: 'SITES_CUSTOM_DOMAIN_TARGET must be a bare hostname',
+    })
+    .optional(),
   PRIMARY_DOMAIN: z.string().default('gruenerator.eu'),
   /**
    * Which instance this deployment serves — see `@gruenerator/shared/instances`.
@@ -719,6 +790,16 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+// DISABLE_RATE_LIMITS is a dev convenience. In production it is ignored (not fatal:
+// taking the API down is worse than keeping the limits on). `env.DISABLE_RATE_LIMITS`
+// is the single effective value; never read process.env.DISABLE_RATE_LIMITS directly.
+if (env.NODE_ENV === 'production' && env.DISABLE_RATE_LIMITS) {
+  console.error(
+    'SECURITY: DISABLE_RATE_LIMITS=true is set in production and is IGNORED — rate limits stay enabled. Remove the variable.'
+  );
+  env.DISABLE_RATE_LIMITS = false;
+}
 
 if (process.env.GREENPT_SEARCH_ENABLED !== undefined) {
   console.warn(

@@ -1912,6 +1912,23 @@ describe('makeCreateDocTool (compound presentation/sheet fat tool)', () => {
     expect(created?.payload).toEqual(DOC);
   });
 
+  it('gibt die Thread-Id nur im Projekt-Chat weiter — dort landet das Ergebnis im Projekt', async () => {
+    runDocGeneration.mockResolvedValue(DOC);
+    await exec(
+      makeTool(
+        'document',
+        withUser({
+          threadId: 't1',
+          project: { id: 'g1', documentIds: [] },
+        } as Partial<ChatGraphState>)
+      ),
+      { prompt: 'a' }
+    );
+    expect((runDocGeneration.mock.calls[0]![0] as { threadId: unknown }).threadId).toBe('t1');
+    await exec(makeTool('document', withUser({ threadId: 't2', project: null })), { prompt: 'a' });
+    expect((runDocGeneration.mock.calls[1]![0] as { threadId: unknown }).threadId).toBeNull();
+  });
+
   // Live-Test 06.11.2026: „schreib ein Dokument und füge das Bild ein" — die
   // Antwort behauptete ein eingefügtes Bild, das es nicht gab.
   it('says the thread image is not in the artifact when the turn meant it', async () => {
@@ -2128,6 +2145,48 @@ describe('artifact briefs carry the conversation', () => {
     expect(brief).toContain('klimatisierter ÖPNV');
     // The planner's order must still be the instruction, so it comes LAST.
     expect(brief.indexOf('AUFTRAG:')).toBeGreaterThan(brief.indexOf('Cooling Zones'));
+  });
+
+  it('hands a deck the numbers tabelle_auswerten computed this turn (#6169)', async () => {
+    runDocGeneration.mockResolvedValue({
+      documentId: 'd4',
+      title: 'Umfrage',
+      subtype: 'presentations' as const,
+      url: '/office/d4',
+    });
+    const computed = {
+      operation: 'Berechnung',
+      entries: [],
+      summary: 'Zufrieden: 62 von 140 (44,3 %)',
+    };
+    const deck = (over: Partial<ChatGraphState>) =>
+      makeCreateDocTool({
+        kind: 'presentation',
+        sse: fakeSse([]) as Parameters<typeof makeCreateDocTool>[0]['sse'],
+        state: stateWith([{ role: 'user', content: 'Werte die Umfrage aus' }], {
+          attachmentContext: 'Antwort;Note\nja;2\nnein;4',
+          ...over,
+        }),
+        req: {} as Parameters<typeof makeCreateDocTool>[0]['req'],
+      });
+
+    await exec(deck({ computedResult: computed, computedResultFresh: true }), {
+      prompt: 'Präsentation zur Umfrage',
+    });
+    const brief = (runDocGeneration.mock.calls[0]?.[0] as { userContent: string }).userContent;
+    expect(brief).toContain('BERECHNETES ERGEBNIS');
+    expect(brief).toContain('62 von 140 (44,3 %)');
+    // The raw table stays (quotes, labels), and the order is still last.
+    expect(brief).toContain('ja;2');
+    expect(brief.indexOf('AUFTRAG:')).toBeGreaterThan(brief.indexOf('62 von 140'));
+
+    // A result forwarded from an earlier turn is no basis for this deck.
+    runDocGeneration.mockClear();
+    await exec(deck({ computedResult: computed, computedResultFresh: false }), {
+      prompt: 'Präsentation zur Umfrage',
+    });
+    const stale = (runDocGeneration.mock.calls[0]?.[0] as { userContent: string }).userContent;
+    expect(stale).not.toContain('BERECHNETES ERGEBNIS');
   });
 
   it('keeps the sources block alongside the transcript', async () => {

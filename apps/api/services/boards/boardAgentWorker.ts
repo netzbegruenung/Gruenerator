@@ -54,7 +54,7 @@ import {
   sweepDeadAgentTasks,
   taskGraphContext,
 } from './agentTaskService.js';
-import { addRowsToBoardLive } from './boardLiveRowService.js';
+import { addBoardCards } from './boardLiveWrites.js';
 import { resolveNewCardColumn } from './BoardService.js';
 import { inheritBoardSharingToDocument } from './boardSharingService.js';
 import { linkAgentDocumentToCard } from './cardDocumentService.js';
@@ -387,7 +387,7 @@ async function processTask(task: AgentTask): Promise<void> {
         ...(t.description != null && { description: t.description }),
         ...(t.dueDate != null && { dueDate: t.dueDate }),
       }));
-      await addRowsToBoardLive(task.board_id, rows, task.requested_by);
+      await addBoardCards(task.board_id, rows, task.requested_by);
 
       // tasks_run (#3549): the cards the Grünerator can do itself get their own
       // run; dependencies between them order the runs and carry results forward.
@@ -446,7 +446,13 @@ async function processTask(task: AgentTask): Promise<void> {
     // Deliver a created text artifact: spin up a document and reply with a link.
     const deliverAsDocument = async (): Promise<void> => {
       const title = deriveTitle(task.task_text, content);
-      const doc = await createDocumentWithContent(title, content, 'blank', task.requested_by);
+      const doc = await createDocumentWithContent(
+        title,
+        content,
+        'blank',
+        task.requested_by,
+        'job'
+      );
       const relativeUrl = `/office/${doc.id}`;
 
       // Share the document with everyone who can access the board, and record it

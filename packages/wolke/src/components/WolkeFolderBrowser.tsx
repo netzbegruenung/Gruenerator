@@ -10,7 +10,7 @@ import useWolkePreferencesStore from '../stores/wolkePreferencesStore';
 import FolderStarButton from './FolderStarButton';
 import WolkeTreeBrowser from './WolkeTreeBrowser';
 
-import { cn } from '@gruenerator/ui';
+import { cn, Skeleton } from '@gruenerator/ui';
 
 type ViewMode = 'tree' | 'grid';
 
@@ -181,7 +181,7 @@ const GridView = ({
     return (
       <div className="flex flex-col gap-xs py-xs">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="h-10 rounded-lg bg-black/5 dark:bg-white/5 animate-pulse" />
+          <Skeleton key={i} className="h-10 rounded-lg bg-black/5 dark:bg-white/5" />
         ))}
       </div>
     );

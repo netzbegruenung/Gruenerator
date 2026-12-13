@@ -8,8 +8,10 @@ import {
   notebookResolvedAnswerModeSchema,
   notebookSourceRefSchema,
   notebookSourceTierSchema,
+  recipesUsedSchema,
   type NotebookAnswerModeReason,
   type NotebookResolvedAnswerMode,
+  type RecipeUsed,
   type NotebookSourceTier,
 } from '@gruenerator/contracts';
 import { z } from 'zod';
@@ -23,7 +25,8 @@ import { createLogger } from '../../utils/logger.js';
 import { ThreadId, UserId } from '../../utils/types/branded.js';
 
 import { withImageProxy } from './services/searchImagePayload.js';
-import { canAccessThread } from './services/threadAccessService.js';
+import { dropDeadCanvasStamps } from './services/sharepicCanvasStamps.js';
+import { canAccessThread, isThreadOwner } from './services/threadAccessService.js';
 import { type MentionChip, persistedMentionChipsSchema } from './services/threadMentionRefs.js';
 import { getUser } from './services/threadPersistenceService.js';
 
@@ -211,6 +214,16 @@ router.get('/', async (req, res) => {
       if (status === 'streaming') liveStreamIds.add(String(lastRow.id));
     }
 
+    // A sharepic stamped with a canvas that is now in the trash must not send
+    // „Im Studio öffnen" there: parsed once here, the stamp is dropped in place.
+    for (const msg of messages) {
+      msg.tool_results = parseJsonField(msg.tool_results, 'tool_results', msg.id);
+    }
+    await dropDeadCanvasStamps(
+      postgres,
+      messages.map((msg) => msg.tool_results)
+    );
+
     const formattedMessages = messages.map((msg) => {
       const parsedToolResults = parseJsonField(msg.tool_results, 'tool_results', msg.id);
       const parsedToolCalls = parseJsonField(msg.tool_calls, 'tool_calls', msg.id);
@@ -265,6 +278,7 @@ router.get('/', async (req, res) => {
             turnDurationMs?: number;
             answerMode?: NotebookResolvedAnswerMode;
             answerModeReason?: NotebookAnswerModeReason;
+            recipesUsed?: RecipeUsed[];
             sourceTier?: NotebookSourceTier;
             followUpSuggestions?: string[];
             briefing?: Record<string, unknown>;
@@ -294,6 +308,7 @@ router.get('/', async (req, res) => {
           const answerMode = notebookResolvedAnswerModeSchema.safeParse(meta.answerMode);
           const answerModeReason = notebookAnswerModeReasonSchema.safeParse(meta.answerModeReason);
           const sourceTier = notebookSourceTierSchema.safeParse(meta.sourceTier);
+          const recipesUsed = recipesUsedSchema.safeParse(meta.recipesUsed);
           metadata = {
             ...(typeof meta.intent === 'string' && { intent: meta.intent }),
             ...(typeof meta.searchCount === 'number' && { searchCount: meta.searchCount }),
@@ -327,6 +342,10 @@ router.get('/', async (req, res) => {
             ...(answerMode.success && { answerMode: answerMode.data }),
             // Warum der Modus lief — „automatisch gewählt" überlebt so den Reload.
             ...(answerModeReason.success && { answerModeReason: answerModeReason.data }),
+            // „Rezept: …" unter der Antwort — Chat wie Notebook-Seite. Fehlte
+            // hier bis 11/2026, die Zeile verschwand beim Reload.
+            ...(recipesUsed.success &&
+              recipesUsed.data.length > 0 && { recipesUsed: recipesUsed.data }),
             // Quellen-Ampel: the note under a notebook answer that ran with the tier on.
             ...(sourceTier.success &&
               sourceTier.data === 'documents-first' && {
@@ -486,7 +505,7 @@ router.delete('/', async (req, res) => {
     if ((thread as { user_id: string }[]).length === 0) {
       return res.status(404).json({ error: 'Thread not found' });
     }
-    if ((thread as { user_id: string }[])[0].user_id !== user.id) {
+    if (!(await isThreadOwner(ThreadId(threadId), UserId(user.id)))) {
       return res.status(403).json({ error: 'Only thread owner can delete messages' });
     }
 

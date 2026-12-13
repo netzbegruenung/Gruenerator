@@ -2,6 +2,7 @@ import { useUserProfileStore } from '@gruenerator/chat/stores';
 import {
   type ChatBackground,
   type FeedbackButtonMode,
+  type StartLayout,
   type StartPage,
   type SupportedLocale,
   type TtsVoiceId,
@@ -22,7 +23,7 @@ import apiClient, { setLoggingOutFlag } from '../components/utils/apiClient';
 import { CURRENT_INSTANCE } from '../config/instance';
 import { getCachedAuthEntry } from '../features/auth/instantAuthCache';
 import { INSTANT_AUTH_CACHE, LOGIN_INTENT, LOGOUT_TIMESTAMP } from '../features/auth/storageKeys';
-import { clearCreatorSession } from '../features/image-studio/freitext/creatorSession';
+import { clearCreatorSession } from '../features/image-studio/freitext/creatorSessionStorage';
 import { authClient } from '../lib/authClient';
 import { sessionDebug } from '../lib/sessionDebug';
 import { openDesktopLogin, type AuthSource } from '../utils/desktopAuth';
@@ -100,10 +101,11 @@ export interface AuthStore {
   updateLocale: (newLocale: SupportedLocale) => Promise<boolean>;
   updateChatBackground: (background: ChatBackground) => Promise<boolean>;
   updateStartPage: (page: StartPage) => Promise<boolean>;
+  updateStartLayout: (layout: StartLayout) => Promise<boolean>;
   updateTtsVoice: (voiceId: TtsVoiceId | null) => Promise<boolean>;
   updateFeedbackButton: (mode: FeedbackButtonMode) => Promise<boolean>;
   updateA11yPreference: (
-    field: 'reduce_motion' | 'reduce_transparency' | 'show_skip_link',
+    field: 'reduce_motion' | 'reduce_transparency' | 'show_skip_link' | 'show_page_elements',
     enabled: boolean
   ) => Promise<boolean>;
   /**
@@ -766,6 +768,31 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     }
   },
 
+  // How `/start` is laid out: Chat and Arbeiten as tabs, or one combined page.
+  updateStartLayout: async (layout: StartLayout): Promise<boolean> => {
+    try {
+      const result = await getContractsClient().userProfile.updateProfile({
+        body: { start_layout: layout },
+      });
+      if (result.status !== 200) {
+        console.error('[AuthStore] Error updating start layout:', result.status);
+        toast.error('Aufbau der Startseite konnte nicht gespeichert werden.');
+        return false;
+      }
+
+      set((state) => ({
+        user: state.user ? { ...state.user, ...result.body.profile } : null,
+      }));
+
+      return true;
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      console.error('[AuthStore] Error updating start layout:', errorMessage);
+      toast.error('Aufbau der Startseite konnte nicht gespeichert werden.');
+      return false;
+    }
+  },
+
   // Voice for speech output. `null` clears the choice; the server then uses
   // DEFAULT_TTS_VOICE_ID. Persisted via the profile update contract like the
   // start page, so the session caches learn about it on the same path.
@@ -826,7 +853,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   // Visual-accessibility preferences (Animationen/Transparenz reduzieren).
   // Optimistic so App.tsx flips the <html> data attribute on the same frame.
   updateA11yPreference: async (
-    field: 'reduce_motion' | 'reduce_transparency' | 'show_skip_link',
+    field: 'reduce_motion' | 'reduce_transparency' | 'show_skip_link' | 'show_page_elements',
     enabled: boolean
   ): Promise<boolean> => {
     const previous = get().user?.[field] ?? false;

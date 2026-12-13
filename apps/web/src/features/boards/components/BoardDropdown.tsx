@@ -25,6 +25,7 @@ import {
   FiSettings,
   FiActivity,
   FiCopy,
+  FiDownload,
 } from 'react-icons/fi';
 import { PiStar, PiStarFill } from 'react-icons/pi';
 
@@ -32,7 +33,8 @@ import { type NativeEditorBarAction, useNativeEditorBar } from '../../../hooks/u
 
 import { ShareBoardDialog } from './ShareBoardDialog';
 
-import type { BoardSettingsSection } from './board-overview/settings/BoardSettingsOverlay';
+import type { DeckExportFormat } from '../transfer/exportDeck';
+import type { BoardSettingsSection } from './board-overview/settings/BoardSettingsDialog';
 
 interface BoardMenuItem extends NativeEditorBarAction {
   icon: ReactNode;
@@ -55,6 +57,8 @@ interface BoardDropdownProps {
   onOpenSettings?: () => void;
   onOpenActivity?: () => void;
   onDuplicate?: () => void;
+  /** Nextcloud-Deck-Formate; nur Lesen, also auch für Betrachter*innen. */
+  onExport?: (format: DeckExportFormat) => void;
   // When provided (kanban), share + destructive actions route into the full
   // settings overlay instead of the dropdown's own dialogs.
   onOpenFullSettings?: (section: BoardSettingsSection) => void;
@@ -76,6 +80,7 @@ export const BoardDropdown = memo(function BoardDropdown({
   onOpenSettings,
   onOpenActivity,
   onDuplicate,
+  onExport,
   onOpenFullSettings,
   isFavourite,
   onToggleFavourite,
@@ -108,7 +113,7 @@ export const BoardDropdown = memo(function BoardDropdown({
       id: 'favourite',
       label: isFavourite ? 'Aus Favoriten entfernen' : 'Zu Favoriten',
       icon: isFavourite ? (
-        <PiStarFill className="mr-2 text-primary-600" size={14} />
+        <PiStarFill className="mr-2 text-primary-600 dark:text-primary-400" size={14} />
       ) : (
         <PiStar className="mr-2" size={14} />
       ),
@@ -160,6 +165,22 @@ export const BoardDropdown = memo(function BoardDropdown({
             label: 'Board duplizieren',
             icon: <FiCopy className="mr-2" size={14} />,
             run: onDuplicate,
+          },
+        ]
+      : []),
+    ...(onExport
+      ? [
+          {
+            id: 'export-deck-json',
+            label: 'Als Deck-JSON exportieren',
+            icon: <FiDownload className="mr-2" size={14} />,
+            run: () => onExport('json'),
+          },
+          {
+            id: 'export-deck-csv',
+            label: 'Als CSV exportieren',
+            icon: <FiDownload className="mr-2" size={14} />,
+            run: () => onExport('csv'),
           },
         ]
       : []),
@@ -256,6 +277,7 @@ export const BoardDropdown = memo(function BoardDropdown({
                 value={renameValue}
                 onChange={(e) => setRenameValue(e.target.value)}
                 placeholder="Board-Name"
+                // eslint-disable-next-line jsx-a11y/no-autofocus -- rename dialog opened by the user
                 autoFocus
               />
             </div>

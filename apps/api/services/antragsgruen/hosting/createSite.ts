@@ -4,7 +4,7 @@
  *
  * Der Weg ist der des Browsers, weil Antragsgrün dafür keine API hat:
  *
- * 1. Login des Grünerator-Kontos (`/user/login`),
+ * 1. Login des Grünerator-Kontos (`/login`),
  * 2. Seite anlegen (`/createsite`, Plugin `antragsgruen_sites`; das Konto wird
  *    Admin der neuen Seite),
  * 3. auf der neuen Seite die Person per E-Mail in die Gruppe „Seiten-Admin"
@@ -19,10 +19,17 @@
  */
 import * as cheerio from 'cheerio';
 
+import {
+  FormStepError,
+  type FormClient,
+  alertsOf,
+  csrfOf,
+  formValuesOf,
+} from '../../webForms/formClient.js';
+
 import { setAgenda, type AgendaEntry } from './agenda.js';
-import { AntragsgruenFormError, FormClient, alertsOf, csrfOf, formValuesOf } from './formClient.js';
 import { motionTypeOf, splitSiteUrl } from './motions.js';
-import { login, type HostingConfig } from './session.js';
+import { botClient, login, type HostingConfig } from './session.js';
 
 export interface SiteRequest {
   title: string;
@@ -97,10 +104,7 @@ function wizardForm(req: SiteRequest, csrf: string): URLSearchParams {
 
 function fail(step: string, message: string, html?: string): never {
   const alerts = html ? alertsOf(html) : [];
-  throw new AntragsgruenFormError(
-    alerts.length ? `${message}: ${alerts.join(' · ')}` : message,
-    step
-  );
+  throw new FormStepError(alerts.length ? `${message}: ${alerts.join(' · ')}` : message, step);
 }
 
 export async function isSubdomainAvailable(
@@ -220,25 +224,21 @@ async function handOverAdminEmail(
 export async function createAntragsgruenSite(
   req: SiteRequest,
   config: HostingConfig,
-  client: FormClient = new FormClient()
+  client: FormClient = botClient()
 ): Promise<CreatedSite> {
   if (!SUBDOMAIN_RE.test(req.subdomain)) {
-    throw new AntragsgruenFormError(`Ungültige Subdomain „${req.subdomain}"`, 'validate');
+    throw new FormStepError(`Ungültige Subdomain „${req.subdomain}"`, 'validate');
   }
   await login(client, config);
   if (!(await isSubdomainAvailable(client, config, req.subdomain))) {
-    throw new AntragsgruenFormError(
-      `Die Subdomain „${req.subdomain}" ist vergeben`,
-      'check-subdomain'
-    );
+    throw new FormStepError(`Die Subdomain „${req.subdomain}" ist vergeben`, 'check-subdomain');
   }
   const url = await createSiteForm(client, config, req);
   try {
     await inviteAsSiteAdmin(client, url, req);
   } catch (err) {
     // Die Seite steht schon; ohne die URL wüsste niemand, wo nachzuholen ist.
-    if (err instanceof AntragsgruenFormError)
-      throw new AntragsgruenFormError(err.message, err.step, url);
+    if (err instanceof FormStepError) throw new FormStepError(err.message, err.step, url);
     throw err;
   }
   // Die Person ist Admin und hat ihre Zugangsdaten; scheitert nur das Umstellen
@@ -247,7 +247,7 @@ export async function createAntragsgruenSite(
   try {
     await handOverAdminEmail(client, url, req.invitee.email);
   } catch (err) {
-    if (!(err instanceof AntragsgruenFormError)) throw err;
+    if (!(err instanceof FormStepError)) throw err;
     adminEmailHandedOver = false;
   }
   let agendaSet: boolean | null = null;
@@ -258,7 +258,7 @@ export async function createAntragsgruenSite(
       await setAgenda(client, origin, consultation, req.agenda, type.id);
       agendaSet = true;
     } catch (err) {
-      if (!(err instanceof AntragsgruenFormError)) throw err;
+      if (!(err instanceof FormStepError)) throw err;
       agendaSet = false;
     }
   }

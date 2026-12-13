@@ -2,7 +2,7 @@ name: Docs Freshness (PR)
 
 # Shift-left companion to docs-freshness.yml. On PRs that touch UI source, a
 # read-only Claude agent audits ONLY the docs whose feature folder maps to the
-# changed files (reverse of AREA_HINTS in check-docs-freshness.ts) and posts one
+# changed files (reverse of AREA_HINTS in docsFreshnessAreas.ts) and posts one
 # sticky, marker-keyed PR comment. Non-blocking (continue-on-error) while we
 # calibrate signal; the weekly full-scope issue-filer stays as the safety net.
 
@@ -37,12 +37,11 @@ on:
       # pages lives here, and this path was missing when TTS moved to KugelAudio.
       - 'apps/api/services/voice/**'
       - 'packages/core/src/models/**'
-      # Pre-existing gaps: these three were in AREA_HINTS but never here, so a
-      # PR touching only them started no audit at all — the same silent miss
-      # this PR is about, one step earlier in the chain.
-      - 'apps/api/routes/mcp-server/**' # integrationen/
-      - 'packages/sheets/**' # office/
-      - 'packages/docs/**' # office/
+      # Connection and editor sources referenced by the topic folders.
+      - 'apps/api/routes/connections/**' # guides/verbinden/
+      - 'apps/api/routes/mcp-server/**' # guides/verbinden/
+      - 'packages/sheets/**' # guides/texte-dokumente/
+      - 'packages/docs/**' # guides/texte-dokumente/
 
 permissions:
   contents: read
@@ -59,8 +58,8 @@ jobs:
     name: Audit affected docs
     if: github.event.action != 'labeled' || github.event.label.name == 'docs-check'
     runs-on: ubuntu-latest
-    # Only a handful of docs per PR; each audit idles waiting on the agent.
-    timeout-minutes: 60
+    # Shared navigation changes can affect several topics at once.
+    timeout-minutes: 120
     steps:
       - name: Remove trigger label
         if: github.event.action == 'labeled'

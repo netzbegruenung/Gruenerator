@@ -15,6 +15,8 @@
 import fs from 'fs';
 import path from 'path';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
+import { embedAiContentCredentials } from '../media/aiContentCredentials.js';
 import { recordOperation } from '../usage/UsageTrackingService.js';
 
 import type {
@@ -120,18 +122,18 @@ class MeliousImageService {
   private async storeImage(base64: string, extension: string): Promise<DownloadResult> {
     const now = new Date();
     const today = now.toISOString().split('T')[0]!;
-    const baseDir = path.join(process.cwd(), 'uploads', 'flux', 'results', today);
+    const baseDir = uploadsPath('flux', 'results', today);
     const filename = `melious_image_${now.toISOString().replace(/[:.]/g, '-')}.${extension}`;
     const filePath = path.join(baseDir, filename);
     fs.mkdirSync(baseDir, { recursive: true });
-    const buffer = Buffer.from(base64, 'base64');
+    const buffer = await embedAiContentCredentials(Buffer.from(base64, 'base64'));
     fs.writeFileSync(filePath, buffer);
     return {
       filePath,
       relativePath: path.join('uploads', 'flux', 'results', today, filename),
       filename,
       size: buffer.length,
-      base64,
+      base64: buffer.toString('base64'),
     };
   }
 }

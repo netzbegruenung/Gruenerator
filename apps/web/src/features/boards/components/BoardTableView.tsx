@@ -30,14 +30,14 @@ type TableRowData = {
 
 function CellRenderer({ field, value }: { field: Field; value: unknown }) {
   if (value === null || value === undefined || value === '') {
-    return <span className="text-grey-300">—</span>;
+    return <span className="text-muted-foreground">—</span>;
   }
 
   switch (field.type) {
     case 'singleSelect': {
       const options = (field.typeOptions.options ?? []) as SelectOption[];
       const opt = options.find((o) => o.id === value);
-      if (!opt) return <span className="text-grey-300">—</span>;
+      if (!opt) return <span className="text-muted-foreground">—</span>;
       return (
         <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ring-grey-200 dark:ring-grey-600 text-foreground">
           <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: opt.color }} />
@@ -49,7 +49,7 @@ function CellRenderer({ field, value }: { field: Field; value: unknown }) {
       const ids = Array.isArray(value) ? value : [];
       const options = (field.typeOptions.options ?? []) as SelectOption[];
       const selected = options.filter((o) => ids.includes(o.id));
-      if (selected.length === 0) return <span className="text-grey-300">—</span>;
+      if (selected.length === 0) return <span className="text-muted-foreground">—</span>;
       return (
         <div className="flex flex-wrap gap-1">
           {selected.map((opt) => (
@@ -65,7 +65,7 @@ function CellRenderer({ field, value }: { field: Field; value: unknown }) {
       );
     }
     case 'date': {
-      if (typeof value !== 'string') return <span className="text-grey-300">—</span>;
+      if (typeof value !== 'string') return <span className="text-muted-foreground">—</span>;
       return (
         <span className="text-xs text-grey-500">
           {new Date(value).toLocaleDateString('de-DE', {
@@ -78,7 +78,11 @@ function CellRenderer({ field, value }: { field: Field; value: unknown }) {
     }
     case 'checkbox':
       return (
-        <span className={value ? 'text-primary-600' : 'text-grey-300'}>{value ? '✓' : '○'}</span>
+        <span
+          className={value ? 'text-primary-600 dark:text-primary-400' : 'text-muted-foreground'}
+        >
+          {value ? '✓' : '○'}
+        </span>
       );
     case 'url':
       return typeof value === 'string' ? (
@@ -92,7 +96,7 @@ function CellRenderer({ field, value }: { field: Field; value: unknown }) {
           {value}
         </a>
       ) : (
-        <span className="text-grey-300">—</span>
+        <span className="text-muted-foreground">—</span>
       );
     case 'number':
       return <span className="text-xs tabular-nums">{String(value)}</span>;

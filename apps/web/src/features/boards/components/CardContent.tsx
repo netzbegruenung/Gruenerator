@@ -8,11 +8,13 @@ import { useBoardReadOnly } from '../context/BoardReadOnlyContext';
 import { useOpenCardMenu } from '../context/CardMenuContext';
 import { useTaskDone } from '../context/TaskDoneContext';
 import { checklistProgress, FIELD_IDS, parseAssignees, parseChecklists } from '../types';
+import { readableTextOn } from '../utils/labelColor';
 import { parseLocalDate } from '../utils/recurrence';
 
 import type { Row, Field, SelectOption } from '../types';
 
 import { RobotAvatar } from '@/components/common/RobotAvatar';
+import { stripMarkdownForPreview } from '@/components/utils/documentOverviewUtils';
 import { cn } from '@/utils/cn';
 
 interface CardContentProps {
@@ -60,7 +62,7 @@ export const CardContent = memo(function CardContent({
   const isBeingDragged = activeUser?.draggedCardId === row.id;
 
   const title = (row.cells[FIELD_IDS.TITLE] as string) || '';
-  const description = (row.cells[FIELD_IDS.DESCRIPTION] as string) || '';
+  const description = stripMarkdownForPreview(row.cells[FIELD_IDS.DESCRIPTION] as string);
   const dueDate = row.cells[FIELD_IDS.DUE_DATE] as string | null;
   const labelIds = useMemo(() => (row.cells[FIELD_IDS.LABELS] ?? []) as string[], [row.cells]);
   const assignees = useMemo(() => parseAssignees(row.cells[FIELD_IDS.ASSIGNEE]), [row.cells]);
@@ -143,8 +145,11 @@ export const CardContent = memo(function CardContent({
 
       {isBeingEdited && activeUser && (
         <div
-          className="absolute -top-1.5 -right-1.5 flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-medium text-white shadow-sm z-10"
-          style={{ backgroundColor: activeUser.user.color }}
+          className="absolute -top-1.5 -right-1.5 flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-medium shadow-sm z-10"
+          style={{
+            backgroundColor: activeUser.user.color,
+            color: readableTextOn(activeUser.user.color),
+          }}
           title={`${activeUser.user.name} bearbeitet`}
         >
           <RobotAvatar
@@ -183,7 +188,7 @@ export const CardContent = memo(function CardContent({
         </Badge>
       )}
 
-      <p className="text-sm text-foreground m-0 leading-snug font-medium">
+      <p className="text-sm text-foreground m-0 leading-snug font-medium [overflow-wrap:anywhere]">
         {row.icon && <span className="mr-1">{row.icon}</span>}
         <EditableTitle
           as="span"
@@ -201,7 +206,9 @@ export const CardContent = memo(function CardContent({
       </p>
 
       {description && (
-        <p className="text-xs text-grey-500 m-0 mt-1 line-clamp-2 leading-relaxed">{description}</p>
+        <p className="text-xs text-grey-500 m-0 mt-1 line-clamp-2 leading-relaxed [overflow-wrap:anywhere]">
+          {description}
+        </p>
       )}
 
       {(formattedDate ||
@@ -228,7 +235,9 @@ export const CardContent = memo(function CardContent({
             <span
               className={cn(
                 'inline-flex items-center gap-0.5 text-[10px]',
-                checklist.done === checklist.total ? 'text-primary-600' : 'text-grey-400'
+                checklist.done === checklist.total
+                  ? 'text-primary-600 dark:text-primary-400'
+                  : 'text-grey-400'
               )}
             >
               <FiCheckSquare size={10} />

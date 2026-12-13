@@ -69,7 +69,14 @@ import {
   trashAbrechnung,
 } from '../reisekosten/abrechnungService.js';
 import { getSharedMediaService, type TrashedShareRow } from '../sharedMediaService.js';
-import { purgeUserSite, restoreUserSite, USER_SITE_TRASH } from '../sites/userSiteTrash.js';
+import {
+  getTrashedUserSite,
+  listTrashedUserSites,
+  purgeUserSite,
+  restoreUserSite,
+  trashUserSite,
+  USER_SITE_TRASH,
+} from '../sites/userSiteTrash.js';
 import {
   STUDIO_ASSET_TRASH,
   purgeStudioAsset,
@@ -94,6 +101,11 @@ import {
   purgeUserAgent,
   USER_AGENT_TRASH,
 } from '../userAgents/userAgentsRepository.js';
+import {
+  purgeVideoAiProject,
+  trashVideoAiProject,
+  VIDEO_AI_PROJECT_TRASH,
+} from '../videoAi/projectRepository.js';
 
 import {
   getTrashedOwnedRow,
@@ -104,6 +116,7 @@ import {
   restoreOwnedRow,
   trashOwnedRow,
   type OwnedRestoreResult,
+  type OwnedTrashLookup,
   type OwnedTrashResult,
   type OwnedTrashTable,
   type Trashed,
@@ -374,6 +387,12 @@ interface OwnedKindSpec<Row> {
   title(row: Trashed<Row>): string;
   subtype?(row: Trashed<Row>): string | null;
   trash(userId: string, id: string): Promise<OwnedTrashResult>;
+  /** Only where more people than the owner see a trashed row. */
+  list?(
+    userId: string,
+    opts: { limit: number; before: TrashCursor | null }
+  ): Promise<Array<Trashed<Row>>>;
+  get?(userId: string, id: string): Promise<OwnedTrashLookup<Row>>;
   /** Only where a restore can clash with more than a unique index. */
   restore?(userId: string, id: string): Promise<OwnedRestoreResult>;
   purge(id: string, cutoff: Date | null): Promise<boolean>;
@@ -390,10 +409,15 @@ function ownedRowHandler<Row>(spec: OwnedKindSpec<Row>): TrashKindHandler {
     });
   return {
     async listTrashed(userId, opts) {
-      return (await listTrashedOwnedRows<Row>(spec.table, userId, opts)).map(item);
+      return (
+        await (spec.list ?? ((u, o) => listTrashedOwnedRows<Row>(spec.table, u, o)))(userId, opts)
+      ).map(item);
     },
     async getTrashed(userId, id) {
-      const found = await getTrashedOwnedRow<Row>(spec.table, userId, id);
+      const found = await (spec.get ?? ((u, i) => getTrashedOwnedRow<Row>(spec.table, u, i)))(
+        userId,
+        id
+      );
       return typeof found === 'string' ? found : item(found);
     },
     trash: spec.trash,
@@ -445,7 +469,9 @@ const userSiteHandler = ownedRowHandler<Titled>({
   kind: 'user_site',
   table: USER_SITE_TRASH,
   title: (row) => titled(row.title, 'Unbenannte Website'),
-  trash: (userId, id) => trashOwnedRow(USER_SITE_TRASH, userId, id),
+  list: listTrashedUserSites,
+  get: getTrashedUserSite,
+  trash: trashUserSite,
   restore: restoreUserSite,
   purge: purgeUserSite,
 });
@@ -504,6 +530,14 @@ const podcastHandler = ownedRowHandler<Titled>({
   title: (row) => titled(row.title, 'Unbenannter Podcast'),
   trash: trashPodcast,
   purge: purgePodcast,
+});
+
+const videoAiProjectHandler = ownedRowHandler<Titled>({
+  kind: 'video_ai_project',
+  table: VIDEO_AI_PROJECT_TRASH,
+  title: (row) => titled(row.title, 'Unbenannter KI-Schnitt'),
+  trash: trashVideoAiProject,
+  purge: purgeVideoAiProject,
 });
 
 const studioAssetHandler = ownedRowHandler<Titled & Pick<StudioAssetRow, 'kind'>>({
@@ -567,6 +601,7 @@ export const TRASH_KINDS = {
   explainable: explainableHandler,
   podcast: podcastHandler,
   studio_asset: studioAssetHandler,
+  video_ai_project: videoAiProjectHandler,
 } satisfies Record<TrashKind, TrashKindHandler>;
 
 export function trashHandlerFor(kind: TrashKind): TrashKindHandler {

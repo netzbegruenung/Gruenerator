@@ -13,14 +13,14 @@
         {
           "id": "canvas",
           "title": "Studio",
-          "description": "KI-Bilder, Sharepics & Reels",
+          "description": "Videos, Sharepics, KI-Bilder & Uploads",
           "path": "/studio"
         },
         {
           "id": "wissen",
-          "title": "Wissen",
-          "description": "Recherche & Notebooks",
-          "path": "/wissen"
+          "title": "Notebooks",
+          "description": "Programme & Beschlüsse befragen",
+          "path": "/marktplatz?art=notebooks"
         }
       ]
     },
@@ -65,82 +65,22 @@
       "title": "Studio — Bilder, Sharepics, Reels",
       "tools": [
         {
-          "id": "canvas-vorlagen",
-          "title": "Vorlagen",
-          "description": "Sharepics & Designs",
-          "path": "/vorlagen"
-        },
-        {
           "id": "canvas-ki",
-          "title": "KI-Bilder",
-          "description": "Erstellen & bearbeiten",
-          "path": "/studio"
-        },
-        {
-          "id": "reels-untertitel",
-          "title": "Untertitel",
-          "description": "Untertitel für Clips",
-          "path": "/studio/video"
+          "title": "Neues Sharepic",
+          "description": "Mit Vorlage oder leerer Seite starten",
+          "path": "/studio/sharepic/neu"
         },
         {
           "id": "studio-videoeditor",
           "title": "Video-Editor",
-          "description": "Clips schneiden & gestalten",
+          "description": "Reels mit Schnitt, Text & Musik",
           "path": "/studio/videoeditor"
         },
         {
-          "id": "parteitage",
-          "title": "Parteitage",
-          "description": "Reden als Reels",
-          "path": "/parteitage"
-        },
-        {
-          "id": "studio-voice",
-          "title": "Voice",
-          "description": "Text vertonen",
-          "path": "/voice"
-        }
-      ]
-    },
-    {
-      "id": "studio-werkzeuge",
-      "title": "Studio — Weitere Tools",
-      "tools": [
-        {
-          "id": "profilbild",
-          "title": "Profilbild",
-          "description": "Freistellen & Hintergrund wechseln",
-          "path": "/studio/profilbild"
-        },
-        {
-          "id": "sticker",
-          "title": "Sticker & Hintergründe",
-          "description": "Sticker erstellen, teilen & entdecken",
-          "path": "/studio/sticker"
-        },
-        {
-          "id": "bild-erweitern",
-          "title": "Bild erweitern",
-          "description": "Auf ein neues Format ergänzen",
-          "path": "/studio/erweitern"
-        },
-        {
-          "id": "freisteller",
-          "title": "Hintergrund entfernen",
-          "description": "Person oder Motiv freistellen",
-          "path": "/studio/freistellen"
-        },
-        {
-          "id": "mediathek",
-          "title": "Mediathek",
-          "description": "Deine Bilder, Videos & Audios",
-          "path": "/studio/mediathek"
-        },
-        {
-          "id": "bildgenerator-at",
-          "title": "Bildgenerator",
-          "description": "Sharepics der Grünen Österreich",
-          "external": true
+          "id": "reels-untertitel",
+          "title": "Auto-Untertitel",
+          "description": "Videos automatisch untertiteln",
+          "path": "/studio/video"
         }
       ]
     },
@@ -159,6 +99,12 @@
           "title": "Projekte",
           "description": "Chats & Inhalte bündeln",
           "path": "/projekte"
+        },
+        {
+          "id": "sites",
+          "title": "Sites",
+          "description": "Website für deine Kandidatur",
+          "path": "/sites"
         }
       ]
     },
@@ -206,6 +152,12 @@
           "title": "Transparenz",
           "description": "Verbrauch & CO₂ des Grünerators",
           "path": "/transparenz"
+        },
+        {
+          "id": "wrapped",
+          "title": "Grünerator Wrapped",
+          "description": "Dein Jahr 2026 und das der Landesverbände",
+          "path": "/wrapped"
         }
       ]
     }
@@ -221,25 +173,20 @@
       "path": "/grueneratoren",
       "subtitle": "Deine Agents, Rezepte und Aufgaben"
     },
-    "tool-bild-erweitern": {
-      "title": "Bild erweitern",
-      "path": "/studio/erweitern",
-      "subtitle": "KI ergänzt dein Bild auf ein neues Format"
-    },
     "tool-chat": {
       "title": "Chat",
       "path": "/chat",
       "subtitle": "KI-Assistent"
     },
-    "tool-freisteller": {
-      "title": "Hintergrund entfernen",
-      "path": "/studio/freistellen",
-      "subtitle": "Person oder Motiv in Sekunden freistellen"
-    },
     "tool-imagine": {
       "title": "KI-Bild erstellen",
-      "path": "/studio",
-      "subtitle": "Bilder mit KI erstellen & bearbeiten"
+      "path": "/chat",
+      "subtitle": "Bilder mit KI im Chat erstellen & bearbeiten"
+    },
+    "tool-ki-schnitt": {
+      "title": "KI-Schnitt",
+      "path": "/studio/ki-schnitt",
+      "subtitle": "Aus Rohvideos einen fertigen Clip schneiden lassen"
     },
     "tool-marktplatz": {
       "title": "Marktplatz",
@@ -248,12 +195,12 @@
     },
     "tool-mediathek": {
       "title": "Mediathek",
-      "path": "/studio/mediathek",
+      "path": "/studio",
       "subtitle": "Alle deine Bilder, Sharepics, KI-Bilder, Videos und Audios"
     },
     "tool-notebooks": {
       "title": "Notebooks",
-      "path": "/notebooks",
+      "path": "/marktplatz?art=notebooks",
       "subtitle": "Wissensmanagement & Recherche"
     },
     "tool-parteitage": {
@@ -280,6 +227,11 @@
       "title": "Scanner",
       "path": "/scanner",
       "subtitle": "Fotos & Scans in Text umwandeln"
+    },
+    "tool-sites": {
+      "title": "Sites",
+      "path": "/sites",
+      "subtitle": "Eigene Website für Kandidat*innen erstellen"
     },
     "tool-sticker": {
       "title": "Sticker & Hintergründe",
@@ -329,6 +281,7 @@
   },
   "publicRoutes": [
     "/",
+    "/app",
     "/boards/public/:id",
     "/datenschutz",
     "/docs/:id",
@@ -339,6 +292,7 @@
     "/nutzungsbedingungen",
     "/office/:id",
     "/register",
+    "/render-host",
     "/share/:shareToken",
     "/sites/login",
     "/startseite",

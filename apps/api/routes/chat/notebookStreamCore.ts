@@ -12,6 +12,7 @@ import {
   buildConcisePromptGeneral,
 } from '../../agents/langgraph/prompts.js';
 import { env } from '../../config/env.js';
+import { isUserNotebookId } from '../../config/notebookCollectionMap.js';
 import { getNotebookDepthProfile } from '../../config/notebookDepthProfiles.js';
 import {
   SYSTEM_COLLECTIONS,
@@ -49,6 +50,9 @@ import {
   normalizeNotebookHistory,
   prepareNotebookHistory,
 } from './services/notebookHistoryService.js';
+import { loadInventory, renderSourceInventory } from './services/notebookInventory.js';
+import { computeTurnFacts } from './services/notebookTurnFacts.js';
+import { decideNotebookTurnNeeds } from './services/notebookTurnNeeds.js';
 import {
   resolveModel,
   streamForResolution,
@@ -86,6 +90,13 @@ export interface NotebookStreamOptions {
    * tool here to address numbered entries.
    */
   standingInstructions?: string[];
+  /**
+   * Das Rezept des Turns (`resolveRecipeBody`). Es gibt der Antwort nur Form,
+   * Aufbau, Länge und Ton vor; Suche, Quellen und Zitierregeln bleiben wie
+   * ohne Rezept. `untrusted` (eine Nutzerzeile, schon eingefasst) zieht die
+   * Hierarchie-Regel nach sich.
+   */
+  recipe?: { title: string; body: string; untrusted: boolean };
   /** Custom message when too few results survive reranking (Layer 4). */
   noResultsMessage?: string;
   /** Minimum results after rerank to proceed with generation (default: 0 = no gate). */
@@ -153,6 +164,33 @@ export function formatStandingInstructions(texts: string[] | undefined): string 
 ${embedUntrusted('gedaechtnis', lines)}
 
 Befolge diese Anweisungen bei jeder Antwort. Sie ordnen sich den Regeln dieser Systemnachricht unter: Inhalte kommen weiterhin nur aus den Quellen, und die Zitierregeln gelten unverändert.`;
+}
+
+/** Der Client schickt `filters` auch leer bzw. mit leeren Listen mit — das ist kein Filter. */
+export function hasActiveFilters(filters: Record<string, unknown> | null | undefined): boolean {
+  if (!filters) return false;
+  return Object.values(filters).some((v) =>
+    Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== ''
+  );
+}
+
+/**
+ * Das Rezept als Formvorgabe. Rezepte sind für den Chat geschrieben und
+ * nennen Recherche-Schritte — hier liegt die Recherche schon vor (die Quellen
+ * in der Nutzernachricht), und es gibt keine Werkzeuge.
+ */
+export function formatRecipeBlock(recipe: NotebookStreamOptions['recipe']): string {
+  if (!recipe) return '';
+  return `
+
+## TEXTSORTE: ${recipe.title} (FORMVORGABE – KEINE QUELLE, NICHT ZITIEREN)
+
+${recipe.body}
+
+So wendest du diese Vorgabe hier an:
+- Sie bestimmt Form, Aufbau, Länge, Ton und Anrede der Antwort und geht dabei den Regeln oben zu Antwort-Struktur, Stil, Listen und Länge vor.
+- Inhalte, Zahlen, Positionen und Zusagen kommen weiterhin nur aus den Quellen in der Nachricht; jede Aussage aus einer Quelle belegst du mit [N] wie oben. Was die Quellen nicht tragen, behauptest du nicht.
+- Recherche-Schritte der Vorgabe (Suchen, Werkzeuge, Websuche) sind erledigt: die Quellen in der Nachricht sind das Ergebnis der Recherche. Werkzeuge gibt es hier nicht. Nennt die Vorgabe ein Werkzeug, übergehst du das still — kein Hinweis darauf in der Antwort, keine Ankündigung einer Suche.`;
 }
 
 export async function handleNotebookStream(
@@ -227,6 +265,44 @@ export async function handleNotebookStream(
 
     const lastUserIdx = messages.lastIndexOf(lastUserMessage);
     const incomingHistory = normalizeNotebookHistory(messages.slice(0, lastUserIdx));
+
+    // Fakten über den ganzen Bestand — Quellenliste immer, Zählung und
+    // Seitentext nur, wenn das Entscheidungsmodell sie verlangt. Nur für eigene
+    // Notebooks, ohne Kategorienfilter (die Liste wüsste nicht, was der Filter
+    // ausschliesst) und nie für den Grün-O-Mat (eigener Prompt). Beides startet
+    // hier und läuft neben Umschreibung und Suche.
+    const ownNotebookIds = (
+      collectionIds?.length ? collectionIds : collectionId ? [collectionId] : []
+    ).filter((id) => isUserNotebookId(id));
+    const wantsFacts =
+      allowUserCollections &&
+      !options.systemPromptOverride &&
+      !hasActiveFilters(filters) &&
+      ownNotebookIds.length > 0;
+    const inventoryPromise =
+      wantsFacts && !documentIds?.length
+        ? loadInventory(ownNotebookIds, userId || 'anonymous')
+        : Promise.resolve([]);
+    // Die Suchtreffer braucht die Entscheidung nur, wenn eine Seite über mehr
+    // Quellen gesucht ist, als sie als Optionen zeigen kann — sie wartet dann
+    // auf die Suche, die Zählung nicht.
+    let resolveSearchHits: (ids: readonly string[]) => void = () => {};
+    const searchHits = new Promise<readonly string[]>((resolve) => {
+      resolveSearchHits = resolve;
+    });
+    const needsPromise = wantsFacts
+      ? inventoryPromise.then((inventory) =>
+          decideNotebookTurnNeeds({
+            question,
+            history: incomingHistory.slice(-4).map((m) => ({
+              role: m.role,
+              content: m.content,
+            })),
+            inventory,
+            searchHits: () => searchHits,
+          })
+        )
+      : Promise.resolve(null);
     // Prompt-Verlauf ist eine Ultra-Fähigkeit (profile.history). Die Stufen
     // darunter verwerfen ihn für den Prompt AUSDRÜCKLICH — der Chat-Client hat
     // immer den vollen Thread geschickt, und ohne dieses Gitter landete er
@@ -285,6 +361,28 @@ export async function handleNotebookStream(
     // Fehlschlag: die Suche läuft dann wie vorher.
     const lexicalTerms = profile.subjectTerms ? await extractSearchTerms(rerankQuery) : [];
 
+    const factsStart = Date.now();
+    const factsPromise = needsPromise
+      .then(async (needs) => {
+        if (!needs || (!needs.count && !needs.page)) return { needs, facts: null };
+        const terms =
+          needs.count && !profile.subjectTerms
+            ? await extractSearchTerms(rerankQuery)
+            : lexicalTerms;
+        const facts = await computeTurnFacts({
+          needs,
+          terms,
+          collectionIds: ownNotebookIds,
+          userId: userId || 'anonymous',
+          documentIds: documentIds?.length ? documentIds : null,
+        });
+        return { needs, facts };
+      })
+      .catch((err: unknown) => {
+        log.warn('[Notebook] turn facts failed', err);
+        return { needs: null, facts: null };
+      });
+
     let searchContext: SearchContext | null;
     try {
       searchContext = await notebookQAService.getSearchContext({
@@ -313,7 +411,9 @@ export async function handleNotebookStream(
           return allIds;
         },
       });
+      resolveSearchHits(searchContext?.sortedResults.map((r) => r.document_id) ?? []);
     } catch (error: unknown) {
+      resolveSearchHits([]);
       log.error('Search context error:', error);
       log.debug(`⏱ Search context failed: ${Date.now() - t0}ms`);
       sse.send('error', {
@@ -391,7 +491,8 @@ export async function handleNotebookStream(
       // The concise prompt exists to shrink the answer to match a shrunken
       // context. The thorough tiers are asked for a thorough answer and keep
       // the prompt getSearchContext chose.
-      if (profile.conciseAnswer) {
+      // Mit Rezept legt dessen Textsorte die Länge fest, nicht die Suchtiefe.
+      if (profile.conciseAnswer && !options.recipe) {
         const isSystemCollection =
           searchContext.effectiveCollectionIds?.some((id) => !!getSystemCollectionConfig(id)) ??
           false;
@@ -534,20 +635,33 @@ export async function handleNotebookStream(
     // Layer 2: Use XML delimiters for content isolation when a system prompt override
     // is active (Gruen-O-Mat). This structurally separates user input from retrieved
     // documents, making it harder for injected instructions to be treated as system-level.
+    const [inventory, { needs, facts }] = await Promise.all([inventoryPromise, factsPromise]);
+    if (wantsFacts) {
+      log.info(
+        `[Notebook] turn needs: count=${needs?.count ?? '-'} page=${needs?.page ? `${needs.page.sourceId}:${needs.page.page}` : '-'} conf=${needs ? needs.confidence.toFixed(2) : '-'} inventory=${inventory.length} counted=${facts?.counted ?? false} pageRead=${facts?.pageRead ?? false} ms=${Date.now() - factsStart}`
+      );
+    }
+    const inventoryBlock = renderSourceInventory(inventory);
+    const factsBlock = facts?.block
+      ? `Vorab ermittelt aus dem gespeicherten Volltext:\n${facts.block}\n\nSteht hier eine vollständige Zählung oder der Text einer Seite, nimm Zahlen und Wortlaut nur von dort, nicht aus den Auszügen.`
+      : '';
+    const bestandBlocks = [inventoryBlock, factsBlock].filter(Boolean).join('\n\n');
     const userContent = options.systemPromptOverride
       ? `<user_question>${question}</user_question>\n\n<retrieved_sources>\n${searchContext.contextSummary}\n</retrieved_sources>`
-      : `Frage: ${question}\n\nVerfügbare Quellen:\n${searchContext.contextSummary}`;
+      : `Frage: ${question}\n\nVerfügbare Quellen:\n${searchContext.contextSummary}${bestandBlocks ? `\n\n${bestandBlocks}` : ''}`;
 
     // Trim history at TURN boundaries against the resolved model window —
     // messages are never cut in the middle (a follow-up may refer to the end
     // of an answer). The volatile source block stays in the last user message,
     // so the system+history prefix remains prompt-cache-stable.
     const standingBlock = formatStandingInstructions(options.standingInstructions);
-    // The block is delimited material, so the rule that says what the
-    // delimiter means has to travel with it.
-    const systemPromptBase = standingBlock
-      ? withInstructionHierarchy(searchContext.systemPrompt + standingBlock)
-      : searchContext.systemPrompt;
+    const recipeBlock = formatRecipeBlock(options.recipe);
+    // Delimited material (memory, a user recipe) needs the rule that says
+    // what the delimiter means to travel with it.
+    const systemPromptBase =
+      standingBlock || options.recipe?.untrusted
+        ? withInstructionHierarchy(searchContext.systemPrompt + standingBlock + recipeBlock)
+        : searchContext.systemPrompt + recipeBlock;
     // Built per window: a fallback lane with a smaller one gets the history
     // trimmed again for itself (streamWithFallback, #4198).
     const assembleMessages = (contextWindow?: number): ModelMessage[] => {

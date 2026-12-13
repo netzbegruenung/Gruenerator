@@ -2,11 +2,13 @@ import { EditorChatPanel } from '@gruenerator/chat';
 import { CollabUnavailable, getAuthErrorMessage, useSyncGate } from '@gruenerator/collab';
 import { DocsProvider } from '@gruenerator/docs';
 import { getContractsClient } from '@gruenerator/shared/api';
+import { slugifyName } from '@gruenerator/shared/utils';
 import {
   ConfirmDialogProvider,
   Fab,
   useIsMobile,
   useScreenCornerReservation,
+  Skeleton,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
@@ -21,6 +23,7 @@ import { useBoardsTyped } from '../../hooks/useBoardsTyped';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
 import useUserDefaults from '../../hooks/useUserDefaults';
 import { useAuthStore } from '../../stores/authStore';
+import { downloadBlob, downloadFile } from '../../utils/downloadFile';
 import { webAppDocsAdapter } from '../docs/docsAdapter';
 import { useTrashUndoToast } from '../trash/trashUndoToast';
 
@@ -28,20 +31,20 @@ import { BoardActivitySheet } from './components/board-overview/BoardActivityShe
 import { BoardQuickBar } from './components/board-overview/BoardQuickBar';
 import { BoardSettingsSheet } from './components/board-overview/BoardSettingsSheet';
 import {
-  BoardSettingsOverlay,
+  BoardSettingsDialog,
   type BoardSettingsSection,
-} from './components/board-overview/settings/BoardSettingsOverlay';
+} from './components/board-overview/settings/BoardSettingsDialog';
 import { BoardCalendarView } from './components/BoardCalendarView';
 import { BoardGanttView } from './components/BoardGanttView';
 import { BoardInlineHeader } from './components/BoardInlineHeader';
 import { BoardListView } from './components/BoardListView';
 import { BoardTableView } from './components/BoardTableView';
-import { CardContextMenu } from './components/CardContextMenu';
+import { CardContextMenu, type ColumnOrder } from './components/CardContextMenu';
 import { CardDetailPanel } from './components/CardDetailPanel';
 import { PlannerKanban } from './components/PlannerKanban';
 import { ViewSwitcher } from './components/ViewSwitcher';
 import { ViewToolbar } from './components/ViewToolbar';
-import { WhiteboardUnavailable } from './components/WhiteboardUnavailable';
+import { WhiteboardView } from './components/WhiteboardView';
 import { BoardReadOnlyContext } from './context/BoardReadOnlyContext';
 import { TaskDoneProvider, type TaskDoneValue } from './context/TaskDoneContext';
 import { useBoardActivityFeed } from './hooks/useBoardActivityFeed';
@@ -51,7 +54,15 @@ import { useBoardDetail } from './hooks/useBoardDetail';
 import { useBoardState } from './hooks/useBoardState';
 import { useDuplicateBoard } from './hooks/useDuplicateBoard';
 import { useViewData } from './hooks/useViewData';
+import {
+  boardToDeckCsv,
+  boardToDeckJson,
+  encodeUtf16le,
+  readBoardSnapshot,
+  type DeckExportFormat,
+} from './transfer/exportDeck';
 import { FIELD_IDS, getBoardType, isBoardArchived } from './types';
+import { moveWithinColumn } from './utils/columnOrder';
 import { getDoneStatusId } from './utils/taskDone';
 
 import type { BoardInitialStructure, RecurringSpawn, StatusChange } from './hooks/useBoardState';
@@ -160,6 +171,25 @@ function BoardContent() {
   // Live comments: refetch a card's thread when the backend signals a change.
   useBoardCommentSignal(ydoc, id);
 
+  // Export in Decks Formaten, gelesen direkt aus dem Yjs-Dokument wie beim Whiteboard-Export.
+  const boardTitle = board?.title ?? 'Board';
+  const handleExport = useCallback(
+    (format: DeckExportFormat) => {
+      const snapshot = readBoardSnapshot(ydoc);
+      const name = slugifyName(boardTitle, 'board');
+      if (format === 'json') {
+        const json = JSON.stringify(boardToDeckJson(snapshot, boardTitle), null, 2);
+        void downloadFile(json, `${name}.json`, 'application/json');
+      } else {
+        const blob = new Blob([encodeUtf16le(boardToDeckCsv(snapshot))], {
+          type: 'text/csv;charset=UTF-16LE',
+        });
+        void downloadBlob(blob, `${name}.csv`);
+      }
+    },
+    [ydoc, boardTitle]
+  );
+
   useEffect(() => {
     if (!authError) return;
     const message = getAuthErrorMessage(authError);
@@ -173,11 +203,11 @@ function BoardContent() {
       <div className="relative flex flex-col h-dvh bg-background">
         <DottedBackground />
         <div className="z-10 p-md sm:p-lg">
-          <div className="h-8 w-48 animate-pulse rounded-md bg-grey-200 dark:bg-grey-800 mb-lg" />
+          <Skeleton className="h-8 w-48 rounded-md bg-grey-200 dark:bg-grey-800 mb-lg" />
           <div className="flex gap-5">
-            <div className="h-[400px] w-[280px] animate-pulse rounded-xl bg-grey-100 dark:bg-grey-800/60" />
-            <div className="h-[250px] w-[280px] animate-pulse rounded-xl bg-grey-100 dark:bg-grey-800/60" />
-            <div className="h-[320px] w-[280px] animate-pulse rounded-xl bg-grey-100 dark:bg-grey-800/60" />
+            <Skeleton className="h-[400px] w-[280px] rounded-xl bg-grey-100 dark:bg-grey-800/60" />
+            <Skeleton className="h-[250px] w-[280px] rounded-xl bg-grey-100 dark:bg-grey-800/60" />
+            <Skeleton className="h-[320px] w-[280px] rounded-xl bg-grey-100 dark:bg-grey-800/60" />
           </div>
         </div>
       </div>
@@ -214,14 +244,33 @@ function BoardContent() {
         onRename={handleRename}
         onOpenSettings={isWhiteboard ? undefined : () => setSettingsOpen(true)}
         onOpenActivity={isWhiteboard ? undefined : () => setActivityOpen(true)}
-        onDuplicate={isWhiteboard ? undefined : handleDuplicate}
+        onDuplicate={handleDuplicate}
+        onExport={isWhiteboard ? undefined : handleExport}
         onOpenFullSettings={isWhiteboard ? undefined : openFullSettings}
         compact={isWhiteboard}
       />
       {offline ? (
         <CollabUnavailable provider={provider} />
       ) : isWhiteboard ? (
-        <WhiteboardUnavailable ydoc={ydoc} isSynced={isSynced} title={board.title} />
+        <WhiteboardView
+          ydoc={ydoc}
+          provider={provider}
+          isSynced={isSynced}
+          readOnly={isReadOnly}
+          title={board.title}
+          comments={
+            user?.id
+              ? {
+                  boardId: board.id,
+                  user: {
+                    id: String(user.id),
+                    name: user.display_name ?? '',
+                    avatarRobotId: Number(user.avatar_robot_id) || 1,
+                  },
+                }
+              : undefined
+          }
+        />
       ) : (
         <BoardViewContent
           ydoc={ydoc}
@@ -392,6 +441,35 @@ function BoardViewContent({
     [boardState, recordSpawns]
   );
 
+  // Single-pointer alternative to dragging a card within its column (WCAG 2.5.7):
+  // swaps two neighbours in the displayed order and persists it via the same
+  // path as the drag reorder. Only where that order is the stored order.
+  const columnOrder = useMemo<ColumnOrder | null>(() => {
+    const groupBy = activeView?.groupByFieldId;
+    const ordered =
+      !!groupBy &&
+      !swimlanes &&
+      (activeView?.layout === 'kanban' || activeView?.layout === 'list') &&
+      (activeView?.sorts.length ?? 0) === 0;
+    if (!ordered) return null;
+    const locate = (row: Row) => {
+      const group = groups.find((g) => g.rows.some((r) => r.id === row.id));
+      return group ? { group, index: group.rows.findIndex((r) => r.id === row.id) } : null;
+    };
+    return {
+      position: (row) => {
+        const hit = locate(row);
+        return hit
+          ? { index: hit.index, count: hit.group.rows.length, columnName: hit.group.groupName }
+          : null;
+      },
+      move: (row, direction) => {
+        const rows = moveWithinColumn(groups, row.id, direction);
+        if (rows) handleDragReorder(rows, groupBy);
+      },
+    };
+  }, [activeView, swimlanes, groups, handleDragReorder]);
+
   const queryClient = useQueryClient();
   const { setRowStatus, setRowDone, updateRowCell } = boardState;
   const recordStatusChange = useCallback(
@@ -517,6 +595,7 @@ function BoardViewContent({
           onUpdateRow={boardState.updateRow}
           onDelete={boardState.deleteRow}
           onDuplicate={handleDuplicateRow}
+          columnOrder={columnOrder}
         >
           <BoardQuickBar
             search={searchQuery}
@@ -540,7 +619,7 @@ function BoardViewContent({
             onOpenFullSettings={() => onFullSettingsChange({ open: true, section: 'general' })}
           />
 
-          <BoardSettingsOverlay
+          <BoardSettingsDialog
             open={fullSettings.open}
             onOpenChange={(open) => onFullSettingsChange({ ...fullSettings, open })}
             section={fullSettings.section}
@@ -664,6 +743,7 @@ function BoardViewContent({
               boardTitle={boardTitle}
               currentUserId={currentUserId}
               expertMode={expertMode}
+              showEndDate={boardState.views.some((v) => v.layout === 'gantt')}
             />
           )}
 

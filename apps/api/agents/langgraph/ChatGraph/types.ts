@@ -9,7 +9,6 @@
  * keeping the graph decoupled from transport concerns.
  */
 
-import type { ForbiddableArtifact } from './nodes/fastPathGuards.js';
 import type { SubcategoryFilters } from '../../../config/systemCollectionsConfig.js';
 import type {
   NotebookEditPolicy,
@@ -18,10 +17,14 @@ import type {
 import type { AgentConfig } from '../../../routes/chat/agents/types.js';
 import type { ArtifactKindId } from '../../../routes/chat/services/artifactKindRegistry.js';
 import type { EditableArtifact } from '../../../routes/chat/services/editAddressee.js';
+import type { ProjectCollabDoc } from '../../../services/groups/projectCollabDocs.js';
+import type { ProjectTaskBoard } from '../../../services/groups/projectTaskBoard.js';
 import type { RenderedMemory } from '../../../services/memory/memoryPrompt.js';
 import type { SystemCollection } from '../../../services/notebook/systemNotebookSources.js';
 import type { UserAgentInput } from '../../../services/userAgents/userAgentsRepository.js';
+import type { ForbiddableArtifact } from './nodes/fastPathGuards.js';
 import type {
+  SourceCoverage,
   WolkeFileRef,
   ConnectFileRef,
   CurrentBoard,
@@ -34,7 +37,9 @@ import type {
   SearchIntent,
   ClientPlatform,
   VisualBlockKind,
+  SharepicSize,
   SharepicVariant,
+  SharepicRegion,
   PublicOwnership,
   GroupAudience,
   CreateRecurringTaskBody,
@@ -44,6 +49,7 @@ import type {
 import type { SlideDeckOperation } from '@gruenerator/contracts/slides';
 import type { RoleLandesverbandInput } from '@gruenerator/shared/agents';
 import type { ArtifactCreateKind } from '@gruenerator/shared/chat-intents';
+import type { NewBoardCard } from '@gruenerator/shared/utils';
 import type { ModelMessage } from 'ai';
 
 export type { WolkeFileRef, ConnectFileRef, CurrentBoard, CurrentCanvas, SocialPostPayload };
@@ -53,6 +59,8 @@ export interface CurrentSharepic {
   variantId: string;
   canvasId?: string | null | undefined;
   canvasType: string;
+  /** „Bereich markieren“: the rectangle drawn for this turn. */
+  region?: SharepicRegion | null | undefined;
 }
 
 /**
@@ -136,6 +144,8 @@ export interface GeneratedImageResult {
   prompt: string;
   style: ImageStyle;
   generationTimeMs: number;
+  /** Mediathek row of the image (`shared_media.share_token`); absent when the write failed or on messages from before 11/2026. */
+  shareToken?: string;
 }
 
 /** A collaborative document (presentation / sheet / text doc) created within a
@@ -302,6 +312,8 @@ export interface SearchResult {
   chunkIndex?: number | undefined;
   similarityScore?: number | undefined;
   collectionId?: string | undefined;
+  /** Priorität der Notebook-Quelle; `normal` bzw. fehlend heißt ohne Markierung. */
+  priority?: 'high' | 'normal' | 'low' | null;
   /** Fundstelle im Dokument (`notebook_quellen`): Seite und Zeichenbereich im Originaltext. */
   pageNumber?: number | null;
   /** Letzte Seite, wenn die Fundstelle über einen Seitenwechsel reicht. */
@@ -314,6 +326,13 @@ export interface SearchResult {
    *  diese Quelle zitiert. Gesetzt nur von `SourceRegistry.getResults`; die
    *  Übernahme in spätere Turns (`toSources`) holt zitierte Quellen zuerst. */
   cited?: true;
+  /** Länge des ganzen Originaltexts, wenn `content` nur ein Teil davon ist und
+   *  der Erzeuger das Ganze kennt (gelesene Seite, Dokument). Daraus rechnet
+   *  `sourceRegistry` die Abdeckung; fehlt das Feld, gilt `content` als Ganzes. */
+  totalChars?: number;
+  /** Der Inhalt ist eine Auswertung über den GANZEN Text (eine Zählung), kein
+   *  Ausschnitt — die Abdeckung ist dann vollständig, so kurz die Zeile ist. */
+  readsWhole?: true;
   [key: string]: unknown;
 }
 
@@ -364,6 +383,8 @@ export interface Citation {
   // Set when this citation came from a fan-out per-document retrieval
   // (multi-document chat). Lets the UI group source cards by referenced doc.
   documentSourceId?: string | undefined;
+  /** Gelesener Anteil der Quelle, gesetzt von `SourceRegistry.getCitations`. */
+  coverage?: SourceCoverage | undefined;
 }
 
 /**
@@ -423,6 +444,10 @@ export interface DocumentSource {
   notebookId?: string | null;
   // For `system_document` kind: the system collection and the STORED source_url.
   systemDocument?: { collection: SystemCollection; sourceUrl: string };
+  /** Eine im Chat benannte Webseite, die als Dokument gelesen wird
+   *  (`namedPageDocuments`) — nicht eine hochgeladene Datei. Nur für die
+   *  Benennung gegenüber dem Modell („kommunal.de" (Webseite)). */
+  webpage?: true;
 }
 
 /**
@@ -518,10 +543,11 @@ export interface ThreadAttachment {
    *  retrieve it via RAG instead of re-injecting truncated full text. */
   documentId: string | null;
   summary: string | null;
-  /** Ob die Originalbytes des Anhangs gespeichert sind (`file_data`). Für PDFs
-   *  ist das gleichbedeutend mit „beim Upload als ausfüllbares Formular
-   *  erkannt" — siehe die DB-seitige ThreadAttachment. */
+  /** Ob die Originalbytes des Anhangs gespeichert sind (`file_data`): jedes PDF
+   *  und Foto bis 8 MB — siehe die DB-seitige ThreadAttachment. */
   hasFileData: boolean;
+  /** PDFs: beim Upload als ausfüllbares Formular erkannt (`isFillablePdf`). */
+  pdfFillable: boolean;
   createdAt: Date;
 }
 
@@ -592,6 +618,12 @@ export interface ChatGraphInput {
    * 60-Sekunden-Cache; `undefined` heißt „nicht ermittelt", nicht „keine".
    */
   cloudConnectionCount?: number | undefined;
+  /**
+   * Welche Atlassian-Produkte (Jira/Confluence) das Konto verbunden hat — das
+   * Tor für `atlassian` im Werkzeugkatalog. 60-Sekunden-Cache in
+   * `buildStreamContext`; `undefined` heißt „nicht ermittelt", nicht „keine".
+   */
+  atlassianConnections?: { jira: boolean; confluence: boolean } | undefined;
   /** THIS turn's fillable-PDF attachments (name + base64), for the PDF form
    *  tools. Needed separately from `threadAttachments`, which carries no bytes
    *  and is only written after the turn completes — on the very first turn
@@ -635,6 +667,14 @@ export interface ChatGraphInput {
    */
   defaultNotebookId?: string | undefined;
   /**
+   * Notebooks shared into the thread's project (system slugs and user-notebook
+   * UUIDs), read by streamContext for active members only. Bound like an
+   * agent's `defaultNotebookIds` in `initializeChatState`: the implicit gate
+   * for slugs, `resolveUserNotebookDocumentIds` (read access) for UUIDs. An
+   * @notebook mention still overrides.
+   */
+  projectNotebookIds?: string[] | undefined;
+  /**
    * Document IDs from a user-owned (UUID) notebook the user picked in the
    * composer, pre-resolved by streamContext (ownership enforced there). Unioned
    * with the agent's own bound user-notebook docs. Scopes search only when the
@@ -677,6 +717,8 @@ export interface ChatGraphInput {
   userLocale?: UserLocale | undefined;
   clientPlatform?: ClientPlatform | undefined;
   visualBlocks?: VisualBlockKind[] | undefined;
+  /** Sizes the client declared it can show, already resolved (`resolveSharepicSizes`). */
+  sharepicSizes?: SharepicSize[] | undefined;
   customSystemPrompt?: string | undefined;
   roleBausteinActive?: boolean | undefined;
   /**
@@ -687,6 +729,8 @@ export interface ChatGraphInput {
   userRoles?: readonly RoleLandesverbandInput[] | undefined;
   /** Die im Turn aktive Rolle (aufgelöste `roleRef`) — Quelle des LV-Rezept-Vorzugs. */
   activeRole?: RoleLandesverbandInput | null | undefined;
+  /** Ausdrücklicher Landesverband des Projekts, in dem der Chat liegt. Siehe `ChatGraphState.projectLandesverband`. */
+  projectLandesverband?: string | null | undefined;
   activeSkillMention?: string | undefined;
   /** Gewählte Methoden-Rezepte (`skillRole === 'methode'`). Siehe `ChatGraphState.methodSkillMentions`. */
   methodSkillMentions?: string[] | undefined;
@@ -695,6 +739,15 @@ export interface ChatGraphInput {
   userInstructions?: string | undefined;
   /** Anweisungen des Projekts, in dem der Chat liegt (`group_instructions`). */
   projectInstructions?: { projectName: string; text: string } | null | undefined;
+  projectDocs?: ProjectCollabDoc[] | null | undefined;
+  /** Aufgaben-Board des Projekts samt offenen Karten. Siehe `ChatGraphState.projectTaskBoard`. */
+  projectTaskBoard?: ProjectTaskBoard | null | undefined;
+  /** Projekt des Threads samt durchsuchbarer Dokument-IDs. Siehe `ChatGraphState.project`. */
+  project?: ChatProject | null | undefined;
+  /** Ins Projekt des Threads geteilte Rezepte (`user_text_forms`-Ids). Siehe `ChatGraphState.projectRecipeIds`. */
+  projectRecipeIds?: string[] | undefined;
+  /** Projekt-Schalter „Nur Projekt-Rezepte verwenden". Siehe `ChatGraphState.projectRecipesExclusive`. */
+  projectRecipesExclusive?: boolean | undefined;
   contextWindowTokens?: number | undefined;
 }
 
@@ -712,6 +765,18 @@ export interface PriorLookup {
   query: string | null;
   resultCount: number | null;
   failed: boolean;
+}
+
+export interface SiteScope {
+  siteId: string;
+  subdomain: string;
+  title: string;
+  /** Publishing is offered only to admins of the site. */
+  role: 'admin' | 'editor';
+  /** What the person had selected in the editor, by id. */
+  selection: { pageId?: string; blockId?: string; itemId?: string } | null;
+  /** The draft outline at the start of the turn (JSON), or null when too large or unreadable. */
+  outline: string | null;
 }
 
 export interface ChatGraphState {
@@ -767,6 +832,8 @@ export interface ChatGraphState {
    * interrupt) does not carry it.
    */
   visualBlocks?: VisualBlockKind[];
+  /** Sharepic sizes the client can show; absent on a state saved before the field existed. */
+  sharepicSizes?: SharepicSize[];
   /** Tool family the thread's last substantive turn used (see ThreadToolContext). */
   lastToolContext?: ThreadToolContext | null;
   /**
@@ -778,6 +845,13 @@ export interface ChatGraphState {
    * `listThreadArtifacts`; empty when the thread produced none.
    */
   threadArtifacts?: ThreadToolContext[];
+  /**
+   * The artifact the edit-target resolver (`resolveEditTarget`) picked for THIS
+   * turn among several in the thread; absent when it did not run or picked none.
+   * The early sharepic branches read it: a pick of another artifact keeps them
+   * out, even when the previous turn made a sharepic (#6215).
+   */
+  resolvedEditTarget?: ThreadToolContext | null;
   /**
    * The notebook of the thread's last successful `notebook_quellen` call
    * (`notebookIdFromSteps`). A follow-up tool ask that no longer names the
@@ -826,12 +900,6 @@ export interface ChatGraphState {
    * obwohl der Text selbst nichts bestellt.
    */
   acceptedOfferKind?: ArtifactKindId | null;
-  /**
-   * Präzisionsmodus der Notebook-Seite: `notebook_quellen` darf nur diese
-   * Notebooks öffnen (verglichen nach `resolveSystemCollection`), und mit
-   * `readOnly` keine Schreibaktion ausführen. Fehlt ⇒ keine Einschränkung.
-   */
-  notebookScopeLock?: { ids: string[]; readOnly: boolean } | null;
   /** Last user text with mention tokens fully REMOVED — for regex heuristics
    *  that would false-positive on labels ("Bild generieren"). The messages on
    *  state carry the label form ("@Label") instead. */
@@ -866,6 +934,8 @@ export interface ChatGraphState {
   hasTabularAttachment: boolean;
   /** See the input-side field: the tool-catalog gate for `cloud_files`. */
   cloudConnectionCount: number;
+  /** See the input-side field: the tool-catalog gate for `atlassian`. */
+  atlassianConnections: { jira: boolean; confluence: boolean };
   /** See the input-side field: this turn's fillable PDFs, name + base64. */
   pdfFormAttachments: Array<{ name: string; data: string }>;
   /** See `ChatGraphInput.turnTabularTexts`. */
@@ -1003,6 +1073,10 @@ export interface ChatGraphState {
   // `userRoles`, das nur die Sichtbarkeit regelt.
   activeRole: RoleLandesverbandInput | null;
 
+  // Ausdrücklicher Landesverband des Projekts, in dem der Chat liegt
+  // (`groups.landesverband`). Schlägt `activeRole` im LV-Rezept-Vorzug.
+  projectLandesverband?: string | null;
+
   // Mention key of the active skill (e.g. 'instagram'). When set, respondNode
   // appends the skill's `skillSystemPrompt` as an additive section.
   activeSkillMention: string | null;
@@ -1047,6 +1121,28 @@ export interface ChatGraphState {
 
   // Anweisungen der Projekt-Admins für alle Chats im Projekt (group_instructions).
   projectInstructions: { projectName: string; text: string } | null;
+  /** Shared docs of the thread's project, titles only (`projectCollabDocs.ts`). */
+  projectDocs: ProjectCollabDoc[] | null;
+  /**
+   * Das Aufgaben-Board des Projekts (`groups.task_board_id`) mit den fälligsten
+   * offenen Karten (`projectTaskBoard.ts`). Der Prompt nennt sie, der Loop hält
+   * `boards_tasks` sichtbar. `null` ohne Projekt oder ohne Board.
+   */
+  projectTaskBoard?: ProjectTaskBoard | null;
+  /**
+   * Das Projekt, in dem der Chat liegt (Zugriff wie `projectThreadScopeSql`),
+   * mit den Dokument-IDs seines Suchbereichs (Dateien + indexierte Docs). Der
+   * Loop hält damit die Projekt-Werkzeuge sichtbar (`catalogAssembly`) und
+   * sucht gezielt (`groups` action="search"). `null` außerhalb von Projekten.
+   */
+  project: ChatProject | null;
+
+  // Rezepte, die ins Projekt des Threads geteilt sind: der Loop listet sie im
+  // Katalog als eigenen Block vor den übrigen (`renderRecipeCatalog`).
+  projectRecipeIds?: readonly string[];
+  // Projekt-Schalter `groups.recipes_exclusive`: der Katalog führt an
+  // Textsorten nur die Projekt-Rezepte (`prioritizeProjectRecipes`).
+  projectRecipesExclusive?: boolean;
 
   // The person's explicit memory for this turn (services/memory). `memoryContext`
   // is the rendered, numbered text the prompt shows; `memories` is the same
@@ -1054,6 +1150,19 @@ export interface ChatGraphState {
   memoryContext: string | null;
   memories: RenderedMemory[] | null;
   memoryEnabled: boolean;
+  /** „Temporärer Chat": the reason `memoryEnabled` is false, named in the
+   *  honesty note when the person asks to be remembered. */
+  temporaryChat?: boolean;
+  /** profiles.scheduled_tasks_enabled — without it no `recurring_tasks` tool and no pin. */
+  scheduledTasksEnabled: boolean;
+  /** Sites unlocked for the person (`isUserSitesEntitled`), read fresh per turn, web only. */
+  sitesEntitled?: boolean;
+  /**
+   * The site open in the Sites editor, when the turn comes from its AI sidebar
+   * (`currentSite` on the request, editor role checked in `streamContext`). The
+   * site tools are mounted directly and bound to it (`routes/chat/agents/siteTools.ts`).
+   */
+  siteScope?: SiteScope | null;
   memoryRetrieveTimeMs: number;
 
   // Chat history context (from past conversation search, injected by controller)
@@ -1067,6 +1176,10 @@ export interface ChatGraphState {
   // normalized from documentIds | documentChatIds | docMentionIds | notebookIds |
   // threadAttachments | currentDocument. Source-of-truth for per-doc retrieval.
   documentSources: DocumentSource[];
+  /** Die kurzen benannten Seiten dieses Turns, schon gelesen von
+   *  `ingestNamedPages` (die langen sind Dokumente geworden). Gesetzt heißt:
+   *  `seedAttachedPages` holt nichts mehr selbst. Nur für diesen Turn. */
+  prefetchedPages?: SearchResult[] | undefined;
 
   // Per-source retrieval results, keyed by DocumentSource.id. Populated by
   // searchNode when documentSources.length >= 1; consumed by rerankNode (group
@@ -1326,11 +1439,13 @@ export interface ChatGraphState {
   /** Rückfragen der Bearbeitungswerkzeuge in DIESEM Turn (confirmGate) — der
    *  Schreiber zeigt sie knapp, statt das Artefakt neu auszuschreiben. */
   chatArtifactQuestions?: string[] | null;
-  editToolSurface?: 'doc' | 'sheet' | 'presentation' | 'board' | 'canvas' | null;
+  editToolSurface?: 'doc' | 'sheet' | 'presentation' | 'board' | 'canvas' | 'pdf' | null;
   // Human summary of edits the edit_document tool made THIS turn (set by
   // editorTools). Feeds the synth prompt so the model confirms the change in
   // past tense instead of writing empty text (→ fallback) or a false "I can't".
   editorEditsSummary?: string | null;
+  /** pdf surface: number of `set_field` ops emitted this turn (silent-model fallback wording). */
+  editorFieldFillCount?: number | null;
   // Set when the sharepic spec edit ran and came back unchanged: the sentence
   // the writer must relay instead of claiming a change it never saw.
   editorEditUnchanged?: string | null;
@@ -1340,6 +1455,10 @@ export interface ChatGraphState {
   // writer has no tool returns — without the note it fed, the writer denied
   // an edit that had landed (live 11.10.2026).
   chatSharepicEdits?: string[] | null;
+  // What the last `edit_sharepic` call's redraft itself reported it did NOT carry out of
+  // the wish (the draft's `offen`; model text): the writer names it in one sentence instead
+  // of confirming the whole wish. Each call sets or clears it.
+  chatSharepicUnmet?: string | null;
   /** Erfolgreiche Änderungen der Loop-Werkzeuge an Tabelle, Präsentation,
    *  Explainable oder Dokument in diesem Turn — die Sätze, die der Schreiber
    *  bestätigen muss (artifactNotes). Der werkzeuglose Schreiber sieht keine
@@ -1550,9 +1669,16 @@ export interface ModifyDocPayload {
   newContent: string;
 }
 
+/** `edit_document_text` behind a confirm card: exactly the replacements the person saw. */
+export interface EditDocTextPayload {
+  documentId: string;
+  ersetzungen: Array<{ alt: string; neu: string }>;
+}
+
 export interface ModifyBoardPayload {
   boardId: string;
-  rows: Array<Record<string, unknown>>;
+  /** Read back from the stored action — `confirmController` re-checks each with `isNewBoardCard`. */
+  rows: NewBoardCard[];
   responseText: string;
 }
 
@@ -1567,6 +1693,23 @@ export interface ShareDocPayload {
 export interface CreateGroupPayload {
   name: string;
   description: string | null;
+}
+
+/** Projekt des Chats (`ChatGraphState.project`). */
+export interface ChatProject {
+  id: string;
+  /** Name des Projekts — das Werkzeug `memory` nennt ihn dem Modell für die Bestätigung. */
+  name?: string;
+  /** Suchbereich: fertige Dateien + indexierte Docs, nach Zugriff geprüft. */
+  documentIds: string[];
+}
+
+/** Bestätigter Text, den der Chat als Datei ins Projekt legt (`groups` action="add_text"). */
+export interface AddProjectTextPayload {
+  groupId: string;
+  groupName: string;
+  title: string;
+  content: string;
 }
 
 /** Eine Antragsgrün-Seite auf antragsgruen.de (`services/antragsgruen/hosting/`). */
@@ -1677,10 +1820,9 @@ export interface SetGroupVisibilityPayload {
 export type CreateRecurringTaskPayload = CreateRecurringTaskBody & { agentTitle: string | null };
 
 /**
- * Einen eigenen Grünerator-Agent anlegen — `input` geht unverändert an
- * `createUserAgent`. Eine Karte, weil die Rolle ein LLM-Entwurf ist, den die
- * Person vor dem Speichern sehen soll, und der Agent danach in jedem Chat mit
- * dieser Rolle handelt.
+ * Einen eigenen Grünerator-Agent anlegen. Seit 11/2026 entsteht diese Karte
+ * nicht mehr (neue Agents sind geschlossen); der Typ bleibt, damit eine noch
+ * offene, gespeicherte Karte gelesen und beim Bestätigen abgelehnt wird.
  */
 export interface CreateUserAgentPayload {
   input: UserAgentInput;
@@ -1746,6 +1888,7 @@ export type PendingAction = {
   | { type: 'set_notebook_visibility'; payload: SetNotebookVisibilityPayload }
   | { type: 'share_notebook'; payload: ShareNotebookPayload }
   | { type: 'set_group_visibility'; payload: SetGroupVisibilityPayload }
+  | { type: 'add_project_text'; payload: AddProjectTextPayload }
   | { type: 'create_recurring_task'; payload: CreateRecurringTaskPayload }
   | { type: 'create_user_agent'; payload: CreateUserAgentPayload }
   | { type: 'share_user_agent'; payload: ShareUserAgentPayload }
@@ -1754,6 +1897,7 @@ export type PendingAction = {
   | { type: 'create_antragsgruen_site'; payload: CreateAntragsgruenSitePayload }
   | { type: 'create_antragsgruen_motion'; payload: CreateAntragsgruenMotionPayload }
   | { type: 'set_antragsgruen_agenda'; payload: SetAntragsgruenAgendaPayload }
+  | { type: 'edit_doc_text'; payload: EditDocTextPayload }
 );
 
 /**

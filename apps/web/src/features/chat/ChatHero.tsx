@@ -1,7 +1,7 @@
-import { RecipeStarters } from '@gruenerator/chat';
-
 import ChatInner from '../workplace/components/ChatInner';
 import WorkplaceGreeting from '../workplace/components/WorkplaceGreeting';
+
+import { TemporaryChatBanner, TemporaryChatToggle } from './TemporaryChat';
 
 // /chat can load without the workplace chunk, so pull the sunrise styles here too.
 import '../workplace/workplace-sunrise.css';
@@ -19,11 +19,8 @@ const ChatHero = ({ projectName }: ChatHeroProps = {}) => {
       <WorkplaceGreeting projectName={projectName} />
 
       <div className="max-w-3xl mx-auto">
-        <ChatInner />
-        {/* Rezepte unter dem Composer; der Composer in ChatInner hört auf requestMention. */}
-        <div className="flex justify-center">
-          <RecipeStarters limit={5} layout="row" />
-        </div>
+        <TemporaryChatBanner className="mb-2" />
+        <ChatInner besideProjectPicker={<TemporaryChatToggle />} />
       </div>
     </div>
   );

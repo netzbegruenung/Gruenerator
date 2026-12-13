@@ -15,13 +15,14 @@ import {
   ResponsiveMenuItem,
   ResponsiveMenuSection,
   TypingAnimation,
+  cn,
+  useAnnouncement,
   useIsMobile,
 } from '@gruenerator/ui';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
   FiCloud,
   FiCornerDownLeft,
-  FiGrid,
   FiImage,
   FiMessageCircle,
   FiPlus,
@@ -44,7 +45,7 @@ import {
 } from './docTypeMeta';
 import { useComposerOfficeSearch } from './useComposerOfficeSearch';
 
-export type ImportKind = 'file' | 'sheet' | 'wolke' | 'photo';
+export type ImportKind = 'file' | 'wolke' | 'photo';
 
 /** An existing document/board the live search can jump to. */
 export interface ComposerItem {
@@ -91,11 +92,21 @@ interface DocsComposerProps {
   draft?: { id: number; text: string };
   /** Show the live search results under the field. Off: the field only creates. */
   search?: boolean;
+  /** Off: the field only searches — no create option, no templates, no "+" menu, no type
+   * chip; the button opens the highlighted hit. Used on the Arbeiten tab, where
+   * „Neu erstellen" beside „Zuletzt" is the way to make something. */
+  create?: boolean;
   /** Colours of the submit button (background + hover). Defaults to the Grünerator green. */
   submitClassName?: string;
   /** Glyph on the submit button. `search` on surfaces that lead with finding
    * things; the action stays "create" either way. */
   submitIcon?: 'arrow' | 'search';
+  /** Merged into the root — lets a host drop the default centring margins. */
+  rootClassName?: string;
+  /** Merged into the input pill — lets a host animate it (e.g. the phone search morph). */
+  pillClassName?: string;
+  /** Where the result list opens. `above` for a field docked at the screen bottom. */
+  resultsPlacement?: 'below' | 'above';
   onGenerate: (kind: DocKind, prompt: string) => void;
   onSelectTemplate: (kind: DocKind, id: string) => void;
   onImport: (kind: ImportKind) => void;
@@ -135,16 +146,20 @@ export function DocsComposer({
   sharepicEnabled = false,
   forcedKind,
   allowImports = true,
-  importKinds = ['file', 'sheet', 'wolke'],
+  importKinds = ['file', 'wolke'],
   toolbarSlot,
   allowEmptySubmit = false,
   promptExamples = PROMPT_EXAMPLES,
   promptExamplesShort = PROMPT_EXAMPLES_SHORT,
   placeholder,
   search = true,
+  create: canCreate = true,
   draft,
   submitIcon = 'arrow',
   submitClassName = 'bg-[#4C8A6E] hover:bg-[#3E7A5F]',
+  rootClassName,
+  pillClassName,
+  resultsPlacement = 'below',
   onGenerate,
   onSelectTemplate,
   onImport,
@@ -201,14 +216,16 @@ export function DocsComposer({
   const matchedItems = lcQuery
     ? items.filter((it) => it.title.toLowerCase().includes(lcQuery)).slice(0, MAX_ITEMS)
     : [];
-  const matchedTemplates = lcQuery
-    ? templates
-        .filter(
-          (t) =>
-            t.title.toLowerCase().includes(lcQuery) || t.description.toLowerCase().includes(lcQuery)
-        )
-        .slice(0, MAX_TEMPLATES)
-    : [];
+  const matchedTemplates =
+    lcQuery && canCreate
+      ? templates
+          .filter(
+            (t) =>
+              t.title.toLowerCase().includes(lcQuery) ||
+              t.description.toLowerCase().includes(lcQuery)
+          )
+          .slice(0, MAX_TEMPLATES)
+      : [];
 
   // Content matches from the backend — documents/boards/sheets/presentations
   // whose query term lives in the body, not the title. Drop the ones already
@@ -371,7 +388,6 @@ export function DocsComposer({
 
   const allImportDefs: Array<{ kind: ImportKind; label: string; icon: React.ReactNode }> = [
     { kind: 'file', label: 'Datei importieren …', icon: <FiUpload size={16} /> },
-    { kind: 'sheet', label: 'Tabelle importieren …', icon: <FiGrid size={16} /> },
     { kind: 'wolke', label: 'Aus Wolke importieren …', icon: <FiCloud size={16} /> },
     { kind: 'photo', label: PHOTO_UPLOAD_LABEL, icon: <FiImage size={16} /> },
   ];
@@ -391,10 +407,21 @@ export function DocsComposer({
     ? [createOption, ...resultOptions]
     : [...resultOptions, createOption];
   // First, so Enter takes the offer the notice above just made.
-  const options: Option[] = chatIntent ? [chatOption, ...baseOptions] : baseOptions;
+  const actionOptions: Option[] = canCreate ? baseOptions : resultOptions;
+  const options: Option[] = chatIntent ? [chatOption, ...actionOptions] : actionOptions;
 
   const clampedActive = Math.min(active, Math.max(0, options.length - 1));
-  const showDropdown = search && open && query.length > 0 && options.length > 0;
+  // Search-only: an empty result list still opens, to say there was nothing.
+  const showDropdown = search && open && query.length > 0 && (options.length > 0 || !canCreate);
+  useAnnouncement(
+    showDropdown && chatIntent && canCreate
+      ? 'Das klingt nach einer Frage. Hier entstehen Dokumente, Boards, Tabellen und Präsentationen — antworten kann der Chat.'
+      : '',
+    'polite'
+  );
+  // The query itself is left out so typing on does not repeat the announcement.
+  useAnnouncement(showDropdown && options.length === 0 ? 'Keine Treffer' : '', 'polite');
+  const openActive = () => options[clampedActive]?.onSelect();
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'ArrowDown' && showDropdown) {
@@ -406,18 +433,18 @@ export function DocsComposer({
     } else if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       if (!search) runCreate();
-      else options[clampedActive]?.onSelect();
+      else openActive();
     } else if (e.key === 'Escape') {
       setOpen(false);
     }
   };
 
   return (
-    <div className="relative mx-auto mt-10 w-full max-w-[760px]">
+    <div className={cn('relative mx-auto mt-10 w-full max-w-[760px]', rootClassName)}>
       <div
-        className={`flex gap-3 border border-[#DFE8E2] bg-white py-[9px] pr-[9px] shadow-[0_4px_22px_rgba(31,63,51,.07)] transition-colors focus-within:border-grey-400 max-sm:gap-2 dark:border-grey-700 dark:bg-grey-800 dark:focus-within:border-grey-500 ${multiline ? 'items-end rounded-[28px]' : 'items-center rounded-full'} ${allowImports ? 'pl-[9px]' : 'pl-[22px] max-sm:pl-4'}`}
+        className={`${pillClassName ?? ''} flex gap-3 border border-[#DFE8E2] bg-white py-[9px] pr-[9px] shadow-[0_4px_22px_rgba(31,63,51,.07)] transition-colors focus-within:border-grey-400 max-sm:gap-2 dark:border-grey-700 dark:bg-grey-800 dark:focus-within:border-grey-500 ${multiline ? 'items-end rounded-[28px]' : 'items-center rounded-full'} ${allowImports && canCreate ? 'pl-[9px]' : 'pl-[22px] max-sm:pl-4'}`}
       >
-        {allowImports && (
+        {allowImports && canCreate && (
           <ResponsiveMenu
             open={plusOpen}
             onOpenChange={setPlusOpen}
@@ -476,14 +503,14 @@ export function DocsComposer({
             }}
             onKeyDown={onKeyDown}
             placeholder={placeholder}
-            aria-label="Erstellen oder suchen"
+            aria-label={canCreate ? 'Erstellen oder suchen' : 'Inhalte und Werkzeuge durchsuchen'}
             className="block w-full min-w-0 resize-none border-0 bg-transparent py-[9px] text-base leading-6 text-[#22382E] outline-none placeholder:text-muted-brand dark:text-foreground"
           />
         </div>
 
         {typeof toolbarSlot === 'function' ? toolbarSlot(query) : toolbarSlot}
 
-        {query.length > 0 && !toolbarSlot && (
+        {query.length > 0 && !toolbarSlot && canCreate && (
           <span
             // Narrow phones: drop the word, keep the coloured type icon — the
             // label ("Präsentation") otherwise squeezes the input to nothing.
@@ -505,9 +532,13 @@ export function DocsComposer({
         <button
           type="button"
           onMouseDown={(e) => e.preventDefault()}
-          onClick={runCreate}
-          disabled={(query.length === 0 && !allowEmptySubmit) || isGenerating}
-          aria-label="Erstellen"
+          onClick={canCreate ? runCreate : openActive}
+          disabled={
+            canCreate
+              ? (query.length === 0 && !allowEmptySubmit) || isGenerating
+              : options.length === 0
+          }
+          aria-label={canCreate ? 'Erstellen' : 'Suchen'}
           className={`flex h-[42px] w-[42px] flex-none items-center justify-center rounded-full text-white transition-[background,transform] active:scale-95 disabled:opacity-50 ${submitClassName}`}
         >
           {isGenerating ? (
@@ -534,18 +565,15 @@ export function DocsComposer({
       {showDropdown && (
         // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- onMouseDown only preserves focus for the click below; the options themselves are real buttons
         <div
-          className="absolute left-0 right-0 top-full z-20 mt-2 max-h-[360px] overflow-y-auto overflow-x-hidden rounded-2xl border border-[#E1E9E4] bg-white p-1.5 shadow-[0_20px_50px_rgba(31,63,51,.18)] dark:border-grey-700 dark:bg-grey-800"
+          className={`absolute left-0 right-0 z-20 overflow-y-auto ${resultsPlacement === 'above' ? 'bottom-full mb-2 max-h-[min(360px,calc(100dvh-var(--mobile-keyboard-offset,0px)-9rem))]' : 'top-full mt-2 max-h-[360px]'} overflow-x-hidden rounded-2xl border border-[#E1E9E4] bg-white p-1.5 shadow-[0_20px_50px_rgba(31,63,51,.18)] dark:border-grey-700 dark:bg-grey-800`}
           onMouseDown={(e) => {
             // keep focus so the input's blur→close doesn't fire before the click
             e.preventDefault();
             if (blurTimer.current) clearTimeout(blurTimer.current);
           }}
         >
-          {chatIntent && (
-            <div
-              role="status"
-              className="mb-1 flex items-start gap-2.5 rounded-xl bg-[#F2F6F3] px-3 py-2.5 dark:bg-grey-700/60"
-            >
+          {chatIntent && canCreate && (
+            <div className="mb-1 flex items-start gap-2.5 rounded-xl bg-[#F2F6F3] px-3 py-2.5 dark:bg-grey-700/60">
               <FiMessageCircle
                 size={15}
                 aria-hidden="true"
@@ -557,10 +585,13 @@ export function DocsComposer({
               </p>
             </div>
           )}
-          {!promptMode && !chatIntent && (
+          {(canCreate ? !promptMode && !chatIntent : options.length > 0) && (
             <div className="flex items-center gap-2 px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-brand">
               <FiSearch size={11} /> Ergebnisse
             </div>
+          )}
+          {options.length === 0 && (
+            <p className="m-0 px-3 py-2.5 text-sm text-muted-brand">Keine Treffer für „{query}“</p>
           )}
           {options.map((opt, i) => (
             <button

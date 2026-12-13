@@ -11,6 +11,7 @@ import { SKILLS, canonicalSkillMention } from '@gruenerator/shared/agents';
 import { type ChatIntentId, isGroundableProse } from '@gruenerator/shared/chat-intents';
 
 import { roleAwareDefaultRecipeMention } from '../../../../routes/chat/agents/lvRecipePreference.js';
+import { getPipelineAgent } from '../../../../routes/chat/agents/pipelines/index.js';
 import { isTabelleAuswertenMountable } from '../../../../routes/chat/agents/tabelleAuswertenTool.js';
 import {
   isProseLoopState,
@@ -25,6 +26,7 @@ import {
   EDITOR_SURFACE_NOUNS,
   resolveEditorSurfaceKind,
 } from '../../../../routes/chat/services/agenticLoop/routing.js';
+import { partialSourceMark } from '../../../../routes/chat/services/agenticLoop/sourceRegistry.js';
 import { offerNote } from '../../../../routes/chat/services/artifactOffer.js';
 import {
   isPastedTextAttachment,
@@ -61,6 +63,8 @@ import {
 } from '../../../../services/chat/productKnowledge.js';
 import { CONTENT_INTEGRITY_ANSWER_RULE } from '../../../../services/contentPolicy.js';
 import { buildDocsPageMap } from '../../../../services/docs/docsIndex.js';
+import { formatProjectDocs } from '../../../../services/groups/projectCollabDocs.js';
+import { formatProjectTaskBoard } from '../../../../services/groups/projectTaskBoard.js';
 import { localizePlaceholders } from '../../../../services/localization/index.js';
 import { type Locale } from '../../../../services/localization/types.js';
 import { resolveRecipeBody } from '../../../../services/recipes/resolveRecipeBody.js';
@@ -88,7 +92,7 @@ import { lastUserText } from './classifierHeuristics.js';
 import { looksLikeDocsHelpQuestion, looksLikeGeltungsfrage } from './classifierSignals.js';
 import { resolveEffectiveRecipeMention } from './effectiveRecipeMention.js';
 import { stripQuotedSpans } from './fastPathGuards.js';
-import { SOURCE_LINK_RULE } from './sourceLinkRule.js';
+import { sourceLinkRule } from './sourceLinkRule.js';
 import { buildVisualBlocksGuidance } from './visualBlocksGuidance.js';
 
 import type {
@@ -415,12 +419,23 @@ export async function formatSearchContext(
         Math.floor(((weightedRelevance[i] ?? 0) / totalWeightedRelevance) * budget)
       );
       const body = formatSourceChunks(s, charBudget, excerptQuery);
+      // Eine Quelle, die mehr Text hat, als hier hineinpasst, sagt das — sonst
+      // zählt das Modell den gezeigten Teil als das Ganze (#6103). Gilt für eine
+      // gelesene Seite (`totalChars` vom Leser) wie für den eigenen Schnitt.
+      const representative = s.representative;
+      const whole =
+        typeof representative.totalChars === 'number'
+          ? representative.totalChars
+          : s.chunks.length === 1
+            ? (representative.content ?? '').length
+            : undefined;
+      const mark = partialSourceMark(body.length, whole);
       // When the agent writes inline links (e.g. ready-to-send emails), expose
       // the source URL to the model so it can cite the concrete article instead
       // of falling back to a hardcoded homepage. Normal chat omits it and uses
       // the clickable [N] cards instead.
       const urlPart = includeSourceUrls && s.url ? `\nQuelle-URL: ${s.url}` : '';
-      return `[${i + 1}] **${s.title}**${urlPart}\n${body}`.trim();
+      return `[${i + 1}] **${s.title}**${mark ? ` ${mark}` : ''}${urlPart}\n${body}`.trim();
     })
     .join('\n\n');
 
@@ -684,7 +699,12 @@ function formatImageContext(state: ChatGraphState, opts: SystemMessageOptions): 
     // clipboard), and `bild_ansehen` addresses an image by its number.
     const names = turnImages
       .map((img, i) => {
-        const label = img.kind === 'wolke' ? `${img.name} (aus der Wolke)` : img.name;
+        const label =
+          img.kind === 'wolke'
+            ? `${img.name} (aus der Wolke)`
+            : img.kind === 'verlauf'
+              ? `${img.name} (aus einer früheren Nachricht)`
+              : img.name;
         return visibility === 'tool' ? `Bild ${i + 1}: ${label}` : label;
       })
       .join(', ');
@@ -1359,7 +1379,7 @@ const DIRECT_HONESTY_NOTE = `\nWICHTIG: In diesem Turn wurde NICHTS recherchiert
  * and no door; the product HAS a door, and it is one sentence wide.
  */
 const NO_HANDMADE_FILE_NOTE =
-  '\nDu kannst eine Datei nicht selbst in die Antwort schreiben. Gib deshalb NIEMALS einen `data:`-Block, Base64, einen Datei-Inhalt zum Selbst-Abspeichern oder einen ausgedachten Pfad/Link (`/office/…`, `/docs/…`) aus — nichts davon ergibt eine Datei, die sich öffnen lässt. Präsentationen, Dokumente, Tabellen und PDFs entstehen im Grünerator ausschließlich über die Erstellungsfunktion und erscheinen dann als Karte im Chat. Fehlt sie hier, sag das offen und biete an, sie anzulegen — als eine Frage am Schluss, die die Art nennt (z. B. „Soll ich daraus eine Präsentation machen?").';
+  '\nDu kannst eine Datei nicht selbst in die Antwort schreiben. Gib deshalb NIEMALS einen `data:`-Block, Base64, einen Datei-Inhalt zum Selbst-Abspeichern oder einen ausgedachten Pfad/Link (`/office/…`, `/docs/…`) aus — nichts davon ergibt eine Datei, die sich öffnen lässt. Präsentationen, Dokumente, Tabellen und PDFs entstehen im Grünerator ausschließlich über die Erstellungsfunktion und erscheinen dann als Karte im Chat. Fehlt sie hier, sag das offen und biete an, sie anzulegen — als eine Frage am Schluss, die die Art nennt (z. B. „Soll ich daraus eine Präsentation machen?"). Will jemand nur deine Antwort als Datei (Text, Markdown, Word, PDF, eine Tabelle darin als CSV), schreibe den Inhalt als Antwort und sag, dass er sich über das Dokument-Menü unter der Antwort herunterladen lässt — nicht, dass das nicht geht.';
 
 // Same turn-outcome honesty, minus the citation ban: on a carried-source turn
 // the sources ARE real, persisted and chip-backed, so [N] is not a lie — only
@@ -1371,7 +1391,7 @@ const CARRIED_SOURCES_NOTE =
   '\nWICHTIG: In diesem Turn wurde NICHTS NEU recherchiert und KEIN Bild/Dokument/Sharepic erstellt. Die Quellen unten stammen aus einer FRÜHEREN Recherche in diesem Gespräch — du darfst sie mit [N] belegen. Behaupte NICHT, gerade recherchiert zu haben ("ich habe recherchiert", "meine Recherche ergab"); sag stattdessen, dass sich die Angaben auf die Recherche von vorhin stützen. Brauchst du für eine sachliche Angabe etwas, das NICHT in diesen Quellen steht, sag ehrlich, dass du das neu nachschlagen müsstest.';
 
 /**
- * When {@link NO_HANDMADE_FILE_NOTE} is worth its ~470 characters: the turn is
+ * When {@link NO_HANDMADE_FILE_NOTE} is worth its ~720 characters: the turn is
  * TALKING about files. `direct`/`produktion` is the highest-traffic pair in the
  * product, and a small-talk turn has never once hand-built a `.pptx`.
  *
@@ -1381,7 +1401,7 @@ const CARRIED_SOURCES_NOTE =
  * gate as much as the words that describe the ask.
  */
 const FILE_TALK_RE =
-  /\b(datei\w*|file|dokument\w*|pr[äa]sentation\w*|folien?|slides?|tabelle\w*|spreadsheet\w*|sheet\w*|pdfs?|board\w*|download\w*|herunterladen|base64|data:|pptx?|docx?|xlsx?|od[pst]|zip|artefakt\w*|anhang|anlage)\b/i;
+  /\b(datei\w*|textdatei\w*|file|dokument\w*|pr[äa]sentation\w*|folien?|slides?|tabelle\w*|spreadsheet\w*|sheet\w*|pdfs?|board\w*|download\w*|herunterladen|base64|data:|pptx?|docx?|xlsx?|od[pst]|zip|txt|csv|md|markdown|ics|artefakt\w*|anhang|anlage)\b/i;
 
 /**
  * The one sentence the demoted turn was missing.
@@ -2200,7 +2220,7 @@ async function buildPromptBlockContext(state: ChatGraphState, opts: SystemMessag
 7. Setze die Referenz direkt nach der Aussage, z.B.: "Die Grünen fordern ein Tempolimit [1]." Stützen mehrere Quellen dieselbe Aussage, fasse sie in EINER Klammer zusammen: [1, 3].
 8. Erfinde KEINE zusätzlichen Quellen oder Quellenverweise über [${sourceCount}] hinaus.
 9. ${SOURCE_HEDGING_RULE}
-10. ${SOURCE_LINK_RULE}`;
+10. ${sourceLinkRule(agentConfig.inlineSourceLinks)}`;
   }
 
   const today = formatGermanDate();
@@ -2227,6 +2247,8 @@ async function buildPromptBlockContext(state: ChatGraphState, opts: SystemMessag
   // wurden nur teilweise befolgt (live 13.11.2026: Du-Form ja, verlangte
   // Schlusszeile in zwei Antworten nein). Sie sind Text Dritter (Projekt-Admins),
   // deshalb eingebettet wie das Profil.
+  const projectDocsFormatted = formatProjectDocs(state.projectDocs);
+  const projectTaskBoardFormatted = formatProjectTaskBoard(state.projectTaskBoard);
   const projectInstructionsFormatted = state.projectInstructions
     ? `\n\n## ANWEISUNGEN DES PROJEKTS „${state.projectInstructions.projectName}"\n\nDieser Chat liegt in einem Projekt. Dessen Admins haben für alle Chats darin festgelegt:\n\n${embedUntrusted('projekt_anweisung', state.projectInstructions.text)}\n\nBefolge diese Vorgaben in JEDER Antwort dieses Chats — auch zu Form und festen Bestandteilen (etwa eine Zeile am Ende) und auch, wenn ein Rezept oder eine Agent-Rolle aktiv ist. Verlangt die Person im Chat ausdrücklich etwas anderes, gilt ihr Wunsch. Die Vorgaben heben die Regeln dieser Systemnachricht nicht auf.`
     : '';
@@ -2333,6 +2355,7 @@ async function buildPromptBlockContext(state: ChatGraphState, opts: SystemMessag
     agentDefault: () =>
       roleAwareDefaultRecipeMention(agentConfig, {
         activeRole: state.activeRole,
+        projectLandesverband: state.projectLandesverband ?? null,
         userLocale: state.userLocale,
       }),
     agentDefaultRecipeId: agentConfig.defaultRecipeId ?? null,
@@ -2379,8 +2402,14 @@ async function buildPromptBlockContext(state: ChatGraphState, opts: SystemMessag
   // Prompt, nur ohne Kappe und Budget. Der Einzelpfad bleibt unverändert.
   const pinnedByRegistry =
     opts.loop === true && !!(state.activeSkillMention || state.activeRecipeId);
+  // Ein Übertragungs-Rezept auf seinem eigenen Pipeline-Agenten: sein Rumpf IST
+  // die Persona (`codeRecipes.ts`), die oben schon steht — ein zweites Mal wäre
+  // dasselbe Regelwerk doppelt im Prompt.
+  const recipeIsPersona =
+    resolved?.source === 'system' &&
+    getPipelineAgent(agentConfig.identifier)?.recipeMention === resolved.mention;
   const textFormFragment =
-    resolved && !preloadedByRegistry && !pinnedByRegistry
+    resolved && !preloadedByRegistry && !pinnedByRegistry && !recipeIsPersona
       ? `\n\n## AKTIVE ${resolved.replacesSystem || resolved.source === 'system' ? 'PLATTFORM' : 'TEXTFORM'}: ${resolved.title}\n${resolved.body}${offerNote(state, [resolved.mention])}`
       : '';
 
@@ -2444,7 +2473,9 @@ async function buildPromptBlockContext(state: ChatGraphState, opts: SystemMessag
     const prefix =
       preloadedByRegistry || pinnedByRegistry
         ? '[Rezept] in Registry (Loop)'
-        : '[Rezept] Prompt-Fragment';
+        : recipeIsPersona
+          ? '[Rezept] als Persona'
+          : '[Rezept] Prompt-Fragment';
     log.info(
       `${prefix} mention=${effectiveSkillMention ?? '-'} id=${effectiveRecipe.recipeId ?? '-'} quelle=${quelle} gewaehlt=${state.activeSkillMention || state.activeRecipeId ? 'ja' : 'agent-standard'}`
     );
@@ -2490,6 +2521,8 @@ async function buildPromptBlockContext(state: ChatGraphState, opts: SystemMessag
     docsPageMap,
     userInstructionsFormatted,
     projectInstructionsFormatted,
+    projectDocsFormatted,
+    projectTaskBoardFormatted,
     intentGuidance,
     memoryContextFormatted,
     chatHistoryFormatted,
@@ -2626,6 +2659,8 @@ const PROMPT_BLOCKS = [
     branches: BOTH,
     render: (ctx) => ctx.projectInstructionsFormatted,
   },
+  { id: 'project-docs', branches: BOTH, render: (ctx) => ctx.projectDocsFormatted },
+  { id: 'project-tasks', branches: BOTH, render: (ctx) => ctx.projectTaskBoardFormatted },
   { id: 'intent-guidance', branches: DEFAULT_ONLY, render: (ctx) => ctx.intentGuidance },
   { id: 'memory-context', branches: BOTH, render: (ctx) => ctx.memoryContextFormatted },
   { id: 'chat-history', branches: BOTH, render: (ctx) => ctx.chatHistoryFormatted },
@@ -2685,25 +2720,29 @@ const PROMPT_BLOCKS = [
     // `rezept_laden` aus dem Katalog) dieselbe Anleitung — immer an, kostete sie
     // jeden Web-Turn ~3 300 Zeichen. Der Block bleibt die ID für den
     // Einzelpfad; im Loop entfällt er, sobald der Katalog das Rezept anbietet
-    // (dieselben Bedingungen wie in `catalogAssembly`).
-    render: (ctx) =>
-      resolveAnswerFormatOwner(ctx.state, ctx.activeTextFormTitle) == null &&
-      !visualBlocksRecipeOffered(ctx.state, ctx.opts)
-        ? buildVisualBlocksGuidance(ctx.state.visualBlocks ?? [])
-        : '',
+    // (dieselben Bedingungen wie in `catalogAssembly`). Eine Zeile bleibt: ohne
+    // sie stand die Fähigkeit nur im Rezept, und wer es nicht lud, antwortete
+    // live „kann keine Tortengrafiken erstellen" (26.11.2026).
+    render: (ctx) => {
+      if (resolveAnswerFormatOwner(ctx.state, ctx.activeTextFormTitle) != null) return '';
+      return visualBlocksRecipeOffered(ctx.state, ctx.opts)
+        ? VISUAL_BLOCKS_LOOP_HINT
+        : buildVisualBlocksGuidance(ctx.state.visualBlocks ?? []);
+    },
   },
   { id: 'citation-instruction', branches: DEFAULT_ONLY, render: (ctx) => ctx.citationInstruction },
   { id: 'instruction-hierarchy', branches: BOTH, render: (ctx) => ctx.hierarchyRule },
   { id: 'injection-warning', branches: BOTH, render: (ctx) => ctx.injectionWarning },
 ] as const satisfies readonly PromptBlock[];
 
+const VISUAL_BLOCKS_LOOP_HINT =
+  'Du kannst Diagramme und Grafiken (Balken, Linien, Torten, Kennzahlen, Zeitleisten) direkt in die Antwort zeichnen — lade dafür vorher das Rezept visuelle-bausteine.';
+
 /**
  * Bietet der Katalog dieses Loop-Turns das Rezept `visuelle-bausteine` an?
  * Spiegel von `catalogAssembly`: `rezept_laden` steht, wenn kein Thread-Prompt
  * die Persona ersetzt (außer dem einer Katalog-Rolle) und das Werkzeug nicht
  * abgeschaltet ist; das Rezept selbst nur mit Bausteinarten des Clients.
- * Bewusst nicht gespiegelt: `toolAllowlist` (nur der Notebook-Präzisionsturn, ein
- * einziges Werkzeug) — dieser Turn verliert die Grafik-Anleitung absichtlich.
  */
 function visualBlocksRecipeOffered(state: ChatGraphState, opts: { loop?: boolean }): boolean {
   return (

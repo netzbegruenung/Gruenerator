@@ -454,6 +454,58 @@ describe('renderRecipeCatalog', () => {
     expect(renderRecipeCatalog([])).toBe('');
   });
 
+  describe('Rezepte des Projekts', () => {
+    const entry = (key: string, id: string | null) => ({
+      key,
+      mention: key,
+      title: `Titel ${key}`,
+      description: `Wann ${key}`,
+      source: id ? ('user' as const) : ('system' as const),
+      origin: id ? ('group' as const) : ('system' as const),
+      id,
+      ownerName: null,
+    });
+    const entries = [entry('presse', null), entry('antwortbrief', 'r-1'), entry('fremd', 'r-2')];
+
+    it('stellt sie als eigenen Block vor den übrigen Katalog und listet sie dort nicht noch einmal', () => {
+      const block = renderRecipeCatalog(entries, {
+        remaining: 3,
+        pinnedTitle: null,
+        projectRecipeIds: ['r-1'],
+      });
+      const project = block.indexOf('REZEPTE DIESES PROJEKTS');
+      const rest = block.indexOf('WEITERE REZEPTE');
+      expect(project).toBeGreaterThanOrEqual(0);
+      expect(rest).toBeGreaterThan(project);
+      expect(block.slice(project, rest)).toContain(
+        '- antwortbrief: Titel antwortbrief — Wann antwortbrief'
+      );
+      expect(block.slice(rest)).not.toContain('- antwortbrief:');
+      expect(block.slice(rest)).toContain('- fremd:');
+      expect(block).toContain('Im Zweifel lade es');
+      expect(block).toContain('„Skills“');
+    });
+
+    it('führt ein Systemrezept des Projekts über seine Mention', () => {
+      const block = renderRecipeCatalog(entries, {
+        remaining: 3,
+        pinnedTitle: null,
+        projectRecipeIds: ['presse'],
+      });
+      const rest = block.indexOf('WEITERE REZEPTE');
+      expect(block.slice(0, rest)).toContain('- presse:');
+      expect(block.slice(rest)).not.toContain('- presse:');
+    });
+
+    it('bleibt beim alten Katalog, wenn keine Projekt-Zeile sichtbar ist', () => {
+      const plain = renderRecipeCatalog(entries);
+      expect(
+        renderRecipeCatalog(entries, { remaining: 3, pinnedTitle: null, projectRecipeIds: ['weg'] })
+      ).toBe(plain);
+      expect(plain).not.toContain('REZEPTE DIESES PROJEKTS');
+    });
+  });
+
   it('lists mention, title and description and tells the model to load first', () => {
     const block = renderRecipeCatalog([
       {
@@ -561,5 +613,119 @@ describe('resolveRecipe', () => {
 
   it('returns null for a mention that is not a recipe', async () => {
     expect(await resolveRecipe({ mention: 'gibtsnicht', userId: null })).toBeNull();
+  });
+});
+
+describe('Projekt-Rezepte verdrängen gleichartige', () => {
+  const HESSEN_LGS = [
+    { ebene: 'land', rolle: 'Mitarbeiter*in Landesgeschäftsstelle', bundesland: 'Hessen' },
+  ] as const;
+  // Der Live-Fall vom 25.11.2026: Projekt mit „PM Hessen (Partei)", Person mit
+  // Hessen-Rolle, das Modell lud „PM Hessen (Fraktion)".
+  const PROJECT = ['presse-hessen-partei', 'insta-hessen', 'beschluss-hessen'];
+
+  it('drops every other press recipe once the project brings one', async () => {
+    const mentions = (
+      await buildRecipeCatalog({
+        userLocale: 'de-DE',
+        userId: null,
+        roles: HESSEN_LGS,
+        projectRecipeRefs: PROJECT,
+      })
+    ).map((e) => e.mention);
+    expect(mentions).toContain('presse-hessen-partei');
+    expect(mentions).not.toContain('presse-hessen-fraktion');
+    expect(mentions).not.toContain('presse');
+    expect(mentions).not.toContain('instagram');
+    // Andere Textsorten und Methoden bleiben.
+    expect(mentions).toContain('facebook');
+    expect(mentions).toContain('linkedin');
+    expect(mentions).toContain('bundestagsrecherche');
+  });
+
+  it('leaves the catalogue alone outside a project', async () => {
+    const mentions = (
+      await buildRecipeCatalog({ userLocale: 'de-DE', userId: null, roles: HESSEN_LGS })
+    ).map((e) => e.mention);
+    expect(mentions).toContain('presse-hessen-fraktion');
+    expect(mentions).toContain('presse-hessen-partei');
+    expect(mentions).toContain('presse');
+  });
+
+  it('lets a project user recipe with a text type shadow the system ones', async () => {
+    listMentionableTextForms.mockResolvedValue([
+      {
+        id: '11111111-1111-4111-8111-111111111111',
+        mention: 'pm-kv-kassel',
+        title: 'PM KV Kassel',
+        description: 'Pressemitteilungen des Kreisverbands Kassel.',
+        iconKey: null,
+        category: 'presse',
+        textType: 'presse',
+        kind: 'recipe',
+        sharedFromGroup: 'KV Kassel',
+        ownerName: 'Alex',
+        isPublic: false,
+      },
+    ]);
+    const mentions = (
+      await buildRecipeCatalog({
+        userLocale: 'de-DE',
+        userId: 'u1',
+        roles: HESSEN_LGS,
+        projectRecipeRefs: ['11111111-1111-4111-8111-111111111111'],
+      })
+    ).map((e) => e.mention);
+    expect(mentions).toContain('pm-kv-kassel');
+    expect(mentions).not.toContain('presse');
+    expect(mentions).not.toContain('presse-hessen-fraktion');
+    expect(mentions).toContain('instagram');
+  });
+
+  it('keeps a user recipe without text type from shadowing anything', async () => {
+    listMentionableTextForms.mockResolvedValue([
+      {
+        id: '22222222-2222-4222-8222-222222222222',
+        mention: 'vereinsbrief',
+        title: 'Vereinsbrief',
+        description: null,
+        iconKey: null,
+        category: null,
+        textType: null,
+        kind: 'recipe',
+        sharedFromGroup: 'KV Kassel',
+        ownerName: 'Alex',
+        isPublic: false,
+      },
+    ]);
+    const mentions = (
+      await buildRecipeCatalog({
+        userLocale: 'de-DE',
+        userId: 'u1',
+        roles: HESSEN_LGS,
+        projectRecipeRefs: ['22222222-2222-4222-8222-222222222222'],
+      })
+    ).map((e) => e.mention);
+    expect(mentions).toContain('vereinsbrief');
+    expect(mentions).toContain('presse');
+    expect(mentions).toContain('presse-hessen-fraktion');
+  });
+
+  it('offers only project text recipes, plus methods, when the project says so', async () => {
+    const mentions = (
+      await buildRecipeCatalog({
+        userLocale: 'de-DE',
+        userId: null,
+        roles: HESSEN_LGS,
+        projectRecipeRefs: PROJECT,
+        projectRecipesExclusive: true,
+      })
+    ).map((e) => e.mention);
+    expect(mentions).toEqual(
+      expect.arrayContaining(['presse-hessen-partei', 'insta-hessen', 'beschluss-hessen'])
+    );
+    expect(mentions).not.toContain('facebook');
+    expect(mentions).not.toContain('presse-hessen-fraktion');
+    expect(mentions).toContain('bundestagsrecherche');
   });
 });

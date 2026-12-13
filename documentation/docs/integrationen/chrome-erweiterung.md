@@ -96,7 +96,7 @@ Er benutzt deinen Browser mit deinen Anmeldungen. Wo du eingeloggt bist, ist er 
 
 ## Dateien mitgeben
 
-Über die Büroklammer hängst du Textdateien an: `.txt`, `.md`, `.markdown`, `.json`, `.csv`, `.log`, `.xml`, `.yaml`, `.yml`. Pro Datei sind **1 MB** möglich, mehrere Dateien gleichzeitig sind erlaubt. Andere Formate — etwa PDF oder DOCX — nimmt die Erweiterung nicht an; für die ist der [Chat auf gruenerator.eu](../chat/dateien-hinzufuegen) der richtige Ort.
+Über die Büroklammer hängst du Textdateien an: `.txt`, `.md`, `.markdown`, `.json`, `.csv`, `.log`, `.xml`, `.yaml`, `.yml`. Pro Datei sind **1 MB** möglich, mehrere Dateien gleichzeitig sind erlaubt. Andere Formate — etwa PDF oder DOCX — nimmt die Erweiterung nicht an; für die ist der [Chat auf gruenerator.eu](/docs/guides/chat/dateien-im-chat-auswerten) der richtige Ort.
 
 ## Modell wählen
 
@@ -108,7 +108,7 @@ Unter **Einstellungen → Modelle** wählst du für Navigator und Planner getren
 | **Mittel** | die Voreinstellung — der gute Mittelweg           |
 | **Ultra**  | für lange Aufgaben mit vielen Schritten           |
 
-Welches Modell hinter einer Stufe läuft, entscheidet der Grünerator. Deine Auswahl bleibt gültig, auch wenn sich das ändert — du musst nichts nachziehen. Mehr dazu: [KI-Modelle im Grünerator](../chat/ki-modelle).
+Welches Modell hinter einer Stufe läuft, entscheidet der Grünerator. Deine Auswahl bleibt gültig, auch wenn sich das ändert — du musst nichts nachziehen. Mehr dazu: [KI-Modelle im Grünerator](/docs/basics/gruenerator-pro-eu).
 
 ## Einstellungen im Detail
 
@@ -174,6 +174,6 @@ Warum das so ist und woran man es erkennt, steht unter [Risiken und Gefahren von
 
 ## Und jetzt?
 
-- Der Grünerator lässt sich auch andersherum einbinden: [in ChatGPT, Claude und Le Chat](../guides/fortgeschrittene/gruenerator-mit-ki-chat-verbinden).
-- Externe Dienste in den Chat holen: [Konnektoren](../guides/fortgeschrittene/konnektoren-einrichten).
-- Für alles, was kein Browser sein muss, ist der [Chat auf gruenerator.eu](../chat/ki-chat) der schnellere Weg.
+- Der Grünerator lässt sich auch andersherum einbinden: [in ChatGPT, Claude und Le Chat](../guides/verbinden/gruenerator-mit-ki-chat-verbinden).
+- Externe Dienste in den Chat holen: [Konnektoren](../guides/verbinden/konnektoren-einrichten).
+- Für alles, was kein Browser sein muss, ist der [Chat auf gruenerator.eu](/docs/guides/chat) der schnellere Weg.

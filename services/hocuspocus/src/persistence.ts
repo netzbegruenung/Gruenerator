@@ -10,11 +10,13 @@ import { countCanvasPages } from './canvasPageCount.js';
 import {
   boardPreview,
   detectPreviewKind,
+  videoPosterShareToken,
   presentationPreviewHtml,
   sheetPreviewHtml,
   type BoardPreview,
 } from './contentPreviews.js';
 import { createLogger } from './logger.js';
+import { persistenceKey } from './siteRooms.js';
 import { TEMPLATE_CONTENT } from './templateContent.js';
 
 import type { DbQueryFn } from './types.js';
@@ -101,7 +103,8 @@ export class PostgresPersistence {
    * the template and the next store would overwrite the (still recoverable)
    * real bytes in Postgres. Returns null only for genuinely new documents.
    */
-  async loadDocument(documentId: string): Promise<Uint8Array | null> {
+  async loadDocument(room: string): Promise<Uint8Array | null> {
+    const documentId = persistenceKey(room);
     const ydoc = new Y.Doc();
 
     // Walk snapshots newest-first until one decompresses and applies cleanly.
@@ -200,6 +203,18 @@ export class PostgresPersistence {
     return null;
   }
 
+  /** Whether any Yjs row exists for the room, readable or not. */
+  async hasStoredState(room: string): Promise<boolean> {
+    const rows = await this.db(
+      `SELECT 1 FROM yjs_document_updates WHERE document_id = $1
+       UNION ALL
+       SELECT 1 FROM yjs_document_snapshots WHERE document_id = $1
+       LIMIT 1`,
+      [persistenceKey(room)]
+    );
+    return rows.length > 0;
+  }
+
   async initializeWithTemplate(documentId: string, ydoc: Y.Doc): Promise<void> {
     try {
       const fragment = ydoc.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
@@ -257,7 +272,8 @@ export class PostgresPersistence {
     }
   }
 
-  async storeDocument(documentId: string, state: Uint8Array): Promise<void> {
+  async storeDocument(room: string, state: Uint8Array): Promise<void> {
+    const documentId = persistenceKey(room);
     try {
       const compressed = await gzipAsync(state);
 
@@ -399,6 +415,12 @@ export class PostgresPersistence {
   async updateContentPreview(documentId: string, ydoc: Y.Doc): Promise<void> {
     try {
       const kind = detectPreviewKind(ydoc);
+      // PDF-Editor docs hold no prose; their `content` stays untouched.
+      if (kind === 'site' || kind === 'pdf') return;
+      if (kind === 'video') {
+        await this.storeVideoPreview(documentId, ydoc);
+        return;
+      }
 
       if (kind !== 'blocknote') {
         await this.storeTypedPreview(documentId, ydoc, kind);
@@ -477,6 +499,25 @@ export class PostgresPersistence {
   }
 
   /**
+   * Video projects keep `{ posterShareToken }` JSON in `content`: the share
+   * token of the clip the project opens on, whose poster the Studio shows as
+   * the project's tile (`listMediathek`). Nothing else reads that column for
+   * subtype `video`.
+   */
+  private async storeVideoPreview(documentId: string, ydoc: Y.Doc): Promise<string> {
+    const preview = JSON.stringify({ posterShareToken: videoPosterShareToken(ydoc) });
+    await this.db(
+      `UPDATE collaborative_documents
+       SET content = $2
+       WHERE id = $1
+         AND document_subtype = 'video'
+         AND content IS DISTINCT FROM $2`,
+      [documentId, preview]
+    );
+    return preview;
+  }
+
+  /**
    * Boards keep `{ board_type, is_archived }` JSON in `content`, so the
    * preview is merged into that object instead of replacing the column.
    * Non-JSON legacy content is treated as absent.
@@ -519,6 +560,8 @@ export class PostgresPersistence {
       Y.applyUpdate(ydoc, state);
 
       const kind = detectPreviewKind(ydoc);
+      if (kind === 'site' || kind === 'pdf') return null;
+      if (kind === 'video') return await this.storeVideoPreview(documentId, ydoc);
       if (kind !== 'blocknote') {
         return await this.storeTypedPreview(documentId, ydoc, kind);
       }

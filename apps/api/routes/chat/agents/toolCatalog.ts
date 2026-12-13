@@ -30,6 +30,7 @@
  * Loop-level concerns (guards, SSE cards, timeouts, truncation, step recording)
  * are layered on separately by `wrapToolsForLoop`.
  */
+import { friendForAgent, LANDESVERBAENDE, resolveSkillMention } from '@gruenerator/shared/agents';
 import { isIntentAllowedForLocale } from '@gruenerator/shared/chat-intents';
 import { tool, type Tool, type ToolSet } from 'ai';
 import { z } from 'zod';
@@ -77,6 +78,7 @@ import { turnImagesOf } from '../services/turnImages.js';
 
 import {
   makeAntragsgruenAgendaTool,
+  makeAntragsgruenReadTool,
   makeAntragsgruenMotionTool,
   makeAntragsgruenSiteTool,
   siteCreationConfigured,
@@ -86,6 +88,8 @@ import {
   makeAntragsgruenLesenTool,
   makeAntragsgruenTool,
 } from './antragsgruenTools.js';
+import { makeAtlassianTool } from './atlassianTools.js';
+import { makeBriefingLesenTool } from './briefingLesenTool.js';
 import { makeWebsiteErkundenTool } from './browserAgentTool.js';
 import { makeCloudFilesTool } from './cloudFileTools.js';
 import { makeEditDocumentTextTool, makeReadDocumentTool } from './documentLoopTools.js';
@@ -111,9 +115,22 @@ import { makeGroupsTool } from './groupTools.js';
 import { makeBildAnsehenTool } from './imageTools.js';
 import { makeLandtagTool, makeNationalratTool } from './landtagTool.js';
 import { makeMemoryTool } from './memoryTools.js';
-import { CRAWL_SNIPPET_CHARS, normalisiereUrl, readNamedPages } from './namedPages.js';
+import {
+  CRAWL_SNIPPET_CHARS,
+  canReadNamedPages,
+  normalisiereUrl,
+  pageLabel,
+  readNamedPages,
+} from './namedPages.js';
 import { boundSystemNotebook, makeNotebookSourcesTool } from './notebookSourceTools.js';
 import { makeNotebooksTool } from './notebookTools.js';
+import {
+  makeNuudelCreateTool,
+  makeNuudelDeleteTool,
+  makeNuudelEditTool,
+  makeNuudelReadTool,
+  nuudelConfigured,
+} from './nuudelTools.js';
 import { makeReadPdfFormTool, makeFillPdfFormTool } from './pdfFormTools.js';
 import {
   makeBoardsTasksTool,
@@ -133,6 +150,14 @@ import { agentAllowsWebSearch, createSearchTools } from './searchTools.js';
 import { makeCheckSharepicTool } from './sharepicCheckTool.js';
 import { makeEditSharepicTool, makeReadSharepicTool } from './sharepicLoopTools.js';
 import { hasThreadSheet, makeEditSheetTool, makeReadSheetTool } from './sheetLoopTools.js';
+import {
+  makeSiteCreateTool,
+  makeSiteEditTool,
+  makeSitePublishTool,
+  makeSiteRebuildTool,
+  makeSitesReadTool,
+} from './siteTools.js';
+import { makeSocialPostsTool } from './socialPostsTool.js';
 import { isTabelleAuswertenMountable, makeTabelleAuswertenTool } from './tabelleAuswertenTool.js';
 import { makeRecipesTool } from './textFormTools.js';
 import { threadHasArtifact } from './threadArtifactTarget.js';
@@ -142,11 +167,11 @@ import { makeUserAgentsTool } from './userAgentTools.js';
 import { makeVertonenTool } from './voiceTools.js';
 import { makeSuggestVorlagenTool, vorlagenForTurn } from './vorlagenTools.js';
 
-import type { AgentConfig } from './types.js';
 import type { ChatGraphState, SearchResult } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { RecipeRegistry } from '../services/agenticLoop/recipeRegistry.js';
 import type { SourceRegistry } from '../services/agenticLoop/sourceRegistry.js';
 import type { SSEWriter } from '../services/sseHelpers.js';
+import type { AgentConfig } from './types.js';
 import type { Request } from 'express';
 
 const log = createLogger('toolCatalog');
@@ -182,8 +207,21 @@ const CATALOG_TOOLS = new Set([
   'gruenerator_wahlpruefstein_examples',
 ]);
 
-/** The recipe whose turns get `gruenerator_wahlpruefstein_examples`. */
-const WAHLPRUEFSTEIN_RECIPE = 'wahlpruefstein';
+/**
+ * The recipes whose turns get `gruenerator_wahlpruefstein_examples`: the
+ * generic `wahlpruefstein` and every Landesverband variant
+ * (`wahlpruefstein-<lv>`) — found by owner, not by name, so a new LV needs no
+ * entry here.
+ */
+const WAHLPRUEFSTEIN_OWNERS: ReadonlySet<string> = new Set([
+  'gruenerator-wahlpruefsteine',
+  ...LANDESVERBAENDE.map((lv) => lv.wahlpruefsteinAgentId),
+]);
+
+function isWahlpruefsteinRecipe(mention: string | null | undefined): boolean {
+  const owner = mention ? resolveSkillMention(mention) : null;
+  return owner !== null && WAHLPRUEFSTEIN_OWNERS.has(owner);
+}
 
 /** Tools whose results feed the citation registry and get the lean `sources` shape. */
 const SOURCE_HARVEST_TOOLS = new Set(['gruenerator_search', 'web_search']);
@@ -399,7 +437,7 @@ export function buildChatToolCatalog(params: {
   searchToolKeys?: readonly string[];
   /**
    * Nur diese Werkzeuge montieren — Endfilter über den fertigen Katalog (der
-   * Präzisionsmodus der Notebook-Seite fährt nur `notebook_quellen`). Fehlt ⇒
+   * Sprachport fährt nur seine Auswahl, siehe `voicePort.ts`). Fehlt ⇒
    * Verhalten unverändert.
    */
   toolAllowlist?: readonly string[];
@@ -481,8 +519,8 @@ export function buildChatToolCatalog(params: {
   // gewählt oder als Default des Agenten. Sonst zahlte ihre Beschreibung auf
   // jeden werkzeugtragenden Aufruf ein (toolScopeBudget.vitest.ts).
   const wahlpruefsteinTurn =
-    loop?.state.activeSkillMention === WAHLPRUEFSTEIN_RECIPE ||
-    agentConfig.defaultRecipeMention === WAHLPRUEFSTEIN_RECIPE;
+    isWahlpruefsteinRecipe(loop?.state.activeSkillMention) ||
+    isWahlpruefsteinRecipe(agentConfig.defaultRecipeMention);
   if (!wahlpruefsteinTurn) delete base.gruenerator_wahlpruefstein_examples;
 
   const tools: ToolSet = {};
@@ -559,6 +597,8 @@ export function buildChatToolCatalog(params: {
         // document reader's target from it, so a title the model links as
         // `[Titel](quelle:N)` opens the document instead of leaving the app.
         ...(typeof r.collectionId === 'string' ? { collectionId: r.collectionId } : {}),
+        // Notebook source priority — the register line shows it as [maßgeblich]/[nachrangig].
+        ...(r.priority === 'high' || r.priority === 'low' ? { priority: r.priority } : {}),
       }));
       const enriched = await crawlDeepHits(mapped, result);
       const sources = sourceRegistry.register(
@@ -594,15 +634,18 @@ export function buildChatToolCatalog(params: {
   // exactly how a blocked search reappears as a crawl.
   // Same gate as `web_search` above: for an agent without web capability a
   // crawl is the other door to the same open web.
-  if (!researchBanned && webAllowed) {
+  // Im Loop dieselbe Freigabe wie das Einlesen benannter Seiten als Dokument
+  // (`canReadNamedPages`) — sonst könnte einer der beiden Wege ins Netz gehen,
+  // den der andere verschlossen hat.
+  if (loop ? canReadNamedPages(agentConfig, loop.state) : webAllowed) {
     tools.scrape_url = tool({
-      description: `Ruft den vollständigen Textinhalt einer oder mehrerer Webseiten ab.
+      description: `Liest den Text einer oder mehrerer Webseiten.
 
 NUTZE WENN:
 - Der*die Nutzer*in eine URL genannt/eingefügt hat und deren Inhalt gebraucht wird
-- Du nach einer Websuche eine konkrete Trefferseite im Volltext lesen willst
+- Du nach einer Websuche eine konkrete Trefferseite lesen willst
 
-Übergib die vollständigen URLs (inkl. https://). Der Inhalt wird als zitierbare Quelle [N] verfügbar.`,
+Übergib die vollständigen URLs (inkl. https://). Der Inhalt wird als zitierbare Quelle [N] verfügbar. Lange Seiten kommen nur zum Teil an — die Quellenzeile sagt dann, wie viele Zeichen fehlen. Eine Seite, die schon als Webseite unter den angehängten Dokumenten steht, liest du vollständig mit \`${ATTACHED_DOCS_TOOL}\`.`,
       inputSchema: z.object({
         urls: z.array(z.string()).min(1).max(3).describe('Vollständige URLs inkl. Protokoll'),
       }),
@@ -843,8 +886,14 @@ NUTZE WENN:
     // danebengriff.
     if (attachedSources.length > 0) {
       const mehrere = attachedSources.length > 1;
+      // Eine benannte Webseite liegt hier als Dokument (`namedPageDocuments`).
+      // Ohne den Zusatz suchte das Modell sie nicht unter „angehängten Dateien"
+      // — und „kommunal.de" liest sich wie ein Dateiname.
+      const nenne = (s: (typeof attachedSources)[number]) =>
+        s.webpage ? `„${s.label}" (Webseite)` : `„${s.label}"`;
+      const mitSeiten = attachedSources.some((s) => s.webpage);
       tools[ATTACHED_DOCS_TOOL] = tool({
-        description: `Durchsucht die Dokumente, die in diesem Gespräch angehängt sind${mehrere ? ` (${attachedSources.map((s) => s.label).join(', ')})` : ` („${attachedSources[0]!.label}")`}, oder liest sie abschnittsweise im Volltext.
+        description: `Durchsucht die Dokumente, die in diesem Gespräch angehängt${mitSeiten ? ' oder als Webseite gelesen' : ''} sind (${attachedSources.map(nenne).join(', ')}), oder liest sie abschnittsweise im Volltext.
 
 NUTZE WENN eine Frage sich auf eine angehängte Datei bezieht und die bereits gezeigten Passagen nicht ausreichen.
 
@@ -853,6 +902,7 @@ NUTZE WENN eine Frage sich auf eine angehängte Datei bezieht und die bereits ge
 - Auch wenn die Frage Vollständigkeit verlangt („alle …", „wie viele …", jede Zeile einer Tabelle, eine ganze Liste): \`abschnitt\`, nicht \`query\` — die Passagensuche ordnet nach Relevanz und liefert nur die besten Treffer, nie alle.
 - „Seite N": \`seite\`.
 - „wie oft / alle Stellen mit Wort X": \`wortsuche\` statt \`abschnitt\` — zählt vollständig, mit Seite je Fundstelle.
+- „wer/was wie oft" (Autor*innen, Kategorien, Anteile): \`zaehlen\` — zählt über den GANZEN Text, welcher Wert wie oft nach einem festen Text steht, z. B. \`nach: "von "\` für Autorenzeilen (gezählt wird am Zeilenanfang; \`zeilenanfang: false\` zählt auch mitten im Satz). Die Anteile in Prozent stehen im Ergebnis — übernimm sie, statt sie nachzurechnen. Zähle nie selbst über gezeigte Passagen: die sind nie das Ganze.
 - „steht das so drin / stimmt das Zitat": \`zitat\` mit dem Wortlaut.${mehrere ? '\n- `dateiname` grenzt auf eine der Dateien ein.' : ''}
 
 Genau ein Modus je Aufruf.
@@ -883,17 +933,48 @@ NICHT für eine Zusammenfassung des ganzen Dokuments — dafür gibt es \`summar
             .optional()
             .describe('Alle Vorkommen zählen'),
           zitat: z.string().optional().describe('Wortlaut, der im Dokument stehen soll'),
+          zaehlen: z
+            .object({
+              nach: z
+                .string()
+                .describe(
+                  'Fester Text, nach dem der gezählte Wert steht, z. B. "von " oder "Kategorie: "'
+                ),
+              zeilenanfang: z
+                .boolean()
+                .optional()
+                .describe(
+                  'Standard: true — nur am Zeilenanfang (Autorenzeilen, Felder). false zählt auch mitten im Satz.'
+                ),
+              grossKlein: z.boolean().optional().describe('Groß/klein beachten'),
+            })
+            .optional()
+            .describe('Häufigkeiten: welcher Wert steht wie oft nach diesem Text (Rest der Zeile)'),
         }),
-        execute: async ({ query, dateiname, abschnitt, seite, wortsuche, zitat }) => {
-          const modes = [query, abschnitt, seite, wortsuche, zitat].filter((m) => m != null);
+        execute: async ({ query, dateiname, abschnitt, seite, wortsuche, zitat, zaehlen }) => {
+          const modes = [query, abschnitt, seite, wortsuche, zitat, zaehlen].filter(
+            (m) => m != null
+          );
           if (modes.length > 1) {
             return {
               error:
-                'Genau ein Modus je Aufruf: query, abschnitt, seite, wortsuche oder zitat — für mehrere Fragen mehrere Aufrufe.',
+                'Genau ein Modus je Aufruf: query, abschnitt, seite, wortsuche, zitat oder zaehlen — für mehrere Fragen mehrere Aufrufe.',
             };
           }
-          const scoped = dateiname
-            ? attachedSources.filter((s) => s.label.toLowerCase() === dateiname.toLowerCase())
+          // Das Modell übernimmt die Nennung gern samt Zusatz („kommunal.de
+          // (Webseite)") oder nennt eine Seite bei ihrer Adresse — live
+          // 26.11.2026 „https://kommunal.de/", und der Fehlschlag sperrte über
+          // den Duplikat-Wächter jeden weiteren Versuch. Eine Adresse wird
+          // deshalb zu dem Namen, den die Seite als Anhang trägt (`pageLabel`).
+          const ohneZusatz = dateiname
+            ?.replace(/\s*\(webseite\)\s*$/i, '')
+            .replace(/^[„"]|[“"]$/g, '')
+            .trim();
+          const gesucht = (
+            ohneZusatz && /^https?:\/\//i.test(ohneZusatz) ? pageLabel(ohneZusatz) : ohneZusatz
+          )?.toLowerCase();
+          const scoped = gesucht
+            ? attachedSources.filter((s) => s.label.toLowerCase() === gesucht)
             : attachedSources;
           if (scoped.length === 0) {
             return {
@@ -903,9 +984,9 @@ NICHT für eine Zusammenfassung des ganzen Dokuments — dafür gibt es \`summar
             };
           }
 
-          if (seite != null || wortsuche != null || zitat != null) {
+          if (seite != null || wortsuche != null || zitat != null || zaehlen != null) {
             return runAttachedDocumentMode(
-              { seite, wortsuche, zitat },
+              { seite, wortsuche, zitat, zaehlen },
               { userId: state.agentConfig.userId ?? null, sources: scoped, sourceRegistry }
             );
           }
@@ -987,6 +1068,18 @@ NICHT für eine Zusammenfassung des ganzen Dokuments — dafür gibt es \`summar
     if (state.enabledTools?.['meinungsbild'] !== false) {
       tools.umfragen = makeUmfragenTool({ sourceRegistry, state });
     }
+    // Das Briefing (/briefing): Lage des Tages aus dem Monitor. Nicht LOCALE-gated —
+    // der Monitor führt beide Regionen, das Werkzeug liest `state.userLocale` selbst.
+    // Keine Gruppe in `toolScope.ts`: „Was ist heute los?" trägt kein Stichwort,
+    // an dem ein Tor sicher öffnen könnte.
+    tools.briefing_lesen = makeBriefingLesenTool({ sourceRegistry, state });
+    // Grünerator Friends: die Posts der Grünen nach Datum. Nur im Thread des
+    // Social-Media-Friends — dort ist es das Kernwerkzeug, überall sonst kostete
+    // es nur ein Schema. Die Routen des Friends sind admin-gegated; wer den
+    // Agent per `agentId` anderswo erzwingt, liest öffentliche Posts, mehr nicht.
+    if (friendForAgent(state.agentConfig?.identifier)?.id === 'social') {
+      tools.social_posts_lesen = makeSocialPostsTool({ sourceRegistry, state });
+    }
     // Documentation search (`hilfe`). Mounted broadly like the other domain
     // tools — the classifier routinely labels an operating question `direct` or
     // `search`, and gating on intent would hide the tool exactly then. In-process
@@ -1018,7 +1111,7 @@ NICHT für eine Zusammenfassung des ganzen Dokuments — dafür gibt es \`summar
       tools.product_knowledge = tool({
         description: `Beantwortet Fragen über den Grünerator selbst: verfügbare Grüneratoren (Assistenten), Werkzeuge, eigene Begriffe (Modellstufen Klein/Mittel/Ultra/Panda, Explainable, Podcast, Öko-Modus, Marktplatz, Papierkorb, Konto, App …), MCP-Server/Anbindungen und durchsuchbare Wissenssammlungen.
 
-NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grünerators gefragt wird ("was kannst du", "was ist Panda", "welche MCP-Server kennst du"). Schritt-für-Schritt-Anleitungen zur Bedienung ("wie erstelle ich ein Sharepic", "wo finde ich …") liefert gruenerator_docs_search. NICHT für politische Inhalte oder Recherche — und NICHT für die persönlichen Wolke-/Nextcloud-Verbindungen oder -Dateien der Person: welche Wolke-Links verbunden sind, beantwortet 'cloud_files' (list_connections).`,
+NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grünerators gefragt wird ("was kannst du", "was ist Panda", "welche MCP-Server kennst du"). Schritt-für-Schritt-Anleitungen zur Bedienung ("wie erstelle ich ein Sharepic", "wo finde ich …") liefert gruenerator_docs_search. NICHT für politische Inhalte oder Recherche — und NICHT für die persönlichen Wolke-/Nextcloud-, OneDrive- oder Google-Drive-Verbindungen oder -Dateien der Person: welche Ablagen verbunden sind, beantwortet 'cloud_files' (list_connections).`,
         inputSchema: z.object({
           topic: z
             .string()
@@ -1041,7 +1134,7 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
           return {
             knowledge:
               cloudFilesMounted && wolkeInText
-                ? `${knowledge}\n\nHinweis: Welche Wolke-/Nextcloud-Freigaben die Person verbunden hat, steht hier nicht — das beantwortet das Werkzeug cloud_files (action "list_connections").`
+                ? `${knowledge}\n\nHinweis: Welche Wolke-/Nextcloud-Freigaben, OneDrive- oder Google-Drive-Konten die Person verbunden hat, steht hier nicht — das beantwortet das Werkzeug cloud_files (action "list_connections").`
                 : knowledge,
           };
         },
@@ -1051,7 +1144,9 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
     // the open artifact — they must never spawn a NEW one (image OR create fat
     // tool). Gated server-side (the frontend not setting the tools:false is not
     // enough).
-    const editorSurface = isEditorSurface(state.enabledTools);
+    // The Sites editor's AI sidebar (`siteScope`) is such a surface too: it edits the
+    // open site through the site tools.
+    const editorSurface = isEditorSurface(state.enabledTools) || state.siteScope != null;
 
     // Tool-based editor edit: the MODEL decides and writes the instruction,
     // instead of the client round-trip to the bespoke /api/{sheets,…}/:id/ai
@@ -1152,7 +1247,7 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
       !editorSurface &&
       state.editToolSurface !== 'doc'
     ) {
-      const documentCtx = { state, threadId: loop.threadId };
+      const documentCtx = { state, threadId: loop.threadId, sse: loop.sse };
       if (state.enabledTools?.['read_document'] !== false) {
         tools.read_document = makeReadDocumentTool(documentCtx);
       }
@@ -1204,6 +1299,28 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
       tools.antragsgruen_seite_anlegen = makeAntragsgruenSiteTool(personalCtx);
       tools.antragsgruen_antrag_stellen = makeAntragsgruenMotionTool(personalCtx);
       tools.antragsgruen_tagesordnung = makeAntragsgruenAgendaTool(personalCtx);
+      tools.antragsgruen_seite_lesen = makeAntragsgruenReadTool(personalCtx);
+    }
+    // Hinter der Gruppe `nuudel` (`toolScope.ts`); Anlegen, Bearbeiten und
+    // Löschen fragen über das Freigabe-Gate (`INTERNAL_APPROVAL_REQUIRED_TOOLS`).
+    if (nuudelConfigured()) {
+      tools.nuudel_umfrage_anlegen = makeNuudelCreateTool(personalCtx);
+      tools.nuudel_umfrage_lesen = makeNuudelReadTool(personalCtx);
+      tools.nuudel_umfrage_bearbeiten = makeNuudelEditTool(personalCtx);
+      tools.nuudel_umfrage_loeschen = makeNuudelDeleteTool(personalCtx);
+    }
+    // Hinter der Gruppe `sites` (`toolScope.ts`), nur mit Freischaltung und im Web;
+    // Veröffentlichen fragt über das Freigabe-Gate (`INTERNAL_APPROVAL_REQUIRED_TOOLS`).
+    // Im Sites-Editor (`siteScope`) an die offene Website gebunden: kein Anlegen einer
+    // weiteren, Veröffentlichen nur für Admins der Website.
+    if (state.sitesEntitled) {
+      tools.sites_lesen = makeSitesReadTool(personalCtx);
+      if (!state.siteScope) tools.site_anlegen = makeSiteCreateTool(personalCtx);
+      tools.site_bearbeiten = makeSiteEditTool(personalCtx);
+      tools.site_neu_aufbauen = makeSiteRebuildTool(personalCtx);
+      if (!state.siteScope || state.siteScope.role === 'admin') {
+        tools.site_veroeffentlichen = makeSitePublishTool(personalCtx);
+      }
     }
     if (state.enabledTools?.['media'] !== false) {
       tools.media = makeMediaTool(personalCtx);
@@ -1247,7 +1364,10 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
     // 3. Das Vokabular fürs Verwalten: „pausier die Erinnerung", „welche
     //    Aufgaben laufen bei mir".
     const agenturaText = state.lastUserTextNoMentions ?? lastUserText(state);
+    // Experimentell: ohne den Schalter `scheduled_tasks_enabled` (Einstellungen)
+    // montiert nichts, damit das Modell die Funktion gar nicht erst anbietet.
     if (
+      state.scheduledTasksEnabled &&
       state.enabledTools?.['recurring_tasks'] !== false &&
       (state.mentionPinnedTool === 'recurring_tasks' ||
         looksLikeRecurringOrder(agenturaText) ||
@@ -1294,19 +1414,34 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
       tools.cloud_files = makeCloudFilesTool(personalCtx);
     }
 
+    // Jira/Confluence (read-only): mounted only for an account that has at
+    // least one of them connected — no word gating, an unconnected account
+    // pays nothing. The count is a 60 s cache filled in `buildStreamContext`.
+    const atlassianConnections = state.atlassianConnections ?? { jira: false, confluence: false };
+    if (
+      state.enabledTools?.['atlassian'] !== false &&
+      (atlassianConnections.jira || atlassianConnections.confluence)
+    ) {
+      tools.atlassian = makeAtlassianTool({
+        state,
+        sourceRegistry,
+        connections: atlassianConnections,
+      });
+    }
+
     // PDF form tools. `hasReachableForm` carries the `isFillablePdf` verdict
     // for BOTH halves — from the DB for earlier turns, via `pdfFormCandidates`
     // (attachmentProcessing, #2835) for this one. The scope note lives at the
     // predicate, not here, so the two cannot drift.
     //
-    // `hasFileData` is the load-bearing half. It used to be `mimeType` alone,
+    // `pdfFillable` is the load-bearing half (until #6197 it was `hasFileData`,
+    // when only forms kept their bytes; now every PDF ≤ 8 MB does). It used to be `mimeType` alone,
     // with the reasoning that threadAttachments carries no bytes and the tool
     // could report honestly if the stored form turned out not to be fillable.
     // That was true while nobody knew better at mount time — but the upload path
-    // decides the very same question and records the answer: a PDF that
-    // `isFillablePdf` rejects never gets `file_data`
-    // (attachmentProcessingService), and `getThreadPdfFiles` filters on exactly
-    // that column. Mounting an EARLIER turn's PDF on mimeType therefore offered
+    // decides the very same question and records the answer: the verdict
+    // of `isFillablePdf` is stored as `pdf_fillable` (attachmentProcessingService),
+    // and `getThreadPdfFiles` filters on exactly that column. Mounting an EARLIER turn's PDF on mimeType therefore offered
     // two tools that COULD NOT succeed — not even the honest report, since
     // `resolvePdf` never got bytes to probe. The failure was not free: forced to
     // open with a tool call (shouldForceFirstToolCall) the planner reached for
@@ -1382,7 +1517,8 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
       tools.generate_image = makeImageTool({ sse, state });
     }
     // Ein Bild verändern: das zuletzt erzeugte des Threads (ohne `bild`) oder
-    // ein Foto dieses Turns (mit `bild`, Wolke oder Anhang — die Vorlage für
+    // ein Foto der Bildliste (mit `bild`: Anhang, Wolke oder ein früher im
+    // Thread hochgeladenes Foto, `listTurnImageRefs` — die Vorlage für
     // „ein Bild von mir, wie ich …"). Ob ein Turn es meint, entscheidet der
     // Planer, nicht eine Bearbeitungs-Vokabel (live 05.11.2026: „passe die
     // grafik noch einmal an" ohne Werkzeug → erfundene Anpassung). Ein
@@ -1430,6 +1566,32 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
           });
         }
       }
+    }
+    // Die Präsentation hängt auch ohne erkannte Art, aber ohne Garantie: Ob der Turn
+    // eine bestellt, entscheidet das Modell. Die Art kommt aus Verb plus Substantiv
+    // (`compoundGenerationKind`), und „Ich brauche eine PowerPoint…“ oder „Präsi zu
+    // Radwegen“ trugen keins — sechs von 24 Aufträgen im Chat-Test bekamen eine
+    // Gliederung samt „technisch nicht verfügbar“ (#5956). Keine weitere Wortliste:
+    // das Werkzeug kostet einen kurzen Auftragstext im Schema, und
+    // `forceCompoundGeneration` greift weiter nur bei erkannter Art. Auch neben einer
+    // anderen Art: „Präsentation mit 5 Folien und dazu ein Sharepic“ bekam sonst nur
+    // das Sharepic, und das Modell meldete die Präsentation als erstellt (#5957).
+    // Grenze: Sobald ein Artefakt steht, nimmt `forceFinish` alle Werkzeuge weg; beide
+    // entstehen nur, wenn das Modell sie im selben Schritt ruft.
+    if (
+      loop.req &&
+      !editorSurface &&
+      state.compoundGenerationKind !== 'presentation' &&
+      state.enabledTools?.create_presentation !== false
+    ) {
+      tools.create_presentation = artifactTool('presentation', {
+        sse,
+        state,
+        req: loop.req,
+        threadId: loop.threadId ?? null,
+        sourceRegistry,
+        researchBanned,
+      });
     }
   }
 

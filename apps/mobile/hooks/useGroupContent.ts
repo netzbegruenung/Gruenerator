@@ -77,12 +77,30 @@ type Router = ReturnType<typeof useRouter>;
  * Handoff-Allowlist. Beiträge stehen ganz auf der Karte.
  */
 export const canOpenInApp = (item: GroupFeedItem): boolean =>
-  item.kind !== 'sharepic-template' && item.kind !== 'post';
+  item.kind !== 'sharepic-template' &&
+  item.kind !== 'post' &&
+  // PDF- und Video-Projekte öffnen nur im Web.
+  item.kind !== 'pdf' &&
+  item.kind !== 'video';
 
 export function openGroupFeedItem(router: Router, item: GroupFeedItem): void {
   switch (item.kind) {
     case 'doc':
       router.push({ pathname: '/(fullscreen)/doc-editor', params: { id: item.id } });
+      return;
+    // Wie in Office (`pushOfficeItem`): Sheets und Präsentationen haben eigene Viewer.
+    // Bis sie eigene Feed-Arten waren, öffneten sie als Doc im Text-Editor.
+    case 'sheet':
+      router.push({
+        pathname: '/(fullscreen)/sheet-viewer',
+        params: { id: item.id, title: item.title || 'Unbenannt' },
+      });
+      return;
+    case 'pres':
+      router.push({
+        pathname: '/(fullscreen)/slide-viewer',
+        params: { id: item.id, title: item.title || 'Unbenannt' },
+      });
       return;
     case 'board':
       router.push({
@@ -98,6 +116,8 @@ export function openGroupFeedItem(router: Router, item: GroupFeedItem): void {
       return;
     case 'sharepic-template':
     case 'post':
+    case 'pdf':
+    case 'video':
       return;
     case 'generator':
       router.push({

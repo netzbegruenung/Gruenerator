@@ -1,5 +1,6 @@
 'use client';
 
+import { useAnnouncement } from '@gruenerator/ui';
 import { KeyRound, Check, X } from 'lucide-react';
 import { memo, useState } from 'react';
 
@@ -28,6 +29,7 @@ export const ToolGrantCard = memo(function ToolGrantCard({ grant }: { grant: Mcp
   const [resolved, setResolved] = useState<McpToolGrantScope | null>(grant.resolved ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
   const tools = toolGrantTools(grant);
 
   if (resolved) {
@@ -86,7 +88,7 @@ export const ToolGrantCard = memo(function ToolGrantCard({ grant }: { grant: Mcp
               className={
                 isPrimary
                   ? `inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-60 ${inkButton}`
-                  : 'text-foreground/55 hover:bg-foreground/[0.06] hover:text-foreground/90 h-8 cursor-pointer rounded-full px-3 text-xs font-medium transition-[background-color,color,scale] duration-150 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-60'
+                  : 'text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground/90 h-8 cursor-pointer rounded-full px-3 text-xs font-medium transition-[background-color,color,scale] duration-150 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-60'
               }
             >
               {isPrimary && <Check className="h-3.5 w-3.5" />}
@@ -95,11 +97,7 @@ export const ToolGrantCard = memo(function ToolGrantCard({ grant }: { grant: Mcp
           );
         })}
       </div>
-      {error && (
-        <p role="alert" className="ms-[38px] mt-2 text-xs text-[var(--error-red)]">
-          {error}
-        </p>
-      )}
+      {error && <p className="ms-[38px] mt-2 text-xs text-[var(--error-red)]">{error}</p>}
     </div>
   );
 });

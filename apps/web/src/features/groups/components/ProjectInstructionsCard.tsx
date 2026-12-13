@@ -13,7 +13,7 @@ import {
 import { useState } from 'react';
 import { PiSlidersHorizontal } from 'react-icons/pi';
 
-const firstLine = (text: string) => text.trim().split('\n')[0] ?? '';
+import { PROJECT_CARD_ACTION, ProjectCardHeader } from './ProjectCardHeader';
 
 interface ProjectInstructionsCardProps {
   groupId: string;
@@ -60,20 +60,18 @@ export function ProjectInstructionsCard({
     <>
       <section
         aria-labelledby="projekt-anweisungen-titel"
-        className="flex items-center gap-sm rounded-[20px] bg-card px-md py-sm shadow-sm"
+        className="flex flex-col gap-xs px-md py-sm"
       >
-        <PiSlidersHorizontal aria-hidden className="size-5 shrink-0 text-primary-600" />
-        <div className="min-w-0 flex-1">
-          <h2 id="projekt-anweisungen-titel" className="m-0 text-[15px] font-semibold">
-            Anweisungen
-          </h2>
-          <p className="m-0 truncate text-sm text-muted-foreground">
-            {instructions ? firstLine(instructions) : 'Ton, Zielgruppe oder Schwerpunkt festlegen'}
-          </p>
-        </div>
-        <Button variant="ghost" size="sm" onClick={openDialog} className="shrink-0">
-          {isAdmin ? (instructions ? 'Bearbeiten' : 'Hinzufügen') : 'Ansehen'}
-        </Button>
+        <ProjectCardHeader
+          icon={PiSlidersHorizontal}
+          title="Anweisungen"
+          titleId="projekt-anweisungen-titel"
+          actions={
+            <button type="button" onClick={openDialog} className={PROJECT_CARD_ACTION}>
+              {isAdmin ? 'Anpassen' : 'Ansehen'}
+            </button>
+          }
+        />
       </section>
 
       <Dialog open={open} onOpenChange={setOpen}>

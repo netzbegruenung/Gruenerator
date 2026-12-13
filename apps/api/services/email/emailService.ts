@@ -6,7 +6,6 @@ import { createLogger } from '../../utils/logger.js';
 
 import {
   renderBoardNotificationTemplate,
-  renderContentDeliveryTemplate,
   renderContentSyncTemplate,
   renderDocumentNotificationTemplate,
   renderDocumentShareTemplate,
@@ -14,7 +13,6 @@ import {
   renderGroupInviteTemplate,
   renderLvSyncNotificationTemplate,
   type BoardNotificationTemplateParams,
-  type ContentDeliveryTemplateParams,
   type ContentSyncTemplateParams,
   type DocumentNotificationTemplateParams,
   type DocumentShareTemplateParams,
@@ -77,10 +75,7 @@ export function isEmailConfigured(): boolean {
 export async function sendEmail(options: SendEmailOptions): Promise<boolean> {
   const t = getTransporter();
   if (!t) {
-    log.warn('[Email] SMTP not configured, skipping email', {
-      to: options.to,
-      subject: options.subject,
-    });
+    log.warn('[Email] SMTP not configured, skipping email');
     return false;
   }
 
@@ -93,10 +88,12 @@ export async function sendEmail(options: SendEmailOptions): Promise<boolean> {
       text: options.text,
       attachments: options.attachments,
     });
-    log.info('[Email] Sent', { to: options.to, subject: options.subject });
+    log.info('[Email] Sent');
     return true;
   } catch (error) {
-    log.error('[Email] Failed to send', { error });
+    // Die SMTP-Meldung nennt oft die Empfängeradresse; geloggt werden nur die Codes.
+    const { code, responseCode } = (error ?? {}) as { code?: unknown; responseCode?: unknown };
+    log.error('[Email] Failed to send', { code, responseCode });
     return false;
   }
 }
@@ -241,44 +238,9 @@ export async function sendGroupInviteEmail(params: GroupInviteEmailParams): Prom
 
   return sendEmail({
     to: params.recipientEmail,
-    subject: `Einladung zur Gruppe „${params.groupName}"`,
+    subject: `Einladung zum Projekt „${params.groupName}"`,
     html,
     text,
-  });
-}
-
-export interface ContentDeliveryEmailParams {
-  recipientEmail: string;
-  recipientName?: string;
-  contentTitle: string;
-  contentDescription?: string;
-  attachment?: {
-    filename: string;
-    content: Buffer;
-    contentType: string;
-  };
-}
-
-export async function sendContentDeliveryEmail(
-  params: ContentDeliveryEmailParams
-): Promise<boolean> {
-  if (!isConfigured()) return false;
-
-  const templateParams: ContentDeliveryTemplateParams = {
-    ...(params.recipientName && { recipientName: params.recipientName }),
-    contentTitle: params.contentTitle,
-    ...(params.contentDescription && { contentDescription: params.contentDescription }),
-    hasAttachment: !!params.attachment,
-  };
-
-  const { html, text } = renderContentDeliveryTemplate(templateParams);
-
-  return sendEmail({
-    to: params.recipientEmail,
-    subject: `${params.contentTitle} — ${BRAND.name}`,
-    html,
-    text,
-    ...(params.attachment && { attachments: [params.attachment] }),
   });
 }
 

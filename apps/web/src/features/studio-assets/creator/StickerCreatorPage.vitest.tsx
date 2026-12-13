@@ -281,9 +281,7 @@ describe('StickerCreatorPage', () => {
     await designUpload(user);
     const dialog = await save(user);
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'Das Hochladen hat nicht geklappt'
-    );
+    expect(await within(dialog).findByText(/Das Hochladen hat nicht geklappt/)).toBeInTheDocument();
     expect(body).toBeNull();
     expect(within(dialog).getByRole('button', { name: 'Speichern' })).toBeEnabled();
   });
@@ -341,7 +339,7 @@ describe('StickerCreatorPage', () => {
     const { user } = renderWithProviders(<StickerCreatorPage />);
     await designCutout(user);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Freistellen ist gerade nicht');
+    expect(await screen.findByText(/Freistellen ist gerade nicht/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sticker speichern' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
 
@@ -372,6 +370,19 @@ describe('StickerCreatorPage', () => {
     expect(within(dialog).getByLabelText('Titel')).toHaveValue('Jetzt Grün wählen!');
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(body).toMatchObject({ source: 'badge' }));
+  });
+
+  // WCAG 2.5.7: der Text lässt sich ohne Ziehen verschieben.
+  it('moves the badge text with the position buttons', async () => {
+    const { user } = renderWithProviders(<StickerCreatorPage />);
+    await user.click(screen.getByRole('radio', { name: 'Text-Badge' }));
+    const reset = screen.getByRole('button', { name: 'Text zurücksetzen' });
+    expect(reset).toBeDisabled();
+
+    const pad = screen.getByRole('group', { name: 'Text verschieben' });
+    await user.click(within(pad).getByRole('button', { name: 'Nach rechts' }));
+
+    expect(reset).toBeEnabled();
   });
 
   it('keeps the badge controls in tabs: outline colour and a picture background', async () => {
@@ -414,6 +425,11 @@ describe('StickerCreatorPage', () => {
     expect(
       screen.getByRole('application', { name: new RegExp(`, ${label}$`) })
     ).toBeInTheDocument();
+    // Ohne Ziehen: verschieben, Größe und Drehung über Knöpfe.
+    const pad = screen.getByRole('group', { name: `${label} verschieben` });
+    for (const name of ['Nach links', 'Größer', 'Nach rechts drehen']) {
+      expect(within(pad).getByRole('button', { name })).toBeInTheDocument();
+    }
     await user.click(screen.getByRole('button', { name: 'Entfernen' }));
     expect(screen.getByRole('application', { name: /Grün wählen!“$/ })).toBeInTheDocument();
   });

@@ -2,6 +2,7 @@ import {
   NOTEBOOK_MAX_DOCUMENTS,
   type LinkedDocRef,
   type NotebookDocumentRecord,
+  type NotebookSourcePriority,
 } from '@gruenerator/contracts';
 import { useDocsAdapter, useDocuments } from '@gruenerator/docs';
 import { Button, Input, toast } from '@gruenerator/ui';
@@ -29,6 +30,7 @@ interface DocsPanelProps {
   picking: boolean;
   onPickingChange: (next: boolean) => void;
   onPreview: (doc: NotebookDocumentRecord) => void;
+  onSetPriority?: (doc: NotebookDocumentRecord, priority: NotebookSourcePriority) => void;
 }
 
 /**
@@ -45,6 +47,7 @@ export function DocsPanel({
   picking,
   onPickingChange: setPicking,
   onPreview,
+  onSetPriority,
 }: DocsPanelProps) {
   const navigate = useNavigate();
 
@@ -140,6 +143,7 @@ export function DocsPanel({
             },
           ]}
           onRemove={remove}
+          onSetPriority={onSetPriority}
         />
       )}
     </section>

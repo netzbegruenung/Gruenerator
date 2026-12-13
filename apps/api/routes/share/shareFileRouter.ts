@@ -31,6 +31,7 @@ import { requireAuth } from '../../middleware/authMiddleware.js';
 import { getThumbnailVariant } from '../../services/media/thumbnailCache.js';
 import { THUMBNAIL_WIDTHS, versionFromShareRow } from '../../services/media/thumbnailUrl.js';
 import { isRemovedStudioAssetShare } from '../../services/studioAssets/studioAssetShare.js';
+import { loadProjectCaptions } from '../../services/subtitler/projectCaptions.js';
 import { transferService } from '../../services/transferService.js';
 import { isInstanceAdmin } from '../../utils/adminAuthz.js';
 import { setContentDisposition } from '../../utils/http/contentDisposition.js';
@@ -71,7 +72,7 @@ const MODERATION_CACHE_CONTROL = 'private, no-store';
  * they get 'moderator' so the report card can show what they rule on.
  * `/api/thumbs` (signed, sessionless) stays blocked for all.
  */
-async function moderationAccess(
+export async function moderationAccess(
   share: SharedMediaRow,
   req: Request
 ): Promise<'open' | 'blocked' | 'moderator'> {
@@ -109,6 +110,10 @@ interface ShareInfoResponse {
     transferMessage?: string | null;
     transferFiles?: Array<{ name: string; size: number; mimeType: string }> | null;
     duration?: number | null;
+    /** Transcript of a video made in the subtitler, for the page's caption track. */
+    captions?: Array<{ startTime: number; endTime: number; text: string }> | null;
+    /** The asking session owns this video: only then does the page offer to transcribe it. */
+    isOwner?: boolean;
     imageType?: string | null;
     dimensions?: {
       width?: number | undefined;
@@ -179,6 +184,12 @@ router.get(
         }
       } else if (share.media_type === 'video' || share.media_type === 'audio') {
         response.share!.duration = share.duration;
+        if (share.media_type === 'video') {
+          response.share!.captions = await loadProjectCaptions(share.project_id);
+          // Transcription costs money per video, so the page offers it to the owner only.
+          const viewer = (req as AuthenticatedRequest).user;
+          response.share!.isOwner = viewer != null && viewer.id === share.user_id;
+        }
         // The public page picks the download extension from this (mp3 vs WAV).
         if (share.media_type === 'audio') response.share!.mimeType = share.mime_type;
       } else {
@@ -345,7 +356,7 @@ const GALLERY_UPLOAD_SOURCE = 'studio-asset' satisfies (typeof UPLOAD_SOURCES)[n
  * close a share. See `SHARE_LINK_MAX_AGE_DAYS` for the full rationale; do not
  * "fix" the inconsistency by adding a check to those three.
  */
-function shareLinkExpired(share: SharedMediaRow, req: Request): boolean {
+export function shareLinkExpired(share: SharedMediaRow, req: Request): boolean {
   if (!share.expires_at) return false;
   if (share.upload_source === GALLERY_UPLOAD_SOURCE) return false;
   if (new Date(share.expires_at) >= new Date()) return false;
@@ -404,6 +415,7 @@ async function resolveShareMedia(
   share: SharedMediaRow;
   mediaPath: string;
   fileSize: number;
+  lastModified: Date;
   moderator: boolean;
 } | null> {
   const service = await getSharedMediaService();
@@ -439,20 +451,34 @@ async function resolveShareMedia(
     return null;
   }
 
-  return { share, mediaPath, fileSize: stat.size, moderator: access === 'moderator' };
+  return {
+    share,
+    mediaPath,
+    fileSize: stat.size,
+    lastModified: stat.mtime,
+    moderator: access === 'moderator',
+  };
 }
 
+/**
+ * Revalidated rather than downloaded again: the video editor fetches a whole
+ * clip up front (prefetch), and on a slow line that took a minute on every
+ * reload because nothing here was cacheable. An instance admin reviewing
+ * removed media gets `no-store` instead, as every other answer in this file.
+ */
 function streamShareFile(
   req: Request,
   res: Response,
-  mediaPath: string,
-  fileSize: number,
+  media: { mediaPath: string; fileSize: number; lastModified: Date; moderator: boolean },
   contentType: string
 ): void {
+  const { mediaPath, fileSize, lastModified, moderator } = media;
+  if (moderator) res.setHeader('Cache-Control', MODERATION_CACHE_CONTROL);
   streamFile(req, res, {
     size: fileSize,
     contentType,
     downloadName: null,
+    ...(!moderator && { lastModified }),
     open: (range) =>
       range ? fs.createReadStream(mediaPath, range) : fs.createReadStream(mediaPath),
   });
@@ -494,13 +520,7 @@ router.get('/:shareToken/stream', async (req: Request<ShareTokenParams>, res: Re
       res.status(404).json({ error: 'Kein Video oder Audio' });
       return;
     }
-    streamShareFile(
-      req,
-      res,
-      resolved.mediaPath,
-      resolved.fileSize,
-      streamContentType(resolved.share)
-    );
+    streamShareFile(req, res, resolved, streamContentType(resolved.share));
   } catch (error) {
     log.error('Failed to stream media:', error);
     res.status(500).json({ error: 'Fehler beim Laden des Videos' });
@@ -529,7 +549,7 @@ router.get('/:shareToken/preview', async (req: Request<ShareTokenParams>, res: R
   try {
     const resolved = await resolveShareMedia(req.params.shareToken, req, res);
     if (!resolved) return;
-    const { share, mediaPath, fileSize, moderator } = resolved;
+    const { share, mediaPath, moderator } = resolved;
 
     const version = versionFromShareRow(share);
     const rawWidth = parseInt(req.query.w as string, 10);
@@ -552,7 +572,7 @@ router.get('/:shareToken/preview', async (req: Request<ShareTokenParams>, res: R
         ? (await getSharedMediaService()).getThumbnailFilePath(share.thumbnail_path)
         : null;
     if ((share.media_type === 'video' && !posterPath) || share.media_type === 'audio') {
-      streamShareFile(req, res, mediaPath, fileSize, streamContentType(share));
+      streamShareFile(req, res, resolved, streamContentType(share));
       return;
     }
     const sourcePath = posterPath ?? mediaPath;
@@ -753,7 +773,7 @@ router.get(
         res.setHeader('Content-Length', fileSize);
         setContentDisposition(res, filename);
 
-        log.info(`Download started: ${shareToken} by user ${userId} (${userEmail})`);
+        log.info(`Download started by user ${userId}`);
 
         const fileStream = fs.createReadStream(mediaPath);
         fileStream.pipe(res);

@@ -1,4 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+
+// `ALL_COLLECTIONS` is filtered by the instance this process serves, bound at
+// import time. The assertions below describe production; without the pin a dev
+// `.env` with `INSTANCE_ID=local` (all channels) turned them red (#4249).
+vi.hoisted(() => {
+  vi.stubEnv('INSTANCE_ID', 'production');
+});
 
 import {
   ALL_COLLECTIONS,
@@ -175,11 +182,11 @@ describe('collection catalogue — derived, not hand-maintained', () => {
 
   it('excludes dormant, agent-only and instance-hidden corpora', () => {
     // `satzungen` lost its scraper, `ricarda-lang-tweets` belongs to one agent,
-    // `sachsen` is the deliberately hidden Landesverband — all three are
+    // `hamburg` is a deliberately hidden Landesverband — all three are
     // `mcpExposed: false` or `agentOnly`.
     expect(ALL_COLLECTIONS).not.toContain('satzungen');
     expect(ALL_COLLECTIONS).not.toContain('ricarda-lang-tweets');
-    expect(ALL_COLLECTIONS).not.toContain('sachsen');
+    expect(ALL_COLLECTIONS).not.toContain('hamburg');
     // Böll's notebook is `channel: 'internal'` and production serves only
     // `stable`; an unserved notebook must not be an implicit chat source.
     expect(ALL_COLLECTIONS).not.toContain('boell-stiftung');

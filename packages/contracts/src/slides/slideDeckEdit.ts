@@ -18,7 +18,7 @@ import { z } from 'zod';
 import { type BrandLocale } from '../brand/grueneBrand.js';
 import { stripInlineMarks } from '../text/inlineMarks.js';
 
-import { buildFolie, deckStilBoxes, type DeckStilId } from './deckStile/index.js';
+import { buildFolie, deckStilBoxes, deckStilFlow, type DeckStilId } from './deckStile/index.js';
 import { fitSlideTexts, type MeasureText } from './fitText.js';
 import { type FolieSpec, folieSpecSchema, folienSlotsOf } from './folienTypen.js';
 import { restylePage } from './restyleDeck.js';
@@ -189,7 +189,13 @@ function composeOne(
     index: position,
   });
   if (ctx.measure) {
-    state = fitSlideTexts(state, deckStilBoxes(stil, spec.typ), ctx.measure).state;
+    state = fitSlideTexts(
+      state,
+      deckStilBoxes(stil, spec.typ),
+      ctx.measure,
+      null,
+      deckStilFlow(stil, spec.typ)
+    ).state;
   }
   return {
     id: ctx.newPageId(),
@@ -212,6 +218,43 @@ function renumber(pages: DeckPage[]): void {
       };
     }
   });
+}
+
+const ELEMENT_NAMES: Record<string, string> = {
+  headline: 'Überschrift',
+  text: 'Text',
+  intro: 'Einleitung',
+  kernsatz: 'Kernsatz',
+  zitat: 'Zitat',
+  'zitat-name': 'Name zum Zitat',
+  zahl: 'Zahl',
+  'zahl-text': 'Text zur Zahl',
+  quelle: 'Quelle',
+  stoerer: 'Störer',
+  'stoerer-text': 'Störer',
+  kontakt: 'Kontakt',
+  bildunterschrift: 'Bildunterschrift',
+};
+
+const NUMBERED_ELEMENT_NAMES: Record<string, string> = {
+  spalte: 'Textspalte',
+  punkt: 'Punkt',
+  label: 'Marke',
+  symboltext: 'Symboltext',
+};
+
+/**
+ * Ein Element so, wie es eine Person auf der Folie nennt. Die Zusammenfassung
+ * geht wörtlich an die Person (Chat und MCP); „set-text folie-headline" war dort
+ * eine Element-Id statt einer Antwort.
+ */
+export function elementName(id: string): string {
+  const key = id.replace(/^folie-/, '');
+  const named = ELEMENT_NAMES[key];
+  if (named) return named;
+  const numbered = /^([a-z]+)-(\d+)$/.exec(key);
+  const base = numbered ? NUMBERED_ELEMENT_NAMES[numbered[1]!] : null;
+  return base ? `${base} ${numbered![2]}` : 'Element';
 }
 
 /**
@@ -291,10 +334,9 @@ export function applySlideDeckOperations(
           : (removeListItem(pages, index, inner.elementId, ctx) ??
             removeElement(state, inner.elementId));
       if (reason) refused.push(`Folie ${op.slide}: ${reason}`);
-      else
-        applied.push(
-          `Folie ${op.slide}: ${inner.kind} ${inner.kind === 'set-text' ? inner.field : inner.elementId}`
-        );
+      else if (inner.kind === 'set-text')
+        applied.push(`Folie ${op.slide}: ${elementName(inner.field)} geändert`);
+      else applied.push(`Folie ${op.slide}: ${elementName(inner.elementId)} entfernt`);
     }
     if (ctx.measure && op.operations.some((o) => o.kind === 'set-text')) {
       // Der neue Text soll in die Box des Stils passen. Ausgang ist die Größe, die der Stil
@@ -322,11 +364,12 @@ export function applySlideDeckOperations(
           state as unknown as Parameters<typeof fitSlideTexts>[0],
           deckStilBoxes(stil ?? 'cd', folie.typ),
           ctx.measure,
-          base
+          base,
+          deckStilFlow(stil ?? 'cd', folie.typ)
         );
         pages[index]!.state = fitted.state as unknown as Record<string, unknown>;
         for (const id of fitted.overflow) {
-          refused.push(`Folie ${op.slide}: Text passt nicht in ${id}, bitte kürzen`);
+          refused.push(`Folie ${op.slide}: ${elementName(id)} ist zu lang, bitte kürzen`);
         }
       }
     }

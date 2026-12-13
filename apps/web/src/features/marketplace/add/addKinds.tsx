@@ -280,7 +280,7 @@ function TemplateVisibility({ item, onBack, onDone }: StepProps & { item: UserTe
       // Submitted counts as public here: the choice is made, only the review is pending.
       current={badge === 'private' ? 'private' : 'public'}
       currentGroupIds={[]}
-      projectUnavailable="Vorlagen lassen sich noch nicht in Projekte und Gruppen teilen."
+      projectUnavailable="In Projekte teilst du eine Vorlage über „Teilen“ an der Vorlage selbst."
       publicRequirement="review"
       onBack={onBack}
       onApply={async (choice) => {
@@ -324,7 +324,7 @@ function AssetVisibility({ item, onBack, onDone }: StepProps & { item: StudioAss
     <VisibilityStep
       current={item.visibility === 'public' ? 'public' : 'private'}
       currentGroupIds={[]}
-      projectUnavailable="Sticker und Hintergründe lassen sich noch nicht in Projekte und Gruppen teilen."
+      projectUnavailable="Sticker und Hintergründe lassen sich noch nicht in Projekte teilen."
       publicRequirement="rights"
       initialAudience={item.audience}
       onBack={onBack}
@@ -419,7 +419,8 @@ export const ADD_KINDS: readonly AddKind[] = [
     pluralLabel: 'Agents',
     hint: 'Eine KI-Persönlichkeit mit Rolle und Wissen',
     icon: <PiSparkle aria-hidden />,
-    create: { href: '/agents/new', label: 'Agent erstellen' },
+    // Neue Agents gibt es nicht mehr — wer keinen hat, legt ein Rezept an.
+    create: { href: '/projekte/rezept/neu', label: 'Rezept erstellen' },
     useItems: useOwnAgents,
     Visibility: AgentVisibility,
   }),
@@ -429,7 +430,7 @@ export const ADD_KINDS: readonly AddKind[] = [
     pluralLabel: 'Rezepte',
     hint: 'Eine Anleitung für eine Textsorte',
     icon: <PiFileText aria-hidden />,
-    create: { href: '/agentura/rezept/neu', label: 'Rezept erstellen' },
+    create: { href: '/projekte/rezept/neu', label: 'Rezept erstellen' },
     useItems: useOwnRecipeItems,
     Visibility: RecipeVisibility,
   }),

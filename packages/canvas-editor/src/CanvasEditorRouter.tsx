@@ -1,16 +1,19 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import type React from 'react';
+
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 import './canvas-editor.css';
-import { CanvasEditor } from './components/CanvasEditor';
 
+import { loadCanvasConfig, type FullCanvasConfig } from '@ggraphic/editor/config';
 import {
   CanvasEditorSkeleton,
   type CanvasEditorHostChrome,
+  type CanvasEditorProps,
   type InitialPageDef,
 } from '@ggraphic/editor/shell';
-import { loadCanvasConfig, type FullCanvasConfig } from '@ggraphic/editor/config';
 import { getCanvasFormatOrDefault, isUnsupportedFormatId } from '@ggraphic/editor/templates';
 
+import { CanvasEditor } from './components/CanvasEditor';
 import { getBuiltinTemplate, isValidCanvasType } from './templates/registry';
 
 import type { CanvasEditorExportApi } from '@ggraphic/editor/embed';
@@ -96,6 +99,10 @@ export interface ControllableCanvasWrapperProps {
    * this callback. Used by collab hosts to open their invite/permissions dialog.
    */
   onInvitePeople?: () => void;
+  /** Access section of the share panel (see CanvasEditorProps.accessSection). */
+  accessSection?: CanvasEditorProps['accessSection'];
+  /** Host tiles in the share panel (see CanvasEditorProps.shareActions). */
+  shareActions?: CanvasEditorProps['shareActions'];
   /** Opens the host's "als Vorlage speichern" flow (see CanvasEditorProps). */
   onSaveAsTemplate?: () => void;
   /** Collab mode: fresh stage render after local edits settle (see CanvasEditorProps). */
@@ -108,6 +115,8 @@ export interface ControllableCanvasWrapperProps {
   initialShareToken?: string | null;
   /** Reports auto-save share tokens to the host (see CanvasEditorProps). */
   onAutoSaveShareToken?: (token: string) => void;
+  /** Shows the „Seitenelemente“ list (see CanvasEditorProps.showPageElements). Default false. */
+  showPageElements?: boolean;
   /** Sidebar tab open on the first render (see CanvasEditorProps). */
   initialTab?: SidebarTabId | null;
   /** Reports sidebar tab changes to the host (see CanvasEditorProps). */
@@ -162,6 +171,8 @@ function ControllableCanvasEditor({
   chromeCenter,
   chromeRight,
   onInvitePeople,
+  accessSection,
+  shareActions,
   onSaveAsTemplate,
   onCollabSnapshot,
   initialShareToken,
@@ -170,6 +181,7 @@ function ControllableCanvasEditor({
   onActiveTabChange,
   galleryAutoSave,
   showShare,
+  showPageElements,
   exportApiRef,
   hostChrome,
   readOnly,
@@ -263,7 +275,9 @@ function ControllableCanvasEditor({
   const skeletonAspectRatio = skeletonFormat.width / skeletonFormat.height;
 
   const renderCanvas = () => {
-    if (configLoading) {
+    // Only before the first config: a reload for a new format (Größe ändern) must keep the
+    // editor mounted, or its page undo history — the resize step itself — is destroyed.
+    if (configLoading && !config) {
       return (
         <CanvasEditorSkeleton
           chromeLeft={chromeLeft}
@@ -306,6 +320,8 @@ function ControllableCanvasEditor({
         chromeCenter={chromeCenter}
         chromeRight={chromeRight}
         onInvitePeople={onInvitePeople}
+        accessSection={accessSection}
+        shareActions={shareActions}
         onSaveAsTemplate={onSaveAsTemplate}
         onCollabSnapshot={onCollabSnapshot}
         initialShareToken={initialShareToken}
@@ -314,6 +330,7 @@ function ControllableCanvasEditor({
         onActiveTabChange={onActiveTabChange}
         galleryAutoSave={galleryAutoSave}
         showShare={showShare}
+        showPageElements={showPageElements}
         exportApiRef={exportApiRef}
         hostChrome={hostChrome}
         readOnly={readOnly}

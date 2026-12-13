@@ -7,8 +7,8 @@
  * der Zuständigkeitszelle — ein nackter Anzeigename ohne Id zählt nicht, weil
  * Namen nicht eindeutig sind.
  *
- * Das Chat-Werkzeug `boards_tasks.my_tasks` liest bewusst breiter (alles mit
- * Datum oder Zuweisung) und bleibt davon unberührt.
+ * Das Chat-Werkzeug `boards_tasks.my_tasks` liest standardmäßig dieselbe Menge
+ * und mit `mine: false` breiter (alles mit Datum oder Zuweisung).
  */
 import { boardAssigneeUserIds, getBoardDoneStatusId } from '@gruenerator/shared/utils';
 
@@ -31,7 +31,7 @@ export interface MyOpenCard {
 }
 
 /** `YYYY-MM-DD` aus einer Fälligkeitszelle, sonst null. */
-function dueDay(raw: unknown): string | null {
+export function dueDay(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const match = /^(\d{4}-\d{2}-\d{2})/.exec(raw.trim());
   return match ? match[1] : null;
@@ -60,7 +60,7 @@ export function openCardsAssignedTo(board: BoardState, userId: string): MyOpenCa
 }
 
 /** Fällige zuerst (frühestes Datum vorn), Karten ohne Datum ans Ende. */
-export function sortByDue(cards: MyOpenCard[]): MyOpenCard[] {
+export function sortByDue<T extends { dueDate: string | null }>(cards: readonly T[]): T[] {
   return [...cards].sort((a, b) => {
     if (a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate);
     if (a.dueDate) return -1;

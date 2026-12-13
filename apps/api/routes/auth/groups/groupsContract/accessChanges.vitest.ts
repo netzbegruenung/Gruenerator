@@ -7,20 +7,26 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Request } from 'express';
 
-const { getPostgresAndCheckMembership, closeShareRoom, closeGroupCollabRooms, db } = vi.hoisted(
-  () => ({
-    getPostgresAndCheckMembership: vi.fn(),
-    closeShareRoom: vi.fn(),
-    closeGroupCollabRooms: vi.fn(),
-    db: { queryOne: vi.fn(), exec: vi.fn(), query: vi.fn(), ensureInitialized: vi.fn() },
-  })
-);
+const {
+  getPostgresAndCheckMembership,
+  closeShareRoom,
+  closeGroupCollabRooms,
+  forgetProjectMemories,
+  db,
+} = vi.hoisted(() => ({
+  getPostgresAndCheckMembership: vi.fn(),
+  closeShareRoom: vi.fn(),
+  closeGroupCollabRooms: vi.fn(),
+  forgetProjectMemories: vi.fn(),
+  db: { queryOne: vi.fn(), exec: vi.fn(), query: vi.fn(), ensureInitialized: vi.fn() },
+}));
 
 vi.mock('../groupCore.js', () => ({ getPostgresAndCheckMembership }));
 vi.mock('../../../../services/collab/collabRooms.js', () => ({
   closeShareRoom,
   closeGroupCollabRooms,
 }));
+vi.mock('../../../../services/memory/index.js', () => ({ forgetProjectMemories }));
 vi.mock('../../../../database/services/PostgresService.js', () => ({
   getPostgresInstance: () => db,
 }));
@@ -51,6 +57,7 @@ const orderOf = (re: RegExp) => {
 
 beforeEach(() => {
   closeShareRoom.mockReset().mockResolvedValue(undefined);
+  forgetProjectMemories.mockReset().mockResolvedValue(undefined);
   closeGroupCollabRooms.mockReset().mockResolvedValue(undefined);
   db.queryOne.mockReset().mockResolvedValue({ shared_by_user_id: SHARER });
   db.exec.mockReset().mockResolvedValue({ changes: 1 });
@@ -103,6 +110,63 @@ describe('shared content leaves the project or gets narrower', () => {
   });
 });
 
+describe('shared Websites (user_sites)', () => {
+  const SITE = 'site-1';
+  it('permissions of a Website share cannot be changed here, nothing is written', async () => {
+    const res = await (contentRoutes.updateContentPermissions as unknown as Handler)({
+      req: req(SHARER),
+      params: { groupId: GROUP_ID, contentId: SITE },
+      body: { contentType: 'user_sites', permissions: { write: true } },
+    });
+    expect(res.status).toBe(400);
+    expect(db.query).not.toHaveBeenCalled();
+    expect(db.exec).not.toHaveBeenCalled();
+    expect(closeShareRoom).not.toHaveBeenCalled();
+  });
+
+  it.each(['unshareContent', 'removeGroupContent'])(
+    '%s takes the share away and closes the site room',
+    async (name) => {
+      const res = await (contentRoutes[name as keyof typeof contentRoutes] as unknown as Handler)({
+        req: req(SHARER),
+        params: { groupId: GROUP_ID, contentId: SITE },
+        body: { contentType: 'user_sites', contentId: SITE },
+      });
+      expect(res.status).toBe(200);
+      expect(closeShareRoom).toHaveBeenCalledWith('user_sites', SITE);
+    }
+  );
+});
+
+describe('removeGroupContent — who may take something out of the project', () => {
+  const remove = contentRoutes.removeGroupContent as unknown as Handler;
+  const args = (userId: string) => ({
+    req: req(userId),
+    params: { groupId: GROUP_ID, contentId: DOC_ID },
+    body: { contentType: 'collaborative_documents' },
+  });
+  const removed = () =>
+    db.query.mock.calls.some(([sql]) => /DELETE FROM group_content_shares/.test(sql as string));
+
+  it('lets the person who shared it remove it without being admin', async () => {
+    getPostgresAndCheckMembership.mockResolvedValue({ postgres: db, isAdmin: false });
+    expect((await remove(args(SHARER))).status).toBe(200);
+    expect(removed()).toBe(true);
+  });
+
+  it('lets an admin remove what someone else shared', async () => {
+    expect((await remove(args('user-admin'))).status).toBe(200);
+    expect(removed()).toBe(true);
+  });
+
+  it('refuses another member and leaves the share alone', async () => {
+    getPostgresAndCheckMembership.mockResolvedValue({ postgres: db, isAdmin: false });
+    expect((await remove(args('user-other'))).status).toBe(403);
+    expect(removed()).toBe(false);
+    expect(closeShareRoom).not.toHaveBeenCalled();
+  });
+});
+
 describe('leaveGroup', () => {
   const leave = (userId: string) =>
     (coreRoutes.leaveGroup as unknown as Handler)({
@@ -125,6 +189,8 @@ describe('leaveGroup', () => {
     expect(closeGroupCollabRooms.mock.invocationCallOrder[0]).toBeGreaterThan(
       orderOf(/DELETE FROM group_memberships/)
     );
+    // Projekt-Gedächtnis: leaving ends the person's entries for this project.
+    expect(forgetProjectMemories).toHaveBeenCalledWith('user-leaving', GROUP_ID);
   });
 
   it('closes nothing when the user may not leave', async () => {
@@ -139,5 +205,6 @@ describe('leaveGroup', () => {
 
     expect(res.status).toBe(400);
     expect(closeGroupCollabRooms).not.toHaveBeenCalled();
+    expect(forgetProjectMemories).not.toHaveBeenCalled();
   });
 });

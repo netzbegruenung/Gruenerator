@@ -1,9 +1,13 @@
 import * as Sentry from '@sentry/react';
-import React, { lazy, useEffect, Suspense } from 'react';
+
+import type React from 'react';
+
+import { lazy, useEffect, useRef, Suspense } from 'react';
 import {
   BrowserRouter as Router,
   Routes as RouterRoutes,
   Route,
+  matchPath,
   useLocation,
 } from 'react-router-dom';
 
@@ -45,13 +49,18 @@ const FirstRunWizard = lazy(() =>
   }))
 );
 
+// Dev only: the constant folds to `false` in production, so the import() is dead code.
+const ReactQueryDevtools = import.meta.env.DEV
+  ? lazy(() =>
+      import('@tanstack/react-query-devtools').then((m) => ({ default: m.ReactQueryDevtools }))
+    )
+  : () => null;
+
+import { Announcer, Toaster, toast, TooltipProvider } from '@gruenerator/ui';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
-import { Toaster, toast, TooltipProvider } from '@gruenerator/ui';
 
 import { shouldRetryQuery } from './components/utils/queryRetry';
 import { toastApiError } from './components/utils/toastError';
-import { prefetchCanvasEditor } from './features/image-studio/canvasQuery';
 import { startServerRestartNotice } from './lib/serverRestartNotice';
 // PopupNutzungsbedingungen moved to inline HTML in index.html — see the
 // `terms-banner` block there. It was the LCP element on / for fresh
@@ -108,7 +117,11 @@ startServerRestartNotice(queryClient);
 // Direktaufruf des Canvas-Editors: Route-Chunk und Dokument parallel zum
 // Auth-Bootstrap laden, statt erst wenn das Routing die Seite gemountet hat.
 const directCanvasId = window.location.pathname.match(/^\/studio\/canvas\/([^/]+)/)?.[1];
-if (directCanvasId) prefetchCanvasEditor(queryClient, directCanvasId);
+if (directCanvasId) {
+  void import('./features/image-studio/canvasQuery').then(({ prefetchCanvasEditor }) =>
+    prefetchCanvasEditor(queryClient, directCanvasId)
+  );
+}
 
 // Umami SPA Page View Tracking
 const RouteLogger = () => {
@@ -122,6 +135,23 @@ const RouteLogger = () => {
       }));
     }
   }, [location]);
+  return null;
+};
+
+// WCAG 2.4.2: titles come from the route registry. A title a page set itself
+// (useDocumentTitle) is left alone: we only overwrite what we wrote last.
+const DEFAULT_TITLE = 'Grünerator - Grüne KI';
+const RouteTitle = () => {
+  const { pathname } = useLocation();
+  const applied = useRef<string | null>(null);
+  useEffect(() => {
+    const match = routes.find((r) => r.path !== '*' && matchPath(r.path, pathname));
+    const next = match?.title ? `${match.title} – Grünerator` : DEFAULT_TITLE;
+    if (applied.current === null || document.title === applied.current) {
+      document.title = next;
+      applied.current = next;
+    }
+  }, [pathname]);
   return null;
 };
 
@@ -201,11 +231,13 @@ function App() {
       <QueryClientProvider client={queryClient}>
         <UserProfileHydrationBridge />
         <Toaster richColors position="top-right" theme={darkMode ? 'dark' : 'light'} />
+        <Announcer />
         <TooltipProvider>
           <Router>
             <AuthBootstrap />
             <ScrollToTop />
             <RouteLogger />
+            <RouteTitle />
             {/* Chat runtime mounts ONCE here (inside Router so useNavigate/
                 useLocation work), wrapping all routes — not per-page in
                 PageLayout, which re-mounted the runtime on every navigation
@@ -234,8 +266,6 @@ function App() {
               )}
               <SuspenseWrapper>
                 {/* <PopupAustriaLaunch /> */}
-                <div id="aria-live-region" aria-live="polite" className="sr-only" />
-
                 <Routes>
                   {/* Legacy redirect: /generator/:slug -> /gruenerator/:slug */}
                   <Route path="/generator/:slug" element={<LegacyGeneratorRedirect />} />
@@ -283,7 +313,11 @@ function App() {
             </GlobalChatProvider>
           </Router>
         </TooltipProvider>
-        {process.env.NODE_ENV === 'development' && <ReactQueryDevtools initialIsOpen={false} />}
+        {import.meta.env.DEV && (
+          <Suspense fallback={null}>
+            <ReactQueryDevtools initialIsOpen={false} />
+          </Suspense>
+        )}
       </QueryClientProvider>
     </ErrorBoundary>
   );

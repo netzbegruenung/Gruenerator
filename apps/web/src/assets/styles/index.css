@@ -14,7 +14,6 @@
 /* ── Legacy styles (including reset) ── */
 @import url('./common/reset.css') layer(legacy);
 @import url('./common/variables.css') layer(legacy);
-@import url('./common/accent.css') layer(legacy);
 @import url('./common/typography.css') layer(legacy);
 @import url('./common/global.css') layer(legacy);
 @import url('./common/markdown-styles.css') layer(legacy);
@@ -113,8 +112,8 @@
 @source "../../../../../packages/collab/src/**/*.{js,ts,jsx,tsx}";
 @source "../../../../../packages/canvas-editor/src/**/*.{js,ts,jsx,tsx}";
 @source "../../../../../node_modules/@ggraphic/editor/dist/**/*.js";
+@source "../../../../../node_modules/@ggraphic/editor-chrome/dist/**/*.js";
 @source "../../../../../packages/sites/src/**/*.{js,ts,jsx,tsx}";
-@source "../../../../../packages/sites-design/src/**/*.{js,ts,jsx,tsx}";
 @source "../../../../../packages/shared/src/media-library/ui/**/*.{js,ts,jsx,tsx}";
 
 /* BlockNote ships shadcn components with raw Tailwind classes (e.g. w-[300px] on
@@ -277,6 +276,8 @@
   /* Canva-Layout Editor Surfaces (sand palette) */
   --color-editor-bg: var(--editor-bg);
   --color-editor-canvas-bg: var(--editor-canvas-bg);
+  --color-editor-board-ground: var(--editor-board-ground);
+  --color-editor-board-grid: var(--editor-board-grid);
   --color-editor-surface: var(--editor-surface);
   --color-editor-surface-hover: var(--editor-surface-hover);
   --color-editor-inset: var(--editor-inset);
@@ -674,11 +675,15 @@
 
 /* Elemente-Katalog: gestaffeltes Einblenden (Opazität und Lage getrennt getaktet) */
 @keyframes elementFade {
-  from { opacity: 0; }
+  from {
+    opacity: 0;
+  }
 }
 
 @keyframes elementRise {
-  from { transform: var(--enter-from, none); }
+  from {
+    transform: var(--enter-from, none);
+  }
 }
 
 @keyframes subsectionFadeIn {

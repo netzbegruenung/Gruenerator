@@ -133,9 +133,10 @@ describe('McpSection — bekannte Konnektoren', () => {
 });
 
 /**
- * Microsoft 365 ist kein MCP-Server, sondern eine Nango-Verbindung, steht aber im
- * selben Verzeichnis unter „Sonstige". Seit 16.11.2026 für alle, als experimentell
- * markiert; Status kommt aus derselben Nutzer-Route wie der @connect-Picker.
+ * Microsoft 365 und Google Workspace sind keine MCP-Server, sondern
+ * Nango-Verbindungen, stehen aber im selben Verzeichnis unter „Sonstige". Für
+ * alle, als experimentell markiert (Microsoft seit 16.11.2026, Google seit
+ * 19.11.2026); Status kommt aus derselben Nutzer-Route wie der @connect-Picker.
  */
 describe('McpSection — Microsoft 365', () => {
   const STATUS_URL = `${API}/connections/status`;
@@ -174,6 +175,20 @@ describe('McpSection — Microsoft 365', () => {
 
     await screen.findByText('Rateo');
     expect(screen.queryByText('Microsoft 365')).not.toBeInTheDocument();
+  });
+
+  it('zeigt Google Workspace als eigene Karte mit eigenem Status', async () => {
+    serveMicrosoft([
+      { provider: 'microsoft', connected: false },
+      { provider: 'google', connected: true },
+    ]);
+    renderWithProviders(<McpSection onSuccess={vi.fn()} onError={vi.fn()} />);
+
+    const google = (await screen.findByText('Google Workspace')).closest('li') as HTMLElement;
+    expect(within(google).getByText('Experimentell')).toBeInTheDocument();
+    expect(await within(google).findByRole('button', { name: 'Trennen' })).toBeInTheDocument();
+    const microsoft = await cardOf();
+    expect(within(microsoft).getByRole('button', { name: 'Verbinden' })).toBeInTheDocument();
   });
 });
 
@@ -243,5 +258,126 @@ describe('McpSection — eigener Server ohne Snapshot', () => {
 
     await screen.findByText('Nicht autorisiert');
     expect(tested).toEqual([]);
+  });
+});
+
+/**
+ * Eigene Server und Treffer aus dem offenen Register kamen immer ohne
+ * Anmeldung an: ein Server hinter OAuth oder Token (Cotlet/Nextcloud) lief in
+ * HTTP 401, ohne dass man die Art umstellen konnte. Das Backend kann alle drei.
+ */
+describe('McpSection — Anmeldung für eigene Server', () => {
+  const REGISTRY_HIT = {
+    name: 'dev.cotlet/nextcloud',
+    title: 'Nextcloud by Cotlet',
+    description: null,
+    url: 'https://cotlet.example/mcp/v1/nextcloud/connect',
+    websiteUrl: null,
+    authHint: 'none',
+    recommended: false,
+    category: null,
+  };
+
+  function serveForm(registryServers: unknown[] = [], detected: string | null = 'none') {
+    const created: unknown[] = [];
+    const probed: string[] = [];
+    server.use(
+      http.post(`${API}/mcp/servers/detect-auth`, async ({ request }) => {
+        probed.push(((await request.json()) as { url: string }).url);
+        return HttpResponse.json({
+          authType: detected,
+          message: detected ? null : 'Unter dieser URL antwortet kein MCP-Server (HTTP 404).',
+        });
+      }),
+      http.get(`${API}/mcp/servers`, () => HttpResponse.json({ servers: [] })),
+      http.get(`${API}/mcp/servers/registry`, () =>
+        HttpResponse.json({
+          recommended: [],
+          servers: registryServers,
+          nextCursor: null,
+          oauthRedirectUri: 'http://localhost/api/mcp/oauth/callback',
+        })
+      ),
+      http.post(`${API}/mcp/servers`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        created.push(body);
+        return HttpResponse.json({
+          server: {
+            id: '5e1f0000-0000-0000-0000-000000000000',
+            name: body.name,
+            url: body.url,
+            authType: body.authType,
+            hasToken: body.authType === 'bearer',
+            enabled: true,
+            createdAt: '2026-12-03T00:00:00.000Z',
+            updatedAt: '2026-12-03T00:00:00.000Z',
+            description: null,
+            toolNames: null,
+          },
+        });
+      })
+    );
+    return { created, probed };
+  }
+
+  it('legt einen Server mit API-Token an, auch wenn die Erkennung „keine" meint', async () => {
+    const { created, probed } = serveForm();
+    const { container } = renderWithProviders(<McpSection onSuccess={vi.fn()} onError={vi.fn()} />);
+
+    // Only the URL is asked first; „Weiter" opens the rest and names the server.
+    await userEvent.type(await screen.findByLabelText('Server-URL'), 'https://mcp.example.org/mcp');
+    await userEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    expect(screen.getByLabelText('Name des Servers')).toHaveValue('Example');
+    // The probe says „none"; the answer stands until „Ändern" opens the choice.
+    expect(await screen.findByText('Keine Anmeldung nötig')).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Ändern' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'API-Token' }));
+    const submit = screen.getByRole('button', { name: 'MCP-Server hinzufügen' });
+    expect(submit).toBeDisabled();
+
+    await userEvent.type(screen.getByLabelText('Dein API-Token'), 'geheim');
+    await userEvent.click(submit);
+
+    // Leaving the URL field probed it; the answer must not undo the choice.
+    expect(probed).toEqual(['https://mcp.example.org/mcp']);
+    await waitFor(() =>
+      expect(created).toEqual([
+        expect.objectContaining({
+          name: 'Example',
+          authType: 'bearer',
+          token: 'geheim',
+          oauthClientId: null,
+        }),
+      ])
+    );
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('erkennt die Anmeldung eines Treffers aus dem offenen Register und wählt sie vor', async () => {
+    const { probed } = serveForm([REGISTRY_HIT], 'bearer');
+    renderWithProviders(<McpSection onSuccess={vi.fn()} onError={vi.fn()} />);
+
+    const title = await screen.findByText('Nextcloud by Cotlet');
+    await userEvent.click(
+      within(title.closest('li') ?? document.body).getByRole('button', { name: 'Verbinden' })
+    );
+
+    expect(await screen.findByText('API-Token nötig')).toBeInTheDocument();
+    expect(screen.getByLabelText('Dein API-Token')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ändern' })).toBeInTheDocument();
+    expect(probed).toEqual([REGISTRY_HIT.url]);
+    expect(screen.getByLabelText('Server-URL')).toHaveValue(REGISTRY_HIT.url);
+  });
+
+  it('sagt, warum nichts erkannt wurde, und lässt die Auswahl stehen', async () => {
+    serveForm([], null);
+    renderWithProviders(<McpSection onSuccess={vi.fn()} onError={vi.fn()} />);
+
+    await userEvent.type(await screen.findByLabelText('Server-URL'), 'https://falsch.example.org');
+    await userEvent.tab();
+
+    expect(await screen.findByText(/Nicht erkannt: .*HTTP 404/)).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Keine' })).toBeChecked();
   });
 });

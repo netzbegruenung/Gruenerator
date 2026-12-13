@@ -52,6 +52,8 @@ export {
   explainablesContract,
   publicExplainablesContract,
   podcastsContract,
+  pdfEditorContract,
+  videoAiContract,
   sharesContract,
   sharesReadContract,
   userProfileContract,
@@ -61,6 +63,7 @@ export {
   notebookWordpressContract,
   userWebsitesContract,
   antragsgruenSitesContract,
+  nuudelPollsContract,
   letterheadsContract,
   notebookSharingContract,
   docsContract,
@@ -75,10 +78,17 @@ export {
   unsplashContract,
   notificationsContract,
   memoryContract,
+  privacyContract,
   emailContract,
   feedbackContract,
+  sharepicMailContract,
+  newsletterContract,
   contentReportContract,
   adminReportsContract,
+  adminRenderBenchmarkContract,
+  supportContract,
+  adminSupportContract,
+  adminContentSyncContract,
   modelPreferencesContract,
   imageModelPreferenceContract,
   mcpServersContract,
@@ -92,6 +102,7 @@ export {
   sharedTemplateContract,
   templateInteractionsContract,
   studioAssetsContract,
+  mediaImportContract,
   parteitageContract,
   parteitageAdminContract,
   marketplaceContract,
@@ -101,6 +112,7 @@ export {
   skillPromptContract,
   agentVisibilityContract,
   chunkInspectorContract,
+  tableRepairContract,
   bundestagQaContract,
   connectorTestContract,
   connectionsContract,
@@ -113,10 +125,15 @@ export {
   recurringTasksContract,
   briefingContract,
   pushContract,
+  startSuggestionsContract,
+  friendsContract,
   canvasContract,
+  videoProjectsContract,
+  videoRenderContract,
   groupsContract,
   contentSyncContract,
   monitorContract,
+  wrappedContract,
   sitesContract,
   texteContract,
   reisekostenContract,
@@ -124,12 +141,16 @@ export {
 } from './contracts/index.js';
 
 // ── Schemas (Zod) ───────────────────────────────────────────────────────────
+export * from './slug.js';
 export * from './schemas/roleRef.js';
 export * from './schemas/threads.js';
 export * from './schemas/chatThreadSharing.js';
 export * from './schemas/explainables.js';
 export * from './schemas/podcasts.js';
+export * from './schemas/artifactPanelMessages.js';
+export * from './schemas/videoAi.js';
 export * from './schemas/studioAssets.js';
+export * from './schemas/mediaImport.js';
 export * from './schemas/parteitage.js';
 export * from './schemas/marketplace.js';
 export * from './schemas/textForm.js';
@@ -150,6 +171,7 @@ export * from './schemas/searchGraph.js';
 export * from './schemas/chatStreamEvents.js';
 export * from './schemas/chatVisualBlocks.js';
 export * from './schemas/chunkInspector.js';
+export * from './schemas/tableRepair.js';
 export * from './schemas/bundestagQa.js';
 export * from './schemas/landtagQa.js';
 export * from './schemas/connectorTest.js';
@@ -184,6 +206,7 @@ export * from './schemas/wolkePending.js';
 export * from './schemas/notebookWordpress.js';
 export * from './schemas/userWebsite.js';
 export * from './schemas/antragsgruenSites.js';
+export * from './schemas/nuudelPolls.js';
 export * from './schemas/letterhead.js';
 export * from './schemas/notebookSharing.js';
 export * from './schemas/docs.js';
@@ -199,10 +222,16 @@ export * from './schemas/sharepicText.js';
 export * from './schemas/unsplash.js';
 export * from './schemas/notifications.js';
 export * from './schemas/memory.js';
+export * from './schemas/privacy.js';
 export * from './schemas/email.js';
 export * from './schemas/feedback.js';
+export * from './schemas/sharepicMail.js';
+export * from './schemas/newsletter.js';
 export * from './schemas/contentReport.js';
 export * from './schemas/adminReports.js';
+export * from './schemas/adminRenderBenchmark.js';
+export * from './schemas/support.js';
+export * from './schemas/adminContentSync.js';
 export * from './schemas/translation.js';
 export * from './schemas/modelPreferences.js';
 export * from './schemas/imageModelPreference.js';
@@ -211,9 +240,11 @@ export * from './schemas/chatToolApprovals.js';
 export * from './schemas/appRelease.js';
 export * from './schemas/flux3Boxes.js';
 export * from './schemas/imageEdit.js';
+export * from './schemas/canvasRender.js';
 export * from './schemas/sharepicCreator.js';
 export * from './schemas/sharepicHandMarks.js';
 export * from './schemas/sharepicVorlagen.js';
+export * from './schemas/wideFormats.js';
 export * from './schemas/brandFonts.js';
 export * from './schemas/printCreator.js';
 export * from './schemas/adminVorlagen.js';
@@ -225,8 +256,12 @@ export * from './schemas/userAgentsSharing.js';
 export * from './schemas/recurringTasks.js';
 export * from './schemas/briefing.js';
 export * from './schemas/push.js';
+export * from './schemas/startSuggestions.js';
+export * from './schemas/friends.js';
 export * from './schemas/canvasAi.js';
 export * from './schemas/canvas.js';
+export * from './schemas/videoProjects.js';
+export * from './schemas/videoRender.js';
 export * from './schemas/canvasTemplateDescriptors.js';
 export * from './schemas/canvasTemplateFields.js';
 export * from './schemas/sliderDeck.js';
@@ -235,7 +270,14 @@ export * from './schemas/agent.js';
 export * from './schemas/groups.js';
 export * from './schemas/contentSync.js';
 export * from './schemas/monitor.js';
+export * from './schemas/wrapped.js';
+export * from './schemas/siteDraft.js';
+export * from './schemas/siteOps.js';
 export * from './schemas/sites.js';
+export * from './schemas/siteDomains.js';
+export * from './schemas/siteClaim.js';
+export * from './schemas/siteGeneration.js';
+export * from './schemas/siteGenerated.js';
 export * from './schemas/texte.js';
 export * from './schemas/richtext.js';
 export * from './schemas/reisekosten.js';
@@ -248,6 +290,7 @@ export * from './sheetsYdoc.js';
 // reveal-free, shared by the editor package and the API.
 export * from './presentationsYdoc.js';
 export * from './canvasHostKeys.js';
+export * from './collabAuth.js';
 export * from './presentationBrand.js';
 
 export * from './schemas/scanner.js';
@@ -256,6 +299,7 @@ export * from './schemas/landesverbaende.js';
 export * from './schemas/lvAdminAssignment.js';
 export * from './schemas/instanceAdminOverview.js';
 export * from './schemas/adminStats.js';
+export * from './schemas/vorlagenNutzung.js';
 export * from './schemas/landesverbandAdmin.js';
 
 // Canvas-Textlayout: Umbruch, Aufzählungsmarker, hängender Einzug und
@@ -280,3 +324,4 @@ export * from './stickers/profilbildAssets.js';
 export * from './stickers/savedProfilbildSticker.js';
 export * from './canvasPalette.js';
 export * from './studioAssets/labels.js';
+export * from './schemas/pdfEditor.js';

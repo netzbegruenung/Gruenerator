@@ -20,6 +20,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { announce } from '@gruenerator/ui';
 import { useEffect, useRef, useState } from 'react';
 import { FiChevronDown, FiChevronUp, FiMoreVertical, FiPlus, FiTrash2 } from 'react-icons/fi';
 
@@ -126,7 +127,6 @@ function SortableSlideCard({
       <button
         type="button"
         onClick={() => onSelect(index)}
-        aria-label={`Folie ${index + 1}`}
         aria-current={active ? 'true' : undefined}
         {...(dragWholeCard ? attributes : {})}
         {...(dragWholeCard ? listeners : {})}
@@ -136,7 +136,8 @@ function SortableSlideCard({
             : 'shadow-[0_1px_4px_rgba(27,42,34,0.08)]'
         }`}
       >
-        <div className="pointer-events-none">
+        {/* The miniature repeats the slide text; the caption below names the slide. */}
+        <div className="pointer-events-none" aria-hidden="true">
           <ScaledSlide>
             <SlideSurface slide={slide} accent={accent} brand={brand} showLogo={showLogo} />
           </ScaledSlide>
@@ -146,13 +147,21 @@ function SortableSlideCard({
             className={`flex h-[18px] w-[18px] flex-none items-center justify-center rounded-md text-[10.5px] font-bold ${
               active
                 ? 'bg-primary-600 text-white'
-                : 'bg-[#E4EBE7] dark:bg-grey-700 text-[#6E7E74] dark:text-grey-300'
+                : 'bg-[#E4EBE7] dark:bg-grey-700 text-[#4A5A51] dark:text-grey-300'
             }`}
+            aria-hidden="true"
           >
             {index + 1}
           </span>
           <span className="truncate text-[11px] font-bold text-[#42544A] dark:text-grey-300">
-            {slide.title || `Folie ${index + 1}`}
+            {slide.title ? (
+              <>
+                <span className="sr-only">{`Folie ${index + 1}: `}</span>
+                {slide.title}
+              </>
+            ) : (
+              `Folie ${index + 1}`
+            )}
           </span>
         </div>
       </button>
@@ -252,6 +261,39 @@ export function SlideThumbnailList({
   onMove,
 }: SlideThumbnailListProps) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  // The delete button sits on the card it removes, so after a delete focus
+  // would fall back to <body>. Hand it to the slide that is selected next.
+  const refocusAfterDelete = useRef(false);
+  useEffect(() => {
+    if (!refocusAfterDelete.current) return;
+    refocusAfterDelete.current = false;
+    containerRef.current?.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
+  }, [slides.length, activeIndex]);
+
+  const handleDelete = (index: number) => {
+    refocusAfterDelete.current = true;
+    onDelete(index);
+    announce(`Folie ${index + 1} gelöscht. Noch ${slides.length - 1} Folien.`);
+  };
+
+  const handleMove = (from: number, to: number) => {
+    onMove(from, to);
+    announce(`Folie verschoben, jetzt Position ${to + 1} von ${slides.length}.`);
+  };
+
+  const handleAdd = () => {
+    onAdd();
+    announce(`Neue Folie hinzugefügt, ${slides.length + 1} Folien.`);
+  };
+
+  const titleOf = (id: string | number) => {
+    const index = slides.findIndex((s) => s.id === id);
+    return `Folie ${index + 1}`;
+  };
+  const positionOf = (id: string | number) => slides.findIndex((s) => s.id === id) + 1;
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     // Long-press to drag: a plain tap still selects, and a quick vertical drag
@@ -267,15 +309,40 @@ export function SlideThumbnailList({
     const from = slides.findIndex((s) => s.id === active.id);
     const to = slides.findIndex((s) => s.id === over.id);
     if (from === -1 || to === -1) return;
+    // dnd-kit announces the drop itself (German texts below).
     onMove(from, to);
   };
 
   const draggingSlide = draggingId ? slides.find((s) => s.id === draggingId) : null;
 
   return (
-    <div data-tour="presentations-slides" className={CONTAINER_CLASS[orientation]}>
+    <div
+      ref={containerRef}
+      data-tour="presentations-slides"
+      className={CONTAINER_CLASS[orientation]}
+    >
       <DndContext
         sensors={sensors}
+        accessibility={{
+          screenReaderInstructions: {
+            draggable:
+              'Leertaste zum Aufnehmen, Pfeiltasten zum Verschieben, Leertaste zum Ablegen, Escape zum Abbrechen.',
+          },
+          announcements: {
+            onDragStart: ({ active }) =>
+              `${titleOf(active.id)} aufgenommen, Position ${positionOf(active.id)} von ${slides.length}.`,
+            onDragOver: ({ active, over }) =>
+              over
+                ? `${titleOf(active.id)} über Position ${positionOf(over.id)} von ${slides.length}.`
+                : `${titleOf(active.id)} ist außerhalb der Liste.`,
+            onDragEnd: ({ active, over }) =>
+              over
+                ? `${titleOf(active.id)} abgelegt an Position ${positionOf(over.id)} von ${slides.length}.`
+                : `${titleOf(active.id)} abgelegt.`,
+            onDragCancel: ({ active }) =>
+              `Verschieben abgebrochen, ${titleOf(active.id)} bleibt an ihrem Platz.`,
+          },
+        }}
         collisionDetection={closestCenter}
         onDragStart={(e: DragStartEvent) => setDraggingId(String(e.active.id))}
         onDragCancel={() => setDraggingId(null)}
@@ -296,8 +363,8 @@ export function SlideThumbnailList({
               orientation={orientation}
               touch={touch}
               onSelect={onSelect}
-              onDelete={onDelete}
-              onMove={onMove}
+              onDelete={handleDelete}
+              onMove={handleMove}
             />
           ))}
         </SortableContext>
@@ -323,8 +390,8 @@ export function SlideThumbnailList({
       {editable && (
         <button
           type="button"
-          onClick={onAdd}
-          className={`flex items-center justify-center gap-[7px] rounded-[10px] border-[1.5px] border-dashed border-[#B9C7BE] text-[13px] font-bold text-primary-500 hover:border-primary-500 hover:bg-[#E4EBE7] dark:hover:bg-grey-800 ${
+          onClick={handleAdd}
+          className={`flex items-center justify-center gap-[7px] rounded-[10px] border-[1.5px] border-dashed border-[#B9C7BE] text-[13px] font-bold text-primary-600 dark:text-primary-400 hover:border-primary-500 hover:bg-[#E4EBE7] dark:hover:bg-grey-800 ${
             orientation === 'horizontal'
               ? 'h-[92px] w-[64px] flex-none flex-col'
               : orientation === 'grid'

@@ -18,7 +18,7 @@ import path from 'node:path';
 
 import express from 'express';
 import sharp from 'sharp';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const cacheDir = path.join(os.tmpdir(), `share-preview-cache-${process.pid}`);
 const envMock = {
@@ -59,7 +59,7 @@ vi.mock('./shareServices.js', () => ({
 
 // The `studio_assets` rows moderation removed, by `media_id`.
 const removedMedia = new Set<string>();
-const dbQuery = vi.fn((_sql: string, params: unknown[]) =>
+const dbQuery = vi.fn((_sql: string, params: unknown[]): Promise<unknown[]> =>
   Promise.resolve(removedMedia.has(params[0] as string) ? [{ removed: true }] : [])
 );
 vi.mock('../../database/services/PostgresService.js', () => ({
@@ -146,6 +146,52 @@ function get(p: string, init?: RequestInit): Promise<Response> {
   return fetch(`${baseUrl}${p}`, init);
 }
 
+describe('GET /:shareToken (info) captions', () => {
+  afterEach(() => {
+    dbQuery.mockImplementation((_sql: string, params: unknown[]) =>
+      Promise.resolve(removedMedia.has(params[0] as string) ? [{ removed: true }] : [])
+    );
+  });
+  const videoShare = (overrides: Record<string, unknown> = {}) =>
+    imageShare({ media_type: 'video', file_path: 'video', project_id: 'p1', ...overrides });
+
+  it('carries the transcript of the project a video was made from', async () => {
+    getShareByToken.mockResolvedValue(videoShare());
+    dbQuery.mockImplementation((sql: string) =>
+      Promise.resolve(
+        sql.includes('subtitler_projects')
+          ? [{ subtitles: '[{"startTime":0,"endTime":1.5,"text":"Hallo"}]' }]
+          : []
+      )
+    );
+    const body = (await (await get('/api/share/abc123')).json()) as {
+      share: { captions: unknown };
+    };
+    expect(body.share.captions).toEqual([{ startTime: 0, endTime: 1.5, text: 'Hallo' }]);
+  });
+
+  it('sends null, not an empty list, for a video without a transcript', async () => {
+    getShareByToken.mockResolvedValue(videoShare({ project_id: null }));
+    const body = (await (await get('/api/share/abc123')).json()) as {
+      share: { captions: unknown };
+    };
+    expect(body.share.captions).toBeNull();
+  });
+
+  it('tells only the owning session that it owns the video', async () => {
+    getShareByToken.mockResolvedValue(videoShare({ user_id: 'u-owner' }));
+    const isOwner = async (headers: Record<string, string> = {}) =>
+      (
+        (await (await get('/api/share/abc123', { headers })).json()) as {
+          share: { isOwner: boolean };
+        }
+      ).share.isOwner;
+    expect(await isOwner({ 'x-test-user': 'u-owner' })).toBe(true);
+    expect(await isOwner({ 'x-test-user': 'u-other' })).toBe(false);
+    expect(await isOwner()).toBe(false);
+  });
+});
+
 describe('GET /:shareToken/stream', () => {
   beforeEach(() => {
     getShareByToken.mockResolvedValue(
@@ -171,6 +217,30 @@ describe('GET /:shareToken/stream', () => {
   it('refuses to stream an image — the route is for video only', async () => {
     getShareByToken.mockResolvedValue(imageShare());
     expect((await get('/api/share/abc123/stream')).status).toBe(404);
+  });
+
+  // The video editor fetches the whole clip once (prefetch); without a
+  // validator every reload downloaded it again, a minute on a slow line.
+  it('lets the browser keep the clip and revalidate it with a 304', async () => {
+    const first = await get('/api/share/abc123/stream');
+    const etag = first.headers.get('etag');
+    expect(etag).toBeTruthy();
+    expect(first.headers.get('cache-control')).toBe('private, no-cache');
+    expect(first.headers.get('last-modified')).toBeTruthy();
+    await first.arrayBuffer();
+
+    const again = await get('/api/share/abc123/stream', { headers: { 'If-None-Match': etag! } });
+    expect(again.status).toBe(304);
+    expect((await again.arrayBuffer()).byteLength).toBe(0);
+  });
+
+  it('still checks access on a revalidation', async () => {
+    const first = await get('/api/share/abc123/stream');
+    const etag = first.headers.get('etag')!;
+    await first.arrayBuffer();
+    getShareByToken.mockResolvedValue(null);
+    const res = await get('/api/share/abc123/stream', { headers: { 'If-None-Match': etag } });
+    expect(res.status).toBe(410);
   });
 });
 
@@ -545,6 +615,19 @@ describe('a Sticker/Hintergrund moderation removed', () => {
           expect(res.headers.get('cache-control')).toBe('private, no-store');
       }
     );
+
+    // A streamed clip is otherwise revalidated (`no-cache` + ETag), which still
+    // lets the browser keep the bytes on disk — not for removed media.
+    it('streams a removed clip without letting the browser keep it', async () => {
+      getShareByToken.mockResolvedValue(
+        studio({ media_type: 'video', file_path: 'video', mime_type: 'video/mp4' })
+      );
+      const res = await get('/api/share/abc123/stream', admin);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('cache-control')).toBe('private, no-store');
+      expect(res.headers.get('etag')).toBeNull();
+      await res.arrayBuffer();
+    });
 
     it.each([
       ['the owner', owner],

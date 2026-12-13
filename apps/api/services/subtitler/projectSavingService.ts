@@ -5,26 +5,20 @@
  */
 
 import fsPromises from 'fs/promises';
-import path, { dirname } from 'path';
-import { fileURLToPath } from 'url';
+import path from 'path';
 
 import { type ProjectDataBody, type SubtitleSegment } from '@gruenerator/contracts';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { type VideoMetadata } from '../../routes/subtitler/types.js';
+import { linkOrCopyFile } from '../../utils/linkOrCopyFile.js';
 import { createLogger } from '../../utils/logger.js';
 
 import type { SubtitlerProjectService } from './ProjectService.js';
 import type { SubtitlerProject } from './types.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
 const log = createLogger('projectSaving');
-const PROJECTS_DIR = path.join(__dirname, '../../uploads/subtitler-projects');
-
-interface FileStats {
-  size: number;
-}
+const PROJECTS_DIR = uploadsPath('subtitler-projects');
 
 interface AutoSaveParams {
   userId: string;
@@ -33,8 +27,9 @@ interface AutoSaveParams {
   uploadId: string;
   originalFilename: string;
   segments: SubtitleSegment[];
+  /** Word timings in seconds from the start of the original video. */
+  words?: { word: string; start: number; end: number }[];
   metadata: VideoMetadata;
-  fileStats?: FileStats;
   stylePreference?: string;
   heightPreference?: string;
   subtitlePreference?: string;
@@ -99,7 +94,7 @@ async function saveSubtitledVideo(
     }
   }
 
-  await fsPromises.copyFile(outputPath, persistentPath);
+  await linkOrCopyFile(outputPath, persistentPath);
 
   const service = await getProjectService();
   await service.updateSubtitledVideoPath(userId, projectId, relativeSubtitledPath);
@@ -134,8 +129,8 @@ async function autoSaveProject(params: AutoSaveParams): Promise<SaveResult & { i
     uploadId,
     originalFilename,
     segments,
+    words,
     metadata,
-    fileStats,
     stylePreference,
     heightPreference,
     subtitlePreference,
@@ -174,8 +169,8 @@ async function autoSaveProject(params: AutoSaveParams): Promise<SaveResult & { i
     modePreference: subtitlePreference,
     videoMetadata: metadata as unknown as Record<string, unknown>,
     videoFilename: originalFilename,
-    videoSize: fileStats?.size || 0,
     videoSourcePath: originalVideoPath,
+    ...(words != null && words.length > 0 && { words }),
     ...(sourceSystemMediaId != null && { sourceSystemMediaId }),
   });
 
@@ -218,7 +213,6 @@ async function saveOrUpdateProject(
       videoMetadata: projectData.videoMetadata as Record<string, unknown>,
     }),
     videoFilename: projectData.videoFilename,
-    ...(projectData.videoSize != null && { videoSize: projectData.videoSize }),
   });
   log.info(`Created new project ${project.id} for video ${projectData.videoFilename}`);
   return { project, isNew: true };

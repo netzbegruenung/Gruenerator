@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { filterGroupFeed, groupFeedByKind, toGroupFeedItems } from './feed.js';
+import {
+  austauschItems,
+  hasAustauschContent,
+  filterGroupFeed,
+  feedItemDisplayKind,
+  groupFeedByKind,
+  postTitle,
+  projectAreaOf,
+  toGroupFeedItems,
+} from './feed.js';
 
 const share = (over: Record<string, unknown> = {}) => ({
   shareId: 's',
@@ -19,6 +28,7 @@ const content = {
       title: 'Pressemitteilung',
       document_subtype: 'docs',
       shared_at: '2026-09-24T10:00:00Z',
+      group_permissions: { read: true, write: true },
       share: share({ shareId: 'sd1', note: 'Bitte gegenlesen', commentCount: 2 }),
     },
     {
@@ -96,6 +106,13 @@ describe('toGroupFeedItems', () => {
     expect(items.find((i) => i.id === 'c1')?.thumbnailUrl).toBe('https://x/t.png');
     expect(items.find((i) => i.id === 'g1')?.slug).toBe('klima-tipps');
     expect(items.find((i) => i.id === 'x1')?.excerpt).toBe('420 Wörter');
+  });
+
+  it('reads the members’ role on documents, and has none elsewhere', () => {
+    expect(items.find((i) => i.id === 'd1')?.projectWrite).toBe(true);
+    // No group_permissions on the board row: reading only.
+    expect(items.find((i) => i.id === 'b1')?.projectWrite).toBe(false);
+    expect(items.find((i) => i.id === 'g1')?.projectWrite).toBeNull();
   });
 
   it('returns an empty list for missing content', () => {
@@ -257,5 +274,210 @@ describe('toGroupFeedItems — recipes', () => {
       }),
     ]);
     expect(groupFeedByKind(items).map((s) => s.plural)).toEqual(['Rezepte']);
+  });
+
+  it('lists a shared system recipe as a recipe, keyed by its mention', () => {
+    const items = toGroupFeedItems({
+      system_recipes: [
+        {
+          id: 'wahlpruefstein-berlin',
+          mention: 'wahlpruefstein-berlin',
+          title: 'Wahlprüfsteine Berlin',
+          description: 'Fragenkataloge für die Grünen Berlin',
+          system: true,
+          shared_at: '2026-11-24T10:00:00Z',
+        },
+      ],
+    });
+    expect(items).toEqual([
+      expect.objectContaining({
+        key: 'system_recipes:wahlpruefstein-berlin',
+        contentType: 'system_recipes',
+        kind: 'recipe',
+        slug: 'wahlpruefstein-berlin',
+      }),
+    ]);
+  });
+});
+
+describe('austauschItems', () => {
+  const items = toGroupFeedItems({
+    group_posts: [
+      {
+        id: 'p1',
+        body: 'Hallo',
+        author_id: 'u1',
+        created_at: '2026-11-12T10:00:00Z',
+        edited_at: null,
+        files: [],
+        shared_at: '2026-11-12T10:00:00Z',
+        share: share({ shareId: 'sp1' }),
+      },
+    ],
+    collaborative_documents: [
+      {
+        id: 'plain',
+        title: 'Still',
+        document_subtype: 'docs',
+        share: share({ shareId: 's-plain' }),
+      },
+      {
+        id: 'noted',
+        title: 'Notiz',
+        document_subtype: 'docs',
+        share: share({ shareId: 's-note', note: 'Hi' }),
+      },
+      {
+        id: 'talk',
+        title: 'Kommentar',
+        document_subtype: 'docs',
+        share: share({ shareId: 's-talk', commentCount: 1 }),
+      },
+      {
+        id: 'react',
+        title: 'Reaktion',
+        document_subtype: 'docs',
+        share: share({
+          shareId: 's-react',
+          reactions: [{ emoji: '👍', count: 1, reacted: false }],
+        }),
+      },
+      {
+        id: 'pin',
+        title: 'Pin',
+        document_subtype: 'docs',
+        share: share({ shareId: 's-pin', pinnedAt: '2026-11-01T00:00:00Z' }),
+      },
+      {
+        id: 'disc',
+        title: 'Besprochen',
+        document_subtype: 'docs',
+        share: share({ shareId: 's-disc' }),
+      },
+      { id: 'foc', title: 'Fokus', document_subtype: 'docs', share: share({ shareId: 's-foc' }) },
+    ],
+  });
+
+  it('keeps talked-about items and leaves plain knowledge out', () => {
+    const titles = austauschItems(items, new Set(), null).map((i) => i.title);
+    expect(titles).toEqual(
+      expect.arrayContaining(['Hallo', 'Notiz', 'Kommentar', 'Reaktion', 'Pin'])
+    );
+    expect(titles).not.toContain('Still');
+    expect(titles).not.toContain('Besprochen');
+    expect(titles).not.toContain('Fokus');
+  });
+
+  it('adds discussed and focused shares', () => {
+    const titles = austauschItems(items, new Set(['s-disc']), 's-foc').map((i) => i.title);
+    expect(titles).toEqual(expect.arrayContaining(['Besprochen', 'Fokus']));
+    expect(titles).not.toContain('Still');
+  });
+});
+
+describe('hasAustauschContent', () => {
+  const plain = toGroupFeedItems({
+    collaborative_documents: [
+      { id: 'd', title: 'Still', document_subtype: 'docs', share: share({ shareId: 's1' }) },
+    ],
+  });
+  const talked = toGroupFeedItems({
+    collaborative_documents: [
+      {
+        id: 'd',
+        title: 'Notiz',
+        document_subtype: 'docs',
+        share: share({ shareId: 's2', note: 'Hi' }),
+      },
+    ],
+  });
+
+  it('is true once a talked-about item exists', () => {
+    expect(hasAustauschContent(talked)).toBe(true);
+  });
+
+  it('is false for an empty feed or plain knowledge only', () => {
+    expect(hasAustauschContent([])).toBe(false);
+    expect(hasAustauschContent(plain)).toBe(false);
+  });
+});
+
+describe('postTitle', () => {
+  it('shows mentions as plain names, not as stored tokens', () => {
+    expect(
+      postTitle('Hallo @[Lena Hoffmann](user:00000000-0000-4000-a000-0000000000b2) kannst du?', [])
+    ).toBe('Hallo @Lena Hoffmann kannst du?');
+  });
+});
+
+describe('Office / Studio', () => {
+  const doc = (id: string, subtype: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    title: id,
+    document_subtype: subtype,
+    shared_at: '2026-09-24T10:00:00Z',
+    ...extra,
+  });
+  const items = toGroupFeedItems({
+    collaborative_documents: [
+      doc('pdf1', 'pdf'),
+      doc('vid1', 'video', { video_slug_suffix: 'Ab3xK9' }),
+      doc('vid2', 'video'),
+      doc('deck', 'canvas', { format: 'slide-16-9' }),
+      doc('pic', 'canvas', { format: 'post-square' }),
+      doc('pic-old', 'canvas'),
+      doc('t', 'docs'),
+    ],
+    documents: [{ id: 'f1', title: 'Datei', shared_at: '2026-09-01T10:00:00Z' }],
+  } as never);
+  const byId = (id: string) => items.find((i) => i.id === id)!;
+
+  it('gives PDFs and videos their own kinds, with the video slug', () => {
+    expect(byId('pdf1').kind).toBe('pdf');
+    expect(byId('vid1').kind).toBe('video');
+    expect(byId('vid1').slug).toBe('vid1-Ab3xK9');
+    expect(byId('vid2').slug).toBeNull();
+  });
+
+  it('tells slide decks from sharepics by the canvas format', () => {
+    expect(byId('deck').kind).toBe('sharepic');
+    expect(byId('deck').format).toBe('slide-16-9');
+    expect(feedItemDisplayKind(byId('deck'))).toBe('pres');
+    expect(feedItemDisplayKind(byId('pic'))).toBe('sharepic');
+    expect(feedItemDisplayKind(byId('pic-old'))).toBe('sharepic');
+  });
+
+  it('assigns every item to office, studio or context', () => {
+    expect(projectAreaOf(byId('t'))).toBe('office');
+    expect(projectAreaOf(byId('pdf1'))).toBe('office');
+    expect(projectAreaOf(byId('deck'))).toBe('office');
+    expect(projectAreaOf(byId('pic'))).toBe('studio');
+    expect(projectAreaOf(byId('vid1'))).toBe('studio');
+    expect(projectAreaOf(byId('f1'))).toBe('context');
+  });
+});
+
+describe('tile previews', () => {
+  it('passes a doc excerpt and a board abstract through, and nothing else', () => {
+    const preview = { columns: [{ name: 'Offen', count: 2 }], notes: [] };
+    const out = toGroupFeedItems({
+      collaborative_documents: [
+        { id: 'd', title: 'Doc', document_subtype: 'docs', preview_content: '<h1>Kopf</h1>' },
+        {
+          id: 'b',
+          title: 'Board',
+          document_subtype: 'boards',
+          board_type: 'whiteboard',
+          board_preview: preview,
+        },
+        { id: 'k', title: 'Kaputt', document_subtype: 'boards', board_preview: { columns: 'x' } },
+      ],
+    } as never);
+    const byId = Object.fromEntries(out.map((i) => [i.id, i]));
+    expect(byId.d?.previewContent).toBe('<h1>Kopf</h1>');
+    expect(byId.d?.boardPreview).toBeUndefined();
+    expect(byId.b?.boardPreview).toEqual({ boardType: 'whiteboard', preview });
+    // A malformed abstract degrades to an empty kanban plate, not a crash.
+    expect(byId.k?.boardPreview).toEqual({ boardType: 'kanban', preview: null });
   });
 });

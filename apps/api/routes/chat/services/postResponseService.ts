@@ -36,14 +36,11 @@ import { extractTextContent } from './messageHelpers.js';
 import {
   createMessage,
   finalizeAssistantMessage,
+  isThreadTemporary,
   setThreadToolContext,
   touchThread,
 } from './threadPersistenceService.js';
 
-import type { PersistedStep } from './agenticLoop/types.js';
-import type { ProcessedAttachmentMeta } from './attachmentProcessingService.js';
-import type { StoredRequestContext } from './pipelineStateStore.js';
-import type { SharepicVariant } from './sharepicVariantHelpers.js';
 import type {
   ChatGraphState,
   CreatedDocument,
@@ -53,6 +50,10 @@ import type {
   SearchSource,
   ThreadToolContext,
 } from '../../../agents/langgraph/ChatGraph/types.js';
+import type { PersistedStep } from './agenticLoop/types.js';
+import type { ProcessedAttachmentMeta } from './attachmentProcessingService.js';
+import type { StoredRequestContext } from './pipelineStateStore.js';
+import type { SharepicVariant } from './sharepicVariantHelpers.js';
 import type { SocialPostToolResult } from '@gruenerator/contracts';
 import type { ModelMessage } from 'ai';
 
@@ -376,6 +377,14 @@ export async function seedThreadTitleIfUnnamed(params: {
   imageGenerated?: boolean;
 }): Promise<void> {
   const { threadId, userText, fullText, isNewThread = false, imageGenerated = false } = params;
+  // A „Temporärer Chat" keeps its fixed title and gets no tags and no recall
+  // point. A failed lookup skips too: a lost title is cosmetic, a temporary
+  // chat in the recall index is a leak.
+  const temporary = await isThreadTemporary(threadId).catch((err) => {
+    log.warn('[ChatGraph] is_temporary lookup failed, skipping title/tags/recall:', err);
+    return true;
+  });
+  if (temporary) return;
   const needsSeeding =
     isNewThread ||
     (await threadNeedsTitle(threadId).catch((err) => {
@@ -661,6 +670,7 @@ async function saveThreadAttachmentsFromMeta(
             ...(meta.pageCount != null && { pageCount: meta.pageCount }),
             ...(meta.imageData != null && { imageData: meta.imageData }),
             ...(meta.fileData != null && { fileData: meta.fileData }),
+            ...(meta.pdfFillable === true && { pdfFillable: true }),
             ...(meta.documentId != null && { documentId: meta.documentId }),
           }),
         `saveThreadAttachment:${meta.name}`

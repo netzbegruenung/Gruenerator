@@ -1,0 +1,1662 @@
+/*
+ * Grünerator Wrapped: surface tokens scoped under [data-wrapped], independent
+ * of light/dark mode. Base: --primary-* (variables.css), Eucalyptus and Sand.
+ * Font: Raleway (never GrueneType).
+ *
+ * Contrast (WCAG, computed): every text/background pair below is >= 4.5:1.
+ *   ink  #123624: text #F5F1E9 11.81, accent #B1E0C9 9.10, muted #D8F0E6 11.10
+ *   deep #316049: text #FFFFFF  7.24, accent/muted #F5F1E9 6.43
+ *   mint #B1E0C9: text #123624  9.10, accent/muted #1F3F33 7.91
+ *   sand #F5F1E9: text #123624 11.81, accent #316049 6.43, muted #285040 8.06
+ *   buttons: #123624 on #F5F1E9 11.81 (and reverse)
+ *   quiz bars (on mint): #123624 on #F5F1E9 11.81; correct #F5F1E9 on
+ *   #123624 11.81 (letter #123624 on #B1E0C9 9.10); other #285040 on
+ *   #F5F1E9 8.06 (letter #F5F1E9 on #316049 6.43)
+ * No opacity on text anywhere.
+ * Collage paper is white (#123624 on #FFFFFF 13.30); the green sticker and
+ * the right quiz card carry #FFFFFF on #008939 4.53. The handwriting takes
+ * the surface accent, so it meets the same pairs as any accent text.
+ * Progress: open segment (fg 60 % into bg) >= 3:1 on every surface, and the
+ * done segment is thicker, so the state never rests on colour alone.
+ */
+
+/* The handwriting of the collage (SIL Open Font License, self-hosted). */
+@font-face {
+  font-family: 'Caveat';
+  src: url('../../assets/fonts/Caveat-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+[data-wrapped] {
+  --wr-ink: #123624;
+  --wr-paper: #ffffff;
+  --wr-klee: #008939;
+  --wr-hand-font: 'Caveat', 'Comic Sans MS', cursive;
+  --wr-sand: #f5f1e9;
+  font-family: 'Raleway', system-ui, sans-serif;
+  color-scheme: light;
+}
+/* The app colours headings globally (`h2 { color: var(--font-color-h) }`,
+   which follows dark mode); on a surface they must take the surface text. */
+[data-wrapped] :is(h1, h2, h3, h4) {
+  color: inherit;
+}
+
+[data-wrapped] [data-surface='ink'] {
+  --wr-blob: #b1e0c9;
+  --wr-sticker-alt: #b1e0c9;
+  --wr-sticker-alt-fg: #123624;
+  --wr-bg: #123624;
+  --wr-fg: #f5f1e9;
+  --wr-accent: #b1e0c9;
+  --wr-muted: #d8f0e6;
+  --wr-btn-bg: #f5f1e9;
+  --wr-btn-fg: #123624;
+  --wr-track: #1f3f33;
+}
+[data-wrapped] [data-surface='deep'] {
+  --wr-blob: #b1e0c9;
+  --wr-sticker-alt: #b1e0c9;
+  --wr-sticker-alt-fg: #123624;
+  --wr-bg: #316049;
+  --wr-fg: #ffffff;
+  --wr-accent: #f5f1e9;
+  --wr-muted: #f5f1e9;
+  --wr-btn-bg: #f5f1e9;
+  --wr-btn-fg: #123624;
+  --wr-track: #285040;
+}
+[data-wrapped] [data-surface='mint'] {
+  --wr-blob: #f5f1e9;
+  --wr-sticker-alt: #123624;
+  --wr-sticker-alt-fg: #f5f1e9;
+  --wr-bg: #b1e0c9;
+  --wr-fg: #123624;
+  --wr-accent: #1f3f33;
+  --wr-muted: #1f3f33;
+  --wr-btn-bg: #123624;
+  --wr-btn-fg: #f5f1e9;
+  --wr-track: #d8f0e6;
+}
+[data-wrapped] [data-surface='sand'] {
+  --wr-blob: #b1e0c9;
+  --wr-sticker-alt: #123624;
+  --wr-sticker-alt-fg: #f5f1e9;
+  --wr-bg: #f5f1e9;
+  --wr-fg: #123624;
+  --wr-accent: #316049;
+  --wr-muted: #285040;
+  --wr-btn-bg: #123624;
+  --wr-btn-fg: #f5f1e9;
+  --wr-track: #d8f0e6;
+}
+
+.wr-root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--wr-ink);
+}
+
+.wr-shell {
+  position: relative;
+  height: 100%;
+}
+.wr-scroll {
+  height: 100%;
+  overflow: hidden;
+}
+.wr-scroll:focus-visible {
+  outline: 3px solid #b1e0c9;
+  outline-offset: -6px;
+}
+
+/* ── Slides ─────────────────────────────────────────────── */
+
+.wr-section,
+.wr-message,
+.wr-flood,
+.wr-flood__disc {
+  background: var(--wr-bg);
+  color: var(--wr-fg);
+}
+.wr-section {
+  position: relative;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4.5rem 1.5rem 6rem;
+}
+.wr-section:focus {
+  outline: none;
+}
+.wr-section__inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.25rem;
+  width: min(100%, 44rem);
+  margin: auto;
+}
+/* Transition slide: centred like Spotify's, slightly smaller than a reveal
+   headline, so the number that follows stays the loudest thing. */
+.wr-teaser {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  width: 100%;
+  text-align: center;
+}
+.wr-teaser__paper {
+  position: relative;
+  width: min(100%, 26rem);
+  padding: clamp(2rem, 6vmin, 3rem) clamp(1.25rem, 5vmin, 2.5rem);
+  border-radius: 44% 56% 52% 48% / 48% 44% 56% 52%;
+  background: var(--wr-blob);
+  color: var(--wr-ink);
+  rotate: -3deg;
+}
+.wr-teaser .wr-display {
+  font-size: clamp(2rem, 6vmin, 3.5rem);
+}
+.wr-teaser .wr-hand {
+  align-self: center;
+}
+.wr-teaser__arrow {
+  width: 2.25rem;
+  height: 4.5rem;
+  fill: none;
+  stroke: var(--wr-accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wr-message {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem 1.5rem;
+}
+
+.wr-eyebrow {
+  align-self: flex-start;
+  margin: 0;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  background: var(--wr-btn-bg);
+  color: var(--wr-btn-fg);
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+.wr-display {
+  margin: 0;
+  font-size: clamp(2.1rem, 7vmin, 4.75rem);
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  line-height: 1;
+  text-wrap: balance;
+}
+.wr-lead {
+  margin: 0;
+  color: var(--wr-muted);
+  font-size: clamp(1.1rem, 2.4vmin, 1.5rem);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.wr-note {
+  margin: 0;
+  color: var(--wr-muted);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.wr-bignumber {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.wr-hero {
+  position: relative;
+  margin: 0 0 0.5rem;
+  padding: 0.2em 0.25em 0.08em;
+  border-radius: 0.4rem;
+  background: var(--wr-sand);
+  color: var(--wr-ink);
+  box-shadow: 0 0.6rem 1.5rem rgb(0 0 0 / 0.3);
+  rotate: -4deg;
+  font-size: clamp(4.5rem, 22vmin, 9rem);
+  font-weight: 900;
+  letter-spacing: -0.055em;
+  line-height: 0.82;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.wr-bignumber__value {
+  color: var(--wr-accent);
+  font-size: clamp(3.5rem, 17vmin, 8rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 0.88;
+  font-variant-numeric: tabular-nums;
+}
+.wr-bignumber__label {
+  margin-top: 0.4rem;
+  color: var(--wr-fg);
+  font-size: clamp(1.25rem, 3vmin, 1.75rem);
+  font-weight: 900;
+}
+
+/* Counting figures: the final value, hidden, holds the width; the running
+   value sits on top of it, flush right like an odometer. */
+.wr-count {
+  display: inline-grid;
+}
+.wr-count > * {
+  grid-area: 1 / 1;
+}
+.wr-count__sizer {
+  visibility: hidden;
+}
+.wr-count__run {
+  justify-self: end;
+}
+
+/* The figures after the first: one line each, numbers in a right-aligned
+   column so their digits line up. */
+.wr-ledger {
+  margin: 1.75rem 0 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  width: 100%;
+  max-width: 34rem;
+}
+.wr-ledger__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  column-gap: 1rem;
+  padding: 0.7rem 0;
+  border-top: 2px solid color-mix(in srgb, var(--wr-fg) 20%, var(--wr-bg));
+}
+.wr-ledger__value {
+  grid-column: 1;
+  grid-row: 1;
+  margin: 0;
+  justify-self: end;
+  color: var(--wr-accent);
+  font-size: clamp(2rem, 9vmin, 3.25rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.wr-ledger__label {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--wr-fg);
+  font-size: clamp(1.05rem, 2.5vmin, 1.35rem);
+  font-weight: 700;
+}
+
+/* ── Buttons, close, navigation ─────────────────────────── */
+
+.wr-button {
+  min-height: 2.75rem;
+  padding: 0.6rem 1.4rem;
+  border: 2px solid var(--wr-btn-bg);
+  border-radius: 999px;
+  background: var(--wr-btn-bg);
+  color: var(--wr-btn-fg);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.wr-button--ghost {
+  background: transparent;
+  color: var(--wr-fg);
+  border-color: var(--wr-fg);
+}
+.wr-button:focus-visible,
+.wr-close:focus-visible,
+.wr-choice:focus-visible,
+.wr-link:focus-visible {
+  outline: 3px solid var(--wr-accent, #b1e0c9);
+  outline-offset: 3px;
+}
+
+.wr-close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 30;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 2px solid var(--wr-ink);
+  border-radius: 50%;
+  background: var(--wr-sand);
+  color: var(--wr-ink);
+  font-size: 1.1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+/* The sound toggle sits left of the close button, same chip. */
+.wr-close--sound {
+  right: 4.25rem;
+  display: grid;
+  place-items: center;
+}
+.wr-nav {
+  position: absolute;
+  bottom: 1.25rem;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  pointer-events: none;
+}
+.wr-nav > * {
+  pointer-events: auto;
+}
+
+.wr-progress {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  right: 8rem;
+  z-index: 20;
+  display: flex;
+  gap: 4px;
+}
+.wr-progress {
+  align-items: center;
+}
+/* Open: a thin line, 60 % of the text colour; done: the full, thicker bar.
+   The segment carries the surface colour underneath, so the line keeps its
+   3:1 where the cover gear runs behind the strip. */
+.wr-progress__segment {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background:
+    linear-gradient(
+        color-mix(in srgb, var(--wr-fg) 60%, var(--wr-bg)),
+        color-mix(in srgb, var(--wr-fg) 60%, var(--wr-bg))
+      )
+      center / 100% 2px no-repeat,
+    var(--wr-bg);
+}
+.wr-progress__fill {
+  display: block;
+  height: 100%;
+  background: var(--wr-fg);
+  transform-origin: left;
+  transition: transform 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.wr-flood {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  pointer-events: none;
+}
+.wr-flood__disc {
+  position: absolute;
+  width: 300vmax;
+  height: 300vmax;
+  margin: -150vmax 0 0 -150vmax;
+  border-radius: 50%;
+}
+
+/* ── Quiz (Rangliste) ───────────────────────────────────────
+   Four full-width answer bars, one under the other. Quiz slides always sit
+   on mint, so the dark "correct" bar always stands out. The result is told
+   by fill (correct), a dashed border plus strike-through (wrong) and a
+   quieter border (other), never by colour alone. */
+
+.wr-quiz {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+  max-width: 36rem;
+}
+.wr-quiz__question {
+  font-size: clamp(1.6rem, 4.5vmin, 2.75rem);
+}
+.wr-quiz__tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.75rem, 3vmin, 1.25rem);
+}
+/* The verdict is said in the status region; this is the scribble. */
+.wr-quiz__verdict {
+  min-height: 1.2em;
+  margin: 0;
+  color: var(--wr-accent);
+  font-family: var(--wr-hand-font);
+  font-size: clamp(1.8rem, 5vmin, 2.4rem);
+  font-weight: 700;
+  line-height: 1;
+  rotate: -3deg;
+}
+/* Paper cards on the table, each lying a little crooked. */
+.wr-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: clamp(6.5rem, 17vh, 9rem);
+  padding: 0.85rem 0.9rem;
+  border: 2px solid transparent;
+  border-radius: 0.5rem;
+  background: var(--wr-paper);
+  color: var(--wr-ink);
+  box-shadow: 0 0.4rem 0.9rem rgb(18 54 36 / 0.18);
+  font: inherit;
+  font-size: clamp(1.2rem, 4vmin, 1.5rem);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  text-align: left;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  rotate: var(--tilt, 0deg);
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.wr-choice:nth-child(1) {
+  --tilt: -2.5deg;
+}
+.wr-choice:nth-child(2) {
+  --tilt: 2deg;
+}
+.wr-choice:nth-child(3) {
+  --tilt: 1.5deg;
+}
+.wr-choice:nth-child(4) {
+  --tilt: -2deg;
+}
+.wr-choice[aria-disabled='true'] {
+  cursor: default;
+}
+.wr-choice__letter {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--wr-ink);
+  color: var(--wr-sand);
+  font-size: 1.1rem;
+}
+.wr-choice__label {
+  width: 100%;
+}
+.wr-choice__tag {
+  flex: none;
+  font-size: 0.9rem;
+  letter-spacing: 0;
+}
+.wr-choice[data-status='correct'] {
+  background: var(--wr-klee);
+  color: var(--wr-paper);
+}
+.wr-choice[data-status='correct'] .wr-choice__letter {
+  background: var(--wr-paper);
+  color: var(--wr-klee);
+}
+.wr-choice[data-status='wrong'] {
+  border: 3px dashed var(--wr-ink);
+}
+.wr-choice[data-status='wrong'] .wr-choice__label {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+.wr-choice[data-status='other'] {
+  background: var(--wr-sand);
+  color: #285040;
+}
+.wr-choice[data-status='other'] .wr-choice__letter {
+  background: #316049;
+}
+
+/* ── Charts ─────────────────────────────────────────────── */
+
+.wr-months {
+  /* A sheet of paper whatever the surface, so the chart takes paper colours. */
+  --wr-bg: var(--wr-paper);
+  --wr-fg: var(--wr-ink);
+  --wr-accent: #316049;
+  color: var(--wr-ink);
+  background: var(--wr-paper);
+  padding: 1.4rem 0.75rem 0.6rem;
+  border-radius: 0.4rem;
+  box-shadow: 0 0.5rem 1.1rem rgb(18 54 36 / 0.18);
+  rotate: -1deg;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 0.35rem;
+  width: 100%;
+  height: clamp(9rem, 22vh, 14rem);
+  margin: 0;
+  list-style: none;
+}
+.wr-months__col {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.25rem;
+  height: 100%;
+  font-size: clamp(0.65rem, 2.6vmin, 0.8rem);
+  font-weight: 700;
+}
+/* Only the track scales with the data; the labels around it keep their size. */
+.wr-months__track {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  padding-top: 1.25rem;
+}
+.wr-months__bar {
+  position: relative;
+  width: 100%;
+  border-radius: 0.4rem 0.4rem 0 0;
+  /* Quiet bars, so the strongest month (full accent) stands out. */
+  background: color-mix(in srgb, var(--wr-accent) 45%, var(--wr-bg));
+}
+.wr-months__count {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding-bottom: 0.2rem;
+}
+.wr-months__col[data-strongest] .wr-months__bar {
+  background: var(--wr-klee);
+}
+.wr-months__col[data-strongest] {
+  color: var(--wr-accent);
+}
+
+.wr-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wr-words__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.35rem 0.9rem;
+  border: 2px solid var(--wr-accent);
+  border-radius: 999px;
+  font-weight: 800;
+}
+.wr-words__chip:nth-child(3n + 1) {
+  rotate: -2deg;
+}
+.wr-words__chip:nth-child(3n + 2) {
+  rotate: 1.5deg;
+}
+.wr-words__chip[data-large] {
+  background: var(--wr-accent);
+  color: var(--wr-bg);
+  font-size: 1.4rem;
+}
+.wr-words__count {
+  font-weight: 600;
+}
+
+.wr-people {
+  display: grid;
+  gap: 0.6rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: person;
+}
+.wr-people__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--wr-track);
+  font-size: 1.3rem;
+  font-weight: 800;
+  counter-increment: person;
+}
+.wr-people__name::before {
+  content: counter(person) '. ';
+  color: var(--wr-accent);
+}
+.wr-people__count {
+  color: var(--wr-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Share and outro ────────────────────────────────────── */
+
+.wr-share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+}
+.wr-share__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.wr-share__canvas {
+  width: min(18rem, 70vw, 36dvh);
+  aspect-ratio: 1080 / 1350;
+  border-radius: 0.75rem;
+  background: var(--wr-ink);
+}
+/* Picks one share card when there are several. */
+.wr-switch {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 2px solid var(--wr-btn-bg);
+  border-radius: 999px;
+}
+.wr-switch__option {
+  padding: 0.4rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--wr-fg);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.wr-switch__option[aria-pressed='true'] {
+  background: var(--wr-btn-bg);
+  color: var(--wr-btn-fg);
+}
+.wr-switch__option:focus-visible {
+  outline: 3px solid var(--wr-accent);
+  outline-offset: 2px;
+}
+.wr-share__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.wr-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wr-link {
+  display: inline-block;
+  padding: 0.6rem 1rem;
+  border: 2px solid transparent;
+  border-radius: 0.5rem;
+  background: var(--wr-paper);
+  color: var(--wr-ink);
+  box-shadow: 0 0.35rem 0.8rem rgb(18 54 36 / 0.2);
+  font-weight: 800;
+  text-decoration: none;
+  rotate: -1.5deg;
+}
+.wr-links li:nth-child(even) .wr-link {
+  rotate: 2deg;
+}
+.wr-link:hover {
+  border-color: var(--wr-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wr-progress__fill {
+    transition: none;
+  }
+}
+
+/* Top list (LV topics): numbered like a chart; place one set largest. */
+.wr-ranking {
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  max-width: 34rem;
+}
+.wr-ranking__row {
+  display: grid;
+  grid-template-columns: 2.25rem 1fr;
+  align-items: baseline;
+  column-gap: 0.75rem;
+  padding: 0.65rem 0;
+  border-top: 2px solid color-mix(in srgb, var(--wr-fg) 20%, var(--wr-bg));
+}
+.wr-ranking__place {
+  grid-row: 1 / span 2;
+  color: var(--wr-fg);
+  font-size: 1.5rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.wr-ranking__name {
+  color: var(--wr-accent);
+  font-size: clamp(1.5rem, 6.5vmin, 2.25rem);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.wr-ranking__row:first-child .wr-ranking__name {
+  color: var(--wr-fg);
+  font-size: clamp(2rem, 9vmin, 3.25rem);
+}
+.wr-ranking__detail {
+  grid-column: 2;
+  margin-top: 0.2rem;
+  color: var(--wr-fg);
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+/* Perfect Match (slides/Match.tsx): LV photos from the Marktplatz. Names sit
+   on a dark gradient (#123624 at 90 %), sand text on it >= 11:1. */
+.wr-photo {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: #316049;
+}
+.wr-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.wr-photo::after {
+  content: '';
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(transparent, rgb(18 54 36 / 0.92));
+}
+.wr-photo__name {
+  position: absolute;
+  inset: auto 0.75rem 0.75rem;
+  z-index: 1;
+  color: #f5f1e9;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  hyphens: auto;
+}
+.wr-photo--card {
+  width: 100%;
+  height: 100%;
+  border-radius: 1.6rem;
+}
+.wr-photo--card .wr-photo__name {
+  inset: auto 1rem 2.9rem;
+  font-size: 1.5rem;
+}
+.wr-photo--face {
+  width: clamp(7.5rem, 32vw, 9.5rem);
+  aspect-ratio: 1;
+  border: 5px solid var(--wr-fg);
+  border-radius: 50%;
+}
+.wr-photo--face::after {
+  display: none;
+}
+.wr-photo--own {
+  rotate: -6deg;
+}
+.wr-photo--them {
+  rotate: 6deg;
+}
+
+.wr-heart {
+  display: grid;
+  place-items: center;
+  width: 3.75rem;
+  height: 3.75rem;
+  border-radius: 50%;
+  background: #008939;
+  color: #f5f1e9;
+  font-size: 1.6rem;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.35);
+}
+.wr-heart--beat {
+  animation: wr-beat 2.4s ease-in-out infinite;
+}
+@keyframes wr-beat {
+  0%,
+  30%,
+  100% {
+    scale: 1;
+  }
+  15% {
+    scale: 1.16;
+  }
+}
+
+.wr-swipe {
+  display: grid;
+  width: 100%;
+}
+.wr-swipe__deck,
+.wr-swipe__result {
+  grid-area: 1 / 1;
+}
+.wr-swipe[data-phase='deck'] .wr-swipe__result,
+.wr-swipe:not([data-phase='deck']) .wr-swipe__deck {
+  pointer-events: none;
+}
+.wr-swipe__question {
+  margin: 0;
+  font-size: clamp(1.75rem, 6vmin, 2.5rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+.wr-swipe__stack {
+  position: relative;
+  width: min(14.5rem, 60vw);
+  aspect-ratio: 3 / 4;
+  margin: 2.5rem auto 0;
+}
+.wr-swipe__card {
+  position: absolute;
+  inset: 0;
+  border-radius: 1.6rem;
+  box-shadow:
+    0 0 0 5px var(--wr-bg),
+    0 24px 50px rgb(0 0 0 / 0.4);
+}
+.wr-swipe__buttons {
+  position: absolute;
+  inset: auto 0 -1.75rem;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  gap: 3.5rem;
+}
+.wr-swipe__btn {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: #f5f1e9;
+  color: #123624;
+  font-size: 1.5rem;
+  font-weight: 800;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.35);
+  transition: scale 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.wr-swipe__btn--like {
+  background: #008939;
+  color: #f5f1e9;
+}
+.wr-swipe__btn[data-pressed='true'] {
+  scale: 0.85;
+}
+.wr-swipe__result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  text-align: center;
+}
+.wr-swipe__result .wr-lead {
+  max-width: 30ch;
+}
+.wr-swipe__pair {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+.wr-swipe__pair > span + span + span {
+  margin-left: -1rem;
+}
+.wr-swipe__heart {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  translate: -50% -50%;
+}
+
+.wr-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wr-pills li {
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  background: var(--wr-accent);
+  color: var(--wr-bg);
+  font-weight: 700;
+}
+
+.wr-postcards {
+  position: relative;
+  width: min(100%, 15rem);
+  height: 11.5rem;
+}
+.wr-photo--postcard {
+  position: absolute;
+  top: 0.5rem;
+  width: 48%;
+  aspect-ratio: 3 / 4;
+  border: 5px solid var(--wr-fg);
+  border-radius: 1.4rem;
+  box-shadow: 0 18px 36px rgb(0 0 0 / 0.35);
+}
+.wr-photo--postcard .wr-photo__name {
+  font-size: 0.9rem;
+}
+.wr-photo--left {
+  left: 0;
+  rotate: -6deg;
+}
+.wr-photo--right {
+  right: 0;
+  top: 1.5rem;
+  rotate: 6deg;
+}
+.wr-postcards .wr-heart {
+  position: absolute;
+  left: 50%;
+  top: 55%;
+  translate: -50% -50%;
+}
+
+.wr-credit {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wr-heart--beat {
+    animation: none;
+  }
+}
+
+/* Outro: other Landesverband stories as a row of photo tiles, scrolled
+   sideways (the story itself moves vertically, so the two never compete). */
+.wr-more {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: calc(100% + 3rem);
+  margin-inline: -1.5rem;
+}
+.wr-more__lvs {
+  display: flex;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.25rem 1.5rem 0.5rem;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 1.5rem;
+  scrollbar-width: none;
+}
+.wr-more__lvs li {
+  flex: none;
+  scroll-snap-align: start;
+}
+.wr-more__lv {
+  display: block;
+  border-radius: 1.1rem;
+  transition: translate 0.2s ease-out;
+}
+.wr-more__lv:hover {
+  translate: 0 -4px;
+}
+.wr-more__lv:focus-visible {
+  outline: 3px solid var(--wr-accent);
+  outline-offset: 3px;
+}
+.wr-photo--tile {
+  width: 6.25rem;
+  aspect-ratio: 3 / 4;
+  border-radius: 1.1rem;
+}
+.wr-photo--tile .wr-photo__name {
+  inset: auto 0.6rem 0.6rem;
+  font-size: 0.95rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wr-more__lv {
+    transition: none;
+  }
+}
+
+/* The outro carries the most: keep it on one phone screen. */
+.wr-section[data-role='finale'] .wr-section__inner {
+  gap: 0.9rem;
+}
+.wr-section[data-role='finale'] .wr-links .wr-link {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+}
+.wr-section[data-role='finale'] .wr-credit {
+  font-size: 0.75rem;
+}
+
+/* Short phones (iPhone SE and smaller, landscape): the same slides, tighter.
+   The closing slide drops the postcards; the reveal right before showed the
+   same pair. */
+@media (max-height: 760px) {
+  .wr-section[data-role='finale'] .wr-postcards {
+    display: none;
+  }
+  .wr-photo--face {
+    width: clamp(5.5rem, 17dvh, 9.5rem);
+  }
+  .wr-swipe__stack {
+    width: min(14.5rem, 60vw, 30dvh);
+    margin-top: 1.75rem;
+  }
+  .wr-section__inner {
+    gap: 0.9rem;
+  }
+  .wr-swipe__result,
+  .wr-quiz,
+  .wr-section[data-role='finale'] .wr-section__inner {
+    gap: 0.7rem;
+  }
+  .wr-choice {
+    min-height: 5rem;
+    padding-block: 0.6rem;
+  }
+  .wr-choice__letter {
+    width: 2.1rem;
+    height: 2.1rem;
+  }
+  .wr-ranking__row {
+    padding-block: 0.4rem;
+  }
+  .wr-share__canvas {
+    width: min(18rem, 70vw, 31dvh);
+  }
+  .wr-section[data-role='finale'] .wr-links {
+    gap: 0.4rem;
+  }
+}
+
+/* Phones held sideways: a story is built upright, so slides may scroll here,
+   but the chrome must not eat half of the 360 px. */
+@media (max-height: 500px) {
+  .wr-section[data-role] {
+    padding-top: 3.75rem;
+    padding-bottom: 4.5rem;
+  }
+}
+
+/* ── Collage ────────────────────────────────────────────────
+   Paper pieces (slides/collage.tsx). Every piece sits in the flow and sizes
+   itself to the viewport; tilt comes from --tilt or nth-child, never from
+   absolute positions, so nothing overlaps on a narrow phone. */
+
+.wr-tape {
+  position: absolute;
+  top: -0.6rem;
+  left: 50%;
+  width: 4.5rem;
+  height: 1.2rem;
+  translate: -50% 0;
+  rotate: -4deg;
+  background: rgb(216 240 230 / 0.85);
+  pointer-events: none;
+}
+
+.wr-hand {
+  align-self: flex-end;
+  max-width: 100%;
+  margin: -0.6rem 0.5rem -0.2rem 0;
+  color: var(--wr-accent);
+  font-family: var(--wr-hand-font);
+  font-size: clamp(1.7rem, 5.5vmin, 2.4rem);
+  font-weight: 700;
+  line-height: 1;
+  rotate: var(--tilt, -4deg);
+}
+
+/* Stickers: the first one large and green, the rest alternating paper and a
+   colour that stands off the surface. */
+.wr-stickers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 0.85rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.5rem 0 0;
+  list-style: none;
+}
+.wr-sticker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 7.5rem;
+  padding: 0.75rem 0.9rem 0.65rem;
+  border-radius: 0.4rem;
+  background: var(--wr-paper);
+  color: var(--wr-ink);
+  box-shadow: 0 0.4rem 0.9rem rgb(18 54 36 / 0.22);
+  rotate: 3deg;
+}
+.wr-sticker:nth-child(even) {
+  background: var(--wr-sticker-alt);
+  color: var(--wr-sticker-alt-fg);
+  rotate: -3deg;
+}
+.wr-sticker:nth-child(3n) {
+  rotate: 5deg;
+}
+.wr-sticker:first-child {
+  flex-basis: 100%;
+  max-width: 15rem;
+  background: var(--wr-klee);
+  color: var(--wr-paper);
+  rotate: -3deg;
+}
+.wr-sticker__value {
+  font-size: clamp(1.6rem, 6vmin, 2.2rem);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.wr-sticker:first-child .wr-sticker__value {
+  font-size: clamp(2.6rem, 11vmin, 3.6rem);
+}
+.wr-sticker__label {
+  margin-top: 0.2rem;
+  font-size: 1rem;
+  font-weight: 800;
+}
+.wr-sticker:first-child .wr-sticker__label {
+  font-size: 1.2rem;
+}
+
+/* Cards: the winner as a big card, the others as tabs peeking out above it. */
+.wr-cards {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  width: min(100%, 20rem);
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+.wr-card {
+  position: relative;
+  z-index: calc(var(--n) - var(--i));
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  width: calc(100% - var(--i) * 0.75rem);
+  min-width: 0;
+  margin-bottom: -0.5rem;
+  padding: 0.7rem 1rem 1.1rem;
+  border-radius: 0.9rem 0.9rem 0 0;
+  background: #d8f0e6;
+  color: var(--wr-ink);
+  box-shadow: 0 -0.2rem 0.6rem rgb(0 0 0 / 0.18);
+  rotate: calc(var(--i) * 1.5deg - 3deg);
+}
+.wr-card:first-child {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+  width: 100%;
+  min-height: clamp(8.5rem, 22vh, 14rem);
+  margin-bottom: 0;
+  padding: 1.1rem 1.25rem;
+  border-radius: 1rem;
+  background: var(--wr-sand);
+  box-shadow: 0 0.9rem 1.9rem rgb(0 0 0 / 0.3);
+  rotate: 3deg;
+}
+.wr-card__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.wr-card:not(:first-child) .wr-card__top {
+  display: contents;
+}
+.wr-card__icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  align-self: center;
+}
+.wr-card:first-child .wr-card__icon {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.wr-card__pill {
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--wr-klee);
+  color: var(--wr-paper);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+.wr-card__value {
+  font-size: 1.25rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.wr-card:first-child .wr-card__value {
+  margin-top: auto;
+  font-size: clamp(2.8rem, 12vmin, 3.75rem);
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.wr-card__label {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wr-card:first-child .wr-card__label {
+  font-size: 1.25rem;
+}
+
+/* Receipt: white, dashed rules, a torn zigzag edge. */
+.wr-receipt {
+  width: min(100%, 21rem);
+  rotate: 1.5deg;
+  filter: drop-shadow(0 0.7rem 1.2rem rgb(18 54 36 / 0.25));
+}
+.wr-receipt__paper {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 1.35rem 1.25rem 2rem;
+  background: var(--wr-paper);
+  color: var(--wr-ink);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 100%,
+    95% calc(100% - 0.6rem),
+    90% 100%,
+    85% calc(100% - 0.6rem),
+    80% 100%,
+    75% calc(100% - 0.6rem),
+    70% 100%,
+    65% calc(100% - 0.6rem),
+    60% 100%,
+    55% calc(100% - 0.6rem),
+    50% 100%,
+    45% calc(100% - 0.6rem),
+    40% 100%,
+    35% calc(100% - 0.6rem),
+    30% 100%,
+    25% calc(100% - 0.6rem),
+    20% 100%,
+    15% calc(100% - 0.6rem),
+    10% 100%,
+    5% calc(100% - 0.6rem),
+    0 100%
+  );
+}
+.wr-receipt__title {
+  margin: 0;
+  padding-bottom: 0.7rem;
+  border-bottom: 2px dashed #285040;
+  font-weight: 800;
+  text-align: center;
+}
+.wr-receipt__rows {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+.wr-receipt__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  font-weight: 700;
+}
+.wr-receipt__row dd {
+  margin: 0;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.wr-receipt__row--total {
+  font-size: clamp(1.15rem, 4vmin, 1.4rem);
+  font-weight: 900;
+}
+.wr-receipt__row--total dd {
+  font-weight: 900;
+}
+.wr-receipt__row:not(.wr-receipt__row--total) + .wr-receipt__row--total {
+  padding-top: 0.6rem;
+  border-top: 2px dashed #285040;
+}
+.wr-receipt__small {
+  padding-top: 0.7rem;
+  border-top: 2px dashed #285040;
+  font-weight: 700;
+}
+.wr-receipt__small p {
+  margin: 0;
+}
+
+/* Collector's card for "Dein Typ". */
+.wr-typecard {
+  align-self: center;
+  width: min(100%, 16rem);
+  border-radius: 1.4rem;
+  overflow: hidden;
+  background: #b1e0c9;
+  color: var(--wr-ink);
+  box-shadow: 0 1.1rem 2.5rem rgb(0 0 0 / 0.35);
+  rotate: -3deg;
+}
+.wr-typecard__dots {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #d8f0e6;
+}
+.wr-dot--klee {
+  fill: var(--wr-klee);
+}
+.wr-dot--deep {
+  fill: #316049;
+}
+.wr-dot--ink {
+  fill: var(--wr-ink);
+}
+.wr-dot--sand {
+  fill: var(--wr-sand);
+}
+.wr-typecard__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem 1.1rem;
+}
+.wr-typecard__title {
+  margin: 0;
+  font-size: clamp(1.6rem, 6vmin, 2rem);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  hyphens: auto;
+}
+.wr-typecard__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 0.9rem;
+  margin: 0;
+}
+.wr-typecard__stats div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.wr-typecard__stats dd {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 900;
+}
+.wr-typecard__stats dt,
+.wr-typecard__brand {
+  margin: 0;
+  color: #1f3f33;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+/* A calendar sheet next to its stickers. */
+.wr-pinboard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.25rem;
+  width: 100%;
+}
+.wr-pinboard .wr-stickers {
+  flex: 1 1 9rem;
+  flex-direction: column;
+  align-items: flex-start;
+  width: auto;
+}
+.wr-pinboard .wr-sticker:first-child {
+  flex-basis: auto;
+  background: var(--wr-sticker-alt);
+  color: var(--wr-sticker-alt-fg);
+}
+.wr-pinboard .wr-sticker:nth-child(2) {
+  background: var(--wr-klee);
+  color: var(--wr-paper);
+}
+.wr-pinboard .wr-sticker:first-child .wr-sticker__value {
+  font-size: clamp(1.6rem, 6vmin, 2.2rem);
+}
+.wr-calendar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 12rem);
+  padding-top: 0.8rem;
+  rotate: -3deg;
+}
+.wr-calendar__rings {
+  position: absolute;
+  top: 0;
+  left: 1rem;
+  right: 1rem;
+  height: 1.5rem;
+  background: radial-gradient(circle, var(--wr-ink) 0.35rem, transparent 0.4rem) 0 0 / 1.6rem 1.5rem
+    repeat-x;
+  z-index: 1;
+}
+.wr-calendar__head {
+  padding: 1rem 1rem 0.6rem;
+  border-radius: 0.6rem 0.6rem 0 0;
+  background: var(--wr-klee);
+  color: var(--wr-paper);
+  font-weight: 800;
+}
+.wr-calendar__value {
+  padding: 0.3rem 1rem 0.7rem;
+  border-radius: 0 0 0.6rem 0.6rem;
+  background: var(--wr-paper);
+  color: var(--wr-ink);
+  box-shadow: 0 0.6rem 1.4rem rgb(18 54 36 / 0.2);
+  font-size: clamp(3.5rem, 15vmin, 5rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Round rubber stamp. */
+.wr-stamp {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: clamp(11rem, 50vmin, 14rem);
+  aspect-ratio: 1;
+  margin: 0;
+  border: 0.55rem solid var(--wr-klee);
+  border-radius: 50%;
+  color: var(--wr-klee);
+  font-weight: 800;
+  text-align: center;
+  rotate: -12deg;
+}
+[data-wrapped] :is([data-surface='ink'], [data-surface='deep']) .wr-stamp {
+  border-color: var(--wr-accent);
+  color: var(--wr-accent);
+}
+.wr-stamp__value {
+  font-size: clamp(2.2rem, 10vmin, 3rem);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+/* The 24-hour dial. */
+.wr-clock {
+  align-self: center;
+  width: min(15rem, 64vw);
+  height: auto;
+  rotate: -4deg;
+}
+.wr-clock__face {
+  fill: var(--wr-sand);
+}
+.wr-clock__spoke {
+  stroke: #316049;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+.wr-clock__spoke--marked {
+  stroke: var(--wr-klee);
+  stroke-width: 8;
+}
+.wr-clock__hour {
+  fill: var(--wr-ink);
+  font-size: 14px;
+  font-weight: 800;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* Short phones: the collage pieces shrink so a slide still fits without
+   scrolling. Last in the file, so it wins over the collage rules above. */
+@media (max-height: 760px) {
+  .wr-section {
+    padding-top: 3.75rem;
+    padding-bottom: 5.25rem;
+  }
+  .wr-display {
+    font-size: clamp(1.75rem, 6.5vmin, 3rem);
+  }
+  .wr-stickers {
+    gap: 0.6rem;
+    padding-top: 0.25rem;
+  }
+  .wr-sticker {
+    min-width: 0;
+    padding: 0.5rem 0.7rem 0.45rem;
+  }
+  .wr-sticker:first-child {
+    flex-basis: auto;
+  }
+  .wr-sticker__value,
+  .wr-sticker:first-child .wr-sticker__value {
+    font-size: 1.5rem;
+  }
+  .wr-sticker:first-child .wr-sticker__value {
+    font-size: 2rem;
+  }
+  .wr-sticker__label,
+  .wr-sticker:first-child .wr-sticker__label {
+    font-size: 0.9rem;
+  }
+  .wr-card {
+    padding-block: 0.45rem 0.9rem;
+  }
+  .wr-card:first-child {
+    min-height: 6rem;
+    padding-block: 0.8rem;
+  }
+  .wr-card:first-child .wr-card__icon {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+  .wr-card:first-child .wr-card__value {
+    font-size: 2.4rem;
+  }
+  .wr-typecard {
+    width: min(100%, 12.5rem);
+  }
+  .wr-typecard__body {
+    gap: 0.4rem;
+    padding: 0.7rem 0.9rem 0.8rem;
+  }
+  .wr-typecard__stats dd {
+    font-size: 1.1rem;
+  }
+  .wr-months {
+    height: 8.5rem;
+  }
+  .wr-calendar__value {
+    font-size: 3rem;
+  }
+  .wr-clock {
+    width: min(12rem, 55vw);
+  }
+  .wr-lead {
+    font-size: 1rem;
+  }
+  .wr-note {
+    font-size: 0.8rem;
+  }
+  .wr-bignumber__value {
+    font-size: 3.25rem;
+  }
+  .wr-typecard__dots {
+    height: 3.5rem;
+  }
+  .wr-card {
+    padding-block: 0.35rem 0.8rem;
+  }
+  .wr-months {
+    height: 7.5rem;
+  }
+  .wr-section__inner {
+    gap: 0.65rem;
+  }
+}

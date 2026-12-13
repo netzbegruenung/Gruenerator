@@ -10,13 +10,17 @@ import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
 import { canvasAccessible, loadCanvasAsContext } from '../../../services/canvas/canvasContext.js';
-import { CanvasDocumentNewerReadError } from '../../../services/canvas/canvasWriteErrors.js';
+import {
+  CanvasDocumentNewerReadError,
+  CanvasLiveStateUnavailableError,
+} from '../../../services/canvas/canvasWriteErrors.js';
 import { planAndApplyCanvasDeckEdit } from '../../../services/presentations/canvasDeckEdit.js';
 import {
   formatPresentationAsContext,
   loadPresentationState,
 } from '../../../services/presentations/PresentationGenerationService.js';
 import { toUserFacingMessage } from '../../../utils/errors/index.js';
+import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 import { planAndApplyPresentationEdit } from '../services/presentationEditCore.js';
 
@@ -55,8 +59,12 @@ NUTZE bei Fragen zur Präsentation ("was steht auf Folie 3", "wie viele Folien")
         try {
           canvasText = await loadCanvasAsContext(id, userId);
         } catch (error) {
-          // A canvas newer than the server: say so rather than "not found" or half the slides.
-          if (error instanceof CanvasDocumentNewerReadError)
+          // A canvas newer than the server, or a live state the collab service cannot hand over:
+          // say so rather than "not found", half the slides or an outdated copy.
+          if (
+            error instanceof CanvasDocumentNewerReadError ||
+            error instanceof CanvasLiveStateUnavailableError
+          )
             return { error: toUserFacingMessage(error) };
           throw error;
         }
@@ -156,11 +164,9 @@ NUTZE bei JEDER Änderung an einer vorhandenen Präsentation. "anweisung" ist de
           { key: 'Präsentation', value: canvasOutcome.title },
           { key: 'Änderung', value: canvasOutcome.summary },
         ]);
-        return {
-          ok: true,
-          needsConfirmation: true,
-          note: 'Eine Bestätigungskarte zum Löschen der Folien wurde angezeigt; die Person entscheidet dort. Noch nichts geändert.',
-        };
+        return awaitingConfirmation(
+          'Eine Bestätigungskarte zum Löschen der Folien wurde angezeigt.'
+        );
       }
       if (outcome.status === 'needs_confirmation') {
         return confirmGate({

@@ -22,6 +22,8 @@ import { CURRENT_INSTANCE } from '../../config/instance';
 import type { IconType } from '../../config/icons';
 import type { ToolSearchId } from '../../config/toolRegistry';
 
+import { PiGlobe } from '@/config/shellIcons.generated';
+
 export interface ToolCatalogEntry {
   id: string;
   title: string;
@@ -59,6 +61,14 @@ export const CATALOG: ToolCatalogEntry[] = [
     keywords: ['video editor', 'video', 'editor', 'schneiden', 'timeline', 'reel', 'musik', 'clip'],
   },
   {
+    id: 'tool-ki-schnitt',
+    title: 'KI-Schnitt',
+    subtitle: 'Aus Rohvideos einen fertigen Clip schneiden lassen',
+    path: '/studio/ki-schnitt',
+    icon: nav('kiSchnitt'),
+    keywords: ['ki-schnitt', 'ki schnitt', 'schnitt', 'schneiden', 'rohvideo', 'reel', 'video'],
+  },
+  {
     id: 'tool-parteitage',
     title: 'Parteitage',
     subtitle: 'Reden vom Parteitag untertiteln und schneiden',
@@ -77,9 +87,9 @@ export const CATALOG: ToolCatalogEntry[] = [
   {
     id: 'tool-imagine',
     title: 'KI-Bild erstellen',
-    subtitle: 'Bilder mit KI erstellen & bearbeiten',
-    path: '/studio',
-    icon: nav('imagine'),
+    subtitle: 'Bilder mit KI im Chat erstellen & bearbeiten',
+    path: '/chat',
+    icon: nav('messenger'),
     keywords: ['imagine', 'ki-bild', 'bild', 'image', 'foto', 'generieren', 'flux', 'ai', 'editor'],
   },
   {
@@ -99,42 +109,10 @@ export const CATALOG: ToolCatalogEntry[] = [
     keywords: ['sticker', 'aufkleber', 'hintergrund', 'profilbild', 'wahlkampf'],
   },
   {
-    id: 'tool-bild-erweitern',
-    title: 'Bild erweitern',
-    subtitle: 'KI ergänzt dein Bild auf ein neues Format',
-    path: '/studio/erweitern',
-    icon: nav('bild-erweitern'),
-    keywords: [
-      'erweitern',
-      'bild erweitern',
-      'outpaint',
-      'format',
-      'seitenverhaeltnis',
-      'ergaenzen',
-      'bild',
-    ],
-  },
-  {
-    id: 'tool-freisteller',
-    title: 'Hintergrund entfernen',
-    subtitle: 'Person oder Motiv in Sekunden freistellen',
-    path: '/studio/freistellen',
-    icon: nav('freisteller'),
-    keywords: [
-      'freistellen',
-      'freisteller',
-      'hintergrund',
-      'entfernen',
-      'transparent',
-      'ausschneiden',
-      'bild',
-    ],
-  },
-  {
     id: 'tool-mediathek',
     title: 'Mediathek',
     subtitle: 'Alle deine Bilder, Sharepics, KI-Bilder, Videos und Audios',
-    path: '/studio/mediathek',
+    path: '/studio',
     icon: nav('mediathek'),
     keywords: [
       'mediathek',
@@ -260,7 +238,7 @@ export const CATALOG: ToolCatalogEntry[] = [
     id: 'tool-notebooks',
     title: 'Notebooks',
     subtitle: 'Wissensmanagement & Recherche',
-    path: '/notebooks',
+    path: '/marktplatz?art=notebooks',
     icon: nav('notebooks'),
     keywords: ['notebooks', 'notebook', 'wissen', 'recherche', 'dokumente'],
   },
@@ -313,6 +291,14 @@ export const CATALOG: ToolCatalogEntry[] = [
       'organisation',
       'zusammenarbeit',
     ],
+  },
+  {
+    id: 'tool-sites',
+    title: 'Sites',
+    subtitle: 'Eigene Website für Kandidat*innen erstellen',
+    path: '/sites',
+    icon: PiGlobe,
+    keywords: ['sites', 'website', 'webseite', 'homepage', 'kandidatur', 'kandidat', 'seite'],
   },
 ] satisfies RegisteredEntry[];
 

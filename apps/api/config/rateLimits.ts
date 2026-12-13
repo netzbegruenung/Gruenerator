@@ -11,6 +11,7 @@
  * - browser_agent: `website_erkunden` runs (a real browser, ~1 min each)
  * - bundestag_qa: `/api/bundestag/answer` (liest bis zu 12 Dokumente, viele Modellaufrufe)
  * - bundestag_plan: `/api/bundestag/plan` (ein Modellaufruf plus bis zu ~40 DIP-Anfragen)
+ * - sharepic_mail: `/api/sharepic-mail` (ein Chromium-Renderauftrag plus eine Mail)
  *
  * User Tiers:
  * - anonymous: Unauthenticated users (session/IP-based)
@@ -49,6 +50,7 @@ export interface RateLimitConfig {
     browser_agent: ResourceConfig;
     bundestag_qa: ResourceConfig;
     bundestag_plan: ResourceConfig;
+    sharepic_mail: ResourceConfig;
   };
   anonymousIdentifierStrategy: ('sessionID' | 'ip')[];
   enableAnalytics: boolean;
@@ -121,6 +123,15 @@ const rateLimitConfig: RateLimitConfig = {
       anonymous: { limit: 0, window: 'daily' },
       authenticated: { limit: 120, window: 'daily' },
       premium: { limit: 300, window: 'daily' },
+    },
+
+    // „Per Mail senden“: jeder Versand belegt den einen Chromium des
+    // Render-Dienstes (eine Warteschlange für alle) und schickt eine Mail mit
+    // bis zu 15 MB Anhang über unser SMTP-Konto — 10 pro Stunde und Person.
+    sharepic_mail: {
+      anonymous: { limit: 0, window: 'hourly' },
+      authenticated: { limit: 10, window: 'hourly' },
+      premium: { limit: 10, window: 'hourly' },
     },
   },
 

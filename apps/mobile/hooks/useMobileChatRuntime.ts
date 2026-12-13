@@ -2,7 +2,6 @@ import { useLocalRuntime, type LocalRuntimeOptions } from '@assistant-ui/react-n
 import {
   createGrueneratorModelAdapter,
   useAgentStore,
-  toNotebookAnswerMode,
   type GrueneratorAdapterConfig,
   type StreamMetadata,
 } from '@gruenerator/chat';
@@ -32,7 +31,7 @@ interface MobileChatRuntimeOptions {
 function readAdapterConfig(): GrueneratorAdapterConfig {
   const agent = useAgentStore.getState();
   const notebookFilter = useNotebookFilterStore.getState();
-  const { notebookDepth, notebookAnswerMode } = usePreferencesStore.getState();
+  const { notebookDepth } = usePreferencesStore.getState();
   const { selectedNotebookId } = agent;
   // Notebook filter selection (facets, sources) — only honoured while it belongs
   // to the notebook being asked, so it can't leak between notebooks. The depth is
@@ -57,7 +56,6 @@ function readAdapterConfig(): GrueneratorAdapterConfig {
       : undefined,
     notebookFilters: notebookScope?.keywordFilters,
     notebookMode: notebookDepth,
-    notebookAnswerMode: toNotebookAnswerMode(notebookAnswerMode),
     threadMode: agent.threadMode,
     searchMode: agent.searchMode,
     customSystemPrompt: agent.customSystemPrompt,

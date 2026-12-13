@@ -10,6 +10,7 @@
         "src/index.tsx",
         "src/config/routes.ts",
         "src/services/*.worker.ts",
+        "src/mcp-widget/sharepicWidget.ts",
         "vite.config.ts",
         "vitest.config.ts",
         "vitest.setup.ts",
@@ -65,7 +66,13 @@
       "project": ["src/**/*.{ts,tsx}"]
     },
     "packages/sites-design": {
-      "entry": ["src/index.ts"],
+      "entry": [
+        "src/index.ts",
+        "src/server.ts",
+        "src/client/siteConsent.ts",
+        "scripts/*.tsx",
+        "src/**/*.vitest.{ts,tsx}"
+      ],
       "project": ["src/**/*.{ts,tsx}"]
     },
     "packages/eslint-config": {

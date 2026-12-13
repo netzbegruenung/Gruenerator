@@ -34,6 +34,7 @@ import type { ChatGraphState } from '../../../../agents/langgraph/ChatGraph/type
 import type { McpCatalog } from '../../agents/mcpCatalog.js';
 import type { SSEWriter } from '../sseHelpers.js';
 import type { ThreadToolHistory } from '../threadPersistenceService.js';
+import type { UsedRecipeRef } from '../threadToolProjections.js';
 import type { ToolSet } from 'ai';
 
 const getThreadLastMcpServer = vi.fn<(threadId: string) => Promise<string | null>>();
@@ -106,6 +107,7 @@ function assemble(
     sse?: SSEWriter;
     resumedSteps?: PersistedStep[];
     lastTurnToolSteps?: PersistedStep[];
+    lastTurnRecipes?: UsedRecipeRef[];
   } = {}
 ) {
   return assembleToolCatalog(
@@ -115,13 +117,18 @@ function assemble(
       sse: opts.sse ?? fakeSse().sse,
       threadId: opts.threadId ?? null,
       ...(opts.resumedSteps && { resumedSteps: opts.resumedSteps }),
-      ...(opts.lastTurnToolSteps && { toolHistory: historyWithLastTurn(opts.lastTurnToolSteps) }),
+      ...((opts.lastTurnToolSteps || opts.lastTurnRecipes) && {
+        toolHistory: historyWithLastTurn(opts.lastTurnToolSteps ?? [], opts.lastTurnRecipes ?? []),
+      }),
     },
     d
   );
 }
 
-function historyWithLastTurn(steps: PersistedStep[]): ThreadToolHistory {
+function historyWithLastTurn(
+  steps: PersistedStep[],
+  recipes: UsedRecipeRef[] = []
+): ThreadToolHistory {
   return {
     artifacts: () => [],
     toolSteps: () => steps,
@@ -129,6 +136,7 @@ function historyWithLastTurn(steps: PersistedStep[]): ThreadToolHistory {
     lastTurnArtifacts: () => [],
     lastTurnIntent: () => null,
     lastTurnOffer: () => null,
+    lastTurnRecipes: () => recipes,
     sources: () => [],
     lastGeneratedImageUrl: () => null,
   };
@@ -550,6 +558,31 @@ describe('assembleToolCatalog — Rezept-Werkzeug', () => {
     expect(assembled.recipeRegistry.size).toBe(1);
     expect(assembled.recipeRegistry.has(LIB_ID)).toBe(true);
     expect(assembled.recipeRegistry.render()).toContain('Fremdrumpf');
+  });
+
+  // #5804: ohne `antragsgruen_seite_anlegen` lud das Modell `antragsgruen-seite`
+  // und meldete die Seite als angelegt.
+  it('lässt ein Methoden-Rezept weg, dessen Werkzeuge alle fehlen', async () => {
+    const seite = {
+      ...catalog[0]!,
+      key: 'antragsgruen-seite',
+      mention: 'antragsgruen-seite',
+      recommendedTools: ['antragsgruen_seite_anlegen'],
+    };
+    const assembled = await assemble(
+      fakeState(),
+      withRecipes({ buildRecipeCatalog: async () => [...catalog, seite] })
+    );
+    expect(assembled.recipeCatalog.map((e) => e.key)).toEqual(['presse']);
+  });
+
+  it('behält eine Textsorte, auch wenn ihre empfohlenen Werkzeuge fehlen', async () => {
+    const presse = { ...catalog[0]!, recommendedTools: ['nicht_montiert'] };
+    const assembled = await assemble(
+      fakeState(),
+      withRecipes({ buildRecipeCatalog: async () => [presse] })
+    );
+    expect(assembled.recipeCatalog).toEqual([{ ...presse, recommendedTools: [] }]);
   });
 
   it('montiert es NICHT, wenn der Katalog leer ist', async () => {
@@ -1017,6 +1050,7 @@ describe('priorToolNames', () => {
     lastTurnArtifacts: () => [],
     lastTurnIntent: () => null,
     lastTurnOffer: () => null,
+    lastTurnRecipes: () => [],
     sources: () => [],
     lastGeneratedImageUrl: () => null,
   });
@@ -1185,45 +1219,101 @@ describe('buildToolReplay — was wiederkommt und was nicht', () => {
   });
 });
 
-describe('assembleToolCatalog — toolAllowlist', () => {
-  it('reicht die Liste an den Katalog durch und montiert nichts daneben', async () => {
-    const buildChatToolCatalog = vi.fn(
-      (_params: Parameters<CatalogDeps['buildChatToolCatalog']>[0]) => ({
-        tools: { notebook_quellen: { execute: async () => ({}) } },
-        toolNames: ['notebook_quellen'],
-      })
-    );
-    const buildRecipeCatalog = vi.fn(async () => [
-      {
-        key: 'presse',
-        mention: 'presse',
-        title: 'PM',
-        description: 'PM',
-        source: 'system' as const,
-        origin: 'system' as const,
-        id: null,
-        ownerName: null,
+// Review #5889: der Prompt nennt das eigene Notebook des Agenten — dann darf
+// `notebook_quellen` nicht hinter dem „meine Inhalte"-Lader warten.
+describe('assembleToolCatalog — Notebook des Agenten bleibt sichtbar', () => {
+  const visibleFor = async (defaultNotebookIds: string[]) => {
+    const buildChatToolCatalog = vi.fn(() => ({
+      tools: {
+        notebook_quellen: { execute: async () => ({}) },
+        find_content: { execute: async () => ({}) },
       },
-    ]);
+      toolNames: ['notebook_quellen', 'find_content'],
+    }));
     const assembled = await assembleToolCatalog(
       {
-        state: fakeState(),
+        state: fakeState({
+          agentConfig: { identifier: 'eigener-agent', userId: 'u1', defaultNotebookIds },
+          lastUserTextNoMentions: 'Warum sind die Grünen für Rot-Rot-Grün in Berlin?',
+        }),
         sourceRegistry: createSourceRegistry(),
         sse: fakeSse().sse,
         threadId: 't1',
-        toolAllowlist: ['notebook_quellen'],
       },
       deps({
         buildChatToolCatalog:
           buildChatToolCatalog as unknown as CatalogDeps['buildChatToolCatalog'],
-        buildRecipeCatalog,
       })
     );
-    expect(buildChatToolCatalog.mock.calls[0]![0]).toMatchObject({
-      toolAllowlist: ['notebook_quellen'],
-    });
-    expect(Object.keys(assembled.tools)).toEqual(['notebook_quellen']);
-    expect(buildRecipeCatalog).not.toHaveBeenCalled();
+    return assembled.toolScope.activeTools([]) ?? Object.keys(assembled.tools);
+  };
+
+  it('auch wenn der Agent nur an eigene Notebooks gebunden ist', async () => {
+    expect(await visibleFor(['6f1c2e9a-0000-4000-8000-000000000001'])).toContain(
+      'notebook_quellen'
+    );
+  });
+
+  it('versteckt es ohne gebundenes Notebook hinter dem Lader', async () => {
+    expect(await visibleFor([])).not.toContain('notebook_quellen');
+  });
+});
+
+// Im Projekt-Chat nennt der Prompt die Docs des Projekts und `read_artifact`;
+// „Fasse das Protokoll zusammen" trifft den Hinweis von „meine Inhalte" nicht.
+describe('assembleToolCatalog — Projekt-Werkzeuge bleiben im Projekt-Chat sichtbar', () => {
+  const visibleFor = async (
+    project: { id: string; documentIds: string[] } | null,
+    projectTaskBoard: ChatGraphState['projectTaskBoard'] = null
+  ) => {
+    const buildChatToolCatalog = vi.fn(() => ({
+      tools: {
+        read_artifact: { execute: async () => ({}) },
+        groups: { execute: async () => ({}) },
+        boards_tasks: { execute: async () => ({}) },
+        media: { execute: async () => ({}) },
+      },
+      toolNames: ['read_artifact', 'groups', 'boards_tasks', 'media'],
+    }));
+    const assembled = await assembleToolCatalog(
+      {
+        state: fakeState({
+          agentConfig: { identifier: 'universal', userId: 'u1' },
+          lastUserTextNoMentions: 'Fasse das Protokoll zusammen',
+          project,
+          projectTaskBoard,
+        }),
+        sourceRegistry: createSourceRegistry(),
+        sse: fakeSse().sse,
+        threadId: 't1',
+      },
+      deps({
+        buildChatToolCatalog:
+          buildChatToolCatalog as unknown as CatalogDeps['buildChatToolCatalog'],
+      })
+    );
+    return assembled.toolScope.activeTools([]) ?? Object.keys(assembled.tools);
+  };
+
+  it('hält read_artifact und groups sichtbar, aber nicht die ganze Gruppe', async () => {
+    const visible = await visibleFor({ id: 'g1', documentIds: ['d1'] });
+    expect(visible).toEqual(expect.arrayContaining(['read_artifact', 'groups']));
+    expect(visible).not.toContain('media');
+    expect(visible).not.toContain('boards_tasks');
+  });
+
+  it('hält boards_tasks sichtbar, wenn das Projekt ein Aufgaben-Board führt', async () => {
+    const visible = await visibleFor(
+      { id: 'g1', documentIds: [] },
+      { board: { id: 'b1', title: 'Wahlkampf' }, tasks: [], openCount: 0 }
+    );
+    expect(visible).toContain('boards_tasks');
+  });
+
+  it('außerhalb von Projekten bleiben sie hinter dem Lader', async () => {
+    const visible = await visibleFor(null);
+    expect(visible).not.toContain('read_artifact');
+    expect(visible).not.toContain('groups');
   });
 });
 
@@ -1264,5 +1354,99 @@ describe('priorLookups (#3931)', () => {
       { toolName: 'web_search', query: 'Solar', resultCount: null, failed: true },
       { toolName: 'scrape_url', query: 'https://example.org', resultCount: 2, failed: false },
     ]);
+  });
+});
+
+describe('assembleToolCatalog — Projekt-Rezept des vorigen Turns', () => {
+  const PROJECT_RECIPE = '11111111-1111-4111-8111-111111111111';
+  const resolveRecipe = vi.fn(async ({ recipeId }: { recipeId?: string | null }) =>
+    recipeId === PROJECT_RECIPE
+      ? {
+          id: PROJECT_RECIPE,
+          mention: 'insta-post-ov',
+          title: 'Instagram-Post Ortsverband',
+          body: 'Genau drei Hashtags.',
+          source: 'user' as const,
+        }
+      : null
+  );
+  const withRecipe = () => deps({ resolveRecipe } as unknown as Partial<CatalogDeps>);
+  const last = [{ mention: 'insta-post-ov', id: PROJECT_RECIPE }];
+
+  beforeEach(() => {
+    resolveRecipe.mockClear();
+  });
+
+  it('lädt es im Folgeauftrag vorab, als weichendes Rezept', async () => {
+    const assembled = await assemble(
+      fakeState({
+        projectRecipeIds: [PROJECT_RECIPE],
+        lastUserTextNoMentions: 'Noch einer zur Pflanzaktion im März bitte.',
+      }),
+      withRecipe(),
+      { lastTurnRecipes: last }
+    );
+    expect(assembled.recipeRegistry.mentions).toEqual(['insta-post-ov']);
+    expect(assembled.recipeRegistry.pinnedTitle).toBeNull();
+  });
+
+  it('trägt auch ein Systemrezept des Projekts über die Mention weiter', async () => {
+    const bySystem = vi.fn(async ({ mention }: { mention?: string | null }) =>
+      mention === 'wahlpruefstein-berlin'
+        ? {
+            id: null,
+            mention: 'wahlpruefstein-berlin',
+            title: 'Wahlprüfsteine Berlin',
+            body: 'Frage für Frage.',
+            source: 'system' as const,
+          }
+        : null
+    );
+    const assembled = await assemble(
+      fakeState({
+        projectRecipeIds: ['wahlpruefstein-berlin'],
+        lastUserTextNoMentions: 'Jetzt bitte den nächsten Katalog.',
+      }),
+      deps({ resolveRecipe: bySystem } as unknown as Partial<CatalogDeps>),
+      { lastTurnRecipes: [{ mention: 'wahlpruefstein-berlin', id: null }] }
+    );
+    expect(bySystem).toHaveBeenCalledWith(
+      expect.objectContaining({ mention: 'wahlpruefstein-berlin', recipeId: null })
+    );
+    expect(assembled.recipeRegistry.mentions).toEqual(['wahlpruefstein-berlin']);
+  });
+
+  it('lässt ein Rezept liegen, das nicht (mehr) im Projekt ist', async () => {
+    const assembled = await assemble(
+      fakeState({ projectRecipeIds: [], lastUserTextNoMentions: 'Noch einer bitte.' }),
+      withRecipe(),
+      { lastTurnRecipes: last }
+    );
+    expect(resolveRecipe).not.toHaveBeenCalled();
+    expect(assembled.recipeRegistry.size).toBe(0);
+  });
+
+  it('lädt nichts auf eine Plauder- oder Produktfrage', async () => {
+    const assembled = await assemble(
+      fakeState({ projectRecipeIds: [PROJECT_RECIPE], lastUserTextNoMentions: 'was kannst du?' }),
+      withRecipe(),
+      { lastTurnRecipes: last }
+    );
+    expect(assembled.recipeRegistry.size).toBe(0);
+  });
+
+  it('weicht einer ausdrücklichen Wahl der Person', async () => {
+    await assemble(
+      fakeState({
+        projectRecipeIds: [PROJECT_RECIPE],
+        activeSkillMention: 'presse',
+        lastUserTextNoMentions: 'Schreib eine PM',
+      }),
+      withRecipe(),
+      { lastTurnRecipes: last }
+    );
+    expect(resolveRecipe).not.toHaveBeenCalledWith(
+      expect.objectContaining({ recipeId: PROJECT_RECIPE })
+    );
   });
 });

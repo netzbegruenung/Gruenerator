@@ -28,7 +28,7 @@ import { ChatStatusLine } from '../ChatStatusLine';
 import { CitationDetailSheet } from '../CitationDetailSheet';
 import { CitationsFooter } from '../CitationsFooter';
 import { ComputeCard } from '../ComputeCard';
-import { ConfirmActionCard } from '../ConfirmActionCard';
+import { ConfirmActionList } from '../ConfirmActionCard';
 import { DocumentCreatedCard } from '../DocumentCreatedCard';
 import { GeneratedImageDisplay } from '../GeneratedImageDisplay';
 import { ImageGenerationFrame } from '../ImageGenerationFrame';
@@ -36,12 +36,11 @@ import { generationFrameFor } from '../imageGenerationView';
 import { MemoryIndicator } from '../MemoryIndicator';
 import { ResearchLogCard } from '../ResearchLogCard';
 import { SearchImagesSection } from '../SearchImagesSection';
+import { SharepicBloom } from '../SharepicBloom';
 import { SharepicVariantCard } from '../SharepicVariantCard';
 import { SocialPostCard } from '../SocialPostCard';
 
 import { AgentBadge } from './AgentBadge';
-import { AnswerModeChip } from './AnswerModeChip';
-import { buildAnswerModeChipView } from './answerModeChipView';
 import { AssistantActionBar } from './AssistantActionBar';
 import { AssistantTextPart } from './AssistantTextPart';
 import { BranchPicker } from './BranchPicker';
@@ -76,7 +75,7 @@ export const AssistantMessage = memo(function AssistantMessage() {
     {}) as ChatMessageMetadata;
   const citations = metadata.citations;
   const generatedImage = metadata.generatedImage;
-  const confirmAction = metadata.confirmAction;
+  const confirmActions = metadata.confirmActions;
   const createdDocument = metadata.createdDocument;
   const computeData = metadata.computeData;
   const socialPostData = metadata.socialPostData;
@@ -86,7 +85,6 @@ export const AssistantMessage = memo(function AssistantMessage() {
   const searchImages = metadata.searchImages;
   const vorlagenSuggestions = metadata.vorlagenSuggestions;
   const interrupted = metadata.interrupted;
-  const answerModeChip = buildAnswerModeChipView(metadata);
 
   // Which Grünerator wrote this. The user agents (own and shared, a colleague's
   // by row uuid) and the custom prompts are plain reads of the module-level
@@ -182,7 +180,6 @@ export const AssistantMessage = memo(function AssistantMessage() {
           {shouldShowAgentBadge(agent, getDefaultAgent()) && (
             <AgentBadge agent={agent} theme={theme} />
           )}
-          {answerModeChip && <AnswerModeChip view={answerModeChip} theme={theme} />}
           <ChatStatusLine
             isStreaming={isStreaming}
             hasOwnDetail={hasOwnDetail}
@@ -237,7 +234,7 @@ export const AssistantMessage = memo(function AssistantMessage() {
             column, and a generated image already IS the picture — the card
             would put a second one under it. */}
           {sharepicData && !generatedImage && !socialPostData && (
-            <SharepicVariantCard data={sharepicData} theme={theme} />
+            <SharepicVariantCard data={sharepicData} theme={theme} bloomAnchor={message.id} />
           )}
           {/* Placeholder frame while the KI image is still being generated, in the
             slot the picture itself will occupy — web puts both above the answer,
@@ -248,14 +245,12 @@ export const AssistantMessage = memo(function AssistantMessage() {
             card arrives and shows the drawing itself; see `generationFrameFor`. */}
           {generationFrame === 'image' && <ImageGenerationFrame theme={theme} />}
           {generationFrame === 'sharepic' && (
-            <ImageGenerationFrame
-              theme={theme}
-              label="Sharepic wird entworfen …"
-              aspectRatio={4 / 5}
-            />
+            <SharepicBloom anchor={message.id} style={styles.sharepicBloom} />
           )}
           {generatedImage && <GeneratedImageDisplay image={generatedImage} theme={theme} />}
-          {confirmAction && <ConfirmActionCard action={confirmAction} theme={theme} />}
+          {confirmActions && confirmActions.length > 0 && (
+            <ConfirmActionList actions={confirmActions} theme={theme} />
+          )}
           {createdDocument && <DocumentCreatedCard document={createdDocument} theme={theme} />}
           {citations && citations.length > 0 && (
             <CitationsFooter citations={citations} theme={theme} onSelect={setSelectedCitation} />
@@ -282,6 +277,14 @@ export const AssistantMessage = memo(function AssistantMessage() {
 });
 
 const styles = StyleSheet.create({
+  // Web: the drafting bloom is 4:5, at most 300 px wide, rounded-2xl.
+  sharepicBloom: {
+    width: '100%',
+    maxWidth: 300,
+    aspectRatio: 4 / 5,
+    borderRadius: 16,
+    marginBottom: 12,
+  },
   interrupted: {
     ...chatType.chatMeta,
     marginTop: spacing.xxsmall,

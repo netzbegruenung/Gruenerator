@@ -1,6 +1,5 @@
 import { MediaPreview } from '@gruenerator/shared/media-library/ui';
 import {
-  Badge,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -8,12 +7,22 @@ import {
   DropdownMenuTrigger,
   InteractiveCard,
 } from '@gruenerator/ui';
-import { Download, MoreHorizontal, Pencil, Share2, Trash2 } from 'lucide-react';
+import {
+  Captions,
+  Clapperboard,
+  Download,
+  Eye,
+  MoreHorizontal,
+  PenTool,
+  Pencil,
+  Share2,
+  Trash2,
+} from 'lucide-react';
 import { memo, type JSX } from 'react';
 
 import { galleryCard, overlayAction, overlayRow } from '../../../components/common/Gallery/parts';
 import { useSharedMediaUrlOptions } from '../../../components/common/SharedMediaImage';
-import { formatFileSize, formatMediaDate, mediaKindLabel, mediaTitle } from '../mediaFormat';
+import { formatMediaDate, mediaKindLabel, mediaTitle } from '../mediaFormat';
 
 import type { MediaItem } from '@gruenerator/shared/media-library';
 
@@ -31,6 +40,13 @@ export interface MediaCardProps {
   /** Omitted for items that cannot be shared (audio). */
   onShare?: (item: MediaItem) => void;
   onDelete: (item: MediaItem) => void;
+  onRename?: (item: MediaItem) => void;
+  /** Images only: a new design with the image as its background. */
+  onOpenAsDesign?: (item: MediaItem) => void;
+  /** Videos only: the subtitle flow (Simple Reel) with this video. */
+  onSubtitle?: (item: MediaItem) => void;
+  /** Videos only: a Video-Editor project with this video as its clip. */
+  onOpenInVideoEditor?: (item: MediaItem) => void;
 }
 
 /**
@@ -45,6 +61,10 @@ export const MediaCard = memo(function MediaCard({
   onDownload,
   onShare,
   onDelete,
+  onRename,
+  onOpenAsDesign,
+  onSubtitle,
+  onOpenInVideoEditor,
 }: MediaCardProps): JSX.Element {
   const urlOptions = useSharedMediaUrlOptions(item.shareToken);
   const title = mediaTitle(item);
@@ -82,11 +102,35 @@ export const MediaCard = memo(function MediaCard({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={() => onOpen(item)}>
-                <Pencil aria-hidden /> Bearbeiten
+                <Eye aria-hidden /> Ansehen &amp; bearbeiten
+              </DropdownMenuItem>
+              {item.mediaType === 'image' && onOpenAsDesign && (
+                <DropdownMenuItem onSelect={() => onOpenAsDesign(item)}>
+                  <PenTool aria-hidden /> Als Design öffnen
+                </DropdownMenuItem>
+              )}
+              {item.mediaType === 'video' && onSubtitle && (
+                <DropdownMenuItem onSelect={() => onSubtitle(item)}>
+                  <Captions aria-hidden /> Untertiteln
+                </DropdownMenuItem>
+              )}
+              {item.mediaType === 'video' && onOpenInVideoEditor && (
+                <DropdownMenuItem onSelect={() => onOpenInVideoEditor(item)}>
+                  <Clapperboard aria-hidden /> Im Video-Editor öffnen
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => onDownload(item)}>
+                <Download aria-hidden /> Herunterladen
               </DropdownMenuItem>
               {onShare && (
                 <DropdownMenuItem onSelect={() => onShare(item)}>
                   <Share2 aria-hidden /> Teilen
+                </DropdownMenuItem>
+              )}
+              {onRename && (
+                <DropdownMenuItem onSelect={() => onRename(item)}>
+                  <Pencil aria-hidden /> Umbenennen
                 </DropdownMenuItem>
               )}
               <DropdownMenuSeparator />
@@ -98,20 +142,16 @@ export const MediaCard = memo(function MediaCard({
         </div>
       </div>
 
-      <div className="flex flex-col gap-2.5 px-4 pt-3.5 pb-4">
+      <div className="flex flex-col gap-1 px-4 pt-3.5 pb-4">
         <h3
           className="truncate text-[0.9375rem] font-semibold text-foreground-heading"
           title={title}
         >
           {title}
         </h3>
-        <div className="flex items-center gap-2 text-sm text-grey-600 dark:text-grey-400">
-          <Badge variant="outline">{mediaKindLabel(item)}</Badge>
-          <span className="truncate">{formatMediaDate(item.createdAt)}</span>
-          <span className="ml-auto whitespace-nowrap max-sm:hidden">
-            {formatFileSize(item.fileSize)}
-          </span>
-        </div>
+        <p className="m-0 truncate text-sm text-grey-600 dark:text-grey-400">
+          {mediaKindLabel(item)} · {formatMediaDate(item.createdAt)}
+        </p>
       </div>
     </InteractiveCard>
   );

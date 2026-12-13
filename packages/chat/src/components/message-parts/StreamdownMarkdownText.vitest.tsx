@@ -1,10 +1,12 @@
 import { render } from '@testing-library/react';
+import { type ComponentType, type ReactElement } from 'react';
 import { defaultRemarkPlugins } from 'streamdown';
 import { describe, expect, it, vi } from 'vitest';
 
 import { MarkdownStreamingProvider } from '../../context/MarkdownStreamingContext';
 import { normalizeMathDelimiters, normalizeUnicodeMath } from '../../lib/normalizeMathDelimiters';
 import { remarkCitationMarkers } from '../../lib/remarkCitationMarkers';
+import { remarkDateLists } from '../../lib/remarkDateLists';
 import { remarkSourceLinks } from '../../lib/remarkSourceLinks';
 
 import { StreamdownMarkdownText } from './StreamdownMarkdownText';
@@ -27,6 +29,7 @@ type CapturedProps = {
   smooth?: unknown;
   preprocess?: (text: string) => string;
   remarkPlugins?: unknown[];
+  components?: { img?: (props: { src?: string; alt?: string }) => ReactElement | null };
 };
 const captured = vi.hoisted(() => ({ props: {} as CapturedProps }));
 
@@ -87,7 +90,29 @@ describe('StreamdownMarkdownText — citations stay out of preprocess', () => {
     const plugins = captured.props.remarkPlugins ?? [];
     expect(plugins).toContain(remarkCitationMarkers);
     expect(plugins).toContain(remarkSourceLinks);
+    expect(plugins).toContain(remarkDateLists);
     // A custom list REPLACES the defaults inside Streamdown; without gfm, tables die.
     for (const plugin of Object.values(defaultRemarkPlugins)) expect(plugins).toContain(plugin);
+  });
+});
+
+describe('StreamdownMarkdownText — images from model text', () => {
+  it('renders a foreign image as alt text and a same-origin one without referrer', () => {
+    render(<StreamdownMarkdownText />);
+    const Img = captured.props.components?.img as ComponentType<{ src?: string; alt?: string }>;
+    expect(Img).toBeTypeOf('function');
+    const foreign = render(
+      <>
+        <Img src="https://attacker.tld/?d=x" alt="Bild" />
+      </>
+    );
+    expect(foreign.container.querySelector('img')).toBeNull();
+    expect(foreign.container.textContent).toBe('Bild');
+    const own = render(
+      <>
+        <Img src="/api/share/a/preview" alt="Bild" />
+      </>
+    );
+    expect(own.container.querySelector('img')?.getAttribute('referrerpolicy')).toBe('no-referrer');
   });
 });

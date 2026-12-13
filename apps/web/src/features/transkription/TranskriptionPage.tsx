@@ -11,6 +11,7 @@ import {
   Ripple,
   StepBreadcrumb,
   toast,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { HiDocumentText, HiDownload } from 'react-icons/hi';
@@ -84,7 +85,7 @@ const PROTOKOLL_TYPES: { value: ProtokollTyp; label: string; description: string
   },
 ];
 
-const TranskriptionPage = () => {
+const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
   const { state, transcribe, reset, restore } = useTranscription();
   const {
     state: protokollState,
@@ -342,6 +343,29 @@ const TranskriptionPage = () => {
     state.status === 'extracting' ||
     state.status === 'transcribing';
   const elapsed = useElapsedTime(isBusy);
+  // The status label only, once per change: the progress value and the clock tick.
+  useAnnouncement(
+    state.status === 'uploading'
+      ? isVideo
+        ? 'Video wird hochgeladen'
+        : 'Wird hochgeladen'
+      : state.status === 'extracting'
+        ? 'Audio wird extrahiert'
+        : state.status === 'transcribing'
+          ? 'Wird transkribiert …'
+          : '',
+    'polite'
+  );
+  // "Transkription fertig" is spoken by useTranscription: restore() also sets 'done'.
+  useAnnouncement(state.status === 'error' ? (state.error ?? '') : '', 'assertive');
+  useAnnouncement(
+    protokollState.status === 'generating' ? 'Protokoll wird erstellt...' : '',
+    'polite'
+  );
+  useAnnouncement(
+    protokollState.status === 'error' ? (protokollState.error ?? '') : '',
+    'assertive'
+  );
 
   const cancelButton = (
     <button
@@ -360,9 +384,10 @@ const TranskriptionPage = () => {
   return (
     <ErrorBoundary>
       <PageContainer
-        title="Transkription"
-        subtitle="Audio- und Meeting-Aufnahmen automatisch transkribieren."
+        title={embedded ? undefined : 'Transkription'}
+        subtitle={embedded ? undefined : 'Audio- und Meeting-Aufnahmen automatisch transkribieren.'}
         maxWidth="md"
+        embedded={embedded}
       >
         {showRipple && canRecover && (
           <div className="mb-lg rounded-lg border border-grey-300 dark:border-grey-600 bg-background-pure p-md flex flex-wrap items-center justify-between gap-md">
@@ -469,7 +494,8 @@ const TranskriptionPage = () => {
                         <div
                           className={cn(
                             'font-medium',
-                            selectedProtokollTyp === typ.value && 'text-primary-600'
+                            selectedProtokollTyp === typ.value &&
+                              'text-primary-600 dark:text-primary-400'
                           )}
                         >
                           {typ.label}
@@ -502,10 +528,8 @@ const TranskriptionPage = () => {
         )}
 
         {(state.status === 'uploading' || state.status === 'extracting') && (
-          // ProcessingState renders plain markup, so the live region wraps it —
-          // otherwise a screen reader is told nothing at all while a long upload
-          // and extraction run.
-          <div role="status" aria-live="polite">
+          // The status label is announced once above; the progress ticks and is not.
+          <div>
             <ProcessingState
               progress={state.progress}
               label={
@@ -533,7 +557,7 @@ const TranskriptionPage = () => {
           An elapsed clock is what can be shown honestly.
         */}
         {state.status === 'transcribing' && (
-          <div className="flex flex-col items-center gap-lg py-xl" role="status" aria-live="polite">
+          <div className="flex flex-col items-center gap-lg py-xl">
             <AudioVisualizer className="h-12" />
             <div className="flex flex-col items-center gap-xs">
               <p className="text-sm font-medium text-foreground">

@@ -5,13 +5,15 @@
  * against the same service layer the confirm executor calls.
  */
 import { createRecurringTaskBodySchema } from '@gruenerator/contracts';
-import { buildGroupSlug } from '@gruenerator/shared/utils';
+import { buildGroupSlug, type NewBoardCard } from '@gruenerator/shared/utils';
 
+import { searchScopedDocuments } from '../../agents/langgraph/ChatGraph/nodes/agentNotebookScope.js';
 import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
-import { addRowsToBoard } from '../../services/boards/BoardService.js';
+import { addBoardCards, BoardCardError } from '../../services/boards/boardLiveWrites.js';
 import { shareDocumentToGroup } from '../../services/docs/shareDocumentToGroup.js';
-import { shareContentToGroup } from '../../services/groups/groupContent.js';
+import { addTextToGroup, mayShareIntoGroup } from '../../services/groups/createInGroup.js';
+import { hydrateGroupContent, shareContentToGroup } from '../../services/groups/groupContent.js';
 import {
   createGroupForUser,
   getGroupByToken,
@@ -35,17 +37,14 @@ import { getAgentSharing, getUserAgent } from '../../services/userAgents/userAge
 import { toUserFacingMessage } from '../../utils/errors/index.js';
 import { getAgentForUser } from '../chat/agents/agentLoader.js';
 import { createNotebookDirect, notebookUrl } from '../chat/agents/notebookTools.js';
+import { makeRow } from '../chat/agents/personalDataTools.js';
 import { RECURRING_TASKS_URL } from '../chat/agents/recurringTaskTools.js';
-import {
-  createUserAgentSafely,
-  prepareUserAgentInput,
-  resolveUserAgentDeps,
-  userAgentUrl,
-} from '../chat/agents/userAgentTools.js';
+import { AGENT_CREATION_CLOSED } from '../chat/agents/userAgentTools.js';
 import { hasWriteAccess } from '../chat/confirmController.js';
 import { checkNotebookAccess } from '../notebook/notebookAccess.js';
 
 import { absolutizeUrl } from './chatToolBridge.js';
+import { resolveMemberProject } from './projectContextTools.js';
 
 import type { AttachWolkeFolderResult } from '../../services/notebook/notebookWolkeAttach.js';
 
@@ -68,20 +67,25 @@ export async function addCardDirect(
   const title = typeof args.title === 'string' ? args.title.trim() : '';
   if (!boardId || !title) return { error: 'add_card braucht boardId und title.' };
 
-  // No loadBoardState here — addRowsToBoard decodes the Yjs doc itself.
+  // No loadBoardState here — the live doc resolves the column name itself.
   const board = await findLiveDocument(boardId);
   if (!board) return { error: 'Board nicht gefunden oder kein Zugriff.' };
   if (!(await hasWriteAccess(boardId, userId))) {
     return { error: 'Keine Berechtigung, dieses Board zu bearbeiten.' };
   }
 
-  const row: Record<string, unknown> = { title };
+  const row: NewBoardCard = { title };
   if (typeof args.status === 'string' && args.status) row.status = args.status;
   if (typeof args.description === 'string' && args.description) row.description = args.description;
   if (typeof args.dueDate === 'string' && args.dueDate) row.dueDate = args.dueDate;
   if (typeof args.assignee === 'string' && args.assignee) row.assignee = args.assignee;
 
-  await addRowsToBoard(boardId, [row], userId);
+  try {
+    await addBoardCards(boardId, [row], userId);
+  } catch (err) {
+    if (err instanceof BoardCardError) return { error: err.refusal };
+    throw err;
+  }
   return {
     ok: true,
     note: `Karte „${title}" wurde zu „${board.title}" hinzugefügt (${absolutizeUrl(`/boards/${boardId}`)}).`,
@@ -100,7 +104,7 @@ export async function createGroupDirect(
   const slug = group.slug_suffix ? buildGroupSlug(group.name, group.slug_suffix) : group.id;
   return {
     ok: true,
-    note: `Gruppe „${group.name}" wurde erstellt (${absolutizeUrl(`/gruppen/${slug}`)}).`,
+    note: `Projekt „${group.name}" wurde erstellt (${absolutizeUrl(`/gruppen/${slug}`)}).`,
   };
 }
 
@@ -118,7 +122,7 @@ export async function joinGroupDirect(
     if (!group) return { error: 'Ungültiger oder abgelaufener Einladungslink.' };
     return {
       needsConfirmation: true,
-      note: `Der Gruppe „${group.name}" beitreten? Die Mitglieder werden benachrichtigt. Frage die Person und rufe join erst mit confirm=true erneut auf.`,
+      note: `Dem Projekt „${group.name}" beitreten? Die Mitglieder werden benachrichtigt. Frage die Person und rufe join erst mit confirm=true erneut auf.`,
     };
   }
 
@@ -134,7 +138,7 @@ export async function joinGroupDirect(
     ok: true,
     note: outcome.alreadyMember
       ? `Du bist bereits Mitglied von „${outcome.group.name}".`
-      : `Du bist der Gruppe „${outcome.group.name}" beigetreten.`,
+      : `Du bist dem Projekt „${outcome.group.name}" beigetreten.`,
   };
 }
 
@@ -180,6 +184,83 @@ export async function setGroupVisibilityMcp(
   };
 }
 
+const GROUP_NOT_FOUND = 'Projekt nicht gefunden, oder du bist kein Mitglied.';
+const ADD_TEXT_MAX_CHARS = 100_000;
+
+/** Projekt über groupId oder groupName — nur aktive Mitgliedschaften, nie trashed. */
+/** Projekt per id oder Name unter den eigenen Mitgliedschaften — eine Regel für alle MCP-Projektaktionen. */
+export async function resolveMemberGroup(userId: string, args: Record<string, unknown>) {
+  const str = (v: unknown) => (typeof v === 'string' ? v : null);
+  const resolved = await resolveMemberProject(userId, str(args.groupId), str(args.groupName));
+  return 'group' in resolved ? resolved.group : null;
+}
+
+/**
+ * `groups` search — Dateien und Docs EINES Projekts, in dem die Person aktives
+ * Mitglied ist. Die Dokument-ID-Suche läuft ohne user_id-Filter; deshalb stammt
+ * der Suchbereich ausschließlich aus `hydrateGroupContent` nach der
+ * Mitgliedschaftsprüfung (dieselben Buckets wie `content`).
+ */
+export async function searchGroupMcp(
+  userId: string,
+  args: Record<string, unknown>
+): Promise<ToolResult | { resultCount: number; results: unknown[]; note?: string }> {
+  const query = typeof args.query === 'string' ? args.query.trim() : '';
+  if (!query) return { error: 'search braucht query (Begriff oder Frage).' };
+  const group = await resolveMemberGroup(userId, args);
+  if (!group) return { error: GROUP_NOT_FOUND };
+
+  const buckets = await hydrateGroupContent(group.id, userId);
+  const ids = [
+    ...buckets.documents.map((d) => d.id),
+    ...buckets.collaborative_documents.map((d) => d.id),
+  ].filter((id): id is string => typeof id === 'string' && id.length > 0);
+  if (ids.length === 0) {
+    return {
+      resultCount: 0,
+      results: [],
+      note: `Im Projekt „${group.name}" liegen noch keine durchsuchbaren Dateien oder Docs.`,
+    };
+  }
+  const hits = await searchScopedDocuments({ query, userId, documentIds: ids });
+  return {
+    resultCount: hits.length,
+    results: hits.map((h) => makeRow(h.title, '', 'Fundstelle', h.content, h.documentId)),
+  };
+}
+
+/** `groups` add_text — legt einen Text als Datei im Projekt an (zweistufig). */
+export async function addGroupTextMcp(
+  userId: string,
+  args: Record<string, unknown>
+): Promise<ToolResult> {
+  const title = typeof args.title === 'string' ? args.title.trim() : '';
+  const text = typeof args.text === 'string' ? args.text.trim() : '';
+  if (!title || !text) return { error: 'add_text braucht title und text.' };
+  if (text.length > ADD_TEXT_MAX_CHARS) {
+    return {
+      error: `Der Text ist zu lang (höchstens ${ADD_TEXT_MAX_CHARS.toLocaleString('de-DE')} Zeichen).`,
+    };
+  }
+  const group = await resolveMemberGroup(userId, args);
+  if (!group) return { error: GROUP_NOT_FOUND };
+  if (!(await mayShareIntoGroup(group.id, userId))) {
+    return { error: `Im Projekt „${group.name}" kannst du nichts anlegen.` };
+  }
+  if (args.confirm !== true) {
+    return {
+      needsConfirmation: true,
+      note: `„${title}" als Datei ins Projekt „${group.name}" legen? Alle Mitglieder sehen sie. Frage die Person und rufe add_text erst mit confirm=true erneut auf.`,
+    };
+  }
+  try {
+    await addTextToGroup({ userId, groupId: group.id, title, content: text });
+  } catch (err) {
+    return { error: toUserFacingMessage(err) };
+  }
+  return { ok: true, note: `„${title}" liegt jetzt im Projekt „${group.name}".` };
+}
+
 export async function shareDocToGroupMcp(
   userId: string,
   args: Record<string, unknown>
@@ -198,12 +279,12 @@ export async function shareDocToGroupMcp(
   // Only member groups — findGroups also returns public groups with empty role.
   const groups = await findGroups(userId, groupName, 5);
   const group = groups.find((g) => g.role);
-  if (!group) return { error: `Keine Gruppe „${groupName}" gefunden, der du angehörst.` };
+  if (!group) return { error: `Kein Projekt „${groupName}" gefunden, der du angehörst.` };
 
   if (args.confirm !== true) {
     return {
       needsConfirmation: true,
-      note: `„${doc.title}" mit der Gruppe „${group.name}" teilen (${permission === 'editor' ? 'Bearbeiten' : 'Nur lesen'})? Frage die Person und rufe share_to_group erst mit confirm=true erneut auf.`,
+      note: `„${doc.title}" mit dem Projekt „${group.name}" teilen (${permission === 'editor' ? 'Bearbeiten' : 'Nur lesen'})? Frage die Person und rufe share_to_group erst mit confirm=true erneut auf.`,
     };
   }
 
@@ -516,51 +597,12 @@ export async function createRecurringTaskMcp(
 }
 
 /**
- * `user_agents` create als zweistufiges confirm-Protokoll — im Chat ist das
- * eine Karte, weil die Rolle ein LLM-Entwurf ist, den die Person vor dem
- * Speichern sehen soll. Der Entwurf wird bei JEDEM Aufruf neu gemacht, auch
- * beim zweiten mit confirm=true: der Rückfragetext ist keine Reservierung,
- * und zwischen den Aufrufen gibt es keinen Speicher. Wer die gezeigte Rolle
- * exakt will, gibt sie als systemRole mit.
+ * `user_agents` create: Agents laufen aus, neue gibt es nicht mehr. Die Aktion
+ * bleibt im MCP-Werkzeug (Aktionsnamen sind F0 für externe Clients) und nennt
+ * den Grund.
  */
-export async function createUserAgentMcp(
-  userId: string,
-  args: Record<string, unknown>
-): Promise<ToolResult> {
-  const profile = await getProfileService().getProfileById(userId);
-  const userLocale = profile?.locale === 'de-AT' ? 'de-AT' : 'de-DE';
-  const strings = (key: string): string[] | undefined =>
-    Array.isArray(args[key]) ? (args[key] as unknown[]).map(String) : undefined;
-  const prepared = await prepareUserAgentInput({
-    userId,
-    userLocale,
-    // MCP kennt die Profilrollen nicht — ungefiltert heißt: alle Rezepte gelten.
-    roles: null,
-    brief: typeof args.brief === 'string' ? args.brief : '',
-    ...(typeof args.title === 'string' ? { title: args.title } : {}),
-    ...(typeof args.systemRole === 'string' ? { systemRole: args.systemRole } : {}),
-    fields: {
-      ...(strings('enabledTools') ? { enabledTools: strings('enabledTools') } : {}),
-      ...(strings('skillMentions') ? { skillMentions: strings('skillMentions') } : {}),
-      ...(strings('defaultNotebookIds')
-        ? { defaultNotebookIds: strings('defaultNotebookIds') }
-        : {}),
-    },
-    deps: resolveUserAgentDeps(undefined),
-  });
-  if ('error' in prepared) return prepared;
-  const { input, preview } = prepared;
-  if (args.confirm !== true) {
-    return {
-      needsConfirmation: true,
-      note: `Grünerator-Agent anlegen? ${preview.map((p) => `${p.key}: ${p.value}`).join(' · ')}. Frage die Person und rufe create erst mit confirm=true erneut auf (gern mit systemRole, wenn die Rolle genau so bleiben soll).`,
-    };
-  }
-  const agent = await createUserAgentSafely(userId, input);
-  return {
-    ok: true,
-    note: `Grünerator-Agent „${agent.title}" angelegt (${absolutizeUrl(userAgentUrl(agent.identifier))}).`,
-  };
+export function createUserAgentMcp(): Promise<ToolResult> {
+  return Promise.resolve({ error: AGENT_CREATION_CLOSED });
 }
 
 export async function shareUserAgentMcp(

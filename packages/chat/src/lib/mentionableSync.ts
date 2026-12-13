@@ -17,6 +17,7 @@
 
 import {
   type CustomPrompt,
+  type McpServerSummary,
   type MentionableTextForm,
   type MentionableUserAgent,
   type TextForm,
@@ -33,6 +34,7 @@ import {
   setTextforms,
   setUserAgentMentionables,
   setUserNotebookMentionables,
+  type ConnectorStatus,
   type CustomAgentMentionable,
   type TextformMentionable,
   type UserAgentMentionable,
@@ -55,6 +57,8 @@ export interface DocListItem {
 export interface UserNotebookListItem {
   id: string;
   name: string;
+  /** Projekte the notebook was shared into — set only on `/shared` rows. */
+  shared_via_groups?: string[] | null;
 }
 
 /**
@@ -95,6 +99,22 @@ export interface McpServerListItem {
   name: string;
   enabled: boolean;
   description?: string | null;
+  authType?: McpServerSummary['authType'];
+  hasToken?: boolean;
+  managed?: boolean;
+  toolsDrift?: McpServerSummary['toolsDrift'];
+}
+
+/**
+ * What a connected server needs before it works fully, if anything. A drifted
+ * `changed` set blocks the whole server until „Werkzeuge freigeben"; an OAuth
+ * server without a token cannot connect at all. Known connectors take their
+ * credentials from the deploy env, so a missing token there means nothing.
+ */
+export function connectorStatusOf(s: McpServerListItem): ConnectorStatus | null {
+  if ((s.toolsDrift?.changed.length ?? 0) > 0) return 'needs_approval';
+  if (!s.managed && s.authType === 'oauth' && s.hasToken === false) return 'needs_login';
+  return null;
 }
 
 /**
@@ -315,19 +335,57 @@ export async function syncDocs(get: MentionableFetch): Promise<DocListItem[]> {
   return list;
 }
 
-export async function syncUserNotebooks(get: MentionableFetch): Promise<UserNotebookListItem[]> {
+/**
+ * Own notebooks plus those shared into one of the user's Projekte.
+ *
+ * `/api/auth/notebook-collections` is owned-only on purpose (the personal list
+ * once leaked other users' notebooks), so notebooks shared via a Projekt need
+ * the second endpoint — without it they could be read in the chat but never
+ * picked with `@`. Own wins on a duplicate id.
+ *
+ * `getShared` is separate because web reads the own list through the host's
+ * cache, whose fetcher ignores the path.
+ */
+export async function syncUserNotebooks(
+  get: MentionableFetch,
+  getShared: MentionableFetch = get
+): Promise<UserNotebookListItem[]> {
   // Only a 401 resolves to an empty list — web doesn't gate this query on auth,
   // so anonymous users must stay quiet. A blanket catch here hid a wrong path
   // (`/auth/...` without the `/api` prefix every sibling carries) indefinitely.
-  const res = await get<{ collections?: UserNotebookListItem[] }>(
-    '/api/auth/notebook-collections'
-  ).catch((err: unknown) => {
+  const quietOn401 = (err: unknown): { collections: UserNotebookListItem[] } => {
     if (isUnauthorizedError(err)) return { collections: [] };
     throw err;
-  });
-  const list = Array.isArray(res?.collections) ? res.collections : [];
+  };
+  const [own, shared] = await Promise.all([
+    get<{ collections?: UserNotebookListItem[] }>('/api/auth/notebook-collections').catch(
+      quietOn401
+    ),
+    // Best-effort, unlike the own list: a failing shared list must cost only
+    // the shared entries, never the user's own notebooks — and shipped mobile
+    // builds may talk to a backend that predates the endpoint.
+    getShared<{ collections?: UserNotebookListItem[] }>(
+      '/api/auth/notebook-collections/shared'
+      // swallow-ok: Zusatzliste; ein Ausfall von /shared darf die eigenen Notebooks nicht mitreißen
+    ).catch(() => ({ collections: [] as UserNotebookListItem[] })),
+  ]);
+  const seenIds = new Set<string>();
+  const list: UserNotebookListItem[] = [];
+  for (const n of [
+    ...(Array.isArray(own?.collections) ? own.collections : []),
+    ...(Array.isArray(shared?.collections) ? shared.collections : []),
+  ]) {
+    if (seenIds.has(n.id)) continue;
+    seenIds.add(n.id);
+    list.push(n);
+  }
   setUserNotebookMentionables(
-    list.map((n) => ({ id: n.id, title: n.name, slug: slugifyMention(n.name) }))
+    list.map((n) => ({
+      id: n.id,
+      title: n.name,
+      slug: slugifyMention(n.name),
+      ...(n.shared_via_groups ? { sharedViaGroups: n.shared_via_groups } : {}),
+    }))
   );
   return list;
 }
@@ -343,7 +401,12 @@ export async function syncMcpServers(get: MentionableFetch): Promise<McpServerLi
   }));
   const list = Array.isArray(res?.servers) ? res.servers.filter((s) => s.enabled) : [];
   setMcpServerMentionables(
-    list.map((s) => ({ id: s.id, name: s.name, description: s.description }))
+    list.map((s) => ({
+      id: s.id,
+      name: s.name,
+      description: s.description,
+      status: connectorStatusOf(s),
+    }))
   );
   return list;
 }

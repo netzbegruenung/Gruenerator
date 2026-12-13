@@ -18,7 +18,11 @@ import {
   upsertThreadRecallPoint,
 } from '../../services/chat/threadRecallEmbeddingService.js';
 import { generateThreadTitle, threadNeedsTitle } from '../../services/chat/threadTitleService.js';
-import { assertCanShareToGroup } from '../../services/groups/groupMembership.js';
+import {
+  assertCanShareToGroup,
+  assertCanUseProjectChats,
+  SHARE_ADMINS_ONLY_MESSAGE,
+} from '../../services/groups/groupMembership.js';
 import { addGroupShare } from '../../services/groups/groupShareWriter.js';
 import { ownsThreadSql, teamChatShareExistsSql } from '../../services/groups/projectThreadScope.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
@@ -27,7 +31,12 @@ import { toIsoString } from '../../utils/toIsoString.js';
 import { ThreadId, UserId } from '../../utils/types/branded.js';
 
 import { getThreadTabularFiles } from './services/attachmentPersistenceService.js';
-import { saveReviewedCreatorSpec } from './services/sharepicEditService.js';
+import {
+  applyCreatorQuickEdit,
+  saveConfirmedAltText,
+  saveReviewedCreatorSpec,
+} from './services/sharepicEditService.js';
+import { TEMPORARY_THREAD_TITLE } from './services/temporaryThread.js';
 import {
   canWriteThread,
   getThreadAccessLevel,
@@ -45,7 +54,9 @@ import type { Application, Request } from 'express';
 
 const log = createLogger('threadsContractRouter');
 
-function getUserId(req: Request): string {
+// Pick, not Request: a contract with a typed (coerced number) query makes the
+// ts-rest request no longer assignable to Express' string-only ParsedQs.
+function getUserId(req: Pick<Request, 'user' | 'originalUrl' | 'headers'>): string {
   const user = req.user as UserProfile | undefined;
   if (!user?.id) {
     // This should never happen — the requireAuth middleware in routes.ts is
@@ -64,6 +75,8 @@ function getUserId(req: Request): string {
 
 const s = initServer();
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const threadsContractRouter = s.router(threadsContract, {
   list: async (args) => {
     try {
@@ -78,12 +91,56 @@ export const threadsContractRouter = s.router(threadsContract, {
         params.push(statusFilter);
       }
 
+      // Opt-in paging / single lookup. None of these set = the whole list, as
+      // shipped clients expect (F0).
+      const { limit, before, threadId, slugSuffix } = args.query;
+      let cursorClause = '';
+      if (threadId) {
+        params.push(threadId);
+        cursorClause = ` AND t.id = $${params.length}::uuid`;
+      }
+      if (slugSuffix) {
+        params.push(slugSuffix);
+        cursorClause += ` AND t.slug_suffix = $${params.length}`;
+      }
+      // A „Temporärer Chat" is never listed. A lookup by id or slug still
+      // returns it, or a reload and a deep link into the open thread break.
+      // A friend thread (Grünerator Friends) has its own place in the sidebar,
+      // so it is not listed under "Chats" either — same lookup exception. The
+      // sidebar chat of a website lives in its editor only.
+      if (!threadId && !slugSuffix) {
+        cursorClause += ' AND t.is_temporary = false AND t.friend_id IS NULL AND t.site_id IS NULL';
+      }
+      // Keyset on (updated_at at millisecond precision, id): the cursor travels
+      // as an ISO string, which cannot carry Postgres' microseconds, so both the
+      // order and the comparison use the truncated value or rows would be
+      // skipped or repeated at a page boundary.
+      const paged = limit !== undefined || before !== undefined;
+      if (before !== undefined) {
+        const [cursorTime, cursorId] = before.split('|');
+        if (
+          !cursorTime ||
+          Number.isNaN(Date.parse(cursorTime)) ||
+          !cursorId ||
+          !UUID_RE.test(cursorId)
+        ) {
+          return { status: 400 as const, body: { error: 'Invalid cursor' } };
+        }
+        params.push(cursorTime, cursorId);
+        cursorClause += ` AND (date_trunc('milliseconds', t.updated_at), t.id) < ($${params.length - 1}::timestamptz, $${params.length}::uuid)`;
+      }
+      let limitClause = '';
+      if (limit !== undefined) {
+        params.push(limit);
+        limitClause = ` LIMIT $${params.length}`;
+      }
+
       const rows = await postgres.query(
         `SELECT t.id, t.user_id, t.agent_id, t.title, t.created_at, t.updated_at,
                 COALESCE(t.status, 'regular') as status, COALESCE(t.thread_type, 'chat') as thread_type,
                 t.notebook_collection_id, t.notebook_collection_ids,
                 (SELECT g.id FROM groups g WHERE g.id = t.group_id AND g.deleted_at IS NULL) AS group_id,
-                COALESCE(t.tags, '[]'::jsonb) as tags, t.slug_suffix,
+                COALESCE(t.tags, '[]'::jsonb) as tags, t.slug_suffix, t.is_temporary, t.friend_id,
                 (SELECT p.display_name FROM profiles p WHERE p.id = t.user_id) AS owner_name,
                 EXISTS (
                   SELECT 1 FROM groups tg
@@ -139,8 +196,8 @@ export const threadsContractRouter = s.router(threadsContract, {
              WHERE gcs.content_type = 'chat_threads'
                AND COALESCE((gcs.permissions->>'read')::boolean, true) = true
            )
-         )${statusClause}
-         ORDER BY t.updated_at DESC`,
+         )${statusClause}${cursorClause}
+         ORDER BY ${paged ? "date_trunc('milliseconds', t.updated_at) DESC, t.id DESC" : 't.updated_at DESC'}${limitClause}`,
         params
       );
 
@@ -161,6 +218,8 @@ export const threadsContractRouter = s.router(threadsContract, {
         ownerName: (row.owner_name as string | null) ?? null,
         teamShared: row.team_shared === true,
         shared: row.shared === true,
+        temporary: row.is_temporary === true,
+        friendId: (row.friend_id as string | null) ?? null,
         createdAt: row.created_at as Date | string,
         updatedAt: row.updated_at as Date | string,
         user_id: row.user_id as string,
@@ -201,6 +260,8 @@ export const threadsContractRouter = s.router(threadsContract, {
         ownerName: t.ownerName,
         teamShared: t.teamShared,
         shared: t.shared,
+        ...(t.temporary ? { temporary: true } : {}),
+        ...(t.friendId ? { friendId: t.friendId } : {}),
         createdAt: toIsoString(t.createdAt),
         updatedAt: toIsoString(t.updatedAt),
         lastMessage: t.lastMessage
@@ -223,51 +284,82 @@ export const threadsContractRouter = s.router(threadsContract, {
   create: async (args) => {
     try {
       const userId = getUserId(args.req);
-      const { title, agentId, threadType, groupId, teamShared } = args.body;
+      const { title, agentId, threadType, groupId, teamShared, temporary } = args.body;
+
+      // A team chat is shared by definition; a temporary one must never be.
+      if (temporary && teamShared) {
+        return {
+          status: 400 as const,
+          body: {
+            error: 'Ein temporärer Chat kann kein Team-Chat sein.',
+            code: 'temporary_chat_not_shareable',
+          },
+        };
+      }
 
       // Same gate as filing a thread afterwards (`update`): member of the
-      // Projekt and allowed to share into it — no system group for non-admins.
+      // Projekt, not archived — no system group for non-admins. Die
+      // Teilen-Richtlinie gilt hier nicht: eigene Chats sind kein Teilen.
       if (groupId != null) {
         try {
-          await assertCanShareToGroup(groupId, userId);
+          await assertCanUseProjectChats(groupId, userId);
         } catch {
           return { status: 403 as const, body: { error: 'Kein Zugriff auf dieses Projekt.' } };
+        }
+        // Ein Team-Chat legt eine Freigabe an und braucht das Teilen-Recht:
+        // vorab prüfen, damit „nur Admins" als 403 mit eigener Meldung ankommt
+        // statt als 500 aus der Transaktion.
+        if (teamShared) {
+          try {
+            await assertCanShareToGroup(groupId, userId);
+          } catch (error) {
+            // Nur die feste Richtlinien-Meldung geht raus, nie ein roher Fehlertext.
+            const adminsOnly =
+              error instanceof Error && error.message === SHARE_ADMINS_ONLY_MESSAGE;
+            return {
+              status: 403 as const,
+              body: {
+                error: adminsOnly ? SHARE_ADMINS_ONLY_MESSAGE : 'Kein Zugriff auf dieses Projekt.',
+              },
+            };
+          }
         }
       }
 
       const postgres = getPostgresInstance();
 
-      // „Für das Team": only in a team Projekt. Checked after the membership
-      // gate, so a stranger learns nothing about the Projekt's kind.
+      // „Für das Team": any Projekt, whatever its stored type. Checked after the
+      // membership gate, so a stranger learns nothing about the Projekt.
       if (teamShared) {
         const kind =
           groupId != null
             ? await postgres.queryOne(
-                `SELECT group_type FROM groups WHERE id = $1::uuid AND deleted_at IS NULL`,
+                `SELECT id FROM groups WHERE id = $1::uuid AND deleted_at IS NULL`,
                 [groupId]
               )
             : null;
-        if (!kind || kind.group_type === 'personal') {
+        if (!kind) {
           return {
             status: 400 as const,
             body: {
-              error: 'Team-Chats gibt es nur in Team-Projekten.',
+              error: 'Dieses Projekt gibt es nicht.',
               code: 'team_chat_needs_team_project',
             },
           };
         }
       }
 
-      const insertSql = `INSERT INTO chat_threads (user_id, agent_id, title, thread_type, slug_suffix, group_id)
-           VALUES ($1, $2, $3, $4, $5, $6::uuid)
-           RETURNING id, user_id, agent_id, title, slug_suffix, created_at, updated_at, COALESCE(thread_type, 'chat') as thread_type`;
+      const insertSql = `INSERT INTO chat_threads (user_id, agent_id, title, thread_type, slug_suffix, group_id, is_temporary)
+           VALUES ($1, $2, $3, $4, $5, $6::uuid, $7)
+           RETURNING id, user_id, agent_id, title, slug_suffix, created_at, updated_at, COALESCE(thread_type, 'chat') as thread_type, is_temporary`;
       const insertParams = (slugSuffix: string) => [
         userId,
         agentId || 'gruenerator-universal',
-        title ?? null,
+        temporary ? TEMPORARY_THREAD_TITLE : (title ?? null),
         threadType || 'chat',
         slugSuffix,
         groupId ?? null,
+        temporary === true,
       ];
       const result: Record<string, unknown>[] =
         teamShared && groupId != null
@@ -303,6 +395,7 @@ export const threadsContractRouter = s.router(threadsContract, {
           slugSuffix: (thread.slug_suffix as string) ?? null,
           createdAt: (thread.created_at as Date).toISOString(),
           updatedAt: (thread.updated_at as Date).toISOString(),
+          ...(thread.is_temporary === true ? { temporary: true } : {}),
         },
       };
     } catch (error) {
@@ -337,7 +430,7 @@ export const threadsContractRouter = s.router(threadsContract, {
       // team) and may share into — not the system group. null clears the home space.
       if (groupId != null) {
         try {
-          await assertCanShareToGroup(groupId, userId);
+          await assertCanUseProjectChats(groupId, userId);
         } catch {
           return { status: 403 as const, body: { error: 'Kein Zugriff auf dieses Projekt.' } };
         }
@@ -529,7 +622,7 @@ export const threadsContractRouter = s.router(threadsContract, {
       const postgres = getPostgresInstance();
 
       const threads = await postgres.query(
-        `SELECT id, user_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL LIMIT 1`,
+        `SELECT id, user_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL LIMIT 1`,
         [threadId]
       );
 
@@ -543,6 +636,15 @@ export const threadsContractRouter = s.router(threadsContract, {
           `[generate-title] Forbidden — thread owner=${threads[0].user_id as string}, requester=${userId}`
         );
         return { status: 403 as const, body: { error: 'Forbidden' } };
+      }
+
+      // A „Temporärer Chat" never gets a generated title — not even after a
+      // PATCH emptied its fixed one (`threadNeedsTitle` would say yes then).
+      if (threads[0].is_temporary === true) {
+        return {
+          status: 202 as const,
+          body: { status: 'skipped' as const, reason: 'temporary', title: null },
+        };
       }
 
       const messages = await postgres.query(
@@ -661,6 +763,57 @@ export const threadsContractRouter = s.router(threadsContract, {
     } catch (error) {
       log.error('Error saving reviewed sharepic:', error);
       return { status: 500 as const, body: { error: 'Failed to save reviewed sharepic' } };
+    }
+  },
+
+  saveSharepicAltText: async (args) => {
+    try {
+      const userId = getUserId(args.req);
+      const { threadId, variantId } = args.params;
+      const access = await getThreadAccessLevel(ThreadId(threadId), UserId(userId));
+      if (access !== 'owner' && access !== 'write') {
+        return { status: 404 as const, body: { error: 'Thread not found' } };
+      }
+      const outcome = await saveConfirmedAltText(threadId, variantId, args.body, userId);
+      if (outcome === 'not_found') {
+        return { status: 404 as const, body: { error: 'Sharepic not found' } };
+      }
+      return { status: 200 as const, body: { success: true as const } };
+    } catch (error) {
+      log.error('Error saving sharepic alt text:', error);
+      return { status: 500 as const, body: { error: 'Failed to save alt text' } };
+    }
+  },
+
+  quickEditSharepic: async (args) => {
+    try {
+      const userId = getUserId(args.req);
+      const { threadId, variantId } = args.params;
+      // Same people as the reviewed-spec write, but a reader is told so: the
+      // panel opens the edit for anyone who sees the sharepic.
+      const access = await getThreadAccessLevel(ThreadId(threadId), UserId(userId));
+      if (access === 'none') return { status: 404 as const, body: { error: 'Thread not found' } };
+      if (access !== 'owner' && access !== 'write') {
+        return { status: 403 as const, body: { error: 'Insufficient permissions' } };
+      }
+      const outcome = await applyCreatorQuickEdit(threadId, variantId, args.body);
+      if (outcome.ok) {
+        return {
+          status: 200 as const,
+          body: {
+            creatorSpec: outcome.creatorSpec,
+            attributions: outcome.attributions,
+            ...(outcome.editorChangesDropped && { editorChangesDropped: true as const }),
+          },
+        };
+      }
+      if (outcome.reason === 'not_found') {
+        return { status: 404 as const, body: { error: 'Sharepic not found' } };
+      }
+      return { status: 422 as const, body: { error: outcome.message } };
+    } catch (error) {
+      log.error('Error in sharepic quick edit:', error);
+      return { status: 500 as const, body: { error: 'Failed to save the sharepic edit' } };
     }
   },
 });

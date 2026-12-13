@@ -15,7 +15,7 @@ import { captureAuthIssue } from '../lib/observability/captureAuthIssue';
 import { sessionDebug } from '../lib/sessionDebug';
 import { sessionUserToProfile } from '../lib/sessionUserToProfile';
 import { useAuthStore, type User } from '../stores/authStore';
-import { getDevBypassUserId } from '../utils/devBypassUser';
+import { getDevBypassAdmin, getDevBypassUserId } from '../utils/devBypassUser';
 
 /**
  * Hit Better Auth's native session endpoint and adapt the response to the
@@ -395,10 +395,13 @@ const buildE2EBypassAuthData = (): AuthData => {
       user_defaults: {},
       locale: 'de-DE',
       default_startpage: 'chat',
+      start_layout: 'combined',
+      is_admin: getDevBypassAdmin(),
       feedback_button: 'text',
       reduce_motion: false,
       reduce_transparency: false,
       show_skip_link: true,
+      show_page_elements: false,
       // Fester Zeitstempel, nicht `null`: sonst stünde vor jedem E2E- und
       // a11y-Lauf der Art.-9-Dialog, und weil er modal ist, käme `main` in
       // jedem ARIA-Snapshot leer zurück — die ganze Struktur-Regression würde

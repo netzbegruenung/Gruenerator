@@ -23,10 +23,13 @@ import { aiText } from '../../services/ai/generate.js';
 import {
   BOARD_GENERATION_PROMPT,
   createBoardDocument,
+  duplicateWhiteboardDoc,
   loadBoardState,
   parseBoardStructure,
   postProcessBoardStructure,
+  removeNewBoardDocument,
 } from '../../services/boards/BoardService.js';
+import { listAssignableMembers } from '../../services/boards/cardAssignees.js';
 import {
   GRUENERATOR_BOT_USER_ID,
   GRUENERATOR_BOT_DISPLAY_NAME,
@@ -36,6 +39,8 @@ import {
   trashCollaborativeDocument,
   type QueryRunner,
 } from '../../services/docs/CollaborativeDocumentService.js';
+import { CREATE_IN_GROUP_FORBIDDEN, createInGroup } from '../../services/groups/createInGroup.js';
+import { GroupShareForbiddenError } from '../../services/groups/groupShareWriter.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
@@ -197,45 +202,7 @@ export const boardsContractRouter = s.router(boardsContract, {
         return { status: 403 as const, body: { error: 'Access denied' } };
       }
 
-      const members = await db.query<AssignableMember>(
-        `WITH assignable AS (
-             SELECT cd.created_by AS user_id, 'owner'::text AS source
-             FROM collaborative_documents cd
-             WHERE cd.id = $1 AND cd.document_subtype = $2 AND cd.is_deleted = false
-
-             UNION
-
-             SELECT perm_key::uuid AS user_id, 'direct'::text AS source
-             FROM collaborative_documents cd,
-                  LATERAL jsonb_object_keys(COALESCE(cd.permissions, '{}'::jsonb)) AS perm_key
-             WHERE cd.id = $1 AND cd.document_subtype = $2 AND cd.is_deleted = false
-               AND perm_key ~ '^[0-9a-f-]{36}$'
-
-             UNION
-
-             SELECT gm.user_id, 'group'::text AS source
-             FROM group_content_shares gcs
-             INNER JOIN group_memberships gm
-               ON gm.group_id = gcs.group_id
-              AND gm.is_active = TRUE
-             INNER JOIN groups g ON g.id = gcs.group_id AND g.deleted_at IS NULL
-             WHERE gcs.content_type = 'collaborative_documents'
-               AND gcs.content_id = $1::text
-               -- The system group holds every user; never expose them as assignees.
-               AND NOT g.is_system
-           )
-           SELECT DISTINCT ON (a.user_id)
-             a.user_id,
-             a.source,
-             p.first_name,
-             p.display_name,
-             COALESCE(p.avatar_robot_id, 1) AS avatar_robot_id
-           FROM assignable a
-           INNER JOIN profiles p ON p.id = a.user_id
-           ORDER BY a.user_id,
-                    CASE a.source WHEN 'owner' THEN 0 WHEN 'direct' THEN 1 ELSE 2 END`,
-        [id, BOARDS_SUBTYPE]
-      );
+      const members = await listAssignableMembers(id);
 
       // Surface the async agent first so it's easy to delegate a task to it.
       const withBot = [
@@ -337,12 +304,21 @@ export const boardsContractRouter = s.router(boardsContract, {
 
   createBoard: async (args) => {
     try {
-      const { title = 'Neues Board', boardType } = args.body;
+      const { title = 'Neues Board', boardType, groupId } = args.body;
       const userId = getAuthedUser(args.req).id;
 
-      const board = await createBoardDocument(title, userId, boardType);
+      const board = groupId
+        ? await createInGroup({
+            userId,
+            groupId,
+            insert: (query) => createBoardDocument(title, userId, { boardType, query }),
+          })
+        : await createBoardDocument(title, userId, { boardType });
       return { status: 201 as const, body: board as BoardDocument };
     } catch (error) {
+      if (error instanceof GroupShareForbiddenError) {
+        return { status: 403 as const, body: { error: CREATE_IN_GROUP_FORBIDDEN } };
+      }
       log.error('[Boards Contract] Error creating board:', error);
       return {
         status: 500 as const,
@@ -401,7 +377,23 @@ export const boardsContractRouter = s.router(boardsContract, {
       )) as { description: string | null }[];
 
       const boardType = source.boardType === 'whiteboard' ? 'whiteboard' : 'kanban';
-      const created = await createBoardDocument(`${source.title} (Kopie)`, userId, boardType);
+      const created = await createBoardDocument(`${source.title} (Kopie)`, userId, {
+        boardType,
+        createdVia: 'copy',
+      });
+
+      // A whiteboard is a ggraphic document: its pages/meta are copied server-side, before
+      // anything else hangs on the new row; if that fails no empty copy stays behind.
+      if (boardType === 'whiteboard') {
+        try {
+          await duplicateWhiteboardDoc(id, created.id);
+        } catch (copyError) {
+          await removeNewBoardDocument(created.id).catch((cleanupError) =>
+            log.error('[Boards Contract] Could not remove failed duplicate:', cleanupError)
+          );
+          throw copyError;
+        }
+      }
 
       const description = descRows[0]?.description ?? null;
       if (description) {

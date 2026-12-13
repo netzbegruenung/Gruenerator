@@ -26,6 +26,7 @@ vi.mock('../execution/index.js', () => ({
 
 const { aiObject } = await import('../generate.js');
 const { AiProviderError } = await import('../../providers/providerErrors.js');
+const { GEMMA_31B_PRIMARY } = await import('../gemmaHosts.js');
 
 import type { StructuredValidation } from '../structuredParsing.js';
 
@@ -102,14 +103,14 @@ describe('aiObject', () => {
   it('routes through the lane registry instead of leaving the model open', async () => {
     // `generateStructured` set no provider and no model and left both to
     // the old selector chain. The lane table is that decision, written down:
-    // `doc_generation` is Gemma 4 on GreenPT because Medium 3.5 does not call
-    // the tool here (GEMMA_4_GREENPT in lanes.ts).
+    // `doc_generation` is Gemma 4 on its primary host because Medium 3.5 does
+    // not call the tool here (doc_generation row in lanes.ts).
     answering(toolCall({ title: 'X' }));
 
     await aiObject(base);
 
-    expect(executeProvider.mock.calls[0][0]).toBe('greenpt');
-    expect(requestAt(0).options.model).toBe('gemma4');
+    expect(executeProvider.mock.calls[0][0]).toBe(GEMMA_31B_PRIMARY.provider);
+    expect(requestAt(0).options.model).toBe(GEMMA_31B_PRIMARY.model);
     expect(requestAt(0).type).toBe('doc_generation');
   });
 
@@ -440,5 +441,48 @@ describe('aiObject — confirm, the async second gate', () => {
     await aiObject({ ...base, confirm });
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(confirm).toHaveBeenCalledWith({ title: 'ok' }, 2, expect.any(Number));
+  });
+});
+
+describe('aiObject — onPartial, the draft while the model writes', () => {
+  /** Plays the provider: reports argument text through the envelope's hook, then answers. */
+  function streamingThen(texts: string[], response: unknown) {
+    executeProvider.mockReset();
+    executeProvider.mockImplementationOnce(
+      async (_provider: string, _id: string, request: Record<string, any>) => {
+        for (const text of texts) request.onToolInputText?.(text);
+        // Let the lenient parses settle before the call returns.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        return response;
+      }
+    );
+  }
+
+  it('hands the lenient parse of the arguments so far to the listener', async () => {
+    streamingThen(['{"title":"Fact', '{"title":"Fact Sheet"'], toolCall({ title: 'Fact Sheet' }));
+    const drafts: Record<string, unknown>[] = [];
+
+    const result = await aiObject({ ...base, onPartial: (draft) => drafts.push(draft) });
+
+    expect(result).toEqual({ ok: true, data: { title: 'Fact Sheet' } });
+    expect(drafts.at(-1)).toEqual({ title: 'Fact Sheet' });
+    expect(drafts.every((d) => typeof d === 'object' && !Array.isArray(d))).toBe(true);
+  });
+
+  it('puts no streaming hook on the envelope when nobody listens', async () => {
+    answering(toolCall({ title: 'X' }));
+
+    await aiObject(base);
+
+    expect(requestAt(0).onToolInputText).toBeUndefined();
+  });
+
+  it('ignores argument text that does not parse to an object', async () => {
+    streamingThen(['"just a string"', '[1,2'], toolCall({ title: 'X' }));
+    const drafts: unknown[] = [];
+
+    await aiObject({ ...base, onPartial: (draft) => drafts.push(draft) });
+
+    expect(drafts).toEqual([]);
   });
 });

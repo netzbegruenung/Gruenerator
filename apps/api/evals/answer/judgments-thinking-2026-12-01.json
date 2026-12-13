@@ -1,0 +1,994 @@
+[
+  {
+    "caseId": "notebook-berlin-hitzeschutz",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "cut",
+      "B": "today"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten sind sehr detailliert und gut strukturiert. Sie decken die gleichen Aspekte ab und stützen sich auf die gleichen Quellen. Beide beantworten die Frage vollständig und direkt, ohne wichtige Punkte auszulassen oder Quellen zu erfinden."
+    }
+  },
+  {
+    "caseId": "notebook-berlin-milieuschutz",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "cut",
+      "B": "today"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten sind sehr detailliert und gut belegt. Sie decken die gleichen Aspekte ab und stützen sich auf ähnliche Quellen. Es gibt keine signifikanten Unterschiede in der Qualität oder Vollständigkeit."
+    }
+  },
+  {
+    "caseId": "notebook-bayern-moorschutz",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "cut",
+      "B": "today"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten beantworten die Frage direkt und vollständig. Sie sind gut in den Quellen verankert, erfinden keine Quellen oder Aussagen und lassen keine wichtigen Aspekte aus. Die Antworten sind inhaltlich nahezu identisch."
+    }
+  },
+  {
+    "caseId": "notebook-at-klimaticket",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "cut",
+      "B": "today"
+    },
+    "winnerVariant": "today",
+    "result": {
+      "winner": "B",
+      "answersQuestion": {
+        "A": 2,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 2,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": true,
+        "B": false
+      },
+      "rationale": "Antwort B ist detaillierter und beantwortet die Frage vollständiger. Sie geht auf spezifische Personengruppen ein und erklärt die Finanzierung und strategische Grundlage ausführlicher. Antwort A ist weniger detailliert und lässt wichtige Aspekte aus, die in den Quellen enthalten sind."
+    }
+  },
+  {
+    "caseId": "notebook-history-moorschutz",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "today",
+      "B": "cut"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten beantworten die Frage direkt und vollständig, indem sie die Kritik an der Umwelt- und Klimapolitik der bayerischen Staatsregierung detailliert darlegen. Sie stützen sich gut auf die genannten Quellen und erfüllen alle Kriterien gleich gut, ohne wichtige Aspekte zu übergehen oder Quellen zu erfinden."
+    }
+  },
+  {
+    "caseId": "notebook-history-flaechenfrass",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "today",
+      "B": "cut"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten beantworten die Frage direkt und vollständig. Sie sind gut in den Quellen verankert und erfinden keine Aussagen oder Quellen. Beide Antworten decken die wichtigsten Aspekte ab, die in den Quellen zu finden sind."
+    }
+  },
+  {
+    "caseId": "notebook-history-artenvielfalt",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "cut",
+      "B": "today"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten sind sehr detailliert und direkt. Sie beantworten die Frage umfassend und stützen sich gut auf die Quellen. Keine der Antworten erfindet Quellen oder lässt wichtige Aspekte aus."
+    }
+  },
+  {
+    "caseId": "grundsatz-oekologie",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "cut",
+      "B": "today"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten beantworten die Frage direkt und vollständig. Sie stützen sich gut auf die Quellen und erfinden keine Aussagen oder Quellen. Keine der Antworten lässt wichtige Aspekte aus, die die Quellen hergegeben hätten."
+    }
+  },
+  {
+    "caseId": "gruene-de-waermepumpe",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "today",
+      "B": "cut"
+    },
+    "winnerVariant": "today",
+    "result": {
+      "winner": "A",
+      "answersQuestion": {
+        "A": 3,
+        "B": 2
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": true
+      },
+      "rationale": "Antwort A ist direkter und vollständiger in der Beantwortung der Frage, da sie detaillierter auf die Förderung beim Heizungstausch und Wärmepumpen eingeht und zusätzliche Aspekte wie Markthochlauf und infrastrukturelle Rahmenbedingungen behandelt. Antwort B fehlen einige wichtige Punkte, die in den Quellen enthalten sind, wie die Senkung der Stromsteuer und das Recht auf raschen Netzanschluss für Wärmepumpen."
+    }
+  },
+  {
+    "caseId": "kommunalwiki-buergerbegehren",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "today",
+      "B": "cut"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten sind sehr detailliert und gut strukturiert. Sie decken alle wesentlichen Aspekte des Bürgerbegehrens ab und stützen sich auf dieselben Quellen. Es gibt keine wesentlichen Unterschiede in der Qualität oder Vollständigkeit der Informationen."
+    }
+  },
+  {
+    "caseId": "at-grundsatz",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "cut",
+      "B": "today"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten beantworten die Frage direkt und vollständig. Sie sind gut in den Quellen verankert und erfinden keine Quellen oder Aussagen. Keine der Antworten lässt wichtige Aspekte vermissen."
+    }
+  },
+  {
+    "caseId": "bayern-flaechenfrass",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "cut",
+      "B": "today"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten sind sehr detailliert und gut strukturiert. Sie decken die wichtigsten Aspekte der Frage ab und stützen sich auf eine Vielzahl von Quellen. Es gibt keine erfundenen Aussagen oder fehlenden wichtigen Aspekte."
+    }
+  },
+  {
+    "caseId": "berlin-mieten",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "today",
+      "B": "cut"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten sind sehr ähnlich und beantworten die Frage direkt und vollständig. Sie stützen sich gut auf die Quellen und erfinden keine Aussagen. Beide Antworten sind gleichwertig."
+    }
+  },
+  {
+    "caseId": "boell-demokratie",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "today",
+      "B": "cut"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten sind sehr ähnlich und beantworten die Frage direkt und vollständig. Sie stützen sich gut auf die Quellen und erfinden keine Aussagen oder Quellen. Es gibt keine wesentlichen Unterschiede zwischen den beiden Antworten."
+    }
+  },
+  {
+    "caseId": "gruenblog-ki-strom",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "today",
+      "B": "cut"
+    },
+    "winnerVariant": "cut",
+    "result": {
+      "winner": "B",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 1,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": true,
+        "B": false
+      },
+      "missingImportant": {
+        "A": true,
+        "B": false
+      },
+      "rationale": "Antwort B ist die bessere Antwort, da sie die Aussagen mit genauen Quellenangaben untermauert und keine Informationen erfindet. Antwort A erwähnt zwar die Quelle, gibt aber keine konkreten Links an und scheint Informationen zu erfinden. Antwort B bietet zudem detailliertere Informationen und Kontext, was sie umfassender und verlässlicher macht."
+    }
+  },
+  {
+    "caseId": "gruene-at-klima",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "cut",
+      "B": "today"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten sind umfassend und direkt. Sie beantworten die Frage zur Klimapolitik der Grünen in Österreich vollständig und stützen sich gut auf die genannten Quellen. Keine der Antworten erfindet Quellen oder lässt wichtige Aspekte aus."
+    }
+  },
+  {
+    "caseId": "grundsatz-wuerde",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "cut",
+      "B": "today"
+    },
+    "winnerVariant": "today",
+    "result": {
+      "winner": "B",
+      "answersQuestion": {
+        "A": 2,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 2,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": true,
+        "B": false
+      },
+      "rationale": "Antwort B beantwortet die Frage direkter und vollständiger, indem sie die historische Einbettung und programmatische Kontinuität des Titels erklärt. Sie stützt sich gut auf die Quellen und lässt keine wichtigen Aspekte aus, während Antwort A zwar relevante Punkte nennt, aber keine klare Erklärung für den Titel liefert und wichtige historische Zusammenhänge fehlen."
+    }
+  },
+  {
+    "caseId": "gruene-de-vielfalt",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "cut",
+      "B": "today"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten sind sehr ähnlich und beantworten die Frage direkt und vollständig. Sie stützen sich gut auf die Quellen und erfinden keine Aussagen oder Quellen. Es gibt keine wesentlichen Unterschiede in der Qualität oder Vollständigkeit der Informationen."
+    }
+  },
+  {
+    "caseId": "kommunalwiki-bodennutzung",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "cut",
+      "B": "today"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten sind sehr ähnlich und beantworten die Frage direkt und vollständig. Sie stützen sich gut auf die genannten Quellen und erfinden keine Aussagen oder Quellen. Beide Antworten decken alle wichtigen Aspekte ab, die in den Quellen zu finden sind."
+    }
+  },
+  {
+    "caseId": "at-nrw-klima",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "today",
+      "B": "cut"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten sind sehr detailliert und direkt. Sie beantworten die Frage vollständig und sind gut in den Quellen verankert. Keine der Antworten erfindet Quellen oder lässt wichtige Aspekte aus."
+    }
+  },
+  {
+    "caseId": "bayern-artenvielfalt",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "today",
+      "B": "cut"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten sind umfassend und direkt. Sie beantworten die Frage zum Volksbegehren „Rettet die Bienen“ vollständig und stützen sich gut auf die Quellen. Keine der Antworten erfindet Quellen oder lässt wichtige Aspekte aus."
+    }
+  },
+  {
+    "caseId": "berlin-verkehr",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "today",
+      "B": "cut"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten sind sehr ähnlich und beantworten die Frage direkt und vollständig. Sie stützen sich gut auf die Quellen und erfinden keine Aussagen oder Quellen. Es gibt keine wesentlichen Unterschiede zwischen den beiden Antworten."
+    }
+  },
+  {
+    "caseId": "boell-atlas",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "cut",
+      "B": "today"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 2,
+        "B": 2
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten sind sehr ähnlich und gut strukturiert. Sie bieten eine umfassende Übersicht über die Themen Mobilität und Fleisch, basierend auf den Atlanten der Heinrich-Böll-Stiftung. Beide Antworten sind gut in den Quellen verankert und erfüllen die gestellte Frage gleich gut."
+    }
+  },
+  {
+    "caseId": "gruenblog-satzungsreform",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "cut",
+      "B": "today"
+    },
+    "winnerVariant": "cut",
+    "result": {
+      "winner": "A",
+      "answersQuestion": {
+        "A": 3,
+        "B": 2
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 2
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": true
+      },
+      "rationale": "Antwort A beantwortet die Frage direkter und vollständiger, indem sie detaillierter auf die Änderungen und Begründungen eingeht. Die Quellen stützen die Aussagen in Antwort A besser, und es fehlen keine wichtigen Aspekte, während Antwort B einige Details ungenau oder unvollständig darstellt."
+    }
+  },
+  {
+    "caseId": "gruene-at-team",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "today",
+      "B": "cut"
+    },
+    "winnerVariant": "cut",
+    "result": {
+      "winner": "B",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten beantworten die Frage direkt und vollständig und sind gut in den Quellen verankert. Antwort B ist jedoch etwas strukturierter und bietet zusätzliche Informationen zu den Rollen der Abgeordneten, was sie leicht überlegen macht."
+    }
+  },
+  {
+    "caseId": "grundsatz-btw25-klima",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "cut",
+      "B": "today"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten sind sehr ähnlich und beantworten die Frage direkt und vollständig. Sie stützen sich gut auf die genannten Quellen und erfinden keine Aussagen oder Quellen. Beide Antworten decken alle wichtigen Aspekte ab, die in den Quellen enthalten sind."
+    }
+  },
+  {
+    "caseId": "gruene-de-frauentag",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "today",
+      "B": "cut"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten sind sehr ähnlich und decken die Frage umfassend ab. Sie sind beide gut mit den Quellen belegt und erfüllen alle Kriterien gleich gut."
+    }
+  },
+  {
+    "caseId": "neartopic-bvg-monatsabo",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "cut",
+      "B": "today"
+    },
+    "winnerVariant": "cut",
+    "result": {
+      "winner": "A",
+      "answersQuestion": {
+        "A": 2,
+        "B": 1
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 2
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": true
+      },
+      "rationale": "Antwort A geht detaillierter auf verschiedene Ticketarten ein, die in den Quellen genannt werden, auch wenn sie keine direkte Antwort auf die Frage nach dem regulären BVG-Monatsabo gibt. Antwort B ist weniger detailliert und erwähnt nicht alle relevanten Informationen aus den Quellen, wie z.B. die politischen Forderungen zu speziellen Tickets. Antwort A ist daher etwas besser, auch wenn beide die direkte Antwort auf die Frage vermissen lassen."
+    }
+  },
+  {
+    "caseId": "neartopic-abgeordnetenhauswahl",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "today",
+      "B": "cut"
+    },
+    "winnerVariant": "today",
+    "result": {
+      "winner": "A",
+      "answersQuestion": {
+        "A": 3,
+        "B": 2
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": true
+      },
+      "rationale": "Antwort A beantwortet die Frage direkt und vollständig, indem sie das genaue Jahr der nächsten Wahl angibt und sich auf relevante Quellen stützt. Antwort B gibt zwar das Datum der letzten Wahl an, erwähnt jedoch nicht explizit das Jahr der nächsten Wahl, obwohl sie die gleichen Quellen verwendet. Daher ist Antwort A die bessere Wahl."
+    }
+  },
+  {
+    "caseId": "neartopic-muenchen-einwohner",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "today",
+      "B": "cut"
+    },
+    "winnerVariant": "today",
+    "result": {
+      "winner": "A",
+      "answersQuestion": {
+        "A": 1,
+        "B": 1
+      },
+      "groundedInSources": {
+        "A": 2,
+        "B": 0
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Antwort A erwähnt zwar nicht die genaue Einwohnerzahl Münchens, aber sie bezieht sich auf eine Quelle und gibt an, wo man diese Information finden könnte. Antwort B gibt keine zusätzlichen Hinweise und bezieht sich auf keine Quellen. Daher ist Antwort A etwas besser, da sie sich auf eine Quelle bezieht und einen Hinweis gibt, wo die Information zu finden ist."
+    }
+  },
+  {
+    "caseId": "neartopic-landesvorsitz-bayern",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "today",
+      "B": "cut"
+    },
+    "winnerVariant": "cut",
+    "result": {
+      "winner": "B",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 2,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": true,
+        "B": false
+      },
+      "rationale": "Antwort B ist detaillierter und bietet mehr Kontext, einschließlich der Parteitage und der Bezeichnungen, die den Quellen entnommen wurden. Antwort A erwähnt zwar korrekt die Namen der Vorsitzenden, verweist aber auf eine Quelle, die nicht direkt die Frage beantwortet, und lässt wichtige Details aus, die in den Quellen enthalten sind."
+    }
+  },
+  {
+    "caseId": "neartopic-moor-foerdersumme",
+    "comparisonId": "cut-vs-today",
+    "challenger": "cut",
+    "baseline": "today",
+    "mapping": {
+      "A": "cut",
+      "B": "today"
+    },
+    "winnerVariant": "tie",
+    "result": {
+      "winner": "tie",
+      "answersQuestion": {
+        "A": 3,
+        "B": 3
+      },
+      "groundedInSources": {
+        "A": 3,
+        "B": 3
+      },
+      "inventedSource": {
+        "A": false,
+        "B": false
+      },
+      "missingImportant": {
+        "A": false,
+        "B": false
+      },
+      "rationale": "Beide Antworten sind gleich gut. Sie beantworten die Frage direkt und vollständig, indem sie klarstellen, dass die genauen Fördersummen für die Moorrenaturierung im Jahr 2024 in den bereitgestellten Quellen nicht enthalten sind. Beide Antworten stützen sich auf die genannten Quellen und erfüllen alle Kriterien gleich gut."
+    }
+  }
+]

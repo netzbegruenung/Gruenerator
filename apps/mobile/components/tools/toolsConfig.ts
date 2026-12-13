@@ -1,7 +1,9 @@
 import { toolIconKey, type ToolIconKey } from '@gruenerator/shared/icons';
 import { DOKU_URL, NEWSLETTER_SIGNUP_URL } from '@gruenerator/shared/links';
 import { type IoniconsIconName } from '@react-native-vector-icons/ionicons';
+import { Platform } from 'react-native';
 
+import { isVideoEditorSupported } from '../../services/videoEditorSupport';
 import { type AppRoute } from '../../types/routes';
 
 export interface ToolDef {
@@ -26,14 +28,6 @@ export interface LinkToolDef {
 export type WorkplaceTool = ToolDef | LinkToolDef;
 
 export const isLinkTool = (tool: WorkplaceTool): tool is LinkToolDef => 'href' in tool;
-
-const GRUENERATOREN: ToolDef = {
-  id: 'agents',
-  title: 'Grüneratoren',
-  description: 'Agents, Rezepte & Aufgaben',
-  icon: toolIconKey('agents'),
-  route: '/(focused)/agents',
-};
 
 /** Agents, Rezepte, Vorlagen, Sticker und Hintergründe zum Holen (web: `tool-marktplatz`). */
 const MARKTPLATZ: ToolDef = {
@@ -60,29 +54,25 @@ const SCANNER: ToolDef = {
   route: '/(focused)/scanner',
 };
 
-const VORLAGEN: ToolDef = {
-  id: 'vorlagen',
-  title: 'Vorlagen',
-  description: 'Design-Vorlagen',
-  icon: toolIconKey('vorlagen'),
-  route: '/(focused)/vorlagen',
+/**
+ * Web's `/studio`: new designs by format, „Deine Inhalte" and the Vorlagen. It
+ * replaced the Vorlagen tile (id `vorlagen`, still read by the favourites
+ * migration); the catalogue opens from the Studio's „Alle".
+ */
+const STUDIO: ToolDef = {
+  id: 'studio',
+  title: 'Studio',
+  description: 'Designs, Videos & Vorlagen',
+  icon: toolIconKey('studio'),
+  route: '/(focused)/studio',
 };
 
 /**
- * The Studio tools, mirroring web's /studio landing strip: the create menu on
- * Arbeiten, and the drawer once starred.
+ * The Studio tools, mirroring web's Studio overview: the create menu on
+ * Arbeiten, and the drawer once starred. Sharepics and KI-Bilder are made in
+ * the chat, as on web — the Bild-Editor and its tile are gone.
  */
 export const STUDIO_TOOLS: ToolDef[] = [
-  // One entry for KI-Bild and Sharepic: the Bild-Editor switches between them,
-  // as on web. The id stays (F1, favourites persist it); a starred `sharepic`
-  // is shown as this one, see `ThreadListDrawer`.
-  {
-    id: 'ki-bildgenerierung',
-    title: 'Bild erstellen',
-    description: 'KI-Bild oder Sharepic',
-    icon: toolIconKey('ki-bildgenerierung'),
-    route: '/(focused)/bild-editor',
-  },
   {
     id: 'reel',
     title: 'Reel',
@@ -90,6 +80,18 @@ export const STUDIO_TOOLS: ToolDef[] = [
     icon: toolIconKey('reel'),
     route: '/(focused)/reel',
   },
+  // Web's `studio-videoeditor`, in the WebView; from iOS 26, see `isVideoEditorSupported`.
+  ...(isVideoEditorSupported(Platform.OS, Platform.Version)
+    ? [
+        {
+          id: 'videoeditor',
+          title: 'Video-Editor',
+          description: 'Clips schneiden & gestalten',
+          icon: toolIconKey('videoeditor'),
+          route: '/(fullscreen)/video-editor',
+        } satisfies ToolDef,
+      ]
+    : []),
   {
     id: 'profilbild',
     title: 'Profilbild',
@@ -107,28 +109,42 @@ export const STUDIO_TOOLS: ToolDef[] = [
 ];
 
 /**
+ * Speeches of a party convention (web: `parteitage`). Admin-only like on web,
+ * so it is not in the static list: `useStudioTools` adds it.
+ */
+export const PARTEITAGE_TOOL: ToolDef = {
+  id: 'parteitage',
+  title: 'Parteitage',
+  description: 'Reden ansehen und schneiden',
+  icon: toolIconKey('parteitage'),
+  route: '/(focused)/parteitage',
+};
+
+/**
  * Ionicons equivalents of the studio tools' shared glyph keys, for the places
  * that speak Ionicons (`EmptyState`, the create sheet's rows).
  */
 export const STUDIO_TOOL_GLYPHS: Record<string, IoniconsIconName> = {
-  'ki-bildgenerierung': 'sparkles',
   reel: 'videocam',
+  videoeditor: 'film',
+  parteitage: 'mic',
   profilbild: 'person-circle',
   sticker: 'happy',
 };
 
 /**
- * The tools on top of Arbeiten, two rows of four: Grüneratoren, Wissen,
- * Projekte (web's order) and the Marktplatz, then Vorlagen, Übersetzer, Scanner
- * and „Weitere" — favourites first, the dock sorts. „Weitere" holds the rest,
+ * The tools on top of Arbeiten: Wissen, Projekte and the Marktplatz, then
+ * Studio, Übersetzer, Scanner and „Weitere" — favourites first, the dock sorts.
+ * There is no Grüneratoren tile: Projekte is the one place to work in; the
+ * `/(focused)/agents` screen stays for the links that open it (all recipes in
+ * the composer, all tasks of a project). „Weitere" holds the rest,
  * the Doku and the newsletter as links, like web's Weitere menu. Scanner has no
  * web tile; it is the one mobile-only tool.
  *
  * Ids are F1 frozen: the favourites store persists them, so they keep their
- * spelling even where the title changed (`agents` is titled "Grüneratoren" now).
+ * spelling even where the title changed.
  */
 export const WORKPLACE_TILES: WorkplaceTool[] = [
-  GRUENERATOREN,
   {
     id: 'wissen',
     title: 'Wissen',
@@ -138,7 +154,7 @@ export const WORKPLACE_TILES: WorkplaceTool[] = [
   },
   PROJEKTE,
   MARKTPLATZ,
-  VORLAGEN,
+  STUDIO,
   {
     id: 'uebersetzer',
     title: 'Übersetzer',

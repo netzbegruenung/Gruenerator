@@ -108,7 +108,11 @@ function Status({
 
 type CloudSource = { kind: 'wolke' | 'drive'; id: string; label: string };
 
-const DRIVE_LABELS: Record<string, string> = { microsoft: 'OneDrive', google: 'Google Drive' };
+const DRIVE_LABELS: Record<string, string> = {
+  microsoft: 'OneDrive',
+  google: 'Google Drive',
+  'microsoft-teams': 'Teams',
+};
 
 /**
  * Wolke-Freigaben und verbundene Laufwerke in einer Ansicht, wie web's
@@ -407,7 +411,7 @@ export const MentionPickerSheet = memo(function MentionPickerSheet({
   }, [source, theme, wolke, connect, webpageUrl, toggleWolke, toggleConnect]);
 
   return (
-    <BottomSheet visible={source != null} onClose={close} maxHeight="80%">
+    <BottomSheet visible={source != null} onClose={close} maxHeight="80%" keyboardAvoiding>
       <Text style={[styles.title, { color: theme.text }]}>{source ? TITLES[source] : ''}</Text>
       <ScrollView>{body}</ScrollView>
       {count > 0 ? (

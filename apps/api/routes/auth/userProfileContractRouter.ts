@@ -145,13 +145,17 @@ export const userProfileContractRouter = s.router(userProfileContract, {
         avatar_robot_id,
         custom_prompt,
         default_startpage,
+        start_layout,
         feedback_button,
         reduce_motion,
         reduce_transparency,
         show_skip_link,
+        show_page_elements,
         tts_voice_id,
         memory_enabled,
         proactive_briefing_enabled,
+        scheduled_tasks_enabled,
+        memory_auto_enabled,
         ai_consent,
       } = args.body;
 
@@ -166,14 +170,19 @@ export const userProfileContractRouter = s.router(userProfileContract, {
       // setting a known admin address. The IdP (Keycloak) is authoritative for email.
       if (custom_prompt !== undefined) updateData.custom_prompt = custom_prompt || null;
       if (default_startpage !== undefined) updateData.default_startpage = default_startpage;
+      if (start_layout !== undefined) updateData.start_layout = start_layout;
       if (feedback_button !== undefined) updateData.feedback_button = feedback_button;
       if (reduce_motion !== undefined) updateData.reduce_motion = reduce_motion;
       if (reduce_transparency !== undefined) updateData.reduce_transparency = reduce_transparency;
       if (show_skip_link !== undefined) updateData.show_skip_link = show_skip_link;
+      if (show_page_elements !== undefined) updateData.show_page_elements = show_page_elements;
       if (tts_voice_id !== undefined) updateData.tts_voice_id = tts_voice_id;
       if (memory_enabled !== undefined) updateData.memory_enabled = memory_enabled;
       if (proactive_briefing_enabled !== undefined)
         updateData.proactive_briefing_enabled = proactive_briefing_enabled;
+      if (scheduled_tasks_enabled !== undefined)
+        updateData.scheduled_tasks_enabled = scheduled_tasks_enabled;
+      if (memory_auto_enabled !== undefined) updateData.memory_auto_enabled = memory_auto_enabled;
       // Der Zeitstempel kommt vom Server, nicht vom Client: er ist der Nachweis
       // der Einwilligung (Art. 7 Abs. 1 DSGVO). Widerruf löscht ihn, damit der
       // Dialog beim nächsten Aufruf wieder erscheint.
@@ -185,6 +194,11 @@ export const userProfileContractRouter = s.router(userProfileContract, {
         updateData
       );
       const data = await profileService.updateProfile(user.id, updateData);
+      // Widerruf: die Startvorschläge stammen aus den eigenen Chats, sie gehen mit.
+      if (ai_consent === false) {
+        const { forgetStartSuggestions } = await import('../../services/startSuggestions/cache.js');
+        await forgetStartSuggestions(user.id);
+      }
 
       const sessionUser = args.req.user as UserProfile | undefined;
       if (sessionUser) {

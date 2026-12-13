@@ -25,6 +25,7 @@
 import { z } from 'zod';
 
 import { boardPreviewSchema } from './boards.js';
+import { canvasFormatIdSchema } from './sharepicVorlagen.js';
 import { storedContentOriginSchema } from './shares.js';
 
 export const contentKindSchema = z.enum(['doc', 'board', 'image', 'video', 'canvas']);
@@ -80,6 +81,12 @@ export const videoContentItemSchema = contentItemBaseSchema.extend({
 export const canvasContentItemSchema = contentItemBaseSchema.extend({
   kind: z.literal('canvas'),
   thumbnailUrl: z.string().nullable(),
+  /**
+   * The canvas format id (`post-portrait`, `story-portrait`, `slide-16-9` …). A
+   * stored string: a newer client may have written an id this server does not know.
+   */
+  format: z.string().nullable().optional(),
+  pageCount: z.number().nullable().optional(),
 });
 
 export const contentItemSchema = z.discriminatedUnion('kind', [
@@ -135,10 +142,12 @@ export const contentErrorSchema = z.object({
  * What `?typ=` narrows the Mediathek to. `image`/`video`/`audio` are the old
  * media-type filters (canvas Sharepics count as images, Reels as videos); the
  * rest follow provenance. Old rows whose origin the backfill could not decide
- * (`unknown`) sit with the Sharepics, as everywhere else.
+ * (`unknown`) sit with the Sharepics, as everywhere else. `design` is every
+ * canvas document and nothing else: sharepics, stories, slide decks, banners.
  */
 export const mediathekFilterSchema = z.enum([
   'all',
+  'design',
   'sharepic',
   'ki',
   'reel',
@@ -174,20 +183,36 @@ export const mediathekMediaItemSchema = z.object({
 });
 
 /**
- * Everything the user has in the Mediathek: their media files, their Reels and
- * the editable canvas Sharepics, as one list ordered by date.
+ * A Video-Editor project. Only in the Mediathek, not in `/api/content`:
+ * `href` opens the editor, the tile shows the poster of the clip it opens on.
+ */
+export const mediathekVideoProjectItemSchema = contentItemBaseSchema.extend({
+  kind: z.literal('videoProject'),
+  /** Null until the project holds a Mediathek clip with a poster (or an image). */
+  thumbnailUrl: z.string().nullable(),
+});
+
+/**
+ * Everything the user has in the Mediathek: their media files (minus uploaded
+ * videos, which are raw material of the Video Editor), their Reels, their
+ * Video-Editor projects and the editable canvas Sharepics, as one list ordered
+ * by date.
  */
 export const mediathekItemSchema = z.discriminatedUnion('kind', [
   mediathekMediaItemSchema,
   videoContentItemSchema,
   canvasContentItemSchema,
+  mediathekVideoProjectItemSchema,
 ]);
 
 export type MediathekItem = z.infer<typeof mediathekItemSchema>;
 export type MediathekMediaItem = z.infer<typeof mediathekMediaItemSchema>;
+export type MediathekVideoProjectItem = z.infer<typeof mediathekVideoProjectItemSchema>;
 
 export const mediathekQuerySchema = z.object({
   typ: mediathekFilterSchema.optional(),
+  /** Narrows to the canvas documents of one format; every other kind drops out. */
+  format: canvasFormatIdSchema.optional(),
   search: z.string().optional(),
   sort: z.enum(['newest', 'oldest']).optional(),
   limit: z.string().optional(),

@@ -1,4 +1,6 @@
 import { type ConventionDetail, type ConventionSpeechPublic } from '@gruenerator/contracts';
+import { useConvention, useUnlockConvention } from '@gruenerator/shared/parteitage';
+import { formatDateRange, speechDisplayPlace } from '@gruenerator/shared/utils';
 import {
   Button,
   DropdownMenu,
@@ -10,7 +12,7 @@ import {
   TabsList,
   TabsTrigger,
 } from '@gruenerator/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   HiOutlineCalendar,
   HiOutlineChevronDown,
@@ -19,15 +21,13 @@ import {
   HiOutlineBuildingOffice,
   HiOutlinePlay,
 } from 'react-icons/hi2';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { PageHero, PageShell } from '../../components/common/PageHero';
 
 import { SpeechDetail } from './components/SpeechDetail';
 import { SpeechFilterBar, SpeechGrid, type SpeechToolbarFilters } from './components/SpeechGrid';
 import { UnlockDialog } from './components/UnlockDialog';
-import { formatDateRange } from './formatDateRange';
-import { useConvention, useUnlockConvention } from './hooks/useParteitage';
 import { ParteitagStats } from './stats/ParteitagStats';
 import { useParteitagFilters } from './stats/useParteitagFilters';
 
@@ -35,7 +35,6 @@ import type { ReactNode } from 'react';
 
 const NO_TOOLBAR_FILTERS: SpeechToolbarFilters = {
   search: '',
-  day: null,
   kv: null,
   seatType: null,
 };
@@ -78,13 +77,15 @@ function Figure({ value, label }: { value: number; label: string }) {
 
 function ConventionHeader({ convention }: { convention: ConventionDetail }) {
   const days = new Set(convention.speeches.map((s) => s.day)).size;
-  const places = new Set(convention.speeches.map((s) => s.listPlace)).size;
+  const places = new Set(
+    convention.speeches.map(speechDisplayPlace).filter((p): p is number => p !== null)
+  ).size;
   return (
     <header className="flex flex-col gap-sm">
       <Breadcrumb current={convention.shortTitle} />
       <div className="flex flex-wrap items-start justify-between gap-md">
         <div className="flex min-w-0 flex-1 basis-80 flex-col gap-sm">
-          <h1 className="m-0 text-[clamp(1.375rem,3vw,1.75rem)] leading-tight font-bold text-balance text-foreground-heading">
+          <h1 className="m-0 text-[clamp(1.375rem,3vw,1.75rem)] leading-tight font-bold text-balance break-words hyphens-auto text-foreground-heading">
             {convention.title}
           </h1>
           <p className="m-0 flex flex-wrap gap-x-md gap-y-1 text-sm text-foreground-muted">
@@ -145,8 +146,46 @@ export default function ParteitagPage() {
   const [toolbar, setToolbar] = useState<SpeechToolbarFilters>(NO_TOOLBAR_FILTERS);
   const [statFilters, setStatFilters] = useParteitagFilters();
   const [params, setParams] = useSearchParams();
-  const [selected, setSelected] = useState<ConventionSpeechPublic | null>(null);
+  const location = useLocation();
   const tab = params.get('ansicht') === 'statistik' ? 'statistik' : 'reden';
+  const redeSlug = params.get('rede');
+  const speeches = data && !data.locked ? data.convention.speeches : null;
+  const selected = (redeSlug && speeches?.find((s) => s.slug === redeSlug)) || null;
+
+  // Ein geteilter Link auf eine Rede, die es nicht (mehr) gibt, öffnet nichts.
+  useEffect(() => {
+    if (redeSlug && speeches && !selected) {
+      setParams(
+        (prev) => {
+          const p = new URLSearchParams(prev);
+          p.delete('rede');
+          return p;
+        },
+        { replace: true }
+      );
+    }
+  }, [redeSlug, speeches, selected, setParams]);
+
+  // Öffnen legt einen Verlaufseintrag an, damit „Zurück" die Rede schließt.
+  const openSpeech = (speech: ConventionSpeechPublic) => {
+    const p = new URLSearchParams(params);
+    p.set('rede', speech.slug);
+    void navigate({ search: `?${p.toString()}` }, { state: { redeFromGrid: true } });
+  };
+  const closeSpeech = () => {
+    if ((location.state as { redeFromGrid?: boolean } | null)?.redeFromGrid) {
+      void navigate(-1);
+      return;
+    }
+    setParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        p.delete('rede');
+        return p;
+      },
+      { replace: true }
+    );
+  };
 
   const setTab = (next: string) =>
     setParams(
@@ -224,7 +263,6 @@ export default function ParteitagPage() {
                 seatType: null,
                 topic: null,
                 day: null,
-                outcome: null,
                 kreis: null,
               })
             }
@@ -232,7 +270,7 @@ export default function ParteitagPage() {
           <SpeechGrid
             speeches={convention.speeches}
             filters={{ ...toolbar, stats: statFilters }}
-            onSelect={setSelected}
+            onSelect={openSpeech}
           />
         </TabsContent>
         <TabsContent value="statistik">
@@ -244,7 +282,7 @@ export default function ParteitagPage() {
           />
         </TabsContent>
       </Tabs>
-      <SpeechDetail speech={selected} onClose={() => setSelected(null)} />
+      <SpeechDetail speech={selected} onClose={closeSpeech} />
     </PageShell>
   );
 }

@@ -12,10 +12,12 @@ import {
   instanceAdminAppBundlesResponseSchema,
   instanceAdminSetAdminBodySchema,
   instanceAdminSetPandaBodySchema,
+  instanceAdminSetSitesBodySchema,
   instanceAdminUserResponseSchema,
   instanceAdminUsersQuerySchema,
   instanceAdminUsersResponseSchema,
   instanceAdminRolesResponseSchema,
+  instanceAdminSherpaIdCoverageResponseSchema,
   instanceAdminOverviewErrorResponseSchema,
 } from '../schemas/instanceAdminOverview.js';
 
@@ -57,6 +59,25 @@ export const instanceAdminOverviewContract = c.router(
         500: instanceAdminOverviewErrorResponseSchema,
       },
       summary: 'Unlock or lock the Panda model lane for one account (admin)',
+    },
+
+    /**
+     * PATCH /api/auth/admin/bgst/users/:userId/sites
+     * Unlock or lock Sites for one account.
+     */
+    setUserSites: {
+      method: 'PATCH',
+      path: '/api/auth/admin/bgst/users/:userId/sites',
+      pathParams: z.object({ userId: z.string().guid() }),
+      body: instanceAdminSetSitesBodySchema,
+      responses: {
+        200: instanceAdminUserResponseSchema,
+        401: instanceAdminOverviewErrorResponseSchema,
+        403: instanceAdminOverviewErrorResponseSchema,
+        404: instanceAdminOverviewErrorResponseSchema,
+        500: instanceAdminOverviewErrorResponseSchema,
+      },
+      summary: 'Unlock or lock Sites for one account (admin)',
     },
 
     /**
@@ -110,6 +131,22 @@ export const instanceAdminOverviewContract = c.router(
         500: instanceAdminOverviewErrorResponseSchema,
       },
       summary: 'Mobile app bundles in use and their reach (admin)',
+    },
+
+    /**
+     * GET /api/auth/admin/bgst/sherpa-id-coverage
+     * How far collecting Grünes-Netz Sherpa IDs has come, ahead of the broker switch.
+     */
+    getSherpaIdCoverage: {
+      method: 'GET',
+      path: '/api/auth/admin/bgst/sherpa-id-coverage',
+      responses: {
+        200: instanceAdminSherpaIdCoverageResponseSchema,
+        401: instanceAdminOverviewErrorResponseSchema,
+        403: instanceAdminOverviewErrorResponseSchema,
+        500: instanceAdminOverviewErrorResponseSchema,
+      },
+      summary: 'Sherpa ID collection coverage for Grünes-Netz accounts (admin)',
     },
   },
   { pathPrefix: '' }

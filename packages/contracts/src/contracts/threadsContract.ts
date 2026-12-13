@@ -8,6 +8,10 @@ import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
 
 import {
+  sharepicQuickEditBodySchema,
+  sharepicQuickEditResponseSchema,
+} from '../schemas/sharepicCreator/quickEdit.js';
+import {
   threadListResponseSchema,
   createThreadBodySchema,
   createThreadResponseSchema,
@@ -18,11 +22,12 @@ import {
   generateTitleResponseSchema,
   tabularFilesResponseSchema,
   saveReviewedSharepicBodySchema,
+  saveSharepicAltTextBodySchema,
   successResponseSchema,
   deleteThreadResponseSchema,
   errorResponseSchema,
   codedErrorResponseSchema,
-  threadStatusSchema,
+  listThreadsQuerySchema,
 } from '../schemas/threads.js';
 
 const c = initContract();
@@ -32,16 +37,16 @@ export const threadsContract = c.router(
     /**
      * GET /api/chat-service/threads
      * List all threads for the authenticated user (including shared + group threads).
-     * Optional ?status=archived query param.
+     * Optional ?status=archived. Optional ?limit=&before= page the list newest-first,
+     * ?threadId= looks up a single thread; without them the whole list is returned.
      */
     list: {
       method: 'GET',
       path: '/api/chat-service/threads',
-      query: z.object({
-        status: threadStatusSchema.optional(),
-      }),
+      query: listThreadsQuerySchema,
       responses: {
         200: threadListResponseSchema,
+        400: errorResponseSchema,
         401: errorResponseSchema,
         500: errorResponseSchema,
       },
@@ -207,6 +212,53 @@ export const threadsContract = c.router(
         500: errorResponseSchema,
       },
       summary: 'Save the reviewed spec of a chat creator sharepic',
+    },
+
+    /**
+     * PUT /api/chat-service/threads/:threadId/sharepic-variants/:variantId/alt-text
+     * The alt text the person confirmed for one image of a chat sharepic or
+     * carousel slide, kept on the persisted variant (`confirmedAlts`) so a
+     * reload and a shared thread show it.
+     */
+    saveSharepicAltText: {
+      method: 'PUT',
+      path: '/api/chat-service/threads/:threadId/sharepic-variants/:variantId/alt-text',
+      pathParams: z.object({ threadId: z.string(), variantId: z.string() }),
+      body: saveSharepicAltTextBodySchema,
+      responses: {
+        200: successResponseSchema,
+        401: errorResponseSchema,
+        404: errorResponseSchema,
+        500: errorResponseSchema,
+      },
+      summary: 'Save the confirmed alt text of a chat sharepic image',
+    },
+
+    /**
+     * POST /api/chat-service/threads/:threadId/sharepic-variants/:variantId/quick-edit
+     * The panel's „Text bearbeiten“ / „Hintergrund tauschen“ on a chat creator
+     * sharepic (canvasType freeform*). A sibling of the canvas route
+     * `sharepic-ops`, not an extension: that one writes canvas versions of a
+     * template descriptor, while a creator sharepic is a spec on the thread's
+     * message until someone opens it. No model runs: the server applies the
+     * typed texts / resolves the stock query, validates the result against the
+     * spec schema and saves it like a reviewed spec. 422 when the edit does
+     * not fit the spec or no photo was found.
+     */
+    quickEditSharepic: {
+      method: 'POST',
+      path: '/api/chat-service/threads/:threadId/sharepic-variants/:variantId/quick-edit',
+      pathParams: z.object({ threadId: z.string(), variantId: z.string() }),
+      body: sharepicQuickEditBodySchema,
+      responses: {
+        200: sharepicQuickEditResponseSchema,
+        401: errorResponseSchema,
+        403: errorResponseSchema,
+        404: errorResponseSchema,
+        422: errorResponseSchema,
+        500: errorResponseSchema,
+      },
+      summary: 'Quick edit of a chat creator sharepic (texts, stock background)',
     },
   },
   { pathPrefix: '' }

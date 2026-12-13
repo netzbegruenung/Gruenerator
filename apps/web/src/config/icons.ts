@@ -1,5 +1,12 @@
-import { CiMemoPad } from 'react-icons/ci';
+import GrueneratorGPTIcon from '../components/common/GrueneratorGPTIcon';
+import GrueneratorHomeIcon from '../components/icons/GrueneratorHomeIcon';
+import WorkplaceIcon from '../components/icons/WorkplaceIcon';
+
+import type { ComponentType } from 'react';
+import type { IconBaseProps } from 'react-icons';
+
 import {
+  CiMemoPad,
   FaInstagram,
   FaFacebook,
   FaTwitter,
@@ -8,10 +15,12 @@ import {
   FaBook,
   FaTiktok,
   FaMagic,
-} from 'react-icons/fa';
-import { FaFileWord } from 'react-icons/fa6';
-import { FiUpload, FiFile, FiX, FiFileText, FiCheck } from 'react-icons/fi';
-import {
+  FaFileWord,
+  FiUpload,
+  FiFile,
+  FiX,
+  FiFileText,
+  FiCheck,
   HiInformationCircle,
   HiOutlineTrash,
   HiRefresh,
@@ -22,6 +31,7 @@ import {
   HiMicrophone,
   HiClipboardCheck,
   HiUserGroup,
+  LuFolderCog,
   HiPencilAlt,
   HiClipboardList,
   HiQuestionMarkCircle,
@@ -32,15 +42,11 @@ import {
   HiVolumeUp,
   HiVolumeOff,
   HiOutlineDocumentText,
-} from 'react-icons/hi';
-import {
   IoDownloadOutline,
   IoCopyOutline,
   IoShareOutline,
   IoAccessibilityOutline,
   IoAccessibility,
-} from 'react-icons/io5';
-import {
   PiFileText,
   PiNewspaper,
   PiMagicWand,
@@ -65,7 +71,6 @@ import {
   PiSquaresFour,
   PiScan,
   PiUserCircle,
-  PiArrowsOut,
   PiScissors,
   PiSpeakerHigh,
   PiSticker,
@@ -78,14 +83,10 @@ import {
   PiPresentation,
   PiImages,
   PiLeaf,
-} from 'react-icons/pi';
-import { RiMagicLine, RiRobot3Line } from 'react-icons/ri';
-
-import GrueneratorGPTIcon from '../components/common/GrueneratorGPTIcon';
-import GrueneratorHomeIcon from '../components/icons/GrueneratorHomeIcon';
-
-import type { ComponentType } from 'react';
-import type { IconBaseProps } from 'react-icons';
+  PiConfetti,
+  RiMagicLine,
+  RiRobot3Line,
+} from '@/config/shellIcons.generated';
 
 /**
  * Icon component type used throughout the registry
@@ -136,6 +137,7 @@ export type NavigationIconName =
   | 'suche'
   | 'reel'
   | 'videoEditor'
+  | 'kiSchnitt'
   | 'sharepic'
   | 'datenbank'
   | 'vorlagen'
@@ -144,7 +146,6 @@ export type NavigationIconName =
   | 'barrierefreiheit'
   | 'imagine'
   | 'profilbild'
-  | 'bild-erweitern'
   | 'freisteller'
   | 'mediathek'
   | 'sticker'
@@ -152,6 +153,7 @@ export type NavigationIconName =
   | 'texte'
   | 'eigene'
   | 'home'
+  | 'workplace'
   | 'scanner'
   | 'reisekosten'
   | 'messenger'
@@ -167,6 +169,7 @@ export type NavigationIconName =
   | 'voice'
   | 'monitor'
   | 'transparenz'
+  | 'wrapped'
   | 'zeichenzaehler'
   | 'uebersetzer';
 
@@ -266,6 +269,7 @@ export const ICONS: IconRegistry = {
     suche: PiMagnifyingGlass,
     reel: PiVideoCamera,
     videoEditor: PiFilmSlate,
+    kiSchnitt: PiMagicWand,
     sharepic: PiImageSquare,
     datenbank: PiArchive,
     vorlagen: PiPaintBrush,
@@ -274,7 +278,6 @@ export const ICONS: IconRegistry = {
     barrierefreiheit: IoAccessibilityOutline,
     imagine: RiMagicLine,
     profilbild: PiUserCircle,
-    'bild-erweitern': PiArrowsOut,
     freisteller: PiScissors,
     mediathek: PiImages,
     sticker: PiSticker,
@@ -282,6 +285,7 @@ export const ICONS: IconRegistry = {
     texte: PiArticle,
     eigene: PiWrench,
     home: GrueneratorHomeIcon,
+    workplace: WorkplaceIcon,
     scanner: PiScan,
     reisekosten: PiReceipt,
     messenger: PiChatCircle,
@@ -289,7 +293,7 @@ export const ICONS: IconRegistry = {
     boards: PiSquaresFour,
     sheets: PiTable,
     presentations: PiPresentation,
-    projekte: HiUserGroup,
+    projekte: LuFolderCog,
     notebooks: FaBook,
     research: PiBrain,
     desk: PiDesktop,
@@ -297,6 +301,7 @@ export const ICONS: IconRegistry = {
     voice: PiSpeakerHigh,
     monitor: PiChartBar,
     transparenz: PiLeaf,
+    wrapped: PiConfetti,
     zeichenzaehler: PiTextAa,
     uebersetzer: PiTranslate,
   },

@@ -120,7 +120,10 @@ export const docsService = {
    */
   async fetchDocuments(): Promise<Document[]> {
     if (DEV_FIXTURES_ENABLED) return DEV_DOCUMENTS;
-    const response = await apiRequest<Document[]>('get', `${ENDPOINTS.LIST}?preview=true`);
+    const response = await apiRequest<Document[]>(
+      'get',
+      `${ENDPOINTS.LIST}?preview=true&include=pdf`
+    );
     return response || [];
   },
 

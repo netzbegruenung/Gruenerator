@@ -1,10 +1,15 @@
 import { Button } from '@gruenerator/ui';
-import { FaHome } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
+
+import { FaHome } from '@/config/shellIcons.generated';
 
 const NotFound = () => {
   return (
     <div className="not-found-container">
+      {/* The server answers every path with the app shell and status 200, so
+          this tag is the only signal that keeps unknown URLs out of search
+          indexes. React hoists it into <head> and removes it on unmount. */}
+      <meta name="robots" content="noindex" />
       <div className="not-found-content">
         <h1>404</h1>
         <h2>Seite nicht gefunden</h2>

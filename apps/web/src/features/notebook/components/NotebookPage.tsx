@@ -8,12 +8,14 @@ import {
   NotebookComposer,
   UserMessage,
   notebookComposerModeDef,
-  toNotebookAnswerMode,
   notebookDepthDef,
   notebookMentionables,
   supportsSourceTier,
   useAgentStore,
+  useNotebookRecipeGroups,
   type CategoryFilterConfig,
+  type Mentionable,
+  type CitationOriginalViewer,
   type CategoryFilterField,
   type NotebookMessageMetadata,
 } from '@gruenerator/chat';
@@ -26,12 +28,24 @@ import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
 import PageContainer from '../../../components/common/PageContainer';
 import ErrorBoundary from '../../../components/ErrorBoundary';
+import { useDocumentTitle } from '../../../components/hooks/useDocumentTitle';
 import { useAuthStore } from '../../../stores/authStore';
 import { whenIdle } from '../../../utils/whenIdle';
 import { useModelPreferences } from '../../models/hooks/useModelPreferences';
-import { buildChatHandoffUrl, createRepeatGuard, readChatHandoff } from '../chatHandoff';
-import { getNotebookConfig } from '../config/notebookPagesConfig';
-import { getNotebookById } from '../config/notebooksConfig';
+import { useRecordItemUsage } from '../../usage/useItemUsage';
+import {
+  buildChatHandoffUrl,
+  createRepeatGuard,
+  readChatHandoff,
+  RECIPE_ID_PARAM,
+  RECIPE_PARAM,
+} from '../chatHandoff';
+import {
+  getNotebookConfig,
+  getNotebookConfigByCollectionId,
+  getNotebookPath,
+} from '../config/notebookPagesConfig';
+import { getNotebookById, getNotebookByPath } from '../config/notebooksConfig';
 import { useNotebookChatBridge } from '../hooks/useNotebookChatBridge';
 import { useNotebookCollection } from '../hooks/useNotebookCollection';
 import { prefetchNotebookOverview } from '../hooks/useNotebookOverview';
@@ -99,9 +113,6 @@ interface NotebookPageContentProps {
    * (ownership-checked, no facet filter UI). Scopes the start page's live search.
    */
   manualSearchNotebookId?: string;
-  /** Replace the plain question composer with the omni composer (ask/route/
-   *  open/research in one input). Used by the /notebooks index surface. */
-  omniComposer?: boolean;
   /** Disable the startpage's own page background when embedded in a surface
    *  that paints its own (workplace "Wissen" tab tint). Defaults to true. */
   pageGradient?: boolean;
@@ -131,7 +142,6 @@ export const NotebookPageContent = ({
   showManualSearch = true,
   hideGlobalChat = false,
   manualSearchNotebookId,
-  omniComposer = false,
   pageGradient = true,
   tabBar,
 }: NotebookPageContentProps): React.ReactElement => {
@@ -139,6 +149,7 @@ export const NotebookPageContent = ({
   const isSingleSystem = !isMulti && config.collections[0]?.id.endsWith('-system');
   const systemCollectionId = isSingleSystem ? config.collections[0].id : null;
   const locale = useAuthStore((state) => state.locale);
+  useDocumentTitle(config.title);
   // Die Reihe, die sich Unterhaltung und Quellenleser teilen — das Panel misst
   // sie, um zwischen Spalte und Sheet zu entscheiden.
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -168,6 +179,15 @@ export const NotebookPageContent = ({
   const setAnswerMode = useAgentStore((s) => s.setNotebookAnswerMode);
   const answerMode = notebookComposerModeDef(storedAnswerMode).mode;
   const [searchParams, setSearchParams] = useSearchParams();
+  // The query string as of the latest render. `setSearchParams(prev => …)`
+  // hands over the `prev` of the render that created the callback, and the
+  // `thread_created` callback can run on an older one: it lands right after
+  // `PendingQuestionSender` dropped `?frage=`, and live (27.11.2026) `prev`
+  // put the question back into the URL, so every reload sent it again.
+  const searchParamsRef = useRef(searchParams);
+  useEffect(() => {
+    searchParamsRef.current = searchParams;
+  }, [searchParams]);
   // A question opened from another tab's start page, with the filters it was
   // asked under — read once, the sender clears the params after sending.
   const [handoff] = useState(() => readChatHandoff(searchParams));
@@ -181,14 +201,66 @@ export const NotebookPageContent = ({
       setThreadId(newThreadId);
       // Put the fresh conversation in the URL so reloading stays inside it.
       setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
+        () => {
+          const next = new URLSearchParams(searchParamsRef.current);
           next.set('thread', newThreadId);
           return next;
         },
         { replace: true }
       );
     },
+    [setSearchParams]
+  );
+
+  // Das Rezept steht in der URL (`?rezept=`, `?rezeptId=` wie auf /chat): so
+  // überlebt es den Reload und geht mit einer Frage in den neuen Tab. Gesendet
+  // wird, was in der URL steht; die Liste liefert nur Titel und Symbol.
+  const notebookRegistryId = useMemo(() => {
+    const pageConfig = systemCollectionId
+      ? getNotebookConfigByCollectionId(systemCollectionId)
+      : undefined;
+    return pageConfig ? (getNotebookByPath(getNotebookPath(pageConfig))?.id ?? null) : null;
+  }, [systemCollectionId]);
+  const { groups: recipeGroups, find: findRecipe } = useNotebookRecipeGroups(notebookRegistryId);
+  const recipeMention = searchParams.get(RECIPE_PARAM);
+  const recipeId = searchParams.get(RECIPE_ID_PARAM);
+  const recipeChoice = useMemo(
+    () => (recipeMention ? { mention: recipeMention, recipeId } : null),
+    [recipeMention, recipeId]
+  );
+  const recipe = useMemo<Mentionable | null>(() => {
+    if (!recipeMention) return null;
+    return (
+      findRecipe(recipeMention, recipeId) ?? {
+        // Until the list knows it: the short name, under the key the listed
+        // recipe will have, so the settings panel marks it once it loads.
+        type: recipeId ? 'textform' : 'agent',
+        category: 'skill',
+        trigger: '@',
+        identifier: recipeId ?? recipeMention,
+        title: recipeMention,
+        description: '',
+        avatar: '',
+        backgroundColor: '',
+        mention: recipeMention,
+      }
+    );
+  }, [recipeMention, recipeId, findRecipe]);
+  const setRecipe = useCallback(
+    (next: Mentionable | null) =>
+      setSearchParams(
+        () => {
+          const params = new URLSearchParams(searchParamsRef.current);
+          params.delete(RECIPE_PARAM);
+          params.delete(RECIPE_ID_PARAM);
+          if (next) {
+            params.set(RECIPE_PARAM, next.mention);
+            if (next.type === 'textform') params.set(RECIPE_ID_PARAM, next.identifier);
+          }
+          return params;
+        },
+        { replace: true }
+      ),
     [setSearchParams]
   );
 
@@ -312,11 +384,15 @@ export const NotebookPageContent = ({
   const openChatTab = useCallback(
     (question: string) => {
       if (isRepeatSubmit(question)) return;
-      const url = buildChatHandoffUrl(location.pathname, {
-        question,
-        filters: systemCollectionId ? keywordFilters(activeFiltersStore[systemCollectionId]) : {},
-        sourceIds: isMulti && selectedIds.length < localeCollections.length ? selectedIds : null,
-      });
+      const url = buildChatHandoffUrl(
+        location.pathname,
+        {
+          question,
+          filters: systemCollectionId ? keywordFilters(activeFiltersStore[systemCollectionId]) : {},
+          sourceIds: isMulti && selectedIds.length < localeCollections.length ? selectedIds : null,
+        },
+        recipeChoice
+      );
       window.open(url, '_blank', 'noopener');
     },
     [
@@ -327,6 +403,7 @@ export const NotebookPageContent = ({
       isMulti,
       selectedIds,
       localeCollections.length,
+      recipeChoice,
     ]
   );
 
@@ -405,8 +482,7 @@ export const NotebookPageContent = ({
       threadId={threadId}
       mode={mode}
       {...(offersSourceTier ? { sourceTier } : {})}
-      answerMode={toNotebookAnswerMode(answerMode)}
-      magicSearch={answerMode === 'auto'}
+      recipe={recipeChoice}
       documentIds={documentIds}
       offerExplainable
     >
@@ -438,10 +514,12 @@ export const NotebookPageContent = ({
                   hideGlobalChat={hideGlobalChat}
                   manualSearchNotebookId={manualSearchNotebookId}
                   notebookMention={notebookMention}
-                  omniComposer={omniComposer}
                   pageGradient={pageGradient}
                   footer={startpageFooter}
                   onOpenChat={openChatTab}
+                  recipe={recipe}
+                  recipeGroups={recipeGroups}
+                  onRecipeChange={setRecipe}
                 />
               </div>
             </AuiIf>
@@ -450,6 +528,9 @@ export const NotebookPageContent = ({
             </AuiIf>
             <AuiIf condition={(s) => !s.thread.isEmpty}>
               <div className="flex min-h-0 h-full flex-col">
+                {/* Die Startseite trägt den Namen als h1; im Gespräch fehlte jede
+                    Überschrift, Screenreader fanden keinen Einstieg. */}
+                <h1 className="sr-only">{config.title}</h1>
                 <ThreadPrimitive.Viewport className="flex flex-1 flex-col overflow-y-auto px-4">
                   <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 py-4">
                     <ThreadPrimitive.Messages
@@ -468,21 +549,34 @@ export const NotebookPageContent = ({
                     mode={mode}
                     onModeChange={setMode}
                     {...(offersSourceTier ? { sourceTier, onSourceTierChange: setSourceTier } : {})}
-                    answerMode={answerMode}
-                    onAnswerModeChange={setAnswerMode}
                     settingsClassName={NOTEBOOK_COMPOSER_ACCENT}
+                    recipe={recipe}
+                    recipeGroups={recipeGroups}
+                    onRecipeChange={setRecipe}
                   />
                 </div>
               </div>
             </AuiIf>
           </ThreadPrimitive.Root>
-          <CitationSidePanel containerRef={surfaceRef} />
+          <CitationSidePanel containerRef={surfaceRef} originalViewer={citationPdfViewer} />
         </div>
       </CitationPanelProvider>
     </NotebookChatProvider>
   );
 
   return <ErrorBoundary>{chatContent}</ErrorBoundary>;
+};
+
+/**
+ * PDF.js and the viewer load on first use (or when the pointer reaches „PDF"),
+ * never with the notebook page itself.
+ */
+const loadCitationPdfViewer = () => import('../citation-pdf/CitationPdfViewer');
+const citationPdfViewer: CitationOriginalViewer = {
+  component: React.lazy(loadCitationPdfViewer),
+  preload: () => {
+    void loadCitationPdfViewer().then((m) => m.preloadPdfJs());
+  },
 };
 
 /** The conversation named by `?thread=` is on its way: its shape, not a blank page. */
@@ -517,7 +611,7 @@ function NotebookPageShell() {
         className="flex flex-col items-center px-6 pt-[max(2.5rem,calc(50dvh-10rem))] max-md:pt-[8vh] md:px-20"
       >
         <Skeleton className="mb-8 h-10 w-72 max-w-full rounded-xl" />
-        <Skeleton className="h-[120px] w-full max-w-2xl rounded-3xl" />
+        <Skeleton className="h-[120px] w-full max-w-3xl rounded-3xl" />
       </div>
     </PageContainer>
   );
@@ -576,6 +670,9 @@ export const DynamicNotebookPage = ({ id: idProp }: DynamicNotebookPageProps = {
   const { data, isLoading, isPlaceholderData, refetch } = useNotebookCollection(id);
   const collection = data?.collection ?? null;
   const fetchError = data?.error ?? null;
+  // Öffnen zählt als Nutzung („Zuletzt" auf /projekte), per UUID wie im Chat —
+  // nicht `id`, das ein Slug sein kann.
+  useRecordItemUsage('notebook', collection?.id ?? null);
 
   if (isLoading) return <NotebookPageShell />;
 
@@ -590,7 +687,7 @@ export const DynamicNotebookPage = ({ id: idProp }: DynamicNotebookPageProps = {
     collectionType: 'single',
     collections: [{ id: collection.id, name: collection.name }],
     startPageTitle: collection.name || 'Notebook',
-    placeholder: 'Stellen Sie eine Frage zu den Dokumenten...',
+    placeholder: 'Stell eine Frage zu den Dokumenten …',
     headerIcon: () => null,
     exampleQuestions: [],
     persistMessages: true,

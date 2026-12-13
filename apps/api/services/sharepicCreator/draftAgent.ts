@@ -26,6 +26,9 @@ import {
   type SharepicDraftFocus,
   type SharepicDraftResponse,
   type SharepicOwnPhoto,
+  sharepicSizeLabel,
+  sharepicSizeSchema,
+  type SharepicSize,
   sharepicSpecSchema,
   type SharepicSlide,
   type SharepicSpec,
@@ -39,7 +42,8 @@ import { aiObject, type AiObjectCall } from '../ai/generate.js';
 import { getUnsplashService } from '../unsplash/UnsplashApiService.js';
 
 import { weekdayId } from './briefFacts.js';
-import { carouselLookProblems } from './carouselLook.js';
+import { carouselLookProblems, holdCarouselSurface } from './carouselLook.js';
+import { carouselSeitenText } from './carouselSeiten.js';
 import { findStockPhotos, stockPhotoCredit, type FoundPhoto } from './catalog.js';
 import { type DatumRepair, repairDatum } from './datumRepair.js';
 import { type DraftFailure, DraftFailedError, sameFailure } from './draftFailure.js';
@@ -51,7 +55,11 @@ import {
   NEEDS_SCHEMA,
   SPEC_SCHEMA,
   SPEC_SCHEMA_DE,
+  sizesNote,
   specSchemaGjDe,
+  takeOffen,
+  withOffen,
+  withSizes,
 } from './draftSchemas.js';
 import { fromZod, validateDraft } from './draftValidation.js';
 import { falsifiedFigureClaims, hasFigureClaims } from './figureClaims.js';
@@ -81,7 +89,7 @@ import {
 } from './paletteColors.js';
 import { ownPhotosText } from './photoAnalysis.js';
 import { repairPhotoRefs } from './photoRefRepair.js';
-import { withoutLocale, KEEP_THE_REST, focusHint } from './revisionPrompt.js';
+import { withoutLocale, KEEP_THE_REST, REPORT_UNMET, focusHint } from './revisionPrompt.js';
 import {
   driftProblems,
   restoreDroppedFields,
@@ -251,8 +259,16 @@ export async function draftSharepic(
   /** A revision of a draft whose report said the Termin was missing: it still is, until a datum appears. */
   priorMissingTermin = false,
   /** The person's own words when `prompt` is a rewrite or carries material: they alone order a form. */
-  request: string = order
-): Promise<SharepicDraftResponse> {
+  request: string = order,
+  /** A revision only: the draft reports the part of the wish it did not carry out (`offen`). Off: schema, prompt and result as without it. */
+  reportUnmet = false,
+  /**
+   * The sizes the client can show. A shipped app drops a spec in a size its bundled
+   * enum lacks, so the draft may only name these. Default: all of them — the chat narrows
+   * it to what the request declared (`allowedSharepicSizes`), web-only callers keep it.
+   */
+  sizes: readonly SharepicSize[] = sharepicSizeSchema.options
+): Promise<SharepicDraftResponse & { offen?: string }> {
   // The brief as validation reads it: a revision's draft counts as given.
   const given = current ? `${prompt}\n${JSON.stringify(current)}` : prompt;
   // A form picked in the UI whose material is missing would fail every attempt: ask for it instead.
@@ -267,8 +283,9 @@ export async function draftSharepic(
   const fixed = current?.locale ?? null;
   const design = current ? (current.brand ?? null) : brand;
   // A revision keeps the draft and changes only what was asked for.
+  const reports = current !== null && reportUnmet;
   const task = current
-    ? `Aktueller Entwurf:\n${JSON.stringify(withoutLocale(current))}\n\nÄnderungswunsch:\n${prompt}${focusHint(current, focus)}\n\n${KEEP_THE_REST}${hasOwnPhoto(current) ? `\n${OWN_PHOTO_RULE}` : ''}`
+    ? `Aktueller Entwurf:\n${JSON.stringify(withoutLocale(current))}\n\nÄnderungswunsch:\n${prompt}${focusHint(current, focus)}\n\n${KEEP_THE_REST}${reports ? `\n${REPORT_UNMET}` : ''}${hasOwnPhoto(current) ? `\n${OWN_PHOTO_RULE}` : ''}`
     : `Auftrag:\n${prompt}`;
 
   const needs = await aiObject<Needs>(
@@ -340,6 +357,7 @@ export async function draftSharepic(
     basicsText(locale, design),
     ownPhotos.length ? ownPhotosText(ownPhotos) : '',
     ...chapters.map(chapterText),
+    chapters.includes('karussell') ? carouselSeitenText(locale, design) : '',
     examplesText(
       locale,
       [...new Set([...(recipe?.anlass ?? []), ...wanted.anlass])].slice(0, 3),
@@ -395,6 +413,8 @@ export async function draftSharepic(
     kept: string | null;
     /** What this attempt dropped from `datum` and `ort` as not in the order. */
     repairs?: DatumRepair[];
+    /** A revision's own report of the part of the wish it did not carry out. */
+    offen?: string | null;
   };
 
   // A scene may paint the person in only from a photo the server can read and that shows one.
@@ -420,20 +440,25 @@ export async function draftSharepic(
   let failure: DraftFailure = { kind: 'structure' };
   // The last two validation errors: the same one twice means the model will not fix it.
   const lastErrors: string[] = [];
+  const limited = sharepicSizeSchema.options.some((size) => !sizes.includes(size));
+  const baseSchema =
+    locale !== 'de-DE'
+      ? SPEC_SCHEMA
+      : design === 'gruene-jugend'
+        ? specSchemaGjDe()
+        : SPEC_SCHEMA_DE;
+  const draftSchema = reports ? withOffen(baseSchema) : baseSchema;
   const draftCall: AiObjectCall<Drafted> = {
     lane: 'sharepic_creator',
     pinned: PINNED,
-    system: `${systemPrompt(locale, design)}\n\n${context.join('\n\n')}`,
+    system: `${systemPrompt(locale, design)}\n\n${context.join('\n\n')}${limited ? `\n\n${sizesNote(sizes)}` : ''}`,
     prompt: `${task}${colourHint}\n\n${form ? `Form: ${sharepicFormLabel(form)}${carouselToo ? ' im Karussell (2–8 Slides)' : ''} – ${FORM_RECIPES[form].wann}.\n\n` : ''}${build}`,
     toolName: 'entwurf_abgeben',
     toolDescription: 'Gib den fertigen Sharepic-Entwurf ab.',
-    schema:
-      locale !== 'de-DE'
-        ? SPEC_SCHEMA
-        : design === 'gruene-jugend'
-          ? specSchemaGjDe()
-          : SPEC_SCHEMA_DE,
-    validate: (input, attempt, attempts) => {
+    schema: withSizes(draftSchema, sizes),
+    validate: (rawInput, attempt, attempts) => {
+      // The revision's report is not design data: off before anything reads the spec.
+      const { input, offen } = reports ? takeOffen(rawInput) : { input: rawInput, offen: null };
       if (!lacksStructure(input)) failure = { kind: 'content' };
       const taken = takeScene(withPaletteColors(input, locale, design), personable);
       if (!taken.ok) return taken;
@@ -487,7 +512,13 @@ export async function draftSharepic(
         return { ok: false, error: `Der Auftrag ist ein Sharepic der Form ${mismatch}` };
       }
       // A new carousel holds one look; the last attempt passes rather than fail the draft.
-      const look = !current && attempt < attempts ? carouselLookProblems(checked.value) : null;
+      // Colour changes are repaired after acceptance (`holdCarouselSurface`), so only what
+      // that cannot fix asks the model again: live 26.11.2026, 10 paid retries in 8 carousels
+      // were colour changes alone.
+      const look =
+        !current && attempt < attempts
+          ? carouselLookProblems(holdCarouselSurface(checked.value))
+          : null;
       if (look) return { ok: false, error: look };
       // Live 05.11.2026: „Auf dem Bild soll ich (Anhang) …“ got a generic surfer. The last attempt passes; the net reports.
       // Only a photo of ONE person is that person: a crowd in a landscape is no one to paint in
@@ -524,6 +555,7 @@ export async function draftSharepic(
         scene: taken.scene,
         kept: null,
         repairs: repaired.repairs,
+        offen,
       };
       if (drifts.length) {
         // The model's last attempt restores, also after attempts that never got here.
@@ -535,6 +567,7 @@ export async function draftSharepic(
           scene: taken.scene,
           kept: restored.hinweis,
           repairs: repaired.repairs,
+          offen,
         };
       }
       // The own photo last: it may undo a drift restore's background choice, never the reverse.
@@ -581,8 +614,19 @@ export async function draftSharepic(
   const accepted = draft.ok ? draft.data : photoKept!;
 
   // A revision keeps the draft's format unless the model names one.
-  const drafted = accepted.spec;
-  let spec = current?.format && !drafted.format ? { ...drafted, format: current.format } : drafted;
+  // A new carousel whose last attempt still changed colours gets the one surface the rule asks for.
+  const held = current ? accepted.spec : holdCarouselSurface(accepted.spec);
+  // The schema limits the model to `sizes`, but a provider may not enforce the enum.
+  const { format: modelFormat, ...unsized }: SharepicSpec = held;
+  const drafted: SharepicSpec =
+    modelFormat && !sizes.includes(sharepicSizeLabel(modelFormat)) ? unsized : held;
+  const restored =
+    current?.format && !drafted.format ? { ...drafted, format: current.format } : drafted;
+  // A revision of the person's own sharepic in a size the client cannot show is refused
+  // before it gets here; what is left is a Vorlage stored in such a size: default size.
+  const { format: finalFormat, ...resized }: SharepicSpec = restored;
+  let spec: SharepicSpec =
+    finalFormat && !sizes.includes(sharepicSizeLabel(finalFormat)) ? resized : restored;
   let hinweis: string | null = null;
   const bericht: SharepicBerichtEintrag[] = [];
   if (form) {
@@ -595,6 +639,14 @@ export async function draftSharepic(
   }
   for (const r of accepted.repairs ?? []) {
     bericht.push({ art: 'repariert', feld: r.feld, wert: r.wert.slice(0, 60) });
+  }
+  // The hold can override a colour the person asked for on one slide; say so rather than drop it silently.
+  if (drafted !== accepted.spec) {
+    const ground = drafted.slides.find((s, i) => i > 0 && s.background.kind === 'farbe');
+    bericht.push({
+      art: 'gestaltung',
+      text: `Damit das Karussell einen Look hält, stehen die Slides nach dem Cover auf einer Fläche${ground?.background.kind === 'farbe' ? ` (${ground.background.color})` : ''}. Eine andere Farbe für einzelne Slides kannst du danach mit einem Satz verlangen.`,
+    });
   }
   const scene = accepted.scene;
   let collageId: string | null = null;
@@ -822,6 +874,7 @@ export async function draftSharepic(
   return {
     spec,
     ...(hinweis && { hinweis }),
+    ...(accepted.offen && { offen: accepted.offen }),
     ...(form && { form }),
     bericht: oneFotoPerId(bericht).slice(0, 20),
     ...(alternativen.length && { alternativen: alternativen.slice(0, 2) }),

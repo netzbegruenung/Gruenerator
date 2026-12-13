@@ -5,11 +5,21 @@
 
 import fs from 'fs';
 
+import { resolveDocumentUploadFormat } from '@gruenerator/contracts';
+
 import { hasAiConsent } from '../../../middleware/requireAiConsent.js';
+import { keepOriginal, removeOriginal } from '../documentOriginals.js';
 
 import { chunkAndEmbedText } from './chunkingPipeline.js';
 import { ingestRetryDelayMs } from './ingestRetry.js';
-import { fetchOriginal, wolkeOrigin, type WolkeOrigin } from './reindexOrigin.js';
+import { DocumentReadError, NO_TEXT_MESSAGE, processingErrorMessage } from './processingError.js';
+import {
+  fetchOriginal,
+  isCsvStoredAsText,
+  keptOriginalPath,
+  wolkeOrigin,
+  type WolkeOrigin,
+} from './reindexOrigin.js';
 import {
   capStoredText,
   extractDocumentFromFile,
@@ -43,6 +53,16 @@ import type {
  * Ein Text pro Datei — derselbe, den das Modell im Anhang liest.
  *
  * `knownPageCount` gehört zu `knownText`: die Seitenzahl aus derselben Extraktion.
+ *
+ * Ausnahme Tabellendateien: für sie ist `knownText` die rohe CSV bzw. der
+ * Docling-Text des Chat-Anhangs, und die Umwandlung aus der Datei kostet keinen
+ * Anbieteraufruf. Indiziert wird deshalb immer die Markdown-Tabelle aus
+ * `spreadsheetText.ts` — dieselben Werte, aber mit Spaltenköpfen in jedem Chunk.
+ *
+ * `origin.sourceUrl`: der Text stammt von einer Webseite (eine im Chat benannte
+ * Seite, `namedPageDocuments`). Sie landet als `source_url` in jedem Chunk — die
+ * Dokumentsuche reicht das als `url` an Zitat und Quellenkarte weiter, die
+ * Seite bleibt also verlinkt, obwohl sie als Dokument gelesen wird.
  */
 export async function processFileUpload(
   postgresDocumentService: PostgresDocumentServiceLike,
@@ -52,13 +72,17 @@ export async function processFileUpload(
   title: string,
   sourceType: string = 'manual',
   knownText?: string | null,
-  knownPageCount: number | null = null
+  knownPageCount: number | null = null,
+  origin?: { sourceUrl: string }
 ): Promise<FileUploadResult> {
   console.log(`[DocumentProcessingService] Processing file upload: ${title}`);
 
-  const extraction: FileExtraction = knownText?.trim()
-    ? { text: knownText, pageCount: knownPageCount, extractionMethod: null }
-    : await extractDocumentFromFile(file, { pageMarkers: true });
+  const isTableFile =
+    !origin && resolveDocumentUploadFormat(file.originalname, file.mimetype)?.kind === 'table';
+  const extraction: FileExtraction =
+    knownText?.trim() && !isTableFile
+      ? { text: knownText, pageCount: knownPageCount, extractionMethod: null }
+      : await extractDocumentFromFile(file, { pageMarkers: true });
   const extractedText = extraction.text;
 
   if (!extractedText || extractedText.trim().length === 0) {
@@ -79,6 +103,7 @@ export async function processFileUpload(
     additionalMetadata: {
       content_preview: generateContentPreview(extractedText),
       ...(extraction.extractionMethod ? { extractionMethod: extraction.extractionMethod } : {}),
+      ...(origin ? { originalUrl: origin.sourceUrl } : {}),
     },
   });
 
@@ -91,6 +116,7 @@ export async function processFileUpload(
       sourceType: sourceType,
       title: title.trim(),
       filename: file.originalname,
+      ...(origin ? { additionalPayload: { source_url: origin.sourceUrl } } : {}),
     }
   );
 
@@ -159,7 +185,7 @@ export async function processUploadedDocument(
   let filePath: string | null = null;
   // Gesetzt, wenn die Zeile über „Neu indexieren" kam und das Original erst
   // geholt werden muss. Bis `vectorsReplaced` bleiben die alten Punkte stehen.
-  let reindex: WolkeOrigin | null = null;
+  let reindex: WolkeOrigin | { kind: 'original' } | { kind: 'stored-text' } | null = null;
   let vectorsReplaced = false;
   // Nur wer vorher durchsuchbar war, fällt bei einem Fehlschlag auf die alte
   // Fassung zurück; eine schon kaputte Quelle bleibt `failed`, mit Grund.
@@ -192,7 +218,9 @@ export async function processUploadedDocument(
     // Notebook-Speichern, Wolke). OCR und Einbettung sind KI-Verarbeitung; der
     // catch unten verbucht das Dokument mit diesem Grund als gescheitert.
     if (!(await hasAiConsent(userId))) {
-      throw new Error('Für die KI-Verarbeitung fehlt die Einwilligung nach Art. 9 DSGVO.');
+      throw new DocumentReadError(
+        'Für die KI-Verarbeitung fehlt die Einwilligung nach Art. 9 DSGVO.'
+      );
     }
 
     await postgresDocumentService.updateDocumentMetadata(documentId, userId, {
@@ -226,6 +254,46 @@ export async function processUploadedDocument(
         originalname: document.filename || 'document',
         size: buffer.length,
       };
+    } else if (metadata?.reindex_origin === 'original') {
+      // Das aufbewahrte Original: gelesen, nie verschoben oder gelöscht —
+      // `filePath` bleibt null, also greifen `keepOriginal` und das Aufräumen unten nicht.
+      reindex = { kind: 'original' };
+      prevSearchable = metadata.reindex_prev_searchable === true;
+      const originalPath = keptOriginalPath({
+        file_path: typeof document.file_path === 'string' ? document.file_path : null,
+        filename: document.filename ?? null,
+      });
+      if (!originalPath) {
+        throw new DocumentReadError(
+          'Die Originaldatei liegt nicht mehr vor. Lade sie erneut hoch.'
+        );
+      }
+      const buffer = fs.readFileSync(originalPath);
+      file = {
+        buffer,
+        mimetype: 'application/octet-stream',
+        originalname: document.filename || 'document',
+        size: buffer.length,
+      };
+    } else if (metadata?.reindex_origin === 'stored-text') {
+      // Eine alte CSV: der gespeicherte Text ist die Datei (`reindexOrigin.ts`).
+      reindex = { kind: 'stored-text' };
+      prevSearchable = metadata.reindex_prev_searchable === true;
+      const stored = {
+        filename: document.filename ?? null,
+        markdown_content:
+          typeof document.markdown_content === 'string' ? document.markdown_content : null,
+      };
+      if (!isCsvStoredAsText(stored)) {
+        throw new DocumentReadError('Die Quelle liegt schon als Tabelle vor.');
+      }
+      const buffer = Buffer.from(stored.markdown_content ?? '', 'utf8');
+      file = {
+        buffer,
+        mimetype: 'text/csv',
+        originalname: document.filename || 'document.csv',
+        size: buffer.length,
+      };
     } else {
       reindex = metadata?.reindex_origin
         ? wolkeOrigin({
@@ -241,7 +309,11 @@ export async function processUploadedDocument(
               typeof document.wolke_file_path === 'string' ? document.wolke_file_path : null,
           })
         : null;
-      if (!reindex) throw new Error('Uploaded file not found on disk');
+      if (!reindex) {
+        throw new DocumentReadError(
+          'Die Originaldatei liegt nicht mehr vor. Lade sie erneut hoch.'
+        );
+      }
       prevSearchable = metadata?.reindex_prev_searchable === true;
       file = await fetchOriginal(reindex, document, userId);
     }
@@ -249,9 +321,7 @@ export async function processUploadedDocument(
     const extraction = await extractDocumentFromFile(file, { pageMarkers: true });
     const extractedText = extraction.text;
     if (!extractedText || extractedText.trim().length === 0) {
-      throw new Error(
-        'Aus diesem Dokument konnte kein Text gelesen werden. Prüfe, ob die Datei Text enthält.'
-      );
+      throw new DocumentReadError(NO_TEXT_MESSAGE);
     }
 
     await markStage('chunking');
@@ -306,25 +376,51 @@ export async function processUploadedDocument(
       }
     );
 
-    await postgresDocumentService.updateDocumentMetadata(documentId, userId, {
-      status: 'completed',
-      vectorCount: chunks.length,
-      // Keep the extracted text: the source file is deleted right below and the
-      // chunks in Qdrant are overlapping fragments, so without this the only way
-      // back to the full text is re-fetching (and for uploads, not at all).
-      markdownContent: capStoredText(extractedText),
-      ...(extraction.pageCount !== null ? { pageCount: extraction.pageCount } : {}),
-      additionalMetadata: {
-        // Nur die eigenen Felder — der Rest wird in der Datenbank
-        // zusammengeführt, damit Tags oder Metadaten, die während des Laufs
-        // jemand anderes schrieb, nicht vom Schnappschuss überschrieben werden.
-        filePath: undefined,
-        ...REINDEX_DONE,
-        ...RETRY_DONE,
-        content_preview: generateContentPreview(extractedText),
-        ...(extraction.extractionMethod ? { extractionMethod: extraction.extractionMethod } : {}),
-      },
-    });
+    // A manual upload keeps its file for „Original öffnen" (documentOriginals.ts);
+    // Wolke and other sources keep theirs elsewhere and only drop the temp file.
+    const keptOriginal =
+      filePath && !reindex && document.source_type === 'manual'
+        ? await keepOriginal(filePath, {
+            userId,
+            documentId,
+            filename: document.filename ?? null,
+          }).catch((err: unknown) => {
+            // Losing the original must not lose the document: it stays readable
+            // as text, just without „Original öffnen".
+            console.warn(
+              `[DocumentProcessingService] keeping original failed for ${documentId}:`,
+              (err as Error).message
+            );
+            return null;
+          })
+        : null;
+
+    try {
+      await postgresDocumentService.updateDocumentMetadata(documentId, userId, {
+        status: 'completed',
+        vectorCount: chunks.length,
+        ...(keptOriginal ? { filePath: keptOriginal } : {}),
+        // Keep the extracted text: the chunks in Qdrant are overlapping
+        // fragments, so without this the only way back to the full text is
+        // re-fetching the original.
+        markdownContent: capStoredText(extractedText),
+        ...(extraction.pageCount !== null ? { pageCount: extraction.pageCount } : {}),
+        additionalMetadata: {
+          // Nur die eigenen Felder — der Rest wird in der Datenbank
+          // zusammengeführt, damit Tags oder Metadaten, die während des Laufs
+          // jemand anderes schrieb, nicht vom Schnappschuss überschrieben werden.
+          filePath: undefined,
+          ...REINDEX_DONE,
+          ...RETRY_DONE,
+          content_preview: generateContentPreview(extractedText),
+          ...(extraction.extractionMethod ? { extractionMethod: extraction.extractionMethod } : {}),
+        },
+      });
+    } catch (error) {
+      // The pending file is still there for the retry; drop the unreferenced copy.
+      if (keptOriginal) await removeOriginal(keptOriginal).catch(() => undefined);
+      throw error;
+    }
 
     // Clean up temp file (a reindex fetched its original into memory)
     if (filePath && !reindex) {
@@ -370,7 +466,7 @@ export async function processUploadedDocument(
           additionalMetadata: {
             retry_after: new Date(Date.now() + retryInMs).toISOString(),
             ingest_retries: (opts.ingestRetries ?? 0) + 1,
-            processing_error: error instanceof Error ? error.message : 'unbekannter Fehler',
+            processing_error: processingErrorMessage(error),
             processing_stage: null,
             processing_progress: null,
           },
@@ -383,9 +479,9 @@ export async function processUploadedDocument(
           additionalMetadata: {
             ...REINDEX_DONE,
             ...RETRY_DONE,
-            processing_error: `Neu indexieren fehlgeschlagen: ${
-              error instanceof Error ? error.message : 'unbekannter Fehler'
-            } Die bisherige Fassung bleibt durchsuchbar.`,
+            processing_error: `Neu indexieren fehlgeschlagen: ${processingErrorMessage(
+              error
+            )} Die bisherige Fassung bleibt durchsuchbar.`,
             processing_stage: null,
             processing_progress: null,
           },
@@ -402,10 +498,8 @@ export async function processUploadedDocument(
             ...REINDEX_DONE,
             ...RETRY_DONE,
             processing_error: reindex
-              ? `Neu indexieren fehlgeschlagen: ${error instanceof Error ? error.message : 'unbekannter Fehler'}`
-              : error instanceof Error
-                ? error.message
-                : 'Verarbeitung fehlgeschlagen',
+              ? `Neu indexieren fehlgeschlagen: ${processingErrorMessage(error)}`
+              : processingErrorMessage(error),
             processing_stage: null,
             processing_progress: null,
           },

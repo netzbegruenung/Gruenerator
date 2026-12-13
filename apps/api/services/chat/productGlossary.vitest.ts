@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { DOCS_PAGES } from '../docs/docsIndex.generated.js';
+import { DOCS_PAGES, DOCS_SECTIONS } from '../docs/docsIndex.generated.js';
 
 import {
   buildGlossaryDefinitionsNote,
@@ -11,10 +11,14 @@ import {
 } from './productGlossary.js';
 
 describe('PRODUCT_GLOSSARY', () => {
-  it('links only docs pages that exist in the index', () => {
-    const pages = new Set(DOCS_PAGES.map((p) => p.url));
+  it('links only docs pages and sections that exist in the index', () => {
+    // A link points at a page, or at one of its sections (`…#verfügbare-modelle`).
+    const targets = new Set([
+      ...DOCS_PAGES.map((p) => p.url),
+      ...DOCS_SECTIONS.map((s) => `${s.url}${s.anchor}`),
+    ]);
     for (const entry of PRODUCT_GLOSSARY) {
-      if (entry.docsPath) expect(pages.has(entry.docsPath), entry.id).toBe(true);
+      if (entry.docsPath) expect(targets.has(entry.docsPath), entry.id).toBe(true);
     }
   });
 
@@ -24,7 +28,17 @@ describe('PRODUCT_GLOSSARY', () => {
   });
 
   it('recognises the terms that failed live, not everyday size words', () => {
-    for (const text of ['Panda', 'Ultra', 'Explainable', 'Podcast', 'Öko-Modus', 'Papierkorb']) {
+    for (const text of [
+      'Panda',
+      'Ultra',
+      'Explainable',
+      'Podcast',
+      'Öko-Modus',
+      'Papierkorb',
+      'Was ist ein temporärer Chat?',
+      'Wie funktioniert Von selbst merken?',
+      'das Projekt-Gedächtnis',
+    ]) {
       expect(GLOSSARY_TERM_RE.test(text), text).toBe(true);
     }
     for (const text of ['ein kleiner Ortsverband', 'mittelfristig', 'Kohleausstieg']) {

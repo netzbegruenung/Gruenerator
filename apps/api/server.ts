@@ -13,6 +13,7 @@ import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
+import { CANVAS_RENDER_SERVICE_HEADER } from '@gruenerator/contracts';
 import compression from 'compression';
 import cors from 'cors';
 import express, { type Express, type Request, type Response, type NextFunction } from 'express';
@@ -25,7 +26,10 @@ import multer from 'multer';
 import { createCorsOptions } from './config/cors.js';
 import { env } from './config/env.js';
 import { CURRENT_INSTANCE } from './config/instance.js';
+import { isMcpAppCorsPath, isMcpAppSandboxOrigin, mcpAppCors } from './config/mcpAppCors.js';
 import { getServerConfig } from './config/serverConfig.js';
+import { siteOrigin } from './config/sitesOrigin.js';
+import { uploadsPath } from './config/uploadsRoot.js';
 import { Sentry } from './lib/sentry.js';
 import { requireAuth } from './middleware/authMiddleware.js';
 import { shouldSkipBodyParser } from './middleware/bodyParserConfig.js';
@@ -33,6 +37,22 @@ import { createCacheMiddleware } from './middleware/cacheMiddleware.js';
 import { shouldCompress } from './middleware/compressionFilter.js';
 import { jsonBody } from './middleware/jsonBody.js';
 import { requireInstanceAdminMiddleware } from './middleware/requireInstanceAdminMiddleware.js';
+import {
+  CUSTOM_DOMAIN_LIST_PATH,
+  customDomainListHandler,
+} from './routes/sites/public/customDomainList.js';
+import {
+  createSiteAssets,
+  defaultSiteAssetPaths,
+  type SiteAssets,
+} from './routes/sites/public/siteAssets.js';
+import { createSitePagesRouter } from './routes/sites/public/sitePages.js';
+import { SITE_ROBOTS } from './routes/sites/public/siteSecurity.js';
+import {
+  createSitesHostGate,
+  createSitesUnavailableGate,
+  sitesReadLimiter,
+} from './routes/sites/public/sitesHostGate.js';
 import { setupRoutes } from './routes.js';
 import {
   startModelLatencyCleanup,
@@ -41,12 +61,16 @@ import {
 import { startBoardAgentWorker } from './services/boards/boardAgentWorker.js';
 import { startBoardScheduleWorker } from './services/boards/boardScheduleWorker.js';
 import { startCardDueReminderWorker } from './services/boards/cardDueReminderWorker.js';
+import { isRenderServiceAssetRequest } from './services/canvasRender/assetToken.js';
 import { startNotebookLinkCleanup } from './services/cleanup/notebookLinkCleanupService.js';
+import { startTemporaryThreadSweeper } from './services/cleanup/temporaryThreadSweeper.js';
 import { startUploadsCleanup } from './services/cleanup/uploadsCleanupService.js';
+import { startCollabSearchIndexWorker } from './services/docs/collabSearchIndex.js';
 import { startDocsIndexRefresh } from './services/docs/docsIndexRefresh.js';
 import { startDocumentIngestWorker } from './services/document-services/DocumentProcessingService/documentIngestWorker.js';
 import { startDocumentMetaWorker } from './services/documentMeta/documentMetaWorker.js';
 import { startExplainableImageWorker } from './services/explainables/explainableImageWorker.js';
+import { startFriendWorker } from './services/friends/friendWorker.js';
 import { startNotificationCleanup } from './services/notifications/notificationCleanupService.js';
 import { startPodcastWorker } from './services/podcasts/podcastWorker.js';
 import { startRecurringTaskWorker } from './services/recurringTasks/recurringTaskWorker.js';
@@ -56,10 +80,19 @@ import {
   LV_SOCIAL_IMAGE_DIR,
   LV_SOCIAL_IMAGE_PATH,
 } from './services/scrapers/utils/lvSocialImages.js';
+import {
+  customHostnameForHandle,
+  lookupCustomHost,
+  startCustomHostRefresh,
+} from './services/sites/customDomainHosts.js';
+import { customDomainTarget, startCustomDomainCheck } from './services/sites/customDomains.js';
+import { loadPublishedSite } from './services/sites/publishedSite.js';
 import { startCleanupScheduler as startExportCleanup } from './services/subtitler/exportCleanupService.js';
 import { tusServer, handleBinaryUpload } from './services/subtitler/tusService.js';
 import { shutdownLangfuseTelemetry } from './services/telemetry/langfuseTelemetry.js';
 import { startTrashPurge } from './services/trash/trashPurgeService.js';
+import { startVideoAiRenderWorker } from './services/videoAi/render/renderWorker.js';
+import { startVideoAiWorker } from './services/videoAi/videoAiWorker.js';
 import { getCorsOrigins, PRIMARY_DOMAIN } from './utils/domainUtils.js';
 import { createLogger } from './utils/logger.js';
 import redisClient, { ensureConnected, checkRedisHealth } from './utils/redis/client.js';
@@ -104,6 +137,8 @@ if (skipCluster) {
   startUploadsCleanup();
   startNotebookLinkCleanup();
   startTrashPurge();
+  startTemporaryThreadSweeper();
+  startCustomDomainCheck();
   startNotificationCleanup();
   startDeepResearchCleanup();
   startModelLatencyCleanup();
@@ -188,6 +223,8 @@ if (skipCluster) {
   startUploadsCleanup();
   startNotebookLinkCleanup();
   startTrashPurge();
+  startTemporaryThreadSweeper();
+  startCustomDomainCheck();
   startNotificationCleanup();
   startDeepResearchCleanup();
   startModelLatencyCleanup();
@@ -223,6 +260,45 @@ async function startWorker(): Promise<void> {
   // Trust proxy for secure cookies behind nginx/load balancer
   app.set('trust proxy', 1);
 
+  // Must stay before CORS, the upload routes, the session and the Redis cache: each of them
+  // would answer, or set a cookie, on the sites host before the gate could.
+  if (env.SITES_HOST) {
+    let assets: SiteAssets | null = null;
+    try {
+      assets = createSiteAssets(defaultSiteAssetPaths());
+    } catch (error) {
+      log.error(
+        '[sites] site assets missing, the sites host answers 404 — run pnpm --filter @gruenerator/sites-design build:',
+        error
+      );
+    }
+    const origin = siteOrigin(env.SITES_HOST, config.port);
+    const ownDomains = assets !== null && customDomainTarget() !== null;
+    if (ownDomains) {
+      startCustomHostRefresh();
+      app.get(CUSTOM_DOMAIN_LIST_PATH, sitesReadLimiter, customDomainListHandler);
+    }
+    app.use(
+      assets
+        ? createSitesHostGate({
+            host: env.SITES_HOST,
+            origin,
+            pages: createSitePagesRouter({
+              assets,
+              origin,
+              reportEmail: env.SITES_REPORT_EMAIL ?? '',
+              robots: SITE_ROBOTS,
+              loadSnapshot: loadPublishedSite,
+              ...(ownDomains ? { customHostnameFor: customHostnameForHandle } : {}),
+            }),
+            limiter: sitesReadLimiter,
+            robots: SITE_ROBOTS,
+            ...(ownDomains ? { lookupCustomHost } : {}),
+          })
+        : createSitesUnavailableGate(env.SITES_HOST)
+    );
+  }
+
   // CORS configuration
   const allowedOrigins = getCorsOrigins(isDevelopment);
   const corsOptions = createCorsOptions(allowedOrigins);
@@ -236,6 +312,27 @@ async function startWorker(): Promise<void> {
   app.use((req: Request, res: Response, next: NextFunction) => {
     if (req.path.startsWith('/api/mcp-server')) {
       mcpCors(req, res, next);
+      return;
+    }
+    // The MCP widget's sandbox gets read-only CORS on fonts and signed
+    // thumbnails; every other origin keeps the strict allowlist.
+    if (isMcpAppCorsPath(req.path) && isMcpAppSandboxOrigin(req.headers.origin)) {
+      mcpAppCors(req, res, next);
+      return;
+    }
+    // The sharepic render page (services/canvas-render) loads fonts and images
+    // from its own origin, which inside the compose network is not a public
+    // one (http://nginx). Its asset reads carry the service token and skip the
+    // origin check; they get no CORS headers, since the page is same-origin.
+    // Who may see which image is still decided by the per-job asset token.
+    if (
+      isRenderServiceAssetRequest(
+        req.method,
+        req.originalUrl,
+        req.headers[CANVAS_RENDER_SERVICE_HEADER]
+      )
+    ) {
+      next();
       return;
     }
     strictCors(req, res, next);
@@ -307,15 +404,26 @@ async function startWorker(): Promise<void> {
   // agent + delivers inline. Same cluster-safe claim pattern.
   startRecurringTaskWorker();
 
+  // EXPERIMENTAL (Grünerator Friends): at most one proactive run per person,
+  // friend and day, claimed in the friend_runs ledger → cluster-safe.
+  startFriendWorker();
+
   // Turns uploaded documents into vectors. Same cluster-safe claim; also
   // reclaims rows whose processing died with a previous process, which used to
   // strand them on 'processing' forever.
   startDocumentIngestWorker();
+  // Keeps project-shared Docs/Sheets/Decks searchable in Qdrant after a quiet period
+  // (per-document Redis claim; idempotent via the content hash).
+  startCollabSearchIndexWorker();
   startDocumentMetaWorker();
   // Draws the illustrations of new explainables. Same cluster-safe claim.
   startExplainableImageWorker();
   // Writes and voices queued podcasts. Same cluster-safe claim.
   startPodcastWorker();
+  // Analyses and cuts queued KI-Schnitt projects. Same cluster-safe claim.
+  startVideoAiWorker();
+  // Renders finished KI-Schnitt videos (ffmpeg, Mediathek, post texts). Same claim.
+  startVideoAiRenderWorker();
 
   // Dispatches the Content Sync workflow on its schedule — GitHub throttles the
   // cron itself (#2972). Cluster-safe: each slot is claimed once in Redis.
@@ -328,16 +436,15 @@ async function startWorker(): Promise<void> {
   // req.headers only (cookie or bearer), so it works on the raw stream; the
   // CORS middleware registered further up already answers OPTIONS preflights
   // itself, so TUS's non-POST verbs are not blocked by it.
-  const uploadBinaryLimiter =
-    process.env.DISABLE_RATE_LIMITS === 'true'
-      ? (_req: Request, _res: Response, next: NextFunction) => next()
-      : rateLimit({
-          windowMs: 15 * 60 * 1000,
-          max: 60,
-          standardHeaders: true,
-          legacyHeaders: false,
-          message: { error: 'Zu viele Uploads. Bitte versuche es später erneut.' },
-        });
+  const uploadBinaryLimiter = env.DISABLE_RATE_LIMITS
+    ? (_req: Request, _res: Response, next: NextFunction) => next()
+    : rateLimit({
+        windowMs: 15 * 60 * 1000,
+        max: 60,
+        standardHeaders: true,
+        legacyHeaders: false,
+        message: { error: 'Zu viele Uploads. Bitte versuche es später erneut.' },
+      });
   // TUS counts uploads, not requests: a 500 MB file is ~100 PATCH chunks of
   // 5 MB, which would exhaust the per-upload budget on its own. Only the POST
   // that creates an upload is limited.
@@ -379,6 +486,21 @@ async function startWorker(): Promise<void> {
   });
   app.all(
     audioUploadPath + '/*splat',
+    tusCreationLimiter,
+    requireAuth,
+    (req: Request, res: Response) => {
+      void tusServer.handle(req, res);
+    }
+  );
+
+  // Generic resumable upload for any client (Mediathek web, the video editor,
+  // KI-Schnitt): create + PATCH here, then POST /api/media/import-upload.
+  const genericUploadPath = '/api/uploads';
+  app.all(genericUploadPath, tusCreationLimiter, requireAuth, (req: Request, res: Response) => {
+    void tusServer.handle(req, res);
+  });
+  app.all(
+    genericUploadPath + '/*splat',
     tusCreationLimiter,
     requireAuth,
     (req: Request, res: Response) => {
@@ -479,16 +601,15 @@ async function startWorker(): Promise<void> {
   // Better Auth has its own Redis-backed rate limits for business logic, but we
   // also add an IP-based limiter here as defense-in-depth against credential
   // stuffing / brute force at the edge.
-  const betterAuthIpLimiter =
-    process.env.DISABLE_RATE_LIMITS === 'true'
-      ? (_req: Request, _res: Response, next: NextFunction) => next()
-      : rateLimit({
-          windowMs: 15 * 60 * 1000,
-          max: 300,
-          standardHeaders: true,
-          legacyHeaders: false,
-          message: { error: 'Too many authentication requests, please try again later.' },
-        });
+  const betterAuthIpLimiter = env.DISABLE_RATE_LIMITS
+    ? (_req: Request, _res: Response, next: NextFunction) => next()
+    : rateLimit({
+        windowMs: 15 * 60 * 1000,
+        max: 300,
+        standardHeaders: true,
+        legacyHeaders: false,
+        message: { error: 'Too many authentication requests, please try again later.' },
+      });
   const { betterAuthHandler } = await import('./routes/auth/betterAuthHandler.js');
 
   // Hier stand bis better-auth 1.7 ein Shim auf `/api/auth/v2/mcp/authorize`,
@@ -655,7 +776,7 @@ async function startWorker(): Promise<void> {
     if (error instanceof multer.MulterError) {
       if (error.code === 'LIMIT_FILE_SIZE') {
         res.status(413).json({
-          error: 'Datei ist zu groß. Videos dürfen maximal 150MB groß sein.',
+          error: 'Die Datei ist zu groß.',
         });
         return;
       }
@@ -703,7 +824,7 @@ async function startWorker(): Promise<void> {
   // Static directory for video exports
   app.use(
     '/uploads/exports',
-    express.static(path.join(__dirname, 'uploads/exports'), {
+    express.static(uploadsPath('exports'), {
       dotfiles: 'deny',
       setHeaders: (res, filePath) => {
         if (filePath.endsWith('.mov') || filePath.endsWith('.MOV')) {

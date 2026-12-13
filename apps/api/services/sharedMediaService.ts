@@ -1,7 +1,6 @@
 import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
 import { type ReopenEditor, type ShareStatus, type StoredMediaType } from '@gruenerator/contracts';
 import {
@@ -19,8 +18,10 @@ import { stripDataUrlPrefix } from '@gruenerator/shared/utils';
 import { encode as encodeBlurhash } from 'blurhash';
 import sharp from 'sharp';
 
+import { uploadsPath } from '../config/uploadsRoot.js';
 import { type SharedMedia } from '../database/schema/media.js';
 import { type PostgresService, getPostgresInstance } from '../database/services/PostgresService.js';
+import { linkOrCopyFile } from '../utils/linkOrCopyFile.js';
 import { reportBackgroundError } from '../utils/reportBackgroundError.js';
 import { likeContainsPattern } from '../utils/sqlLike.js';
 
@@ -54,10 +55,7 @@ import type {
   MimeToExtensionMap,
 } from '../types/media.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const SHARED_MEDIA_PATH = path.join(__dirname, '../uploads/shared-media');
+const SHARED_MEDIA_PATH = uploadsPath('shared-media');
 const SHARED_MEDIA_PATH_RESOLVED = path.resolve(SHARED_MEDIA_PATH);
 const THUMBNAIL_SIZE = 400;
 
@@ -559,6 +557,27 @@ class SharedMediaService {
     return parseInt(result?.count ?? '0', 10);
   }
 
+  /**
+   * The Mediathek copy of a subtitler project's video named `fileName`, if one
+   * exists. The video editor hand-off copies the original once and reuses it;
+   * the rendered export of the same project carries another file name.
+   */
+  async findProjectVideoShare(
+    userId: string,
+    projectId: string,
+    fileName: string
+  ): Promise<string | null> {
+    await this.ensureInitialized();
+    const row = await this.postgres!.queryOne<{ share_token: string }>(
+      `SELECT share_token FROM shared_media
+        WHERE user_id = $1 AND project_id = $2 AND file_name = $3
+          AND media_type = 'video' AND deleted_at IS NULL
+        ORDER BY created_at DESC LIMIT 1`,
+      [userId, projectId, fileName]
+    );
+    return row?.share_token ?? null;
+  }
+
   async createVideoShare(userId: string, params: CreateVideoShareParams): Promise<ShareResult> {
     await this.ensureInitialized();
 
@@ -570,7 +589,7 @@ class SharedMediaService {
       await fs.mkdir(shareDir, { recursive: true });
 
       const targetVideoPath = path.join(shareDir, 'media.mp4');
-      await fs.copyFile(videoPath, targetVideoPath);
+      await linkOrCopyFile(videoPath, targetVideoPath);
 
       const stats = await fs.stat(targetVideoPath);
       const videoFilename = path.basename(videoPath);
@@ -691,6 +710,117 @@ class SharedMediaService {
       await fs.rm(shareDir, { recursive: true, force: true }).catch(() => undefined);
       console.error('[SharedMediaService] Failed to create audio share:', error);
       throw new Error(`Failed to create audio share: ${(error as Error).message}`);
+    }
+  }
+
+  /**
+   * Moves a file into a fresh share directory, not copied — the files here are
+   * hundreds of megabytes up to 3 GB. The caller removes the directory when a
+   * later step fails.
+   */
+  private async moveIntoShare(
+    sourcePath: string,
+    shareToken: string,
+    fileName: string
+  ): Promise<{ target: string; size: number }> {
+    const shareDir = getSafeShareDir(shareToken);
+    await fs.mkdir(shareDir, { recursive: true });
+    const target = path.join(shareDir, fileName);
+    try {
+      await fs.rename(sourcePath, target);
+    } catch {
+      // Another filesystem (tmp on its own mount): copy, then drop the source.
+      await fs.copyFile(sourcePath, target);
+      await fs.rm(sourcePath, { force: true });
+    }
+    const stats = await fs.stat(target);
+    return { target, size: stats.size };
+  }
+
+  /**
+   * The KI-Schnitt's working copy of a clip. Internal (`is_library_item`
+   * false, never in the Mediathek grid) and without a share deadline: the
+   * project and the editor stream it as long as the project lives, and the
+   * project's purge removes it. The file is moved in, not copied — a proxy of
+   * fifteen minutes is hundreds of megabytes.
+   */
+  async createVideoAiProxyShare(
+    userId: string,
+    params: { videoPath: string; title: string; durationSeconds: number }
+  ): Promise<{ id: string; shareToken: string }> {
+    await this.ensureInitialized();
+
+    const shareToken = this.generateShareToken();
+    const shareDir = getSafeShareDir(shareToken);
+    try {
+      const { size } = await this.moveIntoShare(params.videoPath, shareToken, 'media.mp4');
+      const row = await this.postgres!.queryOne<{ id: string; share_token: string }>(
+        `INSERT INTO shared_media
+           (user_id, share_token, media_type, title, file_path, file_name, thumbnail_path,
+            file_size, mime_type, duration, status, is_library_item, upload_source,
+            content_origin, image_metadata)
+         VALUES ($1, $2, 'video', $3, $4, 'media.mp4', NULL, $5, 'video/mp4', $6, 'ready', FALSE,
+                 'video-ai-proxy', 'upload', '{}')
+         RETURNING id, share_token`,
+        [userId, shareToken, params.title, `${shareToken}/media.mp4`, size, params.durationSeconds]
+      );
+      return { id: row!.id, shareToken: row!.share_token };
+    } catch (error) {
+      await fs.rm(shareDir, { recursive: true, force: true }).catch(() => undefined);
+      throw new Error(`Failed to store KI-Schnitt proxy: ${(error as Error).message}`);
+    }
+  }
+
+  /**
+   * A finished resumable upload as a Mediathek item (video or audio). The file
+   * is moved in, not copied — videos here are up to 3 GB. Like every upload it
+   * is the person's source material (`content_origin 'upload'`).
+   */
+  async importUploadedMedia(
+    userId: string,
+    params: {
+      sourcePath: string;
+      mediaType: 'video' | 'audio';
+      mimeType: string;
+      extension: string;
+      title: string;
+      originalFilename: string;
+      durationSeconds: number;
+    }
+  ): Promise<{ id: string; shareToken: string }> {
+    await this.ensureInitialized();
+
+    const shareToken = this.generateShareToken();
+    const shareDir = getSafeShareDir(shareToken);
+    const fileName = `media.${params.extension}`;
+    try {
+      const { target, size } = await this.moveIntoShare(params.sourcePath, shareToken, fileName);
+      const row = await this.postgres!.queryOne<{ id: string; share_token: string }>(
+        `INSERT INTO shared_media
+           (user_id, share_token, media_type, title, file_path, file_name, thumbnail_path,
+            file_size, mime_type, duration, status, is_library_item, upload_source,
+            original_filename, content_origin, image_metadata, expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6, NULL, $7, $8, $9, 'ready', TRUE, 'upload', $10,
+                 'upload', '{}', ${SHARE_EXPIRY_SQL})
+         RETURNING id, share_token`,
+        [
+          userId,
+          shareToken,
+          params.mediaType,
+          params.title,
+          `${shareToken}/${fileName}`,
+          fileName,
+          size,
+          params.mimeType,
+          params.durationSeconds,
+          params.originalFilename,
+        ]
+      );
+      if (params.mediaType === 'video') void this.processVideoPoster(shareToken, target);
+      return { id: row!.id, shareToken: row!.share_token };
+    } catch (error) {
+      await fs.rm(shareDir, { recursive: true, force: true }).catch(() => undefined);
+      throw new Error(`Failed to import upload: ${(error as Error).message}`);
     }
   }
 

@@ -33,6 +33,7 @@ import {
   MCP_OAUTH_SCOPES_SUPPORTED,
   MCP_RESOURCE_URL,
 } from './mcpServer.js';
+import { syncSherpaIdFromAccount } from './sherpaIdSync.js';
 
 import type { BetterAuthPlugin } from 'better-auth';
 import type { GenericOAuthConfig } from 'better-auth/plugins/generic-oauth';
@@ -82,7 +83,7 @@ function keycloakProvider(id: string, idpHint: string): GenericOAuthConfig {
 /**
  * Session-cookie scope for this deployment, derived from its own base URL:
  * `https://beta.gruenerator.eu` → `.beta.gruenerator.eu`. The leading dot keeps
- * subdomains (`doku.`, `sites.`) inside the same session, which is why prod —
+ * subdomains (`doku.`) inside the same session, which is why prod —
  * whose base URL is the bare `gruenerator.eu` — behaves exactly as it did when
  * the domain was hardcoded. Falls back to that literal when the URL is unset or
  * unparseable, because a missing cookie domain would make Better Auth issue a
@@ -533,14 +534,14 @@ export const auth = betterAuth({
     user: {
       create: {
         after: async (user) => {
-          log.info(`[Auth] user-created id=${user.id} email=${user.email}`);
+          log.info(`[Auth] user-created id=${user.id}`);
           const { addUserToSystemGroup } = await import('../services/groups/systemGroup.js');
           await addUserToSystemGroup(user.id);
         },
       },
       update: {
         after: async (user) => {
-          log.info(`[Auth] user-updated id=${user.id} email=${user.email}`);
+          log.info(`[Auth] user-updated id=${user.id}`);
         },
       },
     },
@@ -570,12 +571,21 @@ export const auth = betterAuth({
           const { deliverLoginAnnouncements } =
             await import('../services/notifications/loginAnnouncements.js');
           await deliverLoginAnnouncements(session.userId);
+          // Bestätigte LV-Adresse → LGS-Rolle ergänzen und ins LV-Projekt
+          // (services/groups/landesverbandProjects.ts). Nicht abgewartet, wirft nie.
+          const { syncLandesverbandAccess } =
+            await import('../services/groups/landesverbandProjects.js');
+          void syncLandesverbandAccess(session.userId);
           // Tagesbriefing: start building today's briefing while the OAuth
           // redirect is still on its way back — not awaited, it never blocks or
           // fails the login (`ensureDailyBriefing` does not throw).
           const { ensureDailyBriefing } =
             await import('../services/briefing/ensureDailyBriefing.js');
           void ensureDailyBriefing(session.userId);
+          // Startvorschläge: vorrechnen, damit /start sie gleich nach dem Login
+          // zeigt — gleiche Sperre und Frische-Regel wie der Lese-Endpoint.
+          const { warmStartSuggestions } = await import('../services/startSuggestions/service.js');
+          void warmStartSuggestions(session.userId);
         },
       },
       // Rolling refresh (updateAge: 24h) touches the session at most once per
@@ -609,6 +619,12 @@ export const auth = betterAuth({
             `[Auth] account-linked id=${account.id} provider=${account.providerId} user=${account.userId}`
           );
           await syncLocaleFromProvider(db, account.userId, account.providerId);
+          await syncSherpaIdFromAccount(
+            db,
+            account.userId,
+            account.providerId,
+            account.idToken ?? null
+          );
         },
       },
       update: {
@@ -617,6 +633,12 @@ export const auth = betterAuth({
             `[Auth] account-updated id=${account.id} provider=${account.providerId} user=${account.userId}`
           );
           await syncLocaleFromProvider(db, account.userId, account.providerId);
+          await syncSherpaIdFromAccount(
+            db,
+            account.userId,
+            account.providerId,
+            account.idToken ?? null
+          );
         },
       },
     },

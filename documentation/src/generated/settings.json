@@ -30,15 +30,19 @@
     },
     {
       "value": "personalisierung",
-      "label": "Personalisierung"
+      "label": "Anweisungen"
+    },
+    {
+      "value": "rollen",
+      "label": "Rollen"
+    },
+    {
+      "value": "landesverband",
+      "label": "Landesverband"
     },
     {
       "value": "erinnerungen",
       "label": "Erinnerungen"
-    },
-    {
-      "value": "tagesbriefing",
-      "label": "Tagesbriefing"
     },
     {
       "value": "briefe",
@@ -50,15 +54,11 @@
     },
     {
       "value": "wolke",
-      "label": "Wolke"
+      "label": "Wolke & Grüne Tools"
     },
     {
       "value": "websites",
       "label": "Meine Websites"
-    },
-    {
-      "value": "antragsgruen",
-      "label": "Antragsgrün"
     },
     {
       "value": "nutzung",
@@ -90,6 +90,11 @@
       "title": "Sprache & Region",
       "description": "Wortwahl und Inhalte für Deutschland oder Österreich"
     },
+    "allgemein.startlayout": {
+      "tab": "allgemein",
+      "title": "Aufbau der Startseite",
+      "description": "Alles auf einer Seite oder Chat und Arbeiten als Tabs"
+    },
     "allgemein.startseite": {
       "tab": "allgemein",
       "title": "Startseite",
@@ -102,8 +107,8 @@
     },
     "allgemein.feedbackButton": {
       "tab": "allgemein",
-      "title": "Feedback-Button",
-      "description": "Darstellung des schwebenden Feedback-Buttons: mit Text, nur als Icon oder ganz ausgeblendet — er lässt sich in jede Bildschirmecke ziehen"
+      "title": "Support-Button",
+      "description": "Darstellung des schwebenden Support-Buttons: mit Text, nur als Icon oder ganz ausgeblendet — er lässt sich in jede Bildschirmecke ziehen"
     },
     "datenschutz.reichweitenmessung": {
       "tab": "datenschutz",
@@ -115,6 +120,31 @@
       "title": "Einwilligung in die KI-Verarbeitung",
       "description": "Ausdrückliche Einwilligung nach Art. 9 DSGVO, weil sich aus deinen Eingaben politische Meinungen ergeben können"
     },
+    "datenschutz.export": {
+      "tab": "datenschutz",
+      "title": "Daten exportieren",
+      "description": "Deine Chats, Erinnerungen, Dokumente, Agents, Rezepte und Vorlagen als ZIP. Medien lädst du in der Mediathek herunter"
+    },
+    "datenschutz.geteilt": {
+      "tab": "datenschutz",
+      "title": "Geteilte Inhalte",
+      "description": "Alles, was du per Link oder öffentlich teilst. Hier kannst du jede Freigabe beenden"
+    },
+    "datenschutz.dateien": {
+      "tab": "datenschutz",
+      "title": "Hochgeladene Dateien",
+      "description": "Dateien, die du in Chats angehängt hast"
+    },
+    "datenschutz.gedaechtnis": {
+      "tab": "datenschutz",
+      "title": "Gedächtnis",
+      "description": "Was sich der Grünerator über dich merkt"
+    },
+    "datenschutz.konto": {
+      "tab": "datenschutz",
+      "title": "Konto",
+      "description": "Gelöschtes aus dem Papierkorb zurückholen oder dein Konto mit allen Daten löschen"
+    },
     "barrierefreiheit.animationen": {
       "tab": "allgemein",
       "title": "Animationen reduzieren",
@@ -125,10 +155,20 @@
       "title": "Transparenz reduzieren",
       "description": "Entfernt durchscheinende Flächen und Unschärfe-Effekte — folgt sonst automatisch der Einstellung deines Betriebssystems"
     },
+    "barrierefreiheit.seitenelemente": {
+      "tab": "allgemein",
+      "title": "Seitenelemente im Editor",
+      "description": "Zeigt im Sharepic- und Folien-Editor die Liste „Seitenelemente“: alle Elemente der Seite in der Reihenfolge, in der ein Screenreader sie vorliest (auch mit Alt+Umschalt+E)"
+    },
     "allgemein.touren": {
       "tab": "allgemein",
       "title": "Einführungs-Touren zurücksetzen",
       "description": "Zeigt die Touren durch Workplace, Dokumente, Tabellen, Präsentationen und das Sharepic-Studio beim nächsten Öffnen wieder an."
+    },
+    "allgemein.geplanteAufgaben": {
+      "tab": "allgemein",
+      "title": "Geplante Aufgaben",
+      "description": "Der Grünerator führt eine Aufgabe regelmäßig von selbst aus, etwa jeden Montag. Experimentell. Aus: keine neuen Aufgaben, weder im Chat noch in den Grüneratoren oder Projekten. Bestehende Aufgaben laufen weiter und lassen sich unter /wiederkehrend verwalten."
     },
     "allgemein.onboarding": {
       "tab": "allgemein",
@@ -142,21 +182,26 @@
     },
     "friends.avatar": {
       "tab": "friends",
-      "title": "Dein Friend",
-      "description": "Das Profilbild, das dich in Chats, Projekten und Kommentaren vertritt"
+      "title": "Dein Profilbild",
+      "description": "Wer dich in Chats, Projekten und Kommentaren vertritt"
     },
     "erinnerungen.gedaechtnis": {
       "tab": "erinnerungen",
       "title": "Gedächtnis",
-      "description": "Der Grünerator merkt sich nur, was du ihm ausdrücklich sagst („merk dir …\") — und berücksichtigt es in jedem Chat. Aus: nichts wird gespeichert oder verwendet."
+      "description": "Der Grünerator merkt sich, was du ihm ausdrücklich sagst („merk dir …\") — und berücksichtigt es in jedem Chat. Aus: nichts wird gespeichert oder verwendet."
+    },
+    "erinnerungen.von_selbst_merken": {
+      "tab": "erinnerungen",
+      "title": "Von selbst merken",
+      "description": "Der Grünerator liest ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich. Anhänge und lange eingefügte Texte liest er dafür nicht. Was er behalten hat, findest du unten mit dem Filter „Automatisch“; dort kannst du es ändern oder löschen."
     },
     "tagesbriefing.schalter": {
-      "tab": "tagesbriefing",
+      "tab": "allgemein",
       "title": "Tagesbriefing im Chat",
-      "description": "Wenn du es einschaltest, schreibt dir der Grünerator beim ersten Besuch des Tages eine kurze Übersicht: deine offenen Aufgaben, was los ist, und eine Idee für heute."
+      "description": "Wenn du es einschaltest, schreibt dir der Grünerator beim ersten Besuch des Tages als neuer Chat eine kurze Übersicht: deine offenen Aufgaben, Schlagzeilen aus Partei und Welt mit Quelle, woran du zuletzt gearbeitet hast, und Ideen für heute."
     },
     "personalisierung.rollen": {
-      "tab": "personalisierung",
+      "tab": "rollen",
       "title": "Rollen",
       "description": "Deine Ämter und Ebenen — der Grünerator richtet Ansprache und Inhalte danach aus. Anlegen und Ändern am Rechner."
     },
@@ -230,6 +275,10 @@
   "notifications": {
     "groups": [
       {
+        "key": "attention",
+        "label": "Braucht dich"
+      },
+      {
         "key": "documents",
         "label": "Dokumente"
       },
@@ -243,7 +292,7 @@
       },
       {
         "key": "groups",
-        "label": "Gruppen"
+        "label": "Projekte"
       },
       {
         "key": "system",
@@ -344,30 +393,30 @@
       {
         "key": "group_member_joined",
         "label": "Mitglied tritt bei",
-        "description": "Wenn ein Mitglied einer deiner Gruppen beitritt",
+        "description": "Wenn ein Mitglied einem deiner Projekte beitritt",
         "group": "groups"
       },
       {
         "key": "group_member_left",
         "label": "Mitglied tritt aus",
-        "description": "Wenn ein Mitglied eine deiner Gruppen verlässt",
+        "description": "Wenn ein Mitglied eines deiner Projekte verlässt",
         "group": "groups"
       },
       {
         "key": "group_role_changed",
         "label": "Rollenänderung",
-        "description": "Wenn sich eine Rolle in der Gruppe ändert",
+        "description": "Wenn sich eine Rolle in dem Projekt ändert",
         "group": "groups"
       },
       {
         "key": "group_content_shared",
         "label": "Geteilte Inhalte",
-        "description": "Wenn Inhalte in einer deiner Gruppen geteilt werden",
+        "description": "Wenn Inhalte in einem deiner Projekte geteilt werden",
         "group": "groups"
       },
       {
         "key": "group_comment_added",
-        "label": "Kommentare in Gruppen",
+        "label": "Kommentare in Projekten",
         "description": "Wenn jemand deinen geteilten Inhalt oder einen Beitrag kommentiert, den du kommentiert hast",
         "group": "groups"
       },
@@ -397,14 +446,14 @@
       },
       {
         "key": "group_deleted",
-        "label": "Gruppe aufgelöst",
-        "description": "Wenn eine deiner Gruppen aufgelöst wird",
+        "label": "Projekt aufgelöst",
+        "description": "Wenn eines deiner Projekte aufgelöst wird",
         "group": "groups"
       },
       {
         "key": "group_join_requested",
         "label": "Beitrittsanfragen",
-        "description": "Wenn jemand deiner öffentlichen Gruppe beitreten möchte",
+        "description": "Wenn jemand deinem öffentlichen Projekt beitreten möchte",
         "group": "groups"
       },
       {
@@ -417,6 +466,12 @@
         "key": "group_join_denied",
         "label": "Beitritt abgelehnt",
         "description": "Wenn deine Beitrittsanfrage abgelehnt wird",
+        "group": "groups"
+      },
+      {
+        "key": "group_content_reported",
+        "label": "Gemeldete Inhalte",
+        "description": "Wenn jemand einen Inhalt in einem Projekt meldet, das du verwaltest",
         "group": "groups"
       },
       {
@@ -459,6 +514,42 @@
         "key": "daily_briefing",
         "label": "Tagesbriefing",
         "description": "Deine Übersicht beim ersten Besuch des Tages",
+        "group": "system"
+      },
+      {
+        "key": "friend_message",
+        "label": "Friends",
+        "description": "Wenn dir ein Friend von sich aus schreibt",
+        "group": "system"
+      },
+      {
+        "key": "friend_attention",
+        "label": "Friends: braucht dich",
+        "description": "Wenn ein Friend nach Fehlern pausiert und du ihn wieder einschalten musst",
+        "group": "attention"
+      },
+      {
+        "key": "video_ai_ready",
+        "label": "KI-Schnitt fertig",
+        "description": "Wenn dein KI-Schnitt zur Vorschau bereitsteht",
+        "group": "system"
+      },
+      {
+        "key": "video_ai_failed",
+        "label": "KI-Schnitt fehlgeschlagen",
+        "description": "Wenn ein KI-Schnitt nicht erstellt werden konnte",
+        "group": "system"
+      },
+      {
+        "key": "support_message",
+        "label": "Support (Admin)",
+        "description": "Wenn jemand dem Support schreibt",
+        "group": "system"
+      },
+      {
+        "key": "support_reply",
+        "label": "Antworten vom Support",
+        "description": "Wenn der Support auf dein Anliegen antwortet",
         "group": "system"
       },
       {

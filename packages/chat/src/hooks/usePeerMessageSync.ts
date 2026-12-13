@@ -1,6 +1,6 @@
 'use client';
 
-import { type AssistantRuntime, ExportedMessageRepository } from '@assistant-ui/react';
+import { type AssistantRuntime, ExportedMessageRepository, useAuiEvent } from '@assistant-ui/react';
 import { loadedThreadMessagesSchema } from '@gruenerator/shared/chat';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useContext, useEffect, useRef, useState } from 'react';
@@ -27,6 +27,8 @@ interface UsePeerMessageSyncArgs {
 
 /** After a turn-start tick the server may not have written the live row yet. */
 const TURN_START_RETRY_MS = [800, 2000] as const;
+
+type ServerTurnSignal = { kind?: 'started' | 'message'; by?: string | null; t?: number };
 
 type PeerAwarenessState = {
   chatNewMessage?: { t?: number };
@@ -189,39 +191,46 @@ export function usePeerMessageSync({ threadId, runtime, collab }: UsePeerMessage
     };
 
     awareness.on('change', onChange);
+
+    // Server-side signal: the API writes `turnSignal` into the room whenever it
+    // persists a turn step, so turns from the app or the API reach us too. It
+    // takes the same refresh path as the awareness nudge above.
+    const signals = provider.document.getMap<ServerTurnSignal>('turnSignal');
+    const onServerSignal = () => {
+      const signal = signals.get('signal');
+      if (!signal) return;
+      const me = (awareness.getLocalState() as { user?: { id?: string } } | null)?.user?.id;
+      // Our own turn is already handled by the local runtime; a second tab of
+      // the same person is not running and still refreshes.
+      if (signal.by && signal.by === me && runtime.thread.getState().isRunning) return;
+      void tryRefresh(signal.kind === 'started' ? TURN_START_RETRY_MS : []);
+    };
+    signals.observe(onServerSignal);
     return () => {
       disposed = true;
       timers.forEach(clearTimeout);
       awareness.off('change', onChange);
+      signals.unobserve(onServerSignal);
     };
   }, [collab.provider, threadId, runtime, fetchFn, endpoints, queryClient]);
 
   // Broadcast local run start / completion; refresh what we missed meanwhile.
-  const wasRunningRef = useRef(false);
-  useEffect(() => {
-    const unsubscribe = runtime.thread.subscribe(() => {
-      const isRunning = runtime.thread.getState().isRunning;
-      const wasRunning = wasRunningRef.current;
-      wasRunningRef.current = isRunning;
-      if (!wasRunning && isRunning && !peerRunRef.current) {
-        collabRef.current.broadcastTurnStarted?.();
-      }
-      if (wasRunning && !isRunning) {
-        const wasPeerRun = peerRunRef.current;
-        if (wasPeerRun) setPeerRun(false);
-        if (!wasPeerRun) collabRef.current.broadcastNewMessage();
-        // A peer-driven run ends on the replay's own ids: re-import the
-        // canonical rows so later refreshes line up with them.
-        if (wasPeerRun || dirtyRef.current) {
-          dirtyRef.current = false;
-          void refreshRef.current([]);
-        }
-      }
-    });
-    return () => {
-      unsubscribe();
-    };
-  }, [runtime]);
+  // `runEnd` fires from the runtime's `finally`, so cancel and error end a run
+  // the same way a normal finish does.
+  useAuiEvent('thread.runStart', () => {
+    if (!peerRunRef.current) collabRef.current.broadcastTurnStarted?.();
+  });
+  useAuiEvent('thread.runEnd', () => {
+    const wasPeerRun = peerRunRef.current;
+    if (wasPeerRun) setPeerRun(false);
+    if (!wasPeerRun) collabRef.current.broadcastNewMessage();
+    // A peer-driven run ends on the replay's own ids: re-import the
+    // canonical rows so later refreshes line up with them.
+    if (wasPeerRun || dirtyRef.current) {
+      dirtyRef.current = false;
+      void refreshRef.current([]);
+    }
+  });
 
   return { peerRunning };
 }

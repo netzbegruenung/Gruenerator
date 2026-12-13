@@ -20,18 +20,22 @@
  */
 import { recordDecision } from '../../../../utils/decisionJournal.js';
 import { createLogger } from '../../../../utils/logger.js';
-import { beschreibeWurf, klassifiziereWurf } from '../../agents/toolFailure.js';
+import {
+  beschreibeWurf,
+  EndgueltigerWerkzeugFehler,
+  klassifiziereWurf,
+} from '../../agents/toolFailure.js';
 
 import { LOOP_CLIENT_TOOLS } from './clientToolRegistry.js';
 import { truncateResultForModel, wasShortened } from './truncate.js';
 import { readMcpResult, TURN_ABORTABLE_TOOLS, type PersistedStep } from './types.js';
 
+import type { SSEWriter } from '../sseHelpers.js';
 import type { AskHumanGate } from './askHumanGate.js';
 import type { ClientToolGate } from './clientToolGate.js';
 import type { ToolLoopGuards } from './loopGuards.js';
 import type { ToolActivity } from './toolActivity.js';
 import type { ToolApprovalGate } from './toolApprovalGate.js';
-import type { SSEWriter } from '../sseHelpers.js';
 import type { ToolSet } from 'ai';
 
 const log = createLogger('agenticTools');
@@ -278,7 +282,7 @@ export interface WrapToolsContext {
    *  zusätzlich awaitet). */
   hooks?: ToolHooks;
   /** Freigabe-Gate. Nicht gesetzt ⇒ jeder Aufruf läuft wie bisher durch. */
-  approvalGate?: Pick<ToolApprovalGate, 'hold'>;
+  approvalGate?: Pick<ToolApprovalGate, 'hold'> & Partial<Pick<ToolApprovalGate, 'refusal'>>;
   /** Rückfrage-Gate für `ask_human`. Nicht gesetzt ⇒ der Aufruf wird wie ein
    *  gewöhnliches Tool ausgeführt (und liefert nur den defensiven Stub). */
   askGate?: Pick<AskHumanGate, 'hold'>;
@@ -371,11 +375,12 @@ function summarize(result: unknown): string | undefined {
   // rezept_laden: the card names the recipe; the prompt body stays server-side.
   if (typeof r.titel === 'string' && r.geladen === true) return `Rezept: ${r.titel}`;
   if (r.geladen === false) return 'Rezept nicht verfügbar';
-  // memory: the card is the only place the person sees what was kept.
+  // memory: the step line names the action, never the saved text — memory is
+  // not shown in the chat (it lives in Einstellungen → Erinnerungen).
   if (typeof r.text === 'string') {
-    if (r.gespeichert === true) return `${r.hinweis ? 'Bereits gemerkt' : 'Gemerkt'}: ${r.text}`;
-    if (r.aktualisiert === true) return `Aktualisiert: ${r.text}`;
-    if (r.vergessen === true) return `Vergessen: ${r.text}`;
+    if (r.gespeichert === true) return 'Gemerkt';
+    if (r.aktualisiert === true) return 'Aktualisiert';
+    if (r.vergessen === true) return 'Vergessen';
   }
   return undefined;
 }
@@ -552,6 +557,11 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
       // stehen, der wirklich läuft. Der Rückgabewert erreicht das Modell in der
       // Regel nicht mehr (das Gate bricht den Zug ab); er ist die harmlose
       // Antwort für ein Geschwister, das den Abbruch noch überholt.
+      // Gerade abgelehnt: kein zweites Gate, sondern eine Absage wie ein Guard
+      // (`guard` hält die Wiederholungs-Nudge davon ab, „versuch es erneut" zu sagen).
+      const refused = ctx.approvalGate?.refusal?.(toolName);
+      if (refused) return { error: refused, guard: 'approval_denied' };
+
       if (ctx.approvalGate?.hold({ toolName, stepId, args })) {
         return { error: 'Warte auf die Freigabe durch die Nutzer*in.' };
       }
@@ -676,15 +686,21 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
             () => abandoned.abort(new DOMException('Tool call timed out', 'TimeoutError'))
           );
         } catch (err) {
-          const message = beschreibeWurf(err);
-          const timedOut = err instanceof ToolTimeoutError;
-          thrown = { error: message, timedOut };
-          // Das Modell bekommt Ursache, Befund und nächsten Schritt; der Hook
-          // (GlitchTip) behält die rohe Meldung.
-          output = klassifiziereWurf(err, {
-            timedOut,
-            timeoutMs: err instanceof ToolTimeoutError ? err.ms : null,
-          });
+          if (err instanceof EndgueltigerWerkzeugFehler) {
+            // Kein Absturz, sondern „geht hier nicht": fertige Meldung, als
+            // Weisung markiert (keine Wiederholungs-Nudge), kein Fehler-Hook.
+            output = { ...err.fehler, guard: 'endgueltig' };
+          } else {
+            const message = beschreibeWurf(err);
+            const timedOut = err instanceof ToolTimeoutError;
+            thrown = { error: message, timedOut };
+            // Das Modell bekommt Ursache, Befund und nächsten Schritt; der Hook
+            // (GlitchTip) behält die rohe Meldung.
+            output = klassifiziereWurf(err, {
+              timedOut,
+              timeoutMs: err instanceof ToolTimeoutError ? err.ms : null,
+            });
+          }
         } finally {
           ctx.toolActivity?.end();
         }
@@ -693,7 +709,7 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
 
       ctx.guards.noteCompletion(toolName);
       const ok = !isErrorResult(output);
-      if (!ok) ctx.guards.noteFailure(toolName);
+      if (!ok) ctx.guards.noteFailure(toolName, input);
 
       // Per-tool backend visibility: every tool outcome (internal OR MCP) is
       // now logged, so a failing connector call (e.g. Tally "no workspace")

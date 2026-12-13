@@ -9,6 +9,7 @@ import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useAuthStore } from '../../../../stores/authStore';
 import { server } from '../../../../test/msw-server';
 import {
   axe,
@@ -128,6 +129,8 @@ beforeEach(() => {
   // The hook keeps the last overview per notebook; each test answers for itself.
   localStorage.clear();
   useNotebookStore.setState({ activeFilters: {} });
+  // Not an admin unless a test says so: Wrapped is admin only for now.
+  useAuthStore.setState({ user: { id: 'u', is_admin: false } as never });
   pollParliaments.length = 0;
   server.use(
     http.get(POLLS_ENDPOINT, ({ request }) => {
@@ -167,7 +170,48 @@ describe('NotebookOverviewPage', () => {
     );
   });
 
-  it('renders the exact figures and the LV agents MV used to lose', async () => {
+  it('links the Wrapped story only when the edition has one for this LV', async () => {
+    // Wrapped is admin only for now (adminToolsGate).
+    useAuthStore.setState({ user: { id: 'u', is_admin: true } as never });
+    const index = (stories: Array<{ lvId: string; name: string }>) => ({
+      edition: '2026',
+      from: '2026-01-01',
+      to: '2026-12-01',
+      usageFrom: '2026-07-24',
+      platform: null,
+      stories,
+    });
+    server.use(
+      http.get(ENDPOINT('mecklenburg-vorpommern-system'), () => HttpResponse.json(overview())),
+      http.get('http://localhost/api/wrapped', () =>
+        HttpResponse.json(index([{ lvId: 'mecklenburg-vorpommern', name: 'Grüne MV' }]))
+      )
+    );
+    renderAt('/notebooks/mecklenburg-vorpommern/uebersicht');
+
+    expect(await screen.findByRole('link', { name: /Wrapped 2026 ansehen/ })).toHaveAttribute(
+      'href',
+      '/wrapped/mecklenburg-vorpommern'
+    );
+  });
+
+  it('hides the Wrapped link from everyone but instance admins for now', async () => {
+    const asked = vi.fn();
+    server.use(
+      http.get(ENDPOINT('mecklenburg-vorpommern-system'), () => HttpResponse.json(overview())),
+      http.get('http://localhost/api/wrapped', () => {
+        asked();
+        return HttpResponse.json({}, { status: 403 });
+      })
+    );
+    renderAt('/notebooks/mecklenburg-vorpommern/uebersicht');
+
+    expect(await screen.findByRole('heading', { name: 'Aktivität' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: /Wrapped/ })).toBeNull();
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it('renders the exact figures, without an agents card', async () => {
     server.use(
       http.get(ENDPOINT('mecklenburg-vorpommern-system'), () => HttpResponse.json(overview()))
     );
@@ -178,8 +222,8 @@ describe('NotebookOverviewPage', () => {
     expect(screen.getByText('+13 gegenüber den 30 Tagen davor')).toBeVisible();
     expect(screen.getByText('Mehr Busse für Vorpommern')).toBeVisible();
     expect(screen.getByText('Durchschnitt aller Landesverbände')).toBeVisible();
-    // `${config.id}-notebook` was `mecklenburgVorpommern-notebook` and matched no agent.
-    expect(screen.getByRole('heading', { name: 'Agents' })).toBeVisible();
+    // Recipes are picked in the composer now; the overview offers no agents.
+    expect(screen.queryByRole('heading', { name: 'Agents' })).not.toBeInTheDocument();
   });
 
   it('shows the Land poll and links the card to its trend page', async () => {

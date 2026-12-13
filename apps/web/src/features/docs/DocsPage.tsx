@@ -1,3 +1,4 @@
+import { useAgentStore } from '@gruenerator/chat/stores';
 import {
   DocsProvider,
   useDocsAdapter,
@@ -22,23 +23,23 @@ import {
   AlertDialogTitle,
   Button,
   CardGrid,
-  DismissableBanner,
+  useIsMobile,
+  Skeleton,
 } from '@gruenerator/ui';
-import { useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { FiChevronDown, FiChevronUp, FiFile, FiPlus, FiUsers } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
 import ErrorBoundary from '../../components/ErrorBoundary';
 import { SHOW_SHAREPIC_STUDIO } from '../../config/featureFlags';
+import { getIcon } from '../../config/icons';
 import { OFFICE_SUITE_TOOLS, filterWorkplaceTools } from '../../config/workplaceToolsConfig';
 import { useBoardsTyped } from '../../hooks/useBoardsTyped';
 import { useFirstName } from '../../hooks/useFirstName';
-import { useAuthStore } from '../../stores/authStore';
+import { useGridColumns } from '../../hooks/useGridColumns';
 import { boardTemplates, getBoardTemplate } from '../boards/boardTemplates';
 import { useFeatureIndex } from '../global-search/useFeatureIndex';
-import { seedCanvasQuery } from '../image-studio/canvasQuery';
-import { openSharepicCreator } from '../image-studio/freitext/openSharepicCreator';
+import { type ImportSource } from '../import/ImportDialog';
 import {
   getPresentationTemplate,
   presentationTemplates,
@@ -46,6 +47,7 @@ import {
 import { getSheetTemplate, sheetTemplates } from '../sheets/sheetTemplates';
 import { useTrashUndoToast } from '../trash/trashUndoToast';
 import { useSharepicVorlagen } from '../vorlagen/hooks/useSharepicVorlagen';
+import { ArbeitenSearchFab, type SearchFabSlots } from '../workplace/components/ArbeitenSearchFab';
 import { OFFICE_PILL_ROW, OfficeActionPill } from '../workplace/components/ToolsSection';
 import { WorkplaceHero } from '../workplace/components/WorkplaceHero';
 
@@ -56,7 +58,6 @@ import {
   officeItemTarget,
   renameCanvasDeck,
 } from './canvasDeckActions';
-import { createSlideDeck } from './createSlideDeck';
 import { webAppDocsAdapter } from './docsAdapter';
 import {
   DocsComposer,
@@ -68,15 +69,14 @@ import { subtypeToKind, type DocKind } from './docTypeMeta';
 import { DocumentCard } from './DocumentCard';
 import { OfficeLibrary } from './OfficeLibrary';
 import { OfficeShareDialog, type OfficeShareTarget } from './OfficeShareDialog';
+import { useOfficeCreate } from './useOfficeCreate';
 import { useOfficeLibrary } from './useOfficeLibrary';
 
 const LazyShareBoardDialog = lazy(() =>
   import('../boards/components/ShareBoardDialog').then((m) => ({ default: m.ShareBoardDialog }))
 );
 const LazyTemplateGalleryModal = lazy(() => import('./TemplateGalleryModal'));
-const LazyFileImportDialog = lazy(() => import('./FileImportDialog'));
-const LazySheetImportDialog = lazy(() => import('../sheets/SheetImportDialog'));
-const LazyWolkeImportModal = lazy(() => import('./WolkeImportModal'));
+const LazyImportDialog = lazy(() => import('../import/ImportDialog'));
 
 type UnifiedItem =
   | {
@@ -111,38 +111,17 @@ const SCOPE_META: Record<OfficeScope, { heading: string }> = {
 // so the group sections below stay reachable without scrolling past a long grid.
 const COLLAPSED_ROWS = 2;
 
-// Counts the resolved columns of an auto-fill grid so "2 rows" is correct at any
-// viewport width. auto-fill generates the full set of tracks even when empty, so
-// the measurement holds regardless of how many items are currently rendered.
-function useGridColumns(ref: React.RefObject<HTMLDivElement | null>) {
-  const [columns, setColumns] = useState(0);
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-
-    const measure = () => {
-      const tracks = getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length;
-      setColumns(tracks);
-    };
-
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [ref]);
-
-  return columns;
-}
-
 export function DocumentsContent({
   showRecents = true,
   scope,
   officeToolStrip = false,
+  officeStripExtra = null,
   heroTitle,
   heroSubtitle,
+  heroTextHiddenOnPhone = false,
   composerPlaceholder,
   composerSubmitIcon,
+  composerCreate = true,
 }: {
   showRecents?: boolean;
   scope?: OfficeScope;
@@ -151,19 +130,23 @@ export function DocumentsContent({
    * hub. Each tile opens the gallery or creates an empty resource via the handlers
    * below. */
   officeToolStrip?: boolean;
+  /** Extra pills appended to the office action strip (e.g. "PDF öffnen"). */
+  officeStripExtra?: ReactNode;
   /** Overrides the hero heading (the firstName is appended when present). Used by
    * the /office hub so it doesn't show the generic workplace welcome. */
   heroTitle?: string;
   /** Optional line under the hero heading. */
   heroSubtitle?: string;
+  /** Arbeiten on phones: no greeting, the page starts with its content. */
+  heroTextHiddenOnPhone?: boolean;
   /** Static composer placeholder instead of the rotating create examples. */
   composerPlaceholder?: string;
   composerSubmitIcon?: 'arrow' | 'search';
+  /** Off: the composer only searches (the Arbeiten tab creates via „Neu erstellen"). */
+  composerCreate?: boolean;
 }) {
   const adapter = useDocsAdapter();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const locale = useAuthStore((s) => s.locale);
   const firstName = useFirstName();
   const featureIndex = useFeatureIndex();
   // A sharepic request goes to the creator, which speaks both corporate designs.
@@ -205,10 +188,14 @@ export function DocumentsContent({
     [officeToolStrip, office.items, legacyBoards]
   );
 
+  const {
+    createBlankSheet: handleCreateSheet,
+    createBlankPresentation: handleCreatePresentation,
+    createBlankBoard,
+  } = useOfficeCreate();
+
   const [showGallery, setShowGallery] = useState(false);
-  const [showImportDialog, setShowImportDialog] = useState(false);
-  const [showSheetImport, setShowSheetImport] = useState(false);
-  const [showWolkeImport, setShowWolkeImport] = useState(false);
+  const [importSource, setImportSource] = useState<ImportSource | null>(null);
   const [creating, setCreating] = useState(false);
   const creatingRef = useRef(false);
   const [shareDoc, setShareDoc] = useState<OfficeShareTarget | null>(null);
@@ -282,8 +269,8 @@ export function DocumentsContent({
     };
   }, [documents, boards, scope]);
 
-  const personalGridRef = useRef<HTMLDivElement>(null);
-  const personalColumns = useGridColumns(personalGridRef);
+  const [personalGrid, setPersonalGrid] = useState<HTMLDivElement | null>(null);
+  const personalColumns = useGridColumns(personalGrid);
   const [showAllPersonal, setShowAllPersonal] = useState(false);
   // Until columns are measured (or with no groups to make room for), show everything.
   const collapsedCount =
@@ -411,18 +398,6 @@ export function DocumentsContent({
     []
   );
 
-  const handleCreateSheet = useCallback(async () => {
-    try {
-      const newDoc = await createDocumentMutation.mutateAsync({
-        title: 'Neue Tabelle',
-        documentSubtype: 'sheets',
-      });
-      adapter.navigateToDocument(newDoc.id);
-    } catch (err) {
-      console.error('Failed to create sheet:', err);
-    }
-  }, [createDocumentMutation, adapter]);
-
   const handleCreateSheetFromTemplate = useCallback(
     async (templateId: string) => {
       const template = getSheetTemplate(templateId);
@@ -443,16 +418,6 @@ export function DocumentsContent({
     [createDocumentMutation, navigate]
   );
 
-  const handleCreatePresentation = useCallback(async () => {
-    try {
-      const deck = await createSlideDeck(locale);
-      seedCanvasQuery(queryClient, deck);
-      void navigate(`/studio/canvas/${deck.id}`);
-    } catch (err) {
-      console.error('Failed to create presentation:', err);
-    }
-  }, [locale, queryClient, navigate]);
-
   const handleCreatePresentationFromTemplate = useCallback(
     async (templateId: string) => {
       const template = getPresentationTemplate(templateId);
@@ -469,16 +434,6 @@ export function DocumentsContent({
       }
     },
     [createDocumentMutation, navigate]
-  );
-
-  const handleCreateBoard = useCallback(
-    (boardType: 'kanban') => {
-      createBoard.mutate(
-        { title: 'Neues Board', boardType },
-        { onSuccess: (board) => navigate(`/boards/${board.id}`) }
-      );
-    },
-    [createBoard, navigate]
   );
 
   const handleCreateBoardFromTemplate = useCallback(
@@ -531,7 +486,9 @@ export function DocumentsContent({
       setCreating(true);
       try {
         if (kind === 'sharepic') {
-          openSharepicCreator(navigate, description);
+          // Sharepics are made in the chat; the request goes there as the first message.
+          useAgentStore.getState().setPendingMessage(description);
+          void navigate('/chat');
         } else if (kind === 'doc') {
           const doc = await generateDocumentMutation.mutateAsync(description);
           void navigate(`/office/${doc.id}`);
@@ -587,9 +544,7 @@ export function DocumentsContent({
   );
 
   const handleComposerImport = useCallback((kind: ImportKind) => {
-    if (kind === 'file') setShowImportDialog(true);
-    else if (kind === 'sheet') setShowSheetImport(true);
-    else setShowWolkeImport(true);
+    setImportSource(kind === 'wolke' ? 'wolke' : 'device');
   }, []);
 
   const composerItems: ComposerItem[] = useMemo(() => {
@@ -657,6 +612,29 @@ export function DocumentsContent({
     return scope ? all.filter((t) => t.kind === scope) : all;
   }, [sharepicEnabled, scope, sharepicVorlagen]);
 
+  // Search-only surface (Arbeiten) on phones: no inline field, a round button that
+  // unfolds into the bar instead. md, not sm — it is the app's own phone breakpoint
+  // (sidebar drawer, tab bar), and a 640–767 px portrait tablet is still a thumb device.
+  const isPhone = useIsMobile();
+  const phoneSearch = !composerCreate && isPhone;
+  const composer = (slots?: Partial<SearchFabSlots>) => (
+    <DocsComposer
+      items={composerItems}
+      templates={composerTemplates}
+      featureIndex={featureIndex}
+      isGenerating={creating}
+      sharepicEnabled={sharepicEnabled}
+      forcedKind={scope}
+      onGenerate={handleComposerCreate}
+      onSelectTemplate={handleComposerTemplate}
+      onImport={handleComposerImport}
+      placeholder={composerPlaceholder}
+      submitIcon={composerSubmitIcon}
+      create={composerCreate}
+      {...slots}
+    />
+  );
+
   return (
     <>
       <WorkplaceHero
@@ -674,21 +652,16 @@ export function DocumentsContent({
                 : 'Willkommen im Grünerator Workplace'
         }
         subtitle={heroSubtitle}
+        textHiddenOnPhone={heroTextHiddenOnPhone}
       >
-        <DocsComposer
-          items={composerItems}
-          templates={composerTemplates}
-          featureIndex={featureIndex}
-          isGenerating={creating}
-          sharepicEnabled={sharepicEnabled}
-          forcedKind={scope}
-          onGenerate={handleComposerCreate}
-          onSelectTemplate={handleComposerTemplate}
-          onImport={handleComposerImport}
-          placeholder={composerPlaceholder}
-          submitIcon={composerSubmitIcon}
-        />
+        {phoneSearch ? null : composer()}
       </WorkplaceHero>
+
+      {phoneSearch && (
+        <ArbeitenSearchFab label="Inhalte und Werkzeuge durchsuchen">
+          {(slots) => composer(slots)}
+        </ArbeitenSearchFab>
+      )}
 
       {officeToolStrip && (
         <section className="mb-xl mt-xl">
@@ -701,25 +674,23 @@ export function DocumentsContent({
                 title={tool.title}
                 onClick={() => {
                   if (tool.create === 'gallery') setShowGallery(true);
-                  else if (tool.create === 'board') handleCreateBoard('kanban');
+                  else if (tool.create === 'board') createBlankBoard();
                   else if (tool.create === 'sheet') void handleCreateSheet();
                   else if (tool.create === 'pres') void handleCreatePresentation();
                   else void handleTemplateSelect('blank');
                 }}
               />
             ))}
+            <OfficeActionPill
+              styleKey="boards"
+              icon={getIcon('navigation', 'boards')!}
+              title="Neues Whiteboard"
+              onClick={() => createBlankBoard('whiteboard')}
+            />
+            {officeStripExtra}
           </div>
         </section>
       )}
-
-      <DismissableBanner
-        storageKey="gruenerator_docs_experimental_warning_dismissed"
-        variant="warning"
-        className="mb-md mt-lg"
-      >
-        <strong>Experimentelles Feature</strong> — Diese Funktion befindet sich noch in der
-        Entwicklung. Bitte behalte eine lokale Sicherungskopie deiner Dateien.
-      </DismissableBanner>
 
       {/* Without `showRecents` this is the Arbeiten tab, where the workplace
           "Zuletzt" feed is THE recents section — the personal grid and the group
@@ -742,9 +713,9 @@ export function DocumentsContent({
             // the skeleton, never a partial/stale grid or an error flash.
             <CardGrid columns="auto" gap="md">
               {Array.from({ length: 6 }).map((_, i) => (
-                <div
+                <Skeleton
                   key={i}
-                  className="h-[240px] animate-pulse rounded-xl border border-grey-200 bg-grey-100 dark:border-grey-700 dark:bg-grey-800"
+                  className="h-[240px] rounded-xl border border-grey-200 bg-grey-100 dark:border-grey-700 dark:bg-grey-800"
                 />
               ))}
             </CardGrid>
@@ -756,7 +727,7 @@ export function DocumentsContent({
               <p className="text-[0.9375rem]">Noch keine Inhalte vorhanden.</p>
               <Button
                 onClick={() => {
-                  if (scope === 'board') handleCreateBoard('kanban');
+                  if (scope === 'board') createBlankBoard();
                   else if (scope === 'sheet') void handleCreateSheet();
                   else if (scope === 'pres') void handleCreatePresentation();
                   else void handleTemplateSelect('blank');
@@ -780,7 +751,7 @@ export function DocumentsContent({
                     <h2 className="text-base font-extrabold text-foreground">Zuletzt bearbeitet</h2>
                   </div>
                   <div
-                    ref={personalGridRef}
+                    ref={setPersonalGrid}
                     className="grid grid-cols-[repeat(auto-fill,minmax(232px,1fr))] gap-md max-md:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]"
                   >
                     {visiblePersonalItems.map((item) => {
@@ -861,7 +832,7 @@ export function DocumentsContent({
             onClose={() => setShowGallery(false)}
             onCreateBlank={(kind) => {
               if (kind === 'doc') void handleTemplateSelect('blank');
-              else if (kind === 'board') handleCreateBoard('kanban');
+              else if (kind === 'board') createBlankBoard();
               else if (kind === 'sheet') void handleCreateSheet();
               else if (kind === 'sharepic') void navigate('/studio');
               else void handleCreatePresentation();
@@ -891,21 +862,13 @@ export function DocumentsContent({
         </Suspense>
       )}
 
-      {showImportDialog && (
+      {importSource && (
         <Suspense fallback={null}>
-          <LazyFileImportDialog open={showImportDialog} onOpenChange={setShowImportDialog} />
-        </Suspense>
-      )}
-
-      {showSheetImport && (
-        <Suspense fallback={null}>
-          <LazySheetImportDialog open={showSheetImport} onOpenChange={setShowSheetImport} />
-        </Suspense>
-      )}
-
-      {showWolkeImport && (
-        <Suspense fallback={null}>
-          <LazyWolkeImportModal open={showWolkeImport} onOpenChange={setShowWolkeImport} />
+          <LazyImportDialog
+            open
+            initialSource={importSource}
+            onOpenChange={(open) => !open && setImportSource(null)}
+          />
         </Suspense>
       )}
 
@@ -945,9 +908,10 @@ export const DocsHome = () => (
     <DocsProvider adapter={webAppDocsAdapter}>
       <DocumentsContent
         showRecents={false}
-        heroSubtitle="Hier erstellst und durchsuchst du Inhalte. Zum Chatten wechselst du oben in den Tab „Chat“."
-        composerPlaceholder="Inhalte durchsuchen oder neu erstellen …"
+        heroTextHiddenOnPhone
+        composerPlaceholder="Inhalte & Werkzeuge suchen"
         composerSubmitIcon="search"
+        composerCreate={false}
       />
     </DocsProvider>
   </ErrorBoundary>

@@ -13,6 +13,9 @@ import { DOCUMENT_UPLOAD_FORMAT_HINT, resolveDocumentUploadFormat } from '@gruen
 import { ocrService } from '../../OcrService/index.js';
 import { stripPageMarkers, type PageMarkerOptions } from '../../OcrService/pageMarkers.js';
 
+import { DocumentReadError } from './processingError.js';
+import { spreadsheetToMarkdown } from './spreadsheetText.js';
+
 import type { UploadedFile } from './types.js';
 
 /**
@@ -55,7 +58,7 @@ export interface FileExtraction {
   text: string;
   /** Aus der OCR-Kette; `null` für Textformate, die keine Seiten kennen. */
   pageCount: number | null;
-  /** `pdfjs-direct`, `mistral-ocr`, `docling`; `null` für Textformate. */
+  /** `pdfjs-direct`, `mistral-ocr`, `docling`, `spreadsheet`; `null` für Textformate. */
   extractionMethod: string | null;
 }
 
@@ -102,12 +105,18 @@ export async function extractDocumentFromFile(
         (validationError.message.includes('zu groß') ||
           validationError.message.includes('zu viele Seiten'))
       ) {
-        throw validationError;
+        throw new DocumentReadError(validationError.message, { cause: validationError });
       }
       throw validationError;
     } finally {
       await fs.unlink(tempFilePath);
     }
+  } else if (format?.kind === 'table') {
+    return {
+      text: spreadsheetToMarkdown(file.buffer, format.extension),
+      pageCount: null,
+      extractionMethod: 'spreadsheet',
+    };
   } else if (format?.kind === 'text' || file.mimetype.startsWith('text/')) {
     return { text: file.buffer.toString('utf-8'), pageCount: null, extractionMethod: null };
   } else {
@@ -115,7 +124,7 @@ export async function extractDocumentFromFile(
       .extname(file.originalname || '')
       .toUpperCase()
       .replace('.', '');
-    throw new Error(
+    throw new DocumentReadError(
       `${ext ? `${ext}-Dateien` : 'Dieser Dateityp'} können nicht gelesen werden. Unterstützt werden: ${DOCUMENT_UPLOAD_FORMAT_HINT}. Speichere das Dokument als PDF oder DOCX und lade es erneut hoch.`
     );
   }

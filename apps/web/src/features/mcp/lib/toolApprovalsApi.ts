@@ -46,6 +46,11 @@ export async function setToolDecision(input: {
  */
 const INTERNAL_TOOL_LABELS: Record<string, string> = {
   'internal/tabelle_auswerten': 'Tabellen auswerten (Python im Browser)',
+  'internal/nuudel_umfrage_anlegen': 'nuudel-Umfragen anlegen',
+  'internal/nuudel_umfrage_bearbeiten': 'nuudel-Umfragen ändern',
+  'internal/nuudel_umfrage_loeschen': 'nuudel-Umfragen löschen',
+  'internal/site_veroeffentlichen': 'Websites veröffentlichen',
+  'internal/site_neu_aufbauen': 'Startseiten von Websites neu aufbauen',
 };
 
 /** `mcp:<serverId>/<tool>` → nur der Werkzeugname, für die Anzeige ohne Label. */

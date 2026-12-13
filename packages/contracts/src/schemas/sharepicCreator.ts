@@ -33,6 +33,12 @@ export {
   SHAREPIC_BRAND_IDS,
   sharepicBrandSchema,
   sharepicFormatSchema,
+  SHAREPIC_SIZE_LABELS,
+  sharepicFormatForSize,
+  sharepicSizeLabel,
+  sharepicSizeSchema,
+  resolveSharepicSizes,
+  SHAREPIC_SIZES_BEFORE_SQUARE_AND_STORY,
   sharepicHeadlineSizeSchema,
   sharepicIconSchema,
   sharepicInfografikFormSchema,
@@ -59,6 +65,7 @@ export type {
   SharepicCreatorLocale,
   SharepicEmoji,
   SharepicFormat,
+  SharepicSize,
   SharepicIcon,
   SharepicInfografikForm,
   SharepicNummer,
@@ -99,7 +106,11 @@ export type {
   SharepicItem,
   SharepicItemType,
 } from './sharepicCreator/items.js';
-export { namedSharepicSlides, sameSharepicContent } from './sharepicCreator/slideRefs.js';
+export {
+  namedSharepicSlides,
+  sameSharepicContent,
+  sameSharepicSpec,
+} from './sharepicCreator/slideRefs.js';
 export {
   sharepicBackgroundSchema,
   sharepicSlideSchema,
@@ -108,6 +119,18 @@ export {
 export type { SharepicBackground, SharepicSlide } from './sharepicCreator/slide.js';
 export { parseSharepicNumber, sharepicSpecSchema } from './sharepicCreator/spec.js';
 export type { SharepicSpec } from './sharepicCreator/spec.js';
+export {
+  applySharepicBackground,
+  applySharepicTextEdits,
+  sharepicQuickEditBodySchema,
+  sharepicQuickEditFields,
+  sharepicQuickEditResponseSchema,
+} from './sharepicCreator/quickEdit.js';
+export type {
+  SharepicQuickEditBody,
+  SharepicQuickEditField,
+  SharepicQuickEditResponse,
+} from './sharepicCreator/quickEdit.js';
 export { sharepicPatchOpSchema } from './sharepicCreator/patch.js';
 export type { SharepicPatchOp } from './sharepicCreator/patch.js';
 export {

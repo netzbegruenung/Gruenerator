@@ -120,7 +120,7 @@ export function PodcastPlayer({ src, title, durationSeconds }: PodcastPlayerProp
               id={speedId}
               value={speed}
               onChange={(e) => changeSpeed(Number(e.target.value))}
-              className="h-7 rounded-sm border-0 bg-background px-xs text-xs text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="h-7 rounded-sm border-0 bg-background px-xs text-xs text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
             >
               {SPEEDS.map((s) => (
                 <option key={s} value={s}>

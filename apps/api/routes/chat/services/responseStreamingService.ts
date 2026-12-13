@@ -17,7 +17,6 @@ import { pickHealthyTarget } from '../../../services/ai/modelSiblings.js';
 import {
   isReasoningStreamModel,
   streamWithReasoning,
-  type ThinkingEffort,
 } from '../../../services/ai/openAiReasoningStream.js';
 import { classifyProviderError } from '../../../services/providers/providerErrors.js';
 import { createLogger } from '../../../utils/logger.js';
@@ -207,31 +206,41 @@ interface ModelResolution {
 
 /** Explicit user selections keep the previous behaviour: think when the model
  *  can. Only `auto` turns are graded by intent + complexity. */
-const EXPLICIT_SELECTION_REASONING: ReasoningSetting = 'high';
+const EXPLICIT_SELECTION_REASONING: ReasoningSetting = 'on';
 
 /**
- * Mistral's dial is BINARY: `@ai-sdk/mistral` validates reasoningEffort against
- * `'high' | 'none'` and throws a ZodError on 'low'/'medium' (verified live
- * against the API). Our 4-step scale therefore collapses here — anything below
- * `medium` means "don't think", which is also the honest reading of `low` on a
- * model that has no low setting.
+ * Explicit selections whose reasoning is graded by the auto policy (intent +
+ * complexity) instead of the blanket `on` above.
+ *
+ * Ultra is Mistral Large 4, and at `high` it drafts the whole answer inside its
+ * reasoning before writing it. Measured 18.11.2026 on a guest article with a
+ * length target: 17,000–37,000 characters of reasoning for a 4,000-character
+ * answer and turns of 131–290 s; in 4 of 8 runs the turn budget ran out first,
+ * the answer was a one-line announcement and the article never arrived.
+ * Without `high`: 1,300–2,200 characters of reasoning, 97–159 s, the article in
+ * 3 of 3 runs. On this lane `off` is the model's lowest step, not silence
+ * (`MISTRAL_LOWEST_REASONING`).
+ */
+const POLICY_GRADED_SELECTIONS: ReadonlySet<string> = new Set(['gruenerator-ultra']);
+
+/**
+ * The Mistral wire value for a setting: `@ai-sdk/mistral` validates
+ * reasoningEffort against `'high' | 'none'` and throws a ZodError on anything
+ * else (verified live against the API).
  *
  * Returns null when no provider option should be sent at all.
  */
 export function mistralReasoningOption(setting: ReasoningSetting): 'high' | null {
-  return setting === 'medium' || setting === 'high' ? 'high' : null;
+  return setting === 'on' ? 'high' : null;
 }
 
 /**
  * Ob dieser Zug auf DIESER Lane wirklich denkt.
  *
- * Die EINE Lesart von `reasoningEffort`. Auf der Mistral-Lane gilt die
- * Entscheidung aus {@link mistralReasoningOption}: Mistrals Dial ist BINÄR, und
- * alles unter `medium` ist auf einem Modell ohne Low-Stufe ehrlich gelesen ein
- * „nicht denken".
- *
- * Lanes ohne binären Dial (Melious/vLLM, LiteLLM/Ollama) behalten ihre Lesart:
- * dort ist alles außer `off` ein Denken.
+ * Die EINE Lesart von `reasoningEffort` im Einzeldurchlauf: `on` denkt, wenn
+ * das Modell denken kann. Auf Mistral heißt das ein Reasoning-Modell (Pixtral
+ * etwa kann es nicht); die übrigen Lanes (Melious, Cortecs, LiteLLM) denken
+ * über den Roh-Strom.
  */
 export function thinksOnThisLane(
   provider: string,
@@ -239,10 +248,7 @@ export function thinksOnThisLane(
   setting: ReasoningSetting
 ): boolean {
   if (setting === 'off') return false;
-  if (provider === 'mistral') {
-    return isReasoningCapable(modelName) && mistralReasoningOption(setting) !== null;
-  }
-  return true;
+  return provider !== 'mistral' || isReasoningCapable(modelName);
 }
 
 /**
@@ -274,6 +280,8 @@ export async function resolveModel(
      *  resolveAutoSelection. */
     materialChars?: number | null;
     agentId?: string | null;
+    /** The turn's pinned or mentioned recipe — see AutoSelectionInput. */
+    recipeMention?: string | null;
     /** For surfaces without a classifier (notebook) — see resolveAutoSelection. */
     surface?: 'notebook';
   }
@@ -289,6 +297,19 @@ export async function resolveModel(
   let contextWindow: number | undefined;
 
   const isAuto = !modelId || modelId === 'mistral' || modelId === 'auto';
+  // What the auto policy would decide for this turn — the lane on `auto`, the
+  // reasoning strength also for `POLICY_GRADED_SELECTIONS`.
+  const policySelection = () =>
+    resolveAutoSelection({
+      ...(options?.intent != null && { intent: options.intent }),
+      ...(options?.demotedFromProse != null && { demotedFromProse: options.demotedFromProse }),
+      ...(options?.complexity != null && { complexity: options.complexity }),
+      ...(options?.taskShape != null && { taskShape: options.taskShape }),
+      ...(options?.materialChars != null && { materialChars: options.materialChars }),
+      ...(options?.agentId != null && { agentId: options.agentId }),
+      ...(options?.recipeMention != null && { recipeMention: options.recipeMention }),
+      ...(options?.surface != null && { surface: options.surface }),
+    });
 
   const requested = isAuto ? null : await resolveModelTuple(modelId, requestId);
   if (!isAuto && !requested) {
@@ -302,19 +323,16 @@ export async function resolveModel(
     resolvedId = modelId;
     contextWindow = requested.contextWindow;
     if (requested.sibling) sibling = requested.sibling;
-    log.info(`[ChatGraph] Using user-selected model: ${modelId} → ${modelProvider}/${modelName}`);
+    if (modelId && POLICY_GRADED_SELECTIONS.has(modelId)) {
+      reasoningEffort = policySelection().reasoning;
+    }
+    log.info(
+      `[ChatGraph] Using user-selected model: ${modelId} → ${modelProvider}/${modelName} reasoning=${reasoningEffort}`
+    );
   } else {
     // Auto: the classifier has already run, so the intent is known here. This
     // is the whole point of resolving auto on the server instead of the client.
-    const selection = resolveAutoSelection({
-      ...(options?.intent != null && { intent: options.intent }),
-      ...(options?.demotedFromProse != null && { demotedFromProse: options.demotedFromProse }),
-      ...(options?.complexity != null && { complexity: options.complexity }),
-      ...(options?.taskShape != null && { taskShape: options.taskShape }),
-      ...(options?.materialChars != null && { materialChars: options.materialChars }),
-      ...(options?.agentId != null && { agentId: options.agentId }),
-      ...(options?.surface != null && { surface: options.surface }),
-    });
+    const selection = policySelection();
     reasoningEffort = selection.reasoning;
     const tuple = await resolveModelTuple(selection.modelId, requestId);
     if (tuple) {
@@ -902,7 +920,6 @@ async function streamAndAccumulateWithReasoningOrThrow(params: {
   firstTokenDeadlineMs?: number;
   wallClockMs?: number;
   reasoningBudgetMs?: number;
-  effort?: ThinkingEffort;
 }): Promise<string | null> {
   const {
     provider,
@@ -913,7 +930,6 @@ async function streamAndAccumulateWithReasoningOrThrow(params: {
     sse,
     signal,
     turnSignal,
-    effort,
     logPrefix = '[ChatGraph]',
     firstTokenDeadlineMs = FIRST_TOKEN_DEADLINE_MS,
     wallClockMs = SINGLE_PASS_WALL_CLOCK_MS,
@@ -955,7 +971,6 @@ async function streamAndAccumulateWithReasoningOrThrow(params: {
     ...(maxTokens != null && { maxTokens }),
     temperature,
     signal: composed,
-    ...(effort && { effort }),
   };
 
   const iterator = streamWithReasoning(streamParams)[Symbol.asyncIterator]();
@@ -1279,7 +1294,11 @@ export async function streamForResolution(params: {
   // Jede Uhr unten misst Arbeit des Modells — und das Einlesen eines langen
   // Prompts ist Arbeit, die schweigt. Ohne den Zuschlag riss die Frist bei Ultra
   // ab ~100k Tokens, siehe prefillAllowance.ts.
-  const prefillMs = prefillAllowanceMs(resolution.provider, promptChars(null, messages));
+  const prefillMs = prefillAllowanceMs(
+    resolution.provider,
+    promptChars(null, messages),
+    resolution.modelName
+  );
   const firstTokenDeadlineMs =
     getFirstTokenDeadlineMs(resolution.provider, resolution.modelName, thinking) + prefillMs;
 
@@ -1336,8 +1355,6 @@ export async function streamForResolution(params: {
     if (signal) args.signal = signal;
     if (turnSignal) args.turnSignal = turnSignal;
     if (logPrefix) args.logPrefix = logPrefix;
-    // `thinking` is true here, so the setting is one of low/medium/high.
-    args.effort = resolution.reasoningEffort as ThinkingEffort;
     try {
       return await streamAndAccumulateWithReasoningOrThrow(args);
     } catch (err) {

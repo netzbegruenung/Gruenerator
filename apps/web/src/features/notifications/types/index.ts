@@ -3,9 +3,12 @@ import {
   AtSign,
   CloudDownload,
   FileText,
+  Flag,
   Heart,
   LayoutDashboard,
+  LifeBuoy,
   Megaphone,
+  TriangleAlert,
   MessageSquare,
   Newspaper,
   Share2,
@@ -19,6 +22,7 @@ import {
 import {
   navigateAction,
   openLinkAction,
+  resumeFriendAction,
   setAvatarAction,
   type NotificationAction,
   type NotificationActionContext,
@@ -39,15 +43,19 @@ export interface Notification {
   created_at: string;
 }
 
-export type NotificationGroup = 'documents' | 'board' | 'automations' | 'groups' | 'system';
+export type NotificationGroup =
+  'attention' | 'documents' | 'board' | 'automations' | 'groups' | 'system';
 
 export const NOTIFICATION_GROUPS: Record<NotificationGroup, { label: string; order: number }> = {
+  // Steht oben: hier wartet etwas auf die Person (nach OpenMausBots Inbox-Reiter
+  // „needs you“). Alles andere ist zur Info.
+  attention: { label: 'Braucht dich', order: -1 },
   documents: { label: 'Dokumente', order: 0 },
   board: { label: 'Board', order: 1 },
   // Selbstlaufende Läufe lagen unter „Board", laufen aber auch ganz ohne Board:
   // wer Board-Lärm abstellte, verlor seine Hintergrund-Ergebnisse gleich mit.
   automations: { label: 'Automatisierungen', order: 2 },
-  groups: { label: 'Gruppen', order: 3 },
+  groups: { label: 'Projekte', order: 3 },
   system: { label: 'System', order: 4 },
 };
 
@@ -146,17 +154,17 @@ export const NOTIFICATION_TYPES: Record<string, NotificationTypeConfig> = {
     icon: Users,
     group: 'groups',
     subtypes: ['group_member_joined', 'group_member_left', 'group_role_changed'],
-    actions: (ctx) => [openLinkAction('Gruppe öffnen')(ctx)],
+    actions: (ctx) => [openLinkAction('Projekt öffnen')(ctx)],
   },
   group_content_shared: {
     label: 'Geteilte Inhalte',
-    description: 'Wenn Inhalte in deiner Gruppe geteilt werden',
+    description: 'Wenn Inhalte in deinem Projekt geteilt werden',
     icon: Share2,
     group: 'groups',
     actions: (ctx) => [openLinkAction('Beitrag öffnen')(ctx)],
   },
   group_comment_added: {
-    label: 'Kommentare in Gruppen',
+    label: 'Kommentare in Projekten',
     description:
       'Wenn jemand deinen geteilten Inhalt oder einen Beitrag kommentiert, den du kommentiert hast',
     icon: MessageSquare,
@@ -192,19 +200,26 @@ export const NOTIFICATION_TYPES: Record<string, NotificationTypeConfig> = {
     actions: (ctx) => [openLinkAction('Beitrag öffnen')(ctx)],
   },
   group_deleted: {
-    label: 'Gruppe aufgelöst',
-    description: 'Wenn eine Gruppe aufgelöst wird',
+    label: 'Projekt aufgelöst',
+    description: 'Wenn ein Projekt aufgelöst wird',
     icon: Users,
     group: 'groups',
   },
   group_join_requested: {
     label: 'Beitrittsanfragen',
     description:
-      'Wenn jemand einer öffentlichen Gruppe beitreten möchte oder deine Anfrage beantwortet wird',
+      'Wenn jemand einem öffentlichen Projekt beitreten möchte oder deine Anfrage beantwortet wird',
     icon: UserPlus,
     group: 'groups',
     subtypes: ['group_join_requested', 'group_join_approved', 'group_join_denied'],
-    actions: (ctx) => [openLinkAction('Gruppe öffnen')(ctx)],
+    actions: (ctx) => [openLinkAction('Projekt öffnen')(ctx)],
+  },
+  group_content_reported: {
+    label: 'Gemeldete Inhalte',
+    description: 'Wenn jemand einen Inhalt in einem Projekt meldet, das du verwaltest',
+    icon: Flag,
+    group: 'groups',
+    actions: (ctx) => [openLinkAction('Projekt öffnen')(ctx)],
   },
 
   notebook_liked: {
@@ -236,12 +251,36 @@ export const NOTIFICATION_TYPES: Record<string, NotificationTypeConfig> = {
     group: 'system',
     actions: (ctx) => [openLinkAction('Notebook öffnen')(ctx)],
   },
+  support_reply: {
+    label: 'Support',
+    description: 'Antworten vom Support und, für Admins, neue Nachrichten an den Support',
+    icon: LifeBuoy,
+    group: 'system',
+    subtypes: ['support_reply', 'support_message'],
+    actions: (ctx) => [openLinkAction('Chat öffnen')(ctx)],
+  },
   daily_briefing: {
     label: 'Tagesbriefing',
     description: 'Deine Übersicht beim ersten Besuch des Tages',
     icon: Sun,
     group: 'system',
     actions: (ctx) => [openLinkAction('Briefing öffnen')(ctx)],
+  },
+  // Zur Info: der Friend hat geschrieben.
+  friend_message: {
+    label: 'Friends',
+    description: 'Wenn dir ein Friend von sich aus schreibt',
+    icon: Megaphone,
+    group: 'system',
+    actions: (ctx) => [openLinkAction('Chat öffnen')(ctx)],
+  },
+  // Braucht dich: der Friend hat sich nach Fehlschlägen abgeschaltet.
+  friend_attention: {
+    label: 'Friends: braucht dich',
+    description: 'Wenn ein Friend nach Fehlern pausiert und du ihn wieder einschalten musst',
+    icon: TriangleAlert,
+    group: 'attention',
+    actions: (ctx) => [resumeFriendAction(ctx), openLinkAction('Chat öffnen')(ctx)],
   },
   new_avatars: {
     label: 'Neue Avatare',

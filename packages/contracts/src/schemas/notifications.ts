@@ -44,6 +44,7 @@ export const notificationTypeSchema = z.enum([
   'group_join_requested',
   'group_join_approved',
   'group_join_denied',
+  'group_content_reported',
   'transfer_downloaded',
   'notebook_liked',
   'template_liked',
@@ -55,6 +56,13 @@ export const notificationTypeSchema = z.enum([
   'template_approved',
   'template_rejected',
   'daily_briefing',
+  'friend_message',
+  // A friend needs the person: it paused itself after repeated failed runs.
+  'friend_attention',
+  'video_ai_ready',
+  'video_ai_failed',
+  'support_message',
+  'support_reply',
 ]);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
 

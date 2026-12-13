@@ -17,6 +17,7 @@ import {
   ListItems,
   ListItem,
 } from '@/components/kibo-ui/list';
+import { stripMarkdownForPreview } from '@/components/utils/documentOverviewUtils';
 import { cn } from '@/utils/cn';
 
 interface BoardListViewProps {
@@ -66,7 +67,9 @@ export const BoardListView = memo(function BoardListView({
             <ListItems>
               {group.rows.map((row, index) => {
                 const title = (row.cells[FIELD_IDS.TITLE] as string) || '';
-                const description = (row.cells[FIELD_IDS.DESCRIPTION] as string) || '';
+                const description = stripMarkdownForPreview(
+                  row.cells[FIELD_IDS.DESCRIPTION] as string
+                );
                 const dueDate = parseLocalDate(row.cells[FIELD_IDS.DUE_DATE]);
                 const rowLabelIds = (row.cells[FIELD_IDS.LABELS] ?? []) as string[];
                 const rowLabels = labelOptions.filter((o) => rowLabelIds.includes(o.id));

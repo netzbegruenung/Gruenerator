@@ -177,6 +177,14 @@ export const bulkDeleteBodySchema = z.object({
 
 // ── Shared sub-schemas ──────────────────────────────────────────────────────
 
+/**
+ * Wie maßgeblich eine Quelle in einem Notebook ist. Eigene Notebooks setzen
+ * sie je Datei (am Verknüpfungspunkt Notebook ↔ Datei), LV-Admins je
+ * Kategorie (`content_type`). `normal` wird nie gespeichert. F0.
+ */
+export const notebookSourcePrioritySchema = z.enum(['high', 'normal', 'low']);
+export type NotebookSourcePriority = z.infer<typeof notebookSourcePrioritySchema>;
+
 export const documentRecordSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -198,6 +206,8 @@ export const documentRecordSchema = z.object({
    * und WordPress-Quellen auch (ein Neu-Crawl brächte keine Seitenzahlen).
    */
   reindexable: z.boolean().nullish(),
+  /** Priorität dieser Datei in DIESEM Notebook; fehlend = normal. */
+  priority: notebookSourcePrioritySchema.nullish(),
 });
 
 export const wolkeShareLinkSchema = z.object({

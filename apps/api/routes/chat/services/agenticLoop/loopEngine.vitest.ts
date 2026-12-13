@@ -15,12 +15,14 @@ import {
   SYNTH_INVALID_JSON_RETRY_SUFFIX,
   SYNTH_DEGENERATE_RETRY_SUFFIX,
   TurnSuspendedError,
+  silentToolArgumentAllowanceMs,
   type LoopDeps,
   type LoopEngineParams,
 } from './loopEngine.js';
 import { DEGENERATION_NOTICE } from './degeneration.js';
 import { createAnswerValidator } from './synthVerdicts.js';
 import { buildToolUsageBlock } from './toolUsageBlock.js';
+import { PANDA_LANE_MODEL } from '../../../../services/ai/textModelPolicy.js';
 
 import { APICallError, ToolChoiceViolationError, type ModelMessage } from 'ai';
 
@@ -279,6 +281,28 @@ describe('runAgenticLoop — unified mode', () => {
     // Regression: ensureOwedTools never fired in unified mode, so a compound sharepic
     // turn that only searched left the artifact uncreated.
     expect(ensureOwedTools).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('runAgenticLoop — leftover punctuation after a tool step (#6164)', () => {
+  it('does not stream a step whose text is only "}"', async () => {
+    const onText = vi.fn();
+    const deps: LoopDeps = {
+      streamText: (() =>
+        streamOf([
+          { type: 'text-delta', text: 'Ich lege die Seite an.' },
+          { type: 'finish-step' },
+          { type: 'text-delta', text: '\n' },
+          { type: 'text-delta', text: '}' },
+          { type: 'finish-step' },
+        ])) as unknown as LoopDeps['streamText'],
+      generateText: (() => Promise.resolve({})) as unknown as LoopDeps['generateText'],
+    };
+
+    const out = await runAgenticLoop(baseParams({ onText }), deps);
+
+    expect(out.text).toBe('Ich lege die Seite an.');
+    expect(onText.mock.calls.map((c: unknown[]) => c[0]).join('')).toBe('Ich lege die Seite an.');
   });
 });
 
@@ -1243,5 +1267,26 @@ describe('runAgenticLoop — turnContext als zweite System-Nachricht', () => {
     const [call] = await run(null);
     expect(call.system).toBe(`TOOLSYS${LOOP_SUFFIX}`);
     expect(typeof call.prepareStep!({ stepNumber: 2 }).system).toBe('string');
+  });
+});
+
+describe('silentToolArgumentAllowanceMs (#5959)', () => {
+  const model = (provider: string, modelId: string) =>
+    ({ provider, modelId }) as unknown as Parameters<typeof silentToolArgumentAllowanceMs>[0];
+
+  it('gives the lanes that send a tool argument only when it is complete 45 s more', () => {
+    expect(silentToolArgumentAllowanceMs(model('mistral.chat', 'mistral-large-latest'))).toBe(
+      45_000
+    );
+    expect(silentToolArgumentAllowanceMs(model('melious.chat', PANDA_LANE_MODEL))).toBe(45_000);
+    // Measured 23.11.2026: :balanced streams keep-alives only, up to 58 s for one call.
+    expect(silentToolArgumentAllowanceMs(model('melious.chat', 'gemma-4-31b:balanced'))).toBe(
+      45_000
+    );
+  });
+
+  it('leaves :speed and unmeasured lanes at 0', () => {
+    expect(silentToolArgumentAllowanceMs(model('melious.chat', 'gemma-4-31b:speed'))).toBe(0);
+    expect(silentToolArgumentAllowanceMs(model('cortecs.chat', 'gemma-4-31b'))).toBe(0);
   });
 });

@@ -27,7 +27,7 @@ export function ShareBoardDialog({ boardId, open, onOpenChange }: ShareBoardDial
           <DialogTitle>Board teilen</DialogTitle>
           <DialogDescription>Verwalte, wer auf dieses Board zugreifen kann.</DialogDescription>
         </DialogHeader>
-        <ShareSection boardId={boardId} showHeading={false} />
+        <ShareSection boardId={boardId} />
       </DialogContent>
     </Dialog>
   );

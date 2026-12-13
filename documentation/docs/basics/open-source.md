@@ -1,4 +1,7 @@
 ---
+sidebar_custom_props:
+  group: Hintergrund
+sidebar_label: Open Source
 laender: [de, at]
 sidebar_position: 5
 title: Worauf der Grünerator aufbaut
@@ -98,7 +101,7 @@ Unter all diesen Funktionen liegt ein Fundament aus bewährten Open-Source-Baust
 
 [GitHub](https://github.com/facebook/react) · [NPM](https://www.npmjs.com/package/react)
 
-**Tauri** verwandelt den Grünerator in eine echte Desktop-App für Windows und Mac. Anders als ältere Lösungen ist Tauri in der Programmiersprache Rust geschrieben und nutzt den im Betriebssystem vorhandenen Browser – dadurch werden die Programme deutlich kleiner und sparsamer. Es kümmert sich außerdem um Dinge wie automatische Updates und Benachrichtigungen.
+**Tauri** verwandelt den Grünerator in eine echte Desktop-App für Windows, Mac und Linux. Anders als ältere Lösungen ist Tauri in der Programmiersprache Rust geschrieben und nutzt den im Betriebssystem vorhandenen Browser – dadurch werden die Programme deutlich kleiner und sparsamer. Es kümmert sich außerdem um Dinge wie automatische Updates und Benachrichtigungen.
 
 [GitHub](https://github.com/tauri-apps/tauri) · [NPM](https://www.npmjs.com/package/@tauri-apps/api)
 
@@ -147,7 +150,7 @@ Unter all diesen Funktionen liegt ein Fundament aus bewährten Open-Source-Baust
 **pdf.js, pdf-lib & docx** lesen und erzeugen Dateien. pdf.js liest den Inhalt hochgeladener PDFs aus, pdf-lib und docx erstellen die PDF- und Word-Dateien, die du aus Dokumenten herunterladen kannst.
 
 **pdf.js:** [GitHub](https://github.com/mozilla/pdf.js) · [NPM](https://www.npmjs.com/package/pdfjs-dist)<br />
-**pdf-lib:** [GitHub](https://github.com/Hopding/pdf-lib) · [NPM](https://www.npmjs.com/package/pdf-lib)<br />
+**pdf-lib** (gepflegter Fork von Cantoo): [GitHub](https://github.com/cantoo-scribe/pdf-lib) · [NPM](https://www.npmjs.com/package/@cantoo/pdf-lib)<br />
 **docx:** [GitHub](https://github.com/dolanmiu/docx) · [NPM](https://www.npmjs.com/package/docx)
 
 **Recharts** zeichnet die Diagramme und Auswertungen.
