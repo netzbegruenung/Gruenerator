@@ -34,6 +34,7 @@ function setup(mode: 'text' | 'background' | 'size' = 'text', canvasBound = fals
       variantId="v1"
       props={props}
       mode={mode}
+      canvasType="freeform"
       canvasBound={canvasBound}
       onClose={onClose}
     />
@@ -131,14 +132,47 @@ describe('CreatorQuickEditPanel', () => {
     expect(screen.getByRole('button', { name: 'Übernehmen' })).toBeDisabled();
   });
 
-  it('says that editor changes stop counting when the sharepic is a canvas', () => {
+  it('says what happens to editor changes when the sharepic is a canvas', () => {
     setup('text', true);
-    expect(screen.getByText(/im Editor gemacht hast/)).toBeInTheDocument();
+    expect(screen.getByText(/im Editor bearbeitet/)).toBeInTheDocument();
+  });
+
+  // #6572: the canvas the chat saved follows the edit unless the editor changed it.
+  it('saves the edited sharepic into the canvas the server kept', async () => {
+    const saveSharepic = vi.fn().mockResolvedValue('c1');
+    quickEdit.mockResolvedValue({
+      ok: true,
+      result: { creatorSpec: spec, attributions: [null], followingCanvasId: 'c1' },
+    });
+    useChatConfigStore.setState({ quickEditCreatorSharepic: quickEdit, saveSharepic });
+    setup('text', true);
+    fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'Heute.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    await waitFor(() => expect(saveSharepic).toHaveBeenCalledTimes(1));
+    expect(saveSharepic.mock.calls[0][0]).toMatchObject({
+      id: 'v1',
+      canvasId: 'c1',
+      initialProps: { creatorSpec: spec },
+    });
+  });
+
+  it('saves no canvas once the server let go of it', async () => {
+    const saveSharepic = vi.fn();
+    quickEdit.mockResolvedValue({
+      ok: true,
+      result: { creatorSpec: spec, attributions: [null], editorChangesDropped: true },
+    });
+    useChatConfigStore.setState({ quickEditCreatorSharepic: quickEdit, saveSharepic });
+    const { onClose } = setup('text', true);
+    fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'Heute.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(saveSharepic).not.toHaveBeenCalled();
   });
 
   it('shows no note for a sharepic without canvas', () => {
     setup();
-    expect(screen.queryByText(/im Editor gemacht hast/)).toBeNull();
+    expect(screen.queryByText(/im Editor bearbeitet/)).toBeNull();
   });
 
   it('disables saving while an edited field is empty', () => {

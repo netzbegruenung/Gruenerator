@@ -796,7 +796,7 @@ export const threadsContractRouter = s.router(threadsContract, {
       if (access !== 'owner' && access !== 'write') {
         return { status: 403 as const, body: { error: 'Insufficient permissions' } };
       }
-      const outcome = await applyCreatorQuickEdit(threadId, variantId, args.body);
+      const outcome = await applyCreatorQuickEdit(threadId, variantId, userId, args.body);
       if (outcome.ok) {
         return {
           status: 200 as const,
@@ -804,6 +804,7 @@ export const threadsContractRouter = s.router(threadsContract, {
             creatorSpec: outcome.creatorSpec,
             attributions: outcome.attributions,
             ...(outcome.editorChangesDropped && { editorChangesDropped: true as const }),
+            ...(outcome.followingCanvasId && { followingCanvasId: outcome.followingCanvasId }),
           },
         };
       }
