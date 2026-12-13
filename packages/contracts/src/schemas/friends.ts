@@ -14,6 +14,28 @@ export type FriendId = z.infer<typeof friendIdSchema>;
 export const friendRunOutcomeSchema = z.enum(['posted', 'silent', 'failed']);
 export type FriendRunOutcome = z.infer<typeof friendRunOutcomeSchema>;
 
+/**
+ * F0: stored in `friend_signals.kind`. What a person did with a suggestion; additive only.
+ * `posted_detected` is derived server-side, never reported by a client.
+ */
+export const friendSignalKindSchema = z.enum([
+  'replied',
+  'edited_sharepic',
+  'copied_text',
+  'opened_editor',
+  'downloaded',
+  'posted_detected',
+]);
+export type FriendSignalKind = z.infer<typeof friendSignalKindSchema>;
+
+/** The signals a client may report itself. */
+export const friendClientSignalKindSchema = z.enum(['copied_text', 'opened_editor', 'downloaded']);
+export type FriendClientSignalKind = z.infer<typeof friendClientSignalKindSchema>;
+
+/** F0: stored in `friend_runs.kind`. Where a suggestion came from; additive only. */
+export const friendSuggestionKindSchema = z.enum(['jahrestag', 'landesverband', 'bund']);
+export type FriendSuggestionKind = z.infer<typeof friendSuggestionKindSchema>;
+
 export const friendParamsSchema = z.object({ friendId: friendIdSchema });
 
 /**

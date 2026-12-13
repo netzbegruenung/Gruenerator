@@ -4,6 +4,7 @@ import {
   type FriendPausedReason,
   type FriendPlatform,
   type FriendRunOutcome,
+  type FriendSuggestionKind,
   type FriendTone,
 } from '@gruenerator/contracts';
 import { type InferSelectModel } from 'drizzle-orm';
@@ -39,6 +40,12 @@ export const friendRuns = pgTable(
     seen: jsonb('seen').$type<string[]>().notNull(),
     message_id: uuid('message_id'),
     feedback: text('feedback').$type<FriendFeedback>(),
+    // Merkmale des Vorschlags: `migrations/zz_20261213a_friend_signals.sql`.
+    kind: text('kind').$type<FriendSuggestionKind>(),
+    topic: text('topic'),
+    landesverband: text('landesverband'),
+    locale: text('locale').$type<'de-DE' | 'de-AT'>(),
+    sharepic_variant_id: text('sharepic_variant_id'),
     created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
