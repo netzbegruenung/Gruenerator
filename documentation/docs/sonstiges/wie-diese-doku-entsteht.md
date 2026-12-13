@@ -88,4 +88,4 @@ Wenn dir etwas auffällt, das nicht mehr stimmt: [melde es auf GitHub](https://g
 
 Der gesamte Grünerator ist quelloffen, dieses Verfahren also auch. Die Skripte, die den Code auslesen, liegen unter [`documentation/scripts/`](https://github.com/netzbegruenung/Gruenerator/tree/master/documentation/scripts), die Prüfung unter [`apps/api/check-docs-freshness.ts`](https://github.com/netzbegruenung/Gruenerator/blob/master/apps/api/check-docs-freshness.ts), die zugehörigen Abläufe in [`.github/workflows/`](https://github.com/netzbegruenung/Gruenerator/tree/master/.github/workflows) (alle Dateien, die mit `docs-` beginnen).
 
-Diese Seite ist die Kennzeichnung, die wir selbst für richtig halten: offenlegen, wo KI im Spiel war, statt es zu verschweigen. Wie das für deine eigenen Texte aussieht, steht im [Kennzeichnungs-Guide](/docs/basics/Kennzeichnungs-Guide).
+Diese Seite ist die Kennzeichnung, die wir selbst für richtig halten: offenlegen, wo KI im Spiel war, statt es zu verschweigen. Wie das für deine eigenen Texte aussieht, steht im [Kennzeichnungs-Guide](/docs/sonstiges/Kennzeichnungs-Guide).

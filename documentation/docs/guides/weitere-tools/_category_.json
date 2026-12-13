@@ -1,0 +1,10 @@
+{
+  "label": "Weitere Tools",
+  "position": 4.5,
+  "collapsible": false,
+  "description": "Texte und Dokumente übersetzen oder als Audio vertonen.",
+  "link": {
+    "type": "generated-index",
+    "description": "Texte und Dokumente übersetzen oder als Audio vertonen."
+  }
+}

@@ -130,6 +130,16 @@ const config: Config = {
       '@docusaurus/plugin-client-redirects',
       {
         redirects: [
+          // 12/2026: the three "KI verstehen" pages moved from Basics to Sonstiges.
+          {
+            from: '/docs/basics/wie-llms-funktionieren',
+            to: '/docs/sonstiges/wie-llms-funktionieren',
+          },
+          {
+            from: '/docs/basics/risiken-und-gefahren-von-llms',
+            to: '/docs/sonstiges/risiken-und-gefahren-von-llms',
+          },
+          { from: '/docs/basics/Kennzeichnungs-Guide', to: '/docs/sonstiges/Kennzeichnungs-Guide' },
           // 12/2026: chat guides moved into the Chat area, "Wissen & Projekte"
           // split into Notebooks and Projekte, and "Antwort weitergeben" split
           // into the Erklärseite (Chat) and the Podcast (Notebooks).
@@ -163,13 +173,39 @@ const config: Config = {
           },
           {
             from: '/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen',
-            to: '/docs/guides/projekte/board-fuer-aufgaben-nutzen',
+            to: '/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen',
           },
           {
             from: '/docs/guides/wissen-projekte/inhalte-wiederherstellen',
             to: '/docs/guides/einrichten/inhalte-wiederherstellen',
           },
           { from: '/docs/category/wissen--projekte', to: '/docs/guides' },
+          { from: '/docs/category/texte--dokumente', to: '/docs/category/office' },
+          {
+            from: '/docs/guides/projekte/board-fuer-aufgaben-nutzen',
+            to: '/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen',
+          },
+          {
+            from: '/docs/guides/texte-dokumente/text-vertonen',
+            to: '/docs/guides/weitere-tools/text-vertonen',
+          },
+          {
+            from: '/docs/guides/texte-dokumente/texte-dokumente-uebersetzen',
+            to: '/docs/guides/weitere-tools/texte-dokumente-uebersetzen',
+          },
+          { from: '/docs/category/einrichten--anpassen', to: '/docs/category/einstellungen' },
+          {
+            from: '/docs/guides/einrichten/agent-umwandeln',
+            to: '/docs/guides/projekte/eigene-rezepte-erstellen',
+          },
+          {
+            from: '/docs/guides/einrichten/eigene-rezepte-erstellen',
+            to: '/docs/guides/projekte/eigene-rezepte-erstellen',
+          },
+          {
+            from: '/docs/guides/einrichten/marktplatz-nutzen',
+            to: '/docs/guides/marktplatz/marktplatz-nutzen',
+          },
           // The combined writing guide keeps links from chat citations and
           // shipped app binaries working, including the original post-card URL.
           {
@@ -214,7 +250,7 @@ const config: Config = {
           },
           {
             from: '/docs/guides/fortgeschrittene/eigene-agentinnen-erstellen',
-            to: '/docs/guides/einrichten/agent-umwandeln',
+            to: '/docs/guides/projekte/eigene-rezepte-erstellen',
           },
           {
             from: '/docs/guides/experimentell/android-app-installieren',
@@ -222,7 +258,7 @@ const config: Config = {
           },
           {
             from: '/docs/guides/fortgeschrittene/eigene-rezepte-erstellen',
-            to: '/docs/guides/einrichten/eigene-rezepte-erstellen',
+            to: '/docs/guides/projekte/eigene-rezepte-erstellen',
           },
           {
             from: '/docs/guides/einsteigerinnen/erinnerungen-erstellen',
@@ -246,11 +282,11 @@ const config: Config = {
           },
           {
             from: '/docs/guides/einsteigerinnen/text-vertonen',
-            to: '/docs/guides/texte-dokumente/text-vertonen',
+            to: '/docs/guides/weitere-tools/text-vertonen',
           },
           {
             from: '/docs/guides/einsteigerinnen/texte-dokumente-uebersetzen',
-            to: '/docs/guides/texte-dokumente/texte-dokumente-uebersetzen',
+            to: '/docs/guides/weitere-tools/texte-dokumente-uebersetzen',
           },
           {
             from: '/docs/guides/fortgeschrittene/formulare-mit-tally-und-typeform',
@@ -360,20 +396,20 @@ const config: Config = {
           },
           {
             from: '/docs/office/boards',
-            to: '/docs/guides/projekte/board-fuer-aufgaben-nutzen',
+            to: '/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen',
           },
           {
             from: '/docs/office/ki-im-editor',
             to: '/docs/guides/texte-dokumente/dokument-bearbeiten#das-dokument-mit-dem-chat-bearbeiten',
           },
-          { from: '/docs/grueneratoren/agentura', to: '/docs/guides/einrichten/marktplatz-nutzen' },
+          { from: '/docs/grueneratoren/agentura', to: '/docs/guides/marktplatz/marktplatz-nutzen' },
           {
             from: '/docs/wissen/landesverbaende',
             to: '/docs/guides/einrichten/landesverband-einrichten',
           },
           {
             from: '/docs/grueneratoren/eigene-agentinnen-erstellen',
-            to: '/docs/guides/einrichten/agent-umwandeln',
+            to: '/docs/guides/projekte/eigene-rezepte-erstellen',
           },
           {
             from: '/docs/wissen/eigenes-notebook-erstellen',
@@ -417,7 +453,7 @@ const config: Config = {
           },
           {
             from: '/docs/features/texte-dokumente/boards',
-            to: '/docs/guides/projekte/board-fuer-aufgaben-nutzen',
+            to: '/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen',
           },
           {
             from: '/docs/features/texte-dokumente/explainables',
@@ -453,7 +489,7 @@ const config: Config = {
           },
           {
             from: '/docs/features/einrichten/marktplatz',
-            to: '/docs/guides/einrichten/marktplatz-nutzen',
+            to: '/docs/guides/marktplatz/marktplatz-nutzen',
           },
           {
             from: '/docs/features/einrichten/landesverbaende',
@@ -511,7 +547,7 @@ const config: Config = {
           },
           {
             from: '/docs/features/boards',
-            to: '/docs/guides/projekte/board-fuer-aufgaben-nutzen',
+            to: '/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen',
           },
           {
             from: '/docs/features/ki-im-editor',
@@ -543,19 +579,19 @@ const config: Config = {
             from: '/docs/features/papierkorb',
             to: '/docs/guides/einrichten/inhalte-wiederherstellen',
           },
-          { from: '/docs/features/marktplatz', to: '/docs/guides/einrichten/marktplatz-nutzen' },
+          { from: '/docs/features/marktplatz', to: '/docs/guides/marktplatz/marktplatz-nutzen' },
           {
             from: '/docs/features/landesverbaende',
             to: '/docs/guides/einrichten/landesverband-einrichten',
           },
           // agents/* → grueneratoren/*
-          { from: '/docs/agents/agentura', to: '/docs/guides/einrichten/marktplatz-nutzen' },
+          { from: '/docs/agents/agentura', to: '/docs/guides/marktplatz/marktplatz-nutzen' },
           // Marktplatz 10/2026: the Agentura, the public Vorlagen and the
           // sticker „Entdecken" merged into one Marktplatz page.
-          { from: '/docs/features/agentura', to: '/docs/guides/einrichten/marktplatz-nutzen' },
+          { from: '/docs/features/agentura', to: '/docs/guides/marktplatz/marktplatz-nutzen' },
           {
             from: '/docs/agents/eigene-agentinnen-erstellen',
-            to: '/docs/guides/einrichten/agent-umwandeln',
+            to: '/docs/guides/projekte/eigene-rezepte-erstellen',
           },
           // notebooks + landesverbaende + inhaltsdatenbank → wissen/*
           {
@@ -633,15 +669,15 @@ const config: Config = {
           },
           {
             from: '/docs/grundlagen/wie-llms-funktionieren',
-            to: '/docs/basics/wie-llms-funktionieren',
+            to: '/docs/sonstiges/wie-llms-funktionieren',
           },
           {
             from: '/docs/grundlagen/risiken-und-gefahren-von-llms',
-            to: '/docs/basics/risiken-und-gefahren-von-llms',
+            to: '/docs/sonstiges/risiken-und-gefahren-von-llms',
           },
           {
             from: '/docs/grundlagen/Kennzeichnungs-Guide',
-            to: '/docs/basics/Kennzeichnungs-Guide',
+            to: '/docs/sonstiges/Kennzeichnungs-Guide',
           },
           // llm-basics → basics/*
           //
@@ -659,12 +695,12 @@ const config: Config = {
           { from: '/docs/grundlagen/finetuning', to: section('basics').intro },
           { from: '/docs/grundlagen/welches-ki-tool-wofuer', to: section('basics').intro },
           {
-            from: '/docs/llm-basics/risiken-und-gefahren-von-llms',
-            to: '/docs/basics/risiken-und-gefahren-von-llms',
+            from: '/docs/llm-sonstiges/risiken-und-gefahren-von-llms',
+            to: '/docs/sonstiges/risiken-und-gefahren-von-llms',
           },
           {
-            from: '/docs/llm-basics/wie-llms-funktionieren',
-            to: '/docs/basics/wie-llms-funktionieren',
+            from: '/docs/llm-sonstiges/wie-llms-funktionieren',
+            to: '/docs/sonstiges/wie-llms-funktionieren',
           },
           // The top-level /docs/category/… index pages disappeared with the
           // per-area sidebars (a category page only exists while a category
@@ -677,12 +713,8 @@ const config: Config = {
             to: section('basics').intro,
           },
           { from: '/docs/category/chat', to: '/docs/guides/chat' },
-          {
-            from: '/docs/category/office',
-            to: '/docs/guides/texte-dokumente/dokument-bearbeiten#dokument-anlegen',
-          },
           { from: '/docs/category/wissen', to: '/docs/guides/projekte/projekt-erstellen' },
-          { from: '/docs/category/grüneratoren', to: '/docs/guides/einrichten/marktplatz-nutzen' },
+          { from: '/docs/category/grüneratoren', to: '/docs/guides/marktplatz/marktplatz-nutzen' },
           {
             from: '/docs/category/konto--projekte',
             to: '/docs/guides/projekte/projekt-erstellen',

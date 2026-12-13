@@ -93,7 +93,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\b(gr[üu]nerator[- ]voice|vertonen|vertonung)\b/i,
     definition:
       'Text zu Audio (/voice), etwa eine Vorlesefassung oder Ansage; im Chat über das Werkzeug vertonen.',
-    docsPath: '/docs/guides/texte-dokumente/text-vertonen',
+    docsPath: '/docs/guides/weitere-tools/text-vertonen',
   },
   {
     id: 'oeko-modus',
@@ -112,7 +112,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\b(marktplatz|agentura)\b/i,
     definition:
       'Das Schaufenster (/marktplatz) für Agents, Rezepte, Vorlagen, Sticker und Hintergründe, mit den Herkünften Offiziell, Landesverband und Öffentlich. Jede Person sieht die Angebote ihres Landes.',
-    docsPath: '/docs/guides/einrichten/marktplatz-nutzen',
+    docsPath: '/docs/guides/marktplatz/marktplatz-nutzen',
   },
   {
     id: 'rezepte',
@@ -122,7 +122,7 @@ export const PRODUCT_GLOSSARY = [
     routes: null,
     definition:
       'Schreibvorgaben je Textsorte und Plattform (Pressemitteilung, Instagram, Landesverbands-Varianten …), im Chat per @-Erwähnung oder automatisch angewendet; eigene Rezepte lassen sich anlegen und teilen. Wer „Skill“ sagt, meint ein Rezept.',
-    docsPath: '/docs/guides/einrichten/eigene-rezepte-erstellen',
+    docsPath: '/docs/guides/projekte/eigene-rezepte-erstellen',
   },
   {
     id: 'agents',
@@ -131,7 +131,7 @@ export const PRODUCT_GLOSSARY = [
     routes: null,
     definition:
       'Spezialisierte KI-Persönlichkeiten, z. B. für Landesverbände; eigene Agents lassen sich bauen und teilen. Agents, Rezepte und wiederkehrende Aufgaben heißen zusammen Grüneratoren.',
-    docsPath: '/docs/guides/einrichten/agent-umwandeln',
+    docsPath: '/docs/guides/marktplatz/marktplatz-nutzen',
   },
   {
     id: 'projekte',
