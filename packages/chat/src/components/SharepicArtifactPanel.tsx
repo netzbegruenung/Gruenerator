@@ -296,7 +296,19 @@ function PanelInner({
     canvasId,
   } = useSharepicArtifact(variant);
   const marking = useRegionMarking(0);
-  const baseActions = useCanvasActions(canvasId, label, openInStudio);
+  const queryClient = useQueryClient();
+  // Signale nur im Thread eines Friends, kein Rauschen aus normalen Chats.
+  const reportIfFriendThread = (kind: 'downloaded' | 'opened_editor') => {
+    const currentThreadId = useAgentStore.getState().currentThreadId;
+    const friends = queryClient.getQueryData<{ threadId: string | null }[]>(FRIENDS_LIST_KEY);
+    if (!currentThreadId || !friends?.some((f) => f.threadId === currentThreadId)) return;
+    reportFriendSignal({ kind, variantId: active.variantId });
+  };
+  const openInStudioReported = () => {
+    openInStudio();
+    reportIfFriendThread('opened_editor');
+  };
+  const baseActions = useCanvasActions(canvasId, label, openInStudioReported);
   const [quickEdit, setQuickEdit] = useState<QuickEditMode | null>(null);
   const liveEntry = useSharepicLiveStore((s) => s.entries[active.variantId]);
   const liveState = liveEntry?.state;
@@ -310,14 +322,6 @@ function PanelInner({
   const isCreator = !descriptor && parseSharepicChatProps(creatorProps) !== null;
   const hasCreatorHook = useChatConfigStore((s) => !!s.quickEditCreatorSharepic);
   const threadId = useAgentStore((s) => s.currentThreadId);
-  const queryClient = useQueryClient();
-  // Signale nur im Thread eines Friends, kein Rauschen aus normalen Chats.
-  const reportIfFriendThread = (kind: 'downloaded' | 'opened_editor') => {
-    const currentThreadId = useAgentStore.getState().currentThreadId;
-    const friends = queryClient.getQueryData<{ threadId: string | null }[]>(FRIENDS_LIST_KEY);
-    if (!currentThreadId || !friends?.some((f) => f.threadId === currentThreadId)) return;
-    reportFriendSignal({ kind, variantId: active.variantId });
-  };
   const canQuickEdit =
     (hasQuickEditHook && !!descriptor && !descriptor.deck) ||
     (hasCreatorHook && isCreator && !!threadId);
@@ -408,7 +412,11 @@ function PanelInner({
           <Button
             variant="brand"
             size="brand-sm"
-            onClick={() => void download().then(() => reportIfFriendThread('downloaded'))}
+            onClick={() =>
+              void download().then((done) => {
+                if (done) reportIfFriendThread('downloaded');
+              })
+            }
           >
             Herunterladen
           </Button>
@@ -455,7 +463,7 @@ function PanelInner({
         {renderError ? (
           <div className="rounded-lg border border-border bg-background p-4 text-sm text-foreground-muted">
             Sharepic-Vorschau konnte nicht gerendert werden.
-            <button onClick={openInStudio} className="ml-2 text-primary hover:underline">
+            <button onClick={openInStudioReported} className="ml-2 text-primary hover:underline">
               Im Editor öffnen
             </button>
           </div>
