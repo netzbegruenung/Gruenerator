@@ -12,7 +12,7 @@ import { BoardDropdown } from './BoardDropdown';
 import { PresenceAvatars } from './PresenceAvatars';
 
 import type { DeckExportFormat } from '../transfer/exportDeck';
-import type { BoardSettingsSection } from './board-overview/settings/BoardSettingsOverlay';
+import type { BoardSettingsSection } from './board-overview/settings/BoardSettingsDialog';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 
 import { startTabLink } from '@/utils/startpage';

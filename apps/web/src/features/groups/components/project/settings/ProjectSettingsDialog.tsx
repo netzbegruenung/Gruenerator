@@ -5,17 +5,13 @@ import {
   PROJECT_TAB_LABELS,
   useUpdateGroupInfo,
 } from '@gruenerator/shared/groups';
-import {
-  Button,
-  cn,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  Switch,
-} from '@gruenerator/ui';
+import { Button, cn, Switch } from '@gruenerator/ui';
 import { type ReactNode, useId } from 'react';
 
+import {
+  SettingsDialog,
+  SettingsRow as Row,
+} from '../../../../../components/common/SettingsDialog';
 import { useSetGroupEmailNotifications, useSetGroupViewPrefs } from '../../../hooks/useGroups';
 
 export const PROJECT_SETTINGS_SECTIONS = [
@@ -72,36 +68,6 @@ interface ProjectSettingsDialogProps {
   onLeave: (() => void) | null;
   onSuccessMessage?: (msg: string) => void;
   onErrorMessage?: (msg: string) => void;
-}
-
-function Row({
-  title,
-  description,
-  children,
-  htmlFor,
-}: {
-  title: string;
-  description?: string;
-  children: ReactNode;
-  htmlFor?: string;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3.5 border-t border-grey-200 py-[11px] max-sm:flex-col max-sm:items-start dark:border-grey-700">
-      <div className="min-w-0">
-        {htmlFor ? (
-          <label htmlFor={htmlFor} className="text-[15px] font-bold">
-            {title}
-          </label>
-        ) : (
-          <span className="text-[15px] font-bold">{title}</span>
-        )}
-        {description && (
-          <p className="m-0 mt-0.5 text-[13.5px] text-muted-foreground">{description}</p>
-        )}
-      </div>
-      <div className="flex shrink-0 flex-wrap justify-end gap-1">{children}</div>
-    </div>
-  );
 }
 
 function Segmented<T extends string>({
@@ -187,7 +153,6 @@ export function ProjectSettingsDialog(p: ProjectSettingsDialogProps) {
     return true;
   });
   const active = sections.some((s) => s.id === p.section) ? p.section : 'ansicht';
-  const current = sections.find((s) => s.id === active);
   const email = p.emailLevel ?? DEFAULT_GROUP_EMAIL_NOTIFICATIONS;
   const startView = (p.views as readonly string[]).includes(p.startView ?? '')
     ? (p.startView as ProjectView)
@@ -379,62 +344,32 @@ export function ProjectSettingsDialog(p: ProjectSettingsDialogProps) {
     );
   }
 
-  const navButton = (s: (typeof sections)[number]) => (
-    <button
-      key={s.id}
-      type="button"
-      aria-current={s.id === active ? 'page' : undefined}
-      onClick={() => p.onSection(s.id)}
-      className={cn(
-        'min-h-[38px] shrink-0 cursor-pointer rounded-[10px] border-none px-2.5 py-2 text-left font-[inherit] text-[14.5px]',
-        s.id === active
-          ? 'bg-card font-bold text-foreground shadow-[0_1px_3px_rgba(0,0,0,0.06)]'
-          : 'bg-transparent text-foreground hover:bg-card/60'
-      )}
-    >
-      {s.label}
-    </button>
-  );
-  const mine = sections.filter((s) => s.scope === 'me');
-  const all = sections.filter((s) => s.scope === 'all');
+  const current = sections.find((s) => s.id === active);
 
   return (
-    <Dialog open={p.open} onOpenChange={p.onOpenChange}>
-      <DialogContent className="max-h-[85dvh] overflow-hidden p-0 sm:max-w-3xl sm:rounded-[20px]">
-        <div className="grid max-h-[85dvh] min-h-[480px] grid-cols-[220px_minmax(0,1fr)] max-sm:grid-cols-1">
-          <nav
-            aria-label="Bereiche"
-            className="flex flex-col gap-0.5 bg-background-alt px-2.5 py-3.5 max-sm:flex-row max-sm:overflow-x-auto max-sm:p-2"
-          >
-            <span className="px-2.5 pt-2.5 pb-1 text-[12.5px] font-bold text-muted-foreground max-sm:hidden">
-              Für mich
-            </span>
-            {mine.map(navButton)}
-            {all.length > 0 && (
-              <span className="px-2.5 pt-2.5 pb-1 text-[12.5px] font-bold text-muted-foreground max-sm:hidden">
-                Für alle im Projekt
-              </span>
-            )}
-            {all.map(navButton)}
-          </nav>
-          <div className="flex min-h-0 flex-col gap-1 overflow-y-auto px-[22px] py-[18px]">
-            <DialogTitle className="m-0 text-xl font-semibold">{current?.label}</DialogTitle>
-            <DialogDescription asChild>
-              <span
-                className={cn(
-                  'mt-1.5 mb-2 w-max rounded-full px-[9px] py-px text-xs font-bold',
-                  current?.scope === 'me'
-                    ? 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-100'
-                    : 'border border-grey-200 text-muted-foreground dark:border-grey-700'
-                )}
-              >
-                {current?.scope === 'me' ? 'Gilt nur für dich' : 'Gilt für alle im Projekt'}
-              </span>
-            </DialogDescription>
-            {body}
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+    <SettingsDialog
+      open={p.open}
+      onOpenChange={p.onOpenChange}
+      groups={[
+        { label: 'Für mich', items: sections.filter((s) => s.scope === 'me') },
+        { label: 'Für alle im Projekt', items: sections.filter((s) => s.scope === 'all') },
+      ]}
+      active={active}
+      onSection={p.onSection}
+      description={
+        <span
+          className={cn(
+            'mt-1.5 mb-2 w-max rounded-full px-[9px] py-px text-xs font-bold',
+            current?.scope === 'me'
+              ? 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-100'
+              : 'border border-grey-200 text-muted-foreground dark:border-grey-700'
+          )}
+        >
+          {current?.scope === 'me' ? 'Gilt nur für dich' : 'Gilt für alle im Projekt'}
+        </span>
+      }
+    >
+      {body}
+    </SettingsDialog>
   );
 }
