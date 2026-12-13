@@ -73,7 +73,7 @@ export const sharepicSlideSchema = z.object({
   quelle: line(SHAREPIC_LIMITS.quelle).optional(),
   /** A point per slide: the composer counts the numbered slides and sets the numeral. */
   nummer: sharepicNummerSchema.optional(),
-  /** Carousel: a teaser beside the "swipe on" arrow ("Denn →", "Und jetzt?"). Never on the last slide. */
+  /** Carousel: a teaser beside the "swipe on" arrow ("Denn", "Und jetzt?"), without an arrow of its own. Never on the last slide. */
   weiter: line(SHAREPIC_LIMITS.weiter).optional(),
 });
 export type SharepicSlide = z.infer<typeof sharepicSlideSchema>;

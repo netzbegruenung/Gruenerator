@@ -35,12 +35,12 @@
     },
     {
      "id": "sc-weiter",
-     "text": "Wie stoppen wir das? Die Antwort →",
+     "text": "Wie stoppen wir das? Die Antwort",
      "type": "body",
-     "x": 232,
-     "y": 1244,
-     "width": 518,
-     "fontSize": 30,
+     "x": 230,
+     "y": 1242.8,
+     "width": 520,
+     "fontSize": 32,
      "fontFamily": "GothamNarrow-Book",
      "bind": {
       "fontFamily": {
