@@ -6,6 +6,8 @@
  */
 import { z } from 'zod';
 
+import { topicCategorySchema } from './monitor.js';
+
 /** F0: stored in `chat_threads.friend_id` and `friend_runs.friend_id`. Additive only. */
 export const friendIdSchema = z.enum(['social']);
 export type FriendId = z.infer<typeof friendIdSchema>;
@@ -265,3 +267,35 @@ export const friendProjectDefaultsBodySchema = friendProjectDefaultsSchema.exten
 export type FriendProjectDefaultsBody = z.infer<typeof friendProjectDefaultsBodySchema>;
 
 export const friendErrorResponseSchema = z.object({ message: z.string() });
+
+/** Locale of a suggestion (`profile.locale` of the run); Austria has its own rows. */
+export const friendInsightsLocaleSchema = z.enum(['de-DE', 'de-AT']);
+export type FriendInsightsLocale = z.infer<typeof friendInsightsLocaleSchema>;
+
+/** One aggregate row of the reaction rates; floors (people, LV suggestions) are applied server-side. */
+export const friendReactionRateSchema = z.object({
+  kind: friendSuggestionKindSchema,
+  topic: topicCategorySchema.nullable(),
+  suggestions: z.number().int(),
+  people: z.number().int(),
+  reacted: z.number().int(),
+  rejected: z.number().int(),
+  posted: z.number().int(),
+});
+export type FriendReactionRate = z.infer<typeof friendReactionRateSchema>;
+
+export const friendInsightsQuerySchema = z.object({
+  locale: friendInsightsLocaleSchema.default('de-DE'),
+  /** A Landesverband code (`friend_runs.landesverband`); absent = nationwide. */
+  landesverband: friendLandesverbandSchema.exclude(['none']).optional(),
+  days: z.coerce
+    .number()
+    .pipe(z.union([z.literal(30), z.literal(60), z.literal(90)]))
+    .default(60),
+});
+export type FriendInsightsQuery = z.infer<typeof friendInsightsQuerySchema>;
+
+export const friendInsightsResponseSchema = z.object({
+  rows: z.array(friendReactionRateSchema),
+});
+export type FriendInsightsResponse = z.infer<typeof friendInsightsResponseSchema>;

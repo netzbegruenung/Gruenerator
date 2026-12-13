@@ -23,6 +23,7 @@ import { suggestionsFromRoles } from '../../services/friends/friendRoles.js';
 import { recordSignal } from '../../services/friends/friendSignals.js';
 import { ensureFriendThread, listFriendSummaries } from '../../services/friends/friendThread.js';
 import { runFriendProactive } from '../../services/friends/proactiveRun.js';
+import { loadReactionRates } from '../../services/friends/reactionRates.js';
 import { loadUserRoles } from '../../services/roles/userRoles.js';
 import { isInstanceAdmin } from '../../utils/adminAuthz.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
@@ -215,6 +216,30 @@ export const friendsContractRouter = s.router(friendsContract, {
       return { status: 204 as const, body: undefined };
     } catch (error) {
       log.error('[friends.signal] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  // Auch bei offenem Friends-Zugang nur für Instanz-Admins (das Präfix sperrt nur unter FRIENDS_ADMIN_ONLY).
+  insights: async (args) => {
+    try {
+      const user = getAuthedUser(args.req);
+      if (!(await isInstanceAdmin(user.id, user.email))) {
+        return { status: 403 as const, body: { message: 'Administratorrechte erforderlich' } };
+      }
+      const { locale, landesverband, days } = args.query;
+      const until = new Date();
+      const since = new Date(until.getTime() - days * 86_400_000);
+      const rows = await loadReactionRates({
+        friendId: 'social',
+        locale,
+        landesverband: landesverband ?? null,
+        since: since.toISOString().slice(0, 10),
+        until: until.toISOString().slice(0, 10),
+      });
+      return { status: 200 as const, body: { rows } };
+    } catch (error) {
+      log.error('[friends.insights] Error:', error);
       return { status: 500 as const, body: INTERNAL };
     }
   },

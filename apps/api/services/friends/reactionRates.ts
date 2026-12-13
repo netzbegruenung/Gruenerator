@@ -9,8 +9,8 @@
  */
 import {
   type FriendId,
+  type FriendReactionRate,
   type FriendSignalKind,
-  type FriendSuggestionKind,
 } from '@gruenerator/contracts';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
@@ -47,15 +47,7 @@ export function stageSql(runAlias: string): string {
        AND s.day = ${runAlias}.day)`;
 }
 
-export interface ReactionRate {
-  kind: FriendSuggestionKind;
-  topic: string | null;
-  suggestions: number;
-  people: number;
-  reacted: number;
-  rejected: number;
-  posted: number;
-}
+export type ReactionRate = FriendReactionRate;
 
 export interface ReactionRateQuery {
   friendId: FriendId;

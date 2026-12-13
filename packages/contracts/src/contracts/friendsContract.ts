@@ -12,6 +12,8 @@ import {
   friendErrorResponseSchema,
   friendFeedbackBodySchema,
   friendFeedbackResponseSchema,
+  friendInsightsQuerySchema,
+  friendInsightsResponseSchema,
   friendParamsSchema,
   friendProjectDefaultsBodySchema,
   friendRunBodySchema,
@@ -106,6 +108,14 @@ export const friendsContract = c.router(
       body: friendSignalBodySchema,
       responses: { 204: c.noBody(), 400: friendErrorResponseSchema, ...errors },
       summary: 'Record a reaction signal on a proactive suggestion',
+    },
+    /** Instance admins: reaction rates by kind and topic (floors applied server-side). */
+    insights: {
+      method: 'GET',
+      path: '/api/friends/insights',
+      query: friendInsightsQuerySchema,
+      responses: { 200: friendInsightsResponseSchema, ...errors },
+      summary: 'Reaction rates of the social friend (admin)',
     },
   },
   { pathPrefix: '' }
