@@ -39,6 +39,7 @@ import {
   type FriendRunResponse,
   type FriendSuggestionKind,
   type FriendTone,
+  type SharepicVariant,
   type TopicCategory,
 } from '@gruenerator/contracts';
 import { buildChatThreadSlug } from '@gruenerator/shared/utils';
@@ -61,6 +62,7 @@ import { getFriendPrefs, setFriendProactive } from './friendPrefs.js';
 import { friendThreadProjectId, getFriendProjectDefaults } from './friendProject.js';
 import { effectiveLandesverband, postsForFromRoles } from './friendRoles.js';
 import { draftFriendSharepic, SHAREPIC_FAILED_NOTE, sharepicToolCall } from './friendSharepic.js';
+import { logFriendSharepic } from './friendSharepicLog.js';
 import { FRIEND_PROACTIVE_INTENT, findFriendThread } from './friendThread.js';
 import { FRIENDS_LANE, FRIENDS_MODEL } from './model.js';
 import {
@@ -709,7 +711,9 @@ export async function appendMessage(
     sharepicVariantId: string | null;
   },
   /** Das beiliegende Sharepic als persistierter Werkzeugaufruf (`sharepicToolCall`). */
-  sharepicCall: ReturnType<typeof sharepicToolCall> | null = null
+  sharepicCall: ReturnType<typeof sharepicToolCall> | null = null,
+  /** Der Entwurf selbst: wird für Galerie und Trends mit seinen Merkmalen abgelegt. */
+  sharepicVariant: SharepicVariant | null = null
 ): Promise<string | null> {
   // Eigener Halter: ein laufender Turn der Person (anderer Halter) gewinnt, der
   // Lauf schreibt dann nicht dazwischen.
@@ -758,6 +762,9 @@ export async function appendMessage(
           sharepicVariantId: ledger.sharepicVariantId,
         })
       );
+      if (sharepicVariant) {
+        await logFriendSharepic(client, { userId, friendId, day: ledger.day }, sharepicVariant);
+      }
       return messageId;
     });
   } finally {
@@ -934,7 +941,8 @@ export async function runFriendProactive(
         locale: profile.locale,
         sharepicVariantId: variant?.id ?? null,
       },
-      variant ? sharepicToolCall(variant, decision.sharepic) : null
+      variant ? sharepicToolCall(variant, decision.sharepic) : null,
+      variant
     );
     if (!messageId) {
       // `seen` bleibt leer: die Posts hat die Person nie zu sehen bekommen.

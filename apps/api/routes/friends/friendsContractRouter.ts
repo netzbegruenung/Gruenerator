@@ -20,6 +20,10 @@ import {
   setFriendProjectDefaults,
 } from '../../services/friends/friendProject.js';
 import { suggestionsFromRoles } from '../../services/friends/friendRoles.js';
+import {
+  loadSharepicGallery,
+  loadSharepicTrends,
+} from '../../services/friends/friendSharepicLog.js';
 import { recordSignal } from '../../services/friends/friendSignals.js';
 import { ensureFriendThread, listFriendSummaries } from '../../services/friends/friendThread.js';
 import { runFriendProactive } from '../../services/friends/proactiveRun.js';
@@ -240,6 +244,47 @@ export const friendsContractRouter = s.router(friendsContract, {
       return { status: 200 as const, body: { rows } };
     } catch (error) {
       log.error('[friends.insights] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  sharepics: async (args) => {
+    try {
+      const user = getAuthedUser(args.req);
+      if (!(await isInstanceAdmin(user.id, user.email))) {
+        return { status: 403 as const, body: { message: 'Administratorrechte erforderlich' } };
+      }
+      const { locale, landesverband, topic, days, cursor } = args.query;
+      const body = await loadSharepicGallery({
+        locale: locale ?? null,
+        landesverband: landesverband ?? null,
+        topic: topic ?? null,
+        days,
+        cursor: cursor ?? null,
+      });
+      return { status: 200 as const, body };
+    } catch (error) {
+      log.error('[friends.sharepics] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  sharepicTrends: async (args) => {
+    try {
+      const user = getAuthedUser(args.req);
+      if (!(await isInstanceAdmin(user.id, user.email))) {
+        return { status: 403 as const, body: { message: 'Administratorrechte erforderlich' } };
+      }
+      const { locale, landesverband, days, dimension } = args.query;
+      const rows = await loadSharepicTrends({
+        locale,
+        landesverband: landesverband ?? null,
+        days,
+        dimension,
+      });
+      return { status: 200 as const, body: { rows } };
+    } catch (error) {
+      log.error('[friends.sharepicTrends] Error:', error);
       return { status: 500 as const, body: INTERNAL };
     }
   },

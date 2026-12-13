@@ -17,6 +17,10 @@ import {
   friendParamsSchema,
   friendProjectDefaultsBodySchema,
   friendRunBodySchema,
+  friendSharepicsQuerySchema,
+  friendSharepicsResponseSchema,
+  friendSharepicTrendsQuerySchema,
+  friendSharepicTrendsResponseSchema,
   friendSignalBodySchema,
   friendRunResponseSchema,
   friendSettingsBodySchema,
@@ -116,6 +120,22 @@ export const friendsContract = c.router(
       query: friendInsightsQuerySchema,
       responses: { 200: friendInsightsResponseSchema, ...errors },
       summary: 'Reaction rates of the social friend (admin)',
+    },
+    /** Instance admins: gallery of the sharepics the friend drafted, newest first. */
+    sharepics: {
+      method: 'GET',
+      path: '/api/friends/sharepics',
+      query: friendSharepicsQuerySchema,
+      responses: { 200: friendSharepicsResponseSchema, ...errors },
+      summary: 'Gallery of drafted friend sharepics (admin)',
+    },
+    /** Instance admins: weekly trends of drafted sharepics by one feature. */
+    sharepicTrends: {
+      method: 'GET',
+      path: '/api/friends/sharepics/trends',
+      query: friendSharepicTrendsQuerySchema,
+      responses: { 200: friendSharepicTrendsResponseSchema, ...errors },
+      summary: 'Trends of drafted friend sharepics (admin)',
     },
   },
   { pathPrefix: '' }

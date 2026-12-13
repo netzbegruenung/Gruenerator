@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 
+import { sharepicVariantSchema } from './chatStreamEvents.js';
 import { topicCategorySchema } from './monitor.js';
 
 /** F0: stored in `chat_threads.friend_id` and `friend_runs.friend_id`. Additive only. */
@@ -299,3 +300,80 @@ export const friendInsightsResponseSchema = z.object({
   rows: z.array(friendReactionRateSchema),
 });
 export type FriendInsightsResponse = z.infer<typeof friendInsightsResponseSchema>;
+
+/** Highest stage a suggestion reached: 0 none, 1 received, 2 used, 3 posted. */
+export const friendSuggestionStageSchema = z.union([
+  z.literal(0),
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+]);
+
+const friendSharepicFilterSchema = {
+  /** A Landesverband code (`friend_runs.landesverband`); absent = all. */
+  landesverband: friendLandesverbandSchema.exclude(['none']).optional(),
+  days: z.coerce
+    .number()
+    .pipe(z.union([z.literal(30), z.literal(60), z.literal(90)]))
+    .default(60),
+};
+
+export const friendSharepicsQuerySchema = z.object({
+  locale: friendInsightsLocaleSchema.optional(),
+  topic: topicCategorySchema.optional(),
+  ...friendSharepicFilterSchema,
+  /** Opaque keyset cursor from the previous page. */
+  cursor: z.string().min(1).max(200).optional(),
+});
+export type FriendSharepicsQuery = z.infer<typeof friendSharepicsQuerySchema>;
+
+/** One drafted sharepic of a friend. Never carries the person it was drafted for. */
+export const friendSharepicItemSchema = z.object({
+  variantId: z.string(),
+  createdAt: z.string(),
+  kind: friendSuggestionKindSchema.nullable(),
+  topic: topicCategorySchema.nullable(),
+  landesverband: z.string().nullable(),
+  locale: friendInsightsLocaleSchema.nullable(),
+  stage: friendSuggestionStageSchema,
+  variant: sharepicVariantSchema,
+});
+export type FriendSharepicItem = z.infer<typeof friendSharepicItemSchema>;
+
+export const friendSharepicsResponseSchema = z.object({
+  items: z.array(friendSharepicItemSchema),
+  nextCursor: z.string().nullable(),
+});
+export type FriendSharepicsResponse = z.infer<typeof friendSharepicsResponseSchema>;
+
+export const friendSharepicTrendDimensionSchema = z.enum([
+  'topic',
+  'format',
+  'background_kind',
+  'item_type',
+  'slide_count',
+]);
+export type FriendSharepicTrendDimension = z.infer<typeof friendSharepicTrendDimensionSchema>;
+
+export const friendSharepicTrendsQuerySchema = z.object({
+  locale: friendInsightsLocaleSchema.default('de-DE'),
+  ...friendSharepicFilterSchema,
+  dimension: friendSharepicTrendDimensionSchema.default('topic'),
+});
+export type FriendSharepicTrendsQuery = z.infer<typeof friendSharepicTrendsQuerySchema>;
+
+export const friendSharepicTrendRowSchema = z.object({
+  /** ISO Monday (Europe/Berlin) of the week. */
+  week: z.string(),
+  value: z.string(),
+  drafts: z.number().int(),
+  people: z.number().int(),
+  /** 0..1: drafts with a signal or a thumbs-up, divided by drafts. */
+  reactionRate: z.number(),
+});
+export type FriendSharepicTrendRow = z.infer<typeof friendSharepicTrendRowSchema>;
+
+export const friendSharepicTrendsResponseSchema = z.object({
+  rows: z.array(friendSharepicTrendRowSchema),
+});
+export type FriendSharepicTrendsResponse = z.infer<typeof friendSharepicTrendsResponseSchema>;

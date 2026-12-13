@@ -208,6 +208,56 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
     expect(await messageCount()).toBe(0);
   });
 
+  it('logs the drafted sharepic in the transaction of the message, and with it rolls back', async () => {
+    const variant = {
+      id: 'sv1',
+      canvasType: 'freeform',
+      initialProps: {
+        creatorSpec: {
+          locale: 'de-DE',
+          slides: [
+            {
+              background: { kind: 'farbe', color: 'tanne' },
+              position: 'mitte',
+              align: 'links',
+              items: [{ type: 'headline', lines: ['Busse statt Stau'] }],
+              logo: false,
+            },
+          ],
+        },
+      },
+    };
+    await claim(USER, 'social', DAY, false);
+    await expect(
+      appendMessage(
+        threadId,
+        USER,
+        'social',
+        null,
+        'Hallo',
+        [],
+        { day: 'kein-datum', reason: 'A', seen: [] },
+        null,
+        variant
+      )
+    ).rejects.toThrow();
+    expect((await pool.query(`SELECT 1 FROM friend_sharepics`)).rows).toHaveLength(0);
+
+    await appendMessage(
+      threadId,
+      USER,
+      'social',
+      null,
+      'Hallo',
+      [],
+      { day: DAY, reason: 'A', seen: [] },
+      null,
+      variant
+    );
+    const rows = (await pool.query(`SELECT variant_id, text FROM friend_sharepics`)).rows;
+    expect(rows).toEqual([{ variant_id: 'sv1', text: 'Busse statt Stau' }]);
+  });
+
   it('does not write when someone else wrote since the run read the thread', async () => {
     await pool.query(
       `INSERT INTO chat_messages (thread_id, role, user_id, content) VALUES ($1, 'user', $2, 'x')`,

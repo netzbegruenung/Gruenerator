@@ -79,4 +79,94 @@ describe('FriendsInsightsTab', () => {
     expect(seen[0]).not.toContain('landesverband');
     expect(seen[0]).toContain('locale=de-DE');
   });
+
+  describe('Sharepics tab', () => {
+    const GALLERY = 'http://localhost/api/friends/sharepics';
+    const TRENDS = 'http://localhost/api/friends/sharepics/trends';
+    const item = (id: string, over: object = {}) => ({
+      variantId: id,
+      createdAt: '2026-12-10T10:00:00.000Z',
+      kind: 'bund',
+      topic: 'klima',
+      landesverband: 'HE',
+      locale: 'de-DE',
+      stage: 2,
+      variant: { id, canvasType: 'freeform', initialProps: {}, altText: `Text ${id}` },
+      ...over,
+    });
+
+    async function openTab() {
+      server.use(http.get(URL, () => HttpResponse.json({ rows: [] })));
+      renderWithProviders(<FriendsInsightsTab />);
+      await userEvent.click(screen.getByRole('tab', { name: 'Sharepics' }));
+    }
+
+    it('shows the grid with date, topic, Landesverband and stage, and loads more by cursor', async () => {
+      const cursors: (string | null)[] = [];
+      server.use(
+        http.get(GALLERY, ({ request }) => {
+          const cursor = new globalThis.URL(request.url).searchParams.get('cursor');
+          cursors.push(cursor);
+          return HttpResponse.json(
+            cursor
+              ? { items: [item('b', { stage: 3 })], nextCursor: null }
+              : { items: [item('a')], nextCursor: 'next-1' }
+          );
+        }),
+        http.get(TRENDS, () => HttpResponse.json({ rows: [] }))
+      );
+      await openTab();
+
+      expect(await screen.findByText('Text a')).toBeInTheDocument();
+      expect(screen.getByText('genutzt')).toBeInTheDocument();
+      expect(screen.getByText(/Klima & Umwelt/)).toBeInTheDocument();
+      expect(screen.getByText(/Hessen/)).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Mehr laden' }));
+      expect(await screen.findByText('Text b')).toBeInTheDocument();
+      expect(screen.getByText('gepostet')).toBeInTheDocument();
+      expect(cursors).toEqual([null, 'next-1']);
+      expect(screen.queryByRole('button', { name: 'Mehr laden' })).not.toBeInTheDocument();
+    });
+
+    it('says so when there are no sharepics yet', async () => {
+      server.use(
+        http.get(GALLERY, () => HttpResponse.json({ items: [], nextCursor: null })),
+        http.get(TRENDS, () => HttpResponse.json({ rows: [] }))
+      );
+      await openTab();
+      expect(await screen.findByText('Noch keine Sharepics.')).toBeInTheDocument();
+    });
+
+    it('shows the trend table and switches the dimension', async () => {
+      const dims: (string | null)[] = [];
+      server.use(
+        http.get(GALLERY, () => HttpResponse.json({ items: [], nextCursor: null })),
+        http.get(TRENDS, ({ request }) => {
+          const dimension = new globalThis.URL(request.url).searchParams.get('dimension');
+          dims.push(dimension);
+          return HttpResponse.json({
+            rows: [
+              {
+                week: '2026-12-07',
+                value: dimension === 'format' ? 'story-portrait' : 'klima',
+                drafts: 12,
+                people: 6,
+                reactionRate: 0.25,
+              },
+            ],
+          });
+        })
+      );
+      await openTab();
+      expect(await screen.findByRole('cell', { name: 'Klima & Umwelt' })).toBeInTheDocument();
+      expect(screen.getByRole('cell', { name: '25 %' })).toBeInTheDocument();
+      expect(screen.getByRole('cell', { name: '12' })).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('combobox', { name: 'Trend nach' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Größe' }));
+      expect(await screen.findByRole('cell', { name: 'story-portrait' })).toBeInTheDocument();
+      expect(dims).toEqual(['topic', 'format']);
+    });
+  });
 });

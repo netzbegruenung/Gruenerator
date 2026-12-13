@@ -6,6 +6,7 @@ import {
   type FriendRunOutcome,
   type FriendSuggestionKind,
   type FriendTone,
+  type SharepicVariant,
 } from '@gruenerator/contracts';
 import { type InferSelectModel } from 'drizzle-orm';
 import {
@@ -101,3 +102,27 @@ export const friendProjectDefaults = pgTable(
   (t) => [primaryKey({ columns: [t.group_id, t.friend_id] })]
 );
 export type FriendProjectDefaultsRow = InferSelectModel<typeof friendProjectDefaults>;
+
+/**
+ * Die vom Friend entworfenen Sharepics: Merkmale als Spalten, die Variante als JSON.
+ * Thema, Art, Landesverband und Locale stehen in `friend_runs` (Join).
+ * DDL: `migrations/zz_20261213b_friend_sharepics.sql`.
+ */
+export const friendSharepics = pgTable('friend_sharepics', {
+  variant_id: text('variant_id').primaryKey(),
+  user_id: uuid('user_id').notNull(),
+  friend_id: text('friend_id').notNull(),
+  day: date('day', { mode: 'string' }).notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  canvas_type: text('canvas_type').notNull(),
+  brand: text('brand'),
+  format: text('format'),
+  thema: text('thema'),
+  slide_count: integer('slide_count').notNull(),
+  background_kind: text('background_kind').notNull(),
+  item_types: text('item_types').array().$type<string[]>().notNull(),
+  text: text('text').notNull(),
+  text_chars: integer('text_chars').notNull(),
+  variant: jsonb('variant').$type<SharepicVariant>().notNull(),
+});
+export type FriendSharepicRow = InferSelectModel<typeof friendSharepics>;

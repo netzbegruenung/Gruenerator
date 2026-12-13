@@ -3,10 +3,14 @@ import {
   type FriendInsightsLocale,
   type FriendInsightsQuery,
   type FriendReactionRate,
+  type FriendSharepicItem,
+  type FriendSharepicTrendDimension,
   type FriendSuggestionKind,
   friendLandesverbandSchema,
 } from '@gruenerator/contracts';
 import {
+  Badge,
+  Button,
   Select,
   SelectContent,
   SelectItem,
@@ -19,12 +23,17 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from '@gruenerator/ui';
 import { useId, useState } from 'react';
 
 import { TOPIC_CONFIG } from '../../monitor/topicConfig';
 import { AdminEmptyState, AdminPanel } from '../components/adminUi';
 import { useFriendInsights } from '../hooks/useFriendInsights';
+import { useFriendSharepics, useFriendSharepicTrends } from '../hooks/useFriendSharepics';
 
 const LOCALE_LABELS: Record<FriendInsightsLocale, string> = {
   'de-DE': 'Deutschland',
@@ -190,6 +199,156 @@ function ReactionRatesTable({ rows }: { rows: FriendReactionRate[] }) {
   );
 }
 
+const STAGE_LABELS: Record<FriendSharepicItem['stage'], string> = {
+  0: 'keine Reaktion',
+  1: 'eingegangen',
+  2: 'genutzt',
+  3: 'gepostet',
+};
+
+const DIMENSION_LABELS: Record<FriendSharepicTrendDimension, string> = {
+  topic: 'Thema',
+  format: 'Größe',
+  background_kind: 'Hintergrund',
+  item_type: 'Baustein',
+  slide_count: 'Folienzahl',
+};
+
+const DAY_FORMAT = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' });
+
+function topicName(topic: string): string {
+  return topic in TOPIC_CONFIG ? TOPIC_CONFIG[topic as keyof typeof TOPIC_CONFIG].name : topic;
+}
+
+/**
+ * Vorschau ohne Chat-Laufzeit: Die Chat-Karte (`SharepicVariantCard`) hängt am
+ * Artefakt-Store und am Canvas-Renderer des Chats und taugt nicht für eine
+ * lesende Admin-Fläche; hier steht der Text der ersten Folie.
+ */
+function SharepicPreview({ item }: { item: FriendSharepicItem }) {
+  const text = item.variant.altText ?? 'Keine Vorschau verfügbar.';
+  return (
+    <div className="flex aspect-[4/5] items-center justify-center rounded-lg bg-background-alt p-md text-center text-sm font-medium text-foreground-heading">
+      {text}
+    </div>
+  );
+}
+
+function SharepicGallery({ query }: { query: FriendInsightsQuery }) {
+  const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
+    useFriendSharepics(query);
+  const items = data?.pages.flatMap((p) => p.items) ?? [];
+
+  return (
+    <AdminPanel title="Entworfene Sharepics">
+      {isPending ? (
+        <Skeleton className="h-32 w-full" />
+      ) : isError ? (
+        <AdminEmptyState>Die Sharepics konnten nicht geladen werden.</AdminEmptyState>
+      ) : items.length === 0 ? (
+        <AdminEmptyState>Noch keine Sharepics.</AdminEmptyState>
+      ) : (
+        <div className="flex flex-col gap-md">
+          <ul className="m-0 grid list-none grid-cols-2 gap-md p-0 md:grid-cols-3 lg:grid-cols-4">
+            {items.map((item) => (
+              <li key={item.variantId} className="flex flex-col gap-xs">
+                <SharepicPreview item={item} />
+                <p className="m-0 text-xs text-grey-600 dark:text-grey-400">
+                  {DAY_FORMAT.format(new Date(item.createdAt))}
+                  {' · '}
+                  {item.topic ? topicName(item.topic) : 'ohne Thema'}
+                  {' · '}
+                  {item.landesverband
+                    ? FRIEND_LANDESVERBAND_LABELS[
+                        item.landesverband as keyof typeof FRIEND_LANDESVERBAND_LABELS
+                      ]
+                    : 'bundesweit'}
+                </p>
+                <Badge className="w-fit">{STAGE_LABELS[item.stage]}</Badge>
+              </li>
+            ))}
+          </ul>
+          {hasNextPage && (
+            <Button
+              variant="outline"
+              className="self-center"
+              disabled={isFetchingNextPage}
+              onClick={() => void fetchNextPage()}
+            >
+              Mehr laden
+            </Button>
+          )}
+        </div>
+      )}
+    </AdminPanel>
+  );
+}
+
+function SharepicTrends({ query }: { query: FriendInsightsQuery }) {
+  const [dimension, setDimension] = useState<FriendSharepicTrendDimension>('topic');
+  const id = useId();
+  const { data, isPending, isError } = useFriendSharepicTrends({ ...query, dimension });
+
+  return (
+    <AdminPanel
+      title="Trends"
+      aside={
+        <div className="flex items-center gap-xs">
+          <label htmlFor={id} className="text-sm text-grey-600 dark:text-grey-400">
+            Trend nach
+          </label>
+          <Select value={dimension} onValueChange={(v) => setDimension(v as typeof dimension)}>
+            <SelectTrigger id={id} className="w-44">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(DIMENSION_LABELS) as FriendSharepicTrendDimension[]).map((d) => (
+                <SelectItem key={d} value={d}>
+                  {DIMENSION_LABELS[d]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      }
+      flush
+    >
+      {isPending ? (
+        <Skeleton className="h-32 w-full" />
+      ) : isError || !data ? (
+        <AdminEmptyState>Die Trends konnten nicht geladen werden.</AdminEmptyState>
+      ) : data.rows.length === 0 ? (
+        <AdminEmptyState>Noch zu wenig Daten — Zeilen erscheinen ab 5 Personen.</AdminEmptyState>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Woche</TableHead>
+              <TableHead>{DIMENSION_LABELS[dimension]}</TableHead>
+              <TableHead className="text-right">Entwürfe</TableHead>
+              <TableHead className="text-right">Reaktion</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.rows.map((r) => (
+              <TableRow key={`${r.week}|${r.value}`}>
+                <TableCell>{DAY_FORMAT.format(new Date(r.week))}</TableCell>
+                <TableCell className="font-medium">
+                  {dimension === 'topic' ? topicName(r.value) : r.value}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">{r.drafts}</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {Math.round(r.reactionRate * 100)} %
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </AdminPanel>
+  );
+}
+
 export default function FriendsInsightsTab() {
   const [query, setQuery] = useState<FriendInsightsQuery>({
     locale: 'de-DE',
@@ -200,15 +359,27 @@ export default function FriendsInsightsTab() {
   return (
     <div className="flex flex-col gap-lg">
       <InsightsFilters query={query} onChange={setQuery} />
-      <AdminPanel title="Reaktionen auf Vorschläge" flush>
-        {isPending ? (
-          <Skeleton className="h-32 w-full" />
-        ) : isError || !data ? (
-          <AdminEmptyState>Die Auswertung konnte nicht geladen werden.</AdminEmptyState>
-        ) : (
-          <ReactionRatesTable rows={data.rows} />
-        )}
-      </AdminPanel>
+      <Tabs defaultValue="rates">
+        <TabsList>
+          <TabsTrigger value="rates">Quoten</TabsTrigger>
+          <TabsTrigger value="sharepics">Sharepics</TabsTrigger>
+        </TabsList>
+        <TabsContent value="rates">
+          <AdminPanel title="Reaktionen auf Vorschläge" flush>
+            {isPending ? (
+              <Skeleton className="h-32 w-full" />
+            ) : isError || !data ? (
+              <AdminEmptyState>Die Auswertung konnte nicht geladen werden.</AdminEmptyState>
+            ) : (
+              <ReactionRatesTable rows={data.rows} />
+            )}
+          </AdminPanel>
+        </TabsContent>
+        <TabsContent value="sharepics" className="flex flex-col gap-lg">
+          <SharepicGallery query={query} />
+          <SharepicTrends query={query} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
