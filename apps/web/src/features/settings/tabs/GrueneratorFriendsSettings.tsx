@@ -22,7 +22,20 @@ import {
 } from '@gruenerator/contracts';
 import { FRIENDS } from '@gruenerator/shared/agents';
 import { friendFallbacks, useFriendSettings } from '@gruenerator/shared/hooks';
-import { Badge, Button, Checkbox, Input, Switch, toast } from '@gruenerator/ui';
+import {
+  Badge,
+  Button,
+  Checkbox,
+  cn,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Switch,
+  toast,
+} from '@gruenerator/ui';
 import { useState } from 'react';
 
 import SegmentedControl from '../components/SegmentedControl';
@@ -45,8 +58,52 @@ const HOURS = Array.from(
   (_, i) => FRIEND_RUN_HOURS.first + i
 );
 
-const SELECT_CLASS =
-  'h-8 rounded-md border border-grey-300 bg-background px-2 text-sm dark:border-grey-700';
+const NONE = '__none';
+
+/** Ein Auswahlfeld mit einem Eintrag für „nichts gewählt"; Radix erlaubt keinen leeren Wert. */
+function FriendSelect({
+  label,
+  value,
+  noneLabel,
+  options,
+  onChange,
+  disabled,
+  className,
+}: {
+  label: string;
+  value: string | null;
+  noneLabel: string;
+  options: { value: string; label: string }[];
+  onChange: (next: string | null) => void;
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <Select
+      value={value ?? NONE}
+      onValueChange={(next) => onChange(next === NONE ? null : next)}
+      disabled={disabled}
+    >
+      <SelectTrigger size="sm" aria-label={label} className={cn('w-64 max-w-full', className)}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={NONE}>{noneLabel}</SelectItem>
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+const LANDESVERBAND_OPTIONS = (
+  Object.keys(FRIEND_LANDESVERBAND_LABELS) as FriendLandesverband[]
+).map((code) => ({ value: code, label: FRIEND_LANDESVERBAND_LABELS[code] }));
+
+const HOUR_OPTIONS = HOURS.map((h) => ({ value: String(h), label: `Ab ${h} Uhr` }));
 
 /**
  * Ein Textfeld, das beim Verlassen speichert — nicht bei jedem Tastendruck.
@@ -147,7 +204,6 @@ function FriendSettingsRows({
   const fallbackLvSource =
     fallback.landesverbandFrom === 'project' ? 'Aus dem Projekt' : 'Aus deinen Rollen';
   const fallbackPostsFor = fallback.postsFor;
-  const lvValue = settings.landesverband ?? '';
   const off = !settings.proactive;
 
   return (
@@ -161,20 +217,14 @@ function FriendSettingsRows({
       </SettingsRow>
 
       <SettingsRow id="friends.social.uhrzeit">
-        <select
-          aria-label="Frühestens ab"
-          className={SELECT_CLASS}
-          value={settings.runHour ?? ''}
+        <FriendSelect
+          label="Uhrzeit"
+          value={settings.runHour === null ? null : String(settings.runHour)}
+          noneLabel={`Ab ${FRIEND_RUN_HOURS.first} Uhr (Standard)`}
+          options={HOUR_OPTIONS}
           disabled={off}
-          onChange={(e) => set({ runHour: e.target.value ? Number(e.target.value) : null })}
-        >
-          <option value="">Ab {FRIEND_RUN_HOURS.first} Uhr (Standard)</option>
-          {HOURS.map((h) => (
-            <option key={h} value={h}>
-              Ab {h} Uhr
-            </option>
-          ))}
-        </select>
+          onChange={(next) => set({ runHour: next === null ? null : Number(next) })}
+        />
       </SettingsRow>
 
       <SettingsRow id="friends.social.sharepic">
@@ -196,22 +246,14 @@ function FriendSettingsRows({
       </SettingsRow>
 
       <SettingsRow id="friends.social.projekt">
-        <select
-          aria-label="Projekt"
-          className={SELECT_CLASS}
-          value={project?.id ?? ''}
+        <FriendSelect
+          label="Projekt"
+          value={project?.id ?? null}
+          noneLabel={projectOptions.length === 0 ? 'Du bist in keinem Projekt' : 'Kein Projekt'}
+          options={projectOptions.map((option) => ({ value: option.id, label: option.name }))}
           disabled={saving || (projectOptions.length === 0 && !project)}
-          onChange={(e) => set({ projectId: e.target.value || null })}
-        >
-          <option value="">
-            {projectOptions.length === 0 ? 'Du bist in keinem Projekt' : 'Kein Projekt'}
-          </option>
-          {projectOptions.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.name}
-            </option>
-          ))}
-        </select>
+          onChange={(next) => set({ projectId: next })}
+        />
       </SettingsRow>
 
       {project?.canEditDefaults && (
@@ -281,25 +323,13 @@ function FriendSettingsRows({
       </SettingsRow>
 
       <SettingsRow id="friends.social.landesverband">
-        <select
-          aria-label="Landesverband"
-          className={SELECT_CLASS}
-          value={lvValue}
-          onChange={(e) =>
-            set({
-              landesverband: e.target.value ? (e.target.value as FriendLandesverband) : null,
-            })
-          }
-        >
-          <option value="">
-            {`${fallbackLvSource}: ${fallbackLv ? FRIEND_LANDESVERBAND_LABELS[fallbackLv] : 'keiner'}`}
-          </option>
-          {(Object.keys(FRIEND_LANDESVERBAND_LABELS) as FriendLandesverband[]).map((code) => (
-            <option key={code} value={code}>
-              {FRIEND_LANDESVERBAND_LABELS[code]}
-            </option>
-          ))}
-        </select>
+        <FriendSelect
+          label="Landesverband"
+          value={settings.landesverband}
+          noneLabel={`${fallbackLvSource}: ${fallbackLv ? FRIEND_LANDESVERBAND_LABELS[fallbackLv] : 'keiner'}`}
+          options={LANDESVERBAND_OPTIONS}
+          onChange={(next) => set({ landesverband: next as FriendLandesverband | null })}
+        />
       </SettingsRow>
 
       <SettingsRow id="friends.social.plattformen">
@@ -395,25 +425,16 @@ function ProjectDefaultsForm({
         disabled={disabled}
         onChange={(e) => setDraft({ ...draft, account: e.target.value })}
       />
-      <select
-        aria-label={`Landesverband von ${projectName}`}
-        className={`${SELECT_CLASS} w-64 max-w-full`}
-        value={draft.landesverband ?? ''}
+      <FriendSelect
+        label={`Landesverband von ${projectName}`}
+        value={draft.landesverband}
+        noneLabel="Kein Landesverband vorgegeben"
+        options={LANDESVERBAND_OPTIONS}
         disabled={disabled}
-        onChange={(e) =>
-          setDraft({
-            ...draft,
-            landesverband: e.target.value ? (e.target.value as FriendLandesverband) : null,
-          })
+        onChange={(next) =>
+          setDraft({ ...draft, landesverband: next as FriendLandesverband | null })
         }
-      >
-        <option value="">Kein Landesverband vorgegeben</option>
-        {(Object.keys(FRIEND_LANDESVERBAND_LABELS) as FriendLandesverband[]).map((code) => (
-          <option key={code} value={code}>
-            {FRIEND_LANDESVERBAND_LABELS[code]}
-          </option>
-        ))}
-      </select>
+      />
       <Button type="submit" size="sm" variant="secondary" disabled={disabled || !changed}>
         Für alle speichern
       </Button>

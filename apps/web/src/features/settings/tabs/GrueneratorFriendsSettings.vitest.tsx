@@ -59,6 +59,9 @@ vi.mock('@gruenerator/ui', async (importOriginal) => ({
 }));
 
 beforeAll(() => {
+  // jsdom lacks the pointer-capture API Radix Select calls when opening.
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.releasePointerCapture ??= () => {};
   setGlobalApiClient(createApiClient({ baseURL: 'http://localhost/api', authMode: 'cookie' }));
 });
 
@@ -74,7 +77,9 @@ describe('GrueneratorFriendsSettings', () => {
     expect(
       await screen.findByText('Leer: „Ortsverband Alfter“ aus deinen Rollen')
     ).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Aus deinen Rollen: Bayern' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Landesverband' })).toHaveTextContent(
+      'Aus deinen Rollen: Bayern'
+    );
     expect(screen.queryByRole('form', { name: /Vorgaben für alle/ })).not.toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });
@@ -90,14 +95,15 @@ describe('GrueneratorFriendsSettings', () => {
     );
     const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
 
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Projekt' }), HENNEF);
+    await user.click(await screen.findByRole('combobox', { name: 'Projekt' }));
+    await user.click(await screen.findByRole('option', { name: 'Ratsfraktion Hennef' }));
 
     await waitFor(() => expect(sent).toEqual({ projectId: HENNEF }));
     expect(await screen.findByText('Leer: „Grüne Hennef“ aus dem Projekt')).toBeInTheDocument();
     expect(screen.getByText('Leer: „@gruene_hennef“ aus dem Projekt')).toBeInTheDocument();
-    expect(
-      screen.getByRole('option', { name: 'Aus dem Projekt: Nordrhein-Westfalen' })
-    ).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Landesverband' })).toHaveTextContent(
+      'Aus dem Projekt: Nordrhein-Westfalen'
+    );
     // A member, not an admin: no form for everyone.
     expect(screen.queryByRole('form', { name: /Vorgaben für alle/ })).not.toBeInTheDocument();
   });
@@ -179,5 +185,31 @@ describe('GrueneratorFriendsSettings', () => {
     expect(
       screen.getByRole('switch', { name: 'Social Media meldet sich von selbst' })
     ).toBeEnabled();
+  });
+
+  it('names the Uhrzeit, Projekt and Landesverband comboboxes by their row', async () => {
+    server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
+    renderWithProviders(<GrueneratorFriendsSettings />);
+
+    expect(await screen.findByRole('combobox', { name: 'Uhrzeit' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Projekt' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Landesverband' })).toBeInTheDocument();
+  });
+
+  it('changing the hour saves run_hour', async () => {
+    let sent: unknown = null;
+    server.use(
+      http.get(SETTINGS, () => HttpResponse.json(body())),
+      http.put(SETTINGS, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(body({ runHour: 9 }));
+      })
+    );
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+
+    await user.click(await screen.findByRole('combobox', { name: 'Uhrzeit' }));
+    await user.click(await screen.findByRole('option', { name: 'Ab 9 Uhr' }));
+
+    await waitFor(() => expect(sent).toEqual({ runHour: 9 }));
   });
 });
