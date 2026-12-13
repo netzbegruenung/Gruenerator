@@ -862,11 +862,7 @@ export async function runFriendProactive(
       loadMemoryLines(userId, project?.groupId ?? null),
       loadOwnHistory(userId, friendId, day),
       loadReactionRates({ ...rateWindow, landesverband: null }),
-      lv
-        ? Promise.all(
-            lv.codes.map((code) => loadReactionRates({ ...rateWindow, landesverband: code }))
-          ).then((lists) => lists.flat())
-        : Promise.resolve([]),
+      lv ? loadReactionRates({ ...rateWindow, landesverband: lv.codes[0]! }) : Promise.resolve([]),
     ]);
     const inputs: Inputs = {
       locale: profile.locale,

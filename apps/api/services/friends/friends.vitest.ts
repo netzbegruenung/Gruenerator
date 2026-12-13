@@ -463,7 +463,8 @@ describe('proactive decision', () => {
       },
       '2026-12-08'
     );
-    expect(prompt).not.toContain('Rückmeldungen');
+    expect(prompt).not.toContain('Deine bisherigen Vorschläge');
+    expect(prompt).not.toContain('Was bei anderen');
   });
 });
 

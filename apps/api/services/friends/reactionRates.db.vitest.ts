@@ -141,6 +141,36 @@ describe.skipIf(!url)('loadReactionRates gegen Postgres', () => {
     expect(national[0]!.suggestions).toBe(19);
   });
 
+  it('counts a run with several signals once', async () => {
+    for (let i = 0; i < 5; i++) await suggest(people[i]!, { signal: 'replied' });
+    await pool.query(
+      `INSERT INTO friend_signals (user_id, friend_id, day, kind)
+       VALUES ($1, 'social', CURRENT_DATE, 'copied_text')`,
+      [people[0]]
+    );
+    const [row] = await loadReactionRates(q);
+    expect(row).toMatchObject({ suggestions: 5, reacted: 5, posted: 0 });
+  });
+
+  it('a thumbs-up alone counts as reaction', async () => {
+    for (let i = 0; i < 5; i++) {
+      await suggest(people[i]!, { feedback: i === 0 ? 'positive' : undefined });
+    }
+    const [row] = await loadReactionRates(q);
+    expect(row).toMatchObject({ suggestions: 5, reacted: 1, rejected: 0 });
+  });
+
+  it('an LV row with exactly 20 suggestions is shown', async () => {
+    for (let d = 0; d < 4; d++) {
+      for (let i = 0; i < 6; i++) {
+        if (d * 6 + i >= 20) continue;
+        await suggest(people[i]!, { landesverband: 'HE', daysAgo: d });
+      }
+    }
+    const [row] = await loadReactionRates({ ...q, landesverband: 'HE' });
+    expect(row).toMatchObject({ suggestions: 20, people: 6 });
+  });
+
   it('keeps de-AT apart from de-DE', async () => {
     for (let i = 0; i < 5; i++) await suggest(people[i]!, { locale: 'de-AT' });
     expect(await loadReactionRates(q)).toEqual([]);
