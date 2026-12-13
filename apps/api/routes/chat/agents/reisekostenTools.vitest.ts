@@ -128,4 +128,23 @@ describe('toReisekostenState', () => {
     });
     expect(state.rateKey).toBe('de-DE/nrw');
   });
+
+  it('takes Anlass, Ziel and Funktion from a known event unless the model gave them', () => {
+    const state = toReisekostenState({
+      veranstaltung: 'bdk-52',
+      reise: { reisebeginn: '2026-12-02T07:30' },
+      pdfErstellen: false,
+    });
+    expect(state.reise.anlass).toBe('52. Bundesdelegiertenkonferenz');
+    expect(state.reise.ziel).toBe('CityCube Berlin, Messedamm 26, 14055 Berlin');
+    expect(state.reise.reisebeginn).toBe('2026-12-02T07:30');
+    expect(state.stammdaten.funktion).toBe('Delegierte*r zur 52. BDK');
+
+    const own = toReisekostenState({
+      veranstaltung: 'bdk-52',
+      stammdaten: { funktion: 'Gast' },
+      pdfErstellen: false,
+    });
+    expect(own.stammdaten.funktion).toBe('Gast');
+  });
 });

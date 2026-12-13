@@ -12,8 +12,13 @@
  * fehlt, meldet `validateReisekosten` als Befund zurück — das ist die Rückfrage-
  * liste für den nächsten Turn.
  *
- * Das PDF läuft über die Rechenkarte (`computedResult` + `compute`-Event), wie
- * bei `fill_pdf_form`.
+ * Die Dateien laufen über die Rechenkarte (`computedResult` + `compute`-Event),
+ * wie bei `fill_pdf_form`: das Excel-Formular des Landesverbands (ausgefüllt,
+ * wenn die Vorlage im internen Checkout liegt) und die PDF-Aufstellung.
+ *
+ * Die abrechenbaren Veranstaltungen (Bund + NRW, `veranstaltungenFuer`)
+ * stehen in der Beschreibung mit Ort und Datum; `veranstaltung` füllt Anlass,
+ * Ziel und Funktion, wenn das Modell sie nicht selbst nennt.
  */
 import {
   type Finding,
@@ -22,15 +27,20 @@ import {
   uebernachtungModusSchema,
 } from '@gruenerator/contracts';
 import {
+  VERANSTALTUNGEN,
   computeReisekosten,
   emptyReisekostenState,
   validateReisekosten,
+  veranstaltungenFuer,
+  zeitraumText,
 } from '@gruenerator/shared/reisekosten';
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
+import { getFormularXlsx } from '../../../services/reisekosten/formularService.js';
 import { createLogger } from '../../../utils/logger.js';
 import { buildReisekostenPdf } from '../../reisekosten/pdfBuilder.js';
+import { buildReisekostenXlsx } from '../../reisekosten/xlsxBuilder.js';
 import { persistComputeAssets } from '../services/computeAssetStorage.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
@@ -46,10 +56,27 @@ export interface ReisekostenToolCtx {
   sse: SSEWriter;
 }
 
+/** Events an NRW claim can be for: federal ones and the NRW Landesverband's. */
+const NRW_VERANSTALTUNGEN = VERANSTALTUNGEN.filter(
+  (v) => !v.landesverband || v.landesverband === 'Nordrhein-Westfalen'
+);
+const [ersteId, ...weitereIds] = NRW_VERANSTALTUNGEN.map((v) => v.id);
+
+/** One line per event that can be claimed today (id | Anlass | Datum | Ort). */
+function veranstaltungenText(heute: Date): string {
+  return veranstaltungenFuer('Nordrhein-Westfalen', heute)
+    .map((v) => [v.id, v.anlass, zeitraumText(v), v.ziel].filter(Boolean).join(' | '))
+    .join('\n');
+}
+
 const betrag = z.number().describe('Betrag in Euro');
 const beleg = z.boolean().optional().describe('true = Originalbeleg liegt vor');
 
 export const reisekostenToolInputSchema = z.object({
+  veranstaltung: z
+    .enum([ersteId ?? 'laenderrat', ...weitereIds])
+    .optional()
+    .describe('Bekannte Veranstaltung: füllt Anlass, Ziel und Funktion, sofern nicht angegeben'),
   stammdaten: z
     .object({
       name: z.string(),
@@ -129,10 +156,16 @@ function definedOnly<T extends object>(
 
 export function toReisekostenState(input: ReisekostenToolInput): ReisekostenState {
   const base = emptyReisekostenState();
+  const event = NRW_VERANSTALTUNGEN.find((v) => v.id === input.veranstaltung);
+  const fromEvent = event ? { anlass: event.anlass, ziel: event.ziel } : {};
   return {
     ...base,
-    stammdaten: { ...base.stammdaten, ...definedOnly(input.stammdaten) },
-    reise: { ...base.reise, ...definedOnly(input.reise) },
+    stammdaten: {
+      ...base.stammdaten,
+      ...(event && { funktion: event.funktion }),
+      ...definedOnly(input.stammdaten),
+    },
+    reise: { ...base.reise, ...definedOnly(fromEvent), ...definedOnly(input.reise) },
     fahrt: {
       bahn: input.bahn
         ? { betrag: input.bahn.betrag, belegVorhanden: input.bahn.belegVorhanden === true }
@@ -206,7 +239,11 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
     description:
       'Reisekostenabrechnung nach den Sätzen des Landesverbands NRW (Formular ab 1.7.2025) ' +
       'berechnen und prüfen. Übergib alle bekannten Angaben aus Gespräch und Belegen; fehlende ' +
-      'Pflichtangaben kommen als Befund zurück. Mit pdfErstellen=true entsteht das PDF zum Download.',
+      'Pflichtangaben kommen als Befund zurück. Mit pdfErstellen=true entstehen das ausgefüllte ' +
+      'Excel-Formular des Landesverbands und eine PDF-Aufstellung zum Download.\n\n' +
+      'Bekannte Veranstaltungen (id | Anlass | Datum | Ort) — Wochentage wie „Mittwoch angereist" ' +
+      'beziehen sich auf deren Datum:\n' +
+      veranstaltungenText(new Date()),
     inputSchema: reisekostenToolInputSchema,
     execute: async (input) => {
       const state = toReisekostenState(input);
@@ -256,7 +293,18 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
         return { error: 'Das PDF konnte nicht erstellt werden.' };
       }
 
-      const fileName = `reisekosten-${state.reise.rueckkehr.slice(0, 10) || 'abrechnung'}.pdf`;
+      const baseName = `reisekosten-${state.reise.rueckkehr.slice(0, 10) || 'abrechnung'}`;
+      const fileName = `${baseName}.pdf`;
+      const files = [{ name: fileName, b64: bytes.toString('base64') }];
+      const template = await getFormularXlsx(state.rateKey);
+      if (template) {
+        try {
+          const xlsx = buildReisekostenXlsx(state, template);
+          files.unshift({ name: `${baseName}.xlsx`, b64: xlsx.toString('base64') });
+        } catch (err) {
+          log.error(`[ReisekostenTool] Excel failed: ${err instanceof Error ? err.message : err}`);
+        }
+      }
       const payload = await persistComputeAssets(userId, {
         operation: 'Reisekostenabrechnung',
         entries: [
@@ -267,21 +315,27 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
           { label: 'Auszahlung', value: EUR(c.auszahlung) },
         ],
         summary: `Reisekostenabrechnung ${state.reise.anlass}: ${EUR(c.auszahlung)} Auszahlung.`,
-        files: [{ name: fileName, b64: bytes.toString('base64') }],
+        files,
       });
 
       ctx.state.computedResult = payload;
       ctx.state.computedResultFresh = true;
       ctx.sse.send('compute', { compute: payload });
 
-      log.info(`[ReisekostenTool] PDF built, gesamt=${c.gesamt}`);
+      const fileNames = files.map((f) => f.name);
+      log.info(`[ReisekostenTool] built ${fileNames.join(', ')}, gesamt=${c.gesamt}`);
       return {
         ok: true,
         fileName,
+        dateien: fileNames,
         aufstellung,
         ...(hinweise.length > 0 && { hinweise }),
         note:
-          `"${fileName}" steht bereits zum Download bereit — erwähne das kurz. Gib KEINEN Link aus. ` +
+          `${fileNames.map((n) => `"${n}"`).join(' und ')} stehen bereits zum Download bereit` +
+          (fileNames.length > 1
+            ? ' — die .xlsx ist das ausgefüllte Formular des Landesverbands, das PDF eine Aufstellung'
+            : '') +
+          '. Erwähne das kurz. Gib KEINEN Link aus. ' +
           'Erinnere daran: ausdrucken, unterschreiben, Originalbelege beifügen.',
       };
     },

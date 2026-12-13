@@ -5,7 +5,7 @@ export { emptyReisekostenState } from './emptyState.js';
 export {
   LANDESVERBAENDE,
   VERANSTALTUNGEN,
-  anstehendeVeranstaltungen,
+  abrechenbareVeranstaltungen,
   reisezeitenVon,
   veranstaltungenFuer,
   zeitraumText,
