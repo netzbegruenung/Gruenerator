@@ -2969,7 +2969,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Videoguides",
     "anchor": "",
     "category": "Guides",
-    "text": "Jedes Video dauert etwa eine Minute und zeigt eine Funktion am echten Bildschirm. Die Videos haben eingeblendete Untertitel, die Stimme ist mit Grünerator Voice KI-generiert. Texte im Chat schreiben Einen Instagram-Beitrag schreiben und verfeinern, eine Datei anhängen, einen Antrag entwerfen und ein Rezept wählen. Zum Guide Dokument bearbeiten Ein Dokument anlegen, schreiben und formatieren, mit dem Chat überarbeiten, teilen, Änderungen nachverfolgen und exportieren. Zum Guide Aufgaben mit einem Board planen Ein Board anlegen, Karten ausfüllen und verschieben und den Grünerator in einer Karte um einen Entwurf bitten. Zum Guide Projekte im Grünerator Ein Projekt anlegen, Material und Anweisungen hinzufügen und im Projekt chatten. Zum Guide"
+    "text": "Jedes Video dauert etwa eine Minute und zeigt eine Funktion am echten Bildschirm. Die Videos haben eingeblendete Untertitel, die Stimme ist mit Grünerator Voice KI-generiert. Zum Guide Zum Guide Zum Guide Zum Guide"
   },
   {
     "url": "/docs/guides/weitere-tools/text-vertonen",

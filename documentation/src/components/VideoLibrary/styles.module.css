@@ -73,24 +73,20 @@
   background: rgba(0, 0, 0, 0.72);
 }
 
-/* The tile body is markdown: a bold first line as the title, a sentence, a link. */
+/* Beats the markdown heading margins (.markdown h3). */
+.tile > .title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+/* Below the still: the link to the written guide. */
 .body {
   font-size: 0.9rem;
-  line-height: 1.5;
-  color: var(--text-muted);
 }
 
 .body p {
-  margin: 0 0 0.35rem;
-}
-
-.body strong {
-  display: block;
-  margin-bottom: 0.2rem;
-  font-family: var(--ifm-heading-font-family);
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: var(--ifm-font-color-base);
+  margin: 0;
 }
 
 .dialog {

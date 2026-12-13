@@ -5,14 +5,13 @@ import styles from './styles.module.css';
 /**
  * A media library of explainer videos: tiles with a still, the length and a
  * play button; a click opens the video large in a native <dialog> (Escape
- * closes it, focus returns to the tile). Write title and text as the tile's
- * children, not as props: the chat's docs index strips JSX tags but keeps
- * their text (scripts/generate-docs-index.mjs), so props would vanish from
- * the search corpus.
+ * closes it, focus returns to the tile). The title sits above the still; the
+ * children (the link to the written guide, as markdown so Docusaurus checks
+ * it) sit below.
  *
  *   <VideoLibrary>
- *     <VideoTile src="/videos/x.mp4" thumb="/img/guides/videos/x.webp" duration="1:00">
- *       **Titel** Ein Satz, was man sieht. [Zum Guide](./guide.mdx)
+ *     <VideoTile src="/videos/x.mp4" thumb="/img/guides/videos/x.webp" duration="1:00" title="Titel">
+ *       [Zum Guide](./guide.mdx)
  *     </VideoTile>
  *   </VideoLibrary>
  */
@@ -24,16 +23,18 @@ export function VideoTile({
   src,
   thumb,
   duration,
+  title,
   children,
 }: {
   src: string;
   thumb: string;
   duration: string;
+  title: string;
   children: ReactNode;
 }): ReactNode {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const bodyId = useId();
+  const titleId = useId();
   const videoUrl = useBaseUrl(src);
   const thumbUrl = useBaseUrl(thumb);
 
@@ -49,11 +50,14 @@ export function VideoTile({
 
   return (
     <article className={styles.tile}>
+      <h3 id={titleId} className={styles.title}>
+        {title}
+      </h3>
       <button
         type="button"
         className={styles.thumb}
         onClick={open}
-        aria-describedby={bodyId}
+        aria-describedby={titleId}
         aria-label={`Video abspielen, ${duration} Minuten`}
       >
         <img src={thumbUrl} alt="" loading="lazy" width={960} height={540} />
@@ -64,9 +68,7 @@ export function VideoTile({
         </span>
         <span className={styles.duration}>{duration}</span>
       </button>
-      <div id={bodyId} className={styles.body}>
-        {children}
-      </div>
+      <div className={styles.body}>{children}</div>
       <dialog
         ref={dialogRef}
         className={styles.dialog}
@@ -74,8 +76,7 @@ export function VideoTile({
         onClick={(e) => {
           if (e.target === e.currentTarget) dialogRef.current?.close();
         }}
-        aria-label="Video"
-        aria-describedby={bodyId}
+        aria-labelledby={titleId}
       >
         <button
           type="button"
