@@ -1,15 +1,16 @@
+import { useAuiState } from '@assistant-ui/react';
 import {
   parseSharepicChatProps,
   sharepicSizeLabel,
   type SharepicSize,
 } from '@gruenerator/contracts';
+import { useAnnouncement } from '@gruenerator/ui';
 import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { notifyError } from '../../lib/notify';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
 import { useAgentStore } from '../../stores/chatStore';
-import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
 import { useSharepicReviewStore } from '../../stores/sharepicReviewStore';
 import { applyCreatorQuickEdit } from '../artifact-panel/applyCreatorQuickEdit';
 
@@ -29,40 +30,44 @@ const COUNTERPART: Record<SharepicSize, { size: SharepicSize; label: string }> =
 
 /**
  * One chip under a chat creator sharepic that resizes it in place — the same
- * quick edit as „Größe ändern" in the panel, without a model turn. Every chat
- * sharepic is minted as a canvas right away (version 1, „Aus dem Chat
- * erstellt"); only one edited past that stays without the chip, because the
- * resize lets go of the canvas and the card would no longer show those edits.
+ * quick edit as „Größe ändern" in the panel, without a model turn. Like the
+ * panel, it lets go of the canvas the chat minted: the canvas stays in the
+ * Mediathek, the card follows the resized spec. Hidden while a turn runs,
+ * because the variant is persisted only when the turn ends.
  */
 export function SharepicSizeChip({ variant }: { variant: SharepicVariant }) {
   const hasHook = useChatConfigStore((s) => !!s.quickEditCreatorSharepic);
   const threadId = useAgentStore((s) => s.currentThreadId);
+  const isRunning = useAuiState((s) => s.thread.isRunning);
   const reviewedProps = useSharepicReviewStore((s) => s.reviewed[variant.id]);
-  const headVersion = useSharepicLiveStore((s) => s.entries[variant.id]?.version ?? null);
   const [busy, setBusy] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+  useAnnouncement(announcement);
 
   const props = reviewedProps ?? variant.initialProps;
   const spec = parseSharepicChatProps(props)?.creatorSpec ?? null;
-  const editedInEditor = headVersion != null && headVersion > 1;
-  if (!hasHook || !threadId || !spec || editedInEditor) return null;
+  if (!hasHook || !threadId || !spec || isRunning) return null;
 
   const target = COUNTERPART[sharepicSizeLabel(spec.format)];
   const resize = async () => {
+    if (busy) return;
     setBusy(true);
+    setAnnouncement('');
     const outcome = await applyCreatorQuickEdit(threadId, variant.id, props, {
       size: target.size,
     });
     setBusy(false);
-    if (!outcome.ok) notifyError(outcome.error);
+    if (outcome.ok) setAnnouncement(`Das Sharepic hat jetzt die Größe ${target.size}.`);
+    else notifyError(outcome.error);
   };
 
   return (
     <button
       type="button"
       onClick={() => void resize()}
-      disabled={busy}
+      aria-disabled={busy}
       aria-busy={busy}
-      className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-sm text-foreground hover:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
+      className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-sm text-foreground hover:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-60"
     >
       {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
       {target.label}

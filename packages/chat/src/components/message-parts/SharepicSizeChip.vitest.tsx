@@ -13,6 +13,12 @@ import type { SharepicVariant } from '../../hooks/useChatGraphStream';
 
 vi.mock('../../lib/notify', () => ({ notifyError: vi.fn() }));
 
+let threadRunning = false;
+vi.mock('@assistant-ui/react', () => ({
+  useAuiState: (select: (s: { thread: { isRunning: boolean } }) => unknown) =>
+    select({ thread: { isRunning: threadRunning } }),
+}));
+
 const quickEdit = vi.fn();
 
 const slide = {
@@ -38,6 +44,7 @@ const variantWith = (spec: Record<string, unknown>, extra: Partial<SharepicVaria
 describe('SharepicSizeChip', () => {
   beforeEach(() => {
     vi.mocked(notifyError).mockReset();
+    threadRunning = false;
     quickEdit.mockReset().mockResolvedValue({
       ok: true,
       result: { creatorSpec: specIn('story-portrait'), attributions: [null, null] },
@@ -78,21 +85,20 @@ describe('SharepicSizeChip', () => {
     expect(useSharepicReviewStore.getState().reviewed.v1).toBeUndefined();
   });
 
-  it('keeps the chip on the canvas the chat minted, not on one edited in the editor', () => {
+  it('resizes the canvas the chat minted too, and waits for the turn to end', () => {
     useSharepicLiveStore.setState({
       entries: { v1: { canvasId: 'c1', canvasType: 'freeform', version: 1, state: null } },
     });
+    threadRunning = true;
     const { unmount } = render(
       <SharepicSizeChip variant={variantWith(specIn(), { canvasId: 'c1' })} />
     );
-    expect(screen.getByRole('button', { name: 'Als Story (9:16)' })).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
     unmount();
 
-    useSharepicLiveStore.setState({
-      entries: { v1: { canvasId: 'c1', canvasType: 'freeform', version: 3, state: null } },
-    });
+    threadRunning = false;
     render(<SharepicSizeChip variant={variantWith(specIn(), { canvasId: 'c1' })} />);
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Als Story (9:16)' })).toBeInTheDocument();
   });
 
   it('stays away from template sharepics and threadless chats', () => {
