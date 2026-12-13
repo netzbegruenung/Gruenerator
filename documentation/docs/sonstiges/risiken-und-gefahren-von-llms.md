@@ -3,7 +3,7 @@ sidebar_custom_props:
   group: KI verstehen
 sidebar_label: Risiken
 laender: [de, at]
-sidebar_position: 8
+sidebar_position: 5
 description: 'Wo Sprachmodelle an ihre Grenzen stoßen: fehlender Menschenverstand, Verzerrungen, Falschauskünfte und was daraus folgt.'
 ---
 
