@@ -1,3 +1,4 @@
+import { friendSignalBodySchema } from '@gruenerator/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../database/services/PostgresService.js', () => ({ getPostgresInstance: vi.fn() }));
@@ -572,5 +573,29 @@ describe('buildPrompt topic', () => {
     const { TOOL_SCHEMA } = await import('./proactiveRun.js');
     expect(TOOL_SCHEMA.properties.topic.enum).toContain('klima');
     expect(TOOL_SCHEMA.required).toContain('topic');
+  });
+});
+
+describe('friendSignalBodySchema', () => {
+  const id = '3f2b8c1e-5d4a-4b6e-9c7d-1a2b3c4d5e6f';
+
+  it('takes exactly one of messageId and variantId', () => {
+    expect(friendSignalBodySchema.safeParse({ kind: 'copied_text', messageId: id }).success).toBe(
+      true
+    );
+    expect(
+      friendSignalBodySchema.safeParse({ kind: 'opened_editor', variantId: 'v1' }).success
+    ).toBe(true);
+  });
+
+  it('rejects a body with both ids, none, or a non-uuid messageId', () => {
+    expect(
+      friendSignalBodySchema.safeParse({ kind: 'copied_text', messageId: id, variantId: 'v1' })
+        .success
+    ).toBe(false);
+    expect(friendSignalBodySchema.safeParse({ kind: 'copied_text' }).success).toBe(false);
+    expect(friendSignalBodySchema.safeParse({ kind: 'copied_text', messageId: 'x' }).success).toBe(
+      false
+    );
   });
 });
