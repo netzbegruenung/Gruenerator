@@ -4,6 +4,11 @@
  * Jahr". Gemountet nur im Thread des Social-Media-Friends (Grünerator Friends);
  * die semantische Suche nach Beispielen bleibt `gruenerator_examples_search`.
  *
+ * Mit `eigene: true` liest es stattdessen die Posts, die die Person aus ihrem
+ * eigenen Instagram-Export importiert hat (`ownSocialPosts.ts`), samt Überblick
+ * (Umfang, Posts je Monat, Kennzahlen des Exports). Ohne Zeitraum dann alle,
+ * neueste zuerst — für die Auswertung zählt der ganze Bestand, nicht die Woche.
+ *
  * Datum, Konto und Link kommen aus der Nutzlast und gehen mit URL ins
  * Quellenregister — das Antwortmodell zitiert sie, es erfindet sie nicht.
  */
@@ -11,6 +16,11 @@ import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
 import { berlinDay } from '../../../services/briefing/time.js';
+import {
+  readOwnSocialOverview,
+  readOwnSocialPosts,
+  type OwnSocialOverview,
+} from '../../../services/friends/ownSocialPosts.js';
 import {
   anniversaryWindow,
   readSocialPosts,
@@ -34,6 +44,12 @@ const TEXT_ZEICHEN = 500;
 const ISO_TAG = /^\d{4}-\d{2}-\d{2}$/;
 
 const inputSchema = z.object({
+  eigene: z
+    .boolean()
+    .optional()
+    .describe(
+      'true: die eigenen Posts der Person aus ihrem importierten Instagram-Export, samt Überblick und Kennzahlen. Ohne von/bis: alle, neueste zuerst. konto, landesverband und land gelten dann nicht.'
+    ),
   vor_einem_jahr: z
     .boolean()
     .optional()
@@ -86,6 +102,92 @@ function zeile(p: SocialPost) {
   };
 }
 
+const ART: Record<string, string> = { post: 'Post', reel: 'Reel', story: 'Story' };
+
+function ueberblick(o: OwnSocialOverview) {
+  return {
+    posts_gesamt: o.total,
+    erster: o.oldest?.slice(0, 10) ?? null,
+    letzter: o.newest?.slice(0, 10) ?? null,
+    je_art: o.byKind,
+    je_monat: o.byMonth,
+    // Summen der Plattform über ihr eigenes Zeitfenster (meist die letzten 90 Tage),
+    // Beschriftungen in der Sprache des Kontos.
+    kennzahlen: o.insights.map((i) => ({ datei: i.file, werte: i.entries })),
+  };
+}
+
+async function eigenePosts(
+  eingabe: Eingabe,
+  userId: string | undefined,
+  heute: string,
+  sourceRegistry: SourceRegistry
+) {
+  if (!userId) {
+    return {
+      resultCount: 0,
+      sources: '',
+      ...werkzeugFehler({
+        art: 'nicht_verfuegbar',
+        ursache: 'Ohne Anmeldung gibt es keine eigenen Posts',
+      }),
+    };
+  }
+  const zeit = eingabe.vor_einem_jahr
+    ? anniversaryWindow(heute)
+    : { since: eingabe.von ?? null, until: eingabe.bis ? nextDay(eingabe.bis) : null };
+  const filter = eingabe.vor_einem_jahr
+    ? 'eigene, heute vor einem Jahr'
+    : `eigene, ${zeit.since ?? 'alle'} bis ${eingabe.bis ?? 'heute'}`;
+  let overview: OwnSocialOverview | null;
+  let posts: Awaited<ReturnType<typeof readOwnSocialPosts>>;
+  try {
+    [overview, posts] = await Promise.all([
+      readOwnSocialOverview(userId),
+      readOwnSocialPosts(userId, { ...zeit, limit: eingabe.anzahl ?? STANDARD_ANZAHL }),
+    ]);
+  } catch (error) {
+    log.warn(`[social_posts_lesen] eigene nicht lesbar: ${(error as Error).message}`);
+    return {
+      resultCount: 0,
+      sources: '',
+      ...werkzeugFehler({
+        art: 'nicht_verfuegbar',
+        ursache: 'Die eigenen Posts sind gerade nicht lesbar',
+        naechsterSchritt: 'Sag offen, dass der Abruf nicht lief',
+      }),
+    };
+  }
+  if (!overview) {
+    return {
+      ...leeresErgebnis({
+        filter,
+        hinweis:
+          'Die Person hat noch keinen Instagram-Export importiert. Das geht in den Einstellungen unter „Grünerator Friends" → „Instagram-Export" (in Instagram: Kontenübersicht → Deine Informationen und Berechtigungen → Deine Informationen exportieren, Format JSON).',
+      }),
+      sources: '',
+    };
+  }
+  const quellen: SearchResult[] = posts.map((p) => ({
+    source: 'social',
+    title: `Dein Instagram · ${ART[p.kind]} · ${p.publishedAt.slice(0, 10)}`,
+    content: p.caption || '(ohne Text)',
+  }));
+  const sources = sourceRegistry.register(quellen, { snippetChars: TEXT_ZEICHEN });
+  return {
+    resultCount: posts.length,
+    filter,
+    ueberblick: ueberblick(overview),
+    results: posts.map((p) => ({
+      datum: p.publishedAt.slice(0, 10),
+      art: ART[p.kind],
+      bilder: p.mediaCount,
+      text: p.caption.slice(0, TEXT_ZEICHEN),
+    })),
+    sources,
+  };
+}
+
 export function makeSocialPostsTool(deps: {
   state: ChatGraphState;
   sourceRegistry: SourceRegistry;
@@ -94,10 +196,12 @@ export function makeSocialPostsTool(deps: {
   const isAT = state.userLocale === 'de-AT';
   return tool({
     description:
-      'Liest Instagram- und Facebook-Posts der Grünen (Bund, Bundestagsfraktion, Landesverbände, Spitzenpersonen; Österreich: Bund und Landesorganisationen) nach Datum, neueste zuerst. Für „was wurde diese Woche/im März gepostet", „was hat Konto X gepostet" und „was kam heute vor einem Jahr" (vor_einem_jahr: true). Für Stil-Beispiele zu einem Thema nimm gruenerator_examples_search.',
+      'Liest Instagram- und Facebook-Posts der Grünen (Bund, Bundestagsfraktion, Landesverbände, Spitzenpersonen; Österreich: Bund und Landesorganisationen) nach Datum, neueste zuerst. Für „was wurde diese Woche/im März gepostet", „was hat Konto X gepostet" und „was kam heute vor einem Jahr" (vor_einem_jahr: true). Mit eigene: true die eigenen Posts der Person aus ihrem Instagram-Export — für „wie poste ich", „was lief bei mir", „wie oft poste ich". Für Stil-Beispiele zu einem Thema nimm gruenerator_examples_search.',
     inputSchema,
     execute: async (eingabe) => {
       const heute = berlinDay(new Date());
+      if (eingabe.eigene)
+        return eigenePosts(eingabe, state.agentConfig?.userId, heute, sourceRegistry);
       const { since, until } = zeitraum(eingabe, heute);
       if (Date.parse(since) < Date.parse(heute) - MAX_TAGE * 86_400_000) {
         return {

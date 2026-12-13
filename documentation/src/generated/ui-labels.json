@@ -401,6 +401,15 @@
     "title": "Workplace",
     "subtitle": "Erstellen, Dokumente & Medien"
   },
+  "workplace-create.import": {
+    "title": "Datei importieren …"
+  },
+  "workplace-create.whiteboard": {
+    "title": "Whiteboard"
+  },
+  "workplace-create.wissen": {
+    "title": "Notebook"
+  },
   "workplace.boards": {
     "title": "Leeres Board",
     "subtitle": "Leeres Kanban-Board"
