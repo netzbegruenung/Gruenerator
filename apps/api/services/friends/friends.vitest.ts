@@ -257,7 +257,8 @@ describe('proactive decision', () => {
       anniversary: [],
       threadTail: [],
       memoryLines: '',
-      feedback: [],
+      history: [],
+      collective: { national: [], landesverband: [] },
     };
     const prompt = buildPrompt(
       {
@@ -288,7 +289,8 @@ describe('proactive decision', () => {
       anniversary: [],
       threadTail: [],
       memoryLines: '',
-      feedback: [],
+      history: [],
+      collective: { national: [], landesverband: [] },
       ...SETTINGS,
     };
     const prompt = buildPrompt(
@@ -313,7 +315,8 @@ describe('proactive decision', () => {
         threadTail: [],
         memoryLines: '',
         ...SETTINGS,
-        feedback: [],
+        history: [],
+        collective: { national: [], landesverband: [] },
       },
       '2026-12-08'
     );
@@ -337,7 +340,8 @@ describe('proactive decision', () => {
         threadTail: [],
         memoryLines: '',
         ...SETTINGS,
-        feedback: [],
+        history: [],
+        collective: { national: [], landesverband: [] },
       },
       '2026-12-08'
     );
@@ -356,7 +360,8 @@ describe('proactive decision', () => {
         threadTail: [],
         memoryLines: '',
         ...SETTINGS,
-        feedback: [],
+        history: [],
+        collective: { national: [], landesverband: [] },
       },
       '2026-12-08'
     );
@@ -374,15 +379,72 @@ describe('proactive decision', () => {
         threadTail: [],
         memoryLines: '',
         ...SETTINGS,
-        feedback: [
-          { day: '2026-12-05', value: 'negative', reason: 'Jahrestag Klimageld' },
-          { day: '2026-12-01', value: 'positive', reason: null },
+        history: [
+          { day: '2026-12-10', kind: 'jahrestag', topic: 'klima', stage: 3, feedback: null },
+          { day: '2026-12-05', kind: 'bund', topic: null, stage: 0, feedback: 'negative' },
         ],
+        collective: {
+          national: [
+            {
+              kind: 'jahrestag',
+              topic: 'klima',
+              suggestions: 5,
+              people: 5,
+              reacted: 3,
+              rejected: 1,
+              posted: 0,
+            },
+            {
+              kind: 'bund',
+              topic: 'miete',
+              suggestions: 10,
+              people: 6,
+              reacted: 8,
+              rejected: 0,
+              posted: 2,
+            },
+          ],
+          landesverband: [],
+        },
       },
       '2026-12-08'
     );
-    expect(prompt).toContain('- 2026-12-05 👎 Anlass: Jahrestag Klimageld');
-    expect(prompt).toContain('- 2026-12-01 👍 Anlass: (unbekannt)');
+    expect(prompt).toContain('## Deine bisherigen Vorschläge');
+    expect(prompt).toContain('- 2026-12-10 Jahrestag · klima: gepostet');
+    expect(prompt).toContain('- 2026-12-05 Bund: keine Reaktion, 👎');
+    expect(prompt).toContain('## Was bei anderen ankam (bundesweit, 60 Tage)');
+    expect(prompt).toContain('- Jahrestag · klima: 5 Vorschläge, Reaktion 60 %, abgelehnt 20 %');
+    expect(prompt.indexOf('Bund · miete')).toBeLessThan(prompt.indexOf('Jahrestag · klima: 5'));
+    expect(prompt).not.toContain('eigenen Landesverband ankam');
+  });
+
+  it('says österreichweit for Austrian people and caps rate lines at eight', () => {
+    const rate = (i: number) => ({
+      kind: 'bund' as const,
+      topic: `t${i}`,
+      suggestions: 5,
+      people: 5,
+      reacted: i % 5,
+      rejected: 0,
+      posted: 0,
+    });
+    const prompt = buildPrompt(
+      {
+        locale: 'de-AT',
+        firstName: null,
+        lvName: null,
+        recent: [],
+        anniversary: [post()],
+        threadTail: [],
+        memoryLines: '',
+        ...SETTINGS,
+        history: [],
+        collective: { national: Array.from({ length: 12 }, (_, i) => rate(i)), landesverband: [] },
+      },
+      '2026-12-08'
+    );
+    expect(prompt).toContain('(österreichweit, 60 Tage)');
+    expect(prompt.match(/Vorschläge, Reaktion/g)).toHaveLength(8);
   });
 
   it('leaves the ratings section out when there are none', () => {
@@ -396,7 +458,8 @@ describe('proactive decision', () => {
         threadTail: [],
         memoryLines: '',
         ...SETTINGS,
-        feedback: [],
+        history: [],
+        collective: { national: [], landesverband: [] },
       },
       '2026-12-08'
     );
@@ -430,7 +493,8 @@ describe('who a failed decision belongs to', () => {
     threadTail: [],
     memoryLines: '',
     ...SETTINGS,
-    feedback: [],
+    history: [],
+    collective: { national: [], landesverband: [] },
   };
   const answering = (result: unknown) => (async () => result) as unknown as DecisionGenerate;
 

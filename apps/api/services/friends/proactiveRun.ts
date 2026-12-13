@@ -63,6 +63,13 @@ import { effectiveLandesverband, postsForFromRoles } from './friendRoles.js';
 import { draftFriendSharepic, SHAREPIC_FAILED_NOTE, sharepicToolCall } from './friendSharepic.js';
 import { FRIEND_PROACTIVE_INTENT, findFriendThread } from './friendThread.js';
 import { FRIENDS_LANE, FRIENDS_MODEL } from './model.js';
+import {
+  loadReactionRates,
+  REACTION_WINDOW_DAYS,
+  stageSql,
+  type ReactionRate,
+  type SuggestionStage,
+} from './reactionRates.js';
 import { anniversaryWindow, readSocialPosts, type SocialPost } from './socialPosts.js';
 
 import type { StructuredValidation } from '../ai/structuredParsing.js';
@@ -137,7 +144,16 @@ export interface Inputs {
   anniversary: SocialPost[];
   threadTail: Array<{ role: string; content: string }>;
   memoryLines: string;
-  feedback: Array<{ day: string; value: FriendFeedback; reason: string | null }>;
+  /** Eigene zugestellte Vorschläge, neueste zuerst: wie weit sie kamen und was die Person bewertete. */
+  history: Array<{
+    day: string;
+    kind: FriendSuggestionKind | null;
+    topic: string | null;
+    stage: SuggestionStage;
+    feedback: FriendFeedback | null;
+  }>;
+  /** Reaktionsquoten anderer, bundesweit (bzw. österreichweit) und im eigenen Landesverband. */
+  collective: { national: ReactionRate[]; landesverband: ReactionRate[] };
   /** Aus den Friend-Einstellungen: ein Sharepic liegt bei, Ton, wofür und als wer sie postet. */
   sharepic: boolean;
   tone: FriendTone;
@@ -272,19 +288,20 @@ async function loadSeen(userId: string, friendId: FriendId, day: string): Promis
   return new Set(rows.map((r) => r.url));
 }
 
-/** 👍/👎 der Person auf frühere Nachrichten, mit dem damaligen Anlass. */
-async function loadFeedback(
+/** Eigene zugestellte Vorschläge mit höchster Stufe und 👍/👎. */
+async function loadOwnHistory(
   userId: string,
   friendId: FriendId,
   day: string
-): Promise<Inputs['feedback']> {
+): Promise<Inputs['history']> {
   return (await getPostgresInstance().query(
-    `SELECT day::text AS day, feedback AS value, reason FROM friend_runs
-     WHERE user_id = $1 AND friend_id = $2 AND feedback IS NOT NULL
-       AND day >= $3::date - ${FEEDBACK_DAYS}
-     ORDER BY day DESC LIMIT ${FEEDBACK_LIMIT}`,
+    `SELECT r.day::text AS day, r.kind, r.topic, r.feedback, ${stageSql('r')} AS stage
+     FROM friend_runs r
+     WHERE r.user_id = $1 AND r.friend_id = $2 AND r.outcome = 'posted'
+       AND r.day >= $3::date - ${FEEDBACK_DAYS}
+     ORDER BY r.day DESC LIMIT ${FEEDBACK_LIMIT}`,
     [userId, friendId, day]
-  )) as Inputs['feedback'];
+  )) as Inputs['history'];
 }
 
 async function previousRunDay(
@@ -390,6 +407,32 @@ function anniversaryLine(tag: string, p: SocialPost, day: string): string {
   return postLine(tag, p, onTheDay ? '' : ' (gestern vor einem Jahr, nicht heute)');
 }
 
+const KIND_LABEL: Record<FriendSuggestionKind, string> = {
+  jahrestag: 'Jahrestag',
+  landesverband: 'Landesverband',
+  bund: 'Bund',
+};
+const STAGE_LABEL: Record<SuggestionStage, string> = {
+  0: 'keine Reaktion',
+  1: 'eingegangen',
+  2: 'genutzt',
+  3: 'gepostet',
+};
+const RATE_LINES_MAX = 8;
+
+/** Höchstens acht Zeilen, die beste Reaktionsquote zuerst; leer, wenn es keine gibt. */
+function rateLines(rates: ReactionRate[]): string {
+  return [...rates]
+    .sort((a, b) => b.reacted / b.suggestions - a.reacted / a.suggestions)
+    .slice(0, RATE_LINES_MAX)
+    .map((r) => {
+      const pct = (n: number) => Math.round((n / r.suggestions) * 100);
+      const what = [KIND_LABEL[r.kind], r.topic].filter(Boolean).join(' · ');
+      return `- ${what}: ${r.suggestions} Vorschläge, Reaktion ${pct(r.reacted)} %, abgelehnt ${pct(r.rejected)} %`;
+    })
+    .join('\n');
+}
+
 export function buildPrompt(inputs: Inputs, day: string): string {
   const parts: string[] = [`Heute ist ${day}.`];
   if (inputs.firstName) parts.push(`Die Person heißt ${inputs.firstName}.`);
@@ -420,13 +463,33 @@ export function buildPrompt(inputs: Inputs, day: string): string {
     );
   }
   if (inputs.memoryLines) parts.push(`## Gedächtnis der Person\n${inputs.memoryLines}`);
-  if (inputs.feedback.length > 0) {
-    const lines = inputs.feedback.map(
-      (f) =>
-        `- ${f.day} ${f.value === 'negative' ? '👎' : '👍'} Anlass: ${f.reason ?? '(unbekannt)'}`
-    );
+  if (inputs.history.length > 0) {
+    const lines = inputs.history.map((h) => {
+      const what = [KIND_LABEL[h.kind ?? 'bund'], h.topic].filter(Boolean).join(' · ');
+      const rating = h.feedback === 'negative' ? ', 👎' : h.feedback === 'positive' ? ', 👍' : '';
+      return `- ${h.day} ${h.kind ? what : 'Vorschlag'}: ${STAGE_LABEL[h.stage]}${rating}`;
+    });
     parts.push(
-      `## Rückmeldungen der Person zu deinen Nachrichten (👎 = so etwas nicht mehr, 👍 = gern wieder)\n${lines.join('\n')}`
+      `## Deine bisherigen Vorschläge (👎 = so etwas nicht mehr, 👍 = gern wieder)\n${lines.join('\n')}`
+    );
+  }
+  const where = inputs.locale === 'de-AT' ? 'österreichweit' : 'bundesweit';
+  const national = rateLines(inputs.collective.national);
+  const regional = rateLines(inputs.collective.landesverband);
+  if (national || regional) {
+    const sections: string[] = [];
+    if (national) {
+      sections.push(
+        `## Was bei anderen ankam (${where}, ${REACTION_WINDOW_DAYS} Tage)\n${national}`
+      );
+    }
+    if (regional) {
+      sections.push(
+        `## Was bei anderen im eigenen Landesverband ankam (${REACTION_WINDOW_DAYS} Tage)\n${regional}`
+      );
+    }
+    parts.push(
+      `${sections.join('\n\n')}\nNutze das als Hinweis, was ankommt — entscheide weiter nach dem Anlass.`
     );
   }
   parts.push(
@@ -788,10 +851,22 @@ export async function runFriendProactive(
       );
     }
 
-    const [tail, memoryLines, feedback] = await Promise.all([
+    const rateWindow = {
+      friendId,
+      locale: profile.locale,
+      since: shiftDay(day, -REACTION_WINDOW_DAYS),
+      until: day,
+    };
+    const [tail, memoryLines, history, nationalRates, lvRates] = await Promise.all([
       loadThreadTail(thread.threadId),
       loadMemoryLines(userId, project?.groupId ?? null),
-      loadFeedback(userId, friendId, day),
+      loadOwnHistory(userId, friendId, day),
+      loadReactionRates({ ...rateWindow, landesverband: null }),
+      lv
+        ? Promise.all(
+            lv.codes.map((code) => loadReactionRates({ ...rateWindow, landesverband: code }))
+          ).then((lists) => lists.flat())
+        : Promise.resolve([]),
     ]);
     const inputs: Inputs = {
       locale: profile.locale,
@@ -800,7 +875,8 @@ export async function runFriendProactive(
       ...material,
       threadTail: tail.tail,
       memoryLines,
-      feedback,
+      history,
+      collective: { national: nationalRates, landesverband: lvRates },
       sharepic: prefs.sharepic,
       tone: prefs.tone,
       postsFor:
