@@ -31,6 +31,7 @@ export type ToolIconKey =
   | 'newspaper'
   | 'bookOpen'
   | 'storefront'
+  | 'globe'
   | 'wrench';
 
 /**
@@ -57,6 +58,8 @@ export const TOOL_ICON_KEYS = {
   uebersetzer: 'translate',
   newsletter: 'newspaper',
   doku: 'bookOpen',
+  // Web's toolRegistry wears PiGlobe on „Sites“.
+  sites: 'globe',
   // Not a tool: the „Weitere" tile that opens the rest (web's `navigation.tools`).
   weitere: 'wrench',
 } as const satisfies Record<string, ToolIconKey>;

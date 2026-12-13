@@ -178,3 +178,21 @@ export const WORKPLACE_TILES: WorkplaceTool[] = [
     href: NEWSLETTER_SIGNUP_URL,
   },
 ];
+
+/** Sites, the candidate-site builder: the web editor in the web viewer. */
+const SITES_TILE: ToolDef = {
+  id: 'sites',
+  title: 'Sites',
+  description: 'Website für deine Kandidatur',
+  icon: toolIconKey('sites'),
+  route: '/(fullscreen)/sites',
+};
+
+/**
+ * The Arbeiten tiles this person sees. Sites only for instance admins, like
+ * KI-Schnitt; the server decides access (`requireSitesAccess`).
+ */
+export function workplaceTiles(options: { isAdmin: boolean }): WorkplaceTool[] {
+  if (!options.isAdmin) return WORKPLACE_TILES;
+  return WORKPLACE_TILES.flatMap((tile) => (tile.id === 'doku' ? [SITES_TILE, tile] : [tile]));
+}
