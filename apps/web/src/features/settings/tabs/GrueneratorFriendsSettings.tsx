@@ -30,6 +30,7 @@ import SegmentedControl from '../components/SegmentedControl';
 import { ROW_TEXT_INDENT, SettingsList, SettingsListRow } from '../components/SettingsListRow';
 import SettingsRow from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
+import InstagramImportRow from '../friends/InstagramImportRow';
 
 const TONES: { value: FriendTone; label: string }[] = [
   { value: 'locker', label: 'Locker' },
@@ -138,6 +139,11 @@ function FriendSettingsBlock({ friend }: { friend: (typeof FRIENDS)[number] }) {
             saving={save.isPending || saveDefaults.isPending}
             error={error}
           />
+          {friendId === 'social' && (
+            <div className="border-t border-grey-200 dark:border-grey-800">
+              <InstagramImportRow />
+            </div>
+          )}
         </div>
       )}
     </SettingsListRow>
