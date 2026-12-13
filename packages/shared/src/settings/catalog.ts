@@ -288,6 +288,15 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     description: 'Wer dich in Chats, Projekten und Kommentaren vertritt',
     platforms: BOTH,
   },
+  {
+    id: 'friends.lernen',
+    tab: 'friends',
+    adminOnly: true,
+    platforms: BOTH,
+    title: 'Was der Friend von dir lernt',
+    description:
+      'Der Friend lernt aus dem, was du mit seinen Vorschlägen machst — antworten, bearbeiten, kopieren, herunterladen, posten. Ob du eine Nachricht gelesen hast, wird nicht erfasst. Andere sehen davon nur Summen ab fünf Personen. Die Sharepic-Entwürfe des Friends sehen Instanz-Admins ohne deinen Namen, um zu erkennen, was gut ankommt; deine eigenen Änderungen daran nicht.',
+  },
   // Grünerator Friends (experimentell, nur Instanz-Admins): die Einstellungen
   // des Social-Media-Friends, in Web und App. Nur die Vorgaben für alle im
   // Projekt setzt man am Rechner.
