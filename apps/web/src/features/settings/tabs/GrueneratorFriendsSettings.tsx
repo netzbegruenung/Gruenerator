@@ -15,7 +15,6 @@ import {
   type FriendLandesverband,
   type FriendPlatform,
   type FriendProjectDefaults,
-  type FriendProjectDefaultsBody,
   type FriendSettingsBody,
   type FriendSettingsResponse,
   type FriendTone,
@@ -181,6 +180,7 @@ function FriendSettingsBlock({ friend }: { friend: (typeof FRIENDS)[number] }) {
     : !settings.proactive
       ? 'Meldet sich nicht von selbst'
       : `Meldet sich ab ${settings.runHour ?? FRIEND_RUN_HOURS.first} Uhr${settings.sharepic ? ' · mit Sharepic' : ''}`;
+  const project = settings?.project ?? null;
   const description = isError
     ? 'Einstellungen konnten nicht geladen werden'
     : settings?.pausedReason === 'failures'
@@ -188,21 +188,31 @@ function FriendSettingsBlock({ friend }: { friend: (typeof FRIENDS)[number] }) {
       : friend.description;
 
   return (
-    <SettingsSection
-      title={title}
-      description={description}
-      aside={status ? <Badge variant="secondary">{status}</Badge> : null}
-    >
-      {settings && (
-        <FriendSettingsRows
-          title={title}
-          settings={settings}
-          set={(patch) => save.mutate(patch)}
-          setDefaults={(body) => saveDefaults.mutate(body)}
-          saving={save.isPending || saveDefaults.isPending}
+    <>
+      <SettingsSection
+        title={title}
+        description={description}
+        aside={status ? <Badge variant="secondary">{status}</Badge> : null}
+      >
+        {settings && (
+          <FriendSettingsRows
+            title={title}
+            settings={settings}
+            set={(patch) => save.mutate(patch)}
+            saving={save.isPending || saveDefaults.isPending}
+          />
+        )}
+      </SettingsSection>
+      {project?.canEditDefaults && (
+        <ProjectDefaultsForm
+          key={JSON.stringify(project.defaults)}
+          projectName={project.name}
+          defaults={project.defaults}
+          disabled={save.isPending || saveDefaults.isPending}
+          onSave={(defaults) => saveDefaults.mutate({ projectId: project.id, ...defaults })}
         />
       )}
-    </SettingsSection>
+    </>
   );
 }
 
@@ -210,13 +220,11 @@ function FriendSettingsRows({
   title,
   settings,
   set,
-  setDefaults,
   saving,
 }: {
   title: string;
   settings: FriendSettingsResponse;
   set: (patch: FriendSettingsBody) => void;
-  setDefaults: (body: FriendProjectDefaultsBody) => void;
   saving: boolean;
 }) {
   const suggestions = settings.suggestions;
@@ -278,18 +286,6 @@ function FriendSettingsRows({
           onChange={(next) => set({ projectId: next })}
         />
       </SettingsRow>
-
-      {project?.canEditDefaults && (
-        <SettingsRow id="friends.social.projekt_vorgaben">
-          <ProjectDefaultsForm
-            key={JSON.stringify(project.defaults)}
-            projectName={project.name}
-            defaults={project.defaults}
-            disabled={saving}
-            onSave={(defaults) => setDefaults({ projectId: project.id, ...defaults })}
-          />
-        </SettingsRow>
-      )}
 
       <RowWithHint
         id="friends.social.postet_fuer"
@@ -410,44 +406,56 @@ function ProjectDefaultsForm({
     draft.landesverband !== defaults.landesverband;
   return (
     <form
-      className="flex flex-col items-end gap-1.5"
       aria-label={`Vorgaben für alle in ${projectName}`}
       onSubmit={(e) => {
         e.preventDefault();
         onSave(draft);
       }}
     >
-      <Input
-        aria-label={`Wofür in ${projectName} gepostet wird`}
-        className="h-8 w-64 max-w-full text-sm"
-        value={draft.postsFor ?? ''}
-        maxLength={120}
-        placeholder="Wofür wird gepostet?"
-        disabled={disabled}
-        onChange={(e) => setDraft({ ...draft, postsFor: e.target.value })}
-      />
-      <Input
-        aria-label={`Account von ${projectName}`}
-        className="h-8 w-64 max-w-full text-sm"
-        value={draft.account ?? ''}
-        maxLength={60}
-        placeholder="Account des Projekts"
-        disabled={disabled}
-        onChange={(e) => setDraft({ ...draft, account: e.target.value })}
-      />
-      <FriendSelect
-        label={`Landesverband von ${projectName}`}
-        value={draft.landesverband}
-        noneLabel="Kein Landesverband vorgegeben"
-        options={LANDESVERBAND_OPTIONS}
-        disabled={disabled}
-        onChange={(next) =>
-          setDraft({ ...draft, landesverband: next as FriendLandesverband | null })
-        }
-      />
-      <Button type="submit" size="sm" variant="secondary" disabled={disabled || !changed}>
-        Für alle speichern
-      </Button>
+      <SettingsSection
+        title={`Vorgaben für das Projekt „${projectName}“`}
+        description="Gilt für alle im Projekt, solange sie nichts Eigenes eintragen."
+      >
+        <SettingsRowLayout title="Wofür wird gepostet?">
+          <Input
+            aria-label={`Wofür in ${projectName} gepostet wird`}
+            className="h-8 w-64 max-w-full text-sm"
+            value={draft.postsFor ?? ''}
+            maxLength={120}
+            placeholder="z. B. Ratsfraktion Hennef"
+            disabled={disabled}
+            onChange={(e) => setDraft({ ...draft, postsFor: e.target.value })}
+          />
+        </SettingsRowLayout>
+        <SettingsRowLayout title="Account des Projekts">
+          <Input
+            aria-label={`Account von ${projectName}`}
+            className="h-8 w-64 max-w-full text-sm"
+            value={draft.account ?? ''}
+            maxLength={60}
+            placeholder="@gruene_hennef"
+            disabled={disabled}
+            onChange={(e) => setDraft({ ...draft, account: e.target.value })}
+          />
+        </SettingsRowLayout>
+        <SettingsRowLayout title="Landesverband">
+          <FriendSelect
+            label={`Landesverband von ${projectName}`}
+            value={draft.landesverband}
+            noneLabel="Kein Landesverband vorgegeben"
+            options={LANDESVERBAND_OPTIONS}
+            disabled={disabled}
+            onChange={(next) =>
+              setDraft({ ...draft, landesverband: next as FriendLandesverband | null })
+            }
+          />
+        </SettingsRowLayout>
+        <SettingsRow id="friends.social.projekt_vorgaben">
+          <Button type="submit" size="sm" variant="secondary" disabled={disabled || !changed}>
+            Für alle speichern
+          </Button>
+        </SettingsRow>
+      </SettingsSection>
     </form>
   );
 }

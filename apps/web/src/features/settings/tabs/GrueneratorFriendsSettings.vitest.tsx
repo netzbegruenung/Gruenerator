@@ -257,4 +257,57 @@ describe('GrueneratorFriendsSettings', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Facebook' }));
     await waitFor(() => expect(sent).toEqual([{ platforms: ['instagram', 'facebook'] }]));
   });
+
+  it('shows project defaults as a section of their own for project admins', async () => {
+    server.use(http.get(SETTINGS, () => HttpResponse.json(linked(true))));
+    renderWithProviders(<GrueneratorFriendsSettings />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Vorgaben für das Projekt „Ratsfraktion Hennef“' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('form', { name: 'Vorgaben für alle in Ratsfraktion Hennef' })
+    ).toBeInTheDocument();
+  });
+
+  it('shows no defaults section without a linked project', async () => {
+    server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
+    renderWithProviders(<GrueneratorFriendsSettings />);
+
+    await screen.findByRole('heading', { name: 'Social Media' });
+    expect(
+      screen.queryByRole('heading', { name: /Vorgaben für das Projekt/ })
+    ).not.toBeInTheDocument();
+  });
+
+  it('"Für alle speichern" saves both fields at once', async () => {
+    let sent: unknown = null;
+    server.use(
+      http.get(SETTINGS, () => HttpResponse.json(linked(true))),
+      http.put(DEFAULTS, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(linked(true));
+      })
+    );
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+
+    const postsFor = await screen.findByRole('textbox', {
+      name: 'Wofür in Ratsfraktion Hennef gepostet wird',
+    });
+    const account = screen.getByRole('textbox', { name: 'Account von Ratsfraktion Hennef' });
+    await user.clear(postsFor);
+    await user.type(postsFor, 'Fraktion');
+    await user.clear(account);
+    await user.type(account, '@fraktion');
+    await user.click(screen.getByRole('button', { name: 'Für alle speichern' }));
+
+    await waitFor(() =>
+      expect(sent).toEqual({
+        projectId: HENNEF,
+        postsFor: 'Fraktion',
+        account: '@fraktion',
+        landesverband: 'NRW',
+      })
+    );
+  });
 });
