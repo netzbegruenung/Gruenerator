@@ -67,8 +67,27 @@ function dayColumn(index: number, typ: string): (typeof DAY_COLUMNS)[number] {
   return index === 1 ? 'E' : 'F';
 }
 
-/** The input cells to set, address → value. Exported for the tests. */
-export function reisekostenCells(state: ReisekostenState, now: Date): Map<string, CellValue> {
+/** Real departure/return when the claim covers only the official part of a trip. */
+export type TatsaechlicheReise = { reisebeginn: string; rueckkehr: string } | null;
+
+const KURZ = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'] as const;
+/** `2026-12-04` → `Fr 04.12.` */
+function tagLabel(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const tag = KURZ[new Date(Date.UTC(y ?? 0, (m ?? 1) - 1, d ?? 1)).getUTCDay()];
+  return `${tag} ${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}.`;
+}
+
+/**
+ * The input cells to set, address → value. Exported for the tests. With
+ * `tatsaechlich`, the header shows the real door-to-door times and the day
+ * columns name their dates, so the form shows which days are claimed.
+ */
+export function reisekostenCells(
+  state: ReisekostenState,
+  now: Date,
+  tatsaechlich: TatsaechlicheReise = null
+): Map<string, CellValue> {
   const cells = new Map<string, CellValue>();
   const set = (addr: string, value: CellValue | null | undefined) => {
     if (value === null || value === undefined || value === '' || value === 0) return;
@@ -93,8 +112,8 @@ export function reisekostenCells(state: ReisekostenState, now: Date): Map<string
 
   set('C14', state.reise.anlass);
   set('I14', state.reise.ziel);
-  const beginn = splitDateTime(state.reise.reisebeginn);
-  const rueckkehr = splitDateTime(state.reise.rueckkehr);
+  const beginn = splitDateTime((tatsaechlich ?? state.reise).reisebeginn);
+  const rueckkehr = splitDateTime((tatsaechlich ?? state.reise).rueckkehr);
   set('C15', beginn.datum);
   set('E15', beginn.zeit);
   set('I15', rueckkehr.datum);
@@ -119,7 +138,22 @@ export function reisekostenCells(state: ReisekostenState, now: Date): Map<string
   set('L32', f.sonstiges?.betrag);
 
   const { tage } = computeReisekosten(state).verpflegung;
-  if (tage.length > DAY_COLUMNS.length) {
+  if (tatsaechlich) {
+    // Name each column's dates: the claimed days differ from the header's trip.
+    const spalten = new Map<string, string[]>();
+    tage.forEach((tag, i) => {
+      const col = dayColumn(i, tag.typ);
+      spalten.set(col, [...(spalten.get(col) ?? []), tag.datum]);
+    });
+    for (const [col, daten] of spalten) {
+      const erste = daten[0] ?? '';
+      const letzte = daten.at(-1) ?? erste;
+      set(
+        `${col}35`,
+        erste === letzte ? tagLabel(erste) : `${tagLabel(erste)}–${tagLabel(letzte)}`
+      );
+    }
+  } else if (tage.length > DAY_COLUMNS.length) {
     // The third column holds days 3 … n-1, the fourth the Abreise: say so in the header.
     set('F35', `3.–${tage.length - 1}. Tag`);
     set('G35', `${tage.length}. Tag`);
@@ -179,12 +213,15 @@ function readText(zip: AdmZip, name: string): string {
 export function buildReisekostenXlsx(
   state: ReisekostenState,
   template: Buffer,
-  now: Date = new Date()
+  now: Date = new Date(),
+  tatsaechlich: TatsaechlicheReise = null
 ): Buffer {
   const zip = new AdmZip(template);
 
   let sheet = readText(zip, SHEET);
-  for (const [addr, value] of reisekostenCells(state, now)) sheet = writeCell(sheet, addr, value);
+  for (const [addr, value] of reisekostenCells(state, now, tatsaechlich)) {
+    sheet = writeCell(sheet, addr, value);
+  }
   zip.updateFile(SHEET, Buffer.from(sheet, 'utf8'));
 
   const workbook = readText(zip, WORKBOOK).replace(/<calcPr\b/, '<calcPr fullCalcOnLoad="1"');

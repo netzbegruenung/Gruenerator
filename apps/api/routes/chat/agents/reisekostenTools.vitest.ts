@@ -264,6 +264,68 @@ describe('meals', () => {
   });
 });
 
+describe('privately extended trip', () => {
+  const said = (...texts: string[]) => {
+    const c = makeCtx();
+    (c.state as unknown as { messages: unknown[] }).messages = texts.map((content) => ({
+      role: 'user',
+      content,
+    }));
+    return c;
+  };
+  const bdk = {
+    veranstaltung: 'bdk-52',
+    reise: {
+      reisebeginn: 'Mittwoch 07:30',
+      rueckkehr: 'Sonntag 19:45',
+      offiziellAb: 'Freitag',
+    },
+    bahn: { betrag: 119.8, belegVorhanden: true },
+    uebernachtung: { modus: 'beleg', betrag: 412, naechte: 4, fruehstueckInklusive: true },
+    verpflegungAbzuege: [
+      { datum: 'Samstag', mittagessen: true },
+      { datum: 'Sonntag', mittagessen: true },
+    ],
+    pdfErstellen: false,
+  };
+
+  it('claims meals and hotel from the official day and keeps the real departure', async () => {
+    const { ctx } = said(
+      'mittwoch angereist um 7:30, auf eigene kosten, offiziell ab freitag',
+      'zurück sonntag 19:45'
+    );
+    const out = await run(makeReisekostenTool(ctx), bdk);
+    expect(out.reise).toEqual({
+      beginn: 'Mittwoch, 02.12.2026, 07:30 Uhr',
+      rueckkehr: 'Sonntag, 06.12.2026, 19:45 Uhr',
+      abgerechnet: 'Freitag, 04.12.2026 – Sonntag, 06.12.2026',
+    });
+    const a = out.aufstellung as {
+      verpflegung: { tage: Array<{ datum: string; typ: string; summe: number }>; summe: number };
+      uebernachtung: number;
+      gesamt: number;
+    };
+    // Fr Anreise 14 − Frühstück 5,60 | Sa 28 − 16,80 | So Abreise 14 − 14
+    expect(a.verpflegung.tage.map((t) => [t.datum, t.typ, t.summe])).toEqual([
+      ['2026-12-04', 'anreise', 8.4],
+      ['2026-12-05', 'zwischen', 11.2],
+      ['2026-12-06', 'abreise', 0],
+    ]);
+    expect(a.uebernachtung).toBe(206);
+    expect(a.gesamt).toBe(345.4);
+    expect((out.hinweise as string[]).join(' ')).toMatch(/Hotel anteilig: 2 von 4 Nächten/);
+  });
+
+  it('ignores an official start the person never named', async () => {
+    const { ctx } = said('mittwoch angereist um 7:30', 'zurück sonntag 19:45');
+    const out = await run(makeReisekostenTool(ctx), bdk);
+    expect(out.reise).not.toHaveProperty('abgerechnet');
+    expect(out.fehler).toContain(
+      'Offiziell ab Freitag, 04.12.2026 hat die Person nicht genannt und wurde nicht übernommen – nachfragen, ob sie privat früher an- bzw. später abgereist ist.'
+    );
+  });
+});
+
 describe('event plausibility', () => {
   it('rejects a trip that starts after the event begins or returns before it ends', async () => {
     const { ctx } = makeCtx();

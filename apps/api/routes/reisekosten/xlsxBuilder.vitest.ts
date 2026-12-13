@@ -76,6 +76,21 @@ describe('reisekostenCells', () => {
     expect(cells.has('F35')).toBe(false); // short trip keeps the form's labels
   });
 
+  it('keeps the real trip in the header and dates the claimed day columns', () => {
+    const s = bdkState();
+    const cells = reisekostenCells(
+      { ...s, reise: { ...s.reise, reisebeginn: '2026-12-04T00:00' } },
+      NOW,
+      { reisebeginn: '2026-12-02T07:30', rueckkehr: '2026-12-06T21:15' }
+    );
+    expect(cells.get('C15')).toBe(46358); // Wednesday, the real departure
+    expect(cells.get('E15')).toBeCloseTo(7.5 / 24);
+    expect(cells.get('D39')).toBe(14); // Friday is the claimed Anreisetag
+    expect(cells.get('D35')).toBe('Fr 04.12.');
+    expect(cells.get('E35')).toBe('Sa 05.12.');
+    expect(cells.get('F35')).toBe('So 06.12.'); // three days: the Abreise sits in column 3
+  });
+
   it('splits Kfz km at the 500 km cap only with a Vorstandsbeschluss', () => {
     const s = bdkState();
     const kfz = (vorstandsbeschluss: boolean) =>

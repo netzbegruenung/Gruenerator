@@ -244,6 +244,19 @@ export const reisekostenToolInputSchema = z.object({
       ziel: z.string().describe('Genaue Anschrift'),
       reisebeginn: z.string().describe(ZEIT_REGEL('Verlassen der Wohnung')),
       rueckkehr: z.string().describe(ZEIT_REGEL('Erreichen der Wohnung')),
+      offiziellAb: z
+        .string()
+        .describe(
+          'Nur wenn die Person sagt, sie sei privat bzw. auf eigene Kosten früher angereist: ' +
+            'der erste offizielle Tag (Wochentag oder YYYY-MM-DD). Reisebeginn bleibt die ' +
+            'echte Abfahrt; Verpflegung und Hotel zählen erst ab diesem Tag.'
+        ),
+      offiziellBis: z
+        .string()
+        .describe(
+          'Nur wenn die Person privat länger geblieben ist: der letzte offizielle Tag ' +
+            '(Wochentag oder YYYY-MM-DD). Rückkehr bleibt die echte Heimkehr.'
+        ),
     })
     .partial()
     .optional(),
@@ -411,8 +424,14 @@ export function toReisekostenState(input: ReisekostenToolInput): ReisekostenStat
     ...definedOnly(input.stammdaten),
   };
   splitHausnummer(stammdaten);
+  // The official period is not part of the claim's trip: see abrechnungszeitraum.
+  const { offiziellAb: _ab, offiziellBis: _bis, ...reiseAngaben } = input.reise ?? {};
   const reise = datesFromWeekdays(
-    { ...base.reise, ...definedOnly(fromEvent), ...definedOnly(input.reise) },
+    {
+      ...base.reise,
+      ...definedOnly(fromEvent),
+      ...definedOnly(reiseAngaben),
+    },
     event
   );
   const tage = reisetage(reise);
@@ -608,6 +627,128 @@ function offeneFragen(state: ReisekostenState): string[] {
   return fragen;
 }
 
+export interface Abrechnung {
+  /** What is claimed: the official days, the hotel share of the official nights. */
+  state: ReisekostenState;
+  /** The real departure and return for the form's header, when they differ from `state`. */
+  tatsaechlich: { reisebeginn: string; rueckkehr: string } | null;
+  findings: Finding[];
+}
+
+const nachtAbstand = (von: string, bis: string) =>
+  Math.round((Date.parse(`${bis}T00:00:00Z`) - Date.parse(`${von}T00:00:00Z`)) / 86_400_000);
+
+/**
+ * A privately extended trip („am Mittwoch angereist, auf eigene Kosten, offiziell
+ * ab Freitag"). The LV form has one Reisebeginn and no field for this, but its
+ * Verpflegung columns and hotel amount are free inputs: the header keeps the
+ * real door-to-door times (they match the ticket), the day columns and the hotel
+ * cover only the official part. Only days the person named count — a model that
+ * guesses „offiziell ab Freitag" from the event would cut a claim nobody cut.
+ */
+export function abrechnungszeitraum(
+  state: ReisekostenState,
+  reise: ReisekostenToolInput['reise'],
+  text: string | null
+): Abrechnung {
+  const findings: Finding[] = [];
+  const beginn = /^\d{4}-\d{2}-\d{2}/.exec(state.reise.reisebeginn)?.[0];
+  const rueckkehr = /^\d{4}-\d{2}-\d{2}/.exec(state.reise.rueckkehr)?.[0];
+  const auflösen = (wert: string | undefined, was: string, richtung: -1 | 1) => {
+    if (!wert?.trim()) return null;
+    const bezug = richtung === 1 ? beginn : rueckkehr;
+    const datum = (bezug ? wochentagAuflösen(wert, bezug, richtung) : wert).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) {
+      findings.push({
+        level: 'error',
+        field: 'reise',
+        message: `${was}: Datum fehlt („${wert}").`,
+      });
+      return null;
+    }
+    if (text !== null && !tagGenannt(datum, text)) {
+      findings.push({
+        level: 'error',
+        field: 'reise',
+        message:
+          `${was} ${datumMitWochentag(datum).split(' (')[0]} hat die Person nicht genannt ` +
+          'und wurde nicht übernommen – nachfragen, ob sie privat früher an- bzw. später abgereist ist.',
+      });
+      return null;
+    }
+    return datum;
+  };
+  const ab = auflösen(reise?.offiziellAb, 'Offiziell ab', 1);
+  const bis = auflösen(reise?.offiziellBis, 'Offiziell bis', -1);
+  if ((!ab || ab === beginn) && (!bis || bis === rueckkehr)) {
+    return { state, tatsaechlich: null, findings };
+  }
+  if (!beginn || !rueckkehr) return { state, tatsaechlich: null, findings };
+  const von = ab ?? beginn;
+  const nach = bis ?? rueckkehr;
+  if (von < beginn || nach > rueckkehr || von > nach) {
+    findings.push({
+      level: 'error',
+      field: 'reise',
+      message:
+        `Offizieller Zeitraum ${datumMitWochentag(von).split(' (')[0]} – ` +
+        `${datumMitWochentag(nach).split(' (')[0]} liegt nicht innerhalb der Reise – Tage prüfen.`,
+    });
+    return { state, tatsaechlich: null, findings };
+  }
+
+  const offizielleNaechte = nachtAbstand(von, nach);
+  let uebernachtung = state.uebernachtung;
+  const u = state.uebernachtung;
+  if (u && u.modus !== 'lv_bezahlt') {
+    const naechte = u.naechte ?? nachtAbstand(beginn, rueckkehr);
+    if (naechte > offizielleNaechte) {
+      if (u.modus === 'pauschal') {
+        uebernachtung = { ...u, naechte: offizielleNaechte };
+      } else if (u.betrag !== null) {
+        const anteil = Math.round(((u.betrag * offizielleNaechte) / naechte) * 100) / 100;
+        uebernachtung = { ...u, betrag: anteil };
+        findings.push({
+          level: 'info',
+          field: 'uebernachtung',
+          message:
+            `Hotel anteilig: ${offizielleNaechte} von ${naechte} Nächten (${EUR(anteil)}), gleicher ` +
+            'Preis je Nacht angenommen. Weist die Rechnung die Nächte einzeln aus, Betrag der ' +
+            'offiziellen Nächte nennen.',
+        });
+      }
+    }
+  }
+  const fahrt = Object.values(state.fahrt).some((f) => f !== null);
+  findings.push({
+    level: 'info',
+    field: 'reise',
+    message:
+      `Abgerechnet wird ${datumMitWochentag(von).split(' (')[0]} bis ` +
+      `${datumMitWochentag(nach).split(' (')[0]}; im Formular stehen die echten Abfahrts- und ` +
+      'Rückkehrzeiten, die Verpflegungsspalten nur die offiziellen Tage.' +
+      (fahrt
+        ? ' Fahrtkosten: erstattet wird höchstens, was die Fahrt zum offiziellen Termin gekostet hätte.'
+        : ''),
+  });
+
+  const zeit = (datum: string, echt: string, ersatz: string) =>
+    echt.startsWith(datum) ? echt : `${datum}T${ersatz}`;
+  return {
+    state: {
+      ...state,
+      reise: {
+        ...state.reise,
+        reisebeginn: zeit(von, state.reise.reisebeginn, '00:00'),
+        rueckkehr: zeit(nach, state.reise.rueckkehr, '23:59'),
+      },
+      uebernachtung,
+    },
+    tatsaechlich: { reisebeginn: state.reise.reisebeginn, rueckkehr: state.reise.rueckkehr },
+    findings,
+  };
+}
+
 export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
   return tool({
     description:
@@ -621,9 +762,14 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
     execute: async (input) => {
       const state = toReisekostenState(input);
       await fillFromAccount(state, ctx.state.agentConfig?.userId ?? null);
-      const verworfen = nurGenanntes(state, personText(ctx.state));
-      const findings = chatFindings(state, new Date(), input.veranstaltung, verworfen);
-      const c = computeReisekosten(state);
+      const text = personText(ctx.state);
+      const verworfen = nurGenanntes(state, text);
+      const zeitraum = abrechnungszeitraum(state, input.reise, text);
+      const findings = [
+        ...chatFindings(state, new Date(), input.veranstaltung, verworfen),
+        ...zeitraum.findings,
+      ];
+      const c = computeReisekosten(zeitraum.state);
       const fehler = findings.filter((f) => f.level === 'error').map((f) => f.message);
       const hinweise = findings.filter((f) => f.level !== 'error').map((f) => f.message);
 
@@ -631,6 +777,11 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
       const reise = {
         beginn: datumMitWochentag(state.reise.reisebeginn),
         rueckkehr: datumMitWochentag(state.reise.rueckkehr),
+        ...(zeitraum.tatsaechlich && {
+          abgerechnet:
+            `${datumMitWochentag(zeitraum.state.reise.reisebeginn.slice(0, 10)).split(' (')[0]} – ` +
+            datumMitWochentag(zeitraum.state.reise.rueckkehr.slice(0, 10)).split(' (')[0],
+        }),
       };
       const aufstellung = {
         fahrtkosten: c.fahrtkosten,
@@ -671,7 +822,7 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
 
       let bytes: Buffer;
       try {
-        bytes = await buildReisekostenPdf(state);
+        bytes = await buildReisekostenPdf(zeitraum.state, zeitraum.tatsaechlich);
       } catch (err) {
         log.error(`[ReisekostenTool] PDF failed: ${err instanceof Error ? err.message : err}`);
         return { error: 'Das PDF konnte nicht erstellt werden.' };
@@ -683,7 +834,12 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
       const template = await getFormularXlsx(state.rateKey);
       if (template) {
         try {
-          const xlsx = buildReisekostenXlsx(state, template);
+          const xlsx = buildReisekostenXlsx(
+            zeitraum.state,
+            template,
+            new Date(),
+            zeitraum.tatsaechlich
+          );
           files.unshift({ name: `${baseName}.xlsx`, b64: xlsx.toString('base64') });
         } catch (err) {
           log.error(`[ReisekostenTool] Excel failed: ${err instanceof Error ? err.message : err}`);
