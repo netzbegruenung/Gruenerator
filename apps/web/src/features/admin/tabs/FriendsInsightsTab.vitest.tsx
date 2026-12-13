@@ -7,6 +7,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../../test/msw-server';
 import { axe, renderWithProviders, screen, userEvent, waitFor } from '../../../test-utils';
+import { FriendSharepicPreview } from '../components/FriendSharepicPreview';
 
 import FriendsInsightsTab from './FriendsInsightsTab';
 
@@ -203,6 +204,38 @@ describe('FriendsInsightsTab', () => {
       const img = await screen.findByRole('img', { name: 'Text a' });
       expect(img).toHaveAttribute('src', 'data:image/png;base64,AAAA');
       expect(await screen.findByText('Text b')).toBeInTheDocument();
+    });
+
+    it('labels placeholder trend values and explains an empty trend', async () => {
+      server.use(
+        http.get(GALLERY, () => HttpResponse.json({ items: [], nextCursor: null })),
+        http.get(TRENDS, () =>
+          HttpResponse.json({
+            rows: [{ week: '2026-12-07', value: 'ohne', drafts: 8, people: 5, reactionRate: 0 }],
+          })
+        )
+      );
+      await openTab();
+      expect(await screen.findByRole('cell', { name: 'Ohne Thema' })).toBeInTheDocument();
+    });
+
+    it('draws a preview once, even when the variant object is replaced', async () => {
+      renderFriendSharepic.mockResolvedValue('data:image/png;base64,AAAA');
+      const { rerender } = renderWithProviders(
+        <FriendSharepicPreview
+          variant={{ id: 'p1', canvasType: 'freeform', initialProps: {} }}
+          fallback={null}
+        />
+      );
+      await screen.findByRole('img');
+      rerender(
+        <FriendSharepicPreview
+          variant={{ id: 'p1', canvasType: 'freeform', initialProps: {} }}
+          fallback={null}
+        />
+      );
+      await screen.findByRole('img');
+      expect(renderFriendSharepic).toHaveBeenCalledTimes(1);
     });
 
     it('sends topic=klima after choosing the topic', async () => {

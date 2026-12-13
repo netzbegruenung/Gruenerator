@@ -9,12 +9,18 @@ export function FriendSharepicPreview({
   variant,
   fallback,
 }: {
+  /** `variant.id` ist unveränderlich; ein neues, gleiches Objekt zeichnet nicht neu. */
   variant: SharepicVariant;
   fallback: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const [src, setSrc] = useState<string | null>(null);
+  const variantRef = useRef(variant);
+  useEffect(() => {
+    variantRef.current = variant;
+  });
+  const variantId = variant.id;
 
   useEffect(() => {
     const node = ref.current;
@@ -36,7 +42,7 @@ export function FriendSharepicPreview({
     if (!near) return;
     let cancelled = false;
     import('./friendSharepicRender')
-      .then((m) => m.renderFriendSharepic(variant))
+      .then((m) => m.renderFriendSharepic(variantRef.current, () => cancelled))
       .then((url) => {
         if (!cancelled) setSrc(url);
       })
@@ -46,7 +52,7 @@ export function FriendSharepicPreview({
     return () => {
       cancelled = true;
     };
-  }, [near, variant]);
+  }, [near, variantId]);
 
   return (
     <div ref={ref}>

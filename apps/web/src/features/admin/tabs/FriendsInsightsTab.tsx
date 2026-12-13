@@ -219,6 +219,13 @@ const DIMENSION_LABELS: Record<FriendSharepicTrendDimension, string> = {
 
 const DAY_FORMAT = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' });
 
+/** Anzeigename eines Trendwerts; `ohne`/`standard` sind die Platzhalter der API für „nicht gesetzt". */
+function trendLabel(dimension: FriendSharepicTrendDimension, value: string): string {
+  if (dimension === 'topic') return value === 'ohne' ? 'Ohne Thema' : topicName(value);
+  if (dimension === 'format' && value === 'standard') return 'Standard';
+  return value;
+}
+
 function topicName(topic: string): string {
   return topic in TOPIC_CONFIG ? TOPIC_CONFIG[topic as keyof typeof TOPIC_CONFIG].name : topic;
 }
@@ -347,7 +354,9 @@ function SharepicTrends({ query }: { query: FriendInsightsQuery }) {
       ) : isError || !data ? (
         <AdminEmptyState>Die Trends konnten nicht geladen werden.</AdminEmptyState>
       ) : data.rows.length === 0 ? (
-        <AdminEmptyState>Noch zu wenig Daten — Zeilen erscheinen ab 5 Personen.</AdminEmptyState>
+        <AdminEmptyState>
+          Noch zu wenig Daten — Zeilen erscheinen ab 5 Personen je Woche.
+        </AdminEmptyState>
       ) : (
         <Table>
           <TableHeader>
@@ -362,9 +371,7 @@ function SharepicTrends({ query }: { query: FriendInsightsQuery }) {
             {data.rows.map((r) => (
               <TableRow key={`${r.week}|${r.value}`}>
                 <TableCell>{DAY_FORMAT.format(new Date(r.week))}</TableCell>
-                <TableCell className="font-medium">
-                  {dimension === 'topic' ? topicName(r.value) : r.value}
-                </TableCell>
+                <TableCell className="font-medium">{trendLabel(dimension, r.value)}</TableCell>
                 <TableCell className="text-right tabular-nums">{r.drafts}</TableCell>
                 <TableCell className="text-right tabular-nums">
                   {Math.round(r.reactionRate * 100)} %
