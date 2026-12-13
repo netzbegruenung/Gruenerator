@@ -30,6 +30,9 @@ describe('variantPreview', () => {
     expect(p.deeper).toBe(css_['deeper']);
     expect(p.vivid).toBe(css_['vivid']);
     expect(css_['scrim']).toContain(p.scrim);
+    expect(p.heading).toBe(css_['heading']);
+    expect(p.highlight).toBe(css_['highlight']);
+    expect(p.vividInk).toBe(css_['vivid-ink']);
     // The Austrian tint is a color-mix in the CSS; the mirror holds its computed value.
     if (locale === 'de-DE') expect(p.tint).toBe(css_['tint']);
     else expect(css_['tint']).toBe('color-mix(in srgb, #56af31 15%, #ffffff)');
@@ -69,5 +72,17 @@ describe('variantPreview', () => {
     const full = [{ id: 'h', type: 'hero', layout: 'vollbild' }] as SiteBlock[];
     expect(colours(full, true, 'hell', 'de-DE')[1]).toBe('#00261a');
     expect(colours(full, false, 'hell', 'de-DE')[1]).toBe('#005538');
+  });
+
+  it('carries the heading and button colours of each ground', () => {
+    const hero = [{ id: 'h', type: 'hero' }] as SiteBlock[];
+    const ink = (variant: 'dunkel' | 'hell' | 'leuchtend', locale: 'de-DE' | 'de-AT') => {
+      const band = variantPreview(hero, false, variant, locale)[1];
+      return [band?.heading, band?.action, band?.actionInk];
+    };
+    expect(ink('dunkel', 'de-DE')).toEqual(['#ffffff', '#beff60', '#005538']);
+    expect(ink('hell', 'de-DE')).toEqual(['#005538', '#005538', '#ffffff']);
+    expect(ink('leuchtend', 'de-DE')).toEqual(['#00261a', '#005538', '#ffffff']);
+    expect(ink('dunkel', 'de-AT')).toEqual(['#ffffff', '#fcec00', '#257639']);
   });
 });

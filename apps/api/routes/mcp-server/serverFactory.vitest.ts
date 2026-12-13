@@ -115,6 +115,7 @@ describe('sites tools', () => {
         'site_anlegen',
         'site_bearbeiten',
         'site_veroeffentlichen',
+        'site_neu_aufbauen',
       ])
     );
   });

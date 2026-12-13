@@ -34,6 +34,15 @@ Du kannst unter anderem:
 - bei Bildern den **Bildausschnitt** über einen Fokuspunkt festlegen,
 - die **Angaben für das Impressum** eintragen.
 
+### Bausteine einfügen und anordnen
+
+Eine Seite besteht aus **Bausteinen**, die untereinander stehen: Text, Themen, Aktionen, Zitat, Kontakt und andere.
+
+- **Einfügen an jeder Stelle:** Fährst du in der Vorschau über einen Abschnitt, erscheint an seiner Unterkante ein grünes **„+“**. Ein Klick öffnet die Bausteine, und der neue Baustein kommt genau dorthin. Dasselbe geht per Tastatur über **„Baustein darunter einfügen“** in der Werkzeugleiste des ausgewählten Abschnitts.
+- **Reihenfolge ändern:** Im Reiter **Seite** ziehst du einen Baustein am Griff links an seine neue Stelle. Mit der Tastatur geht das ebenfalls: Griff fokussieren, Leertaste, Pfeiltasten, Leertaste. Die Pfeile in der Werkzeugleiste funktionieren weiterhin. Das Profil bleibt immer oben.
+- **Text mit Bild:** Über **Bild** in der Werkzeugleiste bekommt ein Textabschnitt ein Bild. Unter **Bearbeiten** wählst du, ob es links oder rechts neben dem Text steht. Auf dem Handy steht das Bild immer unter dem Text.
+- **Spalten:** Themen, Kernpunkte und Aktionen stehen auf großen Bildschirmen in drei Spalten. Unter **Bearbeiten** lässt sich das auf zwei Spalten umstellen.
+
 ### Unterseiten
 
 Eine neue Website ist eine **einzige Seite** (One-Pager), die **Startseite**. Wer mehr Platz braucht, legt unter **Seite → Unterseite hinzufügen** bis zu sieben **Unterseiten** an, etwa „Über mich“ unter `grsites.de/<name>/ueber-mich`. Zur Wahl stehen vier Vorlagen: eine leere Seite mit einem Textabschnitt, „Über mich“, „Themen“ und „Mitmachen“.

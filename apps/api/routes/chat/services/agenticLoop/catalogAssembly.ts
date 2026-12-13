@@ -606,6 +606,11 @@ export async function assembleToolCatalog(
       // verweist für Änderungen auf `boards_tasks` — „Setz die Plakate auf
       // erledigt" trifft den Hinweis von „meine Inhalte" nicht.
       ...(state.projectTaskBoard?.board ? ['boards_tasks'] : []),
+      // In der KI-Seitenleiste des Sites-Editors ist jeder Turn eine Website-Bitte:
+      // die Website-Werkzeuge warten dort nicht hinter dem Lader.
+      ...(state.siteScope
+        ? ['sites_lesen', 'site_bearbeiten', 'site_neu_aufbauen', 'site_veroeffentlichen']
+        : []),
     ],
     enforce: isToolScopeEnforced(),
   });

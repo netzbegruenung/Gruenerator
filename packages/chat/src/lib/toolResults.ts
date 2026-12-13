@@ -346,6 +346,12 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     iconKey: 'book',
     accent: 'personal',
   },
+  site_neu_aufbauen: {
+    label: 'Website neu aufbauen',
+    activeLabel: 'Baue die Startseite neu …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
   site_veroeffentlichen: {
     label: 'Website veröffentlichen',
     activeLabel: 'Veröffentliche die Website …',

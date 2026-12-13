@@ -1,6 +1,6 @@
 import { type CollaborationConfig } from '@gruenerator/collab';
 import { type SupportedLocale } from '@gruenerator/contracts';
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, type ComponentType, type ReactNode } from 'react';
 
 /**
  * Minimal user shape Sites consumes. Satisfied by each host's own user object
@@ -22,6 +22,25 @@ export interface SitesAuth {
   error: string | null;
 }
 
+/** What the KI-Seitenleiste is about: the open Website, and what is selected in it. */
+export interface SitesAssistantTarget {
+  siteId: string;
+  /** Viewers get no chat; publishing through it is for admins (the server checks again). */
+  role: 'admin' | 'editor';
+  /** Read on every send: the page shown and the block/card selected, by id. */
+  getSelection: () => { pageId: string | null; blockId: string | null; itemId: string | null };
+}
+
+/**
+ * The chat of the KI-Seitenleiste, handed in by the host (`packages/sites` has no chat of its
+ * own). `Provider` wraps the whole editor, so a running answer survives closing the tab;
+ * `Panel` is the thread inside the „Chat“ tab.
+ */
+export interface SitesAssistant {
+  Provider: ComponentType<SitesAssistantTarget & { children: ReactNode }>;
+  Panel: ComponentType;
+}
+
 export interface SitesContextValue {
   basePath: string;
   auth: SitesAuth;
@@ -29,6 +48,8 @@ export interface SitesContextValue {
   logout: () => void | Promise<void>;
   reportError: (error: unknown, context?: Record<string, unknown>) => void;
   collaboration: CollaborationConfig;
+  /** The KI-Seitenleiste; without it the editor has no „Chat“ tab. */
+  assistant?: SitesAssistant | null;
 }
 
 const SitesContext = createContext<SitesContextValue | null>(null);
@@ -44,11 +65,12 @@ export function SitesProvider({
   logout,
   reportError,
   collaboration,
+  assistant = null,
   children,
 }: SitesProviderProps) {
   const value = useMemo<SitesContextValue>(
-    () => ({ basePath, auth, login, logout, reportError, collaboration }),
-    [basePath, auth, login, logout, reportError, collaboration]
+    () => ({ basePath, auth, login, logout, reportError, collaboration, assistant }),
+    [basePath, auth, login, logout, reportError, collaboration, assistant]
   );
 
   return <SitesContext.Provider value={value}>{children}</SitesContext.Provider>;
@@ -60,6 +82,10 @@ function useSitesContext(): SitesContextValue {
     throw new Error('useSitesContext must be used inside <SitesProvider>');
   }
   return ctx;
+}
+
+export function useSitesAssistant(): SitesAssistant | null {
+  return useSitesContext().assistant ?? null;
 }
 
 export function useSitesBasePath(): string {

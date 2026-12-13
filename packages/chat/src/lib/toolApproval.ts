@@ -91,6 +91,17 @@ export interface DecidedApprovalPill {
 }
 
 /**
+ * Id der Ergebniskarte eines live freigegebenen Aufrufs. In der pausierten
+ * Nachricht trägt die Freigabekarte die toolCallId des Aufrufs, und assistant-ui
+ * hängt die Fortsetzung an diese Nachricht an — eine zweite Karte mit derselben
+ * Id risse sie mit „Duplicate key toolCallId-…" ab. Nach dem Reload ist es
+ * umgekehrt (Pille `__approval`, Karte mit der echten Id).
+ */
+export function approvedRunCardId(toolCallId: string): string {
+  return `${toolCallId}__run`;
+}
+
+/**
  * Entschiedene Freigaben → die eingeklappten Pillen („Tabelle auswerten ·
  * Erlaubt"), die live über der Karte des Aufrufs standen, je toolCallId des
  * Aufrufs. Eigene Id, weil der ausgeführte Aufruf dieselbe toolCallId als Karte
@@ -151,6 +162,11 @@ const INTERNAL_APPROVAL_DISPLAY: Record<string, { title: string; description: st
     title: 'nuudel-Umfrage löschen',
     description:
       'Löscht deine Umfrage auf nuudel.digitalcourage.de endgültig, samt aller Antworten. Der Teilnahme-Link funktioniert danach nicht mehr.',
+  },
+  site_neu_aufbauen: {
+    title: 'Startseite neu aufbauen',
+    description:
+      'Ersetzt Titel, Spruch und alle Blöcke der Startseite durch einen neuen Entwurf aus deiner Beschreibung. Unterseiten und Impressum bleiben. Danach kannst du es unter der Antwort zurücknehmen.',
   },
   site_veroeffentlichen: {
     title: 'Website veröffentlichen',

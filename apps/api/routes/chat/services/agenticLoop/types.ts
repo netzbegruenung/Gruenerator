@@ -302,6 +302,8 @@ export const TOOL_TIMEOUT_OVERRIDES_MS: Record<string, number> = {
   site_anlegen: 150_000,
   // Bildauflösung (Stockbild-Auswahl je `stock:`), Operationen, Gliederung danach.
   site_bearbeiten: 60_000,
+  // Die ganze Generierung wie site_anlegen, dann eine Operationsliste.
+  site_neu_aufbauen: 150_000,
   site_veroeffentlichen: 20_000,
 };
 

@@ -53,7 +53,12 @@ import type {
   ChatModelRunResult,
   CompleteAttachment,
 } from '@assistant-ui/react';
-import type { CurrentBoard, CurrentCanvas, NotebookSourceRef } from '@gruenerator/contracts';
+import type {
+  CurrentBoard,
+  CurrentCanvas,
+  CurrentSite,
+  NotebookSourceRef,
+} from '@gruenerator/contracts';
 
 export type {
   GrueneratorMessageMetadata,
@@ -387,7 +392,12 @@ export function createGrueneratorModelAdapter(
             callbacks,
             resumeOutcome,
             config.agentId ? { agentId: config.agentId } : undefined,
-            { knownToolCallIds }
+            {
+              knownToolCallIds,
+              approvedCallIds: new Set(
+                decided.filter((p) => p.approval?.approved === true).map((p) => p.toolCallId)
+              ),
+            }
           );
           // Ein freigegebenes Werkzeug kann im Browser weiterlaufen
           // (`tabelle_auswerten` → `run_python`): ausführen und fortsetzen wie
@@ -791,6 +801,7 @@ export function createGrueneratorModelAdapter(
       let injectedCurrentDocument: InjectedCurrentDocument | undefined;
       let injectedCurrentBoard: CurrentBoard | undefined;
       let injectedCurrentCanvas: CurrentCanvas | undefined;
+      let injectedCurrentSite: CurrentSite | undefined;
       if (config.threadId) {
         const provider = contextProviders.get(config.threadId);
         if (provider) {
@@ -811,6 +822,7 @@ export function createGrueneratorModelAdapter(
             // edit_document tool has a board to plan ops against — without it
             // the assistant only chats.
             if (ctx.currentBoard) injectedCurrentBoard = ctx.currentBoard;
+            if (ctx.currentSite) injectedCurrentSite = ctx.currentSite;
             // Live sharepic context (studio sidebar). Required for the loop's
             // edit_document tool to have a canvas to plan ops against, and the
             // only carrier of the sharepic text the model reads. `text` gets the
@@ -895,6 +907,7 @@ export function createGrueneratorModelAdapter(
         injectedCurrentDocument,
         injectedCurrentBoard,
         injectedCurrentCanvas,
+        injectedCurrentSite,
         injectedAttachmentContext,
         seededInitialAssistantMessage,
         // Every turn of a temporary thread says so: the server only reads it

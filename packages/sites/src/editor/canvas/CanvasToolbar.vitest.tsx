@@ -45,10 +45,43 @@ const cardTitles = (draft: SiteDraft) => {
 const select = (blockId: string, itemId: string | null = null) => ({ blockId, itemId, path: null });
 
 beforeEach(() => {
-  useEditorStore.setState({ selection: null, elementPanel: null, sidebarTab: null });
+  useEditorStore.setState({
+    selection: null,
+    elementPanel: null,
+    sidebarTab: null,
+    insertTarget: null,
+  });
 });
 
 describe('CanvasToolbar', () => {
+  it('picks the place below a block, also below the profile, and opens the picker', async () => {
+    const { user } = renderToolbar(select('hero'));
+    await user.click(screen.getByRole('button', { name: 'Baustein darunter einfügen' }));
+    expect(useEditorStore.getState()).toMatchObject({
+      insertTarget: { afterBlockId: 'hero' },
+      sidebarTab: 'bausteine',
+      elementPanel: null,
+    });
+    // Leaving the picker lets the place go.
+    useEditorStore.getState().openSidebarTab('seite');
+    expect(useEditorStore.getState().insertTarget).toBeNull();
+  });
+
+  it('greys out inserting on a full page', () => {
+    const many: SiteBlock[] = [
+      { id: 'hero', type: 'hero' },
+      ...Array.from({ length: 19 }, (_, i) => ({
+        id: `q${i}`,
+        type: 'quote' as const,
+        text: '',
+        author: '',
+        role: '',
+      })),
+    ];
+    renderToolbar(select('q3'), many);
+    expect(screen.getByRole('button', { name: 'Baustein darunter einfügen' })).toBeDisabled();
+  });
+
   it('offers image, details and the block tools for a plain block', () => {
     renderToolbar(select('co'));
     expect(screen.getByRole('toolbar', { name: 'Werkzeuge: Kontakt' })).toBeInTheDocument();

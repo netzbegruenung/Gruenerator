@@ -12,4 +12,6 @@ export {
   type SitesUser,
   type SitesContextValue,
   type SitesProviderProps,
+  type SitesAssistant,
+  type SitesAssistantTarget,
 } from './SitesContext';
