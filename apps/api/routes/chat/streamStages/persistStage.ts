@@ -227,7 +227,7 @@ export async function runPersistStage({
   // Eine gespeicherte Antwort im Friend-Thread zählt als Reaktion; nie
   // abgewartet, nie sichtbar. Werkzeugnamen: die ausgeführten Loop-Schritte,
   // dieselbe Quelle wie `tool_results.toolCalls`.
-  if (!persistOutcome.discarded && persistOutcome.messageId) {
+  if (!persistOutcome.discarded && persistOutcome.messageId && actualThreadId) {
     void recordFriendTurnSignals({
       threadId: actualThreadId,
       userId,

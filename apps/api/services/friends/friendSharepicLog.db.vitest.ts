@@ -114,7 +114,7 @@ describe.skipIf(!url)('friend_sharepics gegen Postgres', () => {
     topic?: string | null;
     lv?: string | null;
     createdAt?: string;
-    signal?: string;
+    signal?: string | undefined;
     spec?: SharepicSpec;
   }): Promise<void> {
     const day = opts.day ?? DAY;

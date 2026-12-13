@@ -46,8 +46,8 @@ async function suggest(
     topic?: string | null;
     locale?: string;
     landesverband?: string | null;
-    signal?: string;
-    feedback?: string;
+    signal?: string | undefined;
+    feedback?: string | undefined;
     daysAgo?: number;
   } = {}
 ): Promise<void> {

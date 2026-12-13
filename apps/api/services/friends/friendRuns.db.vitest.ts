@@ -8,6 +8,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
+import { type SharepicVariant } from '@gruenerator/contracts';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -181,6 +182,7 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
         day: DAY,
         reason: 'Anlass',
         seen: ['https://x/a', 'https://x/b'],
+        ...TRAITS,
       }
     );
     const run = await pool.query(
@@ -203,6 +205,7 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
         day: 'kein-datum',
         reason: 'Anlass',
         seen: [],
+        ...TRAITS,
       })
     ).rejects.toThrow();
     expect(await messageCount()).toBe(0);
@@ -226,7 +229,7 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
           ],
         },
       },
-    };
+    } satisfies SharepicVariant;
     await claim(USER, 'social', DAY, false);
     await expect(
       appendMessage(
@@ -236,7 +239,7 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
         null,
         'Hallo',
         [],
-        { day: 'kein-datum', reason: 'A', seen: [] },
+        { day: 'kein-datum', reason: 'A', seen: [], ...TRAITS },
         null,
         variant
       )
@@ -250,7 +253,7 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
       null,
       'Hallo',
       [],
-      { day: DAY, reason: 'A', seen: [] },
+      { day: DAY, reason: 'A', seen: [], ...TRAITS },
       null,
       variant
     );
@@ -269,6 +272,7 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
         day: DAY,
         reason: 'Anlass',
         seen: [],
+        ...TRAITS,
       })
     ).toBeNull();
     expect(await messageCount()).toBe(1);
@@ -314,3 +318,11 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
     expect((await dueCandidates(DAY, 14)).some((row) => row.user_id === USER)).toBe(true);
   });
 });
+/** Merkmale eines Vorschlags, die diese Tests nicht prüfen. */
+const TRAITS = {
+  kind: 'bund',
+  topic: null,
+  landesverband: null,
+  locale: 'de-DE',
+  sharepicVariantId: null,
+} as const;

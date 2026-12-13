@@ -1,4 +1,4 @@
-import { friendSignalBodySchema } from '@gruenerator/contracts';
+import { friendSignalBodySchema, topicCategorySchema } from '@gruenerator/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../database/services/PostgresService.js', () => ({ getPostgresInstance: vi.fn() }));
@@ -396,7 +396,7 @@ describe('proactive decision', () => {
             },
             {
               kind: 'bund',
-              topic: 'miete',
+              topic: 'wohnen',
               suggestions: 10,
               people: 6,
               reacted: 8,
@@ -414,14 +414,14 @@ describe('proactive decision', () => {
     expect(prompt).toContain('- 2026-12-05 Bund: keine Reaktion, 👎');
     expect(prompt).toContain('## Was bei anderen ankam (bundesweit, 60 Tage)');
     expect(prompt).toContain('- Jahrestag · klima: 5 Vorschläge, Reaktion 60 %, abgelehnt 20 %');
-    expect(prompt.indexOf('Bund · miete')).toBeLessThan(prompt.indexOf('Jahrestag · klima: 5'));
+    expect(prompt.indexOf('Bund · wohnen')).toBeLessThan(prompt.indexOf('Jahrestag · klima: 5'));
     expect(prompt).not.toContain('eigenen Landesverband ankam');
   });
 
   it('says österreichweit for Austrian people and caps rate lines at eight', () => {
     const rate = (i: number) => ({
       kind: 'bund' as const,
-      topic: `t${i}`,
+      topic: topicCategorySchema.options[i]!,
       suggestions: 5,
       people: 5,
       reacted: i % 5,
