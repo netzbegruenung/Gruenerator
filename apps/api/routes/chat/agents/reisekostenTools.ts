@@ -42,6 +42,7 @@ import { deliverableContactOf } from '../../../services/user/accountContact.js';
 import { createLogger } from '../../../utils/logger.js';
 import { buildReisekostenPdf } from '../../reisekosten/pdfBuilder.js';
 import { buildReisekostenXlsx } from '../../reisekosten/xlsxBuilder.js';
+import { getThreadAttachments } from '../services/attachmentPersistenceService.js';
 import { persistComputeAssets } from '../services/computeAssetStorage.js';
 import { extractTextContent } from '../services/messageHelpers.js';
 
@@ -77,10 +78,11 @@ function veranstaltungenText(heute: Date): string {
  * plus a guess, and the claim would have been signed with made-up times.
  */
 const ZEIT_REGEL = (was: string) =>
-  `${was}: nur, was die Person dazu gesagt hat, sonst weglassen. Format YYYY-MM-DDTHH:mm. ` +
+  `${was}: nur, was die Person dazu gesagt hat oder was in ihrem hochgeladenen Ticket steht ` +
+  '(Abfahrt am Wohnort bzw. Ankunft dort), sonst weglassen. Format YYYY-MM-DDTHH:mm. ' +
   'Nennt die Person nur einen Wochentag, schreib ihn ab statt ein ' +
   'Datum auszurechnen („Mittwoch" oder „Mittwoch 07:30"), das Werkzeug setzt das Datum an der ' +
-  'Veranstaltung. Uhrzeit nur, wenn die Person sie genannt hat — ohne Uhrzeit nur Tag bzw. ' +
+  'Veranstaltung. Uhrzeit nur, wenn die Person oder das Ticket sie nennt — ohne Uhrzeit nur Tag bzw. ' +
   'YYYY-MM-DD (nie 00:00 als Platzhalter), das Werkzeug fragt dann nach.';
 
 /** Indexed like `Date#getUTCDay()`. */
@@ -125,14 +127,51 @@ function wochentagAuflösen(wert: string, bezug: string, richtung: -1 | 1): stri
   return m[2] && m[3] ? `${datum}T${m[2].padStart(2, '0')}:${m[3]}` : datum;
 }
 const NUR_DATUM = /^\d{4}-\d{2}-\d{2}$/;
+const DEUTSCHES_DATUM = new RegExp(
+  `^(?:(?:${WOCHENTAGE.join('|')})\\b[,\\s]*)?(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})` +
+    `(?:[,\\s]*(?:um\\s*)?(\\d{1,2})[:.](\\d{2}))?(?:\\s*Uhr)?$`,
+  'i'
+);
 
-/** What the person typed in this thread, lowercased; null without user turns (MCP, tests). */
-function personText(state: ChatGraphState): string | null {
+/**
+ * „Mittwoch 02.12.2026 09:58" → `2026-12-02T09:58`; anything else stays. Live
+ * test 14.12.2026: the model copied the dates like that from its own answer,
+ * and the unread value cascaded into „Datum fehlt", a missed 3-month deadline
+ * and „no overnight stay".
+ */
+function deutschesDatum(wert: string): string {
+  const m = DEUTSCHES_DATUM.exec(wert.trim());
+  if (!m) return wert;
+  const [, d, mo, y, h, mi] = m;
+  const datum = `${y}-${mo?.padStart(2, '0')}-${d?.padStart(2, '0')}`;
+  return h && mi ? `${datum}T${h.padStart(2, '0')}:${mi}` : datum;
+}
+
+/**
+ * What the person typed or uploaded in this thread, lowercased; null without
+ * user turns (MCP, tests). Uploads count: a train ticket names departure and
+ * arrival, and live test 14.12.2026 asked for 09:58/23:20 that stood in it.
+ * Earlier uploads are read from the thread, not from `state.threadAttachments`:
+ * that list holds only the 5 newest rows, and four DB PDFs make nine (each
+ * with a table CSV) — the outbound ticket was gone by the second turn.
+ */
+async function personText(state: ChatGraphState): Promise<string | null> {
   const turns = (state.messages ?? [])
     .filter((m) => m.role === 'user')
     .map((m) => extractTextContent(m.content));
-  return turns.length ? turns.join('\n').toLowerCase() : null;
+  if (!turns.length) return null;
+  let frueher = state.threadAttachments ?? [];
+  if (state.threadId) {
+    try {
+      frueher = await getThreadAttachments(state.threadId, ALLE_ANHAENGE);
+    } catch (err) {
+      log.warn('[reisekosten] Anhänge des Threads nicht lesbar', err);
+    }
+  }
+  const belege = [state.attachmentContext ?? '', ...frueher.map((a) => a.extractedText ?? '')];
+  return [...turns, ...belege].join('\n').toLowerCase();
 }
+const ALLE_ANHAENGE = 50;
 
 const MONATE = [
   'jan',
@@ -188,7 +227,7 @@ function nurGenanntes(state: ReisekostenState, text: string | null): Finding[] {
         level: 'error',
         field,
         message:
-          `${was} ${datumMitWochentag(m[1]).split(' (')[0]} hat die Person nicht genannt und ` +
+          `${was} ${datumMitWochentag(m[1]).split(' (')[0]} steht weder in einer Nachricht noch in einem Beleg und ` +
           'wurde nicht übernommen – nach Tag und Uhrzeit fragen.',
       });
     } else if (m[2] && m[3] && !zeitGenannt(m[2], m[3], text)) {
@@ -348,11 +387,13 @@ function datesFromWeekdays(
   reise: ReisekostenState['reise'],
   event: (typeof NRW_VERANSTALTUNGEN)[number] | undefined
 ): ReisekostenState['reise'] {
-  if (!event?.beginn) return reise;
+  const beginn = deutschesDatum(reise.reisebeginn);
+  const rueckkehr = deutschesDatum(reise.rueckkehr);
+  if (!event?.beginn) return { ...reise, reisebeginn: beginn, rueckkehr };
   return {
     ...reise,
-    reisebeginn: wochentagAuflösen(reise.reisebeginn, event.beginn.slice(0, 10), -1),
-    rueckkehr: wochentagAuflösen(reise.rueckkehr, (event.ende ?? event.beginn).slice(0, 10), 1),
+    reisebeginn: wochentagAuflösen(beginn, event.beginn.slice(0, 10), -1),
+    rueckkehr: wochentagAuflösen(rueckkehr, (event.ende ?? event.beginn).slice(0, 10), 1),
   };
 }
 
@@ -657,7 +698,8 @@ export function abrechnungszeitraum(
   const auflösen = (wert: string | undefined, was: string, richtung: -1 | 1) => {
     if (!wert?.trim()) return null;
     const bezug = richtung === 1 ? beginn : rueckkehr;
-    const datum = (bezug ? wochentagAuflösen(wert, bezug, richtung) : wert).slice(0, 10);
+    const iso = deutschesDatum(wert);
+    const datum = (bezug ? wochentagAuflösen(iso, bezug, richtung) : iso).slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) {
       findings.push({
         level: 'error',
@@ -762,7 +804,7 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
     execute: async (input) => {
       const state = toReisekostenState(input);
       await fillFromAccount(state, ctx.state.agentConfig?.userId ?? null);
-      const text = personText(ctx.state);
+      const text = await personText(ctx.state);
       const verworfen = nurGenanntes(state, text);
       const zeitraum = abrechnungszeitraum(state, input.reise, text);
       const findings = [

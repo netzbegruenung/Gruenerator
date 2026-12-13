@@ -197,10 +197,43 @@ describe('only what the person said', () => {
     });
     expect((out.reise as { rueckkehr: string }).rueckkehr).toBe('');
     expect(out.fehler).toContain(
-      'Rückkehr Freitag, 11.12.2026 hat die Person nicht genannt und wurde nicht übernommen – nach Tag und Uhrzeit fragen.'
+      'Rückkehr Freitag, 11.12.2026 steht weder in einer Nachricht noch in einem Beleg und wurde nicht übernommen – nach Tag und Uhrzeit fragen.'
     );
     expect(out.fehler).not.toContain('Rückkehr fehlt.');
     expect((out.reise as { beginn: string }).beginn).toBe('Mittwoch, 02.12.2026 (Uhrzeit fehlt)');
+  });
+
+  it('takes days and times from an uploaded ticket', async () => {
+    const { ctx } = said('mach mir die reisekosten aus den belegen');
+    const st = ctx.state as unknown as { attachmentContext: string; threadAttachments: unknown[] };
+    st.attachmentContext = 'Roisdorf 02.12. ab 09:58 2 RB48';
+    st.threadAttachments = [{ extractedText: 'Roisdorf 06.12. an 23:20 1' }];
+    const out = await run(makeReisekostenTool(ctx), {
+      veranstaltung: 'bdk-52',
+      reise: { reisebeginn: '2026-12-02T09:58', rueckkehr: '2026-12-06T23:20' },
+      pdfErstellen: false,
+    });
+    expect(out.reise).toEqual({
+      beginn: 'Mittwoch, 02.12.2026, 09:58 Uhr',
+      rueckkehr: 'Sonntag, 06.12.2026, 23:20 Uhr',
+    });
+  });
+
+  it('reads German dates with weekday and time', async () => {
+    const { ctx } = said('ab mittwoch 02.12. um 09:58, zurück sonntag 06.12. um 23:20');
+    const out = await run(makeReisekostenTool(ctx), {
+      veranstaltung: 'bdk-52',
+      reise: {
+        reisebeginn: 'Mittwoch 02.12.2026 09:58',
+        rueckkehr: 'Sonntag, 06.12.2026, 23:20 Uhr',
+      },
+      pdfErstellen: false,
+    });
+    expect(out.reise).toEqual({
+      beginn: 'Mittwoch, 02.12.2026, 09:58 Uhr',
+      rueckkehr: 'Sonntag, 06.12.2026, 23:20 Uhr',
+    });
+    expect((out.fehler as string[]).join(' ')).not.toMatch(/Datum|Frist|Uhrzeit/);
   });
 
   it('keeps days and times named as weekday, date or clock time', async () => {
