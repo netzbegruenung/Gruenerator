@@ -231,7 +231,9 @@ describe('SharepicArtifactPanel', () => {
   });
 
   describe('Friend-Signale', () => {
-    const signalFetch = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
+    const signalFetch = vi.fn((_url: string, _init?: RequestInit) =>
+      Promise.resolve(new Response(null, { status: 204 }))
+    );
     const renderInFriendThread = () => {
       const client = new QueryClient();
       client.setQueryData(['friends'], [{ id: 'social', threadId: 't-friend' }]);
