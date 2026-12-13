@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { emptyRichTextDoc } from './richtext.js';
 import {
+  SITE_ROLE_LABEL,
+  siteCapabilities,
+  siteMemberErrorMessage,
   buildSiteSnapshot,
   buildSitePreviewSnapshot,
   checkSiteHandle,
@@ -582,5 +585,36 @@ describe('site overview', () => {
     });
     expect(siteQuota({ sites, limit: 2, canCreateInProject: true }).full).toBe(false);
     expect(siteQuota({ sites, limit: 3, canCreateInProject: false }).full).toBe(false);
+  });
+});
+
+describe('site sharing rules', () => {
+  it('labels roles like the share dialog', () => {
+    expect(SITE_ROLE_LABEL).toEqual({ admin: 'Admin', editor: 'Bearbeiten', viewer: 'Ansehen' });
+  });
+
+  it('explains member errors', () => {
+    expect(siteMemberErrorMessage('last_admin')).toBe('Mindestens eine Person muss Admin bleiben.');
+    expect(siteMemberErrorMessage('not_eligible')).toBe(
+      'Diese Person kann nicht hinzugefügt werden.'
+    );
+    expect(siteMemberErrorMessage('not_personal')).toBe(
+      'Eine Projekt-Website teilst du über ihr Projekt.'
+    );
+  });
+
+  it('lets admins manage and share personal sites only', () => {
+    expect(siteCapabilities({ role: 'admin', group: null })).toEqual({
+      manage: true,
+      share: true,
+    });
+    expect(siteCapabilities({ role: 'admin', group: { id: 'g', name: 'KV' } })).toEqual({
+      manage: true,
+      share: false,
+    });
+    expect(siteCapabilities({ role: 'editor', group: null })).toEqual({
+      manage: false,
+      share: false,
+    });
   });
 });

@@ -1482,6 +1482,38 @@ export const siteMemberErrorSchema = z.object({
   code: z.enum(['last_admin', 'not_eligible', 'not_personal']),
 });
 
+export type SiteMemberErrorCode = z.infer<typeof siteMemberErrorSchema>['code'];
+
+/** Role names as the share dialog and the app show them. */
+export const SITE_ROLE_LABEL: Record<SiteRole, string> = {
+  admin: 'Admin',
+  editor: 'Bearbeiten',
+  viewer: 'Ansehen',
+};
+
+const SITE_MEMBER_ERROR_MESSAGE: Record<SiteMemberErrorCode, string> = {
+  last_admin: 'Mindestens eine Person muss Admin bleiben.',
+  not_eligible: 'Diese Person kann nicht hinzugefügt werden.',
+  not_personal: 'Eine Projekt-Website teilst du über ihr Projekt.',
+};
+
+export function siteMemberErrorMessage(code: SiteMemberErrorCode): string {
+  return SITE_MEMBER_ERROR_MESSAGE[code];
+}
+
+/**
+ * What the caller may do with a site outside the editor, mirroring the server's role checks:
+ * admins publish, rename, share, set up a domain and delete; a project site is shared through
+ * its project, so only a personal one can be shared. The server still decides.
+ */
+export function siteCapabilities(site: Pick<SiteListItem, 'role' | 'group'>): {
+  manage: boolean;
+  share: boolean;
+} {
+  const manage = site.role === 'admin';
+  return { manage, share: manage && site.group === null };
+}
+
 /** A project a personal site is shared into; `write` lets its members edit. */
 export const siteGroupShareSchema = z.object({
   groupId: z.string(),
