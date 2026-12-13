@@ -1,0 +1,10 @@
+{
+  "label": "Projekte",
+  "position": 4,
+  "collapsible": false,
+  "description": "Mit anderen in einem Projekt zusammenarbeiten: Dateien und Notebooks teilen, gemeinsam chatten und Aufgaben planen.",
+  "link": {
+    "type": "generated-index",
+    "description": "Mit anderen in einem Projekt zusammenarbeiten: Dateien und Notebooks teilen, gemeinsam chatten und Aufgaben planen."
+  }
+}

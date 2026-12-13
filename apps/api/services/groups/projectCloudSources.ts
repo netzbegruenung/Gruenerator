@@ -533,6 +533,21 @@ async function runAndReload(
 }
 
 /**
+ * Ein Projekt mit verbundener Ablage zeigt allen Mitgliedern die Karte „Cloud“.
+ * Sie ist standardmäßig ausgeblendet (`DEFAULT_HIDDEN_SIDEBAR_CARDS`), und ohne
+ * sie sieht niemand im Projekt, woher die Dateien kommen, oder dass der
+ * Abgleich ruht. Wer sie danach ausblendet, behält das.
+ */
+async function showCloudCardToMembers(groupId: string, deps: ProjectCloudDeps): Promise<void> {
+  await deps.query(
+    `UPDATE group_memberships
+        SET hidden_sidebar_cards = array_remove(hidden_sidebar_cards, 'cloud')
+      WHERE group_id = $1 AND 'cloud' = ANY (hidden_sidebar_cards)`,
+    [groupId]
+  );
+}
+
+/**
  * Wolke-Ordner anhängen und gleich einen ersten, gedeckelten Lauf machen. Der
  * Freigabelink landet in den Wolke-Verbindungen der Person (oder sie hatte ihn
  * schon) — mit ihm liest auch der stündliche Abgleich.
@@ -576,6 +591,7 @@ export async function attachProjectWolkeFolder(
   if (!inserted[0]) {
     throw new ProjectCloudSourceError('Dieser Ordner ist schon im Projekt.', 409);
   }
+  await showCloudCardToMembers(groupId, deps);
   return runAndReload(groupId, inserted[0].id, deps);
 }
 
@@ -613,6 +629,7 @@ export async function attachProjectDriveFiles(
     row.id,
     JSON.stringify(merged.slice(0, MAX_SOURCE_FILES)),
   ]);
+  await showCloudCardToMembers(groupId, deps);
   return runAndReload(groupId, row.id, deps);
 }
 

@@ -119,7 +119,8 @@ describe('foldersForChangedFiles', () => {
     const expected = expect.arrayContaining([
       'guides/chat',
       'guides/texte-dokumente',
-      'guides/wissen-projekte',
+      'guides/notebooks',
+      'guides/projekte',
       'touren',
     ]);
 
@@ -136,7 +137,7 @@ describe('foldersForChangedFiles', () => {
       'guides/texte-dokumente'
     );
     expect(foldersForChangedFiles(['apps/web/src/features/boards/BoardPage.tsx'])).toContain(
-      'guides/wissen-projekte'
+      'guides/projekte'
     );
   });
 
@@ -187,7 +188,7 @@ describe('foldersForChangedFiles', () => {
 
 describe('sourceHintForDoc', () => {
   it('uses the full topic path for nested docs and preserves virtual folders', () => {
-    expect(sourceHintForDoc('guides/texte-dokumente/texte-im-chat-schreiben.mdx')).toBe(
+    expect(sourceHintForDoc('guides/texte-dokumente/dokument-bearbeiten.mdx')).toBe(
       AREA_HINTS['guides/texte-dokumente']
     );
     expect(sourceHintForDoc('touren/workplaceTour.ts')).toBe(AREA_HINTS.touren);

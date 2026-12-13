@@ -5,12 +5,15 @@
  */
 import { type FriendSettingsResponse } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
+import { toast } from '@gruenerator/ui';
 import { http, HttpResponse } from 'msw';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../../test/msw-server';
 
 import GrueneratorFriendsSettings from './GrueneratorFriendsSettings';
+
+import type * as UiModule from '@gruenerator/ui';
 
 import { axe, renderWithProviders, screen, waitFor } from '@/test-utils';
 
@@ -50,7 +53,15 @@ const linked = (canEditDefaults: boolean) =>
     },
   });
 
+vi.mock('@gruenerator/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof UiModule>()),
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
+
 beforeAll(() => {
+  // jsdom lacks the pointer-capture API Radix Select calls when opening.
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.releasePointerCapture ??= () => {};
   setGlobalApiClient(createApiClient({ baseURL: 'http://localhost/api', authMode: 'cookie' }));
 });
 
@@ -64,10 +75,20 @@ describe('GrueneratorFriendsSettings', () => {
     const { container } = renderWithProviders(<GrueneratorFriendsSettings />);
 
     expect(
-      await screen.findByText('Leer: „Ortsverband Alfter“ aus deinen Rollen')
+      await screen.findByText(/Leer: „Ortsverband Alfter“ aus deinen Rollen/)
     ).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Aus deinen Rollen: Bayern' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Landesverband' })).toHaveTextContent(
+      'Aus deinen Rollen: Bayern'
+    );
     expect(screen.queryByRole('form', { name: /Vorgaben für alle/ })).not.toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('passes axe in the project-admin state too', async () => {
+    server.use(http.get(SETTINGS, () => HttpResponse.json(linked(true))));
+    const { container } = renderWithProviders(<GrueneratorFriendsSettings />);
+
+    await screen.findByRole('form', { name: /Vorgaben für alle/ });
     expect(await axe(container)).toHaveNoViolations();
   });
 
@@ -82,14 +103,15 @@ describe('GrueneratorFriendsSettings', () => {
     );
     const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
 
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Projekt' }), HENNEF);
+    await user.click(await screen.findByRole('combobox', { name: 'Projekt' }));
+    await user.click(await screen.findByRole('option', { name: 'Ratsfraktion Hennef' }));
 
     await waitFor(() => expect(sent).toEqual({ projectId: HENNEF }));
-    expect(await screen.findByText('Leer: „Grüne Hennef“ aus dem Projekt')).toBeInTheDocument();
-    expect(screen.getByText('Leer: „@gruene_hennef“ aus dem Projekt')).toBeInTheDocument();
-    expect(
-      screen.getByRole('option', { name: 'Aus dem Projekt: Nordrhein-Westfalen' })
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Leer: „Grüne Hennef“ aus dem Projekt/)).toBeInTheDocument();
+    expect(screen.getByText(/Leer: „@gruene_hennef“ aus dem Projekt/)).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Landesverband' })).toHaveTextContent(
+      'Aus dem Projekt: Nordrhein-Westfalen'
+    );
     // A member, not an admin: no form for everyone.
     expect(screen.queryByRole('form', { name: /Vorgaben für alle/ })).not.toBeInTheDocument();
   });
@@ -122,7 +144,7 @@ describe('GrueneratorFriendsSettings', () => {
     );
   });
 
-  it('rolls a failed save back and says so', async () => {
+  it('rolls a failed save back and says so as a toast', async () => {
     server.use(
       http.get(SETTINGS, () => HttpResponse.json(body())),
       http.put(SETTINGS, () => HttpResponse.json({ message: 'nope' }, { status: 500 }))
@@ -132,9 +154,191 @@ describe('GrueneratorFriendsSettings', () => {
     const sharepic = await screen.findByRole('switch', { name: 'Sharepic-Entwurf mitschicken' });
     await user.click(sharepic);
 
-    expect(
-      await screen.findByText('Die Einstellung konnte nicht gespeichert werden.')
-    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Die Einstellung konnte nicht gespeichert werden.')
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await waitFor(() => expect(sharepic).not.toBeChecked());
+  });
+
+  it('renders one section per friend with its name as heading', async () => {
+    server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
+    renderWithProviders(<GrueneratorFriendsSettings />);
+
+    expect(await screen.findByRole('heading', { name: 'Social Media' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /aufklappen|zuklappen/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the status as a badge in the section aside', async () => {
+    server.use(http.get(SETTINGS, () => HttpResponse.json(body({ sharepic: true, runHour: 9 }))));
+    renderWithProviders(<GrueneratorFriendsSettings />);
+
+    const badge = await screen.findByText('Meldet sich ab 9 Uhr · mit Sharepic');
+    expect(badge).toHaveAttribute('data-slot', 'badge');
+  });
+
+  it('shows the pause reason as section description and keeps the switch reachable', async () => {
+    server.use(
+      http.get(SETTINGS, () =>
+        HttpResponse.json(body({ proactive: false, pausedReason: 'failures' }))
+      )
+    );
+    renderWithProviders(<GrueneratorFriendsSettings />);
+
+    expect(
+      await screen.findByText(
+        'Nach mehreren Fehlschlägen an einem Tag hat er sich selbst abgeschaltet.'
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('switch', { name: 'Social Media meldet sich von selbst' })
+    ).toBeEnabled();
+  });
+
+  it('names the Uhrzeit, Projekt and Landesverband comboboxes by their row', async () => {
+    server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
+    renderWithProviders(<GrueneratorFriendsSettings />);
+
+    expect(await screen.findByRole('combobox', { name: 'Uhrzeit' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Projekt' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Landesverband' })).toBeInTheDocument();
+  });
+
+  it('changing the hour saves run_hour', async () => {
+    let sent: unknown = null;
+    server.use(
+      http.get(SETTINGS, () => HttpResponse.json(body())),
+      http.put(SETTINGS, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(body({ runHour: 9 }));
+      })
+    );
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+
+    await user.click(await screen.findByRole('combobox', { name: 'Uhrzeit' }));
+    await user.click(await screen.findByRole('option', { name: 'Ab 9 Uhr' }));
+
+    await waitFor(() => expect(sent).toEqual({ runHour: 9 }));
+  });
+
+  it('the inherited-value hint is part of the row description', async () => {
+    server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
+    renderWithProviders(<GrueneratorFriendsSettings />);
+
+    const hint = await screen.findByText(/Leer: „Ortsverband Alfter“ aus deinen Rollen/);
+    const row = hint.closest('[data-settings-id]');
+    expect(row).toHaveAttribute('data-settings-id', 'friends.social.postet_fuer');
+    expect(hint).toHaveTextContent('Zum Beispiel');
+  });
+
+  it('suggestions are pills that fill the field', async () => {
+    let sent: unknown = null;
+    server.use(
+      http.get(SETTINGS, () => HttpResponse.json(body())),
+      http.put(SETTINGS, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(body({ postsFor: 'Ortsverband Alfter' }));
+      })
+    );
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+
+    await user.click(await screen.findByRole('radio', { name: 'Ortsverband Alfter' }));
+
+    await waitFor(() => expect(sent).toEqual({ postsFor: 'Ortsverband Alfter' }));
+  });
+
+  it('platforms are pills and the last active one cannot be turned off', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.get(SETTINGS, () => HttpResponse.json(body())),
+      http.put(SETTINGS, async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(body({ platforms: ['instagram', 'facebook'] }));
+      })
+    );
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+
+    const instagram = await screen.findByRole('checkbox', { name: 'Instagram' });
+    await user.click(instagram);
+    expect(sent).toEqual([]);
+
+    await user.click(screen.getByRole('checkbox', { name: 'Facebook' }));
+    await waitFor(() => expect(sent).toEqual([{ platforms: ['instagram', 'facebook'] }]));
+  });
+
+  it('shows project defaults as a section of their own for project admins', async () => {
+    server.use(http.get(SETTINGS, () => HttpResponse.json(linked(true))));
+    renderWithProviders(<GrueneratorFriendsSettings />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Vorgaben für das Projekt „Ratsfraktion Hennef“' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('form', { name: 'Vorgaben für alle in Ratsfraktion Hennef' })
+    ).toBeInTheDocument();
+  });
+
+  it('shows no defaults section without a linked project', async () => {
+    server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
+    renderWithProviders(<GrueneratorFriendsSettings />);
+
+    await screen.findByRole('heading', { name: 'Social Media' });
+    expect(
+      screen.queryByRole('heading', { name: /Vorgaben für das Projekt/ })
+    ).not.toBeInTheDocument();
+  });
+
+  it('"Für alle speichern" saves both fields at once', async () => {
+    let sent: unknown = null;
+    server.use(
+      http.get(SETTINGS, () => HttpResponse.json(linked(true))),
+      http.put(DEFAULTS, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(linked(true));
+      })
+    );
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+
+    const postsFor = await screen.findByRole('textbox', {
+      name: 'Wofür in Ratsfraktion Hennef gepostet wird',
+    });
+    const account = screen.getByRole('textbox', { name: 'Account von Ratsfraktion Hennef' });
+    await user.clear(postsFor);
+    await user.type(postsFor, 'Fraktion');
+    await user.clear(account);
+    await user.type(account, '@fraktion');
+    await user.click(screen.getByRole('button', { name: 'Für alle speichern' }));
+
+    await waitFor(() =>
+      expect(sent).toEqual({
+        projectId: HENNEF,
+        postsFor: 'Fraktion',
+        account: '@fraktion',
+        landesverband: 'NRW',
+      })
+    );
+  });
+
+  it('names the pill groups by their row title', async () => {
+    server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
+    renderWithProviders(<GrueneratorFriendsSettings />);
+
+    expect(await screen.findByRole('group', { name: 'Wofür postest du?' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Plattformen' })).toBeInTheDocument();
+  });
+
+  it('does not save when the selected suggestion is clicked again', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.get(SETTINGS, () => HttpResponse.json(body({ postsFor: 'Ortsverband Alfter' }))),
+      http.put(SETTINGS, async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(body());
+      })
+    );
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+
+    await user.click(await screen.findByRole('radio', { name: 'Ortsverband Alfter' }));
+    expect(sent).toEqual([]);
   });
 });

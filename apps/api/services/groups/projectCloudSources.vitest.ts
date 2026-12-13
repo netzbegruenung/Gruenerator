@@ -498,6 +498,21 @@ describe('attachProjectWolkeFolder', () => {
     expect(deps.findWolkeLink).toHaveBeenCalledWith('u', 'https://w/s/abc');
     expect(out.source).toMatchObject({ id: 's1', provider: 'wolke', attachedByName: 'Ada' });
   });
+
+  it('shows the cloud card to every member of the project', async () => {
+    const deps = makeDeps();
+    deps.query.mockResolvedValueOnce([{ id: 's1' }]).mockResolvedValue([row()]);
+
+    await attachProjectWolkeFolder(
+      { groupId: 'g1', userId: 'u', url: 'https://w/s/abc', includeSubfolders: false },
+      deps
+    );
+
+    const [sql, params] = deps.query.mock.calls[1] as [string, unknown[]];
+    expect(sql).toMatch(/UPDATE group_memberships/);
+    expect(sql).toMatch(/array_remove\(hidden_sidebar_cards, 'cloud'\)/);
+    expect(params).toEqual(['g1']);
+  });
 });
 
 describe('attachProjectDriveFiles', () => {
@@ -531,6 +546,7 @@ describe('attachProjectDriveFiles', () => {
     const [sql, params] = deps.query.mock.calls[1] as [string, unknown[]];
     expect(sql).toMatch(/SET picked_files/);
     expect(JSON.parse(params[1] as string).map((f: { id: string }) => f.id)).toEqual(['a', 'b']);
+    expect(deps.query.mock.calls[2]?.[0]).toMatch(/array_remove\(hidden_sidebar_cards, 'cloud'\)/);
   });
 });
 

@@ -52,10 +52,13 @@ export function PillGroup({
   config,
   value,
   onChange,
+  ariaLabel,
 }: {
   config: SettingConfig;
   value: string | string[];
   onChange: (value: string | string[]) => void;
+  /** Accessible name of the group; defaults to `config.label ?? config.key`. */
+  ariaLabel?: string;
 }) {
   const selectedSet = new Set(Array.isArray(value) ? value : [value]);
 
@@ -69,7 +72,11 @@ export function PillGroup({
       {config.label && (
         <span className="text-xs text-grey-500 dark:text-grey-400">{config.label}</span>
       )}
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label={config.label ?? config.key}>
+      <div
+        className="flex flex-wrap gap-1.5"
+        role="group"
+        aria-label={ariaLabel ?? config.label ?? config.key}
+      >
         {config.options.map((option) => {
           const isActive = selectedSet.has(option.id);
           return (
