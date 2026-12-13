@@ -143,6 +143,11 @@ const config: Config = {
           // 12/2026: chat guides moved into the Chat area, "Wissen & Projekte"
           // split into Notebooks and Projekte, and "Antwort weitergeben" split
           // into the Erklärseite (Chat) and the Podcast (Notebooks).
+          // 12/2026: "Dateien im Chat auswerten" became a section of the chat writing guide.
+          {
+            from: '/docs/guides/chat/dateien-im-chat-auswerten',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
+          },
           {
             from: '/docs/guides/texte-dokumente/texte-im-chat-schreiben',
             to: '/docs/guides/chat/texte-im-chat-schreiben',
@@ -370,7 +375,7 @@ const config: Config = {
           },
           {
             from: '/docs/gruenerieren/dateien-hinzufuegen',
-            to: '/docs/guides/chat/dateien-im-chat-auswerten',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
           },
           {
             from: '/docs/gruenerieren/ki-modelle',
@@ -428,7 +433,7 @@ const config: Config = {
           },
           {
             from: '/docs/features/chat/dateien-hinzufuegen',
-            to: '/docs/guides/chat/dateien-im-chat-auswerten',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
           },
           {
             from: '/docs/features/chat/ki-modelle',
@@ -529,7 +534,7 @@ const config: Config = {
           },
           {
             from: '/docs/chat/dateien-hinzufuegen',
-            to: '/docs/guides/chat/dateien-im-chat-auswerten',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
           },
           {
             from: '/docs/chat/im-projekt-chatten',

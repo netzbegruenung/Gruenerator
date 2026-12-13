@@ -96,7 +96,7 @@ Er benutzt deinen Browser mit deinen Anmeldungen. Wo du eingeloggt bist, ist er 
 
 ## Dateien mitgeben
 
-Über die Büroklammer hängst du Textdateien an: `.txt`, `.md`, `.markdown`, `.json`, `.csv`, `.log`, `.xml`, `.yaml`, `.yml`. Pro Datei sind **1 MB** möglich, mehrere Dateien gleichzeitig sind erlaubt. Andere Formate — etwa PDF oder DOCX — nimmt die Erweiterung nicht an; für die ist der [Chat auf gruenerator.eu](/docs/guides/chat/dateien-im-chat-auswerten) der richtige Ort.
+Über die Büroklammer hängst du Textdateien an: `.txt`, `.md`, `.markdown`, `.json`, `.csv`, `.log`, `.xml`, `.yaml`, `.yml`. Pro Datei sind **1 MB** möglich, mehrere Dateien gleichzeitig sind erlaubt. Andere Formate — etwa PDF oder DOCX — nimmt die Erweiterung nicht an; für die ist der [Chat auf gruenerator.eu](/docs/guides/chat/texte-im-chat-schreiben#dateien-anhaengen) der richtige Ort.
 
 ## Modell wählen
 
