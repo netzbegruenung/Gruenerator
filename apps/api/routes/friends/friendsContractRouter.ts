@@ -212,11 +212,14 @@ export const friendsContractRouter = s.router(friendsContract, {
 
   signal: async (args) => {
     try {
-      const { kind, messageId, variantId } = args.body;
+      const { kind, messageId, variantId, threadId } = args.body;
+      const userId = getAuthedUser(args.req).id;
       const ref = messageId ? { messageId } : variantId ? { variantId } : null;
       // Auch ohne passenden Vorschlag 204: Clients melden für jede Nachricht und sollen
       // bei Nicht-Friend-Nachrichten keine Fehler sehen.
-      if (ref) await recordSignal(getAuthedUser(args.req).id, ref, kind);
+      const found = ref ? await recordSignal(userId, ref, kind) : false;
+      // Überarbeitete Sharepics tragen eine neue Varianten-Id: dann der Thread.
+      if (!found && variantId && threadId) await recordSignal(userId, { threadId }, kind);
       return { status: 204 as const, body: undefined };
     } catch (error) {
       log.error('[friends.signal] Error:', error);

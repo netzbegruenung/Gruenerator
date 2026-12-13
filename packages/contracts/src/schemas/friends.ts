@@ -255,6 +255,11 @@ export const friendSignalBodySchema = z
     kind: friendClientSignalKindSchema,
     messageId: z.string().uuid().optional(),
     variantId: z.string().min(1).optional(),
+    /**
+     * Zum `variantId`: der Friend-Thread. Eine Überarbeitung bekommt eine neue
+     * Varianten-Id; trifft die Id keinen Vorschlag, zählt der jüngste des Threads.
+     */
+    threadId: z.string().uuid().optional(),
   })
   .refine((b) => !!b.messageId !== !!b.variantId, {
     message: 'Genau eine von messageId und variantId.',

@@ -302,7 +302,7 @@ function PanelInner({
     const currentThreadId = useAgentStore.getState().currentThreadId;
     const friends = queryClient.getQueryData<{ threadId: string | null }[]>(FRIENDS_LIST_KEY);
     if (!currentThreadId || !friends?.some((f) => f.threadId === currentThreadId)) return;
-    reportFriendSignal({ kind, variantId: active.variantId });
+    reportFriendSignal({ kind, variantId: active.variantId, threadId: currentThreadId });
   };
   const openInStudioReported = () => {
     openInStudio();

@@ -23,6 +23,7 @@ export function reportFriendSignal(body: {
   kind: FriendClientSignalKind;
   messageId?: string;
   variantId?: string;
+  threadId?: string;
 }): void {
   const { fetch: configFetch, endpoints } = useChatConfigStore.getState();
   const payload: FriendSignalBody = body;
