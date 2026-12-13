@@ -74,6 +74,18 @@ export function checkSiteHandle(
   return { ok: true, handle };
 }
 
+/** Why an address cannot be had, in the words server, web and app show. */
+export const SITE_HANDLE_MESSAGES = {
+  invalid:
+    'Die Adresse darf nur Kleinbuchstaben, Zahlen und Bindestriche enthalten und muss 3 bis 30 Zeichen lang sein',
+  reserved: 'Diese Adresse ist reserviert',
+  taken: 'Diese Adresse ist bereits vergeben',
+} as const;
+
+/** Shown instead of the address field once a site was published: the address stays. */
+export const SITE_ADDRESS_LOCKED_MESSAGE =
+  'Die Adresse lässt sich nach dem ersten Veröffentlichen nicht mehr ändern.';
+
 export const SITE_TITLE_MAX = 120;
 export const SITE_TAGLINE_MAX = 200;
 export const SITE_SECTION_TITLE_MAX = 120;
