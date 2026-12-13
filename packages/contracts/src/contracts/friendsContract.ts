@@ -20,6 +20,10 @@ import {
   friendSettingsResponseSchema,
   friendsListResponseSchema,
   friendThreadResponseSchema,
+  socialImportBodySchema,
+  socialImportParamsSchema,
+  socialImportStatusResponseSchema,
+  socialImportStatusSchema,
 } from '../schemas/friends.js';
 
 const c = initContract();
@@ -97,6 +101,31 @@ export const friendsContract = c.router(
       body: friendFeedbackBodySchema,
       responses: { 200: friendFeedbackResponseSchema, 404: friendErrorResponseSchema, ...errors },
       summary: 'Rate a proactive message',
+    },
+    /** What the person imported from their own social media exports. */
+    socialImportStatus: {
+      method: 'GET',
+      path: '/api/friends/social-import',
+      responses: { 200: socialImportStatusResponseSchema, ...errors },
+      summary: 'Imported own posts per platform',
+    },
+    /** One batch of own posts from a data export; a post already stored is updated. */
+    socialImport: {
+      method: 'POST',
+      path: '/api/friends/social-import/:platform',
+      pathParams: socialImportParamsSchema,
+      body: socialImportBodySchema,
+      responses: { 200: socialImportStatusSchema, 400: friendErrorResponseSchema, ...errors },
+      summary: 'Import own posts from a data export',
+    },
+    /** Delete every imported post and insight of this platform. */
+    deleteSocialImport: {
+      method: 'DELETE',
+      path: '/api/friends/social-import/:platform',
+      pathParams: socialImportParamsSchema,
+      body: c.noBody(),
+      responses: { 200: socialImportStatusSchema, ...errors },
+      summary: 'Delete imported own posts',
     },
   },
   { pathPrefix: '' }

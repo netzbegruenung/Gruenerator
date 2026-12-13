@@ -231,3 +231,62 @@ export const friendProjectDefaultsBodySchema = friendProjectDefaultsSchema.exten
 export type FriendProjectDefaultsBody = z.infer<typeof friendProjectDefaultsBodySchema>;
 
 export const friendErrorResponseSchema = z.object({ message: z.string() });
+
+/**
+ * Own social media posts a person imports from a platform's data export, so the
+ * social friend can read them next to the party's posts. F0: stored in
+ * `user_social_posts.platform` / `user_social_insights.platform`.
+ */
+export const socialImportPlatformSchema = z.enum(['instagram']);
+export type SocialImportPlatform = z.infer<typeof socialImportPlatformSchema>;
+
+/** F0: stored in `user_social_posts.kind`. */
+export const socialImportKindSchema = z.enum(['post', 'reel', 'story']);
+export type SocialImportKind = z.infer<typeof socialImportKindSchema>;
+
+export const socialImportParamsSchema = z.object({ platform: socialImportPlatformSchema });
+
+/** Posts per import request; the client sends a large export in several. */
+export const SOCIAL_IMPORT_BATCH = 500;
+
+export const socialImportPostSchema = z.object({
+  /** Stable across exports: kind plus the file name of the first media item. */
+  key: z.string().min(1).max(300),
+  kind: socialImportKindSchema,
+  caption: z.string().max(10_000),
+  mediaCount: z.number().int().min(1).max(100),
+  publishedAt: z.string().datetime(),
+});
+export type SocialImportPost = z.infer<typeof socialImportPostSchema>;
+
+/**
+ * One file of an account's past insights (`past_instagram_insights/*.json`) as
+ * the label/value pairs it holds. Labels stay as Meta wrote them: the export
+ * localises them to the account's language.
+ */
+export const socialImportInsightSchema = z.object({
+  file: z.string().min(1).max(80),
+  entries: z.array(z.object({ label: z.string().max(200), value: z.string().max(500) })).max(200),
+});
+export type SocialImportInsight = z.infer<typeof socialImportInsightSchema>;
+
+export const socialImportBodySchema = z.object({
+  posts: z.array(socialImportPostSchema).max(SOCIAL_IMPORT_BATCH),
+  /** Sent with the first batch only; replaces what an earlier import stored. */
+  insights: z.array(socialImportInsightSchema).max(20).optional(),
+});
+export type SocialImportBody = z.infer<typeof socialImportBodySchema>;
+
+export const socialImportStatusSchema = z.object({
+  platform: socialImportPlatformSchema,
+  posts: z.number().int(),
+  oldest: z.string().nullable(),
+  newest: z.string().nullable(),
+  importedAt: z.string().nullable(),
+});
+export type SocialImportStatus = z.infer<typeof socialImportStatusSchema>;
+
+export const socialImportStatusResponseSchema = z.object({
+  imports: z.array(socialImportStatusSchema),
+});
+export type SocialImportStatusResponse = z.infer<typeof socialImportStatusResponseSchema>;

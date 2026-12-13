@@ -5,6 +5,8 @@ import {
   type FriendPlatform,
   type FriendRunOutcome,
   type FriendTone,
+  type SocialImportKind,
+  type SocialImportPlatform,
 } from '@gruenerator/contracts';
 import { type InferSelectModel } from 'drizzle-orm';
 import {
@@ -94,3 +96,40 @@ export const friendProjectDefaults = pgTable(
   (t) => [primaryKey({ columns: [t.group_id, t.friend_id] })]
 );
 export type FriendProjectDefaultsRow = InferSelectModel<typeof friendProjectDefaults>;
+
+/**
+ * Eigene Posts einer Person aus dem Daten-Export einer Plattform (Instagram).
+ * DDL: `migrations/zz_20261213b_user_social_import.sql`.
+ */
+export const userSocialPosts = pgTable(
+  'user_social_posts',
+  {
+    user_id: uuid('user_id').notNull(),
+    platform: text('platform').$type<SocialImportPlatform>().notNull(),
+    post_key: text('post_key').notNull(),
+    kind: text('kind').$type<SocialImportKind>().notNull(),
+    caption: text('caption').notNull().default(''),
+    media_count: smallint('media_count').notNull().default(1),
+    published_at: timestamp('published_at', { withTimezone: true }).notNull(),
+    imported_at: timestamp('imported_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.user_id, t.platform, t.post_key] })]
+);
+export type UserSocialPostRow = InferSelectModel<typeof userSocialPosts>;
+
+/**
+ * Kennzahlen-Dateien des Exports als Beschriftung-Wert-Paare; ein neuer Import ersetzt sie.
+ * DDL: `migrations/zz_20261213b_user_social_import.sql`.
+ */
+export const userSocialInsights = pgTable(
+  'user_social_insights',
+  {
+    user_id: uuid('user_id').notNull(),
+    platform: text('platform').$type<SocialImportPlatform>().notNull(),
+    file: text('file').notNull(),
+    entries: jsonb('entries').$type<{ label: string; value: string }[]>().notNull(),
+    imported_at: timestamp('imported_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.user_id, t.platform, t.file] })]
+);
+export type UserSocialInsightRow = InferSelectModel<typeof userSocialInsights>;
