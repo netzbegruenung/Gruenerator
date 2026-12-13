@@ -159,13 +159,21 @@ export const PUSH_NOTIFICATION_GROUPS = [
       'board_card_assigned',
       'document_shared',
       'group_join_approved',
+      'support_reply',
+      'friend_attention',
     ],
   },
   {
     id: 'tasks',
-    label: 'Aufgaben von Agents',
+    label: 'Aufgaben und Ergebnisse',
     priority: 'high',
-    types: ['agent_task_completed', 'agent_task_failed', 'agent_task_awaiting_review'],
+    types: [
+      'agent_task_completed',
+      'agent_task_failed',
+      'agent_task_awaiting_review',
+      'video_ai_ready',
+      'video_ai_failed',
+    ],
   },
   {
     id: 'deadlines',
