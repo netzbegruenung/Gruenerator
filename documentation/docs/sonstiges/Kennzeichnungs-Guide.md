@@ -4,40 +4,29 @@ sidebar_custom_props:
 sidebar_label: Kennzeichnung
 laender: [de, at]
 sidebar_position: 6
-description: 'Wann du kennzeichnen musst, dass ein Text von KI stammt — und wann nicht. Mit Formulierungen zum Übernehmen.'
+description: 'Was der EU AI Act zur Kennzeichnung von KI-Texten und Deepfakes regelt und wie du den Einsatz des Grünerators kenntlich machen kannst.'
 ---
 
 # Kennzeichnung grünerierter Inhalte
 
-Bei der Nutzung des Grünerators stellen sich viele von euch Fragen der Transparenz: **Wann muss ich kennzeichnen, dass ein Text von KI erstellt wurde und wann nicht?**
-
----
+Bei KI-Inhalten unterscheiden sich die Transparenzpflichten je nach Inhalt und Verwendung. Die Anforderungen für Anbieter und für Menschen oder Organisationen, die solche Inhalte veröffentlichen, sind in [Artikel 50 des EU AI Act](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-50) geregelt.
 
 ### Grundsätzlich: Kennzeichnungspflicht bei KI-Texten
 
-Im neuen europäischen [AI Act (Artikel 50)](https://artificialintelligenceact.eu/article/50/) steht: Wenn ein KI-System
-
-> „Text generiert oder manipuliert, der zu dem Zweck veröffentlicht wird, die Öffentlichkeit über Angelegenheiten von öffentlichem Interesse zu informieren“,
-
-muss **offengelegt** werden, dass der Text künstlich erstellt oder verändert wurde.  
-Das betrifft insbesondere unsere **politische Kommunikation**.
+Wenn du einen KI-generierten oder KI-veränderten Text veröffentlichst, um die Öffentlichkeit über eine Angelegenheit von öffentlichem Interesse zu informieren, ist der KI-Einsatz grundsätzlich offenzulegen. Das kann etwa auf politische Öffentlichkeitsarbeit zutreffen.
 
 ### Wichtige Ausnahme – redaktionelle Verantwortung
 
-Diese Pflicht entfällt,
+Bei solchen Texten gibt es eine Ausnahme, wenn Menschen den Inhalt geprüft oder redaktionell kontrolliert haben und eine Person oder Organisation die redaktionelle Verantwortung für die Veröffentlichung übernimmt. Bei einer Pressemitteilung heißt das beispielsweise, dass die Redaktion Zahlen, Zitate und Aussagen vor der Veröffentlichung überprüft und für die veröffentlichte Fassung verantwortlich ist.
 
-> „wenn die KI-generierten Inhalte einer menschlichen Überprüfung oder redaktionellen Kontrolle unterzogen wurden und eine natürliche oder juristische Person die redaktionelle Verantwortung für die Veröffentlichung der Inhalte trägt.“
+<span id="bilder-und-videos-immer-kennzeichnen"></span>
 
-Mit anderen Worten: Wenn wir die Texte **selbst prüfen, überarbeiten und die Verantwortung übernehmen**, ist eine Kennzeichnung nicht notwendig.
-Da wir dies beim Grünerator ohnehin **immer tun**, empfehle ich, zumindest bei Social-Media-Texten und Pressemitteilungen darauf zu verzichten. Bei Wahlprogrammen oder längeren Texten empfehle ich, kenntlich zu machen, wie KI genutzt wurde, etwa zur Recherche oder zum Vergleich mit anderen Programmen.
+### KI-Bilder, Videos und Audio
 
-### Bilder und Videos immer kennzeichnen
+Wer KI-generierte oder bearbeitete Bild-, Video- oder Toninhalte veröffentlicht, die als Deepfake gelten, muss grundsätzlich offenlegen, dass sie künstlich erzeugt oder verändert wurden. Für offensichtlich künstlerische, satirische oder fiktionale Inhalte gibt es eine angepasste Form der Offenlegung. [Artikel 50 Absatz 4](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-50)
 
-KI-generierte oder mit KI bearbeitete Bilder und Videos müssen **immer gekennzeichnet** werden.
-Bei Bildern fügt der Grünerator die Kennzeichnung **standardmäßig** hinzu („KI-Generiert mit dem Grünerator" oder kurz „KI-Generiert"). Du kannst sie im Bild-Editor zwar abwählen — dann bist du aber **selbst** dafür verantwortlich, das Bild bei der Veröffentlichung als KI-generiert zu kennzeichnen.
+Die maschinenlesbare Kennzeichnung in der Datei ist eine eigene Pflicht für Anbieter entsprechender KI-Systeme. In der Originaldatei eines KI-Bildes aus dem Grünerator-Chat steckt sie in den Metadaten. Für einen sichtbaren Hinweis kannst du zum Beispiel „KI-generiert mit dem Grünerator“ ins Motiv oder den Begleittext schreiben. Die [Anleitung zu KI-Bildern](../guides/bilder-videos/ki-bilder-erstellen.mdx#bild-prüfen-und-kennzeichnen) zeigt, worauf du beim Export achten solltest.
 
 ## Präzise Kennzeichnung
 
-Wenn Inhalte gekennzeichnet werden, muss die Kennzeichnung immer präzise benennen, wofür der Grünerator eingesetzt wurde. Zum Beispiel:
-
-> Bei diesem Wahlprogramm wurde die Rechtschreibung mit dem Grünerator, der grünen KI, korrigiert.
+Beschreibe, wofür du den Grünerator eingesetzt hast. Bei einem Bild kannst du etwa schreiben „Die Illustration wurde mit dem Grünerator erzeugt“. Für einen Text passt zum Beispiel „Der Grünerator hat beim Formulieren geholfen. Die Redaktion hat die Angaben geprüft und verantwortet die veröffentlichte Fassung.“
