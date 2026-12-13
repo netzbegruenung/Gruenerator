@@ -68,7 +68,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/bildnachweise",
     "title": "Bildnachweise & Lizenzen",
     "category": "Allgemein",
-    "lead": "Der Sharepic- und Canvas-Editor des Grünerators nutzt großartige, frei verfügbare Icon- und Illustrations-Sammlungen. Alle hier eingesetzten Sets sind kostenlos für private und kommerzielle Nutzung f…"
+    "lead": "Im Sharepic- und Canvas-Editor findest du Icons und Illustrationen aus den folgenden Sammlungen. Für jedes Set gelten die Bedingungen der jeweiligen Lizenz."
   },
   {
     "url": "/docs/guides",
@@ -80,25 +80,25 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
     "title": "Wie erstelle ich KI-Bilder?",
     "category": "Guides",
-    "lead": "Am Ende hast du ein eigenes KI-Bild als Datei oder eine Grundlage für ein Sharepic. Du brauchst keine Bildbearbeitungskenntnisse; entscheidend ist eine gute Beschreibung."
+    "lead": "Erstelle oder bearbeite KI-Bilder direkt im Grünerator-Chat. Das Ergebnis erscheint in der Antwort. Du kannst es als Bilddatei speichern oder im Studio als Grundlage für ein Sharepic verwenden."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
     "title": "Wie erstelle ich ein Sharepic?",
     "category": "Guides",
-    "lead": "Am Ende hast du ein fertiges Sharepic oder Karussell im Grünen-Design. Du kannst mit einer Vorlage beginnen, deinen Text im Studio eingeben oder das Sharepic direkt im Chat anfordern."
+    "lead": "Erstelle ein einzelnes Bild oder ein Karussell im Grünen-Design. Im Chat beschreibst du dein Motiv und die Inhalte. Im Studio kannst du das fertige Design weiterbearbeiten oder mit einer leeren Seite…"
   },
   {
     "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
     "title": "Wie bearbeite ich Sharepics im Editor?",
     "category": "Guides",
-    "lead": "In etwa fünf bis zehn Minuten passt du Texte, Farben und Anordnung eines vorhandenen Sharepics an und lädst das Ergebnis herunter. Dieser Guide zeigt den Editor im Browser; die Screenshots stammen au…"
+    "lead": "Im Studio-Editor kannst du jede Seite eines Sharepics einzeln bearbeiten. Diese Anleitung zeigt die Bedienung im Browser. Die Screenshots zeigen ein österreichisches Beispiel-Karussell."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
     "title": "Wie schneide und exportiere ich ein Video?",
     "category": "Guides",
-    "lead": "Im Video Editor kannst du kurze Clips schneiden, Text einblenden und Untertitel gestalten. Am Ende hältst du ein MP4 zum Veröffentlichen in der Hand. Der Editor ist in der Beta."
+    "lead": "Im Video-Editor kannst du Clips schneiden, Text einblenden und Untertitel gestalten. Das fertige Video kannst du als MP4 exportieren. Der Editor ist in der Beta."
   },
   {
     "url": "/docs/guides/bilder-videos/video-untertiteln",
@@ -362,19 +362,19 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/sonstiges/Kennzeichnungs-Guide",
     "title": "Kennzeichnung grünerierter Inhalte",
     "category": "Sonstiges",
-    "lead": "Bei der Nutzung des Grünerators stellen sich viele von euch Fragen der Transparenz: Wann muss ich kennzeichnen, dass ein Text von KI erstellt wurde und wann nicht?"
+    "lead": "Bei KI-Inhalten unterscheiden sich die Transparenzpflichten je nach Inhalt und Verwendung. Die Anforderungen für Anbieter und für Menschen oder Organisationen, die solche Inhalte veröffentlichen, sin…"
   },
   {
     "url": "/docs/sonstiges/notebook",
     "title": "Deine Daten im Grünerator",
     "category": "Sonstiges",
-    "lead": "Landesverbände und Abgeordnetenbüros können ein Grünerator Notebook erwerben und eigene Daten in den Grünerator einpflegen. Damit ermöglicht ihr, dass Basismitglieder und Kommunalos den Grünerator da…"
+    "lead": "Landesverbände und Abgeordnetenbüros können über dieses Angebot ein Notebook für ihre Organisation anfragen. Damit stellt ihr beispielsweise eigene Beschlüsse oder Positionspapiere für die Recherche…"
   },
   {
     "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
     "title": "Risiken und Gefahren",
     "category": "Sonstiges",
-    "lead": "Zugegeben, KI ist praktisch. Aber wir wären nicht bei den GRÜNEN, wenn wir nicht auch darauf achten würden, welche Risiken und Gefahren KI zugrunde liegen. Ich würde folgende Punkte fokussieren:"
+    "lead": "Sprachmodelle helfen beim Entwerfen, Zusammenfassen und Recherchieren. Auch ein flüssig geschriebener Text kann falsche Zahlen, verzerrte Darstellungen oder erfundene Quellen enthalten. Für die polit…"
   },
   {
     "url": "/docs/sonstiges/wie-diese-doku-entsteht",
@@ -386,7 +386,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/sonstiges/wie-llms-funktionieren",
     "title": "Wie LLMs funktionieren",
     "category": "Sonstiges",
-    "lead": "Ein großes Sprachmodell, wie zum Beispiel ChatGPT , ist ein KI-Modell, das darauf trainiert ist, menschenähnlichen Text zu verstehen und zu erzeugen. Es ist im Kern eine hochentwickelte Anwendung von…"
+    "lead": "Ein großes Sprachmodell (LLM, englisch large language model) verarbeitet Sprache und kann zum Beispiel Texte entwerfen, zusammenfassen oder übersetzen. ChatGPT und der Grünerator sind Anwendungen, di…"
   },
   {
     "url": "/docs/webinare",
@@ -411,7 +411,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Bekannte Barrieren und Auswege",
     "anchor": "#bekannte-barrieren-und-auswege",
     "category": "Basics",
-    "text": "Zeichenflächen (Sharepics, Whiteboards) bekommt ein Screenreader nur als Kurzfassung, nicht ihr Aussehen. Den Inhalt erreichst du über die Element-Listen oben. Freihand-Zeichnen geht nur mit Maus, Finger oder Stift. Notizen, Formen, Text und Verbinder legst du ohne Zeichnen an. Videos ohne Untertitel: Nur Videos aus dem Untertitel-Werkzeug (Simple Reel) haben eine Untertitelspur. Für andere eigene Videos erzeugt „Untertitel erzeugen“ in der Mediathek eine. Der Gruenerator Video Editor kommt von einem externen Anbieter und ist nicht geprüft. Barrierefrei bedienbar ist Simple Reel (/studio/video). Widgets fremder Konnektoren im Chat können wir nicht prüfen. Mobil-App: Bei der größten Systemschrift brechen einzelne lange Wörter noch mitten im Wort um. Wie VoiceOver und TalkBack auf echten Geräten vorlesen, ist noch nicht geprüft. Seiten außerhalb unserer automatischen Prüfung können einzelne Farbpaare mit zu wenig Kontrast haben."
+    "text": "Zeichenflächen (Sharepics, Whiteboards) bekommt ein Screenreader nur als Kurzfassung, nicht ihr Aussehen. Den Inhalt erreichst du über die Element-Listen oben. Freihand-Zeichnen geht nur mit Maus, Finger oder Stift. Notizen, Formen, Text und Verbinder legst du ohne Zeichnen an. Bei Videos aus Auto-Untertitel kannst du in der Vorschau und auf der geteilten Seite eine Untertitelspur einschalten, wenn ein Transkript vorliegt. Die exportierte Videodatei zeigt die Untertitel fest im Bild. Für ein eigenes Video in der Mediathek wählst du im Kartenmenü Untertiteln. Der Gruenerator Video Editor kommt von einem externen Anbieter und ist nicht geprüft. Barrierefrei bedienbar ist Simple Reel (/studio/video). Widgets fremder Konnektoren im Chat können wir nicht prüfen. Mobil-App: Bei der größten Systemschrift brechen einzelne lange Wörter noch mitten im Wort um. Wie VoiceOver und TalkBack auf echten Geräten vorlesen, ist noch nicht geprüft. Seiten außerhalb unserer automatischen Prüfung können einzelne Farbpaare mit zu wenig Kontrast haben."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -435,7 +435,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Exporte",
     "anchor": "#exporte",
     "category": "Basics",
-    "text": "Am zugänglichsten: PDFs aus Chat, Dokumenten, Briefen und Explainables. Sie sind getaggt, mit Struktur, Sprache und Titel, und bestehen die automatische Prüfung nach PDF/UA-1. Brauchst du ein zugängliches PDF, nimm diesen Weg. PDFs aus dem Sharepic-Editor sind ebenfalls getaggt und in Lesereihenfolge. Fotos lesen sich nur vor, wenn du ihnen im Editor eine Bildbeschreibung gibst, sonst gelten sie als Schmuck. PowerPoint und Word tragen Folientitel und Bildbeschreibungen. Linien- und Balkendiagramme in PowerPoint aus dem Sharepic-Editor unterscheiden ihre Reihen nur über die Farbe. Eingeschränkt: PDFs aus dem PDF-Editor sind nur getaggt, wenn du lediglich ein Formular ausgefüllt hast. Ältere Whiteboards kommen als Bild ohne Text ins PDF. Den Alternativtext zum Posten eines Sharepics trägst du unter „Herunterladen und Teilen“ ein, bei mehreren Seiten für jede Seite einzeln. Im Chat schlägt „Alt-Text vorschlagen“ einen vor."
+    "text": "Am zugänglichsten: PDFs aus Chat, Dokumenten, Briefen und Explainables. Sie sind getaggt, mit Struktur, Sprache und Titel, und bestehen die automatische Prüfung nach PDF/UA-1. Brauchst du ein zugängliches PDF, nimm diesen Weg. PDFs aus dem Sharepic-Editor sind ebenfalls getaggt und in Lesereihenfolge. Fotos lesen sich nur vor, wenn du ihnen im Editor eine Bildbeschreibung gibst, sonst gelten sie als Schmuck. PowerPoint und Word tragen Folientitel und Bildbeschreibungen. Linien- und Balkendiagramme in PowerPoint aus dem Sharepic-Editor unterscheiden ihre Reihen nur über die Farbe. Eingeschränkt: PDFs aus dem PDF-Editor sind nur getaggt, wenn du lediglich ein Formular ausgefüllt hast. Ältere Whiteboards kommen als Bild ohne Text ins PDF. Den Alternativtext zum Posten eines Sharepics kannst du im Editor über Teilen → Beschreibung pro Seite eintragen. Unter Tools → Alt-Texte kannst du Beschreibungen vorschlagen lassen und kopieren. In der Seitenleiste im Chat gibt es dafür Alt-Text vorschlagen."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -795,7 +795,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Bildnachweise & Lizenzen",
     "anchor": "",
     "category": "Allgemein",
-    "text": "Der Sharepic- und Canvas-Editor des Grünerators nutzt großartige, frei verfügbare Icon- und Illustrations-Sammlungen. Alle hier eingesetzten Sets sind kostenlos für private und kommerzielle Nutzung freigegeben. Ein herzliches Dankeschön an die Künstler:innen und Communities, die diese Werke offen zugänglich machen. 💚 Insgesamt stehen im Editor rund 17.000 Icons und 2.195 Illustrationen zur Verfügung."
+    "text": "Im Sharepic- und Canvas-Editor findest du Icons und Illustrationen aus den folgenden Sammlungen. Für jedes Set gelten die Bedingungen der jeweiligen Lizenz."
   },
   {
     "url": "/docs/bildnachweise",
@@ -808,10 +808,18 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/bildnachweise",
     "pageTitle": "Bildnachweise & Lizenzen",
+    "heading": "Fotos",
+    "anchor": "#fotos",
+    "category": "Allgemein",
+    "text": "Bei Fotos aus Unsplash findest du im Teilen-Menü des Studio-Editors unter Beschreibung den Fotonachweis, sofern er für das Design hinterlegt ist. Die Nutzungsbedingungen für frei verfügbare Bilder findest du bei Unsplash. Unsplash-Lizenz"
+  },
+  {
+    "url": "/docs/bildnachweise",
+    "pageTitle": "Bildnachweise & Lizenzen",
     "heading": "Icons",
     "anchor": "#icons",
     "category": "Allgemein",
-    "text": "Sammlung | Urheber:in | Anzahl | Lizenz | Quelle | ------------------- | ---------------------- | ------ | ---------- | ---------------------------------------------------------------------------------------------------------- | Tabler Icons | Paweł Kuna & Community | 6.100 | MIT | tabler.io/icons · GitHub | Remix Icon | Remix Design | 3.200 | Apache 2.0 | remixicon.com | Bootstrap Icons | Bootstrap | 2.100 | MIT | icons.getbootstrap.com | Lucide | Lucide Contributors | 1.800 | ISC | lucide.dev | Iconoir | Luca Burgio | 1.700 | MIT | iconoir.com | Heroicons | Tailwind Labs | 1.300 | MIT | heroicons.com | Flowbite Icons | Themesberg | 800 | MIT | flowbite.com/icons · GitHub | Die Icons sind lokal gebündelt (@iconify-json/) und funktionieren vollständig offline; jede Sammlung wird als eigener Lazy-Chunk nachgeladen."
+    "text": "Die sieben gebündelten Iconify-Sammlungen enthalten rund 18.000 Icons. Die Zahlen beziehen sich auf die im Grünerator eingesetzten Paketversionen und zählen die Aliasnamen im Editor nicht mit. Sammlung | Urheber:in | Anzahl | Lizenz | Quelle | ------------------- | ---------------------- | -----: | ---------- | ----------------------------------------------------------------------------------------- | Tabler Icons | Paweł Kuna & Community | 6.947 | MIT | Tabler Icons | Remix Icon | Remix Design | 3.229 | Apache 2.0 | Gebündelte Remix-Icon-Sammlung | Bootstrap Icons | Bootstrap | 2.084 | MIT | Bootstrap Icons | Lucide | Lucide Contributors | 2.095 | ISC | Lucide | Iconoir | Luca Burgio | 1.682 | MIT | Iconoir | Heroicons | Tailwind Labs | 1.288 | MIT | Heroicons | Flowbite Icons | Themesberg | 804 | MIT | Flowbite Icons |"
   },
   {
     "url": "/docs/bildnachweise",
@@ -819,7 +827,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Illustrationen",
     "anchor": "#illustrationen",
     "category": "Allgemein",
-    "text": "Sammlung | Urheber:in | Anzahl | Lizenz | Quelle | --------------------- | ----------------------------- | ------ | --------------------------------------------------------------------- | --------------------------------------------------------- | unDraw | Katerina Limpitsouni | 1.608 | unDraw-Lizenz (frei, ohne Namensnennung) | undraw.co | Open Peeps | Pablo Stanley | 189 | CC0 (Public Domain) | openpeeps.com | Free Gophers Pack | Maria Letta | 153 | CC0 (Public Domain) | GitHub | illlustrations.co | Vijay Verma | 131 | MIT | illlustrations.co | Transhumans | Pablo Stanley | 38 | Kostenlos (privat & kommerziell) | transhumans.xyz | Open Doodles | Pablo Stanley | 33 | CC0 (Public Domain) | opendoodles.com | Humaaans | Pablo Stanley | 32 | Kostenlos (privat & kommerziell) | humaaans.com | React Kawaii | Miuki Miu (Elizabet Oliveira) | 11 | MIT | reactkawaii.com |"
+    "text": "Sammlung | Urheber:in | Anzahl | Lizenz | Quelle | --------------------- | ----------------------------- | ------ | --------------------------------------------------------------------- | --------------------------------------------------------- | unDraw | Katerina Limpitsouni | 1.608 | unDraw-Lizenz (frei, ohne Namensnennung) | undraw.co | Open Peeps | Pablo Stanley | 189 | CC0 (Public Domain) | openpeeps.com | Free Gophers Pack | Maria Letta | 153 | CC0 (Public Domain) | GitHub | illlustrations.co | Vijay Verma | 131 | MIT | illlustrations.co | Transhumans | Pablo Stanley | 38 | Kostenlos (privat & kommerziell) | transhumans.xyz | Open Doodles | Pablo Stanley | 33 | CC0 (Public Domain) | opendoodles.com | Humaaans | Pablo Stanley | 32 | Kostenlos (privat & kommerziell) | humaaans.com | React Kawaii | Miuki Miu (Elizabet Oliveira) | 11 | MIT | reactkawaii.com | Für unDraw gelten besondere Bedingungen, unter anderem für die Weitergabe als Sammlung und für KI-Training. unDraw-Lizenz"
   },
   {
     "url": "/docs/guides",
@@ -835,7 +843,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie erstelle ich KI-Bilder?",
     "anchor": "",
     "category": "Guides",
-    "text": "Am Ende hast du ein eigenes KI-Bild als Datei oder eine Grundlage für ein Sharepic. Du brauchst keine Bildbearbeitungskenntnisse; entscheidend ist eine gute Beschreibung."
+    "text": "Erstelle oder bearbeite KI-Bilder direkt im Grünerator-Chat. Das Ergebnis erscheint in der Antwort. Du kannst es als Bilddatei speichern oder im Studio als Grundlage für ein Sharepic verwenden."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -843,7 +851,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ausgabe",
     "anchor": "#ausgabe",
     "category": "Guides",
-    "text": "Herunterladen: Der Button oben rechts speichert die gerade ausgewählte Version als Bilddatei. Im Editor öffnen: Öffnet die ausgewählte Version im Studio-Canvas, etwa um daraus ein Sharepic mit Text und Gestaltungselementen zu machen. Neu starten: Das Pfeil-Symbol oben rechts löscht alle Versionen und führt zurück ins Studio."
+    "text": "Im Browser speichern. Klicke unter dem Bild auf Herunterladen. In der App speichern oder weitergeben. Tippe unter dem Bild auf Speichern für die Fotomediathek oder auf Teilen für das Teilen-Menü deines Geräts. Im Studio wiederfinden. Die Bilder landen automatisch unter Studio → Deine Inhalte. Wähle den Filter KI-Bilder, um sie schneller zu finden. Ein Sharepic gestalten. Mit Im Editor öffnen übernimmt der Studio-Editor das Bild als Hintergrund. Dort kannst du Text, Absender und weitere Gestaltungselemente ergänzen."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -851,31 +859,23 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Bild bearbeiten",
     "anchor": "#bild-bearbeiten",
     "category": "Guides",
-    "text": "Sobald ein Bild da ist, bearbeitet jede Nachricht im Chat dieses Bild: Schreibe nur die gewünschte Änderung in das Feld, zum Beispiel: „Entferne die Autos im Vordergrund und ergänze einen Zebrastreifen.“ Falls sich die KI an einem anderen Bild orientieren soll, hänge es über das Bild-Symbol neben dem Pfeil als Referenzbild an. Schicke die Anweisung mit dem Pfeil ab. Das Original bleibt erhalten; die Änderung erscheint im Chat und als neue Version in der Vorschau. Möchtest du eine ältere Version anders weiterbearbeiten, wählst du zuerst ihr Vorschaubild in der Versionsleiste unter der Vorschau und gibst dann die neue Anweisung ein. So entsteht ein neuer Zweig, ohne spätere Versionen zu löschen. Du kannst statt eines KI-Bildes auch ein eigenes Foto bearbeiten: Klicke im Studio links im Eingabefeld auf das Plus-Symbol (Importieren), wähle Foto hochladen … (JPEG, PNG oder WebP, bis 10 MB) und schreibe, was sich ändern soll. Mit Foto bedeutet Bild Bearbeiten statt Neuerstellen; das Foto öffnet sich im Bild-Editor und wird nach deiner Anweisung verändert. Der Bild-Editor hat keine eigene Startseite: Jedes neue Bild beginnt im Studio. Danach funktioniert das Bearbeiten genauso."
+    "text": "Möchtest du am zuletzt erzeugten Bild etwas ändern, schreibe im selben Chat einen Folgeauftrag. Benenne die Stelle möglichst genau und sag, was erhalten bleiben soll. Zum Beispiel „Ersetze das Auto links im Bild durch ein Lastenrad. Lass die Gebäude und die Perspektive unverändert.“ Die neue Fassung erscheint in einer eigenen Antwort. Für eine frühere Fassung kannst du das Bild aus der entsprechenden Antwort erneut anhängen."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
     "pageTitle": "Wie erstelle ich KI-Bilder?",
-    "heading": "Damit die Bilder glaubwürdig werden",
-    "anchor": "#damit-die-bilder-glaubwürdig-werden",
+    "heading": "Bild prüfen und kennzeichnen",
+    "anchor": "#bild-prüfen-und-kennzeichnen",
     "category": "Guides",
-    "text": "Beschreibe, was zu sehen sein soll — nicht nur das Thema. Wer ist im Bild? Wo spielt es? Welche Tageszeit, Perspektive und Stimmung soll es haben? Nenne Stil und Format im Text. „Illustration, Querformat“ oder „Story im Hochformat“ reicht. Keine falschen Tatsachenbilder. Ein KI-Bild darf nicht den Eindruck erwecken, es dokumentiere ein reales Ereignis, eine echte Person oder einen tatsächlichen Zustand, wenn das nicht stimmt. Prüfe Rechte und Privatsphäre. Lade nur Bilder hoch, die du verwenden darfst. Bei bearbeiteten Fotos brauchst du insbesondere die Rechte am Ausgangsbild und solltest abgebildete Personen nicht täuschend echt verändern."
+    "text": "Prüfe vor der Veröffentlichung, ob Menschen, Schilder und andere Details plausibel sind. Kennzeichne fiktive oder veränderte Szenen so, dass sie nicht für Aufnahmen eines realen Ereignisses gehalten werden. Verwende nur Ausgangsfotos, die du bearbeiten und für deinen Zweck verwenden darfst. Die Originaldatei aus dem Chat enthält eine maschinenlesbare KI-Kennzeichnung in den Metadaten. Beim Export aus dem Studio-Editor können diese Metadaten verloren gehen. Ergänze zur Veröffentlichung einen sichtbaren Hinweis wie „KI-generiert mit dem Grünerator“ im Motiv oder im Begleittext."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
     "pageTitle": "Wie erstelle ich KI-Bilder?",
-    "heading": "Einzelne Elemente gezielt ändern (Expertenmodus)",
-    "anchor": "#einzelne-elemente-gezielt-ändern-expertenmodus",
+    "heading": "Eigenes Foto bearbeiten",
+    "anchor": "#eigenes-foto-bearbeiten",
     "category": "Guides",
-    "text": "Manchmal soll nur ein Ding im Bild anders werden: ein Sonnenschirm weg, ein E-Scooter durch ein Lastenrad ersetzt. Dafür gibt es oben rechts den Expertenmodus (experimentell). Klicke auf Expertenmodus. Die KI erkennt die Elemente des Bildes und legt um jedes einen dezenten Rahmen. Fährst du mit der Maus darüber, erscheint sein Name, etwa „Sonnenschirm 2“. Klicke auf das Element, das sich ändern soll. Daneben öffnet sich ein kleines Menü. Schreibe unter Ersetzen durch …, was stattdessen dort sein soll, oder klicke auf Entfernen. Ziehst du den Rahmen, wandert das Element an die neue Stelle; der Punkt unten rechts ändert die Größe. Rückgängig setzt das Element zurück. Mit + in der Leiste unter dem Bild fügst du ein neues Element hinzu und beschreibst, was dort entstehen soll. Klicke auf Anwenden. Die Änderungen erscheinen im Chat, zum Beispiel „E-Scooter → ein Lastenrad mit grünem Rahmen“, und als neue Version. Die Erkennung startet erst, wenn du den Expertenmodus zum ersten Mal einschaltest, und dauert je nach Bild bis zu einer halben Minute. Danach wird jede neue Version im Hintergrund erkannt."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
-    "pageTitle": "Wie erstelle ich KI-Bilder?",
-    "heading": "Einzelne Elemente gezielt ändern (Expertenmodus)",
-    "anchor": "#einzelne-elemente-gezielt-ändern-expertenmodus",
-    "category": "Guides",
-    "text": "Schreibst du im Expertenmodus eine Nachricht in den Chat, nimmt sie die geänderten Rahmen mit. Auf dem Handy wechselt die Ansicht beim Einschalten in die Vorschau."
+    "text": "Hänge das Foto im Browser über + → Vom Gerät hochladen an. In der App findest du unter + die Optionen Fotos und Kamera. Weitere Anhänge sind in der Anleitung zu Dateien im Chat beschrieben. Beschreibe, was am Foto geändert werden soll. Mit @bildbearbeiten wählst du das Werkzeug direkt. Mit @stadtbegruenen kannst du gezielt eine Begrünung für ein Straßenfoto ausprobieren. Wenn du mehrere Fotos anhängst, benenne sie im Auftrag in der Reihenfolge des Uploads. Zum Beispiel „Nutze Bild 1 als Ausgangsfoto und orientiere dich bei den Farben an Bild 2.“"
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -883,7 +883,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Format und Größe einstellen",
     "anchor": "#format-und-größe-einstellen",
     "category": "Guides",
-    "text": "Beim Erstellen wählt die KI das Format aus deinem Text (Standard 4:5). Das Studio verwendet dafür diese Größen: 4:5: 1088 × 1360 Pixel 1:1: 1216 × 1216 Pixel 4:3: 1408 × 1056 Pixel 3:4: 1056 × 1408 Pixel 16:9: 1792 × 1008 Pixel 9:16: 1008 × 1792 Pixel Brauchst du ein anderes Format, nenne es in einer neuen Beschreibung im Studio."
+    "text": "Der Chat erstellt neue Bilder im Hochformat 4:5. Für ein anderes Ausgabeformat kannst du das Bild im Browser mit Im Editor öffnen als Design anlegen. Über Größe ändern stellst du dort beispielsweise ein Story-Format ein und kannst den Bildausschnitt anpassen."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -891,15 +891,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So geht's",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Studio öffnen. Öffne im Bereich Arbeiten das Studio. Dort gibt es ein einziges Eingabefeld, in dem du nur tippst, was du brauchst. Schreibe dabei „Bild“, „Foto“ oder „Illustration“, dann erkennt Auto rechts im Feld ein KI-Bild („Auto · KI-Bild“). Du kannst den Modus auch selbst auf Bild stellen. Bild konkret beschreiben. Du nennst Motiv, Ort, Perspektive, Licht und Stimmung. Zum Beispiel: „Eine schöne Stadt“ ist zu allgemein. „Geschützte Radwege“, die Tageszeit und der dokumentarische Stil geben dem Bild dagegen eine klare Richtung. Stil und Format im Text nennen. Du wählst beides nicht mehr aus, die KI liest es aus deiner Beschreibung. Ohne Hinweis entsteht ein realistisches Foto im Format 4:5. „Aquarell“, „Zeichnung“ oder „Comic“ ergeben eine Illustration, „Banner“ oder „Titelbild“ ein breites Bild (16:9), „Story“ ein schmales (9:16), „Profilbild“ ein quadratisches (1:1). Ein genanntes Seitenverhältnis gilt immer. Eigenes Foto verändern: Klicke links im Feld auf das Plus-Symbol (Importieren), wähle Foto hochladen … (JPEG, PNG oder WebP, bis 10 MB) und beschreibe die Änderung. Im Modus Bild wird dann dieses Foto bearbeitet statt ein neues Bild erzeugt. Absenden."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
-    "pageTitle": "Wie erstelle ich KI-Bilder?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "Drücke Enter oder klicke auf den lila Pfeil. Das Bild entsteht im Bild-Editor, der sich in einem neuen Tab öffnet: links der Chat mit deinen Anweisungen, rechts die Vorschau. Solange das Bild entsteht, zeigt die Vorschau eine Platzhalter-Karte. Auf dem Handy wechselst du über die Reiter Chat und Vorschau. Kennzeichnung. Jedes Bild aus dem Bild-Editor trägt sichtbar „KI-Generiert mit dem Grünerator“; die maschinenlesbare Kennzeichnung steht zusätzlich in den Metadaten. Ergebnis prüfen. Prüfe anschließend Format und Kennzeichnung sowie Menschen, Gegenstände, Schilder und die politische Aussage: KI-Bilder können überzeugend wirken und trotzdem falsche oder unplausible Details enthalten."
+    "text": "Öffne den Chat im Browser oder in der Grünerator-App. Schreibe, welches Bild du erstellen möchtest. Mit @bildgenerieren kannst du das Werkzeug Bildgenerierung direkt auswählen. Beschreibe das Motiv und gib dem Bild einen Stil. Konkrete Angaben zu Perspektive, Licht und Farben helfen, etwa „aus der Vogelperspektive“, „warmes Abendlicht“ oder „als Aquarell“. Ohne Stilvorgabe erstellt der Grünerator ein fotorealistisches Motiv. Sende die Nachricht. Sobald das Bild fertig ist, kannst du es im Chat anklicken oder antippen, um es größer anzusehen."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -907,7 +899,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Wie erstelle ich ein Sharepic? — mit einer Vorlage, im Studio oder direkt im Chat starten Kennzeichnungs-Guide — Kennzeichnung von KI-Bildern und -Videos Bildnachweise & Lizenzen — Quellen und Lizenzen der Icons und Illustrationen im Canvas"
+    "text": "Wie erstelle ich ein Sharepic? Kennzeichnungs-Guide Bildnachweise & Lizenzen"
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -915,7 +907,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Das Bild trifft die Idee nicht? Formuliere die Beschreibung konkreter und ändere nur einen Aspekt pro neuer Variante. So erkennst du, welche Anweisung wirkt. Eine Änderung geht zu weit? Wähle in der Versionsleiste wieder die passende frühere Version und arbeite von dort weiter. Das Ergebnis soll ein Social-Media-Motiv werden? Öffne es mit „Im Editor öffnen“ und ergänze dort Überschrift, Absender und weitere Gestaltung."
+    "text": "Der Chat antwortet mit Text? Wähle @bildgenerieren für ein neues Bild oder @bildbearbeiten für ein vorhandenes. Der Chat bearbeitet das falsche Bild? Hänge die gewünschte Fassung an die neue Nachricht an und beschreibe die Änderung direkt dazu. Das Bild fehlt im Studio? Aktualisiere die Übersicht und prüfe den Filter KI-Bilder. Du kannst das Ergebnis auch direkt in der Chat-Antwort herunterladen."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -923,7 +915,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie erstelle ich ein Sharepic?",
     "anchor": "",
     "category": "Guides",
-    "text": "Am Ende hast du ein fertiges Sharepic oder Karussell im Grünen-Design. Du kannst mit einer Vorlage beginnen, deinen Text im Studio eingeben oder das Sharepic direkt im Chat anfordern. Wenn du noch überlegst, wie dein Sharepic aussehen soll, springe zu Form wählen."
+    "text": "Erstelle ein einzelnes Bild oder ein Karussell im Grünen-Design. Im Chat beschreibst du dein Motiv und die Inhalte. Im Studio kannst du das fertige Design weiterbearbeiten oder mit einer leeren Seite anfangen."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -939,15 +931,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Direkt im Chat erstellen",
     "anchor": "#direkt-im-chat-erstellen",
     "category": "Guides",
-    "text": "Schreibe im normalen Chat zum Beispiel: „Erstelle dazu ein Sharepic“ oder „Mach daraus ein Karussell mit drei Slides“. Der Grünerator erzeugt das Sharepic direkt in der Antwort. Während das Sharepic entsteht, sagt der Grünerator in einem Satz, wie er es gestaltet; sobald es fertig ist, klappt dieser Satz unter „Gearbeitet für …“ ein. Fährst du mit der Maus über das Sharepic, erscheinen zwei Knöpfe (auf dem Handy sind sie immer sichtbar): „Bearbeiten“ (oder ein Klick aufs Bild) öffnet die Seitenleiste. Dort findest du „Herunterladen“, „Text bearbeiten“, „Im Studio öffnen“ und die Versionen. Solange die Seitenleiste offen ist, ändern weitere Nachrichten wie „Kürze die zweite Folie“ oder „Mach die Überschrift sachlicher“ genau dieses Sharepic. Das Download-Symbol speichert das Bild direkt. Im Chat vorgeschlagene Designs erscheinen unter „Diese Design-Optionen passen zu deinem Beitrag“. Mit „Mit meinem Text erstellen“ wird dein Beitrag in die gewählte Vorlage eingesetzt; „Kopie bearbeiten“ öffnet eine unveränderte Kopie."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Feinschliff ohne neue KI-Runde",
-    "anchor": "#feinschliff-ohne-neue-ki-runde",
-    "category": "Guides",
-    "text": "Mit „Feinschliff“ änderst du den Look sofort. Je nach Inhalt erscheinen dort „Zeilenboxen“, „Navigation“, „Nummerierung“, „Schluss-Slide“, „Liste“, „Zahl“, „Schlagzeile“ und „Diagramm“. Nicht passende Varianten sind ausgegraut. „Wie entworfen“ stellt den KI-Entwurf wieder her. Für Deutschland gibt es Tanne, Dunkeltanne, Grasgrün, Mint, Hellgrau, Creme, Aubergine und Weiß. Die eigene Österreich-Palette besteht aus Dunkelgrün, Hellgrün und Weiß. Bei mehreren Slides kannst du außerdem helle und dunkle Farben abwechseln lassen. Die nächste Chat-Nachricht baut auf deinem umgestalteten Stand auf. Beispiel mit erfundenen Terminen, KI-generiert mit dem Grünerator."
+    "text": "Öffne den Chat und beschreibe dein Sharepic. Nenne die Form, die Zielgruppe und die Kernaussage. Wenn bereits ein Beitrag im Gespräch steht, genügt etwa „Mach daraus ein Karussell mit drei Folien“. Im Browser kannst du das Werkzeug auch über @sharepic auswählen. Möchtest du eigene Fotos einsetzen, hänge sie im Browser über + → Vom Gerät hochladen an. In der App öffnest du + → Fotos. Sag im Auftrag, wo das Foto hin soll, etwa „Nutze das angehängte Foto auf der ersten Folie als Hintergrund“. Pro Sharepic sind bis zu vier eigene Fotos möglich. Schicke den Auftrag ab. Der Entwurf erscheint in der Antwort. Bei einem Karussell kannst du die Folien einzeln ansehen. Wenn der Chat passende Vorlagen vorschlägt, setzt Mit meinem Text erstellen den Beitrag in das gewählte Design ein. Mit Kopie bearbeiten öffnest du eine Kopie der Vorlage."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -955,7 +939,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Form wählen",
     "anchor": "#form-wählen",
     "category": "Guides",
-    "text": "Im Sharepic-Creator kannst du die gewünschte Form im Auftrag nennen. Alle folgenden Formen gibt es im deutschen und im österreichischen Design. Was möchtest du zeigen? | Welche Form passt? | ------------------------------------------------ | -------------------------------------------------------------------------------------------- | Eine Aussage, ein Zitat oder ein Gespräch | Einzelbild, Zitat oder Interview | Mehrere Aussagen in einer Geschichte | Karussell mit drei bis acht Slides | Einen Ablauf, eine Kennzahl oder ihre Berechnung | Infografik, Große Zahl oder Rechnung | Mehrere Werte oder ein Motiv mit Daten | Diagramm oder Faktenbild | Zwei Positionen oder verbreitete Behauptungen | Vergleich oder Faktencheck | Eine Meldung, ein Spiel oder einen Termin | Schlagzeile, Bingo, Veranstaltung für einen oder Termine für mehrere Termine | Die folgenden Beispiele zeigen dieselbe Diagrammform im deutschen und österreichischen Design. Die Werte sind erfunden."
+    "text": "Nenne die Form im Chat-Auftrag. Die folgenden Formen gibt es im deutschen und im österreichischen Design. Was möchtest du zeigen? | Welche Form passt? | ------------------------------------------------ | -------------------------------------------------------------------------------------------- | Eine Aussage, ein Zitat oder ein Gespräch | Einzelbild, Zitat oder Interview | Mehrere Aussagen in einer Geschichte | Karussell mit zwei bis acht Folien | Einen Ablauf, eine Kennzahl oder ihre Berechnung | Infografik, Große Zahl oder Rechnung | Mehrere Werte oder ein Motiv mit Daten | Diagramm oder Faktenbild | Zwei Positionen oder verbreitete Behauptungen | Vergleich oder Faktencheck | Eine Meldung, ein Spiel oder einen Termin | Schlagzeile, Bingo, Veranstaltung für einen oder Termine für mehrere Termine | Eine Person oder ein Teammitglied | Vorstellung, zum Beispiel als Steckbrief | Die Beispiele zeigen dieselbe Diagrammform im deutschen und österreichischen Design. Die Werte sind erfunden."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Wie erstelle ich ein Sharepic?",
+    "heading": "Im Chat überarbeiten",
+    "anchor": "#im-chat-überarbeiten",
+    "category": "Guides",
+    "text": "Öffne im Browser am Einzelbild Bearbeiten oder klicke auf das Bild. Beim Karussell wählst du Im Chat bearbeiten. Die Seitenleiste zeigt, welches Sharepic aktiv ist. Schreib dann zum Beispiel „Mach die Überschrift sachlicher“ oder „Tausche Folie 2 und 3“. Mit Bereich markieren kannst du der KI eine Stelle zeigen. Wähle bei einem Karussell vorher die passende Folie. Bei Einzelbildern stehen je nach Entwurf direkte Werkzeuge wie Text bearbeiten, Hintergrund tauschen und Größe ändern zur Verfügung. Wenn unter der Karte Als Story (9:16) oder Als Beitrag (4:5) angezeigt wird, kannst du die Größe direkt dort wechseln. Prüfe danach den Bildausschnitt und die Textumbrüche."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -963,23 +955,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Im Editor weiterarbeiten",
     "anchor": "#im-editor-weiterarbeiten",
     "category": "Guides",
-    "text": "Mit „Herunterladen“ speicherst du ein einzelnes Sharepic als PNG. Bei einem Karussell heißt der Button „Als ZIP herunterladen“. Mit „Im Editor öffnen“ wird das Ergebnis als bearbeitbare Leinwand angelegt; bei einem Karussell wird jede Slide zu einer eigenen Seite. Dort kannst du Texte, Größen, Positionen und weitere Gestaltungselemente einzeln ändern. Aus dem normalen Chat erreichst du den Editor über „Bearbeiten“ und dann „Im Studio öffnen“. Die einzelnen Schritte mit Screenshots findest du im Guide Wie bearbeite ich Sharepics im Editor?."
+    "text": "Wähle im Browser in der Seitenleiste Im Studio öffnen. Ein Karussell kannst du auch über Studio direkt an seiner Chat-Karte öffnen. Jede Folie wird zu einer eigenen Seite. Im Editor kannst du Texte, Größen, Anordnung und weitere Elemente einzeln ändern. Die Schritte mit Screenshots findest du in der Anleitung zum Sharepic-Editor. Direkt im Chat speicherst du im Browser ein einzelnes Sharepic über Herunterladen als PNG. Beim Karussell lädt Als ZIP an der Karte oder Alle als ZIP in der Seitenleiste die Folien gemeinsam herunter. Im Studio findest du deine Designs unter Deine Inhalte."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
     "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Im Sharepic-Creator überarbeiten",
-    "anchor": "#im-sharepic-creator-überarbeiten",
+    "heading": "Im Studio starten",
+    "anchor": "#im-studio-starten",
     "category": "Guides",
-    "text": "Jede weitere Nachricht bearbeitet den aktuellen Entwurf. Beschreibe nur die gewünschte Änderung, zum Beispiel: Im Web kannst du im Creator über „Eigenes Foto anhängen“ weitere Fotos ergänzen, solange insgesamt höchstens vier verwendet werden. Nach einem Neuladen stellt der Browser die letzte Creator-Unterhaltung samt Gestaltung wieder her."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Im Studio aus Text erstellen",
-    "anchor": "#im-studio-aus-text-erstellen",
-    "category": "Guides",
-    "text": "Studio öffnen. Öffne im Bereich Arbeiten das Studio. In der Mitte steht das Eingabefeld „Erstellen oder suchen“. Sharepic auswählen. Rechts im Eingabefeld steht zunächst „Auto“. Sobald dein Text nach einem Sharepic klingt, erscheint „Auto · Sharepic“. Du kannst über „Modus wählen“ auch direkt „Sharepic“ einstellen. Ist unklar, was entstehen soll, wird es ein Sharepic; ein falsch erkannter Modus lässt sich dort ebenfalls umstellen. Auftrag eingeben. Beschreibe Thema, Form, Zielgruppe und Kernaussage. Nenne zum Beispiel „Einzelbild“, „Karussell“, „Zitat“, „Termine“, „Große Zahl“ oder „Diagramm“. Über Importieren und Foto hochladen … kannst du im Web bis zu vier eigene Fotos anhängen. Erstellen. Klicke auf „Erstellen“ oder drücke Enter. Der Sharepic-Creator öffnet sich in einem neuen Tab als „Sharepic aus Freitext“. Links siehst du den Chat, rechts die Vorschau. Entwurf prüfen. Bei einem Karussell blätterst du durch mehrere Slides. Im Chat steht außerdem, ob eine Illustration KI-generiert ist, ein eigenes Foto verwendet wurde oder von wem ein Stockfoto auf Unsplash stammt."
+    "text": "Öffne das Studio und wähle ein Format wie Instagram-Beitrag (4:5), Facebook-Beitrag (1:1) oder Instagram-Story (9:16). Der Editor öffnet eine leere Seite mit dem Bereich Vorlagen. Wähle dort ein passendes Design oder füge der leeren Seite eigene Texte, Bilder und Formen hinzu."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -987,7 +971,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "In der App",
     "anchor": "#in-der-app",
     "category": "Guides",
-    "text": "Öffne „Arbeiten“, tippe auf „Neu erstellen“ und wähle „Bild erstellen“. Stelle im Eingabefeld den Modus auf „Sharepic“ und schicke deine Beschreibung ab. Danach wischst du im Chat durch die Slides, öffnest „Feinschliff“ über das Regler-Symbol und wechselst über „Im Editor öffnen“ oben rechts in den Editor. Im Feinschliff heißt die Rückkehr zum ursprünglichen Entwurf in der App „Zurücksetzen“. In der App kannst du derzeit keine eigenen Fotos anhängen. Die Creator-Sitzung wird dort außerdem nicht gespeichert."
+    "text": "Starte das Sharepic im normalen Chat und wische bei einem Karussell durch die Folien. Tippe auf ein Bild, um es zu vergrößern. Halte das Bild oder eine Folie gedrückt. Wähle Teilen, um das angezeigte Bild weiterzugeben, oder In Galerie speichern, um es auf dem Gerät abzulegen. Im Studio bearbeiten öffnet das ganze Design."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1003,7 +987,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Mit einer Vorlage beginnen",
     "anchor": "#mit-einer-vorlage-beginnen",
     "category": "Guides",
-    "text": "Vorlagen öffnen. Öffne Vorlagen. Die Seite heißt „Vorlagen-Datenbank“. Unter „Filter“ kannst du „Grünerator“ auswählen; über „Vorlagen durchsuchen …“ suchst du nach Thema oder Form. Vorlage ansehen. Klicke auf eine Vorlage. Die Detailansicht zeigt alle Seiten, das Land und die Sharepic-Form. Enthält die Vorlage ein Unsplash-Foto, steht dort auch der Fotonachweis. Vorlage verwenden. Mit „Kopie bearbeiten“ öffnest du eine eigene Kopie direkt im Studio-Editor. Unter „Im Chat erstellen“ findest du außerdem passende Beispiel-Eingaben. Klicke auf eine Eingabe, um sie im Sharepic-Creator zu öffnen, oder nutze „Kopieren“. Eine Kopie übernimmt zunächst Aufbau, Farben und Texte der Vorlage. Im Editor kannst du jedes Element einzeln ändern."
+    "text": "Öffne Vorlagen. In der Vorlagen-Datenbank kannst du im Browser nach einem Thema oder einer Form suchen, etwa „Einladung“ oder „Karussell“. Öffne eine Grünerator-Vorlage. In der Detailansicht siehst du die Seiten, das Land und die Form. Bei einem Unsplash-Foto steht der Fotonachweis dabei. Mit Kopie bearbeiten erhältst du eine eigene bearbeitbare Kopie. Im Browser kannst du auch Im Chat erstellen wählen oder eine Beispiel-Anfrage anklicken. Der Chat öffnet sich mit der Vorlage und einem Auftrag, den du vor dem Absenden anpassen kannst. In der App startet das Antippen eines Vorlagenbeispiels den Auftrag im Chat."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1011,7 +995,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Vor dem Veröffentlichen prüfen",
     "anchor": "#vor-dem-veröffentlichen-prüfen",
     "category": "Guides",
-    "text": "Stimmen Zahlen, Namen, Daten, Zitate und politische Aussagen mit deinen Quellen überein? Darfst du eigene oder gefundene Fotos verwenden, und ist der nötige Fotonachweis dabei? Ist die sichtbare KI-Kennzeichnung korrekt? Lass sie auch bei Änderungen im Editor stehen. Sind alle Texte gut lesbar und auf jeder Slide vollständig? Beispielrechnung ohne echte Messwerte, KI-generiert mit dem Grünerator."
+    "text": "Stimmen Zahlen, Namen, Daten, Zitate und politische Aussagen mit deinen Quellen überein? Darfst du eigene oder gefundene Fotos verwenden, und ist der nötige Fotonachweis dabei? Ist die sichtbare KI-Kennzeichnung korrekt? Lass sie auch bei Änderungen im Editor stehen. Sind alle Texte gut lesbar und auf jeder Folie vollständig? Hast du einen Alt-Text für die Veröffentlichung? In der Seitenleiste im Browser kannst du ihn für das Bild oder jede einzelne Folie vorschlagen lassen, prüfen und kopieren. Beispielrechnung ohne echte Messwerte, KI-generiert mit dem Grünerator. Im Chat steht bei neu erstellten Sharepics, woher die Bilder stammen. Dort siehst du etwa, ob ein eigenes Foto, ein Stockfoto oder ein KI-Bild verwendet wurde. Prüfe bei einem Stockfoto den angegebenen Fotonachweis."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1027,7 +1011,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Welcher Einstieg passt zu mir?",
     "anchor": "#welcher-einstieg-passt-zu-mir",
     "category": "Guides",
-    "text": "Vorlage verwenden Du suchst zuerst einen passenden Look und ersetzt anschließend die Inhalte. Im Studio erstellen Du hast schon ein Thema oder einen Text und möchtest daraus gezielt ein Sharepic machen. Im Chat erstellen Du arbeitest ohnehin an einem Beitrag und möchtest im selben Gespräch ein Sharepic dazu erzeugen."
+    "text": "Im Chat erstellen Du möchtest aus einem Thema oder einem vorhandenen Beitrag einen Entwurf machen. Vorlage verwenden Du hast ein passendes Design gefunden und willst Text und Bilder austauschen. Im Studio starten Du möchtest die Größe zuerst festlegen und das Design selbst aufbauen."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
@@ -1035,7 +1019,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie bearbeite ich Sharepics im Editor?",
     "anchor": "",
     "category": "Guides",
-    "text": "In etwa fünf bis zehn Minuten passt du Texte, Farben und Anordnung eines vorhandenen Sharepics an und lädst das Ergebnis herunter. Dieser Guide zeigt den Editor im Browser; die Screenshots stammen aus einem österreichischen Beispiel-Karussell."
+    "text": "Im Studio-Editor kannst du jede Seite eines Sharepics einzeln bearbeiten. Diese Anleitung zeigt die Bedienung im Browser. Die Screenshots zeigen ein österreichisches Beispiel-Karussell."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
@@ -1043,7 +1027,39 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Damit die Bearbeitung gelingt",
     "anchor": "#damit-die-bearbeitung-gelingt",
     "category": "Guides",
-    "text": "Kurze Texte bleiben lesbar. Prüfe nach jeder Änderung Zeilenumbrüche und Abstände auf jeder Seite. Gezielt stapeln. Über das Rechtsklick-Menü kannst du ein Objekt beispielsweise Ganz nach vorne holen oder Ganz nach hinten legen. KI gezielt einsetzen. Unter Chat kannst du Änderungen beschreiben. Prüfe anschließend das Ergebnis auf allen betroffenen Seiten."
+    "text": "Alt-Texte für die Veröffentlichung. Unter Tools → Alt-Texte kannst du dir für die aktuelle Seite oder alle Seiten Beschreibungen vorschlagen lassen. Prüfe die Texte und kopiere sie beim Veröffentlichen in die Alternativtext-Felder. Seitenelemente per Tastatur erreichen. Aktiviere im Browser unter Einstellungen → Allgemein → Bedienungshilfen die Option Seitenelemente im Editor. Mit Alt + Umschalt + E öffnest du die Liste mit den Elementen der aktuellen Seite in Vorlesereihenfolge. Vor dem Veröffentlichen prüfen. Stimmen Namen, Zahlen und Zitate? Sind die Texte vollständig lesbar und die Bildnachweise korrekt? Erhalte die erforderliche KI-Kennzeichnung auch beim Export."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
+    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
+    "heading": "Format ändern",
+    "anchor": "#format-ändern",
+    "category": "Guides",
+    "text": "Klicke oben auf Größe ändern und wähle das gewünschte Format, zum Beispiel Instagram-Story (9:16). Mit Die Größe dieses Designs anpassen änderst du alle Seiten des geöffneten Designs. Wählst du Kopieren & Größe ändern, entsteht ein zweites Design im neuen Format. Bei einem Karussell kannst du unter Seiten für die Kopie auswählen, welche Seiten in die Kopie übernommen werden. Prüfe danach Bildausschnitte und Textumbrüche."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
+    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
+    "heading": "Herunterladen",
+    "anchor": "#herunterladen",
+    "category": "Guides",
+    "text": "Öffne oben rechts Teilen → Download, wähle ein Format und klicke auf Herunterladen. Was brauchst du? | Einstellung | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | Ein einzelnes Bild | Wähle PNG, JPG oder WebP. Bei mehreren Seiten wählst du Aktuelle Seite. Du kannst die Auflösung 1× oder 2× wählen. PNG und WebP unterstützen auch einen transparenten Hintergrund. | Alle Folien als Bilddateien | Wähle das Bildformat und unter Seiten auswählen die Option Alle … Seiten (ZIP). Das ZIP enthält eine Datei pro Seite im gewählten Format. Die Schalter für Auflösung und Transparenz stehen bei diesem Bildexport nur für die aktuelle Seite zur Verfügung. | Ein Dokument zum Weitergeben | Wähle PDF. Alle Seiten stehen in einer Datei. | Eine skalierbare Grafik | Wähle SVG (Vektor). Bei mehreren Seiten kannst du die aktuelle Seite oder alle Seiten zusammen als ZIP exportieren. |"
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
+    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
+    "heading": "Karussell-Seiten ordnen",
+    "anchor": "#karussell-seiten-ordnen",
+    "category": "Guides",
+    "text": "Unten wechselst du über die Miniaturen zwischen den Seiten. Mit den Pfeilen oberhalb einer Seite verschiebst du sie nach vorne oder hinten. Mit Seite duplizieren übernimmst du die Gestaltung einer Seite als Ausgangspunkt für die nächste. Über + unten fügst du eine Seite hinzu. Mit Seite löschen entfernst du eine Seite."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
+    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
+    "heading": "Mit dem Chat bearbeiten",
+    "anchor": "#mit-dem-chat-bearbeiten",
+    "category": "Guides",
+    "text": "Öffne Chat, sofern der Chat für dein Design verfügbar ist. Beschreibe die Änderung möglichst konkret, etwa „Kürze die Überschrift auf Seite 2 und behalte die Farben bei.“ Prüfe den Vorschlag auf allen betroffenen Seiten und klicke Behalten oder Verwerfen."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
@@ -1051,15 +1067,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So geht's",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Sharepic öffnen. Öffne dein vorhandenes Sharepic im Studio. Du siehst die bearbeitbaren Seiten und unten ihre Miniaturen. Klicke auf die gewünschte Seite. Wenn du noch keinen Entwurf hast, beginne mit Sharepic erstellen. Text ändern. Doppelklicke auf einen Text auf der Leinwand und schreibe deine Korrektur. Mit einem Klick außerhalb beendest du die Eingabe. Alternativ öffnest du links Text und bearbeitest die vorhandenen Textfelder. Dort kannst du auch neue Texte hinzufügen. Gestaltung anpassen. Klicke ein Element an: Oben erscheint die dazu passende Werkzeugleiste, etwa für Textfarbe, Schriftgröße, Ausrichtung und Deckkraft. Ziehe das Element an seine neue Position oder nutze die Griffe am Auswahlrahmen zum Vergrößern und Verkleinern. Während der direkten Texteingabe kannst du Textstellen markieren und die angebotene Textformatierung verwenden. Bilder oder Elemente ergänzen. Unter Elemente findest du unter anderem Formen, Icons und Fotos. Eigene Bilder fügst du über Uploads hinzu. Anschließend wählst du das eingefügte Objekt auf der Leinwand aus und passt Größe und Position an. Karussell ordnen. Wechsle über die Miniaturen zwischen den Seiten."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "Die Pfeile oberhalb einer Seite verschieben sie nach oben oder unten. Seite duplizieren übernimmt ihren Aufbau in eine weitere Seite. Mit dem Plus unten ergänzt du eine Seite; Seite löschen entfernt eine Seite. Ergebnis herunterladen. Öffne oben rechts Teilen, dann Download. Für eine einzelne Seite wählst du PNG, JPG oder WebP und einfache oder doppelte Auflösung. Für das gesamte Karussell wählst du im Seitenmenü alle Seiten als ZIP und startest den Download. Das ZIP enthält PNG-Dateien mit festen Einstellungen; Formatwahl, Auflösung und Transparenz gelten dafür nicht."
+    "text": "Sharepic öffnen. Wähle im Studio unter Deine Inhalte dein Design aus. Bei einem Sharepic aus dem Chat findest du den Einstieg unter Bearbeiten → Im Studio öffnen. Ein Karussell kannst du direkt an der Chat-Karte über Studio öffnen. Brauchst du zuerst einen Entwurf, beginne mit Sharepic erstellen. Text ändern. Wähle über die Miniaturen unten die Seite aus. Doppelklicke auf den Text auf der Leinwand und ändere ihn. Ein Klick außerhalb beendet die Eingabe. Über Text kannst du vorhandene Texte in der Seitenleiste bearbeiten oder ein Textfeld hinzufügen. Gestaltung anpassen. Wähle ein Element aus. In der Werkzeugleiste erscheinen passende Einstellungen, etwa für Schriftgröße, Farbe, Ausrichtung oder Deckkraft. Ziehe das Element an seinen Platz oder ändere seine Größe über die Griffe am Rahmen. Beim Schreiben kannst du auch einzelne Wörter markieren und formatieren. Bilder oder Elemente ergänzen. Unter Elemente findest du Formen, Icons und Fotos. Eigene Bilder fügst du über Uploads ein. Mit einem Rechtsklick änderst du die Reihenfolge übereinanderliegender Elemente über Ganz nach vorne oder Ganz nach hinten."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
@@ -1067,7 +1075,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Teilen",
     "anchor": "#teilen",
     "category": "Guides",
-    "text": "Über Teilen → Personen gibst du das Sharepic mit Anmeldung frei. Kopiere den Link. Sobald die eingeladene Person ihn angemeldet öffnet, erscheint sie in der Zugriffsliste. Dort wählst du Ansehen oder Bearbeiten und kannst den Zugriff wieder entziehen. Du kannst das bearbeitbare Sharepic auch mit einem Projekt teilen. Für die Weitergabe ohne Grünerator-Konto lade das fertige Bild herunter."
+    "text": "Wenn dir das Design gehört, verwaltest du den Zugriff direkt unter Teilen. Personen Zugriff geben. In der Zeile Link aus wählst du Ansehen oder Bearbeiten und klickst auf Link kopieren. Wer den Link angemeldet öffnet, erscheint in der Zugriffsliste. Dort kannst du die Rechte einzelner Personen ändern oder entziehen. Mit einem Projekt gemeinsam bearbeiten. Wähle unter Teilen → Projekt hinzufügen dein Projekt aus und bestimme in der Zugriffsliste, ob die Mitglieder das Design ansehen oder bearbeiten dürfen. Die aktuelle Seite im Projektfeed posten. Wähle Teilen → Ins Projekt, dann ein Team-Projekt. Mit Posten erscheint die aktuelle Seite als Bild im Feed. Du kannst einen Begleittext ergänzen. Die Bilder per E-Mail erhalten. Unter Teilen → Per Mail senden → An mich senden bekommst du alle Seiten einzeln als PNG an die E-Mail-Adresse deines Kontos. So kannst du die Bilder auch an Personen ohne Grünerator-Konto weitergeben. Eine wiederverwendbare Vorlage speichern. Öffne Teilen → Vorlage, gib einen Titel ein und wähle Für mich speichern. Du findest das Ergebnis unter Meine Vorlagen und kannst es anschließend teilen."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
@@ -1083,7 +1091,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Ein Objekt lässt sich nicht bewegen? Prüfe das Schloss in der Auswahlleiste und entsperre es bei Bedarf. Eine versehentliche Änderung machst du über den Rückwärtspfeil oben rückgängig. Die Verbindung ist getrennt? Änderungen werden automatisch synchronisiert. Stelle die Verbindung wieder her, bevor du den Editor verlässt. Vor dem Veröffentlichen: Prüfe Namen, Zahlen und Zitate, Bildrechte und Fotonachweise. Erhalte die erforderliche KI-Kennzeichnung."
+    "text": "Ein Objekt lässt sich nicht bewegen? Prüfe das Schloss in der Werkzeugleiste und entsperre das Element. Steht oben Nur Ansicht, brauchst du Bearbeitungsrechte für das Design. Eine Änderung war versehentlich? Nutze den Rückwärtspfeil oben. Die Verbindung ist getrennt? Verbinde dich erneut und warte, bis deine Änderungen synchronisiert sind, bevor du den Editor verlässt."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -1091,7 +1099,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie schneide und exportiere ich ein Video?",
     "anchor": "",
     "category": "Guides",
-    "text": "Im Video Editor kannst du kurze Clips schneiden, Text einblenden und Untertitel gestalten. Am Ende hältst du ein MP4 zum Veröffentlichen in der Hand. Der Editor ist in der Beta."
+    "text": "Im Video-Editor kannst du Clips schneiden, Text einblenden und Untertitel gestalten. Das fertige Video kannst du als MP4 exportieren. Der Editor ist in der Beta."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -1099,7 +1107,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ein Projekt öffnen",
     "anchor": "#ein-projekt-öffnen",
     "category": "Guides",
-    "text": "Öffne Neues Video, wähle Video Editor und füge einen oder mehrere Clips hinzu. Über Im Editor öffnen landest du mit automatisch erzeugten Untertiteln im Projekt. Du kannst auch Ohne Video starten: leeres Projekt öffnen wählen und deine Clips unter Uploads hinzufügen. Hast du bereits ein Video mit Auto-Untertitel bearbeitet, wähle auf der Fertig-Seite Im Video Editor öffnen."
+    "text": "Öffne Neues Video, wähle Video Editor und füge einen oder mehrere Clips hinzu. Über Im Editor öffnen landest du mit automatisch erzeugten Untertiteln im Projekt. Du kannst auch Ohne Video starten: leeres Projekt öffnen wählen und deine Clips unter Uploads hinzufügen. Hast du bereits ein Video mit Auto-Untertitel bearbeitet, wähle auf der Fertig-Seite Bearbeiten → Im Video Editor schneiden. Die Untertitel kommen als bearbeitbare Spur mit. Ein bereits hochgeladenes Video öffnest du im Studio unter Deine Inhalte über das Drei-Punkte-Menü Im Video-Editor öffnen."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -1107,7 +1115,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Exportieren und später weiterarbeiten",
     "anchor": "#exportieren-und-später-weiterarbeiten",
     "category": "Guides",
-    "text": "Klicke auf Video exportieren und lass den Tab geöffnet, bis der Export fertig ist. Öffne dann die Glocke neben dem Exportknopf. Unter Letzte Exporte lädst du die MP4-Datei über das Download-Symbol herunter. Spiele sie vor dem Veröffentlichen einmal ab. Dein bearbeitbares Projekt findest du danach unter Studio → Videoprojekte."
+    "text": "Klicke auf Video exportieren und lass den Tab geöffnet, bis der Export fertig ist. Öffne dann die Glocke neben dem Exportknopf. Unter Letzte Exporte lädst du die MP4-Datei über das Download-Symbol herunter. Spiele sie vor dem Veröffentlichen einmal ab. Dein bearbeitbares Projekt findest du unter Studio → Deine Inhalte, mit dem Filter Videos. Dort kannst du es öffnen, duplizieren oder über Herunterladen einen neuen Export im Editor starten."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -1115,7 +1123,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "In der App",
     "anchor": "#in-der-app",
     "category": "Guides",
-    "text": "Auf dem iPhone und iPad steht der Video Editor ab iOS beziehungsweise iPadOS 26 zur Verfügung. Auf Android hängt der Export davon ab, ob das Gerät den benötigten Video-Encoder unterstützt. Lass die App beim Export im Vordergrund."
+    "text": "Öffne im Studio den Video-Editor. Auf dem iPhone und iPad ist dafür iOS beziehungsweise iPadOS 26 oder neuer nötig. Auf Android hängt der Export davon ab, ob das Gerät den benötigten Video-Encoder unterstützt. Lass die App beim Export im Vordergrund."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -1123,7 +1131,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Parteitagsrede weiterverwenden",
     "anchor": "#parteitagsrede-weiterverwenden",
     "category": "Guides",
-    "text": "Wenn du Instanz-Admin bist, öffne unter Parteitage den gewünschten Parteitag. Benötigst du dafür ein Passwort, bekommst du es von den Verantwortlichen. Wähle an einer Rede In Editor laden, um sie zu schneiden, oder Nur untertiteln für ein fertiges Video der gesamten Rede. Wenn die Originaldatei fehlt, zeigt das Projekt Quelle nicht mehr verfügbar."
+    "text": "Wenn du Instanz-Admin bist, öffne unter Parteitage den gewünschten Parteitag. Benötigst du dafür ein Passwort, bekommst du es von den Verantwortlichen. Spiele die Rede bis zur gewünschten Stelle ab und wähle Bearbeiten → Im Editor schneiden. Der Editor öffnet sich an dieser Stelle. Über Bearbeiten → Nur untertiteln kannst du die gesamte Rede automatisch untertiteln."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -1131,7 +1139,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schneiden und kontrollieren",
     "anchor": "#schneiden-und-kontrollieren",
     "category": "Guides",
-    "text": "Ziehe den Abspielkopf in der Zeitleiste an die gewünschte Schnittstelle. Klicke mit der rechten Maustaste auf den Clip und wähle An Abspielposition teilen. Wähle das überflüssige Stück aus und lösche es. Für eine Kürzung am Anfang oder Ende kannst du auch den jeweiligen Clip-Rand ziehen. Spiele die Schnittstelle ab. Kontrolliere die Untertitel auf ihrer eigenen Spur. Über Untertitel links kannst du die Darstellung bearbeiten. Über Text fügst du zum Beispiel einen Titel hinzu."
+    "text": "Ziehe den Abspielkopf in der Zeitleiste an die gewünschte Schnittstelle. Klicke mit der rechten Maustaste auf den Clip und wähle An Abspielposition teilen. Wähle das überflüssige Stück aus und lösche es. Für eine Kürzung am Anfang oder Ende kannst du auch den jeweiligen Clip-Rand ziehen. Spiele die Schnittstelle ab. Kontrolliere die Untertitel auf ihrer eigenen Spur. Über Untertitel links kannst du die Darstellung ändern oder über Untertitel erzeugen erstmals eine Untertitelspur anlegen. Über Text fügst du zum Beispiel einen Titel hinzu."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/video-schneiden",
+    "pageTitle": "Wie schneide und exportiere ich ein Video?",
+    "heading": "Videoprojekt teilen",
+    "anchor": "#videoprojekt-teilen",
+    "category": "Guides",
+    "text": "Wähle im Drei-Punkte-Menü des Videoprojekts Teilen. Du kannst einer Person mit Grünerator-Konto Zugriff per Link geben oder das Videoprojekt für ein Projekt freigeben. Lege fest, ob die anderen das Videoprojekt ansehen oder bearbeiten dürfen. Wenn du das fertige Video als Datei weitergeben willst, nutze den MP4-Export."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -1152,10 +1168,26 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/bilder-videos/video-untertiteln",
     "pageTitle": "Wie untertitele ich ein Video automatisch?",
+    "heading": "Fertiges Video teilen",
+    "anchor": "#fertiges-video-teilen",
+    "category": "Guides",
+    "text": "Wenn Teilen auf der Fertig-Seite verfügbar ist, kannst du am Rechner über Link erstellen einen Freigabelink erzeugen. Liegt ein Transkript vor, lässt sich die Untertitelspur im Player auf der geteilten Seite einschalten. Zum Herunterladen über den Link ist ein Grünerator-Konto nötig. Auf unterstützten Mobilgeräten öffnet Teilen das Teilen-Menü des Geräts mit der Videodatei."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/video-untertiteln",
+    "pageTitle": "Wie untertitele ich ein Video automatisch?",
+    "heading": "In der App",
+    "anchor": "#in-der-app",
+    "category": "Guides",
+    "text": "Öffne Studio → Auto-Untertitel, tippe auf Neues Reel und wähle ein Video aus der Galerie oder nutze Aufnehmen. Tippe auf Reel erstellen. Nach der Transkription öffnet sich die Untertitelbearbeitung. Mit Teilen → Exportieren erstellst du das Video. Danach kannst du es über Speichern in der Galerie ablegen oder über Teilen weitergeben."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/video-untertiteln",
+    "pageTitle": "Wie untertitele ich ein Video automatisch?",
     "heading": "Text oder Darstellung korrigieren",
     "anchor": "#text-oder-darstellung-korrigieren",
     "category": "Guides",
-    "text": "Auf der Fertig-Seite öffnet Bearbeiten (Stift) den Untertitel-Editor. Bei einem gespeicherten Projekt erscheint daneben Im Video Editor öffnen (Filmklappe). Dort kannst du das Video weiter schneiden. Die Untertitel kommen als bearbeitbare Spur mit. Klicke auf eine Untertitel-Karte. Die Vorschau springt an die passende Stelle. Ändere den Text und drücke Enter oder klicke außerhalb des Feldes. Öffne bei Bedarf Einstellungen (Zahnrad). Dort änderst du Stil, Position und Qualität. Tiefer ist die Standardposition. Mittig setzt die Untertitel weiter nach oben. Klicke auf Download (1080p) oder Download (HD). Der Grünerator rendert deine Änderungen und öffnet wieder die Fertig-Seite."
+    "text": "Öffne auf der Fertig-Seite Bearbeiten. Wenn ein Auswahlmenü erscheint, wähle Untertitel anpassen. Über Im Video Editor schneiden öffnest du das Video mit seiner bearbeitbaren Untertitelspur im Video-Editor. Klicke auf eine Untertitel-Karte. Die Vorschau springt an die passende Stelle. Ändere den Text und drücke Enter oder klicke außerhalb des Feldes. Öffne bei Bedarf Einstellungen (Zahnrad). Dort änderst du Stil, Position und Qualität. Tiefer ist die Standardposition. Mittig setzt die Untertitel weiter nach oben. Mit Projekt speichern sicherst du deine Bearbeitung für später. Download (1080p) oder Download (HD) rendert das Video mit deinen Änderungen."
   },
   {
     "url": "/docs/guides/bilder-videos/video-untertiteln",
@@ -1163,7 +1195,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Video hochladen und herunterladen",
     "anchor": "#video-hochladen-und-herunterladen",
     "category": "Guides",
-    "text": "Öffne Neues Video und wähle Untertitel. Wähle ein oder mehrere Videos aus. Unterstützt werden MP4, MOV, AVI, MKV und WebM bis 500 MB je Datei. Bei mehreren Clips legst du unter Reihenfolge fest, wie sie aneinandergefügt werden. Du kannst sie mit den Pfeilknöpfen nach oben und unten verschieben. Klicke auf Untertitel erstellen. Der Grünerator lädt die Videos hoch, transkribiert die Tonspur und rendert das Video. Lass den Tab geöffnet, bis „Dein Video ist fertig!“ erscheint. Spiele das Ergebnis ab. Wenn die Untertitel stimmen, klicke auf Herunterladen."
+    "text": "Öffne Neues Video und wähle Untertitel. Wähle ein oder mehrere Videos aus. Unterstützt werden MP4, MOV, AVI, MKV und WebM bis 500 MB je Datei. Bei mehreren Clips legst du unter Reihenfolge fest, wie sie aneinandergefügt werden. Du kannst sie mit den Pfeilknöpfen nach oben und unten verschieben. Klicke auf Untertitel erstellen. Der Grünerator lädt die Videos hoch, transkribiert die Tonspur und rendert das Video. Lass den Tab geöffnet, bis „Dein Video ist fertig!“ erscheint. Spiele das Ergebnis ab und prüfe bei mehreren Clips auch die Übergänge. Wenn die Untertitel stimmen, klicke auf Herunterladen. Wenn ein Transkript vorliegt, kannst du in der Vorschau zusätzlich eine Untertitelspur einschalten. In der heruntergeladenen Videodatei sind die Untertitel ins Bild gerendert. Für ein bereits hochgeladenes Video öffne im Studio unter Deine Inhalte das Drei-Punkte-Menü am Video und wähle Untertiteln."
   },
   {
     "url": "/docs/guides/bilder-videos/video-untertiteln",
@@ -1179,7 +1211,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Ein Name oder eine Zahl ist falsch. Korrigiere die Stelle in Bearbeiten und prüfe sie vor der Veröffentlichung noch einmal im Video. Die Bearbeitungs-Vorschau zeigt nur den ersten Clip. Öffne das gespeicherte Video noch einmal im Studio unter Deine Inhalte. Der Upload schlägt fehl. Prüfe Format und Größe. Bei einer problematischen Datei hilft häufig ein erneuter Export als MP4. Der Download startet nicht. Warte auf die Fertig-Seite und klicke dort auf Herunterladen."
+    "text": "Ein Name oder eine Zahl ist falsch. Korrigiere die Stelle in Bearbeiten und prüfe sie vor der Veröffentlichung noch einmal im Video. Der Upload schlägt fehl. Prüfe Format und Größe. Bei einer problematischen Datei hilft häufig ein erneuter Export als MP4. Der Download startet nicht. Warte auf die Fertig-Seite und klicke dort auf Herunterladen."
   },
   {
     "url": "/docs/guides/chat/chat-antworten-exportieren",
@@ -1363,7 +1395,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Social-Media-Beitrag schreiben",
     "anchor": "#social-media-beitrag-schreiben",
     "category": "Guides",
-    "text": "Plattform und Anlass nennen. Schreib direkt in deinen Auftrag, ob du etwa einen Instagram-Beitrag, einen Post für Facebook, LinkedIn oder X oder einen Text für ein Reel brauchst. Gib an, wen du erreichen willst. Bei einer Einladung helfen Datum, Uhrzeit, Adresse und Programm. Entwurf verfeinern. „Kürzer“, „weniger Emojis“ oder „anderer Einstieg“ genügt. Die Angaben aus dem Auftrag musst du im selben Chat nicht wiederholen. Bei Bedarf ein Bild erstellen. Schreib „Mach ein Sharepic daraus“ oder nutze @sharepic. Für den Feinschliff öffnet sich der Editor. Der Beitrag bleibt im Chat erhalten. Prüfe vor dem Veröffentlichen vor allem Termine, Namen, Zahlen und Zitate. Wie du KI-generierte Beiträge kennzeichnest, steht im Kennzeichnungs-Guide. In Chats von vor August 2026 können Social-Media-Beiträge als Karte mit der Kennzeichnung Experimentell erscheinen. Diese Karten kannst du weiterhin im Chat überarbeiten. Neue Beiträge erscheinen als gewöhnliche Chat-Antwort."
+    "text": "Plattform und Anlass nennen. Schreib direkt in deinen Auftrag, ob du etwa einen Instagram-Beitrag, einen Post für Facebook, LinkedIn oder X oder einen Text für ein Reel brauchst. Gib an, wen du erreichen willst. Bei einer Einladung helfen Datum, Uhrzeit, Adresse und Programm. Entwurf verfeinern. „Kürzer“, „weniger Emojis“ oder „anderer Einstieg“ genügt. Die Angaben aus dem Auftrag musst du im selben Chat nicht wiederholen. Bei Bedarf ein Sharepic erstellen. Schreib „Mach ein Sharepic daraus“. Das Bild erscheint im Chat. Wähle Bearbeiten, um es zu ändern, oder Im Studio öffnen, um die Elemente einzeln anzupassen. Die Sharepic-Anleitung zeigt die Schritte. Prüfe vor dem Veröffentlichen vor allem Termine, Namen, Zahlen und Zitate. Wie du KI-generierte Beiträge kennzeichnest, steht im Kennzeichnungs-Guide. In Chats von vor August 2026 können Social-Media-Beiträge als Karte mit der Kennzeichnung Experimentell erscheinen. Diese Karten kannst du weiterhin im Chat überarbeiten. Neue Beiträge erscheinen als gewöhnliche Chat-Antwort."
   },
   {
     "url": "/docs/guides/chat/texte-im-chat-schreiben",
@@ -3835,15 +3867,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Kennzeichnung grünerierter Inhalte",
     "anchor": "",
     "category": "Sonstiges",
-    "text": "Bei der Nutzung des Grünerators stellen sich viele von euch Fragen der Transparenz: Wann muss ich kennzeichnen, dass ein Text von KI erstellt wurde und wann nicht? ---"
-  },
-  {
-    "url": "/docs/sonstiges/Kennzeichnungs-Guide",
-    "pageTitle": "Kennzeichnung grünerierter Inhalte",
-    "heading": "Bilder und Videos immer kennzeichnen",
-    "anchor": "#bilder-und-videos-immer-kennzeichnen",
-    "category": "Sonstiges",
-    "text": "KI-generierte oder mit KI bearbeitete Bilder und Videos müssen immer gekennzeichnet werden. Bei Bildern fügt der Grünerator die Kennzeichnung standardmäßig hinzu („KI-Generiert mit dem Grünerator\" oder kurz „KI-Generiert\"). Du kannst sie im Bild-Editor zwar abwählen — dann bist du aber selbst dafür verantwortlich, das Bild bei der Veröffentlichung als KI-generiert zu kennzeichnen."
+    "text": "Bei KI-Inhalten unterscheiden sich die Transparenzpflichten je nach Inhalt und Verwendung. Die Anforderungen für Anbieter und für Menschen oder Organisationen, die solche Inhalte veröffentlichen, sind in Artikel 50 des EU AI Act geregelt."
   },
   {
     "url": "/docs/sonstiges/Kennzeichnungs-Guide",
@@ -3851,7 +3875,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Grundsätzlich: Kennzeichnungspflicht bei KI-Texten",
     "anchor": "#grundsätzlich-kennzeichnungspflicht-bei-ki-texten",
     "category": "Sonstiges",
-    "text": "Im neuen europäischen AI Act (Artikel 50) steht: Wenn ein KI-System „Text generiert oder manipuliert, der zu dem Zweck veröffentlicht wird, die Öffentlichkeit über Angelegenheiten von öffentlichem Interesse zu informieren“, muss offengelegt werden, dass der Text künstlich erstellt oder verändert wurde. Das betrifft insbesondere unsere politische Kommunikation."
+    "text": "Wenn du einen KI-generierten oder KI-veränderten Text veröffentlichst, um die Öffentlichkeit über eine Angelegenheit von öffentlichem Interesse zu informieren, ist der KI-Einsatz grundsätzlich offenzulegen. Das kann etwa auf politische Öffentlichkeitsarbeit zutreffen."
+  },
+  {
+    "url": "/docs/sonstiges/Kennzeichnungs-Guide",
+    "pageTitle": "Kennzeichnung grünerierter Inhalte",
+    "heading": "KI-Bilder, Videos und Audio",
+    "anchor": "#ki-bilder-videos-und-audio",
+    "category": "Sonstiges",
+    "text": "Wer KI-generierte oder bearbeitete Bild-, Video- oder Toninhalte veröffentlicht, die als Deepfake gelten, muss grundsätzlich offenlegen, dass sie künstlich erzeugt oder verändert wurden. Für offensichtlich künstlerische, satirische oder fiktionale Inhalte gibt es eine angepasste Form der Offenlegung. Artikel 50 Absatz 4 Die maschinenlesbare Kennzeichnung in der Datei ist eine eigene Pflicht für Anbieter entsprechender KI-Systeme. In der Originaldatei eines KI-Bildes aus dem Grünerator-Chat steckt sie in den Metadaten. Für einen sichtbaren Hinweis kannst du zum Beispiel „KI-generiert mit dem Grünerator“ ins Motiv oder den Begleittext schreiben. Die Anleitung zu KI-Bildern zeigt, worauf du beim Export achten solltest."
   },
   {
     "url": "/docs/sonstiges/Kennzeichnungs-Guide",
@@ -3859,7 +3891,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Präzise Kennzeichnung",
     "anchor": "#präzise-kennzeichnung",
     "category": "Sonstiges",
-    "text": "Wenn Inhalte gekennzeichnet werden, muss die Kennzeichnung immer präzise benennen, wofür der Grünerator eingesetzt wurde. Zum Beispiel: Bei diesem Wahlprogramm wurde die Rechtschreibung mit dem Grünerator, der grünen KI, korrigiert."
+    "text": "Beschreibe, wofür du den Grünerator eingesetzt hast. Bei einem Bild kannst du etwa schreiben „Die Illustration wurde mit dem Grünerator erzeugt“. Für einen Text passt zum Beispiel „Der Grünerator hat beim Formulieren geholfen. Die Redaktion hat die Angaben geprüft und verantwortet die veröffentlichte Fassung.“"
   },
   {
     "url": "/docs/sonstiges/Kennzeichnungs-Guide",
@@ -3867,7 +3899,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wichtige Ausnahme – redaktionelle Verantwortung",
     "anchor": "#wichtige-ausnahme--redaktionelle-verantwortung",
     "category": "Sonstiges",
-    "text": "Diese Pflicht entfällt, „wenn die KI-generierten Inhalte einer menschlichen Überprüfung oder redaktionellen Kontrolle unterzogen wurden und eine natürliche oder juristische Person die redaktionelle Verantwortung für die Veröffentlichung der Inhalte trägt.“ Mit anderen Worten: Wenn wir die Texte selbst prüfen, überarbeiten und die Verantwortung übernehmen, ist eine Kennzeichnung nicht notwendig. Da wir dies beim Grünerator ohnehin immer tun, empfehle ich, zumindest bei Social-Media-Texten und Pressemitteilungen darauf zu verzichten. Bei Wahlprogrammen oder längeren Texten empfehle ich, kenntlich zu machen, wie KI genutzt wurde, etwa zur Recherche oder zum Vergleich mit anderen Programmen."
+    "text": "Bei solchen Texten gibt es eine Ausnahme, wenn Menschen den Inhalt geprüft oder redaktionell kontrolliert haben und eine Person oder Organisation die redaktionelle Verantwortung für die Veröffentlichung übernimmt. Bei einer Pressemitteilung heißt das beispielsweise, dass die Redaktion Zahlen, Zitate und Aussagen vor der Veröffentlichung überprüft und für die veröffentlichte Fassung verantwortlich ist."
   },
   {
     "url": "/docs/sonstiges/notebook",
@@ -3875,7 +3907,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Deine Daten im Grünerator",
     "anchor": "",
     "category": "Sonstiges",
-    "text": "Landesverbände und Abgeordnetenbüros können ein Grünerator Notebook erwerben und eigene Daten in den Grünerator einpflegen. Damit ermöglicht ihr, dass Basismitglieder und Kommunalos den Grünerator dauerhaft kostenfrei nutzen können. Zur Einführung in Funktionen, Datenschutz und Open‑Source‑Grundlagen siehe die Einführung."
+    "text": "Landesverbände und Abgeordnetenbüros können über dieses Angebot ein Notebook für ihre Organisation anfragen. Damit stellt ihr beispielsweise eigene Beschlüsse oder Positionspapiere für die Recherche bereit und unterstützt die kostenfreie Nutzung des Grünerators durch Basismitglieder und Ehrenamtliche. Ein eigenes Notebook für deine Arbeit kannst du direkt im Grünerator anlegen. Die Anleitung zeigt, wie du Dokumente hinzufügst und den Zugriff festlegst. Eigenes Notebook erstellen"
   },
   {
     "url": "/docs/sonstiges/notebook",
@@ -3883,7 +3915,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ablauf & Kontakt",
     "anchor": "#ablauf--kontakt",
     "category": "Sonstiges",
-    "text": "Größe bestimmen und Preis zuordnen (LV). Kontakt aufnehmen per E‑Mail an info@moritz-waechter.de und Notebook anfragen. Eigene Daten einpflegen und interne Bekanntmachung – ab dann profitieren alle Ehrenamtlichen unmittelbar."
+    "text": "Schreibt, für welche Organisation ihr ein Notebook einrichten möchtet und welche Quellen ihr einbinden wollt. Die Konditionen könnt ihr bei der Anfrage bestätigen lassen. Notebook anfragen Legt fest, wer die Inhalte pflegt und wer Zugriff erhält. Wie die Freigabe und die Auswahl im Chat funktionieren, steht in der Notebook-Anleitung."
   },
   {
     "url": "/docs/sonstiges/notebook",
@@ -3899,7 +3931,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Warum ein Notebook erwerben?",
     "anchor": "#warum-ein-notebook-erwerben",
     "category": "Sonstiges",
-    "text": "Eigene Daten im Grünerator: Eure Inhalte, Positionen und Beschlüsse fließen direkt in die KI‑gestützten Antworten ein. Sicherer, dauerhafter, kostenfreier Zugang für Basismitglieder. Priorisierte Weiterentwicklung zugunsten der kommunalen Arbeit und Ehrenamtlichen."
+    "text": "Wenn ihr das Notebook für eine Frage auswählt, kann der Grünerator passende Stellen aus euren Dokumenten als Quellen heranziehen. Sicherer, dauerhafter, kostenfreier Zugang für Basismitglieder. Priorisierte Weiterentwicklung zugunsten der kommunalen Arbeit und Ehrenamtlichen."
   },
   {
     "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
@@ -3907,7 +3939,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Risiken und Gefahren",
     "anchor": "",
     "category": "Sonstiges",
-    "text": "Zugegeben, KI ist praktisch. Aber wir wären nicht bei den GRÜNEN, wenn wir nicht auch darauf achten würden, welche Risiken und Gefahren KI zugrunde liegen. Ich würde folgende Punkte fokussieren:"
+    "text": "Sprachmodelle helfen beim Entwerfen, Zusammenfassen und Recherchieren. Auch ein flüssig geschriebener Text kann falsche Zahlen, verzerrte Darstellungen oder erfundene Quellen enthalten. Für die politische Arbeit lohnt sich deshalb eine Prüfung vor der Weitergabe."
   },
   {
     "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
@@ -3915,7 +3947,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "3. Regulatorische Risiken und verbotene Praktiken laut EU AI Act",
     "anchor": "#3-regulatorische-risiken-und-verbotene-praktiken-laut-eu-ai-act",
     "category": "Sonstiges",
-    "text": "Die EU-Gesetzgebung für Künstliche Intelligenz (AI Act) adressiert explizit eine Reihe von Hochrisikobereichen und verbietet bestimmte KI-Praktiken, um die Grundrechte zu schützen und Missbrauch zu verhindern."
+    "text": "Der EU AI Act regelt KI nach Verwendungszweck und Risiko. Überblick der Europäischen Kommission"
   },
   {
     "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
@@ -3923,7 +3955,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Begrenztes Kontextfenster",
     "anchor": "#begrenztes-kontextfenster",
     "category": "Sonstiges",
-    "text": "LLMs können sich nur an eine begrenzte Anzahl von Wörtern in einer Konversation \"erinnern\". Wird diese Grenze überschritten, beginnen sie, den Kontext zu vergessen. Wer schon mal länger in einem KI-Chatfenster gehangen hat wird es kennen: Je länger man drin ist, desto komischer werden die Antworten."
+    "text": "Ein Modell verarbeitet pro Anfrage nur eine begrenzte Menge an Tokens, also Textbausteinen. Dazu zählen neben deiner Frage auch der mitgegebene Verlauf und Quellen. In langen Gesprächen können ältere Details fehlen oder zusammengefasst werden. Wiederhole die entscheidenden Vorgaben, wenn sie für einen neuen Schritt gebraucht werden. Erklärung zu Tokens und Kontextgrenzen"
   },
   {
     "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
@@ -3931,7 +3963,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Datenschutzbedenken",
     "anchor": "#datenschutzbedenken",
     "category": "Sonstiges",
-    "text": "Bei der Nutzung von LLMs besteht das Risiko, dass sensible oder persönliche Informationen, die in die Modelle eingegeben werden, nicht ausreichend geschützt sind."
+    "text": "Prüfe vor dem Hochladen, welche Informationen ihr für die Aufgabe braucht und weitergeben dürft. Für einen Textentwurf genügt oft eine Fassung ohne Namen, Kontaktdaten oder vertrauliche Fallangaben. Informationen zur Verarbeitung findest du in den Datenschutzhinweisen des Grünerators."
   },
   {
     "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
@@ -3939,7 +3971,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Fazit",
     "anchor": "#fazit",
     "category": "Sonstiges",
-    "text": "Zusammenfassend lässt sich sagen, dass die Gefahren von LLMs von tiefgreifenden technischen Limitierungen bis hin zu weitreichenden gesellschaftlichen und ethischen Problemen reichen, die sorgfältige Regulierung und verantwortungsvolle Anwendung erfordern."
+    "text": "Prüfe Namen, Zahlen, Zitate und Rechtsgrundlagen vor der Veröffentlichung, beschränke die übermittelten Daten auf das Nötige und mach kenntlich, wenn der Inhalt durch KI erzeugt oder verändert wurde. Wie Sprachmodelle funktionieren"
   },
   {
     "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
@@ -3947,7 +3979,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Fehlinformation und Manipulation",
     "anchor": "#fehlinformation-und-manipulation",
     "category": "Sonstiges",
-    "text": "Die Fähigkeit von LLMs, menschenähnliche Texte, Bilder oder Videos zu erzeugen (sogenannte \"Deepfakes\"), macht es zunehmend schwierig, maschinengenerierte Inhalte von authentischen zu unterscheiden. Dies birgt erhebliche Risiken für die Integrität des Informationsökosystems und das Vertrauen der Öffentlichkeit, da es zu großflächiger Fehlinformation, Manipulation, Betrug und Identitätsdiebstahl führen kann."
+    "text": "Mit generativer KI lassen sich Texte, Bilder, Stimmen und Videos verändern oder nachbilden. Besonders täuschende Aufnahmen realer Personen oder Ereignisse werden als Deepfakes bezeichnet. Prüfe Herkunft und ursprünglichen Kontext, bevor du fragliche Inhalte weiterverbreitest. Für eigene Veröffentlichungen hilft der Kennzeichnungs-Guide."
   },
   {
     "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
@@ -3955,7 +3987,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Halluzinationen",
     "anchor": "#halluzinationen",
     "category": "Sonstiges",
-    "text": "Ein großes Problem ist die Tendenz von LLMs, \"Fakten zu halluzinieren\", das heißt, sie erfinden plausible, aber unwahre oder nicht durch Belege gestützte Informationen. Dies geschieht, weil LLMs auf statistischen Mustern und Wahrscheinlichkeiten basieren, anstatt die Wahrheit der Ausgabe zu überprüfen."
+    "text": "Ein Sprachmodell kann falsche Angaben als sichere Fakten ausgeben. Das betrifft auch scheinbar genaue Zitate, URLs und Paragrafen. Öffne Belege, die eine Antwort nennt, und prüfe, ob sie die Aussage tatsächlich stützen. Bei Angaben zu einem Antrag lohnt sich der Vergleich mit dem Originalbeschluss oder der amtlichen Quelle. Technischer Bericht zu GPT-4"
   },
   {
     "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
@@ -3963,7 +3995,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Kosten und Effizienz",
     "anchor": "#kosten-und-effizienz",
     "category": "Sonstiges",
-    "text": "LLMs sind extrem groß und ihr Training erfordert enorme Rechenressourcen und ist sehr kostspielig (z.B. bis zu 4,6 Millionen US-Dollar für einen einzelnen Trainingslauf von GPT-3 175B). Auch die Inferenz (die Zeit, die das Modell für eine Antwort benötigt) ist ein entscheidender Faktor. Eine hohe Latenz kann LLMs für Echtzeitanwendungen, wie Suchmaschinen, ungeeignet machen."
+    "text": "Training und Betrieb brauchen Rechenleistung, Energie und Infrastruktur. Aufwand und Antwortzeit hängen unter anderem vom Modell und von der Aufgabe ab. Wie der Grünerator mit diesen Kosten und dem Energieverbrauch umgeht, steht unter Nachhaltigkeit."
   },
   {
     "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
@@ -3971,7 +4003,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Mangel an gesundem Menschenverstand",
     "anchor": "#mangel-an-gesundem-menschenverstand",
     "category": "Sonstiges",
-    "text": "LLMs können sehr plausibel klingen, doch fehlt ihnen oft ein tiefgreifenderes Verständnis des Kontextes. Sie besitzen keinen \"gesunden Menschenverstand\" im menschlichen Sinne. Dies kann zu Fehlern führen, etwa bei logischen Fragen."
+    "text": "Ein Modell arbeitet mit dem Kontext, den es erhält. Fehlen etwa die Zuständigkeit eines Gremiums oder der Termin eines Beschlusses, kann es Lücken durch plausible Annahmen füllen. Gib solche Fakten mit und lass Annahmen kenntlich machen."
   },
   {
     "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
@@ -3979,7 +4011,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Mangelnde Interpretierbarkeit",
     "anchor": "#mangelnde-interpretierbarkeit",
     "category": "Sonstiges",
-    "text": "Obwohl LLMs über Argumentationsfähigkeiten verfügen, sind ihre internen Prozesse oft undurchsichtig. Es ist nicht immer leicht nachvollziehbar, wie sie zu bestimmten Ergebnissen kommen. Die Transparenz ist ein wichtiger Aspekt, der durch die EU-Verordnung gefordert wird, um Betreibern ein besseres Verständnis zu ermöglichen."
+    "text": "Die Vorgänge in einem Modell sind nur teilweise nachvollziehbar. Eine ausgegebene Begründung hilft dir, einzelne Behauptungen zu prüfen. Ob sie fachlich trägt, entscheidest du anhand überprüfbarer Informationen."
   },
   {
     "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
@@ -3987,7 +4019,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schädliche Inhalte und Missbrauchspotenzial",
     "anchor": "#schädliche-inhalte-und-missbrauchspotenzial",
     "category": "Sonstiges",
-    "text": "LLMs können zusammenhängende, qualitativ hochwertige und plausible Texte generieren, was sie zu potenziellen Werkzeugen für die Verbreitung von Hassreden, Diskriminierung, Aufstachelung zu Gewalt, falschen Narrativen oder Social-Engineering-Angriffen macht. Es besteht auch ein \"Dual-Use-Potenzial\", bei dem LLMs missbraucht werden könnten, um illegale Informationen bereitzustellen, z.B. zur Waffenproliferation oder Terrorplanung."
+    "text": "Generative KI kann die Verbreitung von Hass, Belästigung, Betrug oder Falschinformationen erleichtern. Bei scheinbar persönlichen Nachrichten mit einer Geldforderung oder Bitte um Zugangsdaten prüfe die Identität über einen bekannten Kontaktweg."
   },
   {
     "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
@@ -3995,7 +4027,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schwierige Leistungsvorhersage bei Skalierung",
     "anchor": "#schwierige-leistungsvorhersage-bei-skalierung",
     "category": "Sonstiges",
-    "text": "Es ist nicht immer klar, wie sich die Leistung von LLMs mit zunehmender Größe entwickelt. Es gibt Phänomene wie \"Inverse Scaling\" oder \"U-förmige Phänomene\", bei denen größere Modelle nicht zwangsläufig besser sind oder die Leistung sogar abnimmt. Dies macht die Planung und Investition in größere Modelle komplex und risikoreich."
+    "text": "Größere Modelle können in manchen Aufgaben besser abschneiden. Für die eigene Arbeit zählen Ergebnisse im konkreten Einsatz, etwa bei der Prüfung von Quellen, bei langen Dokumenten oder bei sprachlichen Besonderheiten."
   },
   {
     "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
@@ -4003,7 +4035,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Systemische Risiken von KI-Modellen mit allgemeinem Verwendungszweck",
     "anchor": "#systemische-risiken-von-ki-modellen-mit-allgemeinem-verwendungszweck",
     "category": "Sonstiges",
-    "text": "LLMs, insbesondere große generative KI-Modelle, können systemische Risiken bergen, die weitreichende negative Auswirkungen auf die öffentliche Gesundheit, Sicherheit, die demokratischen Prozesse und die Gesellschaft insgesamt haben können. Dies beinhaltet das Risiko der Verbreitung illegaler, falscher oder diskriminierender Inhalte und die Beeinflussung demokratischer Prozesse. Die EU-Verordnung legt Schwellenwerte für die Rechenleistung fest, ab denen ein Modell als systemisches Risiko eingestuft wird, und fordert Bewertungen und Minderungsmaßnahmen von den Anbietern."
+    "text": "Bei manchen universell einsetzbaren Modellen können Risiken weit über einzelne Antworten hinausreichen. Ein hoher Trainingsaufwand ist ein Kriterium für die Einstufung. Auch Fähigkeiten und Wirkung des Modells spielen eine Rolle. Anbieter entsprechend eingestufter Modelle müssen unter anderem Risiken bewerten und mindern. AI Act, Artikel 51 und 55"
   },
   {
     "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
@@ -4011,7 +4043,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Verbotene KI-Praktiken (Artikel 5 des AI Act)",
     "anchor": "#verbotene-ki-praktiken-artikel-5-des-ai-act",
     "category": "Sonstiges",
-    "text": "#### Manipulative KI-Systeme Verboten sind KI-Systeme, die menschliches Verhalten durch unterschwellige Beeinflussung oder die Ausnutzung von Schwachstellen einer Person oder Gruppe (z.B. Alter, Behinderung, soziale/wirtschaftliche Situation) erheblich nachteilig beeinflussen und dadurch physischen, psychischen oder finanziellen Schaden verursachen können. Im politischen Kontext könnte dies beispielsweise ein KI-System sein, das Wähler manipuliert, indem es auf nicht wahrnehmbare Weise Emotionen oder Vorurteile anspricht. #### Soziale Bewertung (Social Scoring) KI-Systeme, die Menschen oder Gruppen über einen bestimmten Zeitraum anhand ihres sozialen Verhaltens oder ihrer persönlichen Merkmale bewerten oder klassifizieren und dies zu Diskriminierung oder Ausgrenzung führt, sind verboten. Ein kommunalpolitisches Beispiel wäre ein System, das Bürger nach ihrem Engagement in der Gemeinde bewertet und dies dann für den Zugang zu öffentlichen Dienstleistungen verwendet. #### Echtzeit-Biometrische Fernidentifizierung Diese Praxis ist grundsätzlich verboten, da sie massiv in die Privatsphäre eingreift und ein Gefühl ständiger Überwachung erzeugen kann."
+    "text": "Die folgenden Punkte fassen wichtige Anwendungsfälle zusammen. Voraussetzungen und Ausnahmen stehen im Artikel 5. #### Manipulative KI-Systeme Das Verbot erfasst bestimmte unterschwellige, absichtlich manipulative oder täuschende Verfahren sowie das Ausnutzen von Schutzbedürftigkeit, etwa wegen Alters, Behinderung oder sozialer Lage. Entscheidend sind die Voraussetzungen im Gesetz, darunter die wesentliche Beeinflussung des Verhaltens und ein erheblicher Schaden oder dessen hinreichende Wahrscheinlichkeit. #### Soziale Bewertung (Social Scoring) Das Verbot greift bei KI-gestützten sozialen Bewertungen, die zu einer Benachteiligung in einem sachfremden Zusammenhang oder zu einer ungerechtfertigten beziehungsweise unverhältnismäßigen Benachteiligung führen. #### Echtzeit-Biometrische Fernidentifizierung Der AI Act beschränkt die biometrische Echtzeit-Fernidentifizierung für die Strafverfolgung im öffentlich zugänglichen Raum. Sie ist dort grundsätzlich untersagt. Für eng begrenzte Ausnahmen gelten strenge Voraussetzungen und besondere Genehmigungsregeln."
   },
   {
     "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
@@ -4019,15 +4051,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Verbotene KI-Praktiken (Artikel 5 des AI Act)",
     "anchor": "#verbotene-ki-praktiken-artikel-5-des-ai-act",
     "category": "Sonstiges",
-    "text": "Es gibt nur eng definierte und streng begrenzte Ausnahmen, beispielsweise für die Suche nach Opfern von Straftaten, zur Abwehr von Terroranschlägen oder zur Identifizierung von Tätern bei besonders schweren Verbrechen. Diese Ausnahmen erfordern eine vorherige Genehmigung durch eine Justiz- oder Verwaltungsbehörde und sind zeitlich, geografisch und personenbezogen beschränkt. #### Risikobewertung von Straftaten basierend auf Profiling KI-Systeme, die das Risiko einer Person, eine Straftat zu begehen oder erneut zu begehen, ausschließlich auf Basis ihres Profilings oder persönlicher Eigenschaften vorhersagen, sind verboten. Eine KI-gestützte Vorhersage, dass ein Bürger aufgrund seiner sozioökonomischen Daten wahrscheinlich kriminell wird, wäre ein solches verbotenes System. #### Weitere verbotene Praktiken Ungezieltes Auslesen von Gesichtsbildern zur Datenbankerstellung: Das Erstellen oder Erweitern von Gesichtserkennungsdatenbanken durch das ungezielte Auslesen von Gesichtsbildern aus dem Internet oder von Videoüberwachungsaufnahmen ist untersagt."
-  },
-  {
-    "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
-    "pageTitle": "Risiken und Gefahren",
-    "heading": "Verbotene KI-Praktiken (Artikel 5 des AI Act)",
-    "anchor": "#verbotene-ki-praktiken-artikel-5-des-ai-act",
-    "category": "Sonstiges",
-    "text": "Emotionserkennung am Arbeitsplatz und in Bildungseinrichtungen: Der Einsatz von KI-Systemen zur Ableitung von Emotionen von Personen in diesen Kontexten ist verboten, es sei denn, es dient medizinischen oder Sicherheitszwecken. Biometrische Kategorisierung sensibler Attribute: Das Kategorisieren von Personen anhand biometrischer Daten zur Ableitung von Rasse, politischen Ansichten, sexueller Orientierung oder religiösen Überzeugungen ist verboten."
+    "text": "#### Risikobewertung von Straftaten basierend auf Profiling Verboten sind Systeme, die das individuelle Risiko einer Straftat allein aus Profiling oder persönlichen Merkmalen ableiten. Für die Unterstützung einer menschlichen Bewertung auf Grundlage überprüfbarer Tatsachen mit direktem Bezug zu einer Straftat enthält der Artikel eine Ausnahme. #### Weitere verbotene Praktiken Der Artikel erfasst auch das wahllose Sammeln von Gesichtsbildern zur Erstellung oder Erweiterung von Gesichtserkennungsdatenbanken. Emotionserkennung am Arbeitsplatz oder in Bildungseinrichtungen ist grundsätzlich untersagt. Der Artikel sieht Ausnahmen für medizinische und sicherheitsbezogene Zwecke vor. Das Verbot erfasst die Ableitung bestimmter sensibler Merkmale mittels biometrischer Kategorisierung, etwa politischer Einstellungen oder religiöser Überzeugungen. Auch hier enthält der Artikel Ausnahmen. Seit dem 2. Dezember 2026 gelten zusätzliche Verbote für bestimmte KI-Anwendungen, die intime Inhalte ohne Einwilligung oder Darstellungen sexuellen Kindesmissbrauchs erzeugen oder verändern. Änderungsverordnung zum AI Act"
   },
   {
     "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
@@ -4035,7 +4059,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Verzerrungen (Bias)",
     "anchor": "#verzerrungen-bias",
     "category": "Sonstiges",
-    "text": "LLMs können verzerrte Ergebnisse (Biases) reproduzieren, die aus den Trainingsdaten stammen. Da diese Modelle mit riesigen Mengen an Daten trainiert werden, die menschliche Vorurteile und gesellschaftliche Ungleichheiten widerspiegeln können, können sie diskriminierende Muster fortschreiben und verstärken. Dies kann sich in unterschiedlicher Leistung zwischen demografischen Gruppen (z.B. basierend auf Dialekt, Religion, Geschlecht oder Rasse) zeigen. Im kommunalpolitischen Kontext könnte dies beispielsweise bedeuten, dass KI-Systeme bei der Bewertung von Sozialleistungen unbewusst bestimmte Bevölkerungsgruppen benachteiligen, wenn die Trainingsdaten historische Ungleichheiten widerspiegeln."
+    "text": "Modelle können Ungleichheiten aus Trainingsdaten reproduzieren. Beispielsweise können sie verschiedene sprachliche oder gesellschaftliche Perspektiven unterschiedlich gut abbilden. Achte beim Prüfen darauf, welche Betroffenen vorkommen, welche fehlen und ob der Text einer Gruppe pauschal Eigenschaften zuschreibt."
   },
   {
     "url": "/docs/sonstiges/wie-diese-doku-entsteht",
@@ -4123,7 +4147,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie LLMs funktionieren",
     "anchor": "",
     "category": "Sonstiges",
-    "text": "Ein großes Sprachmodell, wie zum Beispiel ChatGPT , ist ein KI-Modell, das darauf trainiert ist, menschenähnlichen Text zu verstehen und zu erzeugen. Es ist im Kern eine hochentwickelte Anwendung von Sprachverarbeitung (NLP), maschinellem Lernen und Deep Learning. In vielen Filmen und Serien, insbesondere Kinderfilmen, gibt es die Rolle des alten weisen Mannes oder der alten weisen Frau, die als Mentor oder Mentorin gilt. Diese Leute haben über viele Jahre unfassbar viel gelesen, unfassbar viel Wissen angehäuft. Stellt euch ein LLM grundsätzlich so ähnlich vor, nur eben viel viel schneller trainiert."
+    "text": "Ein großes Sprachmodell (LLM, englisch large language model) verarbeitet Sprache und kann zum Beispiel Texte entwerfen, zusammenfassen oder übersetzen. ChatGPT und der Grünerator sind Anwendungen, die Sprachmodelle für solche Aufgaben einsetzen."
   },
   {
     "url": "/docs/sonstiges/wie-llms-funktionieren",
@@ -4131,39 +4155,23 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "1. Eingabeverarbeitung (Input Embedding & Tokenisierung)",
     "anchor": "#1-eingabeverarbeitung-input-embedding--tokenisierung",
     "category": "Sonstiges",
-    "text": "Zuerst wird die Frage in kleinere \"Bausteine\" zerlegt, was man Tokenisierung nennt. Aus dem Satz werden einzelne Wörter wie \"Wie\", \"können\", \"Luftqualität\", \"Stadtgemeinde\" usw gezogen. Jeder dieser Bausteine wird dann in eine Reihe von Zahlen umgewandelt – einen numerischen Vektor. Stell dir vor, dass Wörtern mit ähnlicher Bedeutung auch ähnliche Zahlen zugewiesen werden. So könnte der Zahlencode für \"Luftqualität\" nah am Code für \"Emissionen\" oder \"Feinstaub\" liegen, während \"Kommunen\" auf den lokalen Kontext hinweist."
+    "text": "Ein Tokenizer zerlegt die Frage in Tokens. Das können ganze Wörter, Wortteile, Zeichen oder Satzzeichen sein. Jedes Token bekommt eine Kennzahl. Daraus bildet das Modell Zahlenvektoren, mit denen es weiterrechnet. Wie Text in Tokens zerlegt wird"
   },
   {
     "url": "/docs/sonstiges/wie-llms-funktionieren",
     "pageTitle": "Wie LLMs funktionieren",
-    "heading": "2. Kontext erfassen (Encoder)",
-    "anchor": "#2-kontext-erfassen-encoder",
+    "heading": "2. Den Kontext mit Aufmerksamkeit verarbeiten",
+    "anchor": "#2-den-kontext-mit-aufmerksamkeit-verarbeiten",
     "category": "Sonstiges",
-    "text": "Die Sequenz dieser Zahlencodes wird dann von einem Teil des Modells, dem Encoder, verarbeitet. Dieser Encoder \"liest\" die Abfolge der Bausteine und erfasst die Beziehungen zwischen ihnen, um den gesamten Kontext und die Bedeutung Ihrer Frage zu verstehen. Er erkennt also, dass es um die nachhaltige Verbesserung der Luftqualität innerhalb einer Kommune geht."
+    "text": "Der Aufmerksamkeitsmechanismus setzt die Tokens deiner Frage mit dem verfügbaren Gesprächskontext in Beziehung. Wenn du „für eine Stadt mit viel Durchzugsverkehr“ ergänzt, kann das die Antwort in Richtung Verkehrsberuhigung lenken. Transformer können unterschiedlich aufgebaut sein. Für viele textgenerierende Systeme reicht ein Decoder, der die Eingabe und den bisher erzeugten Text verarbeitet. Transformer-Architektur · Beispiel eines autoregressiven Sprachmodells"
   },
   {
     "url": "/docs/sonstiges/wie-llms-funktionieren",
     "pageTitle": "Wie LLMs funktionieren",
-    "heading": "3. Antwort-Ideen entwickeln (Decoder)",
-    "anchor": "#3-antwort-ideen-entwickeln-decoder",
+    "heading": "3. Das nächste Token wählen",
+    "anchor": "#3-das-nächste-token-wählen",
     "category": "Sonstiges",
-    "text": "Die vom Encoder verstandene Information wird an einen anderen Teil des Modells, den Decoder, weitergegeben. Der Decoder beginnt nun, eine Sequenz von Zahlencodes zu generieren, die potenzielle Lösungsansätze für Ihre Frage darstellen. Das könnten Ideen sein wie \"Ausbau des öffentlichen Nahverkehrs\", \"Förderung von Elektromobilität\", \"Erweiterung von Grünflächen\" oder \"Einführung strengerer Emissionsstandards für Unternehmen\"."
-  },
-  {
-    "url": "/docs/sonstiges/wie-llms-funktionieren",
-    "pageTitle": "Wie LLMs funktionieren",
-    "heading": "4. Fokus setzen (Aufmerksamkeitsmechanismus)",
-    "anchor": "#4-fokus-setzen-aufmerksamkeitsmechanismus",
-    "category": "Sonstiges",
-    "text": "Während der Decoder diese Lösungsansätze generiert, nutzt er einen Aufmerksamkeitsmechanismus. Das ist wie ein Spotlight, das sich selektiv auf die Teile Ihrer ursprünglichen Frage konzentriert, die für die gerade erzeugte Antwort am relevantesten sind. Wenn das Modell beispielsweise \"Ausbau des öffentlichen Nahverkehrs\" vorschlägt, könnte sich der Fokus auf die Wörter \"Luftqualität\" und \"Kommune\" in Ihrer Frage richten, da dies direkt mit der Lösung in Verbindung steht. Dies hilft dem Modell, maßgeschneiderte Antworten zu geben."
-  },
-  {
-    "url": "/docs/sonstiges/wie-llms-funktionieren",
-    "pageTitle": "Wie LLMs funktionieren",
-    "heading": "5. Wahrscheinlichkeiten abwägen (Output Projection)",
-    "anchor": "#5-wahrscheinlichkeiten-abwägen-output-projection",
-    "category": "Sonstiges",
-    "text": "Zuletzt werden die vom Decoder erzeugten Zahlencodes durch weitere Schichten geleitet, die eine Wahrscheinlichkeitsverteilung über mögliche nächste Wörter oder Lösungsvorschläge erzeugen. Das Modell wählt dann das Wort oder die Phrase aus, die am wahrscheinlichsten ist, basierend auf dem, was es gelernt hat. Dieser Prozess wird Wort für Wort wiederholt, bis eine vollständige und kohärente Antwort generiert wurde."
+    "text": "Das Modell schätzt, welche Tokens als Nächstes passen. Das gewählte Token kommt zum bisherigen Text hinzu. Dieser Vorgang wiederholt sich bis zum Ende der Antwort. Je nach Modell und Einstellungen kann bei gleicher Frage ein anderer Text entstehen. Ob die Vorschläge für eure Gemeinde passen, prüfst du anhand der verfügbaren Quellen. Technischer Bericht zu GPT-4"
   },
   {
     "url": "/docs/sonstiges/wie-llms-funktionieren",
@@ -4171,15 +4179,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Der Lernprozess (Training)",
     "anchor": "#der-lernprozess-training",
     "category": "Sonstiges",
-    "text": "Damit ein LLM menschenähnlich sprechen kann, muss es \"lernen\". Dieser Lernprozess, das Training, ist entscheidend: Riesige Datenmengen: Modelle wie GPT-4, das lange Zeit die Basis für ChatGPT bildete, wurden mit gigantischen Textmengen trainiert – für GPT-4 waren das 300 Milliarden Wörter. Diese Texte stammen aus dem Internet, aber das Modell weiß nicht, welche spezifischen Dokumente Teil seines Trainings waren. Es lernt daraus Sprachmuster, Grammatik, Fakten und Zusammenhänge, ohne diese explizit als Regeln programmiert bekommen zu haben. Menschliche Aufsicht: Der Lernprozess wird oft durch menschliches Feedback verbessert. Das Modell erhält positives oder negatives Feedback zu seinen Antworten, wodurch es seine Fähigkeiten weiter verfeinert, kohärentere und passendere Texte zu erzeugen. Hyperparameter: Das sind wie die \"Lernregeln\" des Modells. Sie beeinflussen, wie schnell und präzise das Modell lernt, indem sie ihm helfen, den Kontext besser zu erkennen und verschiedene Eingaben und Ausgaben zu verwalten."
-  },
-  {
-    "url": "/docs/sonstiges/wie-llms-funktionieren",
-    "pageTitle": "Wie LLMs funktionieren",
-    "heading": "Der Lernprozess (Training)",
-    "anchor": "#der-lernprozess-training",
-    "category": "Sonstiges",
-    "text": "Das Transformer-Modell ist die spezielle Architektur eines neuronalen Netzwerks, die bei ChatGPT zum Einsatz kommt und besonders gut darin ist, zusammenhängende Textsequenzen zu verarbeiten und zu generieren."
+    "text": "Vortraining. Das Modell lernt aus vielen Beispielen. Bei GPT-Modellen gehört dazu die Aufgabe, in einer Folge das nächste Token vorherzusagen. Zusammensetzung und Umfang der Trainingsdaten hängen vom Modell ab. OpenAI hat für GPT-4 keine genaue Zusammensetzung der Trainingsdaten veröffentlicht. Technischer Bericht zu GPT-4 Nachtraining. Anbieter passen das Modell für bestimmte Aufgaben an, etwa für Dialoge. Dazu können Beispielantworten, menschliche Rückmeldungen oder automatisch bewertete Lösungen dienen. Nutzung im Chat. Eine Nachricht liefert Kontext für die aktuelle Aufgabe. Der Chat kann frühere Nachrichten oder gespeicherte Anweisungen mitgeben. Das Modell muss dafür nicht neu trainiert werden."
   },
   {
     "url": "/docs/sonstiges/wie-llms-funktionieren",
@@ -4187,15 +4187,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bausteine: Neuronale Netzwerke",
     "anchor": "#die-bausteine-neuronale-netzwerke",
     "category": "Sonstiges",
-    "text": "Der wichtigste Bestandteil eines LLM ist ein neuronales Netzwerk. Stellt euch das wie ein riesiges, komplexes Rechenmodell vor, das die Funktionsweise des menschlichen Gehirns nachahmt. Es besteht aus vielen miteinander verbundenen \"Einheiten\", die man als Neuronen bezeichnen könnte. Diese Neuronen sind über \"Verbindungen\" miteinander verknüpft, denen Gewichte zugewiesen sind. Jedes Neuron empfängt Informationen und gibt basierend auf einfachen Regeln eine Ausgabe weiter. Das Netzwerk lernt, indem es diese Gewichte anpasst – so wie wir durch Erfahrung lernen, unsere Reaktionen zu verfeinern."
-  },
-  {
-    "url": "/docs/sonstiges/wie-llms-funktionieren",
-    "pageTitle": "Wie LLMs funktionieren",
-    "heading": "Neuere Modelle wie GPT-4 können noch mehr:",
-    "anchor": "#neuere-modelle-wie-gpt-4-können-noch-mehr",
-    "category": "Sonstiges",
-    "text": "Internetverbindung: Sie können sich mit dem Internet verbinden, um auf aktuelle Informationen zuzugreifen und so relevantere und aktuellere Antworten zu geben. Plugins: Sie können mit zusätzlichen Software-Tools, sogenannten Plugins, erweitert werden. Diese Plugins ermöglichen dem Modell, neue Funktionen zu nutzen, wie zum Beispiel Bilder zu generieren, Sprachen zu übersetzen oder sogar Musik zu komponieren. Multimodalität: GPT-4 ist multimodal, was bedeutet, dass es Informationen in verschiedenen Formen verarbeiten und erzeugen kann. Es kann beispielsweise Fragen zu Bildern beantworten oder Bilder aus Textbeschreibungen erstellen."
+    "text": "Ein Sprachmodell enthält viele verknüpfte Rechenschritte. Gewichte sind Zahlen, die bestimmen, wie stark sich Eingaben auf das Ergebnis auswirken. Beim Training werden diese Zahlen angepasst. Viele Sprachmodelle arbeiten mit Transformern. Deren Aufmerksamkeitsmechanismus nutzt Beziehungen zwischen den Bausteinen einer Eingabe, um deren Kontext zu erfassen. Attention Is All You Need"
   },
   {
     "url": "/docs/sonstiges/wie-llms-funktionieren",
@@ -4203,7 +4195,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Quelle",
     "anchor": "#quelle",
     "category": "Sonstiges",
-    "text": "Dieser Grünerator-Guide basiert auf wissenschaftlichen Erkenntnissen aus: Briganti, G. (2024). How ChatGPT works: a mini review. European Archives of Oto-Rhino-Laryngology, 281, 1565–1569."
+    "text": "Zum Weiterlesen findest du hier die Einführung von Briganti (2024) und die Risiken von Sprachmodellen in der Praxis."
+  },
+  {
+    "url": "/docs/sonstiges/wie-llms-funktionieren",
+    "pageTitle": "Wie LLMs funktionieren",
+    "heading": "Was Chat-Anwendungen zusätzlich können",
+    "anchor": "#was-chat-anwendungen-zusätzlich-können",
+    "category": "Sonstiges",
+    "text": "Quellen heranziehen. Der Grünerator kann Inhalte aus Websuche, hochgeladenen Dateien oder Notebooks in den aktuellen Auftrag aufnehmen. Für einen Antrag zur Luftqualität kannst du beispielsweise den Messbericht anhängen und die Antwort mit dem Bericht vergleichen. Dateien im Chat anhängen Werkzeuge einsetzen. Ein Chat kann ein passendes Werkzeug ansprechen, zum Beispiel um ein Bild zu erstellen. KI-Bilder im Grünerator erstellen Bilder verarbeiten. Ein multimodales Modell kann neben Text auch andere Eingabeformen verarbeiten. Welche Eingaben und Ausgaben verfügbar sind, hängt vom Modell und von der Anwendung ab. Beispiel für multimodale Eingaben in GPT-4"
   },
   {
     "url": "/docs/sonstiges/wie-llms-funktionieren",
@@ -4211,7 +4211,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie ein LLM eine Antwort generiert",
     "anchor": "#wie-ein-llm-eine-antwort-generiert",
     "category": "Sonstiges",
-    "text": "Nehmen wir an, wir stellen chatgpt diese Frage: „Wie können wir die Luftqualität in unserer Kommune nachhaltig verbessern?\" Wie würde ChatGPT diese Frage beantworten?"
+    "text": "Stell dir vor, du fragst im Grünerator: „Wie können wir die Luftqualität in unserer Gemeinde verbessern?“"
   },
   {
     "url": "/docs/webinare",
@@ -4243,7 +4243,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Das lernst du im Webinar",
     "anchor": "#das-lernst-du-im-webinar",
     "category": "Allgemein",
-    "text": "Profil: Wie du einen Account erstellst und konfigurierst Eigene Agents: Wie du dir deinen ersten eigenen Agenten erstellst Wolke: Wie du unsere Grüne Nextcloud einbindest"
+    "text": "Profil: Wie du einen Account erstellst und konfigurierst Eigener Grünerator-Agent für einen wiederkehrenden Aufgabenbereich. Grüne Wolke verbinden und Dateien im Chat nutzen. Grüne Wolke einbinden"
   },
   {
     "url": "/docs/webinare",
@@ -4259,15 +4259,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "GRÜNERATOR – KI für die kommunalpolitische Arbeit nutzen",
     "anchor": "#grünerator--ki-für-die-kommunalpolitische-arbeit-nutzen",
     "category": "Allgemein",
-    "text": "Du möchtest Pressemitteilungen schneller erstellen oder Deine Social-Media-Präsenz stärken? Der Grünerator macht's möglich. Im Webinar zeige ich Dir, wie Du das KI-Tool optimal einsetzt, um Deine Arbeit vor Ort zu unterstützen. Der Grünerator ist ein speziell für die Grünen entwickeltes KI-Tool, das grüne Inhalte nach Wahl erstellen kann. Das Tool ist einfach und selbsterklärend. Du gibst Deine Stichworte in die vorgegebenen Felder ein – der Grünerator erstellt unter Berücksichtigung grüner Sprache und Werte Grünen Content. Das Ergebnis ist ein Vorschlag, den Du weiterbearbeiten kannst. Egal ob für die tägliche Fraktionsarbeit, Wahlkampf oder Social Media – der Grünerator ist Dein digitaler Partner. Das lernst Du im Webinar: Erste Hands-on Übungen: Gemeinsam erstellen wir Pressemitteilungen und Social Media Posts Workflow-Optimierung: Wir lernen zusammen, wie du den Grünerator in deine Workflows einbaust Praktische Tipps und Tricks: Wie Du die KI optimal für Deine kommunalpolitische Arbeit nutzt Über den Referenten Moritz Wächter ist der Entwickler des Grünerators."
-  },
-  {
-    "url": "/docs/webinare",
-    "pageTitle": "Webinare",
-    "heading": "GRÜNERATOR – KI für die kommunalpolitische Arbeit nutzen",
-    "anchor": "#grünerator--ki-für-die-kommunalpolitische-arbeit-nutzen",
-    "category": "Allgemein",
-    "text": "Er ist Kreisvorsitzender der Grünen im Rhein-Sieg-Kreis und seit zehn Jahren ehrenamtlich auf kommunaler Ebene unterwegs. ---"
+    "text": "Du möchtest Pressemitteilungen schneller erstellen oder Deine Social-Media-Präsenz stärken? Der Grünerator macht's möglich. Im Webinar zeige ich Dir, wie Du das KI-Tool optimal einsetzt, um Deine Arbeit vor Ort zu unterstützen. Im Webinar übst du, im Grünerator-Chat aus Stichpunkten einen Textentwurf zu machen und ihn im Gespräch zu überarbeiten. Wir probieren Rezepte für Pressemitteilungen und Social-Media-Beiträge aus und prüfen, welche Angaben und Quellen vor einer Veröffentlichung kontrolliert werden sollten. Das lernst Du im Webinar: Erste Hands-on Übungen: Gemeinsam erstellen wir Pressemitteilungen und Social Media Posts Workflow-Optimierung: Wir lernen zusammen, wie du den Grünerator in deine Workflows einbaust Praktische Tipps und Tricks: Wie Du die KI optimal für Deine kommunalpolitische Arbeit nutzt Über den Referenten Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. ---"
   },
   {
     "url": "/docs/webinare",
@@ -4275,7 +4267,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Grünerator Advanced",
     "anchor": "#grünerator-advanced",
     "category": "Allgemein",
-    "text": "| | ------------------- | ------------------------------------------ | Dauer | 90 Minuten | Level | Fortgeschritten | Voraussetzungen | Grundkenntnisse erforderlich | Referent | Moritz Wächter, Entwickler des Grünerators | Du kennst den Grünerator schon? Dann lerne jetzt die fortgeschrittenen Funktionen kennen. Im Webinar zeige ich dir, wie du einen Account erstellst und konfigurierst, wie du dir deinen ersten eigenen Agenten erstellst und wie du unsere Grüne Nextcloud einbindest."
+    "text": "| | ------------------- | ------------------------------------------ | Dauer | 90 Minuten | Level | Fortgeschritten | Voraussetzungen | Grundkenntnisse erforderlich | Referent | Moritz Wächter, Entwickler des Grünerators | Du kennst den Grünerator schon? Dann lerne jetzt die fortgeschrittenen Funktionen kennen. Im Webinar lernst du, wie du den Grünerator für deine Arbeit einrichtest, einen eigenen Grünerator-Agent erstellst und Dokumente aus der Grünen Wolke nutzt."
   },
   {
     "url": "/docs/webinare",
@@ -4283,7 +4275,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "GRÜNERATOR Advanced – Eigene KI-Tools erstellen",
     "anchor": "#grünerator-advanced--eigene-ki-tools-erstellen",
     "category": "Allgemein",
-    "text": "Du hast bereits Erfahrung mit dem Grünerator und möchtest noch mehr aus dem Tool herausholen? In diesem fortgeschrittenen Webinar zeige ich Dir, wie Du eigene Agents erstellst und die Cloud-Anbindung optimal nutzt. Der Grünerator ist ein speziell für die Grünen entwickeltes KI-Tool, das grüne Inhalte nach Wahl erstellen kann. In diesem zweiten Webinar gehen wir über die Grundlagen hinaus und tauchen in die erweiterten Funktionen ein. Du lernst, wie Du das Tool an Deine spezifischen Bedürfnisse anpasst und noch effizienter in Deiner politischen Arbeit einsetzt. Das lernst du im Webinar: Profil: Wie du einen Account erstellst und konfigurierst Eigene Agents: Wie du dir deinen ersten eigenen Agenten erstellst Wolke: Wie du unsere Grüne Nextcloud einbindest Über den Referenten Moritz Wächter ist der Entwickler des Grünerators. Er ist Kreisvorsitzender der Grünen im Rhein-Sieg-Kreis und seit zehn Jahren ehrenamtlich auf kommunaler Ebene unterwegs. ---"
+    "text": "Du hast bereits Erfahrung mit dem Grünerator? In diesem Webinar richtest du einen eigenen Grünerator-Agent ein und bindest die Grüne Wolke ein. Der Grünerator ist ein speziell für die Grünen entwickeltes KI-Tool, das grüne Inhalte nach Wahl erstellen kann. In diesem zweiten Webinar gehen wir über die Grundlagen hinaus und tauchen in die erweiterten Funktionen ein. Du lernst, wie Du das Tool an Deine spezifischen Bedürfnisse anpasst und noch effizienter in Deiner politischen Arbeit einsetzt. Das lernst du im Webinar: Profil: Wie du einen Account erstellst und konfigurierst Einen eigenen Grünerator-Agent für wiederkehrende Aufgaben erstellen Die Grüne Wolke einbinden und Dokumente im Chat nutzen Über den Referenten Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. ---"
   },
   {
     "url": "/docs/webinare",
@@ -4307,7 +4299,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Über den Referenten",
     "anchor": "#über-den-referenten",
     "category": "Allgemein",
-    "text": "Moritz Wächter ist der Entwickler des Grünerators. Er ist Kreisvorsitzender der Grünen im Rhein-Sieg-Kreis und seit zehn Jahren ehrenamtlich auf kommunaler Ebene unterwegs. Muster-Einladungstext zum Kopieren"
+    "text": "Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. Muster-Einladungstext zum Kopieren"
   },
   {
     "url": "/docs/webinare",
@@ -4315,7 +4307,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Über den Referenten",
     "anchor": "#über-den-referenten",
     "category": "Allgemein",
-    "text": "Moritz Wächter ist der Entwickler des Grünerators. Er ist Kreisvorsitzender der Grünen im Rhein-Sieg-Kreis und seit zehn Jahren ehrenamtlich auf kommunaler Ebene unterwegs. Muster-Einladungstext zum Kopieren"
+    "text": "Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. Muster-Einladungstext zum Kopieren"
   },
   {
     "url": "/docs/webinare",
@@ -4339,6 +4331,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Webinar-Einladung: KI-Basics - Künstliche Intelligenz für ehrenamtliche Politik",
     "anchor": "#webinar-einladung-ki-basics---künstliche-intelligenz-für-ehrenamtliche-politik",
     "category": "Allgemein",
-    "text": "Grüne in Ortsverbänden und Fraktionen Alle, die ihre ehrenamtliche Arbeit effizienter gestalten möchten Einsteiger ohne technische Vorkenntnisse Alle, die KI verantwortungsvoll und klimabewusst einsetzen möchten Über den Referenten Moritz Wächter ist der Entwickler des Grünerators. Er ist Kreisvorsitzender der Grünen im Rhein-Sieg-Kreis und seit zehn Jahren ehrenamtlich auf kommunaler Ebene unterwegs. ---"
+    "text": "Grüne in Ortsverbänden und Fraktionen Alle, die ihre ehrenamtliche Arbeit effizienter gestalten möchten Einsteiger ohne technische Vorkenntnisse Alle, die KI verantwortungsvoll und klimabewusst einsetzen möchten Über den Referenten Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. ---"
   }
 ];

@@ -8,13 +8,13 @@ description: 'Für Landesverbände und Abgeordnetenbüros: eigene Daten einpfleg
 
 # Deine Daten im Grünerator
 
-Landesverbände und Abgeordnetenbüros können ein Grünerator Notebook erwerben und eigene Daten in den Grünerator einpflegen. Damit ermöglicht ihr, dass Basismitglieder und Kommunalos den Grünerator dauerhaft kostenfrei nutzen können.
+Landesverbände und Abgeordnetenbüros können über dieses Angebot ein Notebook für ihre Organisation anfragen. Damit stellt ihr beispielsweise eigene Beschlüsse oder Positionspapiere für die Recherche bereit und unterstützt die kostenfreie Nutzung des Grünerators durch Basismitglieder und Ehrenamtliche.
 
-Zur Einführung in Funktionen, Datenschutz und Open‑Source‑Grundlagen siehe die [Einführung](../basics/intro.md).
+Ein eigenes Notebook für deine Arbeit kannst du direkt im Grünerator anlegen. Die Anleitung zeigt, wie du Dokumente hinzufügst und den Zugriff festlegst. [Eigenes Notebook erstellen](../guides/notebooks/eigenes-notebook-erstellen.md)
 
 ## Warum ein Notebook erwerben?
 
-- Eigene Daten im Grünerator: Eure Inhalte, Positionen und Beschlüsse fließen direkt in die KI‑gestützten Antworten ein.
+- Wenn ihr das Notebook für eine Frage auswählt, kann der Grünerator passende Stellen aus euren Dokumenten als Quellen heranziehen.
 - Sicherer, dauerhafter, kostenfreier Zugang für Basismitglieder.
 - Priorisierte Weiterentwicklung zugunsten der kommunalen Arbeit und Ehrenamtlichen.
 
@@ -51,6 +51,5 @@ Zur Einführung in Funktionen, Datenschutz und Open‑Source‑Grundlagen siehe 
 
 ## Ablauf & Kontakt
 
-1. Größe bestimmen und Preis zuordnen (LV).
-2. Kontakt aufnehmen per E‑Mail an [info@moritz-waechter.de](mailto:info@moritz-waechter.de) und Notebook anfragen.
-3. Eigene Daten einpflegen und interne Bekanntmachung – ab dann profitieren alle Ehrenamtlichen unmittelbar.
+1. Schreibt, für welche Organisation ihr ein Notebook einrichten möchtet und welche Quellen ihr einbinden wollt. Die Konditionen könnt ihr bei der Anfrage bestätigen lassen. [Notebook anfragen](mailto:info@moritz-waechter.de)
+2. Legt fest, wer die Inhalte pflegt und wer Zugriff erhält. Wie die Freigabe und die Auswahl im Chat funktionieren, steht in der [Notebook-Anleitung](../guides/notebooks/eigenes-notebook-erstellen.md#notebook-teilen).
