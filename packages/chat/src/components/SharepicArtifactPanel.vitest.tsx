@@ -1,4 +1,6 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render as rtlRender, screen, within } from '@testing-library/react';
+import { type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useChatConfigStore } from '../stores/chatConfigStore';
@@ -8,6 +10,10 @@ import { useSharepicLiveStore } from '../stores/sharepicLiveStore';
 import { useSocialPostLiveStore } from '../stores/socialPostLiveStore';
 
 import { SharepicArtifactPanel } from './SharepicArtifactPanel';
+
+// Das Panel liest den Friends-Cache (Signale nur im Friend-Thread).
+const render = (ui: ReactElement) =>
+  rtlRender(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 
 const sharepic = {
   download: vi.fn(),

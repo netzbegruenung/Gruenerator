@@ -1,10 +1,11 @@
 'use client';
 
 import { type FeedbackAdapter } from '@assistant-ui/react';
-import { FRIEND_PROACTIVE_INTENT } from '@gruenerator/contracts';
 import { useMemo, useRef } from 'react';
 
 import { useChatConfigStore } from '../stores/chatConfigStore';
+
+import { isFriendMessage } from './friendSignals';
 
 /**
  * Thumbs up/down → Langfuse score on this turn's trace. The backend put the
@@ -27,10 +28,9 @@ export function useFeedbackAdapter(): FeedbackAdapter {
     () => ({
       submit: ({ message, type }) => {
         const custom = message.metadata?.custom as
-          { streamMetadata?: { traceId?: string; intent?: string } } | undefined;
+          { streamMetadata?: { traceId?: string } } | undefined;
         const traceId = custom?.streamMetadata?.traceId;
-        const friendMessage =
-          !traceId && custom?.streamMetadata?.intent === FRIEND_PROACTIVE_INTENT;
+        const friendMessage = isFriendMessage(message);
         const key = traceId ?? (friendMessage ? message.id : null);
         if (!key) return;
         if (lastFeedbackRef.current.get(key) === type) return;

@@ -5,7 +5,9 @@ import {
   parseSharepicChatProps,
   SOCIAL_PLATFORM_INFO,
 } from '@gruenerator/contracts';
+import { FRIENDS_LIST_KEY } from '@gruenerator/shared';
 import { Button } from '@gruenerator/ui';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   ExternalLink,
   ImageIcon,
@@ -21,6 +23,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSharepicArtifact } from '../hooks/useSharepicArtifact';
 import { useSliderDeckArtifact } from '../hooks/useSliderDeckArtifact';
 import { notifyError } from '../lib/notify';
+import { reportFriendSignal } from '../runtime/friendSignals';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 import { useAgentStore } from '../stores/chatStore';
 import { useConfirmedAltText } from '../stores/sharepicAltStore';
@@ -307,6 +310,14 @@ function PanelInner({
   const isCreator = !descriptor && parseSharepicChatProps(creatorProps) !== null;
   const hasCreatorHook = useChatConfigStore((s) => !!s.quickEditCreatorSharepic);
   const threadId = useAgentStore((s) => s.currentThreadId);
+  const queryClient = useQueryClient();
+  // Signale nur im Thread eines Friends, kein Rauschen aus normalen Chats.
+  const reportIfFriendThread = (kind: 'downloaded' | 'opened_editor') => {
+    const currentThreadId = useAgentStore.getState().currentThreadId;
+    const friends = queryClient.getQueryData<{ threadId: string | null }[]>(FRIENDS_LIST_KEY);
+    if (!currentThreadId || !friends?.some((f) => f.threadId === currentThreadId)) return;
+    reportFriendSignal({ kind, variantId: active.variantId });
+  };
   const canQuickEdit =
     (hasQuickEditHook && !!descriptor && !descriptor.deck) ||
     (hasCreatorHook && isCreator && !!threadId);
@@ -327,6 +338,7 @@ function PanelInner({
         useSharepicLiveStore
           .getState()
           .upsertEntry(active.variantId, { canvasId: minted, canvasType: active.canvasType });
+        reportIfFriendThread('opened_editor');
       } catch {
         notifyError('Sharepic konnte nicht geöffnet werden — bitte erneut versuchen.');
         return;
@@ -393,7 +405,11 @@ function PanelInner({
         menu={switcherMenu}
         subtitle={heading.revised ? 'Sharepic · überarbeitet' : 'Sharepic'}
         primaryAction={
-          <Button variant="brand" size="brand-sm" onClick={() => void download()}>
+          <Button
+            variant="brand"
+            size="brand-sm"
+            onClick={() => void download().then(() => reportIfFriendThread('downloaded'))}
+          >
             Herunterladen
           </Button>
         }
