@@ -43,6 +43,7 @@
     "@gruenerator/contracts": "workspace:*",
     "@gruenerator/docs": "workspace:^",
     "@gruenerator/shared": "workspace:*",
+    "@gruenerator/sites-design": "workspace:*",
     "@gruenerator/voice": "workspace:*",
     "@livekit/react-native": "^3.2.0",
     "@livekit/react-native-expo-plugin": "^1.2.0",

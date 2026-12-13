@@ -52,8 +52,8 @@ import { EditPage } from './EditPage';
 
 import type * as Y from 'yjs';
 
-function EditAtParam() {
-  return <EditPage handle={useParams<{ handle: string }>().handle ?? ''} />;
+function EditAtParam({ onExit }: { onExit?: () => void }) {
+  return <EditPage handle={useParams<{ handle: string }>().handle ?? ''} onExit={onExit} />;
 }
 
 function Where() {
@@ -61,7 +61,7 @@ function Where() {
 }
 
 /** The editor under /sites/<handle>, with the overview one step behind it. */
-function renderAt(handle = 'anna') {
+function renderAt(handle = 'anna', onExit?: () => void) {
   return render(
     <MemoryRouter initialEntries={['/sites', `/sites/${handle}`]} initialIndex={1}>
       <Routes>
@@ -71,7 +71,7 @@ function renderAt(handle = 'anna') {
           element={
             <>
               <Where />
-              <EditAtParam />
+              <EditAtParam onExit={onExit} />
             </>
           }
         />
@@ -174,6 +174,21 @@ describe('EditPage', () => {
     expect(screen.queryByText('Grünerator Sites')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Zurück' }));
     expect(screen.getByTestId('pfad')).toHaveTextContent('/sites');
+  });
+
+  it('the back button leaves Sites instead when the host asks for it (app WebView)', async () => {
+    setSite({ site: siteRow });
+    hoisted.session.current = {
+      state: 'ready',
+      ydoc: seededDoc({}),
+      provider: {},
+      save: 'saved',
+    };
+    const onExit = vi.fn();
+    renderAt('anna', onExit);
+    await userEvent.click(screen.getByRole('button', { name: 'Zurück' }));
+    expect(onExit).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('pfad')).toHaveTextContent('/sites/anna');
   });
 
   it('an admin sees publishing and sharing, no banner', () => {

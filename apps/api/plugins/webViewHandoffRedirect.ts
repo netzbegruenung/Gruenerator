@@ -59,6 +59,10 @@ export const EMBEDDABLE_PATH_PREFIXES: readonly string[] = [
   // KI-Schnitt (admin-only, like on web): the start page; projects open from
   // there client-side. Whole path.
   '/studio/ki-schnitt',
+  // Sites (admin-only in the app, like KI-Schnitt): one site's editor
+  // (`/sites/:handle`) and the create page (`/sites/erstellen`). The overview
+  // `/sites` is the app's native screen and stays out.
+  '/sites/',
   '/texte/',
   // A Grünerator-Vorlage opened from the Marktplatz (`marketplaceOpenTarget`).
   '/vorlagen/v/',

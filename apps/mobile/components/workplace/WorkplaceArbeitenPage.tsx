@@ -25,6 +25,7 @@ import {
 import { useStudioMedia } from '../../hooks/useStudioMedia';
 import { useStudioTools } from '../../hooks/useStudioTools';
 import { useTabBarClearance } from '../../hooks/useTabBarClearance';
+import { useWorkplaceTiles } from '../../hooks/useWorkplaceTiles';
 import { useDocsStore } from '../../stores/docsStore';
 import { useToolFavoritesStore } from '../../stores/toolFavoritesStore';
 import { colors, darkTheme, lightTheme, spacing, BODY_FONT } from '../../theme';
@@ -49,7 +50,7 @@ import {
 } from '../office/officeItem';
 import { useOfficeExtraItems } from '../office/useOfficeExtraItems';
 import { ToolDock } from '../tools/ToolDock';
-import { STUDIO_TOOL_GLYPHS, WORKPLACE_TILES } from '../tools/toolsConfig';
+import { STUDIO_TOOL_GLYPHS } from '../tools/toolsConfig';
 
 import { LoadErrorNotice } from './LoadErrorNotice';
 import {
@@ -243,13 +244,14 @@ export function WorkplaceArbeitenPage() {
   };
 
   const favorites = useToolFavoritesStore((s) => s.favorites);
+  const workplaceTiles = useWorkplaceTiles();
   const tiles = useMemo(() => {
     const rank = (id: string) => {
       const i = favorites.indexOf(id);
       return i === -1 ? favorites.length : i;
     };
-    return [...WORKPLACE_TILES].sort((a, b) => rank(a.id) - rank(b.id));
-  }, [favorites]);
+    return [...workplaceTiles].sort((a, b) => rank(a.id) - rank(b.id));
+  }, [favorites, workplaceTiles]);
 
   // The ⋮ menu the old Arbeiten list had on docs, sheets and presentations.
   const openActions = useCallback(

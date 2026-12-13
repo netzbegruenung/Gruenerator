@@ -1,13 +1,12 @@
 import {
-  defaultSiteBlocks,
-  isPhotoHeroLayout,
-  readSiteVariant,
-  type SiteGroundBlock,
+  SITE_STATUS_LABEL,
+  siteStatus,
+  type SiteStatus,
   type SiteSummary,
   type SupportedLocale,
 } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
-import { variantPreview } from '@gruenerator/sites-design';
+import { siteTilePreview } from '@gruenerator/sites-design';
 import {
   CardActionsMenu,
   DropdownMenuItem,
@@ -22,26 +21,10 @@ import { useToast } from '../hooks/useToast';
 import { FROM_OVERVIEW_STATE } from '../SitesContext';
 import { formatAddress } from '../utils/siteAddress';
 
-type Status = 'published' | 'draft' | 'hidden';
-
-function statusOf(site: SiteSummary): Status {
-  if (site.moderation !== 'ok') return 'hidden';
-  return site.is_published ? 'published' : 'draft';
-}
-
-const STATUS: Record<Status, { label: string; className: string }> = {
-  published: {
-    label: 'Veröffentlicht',
-    className: 'bg-primary-100 text-primary-800 dark:bg-primary-900/60 dark:text-primary-200',
-  },
-  draft: {
-    label: 'Entwurf',
-    className: 'bg-grey-100 text-grey-700 dark:bg-grey-700 dark:text-grey-200',
-  },
-  hidden: {
-    label: 'Ausgeblendet',
-    className: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200',
-  },
+const STATUS_CLASS: Record<SiteStatus, string> = {
+  published: 'bg-primary-100 text-primary-800 dark:bg-primary-900/60 dark:text-primary-200',
+  draft: 'bg-grey-100 text-grey-700 dark:bg-grey-700 dark:text-grey-200',
+  hidden: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200',
 };
 
 function editedLabel(updatedAt: string | null): string | null {
@@ -55,33 +38,9 @@ function editedLabel(updatedAt: string | null): string | null {
   })}`;
 }
 
-// Sites without stored sections (none from the editor) draw the standard layout.
-let previewIds = 0;
-const PREVIEW_BLOCKS = defaultSiteBlocks(() => `preview-${previewIds++}`);
-
-/** Up to two initials for the portrait circle of a site without a photo. */
-function initialsOf(title: string): string {
-  const words = title.trim().split(/\s+/).filter(Boolean);
-  const letters = words.length > 1 ? [words[0], words[words.length - 1]] : words;
-  return letters
-    .map((word) => Array.from(word ?? '')[0] ?? '')
-    .join('')
-    .toUpperCase();
-}
-
-/** The photo a band stands on, as the page draws it; null for every other band. */
-function bandPhoto(block: SiteGroundBlock | undefined, portrait: string): string | null {
-  if (block?.type === 'hero') return portrait || null;
-  if (block?.type === 'contact') return block.backgroundImageUrl || null;
-  if (block?.type === 'heroImage') return block.imageUrl || null;
-  return null;
-}
-
 /**
- * The home page in miniature, header to footer: its shown blocks in their real order and
- * colours, as last published. The hero carries what the page shows there: the claim on the
- * photo, otherwise name and tagline beside the portrait (initials without one). Drafts and
- * hidden sites are desaturated.
+ * The home page in miniature, header to footer (`siteTilePreview` decides what it shows; the app
+ * draws the same). Drafts and hidden sites are desaturated.
  */
 function SiteThumbnail({
   site,
@@ -92,18 +51,7 @@ function SiteThumbnail({
   locale: SupportedLocale;
   muted: boolean;
 }) {
-  const portrait = site.profile_image ?? '';
-  const blocks: readonly SiteGroundBlock[] = site.preview?.blocks ?? PREVIEW_BLOCKS;
-  const byId = new Map(blocks.map((block) => [block.id, block]));
-  const [header, ...bands] = variantPreview(
-    blocks,
-    portrait !== '',
-    readSiteVariant(site.theme),
-    locale
-  );
-  const heroBlock = blocks.find((block) => block.type === 'hero' && !block.hidden);
-  const claim = site.preview?.claim ?? '';
-  const tagline = site.preview?.tagline ?? '';
+  const { header, bands, heroText, tagline, portrait } = siteTilePreview(site, locale);
   return (
     <span
       aria-hidden="true"
@@ -112,36 +60,33 @@ function SiteThumbnail({
         muted && 'saturate-[.35]'
       )}
     >
-      {header && (
+      <span
+        className="flex flex-[1.2] items-center justify-between gap-2 px-[8%]"
+        style={{ backgroundColor: header.colour }}
+      >
         <span
-          className="flex flex-[1.2] items-center justify-between gap-2 px-[8%]"
-          style={{ backgroundColor: header.colour }}
+          className="truncate text-[7px] font-extrabold leading-none"
+          style={{ color: header.heading }}
         >
-          <span
-            className="truncate text-[7px] font-extrabold leading-none"
-            style={{ color: header.heading }}
-          >
-            {site.site_title}
-          </span>
-          <span className="flex shrink-0 gap-1">
-            <span className="h-[3px] w-3 rounded-full bg-black/15" />
-            <span className="h-[3px] w-3 rounded-full bg-black/15" />
-            <span className="h-[3px] w-3 rounded-full" style={{ backgroundColor: header.action }} />
-          </span>
+          {site.site_title}
         </span>
-      )}
+        <span className="flex shrink-0 gap-1">
+          <span className="h-[3px] w-3 rounded-full bg-black/15" />
+          <span className="h-[3px] w-3 rounded-full bg-black/15" />
+          <span className="h-[3px] w-3 rounded-full" style={{ backgroundColor: header.action }} />
+        </span>
+      </span>
       {bands.map((band) => {
-        const photo = band.ground === 'photo' ? bandPhoto(byId.get(band.key), portrait) : null;
-        const backdrop = photo && (
+        const backdrop = band.photo && (
           <>
-            <img src={photo} alt="" className="absolute inset-0 size-full object-cover" />
+            <img src={band.photo} alt="" className="absolute inset-0 size-full object-cover" />
             <span
               className="absolute inset-0 opacity-70"
               style={{ backgroundColor: band.colour }}
             />
           </>
         );
-        if (band.key !== heroBlock?.id) {
+        if (!band.hero) {
           return (
             <span
               key={band.key}
@@ -152,8 +97,6 @@ function SiteThumbnail({
             </span>
           );
         }
-        const onPhoto = band.ground === 'photo';
-        const showsClaim = onPhoto && claim !== '';
         return (
           <span
             key={band.key}
@@ -166,9 +109,9 @@ function SiteThumbnail({
                 className="line-clamp-2 text-[15px] font-extrabold leading-[1.05]"
                 style={{ color: band.heading }}
               >
-                {showsClaim ? claim : site.site_title}
+                {heroText}
               </span>
-              {!showsClaim && tagline !== '' ? (
+              {tagline !== null ? (
                 <span
                   className="line-clamp-1 text-[8px] font-semibold leading-tight"
                   style={{ color: band.heading }}
@@ -192,22 +135,20 @@ function SiteThumbnail({
                 style={{ backgroundColor: band.action }}
               />
             </span>
-            {!onPhoto &&
-              !isPhotoHeroLayout(heroBlock.layout) &&
-              (portrait ? (
-                <img
-                  src={portrait}
-                  alt=""
-                  className="relative size-[54px] shrink-0 rounded-full border-2 border-white object-cover"
-                />
-              ) : (
-                <span
-                  className="relative flex size-[54px] shrink-0 items-center justify-center rounded-full text-[16px] font-bold"
-                  style={{ backgroundColor: band.action, color: band.actionInk }}
-                >
-                  {initialsOf(site.site_title)}
-                </span>
-              ))}
+            {portrait?.kind === 'photo' ? (
+              <img
+                src={portrait.url}
+                alt=""
+                className="relative size-[54px] shrink-0 rounded-full border-2 border-white object-cover"
+              />
+            ) : portrait?.kind === 'initials' ? (
+              <span
+                className="relative flex size-[54px] shrink-0 items-center justify-center rounded-full text-[16px] font-bold"
+                style={{ backgroundColor: band.action, color: band.actionInk }}
+              >
+                {portrait.text}
+              </span>
+            ) : null}
           </span>
         );
       })}
@@ -235,7 +176,7 @@ export function SiteTile({
 }) {
   const navigate = useNavigate();
   const toast = useToast();
-  const status = statusOf(site);
+  const status = siteStatus(site);
   const edited = editedLabel(site.updated_at);
   const liveUrl =
     status === 'published' && publicOrigin ? `${publicOrigin}/${site.subdomain}` : null;
@@ -268,10 +209,10 @@ export function SiteTile({
       <span
         className={cn(
           'absolute left-4 top-4 rounded-full px-2 py-0.5 text-[12px] font-semibold shadow-sm',
-          STATUS[status].className
+          STATUS_CLASS[status]
         )}
       >
-        {STATUS[status].label}
+        {SITE_STATUS_LABEL[status]}
       </span>
       {liveUrl && (
         // Position after `interactiveCardControl`: its `relative` would otherwise win the merge
