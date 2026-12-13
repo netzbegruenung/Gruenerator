@@ -10,8 +10,9 @@ import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-q
 import { Check, Lock } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 
-import SettingsRow from '../components/SettingsRow';
+import SettingsRow, { SettingsRowLayout } from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
+import { getSettingsEntry } from '../settingsCatalog';
 
 import { useCanSeeAdminTools } from '@/config/adminToolsGate';
 import { QUERY_KEYS, useProfile } from '@/features/auth/hooks/useProfileData';
@@ -211,6 +212,11 @@ const FriendsTab = ({ starterOnly = false }: FriendsTabProps) => {
           </div>
         )}
       </SettingsSection>
+      {isAdmin && (
+        <SettingsSection title="Transparenz">
+          <SettingsRowLayout {...getSettingsEntry('friends.lernen')}>{null}</SettingsRowLayout>
+        </SettingsSection>
+      )}
       {isAdmin && (
         <Suspense fallback={null}>
           <GrueneratorFriendsSettings />

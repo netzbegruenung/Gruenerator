@@ -192,6 +192,16 @@ export const ADMIN_SECTIONS = [
     ...lazySection(() => import('./tabs/StatisticsTab')),
   },
   {
+    id: 'friends',
+    group: 'daten',
+    label: 'Friends',
+    icon: FiUsers,
+    title: 'Friends',
+    description:
+      'Wie oft auf Vorschläge des Social-Friends reagiert wird, nach Art und Thema. Nur Summen ab 5 Personen.',
+    ...lazySection(() => import('./tabs/FriendsInsightsTab')),
+  },
+  {
     id: 'app-updates',
     group: 'daten',
     label: 'App-Updates',

@@ -6,6 +6,9 @@
  */
 import { z } from 'zod';
 
+import { sharepicVariantSchema } from './chatStreamEvents.js';
+import { topicCategorySchema } from './monitor.js';
+
 /** F0: stored in `chat_threads.friend_id` and `friend_runs.friend_id`. Additive only. */
 export const friendIdSchema = z.enum(['social']);
 export type FriendId = z.infer<typeof friendIdSchema>;
@@ -13,6 +16,28 @@ export type FriendId = z.infer<typeof friendIdSchema>;
 /** What a proactive run decided. `failed` = the run broke, nothing was posted. */
 export const friendRunOutcomeSchema = z.enum(['posted', 'silent', 'failed']);
 export type FriendRunOutcome = z.infer<typeof friendRunOutcomeSchema>;
+
+/**
+ * F0: stored in `friend_signals.kind`. What a person did with a suggestion; additive only.
+ * `posted_detected` is derived server-side, never reported by a client.
+ */
+export const friendSignalKindSchema = z.enum([
+  'replied',
+  'edited_sharepic',
+  'copied_text',
+  'opened_editor',
+  'downloaded',
+  'posted_detected',
+]);
+export type FriendSignalKind = z.infer<typeof friendSignalKindSchema>;
+
+/** The signals a client may report itself. */
+export const friendClientSignalKindSchema = z.enum(['copied_text', 'opened_editor', 'downloaded']);
+export type FriendClientSignalKind = z.infer<typeof friendClientSignalKindSchema>;
+
+/** F0: stored in `friend_runs.kind`. Where a suggestion came from; additive only. */
+export const friendSuggestionKindSchema = z.enum(['jahrestag', 'landesverband', 'bund']);
+export type FriendSuggestionKind = z.infer<typeof friendSuggestionKindSchema>;
 
 export const friendParamsSchema = z.object({ friendId: friendIdSchema });
 
@@ -224,6 +249,23 @@ export const friendFeedbackBodySchema = z.object({
 });
 export const friendFeedbackResponseSchema = z.object({ ok: z.literal(true) });
 
+/** Ein Client-Signal zu einem Vorschlag: an die Nachricht oder (Editor) an die Sharepic-Variante. */
+export const friendSignalBodySchema = z
+  .object({
+    kind: friendClientSignalKindSchema,
+    messageId: z.string().uuid().optional(),
+    variantId: z.string().min(1).optional(),
+    /**
+     * Zum `variantId`: der Friend-Thread. Eine Überarbeitung bekommt eine neue
+     * Varianten-Id; trifft die Id keinen Vorschlag, zählt der jüngste des Threads.
+     */
+    threadId: z.string().uuid().optional(),
+  })
+  .refine((b) => !!b.messageId !== !!b.variantId, {
+    message: 'Genau eine von messageId und variantId.',
+  });
+export type FriendSignalBody = z.infer<typeof friendSignalBodySchema>;
+
 /** A project admin sets what the project defines for this friend. */
 export const friendProjectDefaultsBodySchema = friendProjectDefaultsSchema.extend({
   projectId: z.string().uuid(),
@@ -231,6 +273,115 @@ export const friendProjectDefaultsBodySchema = friendProjectDefaultsSchema.exten
 export type FriendProjectDefaultsBody = z.infer<typeof friendProjectDefaultsBodySchema>;
 
 export const friendErrorResponseSchema = z.object({ message: z.string() });
+
+/** Locale of a suggestion (`profile.locale` of the run); Austria has its own rows. */
+export const friendInsightsLocaleSchema = z.enum(['de-DE', 'de-AT']);
+export type FriendInsightsLocale = z.infer<typeof friendInsightsLocaleSchema>;
+
+/** One aggregate row of the reaction rates; floors (people, LV suggestions) are applied server-side. */
+export const friendReactionRateSchema = z.object({
+  kind: friendSuggestionKindSchema,
+  topic: topicCategorySchema.nullable(),
+  suggestions: z.number().int(),
+  people: z.number().int(),
+  reacted: z.number().int(),
+  rejected: z.number().int(),
+  posted: z.number().int(),
+});
+export type FriendReactionRate = z.infer<typeof friendReactionRateSchema>;
+
+export const friendInsightsQuerySchema = z.object({
+  locale: friendInsightsLocaleSchema.default('de-DE'),
+  /** A Landesverband code (`friend_runs.landesverband`); absent = nationwide. */
+  landesverband: friendLandesverbandSchema.exclude(['none']).optional(),
+  days: z.coerce
+    .number()
+    .pipe(z.union([z.literal(30), z.literal(60), z.literal(90)]))
+    .default(60),
+});
+export type FriendInsightsQuery = z.infer<typeof friendInsightsQuerySchema>;
+
+export const friendInsightsResponseSchema = z.object({
+  rows: z.array(friendReactionRateSchema),
+});
+export type FriendInsightsResponse = z.infer<typeof friendInsightsResponseSchema>;
+
+/** Highest stage a suggestion reached: 0 none, 1 received, 2 used, 3 posted. */
+export const friendSuggestionStageSchema = z.union([
+  z.literal(0),
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+]);
+
+const friendSharepicFilterSchema = {
+  /** A Landesverband code (`friend_runs.landesverband`); absent = all. */
+  landesverband: friendLandesverbandSchema.exclude(['none']).optional(),
+  days: z.coerce
+    .number()
+    .pipe(z.union([z.literal(30), z.literal(60), z.literal(90)]))
+    .default(60),
+};
+
+export const friendSharepicsQuerySchema = z.object({
+  locale: friendInsightsLocaleSchema.optional(),
+  topic: topicCategorySchema.optional(),
+  ...friendSharepicFilterSchema,
+  /** Opaque keyset cursor from the previous page. */
+  cursor: z.string().min(1).max(200).optional(),
+});
+export type FriendSharepicsQuery = z.infer<typeof friendSharepicsQuerySchema>;
+
+/** One drafted sharepic of a friend. Never carries the person it was drafted for. */
+export const friendSharepicItemSchema = z.object({
+  variantId: z.string(),
+  createdAt: z.string(),
+  kind: friendSuggestionKindSchema.nullable(),
+  topic: topicCategorySchema.nullable(),
+  landesverband: friendLandesverbandSchema.exclude(['none']).nullable(),
+  locale: friendInsightsLocaleSchema.nullable(),
+  stage: friendSuggestionStageSchema,
+  variant: sharepicVariantSchema,
+});
+export type FriendSharepicItem = z.infer<typeof friendSharepicItemSchema>;
+
+export const friendSharepicsResponseSchema = z.object({
+  items: z.array(friendSharepicItemSchema),
+  nextCursor: z.string().nullable(),
+});
+export type FriendSharepicsResponse = z.infer<typeof friendSharepicsResponseSchema>;
+
+export const friendSharepicTrendDimensionSchema = z.enum([
+  'topic',
+  'format',
+  'background_kind',
+  'item_type',
+  'slide_count',
+]);
+export type FriendSharepicTrendDimension = z.infer<typeof friendSharepicTrendDimensionSchema>;
+
+export const friendSharepicTrendsQuerySchema = z.object({
+  locale: friendInsightsLocaleSchema.default('de-DE'),
+  ...friendSharepicFilterSchema,
+  dimension: friendSharepicTrendDimensionSchema.default('topic'),
+});
+export type FriendSharepicTrendsQuery = z.infer<typeof friendSharepicTrendsQuerySchema>;
+
+export const friendSharepicTrendRowSchema = z.object({
+  /** ISO Monday (Europe/Berlin) of the week. */
+  week: z.string(),
+  value: z.string(),
+  drafts: z.number().int(),
+  people: z.number().int(),
+  /** 0..1: drafts with a signal or a thumbs-up, divided by drafts. */
+  reactionRate: z.number(),
+});
+export type FriendSharepicTrendRow = z.infer<typeof friendSharepicTrendRowSchema>;
+
+export const friendSharepicTrendsResponseSchema = z.object({
+  rows: z.array(friendSharepicTrendRowSchema),
+});
+export type FriendSharepicTrendsResponse = z.infer<typeof friendSharepicTrendsResponseSchema>;
 
 /**
  * Own social media posts a person imports from a platform's data export, so the

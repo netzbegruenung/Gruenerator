@@ -20,7 +20,7 @@ import { ApiError, getContractsClient } from '../api/index.js';
 export const friendSettingsKey = (friendId: FriendId) => ['friends', 'settings', friendId] as const;
 
 /** Die Friends-Liste (Seitenleiste, App-Schublade) zeigt „Meldet sich von selbst“ mit. */
-const FRIENDS_LIST_KEY = ['friends'] as const;
+export const FRIENDS_LIST_KEY = ['friends'] as const;
 
 export type FriendFallbackSource = 'project' | 'roles';
 
