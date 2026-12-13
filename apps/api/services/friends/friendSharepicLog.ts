@@ -155,7 +155,7 @@ interface GalleryRow {
   created_at: Date;
   kind: FriendSharepicItem['kind'];
   topic: TopicCategory | null;
-  landesverband: string | null;
+  landesverband: FriendSharepicItem['landesverband'];
   locale: FriendInsightsLocale | null;
   stage: FriendSharepicItem['stage'];
   variant: SharepicVariant;
@@ -171,7 +171,11 @@ export async function loadSharepicGallery(
             ${stageSql('r')} AS stage
      FROM friend_sharepics s
      JOIN friend_runs r ON r.user_id = s.user_id AND r.friend_id = s.friend_id AND r.day = s.day
+     -- Hat die Person Nachricht oder Thread gelöscht (oder im Papierkorb), zeigt die
+     -- Galerie den Entwurf nicht mehr: die Läufe setzen dann thread_id/message_id NULL.
+     JOIN chat_threads t ON t.id = r.thread_id AND t.deleted_at IS NULL
      WHERE s.created_at >= NOW() - ($1::int * INTERVAL '1 day')
+       AND r.message_id IS NOT NULL
        AND ($2::text IS NULL OR r.locale = $2)
        AND ($3::text IS NULL OR r.landesverband = $3)
        AND ($4::text IS NULL OR r.topic = $4)

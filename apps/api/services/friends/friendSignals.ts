@@ -34,7 +34,7 @@ export async function recordSignal(
     `WITH target AS (
        SELECT user_id, friend_id, day FROM friend_runs
        WHERE user_id = $1::uuid AND outcome = 'posted' AND ${sql}
-         AND day >= CURRENT_DATE - ${SIGNAL_WINDOW_DAYS}
+         AND day >= (now() AT TIME ZONE 'Europe/Berlin')::date - ${SIGNAL_WINDOW_DAYS}
        ORDER BY day DESC LIMIT 1
      ), ins AS (
        INSERT INTO friend_signals (user_id, friend_id, day, kind)
@@ -45,6 +45,32 @@ export async function recordSignal(
     [userId, value, kind]
   )) as unknown[];
   return rows.length > 0;
+}
+
+/**
+ * Signal an einem Sharepic im Friend-Thread. Gehört die Variante zu einem
+ * Vorschlag im Fenster, zählt es dort. Eine überarbeitete Variante trägt eine
+ * neue Id und zählt deshalb für den jüngsten Vorschlag des Threads — aber nie
+ * eine Variante, die selbst ein Entwurf eines Friends ist und nur außerhalb
+ * des Fensters liegt: das wäre ein alter Vorschlag, nicht der heutige.
+ */
+export async function recordVariantSignal(
+  userId: string,
+  variantId: string,
+  threadId: string | null,
+  kind: FriendSignalKind
+): Promise<void> {
+  if ((await recordSignal(userId, { variantId }, kind)) || !threadId) return;
+  const db = getPostgresInstance();
+  const ownDraft = (await db.query(
+    `SELECT 1 FROM friend_runs WHERE user_id = $1::uuid AND sharepic_variant_id = $2
+     UNION ALL
+     SELECT 1 FROM friend_sharepics WHERE user_id = $1::uuid AND variant_id = $2
+     LIMIT 1`,
+    [userId, variantId]
+  )) as unknown[];
+  if (ownDraft.length > 0) return;
+  await recordSignal(userId, { threadId }, kind);
 }
 
 /**

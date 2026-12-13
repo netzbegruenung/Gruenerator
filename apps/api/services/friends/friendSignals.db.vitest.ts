@@ -28,7 +28,8 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', async (imp
   getPostgresInstance: () => adapter,
 }));
 
-const { recordSignal, recordFriendTurnSignals } = await import('./friendSignals.js');
+const { recordSignal, recordFriendTurnSignals, recordVariantSignal } =
+  await import('./friendSignals.js');
 
 const USER = randomUUID();
 const OTHER = randomUUID();
@@ -150,6 +151,19 @@ describe.skipIf(!url)('friend_signals gegen Postgres', () => {
       agentId: 'gruenerator-friend-social',
       toolNames: ['edit_sharepic'],
     });
+    expect(await signalRows()).toHaveLength(0);
+  });
+
+  it('counts a revised variant for the newest suggestion of the thread', async () => {
+    await insertRun(0, { variantId: 'v-today' });
+    await recordVariantSignal(USER, 'v-revised', threadId, 'downloaded');
+    expect(await signalRows()).toHaveLength(1);
+  });
+
+  it('never moves a signal on an old friend draft to a newer suggestion', async () => {
+    await insertRun(0, { variantId: 'v-today' });
+    await insertRun(10, { variantId: 'v-old' });
+    await recordVariantSignal(USER, 'v-old', threadId, 'downloaded');
     expect(await signalRows()).toHaveLength(0);
   });
 });

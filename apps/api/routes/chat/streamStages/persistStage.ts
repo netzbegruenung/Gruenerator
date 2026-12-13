@@ -226,12 +226,14 @@ export async function runPersistStage({
   // === Friend-Signale ===
   // Eine gespeicherte Antwort im Friend-Thread zählt als Reaktion; nie
   // abgewartet, nie sichtbar. Werkzeugnamen: die ausgeführten Loop-Schritte,
-  // dieselbe Quelle wie `tool_results.toolCalls`.
+  // dieselbe Quelle wie `tool_results.toolCalls`. Der Agent ist der, der
+  // geantwortet hat: ein Friend-Thread läuft immer als sein Friend, auch wenn
+  // der Client einen anderen Agent schickt (`friendAgentForThread`).
   if (!persistOutcome.discarded && persistOutcome.messageId && actualThreadId) {
     void recordFriendTurnSignals({
       threadId: actualThreadId,
       userId,
-      agentId: agentId ?? null,
+      agentId: finalState.agentConfig?.identifier ?? null,
       toolNames: (agenticSteps ?? []).map((step) => step.toolName),
     });
   }

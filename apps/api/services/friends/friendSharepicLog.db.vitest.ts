@@ -118,12 +118,38 @@ describe.skipIf(!url)('friend_sharepics gegen Postgres', () => {
     spec?: SharepicSpec;
   }): Promise<void> {
     const day = opts.day ?? DAY;
+    // Die Galerie zeigt nur Entwürfe, deren Nachricht und Thread es noch gibt.
+    const thread = await pool.query<{ id: string }>(
+      `INSERT INTO chat_threads (user_id, title, friend_id) VALUES ($1, 'S', 'social')
+       ON CONFLICT DO NOTHING RETURNING id`,
+      [opts.user]
+    );
+    const threadId =
+      thread.rows[0]?.id ??
+      (
+        await pool.query<{ id: string }>(
+          `SELECT id FROM chat_threads WHERE user_id = $1 AND friend_id = 'social'`,
+          [opts.user]
+        )
+      ).rows[0]!.id;
+    const message = await pool.query<{ id: string }>(
+      `INSERT INTO chat_messages (thread_id, role, content) VALUES ($1, 'assistant', 'x') RETURNING id`,
+      [threadId]
+    );
     await pool.query(
       `INSERT INTO friend_runs (user_id, friend_id, day, outcome, refs, seen, kind, topic,
-         landesverband, locale, sharepic_variant_id)
-       VALUES ($1, 'social', $2, 'posted', '[]', '[]', 'bund', $3, $4, 'de-DE', $5)
+         landesverband, locale, sharepic_variant_id, thread_id, message_id)
+       VALUES ($1, 'social', $2, 'posted', '[]', '[]', 'bund', $3, $4, 'de-DE', $5, $6, $7)
        ON CONFLICT DO NOTHING`,
-      [opts.user, day, opts.topic ?? null, opts.lv ?? null, opts.variantId]
+      [
+        opts.user,
+        day,
+        opts.topic ?? null,
+        opts.lv ?? null,
+        opts.variantId,
+        threadId,
+        message.rows[0]!.id,
+      ]
     );
     await logInTx(
       { userId: opts.user, friendId: 'social', day },
@@ -233,6 +259,35 @@ describe.skipIf(!url)('friend_sharepics gegen Postgres', () => {
     await seed({ user, variantId: 'v1' });
     await pool.query(`DELETE FROM friend_runs WHERE user_id = $1`, [user]);
     expect((await pool.query(`SELECT 1 FROM friend_sharepics`)).rows).toHaveLength(0);
+  });
+
+  it('hides drafts whose thread was deleted or trashed, or whose message is gone', async () => {
+    // Ein Friend-Thread je Person: jeder Fall bekommt seine eigene Person.
+    for (const id of ['keep', 'deleted', 'trashed', 'nomessage']) {
+      await seed({ user: await newUser(), variantId: id });
+    }
+    const threadOf = async (variant: string): Promise<string> =>
+      (
+        await pool.query<{ thread_id: string }>(
+          `SELECT thread_id FROM friend_runs WHERE sharepic_variant_id = $1`,
+          [variant]
+        )
+      ).rows[0]!.thread_id;
+    await pool.query(`DELETE FROM chat_threads WHERE id = $1`, [await threadOf('deleted')]);
+    await pool.query(`UPDATE chat_threads SET deleted_at = NOW() WHERE id = $1`, [
+      await threadOf('trashed'),
+    ]);
+    await pool.query(`DELETE FROM chat_messages WHERE thread_id = $1`, [
+      await threadOf('nomessage'),
+    ]);
+    const { items } = await loadSharepicGallery({
+      locale: null,
+      landesverband: null,
+      topic: null,
+      days: 90,
+      cursor: null,
+    });
+    expect(items.map((i) => i.variantId)).toEqual(['keep']);
   });
 
   it('pages the gallery by keyset, newest first, with the stage of the run', async () => {

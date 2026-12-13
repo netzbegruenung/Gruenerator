@@ -163,8 +163,22 @@ export const SILENCE_CASES: SilenceCase[] = [
     inputs: {
       ...base,
       history: [
-        { day: '2026-12-04', kind: 'jahrestag', topic: null, stage: 0, feedback: 'negative' },
-        { day: '2026-11-28', kind: 'jahrestag', topic: null, stage: 0, feedback: 'negative' },
+        {
+          day: '2026-12-04',
+          kind: 'jahrestag',
+          topic: null,
+          reason: 'Jahrestag eines eigenen Posts',
+          stage: 0,
+          feedback: 'negative',
+        },
+        {
+          day: '2026-11-28',
+          kind: 'jahrestag',
+          topic: null,
+          reason: 'Jahrestag eines eigenen Posts',
+          stage: 0,
+          feedback: 'negative',
+        },
       ],
       recent: [],
       anniversary: [

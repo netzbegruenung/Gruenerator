@@ -44,8 +44,10 @@ export function renderFriendSharepic(
     if (!props) throw new Error('Keine lesbare Creator-Spec');
     const first = props.creatorSpec.slides[0];
     if (!first) throw new Error('Keine Folie');
+    // Nur die erste Folie, ohne Seitenzahl und Weiter-Pfeil des Karussells.
+    const { seitenzahl: _seitenzahl, pfeil: _pfeil, ...spec } = props.creatorSpec;
     const composed = await composeCreatorSharepic(
-      { ...props.creatorSpec, slides: [first], seitenzahl: undefined, pfeil: undefined },
+      { ...spec, slides: [first] },
       props.attributions.slice(0, 1),
       sharepicPhotoSrc(props.photos ?? [])
     );

@@ -338,7 +338,7 @@ export const friendSharepicItemSchema = z.object({
   createdAt: z.string(),
   kind: friendSuggestionKindSchema.nullable(),
   topic: topicCategorySchema.nullable(),
-  landesverband: z.string().nullable(),
+  landesverband: friendLandesverbandSchema.exclude(['none']).nullable(),
   locale: friendInsightsLocaleSchema.nullable(),
   stage: friendSuggestionStageSchema,
   variant: sharepicVariantSchema,

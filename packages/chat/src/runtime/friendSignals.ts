@@ -13,9 +13,10 @@ import { useChatConfigStore } from '../stores/chatConfigStore';
 export function isFriendMessage(message: {
   metadata?: { custom?: Record<string, unknown> | null } | null;
 }): boolean {
-  const meta = message.metadata?.custom?.streamMetadata as
-    { traceId?: string; intent?: string } | undefined;
-  return !meta?.traceId && meta?.intent === FRIEND_PROACTIVE_INTENT;
+  const meta = message.metadata?.custom?.streamMetadata;
+  if (typeof meta !== 'object' || meta === null) return false;
+  const { traceId, intent } = meta as { traceId?: unknown; intent?: unknown };
+  return !traceId && intent === FRIEND_PROACTIVE_INTENT;
 }
 
 /** Fire-and-forget: ein Signal zu einem Friend-Vorschlag; Fehler bleiben still. */

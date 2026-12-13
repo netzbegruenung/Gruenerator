@@ -12,6 +12,7 @@ import {
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { berlinDay, shiftDay } from '../../services/briefing/time.js';
 import { getFriendPrefs, updateFriendPrefs } from '../../services/friends/friendPrefs.js';
 import {
   listFriendProjectOptions,
@@ -24,7 +25,7 @@ import {
   loadSharepicGallery,
   loadSharepicTrends,
 } from '../../services/friends/friendSharepicLog.js';
-import { recordSignal } from '../../services/friends/friendSignals.js';
+import { recordSignal, recordVariantSignal } from '../../services/friends/friendSignals.js';
 import { ensureFriendThread, listFriendSummaries } from '../../services/friends/friendThread.js';
 import { runFriendProactive } from '../../services/friends/proactiveRun.js';
 import { loadReactionRates } from '../../services/friends/reactionRates.js';
@@ -214,17 +215,14 @@ export const friendsContractRouter = s.router(friendsContract, {
     try {
       const { kind, messageId, variantId, threadId } = args.body;
       const userId = getAuthedUser(args.req).id;
-      const ref = messageId ? { messageId } : variantId ? { variantId } : null;
-      // Auch ohne passenden Vorschlag 204: Clients melden für jede Nachricht und sollen
-      // bei Nicht-Friend-Nachrichten keine Fehler sehen.
-      const found = ref ? await recordSignal(userId, ref, kind) : false;
-      // Überarbeitete Sharepics tragen eine neue Varianten-Id: dann der Thread.
-      if (!found && variantId && threadId) await recordSignal(userId, { threadId }, kind);
-      return { status: 204 as const, body: undefined };
+      if (messageId) await recordSignal(userId, { messageId }, kind);
+      else if (variantId) await recordVariantSignal(userId, variantId, threadId ?? null, kind);
     } catch (error) {
+      // Immer 204 (siehe Contract): Clients melden für jede Nachricht, ein
+      // Signalfehler ist Beiwerk und gehört ins Log, nicht zum Client.
       log.error('[friends.signal] Error:', error);
-      return { status: 500 as const, body: INTERNAL };
     }
+    return { status: 204 as const, body: undefined };
   },
 
   // Auch bei offenem Friends-Zugang nur für Instanz-Admins (das Präfix sperrt nur unter FRIENDS_ADMIN_ONLY).
@@ -235,14 +233,14 @@ export const friendsContractRouter = s.router(friendsContract, {
         return { status: 403 as const, body: { message: 'Administratorrechte erforderlich' } };
       }
       const { locale, landesverband, days } = args.query;
-      const until = new Date();
-      const since = new Date(until.getTime() - days * 86_400_000);
+      // `friend_runs.day` ist ein Berliner Tag, kein UTC-Tag.
+      const until = berlinDay(new Date());
       const rows = await loadReactionRates({
         friendId: 'social',
         locale,
         landesverband: landesverband ?? null,
-        since: since.toISOString().slice(0, 10),
-        until: until.toISOString().slice(0, 10),
+        since: shiftDay(until, -days),
+        until,
       });
       return { status: 200 as const, body: { rows } };
     } catch (error) {

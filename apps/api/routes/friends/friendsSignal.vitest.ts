@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { recordSignal } = vi.hoisted(() => ({ recordSignal: vi.fn() }));
+const { recordSignal, recordVariantSignal } = vi.hoisted(() => ({
+  recordSignal: vi.fn(),
+  recordVariantSignal: vi.fn(),
+}));
 
-vi.mock('../../services/friends/friendSignals.js', () => ({ recordSignal }));
+vi.mock('../../services/friends/friendSignals.js', () => ({ recordSignal, recordVariantSignal }));
 vi.mock('../../utils/getAuthedUser.js', () => ({
   getAuthedUser: () => ({ id: 'u1', email: 'a@b.de' }),
 }));
@@ -17,6 +20,7 @@ const THREAD = '11111111-1111-4111-8111-111111111111';
 describe('friends.signal', () => {
   beforeEach(() => {
     recordSignal.mockReset();
+    recordVariantSignal.mockReset();
   });
 
   it('answers 204 even when no suggestion matches', async () => {
@@ -26,16 +30,16 @@ describe('friends.signal', () => {
     expect(recordSignal).toHaveBeenCalledTimes(1);
   });
 
-  it('falls back to the thread when a revised variant matches nothing', async () => {
-    recordSignal.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  it('hands a sharepic signal to the variant lookup with its thread', async () => {
+    recordVariantSignal.mockResolvedValue(undefined);
     await call({ kind: 'downloaded', variantId: 'v-rev', threadId: THREAD });
-    expect(recordSignal).toHaveBeenNthCalledWith(1, 'u1', { variantId: 'v-rev' }, 'downloaded');
-    expect(recordSignal).toHaveBeenNthCalledWith(2, 'u1', { threadId: THREAD }, 'downloaded');
+    expect(recordVariantSignal).toHaveBeenCalledWith('u1', 'v-rev', THREAD, 'downloaded');
+    expect(recordSignal).not.toHaveBeenCalled();
   });
 
-  it('does not ask the thread when the variant matched', async () => {
-    recordSignal.mockResolvedValue(true);
-    await call({ kind: 'opened_editor', variantId: 'v1', threadId: THREAD });
-    expect(recordSignal).toHaveBeenCalledTimes(1);
+  it('answers 204 when recording fails', async () => {
+    recordVariantSignal.mockRejectedValue(new Error('db down'));
+    const res = await call({ kind: 'opened_editor', variantId: 'v1', threadId: THREAD });
+    expect(res.status).toBe(204);
   });
 });

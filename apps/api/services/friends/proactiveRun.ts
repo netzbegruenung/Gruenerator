@@ -99,6 +99,7 @@ export const MAX_ATTEMPTS = 5;
 const SEEN_DAYS = 30;
 const FEEDBACK_DAYS = 90;
 const FEEDBACK_LIMIT = 8;
+const HISTORY_REASON_MAX = 160;
 
 /**
  * SQL-Bedingung: ein fehlgeschlagener Lauf von heute ist wieder dran. Wartezeit
@@ -151,6 +152,8 @@ export interface Inputs {
     day: string;
     kind: FriendSuggestionKind | null;
     topic: string | null;
+    /** Der Anlass des Laufs; trägt Zeilen von vor der Merkmals-Migration (ohne `kind`). */
+    reason: string | null;
     stage: SuggestionStage;
     feedback: FriendFeedback | null;
   }>;
@@ -290,18 +293,29 @@ async function loadSeen(userId: string, friendId: FriendId, day: string): Promis
   return new Set(rows.map((r) => r.url));
 }
 
-/** Eigene zugestellte Vorschläge mit höchster Stufe und 👍/👎. */
+/**
+ * Eigene zugestellte Vorschläge mit höchster Stufe und 👍/👎: die neuesten
+ * `FEEDBACK_LIMIT` und zusätzlich die neuesten `FEEDBACK_LIMIT` bewerteten —
+ * sonst verdrängen tägliche Vorschläge ein 👎 nach acht Tagen aus dem Prompt.
+ */
 async function loadOwnHistory(
   userId: string,
   friendId: FriendId,
   day: string
 ): Promise<Inputs['history']> {
   return (await getPostgresInstance().query(
-    `SELECT r.day::text AS day, r.kind, r.topic, r.feedback, ${stageSql('r')} AS stage
-     FROM friend_runs r
-     WHERE r.user_id = $1 AND r.friend_id = $2 AND r.outcome = 'posted'
-       AND r.day >= $3::date - ${FEEDBACK_DAYS}
-     ORDER BY r.day DESC LIMIT ${FEEDBACK_LIMIT}`,
+    `SELECT r.day::text AS day, r.kind, r.topic, r.reason, r.feedback, ${stageSql('r')} AS stage
+     FROM (
+       SELECT user_id, friend_id, day, kind, topic, reason, feedback,
+              row_number() OVER (ORDER BY day DESC) AS newest,
+              row_number() OVER (PARTITION BY feedback IS NOT NULL ORDER BY day DESC) AS newest_of_kind
+       FROM friend_runs
+       WHERE user_id = $1 AND friend_id = $2 AND outcome = 'posted'
+         AND day >= $3::date - ${FEEDBACK_DAYS}
+     ) r
+     WHERE r.newest <= ${FEEDBACK_LIMIT}
+        OR (r.feedback IS NOT NULL AND r.newest_of_kind <= ${FEEDBACK_LIMIT})
+     ORDER BY r.day DESC`,
     [userId, friendId, day]
   )) as Inputs['history'];
 }
@@ -469,7 +483,8 @@ export function buildPrompt(inputs: Inputs, day: string): string {
     const lines = inputs.history.map((h) => {
       const what = [KIND_LABEL[h.kind ?? 'bund'], h.topic].filter(Boolean).join(' · ');
       const rating = h.feedback === 'negative' ? ', 👎' : h.feedback === 'positive' ? ', 👍' : '';
-      return `- ${h.day} ${h.kind ? what : 'Vorschlag'}: ${STAGE_LABEL[h.stage]}${rating}`;
+      const occasion = h.reason ? ` (Anlass: ${h.reason.slice(0, HISTORY_REASON_MAX)})` : '';
+      return `- ${h.day} ${h.kind ? what : 'Vorschlag'}${occasion}: ${STAGE_LABEL[h.stage]}${rating}`;
     });
     parts.push(
       `## Deine bisherigen Vorschläge (👎 = so etwas nicht mehr, 👍 = gern wieder)\n${lines.join('\n')}`

@@ -295,9 +295,7 @@ function SharepicGallery({ query }: { query: FriendInsightsQuery }) {
                   {item.topic ? topicName(item.topic) : 'ohne Thema'}
                   {' · '}
                   {item.landesverband
-                    ? FRIEND_LANDESVERBAND_LABELS[
-                        item.landesverband as keyof typeof FRIEND_LANDESVERBAND_LABELS
-                      ]
+                    ? FRIEND_LANDESVERBAND_LABELS[item.landesverband]
                     : 'bundesweit'}
                 </p>
                 <Badge className="w-fit">{STAGE_LABELS[item.stage]}</Badge>

@@ -16,6 +16,7 @@ import { getQdrantInstance } from '../../database/services/QdrantService/index.j
 import { createLogger } from '../../utils/logger.js';
 import { mistralEmbeddingService } from '../mistral/index.js';
 
+import { SHAREPIC_FAILED_NOTE } from './friendSharepic.js';
 import { recordSignal } from './friendSignals.js';
 import {
   buildSocialPostFilter,
@@ -68,6 +69,24 @@ export function matchPostedSuggestion(
     if (at >= start && at < end) return post;
   }
   return null;
+}
+
+/**
+ * Nur der Vorschlag selbst: `composeMessage` hängt an die Nachricht den Hinweis
+ * auf ein gescheitertes Sharepic und die Belegliste an (Zitate fremder Posts).
+ * Beides gehört nicht zum Vorschlag und drückt die Ähnlichkeit zum Posting.
+ * Die Nachricht selbst enthält keine Links (`validateDecision`), eine Zeile
+ * „- [“ ist also immer ein Beleg.
+ */
+export function suggestionText(content: string): string {
+  return content
+    .split('\n\n')
+    .filter(
+      (part) =>
+        part.trim() !== SHAREPIC_FAILED_NOTE &&
+        !part.split('\n').every((line) => line.startsWith('- ['))
+    )
+    .join('\n\n');
 }
 
 interface Candidate {
@@ -137,7 +156,7 @@ export async function detectPostedSuggestions(now = Date.now()): Promise<number>
     for (const c of candidates) {
       try {
         const vector = await mistralEmbeddingService.generateEmbedding(
-          c.content.slice(0, MAX_TEXT_CHARS)
+          suggestionText(c.content).slice(0, MAX_TEXT_CHARS)
         );
         const account = normalizeAccount(c.account);
         if (!account) continue;

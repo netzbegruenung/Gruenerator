@@ -29,7 +29,9 @@ const {
   matchPostedSuggestion,
   normalizeAccount,
   POSTED_MIN_SIMILARITY,
+  suggestionText,
 } = await import('./postedDetection.js');
+const { SHAREPIC_FAILED_NOTE } = await import('./friendSharepic.js');
 
 const post = (publishedAt: string): SocialPost => ({
   url: `https://example.org/${publishedAt}`,
@@ -146,5 +148,19 @@ describe('detectPostedSuggestions', () => {
     query.mockResolvedValue([]);
     await detectPostedSuggestions(nextTick());
     expect(String(query.mock.calls[0]?.[0])).toContain('CURRENT_DATE - 4');
+  });
+});
+
+describe('suggestionText', () => {
+  it('drops the source list and the failed-sharepic note', () => {
+    const content = [
+      'Heute vor einem Jahr ging es um Windkraft.',
+      'Vorschlag: Zehn Jahre Energiewende vor Ort.',
+      SHAREPIC_FAILED_NOTE,
+      '- [@gruene_x auf Instagram, 13. Dezember 2025](https://example.org/p): „Wind…“',
+    ].join('\n\n');
+    expect(suggestionText(content)).toBe(
+      'Heute vor einem Jahr ging es um Windkraft.\n\nVorschlag: Zehn Jahre Energiewende vor Ort.'
+    );
   });
 });

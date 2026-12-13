@@ -380,8 +380,30 @@ describe('proactive decision', () => {
         memoryLines: '',
         ...SETTINGS,
         history: [
-          { day: '2026-12-10', kind: 'jahrestag', topic: 'klima', stage: 3, feedback: null },
-          { day: '2026-12-05', kind: 'bund', topic: null, stage: 0, feedback: 'negative' },
+          {
+            day: '2026-12-10',
+            kind: 'jahrestag',
+            topic: 'klima',
+            reason: null,
+            stage: 3,
+            feedback: null,
+          },
+          {
+            day: '2026-12-05',
+            kind: 'bund',
+            topic: null,
+            reason: null,
+            stage: 0,
+            feedback: 'negative',
+          },
+          {
+            day: '2026-11-20',
+            kind: null,
+            topic: null,
+            reason: 'Jahrestag Atomausstieg',
+            stage: 0,
+            feedback: 'negative',
+          },
         ],
         collective: {
           national: [
@@ -412,6 +434,9 @@ describe('proactive decision', () => {
     expect(prompt).toContain('## Deine bisherigen Vorschläge');
     expect(prompt).toContain('- 2026-12-10 Jahrestag · klima: gepostet');
     expect(prompt).toContain('- 2026-12-05 Bund: keine Reaktion, 👎');
+    expect(prompt).toContain(
+      '- 2026-11-20 Vorschlag (Anlass: Jahrestag Atomausstieg): keine Reaktion, 👎'
+    );
     expect(prompt).toContain('## Was bei anderen ankam (bundesweit, 60 Tage)');
     expect(prompt).toContain('- Jahrestag · klima: 5 Vorschläge, Reaktion 60 %, abgelehnt 20 %');
     expect(prompt.indexOf('Bund · wohnen')).toBeLessThan(prompt.indexOf('Jahrestag · klima: 5'));

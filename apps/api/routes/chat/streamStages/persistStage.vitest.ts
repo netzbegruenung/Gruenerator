@@ -50,8 +50,13 @@ vi.mock('../../../services/ai/generate.js', () => ({ aiObject: vi.fn() }));
 
 const { runPersistStage } = await import('./persistStage.js');
 
-function run(intent: string, extra: Record<string, unknown> = {}) {
-  const state = { intent, startTime: Date.now(), citations: [] };
+function run(intent: string, extra: Record<string, unknown> = {}, agentIdentifier = 'x') {
+  const state = {
+    intent,
+    startTime: Date.now(),
+    citations: [],
+    agentConfig: { identifier: agentIdentifier },
+  };
   return runPersistStage({
     sse: { send: vi.fn(), end: vi.fn(), isEnded: () => false },
     req: {},
@@ -212,7 +217,8 @@ describe('persist stage — Friend-Signale', () => {
 
   it('records friend signals only after a saved, not discarded answer', async () => {
     const steps = [{ toolCallId: 'c1', toolName: 'edit_sharepic', args: {}, result: {} }];
-    await run('universal', { agentId: 'gruenerator-friend-social', agenticSteps: steps });
+    const friend = 'gruenerator-friend-social';
+    await run('universal', { agenticSteps: steps }, friend);
     expect(recordFriendTurnSignals).not.toHaveBeenCalled(); // kein messageId
 
     persistAssistantResponse.mockResolvedValueOnce({
@@ -220,11 +226,12 @@ describe('persist stage — Friend-Signale', () => {
       discarded: true,
       messageId: 'm1',
     } as never);
-    await run('universal', { agentId: 'gruenerator-friend-social', agenticSteps: steps });
+    await run('universal', { agenticSteps: steps }, friend);
     expect(recordFriendTurnSignals).not.toHaveBeenCalled();
 
+    // Der Client schickt einen anderen Agent; zählt, wer geantwortet hat.
     persistAssistantResponse.mockResolvedValueOnce({ ok: true, messageId: 'm1' } as never);
-    await run('universal', { agentId: 'gruenerator-friend-social', agenticSteps: steps });
+    await run('universal', { agentId: 'gruenerator-universal', agenticSteps: steps }, friend);
     expect(recordFriendTurnSignals).toHaveBeenCalledTimes(1);
     expect(recordFriendTurnSignals).toHaveBeenCalledWith({
       threadId: 't1',
