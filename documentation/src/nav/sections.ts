@@ -61,10 +61,10 @@ export const SECTIONS: DocSection[] = [
       { label: 'Sharepic erstellen', to: '/docs/guides/bilder-videos/sharepic-erstellen' },
       {
         label: 'Texte im Chat schreiben',
-        to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben',
+        to: '/docs/guides/chat/texte-im-chat-schreiben',
       },
       { label: 'Video untertiteln', to: '/docs/guides/bilder-videos/video-untertiteln' },
-      { label: 'Projekt erstellen', to: '/docs/guides/wissen-projekte/projekt-erstellen' },
+      { label: 'Projekt erstellen', to: '/docs/guides/projekte/projekt-erstellen' },
       { label: 'Grüne Wolke einbinden', to: '/docs/guides/verbinden/gruene-wolke-einbinden' },
     ],
   },
@@ -89,7 +89,7 @@ export const QUICK_TASKS: QuickTask[] = [
   {
     label: 'Texte im Chat schreiben',
     description: 'Anträge, Reden und Pressemitteilungen direkt im Chat entwerfen.',
-    to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben',
+    to: '/docs/guides/chat/texte-im-chat-schreiben',
   },
   {
     label: 'Gemeinsam an einem Dokument arbeiten',
@@ -109,7 +109,7 @@ export const QUICK_TASKS: QuickTask[] = [
   {
     label: 'Eigenes Wissen anlegen',
     description: 'Ein Notebook mit euren Dokumenten und Webseiten füttern.',
-    to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen',
+    to: '/docs/guides/notebooks/eigenes-notebook-erstellen',
   },
   {
     label: 'Mit anderen Tools verbinden',
@@ -121,10 +121,10 @@ export const QUICK_TASKS: QuickTask[] = [
 // The chips under the startpage search: what people look for most.
 export const SEARCH_SHORTCUTS: { label: string; to: string }[] = [
   { label: 'Sharepic erstellen', to: '/docs/guides/bilder-videos/sharepic-erstellen' },
-  { label: 'Notebook anlegen', to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen' },
+  { label: 'Notebook anlegen', to: '/docs/guides/notebooks/eigenes-notebook-erstellen' },
   {
     label: 'Antrag schreiben',
-    to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben#antrag-für-den-gemeinderat-schreiben',
+    to: '/docs/guides/chat/texte-im-chat-schreiben#antrag-für-den-gemeinderat-schreiben',
   },
   { label: 'Landesverband', to: '/docs/guides/einrichten/landesverband-einrichten' },
   { label: 'KI-Modelle', to: '/docs/basics/gruenerator-pro-eu' },

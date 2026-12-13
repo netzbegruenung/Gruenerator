@@ -130,6 +130,46 @@ const config: Config = {
       '@docusaurus/plugin-client-redirects',
       {
         redirects: [
+          // 12/2026: chat guides moved into the Chat area, "Wissen & Projekte"
+          // split into Notebooks and Projekte, and "Antwort weitergeben" split
+          // into the Erklärseite (Chat) and the Podcast (Notebooks).
+          {
+            from: '/docs/guides/texte-dokumente/texte-im-chat-schreiben',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
+          },
+          {
+            from: '/docs/guides/texte-dokumente/antwort-weitergeben',
+            to: '/docs/guides/chat/antwort-als-erklaerseite-weitergeben',
+          },
+          {
+            from: '/docs/guides/einrichten/erinnerungen-erstellen',
+            to: '/docs/guides/chat/erinnerungen-erstellen',
+          },
+          {
+            from: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen',
+            to: '/docs/guides/notebooks/eigenes-notebook-erstellen',
+          },
+          {
+            from: '/docs/guides/wissen-projekte/magic-search-in-notebooks-nutzen',
+            to: '/docs/guides/notebooks/magic-search-in-notebooks-nutzen',
+          },
+          {
+            from: '/docs/guides/wissen-projekte/projekt-erstellen',
+            to: '/docs/guides/projekte/projekt-erstellen',
+          },
+          {
+            from: '/docs/guides/wissen-projekte/im-projekt-chatten',
+            to: '/docs/guides/projekte/im-projekt-chatten',
+          },
+          {
+            from: '/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen',
+            to: '/docs/guides/projekte/board-fuer-aufgaben-nutzen',
+          },
+          {
+            from: '/docs/guides/wissen-projekte/inhalte-wiederherstellen',
+            to: '/docs/guides/einrichten/inhalte-wiederherstellen',
+          },
+          { from: '/docs/category/wissen--projekte', to: '/docs/guides' },
           // The combined writing guide keeps links from chat citations and
           // shipped app binaries working, including the original post-card URL.
           {
@@ -139,14 +179,14 @@ const config: Config = {
               '/docs/gruenerieren/social-media-post',
               '/docs/chat/social-media-post',
             ],
-            to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben#social-media-beitrag-schreiben',
+            to: '/docs/guides/chat/texte-im-chat-schreiben#social-media-beitrag-schreiben',
           },
           {
             from: [
               '/docs/guides/texte-dokumente/antrag-stadtrat',
               '/docs/guides/einsteigerinnen/antrag-stadtrat',
             ],
-            to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben#antrag-für-den-gemeinderat-schreiben',
+            to: '/docs/guides/chat/texte-im-chat-schreiben#antrag-für-den-gemeinderat-schreiben',
           },
           // Guides restructure 11/2026: the folders by experience level
           // (einsteigerinnen/, fortgeschrittene/, experimentell/, landesverbaende/)
@@ -186,7 +226,7 @@ const config: Config = {
           },
           {
             from: '/docs/guides/einsteigerinnen/erinnerungen-erstellen',
-            to: '/docs/guides/einrichten/erinnerungen-erstellen',
+            to: '/docs/guides/chat/erinnerungen-erstellen',
           },
           {
             from: '/docs/guides/einsteigerinnen/gruenerator-personalisieren',
@@ -238,15 +278,15 @@ const config: Config = {
           },
           {
             from: '/docs/guides/einsteigerinnen/eigenes-notebook-erstellen',
-            to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen',
+            to: '/docs/guides/notebooks/eigenes-notebook-erstellen',
           },
           {
             from: '/docs/guides/einsteigerinnen/magic-search-in-notebooks-nutzen',
-            to: '/docs/guides/wissen-projekte/magic-search-in-notebooks-nutzen',
+            to: '/docs/guides/notebooks/magic-search-in-notebooks-nutzen',
           },
           {
             from: '/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen',
-            to: '/docs/guides/wissen-projekte/projekt-erstellen',
+            to: '/docs/guides/projekte/projekt-erstellen',
           },
           {
             from: '/docs/guides/einsteigerinnen/sharepics-ki-bilder-studio',
@@ -273,7 +313,7 @@ const config: Config = {
           },
           {
             from: '/docs/guides/wissen-projekte/notebook-teilen',
-            to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen#notebook-teilen',
+            to: '/docs/guides/notebooks/eigenes-notebook-erstellen#notebook-teilen',
           },
           {
             from: '/docs/guides/einrichten/iphone-ipad-app-installieren',
@@ -287,7 +327,7 @@ const config: Config = {
           { from: '/docs/gruenerieren/ki-chat', to: '/docs/guides/chat' },
           {
             from: '/docs/gruenerieren/was-kann-ich-fragen',
-            to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
           },
           {
             from: '/docs/gruenerieren/dateien-hinzufuegen',
@@ -300,7 +340,7 @@ const config: Config = {
           // websuche.md was removed — its topic is now part of "Texte im Chat schreiben".
           {
             from: '/docs/gruenerieren/websuche',
-            to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
           },
           // Structure rebuild 08/2026: office/, wissen/ and grueneratoren/ were
           // merged into features/, the two how-to pages moved into guides/ and
@@ -320,7 +360,7 @@ const config: Config = {
           },
           {
             from: '/docs/office/boards',
-            to: '/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen',
+            to: '/docs/guides/projekte/board-fuer-aufgaben-nutzen',
           },
           {
             from: '/docs/office/ki-im-editor',
@@ -337,7 +377,7 @@ const config: Config = {
           },
           {
             from: '/docs/wissen/eigenes-notebook-erstellen',
-            to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen',
+            to: '/docs/guides/notebooks/eigenes-notebook-erstellen',
           },
           { from: '/docs/wissen/inhaltsdatenbank', to: '/docs/sonstiges/inhaltsdatenbank' },
           // Former feature pages and their category indexes.
@@ -345,7 +385,7 @@ const config: Config = {
           { from: '/docs/features/chat/ki-chat', to: '/docs/guides/chat' },
           {
             from: '/docs/features/chat/was-kann-ich-fragen',
-            to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
           },
           {
             from: '/docs/features/chat/dateien-hinzufuegen',
@@ -377,15 +417,15 @@ const config: Config = {
           },
           {
             from: '/docs/features/texte-dokumente/boards',
-            to: '/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen',
+            to: '/docs/guides/projekte/board-fuer-aufgaben-nutzen',
           },
           {
             from: '/docs/features/texte-dokumente/explainables',
-            to: '/docs/guides/texte-dokumente/antwort-weitergeben#erklärseite-erstellen',
+            to: '/docs/guides/chat/antwort-als-erklaerseite-weitergeben',
           },
           {
             from: '/docs/features/texte-dokumente/podcasts',
-            to: '/docs/guides/texte-dokumente/antwort-weitergeben#podcast-erstellen',
+            to: '/docs/guides/notebooks/podcast-aus-notebook-erstellen',
           },
           {
             from: '/docs/features/texte-dokumente/sites',
@@ -401,15 +441,15 @@ const config: Config = {
           },
           {
             from: '/docs/features/wissen-projekte/projekte',
-            to: '/docs/guides/wissen-projekte/projekt-erstellen',
+            to: '/docs/guides/projekte/projekt-erstellen',
           },
           {
             from: '/docs/features/wissen-projekte/notebooks',
-            to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen',
+            to: '/docs/guides/notebooks/eigenes-notebook-erstellen',
           },
           {
             from: '/docs/features/wissen-projekte/papierkorb',
-            to: '/docs/guides/wissen-projekte/inhalte-wiederherstellen',
+            to: '/docs/guides/einrichten/inhalte-wiederherstellen',
           },
           {
             from: '/docs/features/einrichten/marktplatz',
@@ -430,7 +470,7 @@ const config: Config = {
           },
           {
             from: '/docs/features/wissen-projekte',
-            to: '/docs/guides/wissen-projekte/projekt-erstellen',
+            to: '/docs/guides/projekte/projekt-erstellen',
           },
           {
             from: '/docs/features/einrichten',
@@ -442,7 +482,7 @@ const config: Config = {
           { from: '/docs/chat/ki-chat', to: '/docs/guides/chat' },
           {
             from: '/docs/chat/was-kann-ich-fragen',
-            to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
           },
           {
             from: '/docs/chat/ki-modelle',
@@ -454,7 +494,7 @@ const config: Config = {
           },
           {
             from: '/docs/chat/im-projekt-chatten',
-            to: '/docs/guides/wissen-projekte/im-projekt-chatten',
+            to: '/docs/guides/projekte/im-projekt-chatten',
           },
           { from: '/docs/features/office', to: '/docs/guides/texte-dokumente/dokument-bearbeiten' },
           {
@@ -471,7 +511,7 @@ const config: Config = {
           },
           {
             from: '/docs/features/boards',
-            to: '/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen',
+            to: '/docs/guides/projekte/board-fuer-aufgaben-nutzen',
           },
           {
             from: '/docs/features/ki-im-editor',
@@ -479,11 +519,11 @@ const config: Config = {
           },
           {
             from: '/docs/features/explainables',
-            to: '/docs/guides/texte-dokumente/antwort-weitergeben#erklärseite-erstellen',
+            to: '/docs/guides/chat/antwort-als-erklaerseite-weitergeben',
           },
           {
             from: '/docs/features/podcasts',
-            to: '/docs/guides/texte-dokumente/antwort-weitergeben#podcast-erstellen',
+            to: '/docs/guides/notebooks/podcast-aus-notebook-erstellen',
           },
           {
             from: '/docs/features/sites',
@@ -494,14 +534,14 @@ const config: Config = {
             from: '/docs/features/parteitage',
             to: '/docs/guides/bilder-videos/video-schneiden#parteitagsrede-weiterverwenden',
           },
-          { from: '/docs/features/projekte', to: '/docs/guides/wissen-projekte/projekt-erstellen' },
+          { from: '/docs/features/projekte', to: '/docs/guides/projekte/projekt-erstellen' },
           {
             from: '/docs/features/notebooks',
-            to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen',
+            to: '/docs/guides/notebooks/eigenes-notebook-erstellen',
           },
           {
             from: '/docs/features/papierkorb',
-            to: '/docs/guides/wissen-projekte/inhalte-wiederherstellen',
+            to: '/docs/guides/einrichten/inhalte-wiederherstellen',
           },
           { from: '/docs/features/marktplatz', to: '/docs/guides/einrichten/marktplatz-nutzen' },
           {
@@ -520,7 +560,7 @@ const config: Config = {
           // notebooks + landesverbaende + inhaltsdatenbank → wissen/*
           {
             from: '/docs/notebooks/eigenes-notebook-erstellen',
-            to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen',
+            to: '/docs/guides/notebooks/eigenes-notebook-erstellen',
           },
           { from: '/docs/landesverbaende', to: '/docs/guides/einrichten/landesverband-einrichten' },
           {
@@ -530,12 +570,12 @@ const config: Config = {
           // Former project, account and integration pages
           {
             from: '/docs/projekte/intro',
-            to: '/docs/guides/wissen-projekte/projekt-erstellen',
+            to: '/docs/guides/projekte/projekt-erstellen',
           },
           { from: '/docs/Profil/einstellungen', to: '/docs/sonstiges/einstellungen' },
           {
             from: '/docs/konto/projekte',
-            to: '/docs/guides/wissen-projekte/projekt-erstellen',
+            to: '/docs/guides/projekte/projekt-erstellen',
           },
           { from: '/docs/konto/einstellungen', to: '/docs/sonstiges/einstellungen' },
           {
@@ -641,11 +681,11 @@ const config: Config = {
             from: '/docs/category/office',
             to: '/docs/guides/texte-dokumente/dokument-bearbeiten#dokument-anlegen',
           },
-          { from: '/docs/category/wissen', to: '/docs/guides/wissen-projekte/projekt-erstellen' },
+          { from: '/docs/category/wissen', to: '/docs/guides/projekte/projekt-erstellen' },
           { from: '/docs/category/grüneratoren', to: '/docs/guides/einrichten/marktplatz-nutzen' },
           {
             from: '/docs/category/konto--projekte',
-            to: '/docs/guides/wissen-projekte/projekt-erstellen',
+            to: '/docs/guides/projekte/projekt-erstellen',
           },
           {
             from: '/docs/category/integrationen',

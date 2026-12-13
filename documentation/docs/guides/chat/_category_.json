@@ -2,6 +2,10 @@
   "label": "Chat",
   "position": 0.5,
   "collapsible": false,
-  "description": "Dateien im Chat auswerten.",
-  "link": { "type": "generated-index", "slug": "/guides/chat" }
+  "description": "Im Chat Texte schreiben, Dateien auswerten, Antworten weitergeben und dir Dinge merken lassen.",
+  "link": {
+    "type": "generated-index",
+    "slug": "/guides/chat",
+    "description": "Im Chat Texte schreiben, Dateien auswerten, Antworten weitergeben und dir Dinge merken lassen."
+  }
 }

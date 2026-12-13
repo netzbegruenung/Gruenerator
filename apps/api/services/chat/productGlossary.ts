@@ -75,7 +75,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\bexplainables?\b/i,
     definition:
       'Eine Erklärseite in einfacher Sprache mit zwei bis drei gemalten Erklärbildern. Entsteht im Chat (@explainable-erstellen) oder aus einer Antwort über „Als Explainable öffnen" im Dokument-Menü und lässt sich per Link auch mit Menschen ohne Konto teilen.',
-    docsPath: '/docs/guides/texte-dokumente/antwort-weitergeben#erklärseite-erstellen',
+    docsPath: '/docs/guides/chat/antwort-als-erklaerseite-weitergeben',
   },
   {
     id: 'podcast',
@@ -84,7 +84,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\bpodcasts?\b/i,
     definition:
       'Eine Chat- oder Notebook-Antwort als Gespräch zweier KI-Stimmen (Moderation und Erklärung, zwei bis fünf Minuten), erstellt über „Als Podcast anhören" im Dokument-Menü. Das MP3 liegt danach in der Mediathek.',
-    docsPath: '/docs/guides/texte-dokumente/antwort-weitergeben#podcast-erstellen',
+    docsPath: '/docs/guides/notebooks/podcast-aus-notebook-erstellen',
   },
   {
     id: 'voice',
@@ -140,7 +140,7 @@ export const PRODUCT_GLOSSARY = [
     routes: null,
     definition:
       'Arbeitsbereiche mit Chats, Anweisungen und geteilten Inhalten (Notebooks, Dokumente, Agents …), allein oder mit anderen: Mitglieder lassen sich jederzeit einladen, und sobald jemand dabei ist, gibt es Feed und Kommentare.',
-    docsPath: '/docs/guides/wissen-projekte/projekt-erstellen',
+    docsPath: '/docs/guides/projekte/projekt-erstellen',
   },
   {
     id: 'von-selbst-merken',
@@ -149,7 +149,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\bvon selbst merk\w*/i,
     definition:
       'Schalter in Einstellungen → Erinnerungen, zu Beginn ausgeschaltet: ist er an, liest der Grünerator ab und zu mit, was die Person selbst in den Chat schreibt (keine Anhänge, keine langen eingefügten Texte), und merkt sich Dauerhaftes über sie. Im Chat erscheint davon nichts: Die Einträge stehen in Einstellungen → Erinnerungen (Filter „Automatisch"), wo die Person sie ändern oder löschen kann.',
-    docsPath: '/docs/guides/einrichten/erinnerungen-erstellen',
+    docsPath: '/docs/guides/chat/erinnerungen-erstellen',
   },
   {
     id: 'temporaerer-chat',
@@ -158,7 +158,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\btempor(?:ä|ae)r\w*[- ]chats?\b/iu,
     definition:
       'Ein Chat ohne Spuren: nicht im Verlauf und nicht in der Suche, ohne Gedächtnis, nicht teilbar; 24 Stunden nach der letzten Nachricht endgültig gelöscht. Was darin erstellt wird (Dokumente, Sharepics, Dateien), bleibt erhalten. Start im neuen Chat über „Temporärer Chat" unter dem Eingabefeld.',
-    docsPath: '/docs/guides/einrichten/erinnerungen-erstellen',
+    docsPath: '/docs/guides/chat/erinnerungen-erstellen',
   },
   {
     id: 'projekt-gedaechtnis',
@@ -167,7 +167,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\bprojekt[- ]?ged(?:ä|ae)chtnis\w*/iu,
     definition:
       'Erinnerungen, die nur in den Chats eines Projekts gelten und nur für die Person selbst: „merk dir …" im Projekt-Chat speichert standardmäßig dorthin, die Karte „Gedächtnis" auf der Projektseite zeigt und pflegt sie. Wer das Projekt verlässt, verliert sie.',
-    docsPath: '/docs/guides/einrichten/erinnerungen-erstellen',
+    docsPath: '/docs/guides/chat/erinnerungen-erstellen',
   },
   {
     id: 'papierkorb',
@@ -176,7 +176,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\bpapierkorb\b/i,
     definition:
       'Gelöschte Inhalte liegen 30 Tage im Papierkorb (/papierkorb) und lassen sich bis dahin wiederherstellen; danach sind sie endgültig weg. Leere Chats werden sofort gelöscht.',
-    docsPath: '/docs/guides/wissen-projekte/inhalte-wiederherstellen',
+    docsPath: '/docs/guides/einrichten/inhalte-wiederherstellen',
   },
   {
     id: 'konto',

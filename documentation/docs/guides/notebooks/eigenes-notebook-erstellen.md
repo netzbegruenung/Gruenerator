@@ -67,6 +67,6 @@ Gemerkte, geteilte und eigene Notebooks findest du unter **Projekte → Deine No
 ## Weiterlesen
 
 - [Marktplatz nutzen](../einrichten/marktplatz-nutzen.mdx)
-- [Ein gelöschtes Notebook wiederherstellen](./inhalte-wiederherstellen.md)
+- [Ein gelöschtes Notebook wiederherstellen](../einrichten/inhalte-wiederherstellen.md)
 - [Wie binde ich die Grüne Wolke ein?](../verbinden/gruene-wolke-einbinden.md) — Voraussetzung, um Wolke-Ordner anzuhängen
 - [Landesverband-Rezepte](/docs/guides/einrichten/landesverband-einrichten#rezepte-nutzen) — Österreich: vorgefertigte Wissensdatenbank der Grünen Österreich
