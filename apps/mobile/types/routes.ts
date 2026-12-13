@@ -16,6 +16,7 @@ export type AppRoute =
   | '/(focused)/reel'
   | '/(focused)/parteitage'
   | '/(fullscreen)/video-editor'
+  | '/(fullscreen)/sites'
   | '/(focused)/scanner'
   | '/(focused)/studio'
   | '/(focused)/vorlagen'

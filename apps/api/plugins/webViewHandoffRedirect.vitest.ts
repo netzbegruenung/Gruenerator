@@ -90,6 +90,7 @@ describe('validateRedirectTarget', () => {
       ['/office/1', 'office dispatcher — docs, sheets and presentations'],
       ['/mobile-render', 'offscreen sharepic renderer — an exact entry, no id'],
       ['/mobile-render?embedded=1', 'exact entry still allows the embedded switch'],
+      ['/sites', 'Sites start page — an exact entry, sites open client-side'],
     ])('%s — %s', (input) => {
       expect(validateRedirectTarget(input)).toEqual({ ok: true, path: input });
     });
@@ -134,6 +135,8 @@ describe('validateRedirectTarget', () => {
       // child segment.
       ['/mobile-render-admin', 'not-allowlisted'],
       ['/mobile-render/secret', 'not-allowlisted'],
+      ['/sites-admin', 'not-allowlisted'],
+      ['/sites/anna', 'not-allowlisted'],
       // The query string must not be able to fake a prefix match.
       ['/admin?x=/studio/canvas/1', 'not-allowlisted'],
     ])('%s → %s', (input, reason) => {
