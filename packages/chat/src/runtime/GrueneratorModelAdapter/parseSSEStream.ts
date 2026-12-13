@@ -1650,6 +1650,12 @@ async function* parseStream(
             }
             transitionStep('complete');
             currentProgress = { stage: 'complete', message: '' };
+            // Hand the replaced text to the UI NOW. Without this the swap only
+            // surfaced with the next event, and the server does post-stream work
+            // (persist, title, follow-ups) before `done` — a Stop in that gap
+            // left the discarded stream (e.g. a degenerate "own lols …" run) on
+            // screen although the corrected answer had already arrived (#6568).
+            yield buildResult();
             break;
           }
 

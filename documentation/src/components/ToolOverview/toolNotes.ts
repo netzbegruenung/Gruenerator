@@ -53,7 +53,7 @@ export const TOOL_NOTES: Record<string, ToolNote> = {
   boards: {
     note: 'Ein Kanban-Board für Aufgaben und Redaktionsplanung. Der Grünerator kann in Karten mitarbeiten und ganze Spalten automatisch befüllen.',
     platform: ['web', 'desktop', 'mobile'],
-    readMore: { label: 'Boards', href: '/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen' },
+    readMore: { label: 'Boards', href: '/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen' },
   },
   sheets: {
     note: 'Eine Kalkulationstabelle mit Formeln, Filtern und bedingter Formatierung. Bestehende Excel- und CSV-Dateien lassen sich importieren.',
@@ -89,7 +89,7 @@ export const TOOL_NOTES: Record<string, ToolNote> = {
     platform: ['web', 'desktop', 'mobile'],
     readMore: {
       label: 'Grüneratoren und Marktplatz',
-      href: '/docs/guides/einrichten/marktplatz-nutzen',
+      href: '/docs/guides/marktplatz/marktplatz-nutzen',
     },
   },
   projekte: {
@@ -97,7 +97,7 @@ export const TOOL_NOTES: Record<string, ToolNote> = {
     platform: ['web', 'desktop'],
     readMore: {
       label: 'Wie erstelle ich ein Projekt und lade andere ein?',
-      href: '/docs/guides/wissen-projekte/projekt-erstellen',
+      href: '/docs/guides/projekte/projekt-erstellen',
     },
   },
 

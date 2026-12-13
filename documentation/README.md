@@ -15,7 +15,7 @@ Diese Dokumentation wurde mit [Docusaurus](https://docusaurus.io/) erstellt und 
 
 `docs/guides/` beantwortet **eine Aufgabe**. Voraussetzungen, Rechte, Formate und Limits stehen beim jeweiligen Schritt. Längere, automatisch gepflegte Tabellen stehen nach den Schritten auf derselben Seite.
 
-**Ablage:** Ordner = Aufgabenbereich (`chat/`, `texte-dokumente/`, `bilder-videos/`, `wissen-projekte/`, `einrichten/`, `verbinden/`), `tags:` im Frontmatter = Aufgabenfeld (`kommunikation`, `gremienarbeit`, `wissen`, `verwaltung`). Docusaurus baut aus den Tags eigene Übersichtsseiten unter `/docs/tags/…`. Ein Guide, der kein Vorwissen braucht, trägt `sidebar_custom_props: { einstieg: true }`; die Übersicht `guides/intro.mdx` liest Bereiche, Guides und diese Markierung aus der Seitenleiste und muss dafür nicht angefasst werden. Wer einen Guide verschiebt oder umbenennt, trägt die alte Adresse als Weiterleitung in `docusaurus.config.ts` ein.
+**Ablage:** Ordner = Aufgabenbereich (`chat/`, `texte-dokumente/`, `bilder-videos/`, `notebooks/`, `projekte/`, `weitere-tools/`, `einrichten/`, `verbinden/`, `marktplatz/`), `tags:` im Frontmatter = Aufgabenfeld (`kommunikation`, `gremienarbeit`, `wissen`, `verwaltung`). Docusaurus baut aus den Tags eigene Übersichtsseiten unter `/docs/tags/…`. Die Übersicht `guides/intro.mdx` liest Bereiche und Guides aus der Seitenleiste und muss für einen neuen Guide nicht angefasst werden. Wer einen Guide verschiebt oder umbenennt, trägt die alte Adresse als Weiterleitung in `docusaurus.config.ts` ein.
 
 **Form:**
 
