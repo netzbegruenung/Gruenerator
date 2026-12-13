@@ -11,8 +11,16 @@ import { z } from 'zod';
 export const siteDomainStatusSchema = z.enum(['pending', 'active', 'failed']);
 export type SiteDomainStatus = z.infer<typeof siteDomainStatusSchema>;
 
-/** Why the last check did not pass. `dns_error` is transient and never deactivates a domain. */
-export const siteDomainProblemSchema = z.enum(['txt_missing', 'not_pointing', 'dns_error']);
+/**
+ * Why the last check did not pass. `dns_error` is transient and never deactivates a domain.
+ * `in_use`: the records are right, but the name is active on another Website.
+ */
+export const siteDomainProblemSchema = z.enum([
+  'txt_missing',
+  'not_pointing',
+  'dns_error',
+  'in_use',
+]);
 export type SiteDomainProblem = z.infer<typeof siteDomainProblemSchema>;
 
 export const SITE_DOMAIN_VERIFY_LABEL = '_grsites';

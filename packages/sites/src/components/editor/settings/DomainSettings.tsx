@@ -11,6 +11,8 @@ export const DOMAIN_PROBLEM_MESSAGES: Record<SiteDomainProblem, string> = {
   txt_missing: 'Der TXT-Eintrag fehlt noch oder stimmt nicht.',
   not_pointing: 'Die Domain zeigt noch nicht (nur) auf uns.',
   dns_error: 'Das DNS hat gerade nicht geantwortet. Wir versuchen es gleich noch einmal.',
+  in_use:
+    'Diese Domain ist noch mit einer anderen Website verbunden. Trenne sie dort, dann prüfen wir hier noch einmal.',
 };
 
 /** The host fetches the certificate within this time after activation (Salt timer). */
