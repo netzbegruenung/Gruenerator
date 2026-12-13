@@ -23,8 +23,13 @@ vi.mock('../mistral/index.js', () => ({
 }));
 vi.mock('./friendSignals.js', () => ({ recordSignal, SIGNAL_WINDOW_DAYS: 7 }));
 
-const { detectPostedSuggestions, matchPostedSuggestion, normalizeAccount, POSTED_MIN_SIMILARITY } =
-  await import('./postedDetection.js');
+const {
+  DETECTION_INTERVAL_MS,
+  detectPostedSuggestions,
+  matchPostedSuggestion,
+  normalizeAccount,
+  POSTED_MIN_SIMILARITY,
+} = await import('./postedDetection.js');
 
 const post = (publishedAt: string): SocialPost => ({
   url: `https://example.org/${publishedAt}`,
@@ -91,6 +96,9 @@ describe('normalizeAccount', () => {
 });
 
 describe('detectPostedSuggestions', () => {
+  // Jeder Aufruf liegt ein Intervall weiter, damit die Drossel nicht greift.
+  let clock = 0;
+  const nextTick = () => (clock += DETECTION_INTERVAL_MS);
   beforeEach(() => {
     vi.clearAllMocks();
     query.mockResolvedValue([
@@ -114,7 +122,7 @@ describe('detectPostedSuggestions', () => {
       ],
     });
     recordSignal.mockResolvedValue(true);
-    expect(await detectPostedSuggestions()).toBe(1);
+    expect(await detectPostedSuggestions(nextTick())).toBe(1);
     expect(recordSignal).toHaveBeenCalledTimes(1);
     expect(recordSignal).toHaveBeenCalledWith('u1', { messageId: 'm1' }, 'posted_detected');
     expect(JSON.stringify(qdrantQuery.mock.calls[0])).toContain('"value":"gruene_x"');
@@ -122,7 +130,21 @@ describe('detectPostedSuggestions', () => {
 
   it('liefert 0 und wirft nicht, wenn das Einbetten scheitert', async () => {
     generateEmbedding.mockRejectedValue(new Error('down'));
-    expect(await detectPostedSuggestions()).toBe(0);
+    expect(await detectPostedSuggestions(nextTick())).toBe(0);
     expect(recordSignal).not.toHaveBeenCalled();
+  });
+
+  it('läuft je Prozess höchstens einmal im Intervall', async () => {
+    const at = nextTick();
+    query.mockResolvedValue([]);
+    await detectPostedSuggestions(at);
+    await detectPostedSuggestions(at + DETECTION_INTERVAL_MS - 1);
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it('fragt nur Vorschläge ab, die noch ein Posting finden können', async () => {
+    query.mockResolvedValue([]);
+    await detectPostedSuggestions(nextTick());
+    expect(String(query.mock.calls[0]?.[0])).toContain('CURRENT_DATE - 4');
   });
 });

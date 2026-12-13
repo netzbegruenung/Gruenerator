@@ -16,7 +16,7 @@ import { getQdrantInstance } from '../../database/services/QdrantService/index.j
 import { createLogger } from '../../utils/logger.js';
 import { mistralEmbeddingService } from '../mistral/index.js';
 
-import { recordSignal, SIGNAL_WINDOW_DAYS } from './friendSignals.js';
+import { recordSignal } from './friendSignals.js';
 import {
   buildSocialPostFilter,
   SOCIAL_COLLECTION,
@@ -37,6 +37,12 @@ export const POSTED_MIN_SIMILARITY = 0.9;
 export const POSTED_MAX_DAYS_AFTER = 3;
 /** Höchstens so viele Vorschläge je Takt prüfen (ein Einbetten + eine Suche je Vorschlag). */
 const MAX_CANDIDATES = 50;
+/**
+ * Höchstens ein Durchlauf je Prozess in diesem Abstand: der Friend-Takt läuft alle
+ * zehn Minuten in jedem Cluster-Prozess, die Social-Posts kommen aber nur täglich neu.
+ */
+export const DETECTION_INTERVAL_MS = 6 * 60 * 60 * 1000;
+let lastDetectionAt = 0;
 const SEARCH_LIMIT = 10;
 const MAX_TEXT_CHARS = 2000;
 const DAY_MS = 86_400_000;
@@ -80,7 +86,8 @@ async function loadCandidates(): Promise<Candidate[]> {
      JOIN friend_prefs fp ON fp.user_id = r.user_id AND fp.friend_id = r.friend_id
      JOIN chat_messages m ON m.id = r.message_id
      WHERE r.outcome = 'posted' AND r.message_id IS NOT NULL
-       AND r.day >= CURRENT_DATE - ${SIGNAL_WINDOW_DAYS}
+       -- Ältere Vorschläge können kein Posting im Fenster day..day+${POSTED_MAX_DAYS_AFTER} mehr finden.
+       AND r.day >= CURRENT_DATE - ${POSTED_MAX_DAYS_AFTER + 1}
        AND fp.account IS NOT NULL AND fp.account <> ''
        AND NOT EXISTS (
          SELECT 1 FROM friend_signals s
@@ -119,7 +126,9 @@ async function searchAccountPosts(
 }
 
 /** Anzahl geschriebener `posted_detected`-Signale. Wirft nie. */
-export async function detectPostedSuggestions(): Promise<number> {
+export async function detectPostedSuggestions(now = Date.now()): Promise<number> {
+  if (now - lastDetectionAt < DETECTION_INTERVAL_MS) return 0;
+  lastDetectionAt = now;
   try {
     const candidates = await loadCandidates();
     if (candidates.length === 0) return 0;
