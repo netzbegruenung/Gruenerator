@@ -257,6 +257,12 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Die Sitzung ist vorbei – aber das Protokoll und die Aufgabenliste fehlen noch? Sally übernimmt die Aufzeichnung und Transkription. Im Grünerator verarbeitest du die Gesprächsinhalte weiter, etwa zu e…"
   },
   {
+    "url": "/docs/guides/videos",
+    "title": "Videoguides",
+    "category": "Guides",
+    "lead": "Hier findest du alle Erklärvideos auf einer Seite. Jedes dauert etwa eine Minute und zeigt eine Funktion am echten Bildschirm. Die Videos haben eingeblendete Untertitel, die Stimme ist mit Grünerator…"
+  },
+  {
     "url": "/docs/guides/weitere-tools/text-vertonen",
     "title": "Wie vertone ich einen Text?",
     "category": "Guides",
@@ -827,7 +833,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Guides",
     "anchor": "",
     "category": "Guides",
-    "text": "Kurze Schritt-für-Schritt-Anleitungen für eine bestimmte Aufgabe. Sie sind nach dem sortiert, was du erledigen willst."
+    "text": "Kurze Schritt-für-Schritt-Anleitungen für eine bestimmte Aufgabe. Sie sind nach dem sortiert, was du erledigen willst. Lieber zuschauen? In den Videoguides findest du alle Erklärvideos auf einer Seite."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -2956,6 +2962,46 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
     "text": "Sally ist verbunden, wird im Chat aber nicht genutzt: Prüfe Aktiv und wähle Sally ausdrücklich über die @-Vorschläge aus. Die Anmeldung öffnet sich nicht: Erlaube Pop-ups für den Grünerator und starte Verbinden erneut. Der Token wird abgelehnt: Prüfe Vollständigkeit und Ablaufdatum. Verwende den Token aus Integrationen → MCP ohne Bearer im Grünerator-Feld. „Token erstellen“ fehlt oder Sally MCP ist deaktiviert: Lass die Freigabe im Sally-Unternehmenskonto durch eure Administration prüfen. Das Gespräch wird nicht gefunden: Prüfe Titel, Zeitraum, Unternehmenskonto und deinen Zugriff direkt in Sally. Suche zunächst nach wenigen markanten Stichwörtern. Die Zusammenfassung lässt einen wichtigen Punkt aus: Bitte ausdrücklich um Prüfung des Transkripts und um eine Belegstelle."
+  },
+  {
+    "url": "/docs/guides/videos",
+    "pageTitle": "Videoguides",
+    "heading": "Videoguides",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Hier findest du alle Erklärvideos auf einer Seite. Jedes dauert etwa eine Minute und zeigt eine Funktion am echten Bildschirm. Die Videos haben eingeblendete Untertitel, die Stimme ist mit Grünerator Voice KI-generiert. Unter jedem Video steht der passende Guide zum Nachlesen."
+  },
+  {
+    "url": "/docs/guides/videos",
+    "pageTitle": "Videoguides",
+    "heading": "Aufgaben mit einem Board planen",
+    "anchor": "#aufgaben-mit-einem-board-planen",
+    "category": "Guides",
+    "text": "Ein Board anlegen, Karten ausfüllen und verschieben und den Grünerator in einer Karte um einen Entwurf bitten (1:00 Minute). Zum Nachlesen: Wie plane ich Aufgaben mit einem Board?"
+  },
+  {
+    "url": "/docs/guides/videos",
+    "pageTitle": "Videoguides",
+    "heading": "Dokument bearbeiten",
+    "anchor": "#dokument-bearbeiten",
+    "category": "Guides",
+    "text": "Ein Dokument anlegen, schreiben und formatieren, mit dem Chat überarbeiten, teilen, Änderungen nachverfolgen und exportieren (1:19 Minuten). Zum Nachlesen: Wie bearbeite ich ein Dokument?"
+  },
+  {
+    "url": "/docs/guides/videos",
+    "pageTitle": "Videoguides",
+    "heading": "Projekte im Grünerator",
+    "anchor": "#projekte-im-grünerator",
+    "category": "Guides",
+    "text": "Ein Projekt anlegen, Material und Anweisungen hinzufügen und im Projekt chatten (1:17 Minuten). Zum Nachlesen: Wie erstelle ich ein Projekt und lade andere ein?"
+  },
+  {
+    "url": "/docs/guides/videos",
+    "pageTitle": "Videoguides",
+    "heading": "Texte im Chat schreiben",
+    "anchor": "#texte-im-chat-schreiben",
+    "category": "Guides",
+    "text": "Einen Instagram-Beitrag schreiben und verfeinern, eine Datei anhängen, einen Antrag entwerfen und ein Rezept wählen (1:27 Minuten). Zum Nachlesen: Texte im Chat schreiben"
   },
   {
     "url": "/docs/guides/weitere-tools/text-vertonen",
