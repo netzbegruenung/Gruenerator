@@ -5,6 +5,7 @@ import {
   findDegenerationCut,
   isDegenerateSample,
   isLowInformationTail,
+  isTinyVocabularyLoop,
   isStructuralScaffolding,
   trimTrailingScaffoldLine,
   cutLostContent,
@@ -756,6 +757,11 @@ describe('createDegenerationGuard — tiny-vocabulary loop', () => {
     const len = firstFiringLength(g, t);
     expect(len).toBeLessThan(2500);
     expect(trimDegenerate(t.slice(0, len), g.cutAt(t.slice(0, len)))).toBe(POST.trim());
+  });
+
+  it('counts no word the window cuts in half', () => {
+    // The 1000-char window starts inside "owns" and the stream stops inside it.
+    expect(isTinyVocabularyLoop('owns lols cats zaps '.repeat(80) + 'ow')).toBe(true);
   });
 
   it('does not fire on a Ja/Nein list with real prose around it', () => {

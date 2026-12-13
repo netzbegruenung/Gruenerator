@@ -241,7 +241,8 @@ const TINY_VOCAB_MAX_DISTINCT = 4;
 export function isTinyVocabularyLoop(text: string): boolean {
   const tail = text.slice(-TINY_VOCAB_TAIL);
   if (tail.length < TINY_VOCAB_TAIL || tail.includes('|')) return false;
-  const w = words(tail).map(normalizeWord);
+  // The window's edges cut words in half; a fragment would count as one more word.
+  const w = words(tail).slice(1, -1).map(normalizeWord);
   if (w.length < TINY_VOCAB_MIN_WORDS) return false;
   if (new Set(w).size > TINY_VOCAB_MAX_DISTINCT) return false;
   return selfSimilarity(tail) >= SELF_SIMILARITY_FLOOR;
