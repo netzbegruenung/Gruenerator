@@ -1355,7 +1355,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Rezepte auswählen",
     "anchor": "#rezepte-auswählen",
     "category": "Guides",
-    "text": "Rezepte geben dem Chat eine feste Vorlage für eine Textsorte. Meist wählt der Grünerator das passende Rezept selbst, über der Antwort steht dann etwa „Rezept: Instagram-Post Ortsverband“. Willst du ein bestimmtes, tippe im Chat @ und wähle es aus der Liste."
+    "text": "Rezepte geben dem Chat eine feste Vorlage für eine Textsorte. Meist wählt der Grünerator das passende Rezept selbst, über der Antwort steht dann etwa „Rezept: Instagram-Post Ortsverband“. Willst du ein bestimmtes, tippe im Chat @ und wähle es aus der Liste. Alle Rezepte findest du auch im Eingabefeld unter + → Rezepte."
   },
   {
     "url": "/docs/guides/chat/texte-im-chat-schreiben",
@@ -2027,7 +2027,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Den Grünerator in einer Karte fragen",
     "anchor": "#den-grünerator-in-einer-karte-fragen",
     "category": "Guides",
-    "text": "Schreib in einem Kartenkommentar @Grünerator und dahinter deinen Auftrag. Die Antwort erscheint als Kommentar an derselben Karte — der Zusammenhang bleibt also dort, wo die Aufgabe steht. „@Grünerator recherchier den aktuellen Stand beim Radwegeausbau und fass das kurz zusammen.\" Standardmäßig antwortet er als Kommentar. Sagst du ausdrücklich, dass etwas anderes herauskommen soll, erzeugt er stattdessen ein eigenes Dokument und hängt es an die Karte, etwa mit „…und mach eine Tabelle daraus“. Genauso entstehen eine Präsentation, ein Dokument oder neue Karten („…leg daraus Aufgaben an“). Tabellen, Präsentationen und Aufgabenlisten entstehen nur, wenn du sie ausdrücklich nennst. Das ist Absicht: Wer nur eine Frage stellt, soll eine Antwort bekommen und nicht ungefragt ein neues Dokument. Beim Erledigen bearbeitet er nur die Karten, die reine Text- und Recherchearbeit sind; Karten für Menschen (Termine, Druck, Absprachen) bleiben liegen. Baut ein Schritt auf einem anderen auf, wartet er, bis der vorige fertig ist, und liest dessen Ergebnis mit. Scheitert ein Schritt, brechen die darauf aufbauenden ab. Jedes Ergebnis landet an seiner eigenen Karte."
+    "text": "Schreib in einem Kartenkommentar @Grünerator und dahinter deinen Auftrag. Die Antwort erscheint als Kommentar an derselben Karte — der Zusammenhang bleibt also dort, wo die Aufgabe steht. „@Grünerator recherchier den aktuellen Stand beim Radwegeausbau und fass das kurz zusammen.\" Standardmäßig antwortet er als Kommentar. Sagst du ausdrücklich, dass etwas anderes herauskommen soll, erzeugt er stattdessen ein eigenes Dokument und hängt es an die Karte, etwa mit „…und mach eine Tabelle daraus“. Genauso entstehen eine Präsentation, ein Dokument oder neue Karten („…leg daraus Aufgaben an“). Auch ein Entwurf zählt dazu: „@Grünerator schreib einen kurzen Entwurf für die Pressemitteilung“ legt ein Dokument an und verknüpft es unter Dateien mit der Karte. Tabellen, Präsentationen und Aufgabenlisten entstehen nur, wenn du sie ausdrücklich nennst. Das ist Absicht: Wer nur eine Frage stellt, soll eine Antwort bekommen und nicht ungefragt ein neues Dokument. Beim Erledigen bearbeitet er nur die Karten, die reine Text- und Recherchearbeit sind; Karten für Menschen (Termine, Druck, Absprachen) bleiben liegen."
   },
   {
     "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
@@ -2035,7 +2035,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Den Grünerator in einer Karte fragen",
     "anchor": "#den-grünerator-in-einer-karte-fragen",
     "category": "Guides",
-    "text": "Erzeugte Dokumente erben die Freigabe des Boards. Wer das Board sehen darf, sieht auch das Ergebnis — du musst nichts zusätzlich freigeben."
+    "text": "Baut ein Schritt auf einem anderen auf, wartet er, bis der vorige fertig ist, und liest dessen Ergebnis mit. Scheitert ein Schritt, brechen die darauf aufbauenden ab. Jedes Ergebnis landet an seiner eigenen Karte. Erzeugte Dokumente erben die Freigabe des Boards. Wer das Board sehen darf, sieht auch das Ergebnis — du musst nichts zusätzlich freigeben."
   },
   {
     "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
@@ -2051,7 +2051,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Grünerator-Spalten",
     "anchor": "#grünerator-spalten",
     "category": "Guides",
-    "text": "Eine Grünerator-Spalte ist eine Spalte, die selbst arbeitet. Du richtest sie einmal ein, und danach durchläuft jede Karte drei Schritte: Quelle → KI-Schritt → Ergebnis. Quelle — woher der Inhalt kommt: aus der Karte selbst, von einer Webadresse oder aus einem Social-Media-Beitrag. KI-Schritt — was damit geschehen soll. Entweder eine der fertigen Aufgaben (unten) oder eine eigene Anweisung. Ergebnis — was dabei herauskommt: ein Kommentar, ein Dokument, eine Tabelle, eine Präsentation oder eine E-Mail. Das Ganze lässt sich auch nach Zeitplan laufen lassen — etwa jeden Montagmorgen."
+    "text": "Eine Grünerator-Spalte ist eine Spalte, die selbst arbeitet. Du richtest sie einmal ein, und danach durchläuft jede Karte drei Schritte: Quelle → KI-Schritt → Ergebnis. Grünerator-Spalten gibt es nur im Expert*innenmodus. Du schaltest ihn im Menü des Boards (⋯ neben dem Titel) ein, danach findest du die Grünerator-Spalte unter + neben der letzten Spalte. Quelle — woher der Inhalt kommt: aus der Karte selbst, von einer Webadresse oder aus einem Social-Media-Beitrag. KI-Schritt — was damit geschehen soll. Entweder eine der fertigen Aufgaben (unten) oder eine eigene Anweisung. Ergebnis — was dabei herauskommt: ein Kommentar, ein Dokument, eine Tabelle, eine Präsentation oder eine E-Mail. Das Ganze lässt sich auch nach Zeitplan laufen lassen — etwa jeden Montagmorgen."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
+    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
+    "heading": "Im Video",
+    "anchor": "#im-video",
+    "category": "Guides",
+    "text": "In einer Minute siehst du, wie du ein Board anlegst, Karten ausfüllst und verschiebst und den Grünerator in einer Karte um einen Entwurf bittest. Das Video enthält Untertitel, die Stimme ist mit Grünerator Voice KI-generiert."
   },
   {
     "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
@@ -2059,7 +2067,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So geht’s",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Lege in Office ein Leeres Board an. Erstelle die Spalten Ideen, In Arbeit und Fertig. Lege für jede Aufgabe eine Karte an. Ergänze eine Beschreibung und weise sie jemandem zu. Ziehe Karten in die jeweils passende Spalte, wenn sich der Stand ändert."
+    "text": "Klicke in Office auf Leeres Board. Ein neues Board hat schon die Spalten Zu erledigen, In Arbeit und Erledigt. Den Namen änderst du per Doppelklick auf den Titel. Lege für jede Aufgabe über Karte hinzufügen eine Karte an. Ein Klick auf eine Karte öffnet sie. Ergänze eine Beschreibung, unter Zuständig wer sich kümmert und unter Termin bis wann. Ändert sich der Stand, ziehst du die Karte in die passende Spalte."
   },
   {
     "url": "/docs/guides/texte-dokumente/board-importieren",
@@ -2107,7 +2115,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Änderungen für andere vorschlagen",
     "anchor": "#änderungen-für-andere-vorschlagen",
     "category": "Guides",
-    "text": "Mit „Änderungen nachverfolgen (Experimentell)“ arbeitest du ähnlich wie im Änderungsmodus einer Textverarbeitung: Deine Bearbeitungen werden markiert und können später angenommen oder abgelehnt werden. Klicke oben rechts auf die drei Punkte („Mehr Aktionen“). Wähle „Änderungen nachverfolgen (Experimentell)“. Ein Häkchen im Menü zeigt, dass der Modus aktiv ist. Bearbeite den Text wie gewohnt. Einfügungen, Löschungen und Formatierungen werden nun als Vorschläge markiert. Der Modus gilt für das ganze Dokument und wird auch mit anderen Bearbeiter*innen synchronisiert. Klicke auf eine markierte Änderung, um „Annehmen“ oder „Ablehnen“ direkt am Text zu wählen. In der Seitenleiste „Änderungen“ kannst du zu jedem Vorschlag springen und ihn einzeln prüfen. Mit „Alle annehmen“ oder „Alle ablehnen“ entscheidest du über sämtliche offenen Vorschläge auf einmal; anschließend musst du die Auswahl noch bestätigen. Auf einem kleinen Bildschirm öffnet sich die Seitenleiste nicht automatisch. Öffne dann erneut „Mehr Aktionen“ und wähle „Änderungen prüfen“. KI-Bearbeitung und Änderungsmodus können nicht gleichzeitig verwendet werden. Übernimm oder verwirf zuerst einen offenen KI-Vorschlag."
+    "text": "Mit „Änderungen nachverfolgen (Experimentell)“ arbeitest du ähnlich wie im Änderungsmodus einer Textverarbeitung: Deine Bearbeitungen werden markiert und können später angenommen oder abgelehnt werden. Klicke oben rechts auf die drei Punkte („Mehr Aktionen“). Wähle „Änderungen nachverfolgen (Experimentell)“. Ein Häkchen im Menü zeigt, dass der Modus aktiv ist. Bearbeite den Text wie gewohnt. Einfügungen, Löschungen und Formatierungen werden nun als Vorschläge markiert. Der Modus gilt für das ganze Dokument und wird auch mit anderen Bearbeiter*innen synchronisiert. Klicke auf eine markierte Änderung, um „Annehmen“ oder „Ablehnen“ direkt am Text zu wählen. In der Seitenleiste „Änderungen“ kannst du zu jedem Vorschlag springen und ihn einzeln prüfen. Mit „Alle annehmen“ oder „Alle ablehnen“ entscheidest du über sämtliche offenen Vorschläge auf einmal. Anschließend musst du die Auswahl noch bestätigen. Hast du die Seitenleiste geschlossen, öffnest du sie über „Mehr Aktionen“ → „Änderungen prüfen“. Auf einem kleinen Bildschirm öffnet sie sich nicht von selbst. KI-Bearbeitung und Änderungsmodus können nicht gleichzeitig verwendet werden."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -2115,7 +2123,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Änderungen für andere vorschlagen",
     "anchor": "#änderungen-für-andere-vorschlagen",
     "category": "Guides",
-    "text": "Beende umgekehrt den Änderungsmodus, bevor du den Chat um eine Bearbeitung bittest."
+    "text": "Übernimm oder verwirf zuerst einen offenen KI-Vorschlag. Beende umgekehrt den Änderungsmodus, bevor du den Chat um eine Bearbeitung bittest."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -2131,7 +2139,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dateien einlesen",
     "anchor": "#dateien-einlesen",
     "category": "Guides",
-    "text": "Im Browser kannst du PDF-, Word-, ODT- und PowerPoint-Dateien als bearbeitbaren Inhalt in ein Dokument einlesen. Bei gescannten Seiten wird der Text erkannt. Für abfotografierte Seiten öffnest du den Scanner und kopierst den erkannten Text ins Dokument."
+    "text": "Aus einer Datei wird im Browser ein neues, bearbeitbares Dokument. Klicke in Office auf + und wähle „Datei importieren …“. Das geht mit PDF-, Word-, ODT-, PowerPoint-, Text- und Markdown-Dateien. Bei gescannten Seiten wird der Text erkannt. Für abfotografierte Seiten wählst du „Foto hochladen …“, für Dateien aus der Grünen Wolke „Aus Wolke importieren …“."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -2139,7 +2147,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dokument anlegen",
     "anchor": "#dokument-anlegen",
     "category": "Guides",
-    "text": "Öffne Mehr → Office. Dort kannst du Dokumente, Tabellen, Präsentationen und Boards anlegen. Unter Vorlagen findest du Vorlagen, etwa für Protokolle oder Einladungen. In der App findest du Dokumente unter Arbeiten."
+    "text": "Öffne Mehr → Office und klicke unter „Neu erstellen“ auf „Leeres Dokument“. Daneben legst du Tabellen, Präsentationen und Boards an. Unter Vorlagen findest du Vorlagen, etwa für Protokolle oder Einladungen. In der App findest du Dokumente unter Arbeiten."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -2147,7 +2155,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dokument öffnen und direkt bearbeiten",
     "anchor": "#dokument-öffnen-und-direkt-bearbeiten",
     "category": "Guides",
-    "text": "Öffne Office und klicke auf das gewünschte Dokument. Klicke an die Stelle im Dokument, die du ändern möchtest. Du kannst sofort schreiben, Text löschen oder neue Absätze mit Enter anlegen. Es gibt keinen Speichern-Button: Deine Änderungen werden automatisch synchronisiert. Markiere Text, um die schwebende Werkzeugleiste zu öffnen. Dort kannst du unter anderem den Absatztyp ändern, Text fett oder kursiv setzen, ausrichten, verlinken oder kommentieren. Für einen neuen Block kannst du auch / tippen und anschließend zum Beispiel eine Überschrift oder Liste auswählen. Den Dokumenttitel änderst du mit einem Klick auf den Titel oben links. Mit den Pfeilen oben rechts machst du deine letzte Bearbeitung rückgängig oder stellst sie wieder her. Auf der Tastatur funktionieren dafür auch Strg/⌘ + Z und Strg/⌘ + Umschalt + Z."
+    "text": "Öffne Office und klicke auf das gewünschte Dokument. Klicke an die Stelle im Dokument, die du ändern möchtest. Du kannst sofort schreiben, Text löschen oder neue Absätze mit Enter anlegen. Es gibt keinen Speichern-Button: Deine Änderungen werden automatisch synchronisiert. Markiere Text, um die schwebende Werkzeugleiste zu öffnen. Dort kannst du unter anderem den Absatztyp ändern, Text fett oder kursiv setzen, ausrichten, verlinken oder kommentieren. Für einen neuen Block kannst du auch / tippen und anschließend zum Beispiel eine Überschrift oder Liste auswählen. Den Dokumenttitel änderst du mit einem Klick auf den Titel oben links. Mit den Pfeilen oben rechts machst du deine letzte Bearbeitung rückgängig oder stellst sie wieder her. Auf einem kleinen Bildschirm stehen „Rückgängig“ und „Wiederholen“ im Menü „Mehr Aktionen“. Auf der Tastatur funktionieren dafür auch Strg/⌘ + Z und Strg/⌘ + Umschalt + Z."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -2155,7 +2163,23 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dokument teilen",
     "anchor": "#dokument-teilen",
     "category": "Guides",
-    "text": "Klicke im Dokument auf Teilen und wähle die Sichtbarkeit. Privat gibt das Dokument für dich und ausdrücklich eingeladene Personen frei. Mit Anmeldung erlaubt den Zugriff mit Link und Grünerator-Konto. Öffentlich erlaubt den Zugriff mit Link auch ohne Konto. Lege fest, wer lesen oder bearbeiten darf. In Office gilt diese Freigabe auch für Tabellen, Präsentationen und Boards. Prüfe vor dem Teilen, ob Namen, Adressen oder interne Absprachen sichtbar würden. Gib den Link an das Team weiter. Eingeladene mit Bearbeitungsrechten können gleichzeitig schreiben. Änderungen und farbige Positionsmarkierungen erscheinen während der Arbeit. Du kannst Rechte später im selben Dialog zurücknehmen. Über die Versionshistorie kannst du eine frühere Fassung ansehen und bei Bedarf wiederherstellen."
+    "text": "Klicke oben rechts auf die drei Punkte („Mehr Aktionen“) und wähle „Teilen“. Wähle unter „Zugriffsmodus“ die Sichtbarkeit. Privat gibt das Dokument nur für eingeladene Personen und Projekte frei. Mit Anmeldung erlaubt den Zugriff mit Link und Grünerator-Konto. Öffentlich erlaubt den Zugriff mit Link auch ohne Konto. Bei Mit Anmeldung und Öffentlich legst du unter „Link-Berechtigung“ fest, ob andere das Dokument „Kann bearbeiten“ oder nur „Kann ansehen“. Mit „Mit Projekt teilen“ gibst du es einem ganzen Projekt frei. Prüfe vor dem Teilen, ob Namen, Adressen oder interne Absprachen sichtbar würden. Klicke auf „Link kopieren“ und gib den Link an das Team weiter. Wer bearbeiten darf, kann gleichzeitig schreiben. Änderungen und farbige Positionsmarkierungen mit Namen erscheinen während der Arbeit. Tabellen und Präsentationen teilst du über denselben Dialog. Rechte nimmst du unter „Personen mit Zugriff“ mit „Berechtigung entziehen“ wieder zurück."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
+    "pageTitle": "Wie bearbeite ich ein Dokument?",
+    "heading": "Frühere Fassungen und Export",
+    "anchor": "#frühere-fassungen-und-export",
+    "category": "Guides",
+    "text": "Unter „Mehr Aktionen“ → „Versionshistorie“ siehst du frühere Fassungen und kannst sie wiederherstellen. Unter „Exportieren“ lädst du das Dokument als Word, PDF, ODT, Markdown oder Text herunter. Solange Änderungsvorschläge offen sind, ist der Export gesperrt."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
+    "pageTitle": "Wie bearbeite ich ein Dokument?",
+    "heading": "Im Video",
+    "anchor": "#im-video",
+    "category": "Guides",
+    "text": "In gut einer Minute siehst du, wie du ein Dokument anlegst, schreibst und formatierst, mit dem Chat überarbeitest, teilst, Änderungen nachverfolgst und exportierst. Das Video enthält Untertitel, die Stimme ist mit Grünerator Voice KI-generiert."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
