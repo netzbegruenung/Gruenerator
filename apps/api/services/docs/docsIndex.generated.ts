@@ -1336,6 +1336,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/chat/texte-im-chat-schreiben",
     "pageTitle": "Texte im Chat schreiben",
+    "heading": "Im Video",
+    "anchor": "#im-video",
+    "category": "Guides",
+    "text": "In gut einer Minute siehst du, wie du einen Instagram-Beitrag schreibst und verfeinerst, einen Antrag entwirfst und ein Rezept wählst. Das Video enthält Untertitel, die Stimme ist mit Grünerator Voice KI-generiert."
+  },
+  {
+    "url": "/docs/guides/chat/texte-im-chat-schreiben",
+    "pageTitle": "Texte im Chat schreiben",
     "heading": "Rezepte auswählen",
     "anchor": "#rezepte-auswählen",
     "category": "Guides",
