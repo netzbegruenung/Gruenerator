@@ -54,9 +54,15 @@ export function CreateFlow({
   const paths = useSitesPaths();
   const { generate, cancel, steps, current, isGenerating, isFlyer, draft } = useSiteGeneration();
   const toast = useToast();
-  const [failure, setFailure] = useState<{ message: string; retry: (() => void) | null } | null>(
-    null
-  );
+  // The retry holds data, not a closure: a closure from the failed render would send that
+  // render's address and project, even after the person changed them.
+  const [failure, setFailure] = useState<{
+    message: string;
+    retry:
+      | { kind: 'create'; data: GeneratedSiteData }
+      | { kind: 'generate'; input: SiteGenerationInput }
+      | null;
+  } | null>(null);
   useAnnouncement(failure?.message ?? '', 'assertive');
 
   const [subdomainInput, setSubdomainInput] = useState<string | null>(null);
@@ -106,7 +112,7 @@ export function CreateFlow({
       handleApiError(err, toast);
       setFailure({
         message: 'Die Seite konnte nicht angelegt werden.',
-        retry: () => void createFromGenerated(data),
+        retry: { kind: 'create', data },
       });
     }
   };
@@ -122,7 +128,7 @@ export function CreateFlow({
       if (err instanceof SiteGenerationError) {
         setFailure({
           message: err.message,
-          retry: err.retryable ? () => void runGeneration(input) : null,
+          retry: err.retryable ? { kind: 'generate', input } : null,
         });
       } else if (!(err instanceof SitesApiError && err.consentRequired)) {
         handleApiError(err, toast);
@@ -224,7 +230,17 @@ export function CreateFlow({
         {failure && (
           <div className="mx-auto max-w-xl p-md text-center">
             <p className="text-foreground mb-sm">{failure.message}</p>
-            {failure.retry && <Button onClick={failure.retry}>Noch einmal versuchen</Button>}
+            {failure.retry && (
+              <Button
+                onClick={() => {
+                  const retry = failure.retry;
+                  if (retry?.kind === 'create') void createFromGenerated(retry.data);
+                  else if (retry?.kind === 'generate') void runGeneration(retry.input);
+                }}
+              >
+                Noch einmal versuchen
+              </Button>
+            )}
           </div>
         )}
       </div>

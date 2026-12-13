@@ -61,6 +61,8 @@ vi.mock('../hooks/useToast', () => ({
 }));
 vi.mock('../components/CreateSiteScreen', () => ({
   CreateSiteScreen: (p: {
+    subdomain: string;
+    onSubdomainChange: (v: string) => void;
     description: string;
     onDescriptionChange: (v: string) => void;
     onGenerate: () => void;
@@ -73,6 +75,11 @@ vi.mock('../components/CreateSiteScreen', () => ({
           {project.name}
         </button>
       ))}
+      <input
+        aria-label="Adresse"
+        value={p.subdomain}
+        onChange={(e) => p.onSubdomainChange(e.target.value)}
+      />
       <textarea
         aria-label="Beschreibung"
         value={p.description}
@@ -152,6 +159,21 @@ describe('CreateFlow', () => {
     expect(await screen.findByTestId('pfad')).toHaveTextContent('/sites/anna');
     // The editor opens with the choice of how the top of the page looks.
     expect(screen.getByTestId('zustand')).toHaveTextContent('"chooseHero":true');
+  });
+
+  it('retries a failed create with the address as it is now, without regenerating', async () => {
+    m.generate.mockResolvedValue(generated);
+    m.createSite.mockRejectedValueOnce(new SitesApiError(400, 'vergeben'));
+    const user = await fillAndGenerate();
+    const retry = await screen.findByRole('button', { name: 'Noch einmal versuchen' });
+    await user.clear(screen.getByLabelText('Adresse'));
+    await user.type(screen.getByLabelText('Adresse'), 'anna-neu');
+    await user.click(retry);
+    await waitFor(() => expect(m.createSite).toHaveBeenCalledTimes(2));
+    expect(m.createSite).toHaveBeenLastCalledWith(
+      expect.objectContaining({ subdomain: 'anna-neu', site_title: 'Anna' })
+    );
+    expect(m.generate).toHaveBeenCalledTimes(1);
   });
 
   it('offers only projects the person administers and creates the site in the chosen one', async () => {
