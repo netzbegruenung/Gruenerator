@@ -42,6 +42,13 @@ describe('renderSitePage', () => {
     expect(out.slice(out.indexOf('</head>'))).not.toMatch(/rel="preload"/);
   });
 
+  it('a photo hero preloads the full-bleed cut it renders, not the portrait', () => {
+    const out = page({ snapshot: withBlock(fullSnapshot(), 'hero', { layout: 'vollbild' }) });
+    expect(out).toMatch(/<link[^>]+as="image"[^>]+imagesrcset="[^"]*w=2160/i);
+    expect(out).toMatch(/<link[^>]+as="image"[^>]+imagesizes="100vw"/i);
+    expect(out).not.toMatch(/<link[^>]+as="image"[^>]+imagesizes="\(min-width: 64rem\) 30rem/i);
+  });
+
   it('sets lang for Austria', () =>
     expect(page({ snapshot: fullSnapshot({ locale: 'de-AT' }) })).toContain('<html lang="de-AT"'));
 

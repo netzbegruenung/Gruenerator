@@ -2,7 +2,7 @@ import { SITE_BLOCKS_MAX, SITE_BLOCK_TYPES } from '@gruenerator/contracts';
 import { useEffect } from 'react';
 
 import { useDraft, useDraftActions } from '../../draft/SiteDraftContext';
-import { useAuth } from '../../SitesContext';
+import { useSiteLocale } from '../../hooks/useSite';
 import { useEditorStore } from '../../stores/editorStore';
 import { SITE_BLOCK_UI } from '../blockUi';
 import { useCurrentPage } from '../useCurrentPage';
@@ -25,7 +25,7 @@ export function BlocksPanel({ selectedBlockId, onAdded }: BlocksPanelProps) {
   const page = useCurrentPage();
   const blocks = page.blocks;
   const variant = useDraft((d) => d.variant);
-  const locale = useAuth().user?.locale ?? 'de-DE';
+  const locale = useSiteLocale();
   const { addBlock, setBlockHidden } = useDraftActions();
   const setInsertPreview = useEditorStore((s) => s.setInsertPreview);
   const targetId = useEditorStore((s) => s.insertTarget?.afterBlockId ?? null);

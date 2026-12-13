@@ -141,10 +141,12 @@ describe.skipIf(!url)('own domains (DB)', () => {
     );
   });
 
-  it('a name, or its other www spelling, belongs to one site only', async () => {
+  it('an active name, or its other www spelling, belongs to one site only', async () => {
     const a = await mkSite();
     const b = await mkSite();
+    dnsAnswer.next = pass();
     expect((await domains.setSiteDomain(a.id, 'www.anna-drei.de')).ok).toBe(true);
+    expect((await domains.getSiteDomain(a.id)).domain?.status).toBe('active');
     expect(await domains.setSiteDomain(b.id, 'www.anna-drei.de')).toEqual({
       ok: false,
       reason: 'taken',
@@ -153,6 +155,23 @@ describe.skipIf(!url)('own domains (DB)', () => {
       ok: false,
       reason: 'taken',
     });
+  });
+
+  it('an unproven claim never locks the name; the DNS proof decides', async () => {
+    const squatter = await mkSite();
+    const owner2 = await mkSite();
+    expect((await domains.setSiteDomain(squatter.id, 'www.anna-elf.de')).ok).toBe(true);
+    const claimed = await domains.setSiteDomain(owner2.id, 'anna-elf.de');
+    expect(claimed.ok).toBe(true);
+    dnsAnswer.next = pass();
+    expect(await domains.checkSiteDomain(owner2.id)).toMatchObject({
+      domain: { status: 'active', problem: null },
+    });
+    // The other claim proves too (say, the owner moved it): it stays pending, `in_use`.
+    expect(await domains.checkSiteDomain(squatter.id)).toMatchObject({
+      domain: { status: 'pending', problem: 'in_use' },
+    });
+    expect(hosts.lookupCustomHost('anna-elf.de')?.handle).toBe(owner2.handle);
   });
 
   it('rejects invalid and own names', async () => {
@@ -203,6 +222,22 @@ describe.skipIf(!url)('own domains (DB)', () => {
     expect(await domains.sweepCustomDomains(now)).toBe(0);
     const later = new Date(now.getTime() + 6 * 60 * 1000);
     expect(await domains.sweepCustomDomains(later)).toBeGreaterThanOrEqual(1);
+    expect((await domains.getSiteDomain(site.id)).domain?.status).toBe('active');
+  });
+
+  it('a failed domain stays on the re-check, however old it is', async () => {
+    dnsAnswer.next = pass();
+    const site = await mkSite();
+    await domains.setSiteDomain(site.id, 'www.anna-zwoelf.de');
+    dnsAnswer.next = { ok: false, problem: 'txt_missing' };
+    await domains.checkSiteDomain(site.id);
+    await pool.query(
+      `UPDATE site_domains SET created_at = now() - interval '30 days',
+         last_checked_at = now() - interval '2 hours' WHERE site_id = $1`,
+      [site.id]
+    );
+    dnsAnswer.next = pass();
+    expect(await domains.sweepCustomDomains()).toBeGreaterThanOrEqual(1);
     expect((await domains.getSiteDomain(site.id)).domain?.status).toBe('active');
   });
 

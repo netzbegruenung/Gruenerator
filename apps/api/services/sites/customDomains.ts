@@ -15,7 +15,7 @@ import {
   type SiteDomainResponse,
   siteHostnameAlias,
 } from '@gruenerator/contracts';
-import { and, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, eq, lt, or, sql } from 'drizzle-orm';
 
 import { env } from '../../config/env.js';
 import { siteDomains, type SiteDomainRow } from '../../database/schema/sites.js';
@@ -146,16 +146,47 @@ async function runCheck(
   const result = await checkDomainDns(row.hostname, row.verify_token, target, resolver);
   const next = nextDomainState(row, result, new Date());
   // The hostname guard keeps a check that raced a domain change from writing onto the new name.
-  const [updated] = await getDrizzleInstance()
-    .update(siteDomains)
-    .set(next)
-    .where(and(eq(siteDomains.site_id, row.site_id), eq(siteDomains.hostname, row.hostname)))
-    .returning();
+  const write = (values: typeof next) =>
+    getDrizzleInstance()
+      .update(siteDomains)
+      .set(values)
+      .where(and(eq(siteDomains.site_id, row.site_id), eq(siteDomains.hostname, row.hostname)))
+      .returning();
+  let updated: SiteDomainRow | undefined;
+  try {
+    [updated] = await write(next);
+  } catch (error: unknown) {
+    // The records are right, but the name is active on another Website (unique among active).
+    if (!isUniqueViolation(error)) throw error;
+    [updated] = await write({
+      ...next,
+      status: row.status,
+      problem: 'in_use',
+      alias_active: false,
+    });
+  }
   if (updated && updated.status !== row.status) {
     log.info(`${row.hostname}: ${row.status} → ${updated.status}`);
     await refreshCustomHosts();
   }
   return updated ?? row;
+}
+
+const bareName = (hostname: string) => hostname.replace(/^www\./, '');
+
+async function isActiveElsewhere(siteId: string, hostname: string): Promise<boolean> {
+  const rows = await getDrizzleInstance()
+    .select({ site_id: siteDomains.site_id })
+    .from(siteDomains)
+    .where(
+      and(
+        eq(siteDomains.status, 'active'),
+        sql`regexp_replace(${siteDomains.hostname}, '^www\\.', '') = ${bareName(hostname)}`,
+        sql`${siteDomains.site_id} <> ${siteId}`
+      )
+    )
+    .limit(1);
+  return rows.length > 0;
 }
 
 export type SetSiteDomainResult =
@@ -172,6 +203,8 @@ export async function setSiteDomain(siteId: string, input: string): Promise<SetS
 
   let row = await loadRow(siteId);
   if (row?.hostname !== hostname) {
+    // Only a proven (active) domain holds its name; an unproven claim never locks it.
+    if (await isActiveElsewhere(siteId, hostname)) return { ok: false, reason: 'taken' };
     const fresh = {
       hostname,
       verify_token: randomBytes(16).toString('base64url'),
@@ -182,16 +215,11 @@ export async function setSiteDomain(siteId: string, input: string): Promise<SetS
       verified_at: null,
       last_checked_at: null,
     };
-    try {
-      [row] = await getDrizzleInstance()
-        .insert(siteDomains)
-        .values({ site_id: siteId, ...fresh })
-        .onConflictDoUpdate({ target: siteDomains.site_id, set: fresh })
-        .returning();
-    } catch (error: unknown) {
-      if (isUniqueViolation(error)) return { ok: false, reason: 'taken' };
-      throw error;
-    }
+    [row] = await getDrizzleInstance()
+      .insert(siteDomains)
+      .values({ site_id: siteId, ...fresh })
+      .onConflictDoUpdate({ target: siteDomains.site_id, set: fresh })
+      .returning();
     await refreshCustomHosts();
   }
   if (!row) throw new Error('site domain upsert returned no row');
@@ -251,13 +279,13 @@ export async function sweepCustomDomains(now: Date = new Date()): Promise<number
     .where(
       or(
         and(
-          inArray(siteDomains.status, ['pending', 'failed']),
+          eq(siteDomains.status, 'pending'),
           sql`${siteDomains.created_at} > ${before(PENDING_WINDOW_MS)}`,
-          or(
-            and(eq(siteDomains.status, 'pending'), notCheckedSince(RECHECK_MS.pending)),
-            and(eq(siteDomains.status, 'failed'), notCheckedSince(RECHECK_MS.failed))
-          )
+          notCheckedSince(RECHECK_MS.pending)
         ),
+        // A failed domain was proven once; it stays on the hourly re-check until it is removed,
+        // so restored records bring the Website back without anyone pressing „Prüfen“.
+        and(eq(siteDomains.status, 'failed'), notCheckedSince(RECHECK_MS.failed)),
         and(eq(siteDomains.status, 'active'), notCheckedSince(RECHECK_MS.active))
       )
     )

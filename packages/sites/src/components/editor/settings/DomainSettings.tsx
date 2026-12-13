@@ -11,6 +11,8 @@ export const DOMAIN_PROBLEM_MESSAGES: Record<SiteDomainProblem, string> = {
   txt_missing: 'Der TXT-Eintrag fehlt noch oder stimmt nicht.',
   not_pointing: 'Die Domain zeigt noch nicht (nur) auf uns.',
   dns_error: 'Das DNS hat gerade nicht geantwortet. Wir versuchen es gleich noch einmal.',
+  in_use:
+    'Diese Domain ist noch mit einer anderen Website verbunden. Trenne sie dort, dann prüfen wir hier noch einmal.',
 };
 
 /** The host fetches the certificate within this time after activation (Salt timer). */
@@ -85,7 +87,21 @@ function ConnectedDomain({
 }) {
   const [confirming, setConfirming] = useState(false);
   const [mountedAt] = useState(() => Date.now());
-  const isApex = !domain.hostname.startsWith('www.') && domain.hostname.split('.').length === 2;
+  // Without a public-suffix list `gruene-graz.or.at` (a Hauptdomain) and `wahl.anna.de` (a
+  // subdomain) look alike; for those both ways are shown and the provider decides.
+  const pointing: 'cname' | 'apex' | 'either' = domain.hostname.startsWith('www.')
+    ? 'cname'
+    : domain.hostname.split('.').length === 2
+      ? 'apex'
+      : 'either';
+  const addressRecords = addresses.map((address) => (
+    <DnsRecord
+      key={address}
+      type={address.includes(':') ? 'AAAA' : 'A'}
+      name={domain.hostname}
+      value={address}
+    />
+  ));
   return (
     <div className="grid gap-sm">
       <p className="text-sm text-foreground">
@@ -127,15 +143,8 @@ function ConnectedDomain({
             kann es ein paar Minuten bis Stunden dauern; wir prüfen regelmäßig von selbst.
           </p>
           <div className="rounded-lg border border-grey-200 px-sm dark:border-grey-700">
-            {isApex ? (
-              addresses.map((address) => (
-                <DnsRecord
-                  key={address}
-                  type={address.includes(':') ? 'AAAA' : 'A'}
-                  name={domain.hostname}
-                  value={address}
-                />
-              ))
+            {pointing === 'apex' ? (
+              addressRecords
             ) : (
               <DnsRecord type="CNAME" name={domain.hostname} value={target} />
             )}
@@ -145,7 +154,18 @@ function ConnectedDomain({
               value={domain.verify_record_value}
             />
           </div>
-          {isApex && addresses.length === 0 && (
+          {pointing === 'either' && addresses.length > 0 && (
+            <>
+              <p className="mt-sm mb-xs text-sm text-grey-600 dark:text-grey-400">
+                Ist {domain.hostname} deine Hauptdomain (etwa bei .or.at oder .co.at), lässt dein
+                Anbieter dort keinen CNAME zu. Trag dann statt des CNAME diese Einträge ein:
+              </p>
+              <div className="rounded-lg border border-grey-200 px-sm dark:border-grey-700">
+                {addressRecords}
+              </div>
+            </>
+          )}
+          {pointing !== 'cname' && addresses.length === 0 && (
             <p className="mt-xs text-sm text-grey-600 dark:text-grey-400">
               Für eine Domain ohne „www“ brauchst du A- und AAAA-Einträge mit denselben Adressen wie{' '}
               {target}.

@@ -1368,6 +1368,11 @@ export const siteByHandleResponseSchema = z.object({
   /** The project a project site belongs to; null for a personal site. */
   group: z.object({ id: z.string(), name: z.string() }).nullable(),
   public_origin: z.string().nullable(),
+  /**
+   * The locale the site is published in (project Landesverband, else the creator's profile),
+   * never the viewer's: the editor builds its preview and choices in it.
+   */
+  locale: localeSchema,
 });
 
 export const createSiteBodySchema = z.object({

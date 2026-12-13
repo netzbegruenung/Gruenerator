@@ -85,6 +85,23 @@ describe('DomainSettings', () => {
     expect(screen.queryByText('CNAME')).toBeNull();
   });
 
+  it('a name under a two-part suffix gets the CNAME plus the A records as the other way', async () => {
+    api.getSiteDomain.mockResolvedValue(
+      reply({ ...pending, hostname: 'gruene-graz.or.at', alias_hostname: 'www.gruene-graz.or.at' })
+    );
+    renderPanel();
+    expect(await screen.findByText('CNAME')).toBeInTheDocument();
+    expect(screen.getByText('203.0.113.10')).toBeInTheDocument();
+    expect(screen.getByText(/lässt dein Anbieter dort keinen CNAME zu/)).toBeInTheDocument();
+  });
+
+  it('a www name gets only the CNAME', async () => {
+    api.getSiteDomain.mockResolvedValue(reply(pending));
+    renderPanel();
+    expect(await screen.findByText('CNAME')).toBeInTheDocument();
+    expect(screen.queryByText('203.0.113.10')).toBeNull();
+  });
+
   it('an active domain links to the site and hides the records', async () => {
     api.getSiteDomain.mockResolvedValue(
       reply({ ...pending, status: 'active', problem: null, alias_active: true })

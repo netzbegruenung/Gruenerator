@@ -24,6 +24,7 @@ function setSession(next: Record<string, unknown>) {
 vi.mock('../hooks/useSite', () => ({
   useSite: () => hoisted.site.current,
   useSiteByHandle: () => hoisted.site.current,
+  useSiteLocale: () => 'de-DE',
   CurrentSiteProvider: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock('../draft/useSiteDraftSession', () => ({
@@ -86,6 +87,7 @@ function setSite(over: Record<string, unknown>) {
     site: null,
     role: 'admin',
     group: null,
+    locale: 'de-DE',
     isLoading: false,
     error: null,
     refetch: hoisted.refetch,
