@@ -612,6 +612,14 @@ export interface ChatGraphInput {
    */
   hasTabularAttachment?: boolean | undefined;
   /**
+   * True when the person attached a spreadsheet of their own (this turn or
+   * earlier) — `hasTabularAttachment` minus the CSVs drawn from a PDF's tables.
+   * Only such a file can be filled in; live 14.12.2026 „IBAN trag ich selbst
+   * ein" next to two train tickets became a spreadsheet fill and the reply
+   * claimed a finished claim without calling the claim tool.
+   */
+  hasSheetFile?: boolean | undefined;
+  /**
    * Anzahl der aktiven eigenen Wolke-Verbindungen. Das primäre Tor für
    * `cloud_files` im Werkzeugkatalog — er wird synchron gebaut und kann die
    * Frage nicht selbst stellen. Gesetzt in `buildStreamContext` aus einem
@@ -932,6 +940,8 @@ export interface ChatGraphState {
   /** Set by `enrichContext` when the turn needs whole documents — see `WholeDocumentTurn`. */
   wholeDocument?: WholeDocumentTurn | null | undefined;
   hasTabularAttachment: boolean;
+  /** See the input-side field. */
+  hasSheetFile: boolean;
   /** See the input-side field: the tool-catalog gate for `cloud_files`. */
   cloudConnectionCount: number;
   /** See the input-side field: the tool-catalog gate for `atlassian`. */

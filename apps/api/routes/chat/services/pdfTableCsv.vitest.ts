@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   extractPdfTables,
+  isPdfTableCsvName,
   isPdfWithTableCsv,
   pdfTableFileName,
   tableToCsv,
@@ -97,5 +98,14 @@ describe('tableToCsv', () => {
       ],
     });
     expect(csv).toBe('Name,Kommentar,Note\nA,"gut, aber ""laut""",2\nB,kurz,\n');
+  });
+});
+
+describe('isPdfTableCsvName', () => {
+  it('knows the names pdfTableFileName gives and nothing else', () => {
+    expect(isPdfTableCsvName(pdfTableFileName('DB_Ticket.pdf', 0, 1))).toBe(true);
+    expect(isPdfTableCsvName(pdfTableFileName('DB_Ticket.pdf', 1, 2))).toBe(true);
+    expect(isPdfTableCsvName('Haushalt 2026.csv')).toBe(false);
+    expect(isPdfTableCsvName('Tabelle.csv')).toBe(false);
   });
 });
