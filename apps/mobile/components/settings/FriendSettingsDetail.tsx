@@ -21,13 +21,23 @@ import {
 import { friendFallbacks, useFriendSettings } from '@gruenerator/shared/hooks';
 import { getSettingsEntry } from '@gruenerator/shared/settings';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput as RNTextInput,
+  View,
+} from 'react-native';
 
 import { useTheme } from '../../hooks/useTheme';
 import { type SettingsDetail } from '../../stores/settingsSheetStore';
-import { colors, spacing, borderRadius, BODY_FONT } from '../../theme';
+import { colors, spacing, BODY_FONT } from '../../theme';
+import { ChipGroup } from '../common/ChipGroup';
 import { ListGroup, ListRow } from '../common/ListRow';
-import { TextInput } from '../common/TextInput';
+
+import { SettingsNote } from './SettingsNote';
 
 const TONES: { value: FriendTone; label: string }[] = [
   { value: 'locker', label: 'Locker' },
@@ -62,7 +72,6 @@ export function FriendSettingsDetail({
   detail: SettingsDetail;
   setDetail: (detail: SettingsDetail | null) => void;
 }) {
-  const theme = useTheme();
   const { settings, save } = useFriendSettings(friendId, {
     onError: (message) => Alert.alert('Nicht gespeichert', message),
   });
@@ -70,9 +79,7 @@ export function FriendSettingsDetail({
 
   if (!data) {
     return settings.isError ? (
-      <Text style={[styles.note, { color: theme.textSecondary }]}>
-        Die Einstellungen konnten nicht geladen werden.
-      </Text>
+      <SettingsNote>Die Einstellungen konnten nicht geladen werden.</SettingsNote>
     ) : (
       <ActivityIndicator color={colors.primary[600]} />
     );
@@ -107,7 +114,7 @@ export function FriendSettingsDetail({
     const current = data.project?.id ?? null;
     return (
       <>
-        <Note>{description('friends.social.projekt')}</Note>
+        <SettingsNote>{description('friends.social.projekt')}</SettingsNote>
         <ListGroup>
           <ListRow
             dense
@@ -169,7 +176,6 @@ function FriendSettingsMain({
   set: (patch: FriendSettingsBody) => void;
   setDetail: (detail: SettingsDetail) => void;
 }) {
-  const theme = useTheme();
   const off = !settings.proactive;
   const fallback = friendFallbacks(settings);
   const project = settings.project ?? null;
@@ -238,7 +244,9 @@ function FriendSettingsMain({
         />
       </ListGroup>
       {settings.pausedReason === 'failures' && (
-        <Note>Nach mehreren Fehlschlägen an einem Tag hat er sich selbst abgeschaltet.</Note>
+        <SettingsNote>
+          Nach mehreren Fehlschlägen an einem Tag hat er sich selbst abgeschaltet.
+        </SettingsNote>
       )}
 
       <ListGroup>
@@ -255,61 +263,46 @@ function FriendSettingsMain({
         />
       </ListGroup>
       {project?.canEditDefaults && (
-        <Note>{`Was für alle in „${project.name}“ gilt, legst du am Rechner fest.`}</Note>
+        <SettingsNote>{`Was für alle in „${project.name}“ gilt, legst du am Rechner fest.`}</SettingsNote>
       )}
 
-      <View style={styles.field}>
-        <TextSetting
-          key={settings.postsFor ?? ''}
-          label={title('friends.social.postet_fuer')}
-          value={settings.postsFor}
-          placeholder={fallback.postsFor ?? 'z. B. Ortsverband Alfter'}
-          maxLength={120}
-          onSave={(postsFor) => set({ postsFor })}
-        />
+      <View testID="friend-text-settings" style={styles.field}>
+        <ListGroup>
+          <TextSetting
+            key={`postsFor-${settings.postsFor ?? ''}`}
+            label={title('friends.social.postet_fuer')}
+            value={settings.postsFor}
+            placeholder={fallback.postsFor ?? 'z. B. Ortsverband Alfter'}
+            maxLength={120}
+            onSave={(postsFor) => set({ postsFor })}
+          />
+          <TextSetting
+            key={`account-${settings.account ?? ''}`}
+            label={title('friends.social.account')}
+            value={settings.account}
+            placeholder={fallback.account ?? '@gruene_hennef'}
+            maxLength={60}
+            onSave={(account) => set({ account })}
+            last
+          />
+        </ListGroup>
         {suggestions.length > 0 && (
-          <View style={styles.chips}>
-            {suggestions.map((option) => {
-              const active = settings.postsFor === option;
-              return (
-                <Pressable
-                  key={option}
-                  onPress={() => set({ postsFor: option })}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  style={[
-                    styles.chip,
-                    {
-                      borderColor: active ? colors.primary[600] : theme.border,
-                      backgroundColor: active ? theme.surface : 'transparent',
-                    },
-                  ]}
-                >
-                  <Text style={[styles.chipText, { color: theme.text }]}>{option}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          <ChipGroup
+            options={suggestions.map((option) => ({ id: option, label: option }))}
+            selected={settings.postsFor ?? ''}
+            onSelect={(next) => set({ postsFor: String(next) })}
+          />
         )}
-        {!settings.postsFor && fallback.postsFor && (
-          <Note>
-            {`Leer: „${fallback.postsFor}“ ${fallback.postsForFrom === 'project' ? 'aus dem Projekt' : 'aus deinen Rollen'}`}
-          </Note>
-        )}
-      </View>
-
-      <View style={styles.field}>
-        <TextSetting
-          key={settings.account ?? ''}
-          label={title('friends.social.account')}
-          value={settings.account}
-          placeholder={fallback.account ?? '@gruene_hennef'}
-          maxLength={60}
-          onSave={(account) => set({ account })}
-        />
-        {!settings.account && fallback.account && (
-          <Note>{`Leer: „${fallback.account}“ aus dem Projekt`}</Note>
-        )}
+        <SettingsNote>
+          {!settings.postsFor && fallback.postsFor
+            ? `Leer: „${fallback.postsFor}“ ${fallback.postsForFrom === 'project' ? 'aus dem Projekt' : 'aus deinen Rollen'}`
+            : null}
+        </SettingsNote>
+        <SettingsNote>
+          {!settings.account && fallback.account
+            ? `Leer: „${fallback.account}“ aus dem Projekt`
+            : null}
+        </SettingsNote>
       </View>
 
       <ListGroup>
@@ -361,7 +354,7 @@ function FriendSettingsMain({
         />
       </ListGroup>
 
-      <Note>{`${title('friends.social.ton')}: ${description('friends.social.ton') ?? ''}`}</Note>
+      <SettingsNote>{`${title('friends.social.ton')}: ${description('friends.social.ton') ?? ''}`}</SettingsNote>
       <ListGroup>
         {TONES.map((tone, i) => (
           <ListRow
@@ -378,12 +371,6 @@ function FriendSettingsMain({
   );
 }
 
-function Note({ children }: { children: string | null }) {
-  const theme = useTheme();
-  if (!children) return null;
-  return <Text style={[styles.note, { color: theme.textSecondary }]}>{children}</Text>;
-}
-
 /**
  * Ein Textfeld, das beim Verlassen speichert, nicht bei jedem Tastendruck. Ein
  * neuer gespeicherter Wert setzt den Entwurf über den `key` am Aufrufer zurück.
@@ -394,56 +381,61 @@ function TextSetting({
   placeholder,
   maxLength,
   onSave,
+  last = false,
 }: {
   label: string;
   value: string | null;
   placeholder: string;
   maxLength: number;
   onSave: (next: string) => void;
+  last?: boolean;
 }) {
+  const theme = useTheme();
   const [draft, setDraft] = useState(value ?? '');
   const commit = () => {
     if (draft.trim() !== (value ?? '')) onSave(draft);
   };
   return (
-    <TextInput
-      label={label}
-      accessibilityLabel={label}
-      value={draft}
-      maxLength={maxLength}
-      placeholder={placeholder}
-      autoCorrect={false}
-      returnKeyType="done"
-      onChangeText={setDraft}
-      onEndEditing={commit}
-    />
+    <View
+      style={[
+        styles.textRow,
+        !last && { borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth },
+      ]}
+    >
+      <Text style={[styles.textLabel, { color: theme.text }]}>{label}</Text>
+      <RNTextInput
+        accessibilityLabel={label}
+        style={[styles.textInput, { color: theme.text }]}
+        placeholderTextColor={theme.textSecondary}
+        value={draft}
+        maxLength={maxLength}
+        placeholder={placeholder}
+        autoCorrect={false}
+        returnKeyType="done"
+        onChangeText={setDraft}
+        onEndEditing={commit}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  note: {
-    fontFamily: BODY_FONT,
-    fontSize: 13,
-    lineHeight: 18,
-  },
   field: {
     gap: spacing.xsmall,
   },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xsmall,
-  },
-  chip: {
-    borderWidth: 1,
-    borderRadius: borderRadius.large,
+  textRow: {
     paddingHorizontal: spacing.small,
-    paddingVertical: 6,
-    minHeight: 32,
-    justifyContent: 'center',
+    paddingVertical: 12,
+    gap: 4,
   },
-  chipText: {
+  textLabel: {
     fontFamily: BODY_FONT,
-    fontSize: 13,
+    fontSize: 15,
+    fontWeight: '500',
+  },
+  textInput: {
+    fontFamily: BODY_FONT,
+    fontSize: 17,
+    padding: 0,
   },
 });
