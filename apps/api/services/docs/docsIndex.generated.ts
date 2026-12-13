@@ -1355,7 +1355,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Rezepte auswählen",
     "anchor": "#rezepte-auswählen",
     "category": "Guides",
-    "text": "Rezepte geben dem Chat eine feste Vorlage für eine Textsorte. Meist wählt der Grünerator das passende Rezept selbst, über der Antwort steht dann etwa „Rezept: Instagram-Post Ortsverband“. Willst du ein bestimmtes, tippe im Chat @ und wähle es aus der Liste."
+    "text": "Rezepte geben dem Chat eine feste Vorlage für eine Textsorte. Meist wählt der Grünerator das passende Rezept selbst, über der Antwort steht dann etwa „Rezept: Instagram-Post Ortsverband“. Willst du ein bestimmtes, tippe im Chat @ und wähle es aus der Liste. Alle Rezepte findest du auch im Eingabefeld unter + → Rezepte."
   },
   {
     "url": "/docs/guides/chat/texte-im-chat-schreiben",
