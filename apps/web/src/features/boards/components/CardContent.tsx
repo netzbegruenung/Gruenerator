@@ -195,6 +195,7 @@ export const CardContent = memo(function CardContent({
           title={title}
           editable={!readOnly}
           activateOn="doubleClick"
+          onSingleClick={handleClick}
           onTitleChange={(newTitle) => onRenameCard(row.id, newTitle)}
           className={cn(
             'text-sm font-medium',
