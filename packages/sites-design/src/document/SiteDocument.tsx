@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic @jsxImportSource react */
-import { type PublishedSiteSnapshot } from '@gruenerator/contracts';
+import { isPhotoHeroLayout, type PublishedSiteSnapshot } from '@gruenerator/contracts';
 
 import { SITE_FAVICON_PATH } from '../model/favicon.js';
 import { siteFontFaceCss, siteFontPreloads, type SiteFontFile } from '../model/fonts.js';
@@ -7,6 +7,7 @@ import { siteImageAttrs, sizedSrc } from '../model/images.js';
 import { type SiteDocumentKind, siteMeta } from '../model/meta.js';
 import { type SiteLinks } from '../model/paths.js';
 import { siteRootAttributes } from '../model/root.js';
+import { visibleBlocks } from '../model/visibility.js';
 import { SiteBody } from '../site/SiteBody.js';
 import { SiteLegalBody } from '../site/SiteLegalBody.js';
 
@@ -37,7 +38,11 @@ export function SiteDocument({
   robots,
 }: SiteDocumentProps) {
   const meta = siteMeta(snapshot, document, pageId);
-  const portrait = siteImageAttrs(snapshot.profile_image, 'portrait');
+  // Preload the cut the home hero renders: a photo hero shows the portrait full-bleed.
+  const top = visibleBlocks(snapshot, 'public')[0];
+  const heroSlot =
+    top?.type === 'hero' && isPhotoHeroLayout(top.layout) ? 'heroBackdrop' : 'portrait';
+  const portrait = siteImageAttrs(snapshot.profile_image, heroSlot);
   const image =
     snapshot.profile_image === ''
       ? null

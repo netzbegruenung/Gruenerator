@@ -232,7 +232,7 @@ export function installSitesApi(
       if (!site || (site.subdomain !== handle && site.id !== handle)) {
         return json(route, { error: 'Website nicht gefunden' }, 404);
       }
-      return json(route, { site, role, group, public_origin: PUBLIC_ORIGIN });
+      return json(route, { site, role, group, public_origin: PUBLIC_ORIGIN, locale: 'de-DE' });
     }
     if (method === 'GET' && tail === 'my-site') {
       return json(route, { site: state.site, public_origin: PUBLIC_ORIGIN });

@@ -39,6 +39,10 @@ describe('safeHref', () => {
   ])('keeps %s', (v) => expect(safeHref(v)).toBe(v));
   it('builds a tel link from a formatted number', () =>
     expect(telHref('+49 (30) 123-45')).toBe('tel:+493012345'));
+  it('drops the bracketed trunk zero after a country code', () =>
+    expect(telHref('+49 (0)30 1234567')).toBe('tel:+49301234567'));
+  it('keeps the leading zero of a national number', () =>
+    expect(telHref('(030) 1234567')).toBe('tel:0301234567'));
   it('refuses a short phone number', () => expect(telHref('12')).toBeNull());
 });
 

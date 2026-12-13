@@ -9,7 +9,7 @@ import { generatedSiteOps, transformAiResponse, type WebsiteContent } from '@gru
 
 import { type Locale } from '../../localization/index.js';
 import { applySiteDraftOps, readSiteOutline, type ApplyOpsResult } from '../siteDraftOps.js';
-import { createSiteFor, type CreateSiteResult } from '../siteService.js';
+import { createSiteFor, type CreateSiteResult, precheckSiteCreate } from '../siteService.js';
 
 import { runSiteGeneration } from './runSiteGeneration.js';
 
@@ -50,6 +50,13 @@ export async function createGeneratedSite(
   userId: string,
   input: CreateGeneratedSiteInput
 ): Promise<CreateGeneratedSiteResult> {
+  // Generation takes 10–20 s and real tokens; a refusal it cannot change comes first.
+  const refused = await precheckSiteCreate(userId, {
+    subdomain: input.subdomain,
+    group_id: input.groupId,
+  });
+  if (refused) return refused;
+
   const generated = await generate(input.description, input.email, input.locale, input.signal);
   if (!generated.ok) return { ok: false, code: 'generation_failed', message: generated.message };
 

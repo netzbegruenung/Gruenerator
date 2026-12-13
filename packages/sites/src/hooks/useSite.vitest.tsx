@@ -12,8 +12,15 @@ const sites = vi.hoisted(() => ({
 
 vi.mock('@gruenerator/shared/api', () => ({ getContractsClient: () => ({ sites }) }));
 vi.mock('@gruenerator/collab', () => ({ removeDocCache: vi.fn() }));
+vi.mock('../SitesContext', () => ({ useAuth: () => ({ user: { locale: 'de-AT' } }) }));
 
-import { CurrentSiteProvider, siteHandleKey, useSite, useSiteByHandle } from './useSite';
+import {
+  CurrentSiteProvider,
+  siteHandleKey,
+  useSite,
+  useSiteByHandle,
+  useSiteLocale,
+} from './useSite';
 
 const site = (subdomain: string) => ({ id: 's1', subdomain, site_title: 'Anna' });
 
@@ -31,6 +38,7 @@ function setup() {
           role: 'admin',
           group: null,
           public_origin: 'https://grsites.de',
+          locale: 'de-DE',
         }}
       >
         {children}
@@ -56,6 +64,29 @@ describe('useSite', () => {
     expect(client.getQueryData(siteHandleKey('anna-wien'))).toMatchObject({
       site: { subdomain: 'anna-wien' },
     });
+  });
+
+  it("the open site's locale wins over the person's own", () => {
+    const { wrapper } = setup();
+    const { result } = renderHook(() => useSiteLocale(), { wrapper });
+    expect(result.current).toBe('de-DE');
+  });
+
+  it('outside an open site the person’s own locale stands in', () => {
+    const client = new QueryClient();
+    const { result } = renderHook(() => useSiteLocale(), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    expect(result.current).toBe('de-AT');
+  });
+
+  it('an API without the locale field falls back to the person’s own locale', async () => {
+    const { wrapper } = setup();
+    const { result } = renderHook(() => useSiteByHandle('anna'), { wrapper });
+    await waitFor(() => expect(result.current.site?.subdomain).toBe('anna'));
+    expect(result.current.locale).toBe('de-AT');
   });
 
   it('a missing site reads as null, not as an error', async () => {

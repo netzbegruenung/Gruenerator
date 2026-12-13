@@ -117,6 +117,99 @@ export type CreateSiteResult =
       message: string;
     };
 
+const NOT_ENTITLED_MESSAGE = 'Sites ist für dein Konto nicht freigeschaltet';
+
+type SqlExecutor = Pick<ReturnType<typeof getDrizzleInstance>, 'execute'>;
+type CreateFailure = Extract<CreateSiteResult, { ok: false }>;
+
+/**
+ * Project rights and the quota. Inside the create transaction it runs under the lock (`lock`),
+ * which makes count and insert one step; the pre-check runs it without.
+ */
+async function createBlocker(
+  db: SqlExecutor,
+  userId: string,
+  groupId: string | null,
+  lock: boolean
+): Promise<'forbidden' | 'limit' | null> {
+  let live;
+  if (groupId) {
+    // Live, non-system, non-archived project and an active admin; anything else is 403.
+    const admin = await db.execute(
+      sql`SELECT 1 FROM group_memberships gm
+          INNER JOIN groups g ON g.id = gm.group_id
+          WHERE gm.group_id = ${groupId} AND gm.user_id = ${userId}
+            AND gm.role = 'admin' AND gm.is_active = TRUE
+            AND g.deleted_at IS NULL AND g.is_system = FALSE AND g.archived_at IS NULL`
+    );
+    if (admin.rows.length === 0) return 'forbidden';
+    if (lock) {
+      await db.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${siteGroupLockKey(groupId)}))`);
+    }
+    live = await db.execute<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM user_sites
+          WHERE group_id = ${groupId} AND deleted_at IS NULL`
+    );
+  } else {
+    if (lock) {
+      await db.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${siteAccountLockKey(userId)}))`);
+    }
+    live = await db.execute<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM user_sites
+          WHERE user_id = ${userId} AND group_id IS NULL AND deleted_at IS NULL`
+    );
+  }
+  return Number(live.rows[0]?.n ?? 0) >= SITES_PER_ACCOUNT_MAX ? 'limit' : null;
+}
+
+function blockedResult(blocker: 'forbidden' | 'limit', groupId: string | null): CreateFailure {
+  if (blocker === 'forbidden') {
+    return {
+      ok: false,
+      code: 'forbidden',
+      message: 'Nur Projekt-Admins können Websites für ein Projekt anlegen',
+    };
+  }
+  return {
+    ok: false,
+    code: 'limit',
+    message: groupId
+      ? `Dieses Projekt hat bereits ${SITES_PER_ACCOUNT_MAX} Websites.`
+      : `Du hast bereits ${SITES_PER_ACCOUNT_MAX} Websites.`,
+  };
+}
+
+const TAKEN: CreateFailure = {
+  ok: false,
+  code: 'taken',
+  message: 'Diese Adresse ist bereits vergeben',
+};
+
+/**
+ * Everything `createSiteFor` would refuse, asked before work that costs (the AI generation of
+ * `site_anlegen`). Not binding: the create transaction checks again under its lock.
+ */
+export async function precheckSiteCreate(
+  userId: string,
+  input: { subdomain: string; group_id?: string | null }
+): Promise<CreateFailure | null> {
+  const groupId = input.group_id ?? null;
+  const handle = checkSiteHandle(input.subdomain);
+  if (!handle.ok) {
+    return { ok: false, code: 'invalid_handle', message: HANDLE_MESSAGES[handle.reason] };
+  }
+  if (groupId && !(await isUserSitesEntitled(userId))) {
+    return { ok: false, code: 'not_entitled', message: NOT_ENTITLED_MESSAGE };
+  }
+  const db = getDrizzleInstance();
+  const blocker = await createBlocker(db, userId, groupId, false);
+  if (blocker) return blockedResult(blocker, groupId);
+  const taken = await db.execute(
+    sql`SELECT 1 FROM user_sites WHERE subdomain = ${handle.handle} AND deleted_at IS NULL`
+  );
+  return taken.rows.length > 0 ? TAKEN : null;
+}
+
 export async function createSiteFor(
   userId: string,
   body: CreateSiteBody
@@ -144,11 +237,7 @@ export async function createSiteFor(
   // The route gate (`requireSitesAccess`) covers the person on REST; a project site asks again
   // here, so the rule survives a change of the mount.
   if (group_id && !(await isUserSitesEntitled(userId))) {
-    return {
-      ok: false,
-      code: 'not_entitled',
-      message: 'Sites ist für dein Konto nicht freigeschaltet',
-    };
+    return { ok: false, code: 'not_entitled', message: NOT_ENTITLED_MESSAGE };
   }
 
   let row;
@@ -157,34 +246,8 @@ export async function createSiteFor(
     // (per account, or per project) makes count and insert one step, so a double submit
     // cannot pass the limit twice.
     row = await getDrizzleInstance().transaction(async (tx) => {
-      let live;
-      if (group_id) {
-        // Live, non-system, non-archived project and an active admin; anything else is 403.
-        const admin = await tx.execute(
-          sql`SELECT 1 FROM group_memberships gm
-              INNER JOIN groups g ON g.id = gm.group_id
-              WHERE gm.group_id = ${group_id} AND gm.user_id = ${userId}
-                AND gm.role = 'admin' AND gm.is_active = TRUE
-                AND g.deleted_at IS NULL AND g.is_system = FALSE AND g.archived_at IS NULL`
-        );
-        if (admin.rows.length === 0) return 'forbidden' as const;
-        await tx.execute(
-          sql`SELECT pg_advisory_xact_lock(hashtext(${siteGroupLockKey(group_id)}))`
-        );
-        live = await tx.execute<{ n: number }>(
-          sql`SELECT count(*)::int AS n FROM user_sites
-              WHERE group_id = ${group_id} AND deleted_at IS NULL`
-        );
-      } else {
-        await tx.execute(
-          sql`SELECT pg_advisory_xact_lock(hashtext(${siteAccountLockKey(userId)}))`
-        );
-        live = await tx.execute<{ n: number }>(
-          sql`SELECT count(*)::int AS n FROM user_sites
-              WHERE user_id = ${userId} AND group_id IS NULL AND deleted_at IS NULL`
-        );
-      }
-      if (Number(live.rows[0]?.n ?? 0) >= SITES_PER_ACCOUNT_MAX) return 'limit' as const;
+      const blocker = await createBlocker(tx, userId, group_id, true);
+      if (blocker) return blocker;
       const result = await tx.execute<UserSiteRawRow>(
         sql`INSERT INTO user_sites (
             user_id, group_id, subdomain, site_title, tagline, theme, is_published,
@@ -212,28 +275,11 @@ export async function createSiteFor(
       return created;
     });
   } catch (error: unknown) {
-    if (isUniqueViolation(error)) {
-      return { ok: false, code: 'taken', message: 'Diese Adresse ist bereits vergeben' };
-    }
+    if (isUniqueViolation(error)) return TAKEN;
     throw error;
   }
 
-  if (row === 'forbidden') {
-    return {
-      ok: false,
-      code: 'forbidden',
-      message: 'Nur Projekt-Admins können Websites für ein Projekt anlegen',
-    };
-  }
-  if (row === 'limit') {
-    return {
-      ok: false,
-      code: 'limit',
-      message: group_id
-        ? `Dieses Projekt hat bereits ${SITES_PER_ACCOUNT_MAX} Websites.`
-        : `Du hast bereits ${SITES_PER_ACCOUNT_MAX} Websites.`,
-    };
-  }
+  if (row === 'forbidden' || row === 'limit') return blockedResult(row, group_id);
   if (!row) throw new Error('site insert returned no row');
   return { ok: true, site: toSite(row) };
 }

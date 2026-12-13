@@ -50,6 +50,7 @@ import {
   removeSiteDomain,
   setSiteDomain,
 } from '../../services/sites/customDomains.js';
+import { resolvePublishLocale } from '../../services/sites/publishLocale.js';
 import { requireSiteRole } from '../../services/sites/siteAccess.js';
 import { ensureSiteDraft, siteRoom } from '../../services/sites/siteDraftDoc.js';
 import { undoSiteAiStep } from '../../services/sites/siteDraftOps.js';
@@ -232,7 +233,13 @@ export const sitesContractRouter = s.router(sitesContract, {
       const group = groupRows[0] ? { id: groupRows[0].id, name: groupRows[0].name } : null;
       return {
         status: 200 as const,
-        body: { site: toSite(row), role: access.role, group, public_origin: publicOrigin() },
+        body: {
+          site: toSite(row),
+          role: access.role,
+          group,
+          public_origin: publicOrigin(),
+          locale: await resolvePublishLocale(access),
+        },
       };
     } catch (error) {
       log.error('Error fetching user site by handle:', error);

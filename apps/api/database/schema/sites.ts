@@ -112,7 +112,10 @@ export const siteDomains = pgTable(
     last_checked_at: timestamp('last_checked_at', { withTimezone: true }),
   },
   (t) => [
-    uniqueIndex('site_domains_name_unique').on(sql`regexp_replace(${t.hostname}, '^www\\.', '')`),
+    // Unique among ACTIVE domains only: an unproven claim must not lock the name for its owner.
+    uniqueIndex('site_domains_active_name_unique')
+      .on(sql`regexp_replace(${t.hostname}, '^www\\.', '')`)
+      .where(sql`${t.status} = 'active'`),
   ]
 );
 

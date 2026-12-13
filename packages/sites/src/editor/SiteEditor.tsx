@@ -3,7 +3,6 @@ import {
   buildSitePreviewSnapshot,
   siteDraftToSnapshotSource,
   type SiteRole,
-  type SupportedLocale,
 } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
 import { Button } from '@gruenerator/ui';
@@ -15,7 +14,7 @@ import { LoadErrorState } from '../components/common/LoadErrorState';
 import { SiteDraftProvider, useDraft } from '../draft/SiteDraftContext';
 import { useSiteDraftSession } from '../draft/useSiteDraftSession';
 import { useLeaveWarning } from '../hooks/useLeaveWarning';
-import { type SiteData } from '../hooks/useSite';
+import { type SiteData, useSiteLocale } from '../hooks/useSite';
 import { SITE_EDIT_SLOTS } from '../inline/editSlots';
 import { SitePreviewFrame } from '../preview/SitePreviewFrame';
 import {
@@ -23,7 +22,6 @@ import {
   usePreviewInsertMark,
   usePreviewSelection,
 } from '../preview/usePreviewInteractions';
-import { useAuth } from '../SitesContext';
 import { useEditorStore } from '../stores/editorStore';
 
 import { SiteAssistantProvider } from './assistant/SiteAssistant';
@@ -42,8 +40,7 @@ import { useCurrentPage, useSyncCurrentPage } from './useCurrentPage';
 import { useUndoShortcuts } from './useUndoShortcuts';
 
 function DraftPreview({ site, editable }: { site: SiteData; editable: boolean }) {
-  const { user } = useAuth();
-  const locale: SupportedLocale = user?.locale ?? 'de-DE';
+  const locale = useSiteLocale();
   const draft = useDraft((d) => d);
   const page = useCurrentPage();
   const setPage = useEditorStore((s) => s.setPage);
