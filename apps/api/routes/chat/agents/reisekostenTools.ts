@@ -43,6 +43,7 @@ import { createLogger } from '../../../utils/logger.js';
 import { buildReisekostenPdf } from '../../reisekosten/pdfBuilder.js';
 import { buildReisekostenXlsx } from '../../reisekosten/xlsxBuilder.js';
 import { persistComputeAssets } from '../services/computeAssetStorage.js';
+import { extractTextContent } from '../services/messageHelpers.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { SSEWriter } from '../services/sseHelpers.js';
@@ -125,6 +126,78 @@ function wochentagAuflösen(wert: string, bezug: string, richtung: -1 | 1): stri
 }
 const NUR_DATUM = /^\d{4}-\d{2}-\d{2}$/;
 
+/** What the person typed in this thread, lowercased; null without user turns (MCP, tests). */
+function personText(state: ChatGraphState): string | null {
+  const turns = (state.messages ?? [])
+    .filter((m) => m.role === 'user')
+    .map((m) => extractTextContent(m.content));
+  return turns.length ? turns.join('\n').toLowerCase() : null;
+}
+
+const MONATE = [
+  'jan',
+  'feb',
+  'mär',
+  'apr',
+  'mai',
+  'jun',
+  'jul',
+  'aug',
+  'sep',
+  'okt',
+  'nov',
+  'dez',
+] as const;
+
+/** The person named this day: by weekday („sonntag") or by date („6.12.", „6. dez"). */
+function tagGenannt(iso: string, text: string): boolean {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  const tag = WOCHENTAGE[new Date(Date.UTC(y ?? 0, (m ?? 1) - 1, d ?? 1)).getUTCDay()];
+  if (tag && text.includes(tag.toLowerCase())) return true;
+  const monat = MONATE[(m ?? 1) - 1] ?? '';
+  return new RegExp(`(?<!\\d)0?${d}\\.\\s*(?:0?${m}(?!\\d)|${monat})`).test(text);
+}
+
+/** The person named this time: „7:30", „7.30", „19 uhr", „um 7". */
+function zeitGenannt(hh: string, mm: string, text: string): boolean {
+  const h = Number(hh);
+  if (new RegExp(`(?<!\\d)0?${h}[:.]${mm}(?!\\d)`).test(text)) return true;
+  return mm === '00' && new RegExp(`(?<!\\d)0?${h}\\s*uhr|\\bum\\s+0?${h}(?![\\d:.])`).test(text);
+}
+
+/**
+ * Only what the person said goes on a form they sign. Live tests 13.12.2026:
+ * the model added a return „Freitag" nobody had mentioned (2 of 3 runs) and
+ * times like 08:00/18:00. A date or time the person never named is dropped
+ * here, so the tool asks for it instead. Without user turns nothing is checked.
+ */
+function nurGenanntes(state: ReisekostenState, text: string | null): Finding[] {
+  if (text === null) return [];
+  const out: Finding[] = [];
+  for (const [key, was] of [
+    ['reisebeginn', 'Reisebeginn'],
+    ['rueckkehr', 'Rückkehr'],
+  ] as const) {
+    const wert = state.reise[key];
+    const m = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}):(\d{2}))?/.exec(wert);
+    if (!m?.[1]) continue;
+    const field = `reise.${key}`;
+    if (!tagGenannt(m[1], text)) {
+      state.reise[key] = '';
+      out.push({
+        level: 'error',
+        field,
+        message:
+          `${was} ${datumMitWochentag(m[1]).split(' (')[0]} hat die Person nicht genannt und ` +
+          'wurde nicht übernommen – nach Tag und Uhrzeit fragen.',
+      });
+    } else if (m[2] && m[3] && !zeitGenannt(m[2], m[3], text)) {
+      state.reise[key] = m[1];
+    }
+  }
+  return out;
+}
+
 /**
  * `2026-12-02T07:30` → „Mittwoch, 02.12.2026, 07:30 Uhr". The weekday goes back
  * to the model so it can check „Mittwoch angereist" against the date it sent:
@@ -192,7 +265,9 @@ export const reisekostenToolInputSchema = z.object({
   verpflegungAbzuege: z
     .array(
       z.object({
-        datum: z.string().describe('YYYY-MM-DD'),
+        datum: z
+          .string()
+          .describe('YYYY-MM-DD oder nur der Wochentag („Samstag"), das Werkzeug setzt das Datum'),
         fruehstueck: z.boolean().optional(),
         mittagessen: z.boolean().optional(),
         abendessen: z.boolean().optional(),
@@ -210,6 +285,13 @@ export const reisekostenToolInputSchema = z.object({
       ),
       betrag: z.number().optional(),
       naechte: z.number().optional(),
+      fruehstueckInklusive: z
+        .boolean()
+        .optional()
+        .describe(
+          'Frühstück war im Preis bzw. jeden Morgen dabei. Das Werkzeug zieht es für jeden ' +
+            'Morgen nach einer Nacht ab; dafür keine Frühstücks-Einträge in verpflegungAbzuege.'
+        ),
     })
     .optional(),
   spende: z.number().optional().describe('Freiwillige Spende, wird von der Auszahlung abgezogen'),
@@ -261,6 +343,64 @@ function datesFromWeekdays(
   };
 }
 
+/** Calendar days from the start date to the return date; empty unless both are dates. */
+function reisetage(reise: ReisekostenState['reise']): string[] {
+  const von = /^\d{4}-\d{2}-\d{2}/.exec(reise.reisebeginn)?.[0];
+  const bis = /^\d{4}-\d{2}-\d{2}/.exec(reise.rueckkehr)?.[0];
+  if (!von || !bis || bis < von) return [];
+  const tage: string[] = [];
+  for (const d = new Date(`${von}T00:00:00Z`); tage.length < 60; d.setUTCDate(d.getUTCDate() + 1)) {
+    const iso = d.toISOString().slice(0, 10);
+    tage.push(iso);
+    if (iso === bis) break;
+  }
+  return tage;
+}
+
+/**
+ * Meals by weekday onto the trip's dates, plus the hotel breakfast on every
+ * morning after a night. Live test 14.12.2026: for „Samstag und Sonntag
+ * Mittagessen, Frühstück jeden Morgen" the model sent lunch on Friday and
+ * Saturday and no breakfast at all — 19,60 € too much.
+ */
+function mahlzeitenAuflösen(
+  abzuege: ReisekostenState['verpflegungAbzuege'],
+  tage: string[],
+  fruehstueckNaechte: number | null
+): ReisekostenState['verpflegungAbzuege'] {
+  const byDatum = new Map<string, ReisekostenState['verpflegungAbzuege'][number]>();
+  const übrig: ReisekostenState['verpflegungAbzuege'] = [];
+  for (const a of abzuege) {
+    const name = a.datum.trim().toLowerCase();
+    const datum = WOCHENTAGE.some((t) => t.toLowerCase() === name)
+      ? tage.find((t) => WOCHENTAGE[new Date(`${t}T00:00:00Z`).getUTCDay()]?.toLowerCase() === name)
+      : a.datum;
+    if (!datum) {
+      übrig.push(a);
+      continue;
+    }
+    const prev = byDatum.get(datum);
+    byDatum.set(datum, {
+      datum,
+      fruehstueck: a.fruehstueck || (prev?.fruehstueck ?? false),
+      mittagessen: a.mittagessen || (prev?.mittagessen ?? false),
+      abendessen: a.abendessen || (prev?.abendessen ?? false),
+    });
+  }
+  if (fruehstueckNaechte !== null) {
+    for (const datum of tage.slice(1, 1 + fruehstueckNaechte)) {
+      const prev = byDatum.get(datum);
+      byDatum.set(datum, {
+        datum,
+        fruehstueck: true,
+        mittagessen: prev?.mittagessen ?? false,
+        abendessen: prev?.abendessen ?? false,
+      });
+    }
+  }
+  return [...[...byDatum.values()].sort((a, b) => a.datum.localeCompare(b.datum)), ...übrig];
+}
+
 export function toReisekostenState(input: ReisekostenToolInput): ReisekostenState {
   const base = emptyReisekostenState();
   const event = NRW_VERANSTALTUNGEN.find((v) => v.id === input.veranstaltung);
@@ -271,13 +411,16 @@ export function toReisekostenState(input: ReisekostenToolInput): ReisekostenStat
     ...definedOnly(input.stammdaten),
   };
   splitHausnummer(stammdaten);
+  const reise = datesFromWeekdays(
+    { ...base.reise, ...definedOnly(fromEvent), ...definedOnly(input.reise) },
+    event
+  );
+  const tage = reisetage(reise);
+  const u = input.uebernachtung;
   return {
     ...base,
     stammdaten,
-    reise: datesFromWeekdays(
-      { ...base.reise, ...definedOnly(fromEvent), ...definedOnly(input.reise) },
-      event
-    ),
+    reise,
     fahrt: {
       bahn: input.bahn
         ? { betrag: input.bahn.betrag, belegVorhanden: input.bahn.belegVorhanden === true }
@@ -313,12 +456,16 @@ export function toReisekostenState(input: ReisekostenToolInput): ReisekostenStat
         ? { betrag: input.sonstiges.betrag, beschreibung: input.sonstiges.beschreibung ?? '' }
         : null,
     },
-    verpflegungAbzuege: (input.verpflegungAbzuege ?? []).map((a) => ({
-      datum: a.datum,
-      fruehstueck: a.fruehstueck === true,
-      mittagessen: a.mittagessen === true,
-      abendessen: a.abendessen === true,
-    })),
+    verpflegungAbzuege: mahlzeitenAuflösen(
+      (input.verpflegungAbzuege ?? []).map((a) => ({
+        datum: a.datum,
+        fruehstueck: a.fruehstueck === true,
+        mittagessen: a.mittagessen === true,
+        abendessen: a.abendessen === true,
+      })),
+      tage,
+      u?.fruehstueckInklusive ? (u.naechte ?? Math.max(tage.length - 1, 0)) : null
+    ),
     uebernachtung: input.uebernachtung
       ? {
           modus: input.uebernachtung.modus,
@@ -350,9 +497,16 @@ async function fillFromAccount(state: ReisekostenState, userId: string | null): 
 function chatFindings(
   state: ReisekostenState,
   now: Date,
-  veranstaltung: string | undefined
+  veranstaltung: string | undefined,
+  verworfen: Finding[] = []
 ): Finding[] {
-  const findings = validateReisekosten(state, now).filter((f) => f.field !== 'stammdaten.iban');
+  const ersetzt = new Set(verworfen.map((f) => f.field));
+  const findings = [
+    ...verworfen,
+    ...validateReisekosten(state, now).filter(
+      (f) => f.field !== 'stammdaten.iban' && !ersetzt.has(f.field)
+    ),
+  ];
   if (!state.stammdaten.iban.trim()) {
     findings.push({
       level: 'info',
@@ -380,6 +534,15 @@ function chatFindings(
   ] as const) {
     if (wert && !/^\d{4}-\d{2}-\d{2}/.test(wert)) {
       findings.push({ level: 'error', field, message: `${was}: Datum fehlt („${wert}").` });
+    }
+  }
+  for (const a of state.verpflegungAbzuege) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(a.datum)) {
+      findings.push({
+        level: 'error',
+        field: 'verpflegungAbzuege',
+        message: `Mahlzeit „${a.datum}": Tag liegt nicht in der Reise – Datum prüfen.`,
+      });
     }
   }
   findings.push(...passtZurVeranstaltung(state, veranstaltung));
@@ -458,7 +621,8 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
     execute: async (input) => {
       const state = toReisekostenState(input);
       await fillFromAccount(state, ctx.state.agentConfig?.userId ?? null);
-      const findings = chatFindings(state, new Date(), input.veranstaltung);
+      const verworfen = nurGenanntes(state, personText(ctx.state));
+      const findings = chatFindings(state, new Date(), input.veranstaltung, verworfen);
       const c = computeReisekosten(state);
       const fehler = findings.filter((f) => f.level === 'error').map((f) => f.message);
       const hinweise = findings.filter((f) => f.level !== 'error').map((f) => f.message);

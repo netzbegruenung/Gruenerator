@@ -178,6 +178,92 @@ describe('dates and open questions', () => {
   });
 });
 
+describe('only what the person said', () => {
+  const said = (...texts: string[]) => {
+    const c = makeCtx();
+    (c.state as unknown as { messages: unknown[] }).messages = texts.map((content) => ({
+      role: 'user',
+      content,
+    }));
+    return c;
+  };
+
+  it('drops a return day nobody mentioned and asks for it', async () => {
+    const { ctx } = said('reisekosten für die bdk, ich bin mittwoch angereist');
+    const out = await run(makeReisekostenTool(ctx), {
+      veranstaltung: 'bdk-52',
+      reise: { reisebeginn: 'Mittwoch', rueckkehr: 'Freitag' },
+      pdfErstellen: false,
+    });
+    expect((out.reise as { rueckkehr: string }).rueckkehr).toBe('');
+    expect(out.fehler).toContain(
+      'Rückkehr Freitag, 11.12.2026 hat die Person nicht genannt und wurde nicht übernommen – nach Tag und Uhrzeit fragen.'
+    );
+    expect(out.fehler).not.toContain('Rückkehr fehlt.');
+    expect((out.reise as { beginn: string }).beginn).toBe('Mittwoch, 02.12.2026 (Uhrzeit fehlt)');
+  });
+
+  it('keeps days and times named as weekday, date or clock time', async () => {
+    const { ctx } = said('mittwoch angereist', 'los um 7:30, zurück am 6.12. um 19 uhr');
+    const out = await run(makeReisekostenTool(ctx), {
+      veranstaltung: 'bdk-52',
+      reise: { reisebeginn: 'Mittwoch 07:30', rueckkehr: '2026-12-06T19:00' },
+      pdfErstellen: false,
+    });
+    expect(out.reise).toEqual({
+      beginn: 'Mittwoch, 02.12.2026, 07:30 Uhr',
+      rueckkehr: 'Sonntag, 06.12.2026, 19:00 Uhr',
+    });
+  });
+
+  it('strips an invented time but keeps the named day', async () => {
+    const { ctx } = said('mittwoch hin, sonntag zurück');
+    const out = await run(makeReisekostenTool(ctx), {
+      veranstaltung: 'bdk-52',
+      reise: { reisebeginn: 'Mittwoch 08:00', rueckkehr: 'Sonntag 18:00' },
+      pdfErstellen: false,
+    });
+    expect(out.reise).toEqual({
+      beginn: 'Mittwoch, 02.12.2026 (Uhrzeit fehlt)',
+      rueckkehr: 'Sonntag, 06.12.2026 (Uhrzeit fehlt)',
+    });
+  });
+});
+
+describe('meals', () => {
+  it('puts weekday meals on the trip dates and hotel breakfast on every morning after a night', () => {
+    const state = toReisekostenState({
+      veranstaltung: 'bdk-52',
+      reise: { reisebeginn: 'Mittwoch 07:30', rueckkehr: 'Sonntag 19:45' },
+      verpflegungAbzuege: [
+        { datum: 'Samstag', mittagessen: true },
+        { datum: 'Sonntag', mittagessen: true },
+      ],
+      uebernachtung: { modus: 'beleg', betrag: 412, naechte: 4, fruehstueckInklusive: true },
+      pdfErstellen: false,
+    });
+    expect(state.verpflegungAbzuege).toEqual([
+      { datum: '2026-12-03', fruehstueck: true, mittagessen: false, abendessen: false },
+      { datum: '2026-12-04', fruehstueck: true, mittagessen: false, abendessen: false },
+      { datum: '2026-12-05', fruehstueck: true, mittagessen: true, abendessen: false },
+      { datum: '2026-12-06', fruehstueck: true, mittagessen: true, abendessen: false },
+    ]);
+  });
+
+  it('reports a meal day outside the trip', async () => {
+    const { ctx } = makeCtx();
+    const out = await run(makeReisekostenTool(ctx), {
+      veranstaltung: 'bdk-52',
+      reise: { reisebeginn: 'Freitag 07:30', rueckkehr: 'Sonntag 19:45' },
+      verpflegungAbzuege: [{ datum: 'Mittwoch', mittagessen: true }],
+      pdfErstellen: false,
+    });
+    expect(out.fehler).toContain(
+      'Mahlzeit „Mittwoch": Tag liegt nicht in der Reise – Datum prüfen.'
+    );
+  });
+});
+
 describe('event plausibility', () => {
   it('rejects a trip that starts after the event begins or returns before it ends', async () => {
     const { ctx } = makeCtx();

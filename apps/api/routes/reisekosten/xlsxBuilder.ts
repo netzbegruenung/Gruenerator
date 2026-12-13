@@ -58,7 +58,8 @@ function today(now: Date): number {
  * Which column a day goes to. The form has four: day 1 is the Anreise, two
  * Zwischentag columns, and the Abreise can sit in column 2, 3 or 4. Longer
  * trips sum their later Zwischentage into the third column, like the wizard
- * sums them into the last column of the PDF.
+ * sums them into the last column of the PDF; the form's own sums (H40 = E40 +
+ * F40) stay right, and the relabelled headers show which days a column holds.
  */
 function dayColumn(index: number, typ: string): (typeof DAY_COLUMNS)[number] {
   if (index === 0) return 'D';
@@ -118,6 +119,11 @@ export function reisekostenCells(state: ReisekostenState, now: Date): Map<string
   set('L32', f.sonstiges?.betrag);
 
   const { tage } = computeReisekosten(state).verpflegung;
+  if (tage.length > DAY_COLUMNS.length) {
+    // The third column holds days 3 … n-1, the fourth the Abreise: say so in the header.
+    set('F35', `3.–${tage.length - 1}. Tag`);
+    set('G35', `${tage.length}. Tag`);
+  }
   tage.forEach((tag, i) => {
     const col = dayColumn(i, tag.typ);
     const row = { eintaegig: 37, anreise: 39, zwischen: 40, abreise: 41 }[tag.typ];
@@ -142,9 +148,9 @@ function escapeXml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
-/** Replaces the empty styled cell `addr` with one holding `value`, keeping its style. */
+/** Replaces cell `addr` (empty, or a header label) with one holding `value`, keeping its style. */
 function writeCell(xml: string, addr: string, value: CellValue): string {
-  const re = new RegExp(`<c r="${addr}"( s="\\d+")?\\s*(?:/>|></c>)`);
+  const re = new RegExp(`<c r="${addr}"( s="\\d+")?(?: t="\\w+")?\\s*(?:/>|>.*?</c>)`);
   const match = re.exec(xml);
   if (!match) throw new Error(`Reisekosten Excel template: input cell ${addr} not found`);
   const style = match[1] ?? '';

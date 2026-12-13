@@ -60,6 +60,8 @@ describe('reisekostenCells', () => {
     expect(cells.get('I47')).toBe(412);
     expect(cells.get('B57')).toBe(46369); // 13.12.2026
     expect(cells.has('B11')).toBe(false); // no IBAN given → left for handwriting
+    expect(cells.get('F35')).toBe('3.–4. Tag');
+    expect(cells.get('G35')).toBe('5. Tag');
   });
 
   it('puts the Abreise of a two-day trip in the second column', () => {
@@ -71,6 +73,7 @@ describe('reisekostenCells', () => {
     expect(cells.get('D39')).toBe(14);
     expect(cells.get('E41')).toBe(14);
     expect(cells.has('E40')).toBe(false);
+    expect(cells.has('F35')).toBe(false); // short trip keeps the form's labels
   });
 
   it('splits Kfz km at the 500 km cap only with a Vorstandsbeschluss', () => {
@@ -143,7 +146,8 @@ const INPUT_CELLS = [
 
 function template(): Buffer {
   const zip = new AdmZip();
-  const cells = INPUT_CELLS.map((c) => `<c r="${c}" s="7"/>`).join('');
+  const labels = ['F35', 'G35'].map((c) => `<c r="${c}" s="33" t="s"><v>56</v></c>`).join('');
+  const cells = INPUT_CELLS.map((c) => `<c r="${c}" s="7"/>`).join('') + labels;
   zip.addFile(
     'xl/worksheets/sheet1.xml',
     Buffer.from(`<worksheet><sheetData><row r="1">${cells}</row></sheetData></worksheet>`)
@@ -176,6 +180,9 @@ describe('buildReisekostenXlsx', () => {
     );
     expect(sheet).toContain('<c r="L18" s="7"><v>119.8</v></c>');
     expect(sheet).toContain('<c r="B11" s="7"/>');
+    expect(sheet).toContain(
+      '<c r="F35" s="33" t="inlineStr"><is><t xml:space="preserve">3.–4. Tag</t></is></c>'
+    );
     expect(read(out, 'xl/workbook.xml')).toContain('<calcPr fullCalcOnLoad="1" iterateCount');
   });
 
