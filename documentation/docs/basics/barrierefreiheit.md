@@ -50,7 +50,7 @@ Für die Werkzeuge mit Zeichenfläche gilt zusätzlich:
 
 - **Zeichenflächen** (Sharepics, Whiteboards) bekommt ein Screenreader nur als Kurzfassung, nicht ihr Aussehen. Den Inhalt erreichst du über die Element-Listen oben.
 - **Freihand-Zeichnen** geht nur mit Maus, Finger oder Stift. Notizen, Formen, Text und Verbinder legst du ohne Zeichnen an.
-- **Videos ohne Untertitel:** Nur Videos aus dem Untertitel-Werkzeug (Simple Reel) haben eine Untertitelspur. Für andere eigene Videos erzeugt **„Untertitel erzeugen“** in der Mediathek eine.
+- Bei [Videos aus Auto-Untertitel](../guides/bilder-videos/video-untertiteln.mdx) kannst du in der Vorschau und auf der geteilten Seite eine Untertitelspur einschalten, wenn ein Transkript vorliegt. Die exportierte Videodatei zeigt die Untertitel fest im Bild. Für ein eigenes Video in der Mediathek wählst du im Kartenmenü **Untertiteln**.
 - **Der Gruenerator Video Editor** kommt von einem externen Anbieter und ist nicht geprüft. Barrierefrei bedienbar ist **Simple Reel** (`/studio/video`).
 - **Widgets fremder Konnektoren** im Chat können wir nicht prüfen.
 - **Mobil-App:** Bei der größten Systemschrift brechen einzelne lange Wörter noch mitten im Wort um. Wie VoiceOver und TalkBack auf echten Geräten vorlesen, ist noch nicht geprüft.
@@ -63,7 +63,7 @@ Für die Werkzeuge mit Zeichenfläche gilt zusätzlich:
 - **PowerPoint und Word** tragen Folientitel und Bildbeschreibungen. Linien- und Balkendiagramme in PowerPoint aus dem Sharepic-Editor unterscheiden ihre Reihen nur über die Farbe.
 - **Eingeschränkt:** PDFs aus dem PDF-Editor sind nur getaggt, wenn du lediglich ein Formular ausgefüllt hast. Ältere Whiteboards kommen als Bild ohne Text ins PDF.
 
-Den **Alternativtext zum Posten** eines Sharepics trägst du unter „Herunterladen und Teilen“ ein, bei mehreren Seiten für jede Seite einzeln. Im Chat schlägt „Alt-Text vorschlagen“ einen vor.
+Den **Alternativtext zum Posten** eines Sharepics kannst du im Editor über **Teilen → Beschreibung** pro Seite eintragen. Unter **Tools → Alt-Texte** kannst du Beschreibungen vorschlagen lassen und kopieren. In der Seitenleiste im Chat gibt es dafür **Alt-Text vorschlagen**.
 
 ## Eine Barriere melden
 

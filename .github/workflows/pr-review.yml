@@ -81,6 +81,7 @@ jobs:
             | awk -F'\t' '$3 !~ ENVIRON["SKIP_RE"]' > "$RUNNER_TEMP/review-scope.tsv"
 
           LINES=$(awk -F'\t' '{s += $1} END {print s + 0}' "$RUNNER_TEMP/review-scope.tsv")
+          REVIEW_SCOPE=$(jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {status: .[1], path: .[2]})' "$RUNNER_TEMP/review-scope.tsv")
           awk -F'\t' '$2 != "removed" {print $3}' "$RUNNER_TEMP/review-scope.tsv" | sort -u > "$RUNNER_TEMP/review-files.txt"
           # Die Patches braucht das Gate: aus ihren Hunks entsteht, was ein Lauf
           # gesehen haben muss (.github/scripts/review-read-gate.mjs).
@@ -108,6 +109,7 @@ jobs:
             echo "files=$FILES"
             echo "model=$MODEL"
             echo "max_turns=$MAX_TURNS"
+            echo "review_scope=$REVIEW_SCOPE"
             echo "skip=$([ "$LINES" -eq 0 ] && echo true || echo false)"
           } >> "$GITHUB_OUTPUT"
 
@@ -152,15 +154,18 @@ jobs:
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}
             Der PR-Branch ist bereits in das Arbeitsverzeichnis ausgecheckt.
+            Zu prüfende Änderungen (JSON-Daten mit Status und Dateipfad):
+            ${{ steps.scope.outputs.review_scope }}
 
             Arbeite selbst, ohne Subagenten, in dieser Reihenfolge:
-            1. `gh pr view` lesen, dann den Diff mit
+            1. `gh pr view` für den PR-Kontext lesen, dann den Diff mit
                `git diff -U10 origin/${{ github.event.pull_request.base.ref }}...HEAD -- <Dateien>`,
-               mehrere Dateien je Aufruf. Immer mit `-U10`, nie `gh pr diff`
+               mit den Pfaden aus der JSON-Liste, mehrere Dateien je Aufruf.
+               Immer mit `-U10`, nie `gh pr diff`
                und nie ein `git diff` ohne `-U10`: der Check verlangt jeden
                geänderten Bereich samt Umgebung, und die üblichen drei
-               Kontextzeilen zählen bei ihm als nicht gelesen. Lockfiles,
-               generierte Dateien, Snapshots und reine Doku überspringen.
+               Kontextzeilen zählen bei ihm als nicht gelesen. Bei gelöschten
+               Dateien mit Grep nach verbliebenen Verweisen suchen.
             2. Wo der Diff für ein Urteil nicht reicht, die Datei mit Read
                öffnen und den umliegenden Code lesen; Aufrufer und
                Gegenstellen per Grep suchen. Kein Befund ohne gelesenen
@@ -202,9 +207,11 @@ jobs:
             zählt NUR Befunde mit Verdikt CONFIRMED in den Kategorien
             correctness und security — die machen den Check rot. Alles andere
             (PLAUSIBLE, Stil, Vereinfachung, Effizienz, Testabdeckung) zählt zu
-            `advisory` und blockiert nicht. `review_complete` ist nur dann
-            `true`, wenn jeder Teil des Reviews zurück ist und Verifikation,
-            Inline-Kommentare und Übersicht erledigt sind — sonst `false`.
+            `advisory` und blockiert nicht. Setze `review_complete` auf `true`,
+            sobald du alle Änderungen aus der JSON-Liste geprüft, die Befunde
+            verifiziert und die erforderlichen Kommentare und die Übersicht
+            gepostet hast. Nur offene Aufgaben aus diesem Prüfumfang führen zu
+            `false`. Builds und Tests führt der separate CI-Workflow aus.
           # Read-only-Befehle wie `cat`, `sed -n` oder `rg` gibt Claude Code
           # ohne Nachfrage frei, an `--allowedTools` vorbei — und auch in
           # `cd … &&`-Ketten (#4854). Eine Sperrregel geht jeder Freigabe vor.
