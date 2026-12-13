@@ -9,7 +9,7 @@ import {
 } from '@gruenerator/contracts';
 import { useAuthStore } from '@gruenerator/shared/stores';
 import { useRef, useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView } from 'react-native';
 
 import { useUserGroups } from '../../hooks/useGroups';
 import {
@@ -206,7 +206,8 @@ export function SiteShareSection({ site }: { site: SiteListItem }) {
         ) : null}
 
         {sheet?.kind === 'add' ? (
-          <View>
+          // The sheet caps its height but does not scroll; a long project list must.
+          <ScrollView style={{ flexShrink: 1 }}>
             <DetailSection title="Mit Projekt teilen">
               <ListGroup>
                 {options.map((g, i, all) => (
@@ -228,7 +229,7 @@ export function SiteShareSection({ site }: { site: SiteListItem }) {
               </ListGroup>
               <Hint>Mitglieder des Projekts können die Website danach bearbeiten.</Hint>
             </DetailSection>
-          </View>
+          </ScrollView>
         ) : null}
       </BottomSheet>
     </>
