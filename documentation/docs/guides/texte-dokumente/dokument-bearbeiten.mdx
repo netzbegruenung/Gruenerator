@@ -3,7 +3,7 @@ sidebar_label: 'Dokument bearbeiten'
 laender: [de, at]
 sidebar_position: 2
 tags: [dokumente, zusammenarbeit, ki]
-description: 'Ein Dokument anlegen, direkt oder mit dem KI-Chat bearbeiten, Änderungen gemeinsam prüfen und Zugriffsrechte vergeben.'
+description: 'Ein Dokument in Office anlegen, bearbeiten, gemeinsam prüfen und mit den passenden Zugriffsrechten teilen.'
 sidebar_custom_props:
   einstieg: true
 ---
@@ -12,7 +12,7 @@ import UiLabel from '@site/src/components/UiLabel';
 
 # Wie bearbeite ich ein Dokument?
 
-Im Dokumenteditor gibt es drei verschiedene Wege: Du kannst Text direkt bearbeiten, den Chat um eine KI-Änderung bitten oder Änderungen für andere nachvollziehbar vorschlagen. Dieser Guide zeigt, wann du welchen Weg nutzt und wie du das Dokument mit anderen teilst.
+Lege in Office ein Dokument an, bearbeite den Text und teile ihn mit deinem Team. Im Änderungsmodus könnt ihr manuelle Änderungen einzeln prüfen.
 
 ## Dokument anlegen
 
@@ -35,33 +35,9 @@ Im Browser kannst du PDF-, Word-, ODT- und PowerPoint-Dateien als bearbeitbaren 
 
 ## Das Dokument mit dem Chat bearbeiten
 
-Öffne dafür die Browser-Version. Im nativen Dokumenteditor fehlt die Chat-Seitenleiste derzeit.
+<span id="ki-vorschlag-prüfen" />
 
-Der Chat rechts kennt den aktuellen Inhalt des geöffneten Dokuments. Er kann Fragen zum Text beantworten, Hintergründe recherchieren und auf Wunsch direkt Änderungen vorschlagen.
-
-1. Klicke oben rechts auf das **Chat-Symbol**.
-2. Prüfe den Schalter mit dem Stift neben dem Eingabefeld:
-   - **An:** Der Chat darf Änderungen im Dokument vorschlagen. Diese Einstellung ist bei einem neuen Dokument vorausgewählt.
-   - **Aus:** Der Chat kann den Inhalt lesen und Fragen beantworten, darf ihn aber nicht bearbeiten.
-3. Wenn nur eine bestimmte Stelle geändert werden soll, markiere sie zuerst im Dokument. Über dem Eingabefeld erscheint dann **„Auswahl: …“**. Ohne Auswahl bezieht sich der Chat auf das gesamte Dokument.
-4. Schreibe möglichst genau, was passieren soll, zum Beispiel: „Formuliere den ausgewählten Absatz kürzer und klarer.“
-
-![Geöffnetes Dokument mit Chat, markierter Textauswahl und eingeschalteter KI-Bearbeitung „An“](/img/guides/dokument-chat-auswahl.webp)
-
-:::tip
-Mit **„An“** wird nicht jede Nachricht automatisch zu einer Änderung. Für eine Bearbeitung solltest du ausdrücklich schreiben, was im Dokument geändert werden soll.
-:::
-
-### KI-Vorschlag prüfen
-
-Während **„KI schreibt …“** angezeigt wird, wartest du, bis der Vorschlag fertig ist. Danach siehst du Einfügungen und Löschungen direkt im Text:
-
-- **Übernehmen** schreibt den Vorschlag dauerhaft in das gemeinsame Dokument.
-- **Verwerfen** entfernt den Vorschlag und lässt den bisherigen Text unverändert.
-
-![KI-Vorschlag im Dokument mit markierter Löschung und Einfügung sowie den Schaltflächen „Verwerfen“ und „Übernehmen“](/img/guides/dokument-ki-vorschlag.webp)
-
-Prüfe den geänderten Text immer vollständig, bevor du ihn übernimmst. Wenn du während der Prüfung den Tab schließt oder die Seite neu lädst, kann der noch nicht übernommene KI-Vorschlag verloren gehen.
+Im Browser kannst du dem Chat Fragen zum geöffneten Dokument stellen und Änderungen vorschlagen lassen. Die Anleitung zeigt, wie du [eine Textstelle auswählst und KI-Vorschläge prüfst](../chat/chat-antworten-exportieren.mdx#das-dokument-mit-dem-chat-bearbeiten).
 
 ## Änderungen für andere vorschlagen
 
@@ -92,21 +68,11 @@ KI-Bearbeitung und Änderungsmodus können nicht gleichzeitig verwendet werden. 
 
 Du kannst Rechte später im selben Dialog zurücknehmen. Über die **Versionshistorie** kannst du eine frühere Fassung ansehen und bei Bedarf wiederherstellen.
 
-## Welcher Weg passt wann?
-
-- **Direkt bearbeiten:** für eigene, sofort gültige Korrekturen und neue Inhalte.
-- **Chat mit „An“:** wenn die KI einen Abschnitt umformulieren, kürzen oder ergänzen soll. Du entscheidest anschließend über den gesamten KI-Vorschlag.
-- **Änderungen nachverfolgen:** wenn andere Personen deine einzelnen manuellen Änderungen prüfen sollen.
-- **Chat mit „Aus“:** wenn du nur eine Frage zum Dokument stellen oder recherchieren möchtest.
-
 ## Wenn etwas nicht klappt
 
 - **Du kannst nicht tippen?** Prüfe, ob oben **„Lesezugriff“** angezeigt wird. Dann fehlen dir Bearbeitungsrechte.
-- **Der Chat ändert nichts?** Prüfe, ob der Stift-Schalter auf **„An“** steht, und formuliere ausdrücklich eine Bearbeitungsanweisung.
-- **Die KI bearbeitet die falsche Stelle?** Markiere zuerst den gewünschten Text und prüfe, ob **„Auswahl: …“** über dem Chatfeld erscheint.
-- **KI-Bearbeitung ist nicht verfügbar?** Beende zuerst **„Änderungen nachverfolgen“**. Beide Funktionen verwenden dieselben Änderungsmarkierungen.
-- **Der Export ist blockiert?** Nimm alle offenen Änderungen an oder lehne sie ab. Dokumente mit offenen Änderungsvorschlägen können nicht exportiert werden.
 
 ## Weiterlesen
 
+- [Ein bearbeitetes Dokument exportieren](../chat/chat-antworten-exportieren.mdx#ein-bearbeitetes-dokument-exportieren)
 - [Inhalte wiederherstellen](../einrichten/inhalte-wiederherstellen.md)
