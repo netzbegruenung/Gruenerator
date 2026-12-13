@@ -74,8 +74,8 @@ export const PRODUCT_GLOSSARY = [
     terms: /\bexplainables?\b/i,
     routes: /\bexplainables?\b/i,
     definition:
-      'Eine Erklärseite in einfacher Sprache mit zwei bis drei gemalten Erklärbildern. Entsteht im Chat (@explainable-erstellen) oder aus einer Antwort über „Als Explainable öffnen" im Dokument-Menü und lässt sich per Link auch mit Menschen ohne Konto teilen.',
-    docsPath: '/docs/guides/chat/antwort-als-erklaerseite-weitergeben',
+      'Eine Erklärseite in einfacher Sprache mit zwei bis drei gemalten Erklärbildern. Entsteht im Chat (@explainable-erstellen) oder aus einer Notebook-Antwort über „Als Explainable öffnen" im Dokument-Menü und lässt sich per Link auch mit Menschen ohne Konto teilen.',
+    docsPath: '/docs/guides/chat/chat-antworten-exportieren#antwort-als-erklärseite-weitergeben',
   },
   {
     id: 'podcast',
