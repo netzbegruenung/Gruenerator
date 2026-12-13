@@ -63,4 +63,4 @@ Organisiere deine Dateien in thematischen Ordnern und nutze aussagekräftige Nam
 ## Weiterlesen
 
 - [Einen Wolke-Ordner mit einem Notebook verbinden](../notebooks/eigenes-notebook-erstellen.md#weitere-quellen-einbinden)
-- [Dateien im Chat hinzufügen](/docs/guides/chat/dateien-im-chat-auswerten)
+- [Dateien im Chat anhängen](/docs/guides/chat/texte-im-chat-schreiben#dateien-anhaengen)

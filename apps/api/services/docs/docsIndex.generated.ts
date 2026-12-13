@@ -10,7 +10,7 @@
  */
 
 export interface DocPage {
-  /** Site-relative URL path, e.g. `/docs/guides/chat/dateien-im-chat-auswerten`. */
+  /** Site-relative URL path, e.g. `/docs/guides/chat/texte-im-chat-schreiben`. */
   url: string;
   title: string;
   category: string;
@@ -111,12 +111,6 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "title": "Wie gebe ich eine Antwort als Erklärseite weiter?",
     "category": "Guides",
     "lead": "Bereite eine Antwort so auf, dass andere sie leichter lesen können: als Erklärseite in einfacher Sprache mit bis zu drei Erklärbildern."
-  },
-  {
-    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
-    "title": "Wie werte ich Dateien im Chat aus?",
-    "category": "Guides",
-    "lead": "Du kannst dem Grünerator Dateien mitgeben, statt ihren Inhalt abzutippen: ein Gesetzesentwurf, eine Studie, ein Screenshot, eine Tabelle. Er liest sie und bezieht sie in die Antwort ein."
   },
   {
     "url": "/docs/guides/chat/erinnerungen-erstellen",
@@ -1206,54 +1200,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Aus deinem Notebook einen Podcast erstellen Einen eigenen Text vertonen Inhalte wiederherstellen"
   },
   {
-    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
-    "pageTitle": "Wie werte ich Dateien im Chat aus?",
-    "heading": "Wie werte ich Dateien im Chat aus?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Du kannst dem Grünerator Dateien mitgeben, statt ihren Inhalt abzutippen: ein Gesetzesentwurf, eine Studie, ein Screenshot, eine Tabelle. Er liest sie und bezieht sie in die Antwort ein."
-  },
-  {
-    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
-    "pageTitle": "Wie werte ich Dateien im Chat aus?",
-    "heading": "Grenzen",
-    "anchor": "#grenzen",
-    "category": "Guides",
-    "text": "Pro Nachricht kannst du bis zu Dateien anhängen, jede bis und alle zusammen bis . Wählst du mehrere Dateien auf einmal aus und der Grünerator kann eine davon nicht lesen, bekommst du für diese eine Datei einen Hinweis mit der Liste der erlaubten Typen. Die übrigen Dateien der Auswahl hängen ganz normal an — du musst nichts erneut anhängen."
-  },
-  {
-    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
-    "pageTitle": "Wie werte ich Dateien im Chat aus?",
-    "heading": "So geht’s",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "Öffne den Chat und klicke links im Eingabefeld auf +. Wähle Vom Gerät hochladen oder Vorhandene Datei für Material aus der Wolke, deinen Dokumenten oder einem Notebook. Gespeicherte Dokumente und Texte findest du auch über @docs. Schreib, was der Grünerator aus der Datei entnehmen soll. Zum Beispiel „Fasse die drei Empfehlungen zusammen und nenne jeweils die Fundstelle.“ Vergleiche Zitate und Zahlen mit der Datei."
-  },
-  {
-    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
-    "pageTitle": "Wie werte ich Dateien im Chat aus?",
-    "heading": "Was damit gut funktioniert",
-    "anchor": "#was-damit-gut-funktioniert",
-    "category": "Guides",
-    "text": "Anträge und politische Dokumente — einen bestehenden Antrag hochladen und um eine Fassung für den eigenen Kreisverband bitten. Einen Gesetzesentwurf hochladen und nach den Punkten fragen, die für die Kommune relevant sind. Pressearbeit — eine Studie hochladen und eine Pressemitteilung daraus entwickeln lassen, mit den Zahlen aus dem Papier statt aus dem Gedächtnis. Tabellen und Zahlen — eine Excel- oder CSV-Datei hochladen und daraus eine Auswertung, eine Grafik oder eine fertige Grünerator-Tabelle machen lassen. Eine angehängte Tabelle bleibt im Chat, damit Folgefragen darauf weiterrechnen können — auch wenn du eine Freigabe zum Auswerten offen lässt oder ablehnst. Sie geht erst mit dem Chat. Dass eine Zahl aus deiner Datei stammt, heißt nicht, dass sie richtig übernommen wurde. Prüf sie, bevor der Text nach außen geht — mehr dazu unter Risiken und Gefahren von LLMs."
-  },
-  {
-    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
-    "pageTitle": "Wie werte ich Dateien im Chat aus?",
-    "heading": "Was du hochladen kannst",
-    "anchor": "#was-du-hochladen-kannst",
-    "category": "Guides",
-    "text": "Deutlich mehr als nur PDFs und Bilder: Quellcode-Dateien werden an ihrer Endung erkannt, nicht am Dateityp — Browser melden .ts sonst als Video und würden die Datei ablehnen."
-  },
-  {
-    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
-    "pageTitle": "Wie werte ich Dateien im Chat aus?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Im Projekt chatten Grüne Wolke einbinden"
-  },
-  {
     "url": "/docs/guides/chat/erinnerungen-erstellen",
     "pageTitle": "Wie erstelle ich Erinnerungen?",
     "heading": "Wie erstelle ich Erinnerungen?",
@@ -1323,7 +1269,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Texte im Chat schreiben",
     "anchor": "",
     "category": "Guides",
-    "text": "Öffne den Chat und beschreibe im Eingabefeld, was du schreiben willst. Gib die wichtigsten Fakten mit. Anschließend kannst du den Entwurf im selben Chat überarbeiten. Wenn du einen bestimmten Stil oder Aufbau brauchst, wähle per @ ein Rezept, etwa @presse für eine Pressemitteilung. Du kannst im selben Auftrag eine Quelle angeben, zum Beispiel @presse @at Klimaticket. Die Rezept-Bibliothek erreichst du auch über + im Eingabefeld. Eigene, geteilte und öffentliche Rezepte findest du in der @-Liste."
+    "text": "Öffne den Chat und beschreibe im Eingabefeld, was du schreiben willst. Gib die wichtigsten Fakten mit. Anschließend kannst du den Entwurf im selben Chat überarbeiten. Das passende Rezept für die Textsorte wählt der Grünerator meist selbst, du siehst es über der Antwort. Wenn du einen bestimmten Stil oder Aufbau brauchst, wähle per @ selbst ein Rezept, etwa @presse für eine Pressemitteilung. Du kannst im selben Auftrag eine Quelle angeben, zum Beispiel @presse @at Klimaticket. Die Rezept-Bibliothek erreichst du auch über + im Eingabefeld. Eigene, geteilte und öffentliche Rezepte findest du in der @-Liste."
   },
   {
     "url": "/docs/guides/chat/texte-im-chat-schreiben",
@@ -1336,10 +1282,18 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/chat/texte-im-chat-schreiben",
     "pageTitle": "Texte im Chat schreiben",
+    "heading": "Dateien anhängen",
+    "anchor": "#dateien-anhängen",
+    "category": "Guides",
+    "text": "Material musst du nicht abtippen. Klicke im Eingabefeld auf + und wähle Vom Gerät hochladen oder Vorhandene Datei für Material aus der Wolke, deinen Dokumenten oder einem Notebook. Gespeicherte Dokumente erreichst du auch über @docs. Schreib dann, was der Grünerator daraus machen soll, etwa „Mach aus dieser Studie eine Pressemitteilung mit den wichtigsten Zahlen.“ Pro Nachricht kannst du bis zu Dateien anhängen, jede bis und alle zusammen bis . Möglich sind unter anderem: Eine angehängte Tabelle bleibt im Chat, damit Folgefragen darauf weiterrechnen können. Vergleiche Zahlen und Zitate mit der Datei, bevor der Text nach außen geht."
+  },
+  {
+    "url": "/docs/guides/chat/texte-im-chat-schreiben",
+    "pageTitle": "Texte im Chat schreiben",
     "heading": "Im Video",
     "anchor": "#im-video",
     "category": "Guides",
-    "text": "In gut einer Minute siehst du, wie du einen Instagram-Beitrag schreibst und verfeinerst, einen Antrag entwirfst und ein Rezept wählst. Das Video enthält Untertitel, die Stimme ist mit Grünerator Voice KI-generiert."
+    "text": "In anderthalb Minuten siehst du, wie du einen Instagram-Beitrag schreibst und verfeinerst, eine Datei anhängst, einen Antrag entwirfst und ein Rezept wählst. Das Video enthält Untertitel, die Stimme ist mit Grünerator Voice KI-generiert."
   },
   {
     "url": "/docs/guides/chat/texte-im-chat-schreiben",
@@ -1347,7 +1301,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Rezepte auswählen",
     "anchor": "#rezepte-auswählen",
     "category": "Guides",
-    "text": "Rezepte geben dem Chat eine feste Vorlage für eine Textsorte. Tippe im Chat @ und wähle ein Rezept aus der Liste."
+    "text": "Rezepte geben dem Chat eine feste Vorlage für eine Textsorte. Meist wählt der Grünerator das passende Rezept selbst, über der Antwort steht dann etwa „Rezept: Instagram-Post Ortsverband“. Willst du ein bestimmtes, tippe im Chat @ und wähle es aus der Liste."
   },
   {
     "url": "/docs/guides/chat/texte-im-chat-schreiben",
@@ -1867,7 +1821,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Projekt erstellen und andere einladen Dateien im Chat auswerten Erinnerungen im Projekt verwalten Landesverband fürs Projekt einstellen"
+    "text": "Projekt erstellen und andere einladen Dateien im Chat anhängen Erinnerungen im Projekt verwalten Landesverband fürs Projekt einstellen"
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -2267,7 +2221,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Dateien im Chat auswerten Zugriffsrechte für ein Office-Dokument vergeben"
+    "text": "Dateien im Chat anhängen Zugriffsrechte für ein Office-Dokument vergeben"
   },
   {
     "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
@@ -2419,7 +2373,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Einen Wolke-Ordner mit einem Notebook verbinden Dateien im Chat hinzufügen"
+    "text": "Einen Wolke-Ordner mit einem Notebook verbinden Dateien im Chat anhängen"
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -4051,7 +4005,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was direkt aus dem Code kommt",
     "anchor": "#was-direkt-aus-dem-code-kommt",
     "category": "Sonstiges",
-    "text": "Für die Teile, die reine Aufzählung sind, gibt es keine abgetippte Kopie in der Doku. Ein Skript liest die Konfigurationsdateien des Grünerators und schreibt daraus eine Datenliste, die die Doku-Seite beim Bauen einbindet: Was | Woraus | Wo du es siehst | ------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | Einstellungen | Der Aufbau des Einstellungen-Dialogs und alle Schalter darin | Einstellungen | Office-Funktionen | Die Verträge zwischen App und KI — und was der Editor davon wirklich ausführt | Tabellen bearbeiten, Präsentationen erstellen | Dateilimits, Sammlungen, Konnektoren | Die Upload-Prüfung und die Konnektor-Registry | Dateien hinzufügen, Konnektoren | Namen von Werkzeugen und Menüpunkten im Fließtext | Dieselben Konfigurationen | überall dort, wo ein Name genannt wird | Zwei Eigenschaften dieses Verfahrens sind entscheidend: Es wird nichts geraten."
+    "text": "Für die Teile, die reine Aufzählung sind, gibt es keine abgetippte Kopie in der Doku. Ein Skript liest die Konfigurationsdateien des Grünerators und schreibt daraus eine Datenliste, die die Doku-Seite beim Bauen einbindet: Was | Woraus | Wo du es siehst | ------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | Einstellungen | Der Aufbau des Einstellungen-Dialogs und alle Schalter darin | Einstellungen | Office-Funktionen | Die Verträge zwischen App und KI — und was der Editor davon wirklich ausführt | Tabellen bearbeiten, Präsentationen erstellen | Dateilimits, Sammlungen, Konnektoren | Die Upload-Prüfung und die Konnektor-Registry | Dateien anhängen, Konnektoren | Namen von Werkzeugen und Menüpunkten im Fließtext | Dieselben Konfigurationen | überall dort, wo ein Name genannt wird | Zwei Eigenschaften dieses Verfahrens sind entscheidend: Es wird nichts geraten."
   },
   {
     "url": "/docs/sonstiges/wie-diese-doku-entsteht",
