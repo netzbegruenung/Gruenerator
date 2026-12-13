@@ -4,8 +4,12 @@
  * höchstens `SIGNAL_WINDOW_DAYS` Tage alt ist; spätere werden ignoriert.
  */
 import { type FriendSignalKind } from '@gruenerator/contracts';
+import { isFriendAgentId } from '@gruenerator/shared/agents';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
+import { createLogger } from '../../utils/logger.js';
+
+const log = createLogger('FriendSignals');
 
 export const SIGNAL_WINDOW_DAYS = 7;
 
@@ -41,4 +45,27 @@ export async function recordSignal(
     [userId, value, kind]
   )) as unknown[];
   return rows.length > 0;
+}
+
+/**
+ * Serversignale eines Chat-Turns im Friend-Thread: jede gespeicherte Antwort
+ * ist `replied`, ein Turn mit `edit_sharepic` zusätzlich `edited_sharepic`.
+ * Wirft nie — ein Signalfehler darf den Chat nicht berühren.
+ */
+export async function recordFriendTurnSignals(args: {
+  threadId: string;
+  userId: string;
+  agentId: string | null;
+  toolNames: string[];
+}): Promise<void> {
+  if (!isFriendAgentId(args.agentId)) return;
+  try {
+    const ref = { threadId: args.threadId };
+    await recordSignal(args.userId, ref, 'replied');
+    if (args.toolNames.includes('edit_sharepic')) {
+      await recordSignal(args.userId, ref, 'edited_sharepic');
+    }
+  } catch (err) {
+    log.warn(`[FriendSignals] Turn-Signale nicht geschrieben: ${(err as Error).message}`);
+  }
 }

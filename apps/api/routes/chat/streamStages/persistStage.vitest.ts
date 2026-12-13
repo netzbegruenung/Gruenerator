@@ -26,6 +26,11 @@ vi.mock('../services/postResponseService.js', () => ({
   persistAssistantResponse: (p: { createdDocument?: unknown }) => persistAssistantResponse(p),
 }));
 
+const recordFriendTurnSignals = vi.fn(async (_a: unknown) => {});
+vi.mock('../../../services/friends/friendSignals.js', () => ({
+  recordFriendTurnSignals: (a: unknown) => recordFriendTurnSignals(a),
+}));
+
 vi.mock('../services/confirmActionService.js', () => ({ emitConfirmAction: vi.fn() }));
 vi.mock('../services/createTurn.js', () => ({ buildCreateTurnContext: () => '' }));
 vi.mock('../services/threadPersistenceService.js', () => ({
@@ -199,5 +204,33 @@ describe('persist stage — „Von selbst merken"', () => {
     });
     await vi.waitFor(() => expect(deps.review.apply).toHaveBeenCalled());
     expect(events(sse)).not.toContain('error');
+  });
+});
+
+describe('persist stage — Friend-Signale', () => {
+  beforeEach(() => recordFriendTurnSignals.mockClear());
+
+  it('records friend signals only after a saved, not discarded answer', async () => {
+    const steps = [{ toolCallId: 'c1', toolName: 'edit_sharepic', args: {}, result: {} }];
+    await run('universal', { agentId: 'gruenerator-friend-social', agenticSteps: steps });
+    expect(recordFriendTurnSignals).not.toHaveBeenCalled(); // kein messageId
+
+    persistAssistantResponse.mockResolvedValueOnce({
+      ok: true,
+      discarded: true,
+      messageId: 'm1',
+    } as never);
+    await run('universal', { agentId: 'gruenerator-friend-social', agenticSteps: steps });
+    expect(recordFriendTurnSignals).not.toHaveBeenCalled();
+
+    persistAssistantResponse.mockResolvedValueOnce({ ok: true, messageId: 'm1' } as never);
+    await run('universal', { agentId: 'gruenerator-friend-social', agenticSteps: steps });
+    expect(recordFriendTurnSignals).toHaveBeenCalledTimes(1);
+    expect(recordFriendTurnSignals).toHaveBeenCalledWith({
+      threadId: 't1',
+      userId: 'u1',
+      agentId: 'gruenerator-friend-social',
+      toolNames: ['edit_sharepic'],
+    });
   });
 });

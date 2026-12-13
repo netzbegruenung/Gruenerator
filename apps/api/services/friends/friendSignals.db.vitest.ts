@@ -28,7 +28,7 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', async (imp
   getPostgresInstance: () => adapter,
 }));
 
-const { recordSignal } = await import('./friendSignals.js');
+const { recordSignal, recordFriendTurnSignals } = await import('./friendSignals.js');
 
 const USER = randomUUID();
 const OTHER = randomUUID();
@@ -129,5 +129,27 @@ describe.skipIf(!url)('friend_signals gegen Postgres', () => {
       USER,
     ]);
     expect(await recordSignal(USER, { threadId }, 'posted_detected')).toBe(false);
+  });
+
+  it('records replied and edited_sharepic for a friend thread turn', async () => {
+    await insertRun(0);
+    await recordFriendTurnSignals({
+      threadId,
+      userId: USER,
+      agentId: 'gruenerator-friend-social',
+      toolNames: ['edit_sharepic'],
+    });
+    const kinds = (await signalRows()).map((r) => r.kind).sort();
+    expect(kinds).toEqual(['edited_sharepic', 'replied']);
+  });
+
+  it('does nothing for a thread without a friend run', async () => {
+    await recordFriendTurnSignals({
+      threadId,
+      userId: USER,
+      agentId: 'gruenerator-friend-social',
+      toolNames: ['edit_sharepic'],
+    });
+    expect(await signalRows()).toHaveLength(0);
   });
 });
