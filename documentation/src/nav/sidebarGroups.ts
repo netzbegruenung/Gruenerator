@@ -16,7 +16,8 @@ import type { Options } from '@docusaurus/plugin-content-docs';
 type SidebarItemsGeneratorOption = NonNullable<Options['sidebarItemsGenerator']>;
 
 export const SIDEBAR_GROUPS: Record<string, readonly string[]> = {
-  basics: ['Erste Schritte', 'Hintergrund', 'KI verstehen'],
+  basics: ['Erste Schritte', 'Hintergrund'],
+  sonstiges: ['KI verstehen'],
 };
 
 type Items = Awaited<ReturnType<SidebarItemsGeneratorOption>>;

@@ -49,6 +49,7 @@ import { AppUpdateRow } from './AppUpdateRow';
 import { DeleteAccountDetail } from './DeleteAccountDetail';
 import { FriendSettingsDetail } from './FriendSettingsDetail';
 import { HiddenMembersDetail } from './HiddenMembersDetail';
+import { SettingsNote } from './SettingsNote';
 
 /**
  * The settings surface, whole.
@@ -191,9 +192,7 @@ export function SettingsSheet() {
   const hasRoles = roles !== null && roles.length > 0;
   const ebenen = locale === 'de-AT' ? AT_EBENEN : DE_EBENEN;
 
-  const note = (text: string) => (
-    <Text style={[styles.note, { color: theme.textSecondary }]}>{text}</Text>
-  );
+  const note = (text: string) => <SettingsNote>{text}</SettingsNote>;
 
   const detailBody = (): ReactNode => {
     if (detail && FRIEND_DETAILS.has(detail)) {
@@ -670,11 +669,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.medium,
     paddingBottom: spacing.large,
     gap: spacing.large,
-  },
-  note: {
-    fontFamily: BODY_FONT,
-    fontSize: 13,
-    lineHeight: 18,
   },
   swatches: {
     flexDirection: 'row',

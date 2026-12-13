@@ -3,7 +3,7 @@ sidebar_custom_props:
   group: KI verstehen
 sidebar_label: Sprachmodelle
 laender: [de, at]
-sidebar_position: 7
+sidebar_position: 4
 description: 'Neuronale Netze, Training und Tokens — verständlich erklärt, ohne Mathematik und ohne Vorwissen.'
 ---
 

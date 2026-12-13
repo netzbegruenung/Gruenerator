@@ -87,7 +87,7 @@ Sites gilt für beide Länder. Das Impressum richtet sich nach dem Land deines K
 
 - **Veröffentlichen:** Beim ersten Mal geht die Website damit online; später übernimmst du mit **Änderungen veröffentlichen** neue Änderungen.
 - **Veröffentlichung zurückziehen:** Die Website ist nicht mehr öffentlich erreichbar, dein Entwurf bleibt erhalten.
-- **Löschen:** Die Website ist sofort offline und liegt **30 Tage im [Papierkorb](../wissen-projekte/inhalte-wiederherstellen.md)**. Stellst du sie wieder her, kommt sie als unveröffentlichter Entwurf zurück.
+- **Löschen:** Die Website ist sofort offline und liegt **30 Tage im [Papierkorb](../einrichten/inhalte-wiederherstellen.md)**. Stellst du sie wieder her, kommt sie als unveröffentlichter Entwurf zurück.
 
 ## Melden
 

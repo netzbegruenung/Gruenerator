@@ -1,7 +1,7 @@
 ---
 sidebar_label: 'Inhalte wiederherstellen'
 laender: [de, at]
-sidebar_position: 7
+sidebar_position: 8
 tags: [dokumente, projekte, verwaltung]
 description: 'Gelöschte Inhalte im Papierkorb finden und innerhalb von 30 Tagen wiederherstellen.'
 ---
