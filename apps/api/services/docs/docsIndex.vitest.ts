@@ -89,8 +89,8 @@ describe('searchDocs', () => {
   it('prefers the page a query names verbatim over generic heading matches', () => {
     // "wie funktioniert" is a stock heading across the corpus; naming a page is
     // the strongest relevance signal a user can give.
-    const [top] = searchDocs('wie werte ich dateien im chat aus');
-    expect(top?.url).toContain('/docs/guides/chat/dateien-im-chat-auswerten');
+    const [top] = searchDocs('wie untertitele ich ein video automatisch');
+    expect(top?.url).toContain('/docs/guides/bilder-videos/video-untertiteln');
   });
 
   it('does not let one long page fill the whole result list', () => {

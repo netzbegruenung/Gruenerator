@@ -203,7 +203,7 @@ describe('unpublishedDocMatcher', () => {
     const isUnpublished = unpublishedDocMatcher(config);
     expect(isUnpublished('integrationen/chrome-erweiterung.md')).toBe(true);
     expect(isUnpublished('intern/korpus/analyse.md')).toBe(true);
-    expect(isUnpublished('guides/chat/dateien-im-chat-auswerten.mdx')).toBe(false);
+    expect(isUnpublished('guides/chat/texte-im-chat-schreiben.mdx')).toBe(false);
     expect(isUnpublished('internals.md')).toBe(false);
   });
 
