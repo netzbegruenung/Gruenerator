@@ -499,7 +499,7 @@ function emit(index) {
  */
 
 export interface DocPage {
-  /** Site-relative URL path, e.g. \`/docs/guides/chat/dateien-im-chat-auswerten\`. */
+  /** Site-relative URL path, e.g. \`/docs/guides/chat/texte-im-chat-schreiben\`. */
   url: string;
   title: string;
   category: string;

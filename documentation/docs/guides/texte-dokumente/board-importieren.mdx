@@ -1,0 +1,44 @@
+---
+sidebar_label: 'Board importieren'
+laender: [de, at]
+sidebar_position: 9
+tags: [zusammenarbeit, projekte, boards]
+sidebar_custom_props: { einstieg: true }
+description: 'Boards aus Trello, Nextcloud Deck oder WeKan und Aufgabenlisten aus CSV oder Excel in den Grünerator importieren.'
+---
+
+import UiLabel from '@site/src/components/UiLabel';
+
+# Wie importiere ich ein Board von Trello, Nextcloud Deck & Co. in den Grünerator?
+
+In wenigen Minuten machst du aus einem Board-Export oder einer Aufgabenliste ein neues Kanban-Board im Grünerator. Dort kannst du die Karten weiterbearbeiten und das Board mit deinem Projekt teilen.
+
+## So geht’s
+
+1. Exportiere das Board aus dem bisherigen Werkzeug. Du brauchst eine Datei mit maximal 50 MB.
+
+   - **Trello:** Öffne das Board-Menü, wähle **Drucken, exportieren und teilen** und dann den JSON-Export. [Trello-Hilfe zum Export](https://support.atlassian.com/trello/docs/exporting-data-from-trello/)
+   - **Nextcloud Deck:** Öffne das Drei-Punkte-Menü neben dem Board-Namen, wähle den Export des Boards und speichere es als JSON.
+   - **WeKan:** Öffne rechts die Board-Einstellungen und wähle den WeKan-JSON-Export. [WeKan-Dokumentation zum Export](https://github.com/wekan/wekan/blob/main/docs/Backup/Backup.md#export-and-import-selected-content)
+   - **Asana, Jira, Microsoft Planner und andere Werkzeuge:** Exportiere die Aufgabenliste als CSV oder Excel. Die erste Zeile sollte Spaltenüberschriften wie `Titel` und `Status` enthalten.
+
+2. Klicke auf der Grünerator-Startseite auf das **+** neben der Liste der zuletzt bearbeiteten Inhalte.
+3. Wähle **<UiLabel id="workplace-create.import" />**.
+4. Wähle die Exportdatei von deinem Gerät aus oder ziehe sie in den Dialog.
+5. Folge der Auswahl im Dialog. Eine JSON-Datei mit einem einzelnen Board öffnet das neue Board direkt. Enthält die Datei mehrere Boards, wähle eines aus. Bei CSV oder Excel prüfst du zuerst die Spaltenzuordnung. Ordne zum Beispiel `Aufgabenname` dem Kartentitel und `Status` der Board-Spalte zu. Leg das Board an, sobald die Vorschau die erwartete Anzahl an Karten und Spalten zeigt.
+
+## Was kommt mit?
+
+Beim JSON-Import werden Listen zu Spalten. Je nach Export kommen Kartenbeschreibungen, Labels, Fälligkeiten und Checklisten mit. Übernommene Namen von Zuständigen lassen sich auf den Karten durch Grünerator-Profile ersetzen.
+
+Ergänze benötigte Kommentare und Anhänge von Hand. Gib das neue Board im Grünerator für die Personen oder das Projekt frei, die damit weiterarbeiten sollen.
+
+## Wenn etwas nicht klappt
+
+- **Die Exportdatei wird abgelehnt.** Falls der Export ein ZIP-Archiv ist, entpacke es und wähle die JSON-Datei des Boards aus. Bei anderen Werkzeugen kannst du eine Aufgabenliste als CSV oder Excel verwenden.
+- **In Nextcloud Deck fehlt der JSON-Export im Menü.** Bitte die Nextcloud-Administration um einen Deck-Export. Die Datei kann mehrere Boards enthalten, aus denen du beim Import das gewünschte auswählst. [Deck-Dokumentation zum Export](https://github.com/nextcloud/deck/blob/main/docs/export-import.md#export)
+- **Aus der Aufgabenliste wird eine Tabelle.** Benenne die Spalten für Kartentitel und Listen zum Beispiel `Titel` und `Status` und importiere die Datei erneut.
+
+## Weiterlesen
+
+- [Aufgaben mit einem Board planen](./board-fuer-aufgaben-nutzen.mdx)

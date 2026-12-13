@@ -6,6 +6,7 @@
 import {
   friendIdSchema,
   friendsContract,
+  socialImportPlatformSchema,
   type FriendId,
   type FriendSettingsResponse,
 } from '@gruenerator/contracts';
@@ -27,6 +28,11 @@ import {
 } from '../../services/friends/friendSharepicLog.js';
 import { recordSignal, recordVariantSignal } from '../../services/friends/friendSignals.js';
 import { ensureFriendThread, listFriendSummaries } from '../../services/friends/friendThread.js';
+import {
+  deleteSocialImport,
+  importSocialPosts,
+  readSocialImportStatus,
+} from '../../services/friends/ownSocialPosts.js';
 import { runFriendProactive } from '../../services/friends/proactiveRun.js';
 import { loadReactionRates } from '../../services/friends/reactionRates.js';
 import { loadUserRoles } from '../../services/roles/userRoles.js';
@@ -249,6 +255,19 @@ export const friendsContractRouter = s.router(friendsContract, {
     }
   },
 
+  socialImportStatus: async (args) => {
+    try {
+      const userId = getAuthedUser(args.req).id;
+      const imports = await Promise.all(
+        socialImportPlatformSchema.options.map((p) => readSocialImportStatus(userId, p))
+      );
+      return { status: 200 as const, body: { imports } };
+    } catch (error) {
+      log.error('[friends.socialImportStatus] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
   sharepics: async (args) => {
     try {
       const user = getAuthedUser(args.req);
@@ -270,6 +289,20 @@ export const friendsContractRouter = s.router(friendsContract, {
     }
   },
 
+  socialImport: async (args) => {
+    try {
+      const status = await importSocialPosts(
+        getAuthedUser(args.req).id,
+        args.params.platform,
+        args.body
+      );
+      return { status: 200 as const, body: status };
+    } catch (error) {
+      log.error('[friends.socialImport] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
   sharepicTrends: async (args) => {
     try {
       const user = getAuthedUser(args.req);
@@ -286,6 +319,16 @@ export const friendsContractRouter = s.router(friendsContract, {
       return { status: 200 as const, body: { rows } };
     } catch (error) {
       log.error('[friends.sharepicTrends] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  deleteSocialImport: async (args) => {
+    try {
+      const status = await deleteSocialImport(getAuthedUser(args.req).id, args.params.platform);
+      return { status: 200 as const, body: status };
+    } catch (error) {
+      log.error('[friends.deleteSocialImport] Error:', error);
       return { status: 500 as const, body: INTERNAL };
     }
   },

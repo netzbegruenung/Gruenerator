@@ -143,13 +143,21 @@ const config: Config = {
           // 12/2026: chat guides moved into the Chat area, "Wissen & Projekte"
           // split into Notebooks and Projekte, and "Antwort weitergeben" split
           // into the Erklärseite (Chat) and the Podcast (Notebooks).
+          // 12/2026: "Dateien im Chat auswerten" became a section of the chat writing guide.
+          {
+            from: '/docs/guides/chat/dateien-im-chat-auswerten',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
+          },
           {
             from: '/docs/guides/texte-dokumente/texte-im-chat-schreiben',
             to: '/docs/guides/chat/texte-im-chat-schreiben',
           },
           {
-            from: '/docs/guides/texte-dokumente/antwort-weitergeben',
-            to: '/docs/guides/chat/antwort-als-erklaerseite-weitergeben',
+            from: [
+              '/docs/guides/texte-dokumente/antwort-weitergeben',
+              '/docs/guides/chat/antwort-als-erklaerseite-weitergeben',
+            ],
+            to: '/docs/guides/chat/chat-antworten-exportieren#antwort-als-erklärseite-weitergeben',
           },
           {
             from: '/docs/guides/einrichten/erinnerungen-erstellen',
@@ -367,7 +375,7 @@ const config: Config = {
           },
           {
             from: '/docs/gruenerieren/dateien-hinzufuegen',
-            to: '/docs/guides/chat/dateien-im-chat-auswerten',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
           },
           {
             from: '/docs/gruenerieren/ki-modelle',
@@ -400,7 +408,7 @@ const config: Config = {
           },
           {
             from: '/docs/office/ki-im-editor',
-            to: '/docs/guides/texte-dokumente/dokument-bearbeiten#das-dokument-mit-dem-chat-bearbeiten',
+            to: '/docs/guides/chat/chat-antworten-exportieren#das-dokument-mit-dem-chat-bearbeiten',
           },
           { from: '/docs/grueneratoren/agentura', to: '/docs/guides/marktplatz/marktplatz-nutzen' },
           {
@@ -425,7 +433,7 @@ const config: Config = {
           },
           {
             from: '/docs/features/chat/dateien-hinzufuegen',
-            to: '/docs/guides/chat/dateien-im-chat-auswerten',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
           },
           {
             from: '/docs/features/chat/ki-modelle',
@@ -441,7 +449,7 @@ const config: Config = {
           },
           {
             from: '/docs/features/texte-dokumente/ki-im-editor',
-            to: '/docs/guides/texte-dokumente/dokument-bearbeiten#das-dokument-mit-dem-chat-bearbeiten',
+            to: '/docs/guides/chat/chat-antworten-exportieren#das-dokument-mit-dem-chat-bearbeiten',
           },
           {
             from: '/docs/features/texte-dokumente/tabellen',
@@ -457,7 +465,7 @@ const config: Config = {
           },
           {
             from: '/docs/features/texte-dokumente/explainables',
-            to: '/docs/guides/chat/antwort-als-erklaerseite-weitergeben',
+            to: '/docs/guides/chat/chat-antworten-exportieren#antwort-als-erklärseite-weitergeben',
           },
           {
             from: '/docs/features/texte-dokumente/podcasts',
@@ -526,7 +534,7 @@ const config: Config = {
           },
           {
             from: '/docs/chat/dateien-hinzufuegen',
-            to: '/docs/guides/chat/dateien-im-chat-auswerten',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
           },
           {
             from: '/docs/chat/im-projekt-chatten',
@@ -551,11 +559,11 @@ const config: Config = {
           },
           {
             from: '/docs/features/ki-im-editor',
-            to: '/docs/guides/texte-dokumente/dokument-bearbeiten#das-dokument-mit-dem-chat-bearbeiten',
+            to: '/docs/guides/chat/chat-antworten-exportieren#das-dokument-mit-dem-chat-bearbeiten',
           },
           {
             from: '/docs/features/explainables',
-            to: '/docs/guides/chat/antwort-als-erklaerseite-weitergeben',
+            to: '/docs/guides/chat/chat-antworten-exportieren#antwort-als-erklärseite-weitergeben',
           },
           {
             from: '/docs/features/podcasts',

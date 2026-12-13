@@ -398,6 +398,14 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     description: 'Wie der Friend dir schreibt',
   },
   {
+    id: 'friends.social.instagram_export',
+    tab: 'friends',
+    adminOnly: true,
+    title: 'Instagram-Export',
+    description:
+      'Deine eigenen Posts, Reels und Stories, damit der Friend sie auswerten kann. Gelesen werden nur Texte, Daten und Kennzahlen, keine Bilder und keine Nachrichten',
+  },
+  {
     id: 'erinnerungen.gedaechtnis',
     tab: 'erinnerungen',
     title: 'Gedächtnis',

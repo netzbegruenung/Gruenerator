@@ -39,6 +39,10 @@ const OUT_FILE = path.join(REPO_ROOT, 'documentation/src/generated/ui-labels.jso
 const SOURCES = [
   { group: 'catalog', file: 'apps/web/src/features/global-search/toolCatalog.ts' },
   { group: 'workplace', file: 'apps/web/src/config/workplaceToolsConfig.ts' },
+  {
+    group: 'workplace-create',
+    file: 'apps/web/src/features/workplace/components/NewContentMenu.tsx',
+  },
   { group: 'menu', file: 'apps/web/src/components/layout/Header/menuData.tsx' },
   { group: 'lv', file: 'packages/shared/src/agents/landesverbaende.ts' },
   { group: 'composer', file: 'apps/web/src/features/docs/composerLabels.ts' },
