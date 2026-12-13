@@ -25,9 +25,9 @@ import { friendFallbacks, useFriendSettings } from '@gruenerator/shared/hooks';
 import {
   Badge,
   Button,
-  Checkbox,
   cn,
   Input,
+  PillGroup,
   Select,
   SelectContent,
   SelectItem,
@@ -36,11 +36,12 @@ import {
   Switch,
   toast,
 } from '@gruenerator/ui';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import SegmentedControl from '../components/SegmentedControl';
-import SettingsRow from '../components/SettingsRow';
+import SettingsRow, { SettingsRowLayout } from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
+import { getSettingsEntry } from '../settingsCatalog';
 
 const TONES: { value: FriendTone; label: string }[] = [
   { value: 'locker', label: 'Locker' },
@@ -141,6 +142,28 @@ function TextSetting({
         if (e.key === 'Enter') e.currentTarget.blur();
       }}
     />
+  );
+}
+
+/** Wie `SettingsRow`, hängt aber den Hinweis „Leer: … aus dem Projekt“ an die Beschreibung. */
+function RowWithHint({
+  id,
+  hint,
+  children,
+}: {
+  id: string;
+  hint: string | null;
+  children: ReactNode;
+}) {
+  const { title, description } = getSettingsEntry(id);
+  return (
+    <SettingsRowLayout
+      id={id}
+      title={title}
+      description={[description, hint].filter(Boolean).join('. ')}
+    >
+      {children}
+    </SettingsRowLayout>
   );
 }
 
@@ -268,8 +291,15 @@ function FriendSettingsRows({
         </SettingsRow>
       )}
 
-      <SettingsRow id="friends.social.postet_fuer">
-        <div className="flex flex-col items-end gap-1.5">
+      <RowWithHint
+        id="friends.social.postet_fuer"
+        hint={
+          !settings.postsFor && fallbackPostsFor
+            ? `Leer: „${fallbackPostsFor}“ ${fallback.postsForFrom === 'project' ? 'aus dem Projekt' : 'aus deinen Rollen'}`
+            : null
+        }
+      >
+        <div className="flex w-64 max-w-full flex-col gap-2">
           <TextSetting
             key={settings.postsFor ?? ''}
             label="Wofür postest du?"
@@ -280,47 +310,37 @@ function FriendSettingsRows({
             onSave={(next) => set({ postsFor: next })}
           />
           {suggestions && suggestions.postsFor.length > 0 && (
-            <div className="flex max-w-64 flex-wrap justify-end gap-1">
-              {suggestions.postsFor.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  className="rounded-full border border-grey-200 px-2 py-0.5 text-xs text-grey-700 hover:bg-grey-100 dark:border-grey-700 dark:text-grey-300 dark:hover:bg-grey-800"
-                  aria-pressed={settings.postsFor === option}
-                  onClick={() => set({ postsFor: option })}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
-          )}
-          {!settings.postsFor && fallbackPostsFor && (
-            <p className="m-0 text-xs text-grey-500 dark:text-grey-400">
-              Leer: „{fallbackPostsFor}“{' '}
-              {fallback.postsForFrom === 'project' ? 'aus dem Projekt' : 'aus deinen Rollen'}
-            </p>
+            <PillGroup
+              config={{
+                key: 'postsFor',
+                multiple: false,
+                options: suggestions.postsFor.map((option) => ({ id: option, label: option })),
+              }}
+              value={settings.postsFor ?? ''}
+              onChange={(next) => set({ postsFor: String(next) })}
+            />
           )}
         </div>
-      </SettingsRow>
+      </RowWithHint>
 
-      <SettingsRow id="friends.social.account">
-        <div className="flex flex-col items-end gap-1.5">
-          <TextSetting
-            key={settings.account ?? ''}
-            label="Dein Account"
-            value={settings.account}
-            placeholder={fallback.account ?? '@gruene_hennef'}
-            maxLength={60}
-            disabled={saving}
-            onSave={(next) => set({ account: next })}
-          />
-          {!settings.account && fallback.account && (
-            <p className="m-0 text-xs text-grey-500 dark:text-grey-400">
-              Leer: „{fallback.account}“ aus dem Projekt
-            </p>
-          )}
-        </div>
-      </SettingsRow>
+      <RowWithHint
+        id="friends.social.account"
+        hint={
+          !settings.account && fallback.account
+            ? `Leer: „${fallback.account}“ aus dem Projekt`
+            : null
+        }
+      >
+        <TextSetting
+          key={settings.account ?? ''}
+          label="Dein Account"
+          value={settings.account}
+          placeholder={fallback.account ?? '@gruene_hennef'}
+          maxLength={60}
+          disabled={saving}
+          onSave={(next) => set({ account: next })}
+        />
+      </RowWithHint>
 
       <SettingsRow id="friends.social.landesverband">
         <FriendSelect
@@ -333,29 +353,19 @@ function FriendSettingsRows({
       </SettingsRow>
 
       <SettingsRow id="friends.social.plattformen">
-        <div className="flex gap-4">
-          {PLATFORMS.map((p) => {
-            const checked = settings.platforms.includes(p.value);
+        <PillGroup
+          config={{
+            key: 'platforms',
+            multiple: true,
+            options: PLATFORMS.map((p) => ({ id: p.value, label: p.label })),
+          }}
+          value={settings.platforms}
+          onChange={(next) => {
             // Mindestens eine Plattform: die letzte lässt sich nicht abwählen.
-            const last = checked && settings.platforms.length === 1;
-            return (
-              <label key={p.value} className="flex items-center gap-1.5 text-sm">
-                <Checkbox
-                  checked={checked}
-                  disabled={last}
-                  onCheckedChange={(next) =>
-                    set({
-                      platforms: next
-                        ? [...settings.platforms, p.value]
-                        : settings.platforms.filter((v) => v !== p.value),
-                    })
-                  }
-                />
-                {p.label}
-              </label>
-            );
-          })}
-        </div>
+            if (Array.isArray(next) && next.length > 0)
+              set({ platforms: next as FriendPlatform[] });
+          }}
+        />
       </SettingsRow>
 
       <SettingsRow id="friends.social.jahrestage">

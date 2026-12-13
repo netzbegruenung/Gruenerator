@@ -75,7 +75,7 @@ describe('GrueneratorFriendsSettings', () => {
     const { container } = renderWithProviders(<GrueneratorFriendsSettings />);
 
     expect(
-      await screen.findByText('Leer: „Ortsverband Alfter“ aus deinen Rollen')
+      await screen.findByText(/Leer: „Ortsverband Alfter“ aus deinen Rollen/)
     ).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Landesverband' })).toHaveTextContent(
       'Aus deinen Rollen: Bayern'
@@ -99,8 +99,8 @@ describe('GrueneratorFriendsSettings', () => {
     await user.click(await screen.findByRole('option', { name: 'Ratsfraktion Hennef' }));
 
     await waitFor(() => expect(sent).toEqual({ projectId: HENNEF }));
-    expect(await screen.findByText('Leer: „Grüne Hennef“ aus dem Projekt')).toBeInTheDocument();
-    expect(screen.getByText('Leer: „@gruene_hennef“ aus dem Projekt')).toBeInTheDocument();
+    expect(await screen.findByText(/Leer: „Grüne Hennef“ aus dem Projekt/)).toBeInTheDocument();
+    expect(screen.getByText(/Leer: „@gruene_hennef“ aus dem Projekt/)).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Landesverband' })).toHaveTextContent(
       'Aus dem Projekt: Nordrhein-Westfalen'
     );
@@ -211,5 +211,50 @@ describe('GrueneratorFriendsSettings', () => {
     await user.click(await screen.findByRole('option', { name: 'Ab 9 Uhr' }));
 
     await waitFor(() => expect(sent).toEqual({ runHour: 9 }));
+  });
+
+  it('the inherited-value hint is part of the row description', async () => {
+    server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
+    renderWithProviders(<GrueneratorFriendsSettings />);
+
+    const hint = await screen.findByText(/Leer: „Ortsverband Alfter“ aus deinen Rollen/);
+    const row = hint.closest('[data-settings-id]');
+    expect(row).toHaveAttribute('data-settings-id', 'friends.social.postet_fuer');
+    expect(hint).toHaveTextContent('Zum Beispiel');
+  });
+
+  it('suggestions are pills that fill the field', async () => {
+    let sent: unknown = null;
+    server.use(
+      http.get(SETTINGS, () => HttpResponse.json(body())),
+      http.put(SETTINGS, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(body({ postsFor: 'Ortsverband Alfter' }));
+      })
+    );
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+
+    await user.click(await screen.findByRole('radio', { name: 'Ortsverband Alfter' }));
+
+    await waitFor(() => expect(sent).toEqual({ postsFor: 'Ortsverband Alfter' }));
+  });
+
+  it('platforms are pills and the last active one cannot be turned off', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.get(SETTINGS, () => HttpResponse.json(body())),
+      http.put(SETTINGS, async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(body({ platforms: ['instagram', 'facebook'] }));
+      })
+    );
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+
+    const instagram = await screen.findByRole('checkbox', { name: 'Instagram' });
+    await user.click(instagram);
+    expect(sent).toEqual([]);
+
+    await user.click(screen.getByRole('checkbox', { name: 'Facebook' }));
+    await waitFor(() => expect(sent).toEqual([{ platforms: ['instagram', 'facebook'] }]));
   });
 });
