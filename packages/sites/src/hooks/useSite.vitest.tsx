@@ -82,6 +82,13 @@ describe('useSite', () => {
     expect(result.current).toBe('de-AT');
   });
 
+  it('an API without the locale field falls back to the person’s own locale', async () => {
+    const { wrapper } = setup();
+    const { result } = renderHook(() => useSiteByHandle('anna'), { wrapper });
+    await waitFor(() => expect(result.current.site?.subdomain).toBe('anna'));
+    expect(result.current.locale).toBe('de-AT');
+  });
+
   it('a missing site reads as null, not as an error', async () => {
     const { wrapper } = setup();
     sites.getSiteByHandle.mockResolvedValue({ status: 404, body: { error: 'x' } });

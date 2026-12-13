@@ -68,7 +68,8 @@ export type SiteByHandleData = {
   role: SiteRole;
   group: { id: string; name: string } | null;
   public_origin: string | null;
-  locale: SupportedLocale;
+  /** Left out by an API older than the field (a web build can ship before its API). */
+  locale?: SupportedLocale;
 };
 
 /** The account's sites for the overview, most recently edited first. */
@@ -93,6 +94,7 @@ export function useSiteList() {
 
 /** One own site by address (or id); `site` is null when there is none under that name. */
 export function useSiteByHandle(handle: string) {
+  const { user } = useAuth();
   const { data, isLoading, error, refetch } = useQuery<SiteByHandleData | null>({
     queryKey: siteHandleKey(handle),
     queryFn: async () => {
@@ -107,7 +109,7 @@ export function useSiteByHandle(handle: string) {
     role: data ? data.role : null,
     group: data ? data.group : null,
     publicOrigin: data ? data.public_origin : null,
-    locale: data ? data.locale : null,
+    locale: data ? (data.locale ?? user?.locale ?? 'de-DE') : null,
     isLoading,
     error,
     refetch,
