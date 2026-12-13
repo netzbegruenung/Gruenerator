@@ -103,6 +103,20 @@ describe('applySiteDraftOps', () => {
     expect(result).toEqual({ ok: false, code: 'changed', stale: ['b1'] });
   });
 
+  it('a write that went through stays ok when reading the outline afterwards fails', async () => {
+    queryMock.mockResolvedValueOnce([row]).mockRejectedValueOnce(new Error('pg down'));
+    internalMock.mockResolvedValueOnce({ added: [{ op: 0, id: 'b1' }] });
+    const result = await applySiteDraftOps('u1', SITE_ID, [
+      { op: 'remove_block', block: 'b0', rev: 'abcdef12' },
+    ]);
+    expect(result).toEqual({
+      ok: true,
+      added: [{ op: 0, id: 'b1' }],
+      outline: null,
+      undoable: false,
+    });
+  });
+
   it('passes the issues of an operation that does not apply', async () => {
     queryMock.mockResolvedValue([row]);
     const issues = [{ path: 'ops.0', message: 'Block „b1“ gibt es nicht' }];

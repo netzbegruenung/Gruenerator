@@ -29,6 +29,7 @@ import {
 
 import { type UserSiteRow } from '../../database/schema/sites.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { createLogger } from '../../utils/logger.js';
 import { hocuspocusInternal, HocuspocusInternalError } from '../collab/hocuspocusInternal.js';
 
 import { requireSiteRole } from './siteAccess.js';
@@ -38,6 +39,7 @@ import { toSite } from './siteMapper.js';
 import { checkSitePublish, listSitesFor } from './siteService.js';
 
 const db = getPostgresInstance();
+const log = createLogger('siteDraftOps');
 
 /** A site the person can see, found by id, address or (unique) title. */
 export function pickSite(
@@ -361,19 +363,13 @@ export async function applySiteDraftOps(
 
   const row = await loadRow(siteId);
   if (!row) return { ok: false, code: 'not_found' };
+  let answer: { added?: { op: number; id: string }[]; undoable?: boolean };
   try {
     await ensureSiteDraft(toSite(row));
-    const answer = (await hocuspocusInternal('POST', `/internal/site/${siteId}/ops`, {
+    answer = (await hocuspocusInternal('POST', `/internal/site/${siteId}/ops`, {
       ops: parsed.data,
       ...(options.undoKey ? { undoKey: options.undoKey } : {}),
-    })) as { added?: { op: number; id: string }[]; undoable?: boolean };
-    const after = await readSiteOutline(userId, siteId);
-    return {
-      ok: true,
-      added: answer.added ?? [],
-      outline: after.ok ? after.outline : null,
-      undoable: answer.undoable === true,
-    };
+    })) as typeof answer;
   } catch (error) {
     if (error instanceof HocuspocusInternalError) {
       const body = (error.body ?? {}) as { code?: unknown; stale?: unknown; issues?: unknown };
@@ -394,6 +390,18 @@ export async function applySiteDraftOps(
     }
     return { ok: false, code: 'unavailable' };
   }
+  // The write is done: a failed read afterwards must not report it as failed, or the caller
+  // retries and adds the same blocks twice.
+  const after = await readSiteOutline(userId, siteId).catch((error: unknown) => {
+    log.warn(`outline after ops on ${siteId} failed: ${String(error)}`);
+    return null;
+  });
+  return {
+    ok: true,
+    added: answer.added ?? [],
+    outline: after?.ok ? after.outline : null,
+    undoable: answer.undoable === true,
+  };
 }
 
 export type UndoStepResult =
