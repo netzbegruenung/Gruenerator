@@ -348,6 +348,8 @@ export interface ResolvedEndpoints {
   feedback: string;
   /** 👍/👎 on a message a Friend wrote on its own (no Langfuse trace). */
   friendFeedback: string;
+  /** Kopiert, im Editor geöffnet, heruntergeladen: Signale zu einem Friend-Vorschlag. */
+  friendSignal: string;
   /** MCP-Apps widget bridge base (read-resource / tools/call / resources/*). */
   mcpApps: string;
   /** Connected MCP servers; the grant card posts to `<base>/<id>/tool-grant`. */
@@ -524,6 +526,7 @@ const DEFAULT_ENDPOINTS: ResolvedEndpoints = {
   chatConfirm: '/api/chat-service/confirm',
   feedback: '/api/chat-service/feedback',
   friendFeedback: '/api/friends/feedback',
+  friendSignal: '/api/friends/signal',
   mcpApps: '/api/mcp-apps',
   mcpServers: '/api/mcp/servers',
   streams: '/api/chat-service/streams',

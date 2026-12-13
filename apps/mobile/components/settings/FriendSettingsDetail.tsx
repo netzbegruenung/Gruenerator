@@ -200,6 +200,7 @@ function FriendSettingsMain({
 
   return (
     <>
+      <SettingsNote>{description('friends.lernen')}</SettingsNote>
       <ListGroup>
         <ListRow
           icon="notifications-outline"

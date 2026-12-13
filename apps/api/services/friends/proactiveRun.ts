@@ -33,10 +33,14 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  topicCategorySchema,
   type FriendFeedback,
   type FriendId,
   type FriendRunResponse,
+  type FriendSuggestionKind,
   type FriendTone,
+  type SharepicVariant,
+  type TopicCategory,
 } from '@gruenerator/contracts';
 import { buildChatThreadSlug } from '@gruenerator/shared/utils';
 
@@ -58,8 +62,16 @@ import { getFriendPrefs, setFriendProactive } from './friendPrefs.js';
 import { friendThreadProjectId, getFriendProjectDefaults } from './friendProject.js';
 import { effectiveLandesverband, postsForFromRoles } from './friendRoles.js';
 import { draftFriendSharepic, SHAREPIC_FAILED_NOTE, sharepicToolCall } from './friendSharepic.js';
+import { logFriendSharepic } from './friendSharepicLog.js';
 import { FRIEND_PROACTIVE_INTENT, findFriendThread } from './friendThread.js';
 import { FRIENDS_LANE, FRIENDS_MODEL } from './model.js';
+import {
+  loadReactionRates,
+  REACTION_WINDOW_DAYS,
+  stageSql,
+  type ReactionRate,
+  type SuggestionStage,
+} from './reactionRates.js';
 import { anniversaryWindow, readSocialPosts, type SocialPost } from './socialPosts.js';
 
 import type { StructuredValidation } from '../ai/structuredParsing.js';
@@ -87,6 +99,7 @@ export const MAX_ATTEMPTS = 5;
 const SEEN_DAYS = 30;
 const FEEDBACK_DAYS = 90;
 const FEEDBACK_LIMIT = 8;
+const HISTORY_REASON_MAX = 160;
 
 /**
  * SQL-Bedingung: ein fehlgeschlagener Lauf von heute ist wieder dran. Wartezeit
@@ -122,6 +135,8 @@ export interface Decision {
   refs: string[];
   /** Auftrag für das Sharepic, das der Nachricht beiliegt; leer bei `post: false`. */
   sharepic: string;
+  /** Thema des Vorschlags aus `topicCategorySchema`; `null` bei Schweigen oder unbekanntem Wert. */
+  topic: TopicCategory | null;
 }
 
 export interface Inputs {
@@ -132,7 +147,18 @@ export interface Inputs {
   anniversary: SocialPost[];
   threadTail: Array<{ role: string; content: string }>;
   memoryLines: string;
-  feedback: Array<{ day: string; value: FriendFeedback; reason: string | null }>;
+  /** Eigene zugestellte Vorschläge, neueste zuerst: wie weit sie kamen und was die Person bewertete. */
+  history: Array<{
+    day: string;
+    kind: FriendSuggestionKind | null;
+    topic: string | null;
+    /** Der Anlass des Laufs; trägt Zeilen von vor der Merkmals-Migration (ohne `kind`). */
+    reason: string | null;
+    stage: SuggestionStage;
+    feedback: FriendFeedback | null;
+  }>;
+  /** Reaktionsquoten anderer, bundesweit (bzw. österreichweit) und im eigenen Landesverband. */
+  collective: { national: ReactionRate[]; landesverband: ReactionRate[] };
   /** Aus den Friend-Einstellungen: ein Sharepic liegt bei, Ton, wofür und als wer sie postet. */
   sharepic: boolean;
   tone: FriendTone;
@@ -178,10 +204,19 @@ interface Finish {
   seen?: string[];
   threadId?: string | null;
   messageId?: string | null;
+  /** Merkmale des Vorschlags; nur bei `posted` gesetzt, sonst bleiben die Spalten wie sie sind. */
+  kind?: FriendSuggestionKind | null;
+  topic?: TopicCategory | null;
+  landesverband?: string | null;
+  locale?: 'de-DE' | 'de-AT' | null;
+  sharepicVariantId?: string | null;
 }
 
 const FINISH_SQL = `UPDATE friend_runs SET outcome = $4, reason = $5, refs = $6, seen = $7,
-       thread_id = COALESCE($8, thread_id), message_id = COALESCE($9, message_id), updated_at = NOW()
+       thread_id = COALESCE($8, thread_id), message_id = COALESCE($9, message_id),
+       kind = COALESCE($10, kind), topic = COALESCE($11, topic),
+       landesverband = COALESCE($12, landesverband), locale = COALESCE($13, locale),
+       sharepic_variant_id = COALESCE($14, sharepic_variant_id), updated_at = NOW()
      WHERE user_id = $1 AND friend_id = $2 AND day = $3`;
 
 function finishParams(
@@ -202,6 +237,11 @@ function finishParams(
     JSON.stringify(extra.seen ?? []),
     extra.threadId ?? null,
     extra.messageId ?? null,
+    extra.kind ?? null,
+    extra.topic ?? null,
+    extra.landesverband ?? null,
+    extra.locale ?? null,
+    extra.sharepicVariantId ?? null,
   ];
 }
 
@@ -253,19 +293,31 @@ async function loadSeen(userId: string, friendId: FriendId, day: string): Promis
   return new Set(rows.map((r) => r.url));
 }
 
-/** 👍/👎 der Person auf frühere Nachrichten, mit dem damaligen Anlass. */
-async function loadFeedback(
+/**
+ * Eigene zugestellte Vorschläge mit höchster Stufe und 👍/👎: die neuesten
+ * `FEEDBACK_LIMIT` und zusätzlich die neuesten `FEEDBACK_LIMIT` bewerteten —
+ * sonst verdrängen tägliche Vorschläge ein 👎 nach acht Tagen aus dem Prompt.
+ */
+async function loadOwnHistory(
   userId: string,
   friendId: FriendId,
   day: string
-): Promise<Inputs['feedback']> {
+): Promise<Inputs['history']> {
   return (await getPostgresInstance().query(
-    `SELECT day::text AS day, feedback AS value, reason FROM friend_runs
-     WHERE user_id = $1 AND friend_id = $2 AND feedback IS NOT NULL
-       AND day >= $3::date - ${FEEDBACK_DAYS}
-     ORDER BY day DESC LIMIT ${FEEDBACK_LIMIT}`,
+    `SELECT r.day::text AS day, r.kind, r.topic, r.reason, r.feedback, ${stageSql('r')} AS stage
+     FROM (
+       SELECT user_id, friend_id, day, kind, topic, reason, feedback,
+              row_number() OVER (ORDER BY day DESC) AS newest,
+              row_number() OVER (PARTITION BY feedback IS NOT NULL ORDER BY day DESC) AS newest_of_kind
+       FROM friend_runs
+       WHERE user_id = $1 AND friend_id = $2 AND outcome = 'posted'
+         AND day >= $3::date - ${FEEDBACK_DAYS}
+     ) r
+     WHERE r.newest <= ${FEEDBACK_LIMIT}
+        OR (r.feedback IS NOT NULL AND r.newest_of_kind <= ${FEEDBACK_LIMIT})
+     ORDER BY r.day DESC`,
     [userId, friendId, day]
-  )) as Inputs['feedback'];
+  )) as Inputs['history'];
 }
 
 async function previousRunDay(
@@ -371,6 +423,32 @@ function anniversaryLine(tag: string, p: SocialPost, day: string): string {
   return postLine(tag, p, onTheDay ? '' : ' (gestern vor einem Jahr, nicht heute)');
 }
 
+const KIND_LABEL: Record<FriendSuggestionKind, string> = {
+  jahrestag: 'Jahrestag',
+  landesverband: 'Landesverband',
+  bund: 'Bund',
+};
+const STAGE_LABEL: Record<SuggestionStage, string> = {
+  0: 'keine Reaktion',
+  1: 'eingegangen',
+  2: 'genutzt',
+  3: 'gepostet',
+};
+const RATE_LINES_MAX = 8;
+
+/** Höchstens acht Zeilen, die beste Reaktionsquote zuerst; leer, wenn es keine gibt. */
+function rateLines(rates: ReactionRate[]): string {
+  return [...rates]
+    .sort((a, b) => b.reacted / b.suggestions - a.reacted / a.suggestions)
+    .slice(0, RATE_LINES_MAX)
+    .map((r) => {
+      const pct = (n: number) => Math.round((n / r.suggestions) * 100);
+      const what = [KIND_LABEL[r.kind], r.topic].filter(Boolean).join(' · ');
+      return `- ${what}: ${r.suggestions} Vorschläge, Reaktion ${pct(r.reacted)} %, abgelehnt ${pct(r.rejected)} %`;
+    })
+    .join('\n');
+}
+
 export function buildPrompt(inputs: Inputs, day: string): string {
   const parts: string[] = [`Heute ist ${day}.`];
   if (inputs.firstName) parts.push(`Die Person heißt ${inputs.firstName}.`);
@@ -401,13 +479,34 @@ export function buildPrompt(inputs: Inputs, day: string): string {
     );
   }
   if (inputs.memoryLines) parts.push(`## Gedächtnis der Person\n${inputs.memoryLines}`);
-  if (inputs.feedback.length > 0) {
-    const lines = inputs.feedback.map(
-      (f) =>
-        `- ${f.day} ${f.value === 'negative' ? '👎' : '👍'} Anlass: ${f.reason ?? '(unbekannt)'}`
-    );
+  if (inputs.history.length > 0) {
+    const lines = inputs.history.map((h) => {
+      const what = [KIND_LABEL[h.kind ?? 'bund'], h.topic].filter(Boolean).join(' · ');
+      const rating = h.feedback === 'negative' ? ', 👎' : h.feedback === 'positive' ? ', 👍' : '';
+      const occasion = h.reason ? ` (Anlass: ${h.reason.slice(0, HISTORY_REASON_MAX)})` : '';
+      return `- ${h.day} ${h.kind ? what : 'Vorschlag'}${occasion}: ${STAGE_LABEL[h.stage]}${rating}`;
+    });
     parts.push(
-      `## Rückmeldungen der Person zu deinen Nachrichten (👎 = so etwas nicht mehr, 👍 = gern wieder)\n${lines.join('\n')}`
+      `## Deine bisherigen Vorschläge (👎 = so etwas nicht mehr, 👍 = gern wieder)\n${lines.join('\n')}`
+    );
+  }
+  const where = inputs.locale === 'de-AT' ? 'österreichweit' : 'bundesweit';
+  const national = rateLines(inputs.collective.national);
+  const regional = rateLines(inputs.collective.landesverband);
+  if (national || regional) {
+    const sections: string[] = [];
+    if (national) {
+      sections.push(
+        `## Was bei anderen ankam (${where}, ${REACTION_WINDOW_DAYS} Tage)\n${national}`
+      );
+    }
+    if (regional) {
+      sections.push(
+        `## Was bei anderen im eigenen Landesverband ankam (${REACTION_WINDOW_DAYS} Tage)\n${regional}`
+      );
+    }
+    parts.push(
+      `${sections.join('\n\n')}\nNutze das als Hinweis, was ankommt — entscheide weiter nach dem Anlass.`
     );
   }
   parts.push(
@@ -418,7 +517,7 @@ export function buildPrompt(inputs: Inputs, day: string): string {
   return parts.join('\n\n');
 }
 
-const TOOL_SCHEMA = {
+export const TOOL_SCHEMA = {
   type: 'object',
   properties: {
     post: { type: 'boolean', description: 'true nur bei einem konkreten, neuen Anlass' },
@@ -434,8 +533,13 @@ const TOOL_SCHEMA = {
       description:
         'Auftrag für das Sharepic, das der Nachricht beiliegt: Anlass und Kernaussage in ein, zwei Sätzen, nur mit Fakten aus den Posts (leer bei post=false oder wenn keins beiliegt)',
     },
+    topic: {
+      type: 'string',
+      enum: [...topicCategorySchema.options, ''],
+      description: 'Das Thema des Vorschlags (leer bei post=false)',
+    },
   },
-  required: ['post', 'message', 'reason', 'refs', 'sharepic'],
+  required: ['post', 'message', 'reason', 'refs', 'sharepic', 'topic'],
 };
 
 export function validateDecision(
@@ -458,7 +562,10 @@ export function validateDecision(
     };
   }
   if (!o.post) {
-    return { ok: true, value: { post: false, message: '', reason, refs: [], sharepic: '' } };
+    return {
+      ok: true,
+      value: { post: false, message: '', reason, refs: [], sharepic: '', topic: null },
+    };
   }
   const message = typeof o.message === 'string' ? o.message.trim() : '';
   if (!message) return { ok: false, error: 'Bei post=true braucht es eine Nachricht.' };
@@ -478,6 +585,8 @@ export function validateDecision(
   if (wantsSharepic && !sharepic) {
     return { ok: false, error: 'Bei post=true braucht es einen Sharepic-Auftrag.' };
   }
+  // Ein unbekanntes Thema ist kein Grund, den Lauf scheitern zu lassen.
+  const topic = topicCategorySchema.safeParse(o.topic);
   return {
     ok: true,
     value: {
@@ -486,8 +595,27 @@ export function validateDecision(
       reason,
       refs: refs.slice(0, MAX_REFS),
       sharepic: sharepic.slice(0, SHAREPIC_BRIEF_MAX),
+      topic: topic.success ? topic.data : null,
     },
   };
+}
+
+/**
+ * Art des Vorschlags aus den Verweisen (Nummerierung wie in `buildPrompt`):
+ * ein Jahrestags-Post gewinnt, dann ein Post eines LV- oder Fraktionskontos,
+ * sonst Bund.
+ */
+export function suggestionKind(
+  refs: string[],
+  material: { recent: SocialPost[]; anniversary: SocialPost[] }
+): FriendSuggestionKind {
+  if (refs.some((r) => r.startsWith('J'))) return 'jahrestag';
+  const fromRegion = refs.some((r) => {
+    if (!r.startsWith('N')) return false;
+    const kind = material.recent[Number(r.slice(1)) - 1]?.accountKind;
+    return kind === 'landesverband' || kind === 'fraktion';
+  });
+  return fromRegion ? 'landesverband' : 'bund';
 }
 
 const PLATFORM_LABEL: Record<SocialPost['platform'], string> = {
@@ -587,9 +715,20 @@ export async function appendMessage(
   expectedLast: string | null,
   content: string,
   refs: string[],
-  ledger: { day: string; reason: string; seen: string[] },
+  ledger: {
+    day: string;
+    reason: string;
+    seen: string[];
+    kind: FriendSuggestionKind;
+    topic: TopicCategory | null;
+    landesverband: string | null;
+    locale: 'de-DE' | 'de-AT';
+    sharepicVariantId: string | null;
+  },
   /** Das beiliegende Sharepic als persistierter Werkzeugaufruf (`sharepicToolCall`). */
-  sharepicCall: ReturnType<typeof sharepicToolCall> | null = null
+  sharepicCall: ReturnType<typeof sharepicToolCall> | null = null,
+  /** Der Entwurf selbst: wird für Galerie und Trends mit seinen Merkmalen abgelegt. */
+  sharepicVariant: SharepicVariant | null = null
 ): Promise<string | null> {
   // Eigener Halter: ein laufender Turn der Person (anderer Halter) gewinnt, der
   // Lauf schreibt dann nicht dazwischen.
@@ -631,8 +770,16 @@ export async function appendMessage(
           seen: ledger.seen,
           threadId,
           messageId,
+          kind: ledger.kind,
+          topic: ledger.topic,
+          landesverband: ledger.landesverband,
+          locale: ledger.locale,
+          sharepicVariantId: ledger.sharepicVariantId,
         })
       );
+      if (sharepicVariant) {
+        await logFriendSharepic(client, { userId, friendId, day: ledger.day }, sharepicVariant);
+      }
       return messageId;
     });
   } finally {
@@ -726,10 +873,18 @@ export async function runFriendProactive(
       );
     }
 
-    const [tail, memoryLines, feedback] = await Promise.all([
+    const rateWindow = {
+      friendId,
+      locale: profile.locale,
+      since: shiftDay(day, -REACTION_WINDOW_DAYS),
+      until: day,
+    };
+    const [tail, memoryLines, history, nationalRates, lvRates] = await Promise.all([
       loadThreadTail(thread.threadId),
       loadMemoryLines(userId, project?.groupId ?? null),
-      loadFeedback(userId, friendId, day),
+      loadOwnHistory(userId, friendId, day),
+      loadReactionRates({ ...rateWindow, landesverband: null }),
+      lv ? loadReactionRates({ ...rateWindow, landesverband: lv.codes[0]! }) : Promise.resolve([]),
     ]);
     const inputs: Inputs = {
       locale: profile.locale,
@@ -738,7 +893,8 @@ export async function runFriendProactive(
       ...material,
       threadTail: tail.tail,
       memoryLines,
-      feedback,
+      history,
+      collective: { national: nationalRates, landesverband: lvRates },
       sharepic: prefs.sharepic,
       tone: prefs.tone,
       postsFor:
@@ -790,8 +946,18 @@ export async function runFriendProactive(
       tail.lastMessageId,
       content,
       refUrls,
-      { day, reason: decision.reason, seen: shown },
-      variant ? sharepicToolCall(variant, decision.sharepic) : null
+      {
+        day,
+        reason: decision.reason,
+        seen: shown,
+        kind: suggestionKind(decision.refs, inputs),
+        topic: decision.topic,
+        landesverband: lv?.codes[0] ?? null,
+        locale: profile.locale,
+        sharepicVariantId: variant?.id ?? null,
+      },
+      variant ? sharepicToolCall(variant, decision.sharepic) : null,
+      variant
     );
     if (!messageId) {
       // `seen` bleibt leer: die Posts hat die Person nie zu sehen bekommen.

@@ -43,3 +43,8 @@ export function getFriend(id: FriendId): FriendDefinition {
 export function friendForAgent(agentId: string | null | undefined): FriendDefinition | null {
   return agentId ? (BY_AGENT.get(agentId) ?? null) : null;
 }
+
+/** Gehört die Agent-Id einem Friend? Abgeleitet aus der Registry, keine zweite Liste. */
+export function isFriendAgentId(agentId: string | null | undefined): boolean {
+  return friendForAgent(agentId) !== null;
+}

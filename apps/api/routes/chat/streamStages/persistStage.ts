@@ -9,6 +9,7 @@
  * client before `sse.end()`.
  */
 
+import { recordFriendTurnSignals } from '../../../services/friends/friendSignals.js';
 import { createLogger } from '../../../utils/logger.js';
 import { emitConfirmAction } from '../services/confirmActionService.js';
 import { buildCreateTurnContext } from '../services/createTurn.js';
@@ -221,6 +222,20 @@ export async function runPersistStage({
   // reaches the client.
   if (memoryReviewRun && !persistOutcome.discarded && persistOutcome.messageId) {
     void applyMemoryReviewAfterPersist(memoryReviewRun);
+  }
+  // === Friend-Signale ===
+  // Eine gespeicherte Antwort im Friend-Thread zählt als Reaktion; nie
+  // abgewartet, nie sichtbar. Werkzeugnamen: die ausgeführten Loop-Schritte,
+  // dieselbe Quelle wie `tool_results.toolCalls`. Der Agent ist der, der
+  // geantwortet hat: ein Friend-Thread läuft immer als sein Friend, auch wenn
+  // der Client einen anderen Agent schickt (`friendAgentForThread`).
+  if (!persistOutcome.discarded && persistOutcome.messageId && actualThreadId) {
+    void recordFriendTurnSignals({
+      threadId: actualThreadId,
+      userId,
+      agentId: finalState.agentConfig?.identifier ?? null,
+      toolNames: (agenticSteps ?? []).map((step) => step.toolName),
+    });
   }
   return { status: 200 as const, body: undefined };
 }

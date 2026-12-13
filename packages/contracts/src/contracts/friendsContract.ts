@@ -12,9 +12,16 @@ import {
   friendErrorResponseSchema,
   friendFeedbackBodySchema,
   friendFeedbackResponseSchema,
+  friendInsightsQuerySchema,
+  friendInsightsResponseSchema,
   friendParamsSchema,
   friendProjectDefaultsBodySchema,
   friendRunBodySchema,
+  friendSharepicsQuerySchema,
+  friendSharepicsResponseSchema,
+  friendSharepicTrendsQuerySchema,
+  friendSharepicTrendsResponseSchema,
+  friendSignalBodySchema,
   friendRunResponseSchema,
   friendSettingsBodySchema,
   friendSettingsResponseSchema,
@@ -101,6 +108,38 @@ export const friendsContract = c.router(
       body: friendFeedbackBodySchema,
       responses: { 200: friendFeedbackResponseSchema, 404: friendErrorResponseSchema, ...errors },
       summary: 'Rate a proactive message',
+    },
+    /** Client signal (copied, opened in editor, downloaded); 204 even when nothing matches. */
+    signal: {
+      method: 'POST',
+      path: '/api/friends/signal',
+      body: friendSignalBodySchema,
+      responses: { 204: c.noBody(), 400: friendErrorResponseSchema, ...errors },
+      summary: 'Record a reaction signal on a proactive suggestion',
+    },
+    /** Instance admins: reaction rates by kind and topic (floors applied server-side). */
+    insights: {
+      method: 'GET',
+      path: '/api/friends/insights',
+      query: friendInsightsQuerySchema,
+      responses: { 200: friendInsightsResponseSchema, ...errors },
+      summary: 'Reaction rates of the social friend (admin)',
+    },
+    /** Instance admins: gallery of the sharepics the friend drafted, newest first. */
+    sharepics: {
+      method: 'GET',
+      path: '/api/friends/sharepics',
+      query: friendSharepicsQuerySchema,
+      responses: { 200: friendSharepicsResponseSchema, ...errors },
+      summary: 'Gallery of drafted friend sharepics (admin)',
+    },
+    /** Instance admins: weekly trends of drafted sharepics by one feature. */
+    sharepicTrends: {
+      method: 'GET',
+      path: '/api/friends/sharepics/trends',
+      query: friendSharepicTrendsQuerySchema,
+      responses: { 200: friendSharepicTrendsResponseSchema, ...errors },
+      summary: 'Trends of drafted friend sharepics (admin)',
     },
     /** What the person imported from their own social media exports. */
     socialImportStatus: {

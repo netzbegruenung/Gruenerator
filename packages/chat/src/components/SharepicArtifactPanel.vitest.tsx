@@ -1,4 +1,6 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render as rtlRender, screen, within } from '@testing-library/react';
+import { type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useChatConfigStore } from '../stores/chatConfigStore';
@@ -8,6 +10,10 @@ import { useSharepicLiveStore } from '../stores/sharepicLiveStore';
 import { useSocialPostLiveStore } from '../stores/socialPostLiveStore';
 
 import { SharepicArtifactPanel } from './SharepicArtifactPanel';
+
+// Das Panel liest den Friends-Cache (Signale nur im Friend-Thread).
+const render = (ui: ReactElement) =>
+  rtlRender(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 
 const sharepic = {
   download: vi.fn(),
@@ -222,6 +228,61 @@ describe('SharepicArtifactPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /Im Studio öffnen/ }));
     expect(sharepic.openInStudio).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  describe('Friend-Signale', () => {
+    const signalFetch = vi.fn((_url: string, _init?: RequestInit) =>
+      Promise.resolve(new Response(null, { status: 204 }))
+    );
+    const renderInFriendThread = () => {
+      const client = new QueryClient();
+      client.setQueryData(['friends'], [{ id: 'social', threadId: 't-friend' }]);
+      useAgentStore.setState({ currentThreadId: 't-friend' });
+      useSharepicLiveStore.getState().setActiveVariant(base);
+      rtlRender(
+        <QueryClientProvider client={client}>
+          <SharepicArtifactPanel />
+        </QueryClientProvider>
+      );
+    };
+    const signals = () =>
+      signalFetch.mock.calls.map(
+        (c) => JSON.parse((c[1] as unknown as RequestInit).body as string) as { kind: string }
+      );
+    beforeEach(() => {
+      signalFetch.mockClear();
+      useChatConfigStore.setState({ fetch: signalFetch });
+    });
+
+    it('reports a download only when something was exported', async () => {
+      renderInFriendThread();
+      sharepic.download.mockResolvedValueOnce(false);
+      fireEvent.click(screen.getByRole('button', { name: 'Herunterladen' }));
+      await act(async () => {});
+      expect(signalFetch).not.toHaveBeenCalled();
+
+      sharepic.download.mockResolvedValueOnce(true);
+      fireEvent.click(screen.getByRole('button', { name: 'Herunterladen' }));
+      await act(async () => {});
+      expect(signals()).toEqual([expect.objectContaining({ kind: 'downloaded' })]);
+    });
+
+    it('reports opening in the studio', () => {
+      renderInFriendThread();
+      fireEvent.click(screen.getByRole('button', { name: /Im Studio öffnen/ }));
+      expect(signals()).toEqual([expect.objectContaining({ kind: 'opened_editor' })]);
+    });
+
+    it('stays silent outside a friend thread', async () => {
+      useAgentStore.setState({ currentThreadId: 't-other' });
+      useSharepicLiveStore.getState().setActiveVariant(base);
+      render(<SharepicArtifactPanel />);
+      sharepic.download.mockResolvedValueOnce(true);
+      fireEvent.click(screen.getByRole('button', { name: 'Herunterladen' }));
+      fireEvent.click(screen.getByRole('button', { name: /Im Studio öffnen/ }));
+      await act(async () => {});
+      expect(signalFetch).not.toHaveBeenCalled();
+    });
   });
 
   it('offers quick text and background edits for a canvas-backed single sharepic', () => {
