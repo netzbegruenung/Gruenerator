@@ -34,7 +34,7 @@ import { type NativeEditorBarAction, useNativeEditorBar } from '../../../hooks/u
 import { ShareBoardDialog } from './ShareBoardDialog';
 
 import type { DeckExportFormat } from '../transfer/exportDeck';
-import type { BoardSettingsSection } from './board-overview/settings/BoardSettingsOverlay';
+import type { BoardSettingsSection } from './board-overview/settings/BoardSettingsDialog';
 
 interface BoardMenuItem extends NativeEditorBarAction {
   icon: ReactNode;

@@ -31,9 +31,9 @@ import { BoardActivitySheet } from './components/board-overview/BoardActivityShe
 import { BoardQuickBar } from './components/board-overview/BoardQuickBar';
 import { BoardSettingsSheet } from './components/board-overview/BoardSettingsSheet';
 import {
-  BoardSettingsOverlay,
+  BoardSettingsDialog,
   type BoardSettingsSection,
-} from './components/board-overview/settings/BoardSettingsOverlay';
+} from './components/board-overview/settings/BoardSettingsDialog';
 import { BoardCalendarView } from './components/BoardCalendarView';
 import { BoardGanttView } from './components/BoardGanttView';
 import { BoardInlineHeader } from './components/BoardInlineHeader';
@@ -619,7 +619,7 @@ function BoardViewContent({
             onOpenFullSettings={() => onFullSettingsChange({ open: true, section: 'general' })}
           />
 
-          <BoardSettingsOverlay
+          <BoardSettingsDialog
             open={fullSettings.open}
             onOpenChange={(open) => onFullSettingsChange({ ...fullSettings, open })}
             section={fullSettings.section}
