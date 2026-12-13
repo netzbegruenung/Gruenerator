@@ -246,6 +246,18 @@ export const friendFeedbackBodySchema = z.object({
 });
 export const friendFeedbackResponseSchema = z.object({ ok: z.literal(true) });
 
+/** Ein Client-Signal zu einem Vorschlag: an die Nachricht oder (Editor) an die Sharepic-Variante. */
+export const friendSignalBodySchema = z
+  .object({
+    kind: friendClientSignalKindSchema,
+    messageId: z.string().uuid().optional(),
+    variantId: z.string().min(1).optional(),
+  })
+  .refine((b) => !!b.messageId !== !!b.variantId, {
+    message: 'Genau eine von messageId und variantId.',
+  });
+export type FriendSignalBody = z.infer<typeof friendSignalBodySchema>;
+
 /** A project admin sets what the project defines for this friend. */
 export const friendProjectDefaultsBodySchema = friendProjectDefaultsSchema.extend({
   projectId: z.string().uuid(),

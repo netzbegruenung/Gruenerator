@@ -33,10 +33,13 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  topicCategorySchema,
   type FriendFeedback,
   type FriendId,
   type FriendRunResponse,
+  type FriendSuggestionKind,
   type FriendTone,
+  type TopicCategory,
 } from '@gruenerator/contracts';
 import { buildChatThreadSlug } from '@gruenerator/shared/utils';
 
@@ -122,6 +125,8 @@ export interface Decision {
   refs: string[];
   /** Auftrag für das Sharepic, das der Nachricht beiliegt; leer bei `post: false`. */
   sharepic: string;
+  /** Thema des Vorschlags aus `topicCategorySchema`; `null` bei Schweigen oder unbekanntem Wert. */
+  topic: TopicCategory | null;
 }
 
 export interface Inputs {
@@ -178,10 +183,19 @@ interface Finish {
   seen?: string[];
   threadId?: string | null;
   messageId?: string | null;
+  /** Merkmale des Vorschlags; nur bei `posted` gesetzt, sonst bleiben die Spalten wie sie sind. */
+  kind?: FriendSuggestionKind | null;
+  topic?: TopicCategory | null;
+  landesverband?: string | null;
+  locale?: 'de-DE' | 'de-AT' | null;
+  sharepicVariantId?: string | null;
 }
 
 const FINISH_SQL = `UPDATE friend_runs SET outcome = $4, reason = $5, refs = $6, seen = $7,
-       thread_id = COALESCE($8, thread_id), message_id = COALESCE($9, message_id), updated_at = NOW()
+       thread_id = COALESCE($8, thread_id), message_id = COALESCE($9, message_id),
+       kind = COALESCE($10, kind), topic = COALESCE($11, topic),
+       landesverband = COALESCE($12, landesverband), locale = COALESCE($13, locale),
+       sharepic_variant_id = COALESCE($14, sharepic_variant_id), updated_at = NOW()
      WHERE user_id = $1 AND friend_id = $2 AND day = $3`;
 
 function finishParams(
@@ -202,6 +216,11 @@ function finishParams(
     JSON.stringify(extra.seen ?? []),
     extra.threadId ?? null,
     extra.messageId ?? null,
+    extra.kind ?? null,
+    extra.topic ?? null,
+    extra.landesverband ?? null,
+    extra.locale ?? null,
+    extra.sharepicVariantId ?? null,
   ];
 }
 
@@ -418,7 +437,7 @@ export function buildPrompt(inputs: Inputs, day: string): string {
   return parts.join('\n\n');
 }
 
-const TOOL_SCHEMA = {
+export const TOOL_SCHEMA = {
   type: 'object',
   properties: {
     post: { type: 'boolean', description: 'true nur bei einem konkreten, neuen Anlass' },
@@ -434,8 +453,13 @@ const TOOL_SCHEMA = {
       description:
         'Auftrag für das Sharepic, das der Nachricht beiliegt: Anlass und Kernaussage in ein, zwei Sätzen, nur mit Fakten aus den Posts (leer bei post=false oder wenn keins beiliegt)',
     },
+    topic: {
+      type: 'string',
+      enum: [...topicCategorySchema.options, ''],
+      description: 'Das Thema des Vorschlags (leer bei post=false)',
+    },
   },
-  required: ['post', 'message', 'reason', 'refs', 'sharepic'],
+  required: ['post', 'message', 'reason', 'refs', 'sharepic', 'topic'],
 };
 
 export function validateDecision(
@@ -458,7 +482,10 @@ export function validateDecision(
     };
   }
   if (!o.post) {
-    return { ok: true, value: { post: false, message: '', reason, refs: [], sharepic: '' } };
+    return {
+      ok: true,
+      value: { post: false, message: '', reason, refs: [], sharepic: '', topic: null },
+    };
   }
   const message = typeof o.message === 'string' ? o.message.trim() : '';
   if (!message) return { ok: false, error: 'Bei post=true braucht es eine Nachricht.' };
@@ -478,6 +505,8 @@ export function validateDecision(
   if (wantsSharepic && !sharepic) {
     return { ok: false, error: 'Bei post=true braucht es einen Sharepic-Auftrag.' };
   }
+  // Ein unbekanntes Thema ist kein Grund, den Lauf scheitern zu lassen.
+  const topic = topicCategorySchema.safeParse(o.topic);
   return {
     ok: true,
     value: {
@@ -486,8 +515,27 @@ export function validateDecision(
       reason,
       refs: refs.slice(0, MAX_REFS),
       sharepic: sharepic.slice(0, SHAREPIC_BRIEF_MAX),
+      topic: topic.success ? topic.data : null,
     },
   };
+}
+
+/**
+ * Art des Vorschlags aus den Verweisen (Nummerierung wie in `buildPrompt`):
+ * ein Jahrestags-Post gewinnt, dann ein Post eines LV- oder Fraktionskontos,
+ * sonst Bund.
+ */
+export function suggestionKind(
+  refs: string[],
+  material: { recent: SocialPost[]; anniversary: SocialPost[] }
+): FriendSuggestionKind {
+  if (refs.some((r) => r.startsWith('J'))) return 'jahrestag';
+  const fromRegion = refs.some((r) => {
+    if (!r.startsWith('N')) return false;
+    const kind = material.recent[Number(r.slice(1)) - 1]?.accountKind;
+    return kind === 'landesverband' || kind === 'fraktion';
+  });
+  return fromRegion ? 'landesverband' : 'bund';
 }
 
 const PLATFORM_LABEL: Record<SocialPost['platform'], string> = {
@@ -587,7 +635,16 @@ export async function appendMessage(
   expectedLast: string | null,
   content: string,
   refs: string[],
-  ledger: { day: string; reason: string; seen: string[] },
+  ledger: {
+    day: string;
+    reason: string;
+    seen: string[];
+    kind: FriendSuggestionKind;
+    topic: TopicCategory | null;
+    landesverband: string | null;
+    locale: 'de-DE' | 'de-AT';
+    sharepicVariantId: string | null;
+  },
   /** Das beiliegende Sharepic als persistierter Werkzeugaufruf (`sharepicToolCall`). */
   sharepicCall: ReturnType<typeof sharepicToolCall> | null = null
 ): Promise<string | null> {
@@ -631,6 +688,11 @@ export async function appendMessage(
           seen: ledger.seen,
           threadId,
           messageId,
+          kind: ledger.kind,
+          topic: ledger.topic,
+          landesverband: ledger.landesverband,
+          locale: ledger.locale,
+          sharepicVariantId: ledger.sharepicVariantId,
         })
       );
       return messageId;
@@ -790,7 +852,16 @@ export async function runFriendProactive(
       tail.lastMessageId,
       content,
       refUrls,
-      { day, reason: decision.reason, seen: shown },
+      {
+        day,
+        reason: decision.reason,
+        seen: shown,
+        kind: suggestionKind(decision.refs, inputs),
+        topic: decision.topic,
+        landesverband: lv?.codes[0] ?? null,
+        locale: profile.locale,
+        sharepicVariantId: variant?.id ?? null,
+      },
       variant ? sharepicToolCall(variant, decision.sharepic) : null
     );
     if (!messageId) {

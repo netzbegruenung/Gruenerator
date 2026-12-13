@@ -20,6 +20,7 @@ import {
   setFriendProjectDefaults,
 } from '../../services/friends/friendProject.js';
 import { suggestionsFromRoles } from '../../services/friends/friendRoles.js';
+import { recordSignal } from '../../services/friends/friendSignals.js';
 import { ensureFriendThread, listFriendSummaries } from '../../services/friends/friendThread.js';
 import { runFriendProactive } from '../../services/friends/proactiveRun.js';
 import { loadUserRoles } from '../../services/roles/userRoles.js';
@@ -200,6 +201,20 @@ export const friendsContractRouter = s.router(friendsContract, {
       return { status: 200 as const, body: { ok: true as const } };
     } catch (error) {
       log.error('[friends.feedback] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  signal: async (args) => {
+    try {
+      const { kind, messageId, variantId } = args.body;
+      const ref = messageId ? { messageId } : variantId ? { variantId } : null;
+      // Auch ohne passenden Vorschlag 204: Clients melden für jede Nachricht und sollen
+      // bei Nicht-Friend-Nachrichten keine Fehler sehen.
+      if (ref) await recordSignal(getAuthedUser(args.req).id, ref, kind);
+      return { status: 204 as const, body: undefined };
+    } catch (error) {
+      log.error('[friends.signal] Error:', error);
       return { status: 500 as const, body: INTERNAL };
     }
   },

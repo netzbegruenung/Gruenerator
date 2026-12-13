@@ -15,6 +15,7 @@ import {
   friendParamsSchema,
   friendProjectDefaultsBodySchema,
   friendRunBodySchema,
+  friendSignalBodySchema,
   friendRunResponseSchema,
   friendSettingsBodySchema,
   friendSettingsResponseSchema,
@@ -97,6 +98,14 @@ export const friendsContract = c.router(
       body: friendFeedbackBodySchema,
       responses: { 200: friendFeedbackResponseSchema, 404: friendErrorResponseSchema, ...errors },
       summary: 'Rate a proactive message',
+    },
+    /** Client signal (copied, opened in editor, downloaded); 204 even when nothing matches. */
+    signal: {
+      method: 'POST',
+      path: '/api/friends/signal',
+      body: friendSignalBodySchema,
+      responses: { 204: c.noBody(), 400: friendErrorResponseSchema, ...errors },
+      summary: 'Record a reaction signal on a proactive suggestion',
     },
   },
   { pathPrefix: '' }

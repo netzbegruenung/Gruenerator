@@ -16,6 +16,7 @@ import {
   runRetryDue,
   selectMaterial,
   SharedOutage,
+  suggestionKind,
   validateDecision,
   type Decision,
   type DecisionGenerate,
@@ -126,7 +127,26 @@ describe('proactive decision', () => {
       validateDecision({ post: false, message: '', reason: 'Nichts Neues', refs: [] }, known, true)
     ).toEqual({
       ok: true,
-      value: { post: false, message: '', reason: 'Nichts Neues', refs: [], sharepic: '' },
+      value: {
+        post: false,
+        message: '',
+        reason: 'Nichts Neues',
+        refs: [],
+        sharepic: '',
+        topic: null,
+      },
+    });
+  });
+
+  it('keeps a known topic and drops an unknown one', () => {
+    const base = { post: true, message: 'Hi', reason: 'r', refs: ['N1'], sharepic: 's' };
+    expect(validateDecision({ ...base, topic: 'klima' }, known, true)).toMatchObject({
+      ok: true,
+      value: { topic: 'klima' },
+    });
+    expect(validateDecision({ ...base, topic: 'quatsch' }, known, true)).toMatchObject({
+      ok: true,
+      value: { topic: null },
     });
   });
 
@@ -181,6 +201,7 @@ describe('proactive decision', () => {
       reason: 'Jahrestag',
       refs: ['J1'],
       sharepic: 'Klimageld jetzt',
+      topic: null,
     };
     const text = composeMessage(decision, new Map([['J1', post()]]));
     expect(text).toContain(
@@ -196,6 +217,7 @@ describe('proactive decision', () => {
       reason: 'Welle',
       refs: ['N1', 'N2'],
       sharepic: 's',
+      topic: null,
     };
     const long = 'Wir bringen heute den Antrag auf Prüfung eines AfD-Verbots ein. '.repeat(3);
     const text = composeMessage(
@@ -219,6 +241,7 @@ describe('proactive decision', () => {
       reason: 'r',
       refs: ['J1'],
       sharepic: 's',
+      topic: null,
     };
     const parts = composeMessage(decision, new Map([['J1', post()]]), 'Kein Bild.').split('\n\n');
     expect(parts.slice(0, 2)).toEqual(['Hi', 'Kein Bild.']);
@@ -519,5 +542,35 @@ describe('readSocialPosts ordering', () => {
       'ECONNREFUSED'
     );
     expect(isMissingRangeIndex(new Error('connect ECONNREFUSED'))).toBe(false);
+  });
+});
+
+describe('suggestionKind', () => {
+  const none = { recent: [], anniversary: [] };
+
+  it('any J ref is jahrestag', () => {
+    expect(suggestionKind(['N1', 'J1'], { recent: [post()], anniversary: [post()] })).toBe(
+      'jahrestag'
+    );
+  });
+
+  it('an N ref to an LV or Fraktion account is landesverband', () => {
+    const lv = post({ accountKind: 'landesverband', landesverband: 'HE' });
+    expect(suggestionKind(['N1'], { recent: [lv], anniversary: [] })).toBe('landesverband');
+    const fraktion = post({ accountKind: 'fraktion' });
+    expect(suggestionKind(['N1'], { recent: [fraktion], anniversary: [] })).toBe('landesverband');
+  });
+
+  it('a federal account or no refs is bund', () => {
+    expect(suggestionKind(['N1'], { recent: [post()], anniversary: [] })).toBe('bund');
+    expect(suggestionKind([], none)).toBe('bund');
+  });
+});
+
+describe('buildPrompt topic', () => {
+  it('the tool schema asks for the topic with the enum values', async () => {
+    const { TOOL_SCHEMA } = await import('./proactiveRun.js');
+    expect(TOOL_SCHEMA.properties.topic.enum).toContain('klima');
+    expect(TOOL_SCHEMA.required).toContain('topic');
   });
 });
