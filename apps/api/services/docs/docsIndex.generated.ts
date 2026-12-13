@@ -116,7 +116,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/chat/erinnerungen-erstellen",
     "title": "Wie erstelle ich Erinnerungen?",
     "category": "Guides",
-    "lead": "Am Ende weiß der Grünerator wichtige, wiederkehrende Dinge über deine Arbeit auch in einem neuen Chat — zum Beispiel deine Funktion oder wie du Texte am liebsten formulierst. Du behältst dabei die Ko…"
+    "lead": "Speichere wiederkehrende Informationen wie deine Funktion oder eine gewünschte Schreibweise. Der Grünerator kann sie dann in späteren Gesprächen berücksichtigen. Entscheide zuerst, wo die Information…"
   },
   {
     "url": "/docs/guides/chat/texte-im-chat-schreiben",
@@ -230,7 +230,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
     "title": "Wie binde ich die Grüne Wolke ein?",
     "category": "Guides",
-    "lead": "Die Grüne Wolke ist unser sicherer Cloud-Speicher für alle grünen Organisationen. Über einen öffentlichen Freigabe-Link kann der Grünerator deine Wolke-Dateien lesen: Du kannst Ordner durchstöbern, D…"
+    "lead": "Verbinde einen Ordner aus der Grünen Wolke, damit du seine Dateien im Chat verwenden oder in ein Notebook importieren kannst. Der Grünerator liest die Dateien über einen Freigabe-Link."
   },
   {
     "url": "/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",
@@ -1297,7 +1297,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie erstelle ich Erinnerungen?",
     "anchor": "",
     "category": "Guides",
-    "text": "Am Ende weiß der Grünerator wichtige, wiederkehrende Dinge über deine Arbeit auch in einem neuen Chat — zum Beispiel deine Funktion oder wie du Texte am liebsten formulierst. Du behältst dabei die Kontrolle: Jede Erinnerung lässt sich ansehen, ändern, exportieren oder löschen."
+    "text": "Speichere wiederkehrende Informationen wie deine Funktion oder eine gewünschte Schreibweise. Der Grünerator kann sie dann in späteren Gesprächen berücksichtigen. Entscheide zuerst, wo die Information gelten soll. Für mehrere Chats. Lege eine persönliche Erinnerung an. Sie kann auch in Projektchats einfließen. Für ein bestimmtes Projekt. Lege die Information in deinem Projekt-Gedächtnis ab. Automatisch aus Nachrichten. Aktiviere Von selbst merken, damit der Grünerator wiederkehrende Informationen erkennen kann. Für ein Gespräch ohne Gedächtnis. Starte einen temporären Chat. Separat gespeicherte Ergebnisse wie Dokumente und Sharepics bleiben erhalten."
   },
   {
     "url": "/docs/guides/chat/erinnerungen-erstellen",
@@ -1305,7 +1305,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Erinnerungen importieren",
     "anchor": "#erinnerungen-importieren",
     "category": "Guides",
-    "text": "Du hast schon mit einem anderen Assistenten gearbeitet oder einen eigenen Export? Unter Verwalten klickst du bei Erinnerungen importieren auf Importieren. Text einfügen: Mit Prompt kopieren bekommst du eine fertige Frage für deinen bisherigen Assistenten (etwa ChatGPT oder Claude). Füge seine Antwort in das Feld ein und klicke auf Vorschau. Datei: Lege eine JSON-Datei ab, die du vorher mit Exportieren aus dem Grünerator geladen hast. In der Vorschau wählst du aus, was ins Gedächtnis soll, und kannst bei jedem Eintrag zwischen Anweisung und Fakt wechseln. Was du schon gespeichert hast, ist mit Schon gespeichert markiert. Gespeichert wird erst, wenn du auf Importieren klickst. Importierte Erinnerungen gelten in jedem Chat, nicht nur in einem Projekt."
+    "text": "Öffne unter Verwalten den Bereich Erinnerungen importieren und wähle Importieren. Du kannst einen früheren JSON-Export des Grünerators hochladen oder Text einfügen. Über Prompt kopieren bekommst du eine Frage, mit der du Erinnerungen aus einem anderen Assistenten als Text vorbereiten kannst. Wähle in der Vorschau die gewünschten Einträge und prüfe jeweils, ob es ein Fakt oder eine Anweisung ist. Vorhandene Einträge sind als Schon gespeichert markiert. Erst mit Importieren speicherst du deine Auswahl als persönliche Erinnerungen."
   },
   {
     "url": "/docs/guides/chat/erinnerungen-erstellen",
@@ -1313,7 +1313,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Projekt-Gedächtnis",
     "anchor": "#projekt-gedächtnis",
     "category": "Guides",
-    "text": "In einem Projekt kannst du dir Dinge merken lassen, die nur dort gelten — etwa die Laufzeit einer Kampagne. Sag dafür im Projekt-Chat „Merk dir, dass …\". Was du dort speicherst, gilt standardmäßig nur in den Chats dieses Projekts; sagst du ausdrücklich, dass es überall gelten soll, landet es in deinen allgemeinen Erinnerungen. Auf der Seite des Projekts findest du die Karte Gedächtnis. Dort siehst du deine Einträge für dieses Projekt, kannst mit Hinzufügen neue anlegen und sie bearbeiten oder löschen. Die Einträge sind nur für dich: andere Mitglieder sehen sie nicht, und in Chats anderer Projekte oder außerhalb von Projekten kommen sie nicht vor. Deine allgemeinen Erinnerungen gelten auch in Projekt-Chats. Verlässt du ein Projekt, werden deine Einträge dafür gelöscht."
+    "text": "Öffne im Projekt die Karte Gedächtnis und wähle Hinzufügen. Du kannst auch im Projektchat „Merk dir, dass …“ schreiben. So gespeicherte Einträge gelten standardmäßig nur in diesem Projekt und sind nur für dich sichtbar. Wenn du im Chat ausdrücklich um Geltung überall bittest, speichert der Grünerator die Information als persönliche Erinnerung. In der Karte Gedächtnis kannst du deine Einträge bearbeiten und löschen. Wenn du das Projekt verlässt, löscht der Grünerator deine Einträge für dieses Projekt."
   },
   {
     "url": "/docs/guides/chat/erinnerungen-erstellen",
@@ -1321,15 +1321,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So geht's",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Einstellungen öffnen. Klicke unten in der Seitenleiste auf dein Profilbild und wähle Einstellungen. Direkt dorthin führt auch /settings/erinnerungen. Erinnerungen auswählen. Klicke links auf Erinnerungen. Lass den Schalter Gedächtnis eingeschaltet, damit der Grünerator gespeicherte Erinnerungen verwendet und neue anlegen kann. Klicke anschließend oben rechts auf Hinzufügen. Art wählen und Inhalt eintragen. Entscheide zuerst, wie der Grünerator die Erinnerung verwenden soll: Fakt wird genutzt, wenn er zu deiner Frage passt — etwa deine Funktion oder dein Ortsverband. Anweisung gilt bei jeder Antwort — etwa eine dauerhaft gewünschte Ansprache oder Schreibweise. Trage anschließend eine einzelne, kurze Aussage ein, zum Beispiel als Fakt: Klicke danach auf Speichern. Eine Erinnerung darf höchstens 400 Zeichen lang sein. Erinnerungen pflegen. Mit dem Stift auf einer Erinnerung kannst du ihren Text berichtigen. Mit dem Papierkorb entfernst du sie einzeln. Über das Suchfeld und die Filter Alle, Anweisung, Fakt und Automatisch findest du Einträge schnell wieder. Unter Verwalten lädt Exportieren alle Erinnerungen als JSON-Datei herunter."
-  },
-  {
-    "url": "/docs/guides/chat/erinnerungen-erstellen",
-    "pageTitle": "Wie erstelle ich Erinnerungen?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "„Ich bin im Kreisverband Beispielstadt und möchte kurze Pressemitteilungen\" speicherst du besser als zwei Erinnerungen. Dann kannst du eine davon ändern, ohne die andere anzufassen. Im Chat speichert der Grünerator nur etwas, wenn du ihn ausdrücklich darum bittest — zum Beispiel mit „Merk dir, dass …\" —, außer du schaltest Von selbst merken ein (siehe unten). Schau gelegentlich in diesen Bereich, korrigiere Veraltetes und lösche, was der Grünerator nicht mehr berücksichtigen soll. Alle löschen entfernt sämtliche gespeicherten Erinnerungen nach einer Sicherheitsabfrage."
+    "text": "Öffne über dein Profilbild Einstellungen → Erinnerungen. Schalte Gedächtnis ein und klicke im Abschnitt Erinnerungen auf Hinzufügen. Wähle Fakt für eine Information, die bei passenden Fragen einfließt, oder Anweisung für eine Vorgabe, die der Grünerator bei seinen Antworten berücksichtigen soll. Trage eine einzelne Aussage mit bis zu 400 Zeichen ein und klicke auf Speichern. Deine neue Erinnerung steht anschließend in der Liste. Eine Rolle wie „Ich bin Sprecherin des Kreisverbands Beispielstadt“ ist ein Fakt. „Schreib Pressemitteilungen in kurzen Absätzen“ ist eine Anweisung. Speichere beides als zwei Einträge. So kannst du später jeden einzeln ändern. In der Liste kannst du Erinnerungen bearbeiten und einzeln löschen. Über Verwalten lädst du sie als JSON-Datei herunter. Mit Alle löschen entfernst du deine gespeicherten Erinnerungen nach einer Sicherheitsabfrage."
   },
   {
     "url": "/docs/guides/chat/erinnerungen-erstellen",
@@ -1337,7 +1329,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Temporärer Chat",
     "anchor": "#temporärer-chat",
     "category": "Guides",
-    "text": "Für ein Gespräch, das keine Spuren hinterlassen soll, klickst du in einem neuen Chat unter dem Eingabefeld auf Temporärer Chat. Ein Hinweis über dem Chat zeigt dann an, dass er läuft. Der Chat erscheint nicht im Verlauf und nicht in der Suche, und der Grünerator greift später nicht darauf zurück. Er läuft ohne Gedächtnis: Der Grünerator verwendet keine Erinnerungen und speichert keine neuen, auch nicht auf „Merk dir …\" hin. Er lässt sich nicht teilen. 24 Stunden nach der letzten Nachricht wird er endgültig gelöscht, ohne Umweg über den Papierkorb. Was du in einem temporären Chat erstellst — etwa Dokumente, Sharepics oder Dateien —, wird mit dem Chat nicht gelöscht. Es liegt danach an der gewohnten Stelle und bleibt, bis du es selbst löschst."
+    "text": "Wähle im Browser unter dem Eingabefeld eines neuen Chats Temporärer Chat. Der Hinweis über dem Chat zeigt dir, dass der Modus aktiv ist. Der Grünerator verwendet in diesem Chat keine Erinnerungen und legt keine neuen an. Der Chat bleibt außerhalb von Verlauf und Suche. Er lässt sich nicht teilen. Frühestens 24 Stunden nach der letzten Nachricht löscht der Grünerator den Chat automatisch und endgültig. Separat gespeicherte Ergebnisse bleiben erhalten. Ein im Chat erstelltes Dokument oder Sharepic findest du weiterhin an der gewohnten Stelle. Wenn du es entfernen willst, lösche es dort."
   },
   {
     "url": "/docs/guides/chat/erinnerungen-erstellen",
@@ -1345,7 +1337,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Von selbst merken",
     "anchor": "#von-selbst-merken",
     "category": "Guides",
-    "text": "Mit dem Schalter Von selbst merken im Bereich Gedächtnis liest der Grünerator ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich — etwa deine Funktion oder wie du Antworten haben möchtest. Der Schalter ist zu Beginn ausgeschaltet; er lässt sich nur einschalten, wenn Gedächtnis an ist. Was er liest: nur, was du selbst in den Chat getippt hast. Anhänge und lange eingefügte Texte liest er dafür nicht. Was er sich nicht merken soll: Inhalte des Textes, an dem ihr gerade arbeitet, Angaben über andere Menschen, Gesundheit, Religion oder Weltanschauung und ähnlich sensible Angaben, Passwörter, Telefonnummern und Adressen. Im Zweifel merkt er sich nichts. Wo du es siehst: Im Chat zeigt der Grünerator davon nichts. Was er sich gemerkt hat, steht hier in der Liste — du erkennst es am Filter Automatisch und kannst es dort ändern oder löschen. In einem temporären Chat und in jedem Chat, den du mit anderen geteilt hast, merkt er sich nichts von selbst. In der App merkt er sich ebenfalls nichts von selbst."
+    "text": "Bei eingeschaltetem Gedächtnis kannst du im normalen Chat „Merk dir, dass …“ schreiben, um eine Erinnerung anzulegen. Wenn du zusätzlich Von selbst merken einschaltest, kann der Grünerator auch ohne diese Aufforderung wiederkehrende Informationen aus deinen eigenen Nachrichten speichern. Der Schalter ist anfangs ausgeschaltet und setzt ein eingeschaltetes Gedächtnis voraus. Die Auswertung sucht nach dauerhaften Angaben über dich und deine Arbeitsweise. Sensible Angaben, Passwörter und Informationen über andere Personen soll sie auslassen. Anhänge und längere eingefügte Texte bleiben bei dieser Auswertung außen vor. Die automatische Auswertung lässt temporäre und geteilte Chats aus. In der App ist Von selbst merken für Chats nicht aktiv. Du findest automatisch gespeicherte Einträge in der Liste unter Automatisch. Dort kannst du sie ändern oder löschen."
   },
   {
     "url": "/docs/guides/chat/erinnerungen-erstellen",
@@ -1353,7 +1345,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Den Grünerator personalisieren — allgemeine Hinweise für jede Antwort hinterlegen Einstellungen — alle Funktionen des Bereichs im Überblick"
+    "text": "Den Grünerator personalisieren Alle Einstellungen im Überblick"
   },
   {
     "url": "/docs/guides/chat/texte-im-chat-schreiben",
@@ -2457,7 +2449,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie binde ich die Grüne Wolke ein?",
     "anchor": "",
     "category": "Guides",
-    "text": "Die Grüne Wolke ist unser sicherer Cloud-Speicher für alle grünen Organisationen. Über einen öffentlichen Freigabe-Link kann der Grünerator deine Wolke-Dateien lesen: Du kannst Ordner durchstöbern, Dateien in Notebooks importieren, Dokumente aus der Wolke in den Docs-Editor holen und Dateien im Chat erwähnen. Der Zugriff ist ausschließlich lesend — der Grünerator schreibt, ändert und löscht nichts in deiner Wolke."
+    "text": "Verbinde einen Ordner aus der Grünen Wolke, damit du seine Dateien im Chat verwenden oder in ein Notebook importieren kannst. Der Grünerator liest die Dateien über einen Freigabe-Link."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2465,7 +2457,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Im Chat",
     "anchor": "#im-chat",
     "category": "Guides",
-    "text": "Sobald eine Verbindung steht, kann der Chat damit arbeiten, ohne dass du erst eine Datei aussuchst. Frag einfach: „Welche Wolke-Ordner habe ich?\", „Was liegt in Anträge?\", „Such mir die Datei mit Parteitag im Namen\" oder „Lies mir rede.pdf vor\" — Zitate aus der Datei erscheinen wie bei jeder anderen Quelle. Du kannst auch eine neue Verbindung direkt im Chat anlegen: füge den Freigabe-Link in eine Nachricht ein — oder häng ihn über @link an. Der Grünerator prüft ihn zuerst und fragt dich dann, ob er ihn hinzufügen soll — gespeichert wird nichts, bevor du zustimmst. Über @wolke bleibt daneben die Dateiauswahl im Eingabefeld, wenn du genau eine bestimmte Datei anhängen willst. Auch hier gilt der Zugriff von oben: Der Chat liest, listet und sucht — er legt nichts an, ändert nichts und löscht nichts in deiner Wolke. Und er sieht ausschließlich das, was in den freigegebenen Ordnern liegt; deine übrige Wolke bleibt unsichtbar."
+    "text": "Frag zum Beispiel „Was liegt im Wolke-Ordner Anträge?“ oder „Such in meiner Wolke nach der Datei zum Parteitag“. Wenn du eine bestimmte Datei selbst auswählen willst, öffne die Dateiauswahl mit @wolke. Du kannst einen Freigabe-Link auch in eine Chat-Nachricht einfügen oder mit @link anhängen. Der Chat prüft den Link und fragt vor dem Hinzufügen nach. Nutze bei geschützten Freigaben das Passwortfeld in den Einstellungen."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2473,7 +2465,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schritt 1: Ordner auswählen",
     "anchor": "#schritt-1-ordner-auswählen",
     "category": "Guides",
-    "text": "Öffne die Grüne Wolke in einem neuen Tab, melde dich an und wähle den Ordner aus, dessen Inhalte du im Grünerator nutzen möchtest. Ein eigener Ordner wie \"Grünerator\" oder \"Teilen\" hilft dabei, den Zugriff überschaubar zu halten — der Grünerator sieht nur, was in dem freigegebenen Ordner liegt."
+    "text": "Melde dich in der Grünen Wolke an und wähle den Ordner aus, dessen Inhalte du im Grünerator nutzen möchtest."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2481,7 +2473,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schritt 2: Öffentlichen Link erstellen",
     "anchor": "#schritt-2-öffentlichen-link-erstellen",
     "category": "Guides",
-    "text": "Wähle den Ordner aus und klicke rechts auf „Teilen\". Klicke dann unten auf „Öffentlichen Link erstellen\", um einen Freigabe-Link zu generieren. Die Standard-Berechtigung „Nur anzeigen\" genügt — mehr Rechte braucht der Grünerator nicht. Wichtig: Wähle nicht „Dateien ablegen\" — eine solche Upload-Freigabe erlaubt kein Lesen, der Grünerator kann daraus nichts abrufen."
+    "text": "Prüfe vor der Freigabe, wer den Ordner öffnen darf. Ein öffentlicher Freigabe-Link funktioniert ohne Wolke-Konto. Ohne Passwort kann jede Person mit dem Link auf den Ordner zugreifen. Schütze den Link mit einem Passwort, wenn der Zugriff zusätzlich abgesichert sein soll. Öffne am gewählten Ordner Teilen und wähle Öffentlichen Link erstellen. Wähle Nur anzeigen."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2489,7 +2481,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schritt 3: Link kopieren und verwenden",
     "anchor": "#schritt-3-link-kopieren-und-verwenden",
     "category": "Guides",
-    "text": "Der öffentliche Link wurde erstellt! Im Grünerator führt dich unter Einstellungen → Wolke (erreichbar über das Konto-Menü am unteren Rand der Seitenleiste) ein Einrichtungs-Assistent Schritt für Schritt durch die Verbindung: Link einfügen, optional benennen — der Grünerator testet die Verbindung dann automatisch und zeigt dir bei Problemen konkrete Lösungshinweise. Der Link sollte etwa so aussehen: https://wolke.netzbegruenung.de/s/AbCdEfGhIj"
+    "text": "Kopiere den Freigabe-Link und öffne im Grünerator Einstellungen → Wolke & Grüne Tools. Beim ersten Ordner wählst du Einrichtung starten und gehst mit Weiter bis zum Feld Wolke-Link. Wenn du bereits einen Ordner verbunden hast, wähle Hinzufügen. Füge den Link ein. Bei einer geschützten Freigabe trägst du das Passwort im Passwortfeld ein. Du kannst dem Ordner optional eine Bezeichnung geben. Wähle Verbinden oder im manuellen Formular Hinzufügen. Die Verbindung erscheint anschließend unter Grüne Wolke."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2497,7 +2489,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was du benötigst",
     "anchor": "#was-du-benötigst",
     "category": "Guides",
-    "text": "Für die Einrichtung brauchst du Zugang zur Grünen Wolke unter wolke.netzbegruenung.de, einen Ordner mit den Dateien, die der Grünerator sehen soll, und etwa 5 Minuten Zeit."
+    "text": "Du brauchst im Browser Zugang zur Grünen Wolke und die Berechtigung, den gewünschten Ordner freizugeben."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2505,7 +2497,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weitere Tipps für die Nutzung",
     "anchor": "#weitere-tipps-für-die-nutzung",
     "category": "Guides",
-    "text": "Organisiere deine Dateien in thematischen Ordnern und nutze aussagekräftige Namen — etwa \"Anträge\", \"Pressemitteilungen\" oder \"Reden\". So findet der Grünerator (und du) die richtigen Dokumente schneller, zum Beispiel beim Import in ein Notebook oder beim Erwähnen einer Datei im Chat."
+    "text": "Ein eigener Ordner mit den Dateien für eine Aufgabe hält die Freigabe überschaubar. Mit aussagekräftigen Dateinamen findest du die Unterlagen später im Chat oder beim Notebook-Import leichter wieder."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2521,7 +2513,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Falls die Verbindung nicht klappt, prüfe, ob der Link über „Öffentlichen Link erstellen\" erzeugt wurde, ob der Ordner noch existiert und ob der Link passwortgeschützt ist — passwortgeschützte Links kann der Grünerator nicht öffnen. Meldet der Grünerator, die Verbindung sei abgelaufen oder abgewiesen, wurde der Link in der Wolke gelöscht, ist abgelaufen oder nachträglich mit einem Passwort versehen worden. Erstelle dann einen neuen Link und verbinde ihn unter Einstellungen → Wolke neu. Meldet er eine Upload-Freigabe („Dateien ablegen\"), erstelle einen neuen Link mit der Berechtigung „Nur anzeigen\" — aus einer reinen Upload-Freigabe kann er nichts lesen. Öffne die Grüne Wolke und folge der Anleitung Schritt für Schritt."
+    "text": "Der Grünerator fragt nach dem Passwort. Gib das Passwort der Ordnerfreigabe ein. Wenn es abgewiesen wird, prüfe es in der Wolke unter Teilen. Der Link ist abgelaufen oder der Ordner fehlt. Prüfe zuerst, ob der Ordner und die Freigabe in der Wolke noch vorhanden sind. Ist die Freigabe abgelaufen oder gelöscht, erstelle einen neuen Link und verbinde ihn erneut. Der Link erlaubt nur Uploads oder zeigt auf eine einzelne Datei. Erstelle für den Ordner einen Freigabe-Link mit Nur anzeigen. Dateien ablegen ist eine reine Upload-Freigabe."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2529,7 +2521,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wichtige Hinweise",
     "anchor": "#wichtige-hinweise",
     "category": "Guides",
-    "text": "Der Grünerator greift nur lesend auf deine Wolke zu. Ein Link mit der Berechtigung „Nur anzeigen\" reicht deshalb aus. Links mit „Kann bearbeiten\" funktionieren ebenfalls — der Grünerator nutzt die Schreibrechte nie, du kannst die Berechtigung in der Wolke bedenkenlos auf „Nur anzeigen\" zurückstellen. Nicht geeignet ist dagegen die Berechtigung „Dateien ablegen\": Eine reine Upload-Freigabe erlaubt kein Lesen. Der Link darf nicht passwortgeschützt sein. Er funktioniert auch ohne Ablaufdatum, und du kannst ihn in der Wolke jederzeit deaktivieren — damit endet auch der Zugriff des Grünerators. Beachte: Ein öffentlicher Freigabe-Link ist für alle nutzbar, die ihn kennen. Teile ihn nur dort, wo das in Ordnung ist, und gib nur Ordner frei, deren Inhalte dafür geeignet sind."
+    "text": "Die Verbindung dient zum Lesen. Wenn du den Freigabe-Link in der Grünen Wolke deaktivierst oder er abläuft, endet der Zugriff über diesen Link."
   },
   {
     "url": "/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",
