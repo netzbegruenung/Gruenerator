@@ -260,7 +260,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/videos",
     "title": "Videoguides",
     "category": "Guides",
-    "lead": "Hier findest du alle Erklärvideos auf einer Seite. Jedes dauert etwa eine Minute und zeigt eine Funktion am echten Bildschirm. Die Videos haben eingeblendete Untertitel, die Stimme ist mit Grünerator…"
+    "lead": "Jedes Video dauert etwa eine Minute und zeigt eine Funktion am echten Bildschirm. Die Videos haben eingeblendete Untertitel, die Stimme ist mit Grünerator Voice KI-generiert."
   },
   {
     "url": "/docs/guides/weitere-tools/text-vertonen",
@@ -2969,39 +2969,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Videoguides",
     "anchor": "",
     "category": "Guides",
-    "text": "Hier findest du alle Erklärvideos auf einer Seite. Jedes dauert etwa eine Minute und zeigt eine Funktion am echten Bildschirm. Die Videos haben eingeblendete Untertitel, die Stimme ist mit Grünerator Voice KI-generiert. Unter jedem Video steht der passende Guide zum Nachlesen."
-  },
-  {
-    "url": "/docs/guides/videos",
-    "pageTitle": "Videoguides",
-    "heading": "Aufgaben mit einem Board planen",
-    "anchor": "#aufgaben-mit-einem-board-planen",
-    "category": "Guides",
-    "text": "Ein Board anlegen, Karten ausfüllen und verschieben und den Grünerator in einer Karte um einen Entwurf bitten (1:00 Minute). Zum Nachlesen: Wie plane ich Aufgaben mit einem Board?"
-  },
-  {
-    "url": "/docs/guides/videos",
-    "pageTitle": "Videoguides",
-    "heading": "Dokument bearbeiten",
-    "anchor": "#dokument-bearbeiten",
-    "category": "Guides",
-    "text": "Ein Dokument anlegen, schreiben und formatieren, mit dem Chat überarbeiten, teilen, Änderungen nachverfolgen und exportieren (1:19 Minuten). Zum Nachlesen: Wie bearbeite ich ein Dokument?"
-  },
-  {
-    "url": "/docs/guides/videos",
-    "pageTitle": "Videoguides",
-    "heading": "Projekte im Grünerator",
-    "anchor": "#projekte-im-grünerator",
-    "category": "Guides",
-    "text": "Ein Projekt anlegen, Material und Anweisungen hinzufügen und im Projekt chatten (1:17 Minuten). Zum Nachlesen: Wie erstelle ich ein Projekt und lade andere ein?"
-  },
-  {
-    "url": "/docs/guides/videos",
-    "pageTitle": "Videoguides",
-    "heading": "Texte im Chat schreiben",
-    "anchor": "#texte-im-chat-schreiben",
-    "category": "Guides",
-    "text": "Einen Instagram-Beitrag schreiben und verfeinern, eine Datei anhängen, einen Antrag entwerfen und ein Rezept wählen (1:27 Minuten). Zum Nachlesen: Texte im Chat schreiben"
+    "text": "Jedes Video dauert etwa eine Minute und zeigt eine Funktion am echten Bildschirm. Die Videos haben eingeblendete Untertitel, die Stimme ist mit Grünerator Voice KI-generiert. Texte im Chat schreiben Einen Instagram-Beitrag schreiben und verfeinern, eine Datei anhängen, einen Antrag entwerfen und ein Rezept wählen. Zum Guide Dokument bearbeiten Ein Dokument anlegen, schreiben und formatieren, mit dem Chat überarbeiten, teilen, Änderungen nachverfolgen und exportieren. Zum Guide Aufgaben mit einem Board planen Ein Board anlegen, Karten ausfüllen und verschieben und den Grünerator in einer Karte um einen Entwurf bitten. Zum Guide Projekte im Grünerator Ein Projekt anlegen, Material und Anweisungen hinzufügen und im Projekt chatten. Zum Guide"
   },
   {
     "url": "/docs/guides/weitere-tools/text-vertonen",
