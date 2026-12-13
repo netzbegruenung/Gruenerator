@@ -38,6 +38,7 @@ import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
 import { getFormularXlsx } from '../../../services/reisekosten/formularService.js';
+import { deliverableContactOf } from '../../../services/user/accountContact.js';
 import { createLogger } from '../../../utils/logger.js';
 import { buildReisekostenPdf } from '../../reisekosten/pdfBuilder.js';
 import { buildReisekostenXlsx } from '../../reisekosten/xlsxBuilder.js';
@@ -62,11 +63,80 @@ const NRW_VERANSTALTUNGEN = VERANSTALTUNGEN.filter(
 );
 const [ersteId, ...weitereIds] = NRW_VERANSTALTUNGEN.map((v) => v.id);
 
-/** One line per event that can be claimed today (id | Anlass | Datum | Ort). */
+/** One line per event that can be claimed today: id | Anlass | Datum | Ort. */
 function veranstaltungenText(heute: Date): string {
   return veranstaltungenFuer('Nordrhein-Westfalen', heute)
     .map((v) => [v.id, v.anlass, zeitraumText(v), v.ziel].filter(Boolean).join(' | '))
     .join('\n');
+}
+
+/**
+ * The form counts from the front door, so a time only the person knows. Live
+ * test 13.12.2026: without this the model filled 08:00 and the event's end
+ * plus a guess, and the claim would have been signed with made-up times.
+ */
+const ZEIT_REGEL = (was: string) =>
+  `${was}: nur, was die Person dazu gesagt hat, sonst weglassen. Format YYYY-MM-DDTHH:mm. ` +
+  'Nennt die Person nur einen Wochentag, schreib ihn ab statt ein ' +
+  'Datum auszurechnen („Mittwoch" oder „Mittwoch 07:30"), das Werkzeug setzt das Datum an der ' +
+  'Veranstaltung. Uhrzeit nur, wenn die Person sie genannt hat — ohne Uhrzeit nur Tag bzw. ' +
+  'YYYY-MM-DD (nie 00:00 als Platzhalter), das Werkzeug fragt dann nach.';
+
+/** Indexed like `Date#getUTCDay()`. */
+const WOCHENTAGE = [
+  'Sonntag',
+  'Montag',
+  'Dienstag',
+  'Mittwoch',
+  'Donnerstag',
+  'Freitag',
+  'Samstag',
+] as const;
+
+/**
+ * The calendar day of `tag` nearest to `iso` (YYYY-MM-DD) in direction `richtung`,
+ * `iso` itself included: the Wednesday before an event, the Sunday after it.
+ */
+function tagRelativZu(iso: string, tag: (typeof WOCHENTAGE)[number], richtung: -1 | 1): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const day = new Date(Date.UTC(y ?? 0, (m ?? 1) - 1, d ?? 1));
+  while (WOCHENTAGE[day.getUTCDay()] !== tag) day.setUTCDate(day.getUTCDate() + richtung);
+  return day.toISOString().slice(0, 10);
+}
+
+const WOCHENTAG_ANGABE = new RegExp(
+  `^(${WOCHENTAGE.join('|')})\\b[,\\s]*(?:(?:um\\s*)?(\\d{1,2})[:.](\\d{2}))?(?:\\s*Uhr)?$`,
+  'i'
+);
+
+/**
+ * „Mittwoch 07:30" next to an event → `2026-12-02T07:30`; anything else stays
+ * as it is. `richtung` -1 looks back from the event's first day, 1 forward
+ * from its last.
+ */
+function wochentagAuflösen(wert: string, bezug: string, richtung: -1 | 1): string {
+  const m = WOCHENTAG_ANGABE.exec(wert.trim());
+  if (!m?.[1]) return wert;
+  const name = m[1].toLowerCase();
+  const tag = WOCHENTAGE.find((t) => t.toLowerCase() === name);
+  if (!tag) return wert;
+  const datum = tagRelativZu(bezug, tag, richtung);
+  return m[2] && m[3] ? `${datum}T${m[2].padStart(2, '0')}:${m[3]}` : datum;
+}
+const NUR_DATUM = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * `2026-12-02T07:30` → „Mittwoch, 02.12.2026, 07:30 Uhr". The weekday goes back
+ * to the model so it can check „Mittwoch angereist" against the date it sent:
+ * live test 13.12.2026 resolved that Wednesday to Thursday 03.12.
+ */
+export function datumMitWochentag(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(iso);
+  if (!m) return '';
+  const [, y, mo, d, h, mi] = m;
+  const tag = WOCHENTAGE[new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d))).getUTCDay()];
+  const datum = `${tag}, ${d}.${mo}.${y}`;
+  return h && mi ? `${datum}, ${h}:${mi} Uhr` : `${datum} (Uhrzeit fehlt)`;
 }
 
 const betrag = z.number().describe('Betrag in Euro');
@@ -81,7 +151,7 @@ export const reisekostenToolInputSchema = z.object({
     .object({
       name: z.string(),
       funktion: z.string(),
-      strasse: z.string(),
+      strasse: z.string().describe('Nur der Straßenname, ohne Hausnummer'),
       hausnr: z.string(),
       plz: z.string(),
       ort: z.string(),
@@ -99,8 +169,8 @@ export const reisekostenToolInputSchema = z.object({
     .object({
       anlass: z.string(),
       ziel: z.string().describe('Genaue Anschrift'),
-      reisebeginn: z.string().describe('Verlassen der Wohnung, YYYY-MM-DDTHH:mm'),
-      rueckkehr: z.string().describe('Erreichen der Wohnung, YYYY-MM-DDTHH:mm'),
+      reisebeginn: z.string().describe(ZEIT_REGEL('Verlassen der Wohnung')),
+      rueckkehr: z.string().describe(ZEIT_REGEL('Erreichen der Wohnung')),
     })
     .partial()
     .optional(),
@@ -129,7 +199,10 @@ export const reisekostenToolInputSchema = z.object({
       })
     )
     .optional()
-    .describe('Gestellte, nicht selbst bezahlte Mahlzeiten je Tag'),
+    .describe(
+      'Gestellte, nicht selbst bezahlte Mahlzeiten je Tag. Hotelfrühstück gibt es erst am ' +
+        'Morgen nach der ersten Nacht, also nie am Anreisetag.'
+    ),
   uebernachtung: z
     .object({
       modus: uebernachtungModusSchema.describe(
@@ -154,18 +227,57 @@ function definedOnly<T extends object>(
   };
 }
 
+/** „Villestr. 6" → Straße „Villestr.", Nr. „6" (also „12a", „3-5"). */
+const HAUSNR_AM_ENDE = /^(.*\S)\s+(\d+\s?[a-zA-Z]?(?:\s?[-/]\s?\d+[a-zA-Z]?)?)$/;
+
+/**
+ * The model often sends the street with its number; the form has two fields.
+ * Live test 13.12.2026: „Villestr. 6" came back as „Hausnummer fehlt" in
+ * every other run.
+ */
+function splitHausnummer(stammdaten: ReisekostenState['stammdaten']): void {
+  if (stammdaten.hausnr.trim()) return;
+  const m = HAUSNR_AM_ENDE.exec(stammdaten.strasse.trim());
+  if (!m?.[1] || !m[2]) return;
+  stammdaten.strasse = m[1];
+  stammdaten.hausnr = m[2];
+}
+
+/**
+ * Turns „Mittwoch angereist" into a date next to the event. Live test
+ * 13.12.2026: left to the model, that Wednesday became Thursday 03.12. in two
+ * of three runs and Wednesday 09.12. (the one before today) in another, even
+ * with a weekday calendar in the description.
+ */
+function datesFromWeekdays(
+  reise: ReisekostenState['reise'],
+  event: (typeof NRW_VERANSTALTUNGEN)[number] | undefined
+): ReisekostenState['reise'] {
+  if (!event?.beginn) return reise;
+  return {
+    ...reise,
+    reisebeginn: wochentagAuflösen(reise.reisebeginn, event.beginn.slice(0, 10), -1),
+    rueckkehr: wochentagAuflösen(reise.rueckkehr, (event.ende ?? event.beginn).slice(0, 10), 1),
+  };
+}
+
 export function toReisekostenState(input: ReisekostenToolInput): ReisekostenState {
   const base = emptyReisekostenState();
   const event = NRW_VERANSTALTUNGEN.find((v) => v.id === input.veranstaltung);
   const fromEvent = event ? { anlass: event.anlass, ziel: event.ziel } : {};
+  const stammdaten = {
+    ...base.stammdaten,
+    ...(event && { funktion: event.funktion }),
+    ...definedOnly(input.stammdaten),
+  };
+  splitHausnummer(stammdaten);
   return {
     ...base,
-    stammdaten: {
-      ...base.stammdaten,
-      ...(event && { funktion: event.funktion }),
-      ...definedOnly(input.stammdaten),
-    },
-    reise: { ...base.reise, ...definedOnly(fromEvent), ...definedOnly(input.reise) },
+    stammdaten,
+    reise: datesFromWeekdays(
+      { ...base.reise, ...definedOnly(fromEvent), ...definedOnly(input.reise) },
+      event
+    ),
     fahrt: {
       bahn: input.bahn
         ? { betrag: input.bahn.betrag, belegVorhanden: input.bahn.belegVorhanden === true }
@@ -219,10 +331,27 @@ export function toReisekostenState(input: ReisekostenToolInput): ReisekostenStat
 }
 
 /**
+ * Name und E-Mail kommen aus dem Konto, wie im Wizard, wenn das Modell sie
+ * nicht nennt — sonst fragte der Chat nach etwas, das der Grünerator weiß.
+ */
+async function fillFromAccount(state: ReisekostenState, userId: string | null): Promise<void> {
+  const s = state.stammdaten;
+  if (!userId || (s.name.trim() && s.email.trim())) return;
+  const konto = await deliverableContactOf(userId).catch(() => null);
+  if (!konto) return;
+  if (!s.name.trim()) s.name = `${konto.nameGiven} ${konto.nameFamily}`.trim();
+  if (!s.email.trim()) s.email = konto.email;
+}
+
+/**
  * Eine fehlende IBAN ist im Chat kein Fehler: wer sie nicht in den Verlauf
  * schreiben will, trägt sie auf dem Ausdruck von Hand ein.
  */
-function chatFindings(state: ReisekostenState, now: Date): Finding[] {
+function chatFindings(
+  state: ReisekostenState,
+  now: Date,
+  veranstaltung: string | undefined
+): Finding[] {
   const findings = validateReisekosten(state, now).filter((f) => f.field !== 'stammdaten.iban');
   if (!state.stammdaten.iban.trim()) {
     findings.push({
@@ -231,7 +360,89 @@ function chatFindings(state: ReisekostenState, now: Date): Finding[] {
       message: 'Keine IBAN angegeben – bitte auf dem Ausdruck handschriftlich eintragen.',
     });
   }
+  if (NUR_DATUM.test(state.reise.reisebeginn)) {
+    findings.push({
+      level: 'error',
+      field: 'reise.reisebeginn',
+      message: 'Uhrzeit des Reisebeginns fehlt (Verlassen der Wohnung).',
+    });
+  }
+  if (NUR_DATUM.test(state.reise.rueckkehr)) {
+    findings.push({
+      level: 'error',
+      field: 'reise.rueckkehr',
+      message: 'Uhrzeit der Rückkehr fehlt (Erreichen der Wohnung).',
+    });
+  }
+  for (const [field, wert, was] of [
+    ['reise.reisebeginn', state.reise.reisebeginn, 'Reisebeginn'],
+    ['reise.rueckkehr', state.reise.rueckkehr, 'Rückkehr'],
+  ] as const) {
+    if (wert && !/^\d{4}-\d{2}-\d{2}/.test(wert)) {
+      findings.push({ level: 'error', field, message: `${was}: Datum fehlt („${wert}").` });
+    }
+  }
+  findings.push(...passtZurVeranstaltung(state, veranstaltung));
   return findings;
+}
+
+/**
+ * A trip to an event starts by its first day and ends no earlier than its last.
+ * Live test 13.12.2026: „Mittwoch angereist" to the BDK (Fri 04.–Sun 06.12.)
+ * came back as Wednesday 09.12. — the Wednesday before today, not before the
+ * event — and the next turn moved the return to 13.12. to match.
+ */
+function passtZurVeranstaltung(state: ReisekostenState, id: string | undefined): Finding[] {
+  const event = NRW_VERANSTALTUNGEN.find((v) => v.id === id);
+  if (!event?.beginn) return [];
+  const eventBeginn = event.beginn.slice(0, 10);
+  const eventEnde = (event.ende ?? event.beginn).slice(0, 10);
+  const out: Finding[] = [];
+  const beginn = state.reise.reisebeginn.slice(0, 10);
+  const rueckkehr = state.reise.rueckkehr.slice(0, 10);
+  if (beginn && beginn > eventBeginn) {
+    out.push({
+      level: 'error',
+      field: 'reise.reisebeginn',
+      message:
+        `Reisebeginn ${datumMitWochentag(beginn).split(' (')[0]} liegt nach dem Beginn der ` +
+        `Veranstaltung (${datumMitWochentag(eventBeginn).split(' (')[0]}) – Datum prüfen.`,
+    });
+  }
+  if (rueckkehr && rueckkehr < eventEnde) {
+    out.push({
+      level: 'error',
+      field: 'reise.rueckkehr',
+      message:
+        `Rückkehr ${datumMitWochentag(rueckkehr).split(' (')[0]} liegt vor dem Ende der ` +
+        `Veranstaltung (${datumMitWochentag(eventEnde).split(' (')[0]}) – Datum prüfen.`,
+    });
+  }
+  return out;
+}
+
+/**
+ * Posten, die kein Pflichtfeld sind und deshalb nie als Fehler auftauchen, ohne
+ * die eine Abrechnung aber fast immer zu niedrig ist. Live-Test 13.12.2026: der
+ * Chat fragte nur die Fehlerliste ab und nie nach Fahrt oder Hotel.
+ */
+function offeneFragen(state: ReisekostenState): string[] {
+  const fragen: string[] = [];
+  if (!Object.values(state.fahrt).some(Boolean)) {
+    fragen.push(
+      'Wie bist du gereist (Bahn, ÖPNV, Auto …) und was hat es gekostet bzw. wie viele km ' +
+        'laut Routenplaner?'
+    );
+  }
+  const tagBeginn = state.reise.reisebeginn.slice(0, 10);
+  const tagRueckkehr = state.reise.rueckkehr.slice(0, 10);
+  if (!state.uebernachtung && tagBeginn && tagRueckkehr && tagBeginn !== tagRueckkehr) {
+    fragen.push(
+      'Wie hast du übernachtet: Hotel mit Rechnung (Betrag), privat (20 € pro Nacht) oder hat ' +
+        'der Verband das Hotel bezahlt? Gab es gestellte Mahlzeiten?'
+    );
+  }
+  return fragen;
 }
 
 export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
@@ -241,17 +452,22 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
       'berechnen und prüfen. Übergib alle bekannten Angaben aus Gespräch und Belegen; fehlende ' +
       'Pflichtangaben kommen als Befund zurück. Mit pdfErstellen=true entstehen das ausgefüllte ' +
       'Excel-Formular des Landesverbands und eine PDF-Aufstellung zum Download.\n\n' +
-      'Bekannte Veranstaltungen (id | Anlass | Datum | Ort) — Wochentage wie „Mittwoch angereist" ' +
-      'beziehen sich auf deren Datum:\n' +
+      'Bekannte Veranstaltungen (id | Anlass | Datum | Ort):\n' +
       veranstaltungenText(new Date()),
     inputSchema: reisekostenToolInputSchema,
     execute: async (input) => {
       const state = toReisekostenState(input);
-      const findings = chatFindings(state, new Date());
+      await fillFromAccount(state, ctx.state.agentConfig?.userId ?? null);
+      const findings = chatFindings(state, new Date(), input.veranstaltung);
       const c = computeReisekosten(state);
       const fehler = findings.filter((f) => f.level === 'error').map((f) => f.message);
       const hinweise = findings.filter((f) => f.level !== 'error').map((f) => f.message);
 
+      const rueckfragen = offeneFragen(state);
+      const reise = {
+        beginn: datumMitWochentag(state.reise.reisebeginn),
+        rueckkehr: datumMitWochentag(state.reise.rueckkehr),
+      };
       const aufstellung = {
         fahrtkosten: c.fahrtkosten,
         verpflegung: c.verpflegung,
@@ -264,12 +480,16 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
       if (!input.pdfErstellen) {
         return {
           ok: true,
+          reise,
           aufstellung,
           ...(fehler.length > 0 && { fehler }),
+          ...(rueckfragen.length > 0 && { rueckfragen }),
           ...(hinweise.length > 0 && { hinweise }),
           note:
-            fehler.length > 0
-              ? 'Frag die fehlenden Angaben aus "fehler" gebündelt in EINER Rückfrage ab.'
+            fehler.length > 0 || rueckfragen.length > 0
+              ? 'Frag alles aus "fehler" und "rueckfragen" gebündelt in EINER Rückfrage ab und ' +
+                'nenne dabei Reisebeginn und Rückkehr aus "reise" mit Wochentag, damit die Person ' +
+                'die Tage prüfen kann.'
               : 'Zeig die Aufstellung und lass sie bestätigen, bevor du mit pdfErstellen=true aufrufst.',
         };
       }

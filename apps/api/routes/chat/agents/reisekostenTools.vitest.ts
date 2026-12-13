@@ -5,12 +5,18 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-import { makeReisekostenTool, toReisekostenState } from './reisekostenTools.js';
+import { datumMitWochentag, makeReisekostenTool, toReisekostenState } from './reisekostenTools.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { SSEWriter } from '../services/sseHelpers.js';
 
 const persistComputeAssets = vi.fn();
+
+const deliverableContactOf = vi.fn((_userId: string) => Promise.resolve<unknown>(null));
+
+vi.mock('../../../services/user/accountContact.js', () => ({
+  deliverableContactOf: (userId: string) => deliverableContactOf(userId),
+}));
 
 vi.mock('../services/computeAssetStorage.js', () => ({
   persistComputeAssets: (...args: unknown[]) => persistComputeAssets(...args),
@@ -116,6 +122,113 @@ describe('reisekosten_abrechnung', () => {
   });
 });
 
+describe('weekdays next to the event', () => {
+  it('puts „Mittwoch 07:30“ before and „Sonntag“ after the BDK', () => {
+    const state = toReisekostenState({
+      veranstaltung: 'bdk-52',
+      reise: { reisebeginn: 'Mittwoch 07:30', rueckkehr: 'sonntag um 19.45 Uhr' },
+      pdfErstellen: false,
+    });
+    expect(state.reise.reisebeginn).toBe('2026-12-02T07:30');
+    expect(state.reise.rueckkehr).toBe('2026-12-06T19:45');
+  });
+
+  it('counts the event day itself and leaves dates alone', () => {
+    const state = toReisekostenState({
+      veranstaltung: 'bdk-52',
+      reise: { reisebeginn: 'Freitag', rueckkehr: '2026-12-07T10:00' },
+      pdfErstellen: false,
+    });
+    expect(state.reise.reisebeginn).toBe('2026-12-04');
+    expect(state.reise.rueckkehr).toBe('2026-12-07T10:00');
+  });
+
+  it('reports a weekday it cannot place', async () => {
+    const { ctx } = makeCtx();
+    const out = await run(makeReisekostenTool(ctx), {
+      reise: { reisebeginn: 'Mittwoch' },
+      pdfErstellen: false,
+    });
+    expect(out.fehler).toContain('Reisebeginn: Datum fehlt („Mittwoch").');
+  });
+});
+
+describe('dates and open questions', () => {
+  it('names the weekday so the model can check „Mittwoch angereist“', () => {
+    expect(datumMitWochentag('2026-12-02T07:30')).toBe('Mittwoch, 02.12.2026, 07:30 Uhr');
+    expect(datumMitWochentag('2026-12-02')).toBe('Mittwoch, 02.12.2026 (Uhrzeit fehlt)');
+  });
+
+  it('treats a date without time as missing time and asks for travel and lodging', async () => {
+    const { ctx } = makeCtx();
+    const out = await run(makeReisekostenTool(ctx), {
+      veranstaltung: 'bdk-52',
+      reise: { reisebeginn: '2026-12-02', rueckkehr: '2026-12-06T21:00' },
+      pdfErstellen: false,
+    });
+    expect(out.fehler).toContain('Uhrzeit des Reisebeginns fehlt (Verlassen der Wohnung).');
+    expect(out.reise).toEqual({
+      beginn: 'Mittwoch, 02.12.2026 (Uhrzeit fehlt)',
+      rueckkehr: 'Sonntag, 06.12.2026, 21:00 Uhr',
+    });
+    const fragen = out.rueckfragen as string[];
+    expect(fragen).toHaveLength(2);
+    expect(fragen[0]).toMatch(/Wie bist du gereist/);
+    expect(fragen[1]).toMatch(/übernachtet/);
+  });
+});
+
+describe('event plausibility', () => {
+  it('rejects a trip that starts after the event begins or returns before it ends', async () => {
+    const { ctx } = makeCtx();
+    const out = await run(makeReisekostenTool(ctx), {
+      veranstaltung: 'bdk-52',
+      reise: { reisebeginn: '2026-12-09T07:30', rueckkehr: '2026-12-05T19:45' },
+      pdfErstellen: false,
+    });
+    expect(out.fehler).toContain(
+      'Reisebeginn Mittwoch, 09.12.2026 liegt nach dem Beginn der Veranstaltung (Freitag, 04.12.2026) – Datum prüfen.'
+    );
+    expect(out.fehler).toContain(
+      'Rückkehr Samstag, 05.12.2026 liegt vor dem Ende der Veranstaltung (Sonntag, 06.12.2026) – Datum prüfen.'
+    );
+  });
+
+  it('accepts arriving early for the event', async () => {
+    const { ctx } = makeCtx();
+    const out = await run(makeReisekostenTool(ctx), {
+      veranstaltung: 'bdk-52',
+      reise: { reisebeginn: '2026-12-02T07:30', rueckkehr: '2026-12-06T19:45' },
+      pdfErstellen: false,
+    });
+    expect((out.fehler as string[] | undefined)?.join(' ') ?? '').not.toMatch(/Datum prüfen/);
+  });
+});
+
+describe('account prefill', () => {
+  beforeEach(() => deliverableContactOf.mockResolvedValue(null));
+
+  it('takes name and e-mail from the account when the model gave none', async () => {
+    deliverableContactOf.mockResolvedValue({
+      email: 'kim@example.org',
+      nameGiven: 'Kim',
+      nameFamily: 'Muster',
+    });
+    const { ctx } = makeCtx();
+    const out = await run(makeReisekostenTool(ctx), { bahn: { betrag: 50 }, pdfErstellen: false });
+    expect(deliverableContactOf).toHaveBeenCalledWith('user-1');
+    expect(out.fehler).not.toContain('Name fehlt.');
+    expect(out.fehler).not.toContain('E-Mail fehlt.');
+  });
+
+  it('keeps what the model gave and asks when the account has no address', async () => {
+    deliverableContactOf.mockResolvedValue(null);
+    const { ctx } = makeCtx();
+    const out = await run(makeReisekostenTool(ctx), { bahn: { betrag: 50 }, pdfErstellen: false });
+    expect(out.fehler).toContain('Name fehlt.');
+  });
+});
+
 describe('toReisekostenState', () => {
   it('fills the flags the model did not set with the safe default', () => {
     const state = toReisekostenState({ kfz: { km: 600 }, pdfErstellen: false });
@@ -146,5 +259,21 @@ describe('toReisekostenState', () => {
       pdfErstellen: false,
     });
     expect(own.stammdaten.funktion).toBe('Gast');
+  });
+
+  it('splits a house number off the street', () => {
+    const split = (strasse: string, hausnr?: string) =>
+      toReisekostenState({
+        stammdaten: { strasse, ...(hausnr && { hausnr }) },
+        pdfErstellen: false,
+      }).stammdaten;
+    expect(split('Villestr. 6')).toMatchObject({ strasse: 'Villestr.', hausnr: '6' });
+    expect(split('Am Hang 12a')).toMatchObject({ strasse: 'Am Hang', hausnr: '12a' });
+    expect(split('Straße des 17. Juni 3-5')).toMatchObject({
+      strasse: 'Straße des 17. Juni',
+      hausnr: '3-5',
+    });
+    expect(split('Villestr.', '6')).toMatchObject({ strasse: 'Villestr.', hausnr: '6' });
+    expect(split('Marktplatz')).toMatchObject({ strasse: 'Marktplatz', hausnr: '' });
   });
 });
