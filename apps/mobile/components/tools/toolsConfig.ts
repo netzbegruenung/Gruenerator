@@ -185,7 +185,7 @@ const SITES_TILE: ToolDef = {
   title: 'Sites',
   description: 'Website für deine Kandidatur',
   icon: toolIconKey('sites'),
-  route: '/(fullscreen)/sites',
+  route: '/(focused)/sites',
 };
 
 /**

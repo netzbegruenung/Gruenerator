@@ -56,6 +56,7 @@ const TYPE_ICONS: Record<RecentItemType, IoniconsIconName> = {
   video: 'videocam-outline',
   presentation: 'easel-outline',
   canvas: 'image-outline',
+  site: 'globe-outline',
 };
 
 const FALLBACK_TITLES: Record<RecentItemType, string> = {
@@ -65,6 +66,7 @@ const FALLBACK_TITLES: Record<RecentItemType, string> = {
   video: 'Ohne Titel',
   presentation: 'Neue Präsentation',
   canvas: 'Neuer Canvas',
+  site: 'Unbenannte Website',
 };
 
 /**

@@ -1,0 +1,259 @@
+import { siteQuota, siteSections, type SiteListItem } from '@gruenerator/contracts';
+import { getContractsClient } from '@gruenerator/shared/api';
+import { useAuthStore } from '@gruenerator/shared/stores';
+import { Ionicons } from '@react-native-vector-icons/ionicons';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import {
+  Alert,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+
+import { useUserGroups } from '../../hooks/useGroups';
+import { useTheme } from '../../hooks/useTheme';
+import { openUrl } from '../../services/share';
+import { colors, spacing, typography } from '../../theme';
+import { GRID_MAX_WIDTH } from '../../theme/layout';
+import { BottomSheet } from '../common/BottomSheet';
+import { Button } from '../common/Button';
+import { ListRow } from '../common/ListRow';
+import { RecentItemsSection } from '../common/RecentItemsSection';
+
+import { siteLiveUrl, toSiteCard } from './siteCards';
+
+const SITES_LIST_QUERY_KEY = ['sites', 'list'] as const;
+
+function useSiteList() {
+  return useQuery({
+    queryKey: SITES_LIST_QUERY_KEY,
+    queryFn: async () => {
+      const res = await getContractsClient().sites.listSites();
+      if (res.status !== 200) throw new Error('Websites konnten nicht geladen werden');
+      return res.body;
+    },
+  });
+}
+
+/**
+ * Web's `/sites` overview on the phone, built like the Studio: the greeting, then the sites
+ * as cards in web's sections. A site, and creating one, open the web editor in the web viewer;
+ * its back button closes the viewer and lands here again.
+ *
+ * Every web path is written out as a `web-viewer` push: the API's allowlist test reads the
+ * app's source for exactly that shape.
+ */
+export function SitesScreen() {
+  const theme = useTheme();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const list = useSiteList();
+  const groups = useUserGroups();
+  const firstName = useAuthStore((s) => s.user?.display_name?.trim().split(/\s+/)[0] ?? null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [active, setActive] = useState<SiteListItem | null>(null);
+  const afterClose = useRef<(() => void) | null>(null);
+
+  // A site created or renamed in the web viewer is new or changed when the person comes back.
+  // The first focus is the mount, which loads anyway.
+  const focusedBefore = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focusedBefore.current) {
+        void queryClient.invalidateQueries({ queryKey: SITES_LIST_QUERY_KEY });
+      }
+      focusedBefore.current = true;
+    }, [queryClient])
+  );
+
+  const sites = list.data?.sites ?? null;
+  const publicOrigin = list.data?.public_origin ?? null;
+  const limit = list.data?.limit ?? 0;
+  const canCreateInProject = (groups.data ?? []).some(
+    (g) => g.isAdmin === true && !g.is_system && !g.archived_at
+  );
+  const quota = siteQuota({ sites: sites ?? [], limit, canCreateInProject });
+  const sections = useMemo(() => (sites ? siteSections(sites) : []), [sites]);
+  const byId = useMemo(() => new Map((sites ?? []).map((s) => [s.id, s])), [sites]);
+
+  const open = (site: SiteListItem) =>
+    router.push({
+      pathname: '/(fullscreen)/web-viewer',
+      params: { path: `/sites/${encodeURIComponent(site.subdomain)}`, title: site.site_title },
+    });
+
+  const create = () =>
+    router.push({
+      pathname: '/(fullscreen)/web-viewer',
+      params: { path: '/sites/erstellen', title: 'Neue Website' },
+    });
+
+  const refresh = () => {
+    setRefreshing(true);
+    void list.refetch().finally(() => setRefreshing(false));
+  };
+
+  const closeMenu = (then?: () => void) => {
+    afterClose.current = then ?? null;
+    setActive(null);
+  };
+
+  const shareLink = (url: string) =>
+    void Share.share({ message: url, url }).catch(() =>
+      Alert.alert('Teilen fehlgeschlagen', 'Bitte versuche es erneut.')
+    );
+
+  const canCreate = sites !== null && !quota.full;
+  const activeLive = active ? siteLiveUrl(active, publicOrigin) : null;
+
+  let body;
+  if (list.isLoading) {
+    body = <RecentItemsSection title="Meine Websites" items={[]} isLoading onOpen={() => {}} />;
+  } else if (list.isError || !sites) {
+    body = (
+      <View style={styles.message}>
+        <Text style={[styles.messageTitle, { color: theme.text }]}>
+          Deine Websites konnten nicht geladen werden
+        </Text>
+        <Button variant="outline" onPress={refresh}>
+          Erneut versuchen
+        </Button>
+      </View>
+    );
+  } else if (sites.length === 0) {
+    body = (
+      <View style={styles.message}>
+        <Text style={[styles.messageTitle, { color: theme.text }]}>Noch keine Website</Text>
+        <Text style={[styles.hint, { color: theme.textSecondary }]}>
+          Erstelle eine Website für deine Kandidatur oder dein Projekt.
+        </Text>
+        <Button onPress={create}>Website erstellen</Button>
+      </View>
+    );
+  } else {
+    body = sections.map((section, index) => (
+      <View key={section.id} style={styles.section}>
+        <RecentItemsSection
+          title={section.title}
+          items={section.sites.map(toSiteCard)}
+          accent={colors.primary[600]}
+          onOpen={(card) => {
+            const site = byId.get(card.id);
+            if (site) open(site);
+          }}
+          onActions={(card) => setActive(byId.get(card.id) ?? null)}
+          headerRight={
+            index === 0 ? (
+              <Text style={[styles.hint, { color: theme.textSecondary }]}>
+                {quota.ownCount} von {limit}
+              </Text>
+            ) : undefined
+          }
+        />
+        {index === 0 && quota.full ? (
+          <Text style={[styles.hint, { color: theme.textSecondary }]}>
+            Du hast die Höchstzahl an Websites erreicht. Lösche eine, um eine neue anzulegen.
+          </Text>
+        ) : null}
+      </View>
+    ));
+  }
+
+  return (
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <Stack.Screen
+        options={{
+          headerRight: () =>
+            canCreate ? (
+              <Pressable
+                onPress={create}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Neue Website"
+                style={styles.headerButton}
+              >
+                <Ionicons name="add" size={24} color={theme.text} />
+              </Pressable>
+            ) : null,
+        }}
+      />
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={refresh}
+            tintColor={colors.primary[600]}
+          />
+        }
+      >
+        <Text style={[styles.heading, { color: theme.text }]} accessibilityRole="header">
+          {firstName ? `Deine Websites, ${firstName}` : 'Deine Websites'}
+        </Text>
+        {body}
+      </ScrollView>
+
+      <BottomSheet
+        visible={active !== null}
+        onClose={() => closeMenu()}
+        onDismissed={() => {
+          const next = afterClose.current;
+          afterClose.current = null;
+          next?.();
+        }}
+        padded
+      >
+        {active ? (
+          <View>
+            <ListRow
+              icon="create-outline"
+              title="Bearbeiten"
+              last={!activeLive}
+              onPress={() => closeMenu(() => open(active))}
+            />
+            {activeLive ? (
+              <>
+                <ListRow
+                  icon="open-outline"
+                  title="Live ansehen"
+                  onPress={() => closeMenu(() => void openUrl(activeLive))}
+                />
+                <ListRow
+                  icon="share-outline"
+                  title="Link teilen"
+                  last
+                  onPress={() => closeMenu(() => shareLink(activeLive))}
+                />
+              </>
+            ) : null}
+          </View>
+        ) : null}
+      </BottomSheet>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  headerButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  content: {
+    width: '100%',
+    maxWidth: GRID_MAX_WIDTH,
+    alignSelf: 'center',
+    paddingTop: spacing.small,
+    paddingBottom: spacing.xxlarge,
+    paddingHorizontal: spacing.medium,
+    gap: spacing.large,
+  },
+  heading: { ...typography.h3, textAlign: 'center' },
+  section: { gap: spacing.small },
+  message: { alignItems: 'center', gap: spacing.medium, paddingTop: spacing.large },
+  messageTitle: { ...typography.h4, textAlign: 'center' },
+  hint: { ...typography.body, textAlign: 'center' },
+});

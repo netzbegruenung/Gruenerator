@@ -25,7 +25,7 @@ describe('workplaceTiles', () => {
   it('opens Sites through its fullscreen route, right before the Doku', () => {
     const tiles = workplaceTiles({ isAdmin: true });
     const sites = tiles.find((t) => t.id === 'sites');
-    expect(sites && !isLinkTool(sites) ? sites.route : null).toBe('/(fullscreen)/sites');
+    expect(sites && !isLinkTool(sites) ? sites.route : null).toBe('/(focused)/sites');
     const ids = tiles.map((t) => t.id);
     expect(ids.indexOf('sites')).toBe(ids.indexOf('doku') - 1);
   });
