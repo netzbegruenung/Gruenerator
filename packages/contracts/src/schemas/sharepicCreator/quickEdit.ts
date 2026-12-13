@@ -43,6 +43,11 @@ export const sharepicQuickEditResponseSchema = z.object({
   attributions: z.array(sharepicPhotoAttributionSchema.nullable()),
   /** The variant had been opened in the editor; that canvas no longer follows it. */
   editorChangesDropped: z.literal(true).optional(),
+  /**
+   * The canvas the variant is saved as, which the editor left alone: it follows
+   * the edit once the browser saves the edited sharepic into it (#6572).
+   */
+  followingCanvasId: z.string().optional(),
 });
 export type SharepicQuickEditResponse = z.infer<typeof sharepicQuickEditResponseSchema>;
 

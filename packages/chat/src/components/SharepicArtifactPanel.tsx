@@ -421,6 +421,7 @@ function PanelInner({
             variantId={active.variantId}
             props={creatorProps}
             mode={quickEdit}
+            canvasType={active.canvasType}
             canvasBound={!!editCanvasId}
             onClose={() => setQuickEdit(null)}
           />

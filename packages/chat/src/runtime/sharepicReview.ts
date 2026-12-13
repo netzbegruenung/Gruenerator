@@ -51,26 +51,41 @@ export async function reviewFreshSharepics(
 /**
  * Saves the primary variant of a sharepic the turn just made as a canvas, so
  * the Studio's Mediathek shows it without the person opening it first. Runs
- * after the review (the reviewed spec is what gets saved) and uploads a
- * thumbnail, because the Mediathek card shows the canvas thumbnail. The other
- * variants stay chat-only until someone opens them — saving every variant
- * would put three to four canvases per turn into the Mediathek.
+ * after the review (the reviewed spec is what gets saved). The other variants
+ * stay chat-only until someone opens them — saving every variant would put
+ * three to four canvases per turn into the Mediathek.
  */
 export async function saveFreshSharepic(
   threadId: string,
   variants: readonly SharepicVariant[]
 ): Promise<void> {
-  const { saveSharepic, renderSharepic, updateSharepicThumbnail } = useChatConfigStore.getState();
   const primary = variants[0];
-  if (!saveSharepic || !primary || primary.canvasId) return;
+  if (!primary || primary.canvasId) return;
   if (useSharepicLiveStore.getState().entries[primary.id]) return;
   const initialProps =
     useSharepicReviewStore.getState().reviewed[primary.id] ?? primary.initialProps;
+  await saveSharepicCanvas(threadId, { ...primary, initialProps });
+}
+
+/**
+ * Saves a variant as its canvas and uploads a thumbnail, because the Mediathek
+ * card shows the canvas thumbnail. A variant that already has one gets it
+ * rewritten when a quick edit left it behind (`canvasStale` on the server,
+ * #6572); otherwise the server hands back the canvas as it is.
+ */
+export async function saveSharepicCanvas(
+  threadId: string,
+  variant: SharepicVariant
+): Promise<void> {
+  const { saveSharepic, renderSharepic, updateSharepicThumbnail } = useChatConfigStore.getState();
+  if (!saveSharepic) return;
   try {
-    const canvasId = await saveSharepic({ ...primary, initialProps }, threadId);
+    const canvasId = await saveSharepic(variant, threadId);
     if (!canvasId) return;
-    useSharepicLiveStore.getState().upsertEntry(primary.id, { canvasId });
-    const image = await renderSharepic?.(primary.canvasType, initialProps, { quality: 'preview' });
+    useSharepicLiveStore.getState().upsertEntry(variant.id, { canvasId });
+    const image = await renderSharepic?.(variant.canvasType, variant.initialProps, {
+      quality: 'preview',
+    });
     if (image) await updateSharepicThumbnail?.(canvasId, image);
   } catch (err: unknown) {
     // swallow-ok: the sharepic stays in the chat; opening it saves it later
