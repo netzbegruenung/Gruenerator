@@ -89,15 +89,17 @@ function ClaimText({ ctx, place }: HeroProps) {
         data-field={`blocks.${place.block.id}.claim`}
         className="site:text-display site:text-heading site:hyphens-manual site:wrap-anywhere"
       >
-        {claimRuns(place.block.claim).map((run, i) =>
-          run.highlight ? (
-            <span key={i} data-highlight="" className="site:text-accent">
-              {run.text}
-            </span>
-          ) : (
-            run.text
-          )
-        )}
+        {ctx.edit
+          ? ctx.edit.richText(`blocks.${place.block.id}.claim`, ctx.copy.editClaim)
+          : claimRuns(place.block.claim).map((run, i) =>
+              run.highlight ? (
+                <span key={i} data-highlight="" className="site:text-accent">
+                  {run.text}
+                </span>
+              ) : (
+                run.text
+              )
+            )}
       </h1>
       {href !== null && (
         <a
