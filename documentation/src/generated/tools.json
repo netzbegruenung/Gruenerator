@@ -5,16 +5,10 @@
       "title": "Die drei Bereiche",
       "tools": [
         {
-          "id": "office",
-          "title": "Office",
-          "description": "Dokumente, Boards, Tabellen & Slides",
-          "path": "/office"
-        },
-        {
           "id": "canvas",
-          "title": "Studio",
-          "description": "Videos, Sharepics, KI-Bilder & Uploads",
-          "path": "/studio"
+          "title": "Workplace",
+          "description": "Designs, Dokumente, Boards & Videos",
+          "path": "/workplace"
         },
         {
           "id": "wissen",
@@ -162,11 +156,6 @@
     }
   ],
   "catalog": {
-    "office": {
-      "title": "Office",
-      "path": "/office",
-      "subtitle": "Dokumente, Boards, Tabellen & Präsentationen"
-    },
     "tool-agentura": {
       "title": "Grüneratoren",
       "path": "/grueneratoren",
@@ -194,7 +183,7 @@
     },
     "tool-mediathek": {
       "title": "Mediathek",
-      "path": "/studio",
+      "path": "/workplace",
       "subtitle": "Alle deine Bilder, Sharepics, KI-Bilder, Videos und Audios"
     },
     "tool-notebooks": {
@@ -238,9 +227,9 @@
       "subtitle": "Sticker und Hintergründe erstellen, teilen und entdecken"
     },
     "tool-studio": {
-      "title": "Studio",
-      "path": "/studio",
-      "subtitle": "Sharepics, KI-Bilder & Videos"
+      "title": "Workplace",
+      "path": "/workplace",
+      "subtitle": "Sharepics, Dokumente, Tabellen, Boards & Videos"
     },
     "tool-suche": {
       "title": "Websuche",
