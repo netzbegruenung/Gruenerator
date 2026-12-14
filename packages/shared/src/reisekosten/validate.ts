@@ -6,7 +6,7 @@
  */
 import { type Finding, type ReisekostenState } from '@gruenerator/contracts';
 
-import { getRate } from './rateConfig.js';
+import { rateFor } from './rateConfig.js';
 
 function addMonths(d: Date, months: number): Date {
   const r = new Date(d.getTime());
@@ -27,7 +27,7 @@ function calendarDaysApart(a: string, b: string): number {
  */
 export function validateReisekosten(state: ReisekostenState, now: Date = new Date()): Finding[] {
   const findings: Finding[] = [];
-  const rate = getRate(state.rateKey);
+  const rate = rateFor(state);
   const push = (level: Finding['level'], field: string, message: string) =>
     findings.push({ level, field, message });
 

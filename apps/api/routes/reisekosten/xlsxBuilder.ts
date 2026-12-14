@@ -15,7 +15,7 @@
  * a half-filled file.
  */
 import { type ReisekostenState } from '@gruenerator/contracts';
-import { computeReisekosten, getRate } from '@gruenerator/shared/reisekosten';
+import { computeReisekosten, rateFor } from '@gruenerator/shared/reisekosten';
 import AdmZip from 'adm-zip';
 
 const SHEET = 'xl/worksheets/sheet1.xml';
@@ -123,7 +123,7 @@ export function reisekostenCells(
   set('L18', f.bahn?.betrag);
   set('L20', f.oepnv?.betrag);
   if (f.kfz && f.kfz.km > 0) {
-    const rate = getRate(state.rateKey);
+    const rate = rateFor(state);
     const bisGrenze = Math.min(f.kfz.km, rate.kmObergrenze);
     const mehr = f.kfz.vorstandsbeschluss ? f.kfz.km - bisGrenze : 0;
     if (f.kfz.fahrzeug === 'motorrad') {

@@ -1,4 +1,12 @@
-export { RATES, DEFAULT_RATE_KEY, getRate, type RateConfig } from './rateConfig.js';
+export {
+  RATES,
+  DEFAULT_RATE_KEY,
+  STANDARD_SAETZE,
+  getRate,
+  rateFor,
+  rateFromSaetze,
+  type RateConfig,
+} from './rateConfig.js';
 export { round2, computeReisekosten, computeVerpflegungDays } from './compute.js';
 export { validateReisekosten } from './validate.js';
 export { emptyReisekostenState } from './emptyState.js';
@@ -31,3 +39,11 @@ export {
   type PruefStatus,
 } from './pruefliste.js';
 export { REISEKOSTEN_HILFE, type HilfeKey } from './hilfe.js';
+export {
+  fieldValues,
+  formatDatum,
+  formatEuro,
+  formatKm,
+  splitDateTime,
+  type FieldValues,
+} from './formWerte.js';
