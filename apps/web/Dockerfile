@@ -343,6 +343,16 @@ server {
         include /etc/nginx/snippets/frame-headers.conf;
     }
 
+    # Domain proof for the OpenAI plugin directory (ChatGPT/Codex). The plugin
+    # "Grünerator" verifies mcp.gruenerator.eu with the parent origin as
+    # challenge base URL, because nginx on the mcp host sends every path to the
+    # MCP router. The token is public by design; a new plugin brings a new one.
+    location = /.well-known/openai-apps-challenge {
+        default_type text/plain;
+        include /etc/nginx/snippets/security-headers.conf;
+        return 200 "Q8yK19k9s2lP_ljVsbfr0TKG9cG1GxB0xf_FQmdZZak";
+    }
+
     # Everything else (index.html, config.js, manifest.json, SW)
     # no-cache = store but revalidate via ETag → efficient 304 responses
     location / {
