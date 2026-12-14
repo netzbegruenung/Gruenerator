@@ -28,9 +28,14 @@ const EMPTY_OWNER: SiteDomainOwner = {
   phone: '',
 };
 
-/** Orders that still move, or that went wrong and need saying so. */
-function isOrderWorthShowing(order: SiteDomainOrder | null): order is SiteDomainOrder {
-  return order !== null && order.status !== 'cancelled' && order.status !== 'active';
+const dateDe = (iso: string) =>
+  new Date(iso).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
+
+/** Still moving: nothing else to do until it is through. */
+function isOrderInFlight(order: SiteDomainOrder): boolean {
+  return (
+    order.status === 'awaiting_payment' || order.status === 'paid' || order.status === 'registering'
+  );
 }
 
 function OrderStatus({ order }: { order: SiteDomainOrder }) {
@@ -38,7 +43,7 @@ function OrderStatus({ order }: { order: SiteDomainOrder }) {
     <div className="grid gap-xs rounded-lg border border-grey-200 p-sm dark:border-grey-700">
       <p className="text-sm text-foreground">
         <span className="font-semibold">{SITE_DOMAIN_ORDER_STATUS_LABEL[order.status]}</span>
-        {` · ${order.domain}`}
+        {` · ${order.display_domain}`}
       </p>
       {order.status === 'awaiting_payment' && order.checkout_url && (
         <a
@@ -58,6 +63,86 @@ function OrderStatus({ order }: { order: SiteDomainOrder }) {
         <p className="text-sm text-grey-600 dark:text-grey-400">
           {SITE_DOMAIN_ORDER_PROBLEM_MESSAGES[order.problem]}
         </p>
+      )}
+    </div>
+  );
+}
+
+/** A bought domain: paid until when, the renewal, and the way out to another provider. */
+function BoughtDomain({
+  order,
+  busy,
+  onRenew,
+  onAuthCode,
+}: {
+  order: SiteDomainOrder;
+  busy: boolean;
+  onRenew: () => void;
+  onAuthCode: () => Promise<string>;
+}) {
+  const [authCode, setAuthCode] = useState<string | null>(null);
+  const { renewal } = order;
+  return (
+    <div className="grid gap-xs rounded-lg border border-grey-200 p-sm dark:border-grey-700">
+      <p className="text-sm text-foreground">
+        <span className="font-semibold">{order.display_domain}</span>
+        {order.expires_at && ` · bezahlt bis ${dateDe(order.expires_at)}`}
+      </p>
+      {renewal?.status === 'due' && (
+        <>
+          <p className="text-sm text-grey-600 dark:text-grey-400">
+            Verlängere die Domain bis {dateDe(renewal.pay_until)} für {euro(renewal.price_cents)} um
+            ein Jahr. Sonst wird sie zum {dateDe(renewal.period_end)} gekündigt.
+          </p>
+          {Date.parse(renewal.pay_until) > Date.now() && (
+            <Button
+              type="button"
+              size="sm"
+              className="justify-self-start"
+              disabled={busy}
+              onClick={onRenew}
+            >
+              Jetzt verlängern
+            </Button>
+          )}
+        </>
+      )}
+      {renewal?.status === 'paid' && (
+        <p className="text-sm text-grey-600 dark:text-grey-400">
+          Verlängerung bezahlt, die Domain läuft ein weiteres Jahr.
+        </p>
+      )}
+      {renewal?.status === 'lapsed' && (
+        <p className="text-sm text-grey-600 dark:text-grey-400">
+          Nicht verlängert: die Domain läuft am {dateDe(renewal.period_end)} aus.
+        </p>
+      )}
+      {authCode ? (
+        <div className="grid gap-1">
+          <p className="text-sm text-grey-600 dark:text-grey-400">
+            Gib diesen Code beim neuen Anbieter an. Bis der Umzug abgeschlossen ist, bleibt die
+            Domain hier und muss wie gewohnt verlängert werden.
+          </p>
+          <code className="justify-self-start rounded bg-grey-100 px-xs py-1 text-sm select-all dark:bg-grey-800">
+            {authCode}
+          </code>
+        </div>
+      ) : (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="justify-self-start"
+          disabled={busy}
+          onClick={() => {
+            void onAuthCode().then((code) => {
+              setAuthCode(code);
+              announce('Umzugscode angezeigt');
+            });
+          }}
+        >
+          Domain mitnehmen
+        </Button>
       )}
     </div>
   );
@@ -102,8 +187,8 @@ function OwnerForm({
       }}
     >
       <p className="text-sm text-foreground">
-        <span className="font-semibold">{offer.domain}</span> für {euro(offer.price_cents)} im Jahr.
-        Inhaber*in der Domain wirst du bzw. deine Gliederung, nicht der Grünerator.
+        <span className="font-semibold">{offer.display_domain}</span> für {euro(offer.price_cents)}{' '}
+        im Jahr. Inhaber*in der Domain wirst du bzw. deine Gliederung, nicht der Grünerator.
       </p>
       <fieldset className="grid gap-xs">
         <legend className="mb-xs text-sm font-semibold text-foreground">Inhaber*in</legend>
@@ -176,16 +261,37 @@ export function DomainPurchase({
   /** Where the Mollie link goes; the tests pass their own. */
   onCheckout?: (url: string) => void;
 }) {
-  const { data, search, order, isBusy } = useSiteDomainPurchase(siteId);
+  const { data, search, order, renew, authCode, isBusy } = useSiteDomainPurchase(siteId);
   const toast = useToast();
   const id = useId();
   const [name, setName] = useState('');
   const [offers, setOffers] = useState<SiteDomainOffer[] | null>(null);
   const [chosen, setChosen] = useState<SiteDomainOffer | null>(null);
 
-  if (!data?.enabled) return null;
-  if (isOrderWorthShowing(data.order)) return <OrderStatus order={data.order} />;
-  if (hasDomain) return null;
+  if (!data) return null;
+  if (data.order && isOrderInFlight(data.order)) return <OrderStatus order={data.order} />;
+  if (data.order?.status === 'active') {
+    return (
+      <BoughtDomain
+        order={data.order}
+        busy={isBusy}
+        onRenew={() =>
+          void renew()
+            .then(onCheckout)
+            .catch((err: unknown) => handleApiError(err, toast))
+        }
+        onAuthCode={() =>
+          authCode().catch((err: unknown) => {
+            handleApiError(err, toast);
+            throw err;
+          })
+        }
+      />
+    );
+  }
+  // A failed order says so, and the search is there again for a new try.
+  const failed = data.order?.status === 'failed' ? <OrderStatus order={data.order} /> : null;
+  if (!data.enabled || hasDomain) return failed;
 
   if (chosen) {
     return (
@@ -204,6 +310,7 @@ export function DomainPurchase({
 
   return (
     <div className="grid gap-xs">
+      {failed}
       <form
         className="grid gap-xs"
         onSubmit={(e) => {
@@ -244,7 +351,7 @@ export function DomainPurchase({
               className="flex items-center justify-between gap-sm rounded-lg border border-grey-200 px-sm py-xs dark:border-grey-700"
             >
               <span className="text-sm text-foreground">
-                {offer.domain}
+                {offer.display_domain}
                 <span className="text-grey-600 dark:text-grey-400">
                   {offer.available ? ` · ${euro(offer.price_cents)} im Jahr` : ' · vergeben'}
                 </span>
@@ -254,7 +361,7 @@ export function DomainPurchase({
                   type="button"
                   size="sm"
                   onClick={() => setChosen(offer)}
-                  aria-label={`${offer.domain} auswählen`}
+                  aria-label={`${offer.display_domain} auswählen`}
                 >
                   Auswählen
                 </Button>

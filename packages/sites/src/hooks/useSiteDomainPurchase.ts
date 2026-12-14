@@ -6,7 +6,7 @@ import { SITES_QUERY_KEY, toApiError } from './useSite';
 
 const purchaseKey = (siteId: string) => [...SITES_QUERY_KEY, 'domain-purchase', siteId] as const;
 
-/** Domain kaufen: ob es geht, die laufende Bestellung, suchen und bestellen. */
+/** Domain kaufen: ob es geht, die Bestellung, suchen, bestellen, verlängern, mitnehmen. */
 export function useSiteDomainPurchase(siteId: string) {
   const queryClient = useQueryClient();
 
@@ -52,10 +52,34 @@ export function useSiteDomainPurchase(siteId: string) {
       queryClient.setQueryData(purchaseKey(siteId), { enabled: true, order: body.order }),
   });
 
+  const renew = useMutation({
+    mutationFn: async () => {
+      const res = await getContractsClient().sites.renewSiteDomain({
+        params: { id: siteId },
+        body: {},
+      });
+      if (res.status !== 200) throw toApiError(res);
+      return res.body.checkout_url;
+    },
+  });
+
+  const authCode = useMutation({
+    mutationFn: async () => {
+      const res = await getContractsClient().sites.getSiteDomainAuthCode({
+        params: { id: siteId },
+        body: {},
+      });
+      if (res.status !== 200) throw toApiError(res);
+      return res.body.auth_code;
+    },
+  });
+
   return {
     data: query.data ?? null,
     search: search.mutateAsync,
     order: order.mutateAsync,
-    isBusy: search.isPending || order.isPending,
+    renew: renew.mutateAsync,
+    authCode: authCode.mutateAsync,
+    isBusy: search.isPending || order.isPending || renew.isPending || authCode.isPending,
   };
 }

@@ -7,6 +7,8 @@ const api = vi.hoisted(() => ({
   getSiteDomainPurchase: vi.fn(),
   searchSiteDomainOffers: vi.fn(),
   orderSiteDomain: vi.fn(),
+  renewSiteDomain: vi.fn(),
+  getSiteDomainAuthCode: vi.fn(),
 }));
 
 vi.mock('@gruenerator/shared/api', () => ({ getContractsClient: () => ({ sites: api }) }));
@@ -31,10 +33,13 @@ function renderPurchase(hasDomain = false) {
 const order = {
   id: 'o1',
   domain: 'anna.de',
+  display_domain: 'anna.de',
   status: 'awaiting_payment' as const,
   problem: null,
   price_cents: 1500,
   checkout_url: 'https://www.mollie.com/checkout/x',
+  expires_at: null,
+  renewal: null,
   created_at: '2026-12-14T10:00:00Z',
 };
 
@@ -64,8 +69,20 @@ describe('DomainPurchase', () => {
       status: 200,
       body: {
         offers: [
-          { domain: 'anna.de', tld: 'de', available: true, price_cents: 1500 },
-          { domain: 'anna.eu', tld: 'eu', available: false, price_cents: 1500 },
+          {
+            domain: 'anna.de',
+            display_domain: 'anna.de',
+            tld: 'de',
+            available: true,
+            price_cents: 1500,
+          },
+          {
+            domain: 'anna.eu',
+            display_domain: 'anna.eu',
+            tld: 'eu',
+            available: false,
+            price_cents: 1500,
+          },
         ],
       },
     });
@@ -109,5 +126,57 @@ describe('DomainPurchase', () => {
       order.checkout_url
     );
     expect(screen.queryByLabelText('Domain kaufen')).toBeNull();
+  });
+
+  it('after a failed order says so and offers the search again', async () => {
+    api.getSiteDomainPurchase.mockResolvedValue({
+      status: 200,
+      body: {
+        enabled: true,
+        order: { ...order, status: 'failed', problem: 'taken', checkout_url: null },
+      },
+    });
+    renderPurchase();
+    expect(await screen.findByText('Fehlgeschlagen')).toBeInTheDocument();
+    expect(screen.getByText(/Betrag zurück/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Domain kaufen')).toBeInTheDocument();
+  });
+
+  it('shows a bought domain with its renewal, pays it and hands out the transfer code', async () => {
+    const payUntil = new Date(Date.now() + 10 * 86_400_000).toISOString();
+    api.getSiteDomainPurchase.mockResolvedValue({
+      status: 200,
+      body: {
+        enabled: false,
+        order: {
+          ...order,
+          domain: 'xn--grne-anna-beb.de',
+          display_domain: 'grüne-anna.de',
+          status: 'active',
+          checkout_url: null,
+          expires_at: '2027-12-14T10:00:00Z',
+          renewal: {
+            status: 'due',
+            price_cents: 1500,
+            pay_until: payUntil,
+            period_end: '2027-12-14T10:00:00Z',
+          },
+        },
+      },
+    });
+    api.renewSiteDomain.mockResolvedValue({
+      status: 200,
+      body: { checkout_url: 'https://www.mollie.com/checkout/renew' },
+    });
+    api.getSiteDomainAuthCode.mockResolvedValue({ status: 200, body: { auth_code: 'Xy7' } });
+    const user = renderPurchase(true);
+
+    expect(await screen.findByText('grüne-anna.de')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Jetzt verlängern' }));
+    await vi.waitFor(() =>
+      expect(assign).toHaveBeenCalledWith('https://www.mollie.com/checkout/renew')
+    );
+    await user.click(screen.getByRole('button', { name: 'Domain mitnehmen' }));
+    expect(await screen.findByText('Xy7')).toBeInTheDocument();
   });
 });

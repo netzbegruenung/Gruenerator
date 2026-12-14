@@ -207,8 +207,10 @@ function ConnectedDomain({
 export function DomainSettings({ siteId }: { siteId: string }) {
   const { data, isLoading, connect, check, disconnect, isBusy } = useSiteDomain(siteId);
   const purchase = useSiteDomainPurchase(siteId);
+  const bought = purchase.data?.order;
+  // We run the records of a domain we registered (or are registering), not of anything else.
   const managedDomain =
-    purchase.data?.order?.status !== 'cancelled' ? purchase.data?.order?.domain : null;
+    bought && ['paid', 'registering', 'active'].includes(bought.status) ? bought.domain : null;
   const toast = useToast();
   const [input, setInput] = useState('');
 
