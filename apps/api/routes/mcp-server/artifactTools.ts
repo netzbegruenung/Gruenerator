@@ -43,7 +43,7 @@ export function registerArtifactTools(server: McpServer, opts: { userId: string 
     {
       title: 'Inhalt lesen',
       description:
-        'Liest den INHALT eines eigenen Artefakts: Dokumenttext, Tabellenzellen, Folientexte, Board-Karten, den Text eines PDFs oder einer Datei (auch einer in ein Projekt geteilten). Die id ist der letzte Teil des Links eines Treffers von find_content oder documents (action="list"); kind folgt aus Link und Art-Angabe: …/office/<id> ist ein Dokument (doc) oder eine Tabelle (sheet), …/studio/canvas/<id> eine Präsentation (presentation) oder ein Design (canvas). Sehr lange Inhalte werden nach 100.000 Zeichen gekürzt.',
+        'Liest den INHALT eines eigenen Artefakts: Dokumenttext, Tabellenzellen, Folientexte, Board-Karten, die Texte eines Whiteboards (Notizen, Textelemente, Bereiche, Verbinder — keine Formen oder Zeichnungen), den Text eines PDFs oder einer Datei (auch einer in ein Projekt geteilten). Die id ist der letzte Teil des Links eines Treffers von find_content oder documents (action="list"); kind folgt aus Link und Art-Angabe: …/office/<id> ist ein Dokument (doc) oder eine Tabelle (sheet), …/studio/canvas/<id> eine Präsentation (presentation) oder ein Design (canvas), …/boards/<id> ein Board oder Whiteboard (board). Sehr lange Inhalte werden nach 100.000 Zeichen gekürzt.',
       inputSchema: {
         kind: z
           .enum(ARTIFACT_READ_KINDS as [ArtifactReadKind, ...ArtifactReadKind[]])

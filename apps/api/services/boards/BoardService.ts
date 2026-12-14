@@ -15,6 +15,10 @@ import { loadYjsDoc } from '../docs/yjsDocLoader.js';
 import { type TxQuery } from '../groups/createInGroup.js';
 import { markdownToPlainText } from '../markdown/MarkdownService.js';
 
+import { boardTypeOfContent } from './boardType.js';
+
+export { boardTypeOfContent };
+
 const gzipAsync = promisify(gzip);
 const _log = createLogger('BoardService');
 
@@ -196,27 +200,6 @@ export async function listUserBoards(
     [BOARDS_SUBTYPE, userId, limit, groupId]
   );
   return result as unknown as BoardListItem[];
-}
-
-/**
- * Board-Art aus `collaborative_documents.content`. Die Spalte ist `TEXT`, `pg`
- * liefert also einen String mit JSON (`{board_type, preview}`); ein Objekt wie
- * in Tests wird ebenso gelesen. Fehlt die Angabe oder ist sie unlesbar: Kanban.
- */
-export function boardTypeOfContent(content: unknown): 'kanban' | 'whiteboard' {
-  let value = content;
-  if (typeof value === 'string') {
-    try {
-      value = JSON.parse(value);
-    } catch {
-      return 'kanban';
-    }
-  }
-  return value !== null &&
-    typeof value === 'object' &&
-    (value as { board_type?: unknown }).board_type === 'whiteboard'
-    ? 'whiteboard'
-    : 'kanban';
 }
 
 export async function loadBoardState(boardId: string, userId: string): Promise<BoardState | null> {
