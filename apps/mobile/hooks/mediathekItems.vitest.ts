@@ -1,10 +1,10 @@
+import { type MediathekItem } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { mediathekEntryKey, toLibraryCard, videoProjectSlug } from './mediathekItems';
-import { type AppMediathekItem } from './useMediathek';
+import { mediathekEntryKey, officeItemOf, toLibraryCard, videoProjectSlug } from './mediathekItems';
 
 // Boundary cast: fixtures carry only the fields the mapping reads.
-const item = (fields: Record<string, unknown>) => fields as unknown as AppMediathekItem;
+const item = (fields: Record<string, unknown>) => fields as unknown as MediathekItem;
 
 describe('toLibraryCard', () => {
   it('keys a card by kind and id, so equal uuids of two kinds stay apart', () => {
@@ -54,5 +54,51 @@ describe('videoProjectSlug', () => {
 
   it('gives null for anything else', () => {
     expect(videoProjectSlug('/studio/canvas/a')).toBeNull();
+  });
+});
+
+describe('office entries', () => {
+  const office = (document_subtype: string, content = '') =>
+    item({
+      kind: 'office',
+      id: 'o1',
+      title: 'Antrag',
+      updated_at: '2026-12-14T10:00:00Z',
+      document_subtype,
+      content,
+      creator_name: 'Ada',
+      access_type: 'owner',
+      group_shares: [],
+    }) as Extract<MediathekItem, { kind: 'office' }>;
+
+  it('draws a document with its excerpt and a sheet as a table', () => {
+    expect(toLibraryCard(office('docs', 'Erster Absatz'))).toMatchObject({
+      id: 'office:o1',
+      type: 'doc',
+      documentType: 'docs',
+      content: 'Erster Absatz',
+    });
+    expect(toLibraryCard(office('sheets'))).toMatchObject({ type: 'doc', documentType: 'sheets' });
+  });
+
+  it('reads the board type and preview from the content, and survives a broken one', () => {
+    const preview = { columns: [{ title: 'Zu erledigen', count: 2 }] };
+    const card = toLibraryCard(
+      office('boards', JSON.stringify({ board_type: 'whiteboard', preview }))
+    );
+    expect(card).toMatchObject({ type: 'board', boardType: 'whiteboard', preview });
+    expect(toLibraryCard(office('boards', '<blockgroup>'))).toMatchObject({
+      type: 'board',
+      boardType: 'kanban',
+    });
+  });
+
+  it('opens each kind in its own viewer', () => {
+    expect(officeItemOf(office('docs')).kind).toBe('doc');
+    expect(officeItemOf(office('sheets')).kind).toBe('sheet');
+    expect(officeItemOf(office('presentations')).kind).toBe('presentation');
+    expect(officeItemOf(office('pdf')).kind).toBe('pdf');
+    expect(officeItemOf(office('boards')).kind).toBe('board');
+    expect(officeItemOf(office('canvas')).kind).toBe('canvas');
   });
 });

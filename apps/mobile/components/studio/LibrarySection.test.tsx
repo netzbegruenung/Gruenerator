@@ -1,3 +1,4 @@
+import { type MediathekItem } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
@@ -6,7 +7,7 @@ import * as mockReact from 'react';
 import { type ReactNode } from 'react';
 import { Alert } from 'react-native';
 
-import { type AppMediathekItem, useMediathek } from '../../hooks/useMediathek';
+import { useMediathek } from '../../hooks/useMediathek';
 
 import { LibrarySection } from './LibrarySection';
 
@@ -49,7 +50,7 @@ const design = {
   date: '2026-12-01T10:00:00Z',
   href: '/studio/canvas/c1',
   format: 'story-portrait',
-} as unknown as AppMediathekItem;
+} as unknown as MediathekItem;
 const upload = {
   kind: 'media',
   id: 'm1',
@@ -57,9 +58,9 @@ const upload = {
   createdAt: '2026-12-01T10:00:00Z',
   shareToken: 'tok',
   mediaType: 'image',
-} as unknown as AppMediathekItem;
+} as unknown as MediathekItem;
 
-function library(items: AppMediathekItem[], overrides: Partial<Library> = {}): Library {
+function library(items: MediathekItem[], overrides: Partial<Library> = {}): Library {
   return {
     items,
     hasMore: false,
@@ -150,7 +151,7 @@ describe('LibrarySection', () => {
   it('opens on two rows and shows the rest on „Mehr anzeigen"', async () => {
     const designs = Array.from(
       { length: 12 },
-      (_, i) => ({ ...design, id: `c${i}`, title: `Design ${i}` }) as AppMediathekItem
+      (_, i) => ({ ...design, id: `c${i}`, title: `Design ${i}` }) as MediathekItem
     );
     mockUseMediathek.mockReturnValue(library(designs));
     await render(<LibrarySection search="" />);

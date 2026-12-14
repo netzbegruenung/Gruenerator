@@ -4,27 +4,22 @@ import {
   type MediathekItem,
 } from '@gruenerator/contracts';
 import { getContractsClient, getGlobalApiClient } from '@gruenerator/shared/api';
-import { mediaApi } from '@gruenerator/shared/media-library';
+import { mediaApi, removeOfficeEntry, renameOfficeEntry } from '@gruenerator/shared/media-library';
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
-
-/**
- * The entries the app draws. Documents and boards (`kind: 'office'`) come only
- * with `office=1`, which the app does not send yet; the filter keeps the type
- * honest until it does.
- */
-export type AppMediathekItem = Exclude<MediathekItem, { kind: 'office' }>;
-const isAppItem = (item: MediathekItem): item is AppMediathekItem => item.kind !== 'office';
 
 /** Web's key: a restore from the Papierkorb invalidates `['content']` for every kind. */
 export const MEDIATHEK_QUERY_KEY = ['content', 'mediathek'] as const;
 
 const PAGE_SIZE = 30;
 
+/** What „Umbenennen" works on: a design or a document, sheet, deck or board. */
+export type RenamableItem = Extract<MediathekItem, { kind: 'canvas' | 'office' }>;
+
 /**
- * „Deine Inhalte" of the Studio: the one list web's Studio reads
- * (`GET /api/content/mediathek`), with its type and format filters, plus the
- * card actions. Same endpoints as web's `useMediathek`.
+ * „Deine Inhalte" of the Workplace: the one list web's Workplace reads
+ * (`GET /api/content/mediathek?office=1`), with its type and format filters,
+ * plus the card actions. Same endpoints as web's `useMediathek`.
  */
 export function useMediathek(filters: {
   typ: MediathekFilter;
@@ -40,6 +35,8 @@ export function useMediathek(filters: {
         query: {
           typ,
           sort: 'newest',
+          // Documents and boards too; older app builds never send this.
+          office: '1',
           limit: String(PAGE_SIZE),
           offset: String(pageParam),
           ...(search ? { search } : {}),
@@ -55,8 +52,8 @@ export function useMediathek(filters: {
     placeholderData: keepPreviousData,
   });
 
-  const items = useMemo<AppMediathekItem[]>(
-    () => (query.data?.pages ?? []).flatMap((page) => page.items.filter(isAppItem)),
+  const items = useMemo<MediathekItem[]>(
+    () => (query.data?.pages ?? []).flatMap((page) => page.items),
     [query.data]
   );
 
@@ -69,13 +66,15 @@ export function useMediathek(filters: {
 
   /** Moves the item to the Papierkorb; true when that worked. */
   const remove = useCallback(
-    async (item: AppMediathekItem): Promise<boolean> => {
+    async (item: MediathekItem): Promise<boolean> => {
       try {
         if (item.kind === 'media') {
           if (!(await mediaApi.deleteMedia(item.id)).success) return false;
         } else if (item.kind === 'canvas') {
           const res = await getContractsClient().canvas.remove({ params: { id: item.id } });
           if (res.status !== 200) return false;
+        } else if (item.kind === 'office') {
+          if ((await removeOfficeEntry(item)) !== 200) return false;
         } else if (item.kind === 'videoProject') {
           const res = await getContractsClient().videoProjects.delete({ params: { id: item.id } });
           if (res.status !== 200) return false;
@@ -103,10 +102,14 @@ export function useMediathek(filters: {
   );
 
   const rename = useCallback(
-    async (id: string, title: string): Promise<boolean> => {
-      const res = await getContractsClient().canvas.update({ params: { id }, body: { title } });
-      if (res.status === 200) refreshAll();
-      return res.status === 200;
+    async (item: RenamableItem, title: string): Promise<boolean> => {
+      const status =
+        item.kind === 'office'
+          ? await renameOfficeEntry(item, title)
+          : (await getContractsClient().canvas.update({ params: { id: item.id }, body: { title } }))
+              .status;
+      if (status === 200) refreshAll();
+      return status === 200;
     },
     [refreshAll]
   );

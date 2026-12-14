@@ -1,11 +1,20 @@
-import { type CanvasFormatId, type MediathekFilter } from '@gruenerator/contracts';
+import {
+  type CanvasFormatId,
+  type MediathekFilter,
+  type MediathekItem,
+} from '@gruenerator/contracts';
 import { DESIGN_FORMAT_OPTIONS, STUDIO_LIBRARY_FILTERS } from '@gruenerator/shared/studio';
 import { useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { mediathekEntryKey, toLibraryCard, videoProjectSlug } from '../../hooks/mediathekItems';
-import { type AppMediathekItem, useMediathek } from '../../hooks/useMediathek';
+import {
+  mediathekEntryKey,
+  officeItemOf,
+  toLibraryCard,
+  videoProjectSlug,
+} from '../../hooks/mediathekItems';
+import { type RenamableItem, useMediathek } from '../../hooks/useMediathek';
 import { type RecentItem } from '../../hooks/useRecentActivity';
 import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, typography } from '../../theme';
@@ -15,6 +24,7 @@ import { ChipGroup, type ChipOption } from '../common/ChipGroup';
 import { ListRow } from '../common/ListRow';
 import { RecentItemsSection, useRecentCardColumns } from '../common/RecentItemsSection';
 import { RenameSheet } from '../common/RenameSheet';
+import { pushOfficeItem } from '../office/officeItem';
 
 const ALL_FORMATS = 'all';
 /** „Deine Inhalte" opens on two rows, as on web; „Mehr anzeigen" shows the rest. */
@@ -24,13 +34,14 @@ const FORMAT_CHIPS: ChipOption[] = [
   ...DESIGN_FORMAT_OPTIONS.map((option) => ({ id: option.format, label: option.label })),
 ];
 
-type Canvas = Extract<AppMediathekItem, { kind: 'canvas' }>;
+type Canvas = Extract<MediathekItem, { kind: 'canvas' }>;
 
 /**
- * „Deine Inhalte": everything in the person's Mediathek — designs, Sharepics,
- * KI-Bilder, Reels, Video-Editor projects, uploads — with web's type filter and,
- * for designs, the format filter. A design's ⋮ duplicates, renames or deletes it,
- * everything else can be deleted; all of it moves to the Papierkorb.
+ * „Deine Inhalte": everything in the person's Workplace — designs, documents,
+ * sheets, decks, boards, Sharepics, KI-Bilder, Reels, Video-Editor projects,
+ * uploads — with web's type filter and, for designs, the format filter. A
+ * design's ⋮ duplicates, renames or deletes it, an office entry renames or
+ * deletes it, everything else can be deleted; all of it moves to the Papierkorb.
  */
 export function LibrarySection({ search }: { search: string }) {
   const theme = useTheme();
@@ -38,8 +49,8 @@ export function LibrarySection({ search }: { search: string }) {
   const [typ, setTyp] = useState<MediathekFilter>('all');
   const [format, setFormat] = useState<CanvasFormatId | null>(null);
   const library = useMediathek({ typ, search, format: typ === 'design' ? format : null });
-  const [active, setActive] = useState<AppMediathekItem | null>(null);
-  const [renaming, setRenaming] = useState<Canvas | null>(null);
+  const [active, setActive] = useState<MediathekItem | null>(null);
+  const [renaming, setRenaming] = useState<RenamableItem | null>(null);
   // The action that waits for the menu to leave: a second sheet cannot rise
   // while the first is still sliding out (see `BottomSheet.onDismissed`).
   const afterClose = useRef<(() => void) | null>(null);
@@ -54,8 +65,11 @@ export function LibrarySection({ search }: { search: string }) {
   const shown = expanded ? cards : cards.slice(0, columns * COLLAPSED_ROWS);
   const canExpand = !expanded && (cards.length > shown.length || library.hasMore);
 
-  const open = (item: AppMediathekItem) => {
+  const open = (item: MediathekItem) => {
     switch (item.kind) {
+      case 'office':
+        pushOfficeItem(router, officeItemOf(item));
+        return;
       case 'media':
         router.push({
           pathname: '/(fullscreen)/pushed-content',
@@ -97,7 +111,7 @@ export function LibrarySection({ search }: { search: string }) {
     setActive(null);
   };
 
-  const confirmDelete = (item: AppMediathekItem) => {
+  const confirmDelete = (item: MediathekItem) => {
     const title = item.kind === 'media' ? (item.title ?? 'Ohne Titel') : item.title;
     Alert.alert(
       'Löschen?',
@@ -128,7 +142,7 @@ export function LibrarySection({ search }: { search: string }) {
     const item = renaming;
     setRenaming(null);
     if (!item) return;
-    void library.rename(item.id, title).then(
+    void library.rename(item, title).then(
       (ok) => {
         if (!ok) Alert.alert('Umbenennen fehlgeschlagen', 'Bitte versuche es erneut.');
       },
@@ -195,7 +209,7 @@ export function LibrarySection({ search }: { search: string }) {
             <Text style={[styles.hint, { color: theme.textSecondary }]}>
               {filtered
                 ? 'Versuche einen anderen Suchbegriff oder Filter.'
-                : 'Was du im Chat an Sharepics und KI-Bildern erstellst, landet automatisch hier, ebenso Reels und Designs.'}
+                : 'Was du im Chat an Sharepics, KI-Bildern und Dokumenten erstellst, landet automatisch hier, ebenso Reels, Designs und Boards.'}
             </Text>
           </View>
         ) : null}
@@ -234,18 +248,18 @@ export function LibrarySection({ search }: { search: string }) {
               onPress={() => closeMenu(() => open(active))}
             />
             {active.kind === 'canvas' ? (
-              <>
-                <ListRow
-                  icon="copy-outline"
-                  title="Duplizieren"
-                  onPress={() => closeMenu(() => duplicate(active))}
-                />
-                <ListRow
-                  icon="create-outline"
-                  title="Umbenennen"
-                  onPress={() => closeMenu(() => setRenaming(active))}
-                />
-              </>
+              <ListRow
+                icon="copy-outline"
+                title="Duplizieren"
+                onPress={() => closeMenu(() => duplicate(active))}
+              />
+            ) : null}
+            {active.kind === 'canvas' || active.kind === 'office' ? (
+              <ListRow
+                icon="create-outline"
+                title="Umbenennen"
+                onPress={() => closeMenu(() => setRenaming(active))}
+              />
             ) : null}
             <ListRow
               icon="trash-outline"

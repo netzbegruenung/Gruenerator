@@ -1,3 +1,3 @@
-import { StudioScreen } from '../../components/studio/StudioScreen';
+import { WorkplaceScreen } from '../../components/studio/WorkplaceScreen';
 
-export default StudioScreen;
+export default WorkplaceScreen;
