@@ -268,6 +268,24 @@ export const abrechnungListResponseSchema = z.object({
   abrechnungen: z.array(abrechnungSchema),
 });
 
+// ── Profil (Einstellungen → Reisekosten) ─────────────────────────────────────
+
+/**
+ * The fixed details every claim needs, kept on the server so the chat can fill
+ * them in: the address is also where each trip starts. Bank details are not
+ * part of it — they stay in the browser and are written in by hand on a claim
+ * made in the chat.
+ */
+export const reisekostenProfilSchema = z.object({
+  funktion: z.string().max(200),
+  wahlBeschlussVom: z.string().max(200),
+  strasse: z.string().max(200),
+  hausnr: z.string().max(20),
+  plz: z.string().max(10),
+  ort: z.string().max(200),
+  telefon: z.string().max(50),
+});
+
 // ── /formular (official form template + field map) ───────────────────────────
 
 /** A box in PDF user space (origin bottom-left, points). */
@@ -400,6 +418,7 @@ export type AbrechnungStatus = z.infer<typeof abrechnungStatusSchema>;
 export type Abrechnung = z.infer<typeof abrechnungSchema>;
 export type AbrechnungCreateBody = z.infer<typeof abrechnungCreateBodySchema>;
 export type AbrechnungUpdateBody = z.infer<typeof abrechnungUpdateBodySchema>;
+export type ReisekostenProfil = z.infer<typeof reisekostenProfilSchema>;
 export type FormFieldKey = (typeof FORM_FIELD_KEYS)[number];
 export type FormField = z.infer<typeof formFieldSchema>;
 export type ReisekostenFormMap = z.infer<typeof reisekostenFormMapSchema>;

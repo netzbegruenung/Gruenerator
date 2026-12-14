@@ -18,6 +18,7 @@ import {
   extractBelegResponseSchema,
   formularResponseSchema,
   rateKeySchema,
+  reisekostenProfilSchema,
   reisekostenErrorResponseSchema,
 } from '../schemas/reisekosten.js';
 
@@ -89,6 +90,21 @@ export const reisekostenContract = c.router(
       body: abrechnungUpdateBodySchema,
       responses: { 200: abrechnungSchema, 404: reisekostenErrorResponseSchema },
       summary: 'Update state, belege metadata or status of an Abrechnung',
+    },
+
+    getProfil: {
+      method: 'GET',
+      path: '/api/reisekosten/profil',
+      responses: { 200: reisekostenProfilSchema },
+      summary: 'The fixed details (Funktion, address, phone) every claim starts from',
+    },
+
+    putProfil: {
+      method: 'PUT',
+      path: '/api/reisekosten/profil',
+      body: reisekostenProfilSchema,
+      responses: { 200: reisekostenProfilSchema },
+      summary: 'Save the fixed details for claims',
     },
 
     deleteAbrechnung: {

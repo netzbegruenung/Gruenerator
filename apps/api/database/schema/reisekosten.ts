@@ -16,6 +16,8 @@ export const reisekostenAbrechnungen = pgTable(
     /** 'entwurf' | 'eingereicht' — CHECK in the migration, z.enum at the HTTP edge. */
     status: text('status').notNull().default('entwurf'),
     state: jsonb('state').$type<ReisekostenServerState>().notNull(),
+    /** The chat it was made in, so a later turn there edits it instead of making a second. */
+    thread_id: uuid('thread_id'),
     belege: jsonb('belege')
       .$type<BelegMeta[]>()
       .notNull()
@@ -35,3 +37,20 @@ export const reisekostenAbrechnungen = pgTable(
 );
 
 export type ReisekostenAbrechnungRow = InferSelectModel<typeof reisekostenAbrechnungen>;
+
+// Fixed details for every claim (Einstellungen → Reisekosten). See
+// migrations/zz_20261214_reisekosten_profile.sql: bank details are not here,
+// they stay in the browser.
+export const reisekostenProfile = pgTable('reisekosten_profile', {
+  user_id: uuid('user_id').primaryKey(),
+  funktion: text('funktion').notNull().default(''),
+  wahl_beschluss_vom: text('wahl_beschluss_vom').notNull().default(''),
+  strasse: text('strasse').notNull().default(''),
+  hausnr: text('hausnr').notNull().default(''),
+  plz: text('plz').notNull().default(''),
+  ort: text('ort').notNull().default(''),
+  telefon: text('telefon').notNull().default(''),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type ReisekostenProfilRow = InferSelectModel<typeof reisekostenProfile>;

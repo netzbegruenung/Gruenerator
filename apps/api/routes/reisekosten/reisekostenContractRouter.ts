@@ -3,10 +3,12 @@
  *   - extractBeleg:   classify + extract a beleg (from its text, or OCR for scans)
  *   - formular:       blank official form + field map; the browser fills it
  *   - *Abrechnung(en): saved drafts, owner-scoped, trashed into the Papierkorb
+ *   - *Profil:        the fixed details (Funktion, address, phone) every claim starts from
  *
- * The browser computes and renders the PDF; bank details, address and phone
- * never arrive here — the contract's `reisekostenServerStateSchema` strips them
- * and the service parses once more before writing.
+ * The browser computes and renders the PDF. A saved Abrechnung never carries
+ * address, phone or bank details — the contract's `reisekostenServerStateSchema`
+ * strips them and the service parses once more before writing. Address and
+ * phone live once in the Profil instead; bank details never arrive here.
  *
  * requireAuth is applied at the path prefix in routes.ts, so `req.user` is
  * always present; getUserId() throws only as a safety guard.
@@ -23,6 +25,10 @@ import {
   updateAbrechnung,
 } from '../../services/reisekosten/abrechnungService.js';
 import { getFormular } from '../../services/reisekosten/formularService.js';
+import {
+  getReisekostenProfil,
+  saveReisekostenProfil,
+} from '../../services/reisekosten/profilService.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
 
@@ -82,6 +88,16 @@ export const reisekostenContractRouter = s.router(reisekostenContract, {
     const row = await updateAbrechnung(getUserId(args.req), args.params.idOrSlug, args.body);
     return row ? { status: 200 as const, body: toAbrechnung(row) } : NOT_FOUND;
   },
+
+  getProfil: async (args) => ({
+    status: 200 as const,
+    body: await getReisekostenProfil(getUserId(args.req)),
+  }),
+
+  putProfil: async (args) => ({
+    status: 200 as const,
+    body: await saveReisekostenProfil(getUserId(args.req), args.body),
+  }),
 
   deleteAbrechnung: async (args) => {
     const done = await trashAbrechnung(getUserId(args.req), args.params.idOrSlug);
