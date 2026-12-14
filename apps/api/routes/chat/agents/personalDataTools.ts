@@ -1355,15 +1355,15 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         if (!threadId) {
           const direct = await maybeRunHeadlessDirectWrite(state, threadId, pending);
           if (direct) {
-            groundNote(
-              sourceRegistry,
-              'Karte hinzufügen',
-              single
-                ? `„${titles[0]}" wurde zu „${board.title}" hinzugefügt.`
-                : 'ok' in direct
-                  ? direct.note
-                  : ''
-            );
+            // Erfolgs-Notiz nur bei ok — bei { error } (z. B. Refusal aus dem
+            // Executor) darf der Lauf nicht erfolgreich aussehen.
+            const note =
+              'ok' in direct
+                ? single
+                  ? `„${titles[0]}" wurde zu „${board.title}" hinzugefügt.`
+                  : direct.note
+                : '';
+            groundNote(sourceRegistry, 'Karte hinzufügen', note);
             return direct;
           }
           return { error: 'Hinzufügen ist in diesem Kontext nicht möglich.' };

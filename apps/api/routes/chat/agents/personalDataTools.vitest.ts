@@ -740,7 +740,8 @@ describe('boards_tasks', () => {
       message: 'Board wurde aktualisiert (1 Änderung).',
       url: '/boards/b1',
     });
-    const c = ctx('u1');
+    const registry = createSourceRegistry();
+    const c = ctx('u1', [], registry);
     c.threadId = null;
     c.state.headlessAllowWrites = true;
     const out = (await exec(makeBoardsTasksTool(c), {
@@ -754,6 +755,8 @@ describe('boards_tasks', () => {
     const action = executeAction.mock.calls[0]![0] as { type: string };
     expect(action.type).toBe('modify_board');
     expect(emitToolConfirmAction).not.toHaveBeenCalled();
+    // Erfolgs-Notiz landet im Registry (single card → feste Erfolgsformulierung)
+    expect(registry.renderAll()).toContain('wurde zu');
   });
 
   it('add_card headless mit allowWrites: Refusal aus dem Executor wird als error durchgereicht', async () => {
@@ -761,7 +764,8 @@ describe('boards_tasks', () => {
     const refusal = new Error('Du kannst in diesem Projekt nichts anlegen.');
     refusal.name = 'ConfirmActionRefusal';
     executeAction.mockRejectedValue(refusal);
-    const c = ctx('u1');
+    const registry = createSourceRegistry();
+    const c = ctx('u1', [], registry);
     c.threadId = null;
     c.state.headlessAllowWrites = true;
     const out = (await exec(makeBoardsTasksTool(c), {
@@ -771,6 +775,8 @@ describe('boards_tasks', () => {
     })) as { error?: string };
     expect(out.error).toBe('Du kannst in diesem Projekt nichts anlegen.');
     expect(emitToolConfirmAction).not.toHaveBeenCalled();
+    // Fehlgeschlagener Direct Write darf keine Erfolgs-Notiz grounden
+    expect(registry.renderAll()).not.toContain('wurde zu');
   });
 
   it('add_card emits a modify_board confirm (does not write directly)', async () => {
