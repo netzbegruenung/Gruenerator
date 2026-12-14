@@ -93,6 +93,7 @@ function taskFields(s: AgentEditorSession) {
     recurrence: scheduleToRecurrence(s.schedule),
     delivery: s.schedule.delivery,
     emailNotify: s.schedule.emailNotify,
+    allowWrites: s.schedule.allowWrites,
     timezone: s.schedule.timezone,
   };
 }

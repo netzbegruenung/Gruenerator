@@ -33,7 +33,6 @@ import { loadProjectRunContext, type ProjectRunContext } from '../groups/project
 import { createNotification } from '../notifications/NotificationService.js';
 
 import { isLastRun, lastRunNote } from './recurringEnd.js';
-
 import {
   bumpRecurringFailureCount,
   finishRecurringTaskRun,
@@ -119,6 +118,10 @@ export async function runRecurringTask(
         // Honor the bound agent's tool selection; the default universal agent
         // (no agent_identifier) keeps the full tool set.
         restrictToAgentTools: !!task.agent_identifier,
+        // Opt-in der Aufgabe: create-artige Confirm-Aktionen (z. B. add_card)
+        // dürfen im Hintergrund direkt laufen — es gäbe sonst niemanden, der
+        // die Bestätigungskarte quittiert.
+        allowWrites: task.allow_writes,
         ...(project && { project }),
       },
       { verifyInstruction: task.instruction },

@@ -131,7 +131,9 @@ NUTZE bei jeder Änderung an einem vorhandenen Dokument, mit dem Wortlaut der Pe
       // übernehmen." was refused by `acceptsOffer`, #6219). Others keep the text.
       // Also on confirm=true: the model asked in prose first and then set the
       // flag itself (live 01.12.) — for a card client only the click writes.
-      if (ctx.sse?.rendersConfirmAction('edit_doc_text')) {
+      // Ohne Thread (Hintergrundlauf) gibt es niemanden, der die Karte
+      // bestätigt — dann läuft der confirmGate unten, der sauber verweigert.
+      if (ctx.threadId && ctx.sse?.rendersConfirmAction('edit_doc_text')) {
         const pending: PendingAction = {
           actionId: newActionId(),
           threadId: ctx.threadId,

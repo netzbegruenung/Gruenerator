@@ -144,6 +144,19 @@ export function RecurrenceFields({ value, onChange }: RecurrenceFieldsProps) {
         />
         Zusätzlich per E-Mail benachrichtigen
       </label>
+
+      <label className="flex items-center gap-sm text-sm font-medium">
+        <input
+          type="checkbox"
+          className="h-4 w-4"
+          checked={value.allowWrites}
+          onChange={(e) => patch({ allowWrites: e.target.checked })}
+        />
+        <span>
+          Schreibzugriffe im Lauf erlauben (z. B. Karten auf einem Board anlegen). Löschen und
+          Teilen bleiben immer verweigert.
+        </span>
+      </label>
     </div>
   );
 }

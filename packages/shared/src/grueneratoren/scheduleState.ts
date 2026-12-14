@@ -41,6 +41,12 @@ export interface ScheduleState {
   timezone: string;
   /** Additionally notify by email when a run completes (in-app is always on). */
   emailNotify: boolean;
+  /**
+   * Opt-in for background writes: create-type actions (e.g. adding board cards)
+   * then execute directly in the headless run instead of being refused for
+   * lack of a confirmable thread. Deletes/shares stay refused.
+   */
+  allowWrites: boolean;
 }
 
 export const DEFAULT_SCHEDULE: ScheduleState = {
@@ -52,6 +58,7 @@ export const DEFAULT_SCHEDULE: ScheduleState = {
   delivery: 'document',
   timezone: 'Europe/Berlin',
   emailNotify: true,
+  allowWrites: false,
 };
 
 /** ScheduleState → the wire recurrence (omitting the fields the frequency ignores). */
@@ -69,7 +76,7 @@ export function scheduleToRecurrence(s: ScheduleState): ScheduleRecurrence {
 
 /** A saved task → editable ScheduleState (for the builder's edit mode). */
 export function recurrenceToSchedule(
-  task: Pick<RecurringTask, 'recurrence' | 'delivery' | 'timezone' | 'emailNotify'>
+  task: Pick<RecurringTask, 'recurrence' | 'delivery' | 'timezone' | 'emailNotify' | 'allowWrites'>
 ): ScheduleState {
   const r = task.recurrence;
   return {
@@ -82,6 +89,7 @@ export function recurrenceToSchedule(
     delivery: task.delivery === 'summary' ? 'document' : task.delivery,
     timezone: task.timezone,
     emailNotify: task.emailNotify,
+    allowWrites: task.allowWrites ?? false,
   };
 }
 
