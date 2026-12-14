@@ -43,6 +43,8 @@ In the Nango dashboard, add these integrations:
 | `jira`          | Atlassian (Jira)       | `read:jira-work`, `read:jira-user`                                     |
 | `confluence`    | Atlassian (Confluence) | `read:confluence-content.all`, `read:confluence-space.summary`         |
 
+For the Outlook mail pilot, add a separate Outlook integration with ID `microsoft-mail` and delegated scopes `User.Read Mail.Read offline_access`. The app shows it to instance admins under **Konnektoren**.
+
 OAuth redirect URI for all providers: `https://nango.gruenerator.eu/oauth/callback`
 
 ## Architecture
