@@ -1,14 +1,14 @@
 import { useDebouncedSearch } from '@gruenerator/shared/studio-assets';
-import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { MEDIATHEK_QUERY_KEY } from '../../hooks/useMediathek';
 import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, typography } from '../../theme';
 import { GRID_MAX_WIDTH } from '../../theme/layout';
+import { ScreenScaffold } from '../navigation/ScreenScaffold';
 import { useShareToken } from '../studio-assets/useShareToken';
 
 import { FormatStrip } from './FormatStrip';
@@ -17,15 +17,14 @@ import { PopularVorlagenRow, VorlagenCategories } from './VorlagenShelves';
 import { WorkplaceSearchPill } from './WorkplaceSearchPill';
 
 /**
- * Web's `/workplace` on the phone (route `/(focused)/studio`, kept for links and
- * favourites): the centred question and the search pill of `WorkplaceSearchHero`,
+ * Web's `/workplace` on the phone, the Workplace tab (route `/studio`, kept for
+ * links and favourites): the centred question and the search pill of `WorkplaceSearchHero`,
  * then start a design or document by format, „Deine Inhalte" with
  * its filters, then the Vorlagen. While searching only the own content shows,
  * as on web.
  */
 export function WorkplaceScreen() {
   const theme = useTheme();
-  const router = useRouter();
   const queryClient = useQueryClient();
   const token = useShareToken();
   const [searchInput, setSearchInput] = useState('');
@@ -54,22 +53,7 @@ export function WorkplaceScreen() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <Pressable
-              onPress={() => router.push('/(focused)/sticker')}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Sticker & Hintergründe"
-              style={styles.headerButton}
-            >
-              <Ionicons name="happy-outline" size={22} color={theme.text} />
-            </Pressable>
-          ),
-        }}
-      />
+    <ScreenScaffold title="Workplace">
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -97,13 +81,11 @@ export function WorkplaceScreen() {
           </>
         )}
       </ScrollView>
-    </View>
+    </ScreenScaffold>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  headerButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   content: {
     width: '100%',
     maxWidth: GRID_MAX_WIDTH,

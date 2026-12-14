@@ -39,6 +39,10 @@ import { threadRoute } from '../utils/threadRoute';
 
 // Hoisted above the imports by babel-jest.
 jest.unmock('expo-router');
+// The tab bar's Start icon; its module pulls in the whole chat package.
+jest.mock('../components/chat/GrueneratorLoadingIcon', () => ({
+  GrueneratorLoadingIcon: () => null,
+}));
 
 const Stub = () => <Text>stub</Text>;
 
@@ -58,6 +62,10 @@ const tree = {
   '+not-found': NotFoundScreen,
   '(tabs)/_layout': HomeLayout,
   '(tabs)/start': Stub,
+  '(tabs)/projekte': Stub,
+  '(tabs)/studio': Stub,
+  '(tabs)/tools': Stub,
+  '(focused)/projekte/[id]/index': Stub,
   '(focused)/_layout': FocusedLayout,
   // Alphabetically first in `(focused)` — the screen a misplaced anchor slides in.
   '(focused)/agents': Stub,
@@ -179,6 +187,41 @@ describe('legacy notebook paths keep resolving', () => {
       initialUrl: '/notebook-detail?notebookId=berlin-notebook&kind=system',
     });
     expect(r.getPathname()).toBe('/notebook/berlin-notebook');
+  });
+});
+
+describe('the four tabs', () => {
+  it('a tool opened from the Tools tab backs out to the Tools tab', async () => {
+    const r = await renderRouter(tree, { initialUrl: '/tools' });
+    await act(() => router.push('/(focused)/scanner'));
+    await act(() => router.back());
+    expect(r.getPathname()).toBe('/tools');
+  });
+
+  it('leaving a project lands on the Projekte tab without a second home beneath', async () => {
+    const r = await renderRouter(tree, { initialUrl: '/start' });
+    await act(() => router.push('/projekte'));
+    await act(() => router.push('/(focused)/projekte/p1'));
+    await act(() => router.dismissTo('/projekte'));
+    expect(r.getPathname()).toBe('/projekte');
+    expect(rootShape(r)).not.toContain('(focused)');
+    expect(rootShape(r).match(/\(tabs\)/g)).toHaveLength(1);
+  });
+
+  it('home from a screen above another tab goes back to Start', async () => {
+    const r = await renderRouter(tree, { initialUrl: '/studio' });
+    await act(() => router.push('/(focused)/chat-conversation?threadId=a'));
+    await act(() => goHome());
+    expect(r.getPathname()).toBe('/start');
+    expect(rootShape(r)).not.toContain('(focused)');
+  });
+
+  it('home from the root of another tab switches to Start (the drawer wordmark)', async () => {
+    const r = await renderRouter(tree, { initialUrl: '/start' });
+    await act(() => router.navigate('/projekte'));
+    await act(() => goHome());
+    expect(r.getPathname()).toBe('/start');
+    expect(rootShape(r).match(/\(tabs\)/g)).toHaveLength(1);
   });
 });
 

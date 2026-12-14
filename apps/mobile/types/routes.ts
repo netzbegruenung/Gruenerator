@@ -9,9 +9,12 @@ import type { Href } from 'expo-router';
  * All valid app routes as a union type
  */
 export type AppRoute =
-  // Home: the Chat | Arbeiten pager
+  // The tabs: Start (the chat), Projekte, Workplace, Tools
   | '/'
   | '/start'
+  | '/projekte'
+  | '/studio'
+  | '/tools'
   // Tools
   | '/(focused)/reel'
   | '/(focused)/parteitage'
@@ -19,7 +22,6 @@ export type AppRoute =
   | '/(focused)/sites/[id]'
   | '/(fullscreen)/video-editor'
   | '/(focused)/scanner'
-  | '/(focused)/studio'
   | '/(focused)/vorlagen'
   | '/(focused)/profilbild'
   | '/(focused)/sticker'
@@ -41,7 +43,6 @@ export type AppRoute =
   | '/notebook/[id]/chat'
   | '/(focused)/notebook-reader'
   | '/(focused)/agents'
-  | '/(focused)/projekte'
   // Fullscreen routes
   | '/(fullscreen)/subtitle-editor';
 

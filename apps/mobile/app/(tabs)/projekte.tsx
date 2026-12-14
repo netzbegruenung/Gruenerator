@@ -15,18 +15,18 @@ import {
   useWindowDimensions,
 } from 'react-native';
 
-import { NeutralBackdrop } from '../../../components/common/NeutralBackdrop';
-import { SkeletonBar, SkeletonGroup } from '../../../components/common/Skeleton';
-import { ScreenScaffold } from '../../../components/navigation/ScreenScaffold';
-import { useProjekteTone } from '../../../components/projekte/projekteTone';
-import { ProjektTile } from '../../../components/projekte/ProjektTile';
-import { MOBILE_SYSTEM_NOTEBOOKS } from '../../../config/notebooksConfig';
-import { useAddedRecipes } from '../../../hooks/agents/useAddedRecipes';
-import { useOwnRecipes } from '../../../hooks/agents/useOwnRecipes';
-import { useUserGroups, type GroupSummary } from '../../../hooks/useGroups';
-import { useItemUsage } from '../../../hooks/useItemUsage';
-import { useNotebookCollections } from '../../../hooks/useNotebookCollections';
-import { useTheme } from '../../../hooks/useTheme';
+import { NeutralBackdrop } from '../../components/common/NeutralBackdrop';
+import { SkeletonBar, SkeletonGroup } from '../../components/common/Skeleton';
+import { ScreenScaffold } from '../../components/navigation/ScreenScaffold';
+import { useProjekteTone } from '../../components/projekte/projekteTone';
+import { ProjektTile } from '../../components/projekte/ProjektTile';
+import { MOBILE_SYSTEM_NOTEBOOKS } from '../../config/notebooksConfig';
+import { useAddedRecipes } from '../../hooks/agents/useAddedRecipes';
+import { useOwnRecipes } from '../../hooks/agents/useOwnRecipes';
+import { useUserGroups, type GroupSummary } from '../../hooks/useGroups';
+import { useItemUsage } from '../../hooks/useItemUsage';
+import { useNotebookCollections } from '../../hooks/useNotebookCollections';
+import { useTheme } from '../../hooks/useTheme';
 import {
   colors,
   spacing,
@@ -36,11 +36,10 @@ import {
   darkTheme,
   BODY_FONT,
   HEADING_FONT_BOLD,
-} from '../../../theme';
-import { CONTENT_MAX_WIDTH } from '../../../theme/layout';
-import { routeWithParams } from '../../../types/routes';
-import { formatRelativeDate } from '../../../utils/date';
-import { goBackOr } from '../../../utils/navigation';
+} from '../../theme';
+import { CONTENT_MAX_WIDTH } from '../../theme/layout';
+import { routeWithParams } from '../../types/routes';
+import { formatRelativeDate } from '../../utils/date';
 
 /**
  * Projekte — die mobile Ansicht dessen, was das Web Gruppen nennt.
@@ -119,7 +118,6 @@ export default function ProjekteScreen() {
   // (focused) has no tab bar, so a bare router.back() strands the user when this
   // screen is the stack root — e.g. reached via gruppen-join's router.replace on
   // a cold deep link. Fall back to a tab, mirroring gruppen-join's own guard.
-  const handleBack = useCallback(() => goBackOr('/start'), []);
 
   const openNotebook = useCallback(
     (id: string, title: string) => router.push(routeWithParams('/notebook/[id]', { id, title })),
@@ -224,7 +222,7 @@ export default function ProjekteScreen() {
   }
 
   return (
-    <ScreenScaffold backdrop={<NeutralBackdrop />} title="Projekte" onBack={handleBack}>
+    <ScreenScaffold backdrop={<NeutralBackdrop />} title="Projekte">
       <ScrollView
         contentContainerStyle={[styles.column, styles.scrollContent]}
         showsVerticalScrollIndicator={false}

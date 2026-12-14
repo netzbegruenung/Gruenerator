@@ -1,6 +1,5 @@
 import { toolIconKey, type ToolIconKey } from '@gruenerator/shared/icons';
 import { DOKU_URL, NEWSLETTER_SIGNUP_URL } from '@gruenerator/shared/links';
-import { type IoniconsIconName } from '@react-native-vector-icons/ionicons';
 import { Platform } from 'react-native';
 
 import { isVideoEditorSupported } from '../../services/videoEditorSupport';
@@ -38,14 +37,6 @@ const MARKTPLATZ: ToolDef = {
   route: '/(focused)/marktplatz',
 };
 
-const PROJEKTE: ToolDef = {
-  id: 'projekte',
-  title: 'Projekte',
-  description: 'Chats & Inhalte bündeln',
-  icon: toolIconKey('projekte'),
-  route: '/(focused)/projekte',
-};
-
 const SCANNER: ToolDef = {
   id: 'scanner',
   title: 'Scanner',
@@ -55,21 +46,8 @@ const SCANNER: ToolDef = {
 };
 
 /**
- * Web's `/workplace` (formerly Studio and Office): new designs and documents,
- * „Deine Inhalte" and the Vorlagen. Id `studio` is F1 (favourites); it replaced
- * the Vorlagen tile (id `vorlagen`, still read by the favourites migration).
- */
-const STUDIO: ToolDef = {
-  id: 'studio',
-  title: 'Workplace',
-  description: 'Designs, Dokumente & Videos',
-  icon: toolIconKey('studio'),
-  route: '/(focused)/studio',
-};
-
-/**
- * The Studio tools, mirroring web's Studio overview: the create menu on
- * Arbeiten, and the drawer once starred. Sharepics and KI-Bilder are made in
+ * The Studio tools, mirroring web's Studio overview: „Erstellen" on the Tools
+ * tab, and the drawer once starred. Sharepics and KI-Bilder are made in
  * the chat, as on web — the Bild-Editor and its tile are gone.
  */
 export const STUDIO_TOOLS: ToolDef[] = [
@@ -121,30 +99,18 @@ export const PARTEITAGE_TOOL: ToolDef = {
 };
 
 /**
- * Ionicons equivalents of the studio tools' shared glyph keys, for the places
- * that speak Ionicons (`EmptyState`, the create sheet's rows).
- */
-export const STUDIO_TOOL_GLYPHS: Record<string, IoniconsIconName> = {
-  reel: 'videocam',
-  videoeditor: 'film',
-  parteitage: 'mic',
-  profilbild: 'person-circle',
-  sticker: 'happy',
-};
-
-/**
- * The tools on top of Arbeiten: Wissen, Projekte and the Marktplatz, then
- * Studio, Übersetzer, Scanner and „Weitere" — favourites first, the dock sorts.
- * There is no Grüneratoren tile: Projekte is the one place to work in; the
+ * The Tools tab's „Werkzeuge" and „Mehr": Wissen, the Marktplatz, Übersetzer
+ * and Scanner, then the Doku and the newsletter as links, like web's Weitere
+ * menu. Projekte and the Workplace are tabs of their own. There is no
+ * Grüneratoren tile: Projekte is the one place to work in; the
  * `/(focused)/agents` screen stays for the links that open it (all recipes in
- * the composer, all tasks of a project). „Weitere" holds the rest,
- * the Doku and the newsletter as links, like web's Weitere menu. Scanner has no
- * web tile; it is the one mobile-only tool.
+ * the composer, all tasks of a project). Scanner has no web tile; it is the one
+ * mobile-only tool.
  *
  * Ids are F1 frozen: the favourites store persists them, so they keep their
  * spelling even where the title changed.
  */
-export const WORKPLACE_TILES: WorkplaceTool[] = [
+export const TOOL_TILES: WorkplaceTool[] = [
   {
     id: 'wissen',
     title: 'Wissen',
@@ -152,9 +118,7 @@ export const WORKPLACE_TILES: WorkplaceTool[] = [
     icon: toolIconKey('wissen'),
     route: '/(focused)/wissen',
   },
-  PROJEKTE,
   MARKTPLATZ,
-  STUDIO,
   {
     id: 'uebersetzer',
     title: 'Übersetzer',
@@ -189,10 +153,10 @@ const SITES_TILE: ToolDef = {
 };
 
 /**
- * The Arbeiten tiles this person sees. Sites only for instance admins, like
+ * The tool tiles this person sees. Sites only for instance admins, like
  * KI-Schnitt; the server decides access (`requireSitesAccess`).
  */
-export function workplaceTiles(options: { isAdmin: boolean }): WorkplaceTool[] {
-  if (!options.isAdmin) return WORKPLACE_TILES;
-  return WORKPLACE_TILES.flatMap((tile) => (tile.id === 'doku' ? [SITES_TILE, tile] : [tile]));
+export function toolTiles(options: { isAdmin: boolean }): WorkplaceTool[] {
+  if (!options.isAdmin) return TOOL_TILES;
+  return TOOL_TILES.flatMap((tile) => (tile.id === 'doku' ? [SITES_TILE, tile] : [tile]));
 }

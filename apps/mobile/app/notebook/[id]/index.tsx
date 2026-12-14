@@ -6,8 +6,8 @@ import { Pressable, ScrollView, StyleSheet, View, useColorScheme } from 'react-n
 import { useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { NotebookGradientBackground } from '../../../components/common/NotebookGradientBackground';
+import { GlassTopTabs } from '../../../components/navigation/GlassTopTabs';
 import { ScreenScaffold } from '../../../components/navigation/ScreenScaffold';
-import { GlassTopTabs } from '../../../components/navigation/WorkplaceTopTabs';
 import { AllNotebooksSearchSheet } from '../../../components/notebook/AllNotebooksSearchSheet';
 import { NotebookIdContext } from '../../../components/notebook/NotebookIdContext';
 import { NotebookOverview } from '../../../components/notebook/NotebookOverview';
