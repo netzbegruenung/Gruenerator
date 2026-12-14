@@ -114,6 +114,15 @@ export const TAB_NOTES: TabNote[] = [
     ],
   },
   {
+    tab: 'reisekosten',
+    intro:
+      'Die festen Angaben für deine Reisekostenabrechnungen: Funktion, Wahl oder Beschluss, Anschrift und Telefon. Sie gelten für jede Abrechnung, im Reisekosten-Grünerator wie im Chat, der damit das Formular ausfüllt, ohne nachzufragen.',
+    extras: [
+      'IBAN und BIC stehen unter **Bankverbindung** und bleiben nur in diesem Browser; der Grünerator speichert sie nie. In Dateien aus dem Chat bleibt das Feld deshalb frei zum Eintragen.',
+      'Unter **Abrechnungen** geht es zu allen gespeicherten Abrechnungen, auch zu denen, die der Chat angelegt hat.',
+    ],
+  },
+  {
     tab: 'erinnerungen',
     intro:
       'Was sich der Grünerator aus euren Gesprächen dauerhaft gemerkt hat. Du siehst jeden Eintrag, kannst suchen, einzelne löschen oder eigene hinzufügen.',
