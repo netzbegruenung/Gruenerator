@@ -36,9 +36,9 @@ export default function NewSharepicPage(): JSX.Element {
   const format: StudioCanvasFormat | null =
     requested === null ? 'post-portrait' : isStudioCanvasFormat(requested) ? requested : null;
   // In the app's web viewer there is no Studio page to go back to: close instead.
-  const back = useHostAwareBack('/studio');
+  const back = useHostAwareBack('/workplace');
   const [failure, setFailure] = useState<string | null>(null);
-  const error = format === null ? 'Dieses Format gibt es im Studio nicht.' : failure;
+  const error = format === null ? 'Dieses Format gibt es im Workplace nicht.' : failure;
   // StrictMode runs effects twice; one click, one canvas.
   const started = useRef(false);
 
@@ -99,7 +99,7 @@ export default function NewSharepicPage(): JSX.Element {
       <p className="text-lg font-semibold text-foreground-heading">Design nicht angelegt</p>
       <p className="text-sm text-foreground">{error}</p>
       <Button variant="brand-outline" size="brand" onClick={back}>
-        Zurück zum Studio
+        Zurück zum Workplace
       </Button>
     </div>
   );

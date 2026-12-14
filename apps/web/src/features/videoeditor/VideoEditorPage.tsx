@@ -108,8 +108,8 @@ function CreateVideoProject() {
           <button type="button" className="underline" onClick={() => create.mutate()}>
             Erneut versuchen
           </button>
-          <Link to="/studio" className="underline">
-            Zurück zum Studio
+          <Link to="/workplace" className="underline">
+            Zurück zum Workplace
           </Link>
         </div>
       </div>
@@ -137,7 +137,7 @@ function VideoEditorFrame({ slug }: { slug: string }) {
     void navigate(`${pathname}${rest ? `?${rest}` : ''}`, { replace: true });
   }, [navigate, pathname, search]);
   const [betaNoticeOpen, setBetaNoticeOpen] = useState(() => !betaNoticeSeen());
-  const close = useHostAwareBack('/studio');
+  const close = useHostAwareBack('/workplace');
 
   useEffect(() => {
     const host: VideoEditorHost = { saveFile: downloadBlob, close, inApp: hasNativeHost() };

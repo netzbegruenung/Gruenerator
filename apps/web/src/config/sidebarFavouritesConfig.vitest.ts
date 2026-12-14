@@ -6,7 +6,6 @@ import { getMoreMenuItems, isFavouritableItem } from './sidebarFavouritesConfig'
 describe('„Mehr“ menu catalogue', () => {
   it('lists the Workplace areas, the organising tiles and the pages without a tile', () => {
     expect(getMoreMenuItems({ canSeeSites: true }, 'production').map((i) => i.id)).toEqual([
-      'office',
       'canvas',
       'wissen',
       'projekte',

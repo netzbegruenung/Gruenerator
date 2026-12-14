@@ -13,7 +13,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { server } from '../../test/msw-server';
 import { PRINT_VORLAGEN_FIXTURE } from '../../test/printVorlagenFixture';
 
-import StudioPage from './StudioPage';
+import WorkplacePage from './WorkplacePage';
 
 import { axe, renderWithProviders, userEvent } from '@/test-utils';
 
@@ -90,7 +90,21 @@ const videoProject = (id: string, title: string): VideoProjectItem => ({
   thumbnailUrl: null,
 });
 
-type Entry = MediaItem | VideoContentItem | CanvasContentItem | VideoProjectItem;
+type OfficeEntryItem = Extract<MediathekItem, { kind: 'office' }>;
+
+const officeDoc = (id: string, title: string): OfficeEntryItem => ({
+  kind: 'office',
+  id,
+  title,
+  updated_at: new Date().toISOString(),
+  document_subtype: 'docs',
+  content: 'Erster Absatz',
+  creator_name: 'Ich',
+  access_type: 'owner',
+  group_shares: [],
+});
+
+type Entry = MediaItem | VideoContentItem | CanvasContentItem | VideoProjectItem | OfficeEntryItem;
 
 const toWire = (entry: Entry): MediathekItem =>
   'kind' in entry
@@ -106,7 +120,13 @@ const toWire = (entry: Entry): MediathekItem =>
       };
 
 const mediaTypeOf = (entry: Entry) =>
-  'kind' in entry ? (entry.kind === 'video' ? 'video' : 'image') : entry.mediaType;
+  'kind' in entry
+    ? entry.kind === 'video'
+      ? 'video'
+      : entry.kind === 'office'
+        ? 'office'
+        : 'image'
+    : entry.mediaType;
 
 let listQueries: URLSearchParams[] = [];
 let updates: Array<{ id: string; body: unknown }> = [];
@@ -145,6 +165,7 @@ function serve(
             typ === 'all' ||
             (typ === 'reel' && 'kind' in item && item.kind === 'video') ||
             (typ === 'design' && 'kind' in item && item.kind === 'canvas') ||
+            (typ === 'doc' && 'kind' in item && item.kind === 'office') ||
             mediaTypeOf(item) === typ) &&
           (!format || ('kind' in item && item.kind === 'canvas' && item.format === format)) &&
           (!search || (item.title ?? '').toLowerCase().includes(search))
@@ -283,7 +304,7 @@ function renderPage(route = '/studio') {
         path="/studio"
         element={
           <>
-            <StudioPage />
+            <WorkplacePage />
             <Where />
           </>
         }
@@ -306,13 +327,13 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-describe('StudioPage', () => {
+describe('WorkplacePage', () => {
   it('shows the format strip and the library under one page heading', async () => {
     serve();
     const { container } = renderPage();
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Was gestaltest du heute?' })
+      screen.getByRole('heading', { level: 1, name: 'Woran arbeitest du heute?' })
     ).toBeInTheDocument();
     const tiles = within(screen.getByRole('navigation', { name: 'Neu erstellen' }));
     expect(tiles.getByRole('link', { name: 'Instagram-Beitrag' })).toHaveAttribute(
@@ -333,7 +354,16 @@ describe('StudioPage', () => {
     );
     expect(tiles.queryByRole('link', { name: 'KI-Schnitt' })).toBeNull();
     expect(tiles.getByRole('link', { name: /Auto-Untertitel/ })).toBeInTheDocument();
-    expect(tiles.getByRole('button', { name: /Whiteboard/ })).toBeInTheDocument();
+    for (const name of [
+      /Dokument/,
+      /Tabelle/,
+      /^Board/,
+      /Whiteboard/,
+      /PDF öffnen/,
+      /Importieren/,
+    ]) {
+      expect(tiles.getByRole('button', { name })).toBeInTheDocument();
+    }
     expect(tiles.queryByRole('link', { name: /Flyer|A4|Plakat/ })).toBeNull();
     expect(screen.getByRole('link', { name: 'Sticker & Hintergründe' })).toHaveAttribute(
       'href',
@@ -399,13 +429,21 @@ describe('StudioPage', () => {
     expect(listQueries[0]?.get('typ')).toBe('video');
   });
 
+  it('lists documents beside the media and asks the API for them', async () => {
+    serve([mediaItem('a'), officeDoc('doc-1', 'Antrag Radweg')]);
+    renderPage();
+
+    expect((await screen.findAllByText('Antrag Radweg')).length).toBeGreaterThan(0);
+    expect(listQueries[0]?.get('office')).toBe('1');
+  });
+
   it('searches as you type, after a pause', async () => {
     serve();
     const user = userEvent.setup();
     renderPage();
     await screen.findByRole('button', { name: 'Bild a' });
 
-    await user.type(screen.getByRole('searchbox', { name: 'Studio durchsuchen' }), 'rede');
+    await user.type(screen.getByRole('searchbox', { name: 'Workplace durchsuchen' }), 'rede');
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Bild a' })).toBeNull());
     expect(listQueries.at(-1)?.get('search')).toBe('rede');
@@ -417,16 +455,16 @@ describe('StudioPage', () => {
     const user = userEvent.setup();
     renderPage('/studio?typ=audio');
 
-    expect(await screen.findByText('Keine Medien gefunden')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Alle Medien anzeigen' }));
+    expect(await screen.findByText('Nichts gefunden')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Alle Inhalte anzeigen' }));
     expect(await screen.findByRole('button', { name: 'Bild a' })).toBeInTheDocument();
   });
 
   it('explains how to fill an empty library', async () => {
     serve([]);
     renderPage();
-    expect(await screen.findByText('Noch keine Medien')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Alle Medien anzeigen' })).toBeNull();
+    expect(await screen.findByText('Noch keine Inhalte')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Alle Inhalte anzeigen' })).toBeNull();
   });
 
   it('edits title and alt text in the detail dialog', async () => {
@@ -465,7 +503,7 @@ describe('StudioPage', () => {
   it('uploads dropped files one by one and reports each', async () => {
     serve([]);
     renderPage();
-    await screen.findByText('Noch keine Medien');
+    await screen.findByText('Noch keine Inhalte');
     const page = screen.getByRole('heading', { level: 1 }).closest('div.relative')!;
 
     fireEvent.drop(page, {

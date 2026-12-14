@@ -178,17 +178,6 @@ export const TOOL_THEME = {
     gradient:
       'bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#F3EFF9_0%,#F9F7FC_55%,#FFFFFF_100%)] dark:bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#191324_0%,#120E19_55%,#0B0910_100%)]',
   },
-  // "Office" group tile + /office landing page — a clean eucalyptus green (the
-  // workplace's brand green), a cooler/fresher green than boards' olive so the two
-  // stay distinguishable.
-  office: {
-    tile: 'bg-[#DCEFE3] dark:bg-[#14271D]',
-    icon: 'text-[#2E6B49] dark:text-[#8FC9A9]',
-    title: 'text-[#1F4F35] dark:text-[#B5DEC6]',
-    desc: 'text-[#486C59] dark:text-[#7CA890]',
-    gradient:
-      'bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#E9F5EE_0%,#F5FBF7_55%,#FFFFFF_100%)] dark:bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#142219_0%,#0F1812_55%,#0A0F0C_100%)]',
-  },
 } satisfies Record<ToolThemeId, ToolTheme>;
 
 export type ToolThemeKey = keyof typeof TOOL_THEME;

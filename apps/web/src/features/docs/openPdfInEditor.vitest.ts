@@ -41,7 +41,7 @@ describe('createPdfDocumentFromChat', () => {
       threadId: 't',
     }).catch((e: unknown) => e);
     expect(openPdfErrorMessage(gone)).toBe(
-      'Die Datei ist nicht mehr gespeichert. Lade das PDF im Office neu hoch.'
+      'Die Datei ist nicht mehr gespeichert. Lade das PDF im Workplace neu hoch.'
     );
     fetchMock.mockResolvedValueOnce(new Response('{}', { status: 500 }));
     const failed = await createPdfDocumentFromChat({

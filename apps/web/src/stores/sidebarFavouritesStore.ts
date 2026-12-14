@@ -77,7 +77,8 @@ const useSidebarFavouritesStore = create<SidebarFavouritesStore>()(
     {
       name: 'sidebar-favourites',
       storage: createJSONStorage(() => localStorage),
-      version: 2,
+      // v3: Office and Studio became the Workplace; a pinned `office` maps onto it.
+      version: 3,
       migrate: (persisted, version) => {
         const state = persisted as SidebarFavouritesState;
         const ids = canonicalizeIds(state.favouriteIds ?? []);

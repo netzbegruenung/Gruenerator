@@ -141,7 +141,7 @@ async function mount(root: HTMLElement): Promise<void> {
         })
       )
     );
-    const save = el('button', { type: 'button', textContent: 'Speichern und im Studio öffnen' });
+    const save = el('button', { type: 'button', textContent: 'Speichern und im Workplace öffnen' });
     const note = el('p', { className: 'gw-note' }, [
       'Gespeichert wird es als Design in deinem Grünerator-Konto.',
     ]);

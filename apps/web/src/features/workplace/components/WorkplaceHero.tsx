@@ -3,7 +3,7 @@ import { type ReactNode } from 'react';
 
 /**
  * Shared hero header for the two workplace landing composers — Arbeiten
- * (`DocsPage` → `DocumentsContent`) and Wissen (`NotebookStartpage` omni). Both
+ * (`ArbeitenSearch`) and Wissen (`NotebookStartpage` omni). Both
  * render it inside a `PageContainer noPadTop`, so title size, wrapping and spacing
  * stay pixel-identical between the tabs instead of drifting.
  */

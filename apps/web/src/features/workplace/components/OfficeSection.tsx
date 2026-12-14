@@ -185,8 +185,8 @@ function OfficeCards() {
     <ArbeitenSection
       title="Dein Office"
       action={
-        <Link to="/office" className={SECTION_LINK}>
-          Zum Office
+        <Link to="/workplace" className={SECTION_LINK}>
+          Zum Workplace
         </Link>
       }
     >
@@ -219,7 +219,7 @@ function OfficeCards() {
 /**
  * „Dein Office" on the Arbeiten tab: one card per Office kind (Dokumente, Tabellen,
  * Präsentationen, Boards) in the look of „Gestalte grüne Inhalte", each creating an
- * empty one. Everything else lives behind „Zum Office".
+ * empty one. Everything else lives behind „Zum Workplace".
  */
 export function OfficeSection() {
   return (

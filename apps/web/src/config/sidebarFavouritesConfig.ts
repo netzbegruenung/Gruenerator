@@ -71,13 +71,11 @@ const FAVOURITE_ITEMS_MAP = new Map(
 );
 
 /**
- * The sidebar's „Mehr“ menu: the Workplace areas (Office, Bilder & Videos,
- * Notebooks), the organising tiles (Projekte, Marktplatz, Sites) and the two
+ * The sidebar's „Mehr“ menu: the Workplace, the Notebooks, the organising tiles (Projekte, Marktplatz, Sites) and the two
  * pages without a tile. Starring a row puts it into the rail, exactly like the
  * star on a tile — it is the same favourites list.
  */
 const MORE_MENU_IDS = [
-  'office',
   'canvas',
   'wissen',
   'projekte',

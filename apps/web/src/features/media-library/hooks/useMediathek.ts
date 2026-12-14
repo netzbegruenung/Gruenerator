@@ -34,6 +34,7 @@ const TRASH_KIND = {
   canvas: 'collaborative_document',
   video: 'subtitler_project',
   videoProject: 'collaborative_document',
+  office: 'collaborative_document',
 } as const satisfies Record<MediathekItem['kind'], TrashKind>;
 
 /** The card and dialog components speak `MediaItem`; the wire is a little wider. */
@@ -59,6 +60,31 @@ export function toMediaItem({
 export type MediathekEntry =
   { kind: 'media'; id: string; item: MediaItem } | Exclude<MediathekItem, { kind: 'media' }>;
 
+/** A document, sheet, office presentation or board of the Workplace. */
+export type OfficeEntry = Extract<MediathekEntry, { kind: 'office' }>;
+
+const isBoard = (entry: OfficeEntry) => entry.document_subtype === 'boards';
+// A canvas deck someone shared: it is a canvas, so it renames and deletes as one.
+const isDeck = (entry: OfficeEntry) => entry.document_subtype === 'canvas';
+
+/** Moves a document, deck or board to the Papierkorb; the status the server answered. */
+async function removeOffice(entry: OfficeEntry): Promise<number> {
+  const client = getContractsClient();
+  if (isBoard(entry))
+    return (await client.boards.deleteBoard({ params: { id: entry.id }, body: {} })).status;
+  if (isDeck(entry)) return (await client.canvas.remove({ params: { id: entry.id } })).status;
+  return (await client.docs.deleteDocument({ params: { id: entry.id } })).status;
+}
+
+async function renameOffice(entry: OfficeEntry, title: string): Promise<number> {
+  const client = getContractsClient();
+  if (isBoard(entry))
+    return (await client.boards.updateBoard({ params: { id: entry.id }, body: { title } })).status;
+  if (isDeck(entry))
+    return (await client.canvas.update({ params: { id: entry.id }, body: { title } })).status;
+  return (await client.docs.updateDocument({ params: { id: entry.id }, body: { title } })).status;
+}
+
 export function useMediathek(filters: {
   typ: MediathekFilter;
   search: string;
@@ -79,6 +105,7 @@ export function useMediathek(filters: {
           offset: String(pageParam),
           ...(filters.search ? { search: filters.search } : {}),
           ...(format ? { format } : {}),
+          office: '1',
         },
       });
       if (res.status !== 200) {
@@ -119,6 +146,8 @@ export function useMediathek(filters: {
         } else if (entry.kind === 'videoProject') {
           const res = await getContractsClient().videoProjects.delete({ params: { id: entry.id } });
           if (res.status !== 200) return false;
+        } else if (entry.kind === 'office') {
+          if ((await removeOffice(entry)) !== 200) return false;
         } else {
           await apiClient.delete(entry.deleteEndpoint.replace(/^\/api/, ''));
         }
@@ -145,7 +174,7 @@ export function useMediathek(filters: {
 
   /** A copy of a design, Reel or Video-Editor project next to the original; true when that worked. */
   const duplicate = useCallback(
-    async (entry: Exclude<MediathekEntry, { kind: 'media' }>): Promise<boolean> => {
+    async (entry: Exclude<MediathekEntry, { kind: 'media' | 'office' }>): Promise<boolean> => {
       const client = getContractsClient();
       const res =
         entry.kind === 'canvas'
@@ -163,6 +192,11 @@ export function useMediathek(filters: {
   const rename = useCallback(
     async (entry: MediathekEntry, title: string): Promise<boolean> => {
       if (entry.kind === 'media') return update(entry.id, { title });
+      if (entry.kind === 'office') {
+        const ok = (await renameOffice(entry, title)) === 200;
+        if (ok) refresh();
+        return ok;
+      }
       const client = getContractsClient();
       const res =
         entry.kind === 'canvas'
