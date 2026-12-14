@@ -1,8 +1,12 @@
+import { toolIconKey } from '@gruenerator/shared/icons';
+import { useAuthStore } from '@gruenerator/shared/stores';
 import * as Haptics from 'expo-haptics';
 import { BottomTabBarHeightCallbackContext, type BottomTabBarProps } from 'expo-router/tabs';
 import { useContext } from 'react';
 import { Pressable, StyleSheet, View, useColorScheme } from 'react-native';
 
+import { DEV_AUTH_BYPASS } from '../../services/devAuth';
+import { pinnableTab, useTabBarStore } from '../../stores/tabBarStore';
 import { colors, darkTheme, lightTheme, spacing } from '../../theme';
 import { GrueneratorLoadingIcon } from '../chat/GrueneratorLoadingIcon';
 import { FolderCogIcon, WorkplaceIcon } from '../icons/TabIcons';
@@ -10,18 +14,18 @@ import { MenuIcon } from '../icons/WebMirrorIcons';
 
 const ICON = 26;
 
-/** The four tabs, in bar order. Names are the route files in `app/(tabs)`. */
-const APP_TABS = [
-  { name: 'start', label: 'Start' },
-  { name: 'projekte', label: 'Projekte' },
-  { name: 'studio', label: 'Workplace' },
-  { name: 'tools', label: 'Tools' },
-] as const;
+/** A place on the bar: `name` is the route file in `app/(tabs)`, `id` what draws its icon. */
+interface BarTab {
+  id: string;
+  name: string;
+  label: string;
+}
 
-type AppTabName = (typeof APP_TABS)[number]['name'];
+const START: BarTab = { id: 'start', name: 'start', label: 'Start' };
+const TOOLS: BarTab = { id: 'tools', name: 'tools', label: 'Tools' };
 
-function TabIcon({ name, color, active }: { name: AppTabName; color: string; active: boolean }) {
-  switch (name) {
+function TabIcon({ id, color, active }: { id: string; color: string; active: boolean }) {
+  switch (id) {
     case 'start':
       // Web's `home` icon, still: the cog with its bar, not the loading dots.
       return <GrueneratorLoadingIcon loading={false} size={ICON + 4} color={color} />;
@@ -31,11 +35,30 @@ function TabIcon({ name, color, active }: { name: AppTabName; color: string; act
       return <WorkplaceIcon size={ICON} color={color} strokeWidth={active ? 1.8 : 1.5} />;
     case 'tools':
       return <MenuIcon name="wrench" size={ICON} color={color} />;
+    case 'marktplatz':
+    case 'uebersetzer':
+    case 'parteitage':
+    case 'sites':
+      return <MenuIcon name={toolIconKey(id)} size={ICON} color={color} />;
+    default:
+      return null;
   }
 }
 
+/** Start, the person's pinned places (Projekte and the Workplace by default), Tools. */
+function useBarTabs(): BarTab[] {
+  const slots = useTabBarStore((s) => s.slots);
+  const isAdmin = useAuthStore((s) => s.user?.is_admin === true) || DEV_AUTH_BYPASS;
+  const pinned = slots
+    .map(pinnableTab)
+    .filter((t) => isAdmin || !t.adminOnly)
+    .map((t) => ({ id: t.id, name: t.route, label: t.label }));
+  return [START, ...pinned, TOOLS];
+}
+
 /**
- * The bar at the foot of the app, drawn like the ChatGPT and Claude apps: icons
+ * The bar at the foot of the app: Start, two places the person picks on the Tools
+ * tab (a long press on a tile), and Tools. Drawn like the ChatGPT and Claude apps: icons
  * only, no line above it, the active tab on a soft eucalyptus pill. The icons are web's
  * nav icons (`apps/web/src/config/icons.ts`: home, projekte, workplace, tools),
  * so a tab and its web counterpart look alike. Without a visible label each tab
@@ -54,6 +77,7 @@ export function AppTabBar({ state, emitter, navigateToTab, insets }: BottomTabBa
   const pillIcon = isDark ? colors.secondary[100] : colors.secondary[800];
   const activeName = state.routes[state.index]?.name;
   const onHeightChange = useContext(BottomTabBarHeightCallbackContext);
+  const tabs = useBarTabs();
 
   return (
     <View
@@ -61,7 +85,7 @@ export function AppTabBar({ state, emitter, navigateToTab, insets }: BottomTabBa
       onLayout={(e) => onHeightChange?.(e.nativeEvent.layout.height)}
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.small) }]}
     >
-      {APP_TABS.map((tab) => {
+      {tabs.map((tab) => {
         const route = state.routes.find((r) => r.name === tab.name);
         if (!route) return null;
         const active = activeName === tab.name;
@@ -85,11 +109,7 @@ export function AppTabBar({ state, emitter, navigateToTab, insets }: BottomTabBa
             accessibilityState={{ selected: active }}
             style={[styles.tab, active && { backgroundColor: pill }]}
           >
-            <TabIcon
-              name={tab.name}
-              active={active}
-              color={active ? pillIcon : theme.textSecondary}
-            />
+            <TabIcon id={tab.id} active={active} color={active ? pillIcon : theme.textSecondary} />
           </Pressable>
         );
       })}

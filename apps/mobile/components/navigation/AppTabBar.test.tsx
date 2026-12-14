@@ -1,5 +1,8 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { useAuthStore } from '@gruenerator/shared/stores';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+
+import { useTabBarStore } from '../../stores/tabBarStore';
 
 import { AppTabBar } from './AppTabBar';
 
@@ -9,7 +12,17 @@ jest.mock('expo-haptics', () => ({ selectionAsync: jest.fn() }));
 // Its module pulls in the whole chat package; the bar only needs it drawn.
 jest.mock('../chat/GrueneratorLoadingIcon', () => ({ GrueneratorLoadingIcon: () => null }));
 
-const ROUTES = ['start', 'projekte', 'studio', 'tools', 'index'].map((name) => ({
+const ROUTES = [
+  'start',
+  'projekte',
+  'studio',
+  'tools',
+  'tab-marktplatz',
+  'tab-uebersetzer',
+  'tab-parteitage',
+  'tab-sites',
+  'index',
+].map((name) => ({
   key: `${name}-key`,
   name,
 }));
@@ -26,6 +39,13 @@ function renderBar(activeIndex: number, defaultPrevented = false) {
   } as unknown as BottomTabBarProps;
   return { view: render(<AppTabBar {...props} />), emit, navigateToTab };
 }
+
+const labels = () => screen.getAllByRole('tab').map((t) => t.props.accessibilityLabel as unknown);
+
+beforeEach(() => {
+  useTabBarStore.setState({ slots: ['projekte', 'studio'] });
+  useAuthStore.setState({ user: null });
+});
 
 describe('AppTabBar', () => {
   it('names each of the four tabs for screen readers and leaves the index route out', async () => {
@@ -60,6 +80,40 @@ describe('AppTabBar', () => {
     await view;
     await fireEvent.press(screen.getByRole('tab', { name: 'Projekte' }));
     expect(navigateToTab).not.toHaveBeenCalled();
+  });
+
+  it('draws a pinned tool in the place it took, and switches to its tab', async () => {
+    useTabBarStore.setState({ slots: ['marktplatz', 'studio'] });
+    const { view, navigateToTab } = renderBar(0);
+    await view;
+    expect(labels()).toEqual(['Start', 'Marktplatz', 'Workplace', 'Tools']);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Marktplatz' }));
+    expect(navigateToTab).toHaveBeenCalledWith('tab-marktplatz-key');
+  });
+
+  it('marks a pinned tool selected while its tab is open', async () => {
+    useTabBarStore.setState({ slots: ['projekte', 'uebersetzer'] });
+    await renderBar(ROUTES.findIndex((r) => r.name === 'tab-uebersetzer')).view;
+    expect(screen.getByRole('tab', { name: 'Übersetzer' })).toBeSelected();
+  });
+
+  it('keeps Start and Tools when both places are emptied', async () => {
+    useTabBarStore.setState({ slots: [] });
+    await renderBar(0).view;
+    expect(labels()).toEqual(['Start', 'Tools']);
+  });
+
+  it('leaves out an admin tool for someone who is no admin', async () => {
+    useTabBarStore.setState({ slots: ['parteitage', 'studio'] });
+    await renderBar(0).view;
+    expect(labels()).toEqual(['Start', 'Workplace', 'Tools']);
+  });
+
+  it('shows the admin tool to an admin', async () => {
+    useTabBarStore.setState({ slots: ['parteitage', 'sites'] });
+    useAuthStore.setState({ user: { id: 'a', is_admin: true } as never });
+    await renderBar(0).view;
+    expect(labels()).toEqual(['Start', 'Parteitage', 'Sites', 'Tools']);
   });
 
   it('stays put when a tabPress listener prevents the switch', async () => {

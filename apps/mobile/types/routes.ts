@@ -14,6 +14,11 @@ export type AppRoute =
   | '/start'
   | '/projekte'
   | '/studio'
+  // Tools pinned to the bar in place of Projekte or the Workplace
+  | '/tab-marktplatz'
+  | '/tab-uebersetzer'
+  | '/tab-parteitage'
+  | '/tab-sites'
   | '/tools'
   // Tools
   | '/(focused)/reel'

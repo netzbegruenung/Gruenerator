@@ -62,6 +62,27 @@ export const WORKPLACE_TOOLS: ToolDef[] = [
  * Speeches of a party convention (web: `parteitage`). Admin-only like on web,
  * so it is not in the static list: `useStudioTools` adds it.
  */
+/**
+ * Projekte and the Workplace as Tools tiles: they are tabs by default, and a
+ * person who pins a tool in their place still finds them here.
+ */
+export const PLACE_TILES: ToolDef[] = [
+  {
+    id: 'projekte',
+    title: 'Projekte',
+    description: 'Projekte, Notebooks & Rezepte',
+    icon: toolIconKey('projekte'),
+    route: '/projekte',
+  },
+  {
+    id: 'studio',
+    title: 'Workplace',
+    description: 'Designs, Dokumente & Videos',
+    icon: toolIconKey('studio'),
+    route: '/studio',
+  },
+];
+
 export const PARTEITAGE_TOOL: ToolDef = {
   id: 'parteitage',
   title: 'Parteitage',
