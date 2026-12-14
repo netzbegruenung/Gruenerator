@@ -35,23 +35,13 @@ const MARKTPLATZ: ToolDef = {
   route: '/(focused)/marktplatz',
 };
 
-const SCANNER: ToolDef = {
-  id: 'scanner',
-  title: 'Scanner',
-  description: 'Fotos zu Text',
-  icon: toolIconKey('scanner'),
-  route: '/(focused)/scanner',
-};
-
 /**
- * The Studio tools, mirroring web's Studio overview: „Erstellen" on the Tools
- * tab, and the drawer once starred. Sharepics and KI-Bilder are made in
- * the chat, as on web — the Bild-Editor and its tile are gone.
+ * The Studio tools that are not a format: the Workplace lists them after its
+ * format strip (Profilbild, Sticker & Hintergründe). Reel (Auto-Untertitel) and
+ * the Video-Editor are format tiles there. Tools keeps only what the Workplace
+ * does not start: Parteitage, for admins.
  */
-// Reel (Auto-Untertitel) and the Video-Editor are started from the Workplace's
-// format strip, which opens the same screens; listing them here twice made two
-// doors to one room.
-export const STUDIO_TOOLS: ToolDef[] = [
+export const WORKPLACE_TOOLS: ToolDef[] = [
   {
     id: 'profilbild',
     title: 'Profilbild',
@@ -81,13 +71,13 @@ export const PARTEITAGE_TOOL: ToolDef = {
 };
 
 /**
- * The Tools tab's „Werkzeuge" and „Mehr": Wissen, the Marktplatz, Übersetzer
- * and Scanner, then the Doku and the newsletter as links, like web's Weitere
+ * The Tools tab's „Werkzeuge" and „Mehr": Wissen, the Marktplatz and the
+ * Übersetzer, then the Doku and the newsletter as links, like web's Weitere
  * menu. Projekte and the Workplace are tabs of their own. There is no
  * Grüneratoren tile: Projekte is the one place to work in; the
  * `/(focused)/agents` screen stays for the links that open it (all recipes in
- * the composer, all tasks of a project). Scanner has no web tile; it is the one
- * mobile-only tool.
+ * the composer, all tasks of a project). The Scanner tile is gone (12/2026);
+ * its screen `/(focused)/scanner` stays for now.
  *
  * Ids are F1 frozen: the favourites store persists them, so they keep their
  * spelling even where the title changed.
@@ -108,7 +98,6 @@ export const TOOL_TILES: WorkplaceTool[] = [
     icon: toolIconKey('uebersetzer'),
     route: '/(focused)/uebersetzer',
   },
-  SCANNER,
   {
     id: 'doku',
     title: 'Doku',

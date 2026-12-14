@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { isLinkTool, STUDIO_TOOLS, TOOL_TILES, toolTiles } from './toolsConfig';
+import { isLinkTool, TOOL_TILES, toolTiles, WORKPLACE_TOOLS } from './toolsConfig';
 
 describe('TOOL_TILES', () => {
   it('leaves Projekte and the Workplace to their tabs', () => {
     const ids = TOOL_TILES.map((t) => t.id);
     expect(ids).not.toContain('projekte');
     expect(ids).not.toContain('studio');
+  });
+
+  it('has no Scanner tile', () => {
+    expect(TOOL_TILES.map((t) => t.id)).not.toContain('scanner');
   });
 
   it('has no Grüneratoren or Vorlagen tile', () => {
@@ -35,9 +39,10 @@ describe('toolTiles', () => {
   });
 });
 
-describe('STUDIO_TOOLS', () => {
-  it('leaves Reel and the Video-Editor to the Workplace format strip', () => {
-    const ids = STUDIO_TOOLS.map((t) => t.id);
+describe('WORKPLACE_TOOLS', () => {
+  it('holds Profilbild and Sticker & Hintergründe, not the format tiles', () => {
+    const ids = WORKPLACE_TOOLS.map((t) => t.id);
+    expect(ids).toEqual(['profilbild', 'sticker']);
     expect(ids).not.toContain('reel');
     expect(ids).not.toContain('videoeditor');
   });
