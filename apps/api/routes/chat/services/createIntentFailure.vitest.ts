@@ -70,6 +70,8 @@ vi.mock('../../../services/boards/BoardService.js', () => ({
   parseBoardStructure: () => null,
   createBoardDocument: vi.fn(),
   postProcessBoardStructure: vi.fn(),
+  removeNewBoardDocument: vi.fn(),
+  seedNewBoardStructure: vi.fn(),
 }));
 vi.mock('../../../services/docs/DocGenerationService.js', () => ({
   DOCUMENT_GENERATION_PROMPT: 'document',

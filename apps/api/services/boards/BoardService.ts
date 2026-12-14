@@ -623,6 +623,29 @@ export async function duplicateWhiteboardDoc(sourceId: string, targetId: string)
 }
 
 /**
+ * Seeds a board created moments ago with its generated fields, cards and views, in the
+ * shape `useBoardState` writes (plain JSON entries in `fields`/`rows`/`views`). Without
+ * it only a web client that opens the board with the structure in its router state
+ * fills it; every other caller (MCP, the app) got the default cards instead.
+ */
+export async function seedNewBoardStructure(
+  boardId: string,
+  structure: { fields: FieldDef[]; rows: RowDef[]; views: ViewDef[] }
+): Promise<void> {
+  const doc = new Y.Doc();
+  try {
+    doc.transact(() => {
+      doc.getArray<FieldDef>('fields').push(structure.fields);
+      doc.getArray<RowDef>('rows').push(structure.rows);
+      doc.getArray<ViewDef>('views').push(structure.views);
+    });
+    await writeBoardYjsState(boardId, doc);
+  } finally {
+    doc.destroy();
+  }
+}
+
+/**
  * Writes a gzipped full-state row in `yjs_document_updates`. Only for a board nobody
  * has open yet (a fresh duplicate): an open board's next store would overwrite it —
  * card writes go through `boardLiveWrites`.
