@@ -23,7 +23,7 @@ vi.mock('./tabs/ArbeitenTab', () => ({
   default: () => <p>Arbeiten-Inhalt</p>,
 }));
 
-const { default: WorkplacePage } = await import('./WorkplacePage');
+const { default: StartPage } = await import('./StartPage');
 
 let navigateTo: (to: string | number) => void = () => {};
 const Probe = () => {
@@ -37,7 +37,7 @@ const renderAt = (url: string) =>
   render(
     <MemoryRouter initialEntries={[url]}>
       <Routes>
-        <Route path="/start/:tab?" element={<WorkplacePage />} />
+        <Route path="/start/:tab?" element={<StartPage />} />
         <Route path="/office" element={<p>Office</p>} />
       </Routes>
       <Probe />
@@ -51,7 +51,7 @@ const shows = () =>
   screen.queryByLabelText('Composer')?.closest('[hidden]') === null ? 'Chat' : 'Arbeiten';
 const url = () => screen.getByTestId('url').textContent;
 
-describe('WorkplacePage', () => {
+describe('StartPage', () => {
   beforeEach(() => {
     useAuthStore.setState({ user: { default_startpage: 'chat' }, hasServerConfirmed: true });
   });
@@ -127,7 +127,7 @@ describe('WorkplacePage', () => {
   });
 });
 
-describe('WorkplacePage with tabs', () => {
+describe('StartPage with tabs', () => {
   beforeEach(() => {
     useAuthStore.setState({
       user: { default_startpage: 'chat', start_layout: 'tabs' },

@@ -18,11 +18,14 @@ export const BoardCard = memo(function BoardCard({
   onDelete,
   onRename,
   onShare,
+  previewClassName = 'h-[210px]',
 }: {
   board: BoardCardBoard;
   onDelete: (id: string, e: React.MouseEvent) => void;
   onRename: (board: { id: string; title: string }, e: React.MouseEvent) => void;
   onShare?: (board: { id: string; title: string }, e: React.MouseEvent) => void;
+  /** Size of the preview plate; the Workplace grid makes it square like its media cards. */
+  previewClassName?: string;
 }) {
   const navigate = useNavigate();
   const isWhiteboard = getBoardType(board) === 'whiteboard';
@@ -50,7 +53,12 @@ export const BoardCard = memo(function BoardCard({
         'dark:border-grey-700/60 dark:hover:border-secondary-700'
       )}
     >
-      <div className="h-[210px] overflow-hidden border-b border-grey-100 bg-grey-50 p-4 dark:border-grey-700/60 dark:bg-grey-800/40">
+      <div
+        className={cn(
+          'overflow-hidden border-b border-grey-100 bg-grey-50 p-4 dark:border-grey-700/60 dark:bg-grey-800/40',
+          previewClassName
+        )}
+      >
         <BoardPreviewBody
           boardType={isWhiteboard ? 'whiteboard' : 'kanban'}
           preview={boardPreview}

@@ -72,21 +72,13 @@ const FAVOURITE_ITEMS_MAP = new Map(
 );
 
 /**
- * The sidebar's „Mehr“ menu: the Workplace areas (Office, Bilder & Videos),
- * the organising tiles (Projekte, Marktplatz, Sites), the Briefing and, for
- * instance admins, the admin area. Notebooks and the Grüneratoren overview are
- * reached through the Marktplatz. Starring a row puts it into the rail, exactly
- * like the star on a tile — it is the same favourites list.
+ * The sidebar's „Mehr“ menu: the Workplace, the organising tiles (Projekte,
+ * Marktplatz, Sites), the Briefing and, for instance admins, the admin area.
+ * Notebooks and the Grüneratoren overview are reached through the Marktplatz.
+ * Starring a row puts it into the rail, exactly like the star on a tile — it is
+ * the same favourites list.
  */
-const MORE_MENU_IDS = [
-  'office',
-  'canvas',
-  'projekte',
-  'marktplatz',
-  'briefing',
-  'sites',
-  'admin',
-] as const;
+const MORE_MENU_IDS = ['canvas', 'projekte', 'marktplatz', 'briefing', 'sites', 'admin'] as const;
 
 // A pin made before an instance hid its tool (e.g. bgst hiding Vorlagen/Reels
 // after a user already starred it) must stop resolving too — "hidden" means

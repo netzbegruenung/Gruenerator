@@ -19,7 +19,10 @@ describe('OfficeSection', () => {
     expect(screen.getByRole('region', { name: 'Dein Office' })).toBeInTheDocument();
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
     expect(headings).toEqual(['Dokumente', 'Tabellen', 'Präsentationen', 'Boards']);
-    expect(screen.getByRole('link', { name: 'Zum Office' })).toHaveAttribute('href', '/office');
+    expect(screen.getByRole('link', { name: 'Zum Workplace' })).toHaveAttribute(
+      'href',
+      '/workplace'
+    );
     expect(await axe(container)).toHaveNoViolations();
   });
 

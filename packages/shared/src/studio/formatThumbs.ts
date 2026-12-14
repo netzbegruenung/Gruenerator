@@ -300,6 +300,161 @@ export const FORMAT_THUMBS: Record<StudioFormatId, FormatThumbDrawing> = {
       }),
     ],
   },
+  // A page with a folded corner: headline, text lines, one marked passage.
+  dokument: {
+    width: 70,
+    height: 99,
+    shapes: [
+      path('M0 0H54L70 16V99H0Z', 'white'),
+      path('M54 0V16H70Z', 'soft'),
+      rect({ x: '9', y: '12', width: '34', height: '6', rx: '2' }, 'dark'),
+      rect({ x: '9', y: '26', width: '52', height: '3.500', rx: '1.750' }, 'pale'),
+      rect({ x: '9', y: '33', width: '48', height: '3.500', rx: '1.750' }, 'pale'),
+      rect({ x: '7', y: '39.500', width: '44', height: '7', rx: '2' }, 'accent'),
+      rect({ x: '9', y: '41.250', width: '40', height: '3.500', rx: '1.750' }, 'mid'),
+      rect({ x: '9', y: '50', width: '52', height: '3.500', rx: '1.750' }, 'pale'),
+      rect({ x: '9', y: '57', width: '30', height: '3.500', rx: '1.750' }, 'pale'),
+      rect({ x: '9', y: '68', width: '52', height: '3.500', rx: '1.750' }, 'pale'),
+      rect({ x: '9', y: '75', width: '44', height: '3.500', rx: '1.750' }, 'pale'),
+      rect({ x: '9', y: '82', width: '24', height: '3.500', rx: '1.750' }, 'pale'),
+    ],
+  },
+  // A sheet: header row, grid, one selected cell and a small column chart.
+  tabelle: {
+    width: 100,
+    height: 75,
+    shapes: [
+      rect({ width: '100', height: '75' }, 'white'),
+      rect({ width: '100', height: '13' }, 'dark'),
+      rect({ width: '14', height: '75' }, 'pale'),
+      rect({ width: '14', height: '13' }, 'mid'),
+      ...[26, 39, 52, 65].map((y) => rect({ y: String(y), width: '100', height: '1' }, 'pale')),
+      ...[38, 62].map((x) => rect({ x: String(x), y: '13', width: '1', height: '62' }, 'pale')),
+      rect({ x: '20', y: '4.500', width: '12', height: '4', rx: '2' }, 'accent'),
+      rect({ x: '44', y: '4.500', width: '12', height: '4', rx: '2' }, 'accent'),
+      rect({ x: '38', y: '26', width: '24', height: '13', strokeWidth: '2' }, 'accent', {
+        stroke: 'mid',
+      }),
+      rect({ x: '70', y: '50', width: '6', height: '17', rx: '1' }, 'light'),
+      rect({ x: '79', y: '42', width: '6', height: '25', rx: '1' }, 'mid'),
+      rect({ x: '88', y: '33', width: '6', height: '34', rx: '1' }, 'dark'),
+    ],
+  },
+  // Three columns of cards, one card on its way to the next column.
+  board: {
+    width: 100,
+    height: 75,
+    shapes: [
+      rect({ width: '100', height: '75' }, 'pale'),
+      ...[6, 37, 68].map((x) =>
+        rect({ x: String(x), y: '7', width: '26', height: '62', rx: '3' }, 'white')
+      ),
+      ...[10, 41, 72].map((x) =>
+        rect({ x: String(x), y: '11', width: '14', height: '3.500', rx: '1.750' }, 'dark')
+      ),
+      rect({ x: '10', y: '19', width: '18', height: '11', rx: '2' }, 'soft'),
+      rect({ x: '10', y: '33', width: '18', height: '11', rx: '2' }, 'soft'),
+      rect({ x: '10', y: '47', width: '18', height: '11', rx: '2' }, 'soft'),
+      rect({ x: '41', y: '19', width: '18', height: '11', rx: '2' }, 'light'),
+      rect({ x: '72', y: '19', width: '18', height: '11', rx: '2' }, 'mid'),
+      rect({ x: '72', y: '33', width: '18', height: '11', rx: '2' }, 'mid'),
+      rect(
+        {
+          x: '43',
+          y: '36',
+          width: '18',
+          height: '11',
+          rx: '2',
+          strokeWidth: '1.200',
+          transform: 'rotate(-8 52 41.500)',
+        },
+        'light',
+        { stroke: 'dark' }
+      ),
+      path('M75 37.500l2 2 4-4.500', 'none', {
+        stroke: 'white',
+        attrs: { strokeWidth: '1.800', strokeLinecap: 'round', strokeLinejoin: 'round' },
+      }),
+    ],
+  },
+  // A form on a page: filled fields, a ticked box and a signature.
+  pdf: {
+    width: 70,
+    height: 99,
+    shapes: [
+      path('M0 0H54L70 16V99H0Z', 'white'),
+      path('M54 0V16H70Z', 'soft'),
+      rect({ x: '0', y: '8', width: '26', height: '12' }, 'dark'),
+      rect({ x: '5', y: '12', width: '16', height: '4', rx: '2' }, 'white'),
+      rect({ x: '9', y: '30', width: '52', height: '9', rx: '2', strokeWidth: '1.200' }, 'pale', {
+        stroke: 'soft',
+      }),
+      rect({ x: '12', y: '33', width: '26', height: '3', rx: '1.500' }, 'mid'),
+      rect({ x: '9', y: '45', width: '52', height: '9', rx: '2', strokeWidth: '1.200' }, 'pale', {
+        stroke: 'soft',
+      }),
+      rect({ x: '12', y: '48', width: '18', height: '3', rx: '1.500' }, 'mid'),
+      rect({ x: '9', y: '61', width: '9', height: '9', rx: '2' }, 'mid'),
+      path('M11 65.500l2.200 2.200 3.800-4.700', 'none', {
+        stroke: 'white',
+        attrs: { strokeWidth: '1.800', strokeLinecap: 'round', strokeLinejoin: 'round' },
+      }),
+      rect({ x: '22', y: '63.500', width: '30', height: '3.500', rx: '1.750' }, 'pale'),
+      path('M10 87c5-9 8-9 9-2s4 4 7-3 5 3 9 2 6-4 10-1', 'none', {
+        stroke: 'dark',
+        attrs: { strokeWidth: '1.800', strokeLinecap: 'round', strokeLinejoin: 'round' },
+      }),
+      rect({ x: '9', y: '91', width: '40', height: '1', opacity: '.6' }, 'mid'),
+    ],
+  },
+  // A file and a cloud handing their content down into the tray.
+  import: {
+    width: 100,
+    height: 100,
+    shapes: [
+      rect({ width: '100', height: '100' }, 'pale'),
+      path('M14 14H32L40 22V48H14Z', 'white'),
+      path('M32 14V22H40Z', 'soft'),
+      rect({ x: '19', y: '29', width: '16', height: '3', rx: '1.500' }, 'mid'),
+      rect({ x: '19', y: '36', width: '12', height: '3', rx: '1.500' }, 'soft'),
+      path('M62 46a10 10 0 0 1 .600-20a13 13 0 0 1 24.400 4a8 8 0 0 1-1 16z', 'white'),
+      circle({ cx: '73', cy: '34', r: '3' }, 'light'),
+      path('M30 52q0 12 14 14', 'none', {
+        stroke: 'mid',
+        attrs: { strokeWidth: '3', strokeLinecap: 'round' },
+      }),
+      path('M72 50q0 12-14 16', 'none', {
+        stroke: 'mid',
+        attrs: { strokeWidth: '3', strokeLinecap: 'round' },
+      }),
+      path('M14 70h22l5 8h18l5-8h22v18a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4z', 'dark'),
+      path('M44 60l6 8 6-8z', 'dark'),
+    ],
+  },
+  // A fanned stack of templates, the top one laid out.
+  vorlagen: {
+    width: 100,
+    height: 100,
+    shapes: [
+      rect({ width: '100', height: '100' }, 'pale'),
+      rect(
+        { x: '22', y: '16', width: '48', height: '64', rx: '4', transform: 'rotate(-12 46 48)' },
+        'light'
+      ),
+      rect(
+        { x: '30', y: '16', width: '48', height: '64', rx: '4', transform: 'rotate(10 54 48)' },
+        'soft'
+      ),
+      rect({ x: '26', y: '18', width: '48', height: '66', rx: '4' }, 'white'),
+      rect({ x: '26', y: '18', width: '48', height: '20', rx: '4' }, 'dark'),
+      rect({ x: '26', y: '30', width: '48', height: '8' }, 'dark'),
+      rect({ x: '32', y: '25', width: '24', height: '5', rx: '2.500' }, 'accent'),
+      rect({ x: '32', y: '45', width: '36', height: '4', rx: '2' }, 'pale'),
+      rect({ x: '32', y: '53', width: '30', height: '4', rx: '2' }, 'pale'),
+      rect({ x: '32', y: '64', width: '17', height: '13', rx: '2' }, 'light'),
+      rect({ x: '52', y: '64', width: '16', height: '13', rx: '2' }, 'mid'),
+    ],
+  },
   // Notes, a connector, a pen stroke and a cursor.
   whiteboard: {
     width: 100,

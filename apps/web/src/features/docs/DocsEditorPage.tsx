@@ -162,7 +162,7 @@ function EditorFAB({
 
 function EditorContent() {
   const { id } = useParams<{ id: string }>();
-  const handleBack = useHostAwareBack('/office');
+  const handleBack = useHostAwareBack('/workplace');
   const [searchParams] = useSearchParams();
   // The chat panel's docked preview iframe (ArtifactPanel). Distinct from
   // `isEmbedded()` in utils/platform, which is the mobile WebView host and

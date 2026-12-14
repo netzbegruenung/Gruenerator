@@ -7,7 +7,7 @@ describe('„Mehr“ menu catalogue', () => {
   it('lists the Workplace areas, the organising tiles and the pages without a tile', () => {
     expect(
       getMoreMenuItems({ canSeeSites: true, isAdmin: true }, 'production').map((i) => i.id)
-    ).toEqual(['office', 'canvas', 'projekte', 'marktplatz', 'briefing', 'sites', 'admin']);
+    ).toEqual(['canvas', 'projekte', 'marktplatz', 'briefing', 'sites', 'admin']);
   });
 
   it('shows Sites only to accounts that may see it', () => {

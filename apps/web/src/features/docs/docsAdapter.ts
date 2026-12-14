@@ -92,7 +92,7 @@ export const webAppDocsAdapter: DocsAdapter = {
   },
 
   navigateToHome: () => {
-    window.location.href = '/office';
+    window.location.href = '/workplace';
   },
 
   getCurrentUserDisplayName: () => useAuthStore.getState().user?.display_name ?? null,

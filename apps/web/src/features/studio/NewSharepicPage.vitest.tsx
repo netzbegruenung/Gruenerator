@@ -100,7 +100,7 @@ describe('NewSharepicPage', () => {
     );
     renderPage();
     expect(await screen.findByText('Design nicht angelegt')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Zurück zum Studio' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Zurück zum Workplace' })).toBeInTheDocument();
   });
 
   it('opens a story in 9:16 on the Vorlagen tab', async () => {
@@ -125,7 +125,9 @@ describe('NewSharepicPage', () => {
 
   it.each(['print-a4-hoch', 'quatsch'])('refuses %s and creates nothing', async (format) => {
     renderPage(`?format=${format}`);
-    expect(await screen.findByText('Dieses Format gibt es im Studio nicht.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Dieses Format gibt es im Workplace nicht.')
+    ).toBeInTheDocument();
     expect(bodies).toEqual([]);
   });
 });

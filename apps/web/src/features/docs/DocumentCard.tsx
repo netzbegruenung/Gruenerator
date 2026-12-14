@@ -46,6 +46,7 @@ export const DocumentCard = memo(function DocumentCard({
   isSelected = false,
   isDisabled = false,
   onSelect,
+  previewClassName = 'h-[210px]',
 }: {
   doc: DocumentCardDoc;
   adapter: ReturnType<typeof useDocsAdapter>;
@@ -56,6 +57,8 @@ export const DocumentCard = memo(function DocumentCard({
   isSelected?: boolean;
   isDisabled?: boolean;
   onSelect?: (id: string) => void;
+  /** Size of the preview plate; the Workplace grid makes it square like its media cards. */
+  previewClassName?: string;
 }) {
   const navigate = useNavigate();
   const hasContent = !!doc.content?.trim();
@@ -126,7 +129,12 @@ export const DocumentCard = memo(function DocumentCard({
         </div>
       ) : null}
 
-      <div className="relative h-[210px] overflow-hidden border-b border-grey-100 bg-grey-50 dark:border-grey-700/60 dark:bg-grey-800/40">
+      <div
+        className={cn(
+          'relative overflow-hidden border-b border-grey-100 bg-grey-50 dark:border-grey-700/60 dark:bg-grey-800/40',
+          previewClassName
+        )}
+      >
         {isPdf ? (
           <div
             className="flex h-full items-center justify-center"

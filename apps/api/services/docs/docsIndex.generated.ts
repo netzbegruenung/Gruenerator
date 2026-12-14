@@ -80,13 +80,13 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
     "title": "Wie erstelle ich KI-Bilder?",
     "category": "Guides",
-    "lead": "Erstelle oder bearbeite KI-Bilder direkt im Grünerator-Chat. Das Ergebnis erscheint in der Antwort. Du kannst es als Bilddatei speichern oder im Studio als Grundlage für ein Sharepic verwenden."
+    "lead": "Erstelle oder bearbeite KI-Bilder direkt im Grünerator-Chat. Das Ergebnis erscheint in der Antwort. Du kannst es als Bilddatei speichern oder im Workplace als Grundlage für ein Sharepic verwenden."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
     "title": "Wie erstelle ich ein Sharepic?",
     "category": "Guides",
-    "lead": "Erstelle ein einzelnes Bild oder ein Karussell im Grünen-Design. Im Chat beschreibst du dein Motiv und die Inhalte. Im Studio kannst du das fertige Design weiterbearbeiten oder mit einer leeren Seite…"
+    "lead": "Erstelle ein einzelnes Bild oder ein Karussell im Grünen-Design. Im Chat beschreibst du dein Motiv und die Inhalte. Im Workplace kannst du das fertige Design weiterbearbeiten oder mit einer leeren Se…"
   },
   {
     "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
@@ -206,19 +206,19 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
     "title": "Wie bearbeite ich ein Dokument?",
     "category": "Guides",
-    "lead": "Lege in Office ein Dokument an, bearbeite den Text und teile ihn mit deinem Team. Im Änderungsmodus könnt ihr manuelle Änderungen einzeln prüfen."
+    "lead": "Lege im Workplace ein Dokument an, bearbeite den Text und teile ihn mit deinem Team. Im Änderungsmodus könnt ihr manuelle Änderungen einzeln prüfen."
   },
   {
     "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
     "title": "Wie erstelle und exportiere ich eine Präsentation?",
     "category": "Guides",
-    "lead": "Erstelle einen Foliensatz mit Sprechernotizen, um ihn vorzutragen oder zu exportieren. Du kannst im Chat mit einem Entwurf beginnen oder in Office eine neue Leere Präsentation anlegen. In der App öff…"
+    "lead": "Erstelle einen Foliensatz mit Sprechernotizen, um ihn vorzutragen oder zu exportieren. Du kannst im Chat mit einem Entwurf beginnen oder im Workplace in der Leiste oben eine neue „Präsentation“ anleg…"
   },
   {
     "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
     "title": "Wie bearbeite und exportiere ich eine Tabelle?",
     "category": "Guides",
-    "lead": "Lege eine Tabelle an, prüfe deine Daten und lade sie als Excel-Datei herunter. Du kannst auf der Office-Startseite mit Leere Tabelle anfangen oder im Chat mit einem Entwurf starten. In der App öffnet…"
+    "lead": "Lege eine Tabelle an, prüfe deine Daten und lade sie als Excel-Datei herunter. Du kannst im Workplace in der Leiste oben mit „Tabelle“ anfangen oder im Chat mit einem Entwurf starten. In der App öffn…"
   },
   {
     "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
@@ -849,7 +849,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie erstelle ich KI-Bilder?",
     "anchor": "",
     "category": "Guides",
-    "text": "Erstelle oder bearbeite KI-Bilder direkt im Grünerator-Chat. Das Ergebnis erscheint in der Antwort. Du kannst es als Bilddatei speichern oder im Studio als Grundlage für ein Sharepic verwenden."
+    "text": "Erstelle oder bearbeite KI-Bilder direkt im Grünerator-Chat. Das Ergebnis erscheint in der Antwort. Du kannst es als Bilddatei speichern oder im Workplace als Grundlage für ein Sharepic verwenden."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -857,7 +857,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ausgabe",
     "anchor": "#ausgabe",
     "category": "Guides",
-    "text": "Im Browser speichern. Klicke unter dem Bild auf Herunterladen. In der App speichern oder weitergeben. Tippe unter dem Bild auf Speichern für die Fotomediathek oder auf Teilen für das Teilen-Menü deines Geräts. Im Studio wiederfinden. Die Bilder landen automatisch unter Studio → Deine Inhalte. Wähle den Filter KI-Bilder, um sie schneller zu finden. Ein Sharepic gestalten. Mit Im Editor öffnen übernimmt der Studio-Editor das Bild als Hintergrund. Dort kannst du Text, Absender und weitere Gestaltungselemente ergänzen."
+    "text": "Im Browser speichern. Klicke unter dem Bild auf Herunterladen. In der App speichern oder weitergeben. Tippe unter dem Bild auf Speichern für die Fotomediathek oder auf Teilen für das Teilen-Menü deines Geräts. Im Workplace wiederfinden. Die Bilder landen automatisch unter Workplace → Deine Inhalte. Wähle den Filter KI-Bilder, um sie schneller zu finden. Ein Sharepic gestalten. Mit Im Editor öffnen übernimmt der Studio-Editor das Bild als Hintergrund. Dort kannst du Text, Absender und weitere Gestaltungselemente ergänzen."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -913,7 +913,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Der Chat antwortet mit Text? Wähle @bildgenerieren für ein neues Bild oder @bildbearbeiten für ein vorhandenes. Der Chat bearbeitet das falsche Bild? Hänge die gewünschte Fassung an die neue Nachricht an und beschreibe die Änderung direkt dazu. Das Bild fehlt im Studio? Aktualisiere die Übersicht und prüfe den Filter KI-Bilder. Du kannst das Ergebnis auch direkt in der Chat-Antwort herunterladen."
+    "text": "Der Chat antwortet mit Text? Wähle @bildgenerieren für ein neues Bild oder @bildbearbeiten für ein vorhandenes. Der Chat bearbeitet das falsche Bild? Hänge die gewünschte Fassung an die neue Nachricht an und beschreibe die Änderung direkt dazu. Das Bild fehlt im Workplace? Aktualisiere die Übersicht und prüfe den Filter KI-Bilder. Du kannst das Ergebnis auch direkt in der Chat-Antwort herunterladen."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -921,7 +921,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie erstelle ich ein Sharepic?",
     "anchor": "",
     "category": "Guides",
-    "text": "Erstelle ein einzelnes Bild oder ein Karussell im Grünen-Design. Im Chat beschreibst du dein Motiv und die Inhalte. Im Studio kannst du das fertige Design weiterbearbeiten oder mit einer leeren Seite anfangen."
+    "text": "Erstelle ein einzelnes Bild oder ein Karussell im Grünen-Design. Im Chat beschreibst du dein Motiv und die Inhalte. Im Workplace kannst du das fertige Design weiterbearbeiten oder mit einer leeren Seite anfangen."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -966,10 +966,10 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
     "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Im Studio starten",
-    "anchor": "#im-studio-starten",
+    "heading": "Im Workplace starten",
+    "anchor": "#im-workplace-starten",
     "category": "Guides",
-    "text": "Öffne das Studio und wähle ein Format wie Instagram-Beitrag (4:5), Facebook-Beitrag (1:1) oder Instagram-Story (9:16). Der Editor öffnet eine leere Seite mit dem Bereich Vorlagen. Wähle dort ein passendes Design oder füge der leeren Seite eigene Texte, Bilder und Formen hinzu."
+    "text": "Öffne das Workplace und wähle ein Format wie Instagram-Beitrag (4:5), Facebook-Beitrag (1:1) oder Instagram-Story (9:16). Der Editor öffnet eine leere Seite mit dem Bereich Vorlagen. Wähle dort ein passendes Design oder füge der leeren Seite eigene Texte, Bilder und Formen hinzu."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1017,7 +1017,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Welcher Einstieg passt zu mir?",
     "anchor": "#welcher-einstieg-passt-zu-mir",
     "category": "Guides",
-    "text": "Im Chat erstellen Du möchtest aus einem Thema oder einem vorhandenen Beitrag einen Entwurf machen. Vorlage verwenden Du hast ein passendes Design gefunden und willst Text und Bilder austauschen. Im Studio starten Du möchtest die Größe zuerst festlegen und das Design selbst aufbauen."
+    "text": "Im Chat erstellen Du möchtest aus einem Thema oder einem vorhandenen Beitrag einen Entwurf machen. Vorlage verwenden Du hast ein passendes Design gefunden und willst Text und Bilder austauschen. Im Workplace starten Du möchtest die Größe zuerst festlegen und das Design selbst aufbauen."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
@@ -1073,7 +1073,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So geht's",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Sharepic öffnen. Wähle im Studio unter Deine Inhalte dein Design aus. Bei einem Sharepic aus dem Chat findest du den Einstieg unter Bearbeiten → Im Studio öffnen. Ein Karussell kannst du direkt an der Chat-Karte über Studio öffnen. Brauchst du zuerst einen Entwurf, beginne mit Sharepic erstellen. Text ändern. Wähle über die Miniaturen unten die Seite aus. Doppelklicke auf den Text auf der Leinwand und ändere ihn. Ein Klick außerhalb beendet die Eingabe. Über Text kannst du vorhandene Texte in der Seitenleiste bearbeiten oder ein Textfeld hinzufügen. Gestaltung anpassen. Wähle ein Element aus. In der Werkzeugleiste erscheinen passende Einstellungen, etwa für Schriftgröße, Farbe, Ausrichtung oder Deckkraft. Ziehe das Element an seinen Platz oder ändere seine Größe über die Griffe am Rahmen. Beim Schreiben kannst du auch einzelne Wörter markieren und formatieren. Bilder oder Elemente ergänzen. Unter Elemente findest du Formen, Icons und Fotos. Eigene Bilder fügst du über Uploads ein. Mit einem Rechtsklick änderst du die Reihenfolge übereinanderliegender Elemente über Ganz nach vorne oder Ganz nach hinten."
+    "text": "Sharepic öffnen. Wähle im Workplace unter Deine Inhalte dein Design aus. Bei einem Sharepic aus dem Chat findest du den Einstieg unter Bearbeiten → Im Studio öffnen. Ein Karussell kannst du direkt an der Chat-Karte über Studio öffnen. Brauchst du zuerst einen Entwurf, beginne mit Sharepic erstellen. Text ändern. Wähle über die Miniaturen unten die Seite aus. Doppelklicke auf den Text auf der Leinwand und ändere ihn. Ein Klick außerhalb beendet die Eingabe. Über Text kannst du vorhandene Texte in der Seitenleiste bearbeiten oder ein Textfeld hinzufügen. Gestaltung anpassen. Wähle ein Element aus. In der Werkzeugleiste erscheinen passende Einstellungen, etwa für Schriftgröße, Farbe, Ausrichtung oder Deckkraft. Ziehe das Element an seinen Platz oder ändere seine Größe über die Griffe am Rahmen. Beim Schreiben kannst du auch einzelne Wörter markieren und formatieren. Bilder oder Elemente ergänzen. Unter Elemente findest du Formen, Icons und Fotos. Eigene Bilder fügst du über Uploads ein. Mit einem Rechtsklick änderst du die Reihenfolge übereinanderliegender Elemente über Ganz nach vorne oder Ganz nach hinten."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
@@ -1121,7 +1121,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Exportieren und später weiterarbeiten",
     "anchor": "#exportieren-und-später-weiterarbeiten",
     "category": "Guides",
-    "text": "Klicke auf Video exportieren und lass den Tab geöffnet, bis der Export fertig ist. Öffne dann die Glocke neben dem Exportknopf. Unter Letzte Exporte lädst du die MP4-Datei über das Download-Symbol herunter. Spiele sie vor dem Veröffentlichen einmal ab. Dein bearbeitbares Projekt findest du unter Studio → Deine Inhalte, mit dem Filter Videos. Dort kannst du es öffnen, duplizieren oder über Herunterladen einen neuen Export im Editor starten."
+    "text": "Klicke auf Video exportieren und lass den Tab geöffnet, bis der Export fertig ist. Öffne dann die Glocke neben dem Exportknopf. Unter Letzte Exporte lädst du die MP4-Datei über das Download-Symbol herunter. Spiele sie vor dem Veröffentlichen einmal ab. Dein bearbeitbares Projekt findest du unter Workplace → Deine Inhalte, mit dem Filter Videos. Dort kannst du es öffnen, duplizieren oder über Herunterladen einen neuen Export im Editor starten."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -1129,7 +1129,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "In der App",
     "anchor": "#in-der-app",
     "category": "Guides",
-    "text": "Öffne im Studio den Video-Editor. Auf dem iPhone und iPad ist dafür iOS beziehungsweise iPadOS 26 oder neuer nötig. Auf Android hängt der Export davon ab, ob das Gerät den benötigten Video-Encoder unterstützt. Lass die App beim Export im Vordergrund."
+    "text": "Öffne im Workplace den Video-Editor. Auf dem iPhone und iPad ist dafür iOS beziehungsweise iPadOS 26 oder neuer nötig. Auf Android hängt der Export davon ab, ob das Gerät den benötigten Video-Encoder unterstützt. Lass die App beim Export im Vordergrund."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -1185,7 +1185,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "In der App",
     "anchor": "#in-der-app",
     "category": "Guides",
-    "text": "Öffne Studio → Auto-Untertitel, tippe auf Neues Reel und wähle ein Video aus der Galerie oder nutze Aufnehmen. Tippe auf Reel erstellen. Nach der Transkription öffnet sich die Untertitelbearbeitung. Mit Teilen → Exportieren erstellst du das Video. Danach kannst du es über Speichern in der Galerie ablegen oder über Teilen weitergeben."
+    "text": "Öffne Workplace → Auto-Untertitel, tippe auf Neues Reel und wähle ein Video aus der Galerie oder nutze Aufnehmen. Tippe auf Reel erstellen. Nach der Transkription öffnet sich die Untertitelbearbeitung. Mit Teilen → Exportieren erstellst du das Video. Danach kannst du es über Speichern in der Galerie ablegen oder über Teilen weitergeben."
   },
   {
     "url": "/docs/guides/bilder-videos/video-untertiteln",
@@ -1201,7 +1201,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Video hochladen und herunterladen",
     "anchor": "#video-hochladen-und-herunterladen",
     "category": "Guides",
-    "text": "Öffne Neues Video und wähle Untertitel. Wähle ein oder mehrere Videos aus. Unterstützt werden MP4, MOV, AVI, MKV und WebM bis 500 MB je Datei. Bei mehreren Clips legst du unter Reihenfolge fest, wie sie aneinandergefügt werden. Du kannst sie mit den Pfeilknöpfen nach oben und unten verschieben. Klicke auf Untertitel erstellen. Der Grünerator lädt die Videos hoch, transkribiert die Tonspur und rendert das Video. Lass den Tab geöffnet, bis „Dein Video ist fertig!“ erscheint. Spiele das Ergebnis ab und prüfe bei mehreren Clips auch die Übergänge. Wenn die Untertitel stimmen, klicke auf Herunterladen. Wenn ein Transkript vorliegt, kannst du in der Vorschau zusätzlich eine Untertitelspur einschalten. In der heruntergeladenen Videodatei sind die Untertitel ins Bild gerendert. Für ein bereits hochgeladenes Video öffne im Studio unter Deine Inhalte das Drei-Punkte-Menü am Video und wähle Untertiteln."
+    "text": "Öffne Neues Video und wähle Untertitel. Wähle ein oder mehrere Videos aus. Unterstützt werden MP4, MOV, AVI, MKV und WebM bis 500 MB je Datei. Bei mehreren Clips legst du unter Reihenfolge fest, wie sie aneinandergefügt werden. Du kannst sie mit den Pfeilknöpfen nach oben und unten verschieben. Klicke auf Untertitel erstellen. Der Grünerator lädt die Videos hoch, transkribiert die Tonspur und rendert das Video. Lass den Tab geöffnet, bis „Dein Video ist fertig!“ erscheint. Spiele das Ergebnis ab und prüfe bei mehreren Clips auch die Übergänge. Wenn die Untertitel stimmen, klicke auf Herunterladen. Wenn ein Transkript vorliegt, kannst du in der Vorschau zusätzlich eine Untertitelspur einschalten. In der heruntergeladenen Videodatei sind die Untertitel ins Bild gerendert. Für ein bereits hochgeladenes Video öffne im Workplace unter Deine Inhalte das Drei-Punkte-Menü am Video und wähle Untertiteln."
   },
   {
     "url": "/docs/guides/bilder-videos/video-untertiteln",
@@ -1225,7 +1225,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Chat-Antworten exportieren und weiterbearbeiten",
     "anchor": "",
     "category": "Guides",
-    "text": "Klicke im Browser unter der gewünschten Antwort auf das Blatt-Symbol Als Dokument. Das Menü bezieht sich auf diese einzelne Antwort. Lade sie direkt als Datei herunter, öffne sie zur Weiterbearbeitung in Office oder nutze sie als Erklärseite, Podcast oder Vorlage für ein Rezept. In der Grünerator-App findest du unter Weitere Optionen (drei Punkte) unter anderem Als Word herunterladen und Im Editor öffnen."
+    "text": "Klicke im Browser unter der gewünschten Antwort auf das Blatt-Symbol Als Dokument. Das Menü bezieht sich auf diese einzelne Antwort. Lade sie direkt als Datei herunter, öffne sie zur Weiterbearbeitung im Workplace oder nutze sie als Erklärseite, Podcast oder Vorlage für ein Rezept. In der Grünerator-App findest du unter Weitere Optionen (drei Punkte) unter anderem Als Word herunterladen und Im Editor öffnen."
   },
   {
     "url": "/docs/guides/chat/chat-antworten-exportieren",
@@ -1257,7 +1257,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Antwort im Editor öffnen",
     "anchor": "#antwort-im-editor-öffnen",
     "category": "Guides",
-    "text": "Wähle Im Editor bearbeiten. Der Grünerator legt aus der Antwort ein eigenes Dokument an und öffnet es in einem neuen Tab. Du findest das Dokument anschließend unter Office wieder. Dort kannst du Text direkt bearbeiten und Zugriffsrechte vergeben."
+    "text": "Wähle Im Editor bearbeiten. Der Grünerator legt aus der Antwort ein eigenes Dokument an und öffnet es in einem neuen Tab. Du findest das Dokument anschließend im Workplace wieder. Dort kannst du Text direkt bearbeiten und Zugriffsrechte vergeben."
   },
   {
     "url": "/docs/guides/chat/chat-antworten-exportieren",
@@ -1265,7 +1265,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Das Dokument mit dem Chat bearbeiten",
     "anchor": "#das-dokument-mit-dem-chat-bearbeiten",
     "category": "Guides",
-    "text": "Die Chat-Seitenleiste steht im Browser zur Verfügung. Du kannst sie auch in Dokumenten öffnen, die du direkt in Office angelegt hast. Der Chat rechts kennt den aktuellen Inhalt des geöffneten Dokuments. Er kann Fragen zum Text beantworten, Hintergründe recherchieren und auf Wunsch direkt Änderungen vorschlagen. Klicke oben rechts auf das Chat-Symbol. Wenn du Änderungen von der KI vorschlagen lassen willst, schalte Änderungen nachverfolgen vorher aus. Prüfe den Schalter mit dem Stift neben dem Eingabefeld: An: Der Chat darf Änderungen im Dokument vorschlagen. Diese Einstellung ist bei einem neuen Dokument vorausgewählt. Aus: Der Chat kann den Inhalt lesen und Fragen beantworten, darf ihn aber nicht bearbeiten. Wenn nur eine bestimmte Stelle geändert werden soll, markiere sie zuerst im Dokument. Über dem Eingabefeld erscheint dann „Auswahl: …“. Ohne Auswahl bezieht sich der Chat auf das gesamte Dokument. Schreibe möglichst genau, was passieren soll, zum Beispiel: „Formuliere den ausgewählten Absatz kürzer und klarer.“ Wenn der Chat die falsche Stelle bearbeitet, markiere den gewünschten Text erneut und prüfe „Auswahl: …“ über dem Eingabefeld."
+    "text": "Die Chat-Seitenleiste steht im Browser zur Verfügung. Du kannst sie auch in Dokumenten öffnen, die du direkt im Workplace angelegt hast. Der Chat rechts kennt den aktuellen Inhalt des geöffneten Dokuments. Er kann Fragen zum Text beantworten, Hintergründe recherchieren und auf Wunsch direkt Änderungen vorschlagen. Klicke oben rechts auf das Chat-Symbol. Wenn du Änderungen von der KI vorschlagen lassen willst, schalte Änderungen nachverfolgen vorher aus. Prüfe den Schalter mit dem Stift neben dem Eingabefeld: An: Der Chat darf Änderungen im Dokument vorschlagen. Diese Einstellung ist bei einem neuen Dokument vorausgewählt. Aus: Der Chat kann den Inhalt lesen und Fragen beantworten, darf ihn aber nicht bearbeiten. Wenn nur eine bestimmte Stelle geändert werden soll, markiere sie zuerst im Dokument. Über dem Eingabefeld erscheint dann „Auswahl: …“. Ohne Auswahl bezieht sich der Chat auf das gesamte Dokument. Schreibe möglichst genau, was passieren soll, zum Beispiel: „Formuliere den ausgewählten Absatz kürzer und klarer.“ Wenn der Chat die falsche Stelle bearbeitet, markiere den gewünschten Text erneut und prüfe „Auswahl: …“ über dem Eingabefeld."
   },
   {
     "url": "/docs/guides/chat/chat-antworten-exportieren",
@@ -2097,7 +2097,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So geht’s",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Klicke in Office auf Leeres Board. Ein neues Board hat schon die Spalten Zu erledigen, In Arbeit und Erledigt. Den Namen änderst du per Doppelklick auf den Titel. Lege für jede Aufgabe über Karte hinzufügen eine Karte an. Ein Klick auf eine Karte öffnet sie. Ergänze eine Beschreibung, unter Zuständig wer sich kümmert und unter Termin bis wann. Ändert sich der Stand, ziehst du die Karte in die passende Spalte."
+    "text": "Klicke im Workplace in der Leiste oben auf „Board“. Ein neues Board hat schon die Spalten Zu erledigen, In Arbeit und Erledigt. Den Namen änderst du per Doppelklick auf den Titel. Lege für jede Aufgabe über Karte hinzufügen eine Karte an. Ein Klick auf eine Karte öffnet sie. Ergänze eine Beschreibung, unter Zuständig wer sich kümmert und unter Termin bis wann. Ändert sich der Stand, ziehst du die Karte in die passende Spalte."
   },
   {
     "url": "/docs/guides/texte-dokumente/board-importieren",
@@ -2137,7 +2137,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie bearbeite ich ein Dokument?",
     "anchor": "",
     "category": "Guides",
-    "text": "Lege in Office ein Dokument an, bearbeite den Text und teile ihn mit deinem Team. Im Änderungsmodus könnt ihr manuelle Änderungen einzeln prüfen."
+    "text": "Lege im Workplace ein Dokument an, bearbeite den Text und teile ihn mit deinem Team. Im Änderungsmodus könnt ihr manuelle Änderungen einzeln prüfen."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -2169,7 +2169,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dateien einlesen",
     "anchor": "#dateien-einlesen",
     "category": "Guides",
-    "text": "Aus einer Datei wird im Browser ein neues, bearbeitbares Dokument. Klicke in Office auf + und wähle „Datei importieren …“. Das geht mit PDF-, Word-, ODT-, PowerPoint-, Text- und Markdown-Dateien. Bei gescannten Seiten wird der Text erkannt. Für abfotografierte Seiten wählst du „Foto hochladen …“, für Dateien aus der Grünen Wolke „Aus Wolke importieren …“."
+    "text": "Aus einer Datei wird im Browser ein neues, bearbeitbares Dokument. Klicke im Workplace in der Leiste oben auf „Importieren“. Das geht mit PDF-, Word-, ODT-, PowerPoint-, Text- und Markdown-Dateien. Bei gescannten Seiten wird der Text erkannt. Dateien aus der Grünen Wolke holst du im selben Dialog über „Aus Wolke“."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -2177,7 +2177,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dokument anlegen",
     "anchor": "#dokument-anlegen",
     "category": "Guides",
-    "text": "Öffne Mehr → Office und klicke unter „Neu erstellen“ auf „Leeres Dokument“. Daneben legst du Tabellen, Präsentationen und Boards an. Unter Vorlagen findest du Vorlagen, etwa für Protokolle oder Einladungen. In der App findest du Dokumente unter Arbeiten."
+    "text": "Öffne den Workplace und klicke in der Leiste oben auf „Dokument“. Daneben legst du Tabellen, Präsentationen und Boards an. Unter „Vorlagen“ findest du Vorlagen, etwa für Protokolle oder Einladungen. In der App findest du Dokumente ebenfalls im Workplace."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -2185,7 +2185,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dokument öffnen und direkt bearbeiten",
     "anchor": "#dokument-öffnen-und-direkt-bearbeiten",
     "category": "Guides",
-    "text": "Öffne Office und klicke auf das gewünschte Dokument. Klicke an die Stelle im Dokument, die du ändern möchtest. Du kannst sofort schreiben, Text löschen oder neue Absätze mit Enter anlegen. Es gibt keinen Speichern-Button: Deine Änderungen werden automatisch synchronisiert. Markiere Text, um die schwebende Werkzeugleiste zu öffnen. Dort kannst du unter anderem den Absatztyp ändern, Text fett oder kursiv setzen, ausrichten, verlinken oder kommentieren. Für einen neuen Block kannst du auch / tippen und anschließend zum Beispiel eine Überschrift oder Liste auswählen. Den Dokumenttitel änderst du mit einem Klick auf den Titel oben links. Mit den Pfeilen oben rechts machst du deine letzte Bearbeitung rückgängig oder stellst sie wieder her. Auf einem kleinen Bildschirm stehen „Rückgängig“ und „Wiederholen“ im Menü „Mehr Aktionen“. Auf der Tastatur funktionieren dafür auch Strg/⌘ + Z und Strg/⌘ + Umschalt + Z."
+    "text": "Öffne den Workplace, wähle den Filter Dokumente und klicke auf das gewünschte Dokument. Klicke an die Stelle im Dokument, die du ändern möchtest. Du kannst sofort schreiben, Text löschen oder neue Absätze mit Enter anlegen. Es gibt keinen Speichern-Button: Deine Änderungen werden automatisch synchronisiert. Markiere Text, um die schwebende Werkzeugleiste zu öffnen. Dort kannst du unter anderem den Absatztyp ändern, Text fett oder kursiv setzen, ausrichten, verlinken oder kommentieren. Für einen neuen Block kannst du auch / tippen und anschließend zum Beispiel eine Überschrift oder Liste auswählen. Den Dokumenttitel änderst du mit einem Klick auf den Titel oben links. Mit den Pfeilen oben rechts machst du deine letzte Bearbeitung rückgängig oder stellst sie wieder her. Auf einem kleinen Bildschirm stehen „Rückgängig“ und „Wiederholen“ im Menü „Mehr Aktionen“. Auf der Tastatur funktionieren dafür auch Strg/⌘ + Z und Strg/⌘ + Umschalt + Z."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -2233,7 +2233,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie erstelle und exportiere ich eine Präsentation?",
     "anchor": "",
     "category": "Guides",
-    "text": "Erstelle einen Foliensatz mit Sprechernotizen, um ihn vorzutragen oder zu exportieren. Du kannst im Chat mit einem Entwurf beginnen oder in Office eine neue Leere Präsentation anlegen. In der App öffnest du deine Präsentation unter Arbeiten."
+    "text": "Erstelle einen Foliensatz mit Sprechernotizen, um ihn vorzutragen oder zu exportieren. Du kannst im Chat mit einem Entwurf beginnen oder im Workplace in der Leiste oben eine neue „Präsentation“ anlegen. In der App öffnest du deine Präsentation im Workplace."
   },
   {
     "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
@@ -2289,7 +2289,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Zugriffsrechte für ein Office-Dokument vergeben Barrierefreiheit"
+    "text": "Zugriffsrechte für ein Dokument vergeben Barrierefreiheit"
   },
   {
     "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
@@ -2297,7 +2297,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie bearbeite und exportiere ich eine Tabelle?",
     "anchor": "",
     "category": "Guides",
-    "text": "Lege eine Tabelle an, prüfe deine Daten und lade sie als Excel-Datei herunter. Du kannst auf der Office-Startseite mit Leere Tabelle anfangen oder im Chat mit einem Entwurf starten. In der App öffnet sich die Tabelle unter Arbeiten im eingebetteten Editor."
+    "text": "Lege eine Tabelle an, prüfe deine Daten und lade sie als Excel-Datei herunter. Du kannst im Workplace in der Leiste oben mit „Tabelle“ anfangen oder im Chat mit einem Entwurf starten. In der App öffnet sich die Tabelle aus dem Workplace im eingebetteten Editor."
   },
   {
     "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
@@ -2353,7 +2353,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Dateien im Chat anhängen Zugriffsrechte für ein Office-Dokument vergeben"
+    "text": "Dateien im Chat anhängen Zugriffsrechte für ein Dokument vergeben"
   },
   {
     "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
@@ -3129,7 +3129,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Wie bearbeite ich ein Dokument? — übersetzten Text im Office weiterbearbeiten Deine Daten im Grünerator — wie der Grünerator mit Inhalten und Daten umgeht"
+    "text": "Wie bearbeite ich ein Dokument? — übersetzten Text im Workplace weiterbearbeiten Deine Daten im Grünerator — wie der Grünerator mit Inhalten und Daten umgeht"
   },
   {
     "url": "/docs/guides/weitere-tools/texte-dokumente-uebersetzen",

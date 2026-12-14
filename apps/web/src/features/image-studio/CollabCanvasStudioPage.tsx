@@ -455,8 +455,8 @@ function CollabCanvasStudioContent() {
     <button
       type="button"
       onClick={handleCancel}
-      aria-label="Zurück zum Studio"
-      title="Zurück zum Studio"
+      aria-label="Zurück zum Workplace"
+      title="Zurück zum Workplace"
       // contrast-ok: icon on the editor menubar gradient, white/90 on its darkest stop (#00553B) is 7.5:1
       className="flex items-center justify-center size-[34px] max-canvas-mobile:size-8 rounded-[10px] border-none bg-transparent cursor-pointer text-white/90 transition-[background-color,color] duration-200 hover:bg-white/15 hover:text-white"
     >
