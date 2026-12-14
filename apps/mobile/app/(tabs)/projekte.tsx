@@ -15,8 +15,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 
-import { BottomComposerBar } from '../../components/common/BottomComposerBar';
 import { NeutralBackdrop } from '../../components/common/NeutralBackdrop';
+import { SearchFab } from '../../components/common/SearchFab';
 import { SkeletonBar, SkeletonGroup } from '../../components/common/Skeleton';
 import { ScreenScaffold } from '../../components/navigation/ScreenScaffold';
 import { useProjekteTone } from '../../components/projekte/projekteTone';
@@ -51,9 +51,10 @@ import { formatRelativeDate } from '../../utils/date';
  * Projekte, Beitrittsanfragen und Sichtbarkeit. Ein Einladungslink funktioniert
  * weiter; `app/gruppen-join/[token]` fängt ihn ab.
  *
- * Unten sitzt die Suche dort, wo auf Start der Composer sitzt (wie im
- * Workplace). Sie filtert Projekte, Notebooks und Rezepte nach Namen; solange
- * gesucht wird, fällt „Zuletzt“ weg.
+ * Die Suche ist ein runder Knopf unten rechts (wie im Workplace) und öffnet ihr
+ * Feld dort, wo auf Start der Composer sitzt. Sie filtert Projekte, Notebooks
+ * und Rezepte nach Namen; solange gesucht wird, fällt „Zuletzt“ weg. Die
+ * Projekte selbst tragen keine Überschrift: das ist schon der Seitentitel.
  */
 export default function ProjekteScreen() {
   const colorScheme = useColorScheme();
@@ -208,7 +209,6 @@ export default function ProjekteScreen() {
     );
     body = (
       <>
-        <SectionTitle title="Deine Projekte" />
         {active.length > 0
           ? renderTiles(active)
           : searching && (
@@ -338,11 +338,10 @@ export default function ProjekteScreen() {
           )}
         </View>
       </ScrollView>
-      <BottomComposerBar
+      <SearchFab
         placeholder="Projekte durchsuchen …"
-        submitAs="search"
-        onTextChange={setQuery}
-        onSend={() => false}
+        accessibilityLabel="Projekte durchsuchen"
+        onChange={setQuery}
       />
     </ScreenScaffold>
   );

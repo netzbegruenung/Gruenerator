@@ -71,7 +71,9 @@ export function ScreenScaffold({
   const [sideWidth, setSideWidth] = useState(0);
   const sideStyle = sideWidth > 0 ? { minWidth: Math.max(40, sideWidth) } : null;
   // On a tab the bar floats over the screen (AppTabBar): the backdrop runs
-  // under it, the content stops above it. Outside the tabs there is no bar.
+  // under it, the content stops above it. A margin, not padding: a child
+  // placed absolutely (a FAB) measures from the padding edge and would land
+  // on the bar. Outside the tabs there is no bar.
   const tabBarHeight = useContext(BottomTabBarHeightContext) ?? 0;
 
   const body = (
@@ -121,7 +123,7 @@ export function ScreenScaffold({
           ) : null}
         </View>
       </View>
-      <View style={[styles.container, { paddingBottom: tabBarHeight }]}>{children}</View>
+      <View style={[styles.container, { marginBottom: tabBarHeight }]}>{children}</View>
     </SafeAreaView>
   );
 
