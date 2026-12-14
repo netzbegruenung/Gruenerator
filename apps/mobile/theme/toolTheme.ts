@@ -119,10 +119,9 @@ export function getToolTheme(toolId: string, isDark: boolean): ToolTheme {
 }
 
 /**
- * A tab's floating button, in the hue of that tab's tiles: the tone's dark
- * title colour as the fill and its pastel tile colour as the icon — the
- * audited contrast pair turned round, so it holds in both modes, and the
- * button stands out from the pastel tiles it floats over.
+ * A tab's floating button, in the hue of that tab's tiles. For a tool tone the
+ * circle takes the tone's dark title colour (light mode's, in both modes) and
+ * the icon stays white, so the white icon keeps its contrast in dark mode too.
  */
 export interface FabTone {
   background: string;
@@ -140,8 +139,7 @@ const WISSEN_FAB = {
 
 export function getSurfaceFab(surface: FabSurface, isDark: boolean): FabTone {
   if (surface === 'wissen') return isDark ? WISSEN_FAB.dark : WISSEN_FAB.light;
-  const tone = getToolTheme(surface, isDark);
-  return { background: tone.title, icon: tone.tile };
+  return { background: getToolTheme(surface, false).title, icon: '#FFFFFF' };
 }
 
 /** The notebook composer's accent (send/search button, cursor): the Wissen
