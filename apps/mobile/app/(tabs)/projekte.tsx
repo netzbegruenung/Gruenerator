@@ -381,7 +381,7 @@ function SectionTitle({ title }: { title: string }) {
   );
 }
 
-/** Square tile for notebooks and recipes, styled like ProjektTile. */
+/** Square tile for notebooks and recipes in the Projekte tone, as on web. */
 function InfoTile({
   size,
   icon,
@@ -395,7 +395,6 @@ function InfoTile({
   meta: string;
   onPress(): void;
 }) {
-  const theme = useTheme();
   const tone = useProjekteTone();
   return (
     <Pressable
@@ -407,19 +406,18 @@ function InfoTile({
         {
           width: size,
           height: size,
-          backgroundColor: theme.card,
-          borderColor: theme.cardBorder,
+          backgroundColor: tone.soft,
           opacity: pressed ? 0.8 : 1,
         },
       ]}
     >
       <Ionicons name={icon} size={22} color={tone.accent} />
       <View>
-        <Text style={[styles.infoName, { color: theme.text }]} numberOfLines={2}>
+        <Text style={[styles.infoName, { color: tone.strong }]} numberOfLines={2}>
           {title}
         </Text>
         {meta ? (
-          <Text style={[styles.infoMeta, { color: theme.textSecondary }]} numberOfLines={1}>
+          <Text style={[styles.infoMeta, { color: tone.desc }]} numberOfLines={1}>
             {meta}
           </Text>
         ) : null}
@@ -430,13 +428,12 @@ function InfoTile({
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
-  more: { alignSelf: 'center' },
+  more: { alignSelf: 'center', marginTop: spacing.medium },
   section: { marginBottom: spacing.large },
   sectionTitle: { fontFamily: HEADING_FONT_BOLD, fontSize: 18, marginBottom: spacing.small },
   emptyLine: { fontFamily: BODY_FONT, fontSize: 14, lineHeight: 20 },
   infoTile: {
     borderRadius: 20,
-    borderWidth: StyleSheet.hairlineWidth,
     padding: 16,
     justifyContent: 'space-between',
   },
