@@ -1,10 +1,11 @@
 {
-  "label": "Office",
+  "label": "Dokumente & Tabellen",
   "position": 1,
   "collapsible": false,
   "description": "Dokumente, Tabellen, Präsentationen und Boards anlegen und gemeinsam bearbeiten.",
   "link": {
     "type": "generated-index",
+    "slug": "/category/office",
     "description": "Dokumente, Tabellen, Präsentationen und Boards anlegen und gemeinsam bearbeiten."
   }
 }

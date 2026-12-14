@@ -138,6 +138,7 @@ export {
 export {
   CREATE_IN_PROJECT_FALLBACK,
   createInProject,
+  createOfficeItem,
   type CreateInProjectKind,
 } from './createInProject.js';
 

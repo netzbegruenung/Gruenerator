@@ -1122,36 +1122,21 @@ const ZUSTAENDE: Zustand[] = [
     },
   })),
   {
-    name: 'Menü (Dokumentoptionen in /office)',
-    route: '/office',
+    name: 'Menü (Dokumentoptionen im Workplace)',
+    route: '/workplace',
     scope: '[role="menu"]',
     herstellen: async (page) => {
       await page.getByRole('button', { name: 'Dokumentoptionen' }).first().click();
     },
   },
   {
-    name: 'Dialog (Löschen bestätigen in /office)',
-    route: '/office',
-    scope: '[role="alertdialog"], [role="dialog"]',
-    herstellen: async (page) => {
-      await page.getByRole('button', { name: 'Dokumentoptionen' }).first().click();
-      await page.getByRole('menuitem', { name: /Löschen|Papierkorb/ }).click();
-    },
-  },
-  {
     name: 'Toast (Rückgängig nach dem Löschen)',
-    route: '/office',
+    route: '/workplace',
     scope: '[data-sonner-toast]',
     herstellen: async (page) => {
       await page.getByRole('button', { name: 'Dokumentoptionen' }).first().click();
+      // Der Workplace löscht ohne Rückfrage in den Papierkorb; der Toast bietet „Rückgängig“.
       await page.getByRole('menuitem', { name: /Löschen|Papierkorb/ }).click();
-      const dialog = page.locator('[role="alertdialog"], [role="dialog"]');
-      if (await dialog.count()) {
-        await dialog
-          .getByRole('button', { name: /Löschen|Papierkorb/ })
-          .last()
-          .click();
-      }
       await expect(page.locator('[data-sonner-toast]')).toBeVisible();
     },
   },
@@ -1166,7 +1151,7 @@ const ZUSTAENDE: Zustand[] = [
   },
   {
     name: 'Upload läuft (Mediathek)',
-    route: '/studio',
+    route: '/workplace',
     scope: 'main',
     herstellen: async (page) => {
       // Unbeantwortet lassen: der Eintrag bleibt auf „lädt hoch".
@@ -1180,7 +1165,7 @@ const ZUSTAENDE: Zustand[] = [
   },
   {
     name: 'Upload fertig (Mediathek)',
-    route: '/studio',
+    route: '/workplace',
     scope: 'main',
     herstellen: async (page) => {
       await page.route(

@@ -12,9 +12,9 @@
     "lint:fix": "eslint . --fix"
   },
   "dependencies": {
-    "@assistant-ui/react": "^0.15.38",
+    "@assistant-ui/react": "^0.15.40",
     "@gruenerator/chat": "workspace:*",
-    "lucide-react": "^1.88.0",
+    "lucide-react": "^1.89.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-router-dom": "^7.18.7",
@@ -32,6 +32,6 @@
     "eslint": "^9.39.5",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   }
 }

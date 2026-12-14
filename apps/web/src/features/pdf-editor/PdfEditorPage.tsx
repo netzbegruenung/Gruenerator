@@ -80,7 +80,7 @@ registerPdfChat();
 
 export default function PdfEditorPage() {
   const { id = '' } = useParams<{ id: string }>();
-  const handleBack = useHostAwareBack('/office');
+  const handleBack = useHostAwareBack('/workplace');
 
   const meta = useQuery({
     queryKey: ['pdf-document', id],

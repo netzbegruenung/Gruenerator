@@ -47,11 +47,23 @@ async function newCanvas(title: string, format: string, trashed = false): Promis
   return id;
 }
 
+async function newOffice(title: string, subtype: string, trashed = false): Promise<string> {
+  const rows = await pool.query<{ id: string }>(
+    `INSERT INTO collaborative_documents
+       (title, created_by, last_edited_by, document_subtype, is_public, is_deleted, deleted_at)
+     VALUES ($1, $2, $2, $3, false, $4, CASE WHEN $4 THEN NOW() END) RETURNING id`,
+    [title, owner, subtype, trashed]
+  );
+  return rows.rows[0]!.id;
+}
+
 describe.skipIf(!url)('listMediathek gegen Postgres', () => {
   const dbName = `mediathek_${randomUUID().replace(/-/g, '')}`;
   const admin = new pg.Pool({ connectionString: url });
   let story: string;
   let header: string;
+  let doc: string;
+  let sheet: string;
 
   beforeAll(async () => {
     await admin.query(`CREATE DATABASE ${dbName}`);
@@ -63,6 +75,9 @@ describe.skipIf(!url)('listMediathek gegen Postgres', () => {
     story = await newCanvas('Infostand', 'story-portrait');
     header = await newCanvas('Rundbrief', 'newsletter-header');
     await newCanvas('Weg damit', 'story-portrait', true);
+    doc = await newOffice('Antrag Radweg', 'docs');
+    sheet = await newOffice('Haushalt', 'sheets');
+    await newOffice('Alter Antrag', 'docs', true);
   });
 
   afterAll(async () => {
@@ -90,5 +105,28 @@ describe.skipIf(!url)('listMediathek gegen Postgres', () => {
       0
     );
     expect((await listMediathek(owner, { typ: 'design', search: 'rund' })).total).toBe(1);
+  });
+
+  it('leaves documents out unless the client asks for them', async () => {
+    const res = await listMediathek(owner, {});
+    expect(res.items.some((item) => item.kind === 'office')).toBe(false);
+  });
+
+  it('lists documents and sheets with office=1, filtered and searched, without the trashed one', async () => {
+    const all = await listMediathek(owner, { office: '1' });
+    expect(all.total).toBe(4);
+    expect(all.items.find((item) => item.id === doc)).toMatchObject({
+      kind: 'office',
+      title: 'Antrag Radweg',
+      document_subtype: 'docs',
+      access_type: 'owner',
+    });
+    expect(
+      (await listMediathek(owner, { office: '1', typ: 'doc' })).items.map((i) => i.id)
+    ).toEqual([doc]);
+    expect(
+      (await listMediathek(owner, { office: '1', typ: 'sheet' })).items.map((i) => i.id)
+    ).toEqual([sheet]);
+    expect((await listMediathek(owner, { office: '1', search: 'radweg' })).total).toBe(1);
   });
 });

@@ -55,14 +55,14 @@ const SCANNER: ToolDef = {
 };
 
 /**
- * Web's `/studio`: new designs by format, „Deine Inhalte" and the Vorlagen. It
- * replaced the Vorlagen tile (id `vorlagen`, still read by the favourites
- * migration); the catalogue opens from the Studio's „Alle".
+ * Web's `/workplace` (formerly Studio and Office): new designs and documents,
+ * „Deine Inhalte" and the Vorlagen. Id `studio` is F1 (favourites); it replaced
+ * the Vorlagen tile (id `vorlagen`, still read by the favourites migration).
  */
 const STUDIO: ToolDef = {
   id: 'studio',
-  title: 'Studio',
-  description: 'Designs, Videos & Vorlagen',
+  title: 'Workplace',
+  description: 'Designs, Dokumente & Videos',
   icon: toolIconKey('studio'),
   route: '/(focused)/studio',
 };

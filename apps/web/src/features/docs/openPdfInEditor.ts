@@ -1,7 +1,7 @@
 import { webAppDocsAdapter } from './docsAdapter';
 
 const GENERIC_ERROR = 'Das PDF konnte nicht geöffnet werden.';
-const GONE = 'Die Datei ist nicht mehr gespeichert. Lade das PDF im Office neu hoch.';
+const GONE = 'Die Datei ist nicht mehr gespeichert. Lade das PDF im Workplace neu hoch.';
 
 export class OpenPdfError extends Error {}
 

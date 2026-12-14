@@ -119,6 +119,34 @@ export function isPdfWithTableCsv(title: string, attachmentNames: readonly strin
   return attachmentNames.some((n) => n.startsWith(prefix) && n.endsWith(').csv'));
 }
 
+/** Das PDF unter `pdfNames`, aus dessen Tabelle `name` abgeleitet ist, sonst null. */
+export function pdfTableParent(name: string, pdfNames: readonly string[]): string | null {
+  return pdfNames.find((pdf) => isPdfWithTableCsv(pdf, [name])) ?? null;
+}
+
+/**
+ * Welche Thread-Anhänge in einen Folge-Turn kommen: die `limit` neuesten
+ * Dateien, die die Person selbst geschickt hat, und dazu die Tabellen-CSVs der
+ * PDFs darunter. Die abgeleiteten CSVs zählen nicht mit — sonst füllt ein Upload
+ * von vier PDFs mit Tabellen das Fenster allein mit CSVs und schiebt die PDFs
+ * hinaus (#6599). `rows` neueste zuerst; zurück kommen die Ids der Auswahl.
+ */
+export function attachmentWindowIds(
+  rows: ReadonlyArray<{ id: string; name: string }>,
+  limit: number
+): Set<string> {
+  const pdfNames = rows.filter((r) => PDF_EXT.test(r.name)).map((r) => r.name);
+  const parentOf = new Map(rows.map((r) => [r.id, pdfTableParent(r.name, pdfNames)]));
+  const uploads = rows.filter((r) => parentOf.get(r.id) == null).slice(0, limit);
+  const keptPdfs = new Set(uploads.map((r) => r.name));
+  const ids = new Set(uploads.map((r) => r.id));
+  for (const r of rows) {
+    const parent = parentOf.get(r.id);
+    if (parent != null && keptPdfs.has(parent)) ids.add(r.id);
+  }
+  return ids;
+}
+
 function csvField(value: string): string {
   return /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }

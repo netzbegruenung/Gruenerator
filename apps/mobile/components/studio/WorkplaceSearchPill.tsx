@@ -4,13 +4,13 @@ import { Pressable, StyleSheet, TextInput, useColorScheme, View } from 'react-na
 
 import { useTheme } from '../../hooks/useTheme';
 
-/** Web's `StudioHero` pill: border, text and button greens taken from there. */
+/** Web's `WorkplaceSearchHero` pill: border, text and button greens taken from there. */
 const PILL_BORDER_LIGHT = '#DFE8E2';
 const PILL_TEXT_LIGHT = '#22382E';
 const BUTTON_GREEN = '#4C8A6E';
 
-/** The one search field of the Studio, shaped like the web Studio's pill. */
-export function StudioSearchPill({
+/** The one search field of the Workplace, shaped like web's pill. */
+export function WorkplaceSearchPill({
   value,
   onChange,
 }: {
@@ -33,9 +33,9 @@ export function StudioSearchPill({
       <TextInput
         value={value}
         onChangeText={onChange}
-        placeholder="Studio durchsuchen …"
+        placeholder="Workplace durchsuchen …"
         placeholderTextColor={theme.textSecondary}
-        accessibilityLabel="Studio durchsuchen"
+        accessibilityLabel="Workplace durchsuchen"
         style={[styles.input, { color: dark ? theme.text : PILL_TEXT_LIGHT }]}
         returnKeyType="search"
         autoCapitalize="none"

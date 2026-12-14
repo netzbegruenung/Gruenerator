@@ -2,10 +2,18 @@ import { type MediathekFilter } from '@gruenerator/contracts';
 
 import { STUDIO_FORMATS, type StudioCanvasFormat } from './formats';
 
-/** The type filter of „Deine Inhalte" in the Studio, web and app. Videos include the Reels. */
+/**
+ * The type filter of „Deine Inhalte" in the Workplace, web and app. Videos
+ * include the Reels. The office kinds need a list asked with `office=1`, which
+ * both clients send.
+ */
 export const STUDIO_LIBRARY_FILTERS = [
   { id: 'all', label: 'Alle' },
   { id: 'design', label: 'Designs' },
+  { id: 'doc', label: 'Dokumente' },
+  { id: 'sheet', label: 'Tabellen' },
+  { id: 'pres', label: 'Präsentationen' },
+  { id: 'board', label: 'Boards' },
   { id: 'video', label: 'Videos' },
   { id: 'sharepic', label: 'Sharepics' },
   { id: 'ki', label: 'KI-Bilder' },

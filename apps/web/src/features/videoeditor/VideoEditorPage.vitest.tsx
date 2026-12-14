@@ -192,9 +192,9 @@ describe('VideoEditorPage', () => {
       server.use(http.post(CREATE, () => HttpResponse.json({ error: 'x' }, { status: 500 })));
       render('/studio/videoeditor');
       expect(await screen.findByText('Das Projekt konnte nicht angelegt werden.')).toBeVisible();
-      expect(screen.getByRole('link', { name: 'Zurück zum Studio' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: 'Zurück zum Workplace' })).toHaveAttribute(
         'href',
-        '/studio'
+        '/workplace'
       );
       expect(screen.queryByTitle('Grünerator Video-Editor')).toBeNull();
     });
