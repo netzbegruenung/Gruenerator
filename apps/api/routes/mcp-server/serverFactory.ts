@@ -90,6 +90,7 @@ import {
 } from './projectFeedMcp.js';
 import { registerSharepicApp } from './sharepicApp.js';
 import { registerSiteTools } from './siteTools.js';
+import { registerWolkeTools } from './wolkeTools.js';
 
 import type { UserLocale } from '../../agents/langgraph/ChatGraph/types.js';
 import type { QAResponse } from '../../services/notebook/types.js';
@@ -1037,6 +1038,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
 
   if (contentRead || contentWrite) {
     registerNuudelTools(server, { userId, userLocale, read: contentRead, write: contentWrite });
+    if (contentRead) registerWolkeTools(server, { userId, userLocale });
     if (sitesEntitled === true) {
       registerSiteTools(server, { userId, userLocale, read: contentRead, write: contentWrite });
     }

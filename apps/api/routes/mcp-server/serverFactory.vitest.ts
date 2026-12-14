@@ -260,6 +260,7 @@ describe('connector directory criteria', () => {
     'my_tasks',
     'transcript',
     'recent',
+    'list_connections',
   ]);
 
   it('gives every tool a title, both hints and a short name', () => {
