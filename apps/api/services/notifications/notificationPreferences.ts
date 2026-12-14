@@ -85,6 +85,8 @@ const TYPE_IMPORTANCE: Record<NotificationType, 1 | 2 | 3> = {
   // both deliver (incl. email) at every level. Bundled per unread burst.
   support_message: 1,
   support_reply: 1,
+  // Money and a domain at stake: without it the domain is cancelled. Always, with email.
+  site_domain_renewal: 1,
 };
 
 export type NotificationLevel = 'low' | 'medium' | 'high';

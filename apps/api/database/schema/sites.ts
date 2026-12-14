@@ -1,6 +1,7 @@
 import {
   type ModerationState,
   type SiteDomainOrderProblem,
+  type SiteDomainRenewalStatus,
   type SiteDomainOrderStatus,
   type SiteDomainProblem,
   type SiteDomainStatus,
@@ -137,8 +138,25 @@ export const siteDomainOrders = pgTable('site_domain_orders', {
   checkout_url: text('checkout_url'),
   error_detail: text('error_detail'),
   expires_at: timestamp('expires_at', { withTimezone: true }),
+  refunded_at: timestamp('refunded_at', { withTimezone: true }),
   created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 export type SiteDomainOrderRow = InferSelectModel<typeof siteDomainOrders>;
+
+export const siteDomainRenewals = pgTable('site_domain_renewals', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  order_id: uuid('order_id').notNull(),
+  period_end: timestamp('period_end', { withTimezone: true }).notNull(),
+  pay_until: timestamp('pay_until', { withTimezone: true }).notNull(),
+  status: text('status').$type<SiteDomainRenewalStatus>().notNull().default('due'),
+  price_cents: integer('price_cents').notNull(),
+  mollie_payment_id: text('mollie_payment_id'),
+  reminded_at: timestamp('reminded_at', { withTimezone: true }),
+  refunded_at: timestamp('refunded_at', { withTimezone: true }),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type SiteDomainRenewalRow = InferSelectModel<typeof siteDomainRenewals>;

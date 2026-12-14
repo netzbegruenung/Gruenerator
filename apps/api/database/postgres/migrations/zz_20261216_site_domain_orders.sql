@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS site_domain_orders (
     profile_id          UUID REFERENCES profiles(id) ON DELETE SET NULL,
     domain              TEXT NOT NULL,
     status              TEXT NOT NULL DEFAULT 'awaiting_payment'
-                        CHECK (status IN ('awaiting_payment', 'paid', 'registering', 'active', 'failed', 'cancelled')),
+                        CHECK (status IN ('awaiting_payment', 'paid', 'registering', 'active', 'failed', 'cancelled', 'ended')),
     problem             TEXT CHECK (problem IN ('taken', 'registrar_error')),
     price_cents         INTEGER NOT NULL,
     autodns_contact_id  TEXT NOT NULL,
@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS site_domain_orders (
     checkout_url        TEXT,
     error_detail        TEXT,
     expires_at          TIMESTAMPTZ,
+    -- Gesetzt, sobald eine gescheiterte Bestellung erstattet ist; bis dahin versucht es der Lauf neu.
+    refunded_at         TIMESTAMPTZ,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -26,3 +28,25 @@ CREATE UNIQUE INDEX IF NOT EXISTS site_domain_orders_payment_unique
 -- Ein Name kann nur einmal gleichzeitig in Arbeit sein.
 CREATE UNIQUE INDEX IF NOT EXISTS site_domain_orders_open_domain_unique
     ON site_domain_orders (domain) WHERE status IN ('awaiting_payment', 'paid', 'registering');
+
+-- Verlängerung je Jahr: eine Zeile je Periode (period_end = expires_at der Bestellung, als sie
+-- fällig wurde). Den Mollie-Link legt erst der Klick auf „Verlängern“ an; jeder neue Versuch
+-- ersetzt mollie_payment_id. Ohne Zahlung bis pay_until wird die Domain zum Ablauf gekündigt.
+CREATE TABLE IF NOT EXISTS site_domain_renewals (
+    id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_id            UUID NOT NULL REFERENCES site_domain_orders(id) ON DELETE CASCADE,
+    period_end          TIMESTAMPTZ NOT NULL,
+    pay_until           TIMESTAMPTZ NOT NULL,
+    status              TEXT NOT NULL DEFAULT 'due' CHECK (status IN ('due', 'paid', 'lapsed')),
+    price_cents         INTEGER NOT NULL,
+    mollie_payment_id   TEXT,
+    reminded_at         TIMESTAMPTZ,
+    -- Eine Zahlung, die erst nach der Kündigung ankam, wird erstattet.
+    refunded_at         TIMESTAMPTZ,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (order_id, period_end)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS site_domain_renewals_payment_unique
+    ON site_domain_renewals (mollie_payment_id) WHERE mollie_payment_id IS NOT NULL;

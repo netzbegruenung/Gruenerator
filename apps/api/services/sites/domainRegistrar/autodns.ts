@@ -84,6 +84,10 @@ export interface AutoDnsClient {
   createDomain(name: string, ownerContactId: string): Promise<void>;
   /** null while the domain is not (yet) in the account. */
   domainInfo(name: string): Promise<{ active: boolean; payable: string | null } | null>;
+  /** Cancels at the end of the term (type DELETE, execution EXPIRE); AutoDNS won't renew it. */
+  cancelAtExpiry(name: string): Promise<void>;
+  /** Creates an AuthInfo1 for moving the domain away and answers it. */
+  createAuthCode(name: string): Promise<string>;
 }
 
 export interface AutoDnsContact {
@@ -124,6 +128,7 @@ const domainInfoSchema = z
     name: z.string(),
     registrarStatus: z.string().optional(),
     payable: z.string().optional(),
+    authInfo: z.string().optional(),
   })
   .passthrough();
 
@@ -235,16 +240,35 @@ export function createAutoDnsClient(
     },
 
     async domainInfo(name) {
-      const data = await call('GET', `/domain/${encodeURIComponent(name)}`, undefined, {
-        allowNotFound: true,
+      const info = await readDomain(name);
+      if (!info) return null;
+      return { active: info.registrarStatus === 'ACTIVE', payable: info.payable ?? null };
+    },
+
+    async cancelAtExpiry(name) {
+      await call('POST', `/domain/${encodeURIComponent(name)}/cancelation`, {
+        domain: name,
+        type: 'DELETE',
+        execution: 'EXPIRE',
+        disconnect: false,
       });
-      if (!data) return null;
-      const info = domainInfoSchema.safeParse(data[0]);
-      if (!info.success) return null;
-      return {
-        active: info.data.registrarStatus === 'ACTIVE',
-        payable: info.data.payable ?? null,
-      };
+    },
+
+    async createAuthCode(name) {
+      // The JSON answer of `_authinfo1` carries no code; the domain object does afterwards.
+      await call('POST', `/domain/${encodeURIComponent(name)}/_authinfo1`, {});
+      const code = (await readDomain(name))?.authInfo;
+      if (!code) throw new Error(`AutoDNS: no AuthInfo for ${name} after creating it`);
+      return code;
     },
   };
+
+  async function readDomain(name: string) {
+    const data = await call('GET', `/domain/${encodeURIComponent(name)}`, undefined, {
+      allowNotFound: true,
+    });
+    if (!data) return null;
+    const info = domainInfoSchema.safeParse(data[0]);
+    return info.success ? info.data : null;
+  }
 }

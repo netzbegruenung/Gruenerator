@@ -88,4 +88,29 @@ describe('AutoDNS client', () => {
       nameServers: [{ name: 'a.ns14.net' }, { name: 'b.ns14.net' }],
     });
   });
+
+  it('cancels at expiry and reads the AuthInfo from the domain after creating it', async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(answer(200, { status: { type: 'NOTIFY', code: 'N0103101' } }))
+      .mockResolvedValueOnce(answer(200, { status: { type: 'SUCCESS', code: 'S0113001' } }))
+      .mockResolvedValueOnce(
+        answer(200, {
+          status: { type: 'SUCCESS' },
+          data: [{ name: 'anna.de', registrarStatus: 'ACTIVE', authInfo: 'Xy7-secret' }],
+        })
+      );
+    const client = createAutoDnsClient(config, fetcher);
+    await client.cancelAtExpiry('anna.de');
+    expect(await client.createAuthCode('anna.de')).toBe('Xy7-secret');
+    const calls = fetcher.mock.calls as Array<[string, RequestInit]>;
+    expect(calls[0]![0]).toBe('https://api.demo.autodns.com/v1/domain/anna.de/cancelation');
+    expect(JSON.parse(String(calls[0]![1].body))).toMatchObject({
+      type: 'DELETE',
+      execution: 'EXPIRE',
+    });
+    expect(calls[1]![0]).toBe('https://api.demo.autodns.com/v1/domain/anna.de/_authinfo1');
+    expect(calls[1]![1].method).toBe('POST');
+    expect(calls[2]![1].method).toBe('GET');
+  });
 });

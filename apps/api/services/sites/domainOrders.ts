@@ -8,7 +8,17 @@
  *
  * `syncDomainOrder` ist der einzige Schritt nach vorn. Ihn rufen der Mollie-Webhook (schnell) und
  * der Hintergrundlauf im Master-Prozess (falls ein Webhook fehlt oder ein Anbieter kurz weg war).
+ *
+ * Geld ohne Domain bleibt nie liegen: scheitert eine bezahlte Bestellung, wird erstattet
+ * (`refunded_at`, der Lauf versucht es bis dahin neu).
+ *
+ * Verlängerung: AutoDNS verlängert eine Domain von selbst und stellt sie uns in Rechnung. Deshalb
+ * wird `RENEWAL_NOTICE_MS` vor `expires_at` (= `payable`, die nächste Abrechnung) eine
+ * Verlängerung fällig (`site_domain_renewals`), die Person bekommt eine Benachrichtigung samt
+ * E-Mail und bezahlt im Editor. Ohne Zahlung bis `pay_until` kündigen wir zum Ablauf.
  */
+import { domainToUnicode } from 'node:url';
+
 import {
   normalizeSiteHostname,
   SITE_DOMAIN_TLD_PRICES,
@@ -17,24 +27,32 @@ import {
   type SiteDomainOrderStatus,
   type SiteDomainOwner,
   type SiteDomainPurchaseResponse,
+  type SiteDomainRenewal,
   type SiteDomainTld,
   siteDomainTldSchema,
 } from '@gruenerator/contracts';
-import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, lte, sql } from 'drizzle-orm';
 
 import { env } from '../../config/env.js';
-import { siteDomainOrders, type SiteDomainOrderRow } from '../../database/schema/sites.js';
+import {
+  siteDomainOrders,
+  type SiteDomainOrderRow,
+  siteDomainRenewals,
+  type SiteDomainRenewalRow,
+} from '../../database/schema/sites.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { isInstanceAdmin } from '../../utils/adminAuthz.js';
 import { createIntervalWorker } from '../../utils/intervalWorker.js';
 import { createLogger } from '../../utils/logger.js';
 import { reportBackgroundError } from '../../utils/reportBackgroundError.js';
+import { createNotification } from '../notifications/NotificationService.js';
 import {
   createMollieClient,
   type MollieClient,
   mollieConfigured,
   type MolliePaymentStatus,
+  PaymentProviderUnavailableError,
 } from '../payments/mollie.js';
 import { isUniqueViolation } from '../trash/ownedRowTrash.js';
 
@@ -43,6 +61,7 @@ import {
   customDomainTarget,
   getSiteDomain,
   isOwnDomain,
+  removeSiteDomain,
   setSiteDomain,
 } from './customDomains.js';
 import {
@@ -62,6 +81,10 @@ export const DOMAIN_PURCHASE_ADMIN_ONLY = true;
 export const MOLLIE_WEBHOOK_PATH = '/api/payments/mollie/site-domains';
 
 const OPEN_STATUSES: SiteDomainOrderStatus[] = ['awaiting_payment', 'paid', 'registering'];
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** A registration that has not reached the account after this has failed. */
+const REGISTRATION_TIMEOUT_MS = 7 * DAY_MS;
 
 let clients: { autodns: AutoDnsClient; mollie: MollieClient } | null = null;
 
@@ -120,14 +143,31 @@ export function statusAfterPayment(payment: MolliePaymentStatus): SiteDomainOrde
   return null;
 }
 
-function toOrder(row: SiteDomainOrderRow): SiteDomainOrder {
+/** `xn--grne-anna-…de` → `grüne-anna.de`; registriert wird immer die ASCII-Form. */
+export function displayDomain(domain: string): string {
+  return domainToUnicode(domain) || domain;
+}
+
+function toRenewal(row: SiteDomainRenewalRow): SiteDomainRenewal {
+  return {
+    status: row.status,
+    price_cents: row.price_cents,
+    pay_until: row.pay_until.toISOString(),
+    period_end: row.period_end.toISOString(),
+  };
+}
+
+function toOrder(row: SiteDomainOrderRow, renewal: SiteDomainRenewalRow | null): SiteDomainOrder {
   return {
     id: row.id,
     domain: row.domain,
+    display_domain: displayDomain(row.domain),
     status: row.status,
     problem: row.problem,
     price_cents: row.price_cents,
     checkout_url: row.status === 'awaiting_payment' ? row.checkout_url : null,
+    expires_at: row.expires_at?.toISOString() ?? null,
+    renewal: renewal && row.status === 'active' ? toRenewal(renewal) : null,
     created_at: row.created_at.toISOString(),
   };
 }
@@ -142,13 +182,36 @@ async function latestOrder(siteId: string): Promise<SiteDomainOrderRow | null> {
   return rows[0] ?? null;
 }
 
+/** The renewal of the order's current period, once it is due. */
+async function currentRenewal(order: SiteDomainOrderRow): Promise<SiteDomainRenewalRow | null> {
+  if (!order.expires_at) return null;
+  const rows = await getDrizzleInstance()
+    .select()
+    .from(siteDomainRenewals)
+    .where(
+      and(
+        eq(siteDomainRenewals.order_id, order.id),
+        eq(siteDomainRenewals.period_end, order.expires_at)
+      )
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/**
+ * `enabled` says whether a new domain can be bought; a bought one is shown (and can be renewed or
+ * moved) whenever the feature is configured, even for someone the admin gate keeps from buying.
+ */
 export async function getDomainPurchase(
   siteId: string,
   userId: string
 ): Promise<SiteDomainPurchaseResponse> {
   const enabled = await mayBuy(userId);
-  const order = enabled ? await latestOrder(siteId) : null;
-  return { enabled, order: order ? toOrder(order) : null };
+  const order = domainPurchaseEnabled() ? await latestOrder(siteId) : null;
+  return {
+    enabled,
+    order: order ? toOrder(order, await currentRenewal(order)) : null,
+  };
 }
 
 export type OfferResult =
@@ -170,6 +233,7 @@ export async function offerDomains(
       ok: true,
       offers: names.map(({ tld, domain }) => ({
         domain,
+        display_domain: displayDomain(domain),
         tld,
         available: free.get(domain) ?? false,
         price_cents: SITE_DOMAIN_TLD_PRICES[tld],
@@ -202,7 +266,8 @@ export type PlaceOrderResult =
         | 'unavailable'
         | 'open_order'
         | 'has_domain'
-        | 'registrar_unavailable';
+        | 'registrar_unavailable'
+        | 'payment_unavailable';
     };
 
 function publicBase(): string {
@@ -277,14 +342,28 @@ export async function placeDomainOrder(input: {
     }
     if (!row) throw new Error('domain order insert returned no row');
 
-    const payment = await c.mollie.createPayment({
-      amountCents: price,
-      description: `Domain ${domain} für ein Jahr`,
-      redirectUrl: `${publicBase()}/sites/${encodeURIComponent(input.siteHandle)}?domain=bestellt`,
-      webhookUrl: webhookUrl(),
-      metadata: { order_id: row.id },
-    });
-    if (!payment.checkoutUrl) throw new Error('Mollie returned no checkout link');
+    let payment: { id: string; checkoutUrl: string };
+    try {
+      const created = await c.mollie.createPayment({
+        amountCents: price,
+        description: `Domain ${displayDomain(domain)} für ein Jahr`,
+        redirectUrl: `${publicBase()}/sites/${encodeURIComponent(input.siteHandle)}?domain=bestellt`,
+        webhookUrl: webhookUrl(),
+        metadata: { order_id: row.id },
+      });
+      if (!created.checkoutUrl) throw new Error('Mollie returned no checkout link');
+      payment = { id: created.id, checkoutUrl: created.checkoutUrl };
+    } catch (error: unknown) {
+      // Without a payment the row would block the name and the site until the sweep closes it.
+      await transition(row, {
+        status: 'cancelled',
+        error_detail: `payment create failed: ${String(error)}`.slice(0, 2000),
+      });
+      if (error instanceof PaymentProviderUnavailableError) {
+        return { ok: false, reason: 'payment_unavailable' };
+      }
+      throw error;
+    }
     const [updated] = await getDrizzleInstance()
       .update(siteDomainOrders)
       .set({
@@ -295,7 +374,7 @@ export async function placeDomainOrder(input: {
       .where(eq(siteDomainOrders.id, row.id))
       .returning();
     log.info(`order ${row.id}: ${domain} awaiting payment`);
-    return { ok: true, order: toOrder(updated ?? row), checkoutUrl: payment.checkoutUrl };
+    return { ok: true, order: toOrder(updated ?? row, null), checkoutUrl: payment.checkoutUrl };
   } catch (error: unknown) {
     if (error instanceof RegistrarUnavailableError) {
       return { ok: false, reason: 'registrar_unavailable' };
@@ -307,7 +386,9 @@ export async function placeDomainOrder(input: {
 /** Moves the order only if nobody else moved it in between (webhook and worker race). */
 async function transition(
   row: SiteDomainOrderRow,
-  set: Partial<Pick<SiteDomainOrderRow, 'status' | 'problem' | 'error_detail' | 'expires_at'>>
+  set: Partial<
+    Pick<SiteDomainOrderRow, 'status' | 'problem' | 'error_detail' | 'expires_at' | 'refunded_at'>
+  >
 ): Promise<SiteDomainOrderRow | null> {
   const [updated] = await getDrizzleInstance()
     .update(siteDomainOrders)
@@ -320,20 +401,38 @@ async function transition(
   return updated ?? null;
 }
 
+/**
+ * A paid order that will not become a domain: refund, and let go of the `site_domains` row
+ * `register` may have created (it would never turn active and block a new order).
+ */
 async function fail(
   c: { mollie: MollieClient },
   row: SiteDomainOrderRow,
   problem: 'taken' | 'registrar_error',
   detail: string
 ): Promise<void> {
-  await transition(row, { status: 'failed', problem, error_detail: detail.slice(0, 2000) });
-  if (problem === 'taken' && row.mollie_payment_id) {
-    await c.mollie.refund(
-      row.mollie_payment_id,
-      row.price_cents,
-      `Erstattung: ${row.domain} war vergeben`
-    );
+  const failed = await transition(row, {
+    status: 'failed',
+    problem,
+    error_detail: detail.slice(0, 2000),
+  });
+  if (!failed) return; // moved on elsewhere in between
+  if (failed.site_id && (await getSiteDomain(failed.site_id)).domain?.hostname === failed.domain) {
+    await removeSiteDomain(failed.site_id);
   }
+  await refundOrder(c, failed);
+}
+
+async function refundOrder(c: { mollie: MollieClient }, row: SiteDomainOrderRow): Promise<void> {
+  if (!row.mollie_payment_id || row.refunded_at) return;
+  const why = row.problem === 'taken' ? 'war schon vergeben' : 'konnte nicht registriert werden';
+  await c.mollie.refund(
+    row.mollie_payment_id,
+    row.price_cents,
+    `Erstattung: ${displayDomain(row.domain)} ${why}`
+  );
+  await transition(row, { refunded_at: new Date() });
+  log.info(`order ${row.id} (${row.domain}): refunded`);
 }
 
 async function register(
@@ -403,6 +502,11 @@ export async function syncDomainOrder(row: SiteDomainOrderRow): Promise<void> {
 
   if (current.status === 'registering') {
     const info = await c.autodns.domainInfo(current.domain);
+    if (!info && current.updated_at.getTime() < Date.now() - REGISTRATION_TIMEOUT_MS) {
+      // The registry job failed without a word; the domain never reached the account.
+      await fail(c, current, 'registrar_error', 'domain did not show up after registration');
+      return;
+    }
     if (!info?.active) return;
     const done = await transition(current, {
       status: 'active',
@@ -412,13 +516,288 @@ export async function syncDomainOrder(row: SiteDomainOrderRow): Promise<void> {
   }
 }
 
+/** The Mollie webhook: the payment of an order or of a renewal. */
 export async function syncOrderByPayment(paymentId: string): Promise<void> {
   const rows = await getDrizzleInstance()
     .select()
     .from(siteDomainOrders)
     .where(eq(siteDomainOrders.mollie_payment_id, paymentId))
     .limit(1);
-  if (rows[0]) await syncDomainOrder(rows[0]);
+  if (rows[0]) {
+    await syncDomainOrder(rows[0]);
+    return;
+  }
+  const renewals = await getDrizzleInstance()
+    .select()
+    .from(siteDomainRenewals)
+    .where(eq(siteDomainRenewals.mollie_payment_id, paymentId))
+    .limit(1);
+  const c = getClients();
+  if (renewals[0] && c) await syncRenewalPayment(c, renewals[0]);
+}
+
+// ── Renewal ─────────────────────────────────────────────────────────────────
+
+/** A renewal falls due this long before the next billing at AutoDNS. */
+export const RENEWAL_NOTICE_MS = 42 * DAY_MS;
+/** Paid by then, or we cancel at expiry; leaves AutoDNS time before it bills. */
+export const RENEWAL_CUTOFF_MS = 14 * DAY_MS;
+/** A second notice this long before the cutoff. */
+export const RENEWAL_REMINDER_MS = 7 * DAY_MS;
+/** After the billing day, ask AutoDNS at most this often whether it renewed or deleted. */
+const AFTER_EXPIRY_CHECK_MS = 6 * 60 * 60 * 1000;
+
+const dateDe = (date: Date) =>
+  date.toLocaleDateString('de-DE', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Europe/Berlin',
+  });
+const euroDe = (cents: number) =>
+  (cents / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+
+async function notifyRenewal(order: SiteDomainOrderRow, title: string, body: string) {
+  if (!order.profile_id) {
+    log.warn(`order ${order.id} (${order.domain}): no profile left to tell: ${title}`);
+    return;
+  }
+  const handle = order.site_id ? await siteHandle(order.site_id) : null;
+  await createNotification({
+    userId: order.profile_id,
+    type: 'site_domain_renewal',
+    title,
+    body,
+    actionUrl: handle ? `/sites/${encodeURIComponent(handle)}?domain=verlaengern` : '/sites',
+    groupKey: `site-domain-renewal:${order.id}`,
+    metadata: { orderId: order.id },
+  });
+}
+
+async function moveRenewal(
+  row: SiteDomainRenewalRow,
+  set: Partial<
+    Pick<SiteDomainRenewalRow, 'status' | 'mollie_payment_id' | 'reminded_at' | 'refunded_at'>
+  >
+): Promise<SiteDomainRenewalRow | null> {
+  const [updated] = await getDrizzleInstance()
+    .update(siteDomainRenewals)
+    .set({ ...set, updated_at: new Date() })
+    .where(and(eq(siteDomainRenewals.id, row.id), eq(siteDomainRenewals.status, row.status)))
+    .returning();
+  return updated ?? null;
+}
+
+async function orderOf(renewal: SiteDomainRenewalRow): Promise<SiteDomainOrderRow | null> {
+  const rows = await getDrizzleInstance()
+    .select()
+    .from(siteDomainOrders)
+    .where(eq(siteDomainOrders.id, renewal.order_id))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/**
+ * Reads the renewal's payment: paid while due → `paid`; paid after we cancelled → refund.
+ * Answers the renewal as it stands afterwards.
+ */
+async function syncRenewalPayment(
+  c: { mollie: MollieClient },
+  renewal: SiteDomainRenewalRow
+): Promise<SiteDomainRenewalRow> {
+  if (!renewal.mollie_payment_id || renewal.status === 'paid' || renewal.refunded_at) {
+    return renewal;
+  }
+  const payment = await c.mollie.getPayment(renewal.mollie_payment_id);
+  if (payment.status !== 'paid') return renewal;
+  const order = await orderOf(renewal);
+  const name = order ? displayDomain(order.domain) : 'die Domain';
+  if (renewal.status === 'due') {
+    const paid = await moveRenewal(renewal, { status: 'paid' });
+    if (paid) log.info(`renewal ${renewal.id} (${name}): paid`);
+    return paid ?? renewal;
+  }
+  // `lapsed`: the money came after we cancelled.
+  await c.mollie.refund(
+    renewal.mollie_payment_id,
+    renewal.price_cents,
+    `Erstattung: Verlängerung von ${name} kam nach der Frist`
+  );
+  const refunded = await moveRenewal(renewal, { refunded_at: new Date() });
+  if (order) {
+    await notifyRenewal(
+      order,
+      `Zahlung für ${name} erstattet`,
+      `Deine Zahlung kam nach der Frist an, die Domain war schon gekündigt. Du bekommst ${euroDe(renewal.price_cents)} zurück.`
+    );
+  }
+  return refunded ?? renewal;
+}
+
+/** One step of upkeep for an active order whose billing date is near or past. */
+async function upkeep(
+  c: { autodns: AutoDnsClient; mollie: MollieClient },
+  order: SiteDomainOrderRow,
+  now: Date
+): Promise<void> {
+  const expiresAt = order.expires_at;
+  if (!expiresAt) return;
+  const name = displayDomain(order.domain);
+
+  if (expiresAt <= now) {
+    // Billing day passed: renewed (payable moved on) or gone (lapsed, or moved away).
+    if (now.getTime() - order.updated_at.getTime() < AFTER_EXPIRY_CHECK_MS) return;
+    const info = await c.autodns.domainInfo(order.domain);
+    if (!info) {
+      await transition(order, { status: 'ended' });
+      return;
+    }
+    const payable = info.payable ? new Date(info.payable) : null;
+    // Unchanged still touches `updated_at`, which spaces out the next look.
+    await transition(order, payable && payable > expiresAt ? { expires_at: payable } : {});
+    return;
+  }
+
+  // Moved to another provider before its term ended: nothing left to renew or cancel here.
+  const endIfMovedAway = async (): Promise<boolean> => {
+    if (await c.autodns.domainInfo(order.domain)) return false;
+    await transition(order, { status: 'ended' });
+    return true;
+  };
+
+  let renewal = await currentRenewal(order);
+  if (!renewal) {
+    if (await endIfMovedAway()) return;
+    const tld = sellableTld(order.domain);
+    const [created] = await getDrizzleInstance()
+      .insert(siteDomainRenewals)
+      .values({
+        order_id: order.id,
+        period_end: expiresAt,
+        pay_until: new Date(expiresAt.getTime() - RENEWAL_CUTOFF_MS),
+        price_cents: tld ? SITE_DOMAIN_TLD_PRICES[tld] : order.price_cents,
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (!created) return;
+    await notifyRenewal(
+      order,
+      `${name} verlängern`,
+      `Deine Domain ist bis ${dateDe(expiresAt)} bezahlt. Verlängere sie bis ${dateDe(created.pay_until)} für ${euroDe(created.price_cents)} um ein Jahr, sonst wird sie gekündigt.`
+    );
+    return;
+  }
+
+  if (renewal.status !== 'due') return;
+  renewal = await syncRenewalPayment(c, renewal);
+  if (renewal.status !== 'due') return;
+
+  if (now >= renewal.pay_until) {
+    if (await endIfMovedAway()) return;
+    // Mark first, then cancel: a payment landing in between is refunded, never kept for a
+    // domain we cancelled.
+    const lapsed = await moveRenewal(renewal, { status: 'lapsed' });
+    if (!lapsed) return;
+    try {
+      await c.autodns.cancelAtExpiry(order.domain);
+    } catch (error: unknown) {
+      await moveRenewal(lapsed, { status: 'due' });
+      throw error;
+    }
+    log.info(`order ${order.id} (${order.domain}): not renewed, cancelled at expiry`);
+    await notifyRenewal(
+      order,
+      `${name} wird gekündigt`,
+      `Die Verlängerung wurde nicht rechtzeitig bezahlt. Die Domain läuft am ${dateDe(expiresAt)} aus, danach ist deine Website nur noch unter ihrer Grünerator-Adresse erreichbar.`
+    );
+    return;
+  }
+
+  if (!renewal.reminded_at && now.getTime() >= renewal.pay_until.getTime() - RENEWAL_REMINDER_MS) {
+    const reminded = await moveRenewal(renewal, { reminded_at: now });
+    if (!reminded) return;
+    await notifyRenewal(
+      order,
+      `Erinnerung: ${name} verlängern`,
+      `Bitte bezahle die Verlängerung bis ${dateDe(renewal.pay_until)} (${euroDe(renewal.price_cents)}). Danach wird die Domain zum ${dateDe(expiresAt)} gekündigt.`
+    );
+  }
+}
+
+export type RenewResult =
+  | { ok: true; checkoutUrl: string }
+  | {
+      ok: false;
+      reason:
+        'disabled' | 'no_domain' | 'no_renewal_due' | 'payment_pending' | 'payment_unavailable';
+    };
+
+/** The person pays the due renewal; an open checkout is handed out again, not doubled. */
+export async function renewDomain(siteId: string, now: Date = new Date()): Promise<RenewResult> {
+  const c = getClients();
+  if (!c) return { ok: false, reason: 'disabled' };
+  const order = await latestOrder(siteId);
+  if (!order || order.status !== 'active') return { ok: false, reason: 'no_domain' };
+  let renewal = await currentRenewal(order);
+  if (!renewal || now >= renewal.pay_until) return { ok: false, reason: 'no_renewal_due' };
+  try {
+    if (renewal.mollie_payment_id) {
+      const existing = await c.mollie.getPayment(renewal.mollie_payment_id);
+      if (existing.status === 'open' && existing.checkoutUrl) {
+        return { ok: true, checkoutUrl: existing.checkoutUrl };
+      }
+      // A started bank transfer may still arrive; a second payment could be paid twice.
+      if (existing.status === 'pending' || existing.status === 'authorized') {
+        return { ok: false, reason: 'payment_pending' };
+      }
+      renewal = await syncRenewalPayment(c, renewal);
+    }
+    if (renewal.status !== 'due') return { ok: false, reason: 'no_renewal_due' };
+
+    const handle = order.site_id ? await siteHandle(order.site_id) : null;
+    const created = await c.mollie.createPayment({
+      amountCents: renewal.price_cents,
+      description: `Domain ${displayDomain(order.domain)}: Verlängerung um ein Jahr`,
+      redirectUrl: `${publicBase()}/sites/${encodeURIComponent(handle ?? '')}?domain=verlaengert`,
+      webhookUrl: webhookUrl(),
+      metadata: { renewal_id: renewal.id },
+    });
+    if (!created.checkoutUrl) throw new Error('Mollie returned no checkout link');
+    const stored = await moveRenewal(renewal, { mollie_payment_id: created.id });
+    if (!stored) return { ok: false, reason: 'no_renewal_due' };
+    return { ok: true, checkoutUrl: created.checkoutUrl };
+  } catch (error: unknown) {
+    if (error instanceof PaymentProviderUnavailableError) {
+      return { ok: false, reason: 'payment_unavailable' };
+    }
+    throw error;
+  }
+}
+
+export type AuthCodeResult =
+  | { ok: true; authCode: string }
+  | { ok: false; reason: 'disabled' | 'no_domain' | 'registrar_unavailable' };
+
+/**
+ * The code for moving the bought domain to another provider. Billing stays as it is: once the
+ * move is done the domain leaves the account and the order ends (`upkeep`); until then the
+ * renewal is due as usual.
+ */
+export async function domainAuthCode(siteId: string): Promise<AuthCodeResult> {
+  const c = getClients();
+  if (!c) return { ok: false, reason: 'disabled' };
+  const order = await latestOrder(siteId);
+  if (!order || order.status !== 'active') return { ok: false, reason: 'no_domain' };
+  try {
+    const authCode = await c.autodns.createAuthCode(order.domain);
+    log.info(`order ${order.id} (${order.domain}): auth code handed out`);
+    return { ok: true, authCode };
+  } catch (error: unknown) {
+    if (error instanceof RegistrarUnavailableError) {
+      return { ok: false, reason: 'registrar_unavailable' };
+    }
+    throw error;
+  }
 }
 
 // ── Background sync (master process) ────────────────────────────────────────
@@ -450,6 +829,7 @@ export async function sweepDomainOrders(now: Date = new Date()): Promise<number>
       reportBackgroundError(error, { job: 'domain-order-sync', order: row.id });
     }
   }
+  await sweepRenewalsAndRefunds(now);
   // Old unpaid orders: Mollie expired them long ago, so close them without asking.
   await getDrizzleInstance()
     .update(siteDomainOrders)
@@ -461,6 +841,63 @@ export async function sweepDomainOrders(now: Date = new Date()): Promise<number>
       )
     );
   return due.length;
+}
+
+/** Refunds that did not go through yet, and the yearly renewal of active domains. */
+async function sweepRenewalsAndRefunds(now: Date): Promise<void> {
+  const c = getClients();
+  if (!c) return;
+  const db = getDrizzleInstance();
+  const since = new Date(now.getTime() - 60 * DAY_MS);
+  const jobs: Array<{ id: string; run: () => Promise<unknown> }> = [];
+
+  const unrefunded = await db
+    .select()
+    .from(siteDomainOrders)
+    .where(
+      and(
+        eq(siteDomainOrders.status, 'failed'),
+        isNotNull(siteDomainOrders.mollie_payment_id),
+        isNull(siteDomainOrders.refunded_at),
+        gt(siteDomainOrders.updated_at, since)
+      )
+    )
+    .limit(50);
+  for (const row of unrefunded) jobs.push({ id: row.id, run: () => refundOrder(c, row) });
+
+  const lateRenewals = await db
+    .select()
+    .from(siteDomainRenewals)
+    .where(
+      and(
+        eq(siteDomainRenewals.status, 'lapsed'),
+        isNotNull(siteDomainRenewals.mollie_payment_id),
+        isNull(siteDomainRenewals.refunded_at),
+        gt(siteDomainRenewals.pay_until, since)
+      )
+    )
+    .limit(50);
+  for (const row of lateRenewals) jobs.push({ id: row.id, run: () => syncRenewalPayment(c, row) });
+
+  const nearExpiry = await db
+    .select()
+    .from(siteDomainOrders)
+    .where(
+      and(
+        eq(siteDomainOrders.status, 'active'),
+        lte(siteDomainOrders.expires_at, new Date(now.getTime() + RENEWAL_NOTICE_MS))
+      )
+    )
+    .limit(100);
+  for (const row of nearExpiry) jobs.push({ id: row.id, run: () => upkeep(c, row, now) });
+
+  for (const job of jobs) {
+    try {
+      await job.run();
+    } catch (error: unknown) {
+      reportBackgroundError(error, { job: 'domain-renewal', row: job.id });
+    }
+  }
 }
 
 const worker = createIntervalWorker({
