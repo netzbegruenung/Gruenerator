@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isLinkTool, TOOL_TILES, toolTiles } from './toolsConfig';
+import { isLinkTool, STUDIO_TOOLS, TOOL_TILES, toolTiles } from './toolsConfig';
 
 describe('TOOL_TILES', () => {
   it('leaves Projekte and the Workplace to their tabs', () => {
@@ -32,5 +32,13 @@ describe('toolTiles', () => {
 
   it('leaves the tiles unchanged for everyone else', () => {
     expect(toolTiles({ isAdmin: false })).toEqual(TOOL_TILES);
+  });
+});
+
+describe('STUDIO_TOOLS', () => {
+  it('leaves Reel and the Video-Editor to the Workplace format strip', () => {
+    const ids = STUDIO_TOOLS.map((t) => t.id);
+    expect(ids).not.toContain('reel');
+    expect(ids).not.toContain('videoeditor');
   });
 });

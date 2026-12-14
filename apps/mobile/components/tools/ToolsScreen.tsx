@@ -27,7 +27,8 @@ import { isLinkTool, type WorkplaceTool } from './toolsConfig';
 
 /**
  * The Tools tab: every tool in three groups. „Erstellen" are the Studio tools
- * (Reel, Video-Editor, Profilbild, Sticker, Parteitage for admins); a star puts
+ * the Workplace does not start (Profilbild, Sticker, Parteitage for admins;
+ * Reel and the Video-Editor are its format tiles); a star puts
  * one into the drawer. „Werkzeuge" are Wissen, Marktplatz, Übersetzer, Scanner
  * and, for admins, Sites. „Mehr" are the Doku and the newsletter, public pages
  * that open in the in-app browser.

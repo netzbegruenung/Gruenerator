@@ -1,8 +1,6 @@
 import { toolIconKey, type ToolIconKey } from '@gruenerator/shared/icons';
 import { DOKU_URL, NEWSLETTER_SIGNUP_URL } from '@gruenerator/shared/links';
-import { Platform } from 'react-native';
 
-import { isVideoEditorSupported } from '../../services/videoEditorSupport';
 import { type AppRoute } from '../../types/routes';
 
 export interface ToolDef {
@@ -50,26 +48,10 @@ const SCANNER: ToolDef = {
  * tab, and the drawer once starred. Sharepics and KI-Bilder are made in
  * the chat, as on web — the Bild-Editor and its tile are gone.
  */
+// Reel (Auto-Untertitel) and the Video-Editor are started from the Workplace's
+// format strip, which opens the same screens; listing them here twice made two
+// doors to one room.
 export const STUDIO_TOOLS: ToolDef[] = [
-  {
-    id: 'reel',
-    title: 'Reel',
-    description: 'Untertitel für Clips',
-    icon: toolIconKey('reel'),
-    route: '/(focused)/reel',
-  },
-  // Web's `studio-videoeditor`, in the WebView; from iOS 26, see `isVideoEditorSupported`.
-  ...(isVideoEditorSupported(Platform.OS, Platform.Version)
-    ? [
-        {
-          id: 'videoeditor',
-          title: 'Video-Editor',
-          description: 'Clips schneiden & gestalten',
-          icon: toolIconKey('videoeditor'),
-          route: '/(fullscreen)/video-editor',
-        } satisfies ToolDef,
-      ]
-    : []),
   {
     id: 'profilbild',
     title: 'Profilbild',
