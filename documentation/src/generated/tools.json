@@ -120,9 +120,8 @@
         },
         {
           "id": "mcp",
-          "title": "Apps & MCP",
-          "description": "ChatGPT & Co verbinden",
-          "path": "/apps"
+          "title": "MCP-Server",
+          "description": "ChatGPT & Co verbinden"
         },
         {
           "id": "transkription",
