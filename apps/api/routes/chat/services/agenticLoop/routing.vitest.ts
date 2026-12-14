@@ -64,6 +64,8 @@ describe('looksLikeToolableQuestion', () => {
     // Eigene Textformen und Rezepte.
     ['personal textformen', 'zeig meine textformen'],
     ['personal rezepte', 'meine rezepte bitte'],
+    // Whiteboards sind Boards; `\bboards?` allein greift im Kompositum nicht.
+    ['personal whiteboards', 'meine whiteboards bitte'],
     // Quellen im Notebook verwalten (notebook_quellen) — „meinem" fehlte in der
     // Possessiv-Liste, „Quelle"/„Notiz" als Nomen.
     ['source remove, dativ', 'entferne die Quelle Radweg aus meinem Notebook'],
