@@ -1,6 +1,6 @@
 import { type CalendarProvider } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
-import { Button } from '@gruenerator/ui';
+import { Button, useAnnouncement } from '@gruenerator/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -37,6 +37,8 @@ export function CalendarSchedule({ provider }: { provider: CalendarProvider }) {
     },
   });
 
+  useAnnouncement(schedule.error?.message ?? '', 'assertive');
+
   return (
     <div className="flex flex-col gap-3 text-sm sm:pl-[46px]">
       <form
@@ -66,7 +68,7 @@ export function CalendarSchedule({ provider }: { provider: CalendarProvider }) {
           {schedule.isPending ? 'Kalender wird geladen …' : 'Termine und freie Zeiten laden'}
         </Button>
       </form>
-      {schedule.error && <p role="alert">{schedule.error.message}</p>}
+      {schedule.error && <p>{schedule.error.message}</p>}
       {schedule.data && (
         <div className="grid gap-4 md:grid-cols-2">
           <div>
