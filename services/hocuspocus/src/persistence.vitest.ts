@@ -247,3 +247,25 @@ describe('PostgresPersistence: pdf editor documents', () => {
     expect(queries).toEqual([]);
   });
 });
+
+describe('PostgresPersistence: auto-title', () => {
+  it('scopes the auto-title rename to doc subtypes, so a board keeps its title', async () => {
+    const calls: Array<{ sql: string; params: unknown[] }> = [];
+    const db = (async (sql: string, params: unknown[] = []) => {
+      calls.push({ sql, params });
+      return [];
+    }) as unknown as DbQueryFn;
+    const persistence = new PostgresPersistence(db);
+    const ydoc = new Y.Doc();
+    const paragraph = new Y.XmlElement('paragraph');
+    paragraph.insert(0, [new Y.XmlText('{"board_type": "kanban"}')]);
+    ydoc.getXmlFragment('document-store').insert(0, [paragraph]);
+
+    await persistence.updateContentPreview(DOC_ID, ydoc);
+
+    const rename = calls.find((c) => /SET title/.test(c.sql));
+    expect(rename).toBeDefined();
+    expect(rename?.sql).toMatch(/document_subtype = ANY\(\$4::text\[\]\)/);
+    expect(rename?.params[3]).not.toContain('boards');
+  });
+});
