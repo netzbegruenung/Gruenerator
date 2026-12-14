@@ -19,6 +19,7 @@ describe('marketplaceListQuerySchema', () => {
       offset: 0,
       limit: 24,
       sectionLimit: 12,
+      templateType: null,
     });
   });
 
