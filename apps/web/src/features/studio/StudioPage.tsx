@@ -30,6 +30,7 @@ import { useMediathek, type MediathekEntry } from '../media-library/hooks/useMed
 import { useUploadQueue } from '../media-library/hooks/useUploadQueue';
 import { mediaTitle } from '../media-library/mediaFormat';
 import { useTrashUndoToast } from '../trash/trashUndoToast';
+import { CanvaVorlagenRow } from '../vorlagen/components/CanvaVorlagenRow';
 import { PopularVorlagenRow } from '../vorlagen/components/PopularVorlagenRow';
 import { WorkplaceHero } from '../workplace/components/WorkplaceHero';
 
@@ -311,6 +312,7 @@ function Studio(): JSX.Element {
 
         {!filters.search && <VorlagenCategories />}
         {!filters.search && <PopularVorlagenRow />}
+        {!filters.search && <CanvaVorlagenRow />}
 
         {isDragging && (
           <div
