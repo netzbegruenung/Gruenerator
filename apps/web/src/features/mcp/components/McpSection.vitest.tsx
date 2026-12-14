@@ -198,7 +198,7 @@ describe('McpSection — Kalender', () => {
     ['microsoft-calendar', 'Outlook-Kalender'],
   ])('lädt Termine und freie Zeiten für %s', async (provider, title) => {
     serve([]);
-    const requested = vi.fn();
+    const requested = vi.fn<(range: URLSearchParams) => void>();
     server.use(
       http.get(`${API}/connections/status`, () =>
         HttpResponse.json({ providers: [{ provider, connected: true }] })
@@ -229,7 +229,9 @@ describe('McpSection — Kalender', () => {
     expect(await within(card).findByText('Testtermin')).toBeInTheDocument();
     expect(within(card).getByRole('heading', { name: 'Freie Zeitfenster' })).toBeInTheDocument();
     const [range] = requested.mock.calls[0];
-    expect(Date.parse(range.get('end'))).toBeGreaterThan(Date.parse(range.get('start')));
+    expect(Date.parse(range.get('end') ?? '')).toBeGreaterThan(
+      Date.parse(range.get('start') ?? '')
+    );
     expect(await axe(card.closest('ul') as HTMLElement)).toHaveNoViolations();
   });
 });
