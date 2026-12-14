@@ -7,13 +7,15 @@ const TONES = {
   vanilla: colors.neutral[500],
   // Halfway between primary[50] and white: primary[50] read too green as a page.
   green: '#F7FBF9',
+  grey: colors.grey[50],
   white: colors.white,
 } as const;
 
 /**
  * A plain page instead of the app's green-tinted gradient — for screens whose own
  * accent (Projekte blue, Grüneratoren cards) carries the colour. Soft vanilla by
- * default; the Workplace takes a very soft green, Tools white. Pass it as
+ * default; the Workplace takes a very soft green, Tools light grey under white
+ * tiles. Pass it as
  * `ScreenScaffold`'s `backdrop`.
  */
 export function NeutralBackdrop({ tone = 'vanilla' }: { tone?: keyof typeof TONES }) {

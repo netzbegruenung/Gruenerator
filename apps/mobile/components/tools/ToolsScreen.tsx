@@ -1,4 +1,5 @@
 import { useActionSheet } from '@expo/react-native-action-sheet';
+import { BRAND_COLORS } from '@gruenerator/shared/image-studio';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import * as Haptics from 'expo-haptics';
 import { useRouter, type Href } from 'expo-router';
@@ -9,17 +10,8 @@ import { useMonitorLocale } from '../../hooks/monitor/monitorLocale';
 import { useStudioTools } from '../../hooks/useStudioTools';
 import { useToolTiles } from '../../hooks/useToolTiles';
 import { useToolFavoritesStore } from '../../stores/toolFavoritesStore';
-import {
-  borderRadius,
-  colors,
-  darkTheme,
-  lightTheme,
-  spacing,
-  BODY_FONT,
-  HEADING_FONT_SEMIBOLD,
-} from '../../theme';
+import { darkTheme, lightTheme, spacing, BODY_FONT } from '../../theme';
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
-import { getToolTheme } from '../../theme/toolTheme';
 import { route } from '../../types/routes';
 import { NeutralBackdrop } from '../common/NeutralBackdrop';
 import { MenuIcon } from '../icons/WebMirrorIcons';
@@ -27,6 +19,20 @@ import { ScreenScaffold } from '../navigation/ScreenScaffold';
 import { WissenHeadlines } from '../wissen/WissenHeadlines';
 
 import { isLinkTool, type WorkplaceTool } from './toolsConfig';
+
+/**
+ * The tile glyphs wear the party's CD colours, full strength and bare — one clear
+ * spot of colour per tile. Sonne is left out: yellow vanishes on white. The
+ * pastel `toolTheme` hues stay for the drawer and the Workplace.
+ */
+const GLYPH_COLOR: Record<string, string> = {
+  parteitage: BRAND_COLORS.KLEE,
+  marktplatz: BRAND_COLORS.HIMMEL,
+  uebersetzer: BRAND_COLORS.GRASHALM,
+  sites: BRAND_COLORS.TANNE,
+  doku: BRAND_COLORS.HIMMEL,
+  newsletter: BRAND_COLORS.KLEE,
+};
 
 /**
  * The Tools tab: the headline slider from the old Wissen page on top (it opens
@@ -64,7 +70,7 @@ export function ToolsScreen() {
   };
 
   return (
-    <ScreenScaffold title="Tools" backdrop={<NeutralBackdrop tone="white" />}>
+    <ScreenScaffold title="Tools" backdrop={<NeutralBackdrop tone="grey" />}>
       <ScrollView contentContainerStyle={styles.content}>
         <WissenHeadlines
           locale={monitorLocale}
@@ -75,7 +81,7 @@ export function ToolsScreen() {
         </Text>
         <View style={styles.grid}>
           {tools.map((tool) => {
-            const tone = getToolTheme(tool.id, isDark);
+            const glyph = GLYPH_COLOR[tool.id] ?? BRAND_COLORS.TANNE;
             const link = isLinkTool(tool);
             const pinned = favorites.includes(tool.id);
             return (
@@ -104,12 +110,10 @@ export function ToolsScreen() {
                   {link ? (
                     <Ionicons name="open-outline" size={16} color={theme.textSecondary} />
                   ) : pinned ? (
-                    <Ionicons name="pin" size={16} color={tone.icon} />
+                    <Ionicons name="pin" size={16} color={theme.textSecondary} />
                   ) : null}
                 </View>
-                <View style={[styles.icon, { backgroundColor: tone.tile }]}>
-                  <MenuIcon name={tool.icon} size={26} color={tone.icon} />
-                </View>
+                <MenuIcon name={tool.icon} size={34} color={glyph} />
               </Pressable>
             );
           })}
@@ -130,30 +134,19 @@ const styles = StyleSheet.create({
     gap: spacing.medium,
   },
   hint: { fontFamily: BODY_FONT, fontSize: 14, textAlign: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
-  // Two columns: half the row minus half the gap.
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.medium },
+  // Two columns: half the row minus half the gap. White on the grey page, set off
+  // by a hairline only — no shadow, no field behind the glyph.
   tile: {
-    flexBasis: '47%',
+    flexBasis: '45%',
     flexGrow: 1,
-    minHeight: 128,
+    minHeight: 136,
     justifyContent: 'space-between',
-    padding: spacing.medium,
-    borderRadius: borderRadius.xlarge,
+    paddingHorizontal: spacing.large,
+    paddingVertical: spacing.large,
+    borderRadius: 28,
     borderWidth: StyleSheet.hairlineWidth,
-    // On the white page the tiles stand off by a soft shadow, not the border alone.
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 3,
   },
   tileHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xxsmall },
-  title: { flex: 1, fontFamily: HEADING_FONT_SEMIBOLD, fontSize: 18 },
-  icon: {
-    width: 44,
-    height: 44,
-    borderRadius: borderRadius.medium,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  title: { flex: 1, fontFamily: BODY_FONT, fontSize: 19 },
 });
