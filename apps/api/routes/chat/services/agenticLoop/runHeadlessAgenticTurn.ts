@@ -31,9 +31,9 @@ import { createNullSSE } from '../sseHelpers.js';
 import { streamAgenticResponse } from './agenticRespondService.js';
 import { DEFAULT_LOOP_BUDGET } from './types.js';
 
+import type { Citation, SearchResult } from '../../../../agents/langgraph/ChatGraph/types.js';
 import type { AgenticResponseOutcome } from './agenticRespondService.js';
 import type { PersistedStep } from './types.js';
-import type { Citation, SearchResult } from '../../../../agents/langgraph/ChatGraph/types.js';
 import type { ModelMessage } from 'ai';
 
 const log = createLogger('HeadlessAgenticTurn');
@@ -93,6 +93,12 @@ export interface HeadlessTurnParams {
   prepared?: PreparedAgentState;
   /** Material des Projekts einer wiederkehrenden Aufgabe (#5939). */
   project?: ProjectRunContext | null;
+  /**
+   * Opt-in der Aufgabe (`recurring_tasks.allow_writes`): create-artige
+   * Confirm-Aktionen dürfen im lauf ohne Thread direkt ausgeführt werden.
+   * Löschen/Teilen/Veröffentlichen bleiben verweigert.
+   */
+  allowWrites?: boolean;
 }
 
 export interface HeadlessTurnResult {
@@ -145,6 +151,7 @@ export async function runHeadlessAgenticTurn(
   const finalState = {
     ...prepared.finalState,
     enabledTools: { ...prepared.finalState.enabledTools, ...withheld },
+    headlessAllowWrites: p.allowWrites === true,
   };
 
   // `retrievalExpected` wie im Request-Pfad: der Prompt entsteht, bevor ein

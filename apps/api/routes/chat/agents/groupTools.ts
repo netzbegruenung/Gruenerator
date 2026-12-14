@@ -40,6 +40,7 @@ import {
   listUserGroups,
 } from '../../../services/groups/groupQueries.js';
 import { officeKindLabel, officeUrl } from '../../docs/docsSearch.js';
+import { maybeRunHeadlessDirectWrite } from '../services/agenticLoop/headlessDirectWrite.js';
 import { subtypeToReadKind } from '../services/artifactReader.js';
 import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
@@ -345,10 +346,9 @@ Ein Projekt wird über groupId (aus list/find, Feld ref) oder groupName benannt.
         if (forbidden) return forbidden;
         const groupName = args.name?.trim();
         if (!groupName) return { error: 'create braucht einen name.' };
-        if (!threadId) return { error: 'Erstellen ist in diesem Kontext nicht möglich.' };
         const pending: PendingAction = {
           actionId: newActionId(),
-          threadId,
+          threadId: threadId ?? '',
           userId,
           title: 'Projekt erstellen',
           preview: `„${groupName}" anlegen`,
@@ -356,6 +356,14 @@ Ein Projekt wird über groupId (aus list/find, Feld ref) oder groupName benannt.
           type: 'create_group',
           payload: { name: groupName, description: args.description?.trim() || null },
         };
+        if (!threadId) {
+          const direct = await maybeRunHeadlessDirectWrite(state, threadId, pending);
+          if (direct) {
+            groundNote(sourceRegistry, 'Projekt erstellen', 'ok' in direct ? direct.note : '');
+            return direct;
+          }
+          return { error: 'Erstellen ist in diesem Kontext nicht möglich.' };
+        }
         await emitToolConfirmAction(sse, pending, [{ key: 'Projekt', value: groupName }]);
         const note = `Bestätigung zum Erstellen des Projekts „${groupName}" angefordert.`;
         groundNote(sourceRegistry, 'Projekt erstellen', note);

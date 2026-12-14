@@ -55,6 +55,7 @@ import {
   listRecurringTasks,
   updateRecurringTask,
 } from '../../../services/recurringTasks/recurringTasksRepository.js';
+import { maybeRunHeadlessDirectWrite } from '../services/agenticLoop/headlessDirectWrite.js';
 import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 
@@ -318,7 +319,6 @@ Für create formulierst du instruction als vollständige Arbeitsanweisung an den
       timezone?: string | undefined;
     }
   ): Promise<Record<string, unknown>> {
-    if (!threadId) return { error: 'Einrichten ist in diesem Kontext nicht möglich.' };
     // Kein Artefakt-Substantiv zum Binden — nur ein Verbot auf Aktionsebene
     // („nichts speichern", „keine Aktion") kann eine Aufgabe ausschließen.
     const forbidden = refuseForbiddenAction(state);
@@ -335,8 +335,11 @@ Für create formulierst du instruction als vollständige Arbeitsanweisung an den
     if ('error' in agent) return agent;
 
     // Aus einem Projekt-Chat heraus gehört die Aufgabe ins Projekt: Anweisungen
-    // und Wissen des Projekts gelten dann auch im Lauf.
-    const groupId = await deps.getThreadProjectId(threadId, userId).catch(() => null);
+    // und Wissen des Projekts gelten dann auch im Lauf. Ohne Thread (Hintergrund)
+    // gibt es keinen Projekt-Chat.
+    const groupId = threadId
+      ? await deps.getThreadProjectId(threadId, userId).catch(() => null)
+      : null;
     if (groupId && (await deps.getProjectTaskTarget(groupId, userId)) === 'archived') {
       return {
         error:
@@ -367,7 +370,7 @@ Für create formulierst du instruction als vollständige Arbeitsanweisung an den
 
     const pending: PendingAction = {
       actionId: newActionId(),
-      threadId,
+      threadId: threadId ?? '',
       userId,
       title: 'Wiederkehrende Aufgabe einrichten',
       preview: `„${body.title}" — ${takt}`,
@@ -375,6 +378,18 @@ Für create formulierst du instruction als vollständige Arbeitsanweisung an den
       type: 'create_recurring_task',
       payload: { ...body, agentTitle },
     };
+    if (!threadId) {
+      const direct = await maybeRunHeadlessDirectWrite(state, threadId, pending);
+      if (direct) {
+        groundNote(
+          sourceRegistry,
+          'Wiederkehrende Aufgabe einrichten',
+          'ok' in direct ? direct.note : ''
+        );
+        return direct;
+      }
+      return { error: 'Einrichten ist in diesem Kontext nicht möglich.' };
+    }
     await emitToolConfirmAction(sse, pending, [
       { key: 'Aufgabe', value: body.title },
       { key: 'Takt', value: takt },

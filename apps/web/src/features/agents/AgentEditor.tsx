@@ -124,6 +124,7 @@ function AgentEditor({
             recurrence: scheduleToRecurrence(schedule),
             delivery: schedule.delivery,
             emailNotify: schedule.emailNotify,
+            allowWrites: schedule.allowWrites,
             timezone: schedule.timezone,
           },
         });
