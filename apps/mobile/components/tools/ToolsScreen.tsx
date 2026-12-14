@@ -5,6 +5,7 @@ import { useRouter, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Pressable, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 
+import { useMonitorLocale } from '../../hooks/monitor/monitorLocale';
 import { useStudioTools } from '../../hooks/useStudioTools';
 import { useToolTiles } from '../../hooks/useToolTiles';
 import { useToolFavoritesStore } from '../../stores/toolFavoritesStore';
@@ -18,14 +19,17 @@ import {
 } from '../../theme';
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
 import { getToolTheme } from '../../theme/toolTheme';
+import { route } from '../../types/routes';
 import { NeutralBackdrop } from '../common/NeutralBackdrop';
 import { MenuIcon } from '../icons/WebMirrorIcons';
 import { ScreenScaffold } from '../navigation/ScreenScaffold';
+import { WissenHeadlines } from '../wissen/WissenHeadlines';
 
 import { isLinkTool, type WorkplaceTool } from './toolsConfig';
 
 /**
- * The Tools tab: one grid of big tiles, title on top and the tool's own icon
+ * The Tools tab: the headline slider from the old Wissen page on top (it opens
+ * the Briefing), then one grid of big tiles, title on top and the tool's own icon
  * beneath it. Parteitage (admins only) comes first, then Marktplatz,
  * Übersetzer, Sites (admins) and the Doku and newsletter links, which open in
  * the in-app browser. A long press pins a tool into the drawer; links cannot
@@ -36,6 +40,7 @@ export function ToolsScreen() {
   const theme = isDark ? darkTheme : lightTheme;
   const router = useRouter();
   const { showActionSheetWithOptions } = useActionSheet();
+  const monitorLocale = useMonitorLocale();
   const tools = [...useStudioTools(), ...useToolTiles()];
   const favorites = useToolFavoritesStore((s) => s.favorites);
   const toggleFavorite = useToolFavoritesStore((s) => s.toggleFavorite);
@@ -60,6 +65,10 @@ export function ToolsScreen() {
   return (
     <ScreenScaffold title="Tools" backdrop={<NeutralBackdrop />}>
       <ScrollView contentContainerStyle={styles.content}>
+        <WissenHeadlines
+          locale={monitorLocale}
+          onOpenBriefing={() => router.push(route('/(focused)/briefing'))}
+        />
         <Text style={[styles.hint, { color: theme.textSecondary }]}>
           Zum Anheften gedrückt halten
         </Text>
