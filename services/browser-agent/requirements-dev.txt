@@ -42,7 +42,7 @@ browser-harness==0.1.13
     # via browser-use
 browser-use==0.13.14
     # via gruenerator-browser-agent (pyproject.toml)
-browser-use-sdk==3.12.1
+browser-use-sdk==3.15.0
     # via browser-use
 bubus==1.5.6
     # via browser-use
@@ -78,7 +78,7 @@ distro==1.9.0
     #   posthog
 docstring-parser==0.18.0
     # via anthropic
-fastapi==0.165.1
+fastapi==0.167.0
     # via gruenerator-browser-agent (pyproject.toml)
 fetch-use==0.4.0
     # via browser-harness
@@ -132,12 +132,12 @@ httpx==0.28.1
     #   google-genai
     #   groq
     #   ollama
-httpx2==2.17.1
+httpx2==2.18.1
     # via
     #   anthropic
     #   mcp
     #   openai
-idna==3.21
+idna==3.22
     # via
     #   anyio
     #   browser-use-sdk
@@ -179,9 +179,9 @@ oauthlib==4.0.1
     # via requests-oauthlib
 ollama==0.6.1
     # via browser-use
-openai==3.63.0
+openai==3.66.0
     # via browser-use
-opentelemetry-api==1.45.3
+opentelemetry-api==1.46.1
     # via
     #   anthropic
     #   fastapi
@@ -361,7 +361,7 @@ uuid7==0.1.0
     # via
     #   browser-use
     #   bubus
-uvicorn==0.55.0
+uvicorn==0.56.0
     # via
     #   gruenerator-browser-agent (pyproject.toml)
     #   mcp
