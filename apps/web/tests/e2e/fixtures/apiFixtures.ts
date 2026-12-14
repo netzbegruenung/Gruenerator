@@ -27,6 +27,7 @@ import {
   type GetUserUsageResponseDto,
   type KeywordArticlesResult,
   type MarketplaceListResponse,
+  type MediathekResponse,
   type MonitorSnapshot,
   type NotebookOverviewResponse,
   type NuudelPollListResponse,
@@ -150,6 +151,18 @@ const officeResponse = {
   offset: 0,
   hasMore: false,
 } satisfies OfficeResponse;
+
+/**
+ * The Workplace library (`/workplace`): the same office cards, as the Mediathek
+ * lists them with `office=1`, so the audit covers their menus, not an empty grid.
+ */
+const mediathekResponse = {
+  items: officeResponse.items.map((item) => ({ ...item, kind: 'office' as const })),
+  total: officeResponse.total,
+  limit: 50,
+  offset: 0,
+  hasMore: false,
+} satisfies MediathekResponse;
 
 /**
  * Die drei Editoren unter `/office/:id` (Text, Tabelle, Präsentation), wie
@@ -1393,6 +1406,7 @@ export async function installApiFixtures(page: Page): Promise<void> {
     // Saved notebooks on /wissen read `sections.some` through useMarketplaceKind.
     '/api/marketplace': emptyMarketplace,
     '/api/content/office': officeResponse,
+    '/api/content/mediathek': mediathekResponse,
     '/api/trash': trashResponse,
     '/api/monitor/latest': monitorSnapshot,
     '/api/monitor/keyword-articles': keywordArticles,
