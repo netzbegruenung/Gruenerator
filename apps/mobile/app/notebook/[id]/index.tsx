@@ -71,9 +71,9 @@ export default function NotebookDetailScreen() {
           />
         ),
       })}
-      // A cold link opens the notebook with nothing beneath it; Wissen is where
+      // A cold link opens the notebook with nothing beneath it; Projekte is where
       // a notebook is opened from.
-      onBack={() => goBackOr(route('/(focused)/wissen'))}
+      onBack={() => goBackOr(route('/projekte'))}
       // Like web's Wissen composer: sources from every notebook at once.
       headerRight={
         <Pressable

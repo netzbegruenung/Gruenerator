@@ -29,8 +29,8 @@ import { isLinkTool, type WorkplaceTool } from './toolsConfig';
  * The Tools tab: every tool in three groups. „Erstellen" is what the Workplace
  * does not start — Parteitage, for admins only, so everyone else never sees the
  * group; a star puts
- * one into the drawer. „Werkzeuge" are Wissen, Marktplatz, Übersetzer, Scanner
- * and, for admins, Sites. „Mehr" are the Doku and the newsletter, public pages
+ * one into the drawer. „Werkzeuge" are Marktplatz, Übersetzer and, for admins,
+ * Sites. „Mehr" are the Doku and the newsletter, public pages
  * that open in the in-app browser.
  */
 export function ToolsScreen() {

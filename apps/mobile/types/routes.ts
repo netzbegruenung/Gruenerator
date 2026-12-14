@@ -28,7 +28,7 @@ export type AppRoute =
   | '/(focused)/sticker-neu'
   | '/(focused)/marktplatz'
   | '/(focused)/uebersetzer'
-  // Wissen
+  // Briefing; `/(focused)/wissen` only redirects to Projekte
   | '/(focused)/wissen'
   | '/(focused)/briefing'
   | '/(focused)/umfragen'

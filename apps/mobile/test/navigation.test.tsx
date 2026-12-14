@@ -25,6 +25,7 @@ import LegacyNotebookChatRoute from '../app/(focused)/notebook-chat';
 import LegacyNotebookDetailRoute from '../app/(focused)/notebook-detail';
 import LegacyResearchRoute from '../app/(focused)/research';
 import LegacyStickerDiscoverRoute from '../app/(focused)/sticker-entdecken';
+import LegacyWissenRoute from '../app/(focused)/wissen';
 import LegacyAllThreadsRoute from '../app/(fullscreen)/all-threads';
 import LegacyImageStudioEditorRoute from '../app/(fullscreen)/image-studio-editor';
 import LegacyWebviewEditorRoute from '../app/(fullscreen)/webview-editor';
@@ -75,7 +76,7 @@ const tree = {
   '(focused)/vorlagen': Stub,
   '(focused)/marktplatz': Stub,
   '(focused)/sticker-entdecken': LegacyStickerDiscoverRoute,
-  '(focused)/wissen': Stub,
+  '(focused)/wissen': LegacyWissenRoute,
   '(fullscreen)/_layout': () => <Stack />,
   '(fullscreen)/subtitle-editor': Stub,
   '(focused)/bild-editor': LegacyBildEditorRoute,
@@ -225,7 +226,7 @@ describe('the four tabs', () => {
   });
 });
 
-describe('tools and Wissen open on a stack, not as hidden tabs', () => {
+describe('tools and Vorlagen open on a stack, not as hidden tabs', () => {
   it('each tool backs out to home, and the next one does not sit on the last', async () => {
     const r = await renderRouter(tree, { initialUrl: '/start' });
     await act(() => router.push('/(focused)/scanner'));
@@ -237,14 +238,12 @@ describe('tools and Wissen open on a stack, not as hidden tabs', () => {
     expect(r.getPathname()).toBe('/start');
   });
 
-  it('Vorlagen and Wissen have a screen to go back to', async () => {
+  it('Vorlagen has a screen to go back to', async () => {
     const r = await renderRouter(tree, { initialUrl: '/start' });
-    for (const path of ['/(focused)/vorlagen', '/(focused)/wissen'] as const) {
-      await act(() => router.push(path));
-      expect(router.canGoBack()).toBe(true);
-      await act(() => router.back());
-      expect(r.getPathname()).toBe('/start');
-    }
+    await act(() => router.push('/(focused)/vorlagen'));
+    expect(router.canGoBack()).toBe(true);
+    await act(() => router.back());
+    expect(r.getPathname()).toBe('/start');
   });
 
   it('the tool paths are unchanged by the move (F0)', async () => {
@@ -389,7 +388,8 @@ describe('retired screens keep their URLs (#4025)', () => {
     ['/image-studio-editor', '/chat-conversation'],
     ['/webview-editor', '/chat-conversation'],
     ['/bild-editor', '/chat-conversation'],
-    ['/research', '/wissen'],
+    ['/research', '/projekte'],
+    ['/wissen', '/projekte'],
     ['/all-threads', '/start'],
   ])('%s lands on %s', async (from, to) => {
     const r = await renderRouter(tree, { initialUrl: from });

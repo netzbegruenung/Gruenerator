@@ -9,6 +9,10 @@ describe('TOOL_TILES', () => {
     expect(ids).not.toContain('studio');
   });
 
+  it('has no Wissen tile, its notebooks are on Projekte', () => {
+    expect(TOOL_TILES.map((t) => t.id)).not.toContain('wissen');
+  });
+
   it('has no Scanner tile', () => {
     expect(TOOL_TILES.map((t) => t.id)).not.toContain('scanner');
   });

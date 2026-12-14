@@ -71,25 +71,18 @@ export const PARTEITAGE_TOOL: ToolDef = {
 };
 
 /**
- * The Tools tab's „Werkzeuge" and „Mehr": Wissen, the Marktplatz and the
- * Übersetzer, then the Doku and the newsletter as links, like web's Weitere
+ * The Tools tab's „Werkzeuge" and „Mehr": the Marktplatz and the Übersetzer, then the Doku and the newsletter as links, like web's Weitere
  * menu. Projekte and the Workplace are tabs of their own. There is no
  * Grüneratoren tile: Projekte is the one place to work in; the
  * `/(focused)/agents` screen stays for the links that open it (all recipes in
  * the composer, all tasks of a project). The Scanner tile is gone (12/2026);
- * its screen `/(focused)/scanner` stays for now.
+ * its screen `/(focused)/scanner` stays for now. Wissen is gone too: its notebooks
+ * live on Projekte.
  *
  * Ids are F1 frozen: the favourites store persists them, so they keep their
  * spelling even where the title changed.
  */
 export const TOOL_TILES: WorkplaceTool[] = [
-  {
-    id: 'wissen',
-    title: 'Wissen',
-    description: 'Recherche & Notebooks',
-    icon: toolIconKey('wissen'),
-    route: '/(focused)/wissen',
-  },
   MARKTPLATZ,
   {
     id: 'uebersetzer',
