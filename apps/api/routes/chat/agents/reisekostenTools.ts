@@ -602,7 +602,12 @@ async function fillFromAccount(state: ReisekostenState, userId: string | null): 
   if (!userId) return;
   const s = state.stammdaten;
   const [konto, profil] = await Promise.all([
-    s.name.trim() && s.email.trim() ? null : deliverableContactOf(userId).catch(() => null),
+    s.name.trim() && s.email.trim()
+      ? null
+      : deliverableContactOf(userId).catch((err: unknown) => {
+          log.warn('[reisekosten] Kontakt aus dem Konto nicht lesbar', err);
+          return null;
+        }),
     getReisekostenProfil(userId).catch((err: unknown) => {
       log.warn('[reisekosten] Profil nicht lesbar', err);
       return null;
