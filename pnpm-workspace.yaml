@@ -573,24 +573,24 @@ overrides:
   '@assistant-ui/tap': ^0.9.27
   '@assistant-ui/react-markdown': ^0.14.26
   '@assistant-ui/react-streamdown': ^0.3.23
-  '@assistant-ui/react-native': 0.1.52
-  '@tiptap/core': ^3.35.1
-  '@tiptap/extension-bold': ^3.35.1
-  '@tiptap/extension-code': ^3.35.1
-  '@tiptap/extension-collaboration': ^3.35.1
-  '@tiptap/extension-document': ^3.35.1
-  '@tiptap/extension-hard-break': ^3.35.1
-  '@tiptap/extension-heading': ^3.35.1
-  '@tiptap/extension-image': ^3.35.1
-  '@tiptap/extension-italic': ^3.35.1
-  '@tiptap/extension-list': ^3.35.1
-  '@tiptap/extension-paragraph': ^3.35.1
-  '@tiptap/extension-strike': ^3.35.1
-  '@tiptap/extension-table': ^3.35.1
-  '@tiptap/extension-text': ^3.35.1
-  '@tiptap/extension-underline': ^3.35.1
-  '@tiptap/extensions': ^3.35.1
-  '@tiptap/pm': ^3.35.1
-  '@tiptap/react': ^3.35.1
-  '@tiptap/static-renderer': ^3.35.1
+  '@assistant-ui/react-native': 0.1.53
+  '@tiptap/core': ^3.35.2
+  '@tiptap/extension-bold': ^3.35.2
+  '@tiptap/extension-code': ^3.35.2
+  '@tiptap/extension-collaboration': ^3.35.2
+  '@tiptap/extension-document': ^3.35.2
+  '@tiptap/extension-hard-break': ^3.35.2
+  '@tiptap/extension-heading': ^3.35.2
+  '@tiptap/extension-image': ^3.35.2
+  '@tiptap/extension-italic': ^3.35.2
+  '@tiptap/extension-list': ^3.35.2
+  '@tiptap/extension-paragraph': ^3.35.2
+  '@tiptap/extension-strike': ^3.35.2
+  '@tiptap/extension-table': ^3.35.2
+  '@tiptap/extension-text': ^3.35.2
+  '@tiptap/extension-underline': ^3.35.2
+  '@tiptap/extensions': ^3.35.2
+  '@tiptap/pm': ^3.35.2
+  '@tiptap/react': ^3.35.2
+  '@tiptap/static-renderer': ^3.35.2
   '@babel/core': 7.29.13
