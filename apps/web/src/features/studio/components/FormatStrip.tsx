@@ -3,7 +3,8 @@ import {
   type StudioFormat,
   type StudioFormatAction,
 } from '@gruenerator/shared/studio';
-import { type JSX } from 'react';
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
+import { PiCaretLeft, PiCaretRight } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { useCanSeeAdminTools } from '../../../config/adminToolsGate';
@@ -47,6 +48,54 @@ function TileBody({
   );
 }
 
+const ARROW = cn(
+  'absolute top-[52px] z-10 hidden size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full',
+  'border border-grey-200 bg-background text-foreground shadow-md hover:bg-grey-50',
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600',
+  'dark:border-grey-700 dark:hover:bg-grey-800 [@media(hover:hover)]:flex'
+);
+
+/**
+ * Which ends of the strip hide tiles. A row wider than the page has no visible
+ * scrollbar, so a mouse can only reach the hidden tiles through these arrows;
+ * touch swipes and the keyboard tabs through.
+ */
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function useScrollEdges() {
+  const ref = useRef<HTMLUListElement>(null);
+  const [edges, setEdges] = useState({ start: false, end: false });
+  const measure = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    setEdges({
+      start: el.scrollLeft > 1,
+      end: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
+    });
+  }, []);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    el.addEventListener('scroll', measure, { passive: true });
+    return () => {
+      observer.disconnect();
+      el.removeEventListener('scroll', measure);
+    };
+  }, [measure]);
+  const page = (direction: 1 | -1) => {
+    const el = ref.current;
+    if (el)
+      el.scrollBy({
+        left: direction * el.clientWidth * 0.8,
+        behavior: reducedMotion() ? 'auto' : 'smooth',
+      });
+  };
+  return { ref, edges, page };
+}
+
 /**
  * „Neu erstellen": every format the Workplace starts something in, one tile
  * each. Tiles with a page link there; the others hand their action to the page.
@@ -61,10 +110,24 @@ export function FormatStrip({
 }): JSX.Element {
   const locale = useAuthStore((state) => state.locale) === 'de-AT' ? 'de-AT' : 'de-DE';
   const canSeeAdminTools = useCanSeeAdminTools();
+  const { ref: stripRef, edges, page } = useScrollEdges();
 
   return (
-    <nav aria-label="Neu erstellen">
-      <ul className="mx-auto my-0 flex w-fit max-w-full list-none gap-3 overflow-x-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <nav aria-label="Neu erstellen" className="relative">
+      {edges.start && (
+        <button
+          type="button"
+          aria-label="Vorherige Formate"
+          className={cn(ARROW, '-left-2')}
+          onClick={() => page(-1)}
+        >
+          <PiCaretLeft aria-hidden className="size-4" />
+        </button>
+      )}
+      <ul
+        ref={stripRef}
+        className="mx-auto my-0 flex w-fit max-w-full list-none gap-3 overflow-x-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
         {visibleStudioFormats(canSeeAdminTools).map((format) => {
           const href = studioFormatHref(format);
           const action = format.target.kind === 'action' ? format.target.action : null;
@@ -90,6 +153,16 @@ export function FormatStrip({
           );
         })}
       </ul>
+      {edges.end && (
+        <button
+          type="button"
+          aria-label="Weitere Formate"
+          className={cn(ARROW, '-right-2')}
+          onClick={() => page(1)}
+        >
+          <PiCaretRight aria-hidden className="size-4" />
+        </button>
+      )}
     </nav>
   );
 }
