@@ -1,7 +1,8 @@
 /**
  * GrueneApiClient - API communication with Grüne platform
  *
- * Handles authentication and API calls for offboarding operations
+ * API calls for offboarding operations, authenticated via HTTP Basic Auth
+ * (service name + password)
  */
 
 import axios, { type AxiosInstance } from 'axios';
@@ -13,42 +14,22 @@ import type { GrueneApiConfig, OffboardingUsersResponse, BatchUpdateEntry } from
 const log = createLogger('GrueneApiClient');
 
 export class GrueneApiClient {
-  private baseUrl: string;
-  private username?: string;
-  private password?: string;
-  private apiKey?: string;
   private client: AxiosInstance;
 
   constructor(config: GrueneApiConfig) {
-    this.baseUrl = config.GRUENE_API_BASEURL;
-    if (config.GRUENE_API_USERNAME) {
-      this.username = config.GRUENE_API_USERNAME;
-    }
-    if (config.GRUENE_API_PASSWORD) {
-      this.password = config.GRUENE_API_PASSWORD;
-    }
-    if (config.GRUENE_API_KEY) {
-      this.apiKey = config.GRUENE_API_KEY;
-    }
-
-    // Create axios instance with retry configuration
+    // The offboarding endpoints authenticate the consuming service by its name
+    // (e.g. "gruenerator") and password via HTTP Basic Auth, not via x-api-key.
     this.client = axios.create({
-      baseURL: this.baseUrl,
+      baseURL: config.GRUENE_API_BASEURL,
       timeout: 30000,
       headers: {
         'Content-Type': 'application/json',
       },
+      auth: {
+        username: config.GRUENE_API_USERNAME ?? '',
+        password: config.GRUENE_API_PASSWORD ?? '',
+      },
     });
-
-    // Setup authentication
-    if (this.apiKey) {
-      this.client.defaults.headers['x-api-key'] = this.apiKey;
-    } else if (this.username && this.password) {
-      this.client.defaults.auth = {
-        username: this.username,
-        password: this.password,
-      };
-    }
   }
 
   /**
