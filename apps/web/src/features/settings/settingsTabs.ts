@@ -41,6 +41,7 @@ const LOADERS: Record<SettingsTab, () => Promise<SettingsTabModule>> = {
   friends: () => import('./tabs/FriendsTab'),
   benachrichtigungen: () => import('./tabs/NotificationsTab'),
   briefe: () => import('./tabs/LetterheadsSection'),
+  reisekosten: () => import('./tabs/ReisekostenTab'),
   konnektoren: () => import('./tabs/ConnectorsTab'),
   wolke: () => import('./tabs/WolkeTab'),
   websites: () => import('./tabs/WebsitesTab'),

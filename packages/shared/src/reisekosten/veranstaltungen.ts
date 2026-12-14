@@ -204,20 +204,35 @@ export function zeitraumText(v: Pick<Veranstaltung, 'beginn' | 'ende'>): string 
   return von === bis ? von : `${von.slice(0, 6)}–${bis}`;
 }
 
-/** Events that have not ended before `heute` (date-only comparison), in date order. */
-export function anstehendeVeranstaltungen(heute: Date): Veranstaltung[] {
-  const y = heute.getFullYear();
-  const m = `${heute.getMonth() + 1}`.padStart(2, '0');
-  const d = `${heute.getDate()}`.padStart(2, '0');
-  const stichtag = `${y}-${m}-${d}`;
-  return VERANSTALTUNGEN.filter((v) => !v.ende || v.ende.slice(0, 10) >= stichtag).sort((a, b) =>
-    (a.beginn ?? '9999').localeCompare(b.beginn ?? '9999')
-  );
+/** Months after an event in which it can still be claimed (the NRW form's 3-month Frist). */
+const ABRECHNUNGSFENSTER_MONATE = 3;
+
+function tagKey(d: Date): string {
+  const m = `${d.getMonth() + 1}`.padStart(2, '0');
+  const t = `${d.getDate()}`.padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${t}`;
 }
 
-/** Upcoming events of one Landesverband plus the federal ones. */
+/**
+ * Events one can file a claim for on `heute`: already begun (a claim is filed
+ * afterwards, at the earliest on the way there) and ended no more than the
+ * claim window ago. Undated events always qualify. Most recent first.
+ */
+export function abrechenbareVeranstaltungen(heute: Date): Veranstaltung[] {
+  const stichtag = tagKey(heute);
+  const fruehestesEnde = new Date(heute);
+  fruehestesEnde.setMonth(fruehestesEnde.getMonth() - ABRECHNUNGSFENSTER_MONATE);
+  const grenze = tagKey(fruehestesEnde);
+  return VERANSTALTUNGEN.filter((v) => {
+    if (!v.beginn) return true;
+    const ende = (v.ende ?? v.beginn).slice(0, 10);
+    return v.beginn.slice(0, 10) <= stichtag && ende >= grenze;
+  }).sort((a, b) => (b.beginn ?? '9999').localeCompare(a.beginn ?? '9999'));
+}
+
+/** Claimable events of one Landesverband plus the federal ones. */
 export function veranstaltungenFuer(landesverband: Landesverband, heute: Date): Veranstaltung[] {
-  return anstehendeVeranstaltungen(heute).filter(
+  return abrechenbareVeranstaltungen(heute).filter(
     (v) => !v.landesverband || v.landesverband === landesverband
   );
 }

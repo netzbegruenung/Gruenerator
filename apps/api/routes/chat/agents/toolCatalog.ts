@@ -144,7 +144,7 @@ import {
 import { makeEditPresentationTool, makeReadPresentationTool } from './presentationLoopTools.js';
 import { makeRechnenTool } from './rechnenTool.js';
 import { makeRecurringTasksTool } from './recurringTaskTools.js';
-import { makeReisekostenTool } from './reisekostenTools.js';
+import { makeReisekostenLesenTool, makeReisekostenTool } from './reisekostenTools.js';
 import { harvestSearchImages, imageDeliveryNote } from './searchImageHarvest.js';
 import { agentAllowsWebSearch, createSearchTools } from './searchTools.js';
 import { makeCheckSharepicTool } from './sharepicCheckTool.js';
@@ -1477,6 +1477,7 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
       )
     ) {
       tools.reisekosten_abrechnung = makeReisekostenTool({ state, sse });
+      tools.reisekosten_abrechnungen = makeReisekostenLesenTool({ state, sse });
     }
     // Text → audio file (Grünerator Voice engine). Never in an editor sidebar:
     // the file is a NEW artifact, and those surfaces only edit the open one.

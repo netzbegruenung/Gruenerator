@@ -216,6 +216,9 @@ export const AI_LANES = {
   // PDF-Editor: Formularfelder aus dem Chat füllen (set_field), gleiche Route wie die
   // anderen Editor-Op-Planer.
   pdf_field_fill: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
+  // Reisekosten: Felder eines hochgeladenen Gliederungs-Formulars den Abrechnungswerten
+  // zuordnen und seine Sätze lesen — einmal je Upload, dieselbe Aufgabe wie pdf_field_fill.
+  reisekosten_formular: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
 
   // — Fast helper tasks. Alle auf der `standard`-Stufe: kurze Ausgabe, aber
   //   nutzersichtbare Latenz. Ein Edit an der Stufe bewegt alle fünf.

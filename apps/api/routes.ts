@@ -634,6 +634,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   // requireAuth at the prefix — all routes handle user-entered expense data.
   app.use('/api/reisekosten', requireAuth, standardMutationLimiter);
   app.use('/api/reisekosten/extract-beleg', requireAiConsent);
+  // Uploading a Gliederung's form matches its fields with a model.
+  app.use('/api/reisekosten/vorgaben/:ebene/formular', requireAiConsent);
   mountReisekostenContractRouter(app);
   // Studio shop: user Sticker and Hintergründe.
   app.use('/api/studio-assets', requireAuth, authenticatedReadLimiter, studioAssetWriteLimiter);

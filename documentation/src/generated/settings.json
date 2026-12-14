@@ -49,6 +49,10 @@
       "label": "Briefe"
     },
     {
+      "value": "reisekosten",
+      "label": "Reisekosten"
+    },
+    {
       "value": "konnektoren",
       "label": "Konnektoren"
     },
@@ -184,6 +188,21 @@
       "tab": "friends",
       "title": "Dein Profilbild",
       "description": "Wer dich in Chats, Projekten und Kommentaren vertritt"
+    },
+    "reisekosten.angaben": {
+      "tab": "reisekosten",
+      "title": "Angaben für Abrechnungen",
+      "description": "Funktion, Wahl/Beschluss, Anschrift und Telefon. Der Grünerator trägt sie in jede Reisekostenabrechnung ein, auch im Chat."
+    },
+    "reisekosten.bankverbindung": {
+      "tab": "reisekosten",
+      "title": "Bankverbindung",
+      "description": "IBAN und BIC bleiben nur in diesem Browser. Im Chat bleibt die IBAN leer und wird auf dem Ausdruck von Hand eingetragen."
+    },
+    "reisekosten.abrechnungen": {
+      "tab": "reisekosten",
+      "title": "Deine Abrechnungen",
+      "description": "Alle gespeicherten Abrechnungen, auch die im Chat erstellten"
     },
     "erinnerungen.gedaechtnis": {
       "tab": "erinnerungen",

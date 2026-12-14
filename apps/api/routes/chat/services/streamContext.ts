@@ -103,6 +103,7 @@ import {
   sanitizeUIFileParts,
 } from './messageHelpers.js';
 import { notebookIdsForTurn } from './notebookScopeFromText.js';
+import { isPdfTableCsvName } from './pdfTableCsv.js';
 import { type NotebookSourceCheck, resolveNotebookSources } from './resolveNotebookSources.js';
 import { type createSSEStream, PROGRESS_MESSAGES, sseFail } from './sseHelpers.js';
 import { canWriteThread } from './threadAccessService.js';
@@ -1224,6 +1225,14 @@ async function buildStreamContextInner({
     docAttachments.some((a) => isTabularAttachment(a.name, a.type)) ||
     processedMeta.some((m) => !m.isImage && isTabularAttachment(m.name, m.mimeType)) ||
     previousAttachments.some((a) => isTabularAttachment(a.name, a.mimeType));
+  // Dasselbe ohne die aus PDF-Tabellen gezogenen CSVs: nur eine eigene Datei
+  // lässt sich ausfüllen (siehe `hasSheetFile` in ChatGraph/types.ts).
+  const isSheetFile = (name: string, mime: string) =>
+    isTabularAttachment(name, mime) && !isPdfTableCsvName(name);
+  const hasSheetFile =
+    docAttachments.some((a) => isSheetFile(a.name, a.type)) ||
+    processedMeta.some((m) => !m.isImage && isSheetFile(m.name, m.mimeType)) ||
+    previousAttachments.some((a) => isSheetFile(a.name, a.mimeType));
 
   // Raw bytes of this turn's FILLABLE PDFs, for the PDF form tools — built by
   // attachmentProcessing at the site of its AcroForm probe (#2835), so a
@@ -1434,6 +1443,7 @@ async function buildStreamContextInner({
     imageAttachments: imageAttachments.length > 0 ? imageAttachments : undefined,
     threadAttachments: previousAttachments.length > 0 ? previousAttachments : undefined,
     hasTabularAttachment,
+    hasSheetFile,
     ...(pdfFormAttachments.length > 0 && { pdfFormAttachments }),
     ...(turnTabularTexts.length > 0 && { turnTabularTexts }),
     clientCanRunPython: clientTools?.includes('run_python') ?? false,

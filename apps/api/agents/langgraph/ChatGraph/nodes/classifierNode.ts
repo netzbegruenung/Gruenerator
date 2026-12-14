@@ -2245,6 +2245,7 @@ async function classifierNodeImpl(
           }
         : heuristicClassify(userContent, {
             hasTabularAttachment: state.hasTabularAttachment ?? false,
+            hasSheetFile: state.hasSheetFile ?? false,
             sitesEntitled: state.sitesEntitled === true,
           });
 
@@ -2688,6 +2689,7 @@ async function classifierNodeImpl(
 
     const fallbackResult = heuristicClassify(userContent, {
       hasTabularAttachment: state.hasTabularAttachment ?? false,
+      hasSheetFile: state.hasSheetFile ?? false,
       sitesEntitled: state.sitesEntitled === true,
     });
     recordDecision('classifier.tier', 'error_fallback', {

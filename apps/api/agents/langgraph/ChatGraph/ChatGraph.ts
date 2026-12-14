@@ -187,6 +187,7 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
     imageAttachments: input.imageAttachments || [],
     threadAttachments: input.threadAttachments || [],
     hasTabularAttachment: input.hasTabularAttachment ?? false,
+    hasSheetFile: input.hasSheetFile ?? false,
     cloudConnectionCount: input.cloudConnectionCount ?? 0,
     atlassianConnections: input.atlassianConnections ?? { jira: false, confluence: false },
     pdfFormAttachments: input.pdfFormAttachments || [],

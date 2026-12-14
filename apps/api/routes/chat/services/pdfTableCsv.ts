@@ -98,6 +98,15 @@ export function pdfTableFileName(pdfName: string, index: number, count: number):
 }
 
 /**
+ * Ist das eine aus einem PDF gezogene Tabelle (Namen aus `pdfTableFileName`)?
+ * Rechnen lässt sie sich, ausfüllen nicht: es gibt keine Datei der Person, in
+ * die etwas zurückgeschrieben würde.
+ */
+export function isPdfTableCsvName(name: string): boolean {
+  return /\s\(Tabelle(?: \d+)?\)\.csv$/.test(name);
+}
+
+/**
  * Hat dieses PDF eine Tabelle als CSV neben sich (Namen aus `pdfTableFileName`)?
  * Dann wird sie gerechnet, und Auszüge aus dem PDF-Text dürfen nicht als Quelle
  * daneben liegen: live 01.12.2026 las das Modell sonst 34-mal `dokumente_lesen`
