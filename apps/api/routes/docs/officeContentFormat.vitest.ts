@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { officeKind, officeSnippet, officeUrl } from './officeContentFormat.js';
+import { officeKind, officeKindLabel, officeSnippet, officeUrl } from './officeContentFormat.js';
 
 describe('officeKind', () => {
   it('maps subtypes to composer kinds', () => {
@@ -13,6 +13,17 @@ describe('officeKind', () => {
     expect(officeKind('antrag')).toBe('doc');
     expect(officeKind('tabelle')).toBe('doc');
     expect(officeKind(null)).toBe('doc');
+  });
+});
+
+describe('officeKindLabel', () => {
+  it('names a whiteboard by its board_type, not by the shared subtype', () => {
+    expect(officeKindLabel('boards', '{"board_type":"whiteboard","preview":{}}')).toBe(
+      'Whiteboard'
+    );
+    expect(officeKindLabel('boards', '{"board_type":"kanban"}')).toBe('Board');
+    expect(officeKindLabel('boards')).toBe('Board');
+    expect(officeKindLabel('sheets', '{"board_type":"whiteboard"}')).toBe('Tabelle');
   });
 });
 
