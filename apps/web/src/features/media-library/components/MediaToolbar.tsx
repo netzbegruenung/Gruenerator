@@ -1,9 +1,5 @@
 import { canvasFormatIdSchema } from '@gruenerator/contracts';
-import {
-  DESIGN_FORMAT_OPTIONS,
-  OFFICE_LIBRARY_FILTERS,
-  STUDIO_LIBRARY_FILTERS,
-} from '@gruenerator/shared/studio';
+import { DESIGN_FORMAT_OPTIONS, STUDIO_LIBRARY_FILTERS } from '@gruenerator/shared/studio';
 import { type JSX } from 'react';
 import { HiFilter, HiOutlineFilter } from 'react-icons/hi';
 import { LuArrowDownUp, LuRatio } from 'react-icons/lu';
@@ -18,11 +14,7 @@ import type { MediaLibraryFilters, MediaTypeFilter } from '../hooks/useMediaLibr
 import type { SortOrder } from '@gruenerator/shared/media-library';
 
 /** The type filter of „Deine Inhalte": designs, then the office kinds, then media. Videos include the Reels. */
-export const STUDIO_FILTERS: { id: MediaTypeFilter; label: string }[] = [
-  ...STUDIO_LIBRARY_FILTERS.slice(0, 2),
-  ...OFFICE_LIBRARY_FILTERS,
-  ...STUDIO_LIBRARY_FILTERS.slice(2),
-];
+export const STUDIO_FILTERS: { id: MediaTypeFilter; label: string }[] = [...STUDIO_LIBRARY_FILTERS];
 
 const ALL_FORMATS = 'all';
 

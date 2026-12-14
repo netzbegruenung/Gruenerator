@@ -8,6 +8,8 @@ import {
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import {
   mediaApi,
+  removeOfficeEntry,
+  renameOfficeEntry,
   type MediaImageMetadata,
   type MediaItem,
   type MediaUpdateParams,
@@ -61,29 +63,7 @@ export type MediathekEntry =
   { kind: 'media'; id: string; item: MediaItem } | Exclude<MediathekItem, { kind: 'media' }>;
 
 /** A document, sheet, office presentation or board of the Workplace. */
-export type OfficeEntry = Extract<MediathekEntry, { kind: 'office' }>;
-
-const isBoard = (entry: OfficeEntry) => entry.document_subtype === 'boards';
-// A canvas deck someone shared: it is a canvas, so it renames and deletes as one.
-const isDeck = (entry: OfficeEntry) => entry.document_subtype === 'canvas';
-
-/** Moves a document, deck or board to the Papierkorb; the status the server answered. */
-async function removeOffice(entry: OfficeEntry): Promise<number> {
-  const client = getContractsClient();
-  if (isBoard(entry))
-    return (await client.boards.deleteBoard({ params: { id: entry.id }, body: {} })).status;
-  if (isDeck(entry)) return (await client.canvas.remove({ params: { id: entry.id } })).status;
-  return (await client.docs.deleteDocument({ params: { id: entry.id } })).status;
-}
-
-async function renameOffice(entry: OfficeEntry, title: string): Promise<number> {
-  const client = getContractsClient();
-  if (isBoard(entry))
-    return (await client.boards.updateBoard({ params: { id: entry.id }, body: { title } })).status;
-  if (isDeck(entry))
-    return (await client.canvas.update({ params: { id: entry.id }, body: { title } })).status;
-  return (await client.docs.updateDocument({ params: { id: entry.id }, body: { title } })).status;
-}
+export type { OfficeEntry } from '@gruenerator/shared/media-library';
 
 export function useMediathek(filters: {
   typ: MediathekFilter;
@@ -147,7 +127,7 @@ export function useMediathek(filters: {
           const res = await getContractsClient().videoProjects.delete({ params: { id: entry.id } });
           if (res.status !== 200) return false;
         } else if (entry.kind === 'office') {
-          if ((await removeOffice(entry)) !== 200) return false;
+          if ((await removeOfficeEntry(entry)) !== 200) return false;
         } else {
           await apiClient.delete(entry.deleteEndpoint.replace(/^\/api/, ''));
         }
@@ -193,7 +173,7 @@ export function useMediathek(filters: {
     async (entry: MediathekEntry, title: string): Promise<boolean> => {
       if (entry.kind === 'media') return update(entry.id, { title });
       if (entry.kind === 'office') {
-        const ok = (await renameOffice(entry, title)) === 200;
+        const ok = (await renameOfficeEntry(entry, title)) === 200;
         if (ok) refresh();
         return ok;
       }
