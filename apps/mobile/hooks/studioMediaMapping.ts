@@ -6,8 +6,7 @@ import { type RecentItem } from './useRecentActivity';
 function shareToItem(share: ShareListItem): RecentItem {
   const blurhash = (share.imageMetadata as { blurhash?: unknown }).blurhash;
   return {
-    // The share token, not a row id — `useOpenRecentItem` hands this straight to
-    // the in-app viewer as `shareToken`.
+    // The share token, not a row id: the in-app viewer opens it as `shareToken`.
     id: share.shareToken,
     title: share.title || 'Ohne Titel',
     date: share.createdAt,

@@ -129,10 +129,6 @@ export default function ProjekteScreen() {
     [router]
   );
 
-  // (focused) has no tab bar, so a bare router.back() strands the user when this
-  // screen is the stack root — e.g. reached via gruppen-join's router.replace on
-  // a cold deep link. Fall back to a tab, mirroring gruppen-join's own guard.
-
   const openNotebook = useCallback(
     (id: string, title: string) => router.push(routeWithParams('/notebook/[id]', { id, title })),
     [router]

@@ -107,6 +107,7 @@ export function AppTabBar({ state, emitter, navigateToTab, insets }: BottomTabBa
             key={tab.name}
             onPress={onPress}
             onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
+            testID={`tab-${tab.id}`}
             accessibilityRole="tab"
             accessibilityLabel={tab.label}
             accessibilityState={{ selected: active }}
