@@ -17,6 +17,8 @@ import {
   orderSiteDomainBodySchema,
   orderSiteDomainResponseSchema,
   searchSiteDomainOffersBodySchema,
+  siteDomainAuthCodeResponseSchema,
+  siteDomainCheckoutResponseSchema,
   siteDomainOffersResponseSchema,
   siteDomainPurchaseResponseSchema,
 } from '../schemas/siteDomainOrders.js';
@@ -464,6 +466,48 @@ export const sitesContract = c.router({
       500: sitesErrorSchema,
     },
     summary: 'Order a domain for a site',
+  },
+
+  /**
+   * POST /api/sites/:id/domain/renew — pay the due renewal of the bought domain; answers the
+   * Mollie checkout. 409 nothing due (or too late), 503 off or unreachable.
+   */
+  renewSiteDomain: {
+    method: 'POST',
+    path: '/api/sites/:id/domain/renew',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: z.object({}),
+    responses: {
+      200: siteDomainCheckoutResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      409: sitesErrorSchema,
+      503: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Pay the renewal of a bought site domain',
+  },
+
+  /**
+   * POST /api/sites/:id/domain/auth-code — the code to move the bought domain to another
+   * provider (AuthInfo). Billing goes on until the move is done. 409 no bought domain.
+   */
+  getSiteDomainAuthCode: {
+    method: 'POST',
+    path: '/api/sites/:id/domain/auth-code',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: z.object({}),
+    responses: {
+      200: siteDomainAuthCodeResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      409: sitesErrorSchema,
+      503: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Get the transfer code of a bought site domain',
   },
 
   /**
