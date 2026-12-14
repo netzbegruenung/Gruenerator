@@ -15,6 +15,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 
+import { BottomComposerBar } from '../../components/common/BottomComposerBar';
 import { NeutralBackdrop } from '../../components/common/NeutralBackdrop';
 import { SkeletonBar, SkeletonGroup } from '../../components/common/Skeleton';
 import { ScreenScaffold } from '../../components/navigation/ScreenScaffold';
@@ -49,6 +50,10 @@ import { formatRelativeDate } from '../../utils/date';
  * per E-Mail, Profilbild, Links und Anweisungen bearbeiten, Löschen, öffentliche
  * Projekte, Beitrittsanfragen und Sichtbarkeit. Ein Einladungslink funktioniert
  * weiter; `app/gruppen-join/[token]` fängt ihn ab.
+ *
+ * Unten sitzt die Suche dort, wo auf Start der Composer sitzt (wie im
+ * Workplace). Sie filtert Projekte, Notebooks und Rezepte nach Namen; solange
+ * gesucht wird, fällt „Zuletzt“ weg.
  */
 export default function ProjekteScreen() {
   const colorScheme = useColorScheme();
@@ -57,6 +62,10 @@ export default function ProjekteScreen() {
   const tone = useProjekteTone();
 
   const [showArchived, setShowArchived] = useState(false);
+  const [query, setQuery] = useState('');
+  const needle = query.trim().toLocaleLowerCase('de');
+  const searching = needle.length > 0;
+  const matches = (name: string) => !searching || name.toLocaleLowerCase('de').includes(needle);
   const { data: groups = [], isPending, isRefetching, error, refetch } = useUserGroups();
   const { data: projectUsage } = useItemUsage('project');
   const { data: notebookUsage } = useItemUsage('notebook');
@@ -133,6 +142,10 @@ export default function ProjekteScreen() {
   const metaFor = (group: GroupSummary): string =>
     group.archived_at ? 'Archiviert' : group.is_system ? 'Für alle' : '';
 
+  const shownNotebooks = notebooks.filter((c) => matches(c.name));
+  const shownLvNotebooks = lvNotebooks.filter((nb) => matches(nb.title));
+  const shownRecipes = recipes.filter((r) => matches(r.title));
+
   let body: ReactNode;
   if (isPending) {
     // The rows below, in outline: the same card, the same 44-dp avatar, the
@@ -177,7 +190,7 @@ export default function ProjekteScreen() {
       </View>
     );
   } else {
-    const split = splitArchivedGroups(groups);
+    const split = splitArchivedGroups(groups.filter((g) => matches(g.name)));
     const active = sortGroups(split.active, 'recommended', projectUsage ?? {});
     const archived = split.archived;
     const renderTiles = (list: GroupSummary[]) => (
@@ -196,7 +209,13 @@ export default function ProjekteScreen() {
     body = (
       <>
         <SectionTitle title="Deine Projekte" />
-        {renderTiles(active)}
+        {active.length > 0
+          ? renderTiles(active)
+          : searching && (
+              <Text style={[styles.emptyLine, { color: theme.textSecondary }]}>
+                Kein Projekt passt zu „{query.trim()}“.
+              </Text>
+            )}
         {archived.length > 0 && (
           <View style={styles.archived}>
             <Pressable
@@ -214,7 +233,7 @@ export default function ProjekteScreen() {
                 Archiviert ({archived.length})
               </Text>
             </Pressable>
-            {showArchived && renderTiles(archived)}
+            {(showArchived || searching) && renderTiles(archived)}
           </View>
         )}
       </>
@@ -230,7 +249,7 @@ export default function ProjekteScreen() {
           <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />
         }
       >
-        {recent.length > 0 && (
+        {!searching && recent.length > 0 && (
           <View style={styles.section}>
             <SectionTitle title="Zuletzt" />
             <View style={styles.grid}>
@@ -260,9 +279,9 @@ export default function ProjekteScreen() {
         <View style={styles.section}>{body}</View>
         <View style={styles.section}>
           <SectionTitle title="Deine Notebooks" />
-          {notebooks.length + lvNotebooks.length > 0 ? (
+          {shownNotebooks.length + shownLvNotebooks.length > 0 ? (
             <View style={styles.grid}>
-              {notebooks.map((c) => (
+              {shownNotebooks.map((c) => (
                 <InfoTile
                   key={c.id}
                   size={tile}
@@ -272,7 +291,7 @@ export default function ProjekteScreen() {
                   onPress={() => openNotebook(c.id, c.name)}
                 />
               ))}
-              {lvNotebooks.map((nb) => (
+              {shownLvNotebooks.map((nb) => (
                 <InfoTile
                   key={nb.id}
                   size={tile}
@@ -286,16 +305,16 @@ export default function ProjekteScreen() {
           ) : (
             !notebooksLoading && (
               <Text style={[styles.emptyLine, { color: theme.textSecondary }]}>
-                Noch keine Notebooks.
+                {searching ? `Kein Notebook passt zu „${query.trim()}“.` : 'Noch keine Notebooks.'}
               </Text>
             )
           )}
         </View>
         <View style={styles.section}>
           <SectionTitle title="Deine Rezepte" />
-          {recipes.length > 0 ? (
+          {shownRecipes.length > 0 ? (
             <View style={styles.grid}>
-              {recipes.map((r) => (
+              {shownRecipes.map((r) => (
                 <InfoTile
                   key={r.key}
                   size={tile}
@@ -313,12 +332,18 @@ export default function ProjekteScreen() {
           ) : (
             recipesLoaded && (
               <Text style={[styles.emptyLine, { color: theme.textSecondary }]}>
-                Noch keine Rezepte.
+                {searching ? `Kein Rezept passt zu „${query.trim()}“.` : 'Noch keine Rezepte.'}
               </Text>
             )
           )}
         </View>
       </ScrollView>
+      <BottomComposerBar
+        placeholder="Projekte durchsuchen …"
+        submitAs="search"
+        onTextChange={setQuery}
+        onSend={() => false}
+      />
     </ScreenScaffold>
   );
 }

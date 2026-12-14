@@ -2,26 +2,27 @@ import { useDebouncedSearch } from '@gruenerator/shared/studio-assets';
 import { useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { MEDIATHEK_QUERY_KEY } from '../../hooks/useMediathek';
 import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, typography } from '../../theme';
 import { GRID_MAX_WIDTH } from '../../theme/layout';
+import { BottomComposerBar } from '../common/BottomComposerBar';
 import { ScreenScaffold } from '../navigation/ScreenScaffold';
 import { useShareToken } from '../studio-assets/useShareToken';
 
 import { FormatStrip } from './FormatStrip';
 import { LibrarySection } from './LibrarySection';
 import { PopularVorlagenRow, VorlagenCategories } from './VorlagenShelves';
-import { WorkplaceSearchPill } from './WorkplaceSearchPill';
 
 /**
  * Web's `/workplace` on the phone, the Workplace tab (route `/studio`, kept for
- * links and favourites): the centred question and the search pill of `WorkplaceSearchHero`,
- * then start a design or document by format, „Deine Inhalte" with
- * its filters, then the Vorlagen. While searching only the own content shows,
- * as on web.
+ * links and favourites): the centred question, then start a design or
+ * document by format, „Deine Inhalte" with its filters, then the Vorlagen.
+ * While searching only the own content shows, as on web. The search sits where
+ * the Start tab's composer sits, docked above the tab bar, so every tab has its
+ * field in the same place.
  */
 export function WorkplaceScreen() {
   const theme = useTheme();
@@ -65,12 +66,9 @@ export function WorkplaceScreen() {
           />
         }
       >
-        <View style={styles.intro}>
-          <Text style={[styles.heading, { color: theme.text }]} accessibilityRole="header">
-            Woran arbeitest du heute?
-          </Text>
-          <WorkplaceSearchPill value={searchInput} onChange={setSearchInput} />
-        </View>
+        <Text style={[styles.heading, { color: theme.text }]} accessibilityRole="header">
+          Woran arbeitest du heute?
+        </Text>
 
         {search ? null : <FormatStrip />}
         <LibrarySection search={search} />
@@ -81,6 +79,12 @@ export function WorkplaceScreen() {
           </>
         )}
       </ScrollView>
+      <BottomComposerBar
+        placeholder="Workplace durchsuchen …"
+        submitAs="search"
+        onTextChange={setSearchInput}
+        onSend={() => false}
+      />
     </ScreenScaffold>
   );
 }
@@ -94,9 +98,5 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxlarge,
     gap: spacing.large,
   },
-  intro: {
-    gap: spacing.medium,
-    paddingHorizontal: spacing.medium,
-  },
-  heading: { ...typography.h3, textAlign: 'center' },
+  heading: { ...typography.h3, textAlign: 'center', paddingHorizontal: spacing.medium },
 });
