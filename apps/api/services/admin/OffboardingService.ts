@@ -25,7 +25,6 @@ export const DEFAULT_CONFIG: GrueneApiConfig = {
   GRUENE_API_BASEURL: env.GRUENE_API_BASEURL ?? 'https://app.gruene.de',
   GRUENE_API_USERNAME: env.GRUENE_API_USERNAME,
   GRUENE_API_PASSWORD: env.GRUENE_API_PASSWORD,
-  GRUENE_API_KEY: env.GRUENE_API_KEY,
   BATCH_SIZE: 200,
   REQUEST_LIMIT: 1000,
 };
@@ -72,7 +71,6 @@ export class OffboardingService {
   async *processUserBatches(): AsyncGenerator<BatchUpdateEntry[]> {
     const upserts: BatchUpdateEntry[] = [];
 
-    // eslint-disable-next-line @typescript-eslint/await-thenable -- fetchOffboardingUsers is an async generator (async-iterable)
     for await (const user of this.fetchOffboardingUsers()) {
       try {
         const result = await this.grueneratorOffboarding.processUser(user);
@@ -133,7 +131,6 @@ export class OffboardingService {
       success = false;
     }
 
-    // eslint-disable-next-line @typescript-eslint/await-thenable -- processUserBatches is an async generator (async-iterable)
     for await (const batch of this.processUserBatches()) {
       for (const entry of batch) {
         counts[entry.status] = (counts[entry.status] || 0) + 1;
@@ -197,7 +194,6 @@ export class OffboardingService {
 
     log.info('Starting Grünerator offboarding DRY RUN (no changes will be made)');
 
-    // eslint-disable-next-line @typescript-eslint/await-thenable -- fetchOffboardingUsers is an async generator (async-iterable)
     for await (const user of this.fetchOffboardingUsers()) {
       try {
         const grueneratorUser = await this.grueneratorOffboarding.findUserInGruenerator(user);
@@ -256,12 +252,11 @@ export class OffboardingService {
       throw new Error('Missing required configuration: GRUENE_API_BASEURL');
     }
 
-    // Check that either basic auth or API key is configured
-    const hasBasicAuth = config.GRUENE_API_USERNAME && config.GRUENE_API_PASSWORD;
-    const hasApiKey = config.GRUENE_API_KEY;
-
-    if (!hasBasicAuth && !hasApiKey) {
-      throw new Error('Either basic auth (username/password) or API key must be configured');
+    // The offboarding endpoints only accept Basic Auth (service name + password).
+    if (!config.GRUENE_API_USERNAME || !config.GRUENE_API_PASSWORD) {
+      throw new Error(
+        'Missing required configuration: GRUENE_API_USERNAME and GRUENE_API_PASSWORD (Basic Auth)'
+      );
     }
 
     // Database validation is handled by ProfileService and PostgresService initialization
