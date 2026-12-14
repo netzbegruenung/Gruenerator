@@ -78,6 +78,7 @@ export const UI_TOOL_NAMES = z.enum([
   'read_pdf_form',
   'fill_pdf_form',
   'reisekosten_abrechnung',
+  'reisekosten_abrechnungen',
   'cloud_files',
   'atlassian',
   'text_uebersetzen',
@@ -330,8 +331,9 @@ function parseReisekostenVM(args: unknown, result: unknown): ToolResultVM {
   if (gesamt == null || auszahlung == null) return parseGenericFallback(args, result);
   const fileName = getString(result, 'fileName');
   const offen = getArray(result, 'fehler')?.length ?? 0;
+  const gespeichert = getObject(result, 'abrechnung') ? ' Unter Reisekosten gespeichert.' : '';
   const suffix = fileName
-    ? ` PDF „${fileName}" erstellt.`
+    ? ` PDF „${fileName}" erstellt.${gespeichert}`
     : offen > 0
       ? ` ${offen} Angabe(n) fehlen noch.`
       : '';
@@ -339,6 +341,23 @@ function parseReisekostenVM(args: unknown, result: unknown): ToolResultVM {
     kind: 'text-note',
     text: `Gesamt ${eur(gesamt)}, Auszahlung ${eur(auszahlung)}.${suffix}`,
   };
+}
+
+// reisekosten_abrechnungen: how many were found, or which one was read.
+function parseReisekostenLesenVM(args: unknown, result: unknown): ToolResultVM {
+  const error = getString(result, 'error');
+  if (error) return { kind: 'text-note', text: error };
+  const anzahl = getNumber(result, 'anzahl');
+  if (anzahl != null) {
+    return {
+      kind: 'text-note',
+      text: anzahl === 1 ? '1 gespeicherte Abrechnung.' : `${anzahl} gespeicherte Abrechnungen.`,
+    };
+  }
+  const anlass = getString(getObject(result, 'reise'), 'anlass');
+  return anlass
+    ? { kind: 'text-note', text: `Abrechnung „${anlass}" gelesen.` }
+    : parseGenericFallback(args, result);
 }
 
 // text_uebersetzen: the card IS the translation — the model repeats it in
@@ -1358,6 +1377,7 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   // card only reports what happened.
   fill_pdf_form: entry('fill_pdf_form', 'text-note', parsePdfFormFillVM),
   reisekosten_abrechnung: entry('reisekosten_abrechnung', 'text-note', parseReisekostenVM),
+  reisekosten_abrechnungen: entry('reisekosten_abrechnungen', 'text-note', parseReisekostenLesenVM),
   // The audio file itself renders in the compute card (fileAssets); the tool
   // card only reports what was made.
   vertonen: entry('vertonen', 'text-note', parseVertonenVM),

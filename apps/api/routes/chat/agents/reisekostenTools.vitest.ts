@@ -5,7 +5,12 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-import { datumMitWochentag, makeReisekostenTool, toReisekostenState } from './reisekostenTools.js';
+import {
+  datumMitWochentag,
+  makeReisekostenLesenTool,
+  makeReisekostenTool,
+  toReisekostenState,
+} from './reisekostenTools.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { SSEWriter } from '../services/sseHelpers.js';
@@ -16,6 +21,78 @@ const deliverableContactOf = vi.fn((_userId: string) => Promise.resolve<unknown>
 
 vi.mock('../../../services/user/accountContact.js', () => ({
   deliverableContactOf: (userId: string) => deliverableContactOf(userId),
+}));
+
+// The profile and the saved Abrechnungen, in memory: rows as the service hands
+// them back, so the tool sees what the database would give it.
+const LEER = {
+  funktion: '',
+  wahlBeschlussVom: '',
+  strasse: '',
+  hausnr: '',
+  plz: '',
+  ort: '',
+  telefon: '',
+};
+let profil = { ...LEER };
+type Row = {
+  id: string;
+  user_id: string;
+  slug_suffix: string;
+  titel: string;
+  status: string;
+  state: {
+    reise: { anlass: string; reisebeginn: string; rueckkehr: string };
+    anmerkungen?: string;
+  };
+  thread_id: string | null;
+  belege: unknown[];
+  created_at: Date;
+  updated_at: Date;
+  deleted_at: null;
+};
+let rows: Row[] = [];
+const newRow = (userId: string, state: Row['state'], threadId: string | null): Row => {
+  const row: Row = {
+    id: `00000000-0000-4000-8000-00000000000${rows.length + 1}`,
+    user_id: userId,
+    slug_suffix: `Suf${rows.length + 1}xy`,
+    titel: state.reise.anlass,
+    status: 'entwurf',
+    state,
+    thread_id: threadId,
+    belege: [],
+    created_at: new Date(),
+    updated_at: new Date(),
+    deleted_at: null,
+  };
+  rows.push(row);
+  return row;
+};
+
+vi.mock('../../../services/reisekosten/profilService.js', () => ({
+  getReisekostenProfil: () => Promise.resolve(profil),
+}));
+
+vi.mock('../../../services/reisekosten/abrechnungService.js', () => ({
+  buildAbrechnungSlug: (titel: string, suffix: string) =>
+    `${titel.toLowerCase().replace(/\W+/g, '-')}-${suffix}`,
+  listAbrechnungen: (userId: string) => Promise.resolve(rows.filter((r) => r.user_id === userId)),
+  getAbrechnung: (userId: string, idOrSlug: string) =>
+    Promise.resolve(
+      rows.find(
+        (r) => r.user_id === userId && (r.id === idOrSlug || idOrSlug.endsWith(r.slug_suffix))
+      ) ?? null
+    ),
+  abrechnungOfThread: (userId: string, threadId: string) =>
+    Promise.resolve(rows.find((r) => r.user_id === userId && r.thread_id === threadId) ?? null),
+  createAbrechnung: (userId: string, state: Row['state'], threadId: string | null) =>
+    Promise.resolve(newRow(userId, state, threadId)),
+  updateAbrechnung: (userId: string, id: string, patch: { state: Row['state'] }) => {
+    const row = rows.find((r) => r.user_id === userId && r.id === id);
+    if (row) Object.assign(row, { state: patch.state, titel: patch.state.reise.anlass });
+    return Promise.resolve(row ?? null);
+  },
 }));
 
 vi.mock('../services/computeAssetStorage.js', () => ({
@@ -64,6 +141,11 @@ const complete = () => {
     spende: 54.55,
   };
 };
+
+beforeEach(() => {
+  profil = { ...LEER };
+  rows = [];
+});
 
 describe('reisekosten_abrechnung', () => {
   beforeEach(() => {
@@ -456,5 +538,145 @@ describe('toReisekostenState', () => {
     });
     expect(split('Villestr.', '6')).toMatchObject({ strasse: 'Villestr.', hausnr: '6' });
     expect(split('Marktplatz')).toMatchObject({ strasse: 'Marktplatz', hausnr: '' });
+  });
+});
+
+describe('profile prefill', () => {
+  beforeEach(() => {
+    persistComputeAssets.mockReset();
+    persistComputeAssets.mockImplementation((_user: string, payload: unknown) =>
+      Promise.resolve(payload)
+    );
+  });
+
+  it('fills Funktion, address and phone from Einstellungen → Reisekosten', async () => {
+    profil = {
+      funktion: 'Delegierte',
+      wahlBeschlussVom: '12.03.2026',
+      strasse: 'Villestr.',
+      hausnr: '6',
+      plz: '53347',
+      ort: 'Alfter',
+      telefon: '0228 123',
+    };
+    const { ctx } = makeCtx();
+    const input = complete();
+    const { strasse: _s, hausnr: _h, plz: _p, ort: _o, ...ohneAdresse } = input.stammdaten;
+    const out = await run(makeReisekostenTool(ctx), {
+      ...input,
+      stammdaten: ohneAdresse,
+      pdfErstellen: true,
+    });
+    expect(out.ok).toBe(true);
+    expect(out.hinweise).not.toEqual(
+      expect.arrayContaining([expect.stringMatching(/Einstellungen → Reisekosten/)])
+    );
+  });
+
+  it('never mixes a named address with parts of the stored one', async () => {
+    profil = { ...LEER, strasse: 'Villestr.', hausnr: '6', plz: '53347', ort: 'Alfter' };
+    const { ctx } = makeCtx();
+    const out = await run(makeReisekostenTool(ctx), {
+      stammdaten: { strasse: 'Hauptstr.' },
+      bahn: { betrag: 50 },
+      pdfErstellen: false,
+    });
+    expect(out.fehler).toEqual(expect.arrayContaining(['Hausnummer fehlt.', 'PLZ fehlt.']));
+  });
+
+  it('points to the settings when no address is stored', async () => {
+    const { ctx } = makeCtx();
+    const out = await run(makeReisekostenTool(ctx), { bahn: { betrag: 50 }, pdfErstellen: false });
+    expect(out.hinweise).toEqual(
+      expect.arrayContaining([expect.stringMatching(/Einstellungen → Reisekosten/)])
+    );
+  });
+});
+
+describe('saved Abrechnungen', () => {
+  beforeEach(() => {
+    persistComputeAssets.mockReset();
+    persistComputeAssets.mockImplementation((_user: string, payload: unknown) =>
+      Promise.resolve(payload)
+    );
+  });
+
+  const inThread = () => {
+    const c = makeCtx();
+    (c.state as unknown as { threadId: string }).threadId = 'thread-1';
+    return c;
+  };
+
+  it('saves a confirmed claim and updates the same one later in the chat', async () => {
+    const { ctx } = inThread();
+    const first = await run(makeReisekostenTool(ctx), { ...complete(), pdfErstellen: true });
+    expect(first.abrechnung).toMatchObject({
+      neu: true,
+      link: expect.stringMatching(/^\/reisekosten\//),
+    });
+    expect(first.note).toMatch(/In Reisekosten öffnen/);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.thread_id).toBe('thread-1');
+
+    const second = await run(makeReisekostenTool(ctx), {
+      ...complete(),
+      spende: 0,
+      pdfErstellen: true,
+    });
+    expect(second.abrechnung).toMatchObject({ neu: false });
+    expect(rows).toHaveLength(1);
+    expect((rows[0]!.state as unknown as { spende: number }).spende).toBe(0);
+  });
+
+  it('saves nothing while only computing', async () => {
+    const { ctx } = inThread();
+    await run(makeReisekostenTool(ctx), { ...complete(), pdfErstellen: false });
+    expect(rows).toHaveLength(0);
+  });
+
+  it('edits a saved claim from another chat and keeps its confirmed days', async () => {
+    const { ctx: erst } = makeCtx();
+    await run(makeReisekostenTool(erst), { ...complete(), pdfErstellen: true });
+    const slug = `länderrat-${rows[0]!.slug_suffix}`;
+
+    // A new chat: the person only says what changes, the days come from the claim.
+    const { ctx, state } = inThread();
+    (state as unknown as { messages: unknown[] }).messages = [
+      { role: 'user', content: 'ändere bei meiner reisekostenabrechnung die spende auf 0' },
+    ];
+    const out = await run(makeReisekostenTool(ctx), {
+      ...complete(),
+      spende: 0,
+      abrechnung: slug,
+      pdfErstellen: true,
+    });
+    expect(out.error).toBeUndefined();
+    expect(out.abrechnung).toMatchObject({ neu: false });
+    expect(rows).toHaveLength(1);
+  });
+
+  it('says so when the named claim does not exist', async () => {
+    const { ctx } = makeCtx();
+    const out = await run(makeReisekostenTool(ctx), {
+      ...complete(),
+      abrechnung: 'gibt-es-nicht-Xx9999',
+      pdfErstellen: true,
+    });
+    expect(out.error).toMatch(/Keine gespeicherte Abrechnung/);
+    expect(persistComputeAssets).not.toHaveBeenCalled();
+  });
+
+  it('lists the saved claims and reads one', async () => {
+    const { ctx } = makeCtx();
+    await run(makeReisekostenTool(ctx), { ...complete(), pdfErstellen: true });
+    const lesen = makeReisekostenLesenTool(ctx);
+    const liste = await run(lesen, {});
+    expect(liste.anzahl).toBe(1);
+    const [eintrag] = liste.abrechnungen as Array<{ slug: string; auszahlung: string }>;
+    expect(eintrag!.auszahlung).toBe('270,58 €');
+
+    const eine = await run(lesen, { abrechnung: eintrag!.slug });
+    expect(eine.aufstellung).toMatchObject({ gesamt: 325.13 });
+    expect(eine.note).toMatch(/ALLEN Angaben/);
   });
 });

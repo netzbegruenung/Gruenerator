@@ -19,6 +19,15 @@
  * Die abrechenbaren Veranstaltungen (Bund + NRW, `veranstaltungenFuer`)
  * stehen in der Beschreibung mit Ort und Datum; `veranstaltung` füllt Anlass,
  * Ziel und Funktion, wenn das Modell sie nicht selbst nennt.
+ *
+ * Was die Person einmal unter Einstellungen → Reisekosten hinterlegt hat
+ * (Funktion, Wahl/Beschluss, Anschrift, Telefon), trägt das Werkzeug selbst ein.
+ * Die IBAN liegt nur im Browser und bleibt im Chat leer.
+ *
+ * Eine bestätigte Abrechnung (`pdfErstellen`) wird gespeichert und steht danach
+ * unter /reisekosten wie eine im Web-Assistenten angelegte. Ein späterer Turn
+ * desselben Chats bearbeitet sie weiter (`thread_id`), ein anderer Chat nennt
+ * sie über `abrechnung`; `reisekosten_abrechnungen` listet und liest sie.
  */
 import {
   type Finding,
@@ -37,7 +46,16 @@ import {
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
+import {
+  abrechnungOfThread,
+  buildAbrechnungSlug,
+  createAbrechnung,
+  getAbrechnung,
+  listAbrechnungen,
+  updateAbrechnung,
+} from '../../../services/reisekosten/abrechnungService.js';
 import { getFormularXlsx } from '../../../services/reisekosten/formularService.js';
+import { getReisekostenProfil } from '../../../services/reisekosten/profilService.js';
 import { deliverableContactOf } from '../../../services/user/accountContact.js';
 import { createLogger } from '../../../utils/logger.js';
 import { buildReisekostenPdf } from '../../reisekosten/pdfBuilder.js';
@@ -47,6 +65,7 @@ import { persistComputeAssets } from '../services/computeAssetStorage.js';
 import { extractTextContent } from '../services/messageHelpers.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
+import type { ReisekostenAbrechnungRow } from '../../../database/schema/reisekosten.js';
 import type { SSEWriter } from '../services/sseHelpers.js';
 
 const log = createLogger('ReisekostenTool');
@@ -347,7 +366,19 @@ export const reisekostenToolInputSchema = z.object({
     })
     .optional(),
   spende: z.number().optional().describe('Freiwillige Spende, wird von der Auszahlung abgezogen'),
-  pdfErstellen: z.boolean().describe('true erst, wenn die Person die Aufstellung bestätigt hat'),
+  abrechnung: z
+    .string()
+    .optional()
+    .describe(
+      'Nur zum Ändern einer gespeicherten Abrechnung aus einem anderen Chat: ihr slug aus ' +
+        'reisekosten_abrechnungen. Dann ALLE Angaben übergeben, geänderte wie unveränderte.'
+    ),
+  pdfErstellen: z
+    .boolean()
+    .describe(
+      'true erst, wenn die Person die Aufstellung bestätigt hat: erstellt die Dateien und ' +
+        'speichert die Abrechnung unter Reisekosten'
+    ),
 });
 
 export type ReisekostenToolInput = z.infer<typeof reisekostenToolInputSchema>;
@@ -538,16 +569,107 @@ export function toReisekostenState(input: ReisekostenToolInput): ReisekostenStat
 }
 
 /**
- * Name und E-Mail kommen aus dem Konto, wie im Wizard, wenn das Modell sie
- * nicht nennt — sonst fragte der Chat nach etwas, das der Grünerator weiß.
+ * Was der Grünerator schon weiß, fragt der Chat nicht ab: Name und E-Mail aus
+ * dem Konto, Funktion, Wahl/Beschluss, Anschrift und Telefon aus Einstellungen →
+ * Reisekosten. Was das Modell selbst nennt, hat Vorrang.
  */
 async function fillFromAccount(state: ReisekostenState, userId: string | null): Promise<void> {
+  if (!userId) return;
   const s = state.stammdaten;
-  if (!userId || (s.name.trim() && s.email.trim())) return;
-  const konto = await deliverableContactOf(userId).catch(() => null);
-  if (!konto) return;
-  if (!s.name.trim()) s.name = `${konto.nameGiven} ${konto.nameFamily}`.trim();
-  if (!s.email.trim()) s.email = konto.email;
+  const [konto, profil] = await Promise.all([
+    s.name.trim() && s.email.trim() ? null : deliverableContactOf(userId).catch(() => null),
+    getReisekostenProfil(userId).catch((err: unknown) => {
+      log.warn('[reisekosten] Profil nicht lesbar', err);
+      return null;
+    }),
+  ]);
+  if (konto) {
+    if (!s.name.trim()) s.name = `${konto.nameGiven} ${konto.nameFamily}`.trim();
+    if (!s.email.trim()) s.email = konto.email;
+  }
+  if (!profil) return;
+  if (!s.funktion?.trim() && profil.funktion) s.funktion = profil.funktion;
+  if (!s.wahlBeschlussVom?.trim() && profil.wahlBeschlussVom) {
+    s.wahlBeschlussVom = profil.wahlBeschlussVom;
+  }
+  if (!s.telefon?.trim() && profil.telefon) s.telefon = profil.telefon;
+  // Die Anschrift nur als Ganzes: eine genannte Straße mit der Hausnummer aus
+  // dem Profil wäre eine Adresse, die es nicht gibt.
+  if (![s.strasse, s.hausnr, s.plz, s.ort].some((v) => v.trim())) {
+    s.strasse = profil.strasse;
+    s.hausnr = profil.hausnr;
+    s.plz = profil.plz;
+    s.ort = profil.ort;
+  }
+}
+
+/** Where the person opens a saved Abrechnung in the web app. */
+export const abrechnungLink = (row: ReisekostenAbrechnungRow) =>
+  `/reisekosten/${buildAbrechnungSlug(row.titel, row.slug_suffix)}`;
+
+/**
+ * The saved Abrechnung this call continues: the one named by `abrechnung`, else
+ * the one this chat made before. `false` = named but not found.
+ */
+async function gespeicherteAbrechnung(
+  userId: string | null,
+  threadId: string | null | undefined,
+  name: string | undefined
+): Promise<ReisekostenAbrechnungRow | null | false> {
+  if (!userId) return null;
+  if (name?.trim()) return (await getAbrechnung(userId, name.trim())) ?? false;
+  return threadId ? abrechnungOfThread(userId, threadId) : null;
+}
+
+/**
+ * A saved Abrechnung counts as said: its days and times were confirmed when it
+ * was made, and editing it in a new chat must not drop them again.
+ */
+function gespeicherterText(row: ReisekostenAbrechnungRow | null | false): string {
+  if (!row) return '';
+  const r = row.state.reise;
+  return [
+    datumMitWochentag(r.reisebeginn),
+    datumMitWochentag(r.rueckkehr),
+    row.state.anmerkungen ?? '',
+  ]
+    .join('\n')
+    .toLowerCase();
+}
+
+/** The claim as saved: the official part, with the real trip noted for whoever checks it. */
+function zumSpeichern(
+  claim: ReisekostenState,
+  tatsaechlich: Abrechnung['tatsaechlich'],
+  vorher: ReisekostenAbrechnungRow | null
+): ReisekostenState {
+  const notiz = tatsaechlich
+    ? `Tatsächliche Reise: ${datumMitWochentag(tatsaechlich.reisebeginn)} bis ` +
+      `${datumMitWochentag(tatsaechlich.rueckkehr)}; abgerechnet ist nur der offizielle Teil.`
+    : '';
+  const alt = (vorher?.state.anmerkungen ?? '').replace(/^Tatsächliche Reise: .*$/m, '').trim();
+  const anmerkungen = [notiz, alt].filter(Boolean).join('\n\n');
+  return { ...claim, ...(anmerkungen && { anmerkungen }) };
+}
+
+async function speichern(
+  userId: string,
+  threadId: string | null | undefined,
+  state: ReisekostenState,
+  vorher: ReisekostenAbrechnungRow | null
+): Promise<{ row: ReisekostenAbrechnungRow; neu: boolean }> {
+  if (vorher) {
+    const row = await updateAbrechnung(userId, vorher.id, { state });
+    if (row) return { row, neu: false };
+  }
+  try {
+    return { row: await createAbrechnung(userId, state, threadId ?? null), neu: true };
+  } catch (err) {
+    // A chat that is not (yet) a stored thread: keep the claim, lose the link.
+    if (!threadId) throw err;
+    log.warn('[reisekosten] ohne Chat-Bezug gespeichert', err);
+    return { row: await createAbrechnung(userId, state, null), neu: true };
+  }
 }
 
 /**
@@ -572,6 +694,15 @@ function chatFindings(
       level: 'info',
       field: 'stammdaten.iban',
       message: 'Keine IBAN angegeben – bitte auf dem Ausdruck handschriftlich eintragen.',
+    });
+  }
+  if (!state.stammdaten.strasse.trim()) {
+    findings.push({
+      level: 'info',
+      field: 'stammdaten.strasse',
+      message:
+        'Tipp für die Person: Anschrift und Funktion einmal unter Einstellungen → Reisekosten ' +
+        'hinterlegen, dann trägt der Chat sie in jede Abrechnung selbst ein.',
     });
   }
   if (NUR_DATUM.test(state.reise.reisebeginn)) {
@@ -797,14 +928,34 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
       'Reisekostenabrechnung nach den Sätzen des Landesverbands NRW (Formular ab 1.7.2025) ' +
       'berechnen und prüfen. Übergib alle bekannten Angaben aus Gespräch und Belegen; fehlende ' +
       'Pflichtangaben kommen als Befund zurück. Mit pdfErstellen=true entstehen das ausgefüllte ' +
-      'Excel-Formular des Landesverbands und eine PDF-Aufstellung zum Download.\n\n' +
+      'Excel-Formular des Landesverbands und eine PDF-Aufstellung zum Download, und die ' +
+      'Abrechnung wird unter Reisekosten gespeichert; ein weiterer Aufruf im selben Chat ' +
+      'aktualisiert sie. Funktion, Anschrift und Telefon aus den Einstellungen der Person trägt ' +
+      'das Werkzeug selbst ein – nicht danach fragen, solange kein Befund sie verlangt.\n\n' +
       'Bekannte Veranstaltungen (id | Anlass | Datum | Ort):\n' +
       veranstaltungenText(new Date()),
     inputSchema: reisekostenToolInputSchema,
     execute: async (input) => {
+      const userId = ctx.state.agentConfig?.userId ?? null;
       const state = toReisekostenState(input);
-      await fillFromAccount(state, ctx.state.agentConfig?.userId ?? null);
-      const text = await personText(ctx.state);
+      const [, gespeichert] = await Promise.all([
+        fillFromAccount(state, userId),
+        gespeicherteAbrechnung(userId, ctx.state.threadId, input.abrechnung).catch(
+          (err: unknown) => {
+            log.warn('[reisekosten] gespeicherte Abrechnung nicht lesbar', err);
+            return null;
+          }
+        ),
+      ]);
+      if (gespeichert === false) {
+        return {
+          error:
+            `Keine gespeicherte Abrechnung „${input.abrechnung}". ` +
+            'Mit reisekosten_abrechnungen die eigenen Abrechnungen auflisten.',
+        };
+      }
+      const gesagt = await personText(ctx.state);
+      const text = gesagt === null ? null : `${gesagt}\n${gespeicherterText(gespeichert)}`;
       const verworfen = nurGenanntes(state, text);
       const zeitraum = abrechnungszeitraum(state, input.reise, text);
       const findings = [
@@ -859,7 +1010,6 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
         };
       }
 
-      const userId = ctx.state.agentConfig?.userId ?? null;
       if (!userId) return { error: 'Keine Sitzung — das PDF kann nicht gespeichert werden.' };
 
       let bytes: Buffer;
@@ -904,21 +1054,125 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
       ctx.state.computedResultFresh = true;
       ctx.sse.send('compute', { compute: payload });
 
+      let gespeichertUnter: { slug: string; link: string; neu: boolean } | null = null;
+      try {
+        const { row, neu } = await speichern(
+          userId,
+          ctx.state.threadId,
+          zumSpeichern(zeitraum.state, zeitraum.tatsaechlich, gespeichert),
+          gespeichert
+        );
+        gespeichertUnter = {
+          slug: buildAbrechnungSlug(row.titel, row.slug_suffix),
+          link: abrechnungLink(row),
+          neu,
+        };
+      } catch (err) {
+        log.error(`[ReisekostenTool] save failed: ${err instanceof Error ? err.message : err}`);
+      }
+
       const fileNames = files.map((f) => f.name);
-      log.info(`[ReisekostenTool] built ${fileNames.join(', ')}, gesamt=${c.gesamt}`);
+      log.info(
+        `[ReisekostenTool] built ${fileNames.join(', ')}, gesamt=${c.gesamt}, ` +
+          `abrechnung=${gespeichertUnter?.slug ?? 'nicht gespeichert'}`
+      );
       return {
         ok: true,
         fileName,
         dateien: fileNames,
         aufstellung,
+        ...(gespeichertUnter && { abrechnung: gespeichertUnter }),
         ...(hinweise.length > 0 && { hinweise }),
         note:
           `${fileNames.map((n) => `"${n}"`).join(' und ')} stehen bereits zum Download bereit` +
           (fileNames.length > 1
             ? ' — die .xlsx ist das ausgefüllte Formular des Landesverbands, das PDF eine Aufstellung'
             : '') +
-          '. Erwähne das kurz. Gib KEINEN Link aus. ' +
+          '. Erwähne das kurz; für die Dateien KEINEN Link ausgeben. ' +
+          (gespeichertUnter
+            ? `Die Abrechnung ist unter Reisekosten ${gespeichertUnter.neu ? 'gespeichert' : 'aktualisiert'}: ` +
+              `nenne den Link [In Reisekosten öffnen](${gespeichertUnter.link}) — dort lassen sich ` +
+              'IBAN und Belege ergänzen. '
+            : 'Speichern unter Reisekosten ist fehlgeschlagen; sag das kurz. ') +
           'Erinnere daran: ausdrucken, unterschreiben, Originalbelege beifügen.',
+      };
+    },
+  });
+}
+
+const vollerZustand = (row: ReisekostenAbrechnungRow): ReisekostenState => ({
+  ...row.state,
+  stammdaten: { ...emptyReisekostenState().stammdaten, ...row.state.stammdaten },
+});
+
+const LISTE_MAX = 20;
+
+/**
+ * Die eigenen gespeicherten Abrechnungen: ohne `abrechnung` die Liste, mit ihr
+ * eine ganz. Zum Ändern ruft das Modell danach `reisekosten_abrechnung` mit
+ * dem slug und allen Angaben auf — eine Teil-Änderung gibt es nicht, weil die
+ * Prüfung immer die ganze Abrechnung sehen muss.
+ */
+export function makeReisekostenLesenTool(ctx: ReisekostenToolCtx): Tool {
+  return tool({
+    description:
+      'Gespeicherte Reisekostenabrechnungen der Person (im Chat oder unter Reisekosten ' +
+      'angelegt) auflisten oder eine davon vollständig lesen, z. B. um sie zu ändern.',
+    inputSchema: z.object({
+      abrechnung: z
+        .string()
+        .optional()
+        .describe('slug einer Abrechnung aus der Liste; weglassen = alle auflisten'),
+    }),
+    execute: async ({ abrechnung }) => {
+      const userId = ctx.state.agentConfig?.userId ?? null;
+      if (!userId) return { error: 'Keine Sitzung.' };
+
+      if (!abrechnung?.trim()) {
+        const rows = await listAbrechnungen(userId);
+        return {
+          ok: true,
+          anzahl: rows.length,
+          abrechnungen: rows.slice(0, LISTE_MAX).map((row) => ({
+            slug: buildAbrechnungSlug(row.titel, row.slug_suffix),
+            titel: row.titel || '(ohne Anlass)',
+            status: row.status,
+            reise: `${datumMitWochentag(row.state.reise.reisebeginn)} bis ${datumMitWochentag(row.state.reise.rueckkehr)}`,
+            auszahlung: EUR(computeReisekosten(vollerZustand(row)).auszahlung),
+            link: abrechnungLink(row),
+          })),
+          ...(rows.length > LISTE_MAX && { hinweis: `Nur die ${LISTE_MAX} zuletzt geänderten.` }),
+        };
+      }
+
+      const row = await getAbrechnung(userId, abrechnung.trim());
+      if (!row) return { error: `Keine Abrechnung „${abrechnung}".` };
+      const c = computeReisekosten(vollerZustand(row));
+      const { stammdaten, reise, ...rest } = row.state;
+      return {
+        ok: true,
+        slug: buildAbrechnungSlug(row.titel, row.slug_suffix),
+        status: row.status,
+        link: abrechnungLink(row),
+        stammdaten,
+        reise: {
+          ...reise,
+          beginn: datumMitWochentag(reise.reisebeginn),
+          rueckkehr: datumMitWochentag(reise.rueckkehr),
+        },
+        ...rest,
+        belege: row.belege.length,
+        aufstellung: {
+          fahrtkosten: c.fahrtkosten.summe,
+          verpflegung: c.verpflegung.summe,
+          uebernachtung: c.uebernachtung.summe,
+          gesamt: c.gesamt,
+          auszahlung: c.auszahlung,
+        },
+        note:
+          'Zum Ändern reisekosten_abrechnung mit abrechnung="<slug>" und ALLEN Angaben ' +
+          'aufrufen (unveränderte aus dieser Abrechnung übernehmen). Status „eingereicht“: ' +
+          'vorher fragen, ob sie wirklich geändert werden soll.',
       };
     },
   });
