@@ -36,19 +36,19 @@ describe('Sidebar railHidden (collapsed rail off-screen)', () => {
 describe('Sidebar favourites in the collapsed rail', () => {
   beforeEach(() => {
     useSidebarStore.setState({ isOpen: false, forceExpanded: false });
-    useSidebarFavouritesStore.setState({ favouriteIds: ['projekte', 'office'] });
+    useSidebarFavouritesStore.setState({ favouriteIds: ['projekte', 'canvas'] });
   });
 
   it('shows starred items as named rail entries, followed by „Mehr“', () => {
     renderWithProviders(<Sidebar />);
     // Collapsed, the label is sr-only, so the entry still has its name.
     expect(screen.getByRole('link', { name: 'Projekte' })).toHaveAttribute('href', '/projekte');
-    expect(screen.getByRole('link', { name: 'Office' })).toHaveAttribute('href', '/office');
+    expect(screen.getByRole('link', { name: 'Workplace' })).toHaveAttribute('href', '/workplace');
     expect(screen.getByRole('button', { name: 'Mehr' })).toBeInTheDocument();
   });
 
   it('drops an unstarred item from the rail', () => {
-    useSidebarFavouritesStore.setState({ favouriteIds: ['office'] });
+    useSidebarFavouritesStore.setState({ favouriteIds: ['canvas'] });
     renderWithProviders(<Sidebar />);
     expect(screen.queryByRole('link', { name: 'Projekte' })).not.toBeInTheDocument();
   });

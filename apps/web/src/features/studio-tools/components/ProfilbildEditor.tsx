@@ -1093,7 +1093,7 @@ export function ProfilbildEditor({
         )}
       >
         <div className="flex min-w-0 items-center gap-2">
-          <ToolBackLink to="/studio" label="Zurück zum Studio" />
+          <ToolBackLink to="/workplace" label="Zurück zum Workplace" />
           <div className="flex min-w-0 items-baseline gap-3.5">
             <h1
               className={cn(

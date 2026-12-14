@@ -57,7 +57,7 @@ const createRedirect = (to: string): FC<Record<string, unknown>> => {
 };
 
 // Redirects for /image-studio/* routes to /studio/*
-const ImageStudioRedirect = lazy(() => Promise.resolve({ default: createRedirect('/studio') }));
+const ImageStudioRedirect = lazy(() => Promise.resolve({ default: createRedirect('/workplace') }));
 
 // /transfer wurde entfernt (Wolke ist nur noch lesend); alte Links landen auf
 // der Startseite. Verschickte Download-Links (/share/:token) sind nicht betroffen.
@@ -229,7 +229,7 @@ const ImageStudioCategoryTypeRedirect = lazy(() =>
 // live on as Grünerator-Vorlagen. Old links keep working through this redirect.
 export const RetiredStudioCategoryRedirectComponent: FC<Record<string, unknown>> = () => {
   const { category } = useParams();
-  if (category !== 'templates') return createElement(Navigate, { to: '/studio', replace: true });
+  if (category !== 'templates') return createElement(Navigate, { to: '/workplace', replace: true });
   return createElement(Navigate, { to: '/vorlagen', replace: true });
 };
 const RetiredStudioCategoryRedirect = lazy(() =>
@@ -251,7 +251,7 @@ const StickerCanvasPage = lazy(() => import('../features/studio-assets/creator/S
 // Legacy KI routes (/studio/ki, /imagine, /bild-editor) lead to the Studio.
 const ImageStudioKiRedirect = lazy(() =>
   Promise.resolve({
-    default: createRedirect('/studio'),
+    default: createRedirect('/workplace'),
   })
 );
 const ImageStudioKiTypeRedirect = ImageStudioKiRedirect;
@@ -380,16 +380,29 @@ const RecurringTaskBuilderPage = lazy(
 const TrashPage = lazy(() => import('../features/trash/TrashPage'));
 // /start shows Arbeiten first (one-page layout) or mounts it on idle (tabs): fetch its
 // chunk alongside the page instead of after it, which cost a full round trip on phones.
-const WorkplacePage = lazy(() => {
+const StartPage = lazy(() => {
   void import('../features/workplace/tabs/ArbeitenTab');
-  return import('../features/workplace/WorkplacePage');
+  return import('../features/workplace/StartPage');
 });
 const ProjektePage = lazy(() => import('../features/groups/pages/ProjektePage'));
-const OfficeSuiteLandingPage = lazy(() => import('../features/docs/OfficeSuiteLandingPage'));
-// The per-type office overviews are consolidated into the /office hub; keep the
-// old paths as redirects so pinned favourites and search results still resolve.
-const OfficeSuiteRedirect = lazy(() => Promise.resolve({ default: createRedirect('/office') }));
-const StudioPage = lazy(() => import('../features/studio/StudioPage'));
+// Studio and Office are one page, the Workplace. Their old addresses lead there
+// with their `?typ=`, and the former per-type office overviews open it filtered.
+const ToWorkplace = lazy(() => Promise.resolve({ default: createRedirect('/workplace') }));
+const workplaceOfType = (typ: 'doc' | 'sheet' | 'pres' | 'board') =>
+  lazy(() =>
+    Promise.resolve({
+      default: () =>
+        createElement(Navigate, {
+          to: { pathname: '/workplace', search: `?typ=${typ}` },
+          replace: true,
+        }),
+    })
+  );
+const DocsToWorkplace = workplaceOfType('doc');
+const SheetsToWorkplace = workplaceOfType('sheet');
+const PresentationsToWorkplace = workplaceOfType('pres');
+const BoardsToWorkplace = workplaceOfType('board');
+const WorkplacePage = lazy(() => import('../features/studio/WorkplacePage'));
 const NewSharepicPage = lazy(() => import('../features/studio/NewSharepicPage'));
 const PrintVorlageInstantiatePage = lazy(
   () => import('../features/vorlagen/PrintVorlageInstantiatePage')
@@ -398,9 +411,11 @@ const SharepicVorlageInstantiatePage = lazy(
   () => import('../features/vorlagen/SharepicVorlageInstantiatePage')
 );
 // Legacy /canvas landing now lives at /studio — keep /canvas as a redirect.
-const CanvasToStudioRedirect = lazy(() => Promise.resolve({ default: createRedirect('/studio') }));
+const CanvasToStudioRedirect = lazy(() =>
+  Promise.resolve({ default: createRedirect('/workplace') })
+);
 // Deprecated /imagine and /bild-editor routes → Studio.
-const ImagineRedirect = lazy(() => Promise.resolve({ default: createRedirect('/studio') }));
+const ImagineRedirect = lazy(() => Promise.resolve({ default: createRedirect('/workplace') }));
 // Die Seite /wissen gibt es nicht mehr: Notebooks findet man im Marktplatz.
 // Ihre alten Pfade (auch /workplace/wissen und /notebooks) leiten dorthin.
 const NotebooksMarketplaceRedirect = lazy(() =>
@@ -408,16 +423,17 @@ const NotebooksMarketplaceRedirect = lazy(() =>
     default: () => createElement(Navigate, { to: '/marktplatz?art=notebooks', replace: true }),
   })
 );
-// Arbeiten ist ein Tab von /start; die früheren Arbeiten-URLs (/workplace,
-// /workplace/arbeiten, /desk) bleiben als Weiterleitung auf diesen Tab bestehen.
+// Arbeiten ist ein Tab von /start; die früheren Arbeiten-URLs (/workplace/arbeiten,
+// /desk) bleiben als Weiterleitung auf diesen Tab bestehen. /workplace selbst ist
+// seit 12/2026 der Workplace (früher Studio und Office).
 const ToArbeitenTab: FC<Record<string, unknown>> = () =>
   createElement(Navigate, {
     to: { pathname: startTabLink('arbeiten'), search: useLocation().search },
     replace: true,
   });
 const ArbeitenRedirect = lazy(() => Promise.resolve({ default: ToArbeitenTab }));
-// The Mediathek is the Studio page now; its old paths keep `?typ=` on the way.
-const MediathekRedirect = lazy(() => Promise.resolve({ default: createRedirect('/studio') }));
+// The Mediathek is the Workplace now; its old paths keep `?typ=` on the way.
+const MediathekRedirect = lazy(() => Promise.resolve({ default: createRedirect('/workplace') }));
 const BoardPage = lazy(() => import('../features/boards/BoardPage'));
 const PublicBoardPage = lazy(() => import('../features/boards/PublicBoardPage'));
 const ExplainablePage = lazy(() => import('../features/explainables/ExplainablePage'));
@@ -515,9 +531,9 @@ const standardRoutes: RouteConfig[] = [
   // Chat und Arbeiten sind zwei Tabs einer Seite: ein Route-Eintrag mit
   // optionalem Tab-Segment, damit der Wechsel nichts neu mountet und trotzdem
   // in der History steht. sidebarOnly hält die Leiste an ihrem Platz.
-  { path: '/start/:tab?', title: 'Start', component: WorkplacePage, layoutMode: 'sidebarOnly' },
+  { path: '/start/:tab?', title: 'Start', component: StartPage, layoutMode: 'sidebarOnly' },
   // URLs sind F0: die alten Arbeiten-Pfade leiten dauerhaft auf den Tab.
-  { path: '/workplace', title: 'Arbeitsbereich', component: ArbeitenRedirect },
+  { path: '/workplace', title: 'Workplace', component: WorkplacePage, layoutMode: 'sidebarOnly' },
   { path: '/workplace/arbeiten', title: 'Arbeiten', component: ArbeitenRedirect },
   // Guided agent creator (default entry: AI brief → pre-filled wizard) + form
   // editor. Available to everyone via SHOW_AGENT_CREATOR; `/agents/:slug` below
@@ -962,11 +978,10 @@ const standardRoutes: RouteConfig[] = [
   { path: '/bild-editor', component: ImagineRedirect },
   { path: '/imagine', component: ImagineRedirect },
   { path: '/imagine/:type', component: ImagineRedirect },
-  // "/studio": the Studio — creation tiles and the Mediathek on one page. The
-  // literal /studio/* routes below must stay ahead of /studio/:category, which
-  // only redirects links into the retired template wizard. /canvas redirects
-  // here for back-compat.
-  { path: '/studio', title: 'Studio', component: StudioPage, layoutMode: 'sidebarOnly' },
+  // "/studio" was the Studio; it is the Workplace now. The literal /studio/* routes
+  // below (editors and tools) stay and must stay ahead of /studio/:category, which
+  // only redirects links into the retired template wizard. /canvas redirects too.
+  { path: '/studio', component: ToWorkplace },
   { path: '/canvas', component: CanvasToStudioRedirect },
   { path: '/studio/bild', component: ToChatRedirect },
   {
@@ -1061,24 +1076,18 @@ const standardRoutes: RouteConfig[] = [
   { path: '/studio/:category', component: RetiredStudioCategoryRedirect },
   { path: '/studio/:category/:type', component: RetiredStudioCategoryRedirect },
   // Pages Feature Routes
-  // Combined office overview still lives in the workplace "Arbeiten" tab; each
-  // type also has a dedicated, type-scoped landing page below. The editors stay.
-  {
-    path: '/office',
-    title: 'Office',
-    component: OfficeSuiteLandingPage,
-    layoutMode: 'sidebarOnly',
-  },
+  // The Office start page is part of the Workplace now; its editors stay here.
+  { path: '/office', component: ToWorkplace },
   // Dispatches to the BlockNote or Univer editor by document_subtype. Public so
   // a shared link reaches guests: the backend and the editors gate access.
   { path: '/office/:id', component: CollabDocRoute, layoutMode: 'immersive', public: true },
-  // Former type-scoped overviews now redirect to the unified /office hub. Static
+  // Former type-scoped overviews open the Workplace filtered to their type. Static
   // paths precede their `:id` siblings so the redirect wins over the editor route.
-  { path: '/docs', title: 'Dokumente', component: OfficeSuiteRedirect },
+  { path: '/docs', component: DocsToWorkplace },
   { path: '/docs/:id', component: DocumentToOfficeRedirect, public: true },
-  { path: '/sheets', title: 'Tabellen', component: OfficeSuiteRedirect },
-  { path: '/presentations', title: 'Präsentationen', component: OfficeSuiteRedirect },
-  { path: '/boards', title: 'Boards', component: OfficeSuiteRedirect },
+  { path: '/sheets', component: SheetsToWorkplace },
+  { path: '/presentations', component: PresentationsToWorkplace },
+  { path: '/boards', component: BoardsToWorkplace },
   { path: '/boards/public/:id', component: PublicBoardPage, layoutMode: 'noChrome', public: true },
   { path: '/boards/:id', component: BoardPage, layoutMode: 'sidebarOnly' },
   // Sites Feature Routes — embedded candidate site builder

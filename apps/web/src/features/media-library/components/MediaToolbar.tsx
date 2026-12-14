@@ -13,7 +13,7 @@ import {
 import type { MediaLibraryFilters, MediaTypeFilter } from '../hooks/useMediaLibraryFilters';
 import type { SortOrder } from '@gruenerator/shared/media-library';
 
-/** The type filter of „Deine Inhalte". Videos include the Reels. */
+/** The type filter of „Deine Inhalte": designs, then the office kinds, then media. Videos include the Reels. */
 export const STUDIO_FILTERS: { id: MediaTypeFilter; label: string }[] = [...STUDIO_LIBRARY_FILTERS];
 
 const ALL_FORMATS = 'all';

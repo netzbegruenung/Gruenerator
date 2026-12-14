@@ -13,16 +13,17 @@ import { useShareToken } from '../studio-assets/useShareToken';
 
 import { FormatStrip } from './FormatStrip';
 import { LibrarySection } from './LibrarySection';
-import { StudioSearchPill } from './StudioSearchPill';
 import { PopularVorlagenRow, VorlagenCategories } from './VorlagenShelves';
+import { WorkplaceSearchPill } from './WorkplaceSearchPill';
 
 /**
- * Web's `/studio` on the phone: the centred question and the search pill of
- * `StudioHero`, then start a design by format, „Deine Inhalte" with
+ * Web's `/workplace` on the phone (route `/(focused)/studio`, kept for links and
+ * favourites): the centred question and the search pill of `WorkplaceSearchHero`,
+ * then start a design or document by format, „Deine Inhalte" with
  * its filters, then the Vorlagen. While searching only the own content shows,
  * as on web.
  */
-export function StudioScreen() {
+export function WorkplaceScreen() {
   const theme = useTheme();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -82,9 +83,9 @@ export function StudioScreen() {
       >
         <View style={styles.intro}>
           <Text style={[styles.heading, { color: theme.text }]} accessibilityRole="header">
-            Was gestaltest du heute?
+            Woran arbeitest du heute?
           </Text>
-          <StudioSearchPill value={searchInput} onChange={setSearchInput} />
+          <WorkplaceSearchPill value={searchInput} onChange={setSearchInput} />
         </View>
 
         {search ? null : <FormatStrip />}

@@ -126,7 +126,7 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
   const additionalItems = useMemo<MenuItemType[]>(
     () =>
       [...Object.values(directMenuItems), ...Object.values(mobileOnlyItems)]
-        // Search is placed separately (header row or right below Workplace).
+        // Search is placed separately (header row or right below Start).
         // Sites is reached from the Workplace, not the sidebar.
         .filter((item) => item.id !== GLOBAL_SEARCH_ITEM_ID && item.id !== 'sites')
         .map((item) => (item.id === 'startseite' ? { ...item, path: startTabLink('chat') } : item)),
@@ -264,8 +264,8 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
     sidebarExpanded ? 'opacity-100' : 'hidden'
   );
 
-  // Chat and Workplace (the two views of `/start`) lead the list.
-  // On the one-page layout Chat is part of Workplace and has no entry of its own.
+  // Chat and Start (the two views of `/start`) lead the list.
+  // On the one-page layout Chat is part of Start and has no entry of its own.
   const START_IDS = combined ? ['workplace'] : ['startseite', 'workplace'];
   const startItems = additionalItems.filter((item) => START_IDS.includes(item.id));
   // Grüneratoren (and Projekte) are in the „Mehr“ menu now; what someone
@@ -321,7 +321,7 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
       <Link
         key={item.id}
         to={item.path!}
-        // Chat and Workplace replaced the tabs on /start: the sidebar shows where you are.
+        // Chat and Start replaced the tabs on /start: the sidebar shows where you are.
         className={menuLinkClass(
           isActive(item.path!, item.activePaths, item.activeQuery, item.exactActivePaths),
           false,
@@ -416,7 +416,7 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
               <Link
                 to={startTabLink('chat')}
                 className="mr-auto flex min-w-0 items-center"
-                onClick={() => handleLinkClick(startTabLink('chat'), 'Workplace')}
+                onClick={() => handleLinkClick(startTabLink('chat'), 'Start')}
               >
                 <img
                   src="/images/gruenerator_logo_gruen.svg"

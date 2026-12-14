@@ -87,3 +87,13 @@ export { useMediaUpload, type ResumableUpload } from './hooks/useMediaUpload.js'
 
 // Stores
 export { useMediaPickerStore, useMediaPicker } from './stores/mediaPickerStore.js';
+
+// Office entries of the Workplace library
+export {
+  isBoardEntry,
+  isDeckEntry,
+  officeBoardMeta,
+  removeOfficeEntry,
+  renameOfficeEntry,
+  type OfficeEntry,
+} from './officeEntries.js';

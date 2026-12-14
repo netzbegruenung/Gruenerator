@@ -10,8 +10,10 @@ const ids = (options: { isAdmin: boolean; videoEditorSupported: boolean }) =>
   appStudioFormats(options).map((f) => f.id);
 
 describe('appStudioFormats', () => {
-  it('never offers the whiteboard', () => {
-    expect(ids({ isAdmin: true, videoEditorSupported: true })).not.toContain('whiteboard');
+  it('offers the office tiles it can create natively, and not the others', () => {
+    const shown = ids({ isAdmin: true, videoEditorSupported: true });
+    for (const id of ['dokument', 'tabelle', 'board']) expect(shown).toContain(id);
+    for (const id of ['whiteboard', 'pdf', 'import', 'vorlagen']) expect(shown).not.toContain(id);
   });
 
   it('shows KI-Schnitt to admins only, as on web', () => {
@@ -25,9 +27,8 @@ describe('appStudioFormats', () => {
   });
 
   it("keeps every other tile in web's order", () => {
-    const expected = STUDIO_FORMATS.map((f) => f.id).filter(
-      (id) => id !== 'whiteboard' && id !== 'ki-schnitt'
-    );
+    const webOnly = ['whiteboard', 'pdf', 'import', 'vorlagen', 'ki-schnitt'];
+    const expected = STUDIO_FORMATS.map((f) => f.id).filter((id) => !webOnly.includes(id));
     expect(ids({ isAdmin: false, videoEditorSupported: true })).toEqual(expected);
   });
 });

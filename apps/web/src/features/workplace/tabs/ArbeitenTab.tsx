@@ -2,8 +2,8 @@ import { Suspense, lazy } from 'react';
 
 import PageContainer from '../../../components/common/PageContainer';
 import { useStartLayout } from '../../../hooks/useStartLayout';
-import { DocsHome } from '../../docs/DocsPage';
 import { AppsNewsletterSection } from '../components/AppsNewsletterSection';
+import { ArbeitenSearch } from '../components/ArbeitenSearch';
 import {
   BriefingSection,
   MEDIA_GRID,
@@ -40,7 +40,7 @@ const ArbeitenTab = () => {
   );
 
   return (
-    // Phones start right under the tab bar: the greeting is hidden there (see DocsHome),
+    // Phones start right under the tab bar: the greeting is hidden there (see ArbeitenSearch),
     // so „Zuletzt" sits 16 px into the scroll area, ~26 px below the tab pill.
     <PageContainer maxWidth="lg" noPadTop gradient={false} className="max-md:pt-0">
       {onePage ? (
@@ -48,7 +48,7 @@ const ArbeitenTab = () => {
       ) : (
         <>
           <div data-tour="arbeiten-create">
-            <DocsHome />
+            <ArbeitenSearch />
           </div>
           <div data-tour="arbeiten-recents" className="mt-lg max-md:mt-4">
             {recents}

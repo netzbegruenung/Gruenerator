@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { getDirectMenuItems } from './menuData';
 
-// Chat and Workplace are the two views of `/start`; they replaced the tabs at the top.
+// Chat and Start are the two views of `/start`; they replaced the tabs at the top.
 describe('getDirectMenuItems — Chat and Workplace', () => {
   it('gives the start-page view the bare /start and the other one its segment', () => {
     const chatHome = getDirectMenuItems({ home: 'chat' });
@@ -20,9 +20,9 @@ describe('getDirectMenuItems — Chat and Workplace', () => {
     expect(items.startseite?.exactActivePaths).toEqual(['/start/chat']);
   });
 
-  it('names the entries Chat and Workplace', () => {
+  it('names the entries Chat and Start', () => {
     const items = getDirectMenuItems();
     expect(items.startseite?.title).toBe('Chat');
-    expect(items.workplace?.title).toBe('Workplace');
+    expect(items.workplace?.title).toBe('Start');
   });
 });

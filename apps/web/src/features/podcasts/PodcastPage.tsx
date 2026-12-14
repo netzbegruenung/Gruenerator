@@ -122,7 +122,7 @@ function ReadyState({ podcast, shareToken }: { podcast: PodcastDto; shareToken: 
           Link kopieren
         </Button>
         <Button variant="brand-ghost" size="sm" asChild>
-          <Link to="/studio?typ=audio">In der Mediathek</Link>
+          <Link to="/workplace?typ=audio">In der Mediathek</Link>
         </Button>
       </div>
     </>
