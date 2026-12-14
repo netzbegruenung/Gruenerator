@@ -88,6 +88,7 @@ import {
   postMcp,
   projectFeedShape,
 } from './projectFeedMcp.js';
+import { registerReisekostenTools } from './reisekostenTools.js';
 import { registerSharepicApp } from './sharepicApp.js';
 import { registerSiteTools } from './siteTools.js';
 import { registerWolkeTools } from './wolkeTools.js';
@@ -1044,6 +1045,12 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
 
   if (contentRead || contentWrite) {
     registerNuudelTools(server, { userId, userLocale, read: contentRead, write: contentWrite });
+    registerReisekostenTools(server, {
+      userId,
+      userLocale,
+      read: contentRead,
+      write: contentWrite,
+    });
     if (contentRead) registerWolkeTools(server, { userId, userLocale });
     if (sitesEntitled === true) {
       registerSiteTools(server, { userId, userLocale, read: contentRead, write: contentWrite });

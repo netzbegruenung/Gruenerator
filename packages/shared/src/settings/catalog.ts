@@ -54,6 +54,7 @@ export type SettingsTab =
   | 'rollen'
   | 'landesverband'
   | 'briefe'
+  | 'reisekosten'
   | 'erinnerungen'
   | 'benachrichtigungen'
   | 'wolke'
@@ -404,6 +405,27 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     title: 'Instagram-Export',
     description:
       'Deine eigenen Posts, Reels und Stories, damit der Friend sie auswerten kann. Gelesen werden nur Texte, Daten und Kennzahlen, keine Bilder und keine Nachrichten',
+  },
+  {
+    // Web-only: the app has no Reisekosten form yet.
+    id: 'reisekosten.angaben',
+    tab: 'reisekosten',
+    title: 'Angaben für Abrechnungen',
+    description:
+      'Funktion, Wahl/Beschluss, Anschrift und Telefon. Der Grünerator trägt sie in jede Reisekostenabrechnung ein, auch im Chat.',
+  },
+  {
+    id: 'reisekosten.bankverbindung',
+    tab: 'reisekosten',
+    title: 'Bankverbindung',
+    description:
+      'IBAN und BIC bleiben nur in diesem Browser. Im Chat bleibt die IBAN leer und wird auf dem Ausdruck von Hand eingetragen.',
+  },
+  {
+    id: 'reisekosten.abrechnungen',
+    tab: 'reisekosten',
+    title: 'Deine Abrechnungen',
+    description: 'Alle gespeicherten Abrechnungen, auch die im Chat erstellten',
   },
   {
     id: 'erinnerungen.gedaechtnis',

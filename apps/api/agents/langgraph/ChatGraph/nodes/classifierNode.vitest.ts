@@ -603,9 +603,23 @@ describe('heuristicClassify', () => {
     expect(isSheetFillRequest('trag die summe unten ein')).toBe(true);
     const result = heuristicClassify('trag die summe unten ein', {
       hasTabularAttachment: true,
+      hasSheetFile: true,
     });
     expect(result.intent).toBe('compute');
     expect(result.reasoning).toBe('Fill request with attached spreadsheet');
+  });
+
+  it('does not fill a table drawn from a PDF (live 14.12.2026, train tickets)', () => {
+    // The tickets' tables arrive as CSVs, so the thread is tabular; „trag … ein"
+    // is about the person's own form, not a file to write back into.
+    const result = heuristicClassify(
+      'iban trag ich selbst ein. mach bitte die abrechnung fertig.',
+      {
+        hasTabularAttachment: true,
+        hasSheetFile: false,
+      }
+    );
+    expect(result.intent).not.toBe('compute');
   });
 
   it('does not route a fill ask to compute without a spreadsheet attached', () => {

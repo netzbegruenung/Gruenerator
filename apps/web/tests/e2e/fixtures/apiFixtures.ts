@@ -1149,6 +1149,17 @@ const PARAMETER_ROUTEN: Record<string, unknown> = {
     alreadyMember: false,
   },
   '/api/reisekosten/abrechnungen/pruef-reise-abc123': abrechnung,
+  // Ohne Profil bleibt der Editor im Ladezustand (`profil.isPending`).
+  '/api/reisekosten/profil': {
+    gliederung: null,
+    funktion: '',
+    wahlBeschlussVom: '',
+    strasse: '',
+    hausnr: '',
+    plz: '',
+    ort: '',
+    telefon: '',
+  },
   '/api/monitor/topic/mobilitaet': { topic: 'mobilitaet', articles: [MONITOR_ARTIKEL[0]] },
   '/api/monitor/polls': umfragenBayern,
   '/api/monitor/polls/overview': {

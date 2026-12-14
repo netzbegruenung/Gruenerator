@@ -35,6 +35,7 @@ export const reisekostenKeys = {
   liste: ['reisekosten', 'abrechnungen'] as const,
   abrechnung: (idOrSlug: string) => ['reisekosten', 'abrechnung', idOrSlug] as const,
   formular: (rateKey: RateKey) => ['reisekosten', 'formular', rateKey] as const,
+  profil: ['reisekosten', 'profil'] as const,
 };
 
 export function useAbrechnungen() {

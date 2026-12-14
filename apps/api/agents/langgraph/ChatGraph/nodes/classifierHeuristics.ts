@@ -1376,7 +1376,7 @@ const HEURISTIC_RULES: ReadonlyArray<ClassifierRule<HeuristicResult>> = [
   {
     id: 'compute.sheet_fill',
     longPaste: 'allow',
-    requiresTabularAttachment: true,
+    requiresSheetFile: true,
     guard: 'none',
     match: (m) => isSheetFillRequest(m.lower),
     result: (m) => ({

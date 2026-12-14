@@ -838,6 +838,12 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     iconKey: 'file',
     accent: 'create',
   },
+  reisekosten_abrechnungen: {
+    label: 'Reisekosten gelesen',
+    activeLabel: 'Lese deine Reisekosten',
+    iconKey: 'file',
+    accent: 'personal',
+  },
   vorlagen_vorschlagen: {
     label: 'Vorlagen vorgeschlagen',
     activeLabel: 'Suche passende Vorlagen',

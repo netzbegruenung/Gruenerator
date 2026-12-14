@@ -104,6 +104,24 @@ export function ExchangeIllustration() {
   );
 }
 
+/** A phone; a message slides in on the screen. */
+export function PhoneIllustration() {
+  return (
+    <Art>
+      <g strokeWidth={5.5}>
+        <rect x="30" y="10" width="40" height="80" rx="9" />
+        <path d="M45 19H55" />
+        <path d="M44 80H56" />
+        <g className="it-anim it-phone-msg">
+          <rect x="38" y="32" width="24" height="12" rx="4" fill="currentColor" stroke="none" />
+          <path d="M38 54H58" />
+          <path d="M38 64H50" />
+        </g>
+      </g>
+    </Art>
+  );
+}
+
 /** A padlock; the shackle opens and snaps shut. */
 export function PadlockIllustration() {
   return (
