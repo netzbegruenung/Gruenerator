@@ -9,7 +9,6 @@ export interface GrueneApiConfig {
   GRUENE_API_BASEURL: string;
   GRUENE_API_USERNAME?: string | undefined;
   GRUENE_API_PASSWORD?: string | undefined;
-  GRUENE_API_KEY?: string | undefined;
   BATCH_SIZE: number;
   REQUEST_LIMIT: number;
 }

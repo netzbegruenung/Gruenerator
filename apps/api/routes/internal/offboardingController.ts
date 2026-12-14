@@ -99,10 +99,7 @@ router.post('/run-sync', requireAdmin, async (req: AdminRequest, res: Response):
 router.get('/status', requireAdmin, async (req: AdminRequest, res: Response): Promise<void> => {
   const config = {
     apiBaseUrl: env.GRUENE_API_BASEURL || 'https://app.gruene.de',
-    hasAuthentication: !!(
-      env.GRUENE_API_KEY ||
-      (env.GRUENE_API_USERNAME && env.GRUENE_API_PASSWORD)
-    ),
+    hasAuthentication: !!(env.GRUENE_API_USERNAME && env.GRUENE_API_PASSWORD),
   };
 
   try {
@@ -239,7 +236,7 @@ router.get('/documentation', (req: Request, res: Response): void => {
       required_env_vars: [
         'GRUENE_API_BASEURL (default: https://app.gruene.de)',
         'ADMIN_TOKEN (for API access)',
-        'Either GRUENE_API_KEY or (GRUENE_API_USERNAME + GRUENE_API_PASSWORD)',
+        'GRUENE_API_USERNAME (service name, e.g. gruenerator) + GRUENE_API_PASSWORD — sent via Basic Auth',
         'PostgreSQL configuration',
       ],
     },
