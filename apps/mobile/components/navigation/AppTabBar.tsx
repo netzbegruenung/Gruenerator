@@ -3,7 +3,7 @@ import { BottomTabBarHeightCallbackContext, type BottomTabBarProps } from 'expo-
 import { useContext } from 'react';
 import { Pressable, StyleSheet, View, useColorScheme } from 'react-native';
 
-import { darkTheme, lightTheme, spacing } from '../../theme';
+import { colors, darkTheme, lightTheme, spacing } from '../../theme';
 import { GrueneratorLoadingIcon } from '../chat/GrueneratorLoadingIcon';
 import { FolderCogIcon, WorkplaceIcon } from '../icons/TabIcons';
 import { MenuIcon } from '../icons/WebMirrorIcons';
@@ -36,7 +36,7 @@ function TabIcon({ name, color, active }: { name: AppTabName; color: string; act
 
 /**
  * The bar at the foot of the app, drawn like the ChatGPT and Claude apps: icons
- * only, no line above it, the active tab on a soft pill. The icons are web's
+ * only, no line above it, the active tab on a soft eucalyptus pill. The icons are web's
  * nav icons (`apps/web/src/config/icons.ts`: home, projekte, workplace, tools),
  * so a tab and its web counterpart look alike. Without a visible label each tab
  * carries its name for screen readers.
@@ -49,6 +49,9 @@ function TabIcon({ name, color, active }: { name: AppTabName; color: string; act
 export function AppTabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const isDark = useColorScheme() === 'dark';
   const theme = isDark ? darkTheme : lightTheme;
+  // The active tab sits on eucalyptus, the app's secondary green, as a tint.
+  const pill = isDark ? colors.secondary[800] : colors.secondary[100];
+  const pillIcon = isDark ? colors.secondary[100] : colors.secondary[800];
   const activeName = state.routes[state.index]?.name;
   const onHeightChange = useContext(BottomTabBarHeightCallbackContext);
 
@@ -80,12 +83,12 @@ export function AppTabBar({ state, emitter, navigateToTab, insets }: BottomTabBa
             accessibilityRole="tab"
             accessibilityLabel={tab.label}
             accessibilityState={{ selected: active }}
-            style={[styles.tab, active && { backgroundColor: theme.buttonBackground }]}
+            style={[styles.tab, active && { backgroundColor: pill }]}
           >
             <TabIcon
               name={tab.name}
               active={active}
-              color={active ? theme.text : theme.textSecondary}
+              color={active ? pillIcon : theme.textSecondary}
             />
           </Pressable>
         );

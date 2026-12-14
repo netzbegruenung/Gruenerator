@@ -7,6 +7,7 @@ import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
 import { MEDIATHEK_QUERY_KEY } from '../../hooks/useMediathek';
 import { colors, spacing } from '../../theme';
 import { GRID_MAX_WIDTH } from '../../theme/layout';
+import { NeutralBackdrop } from '../common/NeutralBackdrop';
 import { SearchFab } from '../common/SearchFab';
 import { ScreenScaffold } from '../navigation/ScreenScaffold';
 import { useShareToken } from '../studio-assets/useShareToken';
@@ -51,7 +52,7 @@ export function WorkplaceScreen() {
   };
 
   return (
-    <ScreenScaffold title="Workplace">
+    <ScreenScaffold title="Workplace" backdrop={<NeutralBackdrop />}>
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
