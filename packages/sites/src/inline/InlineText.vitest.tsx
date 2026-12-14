@@ -2,6 +2,7 @@ import {
   SITE_ABOUT_MAX_LENGTH,
   SITE_ACTION_TEXT_MAX,
   SITE_CARD_TEXT_MAX,
+  SITE_CLAIM_MAX,
   SITE_FAQ_ANSWER_MAX_LENGTH,
   SITE_LEAD_MAX,
   SITE_PERSON_NAME_MAX,
@@ -205,5 +206,14 @@ describe('field bindings', () => {
     expect(richTextBinding('blocks.b1.content', 'themes')).toBeNull();
     expect(richTextBinding('blocks.b1.items.i1.content', 'actions')).toBeNull();
     expect(richTextBinding('blocks.b1.content', null)).toBeNull();
+  });
+
+  it('binds the hero claim to its own fragment with the claim schema', () => {
+    expect(richTextBinding('blocks.b1.claim', 'hero')).toMatchObject({
+      maxLength: SITE_CLAIM_MAX,
+      schema: 'claim',
+    });
+    expect(richTextBinding('blocks.b1.content', 'about')?.schema).toBe('richText');
+    expect(richTextBinding('blocks.b1.claim', 'about')).toBeNull();
   });
 });

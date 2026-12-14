@@ -45,12 +45,13 @@ const listAssignableMembers = vi.fn<(...a: unknown[]) => unknown>();
 const listActiveProjectMemberIds = vi.fn<(...a: unknown[]) => unknown>();
 const recordAssignment = vi.fn<(...a: unknown[]) => unknown>();
 
-vi.mock('../../docs/docsSearch.js', () => ({
+vi.mock('../../docs/docsSearch.js', async () => ({
   searchOfficeContent: (...a: unknown[]) => searchOfficeContent(...a),
   listUserDocuments: (...a: unknown[]) => listUserDocuments(...a),
   officeUrl: (subtype: string | null, id: string) =>
     subtype === 'boards' ? `/boards/${id}` : `/office/${id}`,
-  officeKindLabel: (subtype: string | null) => (subtype === 'sheets' ? 'Tabelle' : 'Dokument'),
+  // Die echte Beschriftung: ein Whiteboard erkennt sie nur am Inhalt.
+  officeKindLabel: (await import('../../docs/officeContentFormat.js')).officeKindLabel,
   officeSnippet: (_subtype: string | null, content: string | null) => content ?? '',
 }));
 vi.mock('../../../services/boards/BoardService.js', () => ({
@@ -660,6 +661,38 @@ describe('boards_tasks', () => {
     expect(out.shownCount).toBe(50);
     expect(out.cards).toHaveLength(50);
     expect(out.hinweis).toMatch(/50 von 120/);
+  });
+
+  it('get_cards on a whiteboard returns its texts instead of an empty card list', async () => {
+    loadBoardState.mockResolvedValue({
+      id: BOARD_ID,
+      title: 'Ideen',
+      boardType: 'whiteboard',
+      fields: [],
+      rows: [],
+      views: [],
+      whiteboardTexts: ['Plakate drucken', 'Infostand Samstag'],
+    });
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'get_cards',
+      boardId: BOARD_ID,
+      limit: 15,
+    })) as { board: { boardType?: string }; texts?: string[]; cards?: unknown; hinweis?: string };
+    expect(out.board.boardType).toBe('whiteboard');
+    expect(out.texts).toEqual(['Plakate drucken', 'Infostand Samstag']);
+    expect(out.cards).toBeUndefined();
+    expect(out.hinweis).toMatch(/Whiteboard/);
+  });
+
+  it('list_boards labels a whiteboard as Whiteboard', async () => {
+    listUserBoards.mockResolvedValue([
+      { id: BOARD_ID, title: 'Ideen', content: '{"board_type":"whiteboard"}', updated_at: null },
+    ]);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'list_boards',
+      limit: 15,
+    })) as { results: Array<{ type: string }> };
+    expect(out.results[0].type).toBe('Whiteboard');
   });
 
   it('list_boards rows carry the date of the last change (#5140)', async () => {

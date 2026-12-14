@@ -46,6 +46,7 @@ import {
   fairShare,
   getRetrievalBudget,
 } from '../../../../routes/chat/services/messageHelpers.js';
+import { pdfTableParent } from '../../../../routes/chat/services/pdfTableCsv.js';
 import { turnCarriesMaterial } from '../../../../routes/chat/services/turnCarriesMaterial.js';
 import { listTurnImageRefs } from '../../../../routes/chat/services/turnImageList.js';
 import {
@@ -826,7 +827,7 @@ export function formatThreadAttachmentsContext(
       return live.includes(body) || body.includes(live);
     });
 
-  const docRows = attachments
+  const candidateRows = attachments
     // Docs with a documentId were embedded into Qdrant — they come back via
     // per-query RAG retrieval (searchNode), so don't also dump their full text
     // here (would duplicate and blow the budget). Small docs stay full-context.
@@ -846,6 +847,11 @@ export function formatThreadAttachmentsContext(
       emitted.add(body);
       return true;
     });
+  // Die Tabellen-CSVs eines PDFs (#6174) stehen schon als Pipe-Tabelle in dessen
+  // Volltext; daneben wären sie dieselbe Tabelle zweimal im Budget (#6599).
+  // Für `tabelle_auswerten` bleiben sie in `threadAttachments`.
+  const fullTextPdfs = candidateRows.filter((a) => a.extractedText).map((a) => a.name);
+  const docRows = candidateRows.filter((a) => pdfTableParent(a.name, fullTextPdfs) == null);
 
   if (docRows.length > 0) {
     // Reuse the same per-document + total budget limiter as current-turn

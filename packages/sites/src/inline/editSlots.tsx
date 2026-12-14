@@ -21,6 +21,7 @@ function InlineRichText({ path, placeholder }: { path: string; placeholder: stri
         fragment={fragment}
         placeholder={placeholder}
         maxLength={binding.maxLength}
+        schema={binding.schema}
       />
     </Suspense>
   );
