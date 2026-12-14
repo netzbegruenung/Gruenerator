@@ -35,6 +35,7 @@ import SettingsSection from '../components/SettingsSection';
 import { useSettingsDialogStore } from '../settingsDialogStore';
 
 import NotebookPrioritiesSection from './NotebookPrioritiesSection';
+import ReisekostenVorgabeEditor from './ReisekostenVorgabeEditor';
 
 import { CURRENT_INSTANCE } from '@/config/instance';
 import {
@@ -53,6 +54,7 @@ import {
   useUpdateLandesverbandSituation,
 } from '@/features/landesverband-admin/hooks/useLandesverbandAdmin';
 import { getNotebookById } from '@/features/notebook/config/notebooksConfig';
+import { useVorgaben } from '@/features/reisekosten/vorgaben';
 import { useSetUserDefault, useUserDefault } from '@/features/user-defaults/userDefaultsQueries';
 
 /** Die Landesverbände, die diese Person ausdrücklich verwaltet — ohne den
@@ -879,6 +881,34 @@ function MembersSection({ lvId }: { lvId: string }) {
   );
 }
 
+// ─── Reisekosten-Formular ───────────────────────────────────────────────────
+
+function ReisekostenFormularSection({ lvId, lvName }: { lvId: string; lvName: string }) {
+  const { data, isPending, isError } = useVorgaben(lvId);
+  return (
+    <SettingsSection
+      title="Reisekosten-Formular"
+      description={`Das Formular und die Sätze für Reisekostenabrechnungen aller in ${lvName}.`}
+      aside={
+        <span className="rounded-full bg-primary-100 px-2 py-0.5 text-[11px] font-semibold text-primary-700 dark:bg-primary-950 dark:text-primary-200">
+          Experimentell
+        </span>
+      }
+    >
+      {isPending && <p className="m-0 py-3.5 text-sm text-grey-500">Lädt …</p>}
+      {isError && <ErrorLine>Das Formular konnte nicht geladen werden.</ErrorLine>}
+      {data && (
+        <ReisekostenVorgabeEditor
+          ebene="gliederung"
+          gliederungOverride={lvId}
+          vorgabe={data.landesverband}
+          titel={`Für alle in ${lvName} hinterlegen`}
+        />
+      )}
+    </SettingsSection>
+  );
+}
+
 // ─── Reiter ─────────────────────────────────────────────────────────────────
 
 export default function LandesverbandTab() {
@@ -902,6 +932,7 @@ export default function LandesverbandTab() {
           <NotebookPrioritiesSection lvId={adminScope.id} />
           <RecipesSection lvId={adminScope.id} lvName={adminScope.name} />
           <SharesSection lvId={adminScope.id} lvName={adminScope.name} />
+          <ReisekostenFormularSection lvId={adminScope.id} lvName={adminScope.name} />
           <MembersSection lvId={adminScope.id} />
         </>
       )}

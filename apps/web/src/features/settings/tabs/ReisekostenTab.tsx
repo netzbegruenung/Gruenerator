@@ -26,6 +26,8 @@ import { SettingsFormSkeleton } from '../components/SettingsSkeleton';
 import { getSettingsEntry } from '../settingsCatalog';
 import { useSettingsDialogStore } from '../settingsDialogStore';
 
+import ReisekostenGliederungSection from './ReisekostenGliederungSection';
+
 export const prefetch = (queryClient: QueryClient) => {
   void queryClient.prefetchQuery(reisekostenProfilQuery);
 };
@@ -200,6 +202,8 @@ export default function ReisekostenTab() {
 
   return (
     <div className="flex flex-col gap-lg">
+      {!isError && <ReisekostenGliederungSection profil={data ?? LEERES_PROFIL} />}
+
       <SettingsSection
         title="Reisekosten"
         description="Diese Angaben trägt der Grünerator in jede Reisekostenabrechnung ein, im Chat wie unter Reisekosten. Deine Anschrift ist dabei auch der Start deiner Reisen."
