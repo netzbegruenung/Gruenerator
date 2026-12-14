@@ -24,6 +24,7 @@ import LegacyKiBildgenerierungRoute from '../app/(focused)/ki-bildgenerierung';
 import LegacyNotebookChatRoute from '../app/(focused)/notebook-chat';
 import LegacyNotebookDetailRoute from '../app/(focused)/notebook-detail';
 import LegacyResearchRoute from '../app/(focused)/research';
+import LegacyScannerRoute from '../app/(focused)/scanner';
 import LegacyStickerDiscoverRoute from '../app/(focused)/sticker-entdecken';
 import LegacyWissenRoute from '../app/(focused)/wissen';
 import LegacyAllThreadsRoute from '../app/(fullscreen)/all-threads';
@@ -72,7 +73,8 @@ const tree = {
   '(focused)/agents': Stub,
   '(focused)/chat-conversation': Stub,
   '(focused)/reel': Stub,
-  '(focused)/scanner': Stub,
+  '(focused)/scanner': LegacyScannerRoute,
+  '(focused)/uebersetzer': Stub,
   '(focused)/vorlagen': Stub,
   '(focused)/marktplatz': Stub,
   '(focused)/sticker-entdecken': LegacyStickerDiscoverRoute,
@@ -194,7 +196,7 @@ describe('legacy notebook paths keep resolving', () => {
 describe('the four tabs', () => {
   it('a tool opened from the Tools tab backs out to the Tools tab', async () => {
     const r = await renderRouter(tree, { initialUrl: '/tools' });
-    await act(() => router.push('/(focused)/scanner'));
+    await act(() => router.push('/(focused)/uebersetzer'));
     await act(() => router.back());
     expect(r.getPathname()).toBe('/tools');
   });
@@ -229,7 +231,7 @@ describe('the four tabs', () => {
 describe('tools and Vorlagen open on a stack, not as hidden tabs', () => {
   it('each tool backs out to home, and the next one does not sit on the last', async () => {
     const r = await renderRouter(tree, { initialUrl: '/start' });
-    await act(() => router.push('/(focused)/scanner'));
+    await act(() => router.push('/(focused)/uebersetzer'));
     await act(() => router.back());
     expect(r.getPathname()).toBe('/start');
     await act(() => router.push('/(focused)/reel'));
@@ -390,6 +392,7 @@ describe('retired screens keep their URLs (#4025)', () => {
     ['/bild-editor', '/chat-conversation'],
     ['/research', '/projekte'],
     ['/wissen', '/projekte'],
+    ['/scanner', '/tools'],
     ['/all-threads', '/start'],
   ])('%s lands on %s', async (from, to) => {
     const r = await renderRouter(tree, { initialUrl: from });

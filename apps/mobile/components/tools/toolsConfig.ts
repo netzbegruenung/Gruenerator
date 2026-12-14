@@ -75,9 +75,8 @@ export const PARTEITAGE_TOOL: ToolDef = {
  * menu. Projekte and the Workplace are tabs of their own. There is no
  * Grüneratoren tile: Projekte is the one place to work in; the
  * `/(focused)/agents` screen stays for the links that open it (all recipes in
- * the composer, all tasks of a project). The Scanner tile is gone (12/2026);
- * its screen `/(focused)/scanner` stays for now. Wissen is gone too: its notebooks
- * live on Projekte.
+ * the composer, all tasks of a project). The Scanner is gone (12/2026), and
+ * Wissen too: its notebooks live on Projekte.
  *
  * Ids are F1 frozen: the favourites store persists them, so they keep their
  * spelling even where the title changed.

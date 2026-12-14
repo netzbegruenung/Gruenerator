@@ -21,7 +21,7 @@ export type AppRoute =
   | '/(focused)/sites'
   | '/(focused)/sites/[id]'
   | '/(fullscreen)/video-editor'
-  | '/(focused)/scanner'
+  | '/(focused)/scanner' // redirects to Tools
   | '/(focused)/vorlagen'
   | '/(focused)/profilbild'
   | '/(focused)/sticker'
