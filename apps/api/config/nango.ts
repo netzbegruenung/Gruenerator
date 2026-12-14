@@ -65,6 +65,16 @@ export const NANGO_PROVIDERS = {
     label: 'Outlook',
     services: ['Mails lesen'],
   },
+  'google-calendar': {
+    key: 'google-calendar',
+    label: 'Google Kalender',
+    services: ['Termine und freie Zeiten lesen'],
+  },
+  'microsoft-calendar': {
+    key: 'microsoft-calendar',
+    label: 'Outlook-Kalender',
+    services: ['Termine und freie Zeiten lesen'],
+  },
   jira: {
     key: 'jira',
     label: 'Jira',

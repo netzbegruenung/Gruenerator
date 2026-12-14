@@ -11,6 +11,9 @@
 import { initContract } from '@ts-rest/core';
 
 import {
+  calendarParamsSchema,
+  calendarQuerySchema,
+  calendarResponseSchema,
   cloudExportParamsSchema,
   connectorProviderParamsSchema,
   connectorSendBodySchema,
@@ -32,6 +35,18 @@ const c = initContract();
 
 export const connectionsContract = c.router(
   {
+    calendar: {
+      method: 'GET',
+      path: '/api/connections/:provider/calendar',
+      pathParams: calendarParamsSchema,
+      query: calendarQuerySchema,
+      responses: {
+        200: calendarResponseSchema,
+        403: driveBrowseErrorSchema,
+        500: driveBrowseErrorSchema,
+      },
+      summary: 'Termine und freie Zeiten im eigenen Hauptkalender lesen',
+    },
     browse: {
       method: 'GET',
       path: '/api/connections/:provider/browse',

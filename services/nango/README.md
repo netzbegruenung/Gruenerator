@@ -45,6 +45,29 @@ In the Nango dashboard, add these integrations:
 
 OAuth redirect URI for all providers: `https://nango.gruenerator.eu/oauth/callback`
 
+### Kalender
+
+Kalender werden getrennt von Drive, OneDrive und Outlook-Mail verbunden. Die OAuth-Apps
+verwenden dieselbe Redirect-URI. Die Integration-ID in Nango muss exakt mit der Tabelle
+übereinstimmen.
+
+| Integration-ID       | Anbieter im Nango-Katalog | Delegierte Berechtigungen                                                                                                    |
+| -------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `google-calendar`    | Google Calendar           | `https://www.googleapis.com/auth/calendar.events.owned.readonly`, `https://www.googleapis.com/auth/calendar.events.freebusy` |
+| `microsoft-calendar` | Outlook                   | `User.Read`, `Calendars.ReadBasic`, `offline_access`                                                                         |
+
+Im Google-Cloud-Projekt die Calendar API aktivieren und bei einer OAuth-App im Testmodus
+die Testkonten hinterlegen. In Microsoft Entra die delegierten Graph-Berechtigungen
+eintragen und bei Bedarf persönliche Microsoft-Konten als Kontotyp zulassen.
+Beim Anlegen der Nango-Integrationen die angezeigten Standard-Scopes durch die
+Kalender-Scopes aus der Tabelle ersetzen.
+
+Im Grünerator unter **Konnektoren** beide Karten separat verbinden und dort
+**Termine und freie Zeiten laden**. Die Ansicht zeigt den eigenen Hauptkalender.
+Freie Zeitfenster sind unbelegte Abschnitte im gewählten Zeitraum, einschließlich
+Abenden und Wochenenden. Für einen Live-Test mit einem vorhandenen belegten Termin
+prüfen, ob der Termin erscheint und sein Zeitraum in den freien Zeitfenstern fehlt.
+
 ## Architecture
 
 ```
