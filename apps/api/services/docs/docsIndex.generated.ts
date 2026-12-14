@@ -1417,7 +1417,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Android",
     "anchor": "#android",
     "category": "Guides",
-    "text": "Der Play Store prüft automatisch, ob dein Smartphone oder Tablet kompatibel ist. Store-Seite öffnen. Öffne auf deinem Android-Gerät die Seite Apps & Connect und tippe bei Android auf Bei Google Play. Du kannst auch direkt die Grünerator-App bei Google Play öffnen. App installieren. Prüfe, dass als App Grünerator und als Anbieter Moritz Wächter angezeigt werden. Tippe anschließend auf Installieren. Google Play lädt die passende Version und legt die App auf deinem Gerät ab. App öffnen und anmelden. Tippe nach der Installation auf Öffnen, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an. Bist du am Computer bei Google Play angemeldet, heißt die Schaltfläche Auf weiteren Geräten installieren. Wähle dort dein Android-Gerät aus. Dafür muss auf dem Gerät derselbe Google-Account verwendet werden; die Installation startet anschließend automatisch."
+    "text": "Der Play Store prüft automatisch, ob dein Smartphone oder Tablet kompatibel ist. Store-Seite öffnen. Öffne auf deinem Android-Gerät die Seite Apps und tippe bei Android auf Bei Google Play. Du kannst auch direkt die Grünerator-App bei Google Play öffnen. App installieren. Prüfe, dass als App Grünerator und als Anbieter Moritz Wächter angezeigt werden. Tippe anschließend auf Installieren. Google Play lädt die passende Version und legt die App auf deinem Gerät ab. App öffnen und anmelden. Tippe nach der Installation auf Öffnen, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an. Bist du am Computer bei Google Play angemeldet, heißt die Schaltfläche Auf weiteren Geräten installieren. Wähle dort dein Android-Gerät aus. Dafür muss auf dem Gerät derselbe Google-Account verwendet werden; die Installation startet anschließend automatisch."
   },
   {
     "url": "/docs/guides/einrichten/app-installieren",
@@ -1433,7 +1433,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "iPhone und iPad",
     "anchor": "#iphone-und-ipad",
     "category": "Guides",
-    "text": "Du benötigst iOS oder iPadOS 16.4 oder neuer und einen Apple Account. Store-Seite öffnen. Öffne auf deinem iPhone oder iPad die Seite Apps & Connect und tippe auf Im App Store öffnen. Du kannst auch direkt die Grünerator-App im App Store öffnen. App installieren. Prüfe, dass als App Grünerator angezeigt wird, und tippe auf Laden. Je nach Einstellung bestätigst du die Installation mit Face ID, Touch ID oder deinem Passwort. App öffnen und anmelden. Tippe nach der Installation auf Öffnen, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an. Die TestFlight-Beta wird nicht mehr weitergeführt. Installiere die App aus dem App Store; die TestFlight-Version kannst du danach löschen."
+    "text": "Du benötigst iOS oder iPadOS 16.4 oder neuer und einen Apple Account. Store-Seite öffnen. Öffne auf deinem iPhone oder iPad die Seite Apps und tippe auf Im App Store öffnen. Du kannst auch direkt die Grünerator-App im App Store öffnen. App installieren. Prüfe, dass als App Grünerator angezeigt wird, und tippe auf Laden. Je nach Einstellung bestätigst du die Installation mit Face ID, Touch ID oder deinem Passwort. App öffnen und anmelden. Tippe nach der Installation auf Öffnen, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an. Die TestFlight-Beta wird nicht mehr weitergeführt. Installiere die App aus dem App Store; die TestFlight-Version kannst du danach löschen."
   },
   {
     "url": "/docs/guides/einrichten/app-installieren",
@@ -2553,7 +2553,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Claude",
     "anchor": "#claude",
     "category": "Guides",
-    "text": "Öffne in Claude Settings → Connectors. Klicke auf Add custom connector. Trage Grünerator als Namen und https://mcp.gruenerator.eu als Server-Adresse ein. Speichere die Verbindung, melde dich beim Grünerator an und bestätige den Zugriff. Aktiviere den Grünerator im Chat unter Search and tools. Bei Team- und Enterprise-Konten muss eine organisationsweite Verbindung zunächst von einer administrierenden Person angelegt werden. Details stehen in der offiziellen Claude-Anleitung."
+    "text": "Den Grünerator gibt es im offiziellen Verzeichnis von Claude, als Connector und als Plugin. Die Server-Adresse brauchst du dafür nicht."
+  },
+  {
+    "url": "/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",
+    "pageTitle": "Wie verbinde ich den Grünerator mit ChatGPT & Co.?",
+    "heading": "Connector für claude.ai, Desktop und App",
+    "anchor": "#connector-für-claudeai-desktop-und-app",
+    "category": "Guides",
+    "text": "Öffne in Claude Settings → Connectors und klicke auf Browse connectors. Suche nach Grünerator. Klicke auf Connect, melde dich beim Grünerator an und bestätige den Zugriff. Aktiviere den Grünerator im Chat unter Search and tools."
   },
   {
     "url": "/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",
@@ -2566,10 +2574,26 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",
     "pageTitle": "Wie verbinde ich den Grünerator mit ChatGPT & Co.?",
+    "heading": "Ohne Verzeichnis",
+    "anchor": "#ohne-verzeichnis",
+    "category": "Guides",
+    "text": "Falls dein Konto keinen Zugriff auf das Verzeichnis hat, legst du die Verbindung selbst an: Öffne in Claude Settings → Connectors. Klicke auf Add custom connector. Trage Grünerator als Namen und https://mcp.gruenerator.eu als Server-Adresse ein. Speichere die Verbindung, melde dich beim Grünerator an und bestätige den Zugriff. Aktiviere den Grünerator im Chat unter Search and tools. Bei Team- und Enterprise-Konten muss eine administrierende Person den Connector zuerst für die Organisation freigeben. Details stehen in der offiziellen Claude-Anleitung."
+  },
+  {
+    "url": "/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",
+    "pageTitle": "Wie verbinde ich den Grünerator mit ChatGPT & Co.?",
     "heading": "OpenWebUI",
     "anchor": "#openwebui",
     "category": "Guides",
     "text": "Für diese Schritte brauchst du Administrationsrechte in deiner OpenWebUI-Installation. Die Installation muss externe MCP-Server über Streamable HTTP unterstützen. Öffne Admin Settings → Integrations. Klicke unter External Tool Servers auf + Add Connection. Wähle MCP (Streamable HTTP). Trage Grünerator als Namen und https://mcp.gruenerator.eu als Server-Adresse ein. Wähle OAuth 2.1, speichere und bestätige die Anmeldung beim Grünerator. Aktiviere den Server anschließend in der Werkzeugauswahl des Chats. Die Menünamen können sich je nach installierter Version unterscheiden. Maßgeblich ist die OpenWebUI-Dokumentation."
+  },
+  {
+    "url": "/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",
+    "pageTitle": "Wie verbinde ich den Grünerator mit ChatGPT & Co.?",
+    "heading": "Plugin für Claude Code und Cowork",
+    "anchor": "#plugin-für-claude-code-und-cowork",
+    "category": "Guides",
+    "text": "Das Plugin bringt den Connector mit und dazu drei Arbeitsabläufe: belegt recherchieren, Inhalte erstellen und Notebook befragen. Öffne die Plugin-Seite des Grünerators und installiere es von dort."
   },
   {
     "url": "/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",
@@ -2585,7 +2609,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was du brauchst",
     "anchor": "#was-du-brauchst",
     "category": "Guides",
-    "text": "ein Grünerator-Konto ein Konto bei einem KI-Chat, der eigene MCP-Verbindungen unterstützt bei Arbeits- oder Organisationskonten gegebenenfalls die Freigabe einer administrierenden Person Für alle Anwendungen verwendest du dieselbe Server-Adresse: Ältere Anleitungen nennen zusätzlich /mcp oder /v2. Diese Adressen werden weiterhin weitergeleitet; für eine neue Verbindung genügt die Adresse oben."
+    "text": "ein Grünerator-Konto ein Konto bei einem KI-Chat, der eigene MCP-Verbindungen unterstützt bei Arbeits- oder Organisationskonten gegebenenfalls die Freigabe einer administrierenden Person In Claude findest du den Grünerator im Verzeichnis (siehe Claude). Alle anderen Anwendungen verbinden sich über diese Server-Adresse: Ältere Anleitungen nennen zusätzlich /mcp oder /v2. Diese Adressen werden weiterhin weitergeleitet; für eine neue Verbindung genügt die Adresse oben."
   },
   {
     "url": "/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",

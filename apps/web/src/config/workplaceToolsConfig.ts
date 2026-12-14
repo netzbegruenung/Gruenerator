@@ -16,7 +16,7 @@ import {
 
 import { getIcon } from './icons';
 import { CURRENT_INSTANCE } from './instance';
-import { NEWSLETTER_SIGNUP_URL } from './newsletter';
+import { MCP_GUIDE_URL, NEWSLETTER_SIGNUP_URL } from './newsletter';
 
 import type { IconType } from './icons';
 import type { OfficeCreateKind, OfficeSuiteActionId, ToolAudience, ToolId } from './toolRegistry';
@@ -224,9 +224,9 @@ export const TOOL_MENUS: WorkplaceToolMenu[] = [
       },
       {
         id: 'mcp',
-        title: 'Apps & MCP',
+        title: 'MCP-Server',
         description: 'ChatGPT & Co verbinden',
-        path: '/apps',
+        href: MCP_GUIDE_URL,
         icon: getIcon('actions', 'link')!,
       },
       {

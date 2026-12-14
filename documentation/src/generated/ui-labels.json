@@ -375,8 +375,8 @@
     "agentSlug": "gruene-thueringen"
   },
   "menu.apps": {
-    "title": "Apps & Connect",
-    "subtitle": "Apps und KI-Chat-Integration",
+    "title": "Apps",
+    "subtitle": "Der Grünerator fürs Handy",
     "path": "/apps"
   },
   "menu.grueneratoren": {
@@ -434,9 +434,8 @@
     "path": "/marktplatz"
   },
   "workplace.mcp": {
-    "title": "Apps & MCP",
-    "subtitle": "ChatGPT & Co verbinden",
-    "path": "/apps"
+    "title": "MCP-Server",
+    "subtitle": "ChatGPT & Co verbinden"
   },
   "workplace.newsletter": {
     "title": "Newsletter",
