@@ -1,5 +1,4 @@
 import { useActionSheet } from '@expo/react-native-action-sheet';
-import { BRAND_COLORS } from '@gruenerator/shared/image-studio';
 import * as Haptics from 'expo-haptics';
 import { useRouter, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
@@ -15,7 +14,7 @@ import {
   useTabBarStore,
 } from '../../stores/tabBarStore';
 import { useToolFavoritesStore } from '../../stores/toolFavoritesStore';
-import { darkTheme, lightTheme, spacing, BODY_FONT, HEADING_FONT_BOLD } from '../../theme';
+import { colors, darkTheme, lightTheme, spacing, BODY_FONT, HEADING_FONT_BOLD } from '../../theme';
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
 import { route } from '../../types/routes';
 import { NeutralBackdrop } from '../common/NeutralBackdrop';
@@ -26,20 +25,10 @@ import { WissenHeadlines } from '../wissen/WissenHeadlines';
 import { isLinkTool, PLACE_TILES, type WorkplaceTool } from './toolsConfig';
 
 /**
- * The tile glyphs wear the party's CD colours, full strength and bare — one clear
- * spot of colour per tile. Sonne is left out: yellow vanishes on white. The
- * pastel `toolTheme` hues stay for the drawer and the Workplace.
+ * White tiles, every glyph in eucalyptus, the app's secondary green and the
+ * Tools tab's own pill — one colour for the whole grid.
  */
-const GLYPH_COLOR: Record<string, string> = {
-  projekte: BRAND_COLORS.KLEE,
-  studio: BRAND_COLORS.TANNE,
-  parteitage: BRAND_COLORS.KLEE,
-  marktplatz: BRAND_COLORS.HIMMEL,
-  uebersetzer: BRAND_COLORS.GRASHALM,
-  sites: BRAND_COLORS.TANNE,
-  doku: BRAND_COLORS.HIMMEL,
-  newsletter: BRAND_COLORS.KLEE,
-};
+const GLYPH = { light: colors.secondary[600], dark: colors.secondary[300] };
 
 /**
  * The Tools tab: the headline slider from the old Wissen page on top (it opens
@@ -53,6 +42,7 @@ const GLYPH_COLOR: Record<string, string> = {
 export function ToolsScreen() {
   const isDark = useColorScheme() === 'dark';
   const theme = isDark ? darkTheme : lightTheme;
+  const glyph = isDark ? GLYPH.dark : GLYPH.light;
   const router = useRouter();
   const { showActionSheetWithOptions } = useActionSheet();
   const monitorLocale = useMonitorLocale();
@@ -122,7 +112,6 @@ export function ToolsScreen() {
         </Text>
         <View style={styles.grid}>
           {tools.map((tool) => {
-            const glyph = GLYPH_COLOR[tool.id] ?? BRAND_COLORS.TANNE;
             const link = isLinkTool(tool);
             const pinned = inBar(tool.id);
             return (
