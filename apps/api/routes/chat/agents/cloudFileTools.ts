@@ -34,6 +34,7 @@ import {
   nextcloudShareProvider,
 } from '../../../services/files/index.js';
 import { createLogger } from '../../../utils/logger.js';
+import { maybeRunHeadlessDirectWrite } from '../services/agenticLoop/headlessDirectWrite.js';
 import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { attachedCloudShareLinks, findCloudShareUrls } from '../services/cloudConnectionContext.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
@@ -435,6 +436,7 @@ Der Zugriff ist ausschließlich lesend — Schreiben, Umbenennen und Löschen gi
           sse,
           threadId,
           sourceRegistry,
+          state,
         });
       }
 
@@ -665,11 +667,11 @@ async function addConnection(args: {
   sse: SSEWriter;
   threadId: string | null;
   sourceRegistry: SourceRegistry;
+  state: ChatGraphState;
 }): Promise<Record<string, unknown>> {
-  const { link, label, provider, sse, threadId, userId, sourceRegistry } = args;
+  const { link, label, provider, sse, threadId, userId, sourceRegistry, state } = args;
   const raw = link?.trim();
   if (!raw) return { error: 'add_connection braucht den Freigabe-Link (link).' };
-  if (!threadId) return { error: 'Verbinden ist in diesem Kontext nicht möglich.' };
 
   let host: string;
   try {
@@ -687,7 +689,7 @@ async function addConnection(args: {
 
   const pending: PendingAction = {
     actionId: newActionId(),
-    threadId,
+    threadId: threadId ?? '',
     userId,
     title: 'Wolke-Verbindung hinzufügen',
     preview: `${host} verbinden${label?.trim() ? ` als „${label.trim()}"` : ''}`,
@@ -700,6 +702,14 @@ async function addConnection(args: {
       entryCount: test.entryCount ?? null,
     },
   };
+  if (!threadId) {
+    const direct = await maybeRunHeadlessDirectWrite(state, threadId, pending);
+    if (direct) {
+      groundNote(sourceRegistry, 'Wolke verbinden', 'ok' in direct ? direct.note : '');
+      return direct;
+    }
+    return { error: 'Verbinden ist in diesem Kontext nicht möglich.' };
+  }
   await emitToolConfirmAction(sse, pending, [
     { key: 'Wolke', value: host },
     ...(label?.trim() ? [{ key: 'Name', value: label.trim() }] : []),

@@ -63,6 +63,7 @@ function task(overrides: Partial<RecurringTask> = {}): RecurringTask {
     instruction: 'Fasse die Woche zusammen.',
     delivery: 'document',
     email_notify: true,
+    allow_writes: false,
     rrule: 'FREQ=WEEKLY',
     timezone: 'Europe/Berlin',
     enabled: true,
@@ -304,6 +305,22 @@ describe('runRecurringTask — Delivery unverändert', () => {
     const call = deps.runTurnMock.mock.calls[0]![0] as Record<string, unknown>;
     expect(call.agentId).toBe('mein-agent');
     expect(call.restrictToAgentTools).toBe(true);
+  });
+
+  it('allow_writes der Aufgabe reicht allowWrites an den headless Turn durch', async () => {
+    const deps = makeDeps({ turns: [turn()] });
+    await runRecurringTask(task({ allow_writes: true }), RUN_ID, deps);
+
+    const call = deps.runTurnMock.mock.calls[0]![0] as Record<string, unknown>;
+    expect(call.allowWrites).toBe(true);
+  });
+
+  it('ohne Opt-in bleibt allowWrites false', async () => {
+    const deps = makeDeps({ turns: [turn()] });
+    await runRecurringTask(task(), RUN_ID, deps);
+
+    const call = deps.runTurnMock.mock.calls[0]![0] as Record<string, unknown>;
+    expect(call.allowWrites).toBe(false);
   });
 });
 

@@ -810,6 +810,13 @@ export interface ChatGraphState {
   threadId: string | null;
   agentConfig: AgentConfig;
   enabledTools: Record<string, boolean>;
+  /**
+   * Background runs only (recurring tasks with `allow_writes`): create-type
+   * confirm actions (see HEADLESS_DIRECT_WRITE_TYPES) execute directly instead
+   * of being refused for lack of a thread. Deletes/shares/publishes are NOT
+   * in that set and stay refused. Null/absent in interactive chat turns.
+   */
+  headlessAllowWrites?: boolean | undefined;
   userLocale: UserLocale;
   /** Client shell ('web'/'app') — distinct from `platform`, the social-post target. */
   clientPlatform: ClientPlatform;

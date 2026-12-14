@@ -29,6 +29,7 @@ const updateCard = vi.fn<(...a: unknown[]) => unknown>();
 const findGroups = vi.fn<(...a: unknown[]) => unknown>();
 const hasWriteAccess = vi.fn<(...a: unknown[]) => unknown>();
 const emitToolConfirmAction = vi.fn<(...a: unknown[]) => unknown>();
+const executeAction = vi.fn<(...a: unknown[]) => unknown>();
 const dbQuery = vi.fn<(...a: unknown[]) => unknown>();
 const getUserProjects = vi.fn<(...a: unknown[]) => unknown>();
 const trashProject = vi.fn<(...a: unknown[]) => unknown>();
@@ -93,6 +94,7 @@ vi.mock('../../workplace/recentActivityController.js', () => ({
 }));
 vi.mock('../confirmController.js', () => ({
   hasWriteAccess: (...a: unknown[]) => hasWriteAccess(...a),
+  executeAction: (...a: unknown[]) => executeAction(...a),
 }));
 vi.mock('../services/confirmActionService.js', () => ({
   emitToolConfirmAction: (...a: unknown[]) => emitToolConfirmAction(...a),
@@ -716,6 +718,59 @@ describe('boards_tasks', () => {
     expect(listUserBoards).toHaveBeenLastCalledWith('u1', 15, null);
     await exec(makeBoardsTasksTool(ctx('u1')), { action: 'list_boards', limit: 15 });
     expect(listUserBoards).toHaveBeenLastCalledWith('u1', 15, null);
+  });
+
+  it('add_card headless ohne Opt-in: saubere Verweigerung, keine Karte, kein Confirm', async () => {
+    loadBoardState.mockResolvedValue(board);
+    const c = ctx('u1');
+    c.threadId = null;
+    const out = (await exec(makeBoardsTasksTool(c), {
+      action: 'add_card',
+      boardId: BOARD_ID,
+      title: 'Flyer verteilen',
+    })) as { error?: string };
+    expect(out.error).toBe('Hinzufügen ist in diesem Kontext nicht möglich.');
+    expect(emitToolConfirmAction).not.toHaveBeenCalled();
+    expect(executeAction).not.toHaveBeenCalled();
+  });
+
+  it('add_card headless mit allowWrites: schreibt direkt über executeAction, keine Confirm-Karte', async () => {
+    loadBoardState.mockResolvedValue(board);
+    executeAction.mockResolvedValue({
+      message: 'Board wurde aktualisiert (1 Änderung).',
+      url: '/boards/b1',
+    });
+    const c = ctx('u1');
+    c.threadId = null;
+    c.state.headlessAllowWrites = true;
+    const out = (await exec(makeBoardsTasksTool(c), {
+      action: 'add_card',
+      boardId: BOARD_ID,
+      title: 'Flyer verteilen',
+    })) as { ok?: boolean; note?: string };
+    expect(out.ok).toBe(true);
+    expect(out.note).toBe('Board wurde aktualisiert (1 Änderung).');
+    expect(executeAction).toHaveBeenCalledOnce();
+    const action = executeAction.mock.calls[0]![0] as { type: string };
+    expect(action.type).toBe('modify_board');
+    expect(emitToolConfirmAction).not.toHaveBeenCalled();
+  });
+
+  it('add_card headless mit allowWrites: Refusal aus dem Executor wird als error durchgereicht', async () => {
+    loadBoardState.mockResolvedValue(board);
+    const refusal = new Error('Du kannst in diesem Projekt nichts anlegen.');
+    refusal.name = 'ConfirmActionRefusal';
+    executeAction.mockRejectedValue(refusal);
+    const c = ctx('u1');
+    c.threadId = null;
+    c.state.headlessAllowWrites = true;
+    const out = (await exec(makeBoardsTasksTool(c), {
+      action: 'add_card',
+      boardId: BOARD_ID,
+      title: 'Flyer verteilen',
+    })) as { error?: string };
+    expect(out.error).toBe('Du kannst in diesem Projekt nichts anlegen.');
+    expect(emitToolConfirmAction).not.toHaveBeenCalled();
   });
 
   it('add_card emits a modify_board confirm (does not write directly)', async () => {
