@@ -100,13 +100,15 @@ function parseSaetze(text: Record<string, string>): ReisekostenSaetze | string {
 const formatDatum = (iso: string) =>
   new Date(iso).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' });
 
+/** Short status next to a button; read once through the announcer, not a live region of its own. */
+function StatusText({ text }: { text: string }) {
+  useAnnouncement(text);
+  return <span className="text-xs text-grey-500">{text}</span>;
+}
+
 function Fehler({ children }: { children: string }) {
   useAnnouncement(children, 'assertive');
-  return (
-    <p role="alert" className="m-0 text-sm text-red-700 dark:text-red-300">
-      {children}
-    </p>
-  );
+  return <p className="m-0 text-sm text-red-700 dark:text-red-300">{children}</p>;
 }
 
 function SaetzeForm({
@@ -198,9 +200,7 @@ function SaetzeForm({
         <Button type="submit" size="sm" disabled={aktion.isPending}>
           {aktion.isPending ? 'Speichert …' : 'Sätze speichern'}
         </Button>
-        <span role="status" className="text-xs text-grey-500">
-          {gespeichert && 'Gespeichert.'}
-        </span>
+        <StatusText text={gespeichert ? 'Gespeichert.' : ''} />
       </div>
       {fehler && <Fehler>{fehler}</Fehler>}
     </form>
@@ -272,9 +272,7 @@ function FelderZuordnung({
           <Button type="button" size="sm" onClick={speichern} disabled={aktion.isPending}>
             {aktion.isPending ? 'Speichert …' : 'Zuordnung speichern'}
           </Button>
-          <span role="status" className="text-xs text-grey-500">
-            {gespeichert && 'Gespeichert.'}
-          </span>
+          <StatusText text={gespeichert ? 'Gespeichert.' : ''} />
         </div>
         {fehler && <Fehler>{fehler}</Fehler>}
       </div>
@@ -322,6 +320,7 @@ export default function ReisekostenVorgabeEditor({
   };
 
   const hochladenLaeuft = aktion.isPending && aktion.variables?.art === 'hochladen';
+  useAnnouncement(hochladenLaeuft ? 'Formular wird ausgewertet …' : '');
 
   return (
     <section aria-label={titel} className="flex flex-col gap-sm py-3.5">
@@ -378,9 +377,7 @@ export default function ReisekostenVorgabeEditor({
         )}
       </div>
       {hochladenLaeuft && (
-        <p role="status" className="m-0 text-sm text-grey-600 dark:text-grey-300">
-          Formular wird ausgewertet …
-        </p>
+        <p className="m-0 text-sm text-grey-600 dark:text-grey-300">Formular wird ausgewertet …</p>
       )}
       {fehler && <Fehler>{fehler}</Fehler>}
 

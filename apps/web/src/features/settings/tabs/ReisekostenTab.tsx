@@ -6,7 +6,7 @@
  * leaves them blank for handwriting, the web form fills them in.
  */
 import { type ReisekostenProfil } from '@gruenerator/contracts';
-import { Button, Input, Label } from '@gruenerator/ui';
+import { Button, Input, Label, useAnnouncement } from '@gruenerator/ui';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { PiLockSimple } from 'react-icons/pi';
@@ -159,10 +159,15 @@ function AngabenForm({ gespeichert }: { gespeichert: ReisekostenProfil }) {
         <Button type="submit" size="sm" disabled={!geaendert || status === 'speichert'}>
           {status === 'speichert' ? 'Speichert …' : 'Speichern'}
         </Button>
-        <span role="status" className="text-xs text-grey-500">
-          {status === 'gespeichert' && 'Gespeichert.'}
-          {status === 'fehler' && 'Nicht gespeichert – bitte noch einmal versuchen.'}
-        </span>
+        <StatusText
+          text={
+            status === 'gespeichert'
+              ? 'Gespeichert.'
+              : status === 'fehler'
+                ? 'Nicht gespeichert – bitte noch einmal versuchen.'
+                : ''
+          }
+        />
       </div>
     </form>
   );
@@ -234,4 +239,10 @@ export default function ReisekostenTab() {
       </SettingsSection>
     </div>
   );
+}
+
+/** Short status next to a button; read once through the announcer, not a live region of its own. */
+function StatusText({ text }: { text: string }) {
+  useAnnouncement(text);
+  return <span className="text-xs text-grey-500">{text}</span>;
 }

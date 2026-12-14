@@ -38,11 +38,7 @@ function SaetzeLesen({ vorgabe }: { vorgabe: ReisekostenVorgabe }) {
 
 function Fehler({ children }: { children: string }) {
   useAnnouncement(children, 'assertive');
-  return (
-    <p role="alert" className="m-0 py-2 text-sm text-red-700 dark:text-red-300">
-      {children}
-    </p>
-  );
+  return <p className="m-0 py-2 text-sm text-red-700 dark:text-red-300">{children}</p>;
 }
 
 export default function ReisekostenGliederungSection({ profil }: { profil: ReisekostenProfil }) {
