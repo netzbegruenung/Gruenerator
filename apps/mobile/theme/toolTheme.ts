@@ -129,14 +129,9 @@ export interface FabTone {
 }
 
 /** Tabs with a coloured backdrop; a plain-background tab keeps the default FAB. */
-export type FabSurface = 'arbeiten' | 'studio' | 'wissen';
+export type FabSurface = 'studio' | 'wissen';
 
 const SURFACE_FAB: Record<FabSurface, { light: FabTone; dark: FabTone }> = {
-  // Arbeiten is the near-white green tint (#F7FBF8) — the app green is its hue.
-  arbeiten: {
-    light: { background: '#E3EFE8', icon: '#316049' },
-    dark: { background: '#1B2C23', icon: '#8AC9B0' },
-  },
   // Studio: the violet canvas gradient.
   studio: {
     light: { background: '#E9E7F2', icon: '#3E3663' },

@@ -49,9 +49,9 @@ import { DetailSection, Hint, shareLink } from '../agentura/detail/DetailParts';
 import { MenuActionSheet } from '../chat/MenuActionSheet';
 import { Button } from '../common/Button';
 import { confirmHidePerson } from '../common/confirmHidePerson';
-import { SHEET_HANDOFF_MS } from '../common/CreateMenuSheet';
 import { useSurfaceStyles } from '../common/ListRow';
 import { ReportSheet, type ReportTarget } from '../common/ReportSheet';
+import { SHEET_HANDOFF_MS } from '../common/sheetHandoff';
 import { SkeletonRows } from '../common/Skeleton';
 
 const FIXED_EMOJIS: readonly string[] = REACTION_EMOJIS;

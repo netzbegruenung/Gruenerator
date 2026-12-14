@@ -1,6 +1,4 @@
-import { type CanvasListItem, type ShareListItem } from '@gruenerator/contracts';
-import { type Project } from '@gruenerator/shared';
-import { isKiImage } from '@gruenerator/shared/media-library/contentOrigin';
+import { type ShareListItem } from '@gruenerator/contracts';
 import { isProfilbildShare } from '@gruenerator/shared/profilbild';
 
 import { type RecentItem } from './useRecentActivity';
@@ -38,7 +36,7 @@ function shareToItem(share: ShareListItem): RecentItem {
  * ISO strings from Postgres: lexicographic order is chronological order.
  *
  * Defensive against a non-string `date`: a single malformed row used to throw
- * "undefined is not a function" out of `Array.sort` and take the whole Studio tab
+ * "undefined is not a function" out of `Array.sort` and take the whole screen
  * down with it (a `Date` has no `localeCompare`). Sorting is not worth a blank
  * screen — an unusable timestamp sorts last instead.
  */
@@ -48,55 +46,10 @@ function byDateDesc(a: RecentItem, b: RecentItem): number {
   return right.localeCompare(left);
 }
 
-/**
- * Published image shares that are not KI output, merged with the canvases still
- * open for editing — web groups the two the same way.
- *
- * No dedup: an exported share and the canvas it came from are two artifacts with
- * no linking key between them.
- */
-export function toSharepicItems(shares: ShareListItem[], canvases: CanvasListItem[]): RecentItem[] {
-  const shareItems = shares.filter((share) => !isKiImage(share)).map(shareToItem);
-  const canvasItems = canvases.map((canvas): RecentItem => ({
-    id: canvas.id,
-    title: canvas.title || 'Neuer Canvas',
-    date: canvas.updated_at,
-    type: 'canvas',
-    href: `/studio/canvas/${canvas.id}`,
-    // Omitted rather than null: `exactOptionalPropertyTypes` is on, and
-    // RecentItemsSection falls back to a tinted icon plate when it is absent.
-    ...(canvas.thumbnail_url ? { thumbnailUrl: canvas.thumbnail_url } : {}),
-  }));
-  return [...shareItems, ...canvasItems].sort(byDateDesc);
-}
-
-export function toKiImageItems(shares: ShareListItem[]): RecentItem[] {
-  return shares
-    .filter((share) => isKiImage(share))
-    .map(shareToItem)
-    .sort(byDateDesc);
-}
-
 /** Saved Profilbilder, newest first — they reopen in the native editor. */
 export function toProfilbildItems(shares: ShareListItem[]): RecentItem[] {
   return shares
     .filter((share) => isProfilbildShare(share))
     .map(shareToItem)
-    .sort(byDateDesc);
-}
-
-export function toReelItems(projects: Project[]): RecentItem[] {
-  return projects
-    .map((project): RecentItem => ({
-      id: project.id,
-      title: project.title || 'Ohne Titel',
-      // The ordering key the backend feed uses for reels, too.
-      date: project.last_edited_at || project.created_at,
-      type: 'video',
-      href: `/studio/video?project=${project.id}`,
-      // The signed tile, not `/api/subtitler/projects/:id/thumbnail`: that route
-      // is auth-gated and a header-less <Image> got a 401 → blank plate.
-      ...(project.thumbnail_url ? { thumbnailUrl: project.thumbnail_url } : {}),
-    }))
     .sort(byDateDesc);
 }
