@@ -1,15 +1,11 @@
-import {
-  type CanvasFormatId,
-  type MediathekFilter,
-  type MediathekItem,
-} from '@gruenerator/contracts';
+import { type CanvasFormatId, type MediathekFilter } from '@gruenerator/contracts';
 import { DESIGN_FORMAT_OPTIONS, STUDIO_LIBRARY_FILTERS } from '@gruenerator/shared/studio';
 import { useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { mediathekEntryKey, toLibraryCard, videoProjectSlug } from '../../hooks/mediathekItems';
-import { useMediathek } from '../../hooks/useMediathek';
+import { type AppMediathekItem, useMediathek } from '../../hooks/useMediathek';
 import { type RecentItem } from '../../hooks/useRecentActivity';
 import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, typography } from '../../theme';
@@ -28,7 +24,7 @@ const FORMAT_CHIPS: ChipOption[] = [
   ...DESIGN_FORMAT_OPTIONS.map((option) => ({ id: option.format, label: option.label })),
 ];
 
-type Canvas = Extract<MediathekItem, { kind: 'canvas' }>;
+type Canvas = Extract<AppMediathekItem, { kind: 'canvas' }>;
 
 /**
  * „Deine Inhalte": everything in the person's Mediathek — designs, Sharepics,
@@ -42,7 +38,7 @@ export function LibrarySection({ search }: { search: string }) {
   const [typ, setTyp] = useState<MediathekFilter>('all');
   const [format, setFormat] = useState<CanvasFormatId | null>(null);
   const library = useMediathek({ typ, search, format: typ === 'design' ? format : null });
-  const [active, setActive] = useState<MediathekItem | null>(null);
+  const [active, setActive] = useState<AppMediathekItem | null>(null);
   const [renaming, setRenaming] = useState<Canvas | null>(null);
   // The action that waits for the menu to leave: a second sheet cannot rise
   // while the first is still sliding out (see `BottomSheet.onDismissed`).
@@ -58,7 +54,7 @@ export function LibrarySection({ search }: { search: string }) {
   const shown = expanded ? cards : cards.slice(0, columns * COLLAPSED_ROWS);
   const canExpand = !expanded && (cards.length > shown.length || library.hasMore);
 
-  const open = (item: MediathekItem) => {
+  const open = (item: AppMediathekItem) => {
     switch (item.kind) {
       case 'media':
         router.push({
@@ -101,7 +97,7 @@ export function LibrarySection({ search }: { search: string }) {
     setActive(null);
   };
 
-  const confirmDelete = (item: MediathekItem) => {
+  const confirmDelete = (item: AppMediathekItem) => {
     const title = item.kind === 'media' ? (item.title ?? 'Ohne Titel') : item.title;
     Alert.alert(
       'Löschen?',

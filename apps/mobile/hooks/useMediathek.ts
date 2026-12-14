@@ -8,6 +8,14 @@ import { mediaApi } from '@gruenerator/shared/media-library';
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
+/**
+ * The entries the app draws. Documents and boards (`kind: 'office'`) come only
+ * with `office=1`, which the app does not send yet; the filter keeps the type
+ * honest until it does.
+ */
+export type AppMediathekItem = Exclude<MediathekItem, { kind: 'office' }>;
+const isAppItem = (item: MediathekItem): item is AppMediathekItem => item.kind !== 'office';
+
 /** Web's key: a restore from the Papierkorb invalidates `['content']` for every kind. */
 export const MEDIATHEK_QUERY_KEY = ['content', 'mediathek'] as const;
 
@@ -47,8 +55,8 @@ export function useMediathek(filters: {
     placeholderData: keepPreviousData,
   });
 
-  const items = useMemo<MediathekItem[]>(
-    () => (query.data?.pages ?? []).flatMap((page) => page.items),
+  const items = useMemo<AppMediathekItem[]>(
+    () => (query.data?.pages ?? []).flatMap((page) => page.items.filter(isAppItem)),
     [query.data]
   );
 
@@ -61,7 +69,7 @@ export function useMediathek(filters: {
 
   /** Moves the item to the Papierkorb; true when that worked. */
   const remove = useCallback(
-    async (item: MediathekItem): Promise<boolean> => {
+    async (item: AppMediathekItem): Promise<boolean> => {
       try {
         if (item.kind === 'media') {
           if (!(await mediaApi.deleteMedia(item.id)).success) return false;

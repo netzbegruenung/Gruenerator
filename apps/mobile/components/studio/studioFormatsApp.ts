@@ -13,10 +13,10 @@ export function appStudioFormats(options: {
   videoEditorSupported: boolean;
 }): StudioFormat[] {
   return STUDIO_FORMATS.filter((format) => {
+    // The office tiles (document, sheet, board, whiteboard, PDF, import, gallery)
+    // act on web's Workplace page; the app has none of their editors yet.
+    if (format.target.kind === 'action') return false;
     switch (format.id) {
-      // Not on the phone yet: no priority for the app.
-      case 'whiteboard':
-        return false;
       // Admin-only on web too (`adminToolsGate`), the same gate as Parteitage in the app.
       case 'ki-schnitt':
         return options.isAdmin;
@@ -81,7 +81,7 @@ export function useOpenStudioFormat(): (format: StudioFormat) => void {
           router.push('/(focused)/sticker-neu');
           return;
         default:
-          // The whiteboard is filtered out above.
+          // Action tiles are filtered out above.
           return;
       }
     },

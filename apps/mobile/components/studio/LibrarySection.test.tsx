@@ -1,8 +1,4 @@
-/* eslint-disable import-x/order -- `@jest/globals` must stay the first import so
-   babel-plugin-jest-hoist keeps it above the hoisted `jest.mock` factories
-   (see components/chat/ConfirmActionCard.test.tsx). */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { type MediathekItem } from '@gruenerator/contracts';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 // `mock`-prefixed, so babel-plugin-jest-hoist lets the factory below use it.
@@ -10,7 +6,7 @@ import * as mockReact from 'react';
 import { type ReactNode } from 'react';
 import { Alert } from 'react-native';
 
-import { useMediathek } from '../../hooks/useMediathek';
+import { type AppMediathekItem, useMediathek } from '../../hooks/useMediathek';
 
 import { LibrarySection } from './LibrarySection';
 
@@ -53,7 +49,7 @@ const design = {
   date: '2026-12-01T10:00:00Z',
   href: '/studio/canvas/c1',
   format: 'story-portrait',
-} as unknown as MediathekItem;
+} as unknown as AppMediathekItem;
 const upload = {
   kind: 'media',
   id: 'm1',
@@ -61,9 +57,9 @@ const upload = {
   createdAt: '2026-12-01T10:00:00Z',
   shareToken: 'tok',
   mediaType: 'image',
-} as unknown as MediathekItem;
+} as unknown as AppMediathekItem;
 
-function library(items: MediathekItem[], overrides: Partial<Library> = {}): Library {
+function library(items: AppMediathekItem[], overrides: Partial<Library> = {}): Library {
   return {
     items,
     hasMore: false,
@@ -154,7 +150,7 @@ describe('LibrarySection', () => {
   it('opens on two rows and shows the rest on „Mehr anzeigen"', async () => {
     const designs = Array.from(
       { length: 12 },
-      (_, i) => ({ ...design, id: `c${i}`, title: `Design ${i}` }) as MediathekItem
+      (_, i) => ({ ...design, id: `c${i}`, title: `Design ${i}` }) as AppMediathekItem
     );
     mockUseMediathek.mockReturnValue(library(designs));
     await render(<LibrarySection search="" />);

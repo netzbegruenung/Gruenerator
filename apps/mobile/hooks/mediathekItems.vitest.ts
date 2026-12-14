@@ -1,10 +1,10 @@
-import { type MediathekItem } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { mediathekEntryKey, toLibraryCard, videoProjectSlug } from './mediathekItems';
+import { type AppMediathekItem } from './useMediathek';
 
 // Boundary cast: fixtures carry only the fields the mapping reads.
-const item = (fields: Record<string, unknown>) => fields as unknown as MediathekItem;
+const item = (fields: Record<string, unknown>) => fields as unknown as AppMediathekItem;
 
 describe('toLibraryCard', () => {
   it('keys a card by kind and id, so equal uuids of two kinds stay apart', () => {

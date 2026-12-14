@@ -20,3 +20,14 @@ export const DESIGN_FORMAT_OPTIONS: readonly { format: StudioCanvasFormat; label
       ? [{ format: format.target.format, label: `${format.title} · ${format.detail}` }]
       : []
   );
+
+/**
+ * The office kinds of „Deine Inhalte". Only a client that lists office documents
+ * (`office=1`, the Workplace on web) offers them.
+ */
+export const OFFICE_LIBRARY_FILTERS = [
+  { id: 'doc', label: 'Dokumente' },
+  { id: 'sheet', label: 'Tabellen' },
+  { id: 'pres', label: 'Präsentationen' },
+  { id: 'board', label: 'Boards' },
+] as const satisfies readonly { id: MediathekFilter; label: string }[];
