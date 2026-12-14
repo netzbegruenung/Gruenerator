@@ -758,6 +758,8 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
           set_visibility: (args) => setNotebookVisibilityMcp(userId, args),
           share_to_group: (args) => shareNotebookMcp(userId, args),
         },
+        // create mit wolkeFolder und add_wolke_folder lesen aus der Nextcloud der Person.
+        openWorld: true,
       });
       registerAiTool(server, 'notebooks_delete', notebooksTool, {
         title: 'Notebook löschen',
@@ -780,6 +782,8 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
         title: 'Quellen eines Notebooks verwalten',
         description: `Die Quellen EINES eigenen Notebooks verwalten, direkt ohne Rückfrage: entfernen (remove — bleiben in der Bibliothek), verschieben oder kopieren (move/copy mit targetNotebookId), eigene Uploads umbenennen (rename) oder verschlagworten (tag mit add/remove), eine Notiz anlegen (add_note mit title + text) und EINE Webseite importieren (add_url — eine Seite, keine Website; erzeugt Einbettungen). notebookId und sourceId stammen aus notebook_quellen.`,
         actions: [...WRITE_ACTIONS],
+        // add_url ruft eine fremde Webseite ab.
+        openWorld: true,
       });
     }
   }
@@ -1032,6 +1036,8 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
         // add_text legt nur an; mit groups:write kommen update und set_visibility
         // dazu, die Bestehendes ändern.
         destructive: groupsWrite,
+        // set_visibility listet ein Projekt öffentlich, Beiträge sehen andere Personen.
+        openWorld: groupsWrite,
       });
     }
   }

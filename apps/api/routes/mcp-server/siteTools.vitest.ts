@@ -55,6 +55,13 @@ describe('sites MCP tools', () => {
     ]);
   });
 
+  it('marks only publishing as open-world: the site is public afterwards', () => {
+    const openWorld = [...setup(true)]
+      .filter(([, t]) => t.config.annotations?.openWorldHint === true)
+      .map(([name]) => name);
+    expect(openWorld).toEqual(['site_veroeffentlichen']);
+  });
+
   it('rebuilds only with confirm=true', async () => {
     const tool = setup(true).get('site_neu_aufbauen')!;
     const asked = await tool.h({ site: 'anna', beschreibung: 'Anna, Musterstadt, Klima' });
