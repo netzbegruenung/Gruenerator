@@ -172,6 +172,10 @@ const kindsQuerySchema = z
     return MARKETPLACE_KINDS.filter((k) => wanted.has(k));
   });
 
+/** Vorlagen only: one `template_type` — the ones that open in Canva. */
+export const marketplaceTemplateTypeSchema = z.enum(['canva']);
+export type MarketplaceTemplateType = z.infer<typeof marketplaceTemplateTypeSchema>;
+
 export const marketplaceListQuerySchema = z.object({
   kinds: kindsQuerySchema,
   origin: marketplaceOriginSchema.nullable().default(null),
@@ -196,6 +200,8 @@ export const marketplaceListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(60).default(24),
   /** Items per section when several kinds are asked for. */
   sectionLimit: z.coerce.number().int().min(1).max(60).default(12),
+  /** Narrows the Vorlagen to one `template_type`; the other kinds ignore it. */
+  templateType: marketplaceTemplateTypeSchema.nullable().default(null),
 });
 export type MarketplaceListQueryInput = z.input<typeof marketplaceListQuerySchema>;
 export type MarketplaceListQuery = z.output<typeof marketplaceListQuerySchema>;
