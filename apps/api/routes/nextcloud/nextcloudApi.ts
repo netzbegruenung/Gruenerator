@@ -41,6 +41,8 @@ const testConnectionSchema = z.union([
 const updateShareLinkSchema = z.object({
   label: z.string().nullish(),
   is_active: z.boolean().nullish(),
+  /** Darf ein MCP-Client (Claude, ChatGPT …) diese Freigabe lesen? */
+  mcp_enabled: z.boolean().nullish(),
   /** Ein String setzt das Passwort, `null` entfernt es, fehlend lässt es stehen. */
   password: z.string().max(512).nullable().optional(),
 });
@@ -449,7 +451,7 @@ router.put(
       }
 
       const shareLinkId = req.params.id;
-      const { label, is_active, password } = req.body;
+      const { label, is_active, mcp_enabled, password } = req.body;
 
       log.debug('[NextcloudApi] Updating share link', { userId, shareLinkId });
 
@@ -464,6 +466,9 @@ router.put(
       }
       if (typeof is_active === 'boolean') {
         updates.is_active = is_active;
+      }
+      if (typeof mcp_enabled === 'boolean') {
+        updates.mcp_enabled = mcp_enabled;
       }
       if (password !== undefined) {
         updates.password = password || null;
