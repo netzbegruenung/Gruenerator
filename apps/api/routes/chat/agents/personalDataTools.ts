@@ -400,7 +400,7 @@ DATUM: "geaendert" ist das Datum der letzten Änderung. Tragen mehrere Treffer d
             ...makeRow(
               h.title,
               officeUrl(h.document_subtype, h.id),
-              officeKindLabel(h.document_subtype),
+              officeKindLabel(h.document_subtype, h.content),
               officeSnippet(h.document_subtype, h.content)
             ),
             id: h.id,
@@ -815,7 +815,7 @@ export function makeReadArtifactTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;
   const unchosenForeign = unchosenForeignOf(ctx);
   return tool({
-    description: `Öffnet ein eigenes Artefakt und liest seinen INHALT — Folientexte, Tabellenzellen, Dokumenttext, Board-Karten, den Text eines erzeugten PDFs oder einer hochgeladenen Datei (auch einer, die in ein Projekt der Person geteilt ist: kind="file").
+    description: `Öffnet ein eigenes Artefakt und liest seinen INHALT — Folientexte, Tabellenzellen, Dokumenttext, Board-Karten, die Texte eines Whiteboards (Notizen, Textelemente, Bereiche, Verbinder — keine Formen oder Zeichnungen; kind="board"), den Text eines erzeugten PDFs oder einer hochgeladenen Datei (auch einer, die in ein Projekt der Person geteilt ist: kind="file").
 
 NUTZE FÜR: "was steht in der Präsentation?", "vergleiche das PDF mit den Folien", "prüfe, ob Folie 5 stimmt", "fasse mein Dokument zusammen". Ohne diesen Aufruf kennst du den Inhalt NICHT — rate ihn niemals.
 
@@ -1128,7 +1128,7 @@ export function makeBoardsTasksTool(ctx: PersonalToolCtx): Tool {
   return tool({
     description: `Zugriff auf die EIGENEN Boards (Kanban) und deren Karten/Aufgaben.
 
-NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards), offene Aufgaben boardübergreifend (my_tasks: standardmäßig die der Person zugewiesenen und nicht erledigten; mine=false zeigt alle mit Datum oder Zuständigen, includeDone=true auch erledigte), Karten hinzufügen (add_card, wird bestätigt; mehrere auf einmal über cards in EINEM Aufruf), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign). boardId/cardId stammen aus einer vorherigen Liste. Im Projekt-Chat zeigen list_boards und my_tasks nur die Boards dieses Projekts; scope="all" sucht in allen.
+NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards; bei einem Whiteboard kommen dessen Texte statt Karten), offene Aufgaben boardübergreifend (my_tasks: standardmäßig die der Person zugewiesenen und nicht erledigten; mine=false zeigt alle mit Datum oder Zuständigen, includeDone=true auch erledigte), Karten hinzufügen (add_card, wird bestätigt; mehrere auf einmal über cards in EINEM Aufruf), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign). boardId/cardId stammen aus einer vorherigen Liste. Im Projekt-Chat zeigen list_boards und my_tasks nur die Boards dieses Projekts; scope="all" sucht in allen.
 
 FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (YYYY-MM-DD), die Spalte in status — nie als „Zuständig: …" oder „bis …" in die Beschreibung. Zuständig sein kann nur, wer das Board sieht.`,
     inputSchema: z.object({
@@ -1206,7 +1206,12 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
       if (action === 'list_boards') {
         const boards = await listUserBoards(userId, args.limit, scopeGroupId);
         const results = boards.map((b) => ({
-          ...makeRow(b.title, `/boards/${b.id}`, 'Board', officeSnippet('boards', b.content)),
+          ...makeRow(
+            b.title,
+            `/boards/${b.id}`,
+            officeKindLabel('boards', b.content),
+            officeSnippet('boards', b.content)
+          ),
           id: b.id,
           kind: 'board' as const,
           ...changedAt(b.updated_at),
@@ -1219,6 +1224,24 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         if (!boardId) return { error: 'get_cards braucht boardId.' };
         const board = await loadBoardState(boardId, userId);
         if (!board) return { error: 'Board nicht gefunden oder kein Zugriff.' };
+        if (board.boardType === 'whiteboard') {
+          // Ein Whiteboard hat keine Karten, sondern Notizen, Texte und Bereiche.
+          // Ohne diesen Zweig kam „0 Karten" zurück, als wäre es leer.
+          const texts = board.whiteboardTexts ?? [];
+          ground(sourceRegistry, [
+            {
+              title: board.title,
+              content: `Whiteboard „${board.title}": ${texts.join(' · ') || '(keine Texte)'}`,
+              url: `/boards/${board.id}`,
+            },
+          ]);
+          return {
+            board: { id: board.id, title: board.title, boardType: 'whiteboard' as const },
+            texts,
+            hinweis:
+              'Das ist ein Whiteboard: es hat keine Karten. Gezeigt sind die Texte der Notizen, Textelemente, Bereiche und Verbinder; Formen, Stiftstriche und Positionen sind nicht lesbar.',
+          };
+        }
         const cards = collectCards(board);
         ground(
           sourceRegistry,

@@ -60,6 +60,8 @@ span[data-inline-edit] { display: inline-block; min-width: 1ch; white-space: pre
 span[data-inline-edit]:empty::before { content: attr(data-placeholder); opacity: 0.55; }
 [data-field]:has([data-inline-edit]:focus) { outline: 2px solid #46962b; outline-offset: 2px; }
 .ProseMirror { white-space: pre-wrap; word-wrap: break-word; min-height: 1.5em; }
+/* The claim's highlight edited in place: the accent colour the page shows, not a marker pen. */
+[data-inline-edit] mark { background: none; color: var(--site-color-accent); }
 .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder); float: left; height: 0; pointer-events: none; opacity: 0.55;
 }

@@ -3,6 +3,7 @@ import {
   SITE_ABOUT_MAX_LENGTH,
   SITE_ACTION_TEXT_MAX,
   SITE_CARD_TEXT_MAX,
+  SITE_CLAIM_MAX,
   SITE_FAQ_ANSWER_MAX_LENGTH,
   SITE_LEAD_MAX,
   SITE_PERSON_NAME_MAX,
@@ -20,7 +21,11 @@ import {
   type SiteCardType,
   type SiteDraft,
 } from '@gruenerator/contracts';
-import { getBlockFragment, getItemFragment } from '@gruenerator/contracts/site-ydoc';
+import {
+  getBlockFragment,
+  getHeroClaimFragment,
+  getItemFragment,
+} from '@gruenerator/contracts/site-ydoc';
 
 import { type SiteDraftActions } from '../draft/SiteDraftContext';
 import { parseFieldPath } from '../preview/fieldPaths';
@@ -37,6 +42,8 @@ export interface TextBinding {
 export interface RichTextBinding {
   fragment(ydoc: Y.Doc, draft: SiteDraft): Y.XmlFragment | null;
   maxLength: number;
+  /** `claim`: the hero claim's one-line schema with its highlight mark, not the block schema. */
+  schema: 'richText' | 'claim';
 }
 
 // Same limits as the former sidebar inputs.
@@ -155,6 +162,16 @@ export function textBinding(path: string, type: SiteBlockType | null): TextBindi
 export function richTextBinding(path: string, type: SiteBlockType | null): RichTextBinding | null {
   const address = parseFieldPath(path);
   if (type === null || !address) return null;
+  if (address.kind === 'block' && address.leaf === 'claim' && type === 'hero') {
+    return {
+      fragment: (ydoc, d) =>
+        findBlock(d, address.blockId)?.type === 'hero'
+          ? getHeroClaimFragment(ydoc, address.blockId)
+          : null,
+      maxLength: SITE_CLAIM_MAX,
+      schema: 'claim',
+    };
+  }
   if (address.kind === 'block' && address.leaf === 'content') {
     const max = RICH_TEXT.block[type];
     if (max === undefined) return null;
@@ -164,6 +181,7 @@ export function richTextBinding(path: string, type: SiteBlockType | null): RichT
           ? getBlockFragment(ydoc, address.blockId)
           : null,
       maxLength: max,
+      schema: 'richText',
     };
   }
   if (address.kind === 'item' && address.leaf === 'content' && isCardType(type)) {
@@ -179,6 +197,7 @@ export function richTextBinding(path: string, type: SiteBlockType | null): RichT
           : null;
       },
       maxLength: max,
+      schema: 'richText',
     };
   }
   return null;

@@ -708,7 +708,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     const boardsTool = makeBoardsTasksTool(ctx);
     registerAiTool(server, 'boards_tasks', boardsTool, {
       title: 'Boards und Aufgaben lesen',
-      description: `Die EIGENEN Boards (Kanban) lesen: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards), offene Aufgaben boardübergreifend (my_tasks).`,
+      description: `Die EIGENEN Boards (Kanban) und Whiteboards lesen: Boards auflisten (list_boards, Art „Board“ oder „Whiteboard“), Karten eines Boards lesen (get_cards; bei einem Whiteboard dessen Texte), offene Aufgaben boardübergreifend (my_tasks).`,
       actions: ['list_boards', 'get_cards', 'my_tasks'],
       readOnly: true,
     });

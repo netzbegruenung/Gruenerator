@@ -5,6 +5,7 @@ import { Collaboration } from '@tiptap/extension-collaboration';
 import { CharacterCount, Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 
+import { claimInputProps } from './claimInput';
 import { CharCounter } from './RichTextEditor';
 
 import type * as Y from 'yjs';
@@ -33,20 +34,7 @@ export default function ClaimEditor({ fragment, id, onFocus, onBlur }: ClaimEdit
         CharacterCount.configure({ limit: SITE_CLAIM_MAX }),
         Collaboration.configure({ fragment }),
       ],
-      editorProps: {
-        attributes: id ? { id } : {},
-        handleKeyDown: (_view, event) => event.key === 'Enter',
-        // A paste is taken as plain text with its lines joined, whether it came as text or as
-        // HTML with one paragraph per line (the one-paragraph schema would keep only the first).
-        // The `paste` meta lets CharacterCount cut a paste past the limit instead of refusing it.
-        handlePaste: (view, event) => {
-          const text = event.clipboardData?.getData('text/plain');
-          if (!text) return false;
-          const line = text.replace(/\s+/g, ' ').trim();
-          view.dispatch(view.state.tr.insertText(line).setMeta('paste', true).scrollIntoView());
-          return true;
-        },
-      },
+      editorProps: { attributes: id ? { id } : {}, ...claimInputProps },
       immediatelyRender: true,
       onFocus: () => onFocus?.(),
       onBlur: () => onBlur?.(),
