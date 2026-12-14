@@ -125,8 +125,8 @@ export const getFooterLinks = (): MenuItemType[] => [
   {
     id: 'apps',
     path: '/apps',
-    title: 'Apps & Connect',
-    description: 'Apps und KI-Chat-Integration',
+    title: 'Apps',
+    description: 'Der Grünerator fürs Handy',
   },
   {
     id: 'support',

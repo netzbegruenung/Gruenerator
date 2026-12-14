@@ -1,15 +1,16 @@
-import { DOKU_URL } from '@gruenerator/shared/links';
+import { DOKU_URL, MCP_GUIDE_URL } from '@gruenerator/shared/links';
 
 import {
   BookIllustration,
   ExchangeIllustration,
   PadlockIllustration,
+  PhoneIllustration,
   WindTurbineIllustration,
 } from '../../../components/common/IllustratedTile';
 
 import { type ToolCard, ToolCardsSection } from './ArbeitenSections';
 
-/** Four hues, none shared with a neighbour; the picture plays on hover and focus. */
+/** Five hues, none shared with a neighbour; the picture plays on hover and focus. */
 const TILES: ToolCard[] = [
   {
     id: 'info-doku',
@@ -26,10 +27,17 @@ const TILES: ToolCard[] = [
     visual: <WindTurbineIllustration />,
   },
   {
+    id: 'info-apps',
+    title: 'Apps',
+    theme: 'voice',
+    path: '/apps',
+    visual: <PhoneIllustration />,
+  },
+  {
     id: 'info-mcp',
     title: 'MCP-Server',
     theme: 'canvas-ki',
-    path: '/apps',
+    href: MCP_GUIDE_URL,
     visual: <ExchangeIllustration />,
   },
   {
@@ -41,13 +49,13 @@ const TILES: ToolCard[] = [
   },
 ];
 
-/** Where the Grünerator explains itself: docs, transparency, MCP and privacy. */
+/** Where the Grünerator explains itself: docs, transparency, apps, MCP and privacy. */
 export function InfoTilesSection() {
   return (
     <ToolCardsSection
       title="Alles Weitere"
       tools={TILES}
-      gridClassName="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4"
+      gridClassName="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4"
     />
   );
 }

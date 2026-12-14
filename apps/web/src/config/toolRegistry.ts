@@ -20,7 +20,7 @@
 import { type InstanceChannel } from '@gruenerator/shared/instances';
 
 import { getIcon, type ActionIconName, type IconType, type NavigationIconName } from './icons';
-import { NEWSLETTER_SIGNUP_URL } from './newsletter';
+import { MCP_GUIDE_URL, NEWSLETTER_SIGNUP_URL } from './newsletter';
 
 import { PiGlobe, RiSpyLine } from '@/config/shellIcons.generated';
 
@@ -336,8 +336,8 @@ const TOOLS = [
   },
   {
     id: 'mcp',
-    title: 'Apps & MCP',
-    path: '/apps',
+    title: 'MCP-Server',
+    href: MCP_GUIDE_URL,
     icon: { actions: 'link' },
     menuItem: { description: 'ChatGPT & Co verbinden' },
   },

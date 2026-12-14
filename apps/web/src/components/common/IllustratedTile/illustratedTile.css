@@ -232,3 +232,19 @@
     transform: scale(1);
   }
 }
+
+/* ── Phone: a message slides in on the screen ───────────────────────────── */
+.it-phone-msg {
+  --it-anim: it-phone-msg 2.5s cubic-bezier(0.33, 0, 0.2, 1) infinite;
+}
+@keyframes it-phone-msg {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  30%,
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
