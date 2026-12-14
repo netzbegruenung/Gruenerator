@@ -343,6 +343,7 @@ export default function ProjekteScreen() {
         </View>
       </ScrollView>
       <SearchFab
+        surface="projekte"
         placeholder="Projekte durchsuchen …"
         accessibilityLabel="Projekte durchsuchen"
         onChange={setQuery}

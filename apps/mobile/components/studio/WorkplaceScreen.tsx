@@ -74,6 +74,7 @@ export function WorkplaceScreen() {
         )}
       </ScrollView>
       <SearchFab
+        surface="studio"
         placeholder="Workplace durchsuchen …"
         accessibilityLabel="Workplace durchsuchen"
         onChange={setSearchInput}

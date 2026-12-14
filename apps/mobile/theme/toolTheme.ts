@@ -119,37 +119,32 @@ export function getToolTheme(toolId: string, isDark: boolean): ToolTheme {
 }
 
 /**
- * A tab's floating button, tuned to the hue that tab's backdrop is painted in —
- * pastel field with the hue's dark tone as the icon, the same weighting the tool
- * tiles use, so a FAB reads as part of its surface rather than as a stamp on it.
+ * A tab's floating button, in the hue of that tab's tiles: the tone's dark
+ * title colour as the fill and its pastel tile colour as the icon — the
+ * audited contrast pair turned round, so it holds in both modes, and the
+ * button stands out from the pastel tiles it floats over.
  */
 export interface FabTone {
   background: string;
   icon: string;
 }
 
-/** Tabs with a coloured backdrop; a plain-background tab keeps the default FAB. */
-export type FabSurface = 'studio' | 'wissen';
+/** Pages with their own hue; any other page keeps the default FAB. */
+export type FabSurface = 'projekte' | 'studio' | 'wissen';
 
-const SURFACE_FAB: Record<FabSurface, { light: FabTone; dark: FabTone }> = {
-  // Studio: the violet canvas gradient.
-  studio: {
-    light: { background: '#E9E7F2', icon: '#3E3663' },
-    dark: { background: '#1F1B2E', icon: '#A99ED1' },
-  },
-  // Wissen: the notebook magenta.
-  wissen: {
-    light: { background: '#F5DEE6', icon: '#8A3E5C' },
-    dark: { background: '#2B1620', icon: '#CB8AA6' },
-  },
-};
+// Notebook screens: the Wissen berry, pastel with the dark tone as the icon.
+const WISSEN_FAB = {
+  light: { background: '#F5DEE6', icon: '#8A3E5C' },
+  dark: { background: '#2B1620', icon: '#CB8AA6' },
+} satisfies { light: FabTone; dark: FabTone };
 
 export function getSurfaceFab(surface: FabSurface, isDark: boolean): FabTone {
-  const pair = SURFACE_FAB[surface];
-  return isDark ? pair.dark : pair.light;
+  if (surface === 'wissen') return isDark ? WISSEN_FAB.dark : WISSEN_FAB.light;
+  const tone = getToolTheme(surface, isDark);
+  return { background: tone.title, icon: tone.tile };
 }
 
 /** The notebook composer's accent (send/search button, cursor): the Wissen
  *  berry the options sheet's chips and „Anwenden“ already use, in place of
  *  the app green on notebook surfaces. White on it is about 7.6:1. */
-export const NOTEBOOK_COMPOSER_ACCENT = SURFACE_FAB.wissen.light.icon;
+export const NOTEBOOK_COMPOSER_ACCENT = WISSEN_FAB.light.icon;
