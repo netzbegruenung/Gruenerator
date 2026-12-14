@@ -14,7 +14,54 @@ const live = vi.hoisted(() => {
 });
 vi.mock('../../services/boards/boardLiveWrites.js', () => live);
 
-const { addCardDirect } = await import('./mcpMutations.js');
+const wolke = vi.hoisted(() => ({ listMcpWolkeRoots: vi.fn(), previewWolkeFolder: vi.fn() }));
+vi.mock('./wolkeTools.js', () => ({
+  listMcpWolkeRoots: wolke.listMcpWolkeRoots,
+  NO_MCP_CONNECTION: 'Keine Wolke-Verbindung ist für MCP freigegeben.',
+}));
+vi.mock('../../services/notebook/notebookWolkeAttach.js', async (orig) => ({
+  ...(await orig<typeof import('../../services/notebook/notebookWolkeAttach.js')>()),
+  defaultPreviewDeps: () => ({}),
+  previewWolkeFolder: wolke.previewWolkeFolder,
+}));
+
+vi.mock('../../services/user/ProfileService.js', () => ({
+  getProfileService: () => ({ getProfileById: async () => null }),
+}));
+
+const { addCardDirect, createNotebookMcp } = await import('./mcpMutations.js');
+
+describe('createNotebookMcp with a wolke folder', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  // Ein importierter Ordner ist über notebook_quellen lesbar — ohne diese
+  // Schranke wäre der Schalter „Über MCP abrufbar" wirkungslos.
+  it('refuses a connection the person did not open for MCP', async () => {
+    wolke.listMcpWolkeRoots.mockResolvedValue([{ connectionId: 'freigegeben' }]);
+    const result = await createNotebookMcp('u1', {
+      name: 'Anträge',
+      wolkeFolder: { connectionId: 'privat', path: '/' },
+    });
+    expect(result).toMatchObject({ error: expect.stringContaining('nicht für MCP freigegeben') });
+    expect(wolke.previewWolkeFolder).not.toHaveBeenCalled();
+  });
+
+  it('refuses when no connection is open for MCP', async () => {
+    wolke.listMcpWolkeRoots.mockResolvedValue([]);
+    const result = await createNotebookMcp('u1', { name: 'Anträge', wolkeFolder: { path: '/' } });
+    expect(result).toMatchObject({ error: expect.stringContaining('für MCP freigegeben') });
+    expect(wolke.previewWolkeFolder).not.toHaveBeenCalled();
+  });
+
+  it('previews only against the opened connections', async () => {
+    const roots = [{ connectionId: 'freigegeben' }];
+    wolke.listMcpWolkeRoots.mockResolvedValue(roots);
+    wolke.previewWolkeFolder.mockResolvedValue({ error: 'stop' });
+    await createNotebookMcp('u1', { name: 'Anträge', wolkeFolder: { path: '/' } });
+    const deps = wolke.previewWolkeFolder.mock.calls[0][1];
+    await expect(deps.listRoots('u1')).resolves.toBe(roots);
+  });
+});
 
 describe('addCardDirect', () => {
   beforeEach(() => {

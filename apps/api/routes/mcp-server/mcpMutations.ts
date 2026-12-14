@@ -24,6 +24,7 @@ import { findGroups, getGroupForMember } from '../../services/groups/groupQuerie
 import { applyNotebookVisibility } from '../../services/notebook/notebookVisibility.js';
 import {
   attachWolkeFolderToNotebook,
+  defaultPreviewDeps,
   previewWolkeFolder,
 } from '../../services/notebook/notebookWolkeAttach.js';
 import {
@@ -45,6 +46,7 @@ import { checkNotebookAccess } from '../notebook/notebookAccess.js';
 
 import { absolutizeUrl } from './chatToolBridge.js';
 import { resolveMemberProject } from './projectContextTools.js';
+import { listMcpWolkeRoots, NO_MCP_CONNECTION } from './wolkeTools.js';
 
 import type { AttachWolkeFolderResult } from '../../services/notebook/notebookWolkeAttach.js';
 
@@ -344,12 +346,24 @@ async function previewOrError(
   folder: WolkeFolderArg
 ): Promise<Awaited<ReturnType<typeof previewWolkeFolder>>> {
   try {
-    return await previewWolkeFolder({
-      userId,
-      connectionId: folder.connectionId,
-      folderPath: folder.path,
-      includeSubfolders: folder.includeSubfolders,
-    });
+    // Dieselbe Schranke wie `wolke_dateien`: ein importierter Ordner ist über
+    // `notebook_quellen` lesbar, also nur, was für MCP freigegeben ist.
+    const roots = await listMcpWolkeRoots(userId);
+    if (roots.length === 0) return { error: NO_MCP_CONNECTION };
+    if (folder.connectionId && !roots.some((r) => r.connectionId === folder.connectionId)) {
+      return {
+        error: `Die Wolke-Verbindung "${folder.connectionId}" ist nicht für MCP freigegeben. Freigegebene Verbindungen nennt wolke_dateien action="list_connections"; freigeben kann nur die Person unter Einstellungen → Wolke („Über MCP abrufbar") — sag ihr das.`,
+      };
+    }
+    return await previewWolkeFolder(
+      {
+        userId,
+        connectionId: folder.connectionId,
+        folderPath: folder.path,
+        includeSubfolders: folder.includeSubfolders,
+      },
+      { ...defaultPreviewDeps(), listRoots: async () => roots }
+    );
   } catch (err) {
     return { error: toUserFacingMessage(err, 'Der Wolke-Ordner ließ sich nicht lesen.') };
   }

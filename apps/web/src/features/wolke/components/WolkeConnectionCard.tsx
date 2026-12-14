@@ -1,6 +1,7 @@
-import { Button } from '@gruenerator/ui';
+import { Button, Switch } from '@gruenerator/ui';
 import {
   useDeleteShareLink,
+  useSetShareLinkMcpEnabled,
   useTestConnection,
   useUpdateShareLinkPassword,
   connectionErrorMessage,
@@ -14,7 +15,7 @@ import { FiChevronDown, FiExternalLink, FiLock, FiTrash2, FiUsers, FiWifi } from
 
 import ShareWolkeLinkDialog from './ShareWolkeLinkDialog';
 
-import SettingsListRow from '@/features/settings/components/SettingsListRow';
+import SettingsListRow, { ROW_TEXT_INDENT } from '@/features/settings/components/SettingsListRow';
 import { cn } from '@/utils/cn';
 
 interface WolkeConnectionCardProps {
@@ -34,6 +35,7 @@ const WolkeConnectionCard = ({ shareLink, onSuccess, onError }: WolkeConnectionC
   const deleteMutation = useDeleteShareLink();
   const testMutation = useTestConnection();
   const passwordMutation = useUpdateShareLinkPassword();
+  const mcpMutation = useSetShareLinkMcpEnabled();
 
   const parsed = useMemo(
     () => (shareLink.share_link ? parseShareLink(shareLink.share_link) : null),
@@ -94,6 +96,21 @@ const WolkeConnectionCard = ({ shareLink, onSuccess, onError }: WolkeConnectionC
   const handlePasswordSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (newPassword) void savePassword(newPassword);
+  };
+
+  const handleMcpChange = async (enabled: boolean) => {
+    try {
+      await mcpMutation.mutateAsync({ id: shareLink.id, enabled });
+      onSuccess?.(
+        enabled
+          ? 'Der Ordner ist jetzt über MCP abrufbar.'
+          : 'Der Ordner ist nicht mehr über MCP abrufbar.'
+      );
+    } catch (error) {
+      onError?.(
+        'Fehler beim Speichern: ' + (error instanceof Error ? error.message : String(error))
+      );
+    }
   };
 
   const handleDelete = async () => {
@@ -208,6 +225,21 @@ const WolkeConnectionCard = ({ shareLink, onSuccess, onError }: WolkeConnectionC
         </>
       }
     >
+      <div className={cn(ROW_TEXT_INDENT, 'flex items-center justify-between gap-sm')}>
+        <label
+          htmlFor={`wolke-mcp-${shareLink.id}`}
+          className="text-[13px] text-grey-600 dark:text-grey-400"
+        >
+          <span className="text-foreground">Über MCP abrufbar</span> · Claude, ChatGPT und andere
+          KI-Apps dürfen diesen Ordner über deinen Grünerator-Zugang lesen.
+        </label>
+        <Switch
+          id={`wolke-mcp-${shareLink.id}`}
+          checked={shareLink.mcp_enabled === true}
+          disabled={mcpMutation.isPending}
+          onCheckedChange={(checked) => void handleMcpChange(checked)}
+        />
+      </div>
       {passwordOpen && (
         <form
           id={`wolke-password-${shareLink.id}`}

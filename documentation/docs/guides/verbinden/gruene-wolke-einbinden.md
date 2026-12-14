@@ -53,6 +53,12 @@ Frag zum Beispiel „Was liegt im Wolke-Ordner Anträge?“ oder „Such in mein
 
 Du kannst einen Freigabe-Link auch in eine Chat-Nachricht einfügen oder mit `@link` anhängen. Der Chat prüft den Link und fragt vor dem Hinzufügen nach. Nutze bei geschützten Freigaben das Passwortfeld in den Einstellungen.
 
+## In Claude, ChatGPT und anderen KI-Apps
+
+Wenn du den [Grünerator mit einem KI-Chat verbunden](./gruenerator-mit-ki-chat-verbinden.md) hast, kann dieser deine Wolke-Ordner lesen. Das ist für jeden Ordner erst einmal aus. Schalte es unter **Einstellungen → Wolke & Grüne Tools** an der Verbindung mit **Über MCP abrufbar** ein. Danach kann die KI-App den Ordner durchsehen, Dateien suchen und ihren Text lesen. Ändern oder löschen kann sie nichts. Ordner, die andere mit deinem Projekt geteilt haben, bleiben für KI-Apps gesperrt.
+
+Bedenke, dass der Text der gelesenen Dateien an den Anbieter der KI-App geht. Schalte den Zugriff deshalb nur für Ordner ein, deren Inhalt dort hin darf.
+
 ## Weitere Tipps für die Nutzung
 
 Ein eigener Ordner mit den Dateien für eine Aufgabe hält die Freigabe überschaubar. Mit aussagekräftigen Dateinamen findest du die Unterlagen später im Chat oder beim Notebook-Import leichter wieder.

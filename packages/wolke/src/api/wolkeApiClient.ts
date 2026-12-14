@@ -82,6 +82,13 @@ export async function updateShareLinkPassword(
   return response.data;
 }
 
+/** Gibt die Verbindung für MCP-Clients frei oder nimmt die Freigabe zurück. */
+export async function setShareLinkMcpEnabled(id: string, enabled: boolean): Promise<ShareLink> {
+  const apiClient = getGlobalApiClient();
+  const response = await apiClient.put(`/nextcloud/share-links/${id}`, { mcp_enabled: enabled });
+  return response.data;
+}
+
 export async function browseFolder(shareLinkId: string, path?: string): Promise<WolkeFileItem[]> {
   const apiClient = getGlobalApiClient();
   const url = path
