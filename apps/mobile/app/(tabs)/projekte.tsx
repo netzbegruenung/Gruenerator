@@ -3,7 +3,7 @@ import { LANDESVERBAENDE } from '@gruenerator/shared/agents';
 import { pickRecentEntries, sortGroups, splitArchivedGroups } from '@gruenerator/shared/groups';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useRouter } from 'expo-router';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { Children, useCallback, useMemo, useState, type ReactNode } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 
+import { Button } from '../../components/common/Button';
 import { NeutralBackdrop } from '../../components/common/NeutralBackdrop';
 import { SearchFab } from '../../components/common/SearchFab';
 import { SkeletonBar, SkeletonGroup } from '../../components/common/Skeleton';
@@ -55,6 +56,8 @@ import { formatRelativeDate } from '../../utils/date';
  * Feld dort, wo auf Start der Composer sitzt. Sie filtert Projekte, Notebooks
  * und Rezepte nach Namen; solange gesucht wird, fällt „Zuletzt“ weg. Die
  * Projekte selbst tragen keine Überschrift: das ist schon der Seitentitel.
+ * Jeder Abschnitt öffnet mit zwei Reihen (wie „Deine Inhalte“ im Workplace),
+ * „Mehr anzeigen“ zeigt den Rest; beim Suchen steht jeder Treffer da.
  */
 export default function ProjekteScreen() {
   const colorScheme = useColorScheme();
@@ -119,6 +122,7 @@ export default function ProjekteScreen() {
   const inner = Math.min(width, CONTENT_MAX_WIDTH) - spacing.medium * 2;
   const columns = inner >= 560 ? 3 : 2;
   const tile = Math.floor((inner - GAP * (columns - 1)) / columns);
+  const limit = searching ? Infinity : columns * COLLAPSED_ROWS;
 
   const openGroup = useCallback(
     (groupId: string) => router.push(`/(focused)/projekte/${groupId}`),
@@ -195,7 +199,7 @@ export default function ProjekteScreen() {
     const active = sortGroups(split.active, 'recommended', projectUsage ?? {});
     const archived = split.archived;
     const renderTiles = (list: GroupSummary[]) => (
-      <View style={styles.grid}>
+      <TileGrid limit={limit}>
         {list.map((group) => (
           <ProjektTile
             key={group.id}
@@ -205,7 +209,7 @@ export default function ProjekteScreen() {
             onPress={() => openGroup(group.id)}
           />
         ))}
-      </View>
+      </TileGrid>
     );
     body = (
       <>
@@ -252,7 +256,7 @@ export default function ProjekteScreen() {
         {!searching && recent.length > 0 && (
           <View style={styles.section}>
             <SectionTitle title="Zuletzt" />
-            <View style={styles.grid}>
+            <TileGrid limit={limit}>
               {recent.map((e) =>
                 e.kind === 'project' ? (
                   <ProjektTile
@@ -273,14 +277,14 @@ export default function ProjekteScreen() {
                   />
                 )
               )}
-            </View>
+            </TileGrid>
           </View>
         )}
         <View style={styles.section}>{body}</View>
         <View style={styles.section}>
           <SectionTitle title="Deine Notebooks" />
           {shownNotebooks.length + shownLvNotebooks.length > 0 ? (
-            <View style={styles.grid}>
+            <TileGrid limit={limit}>
               {shownNotebooks.map((c) => (
                 <InfoTile
                   key={c.id}
@@ -301,7 +305,7 @@ export default function ProjekteScreen() {
                   onPress={() => openNotebook(nb.id, nb.title)}
                 />
               ))}
-            </View>
+            </TileGrid>
           ) : (
             !notebooksLoading && (
               <Text style={[styles.emptyLine, { color: theme.textSecondary }]}>
@@ -313,7 +317,7 @@ export default function ProjekteScreen() {
         <View style={styles.section}>
           <SectionTitle title="Deine Rezepte" />
           {shownRecipes.length > 0 ? (
-            <View style={styles.grid}>
+            <TileGrid limit={limit}>
               {shownRecipes.map((r) => (
                 <InfoTile
                   key={r.key}
@@ -324,7 +328,7 @@ export default function ProjekteScreen() {
                   onPress={() => openRecipe(r.mention)}
                 />
               ))}
-            </View>
+            </TileGrid>
           ) : recipesFailed ? (
             <Text style={[styles.emptyLine, { color: theme.textSecondary }]}>
               Deine Rezepte konnten nicht geladen werden.
@@ -348,6 +352,25 @@ export default function ProjekteScreen() {
 }
 
 const GAP = spacing.small;
+/** Rows a section opens on; „Mehr anzeigen“ shows the rest. */
+const COLLAPSED_ROWS = 2;
+
+/** A section's tiles, cut to `limit` until the person asks for the rest. */
+function TileGrid({ limit, children }: { limit: number; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+  const tiles = Children.toArray(children);
+  const shown = expanded ? tiles : tiles.slice(0, limit);
+  return (
+    <>
+      <View style={styles.grid}>{shown}</View>
+      {shown.length < tiles.length && (
+        <Button variant="outline" onPress={() => setExpanded(true)} style={styles.more}>
+          Mehr anzeigen
+        </Button>
+      )}
+    </>
+  );
+}
 
 function SectionTitle({ title }: { title: string }) {
   const theme = useTheme();
@@ -407,6 +430,7 @@ function InfoTile({
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
+  more: { alignSelf: 'center' },
   section: { marginBottom: spacing.large },
   sectionTitle: { fontFamily: HEADING_FONT_BOLD, fontSize: 18, marginBottom: spacing.small },
   emptyLine: { fontFamily: BODY_FONT, fontSize: 14, lineHeight: 20 },
