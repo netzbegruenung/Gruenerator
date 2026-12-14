@@ -437,6 +437,8 @@ async function generateBoardArtifact(opts: {
     createBoardDocument,
     parseBoardStructure,
     postProcessBoardStructure,
+    removeNewBoardDocument,
+    seedNewBoardStructure,
   } = await import('../../../services/boards/BoardService.js');
   const { aiObject } = await import('../../../services/ai/generate.js');
   const { viaLaxParser } = await import('../../../services/ai/structuredParsing.js');
@@ -462,10 +464,19 @@ async function generateBoardArtifact(opts: {
   const { id, title } = await createBoardDocument(structure.title || 'Neues Board', userId, {
     createdVia: 'chat',
   });
+  const boardGeneratedStructure = postProcessBoardStructure(structure, userId);
+  // The cards go into the board itself: MCP and the app have no web client that
+  // would seed them from `boardGeneratedStructure` on first open.
+  try {
+    await seedNewBoardStructure(id, boardGeneratedStructure);
+  } catch (err) {
+    await removeNewBoardDocument(id).catch(() => {});
+    throw err;
+  }
   return {
     boardId: id,
     title,
-    boardGeneratedStructure: postProcessBoardStructure(structure, userId),
+    boardGeneratedStructure,
     columnNames: structure.statusOptions.map((c: { name: string }) => c.name),
     cardCount: structure.rows.length,
   };
