@@ -21,6 +21,7 @@ import LetterheadsSection from './tabs/LetterheadsSection';
 import MemoriesSection from './tabs/MemoriesSection';
 import OnboardingTab from './tabs/OnboardingTab';
 import PrivacyTab from './tabs/PrivacyTab';
+import ReisekostenTab from './tabs/ReisekostenTab';
 import RolesSection from './tabs/RolesSection';
 import SupportTab from './tabs/SupportTab';
 import UsageTab from './tabs/UsageTab';
@@ -45,6 +46,7 @@ const TABS: [string, ComponentType][] = [
   ['support', SupportTab],
   ['konnektoren', ConnectorsTab],
   ['briefe', LetterheadsSection],
+  ['reisekosten', ReisekostenTab],
   ['erinnerungen', MemoriesSection],
   ['onboarding', OnboardingTab],
   ['websites', WebsitesTab],
