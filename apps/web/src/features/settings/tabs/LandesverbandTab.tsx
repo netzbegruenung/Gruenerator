@@ -24,7 +24,18 @@ import {
 } from '@gruenerator/contracts';
 import { getLandesverbandHubsByIds, landesverbandIdsForRoles } from '@gruenerator/shared/agents';
 import { landesverbandHubHref } from '@gruenerator/shared/marketplace';
-import { Button, Input, Switch, Textarea, useAnnouncement } from '@gruenerator/ui';
+import {
+  Button,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Switch,
+  Textarea,
+  useAnnouncement,
+} from '@gruenerator/ui';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { FiBookOpen, FiChevronRight, FiFolder, FiLayers } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
@@ -390,19 +401,22 @@ function AudienceSelect({
   disabled?: boolean;
 }) {
   return (
-    <select
-      aria-label={label}
-      className="h-8 rounded-md border border-grey-300 bg-background px-2 text-xs dark:border-grey-700"
+    <Select
       value={value}
       disabled={disabled}
-      onChange={(e) => onChange(e.target.value as LandesverbandAudience)}
+      onValueChange={(next) => onChange(next as LandesverbandAudience)}
     >
-      {(Object.keys(AUDIENCE_LABEL) as LandesverbandAudience[]).map((key) => (
-        <option key={key} value={key}>
-          {AUDIENCE_LABEL[key]}
-        </option>
-      ))}
-    </select>
+      <SelectTrigger size="sm" aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {(Object.keys(AUDIENCE_LABEL) as LandesverbandAudience[]).map((key) => (
+          <SelectItem key={key} value={key}>
+            {AUDIENCE_LABEL[key]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -731,19 +745,20 @@ function RecipesSection({ lvId, lvName }: { lvId: string; lvName: string }) {
           title="Allgemeines Rezept ergänzen"
           description="Etwa Vorgaben für die allgemeine Pressemitteilung."
         >
-          <select
-            aria-label="Allgemeines Rezept wählen"
-            className="h-9 max-w-64 rounded-md border border-grey-300 bg-background px-2 text-sm dark:border-grey-700"
-            value=""
-            onChange={(e) => e.target.value && setExtra([...extra, e.target.value])}
-          >
-            <option value="">Rezept wählen …</option>
-            {others.map((s) => (
-              <option key={s.mention} value={s.mention}>
-                {s.title}
-              </option>
-            ))}
-          </select>
+          {/* Ein Auswählen ergänzt die Liste; der Wert bleibt leer, damit das Feld
+              danach wieder „Rezept wählen …" zeigt. */}
+          <Select value="" onValueChange={(mention) => setExtra([...extra, mention])}>
+            <SelectTrigger aria-label="Allgemeines Rezept wählen" className="w-64 max-w-full">
+              <SelectValue placeholder="Rezept wählen …" />
+            </SelectTrigger>
+            <SelectContent>
+              {others.map((s) => (
+                <SelectItem key={s.mention} value={s.mention}>
+                  {s.title}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </SettingsRowLayout>
       )}
     </SettingsSection>
