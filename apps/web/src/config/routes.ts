@@ -944,7 +944,7 @@ const standardRoutes: RouteConfig[] = [
     layoutMode: 'sidebarOnly',
   },
   { path: '/voice-agent', component: VoiceAgentPage, layoutMode: 'noChrome' },
-  // Apps & Connect Page
+  // Apps page (mobile apps)
   { path: '/apps', title: 'Apps', component: AppsPage },
   // Public target of the app-download QR codes: phones go to their store, others to /apps.
   { path: '/app', component: AppDownloadRedirect, public: true, layoutMode: 'noChrome' as const },
