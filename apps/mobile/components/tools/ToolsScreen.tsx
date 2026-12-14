@@ -63,7 +63,7 @@ export function ToolsScreen() {
   };
 
   return (
-    <ScreenScaffold title="Tools" backdrop={<NeutralBackdrop />}>
+    <ScreenScaffold title="Tools" backdrop={<NeutralBackdrop tone="white" />}>
       <ScrollView contentContainerStyle={styles.content}>
         <WissenHeadlines
           locale={monitorLocale}

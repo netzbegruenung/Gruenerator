@@ -52,7 +52,7 @@ export function WorkplaceScreen() {
   };
 
   return (
-    <ScreenScaffold title="Workplace" backdrop={<NeutralBackdrop />}>
+    <ScreenScaffold title="Workplace" backdrop={<NeutralBackdrop tone="green" />}>
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"

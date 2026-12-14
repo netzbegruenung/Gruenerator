@@ -2,18 +2,25 @@ import { StyleSheet, View, useColorScheme } from 'react-native';
 
 import { colors } from '../../theme';
 
+/** Light-mode page colours; dark mode is always the same near-black. */
+const TONES = {
+  vanilla: colors.neutral[500],
+  green: colors.primary[50],
+  white: colors.white,
+} as const;
+
 /**
- * A plain soft vanilla page instead of the app's green-tinted gradient — for
- * screens whose own accent (Projekte blue, Grüneratoren cards) carries the
- * colour. The white cards stand off it without a grey. Pass it as
+ * A plain page instead of the app's green-tinted gradient — for screens whose own
+ * accent (Projekte blue, Grüneratoren cards) carries the colour. Soft vanilla by
+ * default; the Workplace takes a very soft green, Tools white. Pass it as
  * `ScreenScaffold`'s `backdrop`.
  */
-export function NeutralBackdrop() {
+export function NeutralBackdrop({ tone = 'vanilla' }: { tone?: keyof typeof TONES }) {
   const dark = useColorScheme() === 'dark';
   return (
     <View
       pointerEvents="none"
-      style={[styles.fill, { backgroundColor: dark ? colors.grey[950] : colors.neutral[500] }]}
+      style={[styles.fill, { backgroundColor: dark ? colors.grey[950] : TONES[tone] }]}
     />
   );
 }
