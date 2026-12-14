@@ -288,6 +288,12 @@ describe('connector directory criteria', () => {
     }
   });
 
+  it('keeps groups_write closed-world when it only offers add_text', () => {
+    const tools = build(ALL_SCOPES.filter((scope) => scope !== 'groups:write')).tools;
+    const hints = tools.get('groups_write')?.config.annotations as { openWorldHint?: boolean };
+    expect(hints?.openWorldHint).toBe(false);
+  });
+
   it('never mixes read and write actions in one tool', () => {
     for (const [name, { config }] of build(ALL_SCOPES).tools) {
       const shape = config.inputSchema as Record<string, { options?: string[] }> | undefined;
