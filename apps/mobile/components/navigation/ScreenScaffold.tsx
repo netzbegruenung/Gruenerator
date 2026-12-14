@@ -1,6 +1,7 @@
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { type ReactElement, type ReactNode, useState } from 'react';
+import { BottomTabBarHeightContext } from 'expo-router/tabs';
+import { type ReactElement, type ReactNode, useContext, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, useColorScheme } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -69,6 +70,9 @@ export function ScreenScaffold({
   // „+“ und Personen-Knopf). `minWidth: 40` allein deckte nur EINEN Knopf.
   const [sideWidth, setSideWidth] = useState(0);
   const sideStyle = sideWidth > 0 ? { minWidth: Math.max(40, sideWidth) } : null;
+  // On a tab the bar floats over the screen (AppTabBar): the backdrop runs
+  // under it, the content stops above it. Outside the tabs there is no bar.
+  const tabBarHeight = useContext(BottomTabBarHeightContext) ?? 0;
 
   const body = (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -117,7 +121,7 @@ export function ScreenScaffold({
           ) : null}
         </View>
       </View>
-      {children}
+      <View style={[styles.container, { paddingBottom: tabBarHeight }]}>{children}</View>
     </SafeAreaView>
   );
 

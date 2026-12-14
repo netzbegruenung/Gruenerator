@@ -1,5 +1,6 @@
 import * as Haptics from 'expo-haptics';
-import { type BottomTabBarProps } from 'expo-router/tabs';
+import { BottomTabBarHeightCallbackContext, type BottomTabBarProps } from 'expo-router/tabs';
+import { useContext } from 'react';
 import { Pressable, StyleSheet, View, useColorScheme } from 'react-native';
 
 import { darkTheme, lightTheme, spacing } from '../../theme';
@@ -39,22 +40,23 @@ function TabIcon({ name, color, active }: { name: AppTabName; color: string; act
  * nav icons (`apps/web/src/config/icons.ts`: home, projekte, workplace, tools),
  * so a tab and its web counterpart look alike. Without a visible label each tab
  * carries its name for screen readers.
+ *
+ * The bar has no ground of its own: it floats over the screen, so each tab's
+ * backdrop (the Start sunrise, the neutral wash) runs to the bottom edge, as on
+ * the design. It reports its height to the navigator, and `ScreenScaffold`
+ * keeps the content clear of it.
  */
 export function AppTabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const isDark = useColorScheme() === 'dark';
   const theme = isDark ? darkTheme : lightTheme;
   const activeName = state.routes[state.index]?.name;
+  const onHeightChange = useContext(BottomTabBarHeightCallbackContext);
 
   return (
     <View
       accessibilityRole="tablist"
-      style={[
-        styles.bar,
-        {
-          backgroundColor: theme.background,
-          paddingBottom: Math.max(insets.bottom, spacing.small),
-        },
-      ]}
+      onLayout={(e) => onHeightChange?.(e.nativeEvent.layout.height)}
+      style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.small) }]}
     >
       {APP_TABS.map((tab) => {
         const route = state.routes.find((r) => r.name === tab.name);
@@ -94,6 +96,10 @@ export function AppTabBar({ state, emitter, navigateToTab, insets }: BottomTabBa
 
 const styles = StyleSheet.create({
   bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     flexDirection: 'row',
     gap: spacing.small,
     paddingTop: spacing.xsmall,
