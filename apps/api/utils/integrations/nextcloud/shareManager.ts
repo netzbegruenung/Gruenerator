@@ -127,6 +127,7 @@ export class NextcloudShareManager {
           share_token: shareToken || null,
           password: password || null,
           is_active: true,
+          mcp_enabled: false,
           created_at: new Date().toISOString(),
         };
 
@@ -174,6 +175,7 @@ export class NextcloudShareManager {
         share_token: validation.shareToken || null,
         password: null,
         is_active: true,
+        mcp_enabled: false,
         created_at: new Date().toISOString(),
       };
       return { links: [...currentLinks, link], result: link };
@@ -290,6 +292,7 @@ export class NextcloudShareManager {
           password:
             updates.password === undefined ? originalLink.password : updates.password || null,
           is_active: updates.is_active != null ? updates.is_active : originalLink.is_active,
+          mcp_enabled: updates.mcp_enabled != null ? updates.mcp_enabled : originalLink.mcp_enabled,
           updated_at: new Date().toISOString(),
         };
 

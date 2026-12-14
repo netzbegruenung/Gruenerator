@@ -1,4 +1,8 @@
-import { type SiteDomain, type SiteDomainProblem } from '@gruenerator/contracts';
+import {
+  SITE_DOMAIN_PROBLEM_MESSAGES,
+  SITE_DOMAIN_STATUS_LABEL,
+  type SiteDomain,
+} from '@gruenerator/contracts';
 import { announce, Button, Input, Label } from '@gruenerator/ui';
 import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
@@ -7,22 +11,12 @@ import { useSiteDomain } from '../../../hooks/useSiteDomain';
 import { useToast } from '../../../hooks/useToast';
 import { handleApiError } from '../../../utils/errorHandler';
 
-export const DOMAIN_PROBLEM_MESSAGES: Record<SiteDomainProblem, string> = {
-  txt_missing: 'Der TXT-Eintrag fehlt noch oder stimmt nicht.',
-  not_pointing: 'Die Domain zeigt noch nicht (nur) auf uns.',
-  dns_error: 'Das DNS hat gerade nicht geantwortet. Wir versuchen es gleich noch einmal.',
-  in_use:
-    'Diese Domain ist noch mit einer anderen Website verbunden. Trenne sie dort, dann prüfen wir hier noch einmal.',
-};
+export const DOMAIN_PROBLEM_MESSAGES = SITE_DOMAIN_PROBLEM_MESSAGES;
 
 /** The host fetches the certificate within this time after activation (Salt timer). */
 const CERT_SETUP_MS = 10 * 60 * 1000;
 
-const STATUS_TEXT: Record<SiteDomain['status'], string> = {
-  pending: 'Wartet auf die DNS-Einträge',
-  active: 'Verbunden',
-  failed: 'Nicht mehr verbunden: die DNS-Einträge passen nicht mehr',
-};
+const STATUS_TEXT = SITE_DOMAIN_STATUS_LABEL;
 
 /** Read out the result of „Verbinden“ or „Jetzt prüfen“; the status line itself is no live region. */
 function announceDomain(domain: SiteDomain | null) {

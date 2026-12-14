@@ -12,7 +12,7 @@ const VISIBLE_MS = 6000;
 
 /**
  * Zeigt Hinweise aus `notifyError`/`notifyWarning` des Chat-Pakets oben über
- * dem Bildschirm an. Ohne ihn endeten auf dem Handy Warnungen wie
+ * dem Bildschirm an, dazu Bestätigungen der App (`success`). Ohne ihn endeten auf dem Handy Warnungen wie
  * `search_degraded` und Fehler auf Klickpfaden als bloße Konsolenzeile (#3996).
  *
  * Kein Alert: eine Warnung kommt mitten im Stream, und ein modaler Dialog
@@ -39,6 +39,18 @@ export function NoticeToast() {
 
   const isError = notice.kind === 'error';
   const tint = isError ? (isDark ? colors.error[400] : colors.error[700]) : theme.text;
+  const icon =
+    notice.kind === 'error'
+      ? 'alert-circle-outline'
+      : notice.kind === 'success'
+        ? 'checkmark-circle'
+        : 'warning-outline';
+  const iconColor =
+    notice.kind === 'error'
+      ? tint
+      : notice.kind === 'success'
+        ? colors.primary[600]
+        : colors.semantic.warning;
 
   return (
     <View pointerEvents="box-none" style={[styles.host, { top: insets.top + spacing.xsmall }]}>
@@ -51,11 +63,7 @@ export function NoticeToast() {
           testID="notice-toast"
           style={[styles.toast, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}
         >
-          <Ionicons
-            name={isError ? 'alert-circle-outline' : 'warning-outline'}
-            size={18}
-            color={isError ? tint : colors.semantic.warning}
-          />
+          <Ionicons name={icon} size={18} color={iconColor} />
           <View style={styles.texts}>
             <Text style={[styles.message, { color: tint }]}>{notice.message}</Text>
             {notice.description ? (

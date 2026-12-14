@@ -13,15 +13,21 @@ import { useBackToOverview } from './useBackToOverview';
 interface EditPageProps {
   /** The address (or id) from the URL `/sites/<handle>`. */
   handle: string;
+  /**
+   * Back leaves Sites instead of going to the overview: in the app's WebView the overview is
+   * the app's own screen, so back asks the host to close.
+   */
+  onExit?: () => void;
 }
 
-export function EditPage({ handle }: EditPageProps) {
+export function EditPage({ handle, onExit }: EditPageProps) {
   const { site, role, group, publicOrigin, locale, isLoading, error, refetch } =
     useSiteByHandle(handle);
   const navigate = useNavigate();
   const routeState: unknown = useLocation().state;
   const paths = useSitesPaths();
-  const back = useBackToOverview();
+  const backToOverview = useBackToOverview();
+  const back = onExit ?? backToOverview;
 
   // An address change (or an id in the URL) moves the editor to the site's current address.
   const canonical = site && site.subdomain !== handle ? site.subdomain : null;

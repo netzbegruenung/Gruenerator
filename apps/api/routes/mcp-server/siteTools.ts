@@ -141,6 +141,8 @@ export function registerSiteTools(
     description:
       'Veröffentlicht den aktuellen Entwurf einer Website unter grsites.de (veroeffentlichen=true) oder nimmt sie offline (false). Nur Admins der Website. Zweischrittig: ohne confirm=true kommt nur eine Bestätigungsfrage zurück, und nichts ändert sich. Fehlt noch etwas (meist das Impressum, das die Person im Editor einträgt), kommen die Hindernisse mit Pfad zurück.',
     extraShape: CONFIRM_SHAPE,
+    // Die Website steht danach für alle im Netz.
+    openWorld: true,
   });
   registerAiTool(server, SITES_MCP_REBUILD_TOOL, wrapped(makeSiteRebuildTool(ctx), rebuildNote), {
     title: 'Website neu aufbauen',

@@ -839,6 +839,9 @@ importers:
       '@gruenerator/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@gruenerator/sites-design':
+        specifier: workspace:*
+        version: link:../../packages/sites-design
       '@gruenerator/voice':
         specifier: workspace:*
         version: link:../../packages/voice

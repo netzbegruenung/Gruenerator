@@ -152,7 +152,7 @@ async function updateSiteWithAddress(
     row = result.rows[0];
   } catch (error: unknown) {
     if (isUniqueViolation(error)) {
-      return { status: 400 as const, body: { error: 'Diese Adresse ist bereits vergeben' } };
+      return { status: 400 as const, body: { error: HANDLE_MESSAGES.taken } };
     }
     throw error;
   }

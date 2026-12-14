@@ -5,81 +5,62 @@ sidebar_position: 4
 sidebar_custom_props:
   einstieg: true
 tags: [einstellungen]
-description: 'Einzelne Fakten und Vorlieben als Erinnerung speichern, damit der Grünerator sie in späteren Gesprächen berücksichtigen kann.'
+description: 'Fakten und Vorlieben speichern, ihren Geltungsbereich wählen und einen Chat ohne Gedächtnis starten.'
 ---
 
 # Wie erstelle ich Erinnerungen?
 
-Am Ende weiß der Grünerator wichtige, wiederkehrende Dinge über deine Arbeit auch in einem neuen Chat — zum Beispiel deine Funktion oder wie du Texte am liebsten formulierst. Du behältst dabei die Kontrolle: Jede Erinnerung lässt sich ansehen, ändern, exportieren oder löschen.
+Speichere wiederkehrende Informationen wie deine Funktion oder eine gewünschte Schreibweise. Der Grünerator kann sie dann in späteren Gesprächen berücksichtigen. Entscheide zuerst, wo die Information gelten soll.
+
+- **Für mehrere Chats.** Lege eine [persönliche Erinnerung](#so-gehts) an. Sie kann auch in Projektchats einfließen.
+- **Für ein bestimmtes Projekt.** Lege die Information in deinem [Projekt-Gedächtnis](#projekt-gedächtnis) ab.
+- **Automatisch aus Nachrichten.** Aktiviere [Von selbst merken](#von-selbst-merken), damit der Grünerator wiederkehrende Informationen erkennen kann.
+- **Für ein Gespräch ohne Gedächtnis.** Starte einen [temporären Chat](#temporärer-chat). Separat gespeicherte Ergebnisse wie Dokumente und Sharepics bleiben erhalten.
 
 ## So geht's
 
-1. **Einstellungen öffnen.** Klicke unten in der Seitenleiste auf dein Profilbild und wähle **Einstellungen**. Direkt dorthin führt auch `/settings/erinnerungen`.
+1. Öffne über dein Profilbild **Einstellungen → Erinnerungen**.
+2. Schalte **Gedächtnis** ein und klicke im Abschnitt **Erinnerungen** auf **Hinzufügen**.
+3. Wähle **Fakt** für eine Information, die bei passenden Fragen einfließt, oder **Anweisung** für eine Vorgabe, die der Grünerator bei seinen Antworten berücksichtigen soll.
+4. Trage eine einzelne Aussage mit bis zu 400 Zeichen ein und klicke auf **Speichern**. Deine neue Erinnerung steht anschließend in der Liste.
 
-2. **Erinnerungen auswählen.** Klicke links auf **Erinnerungen**. Lass den Schalter **Gedächtnis** eingeschaltet, damit der Grünerator gespeicherte Erinnerungen verwendet und neue anlegen kann. Klicke anschließend oben rechts auf **Hinzufügen**.
+![Geöffnetes Formular in den Einstellungen für Erinnerungen mit der Auswahl zwischen Anweisung und Fakt](/img/guides/erinnerungen.webp)
 
-   ![Die Einstellungen im Bereich Erinnerungen mit eingeschaltetem Gedächtnis, dem geöffneten Formular und der Auswahl Anweisung oder Fakt.](/img/guides/erinnerungen.webp)
+Eine Rolle wie „Ich bin Sprecherin des Kreisverbands Beispielstadt“ ist ein **Fakt**. „Schreib Pressemitteilungen in kurzen Absätzen“ ist eine **Anweisung**. Speichere beides als zwei Einträge. So kannst du später jeden einzeln ändern.
 
-3. **Art wählen und Inhalt eintragen.** Entscheide zuerst, wie der Grünerator die Erinnerung verwenden soll:
-
-   - **Fakt** wird genutzt, wenn er zu deiner Frage passt — etwa deine Funktion oder dein Ortsverband.
-   - **Anweisung** gilt bei jeder Antwort — etwa eine dauerhaft gewünschte Ansprache oder Schreibweise.
-
-   Trage anschließend eine einzelne, kurze Aussage ein, zum Beispiel als **Fakt**:
-
-   ```
-   Ich bin Sprecherin des Kreisverbands Beispielstadt.
-   ```
-
-   Klicke danach auf **Speichern**. Eine Erinnerung darf höchstens 400 Zeichen lang sein.
-
-4. **Erinnerungen pflegen.** Mit dem Stift auf einer Erinnerung kannst du ihren Text berichtigen. Mit dem Papierkorb entfernst du sie einzeln. Über das Suchfeld und die Filter **Alle**, **Anweisung**, **Fakt** und **Automatisch** findest du Einträge schnell wieder. Unter **Verwalten** lädt **Exportieren** alle Erinnerungen als JSON-Datei herunter.
-
-:::tip[Eine Aussage pro Erinnerung]
-„Ich bin im Kreisverband Beispielstadt und möchte kurze Pressemitteilungen" speicherst du besser als zwei Erinnerungen. Dann kannst du eine davon ändern, ohne die andere anzufassen.
-:::
-
-:::note[Du entscheidest]
-Im Chat speichert der Grünerator nur etwas, wenn du ihn ausdrücklich darum bittest — zum Beispiel mit „Merk dir, dass …" —, außer du schaltest **Von selbst merken** ein (siehe unten). Schau gelegentlich in diesen Bereich, korrigiere Veraltetes und lösche, was der Grünerator nicht mehr berücksichtigen soll. **Alle löschen** entfernt sämtliche gespeicherten Erinnerungen nach einer Sicherheitsabfrage.
-:::
+In der Liste kannst du Erinnerungen bearbeiten und einzeln löschen. Über **Verwalten** lädst du sie als JSON-Datei herunter. Mit **Alle löschen** entfernst du deine gespeicherten Erinnerungen nach einer Sicherheitsabfrage.
 
 ## Erinnerungen importieren
 
-Du hast schon mit einem anderen Assistenten gearbeitet oder einen eigenen Export? Unter **Verwalten** klickst du bei **Erinnerungen importieren** auf **Importieren**.
+Öffne unter **Verwalten** den Bereich **Erinnerungen importieren** und wähle **Importieren**. Du kannst einen früheren JSON-Export des Grünerators hochladen oder Text einfügen. Über **Prompt kopieren** bekommst du eine Frage, mit der du Erinnerungen aus einem anderen Assistenten als Text vorbereiten kannst.
 
-- **Text einfügen:** Mit **Prompt kopieren** bekommst du eine fertige Frage für deinen bisherigen Assistenten (etwa ChatGPT oder Claude). Füge seine Antwort in das Feld ein und klicke auf **Vorschau**.
-- **Datei:** Lege eine JSON-Datei ab, die du vorher mit **Exportieren** aus dem Grünerator geladen hast.
-
-In der Vorschau wählst du aus, was ins Gedächtnis soll, und kannst bei jedem Eintrag zwischen **Anweisung** und **Fakt** wechseln. Was du schon gespeichert hast, ist mit **Schon gespeichert** markiert. Gespeichert wird erst, wenn du auf **Importieren** klickst. Importierte Erinnerungen gelten in jedem Chat, nicht nur in einem Projekt.
+Wähle in der Vorschau die gewünschten Einträge und prüfe jeweils, ob es ein **Fakt** oder eine **Anweisung** ist. Vorhandene Einträge sind als **Schon gespeichert** markiert. Erst mit **Importieren** speicherst du deine Auswahl als persönliche Erinnerungen.
 
 ## Von selbst merken
 
-Mit dem Schalter **Von selbst merken** im Bereich **Gedächtnis** liest der Grünerator ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich — etwa deine Funktion oder wie du Antworten haben möchtest. Der Schalter ist zu Beginn ausgeschaltet; er lässt sich nur einschalten, wenn **Gedächtnis** an ist.
+Bei eingeschaltetem Gedächtnis kannst du im normalen Chat „Merk dir, dass …“ schreiben, um eine Erinnerung anzulegen. Wenn du zusätzlich **Von selbst merken** einschaltest, kann der Grünerator auch ohne diese Aufforderung wiederkehrende Informationen aus deinen eigenen Nachrichten speichern. Der Schalter ist anfangs ausgeschaltet und setzt ein eingeschaltetes **Gedächtnis** voraus.
 
-- **Was er liest:** nur, was du selbst in den Chat getippt hast. Anhänge und lange eingefügte Texte liest er dafür nicht.
-- **Was er sich nicht merken soll:** Inhalte des Textes, an dem ihr gerade arbeitet, Angaben über andere Menschen, Gesundheit, Religion oder Weltanschauung und ähnlich sensible Angaben, Passwörter, Telefonnummern und Adressen. Im Zweifel merkt er sich nichts.
-- **Wo du es siehst:** Im Chat zeigt der Grünerator davon nichts. Was er sich gemerkt hat, steht hier in der Liste — du erkennst es am Filter **Automatisch** und kannst es dort ändern oder löschen.
+Die Auswertung sucht nach dauerhaften Angaben über dich und deine Arbeitsweise. Sensible Angaben, Passwörter und Informationen über andere Personen soll sie auslassen. Anhänge und längere eingefügte Texte bleiben bei dieser Auswertung außen vor. Die automatische Auswertung lässt temporäre und geteilte Chats aus. In der App ist **Von selbst merken** für Chats nicht aktiv.
 
-In einem temporären Chat und in jedem Chat, den du mit anderen geteilt hast, merkt er sich nichts von selbst. In der App merkt er sich ebenfalls nichts von selbst.
+Du findest automatisch gespeicherte Einträge in der Liste unter **Automatisch**. Dort kannst du sie ändern oder löschen.
 
 ## Projekt-Gedächtnis
 
-In einem Projekt kannst du dir Dinge merken lassen, die nur dort gelten — etwa die Laufzeit einer Kampagne. Sag dafür im Projekt-Chat „Merk dir, dass …". Was du dort speicherst, gilt standardmäßig nur in den Chats dieses Projekts; sagst du ausdrücklich, dass es überall gelten soll, landet es in deinen allgemeinen Erinnerungen.
+Öffne im Projekt die Karte **Gedächtnis** und wähle **Hinzufügen**. Du kannst auch im Projektchat „Merk dir, dass …“ schreiben. So gespeicherte Einträge gelten standardmäßig nur in diesem Projekt und sind nur für dich sichtbar. Wenn du im Chat ausdrücklich um Geltung überall bittest, speichert der Grünerator die Information als persönliche Erinnerung.
 
-Auf der Seite des Projekts findest du die Karte **Gedächtnis**. Dort siehst du deine Einträge für dieses Projekt, kannst mit **Hinzufügen** neue anlegen und sie bearbeiten oder löschen. Die Einträge sind nur für dich: andere Mitglieder sehen sie nicht, und in Chats anderer Projekte oder außerhalb von Projekten kommen sie nicht vor. Deine allgemeinen Erinnerungen gelten auch in Projekt-Chats. Verlässt du ein Projekt, werden deine Einträge dafür gelöscht.
+In der Karte **Gedächtnis** kannst du deine Einträge bearbeiten und löschen. Wenn du das Projekt verlässt, löscht der Grünerator deine Einträge für dieses Projekt.
 
 ## Temporärer Chat
 
-Für ein Gespräch, das keine Spuren hinterlassen soll, klickst du in einem neuen Chat unter dem Eingabefeld auf **Temporärer Chat**. Ein Hinweis über dem Chat zeigt dann an, dass er läuft.
+Wähle im Browser unter dem Eingabefeld eines neuen Chats **Temporärer Chat**. Der Hinweis über dem Chat zeigt dir, dass der Modus aktiv ist.
 
-- Der Chat erscheint nicht im Verlauf und nicht in der Suche, und der Grünerator greift später nicht darauf zurück.
-- Er läuft ohne Gedächtnis: Der Grünerator verwendet keine Erinnerungen und speichert keine neuen, auch nicht auf „Merk dir …" hin.
-- Er lässt sich nicht teilen.
-- 24 Stunden nach der letzten Nachricht wird er endgültig gelöscht, ohne Umweg über den Papierkorb.
+- Der Grünerator verwendet in diesem Chat keine Erinnerungen und legt keine neuen an.
+- Der Chat bleibt außerhalb von Verlauf und Suche. Er lässt sich nicht teilen.
+- Frühestens 24 Stunden nach der letzten Nachricht löscht der Grünerator den Chat automatisch und endgültig.
 
-Was du in einem temporären Chat erstellst — etwa Dokumente, Sharepics oder Dateien —, wird mit dem Chat **nicht** gelöscht. Es liegt danach an der gewohnten Stelle und bleibt, bis du es selbst löschst.
+**Separat gespeicherte Ergebnisse bleiben erhalten.** Ein im Chat erstelltes Dokument oder Sharepic findest du weiterhin an der gewohnten Stelle. Wenn du es entfernen willst, lösche es dort.
 
 ## Weiterlesen
 
-- [Den Grünerator personalisieren](../einrichten/gruenerator-personalisieren.mdx) — allgemeine Hinweise für jede Antwort hinterlegen
-- [Einstellungen](../../sonstiges/einstellungen.mdx) — alle Funktionen des Bereichs im Überblick
+- [Den Grünerator personalisieren](../einrichten/gruenerator-personalisieren.mdx)
+- [Alle Einstellungen im Überblick](../../sonstiges/einstellungen.mdx)

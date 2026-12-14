@@ -260,6 +260,7 @@ describe('connector directory criteria', () => {
     'my_tasks',
     'transcript',
     'recent',
+    'list_connections',
   ]);
 
   it('gives every tool a title, both hints and a short name', () => {
@@ -273,6 +274,17 @@ describe('connector directory criteria', () => {
       expect(typeof hints?.destructiveHint, name).toBe('boolean');
       // Directory policy §5.E: the title is an annotation too.
       expect(hints?.title, name).toBe(config.title);
+    }
+  });
+
+  // OpenAI's directory scan flags a write tool that reaches outside the
+  // Grünerator (Wolke, a fetched web page, a public listing) but claims
+  // openWorldHint: false.
+  it('marks write tools that reach outside the Grünerator as open-world', () => {
+    const tools = build(ALL_SCOPES).tools;
+    for (const name of ['notebooks_write', 'notebook_quellen_write', 'groups_write']) {
+      const hints = tools.get(name)?.config.annotations as { openWorldHint?: boolean };
+      expect(hints?.openWorldHint, name).toBe(true);
     }
   });
 

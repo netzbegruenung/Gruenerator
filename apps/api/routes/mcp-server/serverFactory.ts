@@ -91,6 +91,7 @@ import {
 import { registerReisekostenTools } from './reisekostenTools.js';
 import { registerSharepicApp } from './sharepicApp.js';
 import { registerSiteTools } from './siteTools.js';
+import { registerWolkeTools } from './wolkeTools.js';
 
 import type { UserLocale } from '../../agents/langgraph/ChatGraph/types.js';
 import type { QAResponse } from '../../services/notebook/types.js';
@@ -742,7 +743,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
       // Die Karten des Chats als zweistufiges confirm-Protokoll.
       registerAiTool(server, 'notebooks_write', notebooksTool, {
         title: 'Notebook anlegen oder ändern',
-        description: `Notebooks der Person anlegen und ändern: anlegen (create; mit wolkeFolder {connectionId, path} wird der Ordner importiert), Wolke-Ordner anhängen (add_wolke_folder), Dokumente hinzufügen (add_documents), umbenennen (rename), Beschreibung, Anweisung und Labels ändern (update), Sichtbarkeit ändern (set_visibility), mit einem Projekt teilen (share_to_group). create mit wolkeFolder, add_wolke_folder, set_visibility und share_to_group arbeiten zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück. Die id stammt aus notebooks action="list".`,
+        description: `Notebooks der Person anlegen und ändern: anlegen (create; mit wolkeFolder {connectionId, path} wird der Ordner importiert — nur Wolke-Verbindungen, die die Person für MCP freigegeben hat, connectionId aus wolke_dateien action="list_connections"), Wolke-Ordner anhängen (add_wolke_folder), Dokumente hinzufügen (add_documents), umbenennen (rename), Beschreibung, Anweisung und Labels ändern (update), Sichtbarkeit ändern (set_visibility), mit einem Projekt teilen (share_to_group). create mit wolkeFolder, add_wolke_folder, set_visibility und share_to_group arbeiten zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück. Die id stammt aus notebooks action="list".`,
         actions: [
           'create',
           'add_wolke_folder',
@@ -758,6 +759,8 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
           set_visibility: (args) => setNotebookVisibilityMcp(userId, args),
           share_to_group: (args) => shareNotebookMcp(userId, args),
         },
+        // create mit wolkeFolder und add_wolke_folder lesen aus der Nextcloud der Person.
+        openWorld: true,
       });
       registerAiTool(server, 'notebooks_delete', notebooksTool, {
         title: 'Notebook löschen',
@@ -780,6 +783,8 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
         title: 'Quellen eines Notebooks verwalten',
         description: `Die Quellen EINES eigenen Notebooks verwalten, direkt ohne Rückfrage: entfernen (remove — bleiben in der Bibliothek), verschieben oder kopieren (move/copy mit targetNotebookId), eigene Uploads umbenennen (rename) oder verschlagworten (tag mit add/remove), eine Notiz anlegen (add_note mit title + text) und EINE Webseite importieren (add_url — eine Seite, keine Website; erzeugt Einbettungen). notebookId und sourceId stammen aus notebook_quellen.`,
         actions: [...WRITE_ACTIONS],
+        // add_url ruft eine fremde Webseite ab.
+        openWorld: true,
       });
     }
   }
@@ -1032,6 +1037,8 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
         // add_text legt nur an; mit groups:write kommen update und set_visibility
         // dazu, die Bestehendes ändern.
         destructive: groupsWrite,
+        // set_visibility listet ein Projekt öffentlich, Beiträge sehen andere Personen.
+        openWorld: groupsWrite,
       });
     }
   }
@@ -1044,6 +1051,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
       read: contentRead,
       write: contentWrite,
     });
+    if (contentRead) registerWolkeTools(server, { userId, userLocale });
     if (sitesEntitled === true) {
       registerSiteTools(server, { userId, userLocale, read: contentRead, write: contentWrite });
     }

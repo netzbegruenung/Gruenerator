@@ -74,6 +74,18 @@ export function checkSiteHandle(
   return { ok: true, handle };
 }
 
+/** Why an address cannot be had, in the words server, web and app show. */
+export const SITE_HANDLE_MESSAGES = {
+  invalid:
+    'Die Adresse darf nur Kleinbuchstaben, Zahlen und Bindestriche enthalten und muss 3 bis 30 Zeichen lang sein',
+  reserved: 'Diese Adresse ist reserviert',
+  taken: 'Diese Adresse ist bereits vergeben',
+} as const;
+
+/** Shown instead of the address field once a site was published: the address stays. */
+export const SITE_ADDRESS_LOCKED_MESSAGE =
+  'Die Adresse lässt sich nach dem ersten Veröffentlichen nicht mehr ändern.';
+
 export const SITE_TITLE_MAX = 120;
 export const SITE_TAGLINE_MAX = 200;
 export const SITE_SECTION_TITLE_MAX = 120;
@@ -1357,6 +1369,50 @@ export const siteListItemSchema = siteSummarySchema.extend({
   is_creator: z.boolean(),
 });
 export type SiteListItem = z.infer<typeof siteListItemSchema>;
+
+/** What a site's card says about it: hidden by moderation, else published or draft. */
+export type SiteStatus = 'published' | 'draft' | 'hidden';
+
+export const SITE_STATUS_LABEL: Record<SiteStatus, string> = {
+  published: 'Veröffentlicht',
+  draft: 'Entwurf',
+  hidden: 'Ausgeblendet',
+};
+
+export function siteStatus(site: Pick<SiteSummary, 'moderation' | 'is_published'>): SiteStatus {
+  if (site.moderation !== 'ok') return 'hidden';
+  return site.is_published ? 'published' : 'draft';
+}
+
+/**
+ * The overview's sections, shared by web and app: sites I created (the personal quota counts
+ * these), project sites, and the rest shared with me. Empty sections are left out.
+ */
+export function siteSections(sites: readonly SiteListItem[]) {
+  return [
+    {
+      id: 'sites-mine',
+      title: 'Meine Websites',
+      sites: sites.filter((s) => s.group === null && s.is_creator),
+    },
+    { id: 'sites-projects', title: 'Projekte', sites: sites.filter((s) => s.group !== null) },
+    {
+      id: 'sites-shared',
+      title: 'Mit mir geteilt',
+      sites: sites.filter((s) => s.group === null && !s.is_creator),
+    },
+  ].filter((section) => section.sites.length > 0);
+}
+
+/** The personal quota; a full one still leaves project sites to project admins. */
+export function siteQuota(options: {
+  sites: readonly SiteListItem[];
+  limit: number;
+  canCreateInProject: boolean;
+}): { ownCount: number; full: boolean } {
+  const ownCount = options.sites.filter((s) => s.group === null && s.is_creator).length;
+  return { ownCount, full: ownCount >= options.limit && !options.canCreateInProject };
+}
 export const siteListResponseSchema = z.object({
   sites: z.array(siteListItemSchema),
   public_origin: z.string().nullable(),
@@ -1437,6 +1493,39 @@ export const siteMemberErrorSchema = z.object({
   error: z.string(),
   code: z.enum(['last_admin', 'not_eligible', 'not_personal']),
 });
+
+export type SiteMemberErrorCode = z.infer<typeof siteMemberErrorSchema>['code'];
+
+/** Role names as the share dialog and the app show them. */
+export const SITE_ROLE_LABEL: Record<SiteRole, string> = {
+  admin: 'Admin',
+  editor: 'Bearbeiten',
+  viewer: 'Ansehen',
+};
+
+const SITE_MEMBER_ERROR_MESSAGE: Record<SiteMemberErrorCode, string> = {
+  last_admin: 'Mindestens eine Person muss Admin bleiben.',
+  not_eligible: 'Diese Person kann nicht hinzugefügt werden.',
+  not_personal: 'Eine Projekt-Website teilst du über ihr Projekt.',
+};
+
+export function siteMemberErrorMessage(code: SiteMemberErrorCode): string {
+  return SITE_MEMBER_ERROR_MESSAGE[code];
+}
+
+/**
+ * What the caller may do with a site outside the editor, mirroring the server's role checks:
+ * admins publish, change the address, share with people, set up a domain and delete. A project
+ * site gets its other people through its project, so only a personal one is shared into
+ * projects (`not_personal`). The server still decides.
+ */
+export function siteCapabilities(site: Pick<SiteListItem, 'role' | 'group'>): {
+  manage: boolean;
+  shareProjects: boolean;
+} {
+  const manage = site.role === 'admin';
+  return { manage, shareProjects: manage && site.group === null };
+}
 
 /** A project a personal site is shared into; `write` lets its members edit. */
 export const siteGroupShareSchema = z.object({

@@ -1,16 +1,19 @@
 import { type NotifyKind } from '@gruenerator/chat';
 import { create } from 'zustand';
 
+/** The chat package's kinds, plus a confirmation the app shows on its own (Sites: „Website ist live“). */
+export type NoticeKind = NotifyKind | 'success';
+
 export interface Notice {
   id: number;
-  kind: NotifyKind;
+  kind: NoticeKind;
   message: string;
   description?: string;
 }
 
 interface NoticeState {
   notice: Notice | null;
-  show: (kind: NotifyKind, message: string, description?: string) => void;
+  show: (kind: NoticeKind, message: string, description?: string) => void;
   dismiss: (id: number) => void;
 }
 

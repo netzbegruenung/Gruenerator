@@ -55,6 +55,8 @@ const auth = betterAuth({
       clientRegistrationAllowedScopes: [CHAT_COMPLETIONS_SCOPE],
       allowDynamicClientRegistration: true,
       allowUnauthenticatedClientRegistration: true,
+      // Wie produktiv: übernommene Clients haben keine Ressourcen-Verknüpfung.
+      enforcePerClientResources: false,
     }) as unknown as BetterAuthPlugin,
   ],
 });
@@ -204,75 +206,80 @@ describe('resource indicator spelling (RFC 8707)', () => {
   // So wie der Browser: ohne Sitzung zu `/login`, dort anmelden, zurück zu
   // `authorize`, weiter zur Zustimmung. Login- und Zustimmungsseite schicken
   // die signierte Anfrage per `signedOAuthQuery` als `oauth_query` mit.
-  it('full flow with the slash spelling issues a token for the registered resource', async () => {
-    const clientId = await registerClaude();
-    const verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
-    const params = new URLSearchParams({
-      response_type: 'code',
-      client_id: clientId,
-      redirect_uri: CLAUDE_REDIRECT,
-      state: 'state-123',
-      code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
-      code_challenge_method: 'S256',
-      resource: `${RESOURCE}/`,
-    });
-    const authorize = await auth.handler(
-      new Request(`${BASE}/oauth2/authorize?${params.toString()}`)
-    );
-    const loginPage = new URL(authorize.headers.get('location') ?? '', 'https://gruenerator.eu');
-    expect(loginPage.pathname).toBe('/login');
-    // Ein Parameter, den unsere Loginseite selbst kennt, darf die Signatur nicht brechen.
-    loginPage.searchParams.set('login', 'gruenerator');
+  // `null`: ChatGPT (`openai-mcp`) schickt gar kein `resource`.
+  it.each([`${RESOURCE}/`, null])(
+    'full flow with resource %s issues a token for the registered resource',
+    async (resource) => {
+      const clientId = await registerClaude();
+      const verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
+      const params = new URLSearchParams({
+        response_type: 'code',
+        client_id: clientId,
+        redirect_uri: CLAUDE_REDIRECT,
+        state: 'state-123',
+        code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+        code_challenge_method: 'S256',
+      });
+      if (resource !== null) params.set('resource', resource);
+      const authorize = await auth.handler(
+        new Request(`${BASE}/oauth2/authorize?${params.toString()}`)
+      );
+      const loginPage = new URL(authorize.headers.get('location') ?? '', 'https://gruenerator.eu');
+      expect(loginPage.pathname).toBe('/login');
+      // Ein Parameter, den unsere Loginseite selbst kennt, darf die Signatur nicht brechen.
+      loginPage.searchParams.set('login', 'gruenerator');
 
-    const signUp = await auth.handler(
-      new Request(`${BASE}/sign-up/email`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: 'flow@example.org',
-          password: 'password-123456',
-          name: 'Flow',
-          oauth_query: signedOAuthQuery(loginPage.search),
-        }),
-      })
-    );
-    const cookie = signUp.headers
-      .getSetCookie()
-      .map((c) => c.split(';')[0])
-      .join('; ');
-    const resumed = (await signUp.json()) as { url?: string };
-    const consentPage = new URL(resumed.url ?? '', 'https://gruenerator.eu');
-    expect(consentPage.pathname).toBe('/oauth/consent');
+      const signUp = await auth.handler(
+        new Request(`${BASE}/sign-up/email`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: `flow-${resource === null ? 'none' : 'slash'}@example.org`,
+            password: 'password-123456',
+            name: 'Flow',
+            oauth_query: signedOAuthQuery(loginPage.search),
+          }),
+        })
+      );
+      const cookie = signUp.headers
+        .getSetCookie()
+        .map((c) => c.split(';')[0])
+        .join('; ');
+      const resumed = (await signUp.json()) as { url?: string };
+      const consentPage = new URL(resumed.url ?? '', 'https://gruenerator.eu');
+      expect(consentPage.pathname).toBe('/oauth/consent');
 
-    const consent = await auth.handler(
-      new Request(`${BASE}/oauth2/consent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', cookie },
-        body: JSON.stringify({ accept: true, oauth_query: signedOAuthQuery(consentPage.search) }),
-      })
-    );
-    const { url } = (await consent.json()) as { url: string };
-    const code = new URL(url).searchParams.get('code') ?? '';
-    const token = await auth.handler(
-      new Request(`${BASE}/oauth2/token`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          grant_type: 'authorization_code',
-          client_id: clientId,
-          code,
-          code_verifier: verifier,
-          redirect_uri: CLAUDE_REDIRECT,
-          resource: `${RESOURCE}/`,
-        }).toString(),
-      })
-    );
-    const { access_token } = (await token.json()) as { access_token: string };
-    const [, payload] = access_token.split('.');
-    const { aud } = JSON.parse(Buffer.from(payload ?? '', 'base64url').toString()) as {
-      aud: string[];
-    };
-    // Genau das `aud`, gegen das `verifyOAuthResourceRequest` prüft.
-    expect(aud).toContain(RESOURCE);
-  });
+      const consent = await auth.handler(
+        new Request(`${BASE}/oauth2/consent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', cookie },
+          body: JSON.stringify({ accept: true, oauth_query: signedOAuthQuery(consentPage.search) }),
+        })
+      );
+      const { url } = (await consent.json()) as { url: string };
+      const code = new URL(url).searchParams.get('code') ?? '';
+      const tokenParams = new URLSearchParams({
+        grant_type: 'authorization_code',
+        client_id: clientId,
+        code,
+        code_verifier: verifier,
+        redirect_uri: CLAUDE_REDIRECT,
+      });
+      if (resource !== null) tokenParams.set('resource', resource);
+      const token = await auth.handler(
+        new Request(`${BASE}/oauth2/token`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: tokenParams.toString(),
+        })
+      );
+      const { access_token } = (await token.json()) as { access_token: string };
+      const [, payload] = access_token.split('.');
+      const { aud } = JSON.parse(Buffer.from(payload ?? '', 'base64url').toString()) as {
+        aud: string[];
+      };
+      // Genau das `aud`, gegen das `verifyOAuthResourceRequest` prüft.
+      expect(aud).toContain(RESOURCE);
+    }
+  );
 });
