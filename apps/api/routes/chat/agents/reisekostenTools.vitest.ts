@@ -104,6 +104,19 @@ vi.mock('../../reisekosten/xlsxBuilder.js', () => ({
   buildReisekostenXlsx: () => Buffer.from('PK-xlsx'),
 }));
 
+// The Gliederung's Vorgabe (form + rates); default: none chosen = NRW built in.
+type Vorgabe = Awaited<
+  ReturnType<typeof import('../../../services/reisekosten/vorgabenService.js').aktiveVorgabe>
+>;
+let vorgabe: Vorgabe = { art: 'eingebaut', gliederung: null };
+vi.mock('../../../services/reisekosten/vorgabenService.js', () => ({
+  aktiveVorgabe: () => Promise.resolve(vorgabe),
+}));
+const fuelleVorgabe = vi.fn(() => Promise.resolve(Buffer.from('PK-gliederung')));
+vi.mock('../../../services/reisekosten/formularFuellen.js', () => ({
+  fuelleVorgabe: (...args: unknown[]) => fuelleVorgabe(...(args as [])),
+}));
+
 vi.mock('../services/computeAssetStorage.js', () => ({
   persistComputeAssets: (...args: unknown[]) => persistComputeAssets(...args),
 }));
@@ -752,6 +765,111 @@ describe('file format', () => {
       format: 'excel',
     });
     expect(files()).toEqual([expect.stringMatching(/\.pdf$/)]);
-    expect(out.note).toMatch(/nicht hinterlegt/);
+    expect(out.note).toMatch(/kein Formular hinterlegt/);
+  });
+});
+
+describe('Gliederung', () => {
+  const SAETZE = {
+    kmSatzPkw: 0.2,
+    kmSatzMotorrad: 0.1,
+    kmObergrenze: null,
+    verpflegungEintaegig: 10,
+    verpflegungAnreiseAbreise: 10,
+    verpflegungZwischentag: 20,
+    eintaegigMinStunden: 8,
+    abzugFruehstueck: 4,
+    abzugHauptmahlzeit: 8,
+    uebernachtungPauschale: 15,
+    fristMonate: 6,
+  };
+  const bayern = (formular: boolean, saetzeStandard = false): Vorgabe => ({
+    art: 'vorgabe',
+    gliederung: 'bayern',
+    name: 'Bayern',
+    quelle: 'landesverband',
+    saetze: SAETZE,
+    saetzeStandard,
+    formular: formular
+      ? { art: 'xlsx', fuellart: 'zellen', bytes: Buffer.from('x'), felder: [], name: 'by.xlsx' }
+      : null,
+  });
+
+  beforeEach(() => {
+    vorlage = Buffer.from('template');
+    rows = [];
+    fuelleVorgabe.mockClear();
+    persistComputeAssets.mockReset();
+    persistComputeAssets.mockImplementation((_user: string, payload: unknown) =>
+      Promise.resolve(payload)
+    );
+  });
+  afterEach(() => {
+    vorlage = null;
+    vorgabe = { art: 'eingebaut', gliederung: null };
+  });
+
+  const files = () =>
+    (persistComputeAssets.mock.calls[0]![1] as { files: Array<{ name: string }> }).files.map(
+      (f) => f.name
+    );
+
+  it('rechnet mit den Sätzen der Gliederung und speichert sie mit', async () => {
+    vorgabe = bayern(true);
+    const { ctx } = makeCtx();
+    const out = await run(makeReisekostenTool(ctx), {
+      ...complete(),
+      pdfErstellen: true,
+      format: 'formular',
+    });
+    expect(out.note).toMatch(/Excel-Formular von Bayern/);
+    expect(files()).toEqual([expect.stringMatching(/\.xlsx$/)]);
+    expect(fuelleVorgabe).toHaveBeenCalledTimes(1);
+    const gespeichert = rows[0]!.state as { saetze?: unknown; gliederung?: string };
+    expect(gespeichert.saetze).toEqual(SAETZE);
+    expect(gespeichert.gliederung).toBe('bayern');
+  });
+
+  it('nennt das Formular der Gliederung in der Formatfrage, nicht NRW', async () => {
+    vorgabe = bayern(true);
+    const { ctx } = makeCtx();
+    const out = await run(makeReisekostenTool(ctx), { ...complete(), pdfErstellen: false });
+    expect(out.note).toMatch(/Excel-Formular von Bayern/);
+    expect(out.note).not.toMatch(/NRW/);
+  });
+
+  it('ohne Formular gibt es nur die Aufstellung, und fehlende Sätze werden genannt', async () => {
+    vorgabe = bayern(false, true);
+    const { ctx } = makeCtx();
+    const out = await run(makeReisekostenTool(ctx), { ...complete(), pdfErstellen: true });
+    expect(files()).toEqual([expect.stringMatching(/\.pdf$/)]);
+    expect(String(out.hinweise)).toMatch(/keine Sätze hinterlegt/);
+  });
+
+  it('übernimmt keine Veranstaltung eines anderen Landesverbands', async () => {
+    vorgabe = bayern(false);
+    const { ctx } = makeCtx();
+    const out = await run(makeReisekostenTool(ctx), {
+      ...complete(),
+      veranstaltung: 'ldk-nrw',
+      pdfErstellen: false,
+    });
+    expect(String(out.hinweise)).toMatch(/anderen Landesverband/);
+    expect(String(out.fehler ?? '')).not.toMatch(/Landesdelegiertenkonferenz NRW/);
+  });
+
+  it('eine gespeicherte Abrechnung behält ihre Sätze', async () => {
+    const { ctx } = makeCtx();
+    await run(makeReisekostenTool(ctx), { ...complete(), pdfErstellen: true, format: 'pdf' });
+    expect((rows[0]!.state as { saetze?: unknown }).saetze).toBeUndefined();
+    vorgabe = bayern(true);
+    const slug = `${rows[0]!.titel.toLowerCase().replace(/\W+/g, '-')}-${rows[0]!.slug_suffix}`;
+    await run(makeReisekostenTool(ctx), {
+      ...complete(),
+      abrechnung: slug,
+      pdfErstellen: true,
+      format: 'pdf',
+    });
+    expect((rows[0]!.state as { saetze?: unknown }).saetze).toBeUndefined();
   });
 });

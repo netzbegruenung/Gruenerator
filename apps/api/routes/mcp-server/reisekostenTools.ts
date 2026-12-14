@@ -1,7 +1,7 @@
 /**
- * Reisekostenabrechnungen (NRW) über MCP: `reisekosten` liest (`content:read`),
+ * Reisekostenabrechnungen über MCP: `reisekosten` liest (`content:read`),
  * `reisekosten_write` rechnet, legt an und ändert (`content:write`). Beide
- * wickeln die Chat-Werkzeuge ein, die Rechnung (NRW-Kern, Prüfung, Excel/PDF)
+ * wickeln die Chat-Werkzeuge ein, die Rechnung (Sätze der Gliederung, Prüfung, Formular/PDF)
  * ist dieselbe.
  *
  * Unterschiede zum Chat:
@@ -140,9 +140,9 @@ export function registerReisekostenTools(
     registerAiTool(server, REISEKOSTEN_MCP_TOOL, readTool(makeReisekostenLesenTool(ctx)), {
       title: 'Reisekostenabrechnungen lesen',
       description:
-        'Listet die gespeicherten Reisekostenabrechnungen der Person (NRW-Formular, im Chat oder ' +
-        'unter Reisekosten angelegt) oder liest eine vollständig (abrechnung = slug aus der ' +
-        'Liste), mit Aufstellung, Status und absolutem Link. Nur Nordrhein-Westfalen.',
+        'Listet die gespeicherten Reisekostenabrechnungen der Person (im Chat oder unter ' +
+        'Reisekosten angelegt) oder liest eine vollständig (abrechnung = slug aus der ' +
+        'Liste), mit Aufstellung, Status und absolutem Link.',
       readOnly: true,
     });
   }
@@ -151,11 +151,12 @@ export function registerReisekostenTools(
     registerAiTool(server, REISEKOSTEN_MCP_WRITE_TOOL, writeTool(base, opts.userId, ctx), {
       title: 'Reisekostenabrechnung rechnen, anlegen und ändern',
       description:
-        'Reisekostenabrechnung nach den Sätzen des Landesverbands NRW (Formular ab 1.7.2025; ' +
-        'Rate de-DE/nrw, andere Landesverbände sind nicht abgedeckt) berechnen, prüfen, ' +
-        'speichern und ändern. Übergib alle Angaben der Person; fehlende Pflichtangaben kommen ' +
-        'als fehler/rueckfragen zurück, frag sie gebündelt ab. Mit pdfErstellen=true und dem ' +
-        'format, das die Person gewählt hat (excel = ausgefülltes Formular, pdf = Aufstellung), ' +
+        'Reisekostenabrechnung nach den Sätzen der Gliederung der Person (Landesverband oder ' +
+        'Bundesverband, gewählt in Einstellungen → Reisekosten; ohne Wahl NRW) berechnen, ' +
+        'prüfen, speichern und ändern. Übergib alle Angaben der Person; fehlende Pflichtangaben ' +
+        'kommen als fehler/rueckfragen zurück, frag sie gebündelt ab. Mit pdfErstellen=true und ' +
+        'dem format, das die Person gewählt hat (formular = ausgefülltes Formular der ' +
+        'Gliederung, pdf = Aufstellung), ' +
         'entsteht die Datei und die Abrechnung wird gespeichert; die Antwort enthält einen ' +
         'Download-Link (öffnet sich im Browser, in dem die Person im Grünerator angemeldet ist) ' +
         'und den Link zur Abrechnung. Das format nie selbst wählen, sondern fragen. ' +

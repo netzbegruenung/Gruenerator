@@ -18,9 +18,11 @@
  * liegt) oder die PDF-Aufstellung. Ohne `format` entsteht keine Datei, das
  * Werkzeug lässt erst fragen — das Modell wählt nicht für die Person.
  *
- * Die abrechenbaren Veranstaltungen (Bund + NRW, `veranstaltungenFuer`)
- * stehen in der Beschreibung mit Ort und Datum; `veranstaltung` füllt Anlass,
- * Ziel und Funktion, wenn das Modell sie nicht selbst nennt.
+ * Die abrechenbaren Veranstaltungen (Bund und alle Landesverbände,
+ * `abrechenbareVeranstaltungen`) stehen in der Beschreibung mit Ort und Datum;
+ * `veranstaltung` füllt Anlass, Ziel und Funktion, wenn das Modell sie nicht
+ * selbst nennt. Die Beschreibung entsteht ohne die Person; eine Veranstaltung
+ * eines anderen Landesverbands als ihrer Gliederung verwirft `execute`.
  *
  * Was die Person einmal unter Einstellungen → Reisekosten hinterlegt hat
  * (Funktion, Wahl/Beschluss, Anschrift, Telefon), trägt das Werkzeug selbst ein.
@@ -42,7 +44,7 @@ import {
   computeReisekosten,
   emptyReisekostenState,
   validateReisekosten,
-  veranstaltungenFuer,
+  abrechenbareVeranstaltungen,
   zeitraumText,
 } from '@gruenerator/shared/reisekosten';
 import { tool, type Tool } from 'ai';
@@ -56,12 +58,17 @@ import {
   listAbrechnungen,
   updateAbrechnung,
 } from '../../../services/reisekosten/abrechnungService.js';
+import { fuelleVorgabe } from '../../../services/reisekosten/formularFuellen.js';
 import { getFormularXlsx } from '../../../services/reisekosten/formularService.js';
 import { getReisekostenProfil } from '../../../services/reisekosten/profilService.js';
+import {
+  aktiveVorgabe,
+  type AktiveVorgabe,
+} from '../../../services/reisekosten/vorgabenService.js';
 import { deliverableContactOf } from '../../../services/user/accountContact.js';
 import { createLogger } from '../../../utils/logger.js';
 import { buildReisekostenPdf } from '../../reisekosten/pdfBuilder.js';
-import { buildReisekostenXlsx } from '../../reisekosten/xlsxBuilder.js';
+import { buildReisekostenXlsx, type TatsaechlicheReise } from '../../reisekosten/xlsxBuilder.js';
 import { getThreadAttachments } from '../services/attachmentPersistenceService.js';
 import { persistComputeAssets } from '../services/computeAssetStorage.js';
 import { extractTextContent } from '../services/messageHelpers.js';
@@ -80,17 +87,24 @@ export interface ReisekostenToolCtx {
   sse: SSEWriter;
 }
 
-/** Events an NRW claim can be for: federal ones and the NRW Landesverband's. */
-const NRW_VERANSTALTUNGEN = VERANSTALTUNGEN.filter(
-  (v) => !v.landesverband || v.landesverband === 'Nordrhein-Westfalen'
-);
-const [ersteId, ...weitereIds] = NRW_VERANSTALTUNGEN.map((v) => v.id);
+const [ersteId, ...weitereIds] = VERANSTALTUNGEN.map((v) => v.id);
 
 /** One line per event that can be claimed today: id | Anlass | Datum | Ort. */
 function veranstaltungenText(heute: Date): string {
-  return veranstaltungenFuer('Nordrhein-Westfalen', heute)
+  return abrechenbareVeranstaltungen(heute)
     .map((v) => [v.id, v.anlass, zeitraumText(v), v.ziel].filter(Boolean).join(' | '))
     .join('\n');
+}
+
+/**
+ * Is `id` an event the person's Gliederung can claim? Federal events always;
+ * a Landesverband's only for that Landesverband (no Gliederung chosen = NRW,
+ * as before the choice existed; `bund` = federal ones only).
+ */
+export function veranstaltungPasst(id: string | undefined, gliederungName: string | null): boolean {
+  const event = VERANSTALTUNGEN.find((v) => v.id === id);
+  if (!event?.landesverband) return true;
+  return event.landesverband === (gliederungName ?? 'Nordrhein-Westfalen');
 }
 
 /**
@@ -382,10 +396,11 @@ export const reisekostenToolInputSchema = z.object({
         'speichert die Abrechnung unter Reisekosten'
     ),
   format: z
-    .enum(['excel', 'pdf'])
+    .enum(['formular', 'excel', 'pdf'])
     .optional()
     .describe(
-      'Welche Datei die Person will: "excel" = das ausgefüllte Formular des Landesverbands, ' +
+      'Welche Datei die Person will: "formular" = das ausgefüllte Formular ihrer Gliederung ' +
+        '(Excel oder PDF, je nachdem, was hinterlegt ist; "excel" heißt dasselbe), ' +
         '"pdf" = eine Aufstellung zum Ausdrucken. Nur setzen, was die Person gesagt hat – ' +
         'nie selbst wählen.'
     ),
@@ -426,7 +441,7 @@ function splitHausnummer(stammdaten: ReisekostenState['stammdaten']): void {
  */
 function datesFromWeekdays(
   reise: ReisekostenState['reise'],
-  event: (typeof NRW_VERANSTALTUNGEN)[number] | undefined
+  event: (typeof VERANSTALTUNGEN)[number] | undefined
 ): ReisekostenState['reise'] {
   const beginn = deutschesDatum(reise.reisebeginn);
   const rueckkehr = deutschesDatum(reise.rueckkehr);
@@ -498,7 +513,7 @@ function mahlzeitenAuflösen(
 
 export function toReisekostenState(input: ReisekostenToolInput): ReisekostenState {
   const base = emptyReisekostenState();
-  const event = NRW_VERANSTALTUNGEN.find((v) => v.id === input.veranstaltung);
+  const event = VERANSTALTUNGEN.find((v) => v.id === input.veranstaltung);
   const fromEvent = event ? { anlass: event.anlass, ziel: event.ziel } : {};
   const stammdaten = {
     ...base.stammdaten,
@@ -757,7 +772,7 @@ function chatFindings(
  * event — and the next turn moved the return to 13.12. to match.
  */
 function passtZurVeranstaltung(state: ReisekostenState, id: string | undefined): Finding[] {
-  const event = NRW_VERANSTALTUNGEN.find((v) => v.id === id);
+  const event = VERANSTALTUNGEN.find((v) => v.id === id);
   if (!event?.beginn) return [];
   const eventBeginn = event.beginn.slice(0, 10);
   const eventEnde = (event.ende ?? event.beginn).slice(0, 10);
@@ -932,13 +947,100 @@ export function abrechnungszeitraum(
   };
 }
 
+const EINGEBAUT: AktiveVorgabe = { art: 'eingebaut', gliederung: null };
+
+/** The person's Gliederung Vorgabe; a lookup failure falls back to NRW as before. */
+async function vorgabeFuer(userId: string | null): Promise<AktiveVorgabe> {
+  if (!userId) return EINGEBAUT;
+  return aktiveVorgabe(userId).catch((err: unknown) => {
+    log.warn('[reisekosten] Vorgabe der Gliederung nicht lesbar', err);
+    return EINGEBAUT;
+  });
+}
+
+/**
+ * Put the rates the claim is computed with into `state`. A saved claim keeps
+ * the ones it was made with — a later change of the Gliederung's rates must not
+ * change what was already claimed; a new one takes the Gliederung's. Returns a
+ * note when the Gliederung has no rates of its own yet.
+ */
+export function saetzeAnwenden(
+  state: ReisekostenState,
+  gespeichert: ReisekostenAbrechnungRow | null,
+  vorgabe: AktiveVorgabe
+): string | null {
+  if (gespeichert) {
+    if (gespeichert.state.saetze) state.saetze = gespeichert.state.saetze;
+    if (gespeichert.state.gliederung) state.gliederung = gespeichert.state.gliederung;
+    return null;
+  }
+  if (vorgabe.art !== 'vorgabe') return null;
+  state.saetze = vorgabe.saetze;
+  state.gliederung = vorgabe.gliederung;
+  return vorgabe.saetzeStandard
+    ? `Für ${vorgabe.name} sind noch keine Sätze hinterlegt; gerechnet ist mit den steuerfreien ` +
+        'Pauschalen (0,30 €/km, 14/28 € Verpflegung). Die Sätze der Gliederung lassen sich in ' +
+        'Einstellungen → Reisekosten eintragen.'
+    : null;
+}
+
+interface FormularWahl {
+  /** How the model names it to the person. */
+  label: string;
+  endung: 'xlsx' | 'pdf';
+  /** Appended to the download note. */
+  hinweis: string;
+  bauen: (state: ReisekostenState, tatsaechlich: TatsaechlicheReise) => Promise<Buffer>;
+}
+
+/**
+ * The official form this claim can be filled into, or null: the built-in NRW
+ * Excel for a claim on NRW rates, else the uploaded form of the claim's
+ * Gliederung.
+ */
+async function formularFuer(
+  state: ReisekostenState,
+  vorgabe: AktiveVorgabe
+): Promise<FormularWahl | null> {
+  if (!state.saetze) {
+    const template = await getFormularXlsx(state.rateKey);
+    if (!template) return null;
+    return {
+      label: 'das Excel-Formular des Landesverbands NRW',
+      endung: 'xlsx',
+      hinweis: '',
+      bauen: (s, tatsaechlich) =>
+        Promise.resolve(buildReisekostenXlsx(s, template, new Date(), tatsaechlich)),
+    };
+  }
+  if (vorgabe.art !== 'vorgabe' || !vorgabe.formular || vorgabe.gliederung !== state.gliederung) {
+    return null;
+  }
+  const f = vorgabe.formular;
+  const art = f.art === 'xlsx' ? 'Excel-Formular' : 'PDF-Formular';
+  return {
+    label: `das ${art} von ${vorgabe.name}`,
+    endung: f.art,
+    hinweis:
+      '; automatisch zugeordnet (experimentell) – die Person soll die Felder vor dem Einreichen ' +
+      'prüfen' +
+      (f.art === 'pdf' ? '; die Aufstellung mit den Tagen hängt hinten an' : ''),
+    bauen: async (s, tatsaechlich) => {
+      const c = computeReisekosten(s);
+      const aufstellung = f.art === 'pdf' ? await buildReisekostenPdf(s, tatsaechlich) : null;
+      return fuelleVorgabe(f, s, c, new Date(), aufstellung);
+    },
+  };
+}
+
 export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
   return tool({
     description:
-      'Reisekostenabrechnung nach den Sätzen des Landesverbands NRW (Formular ab 1.7.2025) ' +
-      'berechnen und prüfen. Übergib alle bekannten Angaben aus Gespräch und Belegen; fehlende ' +
+      'Reisekostenabrechnung nach den Sätzen der Gliederung der Person berechnen und prüfen ' +
+      '(gewählt in Einstellungen → Reisekosten; ohne Wahl Landesverband NRW, Formular ab ' +
+      '1.7.2025). Übergib alle bekannten Angaben aus Gespräch und Belegen; fehlende ' +
       'Pflichtangaben kommen als Befund zurück. Mit pdfErstellen=true und dem format, das die ' +
-      'Person gewählt hat, entsteht das ausgefüllte Excel-Formular des Landesverbands oder eine ' +
+      'Person gewählt hat, entsteht das ausgefüllte Formular der Gliederung oder eine ' +
       'PDF-Aufstellung zum Download, und die Abrechnung wird unter Reisekosten gespeichert; ' +
       'ein weiterer Aufruf im selben Chat ' +
       'aktualisiert sie. Funktion, Anschrift und Telefon aus den Einstellungen der Person trägt ' +
@@ -948,6 +1050,14 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
     inputSchema: reisekostenToolInputSchema,
     execute: async (input) => {
       const userId = ctx.state.agentConfig?.userId ?? null;
+      const vorgabe = await vorgabeFuer(userId);
+      // The description lists every Landesverband's events; one of another
+      // Landesverband than the person's is a wrong guess, not a prefill.
+      const fremdeVeranstaltung = !veranstaltungPasst(
+        input.veranstaltung,
+        vorgabe.art === 'vorgabe' ? vorgabe.name : null
+      );
+      if (fremdeVeranstaltung) input = { ...input, veranstaltung: undefined };
       const state = toReisekostenState(input);
       const [, gespeichert] = await Promise.all([
         fillFromAccount(state, userId),
@@ -965,6 +1075,7 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
             'Mit reisekosten_abrechnungen die eigenen Abrechnungen auflisten.',
         };
       }
+      const saetzeHinweis = saetzeAnwenden(state, gespeichert || null, vorgabe);
       const gesagt = await personText(ctx.state);
       const text = gesagt === null ? null : `${gesagt}\n${gespeicherterText(gespeichert)}`;
       const verworfen = nurGenanntes(state, text);
@@ -976,6 +1087,13 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
       const c = computeReisekosten(zeitraum.state);
       const fehler = findings.filter((f) => f.level === 'error').map((f) => f.message);
       const hinweise = findings.filter((f) => f.level !== 'error').map((f) => f.message);
+      if (saetzeHinweis) hinweise.push(saetzeHinweis);
+      if (fremdeVeranstaltung) {
+        hinweise.push(
+          'Die gewählte Veranstaltung gehört zu einem anderen Landesverband als der Gliederung ' +
+            'der Person und ist nicht übernommen; Anlass und Ziel stehen so, wie sie sie genannt hat.'
+        );
+      }
 
       const rueckfragen = offeneFragen(state);
       const reise = {
@@ -996,10 +1114,9 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
         auszahlung: c.auszahlung,
       };
 
-      const excelDa = (await getFormularXlsx(state.rateKey)) !== null;
-      const formatFrage = excelDa
-        ? 'frag, ob sie das ausgefüllte Excel-Formular des Landesverbands oder eine ' +
-          'PDF-Aufstellung möchte'
+      const formular = await formularFuer(state, vorgabe);
+      const formatFrage = formular
+        ? `frag, ob sie ${formular.label} ausgefüllt oder eine PDF-Aufstellung möchte`
         : null;
 
       if (!input.pdfErstellen) {
@@ -1028,8 +1145,8 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
         };
       }
 
-      // Without the template only the PDF exists, so there is nothing to choose.
-      const format = excelDa ? input.format : 'pdf';
+      // Without a form only the statement exists, so there is nothing to choose.
+      const format = formular ? (input.format === 'excel' ? 'formular' : input.format) : 'pdf';
       if (!format) {
         return {
           ok: true,
@@ -1043,19 +1160,20 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
       if (!userId) return { error: 'Keine Sitzung — die Datei kann nicht gespeichert werden.' };
 
       const baseName = `reisekosten-${state.reise.rueckkehr.slice(0, 10) || 'abrechnung'}`;
-      const fileName = `${baseName}.${format === 'excel' ? 'xlsx' : 'pdf'}`;
+      const endung = format === 'formular' && formular ? formular.endung : 'pdf';
+      const fileName = `${baseName}.${endung}`;
       let bytes: Buffer;
       try {
-        const template = format === 'excel' ? await getFormularXlsx(state.rateKey) : null;
-        bytes = template
-          ? buildReisekostenXlsx(zeitraum.state, template, new Date(), zeitraum.tatsaechlich)
-          : await buildReisekostenPdf(zeitraum.state, zeitraum.tatsaechlich);
+        bytes =
+          format === 'formular' && formular
+            ? await formular.bauen(zeitraum.state, zeitraum.tatsaechlich)
+            : await buildReisekostenPdf(zeitraum.state, zeitraum.tatsaechlich);
       } catch (err) {
         log.error(
           `[ReisekostenTool] ${format} failed: ${err instanceof Error ? err.message : err}`
         );
         return {
-          error: `Die ${format === 'excel' ? 'Excel-Datei' : 'PDF-Datei'} konnte nicht erstellt werden.`,
+          error: `Die ${endung === 'xlsx' ? 'Excel-Datei' : 'PDF-Datei'} konnte nicht erstellt werden.`,
         };
       }
       const files = [{ name: fileName, b64: bytes.toString('base64') }];
@@ -1105,11 +1223,12 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
         ...(hinweise.length > 0 && { hinweise }),
         note:
           `"${fileName}" steht bereits zum Download bereit` +
-          (format === 'excel'
-            ? ' (das ausgefüllte Formular des Landesverbands)'
-            : ' (eine Aufstellung, nicht das Formular des Landesverbands)') +
-          (input.format === 'excel' && !excelDa
-            ? '. Das Excel-Formular ist auf diesem Server nicht hinterlegt, sag das'
+          (format === 'formular' && formular
+            ? ` (${formular.label}, ausgefüllt${formular.hinweis})`
+            : ' (eine Aufstellung, nicht das Formular der Gliederung)') +
+          (input.format && input.format !== 'pdf' && !formular
+            ? '. Für die Gliederung ist kein Formular hinterlegt – sag das und dass es sich in ' +
+              'Einstellungen → Reisekosten hochladen lässt'
             : '') +
           '. Erwähne das kurz; für die Datei KEINEN Link ausgeben. Will die Person das andere ' +
           'Format, erneut mit pdfErstellen=true und dem anderen format aufrufen. ' +
