@@ -12,9 +12,11 @@
  * fehlt, meldet `validateReisekosten` als Befund zurück — das ist die Rückfrage-
  * liste für den nächsten Turn.
  *
- * Die Dateien laufen über die Rechenkarte (`computedResult` + `compute`-Event),
- * wie bei `fill_pdf_form`: das Excel-Formular des Landesverbands (ausgefüllt,
- * wenn die Vorlage im internen Checkout liegt) und die PDF-Aufstellung.
+ * Die Datei läuft über die Rechenkarte (`computedResult` + `compute`-Event),
+ * wie bei `fill_pdf_form`. Welche, sagt die Person (`format`): das ausgefüllte
+ * Excel-Formular des Landesverbands (nur wenn die Vorlage im internen Checkout
+ * liegt) oder die PDF-Aufstellung. Ohne `format` entsteht keine Datei, das
+ * Werkzeug lässt erst fragen — das Modell wählt nicht für die Person.
  *
  * Die abrechenbaren Veranstaltungen (Bund + NRW, `veranstaltungenFuer`)
  * stehen in der Beschreibung mit Ort und Datum; `veranstaltung` füllt Anlass,
@@ -376,8 +378,16 @@ export const reisekostenToolInputSchema = z.object({
   pdfErstellen: z
     .boolean()
     .describe(
-      'true erst, wenn die Person die Aufstellung bestätigt hat: erstellt die Dateien und ' +
+      'true erst, wenn die Person die Aufstellung bestätigt hat: erstellt die Datei und ' +
         'speichert die Abrechnung unter Reisekosten'
+    ),
+  format: z
+    .enum(['excel', 'pdf'])
+    .optional()
+    .describe(
+      'Welche Datei die Person will: "excel" = das ausgefüllte Formular des Landesverbands, ' +
+        '"pdf" = eine Aufstellung zum Ausdrucken. Nur setzen, was die Person gesagt hat – ' +
+        'nie selbst wählen.'
     ),
 });
 
@@ -927,9 +937,10 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
     description:
       'Reisekostenabrechnung nach den Sätzen des Landesverbands NRW (Formular ab 1.7.2025) ' +
       'berechnen und prüfen. Übergib alle bekannten Angaben aus Gespräch und Belegen; fehlende ' +
-      'Pflichtangaben kommen als Befund zurück. Mit pdfErstellen=true entstehen das ausgefüllte ' +
-      'Excel-Formular des Landesverbands und eine PDF-Aufstellung zum Download, und die ' +
-      'Abrechnung wird unter Reisekosten gespeichert; ein weiterer Aufruf im selben Chat ' +
+      'Pflichtangaben kommen als Befund zurück. Mit pdfErstellen=true und dem format, das die ' +
+      'Person gewählt hat, entsteht das ausgefüllte Excel-Formular des Landesverbands oder eine ' +
+      'PDF-Aufstellung zum Download, und die Abrechnung wird unter Reisekosten gespeichert; ' +
+      'ein weiterer Aufruf im selben Chat ' +
       'aktualisiert sie. Funktion, Anschrift und Telefon aus den Einstellungen der Person trägt ' +
       'das Werkzeug selbst ein – nicht danach fragen, solange kein Befund sie verlangt.\n\n' +
       'Bekannte Veranstaltungen (id | Anlass | Datum | Ort):\n' +
@@ -985,6 +996,12 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
         auszahlung: c.auszahlung,
       };
 
+      const excelDa = (await getFormularXlsx(state.rateKey)) !== null;
+      const formatFrage = excelDa
+        ? 'frag, ob sie das ausgefüllte Excel-Formular des Landesverbands oder eine ' +
+          'PDF-Aufstellung möchte'
+        : null;
+
       if (!input.pdfErstellen) {
         return {
           ok: true,
@@ -998,45 +1015,50 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
               ? 'Frag alles aus "fehler" und "rueckfragen" gebündelt in EINER Rückfrage ab und ' +
                 'nenne dabei Reisebeginn und Rückkehr aus "reise" mit Wochentag, damit die Person ' +
                 'die Tage prüfen kann.'
-              : 'Zeig die Aufstellung und lass sie bestätigen, bevor du mit pdfErstellen=true aufrufst.',
+              : `Zeig die Aufstellung und lass sie bestätigen${formatFrage ? `; ${formatFrage}` : ''}. ` +
+                'Erst danach mit pdfErstellen=true aufrufen.',
         };
       }
 
       if (fehler.length > 0) {
         return {
-          error: 'Das PDF wurde NICHT erstellt – die Abrechnung ist noch unvollständig.',
+          error: 'Die Datei wurde NICHT erstellt – die Abrechnung ist noch unvollständig.',
           fehler,
           ...(hinweise.length > 0 && { hinweise }),
         };
       }
 
-      if (!userId) return { error: 'Keine Sitzung — das PDF kann nicht gespeichert werden.' };
-
-      let bytes: Buffer;
-      try {
-        bytes = await buildReisekostenPdf(zeitraum.state, zeitraum.tatsaechlich);
-      } catch (err) {
-        log.error(`[ReisekostenTool] PDF failed: ${err instanceof Error ? err.message : err}`);
-        return { error: 'Das PDF konnte nicht erstellt werden.' };
+      // Without the template only the PDF exists, so there is nothing to choose.
+      const format = excelDa ? input.format : 'pdf';
+      if (!format) {
+        return {
+          ok: true,
+          aufstellung,
+          note:
+            `Noch keine Datei erstellt: ${formatFrage}. Danach erneut mit pdfErstellen=true ` +
+            'und format aufrufen.',
+        };
       }
+
+      if (!userId) return { error: 'Keine Sitzung — die Datei kann nicht gespeichert werden.' };
 
       const baseName = `reisekosten-${state.reise.rueckkehr.slice(0, 10) || 'abrechnung'}`;
-      const fileName = `${baseName}.pdf`;
-      const files = [{ name: fileName, b64: bytes.toString('base64') }];
-      const template = await getFormularXlsx(state.rateKey);
-      if (template) {
-        try {
-          const xlsx = buildReisekostenXlsx(
-            zeitraum.state,
-            template,
-            new Date(),
-            zeitraum.tatsaechlich
-          );
-          files.unshift({ name: `${baseName}.xlsx`, b64: xlsx.toString('base64') });
-        } catch (err) {
-          log.error(`[ReisekostenTool] Excel failed: ${err instanceof Error ? err.message : err}`);
-        }
+      const fileName = `${baseName}.${format === 'excel' ? 'xlsx' : 'pdf'}`;
+      let bytes: Buffer;
+      try {
+        const template = format === 'excel' ? await getFormularXlsx(state.rateKey) : null;
+        bytes = template
+          ? buildReisekostenXlsx(zeitraum.state, template, new Date(), zeitraum.tatsaechlich)
+          : await buildReisekostenPdf(zeitraum.state, zeitraum.tatsaechlich);
+      } catch (err) {
+        log.error(
+          `[ReisekostenTool] ${format} failed: ${err instanceof Error ? err.message : err}`
+        );
+        return {
+          error: `Die ${format === 'excel' ? 'Excel-Datei' : 'PDF-Datei'} konnte nicht erstellt werden.`,
+        };
       }
+      const files = [{ name: fileName, b64: bytes.toString('base64') }];
       const payload = await persistComputeAssets(userId, {
         operation: 'Reisekostenabrechnung',
         entries: [
@@ -1071,24 +1093,26 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
         log.error(`[ReisekostenTool] save failed: ${err instanceof Error ? err.message : err}`);
       }
 
-      const fileNames = files.map((f) => f.name);
       log.info(
-        `[ReisekostenTool] built ${fileNames.join(', ')}, gesamt=${c.gesamt}, ` +
+        `[ReisekostenTool] built ${fileName}, gesamt=${c.gesamt}, ` +
           `abrechnung=${gespeichertUnter?.slug ?? 'nicht gespeichert'}`
       );
       return {
         ok: true,
         fileName,
-        dateien: fileNames,
         aufstellung,
         ...(gespeichertUnter && { abrechnung: gespeichertUnter }),
         ...(hinweise.length > 0 && { hinweise }),
         note:
-          `${fileNames.map((n) => `"${n}"`).join(' und ')} stehen bereits zum Download bereit` +
-          (fileNames.length > 1
-            ? ' — die .xlsx ist das ausgefüllte Formular des Landesverbands, das PDF eine Aufstellung'
+          `"${fileName}" steht bereits zum Download bereit` +
+          (format === 'excel'
+            ? ' (das ausgefüllte Formular des Landesverbands)'
+            : ' (eine Aufstellung, nicht das Formular des Landesverbands)') +
+          (input.format === 'excel' && !excelDa
+            ? '. Das Excel-Formular ist auf diesem Server nicht hinterlegt, sag das'
             : '') +
-          '. Erwähne das kurz; für die Dateien KEINEN Link ausgeben. ' +
+          '. Erwähne das kurz; für die Datei KEINEN Link ausgeben. Will die Person das andere ' +
+          'Format, erneut mit pdfErstellen=true und dem anderen format aufrufen. ' +
           (gespeichertUnter
             ? `Die Abrechnung ist unter Reisekosten ${gespeichertUnter.neu ? 'gespeichert' : 'aktualisiert'}: ` +
               `nenne den Link [In Reisekosten öffnen](${gespeichertUnter.link}) — dort lassen sich ` +

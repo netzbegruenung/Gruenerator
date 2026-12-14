@@ -3,7 +3,7 @@
  * asset storage is mocked. The guarantees under test: no PDF while the claim
  * is incomplete, and a missing IBAN never blocks the PDF.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import {
   datumMitWochentag,
@@ -93,6 +93,15 @@ vi.mock('../../../services/reisekosten/abrechnungService.js', () => ({
     if (row) Object.assign(row, { state: patch.state, titel: patch.state.reise.anlass });
     return Promise.resolve(row ?? null);
   },
+}));
+
+// The Excel template lives in the internal checkout; null = not on this server.
+let vorlage: Buffer | null = null;
+vi.mock('../../../services/reisekosten/formularService.js', () => ({
+  getFormularXlsx: () => Promise.resolve(vorlage),
+}));
+vi.mock('../../reisekosten/xlsxBuilder.js', () => ({
+  buildReisekostenXlsx: () => Buffer.from('PK-xlsx'),
 }));
 
 vi.mock('../services/computeAssetStorage.js', () => ({
@@ -678,5 +687,71 @@ describe('saved Abrechnungen', () => {
     const eine = await run(lesen, { abrechnung: eintrag!.slug });
     expect(eine.aufstellung).toMatchObject({ gesamt: 325.13 });
     expect(eine.note).toMatch(/ALLEN Angaben/);
+  });
+});
+
+describe('file format', () => {
+  beforeEach(() => {
+    vorlage = Buffer.from('template');
+    rows = [];
+    persistComputeAssets.mockReset();
+    persistComputeAssets.mockImplementation((_user: string, payload: unknown) =>
+      Promise.resolve(payload)
+    );
+  });
+  afterEach(() => {
+    vorlage = null;
+  });
+
+  const files = () =>
+    (persistComputeAssets.mock.calls[0]![1] as { files: Array<{ name: string }> }).files.map(
+      (f) => f.name
+    );
+
+  it('asks for Excel or PDF with the confirmation', async () => {
+    const { ctx } = makeCtx();
+    const out = await run(makeReisekostenTool(ctx), { ...complete(), pdfErstellen: false });
+    expect(out.note).toMatch(/Excel-Formular.*PDF-Aufstellung/);
+  });
+
+  it('makes no file and saves nothing until the person has chosen', async () => {
+    const { ctx, sent } = makeCtx();
+    const out = await run(makeReisekostenTool(ctx), { ...complete(), pdfErstellen: true });
+    expect(out.note).toMatch(/Noch keine Datei/);
+    expect(persistComputeAssets).not.toHaveBeenCalled();
+    expect(sent).toHaveLength(0);
+    expect(rows).toHaveLength(0);
+  });
+
+  it('makes only the Excel form when asked for Excel', async () => {
+    const { ctx } = makeCtx();
+    const out = await run(makeReisekostenTool(ctx), {
+      ...complete(),
+      pdfErstellen: true,
+      format: 'excel',
+    });
+    expect(files()).toEqual([expect.stringMatching(/\.xlsx$/)]);
+    expect(out.fileName).toMatch(/\.xlsx$/);
+    expect(rows).toHaveLength(1);
+  });
+
+  it('makes only the PDF when asked for PDF', async () => {
+    const { ctx } = makeCtx();
+    await run(makeReisekostenTool(ctx), { ...complete(), pdfErstellen: true, format: 'pdf' });
+    expect(files()).toEqual([expect.stringMatching(/\.pdf$/)]);
+  });
+
+  it('offers no choice and makes the PDF when the template is missing', async () => {
+    vorlage = null;
+    const { ctx } = makeCtx();
+    const vorschau = await run(makeReisekostenTool(ctx), { ...complete(), pdfErstellen: false });
+    expect(vorschau.note).not.toMatch(/Excel/);
+    const out = await run(makeReisekostenTool(ctx), {
+      ...complete(),
+      pdfErstellen: true,
+      format: 'excel',
+    });
+    expect(files()).toEqual([expect.stringMatching(/\.pdf$/)]);
+    expect(out.note).toMatch(/nicht hinterlegt/);
   });
 });

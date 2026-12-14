@@ -333,7 +333,7 @@ function parseReisekostenVM(args: unknown, result: unknown): ToolResultVM {
   const offen = getArray(result, 'fehler')?.length ?? 0;
   const gespeichert = getObject(result, 'abrechnung') ? ' Unter Reisekosten gespeichert.' : '';
   const suffix = fileName
-    ? ` PDF „${fileName}" erstellt.${gespeichert}`
+    ? ` „${fileName}" erstellt.${gespeichert}`
     : offen > 0
       ? ` ${offen} Angabe(n) fehlen noch.`
       : '';
