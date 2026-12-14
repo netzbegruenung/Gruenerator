@@ -13,6 +13,13 @@
 import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
 
+import {
+  orderSiteDomainBodySchema,
+  orderSiteDomainResponseSchema,
+  searchSiteDomainOffersBodySchema,
+  siteDomainOffersResponseSchema,
+  siteDomainPurchaseResponseSchema,
+} from '../schemas/siteDomainOrders.js';
 import { setSiteDomainBodySchema, siteDomainResponseSchema } from '../schemas/siteDomains.js';
 import { siteGenerateBodySchema } from '../schemas/siteGeneration.js';
 import { siteUndoBodySchema } from '../schemas/siteOps.js';
@@ -396,6 +403,67 @@ export const sitesContract = c.router({
       500: sitesErrorSchema,
     },
     summary: 'Disconnect the own domain of a site',
+  },
+
+  /**
+   * GET /api/sites/:id/domain/purchase — whether this site may buy a domain, and its latest order
+   * (admin of the site).
+   */
+  getSiteDomainPurchase: {
+    method: 'GET',
+    path: '/api/sites/:id/domain/purchase',
+    pathParams: z.object({ id: z.string().guid() }),
+    responses: {
+      200: siteDomainPurchaseResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Get the domain purchase state of a site',
+  },
+
+  /**
+   * POST /api/sites/:id/domain/offers — free names and prices for a label (`anna-mueller`).
+   * 400 invalid label, 503 purchase off or registrar unreachable.
+   */
+  searchSiteDomainOffers: {
+    method: 'POST',
+    path: '/api/sites/:id/domain/offers',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: searchSiteDomainOffersBodySchema,
+    responses: {
+      200: siteDomainOffersResponseSchema,
+      400: sitesErrorSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      503: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Search domains to buy for a site',
+  },
+
+  /**
+   * POST /api/sites/:id/domain/order — order a domain; answers the Mollie checkout to send the
+   * person to. 400 invalid, 409 taken / open order / site has a domain, 503 off or unreachable.
+   */
+  orderSiteDomain: {
+    method: 'POST',
+    path: '/api/sites/:id/domain/order',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: orderSiteDomainBodySchema,
+    responses: {
+      200: orderSiteDomainResponseSchema,
+      400: sitesErrorSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      409: sitesErrorSchema,
+      503: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Order a domain for a site',
   },
 
   /**
