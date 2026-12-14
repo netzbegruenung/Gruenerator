@@ -16,6 +16,11 @@ export interface NextcloudShareLink {
   /** Password of a protected share, `null` for an open one. */
   password: string | null;
   is_active: boolean;
+  /**
+   * The person allows MCP clients (Claude, ChatGPT …) to read this share.
+   * Off unless switched on under Einstellungen → Wolke.
+   */
+  mcp_enabled: boolean;
   created_at: string;
   updated_at?: string | undefined;
 }
@@ -76,4 +81,5 @@ export interface ShareLinkUpdates {
   /** A string sets the password, `null` removes it, absent leaves it alone. */
   password?: string | null | undefined;
   is_active?: boolean | undefined;
+  mcp_enabled?: boolean | undefined;
 }

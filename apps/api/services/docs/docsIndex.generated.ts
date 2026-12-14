@@ -2462,6 +2462,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
     "pageTitle": "Wie binde ich die Grüne Wolke ein?",
+    "heading": "In Claude, ChatGPT und anderen KI-Apps",
+    "anchor": "#in-claude-chatgpt-und-anderen-ki-apps",
+    "category": "Guides",
+    "text": "Wenn du den Grünerator mit einem KI-Chat verbunden hast, kann dieser deine Wolke-Ordner lesen. Das ist für jeden Ordner erst einmal aus. Schalte es unter Einstellungen → Wolke & Grüne Tools an der Verbindung mit Über MCP abrufbar ein. Danach kann die KI-App den Ordner durchsehen, Dateien suchen und ihren Text lesen. Ändern oder löschen kann sie nichts. Ordner, die andere mit deinem Projekt geteilt haben, bleiben für KI-Apps gesperrt. Bedenke, dass der Text der gelesenen Dateien an den Anbieter der KI-App geht. Schalte den Zugriff deshalb nur für Ordner ein, deren Inhalt dort hin darf."
+  },
+  {
+    "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
+    "pageTitle": "Wie binde ich die Grüne Wolke ein?",
     "heading": "Schritt 1: Ordner auswählen",
     "anchor": "#schritt-1-ordner-auswählen",
     "category": "Guides",
@@ -2745,7 +2753,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Deine eigenen Inhalte",
     "anchor": "#deine-eigenen-inhalte",
     "category": "Guides",
-    "text": "Weil die Verbindung an deinem Konto hängt, erreicht dein Assistent auch das, was im Grünerator dir gehört: Dokumente, Tabellen und Präsentationen, Boards und Aufgaben, Notebooks, Projekte und Medien — je nachdem, wozu du beim Verbinden zugestimmt hast. „Liste meine Notebooks auf\" „Was steht in meinem Wahlkampf-Notebook zur Verkehrswende?\" „Welche Aufgaben sind bei mir noch offen?\" „Leg mir ein Dokument mit einer Rede zum Thema X an\" Beim Notebook bekommst du eine belegte Antwort samt Quellenliste zurück. Die Suche im Parteikorpus liefert dagegen die gefundenen Textstellen und keine fertig formulierte Antwort — die schreibt dein KI-Assistent selbst daraus. Das ist der Unterschied zum Grünerator-Chat, der die Synthese übernimmt. Aktionen, die etwas löschen oder nach außen sichtbar machen, fragen immer zuerst nach. Erst nach deinem Ja werden sie ausgeführt."
+    "text": "Weil die Verbindung an deinem Konto hängt, erreicht dein Assistent auch das, was im Grünerator dir gehört: Dokumente, Tabellen und Präsentationen, Boards und Aufgaben, Notebooks, Projekte und Medien — je nachdem, wozu du beim Verbinden zugestimmt hast. „Liste meine Notebooks auf\" „Was steht in meinem Wahlkampf-Notebook zur Verkehrswende?\" „Welche Aufgaben sind bei mir noch offen?\" „Leg mir ein Dokument mit einer Rede zum Thema X an\" Beim Notebook bekommst du eine belegte Antwort samt Quellenliste zurück. Die Suche im Parteikorpus liefert dagegen die gefundenen Textstellen und keine fertig formulierte Antwort — die schreibt dein KI-Assistent selbst daraus. Das ist der Unterschied zum Grünerator-Chat, der die Synthese übernimmt. Wolke-Ordner liest dein Assistent nur, wenn du es für den Ordner unter Einstellungen → Wolke & Grüne Tools mit Über MCP abrufbar eingeschaltet hast (so geht's). „Was liegt in meinem Wolke-Ordner Anträge?\" Aktionen, die etwas löschen oder nach außen sichtbar machen, fragen immer zuerst nach. Erst nach deinem Ja werden sie ausgeführt."
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",

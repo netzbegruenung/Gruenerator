@@ -8,6 +8,8 @@ export interface ShareLink {
   is_active?: boolean;
   /** Die Freigabe ist passwortgeschützt; das Passwort selbst bleibt auf dem Server. */
   has_password?: boolean;
+  /** MCP-Clients (Claude, ChatGPT …) dürfen diese Freigabe lesen. Standard aus. */
+  mcp_enabled?: boolean;
   created_at?: string;
   updated_at?: string;
   display_name?: string;

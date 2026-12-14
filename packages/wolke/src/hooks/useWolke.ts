@@ -7,6 +7,7 @@ import {
   fetchLinkGroupShares,
   fetchShareLinks,
   fetchSharedWithMe,
+  setShareLinkMcpEnabled,
   shareLinkWithGroup,
   testConnection,
   unshareLinkFromGroup,
@@ -79,6 +80,19 @@ export function useUpdateShareLinkPassword() {
   return useMutation({
     mutationFn: ({ id, password }: { id: string; password: string | null }) =>
       updateShareLinkPassword(id, password),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: wolkeKeys.shareLinks(),
+      });
+    },
+  });
+}
+
+export function useSetShareLinkMcpEnabled() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
+      setShareLinkMcpEnabled(id, enabled),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: wolkeKeys.shareLinks(),

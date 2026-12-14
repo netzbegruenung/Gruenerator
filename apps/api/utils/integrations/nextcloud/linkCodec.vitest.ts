@@ -21,6 +21,7 @@ const LINK = {
   share_token: 'Tok123',
   password: SECRET,
   is_active: true,
+  mcp_enabled: true,
   created_at: '2026-12-01T00:00:00.000Z',
 };
 
@@ -29,6 +30,11 @@ describe('linkCodec', () => {
     const stored = encodeShareLinks([LINK]);
     expect(hasPlaintextEntries(stored)).toBe(false);
     expect(decodeShareLinks(stored)).toEqual([LINK]);
+  });
+
+  it('keeps MCP closed for entries written before the switch existed', () => {
+    const { mcp_enabled: _, ...old } = { ...LINK, password: null };
+    expect(decodeShareLinks([old])[0]?.mcp_enabled).toBe(false);
   });
 
   it('recognises entries that still hold plain text', () => {
