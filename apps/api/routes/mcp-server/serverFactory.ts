@@ -742,7 +742,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
       // Die Karten des Chats als zweistufiges confirm-Protokoll.
       registerAiTool(server, 'notebooks_write', notebooksTool, {
         title: 'Notebook anlegen oder ändern',
-        description: `Notebooks der Person anlegen und ändern: anlegen (create; mit wolkeFolder {connectionId, path} wird der Ordner importiert), Wolke-Ordner anhängen (add_wolke_folder), Dokumente hinzufügen (add_documents), umbenennen (rename), Beschreibung, Anweisung und Labels ändern (update), Sichtbarkeit ändern (set_visibility), mit einem Projekt teilen (share_to_group). create mit wolkeFolder, add_wolke_folder, set_visibility und share_to_group arbeiten zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück. Die id stammt aus notebooks action="list".`,
+        description: `Notebooks der Person anlegen und ändern: anlegen (create; mit wolkeFolder {connectionId, path} wird der Ordner importiert — nur Wolke-Verbindungen, die die Person für MCP freigegeben hat, connectionId aus wolke_dateien action="list_connections"), Wolke-Ordner anhängen (add_wolke_folder), Dokumente hinzufügen (add_documents), umbenennen (rename), Beschreibung, Anweisung und Labels ändern (update), Sichtbarkeit ändern (set_visibility), mit einem Projekt teilen (share_to_group). create mit wolkeFolder, add_wolke_folder, set_visibility und share_to_group arbeiten zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück. Die id stammt aus notebooks action="list".`,
         actions: [
           'create',
           'add_wolke_folder',

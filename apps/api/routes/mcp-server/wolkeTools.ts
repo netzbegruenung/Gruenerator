@@ -33,7 +33,7 @@ export async function listMcpWolkeRoots(userId: string): Promise<CloudRoot[]> {
   return roots.filter((r) => r.origin === 'own' && allowed.has(r.connectionId));
 }
 
-const NO_MCP_CONNECTION =
+export const NO_MCP_CONNECTION =
   'Keine Wolke-Verbindung ist für MCP freigegeben. Die Person schaltet das je Verbindung unter Einstellungen → Wolke mit „Über MCP abrufbar" ein — sag ihr das.';
 
 /**
