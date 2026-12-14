@@ -147,7 +147,7 @@ export default function ProjektInfoScreen() {
             leaveMutation.mutate(id, {
               onSuccess: () => {
                 done();
-                router.replace('/(focused)/projekte');
+                router.dismissTo('/projekte');
               },
               onError: fail,
             }),

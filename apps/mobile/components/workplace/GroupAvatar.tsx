@@ -14,6 +14,8 @@ interface Props {
   /** The stored file name — a version tag, not a URL. */
   avatarUrl?: string | null;
   size?: number;
+  /** Fill and ink of the initials disc; default the Projekte tone. */
+  colors?: { fill: string; ink: string };
 }
 
 /**
@@ -21,7 +23,7 @@ interface Props {
  * `/api/auth/groups/:id/avatar` to members only, so it needs the bearer; the
  * stored `avatar_url` is the file name and only busts the cache, as on web.
  */
-export function GroupAvatar({ groupId, name, avatarUrl, size = 64 }: Props) {
+export function GroupAvatar({ groupId, name, avatarUrl, size = 64, colors }: Props) {
   const token = useBearerToken();
   const tone = useProjekteTone();
   const [failed, setFailed] = useState(false);
@@ -52,11 +54,11 @@ export function GroupAvatar({ groupId, name, avatarUrl, size = 64 }: Props) {
           width: size,
           height: size,
           borderRadius: radius,
-          backgroundColor: tone.soft,
+          backgroundColor: colors?.fill ?? tone.soft,
         },
       ]}
     >
-      <Text style={[styles.initials, { fontSize: size * 0.36, color: tone.accent }]}>
+      <Text style={[styles.initials, { fontSize: size * 0.36, color: colors?.ink ?? tone.accent }]}>
         {getGroupInitials(name)}
       </Text>
     </View>

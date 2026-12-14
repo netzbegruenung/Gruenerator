@@ -1,9 +1,6 @@
 import { toolIconKey, type ToolIconKey } from '@gruenerator/shared/icons';
 import { DOKU_URL, NEWSLETTER_SIGNUP_URL } from '@gruenerator/shared/links';
-import { type IoniconsIconName } from '@react-native-vector-icons/ionicons';
-import { Platform } from 'react-native';
 
-import { isVideoEditorSupported } from '../../services/videoEditorSupport';
 import { type AppRoute } from '../../types/routes';
 
 export interface ToolDef {
@@ -38,60 +35,13 @@ const MARKTPLATZ: ToolDef = {
   route: '/(focused)/marktplatz',
 };
 
-const PROJEKTE: ToolDef = {
-  id: 'projekte',
-  title: 'Projekte',
-  description: 'Chats & Inhalte bündeln',
-  icon: toolIconKey('projekte'),
-  route: '/(focused)/projekte',
-};
-
-const SCANNER: ToolDef = {
-  id: 'scanner',
-  title: 'Scanner',
-  description: 'Fotos zu Text',
-  icon: toolIconKey('scanner'),
-  route: '/(focused)/scanner',
-};
-
 /**
- * Web's `/workplace` (formerly Studio and Office): new designs and documents,
- * „Deine Inhalte" and the Vorlagen. Id `studio` is F1 (favourites); it replaced
- * the Vorlagen tile (id `vorlagen`, still read by the favourites migration).
+ * The Studio tools that are not a format: the Workplace lists them after its
+ * format strip (Profilbild, Sticker & Hintergründe). Reel (Auto-Untertitel) and
+ * the Video-Editor are format tiles there. Tools keeps only what the Workplace
+ * does not start: Parteitage, for admins.
  */
-const STUDIO: ToolDef = {
-  id: 'studio',
-  title: 'Workplace',
-  description: 'Designs, Dokumente & Videos',
-  icon: toolIconKey('studio'),
-  route: '/(focused)/studio',
-};
-
-/**
- * The Studio tools, mirroring web's Studio overview: the create menu on
- * Arbeiten, and the drawer once starred. Sharepics and KI-Bilder are made in
- * the chat, as on web — the Bild-Editor and its tile are gone.
- */
-export const STUDIO_TOOLS: ToolDef[] = [
-  {
-    id: 'reel',
-    title: 'Reel',
-    description: 'Untertitel für Clips',
-    icon: toolIconKey('reel'),
-    route: '/(focused)/reel',
-  },
-  // Web's `studio-videoeditor`, in the WebView; from iOS 26, see `isVideoEditorSupported`.
-  ...(isVideoEditorSupported(Platform.OS, Platform.Version)
-    ? [
-        {
-          id: 'videoeditor',
-          title: 'Video-Editor',
-          description: 'Clips schneiden & gestalten',
-          icon: toolIconKey('videoeditor'),
-          route: '/(fullscreen)/video-editor',
-        } satisfies ToolDef,
-      ]
-    : []),
+export const WORKPLACE_TOOLS: ToolDef[] = [
   {
     id: 'profilbild',
     title: 'Profilbild',
@@ -112,6 +62,27 @@ export const STUDIO_TOOLS: ToolDef[] = [
  * Speeches of a party convention (web: `parteitage`). Admin-only like on web,
  * so it is not in the static list: `useStudioTools` adds it.
  */
+/**
+ * Projekte and the Workplace as Tools tiles: they are tabs by default, and a
+ * person who pins a tool in their place still finds them here.
+ */
+export const PLACE_TILES: ToolDef[] = [
+  {
+    id: 'projekte',
+    title: 'Projekte',
+    description: 'Projekte, Notebooks & Rezepte',
+    icon: toolIconKey('projekte'),
+    route: '/projekte',
+  },
+  {
+    id: 'studio',
+    title: 'Workplace',
+    description: 'Designs, Dokumente & Videos',
+    icon: toolIconKey('studio'),
+    route: '/studio',
+  },
+];
+
 export const PARTEITAGE_TOOL: ToolDef = {
   id: 'parteitage',
   title: 'Parteitage',
@@ -121,40 +92,18 @@ export const PARTEITAGE_TOOL: ToolDef = {
 };
 
 /**
- * Ionicons equivalents of the studio tools' shared glyph keys, for the places
- * that speak Ionicons (`EmptyState`, the create sheet's rows).
- */
-export const STUDIO_TOOL_GLYPHS: Record<string, IoniconsIconName> = {
-  reel: 'videocam',
-  videoeditor: 'film',
-  parteitage: 'mic',
-  profilbild: 'person-circle',
-  sticker: 'happy',
-};
-
-/**
- * The tools on top of Arbeiten: Wissen, Projekte and the Marktplatz, then
- * Studio, Übersetzer, Scanner and „Weitere" — favourites first, the dock sorts.
- * There is no Grüneratoren tile: Projekte is the one place to work in; the
+ * The Tools tab's „Werkzeuge" and „Mehr": the Marktplatz and the Übersetzer, then the Doku and the newsletter as links, like web's Weitere
+ * menu. Projekte and the Workplace are tabs of their own. There is no
+ * Grüneratoren tile: Projekte is the one place to work in; the
  * `/(focused)/agents` screen stays for the links that open it (all recipes in
- * the composer, all tasks of a project). „Weitere" holds the rest,
- * the Doku and the newsletter as links, like web's Weitere menu. Scanner has no
- * web tile; it is the one mobile-only tool.
+ * the composer, all tasks of a project). The Scanner is gone (12/2026), and
+ * Wissen too: its notebooks live on Projekte.
  *
  * Ids are F1 frozen: the favourites store persists them, so they keep their
  * spelling even where the title changed.
  */
-export const WORKPLACE_TILES: WorkplaceTool[] = [
-  {
-    id: 'wissen',
-    title: 'Wissen',
-    description: 'Recherche & Notebooks',
-    icon: toolIconKey('wissen'),
-    route: '/(focused)/wissen',
-  },
-  PROJEKTE,
+export const TOOL_TILES: WorkplaceTool[] = [
   MARKTPLATZ,
-  STUDIO,
   {
     id: 'uebersetzer',
     title: 'Übersetzer',
@@ -162,7 +111,6 @@ export const WORKPLACE_TILES: WorkplaceTool[] = [
     icon: toolIconKey('uebersetzer'),
     route: '/(focused)/uebersetzer',
   },
-  SCANNER,
   {
     id: 'doku',
     title: 'Doku',
@@ -189,10 +137,10 @@ const SITES_TILE: ToolDef = {
 };
 
 /**
- * The Arbeiten tiles this person sees. Sites only for instance admins, like
+ * The tool tiles this person sees. Sites only for instance admins, like
  * KI-Schnitt; the server decides access (`requireSitesAccess`).
  */
-export function workplaceTiles(options: { isAdmin: boolean }): WorkplaceTool[] {
-  if (!options.isAdmin) return WORKPLACE_TILES;
-  return WORKPLACE_TILES.flatMap((tile) => (tile.id === 'doku' ? [SITES_TILE, tile] : [tile]));
+export function toolTiles(options: { isAdmin: boolean }): WorkplaceTool[] {
+  if (!options.isAdmin) return TOOL_TILES;
+  return TOOL_TILES.flatMap((tile) => (tile.id === 'doku' ? [SITES_TILE, tile] : [tile]));
 }

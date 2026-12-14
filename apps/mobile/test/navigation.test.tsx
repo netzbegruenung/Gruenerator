@@ -24,7 +24,9 @@ import LegacyKiBildgenerierungRoute from '../app/(focused)/ki-bildgenerierung';
 import LegacyNotebookChatRoute from '../app/(focused)/notebook-chat';
 import LegacyNotebookDetailRoute from '../app/(focused)/notebook-detail';
 import LegacyResearchRoute from '../app/(focused)/research';
+import LegacyScannerRoute from '../app/(focused)/scanner';
 import LegacyStickerDiscoverRoute from '../app/(focused)/sticker-entdecken';
+import LegacyWissenRoute from '../app/(focused)/wissen';
 import LegacyAllThreadsRoute from '../app/(fullscreen)/all-threads';
 import LegacyImageStudioEditorRoute from '../app/(fullscreen)/image-studio-editor';
 import LegacyWebviewEditorRoute from '../app/(fullscreen)/webview-editor';
@@ -39,6 +41,10 @@ import { threadRoute } from '../utils/threadRoute';
 
 // Hoisted above the imports by babel-jest.
 jest.unmock('expo-router');
+// The tab bar's Start icon; its module pulls in the whole chat package.
+jest.mock('../components/chat/GrueneratorLoadingIcon', () => ({
+  GrueneratorLoadingIcon: () => null,
+}));
 
 const Stub = () => <Text>stub</Text>;
 
@@ -58,16 +64,21 @@ const tree = {
   '+not-found': NotFoundScreen,
   '(tabs)/_layout': HomeLayout,
   '(tabs)/start': Stub,
+  '(tabs)/projekte': Stub,
+  '(tabs)/studio': Stub,
+  '(tabs)/tools': Stub,
+  '(focused)/projekte/[id]/index': Stub,
   '(focused)/_layout': FocusedLayout,
   // Alphabetically first in `(focused)` — the screen a misplaced anchor slides in.
   '(focused)/agents': Stub,
   '(focused)/chat-conversation': Stub,
   '(focused)/reel': Stub,
-  '(focused)/scanner': Stub,
+  '(focused)/scanner': LegacyScannerRoute,
+  '(focused)/uebersetzer': Stub,
   '(focused)/vorlagen': Stub,
   '(focused)/marktplatz': Stub,
   '(focused)/sticker-entdecken': LegacyStickerDiscoverRoute,
-  '(focused)/wissen': Stub,
+  '(focused)/wissen': LegacyWissenRoute,
   '(fullscreen)/_layout': () => <Stack />,
   '(fullscreen)/subtitle-editor': Stub,
   '(focused)/bild-editor': LegacyBildEditorRoute,
@@ -182,10 +193,45 @@ describe('legacy notebook paths keep resolving', () => {
   });
 });
 
-describe('tools and Wissen open on a stack, not as hidden tabs', () => {
+describe('the four tabs', () => {
+  it('a tool opened from the Tools tab backs out to the Tools tab', async () => {
+    const r = await renderRouter(tree, { initialUrl: '/tools' });
+    await act(() => router.push('/(focused)/uebersetzer'));
+    await act(() => router.back());
+    expect(r.getPathname()).toBe('/tools');
+  });
+
+  it('leaving a project lands on the Projekte tab without a second home beneath', async () => {
+    const r = await renderRouter(tree, { initialUrl: '/start' });
+    await act(() => router.push('/projekte'));
+    await act(() => router.push('/(focused)/projekte/p1'));
+    await act(() => router.dismissTo('/projekte'));
+    expect(r.getPathname()).toBe('/projekte');
+    expect(rootShape(r)).not.toContain('(focused)');
+    expect(rootShape(r).match(/\(tabs\)/g)).toHaveLength(1);
+  });
+
+  it('home from a screen above another tab goes back to Start', async () => {
+    const r = await renderRouter(tree, { initialUrl: '/studio' });
+    await act(() => router.push('/(focused)/chat-conversation?threadId=a'));
+    await act(() => goHome());
+    expect(r.getPathname()).toBe('/start');
+    expect(rootShape(r)).not.toContain('(focused)');
+  });
+
+  it('home from the root of another tab switches to Start (the drawer wordmark)', async () => {
+    const r = await renderRouter(tree, { initialUrl: '/start' });
+    await act(() => router.navigate('/projekte'));
+    await act(() => goHome());
+    expect(r.getPathname()).toBe('/start');
+    expect(rootShape(r).match(/\(tabs\)/g)).toHaveLength(1);
+  });
+});
+
+describe('tools and Vorlagen open on a stack, not as hidden tabs', () => {
   it('each tool backs out to home, and the next one does not sit on the last', async () => {
     const r = await renderRouter(tree, { initialUrl: '/start' });
-    await act(() => router.push('/(focused)/scanner'));
+    await act(() => router.push('/(focused)/uebersetzer'));
     await act(() => router.back());
     expect(r.getPathname()).toBe('/start');
     await act(() => router.push('/(focused)/reel'));
@@ -194,14 +240,12 @@ describe('tools and Wissen open on a stack, not as hidden tabs', () => {
     expect(r.getPathname()).toBe('/start');
   });
 
-  it('Vorlagen and Wissen have a screen to go back to', async () => {
+  it('Vorlagen has a screen to go back to', async () => {
     const r = await renderRouter(tree, { initialUrl: '/start' });
-    for (const path of ['/(focused)/vorlagen', '/(focused)/wissen'] as const) {
-      await act(() => router.push(path));
-      expect(router.canGoBack()).toBe(true);
-      await act(() => router.back());
-      expect(r.getPathname()).toBe('/start');
-    }
+    await act(() => router.push('/(focused)/vorlagen'));
+    expect(router.canGoBack()).toBe(true);
+    await act(() => router.back());
+    expect(r.getPathname()).toBe('/start');
   });
 
   it('the tool paths are unchanged by the move (F0)', async () => {
@@ -346,7 +390,9 @@ describe('retired screens keep their URLs (#4025)', () => {
     ['/image-studio-editor', '/chat-conversation'],
     ['/webview-editor', '/chat-conversation'],
     ['/bild-editor', '/chat-conversation'],
-    ['/research', '/wissen'],
+    ['/research', '/projekte'],
+    ['/wissen', '/projekte'],
+    ['/scanner', '/tools'],
     ['/all-threads', '/start'],
   ])('%s lands on %s', async (from, to) => {
     const r = await renderRouter(tree, { initialUrl: from });

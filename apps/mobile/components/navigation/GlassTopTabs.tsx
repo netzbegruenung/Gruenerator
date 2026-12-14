@@ -9,37 +9,19 @@ import Animated, {
 
 import { colors, HEADING_FONT_BOLD } from '../../theme';
 
-export const WORKPLACE_TABS = [
-  { id: 'chat', label: 'Chat' },
-  { id: 'arbeiten', label: 'Arbeiten' },
-] as const;
-
 /** Largest text scale the tab labels follow; 15 pt x 1.4 still fits two pills in 402 pt. */
 export const TAB_MAX_FONT_SCALE = 1.4;
 
-export type WorkplaceTab = (typeof WORKPLACE_TABS)[number]['id'];
-
 /**
- * The two pills top centre — the mobile port of web's `WorkplaceTabs` on
- * `GlassTabBar`: one frosted capsule with the active pill in white (dark: grey).
- * Both tabs are neutral, unlike web where Arbeiten is tinted green; the colours
- * are web's neutral `PILL_TINT`/`ACTIVE_TEXT`.
+ * Two pills top centre on one frosted capsule, the active pill in white (dark:
+ * grey) — the mobile port of web's `GlassTabBar`, used by the notebook's
+ * Chat | Übersicht (web's `NotebookTabs`).
  *
- * `progress` is the pager's position (0 = Chat, 1 = Arbeiten, fractions while
+ * `progress` is the pager's position (0 = first, 1 = second, fractions while
  * dragging). The thumb and the label colours follow it on the UI thread, so the
  * pill moves with the finger instead of jumping when the page settles — and no
  * React render runs per frame.
  */
-export function WorkplaceTopTabs(props: {
-  progress: SharedValue<number>;
-  active: WorkplaceTab;
-  onSelect: (index: number) => void;
-}) {
-  return <GlassTopTabs tabs={WORKPLACE_TABS} {...props} />;
-}
-
-/** The same two-pill capsule for any pair of tabs (the notebook's Chat |
- *  Übersicht, like web's `NotebookTabs` on the same `GlassTabBar`). */
 export function GlassTopTabs<T extends string>({
   tabs,
   progress,

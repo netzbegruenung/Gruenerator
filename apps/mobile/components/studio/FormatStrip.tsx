@@ -1,9 +1,13 @@
 import { useUserProfileStore } from '@gruenerator/chat/stores';
 import { type StudioFormat } from '@gruenerator/shared/studio';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 
 import { useTheme } from '../../hooks/useTheme';
 import { borderRadius, spacing, typography } from '../../theme';
+import { getToolTheme } from '../../theme/toolTheme';
+import { MenuIcon } from '../icons/WebMirrorIcons';
+import { WORKPLACE_TOOLS } from '../tools/toolsConfig';
 
 import { FormatSymbol } from './formatSymbols';
 import { useAppStudioFormats, useOpenStudioFormat } from './studioFormatsApp';
@@ -20,12 +24,15 @@ function symbolHeight(format: StudioFormat): number {
 /**
  * „Neu erstellen": web's format strip on the phone — one tile per format the
  * app can start, in the format's proportions, the name underneath. Scrolls
- * sideways like web's.
+ * sideways like web's. After the formats come the app's two Studio tools that
+ * are not a format (Profilbild, Sticker & Hintergründe), each on its tool tile.
  */
 export function FormatStrip() {
   const theme = useTheme();
   const formats = useAppStudioFormats();
   const open = useOpenStudioFormat();
+  const router = useRouter();
+  const isDark = useColorScheme() === 'dark';
   const locale = useUserProfileStore((s) => s.locale) === 'de-AT' ? 'de-AT' : 'de-DE';
 
   return (
@@ -53,6 +60,27 @@ export function FormatStrip() {
           </Text>
         </Pressable>
       ))}
+      {WORKPLACE_TOOLS.map((tool) => {
+        const tone = getToolTheme(tool.id, isDark);
+        return (
+          <Pressable
+            key={tool.id}
+            onPress={() => router.push(tool.route as Href)}
+            accessibilityRole="button"
+            accessibilityLabel={`${tool.title}, ${tool.description}`}
+            style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+          >
+            <View style={styles.box}>
+              <View style={[styles.toolSheet, { backgroundColor: tone.tile }]}>
+                <MenuIcon name={tool.icon} size={34} color={tone.icon} />
+              </View>
+            </View>
+            <Text style={[styles.title, { color: theme.text }]} numberOfLines={2}>
+              {tool.title}
+            </Text>
+          </Pressable>
+        );
+      })}
     </ScrollView>
   );
 }
@@ -74,6 +102,13 @@ const styles = StyleSheet.create({
   box: {
     width: BOX,
     height: BOX,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  toolSheet: {
+    width: BOX,
+    height: BOX,
+    borderRadius: borderRadius.large,
     alignItems: 'center',
     justifyContent: 'center',
   },

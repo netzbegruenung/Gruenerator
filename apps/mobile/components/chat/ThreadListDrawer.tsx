@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDrawerStore } from '../../hooks/useDrawerStore';
 import { useStudioTools } from '../../hooks/useStudioTools';
 import { useTheme } from '../../hooks/useTheme';
+import { useToolTiles } from '../../hooks/useToolTiles';
 import { useSettingsSheetStore } from '../../stores/settingsSheetStore';
 import { useToolFavoritesStore } from '../../stores/toolFavoritesStore';
 import { colors, spacing, borderRadius, BODY_FONT, chatType } from '../../theme';
@@ -31,10 +32,10 @@ import { drawerOpenMode, threadRoute, type CurrentRoute } from '../../utils/thre
 import { ProfileAvatar } from '../common';
 import { MeshSurface } from '../common/MeshSurface';
 import { MenuIcon } from '../icons/WebMirrorIcons';
-import { type ToolDef } from '../tools/toolsConfig';
+import { isLinkTool, type ToolDef } from '../tools/toolsConfig';
 
-import { asThreadMenuId, buildThreadMenuActions } from './menuActions';
 import { FriendsSection, type FriendTarget } from './FriendsSection';
+import { asThreadMenuId, buildThreadMenuActions } from './menuActions';
 import { MenuActionSheet } from './MenuActionSheet';
 import { ThreadRenameSheet } from './ThreadRenameSheet';
 import { ThreadShareSheet } from './ThreadShareSheet';
@@ -405,14 +406,18 @@ export const ThreadListDrawer = memo(function ThreadListDrawer({ theme: themePro
   const isLoadingThreads = useAuiState((s) => s.threads.isLoading);
   const favouriteIds = useToolFavoritesStore((s) => s.favorites);
   const studioTools = useStudioTools();
-  // The starred Studio tools, in the order they were starred. The top-level
-  // tools are tiles on Arbeiten, not entries here.
-  // A star on `sharepic` or `ki-bildgenerierung` finds no tool any more: both
-  // are made in the chat now.
+  const toolTiles = useToolTiles();
+  // The tools pinned on the Tools tab, in the order they were pinned. Links (Doku,
+  // newsletter) cannot be pinned. A pin on `sharepic` or `ki-bildgenerierung` finds
+  // no tool any more: both are made in the chat now.
   const tools = useMemo(() => {
     const rank = (t: ToolDef) => favouriteIds.indexOf(t.id);
-    return studioTools.filter((t) => favouriteIds.includes(t.id)).sort((a, b) => rank(a) - rank(b));
-  }, [favouriteIds, studioTools]);
+    const pinnable: ToolDef[] = [
+      ...studioTools,
+      ...toolTiles.filter((t): t is ToolDef => !isLinkTool(t)),
+    ];
+    return pinnable.filter((t) => favouriteIds.includes(t.id)).sort((a, b) => rank(a) - rank(b));
+  }, [favouriteIds, studioTools, toolTiles]);
 
   const handleNavigate = useCallback(
     (path: AppRoute) => {
