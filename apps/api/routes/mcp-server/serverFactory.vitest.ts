@@ -277,6 +277,17 @@ describe('connector directory criteria', () => {
     }
   });
 
+  // OpenAI's directory scan flags a write tool that reaches outside the
+  // Grünerator (Wolke, a fetched web page, a public listing) but claims
+  // openWorldHint: false.
+  it('marks write tools that reach outside the Grünerator as open-world', () => {
+    const tools = build(ALL_SCOPES).tools;
+    for (const name of ['notebooks_write', 'notebook_quellen_write', 'groups_write']) {
+      const hints = tools.get(name)?.config.annotations as { openWorldHint?: boolean };
+      expect(hints?.openWorldHint, name).toBe(true);
+    }
+  });
+
   it('never mixes read and write actions in one tool', () => {
     for (const [name, { config }] of build(ALL_SCOPES).tools) {
       const shape = config.inputSchema as Record<string, { options?: string[] }> | undefined;
