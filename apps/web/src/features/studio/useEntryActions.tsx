@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 
 import { ShareMediaModal } from '../../components/common/ShareMediaModal';
 import apiClient from '../../components/utils/apiClient';
+import { OfficeShareDialog } from '../docs/OfficeShareDialog';
 import { OPEN_CHAT_STATE } from '../image-studio/openTabState';
 import { type MediathekEntry } from '../media-library/hooks/useMediathek';
 import { mediaTitle } from '../media-library/mediaFormat';
@@ -18,7 +19,8 @@ import { type VideoStartState } from '../video/videoStartState';
 
 type DesignEntry = Extract<MediathekEntry, { kind: 'canvas' }>;
 type ReelEntry = Extract<MediathekEntry, { kind: 'video' }>;
-type LinkedEntry = Exclude<MediathekEntry, { kind: 'media' }>;
+type LinkedEntry = Exclude<MediathekEntry, { kind: 'media' | 'office' }>;
+type ShareableEntry = Exclude<MediathekEntry, { kind: 'media' }>;
 
 // The renderer and the dialogs pull in the canvas editor: loaded on the first click.
 const designActions = () => import('../image-studio/designCardActions');
@@ -31,6 +33,9 @@ const LazyShareVideoProjectDialog = lazy(() =>
   import('../videoeditor/ShareVideoProjectDialog').then((m) => ({
     default: m.ShareVideoProjectDialog,
   }))
+);
+const LazyShareBoardDialog = lazy(() =>
+  import('../boards/components/ShareBoardDialog').then((m) => ({ default: m.ShareBoardDialog }))
 );
 const LazySaveAsTemplateDialog = lazy(() =>
   import('../image-studio/components/SaveAsTemplateDialog').then((m) => ({
@@ -55,7 +60,7 @@ export function useEntryActions({
 
   const [renaming, setRenaming] = useState<MediathekEntry | null>(null);
   const [renameBusy, setRenameBusy] = useState(false);
-  const [sharing, setSharing] = useState<LinkedEntry | null>(null);
+  const [sharing, setSharing] = useState<ShareableEntry | null>(null);
   const [templating, setTemplating] = useState<CanvasDocument | null>(null);
 
   const handleRename = async (title: string) => {
@@ -176,6 +181,17 @@ export function useEntryActions({
         />
       )}
 
+      {sharing?.kind === 'office' && sharing.document_subtype !== 'boards' && (
+        <OfficeShareDialog
+          target={{
+            id: sharing.id,
+            title: sharing.title,
+            documentSubtype: sharing.document_subtype,
+          }}
+          onClose={() => setSharing(null)}
+        />
+      )}
+
       {sharing?.kind === 'video' && (
         <ShareMediaModal
           isOpen
@@ -190,6 +206,13 @@ export function useEntryActions({
         {sharing?.kind === 'canvas' && (
           <LazyShareCanvasDialog
             canvasId={sharing.id}
+            open
+            onOpenChange={(open) => !open && setSharing(null)}
+          />
+        )}
+        {sharing?.kind === 'office' && sharing.document_subtype === 'boards' && (
+          <LazyShareBoardDialog
+            boardId={sharing.id}
             open
             onOpenChange={(open) => !open && setSharing(null)}
           />

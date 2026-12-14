@@ -1,11 +1,34 @@
+import { createOfficeItem, type CreateInProjectKind } from '@gruenerator/shared/groups';
 import { useAuthStore } from '@gruenerator/shared/stores';
-import { STUDIO_FORMATS, type StudioFormat } from '@gruenerator/shared/studio';
+import {
+  STUDIO_FORMATS,
+  type StudioFormat,
+  type StudioFormatAction,
+} from '@gruenerator/shared/studio';
 import { useRouter } from 'expo-router';
-import { useCallback, useMemo } from 'react';
-import { Platform } from 'react-native';
+import { useCallback, useMemo, useRef } from 'react';
+import { Alert, Platform } from 'react-native';
 
 import { DEV_AUTH_BYPASS } from '../../services/devAuth';
 import { isVideoEditorSupported } from '../../services/videoEditorSupport';
+import { pushOfficeItem } from '../office/officeItem';
+
+/**
+ * The office tiles the app creates natively: an empty document, sheet or board
+ * opens in its own viewer. The whiteboard, PDF, import and the office template
+ * gallery act on web's Workplace page; the app has none of them yet.
+ */
+const APP_ACTIONS: Partial<Record<StudioFormatAction, CreateInProjectKind>> = {
+  doc: 'doc',
+  sheet: 'sheet',
+  board: 'board',
+};
+
+const OFFICE_TITLES: Record<CreateInProjectKind, string> = {
+  doc: 'Neues Dokument',
+  sheet: 'Neue Tabelle',
+  board: 'Neues Board',
+};
 
 /** Which tiles of web's format strip the app offers; the reason for each gap is next to it. */
 export function appStudioFormats(options: {
@@ -13,10 +36,8 @@ export function appStudioFormats(options: {
   videoEditorSupported: boolean;
 }): StudioFormat[] {
   return STUDIO_FORMATS.filter((format) => {
+    if (format.target.kind === 'action') return APP_ACTIONS[format.target.action] !== undefined;
     switch (format.id) {
-      // Not on the phone yet: no priority for the app.
-      case 'whiteboard':
-        return false;
       // Admin-only on web too (`adminToolsGate`), the same gate as Parteitage in the app.
       case 'ki-schnitt':
         return options.isAdmin;
@@ -42,7 +63,7 @@ export function useAppStudioFormats(): StudioFormat[] {
 }
 
 /**
- * Opens a tile. A new canvas is minted by web's `/studio/sharepic/neu` in the web
+ * Opens a tile. An office tile creates the empty item and opens its viewer. A new canvas is minted by web's `/studio/sharepic/neu` in the web
  * viewer, as on web: the starter designs of the wide formats are composed with the
  * Konva editor, which only the web bundle carries. The tools the app has natively
  * (Simple Reel, Sticker-Creator) open natively.
@@ -52,8 +73,29 @@ export function useAppStudioFormats(): StudioFormat[] {
  */
 export function useOpenStudioFormat(): (format: StudioFormat) => void {
   const router = useRouter();
+  // One creation at a time: a second tap must not leave a second empty item behind.
+  const creating = useRef(false);
   return useCallback(
     (format: StudioFormat) => {
+      if (format.target.kind === 'action') {
+        const kind = APP_ACTIONS[format.target.action];
+        if (!kind || creating.current) return;
+        creating.current = true;
+        void createOfficeItem(kind)
+          .then((id) =>
+            pushOfficeItem(router, { id, title: OFFICE_TITLES[kind], updatedAt: '', kind })
+          )
+          .catch((err: unknown) =>
+            Alert.alert(
+              'Nicht angelegt',
+              err instanceof Error ? err.message : 'Bitte versuche es erneut.'
+            )
+          )
+          .finally(() => {
+            creating.current = false;
+          });
+        return;
+      }
       if (format.target.kind === 'canvas') {
         router.push({
           pathname: '/(fullscreen)/web-viewer',
@@ -81,7 +123,7 @@ export function useOpenStudioFormat(): (format: StudioFormat) => void {
           router.push('/(focused)/sticker-neu');
           return;
         default:
-          // The whiteboard is filtered out above.
+          // Action tiles are handled above.
           return;
       }
     },

@@ -1198,7 +1198,12 @@ const NANGO_CARDS = [
     title: 'Outlook-Kalender',
     searchText: 'outlook microsoft kalender calendar termine freie zeiten',
   },
-  // Vorerst ausgeblendet: Teams, Slack, Gmail und Outlook (experimentell).
+  {
+    provider: 'microsoft-mail',
+    title: 'Outlook-E-Mail',
+    searchText: 'outlook microsoft mail e-mail postfach exchange',
+  },
+  // Vorerst ausgeblendet: Teams, Slack und Gmail (experimentell).
   // {
   //   provider: 'microsoft-teams',
   //   title: 'Microsoft Teams',
@@ -1206,11 +1211,6 @@ const NANGO_CARDS = [
   // },
   // { provider: 'slack', title: 'Slack', searchText: 'slack kanal nachricht' },
   // { provider: 'google-mail', title: 'Gmail', searchText: 'gmail google mail e-mail postfach' },
-  // {
-  //   provider: 'microsoft-mail',
-  //   title: 'Outlook',
-  //   searchText: 'outlook microsoft mail e-mail postfach exchange',
-  // },
 ] as const satisfies readonly { provider: ConnectorProvider; title: string; searchText: string }[];
 
 // The registry ships ~12 fine-grained categories; we fold them into a few broad

@@ -9,14 +9,16 @@ import {
 import { buildVideoProjectSlug } from '@gruenerator/shared/utils';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
-import { CANVAS_SUBTYPE } from '../../services/canvas/canvasRepository.js';
+import { CANVAS_SUBTYPE, slideCanvasExists } from '../../services/canvas/canvasRepository.js';
 import { LIBRARY_ITEM_CLAUSE } from '../../services/sharedMediaFilters.js';
 import { VIDEO_SUBTYPE } from '../../services/videoProjects/videoProjectRepository.js';
 import { createLogger } from '../../utils/logger.js';
 import { likeContainsPattern } from '../../utils/sqlLike.js';
+import { docsAccessWhere, OFFICE_SUBTYPES } from '../docs/constants.js';
 import { transformMediaItem } from '../media/mediaItemTransform.js';
 
 import { fetchCanvasesByIds, fetchVideosByIds } from './contentQueries.js';
+import { fetchOfficeByIds, NOT_ARCHIVED_BOARD } from './officeQueries.js';
 
 import type { SharedMediaRow } from '../../types/media.js';
 
@@ -29,7 +31,7 @@ const MAX_LIMIT = 100;
 /**
  * Which entries a filter keeps, over the columns of the union below. Canvas
  * Sharepics count as images and Sharepics, Reels and Video-Editor projects as
- * videos.
+ * videos; a presentation is an office deck or a canvas in the slide format.
  */
 const FILTER_WHERE: Record<MediathekFilter, string> = {
   all: 'TRUE',
@@ -41,6 +43,10 @@ const FILTER_WHERE: Record<MediathekFilter, string> = {
   image: `media_type = 'image'`,
   video: `media_type = 'video'`,
   audio: `media_type = 'audio'`,
+  doc: `(kind = 'office' AND subtype NOT IN ('boards', 'sheets', 'tabelle', 'presentations', 'canvas'))`,
+  sheet: `(kind = 'office' AND subtype IN ('sheets', 'tabelle'))`,
+  pres: `((kind = 'office' AND subtype IN ('presentations', 'canvas')) OR (kind = 'canvas' AND format = 'slide-16-9'))`,
+  board: `(kind = 'office' AND subtype = 'boards')`,
 };
 
 export interface MediathekQuery {
@@ -50,11 +56,13 @@ export interface MediathekQuery {
   sort?: 'newest' | 'oldest' | undefined;
   limit?: string | undefined;
   offset?: string | undefined;
+  office?: '1' | undefined;
 }
 
 /**
  * The Mediathek: the user's media files, Reels, Video-Editor projects and
- * canvas Sharepics as one list.
+ * canvas Sharepics as one list; with `office=1` (the Workplace) also the
+ * documents, sheets, presentations and boards the user may open.
  *
  * Uploaded videos stay out: they are the raw clips of a Video-Editor project,
  * and the project is the tile that stands for them. The editor's own Uploads
@@ -75,11 +83,25 @@ export async function listMediathek(
   const direction = query.sort === 'oldest' ? 'ASC' : 'DESC';
 
   const params: unknown[] = [userId, CANVAS_SUBTYPE, VIDEO_SUBTYPE];
+  // Documents and boards the user may open, shared ones included. Their own
+  // canvas decks are in the canvas arm already; a deck someone shared is here.
+  let officeArm = '';
+  if (query.office === '1') {
+    params.push([...OFFICE_SUBTYPES, 'canvas']);
+    officeArm = `UNION ALL
+       SELECT 'office', cd.id::text, cd.updated_at, cd.title, cd.content, NULL, NULL, NULL,
+              cd.document_subtype
+       FROM collaborative_documents cd
+       WHERE ${docsAccessWhere(`$${params.length}`, '$1')}
+         AND (cd.document_subtype <> 'canvas'
+              OR (cd.created_by <> $1 AND ${slideCanvasExists('cd')}))
+         AND ${NOT_ARCHIVED_BOARD}`;
+  }
   let searchWhere = 'TRUE';
   const search = query.search?.trim();
   if (search) {
     params.push(likeContainsPattern(search));
-    searchWhere = `(title ILIKE $${params.length} OR alt_text ILIKE $${params.length})`;
+    searchWhere = `(title ILIKE $${params.length} OR search_text ILIKE $${params.length})`;
   }
   // Only canvas rows carry a format, so asking for one leaves just those.
   let formatWhere = 'TRUE';
@@ -91,8 +113,9 @@ export async function listMediathek(
 
   const rows = (await db.query(
     `WITH entries AS (
-       SELECT 'media' AS kind, id::text AS id, created_at AS date, title, alt_text,
-              media_type, COALESCE(content_origin, 'unknown') AS origin, NULL::text AS format
+       SELECT 'media' AS kind, id::text AS id, created_at AS date, title, alt_text AS search_text,
+              media_type, COALESCE(content_origin, 'unknown') AS origin, NULL::text AS format,
+              NULL::text AS subtype
        FROM shared_media
        WHERE user_id = $1
          AND deleted_at IS NULL
@@ -102,18 +125,19 @@ export async function listMediathek(
          AND ${LIBRARY_ITEM_CLAUSE}
        UNION ALL
        SELECT 'video', id::text, COALESCE(last_edited_at, updated_at, created_at), title, NULL,
-              'video', NULL, NULL
+              'video', NULL, NULL, NULL
        FROM subtitler_projects
        WHERE user_id = $1 AND deleted_at IS NULL AND subtitled_video_path IS NOT NULL
        UNION ALL
        SELECT 'canvas', cd.id::text, cd.updated_at, cd.title, NULL, 'image', 'sharepic',
-              cdoc.format
+              cdoc.format, NULL
        FROM collaborative_documents cd
        INNER JOIN canvas_documents cdoc ON cdoc.document_id = cd.id
        WHERE cd.created_by = $1 AND cd.document_subtype = $2 AND cd.is_deleted = false
        UNION ALL
        -- Every editor visit creates a project; only edited ones (with Yjs state) count.
-       SELECT 'videoProject', cd.id::text, cd.updated_at, cd.title, NULL, 'video', NULL, NULL
+       SELECT 'videoProject', cd.id::text, cd.updated_at, cd.title, NULL, 'video', NULL, NULL,
+              NULL
        FROM collaborative_documents cd
        WHERE cd.created_by = $1 AND cd.document_subtype = $3
          AND cd.is_deleted = false AND cd.deleted_at IS NULL
@@ -123,6 +147,7 @@ export async function listMediathek(
            -- A duplicate nobody has opened yet holds its state as the seed.
            OR EXISTS (SELECT 1 FROM collaborative_documents_init i WHERE i.document_id = cd.id)
          )
+       ${officeArm}
      ),
      filtered AS (
        SELECT kind, id, date FROM entries
@@ -143,14 +168,16 @@ export async function listMediathek(
   const page = rows.flatMap((row) => (row.kind && row.id ? [{ kind: row.kind, id: row.id }] : []));
   const idsOf = (kind: MediathekItem['kind']) =>
     page.filter((row) => row.kind === kind).map((row) => row.id);
-  const [media, videos, canvases, videoProjects] = await Promise.all([
+  const [media, videos, canvases, videoProjects, office] = await Promise.all([
     fetchMediaByIds(userId, idsOf('media')),
     fetchVideosByIds(userId, idsOf('video')),
     fetchCanvasesByIds(userId, idsOf('canvas')),
     fetchVideoProjectsByIds(userId, idsOf('videoProject')),
+    fetchOfficeByIds(userId, idsOf('office')),
   ]);
+  const officeItems = office.map((item) => ({ ...item, kind: 'office' as const }));
   const byKey = new Map<string, MediathekItem>(
-    [...media, ...videos, ...canvases, ...videoProjects].map((item) => [
+    [...media, ...videos, ...canvases, ...videoProjects, ...officeItems].map((item) => [
       `${item.kind}:${item.id}`,
       item,
     ])

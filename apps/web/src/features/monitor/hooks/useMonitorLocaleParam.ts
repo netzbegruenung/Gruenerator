@@ -15,7 +15,7 @@ function isMonitorLocale(value: string | null): value is MonitorLocale {
  * Monitor locale as URL state (`?locale=at`), defaulting from the auth
  * profile. The param is only present when it differs from the user's default,
  * so bare links stay clean. Works outside /monitor too (e.g. sections embedded
- * on the WorkplacePage): no param → profile default.
+ * on the StartPage): no param → profile default.
  */
 export function useMonitorLocaleParam(): {
   locale: MonitorLocale;

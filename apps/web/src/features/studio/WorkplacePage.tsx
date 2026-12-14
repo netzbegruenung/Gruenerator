@@ -1,3 +1,4 @@
+import { DocsProvider } from '@gruenerator/docs';
 import { type MediaItem } from '@gruenerator/shared/media-library';
 import { Button } from '@gruenerator/ui';
 import { useCallback, useRef, useState, type DragEvent, type JSX } from 'react';
@@ -18,6 +19,7 @@ import { ShareMediaModal } from '../../components/common/ShareMediaModal';
 import { getIcon } from '../../config/icons';
 import { useOptimizedAuth } from '../../hooks/useAuth';
 import { useGridColumns } from '../../hooks/useGridColumns';
+import { webAppDocsAdapter } from '../docs/docsAdapter';
 import { SubscribedCollectionSection } from '../marketplace/SubscribedCollectionSection';
 import { LinkedEntryCard } from '../media-library/components/LinkedEntryCard';
 import { MediaCard } from '../media-library/components/MediaCard';
@@ -34,15 +36,20 @@ import { PopularVorlagenRow } from '../vorlagen/components/PopularVorlagenRow';
 import { WorkplaceHero } from '../workplace/components/WorkplaceHero';
 
 import { FormatStrip } from './components/FormatStrip';
-import { StudioHero } from './components/StudioHero';
+import { OfficeEntryCard } from './components/OfficeEntryCard';
 import { VorlagenCategories } from './components/VorlagenCategories';
+import { WorkplaceSearchHero } from './components/WorkplaceSearchHero';
 import { useEntryActions } from './useEntryActions';
+import { useWorkplaceActions } from './useWorkplaceActions';
 
 import { cn } from '@/utils/cn';
 
 const DUPLICATE_FAILED = 'Duplizieren fehlgeschlagen. Bitte versuche es erneut.';
 
 const canShare = (item: MediaItem) => item.mediaType !== 'audio';
+
+const isPdf = (file: File) =>
+  file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
 
 /** Counts enter/leave pairs, so moving over child tiles does not flicker the drop hint. */
 function useFileDrop(onFiles: (files: FileList) => void) {
@@ -83,7 +90,9 @@ const COLLAPSED_ROWS = 2;
 
 const StickerIcon = getIcon('navigation', 'sticker')!;
 
-function Studio(): JSX.Element {
+const HERO_TITLE = 'Woran arbeitest du heute?';
+
+function Workplace(): JSX.Element {
   const navigate = useNavigate();
   const filters = useMediaLibraryFilters();
   const {
@@ -106,7 +115,18 @@ function Studio(): JSX.Element {
 
   const [gridSize, toggleGridSize] = useGridSize('mediathek-grid-size');
   const { queue, progress, enqueue, dismiss } = useUploadQueue();
-  const { isDragging, dropProps } = useFileDrop(enqueue);
+  const workplace = useWorkplaceActions();
+  // A dropped PDF opens in the PDF-Editor, as on the former Office page; the rest goes into the Mediathek.
+  const handleDrop = useCallback(
+    (files: FileList) => {
+      const all = Array.from(files);
+      const pdf = all.find(isPdf);
+      if (pdf) void workplace.openPdf(pdf);
+      enqueue(all.filter((file) => !isPdf(file)));
+    },
+    [enqueue, workplace]
+  );
+  const { isDragging, dropProps } = useFileDrop(handleDrop);
   const download = useMediaDownload();
   const showTrashUndo = useTrashUndoToast();
 
@@ -139,17 +159,17 @@ function Studio(): JSX.Element {
     [handleDeleteEntry]
   );
   const handleOpenLinked = useCallback(
-    (entry: Exclude<MediathekEntry, { kind: 'media' }>) => void navigate(entry.href),
+    (entry: Exclude<MediathekEntry, { kind: 'media' | 'office' }>) => void navigate(entry.href),
     [navigate]
   );
   const handleDeleteLinked = useCallback(
-    (entry: Exclude<MediathekEntry, { kind: 'media' }>) => void handleDeleteEntry(entry),
+    (entry: Exclude<MediathekEntry, { kind: 'media' | 'office' }>) => void handleDeleteEntry(entry),
     [handleDeleteEntry]
   );
 
   const actions = useEntryActions({ rename });
   const handleDuplicate = useCallback(
-    (entry: Exclude<MediathekEntry, { kind: 'media' }>) =>
+    (entry: Exclude<MediathekEntry, { kind: 'media' | 'office' }>) =>
       void duplicate(entry).then(
         (ok) =>
           ok ? toast.success(`Kopie von „${entry.title}“ angelegt`) : toast.error(DUPLICATE_FAILED),
@@ -167,6 +187,10 @@ function Studio(): JSX.Element {
     [handleDelete]
   );
   const handleDownload = useCallback((item: MediaItem) => void download(item), [download]);
+  const handleDeleteOffice = useCallback(
+    (entry: MediathekEntry) => void handleDeleteEntry(entry),
+    [handleDeleteEntry]
+  );
 
   const settled = !isLoading;
   // The grid's own element: the hook reads its columns (keyed by size, so a size switch re-measures).
@@ -184,9 +208,13 @@ function Studio(): JSX.Element {
   return (
     <PageContainer noPadTop className="max-w-none">
       <div className="relative flex flex-col gap-lg" {...dropProps}>
-        <StudioHero search={filters.searchInput} onSearch={filters.setSearchInput} />
+        <WorkplaceSearchHero
+          title={HERO_TITLE}
+          search={filters.searchInput}
+          onSearch={filters.setSearchInput}
+        />
 
-        <FormatStrip />
+        <FormatStrip onAction={workplace.run} busy={workplace.pdfUploading ? 'pdf' : null} />
 
         <SubscribedCollectionSection show="assets" />
 
@@ -234,7 +262,15 @@ function Studio(): JSX.Element {
                     <GallerySkeleton className="aspect-[4/5]" />
                   ) : (
                     shown.map((entry, index) =>
-                      entry.kind === 'media' ? (
+                      entry.kind === 'office' ? (
+                        <OfficeEntryCard
+                          key={`office-${entry.id}`}
+                          entry={entry}
+                          onDelete={handleDeleteOffice}
+                          onRename={actions.startRename}
+                          onShare={actions.share}
+                        />
+                      ) : entry.kind === 'media' ? (
                         <MediaCard
                           key={`media-${entry.id}`}
                           item={entry.item}
@@ -274,17 +310,17 @@ function Studio(): JSX.Element {
                 <GalleryEmptyState
                   {...(filters.isFiltered
                     ? {
-                        title: 'Keine Medien gefunden',
+                        title: 'Nichts gefunden',
                         hint: 'Versuche einen anderen Suchbegriff oder Filter.',
                         action: (
                           <Button variant="outline" size="sm" onClick={filters.reset}>
-                            Alle Medien anzeigen
+                            Alle Inhalte anzeigen
                           </Button>
                         ),
                       }
                     : {
-                        title: 'Noch keine Medien',
-                        hint: 'Zieh Bilder oder Videos hierher. Was du im Chat an Sharepics und KI-Bildern erstellst, landet automatisch hier, ebenso Reels und Audios.',
+                        title: 'Noch keine Inhalte',
+                        hint: 'Leg oben etwas Neues an oder zieh Bilder, Videos oder ein PDF hierher. Was du im Chat an Sharepics, KI-Bildern und Dokumenten erstellst, landet automatisch hier, ebenso Reels und Audios.',
                       })}
                 />
               )}
@@ -338,6 +374,7 @@ function Studio(): JSX.Element {
       )}
 
       {actions.dialogs}
+      {workplace.dialogs}
 
       {sharing && (
         <ShareMediaModal
@@ -357,13 +394,18 @@ function Studio(): JSX.Element {
   );
 }
 
-const StudioPage = (): JSX.Element => {
+/**
+ * „/workplace": the Workplace, formerly Studio and Office. One strip starts
+ * anything (designs, documents, sheets, boards, video), one library lists
+ * everything the person made or was given, one field searches it.
+ */
+const WorkplacePage = (): JSX.Element => {
   const { isAuthenticated, loading } = useOptimizedAuth();
 
   if (loading) {
     return (
       <PageContainer noPadTop className="max-w-none">
-        <WorkplaceHero title="Was gestaltest du heute?" />
+        <WorkplaceHero title={HERO_TITLE} />
         <GalleryGrid size="small">
           <GallerySkeleton className="aspect-[4/5]" />
         </GalleryGrid>
@@ -374,12 +416,16 @@ const StudioPage = (): JSX.Element => {
   if (!isAuthenticated) {
     return (
       <PageShell>
-        <LoginRequired title="Studio" message="Melde dich an, um dein Studio zu öffnen." />
+        <LoginRequired title="Workplace" message="Melde dich an, um deinen Workplace zu öffnen." />
       </PageShell>
     );
   }
 
-  return <Studio />;
+  return (
+    <DocsProvider adapter={webAppDocsAdapter}>
+      <Workplace />
+    </DocsProvider>
+  );
 };
 
-export default StudioPage;
+export default WorkplacePage;

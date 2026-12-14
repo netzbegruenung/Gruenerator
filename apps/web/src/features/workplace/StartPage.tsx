@@ -45,7 +45,7 @@ const ArbeitenFallback = () => (
   </PageContainer>
 );
 
-const WorkplacePage = () => {
+const StartPage = () => {
   const { tab: tabParam } = useParams();
   const [searchParams] = useSearchParams();
   const combined = useStartLayout() === 'combined';
@@ -163,4 +163,4 @@ const WorkplacePage = () => {
   );
 };
 
-export default WorkplacePage;
+export default StartPage;

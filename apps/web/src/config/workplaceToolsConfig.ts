@@ -69,24 +69,15 @@ interface WorkplaceToolMenu {
   items: WorkplaceToolMenuItem[];
 }
 
-// The office suite, now bundled behind a single "Office" group tile on the
-// Arbeiten tab (mirroring how "Bilder & Videos" fronts the /studio sub-tools).
-// The four apps live in OFFICE_SUITE_TOOLS and are surfaced on the /office
-// landing page.
+// The Workplace (Studio and Office on one page since 12/2026) and the Notebooks,
+// the areas on the Arbeiten tab.
 export const OFFICE_TOOLS: WorkplaceToolItem[] = [
   {
-    id: 'office',
-    title: 'Office',
-    description: 'Dokumente, Boards, Tabellen & Slides',
-    path: '/office',
-    icon: getIcon('navigation', 'desk')!,
-  },
-  {
     id: 'canvas',
-    title: 'Studio',
-    description: 'Videos, Sharepics, KI-Bilder & Uploads',
-    path: '/studio',
-    icon: getIcon('navigation', 'sharepic')!,
+    title: 'Workplace',
+    description: 'Designs, Dokumente, Boards & Videos',
+    path: '/workplace',
+    icon: getIcon('navigation', 'workplace')!,
   },
   {
     id: 'wissen',
@@ -97,9 +88,9 @@ export const OFFICE_TOOLS: WorkplaceToolItem[] = [
   },
 ] satisfies RegisteredTile[];
 
-/** An action tile on the /office landing page. Unlike WorkplaceToolItem these
- * don't navigate to a page — they create an empty resource (or open the template
- * gallery) in place. `id` doubles as the toolTheme key so each keeps its colour. */
+/** An office kind to create. Unlike WorkplaceToolItem these don't navigate to a
+ * page — they create an empty resource (or open the template gallery) in place.
+ * `id` doubles as the toolTheme key so each keeps its colour. */
 export interface OfficeSuiteTool {
   id: string;
   title: string;
@@ -108,10 +99,9 @@ export interface OfficeSuiteTool {
   create: OfficeCreateKind;
 }
 
-// The office action tiles on the /office landing page: "Vorlagen" opens the
-// template gallery; the rest create an empty document/board/sheet/presentation
-// and open its editor directly (see DocumentsContent's officeToolStrip). `id`
-// matches the toolTheme key so each tile keeps its colour.
+// The office kinds an instance offers: the „Neu erstellen" menu of the Arbeiten
+// tab lists them, and the Workplace's strip shows a tile only for an offered id
+// (`toolId` in STUDIO_FORMATS). `id` matches the toolTheme key.
 export const OFFICE_SUITE_TOOLS: OfficeSuiteTool[] = [
   {
     id: 'vorlagen',

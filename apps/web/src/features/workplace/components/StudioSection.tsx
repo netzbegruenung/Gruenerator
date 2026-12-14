@@ -248,7 +248,7 @@ export function StudioSection() {
     <ArbeitenSection
       title="Gestalte grüne Inhalte"
       action={
-        <Link to="/studio" className={SECTION_LINK}>
+        <Link to="/workplace" className={SECTION_LINK}>
           Zum Studio
         </Link>
       }

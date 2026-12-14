@@ -1,8 +1,5 @@
-import { useCallback, useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { FiFileText } from 'react-icons/fi';
+import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-
-import { OfficeActionPill } from '../workplace/components/ToolsSection';
 
 import { webAppDocsAdapter } from './docsAdapter';
 
@@ -65,68 +62,4 @@ export function usePdfUpload() {
   );
 
   return { open, uploading };
-}
-
-/** Wraps the page: dropping a PDF anywhere on it opens it. */
-export function PdfDropZone({
-  onFile,
-  children,
-}: {
-  onFile: (file: File) => void;
-  children: ReactNode;
-}) {
-  const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files');
-  return (
-    // Drag target only; the keyboard path is the "PDF öffnen" button.
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
-    <div
-      onDragOver={(e) => {
-        if (hasFiles(e)) e.preventDefault();
-      }}
-      onDrop={(e) => {
-        const file = Array.from(e.dataTransfer.files).find((f) => f.type === 'application/pdf');
-        if (!file) return;
-        e.preventDefault();
-        onFile(file);
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-/** The "PDF öffnen" pill for the office action strip (same style as "Leere Präsentation"). */
-export function OpenPdfPill({
-  onFile,
-  uploading,
-}: {
-  onFile: (file: File) => void;
-  uploading: boolean;
-}) {
-  const input = useRef<HTMLInputElement>(null);
-  return (
-    <>
-      <input
-        ref={input}
-        type="file"
-        accept="application/pdf"
-        aria-label="PDF öffnen"
-        className="sr-only"
-        tabIndex={-1}
-        disabled={uploading}
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = '';
-          if (file) onFile(file);
-        }}
-      />
-      <OfficeActionPill
-        styleKey="office"
-        icon={FiFileText}
-        title={uploading ? 'PDF wird geladen …' : 'PDF öffnen'}
-        disabled={uploading}
-        onClick={() => input.current?.click()}
-      />
-    </>
-  );
 }

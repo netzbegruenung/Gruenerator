@@ -61,11 +61,11 @@ const PresentMode = lazyWithRetry(() =>
 
 function PresentationsEditorContent() {
   const { id } = useParams<{ id: string }>();
-  const handleBack = useHostAwareBack('/office');
+  const handleBack = useHostAwareBack('/workplace');
   const location = useLocation();
   const adapter = useDocsAdapter();
 
-  // Template picked at creation (SPA nav-state from DocsPage). Seeds the fresh
+  // Template picked at creation (SPA nav-state from useOfficeTemplates). Seeds the fresh
   // deck on first open; the `seeded` guard ignores it once the deck has slides,
   // so a reload (state gone) is a no-op.
   const seedSlides = (location.state as { presentationTemplate?: Slide[] } | null)

@@ -94,7 +94,7 @@ describe('RetiredStudioCategoryRedirect', () => {
             path="/studio/:category/:type"
             element={<RetiredStudioCategoryRedirectComponent />}
           />
-          <Route path="/studio" element={<LandingProbe />} />
+          <Route path="/workplace" element={<LandingProbe />} />
           <Route path="/vorlagen" element={<LandingProbe />} />
           <Route path="/studio/bild" element={<LandingProbe />} />
         </Routes>
@@ -126,9 +126,9 @@ describe('RetiredStudioCategoryRedirect', () => {
     }
   );
 
-  it.each(['/studio/ki-alt', '/studio/unknown/type'])('sends %s to the studio landing', (entry) => {
+  it.each(['/studio/ki-alt', '/studio/unknown/type'])('sends %s to the Workplace', (entry) => {
     renderStudioRedirectFrom(entry);
-    expect(screen.getByTestId('path')).toHaveTextContent(/^\/studio$/);
+    expect(screen.getByTestId('path')).toHaveTextContent(/^\/workplace$/);
   });
 });
 

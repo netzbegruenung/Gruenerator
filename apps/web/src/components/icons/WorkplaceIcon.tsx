@@ -1,10 +1,11 @@
 import type { SVGProps } from 'react';
 
 /**
- * Workplace: three panels of a dashboard and, in the fourth corner, the cog of
- * the Projekte icon (Lucide `folder-cog`). Same grid as Lucide: 24 × 24,
- * stroke 2, round caps. Drawn by hand because Lucide has no dashboard-cog, and
- * kept out of react-icons so it costs nothing on the boot path.
+ * Workplace: four panels of different sizes, like the strip and library of the
+ * page itself; the tall one shows a picture (hill and sun), because designs are
+ * half of what lives there. Drawn on the Phosphor grid of the other nav icons
+ * (24 × 24, stroke 1.5, round joins) and kept out of react-icons so it costs
+ * nothing on the boot path.
  */
 const WorkplaceIcon = (props: SVGProps<SVGSVGElement>) => (
   <svg
@@ -12,25 +13,19 @@ const WorkplaceIcon = (props: SVGProps<SVGSVGElement>) => (
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
-    strokeWidth="2"
+    strokeWidth="1.5"
     strokeLinecap="round"
     strokeLinejoin="round"
     width="1em"
     height="1em"
     {...props}
   >
-    <rect x="3" y="3" width="7" height="9" rx="1" />
-    <rect x="14" y="3" width="7" height="7" rx="1" />
-    <rect x="3" y="16" width="7" height="5" rx="1" />
-    <circle cx="18" cy="18" r="3" />
-    <path d="m21.7 19.4-.9-.3" />
-    <path d="m15.2 16.9-.9-.3" />
-    <path d="m16.6 21.7.3-.9" />
-    <path d="m19.1 15.2.3-.9" />
-    <path d="m19.6 21.7-.4-1" />
-    <path d="m16.8 15.3-.4-1" />
-    <path d="m14.3 19.6 1-.4" />
-    <path d="m20.7 16.8 1-.4" />
+    <rect x="3" y="3" width="7.5" height="9" rx="1.5" />
+    <rect x="3" y="15" width="7.5" height="6" rx="1.5" />
+    <rect x="13.5" y="3" width="7.5" height="5.5" rx="1.5" />
+    <rect x="13.5" y="11.5" width="7.5" height="9.5" rx="1.5" />
+    <path d="m13.5 19 2.7-2.7a.8.8 0 0 1 1.1 0L21 20" />
+    <circle cx="18.6" cy="14.4" r=".9" fill="currentColor" stroke="none" />
   </svg>
 );
 
