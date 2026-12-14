@@ -99,4 +99,24 @@ describe('hero claim', () => {
     );
     expect(hero(noActions)).toContain('href="#kontakt"');
   });
+
+  it('hands the claim to the editor slot while the page is edited', () => {
+    const s = withHero({ layout: 'vollbild', claim });
+    const heroId = homeBlocks(s).find((b) => b.type === 'hero')!.id;
+    const edit = {
+      text: () => null,
+      richText: (field: string, placeholder: string) => (
+        <i data-rich-slot={field} data-placeholder={placeholder} />
+      ),
+    };
+    const markup = renderToStaticMarkup(
+      <SiteBody snapshot={s} links={links} mode="preview" edit={edit} />
+    );
+    expect(markup).toMatch(
+      new RegExp(
+        `<h1[^>]*><i data-rich-slot="blocks\\.${heroId}\\.claim" data-placeholder="Dein Spruch">`
+      )
+    );
+    expect(markup).not.toContain('data-highlight');
+  });
 });
