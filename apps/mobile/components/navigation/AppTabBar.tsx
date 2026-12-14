@@ -8,6 +8,7 @@ import { Pressable, StyleSheet, View, useColorScheme } from 'react-native';
 import { DEV_AUTH_BYPASS } from '../../services/devAuth';
 import { pinnableTab, useTabBarStore } from '../../stores/tabBarStore';
 import { colors, darkTheme, lightTheme, spacing } from '../../theme';
+import { findToolTheme } from '../../theme/toolTheme';
 import { GrueneratorLoadingIcon } from '../chat/GrueneratorLoadingIcon';
 import { FolderCogIcon, WorkplaceIcon } from '../icons/TabIcons';
 import { MenuIcon } from '../icons/WebMirrorIcons';
@@ -59,7 +60,8 @@ function useBarTabs(): BarTab[] {
 /**
  * The bar at the foot of the app: Start, two places the person picks on the Tools
  * tab (a long press on a tile), and Tools. Drawn like the ChatGPT and Claude apps: icons
- * only, no line above it, the active tab on a soft eucalyptus pill. The icons are web's
+ * only, no line above it, the active tab on a soft pill in its page's tone
+ * (eucalyptus where the page has none). The icons are web's
  * nav icons (`apps/web/src/config/icons.ts`: home, projekte, workplace, tools),
  * so a tab and its web counterpart look alike. Without a visible label each tab
  * carries its name for screen readers.
@@ -89,6 +91,7 @@ export function AppTabBar({ state, emitter, navigateToTab, insets }: BottomTabBa
         const route = state.routes.find((r) => r.name === tab.name);
         if (!route) return null;
         const active = activeName === tab.name;
+        const tone = findToolTheme(tab.id, isDark);
         const onPress = () => {
           const event = emitter.emit({
             type: 'tabPress',
@@ -107,9 +110,13 @@ export function AppTabBar({ state, emitter, navigateToTab, insets }: BottomTabBa
             accessibilityRole="tab"
             accessibilityLabel={tab.label}
             accessibilityState={{ selected: active }}
-            style={[styles.tab, active && { backgroundColor: pill }]}
+            style={[styles.tab, active && { backgroundColor: tone?.tile ?? pill }]}
           >
-            <TabIcon id={tab.id} active={active} color={active ? pillIcon : theme.textSecondary} />
+            <TabIcon
+              id={tab.id}
+              active={active}
+              color={active ? (tone?.icon ?? pillIcon) : theme.textSecondary}
+            />
           </Pressable>
         );
       })}
