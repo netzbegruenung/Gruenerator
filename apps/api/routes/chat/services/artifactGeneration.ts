@@ -470,7 +470,9 @@ async function generateBoardArtifact(opts: {
   try {
     await seedNewBoardStructure(id, boardGeneratedStructure);
   } catch (err) {
-    await removeNewBoardDocument(id).catch(() => {});
+    await removeNewBoardDocument(id).catch((cleanupErr: unknown) => {
+      log.warn(`[ChatGraph] Could not remove unseeded board ${id}: ${cleanupErr}`);
+    });
     throw err;
   }
   return {
