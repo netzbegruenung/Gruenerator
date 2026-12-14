@@ -16,7 +16,7 @@
   "author": "Moritz Wächter",
   "license": "MIT",
   "dependencies": {
-    "playwright-core": "1.65.2"
+    "playwright-core": "1.66.0"
   },
   "devDependencies": {
     "@gruenerator/contracts": "workspace:*",
