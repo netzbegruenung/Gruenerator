@@ -1,6 +1,16 @@
 import { type BelegMeta, type ReisekostenServerState } from '@gruenerator/contracts';
 import { type InferSelectModel, sql } from 'drizzle-orm';
-import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  customType,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 // Saved Reisekostenabrechnungen. See
 // migrations/zz_20261008_reisekosten_abrechnungen.sql: `state` never carries
@@ -50,7 +60,37 @@ export const reisekostenProfile = pgTable('reisekosten_profile', {
   plz: text('plz').notNull().default(''),
   ort: text('ort').notNull().default(''),
   telefon: text('telefon').notNull().default(''),
+  /** `bund` or a `landesverbaende.id`; null = none chosen (NRW). */
+  gliederung: text('gliederung'),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 export type ReisekostenProfilRow = InferSelectModel<typeof reisekostenProfile>;
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType() {
+    return 'bytea';
+  },
+});
+
+// Form and rates per Gliederung (experimental). See
+// migrations/zz_20261215_reisekosten_vorgaben.sql: user_id NULL = set by the
+// Gliederung's admins, else the person's own.
+export const reisekostenVorgaben = pgTable('reisekosten_vorgaben', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  gliederung: text('gliederung').notNull(),
+  user_id: uuid('user_id'),
+  saetze: jsonb('saetze'),
+  saetze_aus_formular: boolean('saetze_aus_formular').notNull().default(false),
+  saetze_fehlen: jsonb('saetze_fehlen').notNull().default([]),
+  formular_name: text('formular_name'),
+  formular_art: text('formular_art'),
+  formular_fuellart: text('formular_fuellart'),
+  formular_bytes: bytea('formular_bytes'),
+  formular_felder: jsonb('formular_felder'),
+  formular_hochgeladen_am: timestamp('formular_hochgeladen_am', { withTimezone: true }),
+  updated_by: uuid('updated_by'),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type ReisekostenVorgabeRow = InferSelectModel<typeof reisekostenVorgaben>;

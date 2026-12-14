@@ -16,6 +16,7 @@ import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 const t = reisekostenProfile;
 
 export const LEERES_PROFIL: ReisekostenProfil = {
+  gliederung: null,
   funktion: '',
   wahlBeschlussVom: '',
   strasse: '',
@@ -27,6 +28,7 @@ export const LEERES_PROFIL: ReisekostenProfil = {
 
 function toProfil(row: ReisekostenProfilRow): ReisekostenProfil {
   return {
+    gliederung: row.gliederung,
     funktion: row.funktion,
     wahlBeschlussVom: row.wahl_beschluss_vom,
     strasse: row.strasse,
@@ -54,6 +56,8 @@ export async function saveReisekostenProfil(
     plz: profil.plz.trim(),
     ort: profil.ort.trim(),
     telefon: profil.telefon.trim(),
+    // Omitted = keep the stored choice (a client that does not know the field).
+    ...(profil.gliederung !== undefined && { gliederung: profil.gliederung }),
     updated_at: new Date(),
   };
   const rows = await getDrizzleInstance()
