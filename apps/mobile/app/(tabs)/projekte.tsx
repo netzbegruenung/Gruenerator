@@ -3,7 +3,7 @@ import { LANDESVERBAENDE } from '@gruenerator/shared/agents';
 import { pickRecentEntries, sortGroups, splitArchivedGroups } from '@gruenerator/shared/groups';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useRouter } from 'expo-router';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { Children, useCallback, useMemo, useState, type ReactNode } from 'react';
 import {
   View,
   Text,
@@ -15,18 +15,20 @@ import {
   useWindowDimensions,
 } from 'react-native';
 
-import { NeutralBackdrop } from '../../../components/common/NeutralBackdrop';
-import { SkeletonBar, SkeletonGroup } from '../../../components/common/Skeleton';
-import { ScreenScaffold } from '../../../components/navigation/ScreenScaffold';
-import { useProjekteTone } from '../../../components/projekte/projekteTone';
-import { ProjektTile } from '../../../components/projekte/ProjektTile';
-import { MOBILE_SYSTEM_NOTEBOOKS } from '../../../config/notebooksConfig';
-import { useAddedRecipes } from '../../../hooks/agents/useAddedRecipes';
-import { useOwnRecipes } from '../../../hooks/agents/useOwnRecipes';
-import { useUserGroups, type GroupSummary } from '../../../hooks/useGroups';
-import { useItemUsage } from '../../../hooks/useItemUsage';
-import { useNotebookCollections } from '../../../hooks/useNotebookCollections';
-import { useTheme } from '../../../hooks/useTheme';
+import { Button } from '../../components/common/Button';
+import { NeutralBackdrop } from '../../components/common/NeutralBackdrop';
+import { SearchFab } from '../../components/common/SearchFab';
+import { SkeletonBar, SkeletonGroup } from '../../components/common/Skeleton';
+import { ScreenScaffold } from '../../components/navigation/ScreenScaffold';
+import { useProjekteTone } from '../../components/projekte/projekteTone';
+import { ProjektTile } from '../../components/projekte/ProjektTile';
+import { MOBILE_SYSTEM_NOTEBOOKS } from '../../config/notebooksConfig';
+import { useAddedRecipes } from '../../hooks/agents/useAddedRecipes';
+import { useOwnRecipes } from '../../hooks/agents/useOwnRecipes';
+import { useUserGroups, type GroupSummary } from '../../hooks/useGroups';
+import { useItemUsage } from '../../hooks/useItemUsage';
+import { useNotebookCollections } from '../../hooks/useNotebookCollections';
+import { useTheme } from '../../hooks/useTheme';
 import {
   colors,
   spacing,
@@ -36,11 +38,10 @@ import {
   darkTheme,
   BODY_FONT,
   HEADING_FONT_BOLD,
-} from '../../../theme';
-import { CONTENT_MAX_WIDTH } from '../../../theme/layout';
-import { routeWithParams } from '../../../types/routes';
-import { formatRelativeDate } from '../../../utils/date';
-import { goBackOr } from '../../../utils/navigation';
+} from '../../theme';
+import { CONTENT_MAX_WIDTH } from '../../theme/layout';
+import { routeWithParams } from '../../types/routes';
+import { formatRelativeDate } from '../../utils/date';
 
 /**
  * Projekte — die mobile Ansicht dessen, was das Web Gruppen nennt.
@@ -50,6 +51,13 @@ import { goBackOr } from '../../../utils/navigation';
  * per E-Mail, Profilbild, Links und Anweisungen bearbeiten, Löschen, öffentliche
  * Projekte, Beitrittsanfragen und Sichtbarkeit. Ein Einladungslink funktioniert
  * weiter; `app/gruppen-join/[token]` fängt ihn ab.
+ *
+ * Die Suche ist ein runder Knopf unten rechts (wie im Workplace) und öffnet ihr
+ * Feld dort, wo auf Start der Composer sitzt. Sie filtert Projekte, Notebooks
+ * und Rezepte nach Namen; solange gesucht wird, fällt „Zuletzt“ weg. Die
+ * Projekte selbst tragen keine Überschrift: das ist schon der Seitentitel.
+ * Jeder Abschnitt öffnet mit zwei Reihen (wie „Deine Inhalte“ im Workplace),
+ * „Mehr anzeigen“ zeigt den Rest; beim Suchen steht jeder Treffer da.
  */
 export default function ProjekteScreen() {
   const colorScheme = useColorScheme();
@@ -58,6 +66,10 @@ export default function ProjekteScreen() {
   const tone = useProjekteTone();
 
   const [showArchived, setShowArchived] = useState(false);
+  const [query, setQuery] = useState('');
+  const needle = query.trim().toLocaleLowerCase('de');
+  const searching = needle.length > 0;
+  const matches = (name: string) => !searching || name.toLocaleLowerCase('de').includes(needle);
   const { data: groups = [], isPending, isRefetching, error, refetch } = useUserGroups();
   const { data: projectUsage } = useItemUsage('project');
   const { data: notebookUsage } = useItemUsage('notebook');
@@ -110,16 +122,12 @@ export default function ProjekteScreen() {
   const inner = Math.min(width, CONTENT_MAX_WIDTH) - spacing.medium * 2;
   const columns = inner >= 560 ? 3 : 2;
   const tile = Math.floor((inner - GAP * (columns - 1)) / columns);
+  const limit = searching ? Infinity : columns * COLLAPSED_ROWS;
 
   const openGroup = useCallback(
     (groupId: string) => router.push(`/(focused)/projekte/${groupId}`),
     [router]
   );
-
-  // (focused) has no tab bar, so a bare router.back() strands the user when this
-  // screen is the stack root — e.g. reached via gruppen-join's router.replace on
-  // a cold deep link. Fall back to a tab, mirroring gruppen-join's own guard.
-  const handleBack = useCallback(() => goBackOr('/start'), []);
 
   const openNotebook = useCallback(
     (id: string, title: string) => router.push(routeWithParams('/notebook/[id]', { id, title })),
@@ -134,6 +142,10 @@ export default function ProjekteScreen() {
   // Web's meta rule: only the exceptions are labelled.
   const metaFor = (group: GroupSummary): string =>
     group.archived_at ? 'Archiviert' : group.is_system ? 'Für alle' : '';
+
+  const shownNotebooks = notebooks.filter((c) => matches(c.name));
+  const shownLvNotebooks = lvNotebooks.filter((nb) => matches(nb.title));
+  const shownRecipes = recipes.filter((r) => matches(r.title));
 
   let body: ReactNode;
   if (isPending) {
@@ -179,11 +191,11 @@ export default function ProjekteScreen() {
       </View>
     );
   } else {
-    const split = splitArchivedGroups(groups);
+    const split = splitArchivedGroups(groups.filter((g) => matches(g.name)));
     const active = sortGroups(split.active, 'recommended', projectUsage ?? {});
     const archived = split.archived;
     const renderTiles = (list: GroupSummary[]) => (
-      <View style={styles.grid}>
+      <TileGrid limit={limit}>
         {list.map((group) => (
           <ProjektTile
             key={group.id}
@@ -193,12 +205,17 @@ export default function ProjekteScreen() {
             onPress={() => openGroup(group.id)}
           />
         ))}
-      </View>
+      </TileGrid>
     );
     body = (
       <>
-        <SectionTitle title="Deine Projekte" />
-        {renderTiles(active)}
+        {active.length > 0
+          ? renderTiles(active)
+          : searching && (
+              <Text style={[styles.emptyLine, { color: theme.textSecondary }]}>
+                Kein Projekt passt zu „{query.trim()}“.
+              </Text>
+            )}
         {archived.length > 0 && (
           <View style={styles.archived}>
             <Pressable
@@ -216,7 +233,7 @@ export default function ProjekteScreen() {
                 Archiviert ({archived.length})
               </Text>
             </Pressable>
-            {showArchived && renderTiles(archived)}
+            {(showArchived || searching) && renderTiles(archived)}
           </View>
         )}
       </>
@@ -224,7 +241,7 @@ export default function ProjekteScreen() {
   }
 
   return (
-    <ScreenScaffold backdrop={<NeutralBackdrop />} title="Projekte" onBack={handleBack}>
+    <ScreenScaffold backdrop={<NeutralBackdrop />} title="Projekte">
       <ScrollView
         contentContainerStyle={[styles.column, styles.scrollContent]}
         showsVerticalScrollIndicator={false}
@@ -232,10 +249,10 @@ export default function ProjekteScreen() {
           <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />
         }
       >
-        {recent.length > 0 && (
+        {!searching && recent.length > 0 && (
           <View style={styles.section}>
             <SectionTitle title="Zuletzt" />
-            <View style={styles.grid}>
+            <TileGrid limit={limit}>
               {recent.map((e) =>
                 e.kind === 'project' ? (
                   <ProjektTile
@@ -256,15 +273,15 @@ export default function ProjekteScreen() {
                   />
                 )
               )}
-            </View>
+            </TileGrid>
           </View>
         )}
         <View style={styles.section}>{body}</View>
         <View style={styles.section}>
           <SectionTitle title="Deine Notebooks" />
-          {notebooks.length + lvNotebooks.length > 0 ? (
-            <View style={styles.grid}>
-              {notebooks.map((c) => (
+          {shownNotebooks.length + shownLvNotebooks.length > 0 ? (
+            <TileGrid limit={limit}>
+              {shownNotebooks.map((c) => (
                 <InfoTile
                   key={c.id}
                   size={tile}
@@ -274,7 +291,7 @@ export default function ProjekteScreen() {
                   onPress={() => openNotebook(c.id, c.name)}
                 />
               ))}
-              {lvNotebooks.map((nb) => (
+              {shownLvNotebooks.map((nb) => (
                 <InfoTile
                   key={nb.id}
                   size={tile}
@@ -284,20 +301,20 @@ export default function ProjekteScreen() {
                   onPress={() => openNotebook(nb.id, nb.title)}
                 />
               ))}
-            </View>
+            </TileGrid>
           ) : (
             !notebooksLoading && (
               <Text style={[styles.emptyLine, { color: theme.textSecondary }]}>
-                Noch keine Notebooks.
+                {searching ? `Kein Notebook passt zu „${query.trim()}“.` : 'Noch keine Notebooks.'}
               </Text>
             )
           )}
         </View>
         <View style={styles.section}>
           <SectionTitle title="Deine Rezepte" />
-          {recipes.length > 0 ? (
-            <View style={styles.grid}>
-              {recipes.map((r) => (
+          {shownRecipes.length > 0 ? (
+            <TileGrid limit={limit}>
+              {shownRecipes.map((r) => (
                 <InfoTile
                   key={r.key}
                   size={tile}
@@ -307,7 +324,7 @@ export default function ProjekteScreen() {
                   onPress={() => openRecipe(r.mention)}
                 />
               ))}
-            </View>
+            </TileGrid>
           ) : recipesFailed ? (
             <Text style={[styles.emptyLine, { color: theme.textSecondary }]}>
               Deine Rezepte konnten nicht geladen werden.
@@ -315,17 +332,42 @@ export default function ProjekteScreen() {
           ) : (
             recipesLoaded && (
               <Text style={[styles.emptyLine, { color: theme.textSecondary }]}>
-                Noch keine Rezepte.
+                {searching ? `Kein Rezept passt zu „${query.trim()}“.` : 'Noch keine Rezepte.'}
               </Text>
             )
           )}
         </View>
       </ScrollView>
+      <SearchFab
+        surface="projekte"
+        placeholder="Projekte durchsuchen …"
+        accessibilityLabel="Projekte durchsuchen"
+        onChange={setQuery}
+      />
     </ScreenScaffold>
   );
 }
 
 const GAP = spacing.small;
+/** Rows a section opens on; „Mehr anzeigen“ shows the rest. */
+const COLLAPSED_ROWS = 2;
+
+/** A section's tiles, cut to `limit` until the person asks for the rest. */
+function TileGrid({ limit, children }: { limit: number; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+  const tiles = Children.toArray(children);
+  const shown = expanded ? tiles : tiles.slice(0, limit);
+  return (
+    <>
+      <View style={styles.grid}>{shown}</View>
+      {shown.length < tiles.length && (
+        <Button variant="outline" onPress={() => setExpanded(true)} style={styles.more}>
+          Mehr anzeigen
+        </Button>
+      )}
+    </>
+  );
+}
 
 function SectionTitle({ title }: { title: string }) {
   const theme = useTheme();
@@ -336,7 +378,7 @@ function SectionTitle({ title }: { title: string }) {
   );
 }
 
-/** Square tile for notebooks and recipes, styled like ProjektTile. */
+/** Square tile for notebooks and recipes in the Projekte tone, as on web. */
 function InfoTile({
   size,
   icon,
@@ -350,7 +392,6 @@ function InfoTile({
   meta: string;
   onPress(): void;
 }) {
-  const theme = useTheme();
   const tone = useProjekteTone();
   return (
     <Pressable
@@ -362,19 +403,18 @@ function InfoTile({
         {
           width: size,
           height: size,
-          backgroundColor: theme.card,
-          borderColor: theme.cardBorder,
+          backgroundColor: tone.soft,
           opacity: pressed ? 0.8 : 1,
         },
       ]}
     >
       <Ionicons name={icon} size={22} color={tone.accent} />
       <View>
-        <Text style={[styles.infoName, { color: theme.text }]} numberOfLines={2}>
+        <Text style={[styles.infoName, { color: tone.strong }]} numberOfLines={2}>
           {title}
         </Text>
         {meta ? (
-          <Text style={[styles.infoMeta, { color: theme.textSecondary }]} numberOfLines={1}>
+          <Text style={[styles.infoMeta, { color: tone.desc }]} numberOfLines={1}>
             {meta}
           </Text>
         ) : null}
@@ -385,12 +425,12 @@ function InfoTile({
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
+  more: { alignSelf: 'center', marginTop: spacing.medium },
   section: { marginBottom: spacing.large },
   sectionTitle: { fontFamily: HEADING_FONT_BOLD, fontSize: 18, marginBottom: spacing.small },
   emptyLine: { fontFamily: BODY_FONT, fontSize: 14, lineHeight: 20 },
   infoTile: {
     borderRadius: 20,
-    borderWidth: StyleSheet.hairlineWidth,
     padding: 16,
     justifyContent: 'space-between',
   },

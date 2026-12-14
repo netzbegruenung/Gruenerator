@@ -6,8 +6,8 @@ import { Pressable, ScrollView, StyleSheet, View, useColorScheme } from 'react-n
 import { useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { NotebookGradientBackground } from '../../../components/common/NotebookGradientBackground';
+import { GlassTopTabs } from '../../../components/navigation/GlassTopTabs';
 import { ScreenScaffold } from '../../../components/navigation/ScreenScaffold';
-import { GlassTopTabs } from '../../../components/navigation/WorkplaceTopTabs';
 import { AllNotebooksSearchSheet } from '../../../components/notebook/AllNotebooksSearchSheet';
 import { NotebookIdContext } from '../../../components/notebook/NotebookIdContext';
 import { NotebookOverview } from '../../../components/notebook/NotebookOverview';
@@ -71,9 +71,9 @@ export default function NotebookDetailScreen() {
           />
         ),
       })}
-      // A cold link opens the notebook with nothing beneath it; Wissen is where
+      // A cold link opens the notebook with nothing beneath it; Projekte is where
       // a notebook is opened from.
-      onBack={() => goBackOr(route('/(focused)/wissen'))}
+      onBack={() => goBackOr(route('/projekte'))}
       // Like web's Wissen composer: sources from every notebook at once.
       headerRight={
         <Pressable

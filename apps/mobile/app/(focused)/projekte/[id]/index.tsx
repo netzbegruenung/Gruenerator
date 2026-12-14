@@ -187,7 +187,7 @@ export default function ProjektDetailScreen() {
     <ScreenScaffold
       backdrop={<NeutralBackdrop />}
       title={group?.name ?? 'Projekt'}
-      onBack={() => goBackOr('/(focused)/projekte')}
+      onBack={() => goBackOr('/projekte')}
       headerRight={
         <View style={styles.headerActions}>
           {canAdd ? (

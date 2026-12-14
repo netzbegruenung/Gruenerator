@@ -12,7 +12,7 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { spacing } from '../../theme';
 import { BottomSheet } from '../common/BottomSheet';
-import { SHEET_HANDOFF_MS } from '../common/CreateMenuSheet';
+import { SHEET_HANDOFF_MS } from '../common/sheetHandoff';
 
 import { MarketplaceBrowser } from './MarketplaceBrowser';
 

@@ -21,7 +21,9 @@ import { officeIconFor } from '../office/officeItem';
 import { DocPreview } from './DocPreview';
 import { BoardPreviewBody, SlidesPreviewBody, TablePreviewBody } from './SchematicPreviews';
 import { SkeletonRows, SkeletonTiles } from './Skeleton';
-import { type ViewMode } from './ViewModeToggle';
+
+/** Grid of cards, or one row per item. */
+type ViewMode = 'grid' | 'list';
 
 const GAP = spacing.small;
 

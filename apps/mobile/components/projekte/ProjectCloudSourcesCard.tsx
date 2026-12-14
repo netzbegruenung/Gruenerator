@@ -18,7 +18,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { useNoticeStore } from '../../stores/noticeStore';
 import { BODY_FONT, colors } from '../../theme';
 import { MenuActionSheet } from '../chat/MenuActionSheet';
-import { SHEET_HANDOFF_MS } from '../common/CreateMenuSheet';
+import { SHEET_HANDOFF_MS } from '../common/sheetHandoff';
 
 import { buildCloudSourceActions, DETACH_SOURCE_ID, SYNC_SOURCE_ID } from './cloudSourcesMenu';
 import { useProjekteTone } from './projekteTone';
