@@ -1,5 +1,7 @@
 import {
   type ModerationState,
+  type SiteDomainOrderProblem,
+  type SiteDomainOrderStatus,
   type SiteDomainProblem,
   type SiteDomainStatus,
   type SiteRole,
@@ -120,3 +122,23 @@ export const siteDomains = pgTable(
 );
 
 export type SiteDomainRow = InferSelectModel<typeof siteDomains>;
+
+/** Domain kaufen: eine Zeile je Kauf (`services/sites/domainOrders.ts`). */
+export const siteDomainOrders = pgTable('site_domain_orders', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  site_id: uuid('site_id'),
+  profile_id: uuid('profile_id'),
+  domain: text('domain').notNull(),
+  status: text('status').$type<SiteDomainOrderStatus>().notNull().default('awaiting_payment'),
+  problem: text('problem').$type<SiteDomainOrderProblem>(),
+  price_cents: integer('price_cents').notNull(),
+  autodns_contact_id: text('autodns_contact_id').notNull(),
+  mollie_payment_id: text('mollie_payment_id'),
+  checkout_url: text('checkout_url'),
+  error_detail: text('error_detail'),
+  expires_at: timestamp('expires_at', { withTimezone: true }),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type SiteDomainOrderRow = InferSelectModel<typeof siteDomainOrders>;

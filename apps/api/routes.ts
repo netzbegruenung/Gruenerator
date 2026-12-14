@@ -147,6 +147,7 @@ import { mountSharepicTextContractRouter } from './routes/sharepic/sharepic_text
 import { type SharepicRequest } from './routes/sharepic/sharepic_text/types.js';
 import { mountSharepicMailContractRouter } from './routes/sharepicMail/sharepicMailContractRouter.js';
 import { mountSheetsContractRouter } from './routes/sheets/sheetsContractRouter.js';
+import { molliePaymentWebhookHandler } from './routes/sites/public/molliePaymentWebhook.js';
 import { mountSitesContractRouter } from './routes/sites/sitesContractRouter.js';
 import { mountSkillPromptContractRouter } from './routes/skills/skillPromptContractRouter.js';
 import { mountSkillVisibilityContractRouter } from './routes/skills/skillVisibilityContractRouter.js';
@@ -197,6 +198,7 @@ import recentActivityRouter from './routes/workplace/recentActivityController.js
 import { mountWrappedContractRouter } from './routes/wrapped/wrappedContractRouter.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
 import { FRIENDS_ADMIN_ONLY } from './services/friends/adminOnlyGate.js';
+import { MOLLIE_WEBHOOK_PATH } from './services/sites/domainOrders.js';
 import * as tusServiceModule from './services/subtitler/tusService.js';
 import { requireSitesAccess } from './services/user/sitesEntitlement.js';
 import { WRAPPED_ADMIN_ONLY } from './services/wrapped/adminOnlyGate.js';
@@ -1374,6 +1376,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.post('/api/sites/create', requireSitesAccess);
   app.use('/api/sites/generate', requireSitesAccess, aiGenerationLimiter, requireAiConsent);
   mountSitesContractRouter(app);
+  // Mollie reports domain payments here; no auth, the state is read back from Mollie.
+  app.post(MOLLIE_WEBHOOK_PATH, publicReadLimiter, molliePaymentWebhookHandler);
   app.use('/api/flux/green-edit', aiGenerationLimiter, fluxImageEditingRoute);
   // ts-rest contract router for image editing (multi-reference). requireAuth +
   // limiter run at the prefix because createExpressEndpoints registers
