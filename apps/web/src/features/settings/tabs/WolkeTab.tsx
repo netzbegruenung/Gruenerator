@@ -67,7 +67,7 @@ const WolkeTab = () => {
         title="Grüne Wolke"
         description={
           showEmpty
-            ? 'Verbinde deine Wolke. Dann findet der Grünerator deine Dateien und legt Ergebnisse dort ab.'
+            ? 'Verbinde einen Ordner aus der Grünen Wolke, damit der Grünerator die freigegebenen Dateien lesen kann.'
             : undefined
         }
         aside={
