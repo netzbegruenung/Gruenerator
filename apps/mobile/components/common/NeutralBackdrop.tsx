@@ -5,7 +5,8 @@ import { colors } from '../../theme';
 /** Light-mode page colours; dark mode is always the same near-black. */
 const TONES = {
   vanilla: colors.neutral[500],
-  green: colors.primary[50],
+  // Halfway between primary[50] and white: primary[50] read too green as a page.
+  green: '#F7FBF9',
   white: colors.white,
 } as const;
 

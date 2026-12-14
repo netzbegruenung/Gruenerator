@@ -11,6 +11,7 @@ import { useToolTiles } from '../../hooks/useToolTiles';
 import { useToolFavoritesStore } from '../../stores/toolFavoritesStore';
 import {
   borderRadius,
+  colors,
   darkTheme,
   lightTheme,
   spacing,
@@ -139,6 +140,12 @@ const styles = StyleSheet.create({
     padding: spacing.medium,
     borderRadius: borderRadius.xlarge,
     borderWidth: StyleSheet.hairlineWidth,
+    // On the white page the tiles stand off by a soft shadow, not the border alone.
+    shadowColor: colors.black,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
   },
   tileHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xxsmall },
   title: { flex: 1, fontFamily: HEADING_FONT_SEMIBOLD, fontSize: 18 },
