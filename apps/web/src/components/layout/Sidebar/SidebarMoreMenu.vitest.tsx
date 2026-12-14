@@ -20,7 +20,7 @@ describe('SidebarMoreMenu', () => {
   it('opens the areas and tells the sidebar it is open', async () => {
     const { user, openRef } = renderMenu();
     await user.click(screen.getByRole('button', { name: 'Mehr' }));
-    expect(screen.getByRole('menuitem', { name: /^Office$/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /^Workplace$/ })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /^Briefing$/ })).toBeInTheDocument();
     // The hover-collapse guard reads this; without it the rail closes under the menu.
     expect(openRef.current).toBe(true);
@@ -29,10 +29,10 @@ describe('SidebarMoreMenu', () => {
   it('stars a row into the favourites and keeps the menu open', async () => {
     const { user } = renderMenu();
     await user.click(screen.getByRole('button', { name: 'Mehr' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Office zu Favoriten' }));
-    expect(useSidebarFavouritesStore.getState().favouriteIds).toEqual(['projekte', 'office']);
+    await user.click(screen.getByRole('menuitem', { name: 'Workplace zu Favoriten' }));
+    expect(useSidebarFavouritesStore.getState().favouriteIds).toEqual(['projekte', 'canvas']);
     expect(
-      screen.getByRole('menuitem', { name: 'Office aus Favoriten entfernen' })
+      screen.getByRole('menuitem', { name: 'Workplace aus Favoriten entfernen' })
     ).toBeInTheDocument();
   });
 
