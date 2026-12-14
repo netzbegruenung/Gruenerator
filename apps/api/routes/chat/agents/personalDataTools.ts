@@ -90,6 +90,7 @@ import {
   type RecentActivityItem,
 } from '../../workplace/recentActivityController.js';
 import { hasWriteAccess } from '../confirmController.js';
+import { maybeRunHeadlessDirectWrite } from '../services/agenticLoop/headlessDirectWrite.js';
 import {
   readArtifactContent,
   subtypeToReadKind,
@@ -1318,7 +1319,6 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
             : [];
         if (!boardId || drafts.length === 0)
           return { error: 'add_card braucht boardId und title (oder cards).' };
-        if (!threadId) return { error: 'Hinzufügen ist in diesem Kontext nicht möglich.' };
         const board = await loadBoardState(boardId, userId);
         if (!board) return { error: 'Board nicht gefunden oder kein Zugriff.' };
 
@@ -1340,7 +1340,7 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         const single = rows.length === 1;
         const pending: PendingAction = {
           actionId: newActionId(),
-          threadId,
+          threadId: threadId ?? '',
           userId,
           title: single ? 'Karte hinzufügen' : `${rows.length} Karten hinzufügen`,
           preview: single
@@ -1350,6 +1350,24 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
           type: 'modify_board',
           payload: { boardId, rows, responseText: '' },
         };
+        // Hintergrundlauf mit Opt-in (allow_writes): direkt schreiben statt
+        // eine Karte zu speichern, die niemand bestätigen kann.
+        if (!threadId) {
+          const direct = await maybeRunHeadlessDirectWrite(state, threadId, pending);
+          if (direct) {
+            groundNote(
+              sourceRegistry,
+              'Karte hinzufügen',
+              single
+                ? `„${titles[0]}" wurde zu „${board.title}" hinzugefügt.`
+                : 'ok' in direct
+                  ? direct.note
+                  : ''
+            );
+            return direct;
+          }
+          return { error: 'Hinzufügen ist in diesem Kontext nicht möglich.' };
+        }
         await emitToolConfirmAction(sse, pending, [
           { key: 'Board', value: board.title },
           single

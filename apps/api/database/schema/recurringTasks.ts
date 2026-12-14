@@ -44,6 +44,9 @@ export const recurring_tasks = pgTable(
     delivery: text('delivery').$type<RecurringTaskDelivery>().notNull().default('document'),
     // Whether a completed run additionally notifies by email (in-app is always on).
     email_notify: boolean('email_notify').notNull().default(true),
+    // Opt-in: background runs may execute create-type confirm actions directly
+    // (no thread to confirm on). Deletes/shares/publishes stay refused.
+    allow_writes: boolean('allow_writes').notNull().default(false),
     // iCalendar RRULE, e.g. "FREQ=WEEKLY;BYDAY=MO;BYHOUR=9;BYMINUTE=0".
     rrule: text('rrule').notNull(),
     // IANA timezone the RRULE is interpreted in.

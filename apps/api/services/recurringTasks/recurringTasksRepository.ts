@@ -43,6 +43,7 @@ export function toApiTask(row: RecurringTask): ApiRecurringTask {
     groupId: row.group_id ?? null,
     delivery: row.delivery,
     emailNotify: row.email_notify,
+    allowWrites: row.allow_writes,
     recurrence: rruleStringToRecurrence(row.rrule),
     timezone: row.timezone,
     enabled: row.enabled,
@@ -133,8 +134,8 @@ export async function createRecurringTask(
   );
   const rows = await db.query<RecurringTask>(
     `INSERT INTO recurring_tasks
-       (user_id, agent_identifier, title, instruction, delivery, email_notify, rrule, timezone, enabled, locale, next_run_at, group_id, ends_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+       (user_id, agent_identifier, title, instruction, delivery, email_notify, allow_writes, rrule, timezone, enabled, locale, next_run_at, group_id, ends_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
      RETURNING *`,
     [
       userId,
@@ -143,6 +144,7 @@ export async function createRecurringTask(
       body.instruction,
       body.delivery,
       body.emailNotify,
+      body.allowWrites ?? false,
       rrule,
       body.timezone,
       body.enabled && fitsBeforeEnd,
@@ -215,6 +217,7 @@ export async function updateRecurringTask(
             email_notify = $12,
             group_id = $13,
             ends_at = $14,
+            allow_writes = $15,
             updated_at = now()
       WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
       RETURNING *`,
@@ -233,6 +236,7 @@ export async function updateRecurringTask(
       body.emailNotify ?? existing.email_notify,
       body.groupId !== undefined ? body.groupId : existing.group_id,
       endsAt,
+      body.allowWrites ?? existing.allow_writes,
     ]
   );
   return rows[0] ? toApiTask(rows[0]) : undefined;
