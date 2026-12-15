@@ -35,4 +35,10 @@ describe('ContactSectionEditor', () => {
     renderWithDraft(<ContactSectionEditor blockId={CONTACT} />);
     expect(screen.queryByLabelText('Adresse')).toBeNull();
   });
+
+  it('leaves the background to the BlockForm background control (rendered once there)', () => {
+    renderWithDraft(<ContactSectionEditor blockId={CONTACT} />);
+    expect(screen.queryByText('Hintergrundbild')).toBeNull();
+    expect(screen.queryByText('Hintergrund')).toBeNull();
+  });
 });

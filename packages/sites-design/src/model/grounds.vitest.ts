@@ -63,6 +63,20 @@ describe('blockGrounds with a chosen background', () => {
     expect(grounds(blocks)).toEqual(['deep', 'surface', 'surface']);
   });
 
+  it('takes a contact with only a chosen colour on that ground, an automatic one on the variant', () => {
+    const blocks = [
+      { id: 'h', type: 'hero' },
+      { id: 'c', type: 'contact', title: '', backgroundImageUrl: '', background: 'weiss' },
+      { id: 'a', type: 'about' },
+    ] as SiteBlock[];
+    expect(grounds(blocks)).toEqual(['deep', 'paper', 'surface']);
+    const auto = [
+      { id: 'h', type: 'hero' },
+      { id: 'c', type: 'contact', title: '', backgroundImageUrl: '' },
+    ] as SiteBlock[];
+    expect(grounds(auto)).toEqual(['deep', 'deeper']);
+  });
+
   it('lets a photo win over the chosen background', () => {
     const contact = {
       id: 'c',

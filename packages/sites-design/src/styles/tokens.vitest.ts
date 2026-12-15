@@ -121,6 +121,25 @@ describe('site tokens', () => {
     expect(contrast(t['ink'] ?? '', behind)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(t['accent'] ?? '', behind)).toBeGreaterThanOrEqual(3);
   });
+  it.each(LOCALES)(
+    '%s contact photo darkens neutrally (60%% black, no brand tint) and keeps text readable over a white image',
+    (locale) => {
+      const entry = [...ruleMap.entries()].find(([sel]) =>
+        sel.includes('[data-block-type="contact"][data-ground="photo"]')
+      );
+      expect(entry, 'contact photo rule').not.toBeUndefined();
+      const alpha = /rgb\(0 0 0 \/ ([\d.]+)%\)/.exec(entry?.[1]['--site-color-ground'] ?? '');
+      expect(alpha).not.toBeNull();
+      expect(Number(alpha![1])).toBe(60);
+      // Worst case: a fully white photo under the darkening.
+      const behind = over('#000000', Number(alpha![1]) / 100, '#ffffff');
+      const t = resolveGround(locale, 'photo');
+      expect(contrast(t['ink'] ?? '', behind)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t['link'] ?? '', behind)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t['accent'] ?? '', behind)).toBeGreaterThanOrEqual(3);
+      expect(contrast(t['focus'] ?? '', behind)).toBeGreaterThanOrEqual(3);
+    }
+  );
   it.each(LOCALES)('%s Störer ink meets 3:1 (large text only)', (locale) => {
     const t = resolveGround(locale, 'paper');
     expect(contrast(t['signal-ink'] ?? '', t['signal'] ?? '')).toBeGreaterThanOrEqual(3);

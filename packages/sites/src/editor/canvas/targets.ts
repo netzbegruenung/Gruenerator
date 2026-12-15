@@ -67,11 +67,17 @@ function contactImage(blockId: string): ImageTarget {
         ? { url: block.backgroundImageUrl, focus: block.backgroundFocus ?? null }
         : { url: '', focus: null };
     },
-    write: (a, _d, p) =>
+    write: (a, d, p) => {
+      const block = findBlock(d, blockId);
+      const current = block?.type === 'contact' ? block.backgroundImageUrl : '';
+      // A new or removed photo drops the old crop; undo restores both together (one transaction).
+      const urlChanged = p.url !== undefined && p.url !== current;
       a.setBlockField(blockId, 'contact', {
         ...(p.url !== undefined ? { backgroundImageUrl: p.url } : {}),
+        ...(urlChanged && p.focus === undefined ? { backgroundFocus: null } : {}),
         ...(p.focus !== undefined ? { backgroundFocus: p.focus } : {}),
-      }),
+      });
+    },
   };
 }
 

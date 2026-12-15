@@ -17,6 +17,7 @@ import { useDraft } from '../../draft/SiteDraftContext';
 import { BlockBackgroundField } from './BlockBackgroundField';
 import { BlockHeadingBarField } from './BlockHeadingBarField';
 import { BlockLayoutField } from './BlockLayoutField';
+import { ContactBackgroundField } from './ContactBackgroundField';
 
 /** Blocks whose every field is text on the page: nothing to set in the form but bar and background. */
 const NoFields = () => null;
@@ -53,7 +54,12 @@ export function BlockForm({ blockId }: { blockId: string }) {
       <Form blockId={blockId} />
       <BlockLayoutField blockId={blockId} />
       <BlockHeadingBarField blockId={blockId} />
-      <BlockBackgroundField blockId={blockId} />
+      {/* The contact block groups photo and colour in one background control, rendered once. */}
+      {type === 'contact' ? (
+        <ContactBackgroundField blockId={blockId} />
+      ) : (
+        <BlockBackgroundField blockId={blockId} />
+      )}
     </>
   );
 }

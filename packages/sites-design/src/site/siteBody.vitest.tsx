@@ -209,6 +209,31 @@ describe('SiteBody', () => {
     expect(html(fullSnapshot({ contact_phone: '+49 30 123-45' }))).toContain(
       'href="tel:+493012345"'
     ));
+  it('renders a contact photo as backdrop image plus overlay, a colour contact without', () => {
+    const contactSlice = (s: PublishedSiteSnapshot) => {
+      const out = html(s);
+      return out.slice(out.indexOf('data-block-type="contact"'), out.indexOf('<footer'));
+    };
+    // fullSnapshot's contact carries a background image: photo ground, image, dark overlay layer.
+    const photo = contactSlice(fullSnapshot());
+    expect(photo).toContain('data-ground="photo"');
+    expect(photo).toMatch(/<img[^>]*src="/);
+    expect(photo).toContain('site:bg-ground');
+    // A stored colour with no image: the colour ground, no backdrop, no overlay.
+    const colour = contactSlice(
+      withBlock(fullSnapshot(), 'contact', { backgroundImageUrl: '', background: 'dunkel' })
+    );
+    expect(colour).toContain('data-ground="deep"');
+    expect(colour).not.toContain('site:bg-ground');
+    expect(colour).not.toMatch(/<img/);
+  });
+  it('links no contact rows publicly when email and phone are empty', () => {
+    const out = html(fullSnapshot({ contact_email: '', contact_phone: '' }));
+    const contact = out.slice(out.indexOf('data-block-type="contact"'), out.indexOf('<footer'));
+    expect(contact).not.toContain('mailto:');
+    expect(contact).not.toContain('tel:');
+    expect(contact).not.toContain('data-empty');
+  });
   it('renders the Austrian Impressum with its paragraphs and the draft notice', () => {
     const out = renderToStaticMarkup(
       <SiteLegalBody

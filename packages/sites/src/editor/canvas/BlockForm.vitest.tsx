@@ -7,6 +7,13 @@ import { renderWithDraft } from '../../test/renderWithDraft';
 import { BlockForm } from './BlockForm';
 
 vi.mock('../../components/editor/common/ImageUpload', () => ({ ImageUpload: () => null }));
+vi.mock('../../components/editor/common/FocalPointPicker', () => ({
+  FocalPointPicker: () => null,
+}));
+vi.mock('@gruenerator/shared/media-library', () => ({
+  useMediaPicker: () => ({ openImagePicker: vi.fn() }),
+  useMediaUpload: () => ({ upload: vi.fn(), isUploading: false, progress: 0 }),
+}));
 vi.mock('../../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),
 }));
@@ -34,5 +41,18 @@ describe('BlockForm', () => {
     renderWithDraft(<BlockForm blockId="hero" />, { blocks: BLOCKS });
     expect(screen.getByRole('radio', { name: 'Porträt' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Vollbild' })).toBeInTheDocument();
+  });
+
+  it('groups photo and colour in one background control for the contact block', () => {
+    const blocks: SiteBlock[] = [
+      ...BLOCKS,
+      { id: 'co', type: 'contact', title: 'Kontakt', backgroundImageUrl: '' },
+    ];
+    renderWithDraft(<BlockForm blockId="co" />, { blocks });
+    expect(screen.getByText('Hintergrund')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Bild' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Farbe' })).toBeChecked();
+    // The separate image field of the section form is gone: the background renders once.
+    expect(screen.queryByText('Hintergrundbild')).toBeNull();
   });
 });
