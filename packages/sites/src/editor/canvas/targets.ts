@@ -40,21 +40,29 @@ const PORTRAIT: ImageTarget = {
 };
 
 /**
- * Per-block generation, bumped whenever the background photo is removed — through any editing
- * path (form, sidebar, toolbar). An upload that started before the removal must not resurrect
- * the photo when it completes late, so its result is dropped. Module-level on purpose: the
- * canvas form and the sidebar form are separate component instances of the same block.
+ * Per-block image version, bumped whenever the background photo is removed and whenever a new
+ * upload starts — through any editing path (form, sidebar, toolbar). An upload result is applied
+ * only if its captured version is still current, so a late upload can neither resurrect a removed
+ * photo nor overwrite a newer upload: the last-started image selection wins. Module-level on
+ * purpose: the canvas form and the sidebar form are separate component instances of one block.
  */
-const removalGeneration = new Map<string, number>();
+const imageVersion = new Map<string, number>();
 
-/** The block's current removal generation. */
-export function backgroundRemovalGeneration(blockId: string): number {
-  return removalGeneration.get(blockId) ?? 0;
+/** The block's current background image version. */
+export function backgroundImageVersion(blockId: string): number {
+  return imageVersion.get(blockId) ?? 0;
 }
 
-/** Whether an upload result captured at `generationAtStart` is stale (a removal happened since). */
-export function isStaleBackgroundUpload(blockId: string, generationAtStart: number): boolean {
-  return backgroundRemovalGeneration(blockId) !== generationAtStart;
+/** Bumps the version; returns the new one, so an upload can capture it at its start. */
+export function bumpBackgroundImageVersion(blockId: string): number {
+  const next = backgroundImageVersion(blockId) + 1;
+  imageVersion.set(blockId, next);
+  return next;
+}
+
+/** Whether an upload result captured at `versionAtStart` is stale (a removal or newer upload since). */
+export function isStaleBackgroundUpload(blockId: string, versionAtStart: number): boolean {
+  return backgroundImageVersion(blockId) !== versionAtStart;
 }
 
 /**
@@ -81,7 +89,8 @@ function photoBackground(
       const current = read(block).url;
       // A new or removed photo drops the old crop; undo restores both together (one transaction).
       const urlChanged = p.url !== undefined && p.url !== current;
-      if (p.url === '') removalGeneration.set(blockId, backgroundRemovalGeneration(blockId) + 1);
+      // A removal supersedes every in-flight upload: bump the version.
+      if (p.url === '') bumpBackgroundImageVersion(blockId);
       write(a, blockId, {
         ...p,
         ...(urlChanged && p.focus === undefined ? { focus: null } : {}),

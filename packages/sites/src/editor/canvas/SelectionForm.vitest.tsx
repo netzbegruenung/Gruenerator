@@ -103,4 +103,24 @@ describe('SelectionForm image panel for photo blocks', () => {
     act(() => panelUpload.props.onChange('/api/share/lateUpload/preview'));
     expect(contactOf(ydoc)).toMatchObject({ backgroundImageUrl: '' });
   });
+
+  it('lets the last-started upload win when two uploads race across the editing paths', () => {
+    const { ydoc } = renderWithDraft(
+      <>
+        <SelectionForm selection={SELECTION} panel="image" />
+        <BlockForm blockId="b" />
+      </>,
+      { blocks: blocks(CONTACT_ON_PHOTO) }
+    );
+    const [panel, form] = uploads.instances;
+    // Upload A starts in the toolbar panel, upload B in the block form.
+    act(() => panel!.props.onUploadStateChange?.(true));
+    act(() => form!.props.onUploadStateChange?.(true));
+    // B completes first and wins.
+    act(() => form!.props.onChange('/api/share/newerImage/preview'));
+    expect(contactOf(ydoc)).toMatchObject({ backgroundImageUrl: '/api/share/newerImage/preview' });
+    // A completes late and must not overwrite B.
+    act(() => panel!.props.onChange('/api/share/oldUpload/preview'));
+    expect(contactOf(ydoc)).toMatchObject({ backgroundImageUrl: '/api/share/newerImage/preview' });
+  });
 });

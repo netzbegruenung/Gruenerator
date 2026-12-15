@@ -9,7 +9,7 @@ import { useDraft, useDraftActions, useDraftReader } from '../../draft/SiteDraft
 import { ConfirmAlert } from '../publish/DeleteSiteDialog';
 
 import { BackgroundColorGroup } from './BlockBackgroundField';
-import { backgroundRemovalGeneration, isStaleBackgroundUpload, type ImageTarget } from './targets';
+import { bumpBackgroundImageVersion, isStaleBackgroundUpload, type ImageTarget } from './targets';
 
 const BILD = 'bild';
 const FARBE = 'farbe';
@@ -36,11 +36,12 @@ export function PhotoOrColorBackgroundField({
   const readDraft = useDraftReader();
   const { openImagePicker } = useMediaPicker();
   const [askRemove, setAskRemove] = useState(false);
-  // While an upload runs, its late onChange must not race a removal: lock the toggle, and remember
-  // the removal generation the upload started at — a result is dropped when a removal happened since
-  // (checked centrally in targets.ts, so the sidebar's second instance is covered, too).
+  // While an upload runs, lock the toggle, and capture the block's image version at upload start —
+  // a result is dropped when the version moved on since (removal or a newer upload; checked
+  // centrally in targets.ts, so the sidebar's second instance is covered, too). The last-started
+  // image selection wins.
   const [uploading, setUploading] = useState(false);
-  const uploadGeneration = useRef<number | null>(null);
+  const uploadVersion = useRef<number | null>(null);
   const mode = value.url !== '' ? BILD : FARBE;
   const labelId = `${blockId}-background`;
 
@@ -51,6 +52,8 @@ export function PhotoOrColorBackgroundField({
     openImagePicker((items: MediaItem[]) => {
       const item = items[0];
       if (item) {
+        // A fresh selection supersedes any in-flight upload: bump the version, then write.
+        bumpBackgroundImageVersion(blockId);
         write({
           url: item.mediaUrl || `/api/share/${item.shareToken}/preview`,
           focus: null,
@@ -71,12 +74,9 @@ export function PhotoOrColorBackgroundField({
       setAskRemove(true);
       return;
     }
-    // Stale upload result: the photo was removed (possibly via the other editing path) after this
-    // upload started — do not resurrect it.
-    if (
-      uploadGeneration.current !== null &&
-      isStaleBackgroundUpload(blockId, uploadGeneration.current)
-    )
+    // Stale upload result: the photo was removed or a newer upload started (possibly via the
+    // other editing path) since this upload began — do not overwrite it.
+    if (uploadVersion.current !== null && isStaleBackgroundUpload(blockId, uploadVersion.current))
       return;
     write({
       url,
@@ -115,9 +115,8 @@ export function PhotoOrColorBackgroundField({
               placeholder={placeholder}
               onUploadStateChange={(isUploading) => {
                 setUploading(isUploading);
-                uploadGeneration.current = isUploading
-                  ? backgroundRemovalGeneration(blockId)
-                  : null;
+                // A new upload supersedes older in-flight ones: bump and capture the version.
+                if (isUploading) uploadVersion.current = bumpBackgroundImageVersion(blockId);
               }}
             />
             {value.url !== '' && (
