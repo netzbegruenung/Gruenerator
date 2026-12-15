@@ -4,7 +4,7 @@ import {
   type MediathekItem,
 } from '@gruenerator/contracts';
 
-import { getContractsClient, getGlobalApiClient } from '../api/index.js';
+import { ApiError, getContractsClient, getGlobalApiClient } from '../api/index.js';
 
 import { deleteMedia } from './api/index.js';
 import { removeOfficeEntry, renameOfficeEntry } from './officeEntries.js';
@@ -44,7 +44,8 @@ export async function fetchMediathekPage(q: MediathekQuery, offset: number, limi
       office: '1',
     },
   });
-  if (res.status !== 200) throw new Error(`mediathek: HTTP ${res.status}`);
+  if (res.status !== 200)
+    throw new ApiError(res.status, 'Deine Inhalte konnten nicht geladen werden.');
   return res.body;
 }
 
