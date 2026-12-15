@@ -3,7 +3,7 @@ import { type PublicSitePost, type SupportedLocale } from '@gruenerator/contract
 import { createElement } from 'react';
 
 import { postKicker } from '../../model/blog.js';
-import { type SiteImageSlot } from '../../model/images.js';
+import { type SiteImageSlot, siteImageAttrs } from '../../model/images.js';
 import { type SiteGround } from '../../model/grounds.js';
 import { SiteImage } from '../SiteImage.js';
 
@@ -19,10 +19,19 @@ const KICKER =
 
 const LAYOUT: Record<
   PostCardLayout,
-  { link: string; image: string; slot: SiteImageSlot; text: string; title: string }
+  {
+    link: string;
+    /** The link without a picture: the layouts that put the picture beside the text stack. */
+    textOnly?: string;
+    image: string;
+    slot: SiteImageSlot;
+    text: string;
+    title: string;
+  }
 > = {
   lead: {
     link: 'site:grid site:gap-6 site:md:grid-cols-2 site:md:items-center site:md:gap-10',
+    textOnly: 'site:block site:max-w-[48rem]',
     image: 'site:aspect-[3/2] site:rounded-card',
     slot: 'aside',
     text: 'site:flex site:flex-col site:gap-3',
@@ -44,6 +53,7 @@ const LAYOUT: Record<
   },
   row: {
     link: 'site:grid site:grid-cols-[minmax(0,7rem)_minmax(0,1fr)] site:items-center site:gap-5 site:md:grid-cols-[minmax(0,12.5rem)_minmax(0,1fr)]',
+    textOnly: 'site:block',
     image: 'site:aspect-square site:rounded-card',
     slot: 'card',
     text: 'site:flex site:flex-col site:gap-2',
@@ -71,12 +81,14 @@ export function PostCard({
   readMore?: string;
 }) {
   const style = LAYOUT[layout];
+  const hasImage = siteImageAttrs(post.coverImage, style.slot) !== null;
+  const link = hasImage ? style.link : (style.textOnly ?? style.link);
   const showExcerpt = layout !== 'card' && post.excerpt.trim() !== '';
   return (
     <a
       href={href}
       {...(ground ? { 'data-ground': ground } : {})}
-      className={`${style.link} site:text-ink site:no-underline site:group`}
+      className={`${link} site:text-ink site:no-underline site:group`}
     >
       <SiteImage
         url={post.coverImage}
