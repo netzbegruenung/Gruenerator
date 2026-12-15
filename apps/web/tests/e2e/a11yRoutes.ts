@@ -402,6 +402,16 @@ export const AUSGENOMMEN: Record<string, Ausnahme> = {
     warum:
       'Der Website-Editor braucht einen Hocuspocus mit Entwurf; `sites.spec.ts` (Rollen im Editor) startet ihn und misst ihn mit axe.',
   },
+  '/sites/:handle/blog': {
+    art: 'anderer-block',
+    warum:
+      'Artikelliste einer Website; `packages/sites/src/blog/BlogPages.vitest.tsx` misst sie mit axe.',
+  },
+  '/sites/:handle/blog/:postId': {
+    art: 'anderer-block',
+    warum:
+      'Artikel-Editor einer Website; `packages/sites/src/blog/BlogPages.vitest.tsx` misst ihn mit axe.',
+  },
 
   // Kanal `internal`.
   '/icon-test': { art: 'intern', warum: 'Testseite für Icon-Animationen.' },
