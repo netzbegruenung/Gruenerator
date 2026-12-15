@@ -1,4 +1,6 @@
 import {
+  articleDocSchema,
+  type PublicSitePost,
   type PublishedSiteSnapshot,
   publishedSiteSnapshotSchema,
   type SiteBlock,
@@ -402,4 +404,44 @@ export function pagesSnapshot(
     },
     ...overrides,
   });
+}
+
+/** A published article with a quote, an image and terms. */
+export function blogPost(slug: string, patch: Partial<PublicSitePost> = {}): PublicSitePost {
+  return {
+    slug,
+    title: `Artikel ${slug}`,
+    excerpt: 'Was wir vor Ort angestoßen haben.',
+    body: articleDocSchema.parse(
+      doc(
+        paragraph('Ein erster Absatz.'),
+        heading('Worum es geht'),
+        { type: 'blockquote', content: [paragraph('Ein Zitat aus der Sitzung.')] },
+        { type: 'image', attrs: { src: IMAGE, alt: 'Ein Radweg' } },
+        paragraph('Noch ein Absatz.')
+      )
+    ),
+    coverImage: IMAGE,
+    coverImageFocus: null,
+    authorName: 'Anna Muster',
+    metaDescription: '',
+    publishedAt: '2026-12-01T09:00:00.000Z',
+    updatedAt: '2026-12-02T09:00:00.000Z',
+    categories: [{ slug: 'verkehr', name: 'Verkehr' }],
+    tags: [
+      { slug: 'radweg', name: 'Radweg' },
+      { slug: 'schule', name: 'Schule' },
+    ],
+    ...patch,
+  };
+}
+
+/** Eleven articles, newest first: one more than an overview page holds. */
+export function blogPosts(count = 11): PublicSitePost[] {
+  return Array.from({ length: count }, (_, i) =>
+    blogPost(`artikel-${i + 1}`, {
+      publishedAt: new Date(Date.UTC(2026, 11, 12 - i, 9)).toISOString(),
+      ...(i % 2 ? { coverImage: '' } : {}),
+    })
+  );
 }

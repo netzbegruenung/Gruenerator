@@ -25,6 +25,7 @@ export const SECTION_ANCHORS: Record<SiteBlockType, string> = {
   actions: 'mitmachen',
   socialFeed: 'instagram',
   contact: 'kontakt',
+  posts: 'artikel',
 };
 
 /** A key point or milestone the public page shows: one with a title or a sentence. */
@@ -68,6 +69,9 @@ export function isBlockEmpty(block: SiteBlock, snapshot: PublishedSiteSnapshot):
       return !block.items.some(hasQuestion);
     case 'socialFeed':
       return !block.instagramUsername;
+    // Whether there are articles is not in the snapshot: `renderSitePage` drops an empty one.
+    case 'posts':
+      return false;
     case 'contact':
       return (
         safeHref(`mailto:${snapshot.contact_email.trim()}`) === null &&

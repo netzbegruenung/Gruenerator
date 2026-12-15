@@ -28,34 +28,41 @@ const NAV_CTA =
 
 const MENU_SUMMARY = `${NAV_LINK} site:cursor-pointer site:list-none site:[&::-webkit-details-marker]:hidden`;
 
-/** Entries of a site with further pages: the pages in order plus a contact pill. */
+/** The id the blog's entry carries in the navigation; never a page id (those are site ids). */
+const BLOG_ENTRY = '#blog';
+
+/** Entries of a site with further pages or a blog: the pages in order, the blog, a contact pill. */
 function PagesNav({
   snapshot,
   links,
   visible,
   pageId,
   mode,
+  inBlog,
 }: {
   snapshot: PublishedSiteSnapshot;
   links: SiteLinks;
   visible: readonly SiteBlock[];
   pageId: string | undefined;
   mode: SiteRenderMode;
+  inBlog: boolean;
 }) {
   const copy = siteCopy(snapshot.locale);
-  const current = sitePageOf(snapshot, pageId);
+  const page = sitePageOf(snapshot, pageId);
+  const current = inBlog ? BLOG_ENTRY : page.id;
   const home = snapshot.sections.pages[0]!;
   const entries = [
     { id: home.id, href: links.home, label: copy.navHome },
-    ...furtherPages(snapshot).map((page) => ({
-      id: page.id,
-      href: links.page(page.slug),
-      label: page.title,
+    ...furtherPages(snapshot).map((further) => ({
+      id: further.id,
+      href: links.page(further.slug),
+      label: further.title,
     })),
+    ...(links.blog ? [{ id: BLOG_ENTRY, href: links.blog.index, label: copy.blog }] : []),
   ];
   const contactHere = visible.some((block) => block.type === 'contact');
   const contactHome =
-    current.id !== home.id &&
+    current !== home.id &&
     visibleBlocks(snapshot, mode, false, home.id).some((block) => block.type === 'contact');
   const contact = contactHere
     ? `#${SECTION_ANCHORS.contact}`
@@ -68,8 +75,8 @@ function PagesNav({
         <li key={entry.id}>
           <a
             href={entry.href}
-            data-site-page={entry.id}
-            {...(entry.id === current.id ? { 'aria-current': 'page' as const } : {})}
+            {...(entry.id === BLOG_ENTRY ? {} : { 'data-site-page': entry.id })}
+            {...(entry.id === current ? { 'aria-current': 'page' as const } : {})}
             className={NAV_LINK}
           >
             {entry.label}
@@ -109,6 +116,7 @@ export function SiteHeader({
   pageId,
   mode,
   overPhoto = false,
+  inBlog = false,
 }: {
   snapshot: PublishedSiteSnapshot;
   links: SiteLinks;
@@ -118,9 +126,11 @@ export function SiteHeader({
   mode: SiteRenderMode;
   /** Lies transparent over the hero photo, white on a black band (photoContrast.vitest.ts). */
   overPhoto?: boolean;
+  /** A page of the blog: its entry is the current one. */
+  inBlog?: boolean;
 }) {
   const copy = siteCopy(snapshot.locale);
-  const hasPages = furtherPages(snapshot).length > 0;
+  const hasPages = furtherPages(snapshot).length > 0 || links.blog !== null;
   // The first block of each type is the one its anchor names.
   const targets = NAV_TARGETS.filter(([type]) => visible.some((block) => block.type === type));
   const name = snapshot.site_title.trim();
@@ -178,6 +188,7 @@ export function SiteHeader({
             visible={visible}
             pageId={pageId}
             mode={mode}
+            inBlog={inBlog}
           />
         ) : (
           targets.length > 0 && (

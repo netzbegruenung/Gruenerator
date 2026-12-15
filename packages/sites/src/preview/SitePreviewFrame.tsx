@@ -148,7 +148,10 @@ export function SitePreviewFrame({
     () => siteFontFaceCss(snapshot.locale, previewFontUrl),
     [snapshot.locale]
   );
-  const links = useMemo(() => ({ ...sitePaths(handle || 'vorschau'), report: null }), [handle]);
+  const links = useMemo(
+    () => ({ ...sitePaths(handle || 'vorschau'), blog: null, report: null }),
+    [handle]
+  );
 
   return (
     <>

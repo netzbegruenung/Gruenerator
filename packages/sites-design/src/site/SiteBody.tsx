@@ -9,7 +9,9 @@ import {
 
 import { siteCopy } from '../model/copy.js';
 import { isHomePage, resolveLink, sitePageOf } from '../model/pages.js';
-import { type SiteLinks } from '../model/paths.js';
+import { type SiteBlogData } from '../model/blog.js';
+import { type SiteLinks, sitePaths } from '../model/paths.js';
+import { SAMPLE_POSTS } from '../model/samples.js';
 import { blockGrounds, joinedToAbove } from '../model/grounds.js';
 import { blockAnchors, type SiteRenderMode, visibleBlocks } from '../model/visibility.js';
 
@@ -28,6 +30,7 @@ import { HeroImageSection } from './sections/HeroImageSection.js';
 import { HeroSection } from './sections/HeroSection.js';
 import { FaqSection } from './sections/FaqSection.js';
 import { MilestonesSection } from './sections/MilestonesSection.js';
+import { PostsSection } from './sections/PostsSection.js';
 import { HighlightsSection } from './sections/HighlightsSection.js';
 import { QuoteSection } from './sections/QuoteSection.js';
 import { SocialFeedSection } from './sections/SocialFeedSection.js';
@@ -46,6 +49,7 @@ export function SiteShell({
   backHome,
   pageId,
   mode = 'public',
+  inBlog = false,
   children,
 }: {
   snapshot: PublishedSiteSnapshot;
@@ -55,6 +59,8 @@ export function SiteShell({
   /** The page being shown, for the navigation's current entry. */
   pageId?: string;
   mode?: SiteRenderMode;
+  /** A page of the blog: the navigation marks the blog. */
+  inBlog?: boolean;
   children: ReactNode;
 }) {
   const copy = siteCopy(snapshot.locale);
@@ -81,6 +87,7 @@ export function SiteShell({
         pageId={pageId}
         mode={mode}
         overPhoto={overPhoto}
+        inBlog={inBlog}
       />
       <main id="inhalt" tabIndex={-1} className="site:grow site:outline-none">
         {children}
@@ -97,6 +104,7 @@ export function SiteBody({
   renderInstagram,
   edit,
   pageId,
+  blog,
 }: {
   snapshot: PublishedSiteSnapshot;
   links: SiteLinks;
@@ -105,6 +113,8 @@ export function SiteBody({
   pageId?: string;
   renderInstagram?: (username: string) => ReactNode;
   edit?: SiteEditSlots;
+  /** Newest published articles, for the block „Neueste Artikel“. */
+  blog?: SiteBlogData;
 }) {
   const page = sitePageOf(snapshot, pageId);
   const home = isHomePage(snapshot, page);
@@ -132,6 +142,7 @@ export function SiteBody({
     liveAnchors: shown.map((block) => `#${anchors.get(block.id)}`),
     resolveLink: (raw) => resolveLink(raw, snapshot, links),
     edit: edit ?? null,
+    blog: blog ? { posts: blog.latest, links: links.blog } : null,
   };
   const seen = new Set<string>();
   const place = (block: SiteBlock): Placement => {
@@ -192,6 +203,11 @@ export function SiteBlockPreview({ snapshot }: { snapshot: PublishedSiteSnapshot
     liveAnchors: [`#${anchor}`],
     resolveLink: (raw) => resolveLink(raw, snapshot, null),
     edit: null,
+    // An example card shows example articles; their links lead nowhere in the picker.
+    blog:
+      block.type === 'posts'
+        ? { posts: SAMPLE_POSTS, links: sitePaths('beispiel').blogPaths }
+        : null,
   };
   const ground =
     blockGrounds(blocks, snapshot.variant, snapshot.locale, snapshot.profile_image !== '').get(
@@ -247,5 +263,7 @@ function renderBlock(
       );
     case 'contact':
       return <ContactSection ctx={ctx} place={place as Placement<'contact'>} />;
+    case 'posts':
+      return <PostsSection ctx={ctx} place={place as Placement<'posts'>} />;
   }
 }

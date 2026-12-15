@@ -1,7 +1,17 @@
 import { publishedSiteSnapshotSchema } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { fullSnapshot, homeBlocks, withBlock, withoutBlock } from '../testing/fixtures.js';
+import {
+  blogPost,
+  blogPosts,
+  fullSnapshot,
+  homeBlocks,
+  withBlock,
+  withBlocks,
+  withoutBlock,
+} from '../testing/fixtures.js';
+import { type SiteBlogIndex } from '../model/blog.js';
+import { type SiteBlogView } from '../model/meta.js';
 
 import { renderSitePage, type RenderSitePageInput } from '../server.js';
 
@@ -187,5 +197,90 @@ describe('renderSitePage', () => {
     expect(out).toMatch(/<img[^>]+class="[^"]*site-focus-0-50/);
     expect(out).not.toMatch(/<[a-z][^>]*\sstyle=/i);
     expect(page()).not.toContain('site-focus-');
+  });
+});
+
+describe('renderSitePage: blog', () => {
+  const posts = blogPosts();
+  const indexView = (page = 1, term: SiteBlogIndex['term'] = null): SiteBlogView => ({
+    kind: 'index',
+    index: { posts: posts.slice((page - 1) * 10, page * 10), page, pageCount: 2, term },
+  });
+  const articleView = (): SiteBlogView => ({
+    kind: 'article',
+    article: { post: posts[1]!, older: posts[2]!, newer: posts[0]! },
+  });
+
+  it('links the blog in the header and footer only when the Website has one', () => {
+    expect(page()).not.toContain('href="/anna/blog"');
+    expect(page({ hasBlog: true }).match(/href="\/anna\/blog"/g)?.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('renders the overview with its canonical, the feed link and the pagination', () => {
+    const out = page({ document: 'blog', blogView: indexView(), hasBlog: true });
+    expect(out).toContain('<link rel="canonical" href="https://grsites.de/anna/blog"/>');
+    expect(out).toContain('type="application/rss+xml"');
+    expect(out).toContain('href="/anna/blog/feed.xml"');
+    expect(out).toContain('href="/anna/blog?seite=2"');
+    expect(out).toContain('Artikel artikel-1');
+    expect(out).not.toContain('Artikel artikel-11');
+  });
+
+  it('gives a later page and an archive their own canonical', () => {
+    expect(page({ document: 'blog', blogView: indexView(2) })).toContain(
+      'href="https://grsites.de/anna/blog?seite=2"'
+    );
+    const term = { kind: 'category' as const, slug: 'verkehr', name: 'Verkehr' };
+    const out = page({ document: 'blog', blogView: indexView(1, term) });
+    expect(out).toContain(
+      '<link rel="canonical" href="https://grsites.de/anna/blog/kategorie/verkehr"/>'
+    );
+    expect(out).toContain('Verkehr');
+  });
+
+  it('renders an article with its metadata, quote, image and neighbours', () => {
+    const out = page({ document: 'blog', blogView: articleView(), hasBlog: true });
+    expect(out).toContain('<link rel="canonical" href="https://grsites.de/anna/blog/artikel-2"/>');
+    expect(out).toContain('property="og:type" content="article"');
+    expect(out).toContain('property="article:published_time"');
+    expect(out).toContain('"@type":"BlogPosting"');
+    expect(out).toContain('<blockquote');
+    expect(out).toContain('alt="Ein Radweg"');
+    expect(out).toContain('href="/anna/blog/schlagwort/radweg"');
+    expect(out).toContain('href="/anna/blog/artikel-3"');
+    expect(out).toContain('href="/anna/blog/artikel-1"');
+  });
+
+  it('keeps a script out of the JSON-LD', () => {
+    const view: SiteBlogView = {
+      kind: 'article',
+      article: {
+        post: blogPost('x', { title: '</script><script>alert(1)</script>' }),
+        older: null,
+        newer: null,
+      },
+    };
+    const out = page({ document: 'blog', blogView: view });
+    expect(out).not.toContain('<script>alert(1)');
+  });
+
+  it('shows the posts block with articles and leaves it out without', () => {
+    const withPosts = withBlocks(fullSnapshot(), [
+      ...homeBlocks(fullSnapshot()),
+      { id: 'neu', type: 'posts', title: 'Neueste Artikel', count: 3 },
+    ]);
+    const filled = page({ snapshot: withPosts, hasBlog: true, latestPosts: posts });
+    expect(filled).toContain('data-block-type="posts"');
+    expect(filled).toContain('href="/anna/blog/artikel-1"');
+    expect(page({ snapshot: withPosts })).not.toContain('data-block-type="posts"');
+  });
+
+  it('refuses a blog document without a view', () => {
+    expect(() => page({ document: 'blog' })).toThrow();
+  });
+
+  it('builds the blog links without the handle on an own domain', () => {
+    const out = page({ document: 'blog', blogView: articleView(), atRoot: true });
+    expect(out).toContain('<link rel="canonical" href="https://grsites.de/blog/artikel-2"/>');
   });
 });
