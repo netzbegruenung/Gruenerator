@@ -134,6 +134,7 @@ export {
   monitorContract,
   wrappedContract,
   sitesContract,
+  siteBlogContract,
   texteContract,
   reisekostenContract,
   promptsContract,
@@ -272,6 +273,7 @@ export * from './schemas/wrapped.js';
 export * from './schemas/siteDraft.js';
 export * from './schemas/siteOps.js';
 export * from './schemas/sites.js';
+export * from './schemas/siteBlog.js';
 export * from './schemas/siteDomains.js';
 export * from './schemas/siteClaim.js';
 export * from './schemas/siteGeneration.js';
