@@ -336,6 +336,11 @@ export const updateLocaleResponseSchema = z.object({
 export const getUserDefaultsResponseSchema = z.object({
   success: z.literal(true),
   userDefaults: userDefaultsSchema,
+  // Additiv (Plan 2026-12-15-de-modellkosten.md, Review #6639 Runde 5):
+  // serverseitig ermittelte DE-Modellkosten-Regel als Boolean. Autoritativ für
+  // den clientseitigen Ultra-One-Shot-Reset — die frei einstellbare UI-Locale
+  // darf den Reset nicht umgehen (deutsche Accounts mit de-AT-Oberfläche).
+  modelCostRestricted: z.boolean().optional(),
 });
 
 export const updateUserDefaultsResponseSchema = z.object({

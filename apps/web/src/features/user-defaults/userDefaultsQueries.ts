@@ -20,15 +20,29 @@ export type {
 
 export const USER_DEFAULTS_QUERY_KEY = ['user-defaults'] as const;
 
+/** Query-Payload: der user-defaults-Blob plus serverseitige Konto-Flags. */
+export interface UserDefaultsQueryData {
+  userDefaults: UserDefaultsBlob;
+  /**
+   * Serverseitig ermittelte DE-Modellkosten-Regel (Plan
+   * 2026-12-15-de-modellkosten.md) — autoritativ für den clientseitigen
+   * Ultra-One-Shot-Reset, unabhängig von der UI-Locale.
+   */
+  modelCostRestricted?: boolean;
+}
+
 /** Shared by the hook and the Personalisierung tab's preload. */
 export const userDefaultsQuery = {
   queryKey: USER_DEFAULTS_QUERY_KEY,
-  queryFn: async (): Promise<UserDefaultsBlob> => {
-    const response = await apiClient.get<{ userDefaults?: UserDefaultsBlob }>(
-      '/auth/profile/user-defaults',
-      { skipAuthRedirect: true }
-    );
-    return response.data.userDefaults ?? {};
+  queryFn: async (): Promise<UserDefaultsQueryData> => {
+    const response = await apiClient.get<{
+      userDefaults?: UserDefaultsBlob;
+      modelCostRestricted?: boolean;
+    }>('/auth/profile/user-defaults', { skipAuthRedirect: true });
+    return {
+      userDefaults: response.data.userDefaults ?? {},
+      modelCostRestricted: response.data.modelCostRestricted,
+    };
   },
   staleTime: 5 * 60 * 1000,
 };
@@ -44,11 +58,11 @@ export function useUserDefault<G extends UserDefaultsGenerator, K extends UserDe
   key: K
 ) {
   const query = useUserDefaultsQuery();
-  // Indexing query.data?.[generator] distributes UserDefaultsBlob over the
-  // generator union, so K (valid only for this G) can't index the result
-  // directly. Narrow the bucket to a string-indexable record at the boundary,
-  // then re-assert the precise value type — K is a string by construction.
-  const bucket = query.data?.[generator] as Record<string, unknown> | undefined;
+  // Indexing query.data?.userDefaults?.[generator] distributes UserDefaultsBlob
+  // over the generator union, so K (valid only for this G) can't index the
+  // result directly. Narrow the bucket to a string-indexable record at the
+  // boundary, then re-assert the precise value type — K is a string by construction.
+  const bucket = query.data?.userDefaults?.[generator] as Record<string, unknown> | undefined;
   const value = bucket?.[key] as UserDefaultsValue<G, K> | undefined;
   return {
     value,

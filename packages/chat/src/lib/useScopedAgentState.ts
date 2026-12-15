@@ -173,6 +173,7 @@ export function getScopedSnapshot(surface: ChatSurfaceState | null): ChatSurface
     threadMode: g.threadMode,
     searchMode: g.searchMode,
     selectedModel: g.selectedModel,
+    selectedModelSource: g.selectedModelSource,
     selectedNotebookId: g.selectedNotebookId,
     customSystemPrompt: g.customSystemPrompt,
     customRoleName: g.customRoleName,

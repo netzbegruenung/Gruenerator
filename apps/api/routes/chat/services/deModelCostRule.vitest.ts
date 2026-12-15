@@ -27,6 +27,7 @@ import { intermediateLane } from '../../../services/ai/intermediateLanes.js';
 import { resolveAlternative } from '../../../services/ai/modelSiblings.js';
 import { getModel } from '../../../services/ai/providers.js';
 import { getImageModelForUser } from '../../../services/user/imageModelPreference.js';
+import { resolveImageEditModel } from '../../../services/flux/referenceImages.js';
 import { sceneModel } from '../../../services/sharepicCreator/sceneBackground.js';
 
 import { resolveModel } from './responseStreamingService.js';
@@ -186,6 +187,18 @@ describe('Bild-Defaults im DE-Kontext (BFL nur bei bewusster Wahl, Referenzen ni
       expect(await getImageModelForUser('u-de')).toBe('regolo-image');
     });
     expect(await getImageModelForUser('u-at')).toBe('flux-pro');
+  });
+
+  it('resolveImageEditModel (zentrale Wahl für ALLE Bearbeitungsrouten): Melious + Referenzen → BFL flux-klein', () => {
+    // ohne Referenzbild bleibt Melious stehen (Text-zu-Bild ist sein Job)
+    expect(resolveImageEditModel('regolo-image', 0)).toBe('regolo-image');
+    // mit Referenzbildern darf nie Melious laufen — egal wie viele
+    expect(resolveImageEditModel('regolo-image', 1)).toBe('flux-klein');
+    expect(resolveImageEditModel('regolo-image', 10)).toBe('flux-klein');
+    // BFL-Modelle bleiben unverändert (auch mit vielen Referenzen)
+    expect(resolveImageEditModel('flux-klein', 4)).toBe('flux-klein');
+    expect(resolveImageEditModel('flux-pro', 10)).toBe('flux-pro');
+    expect(resolveImageEditModel('flux-max', 1)).toBe('flux-max');
   });
 });
 

@@ -15,6 +15,8 @@
 
 import { getPinnedLocale, isModelCostExempt } from '@gruenerator/shared/instances';
 
+import { useUserProfileStore } from '../stores/userProfileStore.js';
+
 import { getMentionInstance } from './instanceState.js';
 import { getMentionLocale } from './mentionables.js';
 
@@ -33,12 +35,19 @@ export function isDeModelCostClient(): boolean {
  * Ist nach dieser Nachricht das Ultra-One-Shot-Reset fällig? (Plan
  * 2026-12-15-de-modellkosten.md: Ultra gilt nur für EINE Nachricht — auf ALLEN
  * Plattformen, also Web, Mobile und Editor-Surfaces.)
+ *
+ * Ob das Konto von der Regel betroffen ist, entscheidet die SERVSERSEITIG
+ * ermittelte Kostenregel (`userProfileStore.modelCostRestricted`, aus der
+ * user-defaults-Antwort) — autoritativ. Die frei einstellbare UI-Locale darf
+ * den Reset nicht umgehen (deutsches Konto mit de-AT-Oberfläche, Review #6639
+ * Runde 5). Erst wenn der Serverwert noch nicht geladen ist, Fallback über die
+ * Locale-Näherung.
  */
 export function isOneShotUltraResetDue(
   selectedModel: string,
   selectedModelSource: 'user' | 'restored'
 ): boolean {
-  return (
-    isDeModelCostClient() && selectedModel === 'gruenerator-ultra' && selectedModelSource === 'user'
-  );
+  if (selectedModel !== 'gruenerator-ultra' || selectedModelSource !== 'user') return false;
+  const serverRestricted = useUserProfileStore.getState().modelCostRestricted;
+  return serverRestricted ?? isDeModelCostClient();
 }

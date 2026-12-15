@@ -108,13 +108,14 @@ class MeliousImageService {
     _mimeType = 'image/jpeg',
     options: GenerateFromImageOptions = {}
   ): Promise<GenerateResult> {
-    // Melious ist reine Text-zu-Bild-Implementierung: ein Referenzbild würde
-    // stillschweigend verworfen. Laut aufschreiben, damit kein Aufruf mit
-    // Referenz „erfolgreich“ ein neues Bild malt (DE-Modellkosten-Regel routet
-    // Referenzfälle deshalb auf BFL, siehe sceneBackground/imageEditNode).
+    // Melious ist reine Text-zu-Bild-Implementierung: Referenzbilder werden
+    // GRUNDSÄTZLICH abgelehnt — sie stillschweigend zu verwerfen, würde ein
+    // völlig neues Bild malen und dafür Bäume abrechnen. Aufrufer mit
+    // Referenzbildern müssen ein BFL-Modell wählen (zentrale Wahl:
+    // `resolveImageEditModel` routet Melious + Referenzen auf Flux Klein).
     if (imageBuffer?.length) {
-      console.warn(
-        '[MeliousImageService] generateFromImage ignoriert das Referenzbild (nur Text-zu-Bild) — Aufrufer sollte BFL nutzen'
+      throw new Error(
+        'Melious unterstützt nur Text-zu-Bild: Referenzbilder werden abgelehnt. Bitte ein BFL-Modell (z. B. Flux Klein) verwenden.'
       );
     }
     return this.generateFromPrompt(prompt, options);
@@ -126,8 +127,8 @@ class MeliousImageService {
     options: GenerateFromImageOptions = {}
   ): Promise<GenerateResult> {
     if (images.length > 0) {
-      console.warn(
-        `[MeliousImageService] generateFromImages ignoriert ${images.length} Referenzbild(er) (nur Text-zu-Bild) — Aufrufer sollte BFL nutzen`
+      throw new Error(
+        `Melious unterstützt nur Text-zu-Bild: ${images.length} Referenzbild(er) abgelehnt. Bitte ein BFL-Modell (z. B. Flux Klein) verwenden.`
       );
     }
     return this.generateFromPrompt(prompt, options);

@@ -19,18 +19,25 @@ export interface ProfileDefaults {
    * Schlüssel (nie gewählt) lesen sich sonst gleich.
    */
   hasChosenRole: boolean;
+  /**
+   * Serverseitige DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md),
+   * `null` bis geladen — autoritativ für den clientseitigen Ultra-One-Shot-Reset.
+   */
+  modelCostRestricted: boolean | null;
 }
 
 /** Der `profile`-Block der User-Defaults, roh gelesen. */
 export async function fetchProfileDefaults(): Promise<ProfileDefaults> {
   const res = await getContractsClient().userProfile.getUserDefaults();
-  if (res.status !== 200) return { roles: [], activeRole: null, hasChosenRole: false };
+  if (res.status !== 200)
+    return { roles: [], activeRole: null, hasChosenRole: false, modelCostRestricted: null };
   const profile = res.body.userDefaults?.profile ?? {};
   const roles = profile.roles;
   return {
     roles: Array.isArray(roles) ? (roles as UserRole[]) : [],
     activeRole: (profile.activeRole as RoleRef | null | undefined) ?? null,
     hasChosenRole: 'activeRole' in profile,
+    modelCostRestricted: res.body.modelCostRestricted ?? null,
   };
 }
 

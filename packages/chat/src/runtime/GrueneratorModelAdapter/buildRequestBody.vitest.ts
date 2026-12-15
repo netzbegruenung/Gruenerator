@@ -225,6 +225,27 @@ describe('buildRequestBody — notebook history', () => {
       { role: 'user', content: 'und die zweite?' },
     ]);
   });
+
+  it('sends model + modelSelectionSource in the notebook branch (mobile notebook chat; the endpoint reads `model`, not `modelId`)', () => {
+    const body = build({
+      effectiveMode: 'notebook',
+      modelId: 'gruenerator-ultra',
+      modelSelectionSource: 'user',
+    });
+    expect(body.model).toBe('gruenerator-ultra');
+    expect(body.modelSelectionSource).toBe('user');
+    expect(body).not.toHaveProperty('modelId');
+  });
+
+  it('chat branch keeps the chat-contract field name `modelId`', () => {
+    const body = build({
+      effectiveMode: 'chat',
+      modelId: 'gruenerator-ultra',
+      modelSelectionSource: 'user',
+    });
+    expect(body.modelId).toBe('gruenerator-ultra');
+    expect(body.modelSelectionSource).toBe('user');
+  });
 });
 
 describe('buildRequestBody — notebookSourceRefs', () => {

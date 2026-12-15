@@ -44,4 +44,10 @@ export type {
 
 export { buildGreenEditPrompt } from './greenEditPrompt.js';
 export { buildUniversalPrompt } from './universalEditPrompt.js';
-export { fitToBudget, MAX_REFERENCE_IMAGES } from './referenceImages.js';
+export {
+  DE_IMAGE_DEFAULT,
+  deImageEditModel,
+  fitToBudget,
+  MAX_REFERENCE_IMAGES,
+  resolveImageEditModel,
+} from './referenceImages.js';

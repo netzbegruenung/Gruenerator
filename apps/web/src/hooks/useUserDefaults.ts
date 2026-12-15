@@ -28,7 +28,9 @@ export const useUserDefaults = <T = unknown>(
 
   const get = useCallback(
     (key: string, defaultValue?: T): T => {
-      const data = query.data as Record<string, Record<string, unknown> | undefined> | undefined;
+      const data = query.data?.userDefaults as
+        | Record<string, Record<string, unknown> | undefined>
+        | undefined;
       const value = data?.[generator]?.[key];
       return (value ?? defaultValue) as T;
     },

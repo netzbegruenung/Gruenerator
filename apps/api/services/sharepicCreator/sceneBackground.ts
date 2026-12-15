@@ -21,7 +21,10 @@ import { currentRestrictLarge4 } from '../ai/modelCostPolicy.js';
 
 import { createLogger } from '../../utils/logger.js';
 import { serializeLayout } from '../flux/flux3Boxes.js';
-import { FluxImageService } from '../flux/index.js';
+// DB-freie Modellwahl (flux/referenceImages) — NICHT user/imageModelPreference:
+// das würde den ProfileService samt DB/Qdrant in reine Modellwahl-Module
+// (und deren Tests) ziehen (Review #6639 Runde 5).
+import { FluxImageService, deImageEditModel } from '../flux/index.js';
 import { getSharedMediaService } from '../sharedMediaService.js';
 import { getTreeBudget, treeBudgetSpentMessage, treeCostForImage } from '../trees/index.js';
 
@@ -39,9 +42,10 @@ const log = createLogger('sharepicCreator:scene');
  */
 export function sceneModel(hasReference = false) {
   if (!currentRestrictLarge4()) return IMAGE_MODEL_BY_ID['flux-pro'];
-  // DE-Kontext: ohne Referenzbild FLUX.2 [klein] über Melious; MIT Referenz
-  // (Personenfoto) BFL Flux Klein — Melious ignoriert Referenzbilder.
-  return IMAGE_MODEL_BY_ID[hasReference ? 'flux-klein' : 'regolo-image'];
+  // DE-Kontext: referenzabhängig über die zentrale Wahl (deImageEditModel) —
+  // ohne Referenzbild FLUX.2 [klein] über Melious; MIT Referenz (Personenfoto)
+  // BFL Flux Klein, denn Melious lehnt Referenzbilder ab.
+  return IMAGE_MODEL_BY_ID[deImageEditModel(hasReference ? 1 : 0)];
 }
 
 export interface SceneRequest {
