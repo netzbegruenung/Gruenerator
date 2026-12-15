@@ -46,6 +46,7 @@ vi.mock('./customDomains.js', () => ({
 }));
 
 const orders = await import('./domainOrders.js');
+const customDomainsMock = await import('./customDomains.js');
 const { PaymentProviderUnavailableError } = await import('../payments/mollie.js');
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -65,12 +66,19 @@ function fakes() {
     createAuthCode: vi.fn(async () => 'AUTH-123'),
   };
   const payments = new Map<string, string>();
+  const byIdempotencyKey = new Map<string, { id: string; status: 'open'; checkoutUrl: string }>();
   let next = 0;
   const mollie = {
-    createPayment: vi.fn(async () => {
+    // Wie das echte Mollie: derselbe Idempotency-Key liefert dieselbe Zahlung, nie eine zweite.
+    createPayment: vi.fn(async (input?: { idempotencyKey?: string }) => {
+      if (input?.idempotencyKey && byIdempotencyKey.has(input.idempotencyKey)) {
+        return byIdempotencyKey.get(input.idempotencyKey)!;
+      }
       const id = `tr_test${++next}`;
       payments.set(id, 'open');
-      return { id, status: 'open' as const, checkoutUrl: `https://mollie.test/${id}` };
+      const payment = { id, status: 'open' as const, checkoutUrl: `https://mollie.test/${id}` };
+      if (input?.idempotencyKey) byIdempotencyKey.set(input.idempotencyKey, payment);
+      return payment;
     }),
     getPayment: vi.fn(async (id: string) => ({
       id,
@@ -97,6 +105,7 @@ async function activeOrder(expiresAt: Date): Promise<string> {
 const renewalOf = async (orderId: string) =>
   (
     await pool.query<{
+      id: string;
       status: string;
       mollie_payment_id: string | null;
       refunded_at: Date | null;
@@ -105,8 +114,10 @@ const renewalOf = async (orderId: string) =>
 const orderRow = async (orderId: string) =>
   (await pool.query(`SELECT * FROM site_domain_orders WHERE id = $1`, [orderId])).rows[0] as {
     status: string;
+    problem: string | null;
     expires_at: Date | null;
     refunded_at: Date | null;
+    mollie_payment_id: string | null;
     domain: string;
   };
 
@@ -304,5 +315,218 @@ describe.skipIf(!url)('site domain orders gegen Postgres', () => {
       ok: true,
       order: { domain: 'xn--grne-bernd-beb.de', display_domain: 'grüne-bernd.de' },
     });
+  });
+
+  it('closes an unpaid order only on a terminal Mollie status, never on age alone', async () => {
+    const tenDaysAgo = new Date(Date.now() - 10 * DAY);
+    const insert = async (domain: string, paymentId: string) =>
+      (
+        await pool.query<{ id: string }>(
+          `INSERT INTO site_domain_orders (profile_id, domain, status, price_cents, autodns_contact_id,
+             mollie_payment_id, created_at)
+           VALUES ($1, $2, 'awaiting_payment', 1500, '123', $3, $4) RETURNING id`,
+          [USER, domain, paymentId, tenDaysAgo]
+        )
+      ).rows[0]!.id;
+
+    // Mollie hält die Banküberweisung auch nach 10 Tagen offen: die Bestellung bleibt offen.
+    const slow = await insert('slow-anna.de', 'tr_slow');
+    c.payments.set('tr_slow', 'open');
+    await orders.sweepDomainOrders(new Date());
+    expect((await orderRow(slow)).status).toBe('awaiting_payment');
+
+    // Zahlung am 11. Tag: wird registriert, nicht verloren.
+    c.payments.set('tr_slow', 'paid');
+    await orders.sweepDomainOrders(new Date());
+    expect((await orderRow(slow)).status).toBe('registering');
+
+    // Terminaler Mollie-Status schließt die Bestellung.
+    const dead = await insert('dead-anna.de', 'tr_dead');
+    c.payments.set('tr_dead', 'expired');
+    await orders.sweepDomainOrders(new Date());
+    expect((await orderRow(dead)).status).toBe('cancelled');
+  });
+
+  it('re-creates a payment whose id never reached the row, with a stable idempotency key', async () => {
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO site_domain_orders (profile_id, domain, status, price_cents, autodns_contact_id, created_at)
+       VALUES ($1, 'crash-anna.de', 'awaiting_payment', 1500, '123', NOW() - interval '1 hour')
+       RETURNING id`,
+      [USER]
+    );
+    const id = rows[0]!.id;
+    await orders.sweepDomainOrders(new Date());
+    const row = await orderRow(id);
+    expect(row.status).toBe('awaiting_payment');
+    expect(row.mollie_payment_id).toMatch(/^tr_test/);
+    expect(c.mollie.createPayment).toHaveBeenCalledTimes(1);
+    expect(c.mollie.createPayment.mock.calls[0]![0]).toMatchObject({
+      idempotencyKey: `site-domain-order:${id}`,
+    });
+    // Nächster Lauf legt keine zweite Zahlung an.
+    await orders.sweepDomainOrders(new Date());
+    expect(c.mollie.createPayment).toHaveBeenCalledTimes(1);
+  });
+
+  it('registers a paid order only once when webhooks race', async () => {
+    const site = await pool.query<{ id: string }>(
+      `INSERT INTO user_sites (user_id, subdomain, site_title) VALUES ($1, $2, 'T') RETURNING id`,
+      [USER, `carla${randomUUID().slice(0, 6)}`]
+    );
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO site_domain_orders (site_id, profile_id, domain, status, price_cents, autodns_contact_id,
+         mollie_payment_id)
+       VALUES ($1, $2, 'carla.de', 'paid', 1500, '123', 'tr_dup') RETURNING id`,
+      [site.rows[0]!.id, USER]
+    );
+    const id = rows[0]!.id;
+    c.autodns.domainInfo.mockResolvedValue(null); // noch nicht uns → kompletter Registrierungslauf
+    vi.mocked(customDomainsMock.setSiteDomain).mockResolvedValue({
+      ok: true,
+      response: {
+        domain: {
+          hostname: 'carla.de',
+          alias_hostname: 'www.carla.de',
+          alias_active: false,
+          status: 'pending',
+          problem: null,
+          verify_record_name: '_gruenerator.carla.de',
+          verify_record_value: 'tok',
+          verified_at: null,
+          last_checked_at: null,
+        },
+        target: 'grsites.de',
+        target_addresses: ['1.2.3.4'],
+      },
+    });
+    await Promise.all([orders.syncOrderByPayment('tr_dup'), orders.syncOrderByPayment('tr_dup')]);
+    expect(c.autodns.createZone).toHaveBeenCalledTimes(1);
+    expect(c.autodns.createDomain).toHaveBeenCalledTimes(1);
+    expect(c.mollie.refund).not.toHaveBeenCalled();
+    expect((await orderRow(id)).status).toBe('registering');
+  });
+
+  it('reserves the renewal payment atomically: parallel renewals share one checkout', async () => {
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 40 * DAY);
+    const id = await activeOrder(expiresAt);
+    const site = await pool.query<{ id: string }>(
+      `INSERT INTO user_sites (user_id, subdomain, site_title) VALUES ($1, $2, 'T') RETURNING id`,
+      [USER, `doro${randomUUID().slice(0, 6)}`]
+    );
+    await pool.query(`UPDATE site_domain_orders SET site_id = $2 WHERE id = $1`, [
+      id,
+      site.rows[0]!.id,
+    ]);
+    await orders.sweepDomainOrders(now); // legt die fällige Verlängerung an
+    const [renewal] = await renewalOf(id);
+    expect(renewal!.status).toBe('due');
+
+    const [a, b] = await Promise.all([
+      orders.renewDomain(site.rows[0]!.id, now),
+      orders.renewDomain(site.rows[0]!.id, now),
+    ]);
+    expect(a).toMatchObject({ ok: true });
+    expect(b).toMatchObject({ ok: true });
+    expect((a as { checkoutUrl: string }).checkoutUrl).toBe(
+      (b as { checkoutUrl: string }).checkoutUrl
+    );
+    const keys = c.mollie.createPayment.mock.calls.map(
+      (call) => (call[0] as { idempotencyKey?: string }).idempotencyKey
+    );
+    expect(new Set(keys)).toEqual(new Set([`site-domain-renewal:${renewal!.id}`]));
+    expect((await renewalOf(id))[0]!.mollie_payment_id).toBeTruthy();
+  });
+
+  it('fails a registration that stays inactive past the timeout, and refunds it', async () => {
+    const insert = async (domain: string, paymentId: string, updatedAgo: string) =>
+      (
+        await pool.query<{ id: string }>(
+          `INSERT INTO site_domain_orders (profile_id, domain, status, price_cents, autodns_contact_id,
+             mollie_payment_id, updated_at)
+           VALUES ($1, $2, 'registering', 1500, '123', $3, NOW() - interval '${updatedAgo}') RETURNING id`,
+          [USER, domain, paymentId]
+        )
+      ).rows[0]!.id;
+
+    const stuck = await insert('stuck-anna.de', 'tr_stuck', '8 days');
+    c.autodns.domainInfo.mockResolvedValue({ active: false, payable: null });
+    await orders.sweepDomainOrders(new Date());
+    expect((await orderRow(stuck)).status).toBe('failed');
+    expect((await orderRow(stuck)).problem).toBe('registrar_error');
+    expect((await orderRow(stuck)).refunded_at).not.toBeNull();
+    expect(c.mollie.refund).toHaveBeenCalledTimes(1);
+
+    // Frisch registriert und inaktiv: bleibt liegen, keine Erstattung.
+    const fresh = await insert('fresh-anna.de', 'tr_fresh', '1 hour');
+    await orders.sweepDomainOrders(new Date());
+    expect((await orderRow(fresh)).status).toBe('registering');
+    expect(c.mollie.refund).toHaveBeenCalledTimes(1);
+  });
+
+  it('reloads a missing billing date of an active domain; ends it when it is gone', async () => {
+    const now = new Date();
+    const insert = async (domain: string, paymentId: string) =>
+      (
+        await pool.query<{ id: string }>(
+          `INSERT INTO site_domain_orders (profile_id, domain, status, price_cents, autodns_contact_id,
+             mollie_payment_id, updated_at, created_at)
+           VALUES ($1, $2, 'active', 1500, '123', $3, NOW() - interval '7 hours', NOW() - interval '2 days')
+           RETURNING id`,
+          [USER, domain, paymentId]
+        )
+      ).rows[0]!.id;
+
+    const withPayable = await insert('pay-anna.de', 'tr_pay');
+    const nextYear = new Date(now.getTime() + 365 * DAY).toISOString();
+    c.autodns.domainInfo.mockResolvedValue({ active: true, payable: nextYear });
+    await orders.sweepDomainOrders(now);
+    expect((await orderRow(withPayable)).expires_at?.toISOString()).toBe(nextYear);
+
+    // Weiterhin kein payable: bleibt aktiv, wird nur erneut geprüft, keine Verlängerung fällig.
+    const withoutPayable = await insert('nopay-anna.de', 'tr_nopay');
+    c.autodns.domainInfo.mockResolvedValue({ active: true, payable: null });
+    await orders.sweepDomainOrders(now);
+    expect((await orderRow(withoutPayable)).status).toBe('active');
+    expect((await orderRow(withoutPayable)).expires_at).toBeNull();
+    expect(await renewalOf(withoutPayable)).toEqual([]);
+
+    // Beim Registrar nicht mehr vorhanden: Bestellung endet.
+    c.autodns.domainInfo.mockResolvedValue(null);
+    await orders.sweepDomainOrders(new Date(now.getTime() + 7 * 60 * 60 * 1000));
+    expect((await orderRow(withoutPayable)).status).toBe('ended');
+  });
+
+  it('lets only one of two parallel orders for the same site through', async () => {
+    const site = await pool.query<{ id: string }>(
+      `INSERT INTO user_sites (user_id, subdomain, site_title) VALUES ($1, $2, 'T') RETURNING id`,
+      [USER, `erna${randomUUID().slice(0, 6)}`]
+    );
+    const siteId = site.rows[0]!.id;
+    const input = (domain: string) => ({
+      siteId,
+      siteHandle: 'erna',
+      userId: USER,
+      domain,
+      owner: {
+        type: 'person' as const,
+        first_name: 'Erna',
+        last_name: 'E',
+        street: 'Weg 1',
+        postal_code: '10115',
+        city: 'Berlin',
+        country: 'DE' as const,
+        email: 'e@example.org',
+        phone: '+49 30 1234567',
+      },
+    });
+    const [a, b] = await Promise.all([
+      orders.placeDomainOrder(input('erna-a.de')),
+      orders.placeDomainOrder(input('erna-b.de')),
+    ]);
+    const outcomes = [a, b].map((r) => (r.ok ? 'ok' : r.reason)).sort();
+    expect(outcomes).toEqual(['ok', 'open_order']);
+    // Nur eine Zahlung wurde angelegt.
+    expect(c.mollie.createPayment).toHaveBeenCalledTimes(1);
   });
 });

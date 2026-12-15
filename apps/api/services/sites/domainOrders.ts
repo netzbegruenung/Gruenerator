@@ -31,7 +31,7 @@ import {
   type SiteDomainTld,
   siteDomainTldSchema,
 } from '@gruenerator/contracts';
-import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
 
 import { env } from '../../config/env.js';
 import {
@@ -83,8 +83,24 @@ export const MOLLIE_WEBHOOK_PATH = '/api/payments/mollie/site-domains';
 const OPEN_STATUSES: SiteDomainOrderStatus[] = ['awaiting_payment', 'paid', 'registering'];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** A registration that has not reached the account after this has failed. */
+/** A registration that has not reached the account (or never became active) after this failed. */
 const REGISTRATION_TIMEOUT_MS = 7 * DAY_MS;
+/**
+ * Lease for the registration: only the process that atomically sets `registration_started_at`
+ * runs the external AutoDNS calls, so parallel webhooks cannot register twice. After a crash
+ * the lease expires and the next run resumes.
+ */
+const REGISTRATION_LEASE_MS = 5 * 60 * 1000;
+/** Grace before the sweep re-creates a payment whose id never reached the row (crash). */
+const PAYMENT_CREATE_GRACE_MS = 60 * 1000;
+/** An active domain without `payable` is re-checked at most this often. */
+const PAYABLE_RECHECK_MS = 6 * 60 * 60 * 1000;
+/** An active domain without a billing date for longer than this raises an alarm. */
+const MISSING_PAYABLE_ALARM_MS = 7 * DAY_MS;
+
+/** Stable Mollie idempotency keys: one logical payment per order/renewal, retries included. */
+const orderIdempotencyKey = (orderId: string) => `site-domain-order:${orderId}`;
+const renewalIdempotencyKey = (renewalId: string) => `site-domain-renewal:${renewalId}`;
 
 let clients: { autodns: AutoDnsClient; mollie: MollieClient } | null = null;
 
@@ -337,7 +353,15 @@ export async function placeDomainOrder(input: {
         })
         .returning();
     } catch (error: unknown) {
-      if (isUniqueViolation(error)) return { ok: false, reason: 'unavailable' };
+      if (isUniqueViolation(error)) {
+        // Entweder läuft für diesen Namen schon eine Bestellung, oder für die Website schon eine
+        // andere (parallele Requests schaffen die Vorabprüfung beide; der Index fängt sie ein).
+        const current = await latestOrder(input.siteId);
+        if (current && OPEN_STATUSES.includes(current.status)) {
+          return { ok: false, reason: 'open_order' };
+        }
+        return { ok: false, reason: 'unavailable' };
+      }
       throw error;
     }
     if (!row) throw new Error('domain order insert returned no row');
@@ -350,6 +374,7 @@ export async function placeDomainOrder(input: {
         redirectUrl: `${publicBase()}/sites/${encodeURIComponent(input.siteHandle)}?domain=bestellt`,
         webhookUrl: webhookUrl(),
         metadata: { order_id: row.id },
+        idempotencyKey: orderIdempotencyKey(row.id),
       });
       if (!created.checkoutUrl) throw new Error('Mollie returned no checkout link');
       payment = { id: created.id, checkoutUrl: created.checkoutUrl };
@@ -387,7 +412,16 @@ export async function placeDomainOrder(input: {
 async function transition(
   row: SiteDomainOrderRow,
   set: Partial<
-    Pick<SiteDomainOrderRow, 'status' | 'problem' | 'error_detail' | 'expires_at' | 'refunded_at'>
+    Pick<
+      SiteDomainOrderRow,
+      | 'status'
+      | 'problem'
+      | 'error_detail'
+      | 'expires_at'
+      | 'refunded_at'
+      | 'mollie_payment_id'
+      | 'checkout_url'
+    >
   >
 ): Promise<SiteDomainOrderRow | null> {
   const [updated] = await getDrizzleInstance()
@@ -435,10 +469,37 @@ async function refundOrder(c: { mollie: MollieClient }, row: SiteDomainOrderRow)
   log.info(`order ${row.id} (${row.domain}): refunded`);
 }
 
+/**
+ * Reserves the registration for this process: the update only succeeds for the caller that
+ * sets the lease first, so two webhooks (or webhook + worker) cannot both run the external
+ * calls — the second would fail and refund a domain the first is still registering.
+ * After a crash the lease expires and the next run resumes (see `register`).
+ */
+async function claimRegistration(row: SiteDomainOrderRow): Promise<SiteDomainOrderRow | null> {
+  const [claimed] = await getDrizzleInstance()
+    .update(siteDomainOrders)
+    .set({ registration_started_at: new Date(), updated_at: new Date() })
+    .where(
+      and(
+        eq(siteDomainOrders.id, row.id),
+        eq(siteDomainOrders.status, 'paid'),
+        or(
+          isNull(siteDomainOrders.registration_started_at),
+          lt(siteDomainOrders.registration_started_at, new Date(Date.now() - REGISTRATION_LEASE_MS))
+        )
+      )
+    )
+    .returning();
+  return claimed ?? null;
+}
+
 async function register(
   c: { autodns: AutoDnsClient; mollie: MollieClient },
   row: SiteDomainOrderRow
 ): Promise<void> {
+  const claimed = await claimRegistration(row);
+  if (!claimed) return; // another process holds the lease
+  row = claimed;
   // A retry after a crash: the domain may already be ours, and must not look „taken“ then.
   if (await c.autodns.domainInfo(row.domain)) {
     await transition(row, { status: 'registering' });
@@ -474,6 +535,39 @@ async function register(
   await transition(row, { status: 'registering' });
 }
 
+/**
+ * The process died between creating the payment and storing its id: ask Mollie again with the
+ * same idempotency key, so the customer's open checkout is recovered, never duplicated.
+ */
+async function recoverPayment(
+  c: { mollie: MollieClient },
+  row: SiteDomainOrderRow
+): Promise<SiteDomainOrderRow | null> {
+  const handle = row.site_id ? await siteHandle(row.site_id) : null;
+  const created = await c.mollie.createPayment({
+    amountCents: row.price_cents,
+    description: `Domain ${displayDomain(row.domain)} für ein Jahr`,
+    redirectUrl: `${publicBase()}/sites/${encodeURIComponent(handle ?? '')}?domain=bestellt`,
+    webhookUrl: webhookUrl(),
+    metadata: { order_id: row.id },
+    idempotencyKey: orderIdempotencyKey(row.id),
+  });
+  if (!created.checkoutUrl) return null;
+  const stored = await transition(row, {
+    status: 'awaiting_payment',
+    mollie_payment_id: created.id,
+    checkout_url: created.checkoutUrl,
+  });
+  if (stored) return stored;
+  // Lost the race: another process stored a payment id in between, use that row.
+  const rows = await getDrizzleInstance()
+    .select()
+    .from(siteDomainOrders)
+    .where(eq(siteDomainOrders.id, row.id))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
 /** One step forward for an order; safe to call from the webhook and the worker alike. */
 export async function syncDomainOrder(row: SiteDomainOrderRow): Promise<void> {
   const c = getClients();
@@ -481,7 +575,12 @@ export async function syncDomainOrder(row: SiteDomainOrderRow): Promise<void> {
   let current: SiteDomainOrderRow | null = row;
 
   if (current.status === 'awaiting_payment') {
-    if (!current.mollie_payment_id) return;
+    if (!current.mollie_payment_id) {
+      if (current.created_at.getTime() < Date.now() - PAYMENT_CREATE_GRACE_MS) {
+        current = await recoverPayment(c, current);
+      }
+      if (!current?.mollie_payment_id) return;
+    }
     const payment = await c.mollie.getPayment(current.mollie_payment_id);
     const next = statusAfterPayment(payment.status);
     if (!next) return;
@@ -502,12 +601,21 @@ export async function syncDomainOrder(row: SiteDomainOrderRow): Promise<void> {
 
   if (current.status === 'registering') {
     const info = await c.autodns.domainInfo(current.domain);
-    if (!info && current.updated_at.getTime() < Date.now() - REGISTRATION_TIMEOUT_MS) {
-      // The registry job failed without a word; the domain never reached the account.
-      await fail(c, current, 'registrar_error', 'domain did not show up after registration');
+    if (!info?.active) {
+      // Not there yet, or never became active. After the timeout the money goes back instead
+      // of the order hanging in `registering` forever.
+      if (current.updated_at.getTime() < Date.now() - REGISTRATION_TIMEOUT_MS) {
+        await fail(
+          c,
+          current,
+          'registrar_error',
+          info
+            ? 'domain never became active after registration'
+            : 'domain did not show up after registration'
+        );
+      }
       return;
     }
-    if (!info?.active) return;
     const done = await transition(current, {
       status: 'active',
       expires_at: info.payable ? new Date(info.payable) : null,
@@ -578,14 +686,29 @@ async function moveRenewal(
   row: SiteDomainRenewalRow,
   set: Partial<
     Pick<SiteDomainRenewalRow, 'status' | 'mollie_payment_id' | 'reminded_at' | 'refunded_at'>
-  >
+  >,
+  opts?: {
+    /** Only reserve if no payment id is stored yet (parallel renewal requests). */
+    requireUnreserved?: boolean;
+  }
 ): Promise<SiteDomainRenewalRow | null> {
+  const conditions = [eq(siteDomainRenewals.id, row.id), eq(siteDomainRenewals.status, row.status)];
+  if (opts?.requireUnreserved) conditions.push(isNull(siteDomainRenewals.mollie_payment_id));
   const [updated] = await getDrizzleInstance()
     .update(siteDomainRenewals)
     .set({ ...set, updated_at: new Date() })
-    .where(and(eq(siteDomainRenewals.id, row.id), eq(siteDomainRenewals.status, row.status)))
+    .where(and(...conditions))
     .returning();
   return updated ?? null;
+}
+
+async function renewalById(id: string): Promise<SiteDomainRenewalRow | null> {
+  const rows = await getDrizzleInstance()
+    .select()
+    .from(siteDomainRenewals)
+    .where(eq(siteDomainRenewals.id, id))
+    .limit(1);
+  return rows[0] ?? null;
 }
 
 async function orderOf(renewal: SiteDomainRenewalRow): Promise<SiteDomainOrderRow | null> {
@@ -755,16 +878,37 @@ export async function renewDomain(siteId: string, now: Date = new Date()): Promi
     if (renewal.status !== 'due') return { ok: false, reason: 'no_renewal_due' };
 
     const handle = order.site_id ? await siteHandle(order.site_id) : null;
+    // Stable idempotency key: parallel clicks (or a retry after a crash) get the same
+    // payment from Mollie, never a second payable checkout.
     const created = await c.mollie.createPayment({
       amountCents: renewal.price_cents,
       description: `Domain ${displayDomain(order.domain)}: Verlängerung um ein Jahr`,
       redirectUrl: `${publicBase()}/sites/${encodeURIComponent(handle ?? '')}?domain=verlaengert`,
       webhookUrl: webhookUrl(),
       metadata: { renewal_id: renewal.id },
+      idempotencyKey: renewalIdempotencyKey(renewal.id),
     });
     if (!created.checkoutUrl) throw new Error('Mollie returned no checkout link');
-    const stored = await moveRenewal(renewal, { mollie_payment_id: created.id });
-    if (!stored) return { ok: false, reason: 'no_renewal_due' };
+    // Reserve atomically: only the first request stores its payment id on the renewal.
+    const stored = await moveRenewal(
+      renewal,
+      { mollie_payment_id: created.id },
+      { requireUnreserved: true }
+    );
+    if (!stored) {
+      // A parallel request won the reservation; hand out its checkout instead of a second one.
+      const fresh = await renewalById(renewal.id);
+      if (fresh?.mollie_payment_id) {
+        const existing = await c.mollie.getPayment(fresh.mollie_payment_id);
+        if (existing.status === 'open' && existing.checkoutUrl) {
+          return { ok: true, checkoutUrl: existing.checkoutUrl };
+        }
+        if (existing.status === 'pending' || existing.status === 'authorized') {
+          return { ok: false, reason: 'payment_pending' };
+        }
+      }
+      return { ok: false, reason: 'no_renewal_due' };
+    }
     return { ok: true, checkoutUrl: created.checkoutUrl };
   } catch (error: unknown) {
     if (error instanceof PaymentProviderUnavailableError) {
@@ -805,22 +949,23 @@ export async function domainAuthCode(siteId: string): Promise<AuthCodeResult> {
 const SWEEP_INTERVAL_MS = 2 * 60 * 1000;
 /** A `paid` order younger than this belongs to the webhook that is registering it right now. */
 const PAID_GRACE_MS = 10 * 60 * 1000;
-/** Mollie lets an open payment expire; after this we stop asking. */
-const PAYMENT_WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
 
 export async function sweepDomainOrders(now: Date = new Date()): Promise<number> {
   if (!getClients()) return 0;
   const before = (ms: number) => new Date(now.getTime() - ms);
+  // Every open order is synced — `awaiting_payment` included, no matter how old: Mollie keeps
+  // e.g. bank transfers open for up to 12–14 days, so an order is only closed on a confirmed
+  // terminal Mollie status (`syncDomainOrder` asks Mollie), never on age alone.
   const due = await getDrizzleInstance()
     .select()
     .from(siteDomainOrders)
     .where(
       and(
         inArray(siteDomainOrders.status, OPEN_STATUSES),
-        sql`(${siteDomainOrders.status} <> 'paid' OR ${siteDomainOrders.updated_at} < ${before(PAID_GRACE_MS)})`,
-        sql`(${siteDomainOrders.status} <> 'awaiting_payment' OR ${siteDomainOrders.created_at} > ${before(PAYMENT_WINDOW_MS)})`
+        sql`(${siteDomainOrders.status} <> 'paid' OR ${siteDomainOrders.updated_at} < ${before(PAID_GRACE_MS)})`
       )
     )
+    .orderBy(siteDomainOrders.created_at)
     .limit(50);
   for (const row of due) {
     try {
@@ -830,17 +975,38 @@ export async function sweepDomainOrders(now: Date = new Date()): Promise<number>
     }
   }
   await sweepRenewalsAndRefunds(now);
-  // Old unpaid orders: Mollie expired them long ago, so close them without asking.
-  await getDrizzleInstance()
-    .update(siteDomainOrders)
-    .set({ status: 'cancelled', updated_at: now })
-    .where(
-      and(
-        eq(siteDomainOrders.status, 'awaiting_payment'),
-        lt(siteDomainOrders.created_at, before(PAYMENT_WINDOW_MS))
-      )
-    );
   return due.length;
+}
+
+/**
+ * An active order whose `payable` was missing: ask AutoDNS again (throttled by `updated_at`,
+ * which nothing else touches while `expires_at` is NULL). When the billing date stays missing,
+ * AutoDNS would keep billing yearly without us ever renewing or cancelling — so alarm.
+ */
+async function recheckPayable(
+  c: { autodns: AutoDnsClient },
+  order: SiteDomainOrderRow,
+  now: Date
+): Promise<void> {
+  if (now.getTime() - order.updated_at.getTime() < PAYABLE_RECHECK_MS) return;
+  const info = await c.autodns.domainInfo(order.domain);
+  if (!info) {
+    await transition(order, { status: 'ended' });
+    return;
+  }
+  if (info.payable) {
+    await transition(order, { expires_at: new Date(info.payable) });
+    return;
+  }
+  // Space out the next look.
+  await transition(order, {});
+  if (now.getTime() - order.created_at.getTime() > MISSING_PAYABLE_ALARM_MS) {
+    const error = new Error(
+      `order ${order.id} (${order.domain}): active without payable for over ${Math.round(MISSING_PAYABLE_ALARM_MS / DAY_MS)} days, AutoDNS keeps billing but no renewal is ever due`
+    );
+    log.error(error.message);
+    reportBackgroundError(error, { job: 'domain-payable-missing', order: order.id });
+  }
 }
 
 /** Refunds that did not go through yet, and the yearly renewal of active domains. */
@@ -890,6 +1056,17 @@ async function sweepRenewalsAndRefunds(now: Date): Promise<void> {
     )
     .limit(100);
   for (const row of nearExpiry) jobs.push({ id: row.id, run: () => upkeep(c, row, now) });
+
+  // Active without a billing date (`payable` was missing at registration): the renewal query
+  // above never sees `expires_at IS NULL`, so reload it here regularly.
+  const withoutPayable = await db
+    .select()
+    .from(siteDomainOrders)
+    .where(and(eq(siteDomainOrders.status, 'active'), isNull(siteDomainOrders.expires_at)))
+    .limit(100);
+  for (const row of withoutPayable) {
+    jobs.push({ id: row.id, run: () => recheckPayable(c, row, now) });
+  }
 
   for (const job of jobs) {
     try {

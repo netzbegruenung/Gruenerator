@@ -718,6 +718,25 @@ export const sitesContractRouter = s.router(sitesContract, {
       if (!userId) return UNAUTHENTICATED;
       const access = await requireSiteRole(params.id, userId, 'admin');
       if (typeof access === 'string') return denied(access);
+      // A domain bought through us is managed by us (we own the zone): disconnecting it would
+      // leave a new verification token behind that the zone never gets. Move it away with the
+      // auth code instead.
+      const current = await getSiteDomain(params.id);
+      const purchase = await getDomainPurchase(params.id, userId);
+      const managed =
+        current.domain !== null &&
+        purchase.order !== null &&
+        ['paid', 'registering', 'active'].includes(purchase.order.status) &&
+        purchase.order.domain === current.domain.hostname;
+      if (managed) {
+        return {
+          status: 409 as const,
+          body: {
+            error:
+              'Diese Domain wurde über uns gekauft und wird von uns verwaltet. Zum Umzug zu einem anderen Anbieter nutze den Umzugscode.',
+          },
+        };
+      }
       if (!(await removeSiteDomain(params.id))) {
         return { status: 404 as const, body: { error: 'Keine Domain verbunden' } };
       }
