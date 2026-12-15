@@ -99,10 +99,8 @@ export function CreateFlow({
   const personalFull =
     (sites ?? []).filter((site) => site.group === null && site.is_creator).length >= limit;
 
-  const editorState = (extra: Record<string, unknown> = {}) => ({
-    ...(typeof routeState === 'object' && routeState !== null ? routeState : {}),
-    ...extra,
-  });
+  const editorState = () =>
+    typeof routeState === 'object' && routeState !== null ? routeState : {};
 
   // The generated content goes straight into a new site. A failed create keeps the content in
   // the retry, so a second click does not regenerate it.
@@ -222,14 +220,6 @@ export function CreateFlow({
       onRetry={retry}
       onOpenEditor={() => {
         if (created) void navigate(paths.site(created), { replace: true, state: editorState() });
-      }}
-      onChangeRequest={(message) => {
-        if (created) {
-          void navigate(paths.site(created), {
-            replace: true,
-            state: editorState({ chatMessage: message }),
-          });
-        }
       }}
       onBack={onBack}
     />
