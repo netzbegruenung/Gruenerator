@@ -155,6 +155,30 @@
   max-height: 30dvh;
 }
 
+/* Slash- und @-Menü: BlockNote 0.57 malt die Item-Labels des shadcn-Menüs
+   ausschließlich über rohe Tailwind-Utilities (text-base, text-popover-foreground,
+   aria-selected:*), die das Host-App-Tailwind per @source-Scan aus
+   @blocknote/shadcn/dist emittieren muss. Kommt dabei etwas abhanden, malen
+   die Items nur noch ihren Hintergrund — der markierte Eintrag ein leerer
+   grüner Balken —, während die Gruppen-Labels (geerbter Text) stehen bleiben
+   (#6586). Deshalb Farbe und Schriftgröße der Labels hier zusätzlich über die
+   stabilen bn-Klassen absichern, damit sie nie von der Utility-Emission abhängen. */
+.bn-suggestion-menu {
+  background-color: var(--bn-colors-menu-background, var(--background-color, #ffffff));
+  color: var(--bn-colors-menu-text, var(--font-color, #1f2937));
+}
+
+.bn-suggestion-menu-item {
+  color: inherit;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.bn-suggestion-menu-item[aria-selected='true'] {
+  background-color: var(--bn-colors-selected-background, var(--secondary-100, #d5e1dc));
+  color: var(--bn-colors-menu-text, var(--font-color, #1f2937));
+}
+
 /* Link toolbar */
 .bn-link-toolbar {
   border-radius: 6px;
