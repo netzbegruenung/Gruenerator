@@ -12,11 +12,11 @@ import {
   touchThread,
 } from '../services/threadPersistenceService.js';
 
-import type { StreamHandlerResult } from './types.js';
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { PendingClientToolRequest, PersistedStep } from '../services/agenticLoop/types.js';
 import type { StoredRequestContext } from '../services/pipelineStateStore.js';
 import type { SSEWriter } from '../services/sseHelpers.js';
+import type { StreamHandlerResult } from './types.js';
 
 const log = createLogger('ClientToolLoopSuspend');
 
@@ -123,7 +123,7 @@ export async function suspendForLoopClientTool({
     ...(pendingClientTool.runId
       ? {
           runId: pendingClientTool.runId,
-          clientToolTurnId: stored.clientToolTurnId,
+          clientToolTurnId: payload.clientToolTurnId,
           toolCallId: pendingClientTool.toolCallId,
         }
       : {}),

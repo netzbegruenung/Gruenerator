@@ -26,7 +26,6 @@ vi.mock('../../../../utils/logger.js', () => ({
   }),
 }));
 
-
 function makeRequest(runId: string): ComputerUseRequest {
   return {
     version: 1,
@@ -90,7 +89,11 @@ describe('K1 · Normalfall: Kalender lesen, Woche wechseln, neue Überschrift', 
 
     const observe = await resolveStep(runId, { action: 'observe', targetId: CALENDAR_TARGET_ID });
     expect('clientArgs' in observe).toBe(true);
-    const r1 = sim.execute(runId, 'step-1', 'clientArgs' in observe ? observe.clientArgs.action : {});
+    const r1 = sim.execute(
+      runId,
+      'step-1',
+      'clientArgs' in observe ? observe.clientArgs.action : {}
+    );
     expect(r1.status).toBe('observed');
     expect(r1.elements?.[0]?.text).toBe('14.–20. Dezember 2026');
 
@@ -125,7 +128,11 @@ describe('K2 · Wirkung unbekannt: Seite ignoriert den Klick', () => {
     const runId = sim.startRun(makeRequest('run-5'));
 
     const observe = await resolveStep(runId, { action: 'observe', targetId: CALENDAR_TARGET_ID });
-    const r1 = sim.execute(runId, 'step-1', 'clientArgs' in observe ? observe.clientArgs.action : {});
+    const r1 = sim.execute(
+      runId,
+      'step-1',
+      'clientArgs' in observe ? observe.clientArgs.action : {}
+    );
     const click = await resolveStep(runId, {
       action: 'click',
       targetId: CALENDAR_TARGET_ID,
@@ -163,7 +170,13 @@ describe('K3 · Wiederholung: identischer Interrupt doppelt zugestellt', () => {
   it('resolve lehnt eine Aktion ab, die für das Ziel nicht freigegeben ist', async () => {
     const sim = new ComputerUseSimulator();
     const runId = sim.startRun(makeRequest('run-7'));
-    const out = await resolveStep(runId, { action: 'fill', targetId: CALENDAR_TARGET_ID, snapshotId: 's1', ref: 'e1', text: 'x' });
+    const out = await resolveStep(runId, {
+      action: 'fill',
+      targetId: CALENDAR_TARGET_ID,
+      snapshotId: 's1',
+      ref: 'e1',
+      text: 'x',
+    });
     expect('error' in out).toBe(true);
   });
 
@@ -176,7 +189,11 @@ describe('K3 · Wiederholung: identischer Interrupt doppelt zugestellt', () => {
       args: { targetId: CALENDAR_TARGET_ID },
       result: { status: 'observed' },
     }));
-    const out = await resolveStep(runId, { action: 'observe', targetId: CALENDAR_TARGET_ID }, priorSteps);
+    const out = await resolveStep(
+      runId,
+      { action: 'observe', targetId: CALENDAR_TARGET_ID },
+      priorSteps
+    );
     expect('error' in out).toBe(true);
     if ('error' in out) expect(out.error).toContain('Budget');
   });

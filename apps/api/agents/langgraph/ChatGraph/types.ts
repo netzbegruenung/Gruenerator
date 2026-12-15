@@ -45,6 +45,7 @@ import type {
   CreateRecurringTaskBody,
   McpToolGrant,
   BrowserSessionMeta,
+  ComputerUseRequest,
 } from '@gruenerator/contracts';
 import type { SlideDeckOperation } from '@gruenerator/contracts/slides';
 import type { RoleLandesverbandInput } from '@gruenerator/shared/agents';
@@ -652,7 +653,7 @@ export interface ChatGraphInput {
   clientCanComputerUse?: boolean | undefined;
   /** The Computer-Use run (`runId` + freigegebene Ziele) the client announced in
    *  this stream request. Absent on web/mobile/voice and old builds. */
-  computerUse?: import('@gruenerator/contracts').ComputerUseRequest | undefined;
+  computerUse?: ComputerUseRequest | undefined;
   /**
    * A spreadsheet result the client already computed in the browser (Pyodide).
    * Injected via formatComputedResultContext so the model treats it as ground
@@ -946,7 +947,7 @@ export interface ChatGraphState {
   clientCanRenderSharepic: boolean;
   clientCanComputerUse: boolean;
   /** See the input-side field: the Computer-Use run announced with this request. */
-  computerUse?: import('@gruenerator/contracts').ComputerUseRequest | undefined;
+  computerUse?: ComputerUseRequest | undefined;
 
   // Notebook scoping (from @notebook mentions)
   notebookIds: string[];

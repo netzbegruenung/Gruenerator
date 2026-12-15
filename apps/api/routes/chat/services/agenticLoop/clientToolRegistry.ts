@@ -10,6 +10,10 @@
  */
 import { createLogger } from '../../../../utils/logger.js';
 import {
+  browserActionClientTool,
+  desktopActionClientTool,
+} from '../../agents/computerUseClientTool.js';
+import {
   CHECK_SHAREPIC_TOOL,
   RENDER_SHAREPIC_CLIENT_TOOL,
   renderedImageOf,
@@ -17,15 +21,11 @@ import {
   reviewRenderedSharepic,
 } from '../../agents/sharepicCheckTool.js';
 import { tabelleAuswertenClientTool } from '../../agents/tabelleAuswertenTool.js';
-import {
-  browserActionClientTool,
-  desktopActionClientTool,
-} from '../../agents/computerUseClientTool.js';
 
-import type { PersistedStep } from './types.js';
 import type { ChatGraphState } from '../../../../agents/langgraph/ChatGraph/types.js';
 import type { StoredLoopClientToolState } from '../loopClientToolStateStore.js';
 import type { SSEWriter } from '../sseHelpers.js';
+import type { PersistedStep } from './types.js';
 
 const log = createLogger('ClientToolRegistry');
 

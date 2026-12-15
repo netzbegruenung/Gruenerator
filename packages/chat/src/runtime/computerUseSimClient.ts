@@ -13,7 +13,8 @@
 import type { ComputerUseRequest, ComputerUseResult } from '@gruenerator/contracts';
 
 export function computerUseSimActive(): boolean {
-  const env = import.meta.env as unknown as Record<string, string | undefined>;
+  // `import.meta.env` ohne vite/client-Typen (Build-tsconfig): über unknown casten.
+  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
   if (env.MODE === 'production') return false;
   if (typeof window === 'undefined') return false;
   if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
@@ -52,7 +53,12 @@ export function computerUseSimRequest(): ComputerUseRequest | undefined {
     version: 1,
     runId,
     targets: [
-      { id: SIM_CALENDAR_TARGET, kind: 'browser', actions: ['observe', 'click'], label: 'Kalender-Tab (Sim)' },
+      {
+        id: SIM_CALENDAR_TARGET,
+        kind: 'browser',
+        actions: ['observe', 'click'],
+        label: 'Kalender-Tab (Sim)',
+      },
     ],
   };
 }
@@ -65,7 +71,10 @@ export function computerUseSimRequest(): ComputerUseRequest | undefined {
  */
 export function computerUseSimExecute(args: Record<string, unknown>): ComputerUseResult {
   const action = (args.action ?? {}) as Record<string, unknown>;
-  const toolCallId = typeof args.toolCallId === 'string' ? args.toolCallId : `sim-${simState.snapshotSeq}-${String(action.action)}`;
+  const toolCallId =
+    typeof args.toolCallId === 'string'
+      ? args.toolCallId
+      : `sim-${simState.snapshotSeq}-${String(action.action)}`;
   const known = simState.callResults.get(toolCallId);
   if (known) return known;
 
@@ -77,7 +86,8 @@ export function computerUseSimExecute(args: Record<string, unknown>): ComputerUs
     return r;
   };
   if (targetId !== SIM_CALENDAR_TARGET) return denied('Ziel nicht freigegeben.');
-  if (kind !== 'observe' && kind !== 'click') return denied(`Aktion „${kind}“ im Pilot nicht freigegeben.`);
+  if (kind !== 'observe' && kind !== 'click')
+    return denied(`Aktion „${kind}“ im Pilot nicht freigegeben.`);
 
   let result: ComputerUseResult;
   if (kind === 'observe') {

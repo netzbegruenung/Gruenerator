@@ -28,7 +28,10 @@ import {
 import { tool, type Tool } from 'ai';
 
 import { createLogger } from '../../../utils/logger.js';
-import { isComputerUseBrowserEnabled, isComputerUseDesktopEnabled } from '../services/agenticLoop/flags.js';
+import {
+  isComputerUseBrowserEnabled,
+  isComputerUseDesktopEnabled,
+} from '../services/agenticLoop/flags.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { LoopClientTool } from '../services/agenticLoop/clientToolRegistry.js';
@@ -111,7 +114,10 @@ function resolveComputerUse(
   }
   const parsed = computerUseActionSchema.safeParse(args);
   if (!parsed.success) {
-    return { error: 'Ungültige Aktion: genau eine typisierte Aktion (observe/navigate/scroll/click/fill) mit Ziel.' };
+    return {
+      error:
+        'Ungültige Aktion: genau eine typisierte Aktion (observe/navigate/scroll/click/fill) mit Ziel.',
+    };
   }
   const action: ComputerUseAction = parsed.data;
   const target = computerUse.targets.find((t) => t.id === action.targetId);
@@ -138,7 +144,9 @@ function resolveComputerUse(
     (s) => s.ok === false && (s.args as { targetId?: unknown })?.targetId === action.targetId
   );
   if (failedAtTarget.length >= MAX_FAILED_CALLS_PER_TARGET) {
-    return { error: `Zwei fehlgeschlagene Versuche an Ziel „${action.targetId}“ — pausiere und antworte mit dem Zwischenstand.` };
+    return {
+      error: `Zwei fehlgeschlagene Versuche an Ziel „${action.targetId}“ — pausiere und antworte mit dem Zwischenstand.`,
+    };
   }
 
   return { clientArgs: { runId: computerUse.runId, action }, runId: computerUse.runId };
@@ -174,12 +182,16 @@ export const browserActionClientTool: LoopClientTool = {
   clientToolName: BROWSER_ACTION_TOOL,
   async resolve({ state, args, priorSteps }) {
     const resolved = resolveComputerUse(BROWSER_ACTION_TOOL, 'browser', state, args, priorSteps);
-    return 'error' in resolved ? resolved : { clientArgs: resolved.clientArgs, runId: resolved.runId };
+    return 'error' in resolved
+      ? resolved
+      : { clientArgs: resolved.clientArgs, runId: resolved.runId };
   },
   async toToolResult({ threadId, result }) {
     const out = await computerUseToToolResult(result);
     if (out.ok === false) {
-      log.info(`[ComputerUse] Schritt fehlgeschlagen (Thread ${threadId}): ${JSON.stringify(out.toolResult).slice(0, 200)}`);
+      log.info(
+        `[ComputerUse] Schritt fehlgeschlagen (Thread ${threadId}): ${JSON.stringify(out.toolResult).slice(0, 200)}`
+      );
     }
     return out;
   },
@@ -190,12 +202,16 @@ export const desktopActionClientTool: LoopClientTool = {
   clientToolName: DESKTOP_ACTION_TOOL,
   async resolve({ state, args, priorSteps }) {
     const resolved = resolveComputerUse(DESKTOP_ACTION_TOOL, 'desktop', state, args, priorSteps);
-    return 'error' in resolved ? resolved : { clientArgs: resolved.clientArgs, runId: resolved.runId };
+    return 'error' in resolved
+      ? resolved
+      : { clientArgs: resolved.clientArgs, runId: resolved.runId };
   },
   async toToolResult({ threadId, result }) {
     const out = await computerUseToToolResult(result);
     if (out.ok === false) {
-      log.info(`[ComputerUse] Schritt fehlgeschlagen (Thread ${threadId}): ${JSON.stringify(out.toolResult).slice(0, 200)}`);
+      log.info(
+        `[ComputerUse] Schritt fehlgeschlagen (Thread ${threadId}): ${JSON.stringify(out.toolResult).slice(0, 200)}`
+      );
     }
     return out;
   },

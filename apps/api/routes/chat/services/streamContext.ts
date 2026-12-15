@@ -22,7 +22,6 @@ import {
   type NotebookSourceRef,
   resolveSharepicSizes,
 } from '@gruenerator/contracts';
-import { isComputerUseBrowserEnabled, isComputerUseDesktopEnabled } from './agenticLoop/flags.js';
 import { landesverbandRecipeMentions } from '@gruenerator/shared/agents';
 import { type UserRole, stripRoleBlock } from '@gruenerator/shared/roles';
 import {
@@ -79,6 +78,7 @@ import { getPipelineAgent, recipePipelineAgentId } from '../agents/pipelines/ind
 import { clientCanUseTabularToolFrom } from '../agents/tabelleAuswertenTool.js';
 
 import { priorLookups, priorTurnRetrievalFailed } from './agenticLoop/catalogAssembly.js';
+import { isComputerUseBrowserEnabled, isComputerUseDesktopEnabled } from './agenticLoop/flags.js';
 import { getAtlassianConnections } from './atlassianConnectionContext.js';
 import {
   getThreadAttachmentDocumentIds,
@@ -1450,9 +1450,7 @@ async function buildStreamContextInner({
               (t.kind === 'browser' && isComputerUseBrowserEnabled()) ||
               (t.kind === 'desktop' && isComputerUseDesktopEnabled())
           );
-          return targets.length > 0
-            ? { computerUse: { ...rawComputerUse, targets } }
-            : {};
+          return targets.length > 0 ? { computerUse: { ...rawComputerUse, targets } } : {};
         })()
       : {}),
     computedResult: rawComputedResult ?? undefined,

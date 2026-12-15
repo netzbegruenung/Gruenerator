@@ -114,6 +114,9 @@ export const UI_TOOL_NAMES = z.enum([
   'vorlagen_vorschlagen',
   'check_sharepic',
   'tabelle_auswerten',
+  // Computer-Use (12/2026): lokales Ziel in der Desktop-App bedienen.
+  'browser_action',
+  'desktop_action',
   'rechnen',
   // Loader of toolScope.ts: opens the personal-content group for the rest of
   // the turn. Reports through the status line only (isSearchProgressTool).
@@ -1258,6 +1261,14 @@ function parseBundestagRedenCard(args: unknown, result: unknown): ToolResultVM {
   return { kind: 'key-value', entries, citations, markdown: null, imageUrl: null };
 }
 
+/** Computer-Use-Schritt: Status/Notiz als einzeilige Karte. */
+function parseComputerUseVM(_args: unknown, result: unknown) {
+  return {
+    kind: 'text-note' as const,
+    text: getString(result, 'note') ?? getString(result, 'status') ?? '',
+  };
+}
+
 function entry(name: UiToolName, kind: ToolViewKind, parse: ToolRegistryEntry['parse']) {
   return { meta: getToolMeta(name), kind, parse };
 }
@@ -1363,6 +1374,10 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   // The gallery itself renders from `custom.vorlagenSuggestions`.
   vorlagen_vorschlagen: entry('vorlagen_vorschlagen', 'text-note', parseVorlagenVM),
   check_sharepic: entry('check_sharepic', 'text-note', parseCheckSharepicVM),
+  // Computer-Use: die Karte meldet nur Status/Notiz — die Beobachtung selbst
+  // (elements) rendert nicht; sie geht als tool-result ans Modell.
+  browser_action: entry('browser_action', 'text-note', parseComputerUseVM),
+  desktop_action: entry('desktop_action', 'text-note', parseComputerUseVM),
   // The numbers render in the compute card (`compute` SSE event); the step
   // card only carries the error or the raw output.
   tabelle_auswerten: entry('tabelle_auswerten', 'text-note', (_a, r) => ({

@@ -45,9 +45,9 @@ describe('computerUseActionSchema', () => {
         text: 'x'.repeat(COMPUTER_USE_MAX_FILL_TEXT + 1),
       }).success
     ).toBe(false);
-    expect(
-      computerUseActionSchema.safeParse({ action: 'shell', targetId: 'doc' }).success
-    ).toBe(false);
+    expect(computerUseActionSchema.safeParse({ action: 'shell', targetId: 'doc' }).success).toBe(
+      false
+    );
   });
 });
 
@@ -67,9 +67,9 @@ describe('computerUseRequestSchema', () => {
       kind: 'desktop',
       actions: ['observe'],
     }));
-    expect(
-      computerUseRequestSchema.safeParse({ version: 1, runId: 'r', targets }).success
-    ).toBe(false);
+    expect(computerUseRequestSchema.safeParse({ version: 1, runId: 'r', targets }).success).toBe(
+      false
+    );
     expect(
       computerUseRequestSchema.safeParse({
         version: 2,

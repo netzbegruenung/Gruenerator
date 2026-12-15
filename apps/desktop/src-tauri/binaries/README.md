@@ -4,10 +4,10 @@ Die Desktop-App bündelt die MCP-Server als Tauri-Sidecars (`bundle.externalBin`
 in `tauri.conf.json`). Die Binaries liegen NICHT im Git — sie werden mit
 `scripts/fetch-sidecars.sh` gepinnt heruntergeladen und per SHA-256 geprüft.
 
-| Sidecar | Projekt | Lizenz | Pin (Version) |
-| --- | --- | --- | --- |
-| `browser-mcp` | github.com/BrowserMCP/mcp (`packages/mcp`) | MIT | siehe `checksums.txt` |
-| `agent-desktop` | github.com/vercel-labs/agent-desktop | MIT | siehe `checksums.txt` |
+| Sidecar         | Projekt                                    | Lizenz | Pin (Version)         |
+| --------------- | ------------------------------------------ | ------ | --------------------- |
+| `browser-mcp`   | github.com/BrowserMCP/mcp (`packages/mcp`) | MIT    | siehe `checksums.txt` |
+| `agent-desktop` | github.com/vercel-labs/agent-desktop       | MIT    | siehe `checksums.txt` |
 
 ## Ablauf (Release)
 

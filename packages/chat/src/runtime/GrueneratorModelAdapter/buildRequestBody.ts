@@ -7,10 +7,10 @@ import {
 
 import { DEFAULT_NOTEBOOK_DEPTH } from '../../lib/notebookDepth';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
+import { useComputerUseStore } from '../../stores/computerUseStore';
 import { useLastComputeStore } from '../../stores/lastComputeStore';
 import { getAvailableClientTools } from '../clientTools';
 import { computerUseSimRequest } from '../computerUseSimClient';
-import { useComputerUseStore } from '../../stores/computerUseStore';
 
 import type { parseAllMentions } from '../../lib/mentionParser';
 import type { ThreadMode } from '../../stores/chatStore';
@@ -311,8 +311,7 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     // Computer-Use (12/2026): aktiver Lauf der Desktop-App (über den
     // „Computer bedienen“-Toggle gestartet) oder DEV-Simulator (nur localhost
     // + ?computerUseSim=1). Sonst undefined — Web/Mobile/Voice ohne Bridge.
-    computerUse:
-      useComputerUseStore.getState().requestPayload() ?? computerUseSimRequest(),
+    computerUse: useComputerUseStore.getState().requestPayload() ?? computerUseSimRequest(),
     platform: useChatConfigStore.getState().platform,
     // Every client of this adapter (web, editor sidebars, mobile) draws all of
     // them; see VisualBlock.tsx and the app's visual-blocks renderers.

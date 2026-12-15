@@ -1331,7 +1331,9 @@ async function* parseStream(
                 args: payload.args ?? {},
                 ...(payload.threadId != null && { threadId: payload.threadId }),
                 ...(payload.runId != null && { runId: payload.runId }),
-                ...(payload.clientToolTurnId != null && { clientToolTurnId: payload.clientToolTurnId }),
+                ...(payload.clientToolTurnId != null && {
+                  clientToolTurnId: payload.clientToolTurnId,
+                }),
                 ...(payload.toolCallId != null && { toolCallId: payload.toolCallId }),
               };
             } else if (payload.interruptType === 'tool_approval' && payload.calls?.length) {

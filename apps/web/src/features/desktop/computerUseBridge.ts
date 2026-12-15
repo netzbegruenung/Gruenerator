@@ -8,10 +8,10 @@
  * `@tauri-apps/api` zwar als Dep, aber ohne Tauri-Runtime schlägt invoke fehl;
  * deshalb wird die Bridge nur gebaut, wenn `isDesktopApp()` wahr ist.
  */
+import { isDesktopApp } from '../../utils/platform';
+
 import type { ComputerUseBridge } from '@gruenerator/chat';
 import type { ComputerUseResult, ComputerUseTarget } from '@gruenerator/contracts';
-
-import { isDesktopApp } from '../../utils/platform';
 
 async function invokeComputerUse<T>(command: string, args: Record<string, unknown>): Promise<T> {
   const { invoke } = await import('@tauri-apps/api/core');

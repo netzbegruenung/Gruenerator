@@ -92,6 +92,11 @@ import { makeAtlassianTool } from './atlassianTools.js';
 import { makeBriefingLesenTool } from './briefingLesenTool.js';
 import { makeWebsiteErkundenTool } from './browserAgentTool.js';
 import { makeCloudFilesTool } from './cloudFileTools.js';
+import {
+  isComputerUseMountable,
+  makeBrowserActionTool,
+  makeDesktopActionTool,
+} from './computerUseClientTool.js';
 import { makeEditDocumentTextTool, makeReadDocumentTool } from './documentLoopTools.js';
 import {
   makeAbgeordnetenwatchTool,
@@ -158,11 +163,6 @@ import {
 } from './siteTools.js';
 import { makeSocialPostsTool } from './socialPostsTool.js';
 import { isTabelleAuswertenMountable, makeTabelleAuswertenTool } from './tabelleAuswertenTool.js';
-import {
-  isComputerUseMountable,
-  makeBrowserActionTool,
-  makeDesktopActionTool,
-} from './computerUseClientTool.js';
 import { makeRecipesTool } from './textFormTools.js';
 import { threadHasArtifact } from './threadArtifactTarget.js';
 import { werkzeugFehler } from './toolFailure.js';

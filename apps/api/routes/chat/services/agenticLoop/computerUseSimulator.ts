@@ -91,14 +91,22 @@ export class ComputerUseSimulator {
 
     const parsed = computerUseActionSchema.safeParse(rawAction);
     if (!parsed.success) {
-      const result: ComputerUseResult = { status: 'denied', targetId: 'unknown', note: 'Ungültige Aktion.' };
+      const result: ComputerUseResult = {
+        status: 'denied',
+        targetId: 'unknown',
+        note: 'Ungültige Aktion.',
+      };
       run.callResults.set(toolCallId, result);
       return result;
     }
     const action: ComputerUseAction = parsed.data;
 
     if (run.callResults.size >= COMPUTER_USE_MAX_CALLS) {
-      const result: ComputerUseResult = { status: 'cancelled', targetId: action.targetId, note: 'Budget erschöpft.' };
+      const result: ComputerUseResult = {
+        status: 'cancelled',
+        targetId: action.targetId,
+        note: 'Budget erschöpft.',
+      };
       run.callResults.set(toolCallId, result);
       return result;
     }
@@ -111,22 +119,41 @@ export class ComputerUseSimulator {
     let result: ComputerUseResult;
     if (action.action === 'observe') {
       const snapshotId = `s${++run.snapshotSeq}`;
-      result = { status: 'observed', targetId: action.targetId, snapshotId, elements: this.snapshotElements(run) };
+      result = {
+        status: 'observed',
+        targetId: action.targetId,
+        snapshotId,
+        elements: this.snapshotElements(run),
+      };
     } else if (action.action === 'click') {
       if (action.ref !== NEXT_WEEK_REF) {
-        result = { status: 'stale_target', targetId: action.targetId, note: `Unbekannte Referenz „${action.ref}“.` };
+        result = {
+          status: 'stale_target',
+          targetId: action.targetId,
+          note: `Unbekannte Referenz „${action.ref}“.`,
+        };
       } else {
         run.clicks += 1;
         if (!this.opts.ignoreClicks && run.weekOffset < WEEK_HEADINGS.length - 1) {
           run.weekOffset += 1;
         }
         const snapshotId = `s${++run.snapshotSeq}`;
-        result = { status: 'observed', targetId: action.targetId, snapshotId, elements: this.snapshotElements(run) };
+        result = {
+          status: 'observed',
+          targetId: action.targetId,
+          snapshotId,
+          elements: this.snapshotElements(run),
+        };
       }
     } else {
       // scroll/navigate/fill: im Pilot-Simulator nur lesend abgebildet.
       const snapshotId = `s${++run.snapshotSeq}`;
-      result = { status: 'observed', targetId: action.targetId, snapshotId, elements: this.snapshotElements(run) };
+      result = {
+        status: 'observed',
+        targetId: action.targetId,
+        snapshotId,
+        elements: this.snapshotElements(run),
+      };
     }
 
     run.callResults.set(toolCallId, result);

@@ -19,13 +19,13 @@ angemeldeten Konten, Prompt Injection durch Seiteninhalte) und andere Garantien.
 
 Beide Fähigkeiten existieren nebeneinander mit klarer Trennlinie:
 
-| | `website_erkunden` | Computer-Use (`browser_action` / `desktop_action`) |
-| --- | --- | --- |
-| Wo läuft der Browser/die App | serverseitig, fremder Browser | lokal in der Tauri-App (Chrome-Profil, native Fenster) |
-| Welche Konten | keine (anonyme Session) | die angemeldeten Konten der Person |
-| Datenfluss | Screenshots/URLs serverseitig, Inhalte gecapped | nur gekürzte Beobachtungen (≤ 50 Elemente / 8 KiB) zum Modell |
-| Freigabe | URL-Check + Rate-Limit serverseitig | lokale Zielauswahl pro Auftrag (`runId`), jederzeit stoppen |
-| Wann wird es angeboten | immer (Capability `website_erkunden`) | nur Desktop-App mit aktiver lokaler Sitzung (`clientTools` meldet `browser_action`/`desktop_action` + `computerUse`-Block im Request) |
+|                              | `website_erkunden`                              | Computer-Use (`browser_action` / `desktop_action`)                                                                                    |
+| ---------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Wo läuft der Browser/die App | serverseitig, fremder Browser                   | lokal in der Tauri-App (Chrome-Profil, native Fenster)                                                                                |
+| Welche Konten                | keine (anonyme Session)                         | die angemeldeten Konten der Person                                                                                                    |
+| Datenfluss                   | Screenshots/URLs serverseitig, Inhalte gecapped | nur gekürzte Beobachtungen (≤ 50 Elemente / 8 KiB) zum Modell                                                                         |
+| Freigabe                     | URL-Check + Rate-Limit serverseitig             | lokale Zielauswahl pro Auftrag (`runId`), jederzeit stoppen                                                                           |
+| Wann wird es angeboten       | immer (Capability `website_erkunden`)           | nur Desktop-App mit aktiver lokaler Sitzung (`clientTools` meldet `browser_action`/`desktop_action` + `computerUse`-Block im Request) |
 
 Konsequenzen:
 

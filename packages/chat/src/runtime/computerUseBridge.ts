@@ -7,7 +7,11 @@
  * Zielen an und liefert die `runId`; `execute` führt genau einen Schritt lokal
  * aus (Idempotenz über `toolCallId` in der App); `stop` beendet den Lauf.
  */
-import type { ComputerUseRequest, ComputerUseResult, ComputerUseTarget } from '@gruenerator/contracts';
+import type {
+  ComputerUseRequest,
+  ComputerUseResult,
+  ComputerUseTarget,
+} from '@gruenerator/contracts';
 
 export interface ComputerUseBridge {
   /** Legt einen Lauf an und gibt die runId zurück. */

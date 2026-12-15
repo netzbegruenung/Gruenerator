@@ -9,7 +9,8 @@ type HeldCall = { toolName: string; stepId: string; args: Record<string, unknown
 export type ClientToolRequestResolver = (
   call: HeldCall
 ) => Promise<
-  { clientToolName: string; clientArgs: Record<string, unknown>; runId?: string } | { error: string }
+  | { clientToolName: string; clientArgs: Record<string, unknown>; runId?: string }
+  | { error: string }
 >;
 
 export interface ClientToolGate {

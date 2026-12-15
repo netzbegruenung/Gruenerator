@@ -9,10 +9,11 @@
  */
 import { create } from 'zustand';
 
-import type { ComputerUseRequest, ComputerUseTarget } from '@gruenerator/contracts';
-
 import { COMPUTER_USE_DEFAULT_TARGETS } from '../runtime/computerUseBridge';
+
 import { useChatConfigStore } from './chatConfigStore';
+
+import type { ComputerUseRequest, ComputerUseTarget } from '@gruenerator/contracts';
 
 interface ComputerUseState {
   /** Ein Lauf ist freigegeben und läuft in der Desktop-App. */

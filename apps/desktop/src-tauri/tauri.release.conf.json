@@ -1,9 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "bundle": {
-    "externalBin": [
-      "binaries/browser-mcp",
-      "binaries/agent-desktop"
-    ]
+    "externalBin": ["binaries/browser-mcp", "binaries/agent-desktop"]
   }
 }

@@ -2,6 +2,7 @@ import { type RealtimeVoiceAdapter } from '@assistant-ui/react';
 import { create } from 'zustand';
 
 import type { SharepicVariant } from '../hooks/useChatGraphStream';
+import type { ComputerUseBridge } from '../runtime/computerUseBridge';
 import type {
   CanvasAiOperation,
   CanvasTemplateType,
@@ -16,7 +17,6 @@ import type {
   SharepicQuickEditResponse,
 } from '@gruenerator/contracts';
 import type { ResearchDocumentParams, UnauthorizedInfo } from '@gruenerator/shared/api';
-import type { ComputerUseBridge } from '../runtime/computerUseBridge';
 
 /** A raw file handed to the in-browser Python interpreter (Pyodide worker). */
 export interface PythonFile {

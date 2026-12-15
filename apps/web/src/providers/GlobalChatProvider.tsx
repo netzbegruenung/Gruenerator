@@ -36,6 +36,7 @@ import {
   requestPdfLetterheadExport,
 } from '../features/chat/ChatPdfLetterheadExport';
 import { ChatSourceReaderHost, requestChatSourceReader } from '../features/chat/ChatSourceReader';
+import { computerUseBridgeOrNull } from '../features/desktop/computerUseBridge';
 import { useModelPreferences } from '../features/models/hooks/useModelPreferences';
 import {
   type NotebookChat,
@@ -46,7 +47,6 @@ import { useTrashUndoToast } from '../features/trash/trashUndoToast';
 import { useSetUserDefault } from '../features/user-defaults/userDefaultsQueries';
 import { sessionDebug } from '../lib/sessionDebug';
 import { runPython } from '../services/pythonInterpreter';
-import { computerUseBridgeOrNull } from '../features/desktop/computerUseBridge';
 import { useAuthStore } from '../stores/authStore';
 import { getDesktopToken } from '../utils/desktopAuth';
 import { getDevBypassUserId } from '../utils/devBypassUser';
@@ -351,12 +351,10 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
       ...(computerUseBridgeOrNull()
         ? {
             computerUse: computerUseBridgeOrNull()!,
-            confirmComputerUse: async (
-              _runId: string,
-              _toolCallId: string,
-              action: unknown
-            ) => {
-              const a = action as { action?: { action?: string; text?: string; targetId?: string } };
+            confirmComputerUse: async (_runId: string, _toolCallId: string, action: unknown) => {
+              const a = action as {
+                action?: { action?: string; text?: string; targetId?: string };
+              };
               const text = a?.action?.text ?? '';
               return window.confirm(
                 `Text in „${a?.action?.targetId ?? 'Fenster'}“ eintragen?\n\n${text.slice(0, 500)}`

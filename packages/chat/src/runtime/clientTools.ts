@@ -17,14 +17,14 @@
  */
 
 import { createChatApiClient } from '../context/ChatContext';
-import { computerUseSimActive, computerUseSimExecute } from './computerUseSimClient';
-import { useComputerUseStore } from '../stores/computerUseStore';
 import { capComputeFiles, capFigures, parseComputeResult } from '../lib/computeResult';
 import { type PythonFile, useChatConfigStore } from '../stores/chatConfigStore';
 import { useAgentStore } from '../stores/chatStore';
 import { useComputeExportStore } from '../stores/computeExportStore';
 import { useLastComputeStore } from '../stores/lastComputeStore';
 import { fetchThreadTabularFiles, usePythonFileStore } from '../stores/pythonFileStore';
+
+import { computerUseSimActive, computerUseSimExecute } from './computerUseSimClient';
 
 /** What the turn knows about where the tool runs. */
 export interface ClientToolContext {

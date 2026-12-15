@@ -28,23 +28,29 @@ interface StreamBody {
   clientTools?: string[];
 }
 
-function installComputerUseMock(page: Page, streamRequests: StreamBody[]): void {
+async function installComputerUseMock(page: Page, streamRequests: StreamBody[]): Promise<void> {
   const threads = new Map<string, unknown>();
   const phase = new Map<string, number>();
   let seq = 0;
 
-  const fulfillSse = (route: Route, events: Array<[string, unknown]>) =>
-    route.fulfill({
+  const fulfillSse = (route: Route, events: Array<[string, unknown]>) => {
+    void route.fulfill({
       status: 200,
       headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' },
       body: events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join(''),
     });
-  const fulfillJson = (route: Route, code: number, obj: unknown) =>
-    route.fulfill({ status: code, contentType: 'application/json', body: JSON.stringify(obj) });
+  };
+  const fulfillJson = (route: Route, code: number, obj: unknown) => {
+    void route.fulfill({
+      status: code,
+      contentType: 'application/json',
+      body: JSON.stringify(obj),
+    });
+  };
 
   // Nach installApiFixtures registrieren — page.route ist LIFO, diese Route
   // gewinnt gegen die Auffangregel. Prädikat statt Glob (siehe apiFixtures).
-  page.route(
+  await page.route(
     (url) =>
       url.pathname === '/api/chat-graph/stream' ||
       url.pathname === '/api/chat-graph/resume' ||
@@ -159,7 +165,7 @@ test('K1: Computer-Use-Sim — Kalender auf nächste Woche wechseln', async ({ p
   const streamRequests: StreamBody[] = [];
 
   await installApiFixtures(page);
-  installComputerUseMock(page, streamRequests);
+  await installComputerUseMock(page, streamRequests);
   await preSeedCookieConsent(page);
 
   await page.goto('/chat?computerUseSim=1', { waitUntil: 'domcontentloaded' });

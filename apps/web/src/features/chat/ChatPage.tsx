@@ -37,6 +37,8 @@ import {
 } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
+import { ComputerUseToggle } from '../desktop/components/ComputerUseToggle';
+
 import { ARTIFACT_PANEL_MIN_WIDTH, resolvePanelWidth } from './artifactPanelWidth';
 
 import withAuthRequired from '@/components/common/LoginRequired/withAuthRequired';
@@ -55,7 +57,6 @@ import { useFirstName } from '@/hooks/useFirstName';
 import { useAuthStore } from '@/stores/authStore';
 import { cn } from '@/utils/cn';
 import { isDesktopApp } from '@/utils/platform';
-import { ComputerUseToggle } from '../desktop/components/ComputerUseToggle';
 
 import '@/features/workplace/workplace-sunrise.css';
 
