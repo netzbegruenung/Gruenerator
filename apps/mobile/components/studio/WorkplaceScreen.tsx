@@ -1,7 +1,9 @@
+import { isWorkplaceSectionId, type WorkplaceSectionId } from '@gruenerator/contracts';
+import { WORKPLACE_MANIFEST_QUERY_KEY } from '@gruenerator/shared/media-library';
 import { useDebouncedSearch } from '@gruenerator/shared/studio-assets';
 import { useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { Fragment, useCallback, useRef, useState, type ReactNode } from 'react';
 import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
 
 import { MEDIATHEK_QUERY_KEY } from '../../hooks/useMediathek';
@@ -14,14 +16,16 @@ import { useShareToken } from '../studio-assets/useShareToken';
 
 import { FormatStrip } from './FormatStrip';
 import { LibrarySection } from './LibrarySection';
+import { useAppWorkplace } from './studioFormatsApp';
 import { PopularVorlagenRow, VorlagenCategories } from './VorlagenShelves';
 
 /**
  * Web's `/workplace` on the phone, the Workplace tab (route `/studio`, kept for
  * links and favourites): start a design or document by format, „Deine
- * Inhalte" with its filters, then the Vorlagen. While searching only the own
- * content shows, as on web. The search is a round button bottom right that
- * opens its field where the Start tab's composer sits.
+ * Inhalte" with its filters, then the Vorlagen, in the order `GET /api/workplace`
+ * sends. A section the app does not have (yet) is skipped. While searching only
+ * the own content shows, as on web. The search is a round button bottom right
+ * that opens its field where the Start tab's composer sits.
  */
 export function WorkplaceScreen() {
   const queryClient = useQueryClient();
@@ -29,6 +33,7 @@ export function WorkplaceScreen() {
   const [searchInput, setSearchInput] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const search = useDebouncedSearch(searchInput);
+  const workplace = useAppWorkplace();
 
   // A design made in the web viewer (format strip, a Vorlage) or edited there is
   // new or changed when the person comes back; web's list refreshes on its own
@@ -43,11 +48,29 @@ export function WorkplaceScreen() {
     }, [queryClient])
   );
 
+  const renderSection = (id: WorkplaceSectionId): ReactNode => {
+    switch (id) {
+      case 'formats':
+        return search ? null : <FormatStrip tiles={workplace.tiles} />;
+      case 'library':
+        return <LibrarySection search={search} />;
+      case 'vorlagen-categories':
+        return search ? null : <VorlagenCategories token={token} />;
+      case 'vorlagen-popular':
+        return search ? null : <PopularVorlagenRow token={token} />;
+      // Web only so far.
+      case 'collections':
+      case 'vorlagen-canva':
+        return null;
+    }
+  };
+
   const refresh = () => {
     setRefreshing(true);
     void Promise.all([
       queryClient.invalidateQueries({ queryKey: ['content'] }),
       queryClient.invalidateQueries({ queryKey: ['vorlagen-popular'] }),
+      queryClient.invalidateQueries({ queryKey: WORKPLACE_MANIFEST_QUERY_KEY }),
     ]).finally(() => setRefreshing(false));
   };
 
@@ -64,14 +87,9 @@ export function WorkplaceScreen() {
           />
         }
       >
-        {search ? null : <FormatStrip />}
-        <LibrarySection search={search} />
-        {search ? null : (
-          <>
-            <VorlagenCategories token={token} />
-            <PopularVorlagenRow token={token} />
-          </>
-        )}
+        {workplace.sections.filter(isWorkplaceSectionId).map((id) => (
+          <Fragment key={id}>{renderSection(id)}</Fragment>
+        ))}
       </ScrollView>
       <SearchFab
         surface="studio"

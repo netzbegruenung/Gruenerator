@@ -377,6 +377,50 @@ describe('WorkplacePage', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('follows the server: its tiles and sections, a tile this build does not know as a link', async () => {
+    serve();
+    server.use(
+      http.get(`${API}/workplace`, () =>
+        HttpResponse.json({
+          sections: ['library', 'formats', 'kommt-spaeter'],
+          tiles: [
+            {
+              id: 'story',
+              title: 'Instagram-Story',
+              detail: '9:16',
+              ratio: [9, 16],
+              href: '/studio/sharepic/neu?format=story-portrait',
+              embeddable: true,
+            },
+            {
+              id: 'flyer-2027',
+              title: 'Flyer',
+              detail: 'A5',
+              ratio: [148, 210],
+              href: '/studio/flyer/neu',
+              embeddable: false,
+            },
+          ],
+        })
+      )
+    );
+    renderPage();
+
+    const strip = within(await screen.findByRole('navigation', { name: 'Neu erstellen' }));
+    expect(await strip.findByRole('link', { name: 'Flyer' })).toHaveAttribute(
+      'href',
+      '/studio/flyer/neu'
+    );
+    expect(strip.queryByRole('link', { name: 'Instagram-Beitrag' })).toBeNull();
+    // „Deine Inhalte" now comes before the strip; the Vorlagen sections are gone.
+    const library = screen.getByRole('heading', { level: 2, name: 'Deine Inhalte' });
+    expect(
+      library.compareDocumentPosition(screen.getByRole('navigation', { name: 'Neu erstellen' })) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Vorlagen durchsuchen' })).toBeNull();
+  });
+
   it('offers the kinds of Vorlagen the catalogue holds', async () => {
     serve();
     renderPage();

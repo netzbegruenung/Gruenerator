@@ -241,6 +241,7 @@ const NAMESPACES = {
   speech: { contract: 'speechContract', opts: 'plain' },
   recentValues: { contract: 'recentValuesContract', opts: 'plain' },
   recentActivity: { contract: 'recentActivityContract', opts: 'plain' },
+  workplace: { contract: 'workplaceContract', opts: 'plain' },
   content: { contract: 'contentContract', opts: 'plain' },
   trash: { contract: 'trashContract', opts: 'plain' },
   itemUsage: { contract: 'itemUsageContract', opts: 'plain' },
