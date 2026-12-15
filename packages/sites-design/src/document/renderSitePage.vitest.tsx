@@ -216,6 +216,18 @@ describe('renderSitePage: blog', () => {
     expect(page({ hasBlog: true }).match(/href="\/anna\/blog"/g)?.length).toBeGreaterThanOrEqual(2);
   });
 
+  it('keeps the section links of a one-pager beside the blog, leading home from the blog', () => {
+    const nav = (html: string) => html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+    const home = nav(page({ hasBlog: true }));
+    expect(home).toContain('href="#ueber-mich"');
+    expect(home).toContain('href="#themen"');
+    expect(home).toContain('href="/anna/blog"');
+    expect(home).not.toContain('>Startseite<');
+    const blog = nav(page({ document: 'blog', blogView: indexView(), hasBlog: true }));
+    expect(blog).toContain('href="/anna#ueber-mich"');
+    expect(blog).toMatch(/href="\/anna\/blog"[^>]*aria-current="page"/);
+  });
+
   it('renders the overview with its canonical, the feed link and the pagination', () => {
     const out = page({ document: 'blog', blogView: indexView(), hasBlog: true });
     expect(out).toContain('<link rel="canonical" href="https://grsites.de/anna/blog"/>');

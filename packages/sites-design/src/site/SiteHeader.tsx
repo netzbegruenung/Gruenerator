@@ -31,7 +31,47 @@ const MENU_SUMMARY = `${NAV_LINK} site:cursor-pointer site:list-none site:[&::-w
 /** The id the blog's entry carries in the navigation; never a page id (those are site ids). */
 const BLOG_ENTRY = '#blog';
 
-/** Entries of a site with further pages or a blog: the pages in order, the blog, a contact pill. */
+type NavEntry = { id: string; href: string; label: string; page: boolean };
+
+/** Entries of a site with further pages or a blog, and the one the reader is on. With further
+ * pages: the pages in order. A one-pager with a blog keeps its section links (from a blog page
+ * they lead back to the home page) instead of a lone „Startseite“. The blog comes last. */
+function navEntries(
+  snapshot: PublishedSiteSnapshot,
+  links: SiteLinks,
+  mode: SiteRenderMode,
+  pageId: string | undefined,
+  inBlog: boolean
+): { entries: NavEntry[]; current: string } {
+  const copy = siteCopy(snapshot.locale);
+  const home = snapshot.sections.pages[0]!;
+  const further = furtherPages(snapshot);
+  const blog = links.blog
+    ? [{ id: BLOG_ENTRY, href: links.blog.index, label: copy.blog, page: false }]
+    : [];
+  const current = inBlog ? BLOG_ENTRY : sitePageOf(snapshot, pageId).id;
+  if (further.length > 0) {
+    const pages = [home, ...further].map((page, i) => ({
+      id: page.id,
+      href: i === 0 ? links.home : links.page(page.slug),
+      label: i === 0 ? copy.navHome : page.title,
+      page: true,
+    }));
+    return { entries: [...pages, ...blog], current };
+  }
+  const homeBlocks = visibleBlocks(snapshot, mode, false, home.id);
+  const base = inBlog ? links.home : '';
+  const sections = NAV_TARGETS.filter(
+    ([type]) => type !== 'contact' && homeBlocks.some((block) => block.type === type)
+  ).map(([type, label]) => ({
+    id: `#${SECTION_ANCHORS[type]}`,
+    href: `${base}#${SECTION_ANCHORS[type]}`,
+    label: copy[label],
+    page: false,
+  }));
+  return { entries: [...sections, ...blog], current };
+}
+
 function PagesNav({
   snapshot,
   links,
@@ -48,18 +88,8 @@ function PagesNav({
   inBlog: boolean;
 }) {
   const copy = siteCopy(snapshot.locale);
-  const page = sitePageOf(snapshot, pageId);
-  const current = inBlog ? BLOG_ENTRY : page.id;
   const home = snapshot.sections.pages[0]!;
-  const entries = [
-    { id: home.id, href: links.home, label: copy.navHome },
-    ...furtherPages(snapshot).map((further) => ({
-      id: further.id,
-      href: links.page(further.slug),
-      label: further.title,
-    })),
-    ...(links.blog ? [{ id: BLOG_ENTRY, href: links.blog.index, label: copy.blog }] : []),
-  ];
+  const { entries, current } = navEntries(snapshot, links, mode, pageId, inBlog);
   const contactHere = visible.some((block) => block.type === 'contact');
   const contactHome =
     current !== home.id &&
@@ -75,7 +105,7 @@ function PagesNav({
         <li key={entry.id}>
           <a
             href={entry.href}
-            {...(entry.id === BLOG_ENTRY ? {} : { 'data-site-page': entry.id })}
+            {...(entry.page ? { 'data-site-page': entry.id } : {})}
             {...(entry.id === current ? { 'aria-current': 'page' as const } : {})}
             className={NAV_LINK}
           >
