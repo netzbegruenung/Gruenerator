@@ -58,16 +58,6 @@ function statusLine(s: {
 }
 
 /** The frame before the page has a name: grey bars where header and top will be. */
-function PageSkeleton() {
-  return (
-    <div aria-hidden="true" className="flex h-full flex-col gap-[3%] bg-[#E6EBE8] p-[5%]">
-      <div className="h-[6%] w-1/3 bg-[#D0DAD4] motion-safe:animate-pulse" />
-      <div className="mt-[8%] h-[7%] w-3/5 bg-[#D9E1DC] motion-safe:animate-pulse" />
-      <div className="h-[7%] w-2/5 bg-[#D9E1DC] motion-safe:animate-pulse" />
-    </div>
-  );
-}
-
 export function CreateFlow({
   onBack,
   ownHandles = [],
@@ -214,9 +204,7 @@ export function CreateFlow({
         handle={created ?? running.handle}
         locale={user?.locale ?? 'de-DE'}
       />
-    ) : (
-      <PageSkeleton />
-    );
+    ) : null;
 
   return (
     <CreateChat
