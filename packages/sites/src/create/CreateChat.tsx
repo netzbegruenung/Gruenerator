@@ -17,6 +17,7 @@ import { HERO_LAYOUT_LABELS } from '../editor/hero/HeroLayoutPicker';
 import { useHandleCheck } from '../hooks/useHandleCheck';
 import { formatAddress } from '../utils/siteAddress';
 
+import { DraftPage, HeroSketch, type DraftFacts } from './DraftPage';
 import { PhoneFrame } from './PhoneFrame';
 import { type BlogDesign, type SiteDesign } from './siteDesign';
 
@@ -47,6 +48,9 @@ interface Line {
   from: 'ki' | 'me';
   text: ReactNode;
 }
+
+const ASK_ABOUT =
+  'Erzähl mir von dir: wer du bist, wofür du kandidierst und was dir wichtig ist. Stichpunkte reichen, ein PDF geht auch.';
 
 const HERO_ORDER: readonly SiteHeroLayout[] = ['portrait', 'vollbild', 'karte'];
 const BLOG_YES: BlogDesign = 'cards';
@@ -96,49 +100,6 @@ async function addressProblem(handle: string): Promise<string | null> {
   }
 }
 
-/** The three tops as small drawings (design: Porträt, Vollbild, Karte). */
-function HeroSketch({ layout, photo }: { layout: SiteHeroLayout; photo: string }) {
-  const bar = (width: string) => (
-    <span className="block h-[10px] bg-white" style={{ width }} aria-hidden="true" />
-  );
-  const image = photo ? { backgroundImage: `url("${photo}")` } : undefined;
-  if (layout === 'portrait') {
-    return (
-      <span className="grid h-full grid-cols-2 bg-[#22543A]">
-        <span className="flex flex-col justify-center gap-[10px] pl-[16%]">
-          {bar('88%')}
-          {bar('58%')}
-        </span>
-        <span className="site-create__photo" style={image} />
-      </span>
-    );
-  }
-  if (layout === 'vollbild') {
-    return (
-      <span
-        className="site-create__photo flex h-full flex-col justify-end gap-[10px] p-[9%]"
-        style={{
-          backgroundImage: `linear-gradient(to top, rgba(11,37,27,.88), rgba(11,37,27,.15) 75%)${photo ? `, url("${photo}")` : ''}`,
-        }}
-      >
-        {bar('62%')}
-        {bar('40%')}
-      </span>
-    );
-  }
-  return (
-    <span
-      className="site-create__photo flex h-full items-end p-[8%]"
-      style={photo ? image : { backgroundColor: '#B9CFC2' }}
-    >
-      <span className="flex w-[58%] flex-col gap-[10px] bg-[#22543A] p-[9%]">
-        {bar('100%')}
-        {bar('62%')}
-      </span>
-    </span>
-  );
-}
-
 interface CreateChatProps {
   /** The address offered first (from the person's name); empty when there is none. */
   suggestedHandle: string;
@@ -148,8 +109,8 @@ interface CreateChatProps {
   /** False once the personal quota is used up: a project is then required. */
   allowPersonal: boolean;
   run: CreateRun;
-  /** The page as it is written; shown beside the conversation once the run starts. */
-  preview: ReactNode;
+  /** The page as it is written; null until it has a name, the sketch stands in till then. */
+  preview: ReactNode | null;
   onCreate: (choices: CreateChoices) => void;
   onCancel: () => void;
   onRetry: () => void;
@@ -160,9 +121,10 @@ interface CreateChatProps {
 }
 
 /**
- * The creator as a conversation: the person tells about themselves, then answers four short
- * questions (address, project, top of the page, blog). After the last answer the page grows
- * beside the conversation, and changes go on in the editor's chat.
+ * The creator as a conversation beside a phone: the person tells about themselves, then answers
+ * four short questions (address, project, top of the page, blog). The phone shows a sketch that
+ * takes on every answer; after the last one the real page grows in it, and changes go on in the
+ * editor's chat.
  */
 export function CreateChat({
   suggestedHandle,
@@ -179,12 +141,18 @@ export function CreateChat({
   onBack,
 }: CreateChatProps) {
   const [stage, setStage] = useState<Stage>('start');
-  const [lines, setLines] = useState<Line[]>([]);
-  const [text, setText] = useState('');
+  // The first question stands in the conversation from the start.
+  const [lines, setLines] = useState<Line[]>([{ id: 0, from: 'ki', text: ASK_ABOUT }]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [photo, setPhoto] = useState('');
+  const [facts, setFacts] = useState<Omit<DraftFacts, 'photo'>>({
+    handle: null,
+    about: null,
+    hero: null,
+    blog: null,
+  });
   const choices = useRef<CreateChoices>({
     description: '',
     file: null,
@@ -193,7 +161,7 @@ export function CreateChat({
     design: { heroLayout: 'portrait', blog: 'none' },
     photo: '',
   });
-  const nextId = useRef(0);
+  const nextId = useRef(1);
   const fileInput = useRef<HTMLInputElement>(null);
   const composer = useRef<HTMLDivElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -205,6 +173,9 @@ export function CreateChat({
       choices.current.photo = url;
     },
   });
+
+  const learn = (add: Partial<Omit<DraftFacts, 'photo'>>) =>
+    setFacts((prev) => ({ ...prev, ...add }));
 
   const say = (...add: Array<Omit<Line, 'id'>>) =>
     setLines((prev) => [...prev, ...add.map((line) => ({ ...line, id: nextId.current++ }))]);
@@ -228,6 +199,7 @@ export function CreateChat({
   };
 
   const afterAddress = () => {
+    learn({ handle: choices.current.handle });
     if (projects.length > 0) {
       say({ from: 'ki', text: 'Für wen ist die Seite?' });
       setStage('project');
@@ -264,6 +236,7 @@ export function CreateChat({
 
   const takeDescription = (description: string) => {
     choices.current.description = description;
+    learn({ about: description || (file ? `Aus deinem PDF: ${file.name}` : null) });
     if (!file && description.trim().length < WEBSITE_DESCRIPTION_MIN) {
       say({
         from: 'ki',
@@ -275,14 +248,10 @@ export function CreateChat({
     askAddress();
   };
 
-  const start = () => {
-    const typed = text.trim();
+  const start = (typed: string) => {
     if (!typed && !file) return;
     choices.current.file = file;
-    say(
-      { from: 'ki', text: 'Erzähl mir von dir.' },
-      { from: 'me', text: typed || `PDF: ${file?.name ?? ''}` }
-    );
+    say({ from: 'me', text: typed || `PDF: ${file?.name ?? ''}` });
     takeDescription(typed);
   };
 
@@ -309,6 +278,7 @@ export function CreateChat({
 
   const pickHero = (layout: SiteHeroLayout) => {
     choices.current.design = { ...choices.current.design, heroLayout: layout };
+    learn({ hero: layout });
     say(
       { from: 'me', text: HERO_LAYOUT_LABELS[layout] },
       { from: 'ki', text: 'Möchtest du auch einen Blog?' }
@@ -318,6 +288,7 @@ export function CreateChat({
 
   const pickBlog = (blog: BlogDesign, label: string) => {
     choices.current.design = { ...choices.current.design, blog };
+    learn({ blog });
     say({ from: 'me', text: label });
     setStage('run');
     onCreate({ ...choices.current });
@@ -356,13 +327,16 @@ export function CreateChat({
 
   const send = () => {
     const typed = input.trim();
-    if (!typed || busy) return;
+    if (busy || (!typed && !(stage === 'start' && file))) return;
     setInput('');
     if (done) {
       onChangeRequest(typed);
       return;
     }
     switch (stage) {
+      case 'start':
+        start(typed);
+        return;
       case 'more':
         say({ from: 'me', text: typed });
         takeDescription(`${choices.current.description}\n${typed}`.trim());
@@ -439,63 +413,36 @@ export function CreateChat({
     </header>
   );
 
-  if (stage === 'start') {
-    const ready = text.trim() !== '' || file !== null;
-    return (
-      <div className="site-create">
-        {head}
-        <div className="mx-auto flex w-full max-w-3xl flex-grow flex-col items-center justify-center gap-8 pb-24 text-center">
-          <h1 className="site-create__title">Erzähl mir von dir</h1>
-          <div ref={composer} className="w-full">
-            <AIPromptInput
-              rows={3}
-              className="max-w-none text-left"
-              ariaLabel="Über dich"
-              value={text}
-              onChange={setText}
-              onSubmit={start}
-              canSubmit={ready && !isUploading}
-              disabled={isUploading}
-              placeholder="Wer bist du, wofür kandidierst du und was ist dir wichtig? Stichpunkte reichen."
-              useDictation={useVoxtralDictation}
-              toolbar={filePicker}
-              footer={
-                (file || photo || isUploading) && (
-                  <p className="m-0 text-[16px]">
-                    {file
-                      ? `Die Seite entsteht aus ${file.name}.`
-                      : isUploading
-                        ? 'Foto wird hochgeladen …'
-                        : 'Foto angehängt.'}
-                    {(file || photo) && (
-                      <button
-                        type="button"
-                        className="site-create__quiet ml-2 underline"
-                        onClick={() => {
-                          setFile(null);
-                          setPhoto('');
-                          choices.current.photo = '';
-                        }}
-                      >
-                        Entfernen
-                      </button>
-                    )}
-                  </p>
-                )
-              }
-            />
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const attachment = stage === 'start' && (file || photo || isUploading) && (
+    <p className="m-0 text-sm">
+      {file
+        ? `Die Seite entsteht aus ${file.name}.`
+        : isUploading
+          ? 'Foto wird hochgeladen …'
+          : 'Foto angehängt.'}
+      {(file || photo) && (
+        <button
+          type="button"
+          className="site-create__quiet ml-2 underline"
+          onClick={() => {
+            setFile(null);
+            setPhoto('');
+            choices.current.photo = '';
+          }}
+        >
+          Entfernen
+        </button>
+      )}
+    </p>
+  );
 
-  const split = stage === 'run' || stage === 'paused' || run.state === 'done';
   const hint = done
     ? 'Was soll ich ändern?'
-    : stage === 'address-custom'
-      ? 'Deine Wunschadresse'
-      : 'Antworten';
+    : stage === 'start'
+      ? 'Wer bist du, wofür kandidierst du und was ist dir wichtig? Stichpunkte reichen.'
+      : stage === 'address-custom'
+        ? 'Deine Wunschadresse'
+        : 'Antworten';
   const canType = done || (stage !== 'run' && stage !== 'paused');
 
   const conversation = (
@@ -646,31 +593,25 @@ export function CreateChat({
       </div>
       <div ref={composer} className="flex-shrink-0">
         <AIPromptInput
-          rows={1}
+          rows={stage === 'start' ? 3 : 1}
           className="max-w-none"
-          ariaLabel="Nachricht"
+          ariaLabel={stage === 'start' ? 'Über dich' : 'Nachricht'}
           value={input}
           onChange={setInput}
           onSubmit={send}
-          canSubmit={canType && input.trim() !== ''}
+          canSubmit={
+            canType && !isUploading && (input.trim() !== '' || (stage === 'start' && file !== null))
+          }
           isLoading={busy}
-          disabled={!canType}
+          disabled={!canType || isUploading}
           placeholder={hint}
           useDictation={useVoxtralDictation}
           toolbar={done ? null : filePicker}
+          footer={attachment || null}
         />
       </div>
     </div>
   );
-
-  if (!split) {
-    return (
-      <div className="site-create h-full">
-        {head}
-        <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1">{conversation}</div>
-      </div>
-    );
-  }
 
   return (
     <div className="site-create h-full">
@@ -681,7 +622,9 @@ export function CreateChat({
           {conversation}
         </div>
         <div className="order-1 flex h-[44dvh] min-w-0 flex-shrink-0 flex-col items-center gap-4 rounded-3xl bg-surface p-4 lg:order-2 lg:h-auto lg:flex-1 lg:p-8">
-          <PhoneFrame>{preview}</PhoneFrame>
+          <PhoneFrame>
+            {preview ?? <DraftPage facts={{ ...facts, photo }} publicOrigin={publicOrigin} />}
+          </PhoneFrame>
           <div className="grid min-h-[44px] place-items-center empty:hidden">
             {done && (
               <button

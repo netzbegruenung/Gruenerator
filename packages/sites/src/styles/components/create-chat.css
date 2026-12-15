@@ -44,17 +44,6 @@
   flex-shrink: 0;
 }
 
-.site-create__title {
-  margin: 0;
-  font-family: 'Raleway', 'PT Sans', sans-serif;
-  font-weight: 700;
-  font-size: clamp(32px, 3.9vw, 56px);
-  line-height: 1.12;
-  letter-spacing: -0.015em;
-  color: var(--sc-titel);
-  text-wrap: balance;
-}
-
 .site-create__quiet {
   font: inherit;
   display: inline-flex;
@@ -150,7 +139,10 @@
   padding: 10px;
   border-radius: 48px;
   background: #111;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18);
+  /* The thin outer ring keeps the phone apart from a dark panel. */
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 24px 60px rgba(0, 0, 0, 0.18);
   transform-origin: top left;
 }
 

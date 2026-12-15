@@ -1,4 +1,4 @@
-import { render as rtlRender, screen, waitFor } from '@testing-library/react';
+import { render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -261,7 +261,7 @@ describe('CreateFlow', () => {
   it("suggests an address past the account's own ones", async () => {
     m.generate.mockResolvedValue(generated);
     await converse(<CreateFlow ownHandles={['anna', 'anna-2']} />);
-    expect(screen.getByText('grsites.de/anna-3')).toBeInTheDocument();
+    expect(within(screen.getByRole('log')).getByText('grsites.de/anna-3')).toBeInTheDocument();
     await waitFor(() =>
       expect(m.createSite).toHaveBeenCalledWith(expect.objectContaining({ subdomain: 'anna-3' }))
     );
