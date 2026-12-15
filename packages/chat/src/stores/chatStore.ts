@@ -113,6 +113,13 @@ interface AgentState {
   selectedAgentId: string | null;
   selectedProvider: Provider;
   selectedModel: SelectedModel;
+  /**
+   * 'user' = die aktuelle Modellwahl wurde AUSDRÜCKLICH im Wähler getroffen
+   * (Plan 2026-12-15-de-modellkosten.md, Vertragsfeld `modelSelectionSource`);
+   * 'restored' = aus Persistenz/Voreinstellung übernommen oder automatisch
+   * aufgelöst. Nur 'user' darf serverseitig Large 4 freigeben.
+   */
+  selectedModelSource: 'user' | 'restored';
   currentThreadId: string | null;
   enabledTools: Record<ToolKey, boolean>;
   selectedNotebookId: string;
@@ -293,6 +300,7 @@ export const useAgentStore = create<AgentState>()(
       selectedAgentId: null,
       selectedProvider: 'litellm',
       selectedModel: AUTO_MODEL_ID,
+      selectedModelSource: 'restored',
       currentThreadId: null,
       enabledTools: { ...DEFAULT_ENABLED_TOOLS },
       selectedNotebookId: 'gruenerator-notebook',
@@ -373,13 +381,13 @@ export const useAgentStore = create<AgentState>()(
 
       setSelectedModel: (model) => {
         if (model === AUTO_MODEL_ID) {
-          set({ selectedModel: model });
+          set({ selectedModel: model, selectedModelSource: 'user' });
           return;
         }
         const modelOption =
           model in TEXT_MODEL_BY_ID ? TEXT_MODEL_BY_ID[model as TextModelId] : undefined;
         if (modelOption) {
-          set({ selectedModel: model, selectedProvider: modelOption.provider });
+          set({ selectedModel: model, selectedProvider: modelOption.provider, selectedModelSource: 'user' });
         }
       },
 

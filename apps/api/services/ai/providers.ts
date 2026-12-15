@@ -11,9 +11,11 @@
 import { env } from '../../config/env.js';
 import { withUsageTracking } from '../usage/usageModelMiddleware.js';
 
+import { assertModelTargetAllowed, currentRestrictLarge4 } from './modelCostPolicy.js';
+
 import { withFallbackChain } from './fallbackModel.js';
 import { withGemmaChannelFilter } from './gemmaChannelFilter.js';
-import { GEMMA_31B_ON_MELIOUS_ECO } from './gemmaHosts.js';
+import { GEMMA_31B_ON_CORTECS, GEMMA_31B_ON_MELIOUS_ECO } from './gemmaHosts.js';
 import { intermediateLane } from './intermediateLanes.js';
 import { RETIRED_LITELLM_DEFAULT, retireLiteLLM } from './litellmRetired.js';
 import { isModelSlow } from './modelHealth.js';
@@ -194,6 +196,12 @@ export {
  */
 export function getMonitorModel(): LanguageModel {
   if (isProviderConfigured('melious')) return getModel('melious', GEMMA_31B_ON_MELIOUS_ECO);
+  // DE-Modellkosten-Regel: `getModel('mistral')` heisst mistral-large-4 — im
+  // beschränkten Kontext wäre das ein teurer Hintergrundaufruf; der Guard in
+  // getModel würde kontrolliert abbrechen, hier die saubere Umgehung.
+  if (currentRestrictLarge4() && isProviderConfigured('cortecs')) {
+    return getModel('cortecs', GEMMA_31B_ON_CORTECS.model);
+  }
   return getModel('mistral');
 }
 
@@ -220,6 +228,12 @@ export function getModel(
     options.acceptTarget
   );
   const lane = healthy ?? { provider: live.provider, model: live.model ?? undefined };
+
+  // Pre-Send-Guard der DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md):
+  // unmittelbar vor dem Versand das tatsächliche Zielmodell prüfen. Für DE
+  // ausserhalb der BGSt ohne ausdrückliche Ultra-Wahl darf kein Aufruf an
+  // Large 4 gehen — kontrollierter Abbruch + Alarm-Log + Zähler.
+  assertModelTargetAllowed(lane.provider, lane.model);
 
   // Werkzeug-Aufruf-IDs werden erst hier leitungsfähig gemacht — siehe
   // ./toolCallIds.ts. Beide `getModel`-Türen tun das; wer eine dritte baut,

@@ -4,7 +4,9 @@ import { notifyAiConsentRequired, unauthorizedInfoFromResponse } from '@gruenera
 import { buildMentionToken } from '@gruenerator/shared/utils';
 
 import { hasExplicitMcpScope, parseAllMentions } from '../../lib/mentionParser';
+import { isDeModelCostClient } from '../../lib/modelCostClient';
 import { notifyWarning } from '../../lib/notify';
+import { AUTO_MODEL_ID } from '../../lib/resolveAutoModel';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
 import { useAgentStore } from '../../stores/chatStore';
 import { useDocumentChatStore } from '../../stores/documentChatStore';
@@ -927,6 +929,19 @@ export function createGrueneratorModelAdapter(
           return active ? { postId: active.postId } : null;
         })(),
       });
+
+      // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): Ultra gilt
+      // nur für EINE Nachricht — nach dem Versand fällt die Auswahl auf
+      // „Automatisch" zurück (nur für betroffene DE-Clients; AT und BGSt
+      // behalten ihre bisherige Bedienung). Serverseitig bleibt die harte
+      // Regel: ohne ausdrückliche Wahl ('user') gibt es für DE kein Large 4.
+      if (
+        requestBody.modelId === 'gruenerator-ultra' &&
+        requestBody.modelSelectionSource === 'user' &&
+        isDeModelCostClient()
+      ) {
+        useAgentStore.setState({ selectedModel: AUTO_MODEL_ID, selectedModelSource: 'restored' });
+      }
 
       let response: Response;
       try {

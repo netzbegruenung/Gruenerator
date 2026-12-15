@@ -205,6 +205,8 @@ import { toUserFacingMessage } from './utils/errors/index.js';
 import { createLogger } from './utils/logger.js';
 import { RouteStatsTracker } from './utils/routeStats.js';
 import { featureFromPath, runWithUsageContext } from './utils/usageContext.js';
+import { runWithLazyModelCostPolicy } from './services/ai/modelCostPolicy.js';
+import { resolveLazyModelCostPolicy } from './services/ai/modelCostPolicyResolver.js';
 
 import type { Application, Request, Response, NextFunction } from 'express';
 
@@ -380,7 +382,34 @@ const publicReadLimiter = isRateLimitDisabled
 
 const log = createLogger('Routes');
 
-const { requireAuth, optionalAuth } = authMiddleware;
+const { requireAuth: rawRequireAuth, optionalAuth: rawOptionalAuth } = authMiddleware;
+
+/**
+ * Auth-Middleware-Wrapper für die DE-Modellkosten-Regel: sobald requireAuth /
+ * optionalAuth das Konto aufgelöst haben, wird die ModelCostPolicy (Instanz +
+ * Länderzuordnung aus den verknüpften Anmeldeanbietern) in den Lazy-ALS-Kontext
+ * eingetragen, den das `/api/*splat`-Middleware weiter unten aufgespannt hat.
+ * Schlägt die Auflösung fehl, bleibt das Konto unbeschränkt (unknown) — ein
+ * DB-Ausfall darf keine Anfragen abschiessen (Log ist laut).
+ */
+function withModelCostPolicy(
+  mw: (req: Request, res: Response, next: NextFunction) => Promise<void> | void
+): (req: Request, res: Response, next: NextFunction) => void {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    void mw(req, res, (err?: unknown) => {
+      if (err) {
+        next(err);
+        return;
+      }
+      void resolveLazyModelCostPolicy().then(
+        () => next(),
+        () => next()
+      );
+    });
+  };
+}
+const requireAuth = withModelCostPolicy(rawRequireAuth);
+const optionalAuth = withModelCostPolicy(rawOptionalAuth);
 const { tusServer: _tusServer } = tusServiceModule;
 
 // Route usage tracking
@@ -410,7 +439,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   // strips the mount prefix, so req.path would arrive without its `/api/...`.
   app.use('/api/*splat', (req: Request, _res: Response, next: NextFunction) => {
     const path = req.originalUrl.split('?')[0] ?? req.originalUrl;
-    runWithUsageContext({ req, feature: featureFromPath(path) }, next);
+    runWithUsageContext({ req, feature: featureFromPath(path) }, () =>
+      runWithLazyModelCostPolicy(req, next)
+    );
   });
 
   // Mobile bundle reach for the admin tab „App-Updates". Read on finish, when

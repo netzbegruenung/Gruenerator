@@ -32,10 +32,16 @@ import {
   AVOID_AS_SYNTH,
   mayWriteAnswer,
   LOOP_SYNTH_PRIMARY,
-  LOOP_SYNTH_FALLBACK,
   UNIFIED_GEMMA_CHAIN,
   UNIFIED_LANE_FALLBACKS,
+  loopSynthFallbackForContext,
+  unifiedGemmaChainForContext,
 } from './autoPolicy.js';
+import {
+  assertModelTargetAllowed,
+  filterLarge4Stages,
+  providerAllowedInChain,
+} from '../../../services/ai/modelCostPolicy.js';
 
 import type { RouteOptions } from '../../../services/ai/providerInstances.js';
 import type { ProviderName } from '../../../services/ai/providers.js';
@@ -648,6 +654,11 @@ export function getModel(
   const healthy = pickHealthyTarget(live.provider, live.model ?? modelId, options.acceptTarget);
   const lane = healthy ?? { provider: live.provider, model: live.model ?? modelId };
 
+  // Pre-Send-Guard der DE-Modellkosten-Regel: unmittelbar vor dem Versand das
+  // tatsächliche Zielmodell prüfen — für DE ohne Ultra-Freigabe darf kein Aufruf
+  // an Large 4 gehen (kontrollierter Abbruch + Alarm-Log, siehe modelCostPolicy.ts).
+  assertModelTargetAllowed(lane.provider, lane.model);
+
   // Werkzeug-Aufruf-IDs werden erst hier leitungsfähig gemacht — siehe
   // services/ai/toolCallIds.ts. Das ist die Tür, die der ganze Chat-Pfad
   // benutzt, und damit die, über die der Wiederabspieler seine persistierten
@@ -796,7 +807,9 @@ export function unifiedFallbackStages(
   wireModelName: string | null = null
 ): (typeof UNIFIED_GEMMA_CHAIN)[number][] {
   if (!isUnifiedGemma(provider, modelName)) return [];
-  return UNIFIED_GEMMA_CHAIN.filter(
+  // DE-Modellkosten-Regel: im beschränkten Kontext entfällt die Large-4-Stufe
+  // am Ende der Gemma-Kette (filterLarge4Stages, siehe modelCostPolicy.ts).
+  return filterLarge4Stages(unifiedGemmaChainForContext()).filter(
     (stage) => !reachesSameMeliousUpstream(stage, modelName, wireModelName)
   );
 }
@@ -862,7 +875,14 @@ export function loopLaneTargets(
     provider === 'melious' && modelName === PANDA_LANE_MODEL
       ? [{ provider: 'melious' as const, model: PANDA_FALLBACK_MODEL }]
       : [];
-  return [{ provider: provider as Provider, model: modelName }, ...own, ...UNIFIED_LANE_FALLBACKS];
+  // DE-Modellkosten-Regel: `mistral` als anbieter-only Stufe entfällt im
+  // beschränkten Kontext (Provider-Default ist Large 4) — keine kostenpflichtige
+  // Hochstufung als Ausweich.
+  return [
+    { provider: provider as Provider, model: modelName },
+    ...own,
+    ...UNIFIED_LANE_FALLBACKS.filter((s) => providerAllowedInChain(s.provider)),
+  ];
 }
 
 /**
@@ -964,9 +984,11 @@ export function loopSynthChoice(
 ): { provider: Provider | null; model: string } {
   const useWriter = undecided || AVOID_AS_SYNTH.test(resolvedModelName);
   if (!useWriter) return { provider: null, model: resolvedModelName };
+  // DE-Modellkosten-Regel: im beschränkten Kontext ist der Synth-Fallback nicht
+  // Large 4, sondern der zweite Gemma-Host (loopSynthFallbackForContext).
   return isProviderConfigured(LOOP_SYNTH_PRIMARY.provider)
     ? LOOP_SYNTH_PRIMARY
-    : LOOP_SYNTH_FALLBACK;
+    : loopSynthFallbackForContext();
 }
 
 export function getRepairWriter(

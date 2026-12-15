@@ -35,6 +35,7 @@ import { type ThreadRunLease } from '../../services/chat/threadRunLock.js';
 import { countUserTurns } from '../../services/memory/memoryReview.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
+import { markUltraExplicit } from '../../services/ai/modelCostPolicy.js';
 import { ThreadId, UserId } from '../../utils/types/branded.js';
 
 import { extractTextContent } from './services/messageHelpers.js';
@@ -81,6 +82,13 @@ export const chatGraphContractRouter = s.router(chatGraphContract, {
     const sse = createSSEStream(args.res);
     const requestId = `req_${Date.now()}`;
     log.info('[chatGraphContract] stream handler entered, request_id=%s', requestId);
+
+    // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): nur eine
+    // AUSDRÜCKLICHE Nutzerwahl ('user') darf für DE Large 4 freigeben. Alte
+    // Clients senden `modelSelectionSource` nicht — ihr automatisch
+    // mitgesendetes Ultra (gespeicherte Voreinstellung) gilt dann nicht als
+    // ausdrückliche Wahl.
+    markUltraExplicit(args.body.modelSelectionSource === 'user');
 
     // Die einzige Frist über dem GANZEN Zug — hier und nicht im Loop, weil
     // Klassifikation und Suche davor liegen und je eigene, unabhängige
@@ -538,6 +546,10 @@ export const chatGraphContractRouter = s.router(chatGraphContract, {
 
   resume: async (args) => {
     const sse = createSSEStream(args.res);
+    // Gleiche Markierung wie im stream-Handler: die Fortsetzung eines
+    // pausierten Zuges erbt die ursprüngliche Auswahl, eine neue ausdrückliche
+    // Wahl wird über das Vertragsfeld mitgegeben.
+    markUltraExplicit(args.body.modelSelectionSource === 'user');
     return runChatGraphResume({ req: args.req, body: args.body, sse });
   },
 

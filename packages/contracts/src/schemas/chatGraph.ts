@@ -222,6 +222,13 @@ export const chatStreamBodySchema = z.object({
   threadId: z.string().nullish(),
   enabledTools: z.record(z.string(), z.boolean()).nullish(),
   modelId: z.string().nullish(),
+  // Additiv (Plan 2026-12-15-de-modellkosten.md): bestätigt, dass die
+  // Modellwahl AUSDRÜCKLICH vom Nutzer für diese Nachricht getroffen wurde.
+  // 'user' = aktiv im Wähler picked; 'auto' = automatisch aufgelöst
+  // (resolveAutoModel, gespeicherte Voreinstellung, Notebook-Tiefe). Alte
+  // Clients senden das Feld nicht — ihr automatisch mitgesendetes Ultra gilt
+  // serverseitig für DE-Konten dann nicht als ausdrückliche Wahl.
+  modelSelectionSource: z.enum(['user', 'auto']).nullish(),
   attachments: z.array(chatAttachmentSchema).nullish(),
   notebookIds: z.array(z.string()).nullish(),
   forcedTools: z.array(z.string()).nullish(),
@@ -360,6 +367,10 @@ export const chatStreamBodySchema = z.object({
 
 export const chatResumeBodySchema = z.object({
   threadId: z.string(),
+  // Gleiche additive Markierung wie im stream-Body (Plan
+  // 2026-12-15-de-modellkosten.md): 'user' = ausdrückliche Modellwahl für die
+  // Fortsetzung, sonst gilt die ursprüngliche Auswahl als nicht bestätigt.
+  modelSelectionSource: z.enum(['user', 'auto']).nullish(),
   // ask_human path (legacy, still used): the human's answer string.
   resume: z.string().optional(),
   // Generic client-tool path: the tool that was executed client-side and its

@@ -270,6 +270,7 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
       ? { ...config.enabledTools, ...safeCustomEnabledTools }
       : config.enabledTools,
     modelId: config.modelId,
+    modelSelectionSource: config.modelSelectionSource,
     attachments: extractedAttachments.length > 0 ? extractedAttachments : undefined,
     notebookIds: notebookIds.length > 0 ? notebookIds : undefined,
     forcedTools: forcedTools.length > 0 ? forcedTools : undefined,

@@ -15,6 +15,7 @@
  */
 import { type RecurringTask } from '../../database/schema/recurringTasks.js';
 import { hasAiConsent } from '../../middleware/requireAiConsent.js';
+import { runWithUserModelCostPolicy } from '../ai/modelCostPolicyResolver.js';
 import {
   createMessage,
   createThread,
@@ -65,12 +66,26 @@ export function withLastRunNote(task: RecurringTask, now: Date = new Date()): st
 /**
  * Run a single recurring task end-to-end. Owns its own failure handling (records a
  * 'failed' run + fires agent_task_failed) so the worker loop can stay a thin drain.
+ *
+ * DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): der Lauf bekommt
+ * serverseitig die Policy seines Besitzers — Instanz des Workers + Land aus den
+ * verknüpften Anmeldeanbietern des Kontos. Bei gemeinsam genutzten Workern
+ * kommt die Ursprungsinstanz aus dem Job (hier: die Instanz des API-Prozesses),
+ * nie aus einem client-gelieferten Feld.
  */
 export async function runRecurringTask(
   task: RecurringTask,
   /** Die beim Claim angelegte 'running'-Zeile, die dieser Lauf abschliesst. */
   runId: string,
   deps: RecurringRunnerDeps = defaultVerifiedTurnDeps
+): Promise<void> {
+  return runWithUserModelCostPolicy(task.user_id, () => runRecurringTaskInternal(task, runId, deps));
+}
+
+async function runRecurringTaskInternal(
+  task: RecurringTask,
+  runId: string,
+  deps: RecurringRunnerDeps
 ): Promise<void> {
   const startedAt = Date.now();
   const userLocale: UserLocale = task.locale === 'de-AT' ? 'de-AT' : 'de-DE';

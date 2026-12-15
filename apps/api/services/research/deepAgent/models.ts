@@ -21,6 +21,7 @@ import { type LanguageModel } from 'ai';
 
 import { env } from '../../../config/env.js';
 import { getCortecsProvider, getMistralChatModel } from '../../ai/providerInstances.js';
+import { currentRestrictLarge4 } from '../../ai/modelCostPolicy.js';
 
 /** A model plus the provider options its calls need. */
 export interface ResearchModel {
@@ -117,6 +118,13 @@ const PARALLEL_TOOL_CALLS = { parallelToolCalls: true } as const;
  * auf Medium 3.5 ohne Denken.
  */
 export function leadModel(): ResearchModel {
+  // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): Deep Research
+  // ist eine unabhängige Nebenaufgabe — auch in einem Ultra-Chat bekommt sie
+  // keine Large-4-Freigabe. Im beschränkten Kontext schreibt der Lead auf
+  // derselben Gemma-Lane wie der Worker.
+  if (currentRestrictLarge4()) {
+    return workerModel();
+  }
   requireMistralKey();
   return {
     model: getMistralChatModel(MISTRAL_LARGE),
