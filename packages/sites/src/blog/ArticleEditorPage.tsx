@@ -240,7 +240,8 @@ function ArticleEditor({
 
         <aside
           aria-label="Einstellungen des Artikels"
-          className="flex shrink-0 flex-col gap-md border-grey-200 bg-background-pure p-md lg:w-80 lg:overflow-y-auto lg:border-l dark:border-grey-700"
+          // pb-20: the app's floating Support button sits in the bottom corner.
+          className="flex shrink-0 flex-col gap-md border-grey-200 bg-background-pure p-md pb-20 lg:w-80 lg:overflow-y-auto lg:border-l dark:border-grey-700"
         >
           <StatusLine post={saved} locale={locale} />
           <Setting
