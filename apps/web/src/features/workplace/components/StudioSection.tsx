@@ -220,7 +220,7 @@ export function StudioSection() {
       title="Gestalte grüne Inhalte"
       action={
         <Link to="/workplace" className={SECTION_LINK}>
-          Zum Studio
+          Zum Workplace
         </Link>
       }
     >
@@ -236,11 +236,6 @@ export function StudioSection() {
           text="Dokumente, Tabellen, Präsentationen und Boards gemeinsam bearbeiten."
           picture={<OfficePicture />}
           theme="docs"
-          action={
-            <Link to="/workplace" className={SECTION_LINK}>
-              Zum Workplace
-            </Link>
-          }
         />
         <PromoCard
           title="Video-Editor"

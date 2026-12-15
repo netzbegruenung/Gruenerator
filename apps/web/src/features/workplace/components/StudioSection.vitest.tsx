@@ -87,15 +87,17 @@ describe('SharepicPhone film (WCAG 2.2.2)', () => {
 });
 
 describe('StudioSection', () => {
-  it('places one Office card between Sharepics and the video editor and links to Workplace', () => {
+  it('places one Office card between Sharepics and the video editor and links to Workplace from the section header', () => {
     renderWithProviders(<StudioSection />);
     const section = within(screen.getByRole('region', { name: 'Gestalte grüne Inhalte' }));
     expect(
       section.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
     ).toEqual(['Sharepics im Chat', 'Dein Office', expect.stringContaining('Video-Editor')]);
-    expect(section.getByRole('link', { name: 'Zum Workplace' })).toHaveAttribute(
-      'href',
-      '/workplace'
-    );
+    const workplaceLink = section.getByRole('link', { name: 'Zum Workplace' });
+    expect(workplaceLink).toHaveAttribute('href', '/workplace');
+    expect(
+      section.getByRole('heading', { level: 2 }).closest('[data-slot="section-header"]')
+    ).toContainElement(workplaceLink);
+    expect(section.queryByRole('link', { name: 'Zum Studio' })).not.toBeInTheDocument();
   });
 });
