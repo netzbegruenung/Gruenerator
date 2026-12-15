@@ -273,6 +273,12 @@ describe('customHostPath', () => {
     expect(customHostPath('/_site/fonts/a.woff2', 'anna')).toBe('/_site/fonts/a.woff2');
     expect(customHostPath('/favicon.ico', 'anna')).toBe('/favicon.ico');
     expect(customHostPath('/anna/impressum', 'anna')).toBeNull();
+    expect(customHostPath('/blog', 'anna')).toBe('/anna/blog');
+    expect(customHostPath('/blog/feed.xml', 'anna')).toBe('/anna/blog/feed.xml');
+    expect(customHostPath('/blog/kategorie/verkehr', 'anna')).toBe('/anna/blog/kategorie/verkehr');
+    expect(customHostPath('/sitemap.xml', 'anna')).toBe('/anna/sitemap.xml');
+    expect(customHostPath('/blog/kategorie/verkehr/x', 'anna')).toBeNull();
+    expect(customHostPath('/themen/x', 'anna')).toBeNull();
     expect(customHostPath('//impressum', 'anna')).toBeNull();
   });
 });
