@@ -15,6 +15,7 @@ export function visibleStudioFormats(canSeeAdminTools: boolean): StudioFormat[] 
     )
   );
   return STUDIO_FORMATS.filter((format) => {
+    if (format.id === 'vorlagen') return false;
     if (format.target.kind === 'path' && isAdminOnlyPath(format.target.path) && !canSeeAdminTools)
       return false;
     const toolId = 'toolId' in format.target ? (format.target.toolId ?? null) : null;

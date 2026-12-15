@@ -3,6 +3,12 @@ import {
   type StudioFormat,
   type StudioFormatAction,
 } from '@gruenerator/shared/studio';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@gruenerator/ui';
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { PiCaretLeft, PiCaretRight } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
@@ -24,9 +30,11 @@ const TILE = cn(
 function TileBody({
   format,
   locale,
+  title = format.title,
 }: {
   format: StudioFormat;
   locale: 'de-DE' | 'de-AT';
+  title?: string;
 }): JSX.Element {
   const [width, height] = format.ratio;
   return (
@@ -43,7 +51,7 @@ function TileBody({
           <FormatThumb format={format.id} locale={locale} />
         </span>
       </span>
-      <span className="text-sm leading-tight text-balance text-foreground">{format.title}</span>
+      <span className="text-sm leading-tight text-balance text-foreground">{title}</span>
     </>
   );
 }
@@ -111,6 +119,16 @@ export function FormatStrip({
   const locale = useAuthStore((state) => state.locale) === 'de-AT' ? 'de-AT' : 'de-DE';
   const canSeeAdminTools = useCanSeeAdminTools();
   const { ref: stripRef, edges, page } = useScrollEdges();
+  const formats = visibleStudioFormats(canSeeAdminTools);
+  const videoFormats = formats.flatMap((format) =>
+    format.target.kind === 'path' && (format.id === 'reel' || format.id === 'untertitel')
+      ? [{ format, path: format.target.path }]
+      : []
+  );
+  const videoPreview = videoFormats[0]?.format;
+  const otherFormats = formats.filter(
+    (format) => !videoFormats.some((video) => video.format.id === format.id)
+  );
 
   return (
     <nav aria-label="Neu erstellen" className="relative">
@@ -128,7 +146,25 @@ export function FormatStrip({
         ref={stripRef}
         className="mx-auto my-0 flex w-fit max-w-full list-none gap-3 overflow-x-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {visibleStudioFormats(canSeeAdminTools).map((format) => {
+        {videoPreview && (
+          <li className="flex">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" className={TILE}>
+                  <TileBody format={videoPreview} locale={locale} title="Video" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {videoFormats.map(({ format, path }) => (
+                  <DropdownMenuItem key={format.id} asChild>
+                    <Link to={path}>{format.title}</Link>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </li>
+        )}
+        {otherFormats.map((format) => {
           const href = studioFormatHref(format);
           const action = format.target.kind === 'action' ? format.target.action : null;
           return (
