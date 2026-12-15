@@ -63,6 +63,8 @@ export const notificationTypeSchema = z.enum([
   'video_ai_failed',
   'support_message',
   'support_reply',
+  // Sites: eine gekaufte Domain muss verlängert werden oder wurde gekündigt.
+  'site_domain_renewal',
 ]);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
 

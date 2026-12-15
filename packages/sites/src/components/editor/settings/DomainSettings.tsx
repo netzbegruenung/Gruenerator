@@ -8,8 +8,11 @@ import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 
 import { useSiteDomain } from '../../../hooks/useSiteDomain';
+import { useSiteDomainPurchase } from '../../../hooks/useSiteDomainPurchase';
 import { useToast } from '../../../hooks/useToast';
 import { handleApiError } from '../../../utils/errorHandler';
+
+import { DomainPurchase } from './DomainPurchase';
 
 export const DOMAIN_PROBLEM_MESSAGES = SITE_DOMAIN_PROBLEM_MESSAGES;
 
@@ -69,6 +72,7 @@ function ConnectedDomain({
   target,
   addresses,
   busy,
+  managed,
   onCheck,
   onDisconnect,
 }: {
@@ -76,6 +80,8 @@ function ConnectedDomain({
   target: string;
   addresses: string[];
   busy: boolean;
+  /** Bought through us: we set the records ourselves, so no instructions. */
+  managed: boolean;
   onCheck: () => void;
   onDisconnect: () => void;
 }) {
@@ -130,7 +136,7 @@ function ConnectedDomain({
         </p>
       )}
 
-      {domain.status !== 'active' && (
+      {domain.status !== 'active' && !managed && (
         <div>
           <p className="mb-xs text-sm text-grey-600 dark:text-grey-400">
             Trag diese Einträge bei dem Anbieter ein, bei dem deine Domain liegt. Bis sie wirken,
@@ -200,6 +206,11 @@ function ConnectedDomain({
 
 export function DomainSettings({ siteId }: { siteId: string }) {
   const { data, isLoading, connect, check, disconnect, isBusy } = useSiteDomain(siteId);
+  const purchase = useSiteDomainPurchase(siteId);
+  const bought = purchase.data?.order;
+  // We run the records of a domain we registered (or are registering), not of anything else.
+  const managedDomain =
+    bought && ['paid', 'registering', 'active'].includes(bought.status) ? bought.domain : null;
   const toast = useToast();
   const [input, setInput] = useState('');
 
@@ -225,12 +236,16 @@ export function DomainSettings({ siteId }: { siteId: string }) {
       <h4 id="settings-domain" className="mb-sm text-base font-semibold text-foreground">
         Eigene Domain
       </h4>
+      <div className="mb-sm">
+        <DomainPurchase siteId={siteId} hasDomain={data.domain !== null} />
+      </div>
       {data.domain ? (
         <ConnectedDomain
           domain={data.domain}
           target={target}
           addresses={data.target_addresses}
           busy={isBusy}
+          managed={managedDomain === data.domain.hostname}
           onCheck={() => void run(async () => announceDomain((await check()).domain))}
           onDisconnect={() => void run(disconnect, 'Domain getrennt')}
         />

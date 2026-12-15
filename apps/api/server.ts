@@ -86,6 +86,7 @@ import {
   startCustomHostRefresh,
 } from './services/sites/customDomainHosts.js';
 import { customDomainTarget, startCustomDomainCheck } from './services/sites/customDomains.js';
+import { startDomainOrderSync } from './services/sites/domainOrders.js';
 import { loadPublishedSite } from './services/sites/publishedSite.js';
 import { startCleanupScheduler as startExportCleanup } from './services/subtitler/exportCleanupService.js';
 import { tusServer, handleBinaryUpload } from './services/subtitler/tusService.js';
@@ -139,6 +140,7 @@ if (skipCluster) {
   startTrashPurge();
   startTemporaryThreadSweeper();
   startCustomDomainCheck();
+  startDomainOrderSync();
   startNotificationCleanup();
   startDeepResearchCleanup();
   startModelLatencyCleanup();
@@ -225,6 +227,7 @@ if (skipCluster) {
   startTrashPurge();
   startTemporaryThreadSweeper();
   startCustomDomainCheck();
+  startDomainOrderSync();
   startNotificationCleanup();
   startDeepResearchCleanup();
   startModelLatencyCleanup();

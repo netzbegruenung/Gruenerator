@@ -13,6 +13,15 @@
 import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
 
+import {
+  orderSiteDomainBodySchema,
+  orderSiteDomainResponseSchema,
+  searchSiteDomainOffersBodySchema,
+  siteDomainAuthCodeResponseSchema,
+  siteDomainCheckoutResponseSchema,
+  siteDomainOffersResponseSchema,
+  siteDomainPurchaseResponseSchema,
+} from '../schemas/siteDomainOrders.js';
 import { setSiteDomainBodySchema, siteDomainResponseSchema } from '../schemas/siteDomains.js';
 import { siteGenerateBodySchema } from '../schemas/siteGeneration.js';
 import { siteUndoBodySchema } from '../schemas/siteOps.js';
@@ -396,6 +405,109 @@ export const sitesContract = c.router({
       500: sitesErrorSchema,
     },
     summary: 'Disconnect the own domain of a site',
+  },
+
+  /**
+   * GET /api/sites/:id/domain/purchase — whether this site may buy a domain, and its latest order
+   * (admin of the site).
+   */
+  getSiteDomainPurchase: {
+    method: 'GET',
+    path: '/api/sites/:id/domain/purchase',
+    pathParams: z.object({ id: z.string().guid() }),
+    responses: {
+      200: siteDomainPurchaseResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Get the domain purchase state of a site',
+  },
+
+  /**
+   * POST /api/sites/:id/domain/offers — free names and prices for a label (`anna-mueller`).
+   * 400 invalid label, 503 purchase off or registrar unreachable.
+   */
+  searchSiteDomainOffers: {
+    method: 'POST',
+    path: '/api/sites/:id/domain/offers',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: searchSiteDomainOffersBodySchema,
+    responses: {
+      200: siteDomainOffersResponseSchema,
+      400: sitesErrorSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      503: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Search domains to buy for a site',
+  },
+
+  /**
+   * POST /api/sites/:id/domain/order — order a domain; answers the Mollie checkout to send the
+   * person to. 400 invalid, 409 taken / open order / site has a domain, 503 off or unreachable.
+   */
+  orderSiteDomain: {
+    method: 'POST',
+    path: '/api/sites/:id/domain/order',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: orderSiteDomainBodySchema,
+    responses: {
+      200: orderSiteDomainResponseSchema,
+      400: sitesErrorSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      409: sitesErrorSchema,
+      503: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Order a domain for a site',
+  },
+
+  /**
+   * POST /api/sites/:id/domain/renew — pay the due renewal of the bought domain; answers the
+   * Mollie checkout. 409 nothing due (or too late), 503 off or unreachable.
+   */
+  renewSiteDomain: {
+    method: 'POST',
+    path: '/api/sites/:id/domain/renew',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: z.object({}),
+    responses: {
+      200: siteDomainCheckoutResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      409: sitesErrorSchema,
+      503: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Pay the renewal of a bought site domain',
+  },
+
+  /**
+   * POST /api/sites/:id/domain/auth-code — the code to move the bought domain to another
+   * provider (AuthInfo). Billing goes on until the move is done. 409 no bought domain.
+   */
+  getSiteDomainAuthCode: {
+    method: 'POST',
+    path: '/api/sites/:id/domain/auth-code',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: z.object({}),
+    responses: {
+      200: siteDomainAuthCodeResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      409: sitesErrorSchema,
+      503: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Get the transfer code of a bought site domain',
   },
 
   /**

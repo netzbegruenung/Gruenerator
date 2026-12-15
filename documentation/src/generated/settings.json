@@ -572,6 +572,12 @@
         "group": "system"
       },
       {
+        "key": "site_domain_renewal",
+        "label": "Domain verlängern",
+        "description": "Wenn eine gekaufte Domain deiner Website verlängert werden muss",
+        "group": "attention"
+      },
+      {
         "key": "new_avatars",
         "label": "Neue Avatare",
         "description": "Wenn neue Profil-Avatare verfügbar sind",

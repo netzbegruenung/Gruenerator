@@ -241,6 +241,21 @@ const envSchema = z.object({
       message: 'SITES_CUSTOM_DOMAIN_TARGET must be a bare hostname',
     })
     .optional(),
+  /**
+   * Domain kaufen für Websites (`services/sites/domainOrders.ts`): InterNetX AutoDNS registriert,
+   * Mollie kassiert. Fehlt einer der Werte, ist der Kauf aus.
+   * AUTODNS_URL: Live `https://api.autodns.com/v1`, Demo `https://api.demo.autodns.com/v1`;
+   * AUTODNS_CONTEXT: Live 4, Demo 1. AUTODNS_NAMESERVERS: die AutoDNS-Nameserver des Kontos,
+   * kommagetrennt. AUTODNS_TECH_CONTACT_ID: Handle des Betreibers für tech-c und zone-c.
+   */
+  AUTODNS_URL: z.string().optional(),
+  AUTODNS_USER: z.string().optional(),
+  AUTODNS_PASSWORD: z.string().optional(),
+  AUTODNS_CONTEXT: z.string().optional(),
+  AUTODNS_NAMESERVERS: z.string().optional(),
+  AUTODNS_TECH_CONTACT_ID: z.string().optional(),
+  /** Mollie-API-Schlüssel (`test_…` für Testzahlungen, `live_…`). */
+  MOLLIE_API_KEY: z.string().optional(),
   PRIMARY_DOMAIN: z.string().default('gruenerator.eu'),
   /**
    * Which instance this deployment serves — see `@gruenerator/shared/instances`.
