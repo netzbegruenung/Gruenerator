@@ -95,7 +95,7 @@ test.describe('Sites: Zugang und Anlegen', () => {
     // Create as a conversation: about oneself, then address, top of the page, blog. The site is
     // created after the last answer, and the editor opens from there.
     await page.getByLabel('Über dich').fill(DESCRIPTION);
-    await page.getByRole('button', { name: 'Senden' }).click();
+    await page.getByRole('button', { name: 'Absenden' }).click();
     await page.getByRole('button', { name: 'Andere Adresse' }).click();
     await page.getByLabel('Nachricht').fill(HANDLE);
     await page.getByLabel('Nachricht').press('Enter');
