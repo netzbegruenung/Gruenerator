@@ -1321,6 +1321,10 @@ async function* parseStream(
               args?: Record<string, unknown>;
               threadId?: string;
               approvalTurnId?: string;
+              // Additiv (12/2026), nur Computer-Use-Interrupts.
+              runId?: string;
+              clientToolTurnId?: string;
+              toolCallId?: string;
               calls?: Array<{
                 toolCallId: string;
                 toolName: string;
@@ -1335,6 +1339,11 @@ async function* parseStream(
                 toolName: payload.toolName,
                 args: payload.args ?? {},
                 ...(payload.threadId != null && { threadId: payload.threadId }),
+                ...(payload.runId != null && { runId: payload.runId }),
+                ...(payload.clientToolTurnId != null && {
+                  clientToolTurnId: payload.clientToolTurnId,
+                }),
+                ...(payload.toolCallId != null && { toolCallId: payload.toolCallId }),
               };
             } else if (payload.interruptType === 'tool_approval' && payload.calls?.length) {
               // Jeder zurückgehaltene Aufruf wird eine Karte mit Freigabe-Gate.

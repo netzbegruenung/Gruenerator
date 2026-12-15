@@ -81,3 +81,20 @@ export function isLoopRerankEnabled(): boolean {
 export function isToolScopeEnforced(): boolean {
   return process.env.LOOP_TOOL_SCOPE_ENFORCE !== 'false';
 }
+
+/**
+ * Computer-Use (Pilot, Plan desktop-chat-browser-and-app-control.md):
+ * Chrome-Adapter (`browser_action`) und nativer Adapter (`desktop_action`)
+ * sind GETRENNT freischaltbar, damit bei Problemen nur der betroffene
+ * Adapter gesperrt werden kann (Kill-Switch ohne Deploy).
+ *
+ * Default AUS (Pilot): erst nach erfolgreichem macOS-Direktdownload-Rollout
+ * auf true drehen. COMPUTER_USE_BROWSER=true / COMPUTER_USE_DESKTOP=true.
+ */
+export function isComputerUseBrowserEnabled(): boolean {
+  return process.env.COMPUTER_USE_BROWSER === 'true';
+}
+
+export function isComputerUseDesktopEnabled(): boolean {
+  return process.env.COMPUTER_USE_DESKTOP === 'true';
+}

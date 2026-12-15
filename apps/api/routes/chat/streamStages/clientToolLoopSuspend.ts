@@ -12,11 +12,11 @@ import {
   touchThread,
 } from '../services/threadPersistenceService.js';
 
-import type { StreamHandlerResult } from './types.js';
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { PendingClientToolRequest, PersistedStep } from '../services/agenticLoop/types.js';
 import type { StoredRequestContext } from '../services/pipelineStateStore.js';
 import type { SSEWriter } from '../services/sseHelpers.js';
+import type { StreamHandlerResult } from './types.js';
 
 const log = createLogger('ClientToolLoopSuspend');
 
@@ -117,6 +117,16 @@ export async function suspendForLoopClientTool({
     toolName: pendingClientTool.clientToolName,
     args: pendingClientTool.clientArgs,
     threadId,
+    // Additiv (12/2026), nur bei Computer-Use gesetzt: `runId` bindet den Schritt
+    // an die lokale Freigabe, `clientToolTurnId` an diese wartende Pause,
+    // `toolCallId` an den zurückgehaltenen Loop-Aufruf (Idempotenz lokal).
+    ...(pendingClientTool.runId
+      ? {
+          runId: pendingClientTool.runId,
+          clientToolTurnId: payload.clientToolTurnId,
+          toolCallId: pendingClientTool.toolCallId,
+        }
+      : {}),
   });
 
   sse.send('done', {

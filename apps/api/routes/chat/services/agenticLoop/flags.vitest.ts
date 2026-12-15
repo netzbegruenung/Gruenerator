@@ -7,7 +7,13 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { isAgenticLoopEnabled, isLoopRerankEnabled, isToolScopeEnforced } from './flags.js';
+import {
+  isAgenticLoopEnabled,
+  isLoopRerankEnabled,
+  isToolScopeEnforced,
+  isComputerUseBrowserEnabled,
+  isComputerUseDesktopEnabled,
+} from './flags.js';
 
 const originalRerank = process.env.LOOP_RERANK_ENABLED;
 const originalLoop = process.env.CHAT_AGENT_LOOP;
@@ -61,5 +67,23 @@ describe('isToolScopeEnforced', () => {
   it('falls back to shadow mode with LOOP_TOOL_SCOPE_ENFORCE=false', () => {
     process.env.LOOP_TOOL_SCOPE_ENFORCE = 'false';
     expect(isToolScopeEnforced()).toBe(false);
+  });
+});
+
+describe('Computer-Use-Adapter-Flags (Kill-Switch, Pilot default AUS)', () => {
+  it('beide Adapter sind default aus', () => {
+    delete process.env.COMPUTER_USE_BROWSER;
+    delete process.env.COMPUTER_USE_DESKTOP;
+    expect(isComputerUseBrowserEnabled()).toBe(false);
+    expect(isComputerUseDesktopEnabled()).toBe(false);
+  });
+
+  it('jeder Adapter schaltet getrennt', () => {
+    process.env.COMPUTER_USE_BROWSER = 'true';
+    process.env.COMPUTER_USE_DESKTOP = 'false';
+    expect(isComputerUseBrowserEnabled()).toBe(true);
+    expect(isComputerUseDesktopEnabled()).toBe(false);
+    delete process.env.COMPUTER_USE_BROWSER;
+    delete process.env.COMPUTER_USE_DESKTOP;
   });
 });
