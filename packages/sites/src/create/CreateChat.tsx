@@ -17,8 +17,8 @@ import { HERO_LAYOUT_LABELS } from '../editor/hero/HeroLayoutPicker';
 import { useHandleCheck } from '../hooks/useHandleCheck';
 import { formatAddress } from '../utils/siteAddress';
 
+import { DEVICE_LABELS, DeviceFrame, type PreviewDevice } from './DeviceFrame';
 import { DraftPage, HeroSketch, type DraftFacts } from './DraftPage';
-import { PhoneFrame } from './PhoneFrame';
 import { type BlogDesign, type SiteDesign } from './siteDesign';
 
 /** What the conversation hands over once the last question is answered. */
@@ -115,8 +115,6 @@ interface CreateChatProps {
   onCancel: () => void;
   onRetry: () => void;
   onOpenEditor: () => void;
-  /** A change asked for after the site is done; the editor's chat takes it over. */
-  onChangeRequest: (text: string) => void;
   onBack?: () => void;
 }
 
@@ -137,7 +135,6 @@ export function CreateChat({
   onCancel,
   onRetry,
   onOpenEditor,
-  onChangeRequest,
   onBack,
 }: CreateChatProps) {
   const [stage, setStage] = useState<Stage>('start');
@@ -147,6 +144,7 @@ export function CreateChat({
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [photo, setPhoto] = useState('');
+  const [device, setDevice] = useState<PreviewDevice>('phone');
   const [facts, setFacts] = useState<Omit<DraftFacts, 'photo'>>({
     handle: null,
     about: null,
@@ -329,10 +327,6 @@ export function CreateChat({
     const typed = input.trim();
     if (busy || (!typed && !(stage === 'start' && file))) return;
     setInput('');
-    if (done) {
-      onChangeRequest(typed);
-      return;
-    }
     switch (stage) {
       case 'start':
         start(typed);
@@ -436,14 +430,13 @@ export function CreateChat({
     </p>
   );
 
-  const hint = done
-    ? 'Was soll ich ändern?'
-    : stage === 'start'
+  const hint =
+    stage === 'start'
       ? 'Wer bist du, wofür kandidierst du und was ist dir wichtig? Stichpunkte reichen.'
       : stage === 'address-custom'
         ? 'Deine Wunschadresse'
         : 'Antworten';
-  const canType = done || (stage !== 'run' && stage !== 'paused');
+  const canType = !done && stage !== 'run' && stage !== 'paused';
 
   const conversation = (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-6">
@@ -586,9 +579,7 @@ export function CreateChat({
             </div>
           )}
 
-          {done && (
-            <p className={KI}>Deine Seite ist fertig. Schreib mir einfach, was ich ändern soll.</p>
-          )}
+          {done && <p className={KI}>Deine Seite ist fertig.</p>}
         </div>
       </div>
       <div ref={composer} className="flex-shrink-0">
@@ -616,26 +607,54 @@ export function CreateChat({
   return (
     <div className="site-create h-full">
       {head}
-      {/* Wide: chat beside the phone. Narrow: the phone on top (it shrinks to fit), chat below. */}
-      <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:gap-8">
-        <div className="order-2 flex min-h-0 min-w-0 flex-1 lg:order-1 lg:max-w-xl">
+      {/* Wide: chat beside the phone. Narrow: the phone on top (it shrinks to fit), chat below.
+          Once the page is done the chat steps aside and the page gets the whole room. */}
+      <div className={`flex min-h-0 flex-1 flex-col lg:flex-row ${done ? '' : 'gap-4 lg:gap-8'}`}>
+        <div
+          className={`site-create__chat order-2 flex min-h-0 min-w-0 flex-1 lg:order-1 lg:max-w-xl ${done ? 'site-create__chat--gone' : ''}`}
+          inert={done}
+        >
           {conversation}
         </div>
-        <div className="order-1 flex h-[44dvh] min-w-0 flex-shrink-0 flex-col items-center gap-4 rounded-3xl bg-surface p-4 lg:order-2 lg:h-auto lg:flex-1 lg:p-8">
-          <PhoneFrame>
+        <div
+          className={`order-1 flex min-w-0 flex-col items-center gap-4 rounded-3xl bg-surface p-4 lg:order-2 lg:h-auto lg:flex-1 lg:p-8 ${done ? 'flex-1' : 'h-[44dvh] flex-shrink-0'}`}
+        >
+          <DeviceFrame device={done ? device : 'phone'}>
             {preview ?? <DraftPage facts={{ ...facts, photo }} publicOrigin={publicOrigin} />}
-          </PhoneFrame>
-          <div className="grid min-h-[44px] place-items-center empty:hidden">
-            {done && (
+          </DeviceFrame>
+          {done && (
+            <div className="site-create__in flex flex-wrap items-center justify-center gap-3">
+              <div
+                role="radiogroup"
+                aria-label="Vorschau auf"
+                className="flex rounded-full bg-background p-1"
+              >
+                {(Object.keys(DEVICE_LABELS) as PreviewDevice[]).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    role="radio"
+                    aria-checked={device === option}
+                    className={`cursor-pointer rounded-full border-0 px-4 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                      device === option
+                        ? 'bg-foreground text-background'
+                        : 'bg-transparent text-foreground hover:bg-primary/5'
+                    }`}
+                    onClick={() => setDevice(option)}
+                  >
+                    {DEVICE_LABELS[option]}
+                  </button>
+                ))}
+              </div>
               <button
                 type="button"
-                className="site-create__in cursor-pointer rounded-full border-0 bg-primary-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary-600/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                className="cursor-pointer rounded-full border-0 bg-primary-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary-600/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                 onClick={onOpenEditor}
               >
                 Im Editor öffnen
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
