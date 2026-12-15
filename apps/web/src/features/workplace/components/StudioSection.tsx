@@ -1,14 +1,12 @@
-import { sharepicVorlageThumbPath } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/ui';
 import { useEffect, useRef, useState } from 'react';
 import { HiPause, HiPlay } from 'react-icons/hi2';
 import { PiFilmSlate, PiMusicNotes, PiTextT } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
-import { usePopularVorlagen } from '../../vorlagen/hooks/usePopularVorlagen';
-
 import { SECTION_LINK } from './arbeitenGrid';
 import { ArbeitenSection } from './ArbeitenSections';
+import { OfficeSection } from './OfficeSection';
 import { PromoCard } from './PromoCard';
 
 import { useAuthStore } from '@/stores/authStore';
@@ -189,60 +187,6 @@ function EditorMock() {
   );
 }
 
-const SHEET =
-  'absolute bottom-0 aspect-[4/5] w-[116px] overflow-hidden rounded-lg shadow-[0_14px_28px_-12px_rgba(0,0,0,0.35)] transition-transform duration-300 ease-out motion-reduce:transition-none';
-
-// Left, right, front: the front sheet sits on top and lifts on hover, the others spread.
-const FAN = [
-  {
-    place: 'left-0 -rotate-12 group-hover/fan:-translate-x-2 group-hover/fan:-rotate-[16deg]',
-    fallback: 'bg-primary-600',
-  },
-  {
-    place: 'right-0 rotate-12 group-hover/fan:translate-x-2 group-hover/fan:rotate-[16deg]',
-    fallback: 'bg-secondary-400',
-  },
-  {
-    place: 'left-1/2 z-10 -translate-x-1/2 group-hover/fan:-translate-y-2',
-    fallback: 'bg-primary-200 dark:bg-primary-800',
-  },
-] as const;
-
-/**
- * The three most popular Grünerator-Vorlagen fanned out, as in „Beliebte
- * Sharepic-Vorlagen" in the Studio. Plain coloured sheets until they have loaded,
- * or if there are none.
- */
-function VorlagenFan() {
-  const { data } = usePopularVorlagen(FAN.length);
-  const thumbs = (data ?? []).map(({ vorlage }) =>
-    sharepicVorlageThumbPath(vorlage.id, 1, vorlage.thumbVersion)
-  );
-  return (
-    <div aria-hidden className="group/fan relative h-[150px] w-[220px]">
-      {FAN.map((sheet, i) => (
-        <span key={sheet.place} className={cn(SHEET, sheet.place, sheet.fallback)}>
-          {thumbs[i] && (
-            // Eager, not lazy: the list arrives with the page, so the pictures are
-            // loaded before anyone scrolls down to them.
-            <img
-              src={thumbs[i]}
-              alt=""
-              loading="eager"
-              decoding="async"
-              className="size-full object-cover"
-            />
-          )}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/**
- * „Gestalte grüne Inhalte" on the Arbeiten tab: three cards of equal weight, Sharepics
- * from the chat, the Vorlagen and the Video-Editor. One way in: „Zum Studio".
- */
 export function StudioSection() {
   return (
     <ArbeitenSection
@@ -253,26 +197,23 @@ export function StudioSection() {
         </Link>
       }
     >
-      <div className="dashboard-surface dashboard-neutral grid grid-cols-1 gap-4 md:grid-cols-3">
-        <PromoCard
-          title="Sharepics im Chat"
-          text="Thema nennen, Entwürfe bekommen und im Editor anpassen."
-          picture={<SharepicPhone />}
-          theme="canvas-ki"
-        />
-        <PromoCard
-          title="Vorlagen"
-          text="Fertige Designs für Sharepics und Drucksachen: aussuchen und anpassen."
-          picture={<VorlagenFan />}
-          theme="docs"
-        />
-        <PromoCard
-          title="Video-Editor"
-          badge="Neu"
-          text="Reels schneiden, mit Text und Musik. Direkt im Browser."
-          picture={<EditorMock />}
-          theme="studio-videoeditor"
-        />
+      <div className="flex flex-col gap-8">
+        <div className="dashboard-surface dashboard-neutral grid grid-cols-1 gap-4 md:grid-cols-2">
+          <PromoCard
+            title="Sharepics im Chat"
+            text="Thema nennen, Entwürfe bekommen und im Editor anpassen."
+            picture={<SharepicPhone />}
+            theme="canvas-ki"
+          />
+          <PromoCard
+            title="Video-Editor"
+            badge="Neu"
+            text="Reels schneiden, mit Text und Musik. Direkt im Browser."
+            picture={<EditorMock />}
+            theme="studio-videoeditor"
+          />
+        </div>
+        <OfficeSection />
       </div>
     </ArbeitenSection>
   );
