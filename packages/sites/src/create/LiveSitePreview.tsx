@@ -13,6 +13,8 @@ import { liveSiteDraft } from '../generation/liveDraft';
 import { SITE_GENERATION_STEP_LABELS } from '../generation/stepLabels';
 import { SitePreviewFrame } from '../preview/SitePreviewFrame';
 
+import { type SiteDesign, withSiteDesign } from './siteDesign';
+
 /** Draft keys in page order, with the block type each one fills. */
 const SECTIONS = [
   ['hero', 'hero'],
@@ -60,6 +62,9 @@ function useFollowWriting(doc: Document | null, block: string | null) {
 
 interface LiveSitePreviewProps {
   draft: SiteContentDraft;
+  /** Chosen in the wizard before the text was written: the page already shows its top. */
+  design: SiteDesign;
+  photo: string;
   contactEmail: string;
   handle: string;
   locale: SupportedLocale;
@@ -77,6 +82,8 @@ interface LiveSitePreviewProps {
  */
 export function LiveSitePreview({
   draft,
+  design,
+  photo,
   contactEmail,
   handle,
   locale,
@@ -85,14 +92,16 @@ export function LiveSitePreview({
   creating,
   onCancel,
 }: LiveSitePreviewProps) {
-  const snapshot = useMemo(
-    () =>
-      buildSitePreviewSnapshot(
-        siteDraftToSnapshotSource(liveSiteDraft(draft, contactEmail), null),
-        locale
-      ),
-    [draft, contactEmail, locale]
-  );
+  const snapshot = useMemo(() => {
+    const live = liveSiteDraft(draft, contactEmail);
+    const site = {
+      ...live,
+      profile_image: photo,
+      // As visitors will see it: without articles yet, the blog's block stays out of the page.
+      pages: withSiteDesign(live.pages, { ...design, blog: 'none' }, () => 'live-design'),
+    };
+    return buildSitePreviewSnapshot(siteDraftToSnapshotSource(site, null), locale);
+  }, [draft, design, photo, contactEmail, locale]);
   const [frameDoc, setFrameDoc] = useState<Document | null>(null);
   useFollowWriting(frameDoc, writingBlock(draft));
 

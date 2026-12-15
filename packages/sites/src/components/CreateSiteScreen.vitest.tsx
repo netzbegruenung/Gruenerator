@@ -32,6 +32,7 @@ function ContentStep({
       onFlyerUpload={onFlyerUpload}
       isProcessing={false}
       isGenerating={false}
+      design={<p>Auswahl</p>}
     />
   );
 }
@@ -39,6 +40,10 @@ function ContentStep({
 async function openContentStep(user: ReturnType<typeof userEvent.setup>) {
   check.mockResolvedValue({ status: 200, body: { available: true } });
   await waitFor(() => expect(screen.getByRole('button', { name: /Weiter/ })).toBeEnabled());
+  await user.click(screen.getByRole('button', { name: /Weiter/ }));
+  // The design step lies between address and text.
+  expect(screen.getByRole('heading', { name: 'Wie soll deine Seite aussehen?' })).toBeVisible();
+  expect(screen.getByText('Auswahl')).toBeVisible();
   await user.click(screen.getByRole('button', { name: /Weiter/ }));
 }
 
@@ -54,6 +59,7 @@ function Screen() {
       onGenerate={() => {}}
       isProcessing={false}
       isGenerating={false}
+      design={<p>Auswahl</p>}
     />
   );
 }

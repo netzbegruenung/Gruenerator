@@ -33,7 +33,6 @@ import { InsertHandle } from './canvas/InsertHandle';
 import { useAnchorRect } from './canvas/useAnchorRect';
 import { CANVAS_DEVICE_WIDTH, EditorHeader, type CanvasDevice } from './EditorHeader';
 import { EditorSkeleton } from './EditorSkeleton';
-import { HeroChooser } from './hero/HeroChooser';
 import { PreviewDialog } from './PreviewDialog';
 import { usePublishControls } from './publish/usePublishControls';
 import { SiteShareDialog } from './share/SiteShareDialog';
@@ -257,16 +256,11 @@ export function SiteEditor({
   role,
   group,
   onBack,
-  chooseHero = false,
-  onHeroChosen,
 }: {
   site: SiteData;
   role: SiteRole;
   group: { id: string; name: string } | null;
   onBack?: () => void;
-  /** Just created: ask how the top of the page should look. */
-  chooseHero?: boolean;
-  onHeroChosen?: () => void;
 }) {
   const session = useSiteDraftSession(site.id);
   const navigate = useNavigate();
@@ -444,9 +438,6 @@ export function SiteEditor({
               >
                 <DraftPreview site={site} editable={false} />
               </PreviewDialog>
-              {chooseHero && role !== 'viewer' && (
-                <HeroChooser open onClose={() => onHeroChosen?.()} />
-              )}
             </div>
           </SiteAssistantProvider>
         </SiteDraftProvider>
