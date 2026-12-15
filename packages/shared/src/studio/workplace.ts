@@ -6,7 +6,7 @@ import {
 
 import { isToolOfferedIn, type InstanceId } from '../instances/index.js';
 
-import { STUDIO_FORMATS, studioFormatHref, type StudioFormat } from './formats';
+import { STUDIO_FORMATS, studioFormatHref, type StudioFormat } from './formats.js';
 
 /**
  * The Workplace a person sees, the same on web and in the app. The API answers
