@@ -301,7 +301,8 @@ router.post(
       // Diese Route hat zwingend ein Referenzbild (req.file, siehe 400 oben):
       // die zentrale referenzabhängige Wahl routet Melious damit auf BFL Flux
       // Klein — Melious lehnt Referenzbilder ab.
-      const userModel = IMAGE_MODEL_BY_ID[resolveImageEditModel(await getImageModelForUser(userId), 1)];
+      const userModel =
+        IMAGE_MODEL_BY_ID[resolveImageEditModel(await getImageModelForUser(userId), 1)];
       const cost = treeCostForImage(userModel.costMultiplier);
       const budget = getTreeBudget();
       const reservation = await budget.reserve(userId, cost);
@@ -473,9 +474,10 @@ router.post(
       // req.file ist hier optional: nur MIT Referenzbild wird die zentrale
       // referenzabhängige Wahl aktiv (Melious → BFL Flux Klein); ohne Bild
       // bleibt das Text-zu-Bild-Default (im DE-Kontext Melious) stehen.
-      const userModel = IMAGE_MODEL_BY_ID[
-        resolveImageEditModel(await getImageModelForUser(userId), req.file ? 1 : 0)
-      ];
+      const userModel =
+        IMAGE_MODEL_BY_ID[
+          resolveImageEditModel(await getImageModelForUser(userId), req.file ? 1 : 0)
+        ];
       const cost = treeCostForImage(userModel.costMultiplier);
       const budget = getTreeBudget();
       const reservation = await budget.reserve(userId, cost);

@@ -110,9 +110,8 @@ describe('getUserDefaults — modelCostRestricted (DE-Modellkosten-Regel an den 
   }>;
 
   it('liefert modelCostRestricted=true im beschränkten DE-Kontext, sonst false', async () => {
-    const { modelCostPolicyFor, runWithModelCostPolicy } = await import(
-      '../../services/ai/modelCostPolicy.js'
-    );
+    const { modelCostPolicyFor, runWithModelCostPolicy } =
+      await import('../../services/ai/modelCostPolicy.js');
     const handler = userProfileContractRouter.getUserDefaults as unknown as GetUserDefaults;
     const args = { req: { user: { id: 'user-1' }, headers: {}, query: {} }, body: {} };
 
