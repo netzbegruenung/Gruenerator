@@ -229,7 +229,6 @@ export const INSTANCES = [
     hosts: ['bgst.gruenerator.eu'],
     channels: ['stable'],
     hide: {
-      toolIds: ['canvas-vorlagen', 'reels-untertitel', 'vorlagen', 'tool-vorlagen', 'tool-reel'],
       // The Bundesgeschäftsstelle works on the federal level: the twelve
       // Landesverband notebooks and the Austrian ones are noise here. By
       // category, not by id, so a new Landesverband inherits the rule — and the
@@ -239,9 +238,6 @@ export const INSTANCES = [
       // collections, so these notebooks showed "0 Dokumente". Drop it once bgst
       // reads content from the shared Qdrant (#4875 plus the Salt rollout).
       notebookCategories: ['landesebene', 'oesterreich', 'parlamente'],
-      // The Reel tools are hidden above; leaving the recipe would offer a text
-      // form for a tool this instance does not have.
-      skillMentions: ['reel'],
     },
     defaultRole: { ebeneId: 'bund', rolle: 'Mitarbeiter*in Bundesgeschäftsstelle' },
     offeredRoles: {

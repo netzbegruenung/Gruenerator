@@ -1,4 +1,6 @@
+import { type WorkplaceTile } from '@gruenerator/contracts';
 import {
+  knownStudioFormat,
   studioFormatHref,
   type StudioFormat,
   type StudioFormatAction,
@@ -7,9 +9,7 @@ import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { PiCaretLeft, PiCaretRight } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
-import { useCanSeeAdminTools } from '../../../config/adminToolsGate';
 import { useAuthStore } from '../../../stores/authStore';
-import { visibleStudioFormats } from '../studioFormats';
 
 import { FormatThumb } from './formatThumbs';
 
@@ -20,17 +20,22 @@ const TILE = cn(
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600'
 );
 
-/** The example design in the format's real proportions, its name underneath. */
+/**
+ * The example design in the format's real proportions, its name underneath. A
+ * tile this build does not know yet (the server sent it) gets a blank sheet.
+ */
 function TileBody({
+  tile,
   format,
   locale,
-  title = format.title,
+  title = tile.title,
 }: {
-  format: StudioFormat;
+  tile: Pick<WorkplaceTile, 'title' | 'ratio'>;
+  format: StudioFormat | null;
   locale: 'de-DE' | 'de-AT';
   title?: string;
 }): JSX.Element {
-  const [width, height] = format.ratio;
+  const [width, height] = tile.ratio;
   return (
     <>
       <span aria-hidden className="flex size-24 items-center justify-center">
@@ -42,7 +47,11 @@ function TileBody({
             width > height ? 'w-full' : 'h-full'
           )}
         >
-          <FormatThumb format={format.id} locale={locale} />
+          {format ? (
+            <FormatThumb format={format.id} locale={locale} />
+          ) : (
+            <span className="block size-full bg-grey-100 dark:bg-grey-800" />
+          )}
         </span>
       </span>
       <span className="text-sm leading-tight text-balance text-foreground">{title}</span>
@@ -98,26 +107,28 @@ function useScrollEdges() {
   return { ref, edges, page };
 }
 
-const isVideoFormat = (format: StudioFormat) => format.id === 'reel' || format.id === 'untertitel';
+const isVideoTile = (tile: WorkplaceTile) => tile.id === 'reel' || tile.id === 'untertitel';
 
 /**
  * „Neu erstellen": every format the Workplace starts something in, one tile
- * each. Tiles with a page link there; the others hand their action to the page.
+ * each, as `GET /api/workplace` lists them. Tiles with a page link there; the
+ * others hand their action to the page. A tile this build does not know links
+ * to the page the server names.
  */
 export function FormatStrip({
+  tiles,
   onAction,
   busy = null,
 }: {
+  tiles: WorkplaceTile[];
   onAction: (action: StudioFormatAction) => void;
   /** The action still running (a PDF on its way up); its tile waits. */
   busy?: StudioFormatAction | null;
 }): JSX.Element {
   const locale = useAuthStore((state) => state.locale) === 'de-AT' ? 'de-AT' : 'de-DE';
-  const canSeeAdminTools = useCanSeeAdminTools();
   const { ref: stripRef, edges, page } = useScrollEdges();
-  const formats = visibleStudioFormats(canSeeAdminTools);
-  const videoPreview = formats.find(isVideoFormat);
-  const otherFormats = formats.filter((format) => !isVideoFormat(format));
+  const videoPreview = tiles.find(isVideoTile);
+  const otherTiles = tiles.filter((tile) => !isVideoTile(tile));
 
   return (
     <nav aria-label="Neu erstellen" className="relative">
@@ -138,19 +149,25 @@ export function FormatStrip({
         {videoPreview && (
           <li className="flex">
             <Link to="/video" className={TILE}>
-              <TileBody format={videoPreview} locale={locale} title="Video" />
+              <TileBody
+                tile={videoPreview}
+                format={knownStudioFormat(videoPreview.id)}
+                locale={locale}
+                title="Video"
+              />
             </Link>
           </li>
         )}
-        {otherFormats.map((format) => {
-          const href = studioFormatHref(format);
-          const action = format.target.kind === 'action' ? format.target.action : null;
+        {otherTiles.map((tile) => {
+          const format = knownStudioFormat(tile.id);
+          const action = format?.target.kind === 'action' ? format.target.action : null;
+          const href = format ? studioFormatHref(format) : tile.href;
+          if (action === null && href === null) return null;
           return (
-            <li key={format.id} className="flex">
+            <li key={tile.id} className="flex">
               {action === null ? (
-                // Every tile without an action has a page (studioFormatHref).
                 <Link to={href ?? ''} className={TILE}>
-                  <TileBody format={format} locale={locale} />
+                  <TileBody tile={tile} format={format} locale={locale} />
                 </Link>
               ) : (
                 <button
@@ -160,7 +177,7 @@ export function FormatStrip({
                   disabled={busy === action}
                   aria-busy={busy === action || undefined}
                 >
-                  <TileBody format={format} locale={locale} />
+                  <TileBody tile={tile} format={format} locale={locale} />
                 </button>
               )}
             </li>

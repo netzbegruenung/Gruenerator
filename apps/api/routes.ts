@@ -194,6 +194,7 @@ import voiceRouter from './routes/voice/voiceController.js';
 import { mountSharedTemplateContractRouter } from './routes/vorlagen/sharedTemplateContractRouter.js';
 import { mountRecentActivityContractRouter } from './routes/workplace/recentActivityContractRouter.js';
 import recentActivityRouter from './routes/workplace/recentActivityController.js';
+import { mountWorkplaceContractRouter } from './routes/workplace/workplaceContractRouter.js';
 import { mountWrappedContractRouter } from './routes/wrapped/wrappedContractRouter.js';
 import { runWithLazyModelCostPolicy } from './services/ai/modelCostPolicy.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
@@ -1041,6 +1042,11 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/recent-activity', requireAuth);
   mountRecentActivityContractRouter(app);
   app.use('/api/recent-activity', publicReadLimiter, recentActivityRouter);
+
+  // The Workplace's sections and format tiles (web and app read the same answer).
+  app.use('/api/workplace', requireAuth, publicReadLimiter);
+  mountWorkplaceContractRouter(app);
+
   // ts-rest contract router for /api/content — the typed read surface over the
   // user's own content, filterable by kind before the limit and paginated by
   // cursor. Additive: /api/recent-activity, /api/share/* and /api/media/* stay.

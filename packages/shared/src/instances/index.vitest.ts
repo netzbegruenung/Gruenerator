@@ -170,18 +170,8 @@ describe('current instances', () => {
     }
   });
 
-  it('bgst hides the Reels and Vorlagen tools everywhere their id appears', () => {
-    expect(getInstance('bgst').hide?.toolIds).toEqual([
-      'canvas-vorlagen',
-      'reels-untertitel',
-      'vorlagen',
-      'tool-vorlagen',
-      'tool-reel',
-    ]);
-  });
-
-  it('production, beta and local carry no tool hide policy', () => {
-    for (const id of ['production', 'beta', 'local'] as const) {
+  it('no instance carries a tool hide policy', () => {
+    for (const id of ['production', 'beta', 'local', 'bgst'] as const) {
       expect(getInstance(id).hide?.toolIds).toBeUndefined();
     }
   });
@@ -210,9 +200,8 @@ describe('current instances', () => {
     }
   });
 
-  it('bgst drops the Reel recipe, matching its hidden Reel tools', () => {
-    expect(getInstance('bgst').hide?.skillMentions).toEqual(['reel']);
-    for (const id of ['production', 'beta', 'local'] as const) {
+  it('no instance hides a recipe', () => {
+    for (const id of ['production', 'beta', 'local', 'bgst'] as const) {
       expect(getInstance(id).hide?.skillMentions).toBeUndefined();
       expect(getInstance(id).hide?.skillCategories).toBeUndefined();
     }
@@ -316,10 +305,9 @@ describe('isToolOfferedIn', () => {
   });
 
   it('drops a tool the instance hides', () => {
-    // bgst lists the Vorlagen tool under all three ids it goes by.
-    expect(isToolOfferedIn('vorlagen', 'bgst')).toBe(false);
-    expect(isToolOfferedIn('canvas-vorlagen', 'bgst')).toBe(false);
-    expect(isToolOfferedIn('tool-vorlagen', 'bgst')).toBe(false);
+    const view = { channels: ['stable'], hide: { toolIds: ['versteckt'] } } as const;
+    expect(isToolOfferedUnder('versteckt', view)).toBe(false);
+    expect(isToolOfferedUnder('erlaubt', view)).toBe(true);
   });
 
   // The three call sites that used to unpack `hide` by hand each forgot this
