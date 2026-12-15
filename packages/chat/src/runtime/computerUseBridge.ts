@@ -14,11 +14,15 @@ export interface ComputerUseBridge {
   startRun: (targets: ComputerUseTarget[]) => Promise<string>;
   /** Führt einen Schritt aus; Ergebnis als computerUseResult. */
   execute: (runId: string, toolCallId: string, action: unknown) => Promise<ComputerUseResult>;
+  /** Bestätigt oder lehnt einen wartenden fill-Aufruf ab (Phase 3). */
+  confirm?: (runId: string, toolCallId: string, approved: boolean) => Promise<unknown>;
   /** Stoppt den Lauf lokal (sperrt, verwirft Referenzen). */
   stop: (runId: string) => Promise<void>;
 }
 
-/** Default-Ziele Phase 2: ein Chrome-Ziel im aktuellen Profil (eigener Tab). */
+/** Default-Ziele Phase 2/3: Chrome-Ziel im aktuellen Profil (eigener Tab).
+ *  Das Desktop-Ziel wird mit konkreter window_id erst nach Fensterauswahl
+ *  ergänzt — Phase 3 UI. */
 export const COMPUTER_USE_DEFAULT_TARGETS: ComputerUseTarget[] = [
   {
     id: 'chrome',

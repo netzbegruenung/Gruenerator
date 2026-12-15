@@ -236,16 +236,32 @@ async function* runClientToolResumes(params: {
     }
 
     let result: unknown;
+    // Additiv (12/2026): Computer-Use-Interrupts tragen die toolCallId als
+    // eigenes Event-Feld — der lokale Executor (Idempotenz) bekommt sie mit.
+    const execArgs =
+      current.clientToolInterrupt.toolCallId != null
+        ? { ...args, toolCallId: current.clientToolInterrupt.toolCallId }
+        : args;
     try {
-      // Additiv (12/2026): Computer-Use-Interrupts tragen die toolCallId als
-      // eigenes Event-Feld — der lokale Executor (Idempotenz) bekommt sie mit.
-      const execArgs =
-        current.clientToolInterrupt.toolCallId != null
-          ? { ...args, toolCallId: current.clientToolInterrupt.toolCallId }
-          : args;
       result = await execute(execArgs, { threadId });
     } catch (err) {
       result = { error: err instanceof Error ? err.message : String(err) };
+    }
+
+    // Phase 3: `needs_user` (Schreibzugriff/fill) — die Host-App bestätigt den
+    // konkreten Aufruf, danach wird derselbe Schritt erneut ausgeführt.
+    if (
+      result != null &&
+      typeof result === 'object' &&
+      (result as { status?: string }).status === 'needs_user'
+    ) {
+      const { runId, toolCallId } = current.clientToolInterrupt;
+      const { computerUse, confirmComputerUse } = useChatConfigStore.getState();
+      if (computerUse?.confirm && confirmComputerUse && runId != null && toolCallId != null) {
+        const approved = await confirmComputerUse(runId, toolCallId, args);
+        const confirmed = await computerUse.confirm(runId, toolCallId, approved);
+        result = approved ? await execute(execArgs, { threadId }) : confirmed;
+      }
     }
 
     // Carry the turn's tool-call parts into the resumed stream (so the

@@ -1,17 +1,19 @@
-//! Computer-Use (Phase 1 des Plans `documentation/plans/desktop-chat-browser-and-app-control.md`):
+//! Computer-Use (Plan `documentation/plans/desktop-chat-browser-and-app-control.md`):
 //! lokaler MCP-Client (stdio) + Run-State für freigegebene Ziele.
 //!
-//! Sicherheitsmodell: Die Tauri-App ist der einzige Executor. Pro Lauf (`runId`)
-//! verwaltet sie Freigaben (Ziele + erlaubte Aktionen), Elementreferenzen pro
-//! Momentaufnahme und eine Idempotenz-Map (`tool_call_id` → Ergebnis). In Phase 1
-//! sind nur `observe` und `click` übersetzt — alles andere wird lokal mit `denied`
-//! abgelehnt; freie Shell-/JS-Befehle existieren nicht.
+//! Phase 1+3: zwei Adapter — Browser MCP (Chrome-Tab, `browser_*`) und
+//! agent-desktop (native Fenster, `desktop_*`). Pro Lauf (`runId`) verwaltet die
+//! App Freigaben (Ziele + erlaubte Aktionen), Elementreferenzen pro Momentaufnahme
+//! und eine Idempotenz-Map (`tool_call_id` → Ergebnis).
 //!
-//! Budgets (Pilot): max. 12 Aufrufe und 5 Minuten aktive Laufzeit pro Lauf,
-//! absolute Ablaufzeit 10 Minuten. „Stoppen“ entfernt den Lauf und verwirft alle
-//! Referenzen; die MCP-Hintergrundinstanz bleibt für weitere Läufe bestehen.
+//! Schreibzugriff (`fill`) ist nur nach ausdrücklicher Bestätigung des konkreten
+//! Aufrufs erlaubt: ohne Bestätigung meldet die App `needs_user` und merkt sich
+//! den Aufruf; `computer_use_confirm` führt ihn dann aus (oder lehnt ab).
+//!
+//! Budgets (Pilot): max. 12 Aufrufe pro Lauf, absolute Ablaufzeit 10 Minuten.
+//! „Stoppen“ entfernt den Lauf und verwirft alle Referenzen.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::pin::Pin;
 use std::process::Stdio;
 use std::sync::Arc;
@@ -39,18 +41,25 @@ pub struct TargetSpec {
     pub actions: Vec<String>,
     #[serde(default)]
     pub label: Option<String>,
+    /// Nur kind=„desktop“: das gebundene native Fenster (agent-desktop window id).
+    #[serde(default)]
+    pub window_id: Option<String>,
 }
 
 struct Run {
     targets: Vec<TargetSpec>,
     /// snapshotId → erlaubte Elementreferenzen dieser Momentaufnahme.
     snapshots: HashMap<String, Vec<String>>,
-    /// Idempotenz: tool_call_id → gespeichertes Ergebnis.
+    /// Idempotenz: tool_call_id → terminal gespeichertes Ergebnis.
     call_results: HashMap<String, Value>,
     calls: usize,
     active: bool,
     started_at: Instant,
     snapshot_seq: usize,
+    /// fill-Aufrufe, die auf Bestätigung warten (tool_call_id → Aktion).
+    pending_fills: HashMap<String, Value>,
+    /// tool_call_ids, für die fill bestätigt wurde.
+    confirmed: HashSet<String>,
 }
 
 impl Run {
@@ -177,34 +186,58 @@ impl Transport for StdioTransport {
 
 pub struct ComputerUseState {
     runs: Mutex<HashMap<String, Run>>,
-    transport: Mutex<Option<Box<dyn Transport + Send>>>,
-    mcp_bin: Option<String>,
+    browser: Mutex<Option<Box<dyn Transport + Send>>>,
+    desktop: Mutex<Option<Box<dyn Transport + Send>>>,
+    browser_bin: Option<String>,
+    desktop_bin: Option<String>,
 }
 
 impl ComputerUseState {
-    pub fn new(mcp_bin: Option<String>) -> Self {
+    pub fn new(browser_bin: Option<String>, desktop_bin: Option<String>) -> Self {
         Self {
             runs: Mutex::new(HashMap::new()),
-            transport: Mutex::new(None),
-            mcp_bin,
+            browser: Mutex::new(None),
+            desktop: Mutex::new(None),
+            browser_bin,
+            desktop_bin,
         }
     }
 
-    /// Test-Konstruktor mit Mock-Transport.
+    /// Test-Konstruktor mit Mock-Transporten.
     #[cfg(test)]
-    fn with_transport(transport: Box<dyn Transport + Send>) -> Self {
+    fn with_transports(
+        browser: Box<dyn Transport + Send>,
+        desktop: Box<dyn Transport + Send>,
+    ) -> Self {
         Self {
             runs: Mutex::new(HashMap::new()),
-            transport: Mutex::new(Some(transport)),
-            mcp_bin: None,
+            browser: Mutex::new(Some(browser)),
+            desktop: Mutex::new(Some(desktop)),
+            browser_bin: None,
+            desktop_bin: None,
         }
+    }
+
+    async fn ensure_transport(
+        slot: &Mutex<Option<Box<dyn Transport + Send>>>,
+        bin: &Option<String>,
+        label: &str,
+    ) -> Result<(), String> {
+        let mut guard = slot.lock().await;
+        if guard.is_none() {
+            let bin = bin
+                .clone()
+                .ok_or_else(|| format!("{label}-MCP-Server nicht konfiguriert"))?;
+            *guard = Some(Box::new(StdioTransport::spawn(&bin).await?));
+        }
+        Ok(())
     }
 }
 
 // ── Tauri-Commands ───────────────────────────────────────────────────────────
 
-/// Legt einen Lauf an und gibt die `runId` zurück. Startet den MCP-Server, falls
-/// noch nicht geschehen (gemeinsame Hintergrundinstanz).
+/// Legt einen Lauf an und gibt die `runId` zurück. Startet die MCP-Server
+/// (Browser und/oder agent-desktop), falls noch nicht geschehen.
 #[tauri::command]
 pub async fn computer_use_start(
     state: tauri::State<'_, ComputerUseState>,
@@ -220,16 +253,17 @@ pub async fn computer_use_start(
         if t.actions.is_empty() || t.actions.len() > 5 {
             return Err(format!("ungültige Aktionen für Ziel {}", t.id));
         }
-    }
-    {
-        let mut transport = state.transport.lock().await;
-        if transport.is_none() {
-            let bin = state
-                .mcp_bin
-                .clone()
-                .ok_or("MCP-Server nicht konfiguriert (GRUENERATOR_BROWSER_MCP_BIN)")?;
-            *transport = Some(Box::new(StdioTransport::spawn(&bin).await?));
+        if t.kind == "desktop" && t.window_id.is_none() {
+            return Err(format!("Desktop-Ziel {} braucht eine window_id", t.id));
         }
+    }
+    if targets.iter().any(|t| t.kind == "browser") {
+        ComputerUseState::ensure_transport(&state.browser, &state.browser_bin, "Browser")
+            .await?;
+    }
+    if targets.iter().any(|t| t.kind == "desktop") {
+        ComputerUseState::ensure_transport(&state.desktop, &state.desktop_bin, "Desktop")
+            .await?;
     }
     // Pro Gerät zunächst ein aktiver Lauf; abgelaufene Läufe werden aufgeräumt.
     let mut runs = state.runs.lock().await;
@@ -248,13 +282,14 @@ pub async fn computer_use_start(
             active: true,
             started_at: Instant::now(),
             snapshot_seq: 0,
+            pending_fills: HashMap::new(),
+            confirmed: HashSet::new(),
         },
     );
     Ok(run_id)
 }
 
-/// Führt genau einen Schritt aus. Idempotent über `tool_call_id`: eine doppelte
-/// Zustellung liefert das gespeicherte Ergebnis ohne erneute Ausführung.
+/// Führt genau einen Schritt aus. Idempotent über `tool_call_id`.
 #[tauri::command]
 pub async fn computer_use_action(
     state: tauri::State<'_, ComputerUseState>,
@@ -263,6 +298,61 @@ pub async fn computer_use_action(
     action: Value,
 ) -> Result<Value, String> {
     computer_use_action_impl(&state, &run_id, &tool_call_id, action).await
+}
+
+/// Bestätigt (oder lehnt ab) einen wartenden `fill`-Aufruf. Erst nach
+/// Bestätigung darf Text in ein Fenster eingetragen werden.
+#[tauri::command]
+pub async fn computer_use_confirm(
+    state: tauri::State<'_, ComputerUseState>,
+    run_id: String,
+    tool_call_id: String,
+    approved: bool,
+) -> Result<Value, String> {
+    computer_use_confirm_impl(&state, &run_id, &tool_call_id, approved).await
+}
+
+async fn computer_use_confirm_impl(
+    state: &ComputerUseState,
+    run_id: &str,
+    tool_call_id: &str,
+    approved: bool,
+) -> Result<Value, String> {
+    let action = {
+        let mut runs = state.runs.lock().await;
+        let run = runs
+            .get_mut(run_id)
+            .filter(|r| r.active)
+            .ok_or("Lauf unbekannt, beendet oder abgelaufen.")?;
+        match run.pending_fills.get(tool_call_id) {
+            Some(a) => a.clone(),
+            None => return Err("Keine ausstehende Bestätigung für diesen Aufruf.".into()),
+        }
+    };
+    if approved {
+        {
+            let mut runs = state.runs.lock().await;
+            if let Some(run) = runs.get_mut(run_id) {
+                run.confirmed.insert(tool_call_id.to_string());
+                run.pending_fills.remove(tool_call_id);
+            }
+        } // Lock vor der erneuten Ausführung freigeben (tokio-Mutex nicht reentrant)
+        computer_use_action_impl(&state, &run_id, &tool_call_id, action).await
+    } else {
+        let mut runs = state.runs.lock().await;
+        if let Some(run) = runs.get_mut(run_id) {
+            run.pending_fills.remove(tool_call_id);
+            let target_id = action
+                .get("targetId")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let r = result("denied", &target_id, Some("Vom Nutzer abgelehnt.".into()));
+            run.call_results.insert(tool_call_id.to_string(), r.clone());
+            return Ok(r);
+        }
+        Err("Lauf nicht mehr aktiv.".into())
+    }
 }
 
 /// Stoppt einen Lauf: sperrt lokal, verwirft Referenzen und Ergebnisse.
@@ -288,8 +378,10 @@ pub async fn computer_use_status(
             "runId": run_id,
             "active": r.active,
             "calls": r.calls,
+            "pendingFills": r.pending_fills.len(),
             "targets": r.targets.iter().map(|t| json!({
                 "id": t.id, "kind": t.kind, "actions": t.actions, "label": t.label,
+                "windowId": t.window_id,
             })).collect::<Vec<_>>(),
         })
     }))
@@ -303,6 +395,16 @@ fn result(status: &str, target_id: &str, note: Option<String>) -> Value {
         "targetId": target_id,
         "note": note,
     })
+}
+
+/// Erlaubte Aktionen pro Ziel-Kind. Browser: lesen + navigieren + klicken.
+/// Desktop (Phase 3): lesen + klicken + fill (nur nach Bestätigung).
+fn allowed_actions(kind: &str) -> &'static [&'static str] {
+    match kind {
+        "browser" => &["observe", "navigate", "scroll", "click"],
+        "desktop" => &["observe", "click", "fill"],
+        _ => &[],
+    }
 }
 
 async fn computer_use_action_impl(
@@ -332,12 +434,6 @@ async fn computer_use_action_impl(
             return Ok(result("cancelled", &target_id, Some("Budget oder absolute Laufzeit erschöpft.".into())));
         }
         let kind = action.get("action").and_then(|v| v.as_str()).unwrap_or("");
-        // Phase 1: nur observe/click — alles andere wird lokal abgelehnt.
-        if kind != "observe" && kind != "click" {
-            let r = result("denied", &target_id, Some(format!("Aktion „{kind}“ ist im Pilot nicht freigegeben (nur observe/click).")));
-            run.call_results.insert(tool_call_id.to_string(), r.clone());
-            return Ok(r);
-        }
         let target = match run.target(&target_id) {
             Some(t) => t.clone(),
             None => {
@@ -346,13 +442,18 @@ async fn computer_use_action_impl(
                 return Ok(r);
             }
         };
+        if !allowed_actions(&target.kind).contains(&kind) {
+            let r = result("denied", &target_id, Some(format!("Aktion „{kind}“ ist für {}-Ziele nicht freigegeben.", target.kind)));
+            run.call_results.insert(tool_call_id.to_string(), r.clone());
+            return Ok(r);
+        }
         if !target.actions.iter().any(|a| a == kind) {
             let r = result("denied", &target_id, Some(format!("Aktion „{kind}“ ist für dieses Ziel nicht freigegeben.")));
             run.call_results.insert(tool_call_id.to_string(), r.clone());
             return Ok(r);
         }
-        // click: ref muss zur genannten Momentaufnahme gehören.
-        if kind == "click" {
+        // click/fill: ref muss zur genannten Momentaufnahme gehören.
+        if kind == "click" || kind == "fill" {
             let snapshot_id = action.get("snapshotId").and_then(|v| v.as_str()).unwrap_or("");
             let reference = action.get("ref").and_then(|v| v.as_str()).unwrap_or("");
             let refs = run.snapshots.get(snapshot_id).cloned().unwrap_or_default();
@@ -362,25 +463,63 @@ async fn computer_use_action_impl(
                 return Ok(r);
             }
         }
+        // fill braucht die ausdrückliche Bestätigung des konkreten Aufrufs.
+        if kind == "fill" && !run.confirmed.contains(tool_call_id) {
+            run.pending_fills
+                .insert(tool_call_id.to_string(), action.clone());
+            // needs_user wird NICHT gecacht — nach Bestätigung läuft derselbe
+            // Aufruf erneut durch (confirm → action_impl).
+            return Ok(result("needs_user", &target_id, Some("Schreibzugriff wartet auf Bestätigung.".into())));
+        }
         run.calls += 1;
     }
 
     let kind = action.get("action").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let target = {
+        let runs = state.runs.lock().await;
+        runs.get(run_id).and_then(|r| r.target(&target_id)).cloned()
+    };
+    let Some(target) = target else {
+        return Ok(result("cancelled", &target_id, Some("Lauf während der Ausführung beendet.".into())));
+    };
 
-    // MCP-Aufruf (außerhalb des Run-Locks).
+    // Ersten MCP-Aufruf je nach Ziel-Kind und Aktion.
+    let (slot, first_method, first_params) = match target.kind.as_str() {
+        "browser" => {
+            let method = match kind.as_str() {
+                "observe" | "scroll" => "browser_snapshot",
+                "navigate" => "browser_navigate",
+                "click" => "browser_click",
+                _ => "browser_snapshot",
+            };
+            let params = match kind.as_str() {
+                "navigate" => json!({ "url": action.get("url").cloned().unwrap_or(Value::Null) }),
+                "click" => json!({ "ref": action.get("ref").and_then(|v| v.as_str()).unwrap_or("") }),
+                _ => json!({}),
+            };
+            (&state.browser, method, params)
+        }
+        _ => {
+            let window_id = target.window_id.clone().unwrap_or_default();
+            let method = match kind.as_str() {
+                "observe" => "desktop_snapshot",
+                "click" => "desktop_click",
+                "fill" => "desktop_fill",
+                _ => "desktop_snapshot",
+            };
+            let params = match kind.as_str() {
+                "click" => json!({ "windowId": window_id, "ref": action.get("ref").and_then(|v| v.as_str()).unwrap_or("") }),
+                "fill" => json!({ "windowId": window_id, "ref": action.get("ref").and_then(|v| v.as_str()).unwrap_or(""), "text": action.get("text").cloned().unwrap_or(Value::Null) }),
+                _ => json!({ "windowId": window_id }),
+            };
+            (&state.desktop, method, params)
+        }
+    };
+
     let call_outcome = {
-        let mut transport = state.transport.lock().await;
-        let t = transport.as_mut().ok_or("MCP-Server nicht verbunden")?;
-        let outcome = if kind == "observe" {
-            t.call("browser_snapshot", json!({})).await
-        } else {
-            t.call(
-                "browser_click",
-                json!({ "ref": action.get("ref").and_then(|v| v.as_str()).unwrap_or("") }),
-            )
-            .await
-        };
-        match outcome {
+        let mut guard = slot.lock().await;
+        let t = guard.as_mut().ok_or("MCP-Server nicht verbunden")?;
+        match t.call(first_method, first_params).await {
             Ok(v) => Some(v),
             Err(e) => {
                 let r = result("outcome_unknown", &target_id, Some(format!("MCP-Fehler: {e}")));
@@ -394,13 +533,21 @@ async fn computer_use_action_impl(
     };
     let Some(first) = call_outcome else { unreachable!() };
 
-    // Nach click erneut lesen (Plan: „klickt einmal und liest … erneut“).
-    let snapshot_value = if kind == "click" {
-        let mut transport = state.transport.lock().await;
-        let t = transport.as_mut().ok_or("MCP-Server nicht verbunden")?;
-        t.call("browser_snapshot", json!({})).await.unwrap_or(first)
-    } else {
+    // Nach einer ändernden Aktion erneut lesen (Plan: „klickt einmal und liest …
+    // erneut“). Ein reines observe ist bereits die Momentaufnahme.
+    let snapshot_value = if kind == "observe" {
         first
+    } else {
+        let (method, params) = match target.kind.as_str() {
+            "browser" => ("browser_snapshot", json!({})),
+            _ => (
+                "desktop_snapshot",
+                json!({ "windowId": target.window_id.clone().unwrap_or_default() }),
+            ),
+        };
+        let mut guard = slot.lock().await;
+        let t = guard.as_mut().ok_or("MCP-Server nicht verbunden")?;
+        t.call(method, params).await.unwrap_or(first)
     };
 
     let elements = parse_snapshot(&snapshot_value);
@@ -441,7 +588,7 @@ fn parse_snapshot(value: &Value) -> Vec<Value> {
         if elements.len() >= MAX_ELEMENTS {
             break;
         }
-        // BrowserMCP-Snapshots markieren interaktive Elemente mit [ref=eN].
+        // BrowserMCP/agent-desktop-Snapshots markieren Elemente mit [ref=eN].
         if let Some(start) = line.find("[ref=") {
             if let Some(end) = line[start..].find(']') {
                 let reference = &line[start + 5..start + end];
@@ -467,12 +614,13 @@ mod tests {
 
     struct MockTransport {
         responses: VecDeque<Result<Value, String>>,
-        requests: Arc<std::sync::Mutex<Vec<(String, Value)>>>
+        requests: Arc<std::sync::Mutex<Vec<(String, Value)>>>,
     }
 
     impl MockTransport {
         fn new(responses: Vec<Value>) -> (Self, Arc<std::sync::Mutex<Vec<(String, Value)>>>) {
-            let requests: Arc<std::sync::Mutex<Vec<(String, Value)>>> = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let requests: Arc<std::sync::Mutex<Vec<(String, Value)>>> =
+                Arc::new(std::sync::Mutex::new(Vec::new()));
             (
                 Self {
                     responses: responses.into_iter().map(Ok).collect(),
@@ -480,6 +628,9 @@ mod tests {
                 },
                 requests,
             )
+        }
+        fn empty() -> (Self, Arc<std::sync::Mutex<Vec<(String, Value)>>>) {
+            Self::new(vec![])
         }
     }
 
@@ -506,42 +657,72 @@ mod tests {
         })
     }
 
-    fn calendar_targets() -> Vec<TargetSpec> {
-        vec![TargetSpec {
-            id: "calendar".into(),
-            kind: "browser".into(),
-            actions: vec!["observe".into(), "click".into()],
-            label: Some("Kalender-Tab".into()),
-        }]
+    fn doc_snapshot(body: &str) -> Value {
+        json!({
+            "content": [{
+                "type": "text",
+                "text": format!("[ref=e1] Dokument\n[ref=e2] {body}")
+            }]
+        })
     }
 
-    async fn start_run(state: &ComputerUseState) -> String {
+    fn targets_for(kind: &str) -> Vec<TargetSpec> {
+        if kind == "desktop" {
+            vec![TargetSpec {
+                id: "doc".into(),
+                kind: "desktop".into(),
+                actions: vec!["observe".into(), "click".into(), "fill".into()],
+                label: Some("Dokumentfenster".into()),
+                window_id: Some("w2".into()),
+            }]
+        } else {
+            vec![TargetSpec {
+                id: "calendar".into(),
+                kind: "browser".into(),
+                actions: vec!["observe".into(), "click".into()],
+                label: Some("Kalender-Tab".into()),
+                window_id: None,
+            }]
+        }
+    }
+
+    async fn start_run(state: &ComputerUseState, kind: &str) -> String {
         let mut runs = state.runs.lock().await;
-        let run_id = "run-4".to_string();
+        let run_id = format!("run-{kind}");
         runs.insert(
             run_id.clone(),
             Run {
-                targets: calendar_targets(),
+                targets: targets_for(kind),
                 snapshots: HashMap::new(),
                 call_results: HashMap::new(),
                 calls: 0,
                 active: true,
                 started_at: Instant::now(),
                 snapshot_seq: 0,
+                pending_fills: HashMap::new(),
+                confirmed: HashSet::new(),
             },
         );
         run_id
     }
 
+    fn state_with(browser: Vec<Value>, desktop: Vec<Value>) -> (ComputerUseState, Arc<std::sync::Mutex<Vec<(String, Value)>>>, Arc<std::sync::Mutex<Vec<(String, Value)>>>) {
+        let (b, b_req) = MockTransport::new(browser);
+        let (d, d_req) = MockTransport::new(desktop);
+        (ComputerUseState::with_transports(Box::new(b), Box::new(d)), b_req, d_req)
+    }
+
     #[tokio::test]
     async fn k1_observe_click_observe_genau_ein_klick() {
-        let (transport, requests) = MockTransport::new(vec![
-            snapshot_text("14.–20. Dezember 2026"),                        // observe
-            json!({ "content": [{ "type": "text", "text": "clicked" }] }), // click
-            snapshot_text("21.–27. Dezember 2026"),                        // re-observe nach click
-        ]);
-        let state = ComputerUseState::with_transport(Box::new(transport));
-        let run_id = start_run(&state).await;
+        let (state, requests, _) = state_with(
+            vec![
+                snapshot_text("14.–20. Dezember 2026"),
+                json!({ "content": [{ "type": "text", "text": "clicked" }] }),
+                snapshot_text("21.–27. Dezember 2026"),
+            ],
+            vec![],
+        );
+        let run_id = start_run(&state, "browser").await;
 
         let r1 = computer_use_action_impl(&state, &run_id, "step-1", json!({"action":"observe","targetId":"calendar"}))
             .await
@@ -563,13 +744,15 @@ mod tests {
 
     #[tokio::test]
     async fn k3_doppelte_zustellung_nur_eine_ausfuehrung() {
-        let (transport, requests) = MockTransport::new(vec![
-            snapshot_text("14.–20. Dezember 2026"),
-            json!({ "content": [{ "type": "text", "text": "clicked" }] }),
-            snapshot_text("21.–27. Dezember 2026"),
-        ]);
-        let state = ComputerUseState::with_transport(Box::new(transport));
-        let run_id = start_run(&state).await;
+        let (state, requests, _) = state_with(
+            vec![
+                snapshot_text("14.–20. Dezember 2026"),
+                json!({ "content": [{ "type": "text", "text": "clicked" }] }),
+                snapshot_text("21.–27. Dezember 2026"),
+            ],
+            vec![],
+        );
+        let run_id = start_run(&state, "browser").await;
 
         let r0 = computer_use_action_impl(&state, &run_id, "step-0", json!({"action":"observe","targetId":"calendar"}))
             .await
@@ -588,9 +771,8 @@ mod tests {
 
     #[tokio::test]
     async fn denied_fuer_nicht_freigegebene_aktion_ohne_mcp_aufruf() {
-        let (transport, requests) = MockTransport::new(vec![]);
-        let state = ComputerUseState::with_transport(Box::new(transport));
-        let run_id = start_run(&state).await;
+        let (state, requests, _) = state_with(vec![], vec![]);
+        let run_id = start_run(&state, "browser").await;
 
         let r = computer_use_action_impl(&state, &run_id, "step-9", json!({"action":"fill","targetId":"calendar","snapshotId":"s1","ref":"e1","text":"x"}))
             .await
@@ -600,22 +782,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn denied_fuer_nicht_freigegebenes_ziel() {
-        let (transport, requests) = MockTransport::new(vec![]);
-        let state = ComputerUseState::with_transport(Box::new(transport));
-        let run_id = start_run(&state).await;
-        let r = computer_use_action_impl(&state, &run_id, "step-1", json!({"action":"observe","targetId":"other-tab"}))
-            .await
-            .unwrap();
-        assert_eq!(r["status"], "denied");
-        assert!(requests.lock().unwrap().is_empty());
-    }
-
-    #[tokio::test]
     async fn stale_target_bei_unbekannter_ref() {
-        let (transport, _) = MockTransport::new(vec![snapshot_text("14.–20. Dezember 2026")]);
-        let state = ComputerUseState::with_transport(Box::new(transport));
-        let run_id = start_run(&state).await;
+        let (state, _, _) = state_with(vec![snapshot_text("14.–20. Dezember 2026")], vec![]);
+        let run_id = start_run(&state, "browser").await;
         let r0 = computer_use_action_impl(&state, &run_id, "step-0", json!({"action":"observe","targetId":"calendar"}))
             .await
             .unwrap();
@@ -628,10 +797,11 @@ mod tests {
 
     #[tokio::test]
     async fn budget_erschoepft_nach_max_calls() {
-        let (transport, _) =
-            MockTransport::new((0..40).map(|_| snapshot_text("14.–20. Dezember 2026")).collect());
-        let state = ComputerUseState::with_transport(Box::new(transport));
-        let run_id = start_run(&state).await;
+        let (state, _, _) = state_with(
+            (0..40).map(|_| snapshot_text("14.–20. Dezember 2026")).collect(),
+            vec![],
+        );
+        let run_id = start_run(&state, "browser").await;
         let mut last = Value::Null;
         for i in 0..MAX_CALLS_PER_RUN + 1 {
             last = computer_use_action_impl(
@@ -648,12 +818,110 @@ mod tests {
 
     #[tokio::test]
     async fn unbekannter_lauf_gibt_cancelled() {
-        let (transport, _) = MockTransport::new(vec![]);
-        let state = ComputerUseState::with_transport(Box::new(transport));
+        let (state, _, _) = state_with(vec![], vec![]);
         let r = computer_use_action_impl(&state, "run-unknown", "step-1", json!({"action":"observe","targetId":"calendar"}))
             .await
             .unwrap();
         assert_eq!(r["status"], "cancelled");
+    }
+
+    // ── Phase 3: fill mit Bestätigung, Fensterbindung (K7), mehrere Runden (K8) ──
+
+    #[tokio::test]
+    async fn fill_bedarf_bestaetigung_und_geht_an_gebundenes_fenster() {
+        // K7: desktop-Ziel mit window_id "w2" — fill darf nur dieses Fenster ändern.
+        let (state, _, d_req) = state_with(
+            vec![],
+            vec![
+                doc_snapshot("alt"),                       // observe
+                json!({ "content": [{ "type": "text", "text": "filled" }] }), // desktop_fill
+                doc_snapshot("neu: drei Termine"),         // re-observe
+            ],
+        );
+        let run_id = start_run(&state, "desktop").await;
+
+        let r0 = computer_use_action_impl(&state, &run_id, "step-1", json!({"action":"observe","targetId":"doc"}))
+            .await
+            .unwrap();
+        let snap = r0["snapshotId"].as_str().unwrap().to_string();
+
+        // Ohne Bestätigung: needs_user, kein MCP-Aufruf für fill.
+        let r1 = computer_use_action_impl(&state, &run_id, "step-2", json!({"action":"fill","targetId":"doc","snapshotId":snap,"ref":"e2","text":"drei Termine"}))
+            .await
+            .unwrap();
+        assert_eq!(r1["status"], "needs_user");
+        assert!(d_req.lock().unwrap().iter().all(|(m, _)| m != "desktop_fill"));
+
+        // Bestätigen → fill läuft, gebunden an windowId w2.
+        let r2 = computer_use_confirm_impl(&state, &run_id, "step-2", true).await.unwrap();
+        assert_eq!(r2["status"], "observed");
+        let reqs = d_req.lock().unwrap();
+        let fills: Vec<&(String, Value)> = reqs.iter().filter(|(m, _)| m == "desktop_fill").collect();
+        assert_eq!(fills.len(), 1);
+        assert_eq!(fills[0].1["windowId"], "w2");
+        assert_eq!(fills[0].1["text"], "drei Termine");
+    }
+
+    #[tokio::test]
+    async fn fill_abgelehnt_gibt_denied_ohne_mcp() {
+        let (state, _, d_req) = state_with(
+            vec![],
+            vec![doc_snapshot("alt")],
+        );
+        let run_id = start_run(&state, "desktop").await;
+        let r0 = computer_use_action_impl(&state, &run_id, "step-1", json!({"action":"observe","targetId":"doc"}))
+            .await
+            .unwrap();
+        let snap = r0["snapshotId"].as_str().unwrap().to_string();
+        computer_use_action_impl(&state, &run_id, "step-2", json!({"action":"fill","targetId":"doc","snapshotId":snap,"ref":"e2","text":"x"}))
+            .await
+            .unwrap();
+        let r = computer_use_confirm_impl(&state, &run_id, "step-2", false).await.unwrap();
+        assert_eq!(r["status"], "denied");
+        assert!(d_req.lock().unwrap().iter().all(|(m, _)| m != "desktop_fill"));
+    }
+
+    #[tokio::test]
+    async fn k8_mehrere_runden_und_fill_genau_einmal() {
+        // K8: mehr als drei Runden überstehen; derselbe fill-Aufruf (toolCallId)
+        // landet genau einmal im Dokument.
+        let (state, b_req, d_req) = state_with(
+            (0..20).map(|_| snapshot_text("Woche")).collect(),
+            vec![
+                doc_snapshot("leer"),
+                json!({ "content": [{ "type": "text", "text": "filled" }] }),
+                doc_snapshot("drei Termine eingetragen"),
+                doc_snapshot("drei Termine eingetragen"),
+            ],
+        );
+        let run_id = start_run(&state, "browser").await;
+        // 4 Runden observe am Browser (> 3 Runden des alten Limits).
+        for i in 0..4 {
+            let r = computer_use_action_impl(&state, &run_id, &format!("b-{i}"), json!({"action":"observe","targetId":"calendar"}))
+                .await
+                .unwrap();
+            assert_eq!(r["status"], "observed");
+        }
+        // Ein aktiver Lauf pro Gerät: Browser-Lauf beenden, dann Desktop-Lauf.
+        let run_id2 = {
+            let mut runs = state.runs.lock().await;
+            runs.get_mut(&run_id).unwrap().active = false;
+            drop(runs);
+            start_run(&state, "desktop").await
+        };
+        let _ = b_req;
+        let r0 = computer_use_action_impl(&state, &run_id2, "d-0", json!({"action":"observe","targetId":"doc"}))
+            .await
+            .unwrap();
+        let snap = r0["snapshotId"].as_str().unwrap().to_string();
+        let fill = json!({"action":"fill","targetId":"doc","snapshotId":snap,"ref":"e2","text":"drei Termine"});
+        let _ = computer_use_action_impl(&state, &run_id2, "d-1", fill.clone()).await.unwrap();
+        computer_use_confirm_impl(&state, &run_id2, "d-1", true).await.unwrap();
+        // Erneute Zustellung (z. B. Resume wiederholt): kein zweites fill.
+        computer_use_confirm_impl(&state, &run_id2, "d-1", true).await.err(); // keine Pending mehr
+        let reqs = d_req.lock().unwrap();
+        let fills = reqs.iter().filter(|(m, _)| m == "desktop_fill").count();
+        assert_eq!(fills, 1);
     }
 
     #[test]

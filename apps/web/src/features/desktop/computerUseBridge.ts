@@ -28,6 +28,8 @@ export function createComputerUseBridge(): ComputerUseBridge {
         toolCallId,
         action,
       }),
+    confirm: (runId: string, toolCallId: string, approved: boolean) =>
+      invokeComputerUse<unknown>('computer_use_confirm', { runId, toolCallId, approved }),
     stop: (runId: string) => invokeComputerUse<void>('computer_use_stop', { runId }),
   };
 }

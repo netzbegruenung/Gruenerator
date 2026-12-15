@@ -345,9 +345,25 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
       reviewSharepic: async (input: Parameters<NonNullable<ChatConfig['reviewSharepic']>>[0]) =>
         (await import('../features/image-studio/freitext/creatorRender')).reviewChatSharepic(input),
       runPython,
-      // Computer-Use (Phase 2): nur in der Desktop-App — die Tauri-Bridge führt
-      // browser_action/desktop_action lokal aus (computer_use.rs).
-      ...(computerUseBridgeOrNull() ? { computerUse: computerUseBridgeOrNull()! } : {}),
+      // Computer-Use (Phase 2/3): nur in der Desktop-App — die Tauri-Bridge führt
+      // browser_action/desktop_action lokal aus (computer_use.rs). Schreibzugriffe
+      // (fill) bestätigt die Person hier mit Vorschau des Textes.
+      ...(computerUseBridgeOrNull()
+        ? {
+            computerUse: computerUseBridgeOrNull()!,
+            confirmComputerUse: async (
+              _runId: string,
+              _toolCallId: string,
+              action: unknown
+            ) => {
+              const a = action as { action?: { action?: string; text?: string; targetId?: string } };
+              const text = a?.action?.text ?? '';
+              return window.confirm(
+                `Text in „${a?.action?.targetId ?? 'Fenster'}“ eintragen?\n\n${text.slice(0, 500)}`
+              );
+            },
+          }
+        : {}),
       onEditSharepic: (variant: SharepicVariant, opts?: { threadId: string | null }) => {
         // Already a real canvas document → open it directly.
         if (variant.canvasId) {
