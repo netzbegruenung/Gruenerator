@@ -42,6 +42,9 @@ function readAdapterConfig(): GrueneratorAdapterConfig {
   return {
     agentId: agent.selectedAgentId,
     modelId: agent.selectedModel,
+    // DE-Modellkosten-Regel: nur eine ausdrückliche Wahl im Wähler ('user') darf
+    // serverseitig Large 4 freigeben; Persistenz/Auto-Auflösung senden 'auto'.
+    modelSelectionSource: agent.selectedModelSource === 'user' ? 'user' : 'auto',
     enabledTools: agent.enabledTools,
     threadId: agent.currentThreadId,
     selectedNotebookId,

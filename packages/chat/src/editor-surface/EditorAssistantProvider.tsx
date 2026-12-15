@@ -213,6 +213,9 @@ function EditorAssistantReadyHost({
       return {
         agentId: surface.selectedAgentId ?? adapter.agentId,
         modelId: surface.selectedModel,
+        // DE-Modellkosten-Regel: nur ausdrückliche Wahl im Surface-Wähler ('user')
+        // darf serverseitig Large 4 freigeben.
+        modelSelectionSource: surface.selectedModelSource === 'user' ? 'user' : 'auto',
         enabledTools: tools.enabledTools,
         customEnabledTools: tools.customEnabledTools,
         threadId: threadIdRef.current,

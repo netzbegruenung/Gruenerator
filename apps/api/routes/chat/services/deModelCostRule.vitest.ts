@@ -8,7 +8,12 @@
  * ergeben; die bewusste Ultra-Wahl darf Large 4 verwenden, die folgende
  * Standardnachricht muss Gemma nehmen.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// Profil-Lookup für getImageModelForUser: kein gespeicherter Bild-Default.
+vi.mock('../../../services/user/ProfileService.js', () => ({
+  getProfileService: () => ({ getProfileById: async () => ({ user_defaults: {} }) }),
+}));
 
 import { resolveAutoSelection } from '../agents/autoPolicy.js';
 import {
@@ -21,6 +26,8 @@ import { laneFallback, laneTarget } from '../../../services/ai/lanes.js';
 import { intermediateLane } from '../../../services/ai/intermediateLanes.js';
 import { resolveAlternative } from '../../../services/ai/modelSiblings.js';
 import { getModel } from '../../../services/ai/providers.js';
+import { getImageModelForUser } from '../../../services/user/imageModelPreference.js';
+import { sceneModel } from '../../../services/sharepicCreator/sceneBackground.js';
 
 import { resolveModel } from './responseStreamingService.js';
 
@@ -158,6 +165,23 @@ describe('Pre-Send-Guard bei Provider-Default (getModel ohne Modell-ID)', () => 
         expect(err).not.toBeInstanceOf(ModelCostPolicyError);
       }
     });
+  });
+});
+
+describe('Bild-Defaults im DE-Kontext (BFL nur bei bewusster Wahl)', () => {
+  it('Sharepic-Szenenhintergrund nutzt regolo-image (Melious) statt flux-pro (BFL)', () => {
+    expect(sceneModel().id).toBe('flux-pro');
+    runWithModelCostPolicy(dePolicy(), () => {
+      expect(sceneModel().id).toBe('regolo-image');
+      expect(sceneModel().backend).toBe('melious');
+    });
+  });
+
+  it('getImageModelForUser ohne gespeicherte Wahl: DE-Default regolo-image, sonst flux-pro', async () => {
+    await runWithModelCostPolicy(dePolicy(), async () => {
+      expect(await getImageModelForUser('u-de')).toBe('regolo-image');
+    });
+    expect(await getImageModelForUser('u-at')).toBe('flux-pro');
   });
 });
 

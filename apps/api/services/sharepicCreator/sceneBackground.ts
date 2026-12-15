@@ -17,6 +17,8 @@ import {
 } from '@gruenerator/contracts';
 import { IMAGE_MODEL_BY_ID } from '@gruenerator/shared/models';
 
+import { currentRestrictLarge4 } from '../ai/modelCostPolicy.js';
+
 import { createLogger } from '../../utils/logger.js';
 import { serializeLayout } from '../flux/flux3Boxes.js';
 import { FluxImageService } from '../flux/index.js';
@@ -27,8 +29,17 @@ import { loadOwnPhoto } from './photoAnalysis.js';
 
 const log = createLogger('sharepicCreator:scene');
 
-/** FLUX 3 at 1k: a feed post needs no more, and it costs one image. */
-const SCENE_MODEL = IMAGE_MODEL_BY_ID['flux-pro'];
+/**
+ * FLUX 3 at 1k: a feed post needs no more, and it costs one image.
+ *
+ * DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): im beschränkten
+ * Kontext malt der Szenen-Hintergrund mit FLUX.2 [klein] über Melious
+ * (`regolo-image`) statt mit dem teuren BFL-Modell — automatische
+ * Hintergrundgenerierung ist kein bewusster BFL-Wunsch.
+ */
+export function sceneModel() {
+  return currentRestrictLarge4() ? IMAGE_MODEL_BY_ID['regolo-image'] : IMAGE_MODEL_BY_ID['flux-pro'];
+}
 
 export interface SceneRequest {
   /** English scene description, written by the draft model — never text or numbers. */
@@ -111,6 +122,7 @@ export function createScenePainter(userId: string): ScenePainter {
       if (!buffer) return { ok: false, hinweis: PERSON_FALLBACK };
       reference = { buffer, mimeType: mimeOf(buffer) };
     }
+    const SCENE_MODEL = sceneModel();
     const cost = treeCostForImage(SCENE_MODEL.costMultiplier);
     const budget = getTreeBudget();
     const reservation = await budget.reserve(userId, cost);

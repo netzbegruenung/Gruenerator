@@ -3,6 +3,8 @@ import { generateText } from 'ai';
 
 import { createLogger } from '../../utils/logger.js';
 import { getModel, isProviderConfigured } from '../ai/providers.js';
+import { GEMMA_31B_ON_CORTECS, GEMMA_31B_ON_MELIOUS_ECO } from '../ai/gemmaHosts.js';
+import { currentRestrictLarge4 } from '../ai/modelCostPolicy.js';
 
 const log = createLogger('protokoll');
 
@@ -63,6 +65,14 @@ const SYSTEM_PROMPT = `Du bist ein erfahrener Protokollführer für politische G
 - Sachlich und neutral formulieren`;
 
 function getProtokollModel() {
+  // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): im beschränkten
+  // Kontext darf `getModel('mistral')` nicht angesteuert werden (Provider-
+  // Default ist Large 4, der Guard würde kontrolliert abbrechen) — hier direkt
+  // Gemma auf einem der selbstgehosteten Hosts.
+  if (currentRestrictLarge4()) {
+    if (isProviderConfigured('melious')) return getModel('melious', GEMMA_31B_ON_MELIOUS_ECO);
+    if (isProviderConfigured('cortecs')) return getModel('cortecs', GEMMA_31B_ON_CORTECS.model);
+  }
   if (isProviderConfigured('litellm')) return getModel('litellm');
   if (isProviderConfigured('mistral')) return getModel('mistral');
   throw new Error('Kein AI-Provider konfiguriert');
@@ -71,7 +81,10 @@ function getProtokollModel() {
 // Speaker identification runs on long, diarized transcripts — Mistral Medium (long
 // context) handles the full text without truncation. Falls back to the generic
 // protokoll model only if Mistral is unconfigured (diarization itself requires it).
+// DE-Modellkosten-Regel: im beschränkten Kontext ebenfalls Gemma statt Mistral-
+// Default (sonst fällt die Sprecherzuordnung aus, weil der Guard blockiert).
 function getSpeakerModel() {
+  if (currentRestrictLarge4()) return getProtokollModel();
   if (isProviderConfigured('mistral')) return getModel('mistral');
   return getProtokollModel();
 }

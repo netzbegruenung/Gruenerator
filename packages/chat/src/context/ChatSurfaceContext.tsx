@@ -20,6 +20,11 @@ export interface ChatSurfaceState {
    * genau wie im Hauptchat (dort über den nicht persistierten Store-Startwert).
    */
   selectedModel: SelectedModel;
+  /**
+   * 'user' = ausdrückliche Wahl im Wähler dieser Surface (DE-Modellkosten-Regel,
+   * Vertragsfeld `modelSelectionSource`); 'restored' = aus Defaults übernommen.
+   */
+  selectedModelSource: 'user' | 'restored';
   selectedNotebookId: string;
   customSystemPrompt: string | null;
   customRoleName: string | null;
@@ -78,6 +83,7 @@ export function createChatSurfaceStore(defaults?: ChatSurfaceDefaults): ChatSurf
     threadMode: defaults?.threadMode ?? 'chat',
     searchMode: defaults?.searchMode ?? 'web',
     selectedModel: defaults?.selectedModel ?? AUTO_MODEL_ID,
+    selectedModelSource: 'restored',
     selectedNotebookId: defaults?.selectedNotebookId ?? 'gruenerator-notebook',
     customSystemPrompt: defaults?.customSystemPrompt ?? null,
     customRoleName: defaults?.customRoleName ?? null,
@@ -86,7 +92,7 @@ export function createChatSurfaceStore(defaults?: ChatSurfaceDefaults): ChatSurf
     setSelectedAgent: (agentId) => set({ selectedAgentId: agentId }),
     setThreadMode: (mode) => set({ threadMode: mode }),
     setSearchMode: (mode) => set({ searchMode: mode }),
-    setSelectedModel: (model) => set({ selectedModel: model }),
+    setSelectedModel: (model) => set({ selectedModel: model, selectedModelSource: 'user' }),
     setSelectedNotebook: (id) => set({ selectedNotebookId: id }),
     setCustomSystemPrompt: (prompt) => set({ customSystemPrompt: prompt }),
     setCustomRoleName: (name) => set({ customRoleName: name }),
@@ -138,6 +144,7 @@ const FALLBACK_STORE: ChatSurfaceStore = createStore<ChatSurfaceState>(() => ({
   threadMode: 'chat',
   searchMode: 'web',
   selectedModel: AUTO_MODEL_ID,
+  selectedModelSource: 'restored',
   selectedNotebookId: 'gruenerator-notebook',
   customSystemPrompt: null,
   customRoleName: null,

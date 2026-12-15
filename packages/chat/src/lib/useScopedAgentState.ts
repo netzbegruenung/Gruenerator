@@ -15,6 +15,7 @@ const FALLBACK = createStore<ChatSurfaceState>(() => ({
   threadMode: 'chat',
   searchMode: 'web',
   selectedModel: AUTO_MODEL_ID,
+  selectedModelSource: 'restored',
   selectedNotebookId: 'gruenerator-notebook',
   customSystemPrompt: null,
   customRoleName: null,

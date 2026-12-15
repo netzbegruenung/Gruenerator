@@ -5,6 +5,8 @@
  * Used by the @stadtbegruenen tool mention for green urban transformation.
  */
 
+import { IMAGE_MODEL_BY_ID } from '@gruenerator/shared/models';
+
 import {
   FluxImageService,
   buildGreenEditPrompt,
@@ -12,6 +14,7 @@ import {
   type GenerateResult,
   type ReferenceImage,
 } from '../../../../services/flux/index.js';
+import { getImageModelForUser } from '../../../../services/user/imageModelPreference.js';
 import { MAX_REFERENCE_IMAGES, fitToBudget } from '../../../../services/flux/referenceImages.js';
 import {
   getTreeBudget,
@@ -99,9 +102,12 @@ export async function imageEditNode(state: ChatGraphState): Promise<Partial<Chat
       `[ImageEditNode] Built ${editStyle} prompt (${prompt.length} chars, ${references.length} reference image(s))`
     );
 
-    // This node always calls FluxImageService.create() with no model override,
-    // so it always pays the single-image rate.
-    const cost = treeCostForImage(1);
+    // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): die Chat-
+    // Bildbearbeitung nimmt das Profil-/DE-Default-Modell (im beschränkten
+    // Kontext FLUX.2 [klein] über Melious statt BFL) statt des Backend-Defaults.
+    const imageModelId = await getImageModelForUser(userId);
+    const imageModel = IMAGE_MODEL_BY_ID[imageModelId];
+    const cost = treeCostForImage(imageModel.costMultiplier);
     const budget = getTreeBudget();
     const reservation = await budget.reserve(userId, cost);
     if (!reservation.ok) {
@@ -126,7 +132,11 @@ export async function imageEditNode(state: ChatGraphState): Promise<Partial<Chat
 
     let generated: GenerateResult;
     try {
-      const flux = await FluxImageService.create();
+      const flux = await FluxImageService.create(
+        imageModel.backend,
+        imageModel.modelPath,
+        imageModel.resolution
+      );
       generated = await flux.generateFromImages(prompt, processed, {
         output_format: 'jpeg',
         safety_tolerance: 2,
