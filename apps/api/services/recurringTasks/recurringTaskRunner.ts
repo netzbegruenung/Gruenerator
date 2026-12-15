@@ -15,12 +15,12 @@
  */
 import { type RecurringTask } from '../../database/schema/recurringTasks.js';
 import { hasAiConsent } from '../../middleware/requireAiConsent.js';
-import { runWithUserModelCostPolicy } from '../ai/modelCostPolicyResolver.js';
 import {
   createMessage,
   createThread,
 } from '../../routes/chat/services/threadPersistenceService.js';
 import { createLogger } from '../../utils/logger.js';
+import { runWithUserModelCostPolicy } from '../ai/modelCostPolicyResolver.js';
 import { type RunVerdict } from '../backgroundRuns/runVerifier.js';
 import {
   defaultVerifiedTurnDeps,
@@ -79,7 +79,9 @@ export async function runRecurringTask(
   runId: string,
   deps: RecurringRunnerDeps = defaultVerifiedTurnDeps
 ): Promise<void> {
-  return runWithUserModelCostPolicy(task.user_id, () => runRecurringTaskInternal(task, runId, deps));
+  return runWithUserModelCostPolicy(task.user_id, () =>
+    runRecurringTaskInternal(task, runId, deps)
+  );
 }
 
 async function runRecurringTaskInternal(

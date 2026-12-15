@@ -1,6 +1,5 @@
 import { GROUP_SHARE_NOTE_MAX } from '@gruenerator/contracts';
 import { useUpdateGroupShare } from '@gruenerator/shared/groups';
-import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
@@ -33,10 +32,7 @@ export default function ProjektNotizScreen() {
     update.mutate(
       { shareId, note: text.trim() },
       {
-        onSuccess: () => {
-          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          router.back();
-        },
+        onSuccess: () => router.back(),
         onError: (e) => useNoticeStore.getState().show('error', e.message),
       }
     );

@@ -18,7 +18,6 @@ import {
 } from '@gruenerator/shared/groups';
 import { useAuthStore } from '@gruenerator/shared/stores';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Alert, View, Text, StyleSheet, ScrollView, Switch } from 'react-native';
@@ -105,11 +104,10 @@ export default function ProjektInfoScreen() {
   const canShareLink = !!group && canShareInviteLink(group, isAdmin);
   const canLeave = !!group && canLeaveProject(group, currentUserId);
   const fail = (error: Error) => useNoticeStore.getState().show('error', error.message);
-  const done = () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
   const chooseEmailLevel = (level: GroupEmailNotifications) => {
     if (level === emailLevel || emailMutation.isPending) return;
-    emailMutation.mutate(level, { onSuccess: done, onError: fail });
+    emailMutation.mutate(level, { onError: fail });
   };
 
   const shareInvite = () => {
@@ -126,7 +124,6 @@ export default function ProjektInfoScreen() {
           text: 'Erneuern',
           onPress: () =>
             renewLinkMutation.mutate(undefined, {
-              onSuccess: done,
               onError: fail,
             }),
         },
@@ -145,10 +142,7 @@ export default function ProjektInfoScreen() {
           style: 'destructive',
           onPress: () =>
             leaveMutation.mutate(id, {
-              onSuccess: () => {
-                done();
-                router.dismissTo('/projekte');
-              },
+              onSuccess: () => router.dismissTo('/projekte'),
               onError: fail,
             }),
         },
@@ -169,8 +163,7 @@ export default function ProjektInfoScreen() {
           {
             text: 'Entfernen',
             style: 'destructive',
-            onPress: () =>
-              removeMutation.mutate(target.user_id, { onSuccess: done, onError: fail }),
+            onPress: () => removeMutation.mutate(target.user_id, { onError: fail }),
           },
         ]
       );
@@ -178,7 +171,7 @@ export default function ProjektInfoScreen() {
     }
     roleMutation.mutate(
       { memberId: menuMember.user_id, role: actionId === MAKE_ADMIN_ID ? 'admin' : 'member' },
-      { onSuccess: done, onError: fail }
+      { onError: fail }
     );
   };
   const sections = groupFeedByKind(feedQuery.data ?? []);
@@ -379,9 +372,7 @@ export default function ProjektInfoScreen() {
                     title={group.archived_at ? 'Projekt wiederherstellen' : 'Projekt archivieren'}
                     last
                     disabled={archiveMutation.isPending}
-                    onPress={() =>
-                      archiveMutation.mutate(!group.archived_at, { onSuccess: done, onError: fail })
-                    }
+                    onPress={() => archiveMutation.mutate(!group.archived_at, { onError: fail })}
                   />
                 )}
               </ListGroup>
