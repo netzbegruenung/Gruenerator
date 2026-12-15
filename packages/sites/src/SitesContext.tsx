@@ -100,6 +100,9 @@ export function useSitesPaths() {
       overview: basePath,
       create: `${basePath}/erstellen`,
       site: (handle: string) => `${basePath}/${encodeURIComponent(handle)}`,
+      blog: (handle: string) => `${basePath}/${encodeURIComponent(handle)}/blog`,
+      article: (handle: string, postId: string) =>
+        `${basePath}/${encodeURIComponent(handle)}/blog/${encodeURIComponent(postId)}`,
     }),
     [basePath]
   );

@@ -9,7 +9,8 @@ import { useDraft, useDraftActions } from '../../draft/SiteDraftContext';
 
 const POSITION_LABELS = { links: 'Links', rechts: 'Rechts' } as const;
 
-function Choice({
+/** One choice among a few, as toggle buttons under a label. */
+export function Choice({
   id,
   label,
   value,
@@ -77,7 +78,12 @@ export function BlockLayoutField({ blockId }: { blockId: string }) {
     );
   }
 
-  if (block.type === 'themes' || block.type === 'highlights' || block.type === 'actions') {
+  if (
+    block.type === 'themes' ||
+    block.type === 'highlights' ||
+    block.type === 'actions' ||
+    block.type === 'posts'
+  ) {
     return (
       <Choice
         id={`${blockId}-columns`}

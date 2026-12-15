@@ -22,6 +22,8 @@ vi.mock('../preview/SitePreviewFrame', () => ({
     </div>
   ),
 }));
+// The canvas asks the blog for its published articles; none here.
+vi.mock('../blog/blogApi', () => ({ useLatestPostsPreview: () => [] }));
 vi.mock('../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),
 }));

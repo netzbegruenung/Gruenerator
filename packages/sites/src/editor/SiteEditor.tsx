@@ -8,8 +8,10 @@ import { cn } from '@gruenerator/shared/utils';
 import { Button } from '@gruenerator/ui';
 import { type HocuspocusProvider } from '@hocuspocus/provider';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { FiUserPlus } from 'react-icons/fi';
+import { FiFileText, FiUserPlus } from 'react-icons/fi';
+import { useNavigate } from 'react-router-dom';
 
+import { useLatestPostsPreview } from '../blog/blogApi';
 import { LoadErrorState } from '../components/common/LoadErrorState';
 import { SiteDraftProvider, useDraft } from '../draft/SiteDraftContext';
 import { useSiteDraftSession } from '../draft/useSiteDraftSession';
@@ -22,6 +24,7 @@ import {
   usePreviewInsertMark,
   usePreviewSelection,
 } from '../preview/usePreviewInteractions';
+import { useSitesPaths } from '../SitesContext';
 import { useEditorStore } from '../stores/editorStore';
 
 import { SiteAssistantProvider } from './assistant/SiteAssistant';
@@ -40,6 +43,7 @@ import { useCurrentPage, useSyncCurrentPage } from './useCurrentPage';
 import { useUndoShortcuts } from './useUndoShortcuts';
 
 function DraftPreview({ site, editable }: { site: SiteData; editable: boolean }) {
+  const latestPosts = useLatestPostsPreview(site.id);
   const locale = useSiteLocale();
   const draft = useDraft((d) => d);
   const page = useCurrentPage();
@@ -59,6 +63,7 @@ function DraftPreview({ site, editable }: { site: SiteData; editable: boolean })
       <SitePreviewFrame
         snapshot={snapshot}
         handle={site.subdomain}
+        latestPosts={latestPosts}
         title="Vorschau der Website"
         className="block h-full w-full border-0"
         editable={editable}
@@ -264,6 +269,8 @@ export function SiteEditor({
   onHeroChosen?: () => void;
 }) {
   const session = useSiteDraftSession(site.id);
+  const navigate = useNavigate();
+  const paths = useSitesPaths();
   const [shareOpen, setShareOpen] = useState(false);
   const shareButtonRef = useRef<HTMLButtonElement>(null);
   // Dialogs hand focus back to whatever opened them: the bar button, or on a phone the site menu.
@@ -328,6 +335,19 @@ export function SiteEditor({
         onSelect: openShare,
         phoneOnly: true,
       };
+      const openBlog = () => void navigate(paths.blog(site.subdomain));
+      const blogEntry: SiteMenuEntry = {
+        key: 'blog',
+        label: 'Blog',
+        onSelect: openBlog,
+        phoneOnly: true,
+      };
+      const blogButton = (
+        <Button variant="ghost" size="sm" onClick={openBlog} title="Blog">
+          <FiFileText aria-hidden="true" />
+          <span className="hidden md:inline">Blog</span>
+        </Button>
+      );
       return (
         <SiteDraftProvider ydoc={session.ydoc}>
           <SiteAssistantProvider siteId={site.id} role={role}>
@@ -344,10 +364,11 @@ export function SiteEditor({
                   site={site}
                   provider={session.provider}
                   onShowLive={() => setView('live')}
-                  extraEntries={[previewEntry, shareEntry]}
+                  extraEntries={[previewEntry, shareEntry, blogEntry]}
                   {...header}
                 >
                   <HeaderPresence provider={session.provider} />
+                  {blogButton}
                   <Button
                     ref={shareButtonRef}
                     variant="ghost"
@@ -363,10 +384,11 @@ export function SiteEditor({
                 <MemberTopBar
                   provider={session.provider}
                   role={role}
-                  extraEntries={[previewEntry]}
+                  extraEntries={[previewEntry, blogEntry]}
                   {...header}
                 >
                   <HeaderPresence provider={session.provider} />
+                  {blogButton}
                 </MemberTopBar>
               )}
               {role !== 'admin' && (

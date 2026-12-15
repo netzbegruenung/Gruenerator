@@ -89,6 +89,7 @@ import {
   sharepicVorlagenContract,
   sharesReadContract,
   sheetsContract,
+  siteBlogContract,
   sitesContract,
   skillPromptContract,
   skillVisibilityContract,
@@ -204,6 +205,7 @@ export type ContractRegistryName =
   | 'sharepicVorlagenContract'
   | 'sharesReadContract'
   | 'sheetsContract'
+  | 'siteBlogContract'
   | 'sitesContract'
   | 'skillPromptContract'
   | 'skillVisibilityContract'
@@ -315,6 +317,7 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   sharepicVorlagenContract,
   sharesReadContract,
   sheetsContract,
+  siteBlogContract,
   sitesContract,
   skillPromptContract,
   skillVisibilityContract,

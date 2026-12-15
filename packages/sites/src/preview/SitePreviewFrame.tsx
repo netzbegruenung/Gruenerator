@@ -1,6 +1,7 @@
 import {
   brandFontUrl,
   type BrandFontFile,
+  type PublicSitePost,
   type PublishedSiteSnapshot,
 } from '@gruenerator/contracts';
 import {
@@ -76,6 +77,8 @@ span[data-inline-edit]:empty::before { content: attr(data-placeholder); opacity:
 }
 `;
 
+const NO_POSTS: readonly PublicSitePost[] = [];
+
 interface SitePreviewFrameProps {
   snapshot: PublishedSiteSnapshot;
   handle: string;
@@ -93,6 +96,8 @@ interface SitePreviewFrameProps {
   onPageLink?: (pageId: string) => void;
   /** `public` shows the page as visitors see it: empty sections left out, no placeholders. */
   mode?: SiteRenderMode;
+  /** The blog's published articles: the block „Neueste Artikel“ shows them, the menu links „Blog“. */
+  latestPosts?: readonly PublicSitePost[];
 }
 
 export function SitePreviewFrame({
@@ -107,6 +112,7 @@ export function SitePreviewFrame({
   mode = 'preview',
   pageId = null,
   onPageLink,
+  latestPosts = NO_POSTS,
 }: SitePreviewFrameProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [frameDoc, setFrameDoc] = useState<Document | null>(null);
@@ -148,10 +154,12 @@ export function SitePreviewFrame({
     () => siteFontFaceCss(snapshot.locale, previewFontUrl),
     [snapshot.locale]
   );
-  const links = useMemo(
-    () => ({ ...sitePaths(handle || 'vorschau'), blog: null, report: null }),
-    [handle]
-  );
+  const hasBlog = latestPosts.length > 0;
+  const links = useMemo(() => {
+    const { blogPaths, ...paths } = sitePaths(handle || 'vorschau');
+    return { ...paths, blog: hasBlog ? blogPaths : null, report: null };
+  }, [handle, hasBlog]);
+  const blog = useMemo(() => ({ latest: latestPosts }), [latestPosts]);
 
   return (
     <>
@@ -177,6 +185,7 @@ export function SitePreviewFrame({
               renderInstagram={(username) => <EditorInstagram username={username} />}
               edit={edit}
               pageId={pageId ?? undefined}
+              blog={blog}
             />
           ),
           frameDoc.body

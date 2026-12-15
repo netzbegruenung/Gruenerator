@@ -152,6 +152,7 @@ describe('BlocksPanel', () => {
       'Fragen und Antworten',
       'Aktionen',
       'Aufruf-Band',
+      'Neueste Artikel',
       'Instagram',
       'Kontakt',
     ];
