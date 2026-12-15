@@ -173,9 +173,17 @@ async function freeSlug(
   return slug;
 }
 
-/** An address from the title, never one the blog reserves. */
-function slugFromTitle(title: string): string {
-  const slug = slugifyName(title, 'artikel');
+const SLUG_FROM_TITLE_MAX = 60;
+
+/** An address from the title, shortened at a word, never one the blog reserves. */
+export function slugFromTitle(title: string): string {
+  const full = slugifyName(title, 'artikel', Number.MAX_SAFE_INTEGER);
+  let slug = full.slice(0, SLUG_FROM_TITLE_MAX);
+  if (full.length > SLUG_FROM_TITLE_MAX && full[SLUG_FROM_TITLE_MAX] !== '-') {
+    const lastWord = slug.lastIndexOf('-');
+    if (lastWord > 0) slug = slug.slice(0, lastWord);
+  }
+  slug = slug.replace(/-$/, '');
   return sitePostSlugProblem(slug) === null ? slug : `artikel-${slug}`;
 }
 
