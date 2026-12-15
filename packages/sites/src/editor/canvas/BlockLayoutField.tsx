@@ -84,15 +84,24 @@ export function BlockLayoutField({ blockId }: { blockId: string }) {
     block.type === 'actions' ||
     block.type === 'posts'
   ) {
+    // Two columns turn the articles into a list with small pictures; the create wizard says the same.
+    const isPosts = block.type === 'posts';
     return (
       <Choice
         id={`${blockId}-columns`}
-        label="Spalten"
+        label={isPosts ? 'Darstellung' : 'Spalten'}
         value={String(block.columns ?? 3)}
-        options={[
-          { value: '2', label: '2 Spalten' },
-          { value: '3', label: '3 Spalten' },
-        ]}
+        options={
+          isPosts
+            ? [
+                { value: '3', label: 'Karten' },
+                { value: '2', label: 'Liste' },
+              ]
+            : [
+                { value: '2', label: '2 Spalten' },
+                { value: '3', label: '3 Spalten' },
+              ]
+        }
         // 3 is the default: clearing keeps the stored block as small as before.
         onChange={(next) =>
           setBlockField(blockId, block.type, { columns: next === '2' ? 2 : null })
