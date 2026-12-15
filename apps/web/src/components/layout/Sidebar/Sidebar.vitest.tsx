@@ -48,8 +48,9 @@ describe('Sidebar favourites in the collapsed rail', () => {
   });
 
   it('drops an unstarred item from the rail', () => {
-    useSidebarFavouritesStore.setState({ favouriteIds: ['canvas'] });
+    useSidebarFavouritesStore.setState({ favouriteIds: [] });
     renderWithProviders(<Sidebar />);
+    expect(screen.queryByRole('link', { name: 'Workplace' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Projekte' })).not.toBeInTheDocument();
   });
 });
