@@ -37,8 +37,11 @@ const log = createLogger('sharepicCreator:scene');
  * (`regolo-image`) statt mit dem teuren BFL-Modell — automatische
  * Hintergrundgenerierung ist kein bewusster BFL-Wunsch.
  */
-export function sceneModel() {
-  return currentRestrictLarge4() ? IMAGE_MODEL_BY_ID['regolo-image'] : IMAGE_MODEL_BY_ID['flux-pro'];
+export function sceneModel(hasReference = false) {
+  if (!currentRestrictLarge4()) return IMAGE_MODEL_BY_ID['flux-pro'];
+  // DE-Kontext: ohne Referenzbild FLUX.2 [klein] über Melious; MIT Referenz
+  // (Personenfoto) BFL Flux Klein — Melious ignoriert Referenzbilder.
+  return IMAGE_MODEL_BY_ID[hasReference ? 'flux-klein' : 'regolo-image'];
 }
 
 export interface SceneRequest {
@@ -122,7 +125,7 @@ export function createScenePainter(userId: string): ScenePainter {
       if (!buffer) return { ok: false, hinweis: PERSON_FALLBACK };
       reference = { buffer, mimeType: mimeOf(buffer) };
     }
-    const SCENE_MODEL = sceneModel();
+    const SCENE_MODEL = sceneModel(reference != null);
     const cost = treeCostForImage(SCENE_MODEL.costMultiplier);
     const budget = getTreeBudget();
     const reservation = await budget.reserve(userId, cost);

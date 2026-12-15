@@ -67,6 +67,7 @@ export {
   type AutoResolverContext,
   type SelectedModel,
 } from './lib/resolveAutoModel';
+export { isDeModelCostClient, isOneShotUltraResetDue } from './lib/modelCostClient';
 
 // Composer controls — shared source of truth for the chat composer's modes/tools/labels/icons
 export {

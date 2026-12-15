@@ -25,6 +25,7 @@ import {
 } from '../../services/recipes/resolveRecipeBody.js';
 import { withRetry } from '../../services/search/searchRetryStrategy.js';
 import { resolveNotebookTier } from '../../services/user/pandaEntitlement.js';
+import { markUltraExplicit } from '../../services/ai/modelCostPolicy.js';
 import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { ThreadId, UserId } from '../../utils/types/branded.js';
@@ -74,6 +75,10 @@ const notebookStreamRequestSchema = z.object({
   collectionIds: z.array(z.string()).optional(),
   filters: z.record(z.string(), z.unknown()).optional(),
   model: z.string().optional(),
+  // Additiv (Plan 2026-12-15-de-modellkosten.md): 'user' = ausdrückliche
+  // Modellwahl für diesen Zug — nur zusammen mit model 'gruenerator-ultra' gibt
+  // das für DE Large 4 frei. Notebook-Tiefe/Mode allein nie.
+  modelSelectionSource: z.enum(['user', 'auto']).nullish(),
   mode: notebookDepthSchema.optional(),
   /** Quellen-Ampel; fehlt ⇒ `equal`. */
   sourceTier: notebookSourceTierSchema.optional(),
@@ -153,6 +158,13 @@ router.post(
       return;
     }
 
+    // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): explizite
+    // Ultra-Wahl auch im Notebook freigeben — aber nur als gemeinsame
+    // Bedingung (Quelle 'user' + Modell 'gruenerator-ultra'); die Notebook-
+    // Suchtiefe allein oder ein gespeicherter Wert nie.
+    markUltraExplicit(
+      req.body.modelSelectionSource === 'user' && req.body.model === 'gruenerator-ultra'
+    );
     const {
       messages: rawMessages,
       collectionId,

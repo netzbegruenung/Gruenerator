@@ -14,7 +14,7 @@ import {
   type GenerateResult,
   type ReferenceImage,
 } from '../../../../services/flux/index.js';
-import { getImageModelForUser } from '../../../../services/user/imageModelPreference.js';
+import { currentRestrictLarge4 } from '../../../../services/ai/modelCostPolicy.js';
 import { MAX_REFERENCE_IMAGES, fitToBudget } from '../../../../services/flux/referenceImages.js';
 import {
   getTreeBudget,
@@ -102,12 +102,17 @@ export async function imageEditNode(state: ChatGraphState): Promise<Partial<Chat
       `[ImageEditNode] Built ${editStyle} prompt (${prompt.length} chars, ${references.length} reference image(s))`
     );
 
-    // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): die Chat-
-    // Bildbearbeitung nimmt das Profil-/DE-Default-Modell (im beschränkten
-    // Kontext FLUX.2 [klein] über Melious statt BFL) statt des Backend-Defaults.
-    const imageModelId = await getImageModelForUser(userId);
-    const imageModel = IMAGE_MODEL_BY_ID[imageModelId];
-    const cost = treeCostForImage(imageModel.costMultiplier);
+    // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md), AUSSCHLIESSLICH
+    // im beschränkten DE-Kontext (BGSt/AT behalten das bisherige Verhalten mit
+    // BFL-Default): ohne Referenzbilder FLUX.2 [klein] über Melious; MIT
+    // Referenzbildern (Bildbearbeitung, Personenfotos) BFL Flux Klein —
+    // Melious ignoriert Referenzbilder (nur Text-zu-Bild), ein Foto darf nie
+    // stillschweigend zu einem völlig neuen Bild werden.
+    const hasReferences = processed.length > 0;
+    const deModel = currentRestrictLarge4()
+      ? IMAGE_MODEL_BY_ID[hasReferences ? 'flux-klein' : 'regolo-image']
+      : null;
+    const cost = treeCostForImage(deModel?.costMultiplier ?? 1);
     const budget = getTreeBudget();
     const reservation = await budget.reserve(userId, cost);
     if (!reservation.ok) {
@@ -132,11 +137,9 @@ export async function imageEditNode(state: ChatGraphState): Promise<Partial<Chat
 
     let generated: GenerateResult;
     try {
-      const flux = await FluxImageService.create(
-        imageModel.backend,
-        imageModel.modelPath,
-        imageModel.resolution
-      );
+      const flux = deModel
+        ? await FluxImageService.create(deModel.backend, deModel.modelPath, deModel.resolution)
+        : await FluxImageService.create();
       generated = await flux.generateFromImages(prompt, processed, {
         output_format: 'jpeg',
         safety_tolerance: 2,

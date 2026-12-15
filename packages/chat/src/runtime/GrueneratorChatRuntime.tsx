@@ -41,7 +41,7 @@ import { useInterruptSignal, useQueueInterruptGuard } from '../hooks/useQueueInt
 import { adoptRejection } from '../lib/adoptRejection';
 import { getDefaultAgent } from '../lib/agents';
 import { handleDictationError } from '../lib/dictationErrorHandler';
-import { isDeModelCostClient } from '../lib/modelCostClient';
+import { isDeModelCostClient, isOneShotUltraResetDue } from '../lib/modelCostClient';
 import { notifyError } from '../lib/notify';
 import { AUTO_MODEL_ID } from '../lib/resolveAutoModel';
 import { chatSuggestions } from '../lib/suggestions';
@@ -343,11 +343,7 @@ function useGrueneratorThreadRuntime() {
       // zurückfallen) fällt die Auswahl für betroffene DE-Clients auf
       // „Automatisch" zurück. AT und BGSt behalten ihre bisherige Bedienung.
       const s = useAgentStore.getState();
-      if (
-        isDeModelCostClient() &&
-        s.selectedModel === 'gruenerator-ultra' &&
-        s.selectedModelSource === 'user'
-      ) {
+      if (isOneShotUltraResetDue(s.selectedModel, s.selectedModelSource)) {
         useAgentStore.setState({ selectedModel: AUTO_MODEL_ID, selectedModelSource: 'restored' });
       }
     },

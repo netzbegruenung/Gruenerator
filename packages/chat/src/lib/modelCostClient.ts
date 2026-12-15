@@ -28,3 +28,17 @@ export function isDeModelCostClient(): boolean {
   const locale = getPinnedLocale(instanceId) ?? getMentionLocale();
   return locale === 'de-DE';
 }
+
+/**
+ * Ist nach dieser Nachricht das Ultra-One-Shot-Reset fällig? (Plan
+ * 2026-12-15-de-modellkosten.md: Ultra gilt nur für EINE Nachricht — auf ALLEN
+ * Plattformen, also Web, Mobile und Editor-Surfaces.)
+ */
+export function isOneShotUltraResetDue(
+  selectedModel: string,
+  selectedModelSource: 'user' | 'restored'
+): boolean {
+  return (
+    isDeModelCostClient() && selectedModel === 'gruenerator-ultra' && selectedModelSource === 'user'
+  );
+}

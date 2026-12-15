@@ -361,6 +361,10 @@ export function createNotebookModelAdapter(
         ...(config.documentIds?.length && { documentIds: config.documentIds }),
         ...(config.threadId && { threadId: config.threadId }),
         model: selectedModel,
+        // DE-Modellkosten-Regel: Quelle der Modellwahl mitsenden — nur eine
+        // ausdrückliche Wähler-Wahl ('user') darf für DE Large 4 freigeben.
+        modelSelectionSource:
+          useAgentStore.getState().selectedModelSource === 'user' ? 'user' : 'auto',
         ...(sharepicImage && { sharepicImage }),
         ...(sharepicText && { sharepicText }),
         ...(sharepicSystemPrompt && { systemPrompt: sharepicSystemPrompt }),

@@ -104,18 +104,32 @@ class MeliousImageService {
 
   async generateFromImage(
     prompt: string,
-    _imageBuffer: Buffer,
+    imageBuffer: Buffer,
     _mimeType = 'image/jpeg',
     options: GenerateFromImageOptions = {}
   ): Promise<GenerateResult> {
+    // Melious ist reine Text-zu-Bild-Implementierung: ein Referenzbild würde
+    // stillschweigend verworfen. Laut aufschreiben, damit kein Aufruf mit
+    // Referenz „erfolgreich“ ein neues Bild malt (DE-Modellkosten-Regel routet
+    // Referenzfälle deshalb auf BFL, siehe sceneBackground/imageEditNode).
+    if (imageBuffer?.length) {
+      console.warn(
+        '[MeliousImageService] generateFromImage ignoriert das Referenzbild (nur Text-zu-Bild) — Aufrufer sollte BFL nutzen'
+      );
+    }
     return this.generateFromPrompt(prompt, options);
   }
 
   async generateFromImages(
     prompt: string,
-    _images: ReferenceImage[],
+    images: ReferenceImage[],
     options: GenerateFromImageOptions = {}
   ): Promise<GenerateResult> {
+    if (images.length > 0) {
+      console.warn(
+        `[MeliousImageService] generateFromImages ignoriert ${images.length} Referenzbild(er) (nur Text-zu-Bild) — Aufrufer sollte BFL nutzen`
+      );
+    }
     return this.generateFromPrompt(prompt, options);
   }
 

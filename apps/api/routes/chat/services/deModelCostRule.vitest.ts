@@ -168,12 +168,16 @@ describe('Pre-Send-Guard bei Provider-Default (getModel ohne Modell-ID)', () => 
   });
 });
 
-describe('Bild-Defaults im DE-Kontext (BFL nur bei bewusster Wahl)', () => {
-  it('Sharepic-Szenenhintergrund nutzt regolo-image (Melious) statt flux-pro (BFL)', () => {
+describe('Bild-Defaults im DE-Kontext (BFL nur bei bewusster Wahl, Referenzen nie über Melious)', () => {
+  it('Sharepic-Szenenhintergrund: ohne Referenz regolo-image, mit Referenz (Personenfoto) BFL flux-klein', () => {
     expect(sceneModel().id).toBe('flux-pro');
+    expect(sceneModel(true).id).toBe('flux-pro');
     runWithModelCostPolicy(dePolicy(), () => {
       expect(sceneModel().id).toBe('regolo-image');
       expect(sceneModel().backend).toBe('melious');
+      // Referenzbild darf nie über Melious (nur Text-zu-Bild) — BFL Flux Klein
+      expect(sceneModel(true).id).toBe('flux-klein');
+      expect(sceneModel(true).backend).toBe('hosted');
     });
   });
 
