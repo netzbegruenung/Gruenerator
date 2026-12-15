@@ -168,6 +168,12 @@
     --site-color-signal: var(--site-palette-signal);
     --site-color-signal-ink: var(--site-palette-signal-ink);
   }
+  /* Contact and Hero-Bild darken their photo neutrally: 60 % black, no brand tint. The full-bleed
+     hero portrait keeps the green scrim above; only the layer between image and content carries it. */
+  [data-block-type='contact'][data-ground='photo'],
+  [data-block-type='heroImage'][data-ground='photo'] {
+    --site-color-ground: rgb(0 0 0 / 60%);
+  }
 
   :root[data-site-locale='de-AT'] [data-ground='surface'] {
     border-block-start: 0.25rem solid var(--site-palette-rule);

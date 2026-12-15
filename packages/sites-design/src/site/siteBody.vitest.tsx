@@ -209,6 +209,54 @@ describe('SiteBody', () => {
     expect(html(fullSnapshot({ contact_phone: '+49 30 123-45' }))).toContain(
       'href="tel:+493012345"'
     ));
+  it('renders a contact photo as backdrop image plus overlay, a colour contact without', () => {
+    const contactSlice = (s: PublishedSiteSnapshot) => {
+      const out = html(s);
+      const from = out.indexOf('data-block-type="contact"');
+      const to = out.indexOf('<footer', from);
+      return out.slice(from, to < 0 ? undefined : to);
+    };
+    // fullSnapshot's contact carries a background image: photo ground, image, dark overlay layer.
+    const photo = contactSlice(fullSnapshot());
+    expect(photo).toContain('data-ground="photo"');
+    expect(photo).toMatch(/<img[^>]*src="/);
+    expect(photo).toContain('site:bg-ground');
+    // A stored colour with no image: the colour ground, no backdrop, no overlay.
+    const colour = contactSlice(
+      withBlock(fullSnapshot(), 'contact', { backgroundImageUrl: '', background: 'dunkel' })
+    );
+    expect(colour).toContain('data-ground="deep"');
+    expect(colour).not.toContain('site:bg-ground');
+    expect(colour).not.toMatch(/<img/);
+  });
+  it('renders a hero-image photo as backdrop image plus overlay, a colour banner without', () => {
+    const slice = (s: PublishedSiteSnapshot, type: string) => {
+      const out = html(s);
+      const from = out.indexOf(`data-block-type="${type}"`);
+      const to = out.indexOf('<section', from);
+      return out.slice(from, to < 0 ? undefined : to);
+    };
+    // fullSnapshot's heroImage carries an image: photo ground, image, dark overlay layer.
+    const photo = slice(fullSnapshot(), 'heroImage');
+    expect(photo).toContain('data-ground="photo"');
+    expect(photo).toMatch(/<img[^>]*src="/);
+    expect(photo).toContain('site:bg-ground');
+    // A stored colour with no image: the colour ground, no backdrop, no overlay.
+    const colour = slice(
+      withBlock(fullSnapshot(), 'heroImage', { imageUrl: '', background: 'dunkel' }),
+      'heroImage'
+    );
+    expect(colour).toContain('data-ground="deep"');
+    expect(colour).not.toContain('site:bg-ground');
+    expect(colour).not.toMatch(/<img/);
+  });
+  it('links no contact rows publicly when email and phone are empty', () => {
+    const out = html(fullSnapshot({ contact_email: '', contact_phone: '' }));
+    const contact = out.slice(out.indexOf('data-block-type="contact"'), out.indexOf('<footer'));
+    expect(contact).not.toContain('mailto:');
+    expect(contact).not.toContain('tel:');
+    expect(contact).not.toContain('data-empty');
+  });
   it('renders the Austrian Impressum with its paragraphs and the draft notice', () => {
     const out = renderToStaticMarkup(
       <SiteLegalBody
