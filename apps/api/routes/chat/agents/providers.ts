@@ -13,6 +13,11 @@ import {
   GEMMA_31B_PRIMARY,
 } from '../../../services/ai/gemmaHosts.js';
 import { retireLiteLLM } from '../../../services/ai/litellmRetired.js';
+import {
+  assertModelTargetAllowed,
+  filterLarge4Stages,
+  providerAllowedInChain,
+} from '../../../services/ai/modelCostPolicy.js';
 import { isVisionCapable } from '../../../services/ai/modelDiscovery.js';
 import { isModelSlow } from '../../../services/ai/modelHealth.js';
 import { pickHealthyTarget } from '../../../services/ai/modelSiblings.js';
@@ -23,6 +28,7 @@ import {
   getCortecsProvider,
   isProviderConfigured,
 } from '../../../services/ai/providerInstances.js';
+import { getDefaultModel as getProviderDefaultModel } from '../../../services/ai/providers.js';
 import { PANDA_FALLBACK_MODEL, PANDA_LANE_MODEL } from '../../../services/ai/textModelPolicy.js';
 import { withWireSafeToolCallIds } from '../../../services/ai/toolCallIds.js';
 import { withUsageTracking } from '../../../services/usage/usageModelMiddleware.js';
@@ -32,16 +38,11 @@ import {
   AVOID_AS_SYNTH,
   mayWriteAnswer,
   LOOP_SYNTH_PRIMARY,
-  UNIFIED_GEMMA_CHAIN,
+  type UNIFIED_GEMMA_CHAIN,
   UNIFIED_LANE_FALLBACKS,
   loopSynthFallbackForContext,
   unifiedGemmaChainForContext,
 } from './autoPolicy.js';
-import {
-  assertModelTargetAllowed,
-  filterLarge4Stages,
-  providerAllowedInChain,
-} from '../../../services/ai/modelCostPolicy.js';
 
 import type { RouteOptions } from '../../../services/ai/providerInstances.js';
 import type { ProviderName } from '../../../services/ai/providers.js';
@@ -651,11 +652,14 @@ export function getModel(
   // Dieselbe Stilllegung wie an der anderen Tür und aus demselben Grund vor
   // allem anderen: services/ai/litellmRetired.ts.
   const live = retireLiteLLM(provider, modelId);
-  const healthy = pickHealthyTarget(live.provider, live.model ?? modelId, options.acceptTarget);
-  const lane = healthy ?? { provider: live.provider, model: live.model ?? modelId };
+  // Das TATSÄCHLICHE Zielmodell vollständig auflösen, bevor der Guard prüft:
+  // ohne Modell-ID ist das der Provider-Default — bei `mistral` Large 4.
+  const requestedModel = live.model ?? modelId ?? getProviderDefaultModel(live.provider);
+  const healthy = pickHealthyTarget(live.provider, requestedModel, options.acceptTarget);
+  const lane = healthy ?? { provider: live.provider, model: requestedModel };
 
   // Pre-Send-Guard der DE-Modellkosten-Regel: unmittelbar vor dem Versand das
-  // tatsächliche Zielmodell prüfen — für DE ohne Ultra-Freigabe darf kein Aufruf
+  // aufgelöste Zielmodell prüfen — für DE ohne Ultra-Freigabe darf kein Aufruf
   // an Large 4 gehen (kontrollierter Abbruch + Alarm-Log, siehe modelCostPolicy.ts).
   assertModelTargetAllowed(lane.provider, lane.model);
 

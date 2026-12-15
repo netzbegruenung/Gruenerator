@@ -104,6 +104,22 @@ describe('setActiveSkillMention', () => {
   });
 });
 
+describe('setSelectedModel — selectedModelSource (DE-Modellkosten-Regel)', () => {
+  it('eine Wahl im Wähler markiert die Quelle als user', () => {
+    useAgentStore.setState({ selectedModel: 'auto', selectedModelSource: 'restored' });
+    useAgentStore.getState().setSelectedModel('gruenerator-ultra');
+    expect(useAgentStore.getState().selectedModel).toBe('gruenerator-ultra');
+    expect(useAgentStore.getState().selectedModelSource).toBe('user');
+    useAgentStore.getState().setSelectedModel('auto');
+    expect(useAgentStore.getState().selectedModelSource).toBe('user');
+  });
+
+  it('aus Persistenz übernommene Werte bleiben restored', () => {
+    useAgentStore.setState({ selectedModel: 'gruenerator-ultra', selectedModelSource: 'restored' });
+    expect(useAgentStore.getState().selectedModelSource).toBe('restored');
+  });
+});
+
 describe('setSelectedAgent / resetThreadContext / resetChatContext', () => {
   it('räumen die Rezept-Id mit der Skill-Mention gemeinsam ab', () => {
     useAgentStore.getState().setSelectedAgent('anderer-agent');

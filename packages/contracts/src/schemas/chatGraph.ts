@@ -367,9 +367,10 @@ export const chatStreamBodySchema = z.object({
 
 export const chatResumeBodySchema = z.object({
   threadId: z.string(),
-  // Gleiche additive Markierung wie im stream-Body (Plan
-  // 2026-12-15-de-modellkosten.md): 'user' = ausdrückliche Modellwahl für die
-  // Fortsetzung, sonst gilt die ursprüngliche Auswahl als nicht bestätigt.
+  // Additiv (Plan 2026-12-15-de-modellkosten.md): Modellwahl des fortgesetzten
+  // Zuges + Quelle. Nur 'user' zusammen mit modelId 'gruenerator-ultra' gibt
+  // für DE Large 4 frei; fehlt eins von beiden, gilt die Wahl als nicht bestätigt.
+  modelId: z.string().nullish(),
   modelSelectionSource: z.enum(['user', 'auto']).nullish(),
   // ask_human path (legacy, still used): the human's answer string.
   resume: z.string().optional(),

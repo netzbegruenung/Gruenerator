@@ -4,9 +4,7 @@ import { notifyAiConsentRequired, unauthorizedInfoFromResponse } from '@gruenera
 import { buildMentionToken } from '@gruenerator/shared/utils';
 
 import { hasExplicitMcpScope, parseAllMentions } from '../../lib/mentionParser';
-import { isDeModelCostClient } from '../../lib/modelCostClient';
 import { notifyWarning } from '../../lib/notify';
-import { AUTO_MODEL_ID } from '../../lib/resolveAutoModel';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
 import { useAgentStore } from '../../stores/chatStore';
 import { useDocumentChatStore } from '../../stores/documentChatStore';
@@ -222,6 +220,9 @@ async function* runClientToolResumes(params: {
   callbacks: GrueneratorAdapterCallbacks;
   agentInfo?: { agentId: string; agentMention?: string } | undefined;
   abortSignal?: AbortSignal | undefined;
+  /** Modellwahl des Zuges (DE-Modellkosten-Regel: Resume trägt sie mit). */
+  modelId?: string | undefined;
+  modelSelectionSource?: 'user' | 'auto' | undefined;
 }): AsyncGenerator<ChatModelRunResult, StreamOutcome, void> {
   let current = params.outcome;
   let rounds = 0;
@@ -253,7 +254,15 @@ async function* runClientToolResumes(params: {
     const resumeResponse = await configFetch(endpoints.chatResume, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ threadId, toolName, result }),
+      body: JSON.stringify({
+        threadId,
+        toolName,
+        result,
+        // DE-Modellkosten-Regel: Resume trägt Modellwahl + Quelle mit, damit eine
+        // pausierte Ultra-Nachricht beim Fortsetzen nicht auf Gemma fällt.
+        modelId: params.modelId,
+        modelSelectionSource: params.modelSelectionSource,
+      }),
       signal: params.abortSignal,
     });
     if (!resumeResponse.ok) {
@@ -411,6 +420,8 @@ export function createGrueneratorModelAdapter(
               callbacks,
               agentInfo: config.agentId ? { agentId: config.agentId } : undefined,
               abortSignal,
+              modelId: config.modelId,
+              modelSelectionSource: config.modelSelectionSource,
             });
           }
           if (resumeOutcome.interrupted) {
@@ -444,6 +455,9 @@ export function createGrueneratorModelAdapter(
             body: JSON.stringify({
               threadId: config.threadId,
               resume: answer,
+              // DE-Modellkosten-Regel: Modellwahl + Quelle mitsenden (siehe oben).
+              modelId: config.modelId,
+              modelSelectionSource: config.modelSelectionSource,
             }),
             signal: abortSignal,
           });
@@ -470,6 +484,8 @@ export function createGrueneratorModelAdapter(
               callbacks,
               agentInfo: config.agentId ? { agentId: config.agentId } : undefined,
               abortSignal,
+              modelId: config.modelId,
+              modelSelectionSource: config.modelSelectionSource,
             });
           }
           if (resumeOutcome.interrupted) {
@@ -930,19 +946,6 @@ export function createGrueneratorModelAdapter(
         })(),
       });
 
-      // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): Ultra gilt
-      // nur für EINE Nachricht — nach dem Versand fällt die Auswahl auf
-      // „Automatisch" zurück (nur für betroffene DE-Clients; AT und BGSt
-      // behalten ihre bisherige Bedienung). Serverseitig bleibt die harte
-      // Regel: ohne ausdrückliche Wahl ('user') gibt es für DE kein Large 4.
-      if (
-        requestBody.modelId === 'gruenerator-ultra' &&
-        requestBody.modelSelectionSource === 'user' &&
-        isDeModelCostClient()
-      ) {
-        useAgentStore.setState({ selectedModel: AUTO_MODEL_ID, selectedModelSource: 'restored' });
-      }
-
       let response: Response;
       try {
         response = await configFetch(endpoint, {
@@ -1008,6 +1011,8 @@ export function createGrueneratorModelAdapter(
             callbacks,
             agentInfo: streamAgentInfo,
             abortSignal,
+            modelId: config.modelId,
+            modelSelectionSource: config.modelSelectionSource,
           });
         }
       } catch (err) {

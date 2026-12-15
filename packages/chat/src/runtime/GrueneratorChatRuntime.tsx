@@ -225,6 +225,7 @@ function useGrueneratorThreadRuntime() {
     useShallow((s) => ({
       selectedAgentId: s.selectedAgentId,
       selectedModel: s.selectedModel,
+      selectedModelSource: s.selectedModelSource,
       enabledTools: s.enabledTools,
       selectedNotebookId: s.selectedNotebookId,
       threadMode: s.threadMode,
@@ -335,6 +336,19 @@ function useGrueneratorThreadRuntime() {
       if (useAgentStore.getState().currentThreadId) {
         incrementMessageCount();
         incrementMessageCount();
+      }
+      // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): Ultra gilt
+      // nur für EINE Nachricht — nach ABSCHLUSS des Zuges (nicht beim Versand,
+      // sonst würde eine pausierte Ultra-Nachricht beim Resume auf Gemma
+      // zurückfallen) fällt die Auswahl für betroffene DE-Clients auf
+      // „Automatisch" zurück. AT und BGSt behalten ihre bisherige Bedienung.
+      const s = useAgentStore.getState();
+      if (
+        isDeModelCostClient() &&
+        s.selectedModel === 'gruenerator-ultra' &&
+        s.selectedModelSource === 'user'
+      ) {
+        useAgentStore.setState({ selectedModel: AUTO_MODEL_ID, selectedModelSource: 'restored' });
       }
     },
     [incrementMessageCount]

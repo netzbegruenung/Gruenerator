@@ -195,6 +195,7 @@ import { mountSharedTemplateContractRouter } from './routes/vorlagen/sharedTempl
 import { mountRecentActivityContractRouter } from './routes/workplace/recentActivityContractRouter.js';
 import recentActivityRouter from './routes/workplace/recentActivityController.js';
 import { mountWrappedContractRouter } from './routes/wrapped/wrappedContractRouter.js';
+import { runWithLazyModelCostPolicy } from './services/ai/modelCostPolicy.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
 import { FRIENDS_ADMIN_ONLY } from './services/friends/adminOnlyGate.js';
 import * as tusServiceModule from './services/subtitler/tusService.js';
@@ -205,8 +206,6 @@ import { toUserFacingMessage } from './utils/errors/index.js';
 import { createLogger } from './utils/logger.js';
 import { RouteStatsTracker } from './utils/routeStats.js';
 import { featureFromPath, runWithUsageContext } from './utils/usageContext.js';
-import { runWithLazyModelCostPolicy } from './services/ai/modelCostPolicy.js';
-import { resolveLazyModelCostPolicy } from './services/ai/modelCostPolicyResolver.js';
 
 import type { Application, Request, Response, NextFunction } from 'express';
 
@@ -382,34 +381,12 @@ const publicReadLimiter = isRateLimitDisabled
 
 const log = createLogger('Routes');
 
-const { requireAuth: rawRequireAuth, optionalAuth: rawOptionalAuth } = authMiddleware;
-
-/**
- * Auth-Middleware-Wrapper für die DE-Modellkosten-Regel: sobald requireAuth /
- * optionalAuth das Konto aufgelöst haben, wird die ModelCostPolicy (Instanz +
- * Länderzuordnung aus den verknüpften Anmeldeanbietern) in den Lazy-ALS-Kontext
- * eingetragen, den das `/api/*splat`-Middleware weiter unten aufgespannt hat.
- * Schlägt die Auflösung fehl, bleibt das Konto unbeschränkt (unknown) — ein
- * DB-Ausfall darf keine Anfragen abschiessen (Log ist laut).
- */
-function withModelCostPolicy(
-  mw: (req: Request, res: Response, next: NextFunction) => Promise<void> | void
-): (req: Request, res: Response, next: NextFunction) => void {
-  return (req: Request, res: Response, next: NextFunction): void => {
-    void mw(req, res, (err?: unknown) => {
-      if (err) {
-        next(err);
-        return;
-      }
-      void resolveLazyModelCostPolicy().then(
-        () => next(),
-        () => next()
-      );
-    });
-  };
-}
-const requireAuth = withModelCostPolicy(rawRequireAuth);
-const optionalAuth = withModelCostPolicy(rawOptionalAuth);
+// Die DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md) hängt zentral an
+// der echten Authentifizierung: authMiddleware löst nach erfolgreichem Login
+// die ModelCostPolicy in den Lazy-ALS-Kontext auf, den das /api/*splat-
+// Middleware weiter unten aufspannt — alle Auth-Pfade (auch Notebook-Stream,
+// Imagine/Flux, contract router mit eigenem requireAuth) sind damit abgedeckt.
+const { requireAuth, optionalAuth } = authMiddleware;
 const { tusServer: _tusServer } = tusServiceModule;
 
 // Route usage tracking

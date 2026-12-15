@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 
 import { resolveAutoSelection } from '../agents/autoPolicy.js';
 import {
+  ModelCostPolicyError,
   modelCostPolicyFor,
   runWithModelCostPolicy,
   type ModelCostPolicy,
@@ -19,6 +20,7 @@ import {
 import { laneFallback, laneTarget } from '../../../services/ai/lanes.js';
 import { intermediateLane } from '../../../services/ai/intermediateLanes.js';
 import { resolveAlternative } from '../../../services/ai/modelSiblings.js';
+import { getModel } from '../../../services/ai/providers.js';
 
 import { resolveModel } from './responseStreamingService.js';
 
@@ -53,7 +55,10 @@ describe('resolveAutoSelection mit allowLarge4=false (DE)', () => {
 describe('resolveModel im DE-Kontext', () => {
   it('auto landet auf Gemma, nie auf Large 4', async () => {
     await runWithModelCostPolicy(dePolicy(), async () => {
-      const r = await resolveModel(agentConfig, 'auto', 'req-1', { intent: 'web', complexity: 'complex' });
+      const r = await resolveModel(agentConfig, 'auto', 'req-1', {
+        intent: 'web',
+        complexity: 'complex',
+      });
       expect(r.modelName).not.toMatch(/mistral-large/);
       expect(r.provider).not.toBe('mistral');
     });
@@ -130,10 +135,41 @@ describe('intermediateLanes + Sibling-Kette im DE-Kontext', () => {
   });
 });
 
+describe('Pre-Send-Guard bei Provider-Default (getModel ohne Modell-ID)', () => {
+  it('getModel("mistral") löst den Default mistral-large-4 auf und wird im DE-Kontext blockiert', () => {
+    runWithModelCostPolicy(dePolicy(), () => {
+      // schlägt VOR jeglicher Provider-Instanziierung fehl — kontrollierter Abbruch
+      expect(() => getModel('mistral')).toThrow(ModelCostPolicyError);
+      expect(() => getModel('mistral', undefined)).toThrow(ModelCostPolicyError);
+    });
+    // unbeschränkt kein ModelCostPolicyError (egal ob der Key fehlt)
+    try {
+      getModel('mistral');
+    } catch (err) {
+      expect(err).not.toBeInstanceOf(ModelCostPolicyError);
+    }
+  });
+
+  it('ausdrückliches Ultra-Ziel bleibt im Ultra-Kontext erlaubt', () => {
+    runWithModelCostPolicy(dePolicy(true), () => {
+      try {
+        getModel('mistral', 'mistral-large-4');
+      } catch (err) {
+        expect(err).not.toBeInstanceOf(ModelCostPolicyError);
+      }
+    });
+  });
+});
+
 describe('laneTarget im DE-Kontext', () => {
   it('Mistral/Large-4-Lanes (default, sharepic, editor_ops) laufen auf Gemma', () => {
     runWithModelCostPolicy(dePolicy(), () => {
-      for (const lane of ['default', 'sharepic_headline', 'editor_ops_board', 'board_generation'] as const) {
+      for (const lane of [
+        'default',
+        'sharepic_headline',
+        'editor_ops_board',
+        'board_generation',
+      ] as const) {
         const t = laneTarget(lane);
         expect(t.model).not.toMatch(/mistral-large/);
         expect(t.provider).not.toBe('mistral');
