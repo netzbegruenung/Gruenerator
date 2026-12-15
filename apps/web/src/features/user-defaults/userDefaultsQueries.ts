@@ -93,12 +93,20 @@ export function useSetUserDefault<G extends UserDefaultsGenerator, K extends Use
     },
     onMutate: async ({ generator, key, value }) => {
       await queryClient.cancelQueries({ queryKey: USER_DEFAULTS_QUERY_KEY });
-      const previous = queryClient.getQueryData<UserDefaultsBlob>(USER_DEFAULTS_QUERY_KEY);
-      queryClient.setQueryData<UserDefaultsBlob>(USER_DEFAULTS_QUERY_KEY, (current) => {
-        const next: UserDefaultsBlob = { ...(current ?? {}) };
-        const generatorBlob = { ...(next[generator] ?? {}) } as Record<string, unknown>;
+      const previous = queryClient.getQueryData<UserDefaultsQueryData>(USER_DEFAULTS_QUERY_KEY);
+      queryClient.setQueryData<UserDefaultsQueryData>(USER_DEFAULTS_QUERY_KEY, (current) => {
+        // The cache holds the whole query payload: the blob under `userDefaults` plus the
+        // server-side account flags (modelCostRestricted) — keep both, update only the blob.
+        const next: UserDefaultsQueryData = {
+          ...(current ?? {}),
+          userDefaults: { ...(current?.userDefaults ?? {}) },
+        };
+        const generatorBlob = { ...(next.userDefaults[generator] ?? {}) } as Record<
+          string,
+          unknown
+        >;
         generatorBlob[key as string] = value;
-        next[generator] = generatorBlob as UserDefaultsBlob[G];
+        next.userDefaults[generator] = generatorBlob as UserDefaultsBlob[G];
         return next;
       });
       return { previous };
