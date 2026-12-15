@@ -39,16 +39,11 @@ import { createLogger } from '../../utils/logger.js';
 import { AiProviderError, classifyProviderError } from '../providers/providerErrors.js';
 
 import { executeProvider } from './execution/index.js';
+import { GEMMA_31B_PRIMARY } from './gemmaHosts.js';
 import { intermediateLane } from './intermediateLanes.js';
-import {
-  genericFallbackForContext,
-  laneFallback,
-  laneTarget,
-  resolveLane,
-} from './lanes.js';
+import { genericFallbackForContext, laneFallback, laneTarget, resolveLane } from './lanes.js';
 import { retireLiteLLM } from './litellmRetired.js';
 import { currentRestrictLarge4, isLarge4Target } from './modelCostPolicy.js';
-import { GEMMA_31B_PRIMARY } from './gemmaHosts.js';
 import { jsonCandidatesFromText } from './structuredParsing.js';
 
 import type { IntermediateLaneId } from './intermediateLanes.js';
@@ -232,9 +227,7 @@ function targetFor(call: AiCall): { provider: ProviderName; model: string | null
  * die Mistral-Stufe (Provider-Default Large 4) — siehe genericFallbackForContext.
  */
 function fallbackFor(call: AiCall): readonly ProviderName[] {
-  return call.pinned == null
-    ? laneFallback(resolveLane(call.lane))
-    : genericFallbackForContext();
+  return call.pinned == null ? laneFallback(resolveLane(call.lane)) : genericFallbackForContext();
 }
 
 /**
