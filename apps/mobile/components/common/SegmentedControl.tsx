@@ -1,5 +1,4 @@
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import * as Haptics from 'expo-haptics';
 import { type ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 
@@ -49,12 +48,7 @@ export function SegmentedControl({
         return (
           <Pressable
             key={option.value}
-            onPress={() => {
-              // The tick of a native segmented control — only when the choice
-              // actually moves, so re-tapping the selected segment stays silent.
-              if (!selected) void Haptics.selectionAsync();
-              onChange(option.value);
-            }}
+            onPress={() => onChange(option.value)}
             disabled={option.disabled}
             style={({ pressed }) => [
               styles.pill,
