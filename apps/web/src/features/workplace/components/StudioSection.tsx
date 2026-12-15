@@ -6,9 +6,9 @@ import { Link } from 'react-router-dom';
 
 import { SECTION_LINK } from './arbeitenGrid';
 import { ArbeitenSection } from './ArbeitenSections';
-import { OfficeSection } from './OfficeSection';
 import { PromoCard } from './PromoCard';
 
+import { getToolTheme } from '@/config/toolTheme';
 import { useAuthStore } from '@/stores/authStore';
 
 /** The Network Information API (Chromium only; Safari and Firefox leave it out). */
@@ -187,6 +187,33 @@ function EditorMock() {
   );
 }
 
+const OFFICE_SHEET =
+  'rounded-lg bg-white shadow-[0_14px_28px_-12px_rgba(0,0,0,0.35)] dark:bg-grey-900';
+const OFFICE_LINE = 'block h-1.5 rounded-full bg-grey-200 dark:bg-grey-700';
+
+function OfficePicture() {
+  return (
+    <div aria-hidden className="relative h-[156px] w-[150px]">
+      <span className={cn(OFFICE_SHEET, 'absolute top-3 left-0 h-36 w-28 -rotate-8 opacity-90')} />
+      <span
+        className={cn(
+          OFFICE_SHEET,
+          'absolute top-0 right-0 flex h-[152px] w-[120px] rotate-3 flex-col gap-2 px-3 py-3.5'
+        )}
+      >
+        <span
+          className={cn('block h-2 w-3/4 rounded-full bg-current', getToolTheme('docs')?.icon)}
+        />
+        <span className={OFFICE_LINE} />
+        <span className={OFFICE_LINE} />
+        <span className={cn(OFFICE_LINE, 'w-4/5')} />
+        <span className={cn(OFFICE_LINE, 'mt-1.5')} />
+        <span className={cn(OFFICE_LINE, 'w-3/5')} />
+      </span>
+    </div>
+  );
+}
+
 export function StudioSection() {
   return (
     <ArbeitenSection
@@ -197,23 +224,31 @@ export function StudioSection() {
         </Link>
       }
     >
-      <div className="flex flex-col gap-8">
-        <div className="dashboard-surface dashboard-neutral grid grid-cols-1 gap-4 md:grid-cols-2">
-          <PromoCard
-            title="Sharepics im Chat"
-            text="Thema nennen, Entwürfe bekommen und im Editor anpassen."
-            picture={<SharepicPhone />}
-            theme="canvas-ki"
-          />
-          <PromoCard
-            title="Video-Editor"
-            badge="Neu"
-            text="Reels schneiden, mit Text und Musik. Direkt im Browser."
-            picture={<EditorMock />}
-            theme="studio-videoeditor"
-          />
-        </div>
-        <OfficeSection />
+      <div className="dashboard-surface dashboard-neutral grid grid-cols-1 gap-4 md:grid-cols-3">
+        <PromoCard
+          title="Sharepics im Chat"
+          text="Thema nennen, Entwürfe bekommen und im Editor anpassen."
+          picture={<SharepicPhone />}
+          theme="canvas-ki"
+        />
+        <PromoCard
+          title="Dein Office"
+          text="Dokumente, Tabellen, Präsentationen und Boards gemeinsam bearbeiten."
+          picture={<OfficePicture />}
+          theme="docs"
+          action={
+            <Link to="/workplace" className={SECTION_LINK}>
+              Zum Workplace
+            </Link>
+          }
+        />
+        <PromoCard
+          title="Video-Editor"
+          badge="Neu"
+          text="Reels schneiden, mit Text und Musik. Direkt im Browser."
+          picture={<EditorMock />}
+          theme="studio-videoeditor"
+        />
       </div>
     </ArbeitenSection>
   );
