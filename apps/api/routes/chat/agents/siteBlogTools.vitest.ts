@@ -113,8 +113,10 @@ describe('blog_artikel_schreiben', () => {
     const result = await runner(makeBlogWriteTool)({
       site: 'anna',
       titel: 'Radweg',
-      text: 'Endlich.\n\n![Ein Radweg](stock:radweg)',
+      text: 'Endlich.\n\n![Ein Radweg](stock:Radweg Freiburg)',
     });
+    // A keyword with a space is still a picture, and resolves as written.
+    expect(m.image).toHaveBeenCalledWith('u1', 'stock:Radweg Freiburg');
     const fields = m.create.mock.calls[0]![2] as { body: { content: unknown[] } };
     expect(JSON.stringify(fields.body)).toContain('/api/image-picker/stock-image/rad.jpg');
     expect(result).toMatchObject({ ok: true, editor_link: '/sites/anna/blog/p1' });

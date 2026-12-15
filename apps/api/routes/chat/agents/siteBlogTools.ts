@@ -99,6 +99,26 @@ async function findPost(
     : { ok: false, reason: 'not_found', message: `Keinen Artikel „${ref}“ gefunden` };
 }
 
+/**
+ * `![Bild](stock:Bäume Stadt)`: Markdown ends a target at the first space, so a keyword with
+ * spaces would stay plain text. Encoded here, decoded again in `resolveBodyImages`.
+ */
+export function encodeImageRefs(md: string): string {
+  return md.replace(
+    /(!\[[^\]]*\]\()((?:stock|mediathek|sharepic):[^)]*)(\))/g,
+    (_all, open: string, ref: string, close: string) =>
+      `${open}${ref.trim().replace(/\s/g, '%20')}${close}`
+  );
+}
+
+const decodeRef = (src: string): string => {
+  try {
+    return decodeURIComponent(src);
+  } catch {
+    return src;
+  }
+};
+
 /** Every picture reference of a text → a URL the site accepts, or the first one that fails. */
 async function resolveBodyImages(
   userId: string,
@@ -112,7 +132,7 @@ async function resolveBodyImages(
         if (node.type !== 'image' || typeof node.attrs?.['src'] !== 'string') {
           return content ? { ...node, content } : node;
         }
-        const resolved = await resolveSiteImage(userId, node.attrs['src']);
+        const resolved = await resolveSiteImage(userId, decodeRef(node.attrs['src']));
         if (!resolved.ok) {
           refused ??= resolved.message;
           return node;
@@ -248,7 +268,10 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
 
       let body: ArticleDoc | undefined;
       if (args.text !== undefined) {
-        const resolved = await resolveBodyImages(userId, articleMarkdownToDoc(args.text));
+        const resolved = await resolveBodyImages(
+          userId,
+          articleMarkdownToDoc(encodeImageRefs(args.text))
+        );
         if (!resolved.ok) return { error: resolved.message, note: 'Nichts ist gespeichert.' };
         body = resolved.doc;
       }
@@ -290,10 +313,12 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
       }
       if (!result.ok) return failure(result);
       const post = result.value;
+      // Id and rev in the text too: the MCP bridge passes on only the note of an `ok` answer.
+      const ref = `(Id ${post.id}, rev ${post.rev}, Adresse ${post.slug})`;
       const note =
         post.status === 'published'
-          ? `Änderungen am Artikel „${post.title}“ gespeichert; online steht weiter der veröffentlichte Stand, bis blog_artikel_veroeffentlichen ihn erneuert.`
-          : `Artikel „${post.title || 'ohne Titel'}“ als Entwurf gespeichert: ${articleLink(site, post.id)}. Online erst nach blog_artikel_veroeffentlichen.`;
+          ? `Änderungen am Artikel „${post.title}“ ${ref} gespeichert; online steht weiter der veröffentlichte Stand, bis blog_artikel_veroeffentlichen ihn erneuert.`
+          : `Artikel „${post.title || 'ohne Titel'}“ ${ref} als Entwurf gespeichert: ${articleLink(site, post.id)}. Online erst nach blog_artikel_veroeffentlichen.`;
       groundNote(sourceRegistry, 'Artikel gespeichert', note);
       return {
         ok: true,
@@ -356,7 +381,7 @@ Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die
       if (!result.ok) return failure(result);
       const post = result.value;
       if (!args.veroeffentlichen) {
-        const note = `Artikel „${post.title}“ ist offline und wieder ein Entwurf.`;
+        const note = `Artikel „${post.title}“ ist offline und wieder ein Entwurf (rev ${post.rev}).`;
         groundNote(sourceRegistry, 'Artikel offline', note);
         return { ok: true, rev: post.rev, note };
       }
@@ -364,8 +389,8 @@ Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die
       const siteOnline = 'site' in siteRow && siteRow.site.is_published;
       const url = publicArticleUrl(site, post.slug);
       const note = siteOnline
-        ? `Artikel „${post.title}“ ist veröffentlicht${url ? `: ${url}` : ''}.`
-        : `Artikel „${post.title}“ ist veröffentlicht, aber die Website ist noch nicht online; sichtbar wird er mit ihr (site_veroeffentlichen).`;
+        ? `Artikel „${post.title}“ ist veröffentlicht (rev ${post.rev})${url ? `: ${url}` : ''}.`
+        : `Artikel „${post.title}“ ist veröffentlicht (rev ${post.rev}), aber die Website ist noch nicht online; sichtbar wird er mit ihr (site_veroeffentlichen).`;
       groundNote(sourceRegistry, 'Artikel veröffentlicht', note);
       return { ok: true, rev: post.rev, ...(siteOnline && url ? { oeffentlich: url } : {}), note };
     },
