@@ -330,7 +330,7 @@ beforeEach(() => {
 describe('WorkplacePage', () => {
   it('shows the format strip and the library under one page heading', async () => {
     serve();
-    const { container, user } = renderPage();
+    const { container } = renderPage();
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Woran arbeitest du heute?' })
@@ -348,21 +348,13 @@ describe('WorkplacePage', () => {
       'href',
       '/studio/sharepic/neu?format=newsletter-header'
     );
-    const video = tiles.getByRole('button', { name: 'Video' });
-    expect(within(tiles.getAllByRole('listitem')[0]).getByRole('button')).toBe(video);
+    const video = tiles.getByRole('link', { name: 'Video' });
+    expect(within(tiles.getAllByRole('listitem')[0]).getByRole('link')).toBe(video);
+    expect(video).toHaveAttribute('href', '/video');
+    expect(tiles.queryByRole('link', { name: 'Video-Editor' })).toBeNull();
+    expect(tiles.queryByRole('link', { name: 'Auto-Untertitel' })).toBeNull();
     expect(tiles.queryByRole('button', { name: 'Vorlagen' })).toBeNull();
     expect(tiles.queryByRole('link', { name: 'KI-Schnitt' })).toBeNull();
-    await user.click(video);
-    const videoMenu = within(screen.getByRole('menu'));
-    expect(videoMenu.getByRole('menuitem', { name: 'Video-Editor' })).toHaveAttribute(
-      'href',
-      '/studio/videoeditor'
-    );
-    expect(videoMenu.getByRole('menuitem', { name: 'Auto-Untertitel' })).toHaveAttribute(
-      'href',
-      '/studio/video'
-    );
-    await user.keyboard('{Escape}');
     for (const name of [
       /Dokument/,
       /Tabelle/,

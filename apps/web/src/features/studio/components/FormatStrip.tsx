@@ -3,12 +3,6 @@ import {
   type StudioFormat,
   type StudioFormatAction,
 } from '@gruenerator/shared/studio';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@gruenerator/ui';
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { PiCaretLeft, PiCaretRight } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
@@ -104,6 +98,8 @@ function useScrollEdges() {
   return { ref, edges, page };
 }
 
+const isVideoFormat = (format: StudioFormat) => format.id === 'reel' || format.id === 'untertitel';
+
 /**
  * „Neu erstellen": every format the Workplace starts something in, one tile
  * each. Tiles with a page link there; the others hand their action to the page.
@@ -120,15 +116,8 @@ export function FormatStrip({
   const canSeeAdminTools = useCanSeeAdminTools();
   const { ref: stripRef, edges, page } = useScrollEdges();
   const formats = visibleStudioFormats(canSeeAdminTools);
-  const videoFormats = formats.flatMap((format) =>
-    format.target.kind === 'path' && (format.id === 'reel' || format.id === 'untertitel')
-      ? [{ format, path: format.target.path }]
-      : []
-  );
-  const videoPreview = videoFormats[0]?.format;
-  const otherFormats = formats.filter(
-    (format) => !videoFormats.some((video) => video.format.id === format.id)
-  );
+  const videoPreview = formats.find(isVideoFormat);
+  const otherFormats = formats.filter((format) => !isVideoFormat(format));
 
   return (
     <nav aria-label="Neu erstellen" className="relative">
@@ -148,20 +137,9 @@ export function FormatStrip({
       >
         {videoPreview && (
           <li className="flex">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button type="button" className={TILE}>
-                  <TileBody format={videoPreview} locale={locale} title="Video" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                {videoFormats.map(({ format, path }) => (
-                  <DropdownMenuItem key={format.id} asChild>
-                    <Link to={path}>{format.title}</Link>
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Link to="/video" className={TILE}>
+              <TileBody format={videoPreview} locale={locale} title="Video" />
+            </Link>
           </li>
         )}
         {otherFormats.map((format) => {
