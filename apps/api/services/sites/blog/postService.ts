@@ -155,11 +155,17 @@ export async function listSitePosts(
 }
 
 /** `base`, or `base-2`, `base-3` … whichever no live article of the site uses. */
-async function freeSlug(client: PoolClient, siteId: string, base: string): Promise<string> {
+async function freeSlug(
+  client: PoolClient,
+  siteId: string,
+  base: string,
+  ownId: string | null = null
+): Promise<string> {
   const { rows } = await client.query<{ slug: string }>(
     `SELECT slug FROM site_posts
-      WHERE site_id = $1 AND deleted_at IS NULL AND (slug = $2 OR slug LIKE $2 || '-%')`,
-    [siteId, base]
+      WHERE site_id = $1 AND deleted_at IS NULL AND (slug = $2 OR slug LIKE $2 || '-%')
+        AND ($3::uuid IS NULL OR id <> $3)`,
+    [siteId, base, ownId]
   );
   const taken = new Set(rows.map((row) => row.slug));
   let slug = base;
@@ -171,6 +177,25 @@ async function freeSlug(client: PoolClient, siteId: string, base: string): Promi
 function slugFromTitle(title: string): string {
   const slug = slugifyName(title, 'artikel');
   return sitePostSlugProblem(slug) === null ? slug : `artikel-${slug}`;
+}
+
+/**
+ * Until an article is first published and while nobody chose its address, the address follows
+ * the title, as in WordPress: `artikel-2` becomes `der-neue-radweg` once the title is written.
+ */
+async function slugFollowingTitle(
+  client: PoolClient,
+  siteId: string,
+  row: Pick<SitePostRow, 'id' | 'slug' | 'title' | 'published_at'>,
+  title: string | undefined
+): Promise<string> {
+  if (row.published_at !== null || title === undefined || title.trim() === '') return row.slug;
+  const derived = slugFromTitle(row.title);
+  const followed = row.slug === derived || new RegExp(`^${derived}-\\d+$`).test(row.slug);
+  if (!followed) return row.slug;
+  const next = slugFromTitle(title);
+  if (next === derived) return row.slug;
+  return freeSlug(client, siteId, next, row.id);
 }
 
 type Fields = CreateSitePostBody;
@@ -278,6 +303,7 @@ export async function updateSitePost(
       const row = await lockPost(client, siteId, postId);
       if (!row) return 'not_found' as const;
       if (row.rev !== update.rev) return 'changed' as const;
+      const slug = update.slug ?? (await slugFollowingTitle(client, siteId, row, update.title));
       const focus =
         update.coverImageFocus === undefined ? row.cover_image_focus : update.coverImageFocus;
       await client.query(
@@ -287,7 +313,7 @@ export async function updateSitePost(
          WHERE id = $1`,
         [
           postId,
-          update.slug ?? row.slug,
+          slug,
           update.title ?? row.title,
           update.excerpt ?? row.excerpt,
           JSON.stringify(update.body ?? row.body),

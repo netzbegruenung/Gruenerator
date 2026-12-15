@@ -109,6 +109,26 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
     expect(refused).toMatchObject({ ok: false, reason: 'forbidden' });
   });
 
+  it('lets the address follow the title until someone chooses one', async () => {
+    const empty = unwrap(await posts.createSitePost(owner, siteId, {}));
+    expect(empty.slug).toMatch(/^artikel(-\d+)?$/);
+    const titled = unwrap(
+      await posts.updateSitePost(owner, siteId, empty.id, { rev: empty.rev, title: 'Tempo 30' })
+    );
+    expect(titled.slug).toBe('tempo-30');
+    const renamed = unwrap(
+      await posts.updateSitePost(owner, siteId, empty.id, { rev: titled.rev, title: 'Tempo 20' })
+    );
+    expect(renamed.slug).toBe('tempo-20');
+    const chosen = unwrap(
+      await posts.updateSitePost(owner, siteId, empty.id, { rev: renamed.rev, slug: 'mein-weg' })
+    );
+    const kept = unwrap(
+      await posts.updateSitePost(owner, siteId, empty.id, { rev: chosen.rev, title: 'Anders' })
+    );
+    expect(kept.slug).toBe('mein-weg');
+  });
+
   it('refuses a write on a stale rev and an address another article holds', async () => {
     const post = unwrap(await posts.createSitePost(owner, siteId, { title: 'Rev' }));
     const saved = unwrap(
