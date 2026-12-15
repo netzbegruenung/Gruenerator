@@ -348,12 +348,13 @@ describe('WorkplacePage', () => {
       'href',
       '/studio/sharepic/neu?format=newsletter-header'
     );
-    expect(tiles.getByRole('link', { name: 'Video-Editor' })).toHaveAttribute(
-      'href',
-      '/studio/videoeditor'
-    );
+    const video = tiles.getByRole('link', { name: 'Video' });
+    expect(within(tiles.getAllByRole('listitem')[0]).getByRole('link')).toBe(video);
+    expect(video).toHaveAttribute('href', '/video');
+    expect(tiles.queryByRole('link', { name: 'Video-Editor' })).toBeNull();
+    expect(tiles.queryByRole('link', { name: 'Auto-Untertitel' })).toBeNull();
+    expect(tiles.queryByRole('button', { name: 'Vorlagen' })).toBeNull();
     expect(tiles.queryByRole('link', { name: 'KI-Schnitt' })).toBeNull();
-    expect(tiles.getByRole('link', { name: /Auto-Untertitel/ })).toBeInTheDocument();
     for (const name of [
       /Dokument/,
       /Tabelle/,
