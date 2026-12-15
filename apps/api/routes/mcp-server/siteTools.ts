@@ -1,5 +1,6 @@
 /**
- * Sites über MCP: dieselben Werkzeuge wie im Chat (`routes/chat/agents/siteTools.ts`),
+ * Sites über MCP: dieselben Werkzeuge wie im Chat (`routes/chat/agents/siteTools.ts`,
+ * für den Blog `siteBlogTools.ts`),
  * Lesen unter `content:read`, Anlegen, Bearbeiten und Veröffentlichen unter `content:write`.
  *
  * Registriert nur bei Sites-Freischaltung (`sitesEntitled` in `serverFactory.ts`, aus dem
@@ -10,6 +11,12 @@
  */
 import { z } from 'zod';
 
+import {
+  makeBlogDeleteTool,
+  makeBlogPublishTool,
+  makeBlogReadTool,
+  makeBlogWriteTool,
+} from '../chat/agents/siteBlogTools.js';
 import {
   makeSiteCreateTool,
   makeSiteEditTool,
@@ -28,6 +35,10 @@ export const SITES_MCP_CREATE_TOOL = 'site_anlegen';
 export const SITES_MCP_EDIT_TOOL = 'site_bearbeiten';
 export const SITES_MCP_PUBLISH_TOOL = 'site_veroeffentlichen';
 export const SITES_MCP_REBUILD_TOOL = 'site_neu_aufbauen';
+export const BLOG_MCP_READ_TOOL = 'blog_lesen';
+export const BLOG_MCP_WRITE_TOOL = 'blog_artikel_schreiben';
+export const BLOG_MCP_PUBLISH_TOOL = 'blog_artikel_veroeffentlichen';
+export const BLOG_MCP_DELETE_TOOL = 'blog_artikel_loeschen';
 
 /** `editor_link` on any level → absolute, so the link works outside the app. */
 export function absolutizeEditorLinks(value: unknown): unknown {
@@ -102,6 +113,14 @@ const CONFIRM_SHAPE = {
     .describe('Erst nach ausdrücklichem Ja der Person auf true setzen.'),
 };
 
+const blogPublishNote = (args: ToolArgs) =>
+  args.veroeffentlichen === false
+    ? `Artikel „${String(args.artikel ?? '')}“ offline nehmen? Er wird wieder Entwurf. Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`
+    : `Artikel „${String(args.artikel ?? '')}“ mit seinem aktuellen Stand im Blog veröffentlichen? Sobald die Website online ist, sehen ihn alle. Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`;
+
+const blogDeleteNote = (args: ToolArgs) =>
+  `Artikel „${String(args.artikel ?? '')}“ in den Papierkorb legen? Ein veröffentlichter ist sofort offline; wiederherstellen geht 30 Tage lang. Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`;
+
 const publishNote = (args: ToolArgs) =>
   args.veroeffentlichen === false
     ? `Website „${String(args.site ?? '')}“ offline nehmen? Der Entwurf bleibt erhalten. Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`
@@ -124,8 +143,37 @@ export function registerSiteTools(
         'Liest die eigenen Websites der Person (Sites, öffentlich unter grsites.de; nur mit Freischaltung). Ohne site: die Liste mit Titel, Adresse, Rolle, Status und Editor-Link. Mit site (Adresse, Id oder Titel): die Website als Gliederung, mit Seitenfeldern und den Seiten in Reihenfolge (Startseite zuerst; Id, slug, title, path, rev) samt ihren Blöcken (Id, Typ, Text als Markdown, rev) und unter publish, was dem Veröffentlichen noch fehlt. Vor jedem site_bearbeiten aufrufen: Ids und revs kommen nur von hier.',
       readOnly: true,
     });
+    registerAiTool(server, BLOG_MCP_READ_TOOL, wrapped(makeBlogReadTool(ctx)), {
+      title: 'Blog lesen',
+      description:
+        'Liest den Blog einer eigenen Website. Ohne artikel: die Artikel (Id, Titel, Adresse, Status, Datum, Kategorien, Schlagwörter, rev) und die Kategorien und Schlagwörter der Website. Mit artikel (Id oder Adresse): ein Artikel ganz, der Text als Markdown, mit rev. Vor jedem Ändern, Veröffentlichen oder Löschen aufrufen: Ids und revs kommen nur von hier.',
+      readOnly: true,
+    });
   }
   if (opts.write !== true) return;
+  registerAiTool(server, BLOG_MCP_WRITE_TOOL, wrapped(makeBlogWriteTool(ctx)), {
+    title: 'Blog-Artikel schreiben',
+    description:
+      'Legt einen Artikel im Blog einer Website als Entwurf an (ohne artikel) oder ändert einen (mit artikel und rev aus blog_lesen); nur die genannten Felder ändern sich, veröffentlicht wird nichts. text als Markdown (Absätze, ## und ###, Listen, fett, kursiv, Links, Zitate mit >, Bilder als eigene Zeile ![Beschreibung](stock:<Stichwort>) oder ![Beschreibung](mediathek:<id>)); titelbild als stock:<Stichwort> oder mediathek:<id>; kategorien (höchstens 5) und schlagwoerter (höchstens 15) als Namen, neue werden angelegt. Bei error="changed" neu lesen und mit der neuen rev wiederholen.',
+  });
+  registerAiTool(
+    server,
+    BLOG_MCP_PUBLISH_TOOL,
+    wrapped(makeBlogPublishTool(ctx), blogPublishNote),
+    {
+      title: 'Blog-Artikel veröffentlichen',
+      description:
+        'Veröffentlicht einen Artikel mit seinem aktuellen Stand (veroeffentlichen=true, auch zum Erneuern) oder nimmt ihn offline (false). Braucht rev aus blog_lesen. Nur Admins der Website; sichtbar wird er, sobald auch die Website online ist. Zweischrittig: ohne confirm=true kommt nur eine Bestätigungsfrage zurück, und nichts ändert sich.',
+      extraShape: CONFIRM_SHAPE,
+      openWorld: true,
+    }
+  );
+  registerAiTool(server, BLOG_MCP_DELETE_TOOL, wrapped(makeBlogDeleteTool(ctx), blogDeleteNote), {
+    title: 'Blog-Artikel löschen',
+    description:
+      'Legt einen Artikel in den Papierkorb (30 Tage wiederherstellbar); ein veröffentlichter ist sofort offline. Nur Admins der Website. Zweischrittig: ohne confirm=true kommt nur eine Bestätigungsfrage zurück.',
+    extraShape: CONFIRM_SHAPE,
+  });
   registerAiTool(server, SITES_MCP_CREATE_TOOL, wrapped(makeSiteCreateTool(ctx)), {
     title: 'Website anlegen',
     description:

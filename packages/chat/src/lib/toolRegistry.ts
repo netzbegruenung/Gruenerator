@@ -149,6 +149,10 @@ export const UI_TOOL_NAMES = z.enum([
   'site_bearbeiten',
   'site_neu_aufbauen',
   'site_veroeffentlichen',
+  'blog_lesen',
+  'blog_artikel_schreiben',
+  'blog_artikel_veroeffentlichen',
+  'blog_artikel_loeschen',
 ]);
 export type UiToolName = z.infer<typeof UI_TOOL_NAMES>;
 
@@ -1559,6 +1563,24 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   site_veroeffentlichen: entry('site_veroeffentlichen', 'text-note', (_a, r) => ({
     kind: 'text-note',
     text: getString(r, 'error') ?? getString(r, 'note') ?? 'Website veröffentlicht',
+  })),
+  blog_lesen: entry('blog_lesen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text:
+      getString(r, 'error') ??
+      (getString(r, 'titel') ? `Artikel „${getString(r, 'titel')}" gelesen` : 'Blog gelesen'),
+  })),
+  blog_artikel_schreiben: entry('blog_artikel_schreiben', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'note') ?? getString(r, 'error') ?? 'Artikel gespeichert',
+  })),
+  blog_artikel_veroeffentlichen: entry('blog_artikel_veroeffentlichen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Artikel veröffentlicht',
+  })),
+  blog_artikel_loeschen: entry('blog_artikel_loeschen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Artikel gelöscht',
   })),
 };
 

@@ -151,6 +151,12 @@ import { makeCheckSharepicTool } from './sharepicCheckTool.js';
 import { makeEditSharepicTool, makeReadSharepicTool } from './sharepicLoopTools.js';
 import { hasThreadSheet, makeEditSheetTool, makeReadSheetTool } from './sheetLoopTools.js';
 import {
+  makeBlogDeleteTool,
+  makeBlogPublishTool,
+  makeBlogReadTool,
+  makeBlogWriteTool,
+} from './siteBlogTools.js';
+import {
   makeSiteCreateTool,
   makeSiteEditTool,
   makeSitePublishTool,
@@ -1320,6 +1326,13 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
       tools.site_neu_aufbauen = makeSiteRebuildTool(personalCtx);
       if (!state.siteScope || state.siteScope.role === 'admin') {
         tools.site_veroeffentlichen = makeSitePublishTool(personalCtx);
+      }
+      // Der Blog der Website: Schreiben bleibt privat, Veröffentlichen und Löschen fragen.
+      tools.blog_lesen = makeBlogReadTool(personalCtx);
+      tools.blog_artikel_schreiben = makeBlogWriteTool(personalCtx);
+      if (!state.siteScope || state.siteScope.role === 'admin') {
+        tools.blog_artikel_veroeffentlichen = makeBlogPublishTool(personalCtx);
+        tools.blog_artikel_loeschen = makeBlogDeleteTool(personalCtx);
       }
     }
     if (state.enabledTools?.['media'] !== false) {

@@ -1,0 +1,398 @@
+/**
+ * Der Blog einer Website im Chat: `blog_lesen`, `blog_artikel_schreiben`,
+ * `blog_artikel_veroeffentlichen` und `blog_artikel_loeschen`.
+ *
+ * Artikel liegen nicht im Y.Doc der Website, sondern in `site_posts`; jede Tür (REST, Chat,
+ * MCP) schreibt über dieselben Dienste (`services/sites/blog/`), mit derselben `rev`-Prüfung
+ * und denselben Rollen. Schreiben ändert nur den Arbeitsstand und bleibt privat; nach außen
+ * sichtbar wird erst das Veröffentlichen, und das fragt wie Löschen über das Freigabe-Gate
+ * (`INTERNAL_APPROVAL_REQUIRED_TOOLS`). Website-Auswahl und Freischaltung wie `siteTools.ts`.
+ */
+import {
+  createSitePostBodySchema,
+  SITE_POST_CHANGED_CODE,
+  updateSitePostBodySchema,
+  type ArticleDoc,
+  type ArticleNode,
+  type SitePost,
+  type SitePostListItem,
+} from '@gruenerator/contracts';
+import { articleDocToMarkdown, articleMarkdownToDoc } from '@gruenerator/contracts/site-markdown';
+import { tool, type Tool } from 'ai';
+import { z } from 'zod';
+
+import { type BlogFailure, type BlogResult } from '../../../services/sites/blog/blogResult.js';
+import {
+  createSitePost,
+  getSitePost,
+  listSitePosts,
+  publishSitePost,
+  trashSitePost,
+  updateSitePost,
+} from '../../../services/sites/blog/postService.js';
+import { listSiteTerms } from '../../../services/sites/blog/termService.js';
+import { findSite } from '../../../services/sites/siteDraftOps.js';
+import { resolveSiteImage } from '../../../services/sites/siteImages.js';
+import { publicSiteUrl } from '../../../services/sites/siteService.js';
+
+import {
+  NO_SESSION,
+  groundNote,
+  refuseForbiddenAction,
+  requireUserId,
+  type PersonalToolCtx,
+} from './personalDataTools.js';
+import { SITE_REF, editorPath, targetSite } from './siteTools.js';
+
+export const BLOG_READ_TOOL = 'blog_lesen';
+export const BLOG_WRITE_TOOL = 'blog_artikel_schreiben';
+export const BLOG_PUBLISH_TOOL = 'blog_artikel_veroeffentlichen';
+export const BLOG_DELETE_TOOL = 'blog_artikel_loeschen';
+
+type Site = { id: string; subdomain: string };
+
+const ARTICLE_REF = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .describe('Id oder Adresse (slug) des Artikels aus blog_lesen');
+
+const blogLink = (site: Site) => `${editorPath(site.subdomain)}/blog`;
+const articleLink = (site: Site, postId: string) =>
+  `${blogLink(site)}/${encodeURIComponent(postId)}`;
+
+/** Where a published article stands online; null without a configured sites host. */
+function publicArticleUrl(site: Site, slug: string): string | null {
+  const base = publicSiteUrl(site.subdomain);
+  return base ? `${base}/blog/${slug}` : null;
+}
+
+/** A refusal of the services, said so the model can act on it. */
+function failure(result: BlogFailure) {
+  if (result.reason === 'conflict' && result.code === SITE_POST_CHANGED_CODE) {
+    return {
+      error: 'changed',
+      note: 'Der Artikel wurde seit dem Lesen geändert (z. B. im Editor). Nichts ist gespeichert. Lies ihn mit blog_lesen neu und wiederhole die Änderung mit der neuen rev.',
+    };
+  }
+  return {
+    error: result.message,
+    ...(result.reason === 'invalid' && result.issues
+      ? { issues: result.issues.map((issue) => ({ path: issue.field, message: issue.message })) }
+      : {}),
+  };
+}
+
+/** The article a call means: by id, else by its address. */
+async function findPost(
+  userId: string,
+  siteId: string,
+  ref: string
+): Promise<BlogResult<SitePostListItem>> {
+  const list = await listSitePosts(userId, siteId, {});
+  if (!list.ok) return list;
+  const needle = ref.trim().toLowerCase();
+  const post = list.value.posts.find((p) => p.id === ref.trim() || p.slug === needle);
+  return post
+    ? { ok: true, value: post }
+    : { ok: false, reason: 'not_found', message: `Keinen Artikel „${ref}“ gefunden` };
+}
+
+/** Every picture reference of a text → a URL the site accepts, or the first one that fails. */
+async function resolveBodyImages(
+  userId: string,
+  doc: ArticleDoc
+): Promise<{ ok: true; doc: ArticleDoc } | { ok: false; message: string }> {
+  let refused: string | null = null;
+  const walk = async (nodes: readonly ArticleNode[]): Promise<ArticleNode[]> =>
+    Promise.all(
+      nodes.map(async (node) => {
+        const content = node.content ? await walk(node.content) : undefined;
+        if (node.type !== 'image' || typeof node.attrs?.['src'] !== 'string') {
+          return content ? { ...node, content } : node;
+        }
+        const resolved = await resolveSiteImage(userId, node.attrs['src']);
+        if (!resolved.ok) {
+          refused ??= resolved.message;
+          return node;
+        }
+        return { ...node, attrs: { ...node.attrs, src: resolved.url } };
+      })
+    );
+  const content = await walk(doc.content ?? []);
+  return refused ? { ok: false, message: refused } : { ok: true, doc: { ...doc, content } };
+}
+
+function describePost(site: Site, post: SitePost) {
+  const url = post.status === 'published' ? publicArticleUrl(site, post.slug) : null;
+  return {
+    id: post.id,
+    rev: post.rev,
+    status: post.status === 'published' ? 'veröffentlicht' : 'Entwurf',
+    ...(post.hasUnpublishedChanges ? { unveroeffentlichte_aenderungen: true } : {}),
+    titel: post.title,
+    adresse: post.slug,
+    kurzfassung: post.excerpt,
+    text: articleDocToMarkdown(post.body),
+    titelbild: post.coverImage,
+    autorin: post.authorName,
+    beschreibung: post.metaDescription,
+    kategorien: post.categories.map((term) => term.name),
+    schlagwoerter: post.tags.map((term) => term.name),
+    ...(post.publishedAt ? { veroeffentlicht_am: post.publishedAt } : {}),
+    editor_link: articleLink(site, post.id),
+    ...(url ? { oeffentlich: url } : {}),
+  };
+}
+
+export function makeBlogReadTool(ctx: PersonalToolCtx): Tool {
+  const { state, sourceRegistry } = ctx;
+  return tool({
+    description: `Liest den Blog einer eigenen Website (Sites, grsites.de). Ohne "artikel": die Artikel (Id, Titel, Adresse, Status, Datum, Kategorien, Schlagwörter, rev), dazu die Kategorien und Schlagwörter der Website. Mit "artikel" (Id oder Adresse): ein Artikel ganz, der Text als Markdown, mit "rev".
+
+NUTZE vor jedem Ändern, Veröffentlichen oder Löschen eines Artikels: Ids und revs kommen nur von hier oder aus der Antwort von blog_artikel_schreiben.`,
+    inputSchema: z.object({
+      site: SITE_REF.optional(),
+      artikel: ARTICLE_REF.optional(),
+      status: z.enum(['entwurf', 'veroeffentlicht']).optional(),
+      suche: z.string().trim().max(100).optional().describe('Teil des Titels'),
+    }),
+    execute: async (args) => {
+      const userId = requireUserId(state);
+      if (!userId) return { error: NO_SESSION };
+      const found = await targetSite(state, userId, args.site);
+      if ('error' in found) return { error: found.error };
+      const site = found.site;
+      if (args.artikel) {
+        const ref = await findPost(userId, site.id, args.artikel);
+        if (!ref.ok) return failure(ref);
+        const post = await getSitePost(userId, site.id, ref.value.id);
+        if (!post.ok) return failure(post);
+        groundNote(sourceRegistry, `Artikel „${post.value.title}“`, `Artikel gelesen.`);
+        return describePost(site, post.value);
+      }
+      const [list, terms] = await Promise.all([
+        listSitePosts(userId, site.id, {
+          ...(args.status
+            ? { status: args.status === 'entwurf' ? ('draft' as const) : ('published' as const) }
+            : {}),
+          ...(args.suche ? { q: args.suche } : {}),
+        }),
+        listSiteTerms(userId, site.id),
+      ]);
+      if (!list.ok) return failure(list);
+      if (!terms.ok) return failure(terms);
+      groundNote(
+        sourceRegistry,
+        `Blog von ${site.subdomain}`,
+        `${list.value.posts.length} Artikel gelesen.`
+      );
+      return {
+        artikel: list.value.posts.map((post) => ({
+          id: post.id,
+          rev: post.rev,
+          titel: post.title || '(ohne Titel)',
+          adresse: post.slug,
+          status: post.status === 'published' ? 'veröffentlicht' : 'Entwurf',
+          ...(post.publishedAt ? { veroeffentlicht_am: post.publishedAt } : {}),
+          kategorien: post.categories.map((term) => term.name),
+          schlagwoerter: post.tags.map((term) => term.name),
+        })),
+        kategorien: terms.value.filter((t) => t.kind === 'category').map((t) => t.name),
+        schlagwoerter: terms.value.filter((t) => t.kind === 'tag').map((t) => t.name),
+        website_online: list.value.siteIsPublished,
+        editor_link: blogLink(site),
+        ...(list.value.posts.length === 0
+          ? { note: 'Noch keine Artikel. blog_artikel_schreiben legt einen Entwurf an.' }
+          : {}),
+      };
+    },
+  });
+}
+
+export function makeBlogWriteTool(ctx: PersonalToolCtx): Tool {
+  const { state, sourceRegistry } = ctx;
+  return tool({
+    description: `Legt einen Blog-Artikel einer Website als Entwurf an (ohne "artikel") oder ändert einen (mit "artikel" und "rev" aus blog_lesen). Nur die genannten Felder ändern sich. Gespeichert wird der Arbeitsstand: ein Entwurf bleibt privat, bei einem veröffentlichten Artikel bleibt online der alte Stand, bis blog_artikel_veroeffentlichen ihn erneuert.
+
+- "text" als Markdown: Absätze, "## " und "### ", Listen, **fett**, *kursiv*, Links [Text](https://…), Zitate mit "> ", Bilder als eigene Zeile ![Beschreibung](stock:<Stichwort>) oder ![Beschreibung](mediathek:<id>). Jedes Bild braucht eine Beschreibung. Beim Umschreiben Links, Bilder und Hervorhebungen aus blog_lesen übernehmen.
+- "titelbild": stock:<Stichwort>, mediathek:<id> oder ein Bildpfad aus blog_lesen; "" entfernt es.
+- "kategorien" (höchstens 5) und "schlagwoerter" (höchstens 15) als Namen; neue Namen werden angelegt, die Liste ersetzt die bisherige.
+- "adresse" nur, wenn die Person eine bestimmte will; sonst folgt sie bis zum ersten Veröffentlichen dem Titel.
+- "kurzfassung" steht in der Übersicht, "beschreibung" (höchstens 160 Zeichen) für Suchmaschinen.
+
+Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen rev wiederholen.`,
+    inputSchema: z.object({
+      site: SITE_REF.optional(),
+      artikel: ARTICLE_REF.optional().describe('Weglassen für einen neuen Artikel'),
+      rev: z.number().int().optional().describe('Pflicht beim Ändern: rev aus blog_lesen'),
+      titel: z.string().optional(),
+      text: z.string().optional(),
+      kurzfassung: z.string().optional(),
+      titelbild: z.string().optional(),
+      kategorien: z.array(z.string()).optional(),
+      schlagwoerter: z.array(z.string()).optional(),
+      autorin: z.string().optional(),
+      beschreibung: z.string().optional(),
+      adresse: z.string().optional(),
+    }),
+    execute: async (args) => {
+      const userId = requireUserId(state);
+      if (!userId) return { error: NO_SESSION };
+      const forbidden = refuseForbiddenAction(state);
+      if (forbidden) return forbidden;
+      const found = await targetSite(state, userId, args.site);
+      if ('error' in found) return { error: found.error };
+      const site = found.site;
+
+      let body: ArticleDoc | undefined;
+      if (args.text !== undefined) {
+        const resolved = await resolveBodyImages(userId, articleMarkdownToDoc(args.text));
+        if (!resolved.ok) return { error: resolved.message, note: 'Nichts ist gespeichert.' };
+        body = resolved.doc;
+      }
+      let coverImage: string | undefined;
+      if (args.titelbild !== undefined) {
+        const resolved = await resolveSiteImage(userId, args.titelbild);
+        if (!resolved.ok) return { error: resolved.message, note: 'Nichts ist gespeichert.' };
+        coverImage = resolved.url;
+      }
+      const fields = {
+        title: args.titel,
+        slug: args.adresse?.trim().toLowerCase(),
+        excerpt: args.kurzfassung,
+        body,
+        coverImage,
+        authorName: args.autorin,
+        metaDescription: args.beschreibung,
+        categories: args.kategorien,
+        tags: args.schlagwoerter,
+      };
+      const defined = Object.fromEntries(
+        Object.entries(fields).filter(([, value]) => value !== undefined)
+      );
+
+      let result: BlogResult<SitePost>;
+      if (!args.artikel) {
+        const parsed = createSitePostBodySchema.safeParse(defined);
+        if (!parsed.success) return invalidFields(parsed.error);
+        result = await createSitePost(userId, site.id, parsed.data);
+      } else {
+        if (args.rev === undefined) {
+          return { error: 'Zum Ändern fehlt "rev": erst blog_lesen, dann mit dieser rev.' };
+        }
+        const ref = await findPost(userId, site.id, args.artikel);
+        if (!ref.ok) return failure(ref);
+        const parsed = updateSitePostBodySchema.safeParse({ ...defined, rev: args.rev });
+        if (!parsed.success) return invalidFields(parsed.error);
+        result = await updateSitePost(userId, site.id, ref.value.id, parsed.data);
+      }
+      if (!result.ok) return failure(result);
+      const post = result.value;
+      const note =
+        post.status === 'published'
+          ? `Änderungen am Artikel „${post.title}“ gespeichert; online steht weiter der veröffentlichte Stand, bis blog_artikel_veroeffentlichen ihn erneuert.`
+          : `Artikel „${post.title || 'ohne Titel'}“ als Entwurf gespeichert: ${articleLink(site, post.id)}. Online erst nach blog_artikel_veroeffentlichen.`;
+      groundNote(sourceRegistry, 'Artikel gespeichert', note);
+      return {
+        ok: true,
+        artikel: { id: post.id, rev: post.rev, adresse: post.slug, status: post.status },
+        editor_link: articleLink(site, post.id),
+        note,
+      };
+    },
+  });
+}
+
+function invalidFields(error: z.ZodError) {
+  const names: Record<string, string> = {
+    title: 'titel',
+    slug: 'adresse',
+    excerpt: 'kurzfassung',
+    body: 'text',
+    coverImage: 'titelbild',
+    authorName: 'autorin',
+    metaDescription: 'beschreibung',
+    categories: 'kategorien',
+    tags: 'schlagwoerter',
+  };
+  return {
+    error: 'invalid',
+    issues: error.issues.map((issue) => {
+      const field = String(issue.path[0] ?? '');
+      return { path: names[field] ?? field, message: issue.message };
+    }),
+    note: 'Nichts ist gespeichert. Korrigiere die genannten Felder.',
+  };
+}
+
+export function makeBlogPublishTool(ctx: PersonalToolCtx): Tool {
+  const { state, sourceRegistry } = ctx;
+  return tool({
+    description: `Veröffentlicht einen Blog-Artikel mit seinem aktuellen Arbeitsstand (veroeffentlichen=true; auch zum Erneuern eines schon veröffentlichten) oder nimmt ihn offline (false; er wird wieder Entwurf). Nur Admins der Website. Braucht "rev" aus blog_lesen bzw. blog_artikel_schreiben. Online sichtbar ist der Artikel, sobald auch die Website veröffentlicht ist.
+
+Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die Oberfläche zeigt ihr den Aufruf, und sie erlaubt oder lehnt ab. Fehlt etwas (Titel, Text), kommen die Hindernisse zurück.`,
+    inputSchema: z.object({
+      site: SITE_REF.optional(),
+      artikel: ARTICLE_REF,
+      rev: z.number().int(),
+      veroeffentlichen: z.boolean(),
+    }),
+    execute: async (args) => {
+      const userId = requireUserId(state);
+      if (!userId) return { error: NO_SESSION };
+      const forbidden = refuseForbiddenAction(state);
+      if (forbidden) return forbidden;
+      const found = await targetSite(state, userId, args.site);
+      if ('error' in found) return { error: found.error };
+      const site = found.site;
+      const ref = await findPost(userId, site.id, args.artikel);
+      if (!ref.ok) return failure(ref);
+      const result = await publishSitePost(userId, site.id, ref.value.id, {
+        action: args.veroeffentlichen ? 'publish' : 'unpublish',
+        rev: args.rev,
+      });
+      if (!result.ok) return failure(result);
+      const post = result.value;
+      if (!args.veroeffentlichen) {
+        const note = `Artikel „${post.title}“ ist offline und wieder ein Entwurf.`;
+        groundNote(sourceRegistry, 'Artikel offline', note);
+        return { ok: true, rev: post.rev, note };
+      }
+      const siteRow = await findSite(userId, site.id);
+      const siteOnline = 'site' in siteRow && siteRow.site.is_published;
+      const url = publicArticleUrl(site, post.slug);
+      const note = siteOnline
+        ? `Artikel „${post.title}“ ist veröffentlicht${url ? `: ${url}` : ''}.`
+        : `Artikel „${post.title}“ ist veröffentlicht, aber die Website ist noch nicht online; sichtbar wird er mit ihr (site_veroeffentlichen).`;
+      groundNote(sourceRegistry, 'Artikel veröffentlicht', note);
+      return { ok: true, rev: post.rev, ...(siteOnline && url ? { oeffentlich: url } : {}), note };
+    },
+  });
+}
+
+export function makeBlogDeleteTool(ctx: PersonalToolCtx): Tool {
+  const { state, sourceRegistry } = ctx;
+  return tool({
+    description: `Legt einen Blog-Artikel in den Papierkorb; ein veröffentlichter ist damit sofort offline. Aus dem Papierkorb lässt er sich 30 Tage lang als Entwurf wiederherstellen. Nur Admins der Website.
+
+Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die Oberfläche zeigt ihr den Aufruf, und sie erlaubt oder lehnt ab.`,
+    inputSchema: z.object({ site: SITE_REF.optional(), artikel: ARTICLE_REF }),
+    execute: async (args) => {
+      const userId = requireUserId(state);
+      if (!userId) return { error: NO_SESSION };
+      const forbidden = refuseForbiddenAction(state);
+      if (forbidden) return forbidden;
+      const found = await targetSite(state, userId, args.site);
+      if ('error' in found) return { error: found.error };
+      const ref = await findPost(userId, found.site.id, args.artikel);
+      if (!ref.ok) return failure(ref);
+      const result = await trashSitePost(userId, found.site.id, ref.value.id);
+      if (!result.ok) return failure(result);
+      const note = `Artikel „${ref.value.title || ref.value.slug}“ liegt im Papierkorb und lässt sich dort 30 Tage lang wiederherstellen.`;
+      groundNote(sourceRegistry, 'Artikel gelöscht', note);
+      return { ok: true, note };
+    },
+  });
+}

@@ -358,6 +358,30 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     iconKey: 'book',
     accent: 'personal',
   },
+  blog_lesen: {
+    label: 'Blog lesen',
+    activeLabel: 'Lese den Blog …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  blog_artikel_schreiben: {
+    label: 'Artikel schreiben',
+    activeLabel: 'Schreibe den Artikel …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  blog_artikel_veroeffentlichen: {
+    label: 'Artikel veröffentlichen',
+    activeLabel: 'Veröffentliche den Artikel …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  blog_artikel_loeschen: {
+    label: 'Artikel löschen',
+    activeLabel: 'Lege den Artikel in den Papierkorb …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
   nuudel_werkzeuge_laden: {
     label: 'nuudel-Werkzeuge',
     activeLabel: 'Öffne die nuudel-Werkzeuge',

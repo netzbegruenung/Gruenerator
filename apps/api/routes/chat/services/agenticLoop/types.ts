@@ -305,6 +305,11 @@ export const TOOL_TIMEOUT_OVERRIDES_MS: Record<string, number> = {
   // Die ganze Generierung wie site_anlegen, dann eine Operationsliste.
   site_neu_aufbauen: 150_000,
   site_veroeffentlichen: 20_000,
+  blog_lesen: 15_000,
+  // Bilder im Text: je Stockbild eine Suche.
+  blog_artikel_schreiben: 60_000,
+  blog_artikel_veroeffentlichen: 15_000,
+  blog_artikel_loeschen: 15_000,
 };
 
 /**

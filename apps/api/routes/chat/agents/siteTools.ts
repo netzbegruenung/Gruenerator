@@ -62,7 +62,7 @@ export const SITE_REBUILD_TOOL = 'site_neu_aufbauen';
 
 export const editorPath = (subdomain: string) => `/sites/${encodeURIComponent(subdomain)}`;
 
-const SITE_REF = z
+export const SITE_REF = z
   .string()
   .trim()
   .min(1)
@@ -72,7 +72,7 @@ const SITE_REF = z
   );
 
 /** The site a call means: the one open in the editor, else the one the model names. */
-async function targetSite(
+export async function targetSite(
   state: ChatGraphState,
   userId: string,
   ref: string | undefined
