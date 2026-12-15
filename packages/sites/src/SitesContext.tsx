@@ -36,9 +36,16 @@ export interface SitesAssistantTarget {
  * own). `Provider` wraps the whole editor, so a running answer survives closing the tab;
  * `Panel` is the thread inside the „Chat“ tab.
  */
+export interface SitesAssistantPanelProps {
+  /** A message to send as soon as the thread is ready (handed over by the creator). */
+  initialMessage: string | null;
+  /** Called once the message is on its way, so it is not sent twice. */
+  onInitialMessageSent: () => void;
+}
+
 export interface SitesAssistant {
   Provider: ComponentType<SitesAssistantTarget & { children: ReactNode }>;
-  Panel: ComponentType;
+  Panel: ComponentType<SitesAssistantPanelProps>;
 }
 
 export interface SitesContextValue {

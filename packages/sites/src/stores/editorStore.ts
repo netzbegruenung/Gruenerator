@@ -48,6 +48,8 @@ interface EditorState {
   insertPreview: InsertPreview | null;
   /** The place picked with „+“ on the canvas; null adds after the selection (else at the end). */
   insertTarget: InsertTarget | null;
+  /** A message for the chat tab, handed over by the creator; sent once the chat is ready. */
+  chatMessage: string | null;
 
   /** Shows another page: the selection and its panel belong to the old one and are dropped. */
   setPage: (pageId: string | null) => void;
@@ -63,6 +65,9 @@ interface EditorState {
   setInsertPreview: (preview: InsertPreview | null) => void;
   /** Picks the place after `afterBlockId` and opens the block picker for it. */
   insertAfter: (afterBlockId: string) => void;
+  /** Opens the chat tab with `message` waiting to be sent there. */
+  handOverChat: (message: string) => void;
+  clearChatMessage: () => void;
 }
 
 const ITEM_ID = /^blocks\.[^.]+\.items\.([^.]+)\./;
@@ -87,6 +92,7 @@ export const useEditorStore = create<EditorState>((set) => ({
   highlightedElement: null,
   insertPreview: null,
   insertTarget: null,
+  chatMessage: null,
 
   setPage: (pageId) =>
     set((state) =>
@@ -158,4 +164,8 @@ export const useEditorStore = create<EditorState>((set) => ({
 
   insertAfter: (afterBlockId) =>
     set({ insertTarget: { afterBlockId }, sidebarTab: 'bausteine', elementPanel: null }),
+
+  handOverChat: (message) => set({ chatMessage: message, sidebarTab: 'chat', elementPanel: null }),
+
+  clearChatMessage: () => set({ chatMessage: null }),
 }));
