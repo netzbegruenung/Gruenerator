@@ -1,7 +1,6 @@
+import { Announcer, Toaster, toast, TooltipProvider } from '@gruenerator/ui';
 import * as Sentry from '@sentry/react';
-
-import type React from 'react';
-
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { lazy, useEffect, useRef, Suspense } from 'react';
 import {
   BrowserRouter as Router,
@@ -11,6 +10,7 @@ import {
   useLocation,
 } from 'react-router-dom';
 
+import './App.css';
 import { GlobalBridges } from './components/common/Layout/GlobalBridges';
 import SuspenseWrapper from './components/common/SuspenseWrapper';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -23,16 +23,20 @@ import LegacyGeneratorRedirect from './components/routing/LegacyGeneratorRedirec
 import RequireAuth from './components/routing/RequireAuth';
 import RouteComponent from './components/routing/RouteComponent';
 import { useScrollRestoration } from './components/utils/commonFunctions';
+import { shouldRetryQuery } from './components/utils/queryRetry';
 import ScrollToTop from './components/utils/ScrollToTop';
+import { toastApiError } from './components/utils/toastError';
 import { routes } from './config/routes';
 import { useFirstRun } from './features/desktop/hooks/useFirstRun';
 import SettingsDialogHost from './features/settings/SettingsDialogHost';
 import { useHydrateUserProfile } from './hooks/useHydrateUserProfile';
+import { startServerRestartNotice } from './lib/serverRestartNotice';
 import { GlobalChatProvider } from './providers/GlobalChatProvider';
 import { type User, useAuthStore } from './stores/authStore';
 import { cleanupDesktopAuth, type DesktopUser, initDesktopAuth } from './utils/desktopAuth';
 import { isDesktopApp, isEmbedded } from './utils/platform';
-import './App.css';
+
+import type React from 'react';
 
 // Names pageload/navigation transactions by route template (see index.tsx).
 const Routes = Sentry.withSentryReactRouterV7Routing(RouterRoutes);
@@ -56,12 +60,6 @@ const ReactQueryDevtools = import.meta.env.DEV
     )
   : () => null;
 
-import { Announcer, Toaster, toast, TooltipProvider } from '@gruenerator/ui';
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-
-import { shouldRetryQuery } from './components/utils/queryRetry';
-import { toastApiError } from './components/utils/toastError';
-import { startServerRestartNotice } from './lib/serverRestartNotice';
 // PopupNutzungsbedingungen moved to inline HTML in index.html — see the
 // `terms-banner` block there. It was the LCP element on / for fresh
 // visitors and waited for the React boot to paint; inline removes that
