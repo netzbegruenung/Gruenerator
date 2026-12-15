@@ -15,7 +15,7 @@ export function useHydrateUserProfile() {
 
   useEffect(() => {
     if (!isSuccess) return;
-    const profile = data?.profile ?? {};
+    const profile = data?.userDefaults?.profile ?? {};
     useUserProfileStore.getState().hydrate({
       roles: profile.roles ?? [],
       // Über `hydrate`, nicht `setActiveRole`: das hier ist der Lesepfad, ein
@@ -27,6 +27,8 @@ export function useHydrateUserProfile() {
       // einer Rolle wäre nicht abwählbar.
       hasChosenRole: 'activeRole' in profile,
       locale: locale || 'de-DE',
+      // Serverseitige DE-Modellkosten-Regel (autoritativ für den Ultra-Reset).
+      modelCostRestricted: data?.modelCostRestricted ?? null,
       isHydrated: true,
     });
   }, [data, isSuccess, locale]);

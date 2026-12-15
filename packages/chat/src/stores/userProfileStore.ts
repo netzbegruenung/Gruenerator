@@ -52,6 +52,14 @@ interface UserProfileState {
   hasChosenRole: boolean;
   locale: string;
   isHydrated: boolean;
+  /**
+   * Serverseitig ermittelte DE-Modellkosten-Regel (Plan
+   * 2026-12-15-de-modellkosten.md): `true`, wenn für dieses Konto Large 4 nur
+   * bei ausdrücklicher Ultra-Wahl erlaubt ist. Kommt mit der user-defaults-
+   * Antwort (`modelCostRestricted`) und ist autoritativ für den Ultra-One-
+   * Shot-Reset — `null` heisst „noch nicht geladen" (Fallback: Locale-Näherung).
+   */
+  modelCostRestricted: boolean | null;
 }
 
 interface UserProfileActions {
@@ -76,6 +84,7 @@ const INITIAL_STATE: UserProfileState = {
   hasChosenRole: false,
   locale: 'de-DE',
   isHydrated: false,
+  modelCostRestricted: null,
 };
 
 export const useUserProfileStore = create<UserProfileStore>()((set) => ({

@@ -195,6 +195,7 @@ import { mountSharedTemplateContractRouter } from './routes/vorlagen/sharedTempl
 import { mountRecentActivityContractRouter } from './routes/workplace/recentActivityContractRouter.js';
 import recentActivityRouter from './routes/workplace/recentActivityController.js';
 import { mountWrappedContractRouter } from './routes/wrapped/wrappedContractRouter.js';
+import { runWithLazyModelCostPolicy } from './services/ai/modelCostPolicy.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
 import { FRIENDS_ADMIN_ONLY } from './services/friends/adminOnlyGate.js';
 import * as tusServiceModule from './services/subtitler/tusService.js';
@@ -380,6 +381,11 @@ const publicReadLimiter = isRateLimitDisabled
 
 const log = createLogger('Routes');
 
+// Die DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md) hängt zentral an
+// der echten Authentifizierung: authMiddleware löst nach erfolgreichem Login
+// die ModelCostPolicy in den Lazy-ALS-Kontext auf, den das /api/*splat-
+// Middleware weiter unten aufspannt — alle Auth-Pfade (auch Notebook-Stream,
+// Imagine/Flux, contract router mit eigenem requireAuth) sind damit abgedeckt.
 const { requireAuth, optionalAuth } = authMiddleware;
 const { tusServer: _tusServer } = tusServiceModule;
 
@@ -410,7 +416,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   // strips the mount prefix, so req.path would arrive without its `/api/...`.
   app.use('/api/*splat', (req: Request, _res: Response, next: NextFunction) => {
     const path = req.originalUrl.split('?')[0] ?? req.originalUrl;
-    runWithUsageContext({ req, feature: featureFromPath(path) }, next);
+    runWithUsageContext({ req, feature: featureFromPath(path) }, () =>
+      runWithLazyModelCostPolicy(req, next)
+    );
   });
 
   // Mobile bundle reach for the admin tab „App-Updates". Read on finish, when

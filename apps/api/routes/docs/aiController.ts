@@ -43,6 +43,7 @@ import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { getModel, isProviderConfigured } from '../chat/agents/providers.js';
 import { type AgentConfig } from '../chat/agents/types.js';
+import { currentRestrictLarge4 } from '../../services/ai/modelCostPolicy.js';
 
 import { checkDocumentWriteAccess } from './documentAccess.js';
 import {
@@ -154,7 +155,13 @@ export async function handleAiRequest(req: TypedRequest<AiRequestBody>, res: Res
     // bis zum 29.08.2026 und war der schlechteste denkbare letzte Halt: es
     // beantwortet einen erzwungenen Tool-Call mit Prosa, und dieser Endpunkt
     // tut nichts anderes als Tools aufzurufen.
-    const providerChain: AgentConfig['provider'][] = ['mistral', 'melious', 'cortecs'];
+    // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): im beschränkten
+    // Kontext führt Mistral Large 4 nicht — die Kette beginnt bei den
+    // Gemma-Hosts, und ein mistral/large-4-Ziel wird auf Gemma umgebogen.
+    const restricted = currentRestrictLarge4();
+    const providerChain: AgentConfig['provider'][] = restricted
+      ? ['melious', 'cortecs', 'mistral']
+      : ['mistral', 'melious', 'cortecs'];
     const provider = providerChain.find((p) => isProviderConfigured(p));
 
     if (!provider) {
@@ -162,6 +169,9 @@ export async function handleAiRequest(req: TypedRequest<AiRequestBody>, res: Res
       return res.status(500).json({ error: 'AI provider not configured' });
     }
 
+    // Im beschränkten Kontext ist `provider` wegen der umsortierten Kette ein
+    // Gemma-Host; steht nur noch mistral zur Verfügung, greift der Pre-Send-
+    // Guard in getModel (kontrollierter Abbruch statt Large-4-Aufruf).
     const modelId = DOCS_AI_MODELS[provider];
     log.info(`[DocsAI] Using provider: ${provider}, model: ${modelId} (format: markdown)`);
     const model = getModel(provider, modelId);

@@ -115,6 +115,8 @@ describe('approval resume runs client tools', () => {
       threadId: THREAD_ID,
       toolName: 'run_python',
       result: { ergebnis: 42 },
+      // DE-Modellkosten-Regel: Resume trägt die Modellwahl des Zuges mit.
+      modelId: 'mistral-medium-2604',
     });
   });
 

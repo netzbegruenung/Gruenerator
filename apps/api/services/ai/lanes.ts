@@ -27,6 +27,11 @@ import {
 } from './gemmaHosts.js';
 import { intermediateLane } from './intermediateLanes.js';
 import { MELIOUS_WIDE_MODEL } from './meliousThinkingFetch.js';
+import {
+  currentRestrictLarge4,
+  isLarge4Target,
+  providerAllowedInChain,
+} from './modelCostPolicy.js';
 
 import type { ProviderName } from './providers.js';
 
@@ -318,10 +323,23 @@ export function laneTarget(
 
   const mainOverride = environment.MAIN_LLM_OVERRIDE;
   if (mainOverride) {
+    // DE-Modellkosten-Regel gilt auch für den Operator-Override: ein Large-4-
+    // Name wird im beschränkten Kontext auf Gemma umgebogen.
+    if (currentRestrictLarge4() && isLarge4Target(providerForModel(mainOverride), mainOverride)) {
+      return { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model };
+    }
     return { provider: providerForModel(mainOverride), model: mainOverride };
   }
 
-  return { provider: row.provider, model: overrides.model ?? row.model };
+  const model = overrides.model ?? row.model;
+  // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): eine Lane, die
+  // fest auf Large 4 zeigt (default, board_generation, editor_ops_*, sharepic_*,
+  // …), läuft im beschränkten Kontext auf dem Gemma-Primär — interne Aufrufe
+  // erhalten keine Ultra-Freigabe, auch nicht in einem Ultra-Chat.
+  if (currentRestrictLarge4() && isLarge4Target(row.provider, model)) {
+    return { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model };
+  }
+  return { provider: row.provider, model };
 }
 
 /**
@@ -390,14 +408,25 @@ export const GENERIC_FALLBACK: readonly ProviderName[] = [
 ];
 
 /**
+ * `GENERIC_FALLBACK` für den aktuellen Request-Kontext. DE-Modellkosten-Regel:
+ * im beschränkten Kontext entfällt `mistral` (Provider-Default ist Large 4) —
+ * bei Ausfall zunächst die verfügbaren Gemma-Varianten, danach ein
+ * verständlicher Fehler statt einer kostenpflichtigen Hochstufung.
+ */
+export function genericFallbackForContext(): readonly ProviderName[] {
+  return GENERIC_FALLBACK.filter(providerAllowedInChain);
+}
+
+/**
  * Failover order after the primary. Two chains: sharepics lead with Mistral
  * because short creative German is what it is best at, everything else leads
- * with the fastest capable lane.
+ * with the fastest capable lane. Im beschränkten DE-Kontext entfällt die
+ * Mistral-Stufe (siehe {@link genericFallbackForContext}).
  */
 export function laneFallback(lane: LaneId): readonly ProviderName[] {
   const primary = AI_LANES[lane].provider;
   const chain = lane.startsWith('sharepic_')
     ? (['mistral', GEMMA_31B_PRIMARY.provider, GEMMA_31B_ALTERNATE.provider] as const)
     : GENERIC_FALLBACK;
-  return chain.filter((p) => p !== primary);
+  return chain.filter((p) => p !== primary && providerAllowedInChain(p));
 }

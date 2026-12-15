@@ -18,7 +18,13 @@ vi.mock('../../services/document-services/DocumentSearchService/index.js', () =>
   getQdrantDocumentService: () => ({ deleteUserDocuments: vi.fn() }),
 }));
 vi.mock('../../services/user/ProfileService.js', () => ({
-  getProfileService: () => ({ deleteProfile, updateProfile }),
+  getProfileService: () => ({
+    deleteProfile,
+    updateProfile,
+    getProfileById: vi.fn(async () => ({ id: 'user-1', user_defaults: {} })),
+    createProfile: vi.fn(async (p: unknown) => p),
+    getUserDefaults: vi.fn(() => ({})),
+  }),
 }));
 vi.mock('../../services/localization/localeCache.js', () => ({ setUserLocale: vi.fn() }));
 vi.mock('../../services/roles/instanceRoleAssignment.js', () => ({
@@ -96,6 +102,38 @@ function updateProfileWith(body: Record<string, unknown>): Promise<{ status: num
     body,
   });
 }
+
+describe('getUserDefaults — modelCostRestricted (DE-Modellkosten-Regel an den Client)', () => {
+  type GetUserDefaults = (args: unknown) => Promise<{
+    status: number;
+    body: { modelCostRestricted?: boolean };
+  }>;
+
+  it('liefert modelCostRestricted=true im beschränkten DE-Kontext, sonst false', async () => {
+    const { modelCostPolicyFor, runWithModelCostPolicy } =
+      await import('../../services/ai/modelCostPolicy.js');
+    const handler = userProfileContractRouter.getUserDefaults as unknown as GetUserDefaults;
+    const args = { req: { user: { id: 'user-1' }, headers: {}, query: {} }, body: {} };
+
+    const restricted = await runWithModelCostPolicy(
+      modelCostPolicyFor({ instanceId: 'production', country: 'DE', userId: 'user-1' }),
+      () => handler(args)
+    );
+    expect(restricted.status).toBe(200);
+    expect(restricted.body.modelCostRestricted).toBe(true);
+
+    // ohne/AT-Kontext: nicht beschränkt
+    const at = await runWithModelCostPolicy(
+      modelCostPolicyFor({ instanceId: 'production', country: 'AT', userId: 'user-1' }),
+      () => handler(args)
+    );
+    expect(at.body.modelCostRestricted).toBe(false);
+
+    // ganz ohne Policy-Kontext (z. B. BGSt): false
+    const none = await handler(args);
+    expect(none.body.modelCostRestricted).toBe(false);
+  });
+});
 
 describe('updateProfile consent withdrawal', () => {
   it('drops the cached start suggestions when AI consent is withdrawn', async () => {

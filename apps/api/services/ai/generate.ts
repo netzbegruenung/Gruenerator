@@ -40,8 +40,15 @@ import { AiProviderError, classifyProviderError } from '../providers/providerErr
 
 import { executeProvider } from './execution/index.js';
 import { intermediateLane } from './intermediateLanes.js';
-import { GENERIC_FALLBACK, laneFallback, laneTarget, resolveLane } from './lanes.js';
+import {
+  genericFallbackForContext,
+  laneFallback,
+  laneTarget,
+  resolveLane,
+} from './lanes.js';
 import { retireLiteLLM } from './litellmRetired.js';
+import { currentRestrictLarge4, isLarge4Target } from './modelCostPolicy.js';
+import { GEMMA_31B_PRIMARY } from './gemmaHosts.js';
 import { jsonCandidatesFromText } from './structuredParsing.js';
 
 import type { IntermediateLaneId } from './intermediateLanes.js';
@@ -207,6 +214,13 @@ function targetFor(call: AiCall): { provider: ProviderName; model: string | null
   // ins Protokoll; genau diese Zeile hat in #3064 den falschen Eindruck erweckt,
   // eine Lane habe gpt-oss ANGEFRAGT. Siehe ./litellmRetired.ts.
   const live = retireLiteLLM(chosen.provider, chosen.model);
+  // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): gepinnte interne
+  // Aufrufe (z. B. Sharepic-RESCUE) sind Nebenaufgaben und bekommen auch in
+  // einem Ultra-Chat keine Large-4-Freigabe — im beschränkten Kontext wird das
+  // Ziel auf den Gemma-Primär umgebogen.
+  if (currentRestrictLarge4() && isLarge4Target(live.provider, live.model)) {
+    return { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model };
+  }
   return { provider: live.provider as ProviderName, model: live.model };
 }
 
@@ -214,10 +228,13 @@ function targetFor(call: AiCall): { provider: ProviderName; model: string | null
  * A pinned call has no lane row to read a chain off, and asking `resolveLane`
  * for one would produce the "nobody routed this" warning the pin exists to
  * answer. It gets the generic chain (`GENERIC_FALLBACK`), die, die jeder
- * gepinnte Typ über den Umschlag erreichte.
+ * gepinnte Typ über den Umschlag erreichte. Im beschränkten DE-Kontext entfällt
+ * die Mistral-Stufe (Provider-Default Large 4) — siehe genericFallbackForContext.
  */
 function fallbackFor(call: AiCall): readonly ProviderName[] {
-  return call.pinned == null ? laneFallback(resolveLane(call.lane)) : GENERIC_FALLBACK;
+  return call.pinned == null
+    ? laneFallback(resolveLane(call.lane))
+    : genericFallbackForContext();
 }
 
 /**

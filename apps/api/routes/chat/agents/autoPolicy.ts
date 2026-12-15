@@ -37,10 +37,16 @@ import {
 import { type ChatIntentId, intentsWithDisposition } from '@gruenerator/shared/chat-intents';
 
 import {
+  GEMMA_31B_ALTERNATE,
   GEMMA_31B_PRIMARY,
   GEMMA_31B_ON_MELIOUS,
   GEMMA_31B_ON_MELIOUS_SPEED,
 } from '../../../services/ai/gemmaHosts.js';
+
+import {
+  currentRestrictLarge4,
+  filterLarge4Stages,
+} from '../../../services/ai/modelCostPolicy.js';
 
 import { getPipelineAgent } from './pipelines/index.js';
 
@@ -364,6 +370,14 @@ export interface AutoSelectionInput {
    * matter how its owner writes.
    */
   materialChars?: number | null | undefined;
+  /**
+   * Darf die präzise Lane (Mistral Medium 3.5, seit 12.10.2026 Large 4) für
+   * diesen Zug angesteuert werden? Default true. Die DE-Modellkosten-Regel
+   * (Plan 2026-12-15-de-modellkosten.md) setzt hier false, wenn das Konto nicht
+   * ausdrücklich `gruenerator-ultra` gewählt hat: `compute`, Agenten-Hint
+   * `precise`, Output-Contracts und Material-Arbeit laufen dann auf Gemma 4.
+   */
+  allowLarge4?: boolean;
 }
 
 /**
@@ -437,6 +451,10 @@ export function resolveAutoSelection(input: AutoSelectionInput): AutoSelection {
       ? input.demotedFromProse
       : (input.intent ?? 'produktion');
   const complexity = input.complexity ?? 'simple';
+  // DE-Modellkosten-Regel: ohne Large-4-Freigabe fällt die präzise Lane auf
+  // Gemma 4 zurück (statt Mistral Medium 3.5 / Large 4).
+  const allowLarge4 = input.allowLarge4 ?? true;
+  const preciseLane = (): AutoLaneId => (allowLarge4 ? MEDIUM : GEMMA);
 
   // Vor allen Overrides: ein Pipeline-Agent hat seine Aufgabe schon
   // festgelegt (`forceIntent: 'produktion'`, eigenes Material, eigene
@@ -472,18 +490,18 @@ export function resolveAutoSelection(input: AutoSelectionInput): AutoSelection {
   // HINT_OVERRIDABLE intent already defaults to GEMMA after the 07.08.2026
   // lane fold, so those branches would be no-ops. Re-add a branch the day a
   // HINT_OVERRIDABLE intent's default stops being GEMMA.
-  let modelId = entry.modelId;
+  let modelId = entry.modelId === MEDIUM && !allowLarge4 ? GEMMA : entry.modelId;
   if (isHintOverridable(intent)) {
     const hint =
       (input.agentId ? getSystemAgent(input.agentId)?.autoRoutingHint : undefined) ??
       (input.recipeMention ? recipeRoutingHint(input.recipeMention) : null);
-    if (hint === 'precise') modelId = MEDIUM;
+    if (hint === 'precise') modelId = preciseLane();
   }
   // AFTER the agent hint on purpose: an output contract is the user's own
   // format order, and format fidelity beats an agent's voice preference. Same
   // scope as the hint — a pinned tool intent stays on its lane regardless.
   if (input.taskShape != null && isHintOverridable(intent)) {
-    modelId = MEDIUM;
+    modelId = preciseLane();
   }
 
   let reasoning = gradeReasoning(entry.reasoning, complexity);
@@ -501,7 +519,7 @@ export function resolveAutoSelection(input: AutoSelectionInput): AutoSelection {
   // Lifts reasoning only, never lowers it: an intent that already asks for more
   // keeps what it asks for.
   if ((input.materialChars ?? 0) >= MATERIAL_LANE_MIN_CHARS && isHintOverridable(intent)) {
-    modelId = MEDIUM;
+    modelId = preciseLane();
     reasoning = 'on';
   }
 
@@ -535,6 +553,30 @@ export const LOOP_SYNTH_PRIMARY = {
   model: GEMMA_31B_PRIMARY.model,
 };
 export const LOOP_SYNTH_FALLBACK = { provider: 'mistral' as const, model: 'mistral-large-4' };
+
+/**
+ * Die Synth-Fallback-Stufe für den aktuellen Request-Kontext.
+ *
+ * DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): ist der Kontext
+ * beschränkt, fällt die Kette nicht auf Large 4 zurück, sondern auf den zweiten
+ * Gemma-Vertragspartner (Cortecs). Sind alle Gemma-Varianten ausgefallen, gibt
+ * es einen verständlichen Fehler statt einer kostenpflichtigen Hochstufung.
+ */
+export function loopSynthFallbackForContext(): {
+  provider: 'mistral' | 'melious' | 'greenpt' | 'cortecs' | 'litellm';
+  model: string;
+} {
+  if (!currentRestrictLarge4()) return LOOP_SYNTH_FALLBACK;
+  return { provider: GEMMA_31B_ALTERNATE.provider, model: GEMMA_31B_ALTERNATE.model };
+}
+
+/**
+ * `UNIFIED_GEMMA_CHAIN` ohne Large-4-Stufe, wenn der aktuelle Kontext beschränkt
+ * ist — der automatische Ausweich am Ende der Gemma-Kette entfällt dann.
+ */
+export function unifiedGemmaChainForContext(): readonly (typeof UNIFIED_GEMMA_CHAIN)[number][] {
+  return filterLarge4Stages(UNIFIED_GEMMA_CHAIN);
+}
 
 /** Wohnt in `gemmaHosts.ts` neben den anderen Gemma-Hosts — von dort zieht
  *  auch `modelSiblings.ts` ihn. Hier re-exportiert für die Ketten unten. */

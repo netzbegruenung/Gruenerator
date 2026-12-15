@@ -1,6 +1,8 @@
 import { useLocalRuntime, type LocalRuntimeOptions } from '@assistant-ui/react-native';
 import {
+  AUTO_MODEL_ID,
   createGrueneratorModelAdapter,
+  isOneShotUltraResetDue,
   useAgentStore,
   type GrueneratorAdapterConfig,
   type StreamMetadata,
@@ -42,6 +44,9 @@ function readAdapterConfig(): GrueneratorAdapterConfig {
   return {
     agentId: agent.selectedAgentId,
     modelId: agent.selectedModel,
+    // DE-Modellkosten-Regel: nur eine ausdrückliche Wahl im Wähler ('user') darf
+    // serverseitig Large 4 freigeben; Persistenz/Auto-Auflösung senden 'auto'.
+    modelSelectionSource: agent.selectedModelSource === 'user' ? 'user' : 'auto',
     enabledTools: agent.enabledTools,
     threadId: agent.currentThreadId,
     selectedNotebookId,
@@ -86,6 +91,15 @@ export function useMobileChatRuntime(opts?: MobileChatRuntimeOptions) {
     if (store.currentThreadId) {
       store.incrementMessageCount();
       store.incrementMessageCount();
+    }
+    // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): Ultra-One-Shot —
+    // nach ABSCHLUSS des Zuges fällt eine ausdrückliche Ultra-Wahl für betroffene
+    // DE-Clients auf „Automatisch" zurück (wie im Webchat).
+    if (isOneShotUltraResetDue(store.selectedModel, store.selectedModelSource)) {
+      useAgentStore.setState({
+        selectedModel: AUTO_MODEL_ID,
+        selectedModelSource: 'restored',
+      });
     }
   }, []);
 

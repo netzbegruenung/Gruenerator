@@ -41,7 +41,9 @@ import { useInterruptSignal, useQueueInterruptGuard } from '../hooks/useQueueInt
 import { adoptRejection } from '../lib/adoptRejection';
 import { getDefaultAgent } from '../lib/agents';
 import { handleDictationError } from '../lib/dictationErrorHandler';
+import { isDeModelCostClient, isOneShotUltraResetDue } from '../lib/modelCostClient';
 import { notifyError } from '../lib/notify';
+import { AUTO_MODEL_ID } from '../lib/resolveAutoModel';
 import { chatSuggestions } from '../lib/suggestions';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 import { useAgentStore } from '../stores/chatStore';
@@ -207,6 +209,7 @@ function useGrueneratorThreadRuntime() {
   const {
     selectedAgentId,
     selectedModel,
+    selectedModelSource,
     enabledTools,
     selectedNotebookId,
     threadMode,
@@ -222,6 +225,7 @@ function useGrueneratorThreadRuntime() {
     useShallow((s) => ({
       selectedAgentId: s.selectedAgentId,
       selectedModel: s.selectedModel,
+      selectedModelSource: s.selectedModelSource,
       enabledTools: s.enabledTools,
       selectedNotebookId: s.selectedNotebookId,
       threadMode: s.threadMode,
@@ -245,6 +249,10 @@ function useGrueneratorThreadRuntime() {
     return {
       agentId: selectedAgentId,
       modelId: selectedModel,
+      // Nur eine ausdrückliche Wahl im Wähler ('user') darf serverseitig Large 4
+      // freigeben (Plan 2026-12-15-de-modellkosten.md); Persistenz und
+      // Auto-Auflösung senden 'auto'.
+      modelSelectionSource: selectedModelSource === 'user' ? 'user' : 'auto',
       enabledTools,
       threadId: useAgentStore.getState().currentThreadId,
       selectedNotebookId,
@@ -261,6 +269,7 @@ function useGrueneratorThreadRuntime() {
   }, [
     selectedAgentId,
     selectedModel,
+    selectedModelSource,
     enabledTools,
     selectedNotebookId,
     threadMode,
@@ -273,6 +282,20 @@ function useGrueneratorThreadRuntime() {
     activeRecipeId,
     pinnedConnector,
   ]);
+
+  // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): eine aus der
+  // Persistenz übernommene Ultra-Voreinstellung wird für betroffene DE-Clients
+  // bei der Umstellung auf „Automatisch" zurückgesetzt — sie war keine
+  // ausdrückliche Wahl dieser Nachricht (Quelle 'restored').
+  useEffect(() => {
+    if (
+      isDeModelCostClient() &&
+      selectedModel === 'gruenerator-ultra' &&
+      selectedModelSource === 'restored'
+    ) {
+      useAgentStore.setState({ selectedModel: AUTO_MODEL_ID, selectedModelSource: 'restored' });
+    }
+  }, [selectedModel, selectedModelSource]);
 
   const fetchFn = useChatConfigStore((s) => s.fetch);
   const onUnauthorized = useChatConfigStore((s) => s.onUnauthorized);
@@ -313,6 +336,15 @@ function useGrueneratorThreadRuntime() {
       if (useAgentStore.getState().currentThreadId) {
         incrementMessageCount();
         incrementMessageCount();
+      }
+      // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): Ultra gilt
+      // nur für EINE Nachricht — nach ABSCHLUSS des Zuges (nicht beim Versand,
+      // sonst würde eine pausierte Ultra-Nachricht beim Resume auf Gemma
+      // zurückfallen) fällt die Auswahl für betroffene DE-Clients auf
+      // „Automatisch" zurück. AT und BGSt behalten ihre bisherige Bedienung.
+      const s = useAgentStore.getState();
+      if (isOneShotUltraResetDue(s.selectedModel, s.selectedModelSource)) {
+        useAgentStore.setState({ selectedModel: AUTO_MODEL_ID, selectedModelSource: 'restored' });
       }
     },
     [incrementMessageCount]

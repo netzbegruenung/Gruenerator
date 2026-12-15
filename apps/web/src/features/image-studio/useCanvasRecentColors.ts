@@ -12,7 +12,7 @@ import {
   USER_DEFAULTS_QUERY_KEY,
   useSetUserDefault,
   useUserDefault,
-  type UserDefaultsBlob,
+  type UserDefaultsQueryData,
 } from '../user-defaults/userDefaultsQueries';
 
 const NO_COLORS: readonly string[] = [];
@@ -48,8 +48,9 @@ export function useCanvasRecentColors(): CanvasRecentColorsState {
         setLocalColors((list) => pushRecentColor(list, color));
         return;
       }
-      const current = queryClient.getQueryData<UserDefaultsBlob>(USER_DEFAULTS_QUERY_KEY);
-      const base = lastSent.current ?? storedColors(current?.canvasEditor?.recentColors);
+      const current = queryClient.getQueryData<UserDefaultsQueryData>(USER_DEFAULTS_QUERY_KEY);
+      const base =
+        lastSent.current ?? storedColors(current?.userDefaults?.canvasEditor?.recentColors);
       const next = pushRecentColor(base, color);
       lastSent.current = next;
       mutate({ generator: 'canvasEditor', key: 'recentColors', value: [...next] });
