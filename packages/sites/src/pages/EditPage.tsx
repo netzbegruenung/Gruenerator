@@ -9,7 +9,6 @@ import { EditorSkeleton } from '../editor/EditorSkeleton';
 import { SiteEditor } from '../editor/SiteEditor';
 import { CurrentSiteProvider, useSiteByHandle } from '../hooks/useSite';
 import { useSitesPaths } from '../SitesContext';
-import { useEditorStore } from '../stores/editorStore';
 
 import { useBackToOverview } from './useBackToOverview';
 
@@ -29,8 +28,7 @@ export function EditPage({ handle, onExit, blog = null }: EditPageProps) {
   const { site, role, group, publicOrigin, locale, isLoading, error, refetch } =
     useSiteByHandle(handle);
   const navigate = useNavigate();
-  const location = useLocation();
-  const routeState: unknown = location.state;
+  const routeState: unknown = useLocation().state;
   const paths = useSitesPaths();
   const backToOverview = useBackToOverview();
   const back = onExit ?? backToOverview;
@@ -46,19 +44,6 @@ export function EditPage({ handle, onExit, blog = null }: EditPageProps) {
         : paths.blog(canonical);
     void navigate(target, { replace: true, state: routeState });
   }, [blog, canonical, navigate, paths, routeState]);
-
-  // A change asked for in the creator goes on in the chat tab. It leaves the history entry, so
-  // going back and forth does not send it again.
-  const chatMessage =
-    typeof routeState === 'object' && routeState !== null && 'chatMessage' in routeState
-      ? routeState.chatMessage
-      : null;
-  useEffect(() => {
-    if (typeof chatMessage !== 'string' || !chatMessage) return;
-    useEditorStore.getState().handOverChat(chatMessage);
-    const { chatMessage: _sent, ...rest } = routeState as Record<string, unknown>;
-    void navigate(location.pathname, { replace: true, state: rest });
-  }, [chatMessage, navigate, location.pathname, routeState]);
 
   if (isLoading) return <EditorSkeleton label="Seite wird geladen" />;
 

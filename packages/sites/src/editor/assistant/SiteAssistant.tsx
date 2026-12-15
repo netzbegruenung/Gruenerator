@@ -52,15 +52,13 @@ export function SiteAssistantProvider({
 /** The „Chat“ tab: what a message refers to, then the thread. */
 export function SiteAssistantTab() {
   const assistant = useSitesAssistant();
-  const chatMessage = useEditorStore((s) => s.chatMessage);
-  const clearChatMessage = useEditorStore((s) => s.clearChatMessage);
   if (!assistant) return null;
   const { Panel } = assistant;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <SelectionChip />
       <div className="min-h-0 flex-1">
-        <Panel initialMessage={chatMessage} onInitialMessageSent={clearChatMessage} />
+        <Panel />
       </div>
     </div>
   );

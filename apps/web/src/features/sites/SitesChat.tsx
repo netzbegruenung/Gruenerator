@@ -3,7 +3,6 @@
 /* eslint-disable react-hooks/refs --
    Latest-ref pattern: the selection reader is mirrored into a ref so the memoized adapter
    reads the live selection without rebuilding. */
-import { useAui } from '@assistant-ui/react';
 import {
   EditorAssistantProvider,
   GrueneratorThread,
@@ -12,12 +11,8 @@ import {
   type EditorSurfaceAdapter,
 } from '@gruenerator/chat';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
-import {
-  type SitesAssistant,
-  type SitesAssistantPanelProps,
-  type SitesAssistantTarget,
-} from '@gruenerator/sites';
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { type SitesAssistant, type SitesAssistantTarget } from '@gruenerator/sites';
+import { useMemo, useRef, type ReactNode } from 'react';
 
 import { useAuthStore } from '@/stores/authStore';
 
@@ -103,22 +98,7 @@ function Status({ children }: { children: ReactNode }) {
   );
 }
 
-/** Sends the creator's change request into this site's thread, once. */
-function SendHandedOver({ initialMessage, onInitialMessageSent }: SitesAssistantPanelProps) {
-  const aui = useAui();
-  // StrictMode runs the effect twice before the cleared store reaches this prop.
-  const sent = useRef<string | null>(null);
-  useEffect(() => {
-    if (!initialMessage || sent.current === initialMessage) return;
-    sent.current = initialMessage;
-    onInitialMessageSent();
-    aui.composer.setText(initialMessage);
-    aui.composer.send();
-  }, [aui, initialMessage, onInitialMessageSent]);
-  return null;
-}
-
-function SitesChatPanel(props: SitesAssistantPanelProps) {
+function SitesChatPanel() {
   const state = useEditorAssistant();
   const userLocale = useAuthStore((s) => s.locale);
   if (state.status === 'guest') {
@@ -129,16 +109,13 @@ function SitesChatPanel(props: SitesAssistantPanelProps) {
     return <Status>Chat konnte nicht geladen werden: {state.error.message}</Status>;
   }
   return (
-    <>
-      <SendHandedOver {...props} />
-      <GrueneratorThread
-        userLocale={userLocale}
-        firstName={state.userName ?? null}
-        density="compact"
-        showToolToggles={false}
-        openingQuestions={OPENING_QUESTIONS}
-      />
-    </>
+    <GrueneratorThread
+      userLocale={userLocale}
+      firstName={state.userName ?? null}
+      density="compact"
+      showToolToggles={false}
+      openingQuestions={OPENING_QUESTIONS}
+    />
   );
 }
 
