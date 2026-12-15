@@ -117,6 +117,7 @@ import {
   GEMMA_31B_ON_MELIOUS_SPEED,
   GEMMA_31B_PRIMARY,
 } from './gemmaHosts.js';
+import { currentRestrictLarge4, isLarge4Target } from './modelCostPolicy.js';
 
 import type { ProviderName } from './providers.js';
 
@@ -525,5 +526,20 @@ export type IntermediateLaneId = keyof typeof INTERMEDIATE_LANES;
  * Aufrufstelle.
  */
 export function intermediateLane(lane: IntermediateLaneId): IntermediateLaneConfig {
-  return INTERMEDIATE_LANES[lane];
+  const config = INTERMEDIATE_LANES[lane];
+  // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): die globale
+  // Tabelle bleibt unverändert (parallele AT-Anfragen behalten ihre
+  // Konfiguration), aber im beschränkten Request-Kontext wird jedes Large-4-Ziel
+  // — Primär wie Ausweich (compute-Primär, heavy-Fallback) — auf den
+  // Gemma-Primär umgebogen. Interne Stufen bekommen keine Ultra-Freigabe.
+  if (!currentRestrictLarge4()) return config;
+  const remap = (t: LaneTarget): LaneTarget =>
+    isLarge4Target(t.provider, t.model)
+      ? { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model }
+      : t;
+  return {
+    ...config,
+    ...remap(config),
+    fallback: config.fallback.map(remap),
+  };
 }

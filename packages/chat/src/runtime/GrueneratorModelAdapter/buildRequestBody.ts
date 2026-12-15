@@ -260,6 +260,12 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
         : {}),
       mode: config.notebookMode || DEFAULT_NOTEBOOK_DEPTH,
       threadId: config.threadId,
+      // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): das
+      // Notebook-Endpoint liest `model`/`modelSelectionSource` — ohne Quelle
+      // gäbe es serverseitig keine Ultra-Freigabe (Mobile-Notebook-Zweig,
+      // Review #6639 Runde 4).
+      model: config.modelId,
+      modelSelectionSource: config.modelSelectionSource,
     };
   }
 
@@ -270,6 +276,7 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
       ? { ...config.enabledTools, ...safeCustomEnabledTools }
       : config.enabledTools,
     modelId: config.modelId,
+    modelSelectionSource: config.modelSelectionSource,
     attachments: extractedAttachments.length > 0 ? extractedAttachments : undefined,
     notebookIds: notebookIds.length > 0 ? notebookIds : undefined,
     forcedTools: forcedTools.length > 0 ? forcedTools : undefined,

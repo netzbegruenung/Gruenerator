@@ -16,13 +16,23 @@ import {
 import { ApiError } from '@gruenerator/shared/api';
 import { loadedThreadMessagesSchema } from '@gruenerator/shared/chat';
 import { useQuery } from '@tanstack/react-query';
-import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from 'react';
 
 import { grueneratorToolkit } from '../components/tool-ui/GrueneratorToolUIs';
 import { ChatCollaborationProvider } from '../context/ChatCollaborationContext';
 import { ChatSurfaceProvider, createChatSurfaceStore } from '../context/ChatSurfaceContext';
 import { useChatCollaboration } from '../hooks/useChatCollaboration';
 import { useInterruptSignal, useQueueInterruptGuard } from '../hooks/useQueueInterruptGuard';
+import { AUTO_MODEL_ID } from '../lib/resolveAutoModel';
+import { isOneShotUltraResetDue } from '../lib/modelCostClient';
 import { GrueneratorAttachmentAdapter } from '../runtime/GrueneratorAttachmentAdapter';
 import {
   createGrueneratorModelAdapter,
@@ -213,6 +223,9 @@ function EditorAssistantReadyHost({
       return {
         agentId: surface.selectedAgentId ?? adapter.agentId,
         modelId: surface.selectedModel,
+        // DE-Modellkosten-Regel: nur ausdrückliche Wahl im Surface-Wähler ('user')
+        // darf serverseitig Large 4 freigeben.
+        modelSelectionSource: surface.selectedModelSource === 'user' ? 'user' : 'auto',
         enabledTools: tools.enabledTools,
         customEnabledTools: tools.customEnabledTools,
         threadId: threadIdRef.current,
@@ -231,14 +244,22 @@ function EditorAssistantReadyHost({
   // Pinned binding: one thread per mount, resolved by the surface — the aui
   // runtime's per-run thread id is never consulted (see ThreadBinding).
   const interruptSignal = useInterruptSignal();
+  // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): Ultra-One-Shot
+  // auch in Editor-Surfaces — nach Zug-Abschluss zurück auf „Automatisch".
+  const onComplete = useCallback(() => {
+    const s = surfaceStore.getState();
+    if (isOneShotUltraResetDue(s.selectedModel, s.selectedModelSource)) {
+      surfaceStore.setState({ selectedModel: AUTO_MODEL_ID, selectedModelSource: 'restored' });
+    }
+  }, [surfaceStore]);
   const modelAdapter = useMemo(
     () =>
       createGrueneratorModelAdapter(
         getConfig,
-        { onInterrupt: interruptSignal.notify },
+        { onInterrupt: interruptSignal.notify, onComplete },
         { threadBinding: 'pinned' }
       ),
-    [getConfig, interruptSignal]
+    [getConfig, interruptSignal, onComplete]
   );
   const attachmentAdapter = useMemo(
     () => (adapter.attachments === false ? null : new GrueneratorAttachmentAdapter()),

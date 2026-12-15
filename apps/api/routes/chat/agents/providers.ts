@@ -13,6 +13,11 @@ import {
   GEMMA_31B_PRIMARY,
 } from '../../../services/ai/gemmaHosts.js';
 import { retireLiteLLM } from '../../../services/ai/litellmRetired.js';
+import {
+  assertModelTargetAllowed,
+  filterLarge4Stages,
+  providerAllowedInChain,
+} from '../../../services/ai/modelCostPolicy.js';
 import { isVisionCapable } from '../../../services/ai/modelDiscovery.js';
 import { isModelSlow } from '../../../services/ai/modelHealth.js';
 import { pickHealthyTarget } from '../../../services/ai/modelSiblings.js';
@@ -23,6 +28,7 @@ import {
   getCortecsProvider,
   isProviderConfigured,
 } from '../../../services/ai/providerInstances.js';
+import { getDefaultModel as getProviderDefaultModel } from '../../../services/ai/providers.js';
 import { PANDA_FALLBACK_MODEL, PANDA_LANE_MODEL } from '../../../services/ai/textModelPolicy.js';
 import { withWireSafeToolCallIds } from '../../../services/ai/toolCallIds.js';
 import { withUsageTracking } from '../../../services/usage/usageModelMiddleware.js';
@@ -32,9 +38,10 @@ import {
   AVOID_AS_SYNTH,
   mayWriteAnswer,
   LOOP_SYNTH_PRIMARY,
-  LOOP_SYNTH_FALLBACK,
-  UNIFIED_GEMMA_CHAIN,
+  type UNIFIED_GEMMA_CHAIN,
   UNIFIED_LANE_FALLBACKS,
+  loopSynthFallbackForContext,
+  unifiedGemmaChainForContext,
 } from './autoPolicy.js';
 
 import type { RouteOptions } from '../../../services/ai/providerInstances.js';
@@ -645,8 +652,16 @@ export function getModel(
   // Dieselbe Stilllegung wie an der anderen Tür und aus demselben Grund vor
   // allem anderen: services/ai/litellmRetired.ts.
   const live = retireLiteLLM(provider, modelId);
-  const healthy = pickHealthyTarget(live.provider, live.model ?? modelId, options.acceptTarget);
-  const lane = healthy ?? { provider: live.provider, model: live.model ?? modelId };
+  // Das TATSÄCHLICHE Zielmodell vollständig auflösen, bevor der Guard prüft:
+  // ohne Modell-ID ist das der Provider-Default — bei `mistral` Large 4.
+  const requestedModel = live.model ?? modelId ?? getProviderDefaultModel(live.provider);
+  const healthy = pickHealthyTarget(live.provider, requestedModel, options.acceptTarget);
+  const lane = healthy ?? { provider: live.provider, model: requestedModel };
+
+  // Pre-Send-Guard der DE-Modellkosten-Regel: unmittelbar vor dem Versand das
+  // aufgelöste Zielmodell prüfen — für DE ohne Ultra-Freigabe darf kein Aufruf
+  // an Large 4 gehen (kontrollierter Abbruch + Alarm-Log, siehe modelCostPolicy.ts).
+  assertModelTargetAllowed(lane.provider, lane.model);
 
   // Werkzeug-Aufruf-IDs werden erst hier leitungsfähig gemacht — siehe
   // services/ai/toolCallIds.ts. Das ist die Tür, die der ganze Chat-Pfad
@@ -796,7 +811,9 @@ export function unifiedFallbackStages(
   wireModelName: string | null = null
 ): (typeof UNIFIED_GEMMA_CHAIN)[number][] {
   if (!isUnifiedGemma(provider, modelName)) return [];
-  return UNIFIED_GEMMA_CHAIN.filter(
+  // DE-Modellkosten-Regel: im beschränkten Kontext entfällt die Large-4-Stufe
+  // am Ende der Gemma-Kette (filterLarge4Stages, siehe modelCostPolicy.ts).
+  return filterLarge4Stages(unifiedGemmaChainForContext()).filter(
     (stage) => !reachesSameMeliousUpstream(stage, modelName, wireModelName)
   );
 }
@@ -862,7 +879,14 @@ export function loopLaneTargets(
     provider === 'melious' && modelName === PANDA_LANE_MODEL
       ? [{ provider: 'melious' as const, model: PANDA_FALLBACK_MODEL }]
       : [];
-  return [{ provider: provider as Provider, model: modelName }, ...own, ...UNIFIED_LANE_FALLBACKS];
+  // DE-Modellkosten-Regel: `mistral` als anbieter-only Stufe entfällt im
+  // beschränkten Kontext (Provider-Default ist Large 4) — keine kostenpflichtige
+  // Hochstufung als Ausweich.
+  return [
+    { provider: provider as Provider, model: modelName },
+    ...own,
+    ...UNIFIED_LANE_FALLBACKS.filter((s) => providerAllowedInChain(s.provider)),
+  ];
 }
 
 /**
@@ -964,9 +988,11 @@ export function loopSynthChoice(
 ): { provider: Provider | null; model: string } {
   const useWriter = undecided || AVOID_AS_SYNTH.test(resolvedModelName);
   if (!useWriter) return { provider: null, model: resolvedModelName };
+  // DE-Modellkosten-Regel: im beschränkten Kontext ist der Synth-Fallback nicht
+  // Large 4, sondern der zweite Gemma-Host (loopSynthFallbackForContext).
   return isProviderConfigured(LOOP_SYNTH_PRIMARY.provider)
     ? LOOP_SYNTH_PRIMARY
-    : LOOP_SYNTH_FALLBACK;
+    : loopSynthFallbackForContext();
 }
 
 export function getRepairWriter(

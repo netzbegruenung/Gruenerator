@@ -34,6 +34,7 @@ import {
 } from './gemmaHosts.js';
 import { GENERIC_FALLBACK } from './lanes.js';
 import { isModelSlow } from './modelHealth.js';
+import { providerAllowedInChain } from './modelCostPolicy.js';
 import { getDefaultModel, isProviderConfigured } from './providers.js';
 import { PANDA_FALLBACK_MODEL, PANDA_LANE_MODEL } from './textModelPolicy.js';
 
@@ -138,8 +139,12 @@ export function resolveAlternative(
   const sibling = MODEL_SIBLINGS[`${provider}/${model}`];
   if (sibling && usable(sibling) && isAcceptable(sibling)) return sibling;
 
+  // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): im beschränkten
+  // Kontext ist `mistral` als Ausweichziel ausgeschlossen (Provider-Default ist
+  // Large 4) — sonst würde ein zäh vermerktes Modell leise auf Large 4 gehoben.
   for (const candidate of FALLBACK_CHAIN) {
     if (candidate === provider) continue;
+    if (!providerAllowedInChain(candidate)) continue;
     const target = { provider: candidate, model: getDefaultModel(candidate) };
     if (usable(target) && isAcceptable(target)) return target;
   }

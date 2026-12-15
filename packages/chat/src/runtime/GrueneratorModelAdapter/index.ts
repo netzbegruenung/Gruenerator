@@ -220,6 +220,9 @@ async function* runClientToolResumes(params: {
   callbacks: GrueneratorAdapterCallbacks;
   agentInfo?: { agentId: string; agentMention?: string } | undefined;
   abortSignal?: AbortSignal | undefined;
+  /** Modellwahl des Zuges (DE-Modellkosten-Regel: Resume trägt sie mit). */
+  modelId?: string | undefined;
+  modelSelectionSource?: 'user' | 'auto' | undefined;
 }): AsyncGenerator<ChatModelRunResult, StreamOutcome, void> {
   let current = params.outcome;
   let rounds = 0;
@@ -251,7 +254,15 @@ async function* runClientToolResumes(params: {
     const resumeResponse = await configFetch(endpoints.chatResume, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ threadId, toolName, result }),
+      body: JSON.stringify({
+        threadId,
+        toolName,
+        result,
+        // DE-Modellkosten-Regel: Resume trägt Modellwahl + Quelle mit, damit eine
+        // pausierte Ultra-Nachricht beim Fortsetzen nicht auf Gemma fällt.
+        modelId: params.modelId,
+        modelSelectionSource: params.modelSelectionSource,
+      }),
       signal: params.abortSignal,
     });
     if (!resumeResponse.ok) {
@@ -409,6 +420,8 @@ export function createGrueneratorModelAdapter(
               callbacks,
               agentInfo: config.agentId ? { agentId: config.agentId } : undefined,
               abortSignal,
+              modelId: config.modelId,
+              modelSelectionSource: config.modelSelectionSource,
             });
           }
           if (resumeOutcome.interrupted) {
@@ -442,6 +455,9 @@ export function createGrueneratorModelAdapter(
             body: JSON.stringify({
               threadId: config.threadId,
               resume: answer,
+              // DE-Modellkosten-Regel: Modellwahl + Quelle mitsenden (siehe oben).
+              modelId: config.modelId,
+              modelSelectionSource: config.modelSelectionSource,
             }),
             signal: abortSignal,
           });
@@ -468,6 +484,8 @@ export function createGrueneratorModelAdapter(
               callbacks,
               agentInfo: config.agentId ? { agentId: config.agentId } : undefined,
               abortSignal,
+              modelId: config.modelId,
+              modelSelectionSource: config.modelSelectionSource,
             });
           }
           if (resumeOutcome.interrupted) {
@@ -993,6 +1011,8 @@ export function createGrueneratorModelAdapter(
             callbacks,
             agentInfo: streamAgentInfo,
             abortSignal,
+            modelId: config.modelId,
+            modelSelectionSource: config.modelSelectionSource,
           });
         }
       } catch (err) {

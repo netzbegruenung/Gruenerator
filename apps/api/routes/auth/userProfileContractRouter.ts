@@ -19,6 +19,7 @@ import { and, eq, like } from 'drizzle-orm';
 import { auth } from '../../config/betterAuth.js';
 import { ba_accounts } from '../../database/schema/auth.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
+import { currentRestrictLarge4 } from '../../services/ai/modelCostPolicy.js';
 import { getQdrantDocumentService } from '../../services/document-services/DocumentSearchService/index.js';
 import { setUserLocale } from '../../services/localization/localeCache.js';
 import { assignInstanceRole } from '../../services/roles/instanceRoleAssignment.js';
@@ -516,7 +517,15 @@ export const userProfileContractRouter = s.router(userProfileContract, {
 
       return {
         status: 200 as const,
-        body: { success: true as const, userDefaults },
+        body: {
+          success: true as const,
+          userDefaults,
+          // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): die
+          // serverseitig aufgelöste Kostenregel als Boolean an den Client —
+          // autoritativ für den Ultra-One-Shot-Reset (die UI-Locale darf ihn
+          // nicht umgehen). requireAuth hat den Policy-Kontext gesetzt.
+          modelCostRestricted: currentRestrictLarge4(),
+        },
       };
     } catch (error) {
       const err = error as Error;

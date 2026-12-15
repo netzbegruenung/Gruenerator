@@ -37,7 +37,7 @@ import { hasAiConsent } from '../../middleware/requireAiConsent.js';
 import { createIntervalWorker } from '../../utils/intervalWorker.js';
 import { createLogger } from '../../utils/logger.js';
 import { reportBackgroundError } from '../../utils/reportBackgroundError.js';
-import { runWithUsageContext } from '../../utils/usageContext.js';
+import { runWorkerWithUserContexts } from '../ai/modelCostPolicyResolver.js';
 import { aiObject } from '../ai/generate.js';
 import { getQdrantDocumentService } from '../document-services/DocumentSearchService/index.js';
 
@@ -301,7 +301,7 @@ export async function drainDocMetaQueue(
       try {
         // Läuft außerhalb jedes Requests: ohne Kontext hätte `recordTokenUsage`
         // keine Person, und die Metadaten-Extraktion fehlte in jeder Verbrauchszahl.
-        await runWithUsageContext({ req: { user: { id: row.user_id } }, feature: 'docs' }, () =>
+        await runWorkerWithUserContexts(row.user_id, 'docs', () =>
           processDocument(row, deps)
         );
       } catch (err) {

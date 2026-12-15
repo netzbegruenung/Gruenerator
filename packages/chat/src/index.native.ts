@@ -198,6 +198,11 @@ export {
   type SelectedModel,
 } from './lib/resolveAutoModel';
 
+// DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md) — plattformfrei:
+// Mobile braucht denselben Ultra-One-Shot-Reset wie Web (Review #6639 Runde 4:
+// Metro löst über index.native.ts auf, der Export darf hier nicht fehlen).
+export { isDeModelCostClient, isOneShotUltraResetDue } from './lib/modelCostClient';
+
 // Composer controls — shared source of truth for the chat composer's modes/tools/labels/icons
 export {
   COMPOSER_MODES,

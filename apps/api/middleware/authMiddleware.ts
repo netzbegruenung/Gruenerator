@@ -20,6 +20,7 @@ import { env } from '../config/env.js';
 import { ba_sessions } from '../database/schema/auth.js';
 import { profiles } from '../database/schema/core.js';
 import { getDrizzleInstance } from '../database/services/DrizzleService.js';
+import { getLazyBox } from '../services/ai/modelCostPolicy.js';
 import {
   isRenderAssetRequest,
   verifyRenderAssetToken,
@@ -484,6 +485,36 @@ function maybeLog401Once(
   }
 }
 
+/**
+ * DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): nach erfolgreicher
+ * Authentifizierung die ModelCostPolicy des Kontos in den Lazy-ALS-Kontext
+ * eintragen (routes.ts spannt ihn für alle /api/*splat-Requests auf). Zentral
+ * HIER und nicht in routes.ts, damit ALLE Auth-Pfade die Regel sehen — auch
+ * Router, die requireAuth direkt aus diesem Modul importieren
+ * (utils/keycloak/authenticatedRouter.ts, Notebook-Stream, Imagine/Flux).
+ *
+ * Dynamischer Import, damit dieser Modul keine Import-Kette zum Resolver
+ * (DB/Redis) aufspannt. Schlägt die Auflösung fehl, bleibt das Konto
+ * unbeschränkt (unknown) — ein DB-Ausfall darf keine Anfragen abschiessen.
+ */
+function nextWithModelCostPolicy(req: Request, next: NextFunction): void {
+  // Ohne Lazy-ALS-Kontext (Unit-Tests, Nicht-API-Mounts) synchron weiter —
+  // sonst würden bestehende Auth-Tests das asynchrone next() nicht sehen.
+  if (!getLazyBox()) {
+    next();
+    return;
+  }
+  void import('../services/ai/modelCostPolicyResolver.js').then(
+    ({ resolveLazyModelCostPolicy }) => {
+      void resolveLazyModelCostPolicy().then(
+        () => next(),
+        () => next()
+      );
+    },
+    () => next()
+  );
+}
+
 async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   if (env.NODE_ENV === 'production' && env.ALLOW_DEV_AUTH_BYPASS) {
     console.error(
@@ -514,7 +545,8 @@ async function requireAuth(req: Request, res: Response, next: NextFunction): Pro
   }
   if (resolved.kind === 'user') {
     req.user = resolved.user;
-    return next();
+    // Zentral: ModelCostPolicy für das Konto auflösen (siehe nextWithModelCostPolicy).
+    return nextWithModelCostPolicy(req, next);
   }
 
   // No valid session. `code` distinguishes "never sent a credential"
@@ -580,7 +612,10 @@ async function optionalAuth(req: Request, _res: Response, next: NextFunction): P
   // transiently seeing the guest variant beats a hard 503 on it.
   if (resolved.kind === 'user') {
     req.user = resolved.user;
-  } else if (resolved.kind === 'none' && resolved.reason === 'session_not_found') {
+    // Zentral: ModelCostPolicy für das Konto auflösen (siehe nextWithModelCostPolicy).
+    return nextWithModelCostPolicy(req, next);
+  }
+  if (resolved.kind === 'none' && resolved.reason === 'session_not_found') {
     // A user who presented a (dead) credential is being silently served the
     // guest variant — itself a half-logged-in contributor. Surface it,
     // debounced per token prefix via the same map as the 401 path.
