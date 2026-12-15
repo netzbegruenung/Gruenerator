@@ -165,22 +165,12 @@ describe('CreateFlow', () => {
         contact_email: 'a@b.de',
       })
     );
-    expect(
-      await screen.findByText('Deine Seite ist fertig. Schreib mir einfach, was ich ändern soll.')
-    ).toBeInTheDocument();
+    // The chat steps aside; the page can be seen on each device.
+    expect(await screen.findByRole('radio', { name: 'Tablet' })).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'PC' }));
+    expect(screen.getByRole('radio', { name: 'PC' })).toHaveAttribute('aria-checked', 'true');
     await user.click(screen.getByRole('button', { name: 'Im Editor öffnen' }));
     expect(await screen.findByTestId('pfad')).toHaveTextContent('/sites/anna');
-  });
-
-  it('hands a change request over to the editor chat', async () => {
-    m.generate.mockResolvedValue(generated);
-    const user = await converse();
-    await screen.findByRole('button', { name: 'Im Editor öffnen' });
-    await user.type(screen.getByLabelText('Nachricht'), 'Mach den Titel kürzer{Enter}');
-    expect(await screen.findByTestId('pfad')).toHaveTextContent('/sites/anna');
-    expect(screen.getByTestId('zustand')).toHaveTextContent(
-      '"chatMessage":"Mach den Titel kürzer"'
-    );
   });
 
   it('asks for more when the first answer is too short, and keeps both parts', async () => {
