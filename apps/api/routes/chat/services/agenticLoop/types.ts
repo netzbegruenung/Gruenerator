@@ -99,6 +99,9 @@ export interface PendingClientToolRequest {
   /** Das Browser-Werkzeug, das der Client ausführen soll (`render_sharepic`). */
   clientToolName: string;
   clientArgs: Record<string, unknown>;
+  /** Computer-Use only (12/2026): die lokale Freigabe, an die dieser Schritt
+   *  gebunden ist. Beim Interrupt mitgesendet, lokal gegen den Lauf geprüft. */
+  runId?: string;
 }
 
 /**

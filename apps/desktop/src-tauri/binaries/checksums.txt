@@ -1,0 +1,4 @@
+# SHA-256 der gepinnten Sidecar-Artefakte (siehe README.md und
+# scripts/fetch-sidecars.sh). Wird beim ersten echten Pin befüllt, danach
+# von fetch-sidecars.sh per `sha256sum -c` verifiziert.
+# Format: <sha256>  <datei>
