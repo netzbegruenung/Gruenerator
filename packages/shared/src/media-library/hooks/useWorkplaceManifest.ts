@@ -1,4 +1,4 @@
-import { type WorkplaceManifest } from '@gruenerator/contracts';
+import { type WorkplaceManifest, workplaceManifestSchema } from '@gruenerator/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
@@ -25,7 +25,12 @@ export function useWorkplaceManifest(audience: WorkplaceAudience): WorkplaceMani
     queryFn: async () => {
       const res = await getContractsClient().workplace.getManifest();
       if (res.status !== 200) throw new Error(`workplace manifest: HTTP ${res.status}`);
-      return res.body;
+      // ts-rest does not check response bodies. A 200 that is not a manifest
+      // (a proxy page, a test's catch-all) would otherwise crash the page on
+      // `sections`; it counts as no answer, and the fallback stands in.
+      const parsed = workplaceManifestSchema.safeParse(res.body);
+      if (!parsed.success) throw new Error('workplace manifest: unexpected body');
+      return parsed.data;
     },
     staleTime: 10 * 60 * 1000,
     retry: 1,
