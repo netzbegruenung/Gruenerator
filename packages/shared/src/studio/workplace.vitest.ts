@@ -13,10 +13,8 @@ describe('workplaceFormats', () => {
     expect(ids('production', true)).toContain('ki-schnitt');
   });
 
-  it('drops a tile whose tool the instance does not offer', () => {
-    // bgst hides Simple Reel (`reels-untertitel`).
-    expect(ids('production', false)).toContain('untertitel');
-    expect(ids('bgst', false)).not.toContain('untertitel');
+  it('shows the same tiles on every instance while none hides a tool', () => {
+    expect(ids('bgst', false)).toEqual(ids('production', false));
   });
 
   it('never shows the Office template tile; the page has its own Vorlagen sections', () => {
