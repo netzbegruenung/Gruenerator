@@ -221,7 +221,13 @@ async function* runClientToolResumes(params: {
 
   while (current.clientToolInterrupt && rounds < MAX_CLIENT_TOOL_ROUNDS) {
     rounds++;
-    const { toolName, args, threadId: interruptThreadId } = current.clientToolInterrupt;
+    const {
+      toolName,
+      args,
+      threadId: interruptThreadId,
+      runId,
+      clientToolTurnId,
+    } = current.clientToolInterrupt;
     const threadId = interruptThreadId ?? params.fallbackThreadId;
     const execute = getClientToolExecutor(toolName);
     if (!execute || !threadId) {
@@ -231,7 +237,13 @@ async function* runClientToolResumes(params: {
 
     let result: unknown;
     try {
-      result = await execute(args, { threadId });
+      // Additiv (12/2026): Computer-Use-Interrupts tragen die toolCallId als
+      // eigenes Event-Feld — der lokale Executor (Idempotenz) bekommt sie mit.
+      const execArgs =
+        current.clientToolInterrupt.toolCallId != null
+          ? { ...args, toolCallId: current.clientToolInterrupt.toolCallId }
+          : args;
+      result = await execute(execArgs, { threadId });
     } catch (err) {
       result = { error: err instanceof Error ? err.message : String(err) };
     }
@@ -246,7 +258,14 @@ async function* runClientToolResumes(params: {
     const resumeResponse = await configFetch(endpoints.chatResume, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ threadId, toolName, result }),
+      body: JSON.stringify({
+        threadId,
+        toolName,
+        result,
+        // Additiv (12/2026), nur Computer-Use: Kennungen zurück an die Pause.
+        ...(runId != null && { runId }),
+        ...(clientToolTurnId != null && { clientToolTurnId }),
+      }),
       signal: params.abortSignal,
     });
     if (!resumeResponse.ok) {

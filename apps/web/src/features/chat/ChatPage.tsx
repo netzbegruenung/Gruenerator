@@ -55,6 +55,7 @@ import { useFirstName } from '@/hooks/useFirstName';
 import { useAuthStore } from '@/stores/authStore';
 import { cn } from '@/utils/cn';
 import { isDesktopApp } from '@/utils/platform';
+import { ComputerUseToggle } from '../desktop/components/ComputerUseToggle';
 
 import '@/features/workplace/workplace-sunrise.css';
 
@@ -531,6 +532,8 @@ function ChatPage() {
               firstName={firstName}
               requireProfileHydration
               enableSearch
+              // Computer-Use (Phase 2): nur in der Desktop-App sichtbar.
+              toolbarExtra={isDesktopApp() ? <ComputerUseToggle /> : undefined}
               // `neutral` promises "kein Verlauf — nur der Seitenhintergrund", so
               // it gets no band either. Every other preset does: the band is the
               // same one regardless of which was picked, because it is the

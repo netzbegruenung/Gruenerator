@@ -17,6 +17,10 @@ import {
   reviewRenderedSharepic,
 } from '../../agents/sharepicCheckTool.js';
 import { tabelleAuswertenClientTool } from '../../agents/tabelleAuswertenTool.js';
+import {
+  browserActionClientTool,
+  desktopActionClientTool,
+} from '../../agents/computerUseClientTool.js';
 
 import type { PersistedStep } from './types.js';
 import type { ChatGraphState } from '../../../../agents/langgraph/ChatGraph/types.js';
@@ -35,7 +39,7 @@ export interface LoopClientTool {
     state: ChatGraphState;
     args: Record<string, unknown>;
     priorSteps: PersistedStep[];
-  }): Promise<{ clientArgs: Record<string, unknown> } | { error: string }>;
+  }): Promise<{ clientArgs: Record<string, unknown>; runId?: string } | { error: string }>;
   /** Baut aus der Browser-Antwort das Werkzeugergebnis für den Loop und erledigt Nebenwirkungen (SSE, Persistenz). */
   toToolResult(ctx: {
     threadId: string;
@@ -87,7 +91,9 @@ const checkSharepic: LoopClientTool = {
 };
 
 export const LOOP_CLIENT_TOOLS: ReadonlyMap<string, LoopClientTool> = new Map(
-  [checkSharepic, tabelleAuswertenClientTool].map((t) => [t.loopToolName, t])
+  [checkSharepic, tabelleAuswertenClientTool, browserActionClientTool, desktopActionClientTool].map(
+    (t) => [t.loopToolName, t]
+  )
 );
 
 export function loopClientToolForClientName(name: string): LoopClientTool | null {

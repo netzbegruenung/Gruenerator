@@ -153,7 +153,17 @@ export interface StreamOutcome {
    *  reserved for manual human-in-the-loop interrupts (ask_human). threadId is
    *  carried from the interrupt event because brand-new threads have no
    *  config.threadId yet. */
-  clientToolInterrupt?: { toolName: string; args: Record<string, unknown>; threadId?: string };
+  clientToolInterrupt?: {
+    toolName: string;
+    args: Record<string, unknown>;
+    threadId?: string;
+    /** Additiv (12/2026), nur Computer-Use: Kennungen aus dem Interrupt-Event —
+     *  `runId` bindet den Schritt an die lokale Freigabe, `clientToolTurnId` an
+     *  die wartende Serverpause; beide gehen unverändert in den Resume-Body. */
+    runId?: string;
+    clientToolTurnId?: string;
+    toolCallId?: string;
+  };
   /** Werkzeug-Freigabe: der Zug pausiert, bis die Person entschieden hat. Die
    *  Karten stehen als `approval` an den Tool-Parts; hier steht nur, zu welcher
    *  Pause die Antwort gehört. */

@@ -117,6 +117,16 @@ export async function suspendForLoopClientTool({
     toolName: pendingClientTool.clientToolName,
     args: pendingClientTool.clientArgs,
     threadId,
+    // Additiv (12/2026), nur bei Computer-Use gesetzt: `runId` bindet den Schritt
+    // an die lokale Freigabe, `clientToolTurnId` an diese wartende Pause,
+    // `toolCallId` an den zurückgehaltenen Loop-Aufruf (Idempotenz lokal).
+    ...(pendingClientTool.runId
+      ? {
+          runId: pendingClientTool.runId,
+          clientToolTurnId: stored.clientToolTurnId,
+          toolCallId: pendingClientTool.toolCallId,
+        }
+      : {}),
   });
 
   sse.send('done', {

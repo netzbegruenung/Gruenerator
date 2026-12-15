@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { currentBoardSchema } from './boards.js';
 import { canvasAiCapabilitiesSchema, canvasAiSnapshotSchema } from './canvasAi.js';
 import { computePayloadSchema } from './chatStreamEvents.js';
+import { computerUseRequestSchema } from './computerUse.js';
 import { roleRefSchema } from './roleRef.js';
 import {
   SHAREPIC_UPLOAD_MAX,
@@ -231,6 +232,11 @@ export const chatStreamBodySchema = z.object({
   // 'tabelle_auswerten' = this client resumes a client tool after an approval
   // (older bundles send only 'run_python' and would stall).
   clientTools: z.array(z.string()).nullish(),
+  // Additiv (12/2026): Computer-Use-Auftrag der Desktop-App — versionierter Lauf
+  // (`runId`, erzeugt von Tauri) mit den freigegebenen lokalen Zielen. Nur gesetzt,
+  // wenn der Client zugleich `browser_action`/`desktop_action` in `clientTools`
+  // meldet; Web/Mobile/Voice senden nichts und der Server ignoriert das Feld.
+  computerUse: computerUseRequestSchema.nullish(),
   platform: clientPlatformSchema.nullish(),
   // Visual-block fence kinds this client draws as components (```bars, …, see
   // `VISUAL_BLOCK_KINDS`). The backend only teaches the model the kinds listed
@@ -354,6 +360,12 @@ export const chatResumeBodySchema = z.object({
   // ask_human flow is untouched.
   toolName: z.string().optional(),
   result: z.unknown().optional(),
+  // Additiv (12/2026): Computer-Use-Resume — die drei Kennungen binden das Ergebnis
+  // an genau eine lokale Freigabe und eine wartende Serverpause. Ältere Clients
+  // senden sie nicht; der Server prüft sie nur, wenn `computerUse` im Stream-Body
+  // des ursprünglichen Requests stand.
+  runId: z.string().max(64).nullish(),
+  clientToolTurnId: z.string().nullish(),
   // Werkzeug-Freigabe: die Entscheidungen zu den zurückgehaltenen Aufrufen.
   approvalTurnId: z.string().optional(),
   toolApprovals: z

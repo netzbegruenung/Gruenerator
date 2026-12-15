@@ -8,7 +8,9 @@ type HeldCall = { toolName: string; stepId: string; args: Record<string, unknown
 
 export type ClientToolRequestResolver = (
   call: HeldCall
-) => Promise<{ clientToolName: string; clientArgs: Record<string, unknown> } | { error: string }>;
+) => Promise<
+  { clientToolName: string; clientArgs: Record<string, unknown>; runId?: string } | { error: string }
+>;
 
 export interface ClientToolGate {
   /** Hält den Aufruf an und bricht den Zug ab. `error` ⇒ nicht gehalten, das Modell erfährt warum. */
@@ -63,6 +65,7 @@ export function createClientToolGate(resolve: ClientToolRequestResolver): Client
         args: call.args,
         clientToolName: resolved.clientToolName,
         clientArgs: resolved.clientArgs,
+        ...(resolved.runId ? { runId: resolved.runId } : {}),
       };
       log.info(
         `[Client-Tool] ${call.toolName} zurückgehalten, Browser führt ${held.clientToolName} aus`

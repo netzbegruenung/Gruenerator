@@ -15,6 +15,7 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  COMPUTER_USE_CLIENT_TOOLS,
   CONFIRM_ACTION_TYPES_APP_1_7_0,
   type chatGraphContract,
   isVisualBlockKind,
@@ -361,6 +362,7 @@ async function buildStreamContextInner({
     sheetIds: rawSheetIds,
     threadId,
     clientTools,
+    computerUse: rawComputerUse,
     regenerate: rawRegenerate,
     replaceFromMessageId: rawReplaceFromMessageId,
     webpageUrls: rawWebpageUrls,
@@ -1437,6 +1439,8 @@ async function buildStreamContextInner({
     clientCanRunPython: clientTools?.includes('run_python') ?? false,
     clientCanUseTabularTool: clientCanUseTabularToolFrom(clientTools),
     clientCanRenderSharepic: clientTools?.includes('render_sharepic') ?? false,
+    clientCanComputerUse: COMPUTER_USE_CLIENT_TOOLS.some((t) => clientTools?.includes(t) ?? false),
+    ...(rawComputerUse ? { computerUse: rawComputerUse } : {}),
     computedResult: rawComputedResult ?? undefined,
     notebookIds: notebookIds.length > 0 ? notebookIds : undefined,
     notebookDocumentIds: notebookDocumentIds.length > 0 ? notebookDocumentIds : undefined,

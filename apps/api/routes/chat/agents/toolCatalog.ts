@@ -158,6 +158,11 @@ import {
 } from './siteTools.js';
 import { makeSocialPostsTool } from './socialPostsTool.js';
 import { isTabelleAuswertenMountable, makeTabelleAuswertenTool } from './tabelleAuswertenTool.js';
+import {
+  isComputerUseMountable,
+  makeBrowserActionTool,
+  makeDesktopActionTool,
+} from './computerUseClientTool.js';
 import { makeRecipesTool } from './textFormTools.js';
 import { threadHasArtifact } from './threadArtifactTarget.js';
 import { werkzeugFehler } from './toolFailure.js';
@@ -1456,6 +1461,13 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
     // ohne angemeldete Person aus ist; dann lieber gar nicht montieren.
     if (loop.threadId && isTabelleAuswertenMountable({ ...state, agentConfig })) {
       tools.tabelle_auswerten = makeTabelleAuswertenTool();
+    }
+    // Computer-Use (12/2026): nur wenn der Client einen Lauf mit freigegebenen
+    // lokalen Zielen gemeldet hat — Web/Mobile/Voice ohne Desktop-Session sehen
+    // die Werkzeuge nie (ADR 2026-12-15, computer-use-scope).
+    if (loop.threadId && isComputerUseMountable(state)) {
+      tools.browser_action = makeBrowserActionTool();
+      tools.desktop_action = makeDesktopActionTool();
     }
     // Reisekostenabrechnung (Beta). Nur in Reisekosten-Turns: das Eingabeschema
     // ist gross und zählte sonst gegen das Katalogbudget jedes Recherche-Turns.

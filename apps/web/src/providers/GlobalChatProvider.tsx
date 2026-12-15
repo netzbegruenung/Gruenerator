@@ -46,6 +46,7 @@ import { useTrashUndoToast } from '../features/trash/trashUndoToast';
 import { useSetUserDefault } from '../features/user-defaults/userDefaultsQueries';
 import { sessionDebug } from '../lib/sessionDebug';
 import { runPython } from '../services/pythonInterpreter';
+import { computerUseBridgeOrNull } from '../features/desktop/computerUseBridge';
 import { useAuthStore } from '../stores/authStore';
 import { getDesktopToken } from '../utils/desktopAuth';
 import { getDevBypassUserId } from '../utils/devBypassUser';
@@ -344,6 +345,9 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
       reviewSharepic: async (input: Parameters<NonNullable<ChatConfig['reviewSharepic']>>[0]) =>
         (await import('../features/image-studio/freitext/creatorRender')).reviewChatSharepic(input),
       runPython,
+      // Computer-Use (Phase 2): nur in der Desktop-App — die Tauri-Bridge führt
+      // browser_action/desktop_action lokal aus (computer_use.rs).
+      ...(computerUseBridgeOrNull() ? { computerUse: computerUseBridgeOrNull()! } : {}),
       onEditSharepic: (variant: SharepicVariant, opts?: { threadId: string | null }) => {
         // Already a real canvas document → open it directly.
         if (variant.canvasId) {
