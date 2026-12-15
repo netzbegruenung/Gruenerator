@@ -1,0 +1,34 @@
+import { type WorkplaceManifest } from '@gruenerator/contracts';
+import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+
+import { getContractsClient } from '../../api/index.js';
+import { buildWorkplaceManifest, type WorkplaceAudience } from '../../studio/workplace.js';
+
+export const WORKPLACE_MANIFEST_QUERY_KEY = ['workplace', 'manifest'] as const;
+
+/**
+ * The Workplace's sections and format tiles from `GET /api/workplace`. Until
+ * the answer lands, and whenever it cannot (offline, an older server), the
+ * same manifest built from this build's own list stands in, so the page never
+ * waits on it and never stays empty.
+ */
+export function useWorkplaceManifest(audience: WorkplaceAudience): WorkplaceManifest {
+  const { instance, isAdmin } = audience;
+  const fallback = useMemo(
+    () => buildWorkplaceManifest({ instance, isAdmin }),
+    [instance, isAdmin]
+  );
+  const query = useQuery({
+    // The server answers per person; a change of admin rights is a new answer.
+    queryKey: [...WORKPLACE_MANIFEST_QUERY_KEY, isAdmin],
+    queryFn: async () => {
+      const res = await getContractsClient().workplace.getManifest();
+      if (res.status !== 200) throw new Error(`workplace manifest: HTTP ${res.status}`);
+      return res.body;
+    },
+    staleTime: 10 * 60 * 1000,
+    retry: 1,
+  });
+  return query.data ?? fallback;
+}
