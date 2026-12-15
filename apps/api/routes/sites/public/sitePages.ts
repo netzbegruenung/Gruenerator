@@ -69,6 +69,8 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
   const router = Router();
   // Fonts and stock images read from disk; a page pulls several of them, so the cap sits above the page limit.
   const fileLimiter = createSitesReadLimiter(10_000);
+  // Sitemap and feed read every article of a site; the host gate's limit sits upstream, this one at the route.
+  const xmlLimiter = createSitesReadLimiter(2000);
 
   router.use((_req, res, next) => {
     res.set('Content-Security-Policy', SITE_BARE_CSP);
@@ -373,9 +375,9 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
   router.get('/:handle', page('home'));
   router.get('/:handle/impressum', page('impressum'));
   router.get('/:handle/datenschutz', page('datenschutz'));
-  router.get('/:handle/sitemap.xml', sitemap);
+  router.get('/:handle/sitemap.xml', xmlLimiter, sitemap);
   router.get('/:handle/blog', blogIndex(null));
-  router.get('/:handle/blog/feed.xml', feed);
+  router.get('/:handle/blog/feed.xml', xmlLimiter, feed);
   router.get('/:handle/blog/kategorie/:term', blogIndex('category'));
   router.get('/:handle/blog/schlagwort/:term', blogIndex('tag'));
   router.get('/:handle/blog/:post', article);
