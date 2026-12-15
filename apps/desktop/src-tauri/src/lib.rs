@@ -198,8 +198,16 @@ pub fn run() {
             // Computer-Use: MCP-Server-Binary als Sidecar/Env — in Phase 1 nur
             // konfigurierbar, damit keine Shell-Annahmen hartkodiert sind.
             app.manage(computer_use::ComputerUseState::new(
-                std::env::var("GRUENERATOR_BROWSER_MCP_BIN").ok(),
-                std::env::var("GRUENERATOR_AGENT_DESKTOP_BIN").ok(),
+                computer_use::sidecar_bin(
+                    std::env::var("GRUENERATOR_BROWSER_MCP_BIN").ok(),
+                    app.handle(),
+                    "browser-mcp",
+                ),
+                computer_use::sidecar_bin(
+                    std::env::var("GRUENERATOR_AGENT_DESKTOP_BIN").ok(),
+                    app.handle(),
+                    "agent-desktop",
+                ),
             ));
             #[cfg(desktop)]
             {

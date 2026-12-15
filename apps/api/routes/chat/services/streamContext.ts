@@ -22,6 +22,7 @@ import {
   type NotebookSourceRef,
   resolveSharepicSizes,
 } from '@gruenerator/contracts';
+import { isComputerUseBrowserEnabled, isComputerUseDesktopEnabled } from './agenticLoop/flags.js';
 import { landesverbandRecipeMentions } from '@gruenerator/shared/agents';
 import { type UserRole, stripRoleBlock } from '@gruenerator/shared/roles';
 import {
@@ -1440,7 +1441,20 @@ async function buildStreamContextInner({
     clientCanUseTabularTool: clientCanUseTabularToolFrom(clientTools),
     clientCanRenderSharepic: clientTools?.includes('render_sharepic') ?? false,
     clientCanComputerUse: COMPUTER_USE_CLIENT_TOOLS.some((t) => clientTools?.includes(t) ?? false),
-    ...(rawComputerUse ? { computerUse: rawComputerUse } : {}),
+    // Computer-Use-Ziele auf die serverseitig freigeschalteten Adapter
+    // (Kill-Switch-Flags) begrenzen; bleibt keines übrig, fällt der Block weg.
+    ...(rawComputerUse
+      ? (() => {
+          const targets = rawComputerUse.targets.filter(
+            (t) =>
+              (t.kind === 'browser' && isComputerUseBrowserEnabled()) ||
+              (t.kind === 'desktop' && isComputerUseDesktopEnabled())
+          );
+          return targets.length > 0
+            ? { computerUse: { ...rawComputerUse, targets } }
+            : {};
+        })()
+      : {}),
     computedResult: rawComputedResult ?? undefined,
     notebookIds: notebookIds.length > 0 ? notebookIds : undefined,
     notebookDocumentIds: notebookDocumentIds.length > 0 ? notebookDocumentIds : undefined,

@@ -28,6 +28,7 @@ import {
 import { tool, type Tool } from 'ai';
 
 import { createLogger } from '../../../utils/logger.js';
+import { isComputerUseBrowserEnabled, isComputerUseDesktopEnabled } from '../services/agenticLoop/flags.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { LoopClientTool } from '../services/agenticLoop/clientToolRegistry.js';
@@ -39,20 +40,20 @@ const log = createLogger('ComputerUse');
 const MAX_FAILED_CALLS_PER_TARGET = 2;
 
 /**
- * Single source of truth for "may the catalog mount the Computer-Use tools this
- * turn": the client announced the client tools AND a run with targets. The
- * catalog, the routing stage and the prompt all read this one predicate.
+ * Single source of truth for "may the catalog mount a Computer-Use tool this
+ * turn": the client announced the client tools AND a run with targets of the
+ * given kind — AND the adapter's feature flag is on (Kill-Switch pro Adapter,
+ * Pilot default AUS: COMPUTER_USE_BROWSER / COMPUTER_USE_DESKTOP).
  */
 export function isComputerUseMountable(
-  state: Pick<ChatGraphState, 'clientCanComputerUse' | 'computerUse' | 'enabledTools'>
+  state: Pick<ChatGraphState, 'clientCanComputerUse' | 'computerUse' | 'enabledTools'>,
+  kind: ComputerUseTargetKind
 ): boolean {
-  return Boolean(
-    state.clientCanComputerUse &&
-    state.computerUse &&
-    state.computerUse.targets.length > 0 &&
-    state.enabledTools?.[BROWSER_ACTION_TOOL] !== false &&
-    state.enabledTools?.[DESKTOP_ACTION_TOOL] !== false
-  );
+  if (!state.clientCanComputerUse || !state.computerUse) return false;
+  if (!state.computerUse.targets.some((t) => t.kind === kind)) return false;
+  const tool = kind === 'browser' ? BROWSER_ACTION_TOOL : DESKTOP_ACTION_TOOL;
+  if (state.enabledTools?.[tool] === false) return false;
+  return kind === 'browser' ? isComputerUseBrowserEnabled() : isComputerUseDesktopEnabled();
 }
 
 const ACTION_TOOL_DESCRIPTION = `Bedient ein freigegebenes lokales Ziel der Desktop-App (Chrome-Tab oder natives Fenster): liest die Oberfläche (observe), klickt (click), scrollt (scroll), navigiert (navigate, nur Browser) oder trägt Text ein (fill, nur freigegebene Entwurfsfelder).
@@ -99,6 +100,14 @@ function resolveComputerUse(
   const computerUse: ComputerUseRequest | undefined = state.computerUse;
   if (!state.clientCanComputerUse || !computerUse) {
     return { error: 'Computer-Use ist für dieses Gerät nicht freigegeben.' };
+  }
+  // Defense in depth: auch wenn ein Ziel im Auftrag steht — ohne aktiven
+  // Adapter-Flag (Kill-Switch) wird nichts ausgeführt.
+  if (expectedKind === 'browser' && !isComputerUseBrowserEnabled()) {
+    return { error: 'Der Browser-Adapter ist derzeit nicht freigeschaltet.' };
+  }
+  if (expectedKind === 'desktop' && !isComputerUseDesktopEnabled()) {
+    return { error: 'Der Desktop-Adapter ist derzeit nicht freigeschaltet.' };
   }
   const parsed = computerUseActionSchema.safeParse(args);
   if (!parsed.success) {

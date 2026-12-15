@@ -3,7 +3,7 @@
  * simulierten Desktop-Executors + der Registry-Einträge — der Kalenderablauf
  * mit festen Modellantworten (Phase 0, Änderung 1).
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { COMPUTER_USE_MAX_CALLS, type ComputerUseRequest } from '@gruenerator/contracts';
 
@@ -11,6 +11,21 @@ import { browserActionClientTool } from '../../agents/computerUseClientTool.js';
 import type { ChatGraphState } from '../../../../agents/langgraph/ChatGraph/types.js';
 import type { PersistedStep } from './types.js';
 import { CALENDAR_TARGET_ID, ComputerUseSimulator, NEXT_WEEK_REF } from './computerUseSimulator.js';
+
+// Pilot-Flag default AN für die bestehenden Tests; Kill-Switch-Test schaltet lokal aus.
+process.env.COMPUTER_USE_BROWSER = 'true';
+
+// Logger mocken (hoisted): K6 prüft, dass Element-Inhalte nie in Logs landen.
+const logCalls = vi.hoisted(() => [] as string[]);
+vi.mock('../../../../utils/logger.js', () => ({
+  createLogger: () => ({
+    info: (...a: unknown[]) => void logCalls.push(a.map(String).join(' ')),
+    warn: () => undefined,
+    error: () => undefined,
+    debug: () => undefined,
+  }),
+}));
+
 
 function makeRequest(runId: string): ComputerUseRequest {
   return {
@@ -39,6 +54,34 @@ async function resolveStep(
     priorSteps,
   });
 }
+
+/**
+ * K6 (Datenfluss): ein markierter Prüfwert in der Beobachtung darf weder in
+ * Logs noch im tool-result-Trace landen — das tool-result bekommt ihn fürs
+ * Modell, der Log nur den Status.
+ */
+describe('K6 · Datenfluss: Prüfwert nicht in Logs', () => {
+  it('toToolResult loggt nur Status, nie Element-Inhalte', async () => {
+    logCalls.length = 0;
+    const SECRET = 'PRUEF_MARKER_SUCHWORT';
+    const out = await browserActionClientTool.toToolResult({
+      threadId: 'thread-k6',
+      stored: { clientArgs: {} } as never,
+      result: {
+        status: 'observed',
+        targetId: 'calendar',
+        snapshotId: 's9',
+        elements: [{ ref: 'e1', role: 'heading', text: SECRET }],
+      },
+      sse: undefined as never,
+      userId: 'u1',
+    });
+    // Der Prüfwert geht fürs Modell ins tool-result …
+    expect(JSON.stringify(out.toolResult)).toContain(SECRET);
+    // … aber in keinen Log-Aufruf.
+    expect(logCalls.join('\n')).not.toContain(SECRET);
+  });
+});
 
 describe('K1 · Normalfall: Kalender lesen, Woche wechseln, neue Überschrift', () => {
   it('genau ein Klick, neue Momentaufnahme mit 21.–27. Dezember', async () => {
@@ -136,6 +179,19 @@ describe('K3 · Wiederholung: identischer Interrupt doppelt zugestellt', () => {
     const out = await resolveStep(runId, { action: 'observe', targetId: CALENDAR_TARGET_ID }, priorSteps);
     expect('error' in out).toBe(true);
     if ('error' in out) expect(out.error).toContain('Budget');
+  });
+
+  it('resolve lehnt ab, wenn der Adapter-Flag (Kill-Switch) aus ist', async () => {
+    process.env.COMPUTER_USE_BROWSER = 'false';
+    try {
+      const sim = new ComputerUseSimulator();
+      const runId = sim.startRun(makeRequest('run-flag'));
+      const out = await resolveStep(runId, { action: 'observe', targetId: CALENDAR_TARGET_ID });
+      expect('error' in out).toBe(true);
+      if ('error' in out) expect(out.error).toContain('nicht freigeschaltet');
+    } finally {
+      delete process.env.COMPUTER_USE_BROWSER;
+    }
   });
 
   it('resolve ohne freigegebenen Lauf (Web-Client) lehnt ab', async () => {

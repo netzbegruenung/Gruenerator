@@ -1465,8 +1465,10 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
     // Computer-Use (12/2026): nur wenn der Client einen Lauf mit freigegebenen
     // lokalen Zielen gemeldet hat — Web/Mobile/Voice ohne Desktop-Session sehen
     // die Werkzeuge nie (ADR 2026-12-15, computer-use-scope).
-    if (loop.threadId && isComputerUseMountable(state)) {
+    if (loop.threadId && isComputerUseMountable(state, 'browser')) {
       tools.browser_action = makeBrowserActionTool();
+    }
+    if (loop.threadId && isComputerUseMountable(state, 'desktop')) {
       tools.desktop_action = makeDesktopActionTool();
     }
     // Reisekostenabrechnung (Beta). Nur in Reisekosten-Turns: das Eingabeschema

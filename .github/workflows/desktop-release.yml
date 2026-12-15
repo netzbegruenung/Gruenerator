@@ -116,9 +116,18 @@ jobs:
         if: steps.check.outputs.should_run == 'true'
         run: pnpm install --frozen-lockfile --filter @gruenerator/desktop... --filter @gruenerator/web...
 
+      # Computer-Use-Sidecars (BrowserMCP + agent-desktop) gepinnt laden und
+      # per SHA-256 verifizieren; tauri.release.conf.json merged sie als
+      # bundle.externalBin in den Release-Build (Dev-Build bleibt ohne).
+      - name: Fetch computer-use sidecars
+        if: steps.check.outputs.should_run == 'true'
+        run: bash apps/desktop/scripts/fetch-sidecars.sh
+
       - name: Build Tauri app
         if: steps.check.outputs.should_run == 'true'
         uses: tauri-apps/tauri-action@v1
+        with:
+          args: --config apps/desktop/src-tauri/tauri.release.conf.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Tauri auto-updater signing (verifies update payloads — NOT Apple code signing)

@@ -20,6 +20,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
+use tauri::Manager;
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
@@ -190,6 +191,35 @@ pub struct ComputerUseState {
     desktop: Mutex<Option<Box<dyn Transport + Send>>>,
     browser_bin: Option<String>,
     desktop_bin: Option<String>,
+}
+
+/// Löst das Sidecar-Binary auf: Env-Var (Dev) zuerst, sonst gebündeltes
+/// `binaries/<name>[-<target-triple>]` im resource_dir (Release).
+pub fn sidecar_bin(env_value: Option<String>, app: &tauri::AppHandle, name: &str) -> Option<String> {
+    if let Some(v) = env_value.filter(|v| !v.is_empty()) {
+        return Some(v);
+    }
+    let Ok(resource_dir) = app.path().resource_dir() else {
+        return None;
+    };
+    let triple = match (std::env::consts::ARCH, std::env::consts::OS) {
+        ("aarch64", "macos") => "aarch64-apple-darwin",
+        ("x86_64", "macos") => "x86_64-apple-darwin",
+        ("aarch64", "windows") => "aarch64-pc-windows-msvc",
+        ("x86_64", "windows") => "x86_64-pc-windows-msvc",
+        ("x86_64", "linux") => "x86_64-unknown-linux-gnu",
+        ("aarch64", "linux") => "aarch64-unknown-linux-gnu",
+        _ => "",
+    };
+    let with_triple = resource_dir.join("binaries").join(format!("{name}-{triple}"));
+    if with_triple.is_file() {
+        return Some(with_triple.to_string_lossy().to_string());
+    }
+    let plain = resource_dir.join("binaries").join(name);
+    if plain.is_file() {
+        return Some(plain.to_string_lossy().to_string());
+    }
+    None
 }
 
 impl ComputerUseState {
