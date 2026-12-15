@@ -13,5 +13,6 @@ export {
   type SitesContextValue,
   type SitesProviderProps,
   type SitesAssistant,
+  type SitesAssistantPanelProps,
   type SitesAssistantTarget,
 } from './SitesContext';
