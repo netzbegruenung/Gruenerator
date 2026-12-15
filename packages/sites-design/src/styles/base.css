@@ -41,8 +41,9 @@
     background-color: transparent;
   }
 
-  /* Behind a contact photo: a neutral dark area while the image loads or fails to. */
-  [data-block-type='contact'][data-ground='photo'] {
+  /* Behind a contact or Hero-Bild photo: a neutral dark area while the image loads or fails to. */
+  [data-block-type='contact'][data-ground='photo'],
+  [data-block-type='heroImage'][data-ground='photo'] {
     background-color: rgb(0 0 0 / 60%);
   }
 

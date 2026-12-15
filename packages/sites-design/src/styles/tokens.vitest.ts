@@ -122,12 +122,14 @@ describe('site tokens', () => {
     expect(contrast(t['accent'] ?? '', behind)).toBeGreaterThanOrEqual(3);
   });
   it.each(LOCALES)(
-    '%s contact photo darkens neutrally (60%% black, no brand tint) and keeps text readable over a white image',
+    '%s contact and hero-image photos darken neutrally (60%% black, no brand tint) and keep text readable over a white image',
     (locale) => {
-      const entry = [...ruleMap.entries()].find(([sel]) =>
-        sel.includes('[data-block-type="contact"][data-ground="photo"]')
+      const entry = [...ruleMap.entries()].find(
+        ([sel]) =>
+          sel.includes('[data-block-type="contact"][data-ground="photo"]') &&
+          sel.includes('[data-block-type="heroImage"][data-ground="photo"]')
       );
-      expect(entry, 'contact photo rule').not.toBeUndefined();
+      expect(entry, 'contact/heroImage photo rule').not.toBeUndefined();
       const alpha = /rgb\(0 0 0 \/ ([\d.]+)%\)/.exec(entry?.[1]['--site-color-ground'] ?? '');
       expect(alpha).not.toBeNull();
       expect(Number(alpha![1])).toBe(60);

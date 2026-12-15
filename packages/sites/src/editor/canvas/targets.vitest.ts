@@ -6,9 +6,10 @@ import { type SiteDraftActions } from '../../draft/SiteDraftContext';
 import { BASE_DRAFT, blocksOf } from '../../draft/testDoc';
 import { type EditorSelection } from '../../stores/editorStore';
 
-import { imageTarget } from './targets';
+import { bannerImage, imageTarget } from './targets';
 
 const CONTACT = blocksOf(BASE_DRAFT).find((block) => block.type === 'contact')!.id;
+const BANNER = blocksOf(BASE_DRAFT).find((block) => block.type === 'heroImage')!.id;
 const SELECTION: EditorSelection = { blockId: CONTACT, itemId: null, path: null };
 
 function setup() {
@@ -54,6 +55,26 @@ describe('contact image target (toolbar Bild)', () => {
     target!.write(actions, decodeSiteDraft(ydoc), { focus: { x: 100, y: 100 } });
     expect(setBlockField).toHaveBeenLastCalledWith(CONTACT, 'contact', {
       backgroundFocus: { x: 100, y: 100 },
+    });
+  });
+
+  it('hero-image target: a new url resets the focus, removal clears it too', () => {
+    const { ydoc, setBlockField, actions } = setup();
+    setSiteBlockField(ydoc, BANNER, 'heroImage', {
+      imageUrl: 'https://example.org/a.jpg',
+      imageFocus: { x: 25, y: 75 },
+    });
+    const target = bannerImage(BANNER);
+    expect(target.path).toBe(`blocks.${BANNER}.imageUrl`);
+    target.write(actions, decodeSiteDraft(ydoc), { url: 'https://example.org/b.jpg' });
+    expect(setBlockField).toHaveBeenLastCalledWith(BANNER, 'heroImage', {
+      imageUrl: 'https://example.org/b.jpg',
+      imageFocus: null,
+    });
+    target.write(actions, decodeSiteDraft(ydoc), { url: '' });
+    expect(setBlockField).toHaveBeenLastCalledWith(BANNER, 'heroImage', {
+      imageUrl: '',
+      imageFocus: null,
     });
   });
 });

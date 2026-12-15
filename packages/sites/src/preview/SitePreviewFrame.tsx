@@ -58,10 +58,13 @@ const EDITOR_FRAME_CSS = `
 [data-inline-edit] { outline: none; cursor: text; }
 span[data-inline-edit] { display: inline-block; min-width: 1ch; white-space: pre-wrap; }
 span[data-inline-edit]:empty::before { content: attr(data-placeholder); opacity: 0.55; }
-/* In the contact block an empty inline field shows its hint fully opaque in the text colour,
-   italic, so a hint never reads as entered content — on the photo ground as well. */
-[data-block-type='contact'] span[data-inline-edit]:empty::before { opacity: 1; font-style: italic; }
-[data-block-type='contact'] [data-empty] { font-style: italic; }
+/* In the photo blocks (contact, Hero-Bild) an empty inline field shows its hint fully opaque in
+   the text colour, italic, so a hint never reads as entered content — on the photo ground too. */
+:is([data-block-type='contact'], [data-block-type='heroImage']) span[data-inline-edit]:empty::before {
+  opacity: 1;
+  font-style: italic;
+}
+:is([data-block-type='contact'], [data-block-type='heroImage']) [data-empty] { font-style: italic; }
 [data-field]:has([data-inline-edit]:focus) { outline: 2px solid #46962b; outline-offset: 2px; }
 .ProseMirror { white-space: pre-wrap; word-wrap: break-word; min-height: 1.5em; }
 /* The claim's highlight edited in place: the accent colour the page shows, not a marker pen. */

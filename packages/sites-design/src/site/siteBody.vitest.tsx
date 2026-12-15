@@ -212,7 +212,9 @@ describe('SiteBody', () => {
   it('renders a contact photo as backdrop image plus overlay, a colour contact without', () => {
     const contactSlice = (s: PublishedSiteSnapshot) => {
       const out = html(s);
-      return out.slice(out.indexOf('data-block-type="contact"'), out.indexOf('<footer'));
+      const from = out.indexOf('data-block-type="contact"');
+      const to = out.indexOf('<footer', from);
+      return out.slice(from, to < 0 ? undefined : to);
     };
     // fullSnapshot's contact carries a background image: photo ground, image, dark overlay layer.
     const photo = contactSlice(fullSnapshot());
@@ -222,6 +224,27 @@ describe('SiteBody', () => {
     // A stored colour with no image: the colour ground, no backdrop, no overlay.
     const colour = contactSlice(
       withBlock(fullSnapshot(), 'contact', { backgroundImageUrl: '', background: 'dunkel' })
+    );
+    expect(colour).toContain('data-ground="deep"');
+    expect(colour).not.toContain('site:bg-ground');
+    expect(colour).not.toMatch(/<img/);
+  });
+  it('renders a hero-image photo as backdrop image plus overlay, a colour banner without', () => {
+    const slice = (s: PublishedSiteSnapshot, type: string) => {
+      const out = html(s);
+      const from = out.indexOf(`data-block-type="${type}"`);
+      const to = out.indexOf('<section', from);
+      return out.slice(from, to < 0 ? undefined : to);
+    };
+    // fullSnapshot's heroImage carries an image: photo ground, image, dark overlay layer.
+    const photo = slice(fullSnapshot(), 'heroImage');
+    expect(photo).toContain('data-ground="photo"');
+    expect(photo).toMatch(/<img[^>]*src="/);
+    expect(photo).toContain('site:bg-ground');
+    // A stored colour with no image: the colour ground, no backdrop, no overlay.
+    const colour = slice(
+      withBlock(fullSnapshot(), 'heroImage', { imageUrl: '', background: 'dunkel' }),
+      'heroImage'
     );
     expect(colour).toContain('data-ground="deep"');
     expect(colour).not.toContain('site:bg-ground');

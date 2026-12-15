@@ -20,9 +20,9 @@ describe('base.css', () => {
     }
   });
 
-  it('keeps a neutral dark area behind a contact photo while the image loads or fails', () => {
+  it('keeps a neutral dark area behind a contact or hero-image photo while the image loads or fails', () => {
     expect(baseCss).toMatch(
-      /\[data-block-type='contact'\]\[data-ground='photo'\]\s*\{\s*background-color:\s*rgb\(0 0 0 \/ 60%\);/
+      /\[data-block-type='contact'\]\[data-ground='photo'\],\s*\[data-block-type='heroImage'\]\[data-ground='photo'\]\s*\{\s*background-color:\s*rgb\(0 0 0 \/ 60%\);/
     );
   });
 });

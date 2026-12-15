@@ -50,3 +50,11 @@ Die Rechnung belegt den Farbkontrast dieser Kombinationen. Die Abnahme im Browse
 - [ ] In `ContactSectionEditor.vitest.tsx` und `BlockBackgroundField.vitest.tsx` Wechsel, Abbruch, Bildtausch, Fokuspunkt, Rückgängig und erneutes Öffnen prüfen. Auswahl per Tastatur bedienen und zugänglichen Namen sowie aktiven Zustand mit axe und manueller Prüfung kontrollieren.
 - [ ] In Editor, Vorschau und veröffentlichter Testseite für DE und AT ein weißes, ein kontrastreiches und ein fehlgeschlagenes Bild sowie alle Farbflächen prüfen. Tatsächliche Hintergrundpixel und berechnete Textfarben messen. Platzhalter, Hover und Tastaturfokus einschließen. Fokus bleibt sichtbar und unverdeckt.
 - [ ] Bei 320 CSS-Pixeln Breite und 200 % Textvergrößerung lange E-Mail, internationale Nummer, ausschließlich Social Links und leeren Kontakt testen. Kein Abschneiden oder horizontales Scrollen. Öffentlich erscheinen weder leere Links noch Eingabehinweise.
+
+## Erweiterung: Hero-Bild übernimmt dieselbe Behandlung
+
+Das Hero-Bild (`heroImage`) bekommt dieselben Regeln wie der Kontaktblock:
+
+- `[data-block-type='heroImage'][data-ground='photo']` abdunkelt neutral mit `rgb(0 0 0 / 60%)` (statt des grünen Scrims), inklusive dunkler Fallback-Fläche hinter dem Bild. Das Vollbild-Porträt des Profil-Blocks bleibt unverändert.
+- Im Editor bedient eine gemeinsame Steuerung (`PhotoOrColorBackgroundField`) Bild oder Farbe an einer Stelle — wie beim Kontakt: Modus aus der URL, „Bild“ öffnet bei leerer URL direkt die Auswahl, „Farbe“ entfernt Zuordnung und Fokus nach Bestätigung gemeinsam (rückgängig machbar), Bildwechsel setzt den Fokus zurück.
+- Leere Inline-Felder im Hero-Bild zeigen Platzhalter deckend und kursiv in der Textfarbe.

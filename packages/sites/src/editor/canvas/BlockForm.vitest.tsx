@@ -43,16 +43,18 @@ describe('BlockForm', () => {
     expect(screen.getByRole('radio', { name: 'Vollbild' })).toBeInTheDocument();
   });
 
-  it('groups photo and colour in one background control for the contact block', () => {
-    const blocks: SiteBlock[] = [
-      ...BLOCKS,
-      { id: 'co', type: 'contact', title: 'Kontakt', backgroundImageUrl: '' },
-    ];
-    renderWithDraft(<BlockForm blockId="co" />, { blocks });
-    expect(screen.getByText('Hintergrund')).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Bild' })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Farbe' })).toBeChecked();
-    // The separate image field of the section form is gone: the background renders once.
-    expect(screen.queryByText('Hintergrundbild')).toBeNull();
-  });
+  it.each([
+    ['contact', { id: 'co', type: 'contact', title: 'Kontakt', backgroundImageUrl: '' }],
+    ['heroImage', { id: 'hi', type: 'heroImage', imageUrl: '', title: '', subtitle: '' }],
+  ] as const)(
+    'groups photo and colour in one background control for the %s block',
+    (_type, block) => {
+      renderWithDraft(<BlockForm blockId={block.id} />, { blocks: [...BLOCKS, block] });
+      expect(screen.getByText('Hintergrund')).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'Bild' })).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'Farbe' })).toBeChecked();
+      // The separate image field of the section form is gone: the background renders once.
+      expect(screen.queryByText('Hintergrundbild')).toBeNull();
+    }
+  );
 });

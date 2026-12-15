@@ -1,51 +1,64 @@
+import { type SiteImageFocus } from '@gruenerator/contracts';
 import { useMediaPicker, type MediaItem } from '@gruenerator/shared/media-library';
 import { ToggleGroup, ToggleGroupItem } from '@gruenerator/ui';
 import { useState } from 'react';
 
 import { FocalPointPicker } from '../../components/editor/common/FocalPointPicker';
 import { ImageUpload } from '../../components/editor/common/ImageUpload';
-import { useDraftActions, useDraftBlock } from '../../draft/SiteDraftContext';
+import { useDraft, useDraftActions, useDraftReader } from '../../draft/SiteDraftContext';
 import { ConfirmAlert } from '../publish/DeleteSiteDialog';
 
 import { BackgroundColorGroup } from './BlockBackgroundField';
+import { type ImageTarget } from './targets';
 
 const BILD = 'bild';
 const FARBE = 'farbe';
 
 /**
- * The contact block's background, one control for both variants: a photo or a colour. The mode
- * comes from the stored URL — no extra field. "Bild" with no photo yet opens the image picker
- * right away (cancel keeps the colour); "Farbe" with a photo set asks first, then drops the image
- * assignment and its focus point in one draft change, so undo restores both. The media file
- * itself is never deleted. A new photo starts without the old crop.
+ * A photo-or-colour block's background (contact, Hero-Bild), one control for both variants. The
+ * mode comes from the stored URL — no extra field. "Bild" with no photo yet opens the image
+ * picker right away (cancel keeps the colour); "Farbe" with a photo set asks first, then drops
+ * the image assignment and its focus point in one draft change, so undo restores both. The
+ * media file itself is never deleted. A new photo starts without the old crop.
  */
-export function ContactBackgroundField({ blockId }: { blockId: string }) {
-  const block = useDraftBlock(blockId, 'contact');
-  const { setBlockField } = useDraftActions();
+export function PhotoOrColorBackgroundField({
+  blockId,
+  target,
+  placeholder,
+}: {
+  blockId: string;
+  /** The block's background image (see targets.ts); also decides the mode. */
+  target: ImageTarget;
+  placeholder: string;
+}) {
+  const value = useDraft((d) => target.read(d));
+  const actions = useDraftActions();
+  const readDraft = useDraftReader();
   const { openImagePicker } = useMediaPicker();
   const [askRemove, setAskRemove] = useState(false);
-  if (!block) return null;
-  const { backgroundImageUrl, backgroundFocus } = block;
-  const mode = backgroundImageUrl !== '' ? BILD : FARBE;
+  const mode = value.url !== '' ? BILD : FARBE;
   const labelId = `${blockId}-background`;
+
+  const write = (patch: { url?: string; focus?: SiteImageFocus | null }) =>
+    target.write(actions, readDraft(), patch);
 
   const pickImage = () =>
     openImagePicker((items: MediaItem[]) => {
       const item = items[0];
       if (item) {
-        setBlockField(blockId, 'contact', {
-          backgroundImageUrl: item.mediaUrl || `/api/share/${item.shareToken}/preview`,
-          backgroundFocus: null,
+        write({
+          url: item.mediaUrl || `/api/share/${item.shareToken}/preview`,
+          focus: null,
         });
       }
     });
 
   const onModeChange = (next: string) => {
     if (next === BILD) {
-      if (backgroundImageUrl === '') pickImage();
+      if (value.url === '') pickImage();
       return;
     }
-    if (next === FARBE && backgroundImageUrl !== '') setAskRemove(true);
+    if (next === FARBE && value.url !== '') setAskRemove(true);
   };
 
   const setImage = (url: string) => {
@@ -53,10 +66,10 @@ export function ContactBackgroundField({ blockId }: { blockId: string }) {
       setAskRemove(true);
       return;
     }
-    setBlockField(blockId, 'contact', {
-      backgroundImageUrl: url,
+    write({
+      url,
       // A different photo starts without the previous crop.
-      ...(url !== backgroundImageUrl ? { backgroundFocus: null } : {}),
+      ...(url !== value.url ? { focus: null } : {}),
     });
   };
 
@@ -83,16 +96,16 @@ export function ContactBackgroundField({ blockId }: { blockId: string }) {
         {mode === BILD ? (
           <div>
             <ImageUpload
-              value={backgroundImageUrl}
+              value={value.url}
               onChange={setImage}
-              aspectRatio="16/9"
-              placeholder="Kontakt-Hintergrund"
+              aspectRatio={target.aspectRatio}
+              placeholder={placeholder}
             />
-            {backgroundImageUrl !== '' && (
+            {value.url !== '' && (
               <FocalPointPicker
-                src={backgroundImageUrl}
-                value={backgroundFocus ?? null}
-                onChange={(focus) => setBlockField(blockId, 'contact', { backgroundFocus: focus })}
+                src={value.url}
+                value={value.focus}
+                onChange={(focus) => write({ focus })}
               />
             )}
           </div>
@@ -104,11 +117,11 @@ export function ContactBackgroundField({ blockId }: { blockId: string }) {
         open={askRemove}
         onOpenChange={setAskRemove}
         title="Hintergrundbild entfernen?"
-        description="Die Bildzuordnung wird vom Kontaktblock entfernt, der Ausschnitt damit auch. Die Datei bleibt in der Mediathek. Rückgängig stellt beides wieder her."
+        description="Die Bildzuordnung wird vom Block entfernt, der Ausschnitt damit auch. Die Datei bleibt in der Mediathek. Rückgängig stellt beides wieder her."
         confirmLabel="Entfernen"
         onConfirm={() => {
           setAskRemove(false);
-          setBlockField(blockId, 'contact', { backgroundImageUrl: '', backgroundFocus: null });
+          write({ url: '', focus: null });
         }}
       />
     </div>
