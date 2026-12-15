@@ -1,12 +1,11 @@
 import { SITE_PHONE_MAX, SITE_SECTION_TITLE_MAX } from '@gruenerator/contracts';
-import { Input, Label } from '@gruenerator/ui';
+import { Input } from '@gruenerator/ui';
 
 import { useDraft, useDraftActions, useDraftBlock } from '../../../draft/SiteDraftContext';
 import { useFieldRegistry } from '../../../hooks/useFieldRegistry';
 import { Field, SectionHeading } from '../common/Field';
-import { FocalPointPicker } from '../common/FocalPointPicker';
-import { ImageUpload } from '../common/ImageUpload';
 
+// The background (photo or colour) is edited once, in the BlockForm's ContactBackgroundField.
 export function ContactSectionEditor({ blockId }: { blockId: string }) {
   const { registerField, handleFieldFocus, handleFieldBlur } = useFieldRegistry();
   const { setField, setBlockField } = useDraftActions();
@@ -14,8 +13,7 @@ export function ContactSectionEditor({ blockId }: { blockId: string }) {
   const email = useDraft((d) => d.contact_email);
   const phone = useDraft((d) => d.contact_phone);
   if (!block) return null;
-  const { title, backgroundImageUrl } = block;
-  const backgroundFocus = block.backgroundFocus ?? null;
+  const { title } = block;
   const titlePath = `blocks.${blockId}.title`;
 
   return (
@@ -61,31 +59,6 @@ export function ContactSectionEditor({ blockId }: { blockId: string }) {
           maxLength={SITE_PHONE_MAX}
         />
       </Field>
-
-      <div className="h-px bg-grey-200 dark:bg-grey-700 my-md" />
-
-      <div className="mb-md">
-        <p
-          id="contact-background-image-label"
-          className="block text-sm font-medium text-foreground mb-1.5"
-        >
-          Hintergrundbild
-        </p>
-        <ImageUpload
-          labelledBy="contact-background-image-label"
-          value={backgroundImageUrl}
-          onChange={(url) => setBlockField(blockId, 'contact', { backgroundImageUrl: url })}
-          aspectRatio="16/9"
-          placeholder="Kontakt-Hintergrund"
-        />
-        {backgroundImageUrl && (
-          <FocalPointPicker
-            src={backgroundImageUrl}
-            value={backgroundFocus}
-            onChange={(focus) => setBlockField(blockId, 'contact', { backgroundFocus: focus })}
-          />
-        )}
-      </div>
     </div>
   );
 }

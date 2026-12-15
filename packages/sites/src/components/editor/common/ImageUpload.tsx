@@ -1,7 +1,7 @@
-import { Button } from '@gruenerator/ui';
 import { useMediaPicker, useMediaUpload, type MediaItem } from '@gruenerator/shared/media-library';
 import { cn } from '@gruenerator/shared/utils';
-import { useRef } from 'react';
+import { Button } from '@gruenerator/ui';
+import { useEffect, useRef } from 'react';
 
 interface ImageUploadProps {
   value: string;
@@ -13,6 +13,8 @@ interface ImageUploadProps {
   disabled?: boolean;
   /** Id of the element that labels the control group; the buttons keep their visible names. */
   labelledBy?: string;
+  /** Reports upload progress, so a parent can lock controls that would race the late onChange. */
+  onUploadStateChange?: (uploading: boolean) => void;
 }
 
 const sizeClasses: Record<NonNullable<ImageUploadProps['size']>, string> = {
@@ -31,6 +33,7 @@ export function ImageUpload({
   circular = false,
   disabled = false,
   labelledBy,
+  onUploadStateChange,
 }: ImageUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const { openImagePicker } = useMediaPicker();
@@ -39,6 +42,9 @@ export function ImageUpload({
       onChange(`/api/share/${result.shareToken}/preview`);
     },
   });
+  useEffect(() => {
+    onUploadStateChange?.(isUploading);
+  }, [isUploading, onUploadStateChange]);
 
   const handleUploadClick = () => {
     if (disabled) return;

@@ -41,16 +41,19 @@ describe('BlockBackgroundField', () => {
   });
 
   it('leaves the field out while a photo is the background', () => {
+    // A banner with its image paints a photo; the contact block is the exception — its
+    // photo-or-colour control is the ContactBackgroundField (see BlockForm).
     const onPhoto: SiteBlock[] = [
       blocks[0]!,
       {
-        id: 'contact',
-        type: 'contact',
+        id: 'banner',
+        type: 'heroImage',
+        imageUrl: 'https://example.org/a.jpg',
         title: '',
-        backgroundImageUrl: 'https://example.org/a.jpg',
+        subtitle: '',
       },
     ];
-    renderWithDraft(<BlockBackgroundField blockId="contact" />, { blocks: onPhoto });
+    renderWithDraft(<BlockBackgroundField blockId="banner" />, { blocks: onPhoto });
     expect(screen.queryByText('Hintergrund')).toBeNull();
   });
 });
