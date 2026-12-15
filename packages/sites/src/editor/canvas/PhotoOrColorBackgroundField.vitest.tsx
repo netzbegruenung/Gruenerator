@@ -1,6 +1,6 @@
 import { type SiteBlock } from '@gruenerator/contracts';
 import { decodeSiteDraft } from '@gruenerator/contracts/site-ydoc';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { blocksOf } from '../../draft/testDoc';
@@ -16,10 +16,18 @@ vi.mock('@gruenerator/shared/media-library', () => ({
 }));
 
 const upload = vi.hoisted(() => ({
-  props: null as null | { value: string; onChange: (url: string) => void },
+  props: null as null | {
+    value: string;
+    onChange: (url: string) => void;
+    onUploadStateChange?: (uploading: boolean) => void;
+  },
 }));
 vi.mock('../../components/editor/common/ImageUpload', () => ({
-  ImageUpload: (props: { value: string; onChange: (url: string) => void }) => {
+  ImageUpload: (props: {
+    value: string;
+    onChange: (url: string) => void;
+    onUploadStateChange?: (uploading: boolean) => void;
+  }) => {
     upload.props = props;
     return null;
   },
@@ -124,5 +132,15 @@ describe.each(CASES)('PhotoOrColorBackgroundField ($type)', (c) => {
     upload.props!.onChange('https://example.org/new.jpg');
     expect(blockOf(ydoc, 'b')).toMatchObject({ [c.urlKey]: 'https://example.org/new.jpg' });
     expect((blockOf(ydoc, 'b') as Record<string, unknown>)[c.focusKey]).toBeUndefined();
+  });
+
+  it('locks the mode switch while an upload runs, so a late upload cannot race a switch to Farbe', () => {
+    renderField(c, c.onPhoto as SiteBlock);
+    expect(screen.getByRole('radio', { name: 'Farbe' })).toBeEnabled();
+    act(() => upload.props!.onUploadStateChange?.(true));
+    expect(screen.getByRole('radio', { name: 'Farbe' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Bild' })).toBeDisabled();
+    act(() => upload.props!.onUploadStateChange?.(false));
+    expect(screen.getByRole('radio', { name: 'Farbe' })).toBeEnabled();
   });
 });

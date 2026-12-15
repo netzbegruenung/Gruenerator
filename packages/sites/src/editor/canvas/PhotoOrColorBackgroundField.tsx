@@ -36,6 +36,8 @@ export function PhotoOrColorBackgroundField({
   const readDraft = useDraftReader();
   const { openImagePicker } = useMediaPicker();
   const [askRemove, setAskRemove] = useState(false);
+  // While an upload runs, its late onChange must not race a switch to "Farbe": lock the toggle.
+  const [uploading, setUploading] = useState(false);
   const mode = value.url !== '' ? BILD : FARBE;
   const labelId = `${blockId}-background`;
 
@@ -83,6 +85,7 @@ export function PhotoOrColorBackgroundField({
           type="single"
           value={mode}
           onValueChange={onModeChange}
+          disabled={uploading}
           variant="outline"
           className="flex-wrap justify-start"
         >
@@ -100,6 +103,7 @@ export function PhotoOrColorBackgroundField({
               onChange={setImage}
               aspectRatio={target.aspectRatio}
               placeholder={placeholder}
+              onUploadStateChange={setUploading}
             />
             {value.url !== '' && (
               <FocalPointPicker

@@ -30,10 +30,12 @@ const previewFontUrl = (file: SiteFontFile): string =>
 
 const EDITOR_FRAME_CSS = `
 [data-field] { cursor: pointer; }
-[data-field]:hover { outline: 2px dashed #46962b; outline-offset: 2px; }
-[data-editor-active] { outline: 2px solid #46962b; outline-offset: 2px; }
-[data-block-id][data-editor-selected] { outline: 2px solid #46962b; outline-offset: -2px; }
-[data-item-id][data-editor-selected] { outline: 3px solid #46962b; outline-offset: 3px; }
+/* Focus rings use the ground's own focus colour (WCAG 1.4.11 needs 3:1): on a white photo under the
+   60 % black overlay that is the highlight token, not a fixed green. */
+[data-field]:hover { outline: 2px dashed var(--site-color-focus); outline-offset: 2px; }
+[data-editor-active] { outline: 2px solid var(--site-color-focus); outline-offset: 2px; }
+[data-block-id][data-editor-selected] { outline: 2px solid var(--site-color-focus); outline-offset: -2px; }
+[data-item-id][data-editor-selected] { outline: 3px solid var(--site-color-focus); outline-offset: 3px; }
 /* A hidden block stays on the canvas so it can be shown again: its content dimmed, the note not. */
 [data-editor-hidden] { position: relative; }
 [data-editor-hidden] > * { opacity: 0.4; }
@@ -43,7 +45,7 @@ const EDITOR_FRAME_CSS = `
   font: 600 14px/1.4 system-ui, sans-serif; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
 }
 /* Where a block from the picker would land: a line under the block it follows, with its name. */
-[data-editor-insert-after] { position: relative; box-shadow: inset 0 -4px 0 #46962b; }
+[data-editor-insert-after] { position: relative; box-shadow: inset 0 -4px 0 var(--site-color-focus); }
 [data-editor-insert-after]::after {
   content: attr(data-editor-insert-after); position: absolute; bottom: 12px; left: 50%; z-index: 30;
   transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; background: #2e6b1f;
@@ -65,7 +67,7 @@ span[data-inline-edit]:empty::before { content: attr(data-placeholder); opacity:
   font-style: italic;
 }
 :is([data-block-type='contact'], [data-block-type='heroImage']) [data-empty] { font-style: italic; }
-[data-field]:has([data-inline-edit]:focus) { outline: 2px solid #46962b; outline-offset: 2px; }
+[data-field]:has([data-inline-edit]:focus) { outline: 2px solid var(--site-color-focus); outline-offset: 2px; }
 .ProseMirror { white-space: pre-wrap; word-wrap: break-word; min-height: 1.5em; }
 /* The claim's highlight edited in place: the accent colour the page shows, not a marker pen. */
 [data-inline-edit] mark { background: none; color: var(--site-color-accent); }
