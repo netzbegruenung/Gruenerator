@@ -40,8 +40,27 @@ const PORTRAIT: ImageTarget = {
 };
 
 /**
+ * Per-block generation, bumped whenever the background photo is removed — through any editing
+ * path (form, sidebar, toolbar). An upload that started before the removal must not resurrect
+ * the photo when it completes late, so its result is dropped. Module-level on purpose: the
+ * canvas form and the sidebar form are separate component instances of the same block.
+ */
+const removalGeneration = new Map<string, number>();
+
+/** The block's current removal generation. */
+export function backgroundRemovalGeneration(blockId: string): number {
+  return removalGeneration.get(blockId) ?? 0;
+}
+
+/** Whether an upload result captured at `generationAtStart` is stale (a removal happened since). */
+export function isStaleBackgroundUpload(blockId: string, generationAtStart: number): boolean {
+  return backgroundRemovalGeneration(blockId) !== generationAtStart;
+}
+
+/**
  * A photo-or-colour block's background image as an image target. `write` drops the old crop when
- * the photo changes or is removed (undo restores both together in one transaction).
+ * the photo changes or is removed (undo restores both together in one transaction), and a
+ * removal bumps the removal generation so late upload results can be told apart.
  */
 function photoBackground(
   blockId: string,
@@ -62,6 +81,7 @@ function photoBackground(
       const current = read(block).url;
       // A new or removed photo drops the old crop; undo restores both together (one transaction).
       const urlChanged = p.url !== undefined && p.url !== current;
+      if (p.url === '') removalGeneration.set(blockId, backgroundRemovalGeneration(blockId) + 1);
       write(a, blockId, {
         ...p,
         ...(urlChanged && p.focus === undefined ? { focus: null } : {}),

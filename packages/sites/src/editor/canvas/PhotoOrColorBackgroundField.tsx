@@ -1,7 +1,7 @@
 import { type SiteImageFocus } from '@gruenerator/contracts';
 import { useMediaPicker, type MediaItem } from '@gruenerator/shared/media-library';
 import { ToggleGroup, ToggleGroupItem } from '@gruenerator/ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { FocalPointPicker } from '../../components/editor/common/FocalPointPicker';
 import { ImageUpload } from '../../components/editor/common/ImageUpload';
@@ -9,7 +9,7 @@ import { useDraft, useDraftActions, useDraftReader } from '../../draft/SiteDraft
 import { ConfirmAlert } from '../publish/DeleteSiteDialog';
 
 import { BackgroundColorGroup } from './BlockBackgroundField';
-import { type ImageTarget } from './targets';
+import { backgroundRemovalGeneration, isStaleBackgroundUpload, type ImageTarget } from './targets';
 
 const BILD = 'bild';
 const FARBE = 'farbe';
@@ -36,8 +36,11 @@ export function PhotoOrColorBackgroundField({
   const readDraft = useDraftReader();
   const { openImagePicker } = useMediaPicker();
   const [askRemove, setAskRemove] = useState(false);
-  // While an upload runs, its late onChange must not race a switch to "Farbe": lock the toggle.
+  // While an upload runs, its late onChange must not race a removal: lock the toggle, and remember
+  // the removal generation the upload started at — a result is dropped when a removal happened since
+  // (checked centrally in targets.ts, so the sidebar's second instance is covered, too).
   const [uploading, setUploading] = useState(false);
+  const uploadGeneration = useRef<number | null>(null);
   const mode = value.url !== '' ? BILD : FARBE;
   const labelId = `${blockId}-background`;
 
@@ -68,6 +71,13 @@ export function PhotoOrColorBackgroundField({
       setAskRemove(true);
       return;
     }
+    // Stale upload result: the photo was removed (possibly via the other editing path) after this
+    // upload started — do not resurrect it.
+    if (
+      uploadGeneration.current !== null &&
+      isStaleBackgroundUpload(blockId, uploadGeneration.current)
+    )
+      return;
     write({
       url,
       // A different photo starts without the previous crop.
@@ -103,7 +113,12 @@ export function PhotoOrColorBackgroundField({
               onChange={setImage}
               aspectRatio={target.aspectRatio}
               placeholder={placeholder}
-              onUploadStateChange={setUploading}
+              onUploadStateChange={(isUploading) => {
+                setUploading(isUploading);
+                uploadGeneration.current = isUploading
+                  ? backgroundRemovalGeneration(blockId)
+                  : null;
+              }}
             />
             {value.url !== '' && (
               <FocalPointPicker

@@ -1,5 +1,5 @@
 import { type SiteBlock } from '@gruenerator/contracts';
-import { decodeSiteDraft } from '@gruenerator/contracts/site-ydoc';
+import { decodeSiteDraft, setSiteBlockField } from '@gruenerator/contracts/site-ydoc';
 import { act, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -142,5 +142,27 @@ describe.each(CASES)('PhotoOrColorBackgroundField ($type)', (c) => {
     expect(screen.getByRole('radio', { name: 'Bild' })).toBeDisabled();
     act(() => upload.props!.onUploadStateChange?.(false));
     expect(screen.getByRole('radio', { name: 'Farbe' })).toBeEnabled();
+  });
+
+  it('applies an upload result when no removal happened since the upload started', () => {
+    const { ydoc } = renderField(c, c.onPhoto as SiteBlock);
+    act(() => upload.props!.onUploadStateChange?.(true));
+    upload.props!.onChange('https://example.org/fresh.jpg');
+    expect(blockOf(ydoc, 'b')).toMatchObject({ [c.urlKey]: 'https://example.org/fresh.jpg' });
+  });
+
+  it('drops a late upload result after the photo was removed through the other editing path', () => {
+    const { ydoc } = renderField(c, c.onPhoto as SiteBlock);
+    act(() => upload.props!.onUploadStateChange?.(true));
+    // Removal via the shared target write — as the sidebar's BlockForm instance or the toolbar does.
+    const actions = {
+      setBlockField: (id: string, type: 'contact' | 'heroImage', patch: object) =>
+        setSiteBlockField(ydoc, id, type, patch as never),
+    };
+    c.target('b').write(actions as never, decodeSiteDraft(ydoc), { url: '' });
+    expect(blockOf(ydoc, 'b')).toMatchObject({ [c.urlKey]: '' });
+    // The upload completes only now: the confirmed colour mode must survive.
+    upload.props!.onChange('https://example.org/late.jpg');
+    expect(blockOf(ydoc, 'b')).toMatchObject({ [c.urlKey]: '' });
   });
 });
