@@ -114,6 +114,8 @@ export function useSitePostActions(siteId: string) {
     },
   });
   const update = useMutation({
+    // The editor shows its own outcome (save state, conflict banner, toast).
+    meta: { silent: true },
     mutationFn: async ({ postId, body }: { postId: string; body: UpdateSitePostBody }) => {
       const res = await client.updateSitePost({ params: { id: siteId, postId }, body });
       if (res.status !== 200) throw new BlogApiError(res);
@@ -121,6 +123,8 @@ export function useSitePostActions(siteId: string) {
     },
   });
   const publish = useMutation({
+    // The editor shows its own outcome (save state, conflict banner, toast).
+    meta: { silent: true },
     mutationFn: async ({ postId, body }: { postId: string; body: PublishSitePostBody }) => {
       const res = await client.publishSitePost({ params: { id: siteId, postId }, body });
       if (res.status !== 200) throw new BlogApiError(res);

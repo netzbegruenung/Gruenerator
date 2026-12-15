@@ -109,7 +109,8 @@ export default function ArticleBodyEditor({
     onUpdate: ({ editor: e }) => onChange(e.getJSON() as ArticleDoc),
   });
   useEffect(() => {
-    editor?.setEditable(!readOnly);
+    // Without `false` Tiptap emits an update, and merely opening an article would save it.
+    editor?.setEditable(!readOnly, false);
   }, [editor, readOnly]);
   if (!editor) return null;
   return (

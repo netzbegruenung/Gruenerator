@@ -100,6 +100,18 @@ describe('useArticleDraft', () => {
     expect(bodyOf(1)).toMatchObject({ slug: 'mein-weg' });
   });
 
+  it('settles to the rev of the last save, for publishing right after typing', async () => {
+    serverLike();
+    const { result } = renderHook(() => useArticleDraft('s1', post()));
+    act(() => result.current.change({ title: 'Gerade getippt' }));
+    let rev = 0;
+    await act(async () => {
+      rev = await result.current.settle();
+    });
+    expect(mutateAsync).toHaveBeenCalledTimes(1);
+    expect(rev).toBe(2);
+  });
+
   it('stops on a conflict instead of overwriting', async () => {
     mutateAsync.mockRejectedValue(
       new BlogApiError({ status: 409, body: { error: 'geändert', code: SITE_POST_CHANGED_CODE } })

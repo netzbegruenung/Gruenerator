@@ -112,11 +112,11 @@ function ArticleEditor({
   const slugProblem = sitePostSlugProblem(fields.slug);
 
   const runPublish = async (action: 'publish' | 'unpublish') => {
-    await draft.settle();
+    const rev = await draft.settle();
     try {
       const next = await publish.mutateAsync({
         postId: post.id,
-        body: { action, rev: draft.saved.rev },
+        body: { action, rev },
       });
       draft.accept(next);
       setIssues({});
@@ -166,7 +166,14 @@ function ArticleEditor({
                 (published && !saved.hasUnpublishedChanges && draft.state === 'saved')
               }
             >
-              {published ? 'Änderungen veröffentlichen' : 'Veröffentlichen'}
+              {published ? (
+                <>
+                  <span className="max-sm:hidden">Änderungen veröffentlichen</span>
+                  <span className="sm:hidden">Veröffentlichen</span>
+                </>
+              ) : (
+                'Veröffentlichen'
+              )}
             </Button>
           )}
         </div>
@@ -186,7 +193,8 @@ function ArticleEditor({
       )}
 
       <div className="flex min-h-0 flex-1 max-lg:flex-col max-lg:overflow-y-auto">
-        <main className="min-w-0 flex-1 overflow-y-auto lg:min-h-0">
+        {/* Narrow: one scrolling column, the settings under the text. Wide: two that scroll. */}
+        <main className="min-w-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           <div className="mx-auto flex max-w-3xl flex-col gap-md px-md py-lg">
             <div>
               <span id={ids.cover} className="mb-1.5 block text-sm font-medium">

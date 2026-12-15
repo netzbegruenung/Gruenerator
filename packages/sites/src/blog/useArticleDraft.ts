@@ -104,14 +104,18 @@ export function useArticleDraft(siteId: string, post: SitePost) {
     flushRef.current = flush;
   }, [flush]);
 
-  /** Resolves once every change is saved, or saving stopped (before publishing). */
-  const settle = useCallback(async () => {
+  /**
+   * Resolves once every change is saved, or saving stopped (before publishing), to the `rev` the
+   * article has then. Read it from here: a render's `saved` is from before the last save.
+   */
+  const settle = useCallback(async (): Promise<number> => {
     while ((inflight.current || pending.current) && !stopped.current) {
       const before = pending.current;
       await flush();
       // A failed save puts its fields back; do not spin on it.
-      if (pending.current === before && !inflight.current) return;
+      if (pending.current === before && !inflight.current) break;
     }
+    return rev.current;
   }, [flush]);
 
   const change = useCallback(
