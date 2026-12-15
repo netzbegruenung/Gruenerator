@@ -301,9 +301,7 @@ export async function drainDocMetaQueue(
       try {
         // Läuft außerhalb jedes Requests: ohne Kontext hätte `recordTokenUsage`
         // keine Person, und die Metadaten-Extraktion fehlte in jeder Verbrauchszahl.
-        await runWorkerWithUserContexts(row.user_id, 'docs', () =>
-          processDocument(row, deps)
-        );
+        await runWorkerWithUserContexts(row.user_id, 'docs', () => processDocument(row, deps));
       } catch (err) {
         // Der Claim bleibt stehen und läuft nach STALE_CLAIM_MS erneut, bis
         // MAX_ATTEMPTS — ein Dokument, das immer scheitert, hält die Queue nicht auf.

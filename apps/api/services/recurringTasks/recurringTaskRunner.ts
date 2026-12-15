@@ -79,7 +79,9 @@ export async function runRecurringTask(
   runId: string,
   deps: RecurringRunnerDeps = defaultVerifiedTurnDeps
 ): Promise<void> {
-  return runWithUserModelCostPolicy(task.user_id, () => runRecurringTaskInternal(task, runId, deps));
+  return runWithUserModelCostPolicy(task.user_id, () =>
+    runRecurringTaskInternal(task, runId, deps)
+  );
 }
 
 async function runRecurringTaskInternal(

@@ -161,10 +161,7 @@ export function runWithModelCostPolicy<T>(policy: ModelCostPolicy, fn: () => T):
 }
 
 /** Spannt den Lazy-Kontext um einen Request auf (einmalig, früh in routes.ts). */
-export function runWithLazyModelCostPolicy<T>(
-  req: ModelCostPolicyBox['req'],
-  fn: () => T
-): T {
+export function runWithLazyModelCostPolicy<T>(req: ModelCostPolicyBox['req'], fn: () => T): T {
   return store.run({ lazy: true, req }, fn);
 }
 
@@ -233,10 +230,7 @@ export function takeBlockedLarge4Count(): number {
  * Nebenaufgaben erreichen diesen Guard über `targetFor`/Lane-Remap ohnehin
  * nicht mit Large 4, weil die dort hart umgebogen werden.
  */
-export function assertModelTargetAllowed(
-  provider: string,
-  model: string | null | undefined
-): void {
+export function assertModelTargetAllowed(provider: string, model: string | null | undefined): void {
   const policy = getModelCostPolicy();
   if (!policy?.restrictLarge4) return;
   if (!isLarge4Target(provider, model)) return;

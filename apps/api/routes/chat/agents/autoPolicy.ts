@@ -43,10 +43,7 @@ import {
   GEMMA_31B_ON_MELIOUS_SPEED,
 } from '../../../services/ai/gemmaHosts.js';
 
-import {
-  currentRestrictLarge4,
-  filterLarge4Stages,
-} from '../../../services/ai/modelCostPolicy.js';
+import { currentRestrictLarge4, filterLarge4Stages } from '../../../services/ai/modelCostPolicy.js';
 
 import { getPipelineAgent } from './pipelines/index.js';
 
