@@ -1093,6 +1093,8 @@ const standardRoutes: RouteConfig[] = [
   // Sites Feature Routes — embedded candidate site builder
   { path: '/sites', title: 'Sites', component: SitesEditPage, layoutMode: 'sidebarOnly' },
   { path: '/sites/:handle', component: SitesEditPage, layoutMode: 'immersive' },
+  { path: '/sites/:handle/blog', component: SitesEditPage, layoutMode: 'immersive' },
+  { path: '/sites/:handle/blog/:postId', component: SitesEditPage, layoutMode: 'immersive' },
   { path: '/sites/login', component: SitesLegacyRedirect, layoutMode: 'immersive', public: true },
   { path: '/sites/demo', component: SitesLegacyRedirect, layoutMode: 'sidebarOnly' },
   { path: '/sites/edit', component: SitesLegacyRedirect, layoutMode: 'sidebarOnly' },
