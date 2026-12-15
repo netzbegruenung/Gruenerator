@@ -126,8 +126,6 @@ jobs:
       - name: Build Tauri app
         if: steps.check.outputs.should_run == 'true'
         uses: tauri-apps/tauri-action@v1
-        with:
-          args: --config apps/desktop/src-tauri/tauri.release.conf.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Tauri auto-updater signing (verifies update payloads — NOT Apple code signing)
@@ -146,7 +144,8 @@ jobs:
         with:
           projectPath: apps/desktop
           tauriScript: pnpm tauri
-          args: ${{ matrix.args }}
+          # tauri.release.conf.json merged bundle.externalBin (Computer-Use-Sidecars)
+          args: ${{ matrix.args }} --config apps/desktop/src-tauri/tauri.release.conf.json
           tagName: ${{ github.ref_name }}
           releaseName: 'Grünerator Desktop ${{ github.ref_name }}'
           releaseBody: |
