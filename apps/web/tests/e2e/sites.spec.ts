@@ -92,17 +92,17 @@ test.describe('Sites: Zugang und Anlegen', () => {
     // Without a site the overview hands straight over to creating one.
     await expect(page).toHaveURL(/\/sites\/erstellen$/, { timeout: 15_000 });
 
-    // Create: address, design, description, generate. The site is created right away, no review step.
-    await page.getByLabel('Adresse').fill(HANDLE);
-    await expect(page.getByRole('button', { name: /Weiter/ })).toBeEnabled();
-    await page.getByRole('button', { name: /Weiter/ }).click();
-    await expect(
-      page.getByRole('heading', { name: 'Wie soll deine Seite aussehen?' })
-    ).toBeVisible();
-    await page.getByRole('button', { name: /Weiter/ }).click();
-    await page.locator('#description').fill(DESCRIPTION);
-    await page.getByRole('button', { name: /Seite generieren/ }).click();
+    // Create as a conversation: about oneself, then address, top of the page, blog. The site is
+    // created after the last answer, and the editor opens from there.
+    await page.getByLabel('Über dich').fill(DESCRIPTION);
+    await page.getByRole('button', { name: 'Senden' }).click();
+    await page.getByRole('button', { name: 'Andere Adresse' }).click();
+    await page.getByLabel('Nachricht').fill(HANDLE);
+    await page.getByLabel('Nachricht').press('Enter');
+    await page.getByRole('button', { name: 'Porträt' }).click();
+    await page.getByRole('button', { name: 'Nein, ohne Blog' }).click();
     await expect.poll(() => state.site?.subdomain ?? null).toBe(HANDLE);
+    await page.getByRole('button', { name: 'Im Editor öffnen' }).click();
     await expect(page).toHaveURL(new RegExp(`/sites/${HANDLE}$`));
     expect(state.createBodies[0]).toMatchObject({
       subdomain: HANDLE,

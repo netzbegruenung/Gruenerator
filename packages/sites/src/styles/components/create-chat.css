@@ -1,0 +1,296 @@
+/*
+ * Creator „Erzähl mir von dir“ (design: Kandidat*innen-Seite, „Alternative: Chat“).
+ * The design's own palette, light and dark; everything inside reads these variables.
+ */
+.site-create {
+  --sc-grund: #fff;
+  --sc-titel: #123624;
+  --sc-text: #525252;
+  --sc-feld: #f5f1e9;
+  --sc-hover: #f9f7f1;
+  --sc-leer: #ebe6da;
+  --sc-kern: #22543a;
+  --sc-akz: #316049;
+  --sc-akzh: #1f3f33;
+  --sc-aufakz: #fff;
+  --sc-ring: #52907a;
+  --sc-schatten: 0 18px 50px rgba(18, 54, 36, 0.16);
+
+  min-height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 32px clamp(20px, 4vw, 56px);
+  background: var(--sc-grund);
+  color: var(--sc-text);
+  font-family: 'PT Sans', Arial, sans-serif;
+}
+
+[data-theme='dark'] .site-create {
+  --sc-grund: #1b1b1b;
+  --sc-titel: #f5f1e9;
+  --sc-text: #bdbdbd;
+  --sc-feld: #2a2a2a;
+  --sc-hover: #242424;
+  --sc-leer: #3f3f3f;
+  --sc-kern: #52907a;
+  --sc-akz: #8ac9b0;
+  --sc-akzh: #b1e0c9;
+  --sc-aufakz: #0b251b;
+  --sc-ring: #8ac9b0;
+  --sc-schatten: 0 18px 50px rgba(0, 0, 0, 0.5);
+}
+
+.site-create__head {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: 72px;
+  flex-shrink: 0;
+}
+
+.site-create__brand {
+  font-family: 'Raleway', 'PT Sans', sans-serif;
+  font-weight: 700;
+  font-size: 19px;
+  color: var(--sc-titel);
+}
+
+.site-create__title {
+  margin: 0;
+  font-family: 'Raleway', 'PT Sans', sans-serif;
+  font-weight: 700;
+  font-size: clamp(32px, 3.9vw, 56px);
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+  color: var(--sc-titel);
+  text-wrap: balance;
+}
+
+.site-create__quiet {
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--sc-text);
+  font-size: 17px;
+  cursor: pointer;
+}
+.site-create__quiet:hover {
+  color: var(--sc-titel);
+}
+
+.site-create :focus-visible {
+  outline: 3px solid var(--sc-ring);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+/* The big field on the first screen and the pill under the conversation. */
+.site-create__field {
+  background: var(--sc-feld);
+  border-radius: 30px;
+  transition: box-shadow 0.2s;
+}
+.site-create__field:focus-within {
+  box-shadow: 0 0 0 3px var(--sc-akz);
+}
+.site-create__field textarea,
+.site-create__field input {
+  font: inherit;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--sc-titel);
+  padding: 0;
+}
+.site-create__field textarea {
+  resize: none;
+  font-size: 21px;
+  line-height: 1.5;
+  min-height: 104px;
+}
+.site-create__field input {
+  font-size: 19px;
+}
+.site-create__field textarea::placeholder,
+.site-create__field input::placeholder {
+  color: var(--sc-text);
+  opacity: 1;
+}
+.site-create__field :focus-visible {
+  outline: 0;
+}
+
+.site-create__clip {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--sc-text);
+  cursor: pointer;
+}
+.site-create__clip:hover {
+  color: var(--sc-titel);
+}
+
+.site-create__send {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--sc-akz);
+  color: var(--sc-aufakz);
+  cursor: pointer;
+}
+.site-create__send:hover {
+  background: var(--sc-akzh);
+}
+.site-create__send:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.site-create__cta {
+  font: inherit;
+  height: 60px;
+  padding: 0 40px;
+  font-size: 19px;
+  font-weight: 700;
+  border: 0;
+  border-radius: 99px;
+  background: var(--sc-akz);
+  color: var(--sc-aufakz);
+  cursor: pointer;
+}
+.site-create__cta:hover {
+  background: var(--sc-akzh);
+}
+
+/* Conversation */
+.site-create__log {
+  display: flex;
+  flex-direction: column-reverse;
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1 1 0;
+  scrollbar-width: none;
+  -webkit-mask: linear-gradient(transparent, #000 56px);
+  mask: linear-gradient(transparent, #000 56px);
+}
+.site-create__ki {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.5;
+  color: var(--sc-titel);
+  text-wrap: pretty;
+}
+.site-create__me {
+  align-self: flex-end;
+  max-width: 84%;
+  margin: 0;
+  background: var(--sc-feld);
+  color: var(--sc-titel);
+  border-radius: 24px 24px 6px 24px;
+  padding: 14px 22px;
+  font-size: 18px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.site-create__chip {
+  font: inherit;
+  cursor: pointer;
+  min-height: 52px;
+  padding: 0 26px;
+  border-radius: 99px;
+  border: 2px solid var(--sc-akz);
+  background: transparent;
+  color: var(--sc-titel);
+  font-size: 18px;
+}
+.site-create__chip:hover {
+  background: var(--sc-feld);
+}
+
+.site-create__tile {
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 17px;
+  color: var(--sc-text);
+  text-align: center;
+}
+.site-create__tile > span:first-child {
+  display: block;
+  aspect-ratio: 4 / 3;
+  border-radius: 16px;
+  overflow: hidden;
+  transition: box-shadow 0.2s;
+}
+.site-create__tile:hover {
+  color: var(--sc-titel);
+}
+.site-create__tile:hover > span:first-child,
+.site-create__tile:focus-visible > span:first-child {
+  box-shadow:
+    0 0 0 3px var(--sc-grund),
+    0 0 0 6px var(--sc-akz);
+}
+.site-create__tile:focus-visible {
+  outline: 0;
+}
+.site-create__photo {
+  background-color: #3a6b50;
+  background-size: cover;
+  background-position: center;
+}
+
+.site-create__frame {
+  width: 100%;
+  max-width: 860px;
+  aspect-ratio: 100 / 71.6;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: var(--sc-schatten);
+  background: #e6ebe8;
+}
+
+.site-create__in {
+  animation: site-create-in 0.5s ease both;
+}
+@keyframes site-create-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.site-create__petal {
+  transition: fill 0.4s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-create__in {
+    animation: none;
+  }
+  .site-create__petal {
+    transition: none;
+  }
+}

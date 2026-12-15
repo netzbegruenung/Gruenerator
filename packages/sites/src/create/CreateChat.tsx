@@ -1,0 +1,715 @@
+import {
+  checkSiteHandle,
+  SITE_HANDLE_MESSAGES,
+  WEBSITE_DESCRIPTION_MIN,
+  type SiteHeroLayout,
+} from '@gruenerator/contracts';
+import { getContractsClient } from '@gruenerator/shared/api';
+import { useMediaUpload } from '@gruenerator/shared/media-library';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { FiArrowUp, FiPaperclip, FiX } from 'react-icons/fi';
+
+import '../styles/components/create-chat.css';
+
+import { HERO_LAYOUT_LABELS } from '../editor/hero/HeroLayoutPicker';
+import { useHandleCheck } from '../hooks/useHandleCheck';
+import { formatAddress } from '../utils/siteAddress';
+
+import { Bloom } from './Bloom';
+import { type BlogDesign, type SiteDesign } from './siteDesign';
+
+/** What the conversation hands over once the last question is answered. */
+export interface CreateChoices {
+  /** The person's own words; empty when a PDF is the source. */
+  description: string;
+  file: File | null;
+  handle: string;
+  /** A project the site belongs to; empty for a personal site. */
+  groupId: string;
+  design: SiteDesign;
+  photo: string;
+}
+
+/** The run after the last answer, as the parent reports it. */
+export type CreateRun =
+  | { state: 'idle' }
+  | { state: 'running'; label: string; canCancel: boolean }
+  | { state: 'done' }
+  | { state: 'failed'; message: string; canRetry: boolean };
+
+type Stage =
+  'start' | 'more' | 'address' | 'address-custom' | 'project' | 'hero' | 'blog' | 'run' | 'paused';
+
+interface Line {
+  id: number;
+  from: 'ki' | 'me';
+  text: ReactNode;
+}
+
+const STEPS = 4;
+const STEP_OF: Record<Stage, number> = {
+  start: 1,
+  more: 1,
+  address: 2,
+  'address-custom': 2,
+  project: 2,
+  hero: 3,
+  blog: 4,
+  run: 4,
+  paused: 4,
+};
+
+const HERO_ORDER: readonly SiteHeroLayout[] = ['portrait', 'vollbild', 'karte'];
+const BLOG_YES: BlogDesign = 'cards';
+
+/** What a typed answer to „Wie soll deine Seite oben aussehen?“ picks, if anything. */
+function heroFromText(text: string): SiteHeroLayout | null {
+  if (/portr/i.test(text)) return 'portrait';
+  if (/voll/i.test(text)) return 'vollbild';
+  if (/karte/i.test(text)) return 'karte';
+  return null;
+}
+
+/** A typed address, the way the field would clean it. */
+function cleanHandle(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/^[^/]*\//, '')
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/** Null when the address can be had, else the sentence that says why not. */
+async function addressProblem(handle: string): Promise<string | null> {
+  const local = checkSiteHandle(handle);
+  if (!local.ok) return SITE_HANDLE_MESSAGES[local.reason];
+  try {
+    const res = await getContractsClient().sites.checkSubdomain({ query: { subdomain: handle } });
+    if (res.status !== 200 || res.body.available) return null;
+    return SITE_HANDLE_MESSAGES[res.body.reason ?? 'taken'];
+  } catch {
+    // Unreachable check: creating the site checks again and says so.
+    return null;
+  }
+}
+
+/** The three tops as small drawings (design: Porträt, Vollbild, Karte). */
+function HeroSketch({ layout, photo }: { layout: SiteHeroLayout; photo: string }) {
+  const bar = (width: string) => (
+    <span className="block h-[10px] bg-white" style={{ width }} aria-hidden="true" />
+  );
+  const image = photo ? { backgroundImage: `url("${photo}")` } : undefined;
+  if (layout === 'portrait') {
+    return (
+      <span className="grid h-full grid-cols-2 bg-[#22543A]">
+        <span className="flex flex-col justify-center gap-[10px] pl-[16%]">
+          {bar('88%')}
+          {bar('58%')}
+        </span>
+        <span className="site-create__photo" style={image} />
+      </span>
+    );
+  }
+  if (layout === 'vollbild') {
+    return (
+      <span
+        className="site-create__photo flex h-full flex-col justify-end gap-[10px] p-[9%]"
+        style={{
+          backgroundImage: `linear-gradient(to top, rgba(11,37,27,.88), rgba(11,37,27,.15) 75%)${photo ? `, url("${photo}")` : ''}`,
+        }}
+      >
+        {bar('62%')}
+        {bar('40%')}
+      </span>
+    );
+  }
+  return (
+    <span
+      className="site-create__photo flex h-full items-end p-[8%]"
+      style={photo ? image : { backgroundColor: '#B9CFC2' }}
+    >
+      <span className="flex w-[58%] flex-col gap-[10px] bg-[#22543A] p-[9%]">
+        {bar('100%')}
+        {bar('62%')}
+      </span>
+    </span>
+  );
+}
+
+interface CreateChatProps {
+  /** The address offered first (from the person's name); empty when there is none. */
+  suggestedHandle: string;
+  publicOrigin: string | null;
+  /** Projects the person administers; asked about only when there is one. */
+  projects: ReadonlyArray<{ id: string; name: string }>;
+  /** False once the personal quota is used up: a project is then required. */
+  allowPersonal: boolean;
+  run: CreateRun;
+  /** The page as it is written; shown beside the conversation once the run starts. */
+  preview: ReactNode;
+  onCreate: (choices: CreateChoices) => void;
+  onCancel: () => void;
+  onRetry: () => void;
+  onOpenEditor: () => void;
+  /** A change asked for after the site is done; the editor's chat takes it over. */
+  onChangeRequest: (text: string) => void;
+  onBack?: () => void;
+}
+
+/**
+ * The creator as a conversation: the person tells about themselves, then answers four short
+ * questions (address, project, top of the page, blog). After the last answer the page grows
+ * beside the conversation, and changes go on in the editor's chat.
+ */
+export function CreateChat({
+  suggestedHandle,
+  publicOrigin,
+  projects,
+  allowPersonal,
+  run,
+  preview,
+  onCreate,
+  onCancel,
+  onRetry,
+  onOpenEditor,
+  onChangeRequest,
+  onBack,
+}: CreateChatProps) {
+  const [stage, setStage] = useState<Stage>('start');
+  const [lines, setLines] = useState<Line[]>([]);
+  const [text, setText] = useState('');
+  const [input, setInput] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [photo, setPhoto] = useState('');
+  const choices = useRef<CreateChoices>({
+    description: '',
+    file: null,
+    handle: suggestedHandle,
+    groupId: allowPersonal ? '' : (projects[0]?.id ?? ''),
+    design: { heroLayout: 'portrait', blog: 'none' },
+    photo: '',
+  });
+  const nextId = useRef(0);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const composer = useRef<HTMLInputElement>(null);
+  const suggestion = useHandleCheck(suggestedHandle, null);
+  const { upload, isUploading } = useMediaUpload({
+    onSuccess: (result) => {
+      const url = `/api/share/${result.shareToken}/preview`;
+      setPhoto(url);
+      choices.current.photo = url;
+    },
+  });
+
+  const say = (...add: Array<Omit<Line, 'id'>>) =>
+    setLines((prev) => [...prev, ...add.map((line) => ({ ...line, id: nextId.current++ }))]);
+
+  // Every new question hands the keyboard to the answer field.
+  useEffect(() => {
+    if (stage !== 'start' && stage !== 'run') composer.current?.focus();
+  }, [stage]);
+
+  const address = (handle: string) => formatAddress(publicOrigin, handle);
+
+  const askHero = () => {
+    say({ from: 'ki', text: 'Wie soll deine Seite oben aussehen?' });
+    setStage('hero');
+  };
+
+  const afterAddress = () => {
+    if (projects.length > 0) {
+      say({ from: 'ki', text: 'Für wen ist die Seite?' });
+      setStage('project');
+    } else {
+      askHero();
+    }
+  };
+
+  const askAddress = () => {
+    const usable =
+      suggestedHandle !== '' &&
+      suggestion !== 'taken' &&
+      suggestion !== 'invalid' &&
+      suggestion !== 'reserved';
+    if (usable) {
+      // The suggestion settles once the own sites have loaded; what "Passt" confirms is the
+      // address shown now, not the one from the first render.
+      choices.current.handle = suggestedHandle;
+      say({
+        from: 'ki',
+        text: (
+          <>
+            Danke dir! Deine Seite liegt dann unter <strong>{address(suggestedHandle)}</strong>.
+            Passt das?
+          </>
+        ),
+      });
+      setStage('address');
+    } else {
+      say({ from: 'ki', text: 'Danke dir! Welche Adresse soll deine Seite bekommen?' });
+      setStage('address-custom');
+    }
+  };
+
+  const takeDescription = (description: string) => {
+    choices.current.description = description;
+    if (!file && description.trim().length < WEBSITE_DESCRIPTION_MIN) {
+      say({
+        from: 'ki',
+        text: 'Erzähl mir noch etwas mehr: wer du bist, wofür du kandidierst und zwei, drei Themen, die dir wichtig sind.',
+      });
+      setStage('more');
+      return;
+    }
+    askAddress();
+  };
+
+  const start = () => {
+    const typed = text.trim();
+    if (!typed && !file) return;
+    choices.current.file = file;
+    say(
+      { from: 'ki', text: 'Erzähl mir von dir.' },
+      { from: 'me', text: typed || `PDF: ${file?.name ?? ''}` }
+    );
+    takeDescription(typed);
+  };
+
+  const tryAddress = async (raw: string) => {
+    const handle = cleanHandle(raw);
+    say({ from: 'me', text: raw });
+    setBusy(true);
+    const problem = await addressProblem(handle);
+    setBusy(false);
+    if (problem) {
+      say({ from: 'ki', text: `${problem}. Welche Adresse möchtest du stattdessen?` });
+      setStage('address-custom');
+      return;
+    }
+    choices.current.handle = handle;
+    afterAddress();
+  };
+
+  const pickProject = (id: string, label: string) => {
+    choices.current.groupId = id;
+    say({ from: 'me', text: label });
+    askHero();
+  };
+
+  const pickHero = (layout: SiteHeroLayout) => {
+    choices.current.design = { ...choices.current.design, heroLayout: layout };
+    say(
+      { from: 'me', text: HERO_LAYOUT_LABELS[layout] },
+      { from: 'ki', text: 'Möchtest du auch einen Blog?' }
+    );
+    setStage('blog');
+  };
+
+  const pickBlog = (blog: BlogDesign, label: string) => {
+    choices.current.design = { ...choices.current.design, blog };
+    say({ from: 'me', text: label });
+    setStage('run');
+    onCreate({ ...choices.current });
+  };
+
+  const cancel = () => {
+    onCancel();
+    say(
+      { from: 'me', text: 'Abbrechen' },
+      { from: 'ki', text: 'Ich habe angehalten. Sag Bescheid, wenn ich weitermachen soll.' }
+    );
+    setStage('paused');
+  };
+
+  const resume = () => {
+    say({ from: 'me', text: 'Weitermachen' });
+    setStage('run');
+    onCreate({ ...choices.current });
+  };
+
+  const attach = async (picked: File) => {
+    if (picked.type === 'application/pdf') {
+      if (stage !== 'start') return;
+      setFile(picked);
+      return;
+    }
+    if (!picked.type.startsWith('image/')) return;
+    if (stage !== 'start') say({ from: 'me', text: `Foto: ${picked.name}` });
+    const result = await upload(picked);
+    if (result && stage !== 'start') {
+      say({ from: 'ki', text: 'Danke, dein Foto kommt oben auf deine Seite.' });
+    }
+  };
+
+  const done = run.state === 'done';
+
+  const send = () => {
+    const typed = input.trim();
+    if (!typed || busy) return;
+    setInput('');
+    if (done) {
+      onChangeRequest(typed);
+      return;
+    }
+    switch (stage) {
+      case 'more':
+        say({ from: 'me', text: typed });
+        takeDescription(`${choices.current.description}\n${typed}`.trim());
+        return;
+      case 'address':
+        if (/^(passt|ja|ok|okay)\b/i.test(typed)) {
+          say({ from: 'me', text: typed });
+          afterAddress();
+        } else {
+          void tryAddress(typed);
+        }
+        return;
+      case 'address-custom':
+        void tryAddress(typed);
+        return;
+      case 'project': {
+        const project = projects.find((p) => p.name.toLowerCase() === typed.toLowerCase());
+        if (project) pickProject(project.id, project.name);
+        else if (allowPersonal && /mich|ich|persönlich/i.test(typed)) pickProject('', typed);
+        return;
+      }
+      case 'hero': {
+        const layout = heroFromText(typed);
+        if (layout) pickHero(layout);
+        return;
+      }
+      case 'blog':
+        pickBlog(/nein|ohne|kein/i.test(typed) ? 'none' : BLOG_YES, typed);
+        return;
+      default:
+        return;
+    }
+  };
+
+  const filePicker = (
+    <>
+      <button
+        type="button"
+        className="site-create__clip"
+        aria-label={stage === 'start' ? 'Foto oder PDF anhängen' : 'Foto anhängen'}
+        onClick={() => fileInput.current?.click()}
+        disabled={isUploading}
+      >
+        <FiPaperclip className="size-[22px]" aria-hidden="true" />
+      </button>
+      <input
+        ref={fileInput}
+        type="file"
+        hidden
+        accept={stage === 'start' ? 'image/*,.pdf,application/pdf' : 'image/*'}
+        onChange={(e) => {
+          const picked = e.target.files?.[0];
+          e.target.value = '';
+          if (picked) void attach(picked);
+        }}
+      />
+    </>
+  );
+
+  const head = (
+    <header className="site-create__head">
+      <span className="site-create__brand">Grünerator</span>
+      <Bloom step={STEP_OF[stage]} of={STEPS} />
+      <div className="justify-self-end">
+        {onBack && (
+          <button
+            type="button"
+            className="site-create__quiet"
+            aria-label="Abbrechen"
+            onClick={onBack}
+          >
+            <FiX className="size-[22px]" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+    </header>
+  );
+
+  if (stage === 'start') {
+    const ready = text.trim() !== '' || file !== null;
+    return (
+      <div className="site-create">
+        {head}
+        <div className="mx-auto flex w-full max-w-[760px] flex-grow flex-col items-center justify-center gap-11 pb-24 text-center">
+          <h1 className="site-create__title">Erzähl mir von dir</h1>
+          <div className="site-create__field w-full box-border pt-7 pr-3.5 pb-3.5 pl-8 text-left">
+            <label htmlFor="site-create-text" className="sr-only">
+              Über dich
+            </label>
+            <textarea
+              id="site-create-text"
+              rows={3}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="Wer bist du, wofür kandidierst du und was ist dir wichtig? Stichpunkte reichen."
+              // The screen asks one thing; the field is where the answer goes.
+              // eslint-disable-next-line jsx-a11y/no-autofocus
+              autoFocus
+            />
+            {(file || photo || isUploading) && (
+              <p className="m-0 mt-2 text-[16px]">
+                {file
+                  ? `Die Seite entsteht aus ${file.name}.`
+                  : isUploading
+                    ? 'Foto wird hochgeladen …'
+                    : 'Foto angehängt.'}
+                {(file || photo) && (
+                  <button
+                    type="button"
+                    className="site-create__quiet ml-2 underline"
+                    onClick={() => {
+                      setFile(null);
+                      setPhoto('');
+                      choices.current.photo = '';
+                    }}
+                  >
+                    Entfernen
+                  </button>
+                )}
+              </p>
+            )}
+            <div className="-ml-3.5 flex items-center justify-between">
+              {filePicker}
+              <button
+                type="button"
+                className="site-create__send"
+                aria-label="Senden"
+                disabled={!ready || isUploading}
+                onClick={start}
+              >
+                <FiArrowUp className="size-[22px]" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const split = stage === 'run' || stage === 'paused' || run.state === 'done';
+  const hint = done
+    ? 'Was soll ich ändern?'
+    : stage === 'address-custom'
+      ? 'Deine Wunschadresse'
+      : 'Antworten';
+  const canType = done || (stage !== 'run' && stage !== 'paused');
+
+  const conversation = (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-6">
+      <div className="site-create__log" role="log" aria-live="polite" aria-label="Gespräch">
+        <div className="flex flex-col gap-[26px] px-2 pt-14 pb-3">
+          {lines.map((line) =>
+            line.from === 'ki' ? (
+              <p key={line.id} className="site-create__ki site-create__in">
+                {line.text}
+              </p>
+            ) : (
+              <p key={line.id} className="site-create__me site-create__in">
+                {line.text}
+              </p>
+            )
+          )}
+
+          {stage === 'address' && (
+            <div className="site-create__in flex flex-wrap gap-3">
+              <button
+                type="button"
+                className="site-create__chip"
+                onClick={() => {
+                  say({ from: 'me', text: 'Passt' });
+                  afterAddress();
+                }}
+              >
+                Passt
+              </button>
+              <button
+                type="button"
+                className="site-create__chip"
+                onClick={() => {
+                  say(
+                    { from: 'me', text: 'Andere Adresse' },
+                    { from: 'ki', text: 'Kein Problem. Welche Adresse möchtest du?' }
+                  );
+                  setStage('address-custom');
+                }}
+              >
+                Andere Adresse
+              </button>
+            </div>
+          )}
+
+          {stage === 'project' && (
+            <div className="site-create__in flex flex-wrap gap-3">
+              {allowPersonal && (
+                <button
+                  type="button"
+                  className="site-create__chip"
+                  onClick={() => pickProject('', 'Für mich')}
+                >
+                  Für mich
+                </button>
+              )}
+              {projects.map((project) => (
+                <button
+                  key={project.id}
+                  type="button"
+                  className="site-create__chip"
+                  onClick={() => pickProject(project.id, project.name)}
+                >
+                  {project.name}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {stage === 'hero' && (
+            <div className="site-create__in grid grid-cols-3 gap-5">
+              {HERO_ORDER.map((layout) => (
+                <button
+                  key={layout}
+                  type="button"
+                  className="site-create__tile"
+                  onClick={() => pickHero(layout)}
+                >
+                  <span aria-hidden="true">
+                    <HeroSketch layout={layout} photo={photo} />
+                  </span>
+                  <span>{HERO_LAYOUT_LABELS[layout]}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {stage === 'blog' && (
+            <div className="site-create__in flex flex-wrap gap-3">
+              <button
+                type="button"
+                className="site-create__chip"
+                onClick={() => pickBlog(BLOG_YES, 'Ja, mit Blog')}
+              >
+                Ja, mit Blog
+              </button>
+              <button
+                type="button"
+                className="site-create__chip"
+                onClick={() => pickBlog('none', 'Nein, ohne Blog')}
+              >
+                Nein, ohne Blog
+              </button>
+            </div>
+          )}
+
+          {stage === 'run' && run.state === 'running' && (
+            <div className="site-create__in flex flex-col gap-3">
+              <p className="site-create__ki">{run.label}</p>
+              {run.canCancel && (
+                <div>
+                  <button type="button" className="site-create__chip" onClick={cancel}>
+                    Abbrechen
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {stage === 'run' && run.state === 'failed' && (
+            <div className="site-create__in flex flex-col gap-3">
+              <p className="site-create__ki">{run.message}</p>
+              {run.canRetry && (
+                <div>
+                  <button type="button" className="site-create__chip" onClick={onRetry}>
+                    Noch einmal versuchen
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {stage === 'paused' && (
+            <div className="site-create__in">
+              <button type="button" className="site-create__chip" onClick={resume}>
+                Weitermachen
+              </button>
+            </div>
+          )}
+
+          {done && (
+            <p className="site-create__ki site-create__in">
+              Deine Seite ist fertig. Schreib mir einfach, was ich ändern soll.
+            </p>
+          )}
+        </div>
+      </div>
+      <form
+        className="site-create__field flex h-[72px] flex-shrink-0 items-center gap-2 rounded-full box-border pr-2.5 pl-3.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          send();
+        }}
+      >
+        {done ? <span className="w-3 shrink-0" /> : filePicker}
+        <input
+          ref={composer}
+          aria-label="Nachricht"
+          placeholder={hint}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          autoComplete="off"
+          disabled={!canType}
+        />
+        <button
+          type="submit"
+          className="site-create__send"
+          aria-label="Senden"
+          disabled={!canType || busy || input.trim() === ''}
+        >
+          <FiArrowUp className="size-[22px]" aria-hidden="true" />
+        </button>
+      </form>
+    </div>
+  );
+
+  if (!split) {
+    return (
+      <div className="site-create h-full">
+        {head}
+        <div className="mx-auto flex min-h-0 w-full max-w-[720px] flex-1 pt-5">{conversation}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="site-create h-full">
+      {head}
+      <div className="flex min-h-0 flex-1 flex-wrap gap-x-16 gap-y-8 pt-5">
+        <div className="flex h-full min-h-[420px] min-w-0 flex-[1_1_360px]">{conversation}</div>
+        <div className="flex min-w-0 flex-[2_1_600px] flex-col items-center justify-center gap-6">
+          <div className="site-create__frame">{preview}</div>
+          <div className="grid h-[60px] place-items-center">
+            {done && (
+              <button
+                type="button"
+                className="site-create__cta site-create__in"
+                onClick={onOpenEditor}
+              >
+                Im Editor öffnen
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
