@@ -6,8 +6,10 @@ import {
 } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { useMediaUpload } from '@gruenerator/shared/media-library';
+import { AIPromptInput } from '@gruenerator/ui';
+import { useVoxtralDictation } from '@gruenerator/voice';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { FiArrowUp, FiPaperclip, FiX } from 'react-icons/fi';
+import { FiPaperclip, FiX } from 'react-icons/fi';
 
 import '../styles/components/create-chat.css';
 
@@ -15,7 +17,7 @@ import { HERO_LAYOUT_LABELS } from '../editor/hero/HeroLayoutPicker';
 import { useHandleCheck } from '../hooks/useHandleCheck';
 import { formatAddress } from '../utils/siteAddress';
 
-import { Bloom } from './Bloom';
+import { PhoneFrame } from './PhoneFrame';
 import { type BlogDesign, type SiteDesign } from './siteDesign';
 
 /** What the conversation hands over once the last question is answered. */
@@ -46,21 +48,16 @@ interface Line {
   text: ReactNode;
 }
 
-const STEPS = 4;
-const STEP_OF: Record<Stage, number> = {
-  start: 1,
-  more: 1,
-  address: 2,
-  'address-custom': 2,
-  project: 2,
-  hero: 3,
-  blog: 4,
-  run: 4,
-  paused: 4,
-};
-
 const HERO_ORDER: readonly SiteHeroLayout[] = ['portrait', 'vollbild', 'karte'];
 const BLOG_YES: BlogDesign = 'cards';
+
+/* The look of the app's chat: answers as in an assistant message, own words in the user bubble,
+   choices as its follow-up suggestions. */
+const KI = 'site-create__in m-0 text-sm leading-relaxed text-foreground';
+const ME =
+  'site-create__in m-0 ml-auto max-w-[85%] whitespace-pre-wrap break-words rounded-3xl bg-user-bubble px-4 py-3 text-sm text-foreground';
+const CHIP =
+  'cursor-pointer rounded-2xl border border-border bg-transparent px-4 py-2 text-left text-sm text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';
 
 /** What a typed answer to „Wie soll deine Seite oben aussehen?“ picks, if anything. */
 function heroFromText(text: string): SiteHeroLayout | null {
@@ -198,7 +195,8 @@ export function CreateChat({
   });
   const nextId = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
-  const composer = useRef<HTMLInputElement>(null);
+  const composer = useRef<HTMLDivElement>(null);
+  const log = useRef<HTMLDivElement>(null);
   const suggestion = useHandleCheck(suggestedHandle, null);
   const { upload, isUploading } = useMediaUpload({
     onSuccess: (result) => {
@@ -211,9 +209,15 @@ export function CreateChat({
   const say = (...add: Array<Omit<Line, 'id'>>) =>
     setLines((prev) => [...prev, ...add.map((line) => ({ ...line, id: nextId.current++ }))]);
 
+  // The conversation reads top-down; each new line scrolls into view.
+  useEffect(() => {
+    const el = log.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [lines, stage, run.state]);
+
   // Every new question hands the keyboard to the answer field.
   useEffect(() => {
-    if (stage !== 'start' && stage !== 'run') composer.current?.focus();
+    if (stage !== 'run') composer.current?.querySelector('textarea')?.focus();
   }, [stage]);
 
   const address = (handle: string) => formatAddress(publicOrigin, handle);
@@ -402,7 +406,7 @@ export function CreateChat({
         onClick={() => fileInput.current?.click()}
         disabled={isUploading}
       >
-        <FiPaperclip className="size-[22px]" aria-hidden="true" />
+        <FiPaperclip className="size-[18px]" aria-hidden="true" />
       </button>
       <input
         ref={fileInput}
@@ -420,9 +424,7 @@ export function CreateChat({
 
   const head = (
     <header className="site-create__head">
-      <span className="site-create__brand">Grünerator</span>
-      <Bloom step={STEP_OF[stage]} of={STEPS} />
-      <div className="justify-self-end">
+      <div>
         {onBack && (
           <button
             type="button"
@@ -442,56 +444,46 @@ export function CreateChat({
     return (
       <div className="site-create">
         {head}
-        <div className="mx-auto flex w-full max-w-[760px] flex-grow flex-col items-center justify-center gap-11 pb-24 text-center">
+        <div className="mx-auto flex w-full max-w-3xl flex-grow flex-col items-center justify-center gap-8 pb-24 text-center">
           <h1 className="site-create__title">Erzähl mir von dir</h1>
-          <div className="site-create__field w-full box-border pt-7 pr-3.5 pb-3.5 pl-8 text-left">
-            <label htmlFor="site-create-text" className="sr-only">
-              Über dich
-            </label>
-            <textarea
-              id="site-create-text"
+          <div ref={composer} className="w-full">
+            <AIPromptInput
               rows={3}
+              className="max-w-none text-left"
+              ariaLabel="Über dich"
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={setText}
+              onSubmit={start}
+              canSubmit={ready && !isUploading}
+              disabled={isUploading}
               placeholder="Wer bist du, wofür kandidierst du und was ist dir wichtig? Stichpunkte reichen."
-              // The screen asks one thing; the field is where the answer goes.
-              // eslint-disable-next-line jsx-a11y/no-autofocus
-              autoFocus
+              useDictation={useVoxtralDictation}
+              toolbar={filePicker}
+              footer={
+                (file || photo || isUploading) && (
+                  <p className="m-0 text-[16px]">
+                    {file
+                      ? `Die Seite entsteht aus ${file.name}.`
+                      : isUploading
+                        ? 'Foto wird hochgeladen …'
+                        : 'Foto angehängt.'}
+                    {(file || photo) && (
+                      <button
+                        type="button"
+                        className="site-create__quiet ml-2 underline"
+                        onClick={() => {
+                          setFile(null);
+                          setPhoto('');
+                          choices.current.photo = '';
+                        }}
+                      >
+                        Entfernen
+                      </button>
+                    )}
+                  </p>
+                )
+              }
             />
-            {(file || photo || isUploading) && (
-              <p className="m-0 mt-2 text-[16px]">
-                {file
-                  ? `Die Seite entsteht aus ${file.name}.`
-                  : isUploading
-                    ? 'Foto wird hochgeladen …'
-                    : 'Foto angehängt.'}
-                {(file || photo) && (
-                  <button
-                    type="button"
-                    className="site-create__quiet ml-2 underline"
-                    onClick={() => {
-                      setFile(null);
-                      setPhoto('');
-                      choices.current.photo = '';
-                    }}
-                  >
-                    Entfernen
-                  </button>
-                )}
-              </p>
-            )}
-            <div className="-ml-3.5 flex items-center justify-between">
-              {filePicker}
-              <button
-                type="button"
-                className="site-create__send"
-                aria-label="Senden"
-                disabled={!ready || isUploading}
-                onClick={start}
-              >
-                <FiArrowUp className="size-[22px]" aria-hidden="true" />
-              </button>
-            </div>
           </div>
         </div>
       </div>
@@ -508,15 +500,21 @@ export function CreateChat({
 
   const conversation = (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-6">
-      <div className="site-create__log" role="log" aria-live="polite" aria-label="Gespräch">
-        <div className="flex flex-col gap-[26px] px-2 pt-14 pb-3">
+      <div
+        ref={log}
+        className="site-create__log"
+        role="log"
+        aria-live="polite"
+        aria-label="Gespräch"
+      >
+        <div className="flex flex-col gap-5 px-1 pt-2 pb-3">
           {lines.map((line) =>
             line.from === 'ki' ? (
-              <p key={line.id} className="site-create__ki site-create__in">
+              <p key={line.id} className={KI}>
                 {line.text}
               </p>
             ) : (
-              <p key={line.id} className="site-create__me site-create__in">
+              <p key={line.id} className={ME}>
                 {line.text}
               </p>
             )
@@ -526,7 +524,7 @@ export function CreateChat({
             <div className="site-create__in flex flex-wrap gap-3">
               <button
                 type="button"
-                className="site-create__chip"
+                className={CHIP}
                 onClick={() => {
                   say({ from: 'me', text: 'Passt' });
                   afterAddress();
@@ -536,7 +534,7 @@ export function CreateChat({
               </button>
               <button
                 type="button"
-                className="site-create__chip"
+                className={CHIP}
                 onClick={() => {
                   say(
                     { from: 'me', text: 'Andere Adresse' },
@@ -553,11 +551,7 @@ export function CreateChat({
           {stage === 'project' && (
             <div className="site-create__in flex flex-wrap gap-3">
               {allowPersonal && (
-                <button
-                  type="button"
-                  className="site-create__chip"
-                  onClick={() => pickProject('', 'Für mich')}
-                >
+                <button type="button" className={CHIP} onClick={() => pickProject('', 'Für mich')}>
                   Für mich
                 </button>
               )}
@@ -565,7 +559,7 @@ export function CreateChat({
                 <button
                   key={project.id}
                   type="button"
-                  className="site-create__chip"
+                  className={CHIP}
                   onClick={() => pickProject(project.id, project.name)}
                 >
                   {project.name}
@@ -575,7 +569,7 @@ export function CreateChat({
           )}
 
           {stage === 'hero' && (
-            <div className="site-create__in grid grid-cols-3 gap-5">
+            <div className="site-create__in grid max-w-[560px] grid-cols-3 gap-4">
               {HERO_ORDER.map((layout) => (
                 <button
                   key={layout}
@@ -596,14 +590,14 @@ export function CreateChat({
             <div className="site-create__in flex flex-wrap gap-3">
               <button
                 type="button"
-                className="site-create__chip"
+                className={CHIP}
                 onClick={() => pickBlog(BLOG_YES, 'Ja, mit Blog')}
               >
                 Ja, mit Blog
               </button>
               <button
                 type="button"
-                className="site-create__chip"
+                className={CHIP}
                 onClick={() => pickBlog('none', 'Nein, ohne Blog')}
               >
                 Nein, ohne Blog
@@ -613,10 +607,10 @@ export function CreateChat({
 
           {stage === 'run' && run.state === 'running' && (
             <div className="site-create__in flex flex-col gap-3">
-              <p className="site-create__ki">{run.label}</p>
+              <p className="m-0 text-sm leading-relaxed text-foreground">{run.label}</p>
               {run.canCancel && (
                 <div>
-                  <button type="button" className="site-create__chip" onClick={cancel}>
+                  <button type="button" className={CHIP} onClick={cancel}>
                     Abbrechen
                   </button>
                 </div>
@@ -626,10 +620,10 @@ export function CreateChat({
 
           {stage === 'run' && run.state === 'failed' && (
             <div className="site-create__in flex flex-col gap-3">
-              <p className="site-create__ki">{run.message}</p>
+              <p className="m-0 text-sm leading-relaxed text-foreground">{run.message}</p>
               {run.canRetry && (
                 <div>
-                  <button type="button" className="site-create__chip" onClick={onRetry}>
+                  <button type="button" className={CHIP} onClick={onRetry}>
                     Noch einmal versuchen
                   </button>
                 </div>
@@ -639,45 +633,33 @@ export function CreateChat({
 
           {stage === 'paused' && (
             <div className="site-create__in">
-              <button type="button" className="site-create__chip" onClick={resume}>
+              <button type="button" className={CHIP} onClick={resume}>
                 Weitermachen
               </button>
             </div>
           )}
 
           {done && (
-            <p className="site-create__ki site-create__in">
-              Deine Seite ist fertig. Schreib mir einfach, was ich ändern soll.
-            </p>
+            <p className={KI}>Deine Seite ist fertig. Schreib mir einfach, was ich ändern soll.</p>
           )}
         </div>
       </div>
-      <form
-        className="site-create__field flex h-[72px] flex-shrink-0 items-center gap-2 rounded-full box-border pr-2.5 pl-3.5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          send();
-        }}
-      >
-        {done ? <span className="w-3 shrink-0" /> : filePicker}
-        <input
-          ref={composer}
-          aria-label="Nachricht"
-          placeholder={hint}
+      <div ref={composer} className="flex-shrink-0">
+        <AIPromptInput
+          rows={1}
+          className="max-w-none"
+          ariaLabel="Nachricht"
           value={input}
-          onChange={(e) => setInput(e.target.value)}
-          autoComplete="off"
+          onChange={setInput}
+          onSubmit={send}
+          canSubmit={canType && input.trim() !== ''}
+          isLoading={busy}
           disabled={!canType}
+          placeholder={hint}
+          useDictation={useVoxtralDictation}
+          toolbar={done ? null : filePicker}
         />
-        <button
-          type="submit"
-          className="site-create__send"
-          aria-label="Senden"
-          disabled={!canType || busy || input.trim() === ''}
-        >
-          <FiArrowUp className="size-[22px]" aria-hidden="true" />
-        </button>
-      </form>
+      </div>
     </div>
   );
 
@@ -685,7 +667,7 @@ export function CreateChat({
     return (
       <div className="site-create h-full">
         {head}
-        <div className="mx-auto flex min-h-0 w-full max-w-[720px] flex-1 pt-5">{conversation}</div>
+        <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1">{conversation}</div>
       </div>
     );
   }
@@ -693,15 +675,18 @@ export function CreateChat({
   return (
     <div className="site-create h-full">
       {head}
-      <div className="flex min-h-0 flex-1 flex-wrap gap-x-16 gap-y-8 pt-5">
-        <div className="flex h-full min-h-[420px] min-w-0 flex-[1_1_360px]">{conversation}</div>
-        <div className="flex min-w-0 flex-[2_1_600px] flex-col items-center justify-center gap-6">
-          <div className="site-create__frame">{preview}</div>
-          <div className="grid h-[60px] place-items-center">
+      {/* Wide: chat beside the phone. Narrow: the phone on top (it shrinks to fit), chat below. */}
+      <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:gap-8">
+        <div className="order-2 flex min-h-0 min-w-0 flex-1 lg:order-1 lg:max-w-xl">
+          {conversation}
+        </div>
+        <div className="order-1 flex h-[44dvh] min-w-0 flex-shrink-0 flex-col items-center gap-4 rounded-3xl bg-surface p-4 lg:order-2 lg:h-auto lg:flex-1 lg:p-8">
+          <PhoneFrame>{preview}</PhoneFrame>
+          <div className="grid min-h-[44px] place-items-center empty:hidden">
             {done && (
               <button
                 type="button"
-                className="site-create__cta site-create__in"
+                className="site-create__in cursor-pointer rounded-full border-0 bg-primary-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary-600/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                 onClick={onOpenEditor}
               >
                 Im Editor öffnen

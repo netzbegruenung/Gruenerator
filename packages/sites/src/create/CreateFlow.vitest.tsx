@@ -128,7 +128,7 @@ async function converse(ui: ReactElement = <CreateFlow />, blog = 'Nein, ohne Bl
   render(ui);
   await user.click(screen.getByLabelText('Über dich'));
   await user.paste(ABOUT);
-  await user.click(screen.getByRole('button', { name: 'Senden' }));
+  await user.click(screen.getByRole('button', { name: 'Absenden' }));
   await user.click(await screen.findByRole('button', { name: 'Passt' }));
   await user.click(await screen.findByRole('button', { name: 'Porträt' }));
   await user.click(await screen.findByRole('button', { name: blog }));
@@ -188,7 +188,7 @@ describe('CreateFlow', () => {
     const user = userEvent.setup();
     render(<CreateFlow />);
     await user.type(screen.getByLabelText('Über dich'), 'Ich bin Anna.');
-    await user.click(screen.getByRole('button', { name: 'Senden' }));
+    await user.click(screen.getByRole('button', { name: 'Absenden' }));
     expect(await screen.findByText(/Erzähl mir noch etwas mehr/)).toBeInTheDocument();
     await user.type(
       screen.getByLabelText('Nachricht'),
@@ -221,7 +221,7 @@ describe('CreateFlow', () => {
     render(<CreateFlow />);
     await user.click(screen.getByLabelText('Über dich'));
     await user.paste(ABOUT);
-    await user.click(screen.getByRole('button', { name: 'Senden' }));
+    await user.click(screen.getByRole('button', { name: 'Absenden' }));
     await user.click(await screen.findByRole('button', { name: 'Andere Adresse' }));
     await user.type(screen.getByLabelText('Nachricht'), 'Anna Müller{Enter}');
     expect(await screen.findByText(/bereits vergeben/)).toBeInTheDocument();
@@ -246,7 +246,7 @@ describe('CreateFlow', () => {
     render(<CreateFlow />);
     await user.click(screen.getByLabelText('Über dich'));
     await user.paste(ABOUT);
-    await user.click(screen.getByRole('button', { name: 'Senden' }));
+    await user.click(screen.getByRole('button', { name: 'Absenden' }));
     await user.click(await screen.findByRole('button', { name: 'Passt' }));
     expect(await screen.findByText('Für wen ist die Seite?')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Fraktion' })).not.toBeInTheDocument();
@@ -280,7 +280,7 @@ describe('CreateFlow', () => {
     );
     await user.click(screen.getByLabelText('Über dich'));
     await user.paste(ABOUT);
-    await user.click(screen.getByRole('button', { name: 'Senden' }));
+    await user.click(screen.getByRole('button', { name: 'Absenden' }));
     expect(await screen.findByText('grsites.de/anna-2')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Passt' }));
     await user.click(await screen.findByRole('button', { name: 'Porträt' }));
