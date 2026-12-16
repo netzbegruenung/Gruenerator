@@ -1,6 +1,4 @@
 /**
- * GreenPT Rerank Service
- *
  * `POST /v1/rerank` with `green-rerank`, which is Qwen3-Reranker-4B. It is the
  * only reranker: when it is unavailable, `rerankPipeline` degrades to input
  * order.
@@ -25,7 +23,7 @@
  *
  * GreenPT's rate limit is 600 requests / 15 min PER ACCOUNT, shared across
  * every endpoint and every key — the same budget the planner lane
- * (`autoPolicy`, Mistral Small on GreenPT) and `GreenPTSearchService` spend
+ * (`autoPolicy`, Mistral Small on GreenPT), `search.ts` and `scrape.ts` spend
  * from. Reranking is by far the most frequent of the three: one call per
  * search plus one per crawled page via `PassageDistiller`. So this client must
  * never be the reason a chat turn's planner call gets a 429.
@@ -41,12 +39,14 @@
  * an open circuit.
  */
 
-import { env } from '../../config/env.js';
-import { createLogger } from '../../utils/logger.js';
-import { parseImpact } from '../ai/greenptImpact.js';
-import { recordImpact } from '../usage/UsageTrackingService.js';
+import { env } from '../../../config/env.js';
+import { createLogger } from '../../../utils/logger.js';
+import { parseImpact } from '../../ai/greenptImpact.js';
+import { recordImpact } from '../../usage/UsageTrackingService.js';
+import { ProviderHttpError } from '../providerHttp.js';
+import { CircuitBreaker } from '../searchRetryStrategy.js';
 
-import { CircuitBreaker } from './searchRetryStrategy.js';
+import { greenptPost } from './client.js';
 
 const log = createLogger('GreenPTRerank');
 
@@ -63,7 +63,6 @@ export interface RerankResultItem {
   text: string;
 }
 
-const GREENPT_RERANK_URL = 'https://api.greenpt.ai/v1/rerank';
 const RERANK_MODEL = 'green-rerank';
 
 /**
@@ -106,9 +105,6 @@ class GreenPTRerankService {
   }
 
   async rerank(request: RerankRequest): Promise<RerankResultItem[]> {
-    const apiKey = env.GREENPT_API_KEY;
-    if (!apiKey) throw new GreenPTRerankError('GREENPT_API_KEY is not configured', false);
-
     const { query, documents, topN, instruct } = request;
     const instructText =
       instruct || 'Given a search query, retrieve relevant passages that answer the query';
@@ -119,15 +115,10 @@ class GreenPTRerankService {
 
     const startTime = Date.now();
 
-    let response: Response;
+    let data: GreenPTRerankResponse & Record<string, unknown>;
     try {
-      response = await fetch(GREENPT_RERANK_URL, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      data = await greenptPost<GreenPTRerankResponse & Record<string, unknown>>('/rerank', {
+        body: {
           model: RERANK_MODEL,
           query: formattedQuery,
           documents: formattedDocuments,
@@ -135,34 +126,16 @@ class GreenPTRerankService {
           // The caller already holds the texts and indexes back into them, so
           // echoing them costs bandwidth for nothing.
           return_documents: false,
-        }),
-        signal: AbortSignal.timeout(RERANK_TIMEOUT_MS),
+        },
+        timeoutMs: RERANK_TIMEOUT_MS,
+        breaker: this.breaker,
       });
     } catch (error: unknown) {
-      const timedOut = error instanceof Error && error.name === 'TimeoutError';
-      // Counted, unlike a 4xx — see the header.
-      this.breaker.recordFailure();
-      throw new GreenPTRerankError(
-        timedOut
-          ? `GreenPT rerank timed out after ${RERANK_TIMEOUT_MS}ms`
-          : `GreenPT rerank request failed: ${error instanceof Error ? error.message : String(error)}`,
-        timedOut
-      );
+      if (error instanceof ProviderHttpError) {
+        throw new GreenPTRerankError(`GreenPT rerank: ${error.message}`, error.timedOut);
+      }
+      throw error;
     }
-
-    if (!response.ok) {
-      // 429 (account-wide budget) and 503 (model at capacity) mean "come back
-      // later" and count. Any other 4xx is our own bug and must not.
-      if (response.status === 429 || response.status === 503) this.breaker.recordFailure();
-      const errorText = await response.text().catch(() => '');
-      throw new GreenPTRerankError(
-        `GreenPT rerank API error ${response.status}: ${errorText.slice(0, 200)}`,
-        false
-      );
-    }
-
-    const data = (await response.json()) as GreenPTRerankResponse & Record<string, unknown>;
-    this.breaker.recordSuccess();
 
     const impact = parseImpact(data);
     if (impact) {

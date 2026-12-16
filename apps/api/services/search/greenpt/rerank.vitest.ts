@@ -11,18 +11,18 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('../../config/env.js', () => ({
+vi.mock('../../../config/env.js', () => ({
   env: { GREENPT_API_KEY: 'test-key', GREENPT_RERANK_ENABLED: true, LOG_LEVEL: 'warn' },
 }));
 
 const recordImpact = vi.fn();
-vi.mock('../usage/UsageTrackingService.js', () => ({ recordImpact }));
+vi.mock('../../usage/UsageTrackingService.js', () => ({ recordImpact }));
 
-vi.mock('../../utils/logger.js', () => ({
+vi.mock('../../../utils/logger.js', () => ({
   createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
 }));
 
-const { greenptRerankService, GreenPTRerankError } = await import('./GreenPTRerankService.js');
+const { greenptRerankService, GreenPTRerankError } = await import('./rerank.js');
 
 const fetchMock = vi.fn();
 vi.stubGlobal('fetch', fetchMock);
