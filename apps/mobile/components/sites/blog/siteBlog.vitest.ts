@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   articleLiveUrl,
+  articlesOf,
   articlePublishOutcome,
   articleStatusLabel,
   blogEditorPath,
@@ -64,6 +65,7 @@ describe('articlePublishOutcome', () => {
     expect(articlePublishOutcome({ status: 422, body })).toEqual({
       kind: 'not_ready',
       messages: ['Der Titel fehlt.'],
+      fields: ['title'],
     });
   });
 
@@ -74,5 +76,17 @@ describe('articlePublishOutcome', () => {
 
   it('passes success through', () => {
     expect(articlePublishOutcome({ status: 200, body: {} })).toEqual({ kind: 'ok' });
+  });
+});
+
+describe('articlesOf', () => {
+  const posts = [
+    { id: 'a', status: 'draft' as const, hasUnpublishedChanges: false },
+    { id: 'b', status: 'published' as const, hasUnpublishedChanges: true },
+    { id: 'c', status: 'published' as const, hasUnpublishedChanges: false },
+  ];
+  it('lists drafts and changed articles as open, everything published as live', () => {
+    expect(articlesOf(posts, 'open').map((p) => p.id)).toEqual(['a', 'b']);
+    expect(articlesOf(posts, 'live').map((p) => p.id)).toEqual(['b', 'c']);
   });
 });

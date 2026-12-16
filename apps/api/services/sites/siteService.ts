@@ -39,6 +39,7 @@ import { resolvePublishLocale } from './publishLocale.js';
 import { getSiteRoles, requireSiteRole } from './siteAccess.js';
 import { readSiteDraft, siteRoom } from './siteDraftDoc.js';
 import { toSite, toSiteListPreview } from './siteMapper.js';
+import { sitePreviewUrl } from './sitePreview.js';
 import { siteAccountLockKey, siteGroupLockKey } from './userSiteTrash.js';
 
 const log = createLogger('siteService');
@@ -84,11 +85,13 @@ export async function listSitesFor(userId: string): Promise<SiteListItem[]> {
     rows.map((row) => row.id),
     userId
   );
+  const origin = publicSiteOrigin();
   const sites: SiteListItem[] = [];
   rows.forEach((row) => {
     const role = roles.get(row.id);
     if (!role) return;
     const site = toSite(row);
+    const previewUrl = sitePreviewUrl(origin, site.id);
     sites.push({
       id: site.id,
       subdomain: site.subdomain,
@@ -103,6 +106,7 @@ export async function listSitesFor(userId: string): Promise<SiteListItem[]> {
       role,
       group: row.group_id && row.group_name ? { id: row.group_id, name: row.group_name } : null,
       is_creator: row.user_id === userId,
+      ...(previewUrl ? { preview_url: previewUrl } : {}),
     });
   });
   return sites;

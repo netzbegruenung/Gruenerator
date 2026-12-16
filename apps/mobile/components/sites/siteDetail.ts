@@ -35,7 +35,8 @@ export function siteStatusLabel(
 
 export type PublishOutcome =
   | { kind: 'ok' }
-  | { kind: 'not_ready'; messages: string[] }
+  /** `fields`: which article fields the server named (`title`, `body`, `slug`), when it did. */
+  | { kind: 'not_ready'; messages: string[]; fields?: string[] }
   | { kind: 'unavailable'; message: string }
   | { kind: 'failed' };
 
