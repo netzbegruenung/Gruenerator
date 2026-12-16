@@ -375,12 +375,6 @@ const FRAGMENTED_SQL: ReadonlyArray<
     'writer: storeDocumentText reads its row through a notTrashed() select first',
     "postgres.update('documents'",
   ],
-  [
-    'apps/api/services/admin/GrueneratorOffboarding.ts',
-    'documents',
-    'account offboarding deletes everything, trashed rows included',
-    "db.delete('documents'",
-  ],
 ];
 
 const TABLES = Object.keys(TRASHABLE_TABLES) as TrashableTableName[];

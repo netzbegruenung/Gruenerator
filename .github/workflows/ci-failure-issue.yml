@@ -18,7 +18,6 @@ on:
       - Docs Freshness Check
       - Monitor Refresh
       - Nightly Notebook NLP Enrichment
-      - Daily Offboarding
       - Social Media Sync
       - Hourly Wolke Watch
     types: [completed]
