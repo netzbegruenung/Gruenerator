@@ -12,6 +12,7 @@
  *   PUT    /api/sites/:id
  *   POST   /api/sites/:id/publish
  *   POST   /api/sites/:id/draft
+ *   POST   /api/sites/:id/rename, POST /api/sites/:id/duplicate
  *   GET    /api/sites/check-subdomain
  *   DELETE /api/sites/:id
  *   GET    /api/sites/:id/members, PUT|DELETE /api/sites/:id/members/:userId
@@ -53,7 +54,7 @@ import {
 import { resolvePublishLocale } from '../../services/sites/publishLocale.js';
 import { requireSiteRole } from '../../services/sites/siteAccess.js';
 import { ensureSiteDraft, siteRoom } from '../../services/sites/siteDraftDoc.js';
-import { undoSiteAiStep } from '../../services/sites/siteDraftOps.js';
+import { renameSiteFor, undoSiteAiStep } from '../../services/sites/siteDraftOps.js';
 import { toSite } from '../../services/sites/siteMapper.js';
 import {
   listSiteMembers,
@@ -62,6 +63,7 @@ import {
 } from '../../services/sites/siteMembers.js';
 import {
   createSiteFor,
+  duplicateSiteFor,
   HANDLE_MESSAGES,
   listSitesFor,
   publishSiteFor,
@@ -382,6 +384,68 @@ export const sitesContractRouter = s.router(sitesContract, {
     } catch (error) {
       log.error('Error publishing site:', error);
       return { status: 500 as const, body: { error: 'Fehler beim Veröffentlichen der Website' } };
+    }
+  },
+
+  renameSite: async ({ req, params, body }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) {
+        return { status: 401 as const, body: { error: 'Nicht authentifiziert' } };
+      }
+      const renamed = await renameSiteFor(userId, params.id, body.site_title);
+      if (renamed.ok) return { status: 200 as const, body: { site: renamed.site } };
+      switch (renamed.code) {
+        case 'not_found':
+        case 'forbidden':
+          return denied(renamed.code);
+        case 'invalid':
+          return {
+            status: 400 as const,
+            body: { error: renamed.issues[0]?.message ?? 'Ungültiger Titel' },
+          };
+        case 'changed':
+          return {
+            status: 409 as const,
+            body: { error: 'Die Website wurde gerade geändert. Bitte versuche es noch einmal.' },
+          };
+        case 'unavailable':
+          return {
+            status: 503 as const,
+            body: { error: 'Der Entwurf ist gerade nicht erreichbar' },
+          };
+      }
+    } catch (error) {
+      log.error('Error renaming site:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Umbenennen der Website' } };
+    }
+  },
+
+  duplicateSite: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) {
+        return { status: 401 as const, body: { error: 'Nicht authentifiziert' } };
+      }
+      const copied = await duplicateSiteFor(userId, params.id);
+      if (copied.ok) return { status: 200 as const, body: { site: copied.site } };
+      switch (copied.code) {
+        case 'not_found':
+          return { status: 404 as const, body: { error: copied.message } };
+        case 'invalid_handle':
+        case 'taken':
+          return { status: 400 as const, body: { error: copied.message } };
+        case 'not_entitled':
+        case 'forbidden':
+          return { status: 403 as const, body: { error: copied.message } };
+        case 'limit':
+          return { status: 409 as const, body: { error: copied.message } };
+        case 'draft_unreadable':
+          return { status: 503 as const, body: { error: copied.message } };
+      }
+    } catch (error) {
+      log.error('Error duplicating site:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Duplizieren der Website' } };
     }
   },
 

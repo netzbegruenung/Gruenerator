@@ -73,7 +73,7 @@ export const SITE_REF = z
   .min(1)
   .max(200)
   .describe(
-    'Adresse (z. B. "anna-beispiel"), Id oder Titel der Website aus sites_lesen; im Sites-Editor weglassen'
+    'Adresse (z. B. "anna-beispiel"), Id oder Titel der Website aus sites_lesen; weglassen im Sites-Editor oder wenn die Person nur eine Website hat'
   );
 
 /** The site a call means: the one open in the editor, else the one the model names. */
@@ -85,8 +85,18 @@ export async function targetSite(
   if (state.siteScope) {
     return { site: { id: state.siteScope.siteId, subdomain: state.siteScope.subdomain } };
   }
-  if (!ref) return { error: 'Welche Website? Nenne ihre Adresse aus sites_lesen.' };
-  return findSite(userId, ref);
+  if (ref) return findSite(userId, ref);
+  // Without a name a person with one website means that one; asking would only cost a turn.
+  const sites = await listSitesFor(userId);
+  if (sites.length === 1) return { site: sites[0]! };
+  if (sites.length === 0) {
+    return { error: 'Die Person hat noch keine Website. site_anlegen baut eine.' };
+  }
+  return {
+    error: `Welche Website? Die Person hat mehrere: ${sites
+      .map((site) => `${site.site_title} (${site.subdomain})`)
+      .join(', ')}. Sagt der Auftrag es nicht, frag sie.`,
+  };
 }
 
 /** One key per turn, shared by every changing call of it, so one „Zurücknehmen“ takes all back. */
