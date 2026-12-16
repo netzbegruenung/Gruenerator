@@ -6,13 +6,14 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useDraft } from '../../draft/SiteDraftContext';
 import { settleLegalSave } from '../../hooks/legalSaveGate';
 import { SitePublishError, useSite, useSiteLocale, type SiteData } from '../../hooks/useSite';
+import { useSiteLifecycle } from '../../hooks/useSiteLifecycle';
 import { useToast } from '../../hooks/useToast';
 import { blockIdForPath, parseFieldPath } from '../../preview/fieldPaths';
 import { useEditorStore } from '../../stores/editorStore';
 import { SitesApiError } from '../../utils/errorHandler';
 import { SiteMenu, type SiteMenuEntry } from '../SiteMenu';
 
-import { ConfirmAlert, DeleteSiteDialog } from './DeleteSiteDialog';
+import { DeleteSiteDialog, UnpublishSiteDialog } from './DeleteSiteDialog';
 import { PublishIssues } from './PublishIssues';
 import { publishState, type PublishStatus } from './publishState';
 import { waitForSynced } from './waitForSynced';
@@ -59,13 +60,12 @@ export function usePublishControls({
 } {
   const locale = useSiteLocale();
   const toast = useToast();
-  const { togglePublish, deleteSite, publicOrigin } = useSite();
+  const { togglePublish, publicOrigin } = useSite();
+  const { busy, guarded, unpublish, remove } = useSiteLifecycle(site.id);
   const focusPath = useEditorStore((s) => s.focusPath);
   const draft = useDraft((d) => d);
   const { status, issues } = publishState({ draft, site, locale });
 
-  const [busy, setBusy] = useState(false);
-  const busyRef = useRef(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLButtonElement>(null);
   const publishErrorId = useRef<string | number | null>(null);
@@ -77,76 +77,44 @@ export function usePublishControls({
 
   const shownIssues = serverIssues ?? issues;
 
-  const publish = async () => {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
-    setServerIssues(null);
-    try {
-      const legal = await settleLegalSave(site.id);
-      if (!legal.ok) {
-        toast.error('Impressum nicht gespeichert', NOT_SAVED_MESSAGE);
-        return;
-      }
-      // A pending Impressum save makes the local issue list stale; the server decides then.
-      if (!legal.pending && issues.length > 0) {
-        setIssuesOpen(true);
-        return;
-      }
+  const publish = () =>
+    guarded(async () => {
+      setServerIssues(null);
       try {
-        await waitForSynced(provider, PUBLISH_SYNC_TIMEOUT_MS);
-      } catch {
-        toast.error(NOT_SAVED_MESSAGE);
-        return;
+        const legal = await settleLegalSave(site.id);
+        if (!legal.ok) {
+          toast.error('Impressum nicht gespeichert', NOT_SAVED_MESSAGE);
+          return;
+        }
+        // A pending Impressum save makes the local issue list stale; the server decides then.
+        if (!legal.pending && issues.length > 0) {
+          setIssuesOpen(true);
+          return;
+        }
+        try {
+          await waitForSynced(provider, PUBLISH_SYNC_TIMEOUT_MS);
+        } catch {
+          toast.error(NOT_SAVED_MESSAGE);
+          return;
+        }
+        await togglePublish({ id: site.id, publish: true });
+        if (publishErrorId.current !== null) toast.remove(publishErrorId.current);
+        publishErrorId.current = null;
+        toast.success('Website veröffentlicht');
+      } catch (error) {
+        if (error instanceof SitePublishError) {
+          setServerIssues(error.issues);
+          setIssuesOpen(true);
+        } else if (error instanceof SitesApiError && error.status === 503) {
+          publishErrorId.current = toast.error(
+            'Veröffentlichen gerade nicht möglich',
+            error.message
+          );
+        } else {
+          toast.error('Veröffentlichen fehlgeschlagen');
+        }
       }
-      await togglePublish({ id: site.id, publish: true });
-      if (publishErrorId.current !== null) toast.remove(publishErrorId.current);
-      publishErrorId.current = null;
-      toast.success('Website veröffentlicht');
-    } catch (error) {
-      if (error instanceof SitePublishError) {
-        setServerIssues(error.issues);
-        setIssuesOpen(true);
-      } else if (error instanceof SitesApiError && error.status === 503) {
-        publishErrorId.current = toast.error('Veröffentlichen gerade nicht möglich', error.message);
-      } else {
-        toast.error('Veröffentlichen fehlgeschlagen');
-      }
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  };
-
-  const unpublish = async () => {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
-    try {
-      await togglePublish({ id: site.id, publish: false });
-      toast.success('Veröffentlichung zurückgezogen');
-    } catch {
-      toast.error('Zurückziehen fehlgeschlagen');
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  };
-
-  const remove = async () => {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
-    try {
-      await deleteSite(site.id);
-      toast.success('Website gelöscht', 'Sie liegt 30 Tage im Papierkorb.');
-    } catch {
-      toast.error('Löschen fehlgeschlagen');
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  };
+    });
 
   const pickIssue = (path: string) => {
     pickedIssue.current = true;
@@ -241,15 +209,11 @@ export function usePublishControls({
         note={note}
         triggerRef={menuRef}
       />
-      <ConfirmAlert
+      <UnpublishSiteDialog
         open={unpublishOpen}
         onOpenChange={setUnpublishOpen}
-        title="Veröffentlichung zurückziehen?"
-        description="Die Website ist dann nicht mehr öffentlich erreichbar. Dein Entwurf bleibt erhalten."
-        confirmLabel="Zurückziehen"
-        variant="default"
-        returnFocusRef={menuRef}
         onConfirm={() => void unpublish()}
+        returnFocusRef={menuRef}
       />
       <DeleteSiteDialog
         open={deleteOpen}

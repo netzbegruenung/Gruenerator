@@ -139,7 +139,8 @@ export function useSiteLocale(): SupportedLocale {
   return current?.locale ?? user?.locale ?? 'de-DE';
 }
 
-function useSiteMutations() {
+/** The site mutations, without an open site: the editor reads them through `useSite`, the overview directly. */
+export function useSiteMutations() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
