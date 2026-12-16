@@ -5,7 +5,8 @@ import { View, Text, StyleSheet, Pressable, Platform, useColorScheme } from 'rea
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useContentColumn } from '../../hooks/useLayout';
-import { colors, spacing, lightTheme, darkTheme, HEADING_FONT_BOLD } from '../../theme';
+import { colors, spacing, lightTheme, darkTheme, HEADING_FONT_BOLD, BODY_FONT } from '../../theme';
+import { SearchField } from '../agentura/SearchField';
 
 import { ProfileMenu } from './ProfileMenu';
 import { SidebarMenuButton } from './SidebarMenuButton';
@@ -37,6 +38,12 @@ import { SidebarMenuButton } from './SidebarMenuButton';
  * control has to lead somewhere — a hamburger on a screen you arrived at by
  * pushing offers the wrong way out.
  *
+ * `search` makes the page searchable the way iOS 26 and Material 3 both do it
+ * on a page with a tab bar: a magnifier takes the trailing slot (in place of
+ * `headerRight`), and tapped, the bar itself turns into the field — focused,
+ * with „Abbrechen", which clears the search and gives the bar back. The page
+ * filters on `value`; the field never sits in the content.
+ *
  * `titleNode` replaces the title text in the middle of the bar — the workplace
  * shell puts its Chat | Arbeiten pills there.
  *
@@ -59,6 +66,7 @@ export function ScreenScaffold({
   onBack,
   headerRight,
   pageColor,
+  search,
 }: {
   title: string;
   titleNode?: ReactElement;
@@ -67,10 +75,26 @@ export function ScreenScaffold({
   onBack?: () => void;
   headerRight?: ReactElement | null;
   pageColor?: string;
+  search?: { value: string; placeholder: string; onChange: (query: string) => void };
 }) {
-  const right = headerRight === undefined ? <ProfileMenu /> : headerRight;
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
+  const [searching, setSearching] = useState(false);
+  const right = search ? (
+    <Pressable
+      onPress={() => setSearching(true)}
+      hitSlop={8}
+      accessibilityLabel={search.placeholder.replace(/ …$/, '')}
+      accessibilityRole="button"
+      style={styles.backButton}
+    >
+      <Ionicons name="search" size={24} color={theme.text} />
+    </Pressable>
+  ) : headerRight === undefined ? (
+    <ProfileMenu />
+  ) : (
+    headerRight
+  );
   // Same cap as the content below, so the drawer button and the profile menu stop
   // where the page stops. Pinned to the screen edges they sat ~990dp apart on an
   // iPad with the title marooned between them, reading as three unrelated
@@ -95,42 +119,64 @@ export function ScreenScaffold({
       ? { backgroundColor: colors.grey[950] }
       : { backgroundImage: `linear-gradient(${colors.white}, rgba(95, 133, 117, 0.05))` };
 
-  const header = (
-    <View style={[headerColumn, styles.header]}>
-      <View style={[styles.headerSide, sideStyle]}>
-        {onBack ? (
-          <Pressable
-            onPress={onBack}
-            hitSlop={8}
-            accessibilityLabel="Zurück"
-            accessibilityRole="button"
-            style={styles.backButton}
-          >
-            <Ionicons name="chevron-back" size={26} color={theme.text} />
-          </Pressable>
-        ) : (
-          <SidebarMenuButton color={theme.text} size={24} />
-        )}
+  const header =
+    search && searching ? (
+      <View style={[headerColumn, styles.header, styles.searchHeader]}>
+        <View style={styles.searchField}>
+          <SearchField
+            value={search.value}
+            onChange={search.onChange}
+            placeholder={search.placeholder}
+            autoFocus
+          />
+        </View>
+        <Pressable
+          onPress={() => {
+            search.onChange('');
+            setSearching(false);
+          }}
+          hitSlop={8}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.cancel, { color: colors.primary[600] }]}>Abbrechen</Text>
+        </Pressable>
       </View>
-      {/* Agent names run longer than the tab titles this header was built
+    ) : (
+      <View style={[headerColumn, styles.header]}>
+        <View style={[styles.headerSide, sideStyle]}>
+          {onBack ? (
+            <Pressable
+              onPress={onBack}
+              hitSlop={8}
+              accessibilityLabel="Zurück"
+              accessibilityRole="button"
+              style={styles.backButton}
+            >
+              <Ionicons name="chevron-back" size={26} color={theme.text} />
+            </Pressable>
+          ) : (
+            <SidebarMenuButton color={theme.text} size={24} />
+          )}
+        </View>
+        {/* Agent names run longer than the tab titles this header was built
             for — without this a long one wraps and grows the whole bar. */}
-      {titleNode ?? (
-        <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
-          {title}
-        </Text>
-      )}
-      <View style={[styles.headerSide, styles.headerSideRight, sideStyle]}>
-        {right ? (
-          <View
-            style={styles.headerRightContent}
-            onLayout={(e) => setSideWidth(Math.ceil(e.nativeEvent.layout.width))}
-          >
-            {right}
-          </View>
-        ) : null}
+        {titleNode ?? (
+          <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
+            {title}
+          </Text>
+        )}
+        <View style={[styles.headerSide, styles.headerSideRight, sideStyle]}>
+          {right ? (
+            <View
+              style={styles.headerRightContent}
+              onLayout={(e) => setSideWidth(Math.ceil(e.nativeEvent.layout.width))}
+            >
+              {right}
+            </View>
+          ) : null}
+        </View>
       </View>
-    </View>
-  );
+    );
   const content = (
     <View style={[styles.container, { marginBottom: tabBarHeight }]}>{children}</View>
   );
@@ -183,4 +229,7 @@ const styles = StyleSheet.create({
   // Same 40x40 hit area as SidebarMenuButton, so swapping the two does not
   // shift the title.
   backButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  searchHeader: { gap: spacing.small },
+  searchField: { flex: 1 },
+  cancel: { fontFamily: BODY_FONT, fontSize: 16 },
 });

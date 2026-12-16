@@ -18,7 +18,6 @@ import {
 
 import { Button } from '../../components/common/Button';
 import { useNeutralPageColor } from '../../components/common/NeutralBackdrop';
-import { PageSearchField, SearchFab } from '../../components/common/SearchFab';
 import { SkeletonBar, SkeletonGroup } from '../../components/common/Skeleton';
 import { ScreenScaffold } from '../../components/navigation/ScreenScaffold';
 import { useProjekteTone } from '../../components/projekte/projekteTone';
@@ -246,7 +245,11 @@ export default function ProjekteScreen() {
   }
 
   return (
-    <ScreenScaffold pageColor={pageColor} title="Projekte">
+    <ScreenScaffold
+      pageColor={pageColor}
+      title="Projekte"
+      search={{ value: query, placeholder: 'Projekte durchsuchen …', onChange: setQuery }}
+    >
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={[styles.column, styles.scrollContent]}
@@ -255,7 +258,6 @@ export default function ProjekteScreen() {
           <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />
         }
       >
-        <PageSearchField value={query} placeholder="Projekte durchsuchen …" onChange={setQuery} />
         {!searching && recent.length > 0 && (
           <View style={styles.section}>
             <SectionTitle title="Zuletzt" />
@@ -345,12 +347,6 @@ export default function ProjekteScreen() {
           )}
         </View>
       </ScrollView>
-      <SearchFab
-        surface="projekte"
-        placeholder="Projekte durchsuchen …"
-        accessibilityLabel="Projekte durchsuchen"
-        onChange={setQuery}
-      />
     </ScreenScaffold>
   );
 }

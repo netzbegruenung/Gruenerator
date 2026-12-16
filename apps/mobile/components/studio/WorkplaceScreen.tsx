@@ -10,7 +10,6 @@ import { MEDIATHEK_QUERY_KEY } from '../../hooks/useMediathek';
 import { colors, spacing } from '../../theme';
 import { GRID_MAX_WIDTH } from '../../theme/layout';
 import { useNeutralPageColor } from '../common/NeutralBackdrop';
-import { PageSearchField, SearchFab } from '../common/SearchFab';
 import { ScreenScaffold } from '../navigation/ScreenScaffold';
 import { useShareToken } from '../studio-assets/useShareToken';
 
@@ -24,8 +23,8 @@ import { PopularVorlagenRow, VorlagenCategories } from './VorlagenShelves';
  * links and favourites): start a design or document by format, „Deine
  * Inhalte" with its filters, then the Vorlagen, in the order `GET /api/workplace`
  * sends. A section the app does not have (yet) is skipped. While searching only
- * the own content shows, as on web. The search is a round button bottom right
- * that opens its field where the Start tab's composer sits.
+ * the own content shows, as on web. The search is the magnifier top right,
+ * which turns the header into the field (`ScreenScaffold` `search`).
  */
 export function WorkplaceScreen() {
   const queryClient = useQueryClient();
@@ -79,7 +78,15 @@ export function WorkplaceScreen() {
   };
 
   return (
-    <ScreenScaffold title="Workplace" pageColor={pageColor}>
+    <ScreenScaffold
+      title="Workplace"
+      pageColor={pageColor}
+      search={{
+        value: searchInput,
+        placeholder: 'Workplace durchsuchen …',
+        onChange: setSearchInput,
+      }}
+    >
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={styles.content}
@@ -92,29 +99,15 @@ export function WorkplaceScreen() {
           />
         }
       >
-        <PageSearchField
-          value={searchInput}
-          placeholder="Workplace durchsuchen …"
-          onChange={setSearchInput}
-          style={styles.search}
-        />
         {workplace.sections.filter(isWorkplaceSectionId).map((id) => (
           <Fragment key={id}>{renderSection(id)}</Fragment>
         ))}
       </ScrollView>
-      <SearchFab
-        surface="studio"
-        placeholder="Workplace durchsuchen …"
-        accessibilityLabel="Workplace durchsuchen"
-        onChange={setSearchInput}
-      />
     </ScreenScaffold>
   );
 }
 
 const styles = StyleSheet.create({
-  // The sections carry their own side padding; the field needs it here.
-  search: { paddingHorizontal: spacing.medium },
   content: {
     width: '100%',
     maxWidth: GRID_MAX_WIDTH,

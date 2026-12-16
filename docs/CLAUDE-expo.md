@@ -97,21 +97,25 @@ The `paddingBottom: insets.bottom` on the composer handles safe area when the ke
 Verbindlich für `apps/mobile` auf iOS. Android behält seine gezeichnete Leiste (`AppTabBar`) und die runden Such-Knöpfe. Grundlage sind Apples HIG (Materials, Buttons, Sidebars, Toolbars; Stand Dezember 2025), Zitate in PR #6694.
 
 **Tab-Leiste**
+
 - iOS nimmt UIKits eigene Leiste (`components/navigation/NativeTabBar.tsx`, `expo-router/native-tabs`): Liquid Glass, mit Beschriftung. Dieselben Plätze wie `AppTabBar` (Start, zwei angeheftete, Tools).
 - **Icons sind die von Web und Android**, als Template-PNG aus `assets/tab-icons/`. UIKit zeichnet nur Bilder, keine SVG-Komponenten; SF Symbols sahen anders aus als Web. Neues oder geändertes Leisten-Icon: Geometrie in `scripts/build-tab-icons.ts` nachziehen und `pnpm --filter @gruenerator/mobile tab-icons` laufen lassen (macOS, rendert mit `sips`).
 - Die Leiste schrumpft beim Runterscrollen (`minimizeBehavior="onScrollDown"`), außer auf Start: dort sitzt der Composer direkt darüber.
 - **Kein fünfter Platz für Suche**: ein Such-Tab (`role="search"`) nimmt der Leiste ein Fünftel der Breite. Über der Leiste (`NativeTabs.BottomAccessory`) steht „Suche“ nur auf Tools; auf jedem Tab gestapelt wirkte es wie eine zweite Leiste.
 
 **Scroll-Kette (sonst schrumpft nichts)**
+
 - react-native-screens findet die ScrollView eines Tabs nur über `subviews[0]` (`RNSScrollViewFinder`). Schrumpfen, natives Nach-oben beim zweiten Tippen und der Abstand zur Leiste hängen daran.
 - Deshalb legt `ScreenScaffold` auf iOS den Inhalt vor die Kopfzeile (`column-reverse`), und eine scrollende Tab-Seite nimmt `pageColor` statt `backdrop`. Eine View davor, auch eine leere Hintergrund-View, bricht die Kette. Falle in Fabric: eine View, die nur einen Hintergrund trägt, bekommt eine eigene native View, ihre Kinder landen aber im Elternteil.
 - Prüfen mit lldb an der laufenden App (`RNSTabsScreenComponentView` → `subviews[0]` folgen), nicht am Screenshot.
 
 **Suche**
+
 - Übergreifende Suche (Chats, Dokumente, Designs, Notebooks, Medien; `/api/global-search`): Lupe unten im Menü (`ThreadListDrawer`, Muster der ChatGPT-App) und „Suche“ über der Leiste auf Tools, beide öffnen `/(focused)/suche`.
-- Suche innerhalb einer Seite: auf iOS ein Feld oben in der Liste, das mitscrollt (`PageSearchField`), **kein runder Such-Knopf** über dem Inhalt. `SearchFab` rendert auf iOS nichts.
+- Suche innerhalb einer Seite (iOS und Android gleich): eine Lupe oben rechts anstelle des Profilmenüs; ein Tipp macht die Kopfleiste selbst zum Suchfeld, fokussiert, mit „Abbrechen“ (`ScreenScaffold` `search`). Nie ein Feld in der Liste und nie ein runder Such-Knopf über dem Inhalt — das ist weder iOS 26 noch Material 3.
 
 **Liquid Glass**
+
 - Nur in der Funktionsschicht: Leisten und Knöpfe, die über Inhalt schweben. **Nie im Inhalt** (Kacheln, Karten, Listenzeilen). Sparsam.
 - Schwebende Knöpfe nehmen `GlassSurface` (`components/common/GlassSurface.tsx`): Glas ab iOS 26, Blur davor, Karte auf Android und bei „Transparenz reduzieren“.
 - Höchstens ein eingefärbter (hervorgehobener) Knopf pro Ansicht, per `tintColor`; Kapselform.
@@ -213,16 +217,16 @@ die Assets, die der Code per `require` lädt. Alles, was beim Prebuild in
 Quellenliste von `@expo/fingerprint` (`npx @expo/fingerprint .`, am 30.09.2026
 für dieses Projekt ausgelesen):
 
-| Änderung | Weg |
-| --- | --- |
-| `app.json`/`app.config.js`: Plugins, Permissions, Scheme, Bundle-ID, `updates.*` (URL, Kanal-Header, Zertifikat), `runtimeVersion` | Store-Build + `version` |
-| `plugins/*.js`, `config/with*.ts` (eigene Config-Plugins) | Store-Build + `version` |
-| Icon, Adaptive Icon, Splash, die Schriften aus dem `expo-font`-Plugin | Store-Build + `version` |
-| Paket mit nativem Code neu, entfernt oder in **irgendeiner** Version gehoben — auch per Lockfile, Dependabot oder Override. Erkennbar an `android/`, `ios/` oder `expo-module.config.json` im Paket | Store-Build + `version` |
-| Expo-SDK-, React-Native-Upgrade, `expo-build-properties` | Store-Build + `version` |
-| JS/TS in `apps/mobile` und `packages/*`, Texte, Styles, reine JS-Pakete, per `require` geladene Bilder | OTA |
-| `EXPO_PUBLIC_*` in der EAS-Umgebung (der Wert wird ins Bundle eingesetzt), z. B. ein neuer DSN | OTA |
-| `eas.json`, `.easignore`, `.gitignore`, `scripts` in `package.json` | weder noch — der Fingerprint zählt sie, das Binary ändert sich nicht; wirkt beim nächsten Build |
+| Änderung                                                                                                                                                                                            | Weg                                                                                             |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `app.json`/`app.config.js`: Plugins, Permissions, Scheme, Bundle-ID, `updates.*` (URL, Kanal-Header, Zertifikat), `runtimeVersion`                                                                  | Store-Build + `version`                                                                         |
+| `plugins/*.js`, `config/with*.ts` (eigene Config-Plugins)                                                                                                                                           | Store-Build + `version`                                                                         |
+| Icon, Adaptive Icon, Splash, die Schriften aus dem `expo-font`-Plugin                                                                                                                               | Store-Build + `version`                                                                         |
+| Paket mit nativem Code neu, entfernt oder in **irgendeiner** Version gehoben — auch per Lockfile, Dependabot oder Override. Erkennbar an `android/`, `ios/` oder `expo-module.config.json` im Paket | Store-Build + `version`                                                                         |
+| Expo-SDK-, React-Native-Upgrade, `expo-build-properties`                                                                                                                                            | Store-Build + `version`                                                                         |
+| JS/TS in `apps/mobile` und `packages/*`, Texte, Styles, reine JS-Pakete, per `require` geladene Bilder                                                                                              | OTA                                                                                             |
+| `EXPO_PUBLIC_*` in der EAS-Umgebung (der Wert wird ins Bundle eingesetzt), z. B. ein neuer DSN                                                                                                      | OTA                                                                                             |
+| `eas.json`, `.easignore`, `.gitignore`, `scripts` in `package.json`                                                                                                                                 | weder noch — der Fingerprint zählt sie, das Binary ändert sich nicht; wirkt beim nächsten Build |
 
 Was der Fingerprint **nicht** sieht und trotzdem bricht: JS, das eine native
 Methode aufruft, die das ausgelieferte Binary nicht hat — etwa nach einem
