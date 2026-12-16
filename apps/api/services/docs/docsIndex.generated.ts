@@ -2201,7 +2201,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Frühere Fassungen und Export",
     "anchor": "#frühere-fassungen-und-export",
     "category": "Guides",
-    "text": "Unter „Mehr Aktionen“ → „Versionshistorie“ siehst du frühere Fassungen und kannst sie wiederherstellen. Unter „Exportieren“ lädst du das Dokument als Word, PDF, ODT, Markdown oder Text herunter. Solange Änderungsvorschläge offen sind, ist der Export gesperrt."
+    "text": "Unter „Mehr Aktionen“ → „Versionshistorie“ siehst du frühere Fassungen und kannst sie wiederherstellen. Unter „Exportieren“ lädst du das Dokument als Word, PDF, ODT, Markdown oder Text herunter. Solange Änderungsvorschläge offen sind, ist der Export gesperrt. Wenn du eine Website mit Sites hast, findest du dort auch „Als Blogbeitrag auf Website …“. Der Grünerator legt das Dokument als Entwurf im Blog deiner Website an und öffnet den Artikel. Dort prüfst du Titelbild, Kategorie und Kurzfassung und veröffentlichst ihn. Der Artikel ist eine Kopie: Spätere Änderungen am Dokument landen nicht darin. Bilder aus dem Dokument werden nicht übernommen, du fügst sie im Artikel hinzu."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",

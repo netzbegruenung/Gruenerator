@@ -45,6 +45,16 @@ export function withSiteDesign(
 }
 
 /**
+ * The site creator's first message, the example in its empty composer and the note under it —
+ * one wording for the web creator and the app's.
+ */
+export const SITE_CREATE_OPENING = {
+  text: 'Erzähl mir in ein paar Sätzen von dir: wer du bist, wofür du kandidierst und welche Themen dir wichtig sind. Stichpunkte reichen, ein Lebenslauf oder Flyer als PDF auch. Du siehst deine Website dabei entstehen und kannst danach alles im Editor ändern.',
+  example: 'Erzähl kurz von dir …',
+  hint: 'Nichts wird veröffentlicht: Deine Website bleibt ein Entwurf, bis du sie freigibst.',
+} as const;
+
+/**
  * Window event the chat card of `site_skizze` fires in the site creator: what the conversation
  * knows so far, drawn on the phone beside it. `detail`: {@link SiteSketchEventDetail}.
  */

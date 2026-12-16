@@ -153,6 +153,9 @@ export interface ComposerProps {
    *  not go into a chat thread). With `onSettings` too, the settings button
    *  sits right beside it. */
   onAdd?: () => void;
+  /** Left toolbar „+" that only attaches a file to the thread — no tools, mentions or
+   *  cloud sheet (the site creator takes a CV or flyer, nothing else). `runtime` binding. */
+  attachOnly?: boolean;
   /** Second left-aligned button, beside the plus/settings one. */
   accessory?: ComposerAccessory;
   /** The accessory sits on the right, beside Send, instead of after the
@@ -510,7 +513,20 @@ function ComposerBody({
       </Pressable>
     ) : null;
 
-  const leading = props.showActionSheet ? (
+  const leading = props.attachOnly ? (
+    <Pressable
+      onPress={() => void attachPicked(pickDocument())}
+      style={({ pressed }) => [
+        composerIconButtonStyle(variant),
+        plate,
+        pressed && COMPOSER_PRESSED,
+      ]}
+      hitSlop={6}
+      accessibilityLabel="Datei anhängen"
+    >
+      <Ionicons name="add" size={iconSize + 2} color={toolGlyph} />
+    </Pressable>
+  ) : props.showActionSheet ? (
     <Pressable
       onPress={() => setActionSheetVisible(true)}
       style={({ pressed }) => [

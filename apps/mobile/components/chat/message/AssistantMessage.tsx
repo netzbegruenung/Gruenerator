@@ -45,6 +45,7 @@ import { AssistantActionBar } from './AssistantActionBar';
 import { AssistantTextPart } from './AssistantTextPart';
 import { BranchPicker } from './BranchPicker';
 import { MessageCitationsContext } from './citationContext';
+import { useMessageActions } from './messageActionsContext';
 import { resolveMessageAgent, shouldShowAgentBadge } from './messageAgent';
 import { MessageDaySeparator } from './MessageDaySeparator';
 import { MessageErrorBanner } from './MessageErrorBanner';
@@ -105,6 +106,7 @@ export const AssistantMessage = memo(function AssistantMessage() {
   const isRunning = useAuiState((s) => s.thread.isRunning);
   const isLast = useAuiState((s) => s.message.isLast);
   const isStreaming = isRunning && isLast;
+  const showActions = useMessageActions();
   const statusParts = message.content as ReadonlyArray<StatusPartLike>;
   const hasOwnDetail =
     message.content.some((p) => p.type === 'tool-call') ||
@@ -262,7 +264,7 @@ export const AssistantMessage = memo(function AssistantMessage() {
         <BranchPicker theme={theme} />
         {/* Like ChatGPT, the actions arrive with the finished answer. Mounted while
           streaming, the bar and its sheets re-rendered on every token. */}
-        {!isStreaming && (
+        {!isStreaming && showActions && (
           <AssistantActionBar theme={theme} messageText={messageText} metadata={metadata} />
         )}
         <CitationDetailSheet

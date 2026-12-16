@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useContentColumn } from '../../hooks/useLayout';
 import { useTheme } from '../../hooks/useTheme';
-import { spacing, BODY_FONT, typeScale, HEADING_FONT_BOLD } from '../../theme';
+import { spacing, BODY_FONT, chatType, typeScale, HEADING_FONT_BOLD } from '../../theme';
 import {
   COMPOSER_BOTTOM_INSET,
   COMPOSER_BOTTOM_INSET_RAISED,
@@ -22,6 +22,7 @@ import { Composer, useComposerEdge, type ComposerAccessory } from '../common/Com
 
 import { ChatAccentProvider } from './chatAccent';
 import { CompactionIndicator } from './CompactionIndicator';
+import { MessageActionsProvider } from './message/messageActionsContext';
 import { MessageBubble } from './MessageBubble';
 
 import type { Theme } from '../../theme/colors';
@@ -67,6 +68,17 @@ interface Props {
   listBottomInset?: number;
   /** Keep the newest message in view as rows arrive (a call's transcript). */
   followLatest?: boolean;
+  /** An assistant message that opens the thread and stays above it, in place of the
+   *  empty-state greeting (the site creator's „Erzähl mir …"). */
+  openingMessage?: string;
+  /** The composer's placeholder; the composer's own by default. */
+  placeholder?: string;
+  /** A quiet line under the composer. */
+  composerHint?: string;
+  /** The composer's „+" only attaches a file (see `Composer.attachOnly`). */
+  attachOnly?: boolean;
+  /** Answers show their action bar (copy, read aloud, …); on by default. */
+  messageActions?: boolean;
 }
 
 const EmptyState = memo(function EmptyState({
@@ -149,6 +161,15 @@ export function useComposerDockPadding() {
 
 const messagesPadding = { paddingTop: spacing.small };
 
+/** The opening message, set like an assistant answer: plain text, no bubble. */
+function OpeningMessage({ text, theme }: { text: string; theme: Theme }) {
+  return (
+    <View style={styles.opening} accessibilityLabel={`KI-generierte Antwort: ${text}`}>
+      <Text style={[styles.openingText, { color: theme.text }]}>{text}</Text>
+    </View>
+  );
+}
+
 /** Viewports kept rendered around the visible one (FlatList default: 21). A chat
  *  row with markdown is expensive to mount, and 21 meant ten screens of history
  *  above the newest message on open. */
@@ -174,6 +195,11 @@ export const AssistantThread = memo(function AssistantThread({
   dock,
   listBottomInset = 0,
   followLatest = false,
+  openingMessage,
+  placeholder,
+  composerHint,
+  attachOnly = false,
+  messageActions = true,
 }: Props) {
   const resolvedTheme = useTheme();
   const theme: Theme = themeProp ?? resolvedTheme;
@@ -196,62 +222,76 @@ export const AssistantThread = memo(function AssistantThread({
 
   return (
     <ChatAccentProvider value={composerAccent ?? null}>
-      {/* `automaticOffset`: onLayout reports the frame relative to the parent,
-          and the thread sits below a header inside ScreenScaffold's content
-          view. Without the window position the lift falls short by the header
-          and status bar, and the keyboard covers the composer (app 1.7.4). */}
-      <KeyboardAvoidingView behavior="padding" automaticOffset style={styles.container}>
-        <ThreadPrimitive.Root
-          style={[
-            styles.container,
-            { backgroundColor: transparent ? 'transparent' : theme.background },
-          ]}
-        >
-          <AuiIf condition={(s) => s.thread.isEmpty}>
-            <EmptyState theme={theme} welcome={welcome} />
-          </AuiIf>
-          {/* Above the list rather than inside it, like web: the summary covers
+      <MessageActionsProvider value={messageActions}>
+        {/* `automaticOffset`: onLayout reports the frame relative to the parent,
+            and the thread sits below a header inside ScreenScaffold's content
+            view. Without the window position the lift falls short by the header
+            and status bar, and the keyboard covers the composer (app 1.7.4). */}
+        <KeyboardAvoidingView behavior="padding" automaticOffset style={styles.container}>
+          <ThreadPrimitive.Root
+            style={[
+              styles.container,
+              { backgroundColor: transparent ? 'transparent' : theme.background },
+            ]}
+          >
+            {openingMessage ? null : (
+              <AuiIf condition={(s) => s.thread.isEmpty}>
+                <EmptyState theme={theme} welcome={welcome} />
+              </AuiIf>
+            )}
+            {/* Above the list rather than inside it, like web: the summary covers
             the whole thread, not one message. */}
-          <CompactionIndicator theme={theme} />
-          {/* Scrolling is assistant-ui's: a thread opens at its newest message and
+            <CompactionIndicator theme={theme} />
+            {/* Scrolling is assistant-ui's: a thread opens at its newest message and
             a sent question scrolls into view once, then the stream does not drag
             the list along (autoScroll off), so the answer can be read from its
             start. Our own top anchor (useTurnAnchor) lost its place whenever rows
             re-measured after a run and left the list scrolled into empty space. */}
-          <View style={styles.container}>
-            <ThreadPrimitive.MessagesFlatList
-              windowSize={LIST_WINDOW_SIZE}
-              autoScroll={followLatest}
-              contentContainerStyle={messagesContentStyle}
-              keyboardDismissMode="interactive"
-            >
-              {renderMessage}
-            </ThreadPrimitive.MessagesFlatList>
-            {listOverlay}
-          </View>
-          <Animated.View style={composerPadding}>
-            {composerHeader ? <View style={column}>{composerHeader}</View> : null}
-            {dock ?? (
-              <Composer
-                binding="runtime"
-                variant="bar"
-                showActionSheet={!bareComposer}
-                showMentions={!bareComposer}
-                theme={theme}
-                style={[
-                  composerEdge,
-                  { backgroundColor: transparent ? 'transparent' : theme.background },
-                ]}
-                testIDPrefix="chat-composer"
-                inputRef={composerInputRef}
-                accessory={composerAccessory}
-                accessoryBesideAction={composerAccessoryBesideAction}
-                accentColor={composerAccent}
-              />
-            )}
-          </Animated.View>
-        </ThreadPrimitive.Root>
-      </KeyboardAvoidingView>
+            <View style={styles.container}>
+              <ThreadPrimitive.MessagesFlatList
+                windowSize={LIST_WINDOW_SIZE}
+                autoScroll={followLatest}
+                contentContainerStyle={messagesContentStyle}
+                keyboardDismissMode="interactive"
+                {...(openingMessage && {
+                  ListHeaderComponent: <OpeningMessage text={openingMessage} theme={theme} />,
+                })}
+              >
+                {renderMessage}
+              </ThreadPrimitive.MessagesFlatList>
+              {listOverlay}
+            </View>
+            <Animated.View style={composerPadding}>
+              {composerHeader ? <View style={column}>{composerHeader}</View> : null}
+              {dock ?? (
+                <Composer
+                  binding="runtime"
+                  variant="bar"
+                  showActionSheet={!bareComposer && !attachOnly}
+                  attachOnly={attachOnly}
+                  {...(placeholder && { placeholder })}
+                  showMentions={!bareComposer}
+                  theme={theme}
+                  style={[
+                    composerEdge,
+                    { backgroundColor: transparent ? 'transparent' : theme.background },
+                  ]}
+                  testIDPrefix="chat-composer"
+                  inputRef={composerInputRef}
+                  accessory={composerAccessory}
+                  accessoryBesideAction={composerAccessoryBesideAction}
+                  accentColor={composerAccent}
+                />
+              )}
+              {composerHint && !dock ? (
+                <Text style={[styles.composerHint, column, { color: theme.textSecondary }]}>
+                  {composerHint}
+                </Text>
+              ) : null}
+            </Animated.View>
+          </ThreadPrimitive.Root>
+        </KeyboardAvoidingView>
+      </MessageActionsProvider>
     </ChatAccentProvider>
   );
 });
@@ -259,6 +299,21 @@ export const AssistantThread = memo(function AssistantThread({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  opening: {
+    paddingHorizontal: SCREEN_EDGE,
+    paddingBottom: spacing.medium,
+  },
+  openingText: {
+    ...chatType.chatBody,
+  },
+  composerHint: {
+    fontFamily: BODY_FONT,
+    fontSize: 12,
+    lineHeight: 16,
+    textAlign: 'center',
+    paddingHorizontal: SCREEN_EDGE,
+    paddingTop: spacing.xxsmall,
   },
   // `alignItems: center` centres the BLOCK; the text inside keeps its left
   // edge. Same treatment as the Chat tab's hero — see the note there.

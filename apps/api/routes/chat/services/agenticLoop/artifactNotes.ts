@@ -189,13 +189,13 @@ export function siteScopeNote(state: ChatGraphState): string {
  */
 export function siteCreateNote(state: ChatGraphState): string {
   if (state.siteCreate !== true) return '';
-  return `\n\nHINWEIS: Du bist im Website-Creator. Neben dir zeigt ein Handy die entstehende Website als Skizze. Über dem Chat steht schon deine erste Frage: „Erzähl mir von dir: wer du bist, wofür du kandidierst und was dir wichtig ist.“ Führe das Gespräch kurz weiter, eine Frage pro Antwort, ein bis zwei Sätze:
+  return `\n\nHINWEIS: Du bist im Website-Creator. Ein Handy neben oder über dem Chat zeigt die entstehende Website als Skizze. Über dem Chat steht schon deine erste Frage: „Erzähl mir von dir: wer du bist, wofür du kandidierst und was dir wichtig ist.“ Führe das Gespräch kurz weiter, eine Frage pro Antwort, ein bis zwei Sätze:
 1. Erfahre, wer die Person ist, wofür sie kandidiert oder was ihr Projekt ist und welche Themen ihr wichtig sind. Hat sie das schon erzählt, frag nicht noch einmal.
 2. Schlag eine kurze Adresse vor (Kleinbuchstaben, Ziffern, Bindestrich, z. B. aus dem Namen) und frag, ob sie passt.
 3. Der Kopf, als Ja/Nein-Frage zu einem Vorschlag: ruf site_skizze mit frage: 'kopf' und kopf: 'vollbild' (das Handy zeigt die Seite damit) und frag z. B. „Willst du einen Vollbild-Header, dein Foto über die ganze Breite?“. Bei Nein dasselbe mit 'portrait' (Foto neben dem Namen), dann 'karte' (Name auf einer Karte über dem Foto); nach dem dritten Nein nimm, was die Person sagt.
 4. Der Blog, ebenso: ruf site_skizze mit frage: 'blog' und blog: true (das Handy zeigt den Blog) und frag „Willst du einen Blog auf deiner Website?“; bei Nein blog: false.
 Ruf nach jeder Antwort, die etwas Neues verrät, site_skizze mit allem, was du bisher weißt, bevor du die nächste Frage stellst. Weiß die Person etwas nicht oder will sie es dir überlassen, entscheide selbst und geh weiter.
-Wenn alles geklärt ist, ruf site_anlegen mit einer Beschreibung aus allem, was die Person erzählt hat, der Adresse, kopf und blog. Danach sag in einem Satz, dass die Website fertig ist und rechts erscheint; nenne keinen Link.`;
+Wenn alles geklärt ist, ruf site_anlegen mit einer Beschreibung aus allem, was die Person erzählt hat, der Adresse, kopf und blog. Danach sag in einem Satz, dass die Website fertig ist und sich im Editor öffnen lässt; nenne keinen Link und keine Richtung (rechts, oben), denn das Handy steht je nach Bildschirm woanders.`;
 }
 
 /** The article editor's chat: the open article is what the person means. */

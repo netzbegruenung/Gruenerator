@@ -358,3 +358,20 @@
     animation: none;
   }
 }
+
+/* The app's phone preview (`/sites/erstellen/vorschau`, in a WebView): no room, no chat, the
+   stage fills the view. `fixed` rather than `dvh`: WKWebView keeps the old `dvh` after the
+   view resizes (keyboard strip and back). Last in the file so it beats the narrow-screen rules
+   above at equal specificity. */
+.site-create.site-create--embedded {
+  position: fixed;
+  inset: 0;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+}
+.site-create--embedded .site-create__stage {
+  height: auto;
+  flex: 1 1 0;
+  min-height: 0;
+}
