@@ -313,10 +313,6 @@
   }
 }
 
-.article-menu-item.is-danger {
-  color: #b91c1c;
-}
-
 .article-add-button {
   display: flex;
   align-items: center;
@@ -447,56 +443,6 @@
   }
 }
 
-/* The settings' sections fold away like in the design. */
-/* A <details> hands its content through the browser's own slot, which the app's
-   `* { box-sizing: inherit }` never reaches: without this, every field in a section falls back
-   to content-box and sticks out by its padding. */
-.article-details > * {
-  box-sizing: border-box;
-}
-
-.article-details {
-  border-bottom: 1px solid var(--color-grey-200, #e5e5e5);
-}
-
-[data-theme='dark'] .article-details {
-  border-color: var(--color-grey-700, #444);
-}
-
-.article-details > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 3.125rem;
-  padding: 0 1.25rem;
-  font-weight: 700;
-  font-size: 0.9375rem;
-  list-style: none;
-  cursor: pointer;
-}
-
-.article-details > summary::-webkit-details-marker {
-  display: none;
-}
-
-.article-details > summary svg {
-  transition: transform 0.15s;
-}
-
-.article-details[open] > summary svg {
-  transform: rotate(180deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .article-details > summary svg {
-    transition: none;
-  }
-}
-
-[data-theme='dark'] .article-menu-item.is-danger {
-  color: #f87171;
-}
-
 /* The title on the sheet, as large as the published page's. */
 .article-title {
   display: block;
@@ -511,6 +457,8 @@
   font-weight: 800;
   line-height: 1.15;
   color: inherit;
+  /* As high as the title: two rows only where the browser cannot size by the content. */
+  field-sizing: content;
 }
 
 .article-title.is-phone {
@@ -525,31 +473,86 @@
   box-shadow: 0 2px 0 var(--color-primary-500, #46962b);
 }
 
-/* „Artikel“ and „Block“ above the settings. */
-.article-tab {
-  flex: 1;
-  min-height: 3rem;
+/* The summary under the title: written where the published page shows it. */
+.article-subtitle {
+  display: block;
+  width: 100%;
+  margin-top: 0.75rem;
+  resize: none;
+  field-sizing: content;
   border: 0;
-  border-bottom: 2px solid transparent;
   background: transparent;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--color-grey-600, #666);
+  padding: 0;
+  outline: none;
+  font-size: 1.25rem;
+  line-height: 1.45;
+  color: var(--color-grey-700, #4d4d4d);
+}
+
+.article-subtitle.is-phone {
+  font-size: 1.0625rem;
+}
+
+[data-theme='dark'] .article-subtitle {
+  color: var(--color-grey-300, #c4c4c4);
+}
+
+.article-subtitle::placeholder {
+  color: var(--color-grey-500, #8a8a8a);
+}
+
+.article-subtitle:focus-visible {
+  box-shadow: 0 2px 0 var(--color-primary-500, #46962b);
+}
+
+/* The grip left of the block with the cursor; it opens the block's settings. */
+.article-grip {
+  position: absolute;
+  left: 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--color-grey-500, #8a8a8a);
   cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
 }
 
-.article-tab[aria-pressed='true'] {
-  border-bottom-color: var(--color-primary-600, #316049);
+/* The device preview's sheet has no margin for it: the grip sits outside the sheet. */
+.article-grip.is-framed {
+  left: -2.5rem;
+}
+
+.article-grip svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.article-grip.is-open,
+.article-grip:focus-visible {
+  background: var(--color-grey-100, #f2f2f2);
   color: inherit;
-  font-weight: 700;
 }
 
-[data-theme='dark'] .article-tab {
-  color: var(--color-grey-400, #a3a3a3);
+@media (hover: hover) and (pointer: fine) {
+  .article-grip:hover {
+    background: var(--color-grey-100, #f2f2f2);
+    color: inherit;
+  }
+
+  [data-theme='dark'] .article-grip:hover {
+    background: var(--color-grey-800, #333);
+  }
 }
 
-[data-theme='dark'] .article-tab[aria-pressed='true'] {
-  color: inherit;
+[data-theme='dark'] .article-grip.is-open,
+[data-theme='dark'] .article-grip:focus-visible {
+  background: var(--color-grey-800, #333);
 }
 
 /* ── Touch ────────────────────────────────────────────────────────────────── */
@@ -562,7 +565,6 @@
 .article-add-button,
 .article-pill,
 .article-tile,
-.article-tab,
 .article-segments button {
   touch-action: manipulation;
   -webkit-user-select: none;

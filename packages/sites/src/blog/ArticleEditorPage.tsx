@@ -1,4 +1,5 @@
 import {
+  SITE_POST_EXCERPT_MAX,
   SITE_POST_TITLE_MAX,
   type Site,
   type SitePost,
@@ -8,13 +9,23 @@ import {
 import { cn } from '@gruenerator/shared/utils';
 import {
   Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
   Skeleton,
   useAnnouncement,
+  useIsMobile,
 } from '@gruenerator/ui';
 import { type Editor, useEditorState } from '@tiptap/react';
 import {
@@ -25,6 +36,8 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -35,10 +48,13 @@ import {
   FiExternalLink,
   FiMessageCircle,
   FiMoreVertical,
+  FiFileText,
   FiPlus,
-  FiSettings,
+  FiTrash2,
+  FiWifiOff,
   FiX,
 } from 'react-icons/fi';
+import { MdDragIndicator } from 'react-icons/md';
 import { useNavigate } from 'react-router-dom';
 
 import { LoadErrorState } from '../components/common/LoadErrorState';
@@ -69,7 +85,13 @@ import { blockAtPoint, currentBlock } from './editor/blockCommands';
 import { KeyboardBar } from './editor/KeyboardBar';
 import { ArticleOutline, BlockLibrary } from './editor/LeftPanels';
 import { type CheckTarget } from './editor/publishCheck';
-import { ArticleTab, BlockTab, CheckView, type SideView } from './editor/SettingsPanel';
+import {
+  ArticleDetails,
+  BlockTab,
+  CheckView,
+  type SideView,
+  statusOf,
+} from './editor/SettingsPanel';
 import { SidePanel } from './editor/SidePanel';
 import { type ArticleDraft, type ArticleSaveState, useArticleDraft } from './useArticleDraft';
 
@@ -88,9 +110,6 @@ const SAVE_LABELS: Record<ArticleSaveState, string> = {
   error: 'Speichern fehlgeschlagen',
 };
 
-/** From this width on the settings stand beside the text instead of over it. */
-const WIDE = '(min-width: 1100px)';
-
 interface ArticleEditorPageProps {
   site: Site;
   role: SiteRole;
@@ -105,9 +124,7 @@ export function ArticleEditorPage({ postId, ...rest }: ArticleEditorPageProps) {
   const navigate = useNavigate();
   const assistant = useSitesAssistant();
   // Here, not in the editor: a reload after a chat answer keeps the chat open.
-  const [side, setSide] = useState<SideView | null>(() =>
-    typeof window !== 'undefined' && window.matchMedia?.(WIDE).matches ? 'article' : null
-  );
+  const [side, setSide] = useState<SideView | null>(null);
   // Bumped by „Neu laden“ after a conflict: a fresh editor on the newest state.
   const [generation, setGeneration] = useState(0);
   const reload = async () => {
@@ -196,17 +213,14 @@ function ArticleSession({
 const NO_CHAT = (): SitesAssistantControls | null => null;
 
 const SIDE_LABELS: Record<SideView, string> = {
-  article: 'Einstellungen',
-  block: 'Einstellungen',
+  block: 'Block',
   ki: 'Chat',
   check: 'Prüfung vor dem Veröffentlichen',
 };
 
-/** Focuses a setting of the „Artikel“ tab, opening its section first. */
+/** Focuses a field of „Artikel-Details“. */
 function focusSetting(target: CheckTarget) {
   const marked = document.querySelector<HTMLElement>(`[data-check="${target}"]`);
-  const details = marked?.closest('details');
-  if (details) details.open = true;
   const field = marked?.matches('input, textarea')
     ? marked
     : marked?.querySelector<HTMLElement>('input, textarea');
@@ -261,9 +275,16 @@ function ArticleEditor({
   const [confirmTrash, setConfirmTrash] = useState(false);
   const [issues, setIssues] = useState<Record<string, string>>({});
   const titleRef = useRef<HTMLTextAreaElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const excerptRef = useRef<HTMLTextAreaElement>(null);
+  /** „Artikel-Details“: open, and which field to focus first. */
+  const [details, setDetails] = useState<{ focus: CheckTarget | null } | null>(null);
+  /** The block settings at the block (on a phone they are a sheet, `side === 'block'`). */
+  const [blockOpen, setBlockOpen] = useState(false);
+  const isMobile = useIsMobile();
   const coverRef = useRef<HTMLDivElement>(null);
   useAnnouncement(SAVE_LABELS[draft.state], 'polite');
-  const ids = { title: useId(), body: useId(), cover: useId() };
+  const ids = { title: useId(), excerpt: useId(), body: useId(), cover: useId() };
   // While the chat answers it may rewrite the article; typing meanwhile would be overwritten.
   const readOnly = role === 'viewer' || draft.state === 'conflict' || chatWriting;
   const isAdmin = role === 'admin';
@@ -292,6 +313,12 @@ function ArticleEditor({
     wasWriting.current = chatWriting;
   }, [chatWriting, onChatDone, saved.rev]);
 
+  /** The block settings: at the block, on a phone as a sheet (an open chat or check stays). */
+  const openBlockSettings = useCallback(() => {
+    if (isMobile) setSide((view) => (view === 'ki' || view === 'check' ? view : 'block'));
+    else setBlockOpen(true);
+  }, [isMobile, setSide]);
+
   // Clicking a picture opens its settings, as a block editor does.
   // Only a click: walking through the text with the keyboard leaves the sidebar alone, and an
   // open chat or check stays open.
@@ -306,11 +333,11 @@ function ArticleEditor({
       if (block.node.isAtom && currentBlock(editor)?.pos !== block.pos) {
         editor.commands.setNodeSelection(block.pos);
       }
-      setSide((view) => (view === 'ki' || view === 'check' ? view : 'block'));
+      openBlockSettings();
     };
     dom.addEventListener('click', onClick);
     return () => dom.removeEventListener('click', onClick);
-  }, [editor, setSide]);
+  }, [editor, openBlockSettings]);
 
   useEffect(() => {
     if (!focusMode) return;
@@ -341,7 +368,7 @@ function ArticleEditor({
       const next = await publish.mutateAsync({ postId: post.id, body: { action, rev } });
       draft.accept(next);
       setIssues({});
-      setSide((view) => (view === 'check' ? 'article' : view));
+      setSide((view) => (view === 'check' ? null : view));
       toast.success(action === 'publish' ? 'Artikel ist online' : 'Artikel ist offline');
     } catch (error) {
       if (error instanceof BlogApiError) {
@@ -364,6 +391,8 @@ function ArticleEditor({
   const fix = (target: CheckTarget) => {
     if (target === 'title') {
       titleRef.current?.focus();
+    } else if (target === 'excerpt') {
+      excerptRef.current?.focus();
     } else if (target === 'body') {
       editor?.commands.focus('end');
     } else if (target === 'cover') {
@@ -372,16 +401,14 @@ function ArticleEditor({
       const pos = editor ? pictureWithoutAlt(editor) : null;
       if (editor && pos !== null)
         editor.chain().focus().setNodeSelection(pos).scrollIntoView().run();
-      setSide('block');
+      openBlockSettings();
     } else {
-      setSide('article');
-      requestAnimationFrame(() => focusSetting(target));
+      setDetails({ focus: target });
     }
   };
 
   const showLeft = !focusMode && left !== null && editor !== null;
   const showSide = !focusMode && side !== null;
-  const settingsOpen = side === 'article' || side === 'block';
   const nothingToPublish = published && !saved.hasUnpublishedChanges && draft.state === 'saved';
 
   return (
@@ -443,15 +470,6 @@ function ArticleEditor({
                 <FiMessageCircle />
               </TopBarIconButton>
             )}
-            {!focusMode && (
-              <TopBarIconButton
-                label="Einstellungen"
-                pressed={settingsOpen}
-                onClick={() => setSide(settingsOpen ? null : 'article')}
-              >
-                <FiSettings />
-              </TopBarIconButton>
-            )}
             {/* What is used now and then waits here, so the bar keeps to what writing needs. */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -460,6 +478,10 @@ function ArticleEditor({
                 </TopBarIconButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-52">
+                <DropdownMenuItem onSelect={() => setDetails({ focus: null })}>
+                  <FiFileText aria-hidden />
+                  Artikel-Details …
+                </DropdownMenuItem>
                 {!readOnly && (
                   <>
                     <DropdownMenuItem
@@ -500,6 +522,24 @@ function ArticleEditor({
                 <DropdownMenuCheckboxItem checked={focusMode} onCheckedChange={setFocusMode}>
                   Fokus
                 </DropdownMenuCheckboxItem>
+                {isAdmin && !readOnly && (
+                  <>
+                    <DropdownMenuSeparator />
+                    {published && (
+                      <DropdownMenuItem
+                        disabled={publish.isPending}
+                        onSelect={() => void runPublish('unpublish')}
+                      >
+                        <FiWifiOff aria-hidden />
+                        Offline nehmen
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem variant="destructive" onSelect={() => setConfirmTrash(true)}>
+                      <FiTrash2 aria-hidden />
+                      In den Papierkorb
+                    </DropdownMenuItem>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
             {isAdmin && (
@@ -581,8 +621,9 @@ function ArticleEditor({
           )}
         >
           <div
+            ref={canvasRef}
             className={cn(
-              'mx-auto flex flex-col gap-md bg-background-pure',
+              'relative mx-auto flex flex-col gap-md bg-background-pure',
               framed
                 ? 'rounded-2xl px-5 py-6 shadow-lg'
                 : 'max-w-[800px] px-5 py-7 min-[761px]:px-[60px]'
@@ -620,6 +661,22 @@ function ArticleEditor({
                 className={cn('article-title', device === 'phone' && 'is-phone')}
               />
               {issues['title'] && <p className="m-0 text-sm text-red-700">{issues['title']}</p>}
+              {/* The summary stands under the title on the site, so it is written there. */}
+              <label htmlFor={ids.excerpt} className="sr-only">
+                Kurzfassung
+              </label>
+              <textarea
+                ref={excerptRef}
+                id={ids.excerpt}
+                data-check="excerpt"
+                value={fields.excerpt}
+                maxLength={SITE_POST_EXCERPT_MAX}
+                rows={1}
+                readOnly={readOnly}
+                placeholder="Kurzfassung: worum geht es in ein bis zwei Sätzen?"
+                onChange={(event) => change({ excerpt: event.target.value.replace(/\n/g, ' ') })}
+                className={cn('article-subtitle', device === 'phone' && 'is-phone')}
+              />
             </div>
             <Suspense fallback={<Skeleton className="h-96" />}>
               <ArticleBodyEditor
@@ -632,6 +689,15 @@ function ArticleEditor({
               />
             </Suspense>
             {issues['body'] && <p className="m-0 text-sm text-red-700">{issues['body']}</p>}
+            {editor && !readOnly && !isMobile && !focusMode && (
+              <BlockGrip
+                editor={editor}
+                canvasRef={canvasRef}
+                framed={framed}
+                open={blockOpen}
+                onToggle={() => setBlockOpen((open) => !open)}
+              />
+            )}
           </div>
         </main>
 
@@ -656,60 +722,50 @@ function ArticleEditor({
                   published={published}
                 />
               </div>
-            ) : (
-              <>
-                <div className="flex items-center border-b border-grey-200 pr-2 dark:border-grey-700">
-                  <div role="group" aria-label="Einstellungen für" className="flex flex-1">
-                    {(['article', 'block'] as const).map((view) => (
-                      <button
-                        key={view}
-                        type="button"
-                        aria-pressed={side === view}
-                        className="article-tab"
-                        onClick={() => setSide(view)}
-                      >
-                        {view === 'article' ? 'Artikel' : 'Block'}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    className="article-icon-button"
-                    aria-label="Einstellungen schließen"
-                    onClick={() => setSide(null)}
-                  >
-                    <FiX aria-hidden />
-                  </button>
-                </div>
-                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
-                  {side === 'article' ? (
-                    <ArticleTab
-                      fields={fields}
-                      change={change}
-                      saved={saved}
-                      terms={terms}
-                      locale={locale}
-                      readOnly={readOnly}
-                      isAdmin={isAdmin}
-                      issues={issues}
-                      publicSlugPrefix={
-                        publicOrigin ? `${publicOrigin}/${site.subdomain}` : site.subdomain
-                      }
-                      onUnpublish={() => void runPublish('unpublish')}
-                      onTrash={() => setConfirmTrash(true)}
-                      publishing={publish.isPending}
-                    />
-                  ) : editor ? (
-                    <BlockTab editor={editor} readOnly={readOnly} />
-                  ) : null}
-                </div>
-              </>
-            )}
+            ) : editor ? (
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
+                <BlockTab editor={editor} readOnly={readOnly} />
+              </div>
+            ) : null}
           </SidePanel>
         )}
       </div>
 
       {editor && !readOnly && <KeyboardBar editor={editor} onAssist={runAssist} />}
+
+      {editor && !isMobile && (
+        <BlockPopover
+          editor={editor}
+          readOnly={readOnly}
+          open={blockOpen && !focusMode}
+          onOpenChange={setBlockOpen}
+        />
+      )}
+
+      <Dialog open={details !== null} onOpenChange={(open) => !open && setDetails(null)}>
+        <DialogContent
+          className="sm:max-w-[30rem]"
+          onOpenAutoFocus={(event) => {
+            // „Ergänzen“ in the check goes straight to the missing field.
+            if (!details?.focus) return;
+            event.preventDefault();
+            focusSetting(details.focus);
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Artikel-Details</DialogTitle>
+            <DialogDescription>{statusLine(statusOf(saved, locale))}</DialogDescription>
+          </DialogHeader>
+          <ArticleDetails
+            fields={fields}
+            change={change}
+            terms={terms}
+            readOnly={readOnly}
+            issues={issues}
+            publicSlugPrefix={publicOrigin ? `${publicOrigin}/${site.subdomain}` : site.subdomain}
+          />
+        </DialogContent>
+      </Dialog>
 
       <ConfirmAlert
         open={confirmTrash}
@@ -720,6 +776,112 @@ function ArticleEditor({
         onConfirm={() => void runTrash()}
       />
     </div>
+  );
+}
+
+function statusLine(status: { title: string; sub: string }) {
+  return `${status.title} · ${status.sub}`;
+}
+
+/** The block with the cursor in the editor's DOM. */
+function currentBlockDom(editor: Editor): HTMLElement | null {
+  const block = currentBlock(editor);
+  const dom = block ? editor.view.nodeDOM(block.pos) : null;
+  return dom instanceof HTMLElement ? dom : null;
+}
+
+/**
+ * The grip left of the block with the cursor, as in Notion: it opens the block's settings
+ * (convert, move, duplicate, delete, and a picture's alt text, width and credit).
+ */
+function BlockGrip({
+  editor,
+  canvasRef,
+  framed,
+  open,
+  onToggle,
+}: {
+  editor: Editor;
+  canvasRef: { current: HTMLDivElement | null };
+  framed: boolean;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const [top, setTop] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const dom = currentBlockDom(editor);
+      const canvas = canvasRef.current;
+      if (!dom || !canvas) return setTop(null);
+      setTop(dom.getBoundingClientRect().top - canvas.getBoundingClientRect().top);
+    };
+    measure();
+    editor.on('transaction', measure);
+    window.addEventListener('resize', measure);
+    return () => {
+      editor.off('transaction', measure);
+      window.removeEventListener('resize', measure);
+    };
+  }, [editor, canvasRef]);
+  if (top === null) return null;
+  return (
+    <button
+      type="button"
+      aria-label="Block-Einstellungen"
+      aria-expanded={open}
+      // Keeps the editor's selection: the settings are for the block it points at.
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onToggle}
+      className={cn('article-grip', framed && 'is-framed', open && 'is-open')}
+      style={{ top }}
+    >
+      <MdDragIndicator aria-hidden />
+    </button>
+  );
+}
+
+/** The block settings as a popover beside the block with the cursor. */
+function BlockPopover({
+  editor,
+  readOnly,
+  open,
+  onOpenChange,
+}: {
+  editor: Editor;
+  readOnly: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  // Read anew on every position update, so the popover follows the block as it moves.
+  const anchor = useMemo(
+    () => ({
+      current: {
+        getBoundingClientRect: () =>
+          currentBlockDom(editor)?.getBoundingClientRect() ?? new DOMRect(),
+      },
+    }),
+    [editor]
+  );
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverAnchor virtualRef={anchor} />
+      <PopoverContent
+        side="right"
+        align="start"
+        sideOffset={16}
+        className="max-h-[min(36rem,calc(100dvh-6rem))] w-80 overflow-y-auto p-0"
+        // A click on a picture leaves the focus in the text; the grip moves it in here.
+        onOpenAutoFocus={(event) => {
+          if (editor.view.hasFocus()) event.preventDefault();
+        }}
+        // The grip toggles the settings itself; closing here too would reopen them at once.
+        onInteractOutside={(event) => {
+          if ((event.target as Element | null)?.closest?.('.article-grip')) event.preventDefault();
+        }}
+      >
+        <BlockTab editor={editor} readOnly={readOnly} />
+      </PopoverContent>
+    </Popover>
   );
 }
 

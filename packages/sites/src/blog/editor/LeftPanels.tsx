@@ -1,7 +1,6 @@
 /** The panels left of the text: the block library and the outline. */
 import { cn } from '@gruenerator/shared/utils';
 import { type Editor, useEditorState } from '@tiptap/react';
-import { useId, useState } from 'react';
 
 import {
   addBlock,
@@ -14,79 +13,54 @@ import { currentBlock, goToBlock } from './blockCommands';
 import { textStats } from './publishCheck';
 
 export function BlockLibrary({ editor }: { editor: Editor }) {
-  const [query, setQuery] = useState('');
-  const searchId = useId();
-  const needle = query.trim().toLowerCase();
-  const groups = (['Text', 'Medien'] as const)
-    .map((name) => ({
-      name,
-      blocks: ARTICLE_BLOCKS.filter(
-        (block) => block.group === name && block.name.toLowerCase().includes(needle)
-      ),
-    }))
-    .filter((group) => group.blocks.length);
+  const groups = (['Text', 'Medien'] as const).map((name) => ({
+    name,
+    blocks: ARTICLE_BLOCKS.filter((block) => block.group === name),
+  }));
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="px-md pt-md pb-xs">
-        <label htmlFor={searchId} className="mb-1.5 block text-sm font-bold">
-          Block einfügen
-        </label>
-        <input
-          id={searchId}
-          type="search"
-          className="article-field"
-          placeholder="Suchen, z. B. Bild"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </div>
-      <div className="min-h-0 flex-1 overflow-auto px-sm pb-lg">
-        {groups.map((group) => (
-          <section key={group.name} aria-label={group.name} className="pt-sm">
-            <h2 className="m-0 px-1.5 pb-1 text-xs font-normal text-grey-600 dark:text-grey-400">
-              {group.name}
-            </h2>
-            <div className="grid grid-cols-3 gap-1">
-              {group.blocks.map((block) => {
-                const Icon = block.icon;
-                return (
-                  <button
-                    key={block.id}
-                    type="button"
-                    className="article-tile"
-                    onClick={() => addBlock(editor, block)}
-                  >
-                    <Icon aria-hidden className="size-6" />
-                    <span>{block.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        ))}
-        {!groups.length && <p className="m-sm text-sm">Kein Block passt zu deiner Suche.</p>}
-        {!needle && (
-          <section aria-label="Vorlagen" className="pt-md">
-            <h2 className="m-0 px-1.5 pb-1 text-xs font-normal text-grey-600 dark:text-grey-400">
-              Vorlagen aus mehreren Blöcken
-            </h2>
-            {ARTICLE_TEMPLATES.map((template) => {
-              const Icon = template.icon;
+    <div className="min-h-0 flex-1 overflow-auto px-sm pb-lg">
+      {groups.map((group) => (
+        <section key={group.name} aria-label={group.name} className="pt-sm">
+          <h2 className="m-0 px-1.5 pb-1 text-xs font-normal text-grey-600 dark:text-grey-400">
+            {group.name}
+          </h2>
+          <div className="grid grid-cols-3 gap-1">
+            {group.blocks.map((block) => {
+              const Icon = block.icon;
               return (
                 <button
-                  key={template.name}
+                  key={block.id}
                   type="button"
-                  className="article-menu-item"
-                  onClick={() => insertAfterCurrent(editor, template.content)}
+                  className="article-tile"
+                  onClick={() => addBlock(editor, block)}
                 >
-                  <Icon aria-hidden className="size-5" />
-                  {template.name}
+                  <Icon aria-hidden className="size-6" />
+                  <span>{block.name}</span>
                 </button>
               );
             })}
-          </section>
-        )}
-      </div>
+          </div>
+        </section>
+      ))}
+      <section aria-label="Vorlagen" className="pt-md">
+        <h2 className="m-0 px-1.5 pb-1 text-xs font-normal text-grey-600 dark:text-grey-400">
+          Vorlagen aus mehreren Blöcken
+        </h2>
+        {ARTICLE_TEMPLATES.map((template) => {
+          const Icon = template.icon;
+          return (
+            <button
+              key={template.name}
+              type="button"
+              className="article-menu-item"
+              onClick={() => insertAfterCurrent(editor, template.content)}
+            >
+              <Icon aria-hidden className="size-5" />
+              {template.name}
+            </button>
+          );
+        })}
+      </section>
     </div>
   );
 }
