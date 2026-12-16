@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react';
 import { useDocsAdapter } from '../context/DocsContext';
 import { createDocsApiClient } from '../context/DocsContext';
-import { getRobotAvatarPath } from '@gruenerator/shared/avatar';
+import { getUserAvatarApiPath } from '@gruenerator/shared/avatar';
 
 interface BlockNoteUser {
   id: string;
@@ -62,7 +62,7 @@ export const useResolveUsers = () => {
           const blockNoteUser: BlockNoteUser = {
             id: dbUser.id,
             username: dbUser.display_name || dbUser.email?.split('@')[0] || 'Unbekannt',
-            avatarUrl: dbUser.avatar_url || getRobotAvatarPath(dbUser.avatar_robot_id || 1),
+            avatarUrl: `${adapter.getApiBaseUrl()}${getUserAvatarApiPath(dbUser.id)}`,
           };
 
           cache.current.set(dbUser.id, { user: blockNoteUser, timestamp: now });

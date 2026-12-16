@@ -98,6 +98,7 @@ export function MemberPicker({
                 >
                   <RobotAvatar
                     robotId={member.avatar_robot_id || 1}
+                    userId={member.source === 'bot' ? null : member.user_id}
                     displayName={member.display_name || member.first_name}
                     sizePx={24}
                     className="w-6 h-6 shrink-0"

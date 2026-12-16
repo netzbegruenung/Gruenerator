@@ -216,6 +216,7 @@ export const CardChecklists = memo(function CardChecklists({
                           >
                             <RobotAvatar
                               robotId={item.assignee.avatarRobotId ?? 1}
+                              userId={item.assignee.id || null}
                               displayName={item.assignee.name}
                               sizePx={18}
                               className="w-[18px] h-[18px] rounded-full"

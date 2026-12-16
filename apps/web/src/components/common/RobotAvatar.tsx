@@ -2,6 +2,7 @@ import {
   getInitials,
   getRobotAvatarAlt,
   getRobotAvatarPath,
+  getUserAvatarApiPath,
   shouldShowRobotAvatar,
   validateRobotId,
 } from '@gruenerator/shared/avatar';
@@ -9,10 +10,23 @@ import { Avatar, AvatarImage, AvatarFallback } from '@gruenerator/ui';
 import { type ReactElement } from 'react';
 
 import { cn } from '@/utils/cn';
+import { resolveApiAssetUrl } from '@/utils/platform';
 
 interface RobotAvatarProps {
   /** Selected robot avatar id (1–13); accepts the string form from the API. Null/invalid falls back to initials. */
   robotId?: number | string | null;
+  /**
+   * Profile id of the person. When set, the avatar loads from their fixed
+   * profile-picture URL — their own upload, or a redirect to their Friend.
+   */
+  userId?: string | null;
+  /**
+   * Only for the signed-in person: their `profile.avatar_image`. A string loads
+   * the versioned URL (a change shows at once); `null` means no own picture and
+   * shows the Friend directly — the unversioned URL is cached for minutes and
+   * would keep showing a picture that was just removed. Omit for other people.
+   */
+  imageVersion?: string | null;
   /** Used to compute the initials fallback (shown while loading or on error). */
   displayName?: string | null;
   email?: string | null;
@@ -50,6 +64,8 @@ interface RobotAvatarProps {
  */
 export function RobotAvatar({
   robotId,
+  userId,
+  imageVersion,
   displayName,
   email,
   sizePx,
@@ -58,16 +74,27 @@ export function RobotAvatar({
   priority = false,
   alt,
 }: RobotAvatarProps): ReactElement {
-  const isRobot = shouldShowRobotAvatar(robotId);
   const id = validateRobotId(robotId);
+  const isRobot = Boolean(userId) || shouldShowRobotAvatar(robotId);
+  const src =
+    userId && imageVersion !== null
+      ? resolveApiAssetUrl(`/api${getUserAvatarApiPath(userId, imageVersion)}`)
+      : getRobotAvatarPath(id);
   const initials = getInitials(displayName ?? undefined, email ?? undefined);
 
   return (
     <Avatar className={cn('rounded-full', className)}>
       {isRobot && (
         <AvatarImage
-          src={getRobotAvatarPath(id)}
-          alt={alt ?? getRobotAvatarAlt(id)}
+          src={src}
+          alt={
+            alt ??
+            (userId
+              ? displayName
+                ? `Profilbild von ${displayName}`
+                : 'Profilbild'
+              : getRobotAvatarAlt(id))
+          }
           width={sizePx}
           height={sizePx}
           loading={priority ? 'eager' : 'lazy'}

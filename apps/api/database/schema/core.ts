@@ -23,6 +23,8 @@ export const profiles = pgTable(
     is_admin: boolean('is_admin').notNull().default(false),
     profile_image: integer('profile_image').notNull().default(1),
     avatar_robot_id: integer('avatar_robot_id').notNull().default(1),
+    // Eigenes Profilbild (Dateiname); NULL = das Profilbild ist der Friend.
+    avatar_image: text('avatar_image'),
     keycloak_id: text('keycloak_id'),
     // Sherpa-ID aus dem Grünen Netz (Claim `uidnumber`), siehe config/sherpaIdSync.ts.
     sherpa_id: text('sherpa_id'),

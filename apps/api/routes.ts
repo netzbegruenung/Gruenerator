@@ -470,6 +470,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   const { default: docResolveRouter } = await import('./routes/docs/resolveController.js');
   const { default: ogDocsRouter } = await import('./routes/docs/ogController.js');
   const { default: usersRouter } = await import('./routes/users/userController.js');
+  const { default: userAvatarRouter, publicAvatarRouter } =
+    await import('./routes/users/userAvatar.js');
   const { default: videoRouter } = await import('./routes/video/index.js');
 
   // Auth routes — authLimiter applied inside authCore.ts to login/callback only
@@ -1244,7 +1246,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use(['/api/presentations/generate', '/api/presentations/:id/ai'], requireAiConsent);
   mountPresentationsContractRouter(app);
   app.use('/api/presentations', presentationExportRouter);
-  app.use('/api/users', requireAuth, publicReadLimiter, usersRouter);
+  // Before the authenticated mount: the profile picture is public by profile id.
+  app.use('/api/users', publicReadLimiter, publicAvatarRouter);
+  app.use('/api/users', requireAuth, publicReadLimiter, userAvatarRouter, usersRouter);
   // Auth + rate-limiting run on the prefix because createExpressEndpoints
   // registers handlers directly on the app — mounting them after
   // mountVoiceContractRouter would leave the contracted routes uncovered.

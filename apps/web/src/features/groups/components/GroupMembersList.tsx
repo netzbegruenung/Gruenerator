@@ -142,6 +142,7 @@ const GroupMembersList = ({
               <div className="relative shrink-0">
                 <RobotAvatar
                   robotId={profileImageNumber}
+                  userId={member.user_id}
                   displayName={fullDisplayName}
                   sizePx={28}
                   className="w-7 h-7"
