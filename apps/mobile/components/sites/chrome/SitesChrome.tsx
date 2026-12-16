@@ -1,6 +1,4 @@
 import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
-import { BlurView } from 'expo-blur';
-import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { useRouter } from 'expo-router';
 import { type ReactNode } from 'react';
 import {
@@ -17,10 +15,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useReduceTransparency } from '../../../hooks/useAccessibilityPreferences';
 import { useTheme } from '../../../hooks/useTheme';
 import { BODY_FONT, HEADING_FONT_BOLD, colors } from '../../../theme';
 import { DetailState } from '../../agentura/detail/DetailParts';
+import { GlassSurface } from '../../common/GlassSurface';
+
+export { GlassSurface };
 
 /**
  * The chrome of the site screens, as the redesign draws it for each system: on iOS floating
@@ -33,45 +33,6 @@ export const IS_IOS = Platform.OS === 'ios';
 /** Red of a destructive action, readable on the light and the dark surface. */
 export function useDangerColor(): string {
   return useColorScheme() === 'dark' ? colors.error[400] : colors.error[700];
-}
-
-/** A floating surface: Liquid Glass where there is some, blur before iOS 26, a card otherwise. */
-export function GlassSurface({
-  style,
-  children,
-}: {
-  style?: StyleProp<ViewStyle>;
-  children: ReactNode;
-}) {
-  const theme = useTheme();
-  const dark = useColorScheme() === 'dark';
-  const reduceTransparency = useReduceTransparency();
-  if (!IS_IOS || reduceTransparency) {
-    return <View style={[style, styles.raised, { backgroundColor: theme.card }]}>{children}</View>;
-  }
-  if (isLiquidGlassAvailable()) {
-    return (
-      <GlassView style={style} isInteractive>
-        {children}
-      </GlassView>
-    );
-  }
-  return (
-    <BlurView
-      intensity={60}
-      tint={dark ? 'dark' : 'light'}
-      style={[
-        style,
-        styles.raised,
-        {
-          overflow: 'hidden',
-          backgroundColor: dark ? 'rgba(30,30,30,0.8)' : 'rgba(255,255,255,0.8)',
-        },
-      ]}
-    >
-      {children}
-    </BlurView>
-  );
 }
 
 export function BarIconButton({
