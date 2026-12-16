@@ -78,11 +78,7 @@ export function SitesScreen() {
       params: { path: `/sites/${encodeURIComponent(site.subdomain)}`, title: site.site_title },
     });
 
-  const create = () =>
-    router.push({
-      pathname: '/(fullscreen)/web-viewer',
-      params: { path: '/sites/erstellen', title: 'Neue Website' },
-    });
+  const create = () => router.push('/(focused)/sites/erstellen');
 
   const refresh = () => {
     setRefreshing(true);

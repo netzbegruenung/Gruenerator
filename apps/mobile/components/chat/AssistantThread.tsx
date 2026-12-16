@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useContentColumn } from '../../hooks/useLayout';
 import { useTheme } from '../../hooks/useTheme';
-import { spacing, BODY_FONT, typeScale, HEADING_FONT_BOLD } from '../../theme';
+import { spacing, BODY_FONT, chatType, typeScale, HEADING_FONT_BOLD } from '../../theme';
 import {
   COMPOSER_BOTTOM_INSET,
   COMPOSER_BOTTOM_INSET_RAISED,
@@ -75,6 +75,15 @@ interface Props {
   listBottomInset?: number;
   /** Keep the newest message in view as rows arrive (a call's transcript). */
   followLatest?: boolean;
+  /** An assistant message that opens the thread and stays above it, in place of the
+   *  empty-state greeting (the site creator's „Erzähl mir …"). */
+  openingMessage?: string;
+  /** The composer's placeholder; the composer's own by default. */
+  placeholder?: string;
+  /** A quiet line under the composer. */
+  composerHint?: string;
+  /** The composer's „+" only attaches a file (see `Composer.attachOnly`). */
+  attachOnly?: boolean;
 }
 
 const EmptyState = memo(function EmptyState({
@@ -157,6 +166,15 @@ export function useComposerDockPadding() {
 
 const messagesPadding = { paddingTop: spacing.small };
 
+/** The opening message, set like an assistant answer: plain text, no bubble. */
+function OpeningMessage({ text, theme }: { text: string; theme: Theme }) {
+  return (
+    <View style={styles.opening} accessibilityLabel={`KI-generierte Antwort: ${text}`}>
+      <Text style={[styles.openingText, { color: theme.text }]}>{text}</Text>
+    </View>
+  );
+}
+
 /** Viewports kept rendered around the visible one (FlatList default: 21). A chat
  *  row with markdown is expensive to mount, and 21 meant ten screens of history
  *  above the newest message on open. */
@@ -183,6 +201,10 @@ export const AssistantThread = memo(function AssistantThread({
   dock,
   listBottomInset = 0,
   followLatest = false,
+  openingMessage,
+  placeholder,
+  composerHint,
+  attachOnly = false,
 }: Props) {
   const resolvedTheme = useTheme();
   const theme: Theme = themeProp ?? resolvedTheme;
@@ -216,9 +238,11 @@ export const AssistantThread = memo(function AssistantThread({
             { backgroundColor: transparent ? 'transparent' : theme.background },
           ]}
         >
-          <AuiIf condition={(s) => s.thread.isEmpty}>
-            <EmptyState theme={theme} welcome={welcome} />
-          </AuiIf>
+          {openingMessage ? null : (
+            <AuiIf condition={(s) => s.thread.isEmpty}>
+              <EmptyState theme={theme} welcome={welcome} />
+            </AuiIf>
+          )}
           {/* Above the list rather than inside it, like web: the summary covers
             the whole thread, not one message. */}
           <CompactionIndicator theme={theme} />
@@ -233,6 +257,9 @@ export const AssistantThread = memo(function AssistantThread({
               autoScroll={followLatest}
               contentContainerStyle={messagesContentStyle}
               keyboardDismissMode="interactive"
+              {...(openingMessage && {
+                ListHeaderComponent: <OpeningMessage text={openingMessage} theme={theme} />,
+              })}
             >
               {renderMessage}
             </ThreadPrimitive.MessagesFlatList>
@@ -244,7 +271,9 @@ export const AssistantThread = memo(function AssistantThread({
               <Composer
                 binding="runtime"
                 variant="bar"
-                showActionSheet={!bareComposer}
+                showActionSheet={!bareComposer && !attachOnly}
+                attachOnly={attachOnly}
+                {...(placeholder && { placeholder })}
                 showMentions={!bareComposer}
                 theme={theme}
                 style={[
@@ -258,6 +287,11 @@ export const AssistantThread = memo(function AssistantThread({
                 accentColor={composerAccent}
               />
             )}
+            {composerHint && !dock ? (
+              <Text style={[styles.composerHint, column, { color: theme.textSecondary }]}>
+                {composerHint}
+              </Text>
+            ) : null}
           </Animated.View>
         </ThreadPrimitive.Root>
       </KeyboardAvoidingView>
@@ -268,6 +302,21 @@ export const AssistantThread = memo(function AssistantThread({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  opening: {
+    paddingHorizontal: SCREEN_EDGE,
+    paddingBottom: spacing.medium,
+  },
+  openingText: {
+    ...chatType.chatBody,
+  },
+  composerHint: {
+    fontFamily: BODY_FONT,
+    fontSize: 12,
+    lineHeight: 16,
+    textAlign: 'center',
+    paddingHorizontal: SCREEN_EDGE,
+    paddingTop: spacing.xxsmall,
   },
   // `alignItems: center` centres the BLOCK; the text inside keeps its left
   // edge. Same treatment as the Chat tab's hero — see the note there.
