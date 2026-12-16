@@ -1,25 +1,36 @@
-import { checkSiteHandle, type PublishedSiteSnapshot } from '@gruenerator/contracts';
+import {
+  checkSiteHandle,
+  type PublicSitePost,
+  type PublishedSiteSnapshot,
+  type SiteBlock,
+  siteBlocksOf,
+} from '@gruenerator/contracts';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { type SiteFontFile } from './model/fonts.js';
 import { reportHref } from './model/links.js';
-import { type SiteDocumentKind } from './model/meta.js';
+import { selectBlockPosts } from './model/blog.js';
+import { type SiteBlogView, type SiteDocumentKind } from './model/meta.js';
 import { sitePageOf } from './model/pages.js';
-import { sitePaths } from './model/paths.js';
+import { type SiteBlogLinks, sitePaths } from './model/paths.js';
 import { visibleBlocks } from './model/visibility.js';
 import { SiteDocument } from './document/SiteDocument.js';
 
 export { siteFontFaceCss, siteFontFiles, siteFontPreloads } from './model/fonts.js';
-export { sitePaths } from './model/paths.js';
+export { sitePaths, TERM_PATH_SEGMENTS } from './model/paths.js';
+export { type SiteArticle, type SiteBlogIndex } from './model/blog.js';
+export { type SiteBlogView } from './model/meta.js';
 export { SITE_FAVICON_PATH, SITE_FAVICON_SVG } from './model/favicon.js';
 
 export interface RenderSitePageInput {
-  snapshot: PublishedSiteSnapshot;
-  handle: string;
   document: SiteDocumentKind;
   /** The page to render when `document` is `page`; an unknown id renders the home page. */
   pageId?: string;
+  /** Required when `document` is `blog`: the overview, an archive or one article. */
+  blogView?: SiteBlogView;
+  snapshot: PublishedSiteSnapshot;
+  handle: string;
   origin: string;
   stylesheetHref: string;
   fontUrl: (file: SiteFontFile) => string;
@@ -28,25 +39,59 @@ export interface RenderSitePageInput {
   robots: 'index' | 'noindex';
   /** Served on an own domain: links and canonical without the handle. */
   atRoot?: boolean;
+  /** The Website has a published article: header and footer link the blog. */
+  hasBlog?: boolean;
+  /** Newest published articles for the block „Neueste Artikel“ (already its category). */
+  latestPosts?: readonly PublicSitePost[];
 }
 
 const ORIGIN = /^https?:\/\/[a-z0-9.-]+(:\d+)?$/;
 
+/** A posts block without articles to show would be an empty band: the page leaves it out. */
+function withoutEmptyPostsBlock(
+  snapshot: PublishedSiteSnapshot,
+  latest: readonly PublicSitePost[]
+): PublishedSiteSnapshot {
+  const keep = (block: SiteBlock) =>
+    block.type !== 'posts' || selectBlockPosts(block, latest).length > 0;
+  if (siteBlocksOf(snapshot.sections.pages).every(keep)) return snapshot;
+  return {
+    ...snapshot,
+    sections: {
+      ...snapshot.sections,
+      pages: snapshot.sections.pages.map((page) => ({ ...page, blocks: page.blocks.filter(keep) })),
+    },
+  };
+}
+
+function blogPath(paths: SiteBlogLinks, view: SiteBlogView): string {
+  if (view.kind === 'article') return paths.post(view.article.post.slug);
+  const { term, page } = view.index;
+  if (!term) return paths.indexPage(page);
+  return `${paths.term(term.kind, term.slug)}${page > 1 ? `?seite=${page}` : ''}`;
+}
+
 export function renderSitePage(input: RenderSitePageInput): { html: string } {
-  const { snapshot, handle, origin } = input;
+  const { handle, origin } = input;
   const checked = checkSiteHandle(handle);
   if (!checked.ok || checked.handle !== handle) throw new Error('invalid site handle');
   if (!ORIGIN.test(origin)) throw new Error('invalid origin');
 
-  const paths = sitePaths(handle, input.atRoot ?? false);
+  const latest = input.latestPosts ?? [];
+  const snapshot = withoutEmptyPostsBlock(input.snapshot, latest);
+  const { blogPaths, sitemap: _sitemap, ...paths } = sitePaths(handle, input.atRoot ?? false);
+  const blogView = input.document === 'blog' ? (input.blogView ?? null) : null;
+  if (input.document === 'blog' && !blogView) throw new Error('blog document without a view');
+  const blogLinks = input.hasBlog || blogView ? blogPaths : null;
   const page = input.document === 'page' ? sitePageOf(snapshot, input.pageId) : null;
   const isFurther = page !== null && page.id !== snapshot.sections.pages[0]?.id;
   const document: SiteDocumentKind =
     input.document === 'page' && !isFurther ? 'home' : input.document;
-  const path =
-    document === 'page' && page !== null
+  const path = blogView
+    ? blogPath(blogPaths, blogView)
+    : document === 'page' && page !== null
       ? paths.page(page.slug)
-      : paths[document === 'page' ? 'home' : document];
+      : paths[document === 'page' || document === 'blog' ? 'home' : document];
   const canonical = `${origin}${path}`;
   const withScript =
     (document === 'home' || document === 'page') &&
@@ -59,11 +104,13 @@ export function renderSitePage(input: RenderSitePageInput): { html: string } {
       ...(document === 'page' && page !== null ? { pageId: page.id } : {}),
       canonical,
       origin,
-      links: { ...paths, report: reportHref(input.reportEmail, canonical) },
+      links: { ...paths, blog: blogLinks, report: reportHref(input.reportEmail, canonical) },
       stylesheetHref: input.stylesheetHref,
       fontUrl: input.fontUrl,
       consentScriptSrc: withScript ? input.consentScriptSrc : null,
       robots: input.robots,
+      blog: { latest },
+      blogView,
     })
   );
   return { html: /^<!doctype html>/i.test(markup) ? markup : `<!DOCTYPE html>${markup}` };

@@ -152,6 +152,7 @@ describe('BlocksPanel', () => {
       'Fragen und Antworten',
       'Aktionen',
       'Aufruf-Band',
+      'Neueste Artikel',
       'Instagram',
       'Kontakt',
     ];
@@ -329,7 +330,7 @@ describe('PagePanel pages', () => {
     await user.clear(slug);
     await user.type(slug, 'impressum');
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Diesen Pfad belegt schon das Impressum oder der Datenschutz'
+      'Diesen Pfad belegen schon Impressum, Datenschutz oder das Blog'
     );
     expect(slug).toBeInvalid();
     expect(stored()).not.toBe('impressum');

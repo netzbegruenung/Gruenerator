@@ -2,6 +2,7 @@
 import { type ReactNode } from 'react';
 
 import {
+  type PublicSitePost,
   type PublishedSiteSnapshot,
   type SiteBlock,
   type SiteBlockOf,
@@ -11,6 +12,7 @@ import {
 import { type siteCopy } from '../model/copy.js';
 import { type SiteGround } from '../model/grounds.js';
 import { type ResolvedLink } from '../model/pages.js';
+import { type SiteBlogLinks } from '../model/paths.js';
 import { type SiteRenderMode } from '../model/visibility.js';
 
 export type SiteCopy = ReturnType<typeof siteCopy>;
@@ -37,6 +39,8 @@ export interface SectionContext {
   /** Resolves a link field (also `page:<id>`); null when it is not usable. */
   resolveLink: (raw: string) => ResolvedLink | null;
   edit: SiteEditSlots | null;
+  /** Newest published articles for the posts block; `links` null while the blog is offline. */
+  blog: { posts: readonly PublicSitePost[]; links: SiteBlogLinks | null } | null;
 }
 
 /** Where one block sits on the page: its anchor and ground, and whether it is its type's first. */

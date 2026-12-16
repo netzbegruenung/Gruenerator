@@ -10,6 +10,7 @@ import { HeroImageSectionEditor } from '../../components/editor/sections/HeroIma
 import { HeroSectionEditor } from '../../components/editor/sections/HeroSectionEditor';
 import { HighlightsSectionEditor } from '../../components/editor/sections/HighlightsSectionEditor';
 import { MilestonesSectionEditor } from '../../components/editor/sections/MilestonesSectionEditor';
+import { PostsSectionEditor } from '../../components/editor/sections/PostsSectionEditor';
 import { SocialFeedSectionEditor } from '../../components/editor/sections/SocialFeedSectionEditor';
 import { ThemesSectionEditor } from '../../components/editor/sections/ThemesSectionEditor';
 import { useDraft } from '../../draft/SiteDraftContext';
@@ -35,6 +36,7 @@ const FORMS: Record<SiteBlockType, (props: { blockId: string }) => ReactNode> = 
   heroImage: HeroImageSectionEditor,
   themes: ThemesSectionEditor,
   actions: ActionsSectionEditor,
+  posts: PostsSectionEditor,
   socialFeed: SocialFeedSectionEditor,
   contact: ContactSectionEditor,
 };

@@ -331,6 +331,7 @@ const NAMESPACES = {
   monitor: { contract: 'monitorContract', opts: 'plain' },
   wrapped: { contract: 'wrappedContract', opts: 'plain' },
   sites: { contract: 'sitesContract', opts: 'plain' },
+  siteBlog: { contract: 'siteBlogContract', opts: 'plain' },
   texte: { contract: 'texteContract', opts: 'plain' },
   subtitler: { contract: 'subtitlerContract', opts: 'validated' },
   reisekosten: { contract: 'reisekostenContract', opts: 'plain' },

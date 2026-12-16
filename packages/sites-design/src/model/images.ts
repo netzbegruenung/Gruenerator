@@ -11,7 +11,9 @@ export type SiteImageSlot =
   | 'tile'
   | 'tileHalf'
   | 'backdrop'
-  | 'aside';
+  | 'aside'
+  | 'cover'
+  | 'inline';
 
 const SIZEABLE_PATH =
   /^(\/api\/share\/[A-Za-z0-9_-]{6,128}\/preview|\/api\/image-picker\/stock-image\/[A-Za-z0-9._-]+)$/;
@@ -114,6 +116,26 @@ const SLOTS: Record<SiteImageSlot, SlotSpec> = {
     sizes: '(min-width: 64rem) 26rem, (min-width: 48rem) 40vw, 100vw',
     width: 800,
     height: 600,
+    loading: 'lazy',
+    fetchPriority: 'auto',
+  },
+  // A blog article's title picture: wider than the text column, above the fold.
+  cover: {
+    widths: [800, 1200, 2160],
+    src: 1200,
+    sizes: '(min-width: 72rem) 65rem, 100vw',
+    width: 1200,
+    height: 525,
+    loading: 'eager',
+    fetchPriority: 'high',
+  },
+  // A picture inside an article's text: the width of the text column.
+  inline: {
+    widths: [400, 800, 1200],
+    src: 800,
+    sizes: '(min-width: 52rem) 47.5rem, 100vw',
+    width: 800,
+    height: 533,
     loading: 'lazy',
     fetchPriority: 'auto',
   },

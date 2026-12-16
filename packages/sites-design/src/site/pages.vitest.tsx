@@ -8,7 +8,7 @@ import { fullSnapshot, pagesSnapshot } from '../testing/fixtures.js';
 
 import { SiteBody } from './SiteBody.js';
 
-const links = { ...sitePaths('anna'), report: null };
+const links = { ...sitePaths('anna'), blog: null, report: null };
 const body = (s: PublishedSiteSnapshot, pageId?: string, mode: 'public' | 'preview' = 'public') =>
   renderToStaticMarkup(
     <SiteBody snapshot={s} links={links} mode={mode} {...(pageId ? { pageId } : {})} />

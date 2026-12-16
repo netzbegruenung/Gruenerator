@@ -16,7 +16,9 @@ import { handleApiError, SitesApiError } from '../utils/errorHandler';
 import { nameToSubdomain } from '../utils/sanitization';
 import { validators } from '../utils/validation';
 
+import { DesignPicker } from './DesignPicker';
 import { LiveSitePreview } from './LiveSitePreview';
+import { DEFAULT_SITE_DESIGN, type SiteDesign, withSiteDesign } from './siteDesign';
 
 const HANDLE_MAX = 30;
 
@@ -71,6 +73,8 @@ export function CreateFlow({
     suggestHandle(user?.display_name ? nameToSubdomain(user.display_name) : '', ownHandles);
   const contactEmail = user?.email ?? '';
   const [description, setDescription] = useState('');
+  const [design, setDesign] = useState<SiteDesign>(DEFAULT_SITE_DESIGN);
+  const [photo, setPhoto] = useState('');
   const [projectId, setProjectId] = useState('');
   // Only projects the person administers can own a site (the server checks it again).
   const adminProjects = (useSiteProjects().data ?? []).filter((g) => g.isAdmin);
@@ -91,16 +95,12 @@ export function CreateFlow({
         site_title: data.site_title,
         tagline: data.tagline,
         contact_email: data.contact_email || contactEmail,
-        sections: data.sections,
+        sections: { ...data.sections, pages: withSiteDesign(data.sections.pages, design) },
+        ...(photo ? { profile_image: photo } : {}),
         ...(groupId ? { group_id: groupId } : {}),
       });
       toast.success('Seite erstellt', 'Deine Seite wurde erfolgreich erstellt');
-      // The editor opens with the choice of how the top of the page looks (HeroChooser).
-      const state = typeof routeState === 'object' && routeState !== null ? routeState : {};
-      void navigate(paths.site(site.subdomain), {
-        replace: true,
-        state: { ...state, chooseHero: true },
-      });
+      void navigate(paths.site(site.subdomain), { replace: true, state: routeState });
     } catch (err) {
       console.error('Create failed:', err);
       // A first attempt can have stored the site before failing; then the address is taken
@@ -181,6 +181,8 @@ export function CreateFlow({
   const live = page ? (
     <LiveSitePreview
       draft={page}
+      design={design}
+      photo={photo}
       contactEmail={contactEmail}
       handle={subdomain}
       locale={user?.locale ?? 'de-DE'}
@@ -226,6 +228,16 @@ export function CreateFlow({
           projectId={groupId}
           allowPersonal={!personalFull}
           onProjectChange={setProjectId}
+          design={
+            <DesignPicker
+              name={user?.display_name ?? ''}
+              locale={user?.locale ?? 'de-DE'}
+              design={design}
+              onDesignChange={setDesign}
+              photo={photo}
+              onPhotoChange={setPhoto}
+            />
+          }
         />
         {failure && (
           <div className="mx-auto max-w-xl p-md text-center">

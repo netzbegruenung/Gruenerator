@@ -30,6 +30,7 @@ const GROUNDS: Record<SitePart, Record<SiteVariant, SiteGround>> = {
   actions: { dunkel: 'paper', hell: 'surface', leuchtend: 'paper' },
   socialFeed: { dunkel: 'surface', hell: 'paper', leuchtend: 'surface' },
   contact: { dunkel: 'deep', hell: 'surface', leuchtend: 'vivid' },
+  posts: { dunkel: 'surface', hell: 'surface', leuchtend: 'paper' },
   footer: { dunkel: 'deeper', hell: 'deep', leuchtend: 'deeper' },
 };
 

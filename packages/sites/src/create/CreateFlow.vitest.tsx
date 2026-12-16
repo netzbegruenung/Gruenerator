@@ -113,7 +113,28 @@ function render(ui: ReactElement) {
   );
 }
 
-const SECTIONS = { themes: [{ title: 'Klima' }] };
+const SECTIONS = {
+  pages: [
+    {
+      id: 'start',
+      slug: '',
+      title: '',
+      blocks: [
+        { id: 'hero', type: 'hero' as const },
+        { id: 'kontakt', type: 'contact' as const, title: 'Kontakt' },
+      ],
+    },
+  ],
+};
+/** The generated page as stored: the hero in the wizard's default layout, no blog. */
+const STORED = {
+  pages: [
+    {
+      ...SECTIONS.pages[0]!,
+      blocks: [{ id: 'hero', type: 'hero', layout: 'portrait' }, SECTIONS.pages[0]!.blocks[1]],
+    },
+  ],
+};
 const generated = {
   site_title: 'Anna',
   tagline: 'Hallo',
@@ -151,14 +172,12 @@ describe('CreateFlow', () => {
     await waitFor(() => expect(m.createSite).toHaveBeenCalledTimes(1));
     expect(m.createSite).toHaveBeenCalledWith(
       expect.objectContaining({
-        sections: SECTIONS,
+        sections: STORED,
         site_title: 'Anna',
         contact_email: 'a@b.de',
       })
     );
     expect(await screen.findByTestId('pfad')).toHaveTextContent('/sites/anna');
-    // The editor opens with the choice of how the top of the page looks.
-    expect(screen.getByTestId('zustand')).toHaveTextContent('"chooseHero":true');
   });
 
   it('retries a failed create with the address as it is now, without regenerating', async () => {
@@ -245,7 +264,7 @@ describe('CreateFlow', () => {
     expect(await screen.findByText('Die Seite konnte nicht angelegt werden.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Noch einmal versuchen' }));
     await waitFor(() => expect(m.createSite).toHaveBeenCalledTimes(2));
-    expect(m.createSite).toHaveBeenLastCalledWith(expect.objectContaining({ sections: SECTIONS }));
+    expect(m.createSite).toHaveBeenLastCalledWith(expect.objectContaining({ sections: STORED }));
     expect(m.generate).toHaveBeenCalledTimes(1);
   });
 

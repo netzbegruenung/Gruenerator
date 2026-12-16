@@ -29,7 +29,7 @@ import { sharedMedia } from './schema/media.js';
 import { podcasts } from './schema/podcasts.js';
 import { recurring_tasks } from './schema/recurringTasks.js';
 import { reisekostenAbrechnungen } from './schema/reisekosten.js';
-import { userSites } from './schema/sites.js';
+import { sitePosts, userSites } from './schema/sites.js';
 import { studioAssets } from './schema/studioAssets.js';
 import { subtitlerProjects } from './schema/subtitler.js';
 import { userTemplates } from './schema/templates.js';
@@ -48,6 +48,7 @@ export const TRASHABLE_TABLES = {
   user_text_forms: userTextForms,
   custom_prompts: customPrompts,
   user_sites: userSites,
+  site_posts: sitePosts,
   recurring_tasks,
   user_letterheads: userLetterheads,
   user_documents: null,

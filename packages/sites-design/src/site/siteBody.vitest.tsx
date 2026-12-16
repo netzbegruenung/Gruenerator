@@ -18,7 +18,7 @@ import {
 import { SiteBody } from './SiteBody.js';
 import { SiteLegalBody } from './SiteLegalBody.js';
 
-const links: SiteLinks = { ...sitePaths('anna'), report: 'mailto:melden@example.org' };
+const links: SiteLinks = { ...sitePaths('anna'), blog: null, report: 'mailto:melden@example.org' };
 const html = (s: PublishedSiteSnapshot, mode: SiteRenderMode = 'public') =>
   renderToStaticMarkup(<SiteBody snapshot={s} links={links} mode={mode} />);
 const sections = (markup: string) =>

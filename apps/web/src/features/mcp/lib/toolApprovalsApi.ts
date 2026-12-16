@@ -51,6 +51,8 @@ const INTERNAL_TOOL_LABELS: Record<string, string> = {
   'internal/nuudel_umfrage_loeschen': 'nuudel-Umfragen löschen',
   'internal/site_veroeffentlichen': 'Websites veröffentlichen',
   'internal/site_neu_aufbauen': 'Startseiten von Websites neu aufbauen',
+  'internal/blog_artikel_veroeffentlichen': 'Blog-Artikel veröffentlichen',
+  'internal/blog_artikel_loeschen': 'Blog-Artikel löschen',
 };
 
 /** `mcp:<serverId>/<tool>` → nur der Werkzeugname, für die Anzeige ohne Label. */

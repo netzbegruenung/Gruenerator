@@ -2,6 +2,8 @@ import { Button } from '@gruenerator/ui';
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
+import { ArticleEditorPage } from '../blog/ArticleEditorPage';
+import { BlogPage } from '../blog/BlogPage';
 import { LoadErrorState } from '../components/common/LoadErrorState';
 import { EditorSkeleton } from '../editor/EditorSkeleton';
 import { SiteEditor } from '../editor/SiteEditor';
@@ -18,9 +20,11 @@ interface EditPageProps {
    * the app's own screen, so back asks the host to close.
    */
   onExit?: () => void;
+  /** `/sites/<handle>/blog[/<postId>]`: the article list, or one article. */
+  blog?: { postId: string | null } | null;
 }
 
-export function EditPage({ handle, onExit }: EditPageProps) {
+export function EditPage({ handle, onExit, blog = null }: EditPageProps) {
   const { site, role, group, publicOrigin, locale, isLoading, error, refetch } =
     useSiteByHandle(handle);
   const navigate = useNavigate();
@@ -32,8 +36,14 @@ export function EditPage({ handle, onExit }: EditPageProps) {
   // An address change (or an id in the URL) moves the editor to the site's current address.
   const canonical = site && site.subdomain !== handle ? site.subdomain : null;
   useEffect(() => {
-    if (canonical) void navigate(paths.site(canonical), { replace: true, state: routeState });
-  }, [canonical, navigate, paths, routeState]);
+    if (!canonical) return;
+    const target = !blog
+      ? paths.site(canonical)
+      : blog.postId
+        ? paths.article(canonical, blog.postId)
+        : paths.blog(canonical);
+    void navigate(target, { replace: true, state: routeState });
+  }, [blog, canonical, navigate, paths, routeState]);
 
   if (isLoading) return <EditorSkeleton label="Seite wird geladen" />;
 
@@ -56,25 +66,22 @@ export function EditPage({ handle, onExit }: EditPageProps) {
     );
   }
 
-  // Set by the create flow; cleared once answered, so a reload does not ask again.
-  const state = typeof routeState === 'object' && routeState !== null ? routeState : {};
-  const chooseHero = 'chooseHero' in state && state.chooseHero === true;
-  const heroChosen = () => {
-    const { chooseHero: _asked, ...rest } = state as Record<string, unknown>;
-    void navigate(paths.site(site.subdomain), { replace: true, state: rest });
-  };
+  if (blog) {
+    const props = { site, role, locale, publicOrigin };
+    return (
+      <CurrentSiteProvider value={{ site, role, group, public_origin: publicOrigin, locale }}>
+        {blog.postId ? (
+          <ArticleEditorPage {...props} postId={blog.postId} />
+        ) : (
+          <BlogPage {...props} />
+        )}
+      </CurrentSiteProvider>
+    );
+  }
 
   return (
     <CurrentSiteProvider value={{ site, role, group, public_origin: publicOrigin, locale }}>
-      <SiteEditor
-        key={site.id}
-        site={site}
-        role={role}
-        group={group}
-        onBack={back}
-        chooseHero={chooseHero}
-        onHeroChosen={heroChosen}
-      />
+      <SiteEditor key={site.id} site={site} role={role} group={group} onBack={back} />
     </CurrentSiteProvider>
   );
 }

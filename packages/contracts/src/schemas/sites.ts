@@ -211,6 +211,15 @@ export const DEFAULT_SITE_IMAGE_POSITION: SiteImagePosition = 'rechts';
 export const siteCardColumnsSchema = z.union([z.literal(2), z.literal(3)]);
 export type SiteCardColumns = z.infer<typeof siteCardColumnsSchema>;
 
+/** How many articles the block „Neueste Artikel“ shows. */
+export const sitePostsCountSchema = z.union([z.literal(3), z.literal(6)]);
+export type SitePostsCount = z.infer<typeof sitePostsCountSchema>;
+/** Slug of a blog category (`site_terms.slug`); the block then shows only its articles. */
+export const sitePostsCategorySchema = z
+  .string()
+  .max(80)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+
 // ── Page blocks ─────────────────────────────────────────────────────────────
 
 /** A block or item id: stored with the page, so a copy or a concurrent move keeps its identity. */
@@ -232,6 +241,7 @@ export const siteBlockTypeSchema = z.enum([
   'highlights',
   'faq',
   'milestones',
+  'posts',
 ]);
 export type SiteBlockType = z.infer<typeof siteBlockTypeSchema>;
 
@@ -265,6 +275,7 @@ export const SITE_BLOCK_TYPES = [
   { type: 'faq', max: null, itemMax: SITE_FAQ_MAX, pinned: false },
   { type: 'actions', max: null, itemMax: SITE_ACTIONS_MAX, pinned: false },
   { type: 'callout', max: null, itemMax: null, pinned: false },
+  { type: 'posts', max: 1, itemMax: null, pinned: false },
   { type: 'socialFeed', max: 1, itemMax: null, pinned: false },
   { type: 'contact', max: 1, itemMax: null, pinned: false },
 ] as const satisfies readonly {
@@ -316,6 +327,8 @@ export interface SiteBlockFields {
   optionalImage: z.ZodOptional<z.ZodType<string>>;
   imagePosition: z.ZodOptional<typeof siteImagePositionSchema>;
   columns: z.ZodOptional<typeof siteCardColumnsSchema>;
+  postsCount: z.ZodOptional<typeof sitePostsCountSchema>;
+  postsCategory: z.ZodOptional<typeof sitePostsCategorySchema>;
 }
 
 export function siteBlockObjects(f: SiteBlockFields) {
@@ -428,6 +441,14 @@ export function siteBlockObjects(f: SiteBlockFields) {
         SITE_ACTIONS_MAX
       ),
     }),
+    posts: z.object({
+      ...base,
+      type: z.literal('posts'),
+      title: f.sectionTitle,
+      count: f.postsCount,
+      columns: f.columns,
+      category: f.postsCategory,
+    }),
     socialFeed: z.object({
       ...base,
       type: z.literal('socialFeed'),
@@ -464,6 +485,8 @@ const ROW_BLOCKS = siteBlockObjects({
   optionalImage: urlField.optional(),
   imagePosition: siteImagePositionSchema.optional(),
   columns: siteCardColumnsSchema.optional(),
+  postsCount: sitePostsCountSchema.optional(),
+  postsCategory: sitePostsCategorySchema.optional(),
 });
 
 export const siteBlockSchema = z.discriminatedUnion('type', [
@@ -480,6 +503,7 @@ export const siteBlockSchema = z.discriminatedUnion('type', [
   ROW_BLOCKS.highlights,
   ROW_BLOCKS.faq,
   ROW_BLOCKS.milestones,
+  ROW_BLOCKS.posts,
 ]);
 export type SiteBlock = z.infer<typeof siteBlockSchema>;
 export type SiteBlockOf<T extends SiteBlockType> = Extract<SiteBlock, { type: T }>;
@@ -502,7 +526,13 @@ export const SITE_PAGES_MAX = 8;
 export const SITE_PAGE_TITLE_MAX = 60;
 export const SITE_PAGE_SLUG_MAX = 40;
 /** Paths under a site that are not pages: the legal pages and the asset prefix. */
-export const RESERVED_PAGE_SLUGS: readonly string[] = ['impressum', 'datenschutz', '_site'];
+export const RESERVED_PAGE_SLUGS: readonly string[] = [
+  'impressum',
+  'datenschutz',
+  '_site',
+  'blog',
+  'sitemap.xml',
+];
 const PAGE_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** A link to a page of the same site by id, so a changed path never breaks it. */
@@ -518,7 +548,7 @@ export const HERO_ON_TOP_MESSAGE = 'Profil muss oben stehen';
 const HERO_ONLY_HOME_MESSAGE = 'Das Profil steht nur auf der Startseite';
 const DUPLICATE_ID_MESSAGE = 'Kennung doppelt vergeben';
 const SLUG_FORMAT_MESSAGE = 'Pfad darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten';
-const SLUG_RESERVED_MESSAGE = 'Diesen Pfad belegt schon das Impressum oder der Datenschutz';
+const SLUG_RESERVED_MESSAGE = 'Diesen Pfad belegen schon Impressum, Datenschutz oder das Blog';
 const SLUG_DUPLICATE_MESSAGE = 'Diesen Pfad hat schon eine andere Seite';
 const PAGE_TITLE_MESSAGE = 'Seitentitel fehlt';
 const PAGE_LINK_MESSAGE =
@@ -683,6 +713,7 @@ export function defaultSiteBlock<T extends SiteBlockType>(
       hidden: true,
     }),
     contact: () => ({ id, type: 'contact', title: 'Kontakt', backgroundImageUrl: '' }),
+    posts: () => ({ id, type: 'posts', title: 'Neueste Artikel', count: 3 }),
   };
   // `type` reaches here from server-side site ops, too: only own keys, so a name
   // like `constructor` cannot dispatch to an Object.prototype method.
@@ -956,6 +987,8 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
     optionalImage: lenient(snapshotImage.optional(), undefined),
     imagePosition: lenient(siteImagePositionSchema.optional(), undefined),
     columns: lenient(siteCardColumnsSchema.optional(), undefined),
+    postsCount: lenient(sitePostsCountSchema.optional(), undefined),
+    postsCategory: lenient(sitePostsCategorySchema.optional(), undefined),
   });
   const block = z.discriminatedUnion('type', [
     blockObjects.hero,
@@ -971,6 +1004,7 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
     blockObjects.highlights,
     blockObjects.faq,
     blockObjects.milestones,
+    blockObjects.posts,
   ]);
   const pageFields = {
     id: siteIdSchema,

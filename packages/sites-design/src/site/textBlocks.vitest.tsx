@@ -16,7 +16,7 @@ import {
 import { type SiteEditSlots } from './layout.js';
 import { SiteBody } from './SiteBody.js';
 
-const links = { ...sitePaths('anna'), report: 'mailto:melden@example.org' };
+const links = { ...sitePaths('anna'), blog: null, report: 'mailto:melden@example.org' };
 const html = (s: PublishedSiteSnapshot, mode: SiteRenderMode = 'public', edit?: SiteEditSlots) =>
   renderToStaticMarkup(<SiteBody snapshot={s} links={links} mode={mode} edit={edit} />);
 const section = (markup: string, type: string) => {

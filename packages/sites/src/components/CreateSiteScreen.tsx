@@ -1,6 +1,6 @@
 import { cn } from '@gruenerator/shared/utils';
 import { Button, Label, Textarea } from '@gruenerator/ui';
-import { useCallback, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { FiArrowLeft, FiArrowRight, FiFile, FiUpload, FiX } from 'react-icons/fi';
 
 import { type HandleCheck } from '../hooks/useHandleCheck';
@@ -27,6 +27,8 @@ interface CreateSiteScreenProps {
   /** False once the personal quota is used up: a project is then required. */
   allowPersonal?: boolean;
   onProjectChange?: (id: string) => void;
+  /** The choices of the step „Wie soll deine Seite aussehen?“, between address and text. */
+  design: ReactNode;
 }
 
 // Matches validators.description in utils/validation.ts — keep in sync.
@@ -48,6 +50,7 @@ export function CreateSiteScreen({
   projectId = '',
   allowPersonal = true,
   onProjectChange,
+  design,
 }: CreateSiteScreenProps) {
   const [step, setStep] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -105,8 +108,23 @@ export function CreateSiteScreen({
   const hasFile = !!selectedFile && !!onFlyerUpload;
   const canGenerate = hasFile || descriptionLength >= MIN_DESCRIPTION;
 
-  // Two-step flow: 0 = address, 1 = content (type or upload).
-  const totalSteps = 2;
+  // Three steps: 0 = address, 1 = design, 2 = content (type or upload).
+  const totalSteps = 3;
+  const topBar = (back: number) => (
+    <div className="flex items-center justify-between mb-8">
+      <button
+        onClick={() => setStep(back)}
+        disabled={isProcessing}
+        className="inline-flex items-center gap-1.5 text-sm text-grey-500 dark:text-grey-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors bg-transparent border-none cursor-pointer p-0"
+      >
+        <FiArrowLeft className="size-4" />
+        Zurück
+      </button>
+      <span className="text-sm text-grey-500 dark:text-grey-400">
+        {formatAddress(publicOrigin, subdomain)}
+      </span>
+    </div>
+  );
 
   return (
     <div className="relative flex min-h-full items-center justify-center px-md pt-14 pb-xl sm:py-xl lg:px-xl">
@@ -201,26 +219,38 @@ export function CreateSiteScreen({
         </div>
       )}
 
-      {/* Step 1: Choose how to fill the page — type or upload a flyer */}
+      {/* Step 1: How the page looks — chosen before the text is written */}
       {step === 1 && (
+        <div
+          key="step-design"
+          className="relative z-10 w-full max-w-[640px] lg:max-w-[720px] mx-auto animate-[step-enter_0.4s_ease-out]"
+        >
+          {topBar(0)}
+          <div className="text-center mb-8">
+            <h2 className="font-semibold text-[length:var(--font-size-2xl)] lg:text-[length:var(--font-size-3xl)] text-foreground mb-2">
+              Wie soll deine Seite aussehen?
+            </h2>
+            <p className="text-[length:var(--font-size-base)] lg:text-[length:var(--font-size-lg)] text-grey-500 dark:text-grey-400 leading-relaxed">
+              Du kannst das später im Editor jederzeit ändern.
+            </p>
+          </div>
+          {design}
+          <div className="mt-10 text-center">
+            <Button size="lg" onClick={() => setStep(2)}>
+              Weiter
+              <FiArrowRight className="size-5" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Step 2: Choose how to fill the page — type or upload a flyer */}
+      {step === 2 && (
         <div
           key="step-content"
           className="relative z-10 w-full max-w-[640px] lg:max-w-[720px] mx-auto animate-[step-enter_0.4s_ease-out]"
         >
-          {/* Back + address */}
-          <div className="flex items-center justify-between mb-8">
-            <button
-              onClick={() => setStep(0)}
-              disabled={isProcessing}
-              className="inline-flex items-center gap-1.5 text-sm text-grey-500 dark:text-grey-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors bg-transparent border-none cursor-pointer p-0"
-            >
-              <FiArrowLeft className="size-4" />
-              Zurück
-            </button>
-            <span className="text-sm text-grey-500 dark:text-grey-400">
-              {formatAddress(publicOrigin, subdomain)}
-            </span>
-          </div>
+          {topBar(1)}
 
           <div className="text-center mb-8">
             <h2 className="font-semibold text-[length:var(--font-size-2xl)] lg:text-[length:var(--font-size-3xl)] text-foreground mb-2">

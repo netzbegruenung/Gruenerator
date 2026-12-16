@@ -76,5 +76,25 @@ export function siteCopy(locale: SupportedLocale) {
     linkedin: 'LinkedIn',
     mastodon: 'Mastodon',
     youtube: 'YouTube',
+    // Blog
+    blog: 'Blog',
+    blogNav: 'Seiten des Blogs',
+    postsDefault: 'Neueste Artikel',
+    allPosts: 'Alle Artikel',
+    readMore: 'Weiterlesen',
+    rssFeed: 'RSS-Feed',
+    category: 'Kategorie',
+    tag: 'Schlagwort',
+    tags: 'Schlagwörter',
+    olderPosts: 'Ältere Artikel',
+    newerPosts: 'Neuere Artikel',
+    olderPost: 'Älter',
+    newerPost: 'Neuer',
+    morePosts: 'Weitere Artikel',
+    pageOf: (n: number, total: number) => `Seite ${n} von ${total}`,
+    readingTime: (minutes: number) =>
+      minutes === 1 ? '1 Minute Lesezeit' : `${minutes} Minuten Lesezeit`,
+    emptyPosts: 'Noch keine veröffentlichten Artikel',
+    emptyBlog: 'Hier erscheinen bald Artikel.',
   } as const;
 }

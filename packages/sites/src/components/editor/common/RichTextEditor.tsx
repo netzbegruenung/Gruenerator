@@ -31,7 +31,7 @@ interface ToolbarButtonProps {
   children: React.ReactNode;
 }
 
-function ToolbarButton({ onClick, isActive, label, children }: ToolbarButtonProps) {
+export function ToolbarButton({ onClick, isActive, label, children }: ToolbarButtonProps) {
   return (
     <button
       type="button"
@@ -74,7 +74,19 @@ function editLink(editor: Editor) {
   editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
 }
 
-function Toolbar({ editor }: { editor: Editor }) {
+/**
+ * The formatting bar of site rich text. `leading` and `trailing` add buttons of a richer node
+ * set (headings, quote, picture in blog articles) around the shared ones.
+ */
+export function RichTextToolbar({
+  editor,
+  leading,
+  trailing,
+}: {
+  editor: Editor;
+  leading?: React.ReactNode;
+  trailing?: React.ReactNode;
+}) {
   const state = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -88,7 +100,8 @@ function Toolbar({ editor }: { editor: Editor }) {
   });
 
   return (
-    <div className="flex items-center gap-0.5 py-1 px-1.5 border-b border-grey-200 dark:border-grey-700">
+    <div className="flex flex-wrap items-center gap-0.5 py-1 px-1.5 border-b border-grey-200 dark:border-grey-700">
+      {leading}
       <ToolbarButton
         onClick={() => editor.chain().focus().toggleBold().run()}
         isActive={state.bold}
@@ -127,6 +140,7 @@ function Toolbar({ editor }: { editor: Editor }) {
       >
         <MdFormatListNumbered />
       </ToolbarButton>
+      {trailing}
     </div>
   );
 }
@@ -187,7 +201,7 @@ export default function RichTextEditor({
 
   return (
     <div className="rich-text-editor border border-grey-300 dark:border-grey-700 rounded-md bg-background-pure overflow-hidden transition-colors focus-within:border-primary-500 focus-within:ring-[3px] focus-within:ring-primary-500/15">
-      <Toolbar editor={editor} />
+      <RichTextToolbar editor={editor} />
       <EditorContent
         editor={editor}
         style={{ '--rte-min-height': minHeight ?? '120px' } as React.CSSProperties}

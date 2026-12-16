@@ -42,6 +42,8 @@ const BY_KIND: Record<TrashKind, readonly QueryKey[]> = {
   user_text_form: [['text-forms'], MENTION_RECIPES_KEY],
   custom_prompt: [['mention-custom-agents']],
   user_site: [['sites']],
+  // The blog's queries sit under the same key.
+  site_post: [['sites']],
   recurring_task: [['recurring-tasks']],
   user_letterhead: [LETTERHEADS_QUERY_KEY],
   user_document: [['userTexts']],

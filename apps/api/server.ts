@@ -80,6 +80,7 @@ import {
   LV_SOCIAL_IMAGE_DIR,
   LV_SOCIAL_IMAGE_PATH,
 } from './services/scrapers/utils/lvSocialImages.js';
+import { publicBlog } from './services/sites/blog/publicBlog.js';
 import {
   customHostnameForHandle,
   lookupCustomHost,
@@ -289,6 +290,7 @@ async function startWorker(): Promise<void> {
               reportEmail: env.SITES_REPORT_EMAIL ?? '',
               robots: SITE_ROBOTS,
               loadSnapshot: loadPublishedSite,
+              blog: publicBlog,
               ...(ownDomains ? { customHostnameFor: customHostnameForHandle } : {}),
             }),
             limiter: sitesReadLimiter,

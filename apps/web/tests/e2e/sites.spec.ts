@@ -92,9 +92,13 @@ test.describe('Sites: Zugang und Anlegen', () => {
     // Without a site the overview hands straight over to creating one.
     await expect(page).toHaveURL(/\/sites\/erstellen$/, { timeout: 15_000 });
 
-    // Create: address, description, generate. The site is created right away, no review step.
+    // Create: address, design, description, generate. The site is created right away, no review step.
     await page.getByLabel('Adresse').fill(HANDLE);
     await expect(page.getByRole('button', { name: /Weiter/ })).toBeEnabled();
+    await page.getByRole('button', { name: /Weiter/ }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Wie soll deine Seite aussehen?' })
+    ).toBeVisible();
     await page.getByRole('button', { name: /Weiter/ }).click();
     await page.locator('#description').fill(DESCRIPTION);
     await page.getByRole('button', { name: /Seite generieren/ }).click();

@@ -1,7 +1,18 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import { createElement, type ReactNode } from 'react';
 
-import { isSafeLinkHref, type RichTextDoc, type RichTextNode } from '@gruenerator/contracts';
+import {
+  type ArticleDoc,
+  type ArticleNode,
+  isSafeLinkHref,
+  isSiteImage,
+  type RichTextDoc,
+} from '@gruenerator/contracts';
+
+import { siteImageAttrs } from '../model/images.js';
+
+/** A Website text, or a blog article's (the same set plus quote and picture). */
+type Doc = RichTextDoc | ArticleDoc;
 
 type HeadingTag = 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
 
@@ -10,7 +21,7 @@ function headingTag(level: unknown, offset: number): HeadingTag {
   return `h${Math.min(base + offset, 6)}` as HeadingTag;
 }
 
-function renderText(node: RichTextNode, key: number): ReactNode {
+function renderText(node: ArticleNode, key: number): ReactNode {
   let out: ReactNode = node.text ?? '';
   for (const mark of node.marks ?? []) {
     if (mark.type === 'bold') out = <strong>{out}</strong>;
@@ -32,11 +43,34 @@ function renderText(node: RichTextNode, key: number): ReactNode {
   return <span key={key}>{out}</span>;
 }
 
-function renderNodes(nodes: readonly RichTextNode[] | undefined, offset: number): ReactNode[] {
+function renderNodes(nodes: readonly ArticleNode[] | undefined, offset: number): ReactNode[] {
   return (nodes ?? []).map((node, i) => renderNode(node, i, offset));
 }
 
-function renderNode(node: RichTextNode, key: number, offset: number): ReactNode {
+function renderPicture(node: ArticleNode, key: number): ReactNode {
+  const src = node.attrs?.['src'];
+  const alt = node.attrs?.['alt'];
+  // Checked again like a link: only a picture a site may show reaches `src`.
+  if (typeof src !== 'string' || src === '' || !isSiteImage(src)) return null;
+  const attrs = siteImageAttrs(src, 'inline')!;
+  return (
+    <figure key={key}>
+      <picture className="site:contents">
+        <img
+          src={attrs.src}
+          {...(attrs.srcSet ? { srcSet: attrs.srcSet, sizes: attrs.sizes } : {})}
+          width={attrs.width}
+          height={attrs.height}
+          loading={attrs.loading}
+          decoding="async"
+          alt={typeof alt === 'string' ? alt : ''}
+        />
+      </picture>
+    </figure>
+  );
+}
+
+function renderNode(node: ArticleNode, key: number, offset: number): ReactNode {
   const children = renderNodes(node.content, offset);
   switch (node.type) {
     case 'text':
@@ -59,6 +93,10 @@ function renderNode(node: RichTextNode, key: number, offset: number): ReactNode 
     }
     case 'listItem':
       return <li key={key}>{children}</li>;
+    case 'blockquote':
+      return <blockquote key={key}>{children}</blockquote>;
+    case 'image':
+      return renderPicture(node, key);
     default:
       return null;
   }
@@ -68,14 +106,17 @@ export function SiteRichText({
   content,
   headingOffset = 0,
   field,
+  className = 'site:max-w-prose site:hyphens-auto',
 }: {
-  content: RichTextDoc;
+  content: Doc;
   headingOffset?: 0 | 1 | 2;
   field?: string;
+  className?: string;
 }) {
   return (
-    <div data-rich-text="" data-field={field} className="site:max-w-prose site:hyphens-auto">
-      {renderNodes(content.content, headingOffset)}
+    <div data-rich-text="" data-field={field} className={className}>
+      {/* Boundary cast: the site's set is a subset of the article's. */}
+      {renderNodes(content.content as ArticleNode[] | undefined, headingOffset)}
     </div>
   );
 }
