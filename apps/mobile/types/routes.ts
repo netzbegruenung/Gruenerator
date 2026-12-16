@@ -37,6 +37,7 @@ export type AppRoute =
   | '/(focused)/wissen'
   | '/(focused)/briefing'
   | '/(focused)/umfragen'
+  | '/(focused)/suche'
   // Auth routes
   | '/(auth)/login'
   | '/(auth)/onboarding'
