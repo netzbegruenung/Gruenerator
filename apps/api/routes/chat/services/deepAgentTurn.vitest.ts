@@ -33,7 +33,7 @@ vi.mock('../../../services/research/deepAgent/runRegistry.js', () => ({
 vi.mock('../../../services/docs/DocGenerationService.js', () => ({
   createDocumentWithContent: (...args: unknown[]) => createDocumentWithContent(...args),
 }));
-vi.mock('../../../services/search/webSearch.js', () => ({
+vi.mock('../../../services/search/web/webSearch.js', () => ({
   canWebSearch: () => searchAvailable,
 }));
 const { runDeepAgentTurn } = await import('./deepAgentTurn.js');
@@ -220,26 +220,28 @@ describe('success', () => {
 });
 
 describe('failure', () => {
-  it('falls through when the run yields no report', async () => {
+  // No warning of its own: the caller answers a null with the one
+  // "unavailable" message, so a warning here would say it twice.
+  it('returns null when the run yields no report', async () => {
     runDeepAgentResearch.mockResolvedValue(null);
     const sse = makeSse();
 
     expect(await run(sse)).toBeNull();
     expect(createDocumentWithContent).not.toHaveBeenCalled();
-    expect(sse.events()).toContain('warning');
+    expect(sse.events()).not.toContain('warning');
   });
 
-  it('falls through when the agent throws', async () => {
+  it('returns null when the agent throws', async () => {
     runDeepAgentResearch.mockRejectedValue(new Error('boom'));
 
     expect(await run(makeSse())).toBeNull();
   });
 
-  it('falls through when the document cannot be created', async () => {
+  it('returns null when the document cannot be created', async () => {
     createDocumentWithContent.mockRejectedValue(new Error('db down'));
     const sse = makeSse();
 
     expect(await run(sse)).toBeNull();
-    expect(sse.events()).toContain('warning');
+    expect(sse.events()).not.toContain('warning');
   });
 });

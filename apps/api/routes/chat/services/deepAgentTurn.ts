@@ -2,11 +2,10 @@
  * The `@deepresearch` turn, agent edition — plans, delegates, reads pages, and
  * files the result as a real Grünerator document.
  *
- * It sits IN FRONT of `deepResearchTurn` rather than replacing it: every gate
- * here returns `null`, which drops the turn into the old one-shot Linkup path.
- * A user who asked for depth therefore always gets an answer. The remaining
- * gates are all things the run genuinely needs — a key, a question, a meterable
- * user — so this path is the default whenever it can actually run.
+ * Every gate and every failure here returns `null`; the caller then answers
+ * that the research could not be delivered and hands the booking back. The
+ * gates are all things the run genuinely needs — a key, a search engine, a
+ * question, a meterable user.
  *
  * Three properties differ from every other turn and drive the shape:
  *
@@ -29,10 +28,8 @@ import { runDeepAgentResearch } from '../../../services/research/deepAgent/index
 import { buildNotebookScope } from '../../../services/research/deepAgent/notebookScope.js';
 import { recordRunDocument } from '../../../services/research/deepAgent/runRegistry.js';
 import { DEFAULT_BUDGET, PROBE_BUDGET } from '../../../services/research/deepAgent/types.js';
-import { canWebSearch } from '../../../services/search/webSearch.js';
+import { canWebSearch } from '../../../services/search/web/webSearch.js';
 import { createLogger } from '../../../utils/logger.js';
-
-import { sendChatWarning } from './sseHelpers.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { ResearchStep } from '../../../services/research/deepAgent/types.js';
@@ -72,22 +69,22 @@ export async function runDeepAgentTurn(params: {
   // `leadModel()`. Was dieses Gate NICHT sieht: ein leeres Cortecs-Guthaben,
   // das erst auf der Leitung als 401 auftaucht.
   if (!env.CORTECS_API_KEY) {
-    log.info('[DeepAgent] Kein CORTECS_API_KEY — der alte Pfad übernimmt');
+    log.warn('[DeepAgent] Kein CORTECS_API_KEY — keine Tiefenrecherche');
     return null;
   }
   // Without a search engine a run would spend minutes finding nothing.
   if (!canWebSearch({ query: question, maxResults: 1 })) {
-    log.info('[DeepAgent] Keine Websuche konfiguriert — der alte Pfad übernimmt');
+    log.warn('[DeepAgent] Keine Websuche konfiguriert — keine Tiefenrecherche');
     return null;
   }
   if (question.length === 0) {
-    log.warn('[DeepAgent] Keine Recherchefrage — der alte Pfad übernimmt');
+    log.warn('[DeepAgent] Keine Recherchefrage — keine Tiefenrecherche');
     return null;
   }
   // No user means no meter, and an unmetered multi-minute run is worse than a
   // cheaper answer.
   if (!userId) {
-    log.warn('[DeepAgent] Keine userId — nicht abrechenbar, der alte Pfad übernimmt');
+    log.warn('[DeepAgent] Keine userId — nicht abrechenbar, keine Tiefenrecherche');
     return null;
   }
 
@@ -150,8 +147,6 @@ export async function runDeepAgentTurn(params: {
 
   if (!result) {
     sse.send('research_log_update', { id: logId, status: 'failed' });
-    sendChatWarning(sse, 'deep_agent_failed');
-    // The booking is the caller's and still stands, so the old path runs on it.
     return null;
   }
 
@@ -165,11 +160,9 @@ export async function runDeepAgentTurn(params: {
       'chat'
     );
   } catch (error) {
-    // The research succeeded and only the filing failed — nothing to hand over,
-    // so the old path answers on the same booking instead.
+    // The research succeeded and only the filing failed — nothing to hand over.
     log.error(`[DeepAgent] Dokument konnte nicht angelegt werden: ${String(error)}`);
     sse.send('research_log_update', { id: logId, status: 'failed' });
-    sendChatWarning(sse, 'deep_agent_failed');
     return null;
   }
 
@@ -202,8 +195,8 @@ export async function runDeepAgentTurn(params: {
     : '';
 
   return {
-    // Reuses the field the old path sets, so everything downstream already
-    // knows "an answer exists, do not synthesise again".
+    // Everything downstream knows this field as "an answer exists, do not
+    // synthesise again".
     deepResearchAnswer: `${result.summary}${note}`,
     searchCount: result.sources.length,
     searchTimeMs: Date.now() - started,
