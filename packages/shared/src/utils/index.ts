@@ -147,23 +147,34 @@ export { CONTENT_REPORT_REASON_LABELS, CONTENT_REPORT_REASONS } from './contentR
 // Board-Karten: Erledigt-Spalte und Zuständigkeit (Web-Board und Tagesbriefing)
 export {
   BOARD_STATUS_FIELD_ID,
+  addBoardStatusColumns,
   applyBoardAssigneeChange,
   applyBoardCardChanges,
+  BOARD_COLUMN_COLORS,
   BOARD_FIELD_IDS,
+  BOARD_LABEL_COLORS,
   boardAssigneeUserIds,
   boardStatusOptions,
   buildBoardCardRow,
   getBoardDoneStatusId,
   isNewBoardCard,
   parseBoardAssignees,
+  parseBoardChecklists,
+  parseBoardLinkedDocs,
   resolveBoardStatusId,
   serializeBoardAssignees,
 } from './boardCards.js';
+export { applyBoardOps } from './boardOps.js';
+export type { BoardDocJson, BoardFieldJson, BoardOpsChanged, BoardOpsResult } from './boardOps.js';
 export type {
   BoardAssignee,
   BoardAssigneeChange,
   BoardCardChangeResult,
+  BoardChecklistGroup,
+  BoardChecklistItem,
+  BoardLinkedDoc,
   BoardCardChanges,
+  BoardColumnsAddResult,
   BoardRowJson,
   BoardStatusOption,
   NewBoardCard,

@@ -181,6 +181,93 @@ export function resolveBoardStatusId(
   return options.find((o) => o.name.toLowerCase() === wanted)?.id ?? null;
 }
 
+/** Spaltenfarben des Boards; `transparent` (Index 0) bekommt keine neue Spalte. */
+export const BOARD_COLUMN_COLORS = [
+  'transparent',
+  '#7c9885',
+  '#c9a0a0',
+  '#b4a0c9',
+  '#c4b08b',
+  '#8da4bf',
+  '#d4a07a',
+  '#a0c9a8',
+  '#c9b0c0',
+] as const;
+
+/** Labelfarben des Boards, in der Reihenfolge, in der neue Labels sie bekommen. */
+export const BOARD_LABEL_COLORS = [
+  '#7c9885',
+  '#c9a0a0',
+  '#b4a0c9',
+  '#c4b08b',
+  '#d4a07a',
+  '#8da4bf',
+  '#a0c9a8',
+  '#c9b0c0',
+] as const;
+
+/** Der Id-Teil aus einem Spalten- oder Labelnamen, wie das Web ihn bildet. */
+export function boardOptionSlug(name: string): string {
+  return (
+    name
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')
+      .slice(0, 24) || 'x'
+  );
+}
+
+export interface BoardColumnsAddResult {
+  /** Das Status-Feld mit den neuen Optionen; ersetzt `fields[index]`. */
+  field: BoardFieldLike & Record<string, unknown>;
+  index: number;
+  added: BoardStatusOption[];
+  /** Namen, die es als Spalte schon gab — nichts geschrieben. */
+  existing: string[];
+}
+
+/**
+ * Neue Spalten (Optionen des Status-Felds) hinten anhängen, wie das Web sie anlegt:
+ * Id `status-<slug>-<zufall>`, Farbe reihum. Ein Name, den es schon gibt (ohne
+ * Groß-/Kleinschreibung), bleibt eine Spalte. Schreibt nichts; `null` = kein Status-Feld.
+ */
+export function addBoardStatusColumns(
+  fields: readonly (BoardFieldLike & Record<string, unknown>)[],
+  names: readonly string[]
+): BoardColumnsAddResult | null {
+  const index = fields.findIndex((f) => f.id === BOARD_STATUS_FIELD_ID);
+  if (index === -1) return null;
+  const statusField = fields[index] as BoardFieldLike & Record<string, unknown>;
+  const typeOptions = (statusField.typeOptions ?? {}) as Record<string, unknown>;
+  const options: Array<BoardStatusOption & { color?: string }> = [...boardStatusOptions(fields)];
+  const added: BoardStatusOption[] = [];
+  const existing: string[] = [];
+  for (const raw of names) {
+    const name = raw.trim();
+    if (!name) continue;
+    const lc = name.toLowerCase();
+    if (options.some((o) => o.name.trim().toLowerCase() === lc)) {
+      existing.push(name);
+      continue;
+    }
+    const palette = BOARD_COLUMN_COLORS.length - 1;
+    const option = {
+      id: `status-${boardOptionSlug(name)}-${Math.random().toString(36).slice(2, 7)}`,
+      name,
+      color: BOARD_COLUMN_COLORS[(options.length % palette) + 1] as string,
+    };
+    options.push(option);
+    added.push(option);
+  }
+  return {
+    field: { ...statusField, typeOptions: { ...typeOptions, options } },
+    index,
+    added,
+    existing,
+  };
+}
+
 /** Eine Karten-Zeile im `Y.Array('rows')`: einfaches JSON, nie `Y.Map` (#6274). */
 export interface BoardRowJson {
   id: string;
@@ -366,4 +453,57 @@ export function applyBoardCardChanges(
     assigneeNames,
     cardTitle: typeof title === 'string' && title.trim() ? title : null,
   };
+}
+
+export interface BoardChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+  doneBy?: string;
+  doneAt?: string;
+  assignee?: unknown;
+}
+
+export interface BoardChecklistGroup {
+  id: string;
+  title: string;
+  items: BoardChecklistItem[];
+}
+
+/** Die Checklisten einer Karte (Zelle `field-checklist`, JSON), tolerant wie das Web liest. */
+export function parseBoardChecklists(raw: unknown): BoardChecklistGroup[] {
+  if (typeof raw !== 'string' || raw === '') return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (g): g is BoardChecklistGroup =>
+        !!g && typeof g === 'object' && 'id' in g && Array.isArray((g as { items?: unknown }).items)
+    );
+  } catch {
+    return [];
+  }
+}
+
+export interface BoardLinkedDoc {
+  id: string;
+  title: string;
+}
+
+/** Die verknüpften Dokumente einer Karte (Zelle `field-linked-docs`, JSON). */
+export function parseBoardLinkedDocs(raw: unknown): BoardLinkedDoc[] {
+  if (typeof raw !== 'string' || raw === '') return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (d): d is BoardLinkedDoc =>
+        !!d &&
+        typeof d === 'object' &&
+        typeof (d as { id?: unknown }).id === 'string' &&
+        typeof (d as { title?: unknown }).title === 'string'
+    );
+  } catch {
+    return [];
+  }
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  addBoardStatusColumns,
   applyBoardAssigneeChange,
   applyBoardCardChanges,
   buildBoardCardRow,
@@ -186,5 +187,38 @@ describe('applyBoardCardChanges', () => {
       assignees: { mode: 'add', person: anna },
     });
     expect(r).toMatchObject({ ok: true, applied: [], addedAssigneeIds: [] });
+  });
+});
+
+describe('addBoardStatusColumns', () => {
+  const fields = [
+    { id: 'field-title', typeOptions: {} },
+    {
+      id: 'field-status',
+      name: 'Status',
+      typeOptions: { options: [{ id: 's1', name: 'Offen', color: '#7c9885' }] },
+    },
+  ];
+
+  it('hängt neue Spalten hinten an und ersetzt das Status-Feld an seinem Index', () => {
+    const result = addBoardStatusColumns(fields, ['In Prüfung', ' Archiv ']);
+    expect(result?.index).toBe(1);
+    expect(result?.added.map((o) => o.name)).toEqual(['In Prüfung', 'Archiv']);
+    const options = (result?.field.typeOptions as { options: Array<{ id: string; color: string }> })
+      .options;
+    expect(options).toHaveLength(3);
+    expect(options[1]?.id).toMatch(/^status-in-pru-fung-/);
+    expect(options.every((o) => o.color !== 'transparent')).toBe(true);
+    expect(result?.field['name']).toBe('Status');
+  });
+
+  it('legt einen vorhandenen Namen nicht doppelt an', () => {
+    const result = addBoardStatusColumns(fields, ['offen']);
+    expect(result?.added).toEqual([]);
+    expect(result?.existing).toEqual(['offen']);
+  });
+
+  it('gibt null ohne Status-Feld', () => {
+    expect(addBoardStatusColumns([{ id: 'field-title' }], ['A'])).toBeNull();
   });
 });
