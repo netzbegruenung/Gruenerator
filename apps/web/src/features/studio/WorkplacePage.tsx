@@ -268,6 +268,8 @@ function Workplace(): JSX.Element {
                         onDelete={handleDeleteOffice}
                         onRename={actions.startRename}
                         onShare={actions.share}
+                        onDownload={actions.downloadOffice}
+                        onDuplicateBoard={actions.duplicateBoard}
                       />
                     ) : entry.kind === 'media' ? (
                       <MediaCard
