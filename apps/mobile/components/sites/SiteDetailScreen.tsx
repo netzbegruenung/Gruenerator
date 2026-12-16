@@ -19,6 +19,7 @@ import {
 import { BottomSheet } from '../common/BottomSheet';
 import { ListButtonRow, ListGroup, ListRow } from '../common/ListRow';
 
+import { SiteBlogSection } from './blog/SiteBlogSection';
 import { SiteAddressSheet } from './SiteAddressSheet';
 import { siteAddressLabel as addressLabel, siteLiveUrl } from './siteCards';
 import {
@@ -200,6 +201,8 @@ export function SiteDetailScreen() {
             <Hint>Änderbar bis zum ersten Veröffentlichen.</Hint>
           </DetailSection>
         ) : null}
+
+        <SiteBlogSection site={site} />
 
         {sections.includes('share') ? <SiteShareSection site={site} /> : null}
 
