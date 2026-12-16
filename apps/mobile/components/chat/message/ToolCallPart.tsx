@@ -14,12 +14,15 @@ import {
   type PartLike,
   type ToolApprovalState,
 } from '@gruenerator/chat';
+import { parseSiteSketchDetail } from '@gruenerator/shared';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
+import { useEffect, useRef } from 'react';
 import { Pressable, Text, StyleSheet, View } from 'react-native';
 import { useShallow } from 'zustand/shallow';
 
 import { useTheme } from '../../../hooks/useTheme';
 import { spacing, BODY_FONT, chatType } from '../../../theme';
+import { useSiteCreator } from '../../sites/create/siteCreatorContext';
 import { ShimmerStatusLine } from '../ShimmerStatusLine';
 import { ShimmerText } from '../ShimmerText';
 import { AskHumanCard } from '../tool-ui/AskHumanCard';
@@ -212,6 +215,52 @@ function ApprovalOrPart(props: ToolCallProps) {
 }
 
 function AssistantToolCallPart(props: ToolCallProps) {
+  // Site creator: the sketch draws on the phone, not in the chat; a new Website moves the
+  // creator on and keeps its usual result card.
+  if (props.toolName === 'site_skizze') return <SiteSketchSignal args={props.args} />;
+  if (props.toolName === 'site_anlegen') {
+    return (
+      <>
+        <SiteCreatedSignal result={props.result} />
+        <ToolCallBody {...props} />
+      </>
+    );
+  }
+  return <ToolCallBody {...props} />;
+}
+
+/** `site_skizze`: hands what the conversation knows to the creator's phone preview. */
+function SiteSketchSignal({ args }: { args: Record<string, unknown> }) {
+  const creator = useSiteCreator();
+  const key = JSON.stringify(args);
+  useEffect(() => {
+    if (!creator) return;
+    const sketch = parseSiteSketchDetail(JSON.parse(key));
+    if (sketch) creator.onSketch(sketch);
+  }, [creator, key]);
+  return null;
+}
+
+/** `site_anlegen`: only a live result moves the creator — an old message drawn again already
+ *  had its result at mount (the rule of the web's `SiteCreateToolUI`). */
+function SiteCreatedSignal({ result }: { result: unknown }) {
+  const creator = useSiteCreator();
+  const hadResultAtMount = useRef(result !== undefined);
+  const adresse =
+    result &&
+    typeof result === 'object' &&
+    'adresse' in result &&
+    typeof result.adresse === 'string'
+      ? result.adresse
+      : null;
+  useEffect(() => {
+    if (hadResultAtMount.current || !adresse || !creator) return;
+    creator.onCreated({ adresse });
+  }, [adresse, creator]);
+  return null;
+}
+
+function ToolCallBody(props: ToolCallProps) {
   const theme = useTheme();
   const { toolName, args, result, addResult } = props;
 

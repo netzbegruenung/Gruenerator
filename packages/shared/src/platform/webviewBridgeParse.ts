@@ -41,6 +41,21 @@ const siteSketchDetailSchema = z.object({
   frage: z.enum(['kopf', 'blog']).optional(),
 });
 
+/**
+ * What `site_skizze` knows so far, as the phone draws it: the known fields only, unknown ones
+ * dropped, `null` when a field has the wrong shape. The app reads the tool's arguments with it,
+ * the preview page the message the app sends on.
+ */
+export function parseSiteSketchDetail(raw: unknown): SiteSketchEventDetail | null {
+  const detail = siteSketchDetailSchema.safeParse(raw);
+  if (!detail.success) return null;
+  // Rebuilt without the keys zod leaves as `undefined` (the sketch merges field by field);
+  // the cast only restores the key types `Object.fromEntries` loses.
+  return Object.fromEntries(
+    Object.entries(detail.data).filter(([, value]) => value !== undefined)
+  ) as SiteSketchEventDetail;
+}
+
 const isTransferId = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= FILE_TRANSFER_ID_MAX_LENGTH;
 
@@ -298,14 +313,8 @@ export function parseHostMessage(raw: unknown): WebViewInboundMessage | null {
   const type = (candidate as { type?: unknown }).type;
   if (type === 'REQUEST_CLOSE') return { type: 'REQUEST_CLOSE' };
   if (type === 'SITE_PREVIEW_SKETCH') {
-    const detail = siteSketchDetailSchema.safeParse((candidate as { detail?: unknown }).detail);
-    if (!detail.success) return null;
-    // Rebuilt without the keys zod leaves as `undefined` (the sketch merges field by field);
-    // the cast only restores the key types `Object.fromEntries` loses.
-    const sketch = Object.fromEntries(
-      Object.entries(detail.data).filter(([, value]) => value !== undefined)
-    ) as SiteSketchEventDetail;
-    return { type: 'SITE_PREVIEW_SKETCH', detail: sketch };
+    const sketch = parseSiteSketchDetail((candidate as { detail?: unknown }).detail);
+    return sketch ? { type: 'SITE_PREVIEW_SKETCH', detail: sketch } : null;
   }
   if (type === 'SITE_PREVIEW_CREATED') {
     const adresse = (candidate as { detail?: { adresse?: unknown } }).detail?.adresse;
