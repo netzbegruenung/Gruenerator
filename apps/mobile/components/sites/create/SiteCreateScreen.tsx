@@ -237,6 +237,7 @@ function CreatorConversation({ firstName, theme }: { firstName: string | null; t
             placeholder={SITE_CREATE_OPENING.example}
             composerHint={SITE_CREATE_OPENING.hint}
             attachOnly
+            messageActions={false}
             followLatest
             {...(state.sketch.frage && { composerHeader: <YesNo theme={theme} /> })}
           />

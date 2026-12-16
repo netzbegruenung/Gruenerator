@@ -22,6 +22,7 @@ import { Composer, useComposerEdge, type ComposerAccessory } from '../common/Com
 
 import { ChatAccentProvider } from './chatAccent';
 import { CompactionIndicator } from './CompactionIndicator';
+import { MessageActionsProvider } from './message/messageActionsContext';
 import { MessageBubble } from './MessageBubble';
 
 import type { Theme } from '../../theme/colors';
@@ -84,6 +85,8 @@ interface Props {
   composerHint?: string;
   /** The composer's „+" only attaches a file (see `Composer.attachOnly`). */
   attachOnly?: boolean;
+  /** Answers show their action bar (copy, read aloud, …); on by default. */
+  messageActions?: boolean;
 }
 
 const EmptyState = memo(function EmptyState({
@@ -205,6 +208,7 @@ export const AssistantThread = memo(function AssistantThread({
   placeholder,
   composerHint,
   attachOnly = false,
+  messageActions = true,
 }: Props) {
   const resolvedTheme = useTheme();
   const theme: Theme = themeProp ?? resolvedTheme;
@@ -227,74 +231,76 @@ export const AssistantThread = memo(function AssistantThread({
 
   return (
     <ChatAccentProvider value={composerAccent ?? null}>
-      <KeyboardAvoidingView
-        behavior="padding"
-        keyboardVerticalOffset={keyboardVerticalOffset}
-        style={styles.container}
-      >
-        <ThreadPrimitive.Root
-          style={[
-            styles.container,
-            { backgroundColor: transparent ? 'transparent' : theme.background },
-          ]}
+      <MessageActionsProvider value={messageActions}>
+        <KeyboardAvoidingView
+          behavior="padding"
+          keyboardVerticalOffset={keyboardVerticalOffset}
+          style={styles.container}
         >
-          {openingMessage ? null : (
-            <AuiIf condition={(s) => s.thread.isEmpty}>
-              <EmptyState theme={theme} welcome={welcome} />
-            </AuiIf>
-          )}
-          {/* Above the list rather than inside it, like web: the summary covers
+          <ThreadPrimitive.Root
+            style={[
+              styles.container,
+              { backgroundColor: transparent ? 'transparent' : theme.background },
+            ]}
+          >
+            {openingMessage ? null : (
+              <AuiIf condition={(s) => s.thread.isEmpty}>
+                <EmptyState theme={theme} welcome={welcome} />
+              </AuiIf>
+            )}
+            {/* Above the list rather than inside it, like web: the summary covers
             the whole thread, not one message. */}
-          <CompactionIndicator theme={theme} />
-          {/* Scrolling is assistant-ui's: a thread opens at its newest message and
+            <CompactionIndicator theme={theme} />
+            {/* Scrolling is assistant-ui's: a thread opens at its newest message and
             a sent question scrolls into view once, then the stream does not drag
             the list along (autoScroll off), so the answer can be read from its
             start. Our own top anchor (useTurnAnchor) lost its place whenever rows
             re-measured after a run and left the list scrolled into empty space. */}
-          <View style={styles.container}>
-            <ThreadPrimitive.MessagesFlatList
-              windowSize={LIST_WINDOW_SIZE}
-              autoScroll={followLatest}
-              contentContainerStyle={messagesContentStyle}
-              keyboardDismissMode="interactive"
-              {...(openingMessage && {
-                ListHeaderComponent: <OpeningMessage text={openingMessage} theme={theme} />,
-              })}
-            >
-              {renderMessage}
-            </ThreadPrimitive.MessagesFlatList>
-            {listOverlay}
-          </View>
-          <Animated.View style={composerPadding}>
-            {composerHeader ? <View style={column}>{composerHeader}</View> : null}
-            {dock ?? (
-              <Composer
-                binding="runtime"
-                variant="bar"
-                showActionSheet={!bareComposer && !attachOnly}
-                attachOnly={attachOnly}
-                {...(placeholder && { placeholder })}
-                showMentions={!bareComposer}
-                theme={theme}
-                style={[
-                  composerEdge,
-                  { backgroundColor: transparent ? 'transparent' : theme.background },
-                ]}
-                testIDPrefix="chat-composer"
-                inputRef={composerInputRef}
-                accessory={composerAccessory}
-                accessoryBesideAction={composerAccessoryBesideAction}
-                accentColor={composerAccent}
-              />
-            )}
-            {composerHint && !dock ? (
-              <Text style={[styles.composerHint, column, { color: theme.textSecondary }]}>
-                {composerHint}
-              </Text>
-            ) : null}
-          </Animated.View>
-        </ThreadPrimitive.Root>
-      </KeyboardAvoidingView>
+            <View style={styles.container}>
+              <ThreadPrimitive.MessagesFlatList
+                windowSize={LIST_WINDOW_SIZE}
+                autoScroll={followLatest}
+                contentContainerStyle={messagesContentStyle}
+                keyboardDismissMode="interactive"
+                {...(openingMessage && {
+                  ListHeaderComponent: <OpeningMessage text={openingMessage} theme={theme} />,
+                })}
+              >
+                {renderMessage}
+              </ThreadPrimitive.MessagesFlatList>
+              {listOverlay}
+            </View>
+            <Animated.View style={composerPadding}>
+              {composerHeader ? <View style={column}>{composerHeader}</View> : null}
+              {dock ?? (
+                <Composer
+                  binding="runtime"
+                  variant="bar"
+                  showActionSheet={!bareComposer && !attachOnly}
+                  attachOnly={attachOnly}
+                  {...(placeholder && { placeholder })}
+                  showMentions={!bareComposer}
+                  theme={theme}
+                  style={[
+                    composerEdge,
+                    { backgroundColor: transparent ? 'transparent' : theme.background },
+                  ]}
+                  testIDPrefix="chat-composer"
+                  inputRef={composerInputRef}
+                  accessory={composerAccessory}
+                  accessoryBesideAction={composerAccessoryBesideAction}
+                  accentColor={composerAccent}
+                />
+              )}
+              {composerHint && !dock ? (
+                <Text style={[styles.composerHint, column, { color: theme.textSecondary }]}>
+                  {composerHint}
+                </Text>
+              ) : null}
+            </Animated.View>
+          </ThreadPrimitive.Root>
+        </KeyboardAvoidingView>
+      </MessageActionsProvider>
     </ChatAccentProvider>
   );
 });
