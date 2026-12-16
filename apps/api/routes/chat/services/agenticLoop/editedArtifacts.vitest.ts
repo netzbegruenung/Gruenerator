@@ -71,6 +71,7 @@ describe('editedArtifactKinds', () => {
       'add_view',
       'rename_board',
       'delete_board',
+      'add_note',
     ]) {
       expect([...editedArtifactKinds([step('boards_tasks', { args: { action } })], {})]).toEqual([
         'board',

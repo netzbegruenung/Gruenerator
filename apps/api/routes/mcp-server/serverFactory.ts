@@ -716,7 +716,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     if (contentWrite) {
       registerAiTool(server, 'boards_tasks_write', boardsTool, {
         title: 'Board-Karten bearbeiten',
-        description: `Karten auf den EIGENEN Boards (Kanban) bearbeiten: Karte hinzufügen (add_card), bearbeiten (edit_card), verschieben (move_card), Fälligkeit setzen (set_due), zuweisen (assign). Spalten verwalten: anlegen (add_column mit columns), umbenennen/umfärben (update_column), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column keine). Karten archivieren (archive_card) und wiederherstellen (restore_card). Labels setzen (set_labels), Checklisten-Punkte anlegen (add_checklist_item) und abhaken (set_checklist_item mit itemId aus get_card), Dokumente verknüpfen oder lösen (link_document/unlink_document mit documentId aus documents). Felder anlegen (add_field mit name, fieldType, bei Auswahlfeldern options) und Ansichten anlegen (add_view mit layout, optional name). Das Board umbenennen (rename_board mit title) und mit einem Projekt teilen (share_board mit groupName und permission, zweistufig mit confirm=true). Kommentieren (comment_card mit text, optional mentions und parentId) nur zweistufig mit confirm=true, weil Erwähnte benachrichtigt werden. Löschen (Spalte, Karte, Board) liegt in boards_delete. boardId und cardId stammen aus boards_tasks; get_cards nennt die Spalten.`,
+        description: `Karten auf den EIGENEN Boards (Kanban) bearbeiten: Karte hinzufügen (add_card), bearbeiten (edit_card), verschieben (move_card), Fälligkeit setzen (set_due), zuweisen (assign). Spalten verwalten: anlegen (add_column mit columns), umbenennen/umfärben (update_column), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column keine). Karten archivieren (archive_card) und wiederherstellen (restore_card). Labels setzen (set_labels), Checklisten-Punkte anlegen (add_checklist_item) und abhaken (set_checklist_item mit itemId aus get_card), Dokumente verknüpfen oder lösen (link_document/unlink_document mit documentId aus documents). Felder anlegen (add_field mit name, fieldType, bei Auswahlfeldern options) und Ansichten anlegen (add_view mit layout, optional name). Haftnotizen auf ein Whiteboard setzen (add_note mit notes, optional noteColor; ein nie geöffnetes Whiteboard muss erst einmal im Browser geöffnet werden). Das Board umbenennen (rename_board mit title) und mit einem Projekt teilen (share_board mit groupName und permission, zweistufig mit confirm=true). Kommentieren (comment_card mit text, optional mentions und parentId) nur zweistufig mit confirm=true, weil Erwähnte benachrichtigt werden. Löschen (Spalte, Karte, Board) liegt in boards_delete. boardId und cardId stammen aus boards_tasks; get_cards nennt die Spalten.`,
         actions: [
           'add_card',
           'edit_card',
@@ -737,6 +737,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
           'comment_card',
           'add_field',
           'add_view',
+          'add_note',
           'rename_board',
           'share_board',
         ],

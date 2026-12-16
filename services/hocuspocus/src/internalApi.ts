@@ -1,5 +1,9 @@
 import { posBetween } from '@ggraphic/core/ydoc';
-import { boardOpsBodySchema, type BoardOp } from '@gruenerator/contracts';
+import {
+  boardOpsBodySchema,
+  whiteboardNotesBodySchema,
+  type BoardOp,
+} from '@gruenerator/contracts';
 import {
   SITE_DRAFT_CHANGED_CODE,
   SITE_NOT_SEEDED_CODE,
@@ -56,6 +60,7 @@ import {
   siteIsLive,
   siteRoomOf,
 } from './siteRooms.js';
+import { addWhiteboardNotes, type AddWhiteboardNotesResult } from './whiteboardWrite.js';
 
 import type { PostgresPersistence } from './persistence.js';
 import type { SiteUndoEntry, SiteUndoStore } from './siteUndoStore.js';
@@ -1204,6 +1209,59 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
     }
   });
 
+  // Sticky notes on a whiteboard (chat, MCP add_note). Appended next to the last note through the
+  // canvas codec, so a note the open board adds meanwhile merges (whiteboardWrite.ts).
+  router.post('/board/:boardId/whiteboard-notes', async (req, res) => {
+    const { boardId } = req.params;
+    const parsed = whiteboardNotesBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+    try {
+      const connection = await deps.server.hocuspocus.openDirectConnection(boardId);
+      try {
+        let result: AddWhiteboardNotesResult | null = null;
+        await connection.transact((doc) => {
+          result = addWhiteboardNotes(doc, parsed.data.notes);
+        });
+        const outcome = result as AddWhiteboardNotesResult | null;
+        if (!outcome || !outcome.ok) {
+          const notInitialized = !outcome || outcome.reason === 'not_initialized';
+          res.status(422).json(
+            notInitialized
+              ? {
+                  error:
+                    'Das Whiteboard wurde noch nie geöffnet. Öffne es einmal im Browser, dann geht es.',
+                  code: 'WHITEBOARD_NOT_INITIALIZED',
+                }
+              : {
+                  error: 'Das ist kein Whiteboard. Für Aufgaben-Boards: add_card.',
+                  code: 'NOT_A_WHITEBOARD',
+                }
+          );
+          return;
+        }
+        log.info(`Added ${outcome.ids.length} sticky note(s) to whiteboard ${boardId}`);
+        res.json({ ok: true, ids: outcome.ids });
+      } finally {
+        await connection.disconnect();
+      }
+    } catch (error) {
+      if (error instanceof CanvasDocumentNewerError) {
+        log.warn(`POST whiteboard-notes refused for ${boardId}: ${error.message}`);
+        res.status(CANVAS_DOCUMENT_NEWER_STATUS).json({
+          error: 'canvas document is newer than this service supports',
+          code: CANVAS_DOCUMENT_NEWER_CODE,
+        });
+        return;
+      }
+      const msg = error instanceof Error ? error.message : String(error);
+      log.error(`POST whiteboard-notes failed for board ${boardId}: ${msg}`);
+      res.status(500).json({ error: msg });
+    }
+  });
+
   // Change one existing card in the LIVE doc (chat edit/move/set_due/assign).
   router.post('/board/:boardId/card', async (req, res) => {
     const { boardId } = req.params;
@@ -1552,6 +1610,6 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
 
   app.use('/internal', router);
   log.info(
-    'Internal API registered at /internal/canvas/*, /internal/doc/*/html, /internal/doc/*/yjs, /internal/board/*/comment-bump, /internal/board/*/rows, /internal/board/*/card, /internal/board/*/ops, /internal/sheet/*/ops, /internal/site/*/seed, /internal/site/*/ops, /internal/site/*/undo and /internal/rooms/close'
+    'Internal API registered at /internal/canvas/*, /internal/doc/*/html, /internal/doc/*/yjs, /internal/board/*/comment-bump, /internal/board/*/rows, /internal/board/*/card, /internal/board/*/ops, /internal/board/*/whiteboard-notes, /internal/sheet/*/ops, /internal/site/*/seed, /internal/site/*/ops, /internal/site/*/undo and /internal/rooms/close'
   );
 }

@@ -7,7 +7,7 @@
  *
  * Due dates are mirrored into `board_card_due_dates` (the reminder worker reads it).
  */
-import { type BoardOp, type BoardOpResult } from '@gruenerator/contracts';
+import { type BoardOp, type BoardOpResult, type WhiteboardNotesBody } from '@gruenerator/contracts';
 import { type BoardCardChanges, type NewBoardCard } from '@gruenerator/shared/utils';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
@@ -37,7 +37,7 @@ export interface CardWriteResult {
   cardTitle: string | null;
 }
 
-const boardPath = (boardId: string, route: 'rows' | 'card' | 'ops') =>
+const boardPath = (boardId: string, route: 'rows' | 'card' | 'ops' | 'whiteboard-notes') =>
   `/internal/board/${encodeURIComponent(boardId)}/${route}`;
 
 /** Maps the curated refusals of the board routes; anything else stays an error. */
@@ -133,4 +133,21 @@ export async function applyBoardLiveOps(
     }
   }
   return answer.results;
+}
+
+/** Adds sticky notes to a whiteboard's live doc (chat and MCP `add_note`); answers their ids. */
+export async function addWhiteboardNotes(
+  boardId: string,
+  notes: WhiteboardNotesBody['notes']
+): Promise<string[]> {
+  let answer: { ids: string[] };
+  try {
+    answer = (await hocuspocusInternal('POST', boardPath(boardId, 'whiteboard-notes'), {
+      notes,
+    })) as { ids: string[] };
+  } catch (err) {
+    throw asRefusal(boardId, err);
+  }
+  log.info(`Added ${answer.ids.length} sticky note(s) to whiteboard ${boardId}`);
+  return answer.ids;
 }

@@ -33,6 +33,8 @@ import {
   type BoardOp,
   type CommentBlock,
   viewLayoutSchema,
+  WHITEBOARD_NOTE_COLORS,
+  WHITEBOARD_NOTES_MAX,
 } from '@gruenerator/contracts';
 import { isKiImage } from '@gruenerator/shared/media-library/contentOrigin';
 import {
@@ -67,6 +69,7 @@ import {
 } from '../../../services/boards/boardComments.js';
 import {
   BoardCardError,
+  addWhiteboardNotes,
   applyBoardLiveOps,
   updateBoardCard,
 } from '../../../services/boards/boardLiveWrites.js';
@@ -1260,6 +1263,8 @@ KARTEN: add_card (bestätigt die Person; mehrere über cards in EINEM Aufruf), e
 
 SPALTEN UND AUFBAU: add_column, update_column (newName/color), move_column (position, 0 = links), set_done_column (ohne column keine), add_field (fieldType, options bei Auswahl), add_view (layout).
 
+WHITEBOARD: add_note legt Haftnotizen an (notes, je eine Notiz pro Eintrag; noteColor), rechts neben der letzten Notiz. Andere Whiteboard-Elemente (Stift, Formen, Verbinder) gibt es hier nicht.
+
 BOARD: rename_board (title), share_board (groupName, permission; die Person bestätigt eine Karte).
 
 LÖSCHEN, immer zweistufig: delete_column (mit Karten braucht es moveCardsTo), delete_card (biete archive_card als Alternative an), delete_board (danach 30 Tage im Papierkorb).
@@ -1298,6 +1303,7 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         'rename_board',
         'share_board',
         'delete_board',
+        'add_note',
       ]),
       boardId: z.string().optional(),
       cardId: z.string().optional(),
@@ -1415,6 +1421,16 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         .optional()
         .describe('add_field: Auswahlwerte für singleSelect/multiSelect'),
       layout: viewLayoutSchema.optional().describe('add_view: Art der Ansicht'),
+      notes: z
+        .array(z.string().trim().min(1).max(2000))
+        .min(1)
+        .max(WHITEBOARD_NOTES_MAX)
+        .optional()
+        .describe('add_note: Texte der Haftnotizen, eine Notiz je Eintrag'),
+      noteColor: z
+        .enum(WHITEBOARD_NOTE_COLORS)
+        .optional()
+        .describe('add_note: Farbe aller Notizen (Standard yellow)'),
       groupName: z.string().optional().describe('share_board: Name des Projekts'),
       permission: z
         .enum(['viewer', 'editor'])
@@ -1941,6 +1957,33 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
               err instanceof BoardCardError
                 ? err.refusal
                 : toUserFacingMessage(err, 'Das Board konnte nicht geändert werden.'),
+          };
+        }
+      }
+
+      if (action === 'add_note') {
+        const forbidden = refuseForbiddenAction(state, 'board');
+        if (forbidden) return forbidden;
+        if (!boardId) return { error: 'add_note braucht boardId.' };
+        const texts = (args.notes ?? []).map((t) => t.trim()).filter(Boolean);
+        if (texts.length === 0) return { error: 'add_note braucht notes (mindestens einen Text).' };
+        if (!(await hasWriteAccess(boardId, userId))) {
+          return { error: 'Keine Berechtigung, dieses Board zu bearbeiten.' };
+        }
+        try {
+          const ids = await addWhiteboardNotes(
+            boardId,
+            texts.map((text) => ({ text, ...(args.noteColor ? { color: args.noteColor } : {}) }))
+          );
+          const note = ids.length === 1 ? '1 Notiz angelegt.' : `${ids.length} Notizen angelegt.`;
+          groundNote(sourceRegistry, 'Whiteboard geändert', note);
+          return { ok: true, note, ids };
+        } catch (err) {
+          return {
+            error:
+              err instanceof BoardCardError
+                ? err.refusal
+                : toUserFacingMessage(err, 'Die Notizen konnten nicht angelegt werden.'),
           };
         }
       }

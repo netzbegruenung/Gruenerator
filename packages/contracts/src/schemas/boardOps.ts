@@ -105,3 +105,34 @@ export const boardOpRefusalCodeSchema = z.enum([
   'invalid',
 ]);
 export type BoardOpRefusalCode = z.infer<typeof boardOpRefusalCodeSchema>;
+
+/**
+ * Colour ids of a whiteboard sticky note — `STICKY_COLORS` of `@ggraphic/editor/board`, stored
+ * in documents (F0). The first is the editor's default.
+ */
+export const WHITEBOARD_NOTE_COLORS = [
+  'yellow',
+  'peach',
+  'pink',
+  'green',
+  'blue',
+  'purple',
+  'white',
+] as const;
+export type WhiteboardNoteColor = (typeof WHITEBOARD_NOTE_COLORS)[number];
+
+export const WHITEBOARD_NOTES_MAX = 20;
+
+/** Sticky notes to append to a whiteboard (Hocuspocus `POST /internal/board/:id/whiteboard-notes`). */
+export const whiteboardNotesBodySchema = z.object({
+  notes: z
+    .array(
+      z.object({
+        text: z.string().trim().min(1).max(2000),
+        color: z.enum(WHITEBOARD_NOTE_COLORS).optional(),
+      })
+    )
+    .min(1)
+    .max(WHITEBOARD_NOTES_MAX),
+});
+export type WhiteboardNotesBody = z.infer<typeof whiteboardNotesBodySchema>;

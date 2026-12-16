@@ -27,6 +27,7 @@ const loadBoardState = vi.fn<(...a: unknown[]) => unknown>();
 const resolveCardDisplay = vi.fn<(...a: unknown[]) => unknown>();
 const updateCard = vi.fn<(...a: unknown[]) => unknown>();
 const applyOps = vi.fn<(...a: unknown[]) => unknown>();
+const addNotes = vi.fn<(...a: unknown[]) => unknown>();
 const findGroups = vi.fn<(...a: unknown[]) => unknown>();
 const hasWriteAccess = vi.fn<(...a: unknown[]) => unknown>();
 const emitToolConfirmAction = vi.fn<(...a: unknown[]) => unknown>();
@@ -82,6 +83,7 @@ vi.mock('../../../services/boards/boardLiveWrites.js', () => ({
   },
   updateBoardCard: (...a: unknown[]) => updateCard(...a),
   applyBoardLiveOps: (...a: unknown[]) => applyOps(...a),
+  addWhiteboardNotes: (...a: unknown[]) => addNotes(...a),
 }));
 vi.mock('../../../services/boards/cardAssignees.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../services/boards/cardAssignees.js')>();
@@ -1111,6 +1113,51 @@ describe('boards_tasks', () => {
       })) as { error?: string };
       expect(out.error).toContain('Berechtigung');
       expect(applyOps).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('whiteboard notes', () => {
+    it('add_note writes every note with the chosen colour', async () => {
+      hasWriteAccess.mockResolvedValue(true);
+      addNotes.mockResolvedValue(['n1', 'n2']);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_note',
+        boardId: BOARD_ID,
+        notes: ['Plakate', ' Flyer '],
+        noteColor: 'pink',
+        limit: 15,
+      })) as { ok?: boolean; ids?: string[]; note?: string };
+      expect(out).toMatchObject({ ok: true, ids: ['n1', 'n2'] });
+      expect(out.note).toContain('2 Notizen');
+      expect(addNotes).toHaveBeenCalledWith(BOARD_ID, [
+        { text: 'Plakate', color: 'pink' },
+        { text: 'Flyer', color: 'pink' },
+      ]);
+    });
+
+    it('add_note passes the refusal of a never-opened whiteboard through', async () => {
+      const { BoardCardError } = await import('../../../services/boards/boardLiveWrites.js');
+      hasWriteAccess.mockResolvedValue(true);
+      addNotes.mockRejectedValue(new BoardCardError('Das Whiteboard wurde noch nie geöffnet.'));
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_note',
+        boardId: BOARD_ID,
+        notes: ['Plakate'],
+        limit: 15,
+      })) as { error?: string };
+      expect(out.error).toBe('Das Whiteboard wurde noch nie geöffnet.');
+    });
+
+    it('add_note without write access writes nothing', async () => {
+      hasWriteAccess.mockResolvedValue(false);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_note',
+        boardId: BOARD_ID,
+        notes: ['Plakate'],
+        limit: 15,
+      })) as { error?: string };
+      expect(out.error).toContain('Berechtigung');
+      expect(addNotes).not.toHaveBeenCalled();
     });
   });
 

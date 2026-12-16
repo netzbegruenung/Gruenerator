@@ -56,6 +56,7 @@ const BOARD_WRITES = new Set([
   'add_view',
   'rename_board',
   'delete_board',
+  'add_note',
 ]);
 
 function changedSomething(step: PersistedStep): boolean {

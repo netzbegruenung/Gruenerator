@@ -17,7 +17,7 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', () => ({
 }));
 
 const { HocuspocusInternalError } = await import('../collab/hocuspocusInternal.js');
-const { addBoardCards, applyBoardLiveOps, updateBoardCard, BoardCardError } =
+const { addBoardCards, addWhiteboardNotes, applyBoardLiveOps, updateBoardCard, BoardCardError } =
   await import('./boardLiveWrites.js');
 
 beforeEach(() => {
@@ -156,5 +156,30 @@ describe('applyBoardLiveOps', () => {
     });
     await applyBoardLiveOps('b1', [{ op: 'delete_card', cardId: 'r1' }], 'u1');
     expect(syncCardDueDateMirror).toHaveBeenCalledWith(expect.anything(), 'b1', 'r1', null);
+  });
+});
+
+describe('addWhiteboardNotes', () => {
+  it('posts the notes to the whiteboard route and answers the ids', async () => {
+    hocuspocusInternal.mockResolvedValue({ ok: true, ids: ['n1', 'n2'] });
+    const ids = await addWhiteboardNotes('b1', [{ text: 'A' }, { text: 'B', color: 'pink' }]);
+    expect(ids).toEqual(['n1', 'n2']);
+    expect(hocuspocusInternal).toHaveBeenCalledWith('POST', '/internal/board/b1/whiteboard-notes', {
+      notes: [{ text: 'A' }, { text: 'B', color: 'pink' }],
+    });
+  });
+
+  it('turns a never-opened whiteboard into a refusal for the person', async () => {
+    hocuspocusInternal.mockRejectedValue(
+      new HocuspocusInternalError('POST', '/x', 422, {
+        error: 'Das Whiteboard wurde noch nie geöffnet.',
+        code: 'WHITEBOARD_NOT_INITIALIZED',
+      })
+    );
+    const err = await addWhiteboardNotes('b1', [{ text: 'A' }]).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(BoardCardError);
+    expect((err as InstanceType<typeof BoardCardError>).refusal).toBe(
+      'Das Whiteboard wurde noch nie geöffnet.'
+    );
   });
 });
