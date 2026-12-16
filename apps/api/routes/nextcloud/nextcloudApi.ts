@@ -301,7 +301,7 @@ router.post(
       if (err.message.includes('already saved')) {
         res.status(409).json({
           error: 'Share link already exists',
-          message: toUserFacingMessage(err),
+          message: 'Dieser Wolke-Link ist schon gespeichert.',
         });
         return;
       }

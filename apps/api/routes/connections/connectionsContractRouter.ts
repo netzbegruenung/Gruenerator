@@ -40,7 +40,7 @@ const log = createLogger('connectionsContractRouter');
 
 const s = initServer();
 
-function failure<S extends 400 | 403 | 404 | 413 | 500>(
+function failure<S extends 400 | 403 | 404 | 409 | 413 | 500>(
   status: S,
   message: string,
   reauth = false
@@ -165,7 +165,9 @@ export const connectionsContractRouter = s.router(connectionsContract, {
       if (err instanceof ConnectionNotAllowedError) return failure(403, err.message);
       if (err instanceof ConnectionNotConfiguredError) {
         log.warn(`[connectLink] ${params.provider}: integration missing in Nango`);
-        return failure(500, err.message);
+        // 409, kein 5xx: ein bekannter Zustand dieser Instanz, kein Ausfall —
+        // die API protokolliert ihn, der Client zeigt nur den Satz.
+        return failure(409, err.message);
       }
       log.error(`[connectLink] ${params.provider} failed`, err);
       return failure(500, 'Verbindung konnte nicht gestartet werden.');

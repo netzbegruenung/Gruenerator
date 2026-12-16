@@ -68,6 +68,8 @@ export const connectionsContract = c.router(
       responses: {
         200: driveConnectLinkResponseSchema,
         403: driveBrowseErrorSchema,
+        // Anbieter auf dieser Instanz noch nicht eingerichtet.
+        409: driveBrowseErrorSchema,
         500: driveBrowseErrorSchema,
       },
       summary: 'Nango-Link zum Verbinden genau dieses Laufwerks',
