@@ -117,7 +117,7 @@ describe('internal board routes', () => {
     vi.unstubAllEnvs();
   });
 
-  async function start(seed: boolean) {
+  async function start(seed: boolean | 'legacy-ymap-row') {
     vi.stubEnv('HOCUSPOCUS_INTERNAL_TOKEN', 'secret');
     const { rows, server, persistence } = (() => {
       const m = memoryPersistence();
@@ -133,9 +133,20 @@ describe('internal board routes', () => {
     if (seed) {
       const doc = new Y.Doc();
       seedBoardFields(doc);
-      doc
-        .getArray('rows')
-        .push([{ id: 'r1', cells: { 'field-title': 'Plakate' }, createdBy: 'u1', createdAt: 'x' }]);
+      const row = {
+        id: 'r1',
+        cells: { 'field-title': 'Plakate' },
+        createdBy: 'u1',
+        createdAt: 'x',
+      };
+      if (seed === 'legacy-ymap-row') {
+        // Rows the server appended before #6274 are Y.Maps; they were never migrated.
+        const yRow = new Y.Map<unknown>();
+        doc.getArray('rows').push([yRow]);
+        for (const [key, value] of Object.entries(row)) yRow.set(key, value);
+      } else {
+        doc.getArray('rows').push([row]);
+      }
       rows.set(BOARD, Y.encodeStateAsUpdate(doc));
     }
     const app = express();
@@ -323,6 +334,21 @@ describe('internal board routes', () => {
     });
     expect(unknown.status).toBe(422);
     expect(await unknown.json()).toMatchObject({ code: 'unknown_card' });
+  });
+
+  it('/ops archive_card then delete_card works on a legacy Y.Map row', async () => {
+    const { rows, post } = await start('legacy-ymap-row');
+    const archived = await post('/ops', {
+      userId: 'u1',
+      ops: [{ op: 'archive_card', cardId: 'r1' }],
+    });
+    expect(archived.status).toBe(200);
+    const after = storedRows(rows.get(BOARD));
+    expect(after).toHaveLength(1);
+    expect(after[0]).toMatchObject({ id: 'r1', archivedAt: expect.any(String) });
+    const res = await post('/ops', { userId: 'u1', ops: [{ op: 'delete_card', cardId: 'r1' }] });
+    expect(res.status).toBe(200);
+    expect(storedRows(rows.get(BOARD))).toEqual([]);
   });
 
   it('/ops rejects more than 50 ops', async () => {

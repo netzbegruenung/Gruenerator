@@ -218,7 +218,8 @@ export function applyBoardOpsToDoc(
       if (index < yFields.length) yFields.delete(index, 1);
       yFields.insert(index, [state.fields[index]]);
     }
-    const rowIds = () => yRows.toArray().map((row) => (row as { id?: unknown } | null)?.id);
+    // Ids from the JSON projection: rows the server appended before #6274 are Y.Maps without `.id`.
+    const rowIds = () => (yRows.toJSON() as Array<{ id?: unknown } | null>).map((row) => row?.id);
     for (const id of changed.rows) {
       const next = state.rows.find((row) => row.id === id);
       if (!next) continue;

@@ -1211,6 +1211,72 @@ describe('boards_tasks', () => {
     );
   });
 
+  it('delete_column of an empty column asks too, so the MCP two-step holds', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    loadBoardState.mockResolvedValue({ ...board, rows: [] });
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'delete_column',
+      boardId: BOARD_ID,
+      column: 'Offen',
+      limit: 15,
+    })) as { needsConfirmation?: boolean; note?: string };
+    expect(out.needsConfirmation).toBe(true);
+    expect(out.note).toContain('leere Spalte „Offen"');
+    expect(applyOps).not.toHaveBeenCalled();
+  });
+
+  it('delete_column of an empty column writes after confirm', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    loadBoardState.mockResolvedValue({ ...board, rows: [] });
+    applyOps.mockResolvedValue([{ op: 'delete_column', note: 'Spalte „Offen" gelöscht.' }]);
+    const out = (await exec(makeBoardsTasksTool(askingCtx('u1', 'lösch die Spalte Offen')), {
+      action: 'delete_column',
+      boardId: BOARD_ID,
+      column: 'Offen',
+      confirm: true,
+      limit: 15,
+    })) as { ok?: boolean };
+    expect(out.ok).toBe(true);
+  });
+
+  describe('background run without allow_writes', () => {
+    const headless = () => ({ ...ctx('u1'), threadId: null }) as unknown as PersonalToolCtx;
+
+    it.each([
+      ['add_column', { columns: ['Neu'] }],
+      ['rename_board', { title: 'Neu' }],
+      ['archive_card', { cardId: 'r1' }],
+      ['add_note', { notes: ['Plakate'] }],
+      ['add_field', { name: 'Budget', fieldType: 'number' }],
+    ])('%s writes nothing', async (action, extra) => {
+      hasWriteAccess.mockResolvedValue(true);
+      const out = (await exec(makeBoardsTasksTool(headless()), {
+        action,
+        boardId: BOARD_ID,
+        limit: 15,
+        ...extra,
+      })) as { error?: string };
+      expect(out.error).toContain('Schreibzugriffe im Lauf erlauben');
+      expect(applyOps).not.toHaveBeenCalled();
+      expect(addNotes).not.toHaveBeenCalled();
+      expect(renameBoard).not.toHaveBeenCalled();
+    });
+
+    it('with allow_writes a column is added', async () => {
+      hasWriteAccess.mockResolvedValue(true);
+      applyOps.mockResolvedValue([{ op: 'add_column', note: 'Spalte „Neu" angelegt.', id: 's1' }]);
+      const c = headless();
+      c.state.headlessAllowWrites = true;
+      const out = (await exec(makeBoardsTasksTool(c), {
+        action: 'add_column',
+        boardId: BOARD_ID,
+        columns: ['Neu'],
+        limit: 15,
+      })) as { ok?: boolean };
+      expect(out.ok).toBe(true);
+    });
+  });
+
   it('update_column writes directly', async () => {
     hasWriteAccess.mockResolvedValue(true);
     applyOps.mockResolvedValue([{ op: 'update_column', note: 'Spalte „Zu tun" geändert.' }]);

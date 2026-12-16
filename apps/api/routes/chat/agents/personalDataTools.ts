@@ -1252,6 +1252,30 @@ async function buildCardOp(
   }
 }
 
+/**
+ * Board writes that go straight to the live doc without a confirm card. A background run (no
+ * thread, not MCP) may only make them with the `allow_writes` opt-in of its task, like `add_card`;
+ * deletes stay refused there anyway, because `confirmGate` refuses without a thread.
+ * `edit_card`, `move_card`, `set_due` and `assign` predate the opt-in and stay open.
+ */
+const OPT_IN_BOARD_WRITES = new Set([
+  'add_column',
+  'update_column',
+  'move_column',
+  'set_done_column',
+  'archive_card',
+  'restore_card',
+  'set_labels',
+  'add_checklist_item',
+  'set_checklist_item',
+  'link_document',
+  'unlink_document',
+  'add_field',
+  'add_view',
+  'rename_board',
+  'add_note',
+]);
+
 export function makeBoardsTasksTool(ctx: PersonalToolCtx): Tool {
   const { state, sse, threadId, sourceRegistry } = ctx;
   return tool({
@@ -1470,6 +1494,17 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
       if (boardId && !isUuid(boardId)) {
         // Live 10.12.2026: das Modell gab den Board-Titel als Id und lief in einen DB-Fehler.
         return { error: `„${boardId}" ist keine boardId. Hol die Id zuerst mit list_boards.` };
+      }
+      if (
+        OPT_IN_BOARD_WRITES.has(action) &&
+        !threadId &&
+        state.confirmMode !== 'mcp' &&
+        state.headlessAllowWrites !== true
+      ) {
+        return {
+          error:
+            'Im Hintergrundlauf ändert der Grünerator Boards nur, wenn die Aufgabe „Schreibzugriffe im Lauf erlauben" eingeschaltet hat.',
+        };
       }
       // Im Projekt-Chat meint „meine Boards" die des Projekts; `scope: 'all'` öffnet alle.
       const scopeGroupId = args.scope === 'all' ? null : (state.project?.id ?? null);
@@ -1785,7 +1820,8 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
           return { error: 'Keine Berechtigung, dieses Board zu bearbeiten.' };
         }
         if (action === 'delete_column') {
-          // Eine leere Spalte geht sofort; mit Karten fragt der Chat erst, wohin sie wandern.
+          // Immer zweistufig, auch für eine leere Spalte: der gespeicherte Stand hinkt dem offenen
+          // Board nach, und ein MCP-Client, der erst die Rückfrage holt, darf nichts löschen.
           const board = await loadBoardState(boardId, userId);
           if (!board) return { error: 'Board nicht gefunden oder kein Zugriff.' };
           const columnId = resolveBoardStatusId(board.fields, column);
@@ -1794,26 +1830,28 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
           const count = board.rows.filter(
             (r) => r.cells[BOARD_STATUS_FIELD_ID] === columnId
           ).length;
-          if (count > 0) {
-            const targetId = args.moveCardsTo
-              ? resolveBoardStatusId(board.fields, args.moveCardsTo)
-              : null;
-            const target = boardStatusOptions(board.fields).find((o) => o.id === targetId)?.name;
-            if (!target) {
-              return {
-                error: `In „${name}" liegen ${count} Karte(n). Frag, in welche Spalte sie wandern sollen, und gib sie als moveCardsTo mit.`,
-              };
-            }
-            const stop = confirmGate({
-              state,
-              threadId,
-              confirm: args.confirm ?? false,
-              question: `Soll die Spalte „${name}" gelöscht werden? Ihre ${count === 1 ? '1 Karte wandert' : `${count} Karten wandern`} nach „${target}".`,
-            });
-            if (stop) {
-              if ('note' in stop) groundNote(sourceRegistry, 'Bestätigung nötig', stop.note);
-              return stop;
-            }
+          const targetId = args.moveCardsTo
+            ? resolveBoardStatusId(board.fields, args.moveCardsTo)
+            : null;
+          const target = boardStatusOptions(board.fields).find((o) => o.id === targetId)?.name;
+          if (count > 0 && !target) {
+            return {
+              error: `In „${name}" liegen ${count} Karte(n). Frag, in welche Spalte sie wandern sollen, und gib sie als moveCardsTo mit.`,
+            };
+          }
+          const question =
+            count > 0
+              ? `Soll die Spalte „${name}" gelöscht werden? Ihre ${count === 1 ? '1 Karte wandert' : `${count} Karten wandern`} nach „${target}".`
+              : `Soll die leere Spalte „${name}" gelöscht werden?${target ? ` Karten, die inzwischen darin liegen, wandern nach „${target}".` : ''}`;
+          const stop = confirmGate({
+            state,
+            threadId,
+            confirm: args.confirm ?? false,
+            question,
+          });
+          if (stop) {
+            if ('note' in stop) groundNote(sourceRegistry, 'Bestätigung nötig', stop.note);
+            return stop;
           }
         }
         try {
