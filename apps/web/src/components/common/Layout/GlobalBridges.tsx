@@ -19,6 +19,9 @@ export function GlobalBridges() {
   const onStartPage = pathname === '/' || pathname === '/start' || pathname.startsWith('/start/');
   // Wrapped is a full-screen story whose bottom edge holds its own navigation.
   const onWrapped = pathname === '/wrapped' || pathname.startsWith('/wrapped/');
+  // The article editor's edges hold its own tools: the bar over the keyboard, the sheets on a
+  // phone and the chat's composer at the bottom right.
+  const inArticleEditor = /^\/sites\/[^/]+\/blog\/[^/]+/.test(pathname);
 
   useDesktopMenu();
 
@@ -47,7 +50,7 @@ export function GlobalBridges() {
     <Suspense fallback={null}>
       <FeedbackWidget
         variant={feedbackButton === 'off' ? 'text' : feedbackButton}
-        showLauncher={feedbackButton !== 'off' && !onStartPage && !onWrapped}
+        showLauncher={feedbackButton !== 'off' && !onStartPage && !onWrapped && !inArticleEditor}
       />
     </Suspense>
   );

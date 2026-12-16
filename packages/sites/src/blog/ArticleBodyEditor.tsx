@@ -1,24 +1,20 @@
-import {
-  type ArticleDoc,
-  type ArticleNode,
-  isSafeLinkHref,
-  SITE_POST_BODY_MAX,
-} from '@gruenerator/contracts';
+import { type ArticleDoc, type ArticleNode, SITE_POST_BODY_MAX } from '@gruenerator/contracts';
 import { articleRichTextExtensions } from '@gruenerator/contracts/sites-richtext';
-import { cn } from '@gruenerator/shared/utils';
+import { useIsTouchDevice } from '@gruenerator/shared/hooks';
 import { Popover, PopoverContent, PopoverTrigger } from '@gruenerator/ui';
 import { ListKeymap } from '@tiptap/extension-list';
 import { CharacterCount, Dropcursor, Placeholder, UndoRedo } from '@tiptap/extensions';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { BubbleMenu, FloatingMenu } from '@tiptap/react/menus';
 import { useEffect, useState } from 'react';
-import { FiBold, FiItalic, FiLink, FiPlus } from 'react-icons/fi';
+import { FiPlus } from 'react-icons/fi';
 
 import { addBlock, ARTICLE_BLOCKS } from './editor/articleBlocks';
-import { ASSIST_ACTIONS, type AssistAction } from './editor/assist';
+import { type AssistAction } from './editor/assist';
 import { ArticleBlockKeys } from './editor/blockCommands';
 import { BlockMenu, SlashMenuKeys, slashQueryOf, useSlashMenu } from './editor/BlockMenu';
 import { EditorPicture, EditorQuote } from './editor/nodeViews';
+import { TextToolButtons, TextToolPanel, type TextPanel } from './editor/TextTools';
 
 import '../styles/components/article-editor.css';
 
@@ -68,54 +64,8 @@ const extensions = [
   SlashMenuKeys,
 ];
 
-function LinkField({ editor, onDone }: { editor: Editor; onDone: () => void }) {
-  const current: unknown = editor.getAttributes('link')['href'];
-  const [href, setHref] = useState(typeof current === 'string' ? current : '');
-  const [error, setError] = useState('');
-  const apply = () => {
-    const value = href.trim();
-    if (!value) {
-      editor.chain().focus().extendMarkRange('link').unsetLink().run();
-      onDone();
-      return;
-    }
-    const target = /^(https?:|mailto:|tel:)/.test(value) ? value : `https://${value}`;
-    if (!isSafeLinkHref(target)) {
-      setError('Nur Adressen mit https://, mailto: oder tel:');
-      return;
-    }
-    editor.chain().focus().extendMarkRange('link').setLink({ href: target }).run();
-    onDone();
-  };
-  return (
-    <div className="flex flex-col gap-1 border-t border-grey-200 p-1.5 dark:border-grey-700">
-      <div className="flex gap-xs">
-        <input
-          // eslint-disable-next-line jsx-a11y/no-autofocus -- opened to type the address now
-          autoFocus
-          aria-label="Link-Adresse"
-          placeholder="Adresse einfügen"
-          value={href}
-          onChange={(event) => setHref(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              apply();
-            }
-            if (event.key === 'Escape') onDone();
-          }}
-          className="article-field min-w-56"
-        />
-        <button type="button" className="article-pill is-filled" onClick={apply}>
-          Setzen
-        </button>
-      </div>
-      {error && <p className="m-0 text-xs text-red-700">{error}</p>}
-    </div>
-  );
-}
-
-/** The bar over marked text: emphasis, link and Grünerieren. */
+/** The bar over marked text: emphasis, link and Grünerieren. With a mouse only; on touch the
+ * same tools sit over the keyboard (`KeyboardBar`), clear of the phone's own selection menu. */
 function SelectionBar({
   editor,
   onAssist,
@@ -123,15 +73,7 @@ function SelectionBar({
   editor: Editor;
   onAssist: ArticleBodyEditorProps['onAssist'];
 }) {
-  const [panel, setPanel] = useState<'link' | 'assist' | null>(null);
-  const state = useEditorState({
-    editor,
-    selector: ({ editor: e }) => ({
-      bold: e.isActive('bold'),
-      italic: e.isActive('italic'),
-      link: e.isActive('link'),
-    }),
-  });
+  const [panel, setPanel] = useState<TextPanel>(null);
   return (
     <BubbleMenu
       editor={editor}
@@ -142,63 +84,11 @@ function SelectionBar({
       className="article-pop"
     >
       <div role="toolbar" aria-label="Text bearbeiten" className="flex items-center gap-0.5 p-1">
-        <button
-          type="button"
-          className={cn('article-icon-button', state.bold && 'is-on')}
-          aria-label="Fett"
-          aria-pressed={state.bold}
-          onClick={() => editor.chain().focus().toggleBold().run()}
-        >
-          <FiBold aria-hidden />
-        </button>
-        <button
-          type="button"
-          className={cn('article-icon-button', state.italic && 'is-on')}
-          aria-label="Kursiv"
-          aria-pressed={state.italic}
-          onClick={() => editor.chain().focus().toggleItalic().run()}
-        >
-          <FiItalic aria-hidden />
-        </button>
-        <button
-          type="button"
-          className={cn('article-icon-button', (state.link || panel === 'link') && 'is-on')}
-          aria-label="Link"
-          aria-expanded={panel === 'link'}
-          onClick={() => setPanel(panel === 'link' ? null : 'link')}
-        >
-          <FiLink aria-hidden />
-        </button>
-        {onAssist && (
-          <>
-            <span aria-hidden className="mx-0.5 h-6 w-px bg-grey-200 dark:bg-grey-700" />
-            <button
-              type="button"
-              className={cn('article-text-button is-brand', panel === 'assist' && 'is-on')}
-              aria-expanded={panel === 'assist'}
-              onClick={() => setPanel(panel === 'assist' ? null : 'assist')}
-            >
-              Grünerieren
-            </button>
-          </>
-        )}
+        <TextToolButtons editor={editor} onAssist={onAssist} panel={panel} onPanel={setPanel} />
       </div>
-      {panel === 'link' && <LinkField editor={editor} onDone={() => setPanel(null)} />}
-      {panel === 'assist' && onAssist && (
-        <div className="flex flex-col border-t border-grey-200 p-1 dark:border-grey-700">
-          {ASSIST_ACTIONS.map((action) => (
-            <button
-              key={action.id}
-              type="button"
-              className="article-menu-item"
-              onClick={() => {
-                setPanel(null);
-                onAssist(action.id);
-              }}
-            >
-              {action.label}
-            </button>
-          ))}
+      {panel && (
+        <div className="border-t border-grey-200 dark:border-grey-700">
+          <TextToolPanel editor={editor} onAssist={onAssist} panel={panel} onPanel={setPanel} />
         </div>
       )}
     </BubbleMenu>
@@ -274,6 +164,9 @@ export default function ArticleBodyEditor({
   readOnly = false,
 }: ArticleBodyEditorProps) {
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
+  // Touch gets its tools over the keyboard (the page's `KeyboardBar`): floating menus there fight
+  // the phone's own selection handles and sit under the thumb.
+  const touch = useIsTouchDevice();
   const editor = useEditor({
     editable: !readOnly,
     extensions,
@@ -298,8 +191,8 @@ export default function ArticleBodyEditor({
       <EditorContent editor={editor} />
       {!readOnly && (
         <>
-          <SelectionBar editor={editor} onAssist={onAssist} />
-          <EmptyLineAdd editor={editor} />
+          {!touch && <SelectionBar editor={editor} onAssist={onAssist} />}
+          {!touch && <EmptyLineAdd editor={editor} />}
           <SlashMenu editor={editor} frame={frame} />
         </>
       )}

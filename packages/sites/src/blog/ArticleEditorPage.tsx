@@ -13,9 +13,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
   Skeleton,
   useAnnouncement,
 } from '@gruenerator/ui';
@@ -32,17 +29,14 @@ import {
   useState,
 } from 'react';
 import {
-  FiArrowDown,
   FiArrowLeft,
-  FiArrowUp,
-  FiBold,
+  FiCornerUpLeft,
+  FiCornerUpRight,
   FiExternalLink,
-  FiItalic,
   FiMessageCircle,
   FiMoreVertical,
   FiPlus,
   FiSettings,
-  FiTrash2,
   FiX,
 } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
@@ -69,13 +63,13 @@ import {
 } from '../SitesContext';
 
 import { BlogApiError, useSitePost, useSitePostActions, useSiteTerms } from './blogApi';
-import { addBlock, ARTICLE_BLOCKS } from './editor/articleBlocks';
 import { type AssistAction, assistPrompt, markedPassage } from './editor/assist';
-import { blockAtPoint, currentBlock, deleteBlock, moveBlock } from './editor/blockCommands';
-import { BlockMenu } from './editor/BlockMenu';
+import { blockAtPoint, currentBlock } from './editor/blockCommands';
+import { KeyboardBar } from './editor/KeyboardBar';
 import { ArticleOutline, BlockLibrary } from './editor/LeftPanels';
 import { type CheckTarget } from './editor/publishCheck';
 import { ArticleTab, BlockTab, CheckView, type SideView } from './editor/SettingsPanel';
+import { SidePanel } from './editor/SidePanel';
 import { type ArticleSaveState, useArticleDraft } from './useArticleDraft';
 
 /** Clicking these opens their settings. Text blocks are written, not set up: a click there
@@ -379,12 +373,12 @@ function ArticleEditor({
             </TopBarIconButton>
             {!focusMode && !readOnly && (
               <>
-                <TopBarDivider className="max-[760px]:hidden" />
+                <TopBarDivider className="hidden min-[761px]:block" />
                 <TopBarIconButton
                   label="Blöcke"
                   pressed={left === 'library'}
                   onClick={() => setLeft(left === 'library' ? null : 'library')}
-                  className="max-[760px]:hidden"
+                  className="hidden min-[761px]:inline-flex"
                 >
                   <FiPlus />
                 </TopBarIconButton>
@@ -403,13 +397,16 @@ function ArticleEditor({
           <>
             {!readOnly && (
               <>
-                <HistoryButtons
-                  canUndo={history?.undo ?? false}
-                  canRedo={history?.redo ?? false}
-                  onUndo={() => editor?.chain().focus().undo().run()}
-                  onRedo={() => editor?.chain().focus().redo().run()}
-                />
-                <TopBarDivider className="max-md:hidden" />
+                {/* On a phone the bar needs the room; undo and redo wait in the menu there. */}
+                <div className="hidden items-center min-[761px]:flex">
+                  <HistoryButtons
+                    canUndo={history?.undo ?? false}
+                    canRedo={history?.redo ?? false}
+                    onUndo={() => editor?.chain().focus().undo().run()}
+                    onRedo={() => editor?.chain().focus().redo().run()}
+                  />
+                  <TopBarDivider className="max-md:hidden" />
+                </div>
               </>
             )}
             {!focusMode && chat && (
@@ -438,6 +435,26 @@ function ArticleEditor({
                 </TopBarIconButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-52">
+                {!readOnly && (
+                  <>
+                    <DropdownMenuItem
+                      className="min-[761px]:hidden"
+                      disabled={!history?.undo}
+                      onSelect={() => editor?.chain().focus().undo().run()}
+                    >
+                      <FiCornerUpLeft aria-hidden />
+                      Rückgängig
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="min-[761px]:hidden"
+                      disabled={!history?.redo}
+                      onSelect={() => editor?.chain().focus().redo().run()}
+                    >
+                      <FiCornerUpRight aria-hidden />
+                      Wiederholen
+                    </DropdownMenuItem>
+                  </>
+                )}
                 {publicUrl && (
                   <DropdownMenuItem asChild>
                     <a href={publicUrl} target="_blank" rel="noreferrer">
@@ -450,7 +467,7 @@ function ArticleEditor({
                   <DropdownMenuCheckboxItem
                     checked={left === 'outline'}
                     onCheckedChange={(on) => setLeft(on ? 'outline' : null)}
-                    className="max-[760px]:hidden"
+                    className="hidden min-[761px]:flex"
                   >
                     Gliederung
                   </DropdownMenuCheckboxItem>
@@ -532,7 +549,9 @@ function ArticleEditor({
 
         <main
           className={cn(
-            'min-w-0 flex-1 overflow-y-auto max-[760px]:pb-16',
+            // On touch the keyboard and its bar lie over the text; the room below keeps the last
+            // lines reachable.
+            'min-w-0 flex-1 overflow-y-auto overscroll-contain pointer-coarse:pb-[calc(var(--mobile-keyboard-offset,0px)+4rem)]',
             framed && 'bg-grey-100 py-lg dark:bg-grey-900'
           )}
         >
@@ -541,7 +560,7 @@ function ArticleEditor({
               'mx-auto flex flex-col gap-md bg-background-pure',
               framed
                 ? 'rounded-2xl px-5 py-6 shadow-lg'
-                : 'max-w-[800px] px-[60px] py-7 max-[760px]:px-5'
+                : 'max-w-[800px] px-5 py-7 min-[761px]:px-[60px]'
             )}
             // The device's width, like the site editor's canvas.
             style={framed ? { maxWidth: sheetWidth } : undefined}
@@ -592,26 +611,26 @@ function ArticleEditor({
         </main>
 
         {showSide && (
-          <aside
-            aria-label={SIDE_LABELS[side]}
-            className={cn(
-              'flex shrink-0 flex-col border-l border-grey-200 bg-background-pure max-[1100px]:absolute max-[1100px]:inset-y-0 max-[1100px]:right-0 max-[1100px]:z-30 max-[1100px]:shadow-xl max-[760px]:w-full dark:border-grey-700',
-              // pb-20 keeps the settings clear of the app's floating Support button; the chat
-              // runs to the bottom edge, as in the site editor.
-              side === 'ki' ? 'w-[400px]' : 'w-[328px] overflow-y-auto pb-20'
-            )}
+          <SidePanel
+            key={side === 'ki' ? 'ki' : side === 'check' ? 'check' : 'settings'}
+            label={SIDE_LABELS[side]}
+            full={side === 'ki'}
+            wide={side === 'ki'}
+            onClose={() => setSide(null)}
           >
             {side === 'ki' && chat ? (
               <ChatPanel chat={chat} />
             ) : side === 'check' ? (
-              <CheckView
-                fields={fields}
-                onFix={fix}
-                onClose={() => setSide(null)}
-                onPublish={() => void runPublish('publish')}
-                publishing={publish.isPending}
-                published={published}
-              />
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                <CheckView
+                  fields={fields}
+                  onFix={fix}
+                  onClose={() => setSide(null)}
+                  onPublish={() => void runPublish('publish')}
+                  publishing={publish.isPending}
+                  published={published}
+                />
+              </div>
             ) : (
               <>
                 <div className="flex items-center border-b border-grey-200 pr-2 dark:border-grey-700">
@@ -637,35 +656,35 @@ function ArticleEditor({
                     <FiX aria-hidden />
                   </button>
                 </div>
-                {side === 'article' ? (
-                  <ArticleTab
-                    fields={fields}
-                    change={change}
-                    saved={saved}
-                    terms={terms}
-                    locale={locale}
-                    readOnly={readOnly}
-                    isAdmin={isAdmin}
-                    issues={issues}
-                    publicSlugPrefix={
-                      publicOrigin ? `${publicOrigin}/${site.subdomain}` : site.subdomain
-                    }
-                    onUnpublish={() => void runPublish('unpublish')}
-                    onTrash={() => setConfirmTrash(true)}
-                    publishing={publish.isPending}
-                  />
-                ) : editor ? (
-                  <BlockTab editor={editor} readOnly={readOnly} />
-                ) : null}
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
+                  {side === 'article' ? (
+                    <ArticleTab
+                      fields={fields}
+                      change={change}
+                      saved={saved}
+                      terms={terms}
+                      locale={locale}
+                      readOnly={readOnly}
+                      isAdmin={isAdmin}
+                      issues={issues}
+                      publicSlugPrefix={
+                        publicOrigin ? `${publicOrigin}/${site.subdomain}` : site.subdomain
+                      }
+                      onUnpublish={() => void runPublish('unpublish')}
+                      onTrash={() => setConfirmTrash(true)}
+                      publishing={publish.isPending}
+                    />
+                  ) : editor ? (
+                    <BlockTab editor={editor} readOnly={readOnly} />
+                  ) : null}
+                </div>
               </>
             )}
-          </aside>
+          </SidePanel>
         )}
       </div>
 
-      {editor && !readOnly && !focusMode && (
-        <MobileBar editor={editor} onShorten={runAssist && (() => runAssist('kuerzer'))} />
-      )}
+      {editor && !readOnly && <KeyboardBar editor={editor} onAssist={runAssist} />}
 
       <ConfirmAlert
         open={confirmTrash}
@@ -695,80 +714,6 @@ function ChatPanel({ chat }: { chat: SitesAssistant }) {
   return (
     <div className="min-h-0 flex-1">
       <Panel openingQuestions={ARTICLE_QUESTIONS} />
-    </div>
-  );
-}
-
-/** On a phone the helpers sit in a bar at the bottom. */
-function MobileBar({ editor, onShorten }: { editor: Editor; onShorten: (() => void) | null }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div
-      role="toolbar"
-      aria-label="Bearbeiten"
-      className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-grey-200 bg-background-pure px-2 py-1.5 min-[761px]:hidden dark:border-grey-700"
-    >
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <button type="button" className="article-icon-button" aria-label="Block einfügen">
-            <FiPlus aria-hidden />
-          </button>
-        </PopoverTrigger>
-        <PopoverContent side="top" align="start" className="w-72 p-1.5">
-          <BlockMenu
-            blocks={ARTICLE_BLOCKS}
-            onPick={(block) => {
-              setOpen(false);
-              addBlock(editor, block);
-            }}
-          />
-        </PopoverContent>
-      </Popover>
-      <button
-        type="button"
-        className="article-icon-button"
-        aria-label="Fett"
-        onClick={() => editor.chain().focus().toggleBold().run()}
-      >
-        <FiBold aria-hidden />
-      </button>
-      <button
-        type="button"
-        className="article-icon-button"
-        aria-label="Kursiv"
-        onClick={() => editor.chain().focus().toggleItalic().run()}
-      >
-        <FiItalic aria-hidden />
-      </button>
-      {onShorten && (
-        <button type="button" className="article-text-button is-brand" onClick={onShorten}>
-          Kürzer
-        </button>
-      )}
-      <button
-        type="button"
-        className="article-icon-button"
-        aria-label="Nach oben"
-        onClick={() => moveBlock(editor, -1)}
-      >
-        <FiArrowUp aria-hidden />
-      </button>
-      <button
-        type="button"
-        className="article-icon-button"
-        aria-label="Nach unten"
-        onClick={() => moveBlock(editor, 1)}
-      >
-        <FiArrowDown aria-hidden />
-      </button>
-      <button
-        type="button"
-        className="article-icon-button"
-        aria-label="Block löschen"
-        onClick={() => deleteBlock(editor)}
-      >
-        <FiTrash2 aria-hidden />
-      </button>
     </div>
   );
 }

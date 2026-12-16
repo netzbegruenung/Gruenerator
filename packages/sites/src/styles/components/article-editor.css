@@ -242,14 +242,17 @@
   padding: 0 0.625rem;
 }
 
-.article-icon-button:hover,
-.article-text-button:hover {
-  background: var(--color-grey-100, #f2f2f2);
-}
+/* Hover only where there is a pointer that hovers: a tap would leave it stuck on. */
+@media (hover: hover) and (pointer: fine) {
+  .article-icon-button:hover,
+  .article-text-button:hover {
+    background: var(--color-grey-100, #f2f2f2);
+  }
 
-[data-theme='dark'] .article-icon-button:hover,
-[data-theme='dark'] .article-text-button:hover {
-  background: var(--color-grey-800, #333);
+  [data-theme='dark'] .article-icon-button:hover,
+  [data-theme='dark'] .article-text-button:hover {
+    background: var(--color-grey-800, #333);
+  }
 }
 
 .article-icon-button:disabled,
@@ -290,14 +293,24 @@
   cursor: pointer;
 }
 
-.article-menu-item:hover,
-.article-menu-item.is-active {
+.article-menu-item.is-active,
+.article-menu-item:active {
   background: var(--color-primary-50, #f0f8f4);
 }
 
-[data-theme='dark'] .article-menu-item:hover,
-[data-theme='dark'] .article-menu-item.is-active {
+[data-theme='dark'] .article-menu-item.is-active,
+[data-theme='dark'] .article-menu-item:active {
   background: color-mix(in srgb, var(--color-primary-500, #46962b) 20%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .article-menu-item:hover {
+    background: var(--color-primary-50, #f0f8f4);
+  }
+
+  [data-theme='dark'] .article-menu-item:hover {
+    background: color-mix(in srgb, var(--color-primary-500, #46962b) 20%, transparent);
+  }
 }
 
 .article-menu-item.is-danger {
@@ -317,8 +330,11 @@
   cursor: pointer;
 }
 
-.article-add-button:hover {
-  background: var(--color-primary-700, #264d3a);
+/* Hover only where there is a pointer that hovers: a tap would leave it stuck on. */
+@media (hover: hover) and (pointer: fine) {
+  .article-add-button:hover {
+    background: var(--color-primary-700, #264d3a);
+  }
 }
 
 .article-pill {
@@ -337,9 +353,12 @@
   cursor: pointer;
 }
 
-.article-pill:hover {
-  border-color: var(--color-primary-500, #46962b);
-  background: var(--color-primary-50, #f0f8f4);
+/* Hover only where there is a pointer that hovers: a tap would leave it stuck on. */
+@media (hover: hover) and (pointer: fine) {
+  .article-pill:hover {
+    border-color: var(--color-primary-500, #46962b);
+    background: var(--color-primary-50, #f0f8f4);
+  }
 }
 
 .article-pill.is-filled {
@@ -349,8 +368,11 @@
   font-weight: 700;
 }
 
-.article-pill.is-filled:hover {
-  background: var(--color-primary-700, #264d3a);
+/* Hover only where there is a pointer that hovers: a tap would leave it stuck on. */
+@media (hover: hover) and (pointer: fine) {
+  .article-pill.is-filled:hover {
+    background: var(--color-primary-700, #264d3a);
+  }
 }
 
 .article-field {
@@ -417,9 +439,12 @@
   cursor: pointer;
 }
 
-.article-tile:hover {
-  background: var(--color-primary-50, #f0f8f4);
-  color: var(--color-primary-700, #264d3a);
+/* Hover only where there is a pointer that hovers: a tap would leave it stuck on. */
+@media (hover: hover) and (pointer: fine) {
+  .article-tile:hover {
+    background: var(--color-primary-50, #f0f8f4);
+    color: var(--color-primary-700, #264d3a);
+  }
 }
 
 /* The settings' sections fold away like in the design. */
@@ -525,4 +550,81 @@
 
 [data-theme='dark'] .article-tab[aria-pressed='true'] {
   color: inherit;
+}
+
+/* ── Touch ────────────────────────────────────────────────────────────────── */
+
+/* Controls are pressed, not read: no text selection or callout on a long press, no wait for a
+   double tap, and a visible press. */
+.article-icon-button,
+.article-text-button,
+.article-menu-item,
+.article-add-button,
+.article-pill,
+.article-tile,
+.article-tab,
+.article-segments button {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.article-icon-button:active,
+.article-text-button:active {
+  background: var(--color-grey-100, #f2f2f2);
+}
+
+[data-theme='dark'] .article-icon-button:active,
+[data-theme='dark'] .article-text-button:active {
+  background: var(--color-grey-800, #333);
+}
+
+@media (pointer: coarse) {
+  /* A finger needs 44px; below 16px iOS zooms into a field and stays zoomed. */
+  .article-icon-button,
+  .article-text-button {
+    height: 2.75rem;
+    min-width: 2.75rem;
+  }
+
+  .article-field,
+  .article-inline-field {
+    font-size: 1rem;
+  }
+}
+
+/* The bar over the keyboard: it follows the keyboard, and with the keyboard closed it keeps clear
+   of the home indicator. */
+.article-keyboard-bar {
+  bottom: var(--mobile-keyboard-offset, 0px);
+  padding-bottom: max(
+    0px,
+    calc(env(safe-area-inset-bottom, 0px) - var(--mobile-keyboard-offset, 0px))
+  );
+}
+
+/* The phone's sheet slides between its heights; while dragged it follows the finger. */
+@media (max-width: 760px) {
+  .article-sheet {
+    transition: height 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+    animation: article-sheet-in 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .article-sheet.is-dragging {
+    transition: none;
+  }
+}
+
+@keyframes article-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .article-sheet {
+    transition: none;
+    animation: none;
+  }
 }
