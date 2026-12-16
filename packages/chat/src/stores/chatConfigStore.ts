@@ -399,6 +399,8 @@ export interface ChatRequestContext {
   currentCanvas?: CurrentCanvas;
   /** The Website open in the Sites editor and its selection (KI-Seitenleiste). */
   currentSite?: CurrentSite;
+  /** The site creator: the chat leads through a new Website. */
+  siteCreate?: boolean;
 }
 
 export type ChatRequestContextProvider = () => Promise<ChatRequestContext> | ChatRequestContext;
