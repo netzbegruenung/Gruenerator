@@ -8,7 +8,7 @@ import { getContractsClient } from '@gruenerator/shared/api';
 import { useAuth } from '@gruenerator/shared/hooks';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useRouter } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -18,7 +18,6 @@ import {
   Text,
   useWindowDimensions,
   View,
-  type ViewInstance,
 } from 'react-native';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -178,10 +177,6 @@ function CreatorConversation({ firstName, theme }: { firstName: string | null; t
   const [state, setState] = useState<CreatorState>(EMPTY_CREATOR_STATE);
   // The thread's keyboard avoidance measures from its own top, which here sits below the
   // header and the phone: without this the composer stays behind the keyboard.
-  const chatRef = useRef<ViewInstance>(null);
-  const [chatTop, setChatTop] = useState(0);
-  const measureChat = () =>
-    chatRef.current?.measureInWindow((_x: number, y: number) => setChatTop(Math.round(y)));
 
   const creator = useMemo<SiteCreatorContextValue>(
     () => ({
@@ -228,11 +223,10 @@ function CreatorConversation({ firstName, theme }: { firstName: string | null; t
             <Text style={styles.editorLabel}>Im Editor öffnen</Text>
           </Pressable>
         ) : null}
-        <View ref={chatRef} style={styles.chat} onLayout={measureChat}>
+        <View style={styles.chat}>
           <AssistantThread
             theme={theme}
             transparent
-            keyboardVerticalOffset={chatTop}
             openingMessage={SITE_CREATE_OPENING.text}
             placeholder={SITE_CREATE_OPENING.example}
             composerHint={SITE_CREATE_OPENING.hint}
