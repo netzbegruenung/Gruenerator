@@ -35,6 +35,7 @@ const PERSISTENT: Record<string, [number, string]> = {
   'apps/web/src/components/routing/AuthSplash.tsx': [2, STATE],
   'apps/web/src/features/admin/tabs/ContentSyncTab.tsx': [1, STATE],
   'apps/web/src/features/admin/tabs/GlossarTab.tsx': [1, STATE],
+  'apps/web/src/features/admin/tabs/OffboardingTab.tsx': [3, STATE],
   'apps/web/src/features/admin/tabs/ReportsTab.tsx': [1, STATE],
   'apps/web/src/features/agents/AgentConversionDialog.tsx': [2, STATE],
   'apps/web/src/features/agentura/components/SharingPanel.tsx': [1, STATE],
@@ -89,6 +90,10 @@ const PERSISTENT: Record<string, [number, string]> = {
   'packages/sites/src/blog/ArticleEditorPage.tsx': [2, STATE],
   'packages/sites/src/components/common/LoadErrorState.tsx': [1, STATE],
   'packages/sites/src/components/editor/common/AddItemButton.tsx': [1, STATE],
+  'packages/sites/src/create/CreateChat.tsx': [
+    1,
+    'conversation log: every line stays in the conversation',
+  ],
   'packages/sites/src/editor/EditorSkeleton.tsx': [1, STATE],
   'packages/sites/src/editor/sidebar/PagePanel.tsx': [1, STATE],
   'packages/sites/src/pages/EditPage.tsx': [1, STATE],

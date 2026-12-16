@@ -238,6 +238,15 @@ export function makeBlogWriteTool(ctx: PersonalToolCtx): Tool {
   return tool({
     description: `Legt einen Blog-Artikel einer Website als Entwurf an (ohne "artikel") oder ändert einen (mit "artikel" und "rev" aus blog_lesen). Nur die genannten Felder ändern sich. Gespeichert wird der Arbeitsstand: ein Entwurf bleibt privat, bei einem veröffentlichten Artikel bleibt online der alte Stand, bis blog_artikel_veroeffentlichen ihn erneuert.
 
+NUTZE WENN die Person einen Blogbeitrag oder Artikel für ihre Website oder ihren Blog will: leg ihn gleich als Entwurf an, statt ihn erst in den Chat zu schreiben, und frag nicht vorher, ob du ihn anlegen sollst (ein Entwurf ist privat). "site" darfst du weglassen, wenn die Person nur eine Website hat; bei mehreren nennt die Antwort sie, dann frag. Danach im Chat nur kurz sagen, was drinsteht, und den Link nennen.
+
+So schreibst du einen neuen Artikel:
+- immer "titel", "text", "kurzfassung" (ein, zwei Sätze für die Übersicht) und eine passende Kategorie in "kategorien"; vorhandene Kategorien aus blog_lesen bevorzugen.
+- Der Titel steht schon über dem Text: "text" beginnt nicht mit dem Titel als Überschrift, sondern mit dem ersten Absatz.
+- Fett nur für einzelne Wörter oder kurze Wendungen, nie einen ganzen Absatz.
+- Keine Platzhalter wie „[Name einfügen]“: was du nicht weißt, lass weg oder formuliere allgemein, und sag es danach im Chat.
+- Der Blog hat keine Kommentare: kein „Schreibt es in die Kommentare“; als Aufruf passen Kontakt, Termine oder Mitmachen.
+
 - "ersetzen" ändert einzelne Stellen eines bestehenden Artikels: je Eintrag "alt" wörtlich aus "text" von blog_lesen (muss genau einmal vorkommen) und "neu". Für eine überarbeitete Stelle immer "ersetzen" statt "text" — der Rest bleibt dann sicher, wie er ist.
 - "text" als Markdown ersetzt den ganzen Text: Absätze, "## " und "### ", Listen, **fett**, *kursiv*, Links [Text](https://…), Zitate mit "> " (letzte Zeile "> — Name, Funktion" nennt, wer es sagt), eine Infobox mit "> [!info]" in der ersten Zeile, "---" als Trenner, Bilder als eigene Zeile ![Beschreibung](stock:<Stichwort>) oder ![Beschreibung](mediathek:<id> "Bildunterschrift"). Jedes Bild braucht eine Beschreibung. Beim Umschreiben Links, Bilder, Zitate, Infoboxen und Hervorhebungen aus blog_lesen übernehmen.
 - "titelbild": stock:<Stichwort>, mediathek:<id> oder ein Bildpfad aus blog_lesen; "" entfernt es.
@@ -277,12 +286,20 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
       if (args.text !== undefined && args.ersetzen) {
         return { error: 'Entweder "text" oder "ersetzen", nicht beides.' };
       }
-      let markdown = args.text === undefined ? undefined : realLineBreaks(args.text);
-      if (args.ersetzen) {
-        if (!args.artikel) return { error: '"ersetzen" braucht "artikel".' };
+      if (args.ersetzen && !args.artikel) return { error: '"ersetzen" braucht "artikel".' };
+      let existing: SitePostListItem | null = null;
+      if (args.artikel) {
         const ref = await findPost(userId, site.id, args.artikel);
         if (!ref.ok) return failure(ref);
-        const stored = await getSitePost(userId, site.id, ref.value.id);
+        existing = ref.value;
+      }
+
+      let markdown =
+        args.text === undefined
+          ? undefined
+          : dropTitleHeading(realLineBreaks(args.text), args.titel ?? existing?.title ?? '');
+      if (args.ersetzen && existing) {
+        const stored = await getSitePost(userId, site.id, existing.id);
         if (!stored.ok) return failure(stored);
         const replaced = replacePassages(articleDocToMarkdown(stored.value.body), args.ersetzen);
         if (!replaced.ok) return { error: replaced.message, note: 'Nichts ist gespeichert.' };
@@ -320,7 +337,7 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
       );
 
       let result: BlogResult<SitePost>;
-      if (!args.artikel) {
+      if (!existing) {
         const parsed = createSitePostBodySchema.safeParse(defined);
         if (!parsed.success) return invalidFields(parsed.error);
         result = await createSitePost(userId, site.id, parsed.data);
@@ -328,16 +345,14 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
         if (args.rev === undefined) {
           return { error: 'Zum Ändern fehlt "rev": erst blog_lesen, dann mit dieser rev.' };
         }
-        const ref = await findPost(userId, site.id, args.artikel);
-        if (!ref.ok) return failure(ref);
         if (body) {
           // Credit and width of a picture have no Markdown form: kept from the stored text.
-          const stored = await getSitePost(userId, site.id, ref.value.id);
+          const stored = await getSitePost(userId, site.id, existing.id);
           if (stored.ok) defined['body'] = keepPictureDetails(body, stored.value.body);
         }
         const parsed = updateSitePostBodySchema.safeParse({ ...defined, rev: args.rev });
         if (!parsed.success) return invalidFields(parsed.error);
-        result = await updateSitePost(userId, site.id, ref.value.id, parsed.data);
+        result = await updateSitePost(userId, site.id, existing.id, parsed.data);
       }
       if (!result.ok) return failure(result);
       const post = result.value;
@@ -365,6 +380,18 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
  */
 export function realLineBreaks(text: string): string {
   return text.includes('\\n') && !text.includes('\n') ? text.replaceAll('\\n', '\n') : text;
+}
+
+/**
+ * The editor shows the title above the text, so a text that opens with the title as a heading
+ * shows it twice. Models do that often: such a first heading is dropped.
+ */
+export function dropTitleHeading(markdown: string, title: string): string {
+  const match = /^\s*#{1,3}[ \t]+(.+?)[ \t]*#*[ \t]*(?:\n|$)/.exec(markdown);
+  if (!match || !title.trim()) return markdown;
+  const plain = (text: string) =>
+    text.replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  return plain(match[1]!) === plain(title) ? markdown.slice(match[0].length).trimStart() : markdown;
 }
 
 /** „ersetzen“: each old passage must stand in the text exactly once. */

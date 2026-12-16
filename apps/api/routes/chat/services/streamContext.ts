@@ -373,6 +373,7 @@ async function buildStreamContextInner({
     sharepicSizes: rawSharepicSizes,
     temporary: rawTemporary,
     currentSite: rawCurrentSite,
+    siteCreate: rawSiteCreate,
   } = body;
   // Voice surfaces send `{ role, content }`; every reader below expects `parts` (#6487).
   const clientMessages = contentToUIParts(rawClientMessages);
@@ -1627,6 +1628,10 @@ async function buildStreamContextInner({
           return null;
         }
       );
+    }
+    // The site creator: a thread without a site yet. An open site wins.
+    if (initialState.sitesEntitled && rawSiteCreate === true && !initialState.siteScope) {
+      initialState.siteCreate = true;
     }
   }
   if (memoryContext) {

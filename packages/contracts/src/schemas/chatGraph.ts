@@ -296,6 +296,10 @@ export const chatStreamBodySchema = z.object({
   // it, by id. The server binds the site tools to it after an editor-role
   // check; without the role the field is ignored. Additive (12/2026).
   currentSite: currentSiteSchema.nullish(),
+  // The site creator (/sites/erstellen): the chat leads through a new Website and builds it
+  // with site_anlegen. Ignored without the Sites entitlement or next to currentSite.
+  // Additive (12/2026).
+  siteCreate: z.boolean().nullish(),
   // The sharepic variant the user marked as "active for chat editing" (card
   // toggle). Targets the sharepic_edit branch; canvasId is set once the
   // variant has been minted into a canvas document.

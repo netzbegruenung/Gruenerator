@@ -5,6 +5,7 @@ import {
   buildPreLoopEditNotes,
   editOutcomeAfterPreamble,
   editOutcomeTail,
+  siteCreateNote,
   siteScopeNote,
 } from './artifactNotes.js';
 
@@ -699,5 +700,18 @@ describe('siteScopeNote (KI-Seitenleiste)', () => {
     expect(note).toContain('`ersetzen`');
     expect(note).toContain('Veröffentlichen darf nur');
     expect(note).not.toContain('sites_lesen');
+  });
+});
+
+describe('siteCreateNote (Website-Creator)', () => {
+  it('fehlt außerhalb des Creators', () => {
+    expect(siteCreateNote(makeState())).toBe('');
+  });
+
+  it('führt das Gespräch bis site_anlegen und steht in den Vorab-Notizen', () => {
+    const note = siteCreateNote(makeState({ siteCreate: true }));
+    expect(note).toContain('site_skizze');
+    expect(note).toContain('site_anlegen');
+    expect(buildPreLoopEditNotes(makeState({ siteCreate: true }))).toContain(note);
   });
 });

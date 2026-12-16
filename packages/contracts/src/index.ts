@@ -90,6 +90,7 @@ export {
   supportContract,
   adminSupportContract,
   adminContentSyncContract,
+  adminOffboardingContract,
   modelPreferencesContract,
   imageModelPreferenceContract,
   mcpServersContract,
@@ -234,6 +235,7 @@ export * from './schemas/adminReports.js';
 export * from './schemas/adminRenderBenchmark.js';
 export * from './schemas/support.js';
 export * from './schemas/adminContentSync.js';
+export * from './schemas/adminOffboarding.js';
 export * from './schemas/translation.js';
 export * from './schemas/modelPreferences.js';
 export * from './schemas/imageModelPreference.js';
@@ -280,6 +282,7 @@ export * from './schemas/siteDomains.js';
 export * from './schemas/siteClaim.js';
 export * from './schemas/siteGeneration.js';
 export * from './schemas/siteGenerated.js';
+export * from './schemas/siteDesign.js';
 export * from './schemas/texte.js';
 export * from './schemas/richtext.js';
 export * from './schemas/reisekosten.js';
