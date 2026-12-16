@@ -13,6 +13,7 @@ import {
 } from '@gruenerator/chat';
 import {
   SITE_CHOICE_EVENT,
+  SITE_CREATE_OPENING,
   SITE_CREATED_EVENT,
   SITE_SKETCH_EVENT,
   type SiteChoiceEventDetail,
@@ -136,13 +137,6 @@ function SitesChatPanel({
     />
   );
 }
-
-/** The creator's first message: what to tell it, with an example in the empty composer. */
-const CREATE_OPENING = {
-  text: 'Erzähl mir in ein paar Sätzen von dir: wer du bist, wofür du kandidierst und welche Themen dir wichtig sind. Stichpunkte reichen, ein Lebenslauf oder Flyer als PDF auch. Du siehst deine Website dabei entstehen und kannst danach alles im Editor ändern.',
-  example:
-    'Ich bin Anna, Erzieherin, und kandidiere für den Gemeinderat in Freiburg. Mir sind Radwege und Kinderbetreuung wichtig.',
-};
 
 /** Before the chat: the greeting with the person's first name and one pixel button to begin. */
 function CreateStart({ userName, onStart }: { userName: string | null; onStart: () => void }) {
@@ -301,8 +295,8 @@ function SiteCreateThread() {
         showToolToggles={false}
         plusMenu="upload"
         composerSlots={CREATE_COMPOSER_SLOTS}
-        composerDisclaimer="Nichts wird veröffentlicht: Deine Website bleibt ein Entwurf, bis du sie freigibst."
-        openingMessage={CREATE_OPENING}
+        composerDisclaimer={SITE_CREATE_OPENING.hint}
+        openingMessage={SITE_CREATE_OPENING}
       />
     </>
   );

@@ -1,4 +1,10 @@
-import { CreateSitePage, EditPage, SiteMediaPicker, SitesOverviewPage } from '@gruenerator/sites';
+import {
+  CreatePreviewPage,
+  CreateSitePage,
+  EditPage,
+  SiteMediaPicker,
+  SitesOverviewPage,
+} from '@gruenerator/sites';
 import { useMemo } from 'react';
 import { Navigate, useLocation, useMatch, useParams } from 'react-router-dom';
 
@@ -10,6 +16,7 @@ import { SitesProviderWeb } from './SitesProviderWeb';
 /**
  * `/sites` is the overview, `/sites/erstellen` creates a site, `/sites/<handle>` edits one.
  * `/sites/<handle>/blog` lists the site's articles, `/sites/<handle>/blog/<postId>` edits one.
+ * `/sites/erstellen/vorschau` is only the creator's phone, for the app's native creator.
  * `/sites/neu` was the create path until 11/2026; old links land on the create page.
  */
 export function SitesEditPage() {
@@ -20,6 +27,7 @@ export function SitesEditPage() {
   const postId = params.postId;
   // `/sites/erstellen` has its own route (with the sidebar), so it carries no `:handle`.
   const creating = useMatch('/sites/erstellen') !== null;
+  const previewing = useMatch('/sites/erstellen/vorschau') !== null;
   const handle = creating ? 'erstellen' : params.handle;
   const onBlog = useMatch('/sites/:handle/blog/*') !== null;
   const blog = useMemo(() => (onBlog ? { postId: postId ?? null } : null), [onBlog, postId]);
@@ -27,7 +35,9 @@ export function SitesEditPage() {
   if (handle === 'neu') return <Navigate to="/sites/erstellen" replace state={state} />;
   return (
     <SitesProviderWeb>
-      {!handle ? (
+      {previewing ? (
+        <CreatePreviewPage />
+      ) : !handle ? (
         <SitesOverviewPage />
       ) : handle === 'erstellen' ? (
         <CreateSitePage onBack={back} onExit={exit} />

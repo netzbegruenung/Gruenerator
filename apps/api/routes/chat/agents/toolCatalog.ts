@@ -1318,7 +1318,8 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
       tools.nuudel_umfrage_bearbeiten = makeNuudelEditTool(personalCtx);
       tools.nuudel_umfrage_loeschen = makeNuudelDeleteTool(personalCtx);
     }
-    // Hinter der Gruppe `sites` (`toolScope.ts`), nur mit Freischaltung und im Web;
+    // Hinter der Gruppe `sites` (`toolScope.ts`), nur mit Freischaltung, im Web und im
+    // Website-Creator der App (`sitesToolsAllowed`);
     // Veröffentlichen fragt über das Freigabe-Gate (`INTERNAL_APPROVAL_REQUIRED_TOOLS`).
     // Im Sites-Editor (`siteScope`) an die offene Website gebunden: kein Anlegen einer
     // weiteren, Veröffentlichen nur für Admins der Website.

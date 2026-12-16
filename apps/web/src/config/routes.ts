@@ -1094,6 +1094,8 @@ const standardRoutes: RouteConfig[] = [
   { path: '/sites', title: 'Sites', component: SitesEditPage, layoutMode: 'sidebarOnly' },
   // The creator keeps the sidebar; only the editor goes full screen.
   { path: '/sites/erstellen', component: SitesEditPage, layoutMode: 'sidebarOnly' },
+  // Only the creator's phone, for the app's native creator (it embeds this page).
+  { path: '/sites/erstellen/vorschau', component: SitesEditPage, layoutMode: 'noChrome' },
   { path: '/sites/:handle', component: SitesEditPage, layoutMode: 'immersive' },
   { path: '/sites/:handle/blog', component: SitesEditPage, layoutMode: 'immersive' },
   { path: '/sites/:handle/blog/:postId', component: SitesEditPage, layoutMode: 'immersive' },
