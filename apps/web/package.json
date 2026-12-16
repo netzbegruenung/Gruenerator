@@ -148,7 +148,7 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
-    "lint": "eslint .",
+    "lint": "NODE_OPTIONS=--max-old-space-size=6144 eslint .",
     "lint:fix": "eslint . --fix",
     "build:analyze": "npm run build && npm run analyze",
     "deps:check": "npx depcheck",
