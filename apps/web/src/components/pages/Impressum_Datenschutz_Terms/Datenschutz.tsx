@@ -58,7 +58,7 @@ const Datenschutz = () => {
   return (
     <div className="page-container">
       <h1>Datenschutzerklärung</h1>
-      <p>Stand: 4. Dezember 2026</p>
+      <p>Stand: 16. Dezember 2026</p>
 
       <h2>Einleitung</h2>
       <p>
@@ -634,6 +634,49 @@ const Datenschutz = () => {
         entfernen; mit dem Löschen Deines Kontos wird die Zuordnung gelöscht. Die Umfrage selbst
         bleibt bei nuudel, bis sie abläuft oder Du sie dort löschst. Rechtsgrundlage ist Art. 6 Abs.
         1 lit. b DSGVO.
+      </p>
+
+      <h3 id="konnektoren">Verbundene Konten (Konnektoren)</h3>
+      <p>
+        Unter „Konnektoren“ kannst Du ein Konto bei Google oder Microsoft mit dem GRÜNERATOR
+        verbinden. Die Verbindung kommt nur zustande, wenn Du sie selbst startest und im
+        Zustimmungsdialog des Anbieters freigibst. Der GRÜNERATOR erhält dabei Zugangstoken, die er
+        auf eigenen Servern über einen selbst betriebenen OAuth-Dienst (Nango) speichert. Mit ihnen
+        greift er nur im freigegebenen Umfang und nur auf Deine Anforderung hin auf Dein Konto zu.
+      </p>
+      <p>
+        <strong>Google Kalender:</strong> Der GRÜNERATOR liest für den Zeitraum, den Du wählst, die
+        Termine Deines Hauptkalenders, und zwar Titel, Beginn und Ende. Außerdem liest er die
+        belegten Zeiten, um Dir freie Zeitfenster zu zeigen. Die Termine werden Dir nur angezeigt
+        und nicht gespeichert. Der Zugriff ist rein lesend; der GRÜNERATOR legt keine Termine an und
+        ändert oder löscht keine.
+      </p>
+      <p>
+        <strong>Google Drive, Docs und Sheets:</strong> Der GRÜNERATOR liest nur die Dateien, die Du
+        auswählst, und verarbeitet sie für die Funktion, für die Du sie ausgewählt hast, zum
+        Beispiel als Anhang im Chat (siehe „KI-Textgenerierung und Chat“).
+      </p>
+      <p>
+        Die Nutzung und Übermittlung von Informationen, die der GRÜNERATOR über Google-APIs erhält,
+        entspricht der{' '}
+        <a
+          href="https://developers.google.com/terms/api-services-user-data-policy"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Google API Services User Data Policy
+        </a>
+        , einschließlich der Anforderungen zur eingeschränkten Nutzung („Limited Use“). Daten aus
+        Deinem Google-Konto werden nur für die Funktionen verwendet, die Du aufrufst. Sie werden
+        nicht verkauft, nicht für Werbung verwendet und nicht zum Training von KI-Modellen genutzt.
+        Menschen sehen sie nur, wenn Du ausdrücklich zustimmst, es aus Sicherheitsgründen oder zur
+        Erfüllung gesetzlicher Pflichten nötig ist.
+      </p>
+      <p>
+        Unter „Konnektoren“ kannst Du eine Verbindung jederzeit trennen; dabei werden die
+        gespeicherten Zugangstoken gelöscht. Zusätzlich kannst Du den Zugriff in Deinem Google-Konto
+        unter „Drittanbieter-Apps und -Dienste“ widerrufen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b
+        DSGVO.
       </p>
 
       <h3>Fehler- und Anwendungsmonitoring (GlitchTip)</h3>
