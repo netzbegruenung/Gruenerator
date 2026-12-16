@@ -283,10 +283,21 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     description: 'Gelöschte Inhalte 30 Tage lang wiederherstellen oder vorher endgültig löschen',
   },
   {
+    // Web-only: die App kann noch nichts hochladen und zeigt weiter den Friend.
+    id: 'konto.profilbild',
+    tab: 'konto',
+    title: 'Profilbild',
+    description:
+      'Dein Friend oder ein eigenes Bild. So sehen dich andere in Projekten, Boards und Kommentaren.',
+  },
+  {
+    // Die Id bleibt (F1, Suche und App kennen sie); seit 12/2026 ist der Friend
+    // vom Profilbild getrennt (`konto.profilbild`).
     id: 'friends.avatar',
     tab: 'friends',
-    title: 'Dein Profilbild',
-    description: 'Wer dich in Chats, Projekten und Kommentaren vertritt',
+    title: 'Dein Friend',
+    description:
+      'Begleitet dich durch den Grünerator. Ohne eigenes Profilbild ist er auch dein Profilbild.',
     platforms: BOTH,
   },
   {

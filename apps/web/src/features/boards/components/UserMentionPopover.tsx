@@ -116,6 +116,7 @@ export const UserMentionPopover = memo(function UserMentionPopover({
             >
               <RobotAvatar
                 robotId={member.avatar_robot_id || 1}
+                userId={member.user_id}
                 displayName={name}
                 sizePx={20}
                 className="w-5 h-5 shrink-0"

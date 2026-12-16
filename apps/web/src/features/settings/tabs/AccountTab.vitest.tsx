@@ -1,5 +1,5 @@
 /**
- * Konto starts with the „Grüner Login" h2, then Inhalte; the Papierkorb row is
+ * Konto starts with Profil (profile picture), then „Grüner Login" and Inhalte; the Papierkorb row is
  * a link. Bedienungshilfen (moved to Allgemein) are covered by GeneralTab's
  * catalog ids, not here.
  */
@@ -24,10 +24,10 @@ beforeEach(() => {
 });
 
 describe('AccountTab', () => {
-  it('starts with the Grüner Login heading, offers the Papierkorb, and passes axe', async () => {
+  it('starts with Profil and Grüner Login, offers the Papierkorb, and passes axe', async () => {
     const { container } = renderWithProviders(<AccountTab />);
     const headings = await screen.findAllByRole('heading', { level: 2 });
-    expect(headings.map((h) => h.textContent)).toEqual(['Grüner Login', 'Inhalte']);
+    expect(headings.map((h) => h.textContent)).toEqual(['Profil', 'Grüner Login', 'Inhalte']);
     expect(screen.getByRole('link', { name: /Öffnen/ })).toHaveAttribute('href', '/papierkorb');
     expect(await axe(container)).toHaveNoViolations();
   });

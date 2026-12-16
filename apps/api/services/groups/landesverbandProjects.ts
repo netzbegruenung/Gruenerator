@@ -7,9 +7,9 @@
  * Mailadresse (`profiles.email_verified`) genau auf der Domain dieses
  * Landesverbands hat (`landesverbandBundeslandForEmail`, Tabelle
  * `LV_MAIL_DOMAINS` in `@gruenerator/shared/roles`). Die Rolle allein reicht
- * nicht, sie ist selbst eingetragen. Alle anderen kommen nur über den
- * Einladungslink des Projekts hinein. Umgekehrt bekommt, wer eine solche
- * bestätigte Adresse hat, die Rolle ergänzt, falls sie fehlt. Österreich hat
+ * nicht. Weitere Personen können per Einladungslink oder durch Instanz-Admins
+ * als Mitglieder aufgenommen werden (roleAssignments.ts). Wer eine solche
+ * bestätigte Adresse hat, bekommt die Rolle ergänzt, falls sie fehlt. Österreich hat
  * keine LV-Domains (`gruene.at` ist auch die Bundespartei) und damit keine
  * automatische Aufnahme.
  *
@@ -46,6 +46,7 @@ import {
   type UserRole,
 } from '@gruenerator/shared/roles';
 import { generateSlugSuffix } from '@gruenerator/shared/utils';
+import { type PoolClient } from 'pg';
 
 import { CURRENT_INSTANCE } from '../../config/instance.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
@@ -93,49 +94,50 @@ export function landesverbandProjectSeed(
  * `null`, wenn es im Papierkorb liegt oder die Instanz den LV nicht anbietet.
  * Die Freigaben entstehen nur in der Transaktion, die das Projekt anlegt.
  */
-async function ensureProjectFor(seed: LandesverbandProjectSeed): Promise<string | null> {
+export async function ensureProjectFor(
+  client: PoolClient,
+  seed: LandesverbandProjectSeed
+): Promise<string | null> {
   const postgres = getPostgresInstance();
-  await postgres.transaction(async (client) => {
-    const created = (await postgres.transactionQueryOne(
-      client,
-      `INSERT INTO groups (name, description, created_by, join_token, slug_suffix, group_type, auto_landesverband)
+  const created = (await postgres.transactionQueryOne(
+    client,
+    `INSERT INTO groups (name, description, created_by, join_token, slug_suffix, group_type, auto_landesverband)
          VALUES ($1, $2, NULL, $3, $4, 'standard', $5)
        ON CONFLICT (auto_landesverband) DO NOTHING
        RETURNING id`,
-      [
-        seed.name,
-        seed.description,
-        crypto.randomBytes(16).toString('hex'),
-        generateSlugSuffix(),
-        seed.lvId,
-      ]
-    )) as { id: string } | null;
-    if (!created) return;
+    [
+      seed.name,
+      seed.description,
+      crypto.randomBytes(16).toString('hex'),
+      generateSlugSuffix(),
+      seed.lvId,
+    ]
+  )) as { id: string } | null;
+  if (!created) {
+    const row = await client.query<{ id: string }>(
+      `SELECT id FROM groups WHERE auto_landesverband = $1 AND deleted_at IS NULL FOR UPDATE`,
+      [seed.lvId]
+    );
+    return row.rows[0]?.id ?? null;
+  }
 
-    const shares: Array<[string, string]> = [
-      ['system_notebooks', seed.notebookId],
-      ...seed.recipeMentions.map((mention): [string, string] => ['system_recipes', mention]),
-    ];
-    for (const [contentType, contentId] of shares) {
-      await postgres.transactionExec(
-        client,
-        `INSERT INTO group_content_shares (content_type, content_id, group_id, shared_by_user_id, permissions)
+  const shares: Array<[string, string]> = [
+    ['system_notebooks', seed.notebookId],
+    ...seed.recipeMentions.map((mention): [string, string] => ['system_recipes', mention]),
+  ];
+  for (const [contentType, contentId] of shares) {
+    await postgres.transactionExec(
+      client,
+      `INSERT INTO group_content_shares (content_type, content_id, group_id, shared_by_user_id, permissions)
            VALUES ($1, $2, $3, NULL, $4)
          ON CONFLICT (group_id, content_type, content_id) DO NOTHING`,
-        [contentType, contentId, created.id, JSON.stringify({ read: true })]
-      );
-    }
-    log.info(
-      `[ensureProjectFor] created project for ${seed.lvId} with ${seed.recipeMentions.length} recipe(s)`
+      [contentType, contentId, created.id, JSON.stringify({ read: true })]
     );
-  });
-
-  const row = (await postgres.queryOne(
-    'SELECT id FROM groups WHERE auto_landesverband = $1 AND deleted_at IS NULL',
-    [seed.lvId],
-    { table: 'groups' }
-  )) as { id: string } | null;
-  return row?.id ?? null;
+  }
+  log.info(
+    `[ensureProjectFor] created project for ${seed.lvId} with ${seed.recipeMentions.length} recipe(s)`
+  );
+  return created.id;
 }
 
 export interface LandesverbandAccessInput {
@@ -244,7 +246,7 @@ export async function syncLandesverbandAccess(userId: string): Promise<void> {
     for (const lvId of plan.lvIds) {
       const seed = landesverbandProjectSeed(lvId);
       if (!seed) continue;
-      const groupId = await ensureProjectFor(seed);
+      const groupId = await postgres.transaction((client) => ensureProjectFor(client, seed));
       if (!groupId) continue;
       await postgres.query(
         `INSERT INTO group_memberships (group_id, user_id, role)

@@ -128,6 +128,8 @@ const SidebarAccount = memo(function SidebarAccount({
   const avatarEl = (
     <RobotAvatar
       robotId={avatarRobotId}
+      userId={profile ? user.id : null}
+      imageVersion={profile?.avatar_image ?? null}
       displayName={displayName}
       email={user.email}
       sizePx={28}

@@ -28,6 +28,7 @@ export const PresenceAvatars = memo(function PresenceAvatars({
         >
           <RobotAvatar
             robotId={user.avatarRobotId ?? 1}
+            userId={user.id}
             displayName={user.name}
             sizePx={28}
             className="w-full h-full"
