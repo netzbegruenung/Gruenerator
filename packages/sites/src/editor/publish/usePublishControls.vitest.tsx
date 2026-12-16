@@ -21,6 +21,10 @@ vi.mock('../../hooks/useSite', async (importOriginal) => ({
     deleteSite: hoisted.deleteSite,
     publicOrigin: hoisted.publicOrigin.current,
   }),
+  useSiteMutations: () => ({
+    togglePublish: hoisted.togglePublish,
+    deleteSite: hoisted.deleteSite,
+  }),
 }));
 vi.mock('../../hooks/useToast', () => ({ useToast: () => hoisted.toast }));
 vi.mock('../../SitesContext', () => ({

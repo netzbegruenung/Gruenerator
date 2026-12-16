@@ -26,6 +26,7 @@ vi.mock('../hooks/useSite', () => ({
   useSiteByHandle: () => hoisted.site.current,
   useSiteLocale: () => 'de-DE',
   CurrentSiteProvider: ({ children }: { children: ReactNode }) => children,
+  useSiteMutations: () => ({ togglePublish: vi.fn(), deleteSite: vi.fn() }),
 }));
 vi.mock('../draft/useSiteDraftSession', () => ({
   useSiteDraftSession: () =>

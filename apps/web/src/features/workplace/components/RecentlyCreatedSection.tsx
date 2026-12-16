@@ -48,6 +48,11 @@ const LazyShareModal = lazy(() =>
     return { default: Wrapped };
   })
 );
+const LazyShareCanvasDialog = lazy(() =>
+  import('../../image-studio/components/ShareCanvasDialog').then((m) => ({
+    default: m.ShareCanvasDialog,
+  }))
+);
 import { useBoardsTyped } from '../../../hooks/useBoardsTyped';
 import { useGridColumns } from '../../../hooks/useGridColumns';
 import useSidebarFavouritesStore, { useIsFavourite } from '../../../stores/sidebarFavouritesStore';
@@ -55,11 +60,7 @@ import { formatRelativeDate } from '../../../utils/dateFormatter';
 import { downloadBlob } from '../../../utils/downloadFile';
 import { parseDocPreview } from '../../../utils/parseDocPreview';
 import { parseTablePreview } from '../../../utils/parseTablePreview';
-import {
-  getPublicAppOrigin,
-  resolveApiAssetUrl,
-  shareThumbnailPreviewUrl,
-} from '../../../utils/platform';
+import { resolveApiAssetUrl, shareThumbnailPreviewUrl } from '../../../utils/platform';
 import { webAppDocsAdapter } from '../../docs/docsAdapter';
 import { useCanvasEditorPrefetch } from '../../image-studio/canvasEditorPrefetch';
 import { Lightbox } from '../../image-studio/components/Lightbox';
@@ -432,7 +433,13 @@ const RecentItemCard = memo(
               interactiveCardControl
             )}
           >
-            <CardActionsMenu onShare={() => onShare(item)} onDelete={() => onDelete(item)}>
+            {/* Someone else's item: only its owner can trash it, and a shared
+                design's sharing settings are the owner's too. */}
+            <CardActionsMenu
+              shareLabel="Teilen"
+              {...(isShared && item.type === 'canvas' ? {} : { onShare: () => onShare(item) })}
+              {...(isShared ? {} : { onDelete: () => onDelete(item) })}
+            >
               {item.type === 'board' && <FavouriteMenuItem id={item.id} />}
             </CardActionsMenu>
           </div>
@@ -492,6 +499,7 @@ const RecentReelCard = memo(
         overlay={
           <div className="absolute top-1 right-1 max-sm:opacity-100 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
             <CardActionsMenu
+              shareLabel="Teilen"
               onShare={() => onShare(item)}
               onDelete={() => onDelete(item)}
               className="[&_button]:bg-white/80 dark:[&_button]:bg-grey-800/80 [&_button]:backdrop-blur-sm"
@@ -528,7 +536,7 @@ const RecentlyCreatedSection = memo(({ headerAction }: { headerAction?: React.Re
   // skeleton and the real grid are never mounted together, so one ref serves both.
   const columns = useGridColumns(grid) || 2;
   const visibleCount = columns * (expanded ? expandedRows(columns) : collapsedRows(columns));
-  const [shareDoc, setShareDoc] = useState<{ id: string; title: string } | null>(null);
+  const [sharing, setSharing] = useState<RecentItem | null>(null);
 
   // Only the delete mutation is used here; the board list is not read, so it must not be fetched.
   const { deleteBoard } = useBoardsTyped({ enabled: false });
@@ -581,15 +589,10 @@ const RecentlyCreatedSection = memo(({ headerAction }: { headerAction?: React.Re
     [deleteBoard, queryClient]
   );
 
-  const handleShare = useCallback((item: RecentItem) => {
-    // Docs & boards are collaborative_documents — open the full ShareModal
-    // (link + group sharing). Everything else keeps the plain copy-link.
-    if (item.type === 'doc' || item.type === 'board') {
-      setShareDoc({ id: item.id, title: item.title });
-      return;
-    }
-    void navigator.clipboard.writeText(`${getPublicAppOrigin()}${item.href}`);
-  }, []);
+  // Every type opens the dialog its own overview uses: a copied editor URL
+  // (`/studio/canvas/…`, `/studio/video?project=…`) only ever opened for its owner.
+  const handleShare = useCallback((item: RecentItem) => setSharing(item), []);
+  const closeSharing = useCallback(() => setSharing(null), []);
 
   // Shared between the collapsed row and the expanded grid so both layouts stay
   // in sync — videos use the reel card, everything else the generic card.
@@ -667,14 +670,47 @@ const RecentlyCreatedSection = memo(({ headerAction }: { headerAction?: React.Re
         </>
       )}
 
-      {shareDoc && (
+      {sharing && (sharing.type === 'doc' || sharing.type === 'board') && (
         <Suspense fallback={null}>
           <LazyShareModal
-            documentId={shareDoc.id}
-            documentTitle={shareDoc.title}
-            onClose={() => setShareDoc(null)}
+            documentId={sharing.id}
+            documentTitle={sharing.title}
+            onClose={closeSharing}
           />
         </Suspense>
+      )}
+      {sharing?.type === 'canvas' && (
+        <Suspense fallback={null}>
+          <LazyShareCanvasDialog
+            canvasId={sharing.id}
+            open
+            onOpenChange={(open) => !open && closeSharing()}
+          />
+        </Suspense>
+      )}
+      {sharing?.type === 'video' && (
+        <ShareMediaModal
+          isOpen
+          onClose={closeSharing}
+          mediaType="video"
+          projectId={sharing.id}
+          defaultTitle={sharing.title}
+        />
+      )}
+      {sharing?.type === 'image' && (
+        <ShareMediaModal
+          isOpen
+          onClose={closeSharing}
+          mediaType="image"
+          existingShare={{
+            shareToken: sharing.id,
+            mediaType: 'image',
+            title: sharing.title,
+            status: 'ready',
+            createdAt: sharing.date,
+            thumbnailUrl: sharing.thumbnailUrl,
+          }}
+        />
       )}
     </section>
   );
