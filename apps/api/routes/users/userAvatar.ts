@@ -28,6 +28,7 @@ export const publicAvatarRouter = Router();
 
 const upload = multer({
   storage: multer.memoryStorage(),
+  defParamCharset: 'utf8',
   limits: { fileSize: PROFILE_AVATAR_MAX_BYTES },
   fileFilter: (_req, file, cb) => {
     cb(null, PROFILE_AVATAR_MIME_TYPES.includes(file.mimetype));
