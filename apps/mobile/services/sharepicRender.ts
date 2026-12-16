@@ -155,6 +155,13 @@ let postToPage: ((payload: string) => void) | null = null;
 let requestCounter = 0;
 let bootTimer: ReturnType<typeof setTimeout> | null = null;
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
+/**
+ * Cards already reported as given up, this session. A card that fails asks
+ * again on every remount: one iPhone sent the same five slides 62 times within
+ * two minutes (GlitchTip #705), which buried the one report worth reading. The
+ * render is still retried; only the report is not repeated.
+ */
+const reportedGiveUps = new Set<string>();
 
 /** Whether the host component should be mounted. Read through `useRenderHostDemand`. */
 let demanded = false;
@@ -242,7 +249,10 @@ function failInFlight(reason: string): void {
   } else {
     console.warn(`[sharepicRender] giving up on ${job.key}: ${reason}`);
     // Without this a preview that never appears leaves no trace anywhere.
-    reportFailure('sharepic render gave up', { reason, request: job.request.type });
+    if (!reportedGiveUps.has(job.key)) {
+      reportedGiveUps.add(job.key);
+      reportFailure('sharepic render gave up', { reason, request: job.request.type });
+    }
     settle(job, null);
   }
   if (!pending()) armIdleUnmount();
@@ -521,6 +531,7 @@ export function __resetSharepicRenderForTests(): void {
   hostCapabilities = [];
   postToPage = null;
   requestCounter = 0;
+  reportedGiveUps.clear();
   demanded = false;
   demandListeners.clear();
 }
