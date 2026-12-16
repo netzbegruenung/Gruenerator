@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 
-import { checkSiteHandle, type PublishedSiteSnapshot } from '@gruenerator/contracts';
+import {
+  checkSiteHandle,
+  type PublishedSiteSnapshot,
+  SITE_BLOG_FEED_SIZE,
+  SITE_BLOG_PAGE_SIZE,
+  type SiteTermKind,
+} from '@gruenerator/contracts';
 import {
   renderSitePage,
   SITE_FAVICON_PATH,
@@ -8,11 +14,19 @@ import {
   sitePaths,
   type RenderSitePageInput,
 } from '@gruenerator/sites-design/server';
-import { type ErrorRequestHandler, type RequestHandler, type Response, Router } from 'express';
+import {
+  type ErrorRequestHandler,
+  type Request,
+  type RequestHandler,
+  type Response,
+  Router,
+} from 'express';
 
+import { type PublicBlog } from '../../../services/sites/blog/publicBlog.js';
 import { createLogger } from '../../../utils/logger.js';
 import { stockImageHandler } from '../../image/stockImage.js';
 
+import { renderBlogFeed, renderSitemap } from './blogFeeds.js';
 import { siteFontUrl, type SiteAssets } from './siteAssets.js';
 import { createSitesReadLimiter, SITE_BARE_CSP, siteCsp } from './siteSecurity.js';
 
@@ -22,7 +36,7 @@ const ASSET_PATTERN = /^(site)\.([0-9a-f]{12})\.css$|^(consent)\.([0-9a-f]{12})\
 const NOT_FOUND_HTML =
   '<!DOCTYPE html><html lang="de"><meta charset="utf-8"><title>Nicht gefunden</title><p>Diese Website gibt es nicht.</p></html>';
 
-type SiteDocument = RenderSitePageInput['document'];
+type SitePaths = ReturnType<typeof sitePaths>;
 
 export interface SitePagesOptions {
   assets: SiteAssets;
@@ -30,6 +44,8 @@ export interface SitePagesOptions {
   reportEmail: string;
   robots: 'index' | 'noindex';
   loadSnapshot: (handle: string) => Promise<PublishedSiteSnapshot | null>;
+  /** The published articles of a Website (`services/sites/blog/publicBlog.ts`). */
+  blog: PublicBlog;
   /** The active own domain of a handle; `grsites.de/<handle>` then sends visitors there. */
   customHostnameFor?: (handle: string) => string | null;
 }
@@ -49,10 +65,12 @@ export function sendSiteNotFound(res: Response): void {
 }
 
 export function createSitePagesRouter(options: SitePagesOptions): Router {
-  const { assets, origin, reportEmail, robots, loadSnapshot, customHostnameFor } = options;
+  const { assets, origin, reportEmail, robots, loadSnapshot, blog, customHostnameFor } = options;
   const router = Router();
   // Fonts and stock images read from disk; a page pulls several of them, so the cap sits above the page limit.
   const fileLimiter = createSitesReadLimiter(10_000);
+  // Sitemap and feed read every article of a site; the host gate's limit sits upstream, this one at the route.
+  const xmlLimiter = createSitesReadLimiter(2000);
 
   router.use((_req, res, next) => {
     res.set('Content-Security-Policy', SITE_BARE_CSP);
@@ -110,76 +128,259 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
     stockImageHandler({ allowLive: false })
   );
 
+  interface OpenSite {
+    handle: string;
+    snapshot: PublishedSiteSnapshot;
+    atRoot: boolean;
+    /** The origin links and the canonical render with: an own domain's, or the Sites host. */
+    renderOrigin: string;
+    paths: SitePaths;
+  }
+
+  /**
+   * The published Website a request names, or null once answered: a non-canonical handle and
+   * a Website with an own domain are redirected (to `pathOf`, query kept), an unknown one is a 404.
+   */
+  async function openSite(
+    req: Request,
+    res: Response,
+    pathOf: (paths: SitePaths) => string
+  ): Promise<OpenSite | null> {
+    const raw = req.params.handle as string;
+    const checked = checkSiteHandle(raw);
+    if (!checked.ok) {
+      sendSiteNotFound(res);
+      return null;
+    }
+    const { handle } = checked;
+    const customOrigin: unknown = res.locals[CUSTOM_ORIGIN_LOCAL];
+    const atRoot = typeof customOrigin === 'string';
+    const queryAt = req.originalUrl.indexOf('?');
+    const query = queryAt === -1 ? '' : req.originalUrl.slice(queryAt);
+    if (handle !== raw) {
+      res
+        .set('Cache-Control', 'public, max-age=60')
+        .redirect(301, `${pathOf(sitePaths(handle, atRoot))}${query}`);
+      return null;
+    }
+    const ownHostname = atRoot ? null : (customHostnameFor?.(handle) ?? null);
+    if (ownHostname) {
+      // 302, not 301: a disconnected domain must not stay in visitors' caches forever.
+      res
+        .set('Cache-Control', 'public, max-age=300')
+        .redirect(302, `https://${ownHostname}${pathOf(sitePaths(handle, true))}${query}`);
+      return null;
+    }
+    const snapshot = await loadSnapshot(handle);
+    if (!snapshot) {
+      sendSiteNotFound(res);
+      return null;
+    }
+    return {
+      handle,
+      snapshot,
+      atRoot,
+      renderOrigin: atRoot ? customOrigin : origin,
+      paths: sitePaths(handle, atRoot),
+    };
+  }
+
+  /** A body with an ETag, so a reload of an unchanged page costs a 304. */
+  function sendCached(
+    req: Request,
+    res: Response,
+    body: string,
+    headers: Record<string, string>
+  ): void {
+    const etag = createHash('sha256').update(body).digest('base64url').slice(0, 27);
+    res.set({
+      'Cache-Control': 'public, max-age=60, must-revalidate',
+      ETag: `"${etag}"`,
+      ...headers,
+    });
+    if (req.fresh) {
+      res.status(304).end();
+      return;
+    }
+    res.status(200).send(body);
+  }
+
+  function sendPage(
+    req: Request,
+    res: Response,
+    site: OpenSite,
+    input: Pick<RenderSitePageInput, 'document' | 'pageId' | 'blogView' | 'hasBlog' | 'latestPosts'>
+  ): void {
+    const { html } = renderSitePage({
+      ...input,
+      snapshot: site.snapshot,
+      handle: site.handle,
+      origin: site.renderOrigin,
+      atRoot: site.atRoot,
+      stylesheetHref: assets.stylesheet.href,
+      fontUrl: siteFontUrl,
+      consentScriptSrc: assets.consent.href,
+      reportEmail,
+      robots,
+    });
+    sendCached(req, res, html, {
+      'Content-Security-Policy': siteCsp(assets.styleHash(site.snapshot.locale)),
+      'Content-Type': 'text/html; charset=utf-8',
+    });
+  }
+
   const page =
-    (document: SiteDocument): RequestHandler =>
+    (document: 'home' | 'page' | 'impressum' | 'datenschutz'): RequestHandler =>
     async (req, res) => {
       const slug = document === 'page' ? (req.params.slug as string) : null;
-      const raw = req.params.handle as string;
-      const checked = checkSiteHandle(raw);
-      if (!checked.ok) {
-        sendSiteNotFound(res);
-        return;
-      }
-      const { handle } = checked;
-      const customOrigin: unknown = res.locals[CUSTOM_ORIGIN_LOCAL];
-      const atRoot = typeof customOrigin === 'string';
-      const pathOf = (atHostRoot: boolean) => {
-        const paths = sitePaths(handle, atHostRoot);
-        return document === 'page' ? paths.page(slug ?? '') : paths[document];
-      };
-      if (handle !== raw) {
-        res.set('Cache-Control', 'public, max-age=60').redirect(301, pathOf(atRoot));
-        return;
-      }
-      const ownHostname = atRoot ? null : (customHostnameFor?.(handle) ?? null);
-      if (ownHostname) {
-        // 302, not 301: a disconnected domain must not stay in visitors' caches forever.
-        res
-          .set('Cache-Control', 'public, max-age=300')
-          .redirect(302, `https://${ownHostname}${pathOf(true)}`);
-        return;
-      }
-      const snapshot = await loadSnapshot(handle);
-      if (!snapshot) {
-        sendSiteNotFound(res);
-        return;
-      }
+      const site = await openSite(req, res, (paths) =>
+        document === 'page' ? paths.page(slug ?? '') : paths[document]
+      );
+      if (!site) return;
+      const { pages } = site.snapshot.sections;
       // pages[0] is the home page; a further page is reached by its exact slug only.
-      const found =
-        slug === null ? null : snapshot.sections.pages.slice(1).find((p) => p.slug === slug);
+      const found = slug === null ? null : pages.slice(1).find((p) => p.slug === slug);
       if (slug !== null && !found) {
         sendSiteNotFound(res);
         return;
       }
-      const { html } = renderSitePage({
-        snapshot,
-        handle,
+      const shown = document === 'home' ? pages[0] : found;
+      const postsBlock = shown?.blocks.find((block) => block.type === 'posts');
+      const [hasBlog, latest] = await Promise.all([
+        blog.hasPublicPosts(site.handle),
+        postsBlock
+          ? blog.publicPosts(site.handle, {
+              limit: postsBlock.count ?? 3,
+              ...(postsBlock.category
+                ? { term: { kind: 'category' as const, slug: postsBlock.category } }
+                : {}),
+            })
+          : null,
+      ]);
+      sendPage(req, res, site, {
         document,
         ...(found ? { pageId: found.id } : {}),
-        origin: atRoot ? customOrigin : origin,
-        atRoot,
-        stylesheetHref: assets.stylesheet.href,
-        fontUrl: siteFontUrl,
-        consentScriptSrc: assets.consent.href,
-        reportEmail,
-        robots,
+        hasBlog,
+        ...(latest ? { latestPosts: latest.posts } : {}),
       });
-      const etag = createHash('sha256').update(html).digest('base64url').slice(0, 27);
-      res.set({
-        'Content-Security-Policy': siteCsp(assets.styleHash(snapshot.locale)),
-        'Cache-Control': 'public, max-age=60, must-revalidate',
-        ETag: `"${etag}"`,
-      });
-      if (req.fresh) {
-        res.status(304).end();
+    };
+
+  /** `?seite=n`: absent is page 1; anything but a plain number from 2 up is not a page. */
+  const pageNumber = (raw: unknown): number | null => {
+    if (raw === undefined) return 1;
+    return typeof raw === 'string' && /^[1-9]\d{0,3}$/.test(raw) && raw !== '1'
+      ? Number(raw)
+      : null;
+  };
+
+  const blogIndex =
+    (kind: SiteTermKind | null): RequestHandler =>
+    async (req, res) => {
+      const termSlug = kind ? (req.params.term as string) : null;
+      const site = await openSite(req, res, ({ blogPaths }) =>
+        kind && termSlug ? blogPaths.term(kind, termSlug) : blogPaths.index
+      );
+      if (!site) return;
+      const current = pageNumber(req.query.seite);
+      const term = kind && termSlug ? await blog.publicTerm(site.handle, kind, termSlug) : null;
+      if (current === null || (kind && !term)) {
+        sendSiteNotFound(res);
         return;
       }
-      res.status(200).set('Content-Type', 'text/html; charset=utf-8').send(html);
+      const { posts, total } = await blog.publicPosts(site.handle, {
+        limit: SITE_BLOG_PAGE_SIZE,
+        offset: (current - 1) * SITE_BLOG_PAGE_SIZE,
+        ...(kind && term ? { term: { kind, slug: term.slug } } : {}),
+      });
+      if (posts.length === 0) {
+        sendSiteNotFound(res);
+        return;
+      }
+      sendPage(req, res, site, {
+        document: 'blog',
+        hasBlog: true,
+        blogView: {
+          kind: 'index',
+          index: {
+            posts,
+            page: current,
+            pageCount: Math.ceil(total / SITE_BLOG_PAGE_SIZE),
+            term: kind && term ? { ...term, kind } : null,
+          },
+        },
+      });
     };
+
+  const article: RequestHandler = async (req, res) => {
+    const slug = req.params.post as string;
+    const site = await openSite(req, res, ({ blogPaths }) => blogPaths.post(slug));
+    if (!site) return;
+    const found = await blog.publicArticle(site.handle, slug);
+    if (!found) {
+      sendSiteNotFound(res);
+      return;
+    }
+    sendPage(req, res, site, {
+      document: 'blog',
+      hasBlog: true,
+      blogView: { kind: 'article', article: found },
+    });
+  };
+
+  const feed: RequestHandler = async (req, res) => {
+    const site = await openSite(req, res, ({ blogPaths }) => blogPaths.feed);
+    if (!site) return;
+    const { posts } = await blog.publicPosts(site.handle, { limit: SITE_BLOG_FEED_SIZE });
+    if (posts.length === 0) {
+      sendSiteNotFound(res);
+      return;
+    }
+    const at = (path: string) => `${site.renderOrigin}${path}`;
+    const xml = renderBlogFeed({
+      title: `${site.snapshot.site_title} – Blog`,
+      link: at(site.paths.blogPaths.index),
+      self: at(site.paths.blogPaths.feed),
+      locale: site.snapshot.locale,
+      origin: site.renderOrigin,
+      posts,
+      postUrl: (postSlug) => at(site.paths.blogPaths.post(postSlug)),
+    });
+    sendCached(req, res, xml, { 'Content-Type': 'application/rss+xml; charset=utf-8' });
+  };
+
+  const sitemap: RequestHandler = async (req, res) => {
+    const site = await openSite(req, res, (paths) => paths.sitemap);
+    if (!site) return;
+    const { paths } = site;
+    const at = (path: string) => `${site.renderOrigin}${path}`;
+    const index = await blog.publicBlogIndex(site.handle);
+    const [, ...further] = site.snapshot.sections.pages;
+    const xml = renderSitemap([
+      { loc: at(paths.home) },
+      ...further.map((p) => ({ loc: at(paths.page(p.slug)) })),
+      ...(index.posts.length > 0
+        ? [
+            { loc: at(paths.blogPaths.index), lastmod: index.posts[0]!.updatedAt },
+            ...index.posts.map((p) => ({
+              loc: at(paths.blogPaths.post(p.slug)),
+              lastmod: p.updatedAt,
+            })),
+            ...index.terms.map((t) => ({ loc: at(paths.blogPaths.term(t.kind, t.slug)) })),
+          ]
+        : []),
+    ]);
+    sendCached(req, res, xml, { 'Content-Type': 'application/xml; charset=utf-8' });
+  };
 
   router.get('/:handle', page('home'));
   router.get('/:handle/impressum', page('impressum'));
   router.get('/:handle/datenschutz', page('datenschutz'));
+  router.get('/:handle/sitemap.xml', xmlLimiter, sitemap);
+  router.get('/:handle/blog', blogIndex(null));
+  router.get('/:handle/blog/feed.xml', xmlLimiter, feed);
+  router.get('/:handle/blog/kategorie/:term', blogIndex('category'));
+  router.get('/:handle/blog/schlagwort/:term', blogIndex('tag'));
+  router.get('/:handle/blog/:post', article);
   router.get('/:handle/:slug', page('page'));
 
   router.use((_req, res) => sendSiteNotFound(res));

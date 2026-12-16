@@ -1,13 +1,16 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import { isPhotoHeroLayout, type PublishedSiteSnapshot } from '@gruenerator/contracts';
 
+import { type SiteBlogData } from '../model/blog.js';
 import { SITE_FAVICON_PATH } from '../model/favicon.js';
 import { siteFontFaceCss, siteFontPreloads, type SiteFontFile } from '../model/fonts.js';
 import { siteImageAttrs, sizedSrc } from '../model/images.js';
-import { type SiteDocumentKind, siteMeta } from '../model/meta.js';
+import { type SiteBlogView, type SiteDocumentKind, siteMeta } from '../model/meta.js';
 import { type SiteLinks } from '../model/paths.js';
 import { siteRootAttributes } from '../model/root.js';
 import { visibleBlocks } from '../model/visibility.js';
+import { SiteArticleBody } from '../site/blog/SiteArticleBody.js';
+import { SiteBlogBody } from '../site/blog/SiteBlogBody.js';
 import { SiteBody } from '../site/SiteBody.js';
 import { SiteLegalBody } from '../site/SiteLegalBody.js';
 
@@ -23,7 +26,14 @@ export interface SiteDocumentProps {
   fontUrl: (file: SiteFontFile) => string;
   consentScriptSrc: string | null;
   robots: 'index' | 'noindex';
+  /** Newest published articles, for the block „Neueste Artikel“. */
+  blog: SiteBlogData | null;
+  /** The blog page shown when `document` is `blog`. */
+  blogView: SiteBlogView | null;
 }
+
+/** JSON for a `<script type="application/ld+json">`: no `<` can close the element. */
+const jsonLd = (value: unknown): string => JSON.stringify(value).replace(/</g, '\\u003c');
 
 export function SiteDocument({
   snapshot,
@@ -36,17 +46,18 @@ export function SiteDocument({
   fontUrl,
   consentScriptSrc,
   robots,
+  blog,
+  blogView,
 }: SiteDocumentProps) {
-  const meta = siteMeta(snapshot, document, pageId);
+  const meta = siteMeta(snapshot, document, pageId, blogView);
+  const article = blogView?.kind === 'article' ? blogView.article.post : null;
   // Preload the cut the home hero renders: a photo hero shows the portrait full-bleed.
   const top = visibleBlocks(snapshot, 'public')[0];
   const heroSlot =
     top?.type === 'hero' && isPhotoHeroLayout(top.layout) ? 'heroBackdrop' : 'portrait';
   const portrait = siteImageAttrs(snapshot.profile_image, heroSlot);
-  const image =
-    snapshot.profile_image === ''
-      ? null
-      : `${origin}${sizedSrc(snapshot.profile_image, 1200, 'webp')}`;
+  const shareImage = article?.coverImage || snapshot.profile_image;
+  const image = shareImage === '' ? null : `${origin}${sizedSrc(shareImage, 1200, 'webp')}`;
 
   return (
     <html {...siteRootAttributes(snapshot)}>
@@ -63,7 +74,16 @@ export function SiteDocument({
         {snapshot.locale === 'de-DE' && (
           <link rel="icon" type="image/svg+xml" href={SITE_FAVICON_PATH} />
         )}
-        <meta property="og:type" content="website" />
+        <meta property="og:type" content={article ? 'article' : 'website'} />
+        {article && <meta property="article:published_time" content={article.publishedAt} />}
+        {links.blog && (
+          <link
+            rel="alternate"
+            type="application/rss+xml"
+            title={meta.title}
+            href={`${origin}${links.blog.feed}`}
+          />
+        )}
         <meta property="og:title" content={meta.title} />
         <meta property="og:description" content={meta.description} />
         <meta property="og:url" content={canonical} />
@@ -93,17 +113,44 @@ export function SiteDocument({
         )}
         <link rel="stylesheet" href={stylesheetHref} />
         <style dangerouslySetInnerHTML={{ __html: siteFontFaceCss(snapshot.locale, fontUrl) }} />
+        {article && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: jsonLd({
+                '@context': 'https://schema.org',
+                '@type': 'BlogPosting',
+                headline: article.title,
+                description: meta.description,
+                datePublished: article.publishedAt,
+                dateModified: article.updatedAt,
+                url: canonical,
+                ...(image ? { image } : {}),
+                author: {
+                  '@type': 'Person',
+                  name: article.authorName.trim() || snapshot.site_title,
+                },
+                inLanguage: snapshot.locale,
+              }),
+            }}
+          />
+        )}
       </head>
       <body>
-        {document === 'home' || document === 'page' ? (
+        {blogView?.kind === 'index' ? (
+          <SiteBlogBody snapshot={snapshot} links={links} index={blogView.index} />
+        ) : blogView?.kind === 'article' ? (
+          <SiteArticleBody snapshot={snapshot} links={links} article={blogView.article} />
+        ) : document === 'impressum' || document === 'datenschutz' ? (
+          <SiteLegalBody snapshot={snapshot} links={links} document={document} />
+        ) : (
           <SiteBody
             snapshot={snapshot}
             links={links}
             mode="public"
             {...(document === 'page' && pageId !== undefined ? { pageId } : {})}
+            {...(blog ? { blog } : {})}
           />
-        ) : (
-          <SiteLegalBody snapshot={snapshot} links={links} document={document} />
         )}
         {consentScriptSrc && <script type="module" src={consentScriptSrc} />}
       </body>

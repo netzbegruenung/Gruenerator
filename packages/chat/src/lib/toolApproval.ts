@@ -173,6 +173,16 @@ const INTERNAL_APPROVAL_DISPLAY: Record<string, { title: string; description: st
     description:
       'Stellt den aktuellen Entwurf deiner Website öffentlich unter grsites.de ins Netz, oder nimmt sie offline. Alle mit dem Link sehen danach diesen Stand.',
   },
+  blog_artikel_veroeffentlichen: {
+    title: 'Artikel veröffentlichen',
+    description:
+      'Stellt den Artikel mit seinem aktuellen Stand in den Blog deiner Website, oder nimmt ihn offline. Sobald die Website online ist, sehen ihn alle.',
+  },
+  blog_artikel_loeschen: {
+    title: 'Artikel löschen',
+    description:
+      'Legt den Artikel in den Papierkorb; ein veröffentlichter ist sofort offline. Im Papierkorb lässt er sich 30 Tage lang wiederherstellen.',
+  },
 };
 
 export function internalApprovalDisplay(

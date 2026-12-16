@@ -70,6 +70,14 @@ import {
 } from '../reisekosten/abrechnungService.js';
 import { getSharedMediaService, type TrashedShareRow } from '../sharedMediaService.js';
 import {
+  getTrashedSitePost,
+  listExpiredSitePosts,
+  listTrashedSitePosts,
+  purgeSitePost,
+  restoreSitePost,
+  trashSitePostById,
+} from '../sites/blog/postTrash.js';
+import {
   getTrashedUserSite,
   listTrashedUserSites,
   purgeUserSite,
@@ -476,6 +484,27 @@ const userSiteHandler = ownedRowHandler<Titled>({
   purge: purgeUserSite,
 });
 
+const sitePostItem = (row: { id: string; title: string; deleted_at: Date }): TrashItem =>
+  toTrashItem({
+    kind: 'site_post',
+    id: row.id,
+    title: titled(row.title, 'Unbenannter Artikel'),
+    subtype: null,
+    deletedAt: new Date(row.deleted_at),
+  });
+
+const sitePostHandler: TrashKindHandler = {
+  listTrashed: async (userId, opts) => (await listTrashedSitePosts(userId, opts)).map(sitePostItem),
+  getTrashed: async (userId, id) => {
+    const found = await getTrashedSitePost(userId, id);
+    return typeof found === 'string' ? found : sitePostItem(found);
+  },
+  trash: trashSitePostById,
+  restore: restoreSitePost,
+  purge: purgeSitePost,
+  listExpired: listExpiredSitePosts,
+};
+
 const recurringTaskHandler = ownedRowHandler<Titled>({
   kind: 'recurring_task',
   table: RECURRING_TASK_TRASH,
@@ -602,6 +631,7 @@ export const TRASH_KINDS = {
   podcast: podcastHandler,
   studio_asset: studioAssetHandler,
   video_ai_project: videoAiProjectHandler,
+  site_post: sitePostHandler,
 } satisfies Record<TrashKind, TrashKindHandler>;
 
 export function trashHandlerFor(kind: TrashKind): TrashKindHandler {

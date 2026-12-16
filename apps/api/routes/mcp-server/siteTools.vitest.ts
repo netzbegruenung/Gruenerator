@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   publish: vi.fn(),
   edit: vi.fn(),
   rebuild: vi.fn(),
+  blogPublish: vi.fn(),
+  blogDelete: vi.fn(),
 }));
 
 const loose = () => z.object({}).passthrough();
@@ -18,6 +20,12 @@ vi.mock('../chat/agents/siteTools.js', () => ({
   makeSiteEditTool: () => ({ inputSchema: loose(), execute: mocks.edit }),
   makeSiteRebuildTool: () => ({ inputSchema: loose(), execute: mocks.rebuild }),
   makeSitePublishTool: () => ({ inputSchema: loose(), execute: mocks.publish }),
+}));
+vi.mock('../chat/agents/siteBlogTools.js', () => ({
+  makeBlogReadTool: () => ({ inputSchema: loose(), execute: vi.fn() }),
+  makeBlogWriteTool: () => ({ inputSchema: loose(), execute: vi.fn() }),
+  makeBlogPublishTool: () => ({ inputSchema: loose(), execute: mocks.blogPublish }),
+  makeBlogDeleteTool: () => ({ inputSchema: loose(), execute: mocks.blogDelete }),
 }));
 vi.mock('../../services/canvas/canvasRepository.js', () => ({}));
 
@@ -44,10 +52,15 @@ beforeEach(() => vi.clearAllMocks());
 describe('sites MCP tools', () => {
   it('registers only the read tool without content:write, marked read-only', () => {
     const tools = setup(false);
-    expect([...tools.keys()]).toEqual(['sites_lesen']);
+    expect([...tools.keys()]).toEqual(['sites_lesen', 'blog_lesen']);
     expect(tools.get('sites_lesen')!.config.annotations?.readOnlyHint).toBe(true);
+    expect(tools.get('blog_lesen')!.config.annotations?.readOnlyHint).toBe(true);
     expect([...setup(true).keys()]).toEqual([
       'sites_lesen',
+      'blog_lesen',
+      'blog_artikel_schreiben',
+      'blog_artikel_veroeffentlichen',
+      'blog_artikel_loeschen',
       'site_anlegen',
       'site_bearbeiten',
       'site_veroeffentlichen',
@@ -59,7 +72,22 @@ describe('sites MCP tools', () => {
     const openWorld = [...setup(true)]
       .filter(([, t]) => t.config.annotations?.openWorldHint === true)
       .map(([name]) => name);
-    expect(openWorld).toEqual(['site_veroeffentlichen']);
+    expect(openWorld).toEqual(['blog_artikel_veroeffentlichen', 'site_veroeffentlichen']);
+  });
+
+  it('publishes and deletes an article only with confirm=true', async () => {
+    const tools = setup(true);
+    for (const [name, mock] of [
+      ['blog_artikel_veroeffentlichen', mocks.blogPublish],
+      ['blog_artikel_loeschen', mocks.blogDelete],
+    ] as const) {
+      const asked = await tools.get(name)!.h({ site: 'anna', artikel: 'radweg', rev: 2 });
+      expect(asked.content[0]!.text).toContain('confirm=true');
+      expect(mock).not.toHaveBeenCalled();
+      mock.mockResolvedValue({ ok: true, note: 'erledigt' });
+      await tools.get(name)!.h({ site: 'anna', artikel: 'radweg', rev: 2, confirm: true });
+      expect(mock).toHaveBeenCalledOnce();
+    }
   });
 
   it('rebuilds only with confirm=true', async () => {

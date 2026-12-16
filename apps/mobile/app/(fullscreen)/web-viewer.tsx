@@ -43,7 +43,12 @@ import {
   titleMaxWidth,
 } from '../../services/webview/editorBar';
 import { mintWebViewHandoff } from '../../services/webview/handoff';
-import { embeddedSurfaceShape, fallbackTitle, headerKind } from '../../services/webview/hostChrome';
+import {
+  embeddedSurfaceShape,
+  fallbackTitle,
+  headerKind,
+  leaveAction,
+} from '../../services/webview/hostChrome';
 import {
   decideNavigation,
   WEBVIEW_ORIGIN_WHITELIST,
@@ -77,7 +82,7 @@ function HeaderIcon({
   disabled = false,
   color,
 }: {
-  icon: 'close' | 'ellipsis-vertical' | EditorBarButton['ionicon'];
+  icon: 'close' | 'chevron-back' | 'ellipsis-vertical' | EditorBarButton['ionicon'];
   label: string;
   onPress: () => void;
   disabled?: boolean;
@@ -202,6 +207,7 @@ export default function WebViewerScreen() {
   // would refuse to open anyway cannot silently claim the editor bar. The error
   // view replaces the page, and with it everything the page reported, so it
   // gets the plain bar: title and the way out.
+  const goesBack = leaveAction(path ?? '') === 'back';
   const bar = buildEditorBar(error === null ? headerKind(path ?? '') : 'plain', editorBar);
   const barTitle = editorBar?.title || title || fallbackTitle(path ?? '');
 
@@ -432,7 +438,12 @@ export default function WebViewerScreen() {
           // Android toolbar takes image icons only, so it keeps views.
           ...(process.env.EXPO_OS === 'android' && {
             headerLeft: () => (
-              <HeaderIcon icon="close" label="Schließen" onPress={close} color={theme.text} />
+              <HeaderIcon
+                icon={goesBack ? 'chevron-back' : 'close'}
+                label={goesBack ? 'Zurück' : 'Schließen'}
+                onPress={close}
+                color={theme.text}
+              />
             ),
             headerRight: () => (
               <View style={styles.headerActions}>
@@ -464,7 +475,11 @@ export default function WebViewerScreen() {
       {!presenting && process.env.EXPO_OS === 'ios' && (
         <>
           <Stack.Toolbar placement="left">
-            <Stack.Toolbar.Button icon="xmark" accessibilityLabel="Schließen" onPress={close} />
+            <Stack.Toolbar.Button
+              icon={goesBack ? 'chevron.backward' : 'xmark'}
+              accessibilityLabel={goesBack ? 'Zurück' : 'Schließen'}
+              onPress={close}
+            />
           </Stack.Toolbar>
           <Stack.Toolbar placement="right">
             {bar.buttons.map((button) => (

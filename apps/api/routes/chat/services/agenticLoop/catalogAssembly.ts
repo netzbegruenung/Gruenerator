@@ -609,7 +609,20 @@ export async function assembleToolCatalog(
       // In der KI-Seitenleiste des Sites-Editors ist jeder Turn eine Website-Bitte:
       // die Website-Werkzeuge warten dort nicht hinter dem Lader.
       ...(state.siteScope
-        ? ['sites_lesen', 'site_bearbeiten', 'site_neu_aufbauen', 'site_veroeffentlichen']
+        ? [
+            'sites_lesen',
+            'site_bearbeiten',
+            'site_neu_aufbauen',
+            'site_veroeffentlichen',
+            'blog_lesen',
+            'blog_artikel_schreiben',
+            'blog_artikel_veroeffentlichen',
+            'blog_artikel_loeschen',
+          ]
+        : []),
+      // Im Website-Assistenten (/sites/erstellen) entsteht die Website im Gespräch.
+      ...(state.siteCreate
+        ? ['site_skizze', 'site_anlegen', 'sites_lesen', 'site_bearbeiten']
         : []),
     ],
     enforce: isToolScopeEnforced(),

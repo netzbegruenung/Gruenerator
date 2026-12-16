@@ -24,6 +24,8 @@ import {
   siteBlockBackgroundSchema,
   siteBlockSpec,
   siteBlockTypeSchema,
+  sitePostsCategorySchema,
+  sitePostsCountSchema,
   siteHeaderStyleSchema,
   siteCardColumnsSchema,
   siteHeroLayoutSchema,
@@ -216,6 +218,7 @@ const OWN_SCALARS: { [T in SiteBlockType]: readonly string[] } = {
   actions: ['columns'],
   socialFeed: ['title', 'instagramUsername'],
   contact: ['title', 'backgroundImageUrl', 'backgroundFocus'],
+  posts: ['title', 'count', 'columns', 'category'],
 };
 
 /**
@@ -280,6 +283,14 @@ function readScalar(key: string, value: unknown, fallback: unknown): unknown {
   }
   if (key === 'columns') {
     const parsed = siteCardColumnsSchema.safeParse(value);
+    return parsed.success ? parsed.data : undefined;
+  }
+  if (key === 'count') {
+    const parsed = sitePostsCountSchema.safeParse(value);
+    return parsed.success ? parsed.data : undefined;
+  }
+  if (key === 'category') {
+    const parsed = sitePostsCategorySchema.safeParse(value);
     return parsed.success ? parsed.data : undefined;
   }
   // A field the type's defaults leave out is optional: unset unless the doc holds a value.
@@ -890,7 +901,12 @@ export {
   siteOpsBodySchema,
   siteUndoBodySchema,
 } from '../schemas/siteOps.js';
-export { siteMarkdownToRichText, siteRichTextToMarkdown } from './siteMarkdown.js';
+export {
+  articleDocToMarkdown,
+  articleMarkdownToDoc,
+  siteMarkdownToRichText,
+  siteRichTextToMarkdown,
+} from './siteMarkdown.js';
 
 /** FNV-1a over the JSON form: 8 hex characters, enough to tell a read from a later state. */
 function revOf(value: unknown): string {
@@ -943,6 +959,7 @@ const BLOCK_OP_KEYS: { [T in SiteBlockType]: Partial<Record<string, OpTarget>> }
   actions: { columns: 'columns' },
   socialFeed: { title: 'title', instagramUsername: 'instagramUsername' },
   contact: { title: 'title', image: 'backgroundImageUrl', image_focus: 'backgroundFocus' },
+  posts: { title: 'title', columns: 'columns' },
 };
 
 /** Card field → Y key; an action card's `title` is its button text. */

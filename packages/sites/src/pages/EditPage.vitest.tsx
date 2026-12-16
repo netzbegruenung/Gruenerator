@@ -37,6 +37,8 @@ vi.mock('../draft/useSiteDraftSession', () => ({
       () => hoisted.session.current
     ),
 }));
+// The canvas asks the blog for its published articles; none here.
+vi.mock('../blog/blogApi', () => ({ useLatestPostsPreview: () => [] }));
 vi.mock('../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', display_name: 'Anna Beispiel', locale: 'de-DE' } }),
   useSitesPaths: () => ({

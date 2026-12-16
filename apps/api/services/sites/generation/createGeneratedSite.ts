@@ -5,7 +5,14 @@
  * `website`), and the same page building (`transformAiResponse`), so a site made in the chat
  * looks like one made in the editor. The site is a private draft; publishing is its own step.
  */
-import { generatedSiteOps, transformAiResponse, type WebsiteContent } from '@gruenerator/contracts';
+import {
+  DEFAULT_SITE_DESIGN,
+  generatedSiteOps,
+  transformAiResponse,
+  withSiteDesign,
+  type SiteDesign,
+  type WebsiteContent,
+} from '@gruenerator/contracts';
 
 import { type Locale } from '../../localization/index.js';
 import { applySiteDraftOps, readSiteOutline, type ApplyOpsResult } from '../siteDraftOps.js';
@@ -19,6 +26,8 @@ export interface CreateGeneratedSiteInput {
   email: string;
   locale: Locale;
   groupId: string | null;
+  /** The top and the blog the person chose; the standard look without. */
+  design?: SiteDesign;
   signal: AbortSignal;
 }
 
@@ -68,7 +77,10 @@ export async function createGeneratedSite(
     ...(page.contact_email || input.email
       ? { contact_email: page.contact_email || input.email }
       : {}),
-    sections: page.sections,
+    sections: {
+      ...page.sections,
+      pages: withSiteDesign(page.sections.pages, input.design ?? DEFAULT_SITE_DESIGN),
+    },
     ...(input.groupId ? { group_id: input.groupId } : {}),
   });
 }

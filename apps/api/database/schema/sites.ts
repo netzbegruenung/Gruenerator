@@ -1,5 +1,9 @@
 import {
+  type ArticleDoc,
   type ModerationState,
+  type SiteImageFocus,
+  type SitePostStatus,
+  type SiteTermKind,
   type SiteDomainProblem,
   type SiteDomainStatus,
   type SiteRole,
@@ -120,3 +124,55 @@ export const siteDomains = pgTable(
 );
 
 export type SiteDomainRow = InferSelectModel<typeof siteDomains>;
+
+/** Blog article of a Website (`services/sites/blog/`); `published` is the frozen public state. */
+export const sitePosts = pgTable(
+  'site_posts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    site_id: uuid('site_id').notNull(),
+    slug: text('slug').notNull(),
+    rev: integer('rev').notNull().default(1),
+    status: text('status').$type<SitePostStatus>().notNull().default('draft'),
+    title: text('title').notNull().default(''),
+    excerpt: text('excerpt').notNull().default(''),
+    body: jsonb('body').$type<ArticleDoc>().notNull(),
+    cover_image: text('cover_image').notNull().default(''),
+    cover_image_focus: jsonb('cover_image_focus').$type<SiteImageFocus>(),
+    author_name: text('author_name').notNull().default(''),
+    meta_description: text('meta_description').notNull().default(''),
+    published: jsonb('published').$type<Record<string, unknown>>(),
+    published_at: timestamp('published_at', { withTimezone: true }),
+    created_by: uuid('created_by'),
+    created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    deleted_at: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('site_posts_slug_unique')
+      .on(t.site_id, t.slug)
+      .where(sql`deleted_at IS NULL`),
+  ]
+);
+
+export type SitePostRow = InferSelectModel<typeof sitePosts>;
+
+export const siteTerms = pgTable('site_terms', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  site_id: uuid('site_id').notNull(),
+  kind: text('kind').$type<SiteTermKind>().notNull(),
+  slug: text('slug').notNull(),
+  name: text('name').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type SiteTermRow = InferSelectModel<typeof siteTerms>;
+
+export const sitePostTerms = pgTable(
+  'site_post_terms',
+  {
+    post_id: uuid('post_id').notNull(),
+    term_id: uuid('term_id').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.post_id, t.term_id] })]
+);

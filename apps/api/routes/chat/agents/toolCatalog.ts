@@ -151,10 +151,17 @@ import { makeCheckSharepicTool } from './sharepicCheckTool.js';
 import { makeEditSharepicTool, makeReadSharepicTool } from './sharepicLoopTools.js';
 import { hasThreadSheet, makeEditSheetTool, makeReadSheetTool } from './sheetLoopTools.js';
 import {
+  makeBlogDeleteTool,
+  makeBlogPublishTool,
+  makeBlogReadTool,
+  makeBlogWriteTool,
+} from './siteBlogTools.js';
+import {
   makeSiteCreateTool,
   makeSiteEditTool,
   makeSitePublishTool,
   makeSiteRebuildTool,
+  makeSiteSketchTool,
   makeSitesReadTool,
 } from './siteTools.js';
 import { makeSocialPostsTool } from './socialPostsTool.js';
@@ -1146,7 +1153,9 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
     // enough).
     // The Sites editor's AI sidebar (`siteScope`) is such a surface too: it edits the
     // open site through the site tools.
-    const editorSurface = isEditorSurface(state.enabledTools) || state.siteScope != null;
+    // The site creator likewise: what it makes is the Website, through site_anlegen.
+    const editorSurface =
+      isEditorSurface(state.enabledTools) || state.siteScope != null || state.siteCreate === true;
 
     // Tool-based editor edit: the MODEL decides and writes the instruction,
     // instead of the client round-trip to the bespoke /api/{sheets,…}/:id/ai
@@ -1316,10 +1325,18 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
     if (state.sitesEntitled) {
       tools.sites_lesen = makeSitesReadTool(personalCtx);
       if (!state.siteScope) tools.site_anlegen = makeSiteCreateTool(personalCtx);
+      if (state.siteCreate) tools.site_skizze = makeSiteSketchTool();
       tools.site_bearbeiten = makeSiteEditTool(personalCtx);
       tools.site_neu_aufbauen = makeSiteRebuildTool(personalCtx);
       if (!state.siteScope || state.siteScope.role === 'admin') {
         tools.site_veroeffentlichen = makeSitePublishTool(personalCtx);
+      }
+      // Der Blog der Website: Schreiben bleibt privat, Veröffentlichen und Löschen fragen.
+      tools.blog_lesen = makeBlogReadTool(personalCtx);
+      tools.blog_artikel_schreiben = makeBlogWriteTool(personalCtx);
+      if (!state.siteScope || state.siteScope.role === 'admin') {
+        tools.blog_artikel_veroeffentlichen = makeBlogPublishTool(personalCtx);
+        tools.blog_artikel_loeschen = makeBlogDeleteTool(personalCtx);
       }
     }
     if (state.enabledTools?.['media'] !== false) {

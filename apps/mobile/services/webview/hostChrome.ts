@@ -53,6 +53,22 @@ export function headerKind(path: string): HeaderKind {
 }
 
 /**
+ * How the bar's leading button leaves: a back arrow where the page was opened
+ * from a native screen it belongs to, a close button everywhere else.
+ *
+ * The Sites pages are pushed from the native Sites screen, so leaving them is
+ * going back to it; the other surfaces open over whatever started them.
+ */
+export type LeaveAction = 'back' | 'close';
+
+const BACK_PATH_PREFIXES: readonly string[] = ['/sites/'];
+
+export function leaveAction(path: string): LeaveAction {
+  const pathname = path.split('?')[0] ?? '';
+  return BACK_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ? 'back' : 'close';
+}
+
+/**
  * The shape of the surface behind the WebView, for the loading placeholder.
  *
  * A skeleton is a promise about the layout, so it may only be drawn where the

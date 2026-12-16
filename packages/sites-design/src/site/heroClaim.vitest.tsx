@@ -22,7 +22,7 @@ const claim: SiteClaim = {
   ],
 };
 
-const links = { ...sitePaths('anna'), report: 'mailto:melden@example.org' };
+const links = { ...sitePaths('anna'), blog: null, report: 'mailto:melden@example.org' };
 const hero = (s: PublishedSiteSnapshot, mode: SiteRenderMode = 'public') => {
   const markup = renderToStaticMarkup(<SiteBody snapshot={s} links={links} mode={mode} />);
   const start = markup.indexOf('data-block-type="hero"');

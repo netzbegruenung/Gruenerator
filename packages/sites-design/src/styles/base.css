@@ -113,6 +113,27 @@
       color: var(--site-color-link);
       text-decoration: underline;
     }
+
+    /* Blog articles only: a quote and a picture between the paragraphs. */
+    blockquote {
+      margin-block: 1.5em;
+      padding-inline-start: 1.5rem;
+      border-inline-start: 5px solid var(--site-color-accent);
+      font-size: 1.5rem;
+      line-height: 1.4;
+      font-weight: 700;
+    }
+
+    figure {
+      margin-block: 1.5em;
+    }
+
+    figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: var(--site-radius-card);
+    }
   }
 }
 

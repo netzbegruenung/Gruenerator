@@ -397,10 +397,25 @@ export const AUSGENOMMEN: Record<string, Ausnahme> = {
     art: 'anderer-block',
     warum: 'Alter Pfad des Einstellungsdialogs; die Bereiche misst `Zustände`.',
   },
+  '/sites/erstellen': {
+    art: 'anderer-block',
+    warum:
+      'Der Website-Creator ist ein Gespräch mit dem Modell; `sites.spec.ts` (create, edit, publish) spielt Skizze und Anlegen über die Fenster-Events und misst ihn mit axe.',
+  },
   '/sites/:handle': {
     art: 'anderer-block',
     warum:
       'Der Website-Editor braucht einen Hocuspocus mit Entwurf; `sites.spec.ts` (Rollen im Editor) startet ihn und misst ihn mit axe.',
+  },
+  '/sites/:handle/blog': {
+    art: 'anderer-block',
+    warum:
+      'Artikelliste einer Website; `packages/sites/src/blog/BlogPages.vitest.tsx` misst sie mit axe.',
+  },
+  '/sites/:handle/blog/:postId': {
+    art: 'anderer-block',
+    warum:
+      'Artikel-Editor einer Website; `packages/sites/src/blog/BlogPages.vitest.tsx` misst ihn mit axe.',
   },
 
   // Kanal `internal`.

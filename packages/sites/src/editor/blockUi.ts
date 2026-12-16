@@ -5,6 +5,7 @@ import {
   FiAtSign,
   FiAward,
   FiCheckSquare,
+  FiFileText,
   FiFlag,
   FiGrid,
   FiHelpCircle,
@@ -59,6 +60,11 @@ export const SITE_BLOCK_UI: Record<
     label: 'Aufruf-Band',
     description: 'Eine Zeile, ein Satz, ein Knopf',
     icon: FiZap,
+  },
+  posts: {
+    label: 'Neueste Artikel',
+    description: 'Die letzten Artikel aus deinem Blog',
+    icon: FiFileText,
   },
   socialFeed: {
     label: 'Instagram',

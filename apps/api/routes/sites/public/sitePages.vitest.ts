@@ -4,7 +4,12 @@ import { type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { type PublishedSiteSnapshot, publishedSiteSnapshotSchema } from '@gruenerator/contracts';
+import {
+  emptyArticleDoc,
+  type PublicSitePost,
+  type PublishedSiteSnapshot,
+  publishedSiteSnapshotSchema,
+} from '@gruenerator/contracts';
 import express from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -101,6 +106,29 @@ const WITH_PROFILE = snapshot({ profile_image: STOCK });
 const loadSnapshot = vi.fn<(handle: string) => Promise<PublishedSiteSnapshot | null>>();
 const customHostnameFor = vi.fn<(handle: string) => string | null>();
 
+const post = (slug: string, patch: Partial<PublicSitePost> = {}): PublicSitePost => ({
+  slug,
+  title: `Titel ${slug}`,
+  excerpt: 'Kurz & gut',
+  body: emptyArticleDoc(),
+  coverImage: '',
+  coverImageFocus: null,
+  authorName: '',
+  metaDescription: '',
+  publishedAt: '2026-12-01T09:00:00.000Z',
+  updatedAt: '2026-12-02T09:00:00.000Z',
+  categories: [{ slug: 'verkehr', name: 'Verkehr' }],
+  tags: [],
+  ...patch,
+});
+const blog = {
+  publicPosts: vi.fn(),
+  publicArticle: vi.fn(),
+  publicTerm: vi.fn(),
+  hasPublicPosts: vi.fn(),
+  publicBlogIndex: vi.fn(),
+};
+
 let dir: string;
 let assets: ReturnType<typeof createSiteAssets>;
 let server: Server;
@@ -154,6 +182,7 @@ beforeAll(async () => {
       reportEmail: 'meldung@gruenerator.eu',
       robots: 'noindex',
       loadSnapshot,
+      blog,
       customHostnameFor,
     })
   );
@@ -175,6 +204,105 @@ beforeEach(() => {
   loadSnapshot.mockResolvedValue(GERMAN);
   customHostnameFor.mockReset();
   customHostnameFor.mockReturnValue(null);
+  blog.publicPosts.mockReset().mockResolvedValue({ posts: [], total: 0 });
+  blog.publicArticle.mockReset().mockResolvedValue(null);
+  blog.publicTerm.mockReset().mockResolvedValue(null);
+  blog.hasPublicPosts.mockReset().mockResolvedValue(false);
+  blog.publicBlogIndex.mockReset().mockResolvedValue({ posts: [], terms: [] });
+});
+
+describe('blog', () => {
+  const eleven = Array.from({ length: 11 }, (_, i) => post(`a${i + 1}`));
+
+  it('a Website without articles has no blog, feed or menu entry', async () => {
+    for (const p of [
+      '/anna/blog',
+      '/anna/blog/feed.xml',
+      '/anna/blog/x',
+      '/anna/blog/kategorie/x',
+    ]) {
+      expect((await get(p)).status, p).toBe(404);
+    }
+    expect(await (await get('/anna')).text()).not.toContain('href="/anna/blog"');
+  });
+
+  it('links the blog from the home page once an article is online', async () => {
+    blog.hasPublicPosts.mockResolvedValue(true);
+    expect(await (await get('/anna')).text()).toContain('href="/anna/blog"');
+  });
+
+  it('pages the overview and refuses pages that do not exist', async () => {
+    blog.publicPosts.mockImplementation(async (_h: string, o: { offset?: number }) => ({
+      posts: eleven.slice(o.offset ?? 0, (o.offset ?? 0) + 10),
+      total: 11,
+    }));
+    const first = await get('/anna/blog');
+    expect(first.status).toBe(200);
+    expect(first.headers.get('content-security-policy')).toBe(siteCsp(assets.styleHash('de-DE')));
+    expect(await first.text()).toContain('href="/anna/blog?seite=2"');
+    const second = await (await get('/anna/blog?seite=2')).text();
+    expect(second).toContain('Titel a11');
+    expect(blog.publicPosts).toHaveBeenLastCalledWith('anna', { limit: 10, offset: 10 });
+    for (const q of ['?seite=1', '?seite=0', '?seite=x', '?seite=3']) {
+      expect((await get(`/anna/blog${q}`)).status, q).toBe(404);
+    }
+  });
+
+  it('serves an archive only for a used term', async () => {
+    blog.publicPosts.mockResolvedValue({ posts: [post('a1')], total: 1 });
+    expect((await get('/anna/blog/schlagwort/radweg')).status).toBe(404);
+    blog.publicTerm.mockResolvedValue({ slug: 'verkehr', name: 'Verkehr' });
+    const res = await get('/anna/blog/kategorie/verkehr');
+    expect(res.status).toBe(200);
+    expect(blog.publicTerm).toHaveBeenLastCalledWith('anna', 'category', 'verkehr');
+    expect(blog.publicPosts).toHaveBeenLastCalledWith('anna', {
+      limit: 10,
+      offset: 0,
+      term: { kind: 'category', slug: 'verkehr' },
+    });
+  });
+
+  it('serves an article and 404s an unknown one', async () => {
+    expect((await get('/anna/blog/unbekannt')).status).toBe(404);
+    blog.publicArticle.mockResolvedValue({ post: post('a2'), older: post('a3'), newer: null });
+    const res = await get('/anna/blog/a2');
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('<link rel="canonical" href="https://grsites.de/anna/blog/a2"/>');
+    expect(html).toContain('href="/anna/blog/a3"');
+  });
+
+  it('the feed is RSS with absolute links and escaped text', async () => {
+    blog.publicPosts.mockResolvedValue({ posts: [post('a1')], total: 1 });
+    const res = await get('/anna/blog/feed.xml');
+    expect(res.headers.get('content-type')).toBe('application/rss+xml; charset=utf-8');
+    const xml = await res.text();
+    expect(xml).toContain('<link>https://grsites.de/anna/blog/a1</link>');
+    expect(xml).toContain('<description>Kurz &amp; gut</description>');
+    expect(xml).toContain('<language>de-de</language>');
+  });
+
+  it('the sitemap lists pages, articles and archives', async () => {
+    blog.publicBlogIndex.mockResolvedValue({
+      posts: [{ slug: 'a1', updatedAt: '2026-12-02T09:00:00.000Z' }],
+      terms: [{ kind: 'tag', slug: 'radweg' }],
+    });
+    const res = await get('/anna/sitemap.xml');
+    expect(res.headers.get('content-type')).toBe('application/xml; charset=utf-8');
+    const xml = await res.text();
+    expect(xml).toContain('<loc>https://grsites.de/anna</loc>');
+    expect(xml).toContain('<loc>https://grsites.de/anna/blog</loc>');
+    expect(xml).toContain(
+      '<url><loc>https://grsites.de/anna/blog/a1</loc><lastmod>2026-12-02T09:00:00.000Z</lastmod></url>'
+    );
+    expect(xml).toContain('<loc>https://grsites.de/anna/blog/schlagwort/radweg</loc>');
+  });
+
+  it('sends blog paths to the own domain, query kept', async () => {
+    customHostnameFor.mockReturnValue('www.anna.de');
+    const res = await get('/anna/blog?seite=2', {}, 'manual');
+    expect(res.headers.get('location')).toBe('https://www.anna.de/blog?seite=2');
+  });
 });
 
 describe('own domains', () => {

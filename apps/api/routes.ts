@@ -147,6 +147,7 @@ import { mountSharepicTextContractRouter } from './routes/sharepic/sharepic_text
 import { type SharepicRequest } from './routes/sharepic/sharepic_text/types.js';
 import { mountSharepicMailContractRouter } from './routes/sharepicMail/sharepicMailContractRouter.js';
 import { mountSheetsContractRouter } from './routes/sheets/sheetsContractRouter.js';
+import { mountSiteBlogContractRouter } from './routes/sites/siteBlogContractRouter.js';
 import { mountSitesContractRouter } from './routes/sites/sitesContractRouter.js';
 import { mountSkillPromptContractRouter } from './routes/skills/skillPromptContractRouter.js';
 import { mountSkillVisibilityContractRouter } from './routes/skills/skillVisibilityContractRouter.js';
@@ -1388,6 +1389,7 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.post('/api/sites/create', requireSitesAccess);
   app.use('/api/sites/generate', requireSitesAccess, aiGenerationLimiter, requireAiConsent);
   mountSitesContractRouter(app);
+  mountSiteBlogContractRouter(app);
   app.use('/api/flux/green-edit', aiGenerationLimiter, fluxImageEditingRoute);
   // ts-rest contract router for image editing (multi-reference). requireAuth +
   // limiter run at the prefix because createExpressEndpoints registers

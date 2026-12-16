@@ -12,7 +12,8 @@ export function SiteImage({
 }: {
   url: string;
   slot: SiteImageSlot;
-  field: string;
+  /** The editor's field path; absent for a picture the editor does not edit in place. */
+  field?: string;
   focus?: SiteImageFocus | null | undefined;
   className?: string;
 }) {

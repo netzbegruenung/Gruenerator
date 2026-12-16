@@ -39,6 +39,11 @@ export interface SitesAssistantTarget {
 export interface SitesAssistant {
   Provider: ComponentType<SitesAssistantTarget & { children: ReactNode }>;
   Panel: ComponentType;
+  /**
+   * The conversation of the site creator, with its own fresh thread. Its tool cards fire
+   * `SITE_SKETCH_EVENT` and `SITE_CREATED_EVENT`; the creator draws and shows the page from them.
+   */
+  CreatePanel?: ComponentType;
 }
 
 export interface SitesContextValue {
@@ -100,6 +105,9 @@ export function useSitesPaths() {
       overview: basePath,
       create: `${basePath}/erstellen`,
       site: (handle: string) => `${basePath}/${encodeURIComponent(handle)}`,
+      blog: (handle: string) => `${basePath}/${encodeURIComponent(handle)}/blog`,
+      article: (handle: string, postId: string) =>
+        `${basePath}/${encodeURIComponent(handle)}/blog/${encodeURIComponent(postId)}`,
     }),
     [basePath]
   );

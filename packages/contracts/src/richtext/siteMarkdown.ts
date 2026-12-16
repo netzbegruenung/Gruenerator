@@ -7,10 +7,18 @@
  * A link keeps its target only when a public page may carry it (`isSafeLinkHref`: web, mail,
  * phone), otherwise just its text. Both directions carry links and underline, so a writer that
  * reads a text and writes it back loses neither.
+ *
+ * Blog articles (`articleMarkdownToDoc` / `articleDocToMarkdown`) also take `> quote` and a
+ * picture on its own line, `![Beschreibung](quelle)`. The source is kept as written; the API
+ * resolves references such as `mediathek:<id>` before the doc is checked.
  */
 import { marked, type Token, type Tokens } from 'marked';
 
-import { isSafeLinkHref, type RichTextDoc } from '../schemas/richtext.js';
+import { type RichTextDoc, isSafeLinkHref } from '../schemas/richtext.js';
+import { type ArticleDoc } from '../schemas/siteBlog.js';
+
+/** `site`: the Website's closed set; `article`: plus quote and picture. */
+type Flavour = 'site' | 'article';
 
 interface Mark {
   type: 'bold' | 'italic' | 'underline' | 'link';
@@ -111,10 +119,24 @@ function list(token: Tokens.List): Node {
   };
 }
 
-function block(token: Token): Node[] {
+/** A paragraph that holds nothing but one picture: `![alt](src)` on its own line. */
+function lonePicture(token: Tokens.Paragraph): Tokens.Image | null {
+  const parts = (token.tokens ?? []).filter(
+    (part) => !(part.type === 'text' && (part as Tokens.Text).text.trim() === '')
+  );
+  return parts.length === 1 && parts[0]?.type === 'image' ? (parts[0] as Tokens.Image) : null;
+}
+
+function block(token: Token, flavour: Flavour): Node[] {
   switch (token.type) {
     case 'space':
       return [];
+    case 'blockquote': {
+      const quote = token as Tokens.Blockquote;
+      const inner = quote.tokens.flatMap((child) => block(child, 'site'));
+      if (flavour === 'site') return inner;
+      return inner.length ? [{ type: 'blockquote', content: inner }] : [];
+    }
     case 'heading': {
       const heading = token as Tokens.Heading;
       const content = inline(heading.tokens, []);
@@ -124,8 +146,13 @@ function block(token: Token): Node[] {
     case 'list':
       return [list(token as Tokens.List)];
     case 'paragraph':
-    case 'text':
+    case 'text': {
+      const picture = flavour === 'article' ? lonePicture(token as Tokens.Paragraph) : null;
+      if (picture) {
+        return [{ type: 'image', attrs: { src: picture.href.trim(), alt: picture.text.trim() } }];
+      }
       return [paragraph(inline((token as Tokens.Paragraph).tokens, []))];
+    }
     default: {
       const value = (token as { text?: string }).text ?? '';
       return value.trim() ? [paragraph(text(value, []))] : [];
@@ -133,14 +160,21 @@ function block(token: Token): Node[] {
   }
 }
 
+function toDoc(md: string, flavour: Flavour): { type: 'doc'; content: Node[] } {
+  const content = marked.lexer(md).flatMap((token) => block(token, flavour));
+  return { type: 'doc', content: content.length ? content : [{ type: 'paragraph' }] };
+}
+
 /** Always a valid doc of the site schema; empty input gives one empty paragraph. */
 export function siteMarkdownToRichText(md: string): RichTextDoc {
-  const content = marked.lexer(md).flatMap(block);
   // Boundary cast: built from the closed node set above, which `RichTextDoc` describes.
-  return {
-    type: 'doc',
-    content: content.length ? content : [{ type: 'paragraph' }],
-  } as unknown as RichTextDoc;
+  return toDoc(md, 'site') as unknown as RichTextDoc;
+}
+
+/** An article text; picture sources are kept as written and checked by the caller. */
+export function articleMarkdownToDoc(md: string): ArticleDoc {
+  // Boundary cast: the article node set, which `ArticleDoc` describes.
+  return toDoc(md, 'article') as unknown as ArticleDoc;
 }
 
 const hrefOf = (node: Node): string | null => {
@@ -204,17 +238,38 @@ function listOut(node: Node, depth: number): string {
     .join('\n');
 }
 
-export function siteRichTextToMarkdown(doc: RichTextDoc | null | undefined): string {
-  // Boundary cast: a stored doc of the closed node set.
-  const root = doc as unknown as Node | null | undefined;
-  return (root?.content ?? [])
+function blocksOut(nodes: readonly Node[] | undefined): string {
+  return (nodes ?? [])
     .map((node) => {
       if (node.type === 'heading') {
         return `${node.attrs?.['level'] === 3 ? '###' : '##'} ${inlineOut(node.content)}`;
       }
       if (node.type === 'bulletList' || node.type === 'orderedList') return listOut(node, 0);
+      if (node.type === 'blockquote') {
+        return blocksOut(node.content)
+          .split('\n')
+          .map((line) => (line === '' ? '>' : `> ${line}`))
+          .join('\n');
+      }
+      if (node.type === 'image') {
+        const src = node.attrs?.['src'];
+        const alt = node.attrs?.['alt'];
+        return typeof src === 'string' && src !== ''
+          ? `![${escapeMarkdown(typeof alt === 'string' ? alt : '')}](${src})`
+          : '';
+      }
       return inlineOut(node.content);
     })
     .filter((part) => part.trim() !== '')
     .join('\n\n');
+}
+
+export function siteRichTextToMarkdown(doc: RichTextDoc | null | undefined): string {
+  // Boundary cast: a stored doc of the closed node set.
+  return blocksOut((doc as unknown as Node | null | undefined)?.content);
+}
+
+export function articleDocToMarkdown(doc: ArticleDoc | null | undefined): string {
+  // Boundary cast: a stored doc of the article node set.
+  return blocksOut((doc as unknown as Node | null | undefined)?.content);
 }
