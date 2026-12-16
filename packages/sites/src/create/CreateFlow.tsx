@@ -1,4 +1,8 @@
-import { type SiteContentDraft, type SiteGenerationStep } from '@gruenerator/contracts';
+import {
+  type SiteContentDraft,
+  type SiteGenerationStep,
+  withSiteDesign,
+} from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { useAnnouncement } from '@gruenerator/ui';
 import { useState } from 'react';
@@ -16,7 +20,6 @@ import { validators } from '../utils/validation';
 
 import { CreateChat, type CreateChoices, type CreateRun } from './CreateChat';
 import { LiveSitePreview } from './LiveSitePreview';
-import { withSiteDesign } from './siteDesign';
 
 const HANDLE_MAX = 30;
 

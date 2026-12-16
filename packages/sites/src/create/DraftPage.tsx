@@ -1,8 +1,11 @@
-import { type SiteHeroLayout } from '@gruenerator/contracts';
+import {
+  type BlogDesign,
+  type SiteHeroLayout,
+  type SiteSketchQuestion,
+} from '@gruenerator/contracts';
+import { useEffect, useRef } from 'react';
 
 import { formatAddress } from '../utils/siteAddress';
-
-import { type BlogDesign } from './siteDesign';
 
 /** The three tops as small drawings (design: Porträt, Vollbild, Karte). */
 export function HeroSketch({ layout, photo }: { layout: SiteHeroLayout; photo: string }) {
@@ -50,8 +53,11 @@ export function HeroSketch({ layout, photo }: { layout: SiteHeroLayout; photo: s
 /** What the conversation knows so far; null where nothing was said yet. */
 export interface DraftFacts {
   handle: string | null;
+  name: string | null;
   /** The person's own words, or the PDF the page is made from. */
   about: string | null;
+  /** The topics as short headings. */
+  themes: readonly string[] | null;
   hero: SiteHeroLayout | null;
   photo: string;
   blog: BlogDesign | null;
@@ -68,12 +74,22 @@ const GREY = 'block rounded-md bg-[#E6EBE8]';
 export function DraftPage({
   facts,
   publicOrigin,
+  focus = null,
 }: {
   facts: DraftFacts;
   publicOrigin: string | null;
+  /** The part a yes/no question is about: marked and scrolled into view. */
+  focus?: SiteSketchQuestion | null;
 }) {
+  const hero = useRef<HTMLDivElement>(null);
+  const blog = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const target = focus === 'kopf' ? hero.current : focus === 'blog' ? blog.current : null;
+    target?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [focus, facts.hero, facts.blog]);
+  const mark = (part: SiteSketchQuestion) => (focus === part ? 'site-create__focus' : '');
   return (
-    <div aria-hidden="true" className="flex h-full flex-col overflow-hidden bg-white">
+    <div aria-hidden="true" className="flex h-full flex-col overflow-y-auto bg-white">
       <div className="flex h-11 flex-shrink-0 items-center justify-center border-b border-[#E6EBE8] px-4">
         {facts.handle ? (
           <span
@@ -87,7 +103,7 @@ export function DraftPage({
         )}
       </div>
 
-      <div className="h-[280px] flex-shrink-0">
+      <div ref={hero} className={`h-[280px] flex-shrink-0 ${mark('kopf')}`}>
         {facts.hero ? (
           <span key={`${facts.hero}${facts.photo}`} className="site-create__in block h-full">
             <HeroSketch layout={facts.hero} photo={facts.photo} />
@@ -104,6 +120,14 @@ export function DraftPage({
 
       <section className="flex flex-col gap-3 px-6 pt-7 pb-6">
         <p className={LABEL}>Über mich</p>
+        {facts.name && (
+          <p
+            key={facts.name}
+            className="site-create__in m-0 text-[22px] leading-tight font-bold text-[#1d2b24]"
+          >
+            Hallo, ich bin {facts.name}
+          </p>
+        )}
         {facts.about ? (
           <p
             key={facts.about}
@@ -122,12 +146,28 @@ export function DraftPage({
 
       <section className="flex flex-col gap-3 px-6 pb-6">
         <p className={LABEL}>Meine Themen</p>
-        <span className={`${GREY} h-14 w-full`} />
-        <span className={`${GREY} h-14 w-full`} />
+        {facts.themes ? (
+          facts.themes.map((theme) => (
+            <span
+              key={theme}
+              className="site-create__in block rounded-md bg-[#F1F4F2] px-4 py-4 text-[15px] font-semibold text-[#22543A]"
+            >
+              {theme}
+            </span>
+          ))
+        ) : (
+          <>
+            <span className={`${GREY} h-14 w-full`} />
+            <span className={`${GREY} h-14 w-full`} />
+          </>
+        )}
       </section>
 
       {facts.blog !== null && facts.blog !== 'none' && (
-        <section className="site-create__in flex flex-col gap-3 px-6 pb-6">
+        <section
+          ref={blog}
+          className={`site-create__in flex flex-col gap-3 px-6 pb-6 ${mark('blog')}`}
+        >
           <p className={LABEL}>Blog</p>
           <div className="grid grid-cols-2 gap-3">
             <span className={`${GREY} h-24`} />

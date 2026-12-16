@@ -2,6 +2,8 @@ import {
   checkSiteHandle,
   SITE_HANDLE_MESSAGES,
   WEBSITE_DESCRIPTION_MIN,
+  type BlogDesign,
+  type SiteDesign,
   type SiteHeroLayout,
 } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
@@ -9,7 +11,7 @@ import { useMediaUpload } from '@gruenerator/shared/media-library';
 import { AIPromptInput } from '@gruenerator/ui';
 import { useVoxtralDictation } from '@gruenerator/voice';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { FiPaperclip, FiX } from 'react-icons/fi';
+import { FiPaperclip } from 'react-icons/fi';
 
 import '../styles/components/create-chat.css';
 
@@ -17,9 +19,8 @@ import { HERO_LAYOUT_LABELS } from '../editor/hero/HeroLayoutPicker';
 import { useHandleCheck } from '../hooks/useHandleCheck';
 import { formatAddress } from '../utils/siteAddress';
 
-import { DEVICE_LABELS, DeviceFrame, type PreviewDevice } from './DeviceFrame';
+import { CreateLayout } from './CreateLayout';
 import { DraftPage, HeroSketch, type DraftFacts } from './DraftPage';
-import { type BlogDesign, type SiteDesign } from './siteDesign';
 
 /** What the conversation hands over once the last question is answered. */
 export interface CreateChoices {
@@ -144,10 +145,11 @@ export function CreateChat({
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [photo, setPhoto] = useState('');
-  const [device, setDevice] = useState<PreviewDevice>('phone');
   const [facts, setFacts] = useState<Omit<DraftFacts, 'photo'>>({
     handle: null,
+    name: null,
     about: null,
+    themes: null,
     hero: null,
     blog: null,
   });
@@ -390,23 +392,6 @@ export function CreateChat({
     </>
   );
 
-  const head = (
-    <header className="site-create__head">
-      <div>
-        {onBack && (
-          <button
-            type="button"
-            className="site-create__quiet"
-            aria-label="Abbrechen"
-            onClick={onBack}
-          >
-            <FiX className="size-[22px]" aria-hidden="true" />
-          </button>
-        )}
-      </div>
-    </header>
-  );
-
   const attachment = stage === 'start' && (file || photo || isUploading) && (
     <p className="m-0 text-sm">
       {file
@@ -605,58 +590,12 @@ export function CreateChat({
   );
 
   return (
-    <div className="site-create h-full">
-      {head}
-      {/* Wide: chat beside the phone. Narrow: the phone on top (it shrinks to fit), chat below.
-          Once the page is done the chat steps aside and the page gets the whole room. */}
-      <div className={`flex min-h-0 flex-1 flex-col lg:flex-row ${done ? '' : 'gap-4 lg:gap-8'}`}>
-        <div
-          className={`site-create__chat order-2 flex min-h-0 min-w-0 flex-1 lg:order-1 lg:max-w-xl ${done ? 'site-create__chat--gone' : ''}`}
-          inert={done}
-        >
-          {conversation}
-        </div>
-        <div
-          className={`order-1 flex min-w-0 flex-col items-center gap-4 rounded-3xl bg-surface p-4 lg:order-2 lg:h-auto lg:flex-1 lg:p-8 ${done ? 'flex-1' : 'h-[44dvh] flex-shrink-0'}`}
-        >
-          <DeviceFrame device={done ? device : 'phone'}>
-            {preview ?? <DraftPage facts={{ ...facts, photo }} publicOrigin={publicOrigin} />}
-          </DeviceFrame>
-          {done && (
-            <div className="site-create__in flex flex-wrap items-center justify-center gap-3">
-              <div
-                role="radiogroup"
-                aria-label="Vorschau auf"
-                className="flex rounded-full bg-background p-1"
-              >
-                {(Object.keys(DEVICE_LABELS) as PreviewDevice[]).map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    role="radio"
-                    aria-checked={device === option}
-                    className={`cursor-pointer rounded-full border-0 px-4 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                      device === option
-                        ? 'bg-foreground text-background'
-                        : 'bg-transparent text-foreground hover:bg-primary/5'
-                    }`}
-                    onClick={() => setDevice(option)}
-                  >
-                    {DEVICE_LABELS[option]}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                className="cursor-pointer rounded-full border-0 bg-primary-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary-600/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                onClick={onOpenEditor}
-              >
-                Im Editor öffnen
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+    <CreateLayout
+      conversation={conversation}
+      page={preview ?? <DraftPage facts={{ ...facts, photo }} publicOrigin={publicOrigin} />}
+      done={done}
+      onOpenEditor={onOpenEditor}
+      onBack={onBack}
+    />
   );
 }
