@@ -41,6 +41,18 @@ export function articleStatusLabel(
   return `Veröffentlicht am ${since.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}`;
 }
 
+export type BlogTab = 'open' | 'live';
+
+/** „Offen“: drafts and articles with unpublished changes; „Live“: everything published. */
+export function articlesOf<P extends Pick<SitePostListItem, 'status' | 'hasUnpublishedChanges'>>(
+  posts: readonly P[],
+  tab: BlogTab
+): P[] {
+  return posts.filter((p) =>
+    tab === 'live' ? p.status === 'published' : p.status === 'draft' || p.hasUnpublishedChanges
+  );
+}
+
 export function articleTitle(post: Pick<SitePostListItem, 'title'>): string {
   return post.title.trim() || 'Ohne Titel';
 }
@@ -53,8 +65,13 @@ export function articlePublishOutcome(res: { status: number; body: unknown }): P
   if (res.status === 200) return { kind: 'ok' };
   const parsed = siteBlogErrorSchema.safeParse(res.body);
   if (res.status === 422 && parsed.success) {
-    const messages = (parsed.data.issues ?? []).map((issue) => issue.message);
-    return { kind: 'not_ready', messages: messages.length > 0 ? messages : [parsed.data.error] };
+    const issues = parsed.data.issues ?? [];
+    const messages = issues.map((issue) => issue.message);
+    return {
+      kind: 'not_ready',
+      messages: messages.length > 0 ? messages : [parsed.data.error],
+      fields: issues.map((issue) => issue.field),
+    };
   }
   if (res.status === 409) {
     return {
