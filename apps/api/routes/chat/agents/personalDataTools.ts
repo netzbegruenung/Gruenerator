@@ -1252,9 +1252,19 @@ async function buildCardOp(
 export function makeBoardsTasksTool(ctx: PersonalToolCtx): Tool {
   const { state, sse, threadId, sourceRegistry } = ctx;
   return tool({
-    description: `Zugriff auf die EIGENEN Boards (Kanban) und deren Karten/Aufgaben.
+    description: `Zugriff auf die EIGENEN Boards (Kanban) und deren Karten/Aufgaben. boardId/cardId stammen aus einer vorherigen Liste; im Projekt-Chat zeigen list_boards und my_tasks nur dieses Projekt (scope="all" alle).
 
-NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards; bei einem Whiteboard kommen dessen Texte statt Karten), offene Aufgaben boardübergreifend (my_tasks: standardmäßig die der Person zugewiesenen und nicht erledigten; mine=false zeigt alle mit Datum oder Zuständigen, includeDone=true auch erledigte), Karten hinzufügen (add_card, wird bestätigt; mehrere auf einmal über cards in EINEM Aufruf), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign), Spalten verwalten: anlegen (add_column mit columns, hinten angehängt), umbenennen/umfärben (update_column mit column und newName/color), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column hat das Board keine mehr), löschen (delete_column; liegen Karten darin, braucht es moveCardsTo und eine Bestätigung). Spalten-Aktionen werden sofort geschrieben; get_cards nennt die Spalten mit Kartenzahl. Karten archivieren (archive_card, ausgeblendet und wiederherstellbar) und wiederherstellen (restore_card) geht sofort; get_cards mit includeArchived zeigt archivierte. Karte endgültig löschen (delete_card) ist zweistufig — biete Archivieren als Alternative an. Eine Karte ganz lesen (get_card: Beschreibung, Labels, Checklisten mit Punkt-Ids, verknüpfte Dokumente). Labels setzen (set_labels mit labels und labelMode), Checklisten-Punkt anlegen (add_checklist_item mit text, optional checklist) und abhaken oder umbenennen (set_checklist_item mit itemId aus get_card), Dokument verknüpfen oder lösen (link_document/unlink_document mit documentId aus documents) — alles sofort geschrieben. Felder anlegen (add_field mit name, fieldType, bei Auswahlfeldern options) und Ansichten anlegen (add_view mit layout, optional name) geht sofort. Das Board selbst umbenennen (rename_board mit title, sofort), mit einem Projekt teilen (share_board mit groupName und permission, die Person bestätigt eine Karte) oder löschen (delete_board, zweistufig; danach 30 Tage im Papierkorb). Kommentare einer Karte lesen (list_comments) und kommentieren (comment_card mit text, optional mentions und parentId; zweistufig, weil andere benachrichtigt werden). boardId/cardId stammen aus einer vorherigen Liste. Im Projekt-Chat zeigen list_boards und my_tasks nur die Boards dieses Projekts; scope="all" sucht in allen.
+LESEN: list_boards; get_cards (Karten und Spalten mit Kartenzahl, includeArchived auch archivierte; bei einem Whiteboard dessen Texte); get_card (Beschreibung, Labels, Checklisten mit Punkt-Ids, Dokumente); my_tasks (offene, zugewiesene; mine=false alle mit Datum oder Zuständigen, includeDone auch erledigte); list_comments.
+
+KARTEN: add_card (bestätigt die Person; mehrere über cards in EINEM Aufruf), edit_card, move_card (auch erledigen), set_due, assign, archive_card/restore_card, set_labels, add_checklist_item/set_checklist_item, link_document/unlink_document (documentId aus documents), comment_card (zweistufig, Erwähnte werden benachrichtigt).
+
+SPALTEN UND AUFBAU: add_column, update_column (newName/color), move_column (position, 0 = links), set_done_column (ohne column keine), add_field (fieldType, options bei Auswahl), add_view (layout).
+
+BOARD: rename_board (title), share_board (groupName, permission; die Person bestätigt eine Karte).
+
+LÖSCHEN, immer zweistufig: delete_column (mit Karten braucht es moveCardsTo), delete_card (biete archive_card als Alternative an), delete_board (danach 30 Tage im Papierkorb).
+
+Alles andere wird sofort geschrieben.
 
 FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (YYYY-MM-DD), die Spalte in status — nie als „Zuständig: …" oder „bis …" in die Beschreibung. Zuständig sein kann nur, wer das Board sieht.`,
     inputSchema: z.object({

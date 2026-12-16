@@ -54,6 +54,7 @@ const { McpServer } = await import('@modelcontextprotocol/server');
 const { buildAuthenticatedMcpServer } = await import('./serverFactory.js');
 const { READ_ACTIONS } = await import('../chat/agents/notebookSourceTools.js');
 const { WRITE_ACTIONS } = await import('../chat/agents/notebookSourceWriteActions.js');
+const { makeBoardsTasksTool } = await import('../chat/agents/personalDataTools.js');
 
 interface Built {
   tools: Map<string, { config: Record<string, unknown> }>;
@@ -305,6 +306,40 @@ describe('connector directory criteria', () => {
       const offending = actions.filter((a) => READS.has(a) !== readOnly);
       expect(offending, `${name} (${readOnly ? 'read-only' : 'write'})`).toEqual([]);
     }
+  });
+});
+
+describe('board tools', () => {
+  const ALL = ['content:read', 'content:write'];
+
+  // The lock against drift: a new chat board action has to land in exactly one MCP tool.
+  it('every boards_tasks chat action is exposed by exactly one MCP board tool', () => {
+    const chatTool = makeBoardsTasksTool({
+      state: {} as never,
+      sse: {} as never,
+      threadId: null,
+      sourceRegistry: {} as never,
+    }) as unknown as { inputSchema: { shape: { action: { options: string[] } } } };
+    const chatActions = [...chatTool.inputSchema.shape.action.options].sort();
+    const built = build(ALL);
+    const exposed = ['boards_tasks', 'boards_tasks_write', 'boards_delete'].flatMap((tool) =>
+      enumOptions(built, tool, 'action')
+    );
+    expect([...exposed].sort()).toEqual(chatActions);
+  });
+
+  it('boards_delete holds the destructive actions and is marked destructive', () => {
+    const built = build(ALL);
+    expect(enumOptions(built, 'boards_delete', 'action').sort()).toEqual([
+      'delete_board',
+      'delete_card',
+      'delete_column',
+    ]);
+    const hints = built.tools.get('boards_delete')?.config.annotations as {
+      destructiveHint?: boolean;
+    };
+    expect(hints.destructiveHint).toBe(true);
+    expect(build(['content:read']).tools.has('boards_delete')).toBe(false);
   });
 });
 
