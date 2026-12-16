@@ -156,13 +156,17 @@ export {
   boardAssigneeUserIds,
   boardStatusOptions,
   buildBoardCardRow,
+  dedupeBoardEntries,
   getBoardDoneStatusId,
   isNewBoardCard,
   parseBoardAssignees,
   parseBoardChecklists,
   parseBoardLinkedDocs,
+  removeBoardEntry,
+  replaceBoardEntry,
   resolveBoardStatusId,
   serializeBoardAssignees,
+  withExplicitBoardDone,
 } from './boardCards.js';
 export { applyBoardOps } from './boardOps.js';
 export type { BoardDocJson, BoardFieldJson, BoardOpsChanged, BoardOpsResult } from './boardOps.js';
@@ -177,6 +181,7 @@ export type {
   BoardColumnsAddResult,
   BoardRowJson,
   BoardStatusOption,
+  BoardYArrayLike,
   NewBoardCard,
 } from './boardCards.js';
 

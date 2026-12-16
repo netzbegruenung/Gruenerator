@@ -920,6 +920,33 @@ describe('boards_tasks', () => {
     );
   });
 
+  it('set_done_column without column clears nothing (#6680)', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'set_done_column',
+      boardId: BOARD_ID,
+      limit: 15,
+    })) as { error?: string };
+    expect(out.error).toContain('keine');
+    expect(applyOps).not.toHaveBeenCalled();
+  });
+
+  it('set_done_column with "keine" clears the done column on purpose', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    applyOps.mockResolvedValue([{ op: 'set_done_column', note: 'Keine Erledigt-Spalte mehr.' }]);
+    await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'set_done_column',
+      boardId: BOARD_ID,
+      column: 'Keine',
+      limit: 15,
+    });
+    expect(applyOps).toHaveBeenCalledWith(
+      BOARD_ID,
+      [{ op: 'set_done_column', column: null }],
+      'u1'
+    );
+  });
+
   describe('board itself', () => {
     it('rename_board needs edit access', async () => {
       renameBoard.mockResolvedValue('forbidden');
@@ -1559,6 +1586,8 @@ describe('boards_tasks', () => {
       expect(out.needsConfirmation).toBe(true);
       expect(out.note).toContain('„Plakate"');
       expect(createBoardComment).not.toHaveBeenCalled();
+      // The open board's state, not the stored one: a card added a moment ago is not stored yet (#6679).
+      expect(loadBoardState).toHaveBeenCalledWith(BOARD_ID, 'u1', { live: true });
     });
 
     it('comment_card after confirm writes with mention blocks', async () => {

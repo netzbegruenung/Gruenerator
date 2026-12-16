@@ -117,7 +117,7 @@ describe('internal board routes', () => {
     vi.unstubAllEnvs();
   });
 
-  async function start(seed: boolean | 'legacy-ymap-row') {
+  async function start(seed: boolean | 'legacy-ymap-row' | 'duplicate-row') {
     vi.stubEnv('HOCUSPOCUS_INTERNAL_TOKEN', 'secret');
     const { rows, server, persistence } = (() => {
       const m = memoryPersistence();
@@ -144,6 +144,9 @@ describe('internal board routes', () => {
         const yRow = new Y.Map<unknown>();
         doc.getArray('rows').push([yRow]);
         for (const [key, value] of Object.entries(row)) yRow.set(key, value);
+      } else if (seed === 'duplicate-row') {
+        // Two clients replaced r1 at once: Yjs kept both inserts (#6681).
+        doc.getArray('rows').push([row, { ...row, cells: { 'field-title': 'Plakate neu' } }]);
       } else {
         doc.getArray('rows').push([row]);
       }
@@ -161,8 +164,62 @@ describe('internal board routes', () => {
         headers: { 'x-internal-token': 'secret', 'content-type': 'application/json' },
         body: JSON.stringify(body),
       });
-    return { rows, post };
+    const get = (path: string) =>
+      fetch(`http://127.0.0.1:${port}/internal/board/${BOARD}${path}`, {
+        headers: { 'x-internal-token': 'secret' },
+      });
+    return { rows, post, get, server };
   }
+
+  it('/state answers one row per id and the stored state when the board is not open', async () => {
+    const { get } = await start('duplicate-row');
+    const res = await get('/state');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      rows: Array<{ id: string; cells: object }>;
+      live: boolean;
+    };
+    expect(body.live).toBe(false);
+    expect(body.rows).toEqual([
+      expect.objectContaining({ id: 'r1', cells: { 'field-title': 'Plakate' } }),
+    ]);
+  });
+
+  it('/state reads the open board, ahead of the stored state (#6679)', async () => {
+    const { rows, get, server } = await start(true);
+    const connection = await server.hocuspocus.openDirectConnection(BOARD);
+    try {
+      await connection.transact((doc) => {
+        doc.getArray('rows').push([{ id: 'r2', cells: { 'field-title': 'Neu' } }]);
+      });
+      // Not stored yet: the stored state lags the open board.
+      expect(storedRows(rows.get(BOARD)).map((r) => r.id)).toEqual(['r1']);
+      const body = (await (await get('/state')).json()) as {
+        rows: Array<{ id: string }>;
+        live: boolean;
+      };
+      expect(body.live).toBe(true);
+      expect(body.rows.map((r) => r.id)).toEqual(['r1', 'r2']);
+    } finally {
+      await connection.disconnect();
+    }
+  });
+
+  it('/ops on a card duplicated by a concurrent replace leaves one row (#6681)', async () => {
+    const { rows, post } = await start('duplicate-row');
+    const res = await post('/ops', { userId: 'u1', ops: [{ op: 'archive_card', cardId: 'r1' }] });
+    expect(res.status).toBe(200);
+    const after = storedRows(rows.get(BOARD));
+    expect(after).toHaveLength(1);
+    expect(after[0]).toMatchObject({ id: 'r1', archivedAt: expect.any(String) });
+  });
+
+  it('/card on a duplicated card leaves one row (#6681)', async () => {
+    const { rows, post } = await start('duplicate-row');
+    const res = await post('/card', { cardId: 'r1', changes: { title: 'Plakate kleben' } });
+    expect(res.status).toBe(200);
+    expect(titles(rows.get(BOARD))).toEqual(['Plakate kleben']);
+  });
 
   it('/rows answers the card ids in input order and resolves a column name', async () => {
     const { rows, post } = await start(true);
