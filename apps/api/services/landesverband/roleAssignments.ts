@@ -112,9 +112,10 @@ async function addMember(client: PoolClient, id: string, userId: string) {
   const seed = landesverbandProjectSeed(id);
   const groupId = seed && (await ensureProjectFor(client, seed));
   if (!groupId) throw new AssignmentError('Für diesen Landesverband ist kein Projekt verfügbar.');
-  const project = await client.query('SELECT 1 FROM groups WHERE id=$1 AND archived_at IS NULL', [
-    groupId,
-  ]);
+  const project = await client.query(
+    'SELECT 1 FROM groups WHERE id = $1 AND deleted_at IS NULL AND archived_at IS NULL',
+    [groupId]
+  );
   if (!project.rowCount) throw new AssignmentError('Das Projekt ist archiviert.');
   await client.query(
     `INSERT INTO group_memberships (group_id,user_id,role) VALUES ($1,$2,'member')
