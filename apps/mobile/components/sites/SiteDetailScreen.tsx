@@ -106,6 +106,8 @@ export function SiteDetailScreen() {
   const manage = sections.includes('publish');
   const status = siteStatus(site);
   const live = siteLiveUrl(site, publicOrigin);
+  // The current draft from the Sites host; a server without it falls back to the live page.
+  const previewUri = site.preview_url ?? live;
   const address = addressLabel(publicOrigin, site.subdomain);
   const addressLocked = site.last_published !== null;
   const canPublish = manage && !site.is_published && status !== 'hidden';
@@ -232,17 +234,10 @@ export function SiteDetailScreen() {
             style={[styles.phone, { width: frame.width, height: frame.height }]}
             accessibilityLabel={`Vorschau von ${site.site_title}`}
           >
-            {live ? (
-              <WebView
-                source={{ uri: live }}
-                style={styles.preview}
-                originWhitelist={['https://*']}
-                setSupportMultipleWindows={false}
-                allowsLinkPreview={false}
-              />
-            ) : (
-              <SiteThumbnail site={site} locale={locale} large style={styles.preview} />
-            )}
+            <SiteThumbnail site={site} locale={locale} large style={styles.preview} />
+            {previewUri ? (
+              <SitePageFrame key={previewUri} uri={previewUri} frameWidth={frame.width} />
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -376,6 +371,38 @@ export function SiteDetailScreen() {
   );
 }
 
+/** The width the page lays itself out at: a real phone's, scaled down into the frame. */
+const PAGE_WIDTH = 390;
+const FRAME_BORDER = 6;
+
+/**
+ * The page in the phone frame, over the miniature, which shows until it has loaded. Scrolls, but
+ * stays on its page: a link would leave the preview for a page a draft does not have yet;
+ * „Ansehen“ is the way out.
+ */
+function SitePageFrame({ uri, frameWidth }: { uri: string; frameWidth: number }) {
+  const [loaded, setLoaded] = useState(false);
+  const scale = (frameWidth - 2 * FRAME_BORDER) / PAGE_WIDTH;
+  return (
+    <View style={[StyleSheet.absoluteFill, styles.pageClip, !loaded && styles.hidden]}>
+      <WebView
+        source={{ uri }}
+        onLoadEnd={() => setLoaded(true)}
+        onShouldStartLoadWithRequest={(req) => req.url === uri || req.isTopFrame === false}
+        originWhitelist={__DEV__ ? ['https://*', 'http://*'] : ['https://*']}
+        setSupportMultipleWindows={false}
+        allowsLinkPreview={false}
+        style={{
+          width: PAGE_WIDTH,
+          height: `${100 / scale}%`,
+          transformOrigin: 'top left',
+          transform: [{ scale }],
+        }}
+      />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
@@ -383,13 +410,15 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   phone: {
-    borderWidth: 6,
+    borderWidth: FRAME_BORDER,
     borderColor: colors.grey[950],
     borderRadius: 36,
     overflow: 'hidden',
     backgroundColor: colors.white,
   },
   preview: { flex: 1 },
+  pageClip: { overflow: 'hidden', backgroundColor: colors.white },
+  hidden: { opacity: 0 },
   sheet: { paddingTop: 24, paddingHorizontal: 20, gap: 6 },
   sheetIos: { marginHorizontal: 8, marginBottom: 8, borderRadius: 38 },
   sheetAndroid: { borderTopLeftRadius: 28, borderTopRightRadius: 28 },
