@@ -258,6 +258,29 @@ describe('internal board routes', () => {
     expect(move.status).toBe(200);
   });
 
+  it('/ops delete_column moves its cards and writes the rows', async () => {
+    const { rows, post } = await start(true);
+    await post('/card', { cardId: 'r1', changes: { status: 'Offen' } });
+    const refused = await post('/ops', {
+      userId: 'u1',
+      ops: [{ op: 'delete_column', column: 'Offen' }],
+    });
+    expect(refused.status).toBe(422);
+    expect(await refused.json()).toMatchObject({ code: 'not_empty' });
+    const res = await post('/ops', {
+      userId: 'u1',
+      ops: [{ op: 'delete_column', column: 'Offen', moveCardsTo: 'In Arbeit' }],
+    });
+    expect(res.status).toBe(200);
+    expect(storedRows(rows.get(BOARD))[0]?.cells['field-status']).toBe('s-doing');
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, rows.get(BOARD) as Uint8Array);
+    const fields = doc.getArray('fields').toJSON() as Array<{
+      typeOptions: { options: Array<{ name: string }> };
+    }>;
+    expect(fields[0]?.typeOptions.options.map((o) => o.name)).toEqual(['In Arbeit']);
+  });
+
   it('/ops rejects more than 50 ops', async () => {
     const { post } = await start(true);
     const ops = Array.from({ length: 51 }, (_, i) => ({ op: 'add_column', name: `S${i}` }));

@@ -33,7 +33,17 @@ const KIND_BY_SURFACE: Readonly<Record<string, EditableArtifactKind>> = {
 
 // add_card only asks (confirm card); these write — a two-step action's question
 // (`needsConfirmation`) is filtered by changedSomething, its confirmed call counts.
-const BOARD_WRITES = new Set(['edit_card', 'move_card', 'set_due', 'assign', 'add_column']);
+const BOARD_WRITES = new Set([
+  'edit_card',
+  'move_card',
+  'set_due',
+  'assign',
+  'add_column',
+  'update_column',
+  'move_column',
+  'set_done_column',
+  'delete_column',
+]);
 
 function changedSomething(step: PersistedStep): boolean {
   if (step.ok === false) return false;

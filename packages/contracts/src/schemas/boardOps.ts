@@ -12,9 +12,24 @@ import { z } from 'zod';
 
 export const BOARD_OPS_MAX = 50;
 const name = z.string().trim().min(1).max(80);
+/** A column (option of the status field), by id or name. */
+const column = z.string().trim().min(1).max(120);
 
 export const boardOpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('add_column'), name }),
+  /** `color` must be one of `BOARD_COLUMN_COLORS` (`@gruenerator/shared/utils`). */
+  z.object({
+    op: z.literal('update_column'),
+    column,
+    name: name.optional(),
+    color: z.string().optional(),
+  }),
+  /** 0-based, clamped to the column count. */
+  z.object({ op: z.literal('move_column'), column, position: z.number().int() }),
+  /** Make one column the done column; `null` leaves the board without one. */
+  z.object({ op: z.literal('set_done_column'), column: column.nullable() }),
+  /** A column with cards needs `moveCardsTo`, else the list is refused with `not_empty`. */
+  z.object({ op: z.literal('delete_column'), column, moveCardsTo: column.optional() }),
 ]);
 export type BoardOp = z.infer<typeof boardOpSchema>;
 

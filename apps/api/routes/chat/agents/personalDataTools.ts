@@ -28,12 +28,16 @@
  * SSE cards, timeout, truncation and step recording are layered on by
  * wrapToolsForLoop — these factories only implement data access + confirm emit.
  */
+import { type BoardOp } from '@gruenerator/contracts';
 import { isKiImage } from '@gruenerator/shared/media-library/contentOrigin';
 import {
+  BOARD_COLUMN_COLORS,
+  BOARD_STATUS_FIELD_ID,
   boardAssigneeUserIds,
   boardStatusOptions,
   buildChatThreadSlug,
   getBoardDoneStatusId,
+  resolveBoardStatusId,
   type BoardAssignee,
   type BoardAssigneeChange,
   type NewBoardCard,
@@ -1133,7 +1137,7 @@ export function makeBoardsTasksTool(ctx: PersonalToolCtx): Tool {
   return tool({
     description: `Zugriff auf die EIGENEN Boards (Kanban) und deren Karten/Aufgaben.
 
-NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards; bei einem Whiteboard kommen dessen Texte statt Karten), offene Aufgaben boardübergreifend (my_tasks: standardmäßig die der Person zugewiesenen und nicht erledigten; mine=false zeigt alle mit Datum oder Zuständigen, includeDone=true auch erledigte), Karten hinzufügen (add_card, wird bestätigt; mehrere auf einmal über cards in EINEM Aufruf), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign), neue Spalten anlegen (add_column mit columns, wird sofort geschrieben, hinten angehängt). boardId/cardId stammen aus einer vorherigen Liste. Im Projekt-Chat zeigen list_boards und my_tasks nur die Boards dieses Projekts; scope="all" sucht in allen.
+NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards; bei einem Whiteboard kommen dessen Texte statt Karten), offene Aufgaben boardübergreifend (my_tasks: standardmäßig die der Person zugewiesenen und nicht erledigten; mine=false zeigt alle mit Datum oder Zuständigen, includeDone=true auch erledigte), Karten hinzufügen (add_card, wird bestätigt; mehrere auf einmal über cards in EINEM Aufruf), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign), Spalten verwalten: anlegen (add_column mit columns, hinten angehängt), umbenennen/umfärben (update_column mit column und newName/color), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column hat das Board keine mehr), löschen (delete_column; liegen Karten darin, braucht es moveCardsTo und eine Bestätigung). Spalten-Aktionen werden sofort geschrieben; get_cards nennt die Spalten mit Kartenzahl. boardId/cardId stammen aus einer vorherigen Liste. Im Projekt-Chat zeigen list_boards und my_tasks nur die Boards dieses Projekts; scope="all" sucht in allen.
 
 FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (YYYY-MM-DD), die Spalte in status — nie als „Zuständig: …" oder „bis …" in die Beschreibung. Zuständig sein kann nur, wer das Board sieht.`,
     inputSchema: z.object({
@@ -1147,6 +1151,10 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         'set_due',
         'assign',
         'add_column',
+        'update_column',
+        'move_column',
+        'set_done_column',
+        'delete_column',
       ]),
       boardId: z.string().optional(),
       cardId: z.string().optional(),
@@ -1185,6 +1193,31 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         .max(20)
         .optional()
         .describe('add_column: Namen der neuen Spalten, in Reihenfolge'),
+      column: z
+        .string()
+        .optional()
+        .describe(
+          'update_column/move_column/set_done_column/delete_column: Spalte per Name oder Id'
+        ),
+      newName: z.string().min(1).max(80).optional().describe('update_column: neuer Spaltenname'),
+      color: z
+        .enum(BOARD_COLUMN_COLORS)
+        .optional()
+        .describe('update_column: neue Spaltenfarbe aus der Palette'),
+      position: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe('move_column: neue Position, 0 = ganz links'),
+      moveCardsTo: z
+        .string()
+        .optional()
+        .describe('delete_column: Spalte (Name oder Id), in die die Karten wandern'),
+      confirm: z
+        .boolean()
+        .optional()
+        .describe('delete_column mit Karten: erst nach Zustimmung der Person true'),
       scope: z
         .enum(['project', 'all'])
         .optional()
@@ -1263,9 +1296,17 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
             url: `/boards/${board.id}`,
           }))
         );
+        const doneId = getBoardDoneStatusId(board.fields);
+        const columns = boardStatusOptions(board.fields).map((o) => ({
+          id: o.id,
+          name: o.name,
+          isDone: o.id === doneId,
+          cardCount: board.rows.filter((r) => r.cells[BOARD_STATUS_FIELD_ID] === o.id).length,
+        }));
         // `cardCount` ist die GESAMTzahl; `collectCards` zeigt höchstens 50.
         return {
           board: { id: board.id, title: board.title },
+          columns,
           cardCount: board.rows.length,
           shownCount: cards.length,
           cards,
@@ -1416,31 +1457,95 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         return awaitingConfirmation(note, hinweise.length ? { hinweise } : {});
       }
 
-      if (action === 'add_column') {
+      if (
+        action === 'add_column' ||
+        action === 'update_column' ||
+        action === 'move_column' ||
+        action === 'set_done_column' ||
+        action === 'delete_column'
+      ) {
         const forbidden = refuseForbiddenAction(state, 'board');
         if (forbidden) return forbidden;
-        const names = (args.columns ?? []).map((n) => n.trim()).filter(Boolean);
-        if (!boardId || names.length === 0)
-          return { error: 'add_column braucht boardId und columns (Spaltennamen).' };
+        if (!boardId) return { error: `${action} braucht boardId.` };
+        const column = args.column?.trim() ?? '';
+        let ops: BoardOp[];
+        if (action === 'add_column') {
+          const names = (args.columns ?? []).map((n) => n.trim()).filter(Boolean);
+          if (names.length === 0) return { error: 'add_column braucht columns (Spaltennamen).' };
+          ops = names.map((name) => ({ op: 'add_column' as const, name }));
+        } else if (action === 'set_done_column') {
+          ops = [{ op: 'set_done_column', column: column || null }];
+        } else if (!column) {
+          return { error: `${action} braucht column (Name oder Id der Spalte).` };
+        } else if (action === 'update_column') {
+          if (!args.newName && !args.color) {
+            return { error: 'update_column braucht newName oder color.' };
+          }
+          ops = [
+            {
+              op: 'update_column',
+              column,
+              ...(args.newName ? { name: args.newName } : {}),
+              ...(args.color ? { color: args.color } : {}),
+            },
+          ];
+        } else if (action === 'move_column') {
+          if (args.position === undefined) return { error: 'move_column braucht position.' };
+          ops = [{ op: 'move_column', column, position: args.position }];
+        } else {
+          const moveCardsTo = args.moveCardsTo?.trim();
+          ops = [{ op: 'delete_column', column, ...(moveCardsTo ? { moveCardsTo } : {}) }];
+        }
         if (!(await hasWriteAccess(boardId, userId))) {
           return { error: 'Keine Berechtigung, dieses Board zu bearbeiten.' };
         }
+        if (action === 'delete_column') {
+          // Eine leere Spalte geht sofort; mit Karten fragt der Chat erst, wohin sie wandern.
+          const board = await loadBoardState(boardId, userId);
+          if (!board) return { error: 'Board nicht gefunden oder kein Zugriff.' };
+          const columnId = resolveBoardStatusId(board.fields, column);
+          if (!columnId) return { error: `Die Spalte „${column}" gibt es nicht.` };
+          const name = boardStatusOptions(board.fields).find((o) => o.id === columnId)?.name;
+          const count = board.rows.filter(
+            (r) => r.cells[BOARD_STATUS_FIELD_ID] === columnId
+          ).length;
+          if (count > 0) {
+            const targetId = args.moveCardsTo
+              ? resolveBoardStatusId(board.fields, args.moveCardsTo)
+              : null;
+            const target = boardStatusOptions(board.fields).find((o) => o.id === targetId)?.name;
+            if (!target) {
+              return {
+                error: `In „${name}" liegen ${count} Karte(n). Frag, in welche Spalte sie wandern sollen, und gib sie als moveCardsTo mit.`,
+              };
+            }
+            const stop = confirmGate({
+              state,
+              threadId,
+              confirm: args.confirm ?? false,
+              question: `Soll die Spalte „${name}" gelöscht werden? Ihre ${count === 1 ? '1 Karte wandert' : `${count} Karten wandern`} nach „${target}".`,
+            });
+            if (stop) {
+              if ('note' in stop) groundNote(sourceRegistry, 'Bestätigung nötig', stop.note);
+              return stop;
+            }
+          }
+        }
         try {
-          const results = await applyBoardLiveOps(
-            boardId,
-            names.map((name) => ({ op: 'add_column' as const, name })),
-            userId
-          );
-          const added = results.filter((r) => r.id).map((r) => ({ id: r.id, note: r.note }));
+          const results = await applyBoardLiveOps(boardId, ops, userId);
           const note = results.map((r) => r.note).join(' ');
-          groundNote(sourceRegistry, 'Spalten angelegt', note);
-          return { ok: true, note, added };
+          groundNote(sourceRegistry, 'Spalten geändert', note);
+          if (action === 'add_column') {
+            const added = results.filter((r) => r.id).map((r) => ({ id: r.id, note: r.note }));
+            return { ok: true, note, added };
+          }
+          return { ok: true, note };
         } catch (err) {
           return {
             error:
               err instanceof BoardCardError
                 ? err.refusal
-                : toUserFacingMessage(err, 'Spalten konnten nicht angelegt werden.'),
+                : toUserFacingMessage(err, 'Die Spalten konnten nicht geändert werden.'),
           };
         }
       }

@@ -653,6 +653,7 @@ describe('boards_tasks', () => {
   it('get_cards: cardCount ist die Gesamtzahl, nicht die gezeigten 50', async () => {
     const rows = Array.from({ length: 120 }, (_, i) => ({
       id: `r${i}`,
+      cells: {},
       snap: { cardTitle: `K${i}`, statusLabel: 'Offen', dueDate: null, assigneeNames: [] },
     }));
     loadBoardState.mockResolvedValue({ ...board, rows });
@@ -901,6 +902,74 @@ describe('boards_tasks', () => {
     expect(applyOps).toHaveBeenCalledWith(
       BOARD_ID,
       [{ op: 'add_column', name: 'In Prüfung' }],
+      'u1'
+    );
+  });
+
+  it('get_cards lists columns with card counts', async () => {
+    loadBoardState.mockResolvedValue(board);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'get_cards',
+      boardId: BOARD_ID,
+      limit: 15,
+    })) as { columns: unknown };
+    expect(out.columns).toEqual([
+      { id: 's-open', name: 'Offen', isDone: false, cardCount: 2 },
+      { id: 's-done', name: 'Erledigt', isDone: true, cardCount: 1 },
+    ]);
+  });
+
+  it('delete_column with cards asks first', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    loadBoardState.mockResolvedValue(board);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'delete_column',
+      boardId: BOARD_ID,
+      column: 'Offen',
+      moveCardsTo: 'Erledigt',
+      limit: 15,
+    })) as { needsConfirmation?: boolean; note?: string };
+    expect(out.needsConfirmation).toBe(true);
+    expect(out.note).toContain('„Offen"');
+    expect(out.note).toContain('2 Karten');
+    expect(out.note).toContain('„Erledigt"');
+    expect(applyOps).not.toHaveBeenCalled();
+  });
+
+  it('delete_column after confirm writes', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    loadBoardState.mockResolvedValue(board);
+    applyOps.mockResolvedValue([{ op: 'delete_column', note: 'Spalte „Offen" gelöscht.' }]);
+    const out = (await exec(makeBoardsTasksTool(askingCtx('u1', 'lösch die Spalte Offen')), {
+      action: 'delete_column',
+      boardId: BOARD_ID,
+      column: 'Offen',
+      moveCardsTo: 'Erledigt',
+      confirm: true,
+      limit: 15,
+    })) as { ok?: boolean };
+    expect(out.ok).toBe(true);
+    expect(applyOps).toHaveBeenCalledWith(
+      BOARD_ID,
+      [{ op: 'delete_column', column: 'Offen', moveCardsTo: 'Erledigt' }],
+      'u1'
+    );
+  });
+
+  it('update_column writes directly', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    applyOps.mockResolvedValue([{ op: 'update_column', note: 'Spalte „Zu tun" geändert.' }]);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'update_column',
+      boardId: BOARD_ID,
+      column: 'Offen',
+      newName: 'Zu tun',
+      limit: 15,
+    })) as { ok?: boolean };
+    expect(out.ok).toBe(true);
+    expect(applyOps).toHaveBeenCalledWith(
+      BOARD_ID,
+      [{ op: 'update_column', column: 'Offen', name: 'Zu tun' }],
       'u1'
     );
   });

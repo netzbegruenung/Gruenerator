@@ -715,8 +715,19 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     if (contentWrite) {
       registerAiTool(server, 'boards_tasks_write', boardsTool, {
         title: 'Board-Karten bearbeiten',
-        description: `Karten auf den EIGENEN Boards (Kanban) bearbeiten: Karte hinzufügen (add_card), bearbeiten (edit_card), verschieben (move_card), Fälligkeit setzen (set_due), zuweisen (assign), Spalten anlegen (add_column mit columns). boardId und cardId stammen aus boards_tasks.`,
-        actions: ['add_card', 'edit_card', 'move_card', 'set_due', 'assign', 'add_column'],
+        description: `Karten auf den EIGENEN Boards (Kanban) bearbeiten: Karte hinzufügen (add_card), bearbeiten (edit_card), verschieben (move_card), Fälligkeit setzen (set_due), zuweisen (assign). Spalten verwalten: anlegen (add_column mit columns), umbenennen/umfärben (update_column), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column keine), löschen (delete_column; mit Karten braucht es moveCardsTo und zweistufig confirm=true). boardId und cardId stammen aus boards_tasks; get_cards nennt die Spalten.`,
+        actions: [
+          'add_card',
+          'edit_card',
+          'move_card',
+          'set_due',
+          'assign',
+          'add_column',
+          'update_column',
+          'move_column',
+          'set_done_column',
+          'delete_column',
+        ],
         overrides: { add_card: (args) => addCardDirect(userId, args) },
       });
     }
