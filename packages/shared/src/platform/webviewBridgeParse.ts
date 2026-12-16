@@ -7,6 +7,8 @@ import {
   sharepicPatchOpSchema,
   sharepicPhotoAttributionSchema,
   sharepicSpecSchema,
+  siteHeroLayoutSchema,
+  type SiteSketchEventDetail,
 } from '@gruenerator/contracts';
 import { z } from 'zod';
 
@@ -24,6 +26,20 @@ import {
 } from './webviewBridge.js';
 
 const FILE_TRANSFER_ID_MAX_LENGTH = 64;
+
+/**
+ * A site creator sketch from the app. Every field optional, as `site_skizze` sends them; zod
+ * drops unknown fields, so the parsed value is rebuilt like every other branch.
+ */
+const siteSketchDetailSchema = z.object({
+  name: z.string().max(200).optional(),
+  ueber: z.string().max(4000).optional(),
+  themen: z.array(z.string().max(200)).max(12).optional(),
+  adresse: z.string().max(63).optional(),
+  kopf: siteHeroLayoutSchema.optional(),
+  blog: z.boolean().optional(),
+  frage: z.enum(['kopf', 'blog']).optional(),
+});
 
 const isTransferId = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= FILE_TRANSFER_ID_MAX_LENGTH;
@@ -110,6 +126,7 @@ export function parseWebViewMessage(raw: unknown): WebViewOutboundMessage | null
   // branch narrows on its own (repo convention for discriminated unions).
   if (type === 'CLOSE') return { type: 'CLOSE' };
   if (type === 'SESSION_LOST') return { type: 'SESSION_LOST' };
+  if (type === 'SITE_PREVIEW_READY') return { type: 'SITE_PREVIEW_READY' };
   if (type === 'DOWNLOAD_FILE' || type === 'SHARE_FILE') {
     const filename = (candidate as { filename?: unknown }).filename;
     const mime = (candidate as { mime?: unknown }).mime;
@@ -280,6 +297,21 @@ export function parseHostMessage(raw: unknown): WebViewInboundMessage | null {
   if (typeof candidate !== 'object' || candidate === null) return null;
   const type = (candidate as { type?: unknown }).type;
   if (type === 'REQUEST_CLOSE') return { type: 'REQUEST_CLOSE' };
+  if (type === 'SITE_PREVIEW_SKETCH') {
+    const detail = siteSketchDetailSchema.safeParse((candidate as { detail?: unknown }).detail);
+    if (!detail.success) return null;
+    // Rebuilt without the keys zod leaves as `undefined` (the sketch merges field by field);
+    // the cast only restores the key types `Object.fromEntries` loses.
+    const sketch = Object.fromEntries(
+      Object.entries(detail.data).filter(([, value]) => value !== undefined)
+    ) as SiteSketchEventDetail;
+    return { type: 'SITE_PREVIEW_SKETCH', detail: sketch };
+  }
+  if (type === 'SITE_PREVIEW_CREATED') {
+    const adresse = (candidate as { detail?: { adresse?: unknown } }).detail?.adresse;
+    if (typeof adresse !== 'string' || adresse.length === 0 || adresse.length > 63) return null;
+    return { type: 'SITE_PREVIEW_CREATED', detail: { adresse } };
+  }
   if (type === 'EDITOR_COMMAND') {
     const command = (candidate as { command?: unknown }).command;
     const known = EDITOR_COMMANDS.find((c) => c === command);

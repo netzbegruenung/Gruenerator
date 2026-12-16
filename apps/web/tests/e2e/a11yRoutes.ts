@@ -402,6 +402,11 @@ export const AUSGENOMMEN: Record<string, Ausnahme> = {
     warum:
       'Der Website-Creator ist ein Gespräch mit dem Modell; `sites.spec.ts` (create, edit, publish) spielt Skizze und Anlegen über die Fenster-Events und misst ihn mit axe.',
   },
+  '/sites/erstellen/vorschau': {
+    art: 'anderer-block',
+    warum:
+      'Nur das Handy des Website-Creators für die App; es ist dasselbe `CreatePhone`, das `sites.spec.ts` auf `/sites/erstellen` mit axe misst.',
+  },
   '/sites/:handle': {
     art: 'anderer-block',
     warum:

@@ -37,6 +37,8 @@ import {
   type SharepicPatchOp,
   type SharepicPhotoAttribution,
   type SharepicSpec,
+  type SiteCreatedEventDetail,
+  type SiteSketchEventDetail,
 } from '@gruenerator/contracts';
 
 import { type CreatorTweakWire } from './webviewBridgeParse.js';
@@ -328,6 +330,13 @@ export type WebViewOutboundMessage =
       images: string[];
       /** The review's contact sheet; null unless the request asked for one. */
       sheet: string | null;
+    }
+  | {
+      /**
+       * The site creator's phone preview (`/sites/erstellen/vorschau`) has mounted. Until this
+       * arrives the host holds its sketches back and then sends the latest state.
+       */
+      type: 'SITE_PREVIEW_READY';
     };
 
 export type WebViewOutboundMessageType = WebViewOutboundMessage['type'];
@@ -395,6 +404,16 @@ export type WebViewInboundMessage =
       type: 'FILE_TRANSFER_FAILED';
       transferId: string;
       reason: string;
+    }
+  | {
+      /** What the app's site creator chat has sketched so far; the preview draws it. */
+      type: 'SITE_PREVIEW_SKETCH';
+      detail: SiteSketchEventDetail;
+    }
+  | {
+      /** The app's site creator chat created the Website; the preview shows it as stored. */
+      type: 'SITE_PREVIEW_CREATED';
+      detail: SiteCreatedEventDetail;
     };
 
 type WebViewRenderRequest = {
