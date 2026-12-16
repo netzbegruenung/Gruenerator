@@ -4,7 +4,6 @@ import {
   type CreateInProjectKind,
 } from '@gruenerator/shared/groups';
 import { useQueryClient } from '@tanstack/react-query';
-import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 
@@ -44,7 +43,6 @@ export function useProjectAddActions(groupId: string | null) {
       try {
         const id = await createInProject(kind, groupId);
         refresh();
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         if (kind === 'doc') {
           router.push({ pathname: '/(fullscreen)/doc-editor', params: { id } });
         } else if (kind === 'sheet') {
@@ -87,7 +85,6 @@ export function useProjectAddActions(groupId: string | null) {
     setBusy(false);
     if (added > 0) {
       refresh();
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
     if (firstError) {
       const failed = picked.length - added;

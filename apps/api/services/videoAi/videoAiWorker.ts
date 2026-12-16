@@ -409,9 +409,7 @@ export async function drainVideoAiProjects(
     });
   }, HEARTBEAT_MS);
   try {
-    await runWorkerWithUserContexts(row.user_id, 'video_ai', () =>
-      processClaimed(row, deps)
-    );
+    await runWorkerWithUserContexts(row.user_id, 'video_ai', () => processClaimed(row, deps));
   } catch (error) {
     // Before the release: a tick during it would set claim_at back to now().
     clearInterval(heartbeat);
