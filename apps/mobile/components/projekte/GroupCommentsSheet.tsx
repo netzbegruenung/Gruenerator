@@ -11,7 +11,6 @@ import {
 } from '@gruenerator/shared/groups';
 import { useAuthStore } from '@gruenerator/shared/stores';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import * as Haptics from 'expo-haptics';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -94,10 +93,7 @@ export function GroupCommentsSheet({
     addComment.mutate(
       { body: mention.serialize(), parentId: reply?.threadId ?? null },
       {
-        onSuccess: () => {
-          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          resetDraft();
-        },
+        onSuccess: () => resetDraft(),
         onError: (e) => useNoticeStore.getState().show('error', e.message),
       }
     );

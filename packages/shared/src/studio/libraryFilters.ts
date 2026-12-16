@@ -1,6 +1,6 @@
 import { type MediathekFilter } from '@gruenerator/contracts';
 
-import { STUDIO_FORMATS, type StudioCanvasFormat } from './formats';
+import { STUDIO_FORMATS, type StudioCanvasFormat } from './formats.js';
 
 /**
  * The type filter of „Deine Inhalte" in the Workplace, web and app. Videos

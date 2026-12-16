@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View, Modal, Platform, Pressable, StyleSheet, useColorScheme } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -96,7 +95,6 @@ function SheetModal({
   }, [visible, onDismissed]);
 
   const dragToDismiss = useMemo(() => {
-    const commitHaptic = () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     return Gesture.Pan()
       .activeOffsetY([-8, 8])
       .onStart(() => {
@@ -113,8 +111,6 @@ function SheetModal({
         // would leave that strip of them on screen.
         const offScreen = height + spacing.medium;
         if (shouldDismissSheet(translateY.get(), e.velocityY, height)) {
-          // The haptic marks the decision, so it fires now, not when the sheet lands.
-          scheduleOnRN(commitHaptic);
           translateY.set(
             withSpring(
               offScreen,

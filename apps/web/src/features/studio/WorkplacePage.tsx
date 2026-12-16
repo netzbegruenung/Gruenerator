@@ -1,7 +1,16 @@
+import { isWorkplaceSectionId, type WorkplaceSectionId } from '@gruenerator/contracts';
 import { DocsProvider } from '@gruenerator/docs';
-import { type MediaItem } from '@gruenerator/shared/media-library';
+import { type MediaItem, useWorkplaceManifest } from '@gruenerator/shared/media-library';
 import { Button } from '@gruenerator/ui';
-import { useCallback, useRef, useState, type DragEvent, type JSX } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useRef,
+  useState,
+  type DragEvent,
+  type JSX,
+  type ReactNode,
+} from 'react';
 import { HiArrowUpTray } from 'react-icons/hi2';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -16,7 +25,9 @@ import LoginRequired from '../../components/common/LoginRequired/LoginRequired';
 import PageContainer from '../../components/common/PageContainer';
 import { PageShell } from '../../components/common/PageHero';
 import { ShareMediaModal } from '../../components/common/ShareMediaModal';
+import { useCanSeeAdminTools } from '../../config/adminToolsGate';
 import { getIcon } from '../../config/icons';
+import { CURRENT_INSTANCE } from '../../config/instance';
 import { useOptimizedAuth } from '../../hooks/useAuth';
 import { useGridColumns } from '../../hooks/useGridColumns';
 import { webAppDocsAdapter } from '../docs/docsAdapter';
@@ -117,6 +128,8 @@ function Workplace(): JSX.Element {
   const [gridSize, toggleGridSize] = useGridSize('mediathek-grid-size');
   const { queue, progress, enqueue, dismiss } = useUploadQueue();
   const workplace = useWorkplaceActions();
+  const canSeeAdminTools = useCanSeeAdminTools();
+  const manifest = useWorkplaceManifest({ instance: CURRENT_INSTANCE, isAdmin: canSeeAdminTools });
   // A dropped PDF opens in the PDF-Editor, as on the former Office page; the rest goes into the Mediathek.
   const handleDrop = useCallback(
     (files: FileList) => {
@@ -206,6 +219,150 @@ function Workplace(): JSX.Element {
   const shown = collapsed ? entries.slice(0, columns * COLLAPSED_ROWS) : entries;
   const canExpand = collapsed && (entries.length > shown.length || hasMore);
 
+  const library = (
+    <>
+      <UploadQueueList queue={queue} progress={progress} onDismiss={dismiss} />
+
+      <section aria-labelledby="studio-inhalte" className="flex flex-col gap-md">
+        <div className="mt-md flex flex-wrap items-center justify-between gap-x-lg gap-y-sm">
+          <h2 id="studio-inhalte" className="text-xl font-semibold text-foreground-heading">
+            Deine Inhalte
+          </h2>
+          <div className="flex items-center gap-1 text-grey-500">
+            <MediaToolbar filters={filters} gridSize={gridSize} onToggleGridSize={toggleGridSize} />
+            <Button asChild variant="ghost" size="icon" className="touch-target">
+              <Link
+                to="/studio/sticker"
+                aria-label="Sticker & Hintergründe"
+                title="Sticker & Hintergründe"
+              >
+                <StickerIcon aria-hidden className="size-[18px]" />
+              </Link>
+            </Button>
+          </div>
+        </div>
+
+        {error ? (
+          <p className="text-center text-error">{error}</p>
+        ) : (
+          <>
+            <div key={gridSize} ref={gridWrapperRef}>
+              <GalleryGrid
+                size={gridSize}
+                // Two columns on a phone, three on a tablet: the shared small grid's
+                // 165 / 230 px minimums leave one and two there.
+                className={
+                  gridSize === 'small'
+                    ? 'max-lg:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] max-md:grid-cols-[repeat(auto-fill,minmax(140px,1fr))]'
+                    : undefined
+                }
+              >
+                {!settled && entries.length === 0 ? (
+                  <GallerySkeleton className="aspect-[4/5]" />
+                ) : (
+                  shown.map((entry, index) =>
+                    entry.kind === 'office' ? (
+                      <OfficeEntryCard
+                        key={`office-${entry.id}`}
+                        entry={entry}
+                        onDelete={handleDeleteOffice}
+                        onRename={actions.startRename}
+                        onShare={actions.share}
+                      />
+                    ) : entry.kind === 'media' ? (
+                      <MediaCard
+                        key={`media-${entry.id}`}
+                        item={entry.item}
+                        index={index}
+                        onOpen={handleOpen}
+                        onDownload={handleDownload}
+                        onShare={canShare(entry.item) ? handleShare : undefined}
+                        onDelete={handleDeleteCard}
+                        onRename={actions.renameMedia}
+                        onOpenAsDesign={actions.openAsDesign}
+                        onSubtitle={actions.subtitle}
+                        onOpenInVideoEditor={actions.openMediaInVideoEditor}
+                      />
+                    ) : (
+                      <LinkedEntryCard
+                        key={`${entry.kind}-${entry.id}`}
+                        entry={entry}
+                        onOpen={handleOpenLinked}
+                        onDelete={handleDeleteLinked}
+                        onRename={actions.startRename}
+                        onDownload={actions.download}
+                        onShare={actions.share}
+                        onDuplicate={handleDuplicate}
+                        onResize={actions.resize}
+                        onSaveAsTemplate={actions.saveAsTemplate}
+                        onEditInChat={actions.editInChat}
+                        onOpenInVideoEditor={actions.openInVideoEditor}
+                      />
+                    )
+                  )
+                )}
+                {isFetchingNextPage && <GallerySkeleton count={4} className="aspect-[4/5]" />}
+              </GalleryGrid>
+            </div>
+
+            {settled && entries.length === 0 && (
+              <GalleryEmptyState
+                {...(filters.isFiltered
+                  ? {
+                      title: 'Nichts gefunden',
+                      hint: 'Versuche einen anderen Suchbegriff oder Filter.',
+                      action: (
+                        <Button variant="outline" size="sm" onClick={filters.reset}>
+                          Alle Inhalte anzeigen
+                        </Button>
+                      ),
+                    }
+                  : {
+                      title: 'Noch keine Inhalte',
+                      hint: 'Leg oben etwas Neues an oder zieh Bilder, Videos oder ein PDF hierher. Was du im Chat an Sharepics, KI-Bildern und Dokumenten erstellst, landet automatisch hier, ebenso Reels und Audios.',
+                    })}
+              />
+            )}
+
+            {canExpand && (
+              <Button variant="outline" className="self-center" onClick={() => setExpanded(true)}>
+                Mehr anzeigen
+              </Button>
+            )}
+
+            {hasMore && !collapsed && (
+              <Button
+                variant="outline"
+                className="self-center"
+                onClick={() => void loadMore()}
+                disabled={isFetchingNextPage}
+              >
+                {isFetchingNextPage ? 'Lädt …' : 'Mehr laden'}
+              </Button>
+            )}
+          </>
+        )}
+      </section>
+    </>
+  );
+
+  // In the order the server sends; a section this build does not know is skipped.
+  const searching = Boolean(filters.search);
+  const sections: Record<WorkplaceSectionId, ReactNode> = {
+    formats: (
+      <FormatStrip
+        tiles={manifest.tiles}
+        onAction={workplace.run}
+        busy={workplace.pdfUploading ? 'pdf' : null}
+      />
+    ),
+    collections: <SubscribedCollectionSection show="assets" />,
+    library,
+    'vorlagen-categories': searching ? null : <VorlagenCategories />,
+    'vorlagen-popular': searching ? null : <PopularVorlagenRow />,
+    'vorlagen-canva': searching ? null : <CanvaVorlagenRow />,
+  };
+
   return (
     <PageContainer noPadTop className="max-w-none">
       <div className="relative flex flex-col gap-lg" {...dropProps}>
@@ -215,140 +372,9 @@ function Workplace(): JSX.Element {
           onSearch={filters.setSearchInput}
         />
 
-        <FormatStrip onAction={workplace.run} busy={workplace.pdfUploading ? 'pdf' : null} />
-
-        <SubscribedCollectionSection show="assets" />
-
-        <UploadQueueList queue={queue} progress={progress} onDismiss={dismiss} />
-
-        <section aria-labelledby="studio-inhalte" className="flex flex-col gap-md">
-          <div className="mt-md flex flex-wrap items-center justify-between gap-x-lg gap-y-sm">
-            <h2 id="studio-inhalte" className="text-xl font-semibold text-foreground-heading">
-              Deine Inhalte
-            </h2>
-            <div className="flex items-center gap-1 text-grey-500">
-              <MediaToolbar
-                filters={filters}
-                gridSize={gridSize}
-                onToggleGridSize={toggleGridSize}
-              />
-              <Button asChild variant="ghost" size="icon" className="touch-target">
-                <Link
-                  to="/studio/sticker"
-                  aria-label="Sticker & Hintergründe"
-                  title="Sticker & Hintergründe"
-                >
-                  <StickerIcon aria-hidden className="size-[18px]" />
-                </Link>
-              </Button>
-            </div>
-          </div>
-
-          {error ? (
-            <p className="text-center text-error">{error}</p>
-          ) : (
-            <>
-              <div key={gridSize} ref={gridWrapperRef}>
-                <GalleryGrid
-                  size={gridSize}
-                  // Two columns on a phone, three on a tablet: the shared small grid's
-                  // 165 / 230 px minimums leave one and two there.
-                  className={
-                    gridSize === 'small'
-                      ? 'max-lg:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] max-md:grid-cols-[repeat(auto-fill,minmax(140px,1fr))]'
-                      : undefined
-                  }
-                >
-                  {!settled && entries.length === 0 ? (
-                    <GallerySkeleton className="aspect-[4/5]" />
-                  ) : (
-                    shown.map((entry, index) =>
-                      entry.kind === 'office' ? (
-                        <OfficeEntryCard
-                          key={`office-${entry.id}`}
-                          entry={entry}
-                          onDelete={handleDeleteOffice}
-                          onRename={actions.startRename}
-                          onShare={actions.share}
-                        />
-                      ) : entry.kind === 'media' ? (
-                        <MediaCard
-                          key={`media-${entry.id}`}
-                          item={entry.item}
-                          index={index}
-                          onOpen={handleOpen}
-                          onDownload={handleDownload}
-                          onShare={canShare(entry.item) ? handleShare : undefined}
-                          onDelete={handleDeleteCard}
-                          onRename={actions.renameMedia}
-                          onOpenAsDesign={actions.openAsDesign}
-                          onSubtitle={actions.subtitle}
-                          onOpenInVideoEditor={actions.openMediaInVideoEditor}
-                        />
-                      ) : (
-                        <LinkedEntryCard
-                          key={`${entry.kind}-${entry.id}`}
-                          entry={entry}
-                          onOpen={handleOpenLinked}
-                          onDelete={handleDeleteLinked}
-                          onRename={actions.startRename}
-                          onDownload={actions.download}
-                          onShare={actions.share}
-                          onDuplicate={handleDuplicate}
-                          onResize={actions.resize}
-                          onSaveAsTemplate={actions.saveAsTemplate}
-                          onEditInChat={actions.editInChat}
-                          onOpenInVideoEditor={actions.openInVideoEditor}
-                        />
-                      )
-                    )
-                  )}
-                  {isFetchingNextPage && <GallerySkeleton count={4} className="aspect-[4/5]" />}
-                </GalleryGrid>
-              </div>
-
-              {settled && entries.length === 0 && (
-                <GalleryEmptyState
-                  {...(filters.isFiltered
-                    ? {
-                        title: 'Nichts gefunden',
-                        hint: 'Versuche einen anderen Suchbegriff oder Filter.',
-                        action: (
-                          <Button variant="outline" size="sm" onClick={filters.reset}>
-                            Alle Inhalte anzeigen
-                          </Button>
-                        ),
-                      }
-                    : {
-                        title: 'Noch keine Inhalte',
-                        hint: 'Leg oben etwas Neues an oder zieh Bilder, Videos oder ein PDF hierher. Was du im Chat an Sharepics, KI-Bildern und Dokumenten erstellst, landet automatisch hier, ebenso Reels und Audios.',
-                      })}
-                />
-              )}
-
-              {canExpand && (
-                <Button variant="outline" className="self-center" onClick={() => setExpanded(true)}>
-                  Mehr anzeigen
-                </Button>
-              )}
-
-              {hasMore && !collapsed && (
-                <Button
-                  variant="outline"
-                  className="self-center"
-                  onClick={() => void loadMore()}
-                  disabled={isFetchingNextPage}
-                >
-                  {isFetchingNextPage ? 'Lädt …' : 'Mehr laden'}
-                </Button>
-              )}
-            </>
-          )}
-        </section>
-
-        {!filters.search && <VorlagenCategories />}
-        {!filters.search && <PopularVorlagenRow />}
-        {!filters.search && <CanvaVorlagenRow />}
+        {manifest.sections.filter(isWorkplaceSectionId).map((id) => (
+          <Fragment key={id}>{sections[id]}</Fragment>
+        ))}
 
         {isDragging && (
           <div

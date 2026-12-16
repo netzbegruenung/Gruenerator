@@ -1,6 +1,7 @@
 import { useAuthStore } from '@gruenerator/shared/stores';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 
 import { useTabBarStore } from '../../stores/tabBarStore';
 
@@ -65,7 +66,7 @@ describe('AppTabBar', () => {
     expect(screen.getByRole('tab', { name: 'Start' })).not.toBeSelected();
   });
 
-  it('switches to a tab that is not open', async () => {
+  it('switches tabs without haptic feedback', async () => {
     const { view, emit, navigateToTab } = renderBar(0);
     await view;
     await fireEvent.press(screen.getByRole('tab', { name: 'Tools' }));
@@ -73,6 +74,7 @@ describe('AppTabBar', () => {
       expect.objectContaining({ type: 'tabPress', target: 'tools-key' })
     );
     expect(navigateToTab).toHaveBeenCalledWith('tools-key');
+    expect(Haptics.selectionAsync).not.toHaveBeenCalled();
   });
 
   it('stays put on the open tab', async () => {

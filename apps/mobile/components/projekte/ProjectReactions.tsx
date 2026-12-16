@@ -11,7 +11,6 @@ import {
 } from '@gruenerator/shared/groups';
 import { useToggleReaction } from '@gruenerator/shared/reactions';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -40,17 +39,12 @@ function ReactionRow({ reactions, onToggle, compact = false }: ReactionRowProps)
   const tone = useProjekteTone();
   const [pickerOpen, setPickerOpen] = useState(false);
 
-  const toggle = (emoji: string) => {
-    void Haptics.selectionAsync();
-    onToggle(emoji);
-  };
-
   return (
     <View style={styles.row}>
       {reactions.map((r) => (
         <Pressable
           key={r.emoji}
-          onPress={() => toggle(r.emoji)}
+          onPress={() => onToggle(r.emoji)}
           disabled={!canToggleEmoji(r.emoji, r.reacted)}
           accessibilityRole="button"
           accessibilityLabel={reactionChipLabel(r)}
@@ -88,7 +82,7 @@ function ReactionRow({ reactions, onToggle, compact = false }: ReactionRowProps)
               key={emoji}
               onPress={() => {
                 setPickerOpen(false);
-                toggle(emoji);
+                onToggle(emoji);
               }}
               accessibilityRole="button"
               accessibilityLabel={emoji}

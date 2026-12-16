@@ -10,7 +10,6 @@ import {
   type ChoroplethValues,
   type MapShape,
 } from '@gruenerator/shared/monitor';
-import * as Haptics from 'expo-haptics';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, {
@@ -196,7 +195,6 @@ function MapChart({ geo, fitGeo, values, labelMin, domain, onPressRegion }: MapC
 
   const onPressIndex = useCallback(
     (i: number) => {
-      void Haptics.selectionAsync();
       if (onPressRegion) onPressRegion(shapes[i]);
       else setSelected((cur) => (cur === i ? null : i));
     },
