@@ -1,50 +1,37 @@
 /**
- * Search Respond Node
+ * Step 5 of `/suche`: the system message the answer is streamed from.
  *
- * Prepares a Vane-quality system message for search response generation.
- * Uses XML-formatted results, rich prompts with explicit length/depth/citation
- * requirements, and large context budgets with crawled content prioritization.
- *
- * Outputs a system message in `responseText` — the controller handles streaming.
+ * XML-formatted sources, explicit length/depth/citation requirements, and a
+ * context budget weighted towards sources that carry a whole page (the deep
+ * search's `fullContent`). The router does the streaming.
  */
 
-import { localizePlaceholders } from '../../../../services/localization/index.js';
-import { extractKeyParagraphs } from '../../../../services/search/lexicalPassageScore.js';
+import { truncateDocument } from '../../../../agents/langgraph/ChatGraph/nodes/respondNode.js';
 import { createLogger } from '../../../../utils/logger.js';
-import { truncateDocument } from '../../ChatGraph/nodes/respondNode.js';
+import { localizePlaceholders } from '../../../localization/index.js';
+import { extractKeyParagraphs } from '../../../search/lexicalPassageScore.js';
 
-import type { SearchGraphState } from '../types.js';
+import type { SucheState } from '../types.js';
 
-const log = createLogger('SearchGraph:SearchRespond');
+const log = createLogger('Suche:AnswerPrompt');
 
 const SEARCH_CONTEXT_BUDGET = 8000;
 const MAX_SEARCH_RESULTS = 10;
 
+/** The whole page behind a source, when the search brought one. */
+function fullPage(r: SucheState['searchResults'][number]): string | null {
+  return typeof r.fullContent === 'string' && r.fullContent.trim() ? r.fullContent : null;
+}
+
 /**
  * Format search results as XML context with budget-based allocation.
- * Crawled results get 3x weight in budget allocation.
+ * Sources with a whole page get 3x weight in budget allocation.
  */
-function formatSearchContext(state: SearchGraphState): string {
+function formatSearchContext(state: SucheState): string {
   const topResults = state.searchResults.slice(0, MAX_SEARCH_RESULTS);
   if (topResults.length === 0) return '';
 
-  // Check if we have enriched (crawled) results
-  const enrichedMap = new Map<string, string>();
-  if (state.enrichedResults) {
-    for (const er of state.enrichedResults) {
-      if (er.crawled && er.fullContent && er.url) {
-        enrichedMap.set(er.url, er.fullContent);
-      }
-    }
-  }
-
-  // Calculate budget allocation: crawled results get 3x weight
-  const weightedRelevance = topResults.map((r) => {
-    const base = r.relevance || 0.5;
-    const hasCrawled = r.url && enrichedMap.has(r.url);
-    const crawlBoost = hasCrawled ? 3 : 1;
-    return base * crawlBoost;
-  });
+  const weightedRelevance = topResults.map((r) => (r.relevance || 0.5) * (fullPage(r) ? 3 : 1));
   const totalWeight = weightedRelevance.reduce((sum, w) => sum + w, 0);
 
   const resultsXml = topResults
@@ -54,15 +41,14 @@ function formatSearchContext(state: SearchGraphState): string {
         Math.floor((weightedRelevance[i] / totalWeight) * SEARCH_CONTEXT_BUDGET)
       );
 
-      // Use crawled full content if available, otherwise use search snippet
+      // The whole page when there is one, otherwise the search passages.
       let content: string;
-      const crawledContent = r.url ? enrichedMap.get(r.url) : undefined;
-      if (crawledContent) {
-        // Extract key paragraphs from crawled content using query relevance
-        content = extractKeyParagraphs(crawledContent, state.searchQuery || '', charBudget);
+      const page = fullPage(r);
+      if (page) {
+        content = extractKeyParagraphs(page, state.searchQuery || '', charBudget);
       } else {
         // Derselbe Massstab wie im Zweig darüber: `extractKeyParagraphs` wählt
-        // bei gecrawlten Seiten schon nach Anfrage aus, der Schnipsel-Zweig hat
+        // bei ganzen Seiten schon nach Anfrage aus, der Passagen-Zweig hat
         // bisher nach Position geschnitten.
         content =
           r.content.length > charBudget
@@ -89,7 +75,7 @@ function escapeXml(s: string): string {
  * Build the system message for web search mode.
  * Inspired by Vane's writer prompt, adapted for German + Green party context.
  */
-function buildSearchSystemMessage(state: SearchGraphState): string {
+function buildSearchSystemMessage(state: SucheState): string {
   const sourceCount = Math.min(state.searchResults.length, MAX_SEARCH_RESULTS);
   const locale = state.userLocale || 'de-DE';
   const searchContext = formatSearchContext(state);
@@ -138,7 +124,7 @@ ${searchContext}`,
 /**
  * Build the system message for deep research (dossier) mode.
  */
-function buildDeepResearchSystemMessage(state: SearchGraphState): string {
+function buildDeepResearchSystemMessage(state: SucheState): string {
   const sourceCount = Math.min(state.searchResults.length, MAX_SEARCH_RESULTS);
   const locale = state.userLocale || 'de-DE';
   const searchContext = formatSearchContext(state);
@@ -186,13 +172,11 @@ ${searchContext}`,
   );
 }
 
-export async function searchRespondNode(
-  state: SearchGraphState
-): Promise<Partial<SearchGraphState>> {
+export function answerPrompt(state: SucheState): Partial<SucheState> {
   const start = Date.now();
 
   if (state.searchResults.length === 0) {
-    log.warn('[SearchRespond] No search results — generating response without context');
+    log.warn('[AnswerPrompt] No search results — generating response without context');
     return {
       responseText:
         'Du bist ein hilfreicher KI-Assistent. Der Nutzer hat eine Suchanfrage gestellt, aber es wurden keine relevanten Ergebnisse gefunden. Erkläre das freundlich und schlage alternative Suchbegriffe vor.',
@@ -207,7 +191,7 @@ export async function searchRespondNode(
 
   const responseTimeMs = Date.now() - start;
   log.info(
-    `[SearchRespond] Built system message (${responseText.length} chars, ${state.searchMode} mode, ${state.searchResults.length} results, ${state.enrichedResults?.filter((r) => r.crawled).length || 0} crawled) in ${responseTimeMs}ms`
+    `[AnswerPrompt] Built system message (${responseText.length} chars, ${state.searchMode} mode, ${state.searchResults.length} results, ${state.searchResults.filter((r) => fullPage(r)).length} whole pages) in ${responseTimeMs}ms`
   );
 
   return {

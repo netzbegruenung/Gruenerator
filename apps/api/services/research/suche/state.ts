@@ -1,26 +1,10 @@
-/**
- * SearchGraph — state initialisation for the /api/search-graph pipeline.
- *
- * The compiled LangGraph that used to live here (`searchGraph`), its state
- * annotation and its routing functions were dead: `runSearchGraph()` and
- * `searchGraph.invoke()` had ZERO production callers. The mounted router
- * (`routes/search/searchGraphContractRouter.ts`) calls the node functions
- * one by one so it can stream SSE between them.
- *
- * What remains is `initializeSearchState`, which that router does use. It now
- * returns `SearchGraphState` from ./types.js directly rather than the
- * annotation-derived type.
- */
-
 import { getImplicitSearchCollectionIds } from '../../../config/notebookCollectionMap.js';
 import { getDefaultAgentId, getAgent } from '../../../routes/chat/agents/agentLoader.js';
 
-import type { SearchGraphInput, SearchGraphState, UserLocale } from './types.js';
+import type { SucheInput, SucheState, UserLocale } from './types.js';
 
-/**
- * Initialize search state from input.
- */
-export async function initializeSearchState(input: SearchGraphInput): Promise<SearchGraphState> {
+/** The state a `/suche` request starts from. */
+export async function initializeSucheState(input: SucheInput): Promise<SucheState> {
   const agentConfig = await getAgent(getDefaultAgentId());
 
   if (!agentConfig) {
@@ -60,20 +44,12 @@ export async function initializeSearchState(input: SearchGraphInput): Promise<Se
     qualityScore: 0,
     qualityAssessmentTimeMs: 0,
 
-    webSearchBatches: [],
-    crawlDecisions: [],
-    enrichedResults: [],
-    categorizedSources: null,
-    crawlMetadata: null,
-    searchOptions: { maxResults: 10, language: 'de-DE' },
-
     responseText: '',
     followUpSuggestions: [],
 
     startTime: Date.now(),
     queryOptimizeTimeMs: 0,
     searchTimeMs: 0,
-    crawlTimeMs: 0,
     rerankTimeMs: 0,
     searchedCollections: [],
     responseTimeMs: 0,

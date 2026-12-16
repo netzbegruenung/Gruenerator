@@ -1,16 +1,16 @@
 /**
- * Tests for SearchGraph searchRespondNode
+ * Tests for the `/suche` answer prompt.
  */
 
 import { describe, it, expect } from 'vitest';
 
-import { searchRespondNode } from './searchRespondNode.js';
+import { answerPrompt } from './answerPrompt.js';
 
-import type { SearchGraphState } from '../types.js';
+import type { SucheState } from '../types.js';
 
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 
-function makeState(overrides: Partial<SearchGraphState> = {}): SearchGraphState {
+function makeState(overrides: Partial<SucheState> = {}): SucheState {
   return {
     messages: [{ role: 'user', content: 'test query' }],
     threadId: null,
@@ -42,18 +42,11 @@ function makeState(overrides: Partial<SearchGraphState> = {}): SearchGraphState 
     maxSearches: 2,
     qualityScore: 0,
     qualityAssessmentTimeMs: 0,
-    webSearchBatches: [],
-    crawlDecisions: [],
-    enrichedResults: [],
-    categorizedSources: null,
-    crawlMetadata: null,
-    searchOptions: {},
     responseText: '',
     followUpSuggestions: [],
     startTime: Date.now(),
     queryOptimizeTimeMs: 0,
     searchTimeMs: 0,
-    crawlTimeMs: 0,
     rerankTimeMs: 0,
     searchedCollections: [],
     responseTimeMs: 0,
@@ -62,16 +55,16 @@ function makeState(overrides: Partial<SearchGraphState> = {}): SearchGraphState 
   };
 }
 
-describe('searchRespondNode', () => {
-  it('returns fallback message when no search results', async () => {
+describe('answerPrompt', () => {
+  it('returns fallback message when no search results', () => {
     const state = makeState({ searchResults: [] });
-    const result = await searchRespondNode(state);
+    const result = answerPrompt(state);
 
     expect(result.responseText).toContain('keine relevanten Ergebnisse');
     expect(result.responseTimeMs).toBeGreaterThanOrEqual(0);
   });
 
-  it('builds web mode system message with XML formatting', async () => {
+  it('builds web mode system message with XML formatting', () => {
     const state = makeState({
       searchResults: [
         {
@@ -91,7 +84,7 @@ describe('searchRespondNode', () => {
       ],
     });
 
-    const result = await searchRespondNode(state);
+    const result = answerPrompt(state);
 
     // Should contain XML-formatted results
     expect(result.responseText).toContain('<quelle nr="1"');
@@ -110,7 +103,7 @@ describe('searchRespondNode', () => {
     expect(result.responseText).toContain('GENAU 2 Quellen');
   });
 
-  it('builds deep mode system message with dossier structure', async () => {
+  it('builds deep mode system message with dossier structure', () => {
     const state = makeState({
       searchMode: 'deep',
       searchResults: [
@@ -124,7 +117,7 @@ describe('searchRespondNode', () => {
       ],
     });
 
-    const result = await searchRespondNode(state);
+    const result = answerPrompt(state);
 
     expect(result.responseText).toContain('Mindestens 1500 Wörter');
     expect(result.responseText).toContain('Forschungsbericht');
@@ -134,7 +127,7 @@ describe('searchRespondNode', () => {
     expect(result.responseText).toContain('Fazit');
   });
 
-  it('prioritizes crawled content with higher budget', async () => {
+  it('prioritizes a whole page with higher budget', () => {
     const state = makeState({
       searchResults: [
         {
@@ -143,6 +136,7 @@ describe('searchRespondNode', () => {
           content: 'short snippet',
           url: 'https://crawled.com',
           relevance: 0.8,
+          fullContent: 'This is the full crawled content of the article. '.repeat(50),
         },
         {
           source: 'web',
@@ -152,19 +146,9 @@ describe('searchRespondNode', () => {
           relevance: 0.8,
         },
       ],
-      enrichedResults: [
-        {
-          url: 'https://crawled.com',
-          title: 'Crawled Article',
-          content: 'short snippet',
-          snippet: 'short',
-          crawled: true,
-          fullContent: 'This is the full crawled content of the article. '.repeat(50),
-        },
-      ],
     });
 
-    const result = await searchRespondNode(state);
+    const result = answerPrompt(state);
 
     // Crawled content should be extracted and present (not just the snippet)
     expect(result.responseText).toContain('full crawled content');
@@ -172,7 +156,7 @@ describe('searchRespondNode', () => {
     expect(result.responseText).toContain('another snippet');
   });
 
-  it('escapes XML special characters in titles', async () => {
+  it('escapes XML special characters in titles', () => {
     const state = makeState({
       searchResults: [
         {
@@ -185,13 +169,13 @@ describe('searchRespondNode', () => {
       ],
     });
 
-    const result = await searchRespondNode(state);
+    const result = answerPrompt(state);
 
     expect(result.responseText).toContain('Test &amp; Demo &lt;Article&gt;');
     expect(result.responseText).not.toContain('Test & Demo <Article>');
   });
 
-  it('localizes party name for de-AT locale', async () => {
+  it('localizes party name for de-AT locale', () => {
     const state = makeState({
       userLocale: 'de-AT',
       searchResults: [
@@ -205,12 +189,12 @@ describe('searchRespondNode', () => {
       ],
     });
 
-    const result = await searchRespondNode(state);
+    const result = answerPrompt(state);
 
     expect(result.responseText).toContain('Grüne Alternative');
   });
 
-  it('limits results to MAX_SEARCH_RESULTS (10)', async () => {
+  it('limits results to MAX_SEARCH_RESULTS (10)', () => {
     const results = Array.from({ length: 15 }, (_, i) => ({
       source: 'web',
       title: `Result ${i + 1}`,
@@ -220,7 +204,7 @@ describe('searchRespondNode', () => {
     }));
 
     const state = makeState({ searchResults: results });
-    const result = await searchRespondNode(state);
+    const result = answerPrompt(state);
 
     expect(result.responseText).toContain('<quelle nr="10"');
     expect(result.responseText).not.toContain('<quelle nr="11"');

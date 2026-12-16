@@ -1,30 +1,22 @@
 /**
- * SearchGraph Type Definitions
+ * State of one `/suche` request (`routes/search/searchGraphContractRouter.ts`).
  *
- * State structure for the search-focused LangGraph pipeline.
- * This is a superset of the fields read by reused ChatGraph nodes
- * (rerankNode, qualityGateNode) and WebSearchGraph nodes, plus
- * search-specific additions (follow-up suggestions, sources preview).
+ * A superset of the fields the reused chat steps read (`rerankNode`,
+ * `qualityGateNode`), plus what the search page adds (follow-up suggestions,
+ * sources preview). The router runs the steps in order and merges each one's
+ * partial result; there is no graph.
  *
- * NOTE: req/res are NOT part of graph state — the controller handles HTTP.
+ * NOTE: req/res are NOT part of the state — the router handles HTTP.
  */
 
-import type { SubcategoryFilters } from '../../../config/systemCollectionsConfig.js';
-import type { AgentConfig } from '../../../routes/chat/agents/types.js';
 import type {
   SearchResult as ChatSearchResult,
   Citation as ChatCitation,
   SearchSource,
   UserLocale,
-} from '../ChatGraph/types.js';
-import type {
-  WebSearchBatch,
-  CrawlDecision,
-  EnrichedResult,
-  CategorizedSources,
-  CrawlMetadata,
-  SearchOptions,
-} from '../WebSearchGraph/types.js';
+} from '../../../agents/langgraph/ChatGraph/types.js';
+import type { SubcategoryFilters } from '../../../config/systemCollectionsConfig.js';
+import type { AgentConfig } from '../../../routes/chat/agents/types.js';
 import type { SearchMode } from '@gruenerator/contracts';
 import type { ModelMessage } from 'ai';
 
@@ -34,7 +26,7 @@ export type { SearchSource, UserLocale, ChatSearchResult, ChatCitation };
 /**
  * Search mode determines the pipeline depth.
  * - 'web': Hybrid document + web search with AI summary
- * - 'deep': Full research pipeline (plan → crawl → enrich → dossier)
+ * - 'deep': Whole pages from a wider candidate set, written up as a dossier
  *
  * Defined by `searchModeSchema` in the contracts package — the same schema that
  * validates the value on the /api/search-graph/stream request body — so the
@@ -48,18 +40,16 @@ export type { SearchMode };
 export type QueryType = 'definitional' | 'comparative' | 'how-to' | 'news' | 'person' | 'general';
 
 /**
- * SearchGraph state — shared by all nodes in the search pipeline.
- *
- * Fields are grouped by lifecycle stage:
- * 1. Input (set by controller, immutable during graph execution)
- * 2. Query optimization (set by queryOptimizer node)
- * 3. Search execution (set by searchExecutor/deepResearch nodes)
- * 4. Rerank & quality (set by reused ChatGraph nodes)
- * 5. Response generation (set by searchRespond node)
- * 6. Follow-up suggestions (set by suggestFollowUps node)
+ * State of one `/suche` request. Fields are grouped by the step that sets them:
+ * 1. Input (set by the router, immutable afterwards)
+ * 2. Query plan (`planQuery`)
+ * 3. Search (`searchSources` / `deepResearch`)
+ * 4. Rerank & quality (reused chat steps)
+ * 5. Answer prompt (`answerPrompt`)
+ * 6. Follow-up suggestions (`suggestFollowUps`)
  * 7. Metadata (timing, observability)
  */
-export interface SearchGraphState {
+export interface SucheState {
   // ── Input (immutable after initialization) ──
   messages: ModelMessage[];
   threadId: string | null;
@@ -94,14 +84,6 @@ export interface SearchGraphState {
   qualityScore: number;
   qualityAssessmentTimeMs: number;
 
-  // ── Deep research intermediate state ──
-  webSearchBatches: WebSearchBatch[];
-  crawlDecisions: CrawlDecision[];
-  enrichedResults: EnrichedResult[];
-  categorizedSources: CategorizedSources | null;
-  crawlMetadata: CrawlMetadata | null;
-  searchOptions: SearchOptions;
-
   // ── Response generation ──
   responseText: string;
 
@@ -112,46 +94,18 @@ export interface SearchGraphState {
   startTime: number;
   queryOptimizeTimeMs: number;
   searchTimeMs: number;
-  crawlTimeMs: number;
   rerankTimeMs: number;
   searchedCollections: string[];
   responseTimeMs: number;
   error: string | null;
 }
 
-/**
- * Input to create a SearchGraph session.
- * Provided by the controller when invoking the graph.
- */
-export interface SearchGraphInput {
+/** What the router hands `initializeSucheState`. */
+export interface SucheInput {
   query: string;
   messages?: ModelMessage[] | undefined;
   threadId?: string | undefined;
   searchMode: SearchMode;
   userLocale?: UserLocale | undefined;
   locale?: string | undefined;
-}
-
-/**
- * Output from the SearchGraph after completion.
- */
-export interface SearchGraphOutput {
-  success: boolean;
-  threadId: string | null;
-  responseText: string;
-  searchResults: ChatSearchResult[];
-  citations: ChatCitation[];
-  followUpSuggestions: string[];
-  categorizedSources: CategorizedSources | null;
-  metadata: {
-    searchMode: SearchMode;
-    searchCount: number;
-    totalTimeMs: number;
-    queryOptimizeTimeMs: number;
-    searchTimeMs: number;
-    rerankTimeMs: number;
-    searchedCollections: string[];
-    responseTimeMs: number;
-  };
-  error?: string | undefined;
 }

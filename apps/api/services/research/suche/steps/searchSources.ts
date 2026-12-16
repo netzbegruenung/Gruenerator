@@ -1,23 +1,21 @@
 /**
- * Search Executor Node
- *
- * Runs parallel document + web search using ChatGraph's extracted helpers.
- * Always searches both sources (hybrid) — the search graph has no classifier,
- * it always searches.
+ * Step 2 of `/suche` (`web` mode): documents and web in parallel, using the
+ * chat's search helpers. Always both sources — the search page has no
+ * classifier, it always searches.
  */
 
-import { isLowValueDomain } from '../../../../services/search/domainFilters.js';
-import { createLogger } from '../../../../utils/logger.js';
 import {
   executeDocumentSearchParallel,
   executeWebSearch,
   mergeSearchResults,
   buildCitations,
-} from '../../ChatGraph/nodes/searchNode.js';
+} from '../../../../agents/langgraph/ChatGraph/nodes/searchNode.js';
+import { createLogger } from '../../../../utils/logger.js';
+import { isLowValueDomain } from '../../../search/domainFilters.js';
 
-import type { SearchGraphState, ChatSearchResult } from '../types.js';
+import type { SucheState, ChatSearchResult } from '../types.js';
 
-const log = createLogger('SearchGraph:SearchExecutor');
+const log = createLogger('Suche:SearchSources');
 
 /**
  * Filter web results by query term overlap and domain quality.
@@ -47,19 +45,17 @@ interface SearchBatchResult {
   searchedCollections?: string[];
 }
 
-export async function searchExecutorNode(
-  state: SearchGraphState
-): Promise<Partial<SearchGraphState>> {
+export async function searchSources(state: SucheState): Promise<Partial<SucheState>> {
   const start = Date.now();
   const { searchQuery, subQueries, userLocale, agentConfig } = state;
 
   if (!searchQuery) {
-    log.warn('[SearchExecutor] No search query, skipping');
+    log.warn('[SearchSources] No search query, skipping');
     return { searchTimeMs: Date.now() - start };
   }
 
   log.info(
-    `[SearchExecutor] Searching: "${searchQuery.substring(0, 80)}" (${state.searchSources.join(', ')})`
+    `[SearchSources] Searching: "${searchQuery.substring(0, 80)}" (${state.searchSources.join(', ')})`
   );
 
   const searchPromises: Promise<SearchBatchResult>[] = [];
@@ -83,7 +79,7 @@ export async function searchExecutorNode(
         }))
         .catch((err: unknown) => {
           log.warn(
-            `[SearchExecutor] Document search failed: ${err instanceof Error ? err.message : err}`
+            `[SearchSources] Document search failed: ${err instanceof Error ? err.message : err}`
           );
           return { source: 'documents', results: [], searchedCollections: [] };
         })
@@ -91,8 +87,9 @@ export async function searchExecutorNode(
   }
 
   // Web search. `/suche` "Schnell" is a deliberate user choice for the quick
-  // mode, so it stays on the cheap tier — the deep engine lives behind the
-  // "Tiefe Recherche" toggle, which routes to deepResearchNode instead.
+  // mode, so it stays on the cheap tier — the engine already returns the
+  // passages that answer the query, so nothing is crawled afterwards. Whole
+  // pages live behind the "Tiefe Recherche" toggle (`deepResearch`).
   if (state.searchSources.includes('web')) {
     searchPromises.push(
       executeWebSearch(searchQuery, {
@@ -102,7 +99,7 @@ export async function searchExecutorNode(
         .then(({ results }) => ({ source: 'web', results }))
         .catch((err: unknown) => {
           log.warn(
-            `[SearchExecutor] Web search failed: ${err instanceof Error ? err.message : err}`
+            `[SearchSources] Web search failed: ${err instanceof Error ? err.message : err}`
           );
           return { source: 'web', results: [] };
         })
@@ -131,7 +128,7 @@ export async function searchExecutorNode(
 
   const searchTimeMs = Date.now() - start;
   log.info(
-    `[SearchExecutor] Found ${merged.length} results (${searchResults.map((r) => `${r.source}:${r.results.length}`).join(', ')}) in ${searchTimeMs}ms`
+    `[SearchSources] Found ${merged.length} results (${searchResults.map((r) => `${r.source}:${r.results.length}`).join(', ')}) in ${searchTimeMs}ms`
   );
 
   return {

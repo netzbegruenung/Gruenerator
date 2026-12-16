@@ -1,17 +1,15 @@
 /**
- * Suggest Follow-Ups Node
- *
- * Generates 3 follow-up questions based on the search results and query.
+ * Last step of `/suche`: 3 follow-up questions based on the search results and query.
  * These are displayed as clickable suggestion buttons below the answer.
  */
 
-import { aiText } from '../../../../services/ai/generate.js';
-import { parseAIJsonResponse } from '../../../../services/search/index.js';
 import { createLogger } from '../../../../utils/logger.js';
+import { aiText } from '../../../ai/generate.js';
+import { parseAIJsonResponse } from '../../../search/index.js';
 
-import type { SearchGraphState } from '../types.js';
+import type { SucheState } from '../types.js';
 
-const log = createLogger('SearchGraph:SuggestFollowUps');
+const log = createLogger('Suche:FollowUps');
 
 const SUGGEST_SYSTEM_PROMPT = `Du bist ein Suchassistent. Generiere genau 3 kurze Nachfrage-Vorschläge basierend auf der Suchanfrage und den Ergebnissen.
 
@@ -24,9 +22,7 @@ Regeln:
 
 Antworte ausschließlich im JSON-Format: {"suggestions":["Vorschlag 1","Vorschlag 2","Vorschlag 3"]}`;
 
-export async function suggestFollowUpsNode(
-  state: SearchGraphState
-): Promise<Partial<SearchGraphState>> {
+export async function suggestFollowUps(state: SucheState): Promise<Partial<SucheState>> {
   if (state.searchResults.length === 0) {
     return { followUpSuggestions: [] };
   }

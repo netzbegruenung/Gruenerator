@@ -1,24 +1,22 @@
 /**
- * Query Planner Node
+ * Step 1 of `/suche`: turn the user's message into a search plan.
  *
- * Decomposes the user's query into an optimal search strategy:
- * - Generates 2-3 subqueries via LLM (even in web mode, not just deep)
- * - Detects temporal expressions for freshness-aware reranking
- * - Classifies query type (definitional, comparative, news, person, etc.)
- * - Deep mode: generates 4-5 research questions for multi-angle coverage
- *
- * Replaces the simpler queryOptimizerNode.
+ * - Reformulates a vague follow-up against the conversation.
+ * - Detects temporal expressions for freshness-aware reranking.
+ * - Classifies the query type (definitional, comparative, news, person, …).
+ * - `web` mode: 2–3 sub-queries for the document search.
+ * - `deep` mode: no sub-queries — the deep web search reads whole pages from a
+ *   wider candidate set by itself, and nothing downstream reads them.
  */
 
-import { aiText } from '../../../../services/ai/generate.js';
-import { expandQuery } from '../../../../services/search/QueryExpansionService.js';
-import { analyzeTemporality } from '../../../../services/search/TemporalAnalyzer.js';
 import { createLogger } from '../../../../utils/logger.js';
-import { generateResearchQuestions } from '../../WebSearchGraph/utilities/queryOptimizer.js';
+import { aiText } from '../../../ai/generate.js';
+import { expandQuery } from '../../../search/QueryExpansionService.js';
+import { analyzeTemporality } from '../../../search/TemporalAnalyzer.js';
 
-import type { SearchGraphState, QueryType } from '../types.js';
+import type { SucheState, QueryType } from '../types.js';
 
-const log = createLogger('SearchGraph:QueryPlanner');
+const log = createLogger('Suche:PlanQuery');
 
 /**
  * Strip German task prefixes to extract the core search topic.
@@ -96,21 +94,19 @@ ${context}`,
     if (reformulated.length > 3) return reformulated;
   } catch (err: unknown) {
     log.warn(
-      `[QueryPlanner] Follow-up reformulation failed: ${err instanceof Error ? err.message : err}`
+      `[PlanQuery] Follow-up reformulation failed: ${err instanceof Error ? err.message : err}`
     );
   }
   return rawQuery;
 }
 
-export async function queryPlannerNode(
-  state: SearchGraphState
-): Promise<Partial<SearchGraphState>> {
+export async function planQuery(state: SucheState): Promise<Partial<SucheState>> {
   const start = Date.now();
   const lastMessage = state.messages[state.messages.length - 1];
   const rawQuery =
     typeof lastMessage?.content === 'string' ? lastMessage.content : state.searchQuery || '';
 
-  log.info(`[QueryPlanner] Raw query: "${rawQuery.substring(0, 100)}"`);
+  log.info(`[PlanQuery] Raw query: "${rawQuery.substring(0, 100)}"`);
 
   // Context-aware follow-up reformulation — ModelMessage content may be string or complex object;
   // formatConversationContext handles string content only, so cast to the expected shape
@@ -125,7 +121,7 @@ export async function queryPlannerNode(
   let effectiveQuery = rawQuery;
   if (isVagueFollowUp) {
     effectiveQuery = await reformulateFollowUp(rawQuery, conversationContext);
-    log.info(`[QueryPlanner] Reformulated follow-up: "${rawQuery}" → "${effectiveQuery}"`);
+    log.info(`[PlanQuery] Reformulated follow-up: "${rawQuery}" → "${effectiveQuery}"`);
   }
 
   const searchTopic = extractSearchTopic(effectiveQuery);
@@ -133,33 +129,12 @@ export async function queryPlannerNode(
   const hasTemporal = temporalAnalysis.urgency !== 'none';
   const queryType = classifyQueryType(rawQuery);
 
-  log.info(`[QueryPlanner] Type: ${queryType}, temporal: ${hasTemporal}`);
+  log.info(`[PlanQuery] Type: ${queryType}, temporal: ${hasTemporal}`);
 
   if (state.searchMode === 'deep') {
-    // Deep mode: generate 4-5 research questions for multi-angle coverage
-    let subQueries: string[] = [];
-    try {
-      subQueries = await generateResearchQuestions(rawQuery);
-      log.info(`[QueryPlanner] Deep mode: generated ${subQueries.length} research questions`);
-    } catch (err: unknown) {
-      log.warn(
-        `[QueryPlanner] Research question generation failed: ${err instanceof Error ? err.message : err}`
-      );
-    }
-
-    // Fallback: use query expansion
-    if (subQueries.length === 0) {
-      try {
-        const expanded = await expandQuery(searchTopic);
-        subQueries = [searchTopic, ...expanded.alternatives];
-      } catch {
-        subQueries = [searchTopic];
-      }
-    }
-
     return {
       searchQuery: searchTopic,
-      subQueries,
+      subQueries: null,
       hasTemporal,
       queryType,
       complexity: 'complex',
@@ -173,10 +148,10 @@ export async function queryPlannerNode(
     const expanded = await expandQuery(searchTopic);
     if (expanded.alternatives.length > 0) {
       subQueries = [searchTopic, ...expanded.alternatives];
-      log.info(`[QueryPlanner] Web mode: expanded to ${subQueries.length} queries`);
+      log.info(`[PlanQuery] Web mode: expanded to ${subQueries.length} queries`);
     }
   } catch (err: unknown) {
-    log.warn(`[QueryPlanner] Query expansion failed: ${err instanceof Error ? err.message : err}`);
+    log.warn(`[PlanQuery] Query expansion failed: ${err instanceof Error ? err.message : err}`);
   }
 
   return {
