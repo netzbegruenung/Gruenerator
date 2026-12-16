@@ -293,9 +293,10 @@ async function startWorker(): Promise<void> {
               loadSnapshot: loadPublishedSite,
               blog: publicBlog,
               loadPreview: loadSitePreview,
-              // The web and desktop apps frame the draft preview on the overview tiles.
+              // The web and desktop apps frame the draft preview on the overview tiles. ASCII
+              // only: the list spells umlaut domains both ways, and a header carries punycode.
               previewFrameAncestors: getCorsOrigins(isDevelopment).filter((o) =>
-                /^(https?|tauri):\/\//.test(o)
+                /^(https?|tauri):\/\/[\x21-\x7e]+$/.test(o)
               ),
               ...(ownDomains ? { customHostnameFor: customHostnameForHandle } : {}),
             }),
