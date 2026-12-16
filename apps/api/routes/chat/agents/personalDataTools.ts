@@ -50,7 +50,7 @@ import {
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
 import {
   BoardCardError,
-  addBoardColumns,
+  applyBoardLiveOps,
   updateBoardCard,
 } from '../../../services/boards/boardLiveWrites.js';
 import {
@@ -1426,16 +1426,13 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
           return { error: 'Keine Berechtigung, dieses Board zu bearbeiten.' };
         }
         try {
-          const { added, existing } = await addBoardColumns(boardId, names);
-          const parts = [
-            added.length
-              ? `Spalten angelegt: ${added.map((c) => `„${c.name}"`).join(', ')}.`
-              : null,
-            existing.length
-              ? `Schon vorhanden: ${existing.map((n) => `„${n}"`).join(', ')}.`
-              : null,
-          ].filter(Boolean);
-          const note = parts.join(' ') || 'Keine Änderung nötig.';
+          const results = await applyBoardLiveOps(
+            boardId,
+            names.map((name) => ({ op: 'add_column' as const, name })),
+            userId
+          );
+          const added = results.filter((r) => r.id).map((r) => ({ id: r.id, note: r.note }));
+          const note = results.map((r) => r.note).join(' ');
           groundNote(sourceRegistry, 'Spalten angelegt', note);
           return { ok: true, note, added };
         } catch (err) {

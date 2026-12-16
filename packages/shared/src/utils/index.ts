@@ -161,6 +161,8 @@ export {
   resolveBoardStatusId,
   serializeBoardAssignees,
 } from './boardCards.js';
+export { applyBoardOps } from './boardOps.js';
+export type { BoardDocJson, BoardFieldJson, BoardOpsChanged, BoardOpsResult } from './boardOps.js';
 export type {
   BoardAssignee,
   BoardAssigneeChange,

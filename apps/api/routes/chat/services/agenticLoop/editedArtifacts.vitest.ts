@@ -50,6 +50,9 @@ describe('editedArtifactKinds', () => {
     expect([
       ...editedArtifactKinds([step('boards_tasks', { args: { action: 'move_card' } })], {}),
     ]).toEqual(['board']);
+    expect([
+      ...editedArtifactKinds([step('boards_tasks', { args: { action: 'add_column' } })], {}),
+    ]).toEqual(['board']);
     expect([...editedArtifactKinds([step('edit_document')], { editToolSurface: 'sheet' })]).toEqual(
       ['sheet']
     );

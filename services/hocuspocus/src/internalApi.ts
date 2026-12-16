@@ -1,4 +1,5 @@
 import { posBetween } from '@ggraphic/core/ydoc';
+import { boardOpsBodySchema, type BoardOp } from '@gruenerator/contracts';
 import {
   SITE_DRAFT_CHANGED_CODE,
   SITE_NOT_SEEDED_CODE,
@@ -15,8 +16,10 @@ import {
 } from '@gruenerator/contracts/site-ydoc';
 import {
   BOARD_FIELD_IDS,
-  addBoardStatusColumns,
   applyBoardCardChanges,
+  applyBoardOps,
+  type BoardDocJson,
+  type BoardOpsResult,
   buildBoardCardRow,
   isNewBoardCard,
   type BoardCardChangeResult,
@@ -110,7 +113,6 @@ export function parseSiteSeedUpdate(v: unknown): { update: Uint8Array; stateByte
 }
 
 const MAX_CARDS_PER_CALL = 100;
-const MAX_COLUMNS_PER_CALL = 20;
 
 type BoardFields = Parameters<typeof buildBoardCardRow>[1];
 
@@ -180,30 +182,58 @@ export function changeBoardCard(
 }
 
 /**
- * Append status columns to the live doc: the status field is replaced at its index,
- * exactly like the web board's `updateField`. Null = board without fields.
+ * Apply board operations to the live doc (`applyBoardOps` from shared): all of them on a
+ * copy first, then only the changed entries are replaced in place, the way the web board
+ * writes (`useBoardState`). A refusal writes nothing. Null = board without fields.
  */
-export function addBoardColumns(
+export function applyBoardOpsToDoc(
   doc: Y.Doc,
-  names: string[]
-): { added: Array<{ id: string; name: string }>; existing: string[] } | null {
+  ops: BoardOp[],
+  userId: string
+): BoardOpsResult | null {
   if (!boardFieldsOf(doc)) return null;
   const yFields = doc.getArray<unknown>('fields');
-  const result = addBoardStatusColumns(
-    yFields.toJSON() as Array<{ id: string } & Record<string, unknown>>,
-    names
+  const yRows = doc.getArray<unknown>('rows');
+  const yViews = doc.getArray<unknown>('views');
+  const result = applyBoardOps(
+    {
+      fields: yFields.toJSON() as BoardDocJson['fields'],
+      // `toJSON()` also flattens the older `Y.Map` rows the server used to append (#6274).
+      rows: yRows.toJSON() as BoardRowJson[],
+      views: yViews.toJSON() as unknown[],
+    },
+    ops,
+    { userId, now: new Date().toISOString() }
   );
-  if (!result) return null;
-  if (result.added.length > 0) {
-    doc.transact(() => {
-      yFields.delete(result.index, 1);
-      yFields.insert(result.index, [result.field]);
-    }, TRANSACT_ORIGIN);
-  }
-  return {
-    added: result.added.map((o) => ({ id: o.id, name: o.name })),
-    existing: result.existing,
-  };
+  if (!result.ok) return result;
+  const { state, changed } = result;
+  doc.transact(() => {
+    for (const index of changed.fields) {
+      yFields.delete(index, 1);
+      yFields.insert(index, [state.fields[index]]);
+    }
+    const rowIds = () => yRows.toArray().map((row) => (row as { id?: unknown } | null)?.id);
+    for (const id of changed.rows) {
+      const next = state.rows.find((row) => row.id === id);
+      if (!next) continue;
+      const index = rowIds().indexOf(id);
+      if (index === -1) {
+        yRows.push([next]);
+      } else {
+        yRows.delete(index, 1);
+        yRows.insert(index, [next]);
+      }
+    }
+    for (const id of changed.rowsRemoved) {
+      const index = rowIds().indexOf(id);
+      if (index !== -1) yRows.delete(index, 1);
+    }
+    if (changed.views) {
+      yViews.delete(0, yViews.length);
+      yViews.insert(0, state.views);
+    }
+  }, TRANSACT_ORIGIN);
+  return result;
 }
 
 const BOARD_NOT_INITIALIZED = {
@@ -1135,42 +1165,40 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
     }
   });
 
-  // Add status columns to a board's LIVE doc (chat, MCP).
-  router.post('/board/:boardId/columns', async (req, res) => {
+  // Apply a list of board operations to the LIVE doc (chat, MCP): columns, cards,
+  // labels, checklists, fields, views. All or nothing.
+  router.post('/board/:boardId/ops', async (req, res) => {
     const { boardId } = req.params;
-    const body = (req.body ?? {}) as { names?: unknown };
-    const names = body.names;
-    if (
-      !Array.isArray(names) ||
-      names.length === 0 ||
-      names.length > MAX_COLUMNS_PER_CALL ||
-      !names.every((n) => typeof n === 'string' && n.trim() !== '' && n.length <= 80)
-    ) {
-      res.status(400).json({
-        error: `names must be 1..${MAX_COLUMNS_PER_CALL} non-empty strings (max 80 chars)`,
-      });
+    const parsed = boardOpsBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
       return;
     }
+    const { ops, userId } = parsed.data;
     try {
       const connection = await deps.server.hocuspocus.openDirectConnection(boardId);
       try {
-        let result: ReturnType<typeof addBoardColumns> = null;
+        let result: BoardOpsResult | null = null;
         await connection.transact((doc) => {
-          result = addBoardColumns(doc, names as string[]);
+          result = applyBoardOpsToDoc(doc, ops, userId);
         });
-        const outcome = result as ReturnType<typeof addBoardColumns>;
+        const outcome = result as BoardOpsResult | null;
         if (!outcome) {
           res.status(409).json(BOARD_NOT_INITIALIZED);
           return;
         }
-        log.info(`Added ${outcome.added.length} column(s) to board ${boardId}`);
-        res.json({ ok: true, ...outcome });
+        if (!outcome.ok) {
+          res.status(422).json({ error: outcome.refusal, code: outcome.code });
+          return;
+        }
+        log.info(`Applied ${ops.length} op(s) to board ${boardId}`);
+        res.json({ ok: true, results: outcome.results });
       } finally {
         await connection.disconnect();
       }
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
-      log.error(`POST columns failed for board ${boardId}: ${msg}`);
+      log.error(`POST ops failed for board ${boardId}: ${msg}`);
       res.status(500).json({ error: msg });
     }
   });
@@ -1523,6 +1551,6 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
 
   app.use('/internal', router);
   log.info(
-    'Internal API registered at /internal/canvas/*, /internal/doc/*/html, /internal/doc/*/yjs, /internal/board/*/comment-bump, /internal/board/*/rows, /internal/board/*/card, /internal/board/*/columns, /internal/sheet/*/ops, /internal/site/*/seed, /internal/site/*/ops, /internal/site/*/undo and /internal/rooms/close'
+    'Internal API registered at /internal/canvas/*, /internal/doc/*/html, /internal/doc/*/yjs, /internal/board/*/comment-bump, /internal/board/*/rows, /internal/board/*/card, /internal/board/*/ops, /internal/sheet/*/ops, /internal/site/*/seed, /internal/site/*/ops, /internal/site/*/undo and /internal/rooms/close'
   );
 }

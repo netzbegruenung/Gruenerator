@@ -2,9 +2,9 @@
  * Which artifacts this turn's tools actually changed, and which ones the
  * phantom-edit guard watches (stripPhantomArtifactEdit, #4458).
  */
-import type { PersistedStep } from './types.js';
 import type { ChatGraphState } from '../../../../agents/langgraph/ChatGraph/types.js';
 import type { EditableArtifactKind } from '../outputSanity.js';
+import type { PersistedStep } from './types.js';
 
 const KIND_BY_TOOL: Readonly<Record<string, EditableArtifactKind>> = {
   sharepic: 'sharepic',
@@ -31,8 +31,9 @@ const KIND_BY_SURFACE: Readonly<Record<string, EditableArtifactKind>> = {
   canvas: 'sharepic',
 };
 
-// add_card only asks (confirm card); these write immediately.
-const BOARD_WRITES = new Set(['edit_card', 'move_card', 'set_due', 'assign']);
+// add_card only asks (confirm card); these write — a two-step action's question
+// (`needsConfirmation`) is filtered by changedSomething, its confirmed call counts.
+const BOARD_WRITES = new Set(['edit_card', 'move_card', 'set_due', 'assign', 'add_column']);
 
 function changedSomething(step: PersistedStep): boolean {
   if (step.ok === false) return false;

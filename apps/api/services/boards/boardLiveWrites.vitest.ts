@@ -17,7 +17,8 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', () => ({
 }));
 
 const { HocuspocusInternalError } = await import('../collab/hocuspocusInternal.js');
-const { addBoardCards, updateBoardCard, BoardCardError } = await import('./boardLiveWrites.js');
+const { addBoardCards, applyBoardLiveOps, updateBoardCard, BoardCardError } =
+  await import('./boardLiveWrites.js');
 
 beforeEach(() => {
   hocuspocusInternal.mockReset();
@@ -117,5 +118,34 @@ describe('updateBoardCard', () => {
     );
     const err = await updateBoardCard('b1', 'r1', { title: 'T' }).catch((e: unknown) => e);
     expect(err).not.toBeInstanceOf(BoardCardError);
+  });
+});
+
+describe('applyBoardLiveOps', () => {
+  it('posts the ops with the user and answers the notes', async () => {
+    hocuspocusInternal.mockResolvedValue({
+      ok: true,
+      results: [{ op: 'add_column', note: 'Spalte „A" angelegt.', id: 's-a' }],
+    });
+    const out = await applyBoardLiveOps('b1', [{ op: 'add_column', name: 'A' }], 'u1');
+    expect(out).toEqual([{ op: 'add_column', note: 'Spalte „A" angelegt.', id: 's-a' }]);
+    expect(hocuspocusInternal).toHaveBeenCalledWith('POST', '/internal/board/b1/ops', {
+      ops: [{ op: 'add_column', name: 'A' }],
+      userId: 'u1',
+    });
+  });
+
+  it('turns a refused list into a refusal for the person', async () => {
+    hocuspocusInternal.mockRejectedValue(
+      new HocuspocusInternalError('POST', '/x', 422, {
+        code: 'unknown_card',
+        error: 'Karte x nicht gefunden.',
+      })
+    );
+    const err = await applyBoardLiveOps('b1', [{ op: 'add_column', name: 'A' }], 'u1').catch(
+      (e: unknown) => e
+    );
+    expect(err).toBeInstanceOf(BoardCardError);
+    expect((err as InstanceType<typeof BoardCardError>).refusal).toBe('Karte x nicht gefunden.');
   });
 });

@@ -7,6 +7,7 @@
  *
  * Due dates are mirrored into `board_card_due_dates` (the reminder worker reads it).
  */
+import { type BoardOp, type BoardOpResult } from '@gruenerator/contracts';
 import { type BoardCardChanges, type NewBoardCard } from '@gruenerator/shared/utils';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
@@ -36,7 +37,7 @@ export interface CardWriteResult {
   cardTitle: string | null;
 }
 
-const boardPath = (boardId: string, route: 'rows' | 'card' | 'columns') =>
+const boardPath = (boardId: string, route: 'rows' | 'card' | 'ops') =>
   `/internal/board/${encodeURIComponent(boardId)}/${route}`;
 
 /** Maps the curated refusals of the board routes; anything else stays an error. */
@@ -107,20 +108,23 @@ export async function updateBoardCard(
   };
 }
 
-/** Append status columns. Access must be checked by the caller (e.g. `hasWriteAccess`). */
-export async function addBoardColumns(
+/**
+ * Apply board operations (columns, cards, labels, checklists, fields, views) in one
+ * all-or-nothing write. Access must be checked by the caller (e.g. `hasWriteAccess`).
+ */
+export async function applyBoardLiveOps(
   boardId: string,
-  names: string[]
-): Promise<{ added: Array<{ id: string; name: string }>; existing: string[] }> {
-  let answer: { added: Array<{ id: string; name: string }>; existing: string[] };
+  ops: BoardOp[],
+  userId: string
+): Promise<BoardOpResult[]> {
+  let answer: { results: BoardOpResult[] };
   try {
-    answer = (await hocuspocusInternal('POST', boardPath(boardId, 'columns'), { names })) as {
-      added: Array<{ id: string; name: string }>;
-      existing: string[];
+    answer = (await hocuspocusInternal('POST', boardPath(boardId, 'ops'), { ops, userId })) as {
+      results: BoardOpResult[];
     };
   } catch (err) {
     throw asRefusal(boardId, err);
   }
-  if (answer.added.length) log.info(`Added ${answer.added.length} column(s) to board ${boardId}`);
-  return { added: answer.added, existing: answer.existing };
+  log.info(`Applied ${ops.length} op(s) to board ${boardId}`);
+  return answer.results;
 }

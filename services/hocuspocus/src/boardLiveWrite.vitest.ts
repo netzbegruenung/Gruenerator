@@ -228,20 +228,25 @@ describe('internal board routes', () => {
     expect(storedRows(rows.get(BOARD))[0]?.cells['field-title']).toBe('Plakate');
   });
 
-  it('/columns appends new columns and keeps existing ones', async () => {
+  it('/ops add_column appends a column and answers a note per op', async () => {
     const { rows, post } = await start(true);
-    const res = await post('/columns', { names: ['In Prüfung', 'offen'] });
+    const res = await post('/ops', {
+      userId: 'u1',
+      ops: [
+        { op: 'add_column', name: 'In Prüfung' },
+        { op: 'add_column', name: 'offen' },
+      ],
+    });
     expect(res.status).toBe(200);
-    const body = (await res.json()) as {
-      added: Array<{ id: string; name: string }>;
-      existing: string[];
-    };
-    expect(body.added.map((c) => c.name)).toEqual(['In Prüfung']);
-    expect(body.existing).toEqual(['offen']);
+    const body = (await res.json()) as { results: Array<{ note: string }> };
+    expect(body.results.map((r) => r.note)).toEqual([
+      'Spalte „In Prüfung" angelegt.',
+      'Spalte „offen" gibt es schon.',
+    ]);
     const doc = new Y.Doc();
     Y.applyUpdate(doc, rows.get(BOARD) as Uint8Array);
     const fields = doc.getArray('fields').toJSON() as Array<{
-      typeOptions: { options: Array<{ id: string; name: string }> };
+      typeOptions: { options: Array<{ name: string }> };
     }>;
     expect(fields[0]?.typeOptions.options.map((o) => o.name)).toEqual([
       'Offen',
@@ -253,15 +258,16 @@ describe('internal board routes', () => {
     expect(move.status).toBe(200);
   });
 
-  it('/columns refuses an empty list', async () => {
+  it('/ops rejects more than 50 ops', async () => {
     const { post } = await start(true);
-    const res = await post('/columns', { names: [] });
+    const ops = Array.from({ length: 51 }, (_, i) => ({ op: 'add_column', name: `S${i}` }));
+    const res = await post('/ops', { userId: 'u1', ops });
     expect(res.status).toBe(400);
   });
 
-  it('/columns on a board without fields answers BOARD_NOT_INITIALIZED', async () => {
+  it('/ops on a board without fields answers BOARD_NOT_INITIALIZED', async () => {
     const { post } = await start(false);
-    const res = await post('/columns', { names: ['A'] });
+    const res = await post('/ops', { userId: 'u1', ops: [{ op: 'add_column', name: 'A' }] });
     expect(res.status).toBe(409);
   });
 });

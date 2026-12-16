@@ -26,6 +26,7 @@ const listUserBoards = vi.fn<(...a: unknown[]) => unknown>();
 const loadBoardState = vi.fn<(...a: unknown[]) => unknown>();
 const resolveCardDisplay = vi.fn<(...a: unknown[]) => unknown>();
 const updateCard = vi.fn<(...a: unknown[]) => unknown>();
+const applyOps = vi.fn<(...a: unknown[]) => unknown>();
 const findGroups = vi.fn<(...a: unknown[]) => unknown>();
 const hasWriteAccess = vi.fn<(...a: unknown[]) => unknown>();
 const emitToolConfirmAction = vi.fn<(...a: unknown[]) => unknown>();
@@ -75,6 +76,7 @@ vi.mock('../../../services/boards/boardLiveWrites.js', () => ({
     }
   },
   updateBoardCard: (...a: unknown[]) => updateCard(...a),
+  applyBoardLiveOps: (...a: unknown[]) => applyOps(...a),
 }));
 vi.mock('../../../services/boards/cardAssignees.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../services/boards/cardAssignees.js')>();
@@ -884,6 +886,35 @@ describe('boards_tasks', () => {
     })) as { ok?: boolean };
     expect(out.ok).toBe(true);
     expect(updateCard).toHaveBeenCalledWith(BOARD_ID, 'r1', { status: 'Erledigt' });
+  });
+
+  it('add_column writes through applyBoardLiveOps after the access check', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    applyOps.mockResolvedValue([{ op: 'add_column', note: 'Spalte „In Prüfung" angelegt.' }]);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'add_column',
+      boardId: BOARD_ID,
+      columns: ['In Prüfung'],
+      limit: 15,
+    })) as { ok?: boolean; note?: string };
+    expect(out).toMatchObject({ ok: true, note: 'Spalte „In Prüfung" angelegt.' });
+    expect(applyOps).toHaveBeenCalledWith(
+      BOARD_ID,
+      [{ op: 'add_column', name: 'In Prüfung' }],
+      'u1'
+    );
+  });
+
+  it('add_column without write access writes nothing', async () => {
+    hasWriteAccess.mockResolvedValue(false);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'add_column',
+      boardId: BOARD_ID,
+      columns: ['In Prüfung'],
+      limit: 15,
+    })) as { error?: string };
+    expect(out.error).toContain('Berechtigung');
+    expect(applyOps).not.toHaveBeenCalled();
   });
 
   it('a wrong card id comes back as the board refusal, not as a missing file', async () => {
