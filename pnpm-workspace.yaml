@@ -212,7 +212,7 @@ allowBuilds:
 # React key needs; a re-parse then updates the tree in place. 7.0.2 is the
 # latest release. Guarded by apps/mobile/test/markdownStableKeys.vitest.ts.
 #
-# `expo@58.0.19`: a DOM component (`'use dom'`, our KaTeX MathViewDOM) emits
+# `expo@58.1.3`: a DOM component (`'use dom'`, our KaTeX MathViewDOM) emits
 # its props to the webview in a mount effect, and again on every render
 # because the props object is rebuilt each time. The page is not loaded at
 # mount, and the wrapper sends the props again on `DOM_READY`, so that emit
@@ -221,20 +221,20 @@ allowBuilds:
 # on the main thread. Opening a 200-message thread in the iOS simulator spent
 # 72-125 ms of JS in it while the UI thread mounted the rows. The patch skips
 # the emit on mount and whenever the serialized props are unchanged. Still
-# unfixed upstream in 58.0.19. Guarded by apps/mobile/test/domPropsEmit.test.tsx.
+# unfixed upstream in 58.1.3. Guarded by apps/mobile/test/domPropsEmit.test.tsx.
 # Since SDK 58 the `exports` map sends `expo/dom` to `build/`; `src/` is only
 # read under Expo's internal `expo-source` condition, which neither Metro nor
 # jest sets. The patch therefore changes both files — patching `src/` alone
 # applied cleanly and did nothing.
 # Lockfile: `expo` depends on packages that peer-depend on `expo`, a peer
 # cycle. pnpm writes the ~140 peer suffixes that close it as a bare
-# `(expo@58.0.19)`, without the patch hash, by design; the importer and the
+# `(expo@58.1.3)`, without the patch hash, by design; the importer and the
 # `expo` snapshot carry the hash. pnpm <= 12.8 read that as stale
 # (ERR_PNPM_INCONSISTENT_PATCH_HASH, pnpm/pnpm#16418, fixed in 12.9). Do not
 # add the hash to these suffixes by hand: the next re-resolution strips it
 # again and every lockfile diff grows by 139 lines (#4552).
 #
-# `@expo/config-plugins@58.0.10` turns the app name into the iOS project and
+# `@expo/config-plugins@58.0.14` turns the app name into the iOS project and
 # target name. SDK 58 changed the rule to transliterate (NFKD + slugify):
 # "Grünerator" became "Grunerator". EAS signs before prebuild and computes the
 # name with its own bundled config-plugins: 55.0.7 in every eas-cli up to
@@ -301,9 +301,9 @@ allowBuilds:
 # the repo has had no commit since 2025-06-02 (ts-rest#797, #866).
 patchedDependencies:
   '@blocknote/xl-ai@0.57.0': patches/@blocknote__xl-ai@0.57.0.patch
-  '@expo/config-plugins@58.0.10': patches/@expo__config-plugins@58.0.10.patch
+  '@expo/config-plugins@58.0.14': patches/@expo__config-plugins@58.0.14.patch
   '@ts-rest/core@3.52.1': patches/@ts-rest__core@3.52.1.patch
-  expo@58.0.19: patches/expo@58.0.19.patch
+  expo@58.1.3: patches/expo@58.1.3.patch
   mdast-util-gfm-autolink-literal@2.0.1: patches/mdast-util-gfm-autolink-literal@2.0.1.patch
   react-native-markdown-display@7.0.2: patches/react-native-markdown-display@7.0.2.patch
   y-indexeddb@9.0.12: patches/y-indexeddb@9.0.12.patch
