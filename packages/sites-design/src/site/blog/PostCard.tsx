@@ -95,6 +95,7 @@ export function PostCard({
         slot={style.slot}
         focus={post.coverImageFocus}
         className={style.image}
+        creditLinks={false}
       />
       <div className={style.text}>
         <span className={KICKER}>{postKicker(post, locale)}</span>

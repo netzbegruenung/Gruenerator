@@ -1,10 +1,10 @@
 import { type SiteImageFocus } from '@gruenerator/contracts';
-import { useMediaPicker, type MediaItem } from '@gruenerator/shared/media-library';
 import { ToggleGroup, ToggleGroupItem } from '@gruenerator/ui';
 import { useRef, useState } from 'react';
 
 import { FocalPointPicker } from '../../components/editor/common/FocalPointPicker';
 import { ImageUpload } from '../../components/editor/common/ImageUpload';
+import { useSiteImagePicker } from '../../components/media/siteImagePicker';
 import { useDraft, useDraftActions, useDraftReader } from '../../draft/SiteDraftContext';
 import { ConfirmAlert } from '../publish/DeleteSiteDialog';
 
@@ -34,7 +34,7 @@ export function PhotoOrColorBackgroundField({
   const value = useDraft((d) => target.read(d));
   const actions = useDraftActions();
   const readDraft = useDraftReader();
-  const { openImagePicker } = useMediaPicker();
+  const openPicker = useSiteImagePicker();
   const [askRemove, setAskRemove] = useState(false);
   // While an upload runs, lock the toggle, and capture the block's image version at upload start —
   // a result is dropped when the version moved on since (removal or a newer upload; checked
@@ -49,16 +49,10 @@ export function PhotoOrColorBackgroundField({
     target.write(actions, readDraft(), patch);
 
   const pickImage = () =>
-    openImagePicker((items: MediaItem[]) => {
-      const item = items[0];
-      if (item) {
-        // A fresh selection supersedes any in-flight upload: bump the version, then write.
-        bumpBackgroundImageVersion(blockId);
-        write({
-          url: item.mediaUrl || `/api/share/${item.shareToken}/preview`,
-          focus: null,
-        });
-      }
+    openPicker((url) => {
+      // A fresh selection supersedes any in-flight upload: bump the version, then write.
+      bumpBackgroundImageVersion(blockId);
+      write({ url, focus: null });
     });
 
   const onModeChange = (next: string) => {

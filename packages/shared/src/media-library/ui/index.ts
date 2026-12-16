@@ -17,3 +17,4 @@ export {
 } from './MediaPreview.js';
 export { MediaTile, type MediaTileProps } from './MediaTile.js';
 export { MediaPickerGrid, type MediaPickerGridProps } from './MediaPickerGrid.js';
+export { UnsplashPickerGrid, type UnsplashPickerGridProps } from './UnsplashPickerGrid.js';

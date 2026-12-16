@@ -3,6 +3,8 @@
 
 import { type LegalSection, type LegalTemplate } from './types.js';
 
+const FONTS_IMAGES_COOKIES = 'Schriften, Bilder und Cookies';
+
 export const impressumDe: LegalTemplate = {
   status: 'draft',
   title: 'Impressum',
@@ -53,7 +55,7 @@ export const datenschutzDe: LegalTemplate = {
       ],
     },
     {
-      heading: 'Schriften, Bilder und Cookies',
+      heading: FONTS_IMAGES_COOKIES,
       blocks: [
         {
           kind: 'text',
@@ -84,6 +86,48 @@ export const datenschutzDe: LegalTemplate = {
     },
   ],
 };
+
+/**
+ * A site with photos from Unsplash: they load from Unsplash's servers, so the sentence „no
+ * connection to other providers“ gives way to a section on Unsplash (same text in DE and AT).
+ */
+export function withUnsplash(template: LegalTemplate): LegalTemplate {
+  return {
+    ...template,
+    sections: template.sections.flatMap((section): LegalSection[] =>
+      section.heading === FONTS_IMAGES_COOKIES
+        ? [
+            {
+              heading: 'Schriften und Cookies',
+              blocks: [
+                {
+                  kind: 'text',
+                  text: 'Schriften und Gestaltung lädt diese Website ausschließlich von ihrer eigenen Adresse. Die Website setzt keine Cookies und misst keine Reichweite.',
+                },
+              ],
+            },
+            {
+              heading: 'Fotos von Unsplash',
+              blocks: [
+                {
+                  kind: 'text',
+                  text: 'Einige Fotos dieser Website stammen von Unsplash und werden direkt von dort geladen. Beim Aufruf einer Seite mit einem solchen Foto verbindet sich dein Browser mit den Servern von Unsplash. Unsplash erhält dabei unter anderem deine IP-Adresse, den Zeitpunkt und die Adresse der aufgerufenen Seite. Wer ein Foto gemacht hat, steht direkt am Foto.',
+                },
+                {
+                  kind: 'text',
+                  text: 'Rechtsgrundlage ist das berechtigte Interesse, die Website mit Fotos zu gestalten (Art. 6 Abs. 1 lit. f DSGVO).',
+                },
+                {
+                  kind: 'pending',
+                  note: 'Anbieter und Sitz von Unsplash und die Grundlage einer Übermittlung in Drittländer (Art. 44 ff. DSGVO).',
+                },
+              ],
+            },
+          ]
+        : [section]
+    ),
+  };
+}
 
 /** Instagram section; only the legal-basis sentence differs between DE and AT. */
 export function instagramSection(legalBasis: string): LegalSection {

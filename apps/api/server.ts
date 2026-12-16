@@ -92,6 +92,7 @@ import { startCleanupScheduler as startExportCleanup } from './services/subtitle
 import { tusServer, handleBinaryUpload } from './services/subtitler/tusService.js';
 import { shutdownLangfuseTelemetry } from './services/telemetry/langfuseTelemetry.js';
 import { startTrashPurge } from './services/trash/trashPurgeService.js';
+import { unsplashCredits } from './services/unsplash/unsplashPhotos.js';
 import { startVideoAiRenderWorker } from './services/videoAi/render/renderWorker.js';
 import { startVideoAiWorker } from './services/videoAi/videoAiWorker.js';
 import { getCorsOrigins, PRIMARY_DOMAIN } from './utils/domainUtils.js';
@@ -291,6 +292,7 @@ async function startWorker(): Promise<void> {
               robots: SITE_ROBOTS,
               loadSnapshot: loadPublishedSite,
               blog: publicBlog,
+              unsplashCredits,
               ...(ownDomains ? { customHostnameFor: customHostnameForHandle } : {}),
             }),
             limiter: sitesReadLimiter,
