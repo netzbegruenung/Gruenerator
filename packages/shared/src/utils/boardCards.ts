@@ -64,7 +64,10 @@ export function boardStatusOptions(fields: readonly BoardFieldLike[]): BoardStat
  * markiert (`isDone: false`).
  */
 export function getBoardDoneStatusId(fields: readonly BoardFieldLike[]): string | null {
-  const options = boardStatusOptions(fields);
+  return doneIdOfOptions(boardStatusOptions(fields));
+}
+
+function doneIdOfOptions(options: readonly BoardStatusOption[]): string | null {
   const explicit = options.find((o) => o.isDone === true);
   if (explicit) return explicit.id;
   const legacy = options.find(
@@ -73,6 +76,78 @@ export function getBoardDoneStatusId(fields: readonly BoardFieldLike[]): string 
       (LEGACY_DONE_IDS.has(o.id) || LEGACY_DONE_NAMES.has(o.name.trim().toLowerCase()))
   );
   return legacy?.id ?? null;
+}
+
+/**
+ * Schreibt die heutige Erledigt-Antwort als ausdrückliche `isDone`-Marken, wenn noch
+ * keine Option eine trägt. Vor jedem Umbenennen einer Status-Spalte nötig: auf einem
+ * Alt-Board erkennt `getBoardDoneStatusId` die Erledigt-Spalte nur am Namen, ein
+ * Umbenennen verschöbe oder löschte sie sonst still (#6680).
+ */
+export function withExplicitBoardDone<T extends BoardStatusOption>(options: readonly T[]): T[] {
+  if (options.some((o) => o.isDone === true)) return [...options];
+  const doneId = doneIdOfOptions(options);
+  return options.map((o) => ({ ...o, isDone: o.id === doneId }));
+}
+
+/**
+ * Board-Zeilen und -Felder liegen als ganze JSON-Werte im Y.Array und werden per
+ * `delete` + `insert` ersetzt. Ersetzen zwei Clients denselben Eintrag gleichzeitig,
+ * führt Yjs beide Löschungen zusammen und behält BEIDE Einfügungen: zwei Einträge mit
+ * derselben Id (#6681). Gelesen wird deshalb nur der erste je Id — die Reihenfolge im
+ * Y.Array ist auf jedem Client dieselbe, also sehen alle denselben Gewinner.
+ */
+export function dedupeBoardEntries<T>(items: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const id = (item as { id?: unknown } | null)?.id;
+    if (typeof id !== 'string') return true;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
+/** Das Stück eines `Y.Array`, das `replaceBoardEntry` braucht (shared hängt nicht an yjs-Typen). */
+export interface BoardYArrayLike {
+  toJSON(): unknown[];
+  delete(index: number, length?: number): void;
+  insert(index: number, content: unknown[]): void;
+  push(content: unknown[]): void;
+}
+
+/**
+ * Ersetzt den Eintrag mit `id` im Y.Array durch `next` — und räumt dabei jede Dublette
+ * derselben Id ab (#6681), sodass der nächste Schreiber ein gespaltenes Board heilt.
+ * Fehlt die Id, wird `next` angehängt, wenn `appendIfMissing` gesetzt ist.
+ * Im Aufrufer innerhalb einer Transaktion aufrufen.
+ */
+export function replaceBoardEntry(
+  yArray: BoardYArrayLike,
+  id: string,
+  next: unknown,
+  appendIfMissing = false
+): boolean {
+  const indices = yArray
+    .toJSON()
+    .flatMap((item, i) => ((item as { id?: unknown } | null)?.id === id ? [i] : []));
+  const first = indices[0];
+  if (first === undefined) {
+    if (appendIfMissing) yArray.push([next]);
+    return appendIfMissing;
+  }
+  for (const index of indices.slice(1).reverse()) yArray.delete(index, 1);
+  yArray.delete(first, 1);
+  yArray.insert(first, [next]);
+  return true;
+}
+
+/** Entfernt jeden Eintrag mit `id` (auch Dubletten) aus dem Y.Array. */
+export function removeBoardEntry(yArray: BoardYArrayLike, id: string): void {
+  const items = yArray.toJSON();
+  for (let i = items.length - 1; i >= 0; i--) {
+    if ((items[i] as { id?: unknown } | null)?.id === id) yArray.delete(i, 1);
+  }
 }
 
 /**

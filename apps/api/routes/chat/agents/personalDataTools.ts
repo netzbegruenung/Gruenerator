@@ -1285,7 +1285,7 @@ LESEN: list_boards; get_cards (Karten und Spalten mit Kartenzahl, includeArchive
 
 KARTEN: add_card (bestätigt die Person; mehrere über cards in EINEM Aufruf), edit_card, move_card (auch erledigen), set_due, assign, archive_card/restore_card, set_labels, add_checklist_item/set_checklist_item, link_document/unlink_document (documentId aus documents), comment_card (zweistufig, Erwähnte werden benachrichtigt).
 
-SPALTEN UND AUFBAU: add_column, update_column (newName/color), move_column (position, 0 = links), set_done_column (ohne column keine), add_field (fieldType, options bei Auswahl), add_view (layout).
+SPALTEN UND AUFBAU: add_column, update_column (newName/color), move_column (position, 0 = links), set_done_column (column; column "keine" = keine Erledigt-Spalte), add_field (fieldType, options bei Auswahl), add_view (layout).
 
 WHITEBOARD: add_note legt Haftnotizen an (notes, je eine Notiz pro Eintrag; noteColor), rechts neben der letzten Notiz. Andere Whiteboard-Elemente (Stift, Formen, Verbinder) gibt es hier nicht.
 
@@ -1370,7 +1370,7 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         .string()
         .optional()
         .describe(
-          'update_column/move_column/set_done_column/delete_column: Spalte per Name oder Id'
+          'update_column/move_column/set_done_column/delete_column: Spalte per Name oder Id; set_done_column mit „keine" entfernt die Erledigt-Spalte'
         ),
       newName: z.string().min(1).max(80).optional().describe('update_column: neuer Spaltenname'),
       color: z
@@ -1531,7 +1531,7 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
 
       if (action === 'get_cards') {
         if (!boardId) return { error: 'get_cards braucht boardId.' };
-        const board = await loadBoardState(boardId, userId);
+        const board = await loadBoardState(boardId, userId, { live: true });
         if (!board) return { error: 'Board nicht gefunden oder kein Zugriff.' };
         if (board.boardType === 'whiteboard') {
           // Ein Whiteboard hat keine Karten, sondern Notizen, Texte und Bereiche.
@@ -1585,7 +1585,7 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
 
       if (action === 'get_card') {
         if (!boardId || !cardId) return { error: 'get_card braucht boardId und cardId.' };
-        const board = await loadBoardState(boardId, userId);
+        const board = await loadBoardState(boardId, userId, { live: true });
         if (!board) return { error: 'Board nicht gefunden oder kein Zugriff.' };
         const row = board.rows.find((r) => r.id === cardId);
         if (!row) {
@@ -1794,7 +1794,17 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
           if (names.length === 0) return { error: 'add_column braucht columns (Spaltennamen).' };
           ops = names.map((name) => ({ op: 'add_column' as const, name }));
         } else if (action === 'set_done_column') {
-          ops = [{ op: 'set_done_column', column: column || null }];
+          // Ohne column nichts tun: ein vergessenes Argument machte jede erledigte Karte wieder
+          // offen (#6680). Keine Erledigt-Spalte heißt ausdrücklich „keine".
+          if (!column) {
+            return {
+              error:
+                'set_done_column braucht column (Name oder Id der Spalte, oder „keine" für keine Erledigt-Spalte).',
+            };
+          }
+          ops = [
+            { op: 'set_done_column', column: column.toLowerCase() === 'keine' ? null : column },
+          ];
         } else if (!column) {
           return { error: `${action} braucht column (Name oder Id der Spalte).` };
         } else if (action === 'update_column') {
@@ -1822,7 +1832,7 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         if (action === 'delete_column') {
           // Immer zweistufig, auch für eine leere Spalte: der gespeicherte Stand hinkt dem offenen
           // Board nach, und ein MCP-Client, der erst die Rückfrage holt, darf nichts löschen.
-          const board = await loadBoardState(boardId, userId);
+          const board = await loadBoardState(boardId, userId, { live: true });
           if (!board) return { error: 'Board nicht gefunden oder kein Zugriff.' };
           const columnId = resolveBoardStatusId(board.fields, column);
           if (!columnId) return { error: `Die Spalte „${column}" gibt es nicht.` };
@@ -2035,8 +2045,9 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         }
         const access = await checkBoardAccess(boardId, userId);
         if (!access.hasAccess) return { error: 'Board nicht gefunden oder kein Zugriff.' };
-        // Sonst hinge der Kommentar an einer Phantom-Id, die kein Board zeigt.
-        const board = await loadBoardState(boardId, userId);
+        // Sonst hinge der Kommentar an einer Phantom-Id, die kein Board zeigt. Live gelesen:
+        // eine eben angelegte Karte steht noch nicht im gespeicherten Stand (#6679).
+        const board = await loadBoardState(boardId, userId, { live: true });
         const row = board?.rows.find((r) => r.id === cardId);
         if (!board || !row) {
           return {
@@ -2116,7 +2127,7 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         const built = await buildCardOp(action, cardId, args, userId);
         if ('error' in built) return built;
         if (action === 'delete_card') {
-          const board = await loadBoardState(boardId, userId);
+          const board = await loadBoardState(boardId, userId, { live: true });
           if (!board) return { error: 'Board nicht gefunden oder kein Zugriff.' };
           const row = board.rows.find((r) => r.id === cardId);
           if (!row) {

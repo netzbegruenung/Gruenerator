@@ -6,11 +6,16 @@ import {
   copyWhiteboardDoc,
   whiteboardTexts as readWhiteboardTexts,
 } from '@gruenerator/shared/boards/whiteboardDoc';
-import { BOARD_FIELD_IDS, resolveBoardStatusId } from '@gruenerator/shared/utils';
+import {
+  BOARD_FIELD_IDS,
+  dedupeBoardEntries,
+  resolveBoardStatusId,
+} from '@gruenerator/shared/utils';
 import * as Y from 'yjs';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
+import { hocuspocusInternal } from '../collab/hocuspocusInternal.js';
 import { checkEditAccess, type QueryRunner } from '../docs/CollaborativeDocumentService.js';
 import { loadYjsDoc } from '../docs/yjsDocLoader.js';
 import { type TxQuery } from '../groups/createInGroup.js';
@@ -21,7 +26,7 @@ import { boardTypeOfContent } from './boardType.js';
 export { boardTypeOfContent };
 
 const gzipAsync = promisify(gzip);
-const _log = createLogger('BoardService');
+const log = createLogger('BoardService');
 
 const BOARDS_SUBTYPE = 'boards';
 
@@ -223,7 +228,20 @@ export async function renameBoard(
   return 'ok';
 }
 
-export async function loadBoardState(boardId: string, userId: string): Promise<BoardState | null> {
+/**
+ * The board's columns, cards and views as the reader may see them, or null without access.
+ *
+ * Reads the STORED state by default, which lags a board open in a browser by the store
+ * debounce. `live: true` reads the live doc through Hocuspocus instead — for a single
+ * board a chat tool checks right before writing (#6679: a card added a moment ago was
+ * "unknown"). Not for lists over many boards. When Hocuspocus does not answer, the
+ * stored state is the answer: every write is checked against the live doc anyway.
+ */
+export async function loadBoardState(
+  boardId: string,
+  userId: string,
+  { live = false }: { live?: boolean } = {}
+): Promise<BoardState | null> {
   const db = getPostgresInstance();
 
   const boardResult = await db.query(
@@ -248,19 +266,54 @@ export async function loadBoardState(boardId: string, userId: string): Promise<B
     return { id: boardId, title, boardType, fields: [], rows: [], views: [], whiteboardTexts };
   }
 
+  if (live) {
+    const liveState = await readLiveBoardDoc(boardId);
+    if (liveState) return { id: boardId, title, boardType, ...liveState };
+  }
+
   const ydoc = await loadBoardYjsDoc(boardId);
   if (!ydoc) {
     return { id: boardId, title, boardType, fields: [], rows: [], views: [] };
   }
 
-  return {
-    id: boardId,
-    title,
-    boardType,
-    fields: ydoc.getArray('fields').toJSON() as FieldDef[],
-    rows: ydoc.getArray('rows').toJSON() as RowDef[],
-    views: ydoc.getArray('views').toJSON() as ViewDef[],
-  };
+  try {
+    return {
+      id: boardId,
+      title,
+      boardType,
+      // One entry per id: a concurrent replace of the same row leaves two (#6681).
+      fields: dedupeBoardEntries(ydoc.getArray('fields').toJSON() as FieldDef[]),
+      rows: dedupeBoardEntries(ydoc.getArray('rows').toJSON() as RowDef[]),
+      views: ydoc.getArray('views').toJSON() as ViewDef[],
+    };
+  } finally {
+    ydoc.destroy();
+  }
+}
+
+/** Hocuspocus `GET /internal/board/:id/state` (already deduplicated), or null when it does not answer. */
+async function readLiveBoardDoc(
+  boardId: string
+): Promise<Pick<BoardState, 'fields' | 'rows' | 'views'> | null> {
+  try {
+    const answer = (await hocuspocusInternal(
+      'GET',
+      `/internal/board/${encodeURIComponent(boardId)}/state`
+    )) as { fields?: unknown; rows?: unknown; views?: unknown };
+    if (!Array.isArray(answer.fields) || !Array.isArray(answer.rows)) return null;
+    return {
+      fields: answer.fields as FieldDef[],
+      rows: answer.rows as RowDef[],
+      views: (Array.isArray(answer.views) ? answer.views : []) as ViewDef[],
+    };
+  } catch (err) {
+    log.warn(
+      `live board state for ${boardId} unavailable, using the stored state: ${
+        err instanceof Error ? err.message : String(err)
+      }`
+    );
+    return null;
+  }
 }
 
 /**
@@ -619,7 +672,7 @@ export async function duplicateWhiteboardDoc(sourceId: string, targetId: string)
   const copy = copyWhiteboardDoc(source);
   try {
     await writeBoardYjsState(targetId, copy);
-    _log.info(`Duplicated whiteboard ${sourceId} to ${targetId}`);
+    log.info(`Duplicated whiteboard ${sourceId} to ${targetId}`);
   } finally {
     source.destroy();
     copy.destroy();

@@ -1,4 +1,4 @@
-import { isServerRestarting } from '@gruenerator/shared/api';
+import { ApiError, isServerRestarting } from '@gruenerator/shared/api';
 import { toast } from '@gruenerator/ui';
 import * as Sentry from '@sentry/react';
 
@@ -142,6 +142,21 @@ export function toastApiError(error: unknown, options: ToastApiErrorOptions = {}
   // Toasting "Authentifizierungsfehler" on every logged-out page load is noise.
   // 404 typically reflects a stale or wrong URL — callers show inline empty states.
   if (status === 401 || status === 404) return;
+
+  // Conflicts are expected rejections. Keep reads quiet and tell users why
+  // their action failed without reporting the conflict to GlitchTip.
+  if (status === 409) {
+    if (source === 'mutation') {
+      toast.error('Aktion fehlgeschlagen', {
+        id: TOAST_IDS.generic,
+        description:
+          resolveBody(error)?.message ||
+          (error instanceof ApiError && error.message) ||
+          'Die Aktion konnte wegen eines Konflikts nicht ausgeführt werden.',
+      });
+    }
+    return;
+  }
 
   // Backend restart: the restart notice is already up and refetches everything
   // once the API is back, so a failed read is neither news nor a bug report.

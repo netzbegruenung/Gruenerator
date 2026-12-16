@@ -25,6 +25,7 @@ import { Alert, View, Text, StyleSheet, ScrollView, Switch } from 'react-native'
 import { MenuActionSheet } from '../../../../components/chat/MenuActionSheet';
 import { ListGroup, ListRow, SkeletonRows } from '../../../../components/common';
 import { NeutralBackdrop } from '../../../../components/common/NeutralBackdrop';
+import { ProfileAvatar } from '../../../../components/common/ProfileAvatar';
 import { ScreenScaffold } from '../../../../components/navigation/ScreenScaffold';
 import { FEED_KIND_ICONS } from '../../../../components/projekte/feedIcons';
 import { MOBILE_CARDS } from '../../../../components/projekte/overviewCards';
@@ -409,7 +410,14 @@ export default function ProjektInfoScreen() {
                   return (
                     <ListRow
                       key={member.user_id}
-                      icon="person-outline"
+                      leading={
+                        <ProfileAvatar
+                          size="small"
+                          userId={member.user_id}
+                          displayName={member.display_name ?? member.first_name}
+                          email={member.email ?? ''}
+                        />
+                      }
                       title={member.display_name ?? member.first_name ?? member.email ?? 'Mitglied'}
                       value={roleLabel(member.role)}
                       last={i === members.length - 1}

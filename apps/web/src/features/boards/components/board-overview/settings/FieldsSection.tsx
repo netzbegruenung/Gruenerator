@@ -1,7 +1,9 @@
+import { withExplicitBoardDone } from '@gruenerator/shared/utils';
 import { Button, Input, useConfirm } from '@gruenerator/ui';
 import { memo, useCallback, useState } from 'react';
 import { FiLock, FiPlus, FiTrash2 } from 'react-icons/fi';
 
+import { FIELD_IDS } from '../../../types';
 import { LABEL_COLORS } from '../../../utils/boardDefaults';
 
 import {
@@ -195,7 +197,10 @@ const FieldRow = memo(function FieldRow({
                 onBlur={(e) => {
                   const v = e.target.value.trim();
                   if (v && v !== opt.name) {
-                    onOptionsChange(options.map((o) => (o.id === opt.id ? { ...o, name: v } : o)));
+                    // Status: freeze the done column first, an old board knows it by name only (#6680).
+                    const base =
+                      field.id === FIELD_IDS.STATUS ? withExplicitBoardDone(options) : options;
+                    onOptionsChange(base.map((o) => (o.id === opt.id ? { ...o, name: v } : o)));
                   }
                 }}
                 className="flex-1 bg-transparent text-sm text-foreground outline-none"

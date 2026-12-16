@@ -31,15 +31,27 @@ export interface MediathekQuery {
 export const mediathekQueryKey = (q: MediathekQuery) =>
   [...MEDIATHEK_QUERY_KEY, q.typ, q.search, q.sort, q.format] as const;
 
+/**
+ * Longest search term sent. The term travels in the query string: a pasted
+ * speech (~9 KB) drew 414 URI Too Long from nginx. Nothing searchable is that
+ * long, so the start of a paste is as good a term as all of it.
+ */
+export const MEDIATHEK_SEARCH_MAX_CHARS = 200;
+
 /** One page of the list, documents and boards included (`office=1`; older app builds never send it). */
 export async function fetchMediathekPage(q: MediathekQuery, offset: number, limit: number) {
+  // Drop a high surrogate if the UTF-16 limit splits an emoji pair.
+  const search = q.search
+    .trim()
+    .slice(0, MEDIATHEK_SEARCH_MAX_CHARS)
+    .replace(/[\uD800-\uDBFF]$/, '');
   const res = await getContractsClient().content.listMediathek({
     query: {
       typ: q.typ,
       sort: q.sort,
       limit: String(limit),
       offset: String(offset),
-      ...(q.search ? { search: q.search } : {}),
+      ...(search ? { search } : {}),
       ...(q.format ? { format: q.format } : {}),
       office: '1',
     },

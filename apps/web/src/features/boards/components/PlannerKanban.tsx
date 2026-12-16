@@ -1,3 +1,4 @@
+import { withExplicitBoardDone } from '@gruenerator/shared/utils';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -536,7 +537,10 @@ export function PlannerKanban({
       updateField(statusField.id, {
         typeOptions: {
           ...statusField.typeOptions,
-          options: options.map((o) => (o.id === optionId ? { ...o, name } : o)),
+          // Freeze the done column first: on an old board it is known only by its name (#6680).
+          options: withExplicitBoardDone(options).map((o) =>
+            o.id === optionId ? { ...o, name } : o
+          ),
         },
       });
     },
