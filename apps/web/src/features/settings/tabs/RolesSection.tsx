@@ -144,6 +144,7 @@ function RoleCard({
 
   const meta = [
     subtitle,
+    role.lvAssignmentId ? 'Von der Administration zugewiesen' : null,
     role.abgeordnete,
     role.systemPrompt ? `${role.systemPrompt.slice(0, 80)}…` : null,
   ].filter(Boolean);
@@ -985,7 +986,8 @@ export default function RolesSection() {
                       role={role}
                       ebenen={ebenen}
                       fixed={
-                        assignedRole?.ebene === role.ebene && assignedRole?.rolle === role.rolle
+                        Boolean(role.lvAssignmentId) ||
+                        (assignedRole?.ebene === role.ebene && assignedRole?.rolle === role.rolle)
                       }
                       onDelete={() => {
                         void handleDeleteRole(i);

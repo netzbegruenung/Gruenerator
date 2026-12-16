@@ -1,8 +1,9 @@
-import { personInitials } from '@gruenerator/shared/groups';
+import { useAuthStore } from '@gruenerator/shared/stores';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '../../hooks/useTheme';
 import { BODY_FONT } from '../../theme';
+import { ProfileAvatar } from '../common/ProfileAvatar';
 
 import { useProjekteTone } from './projekteTone';
 
@@ -19,13 +20,12 @@ export function PostComposerRow({
   onPress,
   placeholder = 'Schreib etwas an das Projekt …',
 }: PostComposerRowProps) {
+  const userId = useAuthStore((s) => s.user?.id);
   const theme = useTheme();
   const tone = useProjekteTone();
   return (
     <View style={[styles.card, { backgroundColor: theme.card }]}>
-      <View style={[styles.avatar, { backgroundColor: tone.soft }]}>
-        <Text style={[styles.avatarText, { color: tone.accent }]}>{personInitials(userName)}</Text>
-      </View>
+      <ProfileAvatar userId={userId} displayName={userName} size={40} tone={tone} />
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
@@ -45,14 +45,6 @@ export function PostComposerRow({
 
 const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 20 },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: { fontFamily: BODY_FONT, fontSize: 14, fontWeight: '700' },
   field: { flex: 1, height: 44, borderRadius: 22, paddingHorizontal: 16, justifyContent: 'center' },
   placeholder: { fontFamily: BODY_FONT, fontSize: 15 },
 });

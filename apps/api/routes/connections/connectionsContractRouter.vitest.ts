@@ -138,7 +138,7 @@ describe('connectionsContractRouter.connectLink', () => {
       .mockReset()
       .mockRejectedValue(new ConnectionNotConfiguredError('Outlook ist noch nicht eingerichtet.'));
     expect(await connectLink()).toMatchObject({
-      status: 500,
+      status: 409,
       body: { success: false, message: 'Outlook ist noch nicht eingerichtet.' },
     });
   });

@@ -99,7 +99,7 @@ export function createCacheFileTransferReceiver(
       schedule(async () => {
         // A gallery save the user declines falls through to the share sheet,
         // as for `DOWNLOAD_FILE`: they asked for a file, a share sheet still
-        // delivers one.
+        // delivers one. True also when they went to Settings instead.
         if (pickTarget(mime) === 'gallery' && (await saveFileToGallery(target.file.uri, mime))) {
           // The gallery has its own copy now. A shared file stays until it is
           // stale: the receiving app may read it after the sheet resolved.

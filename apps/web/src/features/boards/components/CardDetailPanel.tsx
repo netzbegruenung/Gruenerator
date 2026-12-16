@@ -763,6 +763,7 @@ export const CardDetailPanel = memo(function CardDetailPanel({
                               ) : (
                                 <RobotAvatar
                                   robotId={a.avatarRobotId ?? 1}
+                                  userId={a.id || null}
                                   displayName={a.name}
                                   sizePx={20}
                                   className="w-5 h-5 shrink-0"

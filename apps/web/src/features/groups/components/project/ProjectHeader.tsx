@@ -225,6 +225,7 @@ export function ProjectHeader({
               <RobotAvatar
                 key={member.user_id}
                 robotId={member.avatar_robot_id}
+                userId={member.user_id}
                 sizePx={28}
                 className="size-7 ring-2 ring-background"
                 alt=""

@@ -1,4 +1,4 @@
-import { Button, Switch } from '@gruenerator/ui';
+import { Button, Switch, useConfirm } from '@gruenerator/ui';
 import {
   useDeleteShareLink,
   useSetShareLinkMcpEnabled,
@@ -10,7 +10,7 @@ import {
   WolkeFolderBrowser,
   type ShareLink,
 } from '@gruenerator/wolke';
-import { useState, useEffect, useRef, useMemo, type FormEvent } from 'react';
+import { useState, useMemo, type FormEvent } from 'react';
 import { FiChevronDown, FiExternalLink, FiLock, FiTrash2, FiUsers, FiWifi } from 'react-icons/fi';
 
 import ShareWolkeLinkDialog from './ShareWolkeLinkDialog';
@@ -26,11 +26,10 @@ interface WolkeConnectionCardProps {
 
 const WolkeConnectionCard = ({ shareLink, onSuccess, onError }: WolkeConnectionCardProps) => {
   const [expanded, setExpanded] = useState(false);
-  const [deleteArmed, setDeleteArmed] = useState(false);
+  const confirm = useConfirm();
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [newPassword, setNewPassword] = useState('');
-  const deleteTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const deleteMutation = useDeleteShareLink();
   const testMutation = useTestConnection();
@@ -46,10 +45,6 @@ const WolkeConnectionCard = ({ shareLink, onSuccess, onError }: WolkeConnectionC
   const dateAdded = shareLink.created_at
     ? new Date(shareLink.created_at).toLocaleDateString('de-DE')
     : null;
-
-  useEffect(() => {
-    return () => clearTimeout(deleteTimerRef.current);
-  }, []);
 
   const handleTest = async () => {
     try {
@@ -114,19 +109,22 @@ const WolkeConnectionCard = ({ shareLink, onSuccess, onError }: WolkeConnectionC
   };
 
   const handleDelete = async () => {
-    if (!deleteArmed) {
-      setDeleteArmed(true);
-      clearTimeout(deleteTimerRef.current);
-      deleteTimerRef.current = setTimeout(() => setDeleteArmed(false), 3000);
-      return;
-    }
+    const confirmed = await confirm({
+      title: `Verbindung zu „${displayName}“ entfernen?`,
+      description:
+        'Die Dateien bleiben in der Wolke. Projekte verlieren den Zugriff über diese Verbindung.',
+      confirmLabel: 'Entfernen',
+    });
+    if (!confirmed) return;
 
     try {
       await deleteMutation.mutateAsync(shareLink.id);
+      onSuccess?.('Verbindung entfernt.');
     } catch (error) {
-      onError?.('Fehler beim Löschen: ' + (error instanceof Error ? error.message : String(error)));
+      onError?.(
+        'Fehler beim Entfernen: ' + (error instanceof Error ? error.message : String(error))
+      );
     }
-    setDeleteArmed(false);
   };
 
   return (
@@ -211,14 +209,11 @@ const WolkeConnectionCard = ({ shareLink, onSuccess, onError }: WolkeConnectionC
           <Button
             variant="ghost"
             size="icon"
-            className={cn(
-              'h-9 w-9 pointer-coarse:size-11',
-              deleteArmed && 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20'
-            )}
+            className="h-9 w-9 pointer-coarse:size-11"
             onClick={handleDelete}
             disabled={deleteMutation.isPending}
-            title={deleteArmed ? 'Nochmal klicken zum Löschen' : 'Löschen'}
-            aria-label={deleteArmed ? 'Nochmal klicken zum Löschen' : 'Löschen'}
+            title="Verbindung entfernen"
+            aria-label={`Verbindung zu „${displayName}“ entfernen`}
           >
             <FiTrash2 className="w-4 h-4" />
           </Button>

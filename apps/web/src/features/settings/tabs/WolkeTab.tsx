@@ -1,4 +1,4 @@
-import { Button, toast } from '@gruenerator/ui';
+import { Button, ConfirmDialogProvider, toast } from '@gruenerator/ui';
 import {
   fetchShareLinks,
   useShareLinks,
@@ -98,16 +98,18 @@ const WolkeTab = () => {
         )}
 
         {hasLinks && (
-          <SettingsList>
-            {shareLinks.map((link) => (
-              <WolkeConnectionCard
-                key={link.id}
-                shareLink={link}
-                onSuccess={onSuccess}
-                onError={onError}
-              />
-            ))}
-          </SettingsList>
+          <ConfirmDialogProvider>
+            <SettingsList>
+              {shareLinks.map((link) => (
+                <WolkeConnectionCard
+                  key={link.id}
+                  shareLink={link}
+                  onSuccess={onSuccess}
+                  onError={onError}
+                />
+              ))}
+            </SettingsList>
+          </ConfirmDialogProvider>
         )}
 
         {showEmpty && !showManualForm && !showWizard && (

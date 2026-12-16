@@ -1,4 +1,4 @@
-import { getRobotAvatarPath } from '@gruenerator/shared/avatar';
+import { getUserAvatarApiPath } from '@gruenerator/shared/avatar';
 import {
   Avatar,
   AvatarImage,
@@ -6,6 +6,8 @@ import {
   AvatarGroup,
   AvatarGroupCount,
 } from '@gruenerator/ui';
+
+import { resolveApiAssetUrl } from '@/utils/platform';
 
 interface CollaboratorInfo {
   id: string;
@@ -26,8 +28,9 @@ export const CollaboratorAvatars = ({ collaborators }: { collaborators: Collabor
         // The person's name is the accessible name: a bare initial (the fallback)
         // or an image without alt told a screen reader nothing (WCAG 4.1.2).
         <Avatar key={c.id} size="sm" title={c.name} role="img" aria-label={c.name}>
+          {/* Only signed-in people carry a robot id; guests have no profile picture. */}
           {c.avatarRobotId ? (
-            <AvatarImage src={getRobotAvatarPath(c.avatarRobotId)} alt="" />
+            <AvatarImage src={resolveApiAssetUrl(`/api${getUserAvatarApiPath(c.id)}`)} alt="" />
           ) : null}
           <AvatarFallback aria-hidden="true" style={{ backgroundColor: c.color, color: 'white' }}>
             {c.name.charAt(0).toUpperCase()}

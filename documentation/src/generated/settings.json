@@ -184,10 +184,15 @@
       "title": "Papierkorb",
       "description": "Gelöschte Inhalte 30 Tage lang wiederherstellen oder vorher endgültig löschen"
     },
+    "konto.profilbild": {
+      "tab": "konto",
+      "title": "Profilbild",
+      "description": "Dein Friend oder ein eigenes Bild. So sehen dich andere in Projekten, Boards und Kommentaren."
+    },
     "friends.avatar": {
       "tab": "friends",
-      "title": "Dein Profilbild",
-      "description": "Wer dich in Chats, Projekten und Kommentaren vertritt"
+      "title": "Dein Friend",
+      "description": "Begleitet dich durch den Grünerator. Ohne eigenes Profilbild ist er auch dein Profilbild."
     },
     "reisekosten.angaben": {
       "tab": "reisekosten",

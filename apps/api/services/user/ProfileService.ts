@@ -457,7 +457,10 @@ class ProfileService {
 
       const updated = await this.updateProfile(userId, { user_defaults: defaults });
       if (generator === 'profile' && key === 'roles') {
-        await deriveLandesverbandFromRoles(userId, value as { bundesland?: string }[]);
+        await deriveLandesverbandFromRoles(
+          userId,
+          updated.user_defaults?.profile?.roles as { bundesland?: string }[]
+        );
         await syncLandesverbandAccess(userId);
       }
       return updated;
@@ -498,7 +501,7 @@ class ProfileService {
       if (generator === 'profile' && Array.isArray((value as Record<string, unknown>).roles)) {
         await deriveLandesverbandFromRoles(
           userId,
-          (value as Record<string, unknown>).roles as { bundesland?: string }[]
+          updated.user_defaults?.profile?.roles as { bundesland?: string }[]
         );
         await syncLandesverbandAccess(userId);
       }
