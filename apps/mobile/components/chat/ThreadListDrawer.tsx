@@ -381,7 +381,7 @@ function ProfileFooter({
       accessibilityRole="button"
     >
       <ProfileAvatar
-        avatarRobotId={user?.avatar_robot_id}
+        userId={user?.id}
         displayName={user?.display_name}
         email={user?.email}
         size="small"

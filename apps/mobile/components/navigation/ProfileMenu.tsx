@@ -87,7 +87,7 @@ export function ProfileMenu() {
         accessibilityRole="button"
       >
         <ProfileAvatar
-          avatarRobotId={user?.avatar_robot_id}
+          userId={user?.id}
           displayName={user?.display_name}
           email={user?.email}
           size="small"
@@ -143,7 +143,7 @@ export function ProfileMenu() {
               accessibilityLabel="Profil und Einstellungen öffnen"
             >
               <ProfileAvatar
-                avatarRobotId={user?.avatar_robot_id}
+                userId={user?.id}
                 displayName={user?.display_name}
                 email={user?.email}
                 size="medium"

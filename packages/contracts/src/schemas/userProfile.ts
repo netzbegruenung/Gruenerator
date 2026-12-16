@@ -209,6 +209,12 @@ export const userProfileSchema = z.object({
   // is to let `authMiddleware.toBetterAuthUser()` parse a raw Better Auth
   // session object without inline fallbacks.
   avatar_robot_id: z.number().default(1),
+  /**
+   * Dateiname des eigenen Profilbilds; null = das Profilbild ist der Friend.
+   * Clients zeigen es über `GET /api/users/:id/avatar` und hängen den Namen
+   * als `?v=` an, damit ein Wechsel sofort sichtbar ist.
+   */
+  avatar_image: z.string().nullable().optional(),
   chat_color: z.string().optional(),
   // Absent means "never chosen" — consumers fall back to the `sunrise` preset.
   chat_background: chatBackgroundSchema.optional(),

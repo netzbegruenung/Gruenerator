@@ -1,8 +1,9 @@
-import { personInitials, type GroupMember } from '@gruenerator/shared/groups';
+import { type GroupMember } from '@gruenerator/shared/groups';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '../../hooks/useTheme';
 import { BODY_FONT } from '../../theme';
+import { ProfileAvatar } from '../common/ProfileAvatar';
 
 import { useProjekteTone } from './projekteTone';
 
@@ -31,9 +32,7 @@ export function ProjectMembersPreview({
         const name = m.display_name || m.first_name || 'Mitglied';
         return (
           <View key={m.user_id} style={styles.row}>
-            <View style={[styles.avatar, { backgroundColor: tone.soft }]}>
-              <Text style={[styles.initials, { color: tone.accent }]}>{personInitials(name)}</Text>
-            </View>
+            <ProfileAvatar userId={m.user_id} displayName={name} size={32} tone={tone} />
             <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>
               {name}
             </Text>
@@ -58,14 +57,6 @@ const styles = StyleSheet.create({
   title: { fontFamily: BODY_FONT, fontSize: 17, fontWeight: '700' },
   count: { fontFamily: BODY_FONT, fontSize: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  avatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  initials: { fontFamily: BODY_FONT, fontSize: 12, fontWeight: '700' },
   name: { flex: 1, minWidth: 0, fontFamily: BODY_FONT, fontSize: 15 },
   role: { fontFamily: BODY_FONT, fontSize: 13 },
   all: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },

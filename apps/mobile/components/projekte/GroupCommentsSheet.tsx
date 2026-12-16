@@ -2,7 +2,6 @@ import { GROUP_COMMENT_MAX, type GroupShareComment } from '@gruenerator/contract
 import {
   errMessage,
   formatFeedDate,
-  personInitials,
   threadComments,
   useAddGroupShareComment,
   useDeleteGroupShareComment,
@@ -23,6 +22,7 @@ import { BODY_FONT, colors, spacing } from '../../theme';
 import { canHidePerson, filterHiddenComments } from '../../utils/hiddenMembers';
 import { BottomSheet } from '../common';
 import { confirmHidePerson } from '../common/confirmHidePerson';
+import { ProfileAvatar } from '../common/ProfileAvatar';
 import { ReportSheet } from '../common/ReportSheet';
 import { SkeletonRows } from '../common/Skeleton';
 
@@ -113,11 +113,12 @@ export function GroupCommentsSheet({
 
   const renderComment = (c: GroupShareComment, isReply: boolean) => (
     <View key={c.id} style={styles.comment}>
-      <View style={[styles.avatar, isReply && styles.avatarReply, { backgroundColor: tone.soft }]}>
-        <Text style={[styles.avatarText, { color: tone.accent }]}>
-          {personInitials(c.authorName)}
-        </Text>
-      </View>
+      <ProfileAvatar
+        userId={c.userId}
+        displayName={c.authorName}
+        size={isReply ? 28 : 32}
+        tone={tone}
+      />
       <View style={styles.flex}>
         <View style={[styles.bubble, { backgroundColor: theme.surface }]}>
           <Text style={[styles.author, { color: theme.text }]}>{c.authorName}</Text>
@@ -286,19 +287,6 @@ const styles = StyleSheet.create({
   thread: { gap: 10 },
   replies: { marginLeft: 16, paddingLeft: 14, borderLeftWidth: 2, gap: 10 },
   comment: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  avatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarReply: { width: 28, height: 28, borderRadius: 14 },
-  avatarText: {
-    fontFamily: BODY_FONT,
-    fontSize: 12,
-    fontWeight: '700',
-  },
   bubble: {
     alignSelf: 'flex-start',
     borderTopLeftRadius: 4,
