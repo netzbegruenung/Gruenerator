@@ -1,15 +1,13 @@
 /**
  * ts-rest contract for Grünerator Wrapped (`/api/wrapped`).
  *
- * Mirrors apps/api/routes/wrapped/wrappedContractRouter.ts. Middleware sits on
- * the prefix in routes.ts: `/api/wrapped/*` → requireAuth,
- * `/api/internal/*` → requireAdminToken.
+ * Mirrors apps/api/routes/wrapped/wrappedContractRouter.ts. `requireAuth` sits
+ * on the prefix in routes.ts. Computing and publishing the stories is the
+ * admin page's job (`adminWrappedContract`).
  */
 import { initContract } from '@ts-rest/core';
 
 import {
-  wrappedComputeBodySchema,
-  wrappedComputeResponseSchema,
   wrappedErrorResponseSchema,
   wrappedIndexResponseSchema,
   wrappedLvParamsSchema,
@@ -50,18 +48,6 @@ export const wrappedContract = c.router(
       query: wrappedPreviewQuerySchema,
       responses: { 200: wrappedLvSchema, 404: wrappedErrorResponseSchema, ...errors },
       summary: 'Get the Wrapped story of one Landesverband',
-    },
-    /** Admin token: `dry` reports coverage, `compute` writes drafts, `publish` releases them. */
-    compute: {
-      method: 'POST',
-      path: '/api/internal/wrapped/compute',
-      body: wrappedComputeBodySchema,
-      responses: {
-        200: wrappedComputeResponseSchema,
-        400: wrappedErrorResponseSchema,
-        ...errors,
-      },
-      summary: 'Compute, check or publish the Wrapped snapshots (admin token)',
     },
   },
   { pathPrefix: '' }

@@ -1,10 +1,12 @@
 import {
   brandFontUrl,
   type BrandFontFile,
+  collectUnsplashUrls,
   type PublicSitePost,
   type PublishedSiteSnapshot,
 } from '@gruenerator/contracts';
 import {
+  ImageCreditsProvider,
   SiteBlockPreview,
   SiteBody,
   siteFontFaceCss,
@@ -17,6 +19,8 @@ import {
 import siteCss from '@gruenerator/sites-design/site.css?inline';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+
+import { useUnsplashCredits } from '../components/media/unsplashCredits';
 
 import { EditorInstagram } from './EditorInstagram';
 import { keepLinksInFrame } from './keepLinksInFrame';
@@ -160,6 +164,11 @@ export function SitePreviewFrame({
     return { ...paths, blog: hasBlog ? blogPaths : null, report: null };
   }, [handle, hasBlog]);
   const blog = useMemo(() => ({ latest: latestPosts }), [latestPosts]);
+  const unsplashUrls = useMemo(
+    () => collectUnsplashUrls([snapshot, latestPosts]),
+    [snapshot, latestPosts]
+  );
+  const credits = useUnsplashCredits(unsplashUrls);
 
   return (
     <>
@@ -175,19 +184,21 @@ export function SitePreviewFrame({
         )}
       {frameDoc &&
         createPortal(
-          blockOnly ? (
-            <SiteBlockPreview snapshot={snapshot} />
-          ) : (
-            <SiteBody
-              snapshot={snapshot}
-              mode={mode}
-              links={links}
-              renderInstagram={(username) => <EditorInstagram username={username} />}
-              edit={edit}
-              pageId={pageId ?? undefined}
-              blog={blog}
-            />
-          ),
+          <ImageCreditsProvider credits={credits}>
+            {blockOnly ? (
+              <SiteBlockPreview snapshot={snapshot} />
+            ) : (
+              <SiteBody
+                snapshot={snapshot}
+                mode={mode}
+                links={links}
+                renderInstagram={(username) => <EditorInstagram username={username} />}
+                edit={edit}
+                pageId={pageId ?? undefined}
+                blog={blog}
+              />
+            )}
+          </ImageCreditsProvider>,
           frameDoc.body
         )}
     </>

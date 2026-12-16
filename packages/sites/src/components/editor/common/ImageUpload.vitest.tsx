@@ -3,13 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import { useSiteImagePickerStore } from '../../media/siteImagePicker';
+
 import { ImageUpload } from './ImageUpload';
 
 const upload = vi.fn();
 let uploading = false;
 
 vi.mock('@gruenerator/shared/media-library', () => ({
-  useMediaPicker: () => ({ openImagePicker: vi.fn() }),
   useMediaUpload: () => ({ upload, isUploading: uploading, progress: 42 }),
 }));
 
@@ -24,7 +25,7 @@ describe('ImageUpload', () => {
 
   it('shows no actions until the picture is clicked', () => {
     render(<ImageUpload value="/a.png" onChange={vi.fn()} />);
-    for (const name of ['Hochladen', 'Aus Mediathek', 'Entfernen']) {
+    for (const name of ['Bild ändern', 'Entfernen']) {
       expect(screen.queryByRole('menuitem', { name })).toBeNull();
     }
   });
@@ -37,23 +38,24 @@ describe('ImageUpload', () => {
     expect(onChange).toHaveBeenCalledWith('');
   });
 
-  it('offers Entfernen only with a value', async () => {
-    render(<ImageUpload value="" onChange={vi.fn()} />);
+  it('an empty field opens the one image picker directly; the pick becomes the value', async () => {
+    const onChange = vi.fn();
+    render(<ImageUpload value="" onChange={onChange} />);
     await userEvent.click(screen.getByRole('button', { name: 'Bild hinzufügen' }));
-    expect(screen.queryByRole('menuitem', { name: 'Entfernen' })).toBeNull();
-    expect(screen.getByRole('menuitem', { name: 'Hochladen' })).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: 'Aus Mediathek' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem')).toBeNull();
+    const onPick = useSiteImagePickerStore.getState().onPick;
+    expect(onPick).not.toBeNull();
+    onPick?.('/api/share/abcdef/preview');
+    expect(onChange).toHaveBeenCalledWith('/api/share/abcdef/preview');
+    useSiteImagePickerStore.getState().close();
   });
 
-  it('Hochladen opens the hidden file input', async () => {
-    const { container } = render(<ImageUpload value="" onChange={vi.fn()} />);
-    const input = container.querySelector('input[type=file]') as HTMLInputElement;
-    const click = vi.spyOn(input, 'click');
-    await userEvent.click(screen.getByRole('button', { name: 'Bild hinzufügen' }));
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Hochladen' }));
-    expect(click).toHaveBeenCalled();
-    expect(input).toHaveClass('sr-only');
-    expect(input.tabIndex).toBe(-1);
+  it('Bild ändern opens the picker for a set picture', async () => {
+    render(<ImageUpload value="/a.png" onChange={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Bild ändern' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Bild ändern' }));
+    expect(useSiteImagePickerStore.getState().onPick).not.toBeNull();
+    useSiteImagePickerStore.getState().close();
   });
 
   it('shows progress as a progressbar', () => {

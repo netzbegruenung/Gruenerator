@@ -4,6 +4,7 @@ import {
   type PublishedSiteSnapshot,
   type SiteBlock,
   siteBlocksOf,
+  type UnsplashCredits,
 } from '@gruenerator/contracts';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -43,6 +44,10 @@ export interface RenderSitePageInput {
   hasBlog?: boolean;
   /** Newest published articles for the block „Neueste Artikel“ (already its category). */
   latestPosts?: readonly PublicSitePost[];
+  /** Credits of the Unsplash photos on the page (`collectUnsplashUrls`), shown at each photo. */
+  imageCredits?: UnsplashCredits;
+  /** The site or a published article shows Unsplash photos: the privacy policy says so. */
+  usesUnsplash?: boolean;
 }
 
 const ORIGIN = /^https?:\/\/[a-z0-9.-]+(:\d+)?$/;
@@ -111,6 +116,8 @@ export function renderSitePage(input: RenderSitePageInput): { html: string } {
       robots: input.robots,
       blog: { latest },
       blogView,
+      ...(input.imageCredits ? { imageCredits: input.imageCredits } : {}),
+      usesUnsplash: input.usesUnsplash ?? false,
     })
   );
   return { html: /^<!doctype html>/i.test(markup) ? markup : `<!DOCTYPE html>${markup}` };

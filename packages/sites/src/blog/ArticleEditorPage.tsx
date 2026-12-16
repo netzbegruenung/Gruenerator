@@ -58,6 +58,7 @@ import { useToast } from '../hooks/useToast';
 import {
   type SitesAssistant,
   type SitesAssistantControls,
+  type SitesAssistantTarget,
   useSitesAssistant,
   useSitesPaths,
 } from '../SitesContext';
@@ -70,7 +71,7 @@ import { ArticleOutline, BlockLibrary } from './editor/LeftPanels';
 import { type CheckTarget } from './editor/publishCheck';
 import { ArticleTab, BlockTab, CheckView, type SideView } from './editor/SettingsPanel';
 import { SidePanel } from './editor/SidePanel';
-import { type ArticleSaveState, useArticleDraft } from './useArticleDraft';
+import { type ArticleDraft, type ArticleSaveState, useArticleDraft } from './useArticleDraft';
 
 /** Clicking these opens their settings. Text blocks are written, not set up: a click there
  * only places the cursor. */
@@ -139,12 +140,14 @@ export function ArticleEditorPage({ postId, ...rest }: ArticleEditorPageProps) {
       </div>
     );
   }
-  const editorFor = (chat: SitesAssistant | null) => (
-    <ArticleEditor
+  // A fresh session (draft and editor) per „Neu laden“; the side panel stays.
+  return (
+    <ArticleSession
       key={`${post.id}:${generation}`}
       post={post}
+      assistant={assistant}
+      getSelection={getSelection}
       onReload={() => void reload()}
-      chat={chat}
       settleRef={settleRef}
       onChatDone={(rev) => void syncAfterChat(rev)}
       side={side}
@@ -152,12 +155,40 @@ export function ArticleEditorPage({ postId, ...rest }: ArticleEditorPageProps) {
       {...rest}
     />
   );
+}
+
+type ArticleEditorProps = Omit<ArticleEditorPageProps, 'postId'> & {
+  post: SitePost;
+  onReload: () => void;
+  settleRef: { current: (() => Promise<unknown>) | null };
+  onChatDone: (rev: number) => void;
+  /** The right panel; kept by the page across reloads of the editor. */
+  side: SideView | null;
+  setSide: Dispatch<SetStateAction<SideView | null>>;
+};
+
+/**
+ * The draft sits here, above the chat's provider: that provider mounts its children anew once
+ * the chat thread is known, and an editor that held the draft itself came back with the
+ * article as first loaded — the text typed meanwhile was gone from the page.
+ */
+function ArticleSession({
+  assistant,
+  getSelection,
+  ...props
+}: ArticleEditorProps & {
+  assistant: SitesAssistant | null;
+  getSelection: SitesAssistantTarget['getSelection'];
+}) {
+  const draft = useArticleDraft(props.site.id, props.post);
+  const { role } = props;
   // Viewers get no chat, like in the site editor.
-  if (!assistant || rest.role === 'viewer') return editorFor(null);
+  if (!assistant || role === 'viewer')
+    return <ArticleEditor {...props} draft={draft} chat={null} />;
   const { Provider } = assistant;
   return (
-    <Provider siteId={rest.site.id} role={rest.role} getSelection={getSelection}>
-      {editorFor(assistant)}
+    <Provider siteId={props.site.id} role={role} getSelection={getSelection}>
+      <ArticleEditor {...props} draft={draft} chat={assistant} />
     </Provider>
   );
 }
@@ -202,22 +233,16 @@ function ArticleEditor({
   post,
   onReload,
   chat,
+  draft,
   settleRef,
   onChatDone,
   side,
   setSide,
-}: Omit<ArticleEditorPageProps, 'postId'> & {
-  post: SitePost;
-  onReload: () => void;
+}: ArticleEditorProps & {
   /** The chat around the editor, when there is one. */
   chat: SitesAssistant | null;
-  settleRef: { current: (() => Promise<unknown>) | null };
-  onChatDone: (rev: number) => void;
-  /** The right panel; kept by the page across reloads of the editor. */
-  side: SideView | null;
-  setSide: Dispatch<SetStateAction<SideView | null>>;
+  draft: ArticleDraft;
 }) {
-  const draft = useArticleDraft(site.id, post);
   const { fields, change, saved } = draft;
   const { publish, trash } = useSitePostActions(site.id);
   const { data: terms = [] } = useSiteTerms(site.id);

@@ -13,7 +13,7 @@ export function cspHash(text: string): string {
 }
 
 export function siteCsp(styleHash: string): string {
-  return `default-src 'none'; script-src 'self'; style-src 'self' ${styleHash}; img-src 'self'; font-src 'self'; frame-src https://www.instagram.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+  return `default-src 'none'; script-src 'self'; style-src 'self' ${styleHash}; img-src 'self' https://images.unsplash.com; font-src 'self'; frame-src https://www.instagram.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
 }
 
 export const SITE_BARE_CSP =

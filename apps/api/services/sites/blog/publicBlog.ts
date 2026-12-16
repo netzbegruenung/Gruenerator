@@ -162,6 +162,16 @@ export async function publicBlogIndex(handle: string): Promise<{
   };
 }
 
+/** Whether a published article shows an Unsplash photo: the privacy policy then says so. */
+export async function publicPostsUseUnsplash(handle: string): Promise<boolean> {
+  const rows = await getPostgresInstance().query<{ uses: boolean }>(
+    `SELECT EXISTS (SELECT 1 ${PUBLIC_FROM}
+        AND p.published::text LIKE '%https://images.unsplash.com/%') AS uses`,
+    [handle]
+  );
+  return rows[0]?.uses === true;
+}
+
 /** The readers the public page router gets injected (`createSitePagesRouter`). */
 export const publicBlog = {
   publicPosts,
@@ -169,5 +179,6 @@ export const publicBlog = {
   publicTerm,
   hasPublicPosts,
   publicBlogIndex,
+  publicPostsUseUnsplash,
 };
 export type PublicBlog = typeof publicBlog;

@@ -106,7 +106,7 @@ export const articleNodeSchema: z.ZodType<ArticleNode> = z.lazy(() =>
         if (typeof src !== 'string' || src === '' || !isSiteImage(src)) {
           ctx.addIssue({
             code: 'custom',
-            message: 'Bilder nur aus der Mediathek oder als Stockbild',
+            message: 'Bilder nur aus der Mediathek, als Stockbild oder von Unsplash',
           });
         }
         if (typeof alt !== 'string' || alt.length > SITE_POST_IMAGE_ALT_MAX) {
@@ -262,7 +262,10 @@ export const siteTermListResponseSchema = z.object({ terms: z.array(siteTermSche
 const postImage = z
   .string()
   .max(2000)
-  .refine((value) => isSiteImage(value), 'Bilder nur aus der Mediathek oder als Stockbild');
+  .refine(
+    (value) => isSiteImage(value),
+    'Bilder nur aus der Mediathek, als Stockbild oder von Unsplash'
+  );
 
 /** The working copy of an article, as the editor and the tools read it. */
 export const sitePostSchema = z.object({
