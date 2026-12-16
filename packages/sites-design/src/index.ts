@@ -29,3 +29,4 @@ export { HEADED_BLOCK_TYPES } from './model/headingBar.js';
 export { sizedSrc } from './model/images.js';
 export { type SiteDocumentKind } from './model/meta.js';
 export { type LegalDocumentKind } from './legal/types.js';
+export { ImageCreditsProvider } from './site/ImageCredit.js';

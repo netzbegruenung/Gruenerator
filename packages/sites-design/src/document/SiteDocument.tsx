@@ -1,5 +1,9 @@
 /** @jsxRuntime automatic @jsxImportSource react */
-import { isPhotoHeroLayout, type PublishedSiteSnapshot } from '@gruenerator/contracts';
+import {
+  isPhotoHeroLayout,
+  type PublishedSiteSnapshot,
+  type UnsplashCredits,
+} from '@gruenerator/contracts';
 
 import { type SiteBlogData } from '../model/blog.js';
 import { SITE_FAVICON_PATH } from '../model/favicon.js';
@@ -11,6 +15,7 @@ import { siteRootAttributes } from '../model/root.js';
 import { visibleBlocks } from '../model/visibility.js';
 import { SiteArticleBody } from '../site/blog/SiteArticleBody.js';
 import { SiteBlogBody } from '../site/blog/SiteBlogBody.js';
+import { ImageCreditsProvider } from '../site/ImageCredit.js';
 import { SiteBody } from '../site/SiteBody.js';
 import { SiteLegalBody } from '../site/SiteLegalBody.js';
 
@@ -30,6 +35,10 @@ export interface SiteDocumentProps {
   blog: SiteBlogData | null;
   /** The blog page shown when `document` is `blog`. */
   blogView: SiteBlogView | null;
+  /** Credits of the Unsplash photos on the page, shown at each photo. */
+  imageCredits?: UnsplashCredits;
+  /** The site shows Unsplash photos: its privacy policy says so. */
+  usesUnsplash?: boolean;
 }
 
 /** JSON for a `<script type="application/ld+json">`: no `<` can close the element. */
@@ -48,6 +57,8 @@ export function SiteDocument({
   robots,
   blog,
   blogView,
+  imageCredits,
+  usesUnsplash = false,
 }: SiteDocumentProps) {
   const meta = siteMeta(snapshot, document, pageId, blogView);
   const article = blogView?.kind === 'article' ? blogView.article.post : null;
@@ -57,7 +68,9 @@ export function SiteDocument({
     top?.type === 'hero' && isPhotoHeroLayout(top.layout) ? 'heroBackdrop' : 'portrait';
   const portrait = siteImageAttrs(snapshot.profile_image, heroSlot);
   const shareImage = article?.coverImage || snapshot.profile_image;
-  const image = shareImage === '' ? null : `${origin}${sizedSrc(shareImage, 1200, 'webp')}`;
+  const shareSrc = shareImage === '' ? null : sizedSrc(shareImage, 1200, 'webp');
+  // An own image is a path; an Unsplash photo is already absolute.
+  const image = shareSrc?.startsWith('/') ? `${origin}${shareSrc}` : shareSrc;
 
   return (
     <html {...siteRootAttributes(snapshot)}>
@@ -137,21 +150,28 @@ export function SiteDocument({
         )}
       </head>
       <body>
-        {blogView?.kind === 'index' ? (
-          <SiteBlogBody snapshot={snapshot} links={links} index={blogView.index} />
-        ) : blogView?.kind === 'article' ? (
-          <SiteArticleBody snapshot={snapshot} links={links} article={blogView.article} />
-        ) : document === 'impressum' || document === 'datenschutz' ? (
-          <SiteLegalBody snapshot={snapshot} links={links} document={document} />
-        ) : (
-          <SiteBody
-            snapshot={snapshot}
-            links={links}
-            mode="public"
-            {...(document === 'page' && pageId !== undefined ? { pageId } : {})}
-            {...(blog ? { blog } : {})}
-          />
-        )}
+        <ImageCreditsProvider credits={imageCredits}>
+          {blogView?.kind === 'index' ? (
+            <SiteBlogBody snapshot={snapshot} links={links} index={blogView.index} />
+          ) : blogView?.kind === 'article' ? (
+            <SiteArticleBody snapshot={snapshot} links={links} article={blogView.article} />
+          ) : document === 'impressum' || document === 'datenschutz' ? (
+            <SiteLegalBody
+              snapshot={snapshot}
+              links={links}
+              document={document}
+              usesUnsplash={usesUnsplash}
+            />
+          ) : (
+            <SiteBody
+              snapshot={snapshot}
+              links={links}
+              mode="public"
+              {...(document === 'page' && pageId !== undefined ? { pageId } : {})}
+              {...(blog ? { blog } : {})}
+            />
+          )}
+        </ImageCreditsProvider>
         {consentScriptSrc && <script type="module" src={consentScriptSrc} />}
       </body>
     </html>
