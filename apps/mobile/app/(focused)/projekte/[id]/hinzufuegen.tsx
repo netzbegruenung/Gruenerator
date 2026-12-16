@@ -82,7 +82,9 @@ export default function ProjektHinzufuegenScreen() {
 
   return (
     <ScreenScaffold backdrop={<NeutralBackdrop />} title="Inhalte hinzufügen" onBack={close}>
-      <KeyboardAvoidingView style={styles.flex} behavior="padding">
+      {/* `automaticOffset`: below ScreenScaffold's header the parent-relative
+          frame falls short of the window position, see AssistantThread. */}
+      <KeyboardAvoidingView style={styles.flex} behavior="padding" automaticOffset>
         <ScrollView
           contentContainerStyle={[styles.column, styles.scroll]}
           keyboardShouldPersistTaps="handled"
