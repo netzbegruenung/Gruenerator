@@ -106,7 +106,7 @@ function Section({
     <details className="article-details" open={open}>
       <summary>
         <span>{title}</span>
-        <FiChevronDown aria-hidden className="size-[18px] text-grey-600" />
+        <FiChevronDown aria-hidden className="size-[18px] text-muted-foreground" />
       </summary>
       <div className="flex flex-col gap-md px-5 pb-5">{children}</div>
     </details>
@@ -332,7 +332,7 @@ export function BlockTab({ editor, readOnly }: { editor: Editor; readOnly: boole
   const set = (patch: Record<string, unknown>) => setBlockAttrs(editor, block.pos, patch);
   const heading = (
     <>
-      <Icon aria-hidden className="size-[22px] shrink-0 text-primary-600" />
+      <Icon aria-hidden className="size-[22px] shrink-0 text-primary-600 dark:text-primary-400" />
       <span className="font-bold">{kind.name}</span>
     </>
   );
@@ -348,7 +348,7 @@ export function BlockTab({ editor, readOnly }: { editor: Editor; readOnly: boole
                 className="-ml-2 flex items-center gap-sm rounded-md px-2 py-1 hover:bg-grey-100 dark:hover:bg-grey-800"
               >
                 {heading}
-                <FiChevronDown aria-hidden className="size-4 text-grey-600" />
+                <FiChevronDown aria-hidden className="size-4 text-muted-foreground" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
@@ -521,7 +521,10 @@ export function CheckView({
           <ul className="m-0 list-none p-0">
             {done.map((item) => (
               <li key={item.target} className="flex min-h-10 items-center gap-2.5">
-                <FiCheck aria-hidden className="size-[18px] text-primary-600" />
+                <FiCheck
+                  aria-hidden
+                  className="size-[18px] text-primary-600 dark:text-primary-400"
+                />
                 {item.done}
               </li>
             ))}
