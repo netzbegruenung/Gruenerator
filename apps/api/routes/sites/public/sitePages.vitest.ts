@@ -105,6 +105,9 @@ const WITH_PROFILE = snapshot({ profile_image: STOCK });
 
 const loadSnapshot = vi.fn<(handle: string) => Promise<PublishedSiteSnapshot | null>>();
 const customHostnameFor = vi.fn<(handle: string) => string | null>();
+const loadPreview =
+  vi.fn<(token: string) => Promise<{ handle: string; snapshot: PublishedSiteSnapshot } | null>>();
+const FRAME_ANCESTORS = ['https://gruenerator.eu', 'tauri://localhost'];
 
 const post = (slug: string, patch: Partial<PublicSitePost> = {}): PublicSitePost => ({
   slug,
@@ -184,6 +187,8 @@ beforeAll(async () => {
       loadSnapshot,
       blog,
       customHostnameFor,
+      loadPreview,
+      previewFrameAncestors: FRAME_ANCESTORS,
     })
   );
   server = createServer(app);
@@ -204,6 +209,8 @@ beforeEach(() => {
   loadSnapshot.mockResolvedValue(GERMAN);
   customHostnameFor.mockReset();
   customHostnameFor.mockReturnValue(null);
+  loadPreview.mockReset();
+  loadPreview.mockResolvedValue(null);
   blog.publicPosts.mockReset().mockResolvedValue({ posts: [], total: 0 });
   blog.publicArticle.mockReset().mockResolvedValue(null);
   blog.publicTerm.mockReset().mockResolvedValue(null);
@@ -571,5 +578,37 @@ describe('site pages', () => {
     expect(res.headers.get('content-type')).toBe('text/plain; charset=utf-8');
     expect(res.headers.get('content-security-policy')).toBe(SITE_BARE_CSP);
     expect(await res.text()).toBe('User-agent: *\nAllow: /\n');
+  });
+});
+
+describe('draft preview', () => {
+  it('renders the draft home page, never cached, framed only by the Grünerator', async () => {
+    loadPreview.mockResolvedValue({
+      handle: 'anna',
+      snapshot: snapshot({ site_title: 'Anna Entwurf' }),
+    });
+    const res = await get('/_site/vorschau/tok.sig');
+    expect(res.status).toBe(200);
+    expect(loadPreview).toHaveBeenCalledWith('tok.sig');
+    expect(loadSnapshot).not.toHaveBeenCalled();
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+    const csp = res.headers.get('content-security-policy');
+    expect(csp).toBe(siteCsp(assets.styleHash('de-DE'), FRAME_ANCESTORS));
+    expect(csp).toContain('frame-ancestors https://gruenerator.eu tauri://localhost');
+    const html = await res.text();
+    expect(html).toContain('Anna Entwurf');
+    expect(html).toContain('noindex');
+  });
+
+  it('an unknown or expired token is the plain 404, unframeable', async () => {
+    const res = await get('/_site/vorschau/expired.sig');
+    expect(res.status).toBe(404);
+    expect(res.headers.get('content-security-policy')).toBe(SITE_BARE_CSP);
+  });
+
+  it('a published page keeps refusing every frame', async () => {
+    const res = await get('/anna');
+    expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
   });
 });

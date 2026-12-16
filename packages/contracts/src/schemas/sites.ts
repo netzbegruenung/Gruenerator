@@ -1401,6 +1401,11 @@ export const siteListItemSchema = siteSummarySchema.extend({
   group: z.object({ id: z.string(), name: z.string() }).nullable(),
   /** Whether the caller created the site (counts against their quota), not just administers it. */
   is_creator: z.boolean(),
+  /**
+   * The current draft as a page on the Sites host, behind a short-lived token. Omitted where no
+   * Sites host is configured, and by servers older than the field: clients fall back to `preview`.
+   */
+  preview_url: z.string().optional(),
 });
 export type SiteListItem = z.infer<typeof siteListItemSchema>;
 

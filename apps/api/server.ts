@@ -88,6 +88,7 @@ import {
 } from './services/sites/customDomainHosts.js';
 import { customDomainTarget, startCustomDomainCheck } from './services/sites/customDomains.js';
 import { loadPublishedSite } from './services/sites/publishedSite.js';
+import { loadSitePreview } from './services/sites/sitePreview.js';
 import { startCleanupScheduler as startExportCleanup } from './services/subtitler/exportCleanupService.js';
 import { tusServer, handleBinaryUpload } from './services/subtitler/tusService.js';
 import { shutdownLangfuseTelemetry } from './services/telemetry/langfuseTelemetry.js';
@@ -291,6 +292,11 @@ async function startWorker(): Promise<void> {
               robots: SITE_ROBOTS,
               loadSnapshot: loadPublishedSite,
               blog: publicBlog,
+              loadPreview: loadSitePreview,
+              // The web and desktop apps frame the draft preview on the overview tiles.
+              previewFrameAncestors: getCorsOrigins(isDevelopment).filter((o) =>
+                /^(https?|tauri):\/\//.test(o)
+              ),
               ...(ownDomains ? { customHostnameFor: customHostnameForHandle } : {}),
             }),
             limiter: sitesReadLimiter,

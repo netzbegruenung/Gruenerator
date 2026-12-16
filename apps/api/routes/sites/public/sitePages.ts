@@ -23,6 +23,7 @@ import {
 } from 'express';
 
 import { type PublicBlog } from '../../../services/sites/blog/publicBlog.js';
+import { SITE_PREVIEW_PATH, type SitePreview } from '../../../services/sites/sitePreview.js';
 import { createLogger } from '../../../utils/logger.js';
 import { stockImageHandler } from '../../image/stockImage.js';
 
@@ -48,6 +49,10 @@ export interface SitePagesOptions {
   blog: PublicBlog;
   /** The active own domain of a handle; `grsites.de/<handle>` then sends visitors there. */
   customHostnameFor?: (handle: string) => string | null;
+  /** The current draft behind a preview token (`services/sites/sitePreview.ts`). */
+  loadPreview?: (token: string) => Promise<SitePreview | null>;
+  /** Origins allowed to frame the preview: the Grünerator's own web and desktop apps. */
+  previewFrameAncestors?: readonly string[];
 }
 
 /** Set by the host gate on an own domain: the origin to render with (`https://www.anna.de`). */
@@ -65,7 +70,17 @@ export function sendSiteNotFound(res: Response): void {
 }
 
 export function createSitePagesRouter(options: SitePagesOptions): Router {
-  const { assets, origin, reportEmail, robots, loadSnapshot, blog, customHostnameFor } = options;
+  const {
+    assets,
+    origin,
+    reportEmail,
+    robots,
+    loadSnapshot,
+    blog,
+    customHostnameFor,
+    loadPreview,
+    previewFrameAncestors = [],
+  } = options;
   const router = Router();
   // Fonts and stock images read from disk; a page pulls several of them, so the cap sits above the page limit.
   const fileLimiter = createSitesReadLimiter(10_000);
@@ -92,6 +107,58 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
   router.get('/favicon.ico', (_req, res) => {
     res.set('Cache-Control', 'public, max-age=604800').status(204).end();
   });
+
+  if (loadPreview) {
+    // Drafts are never public: no cache, no index, and framed only by the Grünerator.
+    const previewLimiter = createSitesReadLimiter(2000);
+    router.get(`${SITE_PREVIEW_PATH}/:token`, previewLimiter, async (req, res) => {
+      const preview = await loadPreview(req.params.token as string);
+      if (!preview) {
+        sendSiteNotFound(res);
+        return;
+      }
+      const home = preview.snapshot.sections.pages[0];
+      const postsBlock = home?.blocks.find((block) => block.type === 'posts');
+      const [hasBlog, latest] = await Promise.all([
+        blog.hasPublicPosts(preview.handle),
+        postsBlock
+          ? blog.publicPosts(preview.handle, {
+              limit: postsBlock.count ?? 3,
+              ...(postsBlock.category
+                ? { term: { kind: 'category' as const, slug: postsBlock.category } }
+                : {}),
+            })
+          : null,
+      ]);
+      const { html } = renderSitePage({
+        document: 'home',
+        snapshot: preview.snapshot,
+        handle: preview.handle,
+        origin,
+        stylesheetHref: assets.stylesheet.href,
+        fontUrl: siteFontUrl,
+        consentScriptSrc: assets.consent.href,
+        reportEmail,
+        robots: 'noindex',
+        hasBlog,
+        ...(latest ? { latestPosts: latest.posts } : {}),
+      });
+      // helmet's X-Frame-Options would forbid every frame; the CSP below names who may.
+      res.removeHeader('X-Frame-Options');
+      res
+        .status(200)
+        .set({
+          'Cache-Control': 'private, no-store',
+          'Content-Security-Policy': siteCsp(
+            assets.styleHash(preview.snapshot.locale),
+            previewFrameAncestors
+          ),
+          'Content-Type': 'text/html; charset=utf-8',
+          'Referrer-Policy': 'no-referrer',
+        })
+        .send(html);
+    });
+  }
 
   router.get('/_site/fonts/:file', fileLimiter, (req, res) => {
     const path = assets.fontPath(req.params.file as string);
