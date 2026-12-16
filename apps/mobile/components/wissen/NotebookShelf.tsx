@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { memo, useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
@@ -236,7 +235,6 @@ function ShelfBrowser({
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const toggle = useCallback((id: string) => {
-    void Haptics.selectionAsync();
     setOpenId((cur) => (cur === id ? null : id));
   }, []);
   const open = shelves.find((s): s is GroupShelf => s.id === openId && s.kind === 'group') ?? null;

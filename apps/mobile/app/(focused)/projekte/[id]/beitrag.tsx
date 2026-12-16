@@ -17,7 +17,6 @@ import {
 } from '@gruenerator/shared/groups';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useQueryClient } from '@tanstack/react-query';
-import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
@@ -152,7 +151,6 @@ export default function ProjektBeitragScreen() {
       .show('error', serverMessage(error, 'Beitrag konnte nicht gespeichert werden.'));
   };
   const done = () => {
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     router.back();
   };
 

@@ -33,7 +33,9 @@ describe('resolveAccountCountry', () => {
 
   it('bei beiden Verknüpfungen gewinnt AT', () => {
     expect(resolveAccountCountry(['keycloak-gruenes-netz', 'keycloak-gruene-at'], null)).toBe('AT');
-    expect(resolveAccountCountry(['keycloak-gruene-at', 'keycloak-gruenes-netz'], 'de-DE')).toBe('AT');
+    expect(resolveAccountCountry(['keycloak-gruene-at', 'keycloak-gruenes-netz'], 'de-DE')).toBe(
+      'AT'
+    );
   });
 
   it('ohne Anbietersignal ist das Profilland der Ersatz', () => {
@@ -65,11 +67,15 @@ describe('isLarge4Target', () => {
 
 describe('modelCostPolicyFor', () => {
   it('DE auf production ist beschränkt, AT und unknown nicht', () => {
-    expect(modelCostPolicyFor({ instanceId: 'production', country: 'DE' }).restrictLarge4).toBe(true);
-    expect(modelCostPolicyFor({ instanceId: 'production', country: 'AT' }).restrictLarge4).toBe(false);
-    expect(modelCostPolicyFor({ instanceId: 'production', country: 'unknown' }).restrictLarge4).toBe(
+    expect(modelCostPolicyFor({ instanceId: 'production', country: 'DE' }).restrictLarge4).toBe(
+      true
+    );
+    expect(modelCostPolicyFor({ instanceId: 'production', country: 'AT' }).restrictLarge4).toBe(
       false
     );
+    expect(
+      modelCostPolicyFor({ instanceId: 'production', country: 'unknown' }).restrictLarge4
+    ).toBe(false);
   });
 
   it('die BGSt ist vor jeder Länderprüfung ausgenommen — auch mit DE', () => {
@@ -155,7 +161,9 @@ describe('Ketten-Filter', () => {
   it('filterLarge4Stages entfernt Large-4-Stufen nur im beschränkten Kontext', () => {
     const restricted = modelCostPolicyFor({ instanceId: 'production', country: 'DE' });
     runWithModelCostPolicy(restricted, () => {
-      expect(filterLarge4Stages(stages)).toEqual([{ provider: 'melious', model: 'gemma-4-31b:balanced' }]);
+      expect(filterLarge4Stages(stages)).toEqual([
+        { provider: 'melious', model: 'gemma-4-31b:balanced' },
+      ]);
       expect(providerAllowedInChain('mistral')).toBe(false);
       expect(providerAllowedInChain('melious')).toBe(true);
     });

@@ -183,9 +183,7 @@ export async function drainExplainableImages(
     if (!row) break;
     processed++;
     try {
-      await runWorkerWithUserContexts(row.user_id, 'notebook', () =>
-        processClaimed(row, deps)
-      );
+      await runWorkerWithUserContexts(row.user_id, 'notebook', () => processClaimed(row, deps));
     } catch (error) {
       // The claim stays; it is retried once stale, up to MAX_ATTEMPTS.
       reportBackgroundError(error, { job: 'explainable-images', explainableId: row.id });
