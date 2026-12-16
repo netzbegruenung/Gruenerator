@@ -54,6 +54,8 @@ const BOARD_WRITES = new Set([
   'comment_card',
   'add_field',
   'add_view',
+  'rename_board',
+  'delete_board',
 ]);
 
 function changedSomething(step: PersistedStep): boolean {

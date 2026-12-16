@@ -72,6 +72,7 @@ import {
 } from '../../../services/boards/boardLiveWrites.js';
 import {
   FIELD_IDS,
+  renameBoard,
   resolveStatusId,
   listUserBoards,
   loadBoardState,
@@ -1253,7 +1254,7 @@ export function makeBoardsTasksTool(ctx: PersonalToolCtx): Tool {
   return tool({
     description: `Zugriff auf die EIGENEN Boards (Kanban) und deren Karten/Aufgaben.
 
-NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards; bei einem Whiteboard kommen dessen Texte statt Karten), offene Aufgaben boardübergreifend (my_tasks: standardmäßig die der Person zugewiesenen und nicht erledigten; mine=false zeigt alle mit Datum oder Zuständigen, includeDone=true auch erledigte), Karten hinzufügen (add_card, wird bestätigt; mehrere auf einmal über cards in EINEM Aufruf), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign), Spalten verwalten: anlegen (add_column mit columns, hinten angehängt), umbenennen/umfärben (update_column mit column und newName/color), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column hat das Board keine mehr), löschen (delete_column; liegen Karten darin, braucht es moveCardsTo und eine Bestätigung). Spalten-Aktionen werden sofort geschrieben; get_cards nennt die Spalten mit Kartenzahl. Karten archivieren (archive_card, ausgeblendet und wiederherstellbar) und wiederherstellen (restore_card) geht sofort; get_cards mit includeArchived zeigt archivierte. Karte endgültig löschen (delete_card) ist zweistufig — biete Archivieren als Alternative an. Eine Karte ganz lesen (get_card: Beschreibung, Labels, Checklisten mit Punkt-Ids, verknüpfte Dokumente). Labels setzen (set_labels mit labels und labelMode), Checklisten-Punkt anlegen (add_checklist_item mit text, optional checklist) und abhaken oder umbenennen (set_checklist_item mit itemId aus get_card), Dokument verknüpfen oder lösen (link_document/unlink_document mit documentId aus documents) — alles sofort geschrieben. Felder anlegen (add_field mit name, fieldType, bei Auswahlfeldern options) und Ansichten anlegen (add_view mit layout, optional name) geht sofort. Kommentare einer Karte lesen (list_comments) und kommentieren (comment_card mit text, optional mentions und parentId; zweistufig, weil andere benachrichtigt werden). boardId/cardId stammen aus einer vorherigen Liste. Im Projekt-Chat zeigen list_boards und my_tasks nur die Boards dieses Projekts; scope="all" sucht in allen.
+NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards; bei einem Whiteboard kommen dessen Texte statt Karten), offene Aufgaben boardübergreifend (my_tasks: standardmäßig die der Person zugewiesenen und nicht erledigten; mine=false zeigt alle mit Datum oder Zuständigen, includeDone=true auch erledigte), Karten hinzufügen (add_card, wird bestätigt; mehrere auf einmal über cards in EINEM Aufruf), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign), Spalten verwalten: anlegen (add_column mit columns, hinten angehängt), umbenennen/umfärben (update_column mit column und newName/color), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column hat das Board keine mehr), löschen (delete_column; liegen Karten darin, braucht es moveCardsTo und eine Bestätigung). Spalten-Aktionen werden sofort geschrieben; get_cards nennt die Spalten mit Kartenzahl. Karten archivieren (archive_card, ausgeblendet und wiederherstellbar) und wiederherstellen (restore_card) geht sofort; get_cards mit includeArchived zeigt archivierte. Karte endgültig löschen (delete_card) ist zweistufig — biete Archivieren als Alternative an. Eine Karte ganz lesen (get_card: Beschreibung, Labels, Checklisten mit Punkt-Ids, verknüpfte Dokumente). Labels setzen (set_labels mit labels und labelMode), Checklisten-Punkt anlegen (add_checklist_item mit text, optional checklist) und abhaken oder umbenennen (set_checklist_item mit itemId aus get_card), Dokument verknüpfen oder lösen (link_document/unlink_document mit documentId aus documents) — alles sofort geschrieben. Felder anlegen (add_field mit name, fieldType, bei Auswahlfeldern options) und Ansichten anlegen (add_view mit layout, optional name) geht sofort. Das Board selbst umbenennen (rename_board mit title, sofort), mit einem Projekt teilen (share_board mit groupName und permission, die Person bestätigt eine Karte) oder löschen (delete_board, zweistufig; danach 30 Tage im Papierkorb). Kommentare einer Karte lesen (list_comments) und kommentieren (comment_card mit text, optional mentions und parentId; zweistufig, weil andere benachrichtigt werden). boardId/cardId stammen aus einer vorherigen Liste. Im Projekt-Chat zeigen list_boards und my_tasks nur die Boards dieses Projekts; scope="all" sucht in allen.
 
 FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (YYYY-MM-DD), die Spalte in status — nie als „Zuständig: …" oder „bis …" in die Beschreibung. Zuständig sein kann nur, wer das Board sieht.`,
     inputSchema: z.object({
@@ -1284,6 +1285,9 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         'comment_card',
         'add_field',
         'add_view',
+        'rename_board',
+        'share_board',
+        'delete_board',
       ]),
       boardId: z.string().optional(),
       cardId: z.string().optional(),
@@ -1401,6 +1405,11 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         .optional()
         .describe('add_field: Auswahlwerte für singleSelect/multiSelect'),
       layout: viewLayoutSchema.optional().describe('add_view: Art der Ansicht'),
+      groupName: z.string().optional().describe('share_board: Name des Projekts'),
+      permission: z
+        .enum(['viewer', 'editor'])
+        .optional()
+        .describe('share_board: "viewer" (nur lesen, Standard) oder "editor" (bearbeiten)'),
       mentions: z
         .array(z.string().min(1).max(120))
         .max(10)
@@ -1798,6 +1807,95 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
                 : toUserFacingMessage(err, 'Die Spalten konnten nicht geändert werden.'),
           };
         }
+      }
+
+      if (action === 'rename_board') {
+        const forbidden = refuseForbiddenAction(state, 'board');
+        if (forbidden) return forbidden;
+        const newTitle = args.title?.trim();
+        if (!boardId || !newTitle) return { error: 'rename_board braucht boardId und title.' };
+        const outcome = await renameBoard(boardId, userId, newTitle);
+        if (outcome === 'not_found') return { error: 'Board nicht gefunden oder kein Zugriff.' };
+        if (outcome === 'forbidden') {
+          return { error: 'Keine Berechtigung, dieses Board umzubenennen.' };
+        }
+        const note = `Board in „${newTitle}" umbenannt.`;
+        groundNote(sourceRegistry, 'Umbenannt', note);
+        return { ok: true, note };
+      }
+
+      if (action === 'share_board' || action === 'delete_board') {
+        const forbidden = refuseForbiddenAction(state, 'board');
+        if (forbidden) return forbidden;
+        if (!boardId) return { error: `${action} braucht boardId.` };
+        const access = await checkBoardAccess(boardId, userId);
+        if (!access.hasAccess) return { error: 'Board nicht gefunden oder kein Zugriff.' };
+        const boardTitle = access.boardTitle ?? 'Board';
+        // Erst hier ablehnen, nicht nach der Rückfrage: sonst fragt der Chat etwas, das nie geht.
+        if (access.createdBy !== userId) {
+          return {
+            error:
+              action === 'share_board'
+                ? 'Nur die erstellende Person kann Boards teilen.'
+                : 'Nur Eigentümer*innen können dieses Board löschen.',
+          };
+        }
+
+        if (action === 'delete_board') {
+          const stop = confirmGate({
+            state,
+            threadId,
+            confirm: args.confirm ?? false,
+            question: `Soll das Board „${boardTitle}" gelöscht werden? Es liegt danach 30 Tage im Papierkorb.`,
+          });
+          if (stop) {
+            if ('note' in stop) groundNote(sourceRegistry, 'Bestätigung nötig', stop.note);
+            return stop;
+          }
+          const db = getPostgresInstance();
+          const runQuery: QueryRunner = <T>(sql: string, params?: unknown[]) =>
+            db.query(sql, params) as Promise<T[]>;
+          const result = await trashCollaborativeDocument(runQuery, boardId, userId, ['boards']);
+          if (result.status === 'not_found') return { error: 'Board nicht gefunden.' };
+          if (result.status !== 'ok') {
+            return { error: 'Nur Eigentümer*innen können dieses Board löschen.' };
+          }
+          const note = `Board „${boardTitle}" liegt jetzt 30 Tage im Papierkorb.`;
+          groundNote(sourceRegistry, 'Gelöscht', note);
+          return { ok: true, note };
+        }
+
+        const groupName = args.groupName?.trim();
+        if (!groupName) return { error: 'share_board braucht groupName.' };
+        if (!threadId) return { error: 'Teilen ist in diesem Kontext nicht möglich.' };
+        // Nur Projekte, denen die Person angehört (findGroups liefert auch öffentliche ohne Rolle).
+        const group = (await findGroups(userId, groupName, 5)).find((g) => g.role);
+        if (!group) return { error: `Kein Projekt „${groupName}" gefunden, der du angehörst.` };
+        const permission = args.permission ?? 'viewer';
+        const pending: PendingAction = {
+          actionId: newActionId(),
+          threadId,
+          userId,
+          title: 'Board teilen',
+          preview: `„${boardTitle}" → ${group.name}`,
+          createdAt: Date.now(),
+          type: 'share_doc',
+          payload: {
+            docId: boardId,
+            docTitle: boardTitle,
+            groupId: group.id,
+            groupName: group.name,
+            permissionLevel: permission,
+          },
+        };
+        await emitToolConfirmAction(sse, pending, [
+          { key: 'Board', value: boardTitle },
+          { key: 'Projekt', value: group.name },
+          { key: 'Berechtigung', value: permission === 'editor' ? 'Bearbeiten' : 'Nur lesen' },
+        ]);
+        const note = `Bestätigung zum Teilen von „${boardTitle}" mit „${group.name}" angefordert.`;
+        groundNote(sourceRegistry, 'Teilen', note);
+        return awaitingConfirmation(note);
       }
 
       if (action === 'add_field' || action === 'add_view') {

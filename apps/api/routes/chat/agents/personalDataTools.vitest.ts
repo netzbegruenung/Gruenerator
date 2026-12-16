@@ -49,6 +49,7 @@ const recordAssignment = vi.fn<(...a: unknown[]) => unknown>();
 const createBoardComment = vi.fn<(...a: unknown[]) => unknown>();
 const listBoardComments = vi.fn<(...a: unknown[]) => unknown>();
 const checkBoardAccess = vi.fn<(...a: unknown[]) => unknown>();
+const renameBoard = vi.fn<(...a: unknown[]) => unknown>();
 
 vi.mock('../../docs/docsSearch.js', async () => ({
   searchOfficeContent: (...a: unknown[]) => searchOfficeContent(...a),
@@ -71,6 +72,7 @@ vi.mock('../../../services/boards/BoardService.js', () => ({
   listUserBoards: (...a: unknown[]) => listUserBoards(...a),
   loadBoardState: (...a: unknown[]) => loadBoardState(...a),
   resolveCardDisplay: (...a: unknown[]) => resolveCardDisplay(...a),
+  renameBoard: (...a: unknown[]) => renameBoard(...a),
 }));
 vi.mock('../../../services/boards/boardLiveWrites.js', () => ({
   BoardCardError: class extends Error {
@@ -914,6 +916,130 @@ describe('boards_tasks', () => {
       [{ op: 'add_column', name: 'In Prüfung' }],
       'u1'
     );
+  });
+
+  describe('board itself', () => {
+    it('rename_board needs edit access', async () => {
+      renameBoard.mockResolvedValue('forbidden');
+      const refused = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'rename_board',
+        boardId: BOARD_ID,
+        title: 'Wahlkampf',
+        limit: 15,
+      })) as { error?: string };
+      expect(refused.error).toContain('Berechtigung');
+      renameBoard.mockResolvedValue('ok');
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'rename_board',
+        boardId: BOARD_ID,
+        title: '  Wahlkampf ',
+        limit: 15,
+      })) as { ok?: boolean; note?: string };
+      expect(out).toMatchObject({ ok: true, note: 'Board in „Wahlkampf" umbenannt.' });
+      expect(renameBoard).toHaveBeenLastCalledWith(BOARD_ID, 'u1', 'Wahlkampf');
+    });
+
+    it('share_board emits a share_doc confirm', async () => {
+      checkBoardAccess.mockResolvedValue({
+        hasAccess: true,
+        boardTitle: 'Kampagne',
+        createdBy: 'u1',
+      });
+      findGroups.mockResolvedValue([
+        { id: 'g1', name: 'Klima', slug_suffix: 'ab12', role: 'member' },
+      ]);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'share_board',
+        boardId: BOARD_ID,
+        groupName: 'Klima',
+        permission: 'editor',
+        limit: 15,
+      })) as { ok?: boolean };
+      expect(out.ok).toBe(true);
+      const [, action, facts] = emitToolConfirmAction.mock.calls[0] as [
+        unknown,
+        { type: string; title: string; payload: unknown },
+        Array<{ key: string; value: string }>,
+      ];
+      expect(action.type).toBe('share_doc');
+      expect(action.title).toBe('Board teilen');
+      expect(action.payload).toMatchObject({
+        docId: BOARD_ID,
+        docTitle: 'Kampagne',
+        groupId: 'g1',
+        permissionLevel: 'editor',
+      });
+      expect(facts[0]).toEqual({ key: 'Board', value: 'Kampagne' });
+    });
+
+    it('share_board by a non-owner is refused before any card', async () => {
+      checkBoardAccess.mockResolvedValue({
+        hasAccess: true,
+        boardTitle: 'Kampagne',
+        createdBy: 'u2',
+      });
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'share_board',
+        boardId: BOARD_ID,
+        groupName: 'Klima',
+        limit: 15,
+      })) as { error?: string };
+      expect(out.error).toContain('erstellende Person');
+      expect(emitToolConfirmAction).not.toHaveBeenCalled();
+    });
+
+    it('delete_board asks first', async () => {
+      checkBoardAccess.mockResolvedValue({
+        hasAccess: true,
+        boardTitle: 'Kampagne',
+        createdBy: 'u1',
+      });
+      const out = (await exec(makeBoardsTasksTool(askingCtx('u1', 'lösch das Board Kampagne')), {
+        action: 'delete_board',
+        boardId: BOARD_ID,
+        limit: 15,
+      })) as { needsConfirmation?: boolean; note?: string };
+      expect(out.needsConfirmation).toBe(true);
+      expect(out.note).toContain('„Kampagne"');
+      expect(dbQuery).not.toHaveBeenCalled();
+    });
+
+    it('delete_board after confirm trashes', async () => {
+      checkBoardAccess.mockResolvedValue({
+        hasAccess: true,
+        boardTitle: 'Kampagne',
+        createdBy: 'u1',
+      });
+      dbQuery.mockResolvedValueOnce([{ created_by: 'u1' }]).mockResolvedValueOnce([]);
+      const out = (await exec(
+        makeBoardsTasksTool(askingCtx('u1', 'lösch das Board Kampagne', 'ja')),
+        { action: 'delete_board', boardId: BOARD_ID, confirm: true, limit: 15 }
+      )) as { ok?: boolean; note?: string };
+      expect(out.ok).toBe(true);
+      expect(out.note).toContain('30 Tage im Papierkorb');
+      expect(dbQuery).toHaveBeenCalledWith(expect.stringContaining('document_subtype = ANY'), [
+        BOARD_ID,
+        ['boards'],
+      ]);
+      expect(dbQuery).toHaveBeenLastCalledWith(expect.stringContaining('is_deleted = true'), [
+        BOARD_ID,
+      ]);
+    });
+
+    it('delete_board by a non-owner is refused', async () => {
+      checkBoardAccess.mockResolvedValue({
+        hasAccess: true,
+        boardTitle: 'Kampagne',
+        createdBy: 'u2',
+      });
+      const out = (await exec(
+        makeBoardsTasksTool(askingCtx('u1', 'lösch das Board Kampagne', 'ja')),
+        { action: 'delete_board', boardId: BOARD_ID, confirm: true, limit: 15 }
+      )) as { error?: string; needsConfirmation?: boolean };
+      expect(out.error).toContain('Eigentümer');
+      expect(out.needsConfirmation).toBeUndefined();
+      expect(dbQuery).not.toHaveBeenCalled();
+    });
   });
 
   describe('fields and views', () => {

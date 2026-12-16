@@ -11,6 +11,7 @@ import * as Y from 'yjs';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
+import { checkEditAccess, type QueryRunner } from '../docs/CollaborativeDocumentService.js';
 import { loadYjsDoc } from '../docs/yjsDocLoader.js';
 import { type TxQuery } from '../groups/createInGroup.js';
 import { markdownToPlainText } from '../markdown/MarkdownService.js';
@@ -202,6 +203,24 @@ export async function listUserBoards(
     [BOARDS_SUBTYPE, userId, limit, groupId]
   );
   return result as unknown as BoardListItem[];
+}
+
+/** Rename a board, for whoever may edit it (owner, editor, project with write access). */
+export async function renameBoard(
+  boardId: string,
+  userId: string,
+  title: string
+): Promise<'ok' | 'not_found' | 'forbidden'> {
+  const db = getPostgresInstance();
+  const runQuery: QueryRunner = <T>(sql: string, params?: unknown[]) =>
+    db.query(sql, params) as Promise<T[]>;
+  const access = await checkEditAccess(runQuery, boardId, userId, [BOARDS_SUBTYPE]);
+  if (access.status !== 'ok') return access.status;
+  await db.query(
+    'UPDATE collaborative_documents SET title = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+    [title, boardId]
+  );
+  return 'ok';
 }
 
 export async function loadBoardState(boardId: string, userId: string): Promise<BoardState | null> {
