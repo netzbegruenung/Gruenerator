@@ -92,11 +92,28 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
 The `paddingBottom: insets.bottom` on the composer handles safe area when the keyboard is closed. When the keyboard opens, `KeyboardAvoidingView` adds padding that pushes the composer above the keyboard.
 
-## iOS 26 (Liquid Glass): Navigation, Suche, Glas
+## Navigation nach iOS 26 (Liquid Glass) und Android 17 (Material 3 Expressive)
 
-Verbindlich für `apps/mobile` auf iOS. Android behält seine gezeichnete Leiste (`AppTabBar`) und die runden Such-Knöpfe. Grundlage sind Apples HIG (Materials, Buttons, Sidebars, Toolbars; Stand Dezember 2025), Zitate in PR #6694.
+Verbindlich für `apps/mobile`. Grundlage sind Apples HIG (Materials, Buttons, Sidebars, Toolbars, Sheets; Stand Dezember 2025) und Material 3 Expressive (App bars, Toolbars; developer.android.com „App bars“), Zitate in PR #6694. Android behält seine gezeichnete Tab-Leiste (`AppTabBar`); alles andere gilt für beide Plattformen, wo nicht anders vermerkt.
 
-**Tab-Leiste**
+**Kopfleiste (beide Plattformen)**
+
+- Eine Kopfleiste für alle Seiten: `ScreenScaffold`. Keine selbstgebauten Kopfzeilen daneben.
+- Links genau ein Navigations-Symbol: Menü auf Tab-Seiten, Zurück-Chevron auf geschobenen Seiten, × auf Vollbild-Dialogen. Symbole statt Text; nie „Zurück“ oder „Schließen“ als Beschriftung (HIG: „Use the standard Back and Close buttons“).
+- Rechts nur die wichtigsten Aktionen als Symbole, Rest ins „…“-Menü. Apple: höchstens drei Gruppen; Text-Aktionen (z. B. „Bearbeiten“) von Symbolen getrennt halten.
+- Titel kurz (HIG: unter 15 Zeichen, damit Platz für Bedienelemente bleibt), eine Zeile, gekürzt statt umbrochen.
+- Seiten-Suche ist eine Aktion dieser Leiste (siehe **Suche**), kein Feld im Inhalt.
+- Android 17 kennt neben der kleinen Leiste die flexiblen mittleren/großen Kopfleisten (Untertitel, zentriert möglich) und Scroll-Verhalten (einklappen und wiederkommen / einklappen bis ganz oben). iOS hat dafür den großen Titel, der beim Scrollen in die Leiste wandert.
+
+**Sheets und Dialoge**
+
+- Ein Sheet ist für eine kurze, abgeschlossene Aufgabe; lange oder verzweigte Abläufe werden geschobene Seiten (HIG: „For complex or prolonged user flows, consider alternatives to sheets“).
+- iOS: „Abbrechen“ (bzw. ×) links, „Fertig“ rechts als einzige Hauptaktion; „Fertig“ nur zusammen mit „Abbrechen“; nie alle drei (Abbrechen, Fertig, Zurück) zugleich. „Zurück“ schließt kein Sheet, sondern führt nur einen Schritt im Sheet zurück.
+- Wegwischen nach unten muss gehen; bei ungespeicherten Änderungen erst nachfragen.
+- Ein Sheet mit mehreren Höhen (Detents) bekommt einen Griff; auf dem iPhone die halbe Höhe anbieten, wenn der Inhalt schrittweise aufgeht.
+- Android: Vollbild-Dialog mit × links und Hauptaktion rechts; unten die schmalere Werkzeugleiste (docked toolbar) statt der alten Bottom App Bar.
+
+**Tab-Leiste (iOS)**
 
 - iOS nimmt UIKits eigene Leiste (`components/navigation/NativeTabBar.tsx`, `expo-router/native-tabs`): Liquid Glass, mit Beschriftung. Dieselben Plätze wie `AppTabBar` (Start, zwei angeheftete, Tools).
 - **Icons sind die von Web und Android**, als Template-PNG aus `assets/tab-icons/`. UIKit zeichnet nur Bilder, keine SVG-Komponenten; SF Symbols sahen anders aus als Web. Neues oder geändertes Leisten-Icon: Geometrie in `scripts/build-tab-icons.ts` nachziehen und `pnpm --filter @gruenerator/mobile tab-icons` laufen lassen (macOS, rendert mit `sips`).
