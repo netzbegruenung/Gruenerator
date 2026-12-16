@@ -40,6 +40,8 @@ import {
   makeBlogPublishTool,
   makeBlogReadTool,
   makeBlogWriteTool,
+  realLineBreaks,
+  replacePassages,
 } from './siteBlogTools.js';
 
 import type { PersonalToolCtx } from './personalDataTools.js';
@@ -193,5 +195,32 @@ describe('blog_artikel_loeschen', () => {
     m.trash.mockResolvedValue({ ok: false, reason: 'forbidden', message: 'Nur Admins' });
     const result = await runner(makeBlogDeleteTool)({ site: 'anna', artikel: 'radweg' });
     expect(result['error']).toBe('Nur Admins');
+  });
+});
+
+describe('ersetzen and twice-escaped line breaks', () => {
+  it('repairs a text that arrives with the characters \\n instead of line breaks', () => {
+    expect(realLineBreaks('Eins.\\n\\n## Zwei')).toBe('Eins.\n\n## Zwei');
+    // A real line break means the text came through right; a `\n` in it is then meant.
+    expect(realLineBreaks('C:\\new\nZeile')).toBe('C:\\new\nZeile');
+  });
+
+  it('replaces only the named passage and leaves pictures and the rest as they were', () => {
+    const text = 'Wir pflanzen 200 neue Bäume.\n\n![Wald](stock:wald)\n\n## Wie es weitergeht';
+    const result = replacePassages(text, [
+      { alt: 'Wir pflanzen 200 neue Bäume.', neu: 'Es kommen 200 neue Bäume.' },
+    ]);
+    expect(result).toEqual({
+      ok: true,
+      text: 'Es kommen 200 neue Bäume.\n\n![Wald](stock:wald)\n\n## Wie es weitergeht',
+    });
+  });
+
+  it('refuses a passage that is missing or not unique', () => {
+    expect(replacePassages('A. B.', [{ alt: 'C.', neu: 'D.' }])).toMatchObject({ ok: false });
+    expect(replacePassages('Ja. Ja.', [{ alt: 'Ja.', neu: 'Nein.' }])).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('2-mal') as unknown,
+    });
   });
 });

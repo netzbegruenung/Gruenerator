@@ -785,6 +785,8 @@ export interface SiteScope {
   selection: { pageId?: string; blockId?: string; itemId?: string } | null;
   /** The draft outline at the start of the turn (JSON), or null when too large or unreadable. */
   outline: string | null;
+  /** The blog article open in the article editor, when the turn comes from there. */
+  article?: { id: string; title: string } | null;
 }
 
 export interface ChatGraphState {

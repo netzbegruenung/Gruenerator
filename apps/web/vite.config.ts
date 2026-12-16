@@ -228,6 +228,10 @@ export default defineConfig(({ command }) => ({
         __dirname,
         '../../packages/contracts/src/richtext/presentationDoc.ts'
       ),
+      '@gruenerator/contracts/site-markdown': path.resolve(
+        __dirname,
+        '../../packages/contracts/src/richtext/siteMarkdown.ts'
+      ),
       '@gruenerator/contracts/site-ydoc': path.resolve(
         __dirname,
         '../../packages/contracts/src/richtext/siteDoc.ts'
