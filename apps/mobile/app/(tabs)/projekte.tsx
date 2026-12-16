@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 
 import { Button } from '../../components/common/Button';
-import { NeutralBackdrop } from '../../components/common/NeutralBackdrop';
+import { useNeutralPageColor } from '../../components/common/NeutralBackdrop';
 import { SearchFab } from '../../components/common/SearchFab';
 import { SkeletonBar, SkeletonGroup } from '../../components/common/Skeleton';
 import { ScreenScaffold } from '../../components/navigation/ScreenScaffold';
@@ -68,6 +68,7 @@ export default function ProjekteScreen() {
   // A second tap on the tab scrolls back to the top (Android; iOS does it natively).
   const scrollRef = useRef<ScrollViewInstance>(null);
   useScrollToTop(scrollRef);
+  const pageColor = useNeutralPageColor();
 
   const [showArchived, setShowArchived] = useState(false);
   const [query, setQuery] = useState('');
@@ -245,7 +246,7 @@ export default function ProjekteScreen() {
   }
 
   return (
-    <ScreenScaffold backdrop={<NeutralBackdrop />} title="Projekte">
+    <ScreenScaffold pageColor={pageColor} title="Projekte">
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={[styles.column, styles.scrollContent]}

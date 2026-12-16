@@ -9,7 +9,7 @@ import { RefreshControl, ScrollView, StyleSheet, type ScrollViewInstance } from 
 import { MEDIATHEK_QUERY_KEY } from '../../hooks/useMediathek';
 import { colors, spacing } from '../../theme';
 import { GRID_MAX_WIDTH } from '../../theme/layout';
-import { NeutralBackdrop } from '../common/NeutralBackdrop';
+import { useNeutralPageColor } from '../common/NeutralBackdrop';
 import { SearchFab } from '../common/SearchFab';
 import { ScreenScaffold } from '../navigation/ScreenScaffold';
 import { useShareToken } from '../studio-assets/useShareToken';
@@ -37,6 +37,7 @@ export function WorkplaceScreen() {
   // A second tap on the tab scrolls back to the top (Android; iOS does it natively).
   const scrollRef = useRef<ScrollViewInstance>(null);
   useScrollToTop(scrollRef);
+  const pageColor = useNeutralPageColor('green');
 
   // A design made in the web viewer (format strip, a Vorlage) or edited there is
   // new or changed when the person comes back; web's list refreshes on its own
@@ -78,7 +79,7 @@ export function WorkplaceScreen() {
   };
 
   return (
-    <ScreenScaffold title="Workplace" backdrop={<NeutralBackdrop tone="green" />}>
+    <ScreenScaffold title="Workplace" pageColor={pageColor}>
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={styles.content}

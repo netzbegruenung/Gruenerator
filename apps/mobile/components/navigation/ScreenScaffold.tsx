@@ -1,8 +1,7 @@
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { BottomTabBarHeightContext } from 'expo-router/tabs';
 import { type ReactElement, type ReactNode, useContext, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, useColorScheme } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Platform, useColorScheme } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useContentColumn } from '../../hooks/useLayout';
@@ -40,6 +39,17 @@ import { SidebarMenuButton } from './SidebarMenuButton';
  *
  * `titleNode` replaces the title text in the middle of the bar — the workplace
  * shell puts its Chat | Arbeiten pills there.
+ *
+ * `pageColor` paints the page in one flat colour instead of the app gradient.
+ * A tab screen that scrolls uses it rather than a `backdrop`: on iOS the native
+ * tab bar finds a tab's scroll view only by following each view's FIRST subview
+ * (react-native-screens `RNSScrollViewFinder`), and shrinking on scroll,
+ * scroll-to-top on a second tap and the inset above the bar all hang on that.
+ * So on iOS the content comes first in the tree and the header after it, laid
+ * out on top by `column-reverse` (VoiceOver reads by position, so the header
+ * still comes first), and nothing may be drawn as a view in front of it — the
+ * gradient and `pageColor` are the container's own background. A `backdrop`
+ * view still has to come first to sit behind, so a screen with one gives that up.
  */
 export function ScreenScaffold({
   title,
@@ -48,6 +58,7 @@ export function ScreenScaffold({
   backdrop,
   onBack,
   headerRight,
+  pageColor,
 }: {
   title: string;
   titleNode?: ReactElement;
@@ -55,6 +66,7 @@ export function ScreenScaffold({
   backdrop?: ReactNode;
   onBack?: () => void;
   headerRight?: ReactElement | null;
+  pageColor?: string;
 }) {
   const right = headerRight === undefined ? <ProfileMenu /> : headerRight;
   const colorScheme = useColorScheme();
@@ -76,62 +88,74 @@ export function ScreenScaffold({
   // on the bar. Outside the tabs there is no bar.
   const tabBarHeight = useContext(BottomTabBarHeightContext) ?? 0;
 
-  const body = (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <LinearGradient
-        colors={
-          colorScheme === 'dark'
-            ? [colors.grey[950], colors.grey[950]]
-            : [colors.white, 'rgba(95, 133, 117, 0.05)']
-        }
-        style={StyleSheet.absoluteFill}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-      />
-      {backdrop}
-      <View style={[headerColumn, styles.header]}>
-        <View style={[styles.headerSide, sideStyle]}>
-          {onBack ? (
-            <Pressable
-              onPress={onBack}
-              hitSlop={8}
-              accessibilityLabel="Zurück"
-              accessibilityRole="button"
-              style={styles.backButton}
-            >
-              <Ionicons name="chevron-back" size={26} color={theme.text} />
-            </Pressable>
-          ) : (
-            <SidebarMenuButton color={theme.text} size={24} />
-          )}
-        </View>
-        {/* Agent names run longer than the tab titles this header was built
-              for — without this a long one wraps and grows the whole bar. */}
-        {titleNode ?? (
-          <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
-            {title}
-          </Text>
+  const dark = colorScheme === 'dark';
+  const pageBackground = pageColor
+    ? { backgroundColor: pageColor }
+    : dark
+      ? { backgroundColor: colors.grey[950] }
+      : { backgroundImage: `linear-gradient(${colors.white}, rgba(95, 133, 117, 0.05))` };
+
+  const header = (
+    <View style={[headerColumn, styles.header]}>
+      <View style={[styles.headerSide, sideStyle]}>
+        {onBack ? (
+          <Pressable
+            onPress={onBack}
+            hitSlop={8}
+            accessibilityLabel="Zurück"
+            accessibilityRole="button"
+            style={styles.backButton}
+          >
+            <Ionicons name="chevron-back" size={26} color={theme.text} />
+          </Pressable>
+        ) : (
+          <SidebarMenuButton color={theme.text} size={24} />
         )}
-        <View style={[styles.headerSide, styles.headerSideRight, sideStyle]}>
-          {right ? (
-            <View
-              style={styles.headerRightContent}
-              onLayout={(e) => setSideWidth(Math.ceil(e.nativeEvent.layout.width))}
-            >
-              {right}
-            </View>
-          ) : null}
-        </View>
       </View>
-      <View style={[styles.container, { marginBottom: tabBarHeight }]}>{children}</View>
-    </SafeAreaView>
+      {/* Agent names run longer than the tab titles this header was built
+            for — without this a long one wraps and grows the whole bar. */}
+      {titleNode ?? (
+        <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
+          {title}
+        </Text>
+      )}
+      <View style={[styles.headerSide, styles.headerSideRight, sideStyle]}>
+        {right ? (
+          <View
+            style={styles.headerRightContent}
+            onLayout={(e) => setSideWidth(Math.ceil(e.nativeEvent.layout.width))}
+          >
+            {right}
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+  const content = (
+    <View style={[styles.container, { marginBottom: tabBarHeight }]}>{children}</View>
   );
 
-  return <View style={styles.container}>{body}</View>;
+  // The background sits on the SafeAreaView itself, not on a wrapping View:
+  // Fabric gives a View with only a background its own native view but still
+  // mounts its children into the parent, so that empty view would come first.
+  return (
+    <SafeAreaView
+      style={[styles.container, pageBackground, CONTENT_FIRST && styles.contentFirst]}
+      edges={['top', 'left', 'right']}
+    >
+      {backdrop}
+      {CONTENT_FIRST ? content : header}
+      {CONTENT_FIRST ? header : content}
+    </SafeAreaView>
+  );
 }
+
+/** See the doc comment: only iOS's native tab bar looks for the scroll view. */
+const CONTENT_FIRST = Platform.OS === 'ios';
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  contentFirst: { flexDirection: 'column-reverse' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

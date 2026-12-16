@@ -26,7 +26,7 @@ import { useToolFavoritesStore } from '../../stores/toolFavoritesStore';
 import { colors, darkTheme, lightTheme, spacing, BODY_FONT, HEADING_FONT_BOLD } from '../../theme';
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
 import { route } from '../../types/routes';
-import { NeutralBackdrop } from '../common/NeutralBackdrop';
+import { useNeutralPageColor } from '../common/NeutralBackdrop';
 import { MenuIcon } from '../icons/WebMirrorIcons';
 import { ScreenScaffold } from '../navigation/ScreenScaffold';
 import { WissenHeadlines } from '../wissen/WissenHeadlines';
@@ -56,6 +56,7 @@ export function ToolsScreen() {
   // A second tap on the tab scrolls back to the top (Android; iOS does it natively).
   const scrollRef = useRef<ScrollViewInstance>(null);
   useScrollToTop(scrollRef);
+  const pageColor = useNeutralPageColor('grey');
   const { showActionSheetWithOptions } = useActionSheet();
   const monitorLocale = useMonitorLocale();
   const tools = [...PLACE_TILES, ...useStudioTools(), ...useToolTiles()];
@@ -113,7 +114,7 @@ export function ToolsScreen() {
   };
 
   return (
-    <ScreenScaffold title="Tools" backdrop={<NeutralBackdrop tone="grey" />}>
+    <ScreenScaffold title="Tools" pageColor={pageColor}>
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
         <WissenHeadlines
           locale={monitorLocale}
