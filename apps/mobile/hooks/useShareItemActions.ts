@@ -8,7 +8,6 @@ import {
   type GroupFeedItem,
 } from '@gruenerator/shared/groups';
 import { useAuthStore } from '@gruenerator/shared/stores';
-import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { Alert } from 'react-native';
@@ -48,7 +47,6 @@ export function useShareItemActions(
 
   return useMemo(() => {
     const fail = (error: Error) => useNoticeStore.getState().show('error', error.message);
-    const done = () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     return {
       actionsFor: (item) =>
         item.post
@@ -71,19 +69,16 @@ export function useShareItemActions(
             {
               text: 'Löschen',
               style: 'destructive',
-              onPress: () => deletePost(item.id, { onSuccess: done, onError: fail }),
+              onPress: () => deletePost(item.id, { onError: fail }),
             },
           ]);
         } else if (action === 'write' || action === 'read') {
           const write = action === 'write';
           if (write === item.projectWrite) return;
-          setWrite({ contentId: item.id, write }, { onSuccess: done, onError: fail });
+          setWrite({ contentId: item.id, write }, { onError: fail });
         } else if (action === 'pin' || action === 'unpin') {
           if (!item.share) return;
-          updateShare(
-            { shareId: item.share.shareId, pinned: action === 'pin' },
-            { onSuccess: done, onError: fail }
-          );
+          updateShare({ shareId: item.share.shareId, pinned: action === 'pin' }, { onError: fail });
         } else if (action === 'note') {
           if (!item.share || !groupId) return;
           router.push({
@@ -102,7 +97,7 @@ export function useShareItemActions(
                 onPress: () =>
                   removeContent(
                     { contentId: item.id, contentType: item.contentType },
-                    { onSuccess: done, onError: fail }
+                    { onError: fail }
                   ),
               },
             ]

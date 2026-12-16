@@ -1,6 +1,5 @@
 import { useAttachGroupWolkeFolder } from '@gruenerator/shared/groups';
 import { checkCloudShareLink } from '@gruenerator/shared/utils';
-import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
@@ -43,8 +42,6 @@ export default function ProjektWolkeScreen() {
         onSuccess: (result) => {
           if (result.source.lastError) {
             useNoticeStore.getState().show('error', result.source.lastError);
-          } else {
-            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           }
           router.back();
         },

@@ -1,5 +1,4 @@
 import { PROJECT_TAB_LABELS } from '@gruenerator/shared/groups';
-import * as Haptics from 'expo-haptics';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '../../hooks/useTheme';
@@ -40,10 +39,7 @@ export function ProjectTabBar({
         return (
           <Pressable
             key={tab}
-            onPress={() => {
-              if (!selected) void Haptics.selectionAsync();
-              onSelect(tab);
-            }}
+            onPress={() => onSelect(tab)}
             accessibilityRole="tab"
             accessibilityLabel={news > 0 ? `${name}, ${news} neu` : name}
             accessibilityState={{ selected }}

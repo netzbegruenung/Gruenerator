@@ -131,7 +131,7 @@ export function LibrarySection({ search }: { search: string }) {
   };
 
   const duplicate = (item: Canvas) =>
-    void library.duplicate(item.id).then(
+    void library.duplicate(item).then(
       (ok) => {
         if (!ok) Alert.alert('Duplizieren fehlgeschlagen', 'Bitte versuche es erneut.');
       },

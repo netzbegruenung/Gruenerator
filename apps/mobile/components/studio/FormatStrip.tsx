@@ -1,5 +1,4 @@
 import { useUserProfileStore } from '@gruenerator/chat/stores';
-import { type StudioFormat } from '@gruenerator/shared/studio';
 import { useRouter, type Href } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 
@@ -10,14 +9,13 @@ import { MenuIcon } from '../icons/WebMirrorIcons';
 import { WORKPLACE_TOOLS } from '../tools/toolsConfig';
 
 import { FormatSymbol } from './formatSymbols';
-import { useAppStudioFormats, useOpenStudioFormat } from './studioFormatsApp';
+import { useOpenStudioFormat, type AppTile } from './studioFormatsApp';
 
 const BOX = 88;
 const TILE_WIDTH = 104;
 
 /** The symbol's height so that it fits the square box in the format's proportions. */
-function symbolHeight(format: StudioFormat): number {
-  const [width, height] = format.ratio;
+function symbolHeight([width, height]: readonly [number, number]): number {
   return width > height ? Math.round((BOX * height) / width) : BOX;
 }
 
@@ -27,9 +25,8 @@ function symbolHeight(format: StudioFormat): number {
  * sideways like web's. After the formats come the app's two Studio tools that
  * are not a format (Profilbild, Sticker & Hintergründe), each on its tool tile.
  */
-export function FormatStrip() {
+export function FormatStrip({ tiles }: { tiles: AppTile[] }) {
   const theme = useTheme();
-  const formats = useAppStudioFormats();
   const open = useOpenStudioFormat();
   const router = useRouter();
   const isDark = useColorScheme() === 'dark';
@@ -42,24 +39,39 @@ export function FormatStrip() {
       contentContainerStyle={styles.strip}
       accessibilityLabel="Neu erstellen"
     >
-      {formats.map((format) => (
-        <Pressable
-          key={format.id}
-          onPress={() => open(format)}
-          accessibilityRole="button"
-          accessibilityLabel={`${format.title}, ${format.detail}`}
-          style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
-        >
-          <View style={styles.box}>
-            <View style={[styles.sheet, { borderColor: theme.border }]}>
-              <FormatSymbol id={format.id} locale={locale} height={symbolHeight(format)} />
+      {tiles.map((entry) => {
+        const { tile } = entry;
+        const height = symbolHeight(tile.ratio);
+        return (
+          <Pressable
+            key={tile.id}
+            onPress={() => open(entry)}
+            accessibilityRole="button"
+            accessibilityLabel={`${tile.title}, ${tile.detail}`}
+            style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+          >
+            <View style={styles.box}>
+              <View style={[styles.sheet, { borderColor: theme.border }]}>
+                {entry.format ? (
+                  <FormatSymbol id={entry.format.id} locale={locale} height={height} />
+                ) : (
+                  // A tile newer than this build has no drawing: a blank sheet in its proportions.
+                  <View
+                    style={{
+                      height,
+                      width: (height * tile.ratio[0]) / tile.ratio[1],
+                      backgroundColor: theme.surface,
+                    }}
+                  />
+                )}
+              </View>
             </View>
-          </View>
-          <Text style={[styles.title, { color: theme.text }]} numberOfLines={2}>
-            {format.title}
-          </Text>
-        </Pressable>
-      ))}
+            <Text style={[styles.title, { color: theme.text }]} numberOfLines={2}>
+              {tile.title}
+            </Text>
+          </Pressable>
+        );
+      })}
       {WORKPLACE_TOOLS.map((tool) => {
         const tone = getToolTheme(tool.id, isDark);
         return (

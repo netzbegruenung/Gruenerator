@@ -1,6 +1,5 @@
 import { groupContentKey } from '@gruenerator/shared/groups';
 import { useQueryClient } from '@tanstack/react-query';
-import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
@@ -43,7 +42,6 @@ export default function ProjektTextScreen() {
         groupId: id,
       });
       void queryClient.invalidateQueries({ queryKey: groupContentKey(id) });
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.back();
     } catch (err) {
       useNoticeStore
