@@ -6,8 +6,9 @@ import {
 } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { useAuth } from '@gruenerator/shared/hooks';
+import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -17,14 +18,16 @@ import {
   Text,
   useWindowDimensions,
   View,
+  type ViewInstance,
 } from 'react-native';
 import { useKeyboardState } from 'react-native-keyboard-controller';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../../../hooks/useTheme';
 import { BODY_FONT, colors, HEADING_FONT_BOLD, spacing } from '../../../theme';
 import { SCREEN_EDGE } from '../../../theme/layout';
 import { AssistantThread } from '../../chat/AssistantThread';
-import { ScreenScaffold } from '../../navigation/ScreenScaffold';
+import { ChatBackdrop } from '../../chat/ChatBackdrop';
 
 import { CreatePreviewWebView } from './CreatePreviewWebView';
 import { EMPTY_CREATOR_STATE, mergeSketch, type CreatorState } from './creatorState';
@@ -57,6 +60,10 @@ export function SiteCreateScreen() {
   const { user } = useAuth();
   const firstName = user?.display_name?.trim().split(/\s+/)[0] ?? null;
   const [thread, setThread] = useState<ThreadState>({ status: 'idle' });
+  const router = useRouter();
+  // Absolute children measure from the outer edge, not from the safe-area padding.
+  const insets = useSafeAreaInsets();
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/(focused)/sites'));
 
   const start = () => {
     setThread({ status: 'loading' });
@@ -75,7 +82,10 @@ export function SiteCreateScreen() {
   };
 
   return (
-    <ScreenScaffold title="Neue Website" headerRight={null}>
+    // No header bar: the phone and the chat take the whole screen, a floating „Schließen"
+    // sits top right over the phone's margin.
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      <ChatBackdrop />
       {thread.status === 'ready' ? (
         <SiteCreatorChatProvider threadId={thread.threadId}>
           <CreatorConversation firstName={firstName} theme={theme} />
@@ -89,7 +99,24 @@ export function SiteCreateScreen() {
           onStart={start}
         />
       )}
-    </ScreenScaffold>
+      <Pressable
+        onPress={close}
+        accessibilityRole="button"
+        accessibilityLabel="Schließen"
+        hitSlop={8}
+        style={({ pressed }) => [
+          styles.close,
+          {
+            top: insets.top + spacing.small,
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
+          },
+          pressed && styles.pressed,
+        ]}
+      >
+        <Ionicons name="close" size={22} color={theme.text} />
+      </Pressable>
+    </SafeAreaView>
   );
 }
 
@@ -149,6 +176,12 @@ function CreatorConversation({ firstName, theme }: { firstName: string | null; t
   const { height } = useWindowDimensions();
   const keyboardOpen = useKeyboardState((s) => s.isVisible);
   const [state, setState] = useState<CreatorState>(EMPTY_CREATOR_STATE);
+  // The thread's keyboard avoidance measures from its own top, which here sits below the
+  // header and the phone: without this the composer stays behind the keyboard.
+  const chatRef = useRef<ViewInstance>(null);
+  const [chatTop, setChatTop] = useState(0);
+  const measureChat = () =>
+    chatRef.current?.measureInWindow((_x: number, y: number) => setChatTop(Math.round(y)));
 
   const creator = useMemo<SiteCreatorContextValue>(
     () => ({
@@ -195,13 +228,16 @@ function CreatorConversation({ firstName, theme }: { firstName: string | null; t
             <Text style={styles.editorLabel}>Im Editor öffnen</Text>
           </Pressable>
         ) : null}
-        <View style={styles.chat}>
+        <View ref={chatRef} style={styles.chat} onLayout={measureChat}>
           <AssistantThread
             theme={theme}
+            transparent
+            keyboardVerticalOffset={chatTop}
             openingMessage={SITE_CREATE_OPENING.text}
             placeholder={SITE_CREATE_OPENING.example}
             composerHint={SITE_CREATE_OPENING.hint}
             attachOnly
+            followLatest
             {...(state.sketch.frage && { composerHeader: <YesNo theme={theme} /> })}
           />
         </View>
@@ -241,6 +277,17 @@ export function YesNo({ theme }: { theme: Theme }) {
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  close: {
+    position: 'absolute',
+    right: SCREEN_EDGE,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   start: {
     flex: 1,
     justifyContent: 'center',

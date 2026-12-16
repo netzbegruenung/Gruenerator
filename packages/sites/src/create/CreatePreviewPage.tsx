@@ -47,7 +47,7 @@ export function CreatePreviewPage() {
   }, []);
 
   return (
-    <div className="site-create h-dvh">
+    <div className="site-create fixed inset-0">
       <div className="site-create__stage relative flex h-full min-w-0 flex-col items-center bg-surface p-3">
         <DeviceFrame device="phone">
           <CreatePhone

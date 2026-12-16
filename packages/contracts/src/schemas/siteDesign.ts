@@ -50,8 +50,7 @@ export function withSiteDesign(
  */
 export const SITE_CREATE_OPENING = {
   text: 'Erzähl mir in ein paar Sätzen von dir: wer du bist, wofür du kandidierst und welche Themen dir wichtig sind. Stichpunkte reichen, ein Lebenslauf oder Flyer als PDF auch. Du siehst deine Website dabei entstehen und kannst danach alles im Editor ändern.',
-  example:
-    'Ich bin Anna, Erzieherin, und kandidiere für den Gemeinderat in Freiburg. Mir sind Radwege und Kinderbetreuung wichtig.',
+  example: 'Erzähl kurz von dir …',
   hint: 'Nichts wird veröffentlicht: Deine Website bleibt ein Entwurf, bis du sie freigibst.',
 } as const;
 

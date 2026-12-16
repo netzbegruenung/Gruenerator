@@ -88,10 +88,7 @@ export function CreatePreviewWebView({
   const url = minted.session === session ? minted.url : null;
 
   return (
-    <View
-      style={[styles.frame, { backgroundColor: theme.surface }, style]}
-      accessibilityLabel="Vorschau deiner Website"
-    >
+    <View style={[styles.frame, style]} accessibilityLabel="Vorschau deiner Website">
       {url ? (
         <WebView
           ref={webViewRef}
