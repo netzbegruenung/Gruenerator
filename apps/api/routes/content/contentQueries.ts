@@ -9,6 +9,7 @@ import {
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { CANVAS_SUBTYPE } from '../../services/canvas/canvasRepository.js';
+import { canvasThumbnailForClient } from '../../services/media/thumbnailUrl.js';
 import {
   USER_VISIBLE_SHARE_STATUSES,
   creationFeedWhere,
@@ -448,7 +449,7 @@ function toCanvasItem(row: CanvasRow): CanvasContentItem {
     deleteEndpoint: `/api/canvas/${row.id}`,
     creatorName: row.creator_name,
     accessType: toAccessType(row.access_type),
-    thumbnailUrl: row.thumbnail_url,
+    thumbnailUrl: canvasThumbnailForClient(row.id, row.thumbnail_url),
     format: row.format,
     pageCount: row.page_count,
   };

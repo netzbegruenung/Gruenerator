@@ -34,7 +34,7 @@ import {
   type QueryRunner,
 } from '../docs/CollaborativeDocumentService.js';
 import { type TxQuery } from '../groups/createInGroup.js';
-import { buildCanvasThumbnailUrl } from '../media/thumbnailUrl.js';
+import { canvasThumbnailForClient } from '../media/thumbnailUrl.js';
 import { type UploadSource } from '../sharedMediaService.js';
 
 export const CANVAS_SUBTYPE = 'canvas';
@@ -182,7 +182,7 @@ function rowToCanvasListItem(row: Omit<CanvasJoinedRow, 'initial_state'>): Canva
     //
     // Full size rather than a tile, because the mobile canvas viewer downloads
     // exactly this URL into the photo gallery.
-    thumbnail_url: buildCanvasThumbnailUrl(row.id, row.thumbnail_url, {}) ?? row.thumbnail_url,
+    thumbnail_url: canvasThumbnailForClient(row.id, row.thumbnail_url, {}),
     page_count: row.page_count,
     format: row.format,
     ...(row.share_mode ? { share_mode: row.share_mode as CanvasDocument['share_mode'] } : {}),

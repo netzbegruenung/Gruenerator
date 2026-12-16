@@ -17,7 +17,7 @@ import {
 import type { GroupContentType } from '@gruenerator/contracts';
 
 vi.mock('../media/thumbnailUrl.js', () => ({
-  buildCanvasThumbnailUrl: (id: string, stored: string | null) =>
+  canvasThumbnailForClient: (id: string, stored: string | null) =>
     stored ? `signed:${id}:${stored}` : null,
 }));
 
