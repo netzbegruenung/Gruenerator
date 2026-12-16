@@ -128,7 +128,7 @@ describe('buildRecipeCatalog', () => {
     expect(mentions).toContain('presse');
   });
 
-  it('drops a recipe the instance names, and keeps its category siblings', async () => {
+  it('offers the Reel recipe on bgst like everywhere else', async () => {
     const entries = await buildRecipeCatalog({
       userLocale: 'de-DE',
       userId: null,
@@ -136,7 +136,7 @@ describe('buildRecipeCatalog', () => {
       instanceId: 'bgst',
     });
     const mentions = entries.map((e) => e.mention);
-    expect(mentions).not.toContain('reel');
+    expect(mentions).toContain('reel');
     expect(mentions).toContain('instagram');
     expect(mentions).toContain('facebook');
   });

@@ -84,6 +84,10 @@ export {
 // Hooks
 export { useMediaLibrary, MEDIA_LIBRARY_QUERY_KEY } from './hooks/useMediaLibrary.js';
 export { useMediaUpload, type ResumableUpload } from './hooks/useMediaUpload.js';
+export {
+  useWorkplaceManifest,
+  WORKPLACE_MANIFEST_QUERY_KEY,
+} from './hooks/useWorkplaceManifest.js';
 
 // Stores
 export { useMediaPickerStore, useMediaPicker } from './stores/mediaPickerStore.js';
@@ -97,3 +101,15 @@ export {
   renameOfficeEntry,
   type OfficeEntry,
 } from './officeEntries.js';
+
+// „Deine Inhalte": the list and its card actions, the same for web and app
+export {
+  deleteMediathekItem,
+  duplicateMediathekItem,
+  fetchMediathekPage,
+  MEDIATHEK_QUERY_KEY,
+  mediathekQueryKey,
+  renameMediathekItem,
+  type MediathekItemRef,
+  type MediathekQuery,
+} from './mediathek.js';
