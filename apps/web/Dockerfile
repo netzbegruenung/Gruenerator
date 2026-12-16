@@ -353,6 +353,27 @@ server {
         return 200 "Q8yK19k9s2lP_ljVsbfr0TKG9cG1GxB0xf_FQmdZZak";
     }
 
+    # Universal Links (iOS) and App Links (Android): which paths the Grünerator
+    # app opens instead of the browser. Only paths the app has a screen for
+    # (`apps/mobile/app/+native-intent.tsx` maps them); every other link stays
+    # on the web. The app claims gruenerator.eu only (`associatedDomains` and
+    # `intentFilters` in apps/mobile/app.json), so other instances serving the
+    # same file change nothing. The Android fingerprint is Play's app signing
+    # key, not the upload key.
+    location = /.well-known/apple-app-site-association {
+        default_type application/json;
+        add_header Cache-Control "public, max-age=3600";
+        include /etc/nginx/snippets/security-headers.conf;
+        return 200 '{"applinks":{"details":[{"appIDs":["P74W7SGX8R.de.gruenerator.app"],"components":[{"/":"/join-group/*"},{"/":"/projekte"},{"/":"/marktplatz"}]}]}}';
+    }
+
+    location = /.well-known/assetlinks.json {
+        default_type application/json;
+        add_header Cache-Control "public, max-age=3600";
+        include /etc/nginx/snippets/security-headers.conf;
+        return 200 '[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"de.gruenerator.app","sha256_cert_fingerprints":["BC:4A:68:87:69:03:B4:51:9B:6A:DE:28:54:22:1E:C6:D8:EB:E8:C0:E5:84:12:38:84:A5:86:6F:89:B5:AB:4A"]}}]';
+    }
+
     # Everything else (index.html, config.js, manifest.json, SW)
     # no-cache = store but revalidate via ETag → efficient 304 responses
     location / {

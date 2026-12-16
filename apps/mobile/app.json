@@ -25,7 +25,8 @@
           "UIInterfaceOrientationLandscapeLeft",
           "UIInterfaceOrientationLandscapeRight"
         ]
-      }
+      },
+      "associatedDomains": ["applinks:gruenerator.eu"]
     },
     "android": {
       "package": "de.gruenerator.app",
@@ -41,6 +42,28 @@
           "data": [
             {
               "scheme": "gruenerator"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        },
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "gruenerator.eu",
+              "pathPrefix": "/join-group/"
+            },
+            {
+              "scheme": "https",
+              "host": "gruenerator.eu",
+              "path": "/projekte"
+            },
+            {
+              "scheme": "https",
+              "host": "gruenerator.eu",
+              "path": "/marktplatz"
             }
           ],
           "category": ["BROWSABLE", "DEFAULT"]
@@ -80,8 +103,14 @@
               {
                 "fontFamily": "PT Sans",
                 "fontDefinitions": [
-                  { "path": "./assets/fonts/PTSans-Regular.ttf", "weight": 400 },
-                  { "path": "./assets/fonts/PTSans-Bold.ttf", "weight": 700 }
+                  {
+                    "path": "./assets/fonts/PTSans-Regular.ttf",
+                    "weight": 400
+                  },
+                  {
+                    "path": "./assets/fonts/PTSans-Bold.ttf",
+                    "weight": 700
+                  }
                 ]
               }
             ]
