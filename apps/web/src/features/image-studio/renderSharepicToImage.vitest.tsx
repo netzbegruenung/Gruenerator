@@ -17,9 +17,12 @@ const mounts = vi.hoisted(() => ({
 }));
 const compose = vi.hoisted(() => ({ fn: vi.fn() }));
 const failing = vi.hoisted(() => ({ prepare: 'no' as 'no' | 'reject' | 'stall' | 'slow' }));
-const sentry = vi.hoisted(() => ({ captureException: vi.fn() }));
+const sentry = vi.hoisted(() => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
 
-vi.mock('@sentry/react', () => ({ captureException: sentry.captureException }));
+vi.mock('@sentry/react', () => ({
+  captureException: sentry.captureException,
+  captureMessage: sentry.captureMessage,
+}));
 
 vi.mock('./freitext/composeForRender', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -74,6 +77,7 @@ describe('renderSharepicToImage', () => {
     compose.fn.mockReset();
     failing.prepare = 'no';
     sentry.captureException.mockClear();
+    sentry.captureMessage.mockClear();
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -265,5 +269,46 @@ describe('renderSharepicToImage', () => {
     expect(result).toBeNull();
     expect(compose.fn).not.toHaveBeenCalled();
     expect(mounts.props).toHaveLength(0);
+    // The app's render page only says "no image"; the cause has to be reported here.
+    expect(sentry.captureMessage).toHaveBeenCalledWith('sharepic creator props failed', {
+      tags: { sharepicRender: 'creator-props' },
+      extra: { issues: [{ path: 'creatorSpec.slides', code: 'too_small' }] },
+    });
+  });
+
+  const validCreator = (slide: number) => ({
+    creatorSpec: {
+      locale: 'de-DE',
+      slides: [
+        {
+          background: { kind: 'farbe', color: 'tanne' },
+          position: 'mitte',
+          align: 'links',
+          items: [{ type: 'headline', lines: ['Busse statt Stau'] }],
+          logo: false,
+        },
+      ],
+    },
+    attributions: [null],
+    slide,
+  });
+
+  it('reports a slide the composed deck does not have', async () => {
+    compose.fn.mockResolvedValue({ templateType: 'freeform', format: 'x', slides: [{}] });
+    await expect(renderSharepicToImage('freeform', validCreator(3))).resolves.toBeNull();
+    expect(sentry.captureMessage).toHaveBeenCalledWith('sharepic creator slide failed', {
+      tags: { sharepicRender: 'creator-slide' },
+      extra: { slide: 3, composedSlides: 1, specSlides: 1 },
+    });
+  });
+
+  it('reports a compose that throws', async () => {
+    const boom = new Error('compose broke');
+    compose.fn.mockRejectedValue(boom);
+    await expect(renderSharepicToImage('freeform', validCreator(0))).resolves.toBeNull();
+    expect(sentry.captureException).toHaveBeenCalledWith(boom, {
+      tags: { sharepicRender: 'creator-compose' },
+      extra: { specSlides: 1 },
+    });
   });
 });

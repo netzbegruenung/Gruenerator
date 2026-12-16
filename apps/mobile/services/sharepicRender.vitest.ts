@@ -137,6 +137,34 @@ describe('renderSharepic', () => {
     });
   });
 
+  it('reports a card that keeps failing only once', async () => {
+    connectHost();
+    const failTwice = async (key: string): Promise<void> => {
+      const pending = renderSharepic(key, 'zitat', {});
+      handleRenderHostMessage({
+        type: 'RENDER_ERROR',
+        requestId: posted.at(-1)!.requestId,
+        reason: 'capture returned no image',
+      });
+      handleRenderHostMessage({
+        type: 'RENDER_ERROR',
+        requestId: posted.at(-1)!.requestId,
+        reason: 'capture returned no image',
+      });
+      await expect(pending).resolves.toBeNull();
+    };
+
+    // A remounting card asks for the same picture again.
+    await failTwice('a:v0');
+    await failTwice('a:v0');
+    expect(posted).toHaveLength(4);
+    expect(reportFailure).toHaveBeenCalledOnce();
+
+    // Another card is its own report.
+    await failTwice('b:v0');
+    expect(reportFailure).toHaveBeenCalledTimes(2);
+  });
+
   it('treats a stalled render as a failure', async () => {
     connectHost();
     const pending = renderSharepic('a:v0', 'zitat', {});
