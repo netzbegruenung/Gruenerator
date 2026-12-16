@@ -79,6 +79,7 @@ import { useBeforeUnload, useParams, useSearchParams } from 'react-router-dom';
 import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars';
 import useDarkMode from '../../components/hooks/useDarkMode';
 import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
+import { useCanSeeSites } from '../../config/sitesGate';
 import { useAuth } from '../../hooks/useAuth';
 import { useCollaborationConfig } from '../../hooks/useCollaborationConfig';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
@@ -97,6 +98,7 @@ import { GuestBadge, GUEST_ANIMALS } from './GuestBadge';
 import { getOrCreateGuestIdentity } from './guestIdentity';
 import { blockLines, detectRecipient, stripDetectedBlocks } from './letterDetection';
 import { PdfExportDialog, type PdfExportSubmit } from './PdfExportDialog';
+import { type BlogArticleDraft, PublishToBlogDialog } from './PublishToBlogDialog';
 
 import type { LetterheadChoice } from './LetterheadChooser';
 import type { Block, BlockNoteEditor } from '@blocknote/core';
@@ -254,6 +256,8 @@ function EditorContent() {
   // so a second click has to be blocked rather than queueing another render.
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [showPdfDialog, setShowPdfDialog] = useState(false);
+  const [blogDraft, setBlogDraft] = useState<BlogArticleDraft | null>(null);
+  const canSeeSites = useCanSeeSites();
   const [activeSidebar, setActiveSidebar] = useState<SidebarPanel | null>(null);
   // Sticky: once the chat panel is opened, DocsChatPanel stays mounted to
   // preserve its runtime + Hocuspocus connection across close/reopen. Avoids
@@ -515,6 +519,24 @@ function EditorContent() {
     },
     [docData, editor, exportBlockedBySuggestions]
   );
+
+  /** The live editor's Markdown as a blog article draft; the dialog picks the Website. */
+  const handleExportToBlog = useCallback(async () => {
+    if (!docData || !editor) return;
+    if (exportBlockedBySuggestions()) return;
+    setShowActionsMenu(false);
+    const [{ docMarkdownToArticle }, { isArticleDocEmpty }] = await Promise.all([
+      import('@gruenerator/contracts/site-markdown'),
+      import('@gruenerator/contracts'),
+    ]);
+    const title = docData.title?.trim() || 'Ohne Titel';
+    const article = docMarkdownToArticle(editor.blocksToMarkdownLossy(editor.document), title);
+    if (isArticleDocEmpty(article.body)) {
+      void import('sonner').then(({ toast }) => toast.error('Das Dokument ist leer.'));
+      return;
+    }
+    setBlogDraft({ title, ...article });
+  }, [docData, editor, exportBlockedBySuggestions]);
 
   // Docked in the chat panel: its „Exportieren“ menu commands this editor, since
   // docx/pdf are built from the live editor, not by the server. runPdfExport
@@ -1127,6 +1149,14 @@ function EditorContent() {
                         >
                           Als Text (.txt)
                         </button>
+                        {canSeeSites && !isGuest && (
+                          <button
+                            className="flex items-center gap-2.5 w-full py-2 max-sm:min-h-11 px-3 text-[0.8125rem] text-foreground bg-transparent border-none rounded-lg cursor-pointer text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10 [&_svg]:w-4 [&_svg]:h-4 [&_svg]:text-grey-500"
+                            onClick={() => void handleExportToBlog()}
+                          >
+                            Als Blogbeitrag auf Website …
+                          </button>
+                        )}
                         {cloudTargets.map((provider) => (
                           <button
                             key={provider}
@@ -1323,6 +1353,8 @@ function EditorContent() {
           onSubmit={handlePdfExportSubmit}
         />
       )}
+
+      {blogDraft && <PublishToBlogDialog draft={blogDraft} onClose={() => setBlogDraft(null)} />}
     </div>
   );
 }
