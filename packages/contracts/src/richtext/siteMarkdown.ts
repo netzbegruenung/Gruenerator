@@ -354,11 +354,20 @@ export function articleDocToMarkdown(doc: ArticleDoc | null | undefined): string
  * shows it twice. Models and documents do that often: such a first heading is dropped.
  */
 export function dropTitleHeading(markdown: string, title: string): string {
-  const match = /^\s*#{1,3}[ \t]+(.+?)[ \t]*#*[ \t]*(?:\n|$)/.exec(markdown);
-  if (!match || !title.trim()) return markdown;
+  if (!title.trim()) return markdown;
+  // Cut the first line by index, not by one regex over the whole text: optional runs of
+  // blanks and closing #s next to each other backtrack polynomially (CodeQL js/polynomial-redos).
+  const start = markdown.length - markdown.trimStart().length;
+  const lineEnd = markdown.indexOf('\n', start);
+  const firstLine = markdown.slice(start, lineEnd === -1 ? markdown.length : lineEnd);
+  const match = /^#{1,3}[ \t]+(\S.*)$/.exec(firstLine);
+  if (!match) return markdown;
+  let heading = match[1]!.trim();
+  while (heading.endsWith('#')) heading = heading.slice(0, -1);
   const plain = (text: string) =>
     text.replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
-  return plain(match[1]!) === plain(title) ? markdown.slice(match[0].length).trimStart() : markdown;
+  if (plain(heading) !== plain(title)) return markdown;
+  return lineEnd === -1 ? '' : markdown.slice(lineEnd + 1).trimStart();
 }
 
 const plainText = (nodes: readonly Node[] | undefined): string =>

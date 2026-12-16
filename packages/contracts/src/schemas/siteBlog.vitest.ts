@@ -175,6 +175,12 @@ describe('dropTitleHeading', () => {
     expect(dropTitleHeading('## Anders\n\nText', 'Titel')).toBe('## Anders\n\nText');
     expect(dropTitleHeading('Text\n\n## Titel', 'Titel')).toBe('Text\n\n## Titel');
     expect(dropTitleHeading('## Titel', '')).toBe('## Titel');
+    expect(dropTitleHeading('\n  ## Titel ##  \n\nText', 'Titel')).toBe('Text');
+    expect(dropTitleHeading('# Titel', 'Titel')).toBe('');
+    const tabs = '#' + '\t\t'.repeat(50_000) + 'x';
+    const started = Date.now();
+    expect(dropTitleHeading(tabs, 'Titel')).toBe(tabs);
+    expect(Date.now() - started).toBeLessThan(200);
   });
 });
 
