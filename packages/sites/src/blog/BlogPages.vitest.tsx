@@ -13,6 +13,8 @@ const api = vi.hoisted(() => ({
 vi.mock('@gruenerator/shared/api', () => ({ getContractsClient: () => api }));
 vi.mock('../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1' } }),
+  // No host chat: the editor renders without the chat tab and Grünerieren.
+  useSitesAssistant: () => null,
   useSitesPaths: () => ({
     overview: '/sites',
     site: (handle: string) => `/sites/${handle}`,
