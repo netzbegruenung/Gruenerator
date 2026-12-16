@@ -89,7 +89,7 @@ describe('SiteMediaPicker', () => {
     const onPick = open();
     await userEvent.click(screen.getByRole('tab', { name: 'Unsplash' }));
     await userEvent.click(screen.getByRole('button', { name: 'Foto von Ada' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('aufgebraucht');
+    expect(await screen.findByText(/aufgebraucht/)).toBeInTheDocument();
     expect(onPick).not.toHaveBeenCalled();
     expect(useSiteImagePickerStore.getState().onPick).not.toBeNull();
   });

@@ -17,6 +17,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useState } from 'react';
 
@@ -40,6 +41,8 @@ export function SiteMediaPicker() {
   const close = useSiteImagePickerStore((state) => state.close);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Read out through the central announcer: a region mounting with its text is skipped by some readers.
+  useAnnouncement(error ?? '', 'assertive');
 
   const choose = (url: string) => {
     onPick?.(url);
@@ -106,11 +109,7 @@ export function SiteMediaPicker() {
               value="unsplash"
               className="min-h-[200px] flex-1 overflow-y-auto px-5 py-4"
             >
-              {error && (
-                <p role="alert" className="m-0 mb-3 text-sm text-error">
-                  {error}
-                </p>
-              )}
+              {error && <p className="m-0 mb-3 text-sm text-error">{error}</p>}
               <UnsplashPickerGrid onPick={(image) => void takeFromUnsplash(image)} busy={busy} />
             </TabsContent>
           </Tabs>

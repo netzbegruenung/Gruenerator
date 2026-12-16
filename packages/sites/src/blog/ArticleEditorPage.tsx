@@ -145,8 +145,7 @@ export function ArticleEditorPage({ postId, ...rest }: ArticleEditorPageProps) {
     <ArticleSession
       key={`${post.id}:${generation}`}
       post={post}
-      // Viewers get no chat, like in the site editor.
-      assistant={rest.role === 'viewer' ? null : assistant}
+      assistant={assistant}
       getSelection={getSelection}
       onReload={() => void reload()}
       settleRef={settleRef}
@@ -182,12 +181,14 @@ function ArticleSession({
   getSelection: SitesAssistantTarget['getSelection'];
 }) {
   const draft = useArticleDraft(props.site.id, props.post);
-  const editor = <ArticleEditor {...props} draft={draft} chat={assistant} />;
-  if (!assistant) return editor;
+  const { role } = props;
+  // Viewers get no chat, like in the site editor.
+  if (!assistant || role === 'viewer')
+    return <ArticleEditor {...props} draft={draft} chat={null} />;
   const { Provider } = assistant;
   return (
-    <Provider siteId={props.site.id} role={props.role} getSelection={getSelection}>
-      {editor}
+    <Provider siteId={props.site.id} role={role} getSelection={getSelection}>
+      <ArticleEditor {...props} draft={draft} chat={assistant} />
     </Provider>
   );
 }
