@@ -10,6 +10,8 @@
  */
 import { z } from 'zod';
 
+import { fieldTypeSchema, viewLayoutSchema } from './boards.js';
+
 export const BOARD_OPS_MAX = 50;
 const name = z.string().trim().min(1).max(80);
 /** A card, by its row id from `get_cards`. */
@@ -19,6 +21,18 @@ const column = z.string().trim().min(1).max(120);
 
 export const boardOpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('add_column'), name }),
+  /**
+   * A new field at the end; `options` only for select fields. No `checklist`: the checklist
+   * lives in the one built-in field (`field-checklist`).
+   */
+  z.object({
+    op: z.literal('add_field'),
+    name,
+    fieldType: fieldTypeSchema.exclude(['checklist']),
+    options: z.array(name).max(50).optional(),
+  }),
+  /** A new view, set up as the web board's „Ansicht hinzufügen“. */
+  z.object({ op: z.literal('add_view'), layout: viewLayoutSchema, name: name.optional() }),
   /** `color` must be one of `BOARD_COLUMN_COLORS` (`@gruenerator/shared/utils`). */
   z.object({
     op: z.literal('update_column'),

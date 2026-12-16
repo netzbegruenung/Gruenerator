@@ -916,6 +916,78 @@ describe('boards_tasks', () => {
     );
   });
 
+  describe('fields and views', () => {
+    it('add_field passes type and options straight through', async () => {
+      hasWriteAccess.mockResolvedValue(true);
+      applyOps.mockResolvedValue([
+        { op: 'add_field', note: 'Feld „Priorität" angelegt.', id: 'f1' },
+      ]);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_field',
+        boardId: BOARD_ID,
+        name: 'Priorität',
+        fieldType: 'singleSelect',
+        options: ['Hoch', 'Niedrig'],
+        limit: 15,
+      })) as { ok?: boolean; id?: string };
+      expect(out).toMatchObject({ ok: true, id: 'f1' });
+      expect(applyOps).toHaveBeenCalledWith(
+        BOARD_ID,
+        [
+          {
+            op: 'add_field',
+            name: 'Priorität',
+            fieldType: 'singleSelect',
+            options: ['Hoch', 'Niedrig'],
+          },
+        ],
+        'u1'
+      );
+    });
+
+    it('add_field needs name and fieldType', async () => {
+      hasWriteAccess.mockResolvedValue(true);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_field',
+        boardId: BOARD_ID,
+        name: 'Budget',
+        limit: 15,
+      })) as { error?: string };
+      expect(out.error).toContain('fieldType');
+      expect(applyOps).not.toHaveBeenCalled();
+    });
+
+    it('add_view without a name keeps the default name', async () => {
+      hasWriteAccess.mockResolvedValue(true);
+      applyOps.mockResolvedValue([
+        { op: 'add_view', note: 'Ansicht „Kalender" angelegt.', id: 'v1' },
+      ]);
+      await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_view',
+        boardId: BOARD_ID,
+        layout: 'calendar',
+        limit: 15,
+      });
+      expect(applyOps).toHaveBeenCalledWith(
+        BOARD_ID,
+        [{ op: 'add_view', layout: 'calendar' }],
+        'u1'
+      );
+    });
+
+    it('add_view without write access writes nothing', async () => {
+      hasWriteAccess.mockResolvedValue(false);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_view',
+        boardId: BOARD_ID,
+        layout: 'table',
+        limit: 15,
+      })) as { error?: string };
+      expect(out.error).toContain('Berechtigung');
+      expect(applyOps).not.toHaveBeenCalled();
+    });
+  });
+
   it('get_cards lists columns with card counts', async () => {
     loadBoardState.mockResolvedValue(board);
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {

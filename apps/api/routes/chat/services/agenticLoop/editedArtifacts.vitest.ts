@@ -67,6 +67,8 @@ describe('editedArtifactKinds', () => {
       'link_document',
       'unlink_document',
       'comment_card',
+      'add_field',
+      'add_view',
     ]) {
       expect([...editedArtifactKinds([step('boards_tasks', { args: { action } })], {})]).toEqual([
         'board',

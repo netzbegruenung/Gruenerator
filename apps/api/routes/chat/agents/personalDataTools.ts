@@ -28,7 +28,12 @@
  * SSE cards, timeout, truncation and step recording are layered on by
  * wrapToolsForLoop — these factories only implement data access + confirm emit.
  */
-import { type BoardOp, type CommentBlock } from '@gruenerator/contracts';
+import {
+  fieldTypeSchema,
+  type BoardOp,
+  type CommentBlock,
+  viewLayoutSchema,
+} from '@gruenerator/contracts';
 import { isKiImage } from '@gruenerator/shared/media-library/contentOrigin';
 import {
   BOARD_COLUMN_COLORS,
@@ -1248,7 +1253,7 @@ export function makeBoardsTasksTool(ctx: PersonalToolCtx): Tool {
   return tool({
     description: `Zugriff auf die EIGENEN Boards (Kanban) und deren Karten/Aufgaben.
 
-NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards; bei einem Whiteboard kommen dessen Texte statt Karten), offene Aufgaben boardübergreifend (my_tasks: standardmäßig die der Person zugewiesenen und nicht erledigten; mine=false zeigt alle mit Datum oder Zuständigen, includeDone=true auch erledigte), Karten hinzufügen (add_card, wird bestätigt; mehrere auf einmal über cards in EINEM Aufruf), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign), Spalten verwalten: anlegen (add_column mit columns, hinten angehängt), umbenennen/umfärben (update_column mit column und newName/color), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column hat das Board keine mehr), löschen (delete_column; liegen Karten darin, braucht es moveCardsTo und eine Bestätigung). Spalten-Aktionen werden sofort geschrieben; get_cards nennt die Spalten mit Kartenzahl. Karten archivieren (archive_card, ausgeblendet und wiederherstellbar) und wiederherstellen (restore_card) geht sofort; get_cards mit includeArchived zeigt archivierte. Karte endgültig löschen (delete_card) ist zweistufig — biete Archivieren als Alternative an. Eine Karte ganz lesen (get_card: Beschreibung, Labels, Checklisten mit Punkt-Ids, verknüpfte Dokumente). Labels setzen (set_labels mit labels und labelMode), Checklisten-Punkt anlegen (add_checklist_item mit text, optional checklist) und abhaken oder umbenennen (set_checklist_item mit itemId aus get_card), Dokument verknüpfen oder lösen (link_document/unlink_document mit documentId aus documents) — alles sofort geschrieben. Kommentare einer Karte lesen (list_comments) und kommentieren (comment_card mit text, optional mentions und parentId; zweistufig, weil andere benachrichtigt werden). boardId/cardId stammen aus einer vorherigen Liste. Im Projekt-Chat zeigen list_boards und my_tasks nur die Boards dieses Projekts; scope="all" sucht in allen.
+NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards; bei einem Whiteboard kommen dessen Texte statt Karten), offene Aufgaben boardübergreifend (my_tasks: standardmäßig die der Person zugewiesenen und nicht erledigten; mine=false zeigt alle mit Datum oder Zuständigen, includeDone=true auch erledigte), Karten hinzufügen (add_card, wird bestätigt; mehrere auf einmal über cards in EINEM Aufruf), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign), Spalten verwalten: anlegen (add_column mit columns, hinten angehängt), umbenennen/umfärben (update_column mit column und newName/color), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column hat das Board keine mehr), löschen (delete_column; liegen Karten darin, braucht es moveCardsTo und eine Bestätigung). Spalten-Aktionen werden sofort geschrieben; get_cards nennt die Spalten mit Kartenzahl. Karten archivieren (archive_card, ausgeblendet und wiederherstellbar) und wiederherstellen (restore_card) geht sofort; get_cards mit includeArchived zeigt archivierte. Karte endgültig löschen (delete_card) ist zweistufig — biete Archivieren als Alternative an. Eine Karte ganz lesen (get_card: Beschreibung, Labels, Checklisten mit Punkt-Ids, verknüpfte Dokumente). Labels setzen (set_labels mit labels und labelMode), Checklisten-Punkt anlegen (add_checklist_item mit text, optional checklist) und abhaken oder umbenennen (set_checklist_item mit itemId aus get_card), Dokument verknüpfen oder lösen (link_document/unlink_document mit documentId aus documents) — alles sofort geschrieben. Felder anlegen (add_field mit name, fieldType, bei Auswahlfeldern options) und Ansichten anlegen (add_view mit layout, optional name) geht sofort. Kommentare einer Karte lesen (list_comments) und kommentieren (comment_card mit text, optional mentions und parentId; zweistufig, weil andere benachrichtigt werden). boardId/cardId stammen aus einer vorherigen Liste. Im Projekt-Chat zeigen list_boards und my_tasks nur die Boards dieses Projekts; scope="all" sucht in allen.
 
 FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (YYYY-MM-DD), die Spalte in status — nie als „Zuständig: …" oder „bis …" in die Beschreibung. Zuständig sein kann nur, wer das Board sieht.`,
     inputSchema: z.object({
@@ -1277,6 +1282,8 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         'unlink_document',
         'list_comments',
         'comment_card',
+        'add_field',
+        'add_view',
       ]),
       boardId: z.string().optional(),
       cardId: z.string().optional(),
@@ -1378,6 +1385,22 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         .string()
         .optional()
         .describe('link_document/unlink_document: Id eines Dokuments aus documents list'),
+      name: z
+        .string()
+        .min(1)
+        .max(80)
+        .optional()
+        .describe('add_field: Name des Felds; add_view: Name der Ansicht (sonst der Standardname)'),
+      fieldType: fieldTypeSchema
+        .exclude(['checklist'])
+        .optional()
+        .describe('add_field: Art des Felds'),
+      options: z
+        .array(z.string().min(1).max(80))
+        .max(50)
+        .optional()
+        .describe('add_field: Auswahlwerte für singleSelect/multiSelect'),
+      layout: viewLayoutSchema.optional().describe('add_view: Art der Ansicht'),
       mentions: z
         .array(z.string().min(1).max(120))
         .max(10)
@@ -1773,6 +1796,43 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
               err instanceof BoardCardError
                 ? err.refusal
                 : toUserFacingMessage(err, 'Die Spalten konnten nicht geändert werden.'),
+          };
+        }
+      }
+
+      if (action === 'add_field' || action === 'add_view') {
+        const forbidden = refuseForbiddenAction(state, 'board');
+        if (forbidden) return forbidden;
+        if (!boardId) return { error: `${action} braucht boardId.` };
+        const name = args.name?.trim();
+        let op: BoardOp;
+        if (action === 'add_field') {
+          if (!name || !args.fieldType) return { error: 'add_field braucht name und fieldType.' };
+          const options = (args.options ?? []).map((o) => o.trim()).filter(Boolean);
+          op = {
+            op: 'add_field',
+            name,
+            fieldType: args.fieldType,
+            ...(options.length ? { options } : {}),
+          };
+        } else {
+          if (!args.layout) return { error: 'add_view braucht layout.' };
+          op = { op: 'add_view', layout: args.layout, ...(name ? { name } : {}) };
+        }
+        if (!(await hasWriteAccess(boardId, userId))) {
+          return { error: 'Keine Berechtigung, dieses Board zu bearbeiten.' };
+        }
+        try {
+          const [result] = await applyBoardLiveOps(boardId, [op], userId);
+          const note = result?.note ?? '';
+          groundNote(sourceRegistry, 'Board geändert', note);
+          return { ok: true, note, ...(result?.id ? { id: result.id } : {}) };
+        } catch (err) {
+          return {
+            error:
+              err instanceof BoardCardError
+                ? err.refusal
+                : toUserFacingMessage(err, 'Das Board konnte nicht geändert werden.'),
           };
         }
       }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getBoardDoneStatusId } from './boardCards.js';
+import { BOARD_LABEL_COLORS, getBoardDoneStatusId } from './boardCards.js';
 import { applyBoardOps, type BoardDocJson } from './boardOps.js';
 
 const ctx = { userId: 'u1', now: '2026-12-16T10:00:00.000Z' };
@@ -391,6 +391,83 @@ describe('applyBoardOps', () => {
       expect(
         unlinked.ok && JSON.parse(cell(unlinked.state, 'field-linked-docs') as string)
       ).toEqual([]);
+    });
+  });
+  describe('fields and views', () => {
+    it('add_field singleSelect with options', () => {
+      const result = applyBoardOps(
+        board(),
+        [
+          {
+            op: 'add_field',
+            name: 'Priorität',
+            fieldType: 'singleSelect',
+            options: ['Hoch', 'Niedrig'],
+          },
+        ],
+        ctx
+      );
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      const field = result.state.fields[2] as {
+        id: string;
+        name: string;
+        type: string;
+        order: number;
+        typeOptions: { options: Array<{ id: string; name: string; color: string }> };
+      };
+      expect(field.id).toMatch(/^field-priorita-t-[a-z0-9]{5}$/);
+      expect(field).toMatchObject({ name: 'Priorität', type: 'singleSelect', order: 2 });
+      expect(field.typeOptions.options.map((o) => o.name)).toEqual(['Hoch', 'Niedrig']);
+      expect(field.typeOptions.options[0]?.color).toBe(BOARD_LABEL_COLORS[0]);
+      expect(field.typeOptions.options[1]?.id).toMatch(/^opt-niedrig-/);
+      expect(result.changed.fields).toEqual([2]);
+      expect(result.results[0]).toMatchObject({ note: 'Feld „Priorität" angelegt.', id: field.id });
+    });
+
+    it('add_field of an existing name changes nothing and says so', () => {
+      const result = applyBoardOps(
+        board(),
+        [{ op: 'add_field', name: 'status', fieldType: 'text' }],
+        ctx
+      );
+      expect(result.ok && result.changed.fields).toEqual([]);
+      expect(result.ok && result.results[0]?.note).toBe('Feld „status" gibt es schon.');
+    });
+
+    it('add_view calendar binds the due date field', () => {
+      const result = applyBoardOps(board(), [{ op: 'add_view', layout: 'calendar' }], ctx);
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.changed.views).toBe(true);
+      const view = result.state.views[0] as Record<string, unknown>;
+      expect(view).toMatchObject({
+        name: 'Kalender',
+        layout: 'calendar',
+        dateFieldId: 'field-due-date',
+        filters: [],
+        sorts: [],
+        fieldSettings: [
+          { fieldId: 'field-title', visible: true },
+          { fieldId: 'field-status', visible: true },
+        ],
+      });
+      expect(view['groupByFieldId']).toBeUndefined();
+      expect(view['id']).toMatch(/^view-calendar-/);
+    });
+
+    it('add_view kanban groups by status', () => {
+      const result = applyBoardOps(
+        board(),
+        [{ op: 'add_view', layout: 'kanban', name: 'Team' }],
+        ctx
+      );
+      expect(result.ok && result.state.views[0]).toMatchObject({
+        name: 'Team',
+        layout: 'kanban',
+        groupByFieldId: 'field-status',
+      });
+      expect(result.ok && result.results[0]?.note).toBe('Ansicht „Team" angelegt.');
     });
   });
 });

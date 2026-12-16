@@ -209,7 +209,8 @@ export function applyBoardOpsToDoc(
   const { state, changed } = result;
   doc.transact(() => {
     for (const index of changed.fields) {
-      yFields.delete(index, 1);
+      // An index past the end is a field `add_field` appended.
+      if (index < yFields.length) yFields.delete(index, 1);
       yFields.insert(index, [state.fields[index]]);
     }
     const rowIds = () => yRows.toArray().map((row) => (row as { id?: unknown } | null)?.id);

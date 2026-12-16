@@ -9,7 +9,12 @@
  * between read and write is overwritten. The caller keeps read-apply-write inside one
  * transaction to keep that window as small as it gets.
  */
-import { type BoardOp, type BoardOpRefusalCode, type BoardOpResult } from '@gruenerator/contracts';
+import {
+  type BoardOp,
+  type BoardOpRefusalCode,
+  type BoardOpResult,
+  type ViewLayout,
+} from '@gruenerator/contracts';
 
 import {
   addBoardStatusColumns,
@@ -38,7 +43,7 @@ export interface BoardDocJson {
 }
 
 export interface BoardOpsChanged {
-  /** Indices into `fields` whose entry was replaced. */
+  /** Indices into `fields` whose entry was replaced; an index at the end is an appended field. */
   fields: number[];
   /** Ids of rows that were replaced or appended. */
   rows: string[];
@@ -76,6 +81,19 @@ type RowWithOrigin = BoardRowJson & { statusBeforeDone?: string; archivedAt?: st
 
 const BOARD_TITLE_FIELD_ID = BOARD_FIELD_IDS.TITLE;
 
+/** Default view names, as `VIEW_NAMES` in the web board. */
+const VIEW_NAMES: Record<ViewLayout, string> = {
+  kanban: 'Kanban',
+  table: 'Tabelle',
+  list: 'Liste',
+  calendar: 'Kalender',
+  gantt: 'Gantt',
+};
+
+function rand5(): string {
+  return Math.random().toString(36).slice(2, 7);
+}
+
 /** Ids for checklists and their items, in the web's shape (`rid` in `CardChecklists.tsx`). */
 function itemId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -103,6 +121,7 @@ export function applyBoardOps(
   const changedFields = new Set<number>();
   const changedRows = new Set<string>();
   const removedRows = new Set<string>();
+  let viewsChanged = false;
   const results: BoardOpResult[] = [];
 
   const findCard = (cardId: string) => {
@@ -176,6 +195,54 @@ export function applyBoardOps(
           }
           replaceField(added.index, added.field);
           results.push({ op: op.op, note: `Spalte „${column.name}" angelegt.`, id: column.id });
+          break;
+        }
+        case 'add_field': {
+          const wanted = op.name.toLowerCase();
+          if (state.fields.some((f) => String(f['name'] ?? '').toLowerCase() === wanted)) {
+            results.push({ op: op.op, note: `Feld „${op.name}" gibt es schon.` });
+            break;
+          }
+          const isSelect = op.fieldType === 'singleSelect' || op.fieldType === 'multiSelect';
+          const options = (op.options ?? []).map((optionName, i) => ({
+            id: `opt-${boardOptionSlug(optionName)}-${rand5()}`,
+            name: optionName,
+            color: BOARD_LABEL_COLORS[i % BOARD_LABEL_COLORS.length],
+          }));
+          const order = state.fields.reduce(
+            (max, f) => Math.max(max, typeof f['order'] === 'number' ? f['order'] : 0),
+            0
+          );
+          const field: BoardFieldJson = {
+            id: `field-${boardOptionSlug(op.name)}-${rand5()}`,
+            name: op.name,
+            type: op.fieldType,
+            typeOptions: isSelect ? { options } : {},
+            order: order + 1,
+          };
+          replaceField(state.fields.length, field);
+          results.push({ op: op.op, note: `Feld „${op.name}" angelegt.`, id: field.id });
+          break;
+        }
+        case 'add_view': {
+          const viewName = op.name ?? VIEW_NAMES[op.layout];
+          const view = {
+            id: `view-${op.layout}-${Date.now()}-${rand5()}`,
+            name: viewName,
+            layout: op.layout,
+            ...(op.layout === 'kanban' || op.layout === 'list'
+              ? { groupByFieldId: BOARD_STATUS_FIELD_ID }
+              : {}),
+            ...(op.layout === 'calendar' || op.layout === 'gantt'
+              ? { dateFieldId: BOARD_FIELD_IDS.DUE_DATE }
+              : {}),
+            filters: [],
+            sorts: [],
+            fieldSettings: state.fields.map((f) => ({ fieldId: f.id, visible: true })),
+          };
+          state.views.push(view);
+          viewsChanged = true;
+          results.push({ op: op.op, note: `Ansicht „${viewName}" angelegt.`, id: view.id });
           break;
         }
         case 'update_column': {
@@ -452,7 +519,7 @@ export function applyBoardOps(
       fields: [...changedFields].sort((a, b) => a - b),
       rows: [...changedRows],
       rowsRemoved: [...removedRows],
-      views: false,
+      views: viewsChanged,
     },
     results,
   };

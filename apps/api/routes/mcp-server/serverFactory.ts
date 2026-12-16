@@ -715,7 +715,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     if (contentWrite) {
       registerAiTool(server, 'boards_tasks_write', boardsTool, {
         title: 'Board-Karten bearbeiten',
-        description: `Karten auf den EIGENEN Boards (Kanban) bearbeiten: Karte hinzufügen (add_card), bearbeiten (edit_card), verschieben (move_card), Fälligkeit setzen (set_due), zuweisen (assign). Spalten verwalten: anlegen (add_column mit columns), umbenennen/umfärben (update_column), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column keine), löschen (delete_column; mit Karten braucht es moveCardsTo und zweistufig confirm=true). Karten archivieren (archive_card) und wiederherstellen (restore_card); endgültig löschen (delete_card) nur zweistufig mit confirm=true. Labels setzen (set_labels), Checklisten-Punkte anlegen (add_checklist_item) und abhaken (set_checklist_item mit itemId aus get_card), Dokumente verknüpfen oder lösen (link_document/unlink_document mit documentId aus documents). Kommentieren (comment_card mit text, optional mentions und parentId) nur zweistufig mit confirm=true, weil Erwähnte benachrichtigt werden. boardId und cardId stammen aus boards_tasks; get_cards nennt die Spalten.`,
+        description: `Karten auf den EIGENEN Boards (Kanban) bearbeiten: Karte hinzufügen (add_card), bearbeiten (edit_card), verschieben (move_card), Fälligkeit setzen (set_due), zuweisen (assign). Spalten verwalten: anlegen (add_column mit columns), umbenennen/umfärben (update_column), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column keine), löschen (delete_column; mit Karten braucht es moveCardsTo und zweistufig confirm=true). Karten archivieren (archive_card) und wiederherstellen (restore_card); endgültig löschen (delete_card) nur zweistufig mit confirm=true. Labels setzen (set_labels), Checklisten-Punkte anlegen (add_checklist_item) und abhaken (set_checklist_item mit itemId aus get_card), Dokumente verknüpfen oder lösen (link_document/unlink_document mit documentId aus documents). Felder anlegen (add_field mit name, fieldType, bei Auswahlfeldern options) und Ansichten anlegen (add_view mit layout, optional name). Kommentieren (comment_card mit text, optional mentions und parentId) nur zweistufig mit confirm=true, weil Erwähnte benachrichtigt werden. boardId und cardId stammen aus boards_tasks; get_cards nennt die Spalten.`,
         actions: [
           'add_card',
           'edit_card',
@@ -736,6 +736,8 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
           'link_document',
           'unlink_document',
           'comment_card',
+          'add_field',
+          'add_view',
         ],
         overrides: { add_card: (args) => addCardDirect(userId, args) },
       });

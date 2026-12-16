@@ -281,6 +281,28 @@ describe('internal board routes', () => {
     expect(fields[0]?.typeOptions.options.map((o) => o.name)).toEqual(['In Arbeit']);
   });
 
+  it('/ops add_field appends a field and add_view adds a view to the live doc', async () => {
+    const { rows, post } = await start(true);
+    const res = await post('/ops', {
+      userId: 'u1',
+      ops: [
+        { op: 'add_field', name: 'Budget', fieldType: 'number' },
+        { op: 'add_view', layout: 'table' },
+      ],
+    });
+    expect(res.status).toBe(200);
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, rows.get(BOARD) as Uint8Array);
+    const fields = doc.getArray('fields').toJSON() as Array<{ name: string; type: string }>;
+    expect(fields.at(-1)).toMatchObject({ name: 'Budget', type: 'number' });
+    const views = doc.getArray('views').toJSON() as Array<{
+      layout: string;
+      fieldSettings: Array<{ fieldId: string }>;
+    }>;
+    expect(views.at(-1)?.layout).toBe('table');
+    expect(views.at(-1)?.fieldSettings).toHaveLength(fields.length);
+  });
+
   it('/ops archive_card then delete_card removes the row from the live doc', async () => {
     const { rows, post } = await start(true);
     const archived = await post('/ops', {
