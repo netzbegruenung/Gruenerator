@@ -8,7 +8,11 @@ const hoisted = vi.hoisted(() => ({
   projects: { current: [] as Array<{ isAdmin: boolean }> },
 }));
 
-vi.mock('../hooks/useSite', () => ({ useSiteList: () => hoisted.list.current }));
+vi.mock('../hooks/useSite', () => ({
+  useSiteList: () => hoisted.list.current,
+  // The tile menu's unpublish and delete; SiteTile.vitest.tsx covers them.
+  useSiteMutations: () => ({ togglePublish: vi.fn(), deleteSite: vi.fn() }),
+}));
 vi.mock('../hooks/useSiteSharing', () => ({
   useSiteProjects: () => ({ data: hoisted.projects.current }),
 }));

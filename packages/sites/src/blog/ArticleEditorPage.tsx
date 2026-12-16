@@ -1,41 +1,94 @@
 import {
-  SITE_POST_AUTHOR_MAX,
-  SITE_POST_CATEGORIES_MAX,
-  SITE_POST_EXCERPT_MAX,
-  SITE_POST_META_DESCRIPTION_MAX,
-  SITE_POST_TAGS_MAX,
   SITE_POST_TITLE_MAX,
   type Site,
   type SitePost,
   type SiteRole,
   type SupportedLocale,
-  sitePostSlugProblem,
 } from '@gruenerator/contracts';
-import { formatPostDate } from '@gruenerator/sites-design';
-import { Button, Input, Label, Skeleton, Textarea, useAnnouncement } from '@gruenerator/ui';
-import { lazy, Suspense, useId, useState, type ReactNode } from 'react';
-import { FiArrowLeft, FiExternalLink } from 'react-icons/fi';
+import { cn } from '@gruenerator/shared/utils';
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Skeleton,
+  useAnnouncement,
+} from '@gruenerator/ui';
+import { type Editor, useEditorState } from '@tiptap/react';
+import {
+  type Dispatch,
+  lazy,
+  type SetStateAction,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
+import {
+  FiArrowLeft,
+  FiCornerUpLeft,
+  FiCornerUpRight,
+  FiExternalLink,
+  FiMessageCircle,
+  FiMoreVertical,
+  FiPlus,
+  FiSettings,
+  FiX,
+} from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
 import { LoadErrorState } from '../components/common/LoadErrorState';
 import { ImageUpload } from '../components/editor/common/ImageUpload';
+import {
+  CANVAS_DEVICE_WIDTH,
+  type CanvasDevice,
+  DeviceSwitch,
+  EditorTopBar,
+  HistoryButtons,
+  SaveLabel,
+  TopBarDivider,
+  TopBarIconButton,
+} from '../editor/EditorTopBar';
 import { ConfirmAlert } from '../editor/publish/DeleteSiteDialog';
 import { useToast } from '../hooks/useToast';
-import { useSitesPaths } from '../SitesContext';
+import {
+  type SitesAssistant,
+  type SitesAssistantControls,
+  useSitesAssistant,
+  useSitesPaths,
+} from '../SitesContext';
 
 import { BlogApiError, useSitePost, useSitePostActions, useSiteTerms } from './blogApi';
-import { TermPicker } from './TermPicker';
+import { type AssistAction, assistPrompt, markedPassage } from './editor/assist';
+import { blockAtPoint, currentBlock } from './editor/blockCommands';
+import { KeyboardBar } from './editor/KeyboardBar';
+import { ArticleOutline, BlockLibrary } from './editor/LeftPanels';
+import { type CheckTarget } from './editor/publishCheck';
+import { ArticleTab, BlockTab, CheckView, type SideView } from './editor/SettingsPanel';
+import { SidePanel } from './editor/SidePanel';
 import { type ArticleSaveState, useArticleDraft } from './useArticleDraft';
+
+/** Clicking these opens their settings. Text blocks are written, not set up: a click there
+ * only places the cursor. */
+const BLOCKS_WITH_SETTINGS = new Set(['image']);
 
 const ArticleBodyEditor = lazy(() => import('./ArticleBodyEditor'));
 
 const SAVE_LABELS: Record<ArticleSaveState, string> = {
   saved: 'Gespeichert',
   saving: 'Wird gespeichert …',
-  unsaved: 'Nicht gespeichert',
+  // The moment before autosave starts: saying „not saved“ here alarms on every keystroke.
+  unsaved: 'Wird gespeichert …',
   conflict: 'Woanders geändert',
   error: 'Speichern fehlgeschlagen',
 };
+
+/** From this width on the settings stand beside the text instead of over it. */
+const WIDE = '(min-width: 1100px)';
 
 interface ArticleEditorPageProps {
   site: Site;
@@ -49,12 +102,31 @@ export function ArticleEditorPage({ postId, ...rest }: ArticleEditorPageProps) {
   const { data: post, isLoading, error, refetch } = useSitePost(rest.site.id, postId);
   const paths = useSitesPaths();
   const navigate = useNavigate();
+  const assistant = useSitesAssistant();
+  // Here, not in the editor: a reload after a chat answer keeps the chat open.
+  const [side, setSide] = useState<SideView | null>(() =>
+    typeof window !== 'undefined' && window.matchMedia?.(WIDE).matches ? 'article' : null
+  );
   // Bumped by „Neu laden“ after a conflict: a fresh editor on the newest state.
   const [generation, setGeneration] = useState(0);
   const reload = async () => {
     await refetch();
     setGeneration((n) => n + 1);
   };
+  // The chat reads the saved article, so every send saves the draft first.
+  const settleRef = useRef<(() => Promise<unknown>) | null>(null);
+  const getSelection = useCallback(async () => {
+    await settleRef.current?.();
+    return { pageId: null, blockId: null, itemId: null, postId };
+  }, [postId]);
+  /** After an answer: a fresh editor if the chat changed the article. */
+  const syncAfterChat = useCallback(
+    async (rev: number) => {
+      const { data } = await refetch();
+      if (data && data.rev !== rev) setGeneration((n) => n + 1);
+    },
+    [refetch]
+  );
   if (isLoading) return <Skeleton className="m-lg h-96" />;
   if (error) return <LoadErrorState onRetry={() => void refetch()} />;
   if (!post) {
@@ -67,14 +139,59 @@ export function ArticleEditorPage({ postId, ...rest }: ArticleEditorPageProps) {
       </div>
     );
   }
-  return (
+  const editorFor = (chat: SitesAssistant | null) => (
     <ArticleEditor
       key={`${post.id}:${generation}`}
       post={post}
       onReload={() => void reload()}
+      chat={chat}
+      settleRef={settleRef}
+      onChatDone={(rev) => void syncAfterChat(rev)}
+      side={side}
+      setSide={setSide}
       {...rest}
     />
   );
+  // Viewers get no chat, like in the site editor.
+  if (!assistant || rest.role === 'viewer') return editorFor(null);
+  const { Provider } = assistant;
+  return (
+    <Provider siteId={rest.site.id} role={rest.role} getSelection={getSelection}>
+      {editorFor(assistant)}
+    </Provider>
+  );
+}
+
+const NO_CHAT = (): SitesAssistantControls | null => null;
+
+const SIDE_LABELS: Record<SideView, string> = {
+  article: 'Einstellungen',
+  block: 'Einstellungen',
+  ki: 'Chat',
+  check: 'Prüfung vor dem Veröffentlichen',
+};
+
+/** Focuses a setting of the „Artikel“ tab, opening its section first. */
+function focusSetting(target: CheckTarget) {
+  const marked = document.querySelector<HTMLElement>(`[data-check="${target}"]`);
+  const details = marked?.closest('details');
+  if (details) details.open = true;
+  const field = marked?.matches('input, textarea')
+    ? marked
+    : marked?.querySelector<HTMLElement>('input, textarea');
+  field?.focus();
+}
+
+/** Position of the first picture without alt text, if any. */
+function pictureWithoutAlt(editor: Editor): number | null {
+  let found: number | null = null;
+  editor.state.doc.descendants((node, pos) => {
+    if (found !== null) return false;
+    const alt: unknown = node.attrs['alt'];
+    if (node.type.name === 'image' && !(typeof alt === 'string' && alt.trim())) found = pos;
+    return true;
+  });
+  return found;
 }
 
 function ArticleEditor({
@@ -84,42 +201,122 @@ function ArticleEditor({
   publicOrigin,
   post,
   onReload,
-}: Omit<ArticleEditorPageProps, 'postId'> & { post: SitePost; onReload: () => void }) {
+  chat,
+  settleRef,
+  onChatDone,
+  side,
+  setSide,
+}: Omit<ArticleEditorPageProps, 'postId'> & {
+  post: SitePost;
+  onReload: () => void;
+  /** The chat around the editor, when there is one. */
+  chat: SitesAssistant | null;
+  settleRef: { current: (() => Promise<unknown>) | null };
+  onChatDone: (rev: number) => void;
+  /** The right panel; kept by the page across reloads of the editor. */
+  side: SideView | null;
+  setSide: Dispatch<SetStateAction<SideView | null>>;
+}) {
   const draft = useArticleDraft(site.id, post);
   const { fields, change, saved } = draft;
   const { publish, trash } = useSitePostActions(site.id);
   const { data: terms = [] } = useSiteTerms(site.id);
+  // Fixed for the editor's lifetime (the page decides once), so the hook order stays the same.
+  const controls = (chat?.useControls ?? NO_CHAT)();
+  const chatWriting = controls?.running ?? false;
   const paths = useSitesPaths();
   const navigate = useNavigate();
   const toast = useToast();
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [left, setLeft] = useState<'library' | 'outline' | null>(null);
+  const [focusMode, setFocusMode] = useState(false);
+  const [device, setDevice] = useState<CanvasDevice>('desktop');
+  const sheetWidth = CANVAS_DEVICE_WIDTH[device];
+  const framed = sheetWidth !== null;
   const [confirmTrash, setConfirmTrash] = useState(false);
   const [issues, setIssues] = useState<Record<string, string>>({});
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+  const coverRef = useRef<HTMLDivElement>(null);
   useAnnouncement(SAVE_LABELS[draft.state], 'polite');
-  const ids = {
-    title: useId(),
-    body: useId(),
-    slug: useId(),
-    excerpt: useId(),
-    author: useId(),
-    meta: useId(),
-    cover: useId(),
-  };
-  const readOnly = role === 'viewer' || draft.state === 'conflict';
+  const ids = { title: useId(), body: useId(), cover: useId() };
+  // While the chat answers it may rewrite the article; typing meanwhile would be overwritten.
+  const readOnly = role === 'viewer' || draft.state === 'conflict' || chatWriting;
   const isAdmin = role === 'admin';
   const published = saved.status === 'published';
   const publicUrl =
     publicOrigin && published ? `${publicOrigin}/${site.subdomain}/blog/${saved.slug}` : null;
-  const slugProblem = sitePostSlugProblem(fields.slug);
+  const history = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      undo: e?.can().undo() ?? false,
+      redo: e?.can().redo() ?? false,
+    }),
+  });
+
+  useEffect(() => {
+    settleRef.current = draft.settle;
+    return () => {
+      settleRef.current = null;
+    };
+  }, [settleRef, draft.settle]);
+
+  // When an answer ends, look whether it changed the article.
+  const wasWriting = useRef(false);
+  useEffect(() => {
+    if (wasWriting.current && !chatWriting) onChatDone(saved.rev);
+    wasWriting.current = chatWriting;
+  }, [chatWriting, onChatDone, saved.rev]);
+
+  // Clicking a picture opens its settings, as a block editor does.
+  // Only a click: walking through the text with the keyboard leaves the sidebar alone, and an
+  // open chat or check stays open.
+  useEffect(() => {
+    if (!editor) return;
+    const dom = editor.view.dom;
+    const onClick = (event: MouseEvent) => {
+      const block = blockAtPoint(editor, event.clientX, event.clientY);
+      if (!block || !BLOCKS_WITH_SETTINGS.has(block.node.type.name)) return;
+      // The caption field of a picture keeps the editor's selection where it was; the settings
+      // show the selected block, so select the picture.
+      if (block.node.isAtom && currentBlock(editor)?.pos !== block.pos) {
+        editor.commands.setNodeSelection(block.pos);
+      }
+      setSide((view) => (view === 'ki' || view === 'check' ? view : 'block'));
+    };
+    dom.addEventListener('click', onClick);
+    return () => dom.removeEventListener('click', onClick);
+  }, [editor, setSide]);
+
+  useEffect(() => {
+    if (!focusMode) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFocusMode(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [focusMode]);
+
+  /** Grünerieren: the marked passage and the task go into the chat's composer. */
+  const runAssist = controls
+    ? (action: AssistAction) => {
+        const passage = editor ? markedPassage(editor) : null;
+        if (!passage) {
+          toast.error('Kein Text markiert', 'Markiere den Text, der überarbeitet werden soll.');
+          return;
+        }
+        setFocusMode(false);
+        setSide('ki');
+        controls.prefill(assistPrompt(action, passage));
+      }
+    : null;
 
   const runPublish = async (action: 'publish' | 'unpublish') => {
     const rev = await draft.settle();
     try {
-      const next = await publish.mutateAsync({
-        postId: post.id,
-        body: { action, rev },
-      });
+      const next = await publish.mutateAsync({ postId: post.id, body: { action, rev } });
       draft.accept(next);
       setIssues({});
+      setSide((view) => (view === 'check' ? 'article' : view));
       toast.success(action === 'publish' ? 'Artikel ist online' : 'Artikel ist offline');
     } catch (error) {
       if (error instanceof BlogApiError) {
@@ -138,46 +335,177 @@ function ArticleEditor({
     void navigate(paths.blog(site.subdomain));
   };
 
+  /** „Ergänzen“ in the check: go to what is missing. */
+  const fix = (target: CheckTarget) => {
+    if (target === 'title') {
+      titleRef.current?.focus();
+    } else if (target === 'body') {
+      editor?.commands.focus('end');
+    } else if (target === 'cover') {
+      coverRef.current?.querySelector<HTMLElement>('button, input')?.focus();
+    } else if (target === 'alt') {
+      const pos = editor ? pictureWithoutAlt(editor) : null;
+      if (editor && pos !== null)
+        editor.chain().focus().setNodeSelection(pos).scrollIntoView().run();
+      setSide('block');
+    } else {
+      setSide('article');
+      requestAnimationFrame(() => focusSetting(target));
+    }
+  };
+
+  const showLeft = !focusMode && left !== null && editor !== null;
+  const showSide = !focusMode && side !== null;
+  const settingsOpen = side === 'article' || side === 'block';
+  const nothingToPublish = published && !saved.hasUnpublishedChanges && draft.state === 'saved';
+
   return (
     <div className="flex h-dvh flex-col bg-background">
-      <header className="flex h-11 shrink-0 items-center gap-xs border-b border-grey-200 bg-background-pure px-xs dark:border-grey-700">
-        <h1 className="sr-only">Artikel bearbeiten</h1>
-        <Button variant="ghost" size="sm" onClick={() => void navigate(paths.blog(site.subdomain))}>
-          <FiArrowLeft aria-hidden /> Alle Artikel
-        </Button>
-        <span className="truncate text-xs text-grey-600 dark:text-grey-400">
-          {SAVE_LABELS[draft.state]}
-        </span>
-        <div className="ml-auto flex items-center gap-xs">
-          {publicUrl && (
-            <Button variant="ghost" size="sm" asChild>
-              <a href={publicUrl} target="_blank" rel="noreferrer">
-                Ansehen <FiExternalLink aria-hidden />
-              </a>
-            </Button>
-          )}
-          {isAdmin && (
-            <Button
-              size="sm"
-              onClick={() => void runPublish('publish')}
-              disabled={
-                publish.isPending ||
-                readOnly ||
-                (published && !saved.hasUnpublishedChanges && draft.state === 'saved')
-              }
+      <EditorTopBar
+        title="Artikel bearbeiten"
+        start={
+          <>
+            <TopBarIconButton
+              label="Alle Artikel"
+              onClick={() => void navigate(paths.blog(site.subdomain))}
             >
-              {published ? (
-                <>
-                  <span className="max-sm:hidden">Änderungen veröffentlichen</span>
-                  <span className="sm:hidden">Veröffentlichen</span>
-                </>
-              ) : (
-                'Veröffentlichen'
-              )}
-            </Button>
-          )}
-        </div>
-      </header>
+              <FiArrowLeft />
+            </TopBarIconButton>
+            {!focusMode && !readOnly && (
+              <>
+                <TopBarDivider className="hidden min-[761px]:block" />
+                <TopBarIconButton
+                  label="Blöcke"
+                  pressed={left === 'library'}
+                  onClick={() => setLeft(left === 'library' ? null : 'library')}
+                  className="hidden min-[761px]:inline-flex"
+                >
+                  <FiPlus />
+                </TopBarIconButton>
+              </>
+            )}
+            {/* Saved is the normal case and says nothing; only work in progress and trouble show. */}
+            {(chatWriting || draft.state !== 'saved') && (
+              <SaveLabel quiet={false}>
+                {chatWriting ? 'Der Chat arbeitet …' : SAVE_LABELS[draft.state]}
+              </SaveLabel>
+            )}
+          </>
+        }
+        center={<DeviceSwitch value={device} onChange={setDevice} />}
+        end={
+          <>
+            {!readOnly && (
+              <>
+                {/* On a phone the bar needs the room; undo and redo wait in the menu there. */}
+                <div className="hidden items-center min-[761px]:flex">
+                  <HistoryButtons
+                    canUndo={history?.undo ?? false}
+                    canRedo={history?.redo ?? false}
+                    onUndo={() => editor?.chain().focus().undo().run()}
+                    onRedo={() => editor?.chain().focus().redo().run()}
+                  />
+                  <TopBarDivider className="max-md:hidden" />
+                </div>
+              </>
+            )}
+            {!focusMode && chat && (
+              <TopBarIconButton
+                label="Chat"
+                pressed={side === 'ki'}
+                onClick={() => setSide(side === 'ki' ? null : 'ki')}
+              >
+                <FiMessageCircle />
+              </TopBarIconButton>
+            )}
+            {!focusMode && (
+              <TopBarIconButton
+                label="Einstellungen"
+                pressed={settingsOpen}
+                onClick={() => setSide(settingsOpen ? null : 'article')}
+              >
+                <FiSettings />
+              </TopBarIconButton>
+            )}
+            {/* What is used now and then waits here, so the bar keeps to what writing needs. */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <TopBarIconButton label="Weitere Optionen">
+                  <FiMoreVertical />
+                </TopBarIconButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-52">
+                {!readOnly && (
+                  <>
+                    <DropdownMenuItem
+                      className="min-[761px]:hidden"
+                      disabled={!history?.undo}
+                      onSelect={() => editor?.chain().focus().undo().run()}
+                    >
+                      <FiCornerUpLeft aria-hidden />
+                      Rückgängig
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="min-[761px]:hidden"
+                      disabled={!history?.redo}
+                      onSelect={() => editor?.chain().focus().redo().run()}
+                    >
+                      <FiCornerUpRight aria-hidden />
+                      Wiederholen
+                    </DropdownMenuItem>
+                  </>
+                )}
+                {publicUrl && (
+                  <DropdownMenuItem asChild>
+                    <a href={publicUrl} target="_blank" rel="noreferrer">
+                      <FiExternalLink aria-hidden />
+                      Ansehen
+                    </a>
+                  </DropdownMenuItem>
+                )}
+                {!focusMode && (
+                  <DropdownMenuCheckboxItem
+                    checked={left === 'outline'}
+                    onCheckedChange={(on) => setLeft(on ? 'outline' : null)}
+                    className="hidden min-[761px]:flex"
+                  >
+                    Gliederung
+                  </DropdownMenuCheckboxItem>
+                )}
+                <DropdownMenuCheckboxItem checked={focusMode} onCheckedChange={setFocusMode}>
+                  Fokus
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {isAdmin && (
+              <Button
+                size="sm"
+                variant={nothingToPublish ? 'ghost' : 'default'}
+                aria-pressed={side === 'check'}
+                disabled={publish.isPending || readOnly || nothingToPublish}
+                className={
+                  nothingToPublish ? 'font-normal text-grey-600 dark:text-grey-400' : undefined
+                }
+                onClick={() => {
+                  setFocusMode(false);
+                  setSide(side === 'check' ? null : 'check');
+                }}
+              >
+                {nothingToPublish ? (
+                  'Veröffentlicht'
+                ) : published ? (
+                  <>
+                    <span className="max-sm:hidden">Änderungen veröffentlichen</span>
+                    <span className="sm:hidden">Veröffentlichen</span>
+                  </>
+                ) : (
+                  'Veröffentlichen'
+                )}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {draft.state === 'conflict' && (
         <div
@@ -192,12 +520,53 @@ function ArticleEditor({
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 max-lg:flex-col max-lg:overflow-y-auto">
-        {/* Narrow: one scrolling column, the settings under the text. Wide: two that scroll. */}
-        <main className="min-w-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-          <div className="mx-auto flex max-w-3xl flex-col gap-md px-md py-lg">
-            <div>
-              <span id={ids.cover} className="mb-1.5 block text-sm font-medium">
+      <div className="relative flex min-h-0 flex-1">
+        {showLeft && editor && (
+          <aside
+            aria-label={left === 'library' ? 'Blöcke' : 'Gliederung'}
+            className="flex w-72 shrink-0 flex-col overflow-y-auto border-r border-grey-200 bg-background-pure max-[1100px]:absolute max-[1100px]:inset-y-0 max-[1100px]:left-0 max-[1100px]:z-30 max-[1100px]:shadow-xl dark:border-grey-700"
+          >
+            <div className="flex items-center justify-between px-4 pt-3">
+              <h2 className="m-0 text-base font-bold">
+                {left === 'library' ? 'Blöcke' : 'Gliederung'}
+              </h2>
+              <button
+                type="button"
+                className="article-icon-button"
+                aria-label="Schließen"
+                onClick={() => setLeft(null)}
+              >
+                <FiX aria-hidden />
+              </button>
+            </div>
+            {left === 'library' ? (
+              <BlockLibrary editor={editor} />
+            ) : (
+              <ArticleOutline editor={editor} />
+            )}
+          </aside>
+        )}
+
+        <main
+          className={cn(
+            // On touch the keyboard and its bar lie over the text; the room below keeps the last
+            // lines reachable.
+            'min-w-0 flex-1 overflow-y-auto overscroll-contain pointer-coarse:pb-[calc(var(--mobile-keyboard-offset,0px)+4rem)]',
+            framed && 'bg-grey-100 py-lg dark:bg-grey-900'
+          )}
+        >
+          <div
+            className={cn(
+              'mx-auto flex flex-col gap-md bg-background-pure',
+              framed
+                ? 'rounded-2xl px-5 py-6 shadow-lg'
+                : 'max-w-[800px] px-5 py-7 min-[761px]:px-[60px]'
+            )}
+            // The device's width, like the site editor's canvas.
+            style={framed ? { maxWidth: sheetWidth } : undefined}
+          >
+            <div ref={coverRef}>
+              <span id={ids.cover} className="sr-only">
                 Titelbild
               </span>
               <ImageUpload
@@ -210,10 +579,11 @@ function ArticleEditor({
               />
             </div>
             <div>
-              <Label htmlFor={ids.title} className="sr-only">
+              <label htmlFor={ids.title} className="sr-only">
                 Titel
-              </Label>
-              <Textarea
+              </label>
+              <textarea
+                ref={titleRef}
                 id={ids.title}
                 value={fields.title}
                 maxLength={SITE_POST_TITLE_MAX}
@@ -222,122 +592,100 @@ function ArticleEditor({
                 placeholder="Titel des Artikels"
                 aria-invalid={Boolean(issues['title'])}
                 onChange={(event) => change({ title: event.target.value.replace(/\n/g, ' ') })}
-                className="resize-none border-none px-0 text-3xl font-bold shadow-none focus-visible:ring-0"
+                className={cn('article-title', device === 'phone' && 'is-phone')}
               />
-              {issues['title'] && <p className="text-sm text-red-600">{issues['title']}</p>}
+              {issues['title'] && <p className="m-0 text-sm text-red-700">{issues['title']}</p>}
             </div>
             <Suspense fallback={<Skeleton className="h-96" />}>
               <ArticleBodyEditor
                 initial={fields.body}
                 onChange={(body) => change({ body })}
+                onReady={setEditor}
+                onAssist={runAssist}
                 id={ids.body}
                 readOnly={readOnly}
               />
             </Suspense>
-            {issues['body'] && <p className="text-sm text-red-600">{issues['body']}</p>}
+            {issues['body'] && <p className="m-0 text-sm text-red-700">{issues['body']}</p>}
           </div>
         </main>
 
-        <aside
-          aria-label="Einstellungen des Artikels"
-          // pb-20: the app's floating Support button sits in the bottom corner.
-          className="flex shrink-0 flex-col gap-md border-grey-200 bg-background-pure p-md pb-20 lg:w-80 lg:overflow-y-auto lg:border-l dark:border-grey-700"
-        >
-          <StatusLine post={saved} locale={locale} />
-          <Setting
-            id={ids.slug}
-            label="Adresse"
-            error={issues['slug'] ?? (fields.slug ? slugProblem : null)}
+        {showSide && (
+          <SidePanel
+            key={side === 'ki' ? 'ki' : side === 'check' ? 'check' : 'settings'}
+            label={SIDE_LABELS[side]}
+            full={side === 'ki'}
+            wide={side === 'ki'}
+            onClose={() => setSide(null)}
           >
-            <div className="flex items-center gap-1 text-sm">
-              <span className="shrink-0 text-grey-600 dark:text-grey-400">…/blog/</span>
-              <Input
-                id={ids.slug}
-                value={fields.slug}
-                readOnly={readOnly}
-                onChange={(event) => change({ slug: event.target.value.toLowerCase() })}
-              />
-            </div>
-          </Setting>
-          <Setting
-            id={ids.excerpt}
-            label="Kurzfassung"
-            hint="Steht in der Übersicht und unter dem Titel."
-          >
-            <Textarea
-              id={ids.excerpt}
-              value={fields.excerpt}
-              maxLength={SITE_POST_EXCERPT_MAX}
-              rows={3}
-              readOnly={readOnly}
-              onChange={(event) => change({ excerpt: event.target.value })}
-            />
-          </Setting>
-          <TermPicker
-            kind="category"
-            label="Kategorien"
-            value={fields.categories}
-            onChange={(categories) => change({ categories })}
-            known={terms.filter((term) => term.kind === 'category')}
-            max={SITE_POST_CATEGORIES_MAX}
-            disabled={readOnly}
-          />
-          <TermPicker
-            kind="tag"
-            label="Schlagwörter"
-            value={fields.tags}
-            onChange={(tags) => change({ tags })}
-            known={terms.filter((term) => term.kind === 'tag')}
-            max={SITE_POST_TAGS_MAX}
-            disabled={readOnly}
-          />
-          <Setting id={ids.author} label="Autor*in">
-            <Input
-              id={ids.author}
-              value={fields.authorName}
-              maxLength={SITE_POST_AUTHOR_MAX}
-              readOnly={readOnly}
-              onChange={(event) => change({ authorName: event.target.value })}
-            />
-          </Setting>
-          <Setting
-            id={ids.meta}
-            label="Beschreibung für Suchmaschinen"
-            hint={`Leer lassen, dann gilt die Kurzfassung. Höchstens ${SITE_POST_META_DESCRIPTION_MAX} Zeichen.`}
-          >
-            <Textarea
-              id={ids.meta}
-              value={fields.metaDescription}
-              maxLength={SITE_POST_META_DESCRIPTION_MAX}
-              rows={3}
-              readOnly={readOnly}
-              onChange={(event) => change({ metaDescription: event.target.value })}
-            />
-          </Setting>
-          {isAdmin && (
-            <div className="mt-auto flex flex-col gap-xs border-t border-grey-200 pt-md dark:border-grey-700">
-              {published && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void runPublish('unpublish')}
-                  disabled={publish.isPending}
-                >
-                  Offline nehmen
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-red-700 dark:text-red-400"
-                onClick={() => setConfirmTrash(true)}
-              >
-                In den Papierkorb
-              </Button>
-            </div>
-          )}
-        </aside>
+            {side === 'ki' && chat ? (
+              <ChatPanel chat={chat} />
+            ) : side === 'check' ? (
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                <CheckView
+                  fields={fields}
+                  onFix={fix}
+                  onClose={() => setSide(null)}
+                  onPublish={() => void runPublish('publish')}
+                  publishing={publish.isPending}
+                  published={published}
+                />
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center border-b border-grey-200 pr-2 dark:border-grey-700">
+                  <div role="group" aria-label="Einstellungen für" className="flex flex-1">
+                    {(['article', 'block'] as const).map((view) => (
+                      <button
+                        key={view}
+                        type="button"
+                        aria-pressed={side === view}
+                        className="article-tab"
+                        onClick={() => setSide(view)}
+                      >
+                        {view === 'article' ? 'Artikel' : 'Block'}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="article-icon-button"
+                    aria-label="Einstellungen schließen"
+                    onClick={() => setSide(null)}
+                  >
+                    <FiX aria-hidden />
+                  </button>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
+                  {side === 'article' ? (
+                    <ArticleTab
+                      fields={fields}
+                      change={change}
+                      saved={saved}
+                      terms={terms}
+                      locale={locale}
+                      readOnly={readOnly}
+                      isAdmin={isAdmin}
+                      issues={issues}
+                      publicSlugPrefix={
+                        publicOrigin ? `${publicOrigin}/${site.subdomain}` : site.subdomain
+                      }
+                      onUnpublish={() => void runPublish('unpublish')}
+                      onTrash={() => setConfirmTrash(true)}
+                      publishing={publish.isPending}
+                    />
+                  ) : editor ? (
+                    <BlockTab editor={editor} readOnly={readOnly} />
+                  ) : null}
+                </div>
+              </>
+            )}
+          </SidePanel>
+        )}
       </div>
+
+      {editor && !readOnly && <KeyboardBar editor={editor} onAssist={runAssist} />}
+
       <ConfirmAlert
         open={confirmTrash}
         onOpenChange={setConfirmTrash}
@@ -350,43 +698,22 @@ function ArticleEditor({
   );
 }
 
-function StatusLine({ post, locale }: { post: SitePost; locale: SupportedLocale }) {
-  const date = post.publishedAt ? formatPostDate(post.publishedAt, locale) : null;
-  const text =
-    post.status === 'published'
-      ? post.hasUnpublishedChanges
-        ? `Online seit ${date} · Änderungen noch nicht veröffentlicht`
-        : `Online seit ${date}`
-      : date
-        ? `Offline · zuerst veröffentlicht am ${date}`
-        : 'Entwurf · noch nie veröffentlicht';
-  return <p className="m-0 rounded-md bg-grey-100 px-sm py-xs text-sm dark:bg-grey-800">{text}</p>;
-}
+/** The empty chat's start suggestions in the article editor. */
+const ARTICLE_QUESTIONS = [
+  'Schlag mir drei bessere Titel vor.',
+  'Schreib einen Einstieg, der neugierig macht.',
+  'Kürze den Artikel um ein Drittel.',
+] as const;
 
-function Setting({
-  id,
-  label,
-  hint,
-  error,
-  children,
-}: {
-  id: string;
-  label: string;
-  hint?: string;
-  error?: string | null;
-  children: ReactNode;
-}) {
+/**
+ * The chat beside the article: the same thread and composer as in the site editor, with all the
+ * height; the chat button in the top bar closes it.
+ */
+function ChatPanel({ chat }: { chat: SitesAssistant }) {
+  const { Panel } = chat;
   return (
-    <div>
-      <Label htmlFor={id} className="mb-1.5 block text-sm font-medium">
-        {label}
-      </Label>
-      {children}
-      {error ? (
-        <p className="mt-1 text-xs text-red-600">{error}</p>
-      ) : hint ? (
-        <p className="mt-1 text-xs text-grey-600 dark:text-grey-400">{hint}</p>
-      ) : null}
+    <div className="min-h-0 flex-1">
+      <Panel openingQuestions={ARTICLE_QUESTIONS} />
     </div>
   );
 }

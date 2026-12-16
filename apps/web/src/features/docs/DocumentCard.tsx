@@ -1,6 +1,6 @@
 import { type useDocsAdapter } from '@gruenerator/docs';
 import { InteractiveCard, cn, interactiveCardControl } from '@gruenerator/ui';
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { FiCheck } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
@@ -42,6 +42,7 @@ export const DocumentCard = memo(function DocumentCard({
   onDelete,
   onRename,
   onShare,
+  downloads,
   mode = 'navigate',
   isSelected = false,
   isDisabled = false,
@@ -53,6 +54,8 @@ export const DocumentCard = memo(function DocumentCard({
   onDelete?: (id: string, e: React.MouseEvent) => void;
   onRename?: (doc: { id: string; title: string }, e: React.MouseEvent) => void;
   onShare?: (doc: { id: string; title: string }) => void;
+  /** Download items for the „…" menu; only a text document has them. */
+  downloads?: ReactNode;
   mode?: 'navigate' | 'select';
   isSelected?: boolean;
   isDisabled?: boolean;
@@ -175,16 +178,22 @@ export const DocumentCard = memo(function DocumentCard({
           </h3>
           <p className="m-0 truncate text-[13px] text-grey-500 dark:text-grey-400">{metaLine}</p>
         </div>
-        {!isSelectMode && onRename && onDelete && onShare ? (
+        {!isSelectMode ? (
           <CardActionMenu
             className={interactiveCardControl}
             ariaLabel="Dokumentoptionen"
-            onRename={(e) => onRename(doc, e)}
-            onDelete={(e) => onDelete(doc.id, e)}
-            onShare={(e) => {
-              e.stopPropagation();
-              onShare({ id: doc.id, title: doc.title });
-            }}
+            onOpen={handleClick}
+            downloads={downloads}
+            {...(onShare
+              ? {
+                  onShare: (e: React.MouseEvent) => {
+                    e.stopPropagation();
+                    onShare({ id: doc.id, title: doc.title });
+                  },
+                }
+              : {})}
+            {...(onRename ? { onRename: (e: React.MouseEvent) => onRename(doc, e) } : {})}
+            {...(onDelete ? { onDelete: (e: React.MouseEvent) => onDelete(doc.id, e) } : {})}
           />
         ) : null}
       </div>

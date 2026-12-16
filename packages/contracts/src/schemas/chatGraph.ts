@@ -186,6 +186,8 @@ export const currentSiteSchema = z.object({
   pageId: z.string().max(80).nullish(),
   blockId: z.string().max(80).nullish(),
   itemId: z.string().max(80).nullish(),
+  /** The blog article open in the article editor of that Website. */
+  postId: z.string().guid().nullish(),
 });
 export type CurrentSite = z.infer<typeof currentSiteSchema>;
 

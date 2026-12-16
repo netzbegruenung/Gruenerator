@@ -22,25 +22,35 @@ describe('ImageUpload', () => {
     expect(container.querySelector('[tabindex="0"]:not(button)')).toBeNull();
   });
 
+  it('shows no actions until the picture is clicked', () => {
+    render(<ImageUpload value="/a.png" onChange={vi.fn()} />);
+    for (const name of ['Hochladen', 'Aus Mediathek', 'Entfernen']) {
+      expect(screen.queryByRole('menuitem', { name })).toBeNull();
+    }
+  });
+
   it('Entfernen clears the value', async () => {
     const onChange = vi.fn();
     render(<ImageUpload value="/a.png" onChange={onChange} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Entfernen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Bild ändern' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Entfernen' }));
     expect(onChange).toHaveBeenCalledWith('');
   });
 
-  it('offers Entfernen only with a value', () => {
+  it('offers Entfernen only with a value', async () => {
     render(<ImageUpload value="" onChange={vi.fn()} />);
-    expect(screen.queryByRole('button', { name: 'Entfernen' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Hochladen' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Aus Mediathek' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Bild hinzufügen' }));
+    expect(screen.queryByRole('menuitem', { name: 'Entfernen' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Hochladen' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Aus Mediathek' })).toBeInTheDocument();
   });
 
   it('Hochladen opens the hidden file input', async () => {
     const { container } = render(<ImageUpload value="" onChange={vi.fn()} />);
     const input = container.querySelector('input[type=file]') as HTMLInputElement;
     const click = vi.spyOn(input, 'click');
-    await userEvent.click(screen.getByRole('button', { name: 'Hochladen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Bild hinzufügen' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Hochladen' }));
     expect(click).toHaveBeenCalled();
     expect(input).toHaveClass('sr-only');
     expect(input.tabIndex).toBe(-1);
@@ -53,7 +63,7 @@ describe('ImageUpload', () => {
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '42');
   });
 
-  it('names the group by the field label and keeps the visible button names', async () => {
+  it('names the group by the field label and the picture by its action', async () => {
     const { container } = render(
       <>
         <span id="lbl">Hintergrundbild</span>
@@ -61,9 +71,7 @@ describe('ImageUpload', () => {
       </>
     );
     expect(screen.getByRole('group', { name: 'Hintergrundbild' })).toBeInTheDocument();
-    for (const name of ['Hochladen', 'Aus Mediathek', 'Entfernen']) {
-      expect(screen.getByRole('button', { name })).toHaveTextContent(name);
-    }
+    expect(screen.getByRole('button', { name: 'Bild ändern' })).toHaveTextContent('Bild ändern');
     expect(await axe(container)).toHaveNoViolations();
   });
 

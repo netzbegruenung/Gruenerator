@@ -1,6 +1,7 @@
 import {
   SITE_STATUS_LABEL,
   siteStatus,
+  type SiteListItem,
   type SiteStatus,
   type SiteSummary,
   type SupportedLocale,
@@ -10,16 +11,33 @@ import { siteTilePreview } from '@gruenerator/sites-design';
 import {
   CardActionsMenu,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   InteractiveCard,
   interactiveCardControl,
 } from '@gruenerator/ui';
-import { type MouseEvent } from 'react';
-import { FiCopy, FiExternalLink } from 'react-icons/fi';
+import { useRef, useState, type MouseEvent } from 'react';
+import {
+  FiCopy,
+  FiEdit2,
+  FiExternalLink,
+  FiEyeOff,
+  FiLayers,
+  FiTrash2,
+  FiType,
+  FiUserPlus,
+} from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
+import { DeleteSiteDialog, UnpublishSiteDialog } from '../editor/publish/DeleteSiteDialog';
+import { SiteShareDialog } from '../editor/share/SiteShareDialog';
+import { useSiteLifecycle } from '../hooks/useSiteLifecycle';
 import { useToast } from '../hooks/useToast';
 import { FROM_OVERVIEW_STATE } from '../SitesContext';
 import { formatAddress } from '../utils/siteAddress';
+
+import { RenameSiteDialog } from './RenameSiteDialog';
+
+type TileDialog = 'rename' | 'share' | 'unpublish' | 'delete';
 
 const STATUS_CLASS: Record<SiteStatus, string> = {
   published: 'bg-primary-100 text-primary-800 dark:bg-primary-900/60 dark:text-primary-200',
@@ -158,7 +176,9 @@ function SiteThumbnail({
 
 /**
  * One site on `/sites`, shaped like the Projekte `TileCard`: one tab stop for the whole card
- * (opens the editor), the "…" menu stays its own control.
+ * (opens the editor), the "…" menu stays its own control. The menu carries what needs no open
+ * draft, by role; publishing stays in the editor, where its checks can point at the field.
+ * Renaming writes the draft and the listed title; a copy starts as a new, unpublished site.
  */
 export function SiteTile({
   site,
@@ -167,7 +187,7 @@ export function SiteTile({
   locale,
   projectName = null,
 }: {
-  site: SiteSummary;
+  site: SiteListItem;
   href: string;
   publicOrigin: string | null;
   locale: SupportedLocale;
@@ -180,11 +200,27 @@ export function SiteTile({
   const edited = editedLabel(site.updated_at);
   const liveUrl =
     status === 'published' && publicOrigin ? `${publicOrigin}/${site.subdomain}` : null;
+  const isAdmin = site.role === 'admin';
+  const canEdit = site.role !== 'viewer';
+  const { unpublish, remove, rename, duplicate } = useSiteLifecycle(site.id);
+  const [dialog, setDialog] = useState<TileDialog | null>(null);
+  // The "…" button, for a dialog to hand focus back to: the menu item that opened it is gone.
+  const menuWrapRef = useRef<HTMLSpanElement>(null);
+  const menuTriggerRef = useRef<HTMLElement | null>(null);
+  const openDialog = (next: TileDialog) => {
+    menuTriggerRef.current = menuWrapRef.current?.querySelector('button') ?? null;
+    setDialog(next);
+  };
+  const closeDialog = (open: boolean) => {
+    if (!open) setDialog(null);
+  };
+
+  const openEditor = () => void navigate(href, { state: FROM_OVERVIEW_STATE });
 
   const activate = (e: MouseEvent<HTMLElement>) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    void navigate(href, { state: FROM_OVERVIEW_STATE });
+    openEditor();
   };
 
   const copyLink = (url: string) => {
@@ -195,62 +231,135 @@ export function SiteTile({
   };
 
   return (
-    <InteractiveCard
-      href={href}
-      label={`${site.site_title} bearbeiten`}
-      onActivate={activate}
-      className={cn(
-        'flex flex-col gap-3 rounded-2xl bg-[#DCEAF2] p-2.5 pb-4 dark:bg-[#142430]',
-        'transition-shadow duration-150 hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)]',
-        'dark:hover:shadow-[0_4px_12px_rgba(0,0,0,0.30)]'
-      )}
-    >
-      <SiteThumbnail site={site} locale={locale} muted={status !== 'published'} />
-      <span
+    <>
+      <InteractiveCard
+        href={href}
+        label={`${site.site_title} bearbeiten`}
+        onActivate={activate}
         className={cn(
-          'absolute left-4 top-4 rounded-full px-2 py-0.5 text-[12px] font-semibold shadow-sm',
-          STATUS_CLASS[status]
+          'flex flex-col gap-3 rounded-2xl bg-[#DCEAF2] p-2.5 pb-4 dark:bg-[#142430]',
+          'transition-shadow duration-150 hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)]',
+          'dark:hover:shadow-[0_4px_12px_rgba(0,0,0,0.30)]'
         )}
       >
-        {SITE_STATUS_LABEL[status]}
-      </span>
-      {liveUrl && (
-        // Position after `interactiveCardControl`: its `relative` would otherwise win the merge
-        // and drop the menu into the flow below the thumbnail.
-        <CardActionsMenu
+        <SiteThumbnail site={site} locale={locale} muted={status !== 'published'} />
+        <span
           className={cn(
-            interactiveCardControl,
-            'absolute right-4 top-4 rounded-full bg-white/90 shadow-sm [&_button]:text-grey-700'
+            'absolute left-4 top-4 rounded-full px-2 py-0.5 text-[12px] font-semibold shadow-sm',
+            STATUS_CLASS[status]
           )}
         >
-          <DropdownMenuItem onSelect={() => window.open(liveUrl, '_blank', 'noopener')}>
-            <FiExternalLink aria-hidden />
-            Live ansehen
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => copyLink(liveUrl)}>
-            <FiCopy aria-hidden />
-            Link kopieren
-          </DropdownMenuItem>
-        </CardActionsMenu>
+          {SITE_STATUS_LABEL[status]}
+        </span>
+        <span ref={menuWrapRef} className="contents">
+          {/* Position after `interactiveCardControl`: its `relative` would otherwise win the merge
+            and drop the menu into the flow below the thumbnail. */}
+          <CardActionsMenu
+            className={cn(
+              interactiveCardControl,
+              'absolute right-4 top-4 rounded-full bg-white/90 shadow-sm [&_button]:text-grey-700'
+            )}
+          >
+            <DropdownMenuItem onSelect={openEditor}>
+              <FiEdit2 aria-hidden />
+              {canEdit ? 'Bearbeiten' : 'Öffnen'}
+            </DropdownMenuItem>
+            {canEdit && (
+              <DropdownMenuItem onSelect={() => openDialog('rename')}>
+                <FiType aria-hidden />
+                Umbenennen
+              </DropdownMenuItem>
+            )}
+            {isAdmin && (
+              <DropdownMenuItem onSelect={() => void duplicate()}>
+                <FiLayers aria-hidden />
+                Duplizieren
+              </DropdownMenuItem>
+            )}
+            {liveUrl && (
+              <>
+                <DropdownMenuItem onSelect={() => window.open(liveUrl, '_blank', 'noopener')}>
+                  <FiExternalLink aria-hidden />
+                  Live ansehen
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => copyLink(liveUrl)}>
+                  <FiCopy aria-hidden />
+                  Link kopieren
+                </DropdownMenuItem>
+              </>
+            )}
+            {isAdmin && (
+              <>
+                <DropdownMenuItem onSelect={() => openDialog('share')}>
+                  <FiUserPlus aria-hidden />
+                  Teilen
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {site.is_published && (
+                  <DropdownMenuItem onSelect={() => openDialog('unpublish')}>
+                    <FiEyeOff aria-hidden />
+                    Veröffentlichung zurückziehen
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem variant="destructive" onSelect={() => openDialog('delete')}>
+                  <FiTrash2 aria-hidden />
+                  Website löschen
+                </DropdownMenuItem>
+              </>
+            )}
+          </CardActionsMenu>
+        </span>
+        <span className="flex min-w-0 flex-col gap-0.5 px-1.5">
+          <span className="block text-[15px] font-bold leading-tight text-[#123F57] line-clamp-2 sm:text-[16px] dark:text-[#A8D2E8]">
+            {site.site_title}
+          </span>
+          <span className="block truncate text-[13px] text-[#3C6479] dark:text-[#8FB6CB]">
+            {formatAddress(publicOrigin, site.subdomain)}
+          </span>
+          {edited && (
+            <span className="mt-1 block text-[12px] text-[#3C6479] dark:text-[#8FB6CB]">
+              {edited}
+            </span>
+          )}
+          {projectName && (
+            <span className="mt-1 block truncate text-[12px] text-[#3C6479] dark:text-[#8FB6CB]">
+              Projekt: {projectName}
+            </span>
+          )}
+        </span>
+      </InteractiveCard>
+      {/* Outside the card: a click in a dialog would bubble through the portal to the card's link. */}
+      {dialog === 'rename' && (
+        <RenameSiteDialog
+          currentTitle={site.site_title}
+          onOpenChange={closeDialog}
+          onRename={(title) => void rename(title)}
+          returnFocusRef={menuTriggerRef}
+        />
       )}
-      <span className="flex min-w-0 flex-col gap-0.5 px-1.5">
-        <span className="block text-[15px] font-bold leading-tight text-[#123F57] line-clamp-2 sm:text-[16px] dark:text-[#A8D2E8]">
-          {site.site_title}
-        </span>
-        <span className="block truncate text-[13px] text-[#3C6479] dark:text-[#8FB6CB]">
-          {formatAddress(publicOrigin, site.subdomain)}
-        </span>
-        {edited && (
-          <span className="mt-1 block text-[12px] text-[#3C6479] dark:text-[#8FB6CB]">
-            {edited}
-          </span>
-        )}
-        {projectName && (
-          <span className="mt-1 block truncate text-[12px] text-[#3C6479] dark:text-[#8FB6CB]">
-            Projekt: {projectName}
-          </span>
-        )}
-      </span>
-    </InteractiveCard>
+      {isAdmin && (
+        <>
+          <SiteShareDialog
+            site={site}
+            isProjectSite={site.group !== null}
+            open={dialog === 'share'}
+            onOpenChange={closeDialog}
+            returnFocusRef={menuTriggerRef}
+          />
+          <UnpublishSiteDialog
+            open={dialog === 'unpublish'}
+            onOpenChange={closeDialog}
+            onConfirm={() => void unpublish()}
+            returnFocusRef={menuTriggerRef}
+          />
+          <DeleteSiteDialog
+            open={dialog === 'delete'}
+            onOpenChange={closeDialog}
+            onConfirm={() => void remove()}
+            returnFocusRef={menuTriggerRef}
+          />
+        </>
+      )}
+    </>
   );
 }

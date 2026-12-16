@@ -163,7 +163,7 @@ function EditorFAB({
 function EditorContent() {
   const { id } = useParams<{ id: string }>();
   const handleBack = useHostAwareBack('/workplace');
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   // The chat panel's docked preview iframe (ArtifactPanel). Distinct from
   // `isEmbedded()` in utils/platform, which is the mobile WebView host and
   // uses `embedded=1` on the same query key.
@@ -520,6 +520,26 @@ function EditorContent() {
   // docx/pdf are built from the live editor, not by the server. runPdfExport
   // needs no user gesture, so the command can call it directly.
   const editorReadyForExport = !!docData && !!editor;
+  // `?export=docx|pdf` is the order of a Workplace card's „Herunterladen": run it
+  // once the content has synced (an earlier run would export an empty document),
+  // then drop it so a reload does not download again.
+  const exportOrder = searchParams.get('export');
+  const exportOrderDone = useRef(false);
+  useEffect(() => {
+    if (exportOrderDone.current || !editorReady || !editorReadyForExport) return;
+    if (exportOrder !== 'docx' && exportOrder !== 'pdf') return;
+    exportOrderDone.current = true;
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('export');
+        return next;
+      },
+      { replace: true }
+    );
+    if (exportOrder === 'docx') void handleExport();
+    else void runPdfExport();
+  }, [editorReady, editorReadyForExport, exportOrder, handleExport, runPdfExport, setSearchParams]);
   const stopHighlightRef = useRef<() => void>(() => {});
   // Unmount ends the highlight at once (listeners and timers), not after its 8 s.
   useEffect(() => () => stopHighlightRef.current(), []);
