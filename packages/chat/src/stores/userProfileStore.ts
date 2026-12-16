@@ -5,6 +5,7 @@ import { useChatConfigStore } from './chatConfigStore';
 import type { RoleRef } from '@gruenerator/contracts';
 
 export interface UserRole {
+  lvAssignmentId?: string;
   ebene: string;
   rolle: string;
   bundesland?: string;

@@ -42,6 +42,7 @@ import { forgetStartSuggestions } from '../startSuggestions/cache.js';
 import { type OwnedTrashTable, trashAllOwnedRowsOfDeletedUser } from '../trash/ownedRowTrash.js';
 import { purgeUserAgent, USER_AGENT_TRASH } from '../userAgents/userAgentsRepository.js';
 
+import { removeProfileAvatarImage } from './profileAvatarImage.js';
 import { purgeTextForm, TEXT_FORM_TRASH } from './textFormRepository.js';
 
 const log = createLogger('accountDeletion');
@@ -101,6 +102,13 @@ export async function cleanUpBeforeProfileDelete(userId: string): Promise<void> 
     await removeUserOriginals(userId);
   } catch (error) {
     reportBackgroundError(error, { job: 'account-deletion', store: 'document_originals' });
+  }
+
+  // The profile row goes, the uploaded picture file would stay.
+  try {
+    await removeProfileAvatarImage(userId);
+  } catch (error) {
+    reportBackgroundError(error, { job: 'account-deletion', store: 'profile_avatars' });
   }
 
   // Redis has no cascade: the start suggestions quote the person's chats.

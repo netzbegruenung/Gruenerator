@@ -67,6 +67,7 @@ const GroupJoinRequestsSection = memo(
               >
                 <RobotAvatar
                   robotId={profileImageNumber}
+                  userId={request.user_id}
                   displayName={requesterName(request)}
                   sizePx={28}
                   className="w-7 h-7 shrink-0"

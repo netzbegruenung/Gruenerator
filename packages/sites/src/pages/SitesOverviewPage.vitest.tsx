@@ -112,15 +112,29 @@ describe('SitesOverviewPage', () => {
     expect(wrapper).not.toHaveClass('relative');
   });
 
-  it('draws the site in miniature: initials without a portrait, drafts desaturated', () => {
+  it('draws the site in miniature: initials without a portrait, drafts in full colour', () => {
     setList([summary('anna'), summary('anna-wien', { is_published: true })]);
     const { container } = renderOverview();
     const thumbs = container.querySelectorAll('[aria-hidden="true"].aspect-\\[16\\/9\\]');
     expect(thumbs).toHaveLength(2);
     const [draft, live] = Array.from(thumbs);
     expect(draft).toHaveTextContent('SA');
-    expect(draft).toHaveClass('saturate-[.35]');
+    expect(draft).not.toHaveClass('saturate-[.35]');
     expect(live).not.toHaveClass('saturate-[.35]');
+    // Without a preview_url (older server, no Sites host) the miniature is all there is.
+    expect(container.querySelector('iframe')).toBeNull();
+  });
+
+  it('lays the real page from preview_url over the miniature, out of reach of focus', () => {
+    const url = 'https://grsites.de/_site/vorschau/tok.sig';
+    setList([summary('anna', { preview_url: url })]);
+    const { container } = renderOverview();
+    const frame = container.querySelector('iframe');
+    expect(frame).not.toBeNull();
+    expect(frame).toHaveAttribute('src', url);
+    expect(frame).toHaveAttribute('tabindex', '-1');
+    expect(frame).toHaveAttribute('loading', 'lazy');
+    expect(frame?.closest('[aria-hidden="true"]')).not.toBeNull();
   });
 
   it('draws the published hero: the claim on the photo, else name and tagline', () => {

@@ -11,6 +11,8 @@ import apiClient from '../../../components/utils/apiClient';
 
 export interface Profile {
   avatar_robot_id?: string | number;
+  /** Dateiname des eigenen Profilbilds; null = das Profilbild ist der Friend. */
+  avatar_image?: string | null;
   display_name?: string;
   email?: string | null;
   username?: string;
@@ -257,6 +259,7 @@ export const profileApiService = {
       display_name: profile.display_name,
       email: profile.email || null,
       avatar_robot_id: profile.avatar_robot_id,
+      avatar_image: profile.avatar_image ?? null,
       is_admin: profile.is_admin,
       username: profile.username,
       keycloak_id: profile.keycloak_id,
@@ -357,6 +360,24 @@ export const profileApiService = {
       console.error(`[ProfileAPI] Avatar update failed for robot ID ${avatarRobotId}:`, error);
       throw error;
     }
+  },
+
+  /**
+   * Eigenes Profilbild hochladen. Raw axios statt ts-rest wie beim Projektbild:
+   * multipart/form-data passt nicht in die Contracts.
+   */
+  async uploadAvatarImage(file: File): Promise<string> {
+    const formData = new FormData();
+    formData.append('avatar', file);
+    const res = await apiClient.post<{ avatar_image: string }>('/users/me/avatar', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data.avatar_image;
+  },
+
+  /** Zurück zum Friend als Profilbild. */
+  async removeAvatarImage(): Promise<void> {
+    await apiClient.delete('/users/me/avatar');
   },
 
   // === ANWEISUNGEN & WISSEN ===

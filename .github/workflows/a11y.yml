@@ -95,6 +95,8 @@ jobs:
       # Arbeitsvorrat aus Welle 3/4, kein Regressionssignal. Rot wird der Job
       # nur bei den scharf gestellten Regeln.
       - name: ESLint (Web)
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: pnpm --filter @gruenerator/web exec eslint src
 
       - name: ESLint (Mobile)

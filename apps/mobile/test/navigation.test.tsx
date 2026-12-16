@@ -399,3 +399,19 @@ describe('retired screens keep their URLs (#4025)', () => {
     expect(r.getPathname()).toBe(to);
   });
 });
+
+describe('Android Activity relaunch (MOBILE-K)', () => {
+  // Android can start a second MainActivity while the first one still runs (a
+  // fold or a config change the manifest does not list). Both mount a root, and
+  // the old one unmounts last. Up to expo-router 58.0 that unmount unbound the
+  // global `router`, and every later `router.*` call threw "The imperative
+  // router is unavailable before the first render has finished."
+  it('the imperative router keeps working after the old root unmounts', async () => {
+    const oldRoot = await renderRouter(tree, { initialUrl: '/start' });
+    const newRoot = await renderRouter(tree, { initialUrl: '/start' });
+    await oldRoot.unmount();
+    await act(() => router.push('/(focused)/agents'));
+    expect(newRoot.getPathname()).toBe('/agents');
+    expect(router.canGoBack()).toBe(true);
+  });
+});

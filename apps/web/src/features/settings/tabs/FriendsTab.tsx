@@ -180,12 +180,13 @@ const FriendsTab = ({ starterOnly = false }: FriendsTabProps) => {
 
   const selected = GRUENERATOR_FRIENDS.find((f) => f.id === selectedId);
 
-  // Das Profilbild ist eine Zeile; die ganze Truppe klappt erst auf „Ändern"
-  // auf. So steht es neben den Grünerator Friends, ohne mit ihnen verwechselt
-  // zu werden: runde Figur hier, eckiges Zeichen dort.
+  // Der Friend ist eine Zeile; die ganze Truppe klappt erst auf „Ändern"
+  // auf. So steht er neben den Grünerator Friends, ohne mit ihnen verwechselt
+  // zu werden: runde Figur hier, eckiges Zeichen dort. Das Profilbild ist seit
+  // 12/2026 davon getrennt (Konto → Profilbild).
   return (
     <div className="flex flex-col gap-8">
-      <SettingsSection title="Profilbild">
+      <SettingsSection title="Dein Friend">
         <SettingsRow id="friends.avatar">
           <div className="flex items-center gap-sm">
             <img

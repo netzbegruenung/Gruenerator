@@ -18,7 +18,11 @@ import {
   type SitePost,
   type SitePostListItem,
 } from '@gruenerator/contracts';
-import { articleDocToMarkdown, articleMarkdownToDoc } from '@gruenerator/contracts/site-markdown';
+import {
+  articleDocToMarkdown,
+  articleMarkdownToDoc,
+  dropTitleHeading,
+} from '@gruenerator/contracts/site-markdown';
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
@@ -380,18 +384,6 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
  */
 export function realLineBreaks(text: string): string {
   return text.includes('\\n') && !text.includes('\n') ? text.replaceAll('\\n', '\n') : text;
-}
-
-/**
- * The editor shows the title above the text, so a text that opens with the title as a heading
- * shows it twice. Models do that often: such a first heading is dropped.
- */
-export function dropTitleHeading(markdown: string, title: string): string {
-  const match = /^\s*#{1,3}[ \t]+(.+?)[ \t]*#*[ \t]*(?:\n|$)/.exec(markdown);
-  if (!match || !title.trim()) return markdown;
-  const plain = (text: string) =>
-    text.replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
-  return plain(match[1]!) === plain(title) ? markdown.slice(match[0].length).trimStart() : markdown;
 }
 
 /** „ersetzen“: each old passage must stand in the text exactly once. */

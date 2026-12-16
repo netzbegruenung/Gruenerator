@@ -1,5 +1,6 @@
 import {
   Badge,
+  Button,
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -66,6 +67,7 @@ interface AdminUserTableProps {
   /** Shows the „Sites" column; omitted on every other admin surface. */
   onSitesChange?: (userId: string, enabled: boolean) => void;
   sitesPendingUserId?: string | null;
+  onAssignLv?: (user: AdminUserRow) => void;
   /** Shows the „Admin" column; omitted on every other admin surface. */
   onAdminChange?: (user: AdminUserRow, isAdmin: boolean) => void;
   adminPendingUserId?: string | null;
@@ -91,6 +93,7 @@ export default function AdminUserTable({
   pandaPendingUserId = null,
   onSitesChange,
   sitesPendingUserId = null,
+  onAssignLv,
   onAdminChange,
   adminPendingUserId = null,
   currentUserId = null,
@@ -184,6 +187,19 @@ export default function AdminUserTable({
             } satisfies ColumnDef<AdminUserRow>,
           ]
         : []),
+      ...(onAssignLv
+        ? [
+            {
+              id: 'lv',
+              header: 'Landesverband',
+              cell: ({ row }) => (
+                <Button variant="ghost" size="sm" onClick={() => onAssignLv(row.original)}>
+                  Zuweisen
+                </Button>
+              ),
+            } satisfies ColumnDef<AdminUserRow>,
+          ]
+        : []),
       ...(onAdminChange
         ? [
             {
@@ -211,6 +227,7 @@ export default function AdminUserTable({
       pandaPendingUserId,
       onSitesChange,
       sitesPendingUserId,
+      onAssignLv,
       onAdminChange,
       adminPendingUserId,
       currentUserId,

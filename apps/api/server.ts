@@ -88,6 +88,7 @@ import {
 } from './services/sites/customDomainHosts.js';
 import { customDomainTarget, startCustomDomainCheck } from './services/sites/customDomains.js';
 import { loadPublishedSite } from './services/sites/publishedSite.js';
+import { loadSitePreview } from './services/sites/sitePreview.js';
 import { startCleanupScheduler as startExportCleanup } from './services/subtitler/exportCleanupService.js';
 import { tusServer, handleBinaryUpload } from './services/subtitler/tusService.js';
 import { shutdownLangfuseTelemetry } from './services/telemetry/langfuseTelemetry.js';
@@ -293,6 +294,12 @@ async function startWorker(): Promise<void> {
               loadSnapshot: loadPublishedSite,
               blog: publicBlog,
               unsplashCredits,
+              loadPreview: loadSitePreview,
+              // The web and desktop apps frame the draft preview on the overview tiles. ASCII
+              // only: the list spells umlaut domains both ways, and a header carries punycode.
+              previewFrameAncestors: getCorsOrigins(isDevelopment).filter((o) =>
+                /^(https?|tauri):\/\/[\x21-\x7e]+$/.test(o)
+              ),
               ...(ownDomains ? { customHostnameFor: customHostnameForHandle } : {}),
             }),
             limiter: sitesReadLimiter,

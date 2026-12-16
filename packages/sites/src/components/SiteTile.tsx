@@ -15,7 +15,7 @@ import {
   InteractiveCard,
   interactiveCardControl,
 } from '@gruenerator/ui';
-import { useRef, useState, type MouseEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import {
   FiCopy,
   FiEdit2,
@@ -58,25 +58,15 @@ function editedLabel(updatedAt: string | null): string | null {
 
 /**
  * The home page in miniature, header to footer (`siteTilePreview` decides what it shows; the app
- * draws the same). Drafts and hidden sites are desaturated.
+ * draws the same). Stands in until the real page (`SitePagePreview`) has loaded, and for good
+ * where the list carries no `preview_url`.
  */
-function SiteThumbnail({
-  site,
-  locale,
-  muted,
-}: {
-  site: SiteSummary;
-  locale: SupportedLocale;
-  muted: boolean;
-}) {
+function SiteThumbnail({ site, locale }: { site: SiteSummary; locale: SupportedLocale }) {
   const { header, bands, heroText, tagline, portrait } = siteTilePreview(site, locale);
   return (
     <span
       aria-hidden="true"
-      className={cn(
-        'relative flex aspect-[16/9] flex-col overflow-hidden rounded-xl border border-black/5 shadow-[0_1px_2px_rgba(0,0,0,.06)]',
-        muted && 'saturate-[.35]'
-      )}
+      className="relative flex aspect-[16/9] flex-col overflow-hidden rounded-xl border border-black/5 shadow-[0_1px_2px_rgba(0,0,0,.06)]"
     >
       <span
         className="flex flex-[1.2] items-center justify-between gap-2 px-[8%]"
@@ -174,6 +164,64 @@ function SiteThumbnail({
   );
 }
 
+/** The width the page renders at before it is scaled to the card: its desktop layout. */
+const PAGE_VIEWPORT = 1200;
+
+/**
+ * The current draft as the real page, from the Sites host (`preview_url`), scaled onto the
+ * thumbnail and faded in once loaded. Lazy, so a long list only loads what scrolls into view;
+ * inert and out of the tab order, because the card itself is the one control.
+ */
+function SitePagePreview({ url, title }: { url: string; title: string }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [width, setWidth] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    const resize = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0));
+    resize.observe(element);
+    return () => resize.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    const element = frame.current;
+    if (!element) return;
+    const show = () => setLoaded(true);
+    element.addEventListener('load', show);
+    return () => element.removeEventListener('load', show);
+  }, []);
+
+  return (
+    <span
+      ref={box}
+      aria-hidden="true"
+      className={cn(
+        'pointer-events-none absolute inset-0 overflow-hidden rounded-xl bg-white transition-opacity duration-300 motion-reduce:transition-none',
+        loaded ? 'opacity-100' : 'opacity-0'
+      )}
+    >
+      <iframe
+        ref={frame}
+        src={url}
+        title={`Vorschau von ${title}`}
+        tabIndex={-1}
+        inert
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        className="block origin-top-left border-0"
+        style={{
+          width: PAGE_VIEWPORT,
+          height: (PAGE_VIEWPORT * 9) / 16,
+          transform: `scale(${width / PAGE_VIEWPORT})`,
+        }}
+      />
+    </span>
+  );
+}
+
 /**
  * One site on `/sites`, shaped like the Projekte `TileCard`: one tab stop for the whole card
  * (opens the editor), the "…" menu stays its own control. The menu carries what needs no open
@@ -242,14 +290,9 @@ export function SiteTile({
           'dark:hover:shadow-[0_4px_12px_rgba(0,0,0,0.30)]'
         )}
       >
-        <SiteThumbnail site={site} locale={locale} muted={status !== 'published'} />
-        <span
-          className={cn(
-            'absolute left-4 top-4 rounded-full px-2 py-0.5 text-[12px] font-semibold shadow-sm',
-            STATUS_CLASS[status]
-          )}
-        >
-          {SITE_STATUS_LABEL[status]}
+        <span className="relative block">
+          <SiteThumbnail site={site} locale={locale} />
+          {site.preview_url && <SitePagePreview url={site.preview_url} title={site.site_title} />}
         </span>
         <span ref={menuWrapRef} className="contents">
           {/* Position after `interactiveCardControl`: its `relative` would otherwise win the merge
@@ -316,11 +359,13 @@ export function SiteTile({
           <span className="block truncate text-[13px] text-[#3C6479] dark:text-[#8FB6CB]">
             {formatAddress(publicOrigin, site.subdomain)}
           </span>
-          {edited && (
-            <span className="mt-1 block text-[12px] text-[#3C6479] dark:text-[#8FB6CB]">
-              {edited}
+          {/* Under the name, not on the thumbnail: there it covered the page's own header. */}
+          <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[#3C6479] dark:text-[#8FB6CB]">
+            <span className={cn('rounded-full px-2 py-0.5 font-semibold', STATUS_CLASS[status])}>
+              {SITE_STATUS_LABEL[status]}
             </span>
-          )}
+            {edited}
+          </span>
           {projectName && (
             <span className="mt-1 block truncate text-[12px] text-[#3C6479] dark:text-[#8FB6CB]">
               Projekt: {projectName}

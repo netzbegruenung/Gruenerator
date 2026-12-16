@@ -105,6 +105,7 @@ import {
 import { notebookIdsForTurn } from './notebookScopeFromText.js';
 import { isPdfTableCsvName } from './pdfTableCsv.js';
 import { type NotebookSourceCheck, resolveNotebookSources } from './resolveNotebookSources.js';
+import { sitesToolsAllowed } from './sitesAccess.js';
 import { type createSSEStream, PROGRESS_MESSAGES, sseFail } from './sseHelpers.js';
 import { canWriteThread } from './threadAccessService.js';
 import {
@@ -1616,9 +1617,9 @@ async function buildStreamContextInner({
   initialState.memoryEnabled = memoryEnabled;
   if (temporaryThread) initialState.temporaryChat = true;
   initialState.scheduledTasksEnabled = user.scheduled_tasks_enabled ?? false;
-  // Fresh from the database like the REST gate, not from the session snapshot. Web only: the
-  // app has no site editor to open a draft in.
-  if (initialState.clientPlatform === 'web') {
+  // Fresh from the database like the REST gate, not from the session snapshot. The app only in
+  // its site creator: it has no site editor to open a draft in (`sitesToolsAllowed`).
+  if (sitesToolsAllowed(initialState.clientPlatform, rawSiteCreate)) {
     initialState.sitesEntitled = await isUserSitesEntitled(user.id).catch(() => false);
     // KI-Seitenleiste: the Website open in the editor, after the editor-role check.
     if (initialState.sitesEntitled && rawCurrentSite) {

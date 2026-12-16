@@ -163,6 +163,7 @@ const CommentItem = memo(function CommentItem({
     <div className={`flex gap-2 group ${isReply ? 'ml-8' : ''}`}>
       <RobotAvatar
         robotId={comment.author_avatar_robot_id ?? 1}
+        userId={comment.user_id}
         displayName={comment.author_name}
         sizePx={24}
         className="w-6 h-6 shrink-0 mt-0.5"
@@ -425,6 +426,7 @@ export const CardComments = memo(function CardComments({
       <div className="flex gap-2 relative">
         <RobotAvatar
           robotId={currentUserAvatarRobotId}
+          userId={currentUserId}
           displayName={currentUserName}
           sizePx={24}
           className="w-6 h-6 shrink-0 mt-1"
