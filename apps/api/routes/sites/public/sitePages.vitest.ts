@@ -130,7 +130,10 @@ const blog = {
   publicTerm: vi.fn(),
   hasPublicPosts: vi.fn(),
   publicBlogIndex: vi.fn(),
+  publicPostsUseUnsplash: vi.fn(),
 };
+const unsplashCredits = vi.fn();
+const UNSPLASH = 'https://images.unsplash.com/photo-1500000000000-abcdef123456?ixid=M3w1MDB8MHwx';
 
 let dir: string;
 let assets: ReturnType<typeof createSiteAssets>;
@@ -186,6 +189,7 @@ beforeAll(async () => {
       robots: 'noindex',
       loadSnapshot,
       blog,
+      unsplashCredits,
       customHostnameFor,
       loadPreview,
       previewFrameAncestors: FRAME_ANCESTORS,
@@ -216,6 +220,47 @@ beforeEach(() => {
   blog.publicTerm.mockReset().mockResolvedValue(null);
   blog.hasPublicPosts.mockReset().mockResolvedValue(false);
   blog.publicBlogIndex.mockReset().mockResolvedValue({ posts: [], terms: [] });
+  blog.publicPostsUseUnsplash.mockReset().mockResolvedValue(false);
+  unsplashCredits.mockReset().mockResolvedValue({});
+});
+
+describe('Unsplash photos', () => {
+  const WITH_UNSPLASH = snapshot({ profile_image: UNSPLASH });
+
+  it('credits the photographer at the photo and loads it from Unsplash', async () => {
+    loadSnapshot.mockResolvedValue(WITH_UNSPLASH);
+    unsplashCredits.mockResolvedValue({
+      [UNSPLASH]: {
+        photographer: 'Ada Lens',
+        profileUrl: 'https://unsplash.com/@ada?utm_source=gruenerator',
+      },
+    });
+    const res = await get('/anna');
+    const html = await res.text();
+    expect(res.headers.get('content-security-policy')).toContain(
+      "img-src 'self' https://images.unsplash.com;"
+    );
+    expect(unsplashCredits).toHaveBeenCalledWith(new Set([UNSPLASH]));
+    expect(html).toContain(`${UNSPLASH}&amp;w=800&amp;fm=webp`);
+    expect(html).toContain('>Ada Lens</a>');
+    expect(html).toContain('og:image" content="https://images.unsplash.com/');
+  });
+
+  it('asks for no credits on a page without Unsplash photos', async () => {
+    await get('/anna');
+    expect(unsplashCredits).not.toHaveBeenCalled();
+  });
+
+  it('names Unsplash in the privacy policy only when the site or an article uses it', async () => {
+    expect(await (await get('/anna/datenschutz')).text()).not.toContain('Fotos von Unsplash');
+    blog.publicPostsUseUnsplash.mockResolvedValue(true);
+    expect(await (await get('/anna/datenschutz')).text()).toContain('Fotos von Unsplash');
+    blog.publicPostsUseUnsplash.mockResolvedValue(false);
+    loadSnapshot.mockResolvedValue(WITH_UNSPLASH);
+    const html = await (await get('/anna/datenschutz')).text();
+    expect(html).toContain('Fotos von Unsplash');
+    expect(html).not.toContain('keine Verbindung zu anderen Anbietern');
+  });
 });
 
 describe('blog', () => {

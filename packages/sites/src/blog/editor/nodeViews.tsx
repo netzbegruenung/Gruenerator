@@ -3,17 +3,23 @@
  * `articleRichTextExtensions`; only the editor adds these views, with the fields that belong next
  * to the block (caption, who said it). Everything else about a block sits in the sidebar.
  */
-import { SITE_POST_IMAGE_CAPTION_MAX, SITE_POST_QUOTE_CITE_MAX } from '@gruenerator/contracts';
+import {
+  isUnsplashPhotoUrl,
+  SITE_POST_IMAGE_CAPTION_MAX,
+  SITE_POST_QUOTE_CITE_MAX,
+} from '@gruenerator/contracts';
 import { ArticleImage, ArticleQuote } from '@gruenerator/contracts/sites-richtext';
-import { useMediaPicker, useMediaUpload, type MediaItem } from '@gruenerator/shared/media-library';
 import { cn } from '@gruenerator/shared/utils';
+import { sizedSrc } from '@gruenerator/sites-design';
 import {
   NodeViewContent,
   NodeViewWrapper,
   ReactNodeViewRenderer,
   type ReactNodeViewProps,
 } from '@tiptap/react';
-import { useRef } from 'react';
+
+import { useSiteImagePicker } from '../../components/media/siteImagePicker';
+import { useUnsplashCredits } from '../../components/media/unsplashCredits';
 
 import { setBlockAttrs } from './blockCommands';
 
@@ -21,11 +27,9 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: React
   const src = typeof node.attrs['src'] === 'string' ? node.attrs['src'] : '';
   const alt = typeof node.attrs['alt'] === 'string' ? node.attrs['alt'] : '';
   const caption = typeof node.attrs['caption'] === 'string' ? node.attrs['caption'] : '';
-  const fileInput = useRef<HTMLInputElement>(null);
-  const { openImagePicker } = useMediaPicker();
-  const { upload, isUploading, progress } = useMediaUpload({
-    onSuccess: (result) => updateAttributes({ src: `/api/share/${result.shareToken}/preview` }),
-  });
+  const pickImage = useSiteImagePicker();
+  const fromUnsplash = isUnsplashPhotoUrl(src);
+  const credits = useUnsplashCredits(fromUnsplash ? [src] : []);
   const editable = editor.isEditable;
 
   if (!src) {
@@ -34,49 +38,16 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: React
         className={cn('article-picture-empty', selected && 'is-selected')}
         contentEditable={false}
       >
-        <p className="m-0 text-base">
-          {isUploading ? `Wird hochgeladen … ${Math.round(progress)} %` : 'Bild auswählen'}
-        </p>
-        {editable && !isUploading && (
-          <div className="flex flex-wrap justify-center gap-xs">
-            <button
-              type="button"
-              className="article-pill is-filled"
-              onClick={() => fileInput.current?.click()}
-            >
-              Hochladen
-            </button>
-            <button
-              type="button"
-              className="article-pill"
-              onClick={() =>
-                openImagePicker((items: MediaItem[]) => {
-                  const item = items[0];
-                  if (item) {
-                    updateAttributes({
-                      src: item.mediaUrl || `/api/share/${item.shareToken}/preview`,
-                    });
-                  }
-                })
-              }
-            >
-              Aus Mediathek
-            </button>
-          </div>
+        <p className="m-0 text-base">Hochladen, aus der Mediathek oder von Unsplash</p>
+        {editable && (
+          <button
+            type="button"
+            className="article-pill is-filled"
+            onClick={() => pickImage((url) => updateAttributes({ src: url }))}
+          >
+            Bild auswählen
+          </button>
         )}
-        <input
-          ref={fileInput}
-          type="file"
-          accept="image/*"
-          className="sr-only"
-          tabIndex={-1}
-          aria-hidden
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) void upload(file);
-            event.target.value = '';
-          }}
-        />
       </NodeViewWrapper>
     );
   }
@@ -87,7 +58,7 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: React
       className={cn('article-picture', selected && 'is-selected')}
       data-wide={node.attrs['wide'] === true ? '' : undefined}
     >
-      <img src={src} alt={alt} draggable={false} contentEditable={false} />
+      <img src={sizedSrc(src, 1200, 'webp')} alt={alt} draggable={false} contentEditable={false} />
       {!alt && editable && (
         <span className="article-picture-flag" contentEditable={false}>
           Alt-Text fehlt
@@ -105,6 +76,11 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: React
         }}
         className="article-inline-field"
       />
+      {fromUnsplash && (
+        <p className="m-0 text-xs text-muted-foreground" contentEditable={false}>
+          {`Foto: ${credits[src]?.photographer ?? '…'} / Unsplash`}
+        </p>
+      )}
     </NodeViewWrapper>
   );
 }

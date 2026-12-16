@@ -28,6 +28,8 @@ export function fieldsOf(post: SitePost): SitePostFields {
  * because someone else saved first stops autosave (`conflict`) until the page reloads the
  * article — overwriting their change silently is what the `rev` exists to prevent.
  */
+export type ArticleDraft = ReturnType<typeof useArticleDraft>;
+
 export function useArticleDraft(siteId: string, post: SitePost) {
   const { update } = useSitePostActions(siteId);
   const [fields, setFields] = useState(() => fieldsOf(post));

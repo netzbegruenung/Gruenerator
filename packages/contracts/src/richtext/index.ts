@@ -141,8 +141,8 @@ export const articleRichTextExtensions = [
 ];
 
 /**
- * Article → HTML (RSS). Picture paths are made absolute with `origin`; a picture a site may not
- * show is left out, as the page renderer does.
+ * Article → HTML (RSS). Own picture paths are made absolute with `origin` (an Unsplash URL already
+ * is); a picture a site may not show is left out, as the page renderer does.
  */
 export function renderArticleToHTMLString(doc: ArticleDoc, origin: string): string {
   const absolute = (nodes: ArticleDoc['content']): ArticleDoc['content'] =>
@@ -150,7 +150,9 @@ export function renderArticleToHTMLString(doc: ArticleDoc, origin: string): stri
       if (node.type === 'image') {
         const src = node.attrs?.['src'];
         if (typeof src !== 'string' || src === '' || !isSiteImage(src)) return [];
-        return [{ ...node, attrs: { ...node.attrs, src: `${origin}${src}` } }];
+        return [
+          { ...node, attrs: { ...node.attrs, src: src.startsWith('/') ? `${origin}${src}` : src } },
+        ];
       }
       return node.content ? [{ ...node, content: absolute(node.content) ?? [] }] : [node];
     });

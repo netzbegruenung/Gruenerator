@@ -102,6 +102,7 @@ export { groupsContract } from './groupsContract.js';
 export { contentSyncContract } from './contentSyncContract.js';
 export { monitorContract } from './monitorContract.js';
 export { wrappedContract } from './wrappedContract.js';
+export { adminWrappedContract } from './adminWrappedContract.js';
 export { sitesContract } from './sitesContract.js';
 export { siteBlogContract } from './siteBlogContract.js';
 export { texteContract } from './texteContract.js';

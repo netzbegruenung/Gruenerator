@@ -38,6 +38,30 @@ export function shouldImportHistory(input: {
   return true;
 }
 
+/**
+ * Which resolved thread the editor host is bound to, and how often that binding
+ * has switched from one thread to another. The generation keys the host: it
+ * must stay put when the first id arrives (null → id; remounting there threw
+ * away the editor below the provider, #6662) and bump when a different thread
+ * replaces a resolved one, so the runtime starts fresh. A lookup that goes back
+ * to loading keeps the last binding.
+ */
+export interface ThreadBinding {
+  threadId: string | null;
+  generation: number;
+}
+
+export const INITIAL_THREAD_BINDING: ThreadBinding = { threadId: null, generation: 0 };
+
+/** Returns `prev` itself when nothing changes, so callers can compare by identity. */
+export function nextThreadBinding(prev: ThreadBinding, threadId: string | null): ThreadBinding {
+  if (!threadId || threadId === prev.threadId) return prev;
+  return {
+    threadId,
+    generation: prev.threadId === null ? prev.generation : prev.generation + 1,
+  };
+}
+
 /** Type guard narrowing the exposed state to its ready branch. */
 export function isReady(
   state: EditorAssistantState

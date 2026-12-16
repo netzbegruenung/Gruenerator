@@ -19,6 +19,7 @@ import {
   SITE_THEME_CONTENT_MAX_LENGTH,
 } from './richtext.js';
 import { siteClaimSchema } from './siteClaim.js';
+import { isUnsplashPhotoUrl } from './unsplash.js';
 import { localeSchema, type SupportedLocale } from './userProfile.js';
 
 export const SITE_HANDLE_MIN = 3;
@@ -921,10 +922,12 @@ export const isActionLink = (value: string): boolean =>
   /^#[a-z][a-z0-9-]*$/.test(value) ||
   pageLinkTarget(value) !== null;
 
+/** Own media library, stock, or a photo hotlinked from Unsplash (credited at the image). */
 export const isSiteImage = (value: string): boolean =>
   value === '' ||
   /^\/api\/share\/[A-Za-z0-9_-]{6,128}\/preview$/.test(value) ||
-  /^\/api\/image-picker\/stock-image\/[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/.test(value);
+  /^\/api\/image-picker\/stock-image\/[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/.test(value) ||
+  isUnsplashPhotoUrl(value);
 
 const snapshotImage = urlField.refine(isSiteImage, { message: IMAGE_MESSAGE });
 const snapshotLink = urlField.refine(isActionLink, { message: LINK_MESSAGE });

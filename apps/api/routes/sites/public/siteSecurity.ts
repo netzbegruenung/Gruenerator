@@ -15,7 +15,7 @@ export function cspHash(text: string): string {
 /** `frameAncestors` only for the draft preview, which the Grünerator itself embeds. */
 export function siteCsp(styleHash: string, frameAncestors: readonly string[] = []): string {
   const ancestors = frameAncestors.length > 0 ? frameAncestors.join(' ') : "'none'";
-  return `default-src 'none'; script-src 'self'; style-src 'self' ${styleHash}; img-src 'self'; font-src 'self'; frame-src https://www.instagram.com; base-uri 'none'; form-action 'none'; frame-ancestors ${ancestors}`;
+  return `default-src 'none'; script-src 'self'; style-src 'self' ${styleHash}; img-src 'self' https://images.unsplash.com; font-src 'self'; frame-src https://www.instagram.com; base-uri 'none'; form-action 'none'; frame-ancestors ${ancestors}`;
 }
 
 export const SITE_BARE_CSP =

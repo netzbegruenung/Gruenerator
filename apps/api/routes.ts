@@ -19,6 +19,7 @@ import { mountAdminRenderBenchmarkContractRouter } from './routes/admin/adminRen
 import { mountAdminReportsContractRouter } from './routes/admin/adminReportsContractRouter.js';
 import { mountAdminStatsContractRouter } from './routes/admin/adminStatsContractRouter.js';
 import { mountAdminSupportContractRouter } from './routes/admin/adminSupportContractRouter.js';
+import { mountAdminWrappedContractRouter } from './routes/admin/adminWrappedContractRouter.js';
 import { mountChunkInspectorContractRouter } from './routes/admin/chunkInspectorContractRouter.js';
 import { mountConnectorTestContractRouter } from './routes/admin/connectorTestContractRouter.js';
 import { mountInstanceAdminOverviewContractRouter } from './routes/admin/instanceAdminOverviewContractRouter.js';
@@ -1152,6 +1153,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   mountAdminSupportContractRouter(app);
   app.use('/api/auth/admin/content-sync', requireAuth);
   mountAdminContentSyncContractRouter(app);
+  // Wrapped admin page: story status plus the dry/compute/publish run.
+  app.use('/api/auth/admin/wrapped', requireAuth);
+  mountAdminWrappedContractRouter(app);
   app.use('/api/auth/admin/offboarding', requireAuth);
   mountAdminOffboardingContractRouter(app);
   // Per-user external MCP server registry (EXPERIMENTAL). requireAuth at the
@@ -1341,8 +1345,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/monitor', requireAuth, publicReadLimiter);
   mountMonitorContractRouter(app);
   // Grünerator Wrapped: the stories for every logged-in person (instance admins
-  // only while WRAPPED_ADMIN_ONLY holds), the compute run under the
-  // /api/internal admin-token gate registered above.
+  // only while WRAPPED_ADMIN_ONLY holds). Computing and publishing them is the
+  // admin page's job (/api/auth/admin/wrapped, mounted near content-sync).
   app.use(
     '/api/wrapped',
     requireAuth,
