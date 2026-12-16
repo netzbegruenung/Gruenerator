@@ -204,4 +204,53 @@ describe('applyBoardOps', () => {
       expect(getBoardDoneStatusId(result.state.fields)).toBeNull();
     });
   });
+
+  describe('cards', () => {
+    it('archive_card sets archivedAt', () => {
+      const result = applyBoardOps(board(), [{ op: 'archive_card', cardId: 'r1' }], ctx);
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.state.rows[0]).toMatchObject({ archivedAt: ctx.now });
+      expect(result.changed.rows).toEqual(['r1']);
+      expect(result.results[0]?.note).toBe('Karte „Plakate" archiviert.');
+    });
+
+    it('restore_card clears it', () => {
+      const input = board();
+      Object.assign(input.rows[0]!, { archivedAt: 'früher' });
+      const result = applyBoardOps(input, [{ op: 'restore_card', cardId: 'r1' }], ctx);
+      expect(result.ok && 'archivedAt' in result.state.rows[0]!).toBe(false);
+      expect(result.ok && result.changed.rows).toEqual(['r1']);
+    });
+
+    it('delete_card removes the row', () => {
+      const result = applyBoardOps(
+        board(),
+        [
+          { op: 'archive_card', cardId: 'r1' },
+          { op: 'delete_card', cardId: 'r1' },
+        ],
+        ctx
+      );
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.state.rows).toEqual([]);
+      expect(result.changed.rowsRemoved).toEqual(['r1']);
+      expect(result.changed.rows).toEqual([]);
+    });
+
+    it('ops refuse unknown card id and write nothing', () => {
+      const input = board();
+      const result = applyBoardOps(
+        input,
+        [
+          { op: 'add_column', name: 'Neu' },
+          { op: 'archive_card', cardId: 'nope' },
+        ],
+        ctx
+      );
+      expect(result).toMatchObject({ ok: false, code: 'unknown_card', opIndex: 1 });
+      expect(columnNames(input)).toEqual(['Offen', 'Erledigt']);
+    });
+  });
 });

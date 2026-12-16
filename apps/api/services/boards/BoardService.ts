@@ -115,6 +115,8 @@ export interface RowDef {
   cells: Record<string, unknown>;
   createdBy: string;
   createdAt: string;
+  /** Archived in the web board or via `archive_card`; hidden from every reader. */
+  archivedAt?: string;
 }
 
 interface ViewDef {

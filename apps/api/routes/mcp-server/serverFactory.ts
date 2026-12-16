@@ -715,7 +715,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     if (contentWrite) {
       registerAiTool(server, 'boards_tasks_write', boardsTool, {
         title: 'Board-Karten bearbeiten',
-        description: `Karten auf den EIGENEN Boards (Kanban) bearbeiten: Karte hinzufügen (add_card), bearbeiten (edit_card), verschieben (move_card), Fälligkeit setzen (set_due), zuweisen (assign). Spalten verwalten: anlegen (add_column mit columns), umbenennen/umfärben (update_column), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column keine), löschen (delete_column; mit Karten braucht es moveCardsTo und zweistufig confirm=true). boardId und cardId stammen aus boards_tasks; get_cards nennt die Spalten.`,
+        description: `Karten auf den EIGENEN Boards (Kanban) bearbeiten: Karte hinzufügen (add_card), bearbeiten (edit_card), verschieben (move_card), Fälligkeit setzen (set_due), zuweisen (assign). Spalten verwalten: anlegen (add_column mit columns), umbenennen/umfärben (update_column), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column keine), löschen (delete_column; mit Karten braucht es moveCardsTo und zweistufig confirm=true). Karten archivieren (archive_card) und wiederherstellen (restore_card); endgültig löschen (delete_card) nur zweistufig mit confirm=true. boardId und cardId stammen aus boards_tasks; get_cards nennt die Spalten.`,
         actions: [
           'add_card',
           'edit_card',
@@ -727,6 +727,9 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
           'move_column',
           'set_done_column',
           'delete_column',
+          'archive_card',
+          'restore_card',
+          'delete_card',
         ],
         overrides: { add_card: (args) => addCardDirect(userId, args) },
       });

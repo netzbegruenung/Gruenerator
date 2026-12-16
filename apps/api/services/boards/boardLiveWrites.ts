@@ -126,5 +126,11 @@ export async function applyBoardLiveOps(
     throw asRefusal(boardId, err);
   }
   log.info(`Applied ${ops.length} op(s) to board ${boardId}`);
+  // A deleted card must leave the reminder worker's mirror, or it reminds of a ghost.
+  for (const op of ops) {
+    if (op.op === 'delete_card') {
+      await syncCardDueDateMirror(getPostgresInstance(), boardId, op.cardId, null);
+    }
+  }
   return answer.results;
 }

@@ -974,6 +974,90 @@ describe('boards_tasks', () => {
     );
   });
 
+  it('get_cards hides archived cards unless asked', async () => {
+    const archived = {
+      ...board,
+      rows: [...board.rows, { ...board.rows[0]!, id: 'r9', archivedAt: '2026-12-01' }],
+    };
+    loadBoardState.mockResolvedValue(archived);
+    const tool = makeBoardsTasksTool(ctx('u1'));
+    const hidden = (await exec(tool, { action: 'get_cards', boardId: BOARD_ID, limit: 15 })) as {
+      cards: Array<{ id: string }>;
+      cardCount: number;
+    };
+    expect(hidden.cards.map((c) => c.id)).not.toContain('r9');
+    expect(hidden.cardCount).toBe(4);
+    const shown = (await exec(tool, {
+      action: 'get_cards',
+      boardId: BOARD_ID,
+      includeArchived: true,
+      limit: 15,
+    })) as { cards: Array<{ id: string; archived?: boolean }> };
+    expect(shown.cards.find((c) => c.id === 'r9')).toMatchObject({ archived: true });
+  });
+
+  it('my_tasks skips archived cards', async () => {
+    listUserBoards.mockResolvedValue([{ id: BOARD_ID, title: 'Kampagne' }]);
+    // Archived first: a filter that drops the card but still pairs cards with
+    // `board.rows[i]` would read Tom's cells for the next card.
+    loadBoardState.mockResolvedValue({
+      ...board,
+      rows: [
+        { ...board.rows[0]!, archivedAt: '2026-12-01' },
+        board.rows[3]!,
+        { ...board.rows[0]!, id: 'r5', snap: { ...board.rows[0]!.snap, cardTitle: 'Neu' } },
+      ],
+    });
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'my_tasks',
+      limit: 15,
+    })) as { tasks: Array<{ title: string }> };
+    expect(out.tasks.map((t) => t.title)).toEqual(['Neu']);
+  });
+
+  it('archive_card writes directly', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    applyOps.mockResolvedValue([{ op: 'archive_card', note: 'Karte „Plakate" archiviert.' }]);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'archive_card',
+      boardId: BOARD_ID,
+      cardId: 'r1',
+      limit: 15,
+    })) as { ok?: boolean };
+    expect(out.ok).toBe(true);
+    expect(applyOps).toHaveBeenCalledWith(BOARD_ID, [{ op: 'archive_card', cardId: 'r1' }], 'u1');
+  });
+
+  it('delete_card asks first', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    loadBoardState.mockResolvedValue(board);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'delete_card',
+      boardId: BOARD_ID,
+      cardId: 'r1',
+      limit: 15,
+    })) as { needsConfirmation?: boolean; note?: string };
+    expect(out.needsConfirmation).toBe(true);
+    expect(out.note).toContain('„Plakate"');
+    expect(out.note).toMatch(/archivier/i);
+    expect(applyOps).not.toHaveBeenCalled();
+  });
+
+  it('delete_card after confirm writes', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    loadBoardState.mockResolvedValue(board);
+    applyOps.mockResolvedValue([{ op: 'delete_card', note: 'Karte „Plakate" gelöscht.' }]);
+    const out = (await exec(makeBoardsTasksTool(askingCtx('u1', 'lösch die Karte Plakate')), {
+      action: 'delete_card',
+      boardId: BOARD_ID,
+      cardId: 'r1',
+      confirm: true,
+      limit: 15,
+    })) as { ok?: boolean };
+    expect(out.ok).toBe(true);
+    expect(applyOps).toHaveBeenCalledWith(BOARD_ID, [{ op: 'delete_card', cardId: 'r1' }], 'u1');
+  });
+
   it('add_column without write access writes nothing', async () => {
     hasWriteAccess.mockResolvedValue(false);
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {

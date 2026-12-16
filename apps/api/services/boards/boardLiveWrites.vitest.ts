@@ -148,4 +148,13 @@ describe('applyBoardLiveOps', () => {
     expect(err).toBeInstanceOf(BoardCardError);
     expect((err as InstanceType<typeof BoardCardError>).refusal).toBe('Karte x nicht gefunden.');
   });
+
+  it('delete_card clears the due-date mirror of the deleted card', async () => {
+    hocuspocusInternal.mockResolvedValue({
+      ok: true,
+      results: [{ op: 'delete_card', note: 'Karte „A" gelöscht.', id: 'r1' }],
+    });
+    await applyBoardLiveOps('b1', [{ op: 'delete_card', cardId: 'r1' }], 'u1');
+    expect(syncCardDueDateMirror).toHaveBeenCalledWith(expect.anything(), 'b1', 'r1', null);
+  });
 });

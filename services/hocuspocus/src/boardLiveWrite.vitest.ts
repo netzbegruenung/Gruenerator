@@ -281,6 +281,28 @@ describe('internal board routes', () => {
     expect(fields[0]?.typeOptions.options.map((o) => o.name)).toEqual(['In Arbeit']);
   });
 
+  it('/ops archive_card then delete_card removes the row from the live doc', async () => {
+    const { rows, post } = await start(true);
+    const archived = await post('/ops', {
+      userId: 'u1',
+      ops: [{ op: 'archive_card', cardId: 'r1' }],
+    });
+    expect(archived.status).toBe(200);
+    expect(storedRows(rows.get(BOARD))[0]).toMatchObject({
+      id: 'r1',
+      archivedAt: expect.any(String),
+    });
+    const res = await post('/ops', { userId: 'u1', ops: [{ op: 'delete_card', cardId: 'r1' }] });
+    expect(res.status).toBe(200);
+    expect(storedRows(rows.get(BOARD))).toEqual([]);
+    const unknown = await post('/ops', {
+      userId: 'u1',
+      ops: [{ op: 'delete_card', cardId: 'r1' }],
+    });
+    expect(unknown.status).toBe(422);
+    expect(await unknown.json()).toMatchObject({ code: 'unknown_card' });
+  });
+
   it('/ops rejects more than 50 ops', async () => {
     const { post } = await start(true);
     const ops = Array.from({ length: 51 }, (_, i) => ({ op: 'add_column', name: `S${i}` }));

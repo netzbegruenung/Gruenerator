@@ -69,6 +69,21 @@ describe('openCardsAssignedTo', () => {
     expect(openCardsAssignedTo(b, ME).map((c) => c.title)).toEqual(['Mine open']);
   });
 
+  it('myOpenCards skips archived', () => {
+    const b = board(
+      [{ id: 'status-todo', name: 'Offen' }],
+      [
+        {
+          [FIELD_IDS.TITLE]: 'Archived',
+          [FIELD_IDS.STATUS]: 'status-todo',
+          [FIELD_IDS.ASSIGNEE]: assignee(ME),
+        },
+      ]
+    );
+    b.rows[0] = { ...b.rows[0]!, archivedAt: '2026-12-01T00:00:00.000Z' };
+    expect(openCardsAssignedTo(b, ME)).toEqual([]);
+  });
+
   it('recognises legacy done columns by name', () => {
     const b = board(
       [

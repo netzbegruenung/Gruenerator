@@ -14,6 +14,7 @@ import { type BoardOp, type BoardOpRefusalCode, type BoardOpResult } from '@grue
 import {
   addBoardStatusColumns,
   BOARD_COLUMN_COLORS,
+  BOARD_FIELD_IDS,
   BOARD_STATUS_FIELD_ID,
   getBoardDoneStatusId,
   resolveBoardStatusId,
@@ -66,7 +67,9 @@ function isColumnColor(color: string): boolean {
   return (BOARD_COLUMN_COLORS as readonly string[]).includes(color);
 }
 
-type RowWithOrigin = BoardRowJson & { statusBeforeDone?: string };
+type RowWithOrigin = BoardRowJson & { statusBeforeDone?: string; archivedAt?: string };
+
+const BOARD_TITLE_FIELD_ID = BOARD_FIELD_IDS.TITLE;
 
 /** `withStatus` of the web board: remember the origin when a card enters done. */
 function withStatus(
@@ -84,12 +87,34 @@ function withStatus(
 export function applyBoardOps(
   input: BoardDocJson,
   ops: readonly BoardOp[],
-  _ctx: { userId: string; now: string }
+  ctx: { userId: string; now: string }
 ): BoardOpsResult {
   const state = structuredClone(input);
   const changedFields = new Set<number>();
   const changedRows = new Set<string>();
+  const removedRows = new Set<string>();
   const results: BoardOpResult[] = [];
+
+  const findCard = (cardId: string) => {
+    const index = state.rows.findIndex((r) => r.id === cardId);
+    const row = state.rows[index] as RowWithOrigin | undefined;
+    if (!row) {
+      throw new Refusal(
+        'unknown_card',
+        `Die Karte „${cardId}" gibt es auf diesem Board nicht. Hol die Id mit get_cards.`
+      );
+    }
+    const title = row.cells[BOARD_TITLE_FIELD_ID];
+    return {
+      index,
+      row,
+      title: typeof title === 'string' && title.trim() ? title.trim() : '(ohne Titel)',
+    };
+  };
+  const replaceRow = (index: number, row: RowWithOrigin) => {
+    state.rows[index] = row;
+    changedRows.add(row.id);
+  };
 
   const replaceField = (index: number, field: BoardFieldJson) => {
     state.fields[index] = field;
@@ -195,6 +220,27 @@ export function applyBoardOps(
           });
           break;
         }
+        case 'archive_card': {
+          const { index, row, title } = findCard(op.cardId);
+          replaceRow(index, { ...row, archivedAt: ctx.now });
+          results.push({ op: op.op, note: `Karte „${title}" archiviert.`, id: row.id });
+          break;
+        }
+        case 'restore_card': {
+          const { index, row, title } = findCard(op.cardId);
+          const { archivedAt: _archived, ...rest } = row;
+          replaceRow(index, rest);
+          results.push({ op: op.op, note: `Karte „${title}" wiederhergestellt.`, id: row.id });
+          break;
+        }
+        case 'delete_card': {
+          const { index, row, title } = findCard(op.cardId);
+          state.rows.splice(index, 1);
+          changedRows.delete(row.id);
+          removedRows.add(row.id);
+          results.push({ op: op.op, note: `Karte „${title}" gelöscht.`, id: row.id });
+          break;
+        }
         case 'delete_column': {
           const target = resolveColumn(op.column);
           const cards = state.rows.filter((r) => r.cells[BOARD_STATUS_FIELD_ID] === target.id);
@@ -252,7 +298,7 @@ export function applyBoardOps(
     changed: {
       fields: [...changedFields].sort((a, b) => a - b),
       rows: [...changedRows],
-      rowsRemoved: [],
+      rowsRemoved: [...removedRows],
       views: false,
     },
     results,

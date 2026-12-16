@@ -53,7 +53,15 @@ describe('editedArtifactKinds', () => {
     expect([
       ...editedArtifactKinds([step('boards_tasks', { args: { action: 'add_column' } })], {}),
     ]).toEqual(['board']);
-    for (const action of ['update_column', 'move_column', 'set_done_column', 'delete_column']) {
+    for (const action of [
+      'update_column',
+      'move_column',
+      'set_done_column',
+      'delete_column',
+      'archive_card',
+      'restore_card',
+      'delete_card',
+    ]) {
       expect([...editedArtifactKinds([step('boards_tasks', { args: { action } })], {})]).toEqual([
         'board',
       ]);

@@ -43,6 +43,9 @@ const BOARD_WRITES = new Set([
   'move_column',
   'set_done_column',
   'delete_column',
+  'archive_card',
+  'restore_card',
+  'delete_card',
 ]);
 
 function changedSomething(step: PersistedStep): boolean {

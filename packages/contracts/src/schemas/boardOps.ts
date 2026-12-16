@@ -5,13 +5,15 @@
  * all operations run on a copy first, and nothing is written unless every one of them fits,
  * because Yjs has no rollback.
  *
- * Columns, labels and cards are addressed by id or (case-insensitive) name, as the person
- * names them in chat.
+ * Columns are addressed by id or (case-insensitive) name, as the person names them in
+ * chat; cards by their row id.
  */
 import { z } from 'zod';
 
 export const BOARD_OPS_MAX = 50;
 const name = z.string().trim().min(1).max(80);
+/** A card, by its row id from `get_cards`. */
+const cardId = z.string().trim().min(1).max(120);
 /** A column (option of the status field), by id or name. */
 const column = z.string().trim().min(1).max(120);
 
@@ -30,6 +32,11 @@ export const boardOpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('set_done_column'), column: column.nullable() }),
   /** A column with cards needs `moveCardsTo`, else the list is refused with `not_empty`. */
   z.object({ op: z.literal('delete_column'), column, moveCardsTo: column.optional() }),
+  /** Hidden from the board, as „Archivieren" in the web board (`row.archivedAt`). */
+  z.object({ op: z.literal('archive_card'), cardId }),
+  z.object({ op: z.literal('restore_card'), cardId }),
+  /** Removes the row; comments and history stay until the board is purged. */
+  z.object({ op: z.literal('delete_card'), cardId }),
 ]);
 export type BoardOp = z.infer<typeof boardOpSchema>;
 

@@ -970,9 +970,14 @@ Lange Inhalte kommen in Teilen zu ${ARTIFACT_READ_CHARS.toLocaleString('de-DE')}
 // boards_tasks — list/read + add_card, card edits, my_tasks
 // ---------------------------------------------------------------------------
 
+/** Cards the board shows: archived ones (`archivedAt`) are hidden, as in the web board. */
+function activeRows(board: BoardState) {
+  return board.rows.filter((r) => !r.archivedAt);
+}
+
 /** Resolve up to 50 cards from ALREADY-LOADED board state (no per-card Yjs reload). */
-function collectCards(board: BoardState) {
-  return board.rows.slice(0, 50).map((row) => {
+function collectCards(board: BoardState, rows: BoardState['rows'] = activeRows(board)) {
+  return rows.slice(0, 50).map((row) => {
     const snap = resolveCardDisplay(board.fields, row);
     return {
       id: row.id,
@@ -980,6 +985,7 @@ function collectCards(board: BoardState) {
       status: snap.statusLabel ?? null,
       dueDate: snap.dueDate ?? null,
       assignees: snap.assigneeNames,
+      ...(row.archivedAt ? { archived: true } : {}),
     };
   });
 }
@@ -1137,7 +1143,7 @@ export function makeBoardsTasksTool(ctx: PersonalToolCtx): Tool {
   return tool({
     description: `Zugriff auf die EIGENEN Boards (Kanban) und deren Karten/Aufgaben.
 
-NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards; bei einem Whiteboard kommen dessen Texte statt Karten), offene Aufgaben boardübergreifend (my_tasks: standardmäßig die der Person zugewiesenen und nicht erledigten; mine=false zeigt alle mit Datum oder Zuständigen, includeDone=true auch erledigte), Karten hinzufügen (add_card, wird bestätigt; mehrere auf einmal über cards in EINEM Aufruf), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign), Spalten verwalten: anlegen (add_column mit columns, hinten angehängt), umbenennen/umfärben (update_column mit column und newName/color), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column hat das Board keine mehr), löschen (delete_column; liegen Karten darin, braucht es moveCardsTo und eine Bestätigung). Spalten-Aktionen werden sofort geschrieben; get_cards nennt die Spalten mit Kartenzahl. boardId/cardId stammen aus einer vorherigen Liste. Im Projekt-Chat zeigen list_boards und my_tasks nur die Boards dieses Projekts; scope="all" sucht in allen.
+NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards; bei einem Whiteboard kommen dessen Texte statt Karten), offene Aufgaben boardübergreifend (my_tasks: standardmäßig die der Person zugewiesenen und nicht erledigten; mine=false zeigt alle mit Datum oder Zuständigen, includeDone=true auch erledigte), Karten hinzufügen (add_card, wird bestätigt; mehrere auf einmal über cards in EINEM Aufruf), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign), Spalten verwalten: anlegen (add_column mit columns, hinten angehängt), umbenennen/umfärben (update_column mit column und newName/color), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column hat das Board keine mehr), löschen (delete_column; liegen Karten darin, braucht es moveCardsTo und eine Bestätigung). Spalten-Aktionen werden sofort geschrieben; get_cards nennt die Spalten mit Kartenzahl. Karten archivieren (archive_card, ausgeblendet und wiederherstellbar) und wiederherstellen (restore_card) geht sofort; get_cards mit includeArchived zeigt archivierte. Karte endgültig löschen (delete_card) ist zweistufig — biete Archivieren als Alternative an. boardId/cardId stammen aus einer vorherigen Liste. Im Projekt-Chat zeigen list_boards und my_tasks nur die Boards dieses Projekts; scope="all" sucht in allen.
 
 FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (YYYY-MM-DD), die Spalte in status — nie als „Zuständig: …" oder „bis …" in die Beschreibung. Zuständig sein kann nur, wer das Board sieht.`,
     inputSchema: z.object({
@@ -1155,6 +1161,9 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         'move_column',
         'set_done_column',
         'delete_column',
+        'archive_card',
+        'restore_card',
+        'delete_card',
       ]),
       boardId: z.string().optional(),
       cardId: z.string().optional(),
@@ -1217,7 +1226,11 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
       confirm: z
         .boolean()
         .optional()
-        .describe('delete_column mit Karten: erst nach Zustimmung der Person true'),
+        .describe('delete_column mit Karten, delete_card: erst nach Zustimmung der Person true'),
+      includeArchived: z
+        .boolean()
+        .optional()
+        .describe('get_cards: auch archivierte Karten zeigen (mit archived: true)'),
       scope: z
         .enum(['project', 'all'])
         .optional()
@@ -1287,7 +1300,8 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
               'Das ist ein Whiteboard: es hat keine Karten. Gezeigt sind die Texte der Notizen, Textelemente, Bereiche und Verbinder; Formen, Stiftstriche und Positionen sind nicht lesbar.',
           };
         }
-        const cards = collectCards(board);
+        const shownRows = args.includeArchived ? board.rows : activeRows(board);
+        const cards = collectCards(board, shownRows);
         ground(
           sourceRegistry,
           cards.map((c) => ({
@@ -1307,12 +1321,12 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         return {
           board: { id: board.id, title: board.title },
           columns,
-          cardCount: board.rows.length,
+          cardCount: shownRows.length,
           shownCount: cards.length,
           cards,
-          ...(board.rows.length > cards.length
+          ...(shownRows.length > cards.length
             ? {
-                hinweis: `Nur die ersten ${cards.length} von ${board.rows.length} Karten gezeigt; die übrigen sind hier nicht ansprechbar.`,
+                hinweis: `Nur die ersten ${cards.length} von ${shownRows.length} Karten gezeigt; die übrigen sind hier nicht ansprechbar.`,
               }
             : {}),
         };
@@ -1332,9 +1346,10 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
           const board = await loadBoardState(b.id, userId);
           if (!board || board.boardType === 'whiteboard') continue;
           const doneId = getBoardDoneStatusId(board.fields);
-          const cards = collectCards(board);
+          const rows = activeRows(board);
+          const cards = collectCards(board, rows);
           cards.forEach((c, i) => {
-            const cells = board.rows[i]?.cells ?? {};
+            const cells = rows[i]?.cells ?? {};
             const done = doneId !== null && cells[FIELD_IDS.STATUS] === doneId;
             if (done && !includeDone) return;
             const relevant = mine
@@ -1546,6 +1561,49 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
               err instanceof BoardCardError
                 ? err.refusal
                 : toUserFacingMessage(err, 'Die Spalten konnten nicht geändert werden.'),
+          };
+        }
+      }
+
+      if (action === 'archive_card' || action === 'restore_card' || action === 'delete_card') {
+        const forbidden = refuseForbiddenAction(state, 'board');
+        if (forbidden) return forbidden;
+        if (!boardId || !cardId) return { error: `${action} braucht boardId und cardId.` };
+        if (!(await hasWriteAccess(boardId, userId))) {
+          return { error: 'Keine Berechtigung, dieses Board zu bearbeiten.' };
+        }
+        if (action === 'delete_card') {
+          const board = await loadBoardState(boardId, userId);
+          if (!board) return { error: 'Board nicht gefunden oder kein Zugriff.' };
+          const row = board.rows.find((r) => r.id === cardId);
+          if (!row) {
+            return {
+              error: `Die Karte „${cardId}" gibt es auf diesem Board nicht. Hol die Id mit get_cards.`,
+            };
+          }
+          const title = resolveCardDisplay(board.fields, row).cardTitle ?? '(ohne Titel)';
+          const stop = confirmGate({
+            state,
+            threadId,
+            confirm: args.confirm ?? false,
+            question: `Soll die Karte „${title}" endgültig gelöscht werden? Archivieren blendet sie nur aus und lässt sich zurücknehmen.`,
+          });
+          if (stop) {
+            if ('note' in stop) groundNote(sourceRegistry, 'Bestätigung nötig', stop.note);
+            return stop;
+          }
+        }
+        try {
+          const results = await applyBoardLiveOps(boardId, [{ op: action, cardId }], userId);
+          const note = results.map((r) => r.note).join(' ');
+          groundNote(sourceRegistry, 'Karte geändert', note);
+          return { ok: true, note };
+        } catch (err) {
+          return {
+            error:
+              err instanceof BoardCardError
+                ? err.refusal
+                : toUserFacingMessage(err, 'Die Karte konnte nicht geändert werden.'),
           };
         }
       }
