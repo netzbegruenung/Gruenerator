@@ -83,6 +83,8 @@ export interface BuildRequestBodyParams {
   injectedCurrentCanvas: CurrentCanvas | undefined;
   /** The Website open in the Sites editor (KI-Seitenleiste), by id. */
   injectedCurrentSite?: CurrentSite;
+  /** The site creator's thread (/sites/erstellen). */
+  injectedSiteCreate?: boolean;
   injectedAttachmentContext: string | undefined;
   seededInitialAssistantMessage: string | undefined;
   /** A „Temporärer Chat": set on the first send of a temporary draft and on
@@ -216,6 +218,7 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     injectedCurrentBoard,
     injectedCurrentCanvas,
     injectedCurrentSite,
+    injectedSiteCreate,
     injectedAttachmentContext,
     seededInitialAssistantMessage,
     temporary,
@@ -297,6 +300,7 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     currentBoard: injectedCurrentBoard,
     currentCanvas: injectedCurrentCanvas,
     currentSite: injectedCurrentSite,
+    siteCreate: injectedSiteCreate || undefined,
     currentSharepic: currentSharepic ?? undefined,
     currentSocialPost: currentSocialPost ?? undefined,
     attachmentContext: injectedAttachmentContext,

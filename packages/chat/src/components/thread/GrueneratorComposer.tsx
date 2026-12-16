@@ -14,7 +14,7 @@ import { type SharepicVorlage } from '@gruenerator/contracts';
 import { useMobileKeyboardOffset } from '@gruenerator/shared/hooks';
 import { mcpBrandColor } from '@gruenerator/shared/utils';
 import { cn, useIsMobile, useMeasuredCornerReservation } from '@gruenerator/ui';
-import { ArrowUp, Mic, Plug, Scan, Search, Square, X } from 'lucide-react';
+import { ArrowUp, Mic, Paperclip, Plug, Scan, Search, Square, X } from 'lucide-react';
 import {
   memo,
   startTransition,
@@ -61,6 +61,7 @@ import {
 } from '../../lib/pastedText';
 import { pillsAfterThreadChange } from '../../lib/pillLifecycle';
 import { useScopedAgentId } from '../../lib/useScopedAgentState';
+import { composerToolbarButtonClass } from '../../lib/utils';
 import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
 import { useAgentStore } from '../../stores/chatStore';
 import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
@@ -92,6 +93,11 @@ interface GrueneratorComposerProps {
   disclaimerCompact?: string;
   showMentions?: boolean;
   showPlusMenu?: boolean;
+  /**
+   * `upload` swaps the plus menu for a single „Datei anhängen“ button: for a surface where
+   * modes, mentions and recipes have nothing to do (the site creator).
+   */
+  plusMenu?: 'full' | 'upload';
   showToolToggles?: boolean;
   showModelPicker?: boolean;
   /** Forwarded to ModelPicker for surfaces without a ChatSurfaceProvider
@@ -461,6 +467,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   disclaimerCompact = AI_DISCLAIMER_COMPACT,
   showMentions = true,
   showPlusMenu = true,
+  plusMenu = 'full',
   showToolToggles = true,
   showModelPicker = true,
   insideAgent = false,
@@ -1079,7 +1086,17 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
     </ComposerPrimitive.AddAttachment>
   );
 
-  const plusMenuNode = showPlusMenu ? (
+  const plusMenuNode = !showPlusMenu ? null : plusMenu === 'upload' ? (
+    <button
+      type="button"
+      aria-label="Datei anhängen"
+      title="Datei anhängen"
+      className={composerToolbarButtonClass(isCompact)}
+      onClick={openFilePicker}
+    >
+      <Paperclip className={isCompact ? 'h-4 w-4 stroke-[1.5px]' : 'h-5 w-5 stroke-[1.5px]'} />
+    </button>
+  ) : (
     <PlusMenu
       onInsertMention={handleSelect}
       onOpenFileBrowser={handlePlusMenuOpenFileBrowser}
@@ -1089,7 +1106,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
       firstName={firstName ?? null}
       {...(onNavigate ? { onNavigate, onOpenSkillsPage: handleOpenSkillsPage } : {})}
     />
-  ) : null;
+  );
 
   // Sticky connector chip (web-only for now): a compact INLINE token at the
   // start of the input line (ChatGPT-style), with the connector's real brand
@@ -1175,7 +1192,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   return (
     <div
       ref={composerAreaRef}
-      className="px-4 pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-[max(1rem,env(safe-area-inset-bottom))] lg:px-8"
+      className="px-[var(--thread-inline,1rem)] pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:px-[var(--thread-inline,1.5rem)] sm:pb-[max(1rem,env(safe-area-inset-bottom))] lg:px-[var(--thread-inline,2rem)]"
     >
       <ComposerPrimitive.Root
         // Runs before the Root's internal submit handler (composeEventHandlers),
