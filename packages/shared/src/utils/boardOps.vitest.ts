@@ -253,4 +253,144 @@ describe('applyBoardOps', () => {
       expect(columnNames(input)).toEqual(['Offen', 'Erledigt']);
     });
   });
+
+  describe('labels, checklists, linked documents', () => {
+    function withLabels(): BoardDocJson {
+      const b = board();
+      b.fields.push({
+        id: 'field-labels',
+        name: 'Labels',
+        type: 'multiSelect',
+        typeOptions: { options: [{ id: 'l-urgent', name: 'Dringend', color: '#7c9885' }] },
+        order: 4,
+      });
+      return b;
+    }
+    const labelOptions = (s: BoardDocJson) =>
+      (
+        s.fields.find((f) => f.id === 'field-labels')?.typeOptions as {
+          options: Array<{ id: string; name: string; color: string }>;
+        }
+      ).options;
+    const cell = (s: BoardDocJson, key: string) => s.rows[0]?.cells[key];
+
+    it('set_labels creates a missing label once', () => {
+      const result = applyBoardOps(
+        withLabels(),
+        [
+          { op: 'set_labels', cardId: 'r1', labels: ['dringend', 'Presse'], mode: 'add' },
+          { op: 'set_labels', cardId: 'r1', labels: ['presse'], mode: 'add' },
+        ],
+        ctx
+      );
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      const options = labelOptions(result.state);
+      expect(options.map((o) => o.name)).toEqual(['Dringend', 'Presse']);
+      expect(options[1]?.color).toBe('#c9a0a0');
+      expect(cell(result.state, 'field-labels')).toEqual(['l-urgent', options[1]?.id]);
+      expect(result.changed.fields).toEqual([2]);
+      expect(result.changed.rows).toEqual(['r1']);
+    });
+
+    it('set_labels remove', () => {
+      const input = withLabels();
+      input.rows[0]!.cells['field-labels'] = ['l-urgent'];
+      const result = applyBoardOps(
+        input,
+        [{ op: 'set_labels', cardId: 'r1', labels: ['Dringend', 'Unbekannt'], mode: 'remove' }],
+        ctx
+      );
+      expect(result.ok && cell(result.state, 'field-labels')).toEqual([]);
+      expect(result.ok && labelOptions(result.state)).toHaveLength(1);
+    });
+
+    it('add_checklist_item creates the group', () => {
+      const result = applyBoardOps(
+        board(),
+        [
+          { op: 'add_checklist_item', cardId: 'r1', text: 'Druckerei anrufen' },
+          { op: 'add_checklist_item', cardId: 'r1', text: 'Abholen' },
+        ],
+        ctx
+      );
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      const groups = JSON.parse(cell(result.state, 'field-checklist') as string) as Array<{
+        title: string;
+        items: Array<{ id: string; text: string; done: boolean }>;
+      }>;
+      expect(groups).toHaveLength(1);
+      expect(groups[0]?.title).toBe('Checkliste');
+      expect(groups[0]?.items.map((i) => [i.text, i.done])).toEqual([
+        ['Druckerei anrufen', false],
+        ['Abholen', false],
+      ]);
+      expect(result.results[0]?.id).toBe(groups[0]?.items[0]?.id);
+    });
+
+    it('set_checklist_item done stamps doneBy', () => {
+      const input = board();
+      input.rows[0]!.cells['field-checklist'] = JSON.stringify([
+        { id: 'cl-1', title: 'Checkliste', items: [{ id: 'cli-1', text: 'A', done: false }] },
+      ]);
+      const done = applyBoardOps(
+        input,
+        [{ op: 'set_checklist_item', cardId: 'r1', itemId: 'cli-1', done: true }],
+        ctx
+      );
+      expect(done.ok).toBe(true);
+      if (!done.ok) return;
+      const item = (
+        JSON.parse(cell(done.state, 'field-checklist') as string) as Array<{
+          items: Array<Record<string, unknown>>;
+        }>
+      )[0]?.items[0];
+      expect(item).toEqual({ id: 'cli-1', text: 'A', done: true, doneBy: 'u1', doneAt: ctx.now });
+      const undone = applyBoardOps(
+        done.state,
+        [{ op: 'set_checklist_item', cardId: 'r1', itemId: 'cli-1', done: false }],
+        ctx
+      );
+      const back = (
+        JSON.parse(
+          cell(undone.ok ? undone.state : done.state, 'field-checklist') as string
+        ) as Array<{
+          items: Array<Record<string, unknown>>;
+        }>
+      )[0]?.items[0];
+      expect(back).toEqual({ id: 'cli-1', text: 'A', done: false });
+    });
+
+    it('set_checklist_item refuses an unknown item', () => {
+      const result = applyBoardOps(
+        board(),
+        [{ op: 'set_checklist_item', cardId: 'r1', itemId: 'nope', done: true }],
+        ctx
+      );
+      expect(result).toMatchObject({ ok: false, code: 'invalid' });
+    });
+
+    it('link_document ignores duplicates', () => {
+      const result = applyBoardOps(
+        board(),
+        [
+          { op: 'link_document', cardId: 'r1', documentId: 'd1', title: 'Rede' },
+          { op: 'link_document', cardId: 'r1', documentId: 'd1', title: 'Rede' },
+        ],
+        ctx
+      );
+      expect(result.ok && JSON.parse(cell(result.state, 'field-linked-docs') as string)).toEqual([
+        { id: 'd1', title: 'Rede' },
+      ]);
+      const unlinked = applyBoardOps(
+        result.ok ? result.state : board(),
+        [{ op: 'unlink_document', cardId: 'r1', documentId: 'd1' }],
+        ctx
+      );
+      expect(
+        unlinked.ok && JSON.parse(cell(unlinked.state, 'field-linked-docs') as string)
+      ).toEqual([]);
+    });
+  });
 });

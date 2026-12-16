@@ -32,11 +32,14 @@ import { type BoardOp } from '@gruenerator/contracts';
 import { isKiImage } from '@gruenerator/shared/media-library/contentOrigin';
 import {
   BOARD_COLUMN_COLORS,
+  BOARD_FIELD_IDS,
   BOARD_STATUS_FIELD_ID,
   boardAssigneeUserIds,
   boardStatusOptions,
   buildChatThreadSlug,
   getBoardDoneStatusId,
+  parseBoardChecklists,
+  parseBoardLinkedDocs,
   resolveBoardStatusId,
   type BoardAssignee,
   type BoardAssigneeChange,
@@ -985,9 +988,17 @@ function collectCards(board: BoardState, rows: BoardState['rows'] = activeRows(b
       status: snap.statusLabel ?? null,
       dueDate: snap.dueDate ?? null,
       assignees: snap.assigneeNames,
+      labels: snap.labelNames ?? [],
+      checklist: checklistProgress(row.cells[BOARD_FIELD_IDS.CHECKLIST]),
+      linkedDocs: parseBoardLinkedDocs(row.cells[BOARD_FIELD_IDS.LINKED_DOCS]).length,
       ...(row.archivedAt ? { archived: true } : {}),
     };
   });
+}
+
+function checklistProgress(raw: unknown): { done: number; total: number } {
+  const items = parseBoardChecklists(raw).flatMap((g) => g.items);
+  return { done: items.filter((i) => i.done).length, total: items.length };
 }
 
 type AssigneeResolution =
@@ -1138,12 +1149,96 @@ function formatDay(iso: string): string {
   return `${d}.${m}.${y}`;
 }
 
+type CardOpAction =
+  | 'archive_card'
+  | 'restore_card'
+  | 'delete_card'
+  | 'set_labels'
+  | 'add_checklist_item'
+  | 'set_checklist_item'
+  | 'link_document'
+  | 'unlink_document';
+
+interface CardOpArgs {
+  labels?: string[] | undefined;
+  labelMode?: 'add' | 'replace' | 'remove' | undefined;
+  text?: string | undefined;
+  checklist?: string | undefined;
+  itemId?: string | undefined;
+  done?: boolean | undefined;
+  documentId?: string | undefined;
+}
+
+/** The board op for a card action; `link_document` takes the title from the person's documents. */
+async function buildCardOp(
+  action: CardOpAction,
+  cardId: string,
+  args: CardOpArgs,
+  userId: string
+): Promise<{ op: BoardOp } | { error: string }> {
+  switch (action) {
+    case 'archive_card':
+    case 'restore_card':
+    case 'delete_card':
+      return { op: { op: action, cardId } };
+    case 'set_labels': {
+      const labels = (args.labels ?? []).map((l) => l.trim()).filter(Boolean);
+      const mode = args.labelMode ?? 'add';
+      if (labels.length === 0 && mode !== 'replace') {
+        return { error: 'set_labels braucht labels (Namen oder Ids).' };
+      }
+      return { op: { op: 'set_labels', cardId, labels, mode } };
+    }
+    case 'add_checklist_item': {
+      const text = args.text?.trim();
+      if (!text) return { error: 'add_checklist_item braucht text.' };
+      const checklist = args.checklist?.trim();
+      return {
+        op: { op: 'add_checklist_item', cardId, text, ...(checklist ? { checklist } : {}) },
+      };
+    }
+    case 'set_checklist_item': {
+      if (!args.itemId) return { error: 'set_checklist_item braucht itemId (aus get_card).' };
+      if (args.done === undefined && !args.text?.trim()) {
+        return { error: 'set_checklist_item braucht done oder text.' };
+      }
+      return {
+        op: {
+          op: 'set_checklist_item',
+          cardId,
+          itemId: args.itemId,
+          ...(args.done !== undefined ? { done: args.done } : {}),
+          ...(args.text?.trim() ? { text: args.text.trim() } : {}),
+        },
+      };
+    }
+    case 'link_document': {
+      if (!args.documentId) return { error: 'link_document braucht documentId (aus documents).' };
+      // Nur, was die Person selbst öffnen kann, und nie ein Board; der Titel kommt von dort.
+      const docs = await listUserDocuments(userId, 200);
+      const doc = docs.find((d) => d.id === args.documentId);
+      if (!doc) {
+        return {
+          error:
+            'Dieses Dokument gibt es unter deinen Dokumenten nicht. Hol die Id mit documents (list).',
+        };
+      }
+      return {
+        op: { op: 'link_document', cardId, documentId: doc.id, title: doc.title || 'Dokument' },
+      };
+    }
+    case 'unlink_document':
+      if (!args.documentId) return { error: 'unlink_document braucht documentId.' };
+      return { op: { op: 'unlink_document', cardId, documentId: args.documentId } };
+  }
+}
+
 export function makeBoardsTasksTool(ctx: PersonalToolCtx): Tool {
   const { state, sse, threadId, sourceRegistry } = ctx;
   return tool({
     description: `Zugriff auf die EIGENEN Boards (Kanban) und deren Karten/Aufgaben.
 
-NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards; bei einem Whiteboard kommen dessen Texte statt Karten), offene Aufgaben boardübergreifend (my_tasks: standardmäßig die der Person zugewiesenen und nicht erledigten; mine=false zeigt alle mit Datum oder Zuständigen, includeDone=true auch erledigte), Karten hinzufügen (add_card, wird bestätigt; mehrere auf einmal über cards in EINEM Aufruf), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign), Spalten verwalten: anlegen (add_column mit columns, hinten angehängt), umbenennen/umfärben (update_column mit column und newName/color), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column hat das Board keine mehr), löschen (delete_column; liegen Karten darin, braucht es moveCardsTo und eine Bestätigung). Spalten-Aktionen werden sofort geschrieben; get_cards nennt die Spalten mit Kartenzahl. Karten archivieren (archive_card, ausgeblendet und wiederherstellbar) und wiederherstellen (restore_card) geht sofort; get_cards mit includeArchived zeigt archivierte. Karte endgültig löschen (delete_card) ist zweistufig — biete Archivieren als Alternative an. boardId/cardId stammen aus einer vorherigen Liste. Im Projekt-Chat zeigen list_boards und my_tasks nur die Boards dieses Projekts; scope="all" sucht in allen.
+NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards; bei einem Whiteboard kommen dessen Texte statt Karten), offene Aufgaben boardübergreifend (my_tasks: standardmäßig die der Person zugewiesenen und nicht erledigten; mine=false zeigt alle mit Datum oder Zuständigen, includeDone=true auch erledigte), Karten hinzufügen (add_card, wird bestätigt; mehrere auf einmal über cards in EINEM Aufruf), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign), Spalten verwalten: anlegen (add_column mit columns, hinten angehängt), umbenennen/umfärben (update_column mit column und newName/color), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column hat das Board keine mehr), löschen (delete_column; liegen Karten darin, braucht es moveCardsTo und eine Bestätigung). Spalten-Aktionen werden sofort geschrieben; get_cards nennt die Spalten mit Kartenzahl. Karten archivieren (archive_card, ausgeblendet und wiederherstellbar) und wiederherstellen (restore_card) geht sofort; get_cards mit includeArchived zeigt archivierte. Karte endgültig löschen (delete_card) ist zweistufig — biete Archivieren als Alternative an. Eine Karte ganz lesen (get_card: Beschreibung, Labels, Checklisten mit Punkt-Ids, verknüpfte Dokumente). Labels setzen (set_labels mit labels und labelMode), Checklisten-Punkt anlegen (add_checklist_item mit text, optional checklist) und abhaken oder umbenennen (set_checklist_item mit itemId aus get_card), Dokument verknüpfen oder lösen (link_document/unlink_document mit documentId aus documents) — alles sofort geschrieben. boardId/cardId stammen aus einer vorherigen Liste. Im Projekt-Chat zeigen list_boards und my_tasks nur die Boards dieses Projekts; scope="all" sucht in allen.
 
 FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (YYYY-MM-DD), die Spalte in status — nie als „Zuständig: …" oder „bis …" in die Beschreibung. Zuständig sein kann nur, wer das Board sieht.`,
     inputSchema: z.object({
@@ -1164,6 +1259,12 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         'archive_card',
         'restore_card',
         'delete_card',
+        'get_card',
+        'set_labels',
+        'add_checklist_item',
+        'set_checklist_item',
+        'link_document',
+        'unlink_document',
       ]),
       boardId: z.string().optional(),
       cardId: z.string().optional(),
@@ -1231,6 +1332,38 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         .boolean()
         .optional()
         .describe('get_cards: auch archivierte Karten zeigen (mit archived: true)'),
+      labels: z
+        .array(z.string().min(1).max(80))
+        .max(20)
+        .optional()
+        .describe('set_labels: Label-Namen oder -Ids; fehlende Namen werden als Label angelegt'),
+      labelMode: z
+        .enum(['add', 'replace', 'remove'])
+        .optional()
+        .describe(
+          'set_labels: "add" (Standard) ergänzt, "replace" ersetzt alle, "remove" nimmt heraus'
+        ),
+      text: z
+        .string()
+        .min(1)
+        .max(500)
+        .optional()
+        .describe('add_checklist_item: Text des Punkts; set_checklist_item: neuer Text'),
+      checklist: z
+        .string()
+        .min(1)
+        .max(80)
+        .optional()
+        .describe('add_checklist_item: Titel der Checkliste (fehlt sie, wird sie angelegt)'),
+      itemId: z.string().optional().describe('set_checklist_item: Id des Punkts aus get_card'),
+      done: z
+        .boolean()
+        .optional()
+        .describe('set_checklist_item: abhaken (true) oder öffnen (false)'),
+      documentId: z
+        .string()
+        .optional()
+        .describe('link_document/unlink_document: Id eines Dokuments aus documents list'),
       scope: z
         .enum(['project', 'all'])
         .optional()
@@ -1330,6 +1463,44 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
               }
             : {}),
         };
+      }
+
+      if (action === 'get_card') {
+        if (!boardId || !cardId) return { error: 'get_card braucht boardId und cardId.' };
+        const board = await loadBoardState(boardId, userId);
+        if (!board) return { error: 'Board nicht gefunden oder kein Zugriff.' };
+        const row = board.rows.find((r) => r.id === cardId);
+        if (!row) {
+          return {
+            error: `Die Karte „${cardId}" gibt es auf diesem Board nicht. Hol die Id mit get_cards.`,
+          };
+        }
+        const snap = resolveCardDisplay(board.fields, row);
+        const description = row.cells[BOARD_FIELD_IDS.DESCRIPTION];
+        const card = {
+          id: row.id,
+          title: snap.cardTitle ?? '(ohne Titel)',
+          description: typeof description === 'string' ? description : '',
+          status: snap.statusLabel ?? null,
+          dueDate: snap.dueDate ?? null,
+          assignees: snap.assigneeNames,
+          labels: snap.labelNames ?? [],
+          checklists: parseBoardChecklists(row.cells[BOARD_FIELD_IDS.CHECKLIST]).map((g) => ({
+            id: g.id,
+            title: g.title,
+            items: g.items.map((i) => ({ id: i.id, text: i.text, done: i.done })),
+          })),
+          linkedDocs: parseBoardLinkedDocs(row.cells[BOARD_FIELD_IDS.LINKED_DOCS]),
+          ...(row.archivedAt ? { archived: true } : {}),
+        };
+        ground(sourceRegistry, [
+          {
+            title: card.title,
+            content: `Karte „${card.title}" auf Board „${board.title}": ${card.description || '(ohne Beschreibung)'}`,
+            url: `/boards/${board.id}`,
+          },
+        ]);
+        return { board: { id: board.id, title: board.title }, card };
       }
 
       if (action === 'my_tasks') {
@@ -1565,13 +1736,24 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         }
       }
 
-      if (action === 'archive_card' || action === 'restore_card' || action === 'delete_card') {
+      if (
+        action === 'archive_card' ||
+        action === 'restore_card' ||
+        action === 'delete_card' ||
+        action === 'set_labels' ||
+        action === 'add_checklist_item' ||
+        action === 'set_checklist_item' ||
+        action === 'link_document' ||
+        action === 'unlink_document'
+      ) {
         const forbidden = refuseForbiddenAction(state, 'board');
         if (forbidden) return forbidden;
         if (!boardId || !cardId) return { error: `${action} braucht boardId und cardId.` };
         if (!(await hasWriteAccess(boardId, userId))) {
           return { error: 'Keine Berechtigung, dieses Board zu bearbeiten.' };
         }
+        const built = await buildCardOp(action, cardId, args, userId);
+        if ('error' in built) return built;
         if (action === 'delete_card') {
           const board = await loadBoardState(boardId, userId);
           if (!board) return { error: 'Board nicht gefunden oder kein Zugriff.' };
@@ -1594,10 +1776,15 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
           }
         }
         try {
-          const results = await applyBoardLiveOps(boardId, [{ op: action, cardId }], userId);
+          const results = await applyBoardLiveOps(boardId, [built.op], userId);
           const note = results.map((r) => r.note).join(' ');
           groundNote(sourceRegistry, 'Karte geändert', note);
-          return { ok: true, note };
+          const id = results[0]?.id;
+          return {
+            ok: true,
+            note,
+            ...(action === 'add_checklist_item' && id ? { itemId: id } : {}),
+          };
         } catch (err) {
           return {
             error:

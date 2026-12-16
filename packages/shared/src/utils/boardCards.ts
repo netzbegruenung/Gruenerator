@@ -194,7 +194,20 @@ export const BOARD_COLUMN_COLORS = [
   '#c9b0c0',
 ] as const;
 
-function columnSlug(name: string): string {
+/** Labelfarben des Boards, in der Reihenfolge, in der neue Labels sie bekommen. */
+export const BOARD_LABEL_COLORS = [
+  '#7c9885',
+  '#c9a0a0',
+  '#b4a0c9',
+  '#c4b08b',
+  '#d4a07a',
+  '#8da4bf',
+  '#a0c9a8',
+  '#c9b0c0',
+] as const;
+
+/** Der Id-Teil aus einem Spalten- oder Labelnamen, wie das Web ihn bildet. */
+export function boardOptionSlug(name: string): string {
   return (
     name
       .toLowerCase()
@@ -240,7 +253,7 @@ export function addBoardStatusColumns(
     }
     const palette = BOARD_COLUMN_COLORS.length - 1;
     const option = {
-      id: `status-${columnSlug(name)}-${Math.random().toString(36).slice(2, 7)}`,
+      id: `status-${boardOptionSlug(name)}-${Math.random().toString(36).slice(2, 7)}`,
       name,
       color: BOARD_COLUMN_COLORS[(options.length % palette) + 1] as string,
     };
@@ -440,4 +453,57 @@ export function applyBoardCardChanges(
     assigneeNames,
     cardTitle: typeof title === 'string' && title.trim() ? title : null,
   };
+}
+
+export interface BoardChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+  doneBy?: string;
+  doneAt?: string;
+  assignee?: unknown;
+}
+
+export interface BoardChecklistGroup {
+  id: string;
+  title: string;
+  items: BoardChecklistItem[];
+}
+
+/** Die Checklisten einer Karte (Zelle `field-checklist`, JSON), tolerant wie das Web liest. */
+export function parseBoardChecklists(raw: unknown): BoardChecklistGroup[] {
+  if (typeof raw !== 'string' || raw === '') return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (g): g is BoardChecklistGroup =>
+        !!g && typeof g === 'object' && 'id' in g && Array.isArray((g as { items?: unknown }).items)
+    );
+  } catch {
+    return [];
+  }
+}
+
+export interface BoardLinkedDoc {
+  id: string;
+  title: string;
+}
+
+/** Die verknüpften Dokumente einer Karte (Zelle `field-linked-docs`, JSON). */
+export function parseBoardLinkedDocs(raw: unknown): BoardLinkedDoc[] {
+  if (typeof raw !== 'string' || raw === '') return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (d): d is BoardLinkedDoc =>
+        !!d &&
+        typeof d === 'object' &&
+        typeof (d as { id?: unknown }).id === 'string' &&
+        typeof (d as { title?: unknown }).title === 'string'
+    );
+  } catch {
+    return [];
+  }
 }

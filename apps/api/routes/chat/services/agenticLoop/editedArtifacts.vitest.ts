@@ -61,6 +61,11 @@ describe('editedArtifactKinds', () => {
       'archive_card',
       'restore_card',
       'delete_card',
+      'set_labels',
+      'add_checklist_item',
+      'set_checklist_item',
+      'link_document',
+      'unlink_document',
     ]) {
       expect([...editedArtifactKinds([step('boards_tasks', { args: { action } })], {})]).toEqual([
         'board',

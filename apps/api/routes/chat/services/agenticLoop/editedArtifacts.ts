@@ -46,6 +46,11 @@ const BOARD_WRITES = new Set([
   'archive_card',
   'restore_card',
   'delete_card',
+  'set_labels',
+  'add_checklist_item',
+  'set_checklist_item',
+  'link_document',
+  'unlink_document',
 ]);
 
 function changedSomething(step: PersistedStep): boolean {

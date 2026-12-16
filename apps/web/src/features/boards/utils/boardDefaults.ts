@@ -1,4 +1,4 @@
-import { BOARD_COLUMN_COLORS } from '@gruenerator/shared/utils';
+import { BOARD_COLUMN_COLORS, BOARD_LABEL_COLORS } from '@gruenerator/shared/utils';
 
 import { FIELD_IDS } from '../types';
 
@@ -12,16 +12,7 @@ export const DONE_STATUS_ID = 'status-done';
 
 export const COLUMN_COLORS: readonly string[] = BOARD_COLUMN_COLORS;
 
-export const LABEL_COLORS = [
-  '#7c9885',
-  '#c9a0a0',
-  '#b4a0c9',
-  '#c4b08b',
-  '#d4a07a',
-  '#8da4bf',
-  '#a0c9a8',
-  '#c9b0c0',
-];
+export const LABEL_COLORS: readonly string[] = BOARD_LABEL_COLORS;
 
 export const DEFAULT_STATUS_OPTIONS: SelectOption[] = [
   { id: 'status-todo', name: 'Zu erledigen', color: '#8da4bf' },

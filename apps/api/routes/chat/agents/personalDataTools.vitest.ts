@@ -1058,6 +1058,140 @@ describe('boards_tasks', () => {
     expect(applyOps).toHaveBeenCalledWith(BOARD_ID, [{ op: 'delete_card', cardId: 'r1' }], 'u1');
   });
 
+  it('get_card returns checklist item ids', async () => {
+    loadBoardState.mockResolvedValue({
+      ...board,
+      rows: [
+        {
+          ...board.rows[0]!,
+          cells: {
+            ...board.rows[0]!.cells,
+            'field-description': 'Bis Freitag',
+            'field-checklist': JSON.stringify([
+              {
+                id: 'cl-1',
+                title: 'Checkliste',
+                items: [{ id: 'cli-1', text: 'Druckerei', done: true }],
+              },
+            ]),
+            'field-linked-docs': JSON.stringify([{ id: 'd1', title: 'Rede' }]),
+          },
+          snap: { ...board.rows[0]!.snap, labelNames: ['Dringend'] },
+        },
+      ],
+    });
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'get_card',
+      boardId: BOARD_ID,
+      cardId: 'r1',
+      limit: 15,
+    })) as Record<string, unknown>;
+    expect(out).toMatchObject({
+      card: {
+        id: 'r1',
+        title: 'Plakate',
+        description: 'Bis Freitag',
+        labels: ['Dringend'],
+        checklists: [
+          {
+            id: 'cl-1',
+            title: 'Checkliste',
+            items: [{ id: 'cli-1', text: 'Druckerei', done: true }],
+          },
+        ],
+        linkedDocs: [{ id: 'd1', title: 'Rede' }],
+      },
+    });
+  });
+
+  it('get_cards summarises labels, checklist and linked documents', async () => {
+    loadBoardState.mockResolvedValue({
+      ...board,
+      rows: [
+        {
+          ...board.rows[0]!,
+          cells: {
+            ...board.rows[0]!.cells,
+            'field-checklist': JSON.stringify([
+              {
+                id: 'cl-1',
+                title: 'C',
+                items: [
+                  { id: 'a', text: 'A', done: true },
+                  { id: 'b', text: 'B', done: false },
+                ],
+              },
+            ]),
+          },
+          snap: { ...board.rows[0]!.snap, labelNames: ['Dringend'] },
+        },
+      ],
+    });
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'get_cards',
+      boardId: BOARD_ID,
+      limit: 15,
+    })) as { cards: Array<Record<string, unknown>> };
+    expect(out.cards[0]).toMatchObject({
+      labels: ['Dringend'],
+      checklist: { done: 1, total: 2 },
+      linkedDocs: 0,
+    });
+  });
+
+  it('set_labels writes the op directly', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    applyOps.mockResolvedValue([{ op: 'set_labels', note: 'Labels von „Plakate": Presse.' }]);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'set_labels',
+      boardId: BOARD_ID,
+      cardId: 'r1',
+      labels: ['Presse'],
+      limit: 15,
+    })) as { ok?: boolean };
+    expect(out.ok).toBe(true);
+    expect(applyOps).toHaveBeenCalledWith(
+      BOARD_ID,
+      [{ op: 'set_labels', cardId: 'r1', labels: ['Presse'], mode: 'add' }],
+      'u1'
+    );
+  });
+
+  it('link_document takes the title from the person documents', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    listUserDocuments.mockResolvedValue([
+      { id: 'd1', title: 'Rede zur Wahl', document_subtype: 'docs' },
+    ]);
+    applyOps.mockResolvedValue([{ op: 'link_document', note: 'verknüpft' }]);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'link_document',
+      boardId: BOARD_ID,
+      cardId: 'r1',
+      documentId: 'd1',
+      limit: 15,
+    })) as { ok?: boolean };
+    expect(out.ok).toBe(true);
+    expect(applyOps).toHaveBeenCalledWith(
+      BOARD_ID,
+      [{ op: 'link_document', cardId: 'r1', documentId: 'd1', title: 'Rede zur Wahl' }],
+      'u1'
+    );
+  });
+
+  it('link_document refuses a document the person cannot see', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    listUserDocuments.mockResolvedValue([]);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'link_document',
+      boardId: BOARD_ID,
+      cardId: 'r1',
+      documentId: 'fremd',
+      limit: 15,
+    })) as { error?: string };
+    expect(out.error).toBeTruthy();
+    expect(applyOps).not.toHaveBeenCalled();
+  });
+
   it('add_column without write access writes nothing', async () => {
     hasWriteAccess.mockResolvedValue(false);
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {

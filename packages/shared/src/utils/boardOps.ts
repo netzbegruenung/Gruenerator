@@ -15,6 +15,11 @@ import {
   addBoardStatusColumns,
   BOARD_COLUMN_COLORS,
   BOARD_FIELD_IDS,
+  BOARD_LABEL_COLORS,
+  boardOptionSlug,
+  parseBoardChecklists,
+  parseBoardLinkedDocs,
+  type BoardChecklistGroup,
   BOARD_STATUS_FIELD_ID,
   getBoardDoneStatusId,
   resolveBoardStatusId,
@@ -71,6 +76,11 @@ type RowWithOrigin = BoardRowJson & { statusBeforeDone?: string; archivedAt?: st
 
 const BOARD_TITLE_FIELD_ID = BOARD_FIELD_IDS.TITLE;
 
+/** Ids for checklists and their items, in the web's shape (`rid` in `CardChecklists.tsx`). */
+function itemId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
 /** `withStatus` of the web board: remember the origin when a card enters done. */
 function withStatus(
   row: RowWithOrigin,
@@ -115,6 +125,16 @@ export function applyBoardOps(
     state.rows[index] = row;
     changedRows.add(row.id);
   };
+  const writeChecklists = (index: number, row: RowWithOrigin, groups: BoardChecklistGroup[]) =>
+    replaceRow(index, {
+      ...row,
+      cells: { ...row.cells, [BOARD_FIELD_IDS.CHECKLIST]: JSON.stringify(groups) },
+    });
+  const writeLinkedDocs = (index: number, row: RowWithOrigin, docs: unknown[]) =>
+    replaceRow(index, {
+      ...row,
+      cells: { ...row.cells, [BOARD_FIELD_IDS.LINKED_DOCS]: JSON.stringify(docs) },
+    });
 
   const replaceField = (index: number, field: BoardFieldJson) => {
     state.fields[index] = field;
@@ -239,6 +259,139 @@ export function applyBoardOps(
           changedRows.delete(row.id);
           removedRows.add(row.id);
           results.push({ op: op.op, note: `Karte „${title}" gelöscht.`, id: row.id });
+          break;
+        }
+        case 'set_labels': {
+          const { index, row, title } = findCard(op.cardId);
+          const fieldIndex = state.fields.findIndex((f) => f.id === BOARD_FIELD_IDS.LABELS);
+          if (fieldIndex === -1) throw new Refusal('invalid', 'Dieses Board hat keine Labels.');
+          const field = state.fields[fieldIndex] as BoardFieldJson;
+          const typeOptions = (field.typeOptions ?? {}) as Record<string, unknown>;
+          const rawOptions = typeOptions['options'];
+          const options = (Array.isArray(rawOptions) ? rawOptions : []) as ColumnOption[];
+          const ids: string[] = [];
+          let created = false;
+          for (const raw of op.labels) {
+            const name = raw.trim();
+            if (!name) continue;
+            const lc = name.toLowerCase();
+            const existing = options.find(
+              (o) => o.id === name || o.name.trim().toLowerCase() === lc
+            );
+            if (existing) {
+              ids.push(existing.id);
+            } else if (op.mode !== 'remove') {
+              const option = {
+                id: `label-${boardOptionSlug(name)}-${Math.random().toString(36).slice(2, 7)}`,
+                name,
+                color: BOARD_LABEL_COLORS[options.length % BOARD_LABEL_COLORS.length] as string,
+              };
+              options.push(option);
+              ids.push(option.id);
+              created = true;
+            }
+          }
+          if (created) {
+            replaceField(fieldIndex, { ...field, typeOptions: { ...typeOptions, options } });
+          }
+          const rawCell = row.cells[BOARD_FIELD_IDS.LABELS];
+          const current = Array.isArray(rawCell)
+            ? rawCell.filter((v): v is string => typeof v === 'string')
+            : [];
+          const next =
+            op.mode === 'replace'
+              ? [...new Set(ids)]
+              : op.mode === 'remove'
+                ? current.filter((id) => !ids.includes(id))
+                : [...new Set([...current, ...ids])];
+          replaceRow(index, { ...row, cells: { ...row.cells, [BOARD_FIELD_IDS.LABELS]: next } });
+          const names = next.map((id) => options.find((o) => o.id === id)?.name ?? id);
+          results.push({
+            op: op.op,
+            note: names.length
+              ? `Labels von „${title}": ${names.join(', ')}.`
+              : `„${title}" hat keine Labels mehr.`,
+            id: row.id,
+          });
+          break;
+        }
+        case 'add_checklist_item': {
+          const { index, row, title } = findCard(op.cardId);
+          const groups = parseBoardChecklists(row.cells[BOARD_FIELD_IDS.CHECKLIST]);
+          // Without a name, the item goes to the card's first checklist; a new one is
+          // „Checkliste".
+          const wanted = op.checklist?.trim().toLowerCase();
+          let group = wanted
+            ? groups.find((g) => g.title.trim().toLowerCase() === wanted)
+            : groups[0];
+          if (!group) {
+            group = { id: itemId('cl'), title: op.checklist?.trim() || 'Checkliste', items: [] };
+            groups.push(group);
+          }
+          const item = { id: itemId('cli'), text: op.text.trim(), done: false };
+          group.items = [...group.items, item];
+          writeChecklists(index, row, groups);
+          results.push({
+            op: op.op,
+            note: `„${item.text}" auf die Checkliste „${group.title}" von „${title}" gesetzt.`,
+            id: item.id,
+          });
+          break;
+        }
+        case 'set_checklist_item': {
+          const { index, row, title } = findCard(op.cardId);
+          const groups = parseBoardChecklists(row.cells[BOARD_FIELD_IDS.CHECKLIST]);
+          const group = groups.find((g) => g.items.some((i) => i.id === op.itemId));
+          if (!group) {
+            throw new Refusal(
+              'invalid',
+              `Den Checklisten-Punkt „${op.itemId}" gibt es auf „${title}" nicht. Hol die Ids mit get_card.`
+            );
+          }
+          group.items = group.items.map((item) => {
+            if (item.id !== op.itemId) return item;
+            const text = op.text?.trim() || item.text;
+            if (op.done === true && !item.done) {
+              return { ...item, text, done: true, doneBy: ctx.userId, doneAt: ctx.now };
+            }
+            // Unchecked as in `CardChecklists.tsx`: who and when go, so does the assignee.
+            if (op.done === false) return { id: item.id, text, done: false };
+            return { ...item, text };
+          });
+          writeChecklists(index, row, groups);
+          const item = group.items.find((i) => i.id === op.itemId);
+          results.push({
+            op: op.op,
+            note: `Checklisten-Punkt „${item?.text}" ${item?.done ? 'abgehakt' : 'offen'}.`,
+            id: op.itemId,
+          });
+          break;
+        }
+        case 'link_document': {
+          const { index, row, title } = findCard(op.cardId);
+          const docs = parseBoardLinkedDocs(row.cells[BOARD_FIELD_IDS.LINKED_DOCS]);
+          if (docs.some((d) => d.id === op.documentId)) {
+            results.push({ op: op.op, note: `„${op.title}" ist schon mit „${title}" verknüpft.` });
+            break;
+          }
+          writeLinkedDocs(index, row, [...docs, { id: op.documentId, title: op.title }]);
+          results.push({ op: op.op, note: `„${op.title}" mit „${title}" verknüpft.` });
+          break;
+        }
+        case 'unlink_document': {
+          const { index, row, title } = findCard(op.cardId);
+          const docs = parseBoardLinkedDocs(row.cells[BOARD_FIELD_IDS.LINKED_DOCS]);
+          const doc = docs.find((d) => d.id === op.documentId);
+          if (!doc) {
+            results.push({ op: op.op, note: `Das Dokument war nicht mit „${title}" verknüpft.` });
+            break;
+          }
+          writeLinkedDocs(
+            index,
+            row,
+            docs.filter((d) => d.id !== op.documentId)
+          );
+          results.push({ op: op.op, note: `„${doc.title}" von „${title}" gelöst.` });
           break;
         }
         case 'delete_column': {

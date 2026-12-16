@@ -37,6 +37,35 @@ export const boardOpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('restore_card'), cardId }),
   /** Removes the row; comments and history stay until the board is purged. */
   z.object({ op: z.literal('delete_card'), cardId }),
+  /** Labels by id or name; a missing name becomes a new label (not with `remove`). */
+  z.object({
+    op: z.literal('set_labels'),
+    cardId,
+    labels: z.array(name).max(20),
+    mode: z.enum(['add', 'replace', 'remove']),
+  }),
+  /** Into the checklist of that title (created if missing), else the card's first one. */
+  z.object({
+    op: z.literal('add_checklist_item'),
+    cardId,
+    text: z.string().trim().min(1).max(500),
+    checklist: name.optional(),
+  }),
+  z.object({
+    op: z.literal('set_checklist_item'),
+    cardId,
+    itemId: cardId,
+    done: z.boolean().optional(),
+    text: z.string().trim().min(1).max(500).optional(),
+  }),
+  /** `title` is resolved by the API from the person's documents, never taken from a model. */
+  z.object({
+    op: z.literal('link_document'),
+    cardId,
+    documentId: cardId,
+    title: z.string().trim().min(1).max(300),
+  }),
+  z.object({ op: z.literal('unlink_document'), cardId, documentId: cardId }),
 ]);
 export type BoardOp = z.infer<typeof boardOpSchema>;
 
