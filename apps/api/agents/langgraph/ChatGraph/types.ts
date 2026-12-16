@@ -1459,6 +1459,10 @@ export interface ChatGraphState {
    *  sie statt neuer — live 11.10.2026 schickte das Modell auf „ja" die
    *  Ersetzungen einer älteren Rückfrage. */
   lastTurnPendingEdit?: { toolName: string; args: Record<string, unknown> } | null;
+  /** Set only by the MCP server (`makeMcpPersonalCtx`): there the client asks the person
+   *  itself, so `confirm=true` is the consent and no chat thread is needed (`confirmGate`).
+   *  Absent = chat. A headless run has neither and stays refused. */
+  confirmMode?: 'mcp';
   /** Rückfragen der Bearbeitungswerkzeuge in DIESEM Turn (confirmGate) — der
    *  Schreiber zeigt sie knapp, statt das Artefakt neu auszuschreiben. */
   chatArtifactQuestions?: string[] | null;
