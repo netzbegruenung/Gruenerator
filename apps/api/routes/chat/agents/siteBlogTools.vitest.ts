@@ -40,6 +40,7 @@ import {
   makeBlogPublishTool,
   makeBlogReadTool,
   makeBlogWriteTool,
+  dropTitleHeading,
   realLineBreaks,
   replacePassages,
 } from './siteBlogTools.js';
@@ -122,6 +123,17 @@ describe('blog_artikel_schreiben', () => {
     const fields = m.create.mock.calls[0]![2] as { body: { content: unknown[] } };
     expect(JSON.stringify(fields.body)).toContain('/api/image-picker/stock-image/rad.jpg');
     expect(result).toMatchObject({ ok: true, editor_link: '/sites/anna/blog/p1' });
+  });
+
+  it('drops a first heading that repeats the title', async () => {
+    m.create.mockResolvedValue({ ok: true, value: post });
+    await runner(makeBlogWriteTool)({
+      site: 'anna',
+      titel: 'Radweg',
+      text: '## **Radweg**\n\nEndlich.',
+    });
+    const fields = m.create.mock.calls[0]![2] as { body: unknown };
+    expect(JSON.stringify(fields.body)).not.toContain('heading');
   });
 
   it('saves nothing when a picture reference does not resolve', async () => {
@@ -222,5 +234,14 @@ describe('ersetzen and twice-escaped line breaks', () => {
       ok: false,
       message: expect.stringContaining('2-mal') as unknown,
     });
+  });
+});
+
+describe('dropTitleHeading', () => {
+  it('drops only a first heading equal to the title', () => {
+    expect(dropTitleHeading('# Neue Fahrradstraße\n\nText', 'Neue  Fahrradstraße')).toBe('Text');
+    expect(dropTitleHeading('## Anders\n\nText', 'Titel')).toBe('## Anders\n\nText');
+    expect(dropTitleHeading('Text\n\n## Titel', 'Titel')).toBe('Text\n\n## Titel');
+    expect(dropTitleHeading('## Titel', '')).toBe('## Titel');
   });
 });
