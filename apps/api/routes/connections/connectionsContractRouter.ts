@@ -40,7 +40,7 @@ const log = createLogger('connectionsContractRouter');
 
 const s = initServer();
 
-function failure<S extends 400 | 403 | 404 | 413 | 500>(
+function failure<S extends 400 | 403 | 404 | 409 | 413 | 500>(
   status: S,
   message: string,
   reauth = false
