@@ -1,8 +1,17 @@
 import { useActionSheet } from '@expo/react-native-action-sheet';
 import * as Haptics from 'expo-haptics';
-import { useRouter, type Href } from 'expo-router';
+import { useRouter, useScrollToTop, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { Pressable, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { useRef } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useColorScheme,
+  type ScrollViewInstance,
+} from 'react-native';
 
 import { useMonitorLocale } from '../../hooks/monitor/monitorLocale';
 import { useStudioTools } from '../../hooks/useStudioTools';
@@ -44,6 +53,9 @@ export function ToolsScreen() {
   const theme = isDark ? darkTheme : lightTheme;
   const glyph = isDark ? GLYPH.dark : GLYPH.light;
   const router = useRouter();
+  // A second tap on the tab scrolls back to the top (Android; iOS does it natively).
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useScrollToTop(scrollRef);
   const { showActionSheetWithOptions } = useActionSheet();
   const monitorLocale = useMonitorLocale();
   const tools = [...PLACE_TILES, ...useStudioTools(), ...useToolTiles()];
@@ -102,7 +114,7 @@ export function ToolsScreen() {
 
   return (
     <ScreenScaffold title="Tools" backdrop={<NeutralBackdrop tone="grey" />}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
         <WissenHeadlines
           locale={monitorLocale}
           onOpenBriefing={() => router.push(route('/(focused)/briefing'))}

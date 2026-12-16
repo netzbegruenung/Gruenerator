@@ -2,9 +2,9 @@ import { isWorkplaceSectionId, type WorkplaceSectionId } from '@gruenerator/cont
 import { WORKPLACE_MANIFEST_QUERY_KEY } from '@gruenerator/shared/media-library';
 import { useDebouncedSearch } from '@gruenerator/shared/studio-assets';
 import { useQueryClient } from '@tanstack/react-query';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useScrollToTop } from 'expo-router';
 import { Fragment, useCallback, useRef, useState, type ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, type ScrollViewInstance } from 'react-native';
 
 import { MEDIATHEK_QUERY_KEY } from '../../hooks/useMediathek';
 import { colors, spacing } from '../../theme';
@@ -34,6 +34,9 @@ export function WorkplaceScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const search = useDebouncedSearch(searchInput);
   const workplace = useAppWorkplace();
+  // A second tap on the tab scrolls back to the top (Android; iOS does it natively).
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useScrollToTop(scrollRef);
 
   // A design made in the web viewer (format strip, a Vorlage) or edited there is
   // new or changed when the person comes back; web's list refreshes on its own
@@ -77,6 +80,7 @@ export function WorkplaceScreen() {
   return (
     <ScreenScaffold title="Workplace" backdrop={<NeutralBackdrop tone="green" />}>
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={

@@ -2,8 +2,8 @@ import { useUserLandesverbaende } from '@gruenerator/chat';
 import { LANDESVERBAENDE } from '@gruenerator/shared/agents';
 import { pickRecentEntries, sortGroups, splitArchivedGroups } from '@gruenerator/shared/groups';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useRouter } from 'expo-router';
-import { Children, useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useRouter, useScrollToTop } from 'expo-router';
+import { Children, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,7 @@ import {
   Pressable,
   RefreshControl,
   useWindowDimensions,
+  type ScrollViewInstance,
 } from 'react-native';
 
 import { Button } from '../../components/common/Button';
@@ -64,6 +65,9 @@ export default function ProjekteScreen() {
   const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
   const router = useRouter();
   const tone = useProjekteTone();
+  // A second tap on the tab scrolls back to the top (Android; iOS does it natively).
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useScrollToTop(scrollRef);
 
   const [showArchived, setShowArchived] = useState(false);
   const [query, setQuery] = useState('');
@@ -243,6 +247,7 @@ export default function ProjekteScreen() {
   return (
     <ScreenScaffold backdrop={<NeutralBackdrop />} title="Projekte">
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[styles.column, styles.scrollContent]}
         showsVerticalScrollIndicator={false}
         refreshControl={
