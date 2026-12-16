@@ -1,6 +1,5 @@
 import { toolIconKey } from '@gruenerator/shared/icons';
 import { useAuthStore } from '@gruenerator/shared/stores';
-import * as Haptics from 'expo-haptics';
 import { BottomTabBarHeightCallbackContext, type BottomTabBarProps } from 'expo-router/tabs';
 import { useContext } from 'react';
 import { Pressable, StyleSheet, View, useColorScheme } from 'react-native';
@@ -99,7 +98,6 @@ export function AppTabBar({ state, emitter, navigateToTab, insets }: BottomTabBa
             canPreventDefault: true,
           });
           if (active || event.defaultPrevented) return;
-          void Haptics.selectionAsync();
           navigateToTab(route.key);
         };
         return (

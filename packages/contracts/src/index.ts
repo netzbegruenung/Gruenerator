@@ -23,6 +23,7 @@ export {
   exportsContract,
   recentValuesContract,
   recentActivityContract,
+  workplaceContract,
   contentContract,
   trashContract,
   itemUsageContract,
@@ -157,6 +158,7 @@ export * from './schemas/textForm.js';
 export * from './schemas/exports.js';
 export * from './schemas/recentValues.js';
 export * from './schemas/recentActivity.js';
+export * from './schemas/workplace.js';
 export * from './schemas/content.js';
 export * from './schemas/trash.js';
 export * from './schemas/itemUsage.js';

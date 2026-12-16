@@ -391,23 +391,20 @@ export async function processRender(render: ClaimedRender, deps: RenderWorkerDep
       fontsAvailable,
     });
     const words = timeline.words.map((w) => w.text);
-    const postTexts = await runWorkerWithUserContexts(
-      render.user_id,
-      'video_ai',
-      () =>
-        deps.postTexts({
-          hookTitle: title,
-          transcriptText: words.join(' '),
-          transcriptWords: words,
-          brief: {
-            topic: project.brief.topic ?? null,
-            format: timeline.edl.format,
-            target: null,
-            hints: null,
-            locale: timeline.locale,
-          },
+    const postTexts = await runWorkerWithUserContexts(render.user_id, 'video_ai', () =>
+      deps.postTexts({
+        hookTitle: title,
+        transcriptText: words.join(' '),
+        transcriptWords: words,
+        brief: {
+          topic: project.brief.topic ?? null,
+          format: timeline.edl.format,
+          target: null,
+          hints: null,
           locale: timeline.locale,
-        })
+        },
+        locale: timeline.locale,
+      })
     );
 
     // --- Mediathek: the last check, then the two items ---------------------
