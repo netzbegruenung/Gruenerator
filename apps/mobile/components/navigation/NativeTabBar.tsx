@@ -1,52 +1,67 @@
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { usePathname } from 'expo-router';
-import { NativeTabs, type SFSymbolIcon } from 'expo-router/native-tabs';
+import { usePathname, useRouter } from 'expo-router';
+import { NativeTabs, type SrcIcon } from 'expo-router/native-tabs';
 import { Platform, Pressable, StyleSheet, Text, useColorScheme } from 'react-native';
 
-import { useTabSearchStore } from '../../stores/tabSearchStore';
+import marktplatzIcon from '../../assets/tab-icons/marktplatz.png';
+import parteitageIcon from '../../assets/tab-icons/parteitage.png';
+import projekteSelectedIcon from '../../assets/tab-icons/projekte-selected.png';
+import projekteIcon from '../../assets/tab-icons/projekte.png';
+import sitesIcon from '../../assets/tab-icons/sites.png';
+import startIcon from '../../assets/tab-icons/start.png';
+import studioSelectedIcon from '../../assets/tab-icons/studio-selected.png';
+import studioIcon from '../../assets/tab-icons/studio.png';
+import toolsIcon from '../../assets/tab-icons/tools.png';
+import uebersetzerIcon from '../../assets/tab-icons/uebersetzer.png';
 import { BODY_FONT, darkTheme, lightTheme, spacing } from '../../theme';
+import { route } from '../../types/routes';
 
 import { useBarTabs } from './AppTabBar';
 
-type SfIcon = NonNullable<SFSymbolIcon['sf']>;
-
-/** Every route in `app/(tabs)` that can show on the bar, with its SF Symbol. */
-const TABS: { name: string; sf: SfIcon }[] = [
+/**
+ * Every route in `app/(tabs)` that can show on the bar, with web's glyph as a
+ * template PNG (`scripts/build-tab-icons.ts`): UIKit's bar draws images, not
+ * the SVG components `AppTabBar` uses, and SF Symbols looked unlike web and Android.
+ */
+const TABS: { name: string; icon: SrcIcon['src'] }[] = [
+  { name: 'start', icon: startIcon },
   {
-    name: 'start',
-    sf: { default: 'bubble.left.and.bubble.right', selected: 'bubble.left.and.bubble.right.fill' },
+    name: 'projekte',
+    icon: {
+      default: projekteIcon,
+      selected: projekteSelectedIcon,
+    },
   },
-  { name: 'projekte', sf: { default: 'folder', selected: 'folder.fill' } },
-  { name: 'studio', sf: { default: 'square.grid.2x2', selected: 'square.grid.2x2.fill' } },
-  { name: 'tab-marktplatz', sf: { default: 'storefront', selected: 'storefront.fill' } },
   {
-    name: 'tab-uebersetzer',
-    sf: { default: 'character.bubble', selected: 'character.bubble.fill' },
+    name: 'studio',
+    icon: {
+      default: studioIcon,
+      selected: studioSelectedIcon,
+    },
   },
-  { name: 'tab-parteitage', sf: { default: 'person.3', selected: 'person.3.fill' } },
-  { name: 'tab-sites', sf: 'globe' },
-  {
-    name: 'tools',
-    sf: { default: 'wrench.and.screwdriver', selected: 'wrench.and.screwdriver.fill' },
-  },
+  { name: 'tab-marktplatz', icon: marktplatzIcon },
+  { name: 'tab-uebersetzer', icon: uebersetzerIcon },
+  { name: 'tab-parteitage', icon: parteitageIcon },
+  { name: 'tab-sites', icon: sitesIcon },
+  { name: 'tools', icon: toolsIcon },
 ];
 
-/** The tabs whose page has a search (`SearchFab`): the accessory offers it there. */
-const SEARCH_PATHS = new Set(['/projekte', '/studio']);
-
-/**
- * iOS 26 draws a bottom accessory next to the tab bar. Below it there is none,
- * and the pages keep their round search button.
- */
-export const HAS_SEARCH_ACCESSORY =
+/** iOS 26 draws a bottom accessory above the tab bar; below it there is none. */
+const HAS_BOTTOM_ACCESSORY =
   Platform.OS === 'ios' && Number.parseInt(String(Platform.Version), 10) >= 26;
 
-function SearchAccessory() {
+/**
+ * „Suche“ above the bar on the Tools tab: the place one goes to find
+ * something, so search sits there in reach of the thumb. It opens the same
+ * search as the magnifier in the drawer. Only on Tools — on every tab it
+ * stacked a second bar on the first.
+ */
+function ToolsSearchAccessory() {
   const theme = useColorScheme() === 'dark' ? darkTheme : lightTheme;
-  const request = useTabSearchStore((s) => s.request);
+  const router = useRouter();
   return (
     <Pressable
-      onPress={request}
+      onPress={() => router.push(route('/(focused)/suche'))}
       accessibilityRole="button"
       accessibilityLabel="Suche"
       style={styles.accessory}
@@ -69,27 +84,26 @@ function SearchAccessory() {
  *
  * The same places as `AppTabBar` (Start, the two pinned ones, Tools), so every
  * tab is declared and the ones not on the bar are hidden.
+
  */
 export function NativeTabBar() {
   const theme = useColorScheme() === 'dark' ? darkTheme : lightTheme;
   const pathname = usePathname();
-  const searchOpen = useTabSearchStore((s) => s.searchOpen);
   const barTabs = useBarTabs();
   const shown = barTabs.map((t) => t.name);
   const ordered = [
     ...shown.flatMap((name) => TABS.filter((t) => t.name === name)),
     ...TABS.filter((t) => !shown.includes(t.name)),
   ];
-  const showAccessory = HAS_SEARCH_ACCESSORY && SEARCH_PATHS.has(pathname) && !searchOpen;
 
   return (
     <NativeTabs
       tintColor={theme.link}
       minimizeBehavior={pathname === '/start' ? 'never' : 'onScrollDown'}
     >
-      {showAccessory ? (
+      {HAS_BOTTOM_ACCESSORY && pathname === '/tools' ? (
         <NativeTabs.BottomAccessory>
-          <SearchAccessory />
+          <ToolsSearchAccessory />
         </NativeTabs.BottomAccessory>
       ) : null}
       {ordered.map((tab) => {
@@ -97,7 +111,7 @@ export function NativeTabBar() {
         return (
           <NativeTabs.Trigger key={tab.name} name={tab.name} hidden={!bar}>
             <NativeTabs.Trigger.Label>{bar?.label ?? tab.name}</NativeTabs.Trigger.Label>
-            <NativeTabs.Trigger.Icon sf={tab.sf} />
+            <NativeTabs.Trigger.Icon src={tab.icon} renderingMode="template" />
           </NativeTabs.Trigger>
         );
       })}
@@ -115,8 +129,5 @@ const styles = StyleSheet.create({
     gap: spacing.xsmall,
     paddingHorizontal: spacing.medium,
   },
-  accessoryLabel: {
-    fontFamily: BODY_FONT,
-    fontSize: 16,
-  },
+  accessoryLabel: { fontFamily: BODY_FONT, fontSize: 16 },
 });

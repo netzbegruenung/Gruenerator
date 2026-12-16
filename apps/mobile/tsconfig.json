@@ -39,6 +39,7 @@
     "types/**/*.ts",
     "types/**/*.d.ts",
     "config/**/*.ts",
+    "scripts/**/*.ts",
     "test/**/*.ts",
     "test/**/*.tsx",
     ".expo/types/**/*.ts",
