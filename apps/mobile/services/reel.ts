@@ -8,6 +8,8 @@ import {
 import { getContractsClient, getGlobalApiClient } from '@gruenerator/shared/api';
 import { Paths, File as ExpoFile, DownloadTask, UploadType } from 'expo-file-system';
 
+import { transferPercent } from '../utils/transferProgress';
+
 import { secureStorage } from './storage';
 
 /**
@@ -85,9 +87,8 @@ export async function uploadVideo(
       'X-Filename': fileName,
     },
     onProgress: ({ bytesSent, totalBytes }) => {
-      if (totalBytes > 0) {
-        onProgress((bytesSent / totalBytes) * 100);
-      }
+      const percent = transferPercent(bytesSent, totalBytes);
+      if (percent !== null) onProgress(percent);
     },
     ...(signal ? { signal } : {}),
   });
@@ -181,9 +182,8 @@ export async function downloadVideo(
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       onProgress: onProgress
         ? ({ bytesWritten, totalBytes }) => {
-            if (totalBytes > 0) {
-              onProgress(Math.min(100, Math.round((bytesWritten / totalBytes) * 100)));
-            }
+            const percent = transferPercent(bytesWritten, totalBytes);
+            if (percent !== null) onProgress(Math.round(percent));
           }
         : undefined,
     }
