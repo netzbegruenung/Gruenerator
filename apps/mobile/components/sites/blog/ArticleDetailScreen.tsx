@@ -11,7 +11,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -217,16 +217,19 @@ function ArticleEditor({
 
   // Back from the web editor or after publishing, the server holds a newer article: take it over
   // while nothing here is unsaved.
+  // Only a newer article from the server starts this; local edits never do, so `dirty` is read
+  // through an effect event instead of being a dependency.
+  const takeOver = useEffectEvent((next: SitePost) => {
+    if (next.rev === rev.current || dirty) return;
+    rev.current = next.rev;
+    setSaved(snapshotOf(next));
+    setTitle(next.title);
+    setExcerpt(next.excerpt);
+    setCoverImage(next.coverImage);
+    setBlocks(toEditorBlocks(next.body));
+  });
   useEffect(() => {
-    if (post.rev === rev.current || dirty) return;
-    rev.current = post.rev;
-    setSaved(snapshotOf(post));
-    setTitle(post.title);
-    setExcerpt(post.excerpt);
-    setCoverImage(post.coverImage);
-    setBlocks(toEditorBlocks(post.body));
-    // Only a newer article from the server starts this; local edits never do.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    takeOver(post);
   }, [post]);
 
   // A block just added gets the cursor once it is on screen.
@@ -331,14 +334,13 @@ function ArticleEditor({
 
   const withUpload = async (apply: (src: string) => void) => {
     setUploading(true);
-    try {
-      const src = await pickAndUpload();
-      if (src) apply(src);
-    } catch {
+    // No try/finally: the React Compiler cannot lower a `finally` clause and would skip the screen.
+    const src = await pickAndUpload().catch(() => {
       notifyError('Das Bild konnte nicht hochgeladen werden.');
-    } finally {
-      setUploading(false);
-    }
+      return null;
+    });
+    setUploading(false);
+    if (src) apply(src);
   };
 
   const changeCover = () => {
@@ -451,24 +453,28 @@ function ArticleEditor({
         ]
       : [],
   ];
-  const hasMenu = menuGroups.some((g) => g.length > 0);
+  // From the conditions, not `menuGroups.some(…)`: the React Compiler reads a call over
+  // handlers that touch refs as a ref read during render and skips the screen.
+  const hasMenu = canEdit || manage;
 
-  const bottomAction: { label: string; icon: IoniconsIconName; run: () => void } | null =
+  // Only what the button shows; what it does is decided on the press, so render never holds a
+  // closure over the screen's refs (the React Compiler skips the screen otherwise).
+  const bottomAction: { label: string; icon: IoniconsIconName; share: boolean } | null =
     manage && post.status === 'draft'
-      ? { label: 'Veröffentlichen', icon: 'cloud-upload-outline', run: () => void publishNow() }
+      ? { label: 'Veröffentlichen', icon: 'cloud-upload-outline', share: false }
       : manage && changed
-        ? {
-            label: 'Änderungen veröffentlichen',
-            icon: 'cloud-upload-outline',
-            run: () => void publishNow(),
-          }
+        ? { label: 'Änderungen veröffentlichen', icon: 'cloud-upload-outline', share: false }
         : live
           ? {
               label: 'Teilen',
               icon: IS_IOS ? 'share-outline' : 'share-social-outline',
-              run: () => shareLink(live, articleTitle(post)),
+              share: true,
             }
           : null;
+  const runBottomAction = (share: boolean) => {
+    if (!share) void publishNow();
+    else if (live) shareLink(live, articleTitle(post));
+  };
 
   // The server names the field of each sentence; without that only the sentences are left.
   const missingRows = (missing?.messages ?? []).map((message, i) => {
@@ -695,7 +701,7 @@ function ArticleEditor({
             icon={bottomAction.icon}
             label={bottomAction.label}
             loading={publish.isPending}
-            onPress={() => bottomAction.run()}
+            onPress={() => runBottomAction(bottomAction.share)}
           />
         </LinearGradient>
       ) : null}
