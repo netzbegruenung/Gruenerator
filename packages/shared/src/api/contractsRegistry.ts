@@ -116,6 +116,7 @@ import {
   videoAiContract,
   videoProjectsContract,
   wolkePendingContract,
+  workplaceContract,
 } from '@gruenerator/contracts';
 
 import type * as ContractsModule from '@gruenerator/contracts';
@@ -231,7 +232,8 @@ export type ContractRegistryName =
   | 'userWebsitesContract'
   | 'videoAiContract'
   | 'videoProjectsContract'
-  | 'wolkePendingContract';
+  | 'wolkePendingContract'
+  | 'workplaceContract';
 
 export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   adminContentSyncContract,
@@ -344,4 +346,5 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   videoAiContract,
   videoProjectsContract,
   wolkePendingContract,
+  workplaceContract,
 };
