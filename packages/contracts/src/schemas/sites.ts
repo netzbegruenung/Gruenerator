@@ -1485,6 +1485,12 @@ export const createSiteBodySchema = z.object({
 });
 export type CreateSiteBody = z.infer<typeof createSiteBodySchema>;
 
+/** Body of `POST /api/sites/:id/rename`: the same limits as the title in the editor. */
+export const renameSiteBodySchema = z.object({
+  site_title: z.string().trim().min(1).max(SITE_TITLE_MAX),
+});
+export type RenameSiteBody = z.infer<typeof renameSiteBodySchema>;
+
 export const updateUserSiteBodySchema = z.object({
   subdomain: z.string().min(1).max(SITE_HANDLE_MAX).optional(),
   site_title: z.string().max(SITE_TITLE_MAX).optional(),
