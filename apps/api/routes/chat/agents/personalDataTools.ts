@@ -28,7 +28,7 @@
  * SSE cards, timeout, truncation and step recording are layered on by
  * wrapToolsForLoop — these factories only implement data access + confirm emit.
  */
-import { type BoardOp } from '@gruenerator/contracts';
+import { type BoardOp, type CommentBlock } from '@gruenerator/contracts';
 import { isKiImage } from '@gruenerator/shared/media-library/contentOrigin';
 import {
   BOARD_COLUMN_COLORS,
@@ -55,6 +55,11 @@ import {
   type ForbiddableArtifact,
 } from '../../../agents/langgraph/ChatGraph/nodes/fastPathGuards.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
+import {
+  BoardCommentError,
+  createBoardComment,
+  listBoardComments,
+} from '../../../services/boards/boardComments.js';
 import {
   BoardCardError,
   applyBoardLiveOps,
@@ -88,6 +93,7 @@ import { getReelTranscript, reelUrl, searchReels } from '../../../services/subti
 import { toUserFacingMessage } from '../../../utils/errors/index.js';
 import { isUuid } from '../../../utils/params.js';
 import { formatShortGermanDate } from '../../../utils/stringUtils.js';
+import { checkBoardAccess } from '../../boards/boardAccess.js';
 import { OFFICE_SUBTYPES } from '../../docs/constants.js';
 import {
   listUserDocuments,
@@ -1176,6 +1182,10 @@ async function buildCardOp(
   args: CardOpArgs,
   userId: string
 ): Promise<{ op: BoardOp } | { error: string }> {
+  // `text` trägt auch Kommentare (bis 4000); ein Checklistenpunkt darf höchstens 500 Zeichen haben.
+  if (args.text && args.text.trim().length > 500 && action.endsWith('checklist_item')) {
+    return { error: 'Ein Checklistenpunkt darf höchstens 500 Zeichen lang sein.' };
+  }
   switch (action) {
     case 'archive_card':
     case 'restore_card':
@@ -1238,7 +1248,7 @@ export function makeBoardsTasksTool(ctx: PersonalToolCtx): Tool {
   return tool({
     description: `Zugriff auf die EIGENEN Boards (Kanban) und deren Karten/Aufgaben.
 
-NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards; bei einem Whiteboard kommen dessen Texte statt Karten), offene Aufgaben boardübergreifend (my_tasks: standardmäßig die der Person zugewiesenen und nicht erledigten; mine=false zeigt alle mit Datum oder Zuständigen, includeDone=true auch erledigte), Karten hinzufügen (add_card, wird bestätigt; mehrere auf einmal über cards in EINEM Aufruf), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign), Spalten verwalten: anlegen (add_column mit columns, hinten angehängt), umbenennen/umfärben (update_column mit column und newName/color), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column hat das Board keine mehr), löschen (delete_column; liegen Karten darin, braucht es moveCardsTo und eine Bestätigung). Spalten-Aktionen werden sofort geschrieben; get_cards nennt die Spalten mit Kartenzahl. Karten archivieren (archive_card, ausgeblendet und wiederherstellbar) und wiederherstellen (restore_card) geht sofort; get_cards mit includeArchived zeigt archivierte. Karte endgültig löschen (delete_card) ist zweistufig — biete Archivieren als Alternative an. Eine Karte ganz lesen (get_card: Beschreibung, Labels, Checklisten mit Punkt-Ids, verknüpfte Dokumente). Labels setzen (set_labels mit labels und labelMode), Checklisten-Punkt anlegen (add_checklist_item mit text, optional checklist) und abhaken oder umbenennen (set_checklist_item mit itemId aus get_card), Dokument verknüpfen oder lösen (link_document/unlink_document mit documentId aus documents) — alles sofort geschrieben. boardId/cardId stammen aus einer vorherigen Liste. Im Projekt-Chat zeigen list_boards und my_tasks nur die Boards dieses Projekts; scope="all" sucht in allen.
+NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards; bei einem Whiteboard kommen dessen Texte statt Karten), offene Aufgaben boardübergreifend (my_tasks: standardmäßig die der Person zugewiesenen und nicht erledigten; mine=false zeigt alle mit Datum oder Zuständigen, includeDone=true auch erledigte), Karten hinzufügen (add_card, wird bestätigt; mehrere auf einmal über cards in EINEM Aufruf), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign), Spalten verwalten: anlegen (add_column mit columns, hinten angehängt), umbenennen/umfärben (update_column mit column und newName/color), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column hat das Board keine mehr), löschen (delete_column; liegen Karten darin, braucht es moveCardsTo und eine Bestätigung). Spalten-Aktionen werden sofort geschrieben; get_cards nennt die Spalten mit Kartenzahl. Karten archivieren (archive_card, ausgeblendet und wiederherstellbar) und wiederherstellen (restore_card) geht sofort; get_cards mit includeArchived zeigt archivierte. Karte endgültig löschen (delete_card) ist zweistufig — biete Archivieren als Alternative an. Eine Karte ganz lesen (get_card: Beschreibung, Labels, Checklisten mit Punkt-Ids, verknüpfte Dokumente). Labels setzen (set_labels mit labels und labelMode), Checklisten-Punkt anlegen (add_checklist_item mit text, optional checklist) und abhaken oder umbenennen (set_checklist_item mit itemId aus get_card), Dokument verknüpfen oder lösen (link_document/unlink_document mit documentId aus documents) — alles sofort geschrieben. Kommentare einer Karte lesen (list_comments) und kommentieren (comment_card mit text, optional mentions und parentId; zweistufig, weil andere benachrichtigt werden). boardId/cardId stammen aus einer vorherigen Liste. Im Projekt-Chat zeigen list_boards und my_tasks nur die Boards dieses Projekts; scope="all" sucht in allen.
 
 FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (YYYY-MM-DD), die Spalte in status — nie als „Zuständig: …" oder „bis …" in die Beschreibung. Zuständig sein kann nur, wer das Board sieht.`,
     inputSchema: z.object({
@@ -1265,6 +1275,8 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         'set_checklist_item',
         'link_document',
         'unlink_document',
+        'list_comments',
+        'comment_card',
       ]),
       boardId: z.string().optional(),
       cardId: z.string().optional(),
@@ -1346,9 +1358,11 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
       text: z
         .string()
         .min(1)
-        .max(500)
+        .max(4000)
         .optional()
-        .describe('add_checklist_item: Text des Punkts; set_checklist_item: neuer Text'),
+        .describe(
+          'add_checklist_item: Text des Punkts (höchstens 500 Zeichen); set_checklist_item: neuer Text; comment_card: Text des Kommentars'
+        ),
       checklist: z
         .string()
         .min(1)
@@ -1364,6 +1378,17 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         .string()
         .optional()
         .describe('link_document/unlink_document: Id eines Dokuments aus documents list'),
+      mentions: z
+        .array(z.string().min(1).max(120))
+        .max(10)
+        .optional()
+        .describe(
+          'comment_card: Personen (Name oder Profil-Id), die erwähnt und benachrichtigt werden'
+        ),
+      parentId: z
+        .string()
+        .optional()
+        .describe('comment_card: Antwort auf diesen Kommentar (Id aus list_comments)'),
       scope: z
         .enum(['project', 'all'])
         .optional()
@@ -1501,6 +1526,22 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
           },
         ]);
         return { board: { id: board.id, title: board.title }, card };
+      }
+
+      if (action === 'list_comments') {
+        if (!boardId || !cardId) return { error: 'list_comments braucht boardId und cardId.' };
+        const access = await checkBoardAccess(boardId, userId);
+        if (!access.hasAccess) return { error: 'Board nicht gefunden oder kein Zugriff.' };
+        const comments = await listBoardComments(boardId, cardId);
+        ground(
+          sourceRegistry,
+          comments.map((c) => ({
+            title: `Kommentar von ${c.author}`,
+            content: `${c.author}: ${c.text}`,
+            url: `/boards/${boardId}?card=${cardId}&comment=${c.id}`,
+          }))
+        );
+        return { commentCount: comments.length, comments };
       }
 
       if (action === 'my_tasks') {
@@ -1732,6 +1773,77 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
               err instanceof BoardCardError
                 ? err.refusal
                 : toUserFacingMessage(err, 'Die Spalten konnten nicht geändert werden.'),
+          };
+        }
+      }
+
+      if (action === 'comment_card') {
+        const forbidden = refuseForbiddenAction(state, 'board');
+        if (forbidden) return forbidden;
+        const text = args.text?.trim() ?? '';
+        if (!boardId || !cardId || !text) {
+          return { error: 'comment_card braucht boardId, cardId und text.' };
+        }
+        const access = await checkBoardAccess(boardId, userId);
+        if (!access.hasAccess) return { error: 'Board nicht gefunden oder kein Zugriff.' };
+        // Sonst hinge der Kommentar an einer Phantom-Id, die kein Board zeigt.
+        const board = await loadBoardState(boardId, userId);
+        const row = board?.rows.find((r) => r.id === cardId);
+        if (!board || !row) {
+          return {
+            error: `Die Karte „${cardId}" gibt es auf diesem Board nicht. Hol die Id mit get_cards.`,
+          };
+        }
+        const mentionBlocks: CommentBlock[] = [];
+        for (const who of args.mentions ?? []) {
+          const resolved = await resolveCardAssignee(
+            boardId,
+            who,
+            state.project?.id ?? null,
+            userId
+          );
+          if (!resolved.ok) return resolved.result;
+          if (mentionBlocks.length) mentionBlocks.push({ type: 'text', text: ' ' });
+          mentionBlocks.push({
+            type: 'mention',
+            userId: resolved.assignee.id,
+            displayName: resolved.assignee.name,
+          });
+        }
+        const title = resolveCardDisplay(board.fields, row).cardTitle ?? '(ohne Titel)';
+        const names = mentionBlocks.flatMap((b) => (b.type === 'mention' ? [b.displayName] : []));
+        const stop = confirmGate({
+          state,
+          threadId,
+          confirm: args.confirm ?? false,
+          question: `Soll ich auf „${title}" kommentieren: „${text}"?${names.length ? ` Benachrichtigt werden ${names.join(', ')}.` : ''}`,
+        });
+        if (stop) {
+          if ('note' in stop) groundNote(sourceRegistry, 'Bestätigung nötig', stop.note);
+          return stop;
+        }
+        const blocks: CommentBlock[] = mentionBlocks.length
+          ? [...mentionBlocks, { type: 'text', text: ` ${text}` }]
+          : [{ type: 'text', text }];
+        try {
+          const created = await createBoardComment({
+            boardId,
+            cardId,
+            userId,
+            blocks,
+            parentId: args.parentId ?? null,
+            boardTitle: access.boardTitle ?? board.title,
+            requestLocale: state.userLocale ?? 'de-DE',
+          });
+          const note = `Kommentar auf „${title}" geschrieben.`;
+          groundNote(sourceRegistry, 'Kommentiert', note);
+          return { ok: true, note, commentId: created.comment.id };
+        } catch (err) {
+          return {
+            error:
+              err instanceof BoardCommentError
+                ? err.userMessage
+                : toUserFacingMessage(err, 'Der Kommentar konnte nicht geschrieben werden.'),
           };
         }
       }

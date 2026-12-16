@@ -259,6 +259,7 @@ describe('connector directory criteria', () => {
     'get_cards',
     'get_card',
     'my_tasks',
+    'list_comments',
     'transcript',
     'recent',
     'list_connections',

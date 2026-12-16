@@ -51,6 +51,7 @@ const BOARD_WRITES = new Set([
   'set_checklist_item',
   'link_document',
   'unlink_document',
+  'comment_card',
 ]);
 
 function changedSomething(step: PersistedStep): boolean {

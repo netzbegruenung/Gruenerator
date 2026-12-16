@@ -46,6 +46,9 @@ const resolveSpaceThreadIds = vi.fn<(...a: unknown[]) => unknown>();
 const listAssignableMembers = vi.fn<(...a: unknown[]) => unknown>();
 const listActiveProjectMemberIds = vi.fn<(...a: unknown[]) => unknown>();
 const recordAssignment = vi.fn<(...a: unknown[]) => unknown>();
+const createBoardComment = vi.fn<(...a: unknown[]) => unknown>();
+const listBoardComments = vi.fn<(...a: unknown[]) => unknown>();
+const checkBoardAccess = vi.fn<(...a: unknown[]) => unknown>();
 
 vi.mock('../../docs/docsSearch.js', async () => ({
   searchOfficeContent: (...a: unknown[]) => searchOfficeContent(...a),
@@ -86,6 +89,13 @@ vi.mock('../../../services/boards/cardAssignees.js', async (importOriginal) => {
     listActiveProjectMemberIds: (...a: unknown[]) => listActiveProjectMemberIds(...a),
   };
 });
+vi.mock('../../../services/boards/boardComments.js', () => ({
+  createBoardComment: (...a: unknown[]) => createBoardComment(...a),
+  listBoardComments: (...a: unknown[]) => listBoardComments(...a),
+}));
+vi.mock('../../boards/boardAccess.js', () => ({
+  checkBoardAccess: (...a: unknown[]) => checkBoardAccess(...a),
+}));
 vi.mock('../../../services/boards/cardAssignmentNotifications.js', () => ({
   recordAssignment: (...a: unknown[]) => recordAssignment(...a),
 }));
@@ -1190,6 +1200,100 @@ describe('boards_tasks', () => {
     })) as { error?: string };
     expect(out.error).toBeTruthy();
     expect(applyOps).not.toHaveBeenCalled();
+  });
+
+  describe('comments', () => {
+    const anna = {
+      user_id: '11111111-1111-4111-8111-111111111111',
+      source: 'group',
+      first_name: 'Anna',
+      display_name: 'Anna Berg',
+      avatar_robot_id: 3,
+    };
+
+    it('list_comments needs board access', async () => {
+      checkBoardAccess.mockResolvedValue({ hasAccess: false });
+      const denied = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'list_comments',
+        boardId: BOARD_ID,
+        cardId: 'r1',
+        limit: 15,
+      })) as { error?: string };
+      expect(denied.error).toBeTruthy();
+      expect(listBoardComments).not.toHaveBeenCalled();
+
+      checkBoardAccess.mockResolvedValue({ hasAccess: true, boardTitle: 'Kampagne' });
+      listBoardComments.mockResolvedValue([
+        { id: 'c1', author: 'Mia', text: 'Erledigt?', createdAt: 'x', parentId: null },
+      ]);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'list_comments',
+        boardId: BOARD_ID,
+        cardId: 'r1',
+        limit: 15,
+      })) as { comments: unknown[] };
+      expect(out.comments).toHaveLength(1);
+    });
+
+    it('comment_card asks first', async () => {
+      checkBoardAccess.mockResolvedValue({ hasAccess: true, boardTitle: 'Kampagne' });
+      loadBoardState.mockResolvedValue(board);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'comment_card',
+        boardId: BOARD_ID,
+        cardId: 'r1',
+        text: 'Ist bestellt.',
+        limit: 15,
+      })) as { needsConfirmation?: boolean; note?: string };
+      expect(out.needsConfirmation).toBe(true);
+      expect(out.note).toContain('„Plakate"');
+      expect(createBoardComment).not.toHaveBeenCalled();
+    });
+
+    it('comment_card after confirm writes with mention blocks', async () => {
+      checkBoardAccess.mockResolvedValue({ hasAccess: true, boardTitle: 'Kampagne' });
+      loadBoardState.mockResolvedValue(board);
+      listAssignableMembers.mockResolvedValue([anna]);
+      createBoardComment.mockResolvedValue({ comment: { id: 'c9' } });
+      const out = (await exec(makeBoardsTasksTool(askingCtx('u1', 'ja')), {
+        action: 'comment_card',
+        boardId: BOARD_ID,
+        cardId: 'r1',
+        text: 'Ist bestellt.',
+        mentions: ['Anna'],
+        confirm: true,
+        limit: 15,
+      })) as { ok?: boolean };
+      expect(out.ok).toBe(true);
+      expect(createBoardComment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          boardId: BOARD_ID,
+          cardId: 'r1',
+          userId: 'u1',
+          parentId: null,
+          boardTitle: 'Kampagne',
+          blocks: [
+            { type: 'mention', userId: anna.user_id, displayName: 'Anna Berg' },
+            { type: 'text', text: ' Ist bestellt.' },
+          ],
+        })
+      );
+    });
+
+    it('comment_card refuses an unknown card', async () => {
+      checkBoardAccess.mockResolvedValue({ hasAccess: true, boardTitle: 'Kampagne' });
+      loadBoardState.mockResolvedValue(board);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'comment_card',
+        boardId: BOARD_ID,
+        cardId: 'gibts-nicht',
+        text: 'Hallo',
+        confirm: true,
+        limit: 15,
+      })) as { error?: string };
+      expect(out.error).toContain('get_cards');
+      expect(createBoardComment).not.toHaveBeenCalled();
+    });
   });
 
   it('add_column without write access writes nothing', async () => {

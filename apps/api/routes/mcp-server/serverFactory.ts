@@ -708,14 +708,14 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     const boardsTool = makeBoardsTasksTool(ctx);
     registerAiTool(server, 'boards_tasks', boardsTool, {
       title: 'Boards und Aufgaben lesen',
-      description: `Die EIGENEN Boards (Kanban) und Whiteboards lesen: Boards auflisten (list_boards, Art „Board“ oder „Whiteboard“), Karten eines Boards lesen (get_cards; bei einem Whiteboard dessen Texte), eine Karte ganz lesen (get_card: Beschreibung, Labels, Checklisten mit Punkt-Ids, verknüpfte Dokumente), offene Aufgaben boardübergreifend (my_tasks).`,
-      actions: ['list_boards', 'get_cards', 'get_card', 'my_tasks'],
+      description: `Die EIGENEN Boards (Kanban) und Whiteboards lesen: Boards auflisten (list_boards, Art „Board“ oder „Whiteboard“), Karten eines Boards lesen (get_cards; bei einem Whiteboard dessen Texte), eine Karte ganz lesen (get_card: Beschreibung, Labels, Checklisten mit Punkt-Ids, verknüpfte Dokumente), offene Aufgaben boardübergreifend (my_tasks), Kommentare einer Karte (list_comments).`,
+      actions: ['list_boards', 'get_cards', 'get_card', 'my_tasks', 'list_comments'],
       readOnly: true,
     });
     if (contentWrite) {
       registerAiTool(server, 'boards_tasks_write', boardsTool, {
         title: 'Board-Karten bearbeiten',
-        description: `Karten auf den EIGENEN Boards (Kanban) bearbeiten: Karte hinzufügen (add_card), bearbeiten (edit_card), verschieben (move_card), Fälligkeit setzen (set_due), zuweisen (assign). Spalten verwalten: anlegen (add_column mit columns), umbenennen/umfärben (update_column), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column keine), löschen (delete_column; mit Karten braucht es moveCardsTo und zweistufig confirm=true). Karten archivieren (archive_card) und wiederherstellen (restore_card); endgültig löschen (delete_card) nur zweistufig mit confirm=true. Labels setzen (set_labels), Checklisten-Punkte anlegen (add_checklist_item) und abhaken (set_checklist_item mit itemId aus get_card), Dokumente verknüpfen oder lösen (link_document/unlink_document mit documentId aus documents). boardId und cardId stammen aus boards_tasks; get_cards nennt die Spalten.`,
+        description: `Karten auf den EIGENEN Boards (Kanban) bearbeiten: Karte hinzufügen (add_card), bearbeiten (edit_card), verschieben (move_card), Fälligkeit setzen (set_due), zuweisen (assign). Spalten verwalten: anlegen (add_column mit columns), umbenennen/umfärben (update_column), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column keine), löschen (delete_column; mit Karten braucht es moveCardsTo und zweistufig confirm=true). Karten archivieren (archive_card) und wiederherstellen (restore_card); endgültig löschen (delete_card) nur zweistufig mit confirm=true. Labels setzen (set_labels), Checklisten-Punkte anlegen (add_checklist_item) und abhaken (set_checklist_item mit itemId aus get_card), Dokumente verknüpfen oder lösen (link_document/unlink_document mit documentId aus documents). Kommentieren (comment_card mit text, optional mentions und parentId) nur zweistufig mit confirm=true, weil Erwähnte benachrichtigt werden. boardId und cardId stammen aus boards_tasks; get_cards nennt die Spalten.`,
         actions: [
           'add_card',
           'edit_card',
@@ -735,6 +735,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
           'set_checklist_item',
           'link_document',
           'unlink_document',
+          'comment_card',
         ],
         overrides: { add_card: (args) => addCardDirect(userId, args) },
       });
