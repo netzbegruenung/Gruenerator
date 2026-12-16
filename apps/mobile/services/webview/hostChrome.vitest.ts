@@ -8,6 +8,7 @@ import {
   embeddedSurfaceShape,
   fallbackTitle,
   headerKind,
+  leaveAction,
   SELF_CHROMED_PATH_PREFIXES,
 } from './hostChrome';
 
@@ -38,6 +39,19 @@ describe('headerKind', () => {
     expect(headerKind('/boards-admin/abc')).toBe('plain');
     expect(headerKind('/office-intern/abc')).toBe('plain');
     expect(headerKind('/studio/canvas-archiv/abc')).toBe('plain');
+  });
+});
+
+describe('leaveAction', () => {
+  it('goes back to the native Sites screen the creator was opened from', () => {
+    expect(leaveAction('/sites/erstellen')).toBe('back');
+    expect(leaveAction('/sites/erstellen?vorname=Anna')).toBe('back');
+  });
+
+  it('closes everything else', () => {
+    expect(leaveAction('/boards/abc')).toBe('close');
+    expect(leaveAction('/notebooks/xyz')).toBe('close');
+    expect(leaveAction('/sitesfoo')).toBe('close');
   });
 });
 

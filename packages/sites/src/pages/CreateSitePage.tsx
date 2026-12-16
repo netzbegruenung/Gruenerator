@@ -17,9 +17,9 @@ export function CreateSitePage({ onBack, onExit }: { onBack?: () => void; onExit
   const CreatePanel = useSitesAssistant()?.CreatePanel;
   const { publicOrigin } = useCreateSite();
   // With the app's chat handed in, the model leads the conversation; else the scripted one.
-  // The web leaves it through the sidebar, so only the app's WebView keeps a close button.
+  // No close button of its own: the web leaves through the sidebar, the app through its native bar.
   if (CreatePanel) {
-    return <AgentCreate Panel={CreatePanel} publicOrigin={publicOrigin} onBack={onExit} />;
+    return <AgentCreate Panel={CreatePanel} publicOrigin={publicOrigin} />;
   }
   return <CreateFlow onBack={back} ownHandles={sites?.map((site) => site.subdomain)} />;
 }
