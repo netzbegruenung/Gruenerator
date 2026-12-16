@@ -110,4 +110,7 @@ export const ADMIN_ONLY_NANGO_PROVIDERS = new Set<NangoProviderKey>([
   'slack',
   'google-mail',
   'microsoft-mail',
+  // Bis Google die OAuth-App für den sensiblen Scope `calendar.events.owned.readonly`
+  // geprüft hat; vorher zeigt Google beim Verbinden „Diese App wurde nicht überprüft“.
+  'google-calendar',
 ]);
