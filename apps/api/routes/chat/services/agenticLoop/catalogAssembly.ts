@@ -620,6 +620,10 @@ export async function assembleToolCatalog(
             'blog_artikel_loeschen',
           ]
         : []),
+      // Im Website-Assistenten (/sites/erstellen) entsteht die Website im Gespräch.
+      ...(state.siteCreate
+        ? ['site_skizze', 'site_anlegen', 'sites_lesen', 'site_bearbeiten']
+        : []),
     ],
     enforce: isToolScopeEnforced(),
   });

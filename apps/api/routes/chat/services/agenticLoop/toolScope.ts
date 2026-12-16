@@ -305,6 +305,7 @@ export const DEFERRABLE_GROUPS = [
     tools: [
       'sites_lesen',
       'site_anlegen',
+      'site_skizze',
       'site_bearbeiten',
       'site_neu_aufbauen',
       'site_veroeffentlichen',

@@ -1,7 +1,7 @@
-import { type SitePage } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_SITE_DESIGN, withSiteDesign } from './siteDesign';
+import { DEFAULT_SITE_DESIGN, withSiteDesign } from './siteDesign.js';
+import { type SitePage } from './sites.js';
 
 const home: SitePage = {
   id: 'start',

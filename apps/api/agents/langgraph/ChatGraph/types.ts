@@ -1180,6 +1180,12 @@ export interface ChatGraphState {
    * site tools are mounted directly and bound to it (`routes/chat/agents/siteTools.ts`).
    */
   siteScope?: SiteScope | null;
+  /**
+   * The turn comes from the site creator (/sites/erstellen, `siteCreate` on the request,
+   * entitlement checked in `streamContext`): the loop leads through a new Website, sketches it
+   * with `site_skizze` and builds it with `site_anlegen`. Never set next to `siteScope`.
+   */
+  siteCreate?: boolean;
   memoryRetrieveTimeMs: number;
 
   // Chat history context (from past conversation search, injected by controller)
