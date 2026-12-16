@@ -90,6 +90,7 @@ export {
   supportContract,
   adminSupportContract,
   adminContentSyncContract,
+  adminOffboardingContract,
   modelPreferencesContract,
   imageModelPreferenceContract,
   mcpServersContract,
@@ -134,6 +135,7 @@ export {
   contentSyncContract,
   monitorContract,
   wrappedContract,
+  adminWrappedContract,
   sitesContract,
   siteBlogContract,
   texteContract,
@@ -234,6 +236,7 @@ export * from './schemas/adminReports.js';
 export * from './schemas/adminRenderBenchmark.js';
 export * from './schemas/support.js';
 export * from './schemas/adminContentSync.js';
+export * from './schemas/adminOffboarding.js';
 export * from './schemas/translation.js';
 export * from './schemas/modelPreferences.js';
 export * from './schemas/imageModelPreference.js';

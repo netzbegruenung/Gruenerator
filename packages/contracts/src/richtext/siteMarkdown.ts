@@ -8,9 +8,14 @@
  * phone), otherwise just its text. Both directions carry links and underline, so a writer that
  * reads a text and writes it back loses neither.
  *
- * Blog articles (`articleMarkdownToDoc` / `articleDocToMarkdown`) also take `> quote` and a
- * picture on its own line, `![Beschreibung](quelle)`. The source is kept as written; the API
- * resolves references such as `mediathek:<id>` before the doc is checked.
+ * Blog articles (`articleMarkdownToDoc` / `articleDocToMarkdown`) also take:
+ * - a quote, `> …`, whose last line `> — Name, Funktion` says who said it (`cite`);
+ * - an info box, `> [!info]` followed by its lines;
+ * - a divider, `---`;
+ * - a picture on its own line, `![Beschreibung](quelle "Bildunterschrift")`.
+ * A picture's credit and width have no Markdown form; a writer keeps them from the stored text
+ * (`keepPictureDetails`). The source is kept as written; the API resolves references such as
+ * `mediathek:<id>` before the doc is checked.
  */
 import { marked, type Token, type Tokens } from 'marked';
 
@@ -127,16 +132,55 @@ function lonePicture(token: Tokens.Paragraph): Tokens.Image | null {
   return parts.length === 1 && parts[0]?.type === 'image' ? (parts[0] as Tokens.Image) : null;
 }
 
+/** First line of an info box: `> [!info]` (as GitHub writes its notes). */
+const INFO_MARKER = /^\s*\[!info\][ \t]*(?:\n|$)/i;
+
+/** An info box holds paragraphs and lists; a heading in it becomes a bold paragraph. */
+function asInfoBoxChild(node: Node): Node {
+  if (node.type !== 'heading') return node;
+  return {
+    type: 'paragraph',
+    content: (node.content ?? []).map((child) => ({
+      ...child,
+      marks: [...(child.marks ?? []), { type: 'bold' as const }],
+    })),
+  };
+}
+
+/** `— Name, Funktion` as a quote's last paragraph: who said it. Null when it is not one. */
+function citeOf(node: Node | undefined): string | null {
+  if (node?.type !== 'paragraph' || !node.content?.length) return null;
+  if (node.content.some((child) => child.type !== 'text' || child.marks?.length)) return null;
+  const line = node.content.map((child) => child.text ?? '').join('');
+  const match = /^\s*(?:—|–|--)\s*(.+)$/.exec(line);
+  return match?.[1]?.trim() || null;
+}
+
 function block(token: Token, flavour: Flavour): Node[] {
   switch (token.type) {
     case 'space':
       return [];
     case 'blockquote': {
       const quote = token as Tokens.Blockquote;
+      if (flavour === 'article') {
+        const info = INFO_MARKER.exec(quote.text);
+        if (info) {
+          const inner = marked
+            .lexer(quote.text.slice(info[0].length))
+            .flatMap((child) => block(child, 'site'))
+            .map(asInfoBoxChild);
+          return inner.length ? [{ type: 'infoBox', content: inner }] : [];
+        }
+      }
       const inner = quote.tokens.flatMap((child) => block(child, 'site'));
       if (flavour === 'site') return inner;
-      return inner.length ? [{ type: 'blockquote', content: inner }] : [];
+      const cite = citeOf(inner.at(-1));
+      const content = cite === null ? inner : inner.slice(0, -1);
+      if (!content.length) return [];
+      return [{ type: 'blockquote', attrs: { cite: cite ?? '' }, content }];
     }
+    case 'hr':
+      return flavour === 'article' ? [{ type: 'horizontalRule' }] : [];
     case 'heading': {
       const heading = token as Tokens.Heading;
       const content = inline(heading.tokens, []);
@@ -149,7 +193,16 @@ function block(token: Token, flavour: Flavour): Node[] {
     case 'text': {
       const picture = flavour === 'article' ? lonePicture(token as Tokens.Paragraph) : null;
       if (picture) {
-        return [{ type: 'image', attrs: { src: picture.href.trim(), alt: picture.text.trim() } }];
+        return [
+          {
+            type: 'image',
+            attrs: {
+              src: picture.href.trim(),
+              alt: picture.text.trim(),
+              caption: (picture.title ?? '').trim(),
+            },
+          },
+        ];
       }
       return [paragraph(inline((token as Tokens.Paragraph).tokens, []))];
     }
@@ -238,6 +291,18 @@ function listOut(node: Node, depth: number): string {
     .join('\n');
 }
 
+const textAttr = (node: Node, name: string): string => {
+  const value = node.attrs?.[name];
+  return typeof value === 'string' ? value.trim() : '';
+};
+
+/** Every line behind `>`; an empty line as a bare `>`, so the quote stays one block. */
+const quoted = (md: string): string =>
+  md
+    .split('\n')
+    .map((line) => (line === '' ? '>' : `> ${line}`))
+    .join('\n');
+
 function blocksOut(nodes: readonly Node[] | undefined): string {
   return (nodes ?? [])
     .map((node) => {
@@ -246,17 +311,17 @@ function blocksOut(nodes: readonly Node[] | undefined): string {
       }
       if (node.type === 'bulletList' || node.type === 'orderedList') return listOut(node, 0);
       if (node.type === 'blockquote') {
-        return blocksOut(node.content)
-          .split('\n')
-          .map((line) => (line === '' ? '>' : `> ${line}`))
-          .join('\n');
+        const cite = textAttr(node, 'cite');
+        return quoted(blocksOut(node.content) + (cite ? `\n\n— ${escapeMarkdown(cite)}` : ''));
       }
+      if (node.type === 'infoBox') return quoted(`[!info]\n${blocksOut(node.content)}`);
+      if (node.type === 'horizontalRule') return '---';
       if (node.type === 'image') {
-        const src = node.attrs?.['src'];
-        const alt = node.attrs?.['alt'];
-        return typeof src === 'string' && src !== ''
-          ? `![${escapeMarkdown(typeof alt === 'string' ? alt : '')}](${src})`
-          : '';
+        const src = textAttr(node, 'src');
+        if (!src) return '';
+        const caption = textAttr(node, 'caption');
+        const title = caption ? ` "${caption.replace(/(["\\])/g, '\\$1')}"` : '';
+        return `![${escapeMarkdown(textAttr(node, 'alt'))}](${src}${title})`;
       }
       return inlineOut(node.content);
     })

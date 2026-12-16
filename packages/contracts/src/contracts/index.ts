@@ -72,6 +72,7 @@ export { adminRenderBenchmarkContract } from './adminRenderBenchmarkContract.js'
 export { supportContract } from './supportContract.js';
 export { adminSupportContract } from './adminSupportContract.js';
 export { adminContentSyncContract } from './adminContentSyncContract.js';
+export { adminOffboardingContract } from './adminOffboardingContract.js';
 export { modelPreferencesContract } from './modelPreferencesContract.js';
 export { imageModelPreferenceContract } from './imageModelPreferenceContract.js';
 export { mcpServersContract } from './mcpServersContract.js';
@@ -101,6 +102,7 @@ export { groupsContract } from './groupsContract.js';
 export { contentSyncContract } from './contentSyncContract.js';
 export { monitorContract } from './monitorContract.js';
 export { wrappedContract } from './wrappedContract.js';
+export { adminWrappedContract } from './adminWrappedContract.js';
 export { sitesContract } from './sitesContract.js';
 export { siteBlogContract } from './siteBlogContract.js';
 export { texteContract } from './texteContract.js';

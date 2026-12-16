@@ -14,10 +14,12 @@ import { rateLimitMiddleware } from './middleware/rateLimitMiddleware.js';
 import { requireAiConsent } from './middleware/requireAiConsent.js';
 import { requireInstanceAdminMiddleware } from './middleware/requireInstanceAdminMiddleware.js';
 import { mountAdminContentSyncContractRouter } from './routes/admin/adminContentSyncContractRouter.js';
+import { mountAdminOffboardingContractRouter } from './routes/admin/adminOffboardingContractRouter.js';
 import { mountAdminRenderBenchmarkContractRouter } from './routes/admin/adminRenderBenchmarkContractRouter.js';
 import { mountAdminReportsContractRouter } from './routes/admin/adminReportsContractRouter.js';
 import { mountAdminStatsContractRouter } from './routes/admin/adminStatsContractRouter.js';
 import { mountAdminSupportContractRouter } from './routes/admin/adminSupportContractRouter.js';
+import { mountAdminWrappedContractRouter } from './routes/admin/adminWrappedContractRouter.js';
 import { mountChunkInspectorContractRouter } from './routes/admin/chunkInspectorContractRouter.js';
 import { mountConnectorTestContractRouter } from './routes/admin/connectorTestContractRouter.js';
 import { mountInstanceAdminOverviewContractRouter } from './routes/admin/instanceAdminOverviewContractRouter.js';
@@ -82,7 +84,6 @@ import { mountImagePickerContractRouter } from './routes/image/imagePickerContra
 import { pickerController as imagePickerRoute } from './routes/image/index.js';
 import { mountContentSyncContractRouter } from './routes/internal/contentSyncContractRouter.js';
 import {
-  offboardingRouter,
   databaseTestRouter,
   rateLimitRouter,
   grueneApiTestRouter,
@@ -1152,6 +1153,11 @@ export async function setupRoutes(app: Application): Promise<void> {
   mountAdminSupportContractRouter(app);
   app.use('/api/auth/admin/content-sync', requireAuth);
   mountAdminContentSyncContractRouter(app);
+  // Wrapped admin page: story status plus the dry/compute/publish run.
+  app.use('/api/auth/admin/wrapped', requireAuth);
+  mountAdminWrappedContractRouter(app);
+  app.use('/api/auth/admin/offboarding', requireAuth);
+  mountAdminOffboardingContractRouter(app);
   // Per-user external MCP server registry (EXPERIMENTAL). requireAuth at the
   // prefix — every route is user-scoped and handles user-entered credentials.
   app.use('/api/mcp/servers', requireAuth);
@@ -1321,10 +1327,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   // internal route registers. The per-router guards below stay (they are
   // idempotent) — but the prefix is what makes "internal" a promise instead of
   // a naming convention. Without it, route-stats, gruene-api and the
-  // offboarding documentation answered anonymously while their siblings did
+  // (since removed) offboarding documentation answered anonymously while their siblings did
   // not, and every new sibling inherited the gap by default.
   app.use('/api/internal', requireAdminToken);
-  app.use('/api/internal/offboarding', offboardingRouter);
   app.use('/api/internal/wolke-watch', wolkeWatchRouter);
   app.use('/api/internal/gruene-api', grueneApiTestRouter);
   app.use('/api/internal/notebook', internalNotebookRouter);
@@ -1340,8 +1345,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/monitor', requireAuth, publicReadLimiter);
   mountMonitorContractRouter(app);
   // Grünerator Wrapped: the stories for every logged-in person (instance admins
-  // only while WRAPPED_ADMIN_ONLY holds), the compute run under the
-  // /api/internal admin-token gate registered above.
+  // only while WRAPPED_ADMIN_ONLY holds). Computing and publishing them is the
+  // admin page's job (/api/auth/admin/wrapped, mounted near content-sync).
   app.use(
     '/api/wrapped',
     requireAuth,
@@ -1387,6 +1392,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   // it); an existing site is authorized by the caller's role on it, not by their own unlock.
   app.use('/api/sites', standardMutationLimiter, requireAuth);
   app.post('/api/sites/create', requireSitesAccess);
+  // A copy is a new site: the same unlock as creating one.
+  app.post('/api/sites/:id/duplicate', requireSitesAccess);
   app.use('/api/sites/generate', requireSitesAccess, aiGenerationLimiter, requireAiConsent);
   mountSitesContractRouter(app);
   mountSiteBlogContractRouter(app);

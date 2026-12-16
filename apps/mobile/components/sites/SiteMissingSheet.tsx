@@ -13,10 +13,13 @@ import { ListGroup } from '../common/ListRow';
  */
 export function SiteMissingSheet({
   messages,
+  lead = 'Bevor die Website online geht, fehlt:',
   onClose,
   onFix,
 }: {
   messages: readonly string[];
+  /** The sentence above the list; an article says „der Artikel“. */
+  lead?: string;
   onClose: () => void;
   onFix: () => void;
 }) {
@@ -37,9 +40,7 @@ export function SiteMissingSheet({
           <Text style={styles.closeText}>Schließen</Text>
         </Pressable>
       </View>
-      <Text style={[styles.lead, { color: theme.textSecondary }]}>
-        Bevor die Website online geht, fehlt:
-      </Text>
+      <Text style={[styles.lead, { color: theme.textSecondary }]}>{lead}</Text>
       <ListGroup>
         {messages.map((message, i) => (
           <View

@@ -1,6 +1,7 @@
 /**
- * ts-rest router for Grünerator Wrapped (`/api/wrapped`, plus the admin-token
- * compute run under `/api/internal/wrapped`). Logic lives in services/wrapped/.
+ * ts-rest router for Grünerator Wrapped (`/api/wrapped`). Logic lives in
+ * services/wrapped/; computing and publishing the stories runs from the admin
+ * page (`routes/admin/adminWrappedContractRouter.ts`).
  *
  * A Landesverband story is listed only when this instance offers the LV's
  * notebook, and a direct link resolves only when the notebook does — the same
@@ -18,7 +19,6 @@ import { LANDESVERBAENDE } from '@gruenerator/shared/agents';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { NOTEBOOK_GATE } from '../../config/notebookCollectionMap.js';
-import { runWrappedCompute } from '../../services/wrapped/compute.js';
 import { listSnapshots, PLATFORM_REF, readSnapshot } from '../../services/wrapped/snapshotStore.js';
 import { computeUserWrapped } from '../../services/wrapped/userWrapped.js';
 import { isInstanceAdmin } from '../../utils/adminAuthz.js';
@@ -109,17 +109,9 @@ export const wrappedContractRouter = s.router(wrappedContract, {
       return failure(error, 'LV wrapped');
     }
   },
-
-  compute: async ({ body }) => {
-    try {
-      return { status: 200 as const, body: await runWrappedCompute(body) };
-    } catch (error) {
-      return failure(error, 'wrapped compute');
-    }
-  },
 });
 
-/** Mount after `/api/wrapped` (requireAuth) and `/api/internal` (requireAdminToken). */
+/** Mount after the `/api/wrapped` prefix middleware (requireAuth). */
 export function mountWrappedContractRouter(app: Application): void {
   createExpressEndpoints(wrappedContract, wrappedContractRouter, app, {
     requestValidationErrorHandler: logContractValidationError(log, 'wrappedContract'),

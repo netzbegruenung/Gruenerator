@@ -7,6 +7,8 @@
 // fails tsc: contractsClient.ts types CONTRACTS as a Pick over NAMESPACES.
 import {
   adminContentSyncContract,
+  adminWrappedContract,
+  adminOffboardingContract,
   adminReportsContract,
   adminRenderBenchmarkContract,
   adminStatsContract,
@@ -124,6 +126,8 @@ import type * as ContractsModule from '@gruenerator/contracts';
 // Explicit type: the inferred object type is too large for declaration emit.
 export type ContractRegistryName =
   | 'adminContentSyncContract'
+  | 'adminWrappedContract'
+  | 'adminOffboardingContract'
   | 'adminReportsContract'
   | 'adminRenderBenchmarkContract'
   | 'adminStatsContract'
@@ -237,6 +241,8 @@ export type ContractRegistryName =
 
 export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   adminContentSyncContract,
+  adminWrappedContract,
+  adminOffboardingContract,
   adminReportsContract,
   adminRenderBenchmarkContract,
   adminStatsContract,

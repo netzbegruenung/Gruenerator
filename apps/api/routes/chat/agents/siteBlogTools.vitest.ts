@@ -40,6 +40,9 @@ import {
   makeBlogPublishTool,
   makeBlogReadTool,
   makeBlogWriteTool,
+  dropTitleHeading,
+  realLineBreaks,
+  replacePassages,
 } from './siteBlogTools.js';
 
 import type { PersonalToolCtx } from './personalDataTools.js';
@@ -122,6 +125,17 @@ describe('blog_artikel_schreiben', () => {
     expect(result).toMatchObject({ ok: true, editor_link: '/sites/anna/blog/p1' });
   });
 
+  it('drops a first heading that repeats the title', async () => {
+    m.create.mockResolvedValue({ ok: true, value: post });
+    await runner(makeBlogWriteTool)({
+      site: 'anna',
+      titel: 'Radweg',
+      text: '## **Radweg**\n\nEndlich.',
+    });
+    const fields = m.create.mock.calls[0]![2] as { body: unknown };
+    expect(JSON.stringify(fields.body)).not.toContain('heading');
+  });
+
   it('saves nothing when a picture reference does not resolve', async () => {
     const result = await runner(makeBlogWriteTool)({
       site: 'anna',
@@ -193,5 +207,41 @@ describe('blog_artikel_loeschen', () => {
     m.trash.mockResolvedValue({ ok: false, reason: 'forbidden', message: 'Nur Admins' });
     const result = await runner(makeBlogDeleteTool)({ site: 'anna', artikel: 'radweg' });
     expect(result['error']).toBe('Nur Admins');
+  });
+});
+
+describe('ersetzen and twice-escaped line breaks', () => {
+  it('repairs a text that arrives with the characters \\n instead of line breaks', () => {
+    expect(realLineBreaks('Eins.\\n\\n## Zwei')).toBe('Eins.\n\n## Zwei');
+    // A real line break means the text came through right; a `\n` in it is then meant.
+    expect(realLineBreaks('C:\\new\nZeile')).toBe('C:\\new\nZeile');
+  });
+
+  it('replaces only the named passage and leaves pictures and the rest as they were', () => {
+    const text = 'Wir pflanzen 200 neue Bäume.\n\n![Wald](stock:wald)\n\n## Wie es weitergeht';
+    const result = replacePassages(text, [
+      { alt: 'Wir pflanzen 200 neue Bäume.', neu: 'Es kommen 200 neue Bäume.' },
+    ]);
+    expect(result).toEqual({
+      ok: true,
+      text: 'Es kommen 200 neue Bäume.\n\n![Wald](stock:wald)\n\n## Wie es weitergeht',
+    });
+  });
+
+  it('refuses a passage that is missing or not unique', () => {
+    expect(replacePassages('A. B.', [{ alt: 'C.', neu: 'D.' }])).toMatchObject({ ok: false });
+    expect(replacePassages('Ja. Ja.', [{ alt: 'Ja.', neu: 'Nein.' }])).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('2-mal') as unknown,
+    });
+  });
+});
+
+describe('dropTitleHeading', () => {
+  it('drops only a first heading equal to the title', () => {
+    expect(dropTitleHeading('# Neue Fahrradstraße\n\nText', 'Neue  Fahrradstraße')).toBe('Text');
+    expect(dropTitleHeading('## Anders\n\nText', 'Titel')).toBe('## Anders\n\nText');
+    expect(dropTitleHeading('Text\n\n## Titel', 'Titel')).toBe('Text\n\n## Titel');
+    expect(dropTitleHeading('## Titel', '')).toBe('## Titel');
   });
 });

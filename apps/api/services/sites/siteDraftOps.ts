@@ -18,6 +18,7 @@ import {
   type SiteOpIssue,
   type SitePublishIssue,
   type SiteRole,
+  type Site,
 } from '@gruenerator/contracts';
 import {
   SITE_DRAFT_CHANGED_CODE,
@@ -434,4 +435,32 @@ export async function undoSiteAiStep(
     }
     return { ok: false, code: 'unavailable' };
   }
+}
+
+export type RenameSiteResult = { ok: true; site: Site } | Exclude<ApplyOpsResult, { ok: true }>;
+
+/**
+ * Renames a site from outside the editor (the overview tile). The title goes into the draft like
+ * any edit, with the page rev read just before; the row's `site_title` follows at once, because
+ * the overview lists the row and would otherwise show the old name until the next publish. The
+ * public site keeps its published snapshot. Editor role.
+ */
+export async function renameSiteFor(
+  userId: string,
+  siteId: string,
+  title: string
+): Promise<RenameSiteResult> {
+  const read = await readSiteOutline(userId, siteId);
+  if (!read.ok) return read;
+  const applied = await applySiteDraftOps(userId, siteId, [
+    { op: 'set_page', rev: read.outline.page.rev, site_title: title },
+  ]);
+  if (!applied.ok) return applied;
+  const rows = await db.query<UserSiteRow>(
+    'UPDATE user_sites SET site_title = $1 WHERE id = $2 AND deleted_at IS NULL RETURNING *',
+    [title.trim(), siteId]
+  );
+  const row = rows?.[0];
+  if (!row) return { ok: false, code: 'not_found' };
+  return { ok: true, site: toSite(row) };
 }

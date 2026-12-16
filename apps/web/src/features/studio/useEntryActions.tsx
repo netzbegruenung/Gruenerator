@@ -1,5 +1,6 @@
 import { type CanvasDocument, type SharepicFormat } from '@gruenerator/contracts';
 import { downloadBlob } from '@gruenerator/shared';
+import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { type MediaItem } from '@gruenerator/shared/media-library';
 import { slugifyName } from '@gruenerator/shared/utils';
 import { useQueryClient } from '@tanstack/react-query';
@@ -17,10 +18,13 @@ import { videoFileFromShare } from '../shared-media/GenerateCaptionsButton';
 import { RenameDialog } from '../studio-assets/StudioAssetDialogs';
 import { type VideoStartState } from '../video/videoStartState';
 
+import { type OfficeDownloadFormat } from './components/OfficeEntryCard';
+
 type DesignEntry = Extract<MediathekEntry, { kind: 'canvas' }>;
 type ReelEntry = Extract<MediathekEntry, { kind: 'video' }>;
 type LinkedEntry = Exclude<MediathekEntry, { kind: 'media' | 'office' }>;
 type ShareableEntry = Exclude<MediathekEntry, { kind: 'media' }>;
+type OfficeEntry = Extract<MediathekEntry, { kind: 'office' }>;
 
 // The renderer and the dialogs pull in the canvas editor: loaded on the first click.
 const designActions = () => import('../image-studio/designCardActions');
@@ -98,6 +102,41 @@ export function useEntryActions({
       });
     },
     [navigate]
+  );
+
+  // A text document is exported from its live editor, not from the server snapshot
+  // (`/api/docs/:id/export/html` lags up to five minutes): the editor takes the order.
+  const downloadOffice = useCallback(
+    (entry: OfficeEntry, format: OfficeDownloadFormat) =>
+      void navigate(`/office/${entry.id}?export=${format}`),
+    [navigate]
+  );
+
+  // Same call as the board's own „Duplizieren": the copy opens with the structure to seed.
+  const duplicateBoard = useCallback(
+    (entry: OfficeEntry) => {
+      const run = (async () => {
+        const client = getContractsClient();
+        const result = await client.boards.duplicateBoard({ params: { id: entry.id }, body: {} });
+        if (result.status !== 201) throw new ApiError(result.status, 'Duplizieren fehlgeschlagen');
+        void client.boardActivity
+          .recordBoardActivity({
+            params: { boardId: entry.id },
+            body: { type: 'board_duplicated' },
+          })
+          .catch(() => undefined);
+        void queryClient.invalidateQueries({ queryKey: ['boards'] });
+        void navigate(`/boards/${result.body.board.id}`, {
+          state: { generatedStructure: result.body.generatedStructure },
+        });
+      })();
+      toast.promise(run, {
+        loading: `Kopie von „${entry.title}“ wird angelegt …`,
+        success: 'Kopie angelegt',
+        error: 'Duplizieren fehlgeschlagen. Bitte versuche es erneut.',
+      });
+    },
+    [navigate, queryClient]
   );
 
   const resize = useCallback(
@@ -246,6 +285,8 @@ export function useEntryActions({
     renameMedia,
     share: setSharing,
     download,
+    downloadOffice,
+    duplicateBoard,
     resize,
     saveAsTemplate,
     editInChat,

@@ -8,6 +8,7 @@
 import { type PostgresService } from '../../database/services/PostgresService/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { type ProfileService } from '../user/ProfileService.js';
+import { deleteUserAccount } from '../user/deleteUserAccount.js';
 import { type ProfileUpdateData } from '../user/types.js';
 
 import type {
@@ -91,34 +92,12 @@ export class GrueneratorOffboarding {
   }
 
   /**
-   * Delete user from Grünerator database
-   * @param userId - User ID to delete
-   * @returns True if successful
+   * Delete the account the same way a person deletes their own: Qdrant
+   * vectors, Keycloak broker account, then the profile with its cleanup.
    */
-  async deleteUser(userId: string): Promise<boolean> {
-    await this.init();
-    const db = await this.getDb();
-    await db.ensureInitialized();
-
-    try {
-      // Delete user data from all relevant tables
-      // Delete from related tables first (foreign key constraints)
-      await db.delete('group_memberships', { user_id: userId });
-      await db.delete('documents', { user_id: userId });
-
-      // Delete from profiles table (this will be handled by ProfileService)
-      await this.profileService!.deleteProfile(userId);
-
-      log.info(`Successfully deleted user ${userId} from database`);
-
-      return true;
-    } catch (error: unknown) {
-      log.error(
-        `Error deleting user ${userId}:`,
-        error instanceof Error ? error.message : String(error)
-      );
-      throw error;
-    }
+  async deleteUser(userId: string): Promise<void> {
+    await deleteUserAccount(userId);
+    log.info(`Successfully deleted user ${userId}`);
   }
 
   /**
@@ -139,7 +118,6 @@ export class GrueneratorOffboarding {
         first_name: null,
         last_name: null,
         avatar_url: null,
-        anonymized_at: new Date().toISOString(),
       };
 
       await this.profileService!.updateProfile(
