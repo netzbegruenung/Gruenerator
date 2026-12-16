@@ -63,29 +63,82 @@ export function renderRichTextToHTMLString(doc: RichTextDoc): string {
   });
 }
 
-// ── Blog articles: the site's set plus a quote and a picture (`articleNodeSchema`) ──
+// ── Blog articles: the site's set plus the article's own blocks (`articleNodeSchema`) ──
 
-/** A quoted passage; holds paragraphs, headings and lists. */
+const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
+/** An attribute kept in the doc but not written as an HTML attribute by Tiptap. */
+const dataOnly = <T>(fallback: T) => ({ default: fallback, renderHTML: () => ({}) });
+
+/** A quoted passage with who said it (`cite`); holds paragraphs, headings and lists. */
 export const ArticleQuote = Node.create({
   name: 'blockquote',
   group: 'block',
   content: 'block+',
   defining: true,
+  addAttributes: () => ({ cite: dataOnly('') }),
   parseHTML: () => [{ tag: 'blockquote' }],
-  renderHTML: ({ HTMLAttributes }) => ['blockquote', mergeAttributes(HTMLAttributes), 0],
+  renderHTML: ({ node, HTMLAttributes }) => {
+    const cite = text(node.attrs['cite']);
+    const quote = ['blockquote', mergeAttributes(HTMLAttributes), 0] as const;
+    return cite ? ['figure', {}, quote, ['figcaption', {}, `— ${cite}`]] : quote;
+  },
 });
 
-/** A picture on its own line; only images a site may show, with a description. */
+/** A box with what readers should know at a glance; paragraphs and lists. */
+export const ArticleInfoBox = Node.create({
+  name: 'infoBox',
+  group: 'block',
+  content: '(paragraph | bulletList | orderedList)+',
+  defining: true,
+  parseHTML: () => [{ tag: 'aside[data-info-box]' }],
+  renderHTML: ({ HTMLAttributes }) => [
+    'aside',
+    mergeAttributes(HTMLAttributes, { 'data-info-box': '' }),
+    0,
+  ],
+});
+
+/** A pause between two parts of the text. */
+export const ArticleDivider = Node.create({
+  name: 'horizontalRule',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  parseHTML: () => [{ tag: 'hr' }],
+  renderHTML: () => ['hr'],
+});
+
+/**
+ * A picture on its own line; only images a site may show, with a description (`alt`), an
+ * optional caption and credit, and `wide` to reach past the text column.
+ */
 export const ArticleImage = Image.configure({ inline: false, allowBase64: false }).extend({
   addAttributes() {
     return {
       src: { default: null },
       alt: { default: '' },
+      caption: dataOnly(''),
+      credit: dataOnly(''),
+      wide: dataOnly(false),
     };
+  },
+  renderHTML({ node }) {
+    const caption = [text(node.attrs['caption']), text(node.attrs['credit'])]
+      .filter(Boolean)
+      .join(' · ');
+    const img = ['img', { src: text(node.attrs['src']), alt: text(node.attrs['alt']) }] as const;
+    return caption ? ['figure', {}, img, ['figcaption', {}, caption]] : ['figure', {}, img];
   },
 });
 
-export const articleRichTextExtensions = [...siteRichTextExtensions, ArticleQuote, ArticleImage];
+export const articleRichTextExtensions = [
+  ...siteRichTextExtensions,
+  ArticleQuote,
+  ArticleInfoBox,
+  ArticleDivider,
+  ArticleImage,
+];
 
 /**
  * Article → HTML (RSS). Picture paths are made absolute with `origin`; a picture a site may not

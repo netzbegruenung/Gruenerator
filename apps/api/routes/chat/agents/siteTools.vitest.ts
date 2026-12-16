@@ -94,6 +94,22 @@ describe('site_bearbeiten', () => {
     });
   });
 
+  it('uses the only website when none is named, and asks among several', async () => {
+    applyMock.mockResolvedValue({ ok: true, added: [], outline: null });
+    const aenderungen = [{ op: 'hide_block', block: 'b1', hidden: true }];
+    listMock.mockResolvedValue([site]);
+    await run(makeSiteEditTool(ctx), { aenderungen });
+    expect(applyMock).toHaveBeenCalledWith('u1', 's1', aenderungen, expect.anything());
+
+    listMock.mockResolvedValue([
+      site,
+      { ...site, id: 's2', subdomain: 'bernd', site_title: 'Bernd' },
+    ]);
+    const result = await run(makeSiteEditTool(ctx), { aenderungen });
+    expect(result['error']).toContain('Anna (anna), Bernd (bernd)');
+    expect(applyMock).toHaveBeenCalledTimes(1);
+  });
+
   it('writes to the site of the editor sidebar and hands back the undo step', async () => {
     applyMock.mockResolvedValue({
       ok: true,

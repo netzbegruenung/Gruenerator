@@ -10,6 +10,7 @@
  */
 import {
   createSitePostBodySchema,
+  keepPictureDetails,
   SITE_POST_CHANGED_CODE,
   updateSitePostBodySchema,
   type ArticleDoc,
@@ -101,13 +102,14 @@ async function findPost(
 
 /**
  * `![Bild](stock:Bäume Stadt)`: Markdown ends a target at the first space, so a keyword with
- * spaces would stay plain text. Encoded here, decoded again in `resolveBodyImages`.
+ * spaces would stay plain text. Encoded here, decoded again in `resolveBodyImages`; a caption
+ * after it (`"Bildunterschrift"`) stays as it is.
  */
 export function encodeImageRefs(md: string): string {
   return md.replace(
-    /(!\[[^\]]*\]\()((?:stock|mediathek|sharepic):[^)]*)(\))/g,
-    (_all, open: string, ref: string, close: string) =>
-      `${open}${ref.trim().replace(/\s/g, '%20')}${close}`
+    /(!\[[^\]]*\]\()((?:stock|mediathek|sharepic):[^)"]*?)(\s+"(?:[^"\\]|\\.)*")?(\))/g,
+    (_all, open: string, ref: string, title: string | undefined, close: string) =>
+      `${open}${ref.trim().replace(/\s/g, '%20')}${title ?? ''}${close}`
   );
 }
 
@@ -236,7 +238,17 @@ export function makeBlogWriteTool(ctx: PersonalToolCtx): Tool {
   return tool({
     description: `Legt einen Blog-Artikel einer Website als Entwurf an (ohne "artikel") oder ändert einen (mit "artikel" und "rev" aus blog_lesen). Nur die genannten Felder ändern sich. Gespeichert wird der Arbeitsstand: ein Entwurf bleibt privat, bei einem veröffentlichten Artikel bleibt online der alte Stand, bis blog_artikel_veroeffentlichen ihn erneuert.
 
-- "text" als Markdown: Absätze, "## " und "### ", Listen, **fett**, *kursiv*, Links [Text](https://…), Zitate mit "> ", Bilder als eigene Zeile ![Beschreibung](stock:<Stichwort>) oder ![Beschreibung](mediathek:<id>). Jedes Bild braucht eine Beschreibung. Beim Umschreiben Links, Bilder und Hervorhebungen aus blog_lesen übernehmen.
+NUTZE WENN die Person einen Blogbeitrag oder Artikel für ihre Website oder ihren Blog will: leg ihn gleich als Entwurf an, statt ihn erst in den Chat zu schreiben, und frag nicht vorher, ob du ihn anlegen sollst (ein Entwurf ist privat). "site" darfst du weglassen, wenn die Person nur eine Website hat; bei mehreren nennt die Antwort sie, dann frag. Danach im Chat nur kurz sagen, was drinsteht, und den Link nennen.
+
+So schreibst du einen neuen Artikel:
+- immer "titel", "text", "kurzfassung" (ein, zwei Sätze für die Übersicht) und eine passende Kategorie in "kategorien"; vorhandene Kategorien aus blog_lesen bevorzugen.
+- Der Titel steht schon über dem Text: "text" beginnt nicht mit dem Titel als Überschrift, sondern mit dem ersten Absatz.
+- Fett nur für einzelne Wörter oder kurze Wendungen, nie einen ganzen Absatz.
+- Keine Platzhalter wie „[Name einfügen]“: was du nicht weißt, lass weg oder formuliere allgemein, und sag es danach im Chat.
+- Der Blog hat keine Kommentare: kein „Schreibt es in die Kommentare“; als Aufruf passen Kontakt, Termine oder Mitmachen.
+
+- "ersetzen" ändert einzelne Stellen eines bestehenden Artikels: je Eintrag "alt" wörtlich aus "text" von blog_lesen (muss genau einmal vorkommen) und "neu". Für eine überarbeitete Stelle immer "ersetzen" statt "text" — der Rest bleibt dann sicher, wie er ist.
+- "text" als Markdown ersetzt den ganzen Text: Absätze, "## " und "### ", Listen, **fett**, *kursiv*, Links [Text](https://…), Zitate mit "> " (letzte Zeile "> — Name, Funktion" nennt, wer es sagt), eine Infobox mit "> [!info]" in der ersten Zeile, "---" als Trenner, Bilder als eigene Zeile ![Beschreibung](stock:<Stichwort>) oder ![Beschreibung](mediathek:<id> "Bildunterschrift"). Jedes Bild braucht eine Beschreibung. Beim Umschreiben Links, Bilder, Zitate, Infoboxen und Hervorhebungen aus blog_lesen übernehmen.
 - "titelbild": stock:<Stichwort>, mediathek:<id> oder ein Bildpfad aus blog_lesen; "" entfernt es.
 - "kategorien" (höchstens 5) und "schlagwoerter" (höchstens 15) als Namen; neue Namen werden angelegt, die Liste ersetzt die bisherige.
 - "adresse" nur, wenn die Person eine bestimmte will; sonst folgt sie bis zum ersten Veröffentlichen dem Titel.
@@ -249,6 +261,11 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
       rev: z.number().int().optional().describe('Pflicht beim Ändern: rev aus blog_lesen'),
       titel: z.string().optional(),
       text: z.string().optional(),
+      ersetzen: z
+        .array(z.object({ alt: z.string().min(1), neu: z.string() }))
+        .max(20)
+        .optional()
+        .describe('Einzelne Stellen ersetzen, statt den ganzen "text" zu schicken'),
       kurzfassung: z.string().optional(),
       titelbild: z.string().optional(),
       kategorien: z.array(z.string()).optional(),
@@ -266,11 +283,34 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
       if ('error' in found) return { error: found.error };
       const site = found.site;
 
+      if (args.text !== undefined && args.ersetzen) {
+        return { error: 'Entweder "text" oder "ersetzen", nicht beides.' };
+      }
+      if (args.ersetzen && !args.artikel) return { error: '"ersetzen" braucht "artikel".' };
+      let existing: SitePostListItem | null = null;
+      if (args.artikel) {
+        const ref = await findPost(userId, site.id, args.artikel);
+        if (!ref.ok) return failure(ref);
+        existing = ref.value;
+      }
+
+      let markdown =
+        args.text === undefined
+          ? undefined
+          : dropTitleHeading(realLineBreaks(args.text), args.titel ?? existing?.title ?? '');
+      if (args.ersetzen && existing) {
+        const stored = await getSitePost(userId, site.id, existing.id);
+        if (!stored.ok) return failure(stored);
+        const replaced = replacePassages(articleDocToMarkdown(stored.value.body), args.ersetzen);
+        if (!replaced.ok) return { error: replaced.message, note: 'Nichts ist gespeichert.' };
+        markdown = replaced.text;
+      }
+
       let body: ArticleDoc | undefined;
-      if (args.text !== undefined) {
+      if (markdown !== undefined) {
         const resolved = await resolveBodyImages(
           userId,
-          articleMarkdownToDoc(encodeImageRefs(args.text))
+          articleMarkdownToDoc(encodeImageRefs(markdown))
         );
         if (!resolved.ok) return { error: resolved.message, note: 'Nichts ist gespeichert.' };
         body = resolved.doc;
@@ -297,7 +337,7 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
       );
 
       let result: BlogResult<SitePost>;
-      if (!args.artikel) {
+      if (!existing) {
         const parsed = createSitePostBodySchema.safeParse(defined);
         if (!parsed.success) return invalidFields(parsed.error);
         result = await createSitePost(userId, site.id, parsed.data);
@@ -305,11 +345,14 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
         if (args.rev === undefined) {
           return { error: 'Zum Ändern fehlt "rev": erst blog_lesen, dann mit dieser rev.' };
         }
-        const ref = await findPost(userId, site.id, args.artikel);
-        if (!ref.ok) return failure(ref);
+        if (body) {
+          // Credit and width of a picture have no Markdown form: kept from the stored text.
+          const stored = await getSitePost(userId, site.id, existing.id);
+          if (stored.ok) defined['body'] = keepPictureDetails(body, stored.value.body);
+        }
         const parsed = updateSitePostBodySchema.safeParse({ ...defined, rev: args.rev });
         if (!parsed.success) return invalidFields(parsed.error);
-        result = await updateSitePost(userId, site.id, ref.value.id, parsed.data);
+        result = await updateSitePost(userId, site.id, existing.id, parsed.data);
       }
       if (!result.ok) return failure(result);
       const post = result.value;
@@ -328,6 +371,51 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
       };
     },
   });
+}
+
+/**
+ * Some models escape line breaks twice in tool arguments: the text then arrives as one line with
+ * the characters `\n` in it, and every paragraph, heading and picture melts into one paragraph.
+ * A text without a single real line break but with `\n` is that case.
+ */
+export function realLineBreaks(text: string): string {
+  return text.includes('\\n') && !text.includes('\n') ? text.replaceAll('\\n', '\n') : text;
+}
+
+/**
+ * The editor shows the title above the text, so a text that opens with the title as a heading
+ * shows it twice. Models do that often: such a first heading is dropped.
+ */
+export function dropTitleHeading(markdown: string, title: string): string {
+  const match = /^\s*#{1,3}[ \t]+(.+?)[ \t]*#*[ \t]*(?:\n|$)/.exec(markdown);
+  if (!match || !title.trim()) return markdown;
+  const plain = (text: string) =>
+    text.replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  return plain(match[1]!) === plain(title) ? markdown.slice(match[0].length).trimStart() : markdown;
+}
+
+/** „ersetzen“: each old passage must stand in the text exactly once. */
+export function replacePassages(
+  text: string,
+  passages: readonly { alt: string; neu: string }[]
+): { ok: true; text: string } | { ok: false; message: string } {
+  let next = text;
+  for (const passage of passages) {
+    const old = realLineBreaks(passage.alt).trim();
+    const count = next.split(old).length - 1;
+    if (count !== 1) {
+      const short = old.length > 60 ? `${old.slice(0, 60)} …` : old;
+      return {
+        ok: false,
+        message:
+          count === 0
+            ? `Die Stelle „${short}“ steht so nicht im Text. Lies den Artikel neu und nimm sie wörtlich.`
+            : `Die Stelle „${short}“ kommt ${count}-mal vor. Nimm mehr Text dazu, bis sie eindeutig ist.`,
+      };
+    }
+    next = next.replace(old, () => realLineBreaks(passage.neu).trim());
+  }
+  return { ok: true, text: next };
 }
 
 function invalidFields(error: z.ZodError) {

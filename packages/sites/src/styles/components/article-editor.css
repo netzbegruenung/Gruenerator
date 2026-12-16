@@ -1,0 +1,630 @@
+/*
+ * The blog article editor (design „Artikel-Editor mit Blöcken“): the text as a sheet in the
+ * site's type, with the controls around it. Colours from the app tokens, so dark mode follows.
+ */
+
+/* ── The text ─────────────────────────────────────────────────────────────── */
+
+.article-body .ProseMirror {
+  outline: none;
+  font-size: 1.125rem;
+  line-height: 1.65;
+  color: var(--color-grey-800, #3a3a3a);
+  padding-bottom: 6rem;
+}
+
+[data-theme='dark'] .article-body .ProseMirror {
+  color: var(--color-grey-100, #f0f0f0);
+}
+
+.article-body .ProseMirror > * + * {
+  margin-top: 0.9em;
+}
+
+.article-body .ProseMirror p {
+  margin: 0;
+}
+
+.article-body .ProseMirror :is(h2, h3) {
+  font-family: Raleway, sans-serif;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  margin-top: 1.4em;
+}
+
+.article-body .ProseMirror h2 {
+  font-size: 1.6875rem;
+}
+
+.article-body .ProseMirror h3 {
+  font-size: 1.3125rem;
+}
+
+.article-body .ProseMirror :is(ul, ol) {
+  padding-left: 1.5rem;
+}
+
+.article-body .ProseMirror ul {
+  list-style: disc;
+}
+
+.article-body .ProseMirror ol {
+  list-style: decimal;
+}
+
+.article-body .ProseMirror a {
+  color: var(--color-primary-600, #316049);
+  text-decoration: underline;
+}
+
+.article-body .ProseMirror p.is-empty::before,
+.article-body .ProseMirror h2.is-empty::before,
+.article-body .ProseMirror h3.is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--color-grey-500, #757575);
+}
+
+/* Only the line with the cursor shows its hint, as in the design. */
+.article-body .ProseMirror:not(:focus) p.is-empty:not(:only-child)::before {
+  content: none;
+}
+
+/* Quote: big, in the brand colour, with who said it below. */
+.article-quote {
+  margin: 1.2em 0;
+}
+
+.article-quote blockquote {
+  margin: 0;
+  font-family: Raleway, sans-serif;
+  font-weight: 500;
+  font-size: 1.5625rem;
+  line-height: 1.4;
+  color: var(--color-primary-700, #264d3a);
+}
+
+[data-theme='dark'] .article-quote blockquote {
+  color: var(--color-primary-300, #8fd0b0);
+}
+
+.article-body .ProseMirror [data-info-box] {
+  border-radius: 12px;
+  padding: 1.25rem 1.375rem;
+  background: var(--color-primary-50, #f0f8f4);
+  font-size: 1.0625rem;
+}
+
+[data-theme='dark'] .article-body .ProseMirror [data-info-box] {
+  background: color-mix(in srgb, var(--color-primary-500, #46962b) 18%, transparent);
+}
+
+.article-body .ProseMirror [data-info-box] > * + * {
+  margin-top: 0.6em;
+}
+
+.article-body .ProseMirror hr {
+  width: 6rem;
+  margin: 2.2em auto;
+  border: 0;
+  border-top: 2px solid var(--color-secondary-200, #bacec6);
+}
+
+.article-body .ProseMirror hr.ProseMirror-selectednode {
+  outline: 2px solid var(--color-primary-500, #46962b);
+  outline-offset: 8px;
+}
+
+/* Picture: the image, a flag while it lacks a description, the caption under it. */
+.article-picture {
+  position: relative;
+  margin: 1.2em 0;
+}
+
+.article-picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+
+.article-picture.is-selected img {
+  outline: 3px solid var(--color-primary-500, #46962b);
+  outline-offset: 2px;
+}
+
+@media (min-width: 1100px) {
+  .article-sheet:not(.is-phone) .article-picture[data-wide] {
+    margin-inline: -3rem;
+  }
+}
+
+.article-picture-flag {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+  background: #fff;
+  color: #8a3b00;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+}
+
+.article-picture-empty {
+  margin: 1.2em 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.875rem;
+  border-radius: 12px;
+  padding: 1.75rem 1.25rem;
+  background: var(--color-primary-50, #f0f8f4);
+  text-align: center;
+}
+
+[data-theme='dark'] .article-picture-empty {
+  background: color-mix(in srgb, var(--color-primary-500, #46962b) 18%, transparent);
+}
+
+.article-picture-empty.is-selected {
+  outline: 2px solid var(--color-primary-500, #46962b);
+}
+
+.article-inline-field {
+  display: block;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  padding: 0.5rem 0 0.125rem;
+  font: inherit;
+  font-size: 0.9375rem;
+  color: var(--color-grey-600, #5c5c5c);
+}
+
+.article-quote .article-inline-field {
+  font-size: 1rem;
+  padding-top: 0.625rem;
+}
+
+[data-theme='dark'] .article-inline-field {
+  color: var(--color-grey-300, #c4c4c4);
+}
+
+.article-inline-field::placeholder {
+  color: var(--color-grey-500, #6f6f6f);
+  opacity: 1;
+}
+
+.article-inline-field:focus-visible {
+  outline: 2px solid var(--color-primary-500, #46962b);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ── Controls ─────────────────────────────────────────────────────────────── */
+
+.article-pop {
+  border: 1px solid var(--color-grey-200, #e5e5e5);
+  border-radius: 12px;
+  background: var(--color-background-pure, #fff);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.15);
+}
+
+[data-theme='dark'] .article-pop {
+  border-color: var(--color-grey-700, #444);
+}
+
+.article-icon-button,
+.article-text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 2.25rem;
+  min-width: 2.25rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.article-text-button {
+  padding: 0 0.625rem;
+}
+
+/* Hover only where there is a pointer that hovers: a tap would leave it stuck on. */
+@media (hover: hover) and (pointer: fine) {
+  .article-icon-button:hover,
+  .article-text-button:hover {
+    background: var(--color-grey-100, #f2f2f2);
+  }
+
+  [data-theme='dark'] .article-icon-button:hover,
+  [data-theme='dark'] .article-text-button:hover {
+    background: var(--color-grey-800, #333);
+  }
+}
+
+.article-icon-button:disabled,
+.article-text-button:disabled {
+  color: var(--color-grey-400, #a8a8a8);
+  background: transparent;
+  cursor: default;
+}
+
+.article-icon-button.is-on,
+.article-text-button.is-on {
+  background: var(--color-primary-100, #dcefe5);
+  color: var(--color-primary-700, #264d3a);
+}
+
+.article-text-button.is-brand {
+  color: var(--color-primary-600, #316049);
+  font-weight: 700;
+}
+
+[data-theme='dark'] .article-text-button.is-brand {
+  color: var(--color-primary-300, #8fd0b0);
+}
+
+.article-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  padding: 0.375rem 0.625rem;
+  text-align: left;
+  font-size: 0.9375rem;
+  color: inherit;
+  cursor: pointer;
+}
+
+.article-menu-item.is-active,
+.article-menu-item:active {
+  background: var(--color-primary-50, #f0f8f4);
+}
+
+[data-theme='dark'] .article-menu-item.is-active,
+[data-theme='dark'] .article-menu-item:active {
+  background: color-mix(in srgb, var(--color-primary-500, #46962b) 20%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .article-menu-item:hover {
+    background: var(--color-primary-50, #f0f8f4);
+  }
+
+  [data-theme='dark'] .article-menu-item:hover {
+    background: color-mix(in srgb, var(--color-primary-500, #46962b) 20%, transparent);
+  }
+}
+
+.article-menu-item.is-danger {
+  color: #b91c1c;
+}
+
+.article-add-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-primary-600, #316049);
+  color: #fff;
+  cursor: pointer;
+}
+
+/* Hover only where there is a pointer that hovers: a tap would leave it stuck on. */
+@media (hover: hover) and (pointer: fine) {
+  .article-add-button:hover {
+    background: var(--color-primary-700, #264d3a);
+  }
+}
+
+.article-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  border: 1px solid #b4b4b4;
+  border-radius: 999px;
+  background: var(--color-background-pure, #fff);
+  padding: 0 1rem;
+  font-size: 0.875rem;
+  color: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Hover only where there is a pointer that hovers: a tap would leave it stuck on. */
+@media (hover: hover) and (pointer: fine) {
+  .article-pill:hover {
+    border-color: var(--color-primary-500, #46962b);
+    background: var(--color-primary-50, #f0f8f4);
+  }
+}
+
+.article-pill.is-filled {
+  border-color: transparent;
+  background: var(--color-primary-600, #316049);
+  color: #fff;
+  font-weight: 700;
+}
+
+/* Hover only where there is a pointer that hovers: a tap would leave it stuck on. */
+@media (hover: hover) and (pointer: fine) {
+  .article-pill.is-filled:hover {
+    background: var(--color-primary-700, #264d3a);
+  }
+}
+
+.article-field {
+  width: 100%;
+  min-height: 2.625rem;
+  border: 1px solid #8f8f8f;
+  border-radius: 8px;
+  background: var(--color-background-pure, #fff);
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  font-size: 0.9375rem;
+  color: inherit;
+}
+
+.article-field:focus {
+  outline: 2px solid var(--color-primary-500, #46962b);
+  outline-offset: 0;
+  border-color: var(--color-primary-500, #46962b);
+}
+
+.article-segments {
+  display: flex;
+  gap: 2px;
+  border-radius: 9px;
+  padding: 3px;
+  background: var(--color-grey-100, #f2f2f2);
+}
+
+[data-theme='dark'] .article-segments {
+  background: var(--color-grey-800, #333);
+}
+
+.article-segments button {
+  flex: 1 1 0;
+  min-height: 2.125rem;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  padding: 0 0.5rem;
+  font-size: 0.875rem;
+  color: inherit;
+  cursor: pointer;
+}
+
+.article-segments button[aria-pressed='true'] {
+  background: var(--color-background-pure, #fff);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.16);
+  font-weight: 700;
+}
+
+.article-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 4.875rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  padding: 0.5rem 0.25rem;
+  font-size: 0.84rem;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* Hover only where there is a pointer that hovers: a tap would leave it stuck on. */
+@media (hover: hover) and (pointer: fine) {
+  .article-tile:hover {
+    background: var(--color-primary-50, #f0f8f4);
+    color: var(--color-primary-700, #264d3a);
+  }
+}
+
+/* The settings' sections fold away like in the design. */
+/* A <details> hands its content through the browser's own slot, which the app's
+   `* { box-sizing: inherit }` never reaches: without this, every field in a section falls back
+   to content-box and sticks out by its padding. */
+.article-details > * {
+  box-sizing: border-box;
+}
+
+.article-details {
+  border-bottom: 1px solid var(--color-grey-200, #e5e5e5);
+}
+
+[data-theme='dark'] .article-details {
+  border-color: var(--color-grey-700, #444);
+}
+
+.article-details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3.125rem;
+  padding: 0 1.25rem;
+  font-weight: 700;
+  font-size: 0.9375rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.article-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.article-details > summary svg {
+  transition: transform 0.15s;
+}
+
+.article-details[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .article-details > summary svg {
+    transition: none;
+  }
+}
+
+[data-theme='dark'] .article-menu-item.is-danger {
+  color: #f87171;
+}
+
+/* The title on the sheet, as large as the published page's. */
+.article-title {
+  display: block;
+  width: 100%;
+  resize: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  outline: none;
+  font-family: 'Raleway', sans-serif;
+  font-size: 2.5rem;
+  font-weight: 800;
+  line-height: 1.15;
+  color: inherit;
+}
+
+.article-title.is-phone {
+  font-size: 1.75rem;
+}
+
+.article-title::placeholder {
+  color: var(--color-grey-500, #8a8a8a);
+}
+
+.article-title:focus-visible {
+  box-shadow: 0 2px 0 var(--color-primary-500, #46962b);
+}
+
+/* „Artikel“ and „Block“ above the settings. */
+.article-tab {
+  flex: 1;
+  min-height: 3rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-grey-600, #666);
+  cursor: pointer;
+}
+
+.article-tab[aria-pressed='true'] {
+  border-bottom-color: var(--color-primary-600, #316049);
+  color: inherit;
+  font-weight: 700;
+}
+
+[data-theme='dark'] .article-tab {
+  color: var(--color-grey-400, #a3a3a3);
+}
+
+[data-theme='dark'] .article-tab[aria-pressed='true'] {
+  color: inherit;
+}
+
+/* ── Touch ────────────────────────────────────────────────────────────────── */
+
+/* Controls are pressed, not read: no text selection or callout on a long press, no wait for a
+   double tap, and a visible press. */
+.article-icon-button,
+.article-text-button,
+.article-menu-item,
+.article-add-button,
+.article-pill,
+.article-tile,
+.article-tab,
+.article-segments button {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.article-icon-button:active,
+.article-text-button:active {
+  background: var(--color-grey-100, #f2f2f2);
+}
+
+[data-theme='dark'] .article-icon-button:active,
+[data-theme='dark'] .article-text-button:active {
+  background: var(--color-grey-800, #333);
+}
+
+@media (pointer: coarse) {
+  /* A finger needs 44px; below 16px iOS zooms into a field and stays zoomed. */
+  .article-icon-button,
+  .article-text-button {
+    height: 2.75rem;
+    min-width: 2.75rem;
+  }
+
+  .article-field,
+  .article-inline-field {
+    font-size: 1rem;
+  }
+}
+
+/* The bar over the keyboard: it follows the keyboard, and with the keyboard closed it keeps clear
+   of the home indicator. */
+.article-keyboard-bar {
+  bottom: var(--mobile-keyboard-offset, 0px);
+  padding-bottom: max(
+    0px,
+    calc(env(safe-area-inset-bottom, 0px) - var(--mobile-keyboard-offset, 0px))
+  );
+}
+
+/* The phone's sheet slides between its heights; while dragged it follows the finger. */
+@media (max-width: 760px) {
+  .article-sheet {
+    transition: height 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+    animation: article-sheet-in 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .article-sheet.is-dragging {
+    transition: none;
+  }
+}
+
+@keyframes article-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .article-sheet {
+    transition: none;
+    animation: none;
+  }
+}
