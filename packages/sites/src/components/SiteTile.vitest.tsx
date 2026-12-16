@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const hoisted = vi.hoisted(() => ({
   togglePublish: vi.fn(),
   deleteSite: vi.fn(),
+  renameSite: vi.fn(),
+  duplicateSite: vi.fn(),
   toast: { error: vi.fn(), success: vi.fn() },
 }));
 
@@ -15,6 +17,8 @@ vi.mock('../hooks/useSite', async (importOriginal) => ({
   useSiteMutations: () => ({
     togglePublish: hoisted.togglePublish,
     deleteSite: hoisted.deleteSite,
+    renameSite: hoisted.renameSite,
+    duplicateSite: hoisted.duplicateSite,
   }),
 }));
 vi.mock('../hooks/useToast', () => ({ useToast: () => hoisted.toast }));
@@ -68,12 +72,20 @@ describe('SiteTile menu', () => {
     vi.clearAllMocks();
     hoisted.togglePublish.mockResolvedValue({});
     hoisted.deleteSite.mockResolvedValue(undefined);
+    hoisted.renameSite.mockResolvedValue({});
+    hoisted.duplicateSite.mockResolvedValue({ site_title: 'Anna Beispiel (Kopie)' });
   });
 
   it('gives a draft its menu too: edit, share and delete for an admin', async () => {
     renderTile(site());
     const { menu } = await openMenu();
-    expect(labels(menu)).toEqual(['Bearbeiten', 'Teilen', 'Website löschen']);
+    expect(labels(menu)).toEqual([
+      'Bearbeiten',
+      'Umbenennen',
+      'Duplizieren',
+      'Teilen',
+      'Website löschen',
+    ]);
   });
 
   it('adds the live page and unpublishing once the site is published', async () => {
@@ -81,6 +93,8 @@ describe('SiteTile menu', () => {
     const { menu } = await openMenu();
     expect(labels(menu)).toEqual([
       'Bearbeiten',
+      'Umbenennen',
+      'Duplizieren',
       'Live ansehen',
       'Link kopieren',
       'Teilen',
@@ -92,7 +106,7 @@ describe('SiteTile menu', () => {
   it('offers an editor only what the role allows', async () => {
     renderTile(site({ role: 'editor', is_published: true }));
     const { menu } = await openMenu();
-    expect(labels(menu)).toEqual(['Bearbeiten', 'Live ansehen', 'Link kopieren']);
+    expect(labels(menu)).toEqual(['Bearbeiten', 'Umbenennen', 'Live ansehen', 'Link kopieren']);
   });
 
   it('opens rather than edits for a viewer', async () => {
@@ -131,5 +145,49 @@ describe('SiteTile menu', () => {
     const { user, menu } = await openMenu();
     await user.click(within(menu).getByRole('menuitem', { name: 'Teilen' }));
     expect(await screen.findByRole('dialog', { name: 'Website teilen' })).toBeInTheDocument();
+  });
+
+  it('renames with the new title and keeps the button off while nothing changed', async () => {
+    renderTile(site());
+    const { user, menu } = await openMenu();
+    await user.click(within(menu).getByRole('menuitem', { name: 'Umbenennen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Website umbenennen' });
+    const field = within(dialog).getByLabelText('Name der Website');
+    expect(field).toHaveValue('Anna Beispiel');
+    const submit = within(dialog).getByRole('button', { name: 'Umbenennen' });
+    expect(submit).toBeDisabled();
+    await user.clear(field);
+    await user.type(field, '  Anna für den Rat ');
+    await user.click(submit);
+    await waitFor(() =>
+      expect(hoisted.renameSite).toHaveBeenCalledWith({ id: 's1', title: 'Anna für den Rat' })
+    );
+    expect(hoisted.toast.success).toHaveBeenCalledWith('Website umbenannt');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('duplicates at once and names the copy', async () => {
+    renderTile(site());
+    const { user, menu } = await openMenu();
+    await user.click(within(menu).getByRole('menuitem', { name: 'Duplizieren' }));
+    await waitFor(() => expect(hoisted.duplicateSite).toHaveBeenCalledWith('s1'));
+    expect(hoisted.toast.success).toHaveBeenCalledWith(
+      'Website dupliziert',
+      'Die Kopie heißt „Anna Beispiel (Kopie)“.'
+    );
+  });
+
+  it('passes the server reason on when duplicating hits the limit', async () => {
+    const { SitesApiError } = await import('../utils/errorHandler');
+    hoisted.duplicateSite.mockRejectedValue(new SitesApiError(409, 'Du hast bereits 25 Websites.'));
+    renderTile(site());
+    const { user, menu } = await openMenu();
+    await user.click(within(menu).getByRole('menuitem', { name: 'Duplizieren' }));
+    await waitFor(() =>
+      expect(hoisted.toast.error).toHaveBeenCalledWith(
+        'Duplizieren fehlgeschlagen',
+        'Du hast bereits 25 Websites.'
+      )
+    );
   });
 });

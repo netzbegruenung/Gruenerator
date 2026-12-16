@@ -1388,6 +1388,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   // it); an existing site is authorized by the caller's role on it, not by their own unlock.
   app.use('/api/sites', standardMutationLimiter, requireAuth);
   app.post('/api/sites/create', requireSitesAccess);
+  // A copy is a new site: the same unlock as creating one.
+  app.post('/api/sites/:id/duplicate', requireSitesAccess);
   app.use('/api/sites/generate', requireSitesAccess, aiGenerationLimiter, requireAiConsent);
   mountSitesContractRouter(app);
   mountSiteBlogContractRouter(app);

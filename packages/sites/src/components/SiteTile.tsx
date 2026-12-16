@@ -16,7 +16,16 @@ import {
   interactiveCardControl,
 } from '@gruenerator/ui';
 import { useRef, useState, type MouseEvent } from 'react';
-import { FiCopy, FiEdit2, FiExternalLink, FiEyeOff, FiTrash2, FiUserPlus } from 'react-icons/fi';
+import {
+  FiCopy,
+  FiEdit2,
+  FiExternalLink,
+  FiEyeOff,
+  FiLayers,
+  FiTrash2,
+  FiType,
+  FiUserPlus,
+} from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
 import { DeleteSiteDialog, UnpublishSiteDialog } from '../editor/publish/DeleteSiteDialog';
@@ -26,7 +35,9 @@ import { useToast } from '../hooks/useToast';
 import { FROM_OVERVIEW_STATE } from '../SitesContext';
 import { formatAddress } from '../utils/siteAddress';
 
-type TileDialog = 'share' | 'unpublish' | 'delete';
+import { RenameSiteDialog } from './RenameSiteDialog';
+
+type TileDialog = 'rename' | 'share' | 'unpublish' | 'delete';
 
 const STATUS_CLASS: Record<SiteStatus, string> = {
   published: 'bg-primary-100 text-primary-800 dark:bg-primary-900/60 dark:text-primary-200',
@@ -167,6 +178,7 @@ function SiteThumbnail({
  * One site on `/sites`, shaped like the Projekte `TileCard`: one tab stop for the whole card
  * (opens the editor), the "…" menu stays its own control. The menu carries what needs no open
  * draft, by role; publishing stays in the editor, where its checks can point at the field.
+ * Renaming writes the draft and the listed title; a copy starts as a new, unpublished site.
  */
 export function SiteTile({
   site,
@@ -189,7 +201,8 @@ export function SiteTile({
   const liveUrl =
     status === 'published' && publicOrigin ? `${publicOrigin}/${site.subdomain}` : null;
   const isAdmin = site.role === 'admin';
-  const { unpublish, remove } = useSiteLifecycle(site.id);
+  const canEdit = site.role !== 'viewer';
+  const { unpublish, remove, rename, duplicate } = useSiteLifecycle(site.id);
   const [dialog, setDialog] = useState<TileDialog | null>(null);
   // The "…" button, for a dialog to hand focus back to: the menu item that opened it is gone.
   const menuWrapRef = useRef<HTMLSpanElement>(null);
@@ -249,8 +262,20 @@ export function SiteTile({
           >
             <DropdownMenuItem onSelect={openEditor}>
               <FiEdit2 aria-hidden />
-              {site.role === 'viewer' ? 'Öffnen' : 'Bearbeiten'}
+              {canEdit ? 'Bearbeiten' : 'Öffnen'}
             </DropdownMenuItem>
+            {canEdit && (
+              <DropdownMenuItem onSelect={() => openDialog('rename')}>
+                <FiType aria-hidden />
+                Umbenennen
+              </DropdownMenuItem>
+            )}
+            {isAdmin && (
+              <DropdownMenuItem onSelect={() => void duplicate()}>
+                <FiLayers aria-hidden />
+                Duplizieren
+              </DropdownMenuItem>
+            )}
             {liveUrl && (
               <>
                 <DropdownMenuItem onSelect={() => window.open(liveUrl, '_blank', 'noopener')}>
@@ -304,6 +329,14 @@ export function SiteTile({
         </span>
       </InteractiveCard>
       {/* Outside the card: a click in a dialog would bubble through the portal to the card's link. */}
+      {dialog === 'rename' && (
+        <RenameSiteDialog
+          currentTitle={site.site_title}
+          onOpenChange={closeDialog}
+          onRename={(title) => void rename(title)}
+          returnFocusRef={menuTriggerRef}
+        />
+      )}
       {isAdmin && (
         <>
           <SiteShareDialog
