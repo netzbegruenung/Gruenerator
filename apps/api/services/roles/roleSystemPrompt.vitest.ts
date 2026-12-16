@@ -49,7 +49,8 @@ describe('resolveRoleSystemPrompt', () => {
 
     expect(prompt).toBe(
       'Du arbeitest im Bundestagsbüro von Bündnis 90/Die Grünen.\n\n' +
-        'Dein Kontext: Ebene Bund, Nordrhein-Westfalen, Büro von Katharina Dröge, Fraktionsvorsitzende.\n\n' +
+        'Dein Kontext: Ebene Bund, Nordrhein-Westfalen, Büro von Katharina Dröge, Fraktionsvorsitzende. ' +
+        'Er bestimmt Absender und Blickwinkel, nicht die Themen: Aufträge zu anderen Orten, Regionen oder Ebenen sind normal und kein Grund für eine Rückfrage.\n\n' +
         'Schreibe auf Deutsch, in der Du-Form, mit Genderstern.'
     );
   });
@@ -64,7 +65,7 @@ describe('resolveRoleSystemPrompt', () => {
     );
 
     expect(prompt).toContain('Die Grünen – Die Grüne Alternative');
-    expect(prompt).toContain('Dein Kontext: Gemeinde Innsbruck.');
+    expect(prompt).toContain('Dein Kontext: Gemeinde Innsbruck. Er bestimmt Absender');
     expect(prompt).not.toContain('{{');
   });
 
