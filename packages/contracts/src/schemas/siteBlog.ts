@@ -26,6 +26,9 @@ export const SITE_POST_BODY_MAX = 40_000;
 export const SITE_POST_AUTHOR_MAX = 80;
 export const SITE_POST_META_DESCRIPTION_MAX = 160;
 export const SITE_POST_IMAGE_ALT_MAX = 200;
+export const SITE_POST_IMAGE_CAPTION_MAX = 300;
+export const SITE_POST_IMAGE_CREDIT_MAX = 120;
+export const SITE_POST_QUOTE_CITE_MAX = 160;
 export const SITE_POST_CATEGORIES_MAX = 5;
 export const SITE_POST_TAGS_MAX = 15;
 export const SITE_TERM_NAME_MAX = 40;
@@ -47,10 +50,17 @@ export type SiteTermKind = z.infer<typeof siteTermKindSchema>;
 // ── Article text ────────────────────────────────────────────────────────────
 
 /**
- * The site's closed rich-text set plus a quote and a picture. A picture takes only an image a
- * site may show (`isSiteImage`: own media library or stock), never an outside URL.
+ * The site's closed rich-text set plus the article's own blocks: a quote (`cite`: who said it),
+ * an info box, a divider and a picture (`alt`, `caption`, `credit`, `wide`). A picture takes only
+ * an image a site may show (`isSiteImage`: own media library or stock), never an outside URL.
  */
-export const ARTICLE_NODE_TYPES = [...RICH_TEXT_NODE_TYPES, 'blockquote', 'image'] as const;
+export const ARTICLE_NODE_TYPES = [
+  ...RICH_TEXT_NODE_TYPES,
+  'blockquote',
+  'image',
+  'infoBox',
+  'horizontalRule',
+] as const;
 export type ArticleNodeType = (typeof ARTICLE_NODE_TYPES)[number];
 
 export interface ArticleNode {
@@ -64,6 +74,14 @@ export interface ArticleNode {
 export interface ArticleDoc {
   type: 'doc';
   content?: ArticleNode[] | undefined;
+}
+
+/** An optional text attribute: absent, null or a string of at most `max` characters. */
+function optionalText(value: unknown, max: number, label: string, ctx: z.RefinementCtx): void {
+  if (value === undefined || value === null) return;
+  if (typeof value !== 'string' || value.length > max) {
+    ctx.addIssue({ code: 'custom', message: `${label} zu lang (höchstens ${max} Zeichen)` });
+  }
 }
 
 export const articleNodeSchema: z.ZodType<ArticleNode> = z.lazy(() =>
@@ -94,6 +112,15 @@ export const articleNodeSchema: z.ZodType<ArticleNode> = z.lazy(() =>
         if (typeof alt !== 'string' || alt.length > SITE_POST_IMAGE_ALT_MAX) {
           ctx.addIssue({ code: 'custom', message: 'Bildbeschreibung zu lang' });
         }
+        optionalText(node.attrs?.['caption'], SITE_POST_IMAGE_CAPTION_MAX, 'Bildunterschrift', ctx);
+        optionalText(node.attrs?.['credit'], SITE_POST_IMAGE_CREDIT_MAX, 'Bildnachweis', ctx);
+        const wide = node.attrs?.['wide'];
+        if (wide !== undefined && typeof wide !== 'boolean') {
+          ctx.addIssue({ code: 'custom', message: 'Bildbreite ungültig' });
+        }
+      }
+      if (node.type === 'blockquote') {
+        optionalText(node.attrs?.['cite'], SITE_POST_QUOTE_CITE_MAX, 'Quelle des Zitats', ctx);
       }
     })
 );
@@ -154,6 +181,37 @@ export function articleImages(doc: ArticleDoc): { src: string; alt: string }[] {
   };
   walk(doc.content ?? []);
   return out;
+}
+
+/**
+ * A picture's credit and width have no Markdown form (`articleDocToMarkdown`). A writer that
+ * reads the text as Markdown and writes it back keeps them from the stored picture with the
+ * same source; a new picture starts without.
+ */
+export function keepPictureDetails(next: ArticleDoc, stored: ArticleDoc | null): ArticleDoc {
+  const details = new Map<string, Record<string, unknown>>();
+  const collect = (nodes: readonly ArticleNode[]) => {
+    for (const node of nodes) {
+      const src = node.attrs?.['src'];
+      if (node.type === 'image' && typeof src === 'string' && !details.has(src)) {
+        details.set(src, {
+          credit: node.attrs?.['credit'] ?? '',
+          wide: node.attrs?.['wide'] ?? false,
+        });
+      }
+      if (node.content) collect(node.content);
+    }
+  };
+  collect(stored?.content ?? []);
+  if (!details.size) return next;
+  const apply = (nodes: readonly ArticleNode[]): ArticleNode[] =>
+    nodes.map((node) => {
+      const src = node.attrs?.['src'];
+      const kept = node.type === 'image' && typeof src === 'string' ? details.get(src) : undefined;
+      if (kept) return { ...node, attrs: { ...kept, ...node.attrs } };
+      return node.content ? { ...node, content: apply(node.content) } : node;
+    });
+  return { ...next, content: apply(next.content ?? []) };
 }
 
 // ── Addresses ───────────────────────────────────────────────────────────────

@@ -1,6 +1,11 @@
 import { useMediaPicker, useMediaUpload, type MediaItem } from '@gruenerator/shared/media-library';
 import { cn } from '@gruenerator/shared/utils';
-import { Button } from '@gruenerator/ui';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@gruenerator/ui';
 import { useEffect, useRef } from 'react';
 
 interface ImageUploadProps {
@@ -105,18 +110,18 @@ export function ImageUpload({
         tabIndex={-1}
         aria-hidden="true"
       />
-      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- dropping a file is a shortcut; the Hochladen button is the keyboard path */}
-      <div
-        className={cn(
-          'relative border-2 border-dashed border-grey-300 dark:border-grey-700 rounded-lg overflow-hidden flex items-center justify-center bg-grey-50 dark:bg-grey-900',
-          circular && 'rounded-full'
-        )}
-        style={aspectRatio ? { aspectRatio: circular ? '1/1' : aspectRatio } : undefined}
-        onDrop={handleDrop}
-        onDragOver={(e) => e.preventDefault()}
-      >
+      {/* The picture is the control: a click opens what can be done with it (Notion's cover,
+          Canva's image). Dropping a file is a shortcut beside it. */}
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- dropping a file is a shortcut; the menu is the keyboard path */}
+      <div onDrop={handleDrop} onDragOver={(e) => e.preventDefault()}>
         {isUploading ? (
-          <div className="flex flex-col items-center justify-center gap-2 w-full p-5">
+          <div
+            className={cn(
+              'flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-grey-300 bg-grey-50 p-5 dark:border-grey-700 dark:bg-grey-900',
+              circular && 'rounded-full'
+            )}
+            style={aspectRatio ? { aspectRatio: circular ? '1/1' : aspectRatio } : undefined}
+          >
             <div
               role="progressbar"
               aria-label="Upload-Fortschritt"
@@ -134,56 +139,55 @@ export function ImageUpload({
               Hochladen... {Math.round(progress)}%
             </span>
           </div>
-        ) : value ? (
-          <img
-            src={value}
-            alt=""
-            className={cn('w-full h-full object-cover', circular && 'rounded-full')}
-          />
         ) : (
-          <span
-            className={cn(
-              'text-grey-600 dark:text-grey-400 text-[13px] text-center p-2',
-              circular && 'text-xs p-2.5'
-            )}
-          >
-            {placeholder}
-          </span>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                disabled={disabled}
+                className={cn(
+                  'group relative flex w-full cursor-pointer items-center justify-center overflow-hidden rounded-lg bg-grey-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:bg-grey-900',
+                  !value &&
+                    'border-2 border-dashed border-grey-300 hover:border-primary-500 dark:border-grey-700',
+                  circular && 'rounded-full'
+                )}
+                style={aspectRatio ? { aspectRatio: circular ? '1/1' : aspectRatio } : undefined}
+              >
+                {value ? (
+                  <>
+                    <img
+                      src={value}
+                      alt=""
+                      className={cn('h-full w-full object-cover', circular && 'rounded-full')}
+                    />
+                    <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-[13px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[state=open]:opacity-100">
+                      Bild ändern
+                    </span>
+                  </>
+                ) : (
+                  <span
+                    className={cn(
+                      'p-2 text-center text-[13px] text-grey-600 dark:text-grey-400',
+                      circular && 'p-2.5 text-xs'
+                    )}
+                  >
+                    {placeholder}
+                  </span>
+                )}
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="center">
+              <DropdownMenuItem onSelect={handleUploadClick}>Hochladen</DropdownMenuItem>
+              <DropdownMenuItem onSelect={handleLibraryClick}>Aus Mediathek</DropdownMenuItem>
+              {value && (
+                <DropdownMenuItem variant="destructive" onSelect={handleRemove}>
+                  Entfernen
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
       </div>
-      {!isUploading && (
-        <div className="mt-1.5 flex flex-wrap justify-center gap-1">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleUploadClick}
-            disabled={disabled}
-          >
-            Hochladen
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleLibraryClick}
-            disabled={disabled}
-          >
-            Aus Mediathek
-          </Button>
-          {value && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handleRemove}
-              disabled={disabled}
-            >
-              Entfernen
-            </Button>
-          )}
-        </div>
-      )}
     </div>
   );
 }

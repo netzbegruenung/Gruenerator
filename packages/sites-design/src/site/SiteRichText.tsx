@@ -11,7 +11,7 @@ import {
 
 import { siteImageAttrs } from '../model/images.js';
 
-/** A Website text, or a blog article's (the same set plus quote and picture). */
+/** A Website text, or a blog article's (the same set plus quote, info box, divider, picture). */
 type Doc = RichTextDoc | ArticleDoc;
 
 type HeadingTag = 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
@@ -47,14 +47,31 @@ function renderNodes(nodes: readonly ArticleNode[] | undefined, offset: number):
   return (nodes ?? []).map((node, i) => renderNode(node, i, offset));
 }
 
+const textAttr = (node: ArticleNode, name: string): string => {
+  const value = node.attrs?.[name];
+  return typeof value === 'string' ? value.trim() : '';
+};
+
+function renderQuote(node: ArticleNode, key: number, children: ReactNode[]): ReactNode {
+  const cite = textAttr(node, 'cite');
+  if (!cite) return <blockquote key={key}>{children}</blockquote>;
+  return (
+    <figure key={key} data-quote="">
+      <blockquote>{children}</blockquote>
+      <figcaption>{`— ${cite}`}</figcaption>
+    </figure>
+  );
+}
+
 function renderPicture(node: ArticleNode, key: number): ReactNode {
   const src = node.attrs?.['src'];
   const alt = node.attrs?.['alt'];
   // Checked again like a link: only a picture a site may show reaches `src`.
   if (typeof src !== 'string' || src === '' || !isSiteImage(src)) return null;
   const attrs = siteImageAttrs(src, 'inline')!;
+  const caption = [textAttr(node, 'caption'), textAttr(node, 'credit')].filter(Boolean).join(' · ');
   return (
-    <figure key={key}>
+    <figure key={key} {...(node.attrs?.['wide'] === true ? { 'data-wide': '' } : {})}>
       <picture className="site:contents">
         <img
           src={attrs.src}
@@ -66,6 +83,7 @@ function renderPicture(node: ArticleNode, key: number): ReactNode {
           alt={typeof alt === 'string' ? alt : ''}
         />
       </picture>
+      {caption && <figcaption>{caption}</figcaption>}
     </figure>
   );
 }
@@ -94,7 +112,15 @@ function renderNode(node: ArticleNode, key: number, offset: number): ReactNode {
     case 'listItem':
       return <li key={key}>{children}</li>;
     case 'blockquote':
-      return <blockquote key={key}>{children}</blockquote>;
+      return renderQuote(node, key, children);
+    case 'infoBox':
+      return (
+        <aside key={key} data-info-box="">
+          {children}
+        </aside>
+      );
+    case 'horizontalRule':
+      return <hr key={key} />;
     case 'image':
       return renderPicture(node, key);
     default:

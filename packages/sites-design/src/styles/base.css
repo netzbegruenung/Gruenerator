@@ -114,7 +114,7 @@
       text-decoration: underline;
     }
 
-    /* Blog articles only: a quote and a picture between the paragraphs. */
+    /* Blog articles only: quote, info box, divider and picture between the paragraphs. */
     blockquote {
       margin-block: 1.5em;
       padding-inline-start: 1.5rem;
@@ -128,11 +128,54 @@
       margin-block: 1.5em;
     }
 
+    figure[data-quote] blockquote {
+      margin-block: 0;
+    }
+
+    figcaption {
+      margin-block-start: 0.5em;
+      font-size: 0.875em;
+      line-height: 1.45;
+      color: color-mix(in srgb, var(--site-color-ink) 82%, var(--site-color-ground));
+    }
+
+    figure[data-quote] figcaption {
+      padding-inline-start: calc(1.5rem + 5px);
+      font-size: 1rem;
+      color: var(--site-color-ink);
+    }
+
     figure img {
       display: block;
       width: 100%;
       height: auto;
       border-radius: var(--site-radius-card);
+    }
+
+    /* A wide picture reaches past the text column where the page has room. */
+    @media (min-width: 64rem) {
+      figure[data-wide] {
+        margin-inline: -6rem;
+      }
+    }
+
+    aside[data-info-box] {
+      margin-block: 1.5em;
+      padding: 1.25rem 1.375rem;
+      border-radius: var(--site-radius-card);
+      background: color-mix(in srgb, var(--site-color-accent) 12%, transparent);
+
+      > :last-child {
+        margin-block-end: 0;
+      }
+    }
+
+    hr {
+      width: 6rem;
+      margin: 2.25em auto;
+      border: 0;
+      border-block-start: 2px solid currentColor;
+      opacity: 0.35;
     }
   }
 }
