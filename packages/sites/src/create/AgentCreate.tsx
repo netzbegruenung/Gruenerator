@@ -123,11 +123,9 @@ function CreatedSite({ handle, onLoaded }: { handle: string; onLoaded: () => voi
 export function AgentCreate({
   Panel,
   publicOrigin,
-  onBack,
 }: {
   Panel: ComponentType;
   publicOrigin: string | null;
-  onBack?: (() => void) | undefined;
 }) {
   const navigate = useNavigate();
   const paths = useSitesPaths();
@@ -189,7 +187,6 @@ export function AgentCreate({
       onOpenEditor={() => {
         if (created) void navigate(paths.site(created), { replace: true });
       }}
-      onBack={onBack}
     />
   );
 }
