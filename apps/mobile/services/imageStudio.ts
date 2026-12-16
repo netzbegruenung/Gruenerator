@@ -54,9 +54,27 @@ export async function base64ToFileUri(
 }
 
 /**
+ * An alert that resolves once it is gone. iOS shows an alert in its own key
+ * window; a share sheet requested while it is still up finds no view
+ * controller to present from, and `shareAsync` rejects. `onPress` only fires
+ * after the alert has been dismissed, so waiting for it is waiting for the
+ * screen to be free again.
+ */
+function alertAndWait(title: string, message: string): Promise<void> {
+  return new Promise((resolve) => {
+    Alert.alert(title, message, [{ text: 'OK', onPress: () => resolve() }], {
+      // Android: a tap outside closes the dialog without a button.
+      onDismiss: () => resolve(),
+    });
+  });
+}
+
+/**
  * Saves a file that is already on disk to the gallery (write-only permission),
  * then confirms with a way into the gallery. False when the user declined or
- * the save failed — the user has been told either way.
+ * the save failed — the user has been told either way, and the call returns
+ * only once that alert is closed, so a caller can open the share sheet next
+ * (GlitchTip MOBILE-I/J: the web viewer's fallback did so under the alert).
  */
 export async function saveFileToGallery(fileUri: string, mime: string): Promise<boolean> {
   const video = mime.toLowerCase().startsWith('video/');
@@ -64,7 +82,7 @@ export async function saveFileToGallery(fileUri: string, mime: string): Promise<
     // Write-only: saving only, never reading the library.
     const { status } = await MediaLibrary.requestPermissionsAsync(true);
     if (status !== 'granted') {
-      Alert.alert(
+      await alertAndWait(
         'Galerie-Berechtigung',
         `Bitte erlaube den Zugriff auf die Galerie, um ${video ? 'Videos' : 'Bilder'} zu speichern.`
       );
@@ -83,7 +101,7 @@ export async function saveFileToGallery(fileUri: string, mime: string): Promise<
     return true;
   } catch (error: unknown) {
     console.error('[ImageStudioService] saveFileToGallery error:', getErrorMessage(error));
-    Alert.alert(
+    await alertAndWait(
       'Fehler',
       video
         ? 'Das Video konnte nicht gespeichert werden.'
@@ -111,7 +129,7 @@ export async function saveImageToGallery(
       : await base64ToFileUri(base64Data);
   } catch (error: unknown) {
     console.error('[ImageStudioService] saveImageToGallery error:', getErrorMessage(error));
-    Alert.alert('Fehler', 'Das Bild konnte nicht gespeichert werden.');
+    await alertAndWait('Fehler', 'Das Bild konnte nicht gespeichert werden.');
     return false;
   }
 
