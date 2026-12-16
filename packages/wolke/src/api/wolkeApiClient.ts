@@ -1,4 +1,4 @@
-import { getGlobalApiClient } from '@gruenerator/shared/api';
+import { ApiError, getGlobalApiClient } from '@gruenerator/shared/api';
 
 import {
   type ConnectionTestResult,
@@ -34,9 +34,15 @@ export async function addShareLink(
       ...(password ? { password } : {}),
     })
     .catch((error: unknown) => {
-      const message = (error as { response?: { data?: { message?: unknown } } }).response?.data
-        ?.message;
-      throw typeof message === 'string' && message ? new Error(message) : error;
+      const response = (error as { response?: { status?: unknown; data?: { message?: unknown } } })
+        .response;
+      const message = response?.data?.message;
+      // Mit Status, sonst meldet `toastApiError` eine erwartete Ablehnung (409
+      // „schon gespeichert") als unklassifizierten Fehler an GlitchTip.
+      if (typeof message === 'string' && message && typeof response?.status === 'number') {
+        throw new ApiError(response.status, message);
+      }
+      throw error;
     });
   if (response.data?.success && response.data.shareLink) {
     return response.data.shareLink;
