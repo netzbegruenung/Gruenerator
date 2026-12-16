@@ -142,7 +142,7 @@ describe('Rollen-Chat: Systemprompt am Draht', () => {
     expect(system).toContain(BAUSTEIN);
     // Der Kontext steht NEBEN dem Baustein — die Rollendaten der Person, die im
     // privaten Prompttext nicht stehen können.
-    expect(system).toContain('Dein Kontext: Land LV Bayern, Bayern.');
+    expect(system).toContain('Dein Kontext: Land LV Bayern, Bayern. Er bestimmt Absender');
   });
 
   it('lässt den „unterstelle keine Rolle"-Block weg, sobald eine Rolle gilt', async () => {
