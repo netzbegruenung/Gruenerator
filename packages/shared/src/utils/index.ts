@@ -147,8 +147,10 @@ export { CONTENT_REPORT_REASON_LABELS, CONTENT_REPORT_REASONS } from './contentR
 // Board-Karten: Erledigt-Spalte und Zuständigkeit (Web-Board und Tagesbriefing)
 export {
   BOARD_STATUS_FIELD_ID,
+  addBoardStatusColumns,
   applyBoardAssigneeChange,
   applyBoardCardChanges,
+  BOARD_COLUMN_COLORS,
   BOARD_FIELD_IDS,
   boardAssigneeUserIds,
   boardStatusOptions,
@@ -164,6 +166,7 @@ export type {
   BoardAssigneeChange,
   BoardCardChangeResult,
   BoardCardChanges,
+  BoardColumnsAddResult,
   BoardRowJson,
   BoardStatusOption,
   NewBoardCard,

@@ -715,8 +715,8 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     if (contentWrite) {
       registerAiTool(server, 'boards_tasks_write', boardsTool, {
         title: 'Board-Karten bearbeiten',
-        description: `Karten auf den EIGENEN Boards (Kanban) bearbeiten: Karte hinzufügen (add_card), bearbeiten (edit_card), verschieben (move_card), Fälligkeit setzen (set_due), zuweisen (assign). boardId und cardId stammen aus boards_tasks.`,
-        actions: ['add_card', 'edit_card', 'move_card', 'set_due', 'assign'],
+        description: `Karten auf den EIGENEN Boards (Kanban) bearbeiten: Karte hinzufügen (add_card), bearbeiten (edit_card), verschieben (move_card), Fälligkeit setzen (set_due), zuweisen (assign), Spalten anlegen (add_column mit columns). boardId und cardId stammen aus boards_tasks.`,
+        actions: ['add_card', 'edit_card', 'move_card', 'set_due', 'assign', 'add_column'],
         overrides: { add_card: (args) => addCardDirect(userId, args) },
       });
     }

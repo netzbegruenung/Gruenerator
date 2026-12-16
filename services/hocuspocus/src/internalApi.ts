@@ -15,6 +15,7 @@ import {
 } from '@gruenerator/contracts/site-ydoc';
 import {
   BOARD_FIELD_IDS,
+  addBoardStatusColumns,
   applyBoardCardChanges,
   buildBoardCardRow,
   isNewBoardCard,
@@ -109,6 +110,7 @@ export function parseSiteSeedUpdate(v: unknown): { update: Uint8Array; stateByte
 }
 
 const MAX_CARDS_PER_CALL = 100;
+const MAX_COLUMNS_PER_CALL = 20;
 
 type BoardFields = Parameters<typeof buildBoardCardRow>[1];
 
@@ -175,6 +177,33 @@ export function changeBoardCard(
     }, TRANSACT_ORIGIN);
   }
   return result;
+}
+
+/**
+ * Append status columns to the live doc: the status field is replaced at its index,
+ * exactly like the web board's `updateField`. Null = board without fields.
+ */
+export function addBoardColumns(
+  doc: Y.Doc,
+  names: string[]
+): { added: Array<{ id: string; name: string }>; existing: string[] } | null {
+  if (!boardFieldsOf(doc)) return null;
+  const yFields = doc.getArray<unknown>('fields');
+  const result = addBoardStatusColumns(
+    yFields.toJSON() as Array<{ id: string } & Record<string, unknown>>,
+    names
+  );
+  if (!result) return null;
+  if (result.added.length > 0) {
+    doc.transact(() => {
+      yFields.delete(result.index, 1);
+      yFields.insert(result.index, [result.field]);
+    }, TRANSACT_ORIGIN);
+  }
+  return {
+    added: result.added.map((o) => ({ id: o.id, name: o.name })),
+    existing: result.existing,
+  };
 }
 
 const BOARD_NOT_INITIALIZED = {
@@ -1106,6 +1135,46 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
     }
   });
 
+  // Add status columns to a board's LIVE doc (chat, MCP).
+  router.post('/board/:boardId/columns', async (req, res) => {
+    const { boardId } = req.params;
+    const body = (req.body ?? {}) as { names?: unknown };
+    const names = body.names;
+    if (
+      !Array.isArray(names) ||
+      names.length === 0 ||
+      names.length > MAX_COLUMNS_PER_CALL ||
+      !names.every((n) => typeof n === 'string' && n.trim() !== '' && n.length <= 80)
+    ) {
+      res.status(400).json({
+        error: `names must be 1..${MAX_COLUMNS_PER_CALL} non-empty strings (max 80 chars)`,
+      });
+      return;
+    }
+    try {
+      const connection = await deps.server.hocuspocus.openDirectConnection(boardId);
+      try {
+        let result: ReturnType<typeof addBoardColumns> = null;
+        await connection.transact((doc) => {
+          result = addBoardColumns(doc, names as string[]);
+        });
+        const outcome = result as ReturnType<typeof addBoardColumns>;
+        if (!outcome) {
+          res.status(409).json(BOARD_NOT_INITIALIZED);
+          return;
+        }
+        log.info(`Added ${outcome.added.length} column(s) to board ${boardId}`);
+        res.json({ ok: true, ...outcome });
+      } finally {
+        await connection.disconnect();
+      }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      log.error(`POST columns failed for board ${boardId}: ${msg}`);
+      res.status(500).json({ error: msg });
+    }
+  });
+
   // Change one existing card in the LIVE doc (chat edit/move/set_due/assign).
   router.post('/board/:boardId/card', async (req, res) => {
     const { boardId } = req.params;
@@ -1454,6 +1523,6 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
 
   app.use('/internal', router);
   log.info(
-    'Internal API registered at /internal/canvas/*, /internal/doc/*/html, /internal/doc/*/yjs, /internal/board/*/comment-bump, /internal/board/*/rows, /internal/board/*/card, /internal/sheet/*/ops, /internal/site/*/seed, /internal/site/*/ops, /internal/site/*/undo and /internal/rooms/close'
+    'Internal API registered at /internal/canvas/*, /internal/doc/*/html, /internal/doc/*/yjs, /internal/board/*/comment-bump, /internal/board/*/rows, /internal/board/*/card, /internal/board/*/columns, /internal/sheet/*/ops, /internal/site/*/seed, /internal/site/*/ops, /internal/site/*/undo and /internal/rooms/close'
   );
 }

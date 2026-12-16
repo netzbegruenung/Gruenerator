@@ -48,7 +48,11 @@ import {
   type ForbiddableArtifact,
 } from '../../../agents/langgraph/ChatGraph/nodes/fastPathGuards.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
-import { BoardCardError, updateBoardCard } from '../../../services/boards/boardLiveWrites.js';
+import {
+  BoardCardError,
+  addBoardColumns,
+  updateBoardCard,
+} from '../../../services/boards/boardLiveWrites.js';
 import {
   FIELD_IDS,
   resolveStatusId,
@@ -1129,7 +1133,7 @@ export function makeBoardsTasksTool(ctx: PersonalToolCtx): Tool {
   return tool({
     description: `Zugriff auf die EIGENEN Boards (Kanban) und deren Karten/Aufgaben.
 
-NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards; bei einem Whiteboard kommen dessen Texte statt Karten), offene Aufgaben boardübergreifend (my_tasks: standardmäßig die der Person zugewiesenen und nicht erledigten; mine=false zeigt alle mit Datum oder Zuständigen, includeDone=true auch erledigte), Karten hinzufügen (add_card, wird bestätigt; mehrere auf einmal über cards in EINEM Aufruf), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign). boardId/cardId stammen aus einer vorherigen Liste. Im Projekt-Chat zeigen list_boards und my_tasks nur die Boards dieses Projekts; scope="all" sucht in allen.
+NUTZE FÜR: Boards auflisten (list_boards), Karten eines Boards lesen (get_cards; bei einem Whiteboard kommen dessen Texte statt Karten), offene Aufgaben boardübergreifend (my_tasks: standardmäßig die der Person zugewiesenen und nicht erledigten; mine=false zeigt alle mit Datum oder Zuständigen, includeDone=true auch erledigte), Karten hinzufügen (add_card, wird bestätigt; mehrere auf einmal über cards in EINEM Aufruf), Karte bearbeiten (edit_card: Titel/Beschreibung), in eine andere Spalte schieben/erledigen (move_card), Fälligkeit setzen (set_due), zuweisen (assign), neue Spalten anlegen (add_column mit columns, wird sofort geschrieben, hinten angehängt). boardId/cardId stammen aus einer vorherigen Liste. Im Projekt-Chat zeigen list_boards und my_tasks nur die Boards dieses Projekts; scope="all" sucht in allen.
 
 FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (YYYY-MM-DD), die Spalte in status — nie als „Zuständig: …" oder „bis …" in die Beschreibung. Zuständig sein kann nur, wer das Board sieht.`,
     inputSchema: z.object({
@@ -1142,6 +1146,7 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         'move_card',
         'set_due',
         'assign',
+        'add_column',
       ]),
       boardId: z.string().optional(),
       cardId: z.string().optional(),
@@ -1174,6 +1179,12 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
         .describe(
           'add_card: mehrere Karten auf einmal (z. B. alle Aufgaben aus einem Protokoll) — EIN Aufruf, EINE Bestätigung; statt title/description/status/assignee/dueDate'
         ),
+      columns: z
+        .array(z.string().min(1).max(80))
+        .min(1)
+        .max(20)
+        .optional()
+        .describe('add_column: Namen der neuen Spalten, in Reihenfolge'),
       scope: z
         .enum(['project', 'all'])
         .optional()
@@ -1403,6 +1414,38 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
           : `Bestätigung zum Hinzufügen von ${rows.length} Karten zu „${board.title}" angefordert (eine Karte zum Bestätigen).`;
         groundNote(sourceRegistry, 'Karte hinzufügen', note);
         return awaitingConfirmation(note, hinweise.length ? { hinweise } : {});
+      }
+
+      if (action === 'add_column') {
+        const forbidden = refuseForbiddenAction(state, 'board');
+        if (forbidden) return forbidden;
+        const names = (args.columns ?? []).map((n) => n.trim()).filter(Boolean);
+        if (!boardId || names.length === 0)
+          return { error: 'add_column braucht boardId und columns (Spaltennamen).' };
+        if (!(await hasWriteAccess(boardId, userId))) {
+          return { error: 'Keine Berechtigung, dieses Board zu bearbeiten.' };
+        }
+        try {
+          const { added, existing } = await addBoardColumns(boardId, names);
+          const parts = [
+            added.length
+              ? `Spalten angelegt: ${added.map((c) => `„${c.name}"`).join(', ')}.`
+              : null,
+            existing.length
+              ? `Schon vorhanden: ${existing.map((n) => `„${n}"`).join(', ')}.`
+              : null,
+          ].filter(Boolean);
+          const note = parts.join(' ') || 'Keine Änderung nötig.';
+          groundNote(sourceRegistry, 'Spalten angelegt', note);
+          return { ok: true, note, added };
+        } catch (err) {
+          return {
+            error:
+              err instanceof BoardCardError
+                ? err.refusal
+                : toUserFacingMessage(err, 'Spalten konnten nicht angelegt werden.'),
+          };
+        }
       }
 
       // Direct card edits (edit_card/move_card/set_due/assign) — need write access.

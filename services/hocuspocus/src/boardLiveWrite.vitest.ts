@@ -227,4 +227,41 @@ describe('internal board routes', () => {
     expect(await res.json()).toMatchObject({ code: 'unknown_status' });
     expect(storedRows(rows.get(BOARD))[0]?.cells['field-title']).toBe('Plakate');
   });
+
+  it('/columns appends new columns and keeps existing ones', async () => {
+    const { rows, post } = await start(true);
+    const res = await post('/columns', { names: ['In Prüfung', 'offen'] });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      added: Array<{ id: string; name: string }>;
+      existing: string[];
+    };
+    expect(body.added.map((c) => c.name)).toEqual(['In Prüfung']);
+    expect(body.existing).toEqual(['offen']);
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, rows.get(BOARD) as Uint8Array);
+    const fields = doc.getArray('fields').toJSON() as Array<{
+      typeOptions: { options: Array<{ id: string; name: string }> };
+    }>;
+    expect(fields[0]?.typeOptions.options.map((o) => o.name)).toEqual([
+      'Offen',
+      'In Arbeit',
+      'In Prüfung',
+    ]);
+    // A card can be moved into the new column right away.
+    const move = await post('/card', { cardId: 'r1', changes: { status: 'In Prüfung' } });
+    expect(move.status).toBe(200);
+  });
+
+  it('/columns refuses an empty list', async () => {
+    const { post } = await start(true);
+    const res = await post('/columns', { names: [] });
+    expect(res.status).toBe(400);
+  });
+
+  it('/columns on a board without fields answers BOARD_NOT_INITIALIZED', async () => {
+    const { post } = await start(false);
+    const res = await post('/columns', { names: ['A'] });
+    expect(res.status).toBe(409);
+  });
 });

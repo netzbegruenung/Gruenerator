@@ -181,6 +181,80 @@ export function resolveBoardStatusId(
   return options.find((o) => o.name.toLowerCase() === wanted)?.id ?? null;
 }
 
+/** Spaltenfarben des Boards; `transparent` (Index 0) bekommt keine neue Spalte. */
+export const BOARD_COLUMN_COLORS = [
+  'transparent',
+  '#7c9885',
+  '#c9a0a0',
+  '#b4a0c9',
+  '#c4b08b',
+  '#8da4bf',
+  '#d4a07a',
+  '#a0c9a8',
+  '#c9b0c0',
+] as const;
+
+function columnSlug(name: string): string {
+  return (
+    name
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')
+      .slice(0, 24) || 'x'
+  );
+}
+
+export interface BoardColumnsAddResult {
+  /** Das Status-Feld mit den neuen Optionen; ersetzt `fields[index]`. */
+  field: BoardFieldLike & Record<string, unknown>;
+  index: number;
+  added: BoardStatusOption[];
+  /** Namen, die es als Spalte schon gab — nichts geschrieben. */
+  existing: string[];
+}
+
+/**
+ * Neue Spalten (Optionen des Status-Felds) hinten anhängen, wie das Web sie anlegt:
+ * Id `status-<slug>-<zufall>`, Farbe reihum. Ein Name, den es schon gibt (ohne
+ * Groß-/Kleinschreibung), bleibt eine Spalte. Schreibt nichts; `null` = kein Status-Feld.
+ */
+export function addBoardStatusColumns(
+  fields: readonly (BoardFieldLike & Record<string, unknown>)[],
+  names: readonly string[]
+): BoardColumnsAddResult | null {
+  const index = fields.findIndex((f) => f.id === BOARD_STATUS_FIELD_ID);
+  if (index === -1) return null;
+  const statusField = fields[index] as BoardFieldLike & Record<string, unknown>;
+  const typeOptions = (statusField.typeOptions ?? {}) as Record<string, unknown>;
+  const options: Array<BoardStatusOption & { color?: string }> = [...boardStatusOptions(fields)];
+  const added: BoardStatusOption[] = [];
+  const existing: string[] = [];
+  for (const raw of names) {
+    const name = raw.trim();
+    if (!name) continue;
+    const lc = name.toLowerCase();
+    if (options.some((o) => o.name.trim().toLowerCase() === lc)) {
+      existing.push(name);
+      continue;
+    }
+    const palette = BOARD_COLUMN_COLORS.length - 1;
+    const option = {
+      id: `status-${columnSlug(name)}-${Math.random().toString(36).slice(2, 7)}`,
+      name,
+      color: BOARD_COLUMN_COLORS[(options.length % palette) + 1] as string,
+    };
+    options.push(option);
+    added.push(option);
+  }
+  return {
+    field: { ...statusField, typeOptions: { ...typeOptions, options } },
+    index,
+    added,
+    existing,
+  };
+}
+
 /** Eine Karten-Zeile im `Y.Array('rows')`: einfaches JSON, nie `Y.Map` (#6274). */
 export interface BoardRowJson {
   id: string;

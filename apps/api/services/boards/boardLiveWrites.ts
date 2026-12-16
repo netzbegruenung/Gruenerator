@@ -36,7 +36,7 @@ export interface CardWriteResult {
   cardTitle: string | null;
 }
 
-const boardPath = (boardId: string, route: 'rows' | 'card') =>
+const boardPath = (boardId: string, route: 'rows' | 'card' | 'columns') =>
   `/internal/board/${encodeURIComponent(boardId)}/${route}`;
 
 /** Maps the curated refusals of the board routes; anything else stays an error. */
@@ -105,4 +105,22 @@ export async function updateBoardCard(
     assigneeNames: answer.assigneeNames,
     cardTitle: answer.cardTitle,
   };
+}
+
+/** Append status columns. Access must be checked by the caller (e.g. `hasWriteAccess`). */
+export async function addBoardColumns(
+  boardId: string,
+  names: string[]
+): Promise<{ added: Array<{ id: string; name: string }>; existing: string[] }> {
+  let answer: { added: Array<{ id: string; name: string }>; existing: string[] };
+  try {
+    answer = (await hocuspocusInternal('POST', boardPath(boardId, 'columns'), { names })) as {
+      added: Array<{ id: string; name: string }>;
+      existing: string[];
+    };
+  } catch (err) {
+    throw asRefusal(boardId, err);
+  }
+  if (answer.added.length) log.info(`Added ${answer.added.length} column(s) to board ${boardId}`);
+  return { added: answer.added, existing: answer.existing };
 }
