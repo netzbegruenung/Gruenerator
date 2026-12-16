@@ -1,5 +1,5 @@
 /**
- * The Wrapped compute run behind `POST /api/internal/wrapped/compute`:
+ * The Wrapped run behind `POST /api/auth/admin/wrapped/run` (admin page `/admin/wrapped`):
  *
  *   - `dry`      computes every story and reports coverage, writes nothing;
  *   - `compute`  writes the stories as drafts (admins see them with ?preview=1);

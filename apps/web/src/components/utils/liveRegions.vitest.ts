@@ -37,6 +37,7 @@ const PERSISTENT: Record<string, [number, string]> = {
   'apps/web/src/features/admin/tabs/GlossarTab.tsx': [1, STATE],
   'apps/web/src/features/admin/tabs/OffboardingTab.tsx': [3, STATE],
   'apps/web/src/features/admin/tabs/ReportsTab.tsx': [1, STATE],
+  'apps/web/src/features/admin/tabs/WrappedTab.tsx': [1, STATE],
   'apps/web/src/features/agents/AgentConversionDialog.tsx': [2, STATE],
   'apps/web/src/features/agentura/components/SharingPanel.tsx': [1, STATE],
   'apps/web/src/features/agentura/recipes/RecipeCreatorPage.tsx': [1, STATE],

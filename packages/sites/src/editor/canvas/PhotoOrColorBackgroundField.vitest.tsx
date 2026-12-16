@@ -9,10 +9,9 @@ import { renderWithDraft } from '../../test/renderWithDraft';
 import { PhotoOrColorBackgroundField } from './PhotoOrColorBackgroundField';
 import { bannerImage, contactImage } from './targets';
 
-const picker = vi.hoisted(() => ({ openImagePicker: vi.fn() }));
-vi.mock('@gruenerator/shared/media-library', () => ({
-  useMediaPicker: () => ({ openImagePicker: picker.openImagePicker }),
-  useMediaUpload: () => ({ upload: vi.fn(), isUploading: false, progress: 0 }),
+const picker = vi.hoisted(() => ({ open: vi.fn() }));
+vi.mock('../../components/media/siteImagePicker', () => ({
+  useSiteImagePicker: () => picker.open,
 }));
 
 const upload = vi.hoisted(() => ({
@@ -104,11 +103,11 @@ describe.each(CASES)('PhotoOrColorBackgroundField ($type)', (c) => {
   it('opens the image picker directly when Bild is chosen with an empty URL; cancel changes nothing', async () => {
     const { user, ydoc } = renderField(c, c.plain as SiteBlock);
     await user.click(screen.getByRole('radio', { name: 'Bild' }));
-    expect(picker.openImagePicker).toHaveBeenCalledTimes(1);
-    const choose = picker.openImagePicker.mock.calls[0]![0] as (items: unknown[]) => void;
-    choose([]);
+    expect(picker.open).toHaveBeenCalledTimes(1);
+    // Cancelling closes the picker without a pick: nothing is written.
     expect(blockOf(ydoc, 'b')).toMatchObject({ [c.urlKey]: '' });
-    choose([{ mediaUrl: 'https://example.org/b.jpg', shareToken: 'tok' }]);
+    const choose = picker.open.mock.calls[0]![0] as (url: string) => void;
+    choose('https://example.org/b.jpg');
     expect(blockOf(ydoc, 'b')).toMatchObject({ [c.urlKey]: 'https://example.org/b.jpg' });
     expect((blockOf(ydoc, 'b') as Record<string, unknown>)[c.focusKey]).toBeUndefined();
   });

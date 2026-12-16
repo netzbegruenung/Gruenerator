@@ -11,7 +11,6 @@ vi.mock('../../components/editor/common/FocalPointPicker', () => ({
   FocalPointPicker: () => null,
 }));
 vi.mock('@gruenerator/shared/media-library', () => ({
-  useMediaPicker: () => ({ openImagePicker: vi.fn() }),
   useMediaUpload: () => ({ upload: vi.fn(), isUploading: false, progress: 0 }),
 }));
 vi.mock('../../SitesContext', () => ({
