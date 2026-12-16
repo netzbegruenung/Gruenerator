@@ -22,6 +22,12 @@ describe('fetchMediathekPage', () => {
     expect(sent.startsWith('Haushaltsrede')).toBe(true);
   });
 
+  it('keeps the query encodable when the limit falls inside an emoji', async () => {
+    const prefix = 'a'.repeat(MEDIATHEK_SEARCH_MAX_CHARS - 1);
+    await fetchMediathekPage({ ...query, search: prefix + '🌻' }, 0, 50);
+    expect(listMediathek.mock.calls[0]?.[0].query.search).toBe(prefix);
+  });
+
   it('leaves the search out when it is only whitespace', async () => {
     await fetchMediathekPage({ ...query, search: '   ' }, 0, 50);
     expect(listMediathek.mock.calls[0]?.[0].query).not.toHaveProperty('search');

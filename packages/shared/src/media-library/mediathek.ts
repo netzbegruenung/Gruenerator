@@ -40,7 +40,11 @@ export const MEDIATHEK_SEARCH_MAX_CHARS = 200;
 
 /** One page of the list, documents and boards included (`office=1`; older app builds never send it). */
 export async function fetchMediathekPage(q: MediathekQuery, offset: number, limit: number) {
-  const search = q.search.trim().slice(0, MEDIATHEK_SEARCH_MAX_CHARS);
+  // Drop a high surrogate if the UTF-16 limit splits an emoji pair.
+  const search = q.search
+    .trim()
+    .slice(0, MEDIATHEK_SEARCH_MAX_CHARS)
+    .replace(/[\uD800-\uDBFF]$/, '');
   const res = await getContractsClient().content.listMediathek({
     query: {
       typ: q.typ,
