@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS profiles (
     is_admin BOOLEAN DEFAULT FALSE,
     profile_image INTEGER DEFAULT 1,
     avatar_robot_id INTEGER DEFAULT 1,
+    avatar_image TEXT,
     keycloak_id TEXT,
     sherpa_id TEXT,
     username TEXT,

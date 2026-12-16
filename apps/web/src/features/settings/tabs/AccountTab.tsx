@@ -1,5 +1,5 @@
 /**
- * „Konto": Grüner Login (Ansicht), Papierkorb und Konto löschen.
+ * „Konto": Profilbild, Grüner Login (Ansicht), Papierkorb und Konto löschen.
  *
  * Name, Benutzername und E-Mail sind schreibgeschützte Spiegel des Grünen
  * Logins; das Löschen sitzt am Ende, getrennt von allem, was man versehentlich
@@ -14,6 +14,8 @@ import { AccountIdentityRow, DeleteAccountSection } from '../components/AccountS
 import SettingsRow from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
 import { useSettingsDialogStore } from '../settingsDialogStore';
+
+import ProfilePictureSection from './ProfilePictureSection';
 
 import { QUERY_KEYS } from '@/features/auth/hooks/useProfileData';
 import { profileApiService } from '@/features/auth/services/profileApiService';
@@ -40,6 +42,12 @@ const AccountTab = () => {
 
   return (
     <div className="flex flex-col gap-8">
+      {hasUser && (
+        <SettingsSection title="Profil">
+          <ProfilePictureSection />
+        </SettingsSection>
+      )}
+
       {hasUser && (
         <SettingsSection title="Grüner Login">
           <AccountIdentityRow />
