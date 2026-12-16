@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { deriveGateState, shouldImportHistory } from './helpers';
+import {
+  deriveGateState,
+  INITIAL_THREAD_BINDING,
+  nextThreadBinding,
+  shouldImportHistory,
+} from './helpers';
 
 describe('deriveGateState', () => {
   it('reports error, wrapping non-Error throwables', () => {
@@ -62,5 +67,24 @@ describe('shouldImportHistory', () => {
     expect(shouldImportHistory({ alreadyImported: false, messageCount: 3, isRunning: true })).toBe(
       false
     );
+  });
+});
+
+describe('nextThreadBinding', () => {
+  it('binds the first resolved id without bumping the generation', () => {
+    const next = nextThreadBinding(INITIAL_THREAD_BINDING, 'thread-1');
+    expect(next).toEqual({ threadId: 'thread-1', generation: 0 });
+  });
+
+  it('returns the same object while nothing changes', () => {
+    const bound = nextThreadBinding(INITIAL_THREAD_BINDING, 'thread-1');
+    expect(nextThreadBinding(bound, 'thread-1')).toBe(bound);
+    expect(nextThreadBinding(bound, null)).toBe(bound);
+    expect(nextThreadBinding(INITIAL_THREAD_BINDING, null)).toBe(INITIAL_THREAD_BINDING);
+  });
+
+  it('bumps the generation when a different thread replaces the bound one', () => {
+    const bound = nextThreadBinding(INITIAL_THREAD_BINDING, 'thread-1');
+    expect(nextThreadBinding(bound, 'thread-2')).toEqual({ threadId: 'thread-2', generation: 1 });
   });
 });

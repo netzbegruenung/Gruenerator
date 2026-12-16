@@ -20,7 +20,8 @@ interface PeerSyncCollab {
 }
 
 interface UsePeerMessageSyncArgs {
-  threadId: string;
+  /** Null while an editor host waits for its thread id; nothing syncs then. */
+  threadId: string | null;
   runtime: AssistantRuntime;
   collab: PeerSyncCollab;
 }
@@ -89,7 +90,7 @@ export function usePeerMessageSync({ threadId, runtime, collab }: UsePeerMessage
 
   useEffect(() => {
     const provider = collab.provider;
-    if (!provider) return;
+    if (!provider || !threadId) return;
     const awareness = provider.awareness;
     if (!awareness) return;
 
