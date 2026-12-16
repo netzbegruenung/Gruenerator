@@ -1,25 +1,59 @@
-import { useIsFocused } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { useState } from 'react';
+import {
+  Platform,
+  StyleSheet,
+  useColorScheme,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 
 import { useTabBarClearance } from '../../hooks/useTabBarClearance';
-import { useTabSearchStore } from '../../stores/tabSearchStore';
 import { spacing } from '../../theme';
 import { getSurfaceFab, type FabSurface } from '../../theme/toolTheme';
-import { HAS_SEARCH_ACCESSORY } from '../navigation/NativeTabBar';
+import { SearchField } from '../agentura/SearchField';
 
 import { BottomComposerBar } from './BottomComposerBar';
 import { Fab } from './Fab';
 
 /**
- * A page's search as a round button bottom right. Tapped, it opens the search
+ * iOS puts a page's search at the top of its list, scrolling with it (Mail,
+ * Files, Settings); a round button over the content does not belong next to
+ * UIKit's tab bar. Android keeps the button.
+ */
+const INLINE_SEARCH = Platform.OS === 'ios';
+
+/**
+ * The iOS half of a page's search: a field at the top of the scroll content.
+ * Renders nothing elsewhere, where `SearchFab` is the search. Place it as the
+ * first child of the page's ScrollView.
+ */
+export function PageSearchField({
+  value,
+  placeholder,
+  onChange,
+  style,
+}: {
+  value: string;
+  placeholder: string;
+  onChange: (query: string) => void;
+  style?: StyleProp<ViewStyle>;
+}) {
+  if (!INLINE_SEARCH) return null;
+  return (
+    <View style={[styles.inline, style]}>
+      <SearchField value={value} onChange={onChange} placeholder={placeholder} />
+    </View>
+  );
+}
+
+/**
+ * A page's search as a round button bottom right (not on iOS, see
+ * `PageSearchField`). Tapped, it opens the search
  * field where the Start tab's composer sits, focused, and filters as the
  * person types. Closed or left empty, it folds back into the button and the
  * search is reset. Place it as the last child of the screen's column.
  * `surface` colours it in the tone of the page's tiles.
- *
- * On iOS 26 the tab bar's „Suche" accessory takes the button's place: a tap
- * there opens the field of the page in front (`tabSearchStore`).
  */
 export function SearchFab({
   placeholder,
@@ -36,19 +70,8 @@ export function SearchFab({
   const bottom = useTabBarClearance(spacing.small);
   const dark = useColorScheme() === 'dark';
   const tone = surface ? getSurfaceFab(surface, dark) : null;
-  const focused = useIsFocused();
-  const setSearchOpen = useTabSearchStore((s) => s.setSearchOpen);
-  // Only the page in front answers the accessory; the other tab's page stays mounted.
-  useEffect(() => {
-    if (!focused) return;
-    return useTabSearchStore.subscribe((state, prev) => {
-      if (state.requestId !== prev.requestId) setOpen(true);
-    });
-  }, [focused]);
 
-  useEffect(() => {
-    if (focused) setSearchOpen(open);
-  }, [focused, open, setSearchOpen]);
+  if (INLINE_SEARCH) return null;
 
   const close = () => {
     onChange('');
@@ -56,7 +79,6 @@ export function SearchFab({
   };
 
   if (!open) {
-    if (HAS_SEARCH_ACCESSORY) return null;
     return (
       <Fab
         icon="search"
@@ -79,3 +101,7 @@ export function SearchFab({
     />
   );
 }
+
+const styles = StyleSheet.create({
+  inline: { paddingBottom: spacing.small },
+});

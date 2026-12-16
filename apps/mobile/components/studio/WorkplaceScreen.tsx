@@ -10,7 +10,7 @@ import { MEDIATHEK_QUERY_KEY } from '../../hooks/useMediathek';
 import { colors, spacing } from '../../theme';
 import { GRID_MAX_WIDTH } from '../../theme/layout';
 import { useNeutralPageColor } from '../common/NeutralBackdrop';
-import { SearchFab } from '../common/SearchFab';
+import { PageSearchField, SearchFab } from '../common/SearchFab';
 import { ScreenScaffold } from '../navigation/ScreenScaffold';
 import { useShareToken } from '../studio-assets/useShareToken';
 
@@ -92,6 +92,12 @@ export function WorkplaceScreen() {
           />
         }
       >
+        <PageSearchField
+          value={searchInput}
+          placeholder="Workplace durchsuchen …"
+          onChange={setSearchInput}
+          style={styles.search}
+        />
         {workplace.sections.filter(isWorkplaceSectionId).map((id) => (
           <Fragment key={id}>{renderSection(id)}</Fragment>
         ))}
@@ -107,6 +113,8 @@ export function WorkplaceScreen() {
 }
 
 const styles = StyleSheet.create({
+  // The sections carry their own side padding; the field needs it here.
+  search: { paddingHorizontal: spacing.medium },
   content: {
     width: '100%',
     maxWidth: GRID_MAX_WIDTH,

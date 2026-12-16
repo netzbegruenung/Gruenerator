@@ -18,7 +18,7 @@ import {
 
 import { Button } from '../../components/common/Button';
 import { useNeutralPageColor } from '../../components/common/NeutralBackdrop';
-import { SearchFab } from '../../components/common/SearchFab';
+import { PageSearchField, SearchFab } from '../../components/common/SearchFab';
 import { SkeletonBar, SkeletonGroup } from '../../components/common/Skeleton';
 import { ScreenScaffold } from '../../components/navigation/ScreenScaffold';
 import { useProjekteTone } from '../../components/projekte/projekteTone';
@@ -255,6 +255,7 @@ export default function ProjekteScreen() {
           <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />
         }
       >
+        <PageSearchField value={query} placeholder="Projekte durchsuchen …" onChange={setQuery} />
         {!searching && recent.length > 0 && (
           <View style={styles.section}>
             <SectionTitle title="Zuletzt" />
