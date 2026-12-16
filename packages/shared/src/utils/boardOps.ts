@@ -4,10 +4,12 @@
  *
  * Pure: works on a copy and reports which entries changed, so the caller replaces only
  * those in the live Y.Doc. A refusal anywhere means nothing is written (Yjs has no
- * rollback). Known limit, the same as the web board's `updateField`: a field or row is
- * replaced as a whole, so a concurrent edit of the SAME field or card by an open board
- * between read and write is overwritten. The caller keeps read-apply-write inside one
- * transaction to keep that window as small as it gets.
+ * rollback). A field or row is replaced as a whole (`delete` + `insert`), like the web
+ * board does. When an open board replaces the SAME field or card concurrently, Yjs keeps
+ * BOTH inserts — two entries with one id, not last-writer-wins (#6681). Readers therefore
+ * keep only the first entry per id (`dedupeBoardEntries`), and writers replace every
+ * entry with that id (`replaceBoardEntry`), so the next write heals the board. The
+ * concurrent edit that lost stays lost.
  */
 import {
   type BoardOp,
@@ -29,6 +31,7 @@ import {
   getBoardDoneStatusId,
   resolveBoardStatusId,
   type BoardRowJson,
+  withExplicitBoardDone,
 } from './boardCards.js';
 
 export interface BoardFieldJson extends Record<string, unknown> {
@@ -263,8 +266,10 @@ export function applyBoardOps(
           ) {
             throw new Refusal('invalid', `Eine Spalte „${newName}" gibt es schon.`);
           }
+          // A legacy done column is known only by its name: freeze the answer before the
+          // rename, or "Erledigt" → "Abgeschlossen ✓" loses it and "Fertig" steals it (#6680).
           write(
-            options.map((o) =>
+            (newName ? withExplicitBoardDone(options) : options).map((o) =>
               o.id === target.id
                 ? {
                     ...o,

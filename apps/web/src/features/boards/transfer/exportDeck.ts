@@ -1,4 +1,8 @@
-import { boardStatusOptions, getBoardDoneStatusId } from '@gruenerator/shared/utils';
+import {
+  boardStatusOptions,
+  dedupeBoardEntries,
+  getBoardDoneStatusId,
+} from '@gruenerator/shared/utils';
 
 import { FIELD_IDS, parseAssignees, type Field, type Row, type SelectOption } from '../types';
 
@@ -27,8 +31,8 @@ export interface BoardSnapshot {
 
 export function readBoardSnapshot(ydoc: Y.Doc): BoardSnapshot {
   return {
-    fields: ydoc.getArray<Field>('fields').toJSON() as Field[],
-    rows: ydoc.getArray<Row>('rows').toJSON() as Row[],
+    fields: dedupeBoardEntries(ydoc.getArray<Field>('fields').toJSON() as Field[]),
+    rows: dedupeBoardEntries(ydoc.getArray<Row>('rows').toJSON() as Row[]),
   };
 }
 
