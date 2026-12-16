@@ -3,6 +3,7 @@
  * with the cursor) and, before publishing, the check „Bereit zum Veröffentlichen?“.
  */
 import {
+  isUnsplashPhotoUrl,
   SITE_POST_AUTHOR_MAX,
   SITE_POST_CATEGORIES_MAX,
   SITE_POST_EXCERPT_MAX,
@@ -36,6 +37,7 @@ import {
   FiX,
 } from 'react-icons/fi';
 
+import { useUnsplashCredits } from '../../components/media/unsplashCredits';
 import { TermPicker } from '../TermPicker';
 
 import { ARTICLE_BLOCKS, blockOf } from './articleBlocks';
@@ -324,6 +326,9 @@ export function BlockTab({ editor, readOnly }: { editor: Editor; readOnly: boole
       };
     },
   });
+  const src = text(block?.attrs['src']);
+  const fromUnsplash = isUnsplashPhotoUrl(src);
+  const credits = useUnsplashCredits(fromUnsplash ? [src] : []);
   if (!block) {
     return <p className="m-0 px-5 py-6">Setz den Cursor in einen Block, um ihn einzustellen.</p>;
   }
@@ -421,17 +426,27 @@ export function BlockTab({ editor, readOnly }: { editor: Editor; readOnly: boole
             onChange={(wide) => set({ wide })}
             disabled={readOnly}
           />
-          <Field id={ids.credit} label="Bildnachweis">
-            <input
-              id={ids.credit}
-              className="article-field"
-              placeholder="Foto: Name"
-              value={text(block.attrs['credit'])}
-              maxLength={SITE_POST_IMAGE_CREDIT_MAX}
-              readOnly={readOnly}
-              onChange={(event) => set({ credit: event.target.value })}
-            />
-          </Field>
+          {fromUnsplash ? (
+            // Unsplash asks for its own credit; the site sets it under the picture.
+            <div className="flex flex-col gap-1">
+              <p className="m-0 font-bold">Bildnachweis</p>
+              <p className="m-0 text-sm text-muted-foreground">
+                {`Foto: ${credits[src]?.photographer ?? '…'} / Unsplash – steht automatisch unter dem Bild.`}
+              </p>
+            </div>
+          ) : (
+            <Field id={ids.credit} label="Bildnachweis">
+              <input
+                id={ids.credit}
+                className="article-field"
+                placeholder="Foto: Name"
+                value={text(block.attrs['credit'])}
+                maxLength={SITE_POST_IMAGE_CREDIT_MAX}
+                readOnly={readOnly}
+                onChange={(event) => set({ credit: event.target.value })}
+              />
+            </Field>
+          )}
           {!readOnly && Boolean(block.attrs['src']) && (
             <button
               type="button"

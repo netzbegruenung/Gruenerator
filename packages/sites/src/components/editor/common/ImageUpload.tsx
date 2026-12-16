@@ -1,12 +1,15 @@
-import { useMediaPicker, useMediaUpload, type MediaItem } from '@gruenerator/shared/media-library';
+import { useMediaUpload } from '@gruenerator/shared/media-library';
 import { cn } from '@gruenerator/shared/utils';
+import { sizedSrc } from '@gruenerator/sites-design';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@gruenerator/ui';
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
+
+import { useSiteImagePicker } from '../../media/siteImagePicker';
 
 interface ImageUploadProps {
   value: string;
@@ -40,8 +43,7 @@ export function ImageUpload({
   labelledBy,
   onUploadStateChange,
 }: ImageUploadProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const { openImagePicker } = useMediaPicker();
+  const pickImage = useSiteImagePicker();
   const { upload, isUploading, progress } = useMediaUpload({
     onSuccess: (result) => {
       onChange(`/api/share/${result.shareToken}/preview`);
@@ -51,30 +53,10 @@ export function ImageUpload({
     onUploadStateChange?.(isUploading);
   }, [isUploading, onUploadStateChange]);
 
-  const handleUploadClick = () => {
+  // Upload, media library and Unsplash all live in the one picker.
+  const handlePick = () => {
     if (disabled) return;
-    inputRef.current?.click();
-  };
-
-  const handleLibraryClick = () => {
-    if (disabled) return;
-    openImagePicker((items: MediaItem[]) => {
-      const item = items[0];
-      if (item) {
-        const url = item.mediaUrl || `/api/share/${item.shareToken}/preview`;
-        onChange(url);
-      }
-    });
-  };
-
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      await upload(file);
-      if (inputRef.current) {
-        inputRef.current.value = '';
-      }
-    }
+    pickImage(onChange);
   };
 
   const handleRemove = () => {
@@ -91,6 +73,15 @@ export function ImageUpload({
     }
   };
 
+  const frame = cn(
+    'group relative flex w-full cursor-pointer items-center justify-center overflow-hidden rounded-lg bg-grey-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:bg-grey-900',
+    !value &&
+      'border-2 border-dashed border-grey-300 hover:border-primary-500 dark:border-grey-700',
+    circular && 'rounded-full'
+  );
+  const frameStyle = aspectRatio ? { aspectRatio: circular ? '1/1' : aspectRatio } : undefined;
+
+  // Empty: a click goes straight to the picker. With a picture: change or remove it.
   return (
     <div
       role={labelledBy ? 'group' : undefined}
@@ -101,15 +92,6 @@ export function ImageUpload({
         disabled && 'opacity-60 pointer-events-none'
       )}
     >
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        onChange={handleFileChange}
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden="true"
-      />
       {/* The picture is the control: a click opens what can be done with it (Notion's cover,
           Canva's image). Dropping a file is a shortcut beside it. */}
       {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- dropping a file is a shortcut; the menu is the keyboard path */}
@@ -139,51 +121,42 @@ export function ImageUpload({
               Hochladen... {Math.round(progress)}%
             </span>
           </div>
+        ) : !value ? (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={handlePick}
+            className={frame}
+            style={frameStyle}
+          >
+            <span
+              className={cn(
+                'p-2 text-center text-[13px] text-grey-600 dark:text-grey-400',
+                circular && 'p-2.5 text-xs'
+              )}
+            >
+              {placeholder}
+            </span>
+          </button>
         ) : (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                disabled={disabled}
-                className={cn(
-                  'group relative flex w-full cursor-pointer items-center justify-center overflow-hidden rounded-lg bg-grey-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:bg-grey-900',
-                  !value &&
-                    'border-2 border-dashed border-grey-300 hover:border-primary-500 dark:border-grey-700',
-                  circular && 'rounded-full'
-                )}
-                style={aspectRatio ? { aspectRatio: circular ? '1/1' : aspectRatio } : undefined}
-              >
-                {value ? (
-                  <>
-                    <img
-                      src={value}
-                      alt=""
-                      className={cn('h-full w-full object-cover', circular && 'rounded-full')}
-                    />
-                    <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-[13px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[state=open]:opacity-100">
-                      Bild ändern
-                    </span>
-                  </>
-                ) : (
-                  <span
-                    className={cn(
-                      'p-2 text-center text-[13px] text-grey-600 dark:text-grey-400',
-                      circular && 'p-2.5 text-xs'
-                    )}
-                  >
-                    {placeholder}
-                  </span>
-                )}
+              <button type="button" disabled={disabled} className={frame} style={frameStyle}>
+                <img
+                  src={sizedSrc(value, 800, 'webp')}
+                  alt=""
+                  className={cn('h-full w-full object-cover', circular && 'rounded-full')}
+                />
+                <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-[13px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[state=open]:opacity-100">
+                  Bild ändern
+                </span>
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="center">
-              <DropdownMenuItem onSelect={handleUploadClick}>Hochladen</DropdownMenuItem>
-              <DropdownMenuItem onSelect={handleLibraryClick}>Aus Mediathek</DropdownMenuItem>
-              {value && (
-                <DropdownMenuItem variant="destructive" onSelect={handleRemove}>
-                  Entfernen
-                </DropdownMenuItem>
-              )}
+              <DropdownMenuItem onSelect={handlePick}>Bild ändern</DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onSelect={handleRemove}>
+                Entfernen
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         )}
