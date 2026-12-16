@@ -5,7 +5,7 @@ import {
   type WrappedComputeResponse,
   type WrappedOmitSection,
 } from '@gruenerator/contracts';
-import { Button, Checkbox, Skeleton } from '@gruenerator/ui';
+import { Button, Checkbox, Skeleton, useAnnouncement } from '@gruenerator/ui';
 import { useState } from 'react';
 
 import { AdminPanel } from '../components/adminUi';
@@ -202,6 +202,14 @@ export default function WrappedTab() {
   const [omit, setOmit] = useState<Map<string, Set<WrappedOmitSection>>>(new Map());
   const [lastRun, setLastRun] = useState<Map<string, RunRow>>(new Map());
   const [pending, setPending] = useState<{ body: WrappedComputeBody; text: string } | null>(null);
+  const runMessage =
+    run.isPending && run.variables
+      ? `${ACTION_LABEL[run.variables.action]} läuft … das dauert bis zu einer Minute.`
+      : run.isSuccess && run.data
+        ? `${ACTION_LABEL[run.data.action]}: fertig.`
+        : '';
+  useAnnouncement(runMessage, 'polite');
+  useAnnouncement(run.isError ? run.error.message : '', 'assertive');
 
   if (isLoading) {
     return (
@@ -303,17 +311,9 @@ export default function WrappedTab() {
             Vorschau öffnen
           </a>
         </div>
-        <div role="status" className="mt-sm text-sm text-grey-600 dark:text-grey-400">
-          {busy && run.variables
-            ? `${ACTION_LABEL[run.variables.action]} läuft … das dauert bis zu einer Minute.`
-            : run.isSuccess && run.data
-              ? `${ACTION_LABEL[run.data.action]}: fertig.`
-              : ''}
-        </div>
+        <div className="mt-sm text-sm text-grey-600 dark:text-grey-400">{runMessage}</div>
         {run.isError && (
-          <p role="alert" className="m-0 mt-xs text-sm text-red-700 dark:text-red-300">
-            {run.error.message}
-          </p>
+          <p className="m-0 mt-xs text-sm text-red-700 dark:text-red-300">{run.error.message}</p>
         )}
       </AdminPanel>
 
