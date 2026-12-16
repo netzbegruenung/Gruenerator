@@ -1,4 +1,4 @@
-import { type StudioFormatId } from './formats';
+import { type StudioFormatId } from './formats.js';
 
 /**
  * The miniature of each format tile: one familiar symbol per format, drawn in

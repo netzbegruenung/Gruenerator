@@ -115,7 +115,7 @@ describe('LibrarySection', () => {
 
     await fireEvent.press(screen.getByLabelText('Weitere Optionen'));
     await fireEvent.press(screen.getByText('Duplizieren'));
-    expect(lib.duplicate).toHaveBeenCalledWith('c1');
+    expect(lib.duplicate).toHaveBeenCalledWith(expect.objectContaining({ id: 'c1' }));
   });
 
   it('asks before moving an item to the Papierkorb', async () => {

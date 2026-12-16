@@ -120,3 +120,4 @@ export { translationContract } from './translationContract.js';
 export { lvAdminAssignmentContract } from './lvAdminAssignmentContract.js';
 export { landesverbandAdminContract } from './landesverbandAdminContract.js';
 export { marketplaceContract } from './marketplaceContract.js';
+export { workplaceContract } from './workplaceContract.js';

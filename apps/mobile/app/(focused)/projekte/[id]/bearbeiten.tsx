@@ -8,7 +8,6 @@ import {
 } from '@gruenerator/shared/groups';
 import { useAuth } from '@gruenerator/shared/hooks';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
@@ -127,10 +126,7 @@ export default function ProjektBearbeitenScreen() {
           }),
       },
       {
-        onSuccess: () => {
-          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          router.back();
-        },
+        onSuccess: () => router.back(),
         onError: (error: Error) => useNoticeStore.getState().show('error', error.message),
       }
     );
