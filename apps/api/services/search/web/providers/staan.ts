@@ -181,10 +181,18 @@ export const staanAdapter: ProviderAdapter = {
     const excluded = excludedBy(req.excludeDomains);
     const inWindow = withinWindow(req);
     const hits = new Map<string, WebSearchHit>();
+    let blocked = 0;
     for (const result of merged) {
       const hit = toHit(result, mode);
-      if (hit && !hits.has(hit.url) && !excluded(hit.url) && inWindow(hit)) hits.set(hit.url, hit);
+      if (!hit || hits.has(hit.url)) continue;
+      if (excluded(hit.url)) blocked++;
+      else if (inWindow(hit)) hits.set(hit.url, hit);
     }
+    // Only MAX_DOMAINS excludes reach Staan; the rest are filtered here. If
+    // that empties the page, the next engine may still have hits, so throw
+    // (as the GreenPT adapter does). An empty date window stays an empty
+    // answer: "nothing in that period" is true, and no fallback filters dates.
+    if (hits.size === 0 && blocked > 0) throw new Error('Staan: every hit was on the block list');
     return [...hits.values()];
   },
 };

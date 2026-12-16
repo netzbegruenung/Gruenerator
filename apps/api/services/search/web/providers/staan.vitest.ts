@@ -167,6 +167,19 @@ describe('what the API cannot do', () => {
     expect(hits.map((h) => h.url)).toEqual(['https://site2.de/a']);
   });
 
+  it('throws when the block list empties the page, so the chain can fall back', async () => {
+    fetchMock.mockResolvedValue(respond([result(1, { url: 'https://www.spam.de/x' })]));
+    await expect(
+      staanAdapter.search({ query: 'q', maxResults: 5, excludeDomains: ['spam.de'] })
+    ).rejects.toThrow('block list');
+  });
+
+  it('answers empty when only the time window empties the page', async () => {
+    fetchMock.mockResolvedValue(respond([result(1, { published_date: '2025-06-01T00:00:00Z' })]));
+    const hits = await staanAdapter.search({ query: 'q', maxResults: 5, fromDate: '2026-01-01' });
+    expect(hits).toEqual([]);
+  });
+
   it('applies a time window on published_date and keeps undated pages', async () => {
     fetchMock.mockResolvedValue(
       respond([
