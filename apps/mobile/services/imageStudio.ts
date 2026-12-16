@@ -7,7 +7,7 @@ import { stripDataUrlPrefix } from '@gruenerator/shared/utils';
 import { File, Paths } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library';
-import { Alert } from 'react-native';
+import { Alert, Linking } from 'react-native';
 
 import { getErrorMessage } from '../utils/errors';
 
@@ -70,11 +70,41 @@ function alertAndWait(title: string, message: string): Promise<void> {
 }
 
 /**
+ * The declined-permission alert, with a way to change it. Once photo access is
+ * denied the system never asks again, so a plain notice was a dead end on
+ * every further tap. Resolves like `alertAndWait`, with `true` when the person
+ * chose Settings — they are leaving the app, so nothing should follow.
+ */
+function alertPermissionDeclined(video: boolean): Promise<boolean> {
+  return new Promise((resolve) => {
+    Alert.alert(
+      'Galerie-Berechtigung',
+      `Bitte erlaube den Zugriff auf die Galerie, um ${video ? 'Videos' : 'Bilder'} zu speichern.`,
+      [
+        { text: 'OK', style: 'cancel', onPress: () => resolve(false) },
+        {
+          text: 'Einstellungen öffnen',
+          onPress: () => {
+            void Linking.openSettings().catch(() => {});
+            resolve(true);
+          },
+        },
+      ],
+      { onDismiss: () => resolve(false) }
+    );
+  });
+}
+
+/**
  * Saves a file that is already on disk to the gallery (write-only permission),
- * then confirms with a way into the gallery. False when the user declined or
- * the save failed — the user has been told either way, and the call returns
- * only once that alert is closed, so a caller can open the share sheet next
- * (GlitchTip MOBILE-I/J: the web viewer's fallback did so under the alert).
+ * then confirms with a way into the gallery.
+ *
+ * True when nothing is left to do: the file is saved, or the person declined
+ * access before and chose to open Settings now. False when it is not saved and
+ * they stay in the app — declined, or the write failed — so a caller may offer
+ * the share sheet instead. The user has been told either way, and the call
+ * returns only once that alert is closed, so the share sheet does not open
+ * under it (GlitchTip MOBILE-I/J: the web viewer's fallback did so).
  */
 export async function saveFileToGallery(fileUri: string, mime: string): Promise<boolean> {
   const video = mime.toLowerCase().startsWith('video/');
@@ -82,11 +112,7 @@ export async function saveFileToGallery(fileUri: string, mime: string): Promise<
     // Write-only: saving only, never reading the library.
     const { status } = await MediaLibrary.requestPermissionsAsync(true);
     if (status !== 'granted') {
-      await alertAndWait(
-        'Galerie-Berechtigung',
-        `Bitte erlaube den Zugriff auf die Galerie, um ${video ? 'Videos' : 'Bilder'} zu speichern.`
-      );
-      return false;
+      return await alertPermissionDeclined(video);
     }
     // SDK 56 class-based API — saveToLibraryAsync now throws. `asset.id` is the
     // MediaStore content URI on Android — the only handle that lets the success

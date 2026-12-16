@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import * as MediaLibrary from 'expo-media-library';
-import { Alert, type AlertButton } from 'react-native';
+import { Alert, type AlertButton, Linking } from 'react-native';
 
 import { shareBytesAsFile } from '../share';
 
@@ -59,5 +59,22 @@ describe('receiveDownload', () => {
 
     expect(shareBytesAsFile).toHaveBeenCalledTimes(1);
     expect(alert).toHaveBeenCalledTimes(1);
+  });
+
+  // Denied once, iOS never asks again; without a way to Settings every tap was
+  // the same notice. Going there leaves the app — no share sheet behind it.
+  it('opens Settings from the declined-permission alert and skips the share sheet', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    const done = receiveDownload(message);
+    await flush();
+
+    const buttons = alert.mock.calls[0]?.[2] as AlertButton[];
+    expect(buttons.map((button) => button.text)).toEqual(['OK', 'Einstellungen öffnen']);
+    buttons[1]?.onPress?.();
+    await done;
+
+    expect(openSettings).toHaveBeenCalledTimes(1);
+    expect(shareBytesAsFile).not.toHaveBeenCalled();
   });
 });
