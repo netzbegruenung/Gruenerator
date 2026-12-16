@@ -134,6 +134,7 @@ export {
   contentSyncContract,
   monitorContract,
   wrappedContract,
+  adminWrappedContract,
   sitesContract,
   siteBlogContract,
   texteContract,

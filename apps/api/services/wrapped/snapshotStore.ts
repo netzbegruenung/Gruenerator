@@ -12,6 +12,7 @@ export const PLATFORM_REF = 'platform';
 export interface StoredSnapshot {
   ref: string;
   payload: unknown;
+  computedAt: Date;
   publishedAt: Date | null;
 }
 
@@ -29,7 +30,12 @@ export async function listSnapshots(
         options.includeDrafts ? undefined : isNotNull(wrappedSnapshots.published_at)
       )
     );
-  return rows.map((row) => ({ ref: row.ref, payload: row.payload, publishedAt: row.published_at }));
+  return rows.map((row) => ({
+    ref: row.ref,
+    payload: row.payload,
+    computedAt: row.computed_at,
+    publishedAt: row.published_at,
+  }));
 }
 
 export async function readSnapshot(

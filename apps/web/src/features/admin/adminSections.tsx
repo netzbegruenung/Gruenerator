@@ -8,6 +8,7 @@ import {
   FiCpu,
   FiFilm,
   FiFlag,
+  FiGift,
   FiGlobe,
   FiGrid,
   FiInbox,
@@ -233,6 +234,17 @@ export const ADMIN_SECTIONS = [
     // stündlichen Läufe sind Landesverbands-Läufe.
     available: hasLandesverbaende,
     ...lazySection(() => import('./tabs/ContentSyncTab')),
+  },
+  {
+    id: 'wrapped',
+    group: 'daten',
+    label: 'Wrapped',
+    icon: FiGift,
+    title: 'Grünerator Wrapped',
+    description:
+      'Die Stories der Ausgabe prüfen, rechnen und veröffentlichen: Plattform und je Landesverband. „Dein Jahr“ rechnet live und erscheint hier nicht.',
+    available: (instanceId) => isToolOfferedIn('wrapped', instanceId),
+    ...lazySection(() => import('./tabs/WrappedTab')),
   },
   {
     id: 'chunks',

@@ -287,6 +287,7 @@ const NAMESPACES = {
   support: { contract: 'supportContract', opts: 'plain' },
   adminSupport: { contract: 'adminSupportContract', opts: 'plain' },
   adminContentSync: { contract: 'adminContentSyncContract', opts: 'plain' },
+  adminWrapped: { contract: 'adminWrappedContract', opts: 'plain' },
   translation: { contract: 'translationContract', opts: 'plain' },
   modelPreferences: { contract: 'modelPreferencesContract', opts: 'plain' },
   imageModelPreference: { contract: 'imageModelPreferenceContract', opts: 'plain' },

@@ -360,3 +360,27 @@ export const wrappedComputeResponseSchema = z.object({
 export type WrappedComputeResponse = z.infer<typeof wrappedComputeResponseSchema>;
 
 export const wrappedErrorResponseSchema = z.object({ error: z.string() });
+
+// ── Admin page (`/admin/wrapped`) ───────────────────────────────────────────
+
+/** One stored story: `platform` or an LV id, with when it was computed and released. */
+export const wrappedAdminSnapshotSchema = z.object({
+  ref: z.string(),
+  name: z.string(),
+  /** ISO time; `null` while the story was never computed. */
+  computedAt: z.string().nullable(),
+  /** ISO time; `null` while the story is a draft (or missing). */
+  publishedAt: z.string().nullable(),
+});
+export type WrappedAdminSnapshot = z.infer<typeof wrappedAdminSnapshotSchema>;
+
+export const wrappedAdminStatusSchema = z.object({
+  edition: wrappedEditionIdSchema,
+  from: z.string(),
+  to: z.string(),
+  /** `WRAPPED_ADMIN_ONLY`: opening Wrapped to everyone is a code change, not a switch. */
+  adminOnly: z.boolean(),
+  /** The platform story first, then every Landesverband. */
+  snapshots: z.array(wrappedAdminSnapshotSchema),
+});
+export type WrappedAdminStatus = z.infer<typeof wrappedAdminStatusSchema>;
