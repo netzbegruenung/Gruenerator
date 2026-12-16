@@ -4,6 +4,8 @@
  * Covers:
  *   GET  /api/unsplash/search          — search photos
  *   POST /api/unsplash/track-download  — track a download (API compliance)
+ *   POST /api/unsplash/photos/:id/use  — a photo picked for a website (credit + download)
+ *   POST /api/unsplash/credits         — recorded credits of photos on websites
  *
  * Authentication: requireAuth sits on the /api/unsplash prefix in routes.ts,
  * mounted BEFORE this call — createExpressEndpoints registers handlers directly
@@ -18,6 +20,7 @@ import {
   UnsplashApiError,
   UnsplashRateLimitError,
 } from '../../services/unsplash/UnsplashApiService.js';
+import { pickUnsplashPhoto, unsplashCredits } from '../../services/unsplash/unsplashPhotos.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
 
@@ -121,6 +124,46 @@ export const unsplashContractRouter = s.router(unsplashContract, {
       };
     }
   },
+
+  usePhoto: async ({ params }) => {
+    try {
+      const picked = await pickUnsplashPhoto(params.photoId);
+      if (!picked) {
+        return {
+          status: 404 as const,
+          body: { error: 'Not usable', message: 'Dieses Foto lässt sich nicht einbinden.' },
+        };
+      }
+      return { status: 200 as const, body: picked };
+    } catch (error) {
+      if (error instanceof UnsplashRateLimitError) {
+        return {
+          status: 429 as const,
+          body: {
+            error: 'Rate limit exceeded',
+            message: 'Das Unsplash-Kontingent ist für diese Stunde aufgebraucht.',
+            retryAfter: error.retryAfter,
+          },
+        };
+      }
+      if (error instanceof UnsplashApiError && error.statusCode === 404) {
+        return {
+          status: 404 as const,
+          body: { error: 'Not found', message: 'Dieses Foto gibt es bei Unsplash nicht mehr.' },
+        };
+      }
+      log.error('[unsplashContract.usePhoto] Error:', error);
+      return {
+        status: 500 as const,
+        body: { error: 'Internal server error', message: 'Das Foto ließ sich nicht übernehmen.' },
+      };
+    }
+  },
+
+  getCredits: async ({ body }) => ({
+    status: 200 as const,
+    body: { credits: await unsplashCredits(body.urls) },
+  }),
 });
 
 /**

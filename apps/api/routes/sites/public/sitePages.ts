@@ -2,10 +2,12 @@ import { createHash } from 'node:crypto';
 
 import {
   checkSiteHandle,
+  collectUnsplashUrls,
   type PublishedSiteSnapshot,
   SITE_BLOG_FEED_SIZE,
   SITE_BLOG_PAGE_SIZE,
   type SiteTermKind,
+  type UnsplashCredits,
 } from '@gruenerator/contracts';
 import {
   renderSitePage,
@@ -46,6 +48,8 @@ export interface SitePagesOptions {
   loadSnapshot: (handle: string) => Promise<PublishedSiteSnapshot | null>;
   /** The published articles of a Website (`services/sites/blog/publicBlog.ts`). */
   blog: PublicBlog;
+  /** Credits of the Unsplash photos a page shows (`services/unsplash/unsplashPhotos.ts`). */
+  unsplashCredits: (urls: Iterable<string>) => Promise<UnsplashCredits>;
   /** The active own domain of a handle; `grsites.de/<handle>` then sends visitors there. */
   customHostnameFor?: (handle: string) => string | null;
 }
@@ -65,7 +69,16 @@ export function sendSiteNotFound(res: Response): void {
 }
 
 export function createSitePagesRouter(options: SitePagesOptions): Router {
-  const { assets, origin, reportEmail, robots, loadSnapshot, blog, customHostnameFor } = options;
+  const {
+    assets,
+    origin,
+    reportEmail,
+    robots,
+    loadSnapshot,
+    blog,
+    unsplashCredits,
+    customHostnameFor,
+  } = options;
   const router = Router();
   // Fonts and stock images read from disk; a page pulls several of them, so the cap sits above the page limit.
   const fileLimiter = createSitesReadLimiter(10_000);
@@ -205,14 +218,29 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
     res.status(200).send(body);
   }
 
-  function sendPage(
+  /** Credits for every Unsplash photo on the page; the privacy policy names Unsplash when used. */
+  async function imagesOf(
+    site: OpenSite,
+    input: Pick<RenderSitePageInput, 'document' | 'blogView' | 'latestPosts'>
+  ): Promise<Pick<RenderSitePageInput, 'imageCredits' | 'usesUnsplash'>> {
+    const urls = collectUnsplashUrls([site.snapshot, input.latestPosts, input.blogView]);
+    if (input.document === 'datenschutz') {
+      return {
+        usesUnsplash: urls.size > 0 || (await blog.publicPostsUseUnsplash(site.handle)),
+      };
+    }
+    return urls.size > 0 ? { imageCredits: await unsplashCredits(urls) } : {};
+  }
+
+  async function sendPage(
     req: Request,
     res: Response,
     site: OpenSite,
     input: Pick<RenderSitePageInput, 'document' | 'pageId' | 'blogView' | 'hasBlog' | 'latestPosts'>
-  ): void {
+  ): Promise<void> {
     const { html } = renderSitePage({
       ...input,
+      ...(await imagesOf(site, input)),
       snapshot: site.snapshot,
       handle: site.handle,
       origin: site.renderOrigin,
@@ -257,7 +285,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
             })
           : null,
       ]);
-      sendPage(req, res, site, {
+      await sendPage(req, res, site, {
         document,
         ...(found ? { pageId: found.id } : {}),
         hasBlog,
@@ -296,7 +324,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
         sendSiteNotFound(res);
         return;
       }
-      sendPage(req, res, site, {
+      await sendPage(req, res, site, {
         document: 'blog',
         hasBlog: true,
         blogView: {
@@ -320,7 +348,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
       sendSiteNotFound(res);
       return;
     }
-    sendPage(req, res, site, {
+    await sendPage(req, res, site, {
       document: 'blog',
       hasBlog: true,
       blogView: { kind: 'article', article: found },

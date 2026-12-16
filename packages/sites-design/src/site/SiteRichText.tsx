@@ -11,6 +11,8 @@ import {
 
 import { siteImageAttrs } from '../model/images.js';
 
+import { ImageCreditText, useImageCredit } from './ImageCredit.js';
+
 /** A Website text, or a blog article's (the same set plus quote, info box, divider, picture). */
 type Doc = RichTextDoc | ArticleDoc;
 
@@ -65,13 +67,21 @@ function renderQuote(node: ArticleNode, key: number, children: ReactNode[]): Rea
 
 function renderPicture(node: ArticleNode, key: number): ReactNode {
   const src = node.attrs?.['src'];
-  const alt = node.attrs?.['alt'];
   // Checked again like a link: only a picture a site may show reaches `src`.
   if (typeof src !== 'string' || src === '' || !isSiteImage(src)) return null;
+  return <ArticlePicture key={key} node={node} src={src} />;
+}
+
+/** An Unsplash photo is credited with its photographer, in place of a typed credit. */
+function ArticlePicture({ node, src }: { node: ArticleNode; src: string }) {
+  const alt = node.attrs?.['alt'];
   const attrs = siteImageAttrs(src, 'inline')!;
-  const caption = [textAttr(node, 'caption'), textAttr(node, 'credit')].filter(Boolean).join(' · ');
+  const owed = useImageCredit(src);
+  const caption = textAttr(node, 'caption');
+  const typedCredit = owed ? '' : textAttr(node, 'credit');
+  const text = [caption, typedCredit].filter(Boolean).join(' · ');
   return (
-    <figure key={key} {...(node.attrs?.['wide'] === true ? { 'data-wide': '' } : {})}>
+    <figure {...(node.attrs?.['wide'] === true ? { 'data-wide': '' } : {})}>
       <picture className="site:contents">
         <img
           src={attrs.src}
@@ -83,7 +93,13 @@ function renderPicture(node: ArticleNode, key: number): ReactNode {
           alt={typeof alt === 'string' ? alt : ''}
         />
       </picture>
-      {caption && <figcaption>{caption}</figcaption>}
+      {(text || owed) && (
+        <figcaption>
+          {text}
+          {text && owed && ' · '}
+          {owed && <ImageCreditText owed={owed} />}
+        </figcaption>
+      )}
     </figure>
   );
 }

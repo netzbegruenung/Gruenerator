@@ -1,4 +1,4 @@
-import { type SiteImageFocus } from '@gruenerator/contracts';
+import { isUnsplashPhotoUrl, type SiteImageFocus } from '@gruenerator/contracts';
 
 export const SITE_IMAGE_WIDTHS = [400, 800, 1200, 2160] as const;
 export type SiteImageWidth = (typeof SITE_IMAGE_WIDTHS)[number];
@@ -18,10 +18,14 @@ export type SiteImageSlot =
 const SIZEABLE_PATH =
   /^(\/api\/share\/[A-Za-z0-9_-]{6,128}\/preview|\/api\/image-picker\/stock-image\/[A-Za-z0-9._-]+)$/;
 
+/** A width and format of an own image (our image route) or an Unsplash photo (its image CDN). */
 export function sizedSrc(url: string, width: SiteImageWidth, format: 'webp' | 'avif'): string {
+  if (isUnsplashPhotoUrl(url)) return `${url}&w=${width}&fm=${format}&q=75&fit=max`;
   const match = SIZEABLE_PATH.exec(url);
   return match ? `${match[1]}?w=${width}&fmt=${format}` : url;
 }
+
+const isSizeable = (url: string): boolean => SIZEABLE_PATH.test(url) || isUnsplashPhotoUrl(url);
 
 export interface SiteImageAttrs {
   src: string;
@@ -153,7 +157,7 @@ const SLOTS: Record<SiteImageSlot, SlotSpec> = {
 export function siteImageAttrs(url: string, slot: SiteImageSlot): SiteImageAttrs | null {
   if (url === '') return null;
   const spec = SLOTS[slot];
-  const sized = SIZEABLE_PATH.test(url);
+  const sized = isSizeable(url);
   return {
     src: sizedSrc(url, spec.src, 'webp'),
     srcSet: sized ? spec.widths.map((w) => `${sizedSrc(url, w, 'webp')} ${w}w`).join(', ') : null,

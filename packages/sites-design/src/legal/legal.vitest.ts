@@ -24,6 +24,16 @@ describe('legal templates', () => {
     expect(legalTemplate('de-AT', 'impressum')).toBe(impressumAt);
     expect(legalTemplate('de-DE', 'datenschutz')).toBe(datenschutzDe);
   });
+  it('a site with Unsplash photos names the connection instead of „no other providers“', () => {
+    for (const locale of ['de-DE', 'de-AT'] as const) {
+      const headings = legalTemplate(locale, 'datenschutz', { unsplash: true }).sections.map(
+        (s) => s.heading
+      );
+      expect(headings).toContain('Fotos von Unsplash');
+      expect(headings).not.toContain('Schriften, Bilder und Cookies');
+    }
+    expect(legalTemplate('de-DE', 'impressum', { unsplash: true })).toBe(impressumDe);
+  });
   it('every template starts with the address of the person responsible', () =>
     ALL.forEach((t) =>
       expect(t.sections[0]?.blocks[0]).toEqual({ kind: 'address', lines: 'full' })
