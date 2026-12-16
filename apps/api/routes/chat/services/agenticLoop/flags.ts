@@ -53,7 +53,7 @@ export function isLoopAskHumanEnabled(): boolean {
  * Validator liess ihn in den geschachtelten Optionen stillschweigend fallen,
  * bis 03e297cca4 das behob. Dieser Schalter hält BEIDE Pfade an derselben
  * Leine: er verändert die Rangfolge JEDER Dokumentsuche im Hauptpfad des
- * Chats und legt eine mit der Planer-Lane und `GreenPTSearchService` geteilte
+ * Chats und legt eine mit der Planer-Lane und der GreenPT-Websuche geteilte
  * Rate-Limit-Quote drauf; die Wirkung ist bis zum Doppelmesslauf der
  * Retrieval-Eval unbelegt.
  *

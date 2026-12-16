@@ -341,7 +341,7 @@ export async function runForcedIntentStage({
   }
 
   // @deepresearch — a VARIANT of `research`, routed like one, but the only
-  // token that authorises Linkup's `sourcedAnswer` endpoint. It is not in
+  // token that starts the research agent. It is not in
   // TOOL_PRIORITY below (and must not be: it is not a competing tool), so the
   // block after this one leaves the intent alone.
   //

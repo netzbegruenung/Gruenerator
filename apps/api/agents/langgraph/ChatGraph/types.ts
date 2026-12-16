@@ -1259,7 +1259,7 @@ export interface ChatGraphState {
 
   /**
    * The user asked for a thorough/deep research in so many words — the ONLY route
-   * to Linkup's expensive `deep` engine depth (`tiefenrecherche`).
+   * to the engine's expensive `deep` setting (`tiefenrecherche`).
    *
    * Set deterministically in the classifier's post-pass (`isExplicitDeepRequest`),
    * not by the LLM: it gates a paid setting, so it has to be inspectable and
@@ -1271,9 +1271,9 @@ export interface ChatGraphState {
   explicitDeepRequest: boolean;
 
   /**
-   * The user typed `@deepresearch`. The ONLY route from the chat to Linkup's
-   * `sourcedAnswer` endpoint, where LINKUP writes the dossier — a synthesis
-   * surcharge on top of the already-expensive deep engine, hence one per day.
+   * The user typed `@deepresearch`. The ONLY route from the chat to the research
+   * agent (`deepAgentTurn`), which runs for minutes and writes a dossier — hence
+   * a daily quota.
    *
    * Not a classifier output and not derivable from the wording: an intent a model
    * inferred cannot be a spending authorisation. Set in the router from the
@@ -1284,12 +1284,13 @@ export interface ChatGraphState {
   deepResearchRequested?: boolean;
 
   /**
-   * Linkup's finished dossier, set only when the gated `@deepresearch` path ran.
+   * The finished `@deepresearch` answer — the agent's summary, or the notice that
+   * it could not deliver — set only when the gated path ran.
    *
    * Present means the answer is ALREADY WRITTEN and must be served verbatim: the
    * router streams it as the assistant message and skips synthesis entirely.
-   * Running a model over it would paraphrase a text we already paid for, cost a
-   * second LLM pass, and break the [N]↔source-order coupling this path relies on.
+   * Running a model over it would paraphrase it, cost a second LLM pass, and
+   * break the [N]↔source-order coupling this path relies on.
    */
   deepResearchAnswer?: string | null;
 
@@ -1307,32 +1308,6 @@ export interface ChatGraphState {
    * search restriction, a full URL with a path is a read instruction (`scrape_url`).
    */
   webSiteScope?: { include: string[]; exclude: string[] } | null;
-
-  /**
-   * The user asked to SEE images from the web this turn ("zeig mir Bilder von der
-   * Demo"), from the deterministic `wantsImageResults` heuristic.
-   *
-   * Never a default. Image hits cost the same call but are useful on a vanishing
-   * minority of turns, so a factual question must not quietly pay for pictures
-   * nobody looks at. The flag has to be EARNED by an explicit ask — either this
-   * heuristic or the loop's `bilder: true` argument.
-   *
-   * Distinct from the `image` intent, which GENERATES a picture. Same nouns,
-   * different verb, different subsystem.
-   */
-  webWantsImages?: boolean;
-
-  /**
-   * Image hits from this turn's web search — named links, never rendered as
-   * `<img>` (see `WebImageResult`).
-   *
-   * Deliberately its own field rather than entries in `searchResults`: an image
-   * carries no text, so a source registry entry for it would be a numbered
-   * citation with an empty snippet. Keeping the lists apart is also what stops
-   * these from reaching the sharepic/social path, where a web image would be
-   * treated as usable material rather than as research context.
-   */
-  webImageResults?: WebImageResult[];
 
   /**
    * The browser session a `website_erkunden` call ran this turn (steps,
@@ -1635,17 +1610,6 @@ export interface ClassificationResult {
    * ChatGraphState for what that cost.
    */
   needsResearch?: boolean | undefined;
-  /**
-   * Would pictures belong beside this answer? The classifier's judgement — it is
-   * the node that already reads what the turn is about, and a regex cannot tell
-   * "wer war Marilyn Monroe" (a person: yes) from "wie berechne ich die
-   * Grunderwerbsteuer" (a procedure: no).
-   *
-   * Absent whenever no LLM classification ran, which is every tier that
-   * short-circuits earlier. That is why the deterministic "the user asked for
-   * photos" check stays beside it instead of being replaced by it.
-   */
-  wantsImages?: boolean | undefined;
   needsClarification?: boolean | undefined;
   clarificationQuestion?: string | undefined;
   clarificationOptions?: string[] | undefined;
