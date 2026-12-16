@@ -2,14 +2,14 @@ import {
   buildSitePreviewSnapshot,
   siteDraftToSnapshotSource,
   type SiteContentDraft,
+  type SiteDesign,
   type SupportedLocale,
+  withSiteDesign,
 } from '@gruenerator/contracts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { liveSiteDraft } from '../generation/liveDraft';
 import { SitePreviewFrame } from '../preview/SitePreviewFrame';
-
-import { type SiteDesign, withSiteDesign } from './siteDesign';
 
 /** Draft keys in page order, with the block type each one fills. */
 const SECTIONS = [

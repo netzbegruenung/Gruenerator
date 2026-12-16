@@ -19,7 +19,7 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  padding: 16px clamp(20px, 4vw, 56px) 24px;
+  padding: 16px clamp(12px, 2vw, 32px) 24px;
 }
 
 [data-theme='dark'] .site-create {
@@ -194,8 +194,109 @@
   border-radius: 22px;
 }
 
-/* The chat steps aside once the page is done. */
+/* Beside the phone the chat writes a size smaller than the full chat page. */
+.site-create__chat textarea {
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/*
+ * Narrow screens, mobile first: phone above, chat below, one screen. The phone takes just over
+ * half; while the on-screen keyboard is up or the whole chat is open it shrinks to a strip.
+ */
+@media (max-width: 1023px) {
+  .site-create {
+    height: 100dvh;
+    padding-top: 4px;
+    padding-bottom: 8px;
+  }
+  .site-create__head {
+    min-height: 40px;
+  }
+  .site-create__stage:not(.site-create__stage--done) {
+    height: 46dvh;
+    transition: height 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .site-create__stage.site-create__stage--small {
+    height: 22dvh;
+  }
+  /* Before the chat starts there is nothing to read below the phone: it takes the free room,
+     the greeting and its button sit underneath. */
+  .site-create:has(.site-create__pixel-button) .site-create__stage {
+    height: auto;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .site-create:has(.site-create__pixel-button) .site-create__chat {
+    flex: none;
+  }
+  .site-create__chat h1 {
+    font-size: 40px;
+    line-height: 1.1;
+  }
+}
+@media (max-width: 767px) {
+  /* Without a close button the room still clears the floating sidebar toggle (from 768px the
+     sidebar is a rail beside the room). */
+  .site-create:not(:has(> .site-create__head)) {
+    padding-top: 52px;
+  }
+}
+@media (max-width: 639px) {
+  .site-create__chat h1 {
+    font-size: 28px;
+    line-height: 1.15;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-create__stage {
+    transition: none;
+  }
+}
+
+/*
+ * The start button speaks the phone's pixel language: square, a stepped 4px outline drawn with
+ * shadows, and a press that sinks by one pixel row.
+ */
+.site-create__pixel-button {
+  --pixel: 4px;
+  --pixel-edge: color-mix(in srgb, var(--color-primary-600, #2f6f3e) 55%, black);
+  margin: var(--pixel);
+  padding: 14px 28px;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-primary-600, #2f6f3e);
+  color: #fff;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow:
+    var(--pixel) 0 0 0 var(--pixel-edge),
+    calc(var(--pixel) * -1) 0 0 0 var(--pixel-edge),
+    0 var(--pixel) 0 0 var(--pixel-edge),
+    0 calc(var(--pixel) * -1) 0 0 var(--pixel-edge),
+    inset calc(var(--pixel) * -1) calc(var(--pixel) * -1) 0 0 rgb(0 0 0 / 0.25),
+    inset var(--pixel) var(--pixel) 0 0 rgb(255 255 255 / 0.2);
+  transition: transform 80ms steps(1);
+}
+.site-create__pixel-button:hover {
+  background: color-mix(in srgb, var(--color-primary-600, #2f6f3e) 88%, white);
+}
+.site-create__pixel-button:active {
+  transform: translateY(var(--pixel));
+}
+.site-create__pixel-button:focus-visible {
+  outline: var(--pixel) solid var(--color-primary, #46962b);
+  outline-offset: calc(var(--pixel) * 2);
+}
+
+/* The chat steps aside once the page is done. The room has its own margin, so the chat
+   drops its inline padding (read by the shared thread and composer). */
 .site-create__chat {
+  --thread-inline: 0px;
   transition:
     opacity 0.35s ease,
     max-width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s,
@@ -228,6 +329,32 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .site-create__in {
+    animation: none;
+  }
+}
+
+/* The part a yes/no question is about: a ring inside its bounds, so the phone does not clip it. */
+.site-create__focus {
+  position: relative;
+  scroll-margin: 12px;
+}
+.site-create__focus::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 3px solid #8abd24;
+  border-radius: 12px;
+  pointer-events: none;
+  animation: site-create-focus 0.4s ease-out;
+}
+@keyframes site-create-focus {
+  from {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-create__focus::after {
     animation: none;
   }
 }
