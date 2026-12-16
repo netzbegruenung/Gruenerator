@@ -397,6 +397,11 @@ export const AUSGENOMMEN: Record<string, Ausnahme> = {
     art: 'anderer-block',
     warum: 'Alter Pfad des Einstellungsdialogs; die Bereiche misst `Zustände`.',
   },
+  '/sites/erstellen': {
+    art: 'anderer-block',
+    warum:
+      'Der Website-Creator ist ein Gespräch mit dem Modell; `sites.spec.ts` (create, edit, publish) spielt Skizze und Anlegen über die Fenster-Events und misst ihn mit axe.',
+  },
   '/sites/:handle': {
     art: 'anderer-block',
     warum:

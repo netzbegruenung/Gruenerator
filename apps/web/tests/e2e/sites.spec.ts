@@ -111,6 +111,12 @@ test.describe('Sites: Zugang und Anlegen', () => {
       });
     await fire(SITE_SKETCH_EVENT, { name: 'Anna Beispiel', ueber: DESCRIPTION });
     await expect(page.getByText('Anna Beispiel').first()).toBeVisible();
+    {
+      // The phone's lines fade in over 0.5 s; measure them settled, as reduced motion shows them.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const { violations } = await wcagAxe(page).analyze();
+      expect(violations, violations.map((v) => `${v.id}: ${v.help}`).join('\n')).toEqual([]);
+    }
 
     const call = (method: string, path: string, body: unknown) =>
       page.evaluate(
