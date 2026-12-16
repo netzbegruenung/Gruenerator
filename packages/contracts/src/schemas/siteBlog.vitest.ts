@@ -212,6 +212,15 @@ describe('docMarkdownToArticle', () => {
   });
 });
 
+describe('tables in markdown', () => {
+  it('keep their text, one paragraph per row', () => {
+    const md = 'Vorher\n\n| **Jahr** | Kilometer |\n| --- | --- |\n| 2027 | 12 |\n\nNachher';
+    expect(articleDocToMarkdown(articleMarkdownToDoc(md))).toBe(
+      'Vorher\n\n**Jahr** · Kilometer\n\n2027 · 12\n\nNachher'
+    );
+  });
+});
+
 describe('shortenToExcerpt', () => {
   it('cuts after a sentence, else at a word', () => {
     const sentence = 'Ein Satz. '.repeat(40).trim();

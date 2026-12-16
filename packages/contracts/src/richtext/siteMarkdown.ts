@@ -190,6 +190,15 @@ function block(token: Token, flavour: Flavour): Node[] {
     }
     case 'list':
       return [list(token as Tokens.List)];
+    case 'table': {
+      // No table node on a site: each row a paragraph, cells joined, so no text is lost.
+      const table = token as Tokens.Table;
+      return [table.header, ...table.rows].flatMap((row) => {
+        const cells = row.map((cell) => inline(cell.tokens, [])).filter((c) => c.length);
+        if (!cells.length) return [];
+        return [paragraph(cells.flatMap((c, k) => (k ? [...text(' · ', []), ...c] : c)))];
+      });
+    }
     case 'paragraph':
     case 'text': {
       const picture = flavour === 'article' ? lonePicture(token as Tokens.Paragraph) : null;
