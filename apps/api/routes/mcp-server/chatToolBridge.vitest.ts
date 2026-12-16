@@ -61,6 +61,10 @@ describe('makeMcpPersonalCtx', () => {
     expect(ctx.threadId).toBeNull();
     expect(ctx.sourceRegistry.register([])).toBe('');
   });
+
+  it('marks the state as MCP so a two-step action takes confirm=true as consent', () => {
+    expect(makeMcpPersonalCtx('user-1', 'de-DE').state.confirmMode).toBe('mcp');
+  });
 });
 
 // --- formatToolResult --------------------------------------------------------

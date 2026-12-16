@@ -186,6 +186,7 @@ export * from './schemas/bundestag.js';
 export * from './schemas/bahn.js';
 export * from './schemas/boardFlow.js';
 export * from './schemas/boards.js';
+export * from './schemas/boardOps.js';
 export * from './schemas/sheets.js';
 export * from './schemas/presentations.js';
 export * from './schemas/boardComments.js';

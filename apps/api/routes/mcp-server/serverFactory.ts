@@ -63,6 +63,7 @@ import {
   searchGroupMcp,
   setGroupVisibilityMcp,
   setNotebookVisibilityMcp,
+  shareBoardToGroupMcp,
   shareDocToGroupMcp,
   shareNotebookMcp,
   shareUserAgentMcp,
@@ -708,16 +709,47 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     const boardsTool = makeBoardsTasksTool(ctx);
     registerAiTool(server, 'boards_tasks', boardsTool, {
       title: 'Boards und Aufgaben lesen',
-      description: `Die EIGENEN Boards (Kanban) und Whiteboards lesen: Boards auflisten (list_boards, Art „Board“ oder „Whiteboard“), Karten eines Boards lesen (get_cards; bei einem Whiteboard dessen Texte), offene Aufgaben boardübergreifend (my_tasks).`,
-      actions: ['list_boards', 'get_cards', 'my_tasks'],
+      description: `Die EIGENEN Boards (Kanban) und Whiteboards lesen: Boards auflisten (list_boards, Art „Board“ oder „Whiteboard“), Karten eines Boards lesen (get_cards; bei einem Whiteboard dessen Texte), eine Karte ganz lesen (get_card: Beschreibung, Labels, Checklisten mit Punkt-Ids, verknüpfte Dokumente), offene Aufgaben boardübergreifend (my_tasks), Kommentare einer Karte (list_comments).`,
+      actions: ['list_boards', 'get_cards', 'get_card', 'my_tasks', 'list_comments'],
       readOnly: true,
     });
     if (contentWrite) {
       registerAiTool(server, 'boards_tasks_write', boardsTool, {
         title: 'Board-Karten bearbeiten',
-        description: `Karten auf den EIGENEN Boards (Kanban) bearbeiten: Karte hinzufügen (add_card), bearbeiten (edit_card), verschieben (move_card), Fälligkeit setzen (set_due), zuweisen (assign). boardId und cardId stammen aus boards_tasks.`,
-        actions: ['add_card', 'edit_card', 'move_card', 'set_due', 'assign'],
-        overrides: { add_card: (args) => addCardDirect(userId, args) },
+        description: `Karten auf den EIGENEN Boards (Kanban) bearbeiten: Karte hinzufügen (add_card), bearbeiten (edit_card), verschieben (move_card), Fälligkeit setzen (set_due), zuweisen (assign). Spalten verwalten: anlegen (add_column mit columns), umbenennen/umfärben (update_column), verschieben (move_column mit position, 0 = ganz links), Erledigt-Spalte festlegen (set_done_column; ohne column keine). Karten archivieren (archive_card) und wiederherstellen (restore_card). Labels setzen (set_labels), Checklisten-Punkte anlegen (add_checklist_item) und abhaken (set_checklist_item mit itemId aus get_card), Dokumente verknüpfen oder lösen (link_document/unlink_document mit documentId aus documents). Felder anlegen (add_field mit name, fieldType, bei Auswahlfeldern options) und Ansichten anlegen (add_view mit layout, optional name). Haftnotizen auf ein Whiteboard setzen (add_note mit notes, optional noteColor; ein nie geöffnetes Whiteboard muss erst einmal im Browser geöffnet werden). Das Board umbenennen (rename_board mit title) und mit einem Projekt teilen (share_board mit groupName und permission, zweistufig mit confirm=true). Kommentieren (comment_card mit text, optional mentions und parentId) nur zweistufig mit confirm=true, weil Erwähnte benachrichtigt werden. Löschen (Spalte, Karte, Board) liegt in boards_delete. boardId und cardId stammen aus boards_tasks; get_cards nennt die Spalten.`,
+        actions: [
+          'add_card',
+          'edit_card',
+          'move_card',
+          'set_due',
+          'assign',
+          'add_column',
+          'update_column',
+          'move_column',
+          'set_done_column',
+          'archive_card',
+          'restore_card',
+          'set_labels',
+          'add_checklist_item',
+          'set_checklist_item',
+          'link_document',
+          'unlink_document',
+          'comment_card',
+          'add_field',
+          'add_view',
+          'add_note',
+          'rename_board',
+          'share_board',
+        ],
+        overrides: {
+          add_card: (args) => addCardDirect(userId, args),
+          share_board: (args) => shareBoardToGroupMcp(userId, args),
+        },
+      });
+      registerAiTool(server, 'boards_delete', boardsTool, {
+        title: 'Board, Spalte oder Karte löschen',
+        description: `Löschen auf den EIGENEN Boards, immer zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück, erst nach Zustimmung der Person mit confirm=true erneut aufrufen. Eine Spalte löschen (delete_column; liegen Karten darin, braucht es moveCardsTo), eine Karte endgültig löschen (delete_card; Archivieren mit archive_card in boards_tasks_write ist die umkehrbare Alternative), ein ganzes Board in den Papierkorb legen (delete_board; dort 30 Tage wiederherstellbar, nur für die erstellende Person). boardId, cardId und Spaltennamen stammen aus boards_tasks.`,
+        actions: ['delete_column', 'delete_card', 'delete_board'],
       });
     }
 

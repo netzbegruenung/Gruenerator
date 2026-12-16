@@ -117,7 +117,7 @@ describe('internal board routes', () => {
     vi.unstubAllEnvs();
   });
 
-  async function start(seed: boolean) {
+  async function start(seed: boolean | 'legacy-ymap-row') {
     vi.stubEnv('HOCUSPOCUS_INTERNAL_TOKEN', 'secret');
     const { rows, server, persistence } = (() => {
       const m = memoryPersistence();
@@ -133,9 +133,20 @@ describe('internal board routes', () => {
     if (seed) {
       const doc = new Y.Doc();
       seedBoardFields(doc);
-      doc
-        .getArray('rows')
-        .push([{ id: 'r1', cells: { 'field-title': 'Plakate' }, createdBy: 'u1', createdAt: 'x' }]);
+      const row = {
+        id: 'r1',
+        cells: { 'field-title': 'Plakate' },
+        createdBy: 'u1',
+        createdAt: 'x',
+      };
+      if (seed === 'legacy-ymap-row') {
+        // Rows the server appended before #6274 are Y.Maps; they were never migrated.
+        const yRow = new Y.Map<unknown>();
+        doc.getArray('rows').push([yRow]);
+        for (const [key, value] of Object.entries(row)) yRow.set(key, value);
+      } else {
+        doc.getArray('rows').push([row]);
+      }
       rows.set(BOARD, Y.encodeStateAsUpdate(doc));
     }
     const app = express();
@@ -226,5 +237,130 @@ describe('internal board routes', () => {
     expect(res.status).toBe(422);
     expect(await res.json()).toMatchObject({ code: 'unknown_status' });
     expect(storedRows(rows.get(BOARD))[0]?.cells['field-title']).toBe('Plakate');
+  });
+
+  it('/ops add_column appends a column and answers a note per op', async () => {
+    const { rows, post } = await start(true);
+    const res = await post('/ops', {
+      userId: 'u1',
+      ops: [
+        { op: 'add_column', name: 'In Prüfung' },
+        { op: 'add_column', name: 'offen' },
+      ],
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { results: Array<{ note: string }> };
+    expect(body.results.map((r) => r.note)).toEqual([
+      'Spalte „In Prüfung" angelegt.',
+      'Spalte „offen" gibt es schon.',
+    ]);
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, rows.get(BOARD) as Uint8Array);
+    const fields = doc.getArray('fields').toJSON() as Array<{
+      typeOptions: { options: Array<{ name: string }> };
+    }>;
+    expect(fields[0]?.typeOptions.options.map((o) => o.name)).toEqual([
+      'Offen',
+      'In Arbeit',
+      'In Prüfung',
+    ]);
+    // A card can be moved into the new column right away.
+    const move = await post('/card', { cardId: 'r1', changes: { status: 'In Prüfung' } });
+    expect(move.status).toBe(200);
+  });
+
+  it('/ops delete_column moves its cards and writes the rows', async () => {
+    const { rows, post } = await start(true);
+    await post('/card', { cardId: 'r1', changes: { status: 'Offen' } });
+    const refused = await post('/ops', {
+      userId: 'u1',
+      ops: [{ op: 'delete_column', column: 'Offen' }],
+    });
+    expect(refused.status).toBe(422);
+    expect(await refused.json()).toMatchObject({ code: 'not_empty' });
+    const res = await post('/ops', {
+      userId: 'u1',
+      ops: [{ op: 'delete_column', column: 'Offen', moveCardsTo: 'In Arbeit' }],
+    });
+    expect(res.status).toBe(200);
+    expect(storedRows(rows.get(BOARD))[0]?.cells['field-status']).toBe('s-doing');
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, rows.get(BOARD) as Uint8Array);
+    const fields = doc.getArray('fields').toJSON() as Array<{
+      typeOptions: { options: Array<{ name: string }> };
+    }>;
+    expect(fields[0]?.typeOptions.options.map((o) => o.name)).toEqual(['In Arbeit']);
+  });
+
+  it('/ops add_field appends a field and add_view adds a view to the live doc', async () => {
+    const { rows, post } = await start(true);
+    const res = await post('/ops', {
+      userId: 'u1',
+      ops: [
+        { op: 'add_field', name: 'Budget', fieldType: 'number' },
+        { op: 'add_view', layout: 'table' },
+      ],
+    });
+    expect(res.status).toBe(200);
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, rows.get(BOARD) as Uint8Array);
+    const fields = doc.getArray('fields').toJSON() as Array<{ name: string; type: string }>;
+    expect(fields.at(-1)).toMatchObject({ name: 'Budget', type: 'number' });
+    const views = doc.getArray('views').toJSON() as Array<{
+      layout: string;
+      fieldSettings: Array<{ fieldId: string }>;
+    }>;
+    expect(views.at(-1)?.layout).toBe('table');
+    expect(views.at(-1)?.fieldSettings).toHaveLength(fields.length);
+  });
+
+  it('/ops archive_card then delete_card removes the row from the live doc', async () => {
+    const { rows, post } = await start(true);
+    const archived = await post('/ops', {
+      userId: 'u1',
+      ops: [{ op: 'archive_card', cardId: 'r1' }],
+    });
+    expect(archived.status).toBe(200);
+    expect(storedRows(rows.get(BOARD))[0]).toMatchObject({
+      id: 'r1',
+      archivedAt: expect.any(String),
+    });
+    const res = await post('/ops', { userId: 'u1', ops: [{ op: 'delete_card', cardId: 'r1' }] });
+    expect(res.status).toBe(200);
+    expect(storedRows(rows.get(BOARD))).toEqual([]);
+    const unknown = await post('/ops', {
+      userId: 'u1',
+      ops: [{ op: 'delete_card', cardId: 'r1' }],
+    });
+    expect(unknown.status).toBe(422);
+    expect(await unknown.json()).toMatchObject({ code: 'unknown_card' });
+  });
+
+  it('/ops archive_card then delete_card works on a legacy Y.Map row', async () => {
+    const { rows, post } = await start('legacy-ymap-row');
+    const archived = await post('/ops', {
+      userId: 'u1',
+      ops: [{ op: 'archive_card', cardId: 'r1' }],
+    });
+    expect(archived.status).toBe(200);
+    const after = storedRows(rows.get(BOARD));
+    expect(after).toHaveLength(1);
+    expect(after[0]).toMatchObject({ id: 'r1', archivedAt: expect.any(String) });
+    const res = await post('/ops', { userId: 'u1', ops: [{ op: 'delete_card', cardId: 'r1' }] });
+    expect(res.status).toBe(200);
+    expect(storedRows(rows.get(BOARD))).toEqual([]);
+  });
+
+  it('/ops rejects more than 50 ops', async () => {
+    const { post } = await start(true);
+    const ops = Array.from({ length: 51 }, (_, i) => ({ op: 'add_column', name: `S${i}` }));
+    const res = await post('/ops', { userId: 'u1', ops });
+    expect(res.status).toBe(400);
+  });
+
+  it('/ops on a board without fields answers BOARD_NOT_INITIALIZED', async () => {
+    const { post } = await start(false);
+    const res = await post('/ops', { userId: 'u1', ops: [{ op: 'add_column', name: 'A' }] });
+    expect(res.status).toBe(409);
   });
 });
