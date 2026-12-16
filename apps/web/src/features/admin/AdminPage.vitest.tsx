@@ -82,6 +82,7 @@ describe('AdminPage', () => {
       'Nutzer:innen',
       'Rollen',
       'Landesverbände',
+      'Offboarding',
       'Rezepte',
       'Agents',
       'Glossar',

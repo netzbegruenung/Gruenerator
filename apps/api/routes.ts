@@ -14,6 +14,7 @@ import { rateLimitMiddleware } from './middleware/rateLimitMiddleware.js';
 import { requireAiConsent } from './middleware/requireAiConsent.js';
 import { requireInstanceAdminMiddleware } from './middleware/requireInstanceAdminMiddleware.js';
 import { mountAdminContentSyncContractRouter } from './routes/admin/adminContentSyncContractRouter.js';
+import { mountAdminOffboardingContractRouter } from './routes/admin/adminOffboardingContractRouter.js';
 import { mountAdminRenderBenchmarkContractRouter } from './routes/admin/adminRenderBenchmarkContractRouter.js';
 import { mountAdminReportsContractRouter } from './routes/admin/adminReportsContractRouter.js';
 import { mountAdminStatsContractRouter } from './routes/admin/adminStatsContractRouter.js';
@@ -83,7 +84,6 @@ import { mountImagePickerContractRouter } from './routes/image/imagePickerContra
 import { pickerController as imagePickerRoute } from './routes/image/index.js';
 import { mountContentSyncContractRouter } from './routes/internal/contentSyncContractRouter.js';
 import {
-  offboardingRouter,
   databaseTestRouter,
   rateLimitRouter,
   grueneApiTestRouter,
@@ -1156,6 +1156,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   // Wrapped admin page: story status plus the dry/compute/publish run.
   app.use('/api/auth/admin/wrapped', requireAuth);
   mountAdminWrappedContractRouter(app);
+  app.use('/api/auth/admin/offboarding', requireAuth);
+  mountAdminOffboardingContractRouter(app);
   // Per-user external MCP server registry (EXPERIMENTAL). requireAuth at the
   // prefix — every route is user-scoped and handles user-entered credentials.
   app.use('/api/mcp/servers', requireAuth);
@@ -1325,10 +1327,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   // internal route registers. The per-router guards below stay (they are
   // idempotent) — but the prefix is what makes "internal" a promise instead of
   // a naming convention. Without it, route-stats, gruene-api and the
-  // offboarding documentation answered anonymously while their siblings did
+  // (since removed) offboarding documentation answered anonymously while their siblings did
   // not, and every new sibling inherited the gap by default.
   app.use('/api/internal', requireAdminToken);
-  app.use('/api/internal/offboarding', offboardingRouter);
   app.use('/api/internal/wolke-watch', wolkeWatchRouter);
   app.use('/api/internal/gruene-api', grueneApiTestRouter);
   app.use('/api/internal/notebook', internalNotebookRouter);

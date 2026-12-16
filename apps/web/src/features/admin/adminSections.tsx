@@ -22,6 +22,7 @@ import {
   FiServer,
   FiSmartphone,
   FiUserCheck,
+  FiUserX,
   FiUsers,
 } from 'react-icons/fi';
 
@@ -141,6 +142,16 @@ export const ADMIN_SECTIONS = [
     description: 'Lege fest, wer welchen Landesverband administrieren darf.',
     available: hasLandesverbaende,
     ...lazySection(() => import('./landesverband-assignment/LandesverbandAssignmentTab')),
+  },
+  {
+    id: 'offboarding',
+    group: 'menschen',
+    label: 'Offboarding',
+    icon: FiUserX,
+    title: 'Offboarding',
+    description:
+      'Konten von Personen löschen, die das Grüne Netz verlassen haben. Die Grüne-API meldet sie, du prüfst die Vorschau und startest den Lauf.',
+    ...lazySection(() => import('./tabs/OffboardingTab')),
   },
   {
     id: 'rezepte',

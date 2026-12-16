@@ -8,6 +8,7 @@
 import {
   adminContentSyncContract,
   adminWrappedContract,
+  adminOffboardingContract,
   adminReportsContract,
   adminRenderBenchmarkContract,
   adminStatsContract,
@@ -126,6 +127,7 @@ import type * as ContractsModule from '@gruenerator/contracts';
 export type ContractRegistryName =
   | 'adminContentSyncContract'
   | 'adminWrappedContract'
+  | 'adminOffboardingContract'
   | 'adminReportsContract'
   | 'adminRenderBenchmarkContract'
   | 'adminStatsContract'
@@ -240,6 +242,7 @@ export type ContractRegistryName =
 export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   adminContentSyncContract,
   adminWrappedContract,
+  adminOffboardingContract,
   adminReportsContract,
   adminRenderBenchmarkContract,
   adminStatsContract,

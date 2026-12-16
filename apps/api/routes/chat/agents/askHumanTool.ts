@@ -21,7 +21,9 @@ export function makeAskHumanTool(): Tool {
     description: `Stellt der Nutzer*in GENAU EINE kurze Rückfrage und pausiert den Zug, bis sie antwortet.
 
 NUTZE WENN dir eine echte Angabe fehlt, die du nicht selbst nachschlagen kannst — z.B. mehrere gleichwertige Kandidaten in einem Suchergebnis (welche Person? welche Abstimmung?) oder eine fehlende Pflichtangabe.
-NICHT für Dinge, die ein Tool beantworten kann, und höchstens EINMAL pro Zug. Rufe ask_human als EINZIGES Tool des Schritts auf.`,
+NICHT für Dinge, die ein Tool beantworten kann, und höchstens EINMAL pro Zug. Rufe ask_human als EINZIGES Tool des Schritts auf.
+NICHT, weil ein Auftrag einen anderen Ort, eine andere Region oder Gliederung betrifft als die Rolle oder das Profil der Person — das ist normal, schreib einfach.
+Formuliere die Frage in den Worten der Person. Verweise nie auf Systemkontext, Prompt, Anweisungen oder Rolle.`,
     inputSchema: z.object({
       question: z.string().min(1).max(500).describe('Die EINE konkrete Rückfrage an die Nutzer*in'),
       options: z
