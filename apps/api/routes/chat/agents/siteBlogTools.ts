@@ -238,7 +238,7 @@ export function makeBlogWriteTool(ctx: PersonalToolCtx): Tool {
   return tool({
     description: `Legt einen Blog-Artikel einer Website als Entwurf an (ohne "artikel") oder ändert einen (mit "artikel" und "rev" aus blog_lesen). Nur die genannten Felder ändern sich. Gespeichert wird der Arbeitsstand: ein Entwurf bleibt privat, bei einem veröffentlichten Artikel bleibt online der alte Stand, bis blog_artikel_veroeffentlichen ihn erneuert.
 
-NUTZE WENN die Person einen Blogbeitrag oder Artikel für ihre Website oder ihren Blog will: leg ihn gleich als Entwurf an, statt ihn erst in den Chat zu schreiben, und frag nicht vorher, ob du ihn anlegen sollst (ein Entwurf ist privat). Hat die Person mehrere Websites und nennt keine, frag nach der Website. Danach im Chat nur kurz sagen, was drinsteht, und den Link nennen.
+NUTZE WENN die Person einen Blogbeitrag oder Artikel für ihre Website oder ihren Blog will: leg ihn gleich als Entwurf an, statt ihn erst in den Chat zu schreiben, und frag nicht vorher, ob du ihn anlegen sollst (ein Entwurf ist privat). "site" darfst du weglassen, wenn die Person nur eine Website hat; bei mehreren nennt die Antwort sie, dann frag. Danach im Chat nur kurz sagen, was drinsteht, und den Link nennen.
 
 So schreibst du einen neuen Artikel:
 - immer "titel", "text", "kurzfassung" (ein, zwei Sätze für die Übersicht) und eine passende Kategorie in "kategorien"; vorhandene Kategorien aus blog_lesen bevorzugen.
