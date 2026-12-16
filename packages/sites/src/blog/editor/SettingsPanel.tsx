@@ -1,12 +1,11 @@
 /**
- * The sidebar right of the text: „Artikel“ (everything about the article), „Block“ (the block
- * with the cursor) and, before publishing, the check „Bereit zum Veröffentlichen?“.
+ * The article's settings: „Artikel-Details“ (a dialog from the ⋮ menu), the block settings
+ * (a popover at the block, a sheet on a phone) and the check „Bereit zum Veröffentlichen?“.
  */
 import {
   isUnsplashPhotoUrl,
   SITE_POST_AUTHOR_MAX,
   SITE_POST_CATEGORIES_MAX,
-  SITE_POST_EXCERPT_MAX,
   SITE_POST_IMAGE_ALT_MAX,
   SITE_POST_IMAGE_CREDIT_MAX,
   SITE_POST_META_DESCRIPTION_MAX,
@@ -50,21 +49,16 @@ import {
 } from './blockCommands';
 import { type CheckTarget, publishCheck } from './publishCheck';
 
-export type SideView = 'article' | 'block' | 'ki' | 'check';
+/** The right panel: chat, publish check, and on a phone the block settings as a sheet. */
+export type SideView = 'block' | 'ki' | 'check';
 
-interface ArticleProps {
+interface DetailsProps {
   fields: SitePostFields;
   change: (patch: Partial<SitePostFields>) => void;
-  saved: SitePost;
   terms: SiteTerm[];
-  locale: SupportedLocale;
   readOnly: boolean;
-  isAdmin: boolean;
   issues: Record<string, string>;
   publicSlugPrefix: string;
-  onUnpublish: () => void;
-  onTrash: () => void;
-  publishing: boolean;
 }
 
 function Field({
@@ -95,27 +89,7 @@ function Field({
   );
 }
 
-function Section({
-  title,
-  open,
-  children,
-}: {
-  title: string;
-  open?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <details className="article-details" open={open}>
-      <summary>
-        <span>{title}</span>
-        <FiChevronDown aria-hidden className="size-[18px] text-muted-foreground" />
-      </summary>
-      <div className="flex flex-col gap-md px-5 pb-5">{children}</div>
-    </details>
-  );
-}
-
-function statusOf(post: SitePost, locale: SupportedLocale): { title: string; sub: string } {
+export function statusOf(post: SitePost, locale: SupportedLocale): { title: string; sub: string } {
   const date = post.publishedAt ? formatPostDate(post.publishedAt, locale) : null;
   if (post.status === 'published') {
     return {
@@ -132,140 +106,89 @@ function statusOf(post: SitePost, locale: SupportedLocale): { title: string; sub
 }
 
 /**
- * „Artikel“ shows what every article needs; the rest waits under „Erweitert“. „Online stellen“
- * is the publish button in the top bar, with its check.
+ * What an article needs besides its text, in the dialog „Artikel-Details“ of the ⋮ menu. Title,
+ * cover and summary are written in the text itself.
  */
-export function ArticleTab(props: ArticleProps) {
+export function ArticleDetails(props: DetailsProps) {
   const { fields, change, readOnly, issues } = props;
-  const ids = { excerpt: useId(), author: useId(), slug: useId(), meta: useId() };
-  const status = statusOf(props.saved, props.locale);
+  const ids = { author: useId(), slug: useId(), meta: useId() };
   const slugProblem = fields.slug ? sitePostSlugProblem(fields.slug) : null;
   const preview = fields.excerpt.trim() || fields.metaDescription.trim();
-  const online = props.saved.status === 'published';
   return (
-    <div>
-      <div className="flex items-center justify-between gap-sm border-b border-grey-200 px-5 py-md dark:border-grey-700">
-        <div>
-          <p className="m-0 font-bold">{status.title}</p>
-          <p className="m-0 text-sm text-grey-600 dark:text-grey-400">{status.sub}</p>
-        </div>
-        {online && props.isAdmin && !readOnly && (
-          <button
-            type="button"
-            className="article-text-button is-brand shrink-0 whitespace-nowrap"
-            disabled={props.publishing}
-            onClick={props.onUnpublish}
-          >
-            Offline nehmen
-          </button>
-        )}
-      </div>
-      <div className="flex flex-col gap-md border-b border-grey-200 px-5 py-5 dark:border-grey-700">
-        <Field
-          id={ids.excerpt}
-          label="Kurzfassung"
-          hint={
-            <span className="flex justify-between gap-sm">
-              <span>Steht in der Übersicht und unter dem Titel.</span>
-              <span className="whitespace-nowrap">{`${fields.excerpt.length} / ${SITE_POST_EXCERPT_MAX}`}</span>
-            </span>
-          }
-        >
-          <textarea
-            id={ids.excerpt}
-            data-check="excerpt"
-            className="article-field resize-none"
-            rows={3}
-            placeholder="Worum geht es in ein bis zwei Sätzen?"
-            value={fields.excerpt}
-            maxLength={SITE_POST_EXCERPT_MAX}
-            readOnly={readOnly}
-            onChange={(event) => change({ excerpt: event.target.value })}
-          />
-        </Field>
-        <div data-check="terms">
-          <TermPicker
-            kind="category"
-            label="Kategorien"
-            value={fields.categories}
-            onChange={(categories) => change({ categories })}
-            known={props.terms.filter((term) => term.kind === 'category')}
-            max={SITE_POST_CATEGORIES_MAX}
-            disabled={readOnly}
-          />
-        </div>
-      </div>
-      <Section title="Erweitert" open={Boolean(issues['slug'])}>
-        <Field id={ids.author} label="Autor*in">
-          <input
-            id={ids.author}
-            className="article-field"
-            placeholder="Name eintragen"
-            value={fields.authorName}
-            maxLength={SITE_POST_AUTHOR_MAX}
-            readOnly={readOnly}
-            onChange={(event) => change({ authorName: event.target.value })}
-          />
-        </Field>
+    <div className="flex flex-col gap-md">
+      <div data-check="terms">
         <TermPicker
-          kind="tag"
-          label="Schlagwörter"
-          value={fields.tags}
-          onChange={(tags) => change({ tags })}
-          known={props.terms.filter((term) => term.kind === 'tag')}
-          max={SITE_POST_TAGS_MAX}
+          kind="category"
+          label="Kategorien"
+          value={fields.categories}
+          onChange={(categories) => change({ categories })}
+          known={props.terms.filter((term) => term.kind === 'category')}
+          max={SITE_POST_CATEGORIES_MAX}
           disabled={readOnly}
         />
-        <Field id={ids.slug} label="Adresse" error={issues['slug'] ?? slugProblem}>
-          <div className="flex items-center gap-1 text-sm">
-            <span className="shrink-0 text-grey-600 dark:text-grey-400">…/blog/</span>
-            <input
-              id={ids.slug}
-              data-check="slug"
-              className="article-field"
-              value={fields.slug}
-              readOnly={readOnly}
-              onChange={(event) => change({ slug: event.target.value.toLowerCase() })}
-            />
-          </div>
-        </Field>
-        <div>
-          <p className="mt-0 mb-1.5 text-sm font-bold">So sieht es bei Suchmaschinen aus</p>
-          <div className="rounded-xl border border-grey-200 p-3.5 dark:border-grey-700">
-            <p className="m-0 text-xs break-all text-grey-600 dark:text-grey-400">
-              {`${props.publicSlugPrefix}/blog/${fields.slug || '…'}`}
-            </p>
-            <p className="my-1 text-[17px] leading-snug text-[#1a3f8f] dark:text-[#9db7f0]">
-              {fields.title || 'Ohne Titel'}
-            </p>
-            <p className="m-0 text-sm text-grey-700 dark:text-grey-300">
-              {preview || 'Ohne Kurzfassung zeigen Suchmaschinen einen Ausschnitt aus dem Text.'}
-            </p>
-          </div>
-        </div>
-        <Field
-          id={ids.meta}
-          label="Eigene Beschreibung"
-          hint={`Leer lassen, dann gilt die Kurzfassung. Höchstens ${SITE_POST_META_DESCRIPTION_MAX} Zeichen.`}
-        >
-          <textarea
-            id={ids.meta}
-            className="article-field resize-none"
-            rows={2}
-            value={fields.metaDescription}
-            maxLength={SITE_POST_META_DESCRIPTION_MAX}
+      </div>
+      <TermPicker
+        kind="tag"
+        label="Schlagwörter"
+        value={fields.tags}
+        onChange={(tags) => change({ tags })}
+        known={props.terms.filter((term) => term.kind === 'tag')}
+        max={SITE_POST_TAGS_MAX}
+        disabled={readOnly}
+      />
+      <Field id={ids.author} label="Autor*in">
+        <input
+          id={ids.author}
+          className="article-field"
+          placeholder="Name eintragen"
+          value={fields.authorName}
+          maxLength={SITE_POST_AUTHOR_MAX}
+          readOnly={readOnly}
+          onChange={(event) => change({ authorName: event.target.value })}
+        />
+      </Field>
+      <Field id={ids.slug} label="Adresse" error={issues['slug'] ?? slugProblem}>
+        <div className="flex items-center gap-1 text-sm">
+          <span className="shrink-0 text-grey-600 dark:text-grey-400">…/blog/</span>
+          <input
+            id={ids.slug}
+            data-check="slug"
+            className="article-field"
+            value={fields.slug}
             readOnly={readOnly}
-            onChange={(event) => change({ metaDescription: event.target.value })}
+            onChange={(event) => change({ slug: event.target.value.toLowerCase() })}
           />
-        </Field>
-      </Section>
-      {props.isAdmin && !readOnly && (
-        <div className="px-5 py-md">
-          <button type="button" className="article-menu-item is-danger" onClick={props.onTrash}>
-            In den Papierkorb
-          </button>
         </div>
-      )}
+      </Field>
+      <div>
+        <p className="mt-0 mb-1.5 text-sm font-bold">So sieht es bei Suchmaschinen aus</p>
+        <div className="rounded-xl border border-grey-200 p-3.5 dark:border-grey-700">
+          <p className="m-0 text-xs break-all text-grey-600 dark:text-grey-400">
+            {`${props.publicSlugPrefix}/blog/${fields.slug || '…'}`}
+          </p>
+          <p className="my-1 text-[17px] leading-snug text-[#1a3f8f] dark:text-[#9db7f0]">
+            {fields.title || 'Ohne Titel'}
+          </p>
+          <p className="m-0 text-sm text-grey-700 dark:text-grey-300">
+            {preview || 'Ohne Kurzfassung zeigen Suchmaschinen einen Ausschnitt aus dem Text.'}
+          </p>
+        </div>
+      </div>
+      <Field
+        id={ids.meta}
+        label="Eigene Beschreibung"
+        hint={`Leer lassen, dann gilt die Kurzfassung. Höchstens ${SITE_POST_META_DESCRIPTION_MAX} Zeichen.`}
+      >
+        <textarea
+          id={ids.meta}
+          className="article-field resize-none"
+          rows={2}
+          value={fields.metaDescription}
+          maxLength={SITE_POST_META_DESCRIPTION_MAX}
+          readOnly={readOnly}
+          onChange={(event) => change({ metaDescription: event.target.value })}
+        />
+      </Field>
     </div>
   );
 }
