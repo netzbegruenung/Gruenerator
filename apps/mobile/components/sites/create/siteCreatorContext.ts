@@ -8,7 +8,8 @@ import { createContext, useContext } from 'react';
  * fires; outside the creator there is no context and the cards stay silent.
  */
 export interface SiteCreatorContextValue {
-  onSketch(detail: SiteSketchEventDetail): void;
+  /** `toolCallId` lets the creator take each call once, however often its card mounts. */
+  onSketch(toolCallId: string, detail: SiteSketchEventDetail): void;
   onCreated(detail: SiteCreatedEventDetail): void;
 }
 

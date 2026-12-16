@@ -9,7 +9,7 @@
  * ist privat; nach außen sichtbar wird erst `site_veroeffentlichen`, und das
  * fragt über das Freigabe-Gate (`INTERNAL_APPROVAL_REQUIRED_TOOLS`).
  *
- * Montiert nur mit Freischaltung (`state.sitesEntitled`, nur Web) und hinter
+ * Montiert nur mit Freischaltung (`state.sitesEntitled`: Web und der Creator der App) und hinter
  * der Gruppe `sites` (`toolScope.ts`). Die MCP-Werkzeuge
  * (`routes/mcp-server/siteTools.ts`) rufen dieselben Dienste.
  *

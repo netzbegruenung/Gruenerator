@@ -217,7 +217,8 @@ function ApprovalOrPart(props: ToolCallProps) {
 function AssistantToolCallPart(props: ToolCallProps) {
   // Site creator: the sketch draws on the phone, not in the chat; a new Website moves the
   // creator on and keeps its usual result card.
-  if (props.toolName === 'site_skizze') return <SiteSketchSignal args={props.args} />;
+  if (props.toolName === 'site_skizze')
+    return <SiteSketchSignal toolCallId={props.toolCallId} args={props.args} />;
   if (props.toolName === 'site_anlegen') {
     return (
       <>
@@ -230,14 +231,20 @@ function AssistantToolCallPart(props: ToolCallProps) {
 }
 
 /** `site_skizze`: hands what the conversation knows to the creator's phone preview. */
-function SiteSketchSignal({ args }: { args: Record<string, unknown> }) {
+function SiteSketchSignal({
+  toolCallId,
+  args,
+}: {
+  toolCallId: string;
+  args: Record<string, unknown>;
+}) {
   const creator = useSiteCreator();
   const key = JSON.stringify(args);
   useEffect(() => {
     if (!creator) return;
     const sketch = parseSiteSketchDetail(JSON.parse(key));
-    if (sketch) creator.onSketch(sketch);
-  }, [creator, key]);
+    if (sketch) creator.onSketch(toolCallId, sketch);
+  }, [creator, toolCallId, key]);
   return null;
 }
 

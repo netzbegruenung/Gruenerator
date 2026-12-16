@@ -30,7 +30,7 @@ import { AssistantThread } from '../../chat/AssistantThread';
 import { ChatBackdrop } from '../../chat/ChatBackdrop';
 
 import { CreatePreviewWebView } from './CreatePreviewWebView';
-import { EMPTY_CREATOR_STATE, mergeSketch, type CreatorState } from './creatorState';
+import { applySketch, EMPTY_CREATOR_STATE, showsYesNo, type CreatorState } from './creatorState';
 import { SITE_CREATOR_AGENT_ID, SiteCreatorChatProvider } from './SiteCreatorChatProvider';
 import { SiteCreatorContext, type SiteCreatorContextValue } from './siteCreatorContext';
 
@@ -185,8 +185,8 @@ function CreatorConversation({ firstName, theme }: { firstName: string | null; t
 
   const creator = useMemo<SiteCreatorContextValue>(
     () => ({
-      onSketch: (detail: SiteSketchEventDetail) =>
-        setState((prev) => ({ ...prev, sketch: mergeSketch(prev.sketch, detail) })),
+      onSketch: (toolCallId: string, detail: SiteSketchEventDetail) =>
+        setState((prev) => applySketch(prev, toolCallId, detail)),
       onCreated: (detail: SiteCreatedEventDetail) =>
         setState((prev) => ({ ...prev, created: detail })),
     }),
@@ -239,7 +239,7 @@ function CreatorConversation({ firstName, theme }: { firstName: string | null; t
             attachOnly
             messageActions={false}
             followLatest
-            {...(state.sketch.frage && { composerHeader: <YesNo theme={theme} /> })}
+            {...(showsYesNo(state) && { composerHeader: <YesNo theme={theme} /> })}
           />
         </View>
       </View>
