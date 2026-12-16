@@ -41,14 +41,6 @@ export interface ThreadWelcome {
 interface Props {
   theme?: Theme;
   welcome?: ThreadWelcome;
-  /**
-   * Distance from the top of the screen to the top of this thread — the height of
-   * any chrome above it (header, tabs, filter bar). KeyboardAvoidingView measures
-   * its frame relative to its parent, not the screen, so when the thread is nested
-   * below extra chrome (e.g. the notebook chat tab) this offset is needed to keep
-   * the keyboard from overlapping the composer. 0 for the full-screen main chat.
-   */
-  keyboardVerticalOffset?: number;
   /** Optional composer toolbar button (e.g. the notebook chat's filter/mode sheet). */
   composerAccessory?: ComposerAccessory;
   /** Make the thread + composer backgrounds transparent so a screen-level
@@ -59,7 +51,7 @@ interface Props {
    *  hides them too). */
   bareComposer?: boolean;
   /** Shown right above the composer, inside the keyboard-avoiding frame — so
-   *  it rides up with the keyboard and needs no `keyboardVerticalOffset` (the
+   *  it rides up with the keyboard (the
    *  notebook chat's active filters). */
   composerHeader?: ReactNode;
   /** The thread's accent — send button, cursor and the user's bubble; the app
@@ -172,7 +164,6 @@ const renderMessage = () => <MessageBubble />;
 export const AssistantThread = memo(function AssistantThread({
   theme: themeProp,
   welcome,
-  keyboardVerticalOffset = 0,
   composerAccessory,
   transparent,
   bareComposer = false,
@@ -205,11 +196,11 @@ export const AssistantThread = memo(function AssistantThread({
 
   return (
     <ChatAccentProvider value={composerAccent ?? null}>
-      <KeyboardAvoidingView
-        behavior="padding"
-        keyboardVerticalOffset={keyboardVerticalOffset}
-        style={styles.container}
-      >
+      {/* `automaticOffset`: onLayout reports the frame relative to the parent,
+          and the thread sits below a header inside ScreenScaffold's content
+          view. Without the window position the lift falls short by the header
+          and status bar, and the keyboard covers the composer (app 1.7.4). */}
+      <KeyboardAvoidingView behavior="padding" automaticOffset style={styles.container}>
         <ThreadPrimitive.Root
           style={[
             styles.container,
