@@ -20,7 +20,8 @@
 import { marked, type Token, type Tokens } from 'marked';
 
 import { type RichTextDoc, isSafeLinkHref } from '../schemas/richtext.js';
-import { type ArticleDoc } from '../schemas/siteBlog.js';
+import { type ArticleDoc, SITE_POST_EXCERPT_MAX } from '../schemas/siteBlog.js';
+import { isSiteImage } from '../schemas/sites.js';
 
 /** `site`: the Website's closed set; `article`: plus quote and picture. */
 type Flavour = 'site' | 'article';
@@ -189,6 +190,15 @@ function block(token: Token, flavour: Flavour): Node[] {
     }
     case 'list':
       return [list(token as Tokens.List)];
+    case 'table': {
+      // No table node on a site: each row a paragraph, cells joined, so no text is lost.
+      const table = token as Tokens.Table;
+      return [table.header, ...table.rows].flatMap((row) => {
+        const cells = row.map((cell) => inline(cell.tokens, [])).filter((c) => c.length);
+        if (!cells.length) return [];
+        return [paragraph(cells.flatMap((c, k) => (k ? [...text(' · ', []), ...c] : c)))];
+      });
+    }
     case 'paragraph':
     case 'text': {
       const picture = flavour === 'article' ? lonePicture(token as Tokens.Paragraph) : null;
@@ -337,4 +347,76 @@ export function siteRichTextToMarkdown(doc: RichTextDoc | null | undefined): str
 export function articleDocToMarkdown(doc: ArticleDoc | null | undefined): string {
   // Boundary cast: a stored doc of the article node set.
   return blocksOut((doc as unknown as Node | null | undefined)?.content);
+}
+
+/**
+ * The editor shows the title above the text, so a text that opens with the title as a heading
+ * shows it twice. Models and documents do that often: such a first heading is dropped.
+ */
+export function dropTitleHeading(markdown: string, title: string): string {
+  if (!title.trim()) return markdown;
+  // Cut the first line by index, not by one regex over the whole text: optional runs of
+  // blanks and closing #s next to each other backtrack polynomially (CodeQL js/polynomial-redos).
+  const start = markdown.length - markdown.trimStart().length;
+  const lineEnd = markdown.indexOf('\n', start);
+  const firstLine = markdown.slice(start, lineEnd === -1 ? markdown.length : lineEnd);
+  const match = /^#{1,3}[ \t]+(\S.*)$/.exec(firstLine);
+  if (!match) return markdown;
+  let heading = match[1]!.trim();
+  while (heading.endsWith('#')) heading = heading.slice(0, -1);
+  const plain = (text: string) =>
+    text.replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  if (plain(heading) !== plain(title)) return markdown;
+  return lineEnd === -1 ? '' : markdown.slice(lineEnd + 1).trimStart();
+}
+
+const plainText = (nodes: readonly Node[] | undefined): string =>
+  (nodes ?? [])
+    .map((node) => (node.type === 'hardBreak' ? ' ' : (node.text ?? plainText(node.content))))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** A teaser of at most `max` characters, cut after a sentence, else at a word. */
+export function shortenToExcerpt(value: string, max = SITE_POST_EXCERPT_MAX): string {
+  if (value.length <= max) return value;
+  const head = value.slice(0, max);
+  const sentenceEnd = Math.max(
+    ...['. ', '! ', '? ', '… '].map((end) => head.lastIndexOf(end)).map((i) => (i < 0 ? -1 : i + 1))
+  );
+  if (sentenceEnd > max / 3) return head.slice(0, sentenceEnd).trim();
+  const wordEnd = head.slice(0, max - 1).lastIndexOf(' ');
+  return `${head.slice(0, wordEnd > 0 ? wordEnd : max - 1).trim()}…`;
+}
+
+/**
+ * A document from Docs as a blog article: the title heading dropped, pictures a site may not
+ * show (`isSiteImage`) left out and counted, and the first paragraph as the teaser.
+ */
+export function docMarkdownToArticle(
+  markdown: string,
+  title: string
+): { body: ArticleDoc; excerpt: string; droppedImages: number } {
+  // Boundary cast: the article node set, which `ArticleDoc` describes.
+  const doc = articleMarkdownToDoc(dropTitleHeading(markdown, title)) as unknown as Node;
+  let droppedImages = 0;
+  const keep = (nodes: readonly Node[]): Node[] =>
+    nodes.flatMap((node) => {
+      if (node.type === 'image') {
+        const src = node.attrs?.['src'];
+        if (typeof src === 'string' && src !== '' && isSiteImage(src)) return [node];
+        droppedImages++;
+        return [];
+      }
+      return node.content ? [{ ...node, content: keep(node.content) }] : [node];
+    });
+  const content = keep(doc.content ?? []);
+  const firstParagraph = content.find(
+    (node) => node.type === 'paragraph' && plainText(node.content) !== ''
+  );
+  return {
+    body: { ...doc, content } as unknown as ArticleDoc,
+    excerpt: firstParagraph ? shortenToExcerpt(plainText(firstParagraph.content)) : '',
+    droppedImages,
+  };
 }

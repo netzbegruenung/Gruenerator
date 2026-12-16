@@ -43,6 +43,7 @@ const PERSISTENT: Record<string, [number, string]> = {
   'apps/web/src/features/agentura/recipes/RecipeCreatorPage.tsx': [1, STATE],
   'apps/web/src/features/agentura/recipes/RecipeDialog.tsx': [2, STATE],
   'apps/web/src/features/chat/TemporaryChat.tsx': [1, STATE],
+  'apps/web/src/features/docs/PublishToBlogDialog.tsx': [2, STATE],
   'apps/web/src/features/boards/components/WhiteboardView.tsx': [1, STATE],
   'apps/web/src/features/explainables/ExplainablePage.tsx': [1, STATE],
   'apps/web/src/features/image-studio/CanvasEditorRouteSkeleton.tsx': [2, STATE],
