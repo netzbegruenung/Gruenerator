@@ -146,6 +146,7 @@ export const UI_TOOL_NAMES = z.enum([
   'sites_werkzeuge_laden',
   'sites_lesen',
   'site_anlegen',
+  'site_skizze',
   'site_bearbeiten',
   'site_neu_aufbauen',
   'site_veroeffentlichen',
@@ -1551,6 +1552,10 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
       (getString(r, 'editor_link')
         ? `Website „${getString(r, 'titel') ?? ''}" angelegt: ${getString(r, 'editor_link')}`
         : 'Website angelegt'),
+  })),
+  site_skizze: entry('site_skizze', 'text-note', () => ({
+    kind: 'text-note',
+    text: 'Skizze ergänzt',
   })),
   site_bearbeiten: entry('site_bearbeiten', 'text-note', (_a, r) => ({
     kind: 'text-note',

@@ -1,4 +1,4 @@
-import { render as rtlRender, screen, waitFor } from '@testing-library/react';
+import { render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -10,6 +10,7 @@ import { SitesApiError } from '../utils/errorHandler';
 const m = vi.hoisted(() => ({
   createSite: vi.fn(),
   getSiteByHandle: vi.fn(),
+  checkSubdomain: vi.fn(),
   generate: vi.fn(),
   cancel: vi.fn(),
   toastError: vi.fn(),
@@ -41,7 +42,9 @@ vi.mock('../hooks/useSite', () => ({
   }),
 }));
 vi.mock('@gruenerator/shared/api', () => ({
-  getContractsClient: () => ({ sites: { getSiteByHandle: m.getSiteByHandle } }),
+  getContractsClient: () => ({
+    sites: { getSiteByHandle: m.getSiteByHandle, checkSubdomain: m.checkSubdomain },
+  }),
 }));
 vi.mock('../hooks/useSiteSharing', () => ({
   useSiteProjects: () => ({ data: m.projects }),
@@ -59,35 +62,9 @@ vi.mock('../preview/SitePreviewFrame', () => ({
 vi.mock('../hooks/useToast', () => ({
   useToast: () => ({ success: vi.fn(), error: m.toastError }),
 }));
-vi.mock('../components/CreateSiteScreen', () => ({
-  CreateSiteScreen: (p: {
-    subdomain: string;
-    onSubdomainChange: (v: string) => void;
-    description: string;
-    onDescriptionChange: (v: string) => void;
-    onGenerate: () => void;
-    projects?: Array<{ id: string; name: string }>;
-    onProjectChange?: (id: string) => void;
-  }) => (
-    <div>
-      {p.projects?.map((project) => (
-        <button key={project.id} onClick={() => p.onProjectChange?.(project.id)}>
-          {project.name}
-        </button>
-      ))}
-      <input
-        aria-label="Adresse"
-        value={p.subdomain}
-        onChange={(e) => p.onSubdomainChange(e.target.value)}
-      />
-      <textarea
-        aria-label="Beschreibung"
-        value={p.description}
-        onChange={(e) => p.onDescriptionChange(e.target.value)}
-      />
-      <button onClick={p.onGenerate}>Generieren</button>
-    </div>
-  ),
+vi.mock('../hooks/useHandleCheck', () => ({ useHandleCheck: () => 'available' }));
+vi.mock('@gruenerator/shared/media-library', () => ({
+  useMediaUpload: () => ({ upload: vi.fn(), isUploading: false }),
 }));
 
 import { CreateFlow } from './CreateFlow';
@@ -142,12 +119,19 @@ const generated = {
   sections: SECTIONS,
 };
 
-async function fillAndGenerate() {
+const ABOUT =
+  'Ich bin Anna, Stadträtin in Musterstadt, und kandidiere für den Landtag. Klimaschutz!';
+
+/** Tells about oneself, then takes the offered address, the portrait and no blog. */
+async function converse(ui: ReactElement = <CreateFlow />, blog = 'Nein, ohne Blog') {
   const user = userEvent.setup();
-  render(<CreateFlow />);
-  await user.click(screen.getByLabelText('Beschreibung'));
-  await user.paste('x'.repeat(80));
-  await user.click(screen.getByRole('button', { name: 'Generieren' }));
+  render(ui);
+  await user.click(screen.getByLabelText('Über dich'));
+  await user.paste(ABOUT);
+  await user.click(screen.getByRole('button', { name: 'Absenden' }));
+  await user.click(await screen.findByRole('button', { name: 'Passt' }));
+  await user.click(await screen.findByRole('button', { name: 'Porträt' }));
+  await user.click(await screen.findByRole('button', { name: blog }));
   return user;
 }
 
@@ -155,7 +139,9 @@ describe('CreateFlow', () => {
   beforeEach(() => {
     m.createSite.mockReset().mockResolvedValue({ subdomain: 'anna' });
     m.getSiteByHandle.mockReset().mockResolvedValue({ status: 404, body: { error: 'x' } });
+    m.checkSubdomain.mockReset().mockResolvedValue({ status: 200, body: { available: true } });
     m.generate.mockReset();
+    m.cancel.mockReset();
     m.toastError.mockReset();
     m.projects = [];
     m.gen.steps = [];
@@ -166,36 +152,81 @@ describe('CreateFlow', () => {
     m.isCreating = false;
   });
 
-  it('creates the site right after generating, without a review step', async () => {
+  it('creates the site after the last answer and offers the editor', async () => {
     m.generate.mockResolvedValue(generated);
-    await fillAndGenerate();
+    const user = await converse();
     await waitFor(() => expect(m.createSite).toHaveBeenCalledTimes(1));
+    expect(m.generate).toHaveBeenCalledWith({ description: ABOUT }, 'a@b.de');
     expect(m.createSite).toHaveBeenCalledWith(
       expect.objectContaining({
+        subdomain: 'anna',
         sections: STORED,
         site_title: 'Anna',
         contact_email: 'a@b.de',
       })
     );
+    // The chat steps aside; the page can be seen on each device.
+    expect(await screen.findByRole('radio', { name: 'Tablet' })).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'PC' }));
+    expect(screen.getByRole('radio', { name: 'PC' })).toHaveAttribute('aria-checked', 'true');
+    await user.click(screen.getByRole('button', { name: 'Im Editor öffnen' }));
     expect(await screen.findByTestId('pfad')).toHaveTextContent('/sites/anna');
   });
 
-  it('retries a failed create with the address as it is now, without regenerating', async () => {
+  it('asks for more when the first answer is too short, and keeps both parts', async () => {
     m.generate.mockResolvedValue(generated);
-    m.createSite.mockRejectedValueOnce(new SitesApiError(400, 'vergeben'));
-    const user = await fillAndGenerate();
-    const retry = await screen.findByRole('button', { name: 'Noch einmal versuchen' });
-    await user.clear(screen.getByLabelText('Adresse'));
-    await user.type(screen.getByLabelText('Adresse'), 'anna-neu');
-    await user.click(retry);
-    await waitFor(() => expect(m.createSite).toHaveBeenCalledTimes(2));
-    expect(m.createSite).toHaveBeenLastCalledWith(
-      expect.objectContaining({ subdomain: 'anna-neu', site_title: 'Anna' })
+    const user = userEvent.setup();
+    render(<CreateFlow />);
+    await user.type(screen.getByLabelText('Über dich'), 'Ich bin Anna.');
+    await user.click(screen.getByRole('button', { name: 'Absenden' }));
+    expect(await screen.findByText(/Erzähl mir noch etwas mehr/)).toBeInTheDocument();
+    await user.type(
+      screen.getByLabelText('Nachricht'),
+      'Stadträtin in Musterstadt, für Klimaschutz und Wohnen.{Enter}'
     );
-    expect(m.generate).toHaveBeenCalledTimes(1);
+    await user.click(await screen.findByRole('button', { name: 'Passt' }));
+    await user.click(await screen.findByRole('button', { name: 'Karte' }));
+    await user.click(await screen.findByRole('button', { name: 'Ja, mit Blog' }));
+    await waitFor(() =>
+      expect(m.generate).toHaveBeenCalledWith(
+        { description: 'Ich bin Anna.\nStadträtin in Musterstadt, für Klimaschutz und Wohnen.' },
+        'a@b.de'
+      )
+    );
+    await waitFor(() => expect(m.createSite).toHaveBeenCalled());
+    const body = m.createSite.mock.calls[0]?.[0] as {
+      sections: { pages: Array<{ blocks: Array<{ type: string; layout?: string }> }> };
+    };
+    const blocks = body.sections.pages[0]?.blocks ?? [];
+    expect(blocks[0]).toMatchObject({ type: 'hero', layout: 'karte' });
+    expect(blocks.map((b) => b.type)).toContain('posts');
   });
 
-  it('offers only projects the person administers and creates the site in the chosen one', async () => {
+  it('checks a typed address and asks again while it is taken', async () => {
+    m.generate.mockResolvedValue(generated);
+    m.checkSubdomain
+      .mockResolvedValueOnce({ status: 200, body: { available: false } })
+      .mockResolvedValueOnce({ status: 200, body: { available: true } });
+    const user = userEvent.setup();
+    render(<CreateFlow />);
+    await user.click(screen.getByLabelText('Über dich'));
+    await user.paste(ABOUT);
+    await user.click(screen.getByRole('button', { name: 'Absenden' }));
+    await user.click(await screen.findByRole('button', { name: 'Andere Adresse' }));
+    await user.type(screen.getByLabelText('Nachricht'), 'Anna Müller{Enter}');
+    expect(await screen.findByText(/bereits vergeben/)).toBeInTheDocument();
+    expect(m.checkSubdomain).toHaveBeenCalledWith({ query: { subdomain: 'anna-mueller' } });
+    await user.type(screen.getByLabelText('Nachricht'), 'grsites.de/anna-landtag{Enter}');
+    await user.click(await screen.findByRole('button', { name: 'Vollbild' }));
+    await user.click(await screen.findByRole('button', { name: 'Nein, ohne Blog' }));
+    await waitFor(() =>
+      expect(m.createSite).toHaveBeenCalledWith(
+        expect.objectContaining({ subdomain: 'anna-landtag' })
+      )
+    );
+  });
+
+  it('asks about projects the person administers and creates the site in the chosen one', async () => {
     m.projects = [
       { id: 'g1', name: 'Kreisverband', isAdmin: true },
       { id: 'g2', name: 'Fraktion', isAdmin: false },
@@ -203,11 +234,15 @@ describe('CreateFlow', () => {
     m.generate.mockResolvedValue(generated);
     const user = userEvent.setup();
     render(<CreateFlow />);
+    await user.click(screen.getByLabelText('Über dich'));
+    await user.paste(ABOUT);
+    await user.click(screen.getByRole('button', { name: 'Absenden' }));
+    await user.click(await screen.findByRole('button', { name: 'Passt' }));
+    expect(await screen.findByText('Für wen ist die Seite?')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Fraktion' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Kreisverband' }));
-    await user.click(screen.getByLabelText('Beschreibung'));
-    await user.paste('x'.repeat(80));
-    await user.click(screen.getByRole('button', { name: 'Generieren' }));
+    await user.click(await screen.findByRole('button', { name: 'Porträt' }));
+    await user.click(await screen.findByRole('button', { name: 'Nein, ohne Blog' }));
     await waitFor(() =>
       expect(m.createSite).toHaveBeenCalledWith(expect.objectContaining({ group_id: 'g1' }))
     );
@@ -215,40 +250,41 @@ describe('CreateFlow', () => {
 
   it("suggests an address past the account's own ones", async () => {
     m.generate.mockResolvedValue(generated);
-    const user = userEvent.setup();
-    render(<CreateFlow ownHandles={['anna', 'anna-2']} />);
-    await user.click(screen.getByLabelText('Beschreibung'));
-    await user.paste('x'.repeat(80));
-    await user.click(screen.getByRole('button', { name: 'Generieren' }));
+    await converse(<CreateFlow ownHandles={['anna', 'anna-2']} />);
+    expect(within(screen.getByRole('log')).getByText('grsites.de/anna-3')).toBeInTheDocument();
     await waitFor(() =>
       expect(m.createSite).toHaveBeenCalledWith(expect.objectContaining({ subdomain: 'anna-3' }))
     );
   });
 
-  it('shows the flyer message while a flyer runs', () => {
-    m.gen.isGenerating = true;
-    m.gen.isFlyer = true;
-    m.gen.steps = ['extract', 'analyze'];
-    m.gen.current = 'extract';
-    render(<CreateFlow />);
-    expect(screen.getByRole('region', { name: 'Flyer wird analysiert …' })).toBeInTheDocument();
-    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Text wird aus dem Flyer gelesen');
-  });
-
-  it('cancels the running generation', async () => {
-    m.gen.isGenerating = true;
-    m.gen.steps = ['write'];
-    m.gen.current = 'write';
-    render(<CreateFlow />);
-    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
-    expect(m.cancel).toHaveBeenCalledTimes(1);
+  it('creates the address it showed when the own sites load after the first render', async () => {
+    m.generate.mockResolvedValue(generated);
+    const user = userEvent.setup();
+    const { rerender } = render(<CreateFlow />);
+    rerender(
+      <MemoryRouter initialEntries={['/sites/erstellen']}>
+        <Routes>
+          <Route path="/sites/erstellen" element={<CreateFlow ownHandles={['anna']} />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    await user.click(screen.getByLabelText('Über dich'));
+    await user.paste(ABOUT);
+    await user.click(screen.getByRole('button', { name: 'Absenden' }));
+    expect(await screen.findByText('grsites.de/anna-2')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Passt' }));
+    await user.click(await screen.findByRole('button', { name: 'Porträt' }));
+    await user.click(await screen.findByRole('button', { name: 'Nein, ohne Blog' }));
+    await waitFor(() =>
+      expect(m.createSite).toHaveBeenCalledWith(expect.objectContaining({ subdomain: 'anna-2' }))
+    );
   });
 
   it('shows a retryable error and runs again on retry', async () => {
     m.generate
       .mockRejectedValueOnce(new SiteGenerationError('Die Verbindung ist abgebrochen.', true))
       .mockResolvedValueOnce(generated);
-    const user = await fillAndGenerate();
+    const user = await converse();
     expect(await screen.findByText('Die Verbindung ist abgebrochen.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Noch einmal versuchen' }));
     expect(m.generate).toHaveBeenCalledTimes(2);
@@ -260,7 +296,7 @@ describe('CreateFlow', () => {
     m.createSite
       .mockRejectedValueOnce(new Error('network'))
       .mockResolvedValueOnce({ subdomain: 'anna' });
-    const user = await fillAndGenerate();
+    const user = await converse();
     expect(await screen.findByText('Die Seite konnte nicht angelegt werden.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Noch einmal versuchen' }));
     await waitFor(() => expect(m.createSite).toHaveBeenCalledTimes(2));
@@ -270,112 +306,88 @@ describe('CreateFlow', () => {
 
   it('offers no retry for a final error', async () => {
     m.generate.mockRejectedValue(new SiteGenerationError('Nicht lesbar.', false));
-    await fillAndGenerate();
+    await converse();
     expect(await screen.findByText('Nicht lesbar.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Noch einmal versuchen' })).toBeNull();
   });
 
   it('shows no error toast for a consent 403', async () => {
     m.generate.mockRejectedValue(new SitesApiError(403, 'E', true));
-    await fillAndGenerate();
+    await converse();
     await waitFor(() => expect(m.generate).toHaveBeenCalled());
     expect(m.toastError).not.toHaveBeenCalled();
   });
 
   it('still toasts a plain 403', async () => {
     m.generate.mockRejectedValue(new SitesApiError(403, 'E'));
-    await fillAndGenerate();
+    await converse();
     await waitFor(() =>
       expect(m.toastError).toHaveBeenCalledWith('Keine Berechtigung', expect.any(String))
     );
   });
 
-  it('opens the editor when an earlier attempt already stored the site', async () => {
+  it('is done when an earlier attempt already stored the site', async () => {
     m.generate.mockResolvedValue(generated);
     m.createSite.mockRejectedValue(new SitesApiError(400, 'Diese Adresse ist bereits vergeben'));
     m.getSiteByHandle.mockResolvedValue({ status: 200, body: {} });
-    await fillAndGenerate();
-    expect(await screen.findByTestId('pfad')).toHaveTextContent('/sites/anna');
+    await converse();
+    expect(await screen.findByRole('button', { name: 'Im Editor öffnen' })).toBeInTheDocument();
     expect(m.toastError).not.toHaveBeenCalled();
   });
 
   it('shows the server message when the address belongs to someone else', async () => {
     m.generate.mockResolvedValue(generated);
     m.createSite.mockRejectedValue(new SitesApiError(400, 'Diese Adresse ist bereits vergeben'));
-    await fillAndGenerate();
+    await converse();
     await waitFor(() =>
       expect(m.toastError).toHaveBeenCalledWith(
         'Eingabefehler',
         'Diese Adresse ist bereits vergeben'
       )
     );
-    expect(screen.queryByTestId('pfad')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Im Editor öffnen' })).toBeNull();
   });
 
-  it('names the limit when the account is full', async () => {
-    m.generate.mockResolvedValue(generated);
-    m.createSite.mockRejectedValue(new SitesApiError(409, 'Du hast bereits 25 Websites.'));
-    await fillAndGenerate();
-    await waitFor(() =>
-      expect(m.toastError).toHaveBeenCalledWith('Fehler', 'Du hast bereits 25 Websites.')
-    );
-    expect(m.getSiteByHandle).not.toHaveBeenCalled();
-  });
+  describe('while the page grows', () => {
+    const forever = () => new Promise<never>(() => {});
 
-  describe('live build', () => {
-    it('shows the page as far as it is written instead of the progress card', () => {
+    it('shows the page as far as it is written beside the conversation', async () => {
+      m.generate.mockImplementation(forever);
       m.gen.isGenerating = true;
-      m.gen.steps = ['write', 'images'];
       m.gen.current = 'write';
       m.gen.draft = { hero: { heading: 'Lena Hoffmann' } };
-      render(<CreateFlow />);
+      await converse();
       expect(screen.getByRole('document', { name: 'Deine Website entsteht' })).toHaveTextContent(
         'Lena Hoffmann'
       );
-      expect(screen.queryByRole('region', { name: 'KI generiert deine Seite …' })).toBeNull();
-      expect(screen.getByText('Texte werden geschrieben …')).toBeInTheDocument();
-      expect(screen.getByText('Schritt 1 von 2')).toBeInTheDocument();
+      expect(screen.getByText('Ich gestalte den Einstieg.')).toBeInTheDocument();
     });
 
-    it('keeps the progress card until the first draft arrives', () => {
+    it('waits with the page until the name is written', async () => {
+      m.generate.mockImplementation(forever);
       m.gen.isGenerating = true;
-      m.gen.steps = ['write', 'images'];
-      m.gen.current = 'write';
-      render(<CreateFlow />);
-      expect(
-        screen.getByRole('region', { name: 'KI generiert deine Seite …' })
-      ).toBeInTheDocument();
-      expect(screen.queryByRole('document')).toBeNull();
-    });
-
-    it('keeps the progress card until the name is written', () => {
-      m.gen.isGenerating = true;
-      m.gen.steps = ['write'];
-      m.gen.current = 'write';
       m.gen.draft = { hero: { heading: '' } };
-      render(<CreateFlow />);
-      expect(
-        screen.getByRole('region', { name: 'KI generiert deine Seite …' })
-      ).toBeInTheDocument();
+      await converse();
       expect(screen.queryByRole('document')).toBeNull();
+      expect(screen.getByText('Ich richte deine Seite ein.')).toBeInTheDocument();
     });
 
-    it('cancels from the live page', async () => {
+    it('cancels and goes on when asked', async () => {
+      m.generate.mockImplementation(forever);
       m.gen.isGenerating = true;
-      m.gen.steps = ['write'];
-      m.gen.current = 'write';
-      m.gen.draft = { hero: { heading: 'Lena' } };
-      render(<CreateFlow />);
-      await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+      const user = await converse();
+      await user.click(screen.getByRole('button', { name: 'Abbrechen' }));
       expect(m.cancel).toHaveBeenCalledTimes(1);
+      await user.click(await screen.findByRole('button', { name: 'Weitermachen' }));
+      expect(m.generate).toHaveBeenCalledTimes(2);
     });
 
-    it('keeps the page up while the site is stored, with nothing left to cancel', () => {
+    it('has nothing left to cancel while the site is stored', async () => {
+      m.generate.mockImplementation(forever);
       m.isCreating = true;
       m.gen.draft = { hero: { heading: 'Lena Hoffmann' } };
-      render(<CreateFlow />);
-      expect(screen.getByRole('document', { name: 'Deine Website entsteht' })).toBeInTheDocument();
-      expect(screen.getByText('Seite wird angelegt …')).toBeInTheDocument();
+      await converse();
+      expect(screen.getByText('Ich lege deine Seite an.')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Abbrechen' })).toBeNull();
     });
   });

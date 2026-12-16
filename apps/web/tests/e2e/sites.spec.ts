@@ -16,7 +16,15 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import AxeBuilder from '@axe-core/playwright';
-import { siteDraftToSnapshotSource, type SupportedLocale } from '@gruenerator/contracts';
+import {
+  SITE_CREATED_EVENT,
+  SITE_SKETCH_EVENT,
+  siteDraftToSnapshotSource,
+  transformAiResponse,
+  type SiteCreatedEventDetail,
+  type SiteSketchEventDetail,
+  type SupportedLocale,
+} from '@gruenerator/contracts';
 import { test, expect, type Page } from '@playwright/test';
 import { type Spec } from 'axe-core';
 
@@ -92,25 +100,24 @@ test.describe('Sites: Zugang und Anlegen', () => {
     // Without a site the overview hands straight over to creating one.
     await expect(page).toHaveURL(/\/sites\/erstellen$/, { timeout: 15_000 });
 
-    // Create: address, design, description, generate. The site is created right away, no review step.
-    await page.getByLabel('Adresse').fill(HANDLE);
-    await expect(page.getByRole('button', { name: /Weiter/ })).toBeEnabled();
-    await page.getByRole('button', { name: /Weiter/ }).click();
-    await expect(
-      page.getByRole('heading', { name: 'Wie soll deine Seite aussehen?' })
-    ).toBeVisible();
-    await page.getByRole('button', { name: /Weiter/ }).click();
-    await page.locator('#description').fill(DESCRIPTION);
-    await page.getByRole('button', { name: /Seite generieren/ }).click();
-    await expect.poll(() => state.site?.subdomain ?? null).toBe(HANDLE);
-    await expect(page).toHaveURL(new RegExp(`/sites/${HANDLE}$`));
-    expect(state.createBodies[0]).toMatchObject({
-      subdomain: HANDLE,
-      site_title: GENERATED.hero.heading,
-    });
+    // The creator is a conversation with the model, which has no stand-in here. Play what its
+    // tool cards do instead: `site_skizze` fires a sketch, `site_anlegen` creates the Website
+    // (server-side, here through the stubbed API) and fires the created event.
+    await expect(page.getByRole('button', { name: 'Starten' })).toBeVisible({ timeout: 15_000 });
+    const fire = (type: string, detail: SiteSketchEventDetail | SiteCreatedEventDetail) =>
+      page.evaluate(({ type, detail }) => window.dispatchEvent(new CustomEvent(type, { detail })), {
+        type,
+        detail,
+      });
+    await fire(SITE_SKETCH_EVENT, { name: 'Anna Beispiel', ueber: DESCRIPTION });
+    await expect(page.getByText('Anna Beispiel').first()).toBeVisible();
+    {
+      // The phone's lines fade in over 0.5 s; measure them settled, as reduced motion shows them.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const { violations } = await wcagAxe(page).analyze();
+      expect(violations, violations.map((v) => `${v.id}: ${v.help}`).join('\n')).toEqual([]);
+    }
 
-    // Edit and publish through the stubbed API; the editor needs Hocuspocus.
-    const headline = 'Zusammen für Musterstadt';
     const call = (method: string, path: string, body: unknown) =>
       page.evaluate(
         async ({ method, path, body }) => {
@@ -123,6 +130,23 @@ test.describe('Sites: Zugang und Anlegen', () => {
         },
         { method, path, body }
       );
+    expect(
+      // The page `site_anlegen` builds from the model's content.
+      await call('POST', '/api/sites/create', {
+        subdomain: HANDLE,
+        ...transformAiResponse(GENERATED),
+      })
+    ).toBe(200);
+    await fire(SITE_CREATED_EVENT, { adresse: HANDLE });
+    await page.getByRole('button', { name: 'Im Editor öffnen' }).click();
+    await expect(page).toHaveURL(new RegExp(`/sites/${HANDLE}$`));
+    expect(state.createBodies[0]).toMatchObject({
+      subdomain: HANDLE,
+      site_title: GENERATED.hero.heading,
+    });
+
+    // Edit and publish through the stubbed API; the editor needs Hocuspocus.
+    const headline = 'Zusammen für Musterstadt';
     const id = state.site?.id ?? '';
     expect(await call('PUT', `/api/sites/${id}`, { tagline: headline, legal: LEGAL })).toBe(200);
     expect(await call('POST', `/api/sites/${id}/publish`, { publish: true })).toBe(200);

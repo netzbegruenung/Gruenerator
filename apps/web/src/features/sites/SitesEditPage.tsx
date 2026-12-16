@@ -16,7 +16,11 @@ export function SitesEditPage() {
   const back = useHostAwareBack('/');
   // In the app's WebView the overview is the app's native screen: back closes the WebView.
   const exit = isEmbedded() ? back : undefined;
-  const { handle, postId } = useParams<{ handle: string; postId: string }>();
+  const params = useParams<{ handle: string; postId: string }>();
+  const postId = params.postId;
+  // `/sites/erstellen` has its own route (with the sidebar), so it carries no `:handle`.
+  const creating = useMatch('/sites/erstellen') !== null;
+  const handle = creating ? 'erstellen' : params.handle;
   const onBlog = useMatch('/sites/:handle/blog/*') !== null;
   const blog = useMemo(() => (onBlog ? { postId: postId ?? null } : null), [onBlog, postId]);
   const state: unknown = useLocation().state;
