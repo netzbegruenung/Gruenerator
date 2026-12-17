@@ -1,7 +1,11 @@
 import { type StudioAssetItem } from '@gruenerator/contracts';
+import { Button } from '@gruenerator/ui';
 import { type JSX } from 'react';
+import { PiArrowLeft } from 'react-icons/pi';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
+import { useHostAwareBack } from '../../../hooks/useHostAwareBack';
+import { hasNativeEditorBar } from '../../../hooks/useNativeEditorBar';
 import { ToolBackLink } from '../../studio-tools/components/ToolUi';
 import { profilbildAssetHref } from '../../studio-tools/utils/galleryAsset';
 
@@ -19,6 +23,7 @@ const StickerCreatorPage = (): JSX.Element => {
   const [params] = useSearchParams();
   const returnTo = parseReturn(params.get('return'));
   const embedded = isEmbedded();
+  const back = useHostAwareBack(GALLERY_PATH);
 
   return (
     <StickerCreator
@@ -35,12 +40,26 @@ const StickerCreatorPage = (): JSX.Element => {
       headerStart={
         returnTo === 'profilbild' ? (
           <ToolBackLink to="/studio/profilbild" label="Zurück zum Profilbild" />
-        ) : embedded ? null : (
+        ) : embedded ? (
+          // App binaries without the native editor bar: the page's own way out.
+          hasNativeEditorBar() ? null : (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Schließen"
+              title="Schließen"
+              onClick={back}
+            >
+              <PiArrowLeft aria-hidden="true" className="size-5" />
+            </Button>
+          )
+        ) : (
           // The web gallery would lead out of the pinned page in the app.
           <ToolBackLink to={GALLERY_PATH} label="Zurück zur Galerie" />
         )
       }
       returnTo={returnTo}
+      nativeBarTitle="Sticker erstellen"
       {...(returnTo === 'profilbild'
         ? {
             onCreated: (item: StudioAssetItem) =>

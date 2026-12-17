@@ -20,6 +20,9 @@ describe('headerKind', () => {
     expect(headerKind('/office/abc-123')).toBe('editor');
     expect(headerKind('/sites/anna')).toBe('editor');
     expect(headerKind('/studio/profilbild?share=abc')).toBe('editor');
+    expect(headerKind('/studio/sticker/neu')).toBe('editor');
+    // The gallery is no editor.
+    expect(headerKind('/studio/sticker')).toBe('plain');
   });
 
   it('keeps the plain bar for the site creator, which is no editor', () => {
@@ -97,6 +100,7 @@ const WAY_OUT: Record<string, readonly string[]> = {
   '/studio/druck/': ['apps/web/src/features/vorlagen/PrintVorlageInstantiatePage.tsx'],
   '/sites/': ['apps/web/src/features/sites/SitesEditPage.tsx'],
   '/studio/profilbild': ['apps/web/src/features/studio-tools/components/ProfilbildEditor.tsx'],
+  '/studio/sticker/neu': ['apps/web/src/features/studio-assets/creator/StickerCreatorPage.tsx'],
 };
 
 describe('every self-chromed surface has a way out', () => {

@@ -37,6 +37,8 @@ export const SELF_CHROMED_PATH_PREFIXES: readonly string[] = [
   '/sites/',
   // `ProfilbildEditor` — title, share (downloads) and "Anderes Foto" in the menu.
   '/studio/profilbild',
+  // `StickerCreatorPage` — title and save ("Speichern"); the kind toggle stays in the page.
+  '/studio/sticker/neu',
 ];
 
 /** Under a listed prefix, but no editor: the site creator reports no state and keeps its bar. */
@@ -112,6 +114,8 @@ const SURFACES: Record<string, { shape: EmbeddedSurfaceShape; title: string }> =
   '/sites/': { shape: 'office', title: 'Website' },
   // A stage under the bar and the tool tabs below, like the canvas editor.
   '/studio/profilbild': { shape: 'canvas', title: 'Profilbild' },
+  // The same frame: a stage under the bar, the controls below.
+  '/studio/sticker/neu': { shape: 'canvas', title: 'Sticker erstellen' },
 };
 
 /**
