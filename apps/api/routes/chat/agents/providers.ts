@@ -1,10 +1,10 @@
 /**
- * AI Provider Configuration
- * Manages Mistral and LiteLLM providers for the chat service
+ * Chat-Modelle: der Modellwähler (`AVAILABLE_MODELS`), die Kontextfenster je
+ * Wähler-ID und die Ketten des agentischen Loops. Gebaut wird jedes Modell in
+ * services/ai/providers.ts (`getModel`).
  */
 
 import { env } from '../../../config/env.js';
-import { withGemmaChannelFilter } from '../../../services/ai/gemmaChannelFilter.js';
 import {
   GEMMA_31B_ALTERNATE,
   GEMMA_31B_ON_CORTECS,
@@ -12,9 +12,7 @@ import {
   GEMMA_31B_ON_MELIOUS_ECO,
   GEMMA_31B_PRIMARY,
 } from '../../../services/ai/gemmaHosts.js';
-import { retireLiteLLM } from '../../../services/ai/litellmRetired.js';
 import {
-  assertModelTargetAllowed,
   filterLarge4Stages,
   providerAllowedInChain,
 } from '../../../services/ai/modelCostPolicy.js';
@@ -28,18 +26,8 @@ import {
   PANDA,
   PANDA_FALLBACK,
 } from '../../../services/ai/models.js';
-import { pickHealthyTarget } from '../../../services/ai/modelSiblings.js';
-import {
-  getGreenPTProvider,
-  getMeliousProvider,
-  getMistralChatModel,
-  getCortecsProvider,
-  isProviderConfigured,
-} from '../../../services/ai/providerInstances.js';
-import { getDefaultModel as getProviderDefaultModel } from '../../../services/ai/providers.js';
-import { withWireSafeToolCallIds } from '../../../services/ai/toolCallIds.js';
-import { withUsageTracking } from '../../../services/usage/usageModelMiddleware.js';
-import { createLogger } from '../../../utils/logger.js';
+import { isProviderConfigured } from '../../../services/ai/providerInstances.js';
+import { getModel as getModelFromFactory } from '../../../services/ai/providers.js';
 
 import {
   AVOID_AS_SYNTH,
@@ -54,8 +42,6 @@ import {
 import type { RouteOptions } from '../../../services/ai/providerInstances.js';
 import type { ProviderName } from '../../../services/ai/providers.js';
 import type { LanguageModel } from 'ai';
-
-const log = createLogger('chatProviders');
 
 /**
  * Wohin ein Zug mit Bildern geht, wenn die gewählte Lane keine Bilder kann —
@@ -615,127 +601,19 @@ export function getContextWindow(
 // repointed in the same change.
 export { isProviderConfigured };
 
+/**
+ * Die Chat-Tür: dieselbe Fabrik wie `services/ai/providers.ts`, nur mit
+ * `substituteMissingKey` — ein Chat-Zug, der auf einer anderen Lane antwortet,
+ * schlägt einen 500. Bis 12/2026 war das eine zweite, eigene Fabrik; sie wich
+ * NACH dem Kostenregel-Guard aus und buchte die Nutzung auf den Anbieter, der
+ * gar nicht angerufen wurde.
+ */
 export function getModel(
   provider: string,
   modelId: string,
   options: RouteOptions = {}
 ): LanguageModel {
-  // Ein zäh vermerktes Paar wird übersprungen statt abgewartet — siehe
-  // services/ai/modelSiblings.ts. Ohne Vermerk ändert sich hier nichts.
-  //
-  // `acceptTarget` MUSS hier durchgereicht werden. Dies ist die ZWEITE
-  // `getModel`-Tür neben der in `services/ai/providers.ts`, und es ist die, die
-  // der ganze Chat-Pfad benutzt (`responseStreamingService`, der Synth-Slot,
-  // `getRepairWriterFallback`). Nur an der anderen Tür gesetzt, wurde das
-  // Veto still verworfen und die Ausweichkette landete weiter auf
-  // `litellm/verdigado-pro` (= gpt-oss am Proxy) — der Fix hätte nichts
-  // bewirkt, und ein Test, der bloss das übergebene Options-Objekt prüft,
-  // hätte es nicht gemerkt.
-  // Dieselbe Stilllegung wie an der anderen Tür und aus demselben Grund vor
-  // allem anderen: services/ai/litellmRetired.ts.
-  const live = retireLiteLLM(provider, modelId);
-  // Das TATSÄCHLICHE Zielmodell vollständig auflösen, bevor der Guard prüft:
-  // ohne Modell-ID ist das der Provider-Default — bei `mistral` Large 4.
-  const requestedModel = live.model ?? modelId ?? getProviderDefaultModel(live.provider);
-  const healthy = pickHealthyTarget(live.provider, requestedModel, options.acceptTarget);
-  const lane = healthy ?? { provider: live.provider, model: requestedModel };
-
-  // Pre-Send-Guard der DE-Modellkosten-Regel: unmittelbar vor dem Versand das
-  // aufgelöste Zielmodell prüfen — für DE ohne Ultra-Freigabe darf kein Aufruf
-  // an Large 4 gehen (kontrollierter Abbruch + Alarm-Log, siehe modelCostPolicy.ts).
-  assertModelTargetAllowed(lane.provider, lane.model);
-
-  // Werkzeug-Aufruf-IDs werden erst hier leitungsfähig gemacht — siehe
-  // services/ai/toolCallIds.ts. Das ist die Tür, die der ganze Chat-Pfad
-  // benutzt, und damit die, über die der Wiederabspieler seine persistierten
-  // `tc_…`-IDs auf die Leitung schickt.
-  const model = withUsageTracking(
-    withWireSafeToolCallIds(instantiateModel(lane.provider, lane.model)),
-    lane.provider
-  );
-
-  return model;
-}
-
-/**
- * The key-missing divergence (Melious/Cortecs → Mistral or Melious) is DELIBERATE.
- *
- * The worker path (`services/ai/providers.ts`) throws without the API key.
- * This path substitutes another provider instead, because a chat turn that answers on a
- * different lane beats one that 500s. That is a real product decision, not
- * drift; it is logged at WARN. Do NOT "clean this up" by picking one side.
- */
-/**
- * Build the SDK model object for an ALREADY-CHOSEN provider/model pair.
- *
- * Was `resolveModel`, which is what `responseStreamingService` calls the
- * function that decides WHICH model a turn gets (user pick → auto policy →
- * agent default). Two different questions under one name, in the same call
- * chain; this one only constructs.
- */
-function instantiateModel(provider: string, modelId: string): LanguageModel {
-  switch (provider) {
-    case 'mistral':
-      return getMistralChatModel(modelId);
-    // Stillgelegt — `getModel` oben biegt den Namen bereits um; dieser Zweig
-    // fängt nur einen direkten Aufruf ab. Siehe services/ai/litellmRetired.ts.
-    case 'litellm':
-      return withGemmaChannelFilter(
-        getCortecsProvider().chat(retireLiteLLM('litellm', modelId).model ?? '')
-      );
-    // F0: gespeicherter Name eines abgeschalteten Hosts (Regolo, 30.09.2026).
-    // `getModel` oben biegt ihn bereits um; dieser Zweig fängt nur einen
-    // direkten Aufruf ab. Siehe services/ai/litellmRetired.ts.
-    case 'regolo':
-      return withGemmaChannelFilter(
-        getCortecsProvider().chat(retireLiteLLM('regolo', modelId).model ?? '')
-      );
-    case 'melious': {
-      // Seit Melious der Gemma-Primär ist (28.10.2026), spiegelt das den
-      // Cortecs-Zweig unten: Gemma bleibt Gemma, nur beim anderen Host.
-      const wantsGemma = !modelId || modelId === GEMMA_4_MELIOUS.model;
-      if (!env.MELIOUS_API_KEY && wantsGemma && env.CORTECS_API_KEY) {
-        log.warn(
-          `MELIOUS_API_KEY not set — answering on Cortecs Gemma 4 instead (requested "${modelId}")`
-        );
-        return withGemmaChannelFilter(getCortecsProvider().chat(GEMMA_4_31B_CORTECS.model));
-      }
-      if (!env.MELIOUS_API_KEY) {
-        log.warn(
-          `MELIOUS_API_KEY not set — answering on Mistral instead of Melious (requested "${modelId}")`
-        );
-        return getMistralChatModel(modelId);
-      }
-      return withGemmaChannelFilter(
-        getMeliousProvider().chat(
-          modelId || env.MELIOUS_DEFAULT_MODEL || GEMMA_31B_ON_MELIOUS.model
-        )
-      );
-    }
-    case 'greenpt':
-      return getGreenPTProvider().chat(
-        modelId || env.GREENPT_DEFAULT_MODEL || GREENPT_MISTRAL_MEDIUM.model
-      );
-    // Dieselbe Ersatzregel wie oben, aus demselben Grund — und hier zusätzlich,
-    // weil Cortecs vorausbezahlt ist: ein leeres Guthaben antwortet mit 401 wie
-    // ein fehlender Schlüssel, nur eben erst auf der Leitung. Der Schlüsseltest
-    // fängt den einen Fall früh ab, die Fallback-Kette den anderen.
-    case 'cortecs': {
-      if (!env.CORTECS_API_KEY) {
-        log.warn(
-          `CORTECS_API_KEY not set — answering on Melious Gemma 4 instead (requested "${modelId}")`
-        );
-        return withGemmaChannelFilter(getMeliousProvider().chat(GEMMA_4_MELIOUS.model));
-      }
-      return withGemmaChannelFilter(
-        getCortecsProvider().chat(modelId || GEMMA_4_31B_CORTECS.model)
-      );
-    }
-    case 'anthropic':
-      throw new Error('Anthropic provider is not yet implemented');
-    default:
-      throw new Error(`Unknown provider: ${provider}`);
-  }
+  return getModelFromFactory(provider, modelId, { ...options, substituteMissingKey: true });
 }
 
 /**

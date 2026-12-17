@@ -9,6 +9,7 @@
  */
 
 import { env } from '../../config/env.js';
+import { createLogger } from '../../utils/logger.js';
 import { withUsageTracking } from '../usage/usageModelMiddleware.js';
 
 import { withFallbackChain } from './fallbackModel.js';
@@ -50,6 +51,8 @@ import type { LanguageModel } from 'ai';
  * services/ai/modelDiscovery.ts) will; the rest are listed in the PR that
  * introduced this member.
  */
+const log = createLogger('aiProviders');
+
 export const PROVIDER_NAMES = ['mistral', 'litellm', 'melious', 'greenpt', 'cortecs'] as const;
 
 /**
@@ -232,7 +235,9 @@ export function getModel(
   // Ein zäh vermerktes Paar wird übersprungen statt abgewartet — siehe
   // services/ai/modelSiblings.ts. Ohne Vermerk ändert sich hier nichts.
   const healthy = pickHealthyTarget(live.provider, requestedModel, options.acceptTarget);
-  const lane = healthy ?? { provider: live.provider, model: requestedModel };
+  const picked = healthy ?? { provider: live.provider, model: requestedModel };
+  // Vor dem Guard: er muss das Ziel sehen, das wirklich angerufen wird.
+  const lane = options.substituteMissingKey ? substituteMissingKey(picked) : picked;
 
   // Pre-Send-Guard der DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md):
   // unmittelbar vor dem Versand das aufgelöste Zielmodell prüfen. Für DE
@@ -248,6 +253,42 @@ export function getModel(
     withWireSafeToolCallIds(instantiateModel(lane.provider, lane.model)),
     lane.provider
   );
+}
+
+/**
+ * Das Ziel, das ohne fehlenden API-Schlüssel erreichbar ist (`substituteMissingKey`).
+ *
+ * Gemma bleibt Gemma, nur beim anderen Host — seit Melious der Gemma-Primär
+ * ist (28.10.2026), spiegeln sich die beiden Zweige. Cortecs ist zusätzlich
+ * vorausbezahlt: ein leeres Guthaben antwortet mit 401 wie ein fehlender
+ * Schlüssel, nur eben erst auf der Leitung. Der Schlüsseltest fängt den einen
+ * Fall früh ab, die Ausweichkette den anderen.
+ */
+function substituteMissingKey(target: { provider: string; model: string }): {
+  provider: string;
+  model: string;
+} {
+  if (target.provider === 'melious' && !isProviderConfigured('melious')) {
+    const wantsGemma =
+      target.model === PROVIDER_DEFAULTS.melious || target.model === GEMMA_31B_ON_MELIOUS.model;
+    if (wantsGemma && isProviderConfigured('cortecs')) {
+      log.warn(
+        `MELIOUS_API_KEY not set — answering on Cortecs Gemma 4 instead (requested "${target.model}")`
+      );
+      return { provider: GEMMA_31B_ON_CORTECS.provider, model: GEMMA_31B_ON_CORTECS.model };
+    }
+    log.warn(
+      `MELIOUS_API_KEY not set — answering on Mistral instead of Melious (requested "${target.model}")`
+    );
+    return { provider: 'mistral', model: target.model };
+  }
+  if (target.provider === 'cortecs' && !isProviderConfigured('cortecs')) {
+    log.warn(
+      `CORTECS_API_KEY not set — answering on Melious Gemma 4 instead (requested "${target.model}")`
+    );
+    return { provider: GEMMA_31B_ON_MELIOUS.provider, model: GEMMA_31B_ON_MELIOUS.model };
+  }
+  return target;
 }
 
 function instantiateModel(provider: ProviderName | string, modelId?: string): LanguageModel {

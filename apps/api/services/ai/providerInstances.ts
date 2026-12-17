@@ -264,6 +264,14 @@ export interface RouteOptions {
    * eine Ebene höher fällt (z. B. AVOID_AS_SYNTH), gilt auch für den Ausweich.
    */
   acceptTarget?: (target: { provider: string; model: string }) => boolean;
+  /**
+   * Ohne API-Schlüssel auf einen anderen Anbieter ausweichen statt zu werfen
+   * (Melious ↔ Cortecs bei Gemma, sonst Mistral). Die Chat-Tür setzt das: ein
+   * Zug, der auf einer anderen Lane antwortet, schlägt einen 500. Hintergrund-
+   * und Worker-Pfade lassen es aus und scheitern laut — eine bewusste
+   * Produktentscheidung, keine Drift.
+   */
+  substituteMissingKey?: boolean;
 }
 
 /**
