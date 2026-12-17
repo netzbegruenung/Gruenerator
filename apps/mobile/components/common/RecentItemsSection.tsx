@@ -93,7 +93,8 @@ export function RecentItemsSection({
   onActions,
   renderThumbnail,
 }: {
-  title: string;
+  /** Null leaves the items without a heading (Sites: the own sites sit under the page greeting). */
+  title: string | null;
   items: RecentItem[];
   isLoading?: boolean;
   /** Hue for the thumbnail placeholders — pass the tab's own. */
@@ -128,12 +129,13 @@ export function RecentItemsSection({
   // The view mode is already decided when the items are still on their way, and
   // so is `cardWidth` — so the placeholder can be the real arrangement: the
   // 4:3 cards at their measured width, or the 48-dp rows of the list.
-  const heading = (
-    <View style={styles.header}>
-      <Text style={[styles.sectionTitle, { color: theme.text }]}>{title}</Text>
-      {headerRight}
-    </View>
-  );
+  const heading =
+    title || headerRight ? (
+      <View style={[styles.header, !title && styles.headerEnd]}>
+        {title ? <Text style={[styles.sectionTitle, { color: theme.text }]}>{title}</Text> : null}
+        {headerRight}
+      </View>
+    ) : null;
 
   if (isLoading) {
     return (
@@ -338,6 +340,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  headerEnd: { justifyContent: 'flex-end' },
   sectionTitle: {
     fontFamily: BODY_FONT,
     fontSize: 16,
