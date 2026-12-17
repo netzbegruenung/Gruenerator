@@ -81,7 +81,8 @@ export function CanvasMenuAt({
   }
   const target = menu.image ? imageTarget(selection, readDraft()) : null;
   return (
-    <PointerMenu doc={doc} menu={menu}>
+    // A new click opens a new menu: the position is measured once per menu (`PointerMenu`).
+    <PointerMenu key={`${menu.x}:${menu.y}`} doc={doc} menu={menu}>
       {target && (ownForm ? <OwnFormImageItem /> : <ImageItems target={target} />)}
       {menu.block && (
         <>

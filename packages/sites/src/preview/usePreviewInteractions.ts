@@ -14,6 +14,14 @@ export function selectionAt(target: Element | null): EditorSelection | null {
   return { blockId, itemId, path };
 }
 
+/**
+ * The photo that fills the head (Vollbild, Karte) is its ground, not a picture in it: a click on
+ * it selects the block like a click on any ground would. Its menu opens on a right-click.
+ */
+function isHeadPhoto(image: Element): boolean {
+  return image.closest('[data-block-type="hero"][data-ground="photo"]') !== null;
+}
+
 /** How long after a pointer press a focus still counts as that press (focus comes first). */
 const POINTER_FOCUS_MS = 800;
 
@@ -23,7 +31,8 @@ const POINTER_FOCUS_MS = 800;
  *
  * A click edits what it lands on: a text field takes the caret without the block toolbar, an
  * image (when `hasImage` says the selection has one) opens its menu at the pointer. A click on the block
- * itself, around its texts and images, brings the block toolbar. Tabbing in always brings it:
+ * itself, around its texts and images, brings the block toolbar; so does the photo that fills the
+ * head, which is the block's ground. Tabbing in always brings it:
  * the keyboard reaches the block's tools through it.
  */
 export function usePreviewSelection(
@@ -54,7 +63,10 @@ export function usePreviewSelection(
       // A link to another page switches the page; it selects nothing on this one.
       const target = event.target as Element | null;
       // The „+“ under a block picks a place for a new one; it selects nothing.
-      if (target?.closest?.('[data-editor-plus]')) return;
+      if (target?.closest?.('[data-editor-plus]')) {
+        useEditorStore.getState().closeCanvasMenu();
+        return;
+      }
       if (target?.closest?.('a[data-site-page]') && !target.closest('[data-inline-edit]')) return;
       const state = useEditorStore.getState();
       const selection = selectionAt(target);
@@ -64,7 +76,7 @@ export function usePreviewSelection(
         return;
       }
       const image = target?.closest?.('img');
-      if (image && hasImage?.(selection)) {
+      if (image && !isHeadPhoto(image) && hasImage?.(selection)) {
         // Focus comes before the click; the menu opens with the click, where the pointer is.
         // (No `instanceof MouseEvent`: the event comes from the frame's window, not this one.)
         if (event.type === 'click') {
@@ -90,7 +102,10 @@ export function usePreviewSelection(
       const selection = selectionAt(target);
       if (!selection) return;
       event.preventDefault();
-      const image = target?.closest?.('img') ?? null;
+      // On the head photo the darkening lies over the photo: the menu still offers the photo.
+      const head = target?.closest?.('[data-block-type="hero"][data-ground="photo"]');
+      const image =
+        target?.closest?.('img') ?? head?.querySelector('[data-field="profile_image"] img') ?? null;
       useEditorStore.getState().select(selection, {
         blockToolbar: false,
         canvasMenu: {

@@ -93,6 +93,43 @@ describe('usePreviewSelection', () => {
     expect(useEditorStore.getState().canvasMenu).toBeNull();
   });
 
+  it('takes a click on the photo filling the head as a click on its ground', () => {
+    const doc = buildDoc();
+    const hero = doc.querySelector('[data-block-id="hero"]')!;
+    hero.setAttribute('data-ground', 'photo');
+    render(<ImageHarness doc={doc} />);
+    act(() => doc.getElementById('portrait')?.click());
+    expect(useEditorStore.getState()).toMatchObject({
+      selection: { blockId: 'hero' },
+      blockToolbar: true,
+      canvasMenu: null,
+    });
+    // The right-click still offers the photo's menu.
+    act(() => {
+      doc
+        .getElementById('portrait')
+        ?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    });
+    expect(useEditorStore.getState().canvasMenu?.image).toBe(doc.getElementById('portrait'));
+  });
+
+  it('offers the head photo on a right-click on what lies over it', () => {
+    const doc = buildDoc();
+    const hero = doc.querySelector('[data-block-id="hero"]')!;
+    hero.setAttribute('data-ground', 'photo');
+    const photo = doc.createElement('div');
+    photo.setAttribute('data-field', 'profile_image');
+    photo.appendChild(doc.getElementById('portrait')!);
+    hero.appendChild(photo);
+    render(<ImageHarness doc={doc} />);
+    act(() => {
+      doc
+        .getElementById('ground')
+        ?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    });
+    expect(useEditorStore.getState().canvasMenu?.image).toBe(doc.getElementById('portrait'));
+  });
+
   it('opens the menu of what is under a right-click, but leaves the text being written alone', () => {
     const doc = buildDoc();
     render(<ImageHarness doc={doc} />);
