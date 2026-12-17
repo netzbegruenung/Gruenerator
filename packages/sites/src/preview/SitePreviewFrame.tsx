@@ -39,6 +39,14 @@ const EDITOR_FRAME_CSS = `
    60 % black overlay that is the highlight token, not a fixed green. */
 [data-field]:hover { outline: 2px dashed var(--site-color-focus); outline-offset: 2px; }
 [data-editor-active] { outline: 2px solid var(--site-color-focus); outline-offset: 2px; }
+/* Under the pointer a block (and the header menu, which opens its settings) shows a faint line;
+   the selected one the full one. */
+[data-block-id]:hover:not([data-editor-selected]),
+header nav:hover {
+  outline: 2px solid color-mix(in srgb, var(--site-color-focus) 70%, transparent);
+  outline-offset: -2px;
+}
+header nav { cursor: pointer; }
 [data-block-id][data-editor-selected] { outline: 2px solid var(--site-color-focus); outline-offset: -2px; }
 [data-item-id][data-editor-selected] { outline: 3px solid var(--site-color-focus); outline-offset: 3px; }
 /* A hidden block stays on the canvas greyed out, with a mark to show it again (HiddenBlockRow);
