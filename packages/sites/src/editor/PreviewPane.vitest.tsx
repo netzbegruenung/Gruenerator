@@ -24,6 +24,8 @@ vi.mock('../preview/SitePreviewFrame', () => ({
 }));
 // The canvas asks the blog for its published articles; none here.
 vi.mock('../blog/blogApi', () => ({ useLatestPostsPreview: () => [] }));
+// The page bar has its own tests (floating/PageDock.vitest.tsx).
+vi.mock('./floating/PageDock', () => ({ PageDock: () => null }));
 vi.mock('../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),
 }));

@@ -301,7 +301,11 @@ test.describe('Sites: Editor-Raum', () => {
     test('admin: share dialog lists people and projects, axe clean', async ({ page }) => {
       const room = await openEditor(page, 'admin');
       try {
-        await page.getByRole('button', { name: 'Teilen' }).click({ timeout: 15_000 });
+        // Sharing sits in the site menu (the site's name in the bar), not on a button of its own.
+        await page
+          .getByRole('button', { name: GENERATED.hero.heading, exact: true })
+          .click({ timeout: 15_000 });
+        await page.getByRole('menuitem', { name: 'Teilen & Zugriff' }).click();
         const dialog = page.getByRole('dialog');
         await expect(dialog.getByRole('heading', { name: 'Personen' })).toBeVisible();
         await expect(dialog.getByRole('heading', { name: 'Projekte' })).toBeVisible();

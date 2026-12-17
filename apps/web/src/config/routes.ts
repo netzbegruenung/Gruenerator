@@ -1096,9 +1096,9 @@ const standardRoutes: RouteConfig[] = [
   { path: '/sites/erstellen', component: SitesEditPage, layoutMode: 'sidebarOnly' },
   // Only the creator's phone, for the app's native creator (it embeds this page).
   { path: '/sites/erstellen/vorschau', component: SitesEditPage, layoutMode: 'noChrome' },
-  { path: '/sites/:handle', component: SitesEditPage, layoutMode: 'immersive' },
-  { path: '/sites/:handle/blog', component: SitesEditPage, layoutMode: 'immersive' },
-  { path: '/sites/:handle/blog/:postId', component: SitesEditPage, layoutMode: 'immersive' },
+  // One route for the site and its blog (`blog`, `blog/<postId>`): switching between them keeps
+  // the editor mounted, so its draft session and open panel survive the move.
+  { path: '/sites/:handle/*', component: SitesEditPage, layoutMode: 'immersive' },
   { path: '/sites/login', component: SitesLegacyRedirect, layoutMode: 'immersive', public: true },
   { path: '/sites/demo', component: SitesLegacyRedirect, layoutMode: 'sidebarOnly' },
   { path: '/sites/edit', component: SitesLegacyRedirect, layoutMode: 'sidebarOnly' },

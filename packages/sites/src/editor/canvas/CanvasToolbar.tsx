@@ -1,10 +1,8 @@
 import {
-  SITE_BLOCKS_MAX,
   siteBlocksOf,
   siteBlockSpec,
   type SiteBlockType,
   type SiteCardType,
-  type SiteDraft,
 } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
 import { Button } from '@gruenerator/ui';
@@ -19,10 +17,8 @@ import {
   FiEyeOff,
   FiImage,
   FiPlus,
-  FiPlusSquare,
   FiSliders,
   FiTrash2,
-  FiX,
 } from 'react-icons/fi';
 
 import { useDraft, useDraftActions, useDraftReader } from '../../draft/SiteDraftContext';
@@ -31,6 +27,7 @@ import { SITE_BLOCK_UI } from '../blockUi';
 
 import { imageTarget } from './targets';
 import { type AnchorRect } from './useAnchorRect';
+import { useBlockCommands } from './useBlockCommands';
 
 const TOOLBAR_HEIGHT = 44;
 /** Rough width of the widest toolbar, to keep it on the canvas. */
@@ -140,25 +137,6 @@ function CardTools({ selection, type }: { selection: EditorSelection; type: Site
   );
 }
 
-/** Picks the place below the block and opens the block picker there (the canvas „+“ by keyboard). */
-function InsertBelowButton({ blockId }: { blockId: string }) {
-  const insertAfter = useEditorStore((s) => s.insertAfter);
-  const full = useDraft(
-    (d) =>
-      (d.pages.find((page) => page.blocks.some((block) => block.id === blockId))?.blocks.length ??
-        0) >= SITE_BLOCKS_MAX
-  );
-  return (
-    <ToolButton
-      label="Baustein darunter einfügen"
-      onClick={() => insertAfter(blockId)}
-      disabled={full}
-    >
-      <FiPlusSquare aria-hidden="true" />
-    </ToolButton>
-  );
-}
-
 /** Move, copy, hide and delete for any block but the profile, which is pinned on top. */
 function BlockTools({
   blockId,
@@ -169,56 +147,40 @@ function BlockTools({
   type: SiteBlockType;
   label: string;
 }) {
-  const actions = useDraftActions();
-  const select = useEditorStore((s) => s.select);
-  const pageBlocks = (d: SiteDraft) =>
-    d.pages.find((page) => page.blocks.some((block) => block.id === blockId))?.blocks ?? [];
-  const index = useDraft((d) => pageBlocks(d).findIndex((block) => block.id === blockId));
-  const count = useDraft((d) => pageBlocks(d).length);
-  const sameType = useDraft((d) => pageBlocks(d).filter((block) => block.type === type).length);
-  const hidden = useDraft((d) => pageBlocks(d)[index]?.hidden === true);
-  const { max } = siteBlockSpec(type);
-  const canCopy = count < SITE_BLOCKS_MAX && (max === null || sameType < max);
+  const commands = useBlockCommands(blockId, type);
+  const { hidden } = commands;
 
   return (
     <>
       <ToolButton
         label={`${label} nach oben`}
-        onClick={() => actions.moveBlock(blockId, index - 1)}
-        disabled={index <= 1}
+        onClick={commands.up.run}
+        disabled={commands.up.disabled}
       >
         <FiArrowUp aria-hidden="true" />
       </ToolButton>
       <ToolButton
         label={`${label} nach unten`}
-        onClick={() => actions.moveBlock(blockId, index + 1)}
-        disabled={index >= count - 1}
+        onClick={commands.down.run}
+        disabled={commands.down.disabled}
       >
         <FiArrowDown aria-hidden="true" />
       </ToolButton>
       <ToolButton
         label={`${label} doppeln`}
-        onClick={() => {
-          const copy = actions.duplicateBlock(blockId);
-          if (copy) select({ blockId: copy, itemId: null, path: null });
-        }}
-        disabled={!canCopy}
+        onClick={commands.copy.run}
+        disabled={commands.copy.disabled}
       >
         <FiCopy aria-hidden="true" />
       </ToolButton>
       <ToolButton
         label={`${label} ${hidden ? 'einblenden' : 'ausblenden'}`}
-        onClick={() => actions.setBlockHidden(blockId, !hidden)}
+        onClick={commands.hide.run}
         pressed={hidden}
       >
         {hidden ? <FiEye aria-hidden="true" /> : <FiEyeOff aria-hidden="true" />}
       </ToolButton>
-      <ToolButton
-        label={`${label} löschen`}
-        onClick={() => {
-          if (actions.removeBlock(blockId)) select(null);
-        }}
-      >
+      <ToolButton label={`${label} löschen`} onClick={commands.remove.run}>
         <FiTrash2 aria-hidden="true" />
       </ToolButton>
     </>
@@ -242,7 +204,6 @@ export function CanvasToolbar({
 }) {
   const panel = useEditorStore((s) => s.elementPanel);
   const openElementPanel = useEditorStore((s) => s.openElementPanel);
-  const select = useEditorStore((s) => s.select);
   const readDraft = useDraftReader();
   const type = useDraft(
     (d) => siteBlocksOf(d.pages).find((block) => block.id === selection.blockId)?.type ?? null
@@ -280,8 +241,6 @@ export function CanvasToolbar({
       style={{ top, left }}
       className="absolute z-20 flex max-w-[calc(100%-1rem)] items-center gap-0.5 overflow-x-auto rounded-lg border border-grey-200 bg-background-pure p-1 shadow-[0_4px_16px_rgba(0,0,0,0.12)] dark:border-grey-700"
     >
-      <span className="px-2 text-sm font-semibold whitespace-nowrap text-foreground">{label}</span>
-      <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-grey-200 dark:bg-grey-700" />
       {image && (
         <ToolButton label="Bild ändern" onClick={() => toggle('image')} pressed={panel === 'image'}>
           <FiImage aria-hidden="true" />
@@ -295,15 +254,10 @@ export function CanvasToolbar({
         pressed={panel === 'details'}
       >
         <FiSliders aria-hidden="true" />
-        <span className="hidden sm:inline">Bearbeiten</span>
       </ToolButton>
-      <InsertBelowButton blockId={selection.blockId} />
       {!siteBlockSpec(type).pinned && (
         <BlockTools blockId={selection.blockId} type={type} label={blockLabel} />
       )}
-      <ToolButton label="Auswahl aufheben" onClick={() => select(null)}>
-        <FiX aria-hidden="true" />
-      </ToolButton>
     </div>
   );
 }

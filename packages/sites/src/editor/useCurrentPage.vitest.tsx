@@ -57,7 +57,8 @@ describe('useCurrentPage', () => {
     act(() => useEditorStore.getState().focusPath('page', 'pages.p2.slug'));
     const state = useEditorStore.getState();
     expect(state.pageId).toBe('p2');
-    expect(state.sidebarTab).toBe('seite');
+    expect(state.sidebarTab).toBeNull();
+    expect(state.dockMenu).toBe('pages');
     expect(state.focusedField).toEqual({ panel: 'page', path: 'pages.p2.slug' });
     expect(screen.getByTestId('page')).toHaveTextContent('Über mich');
   });

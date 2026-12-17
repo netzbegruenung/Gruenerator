@@ -11,7 +11,12 @@ const canvas: EditorBarState = { title: 'Plakat', canEdit: true, canUndo: true, 
 
 describe('buildEditorBar', () => {
   it('draws title and close only for a plain page', () => {
-    expect(buildEditorBar('plain', canvas)).toEqual({ canRename: false, buttons: [], menu: [] });
+    expect(buildEditorBar('plain', canvas)).toEqual({
+      canRename: false,
+      buttons: [],
+      menu: [],
+      primary: null,
+    });
   });
 
   it('holds all three buttons disabled until the page reports', () => {
@@ -38,6 +43,13 @@ describe('buildEditorBar', () => {
     expect(visible({ ...canvas, canShare: false })).toEqual(['undo', 'redo']);
   });
 
+  it('passes a labelled primary action through, and none for a plain page', () => {
+    const primaryAction = { id: 'publish', label: 'Veröffentlichen' };
+    expect(buildEditorBar('editor', { ...canvas, primaryAction }).primary).toEqual(primaryAction);
+    expect(buildEditorBar('editor', canvas).primary).toBeNull();
+    expect(buildEditorBar('plain', { ...canvas, primaryAction }).primary).toBeNull();
+  });
+
   it('passes the page menu through', () => {
     const actions = [{ id: 'chat', label: 'Chat', checked: true }];
     expect(buildEditorBar('editor', { ...canvas, actions }).menu).toEqual(actions);
@@ -49,6 +61,16 @@ describe('titleMaxWidth', () => {
     expect(titleMaxWidth(390, buildEditorBar('editor', canvas))).toBe(150);
     const withMenu = buildEditorBar('editor', { ...canvas, actions: [{ id: 'a', label: 'A' }] });
     expect(titleMaxWidth(390, withMenu)).toBe(106);
+  });
+
+  it('leaves room for the primary button', () => {
+    const withPrimary = buildEditorBar('editor', {
+      ...canvas,
+      primaryAction: { id: 'publish', label: 'Veröffentlichen' },
+    });
+    expect(titleMaxWidth(430, withPrimary)).toBeLessThan(
+      titleMaxWidth(430, buildEditorBar('editor', canvas))
+    );
   });
 
   it('never squeezes the title to nothing', () => {

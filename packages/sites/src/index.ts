@@ -17,4 +17,6 @@ export {
   type SitesAssistantControls,
   type SitesAssistantSelection,
   type SitesAssistantTarget,
+  type SitesNativeEditorBar,
+  type SitesNativeEditorBarOptions,
 } from './SitesContext';

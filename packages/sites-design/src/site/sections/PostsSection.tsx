@@ -15,7 +15,7 @@ import { Placeholder } from '../Placeholder.js';
 /**
  * „Neueste Artikel“: the newest blog articles as cards, three in a row on the block's ground, or
  * two rows with a small picture. A public page without matching articles leaves the block out
- * (`renderSitePage`); the editor shows a placeholder.
+ * (`renderSitePage`); the editor canvas folds it to a row until one is live.
  */
 export function PostsSection({ ctx, place }: { ctx: SectionContext; place: Placement<'posts'> }) {
   const { copy } = ctx;
@@ -27,7 +27,12 @@ export function PostsSection({ ctx, place }: { ctx: SectionContext; place: Place
   const twoColumns = block.columns === 2;
 
   return (
-    <Section ctx={ctx} place={place} className="site:py-section">
+    <Section
+      ctx={ctx}
+      place={place}
+      className="site:py-section"
+      empty={posts.length === 0 || !links}
+    >
       <div className={`${CONTAINER} site:flex site:flex-col site:gap-8`}>
         <div className="site:flex site:flex-wrap site:items-end site:justify-between site:gap-x-6 site:gap-y-3">
           <div>
