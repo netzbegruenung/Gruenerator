@@ -6,8 +6,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, View, Text, Pressable, StyleSheet } from 'react-native';
 
 import { FRIENDS_KEY, useFriends } from '../../hooks/useFriends';
-import { useSettingsSheetStore } from '../../stores/settingsSheetStore';
 import { colors, spacing, borderRadius, BODY_FONT, chatType } from '../../theme';
+import { openFriendSettings } from '../settings/openSettings';
 
 import type { Theme } from '../../theme/colors';
 
@@ -46,8 +46,6 @@ export function FriendsSection({
       Alert.alert('Friend konnte nicht geöffnet werden', 'Bitte versuch es gleich noch einmal.');
     },
   });
-
-  const openSettings = useSettingsSheetStore((st) => st.openFriend);
 
   if (!friends.data) return null;
 
@@ -90,7 +88,7 @@ export function FriendsSection({
               {unread && <View style={[styles.dot, { backgroundColor: colors.primary[500] }]} />}
             </Pressable>
             <Pressable
-              onPress={() => openSettings(friend.id)}
+              onPress={() => openFriendSettings(friend.id)}
               accessibilityRole="button"
               accessibilityLabel={`Einstellungen von ${friend.title}`}
               hitSlop={4}

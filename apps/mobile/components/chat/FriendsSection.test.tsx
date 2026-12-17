@@ -3,17 +3,19 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 
-import { useSettingsSheetStore } from '../../stores/settingsSheetStore';
 import { lightTheme } from '../../theme/colors';
+
+import { openFriendSettings } from '../settings/openSettings';
 
 import { FriendsSection } from './FriendsSection';
 
 import type { ReactNode } from 'react';
 
 jest.mock('@gruenerator/shared/api', () => ({ getContractsClient: jest.fn() }));
+jest.mock('../settings/openSettings', () => ({ openFriendSettings: jest.fn() }));
 
 const list = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const thread = jest.fn<(...args: unknown[]) => Promise<unknown>>();
@@ -122,10 +124,6 @@ describe('FriendsSection', () => {
     expect(await screen.findByLabelText('Social Media, gestört')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Einstellungen von Social Media'));
 
-    const sheet = useSettingsSheetStore.getState();
-    expect(sheet.isOpen).toBe(true);
-    expect(sheet.detail).toBe('friendSettings');
-    expect(sheet.friendId).toBe('social');
-    await act(() => useSettingsSheetStore.getState().close());
+    expect(openFriendSettings).toHaveBeenCalledWith('social');
   });
 });
