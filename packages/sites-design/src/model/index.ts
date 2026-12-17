@@ -4,4 +4,4 @@
  * and its own siblings; `modelImports.vitest.ts` keeps it that way.
  */
 export { variantPreview, type PreviewBand } from './swatches.js';
-export { initialsOf, siteTilePreview, type SiteTileBand, type SiteTilePreview } from './tile.js';
+export { siteTileCover, type SiteTileCover } from './tile.js';

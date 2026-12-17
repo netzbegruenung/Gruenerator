@@ -105,7 +105,7 @@ export function SitesScreen() {
 
   let body;
   if (list.isLoading) {
-    body = <RecentItemsSection title="Meine Websites" items={[]} isLoading onOpen={() => {}} />;
+    body = <RecentItemsSection title={null} items={[]} isLoading onOpen={() => {}} />;
   } else if (list.isError || !sites) {
     body = (
       <View style={styles.message}>
@@ -131,7 +131,8 @@ export function SitesScreen() {
     body = sections.map((section, index) => (
       <View key={section.id} style={styles.section}>
         <RecentItemsSection
-          title={section.title}
+          // The own sites need no heading of their own: the greeting above already names them.
+          title={section.id === 'sites-mine' ? null : section.title}
           items={section.sites.map((site) => toSiteCard(site, publicOrigin))}
           accent={colors.primary[600]}
           onOpen={(card) =>

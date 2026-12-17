@@ -24,7 +24,7 @@ export {
   type SiteRenderMode,
 } from './model/visibility.js';
 export { backgroundSwatch, variantPreview } from './model/swatches.js';
-export { siteTilePreview } from './model/tile.js';
+export { siteTileCover } from './model/tile.js';
 export { blockOnPhoto } from './model/grounds.js';
 export { HEADED_BLOCK_TYPES } from './model/headingBar.js';
 export { sizedSrc } from './model/images.js';
