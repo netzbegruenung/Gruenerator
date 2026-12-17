@@ -31,6 +31,14 @@ describe('ContactSectionEditor', () => {
     expect(screen.getByLabelText('Telefon')).toHaveValue('050 1');
   });
 
+  it('holds the social media links of the site', async () => {
+    const { user, ydoc } = renderWithDraft(<ContactSectionEditor blockId={CONTACT} />);
+    await user.type(screen.getByLabelText('Instagram'), 'https://instagram.com/anna');
+    expect(decodeSiteDraft(ydoc).social_links).toEqual({
+      instagram: 'https://instagram.com/anna',
+    });
+  });
+
   it('has no address field', () => {
     renderWithDraft(<ContactSectionEditor blockId={CONTACT} />);
     expect(screen.queryByLabelText('Adresse')).toBeNull();

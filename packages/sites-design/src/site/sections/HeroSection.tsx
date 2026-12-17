@@ -24,11 +24,10 @@ import {
 } from '../layout.js';
 import { PortraitPlaceholder } from '../PortraitPlaceholder.js';
 import { SiteImage } from '../SiteImage.js';
-import { SocialLinks } from '../SocialLinks.js';
 
 type HeroProps = { ctx: SectionContext; place: Placement<'hero'> };
 
-/** Party line, greeting with the name, tagline and social links: the same in both layouts. */
+/** Party line, greeting with the name and tagline: the same in both layouts. Social links stand in the contact block. */
 function HeroText({ ctx, place }: HeroProps) {
   const { snapshot, mode, copy } = ctx;
   const headingId = `${place.anchor}-titel`;
@@ -87,7 +86,6 @@ function HeroText({ ctx, place }: HeroProps) {
           {editableText(ctx, 'tagline', copy.editTagline, tagline)}
         </p>
       )}
-      <SocialLinks links={snapshot.social_links} copy={copy} className="site:mt-8" />
     </>
   );
 }

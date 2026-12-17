@@ -35,7 +35,7 @@ describe('BlockForm', () => {
 
   it('leaves the look of the head to the toolbar and the block picker', () => {
     renderWithDraft(<BlockForm blockId="hero" />, { blocks: BLOCKS });
-    expect(screen.getByLabelText('Instagram')).toBeInTheDocument();
+    expect(screen.getByText('Kopfbereich')).toBeInTheDocument();
     expect(screen.queryByRole('radio', { name: 'Porträt' })).toBeNull();
   });
 

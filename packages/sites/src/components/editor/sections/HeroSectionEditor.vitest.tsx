@@ -23,9 +23,10 @@ describe('HeroSectionEditor', () => {
       page(layout)
     );
 
-  it('keeps only what the page cannot edit: social links, and the claim on a photo look', () => {
+  it('keeps only what the page cannot edit: the claim on a photo look', () => {
     view('portrait');
-    expect(screen.getByLabelText('Instagram')).toBeInTheDocument();
+    // Social media belongs to the contact block.
+    expect(screen.queryByLabelText('Instagram')).not.toBeInTheDocument();
     expect(screen.queryByText('Spruch')).not.toBeInTheDocument();
     // Name, tagline, portrait and look are edited on the page and from the toolbar.
     expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
