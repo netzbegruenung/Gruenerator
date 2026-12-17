@@ -86,6 +86,15 @@ export {
   type SearchDepthDef,
   type SearchDepthIconKey,
 } from './lib/composerControls';
+export {
+  MODEL_ANIMALS,
+  animalSvgXml,
+  visibleModelAnimals,
+  type ModelAnimal,
+  type ModelAnimalFigure,
+  type ModelAnimalId,
+} from './lib/modelAnimals';
+export { useAnimalModelMockStore } from './stores/animalModelMockStore';
 
 // Notebook retrieval depth — shared registry for the notebook page's tier control
 export {
