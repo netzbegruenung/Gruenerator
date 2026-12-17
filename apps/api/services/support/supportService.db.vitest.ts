@@ -53,8 +53,20 @@ vi.mock('../../utils/adminAuthz.js', () => ({
   listInstanceAdminIds: async () => [admin, envAdmin],
 }));
 
+const postGithubIssue = vi.hoisted(() =>
+  vi.fn(async (_input: { title: string; body: string; labels: string[] }) => ({
+    number: 42,
+    url: 'https://github.com/netzbegruenung/Gruenerator/issues/42',
+  }))
+);
+vi.mock('./githubIssues.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  postGithubIssue,
+}));
+
 const {
   countUnansweredThreads,
+  createIssueForThread,
   countUnreadReplies,
   createThread,
   InvalidScreenshotError,
@@ -129,6 +141,103 @@ describe.skipIf(!url)('Support (supportService)', () => {
     const opened = await readOwnThread(person, first.thread.id);
     expect(opened?.messages.map((m) => m.body)).toEqual([long, 'Noch etwas']);
     expect(await countUnansweredThreads()).toBe(2);
+  });
+
+  it('shows no github issue on a fresh thread', async () => {
+    const { thread } = await createThread(eva, { message: 'Ohne Issue' });
+    const opened = await readThreadAsAdmin(admin, thread.id);
+    expect(opened?.thread.githubIssue).toBeNull();
+    expect(typeof opened?.issueToolEnabled).toBe('boolean');
+  });
+
+  it('creates exactly one issue when two admins click at once', async () => {
+    const { thread } = await createThread(eva, { message: 'Export hängt, Eva' });
+    postGithubIssue.mockClear();
+    const input = {
+      kind: 'bug' as const,
+      title: 'Export hangs',
+      body: 'Eva says hi',
+      area: 'web' as const,
+    };
+    const results = await Promise.all([
+      createIssueForThread(thread.id, input),
+      createIssueForThread(thread.id, input),
+    ]);
+    expect(results.map((r) => r.kind).sort()).toEqual(['created', 'exists']);
+    expect(postGithubIssue).toHaveBeenCalledTimes(1);
+    const sent = postGithubIssue.mock.calls[0]![0];
+    expect(sent.body).not.toContain('Eva');
+    expect(sent.labels).toEqual(['support', 'bug', 'area: web']);
+    const opened = await readThreadAsAdmin(admin, thread.id);
+    expect(opened?.thread.githubIssue).toEqual({
+      number: 42,
+      url: 'https://github.com/netzbegruenung/Gruenerator/issues/42',
+    });
+  });
+
+  it('releases the reservation when GitHub rejects the issue', async () => {
+    const { thread } = await createThread(eva, { message: 'Noch ein Fehler' });
+    postGithubIssue.mockRejectedValueOnce(new Error('422'));
+    const input = { kind: 'bug' as const, title: 'T', body: 'B', area: 'web' as const };
+    await expect(createIssueForThread(thread.id, input)).rejects.toThrow('422');
+    const { rows } = await pool.query(
+      'SELECT github_issue_pending_at, github_issue_number FROM support_threads WHERE id = $1',
+      [thread.id]
+    );
+    expect(rows[0]).toEqual({ github_issue_pending_at: null, github_issue_number: null });
+    expect((await createIssueForThread(thread.id, input)).kind).toBe('created');
+  });
+
+  it('retries storing the issue when the first write fails', async () => {
+    const { thread } = await createThread(eva, { message: 'DB wackelt' });
+    const input = { kind: 'bug' as const, title: 'T', body: 'B', area: 'web' as const };
+    await pool.query(`
+      CREATE SEQUENCE test_fail_issue_write;
+      CREATE FUNCTION test_fail_issue_write() RETURNS trigger AS $$
+      BEGIN
+        -- nextval survives the rollback of the failed statement.
+        IF NEW.github_issue_number IS NOT NULL AND nextval('test_fail_issue_write') = 1 THEN
+          RAISE EXCEPTION 'transient';
+        END IF;
+        RETURN NEW;
+      END $$ LANGUAGE plpgsql;
+      CREATE TRIGGER test_fail_issue_write BEFORE UPDATE ON support_threads
+        FOR EACH ROW EXECUTE FUNCTION test_fail_issue_write();
+    `);
+    try {
+      expect((await createIssueForThread(thread.id, input)).kind).toBe('created');
+    } finally {
+      await pool.query(`
+        DROP TRIGGER test_fail_issue_write ON support_threads;
+        DROP FUNCTION test_fail_issue_write();
+        DROP SEQUENCE test_fail_issue_write;
+      `);
+    }
+    const { rows } = await pool.query(
+      'SELECT github_issue_pending_at, github_issue_number FROM support_threads WHERE id = $1',
+      [thread.id]
+    );
+    expect(rows[0]).toEqual({ github_issue_pending_at: null, github_issue_number: 42 });
+  });
+
+  it('frees a reservation left behind by a crash after a minute', async () => {
+    const { thread } = await createThread(eva, { message: 'Hängt fest' });
+    const input = { kind: 'bug' as const, title: 'T', body: 'B', area: 'web' as const };
+    await pool.query(
+      "UPDATE support_threads SET github_issue_pending_at = now() - interval '5 seconds' WHERE id = $1",
+      [thread.id]
+    );
+    expect((await createIssueForThread(thread.id, input)).kind).toBe('exists');
+    await pool.query(
+      "UPDATE support_threads SET github_issue_pending_at = now() - interval '2 minutes' WHERE id = $1",
+      [thread.id]
+    );
+    expect((await createIssueForThread(thread.id, input)).kind).toBe('created');
+  });
+
+  it('reports not_found for an unknown thread', async () => {
+    const input = { kind: 'bug' as const, title: 'T', body: 'B', area: 'web' as const };
+    expect((await createIssueForThread(randomUUID(), input)).kind).toBe('not_found');
   });
 
   it('keeps foreign threads closed to the person', async () => {

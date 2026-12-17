@@ -7,6 +7,28 @@ const readThreadAsAdmin = vi.fn();
 const replyAsAdmin = vi.fn();
 const setThreadStatusAsAdmin = vi.fn();
 const anyAttachment = vi.fn();
+const createIssueForThread = vi.fn();
+const draftIssueForThread = vi.fn();
+const githubIssuesConfigured = vi.fn();
+
+class GithubIssueError extends Error {
+  constructor(
+    message: string,
+    readonly status: number | null
+  ) {
+    super(message);
+  }
+}
+class SupportIssueDraftError extends Error {}
+
+vi.mock('../../services/support/githubIssues.js', () => ({
+  githubIssuesConfigured,
+  GithubIssueError,
+}));
+vi.mock('../../services/support/supportIssueDraft.js', () => ({
+  draftIssueForThread,
+  SupportIssueDraftError,
+}));
 
 vi.mock('../../utils/adminAuthz.js', () => ({ requireInstanceAdmin }));
 vi.mock('../../services/support/supportService.js', () => ({
@@ -16,6 +38,7 @@ vi.mock('../../services/support/supportService.js', () => ({
   replyAsAdmin,
   setThreadStatusAsAdmin,
   anyAttachment,
+  createIssueForThread,
   toDataUrl: (att: { mime: string; data: Buffer }) =>
     `data:${att.mime};base64,${att.data.toString('base64')}`,
 }));
@@ -38,7 +61,12 @@ beforeEach(() => {
   replyAsAdmin.mockReset().mockResolvedValue(null);
   setThreadStatusAsAdmin.mockReset().mockResolvedValue(null);
   anyAttachment.mockReset().mockResolvedValue(null);
+  createIssueForThread.mockReset().mockResolvedValue({ kind: 'not_found' });
+  draftIssueForThread.mockReset().mockResolvedValue(null);
+  githubIssuesConfigured.mockReset().mockReturnValue(true);
 });
+
+const issueBody = { kind: 'bug', title: 'T', body: 'B', area: 'web' };
 
 describe('adminSupportContractRouter', () => {
   it('refuses every route to non-admins before touching a thread', async () => {
@@ -51,6 +79,8 @@ describe('adminSupportContractRouter', () => {
       router.setStatus({ req, params, body: { status: 'resolved' } } as never),
       router.stats({ req } as never),
       router.attachment({ req, params } as never),
+      router.issueDraft({ req, params } as never),
+      router.createIssue({ req, params, body: issueBody } as never),
     ]);
     for (const res of results) expect(res.status).toBe(403);
     expect(requireInstanceAdmin).toHaveBeenCalledWith('admin-1', 'admin@example.org');
@@ -61,6 +91,8 @@ describe('adminSupportContractRouter', () => {
       setThreadStatusAsAdmin,
       countUnansweredThreads,
       anyAttachment,
+      draftIssueForThread,
+      createIssueForThread,
     ]) {
       expect(fn).not.toHaveBeenCalled();
     }
@@ -103,5 +135,61 @@ describe('adminSupportContractRouter', () => {
     });
     countUnansweredThreads.mockRejectedValue(new Error('db down'));
     expect((await router.stats({ req } as never)).status).toBe(500);
+  });
+
+  it('answers 503 for both issue routes without a GitHub token', async () => {
+    githubIssuesConfigured.mockReturnValue(false);
+    const router = await loadRouter();
+    for (const res of [
+      await router.issueDraft({ req, params } as never),
+      await router.createIssue({ req, params, body: issueBody } as never),
+    ]) {
+      expect(res).toEqual({
+        status: 503,
+        body: { success: false, message: 'Die GitHub-Anbindung ist nicht eingerichtet.' },
+      });
+    }
+    expect(draftIssueForThread).not.toHaveBeenCalled();
+    expect(createIssueForThread).not.toHaveBeenCalled();
+  });
+
+  it('returns the draft and 404 for an unknown thread', async () => {
+    const router = await loadRouter();
+    expect((await router.issueDraft({ req, params } as never)).status).toBe(404);
+    const draft = { kind: 'bug', title: 'T', body: 'B', area: 'web', reason: null };
+    draftIssueForThread.mockResolvedValue(draft);
+    expect(await router.issueDraft({ req, params } as never)).toEqual({ status: 200, body: draft });
+  });
+
+  it('answers 502 when the model cannot draft', async () => {
+    draftIssueForThread.mockRejectedValue(new SupportIssueDraftError('no tool call'));
+    const router = await loadRouter();
+    expect(await router.issueDraft({ req, params } as never)).toEqual({
+      status: 502,
+      body: { success: false, message: 'Der Entwurf konnte nicht erstellt werden.' },
+    });
+  });
+
+  it('creates the issue and maps exists and GitHub errors', async () => {
+    const router = await loadRouter();
+    const issue = { number: 9, url: 'https://github.com/netzbegruenung/Gruenerator/issues/9' };
+    createIssueForThread.mockResolvedValue({ kind: 'created', issue });
+    expect(await router.createIssue({ req, params, body: issueBody } as never)).toEqual({
+      status: 200,
+      body: issue,
+    });
+    expect(createIssueForThread).toHaveBeenCalledWith(params.id, issueBody);
+
+    createIssueForThread.mockResolvedValue({ kind: 'exists' });
+    expect(await router.createIssue({ req, params, body: issueBody } as never)).toEqual({
+      status: 409,
+      body: { success: false, message: 'Zu diesem Anliegen gibt es schon ein Issue.' },
+    });
+
+    createIssueForThread.mockRejectedValue(new GithubIssueError('nope', 422));
+    expect(await router.createIssue({ req, params, body: issueBody } as never)).toEqual({
+      status: 502,
+      body: { success: false, message: 'GitHub hat das Issue abgelehnt (Status 422).' },
+    });
   });
 });

@@ -7,9 +7,15 @@
 import { adminSupportContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { GithubIssueError, githubIssuesConfigured } from '../../services/support/githubIssues.js';
+import {
+  draftIssueForThread,
+  SupportIssueDraftError,
+} from '../../services/support/supportIssueDraft.js';
 import {
   anyAttachment,
   countUnansweredThreads,
+  createIssueForThread,
   listThreads,
   readThreadAsAdmin,
   replyAsAdmin,
@@ -34,6 +40,16 @@ const NOT_FOUND = {
   status: 404 as const,
   body: { success: false as const, message: 'Anliegen nicht gefunden.' },
 };
+
+const NOT_CONFIGURED = {
+  status: 503 as const,
+  body: { success: false as const, message: 'Die GitHub-Anbindung ist nicht eingerichtet.' },
+};
+
+const badGateway = (message: string) => ({
+  status: 502 as const,
+  body: { success: false as const, message },
+});
 
 const serverError = (message: string) => ({
   status: 500 as const,
@@ -100,6 +116,63 @@ export const adminSupportContractRouter = s.router(adminSupportContract, {
     } catch (error) {
       log.error('[adminSupport.setStatus] failed:', error);
       return serverError('Der Status konnte nicht geändert werden.');
+    }
+  },
+
+  issueDraft: async ({ req, params }) => {
+    const me = await admin(req);
+    if (!me) return FORBIDDEN;
+    if (!githubIssuesConfigured()) return NOT_CONFIGURED;
+    try {
+      const draft = await draftIssueForThread(params.id);
+      if (!draft) return NOT_FOUND;
+      log.info('[adminSupport.issueDraft]', {
+        adminId: me.id,
+        threadId: params.id,
+        kind: draft.kind,
+      });
+      return { status: 200 as const, body: draft };
+    } catch (error) {
+      log.error('[adminSupport.issueDraft] failed:', error);
+      if (error instanceof SupportIssueDraftError) {
+        return badGateway('Der Entwurf konnte nicht erstellt werden.');
+      }
+      return serverError('Der Entwurf konnte nicht erstellt werden.');
+    }
+  },
+
+  createIssue: async ({ req, params, body }) => {
+    const me = await admin(req);
+    if (!me) return FORBIDDEN;
+    if (!githubIssuesConfigured()) return NOT_CONFIGURED;
+    try {
+      const result = await createIssueForThread(params.id, body);
+      if (result.kind === 'not_found') return NOT_FOUND;
+      if (result.kind === 'exists') {
+        return {
+          status: 409 as const,
+          body: {
+            success: false as const,
+            message: 'Zu diesem Anliegen gibt es schon ein Issue.',
+          },
+        };
+      }
+      log.info('[adminSupport.createIssue]', {
+        adminId: me.id,
+        threadId: params.id,
+        issueNumber: result.issue.number,
+      });
+      return { status: 200 as const, body: result.issue };
+    } catch (error) {
+      log.error('[adminSupport.createIssue] failed:', error);
+      if (error instanceof GithubIssueError) {
+        return badGateway(
+          error.status === null
+            ? 'GitHub ist nicht erreichbar.'
+            : `GitHub hat das Issue abgelehnt (Status ${error.status}).`
+        );
+      }
+      return serverError('Das Issue konnte nicht angelegt werden.');
     }
   },
 

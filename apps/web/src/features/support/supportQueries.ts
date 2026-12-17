@@ -1,5 +1,8 @@
 import {
   type AdminSupportThreadResponse,
+  type SupportGithubIssue,
+  type SupportIssueCreateBody,
+  type SupportIssueDraft,
   type SupportSendBody,
   type SupportThreadResponse,
   type SupportThreadStatus,
@@ -209,6 +212,7 @@ export function useAdminSupportReply(threadId: string) {
     },
     onSuccess: (message) =>
       refreshAdmin(queryClient, threadId, (prev) => ({
+        ...prev,
         thread: { ...prev.thread, status: 'open', unanswered: false },
         messages: [...prev.messages, message],
       })),
@@ -227,6 +231,49 @@ export function useAdminSetThreadStatus(threadId: string) {
       return res.body.thread;
     },
     onSuccess: (thread) => refreshAdmin(queryClient, threadId, (prev) => ({ ...prev, thread })),
+  });
+}
+
+/** The server's own sentence, so the dialog shows why (409, 502, 503) rather than a status code. */
+function messageOf(body: unknown, fallback: string): string {
+  if (body && typeof body === 'object' && 'message' in body && typeof body.message === 'string') {
+    return body.message;
+  }
+  return fallback;
+}
+
+export function useAdminIssueDraft(threadId: string) {
+  return useMutation({
+    mutationFn: async (): Promise<SupportIssueDraft> => {
+      const res = await getContractsClient().adminSupport.issueDraft({
+        params: { id: threadId },
+      });
+      if (res.status !== 200) {
+        throw new Error(messageOf(res.body, 'Der Entwurf konnte nicht erstellt werden.'));
+      }
+      return res.body;
+    },
+  });
+}
+
+export function useAdminCreateIssue(threadId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: SupportIssueCreateBody): Promise<SupportGithubIssue> => {
+      const res = await getContractsClient().adminSupport.createIssue({
+        params: { id: threadId },
+        body,
+      });
+      if (res.status !== 200) {
+        throw new Error(messageOf(res.body, 'Das Issue konnte nicht angelegt werden.'));
+      }
+      return res.body;
+    },
+    onSuccess: (githubIssue) =>
+      refreshAdmin(queryClient, threadId, (prev) => ({
+        ...prev,
+        thread: { ...prev.thread, githubIssue },
+      })),
   });
 }
 
