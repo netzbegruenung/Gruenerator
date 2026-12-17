@@ -205,7 +205,7 @@ function readField(fields: Y.Map<unknown>, key: SiteFieldKey): SiteFieldValues[S
 
 /** Plain fields each block type keeps as single keys of its Y.Map (rich text lives apart). */
 const OWN_SCALARS: { [T in SiteBlockType]: readonly string[] } = {
-  hero: ['layout'],
+  hero: ['layout', 'kicker', 'greeting', 'buttonLabel'],
   about: ['title'],
   text: ['title', 'lead', 'imageUrl', 'imageFocus', 'imagePosition'],
   quote: ['text', 'author', 'role'],

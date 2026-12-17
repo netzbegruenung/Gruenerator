@@ -9,6 +9,7 @@ import {
 
 import { SECTION_ANCHORS } from '../../model/visibility.js';
 import {
+  blockField,
   CONTAINER,
   editableText,
   PILL_LINK,
@@ -29,11 +30,20 @@ function HeroText({ ctx, place }: HeroProps) {
   // Legacy rows may already store the greeting in the title: never greet twice.
   const name = stripGreeting(snapshot.site_title.trim());
   const tagline = snapshot.tagline.trim();
+  // Each line keeps its default text while the person has not written their own.
+  const kickerField = blockField(place.block, 'kicker');
+  const greetingField = blockField(place.block, 'greeting');
+  const kicker = place.block.kicker?.trim() || copy.partyShort;
+  const greeting = place.block.greeting?.trim() || copy.heroGreeting.trim();
 
   return (
     <>
-      <p className="site:mb-5 site:text-small site:font-[700] site:tracking-[0.08em] site:uppercase">
-        {copy.partyShort}
+      <p
+        data-field={kickerField}
+        data-default-text={ctx.edit ? '' : undefined}
+        className="site:mb-5 site:text-small site:font-[700] site:tracking-[0.08em] site:uppercase"
+      >
+        {editableText(ctx, kickerField, copy.partyShort, kicker)}
       </p>
       {name === '' && mode === 'preview' && !ctx.edit ? (
         <h1
@@ -49,7 +59,15 @@ function HeroText({ ctx, place }: HeroProps) {
           id={headingId}
           className="site:text-display site:text-heading site:hyphens-manual site:wrap-anywhere"
         >
-          {copy.heroGreeting}
+          {ctx.edit ? (
+            <>
+              <span data-field={greetingField} data-default-text="">
+                {ctx.edit.text(greetingField, copy.heroGreeting.trim())}
+              </span>{' '}
+            </>
+          ) : (
+            `${greeting} `
+          )}
           <span data-field="site_title">
             {editableText(ctx, 'site_title', copy.emptyName, name)}
           </span>
@@ -86,9 +104,13 @@ function actionTarget(ctx: SectionContext): string | null {
   return null;
 }
 
+const HERO_BUTTON = `${PILL_LINK} site:bg-action site:px-6 site:font-[700] site:text-action-ink`;
+
 /** The claim and one action: the hero text once a claim is set (the name moves to the header). */
 function ClaimText({ ctx, place }: HeroProps) {
   const href = actionTarget(ctx);
+  const labelField = blockField(place.block, 'buttonLabel');
+  const label = place.block.buttonLabel?.trim() || ctx.copy.claimAction;
   return (
     <div className="site:flex site:flex-col site:items-start site:gap-8">
       <h1
@@ -108,13 +130,16 @@ function ClaimText({ ctx, place }: HeroProps) {
               )
             )}
       </h1>
-      {href !== null && (
-        <a
-          href={href}
-          className={`${PILL_LINK} site:bg-action site:px-6 site:font-[700] site:text-action-ink`}
-        >
-          {ctx.copy.claimAction}
-        </a>
+      {ctx.edit ? (
+        <span data-field={labelField} data-default-text="" className={HERO_BUTTON}>
+          {ctx.edit.text(labelField, ctx.copy.claimAction)}
+        </span>
+      ) : (
+        href !== null && (
+          <a href={href} className={HERO_BUTTON}>
+            {label}
+          </a>
+        )
       )}
     </div>
   );

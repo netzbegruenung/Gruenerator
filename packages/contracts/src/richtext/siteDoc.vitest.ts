@@ -593,6 +593,14 @@ describe('hero claim', () => {
     expect(getHeroClaimFragment(ydoc, hero!.id).length).toBe(1);
   });
 
+  it('round-trips the own head texts and leaves empty ones out', () => {
+    const own = { kicker: 'Direktkandidatin', greeting: 'Moin, ich bin', buttonLabel: '' };
+    const ydoc = seeded(blocks().map((b) => (b.type === 'hero' ? { ...b, ...own } : b)));
+    const hero = decodeSiteDraft(ydoc).pages[0]!.blocks.find((b) => b.type === 'hero');
+    expect(hero).toMatchObject({ kicker: 'Direktkandidatin', greeting: 'Moin, ich bin' });
+    expect(hero).not.toHaveProperty('buttonLabel');
+  });
+
   it('leaves the claim out while its fragment holds no text', () => {
     const hero = decodeSiteDraft(seeded(blocks())).pages[0]!.blocks.find((b) => b.type === 'hero');
     expect(hero).not.toHaveProperty('claim');

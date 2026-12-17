@@ -84,6 +84,9 @@ span[data-inline-edit]:empty::before { content: attr(data-placeholder); opacity:
   font-style: italic;
 }
 :is([data-block-type='contact'], [data-block-type='heroImage']) [data-empty] { font-style: italic; }
+/* A field with a default text (the head's party line, greeting, button) publishes that text while
+   it is empty: it shows as content, not as a hint. */
+[data-default-text] span[data-inline-edit]:empty::before { opacity: 1; }
 [data-field]:has([data-inline-edit]:focus) { outline: 2px solid var(--site-color-focus); outline-offset: 2px; }
 .ProseMirror { white-space: pre-wrap; word-wrap: break-word; min-height: 1.5em; }
 /* The claim's highlight edited in place: the accent colour the page shows, not a marker pen. */

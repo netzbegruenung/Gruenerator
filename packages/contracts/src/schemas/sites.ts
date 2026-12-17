@@ -91,6 +91,8 @@ export const SITE_TITLE_MAX = 120;
 export const SITE_TAGLINE_MAX = 200;
 export const SITE_SECTION_TITLE_MAX = 120;
 export const SITE_ACTION_TEXT_MAX = 80;
+/** The page head's short lines: the line above the name and the greeting before it. */
+export const SITE_HERO_LINE_MAX = 80;
 export const SITE_URL_MAX = 500;
 export const SITE_THEMES_MAX = 6;
 export const SITE_TEXT_MAX_LENGTH = 6000;
@@ -326,6 +328,8 @@ export interface SiteBlockFields {
   claim: z.ZodOptional<typeof siteClaimSchema>;
   /** A picture a block may go without (the text block's). */
   optionalImage: z.ZodOptional<z.ZodType<string>>;
+  /** A text up to `max` characters that falls back to a default while absent. */
+  optionalText: (max: number) => z.ZodOptional<z.ZodType<string>>;
   imagePosition: z.ZodOptional<typeof siteImagePositionSchema>;
   columns: z.ZodOptional<typeof siteCardColumnsSchema>;
   postsCount: z.ZodOptional<typeof sitePostsCountSchema>;
@@ -340,7 +344,16 @@ export function siteBlockObjects(f: SiteBlockFields) {
     headingBar: f.headingBar,
   };
   return {
-    hero: z.object({ ...base, type: z.literal('hero'), layout: f.layout, claim: f.claim }),
+    hero: z.object({
+      ...base,
+      type: z.literal('hero'),
+      layout: f.layout,
+      claim: f.claim,
+      // Absent means the default text (party name, greeting, „Mitmachen“).
+      kicker: f.optionalText(SITE_HERO_LINE_MAX),
+      greeting: f.optionalText(SITE_HERO_LINE_MAX),
+      buttonLabel: f.optionalText(SITE_ACTION_TEXT_MAX),
+    }),
     about: z.object({
       ...base,
       type: z.literal('about'),
@@ -484,6 +497,7 @@ const ROW_BLOCKS = siteBlockObjects({
   layout: siteHeroLayoutSchema.optional(),
   claim: siteClaimSchema.optional(),
   optionalImage: urlField.optional(),
+  optionalText: (max) => z.string().max(max).optional(),
   imagePosition: siteImagePositionSchema.optional(),
   columns: siteCardColumnsSchema.optional(),
   postsCount: sitePostsCountSchema.optional(),
@@ -988,6 +1002,7 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
     layout: lenient(siteHeroLayoutSchema.optional(), undefined),
     claim: lenient(siteClaimSchema.optional(), undefined),
     optionalImage: lenient(snapshotImage.optional(), undefined),
+    optionalText: (max) => lenient(z.string().max(max).optional(), undefined),
     imagePosition: lenient(siteImagePositionSchema.optional(), undefined),
     columns: lenient(siteCardColumnsSchema.optional(), undefined),
     postsCount: lenient(sitePostsCountSchema.optional(), undefined),

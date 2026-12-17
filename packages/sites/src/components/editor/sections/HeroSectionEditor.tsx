@@ -59,8 +59,8 @@ export function HeroSectionEditor({ blockId }: { blockId: string }) {
     <div>
       <SectionHeading>Kopfbereich</SectionHeading>
       <p className="mb-md text-sm text-grey-600 dark:text-grey-400">
-        Name und Unterzeile änderst du direkt auf der Seite, das Bild per Klick darauf. Das Aussehen
-        wählst du oben in der Werkzeugleiste.
+        Alle Texte im Kopfbereich änderst du direkt auf der Seite, das Bild per Klick darauf. Das
+        Aussehen wählst du oben in der Werkzeugleiste.
       </p>
 
       {isPhotoHeroLayout(hero?.layout) && (

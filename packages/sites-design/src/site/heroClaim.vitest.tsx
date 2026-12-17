@@ -32,6 +32,28 @@ const h1 = (markup: string) =>
   new DOMParser().parseFromString(markup, 'text/html').querySelector('h1')?.textContent ?? '';
 const withHero = (patch: object) => withBlock(fullSnapshot(), 'hero', patch);
 
+describe('hero texts', () => {
+  it('keeps the default party line, greeting and button while none is written', () => {
+    const portrait = hero(withHero({ layout: 'portrait' }));
+    expect(portrait).toContain('Bündnis 90/Die Grünen');
+    expect(h1(portrait)).toBe('Hallo, ich bin Max Muster!');
+    expect(hero(withHero({ layout: 'vollbild', claim }))).toContain('>Mitmachen</a>');
+  });
+
+  it('shows the own party line, greeting and button text', () => {
+    const own = {
+      kicker: 'Direktkandidatin Pankow',
+      greeting: 'Moin, ich bin',
+      buttonLabel: 'Sei dabei',
+    };
+    const portrait = hero(withHero({ layout: 'portrait', ...own }));
+    expect(portrait).toContain('Direktkandidatin Pankow');
+    expect(portrait).not.toContain('Bündnis 90/Die Grünen');
+    expect(h1(portrait)).toBe('Moin, ich bin Max Muster!');
+    expect(hero(withHero({ layout: 'vollbild', claim, ...own }))).toContain('>Sei dabei</a>');
+  });
+});
+
 describe('hero claim', () => {
   it('shows the claim with its highlighted word and one action on the photo', () => {
     const markup = hero(withHero({ layout: 'vollbild', claim }));

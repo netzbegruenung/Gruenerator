@@ -73,6 +73,8 @@ const LEAF_LABELS: Record<string, string> = {
   text: 'Text',
   lead: 'Einleitung',
   claim: 'Spruch',
+  kicker: 'Dachzeile',
+  greeting: 'Begrüßung',
   author: 'Name',
   role: 'Funktion',
   buttonLabel: 'Knopf',

@@ -2,6 +2,7 @@ import {
   LEGAL_EMAIL_MAX,
   SITE_ABOUT_MAX_LENGTH,
   SITE_ACTION_TEXT_MAX,
+  SITE_HERO_LINE_MAX,
   SITE_CARD_TEXT_MAX,
   SITE_CLAIM_MAX,
   SITE_FAQ_ANSWER_MAX_LENGTH,
@@ -61,6 +62,11 @@ const isSiteText = (key: string): key is SiteTextKey => key in SITE_TEXT;
 
 /** Text leaves each block type renders in place, with their limits. */
 const BLOCK_TEXT: Partial<Record<SiteBlockType, Record<string, number>>> = {
+  hero: {
+    kicker: SITE_HERO_LINE_MAX,
+    greeting: SITE_HERO_LINE_MAX,
+    buttonLabel: SITE_ACTION_TEXT_MAX,
+  },
   about: { title: SITE_SECTION_TITLE_MAX },
   text: { title: SITE_SECTION_TITLE_MAX, lead: SITE_LEAD_MAX },
   quote: { text: SITE_QUOTE_MAX, author: SITE_PERSON_NAME_MAX, role: SITE_ROLE_MAX },
