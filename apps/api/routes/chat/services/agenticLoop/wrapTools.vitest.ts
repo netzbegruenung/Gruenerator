@@ -299,7 +299,7 @@ describe('wrapToolsForLoop', () => {
     // without loosening the cap that protects every other tool.
     const { ctx } = makeCtx({
       perCallTimeoutMs: 20,
-      perCallTimeoutOverridesMs: { research: 400 },
+      perCallTimeoutFor: (name) => (name === 'research' ? 400 : null),
     });
     const tools = wrapToolsForLoop(
       {
