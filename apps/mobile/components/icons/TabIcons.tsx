@@ -62,3 +62,19 @@ export function WorkplaceIcon({ color, size, strokeWidth = 1.5 }: IconProps) {
     </Svg>
   );
 }
+
+/**
+ * The two places' own glyphs, wherever Projekte or the Workplace is drawn (tab
+ * bar, Tools tiles): web's nav icons, not the shared tool keys. `null` for any
+ * other id, which then wears its `toolIconKey` glyph.
+ */
+export function placeIcon(id: string, size: number, color: string, active = false) {
+  switch (id) {
+    case 'projekte':
+      return <FolderCogIcon size={size} color={color} strokeWidth={active ? 2.1 : 1.8} />;
+    case 'studio':
+      return <WorkplaceIcon size={size} color={color} strokeWidth={active ? 1.8 : 1.5} />;
+    default:
+      return null;
+  }
+}
