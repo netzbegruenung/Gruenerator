@@ -303,9 +303,9 @@ export async function handleNotebookStream(
           })
         )
       : Promise.resolve(null);
-    // Prompt-Verlauf ist eine Ultra-Fähigkeit (profile.history). Die Stufen
-    // darunter verwerfen ihn für den Prompt AUSDRÜCKLICH — der Chat-Client hat
-    // immer den vollen Thread geschickt, und ohne dieses Gitter landete er
+    // Prompt-Verlauf steuert das Profil (profile.history, seit 17.12.2026 auf
+    // jeder Notebook-Stufe an). Ein Profil ohne ihn verwirft ihn AUSDRÜCKLICH —
+    // die Clients schicken immer den Thread, und ohne dieses Gitter landete er
     // unbudgetiert in den Modellnachrichten.
     let history = profile.history ? incomingHistory : [];
     if (!profile.history && incomingHistory.length > 0) {

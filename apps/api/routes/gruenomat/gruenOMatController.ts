@@ -108,7 +108,10 @@ router.post(
     await handleNotebookStream({
       req,
       res,
-      messages,
+      // Bewusst Einzelfrage: `fast` legt seit 17.12.2026 den Verlauf in den
+      // Prompt, der öffentliche Grün-O-Mat bleibt ohne (topicGuard und
+      // screenInput prüfen nur die letzte Frage).
+      messages: [lastUserMessage],
       collectionId,
       mode: 'fast',
       allowUserCollections: false,
