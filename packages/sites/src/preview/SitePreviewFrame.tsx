@@ -41,14 +41,18 @@ const EDITOR_FRAME_CSS = `
 [data-editor-active] { outline: 2px solid var(--site-color-focus); outline-offset: 2px; }
 [data-block-id][data-editor-selected] { outline: 2px solid var(--site-color-focus); outline-offset: -2px; }
 [data-item-id][data-editor-selected] { outline: 3px solid var(--site-color-focus); outline-offset: 3px; }
-/* A hidden block stays on the canvas so it can be shown again: its content dimmed, the note not. */
-[data-editor-hidden] { position: relative; }
-[data-editor-hidden] > * { opacity: 0.4; }
-[data-editor-hidden]::before {
-  content: 'Ausgeblendet'; position: absolute; top: 12px; left: 12px; z-index: 30;
-  padding: 4px 10px; border-radius: 999px; background: #ffffff; color: #1f1f1f;
-  font: 600 14px/1.4 system-ui, sans-serif; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+/* A hidden block stays on the canvas as one narrow row (HiddenBlockRow), so it can be shown again. */
+[data-editor-hidden] { position: relative; padding: 0 !important; background: #f7f7f5 !important; }
+[data-hidden-row] {
+  display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 24px;
+  border-block: 1px dashed #a3a3a0; color: #4a4a48; font: 500 15px/1.4 system-ui, sans-serif;
 }
+[data-hidden-row] button {
+  margin-left: auto; min-height: 44px; padding: 0 18px; border-radius: 999px; cursor: pointer;
+  border: 1px solid #c4c4c0; background: #ffffff; color: #1f1f1f; font: 600 15px/1 system-ui, sans-serif;
+}
+[data-hidden-row] button:hover { background: #efefec; }
+[data-hidden-row] button:focus-visible { outline: 2px solid var(--site-color-focus); outline-offset: 2px; }
 /* Where a block from the picker would land: a line under the block it follows, with its name. */
 [data-editor-insert-after] { position: relative; box-shadow: inset 0 -4px 0 var(--site-color-focus); }
 [data-editor-insert-after]::after {

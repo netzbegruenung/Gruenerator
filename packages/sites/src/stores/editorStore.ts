@@ -19,6 +19,9 @@ export interface EditorSelection {
   path: string | null;
 }
 
+/** The menus of the page bar over the preview. */
+export type DockMenu = 'pages' | 'order';
+
 /** The sidebar panel for the selection: the block's form or its image. */
 export type ElementPanel = 'details' | 'image';
 
@@ -41,6 +44,8 @@ interface EditorState {
   elementPanel: ElementPanel | null;
   /** The rail tab open in the sidebar. Never open together with `elementPanel`: one panel. */
   sidebarTab: SidebarTabId | null;
+  /** The page bar's open menu over the preview (pages, block order); null when none is. */
+  dockMenu: DockMenu | null;
   /** A field to focus once its form is mounted (publish issues jump there). */
   focusedField: FocusedField | null;
   highlightedElement: FocusedField | null;
@@ -56,6 +61,7 @@ interface EditorState {
   select: (selection: EditorSelection | null) => void;
   openElementPanel: (panel: ElementPanel | null) => void;
   openSidebarTab: (tab: SidebarTabId | null) => void;
+  openDockMenu: (menu: DockMenu | null) => void;
   /** Opens the form that holds `path` and focuses the field there. */
   focusPath: (panel: EditorPanel, path: string) => void;
   setHighlightedElement: (element: FocusedField | null) => void;
@@ -83,6 +89,7 @@ export const useEditorStore = create<EditorState>((set) => ({
   selection: null,
   elementPanel: null,
   sidebarTab: null,
+  dockMenu: null,
   focusedField: null,
   highlightedElement: null,
   insertPreview: null,
@@ -120,6 +127,8 @@ export const useEditorStore = create<EditorState>((set) => ({
       insertTarget: sidebarTab === 'bausteine' ? state.insertTarget : null,
     })),
 
+  openDockMenu: (dockMenu) => set({ dockMenu }),
+
   focusPath: (panel, path) =>
     set(
       panel === 'page'
@@ -127,7 +136,8 @@ export const useEditorStore = create<EditorState>((set) => ({
             pageId: pageIdOf(path),
             selection: null,
             elementPanel: null,
-            sidebarTab: 'seite',
+            sidebarTab: null,
+            dockMenu: 'pages',
             focusedField: { panel, path },
             insertTarget: null,
             highlightedElement: { panel, path },

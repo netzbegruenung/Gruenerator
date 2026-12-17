@@ -63,7 +63,7 @@ describe('CanvasToolbar', () => {
       elementPanel: null,
     });
     // Leaving the picker lets the place go.
-    useEditorStore.getState().openSidebarTab('seite');
+    useEditorStore.getState().openSidebarTab('einstellungen');
     expect(useEditorStore.getState().insertTarget).toBeNull();
   });
 

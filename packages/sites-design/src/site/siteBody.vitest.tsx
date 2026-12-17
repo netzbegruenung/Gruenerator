@@ -334,6 +334,25 @@ describe('block list', () => {
     expect(sections(html(s))).not.toContain('about');
   });
 
+  it("puts the editor's row in place of a hidden block's content", () => {
+    const edit = {
+      text: () => null,
+      richText: () => null,
+      hiddenBlock: (id: string, titleId: string) => (
+        <p id={titleId} data-row={id}>
+          ausgeblendet
+        </p>
+      ),
+    };
+    const s = withBlock(fullSnapshot(), 'about', { hidden: true });
+    const editing = renderToStaticMarkup(
+      <SiteBody snapshot={s} links={links} mode="preview" edit={edit} />
+    );
+    expect(editing).toMatch(
+      /<section[^>]*data-block-type="about"[^>]*data-editor-hidden=""[^>]*><p id="[^"]+-titel" data-row="[^"]+">ausgeblendet<\/p><\/section>/
+    );
+  });
+
   it('renders blocks in the order of the list', () => {
     const s = fullSnapshot();
     const [hero, ...rest] = homeBlocks(s);

@@ -35,6 +35,7 @@ import { InsertHandle } from './canvas/InsertHandle';
 import { useAnchorRect } from './canvas/useAnchorRect';
 import { CANVAS_DEVICE_WIDTH, EditorHeader, type CanvasDevice } from './EditorHeader';
 import { EditorSkeleton } from './EditorSkeleton';
+import { PageDock } from './floating/PageDock';
 import { PreviewDialog } from './PreviewDialog';
 import { usePublishControls } from './publish/usePublishControls';
 import { SiteShareDialog } from './share/SiteShareDialog';
@@ -74,6 +75,9 @@ function DraftPreview({ site, editable }: { site: SiteData; editable: boolean })
         onPageLink={setPage}
       />
       {editable && <CanvasOverlay doc={frameDoc} />}
+      {editable && (
+        <PageDock doc={frameDoc} handle={site.subdomain} postsLive={latestPosts.length} />
+      )}
     </div>
   );
 }
@@ -454,7 +458,7 @@ export function SiteEditor({
                   />
                 )}
               </div>
-              {role !== 'viewer' && <SiteSidebarPanel handle={site.subdomain} />}
+              {role !== 'viewer' && <SiteSidebarPanel />}
               {role === 'admin' && (
                 <SiteShareDialog
                   site={site}

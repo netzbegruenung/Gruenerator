@@ -4,6 +4,7 @@ import { lazy, Suspense, useMemo } from 'react';
 import { useDraft, useSiteYdoc } from '../draft/SiteDraftContext';
 
 import { blockTypeForPath, richTextBinding } from './fieldBindings';
+import { HiddenBlockRow } from './HiddenBlockRow';
 import { InlineText } from './InlineText';
 
 // Tiptap + ProseMirror load in their own chunk, only when the page is edited.
@@ -31,4 +32,5 @@ function InlineRichText({ path, placeholder }: { path: string; placeholder: stri
 export const SITE_EDIT_SLOTS: SiteEditSlots = {
   text: (field, placeholder) => <InlineText path={field} placeholder={placeholder} />,
   richText: (field, placeholder) => <InlineRichText path={field} placeholder={placeholder} />,
+  hiddenBlock: (blockId, titleId) => <HiddenBlockRow blockId={blockId} titleId={titleId} />,
 };

@@ -14,7 +14,6 @@ import { SITE_BLOCK_UI } from '../blockUi';
 import { SelectionForm } from '../canvas/SelectionForm';
 
 import { BlocksPanel } from './BlocksPanel';
-import { PagePanel } from './PagePanel';
 import { revealBlock } from './revealBlock';
 import { SIDEBAR_TABS, type SidebarTabId } from './tabs';
 
@@ -69,7 +68,7 @@ export function SiteSidebarTabs({
  * The panel beside the rail (a sheet on a phone): a rail tab, or the form of the block selected
  * on the page. Opening one closes the other (`editorStore`).
  */
-export function SiteSidebarPanel({ handle }: { handle?: string }) {
+export function SiteSidebarPanel() {
   const tab = useEditorStore((s) => s.sidebarTab);
   const elementPanel = useEditorStore((s) => s.elementPanel);
   const selection = useEditorStore((s) => s.selection);
@@ -108,9 +107,6 @@ export function SiteSidebarPanel({ handle }: { handle?: string }) {
             openElementPanel('details');
           }}
         />
-      ),
-      seite: (
-        <PagePanel selectedBlockId={selectedBlockId} onSelectBlock={selectBlock} handle={handle} />
       ),
       einstellungen: <SettingsPanel />,
     }[tab];

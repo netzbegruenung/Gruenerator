@@ -281,7 +281,8 @@ describe('usePublishControls', () => {
     );
     expect(useEditorStore.getState()).toMatchObject({
       pageId: 'p2',
-      sidebarTab: 'seite',
+      sidebarTab: null,
+      dockMenu: 'pages',
       focusedField: { panel: 'page', path: 'pages.p2.slug' },
     });
   });

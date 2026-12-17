@@ -92,7 +92,7 @@ describe('site sidebar', () => {
       within(nav)
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-label'))
-    ).toEqual(['Bausteine hinzufügen', 'Seite ordnen', 'Einstellungen']);
+    ).toEqual(['Bausteine hinzufügen', 'Einstellungen']);
 
     await user.click(screen.getByRole('button', { name: 'Einstellungen' }));
     expect(screen.getByRole('region', { name: 'Einstellungen' })).toHaveTextContent(
@@ -170,7 +170,7 @@ describe('site sidebar', () => {
       within(nav)
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-label'))
-    ).toEqual(['Bausteine hinzufügen', 'Blog', 'Seite ordnen', 'Einstellungen']);
+    ).toEqual(['Bausteine hinzufügen', 'Blog', 'Einstellungen']);
     await user.click(screen.getByRole('button', { name: 'Blog' }));
     expect(screen.getByRole('status', { name: 'Adresse' })).toHaveTextContent('/sites/anna/blog');
     unmount();

@@ -1,5 +1,5 @@
 import { type IconType } from 'react-icons';
-import { FiFileText, FiLayers, FiMessageCircle, FiPlusSquare, FiSettings } from 'react-icons/fi';
+import { FiFileText, FiMessageCircle, FiPlusSquare, FiSettings } from 'react-icons/fi';
 
 /** The rail's tabs, in rail order. */
 export const SIDEBAR_TABS = [
@@ -8,7 +8,6 @@ export const SIDEBAR_TABS = [
   { id: 'bausteine', label: 'Bausteine', ariaLabel: 'Bausteine hinzufügen', icon: FiPlusSquare },
   // Not a panel: the blog is a workspace of its own (`/sites/<handle>/blog`); the rail stays.
   { id: 'blog', label: 'Blog', ariaLabel: 'Blog', icon: FiFileText },
-  { id: 'seite', label: 'Seite', ariaLabel: 'Seite ordnen', icon: FiLayers },
   { id: 'einstellungen', label: 'Einstellungen', ariaLabel: 'Einstellungen', icon: FiSettings },
 ] as const satisfies readonly { id: string; label: string; ariaLabel: string; icon: IconType }[];
 

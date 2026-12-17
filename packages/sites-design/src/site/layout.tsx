@@ -26,6 +26,11 @@ export type SiteCopy = ReturnType<typeof siteCopy>;
 export interface SiteEditSlots {
   text(field: string, placeholder: string): ReactNode;
   richText(field: string, placeholder: string): ReactNode;
+  /**
+   * Stands in for a hidden block's content on the editor canvas (a row to show it again);
+   * `titleId` names the section (its `aria-labelledby`).
+   */
+  hiddenBlock?(blockId: string, titleId: string): ReactNode;
 }
 
 export interface SectionContext {
@@ -145,6 +150,10 @@ export function Section({
   className?: string;
   children: ReactNode;
 }) {
+  const hiddenRow =
+    ctx.edit?.hiddenBlock && place.block.hidden
+      ? ctx.edit.hiddenBlock(place.block.id, `${place.anchor}-titel`)
+      : null;
   return (
     <section
       data-block-id={place.block.id}
@@ -157,7 +166,7 @@ export function Section({
       {...(place.joinedBelow ? { 'data-joined-below': '' } : {})}
       className={`${className} ${JOIN}`}
     >
-      {children}
+      {hiddenRow ?? children}
     </section>
   );
 }
