@@ -62,7 +62,7 @@ export function SiteShell({
   const copy = siteCopy(snapshot.locale);
   // The first block is the hero; a full photo there carries the header (legal pages have none).
   const top = visible[0];
-  const overPhoto = backHome === null && heroOnPhoto(top, snapshot.profile_image !== '');
+  const overPhoto = backHome === null && heroOnPhoto(top);
   return (
     <div
       data-ground="paper"
@@ -113,13 +113,7 @@ export function SiteBody({
   const blocks = visibleBlocks(snapshot, mode, Boolean(edit), page.id);
   const shown = blocks.filter((block) => !block.hidden);
   const anchors = blockAnchors(blocks);
-  const grounds = blockGrounds(
-    blocks,
-    snapshot.variant,
-    snapshot.locale,
-    snapshot.profile_image !== '',
-    home ? null : 'paper'
-  );
+  const grounds = blockGrounds(blocks, snapshot.variant, snapshot.locale, home ? null : 'paper');
   const joined = joinedToAbove(blocks, grounds);
   const below = new Map<string, boolean>();
   shown.forEach((block, i) => {
@@ -202,10 +196,7 @@ export function SiteBlockPreview({ snapshot }: { snapshot: PublishedSiteSnapshot
         ? { posts: SAMPLE_POSTS, links: sitePaths('beispiel').blogPaths }
         : null,
   };
-  const ground =
-    blockGrounds(blocks, snapshot.variant, snapshot.locale, snapshot.profile_image !== '').get(
-      block.id
-    ) ?? 'paper';
+  const ground = blockGrounds(blocks, snapshot.variant, snapshot.locale).get(block.id) ?? 'paper';
   return (
     <div data-ground="paper">
       {renderBlock(

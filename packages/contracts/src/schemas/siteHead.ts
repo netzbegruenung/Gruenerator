@@ -23,15 +23,30 @@ export function heroLook(block: { layout?: SiteHeroLayout | undefined }): SiteHe
   return block.layout ?? DEFAULT_SITE_HERO_LAYOUT;
 }
 
-/** The portrait fills the head (full photo or card): the site header lies over it. */
-export function heroOnPhoto(block: HeadLike | undefined, hasPortrait: boolean): boolean {
-  return block?.type === 'hero' && isPhotoHeroLayout(block.layout) && hasPortrait;
+/**
+ * The photo of a full-photo head without an own portrait: a sunflower field at sunset from the
+ * stock library (Unsplash licence, served by our image route like every stock pick). It counts as
+ * the portrait wherever the page asks whether the head lies on a photo.
+ */
+export const HERO_FALLBACK_BACKDROP =
+  '/api/image-picker/stock-image/mike-marrah-vKNjdRBqep0-unsplash.jpg';
+
+/** The photo a full-photo head shows: the portrait, else the stock photo. */
+export function heroBackdrop(profileImage: string): string {
+  return profileImage !== '' ? profileImage : HERO_FALLBACK_BACKDROP;
+}
+
+/**
+ * The photo fills the head (Vollbild or Karte), the own portrait or the stock photo: the site
+ * header lies over it.
+ */
+export function heroOnPhoto(block: HeadLike | undefined): boolean {
+  return block?.type === 'hero' && isPhotoHeroLayout(block.layout);
 }
 
 /** The claim replaces greeting and tagline: a head on the photo with a claim to show. */
 export function heroShowsClaim(
-  block: (HeadLike & { claim?: SiteClaim | undefined }) | undefined,
-  hasPortrait: boolean
+  block: (HeadLike & { claim?: SiteClaim | undefined }) | undefined
 ): boolean {
-  return heroOnPhoto(block, hasPortrait) && claimText(block?.claim) !== '';
+  return heroOnPhoto(block) && claimText(block?.claim) !== '';
 }

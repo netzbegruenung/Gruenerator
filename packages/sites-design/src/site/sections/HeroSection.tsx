@@ -1,6 +1,7 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import {
   claimRuns,
+  heroBackdrop,
   heroShowsClaim,
   isPhotoHeroLayout,
   stripGreeting,
@@ -69,12 +70,10 @@ function HeroText({ ctx, place }: HeroProps) {
 }
 
 export function HeroSection(props: HeroProps) {
-  const { block } = props.place;
-  if (!isPhotoHeroLayout(block.layout)) return <PortraitHero {...props} />;
-  return heroShowsClaim(block, props.ctx.snapshot.profile_image !== '') ? (
-    <ClaimHero {...props} />
+  return isPhotoHeroLayout(props.place.block.layout) ? (
+    <PhotoHero {...props} />
   ) : (
-    <FullBleedHero {...props} />
+    <PortraitHero {...props} />
   );
 }
 
@@ -138,48 +137,51 @@ function TextScrim() {
 }
 
 /**
- * A claim on the full photo. `vollbild`: the text stands on the photo over a `TextScrim`.
- * `karte`: the text stands on a deep green card at the bottom left, the photo stays untouched.
- */
-/**
- * A hero filled by the photo, with the text at the bottom. The site header lies over the photo
+ * A head filled by the photo, with the text at the bottom. The site header lies over the photo
  * (`SiteHeader` `overPhoto`), so the top padding clears the header and the dark band under it
  * (160 % of the header: 64 px sunflower square on phones, 92 px from md). Without that a long
  * claim or a short window pushes the text up under the band.
  */
 const PHOTO_HERO =
-  'site:relative site:isolate site:bg-[var(--site-palette-deeper)] site:flex site:min-h-[min(88svh,56rem)] site:items-end site:overflow-hidden site:pb-section';
-/** A sunflower field at sunset (Unsplash licence, from the stock library): the head without portrait. */
-const FALLBACK_BACKDROP = '/api/image-picker/stock-image/mike-marrah-vKNjdRBqep0-unsplash.jpg';
-const UNDER_HEADER =
-  'site:pt-[calc(var(--site-spacing-hero)+6.5rem)] site:md:pt-[calc(var(--site-spacing-hero)+9.25rem)]';
+  'site:relative site:isolate site:bg-[var(--site-palette-deeper)] site:flex site:min-h-[min(88svh,56rem)] site:items-end site:overflow-hidden site:pb-section site:pt-[calc(var(--site-spacing-hero)+6.5rem)] site:md:pt-[calc(var(--site-spacing-hero)+9.25rem)]';
 
-function ClaimHero({ ctx, place }: HeroProps) {
+/**
+ * Vollbild and Karte: the portrait (or the stock photo in its place) fills the head. `vollbild`
+ * sets the text on the photo over a `TextScrim`, `karte` on a deep green card at the bottom left.
+ * The text is the claim when there is one, else greeting and tagline.
+ */
+function PhotoHero({ ctx, place }: HeroProps) {
   const { snapshot } = ctx;
   const focus = snapshot.sections.profileImageFocus;
-  const card = place.block.layout === 'karte';
+  const text = heroShowsClaim(place.block) ? (
+    <ClaimText ctx={ctx} place={place} />
+  ) : (
+    <HeroText ctx={ctx} place={place} />
+  );
 
   return (
-    <Section ctx={ctx} place={place} className={`${PHOTO_HERO} ${UNDER_HEADER}`}>
+    // The deeper green under the photo keeps the white text readable while the photo loads.
+    <Section ctx={ctx} place={place} className={PHOTO_HERO}>
       <SiteImage
-        url={snapshot.profile_image}
+        url={heroBackdrop(snapshot.profile_image)}
         slot="heroBackdrop"
         field="profile_image"
         focus={focus}
+        // A portrait cut to a wide frame keeps the face: without a chosen point, aim high.
         className={`site:absolute site:inset-0 site:-z-20 ${focus ? '' : 'site:[&_img]:object-[50%_20%]'}`}
       />
       <div className={`${CONTAINER} site:w-full`}>
-        {card ? (
+        {place.block.layout === 'karte' ? (
           <div
             data-ground="deep"
             className="site:max-w-[38rem] site:min-w-0 site:bg-[var(--site-color-ground)] site:px-8 site:py-10 site:md:px-13 site:md:py-12"
           >
-            <ClaimText ctx={ctx} place={place} />
+            {text}
           </div>
         ) : (
           <div className="site:relative site:max-w-[40rem] site:min-w-0">
             <TextScrim />
-            <ClaimText ctx={ctx} place={place} />
+            {text}
           </div>
         )}
       </div>
@@ -217,59 +219,6 @@ function PortraitHero({ ctx, place }: HeroProps) {
               <PortraitPlaceholder className="site:aspect-[4/5] site:max-h-[70svh] site:w-full site:md:max-h-none" />
             </div>
           )}
-        </div>
-      </div>
-    </Section>
-  );
-}
-
-/**
- * Variant 2: the portrait fills the hero, the text sits at the bottom left over a `TextScrim`.
- * Without a portrait a stock photo fills it instead.
- */
-function FullBleedHero({ ctx, place }: HeroProps) {
-  const { snapshot, mode } = ctx;
-  const hasImage = snapshot.profile_image !== '';
-  const focus = snapshot.sections.profileImageFocus;
-
-  return (
-    <Section
-      ctx={ctx}
-      place={place}
-      // The photo ground is transparent: while the portrait loads (or fails), the white text
-      // would sit on the page's paper. The deeper green keeps it readable until then.
-      className={`${PHOTO_HERO} ${hasImage ? UNDER_HEADER : 'site:pt-hero'}`}
-    >
-      {hasImage ? (
-        <>
-          <SiteImage
-            url={snapshot.profile_image}
-            slot="heroBackdrop"
-            field="profile_image"
-            focus={focus}
-            // A portrait cut to a wide frame keeps the face: without a chosen point, aim high.
-            className={`site:absolute site:inset-0 site:-z-20 ${focus ? '' : 'site:[&_img]:object-[50%_20%]'}`}
-          />
-        </>
-      ) : (
-        // Without a portrait a stock photo fills the head, so the look shows what it is for.
-        // It stays the portrait's field: a click on it picks the own photo.
-        <div
-          data-field="profile_image"
-          {...(mode === 'preview' ? { 'data-empty': '' } : {})}
-          className="site:absolute site:inset-0 site:-z-20"
-        >
-          <SiteImage
-            url={FALLBACK_BACKDROP}
-            slot="heroBackdrop"
-            className="site:absolute site:inset-0"
-          />
-        </div>
-      )}
-      <div className={`${CONTAINER} site:w-full`}>
-        <div className="site:relative site:max-w-[40rem] site:min-w-0">
-          <TextScrim />
-          <HeroText ctx={ctx} place={place} />
         </div>
       </div>
     </Section>

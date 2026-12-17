@@ -1,4 +1,8 @@
-import { type PublishedSiteSnapshot, type SiteBlock } from '@gruenerator/contracts';
+import {
+  HERO_FALLBACK_BACKDROP,
+  type PublishedSiteSnapshot,
+  type SiteBlock,
+} from '@gruenerator/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
@@ -43,9 +47,11 @@ describe('SiteBody', () => {
     expect(full).toContain('data-ground="photo"');
     expect(full).toContain('fetchPriority="high"');
     expect(full).toContain('data-field="site_title"');
+    // Without a portrait the stock photo fills the head, still as the portrait's field.
     const bare = hero(html({ ...s, profile_image: '' }, 'preview'));
-    expect(bare).toContain('data-ground="deep"');
-    expect(bare).toContain('data-field="profile_image" data-empty=""');
+    expect(bare).toContain('data-ground="photo"');
+    expect(bare).toContain(HERO_FALLBACK_BACKDROP);
+    expect(bare).toContain('data-field="profile_image"');
   });
 
   it('paints the header white in every variant, even when an old row asks for colour', () => {
@@ -57,13 +63,14 @@ describe('SiteBody', () => {
     }
   });
 
-  it('lays the header over the photo of a full-bleed or card hero only', () => {
+  it('lays the header over the photo of a full-bleed or card hero only, own or stock', () => {
     const header = (markup: string) => /<header[^>]*>/.exec(markup)?.[0] ?? '';
     for (const layout of ['vollbild', 'karte'] as const) {
       const s = withBlock(fullSnapshot(), 'hero', { layout });
       expect(header(html(s))).toContain('data-over-photo=""');
       expect(header(html(s))).toContain('data-ground="photo"');
-      expect(header(html({ ...s, profile_image: '' }))).toBe('<header data-ground="paper">');
+      // The stock photo stands in for a missing portrait: the header lies over it too.
+      expect(header(html({ ...s, profile_image: '' }))).toContain('data-over-photo=""');
     }
     expect(header(html(fullSnapshot()))).toBe('<header data-ground="paper">');
   });

@@ -48,12 +48,13 @@ describe('hero claim', () => {
     expect(h1(markup)).toBe('Für ein Berlin, das zusammenhält');
   });
 
-  it('falls back to the greeting without a claim, a photo or a photo layout', () => {
+  it('falls back to the greeting without a claim or a photo layout', () => {
     const greeting = h1(hero(withHero({ layout: 'vollbild' })));
     expect(greeting).toContain('Max Muster');
     expect(h1(hero(withHero({ layout: 'karte' })))).toBe(greeting);
+    // The stock photo counts as a photo: a claim shows without an own portrait too.
     const noPhoto = { ...withHero({ layout: 'karte', claim }), profile_image: '' };
-    expect(h1(hero(noPhoto))).toBe(greeting);
+    expect(h1(hero(noPhoto))).toContain('zusammenhält');
     expect(h1(hero(withHero({ layout: 'portrait', claim })))).not.toContain('zusammenhält');
   });
 
@@ -72,7 +73,7 @@ describe('hero claim', () => {
       expect(section(withHero(patch))).toMatch(underHeader);
     }
     const noPhoto = { ...withHero({ layout: 'vollbild' }), profile_image: '' };
-    expect(section(noPhoto)).not.toMatch(underHeader);
+    expect(section(noPhoto)).toMatch(underHeader);
   });
 
   it('darkens the photo from the side of the text, not in an ellipse', () => {

@@ -207,11 +207,11 @@ function Subview({
 function VariantStatus() {
   const variant = useDraft((d) => d.variant);
   const blocks = useDraft((d) => d.pages[0]?.blocks ?? []);
-  const hasPortrait = useDraft((d) => d.profile_image !== '');
   const locale = useSiteLocale();
-  const colours = [
-    ...new Set(variantPreview(blocks, hasPortrait, variant, locale).map((b) => b.colour)),
-  ].slice(0, 3);
+  const colours = [...new Set(variantPreview(blocks, variant, locale).map((b) => b.colour))].slice(
+    0,
+    3
+  );
   return (
     <>
       <span aria-hidden="true" className="flex -space-x-1">
