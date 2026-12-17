@@ -42,6 +42,17 @@ const BLOG_ENTRY = '#blog';
 
 type NavEntry = { id: string; href: string; label: string; page: boolean };
 
+/** The person's menu settings (`sections.nav`): absent keys keep today's menu. */
+function navSettings(snapshot: PublishedSiteSnapshot) {
+  const nav = snapshot.sections.nav;
+  const hidden = new Set(nav?.hidden ?? []);
+  return {
+    shown: (key: string) => !hidden.has(key),
+    label: (key: string, fallback: string) => nav?.labels?.[key]?.trim() || fallback,
+    highlight: nav?.contactHighlight !== false,
+  };
+}
+
 /** Entries of a site with further pages or a blog, and the one the reader is on. With further
  * pages: the pages in order. A one-pager with a blog keeps its section links (from a blog page
  * they lead back to the home page) instead of a lone „Startseite“. The blog comes last. */
@@ -53,29 +64,41 @@ function navEntries(
   inBlog: boolean
 ): { entries: NavEntry[]; current: string } {
   const copy = siteCopy(snapshot.locale);
+  const settings = navSettings(snapshot);
   const home = snapshot.sections.pages[0]!;
   const further = furtherPages(snapshot);
-  const blog = links.blog
-    ? [{ id: BLOG_ENTRY, href: links.blog.index, label: copy.blog, page: false }]
-    : [];
+  const blog =
+    links.blog && settings.shown('blog')
+      ? [
+          {
+            id: BLOG_ENTRY,
+            href: links.blog.index,
+            label: settings.label('blog', copy.blog),
+            page: false,
+          },
+        ]
+      : [];
   const current = inBlog ? BLOG_ENTRY : sitePageOf(snapshot, pageId).id;
   if (further.length > 0) {
-    const pages = [home, ...further].map((page, i) => ({
-      id: page.id,
-      href: i === 0 ? links.home : links.page(page.slug),
-      label: i === 0 ? copy.navHome : page.title,
-      page: true,
-    }));
+    const pages = [home, ...further]
+      .filter((page) => settings.shown(page.id))
+      .map((page, i) => ({
+        id: page.id,
+        href: page === home ? links.home : links.page(page.slug),
+        label: settings.label(page.id, page === home ? copy.navHome : page.title),
+        page: true,
+      }));
     return { entries: [...pages, ...blog], current };
   }
   const homeBlocks = visibleBlocks(snapshot, mode, false, home.id);
   const base = inBlog ? links.home : '';
   const sections = NAV_TARGETS.filter(
-    ([type]) => type !== 'contact' && homeBlocks.some((block) => block.type === type)
+    ([type]) =>
+      type !== 'contact' && settings.shown(type) && homeBlocks.some((block) => block.type === type)
   ).map(([type, label]) => ({
     id: `#${SECTION_ANCHORS[type]}`,
     href: `${base}#${SECTION_ANCHORS[type]}`,
-    label: copy[label],
+    label: settings.label(type, copy[label]),
     page: false,
   }));
   return { entries: [...sections, ...blog], current };
@@ -103,11 +126,15 @@ function PagesNav({
   const contactHome =
     current !== home.id &&
     visibleBlocks(snapshot, mode, false, home.id).some((block) => block.type === 'contact');
-  const contact = contactHere
-    ? `#${SECTION_ANCHORS.contact}`
-    : contactHome
-      ? `${links.home}#${SECTION_ANCHORS.contact}`
-      : null;
+  const settings = navSettings(snapshot);
+  const contact = !settings.shown('contact')
+    ? null
+    : contactHere
+      ? `#${SECTION_ANCHORS.contact}`
+      : contactHome
+        ? `${links.home}#${SECTION_ANCHORS.contact}`
+        : null;
+  if (entries.length === 0 && contact === null) return null;
   const list = (className: string) => (
     <ul className={className}>
       {entries.map((entry) => (
@@ -124,8 +151,11 @@ function PagesNav({
       ))}
       {contact !== null && (
         <li>
-          <a href={contact} className={`${NAV_CTA} site:md:ml-2`}>
-            {copy.navContact}
+          <a
+            href={contact}
+            className={settings.highlight ? `${NAV_CTA} site:md:ml-2` : NAV_LINK}
+          >
+            {settings.label('contact', copy.navContact)}
           </a>
         </li>
       )}
@@ -171,7 +201,10 @@ export function SiteHeader({
   const copy = siteCopy(snapshot.locale);
   const hasPages = furtherPages(snapshot).length > 0 || links.blog !== null;
   // The first block of each type is the one its anchor names.
-  const targets = NAV_TARGETS.filter(([type]) => visible.some((block) => block.type === type));
+  const settings = navSettings(snapshot);
+  const targets = NAV_TARGETS.filter(
+    ([type]) => settings.shown(type) && visible.some((block) => block.type === type)
+  );
   const name = snapshot.site_title.trim();
 
   // As on gruene.de, the header is white in every variant (a stored `sections.header` is no longer
@@ -248,9 +281,11 @@ export function SiteHeader({
                   <li key={id}>
                     <a
                       href={`#${SECTION_ANCHORS[id]}`}
-                      className={id === 'contact' ? `${NAV_CTA} site:ml-2` : NAV_LINK}
+                      className={
+                        id === 'contact' && settings.highlight ? `${NAV_CTA} site:ml-2` : NAV_LINK
+                      }
                     >
-                      {copy[label]}
+                      {settings.label(id, copy[label])}
                     </a>
                   </li>
                 ))}

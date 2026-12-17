@@ -346,13 +346,13 @@ describe('block list', () => {
     const editing = renderToStaticMarkup(
       <SiteBody snapshot={s} links={links} mode="preview" edit={edit} />
     );
-    expect(editing).toMatch(/<section[^>]*data-block-type="about"[^>]*data-editor-hidden=""/);
+    expect(editing).toMatch(/<section[^>]*data-block-type="about"[^>]*data-editor-hidden="hidden"/);
     expect(grounds(editing)).toEqual(grounds(html(fullSnapshot())));
     expect(sections(html(s, 'preview'))).not.toContain('about');
     expect(sections(html(s))).not.toContain('about');
   });
 
-  it("puts the editor's row in place of a hidden block's content", () => {
+  it("lays the editor's mark over a hidden block's content", () => {
     const edit = {
       text: () => null,
       richText: () => null,
@@ -367,7 +367,7 @@ describe('block list', () => {
       <SiteBody snapshot={s} links={links} mode="preview" edit={edit} />
     );
     expect(editing).toMatch(
-      /<section[^>]*data-block-type="about"[^>]*data-editor-hidden=""[^>]*><p id="[^"]+-titel" data-row="[^"]+">ausgeblendet<\/p><\/section>/
+      /<section[^>]*data-block-type="about"[^>]*data-editor-hidden="hidden"[^>]*><p id="[^"]+-titel" data-row="[^"]+">ausgeblendet<\/p><div/
     );
   });
 
@@ -396,10 +396,10 @@ describe('block list', () => {
         />
       );
     expect(editing([])).toMatch(
-      /<section[^>]*data-block-type="posts"[^>]*data-editor-hidden=""[^>]*><p[^>]*>empty<\/p><\/section>/
+      /<section[^>]*data-block-type="posts"[^>]*data-editor-hidden="empty"[^>]*><p[^>]*>empty<\/p><\/section>/
     );
     expect(editing(SAMPLE_POSTS)).not.toMatch(
-      /<section[^>]*data-block-type="posts"[^>]*data-editor-hidden=""/
+      /<section[^>]*data-block-type="posts"[^>]*data-editor-hidden="empty"/
     );
   });
 

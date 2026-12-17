@@ -41,8 +41,24 @@ const EDITOR_FRAME_CSS = `
 [data-editor-active] { outline: 2px solid var(--site-color-focus); outline-offset: 2px; }
 [data-block-id][data-editor-selected] { outline: 2px solid var(--site-color-focus); outline-offset: -2px; }
 [data-item-id][data-editor-selected] { outline: 3px solid var(--site-color-focus); outline-offset: 3px; }
-/* A hidden block stays on the canvas as one narrow row (HiddenBlockRow), so it can be shown again. */
-[data-editor-hidden] { position: relative; padding: 0 !important; background: #f7f7f5 !important; }
+/* A hidden block stays on the canvas greyed out, with a mark to show it again (HiddenBlockRow);
+   an empty one folds to that row. The mark keeps full contrast, only the content fades. */
+[data-editor-hidden] { position: relative; }
+[data-editor-hidden="hidden"] > :not([data-hidden-row]) { filter: grayscale(1); opacity: 0.45; }
+/* A fine hatch says „hidden“ without colour, as builders mark hidden elements; clicks pass. */
+[data-editor-hidden="hidden"]::after {
+  content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none;
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.07) 0 2px, transparent 2px 14px);
+}
+/* Before the content, not over it: on a phone it would cover the heading. */
+[data-editor-hidden="hidden"] > [data-hidden-row] {
+  position: relative; z-index: 5; width: fit-content; max-width: calc(100% - 32px);
+  margin: -16px 16px 16px; min-height: 0; padding: 4px 4px 4px 14px;
+  border: 1px dashed #a3a3a0; border-radius: 999px; background: #f7f7f5;
+}
+[data-editor-hidden="empty"] { padding: 0 !important; background: #f7f7f5 !important; }
+/* The „+“ buttons sit on both edges of the row: room above and below keeps them off its text. */
+[data-editor-hidden="empty"] > [data-hidden-row] { padding-block: 28px; }
 [data-hidden-row] {
   display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 24px;
   border-block: 1px dashed #a3a3a0; color: #4a4a48; font: 500 15px/1.4 system-ui, sans-serif;
