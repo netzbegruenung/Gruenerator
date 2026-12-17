@@ -7,7 +7,7 @@ import {
   type SupportedLocale,
 } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
-import { siteTilePreview } from '@gruenerator/sites-design';
+import { siteTileCover } from '@gruenerator/sites-design';
 import {
   CardActionsMenu,
   DropdownMenuItem,
@@ -15,7 +15,7 @@ import {
   InteractiveCard,
   interactiveCardControl,
 } from '@gruenerator/ui';
-import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useRef, useState, type MouseEvent } from 'react';
 import {
   FiCopy,
   FiEdit2,
@@ -57,167 +57,25 @@ function editedLabel(updatedAt: string | null): string | null {
 }
 
 /**
- * The home page in miniature, header to footer (`siteTilePreview` decides what it shows; the app
- * draws the same). Stands in until the real page (`SitePagePreview`) has loaded, and for good
- * where the list carries no `preview_url`.
+ * The image of the site's page head, cropped to the card (`siteTileCover` picks it; the app
+ * draws the same), on a quiet ground in the site's palette that also stands alone without one.
  */
-function SiteThumbnail({ site, locale }: { site: SiteSummary; locale: SupportedLocale }) {
-  const { header, bands, heroText, tagline, portrait } = siteTilePreview(site, locale);
+function SiteCover({ site, locale }: { site: SiteSummary; locale: SupportedLocale }) {
+  const { photo, ground } = siteTileCover(site, locale);
   return (
     <span
       aria-hidden="true"
-      className="relative flex aspect-[16/9] flex-col overflow-hidden rounded-xl border border-black/5 shadow-[0_1px_2px_rgba(0,0,0,.06)]"
+      className="relative block aspect-[16/9] overflow-hidden rounded-xl border border-black/5 shadow-[0_1px_2px_rgba(0,0,0,.06)]"
+      style={{ backgroundColor: ground }}
     >
-      <span
-        className="flex flex-[1.2] items-center justify-between gap-2 px-[8%]"
-        style={{ backgroundColor: header.colour }}
-      >
-        <span
-          className="truncate text-[7px] font-extrabold leading-none"
-          style={{ color: header.heading }}
-        >
-          {site.site_title}
-        </span>
-        <span className="flex shrink-0 gap-1">
-          <span className="h-[3px] w-3 rounded-full bg-black/15" />
-          <span className="h-[3px] w-3 rounded-full bg-black/15" />
-          <span className="h-[3px] w-3 rounded-full" style={{ backgroundColor: header.action }} />
-        </span>
-      </span>
-      {bands.map((band) => {
-        const backdrop = band.photo && (
-          <>
-            <img src={band.photo} alt="" className="absolute inset-0 size-full object-cover" />
-            <span
-              className="absolute inset-0 opacity-70"
-              style={{ backgroundColor: band.colour }}
-            />
-          </>
-        );
-        if (!band.hero) {
-          return (
-            <span
-              key={band.key}
-              className="relative flex-1"
-              style={{ backgroundColor: band.colour }}
-            >
-              {backdrop}
-            </span>
-          );
-        }
-        return (
-          <span
-            key={band.key}
-            className="relative flex flex-[5] items-center justify-between gap-2 px-[8%]"
-            style={{ backgroundColor: band.colour }}
-          >
-            {backdrop}
-            <span className="relative flex min-w-0 flex-col gap-1">
-              <span
-                className="line-clamp-2 text-[15px] font-extrabold leading-[1.05]"
-                style={{ color: band.heading }}
-              >
-                {heroText}
-              </span>
-              {tagline !== null ? (
-                <span
-                  className="line-clamp-1 text-[8px] font-semibold leading-tight"
-                  style={{ color: band.heading }}
-                >
-                  {tagline}
-                </span>
-              ) : (
-                <>
-                  <span
-                    className="h-[3px] w-16 rounded-full opacity-50"
-                    style={{ backgroundColor: band.heading }}
-                  />
-                  <span
-                    className="h-[3px] w-11 rounded-full opacity-50"
-                    style={{ backgroundColor: band.heading }}
-                  />
-                </>
-              )}
-              <span
-                className="mt-1 h-2.5 w-11 rounded-full"
-                style={{ backgroundColor: band.action }}
-              />
-            </span>
-            {portrait?.kind === 'photo' ? (
-              <img
-                src={portrait.url}
-                alt=""
-                className="relative size-[54px] shrink-0 rounded-full border-2 border-white object-cover"
-              />
-            ) : portrait?.kind === 'initials' ? (
-              <span
-                className="relative flex size-[54px] shrink-0 items-center justify-center rounded-full text-[16px] font-bold"
-                style={{ backgroundColor: band.action, color: band.actionInk }}
-              >
-                {portrait.text}
-              </span>
-            ) : null}
-          </span>
-        );
-      })}
-    </span>
-  );
-}
-
-/** The width the page renders at before it is scaled to the card: its desktop layout. */
-const PAGE_VIEWPORT = 1200;
-
-/**
- * The current draft as the real page, from the Sites host (`preview_url`), scaled onto the
- * thumbnail and faded in once loaded. Lazy, so a long list only loads what scrolls into view;
- * inert and out of the tab order, because the card itself is the one control.
- */
-function SitePagePreview({ url, title }: { url: string; title: string }) {
-  const box = useRef<HTMLSpanElement>(null);
-  const frame = useRef<HTMLIFrameElement>(null);
-  const [width, setWidth] = useState(0);
-  const [loaded, setLoaded] = useState(false);
-
-  useLayoutEffect(() => {
-    const element = box.current;
-    if (!element || typeof ResizeObserver === 'undefined') return;
-    const resize = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0));
-    resize.observe(element);
-    return () => resize.disconnect();
-  }, []);
-
-  useLayoutEffect(() => {
-    const element = frame.current;
-    if (!element) return;
-    const show = () => setLoaded(true);
-    element.addEventListener('load', show);
-    return () => element.removeEventListener('load', show);
-  }, []);
-
-  return (
-    <span
-      ref={box}
-      aria-hidden="true"
-      className={cn(
-        'pointer-events-none absolute inset-0 overflow-hidden rounded-xl bg-white transition-opacity duration-300 motion-reduce:transition-none',
-        loaded ? 'opacity-100' : 'opacity-0'
+      {photo && (
+        <img
+          src={photo}
+          alt=""
+          loading="lazy"
+          className="absolute inset-0 size-full object-cover object-[50%_30%]"
+        />
       )}
-    >
-      <iframe
-        ref={frame}
-        src={url}
-        title={`Vorschau von ${title}`}
-        tabIndex={-1}
-        inert
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        className="block origin-top-left border-0"
-        style={{
-          width: PAGE_VIEWPORT,
-          height: (PAGE_VIEWPORT * 9) / 16,
-          transform: `scale(${width / PAGE_VIEWPORT})`,
-        }}
-      />
     </span>
   );
 }
@@ -290,10 +148,7 @@ export function SiteTile({
           'dark:hover:shadow-[0_4px_12px_rgba(0,0,0,0.30)]'
         )}
       >
-        <span className="relative block">
-          <SiteThumbnail site={site} locale={locale} />
-          {site.preview_url && <SitePagePreview url={site.preview_url} title={site.site_title} />}
-        </span>
+        <SiteCover site={site} locale={locale} />
         <span ref={menuWrapRef} className="contents">
           {/* Position after `interactiveCardControl`: its `relative` would otherwise win the merge
             and drop the menu into the flow below the thumbnail. */}
