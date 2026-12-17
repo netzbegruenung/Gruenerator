@@ -85,7 +85,7 @@ beforeEach(() => {
   });
 });
 
-// The a11y lane exempts /sites/:handle/blog[/:postId] and points here.
+// The a11y lane exempts /sites/:handle/* (blog and article included) and points here.
 describe('blog pages are accessible', () => {
   it('lists the articles', async () => {
     const { container } = renderPage(<BlogPage {...props} />);
