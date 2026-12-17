@@ -12,6 +12,7 @@ import {
 
 import { Fragment } from 'react';
 
+import { backgroundGround } from '../../model/grounds.js';
 import { SECTION_ANCHORS } from '../../model/visibility.js';
 import {
   blockField,
@@ -108,10 +109,11 @@ function actionTarget(ctx: SectionContext): string | null {
 }
 
 /**
- * The claim over an own portrait keeps to two lines: at most this many characters a line, and
- * set smaller the longer it is (`autoLineSize`), so a full claim still fits.
+ * A short claim keeps to two lines (over an own portrait, on the card and on the bars): at most
+ * this many characters a line, over a portrait also set smaller the longer it is
+ * (`autoLineSize`), so a full claim still fits.
  */
-const SITE_PORTRAIT_CLAIM_MAX = 48;
+const SITE_SHORT_CLAIM_MAX = 48;
 
 /** The sizes a person can pick per line; absent means automatic. */
 const CLAIM_LINE_SIZES: Record<SiteClaimSize, string> = {
@@ -120,19 +122,33 @@ const CLAIM_LINE_SIZES: Record<SiteClaimSize, string> = {
   gross: 'site:text-display',
 };
 
+type HeroLayout = Placement<'hero'>['block']['layout'];
+
 /**
- * A line's automatic size: smaller on the narrow card, scaled to its length over a portrait (up
- * to 30 characters fit two lines at banner size, the rest at the h2 size).
+ * A line's automatic size: scaled to its length over a portrait (up to 30 characters fit two lines
+ * at banner size, the rest at the h2 size); on the card and the bars the first line at banner
+ * size and the second a step smaller, as a line under it; on the full photo display size.
  */
 function autoLineSize(
   claim: SiteClaim | undefined,
-  layout: Placement<'hero'>['block']['layout'],
-  onPortrait: boolean
+  layout: HeroLayout,
+  onPortrait: boolean,
+  index: number
 ): string {
   if (onPortrait) return claimText(claim).length <= 30 ? 'site:text-banner' : 'site:text-h2';
-  // The card is narrower than the photo: a smaller size keeps long words on one line.
-  return layout === 'karte' ? 'site:text-banner' : 'site:text-display';
+  if (layout === 'karte' || layout === 'balken') {
+    return index === 0 ? 'site:text-banner' : 'site:text-h2';
+  }
+  return 'site:text-display';
 }
+
+/**
+ * The bars behind the claim lines (`balken`): one per line and per wrapped row
+ * (`box-decoration-clone`), the first on the deep green, the second on the light ground. The line
+ * height leaves a gap between the rows of one line.
+ */
+const BAR =
+  'site:bg-[var(--site-color-ground)] site:px-[0.3em] site:py-[0.08em] site:leading-[1.32] site:box-decoration-clone';
 
 const HERO_BUTTON = `${PILL_LINK} site:bg-action site:px-6 site:font-[700] site:text-action-ink`;
 
@@ -160,10 +176,9 @@ function claimLineContent(ctx: SectionContext, line: ClaimLine, maxLength: numbe
 
 /**
  * The claim and one action: the hero text once a claim is set (the name moves to the header).
- * On the full photo the two claim lines stand apart, each at its own size (`claimSize`,
- * `claim2Size`); on the card they run on at one size. Over an own portrait the claim keeps to two
- * lines and goes without the action, so the face stays free; the editor shows the whole text
- * while it is being written.
+ * The two claim lines stand apart, each at its own size (`claimSize`, `claim2Size`). Over an own
+ * portrait and on the card the claim keeps to two lines; there and on the bars it goes without
+ * the action, so the photo stays free. The editor shows the whole text while it is being written.
  */
 function ClaimText({ ctx, place, onPortrait }: HeroProps & { onPortrait: boolean }) {
   const { block } = place;
@@ -184,17 +199,17 @@ function ClaimText({ ctx, place, onPortrait }: HeroProps & { onPortrait: boolean
       placeholder: ctx.copy.editClaim2,
     },
   ];
-  const apart = block.layout !== 'karte';
-  // A written line shows; the editor keeps the first and, on the full photo, offers the second.
-  const shown = lines.filter(
-    (line, i) => claimText(line.claim) !== '' || (ctx.edit && (i === 0 || apart))
-  );
-  const maxLength = onPortrait ? SITE_PORTRAIT_CLAIM_MAX : undefined;
-  // Over a portrait the claim keeps to two lines in all: one each once both are written. Each
-  // line clamps itself, a clamp on the heading does not reach into block children.
+  const bars = block.layout === 'balken';
+  const short = onPortrait || block.layout === 'karte';
+  const action = !short && !bars;
+  // A written line shows; the editor keeps both, so the second can be written in place.
+  const shown = lines.filter((line) => claimText(line.claim) !== '' || ctx.edit);
+  const maxLength = short || bars ? SITE_SHORT_CLAIM_MAX : undefined;
+  // A short claim keeps to two lines in all: one each once both are written. Each line clamps
+  // itself, a clamp on the heading does not reach into block children.
   const written = lines.filter((line) => claimText(line.claim) !== '').length;
   // The height cap clips the editor's nested field, which the clamp alone leaves standing.
-  const clamp = onPortrait
+  const clamp = short
     ? written > 1
       ? 'site:line-clamp-1 site:max-h-[1lh] site:focus-within:line-clamp-none site:focus-within:max-h-none'
       : 'site:line-clamp-2 site:max-h-[2lh] site:focus-within:line-clamp-none site:focus-within:max-h-none'
@@ -204,34 +219,43 @@ function ClaimText({ ctx, place, onPortrait }: HeroProps & { onPortrait: boolean
       <h1
         id={`${place.anchor}-titel`}
         className={`site:w-full site:text-heading site:hyphens-manual site:wrap-anywhere ${
-          apart ? '' : autoLineSize(block.claim, block.layout, onPortrait)
+          bars ? 'site:flex site:flex-col site:items-start site:gap-3' : ''
         }`}
       >
-        {shown.map((line, i) => (
-          <Fragment key={line.field}>
-            {i > 0 ? ' ' : null}
-            <span
-              data-field={line.field}
-              className={
-                apart
-                  ? [
-                      // The clamp's -webkit-box is a block of its own; `block` would undo it.
-                      clamp || 'site:block',
-                      line.size
-                        ? CLAIM_LINE_SIZES[line.size]
-                        : autoLineSize(line.claim, block.layout, onPortrait),
-                    ]
-                      .filter(Boolean)
-                      .join(' ')
-                  : undefined
-              }
-            >
-              {claimLineContent(ctx, line, maxLength)}
-            </span>
-          </Fragment>
-        ))}
+        {shown.map((line, i) => {
+          const size = line.size
+            ? CLAIM_LINE_SIZES[line.size]
+            : autoLineSize(line.claim, block.layout, onPortrait, i);
+          const content = claimLineContent(ctx, line, maxLength);
+          return (
+            <Fragment key={line.field}>
+              {i > 0 && !bars ? ' ' : null}
+              {bars ? (
+                // Each line its own bar: the span stays inline, so a wrapped row gets one too.
+                <span className={size}>
+                  <span
+                    data-field={line.field}
+                    data-ground={i === 0 ? 'deep' : backgroundGround('hell', ctx.snapshot.locale)}
+                    // The editor's field is a block: there the bar wraps it as one box.
+                    className={`${BAR} site:text-heading ${ctx.edit ? 'site:inline-block' : ''}`}
+                  >
+                    {content}
+                  </span>
+                </span>
+              ) : (
+                <span
+                  data-field={line.field}
+                  // The clamp's -webkit-box is a block of its own; `block` would undo it.
+                  className={[clamp || 'site:block', size].join(' ')}
+                >
+                  {content}
+                </span>
+              )}
+            </Fragment>
+          );
+        })}
       </h1>
-      {onPortrait ? null : ctx.edit ? (
+      {!action ? null : ctx.edit ? (
         <span data-field={labelField} data-default-text="" className={HERO_BUTTON}>
           {ctx.edit.text(labelField, ctx.copy.claimAction)}
         </span>
@@ -277,54 +301,85 @@ const PHOTO_HERO =
   'site:relative site:isolate site:bg-[var(--site-palette-deeper)] site:flex site:min-h-[min(88svh,56rem)] site:items-end site:overflow-hidden site:pt-[calc(var(--site-spacing-hero)+8rem)] site:md:pt-[calc(var(--site-spacing-hero)+11.25rem)]';
 
 /**
- * Vollbild and Karte: the portrait (or the stock photo in its place) fills the head. `vollbild`
- * sets the text on the photo over a `TextScrim`, `karte` on a deep green card at the bottom left.
- * The text is the claim when there is one, else greeting and tagline.
+ * The full-photo heads: the portrait (or the stock photo in its place) fills the head, the text
+ * sits at the bottom left. The text is the claim when there is one, else greeting and tagline.
+ * - `vollbild`: the text on the photo over a `TextScrim`.
+ * - `karte`: the text on a light card whose lower part reaches into a white band under the photo
+ *   (`CardBand`), so the card bridges photo and page.
+ * - `balken`: each claim line on a bar of its own (`BAR`); without a claim, greeting and tagline
+ *   over the scrim.
  */
 function PhotoHero({ ctx, place }: HeroProps) {
   const { snapshot } = ctx;
+  const { layout } = place.block;
   const focus = snapshot.sections.profileImageFocus;
   const claim = heroShowsClaim(place.block);
   // An own portrait on the full photo: the text sits low and short, off the face.
-  const onPortrait = place.block.layout === 'vollbild' && snapshot.profile_image !== '';
+  const onPortrait = layout === 'vollbild' && snapshot.profile_image !== '';
   const text = claim ? (
     <ClaimText ctx={ctx} place={place} onPortrait={onPortrait} />
   ) : (
     <HeroText ctx={ctx} place={place} />
   );
+  const card = layout === 'karte';
+  // Under the card the next block's own top padding is the gap: the band joins it seamlessly.
+  // On a phone the card takes the width, so a strip below keeps the photo credit off it.
+  const padding = card
+    ? 'site:pb-8 site:md:pb-0'
+    : onPortrait
+      ? 'site:pb-10 site:md:pb-12'
+      : 'site:pb-section';
 
   return (
     // The deeper green under the photo keeps the white text readable while the photo loads.
-    <Section
-      ctx={ctx}
-      place={place}
-      className={`${PHOTO_HERO} ${onPortrait ? 'site:pb-10 site:md:pb-12' : 'site:pb-section'}`}
-    >
+    <Section ctx={ctx} place={place} className={`${PHOTO_HERO} ${padding}`}>
       <SiteImage
         url={heroBackdrop(snapshot.profile_image)}
         slot="heroBackdrop"
         field="profile_image"
         focus={focus}
-        // A portrait cut to a wide frame keeps the face: without a chosen point, aim high.
-        className={`site:absolute site:inset-0 site:-z-20 ${focus ? '' : 'site:[&_img]:object-[50%_20%]'}`}
+        // A portrait cut to a wide frame keeps the face: without a chosen point, aim high. Under
+        // the card the photo stays at z-index auto, so the band covers it and its credit (z 1)
+        // still lies on top.
+        className={`site:absolute site:inset-0 ${card ? '' : 'site:-z-20'} ${
+          focus ? '' : 'site:[&_img]:object-[50%_20%]'
+        }`}
       />
       {/* The same edge as the header over the photo: the full width with the side gutter. */}
       <div className="site:w-full site:px-gutter">
-        {place.block.layout === 'karte' ? (
-          <div
-            data-ground="deep"
-            className="site:max-w-[38rem] site:min-w-0 site:bg-[var(--site-color-ground)] site:px-8 site:py-10 site:md:px-13 site:md:py-12"
-          >
-            {text}
+        {card ? (
+          <div className="site:relative site:max-w-[40rem] site:min-w-0">
+            <CardBand />
+            <div
+              data-ground={backgroundGround('hell', snapshot.locale)}
+              className="site:relative site:bg-[var(--site-color-ground)] site:px-7 site:py-8 site:md:px-12 site:md:py-11"
+            >
+              {text}
+            </div>
           </div>
         ) : (
           <div className="site:relative site:max-w-[40rem] site:min-w-0">
-            <TextScrim large={claim} />
+            {!(layout === 'balken' && claim) && <TextScrim large={claim} />}
             {text}
           </div>
         )}
       </div>
     </Section>
+  );
+}
+
+/**
+ * The white band under the photo of the card head: from 65 % down the card to the bottom of the
+ * hero, the full width (the hero's `overflow-hidden` clips it). It hangs off the card, so it
+ * follows the card's height; the photo shows above it, the card's lower part stands on it.
+ */
+function CardBand() {
+  return (
+    <div
+      aria-hidden="true"
+      data-ground="paper"
+      className="site:absolute site:top-[65%] site:right-[-100vw] site:bottom-[-100vh] site:left-[-100vw] site:bg-[var(--site-color-ground)]"
+    />
   );
 }
 

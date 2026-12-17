@@ -212,10 +212,12 @@ export type SiteHeaderStyle = z.infer<typeof siteHeaderStyleSchema>;
 export const DEFAULT_SITE_HEADER_STYLE: SiteHeaderStyle = 'weiss';
 
 /**
- * Hero layout: portrait beside the text, the portrait as a full-bleed backdrop, or the portrait
- * full-bleed with the text on a card. Absent means portrait.
+ * Hero layout: portrait beside the text, the portrait as a full-bleed backdrop, the portrait
+ * full-bleed with the text on a light card reaching into the page below, or the portrait
+ * full-bleed with each text line on a bar of its own. Absent means portrait. Older readers parse
+ * an unknown layout leniently (portrait), so a new value is additive.
  */
-export const siteHeroLayoutSchema = z.enum(['portrait', 'vollbild', 'karte']);
+export const siteHeroLayoutSchema = z.enum(['portrait', 'vollbild', 'karte', 'balken']);
 export type SiteHeroLayout = z.infer<typeof siteHeroLayoutSchema>;
 export const DEFAULT_SITE_HERO_LAYOUT: SiteHeroLayout = 'portrait';
 
@@ -228,7 +230,7 @@ export const siteClaimSizeSchema = z.enum(['klein', 'mittel', 'gross']);
 export type SiteClaimSize = z.infer<typeof siteClaimSizeSchema>;
 
 export function isPhotoHeroLayout(layout: SiteHeroLayout | undefined): boolean {
-  return layout === 'vollbild' || layout === 'karte';
+  return layout === 'vollbild' || layout === 'karte' || layout === 'balken';
 }
 
 /**

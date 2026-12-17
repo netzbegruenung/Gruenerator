@@ -6,7 +6,7 @@ import {
 } from '@gruenerator/contracts';
 import { useMemo } from 'react';
 import { type IconType } from 'react-icons';
-import { FiCreditCard, FiImage, FiUser } from 'react-icons/fi';
+import { FiAlignLeft, FiCreditCard, FiImage, FiUser } from 'react-icons/fi';
 
 import { useDraft } from '../../draft/SiteDraftContext';
 import { useSiteLocale } from '../../hooks/useSite';
@@ -17,6 +17,7 @@ export const HERO_LAYOUT_LABELS: Record<SiteHeroLayout, string> = {
   portrait: 'Porträt',
   vollbild: 'Vollbild',
   karte: 'Karte',
+  balken: 'Balken',
 };
 
 /**
@@ -59,8 +60,12 @@ export const HERO_LOOK_UI: Record<SiteHeroLayout, { description: string; icon: I
   portrait: { description: 'Dein Foto neben Name und Text', icon: FiUser },
   vollbild: { description: 'Dein Foto als Hintergrund über die ganze Breite', icon: FiImage },
   karte: {
-    description: 'Foto als Hintergrund, der Text auf einer grünen Karte',
+    description: 'Foto als Hintergrund, der Text auf einer hellen Karte darunter',
     icon: FiCreditCard,
+  },
+  balken: {
+    description: 'Foto als Hintergrund, jede Zeile auf einem eigenen Balken',
+    icon: FiAlignLeft,
   },
 };
 
@@ -69,7 +74,7 @@ export const HERO_LAYOUT_OPTIONS = siteHeroLayoutSchema.options.map((value) => (
   label: HERO_LAYOUT_LABELS[value],
 }));
 
-/** Portrait, full photo or card, each shown as the top of the person's own page. */
+/** Portrait, full photo, card or bars, each shown as the top of the person's own page. */
 export function HeroLayoutPicker({
   value,
   onChange,

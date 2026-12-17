@@ -19,19 +19,17 @@ const SIZE_OPTIONS = [
   { value: 'gross', label: 'Groß' },
 ] as const satisfies readonly { value: SiteClaimSize | typeof AUTO; label: string }[];
 
-/** One claim line: its text and, on the full photo, its size. */
+/** One claim line: its text and its size. */
 function ClaimLineField({
   blockId,
   leaf,
   label,
   sizeKey,
-  showSize,
 }: {
   blockId: string;
   leaf: 'claim' | 'claim2';
   label: string;
   sizeKey: 'claimSize' | 'claim2Size';
-  showSize: boolean;
 }) {
   const { handleFieldFocus, handleFieldBlur } = useFieldRegistry();
   const { setBlockField } = useDraftActions();
@@ -52,18 +50,16 @@ function ClaimLineField({
           onBlur={handleFieldBlur}
         />
       </Suspense>
-      {showSize && (
-        <Choice
-          id={`${blockId}-${sizeKey}`}
-          label="Größe"
-          value={hero?.[sizeKey] ?? AUTO}
-          options={SIZE_OPTIONS}
-          onChange={(next) => {
-            const size = siteClaimSizeSchema.safeParse(next);
-            setBlockField(blockId, 'hero', { [sizeKey]: size.success ? size.data : null });
-          }}
-        />
-      )}
+      <Choice
+        id={`${blockId}-${sizeKey}`}
+        label="Größe"
+        value={hero?.[sizeKey] ?? AUTO}
+        options={SIZE_OPTIONS}
+        onChange={(next) => {
+          const size = siteClaimSizeSchema.safeParse(next);
+          setBlockField(blockId, 'hero', { [sizeKey]: size.success ? size.data : null });
+        }}
+      />
     </Field>
   );
 }
@@ -81,19 +77,12 @@ export function HeroSectionEditor({ blockId }: { blockId: string }) {
 
       {isPhotoHeroLayout(hero?.layout) && (
         <>
-          <ClaimLineField
-            blockId={blockId}
-            leaf="claim"
-            label="Spruch"
-            sizeKey="claimSize"
-            showSize={hero?.layout === 'vollbild'}
-          />
+          <ClaimLineField blockId={blockId} leaf="claim" label="Spruch" sizeKey="claimSize" />
           <ClaimLineField
             blockId={blockId}
             leaf="claim2"
             label="Zeile 2 (optional)"
             sizeKey="claim2Size"
-            showSize={hero?.layout === 'vollbild'}
           />
         </>
       )}
