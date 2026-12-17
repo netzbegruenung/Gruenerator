@@ -116,7 +116,10 @@ function ClaimText({ ctx, place }: HeroProps) {
       <h1
         id={`${place.anchor}-titel`}
         data-field={`blocks.${place.block.id}.claim`}
-        className="site:w-full site:text-display site:text-heading site:hyphens-auto site:wrap-anywhere"
+        className={`site:w-full ${
+          // The card is narrower than the photo: a smaller size keeps long words on one line.
+          place.block.layout === 'karte' ? 'site:text-banner' : 'site:text-display'
+        } site:text-heading site:hyphens-manual site:wrap-anywhere`}
       >
         {ctx.edit
           ? ctx.edit.richText(`blocks.${place.block.id}.claim`, ctx.copy.editClaim)
