@@ -10,8 +10,8 @@ export const ClaimHighlight = Mark.create({
   renderHTML: ({ HTMLAttributes }) => ['mark', mergeAttributes(HTMLAttributes), 0],
 });
 
-/** One or two paragraphs (line 1 and line 2), never breaks or lists. */
-const ClaimDocument = Document.extend({ content: 'paragraph{1,2}' });
+/** Exactly one paragraph, so the claim stays one line of text without breaks or lists. */
+const ClaimDocument = Document.extend({ content: 'paragraph' });
 
 /** Mirrors `siteClaimSchema` (schemas/siteClaim.ts). */
 export const siteClaimExtensions = [ClaimDocument, Paragraph, Text, ClaimHighlight];

@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { type PublishedSiteSnapshot, type SiteClaim } from '@gruenerator/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -10,7 +7,6 @@ import { sitePaths } from '../model/paths.js';
 import { type SiteRenderMode } from '../model/visibility.js';
 import { fullSnapshot, homeBlocks, withBlock, withBlocks } from '../testing/fixtures.js';
 
-import { type RichTextSlotOptions } from './layout.js';
 import { SiteBody } from './SiteBody.js';
 
 const claim: SiteClaim = {
@@ -138,40 +134,6 @@ describe('hero claim', () => {
     expect(hero(stock)).toContain('href="#mitmachen"');
   });
 
-  it('sets a two-line claim on the full photo as line 1 and line 2, each sized to its length', () => {
-    const lines: SiteClaim = {
-      type: 'doc',
-      content: [
-        { type: 'paragraph', content: [{ type: 'text', text: 'Musterstadt klimafreundlicher' }] },
-        {
-          type: 'paragraph',
-          content: [{ type: 'text', text: 'machen', marks: [{ type: 'highlight' }] }],
-        },
-      ],
-    };
-    const stock = { ...withHero({ layout: 'vollbild', claim: lines }), profile_image: '' };
-    const markup = hero(stock);
-    expect(markup).toMatch(/<h1[^>]*site-claim-lines/);
-    // The long line 1 at h2 size, the short line 2 at display size.
-    expect(markup).toContain('[--site-claim-size-1:var(--site-text-h2)]');
-    expect(markup).toContain('[--site-claim-size-2:var(--site-text-display)]');
-    expect(markup).toMatch(/<span>Musterstadt klimafreundlicher<\/span><span><span data-highlight/);
-    // The card reads the lines as one.
-    expect(h1(hero(withHero({ layout: 'karte', claim: lines })))).toBe(
-      'Musterstadt klimafreundlicher machen'
-    );
-    expect(hero(withHero({ layout: 'karte', claim: lines }))).not.toContain('site-claim-lines');
-  });
-
-  it('sizes the lines with theme sizes that exist (the `site` prefix names them --site-text-*)', () => {
-    // jsdom gives `import.meta.url` an http scheme: read relative to this file's directory.
-    const source = readFileSync(join(__dirname, 'sections/HeroSection.tsx'), 'utf8');
-    const tokens = readFileSync(join(__dirname, '../styles/tokens.css'), 'utf8');
-    const used = [...source.matchAll(/var\(--site-text-([a-z0-9]+)\)/g)].map((m) => m[1]);
-    expect(used.length).toBeGreaterThan(0);
-    for (const size of used) expect(tokens).toContain(`--text-${size}:`);
-  });
-
   it('links the action to the contact when the page has no join block', () => {
     const s = withHero({ layout: 'karte', claim });
     const noActions = withBlocks(
@@ -185,8 +147,8 @@ describe('hero claim', () => {
     const limits: (number | undefined)[] = [];
     const edit = {
       text: () => null,
-      richText: (field: string, _placeholder: string, options?: RichTextSlotOptions) => {
-        if (field.endsWith('.claim')) limits.push(options?.maxLength);
+      richText: (field: string, _placeholder: string, maxLength?: number) => {
+        if (field.endsWith('.claim')) limits.push(maxLength);
         return null;
       },
       hiddenBlock: () => null,

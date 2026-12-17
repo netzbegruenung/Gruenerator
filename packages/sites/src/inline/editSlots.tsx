@@ -1,4 +1,4 @@
-import { type RichTextSlotOptions, type SiteEditSlots } from '@gruenerator/sites-design';
+import { type SiteEditSlots } from '@gruenerator/sites-design';
 import { lazy, Suspense, useMemo } from 'react';
 
 import { useDraft, useSiteYdoc } from '../draft/SiteDraftContext';
@@ -14,11 +14,11 @@ const InlineRichTextEditor = lazy(() => import('./InlineRichTextEditor'));
 function InlineRichText({
   path,
   placeholder,
-  options,
+  maxLength,
 }: {
   path: string;
   placeholder: string;
-  options?: RichTextSlotOptions;
+  maxLength?: number;
 }) {
   const blockType = useDraft((d) => blockTypeForPath(path, d));
   const binding = useMemo(() => richTextBinding(path, blockType), [path, blockType]);
@@ -30,8 +30,7 @@ function InlineRichText({
       <InlineRichTextEditor
         fragment={fragment}
         placeholder={placeholder}
-        maxLength={Math.min(binding.maxLength, options?.maxLength ?? binding.maxLength)}
-        twoLines={options?.twoLines ?? false}
+        maxLength={Math.min(binding.maxLength, maxLength ?? binding.maxLength)}
         schema={binding.schema}
       />
     </Suspense>
@@ -41,8 +40,8 @@ function InlineRichText({
 /** The editor's widgets for `SiteBody`: every text field of the page becomes editable in place. */
 export const SITE_EDIT_SLOTS: SiteEditSlots = {
   text: (field, placeholder) => <InlineText path={field} placeholder={placeholder} />,
-  richText: (field, placeholder, options) => (
-    <InlineRichText path={field} placeholder={placeholder} options={options} />
+  richText: (field, placeholder, maxLength) => (
+    <InlineRichText path={field} placeholder={placeholder} maxLength={maxLength} />
   ),
   hiddenBlock: (blockId, titleId, reason) => (
     <HiddenBlockRow blockId={blockId} titleId={titleId} reason={reason} />

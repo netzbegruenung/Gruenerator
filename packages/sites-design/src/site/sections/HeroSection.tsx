@@ -1,7 +1,5 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import {
-  claimLines,
-  type ClaimRun,
   claimRuns,
   claimText,
   heroBackdrop,
@@ -126,56 +124,6 @@ function claimSize(place: Placement<'hero'>, onPortrait: boolean): string {
   return place.block.layout === 'karte' ? 'site:text-banner' : 'site:text-display';
 }
 
-type LineSize = 'display' | 'banner' | 'h2';
-
-/**
- * The size of one line of a two-line claim, from its length: what fits one line of the text
- * column at display, banner or h2 size (over a portrait never display). A short line 2 under a
- * long line 1 comes out larger.
- */
-function lineSize(runs: readonly ClaimRun[], onPortrait: boolean): LineSize {
-  const length = runs
-    .map((run) => run.text)
-    .join('')
-    .trim().length;
-  if (length <= 16 && !onPortrait) return 'display';
-  return length <= 22 ? 'banner' : 'h2';
-}
-
-/** Per line and size, the class that sizes it (`.site-claim-lines` in base.css). */
-const LINE_SIZE_CLASSES: Record<LineSize, readonly [string, string]> = {
-  display: [
-    'site:[--site-claim-size-1:var(--site-text-display)]',
-    'site:[--site-claim-size-2:var(--site-text-display)]',
-  ],
-  banner: [
-    'site:[--site-claim-size-1:var(--site-text-banner)]',
-    'site:[--site-claim-size-2:var(--site-text-banner)]',
-  ],
-  h2: [
-    'site:[--site-claim-size-1:var(--site-text-h2)]',
-    'site:[--site-claim-size-2:var(--site-text-h2)]',
-  ],
-};
-
-function lineClasses(lines: readonly ClaimRun[][], onPortrait: boolean): string {
-  return ['site-claim-lines', LINE_SIZE_CLASSES[lineSize(lines[0]!, onPortrait)][0]]
-    .concat(lines[1] ? [LINE_SIZE_CLASSES[lineSize(lines[1], onPortrait)][1]] : [])
-    .join(' ');
-}
-
-function Runs({ runs }: { runs: readonly ClaimRun[] }) {
-  return runs.map((run, i) =>
-    run.highlight ? (
-      <span key={i} data-highlight="" className="site:text-accent">
-        {run.text}
-      </span>
-    ) : (
-      run.text
-    )
-  );
-}
-
 const HERO_BUTTON = `${PILL_LINK} site:bg-action site:px-6 site:font-[700] site:text-action-ink`;
 
 /**
@@ -185,10 +133,6 @@ const HERO_BUTTON = `${PILL_LINK} site:bg-action site:px-6 site:font-[700] site:
  */
 function ClaimText({ ctx, place, onPortrait }: HeroProps & { onPortrait: boolean }) {
   const href = actionTarget(ctx);
-  // Only the full photo shows the claim as line 1 and line 2; elsewhere the lines read as one.
-  const twoLines = place.block.layout === 'vollbild';
-  const lines = claimLines(place.block.claim);
-  const split = twoLines && lines.length === 2;
   const labelField = blockField(place.block, 'buttonLabel');
   const label = place.block.buttonLabel?.trim() || ctx.copy.claimAction;
   return (
@@ -196,26 +140,25 @@ function ClaimText({ ctx, place, onPortrait }: HeroProps & { onPortrait: boolean
       <h1
         id={`${place.anchor}-titel`}
         data-field={`blocks.${place.block.id}.claim`}
-        className={`site:w-full ${claimSize(place, onPortrait)} ${
-          split ? lineClasses(lines, onPortrait) : ''
-        } site:text-heading site:hyphens-manual site:wrap-anywhere ${
+        className={`site:w-full ${claimSize(place, onPortrait)} site:text-heading site:hyphens-manual site:wrap-anywhere ${
           onPortrait ? 'site:line-clamp-2 site:focus-within:line-clamp-none' : ''
         }`}
       >
-        {ctx.edit ? (
-          ctx.edit.richText(`blocks.${place.block.id}.claim`, ctx.copy.editClaim, {
-            ...(onPortrait && { maxLength: SITE_PORTRAIT_CLAIM_MAX }),
-            twoLines,
-          })
-        ) : split ? (
-          lines.map((line, i) => (
-            <span key={i}>
-              <Runs runs={line} />
-            </span>
-          ))
-        ) : (
-          <Runs runs={claimRuns(place.block.claim)} />
-        )}
+        {ctx.edit
+          ? ctx.edit.richText(
+              `blocks.${place.block.id}.claim`,
+              ctx.copy.editClaim,
+              onPortrait ? SITE_PORTRAIT_CLAIM_MAX : undefined
+            )
+          : claimRuns(place.block.claim).map((run, i) =>
+              run.highlight ? (
+                <span key={i} data-highlight="" className="site:text-accent">
+                  {run.text}
+                </span>
+              ) : (
+                run.text
+              )
+            )}
       </h1>
       {onPortrait ? null : ctx.edit ? (
         <span data-field={labelField} data-default-text="" className={HERO_BUTTON}>

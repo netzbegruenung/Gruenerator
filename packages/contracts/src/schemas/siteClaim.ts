@@ -2,8 +2,6 @@ import { z } from 'zod';
 
 /** A hero claim reads as one line on the photo: „Für ein Berlin, das zusammenhält“. */
 export const SITE_CLAIM_MAX = 90;
-/** The claim's lines at most: line 1 and line 2. */
-export const SITE_CLAIM_LINES = 2;
 
 const claimTextNodeSchema = z
   .object({
@@ -17,11 +15,9 @@ const claimTextNodeSchema = z
   .strict();
 
 /**
- * The hero claim: one paragraph of text, or two when the person sets it on two lines (the full
- * photo head shows them as line 1 and line 2; everywhere else they read as one line). A word or
- * phrase can carry the single mark `highlight` (shown in the accent colour). Mirrors
- * `siteClaimExtensions` in `@gruenerator/contracts/sites-richtext`. Body rich text never takes
- * this mark.
+ * The hero claim: one paragraph of text, where a word or phrase can carry the single mark
+ * `highlight` (shown in the accent colour). Mirrors `siteClaimExtensions` in
+ * `@gruenerator/contracts/sites-richtext`. Body rich text never takes this mark.
  */
 const claimShapeSchema = z
   .object({
@@ -35,8 +31,7 @@ const claimShapeSchema = z
           })
           .strict()
       )
-      .min(1)
-      .max(SITE_CLAIM_LINES),
+      .length(1),
   })
   .strict();
 
@@ -49,32 +44,15 @@ export type SiteClaim = z.infer<typeof siteClaimSchema>;
 
 export type ClaimRun = { text: string; highlight: boolean };
 
-function pushRun(runs: ClaimRun[], text: string, highlight: boolean) {
-  const last = runs.at(-1);
-  if (last && last.highlight === highlight) last.text += text;
-  else runs.push({ text, highlight });
-}
-
-/** The claim's lines as runs of plain and highlighted text; empty lines left out. */
-export function claimLines(claim: SiteClaim | undefined): ClaimRun[][] {
-  const lines: ClaimRun[][] = [];
-  for (const paragraph of claim?.content ?? []) {
-    const runs: ClaimRun[] = [];
-    for (const node of paragraph.content ?? []) {
-      pushRun(runs, node.text, (node.marks?.length ?? 0) > 0);
-    }
-    if (runs.some((run) => run.text.trim() !== '')) lines.push(runs);
-  }
-  return lines;
-}
-
-/** The claim on one line as runs, its lines joined by a space, neighbours of one kind merged. */
+/** The claim as runs of plain and highlighted text, neighbours of the same kind merged. */
 export function claimRuns(claim: SiteClaim | undefined): ClaimRun[] {
   const runs: ClaimRun[] = [];
-  claimLines(claim).forEach((line, i) => {
-    if (i > 0) pushRun(runs, ' ', false);
-    for (const run of line) pushRun(runs, run.text, run.highlight);
-  });
+  for (const node of claim?.content[0]?.content ?? []) {
+    const highlight = (node.marks?.length ?? 0) > 0;
+    const last = runs.at(-1);
+    if (last && last.highlight === highlight) last.text += node.text;
+    else runs.push({ text: node.text, highlight });
+  }
   return runs;
 }
 
@@ -95,17 +73,14 @@ export function clampClaim(value: unknown): SiteClaim | undefined {
   const parsed = claimShapeSchema.safeParse(value);
   if (!parsed.success || claimText(parsed.data) === '') return undefined;
   let budget = SITE_CLAIM_MAX;
-  const paragraphs = parsed.data.content.map((paragraph) => {
-    const content = [];
-    for (const node of paragraph.content ?? []) {
-      if (budget <= 0) break;
-      const text = node.text.slice(0, budget);
-      budget -= text.length;
-      content.push({ ...node, text });
-    }
-    return { type: 'paragraph' as const, content };
-  });
-  return { type: 'doc', content: paragraphs };
+  const content = [];
+  for (const node of parsed.data.content[0]?.content ?? []) {
+    if (budget <= 0) break;
+    const text = node.text.slice(0, budget);
+    budget -= text.length;
+    content.push({ ...node, text });
+  }
+  return { type: 'doc', content: [{ type: 'paragraph', content }] };
 }
 
 /** Cuts text to `max` characters, at the last space when there is one. */

@@ -34,7 +34,7 @@ export default function ClaimEditor({ fragment, id, onFocus, onBlur }: ClaimEdit
         CharacterCount.configure({ limit: SITE_CLAIM_MAX }),
         Collaboration.configure({ fragment }),
       ],
-      editorProps: { attributes: id ? { id } : {}, ...claimInputProps() },
+      editorProps: { attributes: id ? { id } : {}, ...claimInputProps },
       immediatelyRender: true,
       onFocus: () => onFocus?.(),
       onBlur: () => onBlur?.(),
