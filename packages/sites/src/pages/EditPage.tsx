@@ -2,8 +2,6 @@ import { Button } from '@gruenerator/ui';
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-import { ArticleEditorPage } from '../blog/ArticleEditorPage';
-import { BlogPage } from '../blog/BlogPage';
 import { LoadErrorState } from '../components/common/LoadErrorState';
 import { EditorSkeleton } from '../editor/EditorSkeleton';
 import { SiteEditor } from '../editor/SiteEditor';
@@ -66,22 +64,9 @@ export function EditPage({ handle, onExit, blog = null }: EditPageProps) {
     );
   }
 
-  if (blog) {
-    const props = { site, role, locale, publicOrigin };
-    return (
-      <CurrentSiteProvider value={{ site, role, group, public_origin: publicOrigin, locale }}>
-        {blog.postId ? (
-          <ArticleEditorPage {...props} postId={blog.postId} />
-        ) : (
-          <BlogPage {...props} />
-        )}
-      </CurrentSiteProvider>
-    );
-  }
-
   return (
     <CurrentSiteProvider value={{ site, role, group, public_origin: publicOrigin, locale }}>
-      <SiteEditor key={site.id} site={site} role={role} group={group} onBack={back} />
+      <SiteEditor key={site.id} site={site} role={role} group={group} onBack={back} blog={blog} />
     </CurrentSiteProvider>
   );
 }

@@ -1,4 +1,5 @@
 import { act, screen, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
@@ -8,6 +9,10 @@ const assistant = vi.hoisted(() => ({
 vi.mock('../../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),
   useSitesAssistant: () => assistant.current,
+  useSitesPaths: () => ({
+    site: (handle: string) => `/sites/${handle}`,
+    blog: (handle: string) => `/sites/${handle}/blog`,
+  }),
 }));
 
 // The tab contents have their own tests; here they only need to be recognisable.
@@ -54,12 +59,19 @@ const reset = () =>
     highlightedElement: null,
   });
 
-function renderSidebar() {
+function Location() {
+  return <output aria-label="Adresse">{useLocation().pathname}</output>;
+}
+
+function renderSidebar({ handle, blogOpen }: { handle?: string; blogOpen?: boolean } = {}) {
   return renderWithDraft(
-    <div data-editor-chrome-root="">
-      <SiteSidebarTabs />
-      <SiteSidebarPanel />
-    </div>
+    <MemoryRouter initialEntries={[blogOpen ? '/sites/anna/blog' : '/sites/anna']}>
+      <div data-editor-chrome-root="">
+        <SiteSidebarTabs handle={handle} blogOpen={blogOpen} />
+        <SiteSidebarPanel />
+      </div>
+      <Location />
+    </MemoryRouter>
   );
 }
 
@@ -150,6 +162,25 @@ describe('site sidebar', () => {
     const sheet = document.getElementById('canvas-sidebar-panel');
     expect(sheet?.tagName).toBe('SECTION');
     expect(sheet).toHaveAttribute('aria-label', 'Einstellungen');
+  });
+
+  it('leads to the blog workspace and back to the page with the panel open', async () => {
+    const { user, unmount } = renderSidebar({ handle: 'anna' });
+    const nav = screen.getByRole('navigation', { name: 'Bereiche der Website' });
+    expect(
+      within(nav)
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label'))
+    ).toEqual(['Bausteine hinzufügen', 'Blog', 'Seite ordnen', 'Design', 'Einstellungen']);
+    await user.click(screen.getByRole('button', { name: 'Blog' }));
+    expect(screen.getByRole('status', { name: 'Adresse' })).toHaveTextContent('/sites/anna/blog');
+    unmount();
+
+    renderSidebar({ handle: 'anna', blogOpen: true });
+    expect(screen.getByRole('button', { name: 'Blog' })).toHaveAttribute('aria-expanded', 'true');
+    await user.click(screen.getByRole('button', { name: 'Bausteine hinzufügen' }));
+    expect(screen.getByRole('status', { name: 'Adresse' })).toHaveTextContent(/^\/sites\/anna$/);
+    expect(useEditorStore.getState().sidebarTab).toBe('bausteine');
   });
 
   it('offers the chat tab only when the host hands in a chat', async () => {

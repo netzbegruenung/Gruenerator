@@ -99,3 +99,43 @@ describe('blog pages are accessible', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe('blog workspace', () => {
+  it('filters by Alle, Offen and Live and keeps search for longer lists', async () => {
+    renderPage(<BlogPage {...props} />);
+    expect(await screen.findByText('Entwurf zum Haushalt')).toBeInTheDocument();
+    const status = screen.getByLabelText('Status');
+    expect(status).toHaveTextContent('AlleOffenLive');
+    expect(screen.queryByRole('searchbox', { name: 'Artikel suchen' })).toBeNull();
+  });
+
+  it('shows the search from ten articles on', async () => {
+    api.siteBlog.listSitePosts.mockResolvedValue({
+      status: 200,
+      body: {
+        posts: Array.from({ length: 10 }, (_, i) => ({
+          ...POST,
+          id: `p${i}`,
+          title: `Artikel ${i}`,
+        })),
+        siteIsPublished: true,
+      },
+    });
+    renderPage(<BlogPage {...props} />);
+    expect(await screen.findByRole('searchbox', { name: 'Artikel suchen' })).toBeInTheDocument();
+  });
+
+  it('offers the first article and the chat when there is none', async () => {
+    api.siteBlog.listSitePosts.mockResolvedValue({
+      status: 200,
+      body: { posts: [], siteIsPublished: true },
+    });
+    const draftInChat = vi.fn();
+    const { container } = renderPage(<BlogPage {...props} onDraftInChat={draftInChat} />);
+    expect(await screen.findByRole('heading', { name: 'Noch keine Artikel' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ersten Artikel schreiben' })).toBeInTheDocument();
+    screen.getByRole('button', { name: 'Im Chat entwerfen' }).click();
+    expect(draftInChat).toHaveBeenCalledOnce();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});

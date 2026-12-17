@@ -31,6 +31,7 @@ import { type Editor, useEditorState } from '@tiptap/react';
 import {
   type Dispatch,
   lazy,
+  type ReactNode,
   type SetStateAction,
   Suspense,
   useCallback,
@@ -116,6 +117,8 @@ interface ArticleEditorPageProps {
   locale: SupportedLocale;
   publicOrigin: string | null;
   postId: string;
+  /** The site editor's rail, left of the article on a desktop (Chat, Bausteine, Blog …). */
+  rail?: ReactNode;
 }
 
 export function ArticleEditorPage({ postId, ...rest }: ArticleEditorPageProps) {
@@ -252,6 +255,7 @@ function ArticleEditor({
   onChatDone,
   side,
   setSide,
+  rail,
 }: ArticleEditorProps & {
   /** The chat around the editor, when there is one. */
   chat: SitesAssistant | null;
@@ -564,7 +568,10 @@ function ArticleEditor({
                     <span className="sm:hidden">Veröffentlichen</span>
                   </>
                 ) : (
-                  'Veröffentlichen'
+                  <>
+                    <span className="max-sm:hidden">Artikel veröffentlichen</span>
+                    <span className="sm:hidden">Veröffentlichen</span>
+                  </>
                 )}
               </Button>
             )}
@@ -586,6 +593,8 @@ function ArticleEditor({
       )}
 
       <div className="relative flex min-h-0 flex-1">
+        {/* On a phone the article keeps the whole screen; its keyboard bar sits at the bottom. */}
+        {rail && <div className="flex shrink-0 max-canvas-mobile:hidden">{rail}</div>}
         {showLeft && editor && (
           <aside
             aria-label={left === 'library' ? 'Blöcke' : 'Gliederung'}

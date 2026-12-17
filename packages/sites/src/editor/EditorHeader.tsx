@@ -39,6 +39,8 @@ interface EditorHeaderProps {
   children?: ReactNode;
   /** Undo and redo; a viewer has nothing to undo. */
   editable?: boolean;
+  /** The blog workspace shows no page: no device switch, no undo of the page. */
+  workspace?: 'site' | 'blog';
 }
 
 /** The Website editor's bar (`EditorTopBar`), bound to the site draft and its history. */
@@ -53,9 +55,11 @@ export function EditorHeader({
   previewButtonRef,
   children,
   editable = true,
+  workspace = 'site',
 }: EditorHeaderProps) {
   const history = useDraftHistory();
-  useUndoShortcuts(typeof window === 'undefined' ? null : window);
+  const onPage = workspace === 'site';
+  useUndoShortcuts(typeof window === 'undefined' || !onPage ? null : window);
   useAnnouncement(SAVE_LABELS[save], 'polite');
 
   return (
@@ -75,11 +79,11 @@ export function EditorHeader({
           <SaveLabel quiet={save === 'saved'}>{SAVE_LABELS[save]}</SaveLabel>
         </>
       }
-      center={<DeviceSwitch value={device} onChange={onDeviceChange} />}
+      center={onPage ? <DeviceSwitch value={device} onChange={onDeviceChange} /> : null}
       end={
         <>
           {children && <div className="flex items-center gap-xxs max-md:hidden">{children}</div>}
-          {editable && (
+          {editable && onPage && (
             <>
               <HistoryButtons
                 canUndo={history.canUndo}

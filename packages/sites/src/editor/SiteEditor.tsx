@@ -8,15 +8,17 @@ import { cn } from '@gruenerator/shared/utils';
 import { Button } from '@gruenerator/ui';
 import { type HocuspocusProvider } from '@hocuspocus/provider';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { FiFileText, FiUserPlus } from 'react-icons/fi';
+import { FiUserPlus } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
+import { ArticleEditorPage } from '../blog/ArticleEditorPage';
 import { useLatestPostsPreview } from '../blog/blogApi';
+import { BlogPage } from '../blog/BlogPage';
 import { LoadErrorState } from '../components/common/LoadErrorState';
 import { SiteDraftProvider, useDraft } from '../draft/SiteDraftContext';
 import { useSiteDraftSession } from '../draft/useSiteDraftSession';
 import { useLeaveWarning } from '../hooks/useLeaveWarning';
-import { type SiteData, useSiteLocale } from '../hooks/useSite';
+import { type SiteData, useSite, useSiteLocale } from '../hooks/useSite';
 import { SITE_EDIT_SLOTS } from '../inline/editSlots';
 import { SitePreviewFrame } from '../preview/SitePreviewFrame';
 import {
@@ -24,7 +26,7 @@ import {
   usePreviewInsertMark,
   usePreviewSelection,
 } from '../preview/usePreviewInteractions';
-import { useSitesPaths } from '../SitesContext';
+import { useSitesAssistant, useSitesPaths } from '../SitesContext';
 import { useEditorStore } from '../stores/editorStore';
 
 import { SiteAssistantProvider } from './assistant/SiteAssistant';
@@ -256,13 +258,23 @@ export function SiteEditor({
   role,
   group,
   onBack,
+  blog = null,
 }: {
   site: SiteData;
   role: SiteRole;
   group: { id: string; name: string } | null;
   onBack?: () => void;
+  /**
+   * `/sites/<handle>/blog[/<postId>]`: the blog workspace beside the rail, the article list or one
+   * article. One editor for both keeps the draft session and the chat connected across the switch.
+   */
+  blog?: { postId: string | null } | null;
 }) {
   const session = useSiteDraftSession(site.id);
+  const { publicOrigin } = useSite();
+  const locale = useSiteLocale();
+  const hasChat = useSitesAssistant() !== null;
+  const openTab = useEditorStore((s) => s.openSidebarTab);
   const navigate = useNavigate();
   const paths = useSitesPaths();
   const [shareOpen, setShareOpen] = useState(false);
@@ -329,19 +341,23 @@ export function SiteEditor({
         onSelect: openShare,
         phoneOnly: true,
       };
-      const openBlog = () => void navigate(paths.blog(site.subdomain));
-      const blogEntry: SiteMenuEntry = {
-        key: 'blog',
-        label: 'Blog',
-        onSelect: openBlog,
-        phoneOnly: true,
-      };
-      const blogButton = (
-        <Button variant="ghost" size="sm" onClick={openBlog} title="Blog">
-          <FiFileText aria-hidden="true" />
-          <span className="hidden md:inline">Blog</span>
-        </Button>
+      const rail = role !== 'viewer' && (
+        <SiteSidebarTabs role={role} handle={site.subdomain} blogOpen={blog !== null} />
       );
+      // One article: its own editor (bar, chat, blocks) beside the rail.
+      if (blog?.postId) {
+        return (
+          <ArticleEditorPage
+            site={site}
+            role={role}
+            locale={locale}
+            publicOrigin={publicOrigin}
+            postId={blog.postId}
+            rail={rail}
+          />
+        );
+      }
+      const blogOpen = blog !== null;
       return (
         <SiteDraftProvider ydoc={session.ydoc}>
           <SiteAssistantProvider siteId={site.id} role={role}>
@@ -358,11 +374,11 @@ export function SiteEditor({
                   site={site}
                   provider={session.provider}
                   onShowLive={() => setView('live')}
-                  extraEntries={[previewEntry, shareEntry, blogEntry]}
+                  extraEntries={[previewEntry, shareEntry]}
+                  workspace={blogOpen ? 'blog' : 'site'}
                   {...header}
                 >
                   <HeaderPresence provider={session.provider} />
-                  {blogButton}
                   <Button
                     ref={shareButtonRef}
                     variant="ghost"
@@ -378,11 +394,11 @@ export function SiteEditor({
                 <MemberTopBar
                   provider={session.provider}
                   role={role}
-                  extraEntries={[previewEntry, blogEntry]}
+                  extraEntries={[previewEntry]}
+                  workspace={blogOpen ? 'blog' : 'site'}
                   {...header}
                 >
                   <HeaderPresence provider={session.provider} />
-                  {blogButton}
                 </MemberTopBar>
               )}
               {role !== 'admin' && (
@@ -403,7 +419,7 @@ export function SiteEditor({
               )}
               {role !== 'viewer' && (
                 <div className="absolute bottom-0 left-0 top-[var(--editor-topbar-height)] z-[120] max-canvas-mobile:contents">
-                  <SiteSidebarTabs role={role} />
+                  {rail}
                 </div>
               )}
               <div
@@ -413,13 +429,30 @@ export function SiteEditor({
                     : 'min-h-0 flex-1 canvas-mobile:pl-[calc(var(--image-studio-tab-bar-width)+var(--canvas-panel-width,0px))]'
                 }
               >
-                <PreviewPane
-                  site={site}
-                  view={view}
-                  onViewChange={setView}
-                  device={device}
-                  editable={role !== 'viewer'}
-                />
+                {blogOpen ? (
+                  <BlogPage
+                    site={site}
+                    role={role}
+                    locale={locale}
+                    publicOrigin={publicOrigin}
+                    onDraftInChat={
+                      hasChat
+                        ? () => {
+                            openTab('chat');
+                            void navigate(paths.site(site.subdomain));
+                          }
+                        : null
+                    }
+                  />
+                ) : (
+                  <PreviewPane
+                    site={site}
+                    view={view}
+                    onViewChange={setView}
+                    device={device}
+                    editable={role !== 'viewer'}
+                  />
+                )}
               </div>
               {role !== 'viewer' && <SiteSidebarPanel handle={site.subdomain} />}
               {role === 'admin' && (

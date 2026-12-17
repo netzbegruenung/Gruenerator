@@ -3,11 +3,12 @@ import '@ggraphic/editor-chrome/styles.css';
 import { SidebarPanel, SidebarTabBar } from '@ggraphic/editor-chrome';
 import { siteBlocksOf, type SiteRole } from '@gruenerator/contracts';
 import { useEffect, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import { DesignPanel } from '../../components/editor/settings/DesignPanel';
 import { SettingsPanel } from '../../components/editor/settings/SettingsPanel';
 import { useDraft } from '../../draft/SiteDraftContext';
-import { useSitesAssistant } from '../../SitesContext';
+import { useSitesAssistant, useSitesPaths } from '../../SitesContext';
 import { useEditorStore } from '../../stores/editorStore';
 import { SiteAssistantTab } from '../assistant/SiteAssistant';
 import { SITE_BLOCK_UI } from '../blockUi';
@@ -21,19 +22,53 @@ import { SIDEBAR_TABS, type SidebarTabId } from './tabs';
 /** Address, Impressum and domain are admin-only (the server refuses them otherwise). */
 const ADMIN_ONLY_TABS: readonly SidebarTabId[] = ['einstellungen'];
 
-/** The rail's tab bar: a vertical rail on desktop, the bottom bar on a phone. */
-export function SiteSidebarTabs({ role = 'admin' }: { role?: SiteRole }) {
+/**
+ * The rail's tab bar: a vertical rail on desktop, the bottom bar on a phone. „Blog“ is not a
+ * panel but the blog workspace (`/sites/<handle>/blog`); from there every other tab leads back
+ * to the page with its panel open.
+ */
+export function SiteSidebarTabs({
+  role = 'admin',
+  handle,
+  blogOpen = false,
+}: {
+  role?: SiteRole;
+  /** The site's address; without it there is no blog tab (tests, previews). */
+  handle?: string;
+  /** The blog workspace is shown: its tab is the active one. */
+  blogOpen?: boolean;
+}) {
   const tab = useEditorStore((s) => s.sidebarTab);
   const openTab = useEditorStore((s) => s.openSidebarTab);
   const hasChat = useSitesAssistant() !== null;
+  const paths = useSitesPaths();
+  const navigate = useNavigate();
   const tabs = SIDEBAR_TABS.filter(
-    (t) => (hasChat || t.id !== 'chat') && (role === 'admin' || !ADMIN_ONLY_TABS.includes(t.id))
+    (t) =>
+      (hasChat || t.id !== 'chat') &&
+      (handle !== undefined || t.id !== 'blog') &&
+      (role === 'admin' || !ADMIN_ONLY_TABS.includes(t.id))
   );
+  const onTabClick = (id: SidebarTabId) => {
+    if (handle === undefined) {
+      openTab(tab === id ? null : id);
+      return;
+    }
+    if (id === 'blog') {
+      openTab(null);
+      void navigate(paths.blog(handle));
+    } else if (blogOpen) {
+      openTab(id);
+      void navigate(paths.site(handle));
+    } else {
+      openTab(tab === id ? null : id);
+    }
+  };
   return (
     <SidebarTabBar<SidebarTabId>
       tabs={tabs}
-      activeTab={tab}
-      onTabClick={(id) => openTab(tab === id ? null : id)}
+      activeTab={blogOpen ? 'blog' : tab}
+      onTabClick={onTabClick}
       ariaLabel="Bereiche der Website"
     />
   );
@@ -73,6 +108,7 @@ export function SiteSidebarPanel({ handle }: { handle?: string }) {
     title = SIDEBAR_TABS.find((t) => t.id === tab)?.label;
     content = {
       chat: <SiteAssistantTab />,
+      blog: null,
       bausteine: (
         <BlocksPanel
           selectedBlockId={selectedBlockId}
