@@ -1428,18 +1428,23 @@ export function siteStatus(site: Pick<SiteSummary, 'moderation' | 'is_published'
 
 /**
  * The overview's sections, shared by web and app: sites I created (the personal quota counts
- * these), project sites, and the rest shared with me. Empty sections are left out.
+ * these), project sites, and the rest shared with me. Empty sections are left out. The ids are
+ * literals, so a caller that singles out a section by id stops compiling when one is renamed.
  */
 export function siteSections(sites: readonly SiteListItem[]) {
   return [
     {
-      id: 'sites-mine',
+      id: 'sites-mine' as const,
       title: 'Meine Websites',
       sites: sites.filter((s) => s.group === null && s.is_creator),
     },
-    { id: 'sites-projects', title: 'Projekte', sites: sites.filter((s) => s.group !== null) },
     {
-      id: 'sites-shared',
+      id: 'sites-projects' as const,
+      title: 'Projekte',
+      sites: sites.filter((s) => s.group !== null),
+    },
+    {
+      id: 'sites-shared' as const,
       title: 'Mit mir geteilt',
       sites: sites.filter((s) => s.group === null && !s.is_creator),
     },
