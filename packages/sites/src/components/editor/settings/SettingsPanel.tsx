@@ -17,12 +17,14 @@ import { LegalPanel } from '../legal/LegalPanel';
 
 import { AddressField } from './AddressField';
 import { DomainSettings } from './DomainSettings';
+import { MenuSettings } from './MenuSettings';
 import { VARIANT_LABELS, VariantPicker } from './VariantPicker';
 
-type SettingsView = 'list' | 'farben' | 'adresse' | 'impressum';
+type SettingsView = 'list' | 'farben' | 'menue' | 'adresse' | 'impressum';
 
 /** A publish issue or a click on the page asks for a field: open the subview that holds it. */
 function viewFor(field: FocusedField | null): SettingsView | null {
+  if (field?.panel === 'settings' && field.path === 'nav') return 'menue';
   if (field?.panel === 'legal') return 'impressum';
   if (field?.panel === 'settings') return 'adresse';
   return null;
@@ -237,15 +239,16 @@ export function SettingsPanel() {
   const openSupport = useSitesSupport();
   const focusedField = useEditorStore((s) => s.focusedField);
   const isAdmin = role === 'admin';
-  const [view, setView] = useState<SettingsView>(() =>
-    isAdmin ? (viewFor(focusedField) ?? 'list') : 'list'
-  );
+  // The menu is open to everyone who edits; address and Impressum are admin-only.
+  const allowed = (view: SettingsView | null) =>
+    view === 'menue' || (isAdmin && view !== null) ? view : null;
+  const [view, setView] = useState<SettingsView>(() => allowed(viewFor(focusedField)) ?? 'list');
 
   // A new focus request while the panel is open switches to its subview (state from props).
   const [seenField, setSeenField] = useState(focusedField);
   if (focusedField !== seenField) {
     setSeenField(focusedField);
-    const next = isAdmin ? viewFor(focusedField) : null;
+    const next = allowed(viewFor(focusedField));
     if (next) setView(next);
   }
 
@@ -257,6 +260,12 @@ export function SettingsPanel() {
     content = (
       <Subview title="Farben" headingId="settings-colours" onBack={back}>
         <VariantPicker />
+      </Subview>
+    );
+  } else if (view === 'menue') {
+    content = (
+      <Subview title="Menü" headingId="settings-menu" onBack={back}>
+        <MenuSettings />
       </Subview>
     );
   } else if (view === 'adresse' && isAdmin) {
@@ -281,6 +290,11 @@ export function SettingsPanel() {
       <>
         <Group id="settings-group-look" title="Aussehen">
           <Row title="Farben" status={<VariantStatus />} onClick={() => setView('farben')} />
+          <Row
+            title="Menü"
+            detail="Punkte umbenennen oder ausblenden"
+            onClick={() => setView('menue')}
+          />
         </Group>
         <Group id="settings-group-pages" title="Seiten">
           <MultiPageRow />

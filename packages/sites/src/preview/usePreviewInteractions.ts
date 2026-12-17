@@ -67,6 +67,13 @@ export function usePreviewSelection(
         useEditorStore.getState().closeCanvasMenu();
         return;
       }
+      // The header menu is no block: a click on it opens its settings („Menü“). A link to
+      // another page still switches the page on top of that.
+      if (event.type === 'click' && target?.closest?.('header nav')) {
+        if (!target.closest('a[data-site-page]')) event.preventDefault();
+        useEditorStore.getState().focusPath('settings', 'nav');
+        return;
+      }
       if (target?.closest?.('a[data-site-page]') && !target.closest('[data-inline-edit]')) return;
       const state = useEditorStore.getState();
       const selection = selectionAt(target);

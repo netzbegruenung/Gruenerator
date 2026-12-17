@@ -27,6 +27,8 @@ import {
   sitePostsCategorySchema,
   sitePostsCountSchema,
   siteHeaderStyleSchema,
+  siteNavSchema,
+  compactSiteNav,
   siteCardColumnsSchema,
   siteClaimSizeSchema,
   siteHeroLayoutSchema,
@@ -90,6 +92,7 @@ const defaultFieldValues: SiteFieldValues = {
   profileImageFocus: null,
   variant: defaults.variant,
   header: defaults.header,
+  nav: null,
   contact_email: defaults.contact_email,
   contact_phone: defaults.contact_phone,
   social_links: defaults.social_links,
@@ -186,6 +189,10 @@ function readField(fields: Y.Map<unknown>, key: SiteFieldKey): SiteFieldValues[S
   switch (key) {
     case 'profileImageFocus':
       return readFocus(value);
+    case 'nav': {
+      const parsed = siteNavSchema.safeParse(value);
+      return parsed.success ? compactSiteNav(parsed.data) : null;
+    }
     case 'variant':
       return readSiteVariant(typeof value === 'string' ? value : null);
     case 'header': {
@@ -432,6 +439,7 @@ function writeSeedFields(ydoc: Y.Doc, draft: SiteDraft): void {
     profileImageFocus: draft.profileImageFocus ?? null,
     variant: draft.variant,
     header: draft.header,
+    nav: compactSiteNav(draft.nav),
     contact_email: draft.contact_email,
     contact_phone: draft.contact_phone,
     social_links: draft.social_links,
@@ -552,6 +560,7 @@ function decodePages(ydoc: Y.Doc): SitePage[] {
 export function decodeSiteDraft(ydoc: Y.Doc): SiteDraft {
   const fields = fieldsMap(ydoc);
   const profileImageFocus = readField(fields, 'profileImageFocus');
+  const nav = readField(fields, 'nav');
   return {
     site_title: readField(fields, 'site_title'),
     tagline: readField(fields, 'tagline'),
@@ -559,6 +568,7 @@ export function decodeSiteDraft(ydoc: Y.Doc): SiteDraft {
     ...(profileImageFocus ? { profileImageFocus } : {}),
     variant: readField(fields, 'variant'),
     header: readField(fields, 'header'),
+    ...(nav ? { nav } : {}),
     contact_email: readField(fields, 'contact_email'),
     contact_phone: readField(fields, 'contact_phone'),
     social_links: readField(fields, 'social_links'),

@@ -14,7 +14,7 @@ import {
 function buildDoc(): Document {
   const doc = document.implementation.createHTMLDocument('frame');
   doc.body.innerHTML = `
-    <header><a id="logo">Logo</a></header>
+    <header><a id="logo">Logo</a><nav><a id="menu-link" href="#ueber-mich">Über mich</a></nav></header>
     <section data-block-id="hero" data-block-type="hero"><h1><span data-field="site_title" data-inline-edit contenteditable id="name">Name</span></h1><img id="portrait" alt=""><div id="ground">&nbsp;</div></section>
     <section data-block-id="th" data-block-type="themes">
       <ul data-field="blocks.th">
@@ -59,6 +59,18 @@ describe('selectionAt', () => {
       path: 'blocks.th',
     });
     expect(selectionAt(doc.getElementById('logo'))).toBeNull();
+  });
+});
+
+describe('header menu', () => {
+  it('opens the menu settings on a click and leaves the selection alone', () => {
+    const doc = buildDoc();
+    render(<Harness doc={doc} />);
+    act(() => doc.getElementById('menu-link')?.click());
+    const { focusedField, selection } = useEditorStore.getState();
+    expect(focusedField).toEqual({ panel: 'settings', path: 'nav' });
+    expect(useEditorStore.getState().sidebarTab).toBe('einstellungen');
+    expect(selection).toBeNull();
   });
 });
 

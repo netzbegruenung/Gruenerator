@@ -1,3 +1,4 @@
+import { decodeSiteDraft } from '@gruenerator/contracts/site-ydoc';
 import { act, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -114,6 +115,27 @@ describe('SettingsPanel', () => {
     renderWithDraft(<SettingsPanel />);
     act(() => useEditorStore.getState().focusPath('legal', 'legal.name'));
     expect(screen.getByText('Impressum-Formular')).toBeInTheDocument();
+  });
+
+  it('renames and hides menu entries and switches off the contact highlight', async () => {
+    const { user, ydoc } = renderWithDraft(<SettingsPanel />);
+    await user.click(screen.getByRole('button', { name: /^Menü/ }));
+    expect(screen.getByRole('heading', { name: 'Menü', level: 2 })).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: /„Themen“/ }), 'Schwerpunkte');
+    await user.click(screen.getByRole('switch', { name: /„Mitmachen“ im Menü/ }));
+    await user.click(screen.getByRole('switch', { name: 'Kontakt hervorheben' }));
+    expect(decodeSiteDraft(ydoc).nav).toEqual({
+      labels: { themes: 'Schwerpunkte' },
+      hidden: ['actions'],
+      contactHighlight: false,
+    });
+  });
+
+  it('opens the menu when the canvas asks for it, also for an editor', () => {
+    hoisted.role.current = 'editor';
+    renderWithDraft(<SettingsPanel />);
+    act(() => useEditorStore.getState().focusPath('settings', 'nav'));
+    expect(screen.getByRole('heading', { name: 'Menü', level: 2 })).toBeInTheDocument();
   });
 
   it('applies a new, free address with updateSite({ subdomain })', async () => {

@@ -271,6 +271,29 @@ describe('site ydoc codec', () => {
   });
 });
 
+describe('header menu settings', () => {
+  const nav = { labels: { about: 'Über Anna' }, hidden: ['actions'], contactHighlight: false };
+
+  it('round-trips through the doc and the row, and an untouched site has none', () => {
+    const ydoc = seeded();
+    expect(decodeSiteDraft(ydoc).nav).toBeUndefined();
+    setSiteField(ydoc, 'nav', nav);
+    const draft = decodeSiteDraft(ydoc);
+    expect(draft.nav).toEqual(nav);
+    expect(siteDraftToSnapshotSource(draft, null).sections?.nav).toEqual(nav);
+    const built = buildSiteSnapshot(siteDraftToSnapshotSource(draft, legal), 'de-DE');
+    expect(built.ok && built.snapshot.sections.nav).toEqual(nav);
+  });
+
+  it('leaves defaults out of the row and reads a broken value as none', () => {
+    const ydoc = seeded();
+    setSiteField(ydoc, 'nav', { labels: { about: ' ' }, hidden: [], contactHighlight: true });
+    expect(decodeSiteDraft(ydoc).nav).toBeUndefined();
+    ydoc.getMap(SITE_YDOC_KEYS.fields).set('nav', 'kaputt');
+    expect(decodeSiteDraft(ydoc).nav).toBeUndefined();
+  });
+});
+
 describe('block operations', () => {
   it('adds a block at an index and refuses a second contact', () => {
     const ydoc = seeded();

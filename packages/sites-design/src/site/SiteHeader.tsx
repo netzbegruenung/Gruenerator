@@ -151,10 +151,7 @@ function PagesNav({
       ))}
       {contact !== null && (
         <li>
-          <a
-            href={contact}
-            className={settings.highlight ? `${NAV_CTA} site:md:ml-2` : NAV_LINK}
-          >
+          <a href={contact} className={settings.highlight ? `${NAV_CTA} site:md:ml-2` : NAV_LINK}>
             {settings.label('contact', copy.navContact)}
           </a>
         </li>

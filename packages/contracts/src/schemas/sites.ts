@@ -177,6 +177,36 @@ export function readSiteVariant(theme: string | null): SiteVariant {
  * so the renderer no longer reads this. Stored rows and site docs still carry it (F0), so it
  * stays readable.
  */
+/** Longest label a person may give a menu entry. */
+export const SITE_NAV_LABEL_MAX = 30;
+
+/**
+ * The header menu's settings, all optional: absent means today's menu (default labels, every
+ * entry shown, contact as the highlighted button). Entry keys: a section type (`about`,
+ * `themes`, `actions`, `contact`) on a one-pager, a page id on a site with further pages,
+ * `blog` for the blog; `contact` is the contact button on either.
+ */
+export const siteNavSchema = z.object({
+  labels: z.record(z.string().max(64), z.string().max(SITE_NAV_LABEL_MAX)).optional(),
+  hidden: z.array(z.string().max(64)).max(40).optional(),
+  contactHighlight: z.boolean().optional(),
+});
+export type SiteNav = z.infer<typeof siteNavSchema>;
+
+/** Nothing set: the menu reads as before, so the settings are left out of the row. */
+export function compactSiteNav(nav: SiteNav | null | undefined): SiteNav | null {
+  if (!nav) return null;
+  const labels = Object.fromEntries(
+    Object.entries(nav.labels ?? {}).filter(([, label]) => label.trim() !== '')
+  );
+  const out: SiteNav = {
+    ...(Object.keys(labels).length > 0 ? { labels } : {}),
+    ...(nav.hidden && nav.hidden.length > 0 ? { hidden: nav.hidden } : {}),
+    ...(nav.contactHighlight === false ? { contactHighlight: false } : {}),
+  };
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 export const siteHeaderStyleSchema = z.enum(['weiss', 'farbig']);
 export type SiteHeaderStyle = z.infer<typeof siteHeaderStyleSchema>;
 export const DEFAULT_SITE_HEADER_STYLE: SiteHeaderStyle = 'weiss';
@@ -692,6 +722,7 @@ export const sitePageListSchema = z
 export const siteSectionsSchema = z.object({
   header: siteHeaderStyleSchema.optional(),
   profileImageFocus: siteImageFocusSchema.optional(),
+  nav: siteNavSchema.optional(),
   pages: sitePageListSchema,
 });
 export type SiteSections = z.infer<typeof siteSectionsSchema>;
@@ -1091,6 +1122,7 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
   const sections = z.object({
     header: lenient(siteHeaderStyleSchema.optional(), undefined),
     profileImageFocus: focus,
+    nav: lenient(siteNavSchema.optional(), undefined),
     pages,
   });
 
@@ -1310,6 +1342,7 @@ function snapshotCandidate(
     sections: {
       ...(sections?.header ? { header: sections.header } : {}),
       ...(sections?.profileImageFocus ? { profileImageFocus: sections.profileImageFocus } : {}),
+      ...(compactSiteNav(sections?.nav) ? { nav: compactSiteNav(sections?.nav)! } : {}),
       pages,
     },
     legal: {
