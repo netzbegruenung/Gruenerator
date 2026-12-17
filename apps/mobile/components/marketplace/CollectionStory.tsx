@@ -12,10 +12,10 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-na
 
 import { useSharepicVorlagen } from '../../hooks/useSharepicVorlagen';
 import { useTheme } from '../../hooks/useTheme';
-import { useSettingsSheetStore } from '../../stores/settingsSheetStore';
 import { BODY_FONT, colors, spacing } from '../../theme';
 import { AgentGlyph } from '../agentura/AgentGlyph';
 import { wholeWords } from '../common/wholeWords';
+import { openSettings } from '../settings/openSettings';
 import { vorlageAspectRatio, vorlageThumbSource } from '../vorlagen/vorlageThumb';
 
 import { kindView, marketplaceCardProps } from './kindViews';
@@ -250,7 +250,6 @@ function VorlagenGallery({
 /** Friends to pick as profile picture; each opens the Friends settings, where the pick happens. */
 function Friends({ ids, heading }: { ids: readonly number[]; heading: ReactNode }) {
   const theme = useTheme();
-  const openSettings = useSettingsSheetStore((s) => s.open);
   return (
     <View style={styles.block}>
       {heading}
@@ -260,7 +259,7 @@ function Friends({ ids, heading }: { ids: readonly number[]; heading: ReactNode 
           return (
             <View key={id} style={styles.friend}>
               <Pressable
-                onPress={() => openSettings('friend')}
+                onPress={() => openSettings('avatar')}
                 accessibilityRole="button"
                 accessibilityLabel={`${friend.name} als Profilbild wählen`}
                 style={({ pressed }) => [

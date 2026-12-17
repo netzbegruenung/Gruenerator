@@ -21,7 +21,6 @@ import { useDrawerStore } from '../../hooks/useDrawerStore';
 import { useStudioTools } from '../../hooks/useStudioTools';
 import { useTheme } from '../../hooks/useTheme';
 import { useToolTiles } from '../../hooks/useToolTiles';
-import { useSettingsSheetStore } from '../../stores/settingsSheetStore';
 import { useToolFavoritesStore } from '../../stores/toolFavoritesStore';
 import { colors, spacing, borderRadius, BODY_FONT, chatType } from '../../theme';
 import { DRAWER_MESH } from '../../theme/chatBackgrounds';
@@ -31,6 +30,7 @@ import { drawerOpenMode, threadRoute, type CurrentRoute } from '../../utils/thre
 import { GlassSurface } from '../common/GlassSurface';
 import { MeshSurface } from '../common/MeshSurface';
 import { MenuIcon } from '../icons/WebMirrorIcons';
+import { openSettings } from '../settings/openSettings';
 import { isLinkTool, type ToolDef } from '../tools/toolsConfig';
 
 import { FriendsSection, type FriendTarget } from './FriendsSection';
@@ -421,7 +421,6 @@ export const ThreadListDrawer = memo(function ThreadListDrawer({ theme: themePro
   const router = useRouter();
   const navigationRef = useNavigationContainerRef();
   const closeDrawer = useDrawerStore((s) => s.closeDrawer);
-  const openSettings = useSettingsSheetStore((s) => s.open);
   const activeThreadId = useAuiState((s) => s.threadListItem.id);
   const isLoadingThreads = useAuiState((s) => s.threads.isLoading);
   const favouriteIds = useToolFavoritesStore((s) => s.favorites);

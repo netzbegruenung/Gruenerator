@@ -51,6 +51,7 @@ const SRC = {
   catalog: 'packages/shared/src/settings/catalog.ts',
   general: 'apps/web/src/features/settings/tabs/GeneralTab.tsx',
   notificationMeta: 'apps/web/src/features/notifications/notificationPreferenceMeta.ts',
+  notificationLevels: 'packages/shared/src/settings/notificationLevels.ts',
   notificationGroups: 'apps/web/src/features/notifications/types/index.ts',
 };
 
@@ -223,7 +224,7 @@ function extractNotifications() {
     });
   }
 
-  const levels = requireArray(SRC.notificationMeta, 'LEVEL_OPTIONS')
+  const levels = requireArray(SRC.notificationLevels, 'NOTIFICATION_LEVEL_OPTIONS')
     .map((el) => ({
       value: stringProp(el, 'value'),
       label: stringProp(el, 'label'),

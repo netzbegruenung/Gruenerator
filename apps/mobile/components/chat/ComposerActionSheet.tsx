@@ -464,7 +464,7 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
                       // sein Pressable ab (`disabled={disabled || !onPress}`) und die
                       // Zeile meldet sich nicht mehr als Button, obwohl ihr eigentliches
                       // Bedienelement ein Schalter ist. Dasselbe Muster wie bei jeder
-                      // Switch-Zeile in SettingsSheet.tsx.
+                      // Switch-Zeile der Einstellungen (SettingsScreen.tsx).
                       accessory={
                         <Switch
                           value={enabledTools[tool.key] !== false}
