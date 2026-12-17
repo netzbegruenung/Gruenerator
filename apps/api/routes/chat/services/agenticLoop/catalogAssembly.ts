@@ -72,6 +72,7 @@ import { ACTION_DIGEST_TOOLS, buildToolObservationReplay } from './mcpReplay.js'
 import { createRecipeRegistry, recipeKey, type RecipeRegistry } from './recipeRegistry.js';
 import { type SourceRegistry } from './sourceRegistry.js';
 import { type ToolApprovalGate } from './toolApprovalGate.js';
+import { toolCallTimeoutMs } from './toolCallTimeouts.js';
 import { toolResultBudget } from './toolResultBudgets.js';
 import {
   createToolScope,
@@ -79,12 +80,7 @@ import {
   METHOD_RECIPE_TOOL,
   type ToolScope,
 } from './toolScope.js';
-import {
-  NEAR_DUPLICATE_EXEMPT_TOOLS,
-  TOOL_TIMEOUT_OVERRIDES_MS,
-  type PersistedStep,
-  type ToolLabel,
-} from './types.js';
+import { NEAR_DUPLICATE_EXEMPT_TOOLS, type PersistedStep, type ToolLabel } from './types.js';
 import { wrapToolsForLoop, type ToolHooks } from './wrapTools.js';
 
 import type { ChatGraphState, PriorLookup } from '../../../../agents/langgraph/ChatGraph/types.js';
@@ -1488,9 +1484,10 @@ export function unreadableCloudFilesNote(files: readonly UnreadableFile[]): stri
  * cross-cutting the loop gets from `wrapToolsForLoop`, configured in one place
  * so no call site can mount a catalog without them.
  *
- * `TOOL_TIMEOUT_OVERRIDES_MS` is what keeps the generation tools (`create_*`)
- * alive: the generic 20s per-call budget was never reachable for a structured
- * LLM call over a long brief plus its repair attempt (see types.ts).
+ * `toolCallTimeoutMs` is what keeps the generation tools (`create_*`) alive —
+ * the generic 20s per-call budget was never reachable for a structured LLM call
+ * over a long brief plus its repair attempt (see types.ts) — and what lets a
+ * connector call run as long as the MCP client itself waits (#6456).
  */
 export function wrapAssembledTools(
   tools: ToolSet,
@@ -1529,7 +1526,7 @@ export function wrapAssembledTools(
     recordStep: ctx.recordStep,
     perCallTimeoutMs: ctx.perCallTimeoutMs,
     toolActivity: ctx.toolActivity,
-    perCallTimeoutOverridesMs: TOOL_TIMEOUT_OVERRIDES_MS,
+    perCallTimeoutFor: (name: string) => toolCallTimeoutMs(name, ctx.toolLabels),
     nearDuplicateExemptTools: NEAR_DUPLICATE_EXEMPT_TOOLS,
     getTextOffset: ctx.getTextOffset,
     ...(ctx.hooks ? { hooks: ctx.hooks } : {}),
