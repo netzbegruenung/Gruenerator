@@ -43,7 +43,7 @@ export function ImageMenuItems({
 }: {
   onPick: () => void;
   onRemove: () => void;
-  focus?: ImageFocusControl | undefined;
+  focus?: ImageFocusControl;
 }) {
   const focusValue = focus?.value ?? { x: 50, y: 50 };
   // Older crops sit between the nine places (25 or 75): named as such, not rounded.

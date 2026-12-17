@@ -55,6 +55,12 @@ const EDITOR_FRAME_CSS = `
 [data-hidden-row] button:focus-visible { outline: 2px solid var(--site-color-focus); outline-offset: 2px; }
 /* Where a block from the picker would land: a line under the block it follows, with its name. */
 [data-editor-insert-after] { position: relative; box-shadow: inset 0 -4px 0 var(--site-color-focus); }
+/* The name sits above the „+“ that straddles the block's lower edge (44px, half of it inside). */
+[data-editor-insert-after]::after {
+  content: attr(data-editor-insert-after); position: absolute; bottom: 32px; left: 50%; z-index: 30;
+  transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; background: #2e6b1f;
+  color: #ffffff; font: 600 14px/1.4 system-ui, sans-serif; white-space: nowrap; pointer-events: none;
+}
 /* The „+“ between two blocks (BlockPlus): a row without height, the button centred on the edge,
    above the next block. */
 [data-editor-gap] { position: relative; height: 0; z-index: 40; }

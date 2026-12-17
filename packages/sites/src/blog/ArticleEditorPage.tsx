@@ -77,7 +77,9 @@ import {
   type SitesAssistant,
   type SitesAssistantControls,
   type SitesAssistantTarget,
+  type SitesNativeEditorBarOptions,
   useSitesAssistant,
+  useSitesNativeEditorBar,
   useSitesPaths,
 } from '../SitesContext';
 
@@ -122,6 +124,9 @@ interface ArticleEditorPageProps {
   rail?: ReactNode;
 }
 
+const noNativeBar = (_options: SitesNativeEditorBarOptions): null => null;
+const noRename = (_title: string): void => {};
+
 export function ArticleEditorPage({ postId, ...rest }: ArticleEditorPageProps) {
   const { data: post, isLoading, error, refetch } = useSitePost(rest.site.id, postId);
   const paths = useSitesPaths();
@@ -149,6 +154,14 @@ export function ArticleEditorPage({ postId, ...rest }: ArticleEditorPageProps) {
     },
     [refetch]
   );
+  // In the app the site editor's native bar would keep the site's title, menu and publish button,
+  // whose page listener is gone here. The article draws its own bar: the native one only names it.
+  const nativeBar = useSitesNativeEditorBar();
+  (nativeBar?.useBar ?? noNativeBar)({
+    title: nativeBar?.enabled ? post?.title.trim() || 'Artikel' : null,
+    canEdit: false,
+    onRename: noRename,
+  });
   if (isLoading) return <Skeleton className="m-lg h-96" />;
   if (error) return <LoadErrorState onRetry={() => void refetch()} />;
   if (!post) {

@@ -80,7 +80,9 @@ export function CanvasMenuAt({
   }
   const target = menu.image ? imageTarget(selection, readDraft()) : null;
   return (
-    <PointerMenu doc={doc} menu={menu}>
+    // A new point (another right-click while the menu is open: the frame's pointerdown never
+    // reaches Radix's outside-click check) is a new menu, measured there.
+    <PointerMenu key={`${menu.x}:${menu.y}`} doc={doc} menu={menu}>
       {target && (ownForm ? <OwnFormImageItem /> : <ImageItems target={target} />)}
       {menu.block && (
         <>
@@ -102,7 +104,7 @@ function PointerMenu({
   children: React.ReactNode;
 }) {
   const close = useEditorStore((s) => s.closeCanvasMenu);
-  // Measured once: the menu closes on the frame's scroll, so the point cannot go stale.
+  // Measured once per point (keyed by it): the menu closes on the frame's scroll.
   const [at] = useState(() => {
     const offset = frameOffset(doc);
     return { left: offset.left + menu.x, top: offset.top + menu.y };

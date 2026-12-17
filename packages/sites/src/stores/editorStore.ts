@@ -11,6 +11,14 @@ export interface FocusedField {
 }
 
 /** What the person clicked on the page: a block, and inside it a field and/or a card. */
+export interface EditorSelection {
+  blockId: string;
+  /** Id of the theme card or action tile under the click. */
+  itemId: string | null;
+  /** `data-field` path under the click, null on the block background. */
+  path: string | null;
+}
+
 /**
  * A menu at the pointer on the canvas. `x`/`y` are in the preview frame's viewport. `image` is
  * the picture under the pointer, if the selection has one to edit; `block` adds the block's own
@@ -21,14 +29,6 @@ export interface CanvasMenu {
   y: number;
   image: Element | null;
   block: boolean;
-}
-
-export interface EditorSelection {
-  blockId: string;
-  /** Id of the theme card or action tile under the click. */
-  itemId: string | null;
-  /** `data-field` path under the click, null on the block background. */
-  path: string | null;
 }
 
 /** The menus of the page bar over the preview. */

@@ -377,13 +377,53 @@ export function SiteEditor({
   const previewButtonRef = useRef<HTMLButtonElement>(null);
   const isMobile = useIsCanvasMobile();
   const previewScrolled = useEditorStore((s) => s.previewScrolled);
+  const nativeBar = useSitesNativeEditorBar()?.enabled === true;
   useLeaveWarning(session.state === 'ready' && session.save !== 'saved');
 
   // The editor store is module state: leave no selection or open panel behind for the next visit.
   useEffect(
-    () => () => useEditorStore.setState({ selection: null, elementPanel: null, sidebarTab: null }),
+    () => () =>
+      useEditorStore.setState({
+        selection: null,
+        elementPanel: null,
+        sidebarTab: null,
+        dockMenu: null,
+        canvasMenu: null,
+        blockToolbar: true,
+        insertTarget: null,
+        insertPreview: null,
+      }),
     []
   );
+
+  // One article: its own editor (bar, chat, blocks). It reads and saves over REST, not through
+  // the draft session, so it neither waits for it nor fails with it. The rail only where the
+  // desktop has one: without it the rail is the site chat's launcher, which leaves the article.
+  if (blog?.postId) {
+    return (
+      <ArticleEditorPage
+        site={site}
+        role={role}
+        locale={locale}
+        publicOrigin={publicOrigin}
+        postId={blog.postId}
+        rail={
+          DESKTOP_RAIL && role !== 'viewer' ? (
+            <SiteSidebarTabs handle={site.subdomain} blogOpen />
+          ) : null
+        }
+      />
+    );
+  }
+
+  // The article list reads over REST too: where the draft cannot be opened it still shows,
+  // without the editor's bar and rail.
+  if (
+    blog !== null &&
+    (session.state === 'unavailable' || session.state === 'error' || session.state === 'tooLarge')
+  ) {
+    return <BlogPage site={site} role={role} locale={locale} publicOrigin={publicOrigin} />;
+  }
 
   switch (session.state) {
     case 'preparing':
@@ -413,7 +453,9 @@ export function SiteEditor({
       };
       // The page runs under the top bar, which shrinks to glass while it scrolls down. Not for a
       // viewer (no tools to make room for) and not where an editor's note sits under the bar.
-      const underBar = blog === null && (role === 'admin' || (role === 'editor' && isMobile));
+      // In the app the native bar sits above the WebView, not over the page.
+      const underBar =
+        !nativeBar && blog === null && (role === 'admin' || (role === 'editor' && isMobile));
       const compactBar = underBar && previewScrolled;
       const header = {
         save: session.save,
@@ -473,19 +515,6 @@ export function SiteEditor({
       const rail = role !== 'viewer' && (
         <SiteSidebarTabs handle={site.subdomain} blogOpen={blog !== null} />
       );
-      // One article: its own editor (bar, chat, blocks) beside the rail.
-      if (blog?.postId) {
-        return (
-          <ArticleEditorPage
-            site={site}
-            role={role}
-            locale={locale}
-            publicOrigin={publicOrigin}
-            postId={blog.postId}
-            rail={rail}
-          />
-        );
-      }
       const blogOpen = blog !== null;
       return (
         <SiteDraftProvider ydoc={session.ydoc}>
