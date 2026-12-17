@@ -244,7 +244,7 @@ function EmptyBlog({
   onDraftInChat?: (() => void) | null;
 }) {
   return (
-    <div className="mt-lg flex flex-col items-center gap-sm rounded-xl border border-dashed border-grey-300 px-md py-xxl text-center dark:border-grey-700">
+    <div className="mt-lg flex flex-col items-center gap-sm rounded-xl border border-dashed border-grey-300 px-md py-2xl text-center dark:border-grey-700">
       <h2 className="m-0 text-xl font-bold">Noch keine Artikel</h2>
       <p className="m-0 max-w-md text-grey-600 dark:text-grey-400">
         Auf deiner Website erscheint der Blog, sobald der erste Artikel live ist.
