@@ -11,7 +11,15 @@ import { InlineText } from './InlineText';
 // Tiptap + ProseMirror load in their own chunk, only when the page is edited.
 const InlineRichTextEditor = lazy(() => import('./InlineRichTextEditor'));
 
-function InlineRichText({ path, placeholder }: { path: string; placeholder: string }) {
+function InlineRichText({
+  path,
+  placeholder,
+  maxLength,
+}: {
+  path: string;
+  placeholder: string;
+  maxLength?: number;
+}) {
   const blockType = useDraft((d) => blockTypeForPath(path, d));
   const binding = useMemo(() => richTextBinding(path, blockType), [path, blockType]);
   const ydoc = useSiteYdoc();
@@ -22,7 +30,7 @@ function InlineRichText({ path, placeholder }: { path: string; placeholder: stri
       <InlineRichTextEditor
         fragment={fragment}
         placeholder={placeholder}
-        maxLength={binding.maxLength}
+        maxLength={Math.min(binding.maxLength, maxLength ?? binding.maxLength)}
         schema={binding.schema}
       />
     </Suspense>
@@ -32,7 +40,9 @@ function InlineRichText({ path, placeholder }: { path: string; placeholder: stri
 /** The editor's widgets for `SiteBody`: every text field of the page becomes editable in place. */
 export const SITE_EDIT_SLOTS: SiteEditSlots = {
   text: (field, placeholder) => <InlineText path={field} placeholder={placeholder} />,
-  richText: (field, placeholder) => <InlineRichText path={field} placeholder={placeholder} />,
+  richText: (field, placeholder, maxLength) => (
+    <InlineRichText path={field} placeholder={placeholder} maxLength={maxLength} />
+  ),
   hiddenBlock: (blockId, titleId, reason) => (
     <HiddenBlockRow blockId={blockId} titleId={titleId} reason={reason} />
   ),

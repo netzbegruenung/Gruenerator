@@ -119,6 +119,15 @@ describe('hero claim', () => {
     expect(markup).toMatch(/<h1[^>]*site:line-clamp-2/);
     expect(markup).not.toContain('<a ');
     expect(markup).toContain('site:pb-10');
+    // A long claim gets the smaller size; a short one the banner size.
+    expect(markup).toMatch(/<h1[^>]*site:text-h2/);
+    const short: SiteClaim = {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Mehr Grün' }] }],
+    };
+    expect(hero(withHero({ layout: 'vollbild', claim: short }))).toMatch(
+      /<h1[^>]*site:text-banner/
+    );
     // The stock photo has no face to keep free: the action stays.
     const stock = { ...withHero({ layout: 'vollbild', claim }), profile_image: '' };
     expect(hero(stock)).not.toContain('site:line-clamp-2');
@@ -132,6 +141,26 @@ describe('hero claim', () => {
       homeBlocks(s).filter((b) => b.type !== 'actions')
     );
     expect(hero(noActions)).toContain('href="#kontakt"');
+  });
+
+  it('gives the editor a tighter limit for the claim over a portrait', () => {
+    const limits: (number | undefined)[] = [];
+    const edit = {
+      text: () => null,
+      richText: (field: string, _placeholder: string, maxLength?: number) => {
+        if (field.endsWith('.claim')) limits.push(maxLength);
+        return null;
+      },
+      hiddenBlock: () => null,
+      afterBlock: () => null,
+    };
+    for (const s of [
+      withHero({ layout: 'vollbild', claim }),
+      withHero({ layout: 'karte', claim }),
+    ]) {
+      renderToStaticMarkup(<SiteBody snapshot={s} links={links} mode="preview" edit={edit} />);
+    }
+    expect(limits).toEqual([48, undefined]);
   });
 
   it('hands the claim to the editor slot while the page is edited', () => {

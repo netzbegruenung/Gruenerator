@@ -1,9 +1,11 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import {
   claimRuns,
+  claimText,
   heroBackdrop,
   heroShowsClaim,
   isPhotoHeroLayout,
+  type SiteClaim,
   stripGreeting,
 } from '@gruenerator/contracts';
 
@@ -104,6 +106,24 @@ function actionTarget(ctx: SectionContext): string | null {
   return null;
 }
 
+/**
+ * The claim over an own portrait keeps to two lines: at most this many characters, and set
+ * smaller the longer it is (`portraitClaimSize`), so a full claim still fits.
+ */
+const SITE_PORTRAIT_CLAIM_MAX = 48;
+
+/** Up to 30 characters fit two lines at banner size, the rest at the h2 size. */
+function portraitClaimSize(claim: SiteClaim | undefined): string {
+  return claimText(claim).length <= 30 ? 'site:text-banner' : 'site:text-h2';
+}
+
+/** The claim's size: smaller on the narrow card, scaled to its length over a portrait. */
+function claimSize(place: Placement<'hero'>, onPortrait: boolean): string {
+  if (onPortrait) return portraitClaimSize(place.block.claim);
+  // The card is narrower than the photo: a smaller size keeps long words on one line.
+  return place.block.layout === 'karte' ? 'site:text-banner' : 'site:text-display';
+}
+
 const HERO_BUTTON = `${PILL_LINK} site:bg-action site:px-6 site:font-[700] site:text-action-ink`;
 
 /**
@@ -120,15 +140,16 @@ function ClaimText({ ctx, place, onPortrait }: HeroProps & { onPortrait: boolean
       <h1
         id={`${place.anchor}-titel`}
         data-field={`blocks.${place.block.id}.claim`}
-        className={`site:w-full ${
-          // The card is narrower than the photo: a smaller size keeps long words on one line.
-          place.block.layout === 'karte' ? 'site:text-banner' : 'site:text-display'
-        } site:text-heading site:hyphens-manual site:wrap-anywhere ${
+        className={`site:w-full ${claimSize(place, onPortrait)} site:text-heading site:hyphens-manual site:wrap-anywhere ${
           onPortrait ? 'site:line-clamp-2 site:focus-within:line-clamp-none' : ''
         }`}
       >
         {ctx.edit
-          ? ctx.edit.richText(`blocks.${place.block.id}.claim`, ctx.copy.editClaim)
+          ? ctx.edit.richText(
+              `blocks.${place.block.id}.claim`,
+              ctx.copy.editClaim,
+              onPortrait ? SITE_PORTRAIT_CLAIM_MAX : undefined
+            )
           : claimRuns(place.block.claim).map((run, i) =>
               run.highlight ? (
                 <span key={i} data-highlight="" className="site:text-accent">
