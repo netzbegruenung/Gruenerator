@@ -1,4 +1,4 @@
-import { SITE_URL_MAX } from '@gruenerator/contracts';
+import { completeSocialLink, SITE_URL_MAX } from '@gruenerator/contracts';
 import { Button, Input, Label } from '@gruenerator/ui';
 import { useState } from 'react';
 import { FiX } from 'react-icons/fi';
@@ -9,12 +9,12 @@ import { useFieldRegistry } from '../../../hooks/useFieldRegistry';
 const DEFAULT_PLATFORMS = ['instagram', 'facebook'] as const;
 
 const ALL_PLATFORMS = [
-  { key: 'instagram', label: 'Instagram', placeholder: 'https://instagram.com/...' },
-  { key: 'facebook', label: 'Facebook', placeholder: 'https://facebook.com/...' },
-  { key: 'twitter', label: 'X/Twitter', placeholder: 'https://x.com/...' },
-  { key: 'linkedin', label: 'LinkedIn', placeholder: 'https://linkedin.com/in/...' },
-  { key: 'mastodon', label: 'Mastodon', placeholder: 'https://mastodon.social/@...' },
-  { key: 'youtube', label: 'YouTube', placeholder: 'https://youtube.com/...' },
+  { key: 'instagram', label: 'Instagram', placeholder: '@name oder Link' },
+  { key: 'facebook', label: 'Facebook', placeholder: '@name oder Link' },
+  { key: 'twitter', label: 'X/Twitter', placeholder: '@name oder Link' },
+  { key: 'linkedin', label: 'LinkedIn', placeholder: '@name oder Link' },
+  { key: 'mastodon', label: 'Mastodon', placeholder: '@name@server oder Link' },
+  { key: 'youtube', label: 'YouTube', placeholder: '@name oder Link' },
 ] as const;
 
 /**
@@ -75,7 +75,13 @@ export function SocialLinksFields({ blockId }: { blockId: string }) {
                 value={socialLinks[key] ?? ''}
                 onChange={(e) => updateSocialLink(key, e.target.value)}
                 onFocus={() => handleFieldFocus(blockId, `social_links.${key}`)}
-                onBlur={handleFieldBlur}
+                onBlur={() => {
+                  // `@anna` or `instagram.com/anna` becomes the full address once typed.
+                  const value = socialLinks[key] ?? '';
+                  const complete = completeSocialLink(key, value);
+                  if (complete !== value) updateSocialLink(key, complete);
+                  handleFieldBlur();
+                }}
                 placeholder={placeholder}
                 maxLength={SITE_URL_MAX}
               />

@@ -187,10 +187,20 @@ describe('SiteBody', () => {
     expect(out.match(/loading="eager"/g)).toHaveLength(1);
     expect(out).not.toMatch(/<img(?![^>]*alt="")[^>]*>/);
   });
-  it('wraps long words in the name, tagline and contact links', () => {
+  it('wraps long words in the name and tagline', () => {
     const out = html(maxSnapshot());
     expect(out).toMatch(/<h1[^>]*class="[^"]*site:wrap-anywhere/);
-    expect(out).toMatch(/href="mailto:[^"]*"[^>]*class="[^"]*site:wrap-anywhere/);
+  });
+  it('lists e-mail, phone and networks as icons that name what they open', () => {
+    const out = html(fullSnapshot());
+    const contact = out.slice(out.indexOf('data-block-type="contact"'), out.indexOf('<footer'));
+    expect(contact).toMatch(
+      /href="mailto:max@example\.org" aria-label="E-Mail: max@example\.org" title="E-Mail: max@example\.org"/
+    );
+    expect(contact).toMatch(/href="tel:\+4930123456" aria-label="Telefon: \+49 30 123456"/);
+    // Icons only: the address is no longer text on the page.
+    expect(contact).not.toContain('>max@example.org<');
+    expect(contact.indexOf('mailto:')).toBeLessThan(contact.indexOf('tel:'));
   });
   it('names the party by locale in the footer', () => {
     expect(html(fullSnapshot({ locale: 'de-AT' }))).toContain('Die Grünen – Die Grüne Alternative');
