@@ -15,6 +15,8 @@ export interface InlineRichTextEditorProps {
   placeholder: string;
   maxLength: number;
   schema: RichTextBinding['schema'];
+  /** The claim may take a second line (Enter starts it). */
+  twoLines?: boolean;
 }
 
 /**
@@ -27,6 +29,7 @@ export default function InlineRichTextEditor({
   placeholder,
   maxLength,
   schema,
+  twoLines = false,
 }: InlineRichTextEditorProps) {
   const claim = schema === 'claim';
   const editor = useEditor(
@@ -42,12 +45,12 @@ export default function InlineRichTextEditor({
       injectCSS: false,
       editorProps: {
         attributes: { 'aria-label': placeholder, 'data-inline-edit': '' },
-        ...(claim ? claimInputProps : {}),
+        ...(claim ? claimInputProps(twoLines) : {}),
       },
       immediatelyRender: true,
     },
     // A new limit (the claim over a portrait) needs a new CharacterCount.
-    [fragment, claim, maxLength]
+    [fragment, claim, maxLength, twoLines]
   );
   if (!editor) return null;
   return <EditorContent editor={editor} />;

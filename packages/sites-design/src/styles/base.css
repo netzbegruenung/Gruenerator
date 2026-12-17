@@ -222,6 +222,24 @@
   }
 }
 
+/* A claim on two lines (full photo head): each line takes its own size from
+   `--site-claim-size-1`/`-2`, set on the heading by HeroSection from the line's length. The same
+   rule reaches the public spans and the editor's paragraphs, so the editor shows what is
+   published. */
+@layer base {
+  .site-claim-lines > span:nth-child(1),
+  .site-claim-lines .ProseMirror > p:nth-child(1) {
+    display: block;
+    font-size: var(--site-claim-size-1);
+  }
+
+  .site-claim-lines > span:nth-child(2),
+  .site-claim-lines .ProseMirror > p:nth-child(2) {
+    display: block;
+    font-size: var(--site-claim-size-2);
+  }
+}
+
 /* Focal point of a cropped image. Classes, not style attributes: the public CSP forbids `style=`. */
 @layer base {
   .site-focus-0-0 {

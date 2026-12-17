@@ -23,10 +23,18 @@ export type SiteCopy = ReturnType<typeof siteCopy>;
  * The editor resolves `field` (a `data-field` path) to the draft value itself. Never set when the
  * public site or the read-only preview renders.
  */
+export interface RichTextSlotOptions {
+  maxLength?: number;
+  twoLines?: boolean;
+}
+
 export interface SiteEditSlots {
   text(field: string, placeholder: string): ReactNode;
-  /** `maxLength` tightens the field's own limit where the page has less room for it. */
-  richText(field: string, placeholder: string, maxLength?: number): ReactNode;
+  /**
+   * `maxLength` tightens the field's own limit where the page has less room for it; `twoLines`
+   * lets Enter start the second line of a claim where the page shows two.
+   */
+  richText(field: string, placeholder: string, options?: RichTextSlotOptions): ReactNode;
   /**
    * Stands in for a block's content on the editor canvas when the page would not show it: hidden
    * by hand (a row to show it again), or `empty` until it has something to show („Neueste
