@@ -1,5 +1,10 @@
 /** @jsxRuntime automatic @jsxImportSource react */
-import { claimRuns, claimText, isPhotoHeroLayout, stripGreeting } from '@gruenerator/contracts';
+import {
+  claimRuns,
+  heroShowsClaim,
+  isPhotoHeroLayout,
+  stripGreeting,
+} from '@gruenerator/contracts';
 
 import { SECTION_ANCHORS } from '../../model/visibility.js';
 import {
@@ -66,8 +71,11 @@ function HeroText({ ctx, place }: HeroProps) {
 export function HeroSection(props: HeroProps) {
   const { block } = props.place;
   if (!isPhotoHeroLayout(block.layout)) return <PortraitHero {...props} />;
-  const claimed = props.ctx.snapshot.profile_image !== '' && claimText(block.claim) !== '';
-  return claimed ? <ClaimHero {...props} /> : <FullBleedHero {...props} />;
+  return heroShowsClaim(block, props.ctx.snapshot.profile_image !== '') ? (
+    <ClaimHero {...props} />
+  ) : (
+    <FullBleedHero {...props} />
+  );
 }
 
 /** The join block if the page shows one, else the contact, else nothing to point at. */

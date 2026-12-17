@@ -1,11 +1,7 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import { Fragment, type ReactNode } from 'react';
 
-import {
-  isPhotoHeroLayout,
-  type PublishedSiteSnapshot,
-  type SiteBlock,
-} from '@gruenerator/contracts';
+import { heroOnPhoto, type PublishedSiteSnapshot, type SiteBlock } from '@gruenerator/contracts';
 
 import { siteCopy } from '../model/copy.js';
 import { isHomePage, resolveLink, sitePageOf } from '../model/pages.js';
@@ -66,11 +62,7 @@ export function SiteShell({
   const copy = siteCopy(snapshot.locale);
   // The first block is the hero; a full photo there carries the header (legal pages have none).
   const top = visible[0];
-  const overPhoto =
-    backHome === null &&
-    top?.type === 'hero' &&
-    isPhotoHeroLayout(top.layout) &&
-    snapshot.profile_image !== '';
+  const overPhoto = backHome === null && heroOnPhoto(top, snapshot.profile_image !== '');
   return (
     <div
       data-ground="paper"

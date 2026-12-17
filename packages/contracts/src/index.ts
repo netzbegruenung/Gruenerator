@@ -285,6 +285,7 @@ export * from './schemas/siteClaim.js';
 export * from './schemas/siteGeneration.js';
 export * from './schemas/siteGenerated.js';
 export * from './schemas/siteDesign.js';
+export * from './schemas/siteHead.js';
 export * from './schemas/texte.js';
 export * from './schemas/richtext.js';
 export * from './schemas/reisekosten.js';

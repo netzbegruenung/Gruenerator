@@ -1,4 +1,5 @@
 import {
+  heroOnPhoto,
   isPhotoHeroLayout,
   type SiteGroundBlock,
   type SiteBlockBackground,
@@ -95,7 +96,7 @@ export function backgroundGround(
  * hero with a portrait. A chosen background has no effect then, so the editor leaves it out.
  */
 export function blockOnPhoto(block: SiteGroundBlock, hasPortrait: boolean): boolean {
-  if (block.type === 'hero') return isPhotoHeroLayout(block.layout) && hasPortrait;
+  if (block.type === 'hero') return heroOnPhoto(block, hasPortrait);
   if (block.type === 'contact') return (block.backgroundImageUrl ?? '') !== '';
   if (block.type === 'heroImage') return (block.imageUrl ?? '') !== '';
   return false;

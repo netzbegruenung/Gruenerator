@@ -9,6 +9,7 @@
  */
 import {
   claimRuns,
+  heroLook,
   siteDraftFromSite,
   siteOpsSchema,
   type SiteImageFocus,
@@ -148,7 +149,7 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
       const highlight = runs.find((run) => run.highlight)?.text;
       return {
         ...base,
-        layout: block.layout ?? 'standard',
+        layout: heroLook(block),
         ...(runs.length ? { claim: runs.map((run) => run.text).join('') } : {}),
         ...(highlight ? { claim_highlight: highlight } : {}),
       };

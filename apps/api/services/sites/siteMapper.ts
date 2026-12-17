@@ -1,5 +1,6 @@
 import {
   claimText,
+  heroOf,
   previewSiteSnapshotSchema,
   publishedSiteSnapshotSchema,
   siteSectionsSchema,
@@ -73,10 +74,10 @@ export function toSiteListPreview(
   const sections = siteSectionsSchema.safeParse(site.sections);
   const home = sections.success ? sections.data.pages[0] : undefined;
   if (!home) return null;
-  const hero = home.blocks.find((block) => block.type === 'hero');
+  const hero = heroOf(home.blocks);
   return {
     tagline: site.tagline ?? '',
-    claim: hero?.type === 'hero' ? claimText(hero.claim) : '',
+    claim: claimText(hero?.claim),
     blocks: home.blocks.map((block) => ({
       id: block.id,
       type: block.type,
