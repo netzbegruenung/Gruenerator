@@ -15,6 +15,8 @@ vi.mock('../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1' } }),
   // No host chat: the editor renders without the chat tab and Grünerieren.
   useSitesAssistant: () => null,
+  // Outside the app: no native bar.
+  useSitesNativeEditorBar: () => null,
   useSitesPaths: () => ({
     overview: '/sites',
     site: (handle: string) => `/sites/${handle}`,

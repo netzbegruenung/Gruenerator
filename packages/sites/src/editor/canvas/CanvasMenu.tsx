@@ -113,7 +113,8 @@ export function CanvasMenuAt({
   const target = menu.image ? imageTarget(selection, readDraft()) : null;
   const card = menu.block && isListType(type) && selection.itemId !== null ? type : null;
   return (
-    // A new click opens a new menu: the position is measured once per menu (`PointerMenu`).
+    // A new point (another right-click while the menu is open: the frame's pointerdown never
+    // reaches Radix's outside-click check) is a new menu, measured there.
     <PointerMenu key={`${menu.x}:${menu.y}`} doc={doc} menu={menu}>
       {target && (
         <MenuGroup label={ownForm ? 'Hintergrund' : 'Bild'}>
@@ -161,7 +162,7 @@ function PointerMenu({
   children: ReactNode;
 }) {
   const close = useEditorStore((s) => s.closeCanvasMenu);
-  // Measured once: the menu closes on the frame's scroll, so the point cannot go stale.
+  // Measured once per point (keyed by it): the menu closes on the frame's scroll.
   const [at] = useState(() => {
     const offset = frameOffset(doc);
     return { left: offset.left + menu.x, top: offset.top + menu.y };

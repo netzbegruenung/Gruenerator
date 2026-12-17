@@ -44,7 +44,7 @@ export function ImageMenuItems({
 }: {
   onPick: () => void;
   onRemove: () => void;
-  focus?: ImageFocusControl | undefined;
+  focus?: ImageFocusControl;
   /** The look of the Position submenu, which opens apart from its menu. */
   subClassName?: string;
 }) {

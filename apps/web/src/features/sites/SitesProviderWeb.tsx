@@ -1,11 +1,12 @@
 import { SitesProvider, type SitesAuth, type SitesNativeEditorBar } from '@gruenerator/sites';
+import { requestFeedback } from '@gruenerator/ui';
 import { useCallback, useMemo, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
 
 import ErrorBoundary from '../../components/ErrorBoundary';
 import useAuth from '../../hooks/useAuth';
 import { useCollaborationConfig } from '../../hooks/useCollaborationConfig';
 import { hasNativeEditorPrimaryAction, useNativeEditorBar } from '../../hooks/useNativeEditorBar';
+import { isEmbedded } from '../../utils/platform';
 
 import { SITES_ASSISTANT } from './SitesChat';
 
@@ -29,14 +30,11 @@ export function SitesProviderWeb({ children }: SitesProviderWebProps) {
   }, []);
 
   const collaboration = useCollaborationConfig();
-  const navigate = useNavigate();
 
-  // `?support=…` opens FeedbackWidget's list (the floating button is hidden in the editor).
-  const openSupport = useCallback(() => {
-    const params = new URLSearchParams(window.location.search);
-    params.set('support', '1');
-    void navigate({ search: `?${params.toString()}` });
-  }, [navigate]);
+  // Opens FeedbackWidget's list (the floating button is hidden in the editor). Not through
+  // `?support=1`: the widget opens for a value only once, a second click would do nothing. In the
+  // app's WebView there is no widget, so no row.
+  const openSupport = isEmbedded() ? null : requestFeedback;
 
   const logout = useCallback(() => webLogout(), [webLogout]);
 
