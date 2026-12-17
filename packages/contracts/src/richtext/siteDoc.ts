@@ -227,11 +227,11 @@ const OWN_SCALARS: { [T in SiteBlockType]: readonly string[] } = {
   faq: ['title'],
   milestones: ['title'],
   heroImage: ['imageUrl', 'imageFocus', 'title', 'subtitle'],
-  themes: ['columns'],
-  actions: ['columns'],
+  themes: ['title', 'columns'],
+  actions: ['title', 'columns'],
   socialFeed: ['title', 'instagramUsername'],
   contact: ['title', 'backgroundImageUrl', 'backgroundFocus'],
-  posts: ['title', 'count', 'columns', 'category'],
+  posts: ['title', 'linkLabel', 'count', 'columns', 'category'],
 };
 
 /**

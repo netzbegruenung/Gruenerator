@@ -82,7 +82,9 @@ const BLOCK_TEXT: Partial<Record<SiteBlockType, Record<string, number>>> = {
   heroImage: { title: BANNER_TITLE_MAX, subtitle: BANNER_SUBTITLE_MAX },
   contact: { title: SITE_SECTION_TITLE_MAX },
   socialFeed: { title: SITE_SECTION_TITLE_MAX },
-  posts: { title: SITE_SECTION_TITLE_MAX },
+  posts: { title: SITE_SECTION_TITLE_MAX, linkLabel: SITE_ACTION_TEXT_MAX },
+  themes: { title: SITE_SECTION_TITLE_MAX },
+  actions: { title: SITE_SECTION_TITLE_MAX },
 };
 /** Text leaves of each card type, with their limits. */
 const ITEM_TEXT: Partial<Record<SiteCardType, Record<string, number>>> = {

@@ -625,6 +625,20 @@ describe('hero claim', () => {
     expect(hero).not.toHaveProperty('buttonLabel');
   });
 
+  it('round-trips the own headings of themes and actions and the blog link label', () => {
+    const ydoc = seeded([
+      ...blocks(),
+      { id: 'th', type: 'themes', title: 'Wofür ich stehe', items: [] },
+      { id: 'ac', type: 'actions', title: '', items: [] },
+      { id: 'po', type: 'posts', title: '', linkLabel: 'Zum Blog' },
+    ]);
+    const read = decodeSiteDraft(ydoc).pages[0]!.blocks;
+    expect(read.find((b) => b.id === 'th')).toMatchObject({ title: 'Wofür ich stehe' });
+    // Empty means the default text: the field stays out.
+    expect(read.find((b) => b.id === 'ac')).not.toHaveProperty('title');
+    expect(read.find((b) => b.id === 'po')).toMatchObject({ linkLabel: 'Zum Blog' });
+  });
+
   it('round-trips the second line in its own fragment and the line sizes', () => {
     const lines = { claim2: claim, claimSize: 'klein' as const, claim2Size: 'gross' as const };
     const ydoc = seeded(blocks().map((b) => (b.type === 'hero' ? { ...b, ...lines } : b)));

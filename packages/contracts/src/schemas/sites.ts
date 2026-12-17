@@ -472,6 +472,8 @@ export function siteBlockObjects(f: SiteBlockFields) {
     themes: z.object({
       ...base,
       type: z.literal('themes'),
+      // Absent means the default heading („Meine Themen“).
+      title: f.optionalText(SITE_SECTION_TITLE_MAX),
       columns: f.columns,
       items: f.items(
         z.object({
@@ -487,6 +489,8 @@ export function siteBlockObjects(f: SiteBlockFields) {
     actions: z.object({
       ...base,
       type: z.literal('actions'),
+      // Absent means the default heading („Mach mit“).
+      title: f.optionalText(SITE_SECTION_TITLE_MAX),
       columns: f.columns,
       items: f.items(
         z.object({
@@ -503,6 +507,8 @@ export function siteBlockObjects(f: SiteBlockFields) {
       ...base,
       type: z.literal('posts'),
       title: f.sectionTitle,
+      // The link to all articles; absent means the default („Alle Artikel“).
+      linkLabel: f.optionalText(SITE_ACTION_TEXT_MAX),
       count: f.postsCount,
       columns: f.columns,
       category: f.postsCategory,

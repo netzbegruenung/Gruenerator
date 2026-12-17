@@ -79,6 +79,7 @@ const LEAF_LABELS: Record<string, string> = {
   author: 'Name',
   role: 'Funktion',
   buttonLabel: 'Knopf',
+  linkLabel: 'Link zu allen Artikeln',
   buttonUrl: 'Link des Knopfs',
   link: 'Link',
   instagramUsername: 'Instagram-Benutzername',
