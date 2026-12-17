@@ -181,6 +181,9 @@ export function SettingsRow({
   const { theme } = palette;
   const { first, last } = useContext(PositionContext);
 
+  // A disabled switch disables its whole row: the row tap toggles too, and a
+  // switch is disabled exactly when toggling it is not allowed.
+  const rowDisabled = !!disabled || (control.kind === 'switch' && !!control.disabled);
   const press =
     control.kind === 'switch' && !onPress ? () => control.onChange(!control.value) : onPress;
   const androidShape = !IOS && {
@@ -195,7 +198,7 @@ export function SettingsRow({
     return (
       <Pressable
         onPress={press}
-        disabled={disabled || !press}
+        disabled={rowDisabled || !press}
         accessibilityRole="button"
         style={({ pressed }) => [
           IOS ? styles.actionIos : styles.actionAndroid,
@@ -279,7 +282,7 @@ export function SettingsRow({
 
   const accessibilityState =
     control.kind === 'switch'
-      ? { checked: control.value, disabled: !!(disabled || control.disabled) }
+      ? { checked: control.value, disabled: rowDisabled }
       : control.kind === 'radio'
         ? { selected: control.selected, disabled: !!disabled }
         : { disabled: !!disabled };
@@ -287,7 +290,7 @@ export function SettingsRow({
   return (
     <Pressable
       onPress={press}
-      disabled={disabled || !press}
+      disabled={rowDisabled || !press}
       accessibilityRole={
         control.kind === 'switch' ? 'switch' : control.kind === 'radio' ? 'radio' : 'button'
       }
