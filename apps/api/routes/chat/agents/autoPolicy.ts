@@ -85,7 +85,7 @@ type ReasoningRule = ReasoningSetting | Record<Complexity, ReasoningSetting>;
  * left this union with the 07.08.2026 lane fold — they stay registered in
  * providers.ts for persisted thread ids and intermediate stages only.
  */
-export const AUTO_LANE_IDS = ['gemma-litellm', 'mistral-medium-3.5'] as const;
+export const AUTO_LANE_IDS = ['gruenerator-medium', 'mistral-medium-3.5'] as const;
 export type AutoLaneId = (typeof AUTO_LANE_IDS)[number];
 
 interface AutoEntry {
@@ -111,11 +111,16 @@ const graded = (
  *
  * Der Ausweich ist der andere Gemma-Host (services/ai/gemmaHosts.ts).
  */
-const GEMMA: AutoLaneId = 'gemma-litellm';
+// Bis 18.12.2026 `gemma-litellm` — dieselbe Konfiguration, heute eine
+// Alt-Kennung in LEGACY_MODEL_ALIASES (providers.ts).
+const GEMMA: AutoLaneId = 'gruenerator-medium';
 /** Mistral Medium 3.5. Seit 12.10.2026 (Kosten) nur noch `compute` — narrating
  *  pre-computed figures without letting the writer invent its own arithmetic
  *  needs the more careful lane (see the `compute` entry below) — und die
  *  präzise Lane der Overrides in `resolveAutoSelection`. */
+// Der Name lügt (Large 4 seit 12.10.2026) und bleibt: F0, gespeicherte
+// Auswahl. Keine Alt-Kennung von `gruenerator-ultra` — eigenes Fenster
+// (CTX_FULL) und eigener Ausweich, siehe AVAILABLE_MODELS.
 const MEDIUM: AutoLaneId = 'mistral-medium-3.5';
 
 /**

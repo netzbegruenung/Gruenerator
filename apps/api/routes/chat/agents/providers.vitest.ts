@@ -8,6 +8,7 @@ import {
   loopSynthChoice,
   getModelConfig,
   isUnifiedGemma,
+  LEGACY_MODEL_ALIASES,
   resolveModelTuple,
   unifiedFallbackStages,
   loopLaneTargets,
@@ -283,6 +284,24 @@ describe('getModelConfig', () => {
 
   it('returns null for unknown model', () => {
     expect(getModelConfig('nonexistent')).toBeNull();
+  });
+
+  it('every legacy alias points at a registered lane and shadows none', () => {
+    for (const [alias, target] of Object.entries(LEGACY_MODEL_ALIASES)) {
+      expect(AVAILABLE_MODELS[target], `${alias} → ${target}`).toBeDefined();
+      expect(Object.hasOwn(AVAILABLE_MODELS, alias), alias).toBe(false);
+      expect(LEGACY_MODEL_ALIASES[target], `${target} is itself an alias`).toBeUndefined();
+    }
+  });
+
+  it('resolves no prototype key as a model', () => {
+    expect(getModelConfig('constructor')).toBeNull();
+    expect(getContextWindow('toString')).toBe(32768);
+  });
+
+  it('resolves the fallback sibling through the same lookup', async () => {
+    const tuple = await resolveModelTuple('mistral-medium-3.5', 'r');
+    expect(tuple?.sibling?.model).toBe(getModelConfig('gemma-4')?.model);
   });
 });
 

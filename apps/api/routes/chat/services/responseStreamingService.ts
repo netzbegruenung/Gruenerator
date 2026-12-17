@@ -10,6 +10,11 @@
 import { streamText, type ModelMessage, type LanguageModel } from 'ai';
 
 import { GemmaChannelLoopError } from '../../../services/ai/gemmaChannelFilter.js';
+import {
+  getModelCostPolicy,
+  isLarge4Target,
+  large4Allowed,
+} from '../../../services/ai/modelCostPolicy.js';
 import { isReasoningCapable } from '../../../services/ai/modelDiscovery.js';
 import { recordSlowVerdict } from '../../../services/ai/modelHealth.js';
 import { clampToModelOutputLimit } from '../../../services/ai/modelOutputLimits.js';
@@ -34,11 +39,6 @@ import {
   isVisionCapable,
   type ResolvedModelTuple,
 } from '../agents/providers.js';
-import {
-  getModelCostPolicy,
-  isLarge4Target,
-  large4Allowed,
-} from '../../../services/ai/modelCostPolicy.js';
 
 import {
   createDegenerationGuard,
@@ -343,7 +343,7 @@ export async function resolveModel(
       `[ChatGraph] DE-Modellkosten: "${modelId}" löst auf ${requested.provider}/${requested.model} auf — ` +
         `ohne Ultra-Freigabe nicht zulässig, leite auf Gemma 4 um`
     );
-    const gemma = await resolveModelTuple('gemma-litellm', requestId);
+    const gemma = await resolveModelTuple('gruenerator-medium', requestId);
     if (gemma) {
       requested = gemma;
       remappedToGemma = true;
@@ -354,7 +354,7 @@ export async function resolveModel(
   if (requested) {
     modelProvider = requested.provider;
     modelName = requested.model;
-    resolvedId = remappedToGemma ? 'gemma-litellm' : modelId;
+    resolvedId = remappedToGemma ? 'gruenerator-medium' : modelId;
     contextWindow = requested.contextWindow;
     if (requested.sibling) sibling = requested.sibling;
     if (modelId && POLICY_GRADED_SELECTIONS.has(modelId)) {

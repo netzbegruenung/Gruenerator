@@ -44,14 +44,14 @@ const agentConfig = { provider: 'mistral', model: 'auto' };
 describe('resolveAutoSelection mit allowLarge4=false (DE)', () => {
   it('compute, Material-Arbeit, taskShape und precise-Hint laufen auf Gemma statt Medium/Large 4', () => {
     expect(resolveAutoSelection({ intent: 'compute', allowLarge4: false }).modelId).toBe(
-      'gemma-litellm'
+      'gruenerator-medium'
     );
     expect(
       resolveAutoSelection({ intent: 'direct', materialChars: 10_000, allowLarge4: false }).modelId
-    ).toBe('gemma-litellm');
+    ).toBe('gruenerator-medium');
     expect(
       resolveAutoSelection({ intent: 'direct', taskShape: 'code', allowLarge4: false }).modelId
-    ).toBe('gemma-litellm');
+    ).toBe('gruenerator-medium');
     // ohne Beschränkung bleibt die präzise Lane Medium (Large 4)
     expect(resolveAutoSelection({ intent: 'compute' }).modelId).toBe('mistral-medium-3.5');
     expect(resolveAutoSelection({ intent: 'direct', materialChars: 10_000 }).modelId).toBe(
@@ -76,7 +76,7 @@ describe('resolveModel im DE-Kontext', () => {
     await runWithModelCostPolicy(dePolicy(), async () => {
       const r = await resolveModel(agentConfig, 'mistral-medium-3.5', 'req-2');
       expect(r.modelName).not.toMatch(/mistral-large/);
-      expect(r.modelId).toBe('gemma-litellm');
+      expect(r.modelId).toBe('gruenerator-medium');
     });
   });
 

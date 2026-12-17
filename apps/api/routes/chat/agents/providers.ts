@@ -340,23 +340,15 @@ export const AVAILABLE_MODELS: Record<string, ModelConfig> = {
     provider: 'mistral',
     model: MISTRAL_LARGE_4.model,
     contextWindow: CTX_FULL,
-    fallback: 'gemma-4',
+    fallback: 'gruenerator-medium',
   },
-  // Legacy IDs — repointed to current Mistral generation (Large 4)
+  // Legacy ID — repointed to current Mistral generation (Large 4)
   'mistral-large': {
     kind: 'single',
     provider: 'mistral',
     model: MISTRAL_LARGE_4.model,
     contextWindow: CTX_FULL,
   },
-  'mistral-medium': {
-    kind: 'single',
-    provider: 'mistral',
-    model: MISTRAL_LARGE_4.model,
-    contextWindow: CTX_FULL,
-  },
-  // F0: Pixtral ist bei Mistral abgeschaltet (07.10.2026); die Bild-Lane ist Gemma 4.
-  'pixtral-large': GEMMA_ANSWER_LANE,
   melious: {
     kind: 'single',
     provider: 'melious',
@@ -378,7 +370,7 @@ export const AVAILABLE_MODELS: Record<string, ModelConfig> = {
     provider: 'mistral',
     model: MISTRAL_SMALL.model,
     contextWindow: CTX_FULL,
-    fallback: 'gpt-oss',
+    fallback: 'gruenerator-small',
   },
   // This USER-SELECTABLE lane stays off by default (catalog `offByDefault`), so
   // nothing picks it as an answer model unless asked for by id. The greenpt
@@ -391,20 +383,15 @@ export const AVAILABLE_MODELS: Record<string, ModelConfig> = {
     contextWindow: CTX_FULL,
   },
 
-  // F0: der Name steckt in persistierten Thread-Zuständen und in gespeicherten
-  // Modell-Einstellungen. gpt-oss selbst bedient ihn seit dem 29.08.2026 NICHT
-  // mehr — siehe SMALL_ANSWER_LANE.
-  'gpt-oss': SMALL_ANSWER_LANE,
-  'gemma-4': GEMMA_ANSWER_LANE,
   // Der Name lügt seit 21.08.2026 und bleibt trotzdem: F0/F1 — er steckt in
   // persistierten Thread-Zuständen. Dahinter liegt das DICHTE 31B über Cortecs,
   // siehe GEMMA_4_31B_CORTECS. Kein Auto-Policy-Ziel mehr (in `gemma-litellm`
   // gefaltet am 07.08.2026 — siehe autoPolicy.ts), backend-only wie
   // `mistral-small-4`: nicht in MODEL_OPTIONS, also greift es niemand von Hand.
   // Seit dem 25.08.2026 ist es nicht mehr bloss ein Ausweich-Zeiger: dieselbe
-  // Konfiguration bedient über GEMMA_ANSWER_LANE auch `gemma-4`,
-  // `gemma-litellm` und `gruenerator-medium`. Der Ausweich-Zeiger zeigt jetzt
-  // andersherum — von hier auf `gemma-melious`.
+  // Konfiguration bedient über GEMMA_ANSWER_LANE auch `gruenerator-medium`
+  // (samt seinen Alt-Kennungen, siehe LEGACY_MODEL_ALIASES). Der Ausweich-Zeiger
+  // zeigt jetzt andersherum — von hier auf `gemma-melious`.
   'gemma-4-26b': GEMMA_4_31B_CORTECS,
   // Ohne Aufrufer seit 21.08.2026 — siehe GEMMA_4_GREENPT.
   'gemma-4-greenpt': GEMMA_4_GREENPT,
@@ -434,7 +421,7 @@ AVAILABLE_MODELS['gruenerator-ultra'] = {
   provider: 'mistral',
   model: MISTRAL_LARGE_4.model,
   contextWindow: MISTRAL_LARGE_4.contextWindow,
-  fallback: 'gemma-4',
+  fallback: 'gruenerator-medium',
 };
 
 /**
@@ -462,18 +449,39 @@ AVAILABLE_MODELS['gruenerator-panda'] = {
   fallback: 'gruenerator-ultra',
 };
 
-// Legacy IDs from persisted client state and DB. F0 — sie werden tolerant
-// weitergelesen, nicht mehr angeboten. `litellm` und `gpt-oss-regolo` (historischer Name) zeigten
-// beide auf die Verdigado-Überlauflane; sie zeigen jetzt dorthin, wo „Klein"
-// hinzeigt.
-AVAILABLE_MODELS['litellm'] = SMALL_ANSWER_LANE;
-AVAILABLE_MODELS['gpt-oss-regolo'] = SMALL_ANSWER_LANE;
-AVAILABLE_MODELS['gemma-litellm'] = GEMMA_ANSWER_LANE;
-// F0: legacy alias for persisted values — Regolo was removed 2026-09-30. The
-// old lane ids resolve to the Gemma lanes that replaced it.
-AVAILABLE_MODELS['gemma-regolo'] = GEMMA_4_MELIOUS;
-AVAILABLE_MODELS['regolo'] = GEMMA_ANSWER_LANE;
 AVAILABLE_MODELS['gemma-melious'] = GEMMA_4_MELIOUS;
+
+/**
+ * Alt-Kennungen (F0) → die Lane, deren Konfiguration sie heute bedienen. Sie
+ * stecken in persistierten Thread-Zuständen, gespeicherten Modell-Einstellungen
+ * und ausgelieferten Clients; sie werden tolerant weitergelesen, nicht mehr
+ * angeboten. Ein Eintrag hier heisst: GENAU dieselbe Konfiguration wie das
+ * Ziel. Wer einer Alt-Kennung ein eigenes Verhalten geben will, macht daraus
+ * eine Zeile in `AVAILABLE_MODELS` (so `mistral-medium-3.5`: eigener
+ * Ausweich, eigenes Fenster). Aufgelöst wird nur in `lookupModel`.
+ */
+export const LEGACY_MODEL_ALIASES: Readonly<Record<string, string>> = {
+  // Gemma-Antwortlane. `gemma-litellm` war bis 18.12.2026 das Auto-Policy-Ziel;
+  // Pixtral ist bei Mistral abgeschaltet (07.10.2026), die Bild-Lane ist Gemma 4;
+  // `regolo` ist seit 30.09.2026 aus dem Produkt.
+  'gemma-4': 'gruenerator-medium',
+  'gemma-litellm': 'gruenerator-medium',
+  'pixtral-large': 'gruenerator-medium',
+  regolo: 'gruenerator-medium',
+  // Klein. gpt-oss bedient seit 29.08.2026 keine Lane mehr (SMALL_ANSWER_LANE);
+  // `litellm`/`gpt-oss-regolo` zeigten auf die Verdigado-Überlauflane.
+  'gpt-oss': 'gruenerator-small',
+  litellm: 'gruenerator-small',
+  'gpt-oss-regolo': 'gruenerator-small',
+  'gemma-regolo': 'gemma-melious',
+  'mistral-medium': 'mistral-large',
+};
+
+/** The one lookup of a selector id — canonical or legacy alias. */
+function lookupModel(modelId: string): ModelConfig | null {
+  const id = LEGACY_MODEL_ALIASES[modelId] ?? modelId;
+  return Object.hasOwn(AVAILABLE_MODELS, id) ? (AVAILABLE_MODELS[id] ?? null) : null;
+}
 // `gemma-4-verdigado` gab es hier bis 19.08.2026 als reines Failover-Ziel der
 // Gemma-Lane. Es stand nie im User-Katalog, war nie ein Auto-Policy-Ziel und
 // wurde nie persistiert (`streamWithFallback` behält die modelId des
@@ -486,7 +494,7 @@ AVAILABLE_MODELS['gemma-melious'] = GEMMA_4_MELIOUS;
  * Returns null if model ID is not recognized.
  */
 export function getModelConfig(modelId: string): ModelConfig | null {
-  return AVAILABLE_MODELS[modelId] || null;
+  return lookupModel(modelId);
 }
 
 /**
@@ -518,7 +526,7 @@ export async function resolveModelTuple(
   modelId: string,
   _requestId: string
 ): Promise<ResolvedModelTuple | null> {
-  const config = AVAILABLE_MODELS[modelId];
+  const config = lookupModel(modelId);
   if (!config) return null;
 
   const result: ResolvedModelTuple = {
@@ -526,9 +534,9 @@ export async function resolveModelTuple(
     model: config.model,
     contextWindow: config.contextWindow,
   };
-  // Honor configured fallback (e.g. mistral-medium-3.5 → gemma-4).
+  // Honor configured fallback (e.g. mistral-medium-3.5 → gruenerator-medium).
   if (config.fallback) {
-    const sib = AVAILABLE_MODELS[config.fallback];
+    const sib = lookupModel(config.fallback);
     if (sib) {
       result.sibling = {
         provider: sib.provider,
@@ -557,9 +565,8 @@ export function getContextWindow(
   // ProviderName. Vierte Kopie derselben Achse — siehe services/providers/types.ts.
   provider?: ProviderName | 'anthropic'
 ): number {
-  if (modelId && AVAILABLE_MODELS[modelId]) {
-    return AVAILABLE_MODELS[modelId].contextWindow;
-  }
+  const config = modelId ? lookupModel(modelId) : null;
+  if (config) return config.contextWindow;
   // Panda's Ausweich steht bewusst nicht in AVAILABLE_MODELS (nie wählbar).
   if (modelId === PANDA_FALLBACK.model && provider === PANDA_FALLBACK.provider) {
     return PANDA_FALLBACK.contextWindow;
