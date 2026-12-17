@@ -304,28 +304,6 @@ export function getDefaultModel(provider: ProviderName | string): string {
 }
 
 /**
- * Get human-readable provider name
- */
-export function getProviderDisplayName(provider: ProviderName | string): string {
-  switch (provider) {
-    case 'mistral':
-      return 'Mistral AI';
-    case 'litellm':
-      // Der Name wird noch gelesen (F0), bedient aber Cortecs — siehe
-      // ./litellmRetired.ts. Die Anzeige sagt, was tatsächlich antwortet.
-      return 'Cortecs (ehem. LiteLLM)';
-    case 'melious':
-      return 'Melious';
-    case 'greenpt':
-      return 'GreenPT';
-    case 'cortecs':
-      return 'Cortecs';
-    default:
-      return 'Unknown Provider';
-  }
-}
-
-/**
  * Normalize provider name to canonical form
  */
 export function normalizeProviderName(provider: string): ProviderName {

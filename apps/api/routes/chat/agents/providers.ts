@@ -46,7 +46,6 @@ import {
 
 import type { RouteOptions } from '../../../services/ai/providerInstances.js';
 import type { ProviderName } from '../../../services/ai/providers.js';
-import type { AgentConfig } from './types.js';
 import type { LanguageModel } from 'ai';
 
 const log = createLogger('chatProviders');
@@ -672,36 +671,17 @@ export function getModel(
     lane.provider
   );
 
-  // Ein Gesundheits-Tausch IST ein anderes Modell. Er wird nach `instantiateModel` gemeldet, weil das den
-  // Vermerk zurücksetzt, und über denselben Kanal wie der bestehende
-  // First-Token-Fallback: die Anzeige sagt dann, worauf geantwortet wurde.
-  if (healthy) lastFallbackProvider = healthy.provider;
   return model;
 }
 
 /**
- * The key-missing divergence (Melious/Cortecs → Mistral or Melious) is DELIBERATE and must stay visible.
+ * The key-missing divergence (Melious/Cortecs → Mistral or Melious) is DELIBERATE.
  *
  * The worker path (`services/ai/providers.ts`) throws without the API key.
  * This path substitutes another provider instead, because a chat turn that answers on a
  * different lane beats one that 500s. That is a real product decision, not
- * drift — but it used to be invisible: the caller could not tell it had been
- * handed a different provider, and the only trace was a console.log among
- * dozens of others.
- *
- * It is now logged at WARN and reported through `lastFallbackProvider` so a
- * caller that cares can say so. Do NOT "clean this up" by picking one side.
+ * drift; it is logged at WARN. Do NOT "clean this up" by picking one side.
  */
-let lastFallbackProvider: string | null = null;
-
-/** The provider actually used, if the last instantiateModel silently substituted
- *  one. Read immediately after getModel; null when no substitution happened. */
-export function takeProviderFallback(): string | null {
-  const v = lastFallbackProvider;
-  lastFallbackProvider = null;
-  return v;
-}
-
 /**
  * Build the SDK model object for an ALREADY-CHOSEN provider/model pair.
  *
@@ -711,7 +691,6 @@ export function takeProviderFallback(): string | null {
  * chain; this one only constructs.
  */
 function instantiateModel(provider: string, modelId: string): LanguageModel {
-  lastFallbackProvider = null;
   switch (provider) {
     case 'mistral':
       return getMistralChatModel(modelId);
@@ -736,14 +715,12 @@ function instantiateModel(provider: string, modelId: string): LanguageModel {
         log.warn(
           `MELIOUS_API_KEY not set — answering on Cortecs Gemma 4 instead (requested "${modelId}")`
         );
-        lastFallbackProvider = 'cortecs';
         return withGemmaChannelFilter(getCortecsProvider().chat(GEMMA_4_31B_CORTECS.model));
       }
       if (!env.MELIOUS_API_KEY) {
         log.warn(
           `MELIOUS_API_KEY not set — answering on Mistral instead of Melious (requested "${modelId}")`
         );
-        lastFallbackProvider = 'mistral';
         return getMistralChatModel(modelId);
       }
       return withGemmaChannelFilter(
@@ -763,7 +740,6 @@ function instantiateModel(provider: string, modelId: string): LanguageModel {
         log.warn(
           `CORTECS_API_KEY not set — answering on Melious Gemma 4 instead (requested "${modelId}")`
         );
-        lastFallbackProvider = 'melious';
         return withGemmaChannelFilter(getMeliousProvider().chat(GEMMA_4_MELIOUS.model));
       }
       return withGemmaChannelFilter(
@@ -1008,26 +984,4 @@ export function getRepairWriter(
     name: choice.model,
     provider: choice.provider,
   };
-}
-
-export function getProviderName(provider: AgentConfig['provider'] | Provider): string {
-  switch (provider) {
-    case 'mistral':
-      return 'Mistral AI';
-    case 'litellm':
-      return 'Verdigado';
-    case 'regolo':
-      // F0: gespeicherter Name; bedient wird die Gemma-Lane.
-      return 'Cortecs';
-    case 'melious':
-      return 'Melious';
-    case 'greenpt':
-      return 'GreenPT';
-    case 'cortecs':
-      return 'Cortecs';
-    case 'anthropic':
-      return 'Anthropic Claude';
-    default:
-      return 'Unknown';
-  }
 }
