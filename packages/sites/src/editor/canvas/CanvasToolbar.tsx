@@ -5,7 +5,7 @@ import {
   type SiteCardType,
 } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
-import { Button } from '@gruenerator/ui';
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@gruenerator/ui';
 import { type ReactNode } from 'react';
 import {
   FiArrowDown,
@@ -16,6 +16,7 @@ import {
   FiEye,
   FiEyeOff,
   FiImage,
+  FiLayout,
   FiPlus,
   FiSliders,
   FiTrash2,
@@ -24,6 +25,7 @@ import {
 import { useDraft, useDraftActions, useDraftReader } from '../../draft/SiteDraftContext';
 import { useEditorStore, type EditorSelection } from '../../stores/editorStore';
 import { SITE_BLOCK_UI } from '../blockUi';
+import { HeroLookRadioItems } from '../hero/HeroLookItems';
 
 import { imageTarget } from './targets';
 import { type AnchorRect } from './useAnchorRect';
@@ -138,6 +140,30 @@ function CardTools({ selection, type }: { selection: EditorSelection; type: Site
 }
 
 /** Move, copy, hide and delete for any block but the profile, which is pinned on top. */
+/** The head's look (Porträt, Vollbild, Karte) as a menu off the toolbar. */
+function HeroLookTool({ blockId }: { blockId: string }) {
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label="Aussehen"
+          title="Aussehen"
+          className="h-8 gap-1.5 px-2"
+        >
+          <FiLayout aria-hidden="true" />
+          <span className="hidden sm:inline">Aussehen</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" sideOffset={6} className="min-w-40">
+        <HeroLookRadioItems blockId={blockId} />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function BlockTools({
   blockId,
   type,
@@ -247,6 +273,7 @@ export function CanvasToolbar({
           <span className="hidden sm:inline">Bild</span>
         </ToolButton>
       )}
+      {type === 'hero' && <HeroLookTool blockId={selection.blockId} />}
       {isListType(type) && <CardTools selection={selection} type={type} />}
       <ToolButton
         label={`${blockLabel} bearbeiten`}

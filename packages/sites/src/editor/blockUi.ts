@@ -22,7 +22,7 @@ export const SITE_BLOCK_UI: Record<
   SiteBlockType,
   { label: string; description: string; icon: IconType }
 > = {
-  hero: { label: 'Profil', description: 'Name, Tagline und Porträt ganz oben', icon: FiUser },
+  hero: { label: 'Kopfbereich', description: 'Name, Spruch und Porträt ganz oben', icon: FiUser },
   about: { label: 'Über mich', description: 'Ein Text über dich', icon: FiAtSign },
   text: {
     label: 'Textabschnitt',

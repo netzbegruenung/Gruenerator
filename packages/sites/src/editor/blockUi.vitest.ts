@@ -13,7 +13,7 @@ describe('SITE_BLOCK_UI', () => {
   });
 
   it('keeps the labels the editor has always shown', () => {
-    expect(SITE_BLOCK_UI.hero.label).toBe('Profil');
+    expect(SITE_BLOCK_UI.hero.label).toBe('Kopfbereich');
     expect(SITE_BLOCK_UI.heroImage.label).toBe('Hero-Bild');
     expect(SITE_BLOCK_UI.actions.label).toBe('Aktionen');
   });

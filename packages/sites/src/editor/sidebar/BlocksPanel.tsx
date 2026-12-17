@@ -1,10 +1,11 @@
-import { SITE_BLOCKS_MAX, SITE_BLOCK_TYPES } from '@gruenerator/contracts';
-import { useEffect } from 'react';
+import { heroLook, heroOf, SITE_BLOCKS_MAX, SITE_BLOCK_TYPES } from '@gruenerator/contracts';
+import { useEffect, useId } from 'react';
 
 import { useDraft, useDraftActions } from '../../draft/SiteDraftContext';
 import { useSiteLocale } from '../../hooks/useSite';
 import { useEditorStore } from '../../stores/editorStore';
 import { SITE_BLOCK_UI } from '../blockUi';
+import { HeroLayoutPicker } from '../hero/HeroLayoutPicker';
 import { useCurrentPage } from '../useCurrentPage';
 
 import { blockLabels } from './blockLabels';
@@ -26,7 +27,11 @@ export function BlocksPanel({ selectedBlockId, onAdded }: BlocksPanelProps) {
   const blocks = page.blocks;
   const variant = useDraft((d) => d.variant);
   const locale = useSiteLocale();
-  const { addBlock, setBlockHidden } = useDraftActions();
+  const { addBlock, setBlockHidden, setBlockField } = useDraftActions();
+  // Only the home page has the head: its three looks lead the list and swap, never add.
+  const isHome = useDraft((d) => d.pages[0]?.id === page.id);
+  const hero = isHome ? heroOf(blocks) : undefined;
+  const headId = useId();
   const setInsertPreview = useEditorStore((s) => s.setInsertPreview);
   const targetId = useEditorStore((s) => s.insertTarget?.afterBlockId ?? null);
   const full = blocks.length >= SITE_BLOCKS_MAX;
@@ -42,6 +47,21 @@ export function BlocksPanel({ selectedBlockId, onAdded }: BlocksPanelProps) {
 
   return (
     <div className="flex flex-col gap-3">
+      {hero && (
+        <section aria-labelledby={headId} className="flex flex-col gap-2 pb-2">
+          <h3 id={headId} className="m-0 text-sm font-semibold text-[var(--editor-text)]">
+            Kopfbereich
+          </h3>
+          <HeroLayoutPicker
+            value={heroLook(hero)}
+            onChange={(layout) => setBlockField(hero.id, 'hero', { layout })}
+            labelledBy={headId}
+          />
+        </section>
+      )}
+      {hero && (
+        <h3 className="m-0 text-sm font-semibold text-[var(--editor-text)]">Baustein hinzufügen</h3>
+      )}
       <p className="m-0 text-sm text-[var(--editor-text-secondary)]">
         {full
           ? `Die Seite hat schon ${SITE_BLOCKS_MAX} Bausteine.`

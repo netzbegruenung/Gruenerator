@@ -1,12 +1,6 @@
-import {
-  claimText,
-  isPhotoHeroLayout,
-  SITE_TAGLINE_MAX,
-  SITE_TITLE_MAX,
-  SITE_URL_MAX,
-} from '@gruenerator/contracts';
+import { isPhotoHeroLayout, SITE_URL_MAX } from '@gruenerator/contracts';
 import { getHeroClaimFragment } from '@gruenerator/contracts/site-ydoc';
-import { Button, Input, Label, Skeleton, Textarea } from '@gruenerator/ui';
+import { Button, Input, Label, Skeleton } from '@gruenerator/ui';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { FiX } from 'react-icons/fi';
 
@@ -16,10 +10,8 @@ import {
   useDraftBlock,
   useSiteYdoc,
 } from '../../../draft/SiteDraftContext';
-import { HeroLayoutPicker } from '../../../editor/hero/HeroLayoutPicker';
 import { useFieldRegistry } from '../../../hooks/useFieldRegistry';
 import { Field, SectionHeading } from '../common/Field';
-import { ImageUpload } from '../common/ImageUpload';
 
 const DEFAULT_PLATFORMS = ['instagram', 'facebook'] as const;
 
@@ -37,20 +29,11 @@ const ClaimEditor = lazy(() => import('../common/ClaimEditor'));
 
 export function HeroSectionEditor({ blockId }: { blockId: string }) {
   const { registerField, handleFieldFocus, handleFieldBlur } = useFieldRegistry();
-  const { setField, setBlockField } = useDraftActions();
+  const { setField } = useDraftActions();
   const hero = useDraftBlock(blockId, 'hero');
-  const layout = hero?.layout ?? 'portrait';
   const ydoc = useSiteYdoc();
   const claimFragment = useMemo(() => getHeroClaimFragment(ydoc, blockId), [ydoc, blockId]);
   const claimPath = `blocks.${blockId}.claim`;
-  const name = useDraft((d) => d.site_title);
-  const tagline = useDraft((d) => d.tagline);
-  const profileImage = useDraft((d) => d.profile_image);
-  // The same test as the page: a photo layout with photo and claim shows the claim instead of
-  // greeting and tagline.
-  const claimShows =
-    isPhotoHeroLayout(layout) && profileImage !== '' && claimText(hero?.claim) !== '';
-  const profileFocus = useDraft((d) => d.profileImageFocus ?? null);
   const socialLinks = useDraft((d) => d.social_links);
 
   const [visiblePlatforms, setVisiblePlatforms] = useState<string[]>(() => {
@@ -74,20 +57,13 @@ export function HeroSectionEditor({ blockId }: { blockId: string }) {
 
   return (
     <div>
-      <SectionHeading>Profil</SectionHeading>
+      <SectionHeading>Kopfbereich</SectionHeading>
+      <p className="mb-md text-sm text-grey-600 dark:text-grey-400">
+        Name und Unterzeile änderst du direkt auf der Seite, das Bild per Klick darauf. Das Aussehen
+        wählst du oben in der Werkzeugleiste.
+      </p>
 
-      <div className="mb-md">
-        <p id={`${blockId}-layout`} className="mb-1.5 block text-sm font-medium text-foreground">
-          Kopfbereich
-        </p>
-        <HeroLayoutPicker
-          value={layout}
-          onChange={(next) => setBlockField(blockId, 'hero', { layout: next })}
-          labelledBy={`${blockId}-layout`}
-        />
-      </div>
-
-      {isPhotoHeroLayout(layout) && (
+      {isPhotoHeroLayout(hero?.layout) && (
         <Field panel={blockId} path={claimPath} htmlFor={`${blockId}-claim`} label="Spruch">
           <Suspense fallback={<Skeleton className="h-24 rounded-md" />}>
             <ClaimEditor
@@ -99,60 +75,6 @@ export function HeroSectionEditor({ blockId }: { blockId: string }) {
           </Suspense>
         </Field>
       )}
-
-      <div className="flex gap-6 items-stretch mb-5 max-[600px]:flex-col max-[600px]:items-center">
-        <div className="shrink-0 basis-[120px] w-[120px] min-w-[120px] flex flex-col max-[600px]:w-[100px]">
-          <ImageUpload
-            value={profileImage}
-            onChange={(url) => setField('profile_image', url)}
-            placeholder="Bild"
-            size="fill"
-            focus={{
-              value: profileFocus,
-              onChange: (focus) => setField('profileImageFocus', focus),
-            }}
-          />
-        </div>
-
-        <div className="flex-1 min-w-0 flex flex-col">
-          <Field panel={blockId} path="site_title" htmlFor="hero-name" label="Name">
-            <Input
-              ref={(el) => registerField('site_title', el)}
-              id="hero-name"
-              value={name}
-              onChange={(e) => setField('site_title', e.target.value)}
-              onFocus={() => handleFieldFocus(blockId, 'site_title')}
-              onBlur={handleFieldBlur}
-              placeholder="Max Mustermann"
-              maxLength={SITE_TITLE_MAX}
-            />
-          </Field>
-
-          <Field
-            panel={blockId}
-            path="tagline"
-            htmlFor="hero-tagline"
-            label="Tagline / Slogan"
-            hint={
-              claimShows
-                ? 'Steht nicht im Kopf der Seite, solange der Spruch angezeigt wird.'
-                : null
-            }
-          >
-            <Textarea
-              ref={(el) => registerField('tagline', el)}
-              id="hero-tagline"
-              value={tagline}
-              onChange={(e) => setField('tagline', e.target.value)}
-              onFocus={() => handleFieldFocus(blockId, 'tagline')}
-              onBlur={handleFieldBlur}
-              placeholder="Kandidat*in für..."
-              rows={2}
-              maxLength={SITE_TAGLINE_MAX}
-            />
-          </Field>
-        </div>
-      </div>
 
       <div className="h-px bg-grey-200 dark:bg-grey-700 my-md" />
 

@@ -151,10 +151,18 @@ describe('CanvasToolbar', () => {
 
   it('opens and closes the details panel', async () => {
     const { user } = renderToolbar(select('hero'));
-    const details = screen.getByRole('button', { name: 'Profil bearbeiten' });
+    const details = screen.getByRole('button', { name: 'Kopfbereich bearbeiten' });
     await user.click(details);
     expect(useEditorStore.getState().elementPanel).toBe('details');
     await user.click(details);
     expect(useEditorStore.getState().elementPanel).toBeNull();
+  });
+
+  it('switches the look of the head from the toolbar', async () => {
+    const { user, ydoc } = renderToolbar(select('hero'));
+    await user.click(screen.getByRole('button', { name: 'Aussehen' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Vollbild' }));
+    const head = blocksOf(decodeSiteDraft(ydoc)).find((b) => b.id === 'hero');
+    expect(head).toMatchObject({ layout: 'vollbild' });
   });
 });

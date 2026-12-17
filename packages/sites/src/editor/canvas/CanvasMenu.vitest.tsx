@@ -48,4 +48,20 @@ describe('CanvasMenuAt', () => {
     expect(screen.queryByRole('menuitem', { name: 'Löschen' })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'Bild ändern' })).toBeNull();
   });
+
+  it('switches the look of the head from the right-click menu', async () => {
+    const { user, ydoc } = renderWithDraft(
+      <CanvasMenuAt
+        doc={document}
+        menu={{ x: 10, y: 10, image: null, block: true }}
+        selection={{ blockId: hero.id, itemId: null, path: null }}
+      />
+    );
+    screen.getByRole('menuitem', { name: /Aussehen/ }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(await screen.findByRole('menuitemradio', { name: 'Porträt' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+    const head = blocksOf(decodeSiteDraft(ydoc)).find((block) => block.id === hero.id);
+    expect(head).toMatchObject({ layout: 'karte' });
+  });
 });

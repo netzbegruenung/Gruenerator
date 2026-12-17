@@ -25,6 +25,7 @@ import { useSiteImagePicker } from '../../components/media/siteImagePicker';
 import { useDraft, useDraftActions, useDraftReader } from '../../draft/SiteDraftContext';
 import { useEditorStore, type CanvasMenu, type EditorSelection } from '../../stores/editorStore';
 import { SITE_BLOCK_UI } from '../blockUi';
+import { HeroLookSubmenu } from '../hero/HeroLookItems';
 
 import { SelectionForm } from './SelectionForm';
 import { imageTarget, type ImageTarget } from './targets';
@@ -160,6 +161,7 @@ function BlockItems({ blockId, type }: { blockId: string; type: SiteBlockType })
         <FiSliders aria-hidden="true" />
         {label} bearbeiten
       </DropdownMenuItem>
+      {type === 'hero' && <HeroLookSubmenu blockId={blockId} />}
       {!siteBlockSpec(type).pinned && (
         <>
           <DropdownMenuItem disabled={commands.up.disabled} onSelect={commands.up.run}>
