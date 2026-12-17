@@ -11,8 +11,8 @@ import {
   type Citation as ChatCitation,
   type FallbackInfo,
 } from '../hooks/useChatGraphStream';
-import { notifyWarning } from '../lib/notify';
 import { isOneShotUltraResetDue } from '../lib/modelCostClient';
+import { notifyWarning } from '../lib/notify';
 import { AUTO_MODEL_ID, resolveAutoModel } from '../lib/resolveAutoModel';
 import { parseSSELine } from '../lib/sseParser';
 import { useChatConfigStore } from '../stores/chatConfigStore';
@@ -78,7 +78,7 @@ function pickHistoryCitation(c: Record<string, unknown>): Record<string, unknown
 }
 
 /**
- * Conversation history for the wire — every tier but `fast`. Prior messages
+ * Conversation history for the wire — every tier. Prior messages
  * travel as `{role, content, citations?}`; `rawCitations` from the message
  * metadata (present after a live turn, a localStorage resume and a thread
  * reload) let the server merge previously cited sources into the new turn.
@@ -344,9 +344,8 @@ export function createNotebookModelAdapter(
       }
 
       // The server's depth profile is the authority on what happens to
-      // history (prompt inclusion is Ultra-only, `deep` rewrites the search
-      // query against it). Sent at every depth: the decision about counts and
-      // pages reads the previous exchange for follow-ups, `fast` included.
+      // history (every tier puts it in the prompt, budgeted; `deep` and
+      // `ultra` also rewrite the search query against it).
       const wireHistory = buildWireHistory(messages, lastUserMessage);
 
       const payload = {
