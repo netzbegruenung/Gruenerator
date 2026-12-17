@@ -72,6 +72,11 @@ const mathjaxCjsImports = {
 };
 
 const IONICONS_WRAPPER = path.resolve(projectRoot, 'components/icons/Ionicons.tsx');
+const ZOD_LOCALES_SHIM = path.resolve(projectRoot, 'shims/zod-locales.js');
+const MISTRAL_VOICE_COMPONENTS_SHIM = path.resolve(
+  projectRoot,
+  'shims/mistral-voice-components.js'
+);
 
 // Custom resolver for various edge cases
 config.resolver.resolveRequest = (context, moduleName, platform) => {
@@ -137,8 +142,10 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   // packages — and Metro bundled all seven: ~5.8 MB of identical code, a
   // quarter of the bundle, measured with Expo Atlas. Only requests from Sentry
   // packages are redirected; they are the ones bound to that pinned version.
+  // @sentry/conventions nests the same way (root 0.38 for the API, 0.16 for
+  // the RN SDK family): four identical copies, ~1.2 MB of source.
   if (
-    (moduleName === '@sentry/core' || moduleName.startsWith('@sentry/core/')) &&
+    /^@sentry\/(core|conventions)(\/|$)/.test(moduleName) &&
     /[/\\]node_modules[/\\]@sentry(-internal)?[/\\]/.test(context.originModulePath)
   ) {
     return context.resolveRequest(
@@ -146,6 +153,36 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
       moduleName,
       platform
     );
+  }
+
+  // zod ships an ESM and a CJS build, and Metro picks per importer (`import`
+  // → index.js, `require` → index.cjs), so both landed in the bundle (~1.8 MB
+  // of source). Every .cjs file has an .js twin: always take that one.
+  // Its locale index re-exports ~50 locales Metro cannot tree-shake; the shim
+  // keeps `en` (zod's default) and `de`.
+  if (
+    /[/\\]node_modules[/\\]zod[/\\]/.test(context.originModulePath) &&
+    /^\.\.\/locales\/index\.c?js$/.test(moduleName)
+  ) {
+    return { type: 'sourceFile', filePath: ZOD_LOCALES_SHIM };
+  }
+  if (moduleName === 'zod' || moduleName.startsWith('zod/')) {
+    const resolved = context.resolveRequest(context, moduleName, platform);
+    if (resolved.type === 'sourceFile' && resolved.filePath.endsWith('.cjs')) {
+      return { type: 'sourceFile', filePath: resolved.filePath.replace(/\.cjs$/, '.js') };
+    }
+    return resolved;
+  }
+
+  // The Mistral SDK's voice agent imports a dozen schemas from the models
+  // barrel, which re-exports every model of the SDK (~1.25 MB of source).
+  if (
+    moduleName === '../../models/components/index.js' &&
+    /[/\\]@mistralai[/\\]mistralai[/\\]esm[/\\]extra[/\\]voice-agents[/\\]/.test(
+      context.originModulePath
+    )
+  ) {
+    return { type: 'sourceFile', filePath: MISTRAL_VOICE_COMPONENTS_SHIM };
   }
 
   // Fix 'use dom' component resolution in monorepo.
