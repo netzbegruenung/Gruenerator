@@ -324,7 +324,7 @@ describe('CreateFlow', () => {
       m.isCreating = true;
       m.gen.draft = { hero: { heading: 'Lena Hoffmann' } };
       await describe_();
-      expect(partState('Bilder')).toBe('done');
+      // The plan only ticks „Bilder“ once the last block has had its time on the page.
       expect(screen.queryByRole('button', { name: 'Abbrechen' })).toBeNull();
     });
   });

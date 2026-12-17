@@ -75,16 +75,20 @@ export function picturesChosen(model: SiteContentDraft, key: SectionKey): boolea
   return true;
 }
 
-/** How long a new block stays in front before the next one comes in. */
-export const DWELL_MS = 1600;
+/**
+ * How long each block stays in front: the same for every block, the last one included, so the
+ * page is read at one steady pace however fast the model writes.
+ */
+export const DWELL_MS = 3000;
 const DWELL_REDUCED_MS = 300;
+const DONE = DRAFT_SECTIONS.length;
 
 /**
  * The page's own pace, decoupled from the model's: blocks come in one at a time, each only when it
  * is final (its text written, the model on to a later one or done, and its pictures chosen or the
- * run `complete`), each in front for at least `DWELL_MS`. A section the model leaves out is
- * skipped. `inserted`: the last block on the page, -1 before the first. `caughtUp`: the run is
- * complete and every block is in. `active` false empties the page for the next run.
+ * run `complete`), each in front for `DWELL_MS`. A section the model leaves out is skipped.
+ * `inserted`: the last block on the page, -1 before the first. `caughtUp`: the run is complete,
+ * every block is in and the last one has had its time too. `active` false empties the page for the next run.
  */
 export function useRevealPace(
   model: SiteContentDraft | null,
@@ -104,11 +108,14 @@ export function useRevealPace(
     ([key], i) => i > inserted && i <= reached && model?.[key] !== undefined
   );
   const nextKey = next >= 0 ? DRAFT_SECTIONS[next]?.[0] : undefined;
+  // After the last block one more step, so it stays in front as long as the others.
+  const step = next >= 0 ? next : s.complete && inserted >= 0 && inserted < DONE ? DONE : -1;
   const ready =
-    model !== null &&
-    nextKey !== undefined &&
-    (s.textDone || s.complete || reached > next) &&
-    (s.complete || picturesChosen(model, nextKey));
+    step === DONE ||
+    (model !== null &&
+      nextKey !== undefined &&
+      (s.textDone || s.complete || reached > next) &&
+      (s.complete || picturesChosen(model, nextKey)));
 
   useEffect(() => {
     if (!s.active || !ready) return;
@@ -118,10 +125,13 @@ export function useRevealPace(
     const wait = Math.max(0, shownAt.current + (reduce ? DWELL_REDUCED_MS : DWELL_MS) - Date.now());
     const timer = window.setTimeout(() => {
       shownAt.current = Date.now();
-      setInserted(next);
+      setInserted(step);
     }, wait);
     return () => window.clearTimeout(timer);
-  }, [s.active, ready, next]);
+  }, [s.active, ready, step]);
 
-  return { inserted, caughtUp: s.complete && next < 0 };
+  return {
+    inserted: Math.min(inserted, DONE - 1),
+    caughtUp: s.complete && (inserted === DONE || reached < 0),
+  };
 }

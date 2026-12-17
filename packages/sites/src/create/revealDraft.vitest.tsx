@@ -105,6 +105,9 @@ describe('useRevealPace', () => {
     tick(DWELL_MS);
     tick(DWELL_MS);
     expect(result.current.inserted).toBe(5);
+    // The last block gets its time as well.
+    expect(result.current.caughtUp).toBe(false);
+    tick(DWELL_MS);
     expect(result.current.caughtUp).toBe(true);
   });
 
