@@ -32,6 +32,11 @@ export interface SiteEditSlots {
    * Artikel“ without a live article). `titleId` names the section (its `aria-labelledby`).
    */
   hiddenBlock?(blockId: string, titleId: string, reason: 'hidden' | 'empty'): ReactNode;
+  /**
+   * After every block on the editor canvas, between it and the next: the „+“ that adds a block
+   * right below. A row of its own, so no block's overflow clips it and it moves with the layout.
+   */
+  afterBlock?(blockId: string): ReactNode;
 }
 
 export interface SectionContext {

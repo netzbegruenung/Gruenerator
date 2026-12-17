@@ -15,6 +15,19 @@ vi.mock('../../SitesContext', () => ({
   }),
 }));
 
+// The rail is off on a desktop for now (`DESKTOP_RAIL`); its tests run with it on, and the
+// no-rail tests switch it off.
+const rail = vi.hoisted(() => ({ on: true }));
+vi.mock('./tabs', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    get DESKTOP_RAIL() {
+      return rail.on;
+    },
+  };
+});
+
 // The tab contents have their own tests; here they only need to be recognisable.
 vi.mock('../../components/editor/settings/SettingsPanel', () => ({
   SettingsPanel: () => <p>Adresse, Impressum und Domain</p>,
@@ -86,6 +99,7 @@ afterEach(() => {
   act(reset);
   vi.unstubAllGlobals();
   assistant.current = null;
+  rail.on = true;
 });
 
 describe('site sidebar', () => {
@@ -300,5 +314,29 @@ describe('site sidebar', () => {
     await user.click(screen.getByRole('button', { name: 'Auswahl aufheben' }));
     expect(useEditorStore.getState().selection).toBeNull();
     expect(screen.queryByText(/Bezieht sich auf/)).toBeNull();
+  });
+
+  describe('desktop without the rail', () => {
+    beforeEach(() => {
+      rail.on = false;
+    });
+
+    it('shows a chat button instead of the rail and steps it aside while the chat is open', async () => {
+      assistant.current = { Provider: null, Panel: () => <p>Chat-Verlauf</p> };
+      const { user } = renderSidebar();
+      expect(screen.queryByRole('navigation', { name: 'Bereiche der Website' })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Website per Chat bauen' }));
+      expect(useEditorStore.getState().sidebarTab).toBe('chat');
+      expect(screen.queryByRole('button', { name: 'Website per Chat bauen' })).toBeNull();
+    });
+
+    it('closes the panel from its own heading row', async () => {
+      assistant.current = { Provider: null, Panel: () => <p>Chat-Verlauf</p> };
+      act(() => useEditorStore.getState().openSidebarTab('chat'));
+      const { user } = renderSidebar();
+      expect(screen.getByRole('heading', { name: 'Chat' })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Chat schließen' }));
+      expect(useEditorStore.getState().sidebarTab).toBeNull();
+    });
   });
 });

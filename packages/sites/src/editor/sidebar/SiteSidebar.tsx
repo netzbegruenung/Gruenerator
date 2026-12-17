@@ -1,10 +1,10 @@
 import '@ggraphic/editor-chrome/styles.css';
 
-import { SidebarPanel, useIsCanvasMobile } from '@ggraphic/editor-chrome';
+import { SIDEBAR_PANEL_ID, SidebarPanel, useIsCanvasMobile } from '@ggraphic/editor-chrome';
 import { siteBlocksOf } from '@gruenerator/contracts';
-import { Popover, PopoverAnchor, PopoverContent } from '@gruenerator/ui';
+import { cn, Popover, PopoverAnchor, PopoverContent } from '@gruenerator/ui';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { FiList } from 'react-icons/fi';
+import { FiList, FiX } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
 import { SettingsPanel } from '../../components/editor/settings/SettingsPanel';
@@ -15,12 +15,13 @@ import { useEditorStore } from '../../stores/editorStore';
 import { SiteAssistantTab } from '../assistant/SiteAssistant';
 import { SITE_BLOCK_UI } from '../blockUi';
 import { SelectionForm } from '../canvas/SelectionForm';
+import { GLASS } from '../floating/glass';
 import { LayersMenu, keepOpenFor } from '../floating/LayersMenu';
 
 import { BlocksPanel } from './BlocksPanel';
 import { revealBlock } from './revealBlock';
 import { SiteTabBar } from './SiteTabBar';
-import { SIDEBAR_TABS, type SidebarTabId } from './tabs';
+import { DESKTOP_RAIL, SIDEBAR_TABS, type SidebarTabId } from './tabs';
 
 /**
  * The rail's tab bar: a vertical rail on desktop, a floating bar over the preview on a phone
@@ -75,6 +76,10 @@ export function SiteSidebarTabs({
       openTab(tab === id ? null : id);
     }
   };
+  if (!isMobile && !DESKTOP_RAIL) {
+    if (!hasChat || tab === 'chat') return null;
+    return <ChatLauncher onClick={() => onTabClick('chat')} />;
+  }
   return (
     <Popover open={layersOpen} onOpenChange={(open) => !open && setMenu(null)}>
       <PopoverAnchor virtualRef={navRef} />
@@ -144,6 +149,15 @@ export function SiteSidebarPanel() {
   };
   const selectedBlockId = selection?.blockId ?? null;
 
+  const isMobile = useIsCanvasMobile();
+  const close = () => {
+    openTab(null);
+    openElementPanel(null);
+  };
+  // The phone sheet and the heading row above title the panel; its own first heading would repeat it.
+  const ownHeading = DESKTOP_RAIL
+    ? 'max-canvas-mobile:[&_.section-heading]:hidden'
+    : '[&_.section-heading]:hidden';
   let title: string | undefined;
   let content: ReactNode = null;
   if (tab !== null) {
@@ -168,16 +182,25 @@ export function SiteSidebarPanel() {
   }
 
   return (
-    <SidebarPanel
-      isOpen={content !== null}
-      title={title}
-      onClose={() => {
-        openTab(null);
-        openElementPanel(null);
-      }}
-    >
+    <SidebarPanel isOpen={content !== null} title={title} onClose={close}>
+      {!isMobile && !DESKTOP_RAIL && title && (
+        // Without the rail no tab closes the panel again: its own heading row does.
+        <div className="flex shrink-0 items-center justify-between gap-xs border-b border-grey-200 py-xs pr-xs pl-md dark:border-grey-700">
+          <h2 className="m-0 truncate text-base font-semibold text-grey-900 dark:text-grey-50">
+            {title}
+          </h2>
+          <button
+            type="button"
+            onClick={close}
+            aria-label={`${title} schließen`}
+            title="Schließen"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full text-grey-600 hover:bg-grey-100 hover:text-grey-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:text-grey-300 dark:hover:bg-grey-800 dark:hover:text-grey-50"
+          >
+            <FiX aria-hidden="true" size={20} />
+          </button>
+        </div>
+      )}
       {/* `.section-editor-panel`: focus inside keeps the field highlight (useFieldRegistry). */}
-      {/* On a phone the sheet titles itself; the panel's own first heading would repeat it. */}
       <div
         className={
           tab === 'chat'
@@ -185,12 +208,38 @@ export function SiteSidebarPanel() {
               'section-editor-panel flex min-h-0 flex-1 flex-col'
             : tab === 'einstellungen' && elementPanel === null
               ? // The settings' grey ground reaches the bottom of the panel.
-                'section-editor-panel flex flex-1 flex-col max-canvas-mobile:[&_.section-heading]:hidden'
-              : 'section-editor-panel max-canvas-mobile:[&_.section-heading]:hidden'
+                cn('section-editor-panel flex flex-1 flex-col', ownHeading)
+              : cn('section-editor-panel', ownHeading)
         }
       >
         {content}
       </div>
     </SidebarPanel>
+  );
+}
+
+/**
+ * The chat on a desktop without the rail: a round glass button at the bottom left of the
+ * preview, beside an open panel. It opens the chat panel and steps aside while the chat is open
+ * (the panel closes it).
+ */
+function ChatLauncher({ onClick }: { onClick: () => void }) {
+  const chat = SIDEBAR_TABS[0];
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={chat.ariaLabel}
+      aria-expanded={false}
+      aria-controls={SIDEBAR_PANEL_ID}
+      title={chat.ariaLabel}
+      data-suppress-feedback-launcher=""
+      className={cn(
+        'absolute bottom-6 left-[calc(var(--canvas-panel-width,0px)+24px)] z-[110] flex size-14 cursor-pointer items-center justify-center rounded-full text-[var(--editor-active-fg)] transition-[transform,left] duration-150 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 motion-reduce:transition-none',
+        GLASS
+      )}
+    >
+      <chat.icon size={24} aria-hidden="true" />
+    </button>
   );
 }

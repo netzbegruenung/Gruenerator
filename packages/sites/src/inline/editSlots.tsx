@@ -2,6 +2,7 @@ import { type SiteEditSlots } from '@gruenerator/sites-design';
 import { lazy, Suspense, useMemo } from 'react';
 
 import { useDraft, useSiteYdoc } from '../draft/SiteDraftContext';
+import { BlockPlus } from '../editor/canvas/BlockPlus';
 
 import { blockTypeForPath, richTextBinding } from './fieldBindings';
 import { HiddenBlockRow } from './HiddenBlockRow';
@@ -35,4 +36,5 @@ export const SITE_EDIT_SLOTS: SiteEditSlots = {
   hiddenBlock: (blockId, titleId, reason) => (
     <HiddenBlockRow blockId={blockId} titleId={titleId} reason={reason} />
   ),
+  afterBlock: (blockId) => <BlockPlus blockId={blockId} />,
 };

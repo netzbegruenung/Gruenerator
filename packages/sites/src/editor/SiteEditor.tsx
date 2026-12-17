@@ -6,10 +6,8 @@ import {
   type SiteRole,
 } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
-import { Button } from '@gruenerator/ui';
 import { type HocuspocusProvider } from '@hocuspocus/provider';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { FiUserPlus } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
 import { ArticleEditorPage } from '../blog/ArticleEditorPage';
@@ -32,17 +30,16 @@ import { useEditorStore } from '../stores/editorStore';
 
 import { SiteAssistantProvider } from './assistant/SiteAssistant';
 import { CanvasToolbar } from './canvas/CanvasToolbar';
-import { InsertHandle } from './canvas/InsertHandle';
 import { useAnchorRect } from './canvas/useAnchorRect';
 import { CANVAS_DEVICE_WIDTH, EditorHeader, type CanvasDevice } from './EditorHeader';
 import { EditorSkeleton } from './EditorSkeleton';
-import { TOUCH_TEXT } from './EditorTopBar';
 import { PageDock } from './floating/PageDock';
 import { useScrollCollapse } from './floating/scrollCollapse';
 import { PreviewDialog } from './PreviewDialog';
 import { usePublishControls } from './publish/usePublishControls';
 import { SiteShareDialog } from './share/SiteShareDialog';
 import { SiteSidebarPanel, SiteSidebarTabs } from './sidebar/SiteSidebar';
+import { DESKTOP_RAIL } from './sidebar/tabs';
 import { SiteMenu, type SiteMenuEntry } from './SiteMenu';
 import { useCurrentPage, useSyncCurrentPage } from './useCurrentPage';
 import { useNativeSiteBar } from './useNativeSiteBar';
@@ -119,13 +116,12 @@ function DraftPreview({
   );
 }
 
-/** Toolbar and „+“ over the page, for whatever is selected or pointed at in it. */
+/** The toolbar over the page, for whatever is selected in it. */
 function CanvasOverlay({ doc }: { doc: Document | null }) {
   const selection = useEditorStore((s) => s.selection);
   const anchor = useAnchorRect(doc, selection);
   return (
     <>
-      <InsertHandle doc={doc} canvasHeight={doc?.defaultView?.innerHeight ?? 0} />
       {selection && anchor && (
         <CanvasToolbar
           selection={selection}
@@ -218,7 +214,8 @@ function PreviewInteractions({ doc }: { doc: Document | null }) {
 /** The header's height (border included); the desktop rail and panel start below it. */
 const EDITOR_CHROME_VARS = {
   '--editor-topbar-height': '64px',
-  '--image-studio-tab-bar-width': '76px',
+  // No rail on a desktop for now (`DESKTOP_RAIL`): the panel opens at the left edge.
+  '--image-studio-tab-bar-width': DESKTOP_RAIL ? '76px' : '0px',
 } as CSSProperties;
 
 export const PUBLISH_ADMINS_ONLY = 'Veröffentlichen können nur Admins.';
@@ -358,7 +355,6 @@ export function SiteEditor({
   const navigate = useNavigate();
   const paths = useSitesPaths();
   const [shareOpen, setShareOpen] = useState(false);
-  const shareButtonRef = useRef<HTMLButtonElement>(null);
   // Dialogs hand focus back to whatever opened them: the bar button, or on a phone the site menu.
   const shareReturnRef = useRef<HTMLElement | null>(null);
   const previewReturnRef = useRef<HTMLElement | null>(null);
@@ -423,8 +419,9 @@ export function SiteEditor({
         onSelect: openPreview,
         nativeOnly: true,
       };
-      // On a desktop the blog sits in the site menu (on a phone it is a tab of the bar below).
-      const blogEntries: SiteMenuEntry[] = isMobile
+      // On a desktop blog and settings sit in the site menu (on a phone they are tabs of the
+      // bar below).
+      const deskEntries: SiteMenuEntry[] = isMobile
         ? []
         : [
             blog === null
@@ -441,12 +438,24 @@ export function SiteEditor({
                   label: 'Zur Website',
                   onSelect: () => void navigate(paths.site(site.subdomain)),
                 },
+            ...(role === 'viewer' || DESKTOP_RAIL
+              ? []
+              : [
+                  {
+                    key: 'settings',
+                    label: 'Einstellungen',
+                    onSelect: () => {
+                      openTab('einstellungen');
+                      if (blog !== null) void navigate(paths.site(site.subdomain));
+                    },
+                  },
+                ]),
           ];
       const shareEntry: SiteMenuEntry = {
         key: 'share',
-        label: 'Teilen',
+        // Sharing and access live in the site menu on every screen, not as a bar button.
+        label: 'Teilen & Zugriff',
         onSelect: openShare,
-        phoneOnly: true,
       };
       const rail = role !== 'viewer' && (
         <SiteSidebarTabs handle={site.subdomain} blogOpen={blog !== null} />
@@ -490,28 +499,17 @@ export function SiteEditor({
                   site={site}
                   provider={session.provider}
                   onShowLive={() => setView('live')}
-                  extraEntries={[...blogEntries, previewEntry, shareEntry]}
+                  extraEntries={[...deskEntries, previewEntry, shareEntry]}
                   workspace={blogOpen ? 'blog' : 'site'}
                   {...header}
                 >
                   <HeaderPresence provider={session.provider} />
-                  <Button
-                    ref={shareButtonRef}
-                    variant="ghost"
-                    size="sm"
-                    className={TOUCH_TEXT}
-                    onClick={() => openShare(shareButtonRef.current)}
-                    title="Teilen"
-                  >
-                    <FiUserPlus aria-hidden="true" />
-                    <span className="hidden md:inline">Teilen</span>
-                  </Button>
                 </EditorTopBar>
               ) : (
                 <MemberTopBar
                   provider={session.provider}
                   role={role}
-                  extraEntries={[...blogEntries, previewEntry]}
+                  extraEntries={[...deskEntries, previewEntry]}
                   workspace={blogOpen ? 'blog' : 'site'}
                   {...header}
                 >

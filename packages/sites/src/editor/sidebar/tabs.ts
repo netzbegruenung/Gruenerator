@@ -12,3 +12,10 @@ export const SIDEBAR_TABS = [
 ] as const satisfies readonly { id: string; label: string; ariaLabel: string; icon: IconType }[];
 
 export type SidebarTabId = (typeof SIDEBAR_TABS)[number]['id'];
+
+/**
+ * The rail on a desktop. Switched off for now (12/2026): the chat is a floating button, blocks
+ * come from the „+“ on the page, blog and settings from the site menu in the top bar. `true`
+ * brings the rail back unchanged; on a phone the tab bar stays either way.
+ */
+export const DESKTOP_RAIL = false;

@@ -24,6 +24,8 @@ export function usePreviewSelection(doc: Document | null): void {
     const select = (event: Event) => {
       // A link to another page switches the page; it selects nothing on this one.
       const target = event.target as Element | null;
+      // The „+“ under a block picks a place for a new one; it selects nothing.
+      if (target?.closest?.('[data-editor-plus]')) return;
       if (target?.closest?.('a[data-site-page]') && !target.closest('[data-inline-edit]')) return;
       useEditorStore.getState().select(selectionAt(target));
     };

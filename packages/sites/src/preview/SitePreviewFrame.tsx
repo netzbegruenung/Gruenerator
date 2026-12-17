@@ -55,10 +55,18 @@ const EDITOR_FRAME_CSS = `
 [data-hidden-row] button:focus-visible { outline: 2px solid var(--site-color-focus); outline-offset: 2px; }
 /* Where a block from the picker would land: a line under the block it follows, with its name. */
 [data-editor-insert-after] { position: relative; box-shadow: inset 0 -4px 0 var(--site-color-focus); }
-[data-editor-insert-after]::after {
-  content: attr(data-editor-insert-after); position: absolute; bottom: 12px; left: 50%; z-index: 30;
-  transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; background: #2e6b1f;
-  color: #ffffff; font: 600 14px/1.4 system-ui, sans-serif; white-space: nowrap;
+/* The „+“ between two blocks (BlockPlus): a row without height, the button centred on the edge,
+   above the next block. */
+[data-editor-gap] { position: relative; height: 0; z-index: 40; }
+[data-editor-plus] {
+  position: absolute; top: 0; left: 50%; transform: translate(-50%, -50%);
+  display: flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+  padding: 0; border: 2px solid #ffffff; border-radius: 999px; background: #52907a;
+  color: #ffffff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); cursor: pointer;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-editor-plus] { transition: transform 0.15s ease; }
+  [data-editor-plus]:hover { transform: translate(-50%, -50%) scale(1.1); }
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-field] { transition: outline-color 0.15s ease; }

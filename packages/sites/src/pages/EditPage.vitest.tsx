@@ -198,12 +198,15 @@ describe('EditPage', () => {
     expect(screen.getByTestId('pfad')).toHaveTextContent('/sites/anna');
   });
 
-  it('an admin sees publishing and sharing, no banner', () => {
+  it('an admin sees publishing and sharing, no banner', async () => {
     setSite({ site: siteRow, role: 'admin' });
     hoisted.session.current = { state: 'ready', ydoc: seededDoc({}), provider: {}, save: 'saved' };
     renderAt();
     expect(screen.getByRole('button', { name: 'Veröffentlichen' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Teilen' })).toBeInTheDocument();
+    // Sharing and access sit in the site menu, not in the bar.
+    expect(screen.queryByRole('button', { name: 'Teilen' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Mustermensch' }));
+    expect(await screen.findByRole('menuitem', { name: 'Teilen & Zugriff' })).toBeInTheDocument();
     expect(screen.queryByText('Veröffentlichen können nur Admins.')).not.toBeInTheDocument();
   });
 
@@ -239,11 +242,13 @@ describe('EditPage', () => {
     expect(screen.queryByRole('button', { name: 'Weitere Aktionen' })).not.toBeInTheDocument();
   });
 
-  it('an editor has the Einstellungen tab too (colours and support only)', () => {
+  it('an editor has the Einstellungen too (colours and support only)', async () => {
     hoisted.session.current = { state: 'ready', ydoc: seededDoc({}), provider: {}, save: 'saved' };
     setSite({ site: siteRow, role: 'editor' });
     renderAt();
-    expect(screen.getByRole('button', { name: 'Einstellungen' })).toBeInTheDocument();
+    // Without the desktop rail they open from the site menu.
+    await userEvent.click(screen.getByRole('button', { name: 'Mustermensch' }));
+    expect(await screen.findByRole('menuitem', { name: 'Einstellungen' })).toBeInTheDocument();
   });
 
   it('a viewer has no sidebar at all', () => {

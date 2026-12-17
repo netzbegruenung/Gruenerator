@@ -1,7 +1,6 @@
 import { act, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { useHoveredBlockId } from '../editor/canvas/InsertHandle';
 import { useEditorStore } from '../stores/editorStore';
 
 import {
@@ -177,27 +176,5 @@ describe('usePreviewInsertMark', () => {
     expect(markOf(doc, 'hero')).toBe(INSERT_TARGET_LABEL);
     act(() => useEditorStore.getState().openSidebarTab(null));
     expect(markOf(doc, 'hero')).toBeNull();
-  });
-});
-
-describe('useHoveredBlockId', () => {
-  it('follows the section under the pointer and drops it outside the sections', () => {
-    const doc = buildDoc();
-    const seen: (string | null)[] = [];
-    function HoverHarness() {
-      seen.push(useHoveredBlockId(doc));
-      return null;
-    }
-    render(<HoverHarness />);
-    const over = (target: Element | null) =>
-      act(() => {
-        target?.dispatchEvent(new Event('pointerover', { bubbles: true }));
-      });
-    over(doc.getElementById('card-body'));
-    expect(seen.at(-1)).toBe('th');
-    over(doc.getElementById('name'));
-    expect(seen.at(-1)).toBe('hero');
-    over(doc.getElementById('logo'));
-    expect(seen.at(-1)).toBeNull();
   });
 });
