@@ -101,13 +101,17 @@ describe('hero claim', () => {
   it('darkens the photo from the side of the text, not in an ellipse', () => {
     const markup = hero(withHero({ layout: 'vollbild', claim }));
     expect(markup).not.toContain('radial-gradient');
-    expect(markup).toContain('[background-image:var(--site-hero-text-scrim)]');
+    expect(markup).toContain('site-hero-scrim ');
+    // The claim is large text: the lighter 3:1 scrim.
+    expect(markup).toContain('[--site-hero-scrim-alpha:var(--site-hero-scrim-large)]');
   });
 
   it('darkens the full photo without a claim with the same token scrim (#6528)', () => {
     const markup = hero(withHero({ layout: 'vollbild' }));
     expect(markup).not.toMatch(/rgb\(0_0_0\/0\.\d+\)/);
-    expect(markup).toContain('[background-image:var(--site-hero-text-scrim)]');
+    expect(markup).toContain('site-hero-scrim ');
+    // Greeting and tagline include body text: the 4.5:1 scrim.
+    expect(markup).toContain('[--site-hero-scrim-alpha:var(--site-hero-scrim-text)]');
   });
 
   it('links the action to the contact when the page has no join block', () => {

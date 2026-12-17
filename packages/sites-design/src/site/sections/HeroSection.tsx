@@ -149,18 +149,22 @@ function ClaimText({ ctx, place }: HeroProps) {
 }
 
 /**
- * The darkening behind text on the full photo, from the side the text sits on: the black reaches
- * from the left edge to the end of the text (never lighter than `--site-hero-scrim-edge` under a
- * word, enough for body text on a white photo, `photoContrast.vitest.ts`) and fades out, eased,
- * over 20rem (`--site-hero-text-scrim`), so its edge is not seen and the rest of the photo stays
+ * The darkening behind text on the full photo (`.site-hero-scrim` in base.css): from the left edge
+ * to the end of the text, at the alpha the text size needs on a white photo
+ * (`photoContrast.vitest.ts`), easing out to the right and upwards so the rest of the photo stays
  * bright. It hangs off the text block (which must be `relative`), the hero's `overflow-hidden`
  * clips it.
  */
-function TextScrim() {
+function TextScrim({ large }: { large: boolean }) {
   return (
     <div
       aria-hidden="true"
-      className="site:absolute site:inset-y-[-100vh] site:-right-80 site:left-[-100vw] site:-z-10 site:[background-image:var(--site-hero-text-scrim)]"
+      className={`site-hero-scrim site:absolute site:-top-40 site:bottom-[-100vh] site:-right-80 site:left-[-100vw] site:-z-10 ${
+        // The claim is large text (3:1); greeting and tagline include body text (4.5:1).
+        large
+          ? 'site:[--site-hero-scrim-alpha:var(--site-hero-scrim-large)]'
+          : 'site:[--site-hero-scrim-alpha:var(--site-hero-scrim-text)]'
+      }`}
     />
   );
 }
@@ -182,11 +186,8 @@ const PHOTO_HERO =
 function PhotoHero({ ctx, place }: HeroProps) {
   const { snapshot } = ctx;
   const focus = snapshot.sections.profileImageFocus;
-  const text = heroShowsClaim(place.block) ? (
-    <ClaimText ctx={ctx} place={place} />
-  ) : (
-    <HeroText ctx={ctx} place={place} />
-  );
+  const claim = heroShowsClaim(place.block);
+  const text = claim ? <ClaimText ctx={ctx} place={place} /> : <HeroText ctx={ctx} place={place} />;
 
   return (
     // The deeper green under the photo keeps the white text readable while the photo loads.
@@ -209,7 +210,7 @@ function PhotoHero({ ctx, place }: HeroProps) {
           </div>
         ) : (
           <div className="site:relative site:max-w-[40rem] site:min-w-0">
-            <TextScrim />
+            <TextScrim large={claim} />
             {text}
           </div>
         )}

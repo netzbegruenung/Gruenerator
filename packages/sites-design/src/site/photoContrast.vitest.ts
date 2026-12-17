@@ -61,8 +61,13 @@ describe('Hero mit Spruch, ungünstigster Fall (weißes Foto)', () => {
       hexRgb(m[1]!)
     );
 
+  const scrim = /--site-hero-scrim-rgb:\s*(\d+) (\d+) (\d+);/
+    .exec(tokens)!
+    .slice(1)
+    .map(Number) as Rgb;
+
   it('the scrim behind the claim keeps the large claim and its highlight at 3:1', () => {
-    const ground = overWhite([0, 0, 0], alpha('site-hero-scrim-edge'));
+    const ground = overWhite(scrim, alpha('site-hero-scrim-large'));
     expect(contrast(WHITE, ground)).toBeGreaterThanOrEqual(3);
     const highlights = palette('highlight');
     expect(highlights).toHaveLength(2);
@@ -70,13 +75,13 @@ describe('Hero mit Spruch, ungünstigster Fall (weißes Foto)', () => {
   });
 
   it('the scrim behind the full-photo hero text keeps the tagline at 4.5:1 (#6528)', () => {
-    // `vollbild` without a claim: greeting and tagline (body size) sit on the same scrim.
-    const ground = overWhite([0, 0, 0], alpha('site-hero-scrim-edge'));
+    // `vollbild` without a claim: greeting and tagline (body size) sit on the `text` scrim.
+    const ground = overWhite(scrim, alpha('site-hero-scrim-text'));
     expect(contrast(WHITE, ground)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('the band under the header keeps its small text at 4.5:1', () => {
-    const ground = overWhite([0, 0, 0], alpha('site-hero-header-scrim'));
+    const ground = overWhite(scrim, alpha('site-hero-header-scrim'));
     expect(contrast(WHITE, ground)).toBeGreaterThanOrEqual(4.5);
   });
 
