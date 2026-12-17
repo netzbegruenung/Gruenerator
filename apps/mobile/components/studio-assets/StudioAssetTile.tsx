@@ -14,11 +14,11 @@ import { resolveChatUrl } from '../../services/chatApiUrl';
 import { borderRadius, colors, spacing, typography } from '../../theme';
 import { MenuActionSheet } from '../chat/MenuActionSheet';
 import { SHEET_HANDOFF_MS } from '../common/sheetHandoff';
-import { galleryTilePath } from '../profilbild/galleryModel';
 
 import {
   asStudioAssetMenuId,
   buildStudioAssetActions,
+  galleryTilePath,
   type StudioAssetMenuId,
 } from './studioAssetModel';
 

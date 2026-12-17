@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { asStudioAssetMenuId, buildStudioAssetActions } from './studioAssetModel';
+import { asStudioAssetMenuId, buildStudioAssetActions, galleryTilePath } from './studioAssetModel';
 
 const base = {
   isOwn: false,
@@ -48,5 +48,13 @@ describe('asStudioAssetMenuId', () => {
   it('narrows known ids and drops unknown ones', () => {
     expect(asStudioAssetMenuId('report')).toBe('report');
     expect(asStudioAssetMenuId('hide')).toBeNull();
+  });
+});
+
+describe('galleryTilePath', () => {
+  it('shows the signed thumbnail, else the file itself', () => {
+    const src = '/api/share/0123456789abcdef0123456789abcdef/download';
+    expect(galleryTilePath({ thumbUrl: '/api/thumbs/x.webp', src })).toBe('/api/thumbs/x.webp');
+    expect(galleryTilePath({ thumbUrl: null, src })).toBe(src);
   });
 });

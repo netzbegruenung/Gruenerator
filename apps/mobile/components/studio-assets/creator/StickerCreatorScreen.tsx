@@ -131,14 +131,7 @@ function ModeCards({ onPick }: { onPick: (mode: StudioAssetSource) => void }) {
 }
 
 /** Web's /studio/sticker/neu on the phone: Art wählen → Gestalten → Speichern. */
-export function StickerCreatorScreen({
-  locale,
-  returnTo,
-}: {
-  locale: StickerLocale;
-  /** `profilbild`: hand the new sticker straight back to the open Profilbild. */
-  returnTo: 'profilbild' | null;
-}) {
+export function StickerCreatorScreen({ locale }: { locale: StickerLocale }) {
   const theme = useTheme();
   const router = useRouter();
   const previewSize = usePreviewSize();
@@ -208,10 +201,6 @@ export function StickerCreatorScreen({
       });
     setBusy(false);
     if (!item) return;
-    if (returnTo === 'profilbild') {
-      router.dismissTo({ pathname: '/(focused)/profilbild', params: profilbildAssetParams(item) });
-      return;
-    }
     setCreated(item);
     setStep('done');
   };

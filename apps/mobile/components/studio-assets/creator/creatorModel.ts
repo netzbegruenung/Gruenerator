@@ -15,10 +15,6 @@ export const CREATOR_MODE_ICONS = {
   badge: 'text-outline',
 } as const satisfies Record<StudioAssetSource, string>;
 
-/** Only the Profilbild can take a new sticker back on the phone. */
-export const parseCreatorReturn = (raw: unknown): 'profilbild' | null =>
-  raw === 'profilbild' ? raw : null;
-
 export const stickerFilename = (title: string) => `${slugifyName(title, 'sticker')}.png`;
 
 /** Upload mode takes only formats that can carry transparency. */

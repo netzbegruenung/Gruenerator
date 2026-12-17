@@ -95,8 +95,8 @@ const isEnabled = (name: string) =>
   );
 
 /** Upload mode up to the save form, with the title the file name suggested. */
-async function designUpload(returnTo: 'profilbild' | null = null) {
-  await render(<StickerCreatorScreen locale="de-DE" returnTo={returnTo} />);
+async function designUpload() {
+  await render(<StickerCreatorScreen locale="de-DE" />);
   await fireEvent.press(button('Bild hochladen'));
   await fireEvent.press(button('Bild wählen'));
   await waitFor(() => isEnabled('Weiter'));
@@ -138,17 +138,6 @@ describe('StickerCreatorScreen', () => {
       pathname: '/(focused)/profilbild',
       params: profilbildAssetParams(item),
     });
-  });
-
-  it('hands the sticker straight back to the Profilbild', async () => {
-    await designUpload('profilbild');
-    await act(async () => await fireEvent.press(button('Sticker speichern')));
-
-    expect(router.dismissTo).toHaveBeenCalledWith({
-      pathname: '/(focused)/profilbild',
-      params: profilbildAssetParams(item),
-    });
-    expect(screen.queryByText('Fertig!')).toBeNull();
   });
 
   it('asks for the rights before a public save', async () => {
@@ -211,7 +200,7 @@ describe('StickerCreatorScreen', () => {
   });
 
   it('asks for text instead of spinning on an empty badge', async () => {
-    await render(<StickerCreatorScreen locale="de-AT" returnTo={null} />);
+    await render(<StickerCreatorScreen locale="de-AT" />);
     await fireEvent.press(button('Text-Badge'));
     await fireEvent.changeText(screen.getByLabelText('Text'), '  ');
     expect(screen.getByText('Schreib einen Text, dann erscheint hier dein Badge.')).toBeTruthy();
@@ -222,7 +211,7 @@ describe('StickerCreatorScreen', () => {
     mockRenderBadge.mockImplementation(() => {
       throw new Error('no font');
     });
-    await render(<StickerCreatorScreen locale="de-DE" returnTo={null} />);
+    await render(<StickerCreatorScreen locale="de-DE" />);
     await fireEvent.press(button('Text-Badge'));
     expect(await screen.findByText('Der Badge konnte nicht erstellt werden.')).toBeTruthy();
     isDisabled('Weiter');

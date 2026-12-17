@@ -12,7 +12,6 @@ import {
   discRects,
   hardenAlphaMatrix,
   isStickerFile,
-  parseCreatorReturn,
   stickerFilename,
   tintThresholdMatrix,
 } from './creatorModel';
@@ -97,11 +96,5 @@ describe('creator helpers', () => {
   it('names the upload after the title', () => {
     expect(stickerFilename('Grün wählen!')).toBe('gruen-waehlen.png');
     expect(stickerFilename('  ')).toBe('sticker.png');
-  });
-
-  it('only knows the Profilbild as a way back', () => {
-    expect(parseCreatorReturn('profilbild')).toBe('profilbild');
-    expect(parseCreatorReturn('canvas')).toBeNull();
-    expect(parseCreatorReturn(['profilbild'])).toBeNull();
   });
 });
