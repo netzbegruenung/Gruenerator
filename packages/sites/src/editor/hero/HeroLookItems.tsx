@@ -1,6 +1,7 @@
 import { heroLook, siteHeroLayoutSchema } from '@gruenerator/contracts';
 import {
   DropdownMenuRadioGroup,
+  DropdownMenuPortal,
   DropdownMenuRadioItem,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -54,9 +55,12 @@ export function HeroLookSubmenu({
           {HERO_LAYOUT_LABELS[heroLook(hero)]}
         </span>
       </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className={subClassName}>
-        <HeroLookRadioItems blockId={blockId} />
-      </DropdownMenuSubContent>
+      {/* In a portal: a menu on glass (backdrop-filter) would clip it otherwise. */}
+      <DropdownMenuPortal>
+        <DropdownMenuSubContent className={subClassName}>
+          <HeroLookRadioItems blockId={blockId} />
+        </DropdownMenuSubContent>
+      </DropdownMenuPortal>
     </DropdownMenuSub>
   );
 }

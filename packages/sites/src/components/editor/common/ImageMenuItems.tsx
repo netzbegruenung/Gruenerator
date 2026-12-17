@@ -2,6 +2,7 @@ import { type SiteImageFocus } from '@gruenerator/contracts';
 import {
   DropdownMenuItem,
   DropdownMenuRadioGroup,
+  DropdownMenuPortal,
   DropdownMenuRadioItem,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -65,21 +66,24 @@ export function ImageMenuItems({
             Position
             <span className="ml-auto pl-4 text-xs text-grey-500">{position}</span>
           </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className={subClassName}>
-            <DropdownMenuRadioGroup
-              value={positionKey(focusValue)}
-              onValueChange={(key) => {
-                const next = POSITIONS.find((entry) => positionKey(entry) === key);
-                if (next) focus.onChange({ x: next.x, y: next.y });
-              }}
-            >
-              {POSITIONS.map((entry) => (
-                <DropdownMenuRadioItem key={entry.label} value={positionKey(entry)}>
-                  {entry.label}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuSubContent>
+          {/* In a portal: a menu on glass (backdrop-filter) would clip it otherwise. */}
+          <DropdownMenuPortal>
+            <DropdownMenuSubContent className={subClassName}>
+              <DropdownMenuRadioGroup
+                value={positionKey(focusValue)}
+                onValueChange={(key) => {
+                  const next = POSITIONS.find((entry) => positionKey(entry) === key);
+                  if (next) focus.onChange({ x: next.x, y: next.y });
+                }}
+              >
+                {POSITIONS.map((entry) => (
+                  <DropdownMenuRadioItem key={entry.label} value={positionKey(entry)}>
+                    {entry.label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuPortal>
         </DropdownMenuSub>
       )}
       {/* Undo brings it back: not red, that is kept for deleting a block. */}

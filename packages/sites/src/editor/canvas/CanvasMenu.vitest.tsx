@@ -115,4 +115,30 @@ describe('CanvasMenuAt', () => {
       focusedField: { panel: 'settings', path: 'nav' },
     });
   });
+
+  // The menu sits on glass (backdrop-filter): a submenu inside it would be clipped to its box
+  // and look like nothing opened. Both submenus must hang in their own portal.
+  it('opens „Aussehen“ and „Position“ outside the menu, so the glass cannot clip them', async () => {
+    const image = document.createElement('img');
+    document.body.append(image);
+    const { user } = renderWithDraft(
+      <CanvasMenuAt
+        doc={document}
+        menu={{ x: 10, y: 10, image, block: true }}
+        selection={{ blockId: hero.id, itemId: null, path: null }}
+      />,
+      { profile_image: '/a.png' }
+    );
+    const menu = screen.getAllByRole('menu')[0]!;
+    for (const [trigger, choice] of [
+      [/Aussehen/, 'Porträt'],
+      [/Position/, 'Oben links'],
+    ] as const) {
+      await user.click(screen.getByRole('menuitem', { name: trigger }));
+      const item = await screen.findByRole('menuitemradio', { name: choice });
+      expect(menu.contains(item)).toBe(false);
+      await user.keyboard('{ArrowLeft}');
+    }
+    image.remove();
+  });
 });
