@@ -92,16 +92,14 @@ const BOTH: readonly SettingsPlatform[] = ['web', 'mobile'];
 
 export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
-    // Web-only: the app dropped its Konto overview. Rows the user cannot change,
-    // restating what the Grüner Login already shows, earned no space on a
-    // surface built for reading state at a glance. Deleting an account is
-    // irreversible and takes a typed confirmation, so it stays on the surface
-    // the user sits down at; mobile points at it in prose.
+    // In the app the Konto page is where logging out and deleting the account
+    // live; name and e-mail are read-only there, as on the web.
     id: 'allgemein.konto',
     tab: 'konto',
     title: 'Konto',
     description:
       'Name, Benutzername und E-Mail stammen aus deinem Grünen Login und werden dort geändert',
+    platforms: BOTH,
   },
   {
     id: 'allgemein.aussehen',
@@ -184,14 +182,15 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     platforms: BOTH,
   },
   // „Deine Daten": was gespeichert ist, was geteilt ist, und es mitnehmen
-  // (Art. 15/20 DSGVO). Web-only, die Endpunkte unter /api/privacy sind für die
-  // App schon nutzbar.
+  // (Art. 15/20 DSGVO). Nur der Export auch in der App: wer nur die App nutzt,
+  // braucht einen Weg, seine Daten mitzunehmen (#6709).
   {
     id: 'datenschutz.export',
     tab: 'datenschutz',
     title: 'Daten exportieren',
     description:
       'Deine Chats, Erinnerungen, Dokumente, Agents, Rezepte und Vorlagen als ZIP. Medien lädst du in der Mediathek herunter',
+    platforms: BOTH,
   },
   {
     id: 'datenschutz.geteilt',
@@ -439,11 +438,14 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     description: 'Alle gespeicherten Abrechnungen, auch die im Chat erstellten',
   },
   {
+    // Der Schalter auch in der App (#6709); die Liste der Erinnerungen und
+    // „Von selbst merken" bleiben im Web, die App hat keine Verwaltung dafür.
     id: 'erinnerungen.gedaechtnis',
     tab: 'erinnerungen',
     title: 'Gedächtnis',
     description:
       'Der Grünerator merkt sich, was du ihm ausdrücklich sagst („merk dir …") — und berücksichtigt es in jedem Chat. Aus: nichts wird gespeichert oder verwendet.',
+    platforms: BOTH,
   },
   {
     id: 'erinnerungen.von_selbst_merken',
@@ -471,14 +473,14 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     platforms: BOTH,
   },
   {
-    // Web-only: die App empfängt Push-Benachrichtigungen, stellt sie aber
-    // nirgends ein. Die Stufe gilt kontoweit — sie am Rechner zu setzen wirkt
-    // auf dem Gerät mit, eine Zeile ohne Fläche dahinter nicht.
+    // Die Stufe gilt kontoweit für die Glocke und E-Mails; die App stellt sie
+    // auf ihrer Seite „Benachrichtigungen" ein (#6708).
     id: 'benachrichtigungen.stufe',
     tab: 'benachrichtigungen',
     title: 'Wie viel wir melden',
     description:
       'Wenig meldet nur Kritisches und Persönliches, Mittel die wichtigen Ereignisse, Viele alles.',
+    platforms: BOTH,
   },
   {
     id: 'benachrichtigungen.testmail',

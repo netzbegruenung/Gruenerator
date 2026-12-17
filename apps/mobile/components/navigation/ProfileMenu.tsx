@@ -14,10 +14,10 @@ import {
 
 import { useUnreadCount } from '../../hooks/useNotifications';
 import { logout } from '../../services/auth';
-import { useSettingsSheetStore } from '../../stores/settingsSheetStore';
 import { lightTheme, darkTheme, colors, spacing, borderRadius, BODY_FONT } from '../../theme';
 import { ProfileAvatar } from '../common';
 import { NotificationList } from '../notifications/NotificationList';
+import { openSettings } from '../settings/openSettings';
 
 // Projekte and Agentura are tiles on Arbeiten; Einstellungen is a sheet, not a
 // destination. What is left here is about the account.
@@ -47,7 +47,6 @@ export function ProfileMenu() {
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const { user, isLoggingOut } = useAuth();
   const { count: unreadCount } = useUnreadCount();
-  const openSettings = useSettingsSheetStore((s) => s.open);
 
   const triggerRef = useRef<ViewInstance>(null);
   const [open, setOpen] = useState(false);
