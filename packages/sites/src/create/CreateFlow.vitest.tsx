@@ -36,6 +36,7 @@ vi.mock('../SitesContext', () => ({
 }));
 vi.mock('../hooks/useSite', () => ({
   useSiteList: () => ({ sites: m.sites, limit: 25 }),
+  useSiteByHandle: () => ({ site: null, locale: null }),
   useCreateSite: () => ({
     publicOrigin: 'https://grsites.de',
     createSite: m.createSite,
@@ -132,6 +133,18 @@ async function describe_(ui: ReactElement = <CreateFlow />) {
   return user;
 }
 
+/** The part of the build plan with this label: waiting, active or done. */
+const partState = (label: string) =>
+  screen.getByText(label, { selector: 'li > span' }).closest('li')?.getAttribute('data-state');
+
+/** Whether the phone shows the layer this element sits in. */
+const onScreen = (el: HTMLElement) => el.closest('[data-on]')?.getAttribute('data-on') === 'true';
+
+async function openEditor(user: ReturnType<typeof userEvent.setup>) {
+  expect(await screen.findByText('Deine Website ist da.')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Im Editor bearbeiten' }));
+}
+
 describe('CreateFlow', () => {
   beforeEach(() => {
     m.createSite.mockReset().mockResolvedValue({ subdomain: 'anna' });
@@ -149,14 +162,27 @@ describe('CreateFlow', () => {
     m.isCreating = false;
   });
 
-  it('plays the game until something is sent', () => {
+  it('plays the game until the person clicks into the input, then shows the empty page', async () => {
+    const user = userEvent.setup();
     render(<CreateFlow />);
-    expect(screen.getByTestId('spiel')).toBeInTheDocument();
+    expect(onScreen(screen.getByTestId('spiel'))).toBe(true);
+    await user.click(screen.getByLabelText('Über dich'));
+    expect(onScreen(screen.getByTestId('spiel'))).toBe(false);
+  });
+
+  it('adds a sentence start from a pill and puts the name into the empty page', async () => {
+    const user = userEvent.setup();
+    render(<CreateFlow />);
+    await user.click(screen.getByRole('button', { name: '+ Name' }));
+    expect(screen.getByLabelText('Über dich')).toHaveValue('Ich bin ');
+    await user.type(screen.getByLabelText('Über dich'), 'Lena Hoffmann');
+    expect(screen.getByText('Hallo, ich bin Lena Hoffmann')).toBeInTheDocument();
   });
 
   it('builds the site right after the input, full-width without blog, and opens the editor', async () => {
     m.generate.mockResolvedValue(generated);
-    await describe_();
+    const user = await describe_();
+    await openEditor(user);
     expect(await screen.findByTestId('pfad')).toHaveTextContent('/sites/anna');
     expect(m.generate).toHaveBeenCalledWith({ description: ABOUT }, 'a@b.de');
     expect(m.createSite).toHaveBeenCalledWith(
@@ -224,12 +250,14 @@ describe('CreateFlow', () => {
     expect(m.generate).toHaveBeenCalledTimes(1);
   });
 
-  it('offers no retry for a final error and lets the person send again', async () => {
+  it('offers no retry for a final error and lets the person change the text', async () => {
     m.generate.mockRejectedValue(new SiteGenerationError('Nicht lesbar.', false));
-    await describe_();
+    const user = await describe_();
     expect(await screen.findByText('Nicht lesbar.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Noch einmal versuchen' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Text ändern' }));
     expect(screen.getByLabelText('Über dich')).toBeEnabled();
+    expect(screen.getByLabelText('Über dich')).toHaveValue(ABOUT);
   });
 
   it('shows no error toast for a consent 403', async () => {
@@ -243,7 +271,8 @@ describe('CreateFlow', () => {
     m.generate.mockResolvedValue(generated);
     m.createSite.mockRejectedValue(new SitesApiError(400, 'Diese Adresse ist bereits vergeben'));
     m.getSiteByHandle.mockResolvedValue({ status: 200, body: {} });
-    await describe_();
+    const user = await describe_();
+    await openEditor(user);
     expect(await screen.findByTestId('pfad')).toHaveTextContent('/sites/anna');
     expect(m.toastError).not.toHaveBeenCalled();
   });
@@ -260,17 +289,20 @@ describe('CreateFlow', () => {
       expect(screen.getByRole('document', { name: 'Deine Website entsteht' })).toHaveTextContent(
         'Lena Hoffmann'
       );
-      expect(screen.getByText('Ich gestalte den Einstieg.')).toBeInTheDocument();
+      expect(partState('Aufmacher')).toBe('done');
+      expect(partState('Über mich')).toBe('active');
+      expect(partState('Bilder')).toBe('waiting');
     });
 
-    it('keeps the game until the name is written', async () => {
+    it('keeps the empty page until the name is written', async () => {
       m.generate.mockImplementation(forever);
       m.gen.isGenerating = true;
       m.gen.draft = { hero: { heading: '' } };
       await describe_();
       expect(screen.queryByRole('document')).toBeNull();
-      expect(screen.getByTestId('spiel')).toBeInTheDocument();
-      expect(screen.getByText('Ich richte deine Seite ein.')).toBeInTheDocument();
+      expect(screen.queryByTestId('spiel')).toBeNull();
+      expect(screen.getByText('Deine Website entsteht.')).toBeInTheDocument();
+      expect(partState('Aufmacher')).toBe('active');
     });
 
     it('cancels and keeps the input for another try', async () => {
@@ -287,7 +319,7 @@ describe('CreateFlow', () => {
       m.isCreating = true;
       m.gen.draft = { hero: { heading: 'Lena Hoffmann' } };
       await describe_();
-      expect(screen.getByText('Ich lege deine Seite an.')).toBeInTheDocument();
+      expect(partState('Bilder')).toBe('done');
       expect(screen.queryByRole('button', { name: 'Abbrechen' })).toBeNull();
     });
   });

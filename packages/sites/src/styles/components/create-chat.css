@@ -1,5 +1,5 @@
 /*
- * Creator: the phone with its game above the prompt input.
+ * Creator: the prompt beside the phone; the phone above it on narrow screens.
  * The design's own palette, light and dark; everything inside reads these variables.
  */
 .site-create {
@@ -58,23 +58,6 @@
   outline: 3px solid var(--sc-ring);
   outline-offset: 3px;
   border-radius: 8px;
-}
-
-.site-create__clip {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 99px;
-  background: none;
-  color: var(--sc-text);
-  cursor: pointer;
-}
-.site-create__clip:hover {
-  color: var(--sc-titel);
-  background: var(--sc-feld);
 }
 
 .site-create__photo {
@@ -157,6 +140,10 @@
   .site-create {
     padding-top: 52px;
   }
+  /* In the app's WebView (`?embedded=1`) there is no toggle; the app's own bar sits above. */
+  :root.no-shell .site-create {
+    padding-top: 8px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -178,6 +165,202 @@
 @media (prefers-reduced-motion: reduce) {
   .site-create__in {
     animation: none;
+  }
+}
+
+/* The creator's three states (data-phase empty|build|view) fade into each other. */
+.site-create {
+  --sc-ease: cubic-bezier(0.65, 0, 0.2, 1);
+}
+.site-create__title {
+  font-family: 'Raleway', 'PT Sans', sans-serif;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--sc-titel);
+}
+
+.site-create__split {
+  transition: gap 0.7s var(--sc-ease);
+}
+@media (min-width: 1024px) {
+  .site-create__split {
+    gap: 32px;
+  }
+  .site-create__side {
+    width: min(560px, 45%);
+    transition:
+      width 0.9s var(--sc-ease),
+      opacity 0.5s ease,
+      transform 0.9s var(--sc-ease);
+  }
+  /* Done: the side gives its room to the site. */
+  .site-create[data-phase='view'] .site-create__split {
+    gap: 0;
+  }
+  .site-create[data-phase='view'] .site-create__side {
+    width: 0;
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+.site-create__collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 0.7s var(--sc-ease),
+    opacity 0.5s ease;
+}
+.site-create__collapse[data-open='false'] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+.site-create__collapse > * {
+  overflow: hidden;
+}
+
+/* The phone's pictures, stacked; the visible one fades in over the last. */
+.site-create__layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+.site-create__layer[data-on='true'] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.site-create__pill {
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--sc-leer);
+  border-radius: 99px;
+  background: var(--sc-grund);
+  color: var(--sc-text);
+  font-size: 14px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.site-create__pill:hover:not(:disabled) {
+  background: var(--sc-hover);
+  color: var(--sc-titel);
+}
+.site-create__pill:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* While building, the input is one line: the text sent, and the stop button. */
+.site-create__summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 8px 0 20px;
+  border: 1px solid var(--sc-leer);
+  border-radius: 99px;
+  background: var(--sc-grund);
+  color: var(--sc-text);
+}
+.site-create__stop {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--sc-titel);
+  color: var(--sc-grund);
+  cursor: pointer;
+}
+
+.site-create__part {
+  color: var(--sc-text);
+  transition: color 0.3s ease;
+}
+.site-create__part[data-state='waiting'] {
+  opacity: 0.55;
+}
+.site-create__part[data-state='active'],
+.site-create__part[data-state='done'] {
+  color: var(--sc-titel);
+}
+.site-create__mark {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--sc-leer);
+  border-radius: 99px;
+  color: var(--sc-aufakz);
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease;
+}
+.site-create__part[data-state='active'] .site-create__mark {
+  border-color: var(--sc-leer);
+  border-top-color: var(--sc-akz);
+  animation: site-create-spin 0.9s linear infinite;
+}
+.site-create__part[data-state='done'] .site-create__mark {
+  border-color: var(--sc-akz);
+  background: var(--sc-akz);
+}
+@keyframes site-create-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.site-create__devices {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--sc-leer);
+  border-radius: 99px;
+  background: var(--sc-grund);
+}
+.site-create__devices button {
+  font: inherit;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--sc-text);
+  font-size: 14px;
+  cursor: pointer;
+}
+.site-create__devices button[aria-pressed='true'] {
+  background: #d8f0e6;
+  color: #123624;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-create__split,
+  .site-create__side,
+  .site-create__collapse,
+  .site-create__layer,
+  .site-create__part,
+  .site-create__mark {
+    transition: none;
+  }
+  .site-create__part[data-state='active'] .site-create__mark {
+    animation: none;
+    border-color: var(--sc-akz);
   }
 }
 

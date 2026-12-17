@@ -7,10 +7,10 @@ import {
 } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { useMediaUpload } from '@gruenerator/shared/media-library';
-import { AIPromptInput, useAnnouncement } from '@gruenerator/ui';
+import { AIPromptInput, Button, useAnnouncement } from '@gruenerator/ui';
 import { useVoxtralDictation } from '@gruenerator/voice';
-import { useRef, useState } from 'react';
-import { FiPaperclip } from 'react-icons/fi';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { FiArrowRight, FiPaperclip, FiSquare } from 'react-icons/fi';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import '../styles/components/create-chat.css';
@@ -25,8 +25,10 @@ import { handleApiError, SitesApiError } from '../utils/errorHandler';
 import { nameToSubdomain } from '../utils/sanitization';
 import { validators } from '../utils/validation';
 
-import { PauseButton, prefersReducedMotion } from './CreatePhone';
-import { DeviceFrame } from './DeviceFrame';
+import { BuildPlan, buildPlan } from './BuildPlan';
+import { CreatedSite, PauseButton, prefersReducedMotion } from './CreatePhone';
+import { DEVICE_LABELS, DeviceFrame, type PreviewDevice } from './DeviceFrame';
+import { DraftPage, type DraftFacts } from './DraftPage';
 import { LiveSitePreview } from './LiveSitePreview';
 import { PixelGame } from './PixelGame';
 
@@ -82,7 +84,7 @@ async function isOwnSite(handle: string): Promise<boolean> {
   }
 }
 
-/** What stands under the phone while the page is written, from how far the draft has come. */
+/** What the build plan says aloud, from how far the draft has come. */
 function statusLine(s: {
   draft: SiteContentDraft | null;
   current: SiteGenerationStep | null;
@@ -99,11 +101,63 @@ function statusLine(s: {
   return 'Ich richte deine Seite ein.';
 }
 
+/** Sentence starts the pills add to the text; the person finishes them. */
+const STARTERS = [
+  { label: 'Name', text: 'Ich bin ' },
+  { label: 'Wahlkreis', text: 'Ich kandidiere in ' },
+  { label: 'Themen', text: 'Mir geht es um ' },
+  { label: 'Über mich', text: 'Beruflich bin ich ' },
+] as const;
+
+const NAME_IN_TEXT = /\b[Ii]ch bin ([A-ZÄÖÜ][\p{L}-]+(?: [A-ZÄÖÜ][\p{L}-]+)?)/u;
+
+/** The empty page while the person types: a vollbild top and their name once they wrote it. */
+function sketchFacts(text: string, photo: string): DraftFacts {
+  return {
+    handle: null,
+    name: NAME_IN_TEXT.exec(text)?.[1] ?? null,
+    about: null,
+    themes: null,
+    hero: 'vollbild',
+    photo,
+    blog: null,
+  };
+}
+
+/** The editor's lazy parts, fetched while the page is written so it opens without a wait. */
+function preloadEditor() {
+  void import('../inline/InlineRichTextEditor');
+  void import('../components/editor/common/RichTextEditor');
+  void import('../components/editor/common/ClaimEditor');
+}
+
+/** Folds its content away (height and opacity) when `open` is false. */
+function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
+  return (
+    <div className="site-create__collapse" data-open={open} inert={!open}>
+      <div className="min-h-0">{children}</div>
+    </div>
+  );
+}
+
+/** One picture of the phone; the layers cross-fade, the visible one takes the pointer. */
+function Layer({ on, children }: { on: boolean; children: ReactNode }) {
+  return (
+    <div className="site-create__layer" data-on={on} aria-hidden={!on}>
+      {children}
+    </div>
+  );
+}
+
+const SWITCH_DEVICES: readonly PreviewDevice[] = ['phone', 'tablet', 'desktop'];
+
 /**
- * `/sites/erstellen`: the phone plays a game until the person says who they are; then the page
- * is written straight away and grows in the phone. What the model cannot fill from the input
- * it fills with sample text; address, header, blog and everything else change in the editor,
- * which opens as soon as the site is stored.
+ * `/sites/erstellen`, on the web and in the app's WebView. Three states, each fading into the
+ * next: empty (the phone plays a game; a click into the text turns it into an empty page that
+ * takes on the name as it is typed), building (the plan beside the page as it is written) and
+ * done (the stored Website on a device of choice, one button to the editor). What the model
+ * cannot fill from the input it fills with sample text; address, header, blog and everything
+ * else change in the editor. The editor's parts load while the page is written.
  */
 export function CreateFlow({
   ownHandles = [],
@@ -119,11 +173,21 @@ export function CreateFlow({
   const { generate, cancel, current, isFlyer, draft } = useSiteGeneration();
   const toast = useToast();
   const [text, setText] = useState('');
+  const [focused, setFocused] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [photo, setPhoto] = useState('');
   const [paused, setPaused] = useState(prefersReducedMotion);
   /** The input of the run in progress; null while nothing runs. */
   const [running, setRunning] = useState<CreateInput | null>(null);
+  /** The stored Website's address; set, the page shows it and the way to the editor. */
+  const [created, setCreated] = useState<string | null>(null);
+  const [createdShown, setCreatedShown] = useState(false);
+  // The done page shows the site on the screen it is looked at: a desktop is tiny on a phone.
+  const [device, setDevice] = useState<PreviewDevice>(() =>
+    typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1024px)').matches
+      ? 'desktop'
+      : 'phone'
+  );
   // The retry holds data, not a closure: a closure from the failed render would send that
   // render's input.
   const [failure, setFailure] = useState<{
@@ -134,7 +198,9 @@ export function CreateFlow({
       | null;
   } | null>(null);
   useAnnouncement(failure?.message ?? '', 'assertive');
+  useAnnouncement(created ? 'Deine Website ist da.' : '', 'polite');
   const fileInput = useRef<HTMLInputElement>(null);
+  const prompt = useRef<HTMLDivElement>(null);
   const { upload, isUploading } = useMediaUpload({
     onSuccess: (result) => setPhoto(`/api/share/${result.shareToken}/preview`),
   });
@@ -149,9 +215,14 @@ export function CreateFlow({
     (sites ?? []).filter((site) => site.group === null && site.is_creator).length >= limit;
   const groupId = personalFull ? (adminProjects[0]?.id ?? '') : '';
 
-  const openEditor = (handle: string) => {
+  const openEditor = () => {
+    if (!created) return;
     const state = typeof routeState === 'object' && routeState !== null ? routeState : {};
-    void navigate(paths.site(handle), { replace: true, state });
+    void navigate(paths.site(created), {
+      replace: true,
+      state,
+      viewTransition: !prefersReducedMotion(),
+    });
   };
 
   // The generated content goes straight into a new site. A failed create keeps the content in
@@ -173,13 +244,13 @@ export function CreateFlow({
         ...(input.photo ? { profile_image: input.photo } : {}),
         ...(groupId ? { group_id: groupId } : {}),
       });
-      openEditor(site.subdomain);
+      setCreated(site.subdomain);
     } catch (err) {
       console.error('Create failed:', err);
       // A first attempt can have stored the site before failing; then the address is taken
       // by this account, and the site is there.
       if (err instanceof SitesApiError && err.status === 400 && (await isOwnSite(handle))) {
-        openEditor(handle);
+        setCreated(handle);
         return;
       }
       handleApiError(err, toast);
@@ -193,6 +264,7 @@ export function CreateFlow({
   const run = async (input: CreateInput) => {
     setFailure(null);
     setRunning(input);
+    preloadEditor();
     const email = validators.email(contactEmail);
     if (email) {
       setFailure({ message: email, retry: null });
@@ -228,6 +300,7 @@ export function CreateFlow({
     else if (r?.kind === 'generate') void run(r.input);
   };
 
+  /** Back to the empty state; the text stays for another try. */
   const stop = () => {
     cancel();
     setRunning(null);
@@ -239,129 +312,242 @@ export function CreateFlow({
     else if (picked.type.startsWith('image/')) await upload(picked);
   };
 
-  const busy = running !== null && failure === null;
+  const addStarter = (start: string) => {
+    setText((t) => (t.trim() ? `${t.trimEnd()} ${start}` : start));
+    // After the render with the new text: the caret goes to its end.
+    requestAnimationFrame(() => {
+      const field = prompt.current?.querySelector('textarea');
+      if (!field) return;
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+    });
+  };
+
+  // Whether the person is in the input (text, pills, attach): the empty page shows meanwhile.
+  useEffect(() => {
+    const el = prompt.current;
+    if (!el) return;
+    const onIn = () => setFocused(true);
+    const onOut = (e: FocusEvent) => {
+      if (!el.contains(e.relatedTarget as Node | null)) setFocused(false);
+    };
+    el.addEventListener('focusin', onIn);
+    el.addEventListener('focusout', onOut);
+    return () => {
+      el.removeEventListener('focusin', onIn);
+      el.removeEventListener('focusout', onOut);
+    };
+  }, []);
+
+  const onCreatedShown = useCallback(() => setCreatedShown(true), []);
+
+  const busy = running !== null && failure === null && created === null;
   const description = text.trim();
   const canSubmit = !busy && !isUploading && (description !== '' || file !== null);
   const submit = () => {
     if (canSubmit) void run({ description, file, photo });
   };
 
+  const phase: 'empty' | 'build' | 'view' = created ? 'view' : running ? 'build' : 'empty';
   // The page appears once its name is written: before that its head would read "Hallo, ich bin !".
   const page = draft?.hero?.heading?.trim() ? draft : null;
-  const status = failure
-    ? failure.message
-    : busy
-      ? statusLine({ draft, current, creating: isCreating, flyer: isFlyer })
-      : null;
+  const sketching = phase === 'empty' && (focused || description !== '' || file !== null);
+  const showGame = phase === 'empty' && !sketching;
+  const status = busy ? statusLine({ draft, current, creating: isCreating, flyer: isFlyer }) : '';
+  useAnnouncement(status, 'polite');
+  const plan = buildPlan({ draft, current, finished: isCreating || created !== null });
 
   return (
-    <div className="site-create h-full">
-      <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:gap-8">
-        <div className="site-create__stage relative order-1 flex min-h-[200px] w-full flex-1 flex-col items-center rounded-3xl bg-surface p-3 sm:p-4 lg:order-2 lg:min-h-0 lg:p-8">
-          <DeviceFrame device="phone">
-            {page && running ? (
-              <LiveSitePreview
-                draft={page}
-                design={DESIGN}
-                photo={running.photo}
-                contactEmail={contactEmail}
-                handle={nameToSubdomain(page.hero?.heading ?? '')}
-                locale={user?.locale ?? 'de-DE'}
-              />
-            ) : (
-              <PixelGame paused={paused} firstName={firstName} />
-            )}
-          </DeviceFrame>
-          {!page && <PauseButton paused={paused} onToggle={() => setPaused((p) => !p)} />}
-        </div>
-        <div className="order-2 flex min-w-0 flex-shrink-0 flex-col gap-4 lg:order-1 lg:my-auto lg:w-[min(560px,45%)] lg:gap-6">
-          <div className="flex flex-col gap-2 sm:gap-4">
-            <h1 className="m-0 font-['Raleway','PT_Sans',sans-serif] text-3xl leading-tight font-semibold tracking-[-0.02em] text-foreground sm:text-5xl">
-              {firstName ? `Bauen wir deine Website, ${firstName}.` : 'Bauen wir deine Website.'}
-            </h1>
-            <p className="m-0 max-w-[440px] text-base leading-relaxed text-pretty text-foreground-muted">
-              Ein paar Sätze über dich reichen. Was fehlt, füllen wir mit Mustertext, den du im
-              Editor ersetzt.
-            </p>
-          </div>
-          {status && (
-            <div
-              className="site-create__in flex flex-wrap items-center gap-3 text-sm"
-              aria-live="polite"
-            >
-              <p className="m-0 text-foreground">{status}</p>
-              {busy && !isCreating && (
-                <button type="button" className="site-create__quiet underline" onClick={stop}>
-                  Abbrechen
-                </button>
-              )}
-              {failure?.retry && (
-                <button type="button" className="site-create__quiet underline" onClick={retry}>
-                  Noch einmal versuchen
-                </button>
-              )}
+    <div className="site-create h-full" data-phase={phase}>
+      <div className="site-create__split flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
+        <div className="site-create__stage relative order-1 flex min-h-[200px] w-full flex-1 flex-col items-center gap-4 rounded-3xl bg-surface p-3 sm:p-4 lg:order-2 lg:min-h-0 lg:p-8">
+          {phase === 'view' && (
+            <div className="site-create__in flex w-full flex-wrap items-center justify-between gap-3">
+              <h1 className="site-create__title m-0 text-2xl sm:text-4xl">Deine Website ist da.</h1>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="site-create__devices" role="group" aria-label="Ansicht">
+                  {SWITCH_DEVICES.map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      aria-pressed={device === d}
+                      onClick={() => setDevice(d)}
+                    >
+                      {DEVICE_LABELS[d]}
+                    </button>
+                  ))}
+                </div>
+                <Button variant="brand" size="brand-md" onClick={openEditor}>
+                  Im Editor bearbeiten
+                  <FiArrowRight aria-hidden="true" />
+                </Button>
+              </div>
             </div>
           )}
-          <AIPromptInput
-            rows={6}
-            className="max-w-none"
-            ariaLabel="Über dich"
-            value={text}
-            onChange={setText}
-            onSubmit={submit}
-            canSubmit={canSubmit}
-            isLoading={busy}
-            disabled={busy}
-            placeholder="Wer bist du, wofür kandidierst du und was ist dir wichtig? Stichpunkte reichen."
-            useDictation={useVoxtralDictation}
-            toolbar={
-              <>
-                <button
-                  type="button"
-                  className="site-create__clip"
-                  aria-label="Foto oder PDF anhängen"
-                  onClick={() => fileInput.current?.click()}
-                  disabled={busy || isUploading}
-                >
-                  <FiPaperclip className="size-[18px]" aria-hidden="true" />
-                </button>
-                <input
-                  ref={fileInput}
-                  type="file"
-                  hidden
-                  accept="image/*,.pdf,application/pdf"
-                  onChange={(e) => {
-                    const picked = e.target.files?.[0];
-                    e.target.value = '';
-                    if (picked) void attach(picked);
-                  }}
-                />
-              </>
-            }
-            footer={
-              file || photo || isUploading ? (
-                <p className="m-0 text-sm">
-                  {file
-                    ? `Die Seite entsteht aus ${file.name}.`
-                    : isUploading
-                      ? 'Foto wird hochgeladen …'
-                      : 'Foto angehängt.'}
-                  {(file || photo) && !busy && (
-                    <button
-                      type="button"
-                      className="site-create__quiet ml-2 underline"
-                      onClick={() => {
-                        setFile(null);
-                        setPhoto('');
-                      }}
-                    >
-                      Entfernen
-                    </button>
-                  )}
+          <DeviceFrame device={phase === 'view' ? device : 'phone'}>
+            <div className="relative h-full w-full">
+              <Layer on={showGame}>
+                {phase === 'empty' && (
+                  <PixelGame paused={paused || !showGame} firstName={firstName} />
+                )}
+              </Layer>
+              <Layer on={sketching || (phase !== 'empty' && !page && !createdShown)}>
+                <DraftPage facts={sketchFacts(text, photo)} publicOrigin={null} />
+              </Layer>
+              <Layer on={phase !== 'empty' && page !== null && !createdShown}>
+                {page && running && (
+                  <LiveSitePreview
+                    draft={page}
+                    design={DESIGN}
+                    photo={running.photo}
+                    contactEmail={contactEmail}
+                    handle={nameToSubdomain(page.hero?.heading ?? '')}
+                    locale={user?.locale ?? 'de-DE'}
+                  />
+                )}
+              </Layer>
+              <Layer on={createdShown}>
+                {created && <CreatedSite handle={created} onLoaded={onCreatedShown} />}
+              </Layer>
+            </div>
+          </DeviceFrame>
+          {showGame && <PauseButton paused={paused} onToggle={() => setPaused((p) => !p)} />}
+        </div>
+        <div className="site-create__side order-2 flex min-w-0 flex-shrink-0 flex-col lg:order-1 lg:my-auto">
+          <Collapse open={phase !== 'view'}>
+            <div className="flex flex-col gap-4 lg:gap-6">
+              <h1
+                key={phase}
+                className="site-create__title site-create__in m-0 text-3xl sm:text-5xl"
+              >
+                {phase === 'build'
+                  ? 'Deine Website entsteht.'
+                  : firstName
+                    ? `Bauen wir deine Website, ${firstName}.`
+                    : 'Bauen wir deine Website.'}
+              </h1>
+              <Collapse open={phase === 'empty'}>
+                <p className="m-0 max-w-[440px] text-base leading-relaxed text-pretty text-foreground-muted">
+                  Ein paar Sätze über dich reichen. Was fehlt, füllen wir mit Mustertext, den du im
+                  Editor ersetzt.
                 </p>
-              ) : null
-            }
-          />
+              </Collapse>
+              <Collapse open={phase === 'empty'}>
+                <div ref={prompt} className="flex flex-col gap-3">
+                  <AIPromptInput
+                    rows={6}
+                    className="max-w-none"
+                    ariaLabel="Über dich"
+                    value={text}
+                    onChange={setText}
+                    onSubmit={submit}
+                    canSubmit={canSubmit}
+                    isLoading={busy}
+                    disabled={phase !== 'empty'}
+                    placeholder="Ich bin … und kandidiere in … Mir geht es vor allem um …"
+                    useDictation={useVoxtralDictation}
+                    toolbar={
+                      <>
+                        <button
+                          type="button"
+                          className="site-create__pill"
+                          onClick={() => fileInput.current?.click()}
+                          disabled={isUploading}
+                        >
+                          <FiPaperclip className="size-4" aria-hidden="true" />
+                          Datei anhängen
+                        </button>
+                        <input
+                          ref={fileInput}
+                          type="file"
+                          hidden
+                          accept="image/*,.pdf,application/pdf"
+                          onChange={(e) => {
+                            const picked = e.target.files?.[0];
+                            e.target.value = '';
+                            if (picked) void attach(picked);
+                          }}
+                        />
+                      </>
+                    }
+                    footer={
+                      file || photo || isUploading ? (
+                        <p className="m-0 text-sm">
+                          {file
+                            ? `Die Seite entsteht aus ${file.name}.`
+                            : isUploading
+                              ? 'Foto wird hochgeladen …'
+                              : 'Foto angehängt.'}
+                          {(file || photo) && (
+                            <button
+                              type="button"
+                              className="site-create__quiet ml-2 underline"
+                              onClick={() => {
+                                setFile(null);
+                                setPhoto('');
+                              }}
+                            >
+                              Entfernen
+                            </button>
+                          )}
+                        </p>
+                      ) : null
+                    }
+                  />
+                  <div className="flex flex-wrap gap-2" aria-label="Satzanfänge">
+                    {STARTERS.map((s) => (
+                      <button
+                        key={s.label}
+                        type="button"
+                        className="site-create__pill"
+                        onClick={() => addStarter(s.text)}
+                      >
+                        + {s.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </Collapse>
+              <Collapse open={phase === 'build'}>
+                <div className="flex flex-col gap-5">
+                  <div className="site-create__summary">
+                    <p className="m-0 min-w-0 flex-1 truncate">
+                      {running?.file ? running.file.name : running?.description}
+                    </p>
+                    {busy && !isCreating && (
+                      <button
+                        type="button"
+                        className="site-create__stop"
+                        aria-label="Abbrechen"
+                        onClick={stop}
+                      >
+                        <FiSquare className="size-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                  {failure ? (
+                    <div className="flex flex-wrap items-center gap-3 text-sm">
+                      <p className="m-0 text-foreground">{failure.message}</p>
+                      {failure.retry && (
+                        <button
+                          type="button"
+                          className="site-create__quiet underline"
+                          onClick={retry}
+                        >
+                          Noch einmal versuchen
+                        </button>
+                      )}
+                      <button type="button" className="site-create__quiet underline" onClick={stop}>
+                        Text ändern
+                      </button>
+                    </div>
+                  ) : (
+                    <BuildPlan parts={plan} />
+                  )}
+                </div>
+              </Collapse>
+            </div>
+          </Collapse>
         </div>
       </div>
     </div>
