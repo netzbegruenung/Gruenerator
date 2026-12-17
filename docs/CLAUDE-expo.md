@@ -98,18 +98,23 @@ Verbindlich für `apps/mobile`. Grundlage sind Apples HIG (Materials, Buttons, S
 
 **Kopfleiste (beide Plattformen)**
 
-- Eine Kopfleiste für alle Seiten: `ScreenScaffold`. Keine selbstgebauten Kopfzeilen daneben.
-- Links genau ein Navigations-Symbol: Menü auf Tab-Seiten, Zurück-Chevron auf geschobenen Seiten, × auf Vollbild-Dialogen. Symbole statt Text; nie „Zurück“ oder „Schließen“ als Beschriftung (HIG: „Use the standard Back and Close buttons“).
+- **Zwei Kopfleisten, nach Seitenart, keine dritte:**
+  - Tab-Seiten (Start, Projekte, Workplace, Tools, angeheftete Tabs) nehmen `ScreenScaffold`: Menü-Knopf links, und auf iOS braucht die native Tab-Leiste dessen Scroll-Kette (siehe unten).
+  - Geschobene Seiten nehmen die **native Stack-Leiste**: das Layout setzt `screenOptions={useStackScreenOptions(…)}` (`components/navigation/stackHeader.tsx`), die Seite rendert `SubpageScreen` (Titel, `headerRight`, `pageColor`, `search`) oder setzt `<Stack.Screen options>`. iOS 26 liefert damit Glas, gruppierte Knöpfe und die Randgeste, Android den Material-Pfeil; nachbauen lässt sich das nicht dauerhaft.
+  - Bewusst ohne native Leiste: der Chat und das Notebook (randlose Seiten mit Verlauf und Composer, `ScreenScaffold` mit `onBack`), die Sites-Editoren (Glas-Leiste über der Vorschau, `SitesChrome`) und Formular-Sheets (`SheetHeader`).
+  - **Falle:** die native Leiste kennt nur ihren eigenen Stapel. Die erste Seite eines verschachtelten Stacks (`(focused)`, Grüneratoren) bekam deshalb kein Zurück, sobald sie direkt aus einem Tab oder per Link geöffnet wurde. `useStackScreenOptions` setzt dort einen eigenen Knopf mit `goBackOr(fallback)`.
+- Links genau ein Navigations-Symbol: Menü auf Tab-Seiten, Zurück auf geschobenen Seiten (iOS Chevron, Android Pfeil: `BACK_ICON`), × auf Vollbild-Dialogen. Zurück heißt `goBackOr(Elternseite)`, nie ein blankes `router.back()`, das nach einem Link ins Leere führt. Symbole statt Text; nie „Zurück“ oder „Schließen“ als Beschriftung (HIG: „Use the standard Back and Close buttons“).
 - Rechts nur die wichtigsten Aktionen als Symbole, Rest ins „…“-Menü. Apple: höchstens drei Gruppen; Text-Aktionen (z. B. „Bearbeiten“) von Symbolen getrennt halten.
 - Titel kurz (HIG: unter 15 Zeichen, damit Platz für Bedienelemente bleibt), eine Zeile, gekürzt statt umbrochen.
-- Seiten-Suche ist eine Aktion dieser Leiste (siehe **Suche**), kein Feld im Inhalt.
+- Seiten-Suche ist eine Aktion dieser Leiste (siehe **Suche**), kein Feld im Inhalt. Geschobene Seiten nehmen die native Suche (`SubpageScreen` `search`: `integratedButton`, nicht in die untere Werkzeugleiste, damit sie dort sitzt, wo die Tab-Seiten ihre Lupe haben).
+- Eine geschobene Seite zeigt kein Profilmenü.
 - Android 17 kennt neben der kleinen Leiste die flexiblen mittleren/großen Kopfleisten (Untertitel, zentriert möglich) und Scroll-Verhalten (einklappen und wiederkommen / einklappen bis ganz oben). iOS hat dafür den großen Titel, der beim Scrollen in die Leiste wandert.
 
 **Sheets und Dialoge**
 
 - Ein Sheet ist für eine kurze, abgeschlossene Aufgabe; lange oder verzweigte Abläufe werden geschobene Seiten (HIG: „For complex or prolonged user flows, consider alternatives to sheets“).
 - iOS: „Abbrechen“ (bzw. ×) links, „Fertig“ rechts als einzige Hauptaktion; „Fertig“ nur zusammen mit „Abbrechen“; nie alle drei (Abbrechen, Fertig, Zurück) zugleich. „Zurück“ schließt kein Sheet, sondern führt nur einen Schritt im Sheet zurück.
-- Wegwischen nach unten muss gehen; bei ungespeicherten Änderungen erst nachfragen.
+- Wegwischen nach unten muss gehen; bei ungespeicherten Änderungen erst nachfragen: `useDiscardGuard(dirty)` (`hooks/useDiscardGuard.ts`). react-native-screens hält dann das native Wegwischen an und meldet es als POP, ein `usePreventRemove` fängt Wischen, „Abbrechen“ und Android-Zurück. Nach dem Speichern `release()` rufen, bevor die Seite geht.
 - Ein Sheet mit mehreren Höhen (Detents) bekommt einen Griff; auf dem iPhone die halbe Höhe anbieten, wenn der Inhalt schrittweise aufgeht.
 - Android: Vollbild-Dialog mit × links und Hauptaktion rechts; unten die schmalere Werkzeugleiste (docked toolbar) statt der alten Bottom App Bar.
 
