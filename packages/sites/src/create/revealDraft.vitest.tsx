@@ -12,12 +12,12 @@ import {
 } from './revealDraft';
 
 describe('sampleDraft', () => {
-  it('is a fixed sample with stock pictures for the topics', () => {
+  it('is a fixed sample with stock pictures for topics and calls to action', () => {
     const sample = sampleDraft('Anna Beispiel');
     expect(sample.hero?.heading).toBe('Anna Beispiel');
     expect(sampleDraft(null).hero?.heading).toBe('Dein Name');
     expect(sample.themes).toHaveLength(3);
-    for (const theme of sample.themes ?? []) {
+    for (const theme of [...(sample.themes ?? []), ...(sample.actions ?? [])]) {
       expect(theme.imageUrl).toMatch(/^\/api\/image-picker\/stock-image\/.+\.jpg$/);
     }
   });

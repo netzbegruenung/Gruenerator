@@ -13,12 +13,14 @@ export const DRAFT_SECTIONS = [
 
 type SectionKey = (typeof DRAFT_SECTIONS)[number][0];
 
+const stock = (file: string) => `/api/image-picker/stock-image/${file}`;
+
 /** Pictures for the sample topics, from the stock catalog the site generation picks from. */
 const SAMPLE_IMAGES = [
   'diogo-ferrer-Ue8fAd5DXnY-unsplash.jpg',
   'tobias-wilden-4453DIQWtsQ-unsplash.jpg',
   'gabriele-romano-2CL0bDDWxpE-unsplash.jpg',
-].map((file) => `/api/image-picker/stock-image/${file}`);
+].map(stock);
 
 const SAMPLE_TOPICS = ['Klima und Umwelt', 'Bezahlbares Wohnen', 'Starke Gemeinschaft'];
 
@@ -39,7 +41,14 @@ export function sampleDraft(name: string | null): SiteContentDraft {
       content: 'Hier beschreibst du, was du dafür anpacken willst.',
       imageUrl: SAMPLE_IMAGES[i],
     })),
-    actions: [{ text: 'Mach mit' }, { text: 'Komm zu meinen Terminen' }],
+    actions: [
+      // A megaphone at a demonstration, and a market stall for the dates.
+      { text: 'Mach mit', imageUrl: stock('colin-lloyd-gcfvs__17dw-unsplash.jpg') },
+      {
+        text: 'Komm zu meinen Terminen',
+        imageUrl: stock('inigo-de-la-maza-s285sDw5Ikc-unsplash.jpg'),
+      },
+    ],
     contact: { title: 'Schreib mir' },
   };
 }
