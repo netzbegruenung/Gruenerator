@@ -8,6 +8,7 @@
 import {
   DEFAULT_SITE_DESIGN,
   generatedSiteOps,
+  heroOf,
   transformAiResponse,
   withSiteDesign,
   type SiteDesign,
@@ -113,7 +114,7 @@ export async function rebuildSiteFromDescription(
   const read = await readSiteOutline(userId, siteId);
   if (!read.ok) return read;
   const home = read.outline.pages[0];
-  const hero = home?.blocks.find((block) => block.type === 'hero');
+  const hero = home ? heroOf(home.blocks) : undefined;
   if (!home || !hero) return { ok: false, code: 'unavailable' };
   const ops = generatedSiteOps(generated.content, {
     page: home.id,

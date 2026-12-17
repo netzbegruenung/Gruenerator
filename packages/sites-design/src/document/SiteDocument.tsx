@@ -1,6 +1,7 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import {
-  isPhotoHeroLayout,
+  heroBackdrop,
+  heroOnPhoto,
   type PublishedSiteSnapshot,
   type UnsplashCredits,
 } from '@gruenerator/contracts';
@@ -64,9 +65,9 @@ export function SiteDocument({
   const article = blogView?.kind === 'article' ? blogView.article.post : null;
   // Preload the cut the home hero renders: a photo hero shows the portrait full-bleed.
   const top = visibleBlocks(snapshot, 'public')[0];
-  const heroSlot =
-    top?.type === 'hero' && isPhotoHeroLayout(top.layout) ? 'heroBackdrop' : 'portrait';
-  const portrait = siteImageAttrs(snapshot.profile_image, heroSlot);
+  const portrait = heroOnPhoto(top)
+    ? siteImageAttrs(heroBackdrop(snapshot.profile_image), 'heroBackdrop')
+    : siteImageAttrs(snapshot.profile_image, 'portrait');
   const shareImage = article?.coverImage || snapshot.profile_image;
   const shareSrc = shareImage === '' ? null : sizedSrc(shareImage, 1200, 'webp');
   // An own image is a path; an Unsplash photo is already absolute.

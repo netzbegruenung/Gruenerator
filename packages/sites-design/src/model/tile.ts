@@ -1,5 +1,6 @@
 import {
   defaultSiteBlocks,
+  heroBackdrop,
   isPhotoHeroLayout,
   readSiteVariant,
   type SiteGroundBlock,
@@ -43,7 +44,7 @@ export function initialsOf(title: string): string {
 }
 
 function bandPhoto(block: SiteGroundBlock | undefined, portrait: string): string | null {
-  if (block?.type === 'hero') return portrait || null;
+  if (block?.type === 'hero') return heroBackdrop(portrait);
   if (block?.type === 'contact') return block.backgroundImageUrl || null;
   if (block?.type === 'heroImage') return block.imageUrl || null;
   return null;
@@ -61,12 +62,7 @@ export function siteTilePreview(
   const blocks: readonly SiteGroundBlock[] = site.preview?.blocks ?? DEFAULT_BLOCKS;
   const byId = new Map(blocks.map((block) => [block.id, block]));
   const heroBlock = blocks.find((block) => block.type === 'hero' && !block.hidden);
-  const [header, ...rest] = variantPreview(
-    blocks,
-    portrait !== '',
-    readSiteVariant(site.theme),
-    locale
-  );
+  const [header, ...rest] = variantPreview(blocks, readSiteVariant(site.theme), locale);
   const bands = rest.map((band) => ({
     ...band,
     photo: band.ground === 'photo' ? bandPhoto(byId.get(band.key), portrait) : null,

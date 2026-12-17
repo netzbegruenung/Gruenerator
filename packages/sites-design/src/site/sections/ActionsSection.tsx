@@ -1,5 +1,6 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import {
+  blockField,
   CONTAINER,
   editableText,
   itemField,
@@ -30,13 +31,20 @@ export function ActionsSection({
   const { anchor, block } = place;
   const actions = block.items;
   const listField = `blocks.${block.id}`;
+  const titleField = blockField(block, 'title');
+  const title = block.title?.trim() || copy.actionsHeading;
 
   return (
     <Section ctx={ctx} place={place} className="site:py-section">
       <div className={CONTAINER}>
         <div className="site:mb-8 site:sm:mb-14">
-          <SectionHeading id={`${anchor}-titel`} bar={block.headingBar}>
-            {copy.actionsHeading}
+          <SectionHeading
+            id={`${anchor}-titel`}
+            // Only the editor marks the field: the public page stays as it was.
+            {...(ctx.edit ? { field: titleField } : {})}
+            bar={block.headingBar}
+          >
+            {editableText(ctx, titleField, copy.actionsHeading, title)}
           </SectionHeading>
         </div>
         {actions.length === 0 ? (

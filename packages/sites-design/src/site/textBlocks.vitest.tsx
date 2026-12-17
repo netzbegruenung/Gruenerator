@@ -95,10 +95,8 @@ describe('quote block', () => {
   it('sits on the deep ground in Austria in every variant, on paper in Germany', () => {
     for (const variant of ['dunkel', 'hell', 'leuchtend'] as const) {
       const blocks = homeBlocks(textBlocksSnapshot());
-      expect(blockGrounds(blocks, variant, 'de-AT', false).get('qu')).toBe('deep');
-      expect(['paper', 'surface']).toContain(
-        blockGrounds(blocks, variant, 'de-DE', false).get('qu')
-      );
+      expect(blockGrounds(blocks, variant, 'de-AT').get('qu')).toBe('deep');
+      expect(['paper', 'surface']).toContain(blockGrounds(blocks, variant, 'de-DE').get('qu'));
     }
   });
 

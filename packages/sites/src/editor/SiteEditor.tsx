@@ -29,7 +29,7 @@ import { useSitesAssistant, useSitesNativeEditorBar, useSitesPaths } from '../Si
 import { useEditorStore, type EditorSelection } from '../stores/editorStore';
 
 import { SiteAssistantProvider } from './assistant/SiteAssistant';
-import { CanvasMenuAt } from './canvas/CanvasMenu';
+import { CanvasMenuAt, HeaderMenuAt } from './canvas/CanvasMenu';
 import { CanvasToolbar } from './canvas/CanvasToolbar';
 import { imageTarget } from './canvas/targets';
 import { useAnchorRect } from './canvas/useAnchorRect';
@@ -127,6 +127,7 @@ function CanvasOverlay({ doc }: { doc: Document | null }) {
   const menuSelection = useEditorStore((s) => (s.canvasMenu ? s.selection : null));
   return (
     <>
+      {doc && menu?.header && <HeaderMenuAt doc={doc} menu={menu} />}
       {doc && menu && menuSelection && (
         <CanvasMenuAt doc={doc} menu={menu} selection={menuSelection} />
       )}
@@ -532,32 +533,37 @@ export function SiteEditor({
               }
               className={cn(
                 'relative flex h-dvh min-h-0 flex-col bg-grey-100 dark:bg-grey-800',
-                // Rail and panel start below the bar and follow it when it shrinks.
-                '[&_.sidebar-panel]:transition-[top] [&_.sidebar-panel]:duration-[280ms] motion-reduce:[&_.sidebar-panel]:transition-none'
+                // On a phone the panel is a sheet below the bar and follows it when it shrinks. On a
+                // desktop it reaches the top: the bar moves aside for it (`--canvas-panel-width`).
+                '[&_.sidebar-panel]:transition-[top] [&_.sidebar-panel]:duration-[280ms] motion-reduce:[&_.sidebar-panel]:transition-none',
+                'canvas-mobile:[&_.sidebar-panel]:top-0'
               )}
             >
-              {role === 'admin' ? (
-                <EditorTopBar
-                  site={site}
-                  provider={session.provider}
-                  onShowLive={() => setView('live')}
-                  extraEntries={[...deskEntries, previewEntry, shareEntry]}
-                  workspace={blogOpen ? 'blog' : 'site'}
-                  {...header}
-                >
-                  <HeaderPresence provider={session.provider} />
-                </EditorTopBar>
-              ) : (
-                <MemberTopBar
-                  provider={session.provider}
-                  role={role}
-                  extraEntries={[...deskEntries, previewEntry]}
-                  workspace={blogOpen ? 'blog' : 'site'}
-                  {...header}
-                >
-                  <HeaderPresence provider={session.provider} />
-                </MemberTopBar>
-              )}
+              {/* The bar is absolute: this box carries it aside while a panel reaches the top. */}
+              <div className="relative shrink-0 transition-[margin] duration-[280ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none canvas-mobile:ml-[var(--canvas-panel-width,0px)]">
+                {role === 'admin' ? (
+                  <EditorTopBar
+                    site={site}
+                    provider={session.provider}
+                    onShowLive={() => setView('live')}
+                    extraEntries={[...deskEntries, previewEntry, shareEntry]}
+                    workspace={blogOpen ? 'blog' : 'site'}
+                    {...header}
+                  >
+                    <HeaderPresence provider={session.provider} />
+                  </EditorTopBar>
+                ) : (
+                  <MemberTopBar
+                    provider={session.provider}
+                    role={role}
+                    extraEntries={[...deskEntries, previewEntry]}
+                    workspace={blogOpen ? 'blog' : 'site'}
+                    {...header}
+                  >
+                    <HeaderPresence provider={session.provider} />
+                  </MemberTopBar>
+                )}
+              </div>
               {role !== 'admin' && (
                 // Same left inset as the preview below: the sidebar rail overlays this column.
                 <div

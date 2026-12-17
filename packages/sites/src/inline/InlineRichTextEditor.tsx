@@ -46,7 +46,8 @@ export default function InlineRichTextEditor({
       },
       immediatelyRender: true,
     },
-    [fragment, claim]
+    // A new limit (the claim over a portrait) needs a new CharacterCount.
+    [fragment, claim, maxLength]
   );
   if (!editor) return null;
   return <EditorContent editor={editor} />;

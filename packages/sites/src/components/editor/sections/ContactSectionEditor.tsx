@@ -4,6 +4,7 @@ import { Input } from '@gruenerator/ui';
 import { useDraft, useDraftActions, useDraftBlock } from '../../../draft/SiteDraftContext';
 import { useFieldRegistry } from '../../../hooks/useFieldRegistry';
 import { Field, SectionHeading } from '../common/Field';
+import { SocialLinksFields } from '../common/SocialLinksFields';
 
 // The background (photo or colour) is edited once, in the BlockForm's ContactBackgroundField.
 export function ContactSectionEditor({ blockId }: { blockId: string }) {
@@ -59,6 +60,9 @@ export function ContactSectionEditor({ blockId }: { blockId: string }) {
           maxLength={SITE_PHONE_MAX}
         />
       </Field>
+
+      <div className="my-md h-px bg-grey-200 dark:bg-grey-700" />
+      <SocialLinksFields blockId={blockId} />
     </div>
   );
 }

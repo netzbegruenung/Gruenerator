@@ -128,6 +128,7 @@ export function SiteSidebarTabs({
 export function SiteSidebarPanel() {
   const tab = useEditorStore((s) => s.sidebarTab);
   const elementPanel = useEditorStore((s) => s.elementPanel);
+  const settingsTitle = useEditorStore((s) => s.settingsTitle);
   const selection = useEditorStore((s) => s.selection);
   const openTab = useEditorStore((s) => s.openSidebarTab);
   const openElementPanel = useEditorStore((s) => s.openElementPanel);
@@ -161,7 +162,9 @@ export function SiteSidebarPanel() {
   let title: string | undefined;
   let content: ReactNode = null;
   if (tab !== null) {
-    title = SIDEBAR_TABS.find((t) => t.id === tab)?.label;
+    title =
+      (tab === 'einstellungen' ? settingsTitle : null) ??
+      SIDEBAR_TABS.find((t) => t.id === tab)?.label;
     content = {
       chat: <SiteAssistantTab />,
       blog: null,

@@ -25,11 +25,12 @@ export type SiteCopy = ReturnType<typeof siteCopy>;
  */
 export interface SiteEditSlots {
   text(field: string, placeholder: string): ReactNode;
-  richText(field: string, placeholder: string): ReactNode;
+  /** `maxLength` tightens the field's own limit where the page has less room for it. */
+  richText(field: string, placeholder: string, maxLength?: number): ReactNode;
   /**
-   * Stands in for a block's content on the editor canvas when the page would not show it: hidden
-   * by hand (a row to show it again), or `empty` until it has something to show („Neueste
-   * Artikel“ without a live article). `titleId` names the section (its `aria-labelledby`).
+   * The editor's mark on a block the page would not show. Hidden by hand, it sits over the
+   * block's greyed content and offers to show it again; `empty` (no live article for „Neueste
+   * Artikel“ yet) stands in for the content, and its `titleId` names the section.
    */
   hiddenBlock?(blockId: string, titleId: string, reason: 'hidden' | 'empty'): ReactNode;
   /**
@@ -159,20 +160,17 @@ export function Section({
   empty?: boolean;
   children: ReactNode;
 }) {
-  const folded = place.block.hidden === true || empty;
-  const hiddenRow =
+  const hidden = place.block.hidden === true;
+  const folded = hidden || empty;
+  const mark =
     ctx.edit?.hiddenBlock && folded
-      ? ctx.edit.hiddenBlock(
-          place.block.id,
-          `${place.anchor}-titel`,
-          place.block.hidden ? 'hidden' : 'empty'
-        )
+      ? ctx.edit.hiddenBlock(place.block.id, `${place.anchor}-titel`, hidden ? 'hidden' : 'empty')
       : null;
   return (
     <section
       data-block-id={place.block.id}
       data-block-type={place.block.type}
-      {...(ctx.edit && folded ? { 'data-editor-hidden': '' } : {})}
+      {...(ctx.edit && folded ? { 'data-editor-hidden': hidden ? 'hidden' : 'empty' } : {})}
       id={place.anchor}
       aria-labelledby={`${place.anchor}-titel`}
       data-ground={ground}
@@ -180,7 +178,15 @@ export function Section({
       {...(place.joinedBelow ? { 'data-joined-below': '' } : {})}
       className={`${className} ${JOIN}`}
     >
-      {hiddenRow ?? children}
+      {/* Hidden by hand the content stays, greyed out under the mark; empty has none to show. */}
+      {hidden || mark === null ? (
+        <>
+          {mark}
+          {children}
+        </>
+      ) : (
+        mark
+      )}
     </section>
   );
 }

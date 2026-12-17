@@ -25,7 +25,7 @@ export function VariantPicker() {
   return (
     <div role="radiogroup" aria-label="Farbvariante" className="flex flex-col gap-3">
       {siteVariantSchema.options.map((option) => {
-        const bands = variantPreview(blocks, portrait !== '', option, locale);
+        const bands = variantPreview(blocks, option, locale);
         // The first band is the white header; the hero follows and carries the variant.
         const hero = bands[1] ?? bands[0];
         return (

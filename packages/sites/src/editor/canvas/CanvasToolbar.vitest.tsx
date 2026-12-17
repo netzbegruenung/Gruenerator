@@ -70,12 +70,12 @@ describe('CanvasToolbar', () => {
     expect(screen.getByRole('button', { name: 'Kontakt ausblenden' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Kontakt löschen' })).toBeInTheDocument();
     // One contact block per page.
-    expect(screen.getByRole('button', { name: 'Kontakt doppeln' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Kontakt duplizieren' })).toBeDisabled();
   });
 
   it('offers no block tools on the profile', () => {
     renderToolbar({ blockId: 'hero', itemId: null, path: 'site_title' });
-    for (const name of [/ausblenden/, /löschen/, /doppeln/, /nach oben/, /nach unten/]) {
+    for (const name of [/ausblenden/, /löschen/, /duplizieren/, /nach oben/, /nach unten/]) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
   });
@@ -89,7 +89,7 @@ describe('CanvasToolbar', () => {
 
   it('duplicates a theme block right after it and selects the copy', async () => {
     const { user, ydoc } = renderToolbar(select('th'));
-    await user.click(screen.getByRole('button', { name: 'Themen doppeln' }));
+    await user.click(screen.getByRole('button', { name: 'Themen duplizieren' }));
     const draft = decodeSiteDraft(ydoc);
     const copy = blocksOf(draft)[3];
     expect(copy?.type).toBe('themes');
@@ -151,10 +151,18 @@ describe('CanvasToolbar', () => {
 
   it('opens and closes the details panel', async () => {
     const { user } = renderToolbar(select('hero'));
-    const details = screen.getByRole('button', { name: 'Profil bearbeiten' });
+    const details = screen.getByRole('button', { name: 'Kopfbereich bearbeiten' });
     await user.click(details);
     expect(useEditorStore.getState().elementPanel).toBe('details');
     await user.click(details);
     expect(useEditorStore.getState().elementPanel).toBeNull();
+  });
+
+  it('switches the look of the head from the toolbar', async () => {
+    const { user, ydoc } = renderToolbar(select('hero'));
+    await user.click(screen.getByRole('button', { name: 'Aussehen' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Vollbild' }));
+    const head = blocksOf(decodeSiteDraft(ydoc)).find((b) => b.id === 'hero');
+    expect(head).toMatchObject({ layout: 'vollbild' });
   });
 });

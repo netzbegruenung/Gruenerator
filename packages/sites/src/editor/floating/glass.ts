@@ -23,3 +23,6 @@ export const GLASS_BAR = [
   '[@media(prefers-reduced-transparency:reduce)]:bg-white [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none',
   'dark:[@media(prefers-reduced-transparency:reduce)]:bg-grey-900',
 ].join(' ');
+
+/** A context menu (and its submenus) on the same glass as the bars over the preview. */
+export const GLASS_MENU = `${GLASS} z-[1110] rounded-2xl border-0 p-1.5`;
