@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { HEADED_BLOCK_TYPES } from '../model/headingBar.js';
 import { type SiteLinks, sitePaths } from '../model/paths.js';
+import { SAMPLE_POSTS } from '../model/samples.js';
 import { type SiteRenderMode } from '../model/visibility.js';
 import {
   fullSnapshot,
@@ -350,6 +351,38 @@ describe('block list', () => {
     );
     expect(editing).toMatch(
       /<section[^>]*data-block-type="about"[^>]*data-editor-hidden=""[^>]*><p id="[^"]+-titel" data-row="[^"]+">ausgeblendet<\/p><\/section>/
+    );
+  });
+
+  it('folds „Neueste Artikel“ to a row while editing until an article is live', () => {
+    const edit = {
+      text: () => null,
+      richText: () => null,
+      hiddenBlock: (id: string, titleId: string, reason: 'hidden' | 'empty') => (
+        <p id={titleId} data-row={id}>
+          {reason}
+        </p>
+      ),
+    };
+    const s = withBlocks(fullSnapshot(), [
+      ...homeBlocks(fullSnapshot()),
+      { id: 'neu', type: 'posts', title: 'Neueste Artikel', count: 3 },
+    ]);
+    const editing = (latest: typeof SAMPLE_POSTS) =>
+      renderToStaticMarkup(
+        <SiteBody
+          snapshot={s}
+          links={{ ...links, blog: sitePaths('anna').blogPaths }}
+          mode="preview"
+          edit={edit}
+          blog={{ latest }}
+        />
+      );
+    expect(editing([])).toMatch(
+      /<section[^>]*data-block-type="posts"[^>]*data-editor-hidden=""[^>]*><p[^>]*>empty<\/p><\/section>/
+    );
+    expect(editing(SAMPLE_POSTS)).not.toMatch(
+      /<section[^>]*data-block-type="posts"[^>]*data-editor-hidden=""/
     );
   });
 

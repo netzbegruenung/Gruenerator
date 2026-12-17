@@ -32,5 +32,7 @@ function InlineRichText({ path, placeholder }: { path: string; placeholder: stri
 export const SITE_EDIT_SLOTS: SiteEditSlots = {
   text: (field, placeholder) => <InlineText path={field} placeholder={placeholder} />,
   richText: (field, placeholder) => <InlineRichText path={field} placeholder={placeholder} />,
-  hiddenBlock: (blockId, titleId) => <HiddenBlockRow blockId={blockId} titleId={titleId} />,
+  hiddenBlock: (blockId, titleId, reason) => (
+    <HiddenBlockRow blockId={blockId} titleId={titleId} reason={reason} />
+  ),
 };
