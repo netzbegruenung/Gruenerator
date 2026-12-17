@@ -237,3 +237,29 @@ export function buildCanvasThumbnailUrl(
   if (!token) return null;
   return buildThumbnailUrl({ kind: 'canvas', id: canvasId, v: versionFromShareToken(token) }, opts);
 }
+
+/**
+ * The canvas thumbnail a response may carry — the one way from the
+ * `canvas_documents.thumbnail_url` column to the wire.
+ *
+ * The column stores `/api/share/<token>/download`, which needs a session: web
+ * sends its cookie, the app (Bearer) and every public surface get a 401 and an
+ * empty tile. Hence the signed `/api/thumbs/canvas/…` URL. The stored path is
+ * the fallback only when no signing key is configured, and only in its own
+ * shape: the column takes whatever string a client PATCHes, so anything else
+ * is dropped rather than handed to another person's `<img>`.
+ *
+ * `canvasThumbnailReaders.vitest.ts` keeps every reader of the column on this
+ * function.
+ */
+export function canvasThumbnailForClient(
+  canvasId: string,
+  storedThumbnailUrl: string | null,
+  opts: { w?: ThumbnailWidth; fmt?: ThumbnailFormat } = {
+    w: DEFAULT_THUMBNAIL_WIDTH,
+    fmt: 'webp',
+  }
+): string | null {
+  if (!storedThumbnailUrl || !shareTokenFromDownloadUrl(storedThumbnailUrl)) return null;
+  return buildCanvasThumbnailUrl(canvasId, storedThumbnailUrl, opts) ?? storedThumbnailUrl;
+}
