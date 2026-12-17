@@ -120,7 +120,10 @@ function extractResultResources(blocks: unknown[]): McpResultResource[] {
 }
 
 const CONNECT_TIMEOUT_MS = 15_000;
-const CALL_TIMEOUT_MS = 30_000;
+/** Wie lange ein MCP-Aufruf dauern darf. Die Chat-Schleife leitet ihre Frist
+ *  für Konnektor-Werkzeuge davon ab (`toolCallTimeoutMs`), damit nicht sie
+ *  einen Aufruf verwirft, auf den der Client noch wartet (#6456). */
+export const CALL_TIMEOUT_MS = 30_000;
 /** Untrusted servers can return huge blobs; cap what we feed back to the model. */
 export const MAX_TOOL_RESULT_CHARS = 20_000;
 
