@@ -76,6 +76,8 @@ export interface SitesContextValue {
   collaboration: CollaborationConfig;
   /** The KI-Seitenleiste; without it the editor has no „Chat“ tab. */
   assistant?: SitesAssistant | null;
+  /** Opens the host's support (Einstellungen › Hilfe › Support); without it the row is left out. */
+  openSupport?: (() => void) | null;
 }
 
 const SitesContext = createContext<SitesContextValue | null>(null);
@@ -92,11 +94,12 @@ export function SitesProvider({
   reportError,
   collaboration,
   assistant = null,
+  openSupport = null,
   children,
 }: SitesProviderProps) {
   const value = useMemo<SitesContextValue>(
-    () => ({ basePath, auth, login, logout, reportError, collaboration, assistant }),
-    [basePath, auth, login, logout, reportError, collaboration, assistant]
+    () => ({ basePath, auth, login, logout, reportError, collaboration, assistant, openSupport }),
+    [basePath, auth, login, logout, reportError, collaboration, assistant, openSupport]
   );
 
   return <SitesContext.Provider value={value}>{children}</SitesContext.Provider>;
@@ -112,6 +115,10 @@ function useSitesContext(): SitesContextValue {
 
 export function useSitesAssistant(): SitesAssistant | null {
   return useSitesContext().assistant ?? null;
+}
+
+export function useSitesSupport(): (() => void) | null {
+  return useSitesContext().openSupport ?? null;
 }
 
 export function useSitesBasePath(): string {

@@ -1,11 +1,10 @@
 import '@ggraphic/editor-chrome/styles.css';
 
 import { SidebarPanel, SidebarTabBar } from '@ggraphic/editor-chrome';
-import { siteBlocksOf, type SiteRole } from '@gruenerator/contracts';
+import { siteBlocksOf } from '@gruenerator/contracts';
 import { useEffect, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { DesignPanel } from '../../components/editor/settings/DesignPanel';
 import { SettingsPanel } from '../../components/editor/settings/SettingsPanel';
 import { useDraft } from '../../draft/SiteDraftContext';
 import { useSitesAssistant, useSitesPaths } from '../../SitesContext';
@@ -19,20 +18,15 @@ import { PagePanel } from './PagePanel';
 import { revealBlock } from './revealBlock';
 import { SIDEBAR_TABS, type SidebarTabId } from './tabs';
 
-/** Address, Impressum and domain are admin-only (the server refuses them otherwise). */
-const ADMIN_ONLY_TABS: readonly SidebarTabId[] = ['einstellungen'];
-
 /**
  * The rail's tab bar: a vertical rail on desktop, the bottom bar on a phone. „Blog“ is not a
  * panel but the blog workspace (`/sites/<handle>/blog`); from there every other tab leads back
  * to the page with its panel open.
  */
 export function SiteSidebarTabs({
-  role = 'admin',
   handle,
   blogOpen = false,
 }: {
-  role?: SiteRole;
   /** The site's address; without it there is no blog tab (tests, previews). */
   handle?: string;
   /** The blog workspace is shown: its tab is the active one. */
@@ -44,10 +38,7 @@ export function SiteSidebarTabs({
   const paths = useSitesPaths();
   const navigate = useNavigate();
   const tabs = SIDEBAR_TABS.filter(
-    (t) =>
-      (hasChat || t.id !== 'chat') &&
-      (handle !== undefined || t.id !== 'blog') &&
-      (role === 'admin' || !ADMIN_ONLY_TABS.includes(t.id))
+    (t) => (hasChat || t.id !== 'chat') && (handle !== undefined || t.id !== 'blog')
   );
   const onTabClick = (id: SidebarTabId) => {
     if (handle === undefined) {
@@ -121,7 +112,6 @@ export function SiteSidebarPanel({ handle }: { handle?: string }) {
       seite: (
         <PagePanel selectedBlockId={selectedBlockId} onSelectBlock={selectBlock} handle={handle} />
       ),
-      design: <DesignPanel />,
       einstellungen: <SettingsPanel />,
     }[tab];
   } else if (elementPanel !== null && selection !== null && blockType !== null) {

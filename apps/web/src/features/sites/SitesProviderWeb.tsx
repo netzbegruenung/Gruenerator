@@ -1,5 +1,6 @@
 import { SitesProvider, type SitesAuth } from '@gruenerator/sites';
 import { useCallback, useMemo, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import ErrorBoundary from '../../components/ErrorBoundary';
 import useAuth from '../../hooks/useAuth';
@@ -20,6 +21,14 @@ export function SitesProviderWeb({ children }: SitesProviderWebProps) {
   }, []);
 
   const collaboration = useCollaborationConfig();
+  const navigate = useNavigate();
+
+  // `?support=…` opens FeedbackWidget's list (the floating button is hidden in the editor).
+  const openSupport = useCallback(() => {
+    const params = new URLSearchParams(window.location.search);
+    params.set('support', '1');
+    void navigate({ search: `?${params.toString()}` });
+  }, [navigate]);
 
   const logout = useCallback(() => webLogout(), [webLogout]);
 
@@ -57,6 +66,7 @@ export function SitesProviderWeb({ children }: SitesProviderWebProps) {
         reportError={reportError}
         collaboration={collaboration}
         assistant={SITES_ASSISTANT}
+        openSupport={openSupport}
       >
         {children}
       </SitesProvider>

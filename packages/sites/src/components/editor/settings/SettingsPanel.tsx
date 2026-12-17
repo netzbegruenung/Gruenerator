@@ -1,15 +1,31 @@
+import { siteLegalSchema } from '@gruenerator/contracts';
+import { variantPreview } from '@gruenerator/sites-design';
 import { Button } from '@gruenerator/ui';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { FiCheck, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 
+import { useDraft } from '../../../draft/SiteDraftContext';
+import { rememberedLegal } from '../../../hooks/legalSaveGate';
 import { type HandleCheck } from '../../../hooks/useHandleCheck';
-import { useSite } from '../../../hooks/useSite';
+import { useSite, useSiteLocale } from '../../../hooks/useSite';
 import { useToast } from '../../../hooks/useToast';
+import { useSitesSupport } from '../../../SitesContext';
+import { useEditorStore, type FocusedField } from '../../../stores/editorStore';
 import { handleApiError } from '../../../utils/errorHandler';
-import { SectionHeading } from '../common/Field';
 import { LegalPanel } from '../legal/LegalPanel';
 
 import { AddressField } from './AddressField';
 import { DomainSettings } from './DomainSettings';
+import { VARIANT_LABELS, VariantPicker } from './VariantPicker';
+
+type SettingsView = 'list' | 'farben' | 'adresse' | 'impressum';
+
+/** A publish issue or a click on the page asks for a field: open the subview that holds it. */
+function viewFor(field: FocusedField | null): SettingsView | null {
+  if (field?.panel === 'legal') return 'impressum';
+  if (field?.panel === 'settings') return 'adresse';
+  return null;
+}
 
 function AddressSettings() {
   const { site, publicOrigin, updateSite, isUpdating } = useSite();
@@ -58,22 +74,202 @@ function AddressSettings() {
   );
 }
 
-export function SettingsPanel() {
-  const { site, role } = useSite();
+const CARD =
+  'overflow-hidden rounded-[14px] bg-white shadow-[inset_0_0_0_1px_var(--color-grey-200)] dark:bg-grey-900 dark:shadow-[inset_0_0_0_1px_var(--color-grey-700)]';
+
+function Group({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="mb-5">
+      <h3 id={id} className="mb-2 px-1 text-[15px] font-semibold text-grey-600 dark:text-grey-400">
+        {title}
+      </h3>
+      <ul className={`${CARD} divide-y divide-grey-200 dark:divide-grey-700`}>{children}</ul>
+    </section>
+  );
+}
+
+function Row({
+  title,
+  detail,
+  status,
+  onClick,
+}: {
+  title: string;
+  detail?: string;
+  status?: ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        className="flex min-h-[60px] w-full items-center gap-3 px-4 py-2 text-left hover:bg-grey-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600 dark:hover:bg-grey-800"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold text-foreground">{title}</span>
+          {detail && (
+            <span className="block truncate text-sm text-grey-600 dark:text-grey-400">
+              {detail}
+            </span>
+          )}
+        </span>
+        {status && <span className="flex shrink-0 items-center gap-1.5 text-sm">{status}</span>}
+        <FiChevronRight aria-hidden="true" className="size-5 shrink-0 text-grey-500" />
+      </button>
+    </li>
+  );
+}
+
+function Subview({
+  title,
+  headingId,
+  onBack,
+  children,
+}: {
+  title: string;
+  headingId: string;
+  onBack: () => void;
+  children: ReactNode;
+}) {
   return (
     <div>
-      <SectionHeading>Einstellungen</SectionHeading>
+      <button
+        type="button"
+        onClick={onBack}
+        className="-ml-1 mb-2 flex min-h-11 items-center gap-1 rounded-md px-1 font-semibold text-primary-600 hover:underline focus-visible:outline-2 focus-visible:outline-primary-600 dark:text-primary-400"
+      >
+        <FiChevronLeft aria-hidden="true" className="size-5" />
+        Einstellungen
+      </button>
+      <h2 id={headingId} className="mb-4 text-2xl font-bold text-foreground">
+        {title}
+      </h2>
+      {children}
+    </div>
+  );
+}
 
-      <section aria-labelledby="settings-address">
-        <h4 id="settings-address" className="mb-sm text-base font-semibold text-foreground">
-          Adresse
-        </h4>
+function VariantStatus() {
+  const variant = useDraft((d) => d.variant);
+  const blocks = useDraft((d) => d.pages[0]?.blocks ?? []);
+  const hasPortrait = useDraft((d) => d.profile_image !== '');
+  const locale = useSiteLocale();
+  const colours = [
+    ...new Set(variantPreview(blocks, hasPortrait, variant, locale).map((b) => b.colour)),
+  ].slice(0, 3);
+  return (
+    <>
+      <span aria-hidden="true" className="flex -space-x-1">
+        {colours.map((colour) => (
+          <span
+            key={colour}
+            className="size-4 rounded-full ring-2 ring-white dark:ring-grey-900"
+            style={{ backgroundColor: colour, boxShadow: 'inset 0 0 0 1px rgb(0 0 0 / 0.12)' }}
+          />
+        ))}
+      </span>
+      <span className="text-grey-600 dark:text-grey-400">{VARIANT_LABELS[variant]}</span>
+    </>
+  );
+}
+
+/**
+ * The settings as a grouped list (Aussehen, Website, Hilfe); each row opens its subview in the
+ * same panel. Address and Impressum are admin-only (the server refuses them otherwise).
+ */
+export function SettingsPanel() {
+  const { site, role, publicOrigin } = useSite();
+  const openSupport = useSitesSupport();
+  const focusedField = useEditorStore((s) => s.focusedField);
+  const isAdmin = role === 'admin';
+  const [view, setView] = useState<SettingsView>(() =>
+    isAdmin ? (viewFor(focusedField) ?? 'list') : 'list'
+  );
+
+  // A new focus request while the panel is open switches to its subview (state from props).
+  const [seenField, setSeenField] = useState(focusedField);
+  if (focusedField !== seenField) {
+    setSeenField(focusedField);
+    const next = isAdmin ? viewFor(focusedField) : null;
+    if (next) setView(next);
+  }
+
+  if (!site) return null;
+  const back = () => setView('list');
+
+  let content: ReactNode;
+  if (view === 'farben') {
+    content = (
+      <Subview title="Farben" headingId="settings-colours" onBack={back}>
+        <VariantPicker />
+      </Subview>
+    );
+  } else if (view === 'adresse' && isAdmin) {
+    content = (
+      <Subview title="Adresse" headingId="settings-address" onBack={back}>
         <AddressSettings />
-      </section>
+        <DomainSettings siteId={site.id} />
+      </Subview>
+    );
+  } else if (view === 'impressum' && isAdmin) {
+    content = (
+      <Subview title="Impressum" headingId="settings-legal" onBack={back}>
+        <LegalPanel />
+      </Subview>
+    );
+  } else {
+    const legalComplete = siteLegalSchema.safeParse(
+      rememberedLegal(site.id) ?? site.legal ?? {}
+    ).success;
+    const host = (publicOrigin ?? '').replace(/^https?:\/\//, '');
+    content = (
+      <>
+        <Group id="settings-group-look" title="Aussehen">
+          <Row title="Farben" status={<VariantStatus />} onClick={() => setView('farben')} />
+        </Group>
+        {isAdmin && (
+          <Group id="settings-group-site" title="Website">
+            <Row
+              title="Adresse"
+              detail={`${host}/${site.subdomain}`}
+              status={
+                site.last_published !== null ? (
+                  <span className="text-grey-600 dark:text-grey-400">Steht fest</span>
+                ) : null
+              }
+              onClick={() => setView('adresse')}
+            />
+            <Row
+              title="Impressum"
+              status={
+                legalComplete ? (
+                  <span className="flex items-center gap-1 font-semibold text-primary-600 dark:text-primary-400">
+                    <FiCheck aria-hidden="true" className="size-4" />
+                    Ausgefüllt
+                  </span>
+                ) : (
+                  <span className="font-semibold text-red-700 dark:text-red-400">Fehlt</span>
+                )
+              }
+              onClick={() => setView('impressum')}
+            />
+          </Group>
+        )}
+        {openSupport && (
+          <Group id="settings-group-help" title="Hilfe">
+            <Row title="Support" detail="Frage stellen oder Problem melden" onClick={openSupport} />
+          </Group>
+        )}
+      </>
+    );
+  }
 
-      <LegalPanel />
-
-      {site && role === 'admin' && <DomainSettings siteId={site.id} />}
+  // Light grey behind the white cards, edge to edge of the panel (its padding is p-3, on a
+  // phone px-5 pt-4 pb-5).
+  return (
+    <div className="-m-3 min-h-[calc(100%+1.5rem)] bg-grey-50 p-3 max-canvas-mobile:-mx-5 max-canvas-mobile:-mt-4 max-canvas-mobile:-mb-5 max-canvas-mobile:px-5 max-canvas-mobile:pt-4 max-canvas-mobile:pb-5 dark:bg-grey-950">
+      {content}
     </div>
   );
 }

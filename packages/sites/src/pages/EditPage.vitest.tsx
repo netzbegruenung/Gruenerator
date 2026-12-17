@@ -213,14 +213,9 @@ describe('EditPage', () => {
     expect(screen.queryByRole('button', { name: 'Weitere Aktionen' })).not.toBeInTheDocument();
   });
 
-  it('an editor has no Einstellungen tab; an admin has it', () => {
+  it('an editor has the Einstellungen tab too (colours and support only)', () => {
     hoisted.session.current = { state: 'ready', ydoc: seededDoc({}), provider: {}, save: 'saved' };
     setSite({ site: siteRow, role: 'editor' });
-    const view = renderAt();
-    expect(screen.getByRole('button', { name: 'Design' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Einstellungen' })).not.toBeInTheDocument();
-    view.unmount();
-    setSite({ site: siteRow, role: 'admin' });
     renderAt();
     expect(screen.getByRole('button', { name: 'Einstellungen' })).toBeInTheDocument();
   });
@@ -229,7 +224,7 @@ describe('EditPage', () => {
     hoisted.session.current = { state: 'ready', ydoc: seededDoc({}), provider: {}, save: 'saved' };
     setSite({ site: siteRow, role: 'viewer' });
     renderAt();
-    expect(screen.queryByRole('button', { name: 'Design' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Einstellungen' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Bausteine hinzufügen' })).not.toBeInTheDocument();
   });
 });

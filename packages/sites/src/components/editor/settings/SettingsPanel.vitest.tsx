@@ -1,10 +1,12 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
   site: { current: {} as Record<string, unknown> },
   updateSite: vi.fn(),
   check: vi.fn(),
+  role: { current: 'admin' as 'admin' | 'editor' },
+  openSupport: { current: null as (() => void) | null },
 }));
 
 vi.mock('@gruenerator/shared/api', () => ({
@@ -13,19 +15,24 @@ vi.mock('@gruenerator/shared/api', () => ({
 vi.mock('../../../hooks/useSite', () => ({
   useSite: () => ({
     site: hoisted.site.current,
+    role: hoisted.role.current,
     publicOrigin: 'https://grsites.de',
     updateSite: hoisted.updateSite,
     isUpdating: false,
   }),
+  useSiteLocale: () => 'de-DE',
 }));
 // The Impressum form has its own tests (LegalPanel.vitest.tsx).
 vi.mock('../legal/LegalPanel', () => ({
   LegalPanel: () => <p>Impressum-Formular</p>,
 }));
+vi.mock('./DomainSettings', () => ({ DomainSettings: () => null }));
 vi.mock('../../../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),
+  useSitesSupport: () => hoisted.openSupport.current,
 }));
 
+import { useEditorStore } from '../../../stores/editorStore';
 import { renderWithDraft } from '../../../test/renderWithDraft';
 
 import { SettingsPanel } from './SettingsPanel';
@@ -34,16 +41,52 @@ describe('SettingsPanel', () => {
   beforeEach(() => {
     hoisted.updateSite.mockReset().mockResolvedValue({});
     hoisted.check.mockReset().mockResolvedValue({ status: 200, body: { available: true } });
-    hoisted.site.current = { id: 's1', subdomain: 'anna', last_published: null };
+    hoisted.site.current = { id: 's1', subdomain: 'anna', last_published: null, legal: null };
+    hoisted.role.current = 'admin';
+    hoisted.openSupport.current = null;
+    useEditorStore.setState({ focusedField: null });
   });
 
-  it('holds the Impressum below the address', () => {
+  const openAddress = async (user: ReturnType<typeof renderWithDraft>['user']) =>
+    user.click(screen.getByRole('button', { name: /^Adresse/ }));
+
+  it('lists Aussehen and Website, with the address and a missing Impressum', () => {
     renderWithDraft(<SettingsPanel />);
+    expect(screen.getByRole('heading', { name: 'Aussehen' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Website' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Adresse/ })).toHaveTextContent('grsites.de/anna');
+    expect(screen.getByRole('button', { name: /^Impressum/ })).toHaveTextContent('Fehlt');
+    expect(screen.queryByRole('heading', { name: 'Hilfe' })).toBeNull();
+  });
+
+  it('opens a subview and leads back to the list', async () => {
+    const { user } = renderWithDraft(<SettingsPanel />);
+    await user.click(screen.getByRole('button', { name: /^Impressum/ }));
+    expect(screen.getByRole('heading', { name: 'Impressum', level: 2 })).toBeInTheDocument();
+    expect(screen.getByText('Impressum-Formular')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Einstellungen' }));
+    expect(screen.getByRole('heading', { name: 'Aussehen' })).toBeInTheDocument();
+  });
+
+  it('shows an editor only the colours, and Support when the host hands it in', async () => {
+    hoisted.role.current = 'editor';
+    const openSupport = vi.fn();
+    hoisted.openSupport.current = openSupport;
+    const { user } = renderWithDraft(<SettingsPanel />);
+    expect(screen.queryByRole('heading', { name: 'Website' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Support/ }));
+    expect(openSupport).toHaveBeenCalledOnce();
+  });
+
+  it('opens the Impressum when a publish issue points there', () => {
+    renderWithDraft(<SettingsPanel />);
+    act(() => useEditorStore.getState().focusPath('legal', 'legal.name'));
     expect(screen.getByText('Impressum-Formular')).toBeInTheDocument();
   });
 
   it('applies a new, free address with updateSite({ subdomain })', async () => {
     const { user } = renderWithDraft(<SettingsPanel />);
+    await openAddress(user);
     const apply = screen.getByRole('button', { name: 'Adresse übernehmen' });
     expect(apply).toBeDisabled();
     const input = screen.getByRole('textbox', { name: 'Adresse' });
@@ -57,6 +100,7 @@ describe('SettingsPanel', () => {
   it('keeps "Adresse übernehmen" off for a taken address', async () => {
     hoisted.check.mockResolvedValue({ status: 200, body: { available: false } });
     const { user } = renderWithDraft(<SettingsPanel />);
+    await openAddress(user);
     const input = screen.getByRole('textbox', { name: 'Adresse' });
     await user.clear(input);
     await user.type(input, 'berta');
@@ -64,9 +108,16 @@ describe('SettingsPanel', () => {
     expect(screen.getByRole('button', { name: 'Adresse übernehmen' })).toBeDisabled();
   });
 
-  it('is read-only without a button once the site has been published', () => {
-    hoisted.site.current = { id: 's1', subdomain: 'anna', last_published: '2026-11-01T10:00:00Z' };
-    renderWithDraft(<SettingsPanel />);
+  it('is read-only without a button once the site has been published', async () => {
+    hoisted.site.current = {
+      id: 's1',
+      subdomain: 'anna',
+      last_published: '2026-11-01T10:00:00Z',
+      legal: null,
+    };
+    const { user } = renderWithDraft(<SettingsPanel />);
+    expect(screen.getByRole('button', { name: /^Adresse/ })).toHaveTextContent('Steht fest');
+    await openAddress(user);
     expect(screen.getByRole('textbox', { name: 'Adresse' })).toHaveAttribute('readonly');
     expect(screen.getByRole('textbox', { name: 'Adresse' })).toHaveValue('anna');
     expect(screen.queryByRole('button', { name: 'Adresse übernehmen' })).toBeNull();

@@ -342,7 +342,7 @@ export function SiteEditor({
         phoneOnly: true,
       };
       const rail = role !== 'viewer' && (
-        <SiteSidebarTabs role={role} handle={site.subdomain} blogOpen={blog !== null} />
+        <SiteSidebarTabs handle={site.subdomain} blogOpen={blog !== null} />
       );
       // One article: its own editor (bar, chat, blocks) beside the rail.
       if (blog?.postId) {

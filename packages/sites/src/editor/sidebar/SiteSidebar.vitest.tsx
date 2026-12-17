@@ -19,9 +19,6 @@ vi.mock('../../SitesContext', () => ({
 vi.mock('../../components/editor/settings/SettingsPanel', () => ({
   SettingsPanel: () => <p>Adresse, Impressum und Domain</p>,
 }));
-vi.mock('../../components/editor/settings/DesignPanel', () => ({
-  DesignPanel: () => <p>Design-Formular</p>,
-}));
 vi.mock('../canvas/SelectionForm', () => ({
   SelectionForm: ({ selection, panel }: { selection: { blockId: string }; panel: string }) => (
     <p>
@@ -95,14 +92,16 @@ describe('site sidebar', () => {
       within(nav)
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-label'))
-    ).toEqual(['Bausteine hinzufügen', 'Seite ordnen', 'Design', 'Einstellungen']);
+    ).toEqual(['Bausteine hinzufügen', 'Seite ordnen', 'Einstellungen']);
 
-    await user.click(screen.getByRole('button', { name: 'Design' }));
-    expect(screen.getByRole('region', { name: 'Design' })).toHaveTextContent('Design-Formular');
+    await user.click(screen.getByRole('button', { name: 'Einstellungen' }));
+    expect(screen.getByRole('region', { name: 'Einstellungen' })).toHaveTextContent(
+      'Adresse, Impressum und Domain'
+    );
     expect(await axe(container)).toHaveNoViolations();
 
-    await user.click(screen.getByRole('button', { name: 'Design' }));
-    expect(screen.queryByRole('region', { name: 'Design' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Einstellungen' }));
+    expect(screen.queryByRole('region', { name: 'Einstellungen' })).toBeNull();
   });
 
   it('shows the block form for the selection and swaps it for a tab', async () => {
@@ -171,7 +170,7 @@ describe('site sidebar', () => {
       within(nav)
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-label'))
-    ).toEqual(['Bausteine hinzufügen', 'Blog', 'Seite ordnen', 'Design', 'Einstellungen']);
+    ).toEqual(['Bausteine hinzufügen', 'Blog', 'Seite ordnen', 'Einstellungen']);
     await user.click(screen.getByRole('button', { name: 'Blog' }));
     expect(screen.getByRole('status', { name: 'Adresse' })).toHaveTextContent('/sites/anna/blog');
     unmount();
