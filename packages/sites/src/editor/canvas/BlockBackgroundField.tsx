@@ -73,8 +73,7 @@ export function BlockBackgroundField({ blockId }: { blockId: string }) {
   const block = useDraft(
     (d) => siteBlocksOf(d.pages).find((entry) => entry.id === blockId) ?? null
   );
-  const hasPortrait = useDraft((d) => d.profile_image !== '');
-  if (!block || blockOnPhoto(block, hasPortrait)) return null;
+  if (!block || blockOnPhoto(block)) return null;
   const labelId = `${blockId}-background`;
 
   return (

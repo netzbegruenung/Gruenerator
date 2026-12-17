@@ -1,3 +1,4 @@
+import { decodeSiteDraft } from '@gruenerator/contracts/site-ydoc';
 import { act, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -27,6 +28,8 @@ vi.mock('../legal/LegalPanel', () => ({
   LegalPanel: () => <p>Impressum-Formular</p>,
 }));
 vi.mock('./DomainSettings', () => ({ DomainSettings: () => null }));
+// One live article puts „Blog“ into the header menu, and so into the panel.
+vi.mock('../../../blog/blogApi', () => ({ useLatestPostsPreview: () => [{ slug: 'a' }] }));
 vi.mock('../../../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),
   useSitesSupport: () => hoisted.openSupport.current,
@@ -94,7 +97,8 @@ describe('SettingsPanel', () => {
   it('opens a subview and leads back to the list', async () => {
     const { user } = renderWithDraft(<SettingsPanel />);
     await user.click(screen.getByRole('button', { name: /^Impressum/ }));
-    expect(screen.getByRole('heading', { name: 'Impressum', level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Impressum' })).toBeInTheDocument();
+    expect(useEditorStore.getState().settingsTitle).toBe('Impressum');
     expect(screen.getByText('Impressum-Formular')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Einstellungen' }));
     expect(screen.getByRole('heading', { name: 'Aussehen' })).toBeInTheDocument();
@@ -114,6 +118,29 @@ describe('SettingsPanel', () => {
     renderWithDraft(<SettingsPanel />);
     act(() => useEditorStore.getState().focusPath('legal', 'legal.name'));
     expect(screen.getByText('Impressum-Formular')).toBeInTheDocument();
+  });
+
+  it('renames and hides menu entries and switches off the contact highlight', async () => {
+    const { user, ydoc } = renderWithDraft(<SettingsPanel />);
+    await user.click(screen.getByRole('button', { name: /^Menü/ }));
+    expect(screen.getByRole('region', { name: 'Menü' })).toBeInTheDocument();
+    expect(useEditorStore.getState().settingsTitle).toBe('Menü');
+    await user.type(screen.getByRole('textbox', { name: /„Themen“/ }), 'Schwerpunkte');
+    await user.click(screen.getByRole('switch', { name: /„Mitmachen“ im Menü/ }));
+    await user.click(screen.getByRole('switch', { name: 'Kontakt hervorheben' }));
+    expect(decodeSiteDraft(ydoc).nav).toEqual({
+      labels: { themes: 'Schwerpunkte' },
+      hidden: ['actions'],
+      contactHighlight: false,
+    });
+  });
+
+  it('opens the menu when the canvas asks for it, also for an editor', () => {
+    hoisted.role.current = 'editor';
+    renderWithDraft(<SettingsPanel />);
+    act(() => useEditorStore.getState().focusPath('settings', 'nav'));
+    expect(screen.getByRole('region', { name: 'Menü' })).toBeInTheDocument();
+    expect(useEditorStore.getState().settingsTitle).toBe('Menü');
   });
 
   it('applies a new, free address with updateSite({ subdomain })', async () => {

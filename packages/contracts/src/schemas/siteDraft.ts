@@ -1,11 +1,13 @@
 import {
   buildSiteSnapshot,
+  compactSiteNav,
   DEFAULT_SITE_HEADER_STYLE,
   defaultSitePages,
   readSiteVariant,
   type PublishedSiteSnapshot,
   type SiteBlock,
   type SiteHeaderStyle,
+  type SiteNav,
   type SiteImageFocus,
   type SiteLegalDraft,
   type SitePage,
@@ -26,6 +28,7 @@ export interface SiteDraft {
   profileImageFocus?: SiteImageFocus | undefined;
   variant: SiteVariant;
   header: SiteHeaderStyle;
+  nav?: SiteNav | undefined;
   contact_email: string;
   contact_phone: string;
   social_links: Record<string, string>;
@@ -45,6 +48,7 @@ export function siteDraftFromSite(
     ...(sections?.profileImageFocus ? { profileImageFocus: sections.profileImageFocus } : {}),
     variant: readSiteVariant(site.theme),
     header: sections?.header ?? DEFAULT_SITE_HEADER_STYLE,
+    ...(sections?.nav ? { nav: sections.nav } : {}),
     contact_email: site.contact_email ?? '',
     contact_phone: site.contact_phone ?? '',
     social_links: { ...site.social_links },
@@ -107,6 +111,7 @@ export function siteDraftToRowColumns(draft: SiteDraft): {
     sections: {
       ...(draft.header === DEFAULT_SITE_HEADER_STYLE ? {} : { header: draft.header }),
       ...withFocus('profileImageFocus', draft.profileImageFocus),
+      ...(compactSiteNav(draft.nav) ? { nav: compactSiteNav(draft.nav)! } : {}),
       pages: draft.pages.map((page) => ({
         id: page.id,
         slug: page.slug,

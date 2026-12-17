@@ -52,7 +52,7 @@ describe('PagePanel', () => {
       'listitem'
     );
     expect(items.map((li) => li.querySelector('[data-block-row]')?.textContent)).toEqual([
-      'Profil',
+      'Kopfbereich',
       'Über mich',
       'Hero-Bild',
       'Themen',
@@ -61,9 +61,9 @@ describe('PagePanel', () => {
       'Kontakt',
     ]);
     // The profile stays on top: no grip, no actions.
-    expect(screen.queryByRole('button', { name: 'Mehr zu: Profil' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Mehr zu: Kopfbereich' })).toBeNull();
     expect(screen.getByText('immer oben')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Profil verschieben/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Kopfbereich verschieben/ })).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Über mich verschieben, Position 2 von 7' })
     ).toBeInTheDocument();
@@ -97,13 +97,13 @@ describe('PagePanel', () => {
     expect(blocksOf(decodeSiteDraft(ydoc)).find((b) => b.type === 'themes')?.hidden).toBe(true);
     expect(screen.getByRole('button', { name: 'Einblenden: Themen' })).toBeInTheDocument();
 
-    await more('Themen', 'Doppeln');
+    await more('Themen', 'Duplizieren');
     expect(types(ydoc).filter((t) => t === 'themes')).toHaveLength(2);
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Mehr zu: Themen 2' })).toBeInTheDocument();
     // Contact exists once per page: no second one.
     await user.click(screen.getByRole('button', { name: 'Mehr zu: Kontakt' }));
-    expect(screen.getByRole('menuitem', { name: 'Doppeln' })).toHaveAttribute(
+    expect(screen.getByRole('menuitem', { name: 'Duplizieren' })).toHaveAttribute(
       'aria-disabled',
       'true'
     );
@@ -114,7 +114,7 @@ describe('PagePanel', () => {
       <PagePanel selectedBlockId={null} onSelectBlock={() => {}} />
     );
     await user.click(screen.getByRole('button', { name: 'Mehr zu: Hero-Bild' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Löschen' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Baustein löschen' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Hero-Bild löschen?' });
     expect(types(ydoc)).toContain('heroImage');
     await user.click(within(dialog).getByRole('button', { name: 'Löschen' }));
@@ -124,7 +124,7 @@ describe('PagePanel', () => {
   it('moves focus to the next row after a delete', async () => {
     const { user } = renderWithDraft(<PagePanel selectedBlockId={null} onSelectBlock={() => {}} />);
     await user.click(screen.getByRole('button', { name: 'Mehr zu: Hero-Bild' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Löschen' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Baustein löschen' }));
     await user.click(
       within(screen.getByRole('alertdialog', { name: 'Hero-Bild löschen?' })).getByRole('button', {
         name: 'Löschen',
@@ -198,6 +198,35 @@ describe('BlocksPanel', () => {
     expect(types(ydoc).at(-1)).toBe('about');
   });
 
+  it('swaps the look of the head on the home page instead of adding one', async () => {
+    const { user, ydoc } = renderWithDraft(
+      <BlocksPanel selectedBlockId={null} onAdded={() => {}} />
+    );
+    const head = screen.getByRole('list', { name: 'Kopfbereich' });
+    expect(within(head).getByRole('button', { name: /^Porträt/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await user.click(within(head).getByRole('button', { name: /^Karte/ }));
+    expect(within(head).getByRole('button', { name: /^Karte/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    const heads = blocksOf(decodeSiteDraft(ydoc)).filter((b) => b.type === 'hero');
+    expect(heads).toHaveLength(1);
+    expect(heads[0]).toMatchObject({ layout: 'karte' });
+  });
+
+  it('offers no head on a further page', () => {
+    useEditorStore.setState({ pageId: 'p2' });
+    renderWithDraft(
+      <BlocksPanel selectedBlockId={null} onAdded={() => {}} />,
+      withPages(further('p2', 'themen', 'Themen'))
+    );
+    expect(screen.queryByRole('list', { name: 'Kopfbereich' })).toBeNull();
+    useEditorStore.setState({ pageId: null });
+  });
+
   it('adds at the place picked with „+“, ahead of the selection, and names it', async () => {
     const [hero, about] = blocksOf(BASE_DRAFT);
     useEditorStore.getState().insertAfter(hero!.id);
@@ -205,7 +234,7 @@ describe('BlocksPanel', () => {
       const { user, ydoc } = renderWithDraft(
         <BlocksPanel selectedBlockId={about?.id ?? null} onAdded={() => {}} />
       );
-      expect(screen.getByText(/Neue Bausteine kommen hinter „Profil“/)).toBeInTheDocument();
+      expect(screen.getByText(/Neue Bausteine kommen hinter „Kopfbereich“/)).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: /^Zitat/ }));
       expect(types(ydoc)[1]).toBe('quote');
     } finally {
@@ -215,7 +244,7 @@ describe('BlocksPanel', () => {
 
   it('offers no hero and greys out types at their limit', () => {
     renderWithDraft(<BlocksPanel selectedBlockId={null} onAdded={() => {}} />);
-    expect(screen.queryByRole('button', { name: /^Profil/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Kopfbereich/ })).toBeNull();
     expect(screen.getByRole('button', { name: /^Kontakt/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: /^Themen/ })).toBeEnabled();
   });
@@ -303,7 +332,7 @@ describe('PagePanel pages', () => {
     expect(screen.getByLabelText('Titel der Unterseite')).toHaveValue('Über mich');
     expect(screen.getByLabelText('Pfad')).toHaveValue('ueber-mich');
     // The outline now lists the further page's blocks only.
-    expect(screen.queryByRole('button', { name: 'Profil' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Kopfbereich' })).toBeNull();
   });
 
   it('adds a page from a template after the current page and switches to it', async () => {
@@ -425,7 +454,7 @@ describe('BlocksPanel on a further page', () => {
       <BlocksPanel selectedBlockId={text.id} onAdded={() => {}} />,
       withPages(further('p2', 'ueber-mich', 'Über mich', [text]))
     );
-    expect(screen.queryByRole('button', { name: /^Profil/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Kopfbereich/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: /^Zitat/ }));
     const pages = decodeSiteDraft(ydoc).pages;
     expect(pages[1]?.blocks.map((b) => b.type)).toEqual(['text', 'quote']);

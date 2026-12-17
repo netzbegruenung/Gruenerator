@@ -234,12 +234,12 @@ function BlockRow({ block, index, blocks, label, selected, onSelect, onDelete }:
                 }}
               >
                 <FiCopy aria-hidden="true" />
-                Doppeln
+                Duplizieren
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onSelect={() => onDelete(index)}>
                 <FiTrash2 aria-hidden="true" />
-                Löschen
+                Baustein löschen
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

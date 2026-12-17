@@ -259,6 +259,25 @@ describe('applySiteOps', () => {
     expect(blockOf(after, 'themes').columns).toBe(2);
   });
 
+  it('sets the own headings of themes and actions', () => {
+    const ydoc = seeded();
+    const draft = decodeSiteDraft(ydoc);
+    const themes = blockOf(draft, 'themes');
+    const actions = blockOf(draft, 'actions');
+    const revs = siteDraftRevs(draft);
+    const result = applySiteOps(
+      ydoc,
+      ops([
+        { op: 'set_block', block: themes.id, rev: revs[themes.id], title: 'Wofür ich stehe' },
+        { op: 'set_block', block: actions.id, rev: revs[actions.id], title: 'Sei dabei' },
+      ])
+    );
+    expect(result.ok).toBe(true);
+    const after = decodeSiteDraft(ydoc);
+    expect(blockOf(after, 'themes').title).toBe('Wofür ich stehe');
+    expect(blockOf(after, 'actions').title).toBe('Sei dabei');
+  });
+
   it('refuses a variant the block type does not have and a column count out of range', () => {
     const ydoc = seeded();
     const draft = decodeSiteDraft(ydoc);

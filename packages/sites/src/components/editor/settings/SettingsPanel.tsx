@@ -1,7 +1,7 @@
 import { siteLegalSchema } from '@gruenerator/contracts';
 import { variantPreview } from '@gruenerator/sites-design';
 import { Button, Switch } from '@gruenerator/ui';
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { FiCheck, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 
 import { useDraft } from '../../../draft/SiteDraftContext';
@@ -17,12 +17,14 @@ import { LegalPanel } from '../legal/LegalPanel';
 
 import { AddressField } from './AddressField';
 import { DomainSettings } from './DomainSettings';
+import { MenuSettings } from './MenuSettings';
 import { VARIANT_LABELS, VariantPicker } from './VariantPicker';
 
-type SettingsView = 'list' | 'farben' | 'adresse' | 'impressum';
+type SettingsView = 'list' | 'farben' | 'menue' | 'adresse' | 'impressum';
 
 /** A publish issue or a click on the page asks for a field: open the subview that holds it. */
 function viewFor(field: FocusedField | null): SettingsView | null {
+  if (field?.panel === 'settings' && field.path === 'nav') return 'menue';
   if (field?.panel === 'legal') return 'impressum';
   if (field?.panel === 'settings') return 'adresse';
   return null;
@@ -175,43 +177,47 @@ function Row({
   );
 }
 
+/**
+ * A subview: the panel's title row names it (`settingsTitle`), so it brings only the way back
+ * and labels itself for screen readers by that title.
+ */
 function Subview({
   title,
-  headingId,
   onBack,
   children,
 }: {
   title: string;
-  headingId: string;
   onBack: () => void;
   children: ReactNode;
 }) {
+  const setSettingsTitle = useEditorStore((s) => s.setSettingsTitle);
+  useEffect(() => {
+    setSettingsTitle(title);
+    return () => setSettingsTitle(null);
+  }, [title, setSettingsTitle]);
   return (
-    <div>
+    <section aria-label={title}>
       <button
         type="button"
         onClick={onBack}
-        className="-ml-1 mb-2 flex min-h-11 items-center gap-1 rounded-md px-1 font-semibold text-primary-600 hover:underline focus-visible:outline-2 focus-visible:outline-primary-600 dark:text-primary-400"
+        className="-ml-1 mb-3 flex min-h-11 items-center gap-1 rounded-md px-1 font-semibold text-primary-600 hover:underline focus-visible:outline-2 focus-visible:outline-primary-600 dark:text-primary-400"
       >
         <FiChevronLeft aria-hidden="true" className="size-5" />
         Einstellungen
       </button>
-      <h2 id={headingId} className="mb-4 text-2xl font-bold text-foreground">
-        {title}
-      </h2>
       {children}
-    </div>
+    </section>
   );
 }
 
 function VariantStatus() {
   const variant = useDraft((d) => d.variant);
   const blocks = useDraft((d) => d.pages[0]?.blocks ?? []);
-  const hasPortrait = useDraft((d) => d.profile_image !== '');
   const locale = useSiteLocale();
-  const colours = [
-    ...new Set(variantPreview(blocks, hasPortrait, variant, locale).map((b) => b.colour)),
-  ].slice(0, 3);
+  const colours = [...new Set(variantPreview(blocks, variant, locale).map((b) => b.colour))].slice(
+    0,
+    3
+  );
   return (
     <>
       <span aria-hidden="true" className="flex -space-x-1">
@@ -237,15 +243,16 @@ export function SettingsPanel() {
   const openSupport = useSitesSupport();
   const focusedField = useEditorStore((s) => s.focusedField);
   const isAdmin = role === 'admin';
-  const [view, setView] = useState<SettingsView>(() =>
-    isAdmin ? (viewFor(focusedField) ?? 'list') : 'list'
-  );
+  // The menu is open to everyone who edits; address and Impressum are admin-only.
+  const allowed = (view: SettingsView | null) =>
+    view === 'menue' || (isAdmin && view !== null) ? view : null;
+  const [view, setView] = useState<SettingsView>(() => allowed(viewFor(focusedField)) ?? 'list');
 
   // A new focus request while the panel is open switches to its subview (state from props).
   const [seenField, setSeenField] = useState(focusedField);
   if (focusedField !== seenField) {
     setSeenField(focusedField);
-    const next = isAdmin ? viewFor(focusedField) : null;
+    const next = allowed(viewFor(focusedField));
     if (next) setView(next);
   }
 
@@ -255,20 +262,26 @@ export function SettingsPanel() {
   let content: ReactNode;
   if (view === 'farben') {
     content = (
-      <Subview title="Farben" headingId="settings-colours" onBack={back}>
+      <Subview title="Farben" onBack={back}>
         <VariantPicker />
+      </Subview>
+    );
+  } else if (view === 'menue') {
+    content = (
+      <Subview title="Menü" onBack={back}>
+        <MenuSettings />
       </Subview>
     );
   } else if (view === 'adresse' && isAdmin) {
     content = (
-      <Subview title="Adresse" headingId="settings-address" onBack={back}>
+      <Subview title="Adresse" onBack={back}>
         <AddressSettings />
         <DomainSettings siteId={site.id} />
       </Subview>
     );
   } else if (view === 'impressum' && isAdmin) {
     content = (
-      <Subview title="Impressum" headingId="settings-legal" onBack={back}>
+      <Subview title="Impressum" onBack={back}>
         <LegalPanel />
       </Subview>
     );
@@ -281,6 +294,11 @@ export function SettingsPanel() {
       <>
         <Group id="settings-group-look" title="Aussehen">
           <Row title="Farben" status={<VariantStatus />} onClick={() => setView('farben')} />
+          <Row
+            title="Menü"
+            detail="Punkte umbenennen oder ausblenden"
+            onClick={() => setView('menue')}
+          />
         </Group>
         <Group id="settings-group-pages" title="Seiten">
           <MultiPageRow />

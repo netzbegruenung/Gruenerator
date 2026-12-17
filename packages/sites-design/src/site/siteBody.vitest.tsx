@@ -1,4 +1,8 @@
-import { type PublishedSiteSnapshot, type SiteBlock } from '@gruenerator/contracts';
+import {
+  HERO_FALLBACK_BACKDROP,
+  type PublishedSiteSnapshot,
+  type SiteBlock,
+} from '@gruenerator/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
@@ -43,9 +47,11 @@ describe('SiteBody', () => {
     expect(full).toContain('data-ground="photo"');
     expect(full).toContain('fetchPriority="high"');
     expect(full).toContain('data-field="site_title"');
+    // Without a portrait the stock photo fills the head, still as the portrait's field.
     const bare = hero(html({ ...s, profile_image: '' }, 'preview'));
-    expect(bare).toContain('data-ground="deep"');
-    expect(bare).toContain('data-field="profile_image" data-empty=""');
+    expect(bare).toContain('data-ground="photo"');
+    expect(bare).toContain(HERO_FALLBACK_BACKDROP);
+    expect(bare).toContain('data-field="profile_image"');
   });
 
   it('paints the header white in every variant, even when an old row asks for colour', () => {
@@ -57,13 +63,14 @@ describe('SiteBody', () => {
     }
   });
 
-  it('lays the header over the photo of a full-bleed or card hero only', () => {
+  it('lays the header over the photo of a full-bleed or card hero only, own or stock', () => {
     const header = (markup: string) => /<header[^>]*>/.exec(markup)?.[0] ?? '';
     for (const layout of ['vollbild', 'karte'] as const) {
       const s = withBlock(fullSnapshot(), 'hero', { layout });
       expect(header(html(s))).toContain('data-over-photo=""');
       expect(header(html(s))).toContain('data-ground="photo"');
-      expect(header(html({ ...s, profile_image: '' }))).toBe('<header data-ground="paper">');
+      // The stock photo stands in for a missing portrait: the header lies over it too.
+      expect(header(html({ ...s, profile_image: '' }))).toContain('data-over-photo=""');
     }
     expect(header(html(fullSnapshot()))).toBe('<header data-ground="paper">');
   });
@@ -180,10 +187,20 @@ describe('SiteBody', () => {
     expect(out.match(/loading="eager"/g)).toHaveLength(1);
     expect(out).not.toMatch(/<img(?![^>]*alt="")[^>]*>/);
   });
-  it('wraps long words in the name, tagline and contact links', () => {
+  it('wraps long words in the name and tagline', () => {
     const out = html(maxSnapshot());
     expect(out).toMatch(/<h1[^>]*class="[^"]*site:wrap-anywhere/);
-    expect(out).toMatch(/href="mailto:[^"]*"[^>]*class="[^"]*site:wrap-anywhere/);
+  });
+  it('lists e-mail, phone and networks as icons that name what they open', () => {
+    const out = html(fullSnapshot());
+    const contact = out.slice(out.indexOf('data-block-type="contact"'), out.indexOf('<footer'));
+    expect(contact).toMatch(
+      /href="mailto:max@example\.org" aria-label="E-Mail: max@example\.org" title="E-Mail: max@example\.org"/
+    );
+    expect(contact).toMatch(/href="tel:\+4930123456" aria-label="Telefon: \+49 30 123456"/);
+    // Icons only: the address is no longer text on the page.
+    expect(contact).not.toContain('>max@example.org<');
+    expect(contact.indexOf('mailto:')).toBeLessThan(contact.indexOf('tel:'));
   });
   it('names the party by locale in the footer', () => {
     expect(html(fullSnapshot({ locale: 'de-AT' }))).toContain('Die Grünen – Die Grüne Alternative');
@@ -329,13 +346,13 @@ describe('block list', () => {
     const editing = renderToStaticMarkup(
       <SiteBody snapshot={s} links={links} mode="preview" edit={edit} />
     );
-    expect(editing).toMatch(/<section[^>]*data-block-type="about"[^>]*data-editor-hidden=""/);
+    expect(editing).toMatch(/<section[^>]*data-block-type="about"[^>]*data-editor-hidden="hidden"/);
     expect(grounds(editing)).toEqual(grounds(html(fullSnapshot())));
     expect(sections(html(s, 'preview'))).not.toContain('about');
     expect(sections(html(s))).not.toContain('about');
   });
 
-  it("puts the editor's row in place of a hidden block's content", () => {
+  it("lays the editor's mark over a hidden block's content", () => {
     const edit = {
       text: () => null,
       richText: () => null,
@@ -350,7 +367,7 @@ describe('block list', () => {
       <SiteBody snapshot={s} links={links} mode="preview" edit={edit} />
     );
     expect(editing).toMatch(
-      /<section[^>]*data-block-type="about"[^>]*data-editor-hidden=""[^>]*><p id="[^"]+-titel" data-row="[^"]+">ausgeblendet<\/p><\/section>/
+      /<section[^>]*data-block-type="about"[^>]*data-editor-hidden="hidden"[^>]*><p id="[^"]+-titel" data-row="[^"]+">ausgeblendet<\/p><div/
     );
   });
 
@@ -379,10 +396,10 @@ describe('block list', () => {
         />
       );
     expect(editing([])).toMatch(
-      /<section[^>]*data-block-type="posts"[^>]*data-editor-hidden=""[^>]*><p[^>]*>empty<\/p><\/section>/
+      /<section[^>]*data-block-type="posts"[^>]*data-editor-hidden="empty"[^>]*><p[^>]*>empty<\/p><\/section>/
     );
     expect(editing(SAMPLE_POSTS)).not.toMatch(
-      /<section[^>]*data-block-type="posts"[^>]*data-editor-hidden=""/
+      /<section[^>]*data-block-type="posts"[^>]*data-editor-hidden="empty"/
     );
   });
 

@@ -1,8 +1,10 @@
 import {
+  completeSocialLink,
   isRichTextDocEmpty,
   type PublishedSiteSnapshot,
   type SiteBlock,
   type SiteBlockType,
+  sitesSocialPlatformSchema,
 } from '@gruenerator/contracts';
 
 import { safeHref, telHref } from './links.js';
@@ -76,7 +78,10 @@ export function isBlockEmpty(block: SiteBlock, snapshot: PublishedSiteSnapshot):
       return (
         safeHref(`mailto:${snapshot.contact_email.trim()}`) === null &&
         telHref(snapshot.contact_phone) === null &&
-        !Object.values(snapshot.social_links).some((link) => safeHref(link) !== null)
+        !sitesSocialPlatformSchema.options.some((platform) => {
+          const link = snapshot.social_links[platform];
+          return link !== undefined && safeHref(completeSocialLink(platform, link)) !== null;
+        })
       );
   }
 }

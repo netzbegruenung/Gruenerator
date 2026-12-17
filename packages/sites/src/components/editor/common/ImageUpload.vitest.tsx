@@ -25,7 +25,7 @@ describe('ImageUpload', () => {
 
   it('shows no actions until the picture is clicked', () => {
     render(<ImageUpload value="/a.png" onChange={vi.fn()} />);
-    for (const name of ['Bild ändern', 'Entfernen']) {
+    for (const name of ['Bild ändern…', 'Bild entfernen']) {
       expect(screen.queryByRole('menuitem', { name })).toBeNull();
     }
   });
@@ -34,7 +34,7 @@ describe('ImageUpload', () => {
     const onChange = vi.fn();
     render(<ImageUpload value="/a.png" onChange={onChange} />);
     await userEvent.click(screen.getByRole('button', { name: 'Bild ändern' }));
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Entfernen' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Bild entfernen' }));
     expect(onChange).toHaveBeenCalledWith('');
   });
 
@@ -49,7 +49,7 @@ describe('ImageUpload', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Bild ändern' }));
     const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
-    expect(items).toEqual(['Bild ändern', 'Entfernen', 'PositionEigene Position']);
+    expect(items).toEqual(['Bild ändern…', 'PositionEigene Position', 'Bild entfernen']);
     await userEvent.click(screen.getByRole('menuitem', { name: /Position/ }));
     await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Unten rechts' }));
     expect(onFocus).toHaveBeenCalledWith({ x: 100, y: 100 });
@@ -76,7 +76,7 @@ describe('ImageUpload', () => {
   it('Bild ändern opens the picker for a set picture', async () => {
     render(<ImageUpload value="/a.png" onChange={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: 'Bild ändern' }));
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Bild ändern' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Bild ändern…' }));
     expect(useSiteImagePickerStore.getState().onPick).not.toBeNull();
     useSiteImagePickerStore.getState().close();
   });
