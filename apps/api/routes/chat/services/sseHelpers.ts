@@ -944,9 +944,11 @@ export const CHAT_WARNINGS = {
     severity: 'info',
     attribution: 'user',
   },
+  // No longer sent since 17.12.2026 — a failed run now ends the turn with
+  // `DEEP_RESEARCH_UNAVAILABLE_ANSWER`. Kept because the code is F0.
   deep_agent_failed: {
     message:
-      'Der Recherche-Agent konnte den Bericht nicht fertigstellen — ich habe stattdessen direkt geantwortet. Dein Kontingent bleibt erhalten.',
+      'Der Recherche-Agent konnte den Bericht nicht fertigstellen. Dein Kontingent bleibt erhalten.',
     severity: 'warning',
     attribution: 'system',
   },

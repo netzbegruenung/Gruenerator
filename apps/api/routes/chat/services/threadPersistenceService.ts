@@ -348,7 +348,7 @@ export async function resolveToolGrant(
  * Without this a deep-research turn that dies during synthesis loses all 20
  * citations: the handler returns before `persistAssistantResponse`, and
  * `discardPendingAssistantIfEmpty` then drops the still-empty placeholder. The
- * retry pays for the whole Linkup run again and `getRecentThreadSources` has
+ * retry pays for the whole search run again and `getRecentThreadSources` has
  * nothing to rehydrate.
  *
  * Deliberately finalized as a normal `complete` row carrying a short German
@@ -361,7 +361,7 @@ export async function persistSourcesOnFailure(
   noticeText: string,
   searchResults: SearchResult[],
   /** Query that produced them — the key {@link getKeptResearchForRetry} matches
-   *  on, so a retry of the SAME question can skip the Linkup run entirely. */
+   *  on, so a retry of the SAME question can skip the search run entirely. */
   researchQuery?: string
 ): Promise<boolean> {
   if (searchResults.length === 0) return false;
@@ -385,7 +385,7 @@ function normalizeResearchQuery(q: string): string {
  * The research a FAILED turn already paid for, if the newest assistant message
  * kept it and the user is asking the very same thing again.
  *
- * A deep-research run costs ~17s and a Linkup call; the retry after a generation
+ * A deep-research run costs ~17s and a paid search; the retry after a generation
  * failure re-ran the whole thing (observed live) although the sources were on
  * the thread 36 seconds earlier. Deliberately only the NEWEST assistant row:
  * once a normal answer follows, the retry window is over and a fresh question

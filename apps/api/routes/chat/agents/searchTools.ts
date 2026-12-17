@@ -203,24 +203,12 @@ export interface CreateSearchToolsOptions {
   enabledToolKeys?: readonly string[];
   /**
    * Did the user ask for a thorough research in so many words? Only then may a
-   * `tiefe: 'tiefenrecherche'` tool call actually reach Linkup's deep engine;
+   * `tiefe: 'tiefenrecherche'` tool call actually reach the engine's deep setting;
    * otherwise it is clamped one step down. The tier the model names is a REQUEST,
    * not authority — "nutze sie sparsam" in a tool description is documentation,
    * not enforcement, and a paid engine setting needs enforcement.
    */
   explicitDeepRequest?: boolean;
-  /**
-   * Does this turn get image hits? The CLASSIFIER decides, not the planner —
-   * either because the user asked for pictures in so many words, or because it
-   * judged the subject to be something you can look at (`bilder` in its JSON).
-   *
-   * The model has no argument for this any more. It used to (`bilder: true`), and
-   * that made an explicit image request depend on the planner remembering a flag
-   * one node after the question had already been answered. Briefly it was
-   * unconditional instead, which put stock photos under every question about a
-   * paragraph of law.
-   */
-  wantsImages?: boolean;
   /**
    * The user's own last message, mention tokens removed. Same role as
    * `explicitDeepRequest`: it is what a narrowing tool argument is checked
@@ -712,14 +700,11 @@ NICHT FÜR: Grüne Parteiprogramme (nutze gruenerator_search); den Überblick ü
         .optional()
         .default('general')
         // F0: persisted in tool-call arguments, so the name stays. Its function
-        // moved to `zeitraum` — on the Linkup path it only ever set a SearXNG
-        // category, i.e. nothing at all. It now buys a 30-day window.
+        // moved to `zeitraum`; it buys a 30-day window.
         .describe('Suchtyp: general (allgemein) oder news (nur die letzten 30 Tage)'),
-      // Default `gruendlich`, not `standard`. Both use Linkup's SAME engine depth
-      // and the SAME single paid call — `gruendlich` only raises maxResults 5→10
-      // and asks for the adjacent-keyword fan-out inside that call. Measured on
-      // three queries: 1978ms → 2986ms, i.e. one second for twice the material.
-      // `standard` as the default meant an open question ("wer war X") was
+      // Default `gruendlich`, not `standard`. Both use the SAME engine depth —
+      // `gruendlich` only raises maxResults 5→10 and picks them from a second
+      // result page. `standard` as the default meant an open question ("wer war X") was
       // answered from five snippets, which is not enough for a complete answer
       // and read to users as the product being thin.
       // The enum keeps all three tiers even though only two are offered above:
@@ -749,10 +734,6 @@ NICHT FÜR: Grüne Parteiprogramme (nutze gruenerator_search); den Überblick ü
         .array(z.string())
         .optional()
         .describe('Diese Domains überspringen, z.B. ["reddit.com"]. Reine Hostnamen.'),
-      // No `bilder`: the classifier decides (see `wantsImages` in the options).
-      // As a tool argument it made an explicit image request depend on the
-      // planner remembering a flag — one node after the classifier had already
-      // read the question and answered exactly that.
       // No `maxResults`: the tier owns the source count. Offered to the model it
       // became a second, unlabelled way to under-buy — measured live, a
       // `tiefe: gruendlich` call arrived with `maxResults: 5` and undid the tier.
@@ -809,10 +790,6 @@ NICHT FÜR: Grüne Parteiprogramme (nutze gruenerator_search); den Überblick ü
           ...(zeitraum && zeitraum !== 'anytime' ? { timeRange: zeitraum } : {}),
           ...(includeDomains.length > 0 ? { includeDomains } : {}),
           ...(excludeDomains.length > 0 ? { excludeDomains } : {}),
-          // The classifier's verdict, passed through — see `wantsImages`. The
-          // `maxResults` headroom keeps the images from eating the text hits, and
-          // the client shows three of them, so the proxy serves three files.
-          ...(options.wantsImages === true ? { includeImages: true } : {}),
           ...(options.userLocale === 'de-AT' ? { locale: 'de-AT' as const } : {}),
         });
         // Was wirklich gegriffen hat, steht im Ergebnis: eine verworfene
@@ -868,8 +845,8 @@ NICHT FÜR: Grüne Parteiprogramme (nutze gruenerator_search); den Überblick ü
   });
 
   // The separate `research` tool is gone: it was a second door into a different
-  // engine (Linkup depth=deep + sourcedAnswer, i.e. LINKUP wrote the answer)
-  // reachable by the word "recherchiere" alone. Recherche is now the upper two
+  // engine, one that wrote the answer itself, reachable by the word
+  // "recherchiere" alone. Recherche is now the upper two
   // tiers of `web_search`, so the answer — and every [N] in it — stays ours.
 
   // `direct_response` used to be mounted here behind an `includeDirectResponse`

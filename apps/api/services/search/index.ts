@@ -3,9 +3,6 @@
  * Provides unified access to all search-related services and utilities
  */
 
-// Export SearXNG Service (singleton instance)
-export { searxngService, default as SearxngServiceClass } from './SearxngService.js';
-
 // Export SearchResultProcessor utilities
 export {
   expandResultsToChunks,
@@ -27,12 +24,7 @@ export {
 export { splitCompositeQuestion } from './questionDecomposition.js';
 
 // Export retry strategy and circuit breaker
-export {
-  withRetry,
-  isRecoverableError,
-  CircuitBreaker,
-  searxngCircuit,
-} from './searchRetryStrategy.js';
+export { withRetry, isRecoverableError, CircuitBreaker } from './searchRetryStrategy.js';
 export type { RetryOptions } from './searchRetryStrategy.js';
 
 // Export temporal analyzer
@@ -83,13 +75,6 @@ export type { GroundingResult } from './CitationGrounder.js';
 
 // Export all types
 export type {
-  // SearxngService types
-  SearxngSearchOptions,
-  SearchResult,
-  ContentStats,
-  FormattedSearchResults,
-  ServiceStatus,
-
   // SearchResultProcessor types
   SearchResultInput,
   ExpandedChunkResult,
