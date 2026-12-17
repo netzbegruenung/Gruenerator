@@ -9,7 +9,7 @@
  */
 import { cn } from '@gruenerator/shared/utils';
 import { Button } from '@gruenerator/ui';
-import { forwardRef, type ComponentProps, type ReactNode } from 'react';
+import { forwardRef, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { FiCornerUpLeft, FiCornerUpRight, FiMonitor, FiSmartphone, FiTablet } from 'react-icons/fi';
 
 export type CanvasDevice = 'desktop' | 'tablet' | 'phone';
@@ -39,15 +39,26 @@ export function EditorTopBar({
   start,
   center,
   end,
+  compact = false,
+  className,
 }: {
   /** What is edited, for screen readers (the bar's heading). */
   title: string;
   start: ReactNode;
   center?: ReactNode;
   end: ReactNode;
+  /** The page is scrolled down: the bar gives the room to it, as the tab bar below does. */
+  compact?: boolean;
+  className?: string;
 }) {
   return (
-    <header className="relative flex h-14 shrink-0 items-center gap-xs border-b border-grey-200 bg-background-pure px-sm dark:border-grey-700 max-canvas-mobile:gap-xxs max-canvas-mobile:px-xs">
+    <header
+      style={{ '--topbar-h': compact ? '52px' : '64px' } as CSSProperties}
+      className={cn(
+        'relative flex h-[var(--topbar-h)] shrink-0 items-center gap-xs border-b border-grey-200 bg-background-pure px-sm transition-[height,background-color,border-color] duration-[280ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none dark:border-grey-700 max-canvas-mobile:gap-xxs max-canvas-mobile:px-xs',
+        className
+      )}
+    >
       <h1 className="sr-only">{title}</h1>
       <div className="flex min-w-0 items-center gap-xxs">{start}</div>
       {center && (
@@ -132,7 +143,7 @@ export function DeviceSwitch({
           className={cn(
             'relative',
             value === device
-              ? 'text-foreground after:absolute after:inset-x-2 after:-bottom-[10px] after:h-0.5 after:rounded-full after:bg-foreground'
+              ? 'text-foreground after:absolute after:inset-x-2 after:bottom-[calc((36px-var(--topbar-h))/2)] after:h-0.5 after:rounded-full after:bg-foreground'
               : ICON_TONE
           )}
         >

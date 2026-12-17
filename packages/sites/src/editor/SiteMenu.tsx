@@ -28,6 +28,8 @@ export interface SiteMenuEntry {
   destructive?: boolean;
   /** Has its own control in the desktop bar; only the phone menu lists it. */
   phoneOnly?: boolean;
+  /** Has its own control in the web bar on every screen; only the app's native menu lists it. */
+  nativeOnly?: boolean;
   /** Starts a new group: a line before it. */
   separated?: boolean;
 }
@@ -59,7 +61,7 @@ export function SiteMenu({ title, status, entries, badge, note, triggerRef }: Si
   // Runs once the sheet has closed, so a dialog it opens is not fighting the sheet for focus.
   const pending = useRef<SiteMenuEntry | null>(null);
 
-  const shown = isMobile ? entries : entries.filter((entry) => !entry.phoneOnly);
+  const shown = entries.filter((entry) => !entry.nativeOnly && (isMobile || !entry.phoneOnly));
 
   if (!isMobile) {
     if (shown.length === 0 && !status) return <span className={nameClass}>{title}</span>;
@@ -106,7 +108,7 @@ export function SiteMenu({ title, status, entries, badge, note, triggerRef }: Si
   if (shown.length === 0 && !status && !note) {
     return (
       <span className="flex min-w-0 items-center gap-xs">
-        <span className={nameClass}>{title}</span>
+        <PhoneName title={title} className={nameClass} />
         {badge}
       </span>
     );
@@ -121,7 +123,7 @@ export function SiteMenu({ title, status, entries, badge, note, triggerRef }: Si
           size="sm"
           className={cn('min-w-0 shrink font-semibold', TOUCH_TEXT)}
         >
-          <span className="truncate">{title}</span>
+          <PhoneName title={title} className="truncate" />
           {badge}
           <FiChevronDown className="text-grey-500" aria-hidden />
         </Button>
@@ -177,5 +179,22 @@ export function SiteMenu({ title, status, entries, badge, note, triggerRef }: Si
         </ul>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/**
+ * On a phone the bar has room for one word: „Anna“ reads better than „Anna Beis…“. Screen readers
+ * hear the whole name.
+ */
+function PhoneName({ title, className }: { title: string; className?: string }) {
+  const first = title.split(/\s+/)[0] ?? title;
+  if (first === title) return <span className={className}>{title}</span>;
+  return (
+    <>
+      <span aria-hidden="true" className={className}>
+        {first}
+      </span>
+      <span className="sr-only">{title}</span>
+    </>
   );
 }

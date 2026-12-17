@@ -48,7 +48,15 @@ import { useCurrentPage, useSyncCurrentPage } from './useCurrentPage';
 import { useNativeSiteBar } from './useNativeSiteBar';
 import { useUndoShortcuts } from './useUndoShortcuts';
 
-function DraftPreview({ site, editable }: { site: SiteData; editable: boolean }) {
+function DraftPreview({
+  site,
+  editable,
+  underBar = false,
+}: {
+  site: SiteData;
+  editable: boolean;
+  underBar?: boolean;
+}) {
   const latestPosts = useLatestPostsPreview(site.id);
   const locale = useSiteLocale();
   const draft = useDraft((d) => d);
@@ -81,10 +89,13 @@ function DraftPreview({ site, editable }: { site: SiteData; editable: boolean })
       'padding-bottom',
       floatingBar ? 'calc(88px + env(safe-area-inset-bottom))' : ''
     );
+    // The top bar lies over the page (`EditorHeader`): the page starts below it.
+    root.style.setProperty('padding-top', underBar ? '64px' : '');
     return () => {
       root.style.removeProperty('padding-bottom');
+      root.style.removeProperty('padding-top');
     };
-  }, [frameDoc, floatingBar, snapshot]);
+  }, [frameDoc, floatingBar, underBar, snapshot]);
   return (
     <div className="relative h-full w-full">
       {editable && <PreviewInteractions doc={frameDoc} />}
@@ -135,6 +146,8 @@ interface PreviewPaneProps {
   onViewChange: (view: PreviewView) => void;
   device: CanvasDevice;
   editable?: boolean;
+  /** The top bar lies over the preview: the page starts below it. */
+  underBar?: boolean;
 }
 
 export function PreviewPane({
@@ -143,6 +156,7 @@ export function PreviewPane({
   onViewChange,
   device,
   editable = true,
+  underBar = false,
 }: PreviewPaneProps) {
   const published = site.published_snapshot;
   const showLive = view === 'live' && published !== null;
@@ -185,7 +199,7 @@ export function PreviewPane({
             onPageLink={setPage}
           />
         ) : (
-          <DraftPreview site={site} editable={editable} />
+          <DraftPreview site={site} editable={editable} underBar={underBar} />
         )}
       </div>
     </div>
@@ -201,9 +215,9 @@ function PreviewInteractions({ doc }: { doc: Document | null }) {
   return null;
 }
 
-/** The header's height (44px plus its border); the desktop panel starts below it. */
+/** The header's height (border included); the desktop rail and panel start below it. */
 const EDITOR_CHROME_VARS = {
-  '--editor-topbar-height': '45px',
+  '--editor-topbar-height': '64px',
   '--image-studio-tab-bar-width': '76px',
 } as CSSProperties;
 
@@ -352,6 +366,8 @@ export function SiteEditor({
   const [view, setView] = useState<PreviewView>('draft');
   const [device, setDevice] = useState<CanvasDevice>('desktop');
   const previewButtonRef = useRef<HTMLButtonElement>(null);
+  const isMobile = useIsCanvasMobile();
+  const previewScrolled = useEditorStore((s) => s.previewScrolled);
   useLeaveWarning(session.state === 'ready' && session.save !== 'saved');
 
   // The editor store is module state: leave no selection or open panel behind for the next visit.
@@ -386,20 +402,26 @@ export function SiteEditor({
         shareReturnRef.current = from;
         setShareOpen(true);
       };
+      // The page runs under the top bar, which shrinks to glass while it scrolls down. Not for a
+      // viewer (no tools to make room for) and not where an editor's note sits under the bar.
+      const underBar = blog === null && (role === 'admin' || (role === 'editor' && isMobile));
+      const compactBar = underBar && previewScrolled;
       const header = {
         save: session.save,
+        overlay: underBar,
+        compact: compactBar,
         device,
         onDeviceChange: setDevice,
         onPreview: () => openPreview(previewButtonRef.current),
         onBack,
         previewButtonRef,
       };
-      // What the bar shows on a desktop and a phone lists in the site menu.
+      // What the web bar shows as a button: in the app's native bar it goes into the menu.
       const previewEntry: SiteMenuEntry = {
         key: 'preview',
         label: 'Vorschau',
         onSelect: openPreview,
-        phoneOnly: true,
+        nativeOnly: true,
       };
       const shareEntry: SiteMenuEntry = {
         key: 'share',
@@ -432,8 +454,17 @@ export function SiteEditor({
               is at the bottom and the panel is a sheet between page and tab bar. */}
             <div
               data-editor-chrome-root=""
-              style={EDITOR_CHROME_VARS}
-              className="relative flex h-dvh min-h-0 flex-col bg-grey-100 dark:bg-grey-800"
+              style={
+                {
+                  ...EDITOR_CHROME_VARS,
+                  '--editor-topbar-height': compactBar ? '52px' : '64px',
+                } as CSSProperties
+              }
+              className={cn(
+                'relative flex h-dvh min-h-0 flex-col bg-grey-100 dark:bg-grey-800',
+                // Rail and panel start below the bar and follow it when it shrinks.
+                '[&_.sidebar-panel]:transition-[top] [&_.sidebar-panel]:duration-[280ms] motion-reduce:[&_.sidebar-panel]:transition-none'
+              )}
             >
               {role === 'admin' ? (
                 <EditorTopBar
@@ -485,7 +516,7 @@ export function SiteEditor({
                 </div>
               )}
               {role !== 'viewer' && (
-                <div className="absolute bottom-0 left-0 top-[var(--editor-topbar-height)] z-[120] max-canvas-mobile:contents">
+                <div className="absolute bottom-0 left-0 top-[var(--editor-topbar-height)] z-[120] transition-[top] duration-[280ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none max-canvas-mobile:contents">
                   {rail}
                 </div>
               )}
@@ -518,6 +549,7 @@ export function SiteEditor({
                     onViewChange={setView}
                     device={device}
                     editable={role !== 'viewer'}
+                    underBar={underBar}
                   />
                 )}
               </div>

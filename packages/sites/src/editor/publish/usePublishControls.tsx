@@ -1,3 +1,4 @@
+import { useIsCanvasMobile } from '@ggraphic/editor-chrome';
 import { type SiteLegalDraft, type SitePublishIssue } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
 import { Button, Popover, PopoverAnchor, PopoverContent } from '@gruenerator/ui';
@@ -221,6 +222,7 @@ export function usePublishControls({
     },
   ];
 
+  const isPhone = useIsCanvasMobile();
   const publishLabel =
     status === 'live'
       ? 'Veröffentlicht'
@@ -240,12 +242,15 @@ export function usePublishControls({
             variant={status === 'live' ? 'ghost' : 'default'}
             onClick={() => void publish()}
             disabled={status === 'live' || busy}
+            title={publishLabel}
             className={cn(
               TOUCH_TEXT,
               status === 'live' && 'font-normal text-grey-600 dark:text-grey-400'
             )}
           >
-            {publishLabel}
+            {/* On a phone the long word took the room of the site name; the short one is also
+                the button's name there, so what is seen is what a voice command says. */}
+            {isPhone ? (status === 'live' ? 'Ist live' : 'Live') : publishLabel}
           </Button>
         )}
       </PopoverAnchor>

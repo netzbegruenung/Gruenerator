@@ -38,7 +38,7 @@ export function EditorSkeleton({
       )}
       {/* The editor's top bar (`EditorHeader`), zone by zone: back, site name and save state;
           the device widths in the middle; undo, redo, preview and publish. */}
-      <div className="relative flex h-14 shrink-0 items-center gap-xs border-b border-grey-200 bg-background-pure px-sm dark:border-grey-700 max-canvas-mobile:gap-xxs max-canvas-mobile:px-xs">
+      <div className="relative flex h-16 shrink-0 items-center gap-xs border-b border-grey-200 bg-background-pure px-sm dark:border-grey-700 max-canvas-mobile:gap-xxs max-canvas-mobile:px-xs">
         <Skeleton className="size-9 max-canvas-mobile:size-11" />
         <Skeleton className="ml-xs h-6 w-28" />
         <Skeleton className="ml-xs h-3 w-20 max-sm:hidden" />

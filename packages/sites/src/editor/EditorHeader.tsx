@@ -1,3 +1,4 @@
+import { cn } from '@gruenerator/shared/utils';
 import { useAnnouncement } from '@gruenerator/ui';
 import { type ReactNode, type Ref } from 'react';
 import { FiArrowLeft, FiEye } from 'react-icons/fi';
@@ -14,6 +15,7 @@ import {
   TopBarDivider,
   TopBarIconButton,
 } from './EditorTopBar';
+import { GLASS_BAR } from './floating/glass';
 import { useUndoShortcuts } from './useUndoShortcuts';
 
 export { CANVAS_DEVICE_WIDTH, type CanvasDevice } from './EditorTopBar';
@@ -41,6 +43,13 @@ interface EditorHeaderProps {
   editable?: boolean;
   /** The blog workspace shows no page: no device switch, no undo of the page. */
   workspace?: 'site' | 'blog';
+  /**
+   * The page runs under the bar (it gets the room at its top, see `DraftPreview`); scrolled down,
+   * `compact` shrinks the bar and turns it to glass, as the tab bar below does. A bar in the flow
+   * that resized would resize the preview and move its scroll position, which flips it back.
+   */
+  overlay?: boolean;
+  compact?: boolean;
 }
 
 /** The Website editor's bar (`EditorTopBar`), bound to the site draft and its history. */
@@ -56,6 +65,8 @@ export function EditorHeader({
   children,
   editable = true,
   workspace = 'site',
+  overlay = false,
+  compact = false,
 }: EditorHeaderProps) {
   const history = useDraftHistory();
   const onPage = workspace === 'site';
@@ -65,6 +76,8 @@ export function EditorHeader({
   return (
     <EditorTopBar
       title="Website bearbeiten"
+      compact={compact}
+      className={overlay ? cn('absolute inset-x-0 top-0 z-[100]', compact && GLASS_BAR) : undefined}
       start={
         <>
           {onBack && (
@@ -92,16 +105,10 @@ export function EditorHeader({
                 onUndo={history.undo}
                 onRedo={history.redo}
               />
-              {/* On a phone undo stands alone: preview moved into the site menu. */}
               <TopBarDivider className="max-md:hidden" />
             </>
           )}
-          <TopBarIconButton
-            ref={previewButtonRef}
-            label="Vorschau"
-            onClick={onPreview}
-            className="max-md:hidden"
-          >
+          <TopBarIconButton ref={previewButtonRef} label="Vorschau" onClick={onPreview}>
             <FiEye />
           </TopBarIconButton>
           {publish}

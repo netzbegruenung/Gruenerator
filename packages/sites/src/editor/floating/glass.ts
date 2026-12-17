@@ -12,3 +12,14 @@ export const GLASS = [
   '[@media(prefers-reduced-transparency:reduce)]:bg-white [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none',
   'dark:[@media(prefers-reduced-transparency:reduce)]:bg-grey-900',
 ].join(' ');
+
+/**
+ * The same material for the top bar once the site scrolls under it: edge to edge, so no ring or
+ * drop shadow, only a hairline below.
+ */
+export const GLASS_BAR = [
+  'border-black/[0.06] bg-white/72 backdrop-blur-xl backdrop-saturate-[1.8]',
+  'dark:border-white/10 dark:bg-grey-900/65',
+  '[@media(prefers-reduced-transparency:reduce)]:bg-white [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none',
+  'dark:[@media(prefers-reduced-transparency:reduce)]:bg-grey-900',
+].join(' ');
