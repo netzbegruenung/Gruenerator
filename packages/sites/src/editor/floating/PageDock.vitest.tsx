@@ -11,10 +11,24 @@ vi.mock('../../SitesContext', () => ({
   }),
 }));
 
+import { BASE_DRAFT } from '../../draft/testDoc';
+import { useEditorPrefs } from '../../stores/editorPrefsStore';
 import { useEditorStore } from '../../stores/editorStore';
 import { renderWithDraft } from '../../test/renderWithDraft';
 
 import { PageDock } from './PageDock';
+
+function setViewport(mobile: boolean) {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: mobile && query.includes('max-width'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+  );
+}
 
 function Address() {
   return <output aria-label="Adresse">{useLocation().pathname}</output>;
@@ -28,8 +42,12 @@ const renderDock = () =>
     </MemoryRouter>
   );
 
-const reset = () =>
+const reset = () => {
   useEditorStore.setState({ dockMenu: null, sidebarTab: null, pageId: null, selection: null });
+  useEditorPrefs.setState({ multiPage: false, layers: false });
+};
+const withPages = () => useEditorPrefs.setState({ multiPage: true });
+const withLayers = () => useEditorPrefs.setState({ layers: true });
 
 const scrollTo = (y: number) => {
   Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
@@ -38,24 +56,57 @@ const scrollTo = (y: number) => {
 
 describe('PageDock', () => {
   afterEach(() => {
+    vi.unstubAllGlobals();
     reset();
     scrollTo(0);
   });
 
-  it('names the page, the order and adding a block', async () => {
+  const buttonsOf = () =>
+    within(screen.getByRole('toolbar', { name: 'Seite' }))
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label'));
+
+  it('renders nothing until layers or pages are switched on', () => {
+    renderDock();
+    expect(screen.queryByRole('toolbar', { name: 'Seite' })).toBeNull();
+  });
+
+  it('offers only the layers of a one-page site', async () => {
+    withLayers();
     const { container } = renderDock();
-    const bar = screen.getByRole('toolbar', { name: 'Seite' });
-    expect(
-      within(bar)
-        .getAllByRole('button')
-        .map((b) => b.getAttribute('aria-label'))
-    ).toEqual(['Seite wechseln: Startseite', 'Reihenfolge der Bausteine', 'Baustein hinzufügen']);
+    expect(buttonsOf()).toEqual(['Ebenen']);
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('opens the block order and the pages, one at a time', async () => {
+  it('offers only the page switch when layers are off', () => {
+    withPages();
+    renderDock();
+    expect(buttonsOf()).toEqual(['Seite wechseln: Startseite']);
+  });
+
+  it('adds the page switch once more pages are switched on', () => {
+    withLayers();
+    withPages();
+    renderDock();
+    expect(buttonsOf()).toEqual(['Seite wechseln: Startseite', 'Ebenen']);
+  });
+
+  it('keeps the page switch while the site has subpages', () => {
+    withLayers();
+    renderWithDraft(
+      <MemoryRouter initialEntries={['/sites/anna']}>
+        <PageDock doc={document} handle="anna" postsLive={0} />
+      </MemoryRouter>,
+      { pages: [...BASE_DRAFT.pages, { id: 'p2', slug: 'themen', title: 'Themen', blocks: [] }] }
+    );
+    expect(buttonsOf()).toEqual(['Seite wechseln: Startseite', 'Ebenen']);
+  });
+
+  it('opens the layers and the pages, one at a time', async () => {
+    withLayers();
+    withPages();
     const { user } = renderDock();
-    await user.click(screen.getByRole('button', { name: 'Reihenfolge der Bausteine' }));
+    await user.click(screen.getByRole('button', { name: 'Ebenen' }));
     expect(screen.getByRole('list', { name: 'Bausteine der Seite' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Seite wechseln: Startseite' }));
     expect(screen.queryByRole('list', { name: 'Bausteine der Seite' })).toBeNull();
@@ -64,33 +115,45 @@ describe('PageDock', () => {
   });
 
   it('leads to the blog from the pages menu', async () => {
+    withPages();
     const { user } = renderDock();
     await user.click(screen.getByRole('button', { name: 'Seite wechseln: Startseite' }));
     await user.click(screen.getByRole('button', { name: /^Blog/ }));
     expect(screen.getByRole('status', { name: 'Adresse' })).toHaveTextContent('/sites/anna/blog');
   });
 
-  it('opens the block picker in the sidebar', async () => {
-    const { user } = renderDock();
-    await user.click(screen.getByRole('button', { name: 'Baustein hinzufügen' }));
-    expect(useEditorStore.getState().sidebarTab).toBe('bausteine');
-  });
-
   it('opens the pages menu when a publish issue points at a page field', () => {
+    withPages();
     renderDock();
     act(() => useEditorStore.getState().focusPath('page', 'pages.p2.slug'));
     expect(screen.getByRole('list', { name: 'Seiten der Website' })).toBeInTheDocument();
   });
 
+  it('shows only the page switch on a phone, the layers are in the tab bar', () => {
+    setViewport(true);
+    withLayers();
+    withPages();
+    renderDock();
+    expect(buttonsOf()).toEqual(['Seite wechseln: Startseite']);
+  });
+
+  it('renders nothing on a phone without more pages', () => {
+    setViewport(true);
+    withLayers();
+    renderDock();
+    expect(screen.queryByRole('toolbar', { name: 'Seite' })).toBeNull();
+  });
+
   it('shrinks to its icons on the way down and closes its menu', async () => {
+    withLayers();
     const { user } = renderDock();
-    await user.click(screen.getByRole('button', { name: 'Reihenfolge der Bausteine' }));
+    await user.click(screen.getByRole('button', { name: 'Ebenen' }));
     act(() => {
       scrollTo(10);
       scrollTo(60);
     });
     expect(useEditorStore.getState().dockMenu).toBeNull();
-    const label = screen.getByText('Reihenfolge');
+    const label = screen.getByText('Ebenen', { selector: 'span' });
     expect(label).toHaveClass('max-w-0');
     act(() => scrollTo(20));
     expect(label).not.toHaveClass('max-w-0');

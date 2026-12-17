@@ -32,6 +32,8 @@ vi.mock('../../../SitesContext', () => ({
   useSitesSupport: () => hoisted.openSupport.current,
 }));
 
+import { BASE_DRAFT } from '../../../draft/testDoc';
+import { useEditorPrefs } from '../../../stores/editorPrefsStore';
 import { useEditorStore } from '../../../stores/editorStore';
 import { renderWithDraft } from '../../../test/renderWithDraft';
 
@@ -45,6 +47,7 @@ describe('SettingsPanel', () => {
     hoisted.role.current = 'admin';
     hoisted.openSupport.current = null;
     useEditorStore.setState({ focusedField: null });
+    useEditorPrefs.setState({ multiPage: false, layers: false });
   });
 
   const openAddress = async (user: ReturnType<typeof renderWithDraft>['user']) =>
@@ -59,6 +62,35 @@ describe('SettingsPanel', () => {
     expect(screen.queryByRole('heading', { name: 'Hilfe' })).toBeNull();
   });
 
+  it('keeps „Mehrere Seiten“ off for a one-pager until switched on', async () => {
+    const { user } = renderWithDraft(<SettingsPanel />);
+    const multiPage = screen.getByRole('switch', { name: 'Mehrere Seiten' });
+    expect(multiPage).not.toBeChecked();
+    await user.click(multiPage);
+    expect(multiPage).toBeChecked();
+    expect(useEditorPrefs.getState().multiPage).toBe(true);
+  });
+
+  it('keeps „Ebenen“ off until switched on', async () => {
+    const { user } = renderWithDraft(<SettingsPanel />);
+    const layers = screen.getByRole('switch', { name: 'Ebenen' });
+    expect(layers).not.toBeChecked();
+    expect(layers).toHaveAccessibleDescription('Reihenfolge der Bausteine über der Vorschau');
+    await user.click(layers);
+    expect(layers).toBeChecked();
+    expect(useEditorPrefs.getState().layers).toBe(true);
+  });
+
+  it('locks „Mehrere Seiten“ on while the site has subpages', () => {
+    renderWithDraft(<SettingsPanel />, {
+      pages: [...BASE_DRAFT.pages, { id: 'p2', slug: 'themen', title: 'Themen', blocks: [] }],
+    });
+    const multiPage = screen.getByRole('switch', { name: 'Mehrere Seiten' });
+    expect(multiPage).toBeChecked();
+    expect(multiPage).toBeDisabled();
+    expect(multiPage).toHaveAccessibleDescription('Bleibt an, solange es Unterseiten gibt');
+  });
+
   it('opens a subview and leads back to the list', async () => {
     const { user } = renderWithDraft(<SettingsPanel />);
     await user.click(screen.getByRole('button', { name: /^Impressum/ }));
@@ -68,7 +100,7 @@ describe('SettingsPanel', () => {
     expect(screen.getByRole('heading', { name: 'Aussehen' })).toBeInTheDocument();
   });
 
-  it('shows an editor only the colours, and Support when the host hands it in', async () => {
+  it('shows an editor no Website group, and Support when the host hands it in', async () => {
     hoisted.role.current = 'editor';
     const openSupport = vi.fn();
     hoisted.openSupport.current = openSupport;

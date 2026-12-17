@@ -1,7 +1,7 @@
 import { siteLegalSchema } from '@gruenerator/contracts';
 import { variantPreview } from '@gruenerator/sites-design';
-import { Button } from '@gruenerator/ui';
-import { useState, type ReactNode } from 'react';
+import { Button, Switch } from '@gruenerator/ui';
+import { useId, useState, type ReactNode } from 'react';
 import { FiCheck, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 
 import { useDraft } from '../../../draft/SiteDraftContext';
@@ -10,6 +10,7 @@ import { type HandleCheck } from '../../../hooks/useHandleCheck';
 import { useSite, useSiteLocale } from '../../../hooks/useSite';
 import { useToast } from '../../../hooks/useToast';
 import { useSitesSupport } from '../../../SitesContext';
+import { useEditorPrefs, useMultiPage } from '../../../stores/editorPrefsStore';
 import { useEditorStore, type FocusedField } from '../../../stores/editorStore';
 import { handleApiError } from '../../../utils/errorHandler';
 import { LegalPanel } from '../legal/LegalPanel';
@@ -85,6 +86,59 @@ function Group({ id, title, children }: { id: string; title: string; children: R
       </h3>
       <ul className={`${CARD} divide-y divide-grey-200 dark:divide-grey-700`}>{children}</ul>
     </section>
+  );
+}
+
+/** „Mehrere Seiten“: off for a one-pager, and locked on while the site has subpages. */
+function MultiPageRow() {
+  const titleId = useId();
+  const detailId = useId();
+  const { enabled, locked } = useMultiPage();
+  const setMultiPage = useEditorPrefs((s) => s.setMultiPage);
+  return (
+    <li className="flex min-h-[60px] items-center gap-3 px-4 py-2">
+      <span className="min-w-0 flex-1">
+        <span id={titleId} className="block font-semibold text-foreground">
+          Mehrere Seiten
+        </span>
+        <span id={detailId} className="block text-sm text-grey-600 dark:text-grey-400">
+          {locked ? 'Bleibt an, solange es Unterseiten gibt' : 'Unterseiten neben der Startseite'}
+        </span>
+      </span>
+      <Switch
+        aria-labelledby={titleId}
+        aria-describedby={detailId}
+        checked={enabled}
+        disabled={locked}
+        onCheckedChange={setMultiPage}
+      />
+    </li>
+  );
+}
+
+/** „Ebenen“: the block order over the preview, off until someone wants it. */
+function LayersRow() {
+  const titleId = useId();
+  const detailId = useId();
+  const layers = useEditorPrefs((s) => s.layers);
+  const setLayers = useEditorPrefs((s) => s.setLayers);
+  return (
+    <li className="flex min-h-[60px] items-center gap-3 px-4 py-2">
+      <span className="min-w-0 flex-1">
+        <span id={titleId} className="block font-semibold text-foreground">
+          Ebenen
+        </span>
+        <span id={detailId} className="block text-sm text-grey-600 dark:text-grey-400">
+          Reihenfolge der Bausteine über der Vorschau
+        </span>
+      </span>
+      <Switch
+        aria-labelledby={titleId}
+        aria-describedby={detailId}
+        checked={layers}
+        onCheckedChange={setLayers}
+      />
+    </li>
   );
 }
 
@@ -228,6 +282,10 @@ export function SettingsPanel() {
         <Group id="settings-group-look" title="Aussehen">
           <Row title="Farben" status={<VariantStatus />} onClick={() => setView('farben')} />
         </Group>
+        <Group id="settings-group-pages" title="Seiten">
+          <MultiPageRow />
+          <LayersRow />
+        </Group>
         {isAdmin && (
           <Group id="settings-group-site" title="Website">
             <Row
@@ -268,7 +326,7 @@ export function SettingsPanel() {
   // Light grey behind the white cards, edge to edge of the panel (its padding is p-3, on a
   // phone px-5 pt-4 pb-5).
   return (
-    <div className="-m-3 min-h-[calc(100%+1.5rem)] bg-grey-50 p-3 max-canvas-mobile:-mx-5 max-canvas-mobile:-mt-4 max-canvas-mobile:-mb-5 max-canvas-mobile:px-5 max-canvas-mobile:pt-4 max-canvas-mobile:pb-5 dark:bg-grey-950">
+    <div className="-m-3 flex-1 bg-grey-50 p-3 max-canvas-mobile:-mx-5 max-canvas-mobile:-mt-4 max-canvas-mobile:-mb-5 max-canvas-mobile:px-5 max-canvas-mobile:pt-4 max-canvas-mobile:pb-5 dark:bg-grey-950">
       {content}
     </div>
   );

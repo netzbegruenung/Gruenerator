@@ -1,3 +1,4 @@
+import { useIsCanvasMobile } from '@ggraphic/editor-chrome';
 import { useCollaborators, PresenceAvatars } from '@gruenerator/collab';
 import {
   buildSitePreviewSnapshot,
@@ -52,6 +53,12 @@ function DraftPreview({ site, editable }: { site: SiteData; editable: boolean })
   const page = useCurrentPage();
   const setPage = useEditorStore((s) => s.setPage);
   const [frameDoc, setFrameDoc] = useState<Document | null>(null);
+  // On a phone the tab bar floats over the bottom of the preview (12px + 64px): the page gets
+  // that much room at its end, so its last block can scroll clear of the bar. A sheet open
+  // docks the bar under it, then the room is not needed.
+  const isMobile = useIsCanvasMobile();
+  const sheetOpen = useEditorStore((s) => s.sidebarTab !== null || s.elementPanel !== null);
+  const floatingBar = editable && isMobile && !sheetOpen;
   // The editable canvas keeps hidden blocks (marked), so they can be selected and shown again.
   const snapshot = useMemo(
     () =>
@@ -60,6 +67,17 @@ function DraftPreview({ site, editable }: { site: SiteData; editable: boolean })
       }),
     [draft, site.legal, locale, editable]
   );
+  useEffect(() => {
+    const root = frameDoc?.documentElement;
+    if (!root) return;
+    root.style.setProperty(
+      'padding-bottom',
+      floatingBar ? 'calc(88px + env(safe-area-inset-bottom))' : ''
+    );
+    return () => {
+      root.style.removeProperty('padding-bottom');
+    };
+  }, [frameDoc, floatingBar, snapshot]);
   return (
     <div className="relative h-full w-full">
       {editable && <PreviewInteractions doc={frameDoc} />}

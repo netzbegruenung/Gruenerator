@@ -30,6 +30,7 @@ vi.mock('../canvas/SelectionForm', () => ({
 import { removeSiteBlock } from '@gruenerator/contracts/site-ydoc';
 
 import { BASE_DRAFT, blocksOf } from '../../draft/testDoc';
+import { useEditorPrefs } from '../../stores/editorPrefsStore';
 import { useEditorStore } from '../../stores/editorStore';
 import { renderWithDraft } from '../../test/renderWithDraft';
 
@@ -54,6 +55,7 @@ const reset = () =>
     sidebarTab: null,
     focusedField: null,
     highlightedElement: null,
+    dockMenu: null,
   });
 
 function Location() {
@@ -76,6 +78,7 @@ const about = blocksOf(BASE_DRAFT).find((b) => b.type === 'about');
 
 beforeEach(() => {
   reset();
+  useEditorPrefs.setState({ layers: false });
   setViewport(false);
 });
 afterEach(() => {
@@ -161,6 +164,73 @@ describe('site sidebar', () => {
     const sheet = document.getElementById('canvas-sidebar-panel');
     expect(sheet?.tagName).toBe('SECTION');
     expect(sheet).toHaveAttribute('aria-label', 'Einstellungen');
+  });
+
+  it('floats as a pill over the preview on a phone, and docks under an open sheet', async () => {
+    setViewport(true);
+    const { user, container } = renderSidebar();
+    const nav = screen.getByRole('navigation', { name: 'Bereiche der Website' });
+    expect(nav).toHaveClass('absolute', 'rounded-[28px]', 'shadow-xl');
+    expect(nav).not.toHaveClass('order-2');
+    expect(await axe(container)).toHaveNoViolations();
+    await user.click(screen.getByRole('button', { name: 'Einstellungen' }));
+    expect(nav).toHaveClass('order-2');
+    expect(nav).not.toHaveClass('absolute');
+    // The bar still switches tabs while the sheet is open.
+    await user.click(screen.getByRole('button', { name: 'Bausteine hinzufügen' }));
+    expect(screen.getByRole('button', { name: 'Bausteine hinzufügen' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: 'Einstellungen' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+  });
+
+  describe('layers entry', () => {
+    const names = () =>
+      within(screen.getByRole('navigation', { name: 'Bereiche der Website' }))
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label'));
+
+    it('is off by default, on a phone and on the desktop', () => {
+      setViewport(true);
+      renderSidebar({ handle: 'anna' });
+      expect(names()).not.toContain('Ebenen');
+    });
+
+    it('is not on the desktop rail even when switched on', () => {
+      useEditorPrefs.setState({ layers: true });
+      renderSidebar({ handle: 'anna' });
+      expect(names()).not.toContain('Ebenen');
+    });
+
+    it('is not in the blog workspace', () => {
+      setViewport(true);
+      useEditorPrefs.setState({ layers: true });
+      renderSidebar({ handle: 'anna', blogOpen: true });
+      expect(names()).not.toContain('Ebenen');
+    });
+
+    it('opens the layers above the bar, and a tab replaces them', async () => {
+      setViewport(true);
+      useEditorPrefs.setState({ layers: true });
+      const { user, container } = renderSidebar({ handle: 'anna' });
+      expect(names().at(-1)).toBe('Ebenen');
+      const layers = screen.getByRole('button', { name: 'Ebenen' });
+      expect(layers).toHaveAttribute('aria-expanded', 'false');
+      await user.click(layers);
+      expect(layers).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByRole('list', { name: 'Bausteine der Seite' })).toBeInTheDocument();
+      expect(await axe(container)).toHaveNoViolations();
+      await user.click(screen.getByRole('button', { name: 'Einstellungen' }));
+      expect(useEditorStore.getState().dockMenu).toBeNull();
+      expect(screen.queryByRole('list', { name: 'Bausteine der Seite' })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Ebenen' }));
+      await user.click(screen.getByRole('button', { name: 'Ebenen' }));
+      expect(screen.queryByRole('list', { name: 'Bausteine der Seite' })).toBeNull();
+    });
   });
 
   it('leads to the blog workspace and back to the page with the panel open', async () => {
