@@ -37,7 +37,7 @@ describe('hero texts', () => {
     const portrait = hero(withHero({ layout: 'portrait' }));
     expect(portrait).toContain('Bündnis 90/Die Grünen');
     expect(h1(portrait)).toBe('Hallo, ich bin Max Muster!');
-    expect(hero(withHero({ layout: 'vollbild', claim }))).toContain('>Mitmachen</a>');
+    expect(hero(withHero({ layout: 'karte', claim }))).toContain('>Mitmachen</a>');
   });
 
   it('shows the own party line, greeting and button text', () => {
@@ -50,13 +50,13 @@ describe('hero texts', () => {
     expect(portrait).toContain('Direktkandidatin Pankow');
     expect(portrait).not.toContain('Bündnis 90/Die Grünen');
     expect(h1(portrait)).toBe('Moin, ich bin Max Muster!');
-    expect(hero(withHero({ layout: 'vollbild', claim, ...own }))).toContain('>Sei dabei</a>');
+    expect(hero(withHero({ layout: 'karte', claim, ...own }))).toContain('>Sei dabei</a>');
   });
 });
 
 describe('hero claim', () => {
   it('shows the claim with its highlighted word and one action on the photo', () => {
-    const markup = hero(withHero({ layout: 'vollbild', claim }));
+    const markup = hero(withHero({ layout: 'karte', claim }));
     expect(h1(markup)).toBe('Für ein Berlin, das zusammenhält');
     expect(markup).toMatch(/<span[^>]*data-highlight=""[^>]*>zusammenhält<\/span>/);
     expect(markup).not.toContain('data-field="tagline"');
@@ -114,8 +114,19 @@ describe('hero claim', () => {
     expect(markup).toContain('[--site-hero-scrim-alpha:var(--site-hero-scrim-text)]');
   });
 
+  it('keeps the claim short and low over an own portrait, without the action', () => {
+    const markup = hero(withHero({ layout: 'vollbild', claim }));
+    expect(markup).toMatch(/<h1[^>]*site:line-clamp-2/);
+    expect(markup).not.toContain('<a ');
+    expect(markup).toContain('site:pb-10');
+    // The stock photo has no face to keep free: the action stays.
+    const stock = { ...withHero({ layout: 'vollbild', claim }), profile_image: '' };
+    expect(hero(stock)).not.toContain('site:line-clamp-2');
+    expect(hero(stock)).toContain('href="#mitmachen"');
+  });
+
   it('links the action to the contact when the page has no join block', () => {
-    const s = withHero({ layout: 'vollbild', claim });
+    const s = withHero({ layout: 'karte', claim });
     const noActions = withBlocks(
       s,
       homeBlocks(s).filter((b) => b.type !== 'actions')

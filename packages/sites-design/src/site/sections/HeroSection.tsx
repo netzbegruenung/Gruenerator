@@ -106,8 +106,12 @@ function actionTarget(ctx: SectionContext): string | null {
 
 const HERO_BUTTON = `${PILL_LINK} site:bg-action site:px-6 site:font-[700] site:text-action-ink`;
 
-/** The claim and one action: the hero text once a claim is set (the name moves to the header). */
-function ClaimText({ ctx, place }: HeroProps) {
+/**
+ * The claim and one action: the hero text once a claim is set (the name moves to the header).
+ * Over an own portrait the claim keeps to two lines and goes without the action, so the face
+ * stays free; the editor shows the whole text while it is being written.
+ */
+function ClaimText({ ctx, place, onPortrait }: HeroProps & { onPortrait: boolean }) {
   const href = actionTarget(ctx);
   const labelField = blockField(place.block, 'buttonLabel');
   const label = place.block.buttonLabel?.trim() || ctx.copy.claimAction;
@@ -119,7 +123,9 @@ function ClaimText({ ctx, place }: HeroProps) {
         className={`site:w-full ${
           // The card is narrower than the photo: a smaller size keeps long words on one line.
           place.block.layout === 'karte' ? 'site:text-banner' : 'site:text-display'
-        } site:text-heading site:hyphens-manual site:wrap-anywhere`}
+        } site:text-heading site:hyphens-manual site:wrap-anywhere ${
+          onPortrait ? 'site:line-clamp-2 site:focus-within:line-clamp-none' : ''
+        }`}
       >
         {ctx.edit
           ? ctx.edit.richText(`blocks.${place.block.id}.claim`, ctx.copy.editClaim)
@@ -133,7 +139,7 @@ function ClaimText({ ctx, place }: HeroProps) {
               )
             )}
       </h1>
-      {ctx.edit ? (
+      {onPortrait ? null : ctx.edit ? (
         <span data-field={labelField} data-default-text="" className={HERO_BUTTON}>
           {ctx.edit.text(labelField, ctx.copy.claimAction)}
         </span>
@@ -176,7 +182,7 @@ function TextScrim({ large }: { large: boolean }) {
  * claim or a short window pushes the text up under the band.
  */
 const PHOTO_HERO =
-  'site:relative site:isolate site:bg-[var(--site-palette-deeper)] site:flex site:min-h-[min(88svh,56rem)] site:items-end site:overflow-hidden site:pb-section site:pt-[calc(var(--site-spacing-hero)+6.5rem)] site:md:pt-[calc(var(--site-spacing-hero)+9.25rem)]';
+  'site:relative site:isolate site:bg-[var(--site-palette-deeper)] site:flex site:min-h-[min(88svh,56rem)] site:items-end site:overflow-hidden site:pt-[calc(var(--site-spacing-hero)+6.5rem)] site:md:pt-[calc(var(--site-spacing-hero)+9.25rem)]';
 
 /**
  * Vollbild and Karte: the portrait (or the stock photo in its place) fills the head. `vollbild`
@@ -187,11 +193,21 @@ function PhotoHero({ ctx, place }: HeroProps) {
   const { snapshot } = ctx;
   const focus = snapshot.sections.profileImageFocus;
   const claim = heroShowsClaim(place.block);
-  const text = claim ? <ClaimText ctx={ctx} place={place} /> : <HeroText ctx={ctx} place={place} />;
+  // An own portrait on the full photo: the text sits low and short, off the face.
+  const onPortrait = place.block.layout === 'vollbild' && snapshot.profile_image !== '';
+  const text = claim ? (
+    <ClaimText ctx={ctx} place={place} onPortrait={onPortrait} />
+  ) : (
+    <HeroText ctx={ctx} place={place} />
+  );
 
   return (
     // The deeper green under the photo keeps the white text readable while the photo loads.
-    <Section ctx={ctx} place={place} className={PHOTO_HERO}>
+    <Section
+      ctx={ctx}
+      place={place}
+      className={`${PHOTO_HERO} ${onPortrait ? 'site:pb-10 site:md:pb-12' : 'site:pb-section'}`}
+    >
       <SiteImage
         url={heroBackdrop(snapshot.profile_image)}
         slot="heroBackdrop"
