@@ -26,15 +26,27 @@ import {
   type SitePage,
   type SitePageTemplateId,
 } from '@gruenerator/contracts';
-import { Button, Input, cn } from '@gruenerator/ui';
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Input,
+  cn,
+} from '@gruenerator/ui';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   FiArrowDown,
   FiArrowUp,
+  FiChevronRight,
   FiCopy,
   FiEye,
   FiEyeOff,
+  FiFileText,
   FiHome,
+  FiMoreHorizontal,
   FiPlus,
   FiTrash2,
 } from 'react-icons/fi';
@@ -49,13 +61,6 @@ import { ConfirmAlert } from '../publish/DeleteSiteDialog';
 import { useCurrentPage } from '../useCurrentPage';
 
 import { blockLabels } from './blockLabels';
-
-interface PagePanelProps {
-  selectedBlockId: string | null;
-  onSelectBlock: (blockId: string) => void;
-  /** The site's address, shown in front of a page's path. */
-  handle?: string;
-}
 
 /**
  * A row action. An unavailable action stays focusable (`aria-disabled`) instead of `disabled`:
@@ -146,7 +151,7 @@ function BlockRow({ block, index, blocks, label, selected, onSelect, onDelete }:
       ref={setNodeRef}
       style={{ transform: DndCSS.Transform.toString(transform), transition }}
       className={cn(
-        'flex items-center gap-1 rounded-lg border bg-[var(--editor-surface)] px-2 py-1',
+        'flex min-h-[52px] items-center gap-1 rounded-lg border bg-[var(--editor-surface)] px-2 py-1',
         selected
           ? 'border-[var(--editor-accent)] bg-[var(--editor-active-bg)]'
           : 'border-[var(--editor-border)]',
@@ -183,50 +188,61 @@ function BlockRow({ block, index, blocks, label, selected, onSelect, onDelete }:
         {/* The crossed-out eye and the muted name show it; the word would crowd the name out. */}
         {hidden && <span className="sr-only">Ausgeblendet</span>}
       </button>
-      {!spec.pinned && (
-        <div role="group" aria-label={`${label}: Aktionen`} className="flex shrink-0">
+      {spec.pinned ? (
+        <span className="shrink-0 pr-2 text-sm text-[var(--editor-text-muted)]">immer oben</span>
+      ) : (
+        <div className="flex shrink-0 items-center">
           <RowButton
-            label={`${label} nach oben`}
-            unavailable={cannotMoveUp}
-            reason={
-              index === 1 && blocks[0]?.type === 'hero' ? 'Das Profil bleibt oben' : undefined
-            }
-            onClick={() => actions.moveBlock(block.id, index - 1)}
-          >
-            <FiArrowUp />
-          </RowButton>
-          <RowButton
-            label={`${label} nach unten`}
-            unavailable={index === blocks.length - 1}
-            reason="Steht schon unten"
-            onClick={() => actions.moveBlock(block.id, index + 1)}
-          >
-            <FiArrowDown />
-          </RowButton>
-          <RowButton
-            label={hidden ? `${label} einblenden` : `${label} ausblenden`}
+            label={hidden ? `Einblenden: ${label}` : `Ausblenden: ${label}`}
             onClick={() => actions.setBlockHidden(block.id, !hidden)}
           >
             {hidden ? <FiEyeOff /> : <FiEye />}
           </RowButton>
-          <RowButton
-            label={`${label} doppeln`}
-            unavailable={full || atTypeMax}
-            reason={
-              atTypeMax
-                ? 'Gibt es nur einmal pro Seite'
-                : `Die Seite hat schon ${SITE_BLOCKS_MAX} Bausteine`
-            }
-            onClick={() => {
-              const id = actions.duplicateBlock(block.id);
-              if (id) onSelect(id);
-            }}
-          >
-            <FiCopy />
-          </RowButton>
-          <RowButton label={`${label} löschen`} onClick={() => onDelete(index)}>
-            <FiTrash2 />
-          </RowButton>
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={`Mehr zu: ${label}`}>
+                <FiMoreHorizontal aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="z-[1030]">
+              <DropdownMenuItem
+                disabled={cannotMoveUp}
+                onSelect={() => actions.moveBlock(block.id, index - 1)}
+              >
+                <FiArrowUp aria-hidden="true" />
+                Nach oben
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={index === blocks.length - 1}
+                onSelect={() => actions.moveBlock(block.id, index + 1)}
+              >
+                <FiArrowDown aria-hidden="true" />
+                Nach unten
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={full || atTypeMax}
+                title={
+                  atTypeMax
+                    ? 'Gibt es nur einmal pro Seite'
+                    : full
+                      ? `Die Seite hat schon ${SITE_BLOCKS_MAX} Bausteine`
+                      : undefined
+                }
+                onSelect={() => {
+                  const id = actions.duplicateBlock(block.id);
+                  if (id) onSelect(id);
+                }}
+              >
+                <FiCopy aria-hidden="true" />
+                Duplizieren
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={() => onDelete(index)}>
+                <FiTrash2 aria-hidden="true" />
+                Baustein löschen
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       )}
     </li>
@@ -237,11 +253,15 @@ function BlockRow({ block, index, blocks, label, selected, onSelect, onDelete }:
  * The current page's blocks in order: select one, move it (drag the grip, the keyboard on the
  * grip or the arrows), hide it, duplicate it or delete it.
  */
-function BlockOutline({
+export function BlockOutline({
   page,
   selectedBlockId,
   onSelectBlock,
-}: Omit<PagePanelProps, 'handle'> & { page: SitePage }) {
+}: {
+  page: SitePage;
+  selectedBlockId: string | null;
+  onSelectBlock: (blockId: string) => void;
+}) {
   const blocks = page.blocks;
   const actions = useDraftActions();
   const labels = blockLabels(blocks);
@@ -359,7 +379,7 @@ const TEMPLATE_UI: Record<SitePageTemplateId, { label: string; description: stri
 const pageName = (page: SitePage): string => page.title.trim() || 'Ohne Titel';
 
 /** "Startseite" and the further pages: switch between them, add a further page from a template. */
-function PageList({ page }: { page: SitePage }) {
+function PageList({ page, between }: { page: SitePage; between?: ReactNode }) {
   const pages = useDraft((d) => d.pages);
   const { addPage } = useDraftActions();
   const setPage = useEditorStore((s) => s.setPage);
@@ -400,15 +420,17 @@ function PageList({ page }: { page: SitePage }) {
           );
         })}
       </ol>
+      {between}
+      <hr className="m-0 border-0 border-t border-[var(--editor-border)]" />
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         size="sm"
         aria-expanded={choosing}
         aria-describedby={full ? hintId : undefined}
         disabled={full}
         onClick={() => setChoosing((open) => !open)}
-        className="justify-start"
+        className="justify-start font-semibold text-primary-600 dark:text-primary-300"
       >
         <FiPlus aria-hidden="true" />
         Unterseite hinzufügen
@@ -603,17 +625,46 @@ function PageSettings({ page, handle }: { page: SitePage; handle: string }) {
   );
 }
 
-/** The site's pages, the settings of the chosen one, and its blocks in order. */
-export function PagePanel({ selectedBlockId, onSelectBlock, handle = 'vorschau' }: PagePanelProps) {
+/**
+ * The page bar's page menu: the site's pages (switch, add), the blog, and the settings of the
+ * further page that is shown.
+ */
+export function PagesMenu({
+  handle,
+  postsLive,
+  onOpenBlog,
+}: {
+  /** The site's address, shown in front of a page's path. */
+  handle: string;
+  postsLive: number;
+  onOpenBlog: (() => void) | null;
+}) {
   const page = useCurrentPage();
   const isHome = useDraft((d) => d.pages[0]?.id === page.id);
   return (
-    <div className="flex flex-col gap-4">
-      <PageList page={page} />
+    <div className="flex flex-col gap-2">
+      <PageList
+        page={page}
+        between={
+          onOpenBlog && (
+            <button
+              type="button"
+              onClick={onOpenBlog}
+              className="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-[var(--editor-border)] bg-transparent px-2 py-2 text-left hover:bg-[var(--editor-surface-hover)]"
+            >
+              <FiFileText aria-hidden="true" className="size-4 shrink-0" />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-sm font-semibold text-[var(--editor-text)]">Blog</span>
+                <span className="text-xs text-[var(--editor-text-secondary)]">
+                  {postsLive === 1 ? '1 Artikel live' : `${postsLive} Artikel live`}
+                </span>
+              </span>
+              <FiChevronRight aria-hidden="true" className="size-4 shrink-0" />
+            </button>
+          )
+        }
+      />
       {!isHome && <PageSettings page={page} handle={handle} />}
-      <div className="border-t border-[var(--editor-border)] pt-3">
-        <BlockOutline page={page} selectedBlockId={selectedBlockId} onSelectBlock={onSelectBlock} />
-      </div>
     </div>
   );
 }

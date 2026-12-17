@@ -39,22 +39,64 @@ const EDITOR_FRAME_CSS = `
    60 % black overlay that is the highlight token, not a fixed green. */
 [data-field]:hover { outline: 2px dashed var(--site-color-focus); outline-offset: 2px; }
 [data-editor-active] { outline: 2px solid var(--site-color-focus); outline-offset: 2px; }
+/* Under the pointer a block (and the header menu, which opens its settings) shows a faint line;
+   the selected one the full one. */
+[data-block-id]:hover:not([data-editor-selected]),
+header nav:hover {
+  outline: 2px solid color-mix(in srgb, var(--site-color-focus) 70%, transparent);
+  outline-offset: -2px;
+}
+header nav { cursor: pointer; }
 [data-block-id][data-editor-selected] { outline: 2px solid var(--site-color-focus); outline-offset: -2px; }
 [data-item-id][data-editor-selected] { outline: 3px solid var(--site-color-focus); outline-offset: 3px; }
-/* A hidden block stays on the canvas so it can be shown again: its content dimmed, the note not. */
+/* A hidden block stays on the canvas greyed out, with a mark to show it again (HiddenBlockRow);
+   an empty one folds to that row. The mark keeps full contrast, only the content fades. */
 [data-editor-hidden] { position: relative; }
-[data-editor-hidden] > * { opacity: 0.4; }
-[data-editor-hidden]::before {
-  content: 'Ausgeblendet'; position: absolute; top: 12px; left: 12px; z-index: 30;
-  padding: 4px 10px; border-radius: 999px; background: #ffffff; color: #1f1f1f;
-  font: 600 14px/1.4 system-ui, sans-serif; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+[data-editor-hidden="hidden"] > :not([data-hidden-row]) { filter: grayscale(1); opacity: 0.45; }
+/* A fine hatch says „hidden“ without colour, as builders mark hidden elements; clicks pass. */
+[data-editor-hidden="hidden"]::after {
+  content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none;
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.07) 0 2px, transparent 2px 14px);
 }
+/* Before the content, not over it: on a phone it would cover the heading. */
+[data-editor-hidden="hidden"] > [data-hidden-row] {
+  position: relative; z-index: 5; width: fit-content; max-width: calc(100% - 32px);
+  margin: -16px 16px 16px; min-height: 0; padding: 4px 4px 4px 14px;
+  border: 1px dashed #a3a3a0; border-radius: 999px; background: #f7f7f5;
+}
+[data-editor-hidden="empty"] { padding: 0 !important; background: #f7f7f5 !important; }
+/* The „+“ buttons sit on both edges of the row: room above and below keeps them off its text. */
+[data-editor-hidden="empty"] > [data-hidden-row] { padding-block: 28px; }
+[data-hidden-row] {
+  display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 24px;
+  border-block: 1px dashed #a3a3a0; color: #4a4a48; font: 500 15px/1.4 system-ui, sans-serif;
+}
+[data-hidden-row] button {
+  margin-left: auto; min-height: 44px; padding: 0 18px; border-radius: 999px; cursor: pointer;
+  border: 1px solid #c4c4c0; background: #ffffff; color: #1f1f1f; font: 600 15px/1 system-ui, sans-serif;
+}
+[data-hidden-row] button:hover { background: #efefec; }
+[data-hidden-row] button:focus-visible { outline: 2px solid var(--site-color-focus); outline-offset: 2px; }
 /* Where a block from the picker would land: a line under the block it follows, with its name. */
 [data-editor-insert-after] { position: relative; box-shadow: inset 0 -4px 0 var(--site-color-focus); }
+/* The name sits above the „+“ that straddles the block's lower edge (44px, half of it inside). */
 [data-editor-insert-after]::after {
-  content: attr(data-editor-insert-after); position: absolute; bottom: 12px; left: 50%; z-index: 30;
+  content: attr(data-editor-insert-after); position: absolute; bottom: 32px; left: 50%; z-index: 30;
   transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; background: #2e6b1f;
-  color: #ffffff; font: 600 14px/1.4 system-ui, sans-serif; white-space: nowrap;
+  color: #ffffff; font: 600 14px/1.4 system-ui, sans-serif; white-space: nowrap; pointer-events: none;
+}
+/* The „+“ between two blocks (BlockPlus): a row without height, the button centred on the edge,
+   above the next block. */
+[data-editor-gap] { position: relative; height: 0; z-index: 40; }
+[data-editor-plus] {
+  position: absolute; top: 0; left: 50%; transform: translate(-50%, -50%);
+  display: flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+  padding: 0; border: 2px solid #ffffff; border-radius: 999px; background: #52907a;
+  color: #ffffff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); cursor: pointer;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-editor-plus] { transition: transform 0.15s ease; }
+  [data-editor-plus]:hover { transform: translate(-50%, -50%) scale(1.1); }
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-field] { transition: outline-color 0.15s ease; }
@@ -72,6 +114,9 @@ span[data-inline-edit]:empty::before { content: attr(data-placeholder); opacity:
   font-style: italic;
 }
 :is([data-block-type='contact'], [data-block-type='heroImage']) [data-empty] { font-style: italic; }
+/* A field with a default text (the head's party line, greeting, button) publishes that text while
+   it is empty: it shows as content, not as a hint. */
+[data-default-text] span[data-inline-edit]:empty::before { opacity: 1; }
 [data-field]:has([data-inline-edit]:focus) { outline: 2px solid var(--site-color-focus); outline-offset: 2px; }
 .ProseMirror { white-space: pre-wrap; word-wrap: break-word; min-height: 1.5em; }
 /* The claim's highlight edited in place: the accent colour the page shows, not a marker pen. */
@@ -144,10 +189,11 @@ export function SitePreviewFrame({
 
   useEffect(() => {
     if (!frameDoc) return;
-    const stopNavigation = (event: Event) => keepLinksInFrame(frameDoc, event, onPageLink);
+    const stopNavigation = (event: Event) =>
+      keepLinksInFrame(frameDoc, event, onPageLink, editable);
     frameDoc.addEventListener('click', stopNavigation);
     return () => frameDoc.removeEventListener('click', stopNavigation);
-  }, [frameDoc, onPageLink]);
+  }, [frameDoc, onPageLink, editable]);
 
   // Another page starts at the top.
   useEffect(() => {

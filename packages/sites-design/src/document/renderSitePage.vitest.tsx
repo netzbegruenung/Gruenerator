@@ -287,6 +287,37 @@ describe('renderSitePage: blog', () => {
     expect(page({ snapshot: withPosts })).not.toContain('data-block-type="posts"');
   });
 
+  it('shows the own headings of themes and actions and the own link to all articles', () => {
+    const blocks = [
+      ...homeBlocks(fullSnapshot()),
+      { id: 'neu', type: 'posts' as const, title: 'Neueste Artikel', count: 3 as const },
+    ];
+    const plain = withBlocks(fullSnapshot(), blocks);
+    const defaults = page({ snapshot: plain, hasBlog: true, latestPosts: posts });
+    // Absent texts keep the defaults, and the public page marks no field.
+    expect(defaults).toContain('Alle Artikel →');
+    expect(defaults).not.toMatch(
+      /data-field="blocks\.\w+\.(title|linkLabel)"[^>]*>(Meine Themen|Mach mit)/
+    );
+    const own = withBlocks(
+      fullSnapshot(),
+      blocks.map((b) =>
+        b.type === 'themes'
+          ? { ...b, title: 'Wofür ich stehe' }
+          : b.type === 'actions'
+            ? { ...b, title: 'Pack mit an' }
+            : b.type === 'posts'
+              ? { ...b, linkLabel: 'Zum Blog' }
+              : b
+      )
+    );
+    const out = page({ snapshot: own, hasBlog: true, latestPosts: posts });
+    expect(out).toMatch(/<h2[^>]*>Wofür ich stehe<\/h2>/);
+    expect(out).toMatch(/<h2[^>]*>Pack mit an<\/h2>/);
+    expect(out).toContain('>Zum Blog →</a>');
+    expect(out).not.toContain('Alle Artikel →');
+  });
+
   it('refuses a blog document without a view', () => {
     expect(() => page({ document: 'blog' })).toThrow();
   });

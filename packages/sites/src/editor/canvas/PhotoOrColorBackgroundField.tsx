@@ -2,7 +2,6 @@ import { type SiteImageFocus } from '@gruenerator/contracts';
 import { ToggleGroup, ToggleGroupItem } from '@gruenerator/ui';
 import { useRef, useState } from 'react';
 
-import { FocalPointPicker } from '../../components/editor/common/FocalPointPicker';
 import { ImageUpload } from '../../components/editor/common/ImageUpload';
 import { useSiteImagePicker } from '../../components/media/siteImagePicker';
 import { useDraft, useDraftActions, useDraftReader } from '../../draft/SiteDraftContext';
@@ -107,19 +106,13 @@ export function PhotoOrColorBackgroundField({
               onChange={setImage}
               aspectRatio={target.aspectRatio}
               placeholder={placeholder}
+              focus={{ value: value.focus, onChange: (focus) => write({ focus }) }}
               onUploadStateChange={(isUploading) => {
                 setUploading(isUploading);
                 // A new upload supersedes older in-flight ones: bump and capture the version.
                 if (isUploading) uploadVersion.current = bumpBackgroundImageVersion(blockId);
               }}
             />
-            {value.url !== '' && (
-              <FocalPointPicker
-                src={value.url}
-                value={value.focus}
-                onChange={(focus) => write({ focus })}
-              />
-            )}
           </div>
         ) : (
           <BackgroundColorGroup blockId={blockId} />

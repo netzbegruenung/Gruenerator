@@ -98,12 +98,11 @@ function groundInk(
  */
 export function variantPreview(
   blocks: readonly SiteGroundBlock[],
-  hasPortrait: boolean,
   variant: SiteVariant,
   locale: SupportedLocale
 ): PreviewBand[] {
   const palette = PALETTES[locale];
-  const grounds = blockGrounds(blocks, variant, locale, hasPortrait);
+  const grounds = blockGrounds(blocks, variant, locale);
   const band = (key: string, ground: SiteGround): PreviewBand => ({
     key,
     ground,

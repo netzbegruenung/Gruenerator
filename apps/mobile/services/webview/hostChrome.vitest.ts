@@ -18,6 +18,13 @@ describe('headerKind', () => {
     expect(headerKind('/studio/vorlage/abc?mitBeitrag=1')).toBe('editor');
     expect(headerKind('/boards/abc-123')).toBe('editor');
     expect(headerKind('/office/abc-123')).toBe('editor');
+    expect(headerKind('/sites/anna')).toBe('editor');
+  });
+
+  it('keeps the plain bar for the site creator, which is no editor', () => {
+    expect(headerKind('/sites/erstellen')).toBe('plain');
+    expect(headerKind('/sites/erstellen?vorname=Anna')).toBe('plain');
+    expect(embeddedSurfaceShape('/sites/erstellen')).toBeNull();
   });
 
   it('draws the plain bar everywhere else', () => {
@@ -87,6 +94,7 @@ const WAY_OUT: Record<string, readonly string[]> = {
   '/studio/vorlage/': ['apps/web/src/features/vorlagen/SharepicVorlageInstantiatePage.tsx'],
   '/studio/sharepic/neu': ['apps/web/src/features/studio/NewSharepicPage.tsx'],
   '/studio/druck/': ['apps/web/src/features/vorlagen/PrintVorlageInstantiatePage.tsx'],
+  '/sites/': ['apps/web/src/features/sites/SitesEditPage.tsx'],
 };
 
 describe('every self-chromed surface has a way out', () => {

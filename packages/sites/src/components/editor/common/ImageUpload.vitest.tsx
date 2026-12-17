@@ -25,7 +25,7 @@ describe('ImageUpload', () => {
 
   it('shows no actions until the picture is clicked', () => {
     render(<ImageUpload value="/a.png" onChange={vi.fn()} />);
-    for (const name of ['Bild ändern', 'Entfernen']) {
+    for (const name of ['Bild ändern…', 'Bild entfernen']) {
       expect(screen.queryByRole('menuitem', { name })).toBeNull();
     }
   });
@@ -34,8 +34,31 @@ describe('ImageUpload', () => {
     const onChange = vi.fn();
     render(<ImageUpload value="/a.png" onChange={onChange} />);
     await userEvent.click(screen.getByRole('button', { name: 'Bild ändern' }));
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Entfernen' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Bild entfernen' }));
     expect(onChange).toHaveBeenCalledWith('');
+  });
+
+  it('picks the crop under „Position“, after Ändern and Entfernen', async () => {
+    const onFocus = vi.fn();
+    render(
+      <ImageUpload
+        value="/a.png"
+        onChange={vi.fn()}
+        focus={{ value: { x: 25, y: 75 }, onChange: onFocus }}
+      />
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Bild ändern' }));
+    const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+    expect(items).toEqual(['Bild ändern…', 'PositionEigene Position', 'Bild entfernen']);
+    await userEvent.click(screen.getByRole('menuitem', { name: /Position/ }));
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Unten rechts' }));
+    expect(onFocus).toHaveBeenCalledWith({ x: 100, y: 100 });
+  });
+
+  it('offers no position without a crop to set', async () => {
+    render(<ImageUpload value="/a.png" onChange={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Bild ändern' }));
+    expect(screen.queryByRole('menuitem', { name: /Position/ })).toBeNull();
   });
 
   it('an empty field opens the one image picker directly; the pick becomes the value', async () => {
@@ -53,7 +76,7 @@ describe('ImageUpload', () => {
   it('Bild ändern opens the picker for a set picture', async () => {
     render(<ImageUpload value="/a.png" onChange={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: 'Bild ändern' }));
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Bild ändern' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Bild ändern…' }));
     expect(useSiteImagePickerStore.getState().onPick).not.toBeNull();
     useSiteImagePickerStore.getState().close();
   });

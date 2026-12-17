@@ -17,6 +17,7 @@ import {
   EDITOR_TITLE_MAX_LENGTH,
   type EditorCommand,
   type EditorMenuAction,
+  type EditorPrimaryAction,
   FILE_TRANSFER_CHUNK_MAX_BASE64_LENGTH,
   FILE_TRANSFER_MAX_BYTES,
   isSafeDownloadFilename,
@@ -86,6 +87,19 @@ function parseEditorMenuActions(raw: unknown): EditorMenuAction[] | null {
     if (actions.length === EDITOR_MENU_MAX_ACTIONS) break;
   }
   return actions;
+}
+
+function parseEditorPrimaryAction(raw: unknown): EditorPrimaryAction | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const id = (raw as { id?: unknown }).id;
+  const label = (raw as { label?: unknown }).label;
+  if (typeof id !== 'string' || id.length === 0 || id.length > EDITOR_ACTION_ID_MAX_LENGTH) {
+    return null;
+  }
+  if (typeof label !== 'string' || label.length === 0) return null;
+  if (label.length > EDITOR_ACTION_LABEL_MAX_LENGTH) return null;
+  const disabled = (raw as { disabled?: unknown }).disabled === true;
+  return { id, label, ...(disabled && { disabled }) };
 }
 
 /** One design variation of a creator draft as it crosses the bridge. */
@@ -207,6 +221,9 @@ export function parseWebViewMessage(raw: unknown): WebViewOutboundMessage | null
     const history = (candidate as { history?: unknown }).history;
     const canShare = (candidate as { canShare?: unknown }).canShare;
     const actions = parseEditorMenuActions((candidate as { actions?: unknown }).actions);
+    const primaryAction = parseEditorPrimaryAction(
+      (candidate as { primaryAction?: unknown }).primaryAction
+    );
     return {
       type: 'EDITOR_STATE',
       title,
@@ -216,6 +233,7 @@ export function parseWebViewMessage(raw: unknown): WebViewOutboundMessage | null
       ...(typeof history === 'boolean' && { history }),
       ...(typeof canShare === 'boolean' && { canShare }),
       ...(actions !== null && { actions }),
+      ...(primaryAction !== null && { primaryAction }),
     };
   }
   if (type === 'RENDER_HOST_READY') {

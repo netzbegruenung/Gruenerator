@@ -407,20 +407,10 @@ export const AUSGENOMMEN: Record<string, Ausnahme> = {
     warum:
       'Nur das Handy des Website-Creators für die App; es ist dasselbe `CreatePhone`, das `sites.spec.ts` auf `/sites/erstellen` mit axe misst.',
   },
-  '/sites/:handle': {
+  '/sites/:handle/*': {
     art: 'anderer-block',
     warum:
-      'Der Website-Editor braucht einen Hocuspocus mit Entwurf; `sites.spec.ts` (Rollen im Editor) startet ihn und misst ihn mit axe.',
-  },
-  '/sites/:handle/blog': {
-    art: 'anderer-block',
-    warum:
-      'Artikelliste einer Website; `packages/sites/src/blog/BlogPages.vitest.tsx` misst sie mit axe.',
-  },
-  '/sites/:handle/blog/:postId': {
-    art: 'anderer-block',
-    warum:
-      'Artikel-Editor einer Website; `packages/sites/src/blog/BlogPages.vitest.tsx` misst ihn mit axe.',
+      'Der Website-Editor samt Blog (`blog`, `blog/<id>`) braucht einen Hocuspocus mit Entwurf; `sites.spec.ts` (Rollen im Editor) misst den Editor, `packages/sites/src/blog/BlogPages.vitest.tsx` Artikelliste und Artikel-Editor mit axe.',
   },
 
   // Kanal `internal`.

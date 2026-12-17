@@ -91,6 +91,8 @@ export const SITE_TITLE_MAX = 120;
 export const SITE_TAGLINE_MAX = 200;
 export const SITE_SECTION_TITLE_MAX = 120;
 export const SITE_ACTION_TEXT_MAX = 80;
+/** The page head's short lines: the line above the name and the greeting before it. */
+export const SITE_HERO_LINE_MAX = 80;
 export const SITE_URL_MAX = 500;
 export const SITE_THEMES_MAX = 6;
 export const SITE_TEXT_MAX_LENGTH = 6000;
@@ -175,21 +177,60 @@ export function readSiteVariant(theme: string | null): SiteVariant {
  * so the renderer no longer reads this. Stored rows and site docs still carry it (F0), so it
  * stays readable.
  */
+/** Longest label a person may give a menu entry. */
+export const SITE_NAV_LABEL_MAX = 30;
+
+/**
+ * The header menu's settings, all optional: absent means today's menu (default labels, every
+ * entry shown, contact as the highlighted button). Entry keys: a section type (`about`,
+ * `themes`, `actions`, `contact`) on a one-pager, a page id on a site with further pages,
+ * `blog` for the blog; `contact` is the contact button on either.
+ */
+export const siteNavSchema = z.object({
+  labels: z.record(z.string().max(64), z.string().max(SITE_NAV_LABEL_MAX)).optional(),
+  hidden: z.array(z.string().max(64)).max(40).optional(),
+  contactHighlight: z.boolean().optional(),
+});
+export type SiteNav = z.infer<typeof siteNavSchema>;
+
+/** Nothing set: the menu reads as before, so the settings are left out of the row. */
+export function compactSiteNav(nav: SiteNav | null | undefined): SiteNav | null {
+  if (!nav) return null;
+  const labels = Object.fromEntries(
+    Object.entries(nav.labels ?? {}).filter(([, label]) => label.trim() !== '')
+  );
+  const out: SiteNav = {
+    ...(Object.keys(labels).length > 0 ? { labels } : {}),
+    ...(nav.hidden && nav.hidden.length > 0 ? { hidden: nav.hidden } : {}),
+    ...(nav.contactHighlight === false ? { contactHighlight: false } : {}),
+  };
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 export const siteHeaderStyleSchema = z.enum(['weiss', 'farbig']);
 export type SiteHeaderStyle = z.infer<typeof siteHeaderStyleSchema>;
 export const DEFAULT_SITE_HEADER_STYLE: SiteHeaderStyle = 'weiss';
 
 /**
- * Hero layout: portrait beside the text, the portrait as a full-bleed backdrop, or the portrait
- * full-bleed with the text on a card. Absent means portrait.
+ * Hero layout: portrait beside the text, the portrait as a full-bleed backdrop, the portrait
+ * full-bleed with the text on a light card reaching into the page below, or the portrait
+ * full-bleed with each text line on a bar of its own. Absent means portrait. Older readers parse
+ * an unknown layout leniently (portrait), so a new value is additive.
  */
-export const siteHeroLayoutSchema = z.enum(['portrait', 'vollbild', 'karte']);
+export const siteHeroLayoutSchema = z.enum(['portrait', 'vollbild', 'karte', 'balken']);
 export type SiteHeroLayout = z.infer<typeof siteHeroLayoutSchema>;
 export const DEFAULT_SITE_HERO_LAYOUT: SiteHeroLayout = 'portrait';
 
 /** The layouts that fill the hero with the portrait; the only ones that show the claim. */
+/**
+ * The size of one claim line, chosen in the editor. Absent means automatic: set by the line's
+ * length and the look (`claimLineSize` in sites-design).
+ */
+export const siteClaimSizeSchema = z.enum(['klein', 'mittel', 'gross']);
+export type SiteClaimSize = z.infer<typeof siteClaimSizeSchema>;
+
 export function isPhotoHeroLayout(layout: SiteHeroLayout | undefined): boolean {
-  return layout === 'vollbild' || layout === 'karte';
+  return layout === 'vollbild' || layout === 'karte' || layout === 'balken';
 }
 
 /**
@@ -324,8 +365,11 @@ export interface SiteBlockFields {
   headingBar: z.ZodOptional<z.ZodBoolean>;
   layout: z.ZodOptional<typeof siteHeroLayoutSchema>;
   claim: z.ZodOptional<typeof siteClaimSchema>;
+  claimSize: z.ZodOptional<typeof siteClaimSizeSchema>;
   /** A picture a block may go without (the text block's). */
   optionalImage: z.ZodOptional<z.ZodType<string>>;
+  /** A text up to `max` characters that falls back to a default while absent. */
+  optionalText: (max: number) => z.ZodOptional<z.ZodType<string>>;
   imagePosition: z.ZodOptional<typeof siteImagePositionSchema>;
   columns: z.ZodOptional<typeof siteCardColumnsSchema>;
   postsCount: z.ZodOptional<typeof sitePostsCountSchema>;
@@ -340,7 +384,20 @@ export function siteBlockObjects(f: SiteBlockFields) {
     headingBar: f.headingBar,
   };
   return {
-    hero: z.object({ ...base, type: z.literal('hero'), layout: f.layout, claim: f.claim }),
+    hero: z.object({
+      ...base,
+      type: z.literal('hero'),
+      layout: f.layout,
+      claim: f.claim,
+      // A second claim line under the first, with its own size (shown apart on vollbild only).
+      claim2: f.claim,
+      claimSize: f.claimSize,
+      claim2Size: f.claimSize,
+      // Absent means the default text (party name, greeting, „Mitmachen“).
+      kicker: f.optionalText(SITE_HERO_LINE_MAX),
+      greeting: f.optionalText(SITE_HERO_LINE_MAX),
+      buttonLabel: f.optionalText(SITE_ACTION_TEXT_MAX),
+    }),
     about: z.object({
       ...base,
       type: z.literal('about'),
@@ -415,6 +472,8 @@ export function siteBlockObjects(f: SiteBlockFields) {
     themes: z.object({
       ...base,
       type: z.literal('themes'),
+      // Absent means the default heading („Meine Themen“).
+      title: f.optionalText(SITE_SECTION_TITLE_MAX),
       columns: f.columns,
       items: f.items(
         z.object({
@@ -430,6 +489,8 @@ export function siteBlockObjects(f: SiteBlockFields) {
     actions: z.object({
       ...base,
       type: z.literal('actions'),
+      // Absent means the default heading („Mach mit“).
+      title: f.optionalText(SITE_SECTION_TITLE_MAX),
       columns: f.columns,
       items: f.items(
         z.object({
@@ -446,6 +507,8 @@ export function siteBlockObjects(f: SiteBlockFields) {
       ...base,
       type: z.literal('posts'),
       title: f.sectionTitle,
+      // The link to all articles; absent means the default („Alle Artikel“).
+      linkLabel: f.optionalText(SITE_ACTION_TEXT_MAX),
       count: f.postsCount,
       columns: f.columns,
       category: f.postsCategory,
@@ -483,7 +546,9 @@ const ROW_BLOCKS = siteBlockObjects({
   headingBar: z.boolean().optional(),
   layout: siteHeroLayoutSchema.optional(),
   claim: siteClaimSchema.optional(),
+  claimSize: siteClaimSizeSchema.optional(),
   optionalImage: urlField.optional(),
+  optionalText: (max) => z.string().max(max).optional(),
   imagePosition: siteImagePositionSchema.optional(),
   columns: siteCardColumnsSchema.optional(),
   postsCount: sitePostsCountSchema.optional(),
@@ -665,6 +730,7 @@ export const sitePageListSchema = z
 export const siteSectionsSchema = z.object({
   header: siteHeaderStyleSchema.optional(),
   profileImageFocus: siteImageFocusSchema.optional(),
+  nav: siteNavSchema.optional(),
   pages: sitePageListSchema,
 });
 export type SiteSections = z.infer<typeof siteSectionsSchema>;
@@ -987,7 +1053,9 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
     headingBar: lenient(z.boolean().optional(), undefined),
     layout: lenient(siteHeroLayoutSchema.optional(), undefined),
     claim: lenient(siteClaimSchema.optional(), undefined),
+    claimSize: lenient(siteClaimSizeSchema.optional(), undefined),
     optionalImage: lenient(snapshotImage.optional(), undefined),
+    optionalText: (max) => lenient(z.string().max(max).optional(), undefined),
     imagePosition: lenient(siteImagePositionSchema.optional(), undefined),
     columns: lenient(siteCardColumnsSchema.optional(), undefined),
     postsCount: lenient(sitePostsCountSchema.optional(), undefined),
@@ -1062,6 +1130,7 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
   const sections = z.object({
     header: lenient(siteHeaderStyleSchema.optional(), undefined),
     profileImageFocus: focus,
+    nav: lenient(siteNavSchema.optional(), undefined),
     pages,
   });
 
@@ -1281,6 +1350,7 @@ function snapshotCandidate(
     sections: {
       ...(sections?.header ? { header: sections.header } : {}),
       ...(sections?.profileImageFocus ? { profileImageFocus: sections.profileImageFocus } : {}),
+      ...(compactSiteNav(sections?.nav) ? { nav: compactSiteNav(sections?.nav)! } : {}),
       pages,
     },
     legal: {

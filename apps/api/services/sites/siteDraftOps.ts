@@ -9,6 +9,7 @@
  */
 import {
   claimRuns,
+  heroLook,
   siteDraftFromSite,
   siteOpsSchema,
   type SiteImageFocus,
@@ -148,7 +149,7 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
       const highlight = runs.find((run) => run.highlight)?.text;
       return {
         ...base,
-        layout: block.layout ?? 'standard',
+        layout: heroLook(block),
         ...(runs.length ? { claim: runs.map((run) => run.text).join('') } : {}),
         ...(highlight ? { claim_highlight: highlight } : {}),
       };
@@ -177,7 +178,12 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
       };
     case 'posts':
       // Which articles it shows comes from the blog (`blog_lesen`), not from the block.
-      return { ...base, title: block.title, ...(block.columns ? { columns: block.columns } : {}) };
+      return {
+        ...base,
+        title: block.title,
+        ...(block.linkLabel ? { button: block.linkLabel } : {}),
+        ...(block.columns ? { columns: block.columns } : {}),
+      };
     case 'highlights':
     case 'milestones':
       return {
@@ -207,6 +213,7 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
     case 'themes':
       return {
         ...base,
+        ...(block.title ? { title: block.title } : {}),
         ...(block.columns ? { columns: block.columns } : {}),
         items: block.items.map((item) => ({
           id: item.id,
@@ -219,6 +226,7 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
     case 'actions':
       return {
         ...base,
+        ...(block.title ? { title: block.title } : {}),
         ...(block.columns ? { columns: block.columns } : {}),
         items: block.items.map((item) => ({
           id: item.id,

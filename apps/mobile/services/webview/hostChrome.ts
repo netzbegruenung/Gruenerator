@@ -33,10 +33,16 @@ export const SELF_CHROMED_PATH_PREFIXES: readonly string[] = [
   '/studio/sharepic/neu',
   // `PrintVorlageInstantiatePage` — the same for a print Vorlage.
   '/studio/druck/',
+  // `SitesEditPage` — the site editor (`EditorHeader`), with title, undo and publish.
+  '/sites/',
 ];
+
+/** Under a listed prefix, but no editor: the site creator reports no state and keeps its bar. */
+const NOT_EDITORS: readonly string[] = ['/sites/erstellen'];
 
 function selfChromedPrefix(path: string): string | null {
   const pathname = path.split('?')[0] ?? '';
+  if (NOT_EDITORS.some((prefix) => pathname.startsWith(prefix))) return null;
   return SELF_CHROMED_PATH_PREFIXES.find((prefix) => pathname.startsWith(prefix)) ?? null;
 }
 
@@ -100,6 +106,8 @@ const SURFACES: Record<string, { shape: EmbeddedSurfaceShape; title: string }> =
   '/studio/vorlage/': { shape: 'canvas', title: 'Sharepic' },
   '/studio/sharepic/neu': { shape: 'canvas', title: 'Design' },
   '/studio/druck/': { shape: 'canvas', title: 'Vorlage' },
+  // A bar and a body: the preview with the tab bar is the body's business.
+  '/sites/': { shape: 'office', title: 'Website' },
 };
 
 /**

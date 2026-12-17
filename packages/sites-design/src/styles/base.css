@@ -180,6 +180,48 @@
   }
 }
 
+/* The darkening behind text on a hero photo, in rules and not tokens: a gradient kept in a token
+   would resolve its alpha once at the root, and the alpha differs per element. Under the text it
+   holds the full alpha; past the text it eases out (smoothstep stops), so its edge is not seen.
+   The text scrim takes its alpha from `--site-hero-scrim-alpha` on the element and fades out
+   upwards too, so the photo above the text stays bright. */
+@layer base {
+  .site-hero-scrim {
+    background-image: linear-gradient(
+      to right,
+      rgb(var(--site-hero-scrim-rgb) / var(--site-hero-scrim-alpha)) calc(100% - 20rem),
+      rgb(var(--site-hero-scrim-rgb) / calc(var(--site-hero-scrim-alpha) * 0.896))
+        calc(100% - 16rem),
+      rgb(var(--site-hero-scrim-rgb) / calc(var(--site-hero-scrim-alpha) * 0.648))
+        calc(100% - 12rem),
+      rgb(var(--site-hero-scrim-rgb) / calc(var(--site-hero-scrim-alpha) * 0.352)) calc(100% - 8rem),
+      rgb(var(--site-hero-scrim-rgb) / calc(var(--site-hero-scrim-alpha) * 0.104)) calc(100% - 4rem),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      rgb(0 0 0 / 0.104) 2rem,
+      rgb(0 0 0 / 0.352) 4rem,
+      rgb(0 0 0 / 0.648) 6rem,
+      rgb(0 0 0 / 0.896) 8rem,
+      #000 10rem
+    );
+  }
+
+  .site-hero-header-scrim {
+    background-image: linear-gradient(
+      to bottom,
+      rgb(var(--site-hero-scrim-rgb) / var(--site-hero-header-scrim)) 38%,
+      rgb(var(--site-hero-scrim-rgb) / calc(var(--site-hero-header-scrim) * 0.896)) 50.4%,
+      rgb(var(--site-hero-scrim-rgb) / calc(var(--site-hero-header-scrim) * 0.648)) 62.8%,
+      rgb(var(--site-hero-scrim-rgb) / calc(var(--site-hero-header-scrim) * 0.352)) 75.2%,
+      rgb(var(--site-hero-scrim-rgb) / calc(var(--site-hero-header-scrim) * 0.104)) 87.6%,
+      transparent
+    );
+  }
+}
+
 /* Focal point of a cropped image. Classes, not style attributes: the public CSP forbids `style=`. */
 @layer base {
   .site-focus-0-0 {

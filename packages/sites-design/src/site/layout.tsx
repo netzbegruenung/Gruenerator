@@ -25,7 +25,19 @@ export type SiteCopy = ReturnType<typeof siteCopy>;
  */
 export interface SiteEditSlots {
   text(field: string, placeholder: string): ReactNode;
-  richText(field: string, placeholder: string): ReactNode;
+  /** `maxLength` tightens the field's own limit where the page has less room for it. */
+  richText(field: string, placeholder: string, maxLength?: number): ReactNode;
+  /**
+   * The editor's mark on a block the page would not show. Hidden by hand, it sits over the
+   * block's greyed content and offers to show it again; `empty` (no live article for „Neueste
+   * Artikel“ yet) stands in for the content, and its `titleId` names the section.
+   */
+  hiddenBlock?(blockId: string, titleId: string, reason: 'hidden' | 'empty'): ReactNode;
+  /**
+   * After every block on the editor canvas, between it and the next: the „+“ that adds a block
+   * right below. A row of its own, so no block's overflow clips it and it moves with the layout.
+   */
+  afterBlock?(blockId: string): ReactNode;
 }
 
 export interface SectionContext {
@@ -136,6 +148,7 @@ export function Section({
   place,
   ground = place.ground,
   className = '',
+  empty = false,
   children,
 }: {
   ctx: SectionContext;
@@ -143,13 +156,21 @@ export function Section({
   /** Overrides the placed ground when the block paints its own (a hero photo). */
   ground?: SiteGround;
   className?: string;
+  /** Nothing to show yet: the public page leaves the block out, the canvas folds it to a row. */
+  empty?: boolean;
   children: ReactNode;
 }) {
+  const hidden = place.block.hidden === true;
+  const folded = hidden || empty;
+  const mark =
+    ctx.edit?.hiddenBlock && folded
+      ? ctx.edit.hiddenBlock(place.block.id, `${place.anchor}-titel`, hidden ? 'hidden' : 'empty')
+      : null;
   return (
     <section
       data-block-id={place.block.id}
       data-block-type={place.block.type}
-      {...(ctx.edit && place.block.hidden ? { 'data-editor-hidden': '' } : {})}
+      {...(ctx.edit && folded ? { 'data-editor-hidden': hidden ? 'hidden' : 'empty' } : {})}
       id={place.anchor}
       aria-labelledby={`${place.anchor}-titel`}
       data-ground={ground}
@@ -157,7 +178,15 @@ export function Section({
       {...(place.joinedBelow ? { 'data-joined-below': '' } : {})}
       className={`${className} ${JOIN}`}
     >
-      {children}
+      {/* Hidden by hand the content stays, greyed out under the mark; empty has none to show. */}
+      {hidden || mark === null ? (
+        <>
+          {mark}
+          {children}
+        </>
+      ) : (
+        mark
+      )}
     </section>
   );
 }

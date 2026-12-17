@@ -35,9 +35,6 @@ vi.mock('../../components/editor/common/ImageUpload', async () => {
     },
   };
 });
-vi.mock('../../components/editor/common/FocalPointPicker', () => ({
-  FocalPointPicker: () => null,
-}));
 vi.mock('@gruenerator/shared/media-library', () => ({
   useMediaUpload: () => ({ upload: vi.fn(), isUploading: false, progress: 0 }),
 }));

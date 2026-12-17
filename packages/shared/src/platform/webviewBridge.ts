@@ -102,6 +102,14 @@ export const HOST_CAPABILITY_REQUEST_CLOSE = 'requestClose';
 export const HOST_CAPABILITY_EDITOR_CHROME = 'editorChrome';
 
 /**
+ * The host's editor bar also draws `EDITOR_STATE.primaryAction` as a labelled button (Sites:
+ * „Veröffentlichen“) and answers a tap with `EDITOR_ACTION`. A page whose bar carries such an
+ * action hides its own bar only when the host lists this too: binaries from before it announce
+ * `HOST_CAPABILITY_EDITOR_CHROME` for every page and would leave the action out.
+ */
+export const HOST_CAPABILITY_EDITOR_PRIMARY_ACTION = 'editorPrimaryAction';
+
+/**
  * The host takes files in pieces: `FILE_TRANSFER_BEGIN`, then `FILE_TRANSFER_CHUNK`s
  * it acknowledges one at a time, then `FILE_TRANSFER_END`. For what does not fit
  * one `DOWNLOAD_FILE` — an exported video is 30–40 MB for two minutes. One
@@ -141,6 +149,14 @@ export interface EditorMenuAction {
   destructive?: boolean;
   /** A switch that is on: shown with a checkmark. */
   checked?: boolean;
+}
+
+/** The one labelled button of the host's editor bar; see `HOST_CAPABILITY_EDITOR_PRIMARY_ACTION`. */
+export interface EditorPrimaryAction {
+  id: string;
+  label: string;
+  /** Shown but not tappable (Sites: „Veröffentlicht“ while nothing changed). */
+  disabled?: boolean;
 }
 
 /** More entries than this do not fit a phone's menu; the rest are dropped. */
@@ -273,6 +289,8 @@ export type WebViewOutboundMessage =
       canShare?: boolean;
       /** The page's further actions, for the host's "…" menu. Absent or empty: no menu. */
       actions?: EditorMenuAction[];
+      /** A labelled button beside the icons; see `HOST_CAPABILITY_EDITOR_PRIMARY_ACTION`. */
+      primaryAction?: EditorPrimaryAction;
     }
   | {
       /**

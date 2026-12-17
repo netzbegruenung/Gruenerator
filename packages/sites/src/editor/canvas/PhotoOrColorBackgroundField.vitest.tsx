@@ -31,9 +31,6 @@ vi.mock('../../components/editor/common/ImageUpload', () => ({
     return null;
   },
 }));
-vi.mock('../../components/editor/common/FocalPointPicker', () => ({
-  FocalPointPicker: () => null,
-}));
 
 vi.mock('../../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),

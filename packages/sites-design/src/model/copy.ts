@@ -55,6 +55,7 @@ export function siteCopy(locale: SupportedLocale) {
     // Placeholders of empty fields while the editor edits the page in place.
     editTagline: 'Ein Satz über dich',
     editClaim: 'Dein Spruch',
+    editClaim2: 'Zeile 2 (optional)',
     editTextTitle: 'Überschrift (optional)',
     editLead: 'Einleitung (optional)',
     editQuoteAuthor: 'Name',

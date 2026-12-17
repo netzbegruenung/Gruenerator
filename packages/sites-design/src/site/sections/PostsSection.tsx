@@ -15,19 +15,29 @@ import { Placeholder } from '../Placeholder.js';
 /**
  * „Neueste Artikel“: the newest blog articles as cards, three in a row on the block's ground, or
  * two rows with a small picture. A public page without matching articles leaves the block out
- * (`renderSitePage`); the editor shows a placeholder.
+ * (`renderSitePage`); the editor canvas folds it to a row until one is live.
  */
+const ALL_POSTS =
+  'site:inline-flex site:min-h-11 site:items-center site:font-[800] site:text-link site:underline-offset-4 site:hover:underline';
+
 export function PostsSection({ ctx, place }: { ctx: SectionContext; place: Placement<'posts'> }) {
   const { copy } = ctx;
   const { anchor, ground, block } = place;
   const titleField = blockField(block, 'title');
   const title = block.title.trim() || copy.postsDefault;
+  const linkField = blockField(block, 'linkLabel');
+  const linkLabel = block.linkLabel?.trim() || copy.allPosts;
   const posts = selectBlockPosts(block, ctx.blog?.posts ?? []);
   const links = ctx.blog?.links ?? null;
   const twoColumns = block.columns === 2;
 
   return (
-    <Section ctx={ctx} place={place} className="site:py-section">
+    <Section
+      ctx={ctx}
+      place={place}
+      className="site:py-section"
+      empty={posts.length === 0 || !links}
+    >
       <div className={`${CONTAINER} site:flex site:flex-col site:gap-8`}>
         <div className="site:flex site:flex-wrap site:items-end site:justify-between site:gap-x-6 site:gap-y-3">
           <div>
@@ -35,14 +45,19 @@ export function PostsSection({ ctx, place }: { ctx: SectionContext; place: Place
               {editableText(ctx, titleField, copy.postsDefault, title)}
             </SectionHeading>
           </div>
-          {links && posts.length > 0 && (
-            <a
-              href={links.index}
-              className="site:inline-flex site:min-h-11 site:items-center site:font-[800] site:text-link site:underline-offset-4 site:hover:underline"
-            >
-              {`${copy.allPosts} →`}
-            </a>
-          )}
+          {links &&
+            posts.length > 0 &&
+            (ctx.edit ? (
+              // While editing, no link: a click places the cursor in the label.
+              <span data-field={linkField} className={ALL_POSTS}>
+                {ctx.edit.text(linkField, copy.allPosts)}
+                {' →'}
+              </span>
+            ) : (
+              <a href={links.index} className={ALL_POSTS}>
+                {`${linkLabel} →`}
+              </a>
+            ))}
         </div>
         {posts.length === 0 || !links ? (
           <Placeholder field={`blocks.${block.id}`} text={copy.emptyPosts} mode={ctx.mode} />
