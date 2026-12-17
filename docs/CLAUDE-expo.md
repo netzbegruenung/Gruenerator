@@ -92,6 +92,57 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
 The `paddingBottom: insets.bottom` on the composer handles safe area when the keyboard is closed. When the keyboard opens, `KeyboardAvoidingView` adds padding that pushes the composer above the keyboard.
 
+## Navigation nach iOS 26 (Liquid Glass) und Android 17 (Material 3 Expressive)
+
+Verbindlich für `apps/mobile`. Grundlage sind Apples HIG (Materials, Buttons, Sidebars, Toolbars, Sheets; Stand Dezember 2025) und Material 3 Expressive (App bars, Toolbars; developer.android.com „App bars“), Zitate in PR #6694. Android behält seine gezeichnete Tab-Leiste (`AppTabBar`); alles andere gilt für beide Plattformen, wo nicht anders vermerkt.
+
+**Kopfleiste (beide Plattformen)**
+
+- **Zwei Kopfleisten, nach Seitenart, keine dritte:**
+  - Tab-Seiten (Start, Projekte, Workplace, Tools, angeheftete Tabs) nehmen `ScreenScaffold`: Menü-Knopf links, und auf iOS braucht die native Tab-Leiste dessen Scroll-Kette (siehe unten).
+  - Geschobene Seiten nehmen die **native Stack-Leiste**: das Layout setzt `screenOptions={useStackScreenOptions(…)}` (`components/navigation/stackHeader.tsx`), die Seite rendert `SubpageScreen` (Titel, `headerRight`, `pageColor`, `search`) oder setzt `<Stack.Screen options>`. iOS 26 liefert damit Glas, gruppierte Knöpfe und die Randgeste, Android den Material-Pfeil; nachbauen lässt sich das nicht dauerhaft.
+  - Bewusst ohne native Leiste: der Chat und das Notebook (randlose Seiten mit Verlauf und Composer, `ScreenScaffold` mit `onBack`), die Sites-Editoren (Glas-Leiste über der Vorschau, `SitesChrome`) und Formular-Sheets (`SheetHeader`).
+  - **Falle:** die native Leiste kennt nur ihren eigenen Stapel. Die erste Seite eines verschachtelten Stacks (`(focused)`, Grüneratoren) bekam deshalb kein Zurück, sobald sie direkt aus einem Tab oder per Link geöffnet wurde. `useStackScreenOptions` setzt dort einen eigenen Knopf mit `goBackOr(fallback)`.
+- Links genau ein Navigations-Symbol: Menü auf Tab-Seiten, Zurück auf geschobenen Seiten (iOS Chevron, Android Pfeil: `BACK_ICON`), × auf Vollbild-Dialogen. Zurück heißt `goBackOr(Elternseite)`, nie ein blankes `router.back()`, das nach einem Link ins Leere führt. Symbole statt Text; nie „Zurück“ oder „Schließen“ als Beschriftung (HIG: „Use the standard Back and Close buttons“).
+- Rechts nur die wichtigsten Aktionen als Symbole, Rest ins „…“-Menü. Apple: höchstens drei Gruppen; Text-Aktionen (z. B. „Bearbeiten“) von Symbolen getrennt halten.
+- Titel kurz (HIG: unter 15 Zeichen, damit Platz für Bedienelemente bleibt), eine Zeile, gekürzt statt umbrochen.
+- Seiten-Suche ist eine Aktion dieser Leiste (siehe **Suche**), kein Feld im Inhalt. Geschobene Seiten nehmen die native Suche (`SubpageScreen` `search`: `integratedButton`, nicht in die untere Werkzeugleiste, damit sie dort sitzt, wo die Tab-Seiten ihre Lupe haben).
+- Eine geschobene Seite zeigt kein Profilmenü.
+- Android 17 kennt neben der kleinen Leiste die flexiblen mittleren/großen Kopfleisten (Untertitel, zentriert möglich) und Scroll-Verhalten (einklappen und wiederkommen / einklappen bis ganz oben). iOS hat dafür den großen Titel, der beim Scrollen in die Leiste wandert.
+
+**Sheets und Dialoge**
+
+- Ein Sheet ist für eine kurze, abgeschlossene Aufgabe; lange oder verzweigte Abläufe werden geschobene Seiten (HIG: „For complex or prolonged user flows, consider alternatives to sheets“).
+- iOS: „Abbrechen“ (bzw. ×) links, „Fertig“ rechts als einzige Hauptaktion; „Fertig“ nur zusammen mit „Abbrechen“; nie alle drei (Abbrechen, Fertig, Zurück) zugleich. „Zurück“ schließt kein Sheet, sondern führt nur einen Schritt im Sheet zurück.
+- Wegwischen nach unten muss gehen; bei ungespeicherten Änderungen erst nachfragen: `useDiscardGuard(dirty)` (`hooks/useDiscardGuard.ts`). react-native-screens hält dann das native Wegwischen an und meldet es als POP, ein `usePreventRemove` fängt Wischen, „Abbrechen“ und Android-Zurück. Nach dem Speichern `release()` rufen, bevor die Seite geht.
+- Ein Sheet mit mehreren Höhen (Detents) bekommt einen Griff; auf dem iPhone die halbe Höhe anbieten, wenn der Inhalt schrittweise aufgeht.
+- Android: Vollbild-Dialog mit × links und Hauptaktion rechts; unten die schmalere Werkzeugleiste (docked toolbar) statt der alten Bottom App Bar.
+
+**Tab-Leiste (iOS)**
+
+- iOS nimmt UIKits eigene Leiste (`components/navigation/NativeTabBar.tsx`, `expo-router/native-tabs`): Liquid Glass, mit Beschriftung. Dieselben Plätze wie `AppTabBar` (Start, zwei angeheftete, Tools).
+- **Icons sind die von Web und Android**, als Template-PNG aus `assets/tab-icons/`. UIKit zeichnet nur Bilder, keine SVG-Komponenten; SF Symbols sahen anders aus als Web. Neues oder geändertes Leisten-Icon: Geometrie in `scripts/build-tab-icons.ts` nachziehen und `pnpm --filter @gruenerator/mobile tab-icons` laufen lassen (macOS, rendert mit `sips`).
+- Die Leiste schrumpft beim Runterscrollen (`minimizeBehavior="onScrollDown"`), außer auf Start: dort sitzt der Composer direkt darüber.
+- **Kein fünfter Platz für Suche**: ein Such-Tab (`role="search"`) nimmt der Leiste ein Fünftel der Breite. Über der Leiste (`NativeTabs.BottomAccessory`) steht „Suche“ nur auf Tools; auf jedem Tab gestapelt wirkte es wie eine zweite Leiste.
+
+**Scroll-Kette (sonst schrumpft nichts)**
+
+- react-native-screens findet die ScrollView eines Tabs nur über `subviews[0]` (`RNSScrollViewFinder`). Schrumpfen, natives Nach-oben beim zweiten Tippen und der Abstand zur Leiste hängen daran.
+- Deshalb legt `ScreenScaffold` auf iOS den Inhalt vor die Kopfzeile (`column-reverse`), und eine scrollende Tab-Seite nimmt `pageColor` statt `backdrop`. Eine View davor, auch eine leere Hintergrund-View, bricht die Kette. Falle in Fabric: eine View, die nur einen Hintergrund trägt, bekommt eine eigene native View, ihre Kinder landen aber im Elternteil.
+- Prüfen mit lldb an der laufenden App (`RNSTabsScreenComponentView` → `subviews[0]` folgen), nicht am Screenshot.
+
+**Suche**
+
+- Übergreifende Suche (Chats, Dokumente, Designs, Notebooks, Medien; `/api/global-search`): Lupe unten im Menü (`ThreadListDrawer`, Muster der ChatGPT-App) und „Suche“ über der Leiste auf Tools, beide öffnen `/(focused)/suche`.
+- Suche innerhalb einer Seite (iOS und Android gleich): eine Lupe oben rechts anstelle des Profilmenüs; ein Tipp macht die Kopfleiste selbst zum Suchfeld, fokussiert, mit „Abbrechen“ (`ScreenScaffold` `search`). Nie ein Feld in der Liste und nie ein runder Such-Knopf über dem Inhalt — das ist weder iOS 26 noch Material 3.
+
+**Liquid Glass**
+
+- Nur in der Funktionsschicht: Leisten und Knöpfe, die über Inhalt schweben. **Nie im Inhalt** (Kacheln, Karten, Listenzeilen). Sparsam.
+- Schwebende Knöpfe nehmen `GlassSurface` (`components/common/GlassSurface.tsx`): Glas ab iOS 26, Blur davor, Karte auf Android und bei „Transparenz reduzieren“.
+- Höchstens ein eingefärbter (hervorgehobener) Knopf pro Ansicht, per `tintColor`; Kapselform.
+- Das Menü (Drawer) selbst bleibt deckend: auf dem iPhone ist es ein einfahrendes Panel, keine Seitenleiste im Sinne der HIG. Glas tragen nur seine schwebenden Knöpfe unten, und die Liste läuft unter ihnen weiter. Eine feste Seitenleiste (iPad) dürfte Glas sein.
+
 ## Assistant UI ComposerInput (React Native)
 
 **Never use `ComposerInput` from `@assistant-ui/react-native` directly.** It renders a fully controlled `<TextInput value={text} />` that reads every keystroke back from the store. On Android, the async JS→native round-trip causes the cursor to jump back one character when typing fast, making input feel laggy.
@@ -188,16 +239,16 @@ die Assets, die der Code per `require` lädt. Alles, was beim Prebuild in
 Quellenliste von `@expo/fingerprint` (`npx @expo/fingerprint .`, am 30.09.2026
 für dieses Projekt ausgelesen):
 
-| Änderung | Weg |
-| --- | --- |
-| `app.json`/`app.config.js`: Plugins, Permissions, Scheme, Bundle-ID, `updates.*` (URL, Kanal-Header, Zertifikat), `runtimeVersion` | Store-Build + `version` |
-| `plugins/*.js`, `config/with*.ts` (eigene Config-Plugins) | Store-Build + `version` |
-| Icon, Adaptive Icon, Splash, die Schriften aus dem `expo-font`-Plugin | Store-Build + `version` |
-| Paket mit nativem Code neu, entfernt oder in **irgendeiner** Version gehoben — auch per Lockfile, Dependabot oder Override. Erkennbar an `android/`, `ios/` oder `expo-module.config.json` im Paket | Store-Build + `version` |
-| Expo-SDK-, React-Native-Upgrade, `expo-build-properties` | Store-Build + `version` |
-| JS/TS in `apps/mobile` und `packages/*`, Texte, Styles, reine JS-Pakete, per `require` geladene Bilder | OTA |
-| `EXPO_PUBLIC_*` in der EAS-Umgebung (der Wert wird ins Bundle eingesetzt), z. B. ein neuer DSN | OTA |
-| `eas.json`, `.easignore`, `.gitignore`, `scripts` in `package.json` | weder noch — der Fingerprint zählt sie, das Binary ändert sich nicht; wirkt beim nächsten Build |
+| Änderung                                                                                                                                                                                            | Weg                                                                                             |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `app.json`/`app.config.js`: Plugins, Permissions, Scheme, Bundle-ID, `updates.*` (URL, Kanal-Header, Zertifikat), `runtimeVersion`                                                                  | Store-Build + `version`                                                                         |
+| `plugins/*.js`, `config/with*.ts` (eigene Config-Plugins)                                                                                                                                           | Store-Build + `version`                                                                         |
+| Icon, Adaptive Icon, Splash, die Schriften aus dem `expo-font`-Plugin                                                                                                                               | Store-Build + `version`                                                                         |
+| Paket mit nativem Code neu, entfernt oder in **irgendeiner** Version gehoben — auch per Lockfile, Dependabot oder Override. Erkennbar an `android/`, `ios/` oder `expo-module.config.json` im Paket | Store-Build + `version`                                                                         |
+| Expo-SDK-, React-Native-Upgrade, `expo-build-properties`                                                                                                                                            | Store-Build + `version`                                                                         |
+| JS/TS in `apps/mobile` und `packages/*`, Texte, Styles, reine JS-Pakete, per `require` geladene Bilder                                                                                              | OTA                                                                                             |
+| `EXPO_PUBLIC_*` in der EAS-Umgebung (der Wert wird ins Bundle eingesetzt), z. B. ein neuer DSN                                                                                                      | OTA                                                                                             |
+| `eas.json`, `.easignore`, `.gitignore`, `scripts` in `package.json`                                                                                                                                 | weder noch — der Fingerprint zählt sie, das Binary ändert sich nicht; wirkt beim nächsten Build |
 
 Was der Fingerprint **nicht** sieht und trotzdem bricht: JS, das eine native
 Methode aufruft, die das ausgelieferte Binary nicht hat — etwa nach einem

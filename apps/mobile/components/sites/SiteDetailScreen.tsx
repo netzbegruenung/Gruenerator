@@ -12,6 +12,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { openUrl } from '../../services/share';
 import { useNoticeStore } from '../../stores/noticeStore';
 import { BODY_FONT, HEADING_FONT_BOLD, colors } from '../../theme';
+import { goBackOr } from '../../utils/navigation';
 import { shareLink } from '../agentura/detail/DetailParts';
 import { BottomSheet } from '../common/BottomSheet';
 import { WebView } from '../common/WebView';
@@ -203,7 +204,7 @@ export function SiteDetailScreen() {
   return (
     <View style={[styles.root, { backgroundColor: dark ? theme.background : colors.neutral[700] }]}>
       <TopBar
-        left={<BackButton onPress={() => router.back()} filled />}
+        left={<BackButton onPress={() => goBackOr('/(focused)/sites')} filled />}
         right={
           <BarGroup filled>
             <BarIconButton

@@ -44,6 +44,7 @@ jest.mock('expo-router', () => {
     usePathname: () => '/',
     useFocusEffect: jest.fn(),
     useIsFocused: jest.fn(() => true),
+    useScrollToTop: jest.fn(),
     Link: 'Link',
     Stack: { Screen: 'Stack.Screen' },
   };

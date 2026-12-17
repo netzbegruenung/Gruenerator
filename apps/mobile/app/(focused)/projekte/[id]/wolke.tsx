@@ -6,6 +6,7 @@ import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
 import { SheetHeader } from '../../../../components/projekte/SheetHeader';
+import { useDiscardGuard } from '../../../../hooks/useDiscardGuard';
 import { useTheme } from '../../../../hooks/useTheme';
 import { useNoticeStore } from '../../../../stores/noticeStore';
 import { BODY_FONT, colors, spacing } from '../../../../theme';
@@ -27,6 +28,10 @@ export default function ProjektWolkeScreen() {
   const [name, setName] = useState('');
   const [includeSubfolders, setIncludeSubfolders] = useState(true);
 
+  // Ask before swipe-down / Abbrechen / Android back throws away input.
+  const dirty = link.trim().length > 0 || name.trim().length > 0 || !includeSubfolders;
+  const release = useDiscardGuard(dirty);
+
   const check = checkCloudShareLink(link.trim());
   const problem =
     check.ok || check.problem === 'empty'
@@ -43,6 +48,7 @@ export default function ProjektWolkeScreen() {
           if (result.source.lastError) {
             useNoticeStore.getState().show('error', result.source.lastError);
           }
+          release();
           router.back();
         },
         onError: (error: Error) => useNoticeStore.getState().show('error', error.message),

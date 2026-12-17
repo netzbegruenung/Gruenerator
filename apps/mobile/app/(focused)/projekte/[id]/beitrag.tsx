@@ -37,6 +37,7 @@ import {
 } from '../../../../components/projekte/postRules';
 import { useProjekteTone } from '../../../../components/projekte/projekteTone';
 import { SheetHeader } from '../../../../components/projekte/SheetHeader';
+import { useDiscardGuard } from '../../../../hooks/useDiscardGuard';
 import { useGroupFeed } from '../../../../hooks/useGroupContent';
 import { useGroupDetails, useGroupMembers } from '../../../../hooks/useGroups';
 import { useMentionDraft } from '../../../../hooks/useMentionDraft';
@@ -95,6 +96,10 @@ export default function ProjektBeitragScreen() {
   const update = useUpdateGroupPost(id ?? '');
   const nextId = useRef(0);
   const busy = sharing || create.isPending || update.isPending;
+  // Text as it was when the sheet opened (the post text when editing).
+  const [initialText] = useState(mention.text);
+  const dirty = mention.text.trim() !== initialText.trim() || files.length > 0 || picked.size > 0;
+  const release = useDiscardGuard(dirty);
   const noteCapped = noteTooLong(mention.text, picked.size);
 
   const canPost =
@@ -151,6 +156,7 @@ export default function ProjektBeitragScreen() {
       .show('error', serverMessage(error, 'Beitrag konnte nicht gespeichert werden.'));
   };
   const done = () => {
+    release();
     router.back();
   };
 

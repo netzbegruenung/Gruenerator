@@ -39,6 +39,7 @@ import { openUrl } from '../../../services/share';
 import { resolveWebUrl } from '../../../services/webOrigin';
 import { useNoticeStore } from '../../../stores/noticeStore';
 import { BODY_FONT, HEADING_FONT_BOLD, colors } from '../../../theme';
+import { goBackOr } from '../../../utils/navigation';
 import { shareLink } from '../../agentura/detail/DetailParts';
 import { BottomSheet } from '../../common/BottomSheet';
 import {
@@ -506,7 +507,7 @@ function ArticleEditor({
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
       <TopBar
-        left={<BackButton onPress={() => router.back()} />}
+        left={<BackButton onPress={() => goBackOr('/(focused)/sites')} />}
         center={
           <Text style={[styles.status, { color: theme.textSecondary }]} numberOfLines={1}>
             {statusText}

@@ -11,7 +11,6 @@ import {
   getThreadAgentId,
   getThreadType,
 } from '@gruenerator/chat';
-import { useAuth } from '@gruenerator/shared/hooks';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useNavigationContainerRef, useRouter, type Href } from 'expo-router';
 import { type ReactElement, memo, useCallback, useMemo, useState } from 'react';
@@ -29,7 +28,7 @@ import { DRAWER_MESH } from '../../theme/chatBackgrounds';
 import { route, routeWithParams, type AppRoute } from '../../types/routes';
 import { goHome } from '../../utils/navigation';
 import { drawerOpenMode, threadRoute, type CurrentRoute } from '../../utils/threadRoute';
-import { ProfileAvatar } from '../common';
+import { GlassSurface } from '../common/GlassSurface';
 import { MeshSurface } from '../common/MeshSurface';
 import { MenuIcon } from '../icons/WebMirrorIcons';
 import { isLinkTool, type ToolDef } from '../tools/toolsConfig';
@@ -355,42 +354,63 @@ function EmptyThreads({ theme, onNewChat }: { theme: Theme; onNewChat: () => voi
   );
 }
 
-function ProfileFooter({
+/**
+ * The drawer's foot, laid out as ChatGPT's app does it: a new chat on the left,
+ * search and settings together on the right. Search lives here rather than on
+ * the tab bar, where it would take a fifth of the width for something used now
+ * and then. The buttons float over the list in Liquid Glass; the drawer's own
+ * surface stays opaque (docs/CLAUDE-expo.md › iOS 26).
+ */
+function DrawerFooter({
   theme,
   insetBottom,
-  onPress,
+  onNewChat,
+  onSearch,
+  onSettings,
 }: {
   theme: Theme;
   insetBottom: number;
-  onPress: () => void;
+  onNewChat: () => void;
+  onSearch: () => void;
+  onSettings: () => void;
 }) {
-  const { user } = useAuth();
-  const name = user?.display_name || user?.email || 'Profil';
-
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.footer,
-        {
-          paddingBottom: insetBottom + spacing.small,
-          borderTopColor: theme.border,
-          backgroundColor: pressed ? theme.surface : 'transparent',
-        },
-      ]}
-      accessibilityRole="button"
-    >
-      <ProfileAvatar
-        userId={user?.id}
-        displayName={user?.display_name}
-        email={user?.email}
-        size="small"
-      />
-      <Text style={[styles.footerName, { color: theme.text }]} numberOfLines={1}>
-        {name}
-      </Text>
-      <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
-    </Pressable>
+    <View style={[styles.footer, { paddingBottom: insetBottom + spacing.small }]}>
+      {/* Not ThreadListPrimitive.New: that calls switchToNewThread() on the
+          drawer's own ambient runtime, which is not the one the focused
+          conversation creates — so it changed nothing and never navigated.
+          Measured on device: the button was dead. Same path as the empty
+          state's button, which is the one that worked. */}
+      <Pressable
+        onPress={onNewChat}
+        accessibilityRole="button"
+        accessibilityLabel="Neue Unterhaltung"
+        style={({ pressed }) => pressed && styles.pressed}
+      >
+        <GlassSurface style={styles.newChat} tintColor={colors.primary[600]}>
+          <Ionicons name="create-outline" size={20} color={colors.white} />
+          <Text style={styles.newChatText}>Neu</Text>
+        </GlassSurface>
+      </Pressable>
+      <GlassSurface style={styles.footerPill}>
+        <Pressable
+          onPress={onSearch}
+          accessibilityRole="button"
+          accessibilityLabel="Suche"
+          style={({ pressed }) => [styles.footerIcon, pressed && styles.pressed]}
+        >
+          <Ionicons name="search" size={22} color={theme.text} />
+        </Pressable>
+        <Pressable
+          onPress={onSettings}
+          accessibilityRole="button"
+          accessibilityLabel="Einstellungen"
+          style={({ pressed }) => [styles.footerIcon, pressed && styles.pressed]}
+        >
+          <Ionicons name="settings-outline" size={22} color={theme.text} />
+        </Pressable>
+      </GlassSurface>
+    </View>
   );
 }
 
@@ -510,26 +530,15 @@ export const ThreadListDrawer = memo(function ThreadListDrawer({ theme: themePro
         >
           <Text style={[styles.headerTitle, { color: theme.text }]}>Grünerator</Text>
         </Pressable>
-        {/* Not ThreadListPrimitive.New: that calls switchToNewThread() on the
-            drawer's own ambient runtime, which is not the one the focused
-            conversation creates — so it changed nothing and never navigated.
-            Measured on device: the button was dead. Same path as the empty
-            state's button, which is the one that worked. */}
-        <Pressable
-          onPress={handleNewChat}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Neue Unterhaltung"
-          style={({ pressed }) => [styles.newButton, pressed && styles.pressed]}
-        >
-          <Ionicons name="add" size={26} color={colors.primary[600]} />
-        </Pressable>
       </View>
 
       <ThreadListPrimitive.Items
         renderItem={renderItem}
         style={styles.list}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          { paddingBottom: FOOTER_HEIGHT + insets.bottom + spacing.small },
+        ]}
         ListHeaderComponent={listHeader}
         ListFooterComponent={listFooter}
         ListEmptyComponent={
@@ -549,10 +558,12 @@ export const ThreadListDrawer = memo(function ThreadListDrawer({ theme: themePro
         </ThreadListItemByIndexProvider>
       )}
 
-      <ProfileFooter
+      <DrawerFooter
         theme={theme}
         insetBottom={insets.bottom}
-        onPress={() => {
+        onNewChat={handleNewChat}
+        onSearch={() => handleNavigate('/(focused)/suche')}
+        onSettings={() => {
           closeDrawer();
           openSettings();
         }}
@@ -560,6 +571,9 @@ export const ThreadListDrawer = memo(function ThreadListDrawer({ theme: themePro
     </ThreadListPrimitive.Root>
   );
 });
+
+/** Height of the floating foot's buttons; the list leaves room for them. */
+const FOOTER_HEIGHT = 48;
 
 /** The drawer's single text edge, measured from the panel's left border. */
 const DRAWER_EDGE = 20;
@@ -593,12 +607,6 @@ const styles = StyleSheet.create({
     fontFamily: BODY_FONT,
     fontSize: 24,
     fontWeight: '700',
-  },
-  newButton: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   pressed: {
     opacity: 0.6,
@@ -710,17 +718,40 @@ const styles = StyleSheet.create({
     color: colors.white,
   },
   footer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.small,
+    justifyContent: 'space-between',
     paddingHorizontal: DRAWER_EDGE,
-    paddingTop: spacing.small,
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  footerName: {
-    ...chatType.chatTitle,
-    flex: 1,
+  newChat: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xsmall,
+    height: FOOTER_HEIGHT,
+    paddingHorizontal: spacing.large,
+    borderRadius: borderRadius.full,
+  },
+  newChatText: {
     fontFamily: BODY_FONT,
-    fontWeight: '500',
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.white,
+  },
+  footerPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: FOOTER_HEIGHT,
+    paddingHorizontal: spacing.xsmall,
+    borderRadius: borderRadius.full,
+  },
+  footerIcon: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

@@ -97,11 +97,21 @@ const tree = {
   'notebook/[id]/chat': Stub,
 };
 
-type Route = { name: string; state?: { routes: Route[] } };
-/** `[(tabs)[start], notebook/[id][index, chat]]` — the root stack, nested. */
-function shape(state: { routes: Route[] } | undefined): string {
+type NavState = { type?: string; index?: number; routes: Route[] };
+type Route = { name: string; state?: NavState };
+/**
+ * `[(tabs)[start], notebook/[id][index, chat]]` — the root stack, nested. A tab
+ * navigator shows only its active tab: iOS's native tabs hold every tab on the
+ * bar in their state, the drawn Android bar only the visited ones, and which
+ * tabs exist is not what these cases are about.
+ */
+function shape(state: NavState | undefined): string {
   if (!state) return '';
-  return `[${state.routes.map((r) => r.name + shape(r.state)).join(', ')}]`;
+  const routes =
+    state.type === 'tab'
+      ? state.routes.slice(state.index ?? 0, (state.index ?? 0) + 1)
+      : state.routes;
+  return `[${routes.map((r) => r.name + shape(r.state)).join(', ')}]`;
 }
 function rootShape(r: Awaited<ReturnType<typeof renderRouter>>): string {
   const root = r.getRouterState() as { routes: Route[] } | undefined;

@@ -22,6 +22,7 @@ import { useSiteFromList } from '../../../hooks/useSites';
 import { useTheme } from '../../../hooks/useTheme';
 import { resolveWebUrl } from '../../../services/webOrigin';
 import { BODY_FONT, HEADING_FONT_BOLD, colors } from '../../../theme';
+import { goBackOr } from '../../../utils/navigation';
 import { Hint } from '../../agentura/detail/DetailParts';
 import { BackButton, GlassSurface, IS_IOS, StateScreen, TopBar } from '../chrome/SitesChrome';
 
@@ -81,7 +82,7 @@ function ArticleList({ site }: { site: SiteListItem }) {
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
       <TopBar
-        left={<BackButton onPress={() => router.back()} />}
+        left={<BackButton onPress={() => goBackOr('/(focused)/sites')} />}
         center={
           IS_IOS ? undefined : (
             <Text style={[styles.titleAndroid, { color: theme.text }]} accessibilityRole="header">

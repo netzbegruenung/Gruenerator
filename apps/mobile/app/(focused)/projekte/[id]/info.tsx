@@ -24,9 +24,9 @@ import { Alert, View, Text, StyleSheet, ScrollView, Switch } from 'react-native'
 
 import { MenuActionSheet } from '../../../../components/chat/MenuActionSheet';
 import { ListGroup, ListRow, SkeletonRows } from '../../../../components/common';
-import { NeutralBackdrop } from '../../../../components/common/NeutralBackdrop';
+import { useNeutralPageColor } from '../../../../components/common/NeutralBackdrop';
 import { ProfileAvatar } from '../../../../components/common/ProfileAvatar';
-import { ScreenScaffold } from '../../../../components/navigation/ScreenScaffold';
+import { SubpageScreen } from '../../../../components/navigation/SubpageScreen';
 import { FEED_KIND_ICONS } from '../../../../components/projekte/feedIcons';
 import { MOBILE_CARDS } from '../../../../components/projekte/overviewCards';
 import { appProjectViews } from '../../../../components/projekte/projectTabs';
@@ -61,7 +61,6 @@ import { spacing, typography, borderRadius, BODY_FONT } from '../../../../theme'
 import { CONTENT_MAX_WIDTH } from '../../../../theme/layout';
 import { roleLabel } from '../../../../utils/groups';
 import { filterHiddenFeed } from '../../../../utils/hiddenMembers';
-import { goBackOr } from '../../../../utils/navigation';
 
 /**
  * Was im Web die Seitenleiste ist, als Einstellungsseite: Beschreibung,
@@ -76,6 +75,7 @@ import { goBackOr } from '../../../../utils/navigation';
 export default function ProjektInfoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
+  const pageColor = useNeutralPageColor();
   const tone = useProjekteTone();
   const router = useRouter();
   const currentUserId = useAuthStore((s) => s.user?.id ?? null);
@@ -235,11 +235,7 @@ export default function ProjektInfoScreen() {
   );
 
   return (
-    <ScreenScaffold
-      backdrop={<NeutralBackdrop />}
-      title={group?.name ?? 'Projekt'}
-      onBack={() => goBackOr({ pathname: '/(focused)/projekte/[id]', params: { id: id ?? '' } })}
-    >
+    <SubpageScreen pageColor={pageColor} title={group?.name ?? 'Projekt'}>
       <ScrollView
         contentContainerStyle={[styles.column, styles.scrollContent]}
         showsVerticalScrollIndicator={false}
@@ -475,7 +471,7 @@ export default function ProjektInfoScreen() {
         onSelect={selectMemberAction}
         onClose={() => setMenuMember(null)}
       />
-    </ScreenScaffold>
+    </SubpageScreen>
   );
 }
 
