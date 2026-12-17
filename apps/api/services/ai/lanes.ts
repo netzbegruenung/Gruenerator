@@ -27,12 +27,8 @@ import {
 } from './gemmaHosts.js';
 import { intermediateLane } from './intermediateLanes.js';
 import { MELIOUS_WIDE_MODEL } from './meliousThinkingFetch.js';
-import {
-  currentRestrictLarge4,
-  isLarge4Target,
-  providerAllowedInChain,
-} from './modelCostPolicy.js';
-import { MISTRAL_LARGE_4 } from './models.js';
+import { currentRestrictLarge4, filterLarge4Stages, isLarge4Target } from './modelCostPolicy.js';
+import { MISTRAL_LARGE_4, type ModelRef } from './models.js';
 
 import type { ProviderName } from './providers.js';
 
@@ -372,8 +368,8 @@ export function providerForModel(modelName = ''): ProviderName {
  *
  * ── 29.08.2026: `litellm` ist raus, und das ist der Kern von #3064 ──
  *
- * Ein Ausweichglied antwortet auf dem EIGENEN Standardmodell des Anbieters
- * (siehe `runChain` in ./generate.ts), nicht auf dem des Primärs. Für litellm
+ * Bis 12/2026 nannte diese Kette nur Anbieter, und ein Ausweichglied
+ * antwortete auf dem EIGENEN Standardmodell des Anbieters. Für litellm
  * war das `verdigado-pro`, hinter dem am Proxy `gpt-oss:120b-ctx128k` liegt.
  * Jede Lane mit kleinem Ausgabebudget, die bis hierher durchfiel, landete also
  * auf einem Denkmodell, dessen Denk-Tokens gegen `max_tokens` zählen — der
@@ -382,33 +378,43 @@ export function providerForModel(modelName = ''): ProviderName {
  * Ein Auffangort, der die Anfrage nicht beantworten KANN, ist kein Auffangort.
  * Und einen anderen hatte der Proxy nicht: sein zweiter Alias
  * (`verdigado-think`) denkt ebenfalls, unabschaltbar.
+ *
+ * Seitdem nennt jede Stufe ihr Modell selbst. Ein Anbieter-Standard — auch
+ * einer aus der Umgebung (`MELIOUS_DEFAULT_MODEL`) — entscheidet nicht mehr,
+ * worauf ein Ausweich antwortet.
  */
-export const GENERIC_FALLBACK: readonly ProviderName[] = [
-  GEMMA_31B_PRIMARY.provider,
-  GEMMA_31B_ALTERNATE.provider,
-  'mistral',
+export const GENERIC_FALLBACK: readonly ModelRef[] = [
+  { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model },
+  { provider: GEMMA_31B_ALTERNATE.provider, model: GEMMA_31B_ALTERNATE.model },
+  { provider: MISTRAL_LARGE_4.provider, model: MISTRAL_LARGE_4.model },
+];
+
+/** Die Sharepic-Kette: Mistral führt, weil kurzes kreatives Deutsch seine Stärke ist. */
+const SHAREPIC_FALLBACK: readonly ModelRef[] = [
+  { provider: MISTRAL_LARGE_4.provider, model: MISTRAL_LARGE_4.model },
+  { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model },
+  { provider: GEMMA_31B_ALTERNATE.provider, model: GEMMA_31B_ALTERNATE.model },
 ];
 
 /**
  * `GENERIC_FALLBACK` für den aktuellen Request-Kontext. DE-Modellkosten-Regel:
- * im beschränkten Kontext entfällt `mistral` (Provider-Default ist Large 4) —
- * bei Ausfall zunächst die verfügbaren Gemma-Varianten, danach ein
- * verständlicher Fehler statt einer kostenpflichtigen Hochstufung.
+ * im beschränkten Kontext entfällt die Large-4-Stufe — bei Ausfall zunächst die
+ * verfügbaren Gemma-Varianten, danach ein verständlicher Fehler statt einer
+ * kostenpflichtigen Hochstufung.
  */
-export function genericFallbackForContext(): readonly ProviderName[] {
-  return GENERIC_FALLBACK.filter(providerAllowedInChain);
+export function genericFallbackForContext(): readonly ModelRef[] {
+  return filterLarge4Stages(GENERIC_FALLBACK);
 }
 
 /**
  * Failover order after the primary. Two chains: sharepics lead with Mistral
  * because short creative German is what it is best at, everything else leads
- * with the fastest capable lane. Im beschränkten DE-Kontext entfällt die
- * Mistral-Stufe (siehe {@link genericFallbackForContext}).
+ * with the fastest capable lane. Every stage names its model; the primary's
+ * provider is left out (a second model there shares its outage). Im
+ * beschränkten DE-Kontext entfällt die Large-4-Stufe.
  */
-export function laneFallback(lane: LaneId): readonly ProviderName[] {
+export function laneFallback(lane: LaneId): readonly ModelRef[] {
   const primary = AI_LANES[lane].provider;
-  const chain = lane.startsWith('sharepic_')
-    ? (['mistral', GEMMA_31B_PRIMARY.provider, GEMMA_31B_ALTERNATE.provider] as const)
-    : GENERIC_FALLBACK;
-  return chain.filter((p) => p !== primary && providerAllowedInChain(p));
+  const chain = lane.startsWith('sharepic_') ? SHAREPIC_FALLBACK : GENERIC_FALLBACK;
+  return filterLarge4Stages(chain.filter((stage) => stage.provider !== primary));
 }

@@ -132,14 +132,14 @@ describe('intermediateLanes + Sibling-Kette im DE-Kontext', () => {
 
   it('mistral fällt als Ausweichziel im beschränkten Kontext aus der Kette', () => {
     runWithModelCostPolicy(dePolicy(), () => {
-      expect(laneFallback('sharepic_headline').includes('mistral')).toBe(false);
-      expect(laneFallback('antrag').includes('mistral')).toBe(false);
+      expect(laneFallback('sharepic_headline').some((s) => s.provider === 'mistral')).toBe(false);
+      expect(laneFallback('antrag').some((s) => s.provider === 'mistral')).toBe(false);
       // ein zäh vermerktes Gemma-Ziel landet nicht auf mistral/large-4
       const alt = resolveAlternative('melious', 'gemma-4-31b:balanced');
       expect(alt).toBeNull();
     });
     // unbeschränkt bleibt mistral in der Kette (bei einer Gemma-Lane als letzter Halt)
-    expect(laneFallback('antrag').includes('mistral')).toBe(true);
+    expect(laneFallback('antrag').some((s) => s.provider === 'mistral')).toBe(true);
   });
 });
 

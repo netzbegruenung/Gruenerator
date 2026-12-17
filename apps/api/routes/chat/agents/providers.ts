@@ -12,12 +12,9 @@ import {
   GEMMA_31B_ON_MELIOUS_ECO,
   GEMMA_31B_PRIMARY,
 } from '../../../services/ai/gemmaHosts.js';
-import {
-  filterLarge4Stages,
-  providerAllowedInChain,
-} from '../../../services/ai/modelCostPolicy.js';
+import { filterLarge4Stages } from '../../../services/ai/modelCostPolicy.js';
 import { isVisionCapable } from '../../../services/ai/modelDiscovery.js';
-import { isModelSlow } from '../../../services/ai/modelHealth.js';
+import { demoteSlow } from '../../../services/ai/modelHealth.js';
 import {
   GREENPT_GEMMA,
   GREENPT_MISTRAL_MEDIUM,
@@ -718,13 +715,12 @@ export function loopLaneTargets(
     provider === PANDA.provider && modelName === PANDA.model
       ? [{ provider: PANDA_FALLBACK.provider, model: PANDA_FALLBACK.model }]
       : [];
-  // DE-Modellkosten-Regel: `mistral` als anbieter-only Stufe entfällt im
-  // beschränkten Kontext (Provider-Default ist Large 4) — keine kostenpflichtige
-  // Hochstufung als Ausweich.
+  // DE-Modellkosten-Regel: im beschränkten Kontext entfällt jede Large-4-Stufe —
+  // keine kostenpflichtige Hochstufung als Ausweich.
   return [
     { provider: provider as Provider, model: modelName },
     ...own,
-    ...UNIFIED_LANE_FALLBACKS.filter((s) => providerAllowedInChain(s.provider)),
+    ...filterLarge4Stages(UNIFIED_LANE_FALLBACKS),
   ];
 }
 
@@ -763,9 +759,7 @@ export function resolveLoopLaneChain(
         : { provider: provider as Provider, model: modelName, languageModel: selected };
     return [first, ...declared.slice(1).map(stageModel)];
   }
-  const slow = (s: { provider: Provider; model: string }): boolean =>
-    isModelSlow(s.provider, s.model);
-  return [...declared.filter((s) => !slow(s)), ...declared.filter(slow)].map(stageModel);
+  return demoteSlow(declared).map(stageModel);
 }
 
 /**

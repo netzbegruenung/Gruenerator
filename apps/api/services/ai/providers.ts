@@ -22,7 +22,7 @@ import {
 import { intermediateLane } from './intermediateLanes.js';
 import { RETIRED_LITELLM_DEFAULT, retireLiteLLM } from './litellmRetired.js';
 import { assertModelTargetAllowed, currentRestrictLarge4 } from './modelCostPolicy.js';
-import { isModelSlow } from './modelHealth.js';
+import { demoteSlow } from './modelHealth.js';
 import { GREENPT_MISTRAL_MEDIUM, MISTRAL_LARGE_4 } from './models.js';
 import { pickHealthyTarget } from './modelSiblings.js';
 import {
@@ -159,8 +159,7 @@ export function resolveIntermediateChain(lane: IntermediateLaneId): LaneTarget[]
   const configured = declared.filter((t) => isProviderConfigured(t.provider));
   const candidates = configured.length > 0 ? configured : declared.slice(0, 1);
 
-  const slow = (t: LaneTarget): boolean => isModelSlow(t.provider, t.model);
-  return [...candidates.filter((t) => !slow(t)), ...candidates.filter(slow)];
+  return demoteSlow(candidates);
 }
 
 export function getIntermediateModel(lane: IntermediateLaneId): LanguageModel {
