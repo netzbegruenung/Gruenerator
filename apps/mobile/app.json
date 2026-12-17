@@ -14,6 +14,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "de.gruenerator.app",
+      "appStoreUrl": "https://apps.apple.com/app/id6740809955",
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true,
         "ITSAppUsesNonExemptEncryption": false,
@@ -29,6 +30,7 @@
     },
     "android": {
       "package": "de.gruenerator.app",
+      "playStoreUrl": "https://play.google.com/store/apps/details?id=de.gruenerator.app",
       "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

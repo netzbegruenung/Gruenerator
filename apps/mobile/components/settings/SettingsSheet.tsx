@@ -32,6 +32,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { logout } from '../../services/auth';
 import { setChatBackground } from '../../services/chatBackground';
 import { fetchRoles } from '../../services/roles';
+import { openStoreReviewPage } from '../../services/storeReview';
 import { usePreferencesStore, type ThemeMode } from '../../stores/preferencesStore';
 import {
   SETTINGS_DETAIL_PARENT,
@@ -624,6 +625,11 @@ export function SettingsSheet() {
                 icon="school-outline"
                 title="Einführung erneut ansehen"
                 onPress={() => leave(() => router.push(route('/(auth)/onboarding')))}
+              />
+              <ListRow
+                icon="star-outline"
+                title="Grünerator bewerten"
+                onPress={() => void openStoreReviewPage()}
               />
               <AppUpdateRow />
             </ListGroup>

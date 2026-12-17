@@ -23,6 +23,7 @@ export default defineConfig({
       '@react-native-async-storage/async-storage': stub('async-storage'),
       'expo-secure-store': stub('expo-secure-store'),
       'expo-constants': stub('expo-constants'),
+      'expo-store-review': stub('expo-store-review'),
       'react-native-worklets': stub('react-native-worklets'),
     },
   },
