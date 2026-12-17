@@ -235,7 +235,7 @@ export function SiteDetailScreen() {
             style={[styles.phone, { width: frame.width, height: frame.height }]}
             accessibilityLabel={`Vorschau von ${site.site_title}`}
           >
-            <SiteThumbnail site={site} locale={locale} large style={styles.preview} />
+            <SiteThumbnail site={site} locale={locale} style={styles.preview} />
             {previewUri ? (
               <SitePageFrame key={previewUri} uri={previewUri} frameWidth={frame.width} />
             ) : null}
