@@ -1,19 +1,27 @@
-import { type SitePublishIssue } from '@gruenerator/contracts';
+import { type SiteLegalDraft, type SitePublishIssue } from '@gruenerator/contracts';
 import { Button, Popover, PopoverAnchor, PopoverContent } from '@gruenerator/ui';
 import { type HocuspocusProvider } from '@hocuspocus/provider';
 import { useRef, useState, type ReactNode } from 'react';
 
 import { useDraft } from '../../draft/SiteDraftContext';
-import { settleLegalSave } from '../../hooks/legalSaveGate';
+import {
+  enqueueLegalSave,
+  forgetLegal,
+  rememberedLegal,
+  rememberLegal,
+  settleLegalSave,
+} from '../../hooks/legalSaveGate';
 import { SitePublishError, useSite, useSiteLocale, type SiteData } from '../../hooks/useSite';
 import { useSiteLifecycle } from '../../hooks/useSiteLifecycle';
 import { useToast } from '../../hooks/useToast';
 import { blockIdForPath, parseFieldPath } from '../../preview/fieldPaths';
+import { useAuth } from '../../SitesContext';
 import { useEditorStore } from '../../stores/editorStore';
 import { SitesApiError } from '../../utils/errorHandler';
 import { SiteMenu, type SiteMenuEntry } from '../SiteMenu';
 
 import { DeleteSiteDialog, UnpublishSiteDialog } from './DeleteSiteDialog';
+import { LegalPublishDialog, legalPrefill } from './LegalPublishDialog';
 import { PublishIssues } from './PublishIssues';
 import { publishState, type PublishStatus } from './publishState';
 import { waitForSynced } from './waitForSynced';
@@ -60,7 +68,8 @@ export function usePublishControls({
 } {
   const locale = useSiteLocale();
   const toast = useToast();
-  const { togglePublish, publicOrigin } = useSite();
+  const { togglePublish, updateSite, publicOrigin } = useSite();
+  const { user } = useAuth();
   const { busy, guarded, unpublish, remove } = useSiteLifecycle(site.id);
   const focusPath = useEditorStore((s) => s.focusPath);
   const draft = useDraft((d) => d);
@@ -72,10 +81,39 @@ export function usePublishControls({
   const pickedIssue = useRef(false);
   const [serverIssues, setServerIssues] = useState<SitePublishIssue[] | null>(null);
   const [issuesOpen, setIssuesOpen] = useState(false);
+  // Only the Impressum is missing: its fields instead of the issue list.
+  const [legalOnly, setLegalOnly] = useState(false);
   const [unpublishOpen, setUnpublishOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   const shownIssues = serverIssues ?? issues;
+  const prefill = legalPrefill(rememberedLegal(site.id) ?? site.legal ?? {}, user);
+
+  const failed = (error: unknown) => {
+    if (error instanceof SitePublishError) {
+      setServerIssues(error.issues);
+      setLegalOnly(false);
+      setIssuesOpen(true);
+    } else if (error instanceof SitesApiError && error.status === 503) {
+      publishErrorId.current = toast.error('Veröffentlichen gerade nicht möglich', error.message);
+    } else {
+      toast.error('Veröffentlichen fehlgeschlagen');
+    }
+  };
+
+  /** The draft is checked: wait for it to be stored, then publish. */
+  const send = async () => {
+    try {
+      await waitForSynced(provider, PUBLISH_SYNC_TIMEOUT_MS);
+    } catch {
+      toast.error(NOT_SAVED_MESSAGE);
+      return;
+    }
+    await togglePublish({ id: site.id, publish: true });
+    if (publishErrorId.current !== null) toast.remove(publishErrorId.current);
+    publishErrorId.current = null;
+    toast.success('Website veröffentlicht');
+  };
 
   const publish = () =>
     guarded(async () => {
@@ -88,31 +126,38 @@ export function usePublishControls({
         }
         // A pending Impressum save makes the local issue list stale; the server decides then.
         if (!legal.pending && issues.length > 0) {
+          setLegalOnly(issues.every((issue) => issue.path.startsWith('legal.')));
           setIssuesOpen(true);
           return;
         }
-        try {
-          await waitForSynced(provider, PUBLISH_SYNC_TIMEOUT_MS);
-        } catch {
-          toast.error(NOT_SAVED_MESSAGE);
-          return;
-        }
-        await togglePublish({ id: site.id, publish: true });
-        if (publishErrorId.current !== null) toast.remove(publishErrorId.current);
-        publishErrorId.current = null;
-        toast.success('Website veröffentlicht');
+        await send();
       } catch (error) {
-        if (error instanceof SitePublishError) {
-          setServerIssues(error.issues);
-          setIssuesOpen(true);
-        } else if (error instanceof SitesApiError && error.status === 503) {
-          publishErrorId.current = toast.error(
-            'Veröffentlichen gerade nicht möglich',
-            error.message
-          );
-        } else {
-          toast.error('Veröffentlichen fehlgeschlagen');
+        failed(error);
+      }
+    });
+
+  /** Saves the Impressum from the dialog (in line with the form's autosaves), then publishes. */
+  const publishWithLegal = (legal: SiteLegalDraft) =>
+    guarded(async () => {
+      try {
+        rememberLegal(site.id, legal);
+        const saved = await enqueueLegalSave(site.id, async () => {
+          try {
+            await updateSite({ id: site.id, data: { legal } });
+            forgetLegal(site.id, legal);
+            return true;
+          } catch {
+            return false;
+          }
+        });
+        if (!saved) {
+          toast.error('Impressum nicht gespeichert', NOT_SAVED_MESSAGE);
+          return;
         }
+        setIssuesOpen(false);
+        await send();
+      } catch (error) {
+        failed(error);
       }
     });
 
@@ -180,8 +225,10 @@ export function usePublishControls({
       </PopoverAnchor>
       <PopoverContent
         align="end"
-        className="w-80"
-        aria-labelledby="publish-issues-title"
+        className={
+          legalOnly && serverIssues === null ? 'w-[432px] max-w-[calc(100vw-24px)] p-6' : 'w-80'
+        }
+        aria-labelledby={legalOnly && serverIssues === null ? undefined : 'publish-issues-title'}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
           // After picking an issue the target field owns the focus, not the trigger.
@@ -189,7 +236,21 @@ export function usePublishControls({
           else triggerRef.current?.focus();
         }}
       >
-        <PublishIssues issues={shownIssues} draft={draft} onPick={pickIssue} />
+        {legalOnly && serverIssues === null ? (
+          <LegalPublishDialog
+            initial={prefill.legal}
+            fromProfile={prefill.fromProfile}
+            addressNote={
+              site.last_published === null && publicOrigin
+                ? `${publicOrigin.replace(/^https?:\/\//, '')}/${site.subdomain}`
+                : null
+            }
+            busy={busy}
+            onSubmit={(legal) => void publishWithLegal(legal)}
+          />
+        ) : (
+          <PublishIssues issues={shownIssues} draft={draft} onPick={pickIssue} />
+        )}
       </PopoverContent>
     </Popover>
   );
