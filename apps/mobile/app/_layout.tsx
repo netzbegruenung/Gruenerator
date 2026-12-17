@@ -199,13 +199,6 @@ const AppStack = memo(function AppStack() {
         <Stack.Screen name="auth" options={{ headerShown: false }} />
         <Stack.Screen name="gruppen-join/[token]" options={{ headerShown: false }} />
         <Stack.Screen
-          name="(modals)"
-          options={{
-            headerShown: false,
-            presentation: 'modal',
-          }}
-        />
-        <Stack.Screen
           name="(focused)"
           options={{
             headerShown: false,

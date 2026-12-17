@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { SearchField } from '../../components/agentura/SearchField';
-import { ScreenScaffold } from '../../components/navigation/ScreenScaffold';
+import { SubpageScreen } from '../../components/navigation/SubpageScreen';
 import { searchHitRoute } from '../../components/search/openSearchHit';
 import { useTheme } from '../../hooks/useTheme';
 import { BODY_FONT, HEADING_FONT_SEMIBOLD, spacing } from '../../theme';
@@ -71,7 +71,7 @@ export default function SucheScreen() {
   else if (search.data && sections.length === 0) status = `Nichts gefunden zu „${query}“.`;
 
   return (
-    <ScreenScaffold title="Suche" onBack={() => router.back()} headerRight={null}>
+    <SubpageScreen title="Suche">
       <View style={styles.field}>
         <SearchField
           value={text}
@@ -122,7 +122,7 @@ export default function SucheScreen() {
           </View>
         ))}
       </ScrollView>
-    </ScreenScaffold>
+    </SubpageScreen>
   );
 }
 

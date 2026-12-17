@@ -6,6 +6,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
 import { SheetHeader } from '../../../../components/projekte/SheetHeader';
+import { useDiscardGuard } from '../../../../hooks/useDiscardGuard';
 import { useTheme } from '../../../../hooks/useTheme';
 import { useNoticeStore } from '../../../../stores/noticeStore';
 import { spacing, BODY_FONT } from '../../../../theme';
@@ -27,12 +28,18 @@ export default function ProjektNotizScreen() {
   const busy = update.isPending;
   const canSave = !busy && !!id && !!shareId && text.trim() !== (note ?? '').trim();
 
+  // Ask before swipe-down / Abbrechen / Android back throws away input.
+  const release = useDiscardGuard(text.trim() !== (note ?? '').trim());
+
   const save = () => {
     if (!canSave) return;
     update.mutate(
       { shareId, note: text.trim() },
       {
-        onSuccess: () => router.back(),
+        onSuccess: () => {
+          release();
+          router.back();
+        },
         onError: (e) => useNoticeStore.getState().show('error', e.message),
       }
     );

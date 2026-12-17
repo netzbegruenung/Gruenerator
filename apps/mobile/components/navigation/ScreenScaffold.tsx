@@ -8,6 +8,7 @@ import { useContentColumn } from '../../hooks/useLayout';
 import { colors, spacing, lightTheme, darkTheme, HEADING_FONT_BOLD, BODY_FONT } from '../../theme';
 import { SearchField } from '../agentura/SearchField';
 
+import { BACK_ICON, HEADER_BACK_ICON_SIZE } from './HeaderBackButton';
 import { ProfileMenu } from './ProfileMenu';
 import { SidebarMenuButton } from './SidebarMenuButton';
 
@@ -152,7 +153,7 @@ export function ScreenScaffold({
               accessibilityRole="button"
               style={styles.backButton}
             >
-              <Ionicons name="chevron-back" size={26} color={theme.text} />
+              <Ionicons name={BACK_ICON} size={HEADER_BACK_ICON_SIZE} color={theme.text} />
             </Pressable>
           ) : (
             <SidebarMenuButton color={theme.text} size={24} />
