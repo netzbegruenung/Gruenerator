@@ -18,8 +18,8 @@ import {
 
 import { MenuActionSheet } from '../../../../components/chat/MenuActionSheet';
 import { SkeletonBar, SkeletonGroup, SkeletonRows } from '../../../../components/common';
-import { NeutralBackdrop } from '../../../../components/common/NeutralBackdrop';
-import { ScreenScaffold } from '../../../../components/navigation/ScreenScaffold';
+import { useNeutralPageColor } from '../../../../components/common/NeutralBackdrop';
+import { SubpageScreen } from '../../../../components/navigation/SubpageScreen';
 import { buildAddActions } from '../../../../components/projekte/addMenu';
 import { GroupCommentsSheet } from '../../../../components/projekte/GroupCommentsSheet';
 import { canWritePost } from '../../../../components/projekte/postRules';
@@ -46,7 +46,6 @@ import { useTheme } from '../../../../hooks/useTheme';
 import { colors, spacing, typography, borderRadius, BODY_FONT } from '../../../../theme';
 import { CONTENT_MAX_WIDTH } from '../../../../theme/layout';
 import { filterHiddenFeed } from '../../../../utils/hiddenMembers';
-import { goBackOr } from '../../../../utils/navigation';
 
 /**
  * Ein Projekt als Reiter (wie im Web): Übersicht, Chats (nur auf Wunsch der
@@ -72,6 +71,7 @@ export default function ProjektDetailScreen() {
   }>();
   const router = useRouter();
   const theme = useTheme();
+  const pageColor = useNeutralPageColor();
   const tone = useProjekteTone();
 
   const detailsQuery = useGroupDetails(id);
@@ -184,10 +184,9 @@ export default function ProjektDetailScreen() {
   const open = useCallback((item: GroupFeedItem) => openGroupFeedItem(router, item), [router]);
 
   const scaffold = (children: ReactNode): ReactNode => (
-    <ScreenScaffold
-      backdrop={<NeutralBackdrop />}
+    <SubpageScreen
+      pageColor={pageColor}
       title={group?.name ?? 'Projekt'}
-      onBack={() => goBackOr('/projekte')}
       headerRight={
         <View style={styles.headerActions}>
           {canAdd ? (
@@ -197,7 +196,7 @@ export default function ProjektDetailScreen() {
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel="Inhalte hinzufügen"
-              style={[styles.headerButton, { backgroundColor: theme.card }]}
+              style={styles.headerButton}
             >
               {addActions.busy ? (
                 <ActivityIndicator size="small" color={theme.text} />
@@ -213,7 +212,7 @@ export default function ProjektDetailScreen() {
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Projekt-Info anzeigen"
-            style={[styles.headerButton, { backgroundColor: theme.card }]}
+            style={styles.headerButton}
           >
             <Ionicons name="people-outline" size={20} color={theme.text} />
           </Pressable>
@@ -221,7 +220,7 @@ export default function ProjektDetailScreen() {
       }
     >
       {children}
-    </ScreenScaffold>
+    </SubpageScreen>
   );
 
   if (detailsQuery.isPending) {
