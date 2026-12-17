@@ -256,8 +256,8 @@ export function CreateFlow({
 
   return (
     <div className="site-create h-full">
-      <div className="flex min-h-0 flex-1 flex-col items-center gap-4 lg:gap-6">
-        <div className="site-create__stage relative flex min-h-0 w-full flex-1 flex-col items-center rounded-3xl bg-surface p-3 sm:p-4 lg:p-8">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:gap-8">
+        <div className="site-create__stage relative order-1 flex min-h-[200px] w-full flex-1 flex-col items-center rounded-3xl bg-surface p-3 sm:p-4 lg:order-2 lg:min-h-0 lg:p-8">
           <DeviceFrame device="phone">
             {page && running ? (
               <LiveSitePreview
@@ -274,7 +274,16 @@ export function CreateFlow({
           </DeviceFrame>
           {!page && <PauseButton paused={paused} onToggle={() => setPaused((p) => !p)} />}
         </div>
-        <div className="flex w-full max-w-2xl flex-shrink-0 flex-col gap-3">
+        <div className="order-2 flex min-w-0 flex-shrink-0 flex-col gap-4 lg:order-1 lg:my-auto lg:w-[min(560px,45%)] lg:gap-6">
+          <div className="flex flex-col gap-2 sm:gap-4">
+            <h1 className="m-0 font-['Raleway','PT_Sans',sans-serif] text-3xl leading-tight font-semibold tracking-[-0.02em] text-foreground sm:text-5xl">
+              {firstName ? `Bauen wir deine Website, ${firstName}.` : 'Bauen wir deine Website.'}
+            </h1>
+            <p className="m-0 max-w-[440px] text-base leading-relaxed text-pretty text-foreground-muted">
+              Ein paar Sätze über dich reichen. Was fehlt, füllen wir mit Mustertext, den du im
+              Editor ersetzt.
+            </p>
+          </div>
           {status && (
             <div
               className="site-create__in flex flex-wrap items-center gap-3 text-sm"
@@ -294,7 +303,7 @@ export function CreateFlow({
             </div>
           )}
           <AIPromptInput
-            rows={3}
+            rows={6}
             className="max-w-none"
             ariaLabel="Über dich"
             value={text}
