@@ -2,7 +2,7 @@
 
 import { isApiErrorWithStatus, isUnauthorizedError } from '@gruenerator/shared/api';
 import { type TextModelId } from '@gruenerator/shared/models';
-import { type ReactNode, lazy, Suspense, useEffect, useRef } from 'react';
+import { type ReactNode, lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 
 import { type ChatNavigateOptions } from '../context/ChatNavigationContext';
 import { ModelPreferencesProvider } from '../context/ModelPreferencesContext';
@@ -94,14 +94,22 @@ export function GrueneratorChatProvider({
   threadListPortalSlotId,
   onNavigate,
 }: GrueneratorChatProviderProps) {
-  // Sync config store during render (before any hooks read from it).
-  // useEffect runs AFTER render, which creates a race: providerApiClient
-  // would capture the default onUnauthorized before configure() updates it.
-  const prevConfigRef = useRef<ChatConfig | undefined>(undefined);
-  if (config !== prevConfigRef.current) {
-    prevConfigRef.current = config;
+  // The first config goes into the store during render, before any child reads
+  // it: an effect runs after the children rendered, and providerApiClient would
+  // capture the default onUnauthorized. Nothing below is mounted yet, so no
+  // subscriber is updated mid-render. A later config (the host rebuilds it, e.g.
+  // once the admin voice adapter loaded) lands in a layout effect: by then the
+  // runtime is subscribed, and writing during render made React warn (#6644).
+  const appliedConfigRef = useRef<{ config: ChatConfig | undefined } | null>(null);
+  if (appliedConfigRef.current === null) {
+    appliedConfigRef.current = { config };
     useChatConfigStore.getState().configure(config);
   }
+  useLayoutEffect(() => {
+    if (appliedConfigRef.current?.config === config) return;
+    appliedConfigRef.current = { config };
+    useChatConfigStore.getState().configure(config);
+  }, [config]);
 
   // Safety net: suppress unhandled rejections from @assistant-ui internals
   // (generateTitle, initialize, rename) that we can't intercept via onClick.
