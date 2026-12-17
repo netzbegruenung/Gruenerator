@@ -89,7 +89,8 @@ export default function SucheScreen() {
     queryFn: async () => {
       const res = await getContractsClient().threads.list({ query: { limit: RECENT_CHATS } });
       if (res.status !== 200) throw new Error('Chats konnten nicht geladen werden.');
-      return res.body.filter((thread) => !thread.temporary);
+      // The list already leaves out temporary and friend chats.
+      return res.body;
     },
   });
 
@@ -108,7 +109,8 @@ export default function SucheScreen() {
     status = 'Die Suche hat nicht geklappt. Versuch es gleich noch einmal.';
   else if (enabled && search.data && sections.length === 0)
     status = `Nichts gefunden zu „${query}“.`;
-  else if (!enabled && recent.data?.length === 0)
+  // No latest chats (none yet, or they failed to load): say what can be searched.
+  else if (!enabled && !recent.isLoading && !recent.data?.length)
     status = 'Chats, Dokumente, Designs, Notebooks und Medien durchsuchen.';
 
   return (
