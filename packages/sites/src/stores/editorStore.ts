@@ -74,6 +74,8 @@ interface EditorState {
   blockToolbar: boolean;
   /** The menu a click on an image or a right-click opened at the pointer; null while none is. */
   canvasMenu: CanvasMenu | null;
+  /** The open subview of the settings („Menü“, „Farben“ …): it titles the panel; null on the list. */
+  settingsTitle: string | null;
 
   /** Shows another page: the selection and its panel belong to the old one and are dropped. */
   setPage: (pageId: string | null) => void;
@@ -95,6 +97,7 @@ interface EditorState {
   setInsertPreview: (preview: InsertPreview | null) => void;
   /** Picks the place after `afterBlockId` and opens the block picker for it. */
   insertAfter: (afterBlockId: string) => void;
+  setSettingsTitle: (title: string | null) => void;
 }
 
 const ITEM_ID = /^blocks\.[^.]+\.items\.([^.]+)\./;
@@ -123,6 +126,7 @@ export const useEditorStore = create<EditorState>((set) => ({
   insertTarget: null,
   blockToolbar: true,
   canvasMenu: null,
+  settingsTitle: null,
 
   setPage: (pageId) =>
     set((state) =>
@@ -210,6 +214,8 @@ export const useEditorStore = create<EditorState>((set) => ({
   clearFocus: () => set({ focusedField: null, highlightedElement: null }),
 
   setInsertPreview: (insertPreview) => set({ insertPreview }),
+
+  setSettingsTitle: (settingsTitle) => set({ settingsTitle }),
 
   insertAfter: (afterBlockId) =>
     set({ insertTarget: { afterBlockId }, sidebarTab: 'bausteine', elementPanel: null }),

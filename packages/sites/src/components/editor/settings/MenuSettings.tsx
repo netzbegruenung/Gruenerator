@@ -3,8 +3,9 @@ import { siteCopy } from '@gruenerator/sites-design';
 import { Input, Switch } from '@gruenerator/ui';
 import { useId } from 'react';
 
+import { useLatestPostsPreview } from '../../../blog/blogApi';
 import { useDraft, useDraftActions } from '../../../draft/SiteDraftContext';
-import { useSiteLocale } from '../../../hooks/useSite';
+import { useSite, useSiteLocale } from '../../../hooks/useSite';
 
 interface MenuEntry {
   key: string;
@@ -13,12 +14,15 @@ interface MenuEntry {
 
 /**
  * The entries the header menu lists, with their default labels: the pages on a site with
- * further pages, else the sections of the home page; then the blog and the contact button.
+ * further pages, else the sections of the home page; then the blog (once an article is live, as
+ * in the header) and the contact button.
  * The keys are the ones `sections.nav` stores.
  */
 function useMenuEntries(): MenuEntry[] {
   const locale = useSiteLocale();
   const pages = useDraft((d) => d.pages);
+  const { site } = useSite();
+  const blogLive = useLatestPostsPreview(site?.id ?? '').length > 0;
   const copy = siteCopy(locale);
   const [home, ...rest] = pages;
   const further = rest.filter((page) => !page.hidden);
@@ -35,7 +39,7 @@ function useMenuEntries(): MenuEntry[] {
           ...(shown('themes') ? [{ key: 'themes', label: copy.navThemes }] : []),
           ...(shown('actions') ? [{ key: 'actions', label: copy.navActions }] : []),
         ];
-  if (siteBlocksOf(pages).some((block) => block.type === 'posts')) {
+  if (blogLive) {
     entries.push({ key: 'blog', label: copy.blog });
   }
   if (siteBlocksOf(pages).some((block) => block.type === 'contact')) {

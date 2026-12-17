@@ -1,7 +1,7 @@
 import { siteLegalSchema } from '@gruenerator/contracts';
 import { variantPreview } from '@gruenerator/sites-design';
 import { Button, Switch } from '@gruenerator/ui';
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { FiCheck, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 
 import { useDraft } from '../../../draft/SiteDraftContext';
@@ -177,32 +177,36 @@ function Row({
   );
 }
 
+/**
+ * A subview: the panel's title row names it (`settingsTitle`), so it brings only the way back
+ * and labels itself for screen readers by that title.
+ */
 function Subview({
   title,
-  headingId,
   onBack,
   children,
 }: {
   title: string;
-  headingId: string;
   onBack: () => void;
   children: ReactNode;
 }) {
+  const setSettingsTitle = useEditorStore((s) => s.setSettingsTitle);
+  useEffect(() => {
+    setSettingsTitle(title);
+    return () => setSettingsTitle(null);
+  }, [title, setSettingsTitle]);
   return (
-    <div>
+    <section aria-label={title}>
       <button
         type="button"
         onClick={onBack}
-        className="-ml-1 mb-2 flex min-h-11 items-center gap-1 rounded-md px-1 font-semibold text-primary-600 hover:underline focus-visible:outline-2 focus-visible:outline-primary-600 dark:text-primary-400"
+        className="-ml-1 mb-3 flex min-h-11 items-center gap-1 rounded-md px-1 font-semibold text-primary-600 hover:underline focus-visible:outline-2 focus-visible:outline-primary-600 dark:text-primary-400"
       >
         <FiChevronLeft aria-hidden="true" className="size-5" />
         Einstellungen
       </button>
-      <h2 id={headingId} className="mb-4 text-2xl font-bold text-foreground">
-        {title}
-      </h2>
       {children}
-    </div>
+    </section>
   );
 }
 
@@ -258,26 +262,26 @@ export function SettingsPanel() {
   let content: ReactNode;
   if (view === 'farben') {
     content = (
-      <Subview title="Farben" headingId="settings-colours" onBack={back}>
+      <Subview title="Farben" onBack={back}>
         <VariantPicker />
       </Subview>
     );
   } else if (view === 'menue') {
     content = (
-      <Subview title="Menü" headingId="settings-menu" onBack={back}>
+      <Subview title="Menü" onBack={back}>
         <MenuSettings />
       </Subview>
     );
   } else if (view === 'adresse' && isAdmin) {
     content = (
-      <Subview title="Adresse" headingId="settings-address" onBack={back}>
+      <Subview title="Adresse" onBack={back}>
         <AddressSettings />
         <DomainSettings siteId={site.id} />
       </Subview>
     );
   } else if (view === 'impressum' && isAdmin) {
     content = (
-      <Subview title="Impressum" headingId="settings-legal" onBack={back}>
+      <Subview title="Impressum" onBack={back}>
         <LegalPanel />
       </Subview>
     );

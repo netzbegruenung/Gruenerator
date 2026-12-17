@@ -175,10 +175,11 @@ export function SitePreviewFrame({
 
   useEffect(() => {
     if (!frameDoc) return;
-    const stopNavigation = (event: Event) => keepLinksInFrame(frameDoc, event, onPageLink);
+    const stopNavigation = (event: Event) =>
+      keepLinksInFrame(frameDoc, event, onPageLink, editable);
     frameDoc.addEventListener('click', stopNavigation);
     return () => frameDoc.removeEventListener('click', stopNavigation);
-  }, [frameDoc, onPageLink]);
+  }, [frameDoc, onPageLink, editable]);
 
   // Another page starts at the top.
   useEffect(() => {
