@@ -30,7 +30,7 @@ import { CreatedSite, PauseButton, prefersReducedMotion } from './CreatePhone';
 import { DEVICE_LABELS, DeviceFrame, type PreviewDevice } from './DeviceFrame';
 import { LiveSitePreview, SCROLL_MS } from './LiveSitePreview';
 import { PixelGame } from './PixelGame';
-import { DRAFT_SECTIONS, insertedDraft, useRevealPace } from './revealDraft';
+import { DRAFT_SECTIONS, insertedDraft, sampleDraft, useRevealPace } from './revealDraft';
 
 const HANDLE_MAX = 30;
 /** Tries before the address is left to the server to refuse. */
@@ -357,7 +357,9 @@ export function CreateFlow({
   const sketching = phase === 'empty' && (focused || description !== '' || file !== null);
   const showGame = phase === 'empty' && !sketching;
   const page =
-    phase === 'empty' ? {} : insertedDraft(draft, caughtUp ? DRAFT_SECTIONS.length : inserted);
+    phase === 'empty'
+      ? sampleDraft(user?.display_name ?? null)
+      : insertedDraft(draft, caughtUp ? DRAFT_SECTIONS.length : inserted);
   // Plan and status follow the page, not the model: a block counts once it is on the page.
   const status =
     running !== null && failure === null && phase === 'build'

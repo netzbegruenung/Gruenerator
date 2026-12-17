@@ -13,6 +13,37 @@ export const DRAFT_SECTIONS = [
 
 type SectionKey = (typeof DRAFT_SECTIONS)[number][0];
 
+/** Pictures for the sample topics, from the stock catalog the site generation picks from. */
+const SAMPLE_IMAGES = [
+  'diogo-ferrer-Ue8fAd5DXnY-unsplash.jpg',
+  'tobias-wilden-4453DIQWtsQ-unsplash.jpg',
+  'gabriele-romano-2CL0bDDWxpE-unsplash.jpg',
+].map((file) => `/api/image-picker/stock-image/${file}`);
+
+const SAMPLE_TOPICS = ['Klima und Umwelt', 'Bezahlbares Wohnen', 'Starke Gemeinschaft'];
+
+/**
+ * The page the phone shows while the person types: a fixed sample of what they will get, not a
+ * reading of their text. After sending, the real page replaces it block by block.
+ */
+export function sampleDraft(name: string | null): SiteContentDraft {
+  return {
+    hero: { heading: name?.trim() || 'Dein Name', text: 'Gemeinsam vor Ort' },
+    about: {
+      title: 'Über mich',
+      content:
+        'Hier stellst du dich vor: wer du bist, was dich antreibt und wofür du dich vor Ort einsetzt.',
+    },
+    themes: SAMPLE_TOPICS.map((title, i) => ({
+      title,
+      content: 'Hier beschreibst du, was du dafür anpacken willst.',
+      imageUrl: SAMPLE_IMAGES[i],
+    })),
+    actions: [{ text: 'Mach mit' }, { text: 'Komm zu meinen Terminen' }],
+    contact: { title: 'Schreib mir' },
+  };
+}
+
 /** The last section the model has reached; -1 before the first. */
 export function reachedIndex(draft: SiteContentDraft | null): number {
   let reached = -1;

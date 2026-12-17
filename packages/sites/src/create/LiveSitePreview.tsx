@@ -87,18 +87,25 @@ function useBuildStyle(doc: Document | null, building: boolean, heroWritten: boo
       sheet.id = 'live-build';
       doc.head.appendChild(sheet);
     }
+    const heroText = '[data-block-id="live-hero"] > div:last-child';
+    const enter = 'animation: live-in .9s cubic-bezier(.2,.7,.2,1) both;';
     sheet.textContent = [
       ...(building
         ? [
             '@keyframes live-in { from { opacity: 0; transform: translateY(28px); } }',
-            '[data-block-id^="live-"] { animation: live-in .9s cubic-bezier(.2,.7,.2,1) both; }',
-            '@media (prefers-reduced-motion: reduce) { [data-block-id^="live-"] { animation: none; } }',
+            `[data-block-id^="live-"], ${heroText} { ${enter} }`,
+            `@media (prefers-reduced-motion: reduce) { [data-block-id^="live-"], ${heroText} { animation: none; } }`,
           ]
         : []),
       // The page builder fills in a hero and headings for what is still missing. Until the hero
-      // is written the page stays empty instead of showing „Hallo, ich bin !“; once shown, every
-      // block rises in as it is added.
-      ...(heroWritten ? [] : ['[data-block-id^="live-"] { visibility: hidden; animation: none; }']),
+      // is written the page shows only the hero's picture instead of „Hallo, ich bin !“; its
+      // text then rises in like every block added after it.
+      ...(heroWritten
+        ? []
+        : [
+            '[data-block-id^="live-"]:not([data-block-id="live-hero"]) { visibility: hidden; }',
+            `${heroText} { visibility: hidden; animation: none; }`,
+          ]),
     ].join('\n');
   }, [doc, building, heroWritten]);
 }

@@ -170,16 +170,16 @@ describe('CreateFlow', () => {
     expect(onScreen(screen.getByTestId('spiel'))).toBe(false);
   });
 
-  it('adds a sentence start from a pill and keeps the page empty while typing', async () => {
+  it('adds a sentence start from a pill and shows the sample page while typing', async () => {
     const user = userEvent.setup();
     render(<CreateFlow />);
     await user.click(screen.getByRole('button', { name: '+ Name' }));
     expect(screen.getByLabelText('Über dich')).toHaveValue('Ich bin ');
     await user.type(screen.getByLabelText('Über dich'), 'Lena Hoffmann');
-    // Nothing is drawn before the model has written it.
-    expect(screen.getByRole('document', { name: 'Deine Website entsteht' })).not.toHaveTextContent(
-      'Lena Hoffmann'
-    );
+    // A fixed sample, not a reading of the text: nothing of the input is drawn before the model.
+    const page = screen.getByRole('document', { name: 'Deine Website entsteht' });
+    expect(page).toHaveTextContent('Anna');
+    expect(page).not.toHaveTextContent('Lena Hoffmann');
   });
 
   it('builds the site right after the input, full-width without blog, and opens the editor', async () => {

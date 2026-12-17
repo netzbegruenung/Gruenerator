@@ -7,8 +7,21 @@ import {
   insertedDraft,
   picturesChosen,
   reachedIndex,
+  sampleDraft,
   useRevealPace,
 } from './revealDraft';
+
+describe('sampleDraft', () => {
+  it('is a fixed sample with stock pictures for the topics', () => {
+    const sample = sampleDraft('Anna Beispiel');
+    expect(sample.hero?.heading).toBe('Anna Beispiel');
+    expect(sampleDraft(null).hero?.heading).toBe('Dein Name');
+    expect(sample.themes).toHaveLength(3);
+    for (const theme of sample.themes ?? []) {
+      expect(theme.imageUrl).toMatch(/^\/api\/image-picker\/stock-image\/.+\.jpg$/);
+    }
+  });
+});
 
 describe('insertedDraft', () => {
   it('holds only the blocks up to the last one added', () => {
