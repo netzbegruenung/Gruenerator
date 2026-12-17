@@ -270,11 +270,11 @@ function TextScrim({ large }: { large: boolean }) {
 /**
  * A head filled by the photo, with the text at the bottom. The site header lies over the photo
  * (`SiteHeader` `overPhoto`), so the top padding clears the header and the dark band under it
- * (160 % of the header: 64 px sunflower square on phones, 92 px from md). Without that a long
+ * (160 % of the header: at least 80 px on phones, 112 px from md, `HEADER_OVER_PHOTO`). Without that a long
  * claim or a short window pushes the text up under the band.
  */
 const PHOTO_HERO =
-  'site:relative site:isolate site:bg-[var(--site-palette-deeper)] site:flex site:min-h-[min(88svh,56rem)] site:items-end site:overflow-hidden site:pt-[calc(var(--site-spacing-hero)+6.5rem)] site:md:pt-[calc(var(--site-spacing-hero)+9.25rem)]';
+  'site:relative site:isolate site:bg-[var(--site-palette-deeper)] site:flex site:min-h-[min(88svh,56rem)] site:items-end site:overflow-hidden site:pt-[calc(var(--site-spacing-hero)+8rem)] site:md:pt-[calc(var(--site-spacing-hero)+11.25rem)]';
 
 /**
  * Vollbild and Karte: the portrait (or the stock photo in its place) fills the head. `vollbild`
@@ -308,7 +308,8 @@ function PhotoHero({ ctx, place }: HeroProps) {
         // A portrait cut to a wide frame keeps the face: without a chosen point, aim high.
         className={`site:absolute site:inset-0 site:-z-20 ${focus ? '' : 'site:[&_img]:object-[50%_20%]'}`}
       />
-      <div className={`${CONTAINER} site:w-full`}>
+      {/* The same edge as the header over the photo: the full width with the side gutter. */}
+      <div className="site:w-full site:px-gutter">
         {place.block.layout === 'karte' ? (
           <div
             data-ground="deep"

@@ -85,6 +85,15 @@ describe('Hero mit Spruch, ungünstigster Fall (weißes Foto)', () => {
     expect(contrast(WHITE, ground)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('the sunflower stands free on the band at 3:1, as a graphic needs', () => {
+    const ground = overWhite(scrim, alpha('site-hero-header-scrim'));
+    const yellow = /SUNFLOWER_YELLOW = 'site:text-\[#([0-9a-f]{6})\]'/.exec(
+      read('./SiteHeader.tsx')
+    );
+    expect(yellow).not.toBeNull();
+    expect(contrast(hexRgb(yellow![1]!), ground)).toBeGreaterThanOrEqual(3);
+  });
+
   it('the card keeps white text at 4.5:1 and the highlight at 3:1 in both countries', () => {
     const deep = palette('deep');
     const highlights = palette('highlight');

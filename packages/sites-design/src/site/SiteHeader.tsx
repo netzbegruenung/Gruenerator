@@ -26,6 +26,15 @@ const NAV_LINK =
 const NAV_CTA =
   'site:inline-flex site:min-h-11 site:items-center site:rounded-pill site:bg-action site:px-5 site:font-[700] site:text-action-ink site:underline-offset-4 site:hover:underline';
 
+const SUNFLOWER_YELLOW = 'site:text-[#fff17a]';
+
+/**
+ * The header over the hero photo: edge to edge with the page's side gutter, a little air above
+ * and below. Its height (`site:min-h-*`) is what the photo hero's top padding clears.
+ */
+const HEADER_OVER_PHOTO =
+  'site:relative site:w-full site:min-h-20 site:px-gutter site:py-4 site:md:min-h-28 site:md:py-6';
+
 const MENU_SUMMARY = `${NAV_LINK} site:cursor-pointer site:list-none site:[&::-webkit-details-marker]:hidden`;
 
 /** The id the blog's entry carries in the navigation; never a page id (those are site ids). */
@@ -187,18 +196,27 @@ export function SiteHeader({
         />
       )}
       <div
-        className={`${CONTAINER}${overPhoto ? ' site:relative' : ''} site:flex site:flex-wrap site:items-center site:justify-between site:gap-x-8 site:gap-y-3 ${sunflower ? '' : 'site:py-4'}`}
+        className={`${
+          // Over the photo the header spans the full width, the sunflower free on the dark band.
+          overPhoto ? HEADER_OVER_PHOTO : `${CONTAINER} ${sunflower ? '' : 'site:py-4'}`
+        } site:flex site:flex-wrap site:items-center site:justify-between site:gap-x-8 site:gap-y-3`}
       >
         <div className="site:flex site:min-w-0 site:items-center site:gap-4 site:md:gap-6">
-          {sunflower && (
-            <span
-              data-ground="deep"
-              className="site:flex site:size-16 site:shrink-0 site:items-center site:justify-center site:md:size-23"
-            >
-              <Sunflower className="site:size-11 site:md:size-15 site:text-[#fff17a]" />
-            </span>
-          )}
-          <div className={`site:min-w-0 ${sunflower ? 'site:py-2' : ''}`}>
+          {sunflower &&
+            (overPhoto ? (
+              // On the band the yellow keeps 3:1 against a white photo (photoContrast.vitest.ts).
+              <Sunflower
+                className={`site:size-12 site:shrink-0 site:md:size-16 ${SUNFLOWER_YELLOW}`}
+              />
+            ) : (
+              <span
+                data-ground="deep"
+                className="site:flex site:size-16 site:shrink-0 site:items-center site:justify-center site:md:size-23"
+              >
+                <Sunflower className={`site:size-11 site:md:size-15 ${SUNFLOWER_YELLOW}`} />
+              </span>
+            ))}
+          <div className={`site:min-w-0 ${sunflower && !overPhoto ? 'site:py-2' : ''}`}>
             {name !== '' && (
               <p className="site:font-display site:text-[1.25rem] site:leading-[1.1] site:text-heading site:line-clamp-2 site:wrap-anywhere site:md:text-[1.5rem]">
                 {name}
