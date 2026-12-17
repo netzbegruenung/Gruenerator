@@ -9,7 +9,7 @@ import { pinnableTab, useTabBarStore } from '../../stores/tabBarStore';
 import { colors, darkTheme, lightTheme, spacing } from '../../theme';
 import { findToolTheme } from '../../theme/toolTheme';
 import { GrueneratorLoadingIcon } from '../chat/GrueneratorLoadingIcon';
-import { FolderCogIcon, WorkplaceIcon } from '../icons/TabIcons';
+import { placeIcon } from '../icons/TabIcons';
 import { MenuIcon } from '../icons/WebMirrorIcons';
 
 const ICON = 26;
@@ -30,9 +30,8 @@ function TabIcon({ id, color, active }: { id: string; color: string; active: boo
       // Web's `home` icon, still: the cog with its bar, not the loading dots.
       return <GrueneratorLoadingIcon loading={false} size={ICON + 4} color={color} />;
     case 'projekte':
-      return <FolderCogIcon size={ICON} color={color} strokeWidth={active ? 2.1 : 1.8} />;
     case 'studio':
-      return <WorkplaceIcon size={ICON} color={color} strokeWidth={active ? 1.8 : 1.5} />;
+      return placeIcon(id, ICON, color, active);
     case 'tools':
       return <MenuIcon name="wrench" size={ICON} color={color} />;
     case 'marktplatz':
