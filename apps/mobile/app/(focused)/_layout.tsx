@@ -16,7 +16,8 @@ const formSheet = (detent: number): NativeStackNavigationOptions => ({
  * sets its title, here or with `SubpageScreen`. Without a header: the chat
  * (it has the drawer, like Start), the Sites editor pages (a glass bar over
  * the site preview), the nested Grüneratoren
- * stack (its own native header) and the form sheets (Abbrechen | Speichern).
+ * stack (its own native header), the search (its field sits at the foot) and
+ * the form sheets (Abbrechen | Speichern).
  */
 export default function FocusedLayout() {
   // A project's pages are opened from Projekte; everything else from Start.
@@ -52,6 +53,7 @@ export default function FocusedLayout() {
       <Stack.Screen name="chat-conversation" options={{ headerShown: false }} />
       <Stack.Screen name="sites/erstellen" options={{ headerShown: false }} />
       <Stack.Screen name="grueneratoren" options={{ headerShown: false }} />
+      <Stack.Screen name="suche" options={{ headerShown: false, title: 'Suche' }} />
     </Stack>
   );
 }
