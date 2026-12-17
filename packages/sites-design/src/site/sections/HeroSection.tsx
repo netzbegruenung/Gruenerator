@@ -223,7 +223,7 @@ function PortraitHero({ ctx, place }: HeroProps) {
 
 /**
  * Variant 2: the portrait fills the hero, the text sits at the bottom left over a `TextScrim`.
- * Without a portrait the hero is the deep green ground.
+ * Without a portrait the portrait look's pattern fills it instead.
  */
 function FullBleedHero({ ctx, place }: HeroProps) {
   const { snapshot, mode } = ctx;
@@ -250,15 +250,18 @@ function FullBleedHero({ ctx, place }: HeroProps) {
           />
         </>
       ) : (
+        // Without a portrait the same pattern as the portrait look, as the backdrop.
         <div
           data-field="profile_image"
           {...(mode === 'preview' ? { 'data-empty': '' } : {})}
-          className="site:absolute site:inset-0 site:-z-10"
-        />
+          className="site:absolute site:inset-0 site:-z-20"
+        >
+          <PortraitPlaceholder className="site:size-full" />
+        </div>
       )}
       <div className={`${CONTAINER} site:w-full`}>
         <div className="site:relative site:max-w-[40rem] site:min-w-0">
-          {hasImage && <TextScrim />}
+          <TextScrim />
           <HeroText ctx={ctx} place={place} />
         </div>
       </div>
