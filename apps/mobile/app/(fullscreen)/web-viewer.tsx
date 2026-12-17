@@ -49,6 +49,7 @@ import {
   fallbackTitle,
   headerKind,
   leaveAction,
+  pagePath,
 } from '../../services/webview/hostChrome';
 import {
   decideNavigation,
@@ -126,6 +127,8 @@ export default function WebViewerScreen() {
   const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
   const { width: windowWidth } = useWindowDimensions();
   const webViewRef = useRef<WebView>(null);
+  /** Where the page is now; null until it reports its first navigation. */
+  const [livePath, setLivePath] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [targetUrl, setTargetUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -209,8 +212,9 @@ export default function WebViewerScreen() {
   // would refuse to open anyway cannot silently claim the editor bar. The error
   // view replaces the page, and with it everything the page reported, so it
   // gets the plain bar: title and the way out.
-  const goesBack = leaveAction(path ?? '') === 'back';
-  const bar = buildEditorBar(error === null ? headerKind(path ?? '') : 'plain', editorBar);
+  const shownPath = livePath ?? path ?? '';
+  const goesBack = leaveAction(shownPath) === 'back';
+  const bar = buildEditorBar(error === null ? headerKind(shownPath) : 'plain', editorBar);
   const barTitle = editorBar?.title || title || fallbackTitle(path ?? '');
 
   const sendToPage = useCallback((message: WebViewInboundMessage) => {
@@ -573,6 +577,12 @@ export default function WebViewerScreen() {
               closeRequest.setPageHandles(false);
             }}
             onLoadEnd={() => setLoading(false)}
+            // The page can move on without a load (the site creator opens its editor in place);
+            // the bar follows. Only an opened path's own pages get here, see the gate below.
+            onNavigationStateChange={(nav) => {
+              const shown = pagePath(nav.url, WEB_ORIGIN);
+              if (shown) setLivePath(shown);
+            }}
             // The OS killed the page's web process (memory pressure); without
             // a reload the view stays blank and unresponsive.
             onContentProcessDidTerminate={handleProcessGone}
