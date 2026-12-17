@@ -32,6 +32,7 @@ import {
   isLarge4Target,
   providerAllowedInChain,
 } from './modelCostPolicy.js';
+import { MISTRAL_LARGE_4 } from './models.js';
 
 import type { ProviderName } from './providers.js';
 
@@ -44,8 +45,7 @@ export interface LaneConfig {
   readonly model: string | null;
 }
 
-/** Mistral Large 4 — seit 12.10.2026 anstelle von Medium 3.5 (`mistral-medium-2604`). */
-const MISTRAL_LARGE = 'mistral-large-4';
+const MISTRAL_LARGE = MISTRAL_LARGE_4.model;
 /** Gemma 4, dichtes 31B — Provider UND Modellname kommen aus `gemmaHosts.ts`,
  *  der einen Stelle, die den Host wählt. Nicht hier benennen: die beiden Hosts
  *  schreiben denselben Modellnamen verschieden, ein hart notierter Name
@@ -335,7 +335,7 @@ export function providerForModel(modelName = ''): ProviderName {
   // der Name durch die ganze Kette bis zum `return 'mistral'` am Ende — es
   // gibt gar keinen generischen gemma-Test — und ein Operator bekäme einen 404
   // von einem Anbieter, der das Modell nicht führt.
-  if (name === 'gemma-4-31b-it' || name === 'gemma-4-26b-a4b-it') return 'cortecs';
+  if (name === GEMMA_31B_ON_CORTECS.model || name === 'gemma-4-26b-a4b-it') return 'cortecs';
   if (
     name.includes('mistral-medium-') ||
     name.includes('mistral-large-') ||

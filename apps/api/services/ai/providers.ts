@@ -13,11 +13,16 @@ import { withUsageTracking } from '../usage/usageModelMiddleware.js';
 
 import { withFallbackChain } from './fallbackModel.js';
 import { withGemmaChannelFilter } from './gemmaChannelFilter.js';
-import { GEMMA_31B_ON_CORTECS, GEMMA_31B_ON_MELIOUS_ECO } from './gemmaHosts.js';
+import {
+  GEMMA_31B_ON_CORTECS,
+  GEMMA_31B_ON_MELIOUS,
+  GEMMA_31B_ON_MELIOUS_ECO,
+} from './gemmaHosts.js';
 import { intermediateLane } from './intermediateLanes.js';
 import { RETIRED_LITELLM_DEFAULT, retireLiteLLM } from './litellmRetired.js';
 import { assertModelTargetAllowed, currentRestrictLarge4 } from './modelCostPolicy.js';
 import { isModelSlow } from './modelHealth.js';
+import { GREENPT_MISTRAL_MEDIUM, MISTRAL_LARGE_4 } from './models.js';
 import { pickHealthyTarget } from './modelSiblings.js';
 import {
   getGreenPTProvider,
@@ -59,18 +64,18 @@ export type ProviderName = (typeof PROVIDER_NAMES)[number];
 
 // Default models per provider
 const PROVIDER_DEFAULTS = {
-  mistral: 'mistral-large-4',
+  mistral: MISTRAL_LARGE_4.model,
   // Stillgelegt: jede litellm-Anfrage geht an Cortecs, siehe ./litellmRetired.ts.
   // Der Eintrag bleibt, weil `getDefaultModel` ein `ProviderName` bedienen muss,
   // den gespeicherte Agenten-Konfigurationen weiterhin nennen dürfen (F0).
   litellm: RETIRED_LITELLM_DEFAULT.model,
-  melious: env.MELIOUS_DEFAULT_MODEL ?? 'gemma-4-31b:balanced',
-  greenpt: env.GREENPT_DEFAULT_MODEL ?? 'mistral-medium-3.5-128b',
+  melious: env.MELIOUS_DEFAULT_MODEL ?? GEMMA_31B_ON_MELIOUS.model,
+  greenpt: env.GREENPT_DEFAULT_MODEL ?? GREENPT_MISTRAL_MEDIUM.model,
   // Das DICHTE Gemma 4 31B, nicht die MoE-Variante `gemma-4-26b-a4b-it`: die
   // ist über Cortecs seit dem 21.08.2026 unbedienbar. Benannt statt geerbt —
   // Cortecs vermittelt einen ganzen Katalog, ein unbenannter Default hier wäre
   // eine Wette darauf, welches Modell er gerade vorne führt.
-  cortecs: 'gemma-4-31b-it',
+  cortecs: GEMMA_31B_ON_CORTECS.model,
 } as const;
 
 /**

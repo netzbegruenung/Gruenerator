@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { GEMMA_31B_ON_CORTECS } from '../gemmaHosts.js';
-import { CORTECS_SMALL_32 } from '../intermediateLanes.js';
+import { CORTECS_MISTRAL_SMALL_32 } from '../models.js';
 import { retireLiteLLM } from '../litellmRetired.js';
 import { normalizeProviderName } from '../providers.js';
 
@@ -17,7 +17,7 @@ describe('retireLiteLLM — F0 name of the switched-off Regolo host', () => {
     for (const model of ['mistral-small-4-119b', 'gpt-oss-120b']) {
       expect(retireLiteLLM('regolo', model)).toEqual({
         provider: 'cortecs',
-        model: CORTECS_SMALL_32.model,
+        model: CORTECS_MISTRAL_SMALL_32.model,
       });
     }
   });

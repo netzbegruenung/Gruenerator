@@ -20,6 +20,14 @@ import {
 } from '../../../services/ai/modelCostPolicy.js';
 import { isVisionCapable } from '../../../services/ai/modelDiscovery.js';
 import { isModelSlow } from '../../../services/ai/modelHealth.js';
+import {
+  GREENPT_GEMMA,
+  GREENPT_MISTRAL_MEDIUM,
+  MISTRAL_LARGE_4,
+  MISTRAL_SMALL,
+  PANDA,
+  PANDA_FALLBACK,
+} from '../../../services/ai/models.js';
 import { pickHealthyTarget } from '../../../services/ai/modelSiblings.js';
 import {
   getGreenPTProvider,
@@ -29,7 +37,6 @@ import {
   isProviderConfigured,
 } from '../../../services/ai/providerInstances.js';
 import { getDefaultModel as getProviderDefaultModel } from '../../../services/ai/providers.js';
-import { PANDA_FALLBACK_MODEL, PANDA_LANE_MODEL } from '../../../services/ai/textModelPolicy.js';
 import { withWireSafeToolCallIds } from '../../../services/ai/toolCallIds.js';
 import { withUsageTracking } from '../../../services/usage/usageModelMiddleware.js';
 import { createLogger } from '../../../utils/logger.js';
@@ -78,8 +85,6 @@ export { isVisionCapable };
  */
 export type Provider = 'mistral' | 'litellm' | 'melious' | 'greenpt' | 'cortecs';
 
-const GREENPT_DEFAULT_MODEL = 'mistral-medium-3.5-128b';
-
 export interface ModelConfigSingle {
   kind: 'single';
   provider: Provider;
@@ -115,30 +120,6 @@ export type ModelConfig = ModelConfigSingle;
  * verified end-to-end (120k, needle retrieved, 32s cold / 3.6s warm).
  */
 const CTX_FULL = 262_144;
-/**
- * Ultra: Mistral Large 4. Gemessen 22.10.2026 wie oben — `GET /v1/models`
- * meldet `max_context_length: 1048576`, 1,35M Tokens kommen als sauberer 400
- * zurück („Prompt 1350024 > 1048576 maximum context length"), und ein
- * Nadeltest mit 861.094 Eingabe-Tokens fand die Nadel (erstes Token nach
- * 111 s). Nutzbar ist das nur, weil die Stream-Fristen das Einlesen
- * mitrechnen (routes/chat/services/prefillAllowance.ts) — ohne das riss die
- * 20-s-Frist schon ab ~100k Tokens.
- */
-const CTX_ULTRA = 1_048_576;
-/**
- * Panda: DeepSeek v4.1 Flash auf Melious. Die API lehnt erst über 1.000.000
- * Tokens ab (gemessen 22.10.2026), eingetragen ist aber der grösste GEMESSENE
- * Zug: 884.661 Eingabe-Tokens, Nadel gefunden, erstes Token nach 52,9 s. Der
- * Abstand ist gewollt — Melious' Gateway trennte bei früheren Messungen nach
- * 60 s Schweigen, und das Einlesen von 1M läge genau dort.
- */
-const CTX_PANDA = 880_000;
-/**
- * GLM-5.3 auf Melious, der Ausweich von „Panda" (`PANDA_FALLBACK_MODEL`).
- * Nadelprobe 19.11.2026: 513.156 Tokens angenommen und gefunden, 101,5 s
- * Einlesen. Melious nennt 1M; darüber ist nichts gemessen.
- */
-const CTX_PANDA_FALLBACK = 513_000;
 /**
  * „Klein" — die kleine Antwort-Lane.
  *
@@ -364,7 +345,7 @@ const GEMMA_ANSWER_LANE: ModelConfigSingle = {
 const GEMMA_4_GREENPT: ModelConfigSingle = {
   kind: 'single',
   provider: 'greenpt',
-  model: 'gemma4',
+  model: GREENPT_GEMMA.model,
   contextWindow: CTX_FULL,
 };
 
@@ -374,7 +355,7 @@ export const AVAILABLE_MODELS: Record<string, ModelConfig> = {
   'mistral-medium-3.5': {
     kind: 'single',
     provider: 'mistral',
-    model: 'mistral-large-4',
+    model: MISTRAL_LARGE_4.model,
     contextWindow: CTX_FULL,
     fallback: 'gemma-4',
   },
@@ -382,13 +363,13 @@ export const AVAILABLE_MODELS: Record<string, ModelConfig> = {
   'mistral-large': {
     kind: 'single',
     provider: 'mistral',
-    model: 'mistral-large-4',
+    model: MISTRAL_LARGE_4.model,
     contextWindow: CTX_FULL,
   },
   'mistral-medium': {
     kind: 'single',
     provider: 'mistral',
-    model: 'mistral-large-4',
+    model: MISTRAL_LARGE_4.model,
     contextWindow: CTX_FULL,
   },
   // F0: Pixtral ist bei Mistral abgeschaltet (07.10.2026); die Bild-Lane ist Gemma 4.
@@ -412,7 +393,7 @@ export const AVAILABLE_MODELS: Record<string, ModelConfig> = {
   'mistral-small-4': {
     kind: 'single',
     provider: 'mistral',
-    model: 'mistral-small-latest',
+    model: MISTRAL_SMALL.model,
     contextWindow: CTX_FULL,
     fallback: 'gpt-oss',
   },
@@ -423,7 +404,7 @@ export const AVAILABLE_MODELS: Record<string, ModelConfig> = {
   greenpt: {
     kind: 'single',
     provider: 'greenpt',
-    model: env.GREENPT_DEFAULT_MODEL || GREENPT_DEFAULT_MODEL,
+    model: env.GREENPT_DEFAULT_MODEL || GREENPT_MISTRAL_MEDIUM.model,
     contextWindow: CTX_FULL,
   },
 
@@ -461,15 +442,15 @@ AVAILABLE_MODELS['gruenerator-small'] = SMALL_ANSWER_LANE;
 AVAILABLE_MODELS['gruenerator-medium'] = GEMMA_ANSWER_LANE;
 // Seit 06.10.2026 Mistral Large 4 (Public Preview). `reasoning_effort` sendet
 // @ai-sdk/mistral für diese ID seit 4.0.59 selbst.
-// Fenster: `CTX_ULTRA`, gemessen am 22.10.2026 (am 06.10.2026 meldete die API
+// Fenster: `MISTRAL_LARGE_4.contextWindow`, gemessen am 22.10.2026 (am 06.10.2026 meldete die API
 // noch 524.288). Der Ausweich bleibt Gemma bei Cortecs wie vorher: der Stream-Sibling
 // ist einstufig, und nur ein anderer Anbieter fängt auch einen Mistral-weiten
 // Ausfall ab. Er trägt 128k — `messagesForLane` kürzt für ihn neu.
 AVAILABLE_MODELS['gruenerator-ultra'] = {
   kind: 'single',
   provider: 'mistral',
-  model: 'mistral-large-4',
-  contextWindow: CTX_ULTRA,
+  model: MISTRAL_LARGE_4.model,
+  contextWindow: MISTRAL_LARGE_4.contextWindow,
   fallback: 'gemma-4',
 };
 
@@ -478,7 +459,7 @@ AVAILABLE_MODELS['gruenerator-ultra'] = {
  * China-Sperre ausnimmt (`PANDA_LANE_MODEL` in services/ai/textModelPolicy.ts),
  * erreichbar nur über die Freischaltung in services/user/pandaEntitlement.ts.
  *
- * Fenster `CTX_PANDA` (gemessen 22.10.2026, siehe dort). Bis dahin stand hier
+ * Fenster `PANDA.contextWindow` (gemessen 22.10.2026, siehe dort). Bis dahin stand hier
  * `CTX_FULL` mit der Begründung, mehr hiesse dem Split-Loop mehr Material zu
  * erlauben als jeder anderen Lane — seit Ultra 1M trägt, gilt das nicht mehr,
  * und der Ausweich Ultra ist damit grösser als Panda selbst. Wer
@@ -493,8 +474,8 @@ AVAILABLE_MODELS['gruenerator-ultra'] = {
 AVAILABLE_MODELS['gruenerator-panda'] = {
   kind: 'single',
   provider: 'melious',
-  model: PANDA_LANE_MODEL,
-  contextWindow: CTX_PANDA,
+  model: PANDA.model,
+  contextWindow: PANDA.contextWindow,
   fallback: 'gruenerator-ultra',
 };
 
@@ -597,7 +578,9 @@ export function getContextWindow(
     return AVAILABLE_MODELS[modelId].contextWindow;
   }
   // Panda's Ausweich steht bewusst nicht in AVAILABLE_MODELS (nie wählbar).
-  if (modelId === PANDA_FALLBACK_MODEL && provider === 'melious') return CTX_PANDA_FALLBACK;
+  if (modelId === PANDA_FALLBACK.model && provider === PANDA_FALLBACK.provider) {
+    return PANDA_FALLBACK.contextWindow;
+  }
 
   // Provider-level defaults for agent configs that use 'auto' or unnamed models
   if (provider === 'mistral') return CTX_FULL;
@@ -724,12 +707,14 @@ function instantiateModel(provider: string, modelId: string): LanguageModel {
         return getMistralChatModel(modelId);
       }
       return withGemmaChannelFilter(
-        getMeliousProvider().chat(modelId || env.MELIOUS_DEFAULT_MODEL || 'gemma-4-31b:balanced')
+        getMeliousProvider().chat(
+          modelId || env.MELIOUS_DEFAULT_MODEL || GEMMA_31B_ON_MELIOUS.model
+        )
       );
     }
     case 'greenpt':
       return getGreenPTProvider().chat(
-        modelId || env.GREENPT_DEFAULT_MODEL || GREENPT_DEFAULT_MODEL
+        modelId || env.GREENPT_DEFAULT_MODEL || GREENPT_MISTRAL_MEDIUM.model
       );
     // Dieselbe Ersatzregel wie oben, aus demselben Grund — und hier zusätzlich,
     // weil Cortecs vorausbezahlt ist: ein leeres Guthaben antwortet mit 401 wie
@@ -852,8 +837,8 @@ export function loopLaneTargets(
     ];
   }
   const own =
-    provider === 'melious' && modelName === PANDA_LANE_MODEL
-      ? [{ provider: 'melious' as const, model: PANDA_FALLBACK_MODEL }]
+    provider === PANDA.provider && modelName === PANDA.model
+      ? [{ provider: PANDA_FALLBACK.provider, model: PANDA_FALLBACK.model }]
       : [];
   // DE-Modellkosten-Regel: `mistral` als anbieter-only Stufe entfällt im
   // beschränkten Kontext (Provider-Default ist Large 4) — keine kostenpflichtige

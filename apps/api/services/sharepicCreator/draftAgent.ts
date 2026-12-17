@@ -39,6 +39,7 @@ import {
 import { createLogger } from '../../utils/logger.js';
 import { GEMMA_31B_ON_MELIOUS_SPEED } from '../ai/gemmaHosts.js';
 import { aiObject, type AiObjectCall } from '../ai/generate.js';
+import { MISTRAL_LARGE_4 } from '../ai/models.js';
 import { getUnsplashService } from '../unsplash/UnsplashApiService.js';
 
 import { weekdayId } from './briefFacts.js';
@@ -114,7 +115,7 @@ export const PINNED = GEMMA_31B_ON_MELIOUS_SPEED;
 const REASONING = 'medium' as const;
 /** Another model for a draft Gemma could not finish — not just its other host. Keeps
  *  its own low reasoning: the rescue is the fast way out, not a second long think. */
-const RESCUE = { provider: 'mistral', model: 'mistral-large-4' } as const;
+const RESCUE = MISTRAL_LARGE_4;
 const RESCUE_ATTEMPTS = 2;
 
 /** No slide with a background kind and typed items: nothing the person asked for went wrong. */

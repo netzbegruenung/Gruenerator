@@ -43,6 +43,7 @@ import {
   GEMMA_31B_ON_MELIOUS_SPEED,
 } from '../../../services/ai/gemmaHosts.js';
 import { currentRestrictLarge4, filterLarge4Stages } from '../../../services/ai/modelCostPolicy.js';
+import { MISTRAL_LARGE_4 } from '../../../services/ai/models.js';
 
 import { getPipelineAgent } from './pipelines/index.js';
 
@@ -548,7 +549,10 @@ export const LOOP_SYNTH_PRIMARY = {
   provider: GEMMA_31B_PRIMARY.provider,
   model: GEMMA_31B_PRIMARY.model,
 };
-export const LOOP_SYNTH_FALLBACK = { provider: 'mistral' as const, model: 'mistral-large-4' };
+export const LOOP_SYNTH_FALLBACK = {
+  provider: MISTRAL_LARGE_4.provider,
+  model: MISTRAL_LARGE_4.model,
+};
 
 /**
  * Die Synth-Fallback-Stufe für den aktuellen Request-Kontext.
