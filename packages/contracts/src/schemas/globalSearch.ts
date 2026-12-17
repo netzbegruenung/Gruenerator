@@ -34,12 +34,18 @@ export const GLOBAL_SEARCH_MAX_QUERY_LENGTH = 200;
 export const GLOBAL_SEARCH_MIN_QUERY_LENGTH = 2;
 
 /**
- * Only `q`. The per-category cap is a server constant — a coerced numeric query
- * param would widen the ts-rest request type past Express's `ParsedQs`.
+ * `q`, plus an optional `type` that narrows the search to one category (the
+ * app's filter chips) and raises its cap; the other arrays then come back
+ * empty. The caps are server constants — a coerced numeric query param would
+ * widen the ts-rest request type past Express's `ParsedQs`.
  */
 export const globalSearchQuerySchema = z.object({
   q: z.string().min(GLOBAL_SEARCH_MIN_QUERY_LENGTH).max(GLOBAL_SEARCH_MAX_QUERY_LENGTH),
+  type: globalSearchTypeSchema.optional(),
 });
+
+/** The office search has no categories to narrow: `q` only. */
+export const officeSearchQuerySchema = globalSearchQuerySchema.pick({ q: true });
 
 export const globalSearchResultsSchema = z.object({
   chats: z.array(globalSearchItemSchema),
