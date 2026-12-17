@@ -202,9 +202,16 @@ describe('BlocksPanel', () => {
     const { user, ydoc } = renderWithDraft(
       <BlocksPanel selectedBlockId={null} onAdded={() => {}} />
     );
-    const head = screen.getByRole('radiogroup', { name: 'Kopfbereich' });
-    expect(within(head).getByRole('radio', { name: 'Porträt' })).toBeChecked();
-    await user.click(within(head).getByRole('radio', { name: 'Karte' }));
+    const head = screen.getByRole('list', { name: 'Kopfbereich' });
+    expect(within(head).getByRole('button', { name: /^Porträt/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await user.click(within(head).getByRole('button', { name: /^Karte/ }));
+    expect(within(head).getByRole('button', { name: /^Karte/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
     const heads = blocksOf(decodeSiteDraft(ydoc)).filter((b) => b.type === 'hero');
     expect(heads).toHaveLength(1);
     expect(heads[0]).toMatchObject({ layout: 'karte' });
@@ -216,7 +223,7 @@ describe('BlocksPanel', () => {
       <BlocksPanel selectedBlockId={null} onAdded={() => {}} />,
       withPages(further('p2', 'themen', 'Themen'))
     );
-    expect(screen.queryByRole('radiogroup', { name: 'Kopfbereich' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Kopfbereich' })).toBeNull();
     useEditorStore.setState({ pageId: null });
   });
 
