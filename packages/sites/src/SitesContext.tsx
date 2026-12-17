@@ -78,6 +78,29 @@ export interface SitesContextValue {
   assistant?: SitesAssistant | null;
   /** Opens the host's support (Einstellungen › Hilfe › Support); without it the row is left out. */
   openSupport?: (() => void) | null;
+  /** The app's native editor bar, when the page runs in its WebView; see `SitesNativeEditorBar`. */
+  nativeEditorBar?: SitesNativeEditorBar | null;
+}
+
+/** What the editor reports to a native editor bar, and what its buttons do. */
+export interface SitesNativeEditorBarOptions {
+  /** null: report nothing (yet). */
+  title: string | null;
+  canEdit: boolean;
+  onRename: (title: string) => void;
+  history?: { canUndo: boolean; canRedo: boolean; undo: () => void; redo: () => void };
+  onShare?: () => void;
+  actions?: readonly { id: string; label: string; destructive?: boolean; run: () => void }[];
+  primaryAction?: { id: string; label: string; disabled?: boolean; run: () => void };
+}
+
+/**
+ * The host app draws the editor's top bar natively (title, undo, publish, a "…" menu). `enabled`
+ * is fixed for the page's lifetime; the editor hides its own bar exactly then.
+ */
+export interface SitesNativeEditorBar {
+  enabled: boolean;
+  useBar: (options: SitesNativeEditorBarOptions) => unknown;
 }
 
 const SitesContext = createContext<SitesContextValue | null>(null);
@@ -95,11 +118,32 @@ export function SitesProvider({
   collaboration,
   assistant = null,
   openSupport = null,
+  nativeEditorBar = null,
   children,
 }: SitesProviderProps) {
   const value = useMemo<SitesContextValue>(
-    () => ({ basePath, auth, login, logout, reportError, collaboration, assistant, openSupport }),
-    [basePath, auth, login, logout, reportError, collaboration, assistant, openSupport]
+    () => ({
+      basePath,
+      auth,
+      login,
+      logout,
+      reportError,
+      collaboration,
+      assistant,
+      openSupport,
+      nativeEditorBar,
+    }),
+    [
+      basePath,
+      auth,
+      login,
+      logout,
+      reportError,
+      collaboration,
+      assistant,
+      openSupport,
+      nativeEditorBar,
+    ]
   );
 
   return <SitesContext.Provider value={value}>{children}</SitesContext.Provider>;
@@ -115,6 +159,10 @@ function useSitesContext(): SitesContextValue {
 
 export function useSitesAssistant(): SitesAssistant | null {
   return useSitesContext().assistant ?? null;
+}
+
+export function useSitesNativeEditorBar(): SitesNativeEditorBar | null {
+  return useSitesContext().nativeEditorBar ?? null;
 }
 
 export function useSitesSupport(): (() => void) | null {

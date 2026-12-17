@@ -87,10 +87,11 @@ function site(over: Partial<SiteData> = {}): SiteData {
 const onShowLive = vi.fn();
 
 function Harness({ site: s, provider }: { site: SiteData; provider: never }) {
-  const { menu, button } = usePublishControls({ site: s, provider, onShowLive });
+  const { menu, dialogs, button } = usePublishControls({ site: s, provider, onShowLive });
   return (
     <>
       {menu}
+      {dialogs}
       {button}
     </>
   );
@@ -232,6 +233,30 @@ describe('usePublishControls', () => {
         },
       });
     });
+  });
+
+  it('leaves the button to the app bar and publishes through its primary action', async () => {
+    function NativeHarness({ s: current }: { s: SiteData }) {
+      const { button, primary } = usePublishControls({
+        site: current,
+        provider: fakeProvider().provider,
+        native: true,
+      });
+      return (
+        <>
+          {button}
+          <button type="button" onClick={primary.run}>
+            App: {primary.label}
+          </button>
+        </>
+      );
+    }
+    const { user } = renderWithDraft(<NativeHarness s={site()} />);
+    expect(screen.queryByRole('button', { name: 'Veröffentlichen' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'App: Veröffentlichen' }));
+    await waitFor(() =>
+      expect(hoisted.togglePublish).toHaveBeenCalledWith({ id: 's1', publish: true })
+    );
   });
 
   it('publish waits for sync before calling the API', async () => {

@@ -1,8 +1,16 @@
-import { HOST_CAPABILITIES_GLOBAL, HOST_CAPABILITY_EDITOR_CHROME } from '@gruenerator/shared';
+import {
+  HOST_CAPABILITIES_GLOBAL,
+  HOST_CAPABILITY_EDITOR_CHROME,
+  HOST_CAPABILITY_EDITOR_PRIMARY_ACTION,
+} from '@gruenerator/shared';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type NativeEditorBarOptions, useNativeEditorBar } from './useNativeEditorBar';
+import {
+  hasNativeEditorPrimaryAction,
+  type NativeEditorBarOptions,
+  useNativeEditorBar,
+} from './useNativeEditorBar';
 
 vi.mock('../utils/platform', () => ({ isEmbedded: () => true }));
 
@@ -110,6 +118,33 @@ describe('useNativeEditorBar', () => {
     expect(run).toHaveBeenCalledTimes(1);
     expect(options.actions[0]?.run).not.toHaveBeenCalled();
     expect(options.onRename).toHaveBeenCalledWith('Neu');
+  });
+
+  it('reports a primary action and runs it, unless it is disabled', () => {
+    const run = vi.fn();
+    const { hook, options } = setup({
+      primaryAction: { id: 'publish', label: 'Veröffentlichen', run },
+    });
+    expect(posted.at(-1)).toMatchObject({
+      primaryAction: { id: 'publish', label: 'Veröffentlichen', disabled: false },
+    });
+    fromHost({ type: 'EDITOR_ACTION', id: 'publish' });
+    expect(run).toHaveBeenCalledOnce();
+    hook.rerender({
+      ...options,
+      primaryAction: { id: 'publish', label: 'Veröffentlicht', disabled: true, run },
+    });
+    fromHost({ type: 'EDITOR_ACTION', id: 'publish' });
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it('counts the primary action only for a host that draws it', () => {
+    expect(hasNativeEditorPrimaryAction()).toBe(false);
+    win[HOST_CAPABILITIES_GLOBAL] = [
+      HOST_CAPABILITY_EDITOR_CHROME,
+      HOST_CAPABILITY_EDITOR_PRIMARY_ACTION,
+    ];
+    expect(hasNativeEditorPrimaryAction()).toBe(true);
   });
 
   it('does not let a viewer rename or undo', () => {

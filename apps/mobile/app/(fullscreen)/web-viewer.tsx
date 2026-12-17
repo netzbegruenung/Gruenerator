@@ -1,6 +1,7 @@
 import { type MenuAction } from '@expo/ui/community/menu';
 import {
   HOST_CAPABILITY_EDITOR_CHROME,
+  HOST_CAPABILITY_EDITOR_PRIMARY_ACTION,
   HOST_CAPABILITY_FILE_TRANSFER,
   HOST_CAPABILITY_REQUEST_CLOSE,
   HOST_CAPABILITY_SHARE,
@@ -68,6 +69,7 @@ const HOST_CAPABILITIES_SCRIPT = hostCapabilitiesScript([
   HOST_CAPABILITY_SHARE,
   HOST_CAPABILITY_REQUEST_CLOSE,
   HOST_CAPABILITY_EDITOR_CHROME,
+  HOST_CAPABILITY_EDITOR_PRIMARY_ACTION,
   HOST_CAPABILITY_FILE_TRANSFER,
 ]);
 
@@ -459,6 +461,23 @@ export default function WebViewerScreen() {
                       color={theme.text}
                     />
                   ))}
+                {bar.primary && (
+                  <Pressable
+                    onPress={() => {
+                      if (bar.primary) sendToPage({ type: 'EDITOR_ACTION', id: bar.primary.id });
+                    }}
+                    disabled={bar.primary.disabled === true}
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: bar.primary.disabled === true }}
+                    style={({ pressed }) => [
+                      styles.primaryButton,
+                      bar.primary?.disabled && styles.primaryButtonDisabled,
+                      pressed && styles.headerIconPressed,
+                    ]}
+                  >
+                    <Text style={styles.primaryButtonText}>{bar.primary.label}</Text>
+                  </Pressable>
+                )}
                 {bar.menu.length > 0 && (
                   <HeaderIcon
                     icon="ellipsis-vertical"
@@ -492,6 +511,17 @@ export default function WebViewerScreen() {
                 hidden={button.hidden}
               />
             ))}
+            <Stack.Toolbar.Button
+              variant="prominent"
+              tintColor={colors.primary[600]}
+              hidden={bar.primary === null}
+              disabled={bar.primary?.disabled === true}
+              onPress={() => {
+                if (bar.primary) sendToPage({ type: 'EDITOR_ACTION', id: bar.primary.id });
+              }}
+            >
+              {bar.primary?.label ?? ' '}
+            </Stack.Toolbar.Button>
             <Stack.Toolbar.Menu
               icon="ellipsis"
               accessibilityLabel="Weitere Aktionen"
@@ -622,6 +652,16 @@ const styles = StyleSheet.create({
   headerIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   headerIconDisabled: { opacity: 0.3 },
   headerIconPressed: { opacity: 0.5 },
+  primaryButton: {
+    minHeight: 36,
+    marginHorizontal: 4,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    justifyContent: 'center',
+    backgroundColor: colors.primary[600],
+  },
+  primaryButtonDisabled: { backgroundColor: colors.grey[400] },
+  primaryButtonText: { fontFamily: BODY_FONT, fontSize: 15, fontWeight: '600', color: '#ffffff' },
   webview: { flex: 1 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
   errorText: {

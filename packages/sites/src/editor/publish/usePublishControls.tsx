@@ -48,6 +48,11 @@ interface PublishControlsProps {
   /** Phone only, see `SiteMenu`. */
   badge?: ReactNode;
   note?: ReactNode;
+  /**
+   * The app's bar draws the publish button (`primary`): `button` is then only the invisible
+   * anchor its issue list and Impressum dialog open from.
+   */
+  native?: boolean;
 }
 
 /**
@@ -62,9 +67,16 @@ export function usePublishControls({
   extraEntries = [],
   badge,
   note,
+  native = false,
 }: PublishControlsProps): {
   menu: ReactNode;
+  /** Unpublish and delete confirmations, opened from the menu entries. */
+  dialogs: ReactNode;
   button: ReactNode;
+  /** The menu's entries, for a native "…" menu. */
+  entries: SiteMenuEntry[];
+  /** The publish button as a native bar shows it. */
+  primary: { label: string; disabled: boolean; run: () => void };
 } {
   const locale = useSiteLocale();
   const toast = useToast();
@@ -205,23 +217,32 @@ export function usePublishControls({
     },
   ];
 
+  const publishLabel =
+    status === 'live'
+      ? 'Veröffentlicht'
+      : status === 'changed'
+        ? 'Änderungen veröffentlichen'
+        : 'Veröffentlichen';
+
   const button = (
     <Popover open={issuesOpen} onOpenChange={setIssuesOpen}>
       <PopoverAnchor asChild>
-        <Button
-          ref={triggerRef}
-          size="sm"
-          variant={status === 'live' ? 'ghost' : 'default'}
-          onClick={() => void publish()}
-          disabled={status === 'live' || busy}
-          className={status === 'live' ? 'font-normal text-grey-600 dark:text-grey-400' : undefined}
-        >
-          {status === 'live'
-            ? 'Veröffentlicht'
-            : status === 'changed'
-              ? 'Änderungen veröffentlichen'
-              : 'Veröffentlichen'}
-        </Button>
+        {native ? (
+          <span aria-hidden="true" className="block h-0 w-0" />
+        ) : (
+          <Button
+            ref={triggerRef}
+            size="sm"
+            variant={status === 'live' ? 'ghost' : 'default'}
+            onClick={() => void publish()}
+            disabled={status === 'live' || busy}
+            className={
+              status === 'live' ? 'font-normal text-grey-600 dark:text-grey-400' : undefined
+            }
+          >
+            {publishLabel}
+          </Button>
+        )}
       </PopoverAnchor>
       <PopoverContent
         align="end"
@@ -233,7 +254,7 @@ export function usePublishControls({
           e.preventDefault();
           // After picking an issue the target field owns the focus, not the trigger.
           if (pickedIssue.current) pickedIssue.current = false;
-          else triggerRef.current?.focus();
+          else if (!native) triggerRef.current?.focus();
         }}
       >
         {legalOnly && serverIssues === null ? (
@@ -256,20 +277,23 @@ export function usePublishControls({
   );
 
   const menu = (
+    <SiteMenu
+      title={siteName}
+      status={{
+        heading: STATUS_LABELS[status],
+        detail: publicOrigin
+          ? `${publicOrigin.replace(/^https?:\/\//, '')}/${site.subdomain}`
+          : null,
+      }}
+      entries={entries}
+      badge={badge}
+      note={note}
+      triggerRef={menuRef}
+    />
+  );
+
+  const dialogs = (
     <>
-      <SiteMenu
-        title={siteName}
-        status={{
-          heading: STATUS_LABELS[status],
-          detail: publicOrigin
-            ? `${publicOrigin.replace(/^https?:\/\//, '')}/${site.subdomain}`
-            : null,
-        }}
-        entries={entries}
-        badge={badge}
-        note={note}
-        triggerRef={menuRef}
-      />
       <UnpublishSiteDialog
         open={unpublishOpen}
         onOpenChange={setUnpublishOpen}
@@ -285,5 +309,15 @@ export function usePublishControls({
     </>
   );
 
-  return { menu, button };
+  return {
+    menu,
+    dialogs,
+    button,
+    entries,
+    primary: {
+      label: publishLabel,
+      disabled: status === 'live' || busy,
+      run: () => void publish(),
+    },
+  };
 }

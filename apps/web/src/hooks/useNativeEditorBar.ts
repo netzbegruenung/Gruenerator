@@ -1,6 +1,8 @@
 import {
   type EditorMenuAction,
+  type EditorPrimaryAction,
   HOST_CAPABILITY_EDITOR_CHROME,
+  HOST_CAPABILITY_EDITOR_PRIMARY_ACTION,
   hostSupports,
   parseHostMessage,
   postToNativeHost,
@@ -16,6 +18,14 @@ import { isEmbedded } from '../utils/platform';
  */
 export function hasNativeEditorBar(): boolean {
   return isEmbedded() && hostSupports(HOST_CAPABILITY_EDITOR_CHROME);
+}
+
+/**
+ * True when the host's bar also draws a labelled primary action. A page whose own bar carries
+ * one (Sites: publish) hides that bar only then; see `HOST_CAPABILITY_EDITOR_PRIMARY_ACTION`.
+ */
+export function hasNativeEditorPrimaryAction(): boolean {
+  return hasNativeEditorBar() && hostSupports(HOST_CAPABILITY_EDITOR_PRIMARY_ACTION);
 }
 
 /** An entry of the host's "…" menu, with what it does in the page. */
@@ -35,6 +45,8 @@ export interface NativeEditorBarOptions {
   onShare?: () => void;
   /** Everything else the page's own bar offers, in menu order. */
   actions?: readonly NativeEditorBarAction[];
+  /** The labelled button (only sent where `hasNativeEditorPrimaryAction`). */
+  primaryAction?: EditorPrimaryAction & { run: () => void };
 }
 
 /**
@@ -48,7 +60,7 @@ export interface NativeEditorBarOptions {
  */
 export function useNativeEditorBar(options: NativeEditorBarOptions): boolean {
   const [enabled] = useState(hasNativeEditorBar);
-  const { title, canEdit, history, onShare, actions = [] } = options;
+  const { title, canEdit, history, onShare, actions = [], primaryAction } = options;
 
   // The callbacks change identity on every render of most editors; the
   // listener reads the latest ones instead of re-subscribing each time.
@@ -65,6 +77,13 @@ export function useNativeEditorBar(options: NativeEditorBarOptions): boolean {
   const menuKey = JSON.stringify(
     actions.map(({ id, label, destructive, checked }) => ({ id, label, destructive, checked }))
   );
+  const primaryKey = primaryAction
+    ? JSON.stringify({
+        id: primaryAction.id,
+        label: primaryAction.label,
+        disabled: primaryAction.disabled === true,
+      })
+    : null;
 
   useEffect(() => {
     if (!enabled || title === null) return;
@@ -77,8 +96,11 @@ export function useNativeEditorBar(options: NativeEditorBarOptions): boolean {
       history: hasHistory,
       canShare,
       actions: JSON.parse(menuKey) as EditorMenuAction[],
+      ...(primaryKey !== null && {
+        primaryAction: JSON.parse(primaryKey) as EditorPrimaryAction,
+      }),
     });
-  }, [enabled, title, canEdit, canUndo, canRedo, hasHistory, canShare, menuKey]);
+  }, [enabled, title, canEdit, canUndo, canRedo, hasHistory, canShare, menuKey, primaryKey]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -93,7 +115,9 @@ export function useNativeEditorBar(options: NativeEditorBarOptions): boolean {
       } else if (message?.type === 'EDITOR_RENAME' && current.canEdit) {
         current.onRename(message.title);
       } else if (message?.type === 'EDITOR_ACTION') {
-        current.actions?.find((action) => action.id === message.id)?.run();
+        if (current.primaryAction?.id === message.id) {
+          if (!current.primaryAction.disabled) current.primaryAction.run();
+        } else current.actions?.find((action) => action.id === message.id)?.run();
       }
     };
     // react-native-webview delivers to `document` on Android, `window` on iOS.

@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { seededDoc } from '../draft/testDoc';
 
+const nativeBar = vi.hoisted(() => ({
+  current: null as null | { enabled: boolean; useBar: (options: unknown) => unknown },
+}));
 const hoisted = vi.hoisted(() => {
   const listeners = new Set<() => void>();
   return {
@@ -48,6 +51,7 @@ vi.mock('../SitesContext', () => ({
     site: (handle: string) => `/sites/${handle}`,
   }),
   useSitesAssistant: () => null,
+  useSitesNativeEditorBar: () => nativeBar.current,
 }));
 vi.mock('../preview/SitePreviewFrame', () => ({ SitePreviewFrame: () => <div /> }));
 
@@ -201,6 +205,28 @@ describe('EditPage', () => {
     expect(screen.getByRole('button', { name: 'Veröffentlichen' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Teilen' })).toBeInTheDocument();
     expect(screen.queryByText('Veröffentlichen können nur Admins.')).not.toBeInTheDocument();
+  });
+
+  it('leaves title, undo and publish to the app bar when it draws them', () => {
+    const useBar = vi.fn();
+    nativeBar.current = { enabled: true, useBar };
+    setSite({ site: siteRow, role: 'admin' });
+    hoisted.session.current = { state: 'ready', ydoc: seededDoc({}), provider: {}, save: 'saved' };
+    renderAt();
+    nativeBar.current = null;
+    expect(screen.queryByRole('button', { name: 'Veröffentlichen' })).toBeNull();
+    const reported = useBar.mock.lastCall?.[0] as {
+      canEdit: boolean;
+      history?: { canUndo: boolean };
+      primaryAction?: { id: string; label: string };
+      actions?: { id: string }[];
+    };
+    expect(reported).toMatchObject({
+      canEdit: true,
+      history: { canUndo: false },
+      primaryAction: { id: 'publish', label: 'Veröffentlichen' },
+    });
+    expect(reported.actions?.map((action) => action.id)).toContain('delete');
   });
 
   it.each(['editor', 'viewer'])('%s sees the banner and no publish or share button', (role) => {

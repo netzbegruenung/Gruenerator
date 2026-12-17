@@ -26,7 +26,7 @@ import {
   usePreviewInsertMark,
   usePreviewSelection,
 } from '../preview/usePreviewInteractions';
-import { useSitesAssistant, useSitesPaths } from '../SitesContext';
+import { useSitesAssistant, useSitesNativeEditorBar, useSitesPaths } from '../SitesContext';
 import { useEditorStore } from '../stores/editorStore';
 
 import { SiteAssistantProvider } from './assistant/SiteAssistant';
@@ -42,6 +42,7 @@ import { SiteShareDialog } from './share/SiteShareDialog';
 import { SiteSidebarPanel, SiteSidebarTabs } from './sidebar/SiteSidebar';
 import { SiteMenu, type SiteMenuEntry } from './SiteMenu';
 import { useCurrentPage, useSyncCurrentPage } from './useCurrentPage';
+import { useNativeSiteBar } from './useNativeSiteBar';
 import { useUndoShortcuts } from './useUndoShortcuts';
 
 function DraftPreview({ site, editable }: { site: SiteData; editable: boolean }) {
@@ -213,15 +214,44 @@ function EditorTopBar({
   extraEntries,
   ...header
 }: HeaderProps & Parameters<typeof usePublishControls>[0] & { provider: HocuspocusProvider }) {
-  const { menu, button } = usePublishControls({
+  const nativeBar = useSitesNativeEditorBar();
+  const native = nativeBar?.enabled === true;
+  const { menu, dialogs, button, entries, primary } = usePublishControls({
     site,
     provider,
     onShowLive,
     extraEntries,
     badge: <HeaderPresence provider={provider} compact />,
     note: <PresenceNote provider={provider} />,
+    native,
   });
-  return <EditorHeader {...header} menu={menu} publish={button} />;
+  useNativeSiteBar(nativeBar, {
+    canEdit: true,
+    onPage: header.workspace !== 'blog',
+    entries,
+    primary,
+  });
+  // The app draws the bar: only the anchor for the issue list and the dialogs stay here.
+  if (native) {
+    return (
+      <div className="relative flex h-0 justify-end pr-3">
+        {button}
+        {dialogs}
+      </div>
+    );
+  }
+  return (
+    <EditorHeader
+      {...header}
+      menu={
+        <>
+          {menu}
+          {dialogs}
+        </>
+      }
+      publish={button}
+    />
+  );
 }
 
 /** Editors and viewers: the site name; publish, unpublish and delete are for admins. */
@@ -232,6 +262,13 @@ function MemberTopBar({
   ...header
 }: HeaderProps & { provider: HocuspocusProvider; role: SiteRole; extraEntries: SiteMenuEntry[] }) {
   const title = useDraft((d) => d.site_title.trim()) || 'Website';
+  const nativeBar = useSitesNativeEditorBar();
+  useNativeSiteBar(nativeBar, {
+    canEdit: role !== 'viewer',
+    onPage: header.workspace !== 'blog',
+    entries: role === 'viewer' ? [] : extraEntries,
+  });
+  if (nativeBar?.enabled) return null;
   return (
     <EditorHeader
       {...header}

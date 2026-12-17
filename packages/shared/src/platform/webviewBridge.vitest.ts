@@ -384,6 +384,24 @@ describe('native editor bar', () => {
     expect(parsed?.type === 'EDITOR_STATE' && parsed.actions?.length).toBe(EDITOR_MENU_MAX_ACTIONS);
   });
 
+  it('carries a labelled primary action and drops a broken one', () => {
+    const primaryAction = { id: 'publish', label: 'Veröffentlichen', disabled: true };
+    expect(parseWebViewMessage({ ...state, primaryAction: { ...primaryAction, evil: 1 } })).toEqual(
+      { ...state, primaryAction }
+    );
+    expect(
+      parseWebViewMessage({
+        ...state,
+        primaryAction: { id: 'publish', label: 'Los', disabled: 'x' },
+      })
+    ).toEqual({ ...state, primaryAction: { id: 'publish', label: 'Los' } });
+    // A broken action costs the button, not the whole state.
+    expect(parseWebViewMessage({ ...state, primaryAction: { id: '', label: 'Los' } })).toEqual(
+      state
+    );
+    expect(parseWebViewMessage({ ...state, primaryAction: 'publish' })).toEqual(state);
+  });
+
   it('accepts a menu pick by id', () => {
     expect(parseHostMessage({ type: 'EDITOR_ACTION', id: 'chat', evil: 1 })).toEqual({
       type: 'EDITOR_ACTION',
