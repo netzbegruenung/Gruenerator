@@ -28,9 +28,9 @@ import { validators } from '../utils/validation';
 import { BuildPlan, buildPlan } from './BuildPlan';
 import { CreatedSite, PauseButton, prefersReducedMotion } from './CreatePhone';
 import { DEVICE_LABELS, DeviceFrame, type PreviewDevice } from './DeviceFrame';
-import { DraftPage, type DraftFacts } from './DraftPage';
-import { LiveSitePreview } from './LiveSitePreview';
+import { LiveSitePreview, SCROLL_MS } from './LiveSitePreview';
 import { PixelGame } from './PixelGame';
+import { DRAFT_SECTIONS, insertedDraft, useRevealPace } from './revealDraft';
 
 const HANDLE_MAX = 30;
 /** Tries before the address is left to the server to refuse. */
@@ -109,21 +109,6 @@ const STARTERS = [
   { label: 'Über mich', text: 'Beruflich bin ich ' },
 ] as const;
 
-const NAME_IN_TEXT = /\b[Ii]ch bin ([A-ZÄÖÜ][\p{L}-]+(?: [A-ZÄÖÜ][\p{L}-]+)?)/u;
-
-/** The empty page while the person types: a vollbild top and their name once they wrote it. */
-function sketchFacts(text: string, photo: string): DraftFacts {
-  return {
-    handle: null,
-    name: NAME_IN_TEXT.exec(text)?.[1] ?? null,
-    about: null,
-    themes: null,
-    hero: 'vollbild',
-    photo,
-    blog: null,
-  };
-}
-
 /** The editor's lazy parts, fetched while the page is written so it opens without a wait. */
 function preloadEditor() {
   void import('../inline/InlineRichTextEditor');
@@ -198,7 +183,6 @@ export function CreateFlow({
       | null;
   } | null>(null);
   useAnnouncement(failure?.message ?? '', 'assertive');
-  useAnnouncement(created ? 'Deine Website ist da.' : '', 'polite');
   const fileInput = useRef<HTMLInputElement>(null);
   const prompt = useRef<HTMLDivElement>(null);
   const { upload, isUploading } = useMediaUpload({
@@ -339,7 +323,17 @@ export function CreateFlow({
     };
   }, []);
 
-  const onCreatedShown = useCallback(() => setCreatedShown(true), []);
+  // The live page first eases back to the top, so the stored site fades in over the same view.
+  const handover = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (handover.current) clearTimeout(handover.current);
+    },
+    []
+  );
+  const onCreatedShown = useCallback(() => {
+    handover.current = setTimeout(() => setCreatedShown(true), SCROLL_MS);
+  }, []);
 
   const busy = running !== null && failure === null && created === null;
   const description = text.trim();
@@ -348,83 +342,138 @@ export function CreateFlow({
     if (canSubmit) void run({ description, file, photo });
   };
 
-  const phase: 'empty' | 'build' | 'view' = created ? 'view' : running ? 'build' : 'empty';
-  // The page appears once its name is written: before that its head would read "Hallo, ich bin !".
-  const page = draft?.hero?.heading?.trim() ? draft : null;
+  // The text is written once the images step runs or the site is being stored; the run is
+  // complete once every picture is chosen.
+  const textDone = current === 'images' || isCreating || created !== null;
+  const complete = isCreating || created !== null;
+  const { inserted, caughtUp } = useRevealPace(draft, {
+    textDone,
+    complete,
+    active: running !== null,
+  });
+  // Done only once every block is on the page.
+  const phase: 'empty' | 'build' | 'view' =
+    created && caughtUp ? 'view' : running ? 'build' : 'empty';
   const sketching = phase === 'empty' && (focused || description !== '' || file !== null);
   const showGame = phase === 'empty' && !sketching;
-  const status = busy ? statusLine({ draft, current, creating: isCreating, flyer: isFlyer }) : '';
+  const page =
+    phase === 'empty' ? {} : insertedDraft(draft, caughtUp ? DRAFT_SECTIONS.length : inserted);
+  // Plan and status follow the page, not the model: a block counts once it is on the page.
+  const status =
+    running !== null && failure === null && phase === 'build'
+      ? statusLine({
+          draft: page,
+          current: caughtUp ? current : null,
+          creating: isCreating && caughtUp,
+          flyer: isFlyer,
+        })
+      : '';
   useAnnouncement(status, 'polite');
-  const plan = buildPlan({ draft, current, finished: isCreating || created !== null });
+  useAnnouncement(phase === 'view' ? 'Deine Website ist da.' : '', 'polite');
+  const plan = buildPlan({ draft: page, current: caughtUp ? current : null, finished: caughtUp });
 
   return (
     <div className="site-create h-full" data-phase={phase}>
       <div className="site-create__split flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
         <div className="site-create__stage relative order-1 flex min-h-[200px] w-full flex-1 flex-col items-center gap-4 rounded-3xl bg-surface p-3 sm:p-4 lg:order-2 lg:min-h-0 lg:p-8">
-          {phase === 'view' && (
-            <div className="site-create__in flex w-full flex-wrap items-center justify-between gap-3">
-              <h1 className="site-create__title m-0 text-2xl sm:text-4xl">Deine Website ist da.</h1>
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="site-create__devices" role="group" aria-label="Ansicht">
-                  {SWITCH_DEVICES.map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      aria-pressed={device === d}
-                      onClick={() => setDevice(d)}
-                    >
-                      {DEVICE_LABELS[d]}
-                    </button>
+          {phase !== 'empty' && (
+            <div className="site-create__in flex w-full flex-wrap items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-col gap-2">
+                <h1
+                  key={phase}
+                  className="site-create__title site-create__in m-0 text-2xl sm:text-4xl"
+                >
+                  {phase === 'view' ? 'Deine Website ist da.' : 'Deine Website entsteht.'}
+                </h1>
+                {phase === 'build' &&
+                  (failure ? (
+                    <div className="flex flex-wrap items-center gap-3 text-sm">
+                      <p className="m-0 text-foreground">{failure.message}</p>
+                      {failure.retry && (
+                        <button
+                          type="button"
+                          className="site-create__quiet underline"
+                          onClick={retry}
+                        >
+                          Noch einmal versuchen
+                        </button>
+                      )}
+                      <button type="button" className="site-create__quiet underline" onClick={stop}>
+                        Text ändern
+                      </button>
+                    </div>
+                  ) : (
+                    <BuildPlan parts={plan} />
                   ))}
-                </div>
-                <Button variant="brand" size="brand-md" onClick={openEditor}>
-                  Im Editor bearbeiten
-                  <FiArrowRight aria-hidden="true" />
-                </Button>
               </div>
+              {phase === 'view' ? (
+                // The controls come in only once the site is done.
+                <div className="site-create__in flex flex-wrap items-center gap-3">
+                  <div className="site-create__devices" role="group" aria-label="Ansicht">
+                    {SWITCH_DEVICES.map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        aria-pressed={device === d}
+                        onClick={() => setDevice(d)}
+                      >
+                        {DEVICE_LABELS[d]}
+                      </button>
+                    ))}
+                  </div>
+                  <Button variant="brand" size="brand-md" onClick={openEditor}>
+                    Im Editor bearbeiten
+                    <FiArrowRight aria-hidden="true" />
+                  </Button>
+                </div>
+              ) : (
+                busy &&
+                !isCreating && (
+                  <button
+                    type="button"
+                    className="site-create__stop"
+                    aria-label="Abbrechen"
+                    onClick={stop}
+                  >
+                    <FiSquare className="size-3.5" aria-hidden="true" />
+                  </button>
+                )
+              )}
             </div>
           )}
-          <DeviceFrame device={phase === 'view' ? device : 'phone'}>
+          <DeviceFrame device={phase === 'empty' ? 'phone' : device}>
             <div className="relative h-full w-full">
               <Layer on={showGame}>
                 {phase === 'empty' && (
                   <PixelGame paused={paused || !showGame} firstName={firstName} />
                 )}
               </Layer>
-              <Layer on={sketching || (phase !== 'empty' && !page && !createdShown)}>
-                <DraftPage facts={sketchFacts(text, photo)} publicOrigin={null} />
+              <Layer on={sketching || (phase !== 'empty' && !(createdShown && phase === 'view'))}>
+                <LiveSitePreview
+                  draft={page}
+                  design={DESIGN}
+                  photo={running?.photo ?? photo}
+                  contactEmail={contactEmail}
+                  handle={nameToSubdomain(page.hero?.heading ?? '')}
+                  locale={user?.locale ?? 'de-DE'}
+                  // Done: back to the top, where the stored site then fades in.
+                  inserted={phase === 'empty' ? null : phase === 'view' ? 0 : inserted}
+                />
               </Layer>
-              <Layer on={phase !== 'empty' && page !== null && !createdShown}>
-                {page && running && (
-                  <LiveSitePreview
-                    draft={page}
-                    design={DESIGN}
-                    photo={running.photo}
-                    contactEmail={contactEmail}
-                    handle={nameToSubdomain(page.hero?.heading ?? '')}
-                    locale={user?.locale ?? 'de-DE'}
-                  />
+              <Layer on={createdShown && phase === 'view'}>
+                {created && phase === 'view' && (
+                  <CreatedSite handle={created} onLoaded={onCreatedShown} />
                 )}
-              </Layer>
-              <Layer on={createdShown}>
-                {created && <CreatedSite handle={created} onLoaded={onCreatedShown} />}
               </Layer>
             </div>
           </DeviceFrame>
           {showGame && <PauseButton paused={paused} onToggle={() => setPaused((p) => !p)} />}
         </div>
         <div className="site-create__side order-2 flex min-w-0 flex-shrink-0 flex-col lg:order-1 lg:my-auto">
-          <Collapse open={phase !== 'view'}>
+          <Collapse open={phase === 'empty'}>
             <div className="flex flex-col gap-4 lg:gap-6">
-              <h1
-                key={phase}
-                className="site-create__title site-create__in m-0 text-3xl sm:text-5xl"
-              >
-                {phase === 'build'
-                  ? 'Deine Website entsteht.'
-                  : firstName
-                    ? `Bauen wir deine Website, ${firstName}.`
-                    : 'Bauen wir deine Website.'}
+              <h1 className="site-create__title m-0 text-3xl sm:text-5xl">
+                {firstName ? `Bauen wir deine Website, ${firstName}.` : 'Bauen wir deine Website.'}
               </h1>
               <Collapse open={phase === 'empty'}>
                 <p className="m-0 max-w-[440px] text-base leading-relaxed text-pretty text-foreground-muted">
@@ -506,44 +555,6 @@ export function CreateFlow({
                       </button>
                     ))}
                   </div>
-                </div>
-              </Collapse>
-              <Collapse open={phase === 'build'}>
-                <div className="flex flex-col gap-5">
-                  <div className="site-create__summary">
-                    <p className="m-0 min-w-0 flex-1 truncate">
-                      {running?.file ? running.file.name : running?.description}
-                    </p>
-                    {busy && !isCreating && (
-                      <button
-                        type="button"
-                        className="site-create__stop"
-                        aria-label="Abbrechen"
-                        onClick={stop}
-                      >
-                        <FiSquare className="size-3.5" aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-                  {failure ? (
-                    <div className="flex flex-wrap items-center gap-3 text-sm">
-                      <p className="m-0 text-foreground">{failure.message}</p>
-                      {failure.retry && (
-                        <button
-                          type="button"
-                          className="site-create__quiet underline"
-                          onClick={retry}
-                        >
-                          Noch einmal versuchen
-                        </button>
-                      )}
-                      <button type="button" className="site-create__quiet underline" onClick={stop}>
-                        Text ändern
-                      </button>
-                    </div>
-                  ) : (
-                    <BuildPlan parts={plan} />
-                  )}
                 </div>
               </Collapse>
             </div>

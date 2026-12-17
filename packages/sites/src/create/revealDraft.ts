@@ -1,0 +1,96 @@
+import { type SiteContentDraft } from '@gruenerator/contracts';
+import { useEffect, useRef, useState } from 'react';
+
+/** Draft keys in page order (the order the model writes them), with the block each one fills. */
+export const DRAFT_SECTIONS = [
+  ['hero', 'hero'],
+  ['about', 'about'],
+  ['hero_image', 'heroImage'],
+  ['themes', 'themes'],
+  ['actions', 'actions'],
+  ['contact', 'contact'],
+] as const;
+
+type SectionKey = (typeof DRAFT_SECTIONS)[number][0];
+
+/** The last section the model has reached; -1 before the first. */
+export function reachedIndex(draft: SiteContentDraft | null): number {
+  let reached = -1;
+  DRAFT_SECTIONS.forEach(([key], i) => {
+    if (draft?.[key] !== undefined) reached = i;
+  });
+  return reached;
+}
+
+function take<K extends SectionKey>(out: SiteContentDraft, from: SiteContentDraft, key: K) {
+  if (from[key] !== undefined) out[key] = from[key];
+}
+
+/** The model's sections up to and with `upTo`: the blocks the page shows so far. */
+export function insertedDraft(model: SiteContentDraft | null, upTo: number): SiteContentDraft {
+  const out: SiteContentDraft = {};
+  if (model) DRAFT_SECTIONS.forEach(([key], i) => i <= upTo && take(out, model, key));
+  return out;
+}
+
+const filled = (url: string | undefined) => Boolean(url?.trim());
+
+/** Whether every picture a section carries has been chosen (sections without one: yes). */
+export function picturesChosen(model: SiteContentDraft, key: SectionKey): boolean {
+  if (key === 'hero_image') return filled(model.hero_image?.imageUrl);
+  if (key === 'themes') return (model.themes ?? []).every((t) => filled(t.imageUrl));
+  if (key === 'actions') return (model.actions ?? []).every((a) => filled(a.imageUrl));
+  if (key === 'contact') return filled(model.contact?.backgroundImageUrl);
+  return true;
+}
+
+/** How long a new block stays in front before the next one comes in. */
+export const DWELL_MS = 1600;
+const DWELL_REDUCED_MS = 300;
+
+/**
+ * The page's own pace, decoupled from the model's: blocks come in one at a time, each only when it
+ * is final (its text written, the model on to a later one or done, and its pictures chosen or the
+ * run `complete`), each in front for at least `DWELL_MS`. A section the model leaves out is
+ * skipped. `inserted`: the last block on the page, -1 before the first. `caughtUp`: the run is
+ * complete and every block is in. `active` false empties the page for the next run.
+ */
+export function useRevealPace(
+  model: SiteContentDraft | null,
+  s: { textDone: boolean; complete: boolean; active: boolean }
+): { inserted: number; caughtUp: boolean } {
+  const [inserted, setInserted] = useState(-1);
+  const [wasActive, setWasActive] = useState(s.active);
+  const shownAt = useRef(0);
+  const reached = reachedIndex(model);
+
+  if (s.active !== wasActive) {
+    setWasActive(s.active);
+    if (!s.active) setInserted(-1);
+  }
+
+  const next = DRAFT_SECTIONS.findIndex(
+    ([key], i) => i > inserted && i <= reached && model?.[key] !== undefined
+  );
+  const nextKey = next >= 0 ? DRAFT_SECTIONS[next]?.[0] : undefined;
+  const ready =
+    model !== null &&
+    nextKey !== undefined &&
+    (s.textDone || s.complete || reached > next) &&
+    (s.complete || picturesChosen(model, nextKey));
+
+  useEffect(() => {
+    if (!s.active || !ready) return;
+    const reduce =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const wait = Math.max(0, shownAt.current + (reduce ? DWELL_REDUCED_MS : DWELL_MS) - Date.now());
+    const timer = window.setTimeout(() => {
+      shownAt.current = Date.now();
+      setInserted(next);
+    }, wait);
+    return () => window.clearTimeout(timer);
+  }, [s.active, ready, next]);
+
+  return { inserted, caughtUp: s.complete && next < 0 };
+}

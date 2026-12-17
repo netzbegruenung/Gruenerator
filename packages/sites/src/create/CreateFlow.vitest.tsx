@@ -170,13 +170,16 @@ describe('CreateFlow', () => {
     expect(onScreen(screen.getByTestId('spiel'))).toBe(false);
   });
 
-  it('adds a sentence start from a pill and puts the name into the empty page', async () => {
+  it('adds a sentence start from a pill and keeps the page empty while typing', async () => {
     const user = userEvent.setup();
     render(<CreateFlow />);
     await user.click(screen.getByRole('button', { name: '+ Name' }));
     expect(screen.getByLabelText('Über dich')).toHaveValue('Ich bin ');
     await user.type(screen.getByLabelText('Über dich'), 'Lena Hoffmann');
-    expect(screen.getByText('Hallo, ich bin Lena Hoffmann')).toBeInTheDocument();
+    // Nothing is drawn before the model has written it.
+    expect(screen.getByRole('document', { name: 'Deine Website entsteht' })).not.toHaveTextContent(
+      'Lena Hoffmann'
+    );
   });
 
   it('builds the site right after the input, full-width without blog, and opens the editor', async () => {
@@ -280,29 +283,31 @@ describe('CreateFlow', () => {
   describe('while the page grows', () => {
     const forever = () => new Promise<never>(() => {});
 
-    it('shows the page in the phone once its name is written', async () => {
+    it('keeps a block off the page until the model has finished it', async () => {
       m.generate.mockImplementation(forever);
       m.gen.isGenerating = true;
       m.gen.current = 'write';
       m.gen.draft = { hero: { heading: 'Lena Hoffmann' } };
       await describe_();
-      expect(screen.getByRole('document', { name: 'Deine Website entsteht' })).toHaveTextContent(
-        'Lena Hoffmann'
-      );
-      expect(partState('Aufmacher')).toBe('done');
-      expect(partState('Über mich')).toBe('active');
+      expect(
+        screen.getByRole('document', { name: 'Deine Website entsteht' })
+      ).not.toHaveTextContent('Lena Hoffmann');
+      expect(partState('Aufmacher')).toBe('active');
       expect(partState('Bilder')).toBe('waiting');
     });
 
-    it('keeps the empty page until the name is written', async () => {
+    it('builds in the end screen without the input', async () => {
       m.generate.mockImplementation(forever);
       m.gen.isGenerating = true;
       m.gen.draft = { hero: { heading: '' } };
       await describe_();
-      expect(screen.queryByRole('document')).toBeNull();
+      expect(onScreen(screen.getByRole('document', { name: 'Deine Website entsteht' }))).toBe(true);
       expect(screen.queryByTestId('spiel')).toBeNull();
       expect(screen.getByText('Deine Website entsteht.')).toBeInTheDocument();
       expect(partState('Aufmacher')).toBe('active');
+      // The controls come only with the finished site.
+      expect(screen.queryByRole('button', { name: 'Im Editor bearbeiten' })).toBeNull();
+      expect(screen.queryByRole('group', { name: 'Ansicht' })).toBeNull();
     });
 
     it('cancels and keeps the input for another try', async () => {

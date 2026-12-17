@@ -39,11 +39,11 @@ export function buildPlan(s: {
 /** The plan as a list: a ring turns at the part in progress, a check marks each finished one. */
 export function BuildPlan({ parts }: { parts: { label: string; state: PartState }[] }) {
   return (
-    <ol className="m-0 flex list-none flex-col gap-1 p-0" aria-label="Bauplan">
+    <ol className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0" aria-label="Bauplan">
       {parts.map((part) => (
         <li
           key={part.label}
-          className="site-create__part flex items-center gap-3 py-1.5 text-base"
+          className="site-create__part flex items-center gap-2 py-1 text-sm"
           data-state={part.state}
         >
           <span className="site-create__mark" aria-hidden="true">

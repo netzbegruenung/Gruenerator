@@ -194,11 +194,11 @@
       opacity 0.5s ease,
       transform 0.9s var(--sc-ease);
   }
-  /* Done: the side gives its room to the site. */
-  .site-create[data-phase='view'] .site-create__split {
+  /* Building and done: the side gives its room to the site. */
+  .site-create:not([data-phase='empty']) .site-create__split {
     gap: 0;
   }
-  .site-create[data-phase='view'] .site-create__side {
+  .site-create:not([data-phase='empty']) .site-create__side {
     width: 0;
     opacity: 0;
     transform: translateX(-24px);
