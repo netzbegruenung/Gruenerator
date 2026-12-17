@@ -1,32 +1,10 @@
 /* Modellauswahl mit Tieren — Maße und Bewegungen aus dem Entwurf D2b. */
 
-.tierwahl-trigger {
-  height: 46px;
-  padding: 0 12px 0 16px;
-  border: 0;
-  border-radius: 23px;
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  flex: none;
-  background: var(--color-surface-hover-val);
-  color: var(--font-color);
-  font-size: 16px;
-  cursor: pointer;
-}
-.tierwahl-trigger:focus-visible,
 .tierwahl-kachel:focus-visible,
 .tierwahl-zeile:focus-visible,
 .tierwahl-griff:focus-visible {
   outline: 3px solid #ffe14d;
   outline-offset: 2px;
-}
-.tierwahl-pfeil {
-  display: flex;
-  transition: transform 0.24s ease;
-}
-.tierwahl-trigger[aria-expanded='true'] .tierwahl-pfeil {
-  transform: rotate(180deg);
 }
 
 /* Desktop: Kachel-Raster */
@@ -321,7 +299,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tierwahl-trigger *,
   .tierwahl-menue,
   .tierwahl-menue *,
   .tierwahl-fenster,

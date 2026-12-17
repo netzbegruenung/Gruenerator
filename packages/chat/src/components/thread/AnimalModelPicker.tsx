@@ -1,14 +1,18 @@
 'use client';
 
 import { useIsMobile } from '@gruenerator/ui';
+import { ChevronDown } from 'lucide-react';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useModelPreferencesContext } from '../../context/ModelPreferencesContext';
 import { visibleComposerModels } from '../../lib/composerControls';
+import { visibleModelAnimals, type ModelAnimal, type ModelAnimalId } from '../../lib/modelAnimals';
+import { cn, composerToolbarButtonClass } from '../../lib/utils';
 import { useAnimalModelMockStore } from '../../stores/animalModelMockStore';
 
-import { MODEL_ANIMALS, type ModelAnimal, type ModelAnimalId } from './modelAnimals/animals';
+import { useChatDensity } from './chatDensityContext';
+import { AnimalFigure } from './modelAnimals/AnimalFigure';
 import './animalModelPicker.css';
 
 const MENU_GAP = 12;
@@ -30,7 +34,7 @@ function useAnimalChoices(): readonly ModelAnimal[] {
     const pandaVisible = visibleComposerModels(enabledModelIds).some(
       (m) => m.id === 'gruenerator-panda'
     );
-    return MODEL_ANIMALS.filter((a) => a.id !== 'panda' || pandaVisible);
+    return visibleModelAnimals(pandaVisible);
   }, [enabledModelIds]);
 }
 
@@ -53,14 +57,14 @@ function AnimalWindow({
   return (
     <>
       <div className="tierwahl-fenster" aria-hidden="true" style={style}>
-        {choices.map(({ id, Figure }) =>
-          Figure ? (
+        {choices.map(({ id, figure }) =>
+          figure ? (
             <span
               key={id}
               className={`tierwahl-figur${playing === id ? ' tierwahl-spielt' : ''}`}
               data-da={open && id === selected}
             >
-              <Figure size={84} />
+              <AnimalFigure figure={figure} size={84} />
             </span>
           ) : null
         )}
@@ -85,6 +89,7 @@ function AnimalWindow({
  */
 export const AnimalModelPicker = memo(function AnimalModelPicker() {
   const isMobile = useIsMobile();
+  const isCompact = useChatDensity() === 'compact';
   const choices = useAnimalChoices();
   const selected = useAnimalModelMockStore((s) => s.selected);
   const setSelected = useAnimalModelMockStore((s) => s.setSelected);
@@ -223,27 +228,21 @@ export const AnimalModelPicker = memo(function AnimalModelPicker() {
     <button
       ref={triggerRef}
       type="button"
-      className="tierwahl-trigger"
+      className={cn(
+        'tierwahl-trigger',
+        composerToolbarButtonClass(isCompact),
+        // Auf Augenhöhe mit dem Rollen-Chip links (36px, rund); kompakt bleibt die Toolbar-Größe.
+        !isCompact && 'h-9 gap-1 rounded-full px-3 py-0'
+      )}
       aria-expanded={open}
       aria-haspopup="true"
       onClick={() => (open ? close(false) : setOpen(true))}
     >
-      <span className="sr-only">Modell wählen:</span>
-      <span>{current?.name}</span>
-      <span className="tierwahl-pfeil" aria-hidden="true">
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M6 9l6 6 6-6" />
-        </svg>
-      </span>
+      <span className="sr-only">Modell wählen:</span> {current?.name}
+      <ChevronDown
+        aria-hidden
+        className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+      />
     </button>
   );
 
@@ -318,8 +317,8 @@ export const AnimalModelPicker = memo(function AnimalModelPicker() {
             onMouseEnter={() => dwell(a.id)}
             onMouseLeave={leave}
           >
-            {a.Figure ? (
-              <a.Figure size={48} />
+            {a.figure ? (
+              <AnimalFigure figure={a.figure} size={48} />
             ) : (
               <div aria-hidden="true" style={{ width: 48, height: 48 }} />
             )}

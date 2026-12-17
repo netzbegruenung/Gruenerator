@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { type ModelAnimalId } from '../components/thread/modelAnimals/animals';
+import { type ModelAnimalId } from '../lib/modelAnimals';
 
 interface AnimalModelMockState {
   selected: ModelAnimalId;
