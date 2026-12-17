@@ -97,13 +97,13 @@ describe('PagePanel', () => {
     expect(blocksOf(decodeSiteDraft(ydoc)).find((b) => b.type === 'themes')?.hidden).toBe(true);
     expect(screen.getByRole('button', { name: 'Einblenden: Themen' })).toBeInTheDocument();
 
-    await more('Themen', 'Doppeln');
+    await more('Themen', 'Duplizieren');
     expect(types(ydoc).filter((t) => t === 'themes')).toHaveLength(2);
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Mehr zu: Themen 2' })).toBeInTheDocument();
     // Contact exists once per page: no second one.
     await user.click(screen.getByRole('button', { name: 'Mehr zu: Kontakt' }));
-    expect(screen.getByRole('menuitem', { name: 'Doppeln' })).toHaveAttribute(
+    expect(screen.getByRole('menuitem', { name: 'Duplizieren' })).toHaveAttribute(
       'aria-disabled',
       'true'
     );
@@ -114,7 +114,7 @@ describe('PagePanel', () => {
       <PagePanel selectedBlockId={null} onSelectBlock={() => {}} />
     );
     await user.click(screen.getByRole('button', { name: 'Mehr zu: Hero-Bild' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Löschen' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Baustein löschen' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Hero-Bild löschen?' });
     expect(types(ydoc)).toContain('heroImage');
     await user.click(within(dialog).getByRole('button', { name: 'Löschen' }));
@@ -124,7 +124,7 @@ describe('PagePanel', () => {
   it('moves focus to the next row after a delete', async () => {
     const { user } = renderWithDraft(<PagePanel selectedBlockId={null} onSelectBlock={() => {}} />);
     await user.click(screen.getByRole('button', { name: 'Mehr zu: Hero-Bild' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Löschen' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Baustein löschen' }));
     await user.click(
       within(screen.getByRole('alertdialog', { name: 'Hero-Bild löschen?' })).getByRole('button', {
         name: 'Löschen',

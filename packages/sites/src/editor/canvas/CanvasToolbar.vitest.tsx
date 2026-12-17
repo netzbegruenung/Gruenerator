@@ -70,12 +70,12 @@ describe('CanvasToolbar', () => {
     expect(screen.getByRole('button', { name: 'Kontakt ausblenden' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Kontakt löschen' })).toBeInTheDocument();
     // One contact block per page.
-    expect(screen.getByRole('button', { name: 'Kontakt doppeln' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Kontakt duplizieren' })).toBeDisabled();
   });
 
   it('offers no block tools on the profile', () => {
     renderToolbar({ blockId: 'hero', itemId: null, path: 'site_title' });
-    for (const name of [/ausblenden/, /löschen/, /doppeln/, /nach oben/, /nach unten/]) {
+    for (const name of [/ausblenden/, /löschen/, /duplizieren/, /nach oben/, /nach unten/]) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
   });
@@ -89,7 +89,7 @@ describe('CanvasToolbar', () => {
 
   it('duplicates a theme block right after it and selects the copy', async () => {
     const { user, ydoc } = renderToolbar(select('th'));
-    await user.click(screen.getByRole('button', { name: 'Themen doppeln' }));
+    await user.click(screen.getByRole('button', { name: 'Themen duplizieren' }));
     const draft = decodeSiteDraft(ydoc);
     const copy = blocksOf(draft)[3];
     expect(copy?.type).toBe('themes');

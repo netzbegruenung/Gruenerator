@@ -106,6 +106,21 @@ export function usePreviewSelection(
       const target = event.target as Element | null;
       const writing = target?.closest?.('[data-inline-edit]');
       if (writing && writing.contains(doc.activeElement)) return;
+      // The header is no block: its menu offers the menu's settings.
+      if (target?.closest?.('header')?.querySelector('nav')) {
+        event.preventDefault();
+        useEditorStore.getState().select(null, {
+          blockToolbar: false,
+          canvasMenu: {
+            x: event.clientX,
+            y: event.clientY,
+            image: null,
+            block: false,
+            header: true,
+          },
+        });
+        return;
+      }
       const selection = selectionAt(target);
       if (!selection) return;
       event.preventDefault();

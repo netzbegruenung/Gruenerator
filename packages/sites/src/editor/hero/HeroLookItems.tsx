@@ -35,7 +35,14 @@ export function HeroLookRadioItems({ blockId }: { blockId: string }) {
 }
 
 /** „Aussehen“ as a submenu, with the current look beside it. */
-export function HeroLookSubmenu({ blockId }: { blockId: string }) {
+export function HeroLookSubmenu({
+  blockId,
+  subClassName,
+}: {
+  blockId: string;
+  /** The look of the submenu, which opens apart from its menu. */
+  subClassName?: string;
+}) {
   const hero = useDraftBlock(blockId, 'hero');
   if (!hero) return null;
   return (
@@ -47,7 +54,7 @@ export function HeroLookSubmenu({ blockId }: { blockId: string }) {
           {HERO_LAYOUT_LABELS[heroLook(hero)]}
         </span>
       </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent>
+      <DropdownMenuSubContent className={subClassName}>
         <HeroLookRadioItems blockId={blockId} />
       </DropdownMenuSubContent>
     </DropdownMenuSub>

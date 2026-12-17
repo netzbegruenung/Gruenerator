@@ -3,7 +3,6 @@ import {
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -40,10 +39,13 @@ export function ImageMenuItems({
   onPick,
   onRemove,
   focus,
+  subClassName,
 }: {
   onPick: () => void;
   onRemove: () => void;
   focus?: ImageFocusControl | undefined;
+  /** The look of the Position submenu, which opens apart from its menu. */
+  subClassName?: string;
 }) {
   const focusValue = focus?.value ?? { x: 50, y: 50 };
   // Older crops sit between the nine places (25 or 75): named as such, not rounded.
@@ -54,39 +56,37 @@ export function ImageMenuItems({
     <>
       <DropdownMenuItem onSelect={onPick}>
         <FiImage aria-hidden="true" />
-        Bild ändern
-      </DropdownMenuItem>
-      <DropdownMenuItem variant="destructive" onSelect={onRemove}>
-        <FiXCircle aria-hidden="true" />
-        Entfernen
+        Bild ändern…
       </DropdownMenuItem>
       {focus && (
-        <>
-          <DropdownMenuSeparator />
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger>
-              <FiCrop aria-hidden="true" />
-              Position
-              <span className="ml-auto pl-4 text-xs text-grey-500">{position}</span>
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent>
-              <DropdownMenuRadioGroup
-                value={positionKey(focusValue)}
-                onValueChange={(key) => {
-                  const next = POSITIONS.find((entry) => positionKey(entry) === key);
-                  if (next) focus.onChange({ x: next.x, y: next.y });
-                }}
-              >
-                {POSITIONS.map((entry) => (
-                  <DropdownMenuRadioItem key={entry.label} value={positionKey(entry)}>
-                    {entry.label}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        </>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>
+            <FiCrop aria-hidden="true" />
+            Position
+            <span className="ml-auto pl-4 text-xs text-grey-500">{position}</span>
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className={subClassName}>
+            <DropdownMenuRadioGroup
+              value={positionKey(focusValue)}
+              onValueChange={(key) => {
+                const next = POSITIONS.find((entry) => positionKey(entry) === key);
+                if (next) focus.onChange({ x: next.x, y: next.y });
+              }}
+            >
+              {POSITIONS.map((entry) => (
+                <DropdownMenuRadioItem key={entry.label} value={positionKey(entry)}>
+                  {entry.label}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
       )}
+      {/* Undo brings it back: not red, that is kept for deleting a block. */}
+      <DropdownMenuItem onSelect={onRemove}>
+        <FiXCircle aria-hidden="true" />
+        Bild entfernen
+      </DropdownMenuItem>
     </>
   );
 }

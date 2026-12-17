@@ -3,9 +3,10 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { BASE_DRAFT, blocksOf } from '../../draft/testDoc';
+import { useEditorStore } from '../../stores/editorStore';
 import { renderWithDraft } from '../../test/renderWithDraft';
 
-import { CanvasMenuAt } from './CanvasMenu';
+import { CanvasMenuAt, HeaderMenuAt } from './CanvasMenu';
 
 vi.mock('../../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),
@@ -25,8 +26,12 @@ describe('CanvasMenuAt', () => {
       />,
       { profile_image: '/a.png' }
     );
-    expect(screen.getByRole('menuitem', { name: 'Bild ändern' })).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: 'Entfernen' })).toBeInTheDocument();
+    // Change first, then where the crop sits; removing comes last.
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Bild ändern…',
+      'PositionMitte',
+      'Bild entfernen',
+    ]);
     // By keyboard: the submenu opens to the right, its first place is „Oben links“.
     screen.getByRole('menuitem', { name: /Position/ }).focus();
     await user.keyboard('{ArrowRight}');
@@ -44,9 +49,9 @@ describe('CanvasMenuAt', () => {
         selection={{ blockId: hero.id, itemId: null, path: null }}
       />
     );
-    expect(screen.getByRole('menuitem', { name: /bearbeiten$/ })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Löschen' })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: 'Bild ändern' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: /bearbeiten…$/ })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Baustein löschen' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Bild ändern…' })).toBeNull();
   });
 
   it('switches the look of the head from the right-click menu', async () => {
@@ -63,5 +68,51 @@ describe('CanvasMenuAt', () => {
     await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
     const head = blocksOf(decodeSiteDraft(ydoc)).find((block) => block.id === hero.id);
     expect(head).toMatchObject({ layout: 'karte' });
+  });
+
+  it('groups a card above its block, and deleting the block comes last', async () => {
+    const empty = { type: 'doc' as const, content: [] };
+    const items = ['Eins', 'Zwei'].map((title, i) => ({
+      id: `t${i}`,
+      title,
+      imageUrl: '',
+      content: empty,
+    }));
+    const { user, ydoc } = renderWithDraft(
+      <CanvasMenuAt
+        doc={document}
+        menu={{ x: 10, y: 10, image: null, block: true }}
+        selection={{ blockId: 'th', itemId: 't0', path: null }}
+      />,
+      {
+        blocks: [
+          { id: 'hero', type: 'hero' },
+          { id: 'th', type: 'themes', items },
+        ],
+      }
+    );
+    expect(screen.getByRole('group', { name: 'Thema 1' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Nach links' })).toHaveAttribute('data-disabled');
+    expect(screen.getAllByRole('menuitem').at(-1)).toHaveTextContent('Baustein löschen');
+    await user.click(screen.getByRole('menuitem', { name: 'Nach rechts' }));
+    const moved = blocksOf(decodeSiteDraft(ydoc)).find((block) => block.id === 'th');
+    expect(moved?.type === 'themes' ? moved.items.map((item) => item.id) : []).toEqual([
+      't1',
+      't0',
+    ]);
+  });
+
+  it('offers the menu settings on a right-click on the header', async () => {
+    const { user } = renderWithDraft(
+      <HeaderMenuAt
+        doc={document}
+        menu={{ x: 10, y: 10, image: null, block: false, header: true }}
+      />
+    );
+    await user.click(screen.getByRole('menuitem', { name: 'Menü bearbeiten…' }));
+    expect(useEditorStore.getState()).toMatchObject({
+      sidebarTab: 'einstellungen',
+      focusedField: { panel: 'settings', path: 'nav' },
+    });
   });
 });

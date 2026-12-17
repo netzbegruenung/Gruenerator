@@ -29,7 +29,7 @@ import { useSitesAssistant, useSitesNativeEditorBar, useSitesPaths } from '../Si
 import { useEditorStore, type EditorSelection } from '../stores/editorStore';
 
 import { SiteAssistantProvider } from './assistant/SiteAssistant';
-import { CanvasMenuAt } from './canvas/CanvasMenu';
+import { CanvasMenuAt, HeaderMenuAt } from './canvas/CanvasMenu';
 import { CanvasToolbar } from './canvas/CanvasToolbar';
 import { imageTarget } from './canvas/targets';
 import { useAnchorRect } from './canvas/useAnchorRect';
@@ -127,6 +127,7 @@ function CanvasOverlay({ doc }: { doc: Document | null }) {
   const menuSelection = useEditorStore((s) => (s.canvasMenu ? s.selection : null));
   return (
     <>
+      {doc && menu?.header && <HeaderMenuAt doc={doc} menu={menu} />}
       {doc && menu && menuSelection && (
         <CanvasMenuAt doc={doc} menu={menu} selection={menuSelection} />
       )}

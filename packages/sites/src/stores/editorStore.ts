@@ -21,6 +21,8 @@ export interface CanvasMenu {
   y: number;
   image: Element | null;
   block: boolean;
+  /** A right-click on the site's header: no block is selected, the menu offers its settings. */
+  header?: true;
 }
 
 export interface EditorSelection {
