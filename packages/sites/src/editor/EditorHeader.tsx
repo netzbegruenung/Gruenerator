@@ -72,7 +72,8 @@ export function EditorHeader({
               <TopBarIconButton label="Zurück" onClick={onBack}>
                 <FiArrowLeft />
               </TopBarIconButton>
-              <TopBarDivider />
+              {/* On a phone the room goes to the site name. */}
+              <TopBarDivider className="max-canvas-mobile:hidden" />
             </>
           )}
           <div className="flex min-w-0 items-center">{menu}</div>

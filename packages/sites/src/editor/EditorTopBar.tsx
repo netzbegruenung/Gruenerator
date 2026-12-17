@@ -29,6 +29,11 @@ const DEVICES = [
 
 const ICON_TONE = 'text-grey-600 hover:text-foreground dark:text-grey-400';
 
+/** A 36 px control with the mouse; 44 px where the bar is touched (the phone layout). */
+export const TOUCH = 'max-canvas-mobile:size-11';
+/** The same for buttons with text: they keep their width and only grow in height. */
+export const TOUCH_TEXT = 'h-9 max-canvas-mobile:h-11';
+
 export function EditorTopBar({
   title,
   start,
@@ -42,7 +47,7 @@ export function EditorTopBar({
   end: ReactNode;
 }) {
   return (
-    <header className="relative flex h-11 shrink-0 items-center gap-xxs border-b border-grey-200 bg-background-pure px-xs dark:border-grey-700">
+    <header className="relative flex h-14 shrink-0 items-center gap-xs border-b border-grey-200 bg-background-pure px-sm dark:border-grey-700 max-canvas-mobile:gap-xxs max-canvas-mobile:px-xs">
       <h1 className="sr-only">{title}</h1>
       <div className="flex min-w-0 items-center gap-xxs">{start}</div>
       {center && (
@@ -59,7 +64,7 @@ export function TopBarDivider({ className }: { className?: string }) {
   return (
     <span
       aria-hidden
-      className={cn('mx-xs h-5 w-px shrink-0 bg-grey-200 dark:bg-grey-700', className)}
+      className={cn('mx-xs h-6 w-px shrink-0 bg-grey-200 dark:bg-grey-700', className)}
     />
   );
 }
@@ -76,11 +81,12 @@ export const TopBarIconButton = forwardRef<
     <Button
       ref={ref}
       variant="ghost"
-      size="icon-sm"
+      size="icon"
       aria-label={label}
       title={title ?? label}
       aria-pressed={pressed}
       className={cn(
+        TOUCH,
         pressed ? 'bg-grey-100 text-foreground dark:bg-grey-800' : ICON_TONE,
         className
       )}
@@ -118,7 +124,7 @@ export function DeviceSwitch({
         <Button
           key={device}
           variant="ghost"
-          size="icon-sm"
+          size="icon"
           aria-label={label}
           title={label}
           aria-pressed={value === device}
@@ -126,7 +132,7 @@ export function DeviceSwitch({
           className={cn(
             'relative',
             value === device
-              ? 'text-foreground after:absolute after:inset-x-2 after:-bottom-[5px] after:h-0.5 after:rounded-full after:bg-foreground'
+              ? 'text-foreground after:absolute after:inset-x-2 after:-bottom-[10px] after:h-0.5 after:rounded-full after:bg-foreground'
               : ICON_TONE
           )}
         >

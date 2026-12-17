@@ -1,4 +1,5 @@
 import { type SiteLegalDraft, type SitePublishIssue } from '@gruenerator/contracts';
+import { cn } from '@gruenerator/shared/utils';
 import { Button, Popover, PopoverAnchor, PopoverContent } from '@gruenerator/ui';
 import { type HocuspocusProvider } from '@hocuspocus/provider';
 import { useRef, useState, type ReactNode } from 'react';
@@ -18,6 +19,7 @@ import { blockIdForPath, parseFieldPath } from '../../preview/fieldPaths';
 import { useAuth } from '../../SitesContext';
 import { useEditorStore } from '../../stores/editorStore';
 import { SitesApiError } from '../../utils/errorHandler';
+import { TOUCH_TEXT } from '../EditorTopBar';
 import { SiteMenu, type SiteMenuEntry } from '../SiteMenu';
 
 import { DeleteSiteDialog, UnpublishSiteDialog } from './DeleteSiteDialog';
@@ -238,9 +240,10 @@ export function usePublishControls({
             variant={status === 'live' ? 'ghost' : 'default'}
             onClick={() => void publish()}
             disabled={status === 'live' || busy}
-            className={
-              status === 'live' ? 'font-normal text-grey-600 dark:text-grey-400' : undefined
-            }
+            className={cn(
+              TOUCH_TEXT,
+              status === 'live' && 'font-normal text-grey-600 dark:text-grey-400'
+            )}
           >
             {publishLabel}
           </Button>

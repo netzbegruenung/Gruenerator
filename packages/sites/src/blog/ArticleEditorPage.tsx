@@ -69,6 +69,7 @@ import {
   SaveLabel,
   TopBarDivider,
   TopBarIconButton,
+  TOUCH_TEXT,
 } from '../editor/EditorTopBar';
 import { ConfirmAlert } from '../editor/publish/DeleteSiteDialog';
 import { useToast } from '../hooks/useToast';
@@ -552,9 +553,10 @@ function ArticleEditor({
                 variant={nothingToPublish ? 'ghost' : 'default'}
                 aria-pressed={side === 'check'}
                 disabled={publish.isPending || readOnly || nothingToPublish}
-                className={
-                  nothingToPublish ? 'font-normal text-grey-600 dark:text-grey-400' : undefined
-                }
+                className={cn(
+                  TOUCH_TEXT,
+                  nothingToPublish && 'font-normal text-grey-600 dark:text-grey-400'
+                )}
                 onClick={() => {
                   setFocusMode(false);
                   setSide(side === 'check' ? null : 'check');

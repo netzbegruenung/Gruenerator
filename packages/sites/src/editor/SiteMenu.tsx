@@ -18,6 +18,8 @@ import {
 import { Fragment, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { FiChevronDown } from 'react-icons/fi';
 
+import { TOUCH_TEXT } from './EditorTopBar';
+
 export interface SiteMenuEntry {
   key: string;
   label: string;
@@ -64,7 +66,12 @@ export function SiteMenu({ title, status, entries, badge, note, triggerRef }: Si
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button ref={ref} variant="ghost" size="sm" className="min-w-0 shrink font-semibold">
+          <Button
+            ref={ref}
+            variant="ghost"
+            size="sm"
+            className={cn('min-w-0 shrink font-semibold', TOUCH_TEXT)}
+          >
             <span className="truncate">{title}</span>
             <FiChevronDown className="text-grey-500" aria-hidden />
           </Button>
@@ -108,7 +115,12 @@ export function SiteMenu({ title, status, entries, badge, note, triggerRef }: Si
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button ref={ref} variant="ghost" size="sm" className="min-w-0 shrink font-semibold">
+        <Button
+          ref={ref}
+          variant="ghost"
+          size="sm"
+          className={cn('min-w-0 shrink font-semibold', TOUCH_TEXT)}
+        >
           <span className="truncate">{title}</span>
           {badge}
           <FiChevronDown className="text-grey-500" aria-hidden />
