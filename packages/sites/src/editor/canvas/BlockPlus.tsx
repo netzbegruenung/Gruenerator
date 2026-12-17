@@ -19,8 +19,6 @@ export function BlockPlus({ blockId }: { blockId: string }) {
       <button
         type="button"
         data-editor-plus=""
-        // The toolbar carries the same command for the keyboard; these are for the pointer.
-        tabIndex={-1}
         aria-label="Baustein darunter einfügen"
         title="Baustein darunter einfügen"
         onClick={() => insertAfter(blockId)}

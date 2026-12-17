@@ -1,15 +1,12 @@
 import { useMediaUpload } from '@gruenerator/shared/media-library';
 import { cn } from '@gruenerator/shared/utils';
 import { sizedSrc } from '@gruenerator/sites-design';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@gruenerator/ui';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@gruenerator/ui';
 import { useEffect } from 'react';
 
 import { useSiteImagePicker } from '../../media/siteImagePicker';
+
+import { ImageMenuItems, type ImageFocusControl } from './ImageMenuItems';
 
 interface ImageUploadProps {
   value: string;
@@ -23,6 +20,8 @@ interface ImageUploadProps {
   labelledBy?: string;
   /** Reports upload progress, so a parent can lock controls that would race the late onChange. */
   onUploadStateChange?: (uploading: boolean) => void;
+  /** Which part of a cropped image stays in view: „Position“ in the image's menu. */
+  focus?: ImageFocusControl;
 }
 
 const sizeClasses: Record<NonNullable<ImageUploadProps['size']>, string> = {
@@ -42,7 +41,9 @@ export function ImageUpload({
   disabled = false,
   labelledBy,
   onUploadStateChange,
+  focus,
 }: ImageUploadProps) {
+  const focusValue = focus?.value ?? { x: 50, y: 50 };
   const pickImage = useSiteImagePicker();
   const { upload, isUploading, progress } = useMediaUpload({
     onSuccess: (result) => {
@@ -146,6 +147,9 @@ export function ImageUpload({
                   src={sizedSrc(value, 800, 'webp')}
                   alt=""
                   className={cn('h-full w-full object-cover', circular && 'rounded-full')}
+                  style={
+                    focus ? { objectPosition: `${focusValue.x}% ${focusValue.y}%` } : undefined
+                  }
                 />
                 <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-[13px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[state=open]:opacity-100">
                   Bild ändern
@@ -153,10 +157,7 @@ export function ImageUpload({
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="center">
-              <DropdownMenuItem onSelect={handlePick}>Bild ändern</DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onSelect={handleRemove}>
-                Entfernen
-              </DropdownMenuItem>
+              <ImageMenuItems onPick={handlePick} onRemove={handleRemove} focus={focus} />
             </DropdownMenuContent>
           </DropdownMenu>
         )}

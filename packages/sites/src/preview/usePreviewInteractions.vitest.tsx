@@ -15,7 +15,7 @@ function buildDoc(): Document {
   const doc = document.implementation.createHTMLDocument('frame');
   doc.body.innerHTML = `
     <header><a id="logo">Logo</a></header>
-    <section data-block-id="hero" data-block-type="hero"><h1><span data-field="site_title" id="name">Name</span></h1></section>
+    <section data-block-id="hero" data-block-type="hero"><h1><span data-field="site_title" data-inline-edit contenteditable id="name">Name</span></h1><img id="portrait" alt=""><div id="ground">&nbsp;</div></section>
     <section data-block-id="th" data-block-type="themes">
       <ul data-field="blocks.th">
         <li data-item-id="c0"><article><h3 data-field="blocks.th.items.c0.title">A</h3></article></li>
@@ -40,6 +40,8 @@ beforeEach(() => {
     highlightedElement: null,
     insertPreview: null,
     insertTarget: null,
+    blockToolbar: true,
+    imagePopover: null,
   });
 });
 
@@ -61,6 +63,61 @@ describe('selectionAt', () => {
 });
 
 describe('usePreviewSelection', () => {
+  function ImageHarness({ doc }: { doc: Document }) {
+    usePreviewSelection(doc, (selection) => selection.blockId === 'hero');
+    return null;
+  }
+
+  it('edits a clicked text in place, without the block toolbar', () => {
+    const doc = buildDoc();
+    render(<ImageHarness doc={doc} />);
+    act(() => doc.getElementById('name')?.click());
+    expect(useEditorStore.getState()).toMatchObject({
+      selection: { blockId: 'hero', path: 'site_title' },
+      blockToolbar: false,
+      elementPanel: null,
+    });
+  });
+
+  it('opens the popover at a clicked image, and a click elsewhere closes it', () => {
+    const doc = buildDoc();
+    render(<ImageHarness doc={doc} />);
+    act(() => doc.getElementById('portrait')?.click());
+    expect(useEditorStore.getState()).toMatchObject({
+      selection: { blockId: 'hero' },
+      blockToolbar: false,
+      elementPanel: null,
+      imagePopover: doc.getElementById('portrait'),
+    });
+    act(() => doc.getElementById('name')?.click());
+    expect(useEditorStore.getState().imagePopover).toBeNull();
+  });
+
+  it('brings the block toolbar for a click on the block ground, and keeps the caret out', () => {
+    const doc = buildDoc();
+    render(<ImageHarness doc={doc} />);
+    act(() => doc.getElementById('name')?.click());
+    const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    act(() => {
+      doc.getElementById('ground')?.dispatchEvent(press);
+      doc.getElementById('ground')?.click();
+    });
+    expect(press.defaultPrevented).toBe(true);
+    expect(useEditorStore.getState()).toMatchObject({
+      selection: { blockId: 'hero', path: null },
+      blockToolbar: true,
+    });
+  });
+
+  it('brings the block toolbar when the keyboard tabs into a text', () => {
+    const doc = buildDoc();
+    render(<ImageHarness doc={doc} />);
+    act(() => {
+      doc.getElementById('name')?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    });
+    expect(useEditorStore.getState().blockToolbar).toBe(true);
+  });
+
   it('selects on click and on focus, and clears outside the sections', () => {
     const doc = buildDoc();
     render(<Harness doc={doc} />);

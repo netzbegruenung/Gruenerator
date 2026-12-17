@@ -19,7 +19,6 @@ import {
 import { HeroLayoutPicker } from '../../../editor/hero/HeroLayoutPicker';
 import { useFieldRegistry } from '../../../hooks/useFieldRegistry';
 import { Field, SectionHeading } from '../common/Field';
-import { FocalPointPicker } from '../common/FocalPointPicker';
 import { ImageUpload } from '../common/ImageUpload';
 
 const DEFAULT_PLATFORMS = ['instagram', 'facebook'] as const;
@@ -108,14 +107,11 @@ export function HeroSectionEditor({ blockId }: { blockId: string }) {
             onChange={(url) => setField('profile_image', url)}
             placeholder="Bild"
             size="fill"
+            focus={{
+              value: profileFocus,
+              onChange: (focus) => setField('profileImageFocus', focus),
+            }}
           />
-          {profileImage && (
-            <FocalPointPicker
-              src={profileImage}
-              value={profileFocus}
-              onChange={(focus) => setField('profileImageFocus', focus)}
-            />
-          )}
         </div>
 
         <div className="flex-1 min-w-0 flex flex-col">

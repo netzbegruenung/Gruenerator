@@ -14,36 +14,83 @@ export function selectionAt(target: Element | null): EditorSelection | null {
   return { blockId, itemId, path };
 }
 
+/** How long after a pointer press a focus still counts as that press (focus comes first). */
+const POINTER_FOCUS_MS = 800;
+
 /**
  * Clicking or tabbing into the page selects what is under it; the toolbar follows the selection.
  * Inline fields keep their own focus and caret, so nothing here prevents the default.
+ *
+ * A click edits what it lands on: a text field takes the caret without the block toolbar, an
+ * image (when `hasImage` says the selection has one) opens its popover. A click on the block
+ * itself, around its texts and images, brings the block toolbar. Tabbing in always brings it:
+ * the keyboard reaches the block's tools through it.
  */
-export function usePreviewSelection(doc: Document | null): void {
+export function usePreviewSelection(
+  doc: Document | null,
+  hasImage?: (selection: EditorSelection) => boolean
+): void {
   useEffect(() => {
     if (!doc) return;
+    let pressedAt = -Infinity;
+    const press = (event: Event) => {
+      pressedAt = event.timeStamp;
+    };
+    // A press on a block's own ground selects the block. Chrome would put the caret into the
+    // nearest editable text instead, starting an edit nobody asked for.
+    const keepCaretOut = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      if (!target?.closest?.('[data-block-id]')) return;
+      if (
+        target.closest(
+          '[data-inline-edit], [contenteditable], input, textarea, select, button, a, label'
+        )
+      )
+        return;
+      event.preventDefault();
+      (doc.activeElement as HTMLElement | null)?.blur?.();
+    };
     const select = (event: Event) => {
       // A link to another page switches the page; it selects nothing on this one.
       const target = event.target as Element | null;
       // The „+“ under a block picks a place for a new one; it selects nothing.
       if (target?.closest?.('[data-editor-plus]')) return;
       if (target?.closest?.('a[data-site-page]') && !target.closest('[data-inline-edit]')) return;
-      useEditorStore.getState().select(selectionAt(target));
+      const state = useEditorStore.getState();
+      const selection = selectionAt(target);
+      const byPointer = event.type === 'click' || event.timeStamp - pressedAt < POINTER_FOCUS_MS;
+      if (!selection || !byPointer) {
+        state.select(selection);
+        return;
+      }
+      const image = target?.closest?.('img');
+      if (image && hasImage?.(selection)) {
+        state.select(selection, { blockToolbar: false, imagePopover: image });
+        return;
+      }
+      const inText = selection.path !== null && target?.closest?.('[data-inline-edit]') != null;
+      state.select(selection, { blockToolbar: !inText });
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       const state = useEditorStore.getState();
-      if (state.elementPanel) state.openElementPanel(null);
+      if (state.imagePopover) state.closeImagePopover();
+      else if (state.elementPanel) state.openElementPanel(null);
       else state.select(null);
     };
+    doc.addEventListener('pointerdown', press, true);
+    doc.addEventListener('mousedown', keepCaretOut);
     doc.addEventListener('click', select);
     doc.addEventListener('focusin', select);
     doc.addEventListener('keydown', onKeyDown);
     return () => {
+      doc.removeEventListener('pointerdown', press, true);
+      doc.removeEventListener('mousedown', keepCaretOut);
       doc.removeEventListener('click', select);
       doc.removeEventListener('focusin', select);
       doc.removeEventListener('keydown', onKeyDown);
     };
-  }, [doc]);
+  }, [doc, hasImage]);
 }
 
 /** Outlines the selected block and card, and the highlighted field inside the page. */

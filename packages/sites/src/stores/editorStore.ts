@@ -55,12 +55,23 @@ interface EditorState {
   insertPreview: InsertPreview | null;
   /** The place picked with „+“ on the canvas; null adds after the selection (else at the end). */
   insertTarget: InsertTarget | null;
+  /**
+   * Whether the block toolbar shows for the selection. Off while a click edits a text or an
+   * image in place: the block's tools are for a click on the block itself.
+   */
+  blockToolbar: boolean;
+  /** The image a click is editing in its popover on the canvas; null while none is. */
+  imagePopover: Element | null;
 
   /** Shows another page: the selection and its panel belong to the old one and are dropped. */
   setPage: (pageId: string | null) => void;
   /** Shows the page a selected block lives on, keeping the selection. */
   followPage: (pageId: string | null) => void;
-  select: (selection: EditorSelection | null) => void;
+  select: (
+    selection: EditorSelection | null,
+    options?: { blockToolbar?: boolean; imagePopover?: Element }
+  ) => void;
+  closeImagePopover: () => void;
   openElementPanel: (panel: ElementPanel | null) => void;
   openSidebarTab: (tab: SidebarTabId | null) => void;
   openDockMenu: (menu: DockMenu | null) => void;
@@ -98,6 +109,8 @@ export const useEditorStore = create<EditorState>((set) => ({
   highlightedElement: null,
   insertPreview: null,
   insertTarget: null,
+  blockToolbar: true,
+  imagePopover: null,
 
   setPage: (pageId) =>
     set((state) =>
@@ -108,17 +121,31 @@ export const useEditorStore = create<EditorState>((set) => ({
 
   followPage: (pageId) => set((state) => (state.pageId === pageId ? state : { pageId })),
 
-  select: (selection) =>
+  select: (selection, options) =>
     set((state) => {
-      if (sameSelection(state.selection, selection)) return state;
+      const blockToolbar = options?.blockToolbar ?? true;
+      const imagePopover = options?.imagePopover ?? null;
+      if (sameSelection(state.selection, selection)) {
+        return state.blockToolbar === blockToolbar && state.imagePopover === imagePopover
+          ? state
+          : { blockToolbar, imagePopover };
+      }
       // A panel belongs to the block it was opened for.
       const keepPanel = selection !== null && state.selection?.blockId === selection.blockId;
-      return { selection, elementPanel: keepPanel ? state.elementPanel : null };
+      return {
+        selection,
+        blockToolbar,
+        imagePopover,
+        elementPanel: keepPanel ? state.elementPanel : null,
+      };
     }),
+
+  closeImagePopover: () => set((state) => (state.imagePopover ? { imagePopover: null } : state)),
 
   openElementPanel: (elementPanel) =>
     set((state) => ({
       elementPanel,
+      imagePopover: elementPanel === null ? state.imagePopover : null,
       sidebarTab: elementPanel === null ? state.sidebarTab : null,
       insertTarget: elementPanel === null ? state.insertTarget : null,
     })),
@@ -157,6 +184,7 @@ export const useEditorStore = create<EditorState>((set) => ({
             }
           : {
               selection: { blockId: panel, itemId: itemIdOf(path), path },
+              blockToolbar: true,
               elementPanel: 'details',
               sidebarTab: null,
               focusedField: { panel, path },

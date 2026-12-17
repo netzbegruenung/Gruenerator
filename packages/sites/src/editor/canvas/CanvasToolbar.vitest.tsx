@@ -54,32 +54,12 @@ beforeEach(() => {
 });
 
 describe('CanvasToolbar', () => {
-  it('picks the place below a block, also below the profile, and opens the picker', async () => {
-    const { user } = renderToolbar(select('hero'));
-    await user.click(screen.getByRole('button', { name: 'Baustein darunter einfügen' }));
-    expect(useEditorStore.getState()).toMatchObject({
-      insertTarget: { afterBlockId: 'hero' },
-      sidebarTab: 'bausteine',
-      elementPanel: null,
-    });
-    // Leaving the picker lets the place go.
-    useEditorStore.getState().openSidebarTab('einstellungen');
-    expect(useEditorStore.getState().insertTarget).toBeNull();
-  });
-
-  it('greys out inserting on a full page', () => {
-    const many: SiteBlock[] = [
-      { id: 'hero', type: 'hero' },
-      ...Array.from({ length: 19 }, (_, i) => ({
-        id: `q${i}`,
-        type: 'quote' as const,
-        text: '',
-        author: '',
-        role: '',
-      })),
-    ];
-    renderToolbar(select('q3'), many);
-    expect(screen.getByRole('button', { name: 'Baustein darunter einfügen' })).toBeDisabled();
+  it('leaves inserting to the canvas „+“, closing to a click beside the block, the name to the label', () => {
+    renderToolbar(select('co'));
+    const toolbar = screen.getByRole('toolbar', { name: 'Werkzeuge: Kontakt' });
+    expect(screen.queryByRole('button', { name: 'Baustein darunter einfügen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Auswahl aufheben' })).toBeNull();
+    expect(toolbar).not.toHaveTextContent('Kontakt');
   });
 
   it('offers image, details and the block tools for a plain block', () => {

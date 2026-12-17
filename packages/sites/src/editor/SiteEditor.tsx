@@ -7,14 +7,14 @@ import {
 } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
 import { type HocuspocusProvider } from '@hocuspocus/provider';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { ArticleEditorPage } from '../blog/ArticleEditorPage';
 import { useLatestPostsPreview } from '../blog/blogApi';
 import { BlogPage } from '../blog/BlogPage';
 import { LoadErrorState } from '../components/common/LoadErrorState';
-import { SiteDraftProvider, useDraft } from '../draft/SiteDraftContext';
+import { SiteDraftProvider, useDraft, useDraftReader } from '../draft/SiteDraftContext';
 import { useSiteDraftSession } from '../draft/useSiteDraftSession';
 import { useLeaveWarning } from '../hooks/useLeaveWarning';
 import { type SiteData, useSite, useSiteLocale } from '../hooks/useSite';
@@ -26,10 +26,12 @@ import {
   usePreviewSelection,
 } from '../preview/usePreviewInteractions';
 import { useSitesAssistant, useSitesNativeEditorBar, useSitesPaths } from '../SitesContext';
-import { useEditorStore } from '../stores/editorStore';
+import { useEditorStore, type EditorSelection } from '../stores/editorStore';
 
 import { SiteAssistantProvider } from './assistant/SiteAssistant';
 import { CanvasToolbar } from './canvas/CanvasToolbar';
+import { ImageAtCanvas } from './canvas/ImageAtCanvas';
+import { imageTarget } from './canvas/targets';
 import { useAnchorRect } from './canvas/useAnchorRect';
 import { CANVAS_DEVICE_WIDTH, EditorHeader, type CanvasDevice } from './EditorHeader';
 import { EditorSkeleton } from './EditorSkeleton';
@@ -118,10 +120,14 @@ function DraftPreview({
 
 /** The toolbar over the page, for whatever is selected in it. */
 function CanvasOverlay({ doc }: { doc: Document | null }) {
-  const selection = useEditorStore((s) => s.selection);
+  // A click into a text or onto an image edits it in place; the block's tools stay away.
+  const selection = useEditorStore((s) => (s.blockToolbar ? s.selection : null));
   const anchor = useAnchorRect(doc, selection);
+  const image = useEditorStore((s) => s.imagePopover);
+  const imageSelection = useEditorStore((s) => (s.imagePopover ? s.selection : null));
   return (
     <>
+      {image && imageSelection && <ImageAtCanvas image={image} selection={imageSelection} />}
       {selection && anchor && (
         <CanvasToolbar
           selection={selection}
@@ -205,7 +211,12 @@ export function PreviewPane({
 function PreviewInteractions({ doc }: { doc: Document | null }) {
   useSyncCurrentPage();
   useUndoShortcuts(doc);
-  usePreviewSelection(doc);
+  const readDraft = useDraftReader();
+  const hasImage = useCallback(
+    (selection: EditorSelection) => imageTarget(selection, readDraft()) !== null,
+    [readDraft]
+  );
+  usePreviewSelection(doc, hasImage);
   usePreviewHighlight(doc);
   usePreviewInsertMark(doc);
   return null;

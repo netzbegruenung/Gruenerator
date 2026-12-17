@@ -19,10 +19,8 @@ import {
   FiEyeOff,
   FiImage,
   FiPlus,
-  FiPlusSquare,
   FiSliders,
   FiTrash2,
-  FiX,
 } from 'react-icons/fi';
 
 import { useDraft, useDraftActions, useDraftReader } from '../../draft/SiteDraftContext';
@@ -140,25 +138,6 @@ function CardTools({ selection, type }: { selection: EditorSelection; type: Site
   );
 }
 
-/** Picks the place below the block and opens the block picker there (the canvas „+“ by keyboard). */
-function InsertBelowButton({ blockId }: { blockId: string }) {
-  const insertAfter = useEditorStore((s) => s.insertAfter);
-  const full = useDraft(
-    (d) =>
-      (d.pages.find((page) => page.blocks.some((block) => block.id === blockId))?.blocks.length ??
-        0) >= SITE_BLOCKS_MAX
-  );
-  return (
-    <ToolButton
-      label="Baustein darunter einfügen"
-      onClick={() => insertAfter(blockId)}
-      disabled={full}
-    >
-      <FiPlusSquare aria-hidden="true" />
-    </ToolButton>
-  );
-}
-
 /** Move, copy, hide and delete for any block but the profile, which is pinned on top. */
 function BlockTools({
   blockId,
@@ -242,7 +221,6 @@ export function CanvasToolbar({
 }) {
   const panel = useEditorStore((s) => s.elementPanel);
   const openElementPanel = useEditorStore((s) => s.openElementPanel);
-  const select = useEditorStore((s) => s.select);
   const readDraft = useDraftReader();
   const type = useDraft(
     (d) => siteBlocksOf(d.pages).find((block) => block.id === selection.blockId)?.type ?? null
@@ -280,8 +258,6 @@ export function CanvasToolbar({
       style={{ top, left }}
       className="absolute z-20 flex max-w-[calc(100%-1rem)] items-center gap-0.5 overflow-x-auto rounded-lg border border-grey-200 bg-background-pure p-1 shadow-[0_4px_16px_rgba(0,0,0,0.12)] dark:border-grey-700"
     >
-      <span className="px-2 text-sm font-semibold whitespace-nowrap text-foreground">{label}</span>
-      <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-grey-200 dark:bg-grey-700" />
       {image && (
         <ToolButton label="Bild ändern" onClick={() => toggle('image')} pressed={panel === 'image'}>
           <FiImage aria-hidden="true" />
@@ -295,15 +271,10 @@ export function CanvasToolbar({
         pressed={panel === 'details'}
       >
         <FiSliders aria-hidden="true" />
-        <span className="hidden sm:inline">Bearbeiten</span>
       </ToolButton>
-      <InsertBelowButton blockId={selection.blockId} />
       {!siteBlockSpec(type).pinned && (
         <BlockTools blockId={selection.blockId} type={type} label={blockLabel} />
       )}
-      <ToolButton label="Auswahl aufheben" onClick={() => select(null)}>
-        <FiX aria-hidden="true" />
-      </ToolButton>
     </div>
   );
 }

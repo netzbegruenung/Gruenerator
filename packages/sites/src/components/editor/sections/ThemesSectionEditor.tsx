@@ -15,7 +15,6 @@ import { useFieldRegistry } from '../../../hooks/useFieldRegistry';
 import { useEditorStore } from '../../../stores/editorStore';
 import { AddItemButton } from '../common/AddItemButton';
 import { Field, SectionHeading } from '../common/Field';
-import { FocalPointPicker } from '../common/FocalPointPicker';
 import { ImageUpload } from '../common/ImageUpload';
 import { ItemControls } from '../common/ItemControls';
 import { RichTextEditor } from '../common/RichTextEditorLazy';
@@ -112,14 +111,11 @@ function ThemeCardEditor({ blockId, id, index, count }: ThemeCardEditorProps) {
           onChange={(url) => updateItem(blockId, id, { imageUrl: url })}
           aspectRatio="4/3"
           placeholder="Themenbild"
+          focus={{
+            value: imageFocus,
+            onChange: (focus) => updateItem(blockId, id, { imageFocus: focus }),
+          }}
         />
-        {imageUrl && (
-          <FocalPointPicker
-            src={imageUrl}
-            value={imageFocus}
-            onChange={(focus) => updateItem(blockId, id, { imageFocus: focus })}
-          />
-        )}
       </Field>
     </div>
   );
