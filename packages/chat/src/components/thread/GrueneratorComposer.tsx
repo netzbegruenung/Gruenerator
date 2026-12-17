@@ -70,6 +70,7 @@ import { sharepicHeading } from '../artifact-panel/panelKind';
 import { ComposerAttachments } from '../assistant-ui/attachment';
 import { SearchDepthToggle } from '../SearchDepthToggle';
 
+import { AnimalModelPicker } from './AnimalModelPicker';
 import { useChatDensity } from './chatDensityContext';
 import { CloudFileBrowser, type CloudSelection, type CloudSourceHint } from './CloudFileBrowser';
 import { ComposerMentionPills } from './ComposerMentionPills';
@@ -78,7 +79,6 @@ import { ComposerToken } from './ComposerToken';
 import { TOOL_ICONS } from './composerToolIcons';
 import { FileMentionPopover } from './FileMentionPopover';
 import { MentionPopover } from './MentionPopover';
-import { ModelPicker } from './ModelPicker';
 import { PlusMenu } from './PlusMenu';
 import { VorlagenMentionPopover } from './VorlagenMentionPopover';
 import { WebMentionPopover } from './WebMentionPopover';
@@ -1152,7 +1152,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
       )
     : null;
 
-  const modelPickerNode = <>{showModelPicker ? <ModelPicker /> : null}</>;
+  const modelPickerNode = <>{showModelPicker ? <AnimalModelPicker /> : null}</>;
 
   const composerInput = (
     <ComposerPrimitive.Input

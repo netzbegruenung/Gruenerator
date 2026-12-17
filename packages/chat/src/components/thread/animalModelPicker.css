@@ -1,0 +1,337 @@
+/* Modellauswahl mit Tieren — Maße und Bewegungen aus dem Entwurf D2b. */
+
+.tierwahl-trigger {
+  height: 46px;
+  padding: 0 12px 0 16px;
+  border: 0;
+  border-radius: 23px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  flex: none;
+  background: var(--color-surface-hover-val);
+  color: var(--font-color);
+  font-size: 16px;
+  cursor: pointer;
+}
+.tierwahl-trigger:focus-visible,
+.tierwahl-kachel:focus-visible,
+.tierwahl-zeile:focus-visible,
+.tierwahl-griff:focus-visible {
+  outline: 3px solid #ffe14d;
+  outline-offset: 2px;
+}
+.tierwahl-pfeil {
+  display: flex;
+  transition: transform 0.24s ease;
+}
+.tierwahl-trigger[aria-expanded='true'] .tierwahl-pfeil {
+  transform: rotate(180deg);
+}
+
+/* Desktop: Kachel-Raster */
+.tierwahl-menue {
+  position: fixed;
+  z-index: 1020;
+  box-sizing: border-box;
+  border-radius: 24px;
+  border: 1px solid var(--border-color);
+  background: var(--background-color-pure);
+  box-shadow: var(--shadow-xl);
+  color: var(--font-color);
+  padding: 10px;
+  display: grid;
+  gap: 4px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-10px) scale(0.96);
+  transition:
+    transform 0.18s ease-in 0.1s,
+    opacity 0.16s ease-in 0.1s,
+    visibility 0s 0.28s;
+}
+.tierwahl-menue[data-oben='true'] {
+  transform: translateY(10px) scale(0.96);
+}
+.tierwahl-menue[data-offen='true'] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.14s ease-out,
+    visibility 0s;
+}
+.tierwahl-kachel {
+  border: 0;
+  color: var(--font-color);
+  font-family: inherit;
+  cursor: pointer;
+  background: transparent;
+  padding: 12px 0 10px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition:
+    background 0.2s,
+    box-shadow 0.18s;
+}
+.tierwahl-kachel:hover {
+  box-shadow: inset 0 0 0 80px rgba(127, 127, 127, 0.08);
+}
+.tierwahl-kachel strong {
+  margin-top: 8px;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.tierwahl-kachel span {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.35;
+  opacity: 0.72;
+  text-align: center;
+  padding: 0 4px;
+}
+.tierwahl-kachel[aria-pressed='true'],
+.tierwahl-zeile[aria-pressed='true'] {
+  background: rgba(255, 225, 77, 0.35);
+}
+[data-theme='dark'] .tierwahl-kachel[aria-pressed='true'],
+[data-theme='dark'] .tierwahl-zeile[aria-pressed='true'] {
+  background: rgba(255, 225, 77, 0.13);
+}
+
+/* Tier auf der Kante */
+.tierwahl-fenster {
+  position: fixed;
+  z-index: 1021;
+  width: 84px;
+  height: 104px;
+  overflow: hidden;
+  pointer-events: none;
+  transition: left 0.28s ease;
+}
+.tierwahl-figur {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: block;
+  transform: translateY(92px);
+  transition: transform 0.16s ease-in;
+}
+.tierwahl-figur[data-da='true'] {
+  transform: translateY(0);
+  transition: transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) 0.14s;
+}
+.tierwahl-pfoten {
+  position: fixed;
+  z-index: 1021;
+  width: 84px;
+  height: 12px;
+  pointer-events: none;
+  transition: left 0.28s ease;
+}
+.tierwahl-pfote {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  opacity: 0;
+  transition: opacity 0.06s linear;
+}
+.tierwahl-pfote[data-da='true'] {
+  opacity: 1;
+  transition: opacity 0.1s linear 0.3s;
+}
+.tierwahl-pfote > span {
+  width: 16px;
+  height: 12px;
+  border-radius: 6px;
+}
+
+/* Handy: Sheet */
+.tierwahl-schleier {
+  position: fixed;
+  inset: 0;
+  z-index: 1009;
+  background: rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.24s ease,
+    visibility 0s 0.24s;
+}
+.tierwahl-schleier[data-offen='true'] {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.24s ease,
+    visibility 0s;
+}
+.tierwahl-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1010;
+  box-sizing: border-box;
+  padding: 0 12px max(26px, env(safe-area-inset-bottom));
+  border-radius: 26px 26px 0 0;
+  border-top: 1px solid var(--border-color);
+  background: var(--background-color-pure);
+  color: var(--font-color);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  visibility: hidden;
+  transform: translateY(calc(100% + 110px));
+  transition:
+    transform 0.24s ease-in 0.08s,
+    visibility 0s 0.32s;
+}
+.tierwahl-sheet[data-offen='true'] {
+  visibility: visible;
+  transform: none;
+  transition:
+    transform 0.34s cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0s;
+}
+.tierwahl-sheet .tierwahl-fenster {
+  position: absolute;
+  right: 24px;
+  top: -104px;
+}
+.tierwahl-sheet .tierwahl-pfoten {
+  position: absolute;
+  right: 24px;
+  top: -6px;
+}
+.tierwahl-griff {
+  align-self: center;
+  width: 88px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.tierwahl-griff > span {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.3;
+}
+.tierwahl-zeile {
+  height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: transparent;
+  transition: background 0.2s;
+  color: var(--font-color);
+  font-family: inherit;
+  cursor: pointer;
+}
+.tierwahl-zeile strong {
+  font-size: 17px;
+}
+.tierwahl-zeile span {
+  font-size: 15px;
+  opacity: 0.72;
+}
+
+/* Je Tier eine einzige ruhige Geste */
+.tierwahl-figur svg *,
+.tierwahl-kachel svg * {
+  transform-box: view-box;
+}
+.tierwahl-root .f-lid,
+.tierwahl-menue .f-lid,
+.tierwahl-fenster .f-lid {
+  transform: scaleY(0);
+  transform-origin: 34px 25px;
+}
+.tierwahl-fenster .u-kopf,
+.tierwahl-menue .u-kopf {
+  transform-origin: 60px 106px;
+}
+.tierwahl-fenster .h-ohr2,
+.tierwahl-menue .h-ohr2 {
+  transform-origin: 50px 58px;
+}
+.tierwahl-spielt .f-lid {
+  animation: tierwahl-blinzeln 0.5s ease-in-out;
+}
+.tierwahl-spielt .u-kopf {
+  animation: tierwahl-neigen 0.8s ease-in-out;
+}
+.tierwahl-spielt .h-ohr2 {
+  animation: tierwahl-loeffel 0.7s ease-in-out;
+}
+.tierwahl-spielt .w-kopf {
+  animation: tierwahl-nicken 0.8s ease-in-out;
+}
+@keyframes tierwahl-blinzeln {
+  0%,
+  100% {
+    transform: scaleY(0);
+  }
+  40%,
+  60% {
+    transform: scaleY(1);
+  }
+}
+@keyframes tierwahl-neigen {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  40%,
+  60% {
+    transform: rotate(-5deg);
+  }
+}
+@keyframes tierwahl-loeffel {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  45% {
+    transform: rotate(-13deg);
+  }
+}
+@keyframes tierwahl-nicken {
+  0%,
+  100% {
+    transform: none;
+  }
+  45% {
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tierwahl-trigger *,
+  .tierwahl-menue,
+  .tierwahl-menue *,
+  .tierwahl-fenster,
+  .tierwahl-fenster *,
+  .tierwahl-pfoten,
+  .tierwahl-pfote,
+  .tierwahl-schleier,
+  .tierwahl-sheet,
+  .tierwahl-sheet * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
