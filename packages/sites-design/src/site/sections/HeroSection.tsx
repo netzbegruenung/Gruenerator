@@ -116,7 +116,7 @@ function ClaimText({ ctx, place }: HeroProps) {
       <h1
         id={`${place.anchor}-titel`}
         data-field={`blocks.${place.block.id}.claim`}
-        className="site:text-display site:text-heading site:hyphens-manual site:wrap-anywhere"
+        className="site:w-full site:text-display site:text-heading site:hyphens-auto site:wrap-anywhere"
       >
         {ctx.edit
           ? ctx.edit.richText(`blocks.${place.block.id}.claim`, ctx.copy.editClaim)
