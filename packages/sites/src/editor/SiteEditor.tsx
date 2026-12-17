@@ -423,6 +423,25 @@ export function SiteEditor({
         onSelect: openPreview,
         nativeOnly: true,
       };
+      // On a desktop the blog sits in the site menu (on a phone it is a tab of the bar below).
+      const blogEntries: SiteMenuEntry[] = isMobile
+        ? []
+        : [
+            blog === null
+              ? {
+                  key: 'blog',
+                  label: 'Blog',
+                  onSelect: () => {
+                    openTab(null);
+                    void navigate(paths.blog(site.subdomain));
+                  },
+                }
+              : {
+                  key: 'site',
+                  label: 'Zur Website',
+                  onSelect: () => void navigate(paths.site(site.subdomain)),
+                },
+          ];
       const shareEntry: SiteMenuEntry = {
         key: 'share',
         label: 'Teilen',
@@ -471,7 +490,7 @@ export function SiteEditor({
                   site={site}
                   provider={session.provider}
                   onShowLive={() => setView('live')}
-                  extraEntries={[previewEntry, shareEntry]}
+                  extraEntries={[...blogEntries, previewEntry, shareEntry]}
                   workspace={blogOpen ? 'blog' : 'site'}
                   {...header}
                 >
@@ -492,7 +511,7 @@ export function SiteEditor({
                 <MemberTopBar
                   provider={session.provider}
                   role={role}
-                  extraEntries={[previewEntry]}
+                  extraEntries={[...blogEntries, previewEntry]}
                   workspace={blogOpen ? 'blog' : 'site'}
                   {...header}
                 >

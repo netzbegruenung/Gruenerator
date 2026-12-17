@@ -54,8 +54,9 @@ export function SiteSidebarTabs({
   // The layers belong to the page editor, not to the blog workspace.
   const showLayers = isMobile && layersOn && handle !== undefined && !blogOpen;
   const layersOpen = showLayers && menu === 'order';
+  // On a desktop the blog is reached from the site menu in the top bar, not from the rail.
   const tabs = SIDEBAR_TABS.filter(
-    (t) => (hasChat || t.id !== 'chat') && (handle !== undefined || t.id !== 'blog')
+    (t) => (hasChat || t.id !== 'chat') && (t.id !== 'blog' || (handle !== undefined && isMobile))
   );
   const onTabClick = (id: SidebarTabId) => {
     // One menu at a time: a tab replaces the layers.

@@ -255,7 +255,18 @@ describe('site sidebar', () => {
     });
   });
 
-  it('leads to the blog workspace and back to the page with the panel open', async () => {
+  it('leaves the blog out of the desktop rail: the site menu in the top bar leads there', () => {
+    renderSidebar({ handle: 'anna' });
+    const nav = screen.getByRole('navigation', { name: 'Bereiche der Website' });
+    expect(
+      within(nav)
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label'))
+    ).toEqual(['Bausteine hinzufügen', 'Einstellungen']);
+  });
+
+  it('on a phone leads to the blog workspace and back to the page with the panel open', async () => {
+    setViewport(true);
     const { user, unmount } = renderSidebar({ handle: 'anna' });
     const nav = screen.getByRole('navigation', { name: 'Bereiche der Website' });
     expect(
