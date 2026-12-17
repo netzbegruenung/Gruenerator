@@ -24,6 +24,7 @@ import {
 } from '@gruenerator/contracts';
 import {
   getBlockFragment,
+  getHeroClaim2Fragment,
   getHeroClaimFragment,
   getItemFragment,
 } from '@gruenerator/contracts/site-ydoc';
@@ -169,12 +170,15 @@ export function textBinding(path: string, type: SiteBlockType | null): TextBindi
 export function richTextBinding(path: string, type: SiteBlockType | null): RichTextBinding | null {
   const address = parseFieldPath(path);
   if (type === null || !address) return null;
-  if (address.kind === 'block' && address.leaf === 'claim' && type === 'hero') {
+  if (
+    address.kind === 'block' &&
+    (address.leaf === 'claim' || address.leaf === 'claim2') &&
+    type === 'hero'
+  ) {
+    const fragmentOf = address.leaf === 'claim' ? getHeroClaimFragment : getHeroClaim2Fragment;
     return {
       fragment: (ydoc, d) =>
-        findBlock(d, address.blockId)?.type === 'hero'
-          ? getHeroClaimFragment(ydoc, address.blockId)
-          : null,
+        findBlock(d, address.blockId)?.type === 'hero' ? fragmentOf(ydoc, address.blockId) : null,
       maxLength: SITE_CLAIM_MAX,
       schema: 'claim',
     };

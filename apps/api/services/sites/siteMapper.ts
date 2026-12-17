@@ -77,7 +77,7 @@ export function toSiteListPreview(
   const hero = heroOf(home.blocks);
   return {
     tagline: site.tagline ?? '',
-    claim: claimText(hero?.claim),
+    claim: [claimText(hero?.claim), claimText(hero?.claim2)].filter(Boolean).join(' '),
     blocks: home.blocks.map((block) => ({
       id: block.id,
       type: block.type,

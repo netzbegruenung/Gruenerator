@@ -190,6 +190,13 @@ export type SiteHeroLayout = z.infer<typeof siteHeroLayoutSchema>;
 export const DEFAULT_SITE_HERO_LAYOUT: SiteHeroLayout = 'portrait';
 
 /** The layouts that fill the hero with the portrait; the only ones that show the claim. */
+/**
+ * The size of one claim line, chosen in the editor. Absent means automatic: set by the line's
+ * length and the look (`claimLineSize` in sites-design).
+ */
+export const siteClaimSizeSchema = z.enum(['klein', 'mittel', 'gross']);
+export type SiteClaimSize = z.infer<typeof siteClaimSizeSchema>;
+
 export function isPhotoHeroLayout(layout: SiteHeroLayout | undefined): boolean {
   return layout === 'vollbild' || layout === 'karte';
 }
@@ -326,6 +333,7 @@ export interface SiteBlockFields {
   headingBar: z.ZodOptional<z.ZodBoolean>;
   layout: z.ZodOptional<typeof siteHeroLayoutSchema>;
   claim: z.ZodOptional<typeof siteClaimSchema>;
+  claimSize: z.ZodOptional<typeof siteClaimSizeSchema>;
   /** A picture a block may go without (the text block's). */
   optionalImage: z.ZodOptional<z.ZodType<string>>;
   /** A text up to `max` characters that falls back to a default while absent. */
@@ -349,6 +357,10 @@ export function siteBlockObjects(f: SiteBlockFields) {
       type: z.literal('hero'),
       layout: f.layout,
       claim: f.claim,
+      // A second claim line under the first, with its own size (shown apart on vollbild only).
+      claim2: f.claim,
+      claimSize: f.claimSize,
+      claim2Size: f.claimSize,
       // Absent means the default text (party name, greeting, „Mitmachen“).
       kicker: f.optionalText(SITE_HERO_LINE_MAX),
       greeting: f.optionalText(SITE_HERO_LINE_MAX),
@@ -496,6 +508,7 @@ const ROW_BLOCKS = siteBlockObjects({
   headingBar: z.boolean().optional(),
   layout: siteHeroLayoutSchema.optional(),
   claim: siteClaimSchema.optional(),
+  claimSize: siteClaimSizeSchema.optional(),
   optionalImage: urlField.optional(),
   optionalText: (max) => z.string().max(max).optional(),
   imagePosition: siteImagePositionSchema.optional(),
@@ -1001,6 +1014,7 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
     headingBar: lenient(z.boolean().optional(), undefined),
     layout: lenient(siteHeroLayoutSchema.optional(), undefined),
     claim: lenient(siteClaimSchema.optional(), undefined),
+    claimSize: lenient(siteClaimSizeSchema.optional(), undefined),
     optionalImage: lenient(snapshotImage.optional(), undefined),
     optionalText: (max) => lenient(z.string().max(max).optional(), undefined),
     imagePosition: lenient(siteImagePositionSchema.optional(), undefined),

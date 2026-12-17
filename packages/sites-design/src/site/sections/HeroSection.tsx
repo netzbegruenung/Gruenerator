@@ -6,8 +6,11 @@ import {
   heroShowsClaim,
   isPhotoHeroLayout,
   type SiteClaim,
+  type SiteClaimSize,
   stripGreeting,
 } from '@gruenerator/contracts';
+
+import { Fragment } from 'react';
 
 import { SECTION_ANCHORS } from '../../model/visibility.js';
 import {
@@ -107,58 +110,128 @@ function actionTarget(ctx: SectionContext): string | null {
 }
 
 /**
- * The claim over an own portrait keeps to two lines: at most this many characters, and set
- * smaller the longer it is (`portraitClaimSize`), so a full claim still fits.
+ * The claim over an own portrait keeps to two lines: at most this many characters a line, and
+ * set smaller the longer it is (`autoLineSize`), so a full claim still fits.
  */
 const SITE_PORTRAIT_CLAIM_MAX = 48;
 
-/** Up to 30 characters fit two lines at banner size, the rest at the h2 size. */
-function portraitClaimSize(claim: SiteClaim | undefined): string {
-  return claimText(claim).length <= 30 ? 'site:text-banner' : 'site:text-h2';
-}
+/** The sizes a person can pick per line; absent means automatic. */
+const CLAIM_LINE_SIZES: Record<SiteClaimSize, string> = {
+  klein: 'site:text-h2',
+  mittel: 'site:text-banner',
+  gross: 'site:text-display',
+};
 
-/** The claim's size: smaller on the narrow card, scaled to its length over a portrait. */
-function claimSize(place: Placement<'hero'>, onPortrait: boolean): string {
-  if (onPortrait) return portraitClaimSize(place.block.claim);
+/**
+ * A line's automatic size: smaller on the narrow card, scaled to its length over a portrait (up
+ * to 30 characters fit two lines at banner size, the rest at the h2 size).
+ */
+function autoLineSize(
+  claim: SiteClaim | undefined,
+  layout: Placement<'hero'>['block']['layout'],
+  onPortrait: boolean
+): string {
+  if (onPortrait) return claimText(claim).length <= 30 ? 'site:text-banner' : 'site:text-h2';
   // The card is narrower than the photo: a smaller size keeps long words on one line.
-  return place.block.layout === 'karte' ? 'site:text-banner' : 'site:text-display';
+  return layout === 'karte' ? 'site:text-banner' : 'site:text-display';
 }
 
 const HERO_BUTTON = `${PILL_LINK} site:bg-action site:px-6 site:font-[700] site:text-action-ink`;
 
+type ClaimLine = {
+  field: string;
+  claim: SiteClaim | undefined;
+  size: SiteClaimSize | undefined;
+  placeholder: string;
+};
+
+/** A claim line as the editor's field or as text with its highlighted words. */
+function claimLineContent(ctx: SectionContext, line: ClaimLine, maxLength: number | undefined) {
+  return ctx.edit
+    ? ctx.edit.richText(line.field, line.placeholder, maxLength)
+    : claimRuns(line.claim).map((run, i) =>
+        run.highlight ? (
+          <span key={i} data-highlight="" className="site:text-accent">
+            {run.text}
+          </span>
+        ) : (
+          run.text
+        )
+      );
+}
+
 /**
  * The claim and one action: the hero text once a claim is set (the name moves to the header).
- * Over an own portrait the claim keeps to two lines and goes without the action, so the face
- * stays free; the editor shows the whole text while it is being written.
+ * On the full photo the two claim lines stand apart, each at its own size (`claimSize`,
+ * `claim2Size`); on the card they run on at one size. Over an own portrait the claim keeps to two
+ * lines and goes without the action, so the face stays free; the editor shows the whole text
+ * while it is being written.
  */
 function ClaimText({ ctx, place, onPortrait }: HeroProps & { onPortrait: boolean }) {
+  const { block } = place;
   const href = actionTarget(ctx);
-  const labelField = blockField(place.block, 'buttonLabel');
-  const label = place.block.buttonLabel?.trim() || ctx.copy.claimAction;
+  const labelField = blockField(block, 'buttonLabel');
+  const label = block.buttonLabel?.trim() || ctx.copy.claimAction;
+  const lines: ClaimLine[] = [
+    {
+      field: `blocks.${block.id}.claim`,
+      claim: block.claim,
+      size: block.claimSize,
+      placeholder: ctx.copy.editClaim,
+    },
+    {
+      field: `blocks.${block.id}.claim2`,
+      claim: block.claim2,
+      size: block.claim2Size,
+      placeholder: ctx.copy.editClaim2,
+    },
+  ];
+  const apart = block.layout !== 'karte';
+  // A written line shows; the editor keeps the first and, on the full photo, offers the second.
+  const shown = lines.filter(
+    (line, i) => claimText(line.claim) !== '' || (ctx.edit && (i === 0 || apart))
+  );
+  const maxLength = onPortrait ? SITE_PORTRAIT_CLAIM_MAX : undefined;
+  // Over a portrait the claim keeps to two lines in all: one each once both are written. Each
+  // line clamps itself, a clamp on the heading does not reach into block children.
+  const written = lines.filter((line) => claimText(line.claim) !== '').length;
+  // The height cap clips the editor's nested field, which the clamp alone leaves standing.
+  const clamp = onPortrait
+    ? written > 1
+      ? 'site:line-clamp-1 site:max-h-[1lh] site:focus-within:line-clamp-none site:focus-within:max-h-none'
+      : 'site:line-clamp-2 site:max-h-[2lh] site:focus-within:line-clamp-none site:focus-within:max-h-none'
+    : '';
   return (
     <div className="site:flex site:flex-col site:items-start site:gap-8">
       <h1
         id={`${place.anchor}-titel`}
-        data-field={`blocks.${place.block.id}.claim`}
-        className={`site:w-full ${claimSize(place, onPortrait)} site:text-heading site:hyphens-manual site:wrap-anywhere ${
-          onPortrait ? 'site:line-clamp-2 site:focus-within:line-clamp-none' : ''
+        className={`site:w-full site:text-heading site:hyphens-manual site:wrap-anywhere ${
+          apart ? '' : autoLineSize(block.claim, block.layout, onPortrait)
         }`}
       >
-        {ctx.edit
-          ? ctx.edit.richText(
-              `blocks.${place.block.id}.claim`,
-              ctx.copy.editClaim,
-              onPortrait ? SITE_PORTRAIT_CLAIM_MAX : undefined
-            )
-          : claimRuns(place.block.claim).map((run, i) =>
-              run.highlight ? (
-                <span key={i} data-highlight="" className="site:text-accent">
-                  {run.text}
-                </span>
-              ) : (
-                run.text
-              )
-            )}
+        {shown.map((line, i) => (
+          <Fragment key={line.field}>
+            {i > 0 ? ' ' : null}
+            <span
+              data-field={line.field}
+              className={
+                apart
+                  ? [
+                      // The clamp's -webkit-box is a block of its own; `block` would undo it.
+                      clamp || 'site:block',
+                      line.size
+                        ? CLAIM_LINE_SIZES[line.size]
+                        : autoLineSize(line.claim, block.layout, onPortrait),
+                    ]
+                      .filter(Boolean)
+                      .join(' ')
+                  : undefined
+              }
+            >
+              {claimLineContent(ctx, line, maxLength)}
+            </span>
+          </Fragment>
+        ))}
       </h1>
       {onPortrait ? null : ctx.edit ? (
         <span data-field={labelField} data-default-text="" className={HERO_BUTTON}>

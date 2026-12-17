@@ -116,17 +116,17 @@ describe('hero claim', () => {
 
   it('keeps the claim short and low over an own portrait, without the action', () => {
     const markup = hero(withHero({ layout: 'vollbild', claim }));
-    expect(markup).toMatch(/<h1[^>]*site:line-clamp-2/);
+    expect(markup).toMatch(/\.claim" class="site:line-clamp-2 /);
     expect(markup).not.toContain('<a ');
     expect(markup).toContain('site:pb-10');
     // A long claim gets the smaller size; a short one the banner size.
-    expect(markup).toMatch(/<h1[^>]*site:text-h2/);
+    expect(markup).toMatch(/data-field="blocks\.\w+\.claim" class="[^"]*site:text-h2"/);
     const short: SiteClaim = {
       type: 'doc',
       content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Mehr Grün' }] }],
     };
     expect(hero(withHero({ layout: 'vollbild', claim: short }))).toMatch(
-      /<h1[^>]*site:text-banner/
+      /\.claim" class="[^"]*site:text-banner"/
     );
     // The stock photo has no face to keep free: the action stays.
     const stock = { ...withHero({ layout: 'vollbild', claim }), profile_image: '' };
@@ -177,9 +177,56 @@ describe('hero claim', () => {
     );
     expect(markup).toMatch(
       new RegExp(
-        `<h1[^>]*><i data-rich-slot="blocks\\.${heroId}\\.claim" data-placeholder="Dein Spruch">`
+        `<h1[^>]*><span[^>]*><i data-rich-slot="blocks\\.${heroId}\\.claim" data-placeholder="Dein Spruch">`
       )
     );
     expect(markup).not.toContain('data-highlight');
+    // The full photo offers the second line, the card only shows one once written.
+    expect(markup).toContain(`data-rich-slot="blocks.${heroId}.claim2"`);
+    const card = renderToStaticMarkup(
+      <SiteBody
+        snapshot={withHero({ layout: 'karte', claim })}
+        links={links}
+        mode="preview"
+        edit={edit}
+      />
+    );
+    expect(card).not.toContain('.claim2"');
+  });
+
+  it('sets the two lines apart on the full photo, each at its own size', () => {
+    const line2: SiteClaim = {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Jetzt.' }] }],
+    };
+    const stock = (patch: object) => ({ ...withHero(patch), profile_image: '' });
+    const apart = hero(stock({ layout: 'vollbild', claim, claim2: line2, claim2Size: 'klein' }));
+    expect(apart).toMatch(/\.claim" class="site:block site:text-display"/);
+    expect(apart).toMatch(/\.claim2" class="site:block site:text-h2">Jetzt\.</);
+    expect(h1(apart)).toBe('Für ein Berlin, das zusammenhält Jetzt.');
+    // The card runs both lines on at the card's size; a chosen size is for the full photo only.
+    const card = hero(withHero({ layout: 'karte', claim, claim2: line2, claim2Size: 'klein' }));
+    expect(card).toMatch(/<h1[^>]*site:text-banner/);
+    expect(card).not.toContain('site:block site:text-h2');
+    expect(h1(card)).toBe('Für ein Berlin, das zusammenhält Jetzt.');
+  });
+
+  it('shows the claim when only the second line is written', () => {
+    const line2: SiteClaim = {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Jetzt.' }] }],
+    };
+    const markup = hero(withHero({ layout: 'vollbild', claim2: line2 }));
+    expect(h1(markup)).toBe('Jetzt.');
+  });
+
+  it('gives each line one row over a portrait once both are written', () => {
+    const line2: SiteClaim = {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Jetzt.' }] }],
+    };
+    const markup = hero(withHero({ layout: 'vollbild', claim, claim2: line2 }));
+    expect(markup.match(/site:line-clamp-1 /g)).toHaveLength(2);
+    expect(markup).not.toContain('site:line-clamp-2');
   });
 });

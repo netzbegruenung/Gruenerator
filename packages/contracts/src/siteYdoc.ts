@@ -81,5 +81,8 @@ export const siteBlockFragmentKey = (blockId: string): string => `rt:block:${blo
 /** The claim of a hero block. */
 export const siteClaimFragmentKey = (blockId: string): string => `rt:claim:${blockId}`;
 
+/** The second claim line of a hero block. */
+export const siteClaim2FragmentKey = (blockId: string): string => `rt:claim2:${blockId}`;
+
 /** The text of a theme card. */
 export const siteItemFragmentKey = (itemId: string): string => `rt:item:${itemId}`;

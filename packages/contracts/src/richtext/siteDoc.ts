@@ -28,6 +28,7 @@ import {
   sitePostsCountSchema,
   siteHeaderStyleSchema,
   siteCardColumnsSchema,
+  siteClaimSizeSchema,
   siteHeroLayoutSchema,
   siteImagePositionSchema,
   siteImageFocusSchema,
@@ -51,6 +52,7 @@ import {
   SITE_YDOC_KEYS,
   SITE_YDOC_SCHEMA_VERSION,
   siteBlockFragmentKey,
+  siteClaim2FragmentKey,
   siteClaimFragmentKey,
   siteItemFragmentKey,
   type SiteFieldKey,
@@ -115,6 +117,10 @@ export function getBlockFragment(ydoc: Y.Doc, blockId: string): Y.XmlFragment {
 
 export function getHeroClaimFragment(ydoc: Y.Doc, blockId: string): Y.XmlFragment {
   return ydoc.getXmlFragment(siteClaimFragmentKey(blockId));
+}
+
+export function getHeroClaim2Fragment(ydoc: Y.Doc, blockId: string): Y.XmlFragment {
+  return ydoc.getXmlFragment(siteClaim2FragmentKey(blockId));
 }
 
 export function getItemFragment(ydoc: Y.Doc, itemId: string): Y.XmlFragment {
@@ -205,7 +211,7 @@ function readField(fields: Y.Map<unknown>, key: SiteFieldKey): SiteFieldValues[S
 
 /** Plain fields each block type keeps as single keys of its Y.Map (rich text lives apart). */
 const OWN_SCALARS: { [T in SiteBlockType]: readonly string[] } = {
-  hero: ['layout', 'kicker', 'greeting', 'buttonLabel'],
+  hero: ['layout', 'kicker', 'greeting', 'buttonLabel', 'claimSize', 'claim2Size'],
   about: ['title'],
   text: ['title', 'lead', 'imageUrl', 'imageFocus', 'imagePosition'],
   quote: ['text', 'author', 'role'],
@@ -257,7 +263,7 @@ const isListType = (type: SiteBlockType): type is SiteCardType => type in ITEM_S
 /** A patch value: `null` or `undefined` clears an optional field such as a focus. */
 type Clearable<T> = { [K in keyof T]?: T[K] | null };
 export type SiteBlockPatch<T extends SiteBlockType> = Clearable<
-  Omit<SiteBlockOf<T>, 'id' | 'type' | 'hidden' | 'items' | 'content' | 'claim'>
+  Omit<SiteBlockOf<T>, 'id' | 'type' | 'hidden' | 'items' | 'content' | 'claim' | 'claim2'>
 >;
 /** Distributes over the card types, so each keeps its own fields. */
 export type SiteItemPatch = SiteCard extends infer C
@@ -270,6 +276,10 @@ function readScalar(key: string, value: unknown, fallback: unknown): unknown {
   if (key.endsWith('Focus')) return readFocus(value) ?? undefined;
   if (key === 'layout') {
     const parsed = siteHeroLayoutSchema.safeParse(value);
+    return parsed.success ? parsed.data : undefined;
+  }
+  if (key === 'claimSize' || key === 'claim2Size') {
+    const parsed = siteClaimSizeSchema.safeParse(value);
     return parsed.success ? parsed.data : undefined;
   }
   if (key === 'background') {
@@ -350,6 +360,8 @@ function decodeBlock(ydoc: Y.Doc, id: string, map: YBlock): SiteBlock | null {
   if (type === 'hero') {
     const claim = fragmentToClaim(getHeroClaimFragment(ydoc, id));
     if (claim) block['claim'] = claim;
+    const claim2 = fragmentToClaim(getHeroClaim2Fragment(ydoc, id));
+    if (claim2) block['claim2'] = claim2;
   }
   if (isListType(type)) {
     const lists = itemMaps(map);
@@ -383,6 +395,9 @@ function writeBlock(ydoc: Y.Doc, block: SiteBlock): YBlock {
   }
   if (block.type === 'hero' && block.claim) {
     seedFragment(getHeroClaimFragment(ydoc, block.id), block.claim, claimSchema);
+  }
+  if (block.type === 'hero' && block.claim2) {
+    seedFragment(getHeroClaim2Fragment(ydoc, block.id), block.claim2, claimSchema);
   }
   if ('items' in block) {
     const items = new Y.Map<Y.Map<unknown>>();

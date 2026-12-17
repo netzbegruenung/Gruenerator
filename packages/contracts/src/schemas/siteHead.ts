@@ -44,9 +44,12 @@ export function heroOnPhoto(block: HeadLike | undefined): boolean {
   return block?.type === 'hero' && isPhotoHeroLayout(block.layout);
 }
 
-/** The claim replaces greeting and tagline: a head on the photo with a claim to show. */
+/**
+ * The claim replaces greeting and tagline: a head on the photo with a claim to show, in either
+ * line.
+ */
 export function heroShowsClaim(
-  block: (HeadLike & { claim?: SiteClaim | undefined }) | undefined
+  block: (HeadLike & { claim?: SiteClaim | undefined; claim2?: SiteClaim | undefined }) | undefined
 ): boolean {
-  return heroOnPhoto(block) && claimText(block?.claim) !== '';
+  return heroOnPhoto(block) && (claimText(block?.claim) !== '' || claimText(block?.claim2) !== '');
 }

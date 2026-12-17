@@ -1,5 +1,10 @@
-import { isPhotoHeroLayout, SITE_URL_MAX } from '@gruenerator/contracts';
-import { getHeroClaimFragment } from '@gruenerator/contracts/site-ydoc';
+import {
+  isPhotoHeroLayout,
+  SITE_URL_MAX,
+  siteClaimSizeSchema,
+  type SiteClaimSize,
+} from '@gruenerator/contracts';
+import { getHeroClaim2Fragment, getHeroClaimFragment } from '@gruenerator/contracts/site-ydoc';
 import { Button, Input, Label, Skeleton } from '@gruenerator/ui';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { FiX } from 'react-icons/fi';
@@ -10,6 +15,7 @@ import {
   useDraftBlock,
   useSiteYdoc,
 } from '../../../draft/SiteDraftContext';
+import { Choice } from '../../../editor/canvas/BlockLayoutField';
 import { useFieldRegistry } from '../../../hooks/useFieldRegistry';
 import { Field, SectionHeading } from '../common/Field';
 
@@ -27,13 +33,67 @@ const ALL_PLATFORMS = [
 // Tiptap loads in its own chunk, only when the claim field shows.
 const ClaimEditor = lazy(() => import('../common/ClaimEditor'));
 
+const AUTO = 'auto';
+const SIZE_OPTIONS = [
+  { value: AUTO, label: 'Automatisch' },
+  { value: 'klein', label: 'Klein' },
+  { value: 'mittel', label: 'Mittel' },
+  { value: 'gross', label: 'Groß' },
+] as const satisfies readonly { value: SiteClaimSize | typeof AUTO; label: string }[];
+
+/** One claim line: its text and, on the full photo, its size. */
+function ClaimLineField({
+  blockId,
+  leaf,
+  label,
+  sizeKey,
+  showSize,
+}: {
+  blockId: string;
+  leaf: 'claim' | 'claim2';
+  label: string;
+  sizeKey: 'claimSize' | 'claim2Size';
+  showSize: boolean;
+}) {
+  const { handleFieldFocus, handleFieldBlur } = useFieldRegistry();
+  const { setBlockField } = useDraftActions();
+  const hero = useDraftBlock(blockId, 'hero');
+  const ydoc = useSiteYdoc();
+  const fragment = useMemo(
+    () => (leaf === 'claim' ? getHeroClaimFragment : getHeroClaim2Fragment)(ydoc, blockId),
+    [ydoc, blockId, leaf]
+  );
+  const path = `blocks.${blockId}.${leaf}`;
+  return (
+    <Field panel={blockId} path={path} htmlFor={`${blockId}-${leaf}`} label={label}>
+      <Suspense fallback={<Skeleton className="h-24 rounded-md" />}>
+        <ClaimEditor
+          id={`${blockId}-${leaf}`}
+          fragment={fragment}
+          onFocus={() => handleFieldFocus(blockId, path)}
+          onBlur={handleFieldBlur}
+        />
+      </Suspense>
+      {showSize && (
+        <Choice
+          id={`${blockId}-${sizeKey}`}
+          label="Größe"
+          value={hero?.[sizeKey] ?? AUTO}
+          options={SIZE_OPTIONS}
+          onChange={(next) => {
+            const size = siteClaimSizeSchema.safeParse(next);
+            setBlockField(blockId, 'hero', { [sizeKey]: size.success ? size.data : null });
+          }}
+        />
+      )}
+    </Field>
+  );
+}
+
 export function HeroSectionEditor({ blockId }: { blockId: string }) {
   const { registerField, handleFieldFocus, handleFieldBlur } = useFieldRegistry();
   const { setField } = useDraftActions();
   const hero = useDraftBlock(blockId, 'hero');
-  const ydoc = useSiteYdoc();
-  const claimFragment = useMemo(() => getHeroClaimFragment(ydoc, blockId), [ydoc, blockId]);
-  const claimPath = `blocks.${blockId}.claim`;
   const socialLinks = useDraft((d) => d.social_links);
 
   const [visiblePlatforms, setVisiblePlatforms] = useState<string[]>(() => {
@@ -64,16 +124,22 @@ export function HeroSectionEditor({ blockId }: { blockId: string }) {
       </p>
 
       {isPhotoHeroLayout(hero?.layout) && (
-        <Field panel={blockId} path={claimPath} htmlFor={`${blockId}-claim`} label="Spruch">
-          <Suspense fallback={<Skeleton className="h-24 rounded-md" />}>
-            <ClaimEditor
-              id={`${blockId}-claim`}
-              fragment={claimFragment}
-              onFocus={() => handleFieldFocus(blockId, claimPath)}
-              onBlur={handleFieldBlur}
-            />
-          </Suspense>
-        </Field>
+        <>
+          <ClaimLineField
+            blockId={blockId}
+            leaf="claim"
+            label="Spruch"
+            sizeKey="claimSize"
+            showSize={hero?.layout === 'vollbild'}
+          />
+          <ClaimLineField
+            blockId={blockId}
+            leaf="claim2"
+            label="Zeile 2 (optional)"
+            sizeKey="claim2Size"
+            showSize={hero?.layout === 'vollbild'}
+          />
+        </>
       )}
 
       <div className="h-px bg-grey-200 dark:bg-grey-700 my-md" />

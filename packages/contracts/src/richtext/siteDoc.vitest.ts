@@ -19,6 +19,7 @@ import {
   duplicateSiteBlock,
   encodeSiteSeed,
   getBlockFragment,
+  getHeroClaim2Fragment,
   getHeroClaimFragment,
   getItemFragment,
   isSiteDocSeeded,
@@ -599,6 +600,24 @@ describe('hero claim', () => {
     const hero = decodeSiteDraft(ydoc).pages[0]!.blocks.find((b) => b.type === 'hero');
     expect(hero).toMatchObject({ kicker: 'Direktkandidatin', greeting: 'Moin, ich bin' });
     expect(hero).not.toHaveProperty('buttonLabel');
+  });
+
+  it('round-trips the second line in its own fragment and the line sizes', () => {
+    const lines = { claim2: claim, claimSize: 'klein' as const, claim2Size: 'gross' as const };
+    const ydoc = seeded(blocks().map((b) => (b.type === 'hero' ? { ...b, ...lines } : b)));
+    const hero = decodeSiteDraft(ydoc).pages[0]!.blocks.find((b) => b.type === 'hero');
+    expect(hero).toMatchObject(lines);
+    expect(hero).not.toHaveProperty('claim');
+    expect(getHeroClaim2Fragment(ydoc, hero!.id).length).toBe(1);
+    expect(getHeroClaimFragment(ydoc, hero!.id).length).toBe(0);
+  });
+
+  it('reads an unknown line size as automatic', () => {
+    const ydoc = seeded(blocks());
+    const heroId = decodeSiteDraft(ydoc).pages[0]!.blocks.find((b) => b.type === 'hero')!.id;
+    (ydoc.getMap(SITE_YDOC_KEYS.blocks).get(heroId) as Y.Map<unknown>).set('claimSize', 'riesig');
+    const hero = decodeSiteDraft(ydoc).pages[0]!.blocks.find((b) => b.type === 'hero');
+    expect(hero).not.toHaveProperty('claimSize');
   });
 
   it('leaves the claim out while its fragment holds no text', () => {
