@@ -1,6 +1,6 @@
 import { type BoardPreview } from '@gruenerator/contracts';
 import { type IoniconsIconName } from '@react-native-vector-icons/ionicons';
-import { type useRouter } from 'expo-router';
+import { type Href, type useRouter } from 'expo-router';
 
 type AppRouter = ReturnType<typeof useRouter>;
 
@@ -58,30 +58,30 @@ export function officeIconFor(kind: OfficeKind): IoniconsIconName {
 }
 
 export function pushOfficeItem(router: AppRouter, item: OfficeItem): void {
+  router.push(officeRoute(item));
+}
+
+/** The screen an office item opens in. */
+export function officeRoute(item: Pick<OfficeItem, 'id' | 'title' | 'kind'>): Href {
   // The viewers show the title while the editor loads.
   // Literal pathnames (not a variable) so expo-router's typed routes accept them.
   const params = { id: item.id, title: item.title || 'Unbenannt' };
   switch (item.kind) {
     case 'sheet':
-      router.push({ pathname: '/(fullscreen)/sheet-viewer', params });
-      break;
+      return { pathname: '/(fullscreen)/sheet-viewer', params };
     case 'presentation':
-      router.push({ pathname: '/(fullscreen)/slide-viewer', params });
-      break;
+      return { pathname: '/(fullscreen)/slide-viewer', params };
     case 'pdf':
       // No native screen: straight into the web editor, as `doc-editor` redirects.
-      router.push({
+      return {
         pathname: '/(fullscreen)/web-viewer',
         params: { path: `/office/${item.id}`, title: item.title || 'PDF' },
-      });
-      break;
+      };
     case 'board':
-      router.push({ pathname: '/(fullscreen)/board-viewer', params });
-      break;
+      return { pathname: '/(fullscreen)/board-viewer', params };
     case 'canvas':
-      router.push({ pathname: '/(fullscreen)/canvas-viewer', params });
-      break;
+      return { pathname: '/(fullscreen)/canvas-viewer', params };
     default:
-      router.push({ pathname: '/(fullscreen)/doc-editor', params });
+      return { pathname: '/(fullscreen)/doc-editor', params };
   }
 }

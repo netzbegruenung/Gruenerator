@@ -19,13 +19,17 @@ const TONES = {
  * `ScreenScaffold`'s `backdrop`.
  */
 export function NeutralBackdrop({ tone = 'vanilla' }: { tone?: keyof typeof TONES }) {
+  const backgroundColor = useNeutralPageColor(tone);
+  return <View pointerEvents="none" style={[styles.fill, { backgroundColor }]} />;
+}
+
+/**
+ * The same colour as a value, for `ScreenScaffold`'s `pageColor`. Tab screens
+ * that scroll take this instead of the backdrop view (see `ScreenScaffold`).
+ */
+export function useNeutralPageColor(tone: keyof typeof TONES = 'vanilla'): string {
   const dark = useColorScheme() === 'dark';
-  return (
-    <View
-      pointerEvents="none"
-      style={[styles.fill, { backgroundColor: dark ? colors.grey[950] : TONES[tone] }]}
-    />
-  );
+  return dark ? colors.grey[950] : TONES[tone];
 }
 
 const styles = StyleSheet.create({

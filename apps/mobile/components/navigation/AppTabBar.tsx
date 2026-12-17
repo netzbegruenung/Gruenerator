@@ -15,7 +15,7 @@ import { MenuIcon } from '../icons/WebMirrorIcons';
 const ICON = 26;
 
 /** A place on the bar: `name` is the route file in `app/(tabs)`, `id` what draws its icon. */
-interface BarTab {
+export interface BarTab {
   id: string;
   name: string;
   label: string;
@@ -46,7 +46,7 @@ function TabIcon({ id, color, active }: { id: string; color: string; active: boo
 }
 
 /** Start, the person's pinned places (Projekte and the Workplace by default), Tools. */
-function useBarTabs(): BarTab[] {
+export function useBarTabs(): BarTab[] {
   const slots = useTabBarStore((s) => s.slots);
   const isAdmin = useAuthStore((s) => s.user?.is_admin === true) || DEV_AUTH_BYPASS;
   const pinned = slots

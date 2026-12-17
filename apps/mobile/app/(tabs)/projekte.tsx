@@ -2,8 +2,8 @@ import { useUserLandesverbaende } from '@gruenerator/chat';
 import { LANDESVERBAENDE } from '@gruenerator/shared/agents';
 import { pickRecentEntries, sortGroups, splitArchivedGroups } from '@gruenerator/shared/groups';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useRouter } from 'expo-router';
-import { Children, useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useRouter, useScrollToTop } from 'expo-router';
+import { Children, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   View,
   Text,
@@ -13,11 +13,11 @@ import {
   Pressable,
   RefreshControl,
   useWindowDimensions,
+  type ScrollViewInstance,
 } from 'react-native';
 
 import { Button } from '../../components/common/Button';
-import { NeutralBackdrop } from '../../components/common/NeutralBackdrop';
-import { SearchFab } from '../../components/common/SearchFab';
+import { useNeutralPageColor } from '../../components/common/NeutralBackdrop';
 import { SkeletonBar, SkeletonGroup } from '../../components/common/Skeleton';
 import { ScreenScaffold } from '../../components/navigation/ScreenScaffold';
 import { useProjekteTone } from '../../components/projekte/projekteTone';
@@ -64,6 +64,10 @@ export default function ProjekteScreen() {
   const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
   const router = useRouter();
   const tone = useProjekteTone();
+  // A second tap on the tab scrolls back to the top (Android; iOS does it natively).
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useScrollToTop(scrollRef);
+  const pageColor = useNeutralPageColor();
 
   const [showArchived, setShowArchived] = useState(false);
   const [query, setQuery] = useState('');
@@ -241,8 +245,13 @@ export default function ProjekteScreen() {
   }
 
   return (
-    <ScreenScaffold backdrop={<NeutralBackdrop />} title="Projekte">
+    <ScreenScaffold
+      pageColor={pageColor}
+      title="Projekte"
+      search={{ value: query, placeholder: 'Projekte durchsuchen …', onChange: setQuery }}
+    >
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[styles.column, styles.scrollContent]}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -338,12 +347,6 @@ export default function ProjekteScreen() {
           )}
         </View>
       </ScrollView>
-      <SearchFab
-        surface="projekte"
-        placeholder="Projekte durchsuchen …"
-        accessibilityLabel="Projekte durchsuchen"
-        onChange={setQuery}
-      />
     </ScreenScaffold>
   );
 }

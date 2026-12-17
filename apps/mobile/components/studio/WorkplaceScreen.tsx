@@ -2,15 +2,14 @@ import { isWorkplaceSectionId, type WorkplaceSectionId } from '@gruenerator/cont
 import { WORKPLACE_MANIFEST_QUERY_KEY } from '@gruenerator/shared/media-library';
 import { useDebouncedSearch } from '@gruenerator/shared/studio-assets';
 import { useQueryClient } from '@tanstack/react-query';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useScrollToTop } from 'expo-router';
 import { Fragment, useCallback, useRef, useState, type ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, type ScrollViewInstance } from 'react-native';
 
 import { MEDIATHEK_QUERY_KEY } from '../../hooks/useMediathek';
 import { colors, spacing } from '../../theme';
 import { GRID_MAX_WIDTH } from '../../theme/layout';
-import { NeutralBackdrop } from '../common/NeutralBackdrop';
-import { SearchFab } from '../common/SearchFab';
+import { useNeutralPageColor } from '../common/NeutralBackdrop';
 import { ScreenScaffold } from '../navigation/ScreenScaffold';
 import { useShareToken } from '../studio-assets/useShareToken';
 
@@ -24,8 +23,8 @@ import { PopularVorlagenRow, VorlagenCategories } from './VorlagenShelves';
  * links and favourites): start a design or document by format, „Deine
  * Inhalte" with its filters, then the Vorlagen, in the order `GET /api/workplace`
  * sends. A section the app does not have (yet) is skipped. While searching only
- * the own content shows, as on web. The search is a round button bottom right
- * that opens its field where the Start tab's composer sits.
+ * the own content shows, as on web. The search is the magnifier top right,
+ * which turns the header into the field (`ScreenScaffold` `search`).
  */
 export function WorkplaceScreen() {
   const queryClient = useQueryClient();
@@ -34,6 +33,10 @@ export function WorkplaceScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const search = useDebouncedSearch(searchInput);
   const workplace = useAppWorkplace();
+  // A second tap on the tab scrolls back to the top (Android; iOS does it natively).
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useScrollToTop(scrollRef);
+  const pageColor = useNeutralPageColor('green');
 
   // A design made in the web viewer (format strip, a Vorlage) or edited there is
   // new or changed when the person comes back; web's list refreshes on its own
@@ -75,8 +78,17 @@ export function WorkplaceScreen() {
   };
 
   return (
-    <ScreenScaffold title="Workplace" backdrop={<NeutralBackdrop tone="green" />}>
+    <ScreenScaffold
+      title="Workplace"
+      pageColor={pageColor}
+      search={{
+        value: searchInput,
+        placeholder: 'Workplace durchsuchen …',
+        onChange: setSearchInput,
+      }}
+    >
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={
@@ -91,12 +103,6 @@ export function WorkplaceScreen() {
           <Fragment key={id}>{renderSection(id)}</Fragment>
         ))}
       </ScrollView>
-      <SearchFab
-        surface="studio"
-        placeholder="Workplace durchsuchen …"
-        accessibilityLabel="Workplace durchsuchen"
-        onChange={setSearchInput}
-      />
     </ScreenScaffold>
   );
 }
