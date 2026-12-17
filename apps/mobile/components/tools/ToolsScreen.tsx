@@ -27,6 +27,7 @@ import { colors, darkTheme, lightTheme, spacing, BODY_FONT, HEADING_FONT_BOLD } 
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
 import { route } from '../../types/routes';
 import { useNeutralPageColor } from '../common/NeutralBackdrop';
+import { placeIcon } from '../icons/TabIcons';
 import { MenuIcon } from '../icons/WebMirrorIcons';
 import { ScreenScaffold } from '../navigation/ScreenScaffold';
 import { WissenHeadlines } from '../wissen/WissenHeadlines';
@@ -149,7 +150,9 @@ export function ToolsScreen() {
                 <Text style={[styles.title, { color: theme.text }]} numberOfLines={2}>
                   {tool.title}
                 </Text>
-                <MenuIcon name={tool.icon} size={34} color={glyph} />
+                {placeIcon(tool.id, 34, glyph) ?? (
+                  <MenuIcon name={tool.icon} size={34} color={glyph} />
+                )}
               </Pressable>
             );
           })}
