@@ -149,6 +149,8 @@ function TextScrim() {
  */
 const PHOTO_HERO =
   'site:relative site:isolate site:bg-[var(--site-palette-deeper)] site:flex site:min-h-[min(88svh,56rem)] site:items-end site:overflow-hidden site:pb-section';
+/** A sunflower field at sunset (Unsplash licence, from the stock library): the head without portrait. */
+const FALLBACK_BACKDROP = '/api/image-picker/stock-image/mike-marrah-vKNjdRBqep0-unsplash.jpg';
 const UNDER_HEADER =
   'site:pt-[calc(var(--site-spacing-hero)+6.5rem)] site:md:pt-[calc(var(--site-spacing-hero)+9.25rem)]';
 
@@ -223,7 +225,7 @@ function PortraitHero({ ctx, place }: HeroProps) {
 
 /**
  * Variant 2: the portrait fills the hero, the text sits at the bottom left over a `TextScrim`.
- * Without a portrait the portrait look's pattern fills it instead.
+ * Without a portrait a stock photo fills it instead.
  */
 function FullBleedHero({ ctx, place }: HeroProps) {
   const { snapshot, mode } = ctx;
@@ -250,13 +252,18 @@ function FullBleedHero({ ctx, place }: HeroProps) {
           />
         </>
       ) : (
-        // Without a portrait the same pattern as the portrait look, as the backdrop.
+        // Without a portrait a stock photo fills the head, so the look shows what it is for.
+        // It stays the portrait's field: a click on it picks the own photo.
         <div
           data-field="profile_image"
           {...(mode === 'preview' ? { 'data-empty': '' } : {})}
           className="site:absolute site:inset-0 site:-z-20"
         >
-          <PortraitPlaceholder className="site:size-full" />
+          <SiteImage
+            url={FALLBACK_BACKDROP}
+            slot="heroBackdrop"
+            className="site:absolute site:inset-0"
+          />
         </div>
       )}
       <div className={`${CONTAINER} site:w-full`}>
