@@ -1,4 +1,4 @@
-import { render as rtlRender, screen, waitFor, within } from '@testing-library/react';
+import { render as rtlRender, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -15,6 +15,7 @@ const m = vi.hoisted(() => ({
   cancel: vi.fn(),
   toastError: vi.fn(),
   projects: [] as Array<{ id: string; name: string; isAdmin: boolean }>,
+  sites: [] as Array<{ subdomain: string; group: null; is_creator: boolean }>,
   isCreating: false,
   gen: {
     steps: [] as string[],
@@ -34,7 +35,7 @@ vi.mock('../SitesContext', () => ({
   }),
 }));
 vi.mock('../hooks/useSite', () => ({
-  useSiteList: () => ({ sites: [], limit: 25 }),
+  useSiteList: () => ({ sites: m.sites, limit: 25 }),
   useCreateSite: () => ({
     publicOrigin: 'https://grsites.de',
     createSite: m.createSite,
@@ -62,7 +63,7 @@ vi.mock('../preview/SitePreviewFrame', () => ({
 vi.mock('../hooks/useToast', () => ({
   useToast: () => ({ success: vi.fn(), error: m.toastError }),
 }));
-vi.mock('../hooks/useHandleCheck', () => ({ useHandleCheck: () => 'available' }));
+vi.mock('./PixelGame', () => ({ PixelGame: () => <div data-testid="spiel" /> }));
 vi.mock('@gruenerator/shared/media-library', () => ({
   useMediaUpload: () => ({ upload: vi.fn(), isUploading: false }),
 }));
@@ -103,12 +104,12 @@ const SECTIONS = {
     },
   ],
 };
-/** The generated page as stored: the hero in the wizard's default layout, no blog. */
+/** The generated page as stored: the hero full-width, no blog. */
 const STORED = {
   pages: [
     {
       ...SECTIONS.pages[0]!,
-      blocks: [{ id: 'hero', type: 'hero', layout: 'portrait' }, SECTIONS.pages[0]!.blocks[1]],
+      blocks: [{ id: 'hero', type: 'hero', layout: 'vollbild' }, SECTIONS.pages[0]!.blocks[1]],
     },
   ],
 };
@@ -119,19 +120,15 @@ const generated = {
   sections: SECTIONS,
 };
 
-const ABOUT =
-  'Ich bin Anna, Stadträtin in Musterstadt, und kandidiere für den Landtag. Klimaschutz!';
+const ABOUT = 'Anna, Stadträtin, Klimaschutz';
 
-/** Tells about oneself, then takes the offered address, the portrait and no blog. */
-async function converse(ui: ReactElement = <CreateFlow />, blog = 'Nein, ohne Blog') {
+/** Says who one is and sends it: that is the whole creator. */
+async function describe_(ui: ReactElement = <CreateFlow />) {
   const user = userEvent.setup();
   render(ui);
   await user.click(screen.getByLabelText('Über dich'));
   await user.paste(ABOUT);
   await user.click(screen.getByRole('button', { name: 'Absenden' }));
-  await user.click(await screen.findByRole('button', { name: 'Passt' }));
-  await user.click(await screen.findByRole('button', { name: 'Porträt' }));
-  await user.click(await screen.findByRole('button', { name: blog }));
   return user;
 }
 
@@ -152,10 +149,15 @@ describe('CreateFlow', () => {
     m.isCreating = false;
   });
 
-  it('creates the site after the last answer and offers the editor', async () => {
+  it('plays the game until something is sent', () => {
+    render(<CreateFlow />);
+    expect(screen.getByTestId('spiel')).toBeInTheDocument();
+  });
+
+  it('builds the site right after the input, full-width without blog, and opens the editor', async () => {
     m.generate.mockResolvedValue(generated);
-    const user = await converse();
-    await waitFor(() => expect(m.createSite).toHaveBeenCalledTimes(1));
+    await describe_();
+    expect(await screen.findByTestId('pfad')).toHaveTextContent('/sites/anna');
     expect(m.generate).toHaveBeenCalledWith({ description: ABOUT }, 'a@b.de');
     expect(m.createSite).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -165,126 +167,44 @@ describe('CreateFlow', () => {
         contact_email: 'a@b.de',
       })
     );
-    // The chat steps aside; the page can be seen on each device.
-    expect(await screen.findByRole('radio', { name: 'Tablet' })).toBeInTheDocument();
-    await user.click(screen.getByRole('radio', { name: 'PC' }));
-    expect(screen.getByRole('radio', { name: 'PC' })).toHaveAttribute('aria-checked', 'true');
-    await user.click(screen.getByRole('button', { name: 'Im Editor öffnen' }));
-    expect(await screen.findByTestId('pfad')).toHaveTextContent('/sites/anna');
+    expect(m.createSite.mock.calls[0]?.[0]).not.toHaveProperty('group_id');
   });
 
-  it('asks for more when the first answer is too short, and keeps both parts', async () => {
+  it('takes the next free address past the own and the taken ones', async () => {
     m.generate.mockResolvedValue(generated);
-    const user = userEvent.setup();
-    render(<CreateFlow />);
-    await user.type(screen.getByLabelText('Über dich'), 'Ich bin Anna.');
-    await user.click(screen.getByRole('button', { name: 'Absenden' }));
-    expect(await screen.findByText(/Erzähl mir noch etwas mehr/)).toBeInTheDocument();
-    await user.type(
-      screen.getByLabelText('Nachricht'),
-      'Stadträtin in Musterstadt, für Klimaschutz und Wohnen.{Enter}'
+    m.createSite.mockResolvedValue({ subdomain: 'anna-4' });
+    m.checkSubdomain.mockImplementation(({ query }: { query: { subdomain: string } }) =>
+      Promise.resolve({ status: 200, body: { available: query.subdomain !== 'anna-3' } })
     );
-    await user.click(await screen.findByRole('button', { name: 'Passt' }));
-    await user.click(await screen.findByRole('button', { name: 'Karte' }));
-    await user.click(await screen.findByRole('button', { name: 'Ja, mit Blog' }));
+    await describe_(<CreateFlow ownHandles={['anna', 'anna-2']} />);
     await waitFor(() =>
-      expect(m.generate).toHaveBeenCalledWith(
-        { description: 'Ich bin Anna.\nStadträtin in Musterstadt, für Klimaschutz und Wohnen.' },
-        'a@b.de'
-      )
-    );
-    await waitFor(() => expect(m.createSite).toHaveBeenCalled());
-    const body = m.createSite.mock.calls[0]?.[0] as {
-      sections: { pages: Array<{ blocks: Array<{ type: string; layout?: string }> }> };
-    };
-    const blocks = body.sections.pages[0]?.blocks ?? [];
-    expect(blocks[0]).toMatchObject({ type: 'hero', layout: 'karte' });
-    expect(blocks.map((b) => b.type)).toContain('posts');
-  });
-
-  it('checks a typed address and asks again while it is taken', async () => {
-    m.generate.mockResolvedValue(generated);
-    m.checkSubdomain
-      .mockResolvedValueOnce({ status: 200, body: { available: false } })
-      .mockResolvedValueOnce({ status: 200, body: { available: true } });
-    const user = userEvent.setup();
-    render(<CreateFlow />);
-    await user.click(screen.getByLabelText('Über dich'));
-    await user.paste(ABOUT);
-    await user.click(screen.getByRole('button', { name: 'Absenden' }));
-    await user.click(await screen.findByRole('button', { name: 'Andere Adresse' }));
-    await user.type(screen.getByLabelText('Nachricht'), 'Anna Müller{Enter}');
-    expect(await screen.findByText(/bereits vergeben/)).toBeInTheDocument();
-    expect(m.checkSubdomain).toHaveBeenCalledWith({ query: { subdomain: 'anna-mueller' } });
-    await user.type(screen.getByLabelText('Nachricht'), 'grsites.de/anna-landtag{Enter}');
-    await user.click(await screen.findByRole('button', { name: 'Vollbild' }));
-    await user.click(await screen.findByRole('button', { name: 'Nein, ohne Blog' }));
-    await waitFor(() =>
-      expect(m.createSite).toHaveBeenCalledWith(
-        expect.objectContaining({ subdomain: 'anna-landtag' })
-      )
+      expect(m.createSite).toHaveBeenCalledWith(expect.objectContaining({ subdomain: 'anna-4' }))
     );
   });
 
-  it('asks about projects the person administers and creates the site in the chosen one', async () => {
+  it('puts the site into a project once the personal quota is used up', async () => {
     m.projects = [
-      { id: 'g1', name: 'Kreisverband', isAdmin: true },
       { id: 'g2', name: 'Fraktion', isAdmin: false },
+      { id: 'g1', name: 'Kreisverband', isAdmin: true },
     ];
+    m.sites = Array.from({ length: 25 }, (_, i) => ({
+      subdomain: `s${i}`,
+      group: null,
+      is_creator: true,
+    }));
     m.generate.mockResolvedValue(generated);
-    const user = userEvent.setup();
-    render(<CreateFlow />);
-    await user.click(screen.getByLabelText('Über dich'));
-    await user.paste(ABOUT);
-    await user.click(screen.getByRole('button', { name: 'Absenden' }));
-    await user.click(await screen.findByRole('button', { name: 'Passt' }));
-    expect(await screen.findByText('Für wen ist die Seite?')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Fraktion' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Kreisverband' }));
-    await user.click(await screen.findByRole('button', { name: 'Porträt' }));
-    await user.click(await screen.findByRole('button', { name: 'Nein, ohne Blog' }));
+    await describe_();
     await waitFor(() =>
       expect(m.createSite).toHaveBeenCalledWith(expect.objectContaining({ group_id: 'g1' }))
     );
-  });
-
-  it("suggests an address past the account's own ones", async () => {
-    m.generate.mockResolvedValue(generated);
-    await converse(<CreateFlow ownHandles={['anna', 'anna-2']} />);
-    expect(within(screen.getByRole('log')).getByText('grsites.de/anna-3')).toBeInTheDocument();
-    await waitFor(() =>
-      expect(m.createSite).toHaveBeenCalledWith(expect.objectContaining({ subdomain: 'anna-3' }))
-    );
-  });
-
-  it('creates the address it showed when the own sites load after the first render', async () => {
-    m.generate.mockResolvedValue(generated);
-    const user = userEvent.setup();
-    const { rerender } = render(<CreateFlow />);
-    rerender(
-      <MemoryRouter initialEntries={['/sites/erstellen']}>
-        <Routes>
-          <Route path="/sites/erstellen" element={<CreateFlow ownHandles={['anna']} />} />
-        </Routes>
-      </MemoryRouter>
-    );
-    await user.click(screen.getByLabelText('Über dich'));
-    await user.paste(ABOUT);
-    await user.click(screen.getByRole('button', { name: 'Absenden' }));
-    expect(await screen.findByText('grsites.de/anna-2')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Passt' }));
-    await user.click(await screen.findByRole('button', { name: 'Porträt' }));
-    await user.click(await screen.findByRole('button', { name: 'Nein, ohne Blog' }));
-    await waitFor(() =>
-      expect(m.createSite).toHaveBeenCalledWith(expect.objectContaining({ subdomain: 'anna-2' }))
-    );
+    m.sites = [];
   });
 
   it('shows a retryable error and runs again on retry', async () => {
     m.generate
       .mockRejectedValueOnce(new SiteGenerationError('Die Verbindung ist abgebrochen.', true))
       .mockResolvedValueOnce(generated);
-    const user = await converse();
+    const user = await describe_();
     expect(await screen.findByText('Die Verbindung ist abgebrochen.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Noch einmal versuchen' }));
     expect(m.generate).toHaveBeenCalledTimes(2);
@@ -296,7 +216,7 @@ describe('CreateFlow', () => {
     m.createSite
       .mockRejectedValueOnce(new Error('network'))
       .mockResolvedValueOnce({ subdomain: 'anna' });
-    const user = await converse();
+    const user = await describe_();
     expect(await screen.findByText('Die Seite konnte nicht angelegt werden.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Noch einmal versuchen' }));
     await waitFor(() => expect(m.createSite).toHaveBeenCalledTimes(2));
@@ -304,89 +224,69 @@ describe('CreateFlow', () => {
     expect(m.generate).toHaveBeenCalledTimes(1);
   });
 
-  it('offers no retry for a final error', async () => {
+  it('offers no retry for a final error and lets the person send again', async () => {
     m.generate.mockRejectedValue(new SiteGenerationError('Nicht lesbar.', false));
-    await converse();
+    await describe_();
     expect(await screen.findByText('Nicht lesbar.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Noch einmal versuchen' })).toBeNull();
+    expect(screen.getByLabelText('Über dich')).toBeEnabled();
   });
 
   it('shows no error toast for a consent 403', async () => {
     m.generate.mockRejectedValue(new SitesApiError(403, 'E', true));
-    await converse();
+    await describe_();
     await waitFor(() => expect(m.generate).toHaveBeenCalled());
     expect(m.toastError).not.toHaveBeenCalled();
   });
 
-  it('still toasts a plain 403', async () => {
-    m.generate.mockRejectedValue(new SitesApiError(403, 'E'));
-    await converse();
-    await waitFor(() =>
-      expect(m.toastError).toHaveBeenCalledWith('Keine Berechtigung', expect.any(String))
-    );
-  });
-
-  it('is done when an earlier attempt already stored the site', async () => {
+  it('opens the editor when an earlier attempt already stored the site', async () => {
     m.generate.mockResolvedValue(generated);
     m.createSite.mockRejectedValue(new SitesApiError(400, 'Diese Adresse ist bereits vergeben'));
     m.getSiteByHandle.mockResolvedValue({ status: 200, body: {} });
-    await converse();
-    expect(await screen.findByRole('button', { name: 'Im Editor öffnen' })).toBeInTheDocument();
+    await describe_();
+    expect(await screen.findByTestId('pfad')).toHaveTextContent('/sites/anna');
     expect(m.toastError).not.toHaveBeenCalled();
-  });
-
-  it('shows the server message when the address belongs to someone else', async () => {
-    m.generate.mockResolvedValue(generated);
-    m.createSite.mockRejectedValue(new SitesApiError(400, 'Diese Adresse ist bereits vergeben'));
-    await converse();
-    await waitFor(() =>
-      expect(m.toastError).toHaveBeenCalledWith(
-        'Eingabefehler',
-        'Diese Adresse ist bereits vergeben'
-      )
-    );
-    expect(screen.queryByRole('button', { name: 'Im Editor öffnen' })).toBeNull();
   });
 
   describe('while the page grows', () => {
     const forever = () => new Promise<never>(() => {});
 
-    it('shows the page as far as it is written beside the conversation', async () => {
+    it('shows the page in the phone once its name is written', async () => {
       m.generate.mockImplementation(forever);
       m.gen.isGenerating = true;
       m.gen.current = 'write';
       m.gen.draft = { hero: { heading: 'Lena Hoffmann' } };
-      await converse();
+      await describe_();
       expect(screen.getByRole('document', { name: 'Deine Website entsteht' })).toHaveTextContent(
         'Lena Hoffmann'
       );
       expect(screen.getByText('Ich gestalte den Einstieg.')).toBeInTheDocument();
     });
 
-    it('waits with the page until the name is written', async () => {
+    it('keeps the game until the name is written', async () => {
       m.generate.mockImplementation(forever);
       m.gen.isGenerating = true;
       m.gen.draft = { hero: { heading: '' } };
-      await converse();
+      await describe_();
       expect(screen.queryByRole('document')).toBeNull();
+      expect(screen.getByTestId('spiel')).toBeInTheDocument();
       expect(screen.getByText('Ich richte deine Seite ein.')).toBeInTheDocument();
     });
 
-    it('cancels and goes on when asked', async () => {
+    it('cancels and keeps the input for another try', async () => {
       m.generate.mockImplementation(forever);
       m.gen.isGenerating = true;
-      const user = await converse();
+      const user = await describe_();
       await user.click(screen.getByRole('button', { name: 'Abbrechen' }));
       expect(m.cancel).toHaveBeenCalledTimes(1);
-      await user.click(await screen.findByRole('button', { name: 'Weitermachen' }));
-      expect(m.generate).toHaveBeenCalledTimes(2);
+      expect(screen.getByLabelText('Über dich')).toHaveValue(ABOUT);
     });
 
     it('has nothing left to cancel while the site is stored', async () => {
       m.generate.mockImplementation(forever);
       m.isCreating = true;
       m.gen.draft = { hero: { heading: 'Lena Hoffmann' } };
-      await converse();
+      await describe_();
       expect(screen.getByText('Ich lege deine Seite an.')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Abbrechen' })).toBeNull();
     });

@@ -1,5 +1,5 @@
 /*
- * Creator „Erzähl mir von dir“ (design: Kandidat*innen-Seite, „Alternative: Chat“).
+ * Creator: the phone with its game above the prompt input.
  * The design's own palette, light and dark; everything inside reads these variables.
  */
 .site-create {
@@ -34,14 +34,6 @@
   --sc-akzh: #b1e0c9;
   --sc-aufakz: #0b251b;
   --sc-ring: #8ac9b0;
-}
-
-.site-create__head {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  min-height: 48px;
-  flex-shrink: 0;
 }
 
 .site-create__quiet {
@@ -85,48 +77,6 @@
   background: var(--sc-feld);
 }
 
-/* Conversation */
-.site-create__log {
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  min-height: 0;
-  flex: 1 1 0;
-  scrollbar-width: none;
-}
-
-.site-create__tile {
-  font: inherit;
-  cursor: pointer;
-  border: 0;
-  background: none;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 14px;
-  color: var(--sc-text);
-  text-align: center;
-}
-.site-create__tile > span:first-child {
-  display: block;
-  aspect-ratio: 4 / 3;
-  border-radius: 16px;
-  overflow: hidden;
-  transition: box-shadow 0.2s;
-}
-.site-create__tile:hover {
-  color: var(--sc-titel);
-}
-.site-create__tile:hover > span:first-child,
-.site-create__tile:focus-visible > span:first-child {
-  box-shadow:
-    0 0 0 3px var(--sc-grund),
-    0 0 0 6px var(--sc-akz);
-}
-.site-create__tile:focus-visible {
-  outline: 0;
-}
 .site-create__photo {
   background-color: #3a6b50;
   background-size: cover;
@@ -194,126 +144,24 @@
   border-radius: 22px;
 }
 
-/* Beside the phone the chat writes a size smaller than the full chat page. */
-.site-create__chat textarea {
-  font-size: 16px;
-  line-height: 1.5;
-}
-
-/*
- * Narrow screens, mobile first: phone above, chat below, one screen. The phone takes just over
- * half; while the on-screen keyboard is up or the whole chat is open it shrinks to a strip.
- */
+/* Narrow screens, mobile first: phone and input on one screen; the phone takes the free room. */
 @media (max-width: 1023px) {
   .site-create {
     height: 100dvh;
     padding-top: 4px;
     padding-bottom: 8px;
   }
-  .site-create__head {
-    min-height: 40px;
-  }
-  .site-create__stage:not(.site-create__stage--done) {
-    height: 46dvh;
-    transition: height 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .site-create__stage.site-create__stage--small {
-    height: 22dvh;
-  }
-  /* Before the chat starts there is nothing to read below the phone: it takes the free room,
-     the greeting and its button sit underneath. */
-  .site-create:has(.site-create__pixel-button) .site-create__stage {
-    height: auto;
-    flex: 1 1 0;
-    min-height: 0;
-  }
-  .site-create:has(.site-create__pixel-button) .site-create__chat {
-    flex: none;
-  }
-  .site-create__chat h1 {
-    font-size: 40px;
-    line-height: 1.1;
-  }
 }
 @media (max-width: 767px) {
-  /* Without a close button the room still clears the floating sidebar toggle (from 768px the
-     sidebar is a rail beside the room). */
-  .site-create:not(:has(> .site-create__head)) {
+  /* The room clears the floating sidebar toggle (from 768px the sidebar is a rail). */
+  .site-create {
     padding-top: 52px;
   }
-}
-@media (max-width: 639px) {
-  .site-create__chat h1 {
-    font-size: 28px;
-    line-height: 1.15;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .site-create__stage {
-    transition: none;
-  }
-}
-
-/*
- * The start button speaks the phone's pixel language: square, a stepped 4px outline drawn with
- * shadows, and a press that sinks by one pixel row.
- */
-.site-create__pixel-button {
-  --pixel: 4px;
-  --pixel-edge: color-mix(in srgb, var(--color-primary-600, #2f6f3e) 55%, black);
-  margin: var(--pixel);
-  padding: 14px 28px;
-  border: 0;
-  border-radius: 0;
-  background: var(--color-primary-600, #2f6f3e);
-  color: #fff;
-  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  cursor: pointer;
-  box-shadow:
-    var(--pixel) 0 0 0 var(--pixel-edge),
-    calc(var(--pixel) * -1) 0 0 0 var(--pixel-edge),
-    0 var(--pixel) 0 0 var(--pixel-edge),
-    0 calc(var(--pixel) * -1) 0 0 var(--pixel-edge),
-    inset calc(var(--pixel) * -1) calc(var(--pixel) * -1) 0 0 rgb(0 0 0 / 0.25),
-    inset var(--pixel) var(--pixel) 0 0 rgb(255 255 255 / 0.2);
-  transition: transform 80ms steps(1);
-}
-.site-create__pixel-button:hover {
-  background: color-mix(in srgb, var(--color-primary-600, #2f6f3e) 88%, white);
-}
-.site-create__pixel-button:active {
-  transform: translateY(var(--pixel));
-}
-.site-create__pixel-button:focus-visible {
-  outline: var(--pixel) solid var(--color-primary, #46962b);
-  outline-offset: calc(var(--pixel) * 2);
-}
-
-/* The chat steps aside once the page is done. The room has its own margin, so the chat
-   drops its inline padding (read by the shared thread and composer). */
-.site-create__chat {
-  --thread-inline: 0px;
-  transition:
-    opacity 0.35s ease,
-    max-width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s,
-    max-height 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s;
-}
-.site-create__chat--gone {
-  opacity: 0;
-  max-width: 0;
-  max-height: 0;
-  overflow: hidden;
-  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .site-create__device-box,
-  .site-create__device,
-  .site-create__chat {
+  .site-create__device {
     transition: none;
   }
 }

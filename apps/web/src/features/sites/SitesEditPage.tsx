@@ -40,7 +40,7 @@ export function SitesEditPage() {
       ) : !handle ? (
         <SitesOverviewPage />
       ) : handle === 'erstellen' ? (
-        <CreateSitePage onBack={back} onExit={exit} />
+        <CreateSitePage />
       ) : (
         <EditPage handle={handle} onExit={exit} blog={blog} />
       )}

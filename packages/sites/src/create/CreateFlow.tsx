@@ -1,12 +1,19 @@
 import {
+  checkSiteHandle,
   type SiteContentDraft,
+  type SiteDesign,
   type SiteGenerationStep,
   withSiteDesign,
 } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
-import { useAnnouncement } from '@gruenerator/ui';
-import { useState } from 'react';
+import { useMediaUpload } from '@gruenerator/shared/media-library';
+import { AIPromptInput, useAnnouncement } from '@gruenerator/ui';
+import { useVoxtralDictation } from '@gruenerator/voice';
+import { useRef, useState } from 'react';
+import { FiPaperclip } from 'react-icons/fi';
 import { useLocation, useNavigate } from 'react-router-dom';
+
+import '../styles/components/create-chat.css';
 
 import { SiteGenerationError, type SiteGenerationInput } from '../generation/siteGenerationStream';
 import { useCreateSite, useSiteList, type GeneratedSiteData } from '../hooks/useSite';
@@ -18,19 +25,52 @@ import { handleApiError, SitesApiError } from '../utils/errorHandler';
 import { nameToSubdomain } from '../utils/sanitization';
 import { validators } from '../utils/validation';
 
-import { CreateChat, type CreateChoices, type CreateRun } from './CreateChat';
+import { PauseButton, prefersReducedMotion } from './CreatePhone';
+import { DeviceFrame } from './DeviceFrame';
 import { LiveSitePreview } from './LiveSitePreview';
+import { PixelGame } from './PixelGame';
 
 const HANDLE_MAX = 30;
+/** Tries before the address is left to the server to refuse. */
+const HANDLE_TRIES = 20;
 
-/** The name-based suggestion, counted past the account's own addresses (`anna`, `anna-2`, …). */
-function suggestHandle(base: string, own: readonly string[]): string {
-  if (!base || !own.includes(base)) return base;
-  for (let n = 2; ; n++) {
-    const suffix = `-${n}`;
-    const candidate = `${base.slice(0, HANDLE_MAX - suffix.length)}${suffix}`;
-    if (!own.includes(candidate)) return candidate;
+/** Every new Website starts like this; header, blog and the rest change in the editor. */
+const DESIGN: SiteDesign = { heroLayout: 'vollbild', blog: 'none' };
+
+/** What the person gave: their words or a PDF, and maybe a photo for the top of the page. */
+interface CreateInput {
+  description: string;
+  file: File | null;
+  photo: string;
+}
+
+function withSuffix(base: string, n: number): string {
+  if (n < 2) return base;
+  const suffix = `-${n}`;
+  return `${base.slice(0, HANDLE_MAX - suffix.length)}${suffix}`;
+}
+
+async function isFree(handle: string): Promise<boolean> {
+  if (!checkSiteHandle(handle).ok) return false;
+  try {
+    const res = await getContractsClient().sites.checkSubdomain({ query: { subdomain: handle } });
+    return res.status !== 200 || res.body.available;
+  } catch {
+    // Unreachable check: creating the site checks again and says so.
+    return true;
   }
+}
+
+/**
+ * The first free address from the name (`anna`, `anna-2`, …), past the account's own ones.
+ * The address can be changed in the editor; nobody is asked for it here.
+ */
+async function pickHandle(base: string, own: readonly string[]): Promise<string> {
+  for (let n = 1; n <= HANDLE_TRIES; n++) {
+    const candidate = withSuffix(base, n);
+    if (!own.includes(candidate) && (await isFree(candidate))) return candidate;
+  }
+  return base;
 }
 
 async function isOwnSite(handle: string): Promise<boolean> {
@@ -42,15 +82,14 @@ async function isOwnSite(handle: string): Promise<boolean> {
   }
 }
 
-/** What the conversation says while the page is written, from how far the draft has come. */
+/** What stands under the phone while the page is written, from how far the draft has come. */
 function statusLine(s: {
   draft: SiteContentDraft | null;
   current: SiteGenerationStep | null;
   creating: boolean;
   flyer: boolean;
-  blog: boolean;
 }): string {
-  if (s.creating) return s.blog ? 'Ich bereite deinen Blog vor.' : 'Ich lege deine Seite an.';
+  if (s.creating) return 'Ich lege deine Seite an.';
   if (s.current === 'images') return 'Ich suche passende Bilder aus.';
   const d = s.draft;
   if (d?.themes || d?.actions) return 'Ich stelle deine Themen vor.';
@@ -60,110 +99,124 @@ function statusLine(s: {
   return 'Ich richte deine Seite ein.';
 }
 
-/** The frame before the page has a name: grey bars where header and top will be. */
+/**
+ * `/sites/erstellen`: the phone plays a game until the person says who they are; then the page
+ * is written straight away and grows in the phone. What the model cannot fill from the input
+ * it fills with sample text; address, header, blog and everything else change in the editor,
+ * which opens as soon as the site is stored.
+ */
 export function CreateFlow({
-  onBack,
   ownHandles = [],
 }: {
-  onBack?: () => void;
-  /** The account's own addresses, so the suggested one is not already taken by itself. */
+  /** The account's own addresses, so the new one does not repeat them. */
   ownHandles?: readonly string[];
 }) {
   const { user } = useAuth();
-  const { publicOrigin, createSite, isCreating } = useCreateSite();
+  const { createSite, isCreating } = useCreateSite();
   const navigate = useNavigate();
   const routeState: unknown = useLocation().state;
   const paths = useSitesPaths();
-  const { generate, cancel, current, isGenerating, isFlyer, draft } = useSiteGeneration();
+  const { generate, cancel, current, isFlyer, draft } = useSiteGeneration();
   const toast = useToast();
+  const [text, setText] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [photo, setPhoto] = useState('');
+  const [paused, setPaused] = useState(prefersReducedMotion);
+  /** The input of the run in progress; null while nothing runs. */
+  const [running, setRunning] = useState<CreateInput | null>(null);
   // The retry holds data, not a closure: a closure from the failed render would send that
-  // render's choices.
+  // render's input.
   const [failure, setFailure] = useState<{
     message: string;
     retry:
-      | { kind: 'create'; data: GeneratedSiteData; choices: CreateChoices }
-      | { kind: 'generate'; choices: CreateChoices }
+      | { kind: 'create'; data: GeneratedSiteData; input: CreateInput }
+      | { kind: 'generate'; input: CreateInput }
       | null;
   } | null>(null);
   useAnnouncement(failure?.message ?? '', 'assertive');
-  const [running, setRunning] = useState<CreateChoices | null>(null);
-  /** The address of the stored site; the conversation then offers the editor. */
-  const [created, setCreated] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const { upload, isUploading } = useMediaUpload({
+    onSuccess: (result) => setPhoto(`/api/share/${result.shareToken}/preview`),
+  });
 
-  const suggestedHandle = suggestHandle(
-    user?.display_name ? nameToSubdomain(user.display_name) : '',
-    ownHandles
-  );
+  const firstName = user?.display_name?.trim().split(/\s+/)[0] ?? null;
   const contactEmail = user?.email ?? '';
-  // Only projects the person administers can own a site (the server checks it again).
+  // Only projects the person administers can own a site (the server checks it again). With the
+  // personal quota used up, the site goes to the first of them.
   const adminProjects = (useSiteProjects().data ?? []).filter((g) => g.isAdmin);
-  // With the personal quota used up only a project site is left, so the personal option goes.
   const { sites, limit } = useSiteList();
   const personalFull =
     (sites ?? []).filter((site) => site.group === null && site.is_creator).length >= limit;
+  const groupId = personalFull ? (adminProjects[0]?.id ?? '') : '';
 
-  const editorState = () =>
-    typeof routeState === 'object' && routeState !== null ? routeState : {};
+  const openEditor = (handle: string) => {
+    const state = typeof routeState === 'object' && routeState !== null ? routeState : {};
+    void navigate(paths.site(handle), { replace: true, state });
+  };
 
   // The generated content goes straight into a new site. A failed create keeps the content in
-  // the retry, so a second click does not regenerate it.
-  const createFromGenerated = async (data: GeneratedSiteData, choices: CreateChoices) => {
+  // the retry, so a second try does not regenerate it.
+  const createFromGenerated = async (data: GeneratedSiteData, input: CreateInput) => {
     setFailure(null);
-    const handle = choices.handle.toLowerCase().replace(/[^a-z0-9-]/g, '');
+    const base =
+      (user?.display_name ? nameToSubdomain(user.display_name) : '') ||
+      nameToSubdomain(data.site_title) ||
+      'website';
+    const handle = await pickHandle(base, ownHandles);
     try {
       const site = await createSite({
         subdomain: handle,
         site_title: data.site_title,
         tagline: data.tagline,
         contact_email: data.contact_email || contactEmail,
-        sections: { ...data.sections, pages: withSiteDesign(data.sections.pages, choices.design) },
-        ...(choices.photo ? { profile_image: choices.photo } : {}),
-        ...(choices.groupId ? { group_id: choices.groupId } : {}),
+        sections: { ...data.sections, pages: withSiteDesign(data.sections.pages, DESIGN) },
+        ...(input.photo ? { profile_image: input.photo } : {}),
+        ...(groupId ? { group_id: groupId } : {}),
       });
-      setCreated(site.subdomain);
+      openEditor(site.subdomain);
     } catch (err) {
       console.error('Create failed:', err);
       // A first attempt can have stored the site before failing; then the address is taken
       // by this account, and the site is there.
       if (err instanceof SitesApiError && err.status === 400 && (await isOwnSite(handle))) {
-        setCreated(handle);
+        openEditor(handle);
         return;
       }
       handleApiError(err, toast);
       setFailure({
         message: 'Die Seite konnte nicht angelegt werden.',
-        retry: { kind: 'create', data, choices },
+        retry: { kind: 'create', data, input },
       });
     }
   };
 
-  const runGeneration = async (choices: CreateChoices) => {
+  const run = async (input: CreateInput) => {
     setFailure(null);
-    setRunning(choices);
+    setRunning(input);
     const email = validators.email(contactEmail);
     if (email) {
       setFailure({ message: email, retry: null });
       return;
     }
-    const input: SiteGenerationInput = choices.file
-      ? { file: choices.file }
-      : { description: choices.description };
+    const request: SiteGenerationInput = input.file
+      ? { file: input.file }
+      : { description: input.description };
     try {
-      const result = await generate(input, contactEmail);
-      await createFromGenerated(result, choices);
+      const result = await generate(request, contactEmail);
+      await createFromGenerated(result, input);
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
       console.error('Generate failed:', err);
       if (err instanceof SiteGenerationError) {
         setFailure({
           message: err.message,
-          retry: err.retryable ? { kind: 'generate', choices } : null,
+          retry: err.retryable ? { kind: 'generate', input } : null,
         });
       } else {
         if (!(err instanceof SitesApiError && err.consentRequired)) handleApiError(err, toast);
         setFailure({
           message: 'Die Seite konnte nicht erstellt werden.',
-          retry: { kind: 'generate', choices },
+          retry: { kind: 'generate', input },
         });
       }
     }
@@ -171,60 +224,137 @@ export function CreateFlow({
 
   const retry = () => {
     const r = failure?.retry;
-    if (r?.kind === 'create') void createFromGenerated(r.data, r.choices);
-    else if (r?.kind === 'generate') void runGeneration(r.choices);
+    if (r?.kind === 'create') void createFromGenerated(r.data, r.input);
+    else if (r?.kind === 'generate') void run(r.input);
   };
 
-  const run: CreateRun = created
-    ? { state: 'done' }
-    : failure
-      ? { state: 'failed', message: failure.message, canRetry: failure.retry !== null }
-      : isGenerating || isCreating
-        ? {
-            state: 'running',
-            label: statusLine({
-              draft,
-              current,
-              creating: isCreating,
-              flyer: isFlyer,
-              blog: (running?.design.blog ?? 'none') !== 'none',
-            }),
-            canCancel: !isCreating,
-          }
-        : { state: 'idle' };
+  const stop = () => {
+    cancel();
+    setRunning(null);
+    setFailure(null);
+  };
+
+  const attach = async (picked: File) => {
+    if (picked.type === 'application/pdf') setFile(picked);
+    else if (picked.type.startsWith('image/')) await upload(picked);
+  };
+
+  const busy = running !== null && failure === null;
+  const description = text.trim();
+  const canSubmit = !busy && !isUploading && (description !== '' || file !== null);
+  const submit = () => {
+    if (canSubmit) void run({ description, file, photo });
+  };
 
   // The page appears once its name is written: before that its head would read "Hallo, ich bin !".
   const page = draft?.hero?.heading?.trim() ? draft : null;
-  const preview =
-    page && running ? (
-      <LiveSitePreview
-        draft={page}
-        design={running.design}
-        photo={running.photo}
-        contactEmail={contactEmail}
-        handle={created ?? running.handle}
-        locale={user?.locale ?? 'de-DE'}
-      />
-    ) : null;
+  const status = failure
+    ? failure.message
+    : busy
+      ? statusLine({ draft, current, creating: isCreating, flyer: isFlyer })
+      : null;
 
   return (
-    <CreateChat
-      suggestedHandle={suggestedHandle}
-      publicOrigin={publicOrigin}
-      projects={adminProjects}
-      allowPersonal={!personalFull}
-      run={run}
-      preview={preview}
-      onCreate={(choices) => void runGeneration(choices)}
-      onCancel={() => {
-        cancel();
-        setRunning(null);
-      }}
-      onRetry={retry}
-      onOpenEditor={() => {
-        if (created) void navigate(paths.site(created), { replace: true, state: editorState() });
-      }}
-      onBack={onBack}
-    />
+    <div className="site-create h-full">
+      <div className="flex min-h-0 flex-1 flex-col items-center gap-4 lg:gap-6">
+        <div className="site-create__stage relative flex min-h-0 w-full flex-1 flex-col items-center rounded-3xl bg-surface p-3 sm:p-4 lg:p-8">
+          <DeviceFrame device="phone">
+            {page && running ? (
+              <LiveSitePreview
+                draft={page}
+                design={DESIGN}
+                photo={running.photo}
+                contactEmail={contactEmail}
+                handle={nameToSubdomain(page.hero?.heading ?? '')}
+                locale={user?.locale ?? 'de-DE'}
+              />
+            ) : (
+              <PixelGame paused={paused} firstName={firstName} />
+            )}
+          </DeviceFrame>
+          {!page && <PauseButton paused={paused} onToggle={() => setPaused((p) => !p)} />}
+        </div>
+        <div className="flex w-full max-w-2xl flex-shrink-0 flex-col gap-3">
+          {status && (
+            <div
+              className="site-create__in flex flex-wrap items-center gap-3 text-sm"
+              aria-live="polite"
+            >
+              <p className="m-0 text-foreground">{status}</p>
+              {busy && !isCreating && (
+                <button type="button" className="site-create__quiet underline" onClick={stop}>
+                  Abbrechen
+                </button>
+              )}
+              {failure?.retry && (
+                <button type="button" className="site-create__quiet underline" onClick={retry}>
+                  Noch einmal versuchen
+                </button>
+              )}
+            </div>
+          )}
+          <AIPromptInput
+            rows={3}
+            className="max-w-none"
+            ariaLabel="Über dich"
+            value={text}
+            onChange={setText}
+            onSubmit={submit}
+            canSubmit={canSubmit}
+            isLoading={busy}
+            disabled={busy}
+            placeholder="Wer bist du, wofür kandidierst du und was ist dir wichtig? Stichpunkte reichen."
+            useDictation={useVoxtralDictation}
+            toolbar={
+              <>
+                <button
+                  type="button"
+                  className="site-create__clip"
+                  aria-label="Foto oder PDF anhängen"
+                  onClick={() => fileInput.current?.click()}
+                  disabled={busy || isUploading}
+                >
+                  <FiPaperclip className="size-[18px]" aria-hidden="true" />
+                </button>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  hidden
+                  accept="image/*,.pdf,application/pdf"
+                  onChange={(e) => {
+                    const picked = e.target.files?.[0];
+                    e.target.value = '';
+                    if (picked) void attach(picked);
+                  }}
+                />
+              </>
+            }
+            footer={
+              file || photo || isUploading ? (
+                <p className="m-0 text-sm">
+                  {file
+                    ? `Die Seite entsteht aus ${file.name}.`
+                    : isUploading
+                      ? 'Foto wird hochgeladen …'
+                      : 'Foto angehängt.'}
+                  {(file || photo) && !busy && (
+                    <button
+                      type="button"
+                      className="site-create__quiet ml-2 underline"
+                      onClick={() => {
+                        setFile(null);
+                        setPhoto('');
+                      }}
+                    >
+                      Entfernen
+                    </button>
+                  )}
+                </p>
+              ) : null
+            }
+          />
+        </div>
+      </div>
+    </div>
   );
 }
