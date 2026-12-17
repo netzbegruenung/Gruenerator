@@ -6,7 +6,7 @@
 
 import { getVideoUrl, getProject } from '@gruenerator/shared';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useFocusEffect } from 'expo-router';
+import { usePreventRemove } from 'expo-router';
 import { useVideoPlayer } from 'expo-video';
 import { useRef, useEffect, useCallback, useState, lazy, Suspense } from 'react';
 import {
@@ -202,19 +202,27 @@ export function SubtitleEditorScreen({
     confirmDiscardChanges,
   } = useSubtitleEditor({ player, timelineRef });
 
-  useFocusEffect(
-    useCallback(() => {
-      return () => {
-        if (hasUnsavedChanges) {
-          void confirmDiscardChanges();
-        }
-      };
-    }, [hasUnsavedChanges, confirmDiscardChanges])
-  );
+  // Hardware back and the vertical dismiss gesture go through the same
+  // confirmation as the close button. `leavingRef` lets the confirmed exit pass
+  // (the state flips only after a render) and replaces the old blur-time prompt,
+  // which asked a second time after the user had already discarded.
+  const leavingRef = useRef(false);
+  usePreventRemove(hasUnsavedChanges, ({ repeat }) => {
+    if (leavingRef.current) {
+      repeat();
+      return;
+    }
+    void confirmDiscardChanges().then((discard) => {
+      if (!discard) return;
+      leavingRef.current = true;
+      repeat();
+    });
+  });
 
   const handleSave = useCallback(async () => {
     const success = await saveChanges();
     if (success && onSaved) {
+      leavingRef.current = true;
       onSaved();
     }
   }, [saveChanges, onSaved]);
@@ -237,6 +245,7 @@ export function SubtitleEditorScreen({
       const shouldDiscard = await confirmDiscardChanges();
       if (!shouldDiscard) return;
     }
+    leavingRef.current = true;
     onBack();
   }, [hasUnsavedChanges, confirmDiscardChanges, onBack]);
 
@@ -244,6 +253,7 @@ export function SubtitleEditorScreen({
     setShowShareModal(false);
     const success = await saveChanges();
     if (success) {
+      leavingRef.current = true;
       onBack();
     }
   }, [saveChanges, onBack]);
