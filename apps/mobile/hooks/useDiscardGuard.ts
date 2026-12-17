@@ -14,8 +14,14 @@ import { Alert } from 'react-native';
  *
  * Returns `release`: call it right before leaving on purpose (after a
  * successful save) — the `dirty` state would still be true for one render.
+ *
+ * `confirm` replaces the default alert where a screen already has its own
+ * (the subtitle editor); it resolves to true to discard.
  */
-export function useDiscardGuard(dirty: boolean): () => void {
+export function useDiscardGuard(
+  dirty: boolean,
+  confirm: () => Promise<boolean> = confirmDiscard
+): () => void {
   const releasedRef = useRef(false);
 
   usePreventRemove(dirty, ({ repeat }) => {
@@ -23,20 +29,23 @@ export function useDiscardGuard(dirty: boolean): () => void {
       repeat();
       return;
     }
-    Alert.alert('Ungespeicherte Änderungen', 'Möchtest du die Änderungen verwerfen?', [
-      { text: 'Weiter bearbeiten', style: 'cancel' },
-      {
-        text: 'Verwerfen',
-        style: 'destructive',
-        onPress: () => {
-          releasedRef.current = true;
-          repeat();
-        },
-      },
-    ]);
+    void confirm().then((discard) => {
+      if (!discard) return;
+      releasedRef.current = true;
+      repeat();
+    });
   });
 
   return useCallback(() => {
     releasedRef.current = true;
   }, []);
+}
+
+function confirmDiscard(): Promise<boolean> {
+  return new Promise((resolve) => {
+    Alert.alert('Ungespeicherte Änderungen', 'Möchtest du die Änderungen verwerfen?', [
+      { text: 'Weiter bearbeiten', style: 'cancel', onPress: () => resolve(false) },
+      { text: 'Verwerfen', style: 'destructive', onPress: () => resolve(true) },
+    ]);
+  });
 }

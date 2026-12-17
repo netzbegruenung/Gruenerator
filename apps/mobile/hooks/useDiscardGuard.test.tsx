@@ -24,17 +24,32 @@ describe('useDiscardGuard', () => {
     expect(mockPrevent.mock.calls.at(-1)![0]).toBe(true);
   });
 
-  it('asks first, and only leaves on "Verwerfen"', async () => {
+  const ask = async (choice: 'cancel' | 'destructive') => {
     await renderHook(() => useDiscardGuard(true));
     const repeat = jest.fn();
     lastHandler()({ repeat });
     expect(alertSpy).toHaveBeenCalledTimes(1);
     expect(repeat).not.toHaveBeenCalled();
+    alertSpy.mock.calls[0][2]!.find((b) => b.style === choice)!.onPress?.();
+    await Promise.resolve();
+    return repeat;
+  };
 
-    const buttons = alertSpy.mock.calls[0][2]!;
-    buttons.find((b) => b.style === 'cancel')!.onPress?.();
-    expect(repeat).not.toHaveBeenCalled();
-    buttons.find((b) => b.style === 'destructive')!.onPress?.();
+  it('stays on "Weiter bearbeiten"', async () => {
+    expect(await ask('cancel')).not.toHaveBeenCalled();
+  });
+
+  it('leaves on "Verwerfen"', async () => {
+    expect(await ask('destructive')).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks through a screen's own confirmation when given one", async () => {
+    const confirm = jest.fn(() => Promise.resolve(true));
+    await renderHook(() => useDiscardGuard(true, confirm));
+    const repeat = jest.fn();
+    lastHandler()({ repeat });
+    await Promise.resolve();
+    expect(alertSpy).not.toHaveBeenCalled();
     expect(repeat).toHaveBeenCalledTimes(1);
   });
 

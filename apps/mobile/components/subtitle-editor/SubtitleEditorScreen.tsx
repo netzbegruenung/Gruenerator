@@ -6,7 +6,6 @@
 
 import { getVideoUrl, getProject } from '@gruenerator/shared';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { usePreventRemove } from 'expo-router';
 import { useVideoPlayer } from 'expo-video';
 import { useRef, useEffect, useCallback, useState, lazy, Suspense } from 'react';
 import {
@@ -58,6 +57,8 @@ import type {
   SubtitleStylePreference,
   SubtitleHeightPreference,
 } from '@gruenerator/shared/subtitle-editor';
+
+import { useDiscardGuard } from '../../hooks/useDiscardGuard';
 
 interface SubtitleEditorScreenProps {
   project: Project;
@@ -203,29 +204,18 @@ export function SubtitleEditorScreen({
   } = useSubtitleEditor({ player, timelineRef });
 
   // Hardware back and the vertical dismiss gesture go through the same
-  // confirmation as the close button. `leavingRef` lets the confirmed exit pass
-  // (the state flips only after a render) and replaces the old blur-time prompt,
-  // which asked a second time after the user had already discarded.
-  const leavingRef = useRef(false);
-  usePreventRemove(hasUnsavedChanges, ({ repeat }) => {
-    if (leavingRef.current) {
-      repeat();
-      return;
-    }
-    void confirmDiscardChanges().then((discard) => {
-      if (!discard) return;
-      leavingRef.current = true;
-      repeat();
-    });
-  });
+  // confirmation as the close button; `release` lets a confirmed or saved
+  // exit pass. Replaces the old blur-time prompt, which asked a second time
+  // after the user had already discarded.
+  const release = useDiscardGuard(hasUnsavedChanges, confirmDiscardChanges);
 
   const handleSave = useCallback(async () => {
     const success = await saveChanges();
     if (success && onSaved) {
-      leavingRef.current = true;
+      release();
       onSaved();
     }
-  }, [saveChanges, onSaved]);
+  }, [saveChanges, onSaved, release]);
 
   const exportHook = useSubtitleExport(saveChanges);
   const { startExport, reset: resetExport } = exportHook;
@@ -245,18 +235,18 @@ export function SubtitleEditorScreen({
       const shouldDiscard = await confirmDiscardChanges();
       if (!shouldDiscard) return;
     }
-    leavingRef.current = true;
+    release();
     onBack();
-  }, [hasUnsavedChanges, confirmDiscardChanges, onBack]);
+  }, [hasUnsavedChanges, confirmDiscardChanges, onBack, release]);
 
   const handleShareSave = useCallback(async () => {
     setShowShareModal(false);
     const success = await saveChanges();
     if (success) {
-      leavingRef.current = true;
+      release();
       onBack();
     }
-  }, [saveChanges, onBack]);
+  }, [saveChanges, onBack, release]);
 
   const handleShareExport = useCallback(() => {
     setShowShareModal(false);
