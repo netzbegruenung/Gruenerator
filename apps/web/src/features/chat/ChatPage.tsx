@@ -37,6 +37,8 @@ import {
 } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
+import { ComputerUseToggle } from '../desktop/components/ComputerUseToggle';
+
 import { ARTIFACT_PANEL_MIN_WIDTH, resolvePanelWidth } from './artifactPanelWidth';
 
 import withAuthRequired from '@/components/common/LoginRequired/withAuthRequired';
@@ -531,6 +533,8 @@ function ChatPage() {
               firstName={firstName}
               requireProfileHydration
               enableSearch
+              // Computer-Use (Phase 2): nur in der Desktop-App sichtbar.
+              toolbarExtra={isDesktopApp() ? <ComputerUseToggle /> : undefined}
               // `neutral` promises "kein Verlauf — nur der Seitenhintergrund", so
               // it gets no band either. Every other preset does: the band is the
               // same one regardless of which was picked, because it is the

@@ -229,7 +229,13 @@ async function* runClientToolResumes(params: {
 
   while (current.clientToolInterrupt && rounds < MAX_CLIENT_TOOL_ROUNDS) {
     rounds++;
-    const { toolName, args, threadId: interruptThreadId } = current.clientToolInterrupt;
+    const {
+      toolName,
+      args,
+      threadId: interruptThreadId,
+      runId,
+      clientToolTurnId,
+    } = current.clientToolInterrupt;
     const threadId = interruptThreadId ?? params.fallbackThreadId;
     const execute = getClientToolExecutor(toolName);
     if (!execute || !threadId) {
@@ -238,10 +244,32 @@ async function* runClientToolResumes(params: {
     }
 
     let result: unknown;
+    // Additiv (12/2026): Computer-Use-Interrupts tragen die toolCallId als
+    // eigenes Event-Feld — der lokale Executor (Idempotenz) bekommt sie mit.
+    const execArgs =
+      current.clientToolInterrupt.toolCallId != null
+        ? { ...args, toolCallId: current.clientToolInterrupt.toolCallId }
+        : args;
     try {
-      result = await execute(args, { threadId });
+      result = await execute(execArgs, { threadId });
     } catch (err) {
       result = { error: err instanceof Error ? err.message : String(err) };
+    }
+
+    // Phase 3: `needs_user` (Schreibzugriff/fill) — die Host-App bestätigt den
+    // konkreten Aufruf, danach wird derselbe Schritt erneut ausgeführt.
+    if (
+      result != null &&
+      typeof result === 'object' &&
+      (result as { status?: string }).status === 'needs_user'
+    ) {
+      const { runId, toolCallId } = current.clientToolInterrupt;
+      const { computerUse, confirmComputerUse } = useChatConfigStore.getState();
+      if (computerUse?.confirm && confirmComputerUse && runId != null && toolCallId != null) {
+        const approved = await confirmComputerUse(runId, toolCallId, args);
+        const confirmed = await computerUse.confirm(runId, toolCallId, approved);
+        result = approved ? await execute(execArgs, { threadId }) : confirmed;
+      }
     }
 
     // Carry the turn's tool-call parts into the resumed stream (so the
@@ -258,6 +286,9 @@ async function* runClientToolResumes(params: {
         threadId,
         toolName,
         result,
+        // Additiv (12/2026), nur Computer-Use: Kennungen zurück an die Pause.
+        ...(runId != null && { runId }),
+        ...(clientToolTurnId != null && { clientToolTurnId }),
         // DE-Modellkosten-Regel: Resume trägt Modellwahl + Quelle mit, damit eine
         // pausierte Ultra-Nachricht beim Fortsetzen nicht auf Gemma fällt.
         modelId: params.modelId,

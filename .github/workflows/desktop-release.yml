@@ -72,6 +72,15 @@ jobs:
             echo "should_run=false" >> $GITHUB_OUTPUT
             echo "Skipping $OS_TYPE build (selected: $SELECTED)"
           fi
+          # Computer-Use-Sidecars erst mit echten Pins im Release-Pfad; bis dahin
+          # (vars.COMPUTER_USE_SIDECARS != 'true') regulärer Release OHNE
+          # externalBin — sonst schlägt der Build an fehlenden Binaries fehl.
+          if [[ "${{ vars.COMPUTER_USE_SIDECARS }}" == "true" ]]; then
+            echo "args=${{ matrix.args }} --config apps/desktop/src-tauri/tauri.release.conf.json" >> $GITHUB_OUTPUT
+          else
+            echo "args=${{ matrix.args }}" >> $GITHUB_OUTPUT
+            echo "Computer-Use-Sidecars deaktiviert (vars.COMPUTER_USE_SIDECARS != 'true') — Release ohne externalBin."
+          fi
 
       - name: Checkout repository
         if: steps.check.outputs.should_run == 'true'
@@ -116,6 +125,15 @@ jobs:
         if: steps.check.outputs.should_run == 'true'
         run: pnpm install --frozen-lockfile --filter @gruenerator/desktop... --filter @gruenerator/web...
 
+      # Computer-Use-Sidecars (BrowserMCP + agent-desktop) gepinnt laden und
+      # per SHA-256 verifizieren; tauri.release.conf.json merged sie als
+      # bundle.externalBin in den Release-Build (Dev-Build bleibt ohne).
+      # Nur aktiv, wenn reale Pins stehen (vars.COMPUTER_USE_SIDECARS=true) —
+      # siehe Schritt "Check platform filter".
+      - name: Fetch computer-use sidecars
+        if: steps.check.outputs.should_run == 'true' && vars.COMPUTER_USE_SIDECARS == 'true'
+        run: bash apps/desktop/scripts/fetch-sidecars.sh
+
       - name: Build Tauri app
         if: steps.check.outputs.should_run == 'true'
         uses: tauri-apps/tauri-action@v1
@@ -137,7 +155,9 @@ jobs:
         with:
           projectPath: apps/desktop
           tauriScript: pnpm tauri
-          args: ${{ matrix.args }}
+          # mit Sidecars: tauri.release.conf.json merged bundle.externalBin
+          # (Computer-Use-Sidecars); ohne: nur matrix.args (regulärer Release)
+          args: ${{ steps.check.outputs.args }}
           tagName: ${{ github.ref_name }}
           releaseName: 'Grünerator Desktop ${{ github.ref_name }}'
           releaseBody: |

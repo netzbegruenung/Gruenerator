@@ -1,3 +1,5 @@
+mod computer_use;
+
 use tauri::{Emitter, Manager, Theme};
 use tauri::menu::{Menu, MenuItem, Submenu, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -185,9 +187,28 @@ pub fn run() {
             get_system_theme,
             set_window_theme,
             check_for_update,
-            get_app_version
+            get_app_version,
+            computer_use::computer_use_start,
+            computer_use::computer_use_action,
+            computer_use::computer_use_confirm,
+            computer_use::computer_use_stop,
+            computer_use::computer_use_status
         ])
         .setup(|app| {
+            // Computer-Use: MCP-Server-Binary als Sidecar/Env — in Phase 1 nur
+            // konfigurierbar, damit keine Shell-Annahmen hartkodiert sind.
+            app.manage(computer_use::ComputerUseState::new(
+                computer_use::sidecar_bin(
+                    std::env::var("GRUENERATOR_BROWSER_MCP_BIN").ok(),
+                    app.handle(),
+                    "browser-mcp",
+                ),
+                computer_use::sidecar_bin(
+                    std::env::var("GRUENERATOR_AGENT_DESKTOP_BIN").ok(),
+                    app.handle(),
+                    "agent-desktop",
+                ),
+            ));
             #[cfg(desktop)]
             {
                 use tauri_plugin_deep_link::DeepLinkExt;

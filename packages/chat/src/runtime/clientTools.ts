@@ -24,6 +24,8 @@ import { useComputeExportStore } from '../stores/computeExportStore';
 import { useLastComputeStore } from '../stores/lastComputeStore';
 import { fetchThreadTabularFiles, usePythonFileStore } from '../stores/pythonFileStore';
 
+import { computerUseSimActive, computerUseSimExecute } from './computerUseSimClient';
+
 /** What the turn knows about where the tool runs. */
 export interface ClientToolContext {
   threadId: string;
@@ -108,6 +110,32 @@ const CLIENT_TOOLS: Record<string, ClientToolEntry> = {
       } catch (error) {
         return { error: error instanceof Error ? error.message : String(error) };
       }
+    },
+  },
+  // Computer-Use (12/2026): in der Desktop-App führt die injizierte Tauri-Bridge
+  // den Schritt lokal aus (MCP), im Dev-Browser auf localhost mit
+  // ?computerUseSim=1 der Simulator. `args` = serverseitige clientArgs
+  // ({ runId, action }) plus toolCallId aus dem Interrupt (Idempotenz).
+  browser_action: {
+    isAvailable: () => computerUseSimActive() || !!useChatConfigStore.getState().computerUse,
+    execute: async (args) => {
+      if (computerUseSimActive()) return computerUseSimExecute(args);
+      const bridge = useChatConfigStore.getState().computerUse;
+      if (!bridge) return { status: 'denied', note: 'Keine Desktop-Bridge.' };
+      const runId = typeof args.runId === 'string' ? args.runId : '';
+      const toolCallId = typeof args.toolCallId === 'string' ? args.toolCallId : '';
+      return bridge.execute(runId, toolCallId, args.action);
+    },
+  },
+  desktop_action: {
+    isAvailable: () => computerUseSimActive() || !!useChatConfigStore.getState().computerUse,
+    execute: async (args) => {
+      if (computerUseSimActive()) return computerUseSimExecute(args);
+      const bridge = useChatConfigStore.getState().computerUse;
+      if (!bridge) return { status: 'denied', note: 'Keine Desktop-Bridge.' };
+      const runId = typeof args.runId === 'string' ? args.runId : '';
+      const toolCallId = typeof args.toolCallId === 'string' ? args.toolCallId : '';
+      return bridge.execute(runId, toolCallId, args.action);
     },
   },
   // `check_sharepic` des Loops: der Server kann Creator-Sharepics nicht zeichnen,

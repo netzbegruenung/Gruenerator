@@ -886,6 +886,19 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     iconKey: 'image',
     accent: 'create',
   },
+  // Computer-Use (12/2026): lokales Ziel in der Desktop-App bedienen.
+  browser_action: {
+    label: 'Browser bedient',
+    activeLabel: 'Bediene den Browser',
+    iconKey: 'globe',
+    accent: 'neutral',
+  },
+  desktop_action: {
+    label: 'App bedient',
+    activeLabel: 'Bediene die App',
+    iconKey: 'external-link',
+    accent: 'neutral',
+  },
   tabelle_auswerten: {
     label: 'Tabelle ausgewertet',
     activeLabel: 'Werte die Tabelle aus',
