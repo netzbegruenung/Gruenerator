@@ -980,11 +980,11 @@ const BLOCK_OP_KEYS: { [T in SiteBlockType]: Partial<Record<string, OpTarget>> }
   faq: { title: 'title' },
   milestones: { title: 'title' },
   heroImage: { title: 'title', subtitle: 'subtitle', image: 'imageUrl', image_focus: 'imageFocus' },
-  themes: { columns: 'columns' },
-  actions: { columns: 'columns' },
+  themes: { title: 'title', columns: 'columns' },
+  actions: { title: 'title', columns: 'columns' },
   socialFeed: { title: 'title', instagramUsername: 'instagramUsername' },
   contact: { title: 'title', image: 'backgroundImageUrl', image_focus: 'backgroundFocus' },
-  posts: { title: 'title', columns: 'columns' },
+  posts: { title: 'title', button: 'linkLabel', columns: 'columns' },
 };
 
 /** Card field → Y key; an action card's `title` is its button text. */

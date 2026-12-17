@@ -178,7 +178,12 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
       };
     case 'posts':
       // Which articles it shows comes from the blog (`blog_lesen`), not from the block.
-      return { ...base, title: block.title, ...(block.columns ? { columns: block.columns } : {}) };
+      return {
+        ...base,
+        title: block.title,
+        ...(block.linkLabel ? { button: block.linkLabel } : {}),
+        ...(block.columns ? { columns: block.columns } : {}),
+      };
     case 'highlights':
     case 'milestones':
       return {
@@ -208,6 +213,7 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
     case 'themes':
       return {
         ...base,
+        ...(block.title ? { title: block.title } : {}),
         ...(block.columns ? { columns: block.columns } : {}),
         items: block.items.map((item) => ({
           id: item.id,
@@ -220,6 +226,7 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
     case 'actions':
       return {
         ...base,
+        ...(block.title ? { title: block.title } : {}),
         ...(block.columns ? { columns: block.columns } : {}),
         items: block.items.map((item) => ({
           id: item.id,
