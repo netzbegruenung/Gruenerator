@@ -55,6 +55,7 @@ const reset = () =>
     sidebarTab: null,
     focusedField: null,
     highlightedElement: null,
+    previewScrolled: false,
     dockMenu: null,
   });
 
@@ -186,6 +187,27 @@ describe('site sidebar', () => {
       'aria-expanded',
       'false'
     );
+  });
+
+  it('shrinks to a small pill while the preview is scrolled down, as on iOS 26', async () => {
+    setViewport(true);
+    const { user, container } = renderSidebar();
+    const nav = screen.getByRole('navigation', { name: 'Bereiche der Website' });
+    act(() => useEditorStore.getState().setPreviewScrolled(true));
+    expect(within(nav).getAllByRole('button')).toHaveLength(1);
+    expect(await axe(container)).toHaveNoViolations();
+    // A tap opens it again, until the preview has scrolled back up.
+    await user.click(within(nav).getByRole('button', { name: 'Bereiche einblenden' }));
+    expect(within(nav).getByRole('button', { name: 'Einstellungen' })).toBeInTheDocument();
+    act(() => useEditorStore.getState().setPreviewScrolled(false));
+    act(() => useEditorStore.getState().setPreviewScrolled(true));
+    expect(within(nav).getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('stays full on the desktop rail while the preview is scrolled', () => {
+    renderSidebar();
+    act(() => useEditorStore.getState().setPreviewScrolled(true));
+    expect(screen.getByRole('button', { name: 'Einstellungen' })).toBeInTheDocument();
   });
 
   describe('layers entry', () => {

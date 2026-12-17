@@ -36,7 +36,9 @@ import { InsertHandle } from './canvas/InsertHandle';
 import { useAnchorRect } from './canvas/useAnchorRect';
 import { CANVAS_DEVICE_WIDTH, EditorHeader, type CanvasDevice } from './EditorHeader';
 import { EditorSkeleton } from './EditorSkeleton';
+import { TOUCH_TEXT } from './EditorTopBar';
 import { PageDock } from './floating/PageDock';
+import { useScrollCollapse } from './floating/scrollCollapse';
 import { PreviewDialog } from './PreviewDialog';
 import { usePublishControls } from './publish/usePublishControls';
 import { SiteShareDialog } from './share/SiteShareDialog';
@@ -53,6 +55,11 @@ function DraftPreview({ site, editable }: { site: SiteData; editable: boolean })
   const page = useCurrentPage();
   const setPage = useEditorStore((s) => s.setPage);
   const [frameDoc, setFrameDoc] = useState<Document | null>(null);
+  // Scrolling down makes the phone's tab bar small (as on iOS 26) and closes a menu over it.
+  const scrolled = useScrollCollapse(frameDoc, () => useEditorStore.getState().openDockMenu(null));
+  const setPreviewScrolled = useEditorStore((s) => s.setPreviewScrolled);
+  useEffect(() => setPreviewScrolled(scrolled), [scrolled, setPreviewScrolled]);
+  useEffect(() => () => setPreviewScrolled(false), [setPreviewScrolled]);
   // On a phone the tab bar floats over the bottom of the preview (12px + 64px): the page gets
   // that much room at its end, so its last block can scroll clear of the bar. A sheet open
   // docks the bar under it, then the room is not needed.
@@ -442,6 +449,7 @@ export function SiteEditor({
                     ref={shareButtonRef}
                     variant="ghost"
                     size="sm"
+                    className={TOUCH_TEXT}
                     onClick={() => openShare(shareButtonRef.current)}
                     title="Teilen"
                   >

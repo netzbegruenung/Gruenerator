@@ -46,6 +46,8 @@ interface EditorState {
   sidebarTab: SidebarTabId | null;
   /** The page bar's open menu over the preview (pages, block order); null when none is. */
   dockMenu: DockMenu | null;
+  /** The preview is scrolled down (`useScrollCollapse`): bars over it make themselves small. */
+  previewScrolled: boolean;
   /** A field to focus once its form is mounted (publish issues jump there). */
   focusedField: FocusedField | null;
   highlightedElement: FocusedField | null;
@@ -62,6 +64,7 @@ interface EditorState {
   openElementPanel: (panel: ElementPanel | null) => void;
   openSidebarTab: (tab: SidebarTabId | null) => void;
   openDockMenu: (menu: DockMenu | null) => void;
+  setPreviewScrolled: (scrolled: boolean) => void;
   /** Opens the form that holds `path` and focuses the field there. */
   focusPath: (panel: EditorPanel, path: string) => void;
   setHighlightedElement: (element: FocusedField | null) => void;
@@ -90,6 +93,7 @@ export const useEditorStore = create<EditorState>((set) => ({
   elementPanel: null,
   sidebarTab: null,
   dockMenu: null,
+  previewScrolled: false,
   focusedField: null,
   highlightedElement: null,
   insertPreview: null,
@@ -128,6 +132,7 @@ export const useEditorStore = create<EditorState>((set) => ({
     })),
 
   openDockMenu: (dockMenu) => set({ dockMenu }),
+  setPreviewScrolled: (previewScrolled) => set({ previewScrolled }),
 
   focusPath: (panel, path) =>
     set(

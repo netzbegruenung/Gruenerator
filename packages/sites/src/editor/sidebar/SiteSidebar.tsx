@@ -48,6 +48,8 @@ export function SiteSidebarTabs({
   const setMenu = useEditorStore((s) => s.openDockMenu);
   // A sheet open: the floating bar docks under it instead of covering its bottom.
   const sheetOpen = useEditorStore((s) => s.sidebarTab !== null || s.elementPanel !== null);
+  // Outside the blog, where the page preview scrolls.
+  const previewScrolled = useEditorStore((s) => s.previewScrolled) && !blogOpen;
   const navRef = useRef<HTMLElement>(null);
   // The layers belong to the page editor, not to the blog workspace.
   const showLayers = isMobile && layersOn && handle !== undefined && !blogOpen;
@@ -82,6 +84,7 @@ export function SiteSidebarTabs({
         ariaLabel="Bereiche der Website"
         navRef={navRef}
         docked={sheetOpen}
+        minimized={previewScrolled && !layersOpen}
         extra={
           showLayers
             ? {
