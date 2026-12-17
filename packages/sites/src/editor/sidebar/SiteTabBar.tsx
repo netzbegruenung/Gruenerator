@@ -4,6 +4,8 @@ import { memo, useState, type CSSProperties, type Ref } from 'react';
 import { type IconType } from 'react-icons';
 import { FiMenu } from 'react-icons/fi';
 
+import { GLASS } from '../floating/glass';
+
 /** One more phone-only entry after the tabs (not a tab: it opens a menu above the bar). */
 export interface SiteTabBarExtra {
   icon: IconType;
@@ -32,11 +34,11 @@ interface SiteTabBarProps<Id extends string> {
   minimized?: boolean;
 }
 
-/** Width of one tab in the floating bar: room for „Einstellungen“ (63px) and the icon pill. */
+/** Width of one tab in the floating bar: room for „Einstellungen“ at 10px (58px). */
 const TAB_WIDTH = 68;
 
 const PHONE_TAB =
-  'flex min-h-11 min-w-0 flex-1 basis-0 cursor-pointer select-none flex-col items-center justify-center gap-0.5 rounded-[22px] border-none bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-600';
+  'flex min-h-11 min-w-0 flex-1 basis-0 cursor-pointer select-none flex-col items-center justify-center gap-0.5 rounded-full border-none bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-600';
 
 function PhoneEntry({
   icon: Icon,
@@ -62,7 +64,10 @@ function PhoneEntry({
       type="button"
       className={cn(
         PHONE_TAB,
-        active ? 'text-[var(--editor-active-fg)]' : 'text-[var(--editor-text-secondary)]'
+        'transition-colors duration-150 motion-reduce:transition-none',
+        active
+          ? 'bg-black/[0.07] text-[var(--editor-active-fg)] dark:bg-white/[0.12]'
+          : 'text-foreground/80'
       )}
       onClick={onClick}
       aria-label={ariaLabel}
@@ -70,15 +75,8 @@ function PhoneEntry({
       aria-controls={controls ? SIDEBAR_PANEL_ID : undefined}
       data-tour={tour}
     >
-      <span
-        className={cn(
-          'flex h-8 w-[52px] items-center justify-center rounded-2xl transition-colors duration-150 motion-reduce:transition-none',
-          active && 'bg-[var(--editor-active-bg)]'
-        )}
-      >
-        <Icon size={20} />
-      </span>
-      <span className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-bold tracking-[-0.01em]">
+      <Icon size={22} aria-hidden="true" />
+      <span className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-[10px] font-semibold">
         {label}
       </span>
     </button>
@@ -109,12 +107,12 @@ function SiteTabBarImpl<Id extends string>({
     const active = tabs.find((tab) => tab.id === activeTab) ?? null;
     const SmallIcon = active?.icon ?? FiMenu;
     const count = tabs.length + (extra ? 1 : 0);
-    // As wide as its tabs (68px each, 2px apart, 6px padding), centred; never wider than the
-    // screen less 12px each side. Small: a 56px pill at the left edge. Width and position are
+    // As wide as its tabs (68px each, 2px apart, 4px padding), centred; never wider than the
+    // screen less 12px each side. Small: a 48px circle at the left edge. Width and position are
     // numbers, so the change between them animates.
-    const full = count * TAB_WIDTH + (count - 1) * 2 + 12;
+    const full = count * TAB_WIDTH + (count - 1) * 2 + 8;
     const size: CSSProperties = small
-      ? { width: 56 }
+      ? { width: 48 }
       : { width: `min(${full}px, calc(100% - 24px))` };
     const place: CSSProperties = docked
       ? {}
@@ -126,9 +124,10 @@ function SiteTabBarImpl<Id extends string>({
         data-suppress-feedback-launcher=""
         style={{ ...size, ...place }}
         className={cn(
-          'z-[110] flex items-stretch gap-0.5 rounded-[28px] bg-white shadow-xl ring-1 ring-black/5 dark:bg-grey-900 dark:ring-white/10',
+          'z-[110] flex items-stretch gap-0.5 rounded-full',
+          GLASS,
           'transition-[left,width,height] duration-[280ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none',
-          small ? 'h-14 p-1' : 'h-16 px-1.5 py-1',
+          small ? 'h-12 p-0.5' : 'h-[62px] p-1',
           // A sheet open: the bar sits in the flow under it, at the same place on the screen.
           docked
             ? 'relative order-2 mx-auto mb-[calc(12px+env(safe-area-inset-bottom))] flex-none'
@@ -143,10 +142,7 @@ function SiteTabBarImpl<Id extends string>({
               active ? `Bereiche einblenden, offen: ${active.label}` : 'Bereiche einblenden'
             }
             aria-expanded={false}
-            className={cn(
-              PHONE_TAB,
-              active ? 'text-[var(--editor-active-fg)]' : 'text-[var(--editor-text-secondary)]'
-            )}
+            className={cn(PHONE_TAB, 'text-[var(--editor-active-fg)]')}
           >
             <SmallIcon size={22} aria-hidden="true" />
           </button>

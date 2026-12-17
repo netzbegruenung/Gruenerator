@@ -11,6 +11,7 @@ import { useEditorStore, type DockMenu } from '../../stores/editorStore';
 import { PagesMenu } from '../sidebar/PagePanel';
 import { useCurrentPage } from '../useCurrentPage';
 
+import { GLASS } from './glass';
 import { LayersMenu, keepOpenFor } from './LayersMenu';
 import { useScrollCollapse } from './scrollCollapse';
 
@@ -115,7 +116,8 @@ export function PageDock({
             if (!event.currentTarget.contains(event.relatedTarget)) setHold(false);
           }}
           className={cn(
-            'absolute bottom-10 left-1/2 z-30 flex h-14 max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-0.5 rounded-[28px] bg-white px-1.5 shadow-xl ring-1 ring-black/5 dark:bg-grey-900 dark:ring-white/10',
+            'absolute bottom-10 left-1/2 z-30 flex h-14 max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-0.5 rounded-[28px] px-1.5',
+            GLASS,
             // On a phone it sits bottom right, above the floating tab bar (12px + 64px + gap),
             // and gets out of the way while scrolling down.
             'max-canvas-mobile:right-3 max-canvas-mobile:bottom-[calc(88px+env(safe-area-inset-bottom))] max-canvas-mobile:left-auto max-canvas-mobile:translate-x-0',

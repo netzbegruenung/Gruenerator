@@ -171,7 +171,7 @@ describe('site sidebar', () => {
     setViewport(true);
     const { user, container } = renderSidebar();
     const nav = screen.getByRole('navigation', { name: 'Bereiche der Website' });
-    expect(nav).toHaveClass('absolute', 'rounded-[28px]', 'shadow-xl');
+    expect(nav).toHaveClass('absolute', 'rounded-full', 'backdrop-blur-xl');
     expect(nav).not.toHaveClass('order-2');
     expect(await axe(container)).toHaveNoViolations();
     await user.click(screen.getByRole('button', { name: 'Einstellungen' }));
