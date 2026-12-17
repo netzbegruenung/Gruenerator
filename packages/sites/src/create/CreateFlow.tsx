@@ -128,7 +128,7 @@ function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
 /** One picture of the phone; the layers cross-fade, the visible one takes the pointer. */
 function Layer({ on, children }: { on: boolean; children: ReactNode }) {
   return (
-    <div className="site-create__layer" data-on={on} aria-hidden={!on}>
+    <div className="site-create__layer" data-on={on} inert={!on}>
       {children}
     </div>
   );

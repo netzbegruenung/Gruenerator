@@ -16,15 +16,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import AxeBuilder from '@axe-core/playwright';
-import {
-  SITE_CREATED_EVENT,
-  SITE_SKETCH_EVENT,
-  siteDraftToSnapshotSource,
-  transformAiResponse,
-  type SiteCreatedEventDetail,
-  type SiteSketchEventDetail,
-  type SupportedLocale,
-} from '@gruenerator/contracts';
+import { siteDraftToSnapshotSource, type SupportedLocale } from '@gruenerator/contracts';
 import { test, expect, type Page } from '@playwright/test';
 import { type Spec } from 'axe-core';
 
@@ -100,23 +92,29 @@ test.describe('Sites: Zugang und Anlegen', () => {
     // Without a site the overview hands straight over to creating one.
     await expect(page).toHaveURL(/\/sites\/erstellen$/, { timeout: 15_000 });
 
-    // The creator is a conversation with the model, which has no stand-in here. Play what its
-    // tool cards do instead: `site_skizze` fires a sketch, `site_anlegen` creates the Website
-    // (server-side, here through the stubbed API) and fires the created event.
-    await expect(page.getByRole('button', { name: 'Starten' })).toBeVisible({ timeout: 15_000 });
-    const fire = (type: string, detail: SiteSketchEventDetail | SiteCreatedEventDetail) =>
-      page.evaluate(({ type, detail }) => window.dispatchEvent(new CustomEvent(type, { detail })), {
-        type,
-        detail,
-      });
-    await fire(SITE_SKETCH_EVENT, { name: 'Anna Beispiel', ueber: DESCRIPTION });
-    await expect(page.getByText('Anna Beispiel').first()).toBeVisible();
+    // The creator shows a sample page once the input is touched, then builds the site block by
+    // block from the stubbed generation. Reduced motion shortens each block's dwell.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const input = page.getByRole('textbox', { name: 'Über dich' });
+    await expect(input).toBeVisible({ timeout: 15_000 });
+    await input.click();
+    await expect(page.locator('.site-create__page')).toBeVisible();
     {
-      // The phone's lines fade in over 0.5 s; measure them settled, as reduced motion shows them.
-      await page.emulateMedia({ reducedMotion: 'reduce' });
       const { violations } = await wcagAxe(page).analyze();
       expect(violations, violations.map((v) => `${v.id}: ${v.help}`).join('\n')).toEqual([]);
     }
+    await input.fill(DESCRIPTION);
+    await page.getByRole('button', { name: 'Absenden' }).click();
+
+    const openEditor = page.getByRole('button', { name: 'Im Editor bearbeiten' });
+    await expect(openEditor).toBeVisible({ timeout: 30_000 });
+    const handle = state.site?.subdomain ?? '';
+    expect(state.createBodies[0]).toMatchObject({
+      subdomain: handle,
+      site_title: GENERATED.hero.heading,
+    });
+    await openEditor.click();
+    await expect(page).toHaveURL(new RegExp(`/sites/${handle}$`));
 
     const call = (method: string, path: string, body: unknown) =>
       page.evaluate(
@@ -130,20 +128,6 @@ test.describe('Sites: Zugang und Anlegen', () => {
         },
         { method, path, body }
       );
-    expect(
-      // The page `site_anlegen` builds from the model's content.
-      await call('POST', '/api/sites/create', {
-        subdomain: HANDLE,
-        ...transformAiResponse(GENERATED),
-      })
-    ).toBe(200);
-    await fire(SITE_CREATED_EVENT, { adresse: HANDLE });
-    await page.getByRole('button', { name: 'Im Editor öffnen' }).click();
-    await expect(page).toHaveURL(new RegExp(`/sites/${HANDLE}$`));
-    expect(state.createBodies[0]).toMatchObject({
-      subdomain: HANDLE,
-      site_title: GENERATED.hero.heading,
-    });
 
     // Edit and publish through the stubbed API; the editor needs Hocuspocus.
     const headline = 'Zusammen für Musterstadt';
@@ -154,7 +138,7 @@ test.describe('Sites: Zugang und Anlegen', () => {
     expect(state.snapshot?.tagline).toBe(headline);
 
     const publicPage = await context.newPage();
-    await publicPage.goto(`${PUBLIC_ORIGIN}/${HANDLE}`);
+    await publicPage.goto(`${PUBLIC_ORIGIN}/${handle}`);
     await expect(publicPage.locator('main')).toBeVisible();
     await expect(publicPage.locator('html')).toHaveAttribute('lang', 'de-DE');
     await expect(publicPage.getByText(headline).first()).toBeVisible();
