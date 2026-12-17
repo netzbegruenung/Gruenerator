@@ -255,9 +255,9 @@ export interface WrapToolsContext {
    *  ein laufendes Werkzeug blockiert den Stream legitim und darf nicht als
    *  hängende Lane gelten. Ohne diesen Haken bleibt die Uhr einfach stumm. */
   toolActivity?: ToolActivity;
-  /** Per-tool overrides for tools whose honest runtime exceeds the generic
-   *  budget — see TOOL_TIMEOUT_OVERRIDES_MS. */
-  perCallTimeoutOverridesMs?: Record<string, number>;
+  /** Eigene Frist je Werkzeug, für Werkzeuge, deren ehrliche Laufzeit die
+   *  allgemeine übersteigt — siehe `toolCallTimeoutMs`. `null` ⇒ `perCallTimeoutMs`. */
+  perCallTimeoutFor?: (toolName: string) => number | null;
   /** Internal structured tools exempt from the near-duplicate heuristic
    *  (same reasoning as the `serverNameFor`-based MCP skip) — see
    *  NEAR_DUPLICATE_EXEMPT_TOOLS. */
@@ -669,7 +669,7 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
         // taub.
         ctx.toolActivity?.begin();
         try {
-          const timeoutMs = ctx.perCallTimeoutOverridesMs?.[toolName] ?? ctx.perCallTimeoutMs;
+          const timeoutMs = ctx.perCallTimeoutFor?.(toolName) ?? ctx.perCallTimeoutMs;
           // Only opted-in tools also see the turn signal (see
           // TURN_ABORTABLE_TOOLS): it carries more than Stop — the approval/ask
           // gates and the hard cap — and would abort sibling calls such as
@@ -716,7 +716,12 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
       // shows up in the server logs instead of vanishing into the single
       // end-of-turn `steps=N` line. Failures log at WARN with the error text.
       const outcomeDetail = summarize(output) ?? (ok ? 'ok' : 'Fehler');
-      const serverTag = server ? ` server="${server}"` : '';
+      // Bei Konnektoren dazu die Namen der Argumente (nie die Werte, die können
+      // persönliche Daten tragen) und die Dauer: ob ein langsamer Aufruf an
+      // fehlenden Parametern lag, stand sonst nirgends (#6456).
+      const serverTag = server
+        ? ` server="${server}" args=[${Object.keys(args).join(',')}] ${durationMs}ms`
+        : '';
       if (ok) {
         // Connector tools log their real content size + preview (not just "ok"),
         // so an empty-but-successful call is unmistakable in the backend.
