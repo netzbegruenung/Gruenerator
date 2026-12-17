@@ -22,7 +22,7 @@ const POINTER_FOCUS_MS = 800;
  * Inline fields keep their own focus and caret, so nothing here prevents the default.
  *
  * A click edits what it lands on: a text field takes the caret without the block toolbar, an
- * image (when `hasImage` says the selection has one) opens its popover. A click on the block
+ * image (when `hasImage` says the selection has one) opens its menu at the pointer. A click on the block
  * itself, around its texts and images, brings the block toolbar. Tabbing in always brings it:
  * the keyboard reaches the block's tools through it.
  */
@@ -65,16 +65,46 @@ export function usePreviewSelection(
       }
       const image = target?.closest?.('img');
       if (image && hasImage?.(selection)) {
-        state.select(selection, { blockToolbar: false, imagePopover: image });
+        // Focus comes before the click; the menu opens with the click, where the pointer is.
+        // (No `instanceof MouseEvent`: the event comes from the frame's window, not this one.)
+        if (event.type === 'click') {
+          const { clientX, clientY } = event as MouseEvent;
+          state.select(selection, {
+            blockToolbar: false,
+            canvasMenu: { x: clientX, y: clientY, image, block: false },
+          });
+        } else {
+          state.select(selection, { blockToolbar: false });
+        }
         return;
       }
       const inText = selection.path !== null && target?.closest?.('[data-inline-edit]') != null;
       state.select(selection, { blockToolbar: !inText });
     };
+    // A right-click opens the menu of what is under it, at the pointer. Inside the text being
+    // written the browser's own menu stays: spelling suggestions, copy and paste.
+    const openMenu = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      const writing = target?.closest?.('[data-inline-edit]');
+      if (writing && writing.contains(doc.activeElement)) return;
+      const selection = selectionAt(target);
+      if (!selection) return;
+      event.preventDefault();
+      const image = target?.closest?.('img') ?? null;
+      useEditorStore.getState().select(selection, {
+        blockToolbar: false,
+        canvasMenu: {
+          x: event.clientX,
+          y: event.clientY,
+          image: image && hasImage?.(selection) ? image : null,
+          block: true,
+        },
+      });
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       const state = useEditorStore.getState();
-      if (state.imagePopover) state.closeImagePopover();
+      if (state.canvasMenu) state.closeCanvasMenu();
       else if (state.elementPanel) state.openElementPanel(null);
       else state.select(null);
     };
@@ -82,12 +112,14 @@ export function usePreviewSelection(
     doc.addEventListener('mousedown', keepCaretOut);
     doc.addEventListener('click', select);
     doc.addEventListener('focusin', select);
+    doc.addEventListener('contextmenu', openMenu);
     doc.addEventListener('keydown', onKeyDown);
     return () => {
       doc.removeEventListener('pointerdown', press, true);
       doc.removeEventListener('mousedown', keepCaretOut);
       doc.removeEventListener('click', select);
       doc.removeEventListener('focusin', select);
+      doc.removeEventListener('contextmenu', openMenu);
       doc.removeEventListener('keydown', onKeyDown);
     };
   }, [doc, hasImage]);

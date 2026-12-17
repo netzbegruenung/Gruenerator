@@ -1,10 +1,8 @@
 import {
-  SITE_BLOCKS_MAX,
   siteBlocksOf,
   siteBlockSpec,
   type SiteBlockType,
   type SiteCardType,
-  type SiteDraft,
 } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
 import { Button } from '@gruenerator/ui';
@@ -29,6 +27,7 @@ import { SITE_BLOCK_UI } from '../blockUi';
 
 import { imageTarget } from './targets';
 import { type AnchorRect } from './useAnchorRect';
+import { useBlockCommands } from './useBlockCommands';
 
 const TOOLBAR_HEIGHT = 44;
 /** Rough width of the widest toolbar, to keep it on the canvas. */
@@ -148,56 +147,40 @@ function BlockTools({
   type: SiteBlockType;
   label: string;
 }) {
-  const actions = useDraftActions();
-  const select = useEditorStore((s) => s.select);
-  const pageBlocks = (d: SiteDraft) =>
-    d.pages.find((page) => page.blocks.some((block) => block.id === blockId))?.blocks ?? [];
-  const index = useDraft((d) => pageBlocks(d).findIndex((block) => block.id === blockId));
-  const count = useDraft((d) => pageBlocks(d).length);
-  const sameType = useDraft((d) => pageBlocks(d).filter((block) => block.type === type).length);
-  const hidden = useDraft((d) => pageBlocks(d)[index]?.hidden === true);
-  const { max } = siteBlockSpec(type);
-  const canCopy = count < SITE_BLOCKS_MAX && (max === null || sameType < max);
+  const commands = useBlockCommands(blockId, type);
+  const { hidden } = commands;
 
   return (
     <>
       <ToolButton
         label={`${label} nach oben`}
-        onClick={() => actions.moveBlock(blockId, index - 1)}
-        disabled={index <= 1}
+        onClick={commands.up.run}
+        disabled={commands.up.disabled}
       >
         <FiArrowUp aria-hidden="true" />
       </ToolButton>
       <ToolButton
         label={`${label} nach unten`}
-        onClick={() => actions.moveBlock(blockId, index + 1)}
-        disabled={index >= count - 1}
+        onClick={commands.down.run}
+        disabled={commands.down.disabled}
       >
         <FiArrowDown aria-hidden="true" />
       </ToolButton>
       <ToolButton
         label={`${label} doppeln`}
-        onClick={() => {
-          const copy = actions.duplicateBlock(blockId);
-          if (copy) select({ blockId: copy, itemId: null, path: null });
-        }}
-        disabled={!canCopy}
+        onClick={commands.copy.run}
+        disabled={commands.copy.disabled}
       >
         <FiCopy aria-hidden="true" />
       </ToolButton>
       <ToolButton
         label={`${label} ${hidden ? 'einblenden' : 'ausblenden'}`}
-        onClick={() => actions.setBlockHidden(blockId, !hidden)}
+        onClick={commands.hide.run}
         pressed={hidden}
       >
         {hidden ? <FiEye aria-hidden="true" /> : <FiEyeOff aria-hidden="true" />}
       </ToolButton>
-      <ToolButton
-        label={`${label} löschen`}
-        onClick={() => {
-          if (actions.removeBlock(blockId)) select(null);
-        }}
-      >
+      <ToolButton label={`${label} löschen`} onClick={commands.remove.run}>
         <FiTrash2 aria-hidden="true" />
       </ToolButton>
     </>

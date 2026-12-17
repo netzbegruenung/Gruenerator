@@ -29,8 +29,8 @@ import { useSitesAssistant, useSitesNativeEditorBar, useSitesPaths } from '../Si
 import { useEditorStore, type EditorSelection } from '../stores/editorStore';
 
 import { SiteAssistantProvider } from './assistant/SiteAssistant';
+import { CanvasMenuAt } from './canvas/CanvasMenu';
 import { CanvasToolbar } from './canvas/CanvasToolbar';
-import { ImageAtCanvas } from './canvas/ImageAtCanvas';
 import { imageTarget } from './canvas/targets';
 import { useAnchorRect } from './canvas/useAnchorRect';
 import { CANVAS_DEVICE_WIDTH, EditorHeader, type CanvasDevice } from './EditorHeader';
@@ -123,11 +123,13 @@ function CanvasOverlay({ doc }: { doc: Document | null }) {
   // A click into a text or onto an image edits it in place; the block's tools stay away.
   const selection = useEditorStore((s) => (s.blockToolbar ? s.selection : null));
   const anchor = useAnchorRect(doc, selection);
-  const image = useEditorStore((s) => s.imagePopover);
-  const imageSelection = useEditorStore((s) => (s.imagePopover ? s.selection : null));
+  const menu = useEditorStore((s) => s.canvasMenu);
+  const menuSelection = useEditorStore((s) => (s.canvasMenu ? s.selection : null));
   return (
     <>
-      {image && imageSelection && <ImageAtCanvas image={image} selection={imageSelection} />}
+      {doc && menu && menuSelection && (
+        <CanvasMenuAt doc={doc} menu={menu} selection={menuSelection} />
+      )}
       {selection && anchor && (
         <CanvasToolbar
           selection={selection}

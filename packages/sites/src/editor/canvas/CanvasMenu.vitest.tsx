@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { BASE_DRAFT, blocksOf } from '../../draft/testDoc';
 import { renderWithDraft } from '../../test/renderWithDraft';
 
-import { ImageAtCanvas } from './ImageAtCanvas';
+import { CanvasMenuAt } from './CanvasMenu';
 
 vi.mock('../../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),
@@ -13,12 +13,16 @@ vi.mock('../../SitesContext', () => ({
 
 const hero = blocksOf(BASE_DRAFT).find((block) => block.type === 'hero')!;
 
-describe('ImageAtCanvas', () => {
+describe('CanvasMenuAt', () => {
   it('opens the image menu right away, and a position is written to the draft', async () => {
     const image = document.createElement('img');
     document.body.append(image);
     const { user, ydoc } = renderWithDraft(
-      <ImageAtCanvas image={image} selection={{ blockId: hero.id, itemId: null, path: null }} />,
+      <CanvasMenuAt
+        doc={document}
+        menu={{ x: 10, y: 10, image, block: false }}
+        selection={{ blockId: hero.id, itemId: null, path: null }}
+      />,
       { profile_image: '/a.png' }
     );
     expect(screen.getByRole('menuitem', { name: 'Bild ändern' })).toBeInTheDocument();
@@ -30,5 +34,18 @@ describe('ImageAtCanvas', () => {
     await user.keyboard('{Enter}');
     expect(decodeSiteDraft(ydoc).profileImageFocus).toEqual({ x: 0, y: 0 });
     image.remove();
+  });
+
+  it('adds the block commands on a right-click, without moving the pinned profile', () => {
+    renderWithDraft(
+      <CanvasMenuAt
+        doc={document}
+        menu={{ x: 10, y: 10, image: null, block: true }}
+        selection={{ blockId: hero.id, itemId: null, path: null }}
+      />
+    );
+    expect(screen.getByRole('menuitem', { name: /bearbeiten$/ })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Löschen' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Bild ändern' })).toBeNull();
   });
 });

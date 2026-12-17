@@ -8,6 +8,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@gruenerator/ui';
+import { FiCrop, FiImage, FiXCircle } from 'react-icons/fi';
 
 /** Which part of a cropped image stays in view, and how to change it. */
 export interface ImageFocusControl {
@@ -51,8 +52,12 @@ export function ImageMenuItems({
     'Eigene Position';
   return (
     <>
-      <DropdownMenuItem onSelect={onPick}>Bild ändern</DropdownMenuItem>
+      <DropdownMenuItem onSelect={onPick}>
+        <FiImage aria-hidden="true" />
+        Bild ändern
+      </DropdownMenuItem>
       <DropdownMenuItem variant="destructive" onSelect={onRemove}>
+        <FiXCircle aria-hidden="true" />
         Entfernen
       </DropdownMenuItem>
       {focus && (
@@ -60,6 +65,7 @@ export function ImageMenuItems({
           <DropdownMenuSeparator />
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
+              <FiCrop aria-hidden="true" />
               Position
               <span className="ml-auto pl-4 text-xs text-grey-500">{position}</span>
             </DropdownMenuSubTrigger>

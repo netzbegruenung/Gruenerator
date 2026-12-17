@@ -41,7 +41,7 @@ beforeEach(() => {
     insertPreview: null,
     insertTarget: null,
     blockToolbar: true,
-    imagePopover: null,
+    canvasMenu: null,
   });
 });
 
@@ -79,7 +79,7 @@ describe('usePreviewSelection', () => {
     });
   });
 
-  it('opens the popover at a clicked image, and a click elsewhere closes it', () => {
+  it('opens the image menu at a clicked image, and a click elsewhere closes it', () => {
     const doc = buildDoc();
     render(<ImageHarness doc={doc} />);
     act(() => doc.getElementById('portrait')?.click());
@@ -87,10 +87,35 @@ describe('usePreviewSelection', () => {
       selection: { blockId: 'hero' },
       blockToolbar: false,
       elementPanel: null,
-      imagePopover: doc.getElementById('portrait'),
+      canvasMenu: { image: doc.getElementById('portrait'), block: false },
     });
     act(() => doc.getElementById('name')?.click());
-    expect(useEditorStore.getState().imagePopover).toBeNull();
+    expect(useEditorStore.getState().canvasMenu).toBeNull();
+  });
+
+  it('opens the menu of what is under a right-click, but leaves the text being written alone', () => {
+    const doc = buildDoc();
+    render(<ImageHarness doc={doc} />);
+    const rightClick = (id: string) => {
+      const event = new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 5,
+        clientY: 6,
+      });
+      act(() => {
+        doc.getElementById(id)?.dispatchEvent(event);
+      });
+      return event;
+    };
+    expect(rightClick('ground').defaultPrevented).toBe(true);
+    expect(useEditorStore.getState().canvasMenu).toEqual({ x: 5, y: 6, image: null, block: true });
+    expect(rightClick('portrait').defaultPrevented).toBe(true);
+    expect(useEditorStore.getState().canvasMenu?.image).toBe(doc.getElementById('portrait'));
+    // A document without a window cannot take focus; stand in for the caret in the name.
+    const name = doc.getElementById('name');
+    Object.defineProperty(doc, 'activeElement', { get: () => name, configurable: true });
+    expect(rightClick('name').defaultPrevented).toBe(false);
   });
 
   it('brings the block toolbar for a click on the block ground, and keeps the caret out', () => {

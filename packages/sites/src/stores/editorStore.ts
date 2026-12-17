@@ -11,6 +11,18 @@ export interface FocusedField {
 }
 
 /** What the person clicked on the page: a block, and inside it a field and/or a card. */
+/**
+ * A menu at the pointer on the canvas. `x`/`y` are in the preview frame's viewport. `image` is
+ * the picture under the pointer, if the selection has one to edit; `block` adds the block's own
+ * commands (a right-click), where a plain click on an image offers only the image's.
+ */
+export interface CanvasMenu {
+  x: number;
+  y: number;
+  image: Element | null;
+  block: boolean;
+}
+
 export interface EditorSelection {
   blockId: string;
   /** Id of the theme card or action tile under the click. */
@@ -60,8 +72,8 @@ interface EditorState {
    * image in place: the block's tools are for a click on the block itself.
    */
   blockToolbar: boolean;
-  /** The image a click is editing in its popover on the canvas; null while none is. */
-  imagePopover: Element | null;
+  /** The menu a click on an image or a right-click opened at the pointer; null while none is. */
+  canvasMenu: CanvasMenu | null;
 
   /** Shows another page: the selection and its panel belong to the old one and are dropped. */
   setPage: (pageId: string | null) => void;
@@ -69,9 +81,9 @@ interface EditorState {
   followPage: (pageId: string | null) => void;
   select: (
     selection: EditorSelection | null,
-    options?: { blockToolbar?: boolean; imagePopover?: Element }
+    options?: { blockToolbar?: boolean; canvasMenu?: CanvasMenu }
   ) => void;
-  closeImagePopover: () => void;
+  closeCanvasMenu: () => void;
   openElementPanel: (panel: ElementPanel | null) => void;
   openSidebarTab: (tab: SidebarTabId | null) => void;
   openDockMenu: (menu: DockMenu | null) => void;
@@ -110,7 +122,7 @@ export const useEditorStore = create<EditorState>((set) => ({
   insertPreview: null,
   insertTarget: null,
   blockToolbar: true,
-  imagePopover: null,
+  canvasMenu: null,
 
   setPage: (pageId) =>
     set((state) =>
@@ -124,28 +136,28 @@ export const useEditorStore = create<EditorState>((set) => ({
   select: (selection, options) =>
     set((state) => {
       const blockToolbar = options?.blockToolbar ?? true;
-      const imagePopover = options?.imagePopover ?? null;
+      const canvasMenu = options?.canvasMenu ?? null;
       if (sameSelection(state.selection, selection)) {
-        return state.blockToolbar === blockToolbar && state.imagePopover === imagePopover
+        return state.blockToolbar === blockToolbar && state.canvasMenu === canvasMenu
           ? state
-          : { blockToolbar, imagePopover };
+          : { blockToolbar, canvasMenu };
       }
       // A panel belongs to the block it was opened for.
       const keepPanel = selection !== null && state.selection?.blockId === selection.blockId;
       return {
         selection,
         blockToolbar,
-        imagePopover,
+        canvasMenu,
         elementPanel: keepPanel ? state.elementPanel : null,
       };
     }),
 
-  closeImagePopover: () => set((state) => (state.imagePopover ? { imagePopover: null } : state)),
+  closeCanvasMenu: () => set((state) => (state.canvasMenu ? { canvasMenu: null } : state)),
 
   openElementPanel: (elementPanel) =>
     set((state) => ({
       elementPanel,
-      imagePopover: elementPanel === null ? state.imagePopover : null,
+      canvasMenu: elementPanel === null ? state.canvasMenu : null,
       sidebarTab: elementPanel === null ? state.sidebarTab : null,
       insertTarget: elementPanel === null ? state.insertTarget : null,
     })),
