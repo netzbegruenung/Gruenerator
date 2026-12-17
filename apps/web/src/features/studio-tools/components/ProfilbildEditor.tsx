@@ -45,6 +45,7 @@ import {
 } from '@gruenerator/ui';
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
+  PiArrowLeft,
   PiArrowsOut,
   PiCameraRotate,
   PiCircle,
@@ -57,6 +58,8 @@ import {
 } from 'react-icons/pi';
 
 import { MoveButtons, type MoveDirection } from '../../../components/common/MoveButtons';
+import { useHostAwareBack } from '../../../hooks/useHostAwareBack';
+import { useNativeEditorBar } from '../../../hooks/useNativeEditorBar';
 import { useAuthStore } from '../../../stores/authStore';
 import { downloadDataUrl } from '../../../utils/downloadFile';
 import { BACKGROUND_ACCEPT } from '../../studio-assets/backgroundImage';
@@ -877,6 +880,17 @@ export function ProfilbildEditor({
   // Gespeichert wird still; die Ansage bleibt für Screenreader.
   useAnnouncement(hasPhoto ? SAVE_STATUS[saveState] : '');
 
+  // In the app the native editor bar carries title and close; its share button downloads, like
+  // the canvas editor's. Without that bar (an app binary from before it) the page keeps its own.
+  const back = useHostAwareBack('/workplace');
+  const nativeBar = useNativeEditorBar({
+    title,
+    canEdit: false,
+    onRename: () => {},
+    ...(cutout && { onShare: () => void download() }),
+    actions: hasPhoto ? [{ id: 'other-photo', label: 'Anderes Foto', run: onReset }] : [],
+  });
+
   const downloadButton = (
     <Button
       type="button"
@@ -1085,7 +1099,7 @@ export function ProfilbildEditor({
 
   return (
     <div className="flex h-dvh min-h-0 flex-col bg-background text-foreground">
-      {isEmbedded() && !hasPhoto ? null : (
+      {nativeBar ? null : (
         <header
           className={cn(
             'flex-none',
@@ -1094,10 +1108,20 @@ export function ProfilbildEditor({
               : 'grid h-[72px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-md border-b border-border px-6 lg:px-8'
           )}
         >
-          {/* In the app's WebView the native bar carries title and close; the
-            link to the Workplace would only lead out of the pinned page. */}
+          {/* Embedded without the native bar, the link to the Workplace would only lead out
+            of the pinned page: close the WebView instead. */}
           {isEmbedded() ? (
-            <span aria-hidden="true" />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Schließen"
+              title="Schließen"
+              className="shrink-0"
+              onClick={back}
+            >
+              <PiArrowLeft aria-hidden="true" className="size-5" />
+            </Button>
           ) : (
             <div className="flex min-w-0 items-center gap-2">
               <ToolBackLink to="/workplace" label="Zurück zum Workplace" />
