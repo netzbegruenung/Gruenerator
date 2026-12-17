@@ -206,6 +206,7 @@ describe('usePublishControls', () => {
         await screen.findByRole('button', { name: 'Übernehmen und veröffentlichen' })
       );
       expect(screen.getByLabelText('Straße und Hausnummer')).toBeInvalid();
+      expect(screen.getByText('Straße fehlt')).toBeInTheDocument();
       expect(hoisted.updateSite).not.toHaveBeenCalled();
       expect(hoisted.togglePublish).not.toHaveBeenCalled();
     });
@@ -465,8 +466,19 @@ describe('usePublishControls', () => {
     finish();
   });
 
-  it('labels the whole-Impressum issue in German', async () => {
+  it('asks for the Impressum in the dialog when there is none at all', async () => {
     const { user } = setup(site({ legal: null }));
+    await user.click(screen.getByRole('button', { name: 'Veröffentlichen' }));
+    expect(await screen.findByRole('form', { name: 'Nur noch das Impressum' })).toBeInTheDocument();
+  });
+
+  it('labels a whole-Impressum issue from the server in German', async () => {
+    hoisted.togglePublish.mockRejectedValue(
+      new SitePublishError('Veröffentlichen nicht möglich', [
+        { path: 'legal', message: 'Impressumsangaben fehlen' },
+      ])
+    );
+    const { user } = setup(site());
     await user.click(screen.getByRole('button', { name: 'Veröffentlichen' }));
     expect(await screen.findByRole('button', { name: /^Impressum: / })).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: /Das fehlt noch/ })).toBeInTheDocument();

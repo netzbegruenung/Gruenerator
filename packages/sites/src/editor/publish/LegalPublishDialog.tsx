@@ -48,8 +48,10 @@ export function legalPrefill(
 ): { legal: SiteLegalDraft; fromProfile: boolean } {
   const name = legal.name?.trim() ? null : user?.display_name?.trim() || null;
   const email = legal.email?.trim() ? null : user?.email?.trim() || null;
+  // Empty strings, not missing keys: the schema then names each gap („Straße fehlt“).
+  const blank = { name: '', street: '', postal_code: '', city: '', email: '' };
   return {
-    legal: { ...legal, ...(name ? { name } : {}), ...(email ? { email } : {}) },
+    legal: { ...blank, ...legal, ...(name ? { name } : {}), ...(email ? { email } : {}) },
     fromProfile: name !== null || email !== null,
   };
 }

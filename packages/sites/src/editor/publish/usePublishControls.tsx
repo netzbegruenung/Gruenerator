@@ -138,7 +138,9 @@ export function usePublishControls({
         }
         // A pending Impressum save makes the local issue list stale; the server decides then.
         if (!legal.pending && issues.length > 0) {
-          setLegalOnly(issues.every((issue) => issue.path.startsWith('legal.')));
+          setLegalOnly(
+            issues.every((issue) => issue.path === 'legal' || issue.path.startsWith('legal.'))
+          );
           setIssuesOpen(true);
           return;
         }
