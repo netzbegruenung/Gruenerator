@@ -22,9 +22,9 @@ export type ResearchLocale = 'de-DE' | 'de-AT';
  * crawl should still be allowed to finish its report.
  */
 export interface RunBudget {
-  /** Cheap searches (GreenPT, falling back to Linkup `standard`). */
+  /** Ordinary searches (`webSearch`, default depth). */
   searchesLeft: number;
-  /** Linkup `deep` calls. The costly lane — see DEFAULT_BUDGET. */
+  /** `deep` searches. The costly lane — see DEFAULT_BUDGET. */
   deepSearchesLeft: number;
   /** Page crawls. */
   crawlsLeft: number;
@@ -129,11 +129,9 @@ export interface DeepAgentRunResult {
 /**
  * Ceilings for one run.
  *
- * `deepSearches` is the number that matters for the bill: Linkup's `deep` depth
- * is the only lane here that costs meaningfully more than a cent, so it is
- * capped at two while ordinary searches get two dozen. Linkup's `/v1/research`
- * endpoint (~3 EUR per prompt) is deliberately not reachable from this agent at
- * all — see tools.ts.
+ * `deepSearches` is the number that matters for the bill: the `deep` setting
+ * reads every page in full and is the only lane here that costs noticeably
+ * more, so it is capped at two while ordinary searches get two dozen.
  *
  * ── Why the numbers grew on 11.08.2026 ────────────────────────────────────
  *
@@ -141,8 +139,7 @@ export interface DeepAgentRunResult {
  * eight pages read, and a report the log calls a `Teilbericht` because the hard
  * deadline landed mid-sentence. This turn is allowed to take ten to fifteen
  * minutes — the user is told so before it starts and gets a document, not a
- * chat reply. Searches are cheap by design (GreenPT first, and it now waits for
- * its rate gate instead of dropping to Linkup — see tools.ts), so the binding
+ * chat reply. Searches are cheap by design, so the binding
  * constraint is wall-clock, and that is what these clocks spend.
  *
  * The three clocks are distinct on purpose:
@@ -184,7 +181,7 @@ export const DEFAULT_BUDGET: BudgetLimits = {
 /**
  * A short, cheap run for local testing through the dev auth bypass.
  *
- * Same code path, a fraction of the spend: no Linkup `deep`, a handful of
+ * Same code path, a fraction of the spend: no `deep` search, a handful of
  * searches and reads, four minutes instead of fifteen. Good enough to see
  * whether the loop plans, delegates and files a report — not to judge how
  * thorough a full report is. Below six minutes the subagents never finished

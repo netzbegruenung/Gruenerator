@@ -147,16 +147,16 @@ export async function runSinglePassAnswer({
     sse.send('response_start', { message: PROGRESS_MESSAGES.responseStart });
     sse.send('text_delta', { text: fullText });
   } else if (finalState.deepResearchAnswer) {
-    // @deepresearch: the dossier is ALREADY WRITTEN (see deepResearchTurn.ts)
-    // and is served verbatim as the assistant message. No tool card, no
+    // @deepresearch: the agent's summary — or the notice that it could not
+    // deliver — is ALREADY WRITTEN (see deepAgentTurn.ts) and is served verbatim as the assistant message. No tool card, no
     // artefact — the text lands in the transcript like any other answer, so
     // a follow-up ("kürz mir den zweiten Abschnitt") can actually refer to
     // it. That was impossible with the old research card, where the dossier
     // lived only in a tool result the model never saw.
     //
     // Skipping the synthesis pass is the point, not an optimisation: a model
-    // run over a finished text paraphrases what we just paid for, costs a
-    // second LLM pass, and renumbers citations it has no way to verify.
+    // run over a finished text paraphrases it, costs a second LLM pass, and
+    // renumbers citations it has no way to verify.
     //
     // One delta rather than chunks: the whole text is already in hand, so
     // splitting it would only fake a stream — and the smooth-streaming hook
@@ -165,8 +165,7 @@ export async function runSinglePassAnswer({
     sse.send('response_start', { message: PROGRESS_MESSAGES.responseStart });
     //
     // No `completion` follow-up: that event exists to REPLACE streamed text
-    // after a correction, and there is nothing to correct here — the
-    // out-of-range clamp already ran before the text left deepResearchTurn.
+    // after a correction, and there is nothing to correct here.
     // `done` carries the citations, as on every other path.
     sse.send('text_delta', { text: fullText });
   } else {

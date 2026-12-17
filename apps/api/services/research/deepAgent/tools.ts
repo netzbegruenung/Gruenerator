@@ -4,7 +4,7 @@
  *
  * Thin AI SDK wrappers over the services the chat already uses — no second
  * search client, no second crawler, and in particular no second place that pays
- * Linkup. What is new here is the run budget and the failure policy.
+ * a search engine. What is new here is the run budget and the failure policy.
  *
  * Three rules run through all of them:
  *
@@ -16,10 +16,8 @@
  *    quarter hour on it either. So: one more attempt, and if that fails too, a
  *    tool result that names the failure and tells the model to move on — never a
  *    silent empty answer, which a model reads as "nothing on this exists".
- *  - **Linkup's `/v1/research` endpoint is never called** (~3 EUR per prompt),
- *    and neither is `LinkupService.deepResearch` — its `sourcedAnswer` belongs
- *    to the `@deepresearch` fallback turn, which has its own quota. This agent
- *    only ever reaches `POST /v1/search`, where `deep` is capped at two calls.
+ *  - **Everything goes through the search facade** (`webSearch`), where `deep`
+ *    — whole pages, the expensive setting — is capped at two calls per run.
  */
 
 import { tool, type ToolSet } from 'ai';
@@ -28,7 +26,7 @@ import { z } from 'zod';
 import { createLogger } from '../../../utils/logger.js';
 import { validateUrlForFetch } from '../../../utils/validation/urlSecurity.js';
 import { crawlAndDistill } from '../../search/CrawlingService.js';
-import { canWebSearch, webSearch } from '../../search/webSearch.js';
+import { canWebSearch, webSearch } from '../../search/web/webSearch.js';
 
 import { createNotebookTool } from './notebookTool.js';
 import { budgetSpent, formatHits, remember, type ToolContext } from './toolContext.js';
@@ -64,9 +62,8 @@ const DEEP_SNIPPET_CHARS = 1500;
 /**
  * Hits per `web_suche` call.
  *
- * Not a cost decision: `maxResults` is not a Linkup pricing dimension (depth ×
- * outputType is), and an engine that cannot serve the count is skipped by the
- * provider chain rather than asked for fewer.
+ * An engine that cannot serve the count is skipped by the provider chain rather
+ * than asked for fewer.
  */
 const MAX_SEARCH_RESULTS = 20;
 const DEFAULT_SEARCH_RESULTS = 8;
@@ -77,8 +74,8 @@ const ATTEMPTS = 2;
 /**
  * Tools the lead keeps to itself.
  *
- * `tiefen_suche` is the only genuinely expensive lane in this agent — Linkup
- * `deep`, capped at two calls for the whole run — and the subagents used to get
+ * `tiefen_suche` is the only genuinely expensive lane in this agent — the
+ * `deep` setting, capped at two calls for the whole run — and the subagents used to get
  * the lead's list verbatim. Since delegation runs concurrently, several workers
  * now compete for those two calls: the cap still holds, but which sub-question
  * gets them becomes a race rather than a decision. The lead keeps the tool and
@@ -209,8 +206,8 @@ export function createResearchTools(ctx: ToolContext): ToolSet {
   });
 
   /**
-   * Linkup's `deep` depth: multi-iteration search-and-scrape. Slow (5–30 s) and
-   * the only genuinely expensive call here, hence two per run — enough for the
+   * The `deep` setting: a wider candidate set with every page read in full.
+   * Slower than `web_suche` and the only genuinely expensive call here, hence two per run — enough for the
    * one or two sub-questions that actually need chained retrieval.
    */
   const tiefenSuche = tool({

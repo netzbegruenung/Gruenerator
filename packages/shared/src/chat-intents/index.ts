@@ -352,13 +352,11 @@ export const CHAT_INTENTS: Record<ChatIntentId, ChatIntentDefinition> = {
     },
     // @deepresearch is a VARIANT, not an intent of its own: same class of work,
     // same routing, only the engine and the output shape differ. It must be
-    // asked for by name and is capped per day, because both engines behind it
-    // are expensive: the research agent (`deepAgentTurn`, runs for minutes and
-    // files a document) by default, and — when it lacks a key, or a run yields
-    // nothing — Linkup's `sourcedAnswer` endpoint
-    // (`deepResearchTurn`). A run costs one Baum of the daily budget. Without
-    // this mention no path reaches either, not even the agentic loop: there is
-    // no tool for it.
+    // asked for by name and is capped per day, because the research agent
+    // behind it (`deepAgentTurn`) runs for minutes and files a document. A run
+    // costs one Baum of the daily budget; a run that yields nothing says so and
+    // refunds it. Without this mention no path reaches it, not even the agentic
+    // loop: there is no tool for it.
     variantMentions: [
       {
         slug: 'deepresearch',

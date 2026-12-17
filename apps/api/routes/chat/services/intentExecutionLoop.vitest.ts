@@ -49,12 +49,9 @@ vi.mock('../../../agents/langgraph/ChatGraph/index.js', () => ({
 const runDeepAgentTurn = vi.fn(async () => null);
 vi.mock('./deepAgentTurn.js', () => ({ runDeepAgentTurn: () => runDeepAgentTurn() }));
 
-// The `@deepresearch` engines and the booking they share. Both are stubbed so
-// the budget cases below can drive the VERDICT and watch what the caller does
-// with it — that decision moved out of the engines and into this caller.
-const runDeepResearchTurn = vi.fn(async () => null);
-vi.mock('./deepResearchTurn.js', () => ({ runDeepResearchTurn: () => runDeepResearchTurn() }));
-
+// The `@deepresearch` booking. Stubbed so the budget cases below can drive the
+// VERDICT and watch what the caller does with it — that decision lives in this
+// caller, not in the agent.
 const RESERVED_DAY = '2026-09-18';
 const reserveDeepResearch =
   vi.fn<
@@ -66,6 +63,7 @@ const releaseDeepResearch = vi.fn<(userId: string, day: string) => Promise<void>
 vi.mock('./deepResearchQuota.js', () => ({
   reserveDeepResearch: (userId: string) => reserveDeepResearch(userId),
   releaseDeepResearch: (userId: string, day: string) => releaseDeepResearch(userId, day),
+  DEEP_RESEARCH_UNAVAILABLE_ANSWER: 'Die Tiefenrecherche ist gerade nicht verfügbar.',
   deepResearchQuotaSpentMessage: () =>
     'Dein Tagesbudget von 10 Bäumen ist aufgebraucht – in 5 h 0 min gibt es wieder 10.',
 }));
@@ -125,7 +123,6 @@ beforeEach(() => {
   searchNode.mockClear();
   sse.send.mockClear();
   runDeepAgentTurn.mockClear();
-  runDeepResearchTurn.mockClear();
   reserveDeepResearch.mockReset().mockResolvedValue({ ok: true, status: { day: RESERVED_DAY } });
   releaseDeepResearch.mockReset().mockResolvedValue(undefined);
   scrapeReturnsNothing = false;
@@ -243,8 +240,8 @@ describe('executeIntentPipeline — ein Konnektor-Turn ohne Schleife', () => {
 describe('executeIntentPipeline — the shared @deepresearch booking', () => {
   const deepState = () => buildState({ intent: 'web', deepResearchRequested: true });
 
-  it('books once and lets both engines run on that booking', async () => {
-    await executeIntentPipeline({
+  it('books once and refunds when the agent delivers nothing — with no second engine', async () => {
+    const { finalState } = await executeIntentPipeline({
       classifiedState: deepState(),
       sse: sse as never,
       forcedTool: true,
@@ -253,13 +250,16 @@ describe('executeIntentPipeline — the shared @deepresearch booking', () => {
 
     expect(reserveDeepResearch).toHaveBeenCalledTimes(1);
     expect(runDeepAgentTurn).toHaveBeenCalledTimes(1);
-    expect(runDeepResearchTurn).toHaveBeenCalledTimes(1);
-    // Neither engine delivered, so the Baum goes back — onto the day it was
+    // The agent delivered nothing, so the Baum goes back — onto the day it was
     // booked on, not onto whatever day the turn happens to end in.
     expect(releaseDeepResearch).toHaveBeenCalledWith(expect.any(String), RESERVED_DAY);
+    // A quick web answer in place of the commissioned report would read as the
+    // report; the turn says it could not deliver instead.
+    expect(searchNode).not.toHaveBeenCalled();
+    expect(finalState.deepResearchAnswer).toContain('nicht verfügbar');
   });
 
-  it('skips BOTH engines on a refused booking, with one warning naming one number', async () => {
+  it('skips the agent on a refused booking, with one warning naming one number', async () => {
     reserveDeepResearch.mockResolvedValue({ ok: false, reason: 'exceeded' });
 
     await executeIntentPipeline({
@@ -270,7 +270,6 @@ describe('executeIntentPipeline — the shared @deepresearch booking', () => {
     });
 
     expect(runDeepAgentTurn).not.toHaveBeenCalled();
-    expect(runDeepResearchTurn).not.toHaveBeenCalled();
 
     const warnings = sse.send.mock.calls.filter(([event]) => event === 'warning');
     expect(warnings).toHaveLength(1);

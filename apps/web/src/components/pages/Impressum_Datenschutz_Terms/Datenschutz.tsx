@@ -259,8 +259,8 @@ const Datenschutz = () => {
               <td>GreenPT BV</td>
               <td>Niederlande (Sitz), Frankreich (Verarbeitung, EU)</td>
               <td>
-                KI-Textmodelle, Reranking von Suchergebnissen sowie Audio-/Videotranskription (keine
-                dauerhafte Speicherung)
+                KI-Textmodelle, Ersatz-Websuche, Abruf einzelner Webseiten, Reranking von
+                Suchergebnissen sowie Audio-/Videotranskription (keine dauerhafte Speicherung)
               </td>
             </tr>
             <tr>
@@ -304,14 +304,9 @@ const Datenschutz = () => {
               <td>Bildgenerierung (FLUX)</td>
             </tr>
             <tr>
-              <td>Linkup Technologies SAS</td>
-              <td>Frankreich (EU)</td>
-              <td>agentische Web-Recherche mit Quellenangaben</td>
-            </tr>
-            <tr>
-              <td>SearXNG (selbst gehostet)</td>
-              <td>Deutschland (EU)</td>
-              <td>Metasuche für die Suchfunktion</td>
+              <td>European Perspective SAS (Staan)</td>
+              <td>Frankreich (EU, Hosting bei OVH)</td>
+              <td>Websuche (Suchanfragen; Speicherung 25 Monate)</td>
             </tr>
             <tr>
               <td>GlitchTip (selbst gehostet)</td>
@@ -341,8 +336,8 @@ const Datenschutz = () => {
         Althanstraße 4, 1090 Wien, Österreich (FN 560802i) · KugelAudio GmbH, Rosenthaler Str. 36,
         10178 Berlin, Deutschland (Amtsgericht Charlottenburg, HRB 277989 B) · Melious AI GmbH,
         Universität des Saarlandes, Campus Starterzentrum, Geb. A1.2, 66123 Saarbrücken, Deutschland
-        · Linkup Technologies SAS, 28 avenue des Pépinières, 94260 Fresnes, Frankreich (RCS Créteil
-        930 910 740).
+        · European Perspective SAS (Staan), 42 avenue de la Porte de Clichy, 75017 Paris, Frankreich
+        (RCS Paris 928 439 785).
       </p>
 
       <p>
@@ -589,10 +584,12 @@ const Datenschutz = () => {
       <p>
         Für die Notebook-Funktion werden vom Verantwortlichen bereitgestellte oder von benannten
         Webseiten automatisiert ausgelesene (gescrapte) Inhalte eingelesen, indexiert und für eine
-        KI-gestützte Frage-Antwort-Funktion (Vektorsuche) vorgehalten. Für die Web-Recherche werden
-        Deine Suchanfragen über die selbst gehostete Metasuche (SearXNG) sowie über Linkup
-        Technologies (Frankreich, EU) verarbeitet. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b und lit.
-        f DSGVO.
+        KI-gestützte Frage-Antwort-Funktion (Vektorsuche) vorgehalten. Für die Websuche werden Deine
+        Suchanfragen an Staan (European Perspective SAS, Paris; Verarbeitung ausschließlich auf
+        Servern von OVH in Frankreich) übermittelt, ersatzweise an GreenPT. Abweichend von den
+        übrigen Dienstleistern speichert Staan die Suchanfragen 25 Monate. Schicke deshalb keine
+        personenbezogenen Daten Dritter als Suchanfrage. Einzelne Webseiten, die für eine Antwort
+        gelesen werden, ruft GreenPT ab. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b und lit. f DSGVO.
       </p>
 
       <h3 id="antragsgruen">Antragsgrün-Seiten (experimentell)</h3>

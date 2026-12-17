@@ -27,7 +27,6 @@ import {
   notebookForPrompt,
 } from '../../agents/notebookSourceTools.js';
 import { renderRecipeCatalog } from '../../agents/recipeCatalog.js';
-import { imageDeliveryNote } from '../../agents/searchImageHarvest.js';
 import { offerNote } from '../artifactOffer.js';
 import { withTurnPaste } from '../materialItems.js';
 import { extractTextContent } from '../messageHelpers.js';
@@ -660,15 +659,7 @@ export async function streamAgenticResponse(
           mcpCatalog?.hiddenTools
         ),
       buildRepairSystem: (sources) => buildRepairSystem(sources, synthContext),
-      // The image note rides on the source block because that is the ONLY thing
-      // the tool-less repair writer sees of the tool work — it gets no tool
-      // results. Appended, never registered: an image has no text, so it must
-      // not become a numbered `[N]`.
-      getSourcesBlock: () => {
-        const sources = sourceRegistry.renderAll();
-        const note = imageDeliveryNote(finalState.webImageResults?.length ?? 0);
-        return note ? `${sources}\n\n${note}` : sources;
-      },
+      getSourcesBlock: () => sourceRegistry.renderAll(),
       // Read per step because `rezept_laden` fills the registry mid-loop; the
       // repair writer gets the same via buildRepairSystem. Auch die Notiz
       // „Gegenstand ohne Quelle" (#5141) läuft für das Loop-Modell nur hierüber.

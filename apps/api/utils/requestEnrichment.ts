@@ -10,7 +10,7 @@ import { aiText } from '../services/ai/generate.js';
 import { processAndBuildAttachments } from '../services/attachments/index.js';
 import { extractUrlsFromContent, filterNewUrls, getUrlDomain } from '../services/content/index.js';
 import { extractLocaleFromRequest } from '../services/localization/index.js';
-import { webSearch, type WebSearchHit } from '../services/search/webSearch.js';
+import { webSearch, type WebSearchHit } from '../services/search/web/webSearch.js';
 
 import { getErrorMessage } from './errors/index.js';
 
