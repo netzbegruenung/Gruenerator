@@ -168,6 +168,9 @@ describe('CreateFlow', () => {
     expect(onScreen(screen.getByTestId('spiel'))).toBe(true);
     await user.click(screen.getByLabelText('Über dich'));
     expect(onScreen(screen.getByTestId('spiel'))).toBe(false);
+    // Clicking elsewhere keeps the page: the game does not come back.
+    await user.click(document.body);
+    expect(onScreen(screen.getByTestId('spiel'))).toBe(false);
   });
 
   it('adds a sentence start from a pill and shows the sample page while typing', async () => {

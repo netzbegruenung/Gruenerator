@@ -123,6 +123,83 @@
 .site-create__device--phone .site-create__screen {
   border-radius: 38px;
 }
+.site-create__device--phone .site-create__screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+/* The phone as a browser: status bar and address bar on top, the page below, the home bar over
+   it. System font, as the phone's own chrome is never the site's. */
+.site-create__chrome {
+  flex-shrink: 0;
+  background: #f6f7f6;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  color: #111;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+.site-create__status {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 50px;
+  padding: 4px 26px 0 36px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.site-create__status svg {
+  fill: currentColor;
+}
+.site-create__status-icons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.site-create__island {
+  position: absolute;
+  top: 11px;
+  left: 50%;
+  width: 112px;
+  height: 32px;
+  border-radius: 20px;
+  background: #111;
+  transform: translateX(-50%);
+}
+.site-create__address {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  margin: 2px 12px 8px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.06);
+  font-size: 15px;
+}
+.site-create__address svg {
+  fill: rgba(0, 0, 0, 0.5);
+}
+.site-create__address span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.site-create__page {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.site-create__home {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  width: 134px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.35);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
 .site-create__device--tablet .site-create__screen {
   border-radius: 22px;
 }

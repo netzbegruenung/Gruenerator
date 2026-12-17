@@ -151,14 +151,14 @@ export function CreateFlow({
   ownHandles?: readonly string[];
 }) {
   const { user } = useAuth();
-  const { createSite, isCreating } = useCreateSite();
+  const { createSite, isCreating, publicOrigin } = useCreateSite();
   const navigate = useNavigate();
   const routeState: unknown = useLocation().state;
   const paths = useSitesPaths();
   const { generate, cancel, current, isFlyer, draft } = useSiteGeneration();
   const toast = useToast();
   const [text, setText] = useState('');
-  const [focused, setFocused] = useState(false);
+  const [touched, setTouched] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [photo, setPhoto] = useState('');
   const [paused, setPaused] = useState(prefersReducedMotion);
@@ -307,20 +307,14 @@ export function CreateFlow({
     });
   };
 
-  // Whether the person is in the input (text, pills, attach): the empty page shows meanwhile.
+  // Once the person has been in the input (text, pills, attach), the sample page stays: the game
+  // does not come back when they click elsewhere.
   useEffect(() => {
     const el = prompt.current;
     if (!el) return;
-    const onIn = () => setFocused(true);
-    const onOut = (e: FocusEvent) => {
-      if (!el.contains(e.relatedTarget as Node | null)) setFocused(false);
-    };
+    const onIn = () => setTouched(true);
     el.addEventListener('focusin', onIn);
-    el.addEventListener('focusout', onOut);
-    return () => {
-      el.removeEventListener('focusin', onIn);
-      el.removeEventListener('focusout', onOut);
-    };
+    return () => el.removeEventListener('focusin', onIn);
   }, []);
 
   // The live page first eases back to the top, so the stored site fades in over the same view.
@@ -354,12 +348,13 @@ export function CreateFlow({
   // Done only once every block is on the page.
   const phase: 'empty' | 'build' | 'view' =
     created && caughtUp ? 'view' : running ? 'build' : 'empty';
-  const sketching = phase === 'empty' && (focused || description !== '' || file !== null);
+  const sketching = phase === 'empty' && (touched || description !== '' || file !== null);
   const showGame = phase === 'empty' && !sketching;
   const page =
     phase === 'empty'
       ? sampleDraft(user?.display_name ?? null)
       : insertedDraft(draft, caughtUp ? DRAFT_SECTIONS.length : inserted);
+  const pageHandle = nameToSubdomain(page.hero?.heading ?? '');
   // Plan and status follow the page, not the model: a block counts once it is on the page.
   const status =
     running !== null && failure === null && phase === 'build'
@@ -443,7 +438,10 @@ export function CreateFlow({
               )}
             </div>
           )}
-          <DeviceFrame device={phase === 'empty' ? 'phone' : device}>
+          <DeviceFrame
+            device={phase === 'empty' ? 'phone' : device}
+            address={`${(publicOrigin ?? 'https://grsites.de').replace(/^https?:\/\//, '')}/${created ?? pageHandle}`}
+          >
             <div className="relative h-full w-full">
               <Layer on={showGame}>
                 {phase === 'empty' && (
@@ -456,7 +454,7 @@ export function CreateFlow({
                   design={DESIGN}
                   photo={running?.photo ?? photo}
                   contactEmail={contactEmail}
-                  handle={nameToSubdomain(page.hero?.heading ?? '')}
+                  handle={pageHandle}
                   locale={user?.locale ?? 'de-DE'}
                   // Done: back to the top, where the stored site then fades in.
                   inserted={phase === 'empty' ? null : phase === 'view' ? 0 : inserted}
