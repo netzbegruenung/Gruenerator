@@ -64,13 +64,17 @@ export async function recordSuccessAndMaybeAskForReview(now: number = Date.now()
       ? { ...previous, successes: previous.successes + 1 }
       : { successes: 1, firstSuccessAt: now, lastAskedAt: null, lastAskedVersion: null };
     const version = Constants.expoConfig?.version ?? '0.0.0';
+    // The count is stored before the ask: a rejecting ask must not lose it,
+    // or the threshold is never reached.
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 
     if (shouldAskForReview(state, now, version) && (await StoreReview.isAvailableAsync())) {
+      // Marked as asked before the call: a prompt the OS may already have
+      // shown must not be requested again on every following save.
+      const asked: ReviewState = { ...state, lastAskedAt: now, lastAskedVersion: version };
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(asked));
       await StoreReview.requestReview();
-      state.lastAskedAt = now;
-      state.lastAskedVersion = version;
     }
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (error: unknown) {
     console.warn('[StoreReview] request failed:', getErrorMessage(error));
   }

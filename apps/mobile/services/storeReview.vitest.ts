@@ -83,6 +83,19 @@ describe('recordSuccessAndMaybeAskForReview', () => {
     expect(StoreReview.requestReview).toHaveBeenCalledTimes(1);
   });
 
+  it('behält den Zähler, wenn die Frage scheitert', async () => {
+    vi.mocked(StoreReview.isAvailableAsync).mockRejectedValue(new Error('native'));
+    await recordSuccessAndMaybeAskForReview(T0);
+    await recordSuccessAndMaybeAskForReview(T0 + DAY);
+    await recordSuccessAndMaybeAskForReview(T0 + 3 * DAY);
+    const stored = JSON.parse(
+      (await AsyncStorage.getItem('gruenerator.storeReview.v1')) ?? '{}'
+    ) as ReviewState;
+    expect(stored.successes).toBe(3);
+    vi.mocked(StoreReview.isAvailableAsync).mockReset();
+    vi.mocked(StoreReview.isAvailableAsync).mockResolvedValue(true);
+  });
+
   it('wirft nie', async () => {
     vi.mocked(StoreReview.requestReview).mockRejectedValueOnce(
       new Error('ERR_STORE_REVIEW_FAILED')
