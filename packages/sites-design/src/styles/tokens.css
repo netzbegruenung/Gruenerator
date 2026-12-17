@@ -63,6 +63,27 @@
     --site-hero-scrim-core: 0.62;
     --site-hero-scrim-edge: 0.55;
     --site-hero-header-scrim: 0.6;
+    /* The fades after the text ease out (smoothstep stops) over a long run, so the edge of the
+       darkening is not seen. The text itself stays on the full `edge`/`header` value. */
+    --site-hero-text-scrim: linear-gradient(
+      to right,
+      rgb(0 0 0 / var(--site-hero-scrim-core)) calc(100% - 32rem),
+      rgb(0 0 0 / var(--site-hero-scrim-edge)) calc(100% - 20rem),
+      rgb(0 0 0 / calc(var(--site-hero-scrim-edge) * 0.896)) calc(100% - 16rem),
+      rgb(0 0 0 / calc(var(--site-hero-scrim-edge) * 0.648)) calc(100% - 12rem),
+      rgb(0 0 0 / calc(var(--site-hero-scrim-edge) * 0.352)) calc(100% - 8rem),
+      rgb(0 0 0 / calc(var(--site-hero-scrim-edge) * 0.104)) calc(100% - 4rem),
+      transparent
+    );
+    --site-hero-header-scrim-image: linear-gradient(
+      to bottom,
+      rgb(0 0 0 / var(--site-hero-header-scrim)) 38%,
+      rgb(0 0 0 / calc(var(--site-hero-header-scrim) * 0.896)) 50.4%,
+      rgb(0 0 0 / calc(var(--site-hero-header-scrim) * 0.648)) 62.8%,
+      rgb(0 0 0 / calc(var(--site-hero-header-scrim) * 0.352)) 75.2%,
+      rgb(0 0 0 / calc(var(--site-hero-header-scrim) * 0.104)) 87.6%,
+      transparent
+    );
   }
 
   :root[data-site-locale='de-AT'] {

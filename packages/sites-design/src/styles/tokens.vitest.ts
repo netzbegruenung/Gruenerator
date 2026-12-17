@@ -146,4 +146,23 @@ describe('site tokens', () => {
     const t = resolveGround(locale, 'paper');
     expect(contrast(t['signal-ink'] ?? '', t['signal'] ?? '')).toBeGreaterThanOrEqual(3);
   });
+
+  it.each([
+    ['--site-hero-text-scrim', '--site-hero-scrim-edge'],
+    ['--site-hero-header-scrim-image', '--site-hero-header-scrim'],
+  ])('%s keeps the full %s before it eases out to transparent', (name, alpha) => {
+    const gradient =
+      new RegExp(`${name}:\\s*linear-gradient\\(([^;]*)\\);`).exec(tokensCss)?.[1] ?? '';
+    const stops = gradient.split(/,\s*(?=rgb|transparent)/).slice(1);
+    // The text sits on the plain value; every later stop is a fraction of it, falling to none.
+    const full = stops.findIndex((stop) => stop.includes(`/ var(${alpha}))`));
+    expect(full).toBeGreaterThanOrEqual(0);
+    const factors = stops
+      .slice(full + 1, -1)
+      .map((stop) => Number(/\* ([\d.]+)\)/.exec(stop)?.[1]));
+    expect(factors.length).toBeGreaterThanOrEqual(3);
+    expect(factors.every((f) => f > 0 && f < 1)).toBe(true);
+    expect(factors).toEqual([...factors].sort((a, b) => b - a));
+    expect(stops.at(-1)?.trim()).toBe('transparent');
+  });
 });

@@ -183,7 +183,7 @@ export function SiteHeader({
       {overPhoto && (
         <div
           aria-hidden="true"
-          className="site:pointer-events-none site:absolute site:inset-x-0 site:top-0 site:h-[160%] site:bg-[linear-gradient(to_bottom,rgb(0_0_0/var(--site-hero-header-scrim)),rgb(0_0_0/var(--site-hero-header-scrim))_62%,transparent)]"
+          className="site:pointer-events-none site:absolute site:inset-x-0 site:top-0 site:h-[260%] site:[background-image:var(--site-hero-header-scrim-image)]"
         />
       )}
       <div

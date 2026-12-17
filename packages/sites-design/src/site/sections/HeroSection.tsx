@@ -151,15 +151,16 @@ function ClaimText({ ctx, place }: HeroProps) {
 /**
  * The darkening behind text on the full photo, from the side the text sits on: the black reaches
  * from the left edge to the end of the text (never lighter than `--site-hero-scrim-edge` under a
- * word, enough for body text on a white photo, `photoContrast.vitest.ts`) and fades out 10rem
- * further, so the rest of the photo stays bright. It hangs off the text block (which must be
- * `relative`), the hero's `overflow-hidden` clips it.
+ * word, enough for body text on a white photo, `photoContrast.vitest.ts`) and fades out, eased,
+ * over 20rem (`--site-hero-text-scrim`), so its edge is not seen and the rest of the photo stays
+ * bright. It hangs off the text block (which must be `relative`), the hero's `overflow-hidden`
+ * clips it.
  */
 function TextScrim() {
   return (
     <div
       aria-hidden="true"
-      className="site:absolute site:inset-y-[-100vh] site:-right-40 site:left-[-100vw] site:-z-10 site:bg-[linear-gradient(to_right,rgb(0_0_0/var(--site-hero-scrim-core))_calc(100%-22rem),rgb(0_0_0/var(--site-hero-scrim-edge))_calc(100%-10rem),transparent)]"
+      className="site:absolute site:inset-y-[-100vh] site:-right-80 site:left-[-100vw] site:-z-10 site:[background-image:var(--site-hero-text-scrim)]"
     />
   );
 }
