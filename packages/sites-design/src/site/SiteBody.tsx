@@ -180,6 +180,7 @@ export function SiteBody({
       {blocks.map((block) => (
         <Fragment key={block.id}>
           {renderBlock(ctx, place(block), renderInstagram ?? null)}
+          {edit?.afterBlock?.(block.id)}
         </Fragment>
       ))}
     </SiteShell>

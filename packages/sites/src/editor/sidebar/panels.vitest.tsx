@@ -17,9 +17,27 @@ vi.mock('../../SitesContext', () => ({
 import { BASE_DRAFT, blocksOf } from '../../draft/testDoc';
 import { useEditorStore } from '../../stores/editorStore';
 import { renderWithDraft } from '../../test/renderWithDraft';
+import { useCurrentPage } from '../useCurrentPage';
 
 import { BlocksPanel } from './BlocksPanel';
-import { PagePanel } from './PagePanel';
+import { BlockOutline, PagesMenu } from './PagePanel';
+
+/** The page bar's two menus side by side: the pages (with the shown page's settings) and the order. */
+function PagePanel({
+  selectedBlockId,
+  onSelectBlock,
+}: {
+  selectedBlockId: string | null;
+  onSelectBlock: (blockId: string) => void;
+}) {
+  const page = useCurrentPage();
+  return (
+    <>
+      <PagesMenu handle="vorschau" postsLive={0} onOpenBlog={null} />
+      <BlockOutline page={page} selectedBlockId={selectedBlockId} onSelectBlock={onSelectBlock} />
+    </>
+  );
+}
 
 const types = (ydoc: Parameters<typeof decodeSiteDraft>[0]) =>
   blocksOf(decodeSiteDraft(ydoc)).map((b) => b.type);
@@ -42,15 +60,22 @@ describe('PagePanel', () => {
       'InstagramAusgeblendet',
       'Kontakt',
     ]);
-    expect(screen.queryByRole('group', { name: 'Profil: Aktionen' })).toBeNull();
-    // Every block but the profile has a grip to drag it by.
+    // The profile stays on top: no grip, no actions.
+    expect(screen.queryByRole('button', { name: 'Mehr zu: Profil' })).toBeNull();
+    expect(screen.getByText('immer oben')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Profil verschieben/ })).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Über mich verschieben, Position 2 von 7' })
     ).toBeInTheDocument();
-    const up = screen.getByRole('button', { name: 'Über mich nach oben' });
-    expect(up).toHaveAttribute('aria-disabled', 'true');
-    expect(up).toHaveAccessibleDescription('Das Profil bleibt oben');
+  });
+
+  it('keeps „Nach oben“ off right under the profile', async () => {
+    const { user } = renderWithDraft(<PagePanel selectedBlockId={null} onSelectBlock={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Mehr zu: Über mich' }));
+    expect(screen.getByRole('menuitem', { name: 'Nach oben' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
   });
 
   it('moves, hides and duplicates through the draft operations', async () => {
@@ -60,54 +85,46 @@ describe('PagePanel', () => {
     );
     const before = types(ydoc);
 
-    await user.click(screen.getByRole('button', { name: 'Über mich nach unten' }));
+    const more = async (label: string, item: string) => {
+      await user.click(screen.getByRole('button', { name: `Mehr zu: ${label}` }));
+      await user.click(screen.getByRole('menuitem', { name: item }));
+    };
+
+    await more('Über mich', 'Nach unten');
     expect(types(ydoc).slice(0, 3)).toEqual([before[0], before[2], before[1]]);
 
-    await user.click(screen.getByRole('button', { name: 'Themen ausblenden' }));
+    await user.click(screen.getByRole('button', { name: 'Ausblenden: Themen' }));
     expect(blocksOf(decodeSiteDraft(ydoc)).find((b) => b.type === 'themes')?.hidden).toBe(true);
-    expect(screen.getByRole('button', { name: 'Themen einblenden' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Einblenden: Themen' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Themen doppeln' }));
+    await more('Themen', 'Doppeln');
     expect(types(ydoc).filter((t) => t === 'themes')).toHaveLength(2);
     expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('group', { name: 'Themen 2: Aktionen' })).toBeInTheDocument();
-    // Contact exists once per page: no second one, and the button says why.
-    const dup = screen.getByRole('button', { name: 'Kontakt doppeln' });
-    expect(dup).toHaveAttribute('aria-disabled', 'true');
-    expect(dup).toHaveAccessibleDescription('Gibt es nur einmal pro Seite');
-    await user.click(dup);
-    expect(types(ydoc).filter((t) => t === 'contact')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Mehr zu: Themen 2' })).toBeInTheDocument();
+    // Contact exists once per page: no second one.
+    await user.click(screen.getByRole('button', { name: 'Mehr zu: Kontakt' }));
+    expect(screen.getByRole('menuitem', { name: 'Doppeln' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
   });
 
   it('deletes only after the confirmation', async () => {
     const { user, ydoc } = renderWithDraft(
       <PagePanel selectedBlockId={null} onSelectBlock={() => {}} />
     );
-    await user.click(screen.getByRole('button', { name: 'Hero-Bild löschen' }));
+    await user.click(screen.getByRole('button', { name: 'Mehr zu: Hero-Bild' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Löschen' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Hero-Bild löschen?' });
     expect(types(ydoc)).toContain('heroImage');
     await user.click(within(dialog).getByRole('button', { name: 'Löschen' }));
     expect(types(ydoc)).not.toContain('heroImage');
   });
 
-  it('keeps focus on a move button that reaches the end of the list', async () => {
-    const { user, ydoc } = renderWithDraft(
-      <PagePanel selectedBlockId={null} onSelectBlock={() => {}} />
-    );
-    const last = blocksOf(decodeSiteDraft(ydoc)).at(-2);
-    const label = last?.type === 'socialFeed' ? 'Instagram' : '';
-    const down = screen.getByRole('button', { name: `${label} nach unten` });
-    await user.click(down);
-    expect(screen.getByRole('button', { name: `${label} nach unten` })).toHaveFocus();
-    expect(screen.getByRole('button', { name: `${label} nach unten` })).toHaveAttribute(
-      'aria-disabled',
-      'true'
-    );
-  });
-
   it('moves focus to the next row after a delete', async () => {
     const { user } = renderWithDraft(<PagePanel selectedBlockId={null} onSelectBlock={() => {}} />);
-    await user.click(screen.getByRole('button', { name: 'Hero-Bild löschen' }));
+    await user.click(screen.getByRole('button', { name: 'Mehr zu: Hero-Bild' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Löschen' }));
     await user.click(
       within(screen.getByRole('alertdialog', { name: 'Hero-Bild löschen?' })).getByRole('button', {
         name: 'Löschen',

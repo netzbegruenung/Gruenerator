@@ -33,7 +33,8 @@ describe('VariantPicker', () => {
       [
         ...screen
           .getByRole('radio', { name })
-          .querySelectorAll<HTMLElement>('[aria-hidden="true"] span'),
+          .closest('label')!
+          .querySelectorAll<HTMLElement>('[aria-hidden="true"] .h-1\\.5'),
       ].map((band) => band.style.backgroundColor);
     expect(bands('Dunkel').slice(0, 2)).toEqual(['rgb(255, 255, 255)', 'rgb(0, 85, 56)']);
     expect(bands('Leuchtend')[1]).toBe('rgb(0, 204, 79)');

@@ -1,6 +1,5 @@
 import { siteBlocksOf } from '@gruenerator/contracts';
 
-import { FocalPointPicker } from '../../components/editor/common/FocalPointPicker';
 import { ImageUpload } from '../../components/editor/common/ImageUpload';
 import { useDraft, useDraftActions, useDraftReader } from '../../draft/SiteDraftContext';
 import { type EditorSelection, type ElementPanel } from '../../stores/editorStore';
@@ -20,14 +19,11 @@ function ImageForm({ target }: { target: ImageTarget }) {
         onChange={(url) => target.write(actions, readDraft(), { url })}
         placeholder="Bild"
         aspectRatio={target.aspectRatio}
+        focus={{
+          value: value.focus,
+          onChange: (focus) => target.write(actions, readDraft(), { focus }),
+        }}
       />
-      {value.url && (
-        <FocalPointPicker
-          src={value.url}
-          value={value.focus}
-          onChange={(focus) => target.write(actions, readDraft(), { focus })}
-        />
-      )}
     </div>
   );
 }

@@ -38,6 +38,29 @@ describe('ImageUpload', () => {
     expect(onChange).toHaveBeenCalledWith('');
   });
 
+  it('picks the crop under „Position“, after Ändern and Entfernen', async () => {
+    const onFocus = vi.fn();
+    render(
+      <ImageUpload
+        value="/a.png"
+        onChange={vi.fn()}
+        focus={{ value: { x: 25, y: 75 }, onChange: onFocus }}
+      />
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Bild ändern' }));
+    const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+    expect(items).toEqual(['Bild ändern', 'Entfernen', 'PositionEigene Position']);
+    await userEvent.click(screen.getByRole('menuitem', { name: /Position/ }));
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Unten rechts' }));
+    expect(onFocus).toHaveBeenCalledWith({ x: 100, y: 100 });
+  });
+
+  it('offers no position without a crop to set', async () => {
+    render(<ImageUpload value="/a.png" onChange={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Bild ändern' }));
+    expect(screen.queryByRole('menuitem', { name: /Position/ })).toBeNull();
+  });
+
   it('an empty field opens the one image picker directly; the pick becomes the value', async () => {
     const onChange = vi.fn();
     render(<ImageUpload value="" onChange={onChange} />);

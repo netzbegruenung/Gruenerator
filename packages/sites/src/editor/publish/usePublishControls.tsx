@@ -1,19 +1,30 @@
-import { type SitePublishIssue } from '@gruenerator/contracts';
+import { useIsCanvasMobile } from '@ggraphic/editor-chrome';
+import { type SiteLegalDraft, type SitePublishIssue } from '@gruenerator/contracts';
+import { cn } from '@gruenerator/shared/utils';
 import { Button, Popover, PopoverAnchor, PopoverContent } from '@gruenerator/ui';
 import { type HocuspocusProvider } from '@hocuspocus/provider';
 import { useRef, useState, type ReactNode } from 'react';
 
 import { useDraft } from '../../draft/SiteDraftContext';
-import { settleLegalSave } from '../../hooks/legalSaveGate';
+import {
+  enqueueLegalSave,
+  forgetLegal,
+  rememberedLegal,
+  rememberLegal,
+  settleLegalSave,
+} from '../../hooks/legalSaveGate';
 import { SitePublishError, useSite, useSiteLocale, type SiteData } from '../../hooks/useSite';
 import { useSiteLifecycle } from '../../hooks/useSiteLifecycle';
 import { useToast } from '../../hooks/useToast';
 import { blockIdForPath, parseFieldPath } from '../../preview/fieldPaths';
+import { useAuth } from '../../SitesContext';
 import { useEditorStore } from '../../stores/editorStore';
 import { SitesApiError } from '../../utils/errorHandler';
+import { TOUCH_TEXT } from '../EditorTopBar';
 import { SiteMenu, type SiteMenuEntry } from '../SiteMenu';
 
 import { DeleteSiteDialog, UnpublishSiteDialog } from './DeleteSiteDialog';
+import { LegalPublishDialog, legalPrefill } from './LegalPublishDialog';
 import { PublishIssues } from './PublishIssues';
 import { publishState, type PublishStatus } from './publishState';
 import { waitForSynced } from './waitForSynced';
@@ -40,6 +51,11 @@ interface PublishControlsProps {
   /** Phone only, see `SiteMenu`. */
   badge?: ReactNode;
   note?: ReactNode;
+  /**
+   * The app's bar draws the publish button (`primary`): `button` is then only the invisible
+   * anchor its issue list and Impressum dialog open from.
+   */
+  native?: boolean;
 }
 
 /**
@@ -54,13 +70,21 @@ export function usePublishControls({
   extraEntries = [],
   badge,
   note,
+  native = false,
 }: PublishControlsProps): {
   menu: ReactNode;
+  /** Unpublish and delete confirmations, opened from the menu entries. */
+  dialogs: ReactNode;
   button: ReactNode;
+  /** The menu's entries, for a native "…" menu. */
+  entries: SiteMenuEntry[];
+  /** The publish button as a native bar shows it. */
+  primary: { label: string; disabled: boolean; run: () => void };
 } {
   const locale = useSiteLocale();
   const toast = useToast();
-  const { togglePublish, publicOrigin } = useSite();
+  const { togglePublish, updateSite, publicOrigin } = useSite();
+  const { user } = useAuth();
   const { busy, guarded, unpublish, remove } = useSiteLifecycle(site.id);
   const focusPath = useEditorStore((s) => s.focusPath);
   const draft = useDraft((d) => d);
@@ -72,10 +96,39 @@ export function usePublishControls({
   const pickedIssue = useRef(false);
   const [serverIssues, setServerIssues] = useState<SitePublishIssue[] | null>(null);
   const [issuesOpen, setIssuesOpen] = useState(false);
+  // Only the Impressum is missing: its fields instead of the issue list.
+  const [legalOnly, setLegalOnly] = useState(false);
   const [unpublishOpen, setUnpublishOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   const shownIssues = serverIssues ?? issues;
+  const prefill = legalPrefill(rememberedLegal(site.id) ?? site.legal ?? {}, user);
+
+  const failed = (error: unknown) => {
+    if (error instanceof SitePublishError) {
+      setServerIssues(error.issues);
+      setLegalOnly(false);
+      setIssuesOpen(true);
+    } else if (error instanceof SitesApiError && error.status === 503) {
+      publishErrorId.current = toast.error('Veröffentlichen gerade nicht möglich', error.message);
+    } else {
+      toast.error('Veröffentlichen fehlgeschlagen');
+    }
+  };
+
+  /** The draft is checked: wait for it to be stored, then publish. */
+  const send = async () => {
+    try {
+      await waitForSynced(provider, PUBLISH_SYNC_TIMEOUT_MS);
+    } catch {
+      toast.error(NOT_SAVED_MESSAGE);
+      return;
+    }
+    await togglePublish({ id: site.id, publish: true });
+    if (publishErrorId.current !== null) toast.remove(publishErrorId.current);
+    publishErrorId.current = null;
+    toast.success('Website veröffentlicht');
+  };
 
   const publish = () =>
     guarded(async () => {
@@ -88,31 +141,40 @@ export function usePublishControls({
         }
         // A pending Impressum save makes the local issue list stale; the server decides then.
         if (!legal.pending && issues.length > 0) {
-          setIssuesOpen(true);
-          return;
-        }
-        try {
-          await waitForSynced(provider, PUBLISH_SYNC_TIMEOUT_MS);
-        } catch {
-          toast.error(NOT_SAVED_MESSAGE);
-          return;
-        }
-        await togglePublish({ id: site.id, publish: true });
-        if (publishErrorId.current !== null) toast.remove(publishErrorId.current);
-        publishErrorId.current = null;
-        toast.success('Website veröffentlicht');
-      } catch (error) {
-        if (error instanceof SitePublishError) {
-          setServerIssues(error.issues);
-          setIssuesOpen(true);
-        } else if (error instanceof SitesApiError && error.status === 503) {
-          publishErrorId.current = toast.error(
-            'Veröffentlichen gerade nicht möglich',
-            error.message
+          setLegalOnly(
+            issues.every((issue) => issue.path === 'legal' || issue.path.startsWith('legal.'))
           );
-        } else {
-          toast.error('Veröffentlichen fehlgeschlagen');
+          setIssuesOpen(true);
+          return;
         }
+        await send();
+      } catch (error) {
+        failed(error);
+      }
+    });
+
+  /** Saves the Impressum from the dialog (in line with the form's autosaves), then publishes. */
+  const publishWithLegal = (legal: SiteLegalDraft) =>
+    guarded(async () => {
+      try {
+        rememberLegal(site.id, legal);
+        const saved = await enqueueLegalSave(site.id, async () => {
+          try {
+            await updateSite({ id: site.id, data: { legal } });
+            forgetLegal(site.id, legal);
+            return true;
+          } catch {
+            return false;
+          }
+        });
+        if (!saved) {
+          toast.error('Impressum nicht gespeichert', NOT_SAVED_MESSAGE);
+          return;
+        }
+        setIssuesOpen(false);
+        await send();
+      } catch (error) {
+        failed(error);
       }
     });
 
@@ -160,55 +222,88 @@ export function usePublishControls({
     },
   ];
 
+  const isPhone = useIsCanvasMobile();
+  const publishLabel =
+    status === 'live'
+      ? 'Veröffentlicht'
+      : status === 'changed'
+        ? 'Änderungen veröffentlichen'
+        : 'Veröffentlichen';
+
   const button = (
     <Popover open={issuesOpen} onOpenChange={setIssuesOpen}>
       <PopoverAnchor asChild>
-        <Button
-          ref={triggerRef}
-          size="sm"
-          variant={status === 'live' ? 'ghost' : 'default'}
-          onClick={() => void publish()}
-          disabled={status === 'live' || busy}
-          className={status === 'live' ? 'font-normal text-grey-600 dark:text-grey-400' : undefined}
-        >
-          {status === 'live'
-            ? 'Veröffentlicht'
-            : status === 'changed'
-              ? 'Änderungen veröffentlichen'
-              : 'Veröffentlichen'}
-        </Button>
+        {native ? (
+          <span aria-hidden="true" className="block h-0 w-0" />
+        ) : (
+          <Button
+            ref={triggerRef}
+            size="sm"
+            variant={status === 'live' ? 'ghost' : 'default'}
+            onClick={() => void publish()}
+            disabled={status === 'live' || busy}
+            title={publishLabel}
+            className={cn(
+              TOUCH_TEXT,
+              status === 'live' && 'font-normal text-grey-600 dark:text-grey-400'
+            )}
+          >
+            {/* On a phone the long word took the room of the site name; the short one is also
+                the button's name there, so what is seen is what a voice command says. */}
+            {isPhone ? (status === 'live' ? 'Ist live' : 'Live') : publishLabel}
+          </Button>
+        )}
       </PopoverAnchor>
       <PopoverContent
         align="end"
-        className="w-80"
-        aria-labelledby="publish-issues-title"
+        className={
+          legalOnly && serverIssues === null ? 'w-[432px] max-w-[calc(100vw-24px)] p-6' : 'w-80'
+        }
+        aria-labelledby={legalOnly && serverIssues === null ? undefined : 'publish-issues-title'}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
           // After picking an issue the target field owns the focus, not the trigger.
           if (pickedIssue.current) pickedIssue.current = false;
-          else triggerRef.current?.focus();
+          else if (!native) triggerRef.current?.focus();
         }}
       >
-        <PublishIssues issues={shownIssues} draft={draft} onPick={pickIssue} />
+        {legalOnly && serverIssues === null ? (
+          <LegalPublishDialog
+            initial={prefill.legal}
+            fromProfile={prefill.fromProfile}
+            addressNote={
+              site.last_published === null && publicOrigin
+                ? `${publicOrigin.replace(/^https?:\/\//, '')}/${site.subdomain}`
+                : null
+            }
+            busy={busy}
+            onSubmit={(legal) => void publishWithLegal(legal)}
+          />
+        ) : (
+          <PublishIssues issues={shownIssues} draft={draft} onPick={pickIssue} />
+        )}
       </PopoverContent>
     </Popover>
   );
 
   const menu = (
+    <SiteMenu
+      title={siteName}
+      status={{
+        heading: STATUS_LABELS[status],
+        detail: publicOrigin
+          ? `${publicOrigin.replace(/^https?:\/\//, '')}/${site.subdomain}`
+          : null,
+      }}
+      entries={entries}
+      badge={badge}
+      note={note}
+      triggerRef={menuRef}
+    />
+  );
+
+  const dialogs = (
     <>
-      <SiteMenu
-        title={siteName}
-        status={{
-          heading: STATUS_LABELS[status],
-          detail: publicOrigin
-            ? `${publicOrigin.replace(/^https?:\/\//, '')}/${site.subdomain}`
-            : null,
-        }}
-        entries={entries}
-        badge={badge}
-        note={note}
-        triggerRef={menuRef}
-      />
       <UnpublishSiteDialog
         open={unpublishOpen}
         onOpenChange={setUnpublishOpen}
@@ -224,5 +319,15 @@ export function usePublishControls({
     </>
   );
 
-  return { menu, button };
+  return {
+    menu,
+    dialogs,
+    button,
+    entries,
+    primary: {
+      label: publishLabel,
+      disabled: status === 'live' || busy,
+      run: () => void publish(),
+    },
+  };
 }

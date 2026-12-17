@@ -15,6 +15,8 @@ vi.mock('../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1' } }),
   // No host chat: the editor renders without the chat tab and Grünerieren.
   useSitesAssistant: () => null,
+  // Outside the app: no native bar.
+  useSitesNativeEditorBar: () => null,
   useSitesPaths: () => ({
     overview: '/sites',
     site: (handle: string) => `/sites/${handle}`,
@@ -85,7 +87,7 @@ beforeEach(() => {
   });
 });
 
-// The a11y lane exempts /sites/:handle/blog[/:postId] and points here.
+// The a11y lane exempts /sites/:handle/* (blog and article included) and points here.
 describe('blog pages are accessible', () => {
   it('lists the articles', async () => {
     const { container } = renderPage(<BlogPage {...props} />);
@@ -96,6 +98,46 @@ describe('blog pages are accessible', () => {
   it('edits one article', async () => {
     const { container } = renderPage(<ArticleEditorPage {...props} postId="p1" />);
     expect(await screen.findByText('Text des Artikels')).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('blog workspace', () => {
+  it('filters by Alle, Offen and Live and keeps search for longer lists', async () => {
+    renderPage(<BlogPage {...props} />);
+    expect(await screen.findByText('Entwurf zum Haushalt')).toBeInTheDocument();
+    const status = screen.getByLabelText('Status');
+    expect(status).toHaveTextContent('AlleOffenLive');
+    expect(screen.queryByRole('searchbox', { name: 'Artikel suchen' })).toBeNull();
+  });
+
+  it('shows the search from ten articles on', async () => {
+    api.siteBlog.listSitePosts.mockResolvedValue({
+      status: 200,
+      body: {
+        posts: Array.from({ length: 10 }, (_, i) => ({
+          ...POST,
+          id: `p${i}`,
+          title: `Artikel ${i}`,
+        })),
+        siteIsPublished: true,
+      },
+    });
+    renderPage(<BlogPage {...props} />);
+    expect(await screen.findByRole('searchbox', { name: 'Artikel suchen' })).toBeInTheDocument();
+  });
+
+  it('offers the first article and the chat when there is none', async () => {
+    api.siteBlog.listSitePosts.mockResolvedValue({
+      status: 200,
+      body: { posts: [], siteIsPublished: true },
+    });
+    const draftInChat = vi.fn();
+    const { container } = renderPage(<BlogPage {...props} onDraftInChat={draftInChat} />);
+    expect(await screen.findByRole('heading', { name: 'Noch keine Artikel' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ersten Artikel schreiben' })).toBeInTheDocument();
+    screen.getByRole('button', { name: 'Im Chat entwerfen' }).click();
+    expect(draftInChat).toHaveBeenCalledOnce();
     expect(await axe(container)).toHaveNoViolations();
   });
 });

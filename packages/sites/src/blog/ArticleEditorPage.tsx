@@ -31,6 +31,7 @@ import { type Editor, useEditorState } from '@tiptap/react';
 import {
   type Dispatch,
   lazy,
+  type ReactNode,
   type SetStateAction,
   Suspense,
   useCallback,
@@ -68,6 +69,7 @@ import {
   SaveLabel,
   TopBarDivider,
   TopBarIconButton,
+  TOUCH_TEXT,
 } from '../editor/EditorTopBar';
 import { ConfirmAlert } from '../editor/publish/DeleteSiteDialog';
 import { useToast } from '../hooks/useToast';
@@ -75,7 +77,9 @@ import {
   type SitesAssistant,
   type SitesAssistantControls,
   type SitesAssistantTarget,
+  type SitesNativeEditorBarOptions,
   useSitesAssistant,
+  useSitesNativeEditorBar,
   useSitesPaths,
 } from '../SitesContext';
 
@@ -116,7 +120,12 @@ interface ArticleEditorPageProps {
   locale: SupportedLocale;
   publicOrigin: string | null;
   postId: string;
+  /** The site editor's rail, left of the article on a desktop (Chat, Bausteine, Blog …). */
+  rail?: ReactNode;
 }
+
+const noNativeBar = (_options: SitesNativeEditorBarOptions): null => null;
+const noRename = (_title: string): void => {};
 
 export function ArticleEditorPage({ postId, ...rest }: ArticleEditorPageProps) {
   const { data: post, isLoading, error, refetch } = useSitePost(rest.site.id, postId);
@@ -145,6 +154,14 @@ export function ArticleEditorPage({ postId, ...rest }: ArticleEditorPageProps) {
     },
     [refetch]
   );
+  // In the app the site editor's native bar would keep the site's title, menu and publish button,
+  // whose page listener is gone here. The article draws its own bar: the native one only names it.
+  const nativeBar = useSitesNativeEditorBar();
+  (nativeBar?.useBar ?? noNativeBar)({
+    title: nativeBar?.enabled ? post?.title.trim() || 'Artikel' : null,
+    canEdit: false,
+    onRename: noRename,
+  });
   if (isLoading) return <Skeleton className="m-lg h-96" />;
   if (error) return <LoadErrorState onRetry={() => void refetch()} />;
   if (!post) {
@@ -252,6 +269,7 @@ function ArticleEditor({
   onChatDone,
   side,
   setSide,
+  rail,
 }: ArticleEditorProps & {
   /** The chat around the editor, when there is one. */
   chat: SitesAssistant | null;
@@ -548,9 +566,10 @@ function ArticleEditor({
                 variant={nothingToPublish ? 'ghost' : 'default'}
                 aria-pressed={side === 'check'}
                 disabled={publish.isPending || readOnly || nothingToPublish}
-                className={
-                  nothingToPublish ? 'font-normal text-grey-600 dark:text-grey-400' : undefined
-                }
+                className={cn(
+                  TOUCH_TEXT,
+                  nothingToPublish && 'font-normal text-grey-600 dark:text-grey-400'
+                )}
                 onClick={() => {
                   setFocusMode(false);
                   setSide(side === 'check' ? null : 'check');
@@ -564,7 +583,10 @@ function ArticleEditor({
                     <span className="sm:hidden">Veröffentlichen</span>
                   </>
                 ) : (
-                  'Veröffentlichen'
+                  <>
+                    <span className="max-sm:hidden">Artikel veröffentlichen</span>
+                    <span className="sm:hidden">Veröffentlichen</span>
+                  </>
                 )}
               </Button>
             )}
@@ -586,6 +608,8 @@ function ArticleEditor({
       )}
 
       <div className="relative flex min-h-0 flex-1">
+        {/* On a phone the article keeps the whole screen; its keyboard bar sits at the bottom. */}
+        {rail && <div className="flex shrink-0 max-canvas-mobile:hidden">{rail}</div>}
         {showLeft && editor && (
           <aside
             aria-label={left === 'library' ? 'Blöcke' : 'Gliederung'}

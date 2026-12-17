@@ -19,6 +19,21 @@ export interface EditorSelection {
   path: string | null;
 }
 
+/**
+ * A menu at the pointer on the canvas. `x`/`y` are in the preview frame's viewport. `image` is
+ * the picture under the pointer, if the selection has one to edit; `block` adds the block's own
+ * commands (a right-click), where a plain click on an image offers only the image's.
+ */
+export interface CanvasMenu {
+  x: number;
+  y: number;
+  image: Element | null;
+  block: boolean;
+}
+
+/** The menus of the page bar over the preview. */
+export type DockMenu = 'pages' | 'order';
+
 /** The sidebar panel for the selection: the block's form or its image. */
 export type ElementPanel = 'details' | 'image';
 
@@ -41,6 +56,10 @@ interface EditorState {
   elementPanel: ElementPanel | null;
   /** The rail tab open in the sidebar. Never open together with `elementPanel`: one panel. */
   sidebarTab: SidebarTabId | null;
+  /** The page bar's open menu over the preview (pages, block order); null when none is. */
+  dockMenu: DockMenu | null;
+  /** The preview is scrolled down (`useScrollCollapse`): bars over it make themselves small. */
+  previewScrolled: boolean;
   /** A field to focus once its form is mounted (publish issues jump there). */
   focusedField: FocusedField | null;
   highlightedElement: FocusedField | null;
@@ -48,14 +67,27 @@ interface EditorState {
   insertPreview: InsertPreview | null;
   /** The place picked with „+“ on the canvas; null adds after the selection (else at the end). */
   insertTarget: InsertTarget | null;
+  /**
+   * Whether the block toolbar shows for the selection. Off while a click edits a text or an
+   * image in place: the block's tools are for a click on the block itself.
+   */
+  blockToolbar: boolean;
+  /** The menu a click on an image or a right-click opened at the pointer; null while none is. */
+  canvasMenu: CanvasMenu | null;
 
   /** Shows another page: the selection and its panel belong to the old one and are dropped. */
   setPage: (pageId: string | null) => void;
   /** Shows the page a selected block lives on, keeping the selection. */
   followPage: (pageId: string | null) => void;
-  select: (selection: EditorSelection | null) => void;
+  select: (
+    selection: EditorSelection | null,
+    options?: { blockToolbar?: boolean; canvasMenu?: CanvasMenu }
+  ) => void;
+  closeCanvasMenu: () => void;
   openElementPanel: (panel: ElementPanel | null) => void;
   openSidebarTab: (tab: SidebarTabId | null) => void;
+  openDockMenu: (menu: DockMenu | null) => void;
+  setPreviewScrolled: (scrolled: boolean) => void;
   /** Opens the form that holds `path` and focuses the field there. */
   focusPath: (panel: EditorPanel, path: string) => void;
   setHighlightedElement: (element: FocusedField | null) => void;
@@ -83,10 +115,14 @@ export const useEditorStore = create<EditorState>((set) => ({
   selection: null,
   elementPanel: null,
   sidebarTab: null,
+  dockMenu: null,
+  previewScrolled: false,
   focusedField: null,
   highlightedElement: null,
   insertPreview: null,
   insertTarget: null,
+  blockToolbar: true,
+  canvasMenu: null,
 
   setPage: (pageId) =>
     set((state) =>
@@ -97,17 +133,31 @@ export const useEditorStore = create<EditorState>((set) => ({
 
   followPage: (pageId) => set((state) => (state.pageId === pageId ? state : { pageId })),
 
-  select: (selection) =>
+  select: (selection, options) =>
     set((state) => {
-      if (sameSelection(state.selection, selection)) return state;
+      const blockToolbar = options?.blockToolbar ?? true;
+      const canvasMenu = options?.canvasMenu ?? null;
+      if (sameSelection(state.selection, selection)) {
+        return state.blockToolbar === blockToolbar && state.canvasMenu === canvasMenu
+          ? state
+          : { blockToolbar, canvasMenu };
+      }
       // A panel belongs to the block it was opened for.
       const keepPanel = selection !== null && state.selection?.blockId === selection.blockId;
-      return { selection, elementPanel: keepPanel ? state.elementPanel : null };
+      return {
+        selection,
+        blockToolbar,
+        canvasMenu,
+        elementPanel: keepPanel ? state.elementPanel : null,
+      };
     }),
+
+  closeCanvasMenu: () => set((state) => (state.canvasMenu ? { canvasMenu: null } : state)),
 
   openElementPanel: (elementPanel) =>
     set((state) => ({
       elementPanel,
+      canvasMenu: elementPanel === null ? state.canvasMenu : null,
       sidebarTab: elementPanel === null ? state.sidebarTab : null,
       insertTarget: elementPanel === null ? state.insertTarget : null,
     })),
@@ -120,6 +170,9 @@ export const useEditorStore = create<EditorState>((set) => ({
       insertTarget: sidebarTab === 'bausteine' ? state.insertTarget : null,
     })),
 
+  openDockMenu: (dockMenu) => set({ dockMenu }),
+  setPreviewScrolled: (previewScrolled) => set({ previewScrolled }),
+
   focusPath: (panel, path) =>
     set(
       panel === 'page'
@@ -127,7 +180,8 @@ export const useEditorStore = create<EditorState>((set) => ({
             pageId: pageIdOf(path),
             selection: null,
             elementPanel: null,
-            sidebarTab: 'seite',
+            sidebarTab: null,
+            dockMenu: 'pages',
             focusedField: { panel, path },
             insertTarget: null,
             highlightedElement: { panel, path },
@@ -142,6 +196,7 @@ export const useEditorStore = create<EditorState>((set) => ({
             }
           : {
               selection: { blockId: panel, itemId: itemIdOf(path), path },
+              blockToolbar: true,
               elementPanel: 'details',
               sidebarTab: null,
               focusedField: { panel, path },

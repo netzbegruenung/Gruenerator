@@ -41,20 +41,38 @@ const EDITOR_FRAME_CSS = `
 [data-editor-active] { outline: 2px solid var(--site-color-focus); outline-offset: 2px; }
 [data-block-id][data-editor-selected] { outline: 2px solid var(--site-color-focus); outline-offset: -2px; }
 [data-item-id][data-editor-selected] { outline: 3px solid var(--site-color-focus); outline-offset: 3px; }
-/* A hidden block stays on the canvas so it can be shown again: its content dimmed, the note not. */
-[data-editor-hidden] { position: relative; }
-[data-editor-hidden] > * { opacity: 0.4; }
-[data-editor-hidden]::before {
-  content: 'Ausgeblendet'; position: absolute; top: 12px; left: 12px; z-index: 30;
-  padding: 4px 10px; border-radius: 999px; background: #ffffff; color: #1f1f1f;
-  font: 600 14px/1.4 system-ui, sans-serif; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+/* A hidden block stays on the canvas as one narrow row (HiddenBlockRow), so it can be shown again. */
+[data-editor-hidden] { position: relative; padding: 0 !important; background: #f7f7f5 !important; }
+[data-hidden-row] {
+  display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 24px;
+  border-block: 1px dashed #a3a3a0; color: #4a4a48; font: 500 15px/1.4 system-ui, sans-serif;
 }
+[data-hidden-row] button {
+  margin-left: auto; min-height: 44px; padding: 0 18px; border-radius: 999px; cursor: pointer;
+  border: 1px solid #c4c4c0; background: #ffffff; color: #1f1f1f; font: 600 15px/1 system-ui, sans-serif;
+}
+[data-hidden-row] button:hover { background: #efefec; }
+[data-hidden-row] button:focus-visible { outline: 2px solid var(--site-color-focus); outline-offset: 2px; }
 /* Where a block from the picker would land: a line under the block it follows, with its name. */
 [data-editor-insert-after] { position: relative; box-shadow: inset 0 -4px 0 var(--site-color-focus); }
+/* The name sits above the „+“ that straddles the block's lower edge (44px, half of it inside). */
 [data-editor-insert-after]::after {
-  content: attr(data-editor-insert-after); position: absolute; bottom: 12px; left: 50%; z-index: 30;
+  content: attr(data-editor-insert-after); position: absolute; bottom: 32px; left: 50%; z-index: 30;
   transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; background: #2e6b1f;
-  color: #ffffff; font: 600 14px/1.4 system-ui, sans-serif; white-space: nowrap;
+  color: #ffffff; font: 600 14px/1.4 system-ui, sans-serif; white-space: nowrap; pointer-events: none;
+}
+/* The „+“ between two blocks (BlockPlus): a row without height, the button centred on the edge,
+   above the next block. */
+[data-editor-gap] { position: relative; height: 0; z-index: 40; }
+[data-editor-plus] {
+  position: absolute; top: 0; left: 50%; transform: translate(-50%, -50%);
+  display: flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+  padding: 0; border: 2px solid #ffffff; border-radius: 999px; background: #52907a;
+  color: #ffffff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); cursor: pointer;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-editor-plus] { transition: transform 0.15s ease; }
+  [data-editor-plus]:hover { transform: translate(-50%, -50%) scale(1.1); }
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-field] { transition: outline-color 0.15s ease; }

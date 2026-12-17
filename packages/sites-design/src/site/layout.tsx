@@ -26,6 +26,17 @@ export type SiteCopy = ReturnType<typeof siteCopy>;
 export interface SiteEditSlots {
   text(field: string, placeholder: string): ReactNode;
   richText(field: string, placeholder: string): ReactNode;
+  /**
+   * Stands in for a block's content on the editor canvas when the page would not show it: hidden
+   * by hand (a row to show it again), or `empty` until it has something to show („Neueste
+   * Artikel“ without a live article). `titleId` names the section (its `aria-labelledby`).
+   */
+  hiddenBlock?(blockId: string, titleId: string, reason: 'hidden' | 'empty'): ReactNode;
+  /**
+   * After every block on the editor canvas, between it and the next: the „+“ that adds a block
+   * right below. A row of its own, so no block's overflow clips it and it moves with the layout.
+   */
+  afterBlock?(blockId: string): ReactNode;
 }
 
 export interface SectionContext {
@@ -136,6 +147,7 @@ export function Section({
   place,
   ground = place.ground,
   className = '',
+  empty = false,
   children,
 }: {
   ctx: SectionContext;
@@ -143,13 +155,24 @@ export function Section({
   /** Overrides the placed ground when the block paints its own (a hero photo). */
   ground?: SiteGround;
   className?: string;
+  /** Nothing to show yet: the public page leaves the block out, the canvas folds it to a row. */
+  empty?: boolean;
   children: ReactNode;
 }) {
+  const folded = place.block.hidden === true || empty;
+  const hiddenRow =
+    ctx.edit?.hiddenBlock && folded
+      ? ctx.edit.hiddenBlock(
+          place.block.id,
+          `${place.anchor}-titel`,
+          place.block.hidden ? 'hidden' : 'empty'
+        )
+      : null;
   return (
     <section
       data-block-id={place.block.id}
       data-block-type={place.block.type}
-      {...(ctx.edit && place.block.hidden ? { 'data-editor-hidden': '' } : {})}
+      {...(ctx.edit && folded ? { 'data-editor-hidden': '' } : {})}
       id={place.anchor}
       aria-labelledby={`${place.anchor}-titel`}
       data-ground={ground}
@@ -157,7 +180,7 @@ export function Section({
       {...(place.joinedBelow ? { 'data-joined-below': '' } : {})}
       className={`${className} ${JOIN}`}
     >
-      {children}
+      {hiddenRow ?? children}
     </section>
   );
 }

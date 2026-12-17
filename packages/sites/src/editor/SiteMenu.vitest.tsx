@@ -51,4 +51,24 @@ describe('SiteMenu', () => {
     await waitFor(() => expect(onPreview).toHaveBeenCalledWith(trigger));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('on a phone shows the first name, reads the whole name, and skips app-only entries', async () => {
+    mobile.value = true;
+    const user = userEvent.setup();
+    render(
+      <SiteMenu
+        title="Anna Beispiel"
+        entries={[
+          { key: 'preview', label: 'Vorschau', onSelect: () => {}, nativeOnly: true },
+          { key: 'delete', label: 'Website löschen', onSelect: () => {}, destructive: true },
+        ]}
+      />
+    );
+    const trigger = screen.getByRole('button', { name: /Anna Beispiel/ });
+    expect(trigger.querySelector('[aria-hidden="true"]')).toHaveTextContent(/^Anna$/);
+
+    await user.click(trigger);
+    await screen.findByRole('button', { name: 'Website löschen' });
+    expect(screen.queryByRole('button', { name: 'Vorschau' })).toBeNull();
+  });
 });
