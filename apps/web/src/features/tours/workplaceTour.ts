@@ -119,7 +119,7 @@ export function startWorkplaceTour(navigate: NavigateFn, layout: StartLayout = '
         popover: {
           title: 'Die Seitenleiste',
           description:
-            'Unter „Mehr“ findest du Office, Projekte und den Marktplatz. Mit dem Stern heftest du Bereiche an. Projekte ist standardmäßig angeheftet. Mit ⌘K oder Strg+K öffnest du die Suche.',
+            'Unter „Mehr“ findest du den Workplace, Projekte und den Marktplatz. Mit dem Stern heftest du Bereiche an. Workplace und Projekte sind standardmäßig angeheftet. Mit ⌘K oder Strg+K öffnest du die Suche.',
           side: 'right',
           onPrevClick: (_el, _step, opts) => {
             collapseSidebar(() => opts.driver.movePrevious());

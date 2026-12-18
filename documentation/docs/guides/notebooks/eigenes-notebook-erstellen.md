@@ -15,20 +15,16 @@ In etwa zehn Minuten legst du ein eigenes Notebook an, das eure Dokumente bünde
 
 ## Ein eigenes Notebook anlegen
 
-1. **Editor öffnen.** Im Arbeiten-Tab steht neben **„Zuletzt"** der Knopf **„Neu erstellen"**; dort wählst du **Notebook**, und der Editor öffnet sich (`/notebooks/neu`). Deine fertigen Notebooks findest du danach unter **Projekte** im Abschnitt **„Deine Notebooks"**.
+1. **Notebook anlegen.** Öffne im Bereich **Arbeiten** das Menü **Neu erstellen** neben **Zuletzt** und wähle **Notebook**. Der Grünerator legt ein leeres **Unbenanntes Notebook** an und öffnet es direkt im Editor. Unter **Projekte → Deine Notebooks** findest du es später wieder.
 
-2. **Dateien hochladen.** Der Editor führt dich durch drei Schritte: **Quellen → Details → Überprüfen**. Im ersten wählst du die Kachel **Dateien hochladen** und ziehst deine Dokumente ins Fenster oder suchst sie im Dateibrowser. Sie sammeln sich als Vorschau **„Bereit zum Hochladen"**, wo du einzelne wieder entfernen kannst, dann startest du mit **„Hochladen"**.
+2. **Name, Beschreibung und Labels bearbeiten.** Gib dem Notebook oben einen Namen. Darunter kannst du eine Beschreibung und bis zu zehn Labels hinzufügen, damit du das Notebook leichter wiederfindest.
 
-   ![Der erste Schritt des Notebook-Editors mit den vier Quell-Kacheln: Dateien hochladen, Aus der Wolke verbinden, Aus Docs importieren, Von einer Website](/img/guides/notebook-quellen-schritt.webp)
+3. **Dateien hinzufügen.** Ziehe im Tab **Upload** deine Dateien in die Ablagefläche oder klicke auf **Dateien auswählen**. Der Upload startet direkt nach der Auswahl. Der Editor zeigt dir den Fortschritt.
 
    Angenommen werden **PDF, DOCX, PPTX, TXT, MD**, Tabellen (**CSV, XLSX, XLS, ODS**) und Bilder (**PNG, JPG, AVIF**), bis 50 MB pro Datei. Ältere Formate wie `.doc` oder `.odt` speicherst du vorher einmal als PDF. Pro Notebook kannst du bis zu 1.000 Dokumente aufnehmen. Tabellen werden bis zu 20.000 Zeilen eingelesen, ausgeblendete Blätter bleiben außen vor. Bilder werden per Texterkennung verarbeitet.
 
-3. **Name, Beschreibung, Labels.** Den Namen schlägt der Editor aus deiner ersten Datei vor; du kannst ihn überschreiben. Die Beschreibung ist optional, hilft aber später beim Wiederfinden — genau wie die bis zu zehn frei wählbaren Labels.
-
-4. **Erstellen.** Im dritten Schritt siehst du die Zusammenfassung. **„Notebook erstellen"** wird aktiv, sobald ein Name steht und mindestens ein Dokument hochgeladen ist. Danach landest du direkt im Bearbeiten-Bereich.
-
-:::tip[Hochladen dauert Sekunden, Indexieren länger]
-Das Hochladen ist sofort durch; damit der Inhalt durchsuchbar wird, läuft die **Indexierung** im Hintergrund weiter (erkennbar am Hinweis „Wird verarbeitet…"). Du kannst das Notebook trotzdem schon erstellen und benutzen — neue Dokumente tauchen in den Antworten auf, sobald sie fertig sind.
+:::tip[Wann Quellen durchsuchbar sind]
+Nach dem Upload liest der Grünerator den Inhalt im Hintergrund ein. Solange eine Datei den Status **Wird indexiert** hat, kannst du das Notebook schon öffnen und weitere Quellen hinzufügen. Sobald die Datei **Bereit** ist, kann der Chat ihren Inhalt durchsuchen.
 :::
 
 :::note[Privat ist die Voreinstellung]
@@ -37,11 +33,11 @@ Beim Erstellen gehört das Notebook nur dir. Du kannst die Sichtbarkeit später 
 
 ## Weitere Quellen einbinden
 
-Du kannst bestehende Quellen im Notebook-Editor ergänzen und unter **Alle Quellen aktualisieren** erneut einlesen. Die Anbindung dieser Quellen ist experimentell.
+Neben **Upload** stehen dir **Wolke**, **Docs** und **WordPress** zur Verfügung. Über das Zahnrad **Quellen im Notebook** blendest du weitere Tabs ein. Tabs mit vorhandenen Quellen bleiben sichtbar. Mit **Alle Quellen aktualisieren** liest der Grünerator verbundene Quellen erneut ein.
 
-- **Aus der Wolke verbinden:** Wähle eine eingerichtete Freigabe und den gewünschten Ordner. **Unterordner einbeziehen** liest auf Wunsch auch seine Unterordner ein. Fehlgeschlagene Dateien zeigt der Grünerator mit Grund an.
-- **Aus Docs importieren:** Wähle die vorhandenen Dokumente aus, deren Text durchsuchbar werden soll.
-- **Von einer Website:** Gib die Adresse einer WordPress-Website ein und wähle Beiträge, Seiten oder Rubriken aus. Bei anderen Websites kannst du heruntergeladene Dokumente hochladen.
+- **Wolke:** Kopiere den Freigabelink eines Ordners oder einer einzelnen Datei aus der Wolke und füge ihn über **Hinzufügen** ein. Mit **Unterordner einbeziehen** stellst du für einen verbundenen Ordner ein, ob der Grünerator seine Unterordner mit einliest.
+- **Docs:** Wähle die vorhandenen Dokumente aus, deren Text durchsuchbar werden soll.
+- **WordPress (Beta):** Gib die Adresse einer WordPress-Website ein und wähle Beiträge, Seiten oder Rubriken aus. Bei anderen Websites kannst du heruntergeladene Dokumente hochladen.
 
 ## Notebook teilen
 
