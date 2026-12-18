@@ -335,7 +335,8 @@ export function providerForModel(modelName = ''): ProviderName {
   if (
     name.includes('mistral-medium-') ||
     name.includes('mistral-large-') ||
-    name.includes('mistral-small-')
+    name.includes('mistral-small-') ||
+    name.startsWith('mistral-5-')
   ) {
     return 'mistral';
   }

@@ -21,9 +21,9 @@ const MODEL_METADATA: Record<string, { name: string; reasoning: boolean; vision:
   // Bildproblem; der Alt-Text-Dienst bleibt deshalb bei VISION_MODEL.
   'mistral-large-4': { name: 'Mistral Large 4', reasoning: true, vision: true },
   // Bildannahme laut `/v1/models` (capabilities.vision), am 18.12.2026 nicht
-  // mit Bild-Anfragen nachgeprüft; Denken nicht gemessen, deshalb `false`.
-  'mistral-5-flash': { name: 'Mistral 5 Flash', reasoning: false, vision: true },
-  'mistral-5-nano': { name: 'Mistral 5 Nano', reasoning: false, vision: true },
+  // mit Bild-Anfragen nachgeprüft. Beide denken ungefragt, wie Large 4.
+  'mistral-5-flash': { name: 'Mistral 5 Flash', reasoning: true, vision: true },
+  'mistral-5-nano': { name: 'Mistral 5 Nano', reasoning: true, vision: true },
   'mistral-large-2512': { name: 'Mistral Large', reasoning: false, vision: false },
   'mistral-large-latest': { name: 'Mistral Large', reasoning: false, vision: false },
   'mistral-small-latest': { name: 'Mistral Small', reasoning: false, vision: true },
