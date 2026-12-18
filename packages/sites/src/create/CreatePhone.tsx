@@ -105,7 +105,7 @@ export function PauseButton({ paused, onToggle }: { paused: boolean; onToggle: (
 }
 
 /** The new Website as stored, rendered like its preview in the editor. */
-function CreatedSite({ handle, onLoaded }: { handle: string; onLoaded: () => void }) {
+export function CreatedSite({ handle, onLoaded }: { handle: string; onLoaded: () => void }) {
   const { site, locale } = useSiteByHandle(handle);
   const snapshot = useMemo(
     () => (site && locale ? buildSitePreviewSnapshot(site, locale) : null),

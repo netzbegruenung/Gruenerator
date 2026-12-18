@@ -374,10 +374,12 @@ export async function installPublicSite(
           return route.fulfill({ status: 404, contentType: 'text/plain', body: 'not found' });
         }
       }
-      if (pathname === `/${HANDLE}` && state.snapshot) {
+      // The creator picks the address itself; serve whatever was created.
+      const handle = state.site?.subdomain ?? HANDLE;
+      if (pathname === `/${handle}` && state.snapshot) {
         const { html } = renderSitePage({
           snapshot: state.snapshot,
-          handle: HANDLE,
+          handle,
           document: 'home',
           origin: PUBLIC_ORIGIN,
           stylesheetHref: '/_site/site.css',

@@ -45,6 +45,7 @@ import {
 } from '@gruenerator/ui';
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
+  PiArrowLeft,
   PiArrowsOut,
   PiCameraRotate,
   PiCircle,
@@ -57,6 +58,8 @@ import {
 } from 'react-icons/pi';
 
 import { MoveButtons, type MoveDirection } from '../../../components/common/MoveButtons';
+import { useHostAwareBack } from '../../../hooks/useHostAwareBack';
+import { useNativeEditorBar } from '../../../hooks/useNativeEditorBar';
 import { useAuthStore } from '../../../stores/authStore';
 import { downloadDataUrl } from '../../../utils/downloadFile';
 import { BACKGROUND_ACCEPT } from '../../studio-assets/backgroundImage';
@@ -92,6 +95,7 @@ import { ProfilbildStickerPicker } from './ProfilbildStickerPicker';
 import { ToolBackLink } from './ToolUi';
 
 import { cn } from '@/utils/cn';
+import { isEmbedded } from '@/utils/platform';
 
 const ProfilbildStage = lazy(() => import('./ProfilbildStage'));
 
@@ -876,6 +880,17 @@ export function ProfilbildEditor({
   // Gespeichert wird still; die Ansage bleibt für Screenreader.
   useAnnouncement(hasPhoto ? SAVE_STATUS[saveState] : '');
 
+  // In the app the native editor bar carries title and close; its share button downloads, like
+  // the canvas editor's. Without that bar (an app binary from before it) the page keeps its own.
+  const back = useHostAwareBack('/workplace');
+  const nativeBar = useNativeEditorBar({
+    title,
+    canEdit: false,
+    onRename: () => {},
+    ...(cutout && { onShare: () => void download() }),
+    actions: hasPhoto ? [{ id: 'other-photo', label: 'Anderes Foto', run: onReset }] : [],
+  });
+
   const downloadButton = (
     <Button
       type="button"
@@ -1084,94 +1099,112 @@ export function ProfilbildEditor({
 
   return (
     <div className="flex h-dvh min-h-0 flex-col bg-background text-foreground">
-      <header
-        className={cn(
-          'flex-none',
-          isMobile
-            ? 'flex items-center justify-between gap-md pt-1.5 pr-4 pb-2.5 pl-14'
-            : 'grid h-[72px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-md border-b border-border px-6 lg:px-8'
-        )}
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          <ToolBackLink to="/workplace" label="Zurück zum Workplace" />
-          <div className="flex min-w-0 items-baseline gap-3.5">
-            <h1
-              className={cn(
-                'm-0 shrink-0 font-semibold text-foreground-heading',
-                isMobile ? 'text-[22px]' : 'text-2xl'
-              )}
+      {nativeBar ? null : (
+        <header
+          className={cn(
+            'flex-none',
+            isMobile
+              ? 'flex items-center justify-between gap-md pt-1.5 pr-4 pb-2.5 pl-14'
+              : 'grid h-[72px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-md border-b border-border px-6 lg:px-8'
+          )}
+        >
+          {/* Embedded without the native bar, the link to the Workplace would only lead out
+            of the pinned page: close the WebView instead. */}
+          {isEmbedded() ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Schließen"
+              title="Schließen"
+              className="shrink-0"
+              onClick={back}
             >
-              {title}
-            </h1>
-            {isMobile ? null : (
-              <span className="hidden truncate text-[15px] text-muted-foreground xl:inline">
-                {description}
-              </span>
-            )}
-          </div>
-        </div>
-        {!isMobile && hasPhoto ? (
-          <div className="flex items-center gap-2">
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              aria-label="Vorschau"
-              value={variant}
-              onValueChange={(v) => {
-                if (v) setVariant(v as Variant);
-              }}
-            >
-              {VARIANTS.map((o) => (
-                <ToggleGroupItem
-                  key={o.value}
-                  value={o.value}
-                  aria-label={o.label}
-                  title={o.label}
-                  className="size-9"
+              <PiArrowLeft aria-hidden="true" className="size-5" />
+            </Button>
+          ) : (
+            <div className="flex min-w-0 items-center gap-2">
+              <ToolBackLink to="/workplace" label="Zurück zum Workplace" />
+              <div className="flex min-w-0 items-baseline gap-3.5">
+                <h1
+                  className={cn(
+                    'm-0 shrink-0 font-semibold text-foreground-heading',
+                    isMobile ? 'text-[22px]' : 'text-2xl'
+                  )}
                 >
-                  <o.icon aria-hidden="true" className="size-[18px]" />
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label="Zentrieren"
-              title="Zentrieren"
-              disabled={!cutout}
-              onClick={center}
-            >
-              <PiCrosshairSimple aria-hidden="true" className="size-[18px]" />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label="Anderes Foto"
-              title="Anderes Foto"
-              onClick={onReset}
-            >
-              <PiCameraRotate aria-hidden="true" className="size-[18px]" />
-            </Button>
-          </div>
-        ) : null}
-        {hasPhoto ? (
-          <div className="flex items-center justify-end gap-2">
-            {isMobile ? null : (
+                  {title}
+                </h1>
+                {isMobile ? null : (
+                  <span className="hidden truncate text-[15px] text-muted-foreground xl:inline">
+                    {description}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+          {!isMobile && hasPhoto ? (
+            <div className="flex items-center gap-2">
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                aria-label="Vorschau"
+                value={variant}
+                onValueChange={(v) => {
+                  if (v) setVariant(v as Variant);
+                }}
+              >
+                {VARIANTS.map((o) => (
+                  <ToggleGroupItem
+                    key={o.value}
+                    value={o.value}
+                    aria-label={o.label}
+                    title={o.label}
+                    className="size-9"
+                  >
+                    <o.icon aria-hidden="true" className="size-[18px]" />
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
               <Button
                 type="button"
                 variant="outline"
-                disabled={canvasBusy || !cutout}
-                onClick={() => void editInCanvas()}
+                size="icon"
+                aria-label="Zentrieren"
+                title="Zentrieren"
+                disabled={!cutout}
+                onClick={center}
               >
-                {canvasBusy ? 'Canvas wird geöffnet …' : 'In Canvas bearbeiten'}
+                <PiCrosshairSimple aria-hidden="true" className="size-[18px]" />
               </Button>
-            )}
-            {downloadButton}
-          </div>
-        ) : null}
-      </header>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Anderes Foto"
+                title="Anderes Foto"
+                onClick={onReset}
+              >
+                <PiCameraRotate aria-hidden="true" className="size-[18px]" />
+              </Button>
+            </div>
+          ) : null}
+          {hasPhoto ? (
+            <div className="flex items-center justify-end gap-2">
+              {isMobile ? null : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={canvasBusy || !cutout}
+                  onClick={() => void editInCanvas()}
+                >
+                  {canvasBusy ? 'Canvas wird geöffnet …' : 'In Canvas bearbeiten'}
+                </Button>
+              )}
+              {downloadButton}
+            </div>
+          ) : null}
+        </header>
+      )}
 
       <div className="flex min-h-0 flex-1">
         <div

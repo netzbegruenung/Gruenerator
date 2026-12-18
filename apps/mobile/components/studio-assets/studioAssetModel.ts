@@ -41,3 +41,8 @@ export function buildStudioAssetActions(item: MenuItem): MenuAction[] {
 export function asStudioAssetMenuId(id: string): StudioAssetMenuId | null {
   return MENU_IDS.find((m) => m === id) ?? null;
 }
+
+/** The tile image: the signed thumbnail, else the file itself (which needs auth). */
+export function galleryTilePath(item: Pick<StudioAssetItem, 'thumbUrl' | 'src'>): string {
+  return item.thumbUrl ?? item.src;
+}
