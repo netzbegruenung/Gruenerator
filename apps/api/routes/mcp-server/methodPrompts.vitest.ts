@@ -113,11 +113,11 @@ describe('method texts', () => {
     expect(text).toContain('action="search"');
   });
 
-  it('walks the notebook method from list over find, read and cite to the locators', () => {
+  it('walks the notebook method from list over search, read and cite to the locators', () => {
     const text = buildNotebookMethodText('Mein Notebook');
     const order = [
       '`notebooks` mit `action="list"`',
-      '`action="find"`',
+      '`gruenerator_search` mit `notebookIds`',
       '`action="read"`',
       '`action="cite"`',
       'Fundstelle belegen',
@@ -131,7 +131,7 @@ describe('method texts', () => {
   it('tells the client that synthesis is its own job, with the one exception', () => {
     const doc = buildMethodDocument();
     expect(doc).toContain('liefert Belege, keine fertigen Texte');
-    expect(doc).toContain('`notebooks` mit `action="search"` synthetisiert serverseitig');
+    expect(doc).toContain('`notebooks` mit `action="search"` und `answer=true`');
     expect(doc).toContain('gruenerator://sammlungen');
   });
 
