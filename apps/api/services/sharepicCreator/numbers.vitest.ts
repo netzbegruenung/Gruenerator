@@ -40,7 +40,21 @@ describe('numbers in a draft', () => {
     ['Mo, 3.2.2027', '3. Februar 2027 in Graz'],
   ])('accepts "%s" for a brief naming "%s"', (text, brief) => {
     const result = validateDraft(withText(text), 'de-DE', brief);
-    expect(result.ok ? '' : result.error).toBe('');
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+  });
+
+  it('rejects a year the brief names only elsewhere', () => {
+    const result = validateDraft(
+      withText('Mo, 1.2.2027'),
+      'de-DE',
+      '1. Februar 2026 in Graz, Ziel bis 2027'
+    );
+    expect(!result.ok && result.error).toMatch(/nennt 1\.2\.2027/);
+  });
+
+  it('reads a decimal with a point as a number, not a date', () => {
+    const result = validateDraft(withText('Plus 1.2 Prozent'), 'de-DE', '1. Februar in Graz');
+    expect(!result.ok && result.error).toMatch(/nennt 1\.2/);
   });
 
   it('still rejects a shortened date the brief does not name', () => {
