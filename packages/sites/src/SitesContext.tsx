@@ -58,11 +58,6 @@ export interface SitesAssistant {
   Provider: ComponentType<SitesAssistantTarget & { children: ReactNode }>;
   /** The thread; `openingQuestions` replaces the site editor's start suggestions. */
   Panel: ComponentType<{ openingQuestions?: readonly string[] }>;
-  /**
-   * The conversation of the site creator, with its own fresh thread. Its tool cards fire
-   * `SITE_SKETCH_EVENT` and `SITE_CREATED_EVENT`; the creator draws and shows the page from them.
-   */
-  CreatePanel?: ComponentType;
   /** Hook, only inside `Provider`; null while the chat is not ready. */
   useControls: () => SitesAssistantControls | null;
 }

@@ -9,8 +9,26 @@ import {
   fallbackTitle,
   headerKind,
   leaveAction,
+  pagePath,
   SELF_CHROMED_PATH_PREFIXES,
 } from './hostChrome';
+
+describe('pagePath', () => {
+  const origin = 'https://gruenerator.eu';
+  it('follows the page from the creator to the editor it opens in place', () => {
+    expect(pagePath('https://gruenerator.eu/sites/erstellen?embedded=1', origin)).toBe(
+      '/sites/erstellen'
+    );
+    expect(pagePath('https://gruenerator.eu/sites/anna', origin)).toBe('/sites/anna');
+    expect(headerKind(pagePath('https://gruenerator.eu/sites/anna', origin) ?? '')).toBe('editor');
+  });
+
+  it('ignores the login handoff and other origins', () => {
+    expect(pagePath('https://gruenerator.eu/api/auth/v2/web-handoff?ott=x', origin)).toBeNull();
+    expect(pagePath('https://evil.example/sites/anna', origin)).toBeNull();
+    expect(pagePath('not a url', origin)).toBeNull();
+  });
+});
 
 describe('headerKind', () => {
   it('draws the editor bar for the editors', () => {
@@ -19,6 +37,10 @@ describe('headerKind', () => {
     expect(headerKind('/boards/abc-123')).toBe('editor');
     expect(headerKind('/office/abc-123')).toBe('editor');
     expect(headerKind('/sites/anna')).toBe('editor');
+    expect(headerKind('/studio/profilbild?share=abc')).toBe('editor');
+    expect(headerKind('/studio/sticker/neu')).toBe('editor');
+    // The gallery is no editor.
+    expect(headerKind('/studio/sticker')).toBe('plain');
   });
 
   it('keeps the plain bar for the site creator, which is no editor', () => {
@@ -95,6 +117,8 @@ const WAY_OUT: Record<string, readonly string[]> = {
   '/studio/sharepic/neu': ['apps/web/src/features/studio/NewSharepicPage.tsx'],
   '/studio/druck/': ['apps/web/src/features/vorlagen/PrintVorlageInstantiatePage.tsx'],
   '/sites/': ['apps/web/src/features/sites/SitesEditPage.tsx'],
+  '/studio/profilbild': ['apps/web/src/features/studio-tools/components/ProfilbildEditor.tsx'],
+  '/studio/sticker/neu': ['apps/web/src/features/studio-assets/creator/StickerCreatorPage.tsx'],
 };
 
 describe('every self-chromed surface has a way out', () => {

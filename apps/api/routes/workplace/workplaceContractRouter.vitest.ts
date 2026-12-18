@@ -23,8 +23,8 @@ describe('GET /api/workplace', () => {
     // `/studio/sharepic/neu` is on the allowlist, the query string does not matter.
     expect(byId.get('sharepic')?.embeddable).toBe(true);
     expect(byId.get('ki-schnitt')?.embeddable).toBe(true);
-    // The Sticker-Creator opens natively in the app; its web page is not embeddable.
-    expect(byId.get('sticker')?.embeddable).toBe(false);
+    // The app opens the Sticker-Creator's web page too (`/studio/sticker/neu`).
+    expect(byId.get('sticker')?.embeddable).toBe(true);
     // Action tiles have no page.
     expect(byId.get('dokument')).toMatchObject({ href: null, embeddable: false });
   });

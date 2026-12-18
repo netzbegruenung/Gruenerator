@@ -35,6 +35,10 @@ export const SELF_CHROMED_PATH_PREFIXES: readonly string[] = [
   '/studio/druck/',
   // `SitesEditPage` — the site editor (`EditorHeader`), with title, undo and publish.
   '/sites/',
+  // `ProfilbildEditor` — title, share (downloads) and "Anderes Foto" in the menu.
+  '/studio/profilbild',
+  // `StickerCreatorPage` — title and save ("Speichern"); the kind toggle stays in the page.
+  '/studio/sticker/neu',
 ];
 
 /** Under a listed prefix, but no editor: the site creator reports no state and keeps its bar. */
@@ -44,6 +48,21 @@ function selfChromedPrefix(path: string): string | null {
   const pathname = path.split('?')[0] ?? '';
   if (NOT_EDITORS.some((prefix) => pathname.startsWith(prefix))) return null;
   return SELF_CHROMED_PATH_PREFIXES.find((prefix) => pathname.startsWith(prefix)) ?? null;
+}
+
+/**
+ * The path the page shows now, from a navigation the WebView reports; null for another origin
+ * and for the login handoff it passes through first. The site creator moves on to the editor
+ * without a load, and the bar follows the page, not the path it was opened with.
+ */
+export function pagePath(url: string, origin: string): string | null {
+  try {
+    const parsed = new URL(url);
+    if (parsed.origin !== origin || parsed.pathname.startsWith('/api/')) return null;
+    return parsed.pathname;
+  } catch {
+    return null;
+  }
 }
 
 /** The editor bar for an editor, the plain bar (title and close) for anything else. */
@@ -108,6 +127,10 @@ const SURFACES: Record<string, { shape: EmbeddedSurfaceShape; title: string }> =
   '/studio/druck/': { shape: 'canvas', title: 'Vorlage' },
   // A bar and a body: the preview with the tab bar is the body's business.
   '/sites/': { shape: 'office', title: 'Website' },
+  // A stage under the bar and the tool tabs below, like the canvas editor.
+  '/studio/profilbild': { shape: 'canvas', title: 'Profilbild' },
+  // The same frame: a stage under the bar, the controls below.
+  '/studio/sticker/neu': { shape: 'canvas', title: 'Sticker erstellen' },
 };
 
 /**
