@@ -18,6 +18,7 @@ export type Provider = TextProvider;
 export type TextModelId =
   | 'gruenerator-small'
   | 'gruenerator-medium'
+  | 'gruenerator-speed'
   | 'gruenerator-ultra'
   | 'gruenerator-panda'
   | 'greenpt';
@@ -96,8 +97,8 @@ export const MODEL_OPTIONS: ModelOption[] = [
   {
     modality: 'text',
     id: 'gruenerator-small',
-    name: 'Klein',
-    description: 'Schnell, für kurze Aufgaben',
+    name: 'Supergrün',
+    description: 'Spart Strom',
     // Seit 07.11.2026 Gemma 4 31B über Melious `:eco` (berget/SE), vorher
     // `mistral-small-3.2` auf Cortecs, bis 29.08.2026 gpt-oss 120B (#3064).
     // Begründung und Messung: `SMALL_ANSWER_LANE` in apps/api.
@@ -120,10 +121,21 @@ export const MODEL_OPTIONS: ModelOption[] = [
     modality: 'text',
     id: 'gruenerator-ultra',
     name: 'Ultra',
-    description: 'Für anspruchsvolle Aufgaben',
-    model: 'mistral-large-4',
+    description: 'Denkt gründlich',
+    // Seit 18.12.2026 Mistral 5 Flash, vorher Mistral Large 4.
+    model: 'mistral-5-flash',
     provider: 'mistral',
     icon: 'sparkles',
+    region: 'eu',
+  },
+  {
+    modality: 'text',
+    id: 'gruenerator-speed',
+    name: 'Speed',
+    description: 'Antwortet sofort',
+    model: 'mistral-5-nano',
+    provider: 'mistral',
+    icon: 'zap',
     region: 'eu',
   },
   {

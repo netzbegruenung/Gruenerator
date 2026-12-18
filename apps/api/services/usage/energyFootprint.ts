@@ -314,6 +314,13 @@ const MODEL_ENERGY: Readonly<Record<string, EnergyCoefficients>> = {
   'mistral-large-4': {
     ...BOUND_CEILING,
   },
+  // Ultra und Speed seit 18.12.2026, ungemessen wie Large 4.
+  'mistral-5-flash': {
+    ...BOUND_CEILING,
+  },
+  'mistral-5-nano': {
+    ...BOUND_CEILING,
+  },
 };
 
 /**

@@ -164,8 +164,19 @@ describe('AVAILABLE_MODELS', () => {
     expect(tuple).toMatchObject({ provider: 'melious', model: 'deepseek-v4.1-flash' });
     expect(tuple?.sibling).toEqual({
       provider: 'mistral',
-      model: 'mistral-large-4',
+      model: 'mistral-5-flash',
       contextWindow: 1_048_576,
+    });
+  });
+
+  it('Speed ist Mistral 5 Nano, Ultra Mistral 5 Flash (18.12.2026)', () => {
+    expect(getModelConfig('gruenerator-speed')).toMatchObject({
+      provider: 'mistral',
+      model: 'mistral-5-nano',
+    });
+    expect(getModelConfig('gruenerator-ultra')).toMatchObject({
+      provider: 'mistral',
+      model: 'mistral-5-flash',
     });
   });
 

@@ -87,12 +87,16 @@ describe('resolveModel im DE-Kontext', () => {
     });
   });
 
-  it('Ultra mit ausdrücklicher Nutzerwahl (modelSelectionSource=user) darf Large 4', async () => {
-    await runWithModelCostPolicy(dePolicy(true), async () => {
-      const r = await resolveModel(agentConfig, 'gruenerator-ultra', 'req-4');
-      expect(r.modelName).toBe('mistral-large-4');
-      expect(r.provider).toBe('mistral');
-    });
+  // Seit 18.12.2026 ist Ultra Mistral 5 Flash: die Wahl braucht keine
+  // Large-4-Freigabe mehr und wird auch ohne sie nicht umgeleitet.
+  it('Ultra antwortet auf Mistral 5 Flash, mit und ohne ausdrückliche Nutzerwahl', async () => {
+    for (const explicit of [true, false]) {
+      await runWithModelCostPolicy(dePolicy(explicit), async () => {
+        const r = await resolveModel(agentConfig, 'gruenerator-ultra', 'req-4');
+        expect(r.modelName).toBe('mistral-5-flash');
+        expect(r.provider).toBe('mistral');
+      });
+    }
   });
 
   it('Klein und Mittel bleiben Gemma-Lanes', async () => {
@@ -104,9 +108,9 @@ describe('resolveModel im DE-Kontext', () => {
     });
   });
 
-  it('AT und BGSt behalten die bisherige Wahl (Ultra bleibt Large 4)', async () => {
+  it('AT und BGSt behalten Large 4 für die alte Kennung', async () => {
     await runWithModelCostPolicy(atPolicy(), async () => {
-      const r = await resolveModel(agentConfig, 'gruenerator-ultra', 'req-7');
+      const r = await resolveModel(agentConfig, 'mistral-medium-3.5', 'req-7');
       expect(r.modelName).toBe('mistral-large-4');
     });
     await runWithModelCostPolicy(bgstPolicy(), async () => {

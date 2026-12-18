@@ -18,6 +18,8 @@ import { demoteSlow } from '../../../services/ai/modelHealth.js';
 import {
   GREENPT_GEMMA,
   GREENPT_MISTRAL_MEDIUM,
+  MISTRAL_5_FLASH,
+  MISTRAL_5_NANO,
   MISTRAL_LARGE_4,
   MISTRAL_SMALL,
   PANDA,
@@ -410,17 +412,25 @@ export const AVAILABLE_MODELS: Record<string, ModelConfig> = {
  */
 AVAILABLE_MODELS['gruenerator-small'] = SMALL_ANSWER_LANE;
 AVAILABLE_MODELS['gruenerator-medium'] = GEMMA_ANSWER_LANE;
-// Seit 06.10.2026 Mistral Large 4 (Public Preview). `reasoning_effort` sendet
-// @ai-sdk/mistral für diese ID seit 4.0.59 selbst.
-// Fenster: `MISTRAL_LARGE_4.contextWindow`, gemessen am 22.10.2026 (am 06.10.2026 meldete die API
-// noch 524.288). Der Ausweich bleibt Gemma bei Cortecs wie vorher: der Stream-Sibling
-// ist einstufig, und nur ein anderer Anbieter fängt auch einen Mistral-weiten
-// Ausfall ab. Er trägt 128k — `messagesForLane` kürzt für ihn neu.
+// Seit 18.12.2026 Mistral 5 Flash (vorher ab 06.10.2026 Mistral Large 4, das
+// die Auto-Policy über `mistral-medium-3.5` weiter fährt). Der Ausweich bleibt
+// Gemma: der Stream-Sibling ist einstufig, und nur ein anderer Anbieter fängt
+// auch einen Mistral-weiten Ausfall ab. Er trägt 128k — `messagesForLane`
+// kürzt für ihn neu.
 AVAILABLE_MODELS['gruenerator-ultra'] = {
   kind: 'single',
   provider: 'mistral',
-  model: MISTRAL_LARGE_4.model,
-  contextWindow: MISTRAL_LARGE_4.contextWindow,
+  model: MISTRAL_5_FLASH.model,
+  contextWindow: MISTRAL_5_FLASH.contextWindow,
+  fallback: 'gruenerator-medium',
+};
+// „Speed" (Hase), seit 18.12.2026: Mistral 5 Nano, im Loop-Vergleich vom
+// 17.12.2026 rund dreimal so schnell wie Gemma. Ausweich wie bei Ultra.
+AVAILABLE_MODELS['gruenerator-speed'] = {
+  kind: 'single',
+  provider: 'mistral',
+  model: MISTRAL_5_NANO.model,
+  contextWindow: MISTRAL_5_NANO.contextWindow,
   fallback: 'gruenerator-medium',
 };
 

@@ -18,6 +18,8 @@ export const modelIdSchema = z.enum([
   'gruenerator-ultra',
   'gruenerator-panda',
   'greenpt',
+  // Additiv seit 18.12.2026 (Hase im Modellwähler).
+  'gruenerator-speed',
   // Veraltet — nur noch entgegengenommen, nicht mehr angeboten.
   'mistral-medium-3.5',
   'litellm',

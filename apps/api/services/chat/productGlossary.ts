@@ -46,6 +46,7 @@ interface GlossaryEntry {
 const TIER_IDS = [
   'gruenerator-small',
   'gruenerator-medium',
+  'gruenerator-speed',
   'gruenerator-ultra',
   'gruenerator-panda',
 ];
@@ -56,15 +57,16 @@ function tierDefinition(): string {
     const option = MODEL_OPTIONS.find((o) => o.id === id);
     return option ? [`${option.name} (${option.description})`] : [];
   });
-  return `Die Stufen des Modellwählers im Chat: ${tiers.join(', ')}; „Automatisch" wählt selbst. Gewählt wird eine Größe, kein Herstellermodell. Panda ist nicht für alle sichtbar: ein Admin der Instanz schaltet die Stufe nach einer Schulung frei; fällt Panda aus, antwortet Ultra. Welche Anbieter dahinterstehen, steht auf der Doku-Seite zu den KI-Modellen.`;
+  return `Die Stufen des Modellwählers im Chat: ${tiers.join(', ')}; „Ausgewogen" (die Voreinstellung) wählt je Anfrage selbst. Im Chat stehen die Stufen als Tiere: Frosch Supergrün, Fuchs Ausgewogen, Hase Speed, Wisent Ultra. Gewählt wird eine Größe, kein Herstellermodell. Panda ist nicht für alle sichtbar: ein Admin der Instanz schaltet die Stufe nach einer Schulung frei; fällt Panda aus, antwortet Ultra. Welche Anbieter dahinterstehen, steht auf der Doku-Seite zu den KI-Modellen.`;
 }
 
 export const PRODUCT_GLOSSARY = [
   {
     id: 'modellstufen',
-    label: 'Klein/Mittel/Ultra/Panda (Modellstufen)',
-    terms: /\b(ultra|panda|modellstufe\w*|modellw[äa]hler\w*|ki-modell\w*|sprachmodell\w*)\b/i,
-    routes: /\b(ultra|panda|modellstufe\w*|modellw[äa]hler\w*)\b/i,
+    label: 'Supergrün/Ausgewogen/Speed/Ultra/Panda (Modellstufen)',
+    terms:
+      /\b(ultra|panda|supergr[üu]n|modellstufe\w*|modellw[äa]hler\w*|ki-modell\w*|sprachmodell\w*)\b/i,
+    routes: /\b(ultra|panda|supergr[üu]n|modellstufe\w*|modellw[äa]hler\w*)\b/i,
     definition: tierDefinition(),
     docsPath: '/docs/basics/gruenerator-pro-eu',
   },

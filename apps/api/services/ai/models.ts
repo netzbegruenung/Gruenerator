@@ -40,6 +40,24 @@ export const MISTRAL_LARGE_4 = {
   contextWindow: 1_048_576,
 } as const;
 
+/**
+ * Mistral 5 bei Mistral selbst (EU). Flash bedient seit 18.12.2026 „Ultra",
+ * Nano „Speed". Fenster laut `/v1/models` (`max_context_length`), nicht mit
+ * einem langen Prompt nachgemessen. Loop-Messung 17.12.2026
+ * (evals/models/results-2026-12-17.md): Flash 9/10 grün bei 10,9 s Median,
+ * Nano 8/10 bei 6,7 s; die Antwortqualität ist dort nicht bewertet.
+ */
+export const MISTRAL_5_FLASH = {
+  provider: 'mistral',
+  model: 'mistral-5-flash',
+  contextWindow: 1_048_576,
+} as const;
+export const MISTRAL_5_NANO = {
+  provider: 'mistral',
+  model: 'mistral-5-nano',
+  contextWindow: 1_048_576,
+} as const;
+
 /** Mistral Small bei Mistral selbst, kein Reasoning-Modell. */
 export const MISTRAL_SMALL = { provider: 'mistral', model: 'mistral-small-latest' } as const;
 
