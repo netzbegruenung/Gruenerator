@@ -366,7 +366,12 @@ export {
 // Contiguous tool-call runs. Web gets the boundaries from assistant-ui's
 // ToolGroup slot; @assistant-ui/react-native has none, so mobile derives them
 // here and both then feed the same computeToolGroupView.
-export { selectToolRun, type ToolRunView } from './lib/toolRunGrouping';
+export {
+  chatPartGroupBy,
+  selectToolRunState,
+  toolRunView,
+  type GroupablePart,
+} from './lib/toolRunGrouping';
 export { type ToolGroupView, type ToolGroupMode } from './lib/narrationView';
 
 // Which tool calls live in the shimmering status line instead of drawing a card.

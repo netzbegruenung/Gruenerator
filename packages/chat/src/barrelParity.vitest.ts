@@ -68,7 +68,8 @@ const PLATFORM_ONLY_LIB_MODULES: Readonly<Record<string, string>> = {
   './lib/narrationView': 'native only — web narrates via ToolCallUI',
   './lib/normalizeMathDelimiters': 'native only — same, part of the native math path',
   './lib/statusLineView': 'native only — web builds its status line in ProgressIndicator',
-  './lib/toolRunGrouping': 'native only — web groups tool runs inside ToolCallUI',
+  './lib/toolRunGrouping':
+    'native only — web imports it directly in AssistantMessage/ToolCallGroup',
 };
 
 const barrelSource = (file: string): string =>
