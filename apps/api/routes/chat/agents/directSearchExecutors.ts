@@ -155,7 +155,7 @@ const documentSearchService = new DocumentSearchService();
  * misses them. Results arrive relevance-ranked, so first-wins keeps the
  * best-scoring copy. URLs without a node id are never collapsed.
  */
-function collapseAliasDuplicates(results: DocumentResult[]): DocumentResult[] {
+export function collapseAliasDuplicates(results: DocumentResult[]): DocumentResult[] {
   const seen = new Set<string>();
   const out: DocumentResult[] = [];
   for (const result of results) {

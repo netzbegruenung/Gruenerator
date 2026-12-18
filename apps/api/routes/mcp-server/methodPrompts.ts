@@ -26,22 +26,23 @@ const CORPUS_WORKFLOW = [
   '## ABLAUF',
   '',
   '1. **Land klären.** DE oder AT — nicht raten. Steht es nicht fest, frage nach.',
-  '2. **Mehrfach suchen, nicht einmal.** Rufe `gruenerator_search` mit 2–4 Varianten des Themas auf: der wichtigste Begriff allein, dann eine Zusammensetzung, dann ein Synonym. Zusammengesetzte Sätze als Suchanfrage liefern schlechtere Treffer als einzelne Begriffe.',
-  '3. **Vor gefilterter Suche `gruenerator_get_filters` aufrufen.** Filterwerte nie raten — sie unterscheiden sich pro Sammlung.',
-  '4. **Sammlungen bewusst wählen.** Ohne `collection` wird nur die Standardsammlung durchsucht. Landesverbände, KommunalWiki und Böll-Stiftung musst du explizit anfragen.',
-  '5. **Erst danach schreiben.** Die Synthese ist deine Aufgabe; es gibt kein Tool, das sie dir abnimmt.',
+  '2. **Ziele wählen.** `gruenerator_search` durchsucht in einem Aufruf mehrere Ziele: `collections` (z. B. `deutschland`, `bundestagsfraktion`, ein Landesverband) und eigene `notebookIds`. Ohne Angabe nur `deutschland`.',
+  '3. **Mehrfach suchen, nicht einmal.** 2–4 Varianten des Themas: der wichtigste Begriff allein, dann eine Zusammensetzung, dann ein Synonym. `searchMode:"text"` für Namen, Paragraphen und wörtliche Zitate.',
+  '4. **Vor gefilterter Suche `gruenerator_get_filters` aufrufen.** Filterwerte nie raten — sie unterscheiden sich pro Sammlung.',
+  '5. **Nachlesen statt raten.** Jeder Treffer trägt `notebookId` und `sourceId`: `notebook_quellen` mit `action="read"` liest den Zusammenhang (`seite` oder `abschnitt.von` = `charStart`), `action="cite"` mit `zitat` prüft ein wörtliches Zitat.',
+  '6. **Erst danach schreiben.** Die Synthese ist deine Aufgabe. `unavailable` im Ergebnis heißt „nicht durchsucht“, nicht „steht nicht drin“.',
 ].join('\n');
 
 const NOTEBOOK_WORKFLOW = [
   '## ABLAUF',
   '',
   '1. **`notebooks` mit `action="list"`** — die IDs stammen immer von dort, nie aus einer Vermutung.',
-  '2. **`notebook_quellen` mit `action="find"`, `notebookId` und `query`** — liefert Rohpassagen mit `sourceId`, Seite (`pageNumber`) und Zeichenbereich (`charStart`–`charEnd`). Hat das Thema mehrere Aspekte, suche je Aspekt einzeln.',
+  '2. **`gruenerator_search` mit `notebookIds`** (oder `notebooks` `action="search"` für eines) — liefert Passagen mit `sourceId`, Seite (`page`) und Zeichenbereich (`charStart`–`charEnd`). Hat das Thema mehrere Aspekte, suche je Aspekt einzeln.',
   '3. **`notebook_quellen` mit `action="read"` und `sourceId`** — den Zusammenhang einer Fundstelle lesen (`seite`, `abschnitt.von` oder eine `section` aus `action="outline"`). Welche Quellen im Notebook liegen, zeigt `action="list"`.',
   '4. **Zitate prüfen: `notebook_quellen` mit `action="cite"` und `zitat`** — bestätigt, dass ein wörtliches Zitat so in der Quelle steht, und liefert seine genaue Fundstelle; mit `claim` statt `zitat` sucht es Sätze, die eine Behauptung belegen könnten.',
   '5. **Mit der Fundstelle belegen.** Nenne je Beleg Titel und Seite bzw. Zeichenbereich aus dem Tool-Ergebnis und nummeriere deine Quellenliste selbst.',
   '',
-  'Eine fertige, belegte Antwort statt Rohpassagen liefert `notebooks` mit `action="search"`, `id` und `query` — dann die `[n]`-Marker samt Quellenliste unverändert weitergeben.',
+  'Eine fertige Antwort des Grünerators liefert `notebooks` mit `action="search"` und `answer=true` — eine Zusammenfassung aus zweiter Hand; nur nutzen, wenn die Person genau die will, und dann die `[n]`-Marker samt Quellenliste unverändert weitergeben.',
 ].join('\n');
 
 /**
@@ -135,10 +136,9 @@ export function buildMethodDocument(): string {
   return [
     '# Methode: mehrere Quellen abrufen, dann belegt zusammenfassen',
     '',
-    'Dieser Server liefert Belege, keine fertigen Texte — mit einer Ausnahme:',
-    '`notebooks` mit `action="search"` synthetisiert serverseitig eine belegte Antwort',
-    'aus dem eigenen Quellenbestand. Für alles andere ist die Synthese deine Aufgabe,',
-    'und zwar nach dem folgenden Protokoll.',
+    'Dieser Server liefert Belege, keine fertigen Texte. Die Synthese ist deine Aufgabe,',
+    'nach dem folgenden Protokoll. Einzige Ausnahme auf ausdrücklichen Wunsch:',
+    '`notebooks` mit `action="search"` und `answer=true`.',
     '',
     '---',
     '',

@@ -50,6 +50,12 @@ vi.mock('./chatToolBridge.js', async (importOriginal) => ({
   registerAiTool: vi.fn(),
 }));
 
+const searchPassages = vi.fn();
+vi.mock('./passageSearch.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./passageSearch.js')>()),
+  searchPassages: (...a: unknown[]) => searchPassages(...a),
+}));
+
 const getMergedFilters = vi.fn();
 vi.mock('../research/researchController.js', () => ({
   getMergedFilters: (...a: unknown[]) => getMergedFilters(...a),
@@ -107,39 +113,54 @@ async function callAndValidate(name: string, args: Record<string, unknown>) {
 
 beforeEach(() => {
   executeDirectSearch.mockReset();
+  searchPassages.mockReset();
   executeDirectExamplesSearch.mockReset();
   executeDirectPressemitteilungExamples.mockReset();
   getMergedFilters.mockReset();
 });
 
+function hit(over: Record<string, unknown> = {}) {
+  return {
+    ref: 'abc123',
+    rank: 1,
+    title: 'Grundsatzprogramm',
+    url: 'https://gruene.de/programm',
+    collection: 'deutschland',
+    notebookId: 'deutschland',
+    sourceId: 'https://gruene.de/programm',
+    page: 12,
+    charStart: 300,
+    charEnd: 1700,
+    score: 0.912,
+    relevance: 'Sehr hoch',
+    matched: true,
+    excerpt: 'Auszug.',
+    ...over,
+  };
+}
+
+function passages(results: unknown[], unavailable: unknown[] = [], targets = ['deutschland']) {
+  return { query: 'Klima', targets, resultsCount: results.length, results, unavailable };
+}
+
 describe('gruenerator_search', () => {
-  it('erfüllt das Schema und gibt jedem Treffer ein ref', async () => {
-    executeDirectSearch.mockResolvedValue({
-      resultsCount: 1,
-      results: [
-        {
-          rank: 1,
-          relevance: '92%',
-          source: 'Grundsatzprogramm',
-          url: 'https://gruene.de/programm',
-          excerpt: 'Auszug.',
-          searchMethod: 'hybrid',
-          documentId: 'doc-1',
-        },
-      ],
-    });
+  it('erfüllt das Schema und trägt ref, sourceId und Fundstelle', async () => {
+    searchPassages.mockResolvedValue(passages([hit()]));
     const result = await callAndValidate('gruenerator_search', {
       query: 'Klima',
       collection: 'deutschland',
       limit: 5,
     });
-    const hit = (result.structuredContent as { results: Array<{ ref: string }> }).results[0];
-    expect(hit?.ref).toBeTruthy();
-    expect(result.content[0]?.text).toContain('[ref:');
+    const first = (result.structuredContent as { results: Array<{ ref: string }> }).results[0];
+    expect(first?.ref).toBeTruthy();
+    expect(result.content[0]?.text).toContain('ref: abc123');
+    expect(result.content[0]?.text).toContain('sourceId: https://gruene.de/programm');
+    expect(result.content[0]?.text).toContain('S. 12');
+    expect(result.structuredContent).toMatchObject({ collection: 'deutschland' });
   });
 
   it('liefert auch ohne Treffer structuredContent — sonst kippt die Antwort in -32602', async () => {
-    executeDirectSearch.mockResolvedValue({ resultsCount: 0, results: [] });
+    searchPassages.mockResolvedValue(passages([]));
     const result = await callAndValidate('gruenerator_search', {
       query: 'Klima',
       collection: 'deutschland',
@@ -149,42 +170,46 @@ describe('gruenerator_search', () => {
     expect(result.content[0]?.text).toBe('Keine Treffer.');
   });
 
-  it('hält ref über zwei Aufrufe hinweg stabil, obwohl rank sich ändert', async () => {
-    const url = 'https://gruene.de/programm';
-    executeDirectSearch.mockResolvedValue({
-      resultsCount: 1,
-      results: [{ rank: 1, relevance: '92%', source: 'A', url, excerpt: 'x' }],
-    });
-    const first = await callAndValidate('gruenerator_search', {
-      query: 'a',
+  it('durchsucht collections und notebookIds in einem Aufruf', async () => {
+    searchPassages.mockResolvedValue(passages([hit()], [], ['deutschland', 'bayern', 'nb-1']));
+    await callAndValidate('gruenerator_search', {
+      query: 'Klima',
       collection: 'deutschland',
+      collections: ['deutschland', 'bayern'],
+      notebookIds: ['nb-1'],
       limit: 5,
     });
-
-    executeDirectSearch.mockResolvedValue({
-      resultsCount: 2,
-      results: [
-        { rank: 1, relevance: '95%', source: 'B', url: 'https://gruene.de/anderes', excerpt: 'y' },
-        { rank: 2, relevance: '80%', source: 'A', url, excerpt: 'x' },
-      ],
+    expect(searchPassages.mock.calls[0][0]).toMatchObject({
+      targets: ['deutschland', 'bayern', 'nb-1'],
+      // Ohne content:read keine Person — ein Notebook-Ziel wird abgewiesen.
+      userId: null,
     });
-    const second = await callAndValidate('gruenerator_search', {
-      query: 'b',
-      collection: 'deutschland',
-      limit: 5,
-    });
-
-    const before = (first.structuredContent as { results: Array<{ ref: string; rank: number }> })
-      .results[0];
-    const after = (second.structuredContent as { results: Array<{ ref: string; rank: number }> })
-      .results[1];
-    expect(after?.ref).toBe(before?.ref);
-    expect(before?.rank).toBe(1);
-    expect(after?.rank).toBe(2);
   });
 
-  it('bleibt im Fehlerfall ohne structuredContent — dort prüft das SDK nicht', async () => {
-    executeDirectSearch.mockResolvedValue({ error: true, message: 'Index nicht erreichbar.' });
+  it('meldet ein ausgefallenes Ziel, statt es als „keine Treffer" zu tarnen', async () => {
+    searchPassages.mockResolvedValue(
+      passages(
+        [hit()],
+        [{ target: 'bundestag-dip', reason: 'Bundestag-Quelle nicht erreichbar.' }],
+        ['deutschland', 'bundestag-dip']
+      )
+    );
+    const result = await callAndValidate('gruenerator_search', {
+      query: 'Klima',
+      collection: 'deutschland',
+      collections: ['deutschland', 'bundestag-dip'],
+      limit: 5,
+    });
+    expect(result.content[0]?.text).toContain('Nicht durchsucht: bundestag-dip');
+    expect(result.structuredContent).toMatchObject({
+      unavailable: [{ target: 'bundestag-dip' }],
+    });
+  });
+
+  it('ist ein Fehler ohne structuredContent, wenn KEIN Ziel durchsucht werden konnte', async () => {
+    searchPassages.mockResolvedValue(
+      passages([], [{ target: 'deutschland', reason: 'Die Suche ist gerade gestört.' }])
+    );
     const result = await callAndValidate('gruenerator_search', {
       query: 'Klima',
       collection: 'deutschland',

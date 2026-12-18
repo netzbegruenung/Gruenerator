@@ -36,6 +36,7 @@ import {
   FIND_MAX_LIMIT,
   joinChunks,
   outlineSource,
+  spreadAcrossSources,
   type ChunkLocator,
   type FindMode,
   type NotebookSourceRow,
@@ -705,7 +706,7 @@ export async function findSystemPassages(
         pageNumber: tc.page_number ?? null,
         charStart: tc.char_start ?? null,
         charEnd: tc.char_end ?? null,
-        score: doc.similarity_score,
+        score: tc.similarity ?? doc.similarity_score,
         hasTerm: tc.has_term === true,
         text: tc.text ?? tc.preview,
       }))
@@ -714,7 +715,7 @@ export async function findSystemPassages(
     .sort((a, b) => b.score - a.score);
 
   if (!input.rerank || flat.length <= 3) {
-    return { passages: flat.slice(0, limit), reranked: false };
+    return { passages: spreadAcrossSources(flat, limit), reranked: false };
   }
   const candidates: ExpandedChunkResult[] = flat.slice(0, FIND_MAX_LIMIT).map((p) => ({
     document_id: p.sourceId,

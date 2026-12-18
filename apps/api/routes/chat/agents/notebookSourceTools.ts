@@ -45,6 +45,7 @@ import {
   sliceSource,
   sortDateOf,
   OUTLINE_CHARS,
+  passageExcerpt,
   SLICE_REGISTER_CHARS,
   type NotebookSourceRow,
   type NotebookSourcesDeps,
@@ -1041,7 +1042,7 @@ System-Notebooks: notebookId ist der Sammlungsschlüssel aus notebooks action="l
         charEnd: p.charEnd,
         score: p.score,
         hasTerm: p.hasTerm,
-        excerpt: p.text.slice(0, EXCERPT_CHARS),
+        excerpt: passageExcerpt(p.text, query, EXCERPT_CHARS),
       })),
       sources,
     };
