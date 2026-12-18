@@ -194,6 +194,20 @@ describe('success', () => {
     expect(text).toContain('Wie hat sich Windenergie entwickelt?');
   });
 
+  it('strips @mention labels with umlauts without leaving a fragment', async () => {
+    const sse = makeSse();
+
+    await run(sse, {
+      ...STATE,
+      searchQuery: '@Grünerator Wie hat sich Windenergie entwickelt?',
+    });
+
+    const text = String((sse.sent[0]?.payload as { text: string }).text);
+    expect(text).not.toContain('Grünerator');
+    expect(text).not.toContain('ünerator');
+    expect(text).toContain('Wie hat sich Windenergie entwickelt?');
+  });
+
   it('closes the sidebar log with the document link', async () => {
     const sse = makeSse();
 

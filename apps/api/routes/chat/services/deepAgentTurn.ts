@@ -55,13 +55,15 @@ function toLogSteps(steps: ResearchStep[]): ResearchLogStep[] {
  * or handed to the research planner. The query can carry the mention in three
  * forms: a durable token `@[Label](type:id)`, its `@Label` rendering, or a
  * hand-typed `@id`. `sanitizeMentionTokens` removes the token form; the regex
- * catches the two plain forms. A research question never legitimately contains
- * an `@word`, so nothing real is lost.
+ * catches the two plain forms. The character class is Unicode-aware (`\p{L}`,
+ * `\p{N}`) so labels with umlauts (`@Grünerator`) are matched whole, not
+ * truncated at the first non-ASCII letter. A research question never
+ * legitimately contains an `@word`, so nothing real is lost.
  */
 function stripMentionArtifacts(text: string): string {
   const noTokens = sanitizeMentionTokens(text, 'remove');
   return noTokens
-    .replace(/@[A-Za-z0-9_.-]+/g, ' ')
+    .replace(/@[\p{L}\p{N}_.-]+/gu, ' ')
     .replace(/\s{2,}/g, ' ')
     .trim();
 }
