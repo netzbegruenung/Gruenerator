@@ -84,7 +84,7 @@ export function getMistralProvider(): ReturnType<typeof createMistral> {
     mistralInstance = createMistral({
       baseURL: MISTRAL_API_URL,
       ...(env.MISTRAL_API_KEY && { apiKey: env.MISTRAL_API_KEY }),
-      fetch: mistralLowestReasoningFetch,
+      fetch: mistralWireFetch,
     });
   }
   return mistralInstance;
@@ -110,22 +110,44 @@ const MISTRAL_LOWEST_REASONING: Readonly<Record<string, string>> = {
   'mistral-5-nano': 'low',
 };
 
-const mistralLowestReasoningFetch: typeof fetch = async (input, init) => {
-  if (typeof init?.body === 'string' && init.body.includes('"reasoning_effort":"none"')) {
-    try {
-      const body = JSON.parse(init.body) as { model?: unknown; reasoning_effort?: unknown };
-      const lowest = typeof body.model === 'string' ? MISTRAL_LOWEST_REASONING[body.model] : null;
-      if (lowest && body.reasoning_effort === 'none') {
-        return fetch(input, {
-          ...init,
-          body: JSON.stringify({ ...body, reasoning_effort: lowest }),
-        });
+/**
+ * Mistral 5 legt das Sampling selbst fest: jede Temperatur ausser 1.0, `top_p`
+ * ≠ 1 und jede Penalty lehnt die API mit HTTP 400 ab („temperature is
+ * controlled by reasoning_effort for this model; omit it or use 1.0.", live
+ * 18.12.2026, mit und ohne `reasoning_effort`). Unsere Sampling-Tabelle
+ * (`services/ai/config.ts`) setzt Temperaturen je Lane; ohne diese Bereinigung
+ * fiel jeder Aufruf an Nano oder Flash still auf die Ausweichkette — Speed und
+ * Ultra antworteten dann mit Gemma. Large 4 nimmt alles an.
+ */
+const MISTRAL_FIXED_SAMPLING = new Set(['mistral-5-flash', 'mistral-5-nano']);
+const SAMPLING_FIELDS = ['temperature', 'top_p', 'presence_penalty', 'frequency_penalty'] as const;
+
+/** Beide Draht-Korrekturen für Mistral: niedrigste Denkstufe statt `none`, kein Sampling für Mistral 5. */
+const mistralWireFetch: typeof fetch = async (input, init) => {
+  if (typeof init?.body !== 'string') return fetch(input, init);
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(init.body) as Record<string, unknown>;
+  } catch {
+    // Kein JSON-Body: unverändert senden.
+    return fetch(input, init);
+  }
+  const model = typeof body.model === 'string' ? body.model : '';
+  let changed = false;
+  const lowest = MISTRAL_LOWEST_REASONING[model];
+  if (lowest && body.reasoning_effort === 'none') {
+    body.reasoning_effort = lowest;
+    changed = true;
+  }
+  if (MISTRAL_FIXED_SAMPLING.has(model)) {
+    for (const field of SAMPLING_FIELDS) {
+      if (field in body) {
+        delete body[field];
+        changed = true;
       }
-    } catch {
-      // Kein JSON-Body: unverändert senden.
     }
   }
-  return fetch(input, init);
+  return changed ? fetch(input, { ...init, body: JSON.stringify(body) }) : fetch(input, init);
 };
 
 /**
@@ -147,11 +169,49 @@ const reasoningOffUnlessAsked: LanguageModelMiddleware = {
       : params,
 };
 
+/**
+ * Mistral 5 kennt die Stufen `low`, `high` und `max` (live 18.12.2026, `medium`
+ * → HTTP 400). @ai-sdk/mistral 4.0.98 führt die IDs nicht und erlaubt für
+ * unbekannte Modelle nur `none` und `high` — `low` und `medium` gingen dann als
+ * `high` hinaus, und ein Aufruf, der wenig denken wollte, dachte am meisten.
+ * Die Stufe wird deshalb hier übersetzt und als Provider-Option gesetzt, die das
+ * SDK unverändert durchreicht. `none` übernimmt der Draht (`mistralWireFetch`).
+ * Ab @ai-sdk/mistral 4.0.104 stehen beide IDs mit `low`/`high`/`max` in der
+ * Modell-Tabelle des SDK; mit dem Update der AI-SDK-Familie fällt diese
+ * Middleware weg (die Sampling-Bereinigung oben nicht).
+ */
+const MISTRAL_5_EFFORT: Readonly<Record<string, 'low' | 'high' | 'max'>> = {
+  minimal: 'low',
+  low: 'low',
+  medium: 'low',
+  high: 'high',
+  xhigh: 'max',
+  max: 'max',
+};
+const MISTRAL_5 = new Set(['mistral-5-flash', 'mistral-5-nano']);
+
+const mistral5Effort: LanguageModelMiddleware = {
+  transformParams: async ({ params }) => {
+    const effort = typeof params.reasoning === 'string' ? MISTRAL_5_EFFORT[params.reasoning] : null;
+    const options = params.providerOptions?.mistral;
+    if (!effort || options?.reasoningEffort != null) return params;
+    return {
+      ...params,
+      providerOptions: {
+        ...params.providerOptions,
+        mistral: { ...options, reasoningEffort: effort },
+      },
+    };
+  },
+};
+
 export function getMistralChatModel(modelId: string): LanguageModel {
   const model = getMistralProvider()(modelId);
-  return MISTRAL_THINKS_BY_DEFAULT.has(modelId)
-    ? wrapLanguageModel({ model, middleware: reasoningOffUnlessAsked })
-    : model;
+  if (!MISTRAL_THINKS_BY_DEFAULT.has(modelId)) return model;
+  const middleware = MISTRAL_5.has(modelId)
+    ? [reasoningOffUnlessAsked, mistral5Effort]
+    : reasoningOffUnlessAsked;
+  return wrapLanguageModel({ model, middleware });
 }
 
 /**

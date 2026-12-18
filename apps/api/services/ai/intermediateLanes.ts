@@ -111,14 +111,10 @@
  * umbenannt.
  */
 
-import {
-  GEMMA_31B_ALTERNATE,
-  GEMMA_31B_ON_MELIOUS_ECO,
-  GEMMA_31B_ON_MELIOUS_SPEED,
-  GEMMA_31B_PRIMARY,
-} from './gemmaHosts.js';
+import { GEMMA_31B_ALTERNATE, GEMMA_31B_PRIMARY } from './gemmaHosts.js';
 import { currentRestrictLarge4, isLarge4Target } from './modelCostPolicy.js';
-import { CORTECS_MISTRAL_SMALL_32, MISTRAL_LARGE_4, MISTRAL_SMALL } from './models.js';
+import { MISTRAL_LARGE_4 } from './models.js';
+import { ECO_ROUTE, SPEED_ROUTE } from './tierRoutes.js';
 
 import type { ProviderName } from './providers.js';
 
@@ -169,48 +165,23 @@ export interface IntermediateLaneConfig extends LaneTarget {
 }
 
 /**
- * Der Primär der kleinen Stufen: Gemma 4 31B auf Melious `:speed` (infercom/DE),
- * ohne Denken (`meliousFetch` setzt `reasoning_effort: 'none'`).
+ * Die beiden kleinen Stufen fahren seit 18.12.2026 die benannten Routen aus
+ * `tierRoutes.ts`: `standard` die Route „Speed" (Mistral 5 Nano, Ausweich
+ * Gemma 4 `:speed`), `trivial` die Route „Eco" (Gemma 4 `:eco`). Primär und
+ * Kette stehen dort, die Messungen auch.
  *
- * Bis 19.11.2026 stand hier `greenpt/mistral-small-3.2-24b`. Gemessen an dem
- * Tag, kurzer Auswahl-Prompt (Ziel-Erkennung, `max_tokens: 20`), je 8 Läufe,
- * alle mit richtiger Antwort:
+ * Geschichte von `standard`, kurzer Auswahl-Prompt (Ziel-Erkennung), je 8 Läufe:
  *
- *   greenpt/mistral-small-3.2-24b   Median 8.415 ms, max 9.425
- *   melious/gemma-4-31b:balanced    Median 2.987 ms, max 8.087
- *   melious/gemma-4-31b:speed       Median 1.222 ms, max 3.992
+ *   19.11.2026  greenpt/mistral-small-3.2-24b   Median 8.415 ms, max 9.425
+ *   19.11.2026  melious/gemma-4-31b:balanced    Median 2.987 ms, max 8.087
+ *   19.11.2026  melious/gemma-4-31b:speed       Median 1.222 ms, max 3.992
+ *   18.12.2026  melious/gemma-4-31b:speed       Median   849 ms, max   970
+ *   18.12.2026  mistral/mistral-5-nano (low)    Median   461 ms, max   730
  *
- * Mit GreenPT riss also praktisch jede Sperre der Stufe `standard` (900–2.500 ms,
- * Liste dort). `:speed` statt `:balanced`, weil `:balanced` stark streut (wie
- * schon bei `bundestag_read`, #5582). Die Sperren selbst sind damit nicht neu
- * vermessen; die 900 ms von `editTargetResolver` liegen unter dem Median.
+ * `trivial` hat kein Latenzbudget (Hintergrundarbeit mit Ersatzwert), dort
+ * zählt der sparsamere Upstream: `:eco` am 19.11.2026 8 von 8 richtig, Median
+ * 514 ms, max 994 ms.
  */
-const MELIOUS_GEMMA_4_SPEED = {
-  provider: 'melious',
-  model: GEMMA_31B_ON_MELIOUS_SPEED.model,
-} as const;
-
-/**
- * Der Primär von `trivial`: dieselben Gewichte über Melious `:eco` — die Stufe
- * hat kein Latenzbudget (Hintergrundarbeit mit Ersatzwert), also zählt dort
- * der sparsamere Upstream, nicht der schnellste. Am 19.11.2026 mit demselben
- * Prompt wie oben gemessen: 8 von 8 richtig, Median 514 ms, max 994 ms.
- */
-const MELIOUS_GEMMA_4_ECO = { provider: 'melious', model: GEMMA_31B_ON_MELIOUS_ECO } as const;
-
-/**
- * Hinter dem Primär: dasselbe kleine Mistral-Modell bei zwei weiteren
- * Vertragspartnern. `cortecs/mistral-small-3.2-24b-instruct-2506`, gemessen am
- * 29.08.2026 gegen den lebenden Endpunkt, 3 Läufe, `max_tokens: 16`: HTTP 200,
- * `content: 'ja'`, 338/404/463 ms, Upstream `ovh`. `mistral/mistral-small-latest`
- * ist der dritte Vertragspartner, kein Reasoning-Modell. Melious steht nicht
- * mehr in der Kette: es ist der Primär (Regel 1 oben).
- */
-
-/** Die eine Kette der beiden kleinen Stufen. Sie teilen sie, weil sie dieselbe
- *  Arbeit in verschiedenem Tempo tun — die Stufen unterscheiden sich im
- *  Zeitbudget des Aufrufers, nicht in der Frage, wer einspringt. */
-const SMALL_CHAIN = [CORTECS_MISTRAL_SMALL_32, MISTRAL_SMALL] as const;
 
 /**
  * Das dichte Gemma 4 31B — Primär und Ausweich kommen beide aus `gemmaHosts.ts`.
@@ -238,7 +209,7 @@ export const INTERMEDIATE_LANES = {
    * wird). Die Stufe mit der grössten Stückzahl und den kleinsten Antworten —
    * also die, bei der ein Wechsel am meisten brächte und am wenigsten riskiert.
    */
-  trivial: { ...MELIOUS_GEMMA_4_ECO, fallback: SMALL_CHAIN },
+  trivial: ECO_ROUTE,
 
   /**
    * Der Hot Path: kurze Ausgabe, harte Zeitsperren, Routing-Wirkung.
@@ -259,8 +230,9 @@ export const INTERMEDIATE_LANES = {
    *   QueryExpansionService    —
    *   memoryImport             —
    *
-   * Die Zeitsperren setzen voraus, dass diese Stufe NICHT denkt. Wer hier ein
-   * denkendes Modell einsetzt, misst die Sperren neu.
+   * Die Zeitsperren sind gegen ein Modell gemessen, das kaum denkt: Nano denkt
+   * immer `low` (~50 Tokens) und lag am 18.12.2026 trotzdem bei 461 ms Median.
+   * Wer hier ein Modell mit mehr Denken einsetzt, misst die Sperren neu.
    *
    * Dazu ZWEI Konstanten, die die Stufe weiterreichen und beim Zählen leicht
    * übersehen werden: `LANE` in `services/ai/lanes.ts` (bedient `image_picker`,
@@ -271,7 +243,7 @@ export const INTERMEDIATE_LANES = {
    * (#2272–#2279) von 18,1 % auf 3,0 % gedrückt hat. Das ist der Preis, den
    * eine zu langsame Wahl hier kostet, und er steht nicht in den Latenzzahlen.
    */
-  standard: { ...MELIOUS_GEMMA_4_SPEED, fallback: SMALL_CHAIN },
+  standard: SPEED_ROUTE,
 
   /**
    * Die Qualitätslatte: Zusammenfassungen, der Boards-Agent,

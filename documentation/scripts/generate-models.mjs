@@ -51,6 +51,9 @@ const SRC = {
   // Der Modellkatalog (`MISTRAL_5_FLASH`, `PANDA` …), seit 12/2026 die eine
   // Stelle, an der ein Routing-Ziel seinen Modellnamen bekommt.
   modelCatalog: 'apps/api/services/ai/models.ts',
+  // Die benannten Routen Speed und Eco (`SPEED_ROUTE`, `ECO_ROUTE`), seit
+  // 18.12.2026; Lanes und Zwischenstufen zeigen auf sie.
+  tierRoutes: 'apps/api/services/ai/tierRoutes.ts',
   aiLanes: 'apps/api/services/ai/lanes.ts',
   transcription: 'apps/api/services/transcription/providerPolicy.ts',
   voxtral: 'apps/api/services/voice/mistralVoiceService.ts',
@@ -251,9 +254,9 @@ function resolveObjectLiteral(sf, node, seen = new Set()) {
  * point of naming them.
  */
 function readLane(sf, node, relFile, what) {
-  let obj = unwrap(node);
-  if (obj && ts.isIdentifier(obj)) obj = findDeclaration(sf, obj.text);
-  if (!obj || !ts.isObjectLiteralExpression(obj)) {
+  // Auch aus einer Querverweis-Quelle: `standard: SPEED_ROUTE` (tierRoutes.ts).
+  const obj = resolveObjectLiteral(sf, node);
+  if (!obj) {
     fail(relFile, what, 'an object literal with `provider` and `model`');
   }
   const props = spreadEntries(sf, obj);
@@ -418,6 +421,7 @@ function generate() {
   crossFileSources.push(parse(SRC.intermediate));
   crossFileSources.push(parse(SRC.embeddingConstants));
   crossFileSources.push(parse(SRC.modelCatalog));
+  crossFileSources.push(parse(SRC.tierRoutes));
 
   const chat = parse(SRC.chatProviders);
   const lanes = parse(SRC.intermediate);

@@ -62,9 +62,9 @@
           "role": "primary"
         },
         {
-          "model": "gemma-4-31b:balanced",
-          "code": "gemma-4-31b:balanced",
-          "label": "Gemma 4 (31 Mrd., Melious Balanced)",
+          "model": "gemma-4-31b:speed",
+          "code": "gemma-4-31b:speed",
+          "label": "Gemma 4 (31 Mrd., Melious Speed)",
           "provider": "melious",
           "host": "Melious",
           "flag": "🇪🇺",
@@ -116,12 +116,12 @@
       "task": "Anfragen einordnen, Zwischenschritte",
       "models": [
         {
-          "model": "gemma-4-31b:speed",
-          "code": "gemma-4-31b:speed",
-          "label": "Gemma 4 (31 Mrd., Melious Speed)",
-          "provider": "melious",
-          "host": "Melious",
-          "flag": "🇪🇺",
+          "model": "mistral-5-nano",
+          "code": "mistral-5-nano",
+          "label": "Mistral 5 Nano",
+          "provider": "mistral",
+          "host": "Mistral AI",
+          "flag": "🇫🇷",
           "role": "primary"
         }
       ]

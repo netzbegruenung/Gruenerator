@@ -131,3 +131,81 @@ describe('reasoning_effort for Mistral chat models', () => {
     expect(requests[0]?.body.prompt_cache_key).toBe('abc');
   });
 });
+
+// Mistral 5 lehnt jede Temperatur ausser 1.0 ab, ebenso top_p ≠ 1 und die
+// beiden Penalties (live 18.12.2026: HTTP 400 „temperature is controlled by
+// reasoning_effort for this model"). Ohne die Bereinigung fiel jeder Aufruf
+// mit Sampling still auf die Ausweichkette.
+describe('sampling for Mistral 5', () => {
+  it.each(['mistral-5-nano', 'mistral-5-flash'])(
+    'leaves sampling off the wire for %s',
+    async (id) => {
+      const { getMistralChatModel } = await loadProviders();
+      const requests = captureRequests();
+
+      await generateText({
+        model: getMistralChatModel(id),
+        prompt: 'hi',
+        temperature: 0.3,
+        topP: 0.9,
+        presencePenalty: 0.2,
+        frequencyPenalty: 0.2,
+      });
+
+      const body = requests[0]?.body ?? {};
+      expect(body.model).toBe(id);
+      expect(body).not.toHaveProperty('temperature');
+      expect(body).not.toHaveProperty('top_p');
+      expect(body).not.toHaveProperty('presence_penalty');
+      expect(body).not.toHaveProperty('frequency_penalty');
+      expect(body.reasoning_effort).toBe('low');
+    }
+  );
+
+  it('keeps sampling for mistral-large-4', async () => {
+    const { getMistralChatModel } = await loadProviders();
+    const requests = captureRequests();
+
+    await generateText({
+      model: getMistralChatModel('mistral-large-4'),
+      prompt: 'hi',
+      temperature: 0.3,
+    });
+
+    expect(requests[0]?.body.temperature).toBe(0.3);
+  });
+});
+
+// Das SDK kennt Mistral 5 nicht und erlaubt für unbekannte IDs nur `none` und
+// `high`: `low` und `medium` gingen als `high` auf den Draht. Die API nimmt
+// `low`, `high` und `max` (live 18.12.2026, `medium` → 400).
+describe('reasoning levels for Mistral 5', () => {
+  it.each([
+    ['mistral-5-nano', 'low', 'low'],
+    ['mistral-5-nano', 'medium', 'low'],
+    ['mistral-5-flash', 'medium', 'low'],
+    ['mistral-5-nano', 'high', 'high'],
+    ['mistral-5-flash', 'xhigh', 'max'],
+  ] as const)('%s: %s goes out as %s', async (model, level, expected) => {
+    const { getMistralChatModel } = await loadProviders();
+    const requests = captureRequests();
+
+    await generateText({ model: getMistralChatModel(model), prompt: 'hi', reasoning: level });
+
+    expect(requests[0]?.body.reasoning_effort).toBe(expected);
+  });
+
+  it('keeps an explicit provider option', async () => {
+    const { getMistralChatModel } = await loadProviders();
+    const requests = captureRequests();
+
+    await generateText({
+      model: getMistralChatModel('mistral-5-nano'),
+      prompt: 'hi',
+      reasoning: 'low',
+      providerOptions: HIGH,
+    });
+
+    expect(requests[0]?.body.reasoning_effort).toBe('high');
+  });
+});

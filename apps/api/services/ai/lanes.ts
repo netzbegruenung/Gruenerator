@@ -18,17 +18,12 @@
  * derive them from their own configuration, never from a request body.
  */
 
-import {
-  GEMMA_31B_ALTERNATE,
-  GEMMA_31B_ON_CORTECS,
-  GEMMA_31B_ON_MELIOUS_ECO,
-  GEMMA_31B_ON_MELIOUS_SPEED,
-  GEMMA_31B_PRIMARY,
-} from './gemmaHosts.js';
+import { GEMMA_31B_ALTERNATE, GEMMA_31B_ON_CORTECS, GEMMA_31B_PRIMARY } from './gemmaHosts.js';
 import { intermediateLane } from './intermediateLanes.js';
 import { MELIOUS_WIDE_MODEL } from './meliousThinkingFetch.js';
 import { currentRestrictLarge4, filterLarge4Stages, isLarge4Target } from './modelCostPolicy.js';
 import { MISTRAL_LARGE_4, type ModelRef } from './models.js';
+import { ECO_ROUTE, SPEED_ROUTE } from './tierRoutes.js';
 
 import type { ProviderName } from './providers.js';
 
@@ -39,6 +34,9 @@ export interface LaneConfig {
   readonly provider: ProviderName;
   /** `null` = the provider's own default (see `getDefaultModel`). */
   readonly model: string | null;
+  /** Eigene Ausweichkette — gesetzt nur von den Routen in `tierRoutes.ts`; ohne
+   *  sie gilt die generische bzw. die Sharepic-Kette (`laneFallback`). */
+  readonly fallback?: readonly ModelRef[];
 }
 
 const MISTRAL_LARGE = MISTRAL_LARGE_4.model;
@@ -84,10 +82,8 @@ export const AI_LANES = {
   //   `bundestag_read` auf `:speed` (Entscheidung 09.11.2026, #5581): dieselben Gewichte,
   //   Median je Fenster 2,9 s statt 10,3 s, Summe über 7 Dokumente 78 s statt 238 s;
   //   `:balanced` streute von 3 bis 78 s bei gleichen Tokens. Der Chat-Loop bleibt auf `:balanced`.
-  bundestag_read: {
-    provider: GEMMA_31B_ON_MELIOUS_SPEED.provider,
-    model: GEMMA_31B_ON_MELIOUS_SPEED.model,
-  },
+  //   Seit 18.12.2026 die Route „Speed" (Mistral 5 Nano, Ausweich ebendieses `:speed`).
+  bundestag_read: SPEED_ROUTE,
   bundestag_answer: {
     provider: GEMMA_31B_PRIMARY.provider,
     model: GEMMA_4,
@@ -104,16 +100,11 @@ export const AI_LANES = {
   //   Gestaltung (decideDesign.ts): Titel, Bauchbinde, Einblendungen auf die
   //   fertige Zeitleiste. Korrekturrunde (reviseEdl.ts): Feedback in eigenen
   //   Worten → feste Ops auf den aktuellen Plan, mit Reasoning wie Stufe A.
-  video_ai: {
-    provider: GEMMA_31B_ON_MELIOUS_SPEED.provider,
-    model: GEMMA_31B_ON_MELIOUS_SPEED.model,
-  },
+  //   Seit 18.12.2026 die Route „Speed" (Mistral 5 Nano, Ausweich Gemma `:speed`).
+  video_ai: SPEED_ROUTE,
   // Post-Texte zum fertig gerenderten KI-Schnitt-Video (render/postTexts.ts):
   // eine Antwort mit sechs Plattformtexten, gleiche Modellwahl wie `video_ai`.
-  video_ai_posts: {
-    provider: GEMMA_31B_ON_MELIOUS_SPEED.provider,
-    model: GEMMA_31B_ON_MELIOUS_SPEED.model,
-  },
+  video_ai_posts: SPEED_ROUTE,
 
   // — Fertige Texte. Gemma 4 schreibt das beste Deutsch; es sitzt aus demselben
   //   Grund im Synth-Slot des Chat-Loops.
@@ -156,7 +147,8 @@ export const AI_LANES = {
   //   of the preview needs; Mistral sent the whole tool call as one chunk.
   //   Not `:speed`: in JSON mode it answered in a single chunk, keys sorted
   //   alphabetically, and one run looped to the token limit.
-  website: { provider: 'melious', model: GEMMA_31B_ON_MELIOUS_ECO },
+  //   Seit 18.12.2026 über die Route „Eco" (`tierRoutes.ts`), gleiches Modell.
+  website: ECO_ROUTE,
 
   // — Flyer text → structured analysis. Gemma 4 on Cortecs since 25.11.2026, named
   //   by host on purpose, not via GEMMA_31B_ALTERNATE: Melious (`:eco` and
@@ -207,26 +199,15 @@ export const AI_LANES = {
   // zuordnen und seine Sätze lesen — einmal je Upload, dieselbe Aufgabe wie pdf_field_fill.
   reisekosten_formular: { provider: 'mistral', model: MISTRAL_LARGE },
 
-  // — Fast helper tasks. Alle auf der `standard`-Stufe: kurze Ausgabe, aber
-  //   nutzersichtbare Latenz. Ein Edit an der Stufe bewegt alle fünf.
+  // — Fast helper tasks. Alle auf der `standard`-Stufe (Route „Speed"), samt
+  //   ihrer Ausweichkette: kurze Ausgabe, aber nutzersichtbare Latenz. Ein Edit
+  //   an der Stufe bewegt alle fünf.
   // Ergebnis-Prüfung für Hintergrundläufe (#3221): kurzes JSON-Verdikt über
   // Aufgabe vs. Ergebnis, keine nutzersichtbare Latenz — kein Pinning nötig.
-  background_verify: {
-    provider: LANE.provider,
-    model: LANE.model,
-  },
-  image_picker: {
-    provider: LANE.provider,
-    model: LANE.model,
-  },
-  gruenerator_ask: {
-    provider: LANE.provider,
-    model: LANE.model,
-  },
-  gruenerator_ask_grundsatz: {
-    provider: LANE.provider,
-    model: LANE.model,
-  },
+  background_verify: LANE,
+  image_picker: LANE,
+  gruenerator_ask: LANE,
+  gruenerator_ask_grundsatz: LANE,
 
   // — Sharepics: short creative German. Mistral Medium 3.5 writes noticeably
   //   better slogans and quotes here than GPT-OSS.
@@ -415,7 +396,8 @@ export function genericFallbackForContext(): readonly ModelRef[] {
  * beschränkten DE-Kontext entfällt die Large-4-Stufe.
  */
 export function laneFallback(lane: LaneId): readonly ModelRef[] {
-  const primary = AI_LANES[lane].provider;
-  const chain = lane.startsWith('sharepic_') ? SHAREPIC_FALLBACK : GENERIC_FALLBACK;
-  return filterLarge4Stages(chain.filter((stage) => stage.provider !== primary));
+  const row: LaneConfig = AI_LANES[lane];
+  const chain =
+    row.fallback ?? (lane.startsWith('sharepic_') ? SHAREPIC_FALLBACK : GENERIC_FALLBACK);
+  return filterLarge4Stages(chain.filter((stage) => stage.provider !== row.provider));
 }
