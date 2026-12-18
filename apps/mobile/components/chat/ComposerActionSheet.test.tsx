@@ -53,13 +53,25 @@ jest.mock('react-native-safe-area-context', () => ({
 // The real package pulls in ESM-only assistant-stream; the sheet needs only its
 // store and lists, and none of them matter for the attach tiles.
 jest.mock('@gruenerator/chat', () => {
+  const animals = [
+    {
+      id: 'frosch',
+      modelId: 'gruenerator-small',
+      name: 'Supergrün',
+      hint: 'Spart Strom',
+      figure: 'frosch',
+    },
+    { id: 'fuchs', modelId: 'auto', name: 'Ausgewogen', hint: 'Passt sich an', figure: 'fuchs' },
+  ];
   const state = {
     selectedAgentId: null,
+    selectedModel: 'auto',
     searchMode: 'fast',
     threadMode: 'chat',
     pinnedConnector: null,
     customSystemPrompt: null,
     enabledTools: {},
+    setSelectedModel: () => {},
     setSearchMode: () => {},
     setThreadMode: () => {},
     setPinnedConnector: () => {},
@@ -67,13 +79,8 @@ jest.mock('@gruenerator/chat', () => {
   };
   return {
     useAgentStore: (select: (s: typeof state) => unknown) => select(state),
-    useAnimalModelMockStore: (
-      select: (s: { selected: string; setSelected: () => void }) => unknown
-    ) => select({ selected: 'fuchs', setSelected: () => {} }),
-    visibleModelAnimals: () => [
-      { id: 'frosch', name: 'Supergrün', hint: 'Spart Strom', figure: 'frosch' },
-      { id: 'fuchs', name: 'Ausgewogen', hint: 'Passt sich an', figure: 'fuchs' },
-    ],
+    visibleModelAnimals: () => animals,
+    animalForModel: () => animals[1],
     animalSvgXml: () => '<svg viewBox="0 0 120 120"></svg>',
     COMPOSER_MODES: [{ mode: 'chat', label: 'Chat', icon: 'chat' }],
     COMPOSER_MODES_TITLE: 'Modus',

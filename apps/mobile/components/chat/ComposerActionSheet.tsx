@@ -1,6 +1,6 @@
 import {
   useAgentStore,
-  useAnimalModelMockStore,
+  animalForModel,
   animalSvgXml,
   visibleModelAnimals,
   COMPOSER_MODES,
@@ -125,16 +125,24 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
   const isDark = useColorScheme() === 'dark';
   const [detail, setDetail] = useState<Detail | null>(null);
 
-  const { selectedAgentId, searchMode, threadMode, pinnedConnector, customSystemPrompt } =
-    useAgentStore(
-      useShallow((s) => ({
-        selectedAgentId: s.selectedAgentId,
-        searchMode: s.searchMode,
-        threadMode: s.threadMode,
-        pinnedConnector: s.pinnedConnector,
-        customSystemPrompt: s.customSystemPrompt,
-      }))
-    );
+  const {
+    selectedAgentId,
+    selectedModel,
+    searchMode,
+    threadMode,
+    pinnedConnector,
+    customSystemPrompt,
+  } = useAgentStore(
+    useShallow((s) => ({
+      selectedAgentId: s.selectedAgentId,
+      selectedModel: s.selectedModel,
+      searchMode: s.searchMode,
+      threadMode: s.threadMode,
+      pinnedConnector: s.pinnedConnector,
+      customSystemPrompt: s.customSystemPrompt,
+    }))
+  );
+  const setSelectedModel = useAgentStore((s) => s.setSelectedModel);
   const setSearchMode = useAgentStore((s) => s.setSearchMode);
   const setThreadMode = useAgentStore((s) => s.setThreadMode);
   const setPinnedConnector = useAgentStore((s) => s.setPinnedConnector);
@@ -151,19 +159,15 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
   const skills = quickSkillMentionables(favorites);
   const functions = functionMentionables();
 
-  // Modellauswahl mit Tieren, wie im Web ein Prototyp: die Wahl lebt im
-  // Mock-Store und ändert `selectedModel` (noch) nicht.
+  // Modellauswahl mit Tieren, wie im Web: ein Tier ist eine Lane.
   const enabledModelIds = useEnabledModelIds();
   const animals = useMemo(
     () =>
-      visibleModelAnimals(
-        visibleComposerModels(enabledModelIds).some((m) => m.id === 'gruenerator-panda')
-      ),
+      visibleModelAnimals(new Set<string>(visibleComposerModels(enabledModelIds).map((m) => m.id))),
     [enabledModelIds]
   );
-  const selectedAnimal = useAnimalModelMockStore((s) => s.selected);
-  const setSelectedAnimal = useAnimalModelMockStore((s) => s.setSelected);
-  const activeModel = (animals.find((a) => a.id === selectedAnimal) ?? animals[1]).name;
+  const selectedAnimal = animalForModel(animals, selectedModel).id;
+  const activeModel = animalForModel(animals, selectedModel).name;
   const activeDepth = SEARCH_DEPTHS.find((d) => d.mode === searchMode) ?? SEARCH_DEPTHS[0];
   // Web disables "Eigener Chat" without a custom prompt to fall back on; mobile
   // never populates one (`useUserProfileStore` is hydrated web-only), so the
@@ -313,7 +317,7 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
           title={animal.name}
           value={animal.hint}
           onPress={() => {
-            setSelectedAnimal(animal.id);
+            setSelectedModel(animal.modelId);
             setDetail(null);
           }}
           selected={selectedAnimal === animal.id}

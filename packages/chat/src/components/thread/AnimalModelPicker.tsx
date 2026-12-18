@@ -7,9 +7,15 @@ import { createPortal } from 'react-dom';
 
 import { useModelPreferencesContext } from '../../context/ModelPreferencesContext';
 import { visibleComposerModels } from '../../lib/composerControls';
-import { visibleModelAnimals, type ModelAnimal, type ModelAnimalId } from '../../lib/modelAnimals';
+import {
+  animalForModel,
+  visibleModelAnimals,
+  type ModelAnimal,
+  type ModelAnimalId,
+} from '../../lib/modelAnimals';
+import { AUTO_MODEL_ID } from '../../lib/resolveAutoModel';
+import { useScopedSelectedModel, useScopedSetSelectedModel } from '../../lib/useScopedAgentState';
 import { cn, composerToolbarButtonClass } from '../../lib/utils';
-import { useAnimalModelMockStore } from '../../stores/animalModelMockStore';
 
 import { useChatDensity } from './chatDensityContext';
 import { AnimalFigure } from './modelAnimals/AnimalFigure';
@@ -28,13 +34,16 @@ interface Layout {
   menuBottom: number | null;
 }
 
-function useAnimalChoices(): readonly ModelAnimal[] {
+function useAnimalChoices(): {
+  choices: readonly ModelAnimal[];
+  visibleModelIds: ReadonlySet<string>;
+} {
   const { enabledModelIds } = useModelPreferencesContext();
   return useMemo(() => {
-    const pandaVisible = visibleComposerModels(enabledModelIds).some(
-      (m) => m.id === 'gruenerator-panda'
+    const visibleModelIds = new Set<string>(
+      visibleComposerModels(enabledModelIds).map((m) => m.id)
     );
-    return visibleModelAnimals(pandaVisible);
+    return { choices: visibleModelAnimals(visibleModelIds), visibleModelIds };
   }, [enabledModelIds]);
 }
 
@@ -84,15 +93,24 @@ function AnimalWindow({
 }
 
 /**
- * Modellauswahl mit Tieren (Entwurf „Modellauswahl mit Tieren“, D2b).
- * Prototyp: die Wahl lebt im Mock-Store, `selectedModel` bleibt unberührt.
+ * Modellauswahl mit Tieren (Entwurf „Modellauswahl mit Tieren“, D2b). Ein Tier
+ * ist eine Lane; die Wahl schreibt `selectedModel` wie vorher `ModelPicker`.
  */
 export const AnimalModelPicker = memo(function AnimalModelPicker() {
   const isMobile = useIsMobile();
   const isCompact = useChatDensity() === 'compact';
-  const choices = useAnimalChoices();
-  const selected = useAnimalModelMockStore((s) => s.selected);
-  const setSelected = useAnimalModelMockStore((s) => s.setSelected);
+  const { choices, visibleModelIds } = useAnimalChoices();
+  const selectedModel = useScopedSelectedModel();
+  const setSelectedModel = useScopedSetSelectedModel();
+  const current = animalForModel(choices, selectedModel);
+  const selected = current.id;
+  const setSelected = useCallback(
+    (id: ModelAnimalId) => {
+      const animal = choices.find((a) => a.id === id);
+      if (animal) setSelectedModel(animal.modelId);
+    },
+    [choices, setSelectedModel]
+  );
   const [open, setOpen] = useState(false);
   const [playing, setPlaying] = useState<ModelAnimalId | null>(null);
   const [layout, setLayout] = useState<Layout | null>(null);
@@ -101,8 +119,6 @@ export const AnimalModelPicker = memo(function AnimalModelPicker() {
   const panelRef = useRef<HTMLDivElement>(null);
   const dwellTimer = useRef<ReturnType<typeof setTimeout>>(null);
   const playTimer = useRef<ReturnType<typeof setTimeout>>(null);
-
-  const current = choices.find((a) => a.id === selected) ?? choices[1] ?? choices[0];
 
   const stopTimers = useCallback(() => {
     if (dwellTimer.current) clearTimeout(dwellTimer.current);
@@ -130,10 +146,13 @@ export const AnimalModelPicker = memo(function AnimalModelPicker() {
 
   useEffect(() => stopTimers, [stopTimers]);
 
-  // Eine freigeschaltete Wahl, die nicht mehr sichtbar ist (Panda entzogen), fällt auf den Fuchs.
+  // Eine Lane, die nicht mehr sichtbar ist (Panda entzogen, in den Einstellungen
+  // abgeschaltet), fällt auf Ausgewogen.
   useEffect(() => {
-    if (!choices.some((a) => a.id === selected)) setSelected('fuchs');
-  }, [choices, selected, setSelected]);
+    if (selectedModel !== AUTO_MODEL_ID && !visibleModelIds.has(selectedModel)) {
+      setSelectedModel(AUTO_MODEL_ID);
+    }
+  }, [selectedModel, visibleModelIds, setSelectedModel]);
 
   const measure = useCallback(() => {
     const trigger = triggerRef.current;
@@ -238,7 +257,7 @@ export const AnimalModelPicker = memo(function AnimalModelPicker() {
       aria-haspopup="true"
       onClick={() => (open ? close(false) : setOpen(true))}
     >
-      <span className="sr-only">Modell wählen:</span> {current?.name}
+      <span className="sr-only">Modell wählen:</span> {current.name}
       <ChevronDown
         aria-hidden
         className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
