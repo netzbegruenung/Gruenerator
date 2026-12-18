@@ -2,16 +2,10 @@
 
 Deployment, Docker, and environment configuration.
 
-## Test Environment
-
-- **URL**: https://beta.gruenerator.eu
-- **Server**: gruenerator-test.netzbegruenung.verdigado.net
-- **Branch**: `test-branch`
-
 ## Docker Images
 
 - **Workflow**: "Build and Push Docker Images" (`build-images.yml`)
-  - Triggers on push to `master` or `test-branch` (when app/service files change)
+  - Triggers on push to `master` (when app/service files change)
   - Manual dispatch with `force_all: true` to rebuild everything
   - Individual services: `build_web`, `build_api`, `build_doku`, `build_hocuspocus`, `build_gruen_o_mat`, `build_nlp`, `build_browser_agent`, `build_reel_render`, `build_canvas_render`
   - Registry: `ghcr.io/netzbegruenung/gruenerator-<service>`
@@ -42,15 +36,13 @@ Three files must be updated — **but only the first fails loudly**:
 1. **Inline** (preferred for small utils) — copy function into service. Avoids shared's transitive deps.
 2. **Build + rewrite** (heavy usage) — build shared in Docker, copy `dist/`, `sed`-rewrite exports `.ts` → `.js`. See `apps/api/Dockerfile`.
 
-## Deploying to Test
+## Build Checks
 
-1. Merge into `test-branch` (via PR from `master`)
-2. Build images run on push (filtered by changed paths) or manual: `gh workflow run "Build and Push Docker Images" --ref test-branch -f build_web=true` (or `-f force_all=true`)
-3. Image rollout to `gruenerator-test.netzbegruenung.verdigado.net` happens **out of band** — there is no `Deploy to Test Environment` workflow in this repo. The test server pulls fresh images via its own mechanism (Watchtower/poller). To force-redeploy: SSH in and `docker pull ghcr.io/netzbegruenung/gruenerator-web:test-branch && docker compose up -d --force-recreate <service>`.
+Es gibt keine Testumgebung mehr (beta/`test-branch` ist seit 12/2026 abgeschaltet).
 
 ### Verifying a deploy landed
 
-Compare the asset hash in `https://beta.gruenerator.eu/index.html` against the local `pnpm --filter @gruenerator/web build` output (`apps/web/build/assets/js/`). If the served `<script src>` hash matches, the rollout is in.
+Compare the asset hash in `https://gruenerator.eu/index.html` against the local `pnpm --filter @gruenerator/web build` output (`apps/web/build/assets/js/`). If the served `<script src>` hash matches, the rollout is in.
 
 ### Path filter gotcha
 
