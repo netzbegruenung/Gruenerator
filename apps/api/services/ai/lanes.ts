@@ -27,11 +27,8 @@ import {
 } from './gemmaHosts.js';
 import { intermediateLane } from './intermediateLanes.js';
 import { MELIOUS_WIDE_MODEL } from './meliousThinkingFetch.js';
-import {
-  currentRestrictLarge4,
-  isLarge4Target,
-  providerAllowedInChain,
-} from './modelCostPolicy.js';
+import { currentRestrictLarge4, filterLarge4Stages, isLarge4Target } from './modelCostPolicy.js';
+import { MISTRAL_LARGE_4, type ModelRef } from './models.js';
 
 import type { ProviderName } from './providers.js';
 
@@ -42,17 +39,9 @@ export interface LaneConfig {
   readonly provider: ProviderName;
   /** `null` = the provider's own default (see `getDefaultModel`). */
   readonly model: string | null;
-  /**
-   * How `aiObject` asks this lane for structure. `tool` is a forced tool call,
-   * which is the only strategy proven against all four providers here; `native`
-   * would use the SDK's `generateObject`. Per-lane so one can be switched and
-   * measured without a repo-wide decision.
-   */
-  readonly structuredMode: 'tool' | 'native';
 }
 
-/** Mistral Large 4 — seit 12.10.2026 anstelle von Medium 3.5 (`mistral-medium-2604`). */
-const MISTRAL_LARGE = 'mistral-large-4';
+const MISTRAL_LARGE = MISTRAL_LARGE_4.model;
 /** Gemma 4, dichtes 31B — Provider UND Modellname kommen aus `gemmaHosts.ts`,
  *  der einen Stelle, die den Host wählt. Nicht hier benennen: die beiden Hosts
  *  schreiben denselben Modellnamen verschieden, ein hart notierter Name
@@ -70,40 +59,38 @@ export const AI_LANES = {
    * Anything unrouted.
    *
    * Mistral Medium 3.5 since the 2026-07-31 GPT-OSS wind-down. GPT-OSS was the
-   * worst possible catch-all for this slot: every lane here declares
-   * `structuredMode: 'tool'`, and GPT-OSS answers a forced tool call with
+   * worst possible catch-all for this slot: `aiObject` asks every lane for
+   * structure with a forced tool call, and GPT-OSS answers one with
    * prose — the exact failure the artefact note below records, where two
    * attempts came back `stop_reason=stop` with no tool call and a production
    * PDF generation died. The artefact lanes were moved to Medium 3.5 for that
    * reason; the fallthrough now lands somewhere that can satisfy the mode it
    * promises.
    */
-  default: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
+  default: { provider: 'mistral', model: MISTRAL_LARGE },
 
   // — Notebook / QA. Gemma 4 seit 12.10.2026 (Kosten), vorher Mistral Medium 3.5;
   //   Mistral bleibt über `laneFallback` der letzte Ausweich.
-  notebook_enrich: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
-  qa_draft: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
-  qa_draft_fast: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
-  qa_tools: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
-  qa_planner: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
-  qa_repair: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
+  notebook_enrich: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
+  qa_draft: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
+  qa_draft_fast: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
+  qa_tools: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
+  qa_planner: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
+  qa_repair: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
 
   // — Bundestags-Fragen (services/bundestag/qa): Plan der Suche, Lesen eines
   //   Dokumentfensters, Antwort aus den belegten Punkten. Gemma 4 wie die QA-Lanes.
-  bundestag_plan: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
+  bundestag_plan: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
   //   `bundestag_read` auf `:speed` (Entscheidung 09.11.2026, #5581): dieselben Gewichte,
   //   Median je Fenster 2,9 s statt 10,3 s, Summe über 7 Dokumente 78 s statt 238 s;
   //   `:balanced` streute von 3 bis 78 s bei gleichen Tokens. Der Chat-Loop bleibt auf `:balanced`.
   bundestag_read: {
     provider: GEMMA_31B_ON_MELIOUS_SPEED.provider,
     model: GEMMA_31B_ON_MELIOUS_SPEED.model,
-    structuredMode: 'tool',
   },
   bundestag_answer: {
     provider: GEMMA_31B_PRIMARY.provider,
     model: GEMMA_4,
-    structuredMode: 'tool',
   },
 
   // — KI-Schnitt (services/videoAi/): eine Lane für alle vier Schritte, das
@@ -120,14 +107,12 @@ export const AI_LANES = {
   video_ai: {
     provider: GEMMA_31B_ON_MELIOUS_SPEED.provider,
     model: GEMMA_31B_ON_MELIOUS_SPEED.model,
-    structuredMode: 'tool',
   },
   // Post-Texte zum fertig gerenderten KI-Schnitt-Video (render/postTexts.ts):
   // eine Antwort mit sechs Plattformtexten, gleiche Modellwahl wie `video_ai`.
   video_ai_posts: {
     provider: GEMMA_31B_ON_MELIOUS_SPEED.provider,
     model: GEMMA_31B_ON_MELIOUS_SPEED.model,
-    structuredMode: 'tool',
   },
 
   // — Fertige Texte. Gemma 4 schreibt das beste Deutsch; es sitzt aus demselben
@@ -138,31 +123,29 @@ export const AI_LANES = {
   //   (services/ai/execution/execute.ts) reicht keine Reasoning-Option durch. Im
   //   Streaming-Pfad (agents/langgraph/streamingProcessor.ts) gilt sie und
   //   wird dort providerspezifisch gesetzt.
-  antrag: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
-  antrag_simple: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
-  kleine_anfrage: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
-  grosse_anfrage: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
-  universal: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
-  leichte_sprache: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
-  custom_prompt: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
-  protokoll: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
-  rede: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
-  wahlprogramm: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
-  buergeranfragen: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
-  social: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
+  antrag: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
+  antrag_simple: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
+  kleine_anfrage: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
+  grosse_anfrage: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
+  universal: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
+  leichte_sprache: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
+  custom_prompt: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
+  protokoll: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
+  rede: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
+  wahlprogramm: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
+  buergeranfragen: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
+  social: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
   social_post_edit: {
     provider: GEMMA_31B_PRIMARY.provider,
     model: GEMMA_4,
-    structuredMode: 'tool',
   },
   subtitler_social: {
     provider: GEMMA_31B_PRIMARY.provider,
     model: GEMMA_4,
-    structuredMode: 'tool',
   },
   // Grünerator Voice: the spoken script a person edits before synthesis. Same
   // slot as `rede` — it is finished German prose, only meant for the ear.
-  voice_script: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
+  voice_script: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
 
   // — Candidate-site content. Gemma 4 on Melious `:eco` since 25.11.2026, instead
   //   of Mistral Large 4 (€ per M tokens 0.25/0.50 against 1.156/3.553, see the
@@ -173,7 +156,7 @@ export const AI_LANES = {
   //   of the preview needs; Mistral sent the whole tool call as one chunk.
   //   Not `:speed`: in JSON mode it answered in a single chunk, keys sorted
   //   alphabetically, and one run looped to the token limit.
-  website: { provider: 'melious', model: GEMMA_31B_ON_MELIOUS_ECO, structuredMode: 'tool' },
+  website: { provider: 'melious', model: GEMMA_31B_ON_MELIOUS_ECO },
 
   // — Flyer text → structured analysis. Gemma 4 on Cortecs since 25.11.2026, named
   //   by host on purpose, not via GEMMA_31B_ALTERNATE: Melious (`:eco` and
@@ -186,7 +169,6 @@ export const AI_LANES = {
   'flyer-analysis': {
     provider: GEMMA_31B_ON_CORTECS.provider,
     model: GEMMA_31B_ON_CORTECS.model,
-    structuredMode: 'tool',
   },
 
   // — Artefakte über erzwungene Tool-Calls (aiObject). These had no
@@ -201,9 +183,9 @@ export const AI_LANES = {
   //   GreenPT: dort riss der erste Versuch lokal 3 von 3 Mal das 60-s-Budget
   //   (#5842), Melious lieferte danach in 10–14 s. Das grössere Output-Budget in
   //   services/ai/config.ts gehört weiter dazu.
-  doc_generation: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
-  board_generation: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
-  canvas_ai_suggest: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
+  doc_generation: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
+  board_generation: { provider: 'mistral', model: MISTRAL_LARGE },
+  canvas_ai_suggest: { provider: 'mistral', model: MISTRAL_LARGE },
   // — Editor-Op-Planer (board/sheet/presentation), der `edit_document`-
   //   Werkzeug im agentischen Loop (#3426). Erzwungener Tool-Call wie die
   //   Zeilen darüber; alle drei planten vorher auf einer privaten Kette
@@ -215,15 +197,15 @@ export const AI_LANES = {
   //   und Presentation waren zuvor auf Mistral GEPINNT ohne Ausweichkette
   //   ("fail loudly" statt leise herabzustufen) — eine Lane hat dafür kein
   //   Feld, sie bekommen jetzt dieselbe generische Ausweichkette.
-  editor_ops_board: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
-  editor_ops_sheet: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
-  editor_ops_presentation: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
+  editor_ops_board: { provider: 'mistral', model: MISTRAL_LARGE },
+  editor_ops_sheet: { provider: 'mistral', model: MISTRAL_LARGE },
+  editor_ops_presentation: { provider: 'mistral', model: MISTRAL_LARGE },
   // PDF-Editor: Formularfelder aus dem Chat füllen (set_field), gleiche Route wie die
   // anderen Editor-Op-Planer.
-  pdf_field_fill: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
+  pdf_field_fill: { provider: 'mistral', model: MISTRAL_LARGE },
   // Reisekosten: Felder eines hochgeladenen Gliederungs-Formulars den Abrechnungswerten
   // zuordnen und seine Sätze lesen — einmal je Upload, dieselbe Aufgabe wie pdf_field_fill.
-  reisekosten_formular: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
+  reisekosten_formular: { provider: 'mistral', model: MISTRAL_LARGE },
 
   // — Fast helper tasks. Alle auf der `standard`-Stufe: kurze Ausgabe, aber
   //   nutzersichtbare Latenz. Ein Edit an der Stufe bewegt alle fünf.
@@ -232,40 +214,36 @@ export const AI_LANES = {
   background_verify: {
     provider: LANE.provider,
     model: LANE.model,
-    structuredMode: 'tool',
   },
   image_picker: {
     provider: LANE.provider,
     model: LANE.model,
-    structuredMode: 'tool',
   },
   gruenerator_ask: {
     provider: LANE.provider,
     model: LANE.model,
-    structuredMode: 'tool',
   },
   gruenerator_ask_grundsatz: {
     provider: LANE.provider,
     model: LANE.model,
-    structuredMode: 'tool',
   },
 
   // — Sharepics: short creative German. Mistral Medium 3.5 writes noticeably
   //   better slogans and quotes here than GPT-OSS.
-  sharepic_dreizeilen: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
-  sharepic_zitat: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
-  sharepic_zitat_pure: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
-  sharepic_headline: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
-  sharepic_info: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
-  sharepic_veranstaltung: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
-  sharepic_simple: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
-  sharepic_slider: { provider: 'mistral', model: MISTRAL_LARGE, structuredMode: 'tool' },
+  sharepic_dreizeilen: { provider: 'mistral', model: MISTRAL_LARGE },
+  sharepic_zitat: { provider: 'mistral', model: MISTRAL_LARGE },
+  sharepic_zitat_pure: { provider: 'mistral', model: MISTRAL_LARGE },
+  sharepic_headline: { provider: 'mistral', model: MISTRAL_LARGE },
+  sharepic_info: { provider: 'mistral', model: MISTRAL_LARGE },
+  sharepic_veranstaltung: { provider: 'mistral', model: MISTRAL_LARGE },
+  sharepic_simple: { provider: 'mistral', model: MISTRAL_LARGE },
+  sharepic_slider: { provider: 'mistral', model: MISTRAL_LARGE },
 
   // — Explainables: a source re-told in einfache Sprache as structured JSON.
-  explainable: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
+  explainable: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
 
   // — Podcasts: a source re-told as a two-voice dialogue script.
-  podcast_script: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
+  podcast_script: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
 
   // — Agent- und Rezept-Entwurf aus einer Beschreibung (`draftAgentSpec`,
   //   `draftRecipeSpec`, #4518). Gemma 4 statt Mistral Large 4, gemessen am
@@ -273,13 +251,13 @@ export const AI_LANES = {
   //   Reparatur, Gemma 3–7 s statt 11–80 s und kürzere Rollen (~2,4k statt
   //   6–7k Zeichen beim langen Brief), ohne die erfundenen Beispielzitate, die
   //   Mistral in den systemRole schrieb.
-  creator_draft: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4, structuredMode: 'tool' },
+  creator_draft: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
 
   // — Browser-Agent (`services/browser-agent`, browser-use): jeder Schritt
   //   trägt einen Screenshot im Prompt. `:speed` (infercom/DE, ~130k Fenster)
   //   gemessen; `:balanced` (FI-Knoten, ~45k) lief im Browser-Spike in
   //   Zeitüberschreitungen. Rückfall über `laneFallback` (cortecs, mistral).
-  browser_agent: { provider: 'melious', model: MELIOUS_WIDE_MODEL, structuredMode: 'tool' },
+  browser_agent: { provider: 'melious', model: MELIOUS_WIDE_MODEL },
 } as const satisfies Record<string, LaneConfig>;
 
 export type LaneId = keyof typeof AI_LANES;
@@ -353,11 +331,12 @@ export function providerForModel(modelName = ''): ProviderName {
   // der Name durch die ganze Kette bis zum `return 'mistral'` am Ende — es
   // gibt gar keinen generischen gemma-Test — und ein Operator bekäme einen 404
   // von einem Anbieter, der das Modell nicht führt.
-  if (name === 'gemma-4-31b-it' || name === 'gemma-4-26b-a4b-it') return 'cortecs';
+  if (name === GEMMA_31B_ON_CORTECS.model || name === 'gemma-4-26b-a4b-it') return 'cortecs';
   if (
     name.includes('mistral-medium-') ||
     name.includes('mistral-large-') ||
-    name.includes('mistral-small-')
+    name.includes('mistral-small-') ||
+    name.startsWith('mistral-5-')
   ) {
     return 'mistral';
   }
@@ -390,8 +369,8 @@ export function providerForModel(modelName = ''): ProviderName {
  *
  * ── 29.08.2026: `litellm` ist raus, und das ist der Kern von #3064 ──
  *
- * Ein Ausweichglied antwortet auf dem EIGENEN Standardmodell des Anbieters
- * (siehe `runChain` in ./generate.ts), nicht auf dem des Primärs. Für litellm
+ * Bis 12/2026 nannte diese Kette nur Anbieter, und ein Ausweichglied
+ * antwortete auf dem EIGENEN Standardmodell des Anbieters. Für litellm
  * war das `verdigado-pro`, hinter dem am Proxy `gpt-oss:120b-ctx128k` liegt.
  * Jede Lane mit kleinem Ausgabebudget, die bis hierher durchfiel, landete also
  * auf einem Denkmodell, dessen Denk-Tokens gegen `max_tokens` zählen — der
@@ -400,33 +379,43 @@ export function providerForModel(modelName = ''): ProviderName {
  * Ein Auffangort, der die Anfrage nicht beantworten KANN, ist kein Auffangort.
  * Und einen anderen hatte der Proxy nicht: sein zweiter Alias
  * (`verdigado-think`) denkt ebenfalls, unabschaltbar.
+ *
+ * Seitdem nennt jede Stufe ihr Modell selbst. Ein Anbieter-Standard — auch
+ * einer aus der Umgebung (`MELIOUS_DEFAULT_MODEL`) — entscheidet nicht mehr,
+ * worauf ein Ausweich antwortet.
  */
-export const GENERIC_FALLBACK: readonly ProviderName[] = [
-  GEMMA_31B_PRIMARY.provider,
-  GEMMA_31B_ALTERNATE.provider,
-  'mistral',
+export const GENERIC_FALLBACK: readonly ModelRef[] = [
+  { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model },
+  { provider: GEMMA_31B_ALTERNATE.provider, model: GEMMA_31B_ALTERNATE.model },
+  { provider: MISTRAL_LARGE_4.provider, model: MISTRAL_LARGE_4.model },
+];
+
+/** Die Sharepic-Kette: Mistral führt, weil kurzes kreatives Deutsch seine Stärke ist. */
+const SHAREPIC_FALLBACK: readonly ModelRef[] = [
+  { provider: MISTRAL_LARGE_4.provider, model: MISTRAL_LARGE_4.model },
+  { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model },
+  { provider: GEMMA_31B_ALTERNATE.provider, model: GEMMA_31B_ALTERNATE.model },
 ];
 
 /**
  * `GENERIC_FALLBACK` für den aktuellen Request-Kontext. DE-Modellkosten-Regel:
- * im beschränkten Kontext entfällt `mistral` (Provider-Default ist Large 4) —
- * bei Ausfall zunächst die verfügbaren Gemma-Varianten, danach ein
- * verständlicher Fehler statt einer kostenpflichtigen Hochstufung.
+ * im beschränkten Kontext entfällt die Large-4-Stufe — bei Ausfall zunächst die
+ * verfügbaren Gemma-Varianten, danach ein verständlicher Fehler statt einer
+ * kostenpflichtigen Hochstufung.
  */
-export function genericFallbackForContext(): readonly ProviderName[] {
-  return GENERIC_FALLBACK.filter(providerAllowedInChain);
+export function genericFallbackForContext(): readonly ModelRef[] {
+  return filterLarge4Stages(GENERIC_FALLBACK);
 }
 
 /**
  * Failover order after the primary. Two chains: sharepics lead with Mistral
  * because short creative German is what it is best at, everything else leads
- * with the fastest capable lane. Im beschränkten DE-Kontext entfällt die
- * Mistral-Stufe (siehe {@link genericFallbackForContext}).
+ * with the fastest capable lane. Every stage names its model; the primary's
+ * provider is left out (a second model there shares its outage). Im
+ * beschränkten DE-Kontext entfällt die Large-4-Stufe.
  */
-export function laneFallback(lane: LaneId): readonly ProviderName[] {
+export function laneFallback(lane: LaneId): readonly ModelRef[] {
   const primary = AI_LANES[lane].provider;
-  const chain = lane.startsWith('sharepic_')
-    ? (['mistral', GEMMA_31B_PRIMARY.provider, GEMMA_31B_ALTERNATE.provider] as const)
-    : GENERIC_FALLBACK;
-  return chain.filter((p) => p !== primary && providerAllowedInChain(p));
+  const chain = lane.startsWith('sharepic_') ? SHAREPIC_FALLBACK : GENERIC_FALLBACK;
+  return filterLarge4Stages(chain.filter((stage) => stage.provider !== primary));
 }

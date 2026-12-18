@@ -164,10 +164,13 @@ describe('providerForModel', () => {
   });
 });
 
+const providersOf = (chain: readonly { provider: string }[]): string[] =>
+  chain.map((stage) => stage.provider);
+
 describe('laneFallback', () => {
   it('never lists the lane its own primary', () => {
     for (const lane of LANE_IDS) {
-      expect(laneFallback(lane), lane).not.toContain(AI_LANES[lane].provider);
+      expect(providersOf(laneFallback(lane)), lane).not.toContain(AI_LANES[lane].provider);
     }
   });
 
@@ -175,11 +178,11 @@ describe('laneFallback', () => {
     // Short creative German is what Mistral is best at, so sharepics try it
     // first; everything else leads with the Gemma 4 primary (gemmaHosts.ts).
     const gemma = GEMMA_31B_PRIMARY.provider;
-    expect(laneFallback('sharepic_zitat')[0]).toBe(gemma); // mistral is primary, so dropped
-    expect(laneFallback('default')[0]).toBe(gemma); // mistral is primary, so dropped
+    expect(laneFallback('sharepic_zitat')[0]?.provider).toBe(gemma); // mistral is primary, so dropped
+    expect(laneFallback('default')[0]?.provider).toBe(gemma); // mistral is primary, so dropped
     // image_picker runs on the `standard` stage, itself on Melious since
     // 19.11.2026 — so its chain starts on the second Gemma host.
-    expect(laneFallback('image_picker')[0]).toBe(GEMMA_31B_ALTERNATE.provider);
+    expect(laneFallback('image_picker')[0]?.provider).toBe(GEMMA_31B_ALTERNATE.provider);
   });
 
   it('leaves the creation families the second Gemma host, then Mistral', () => {
@@ -188,21 +191,27 @@ describe('laneFallback', () => {
     // Der erste Ausweich ist der ZWEITE Host derselben Gewichte
     // (GEMMA_31B_ALTERNATE, seit 28.10.2026 Cortecs). Der Primär steht in der
     // Kette, taucht hier aber NICHT auf: `laneFallback` filtert ihn heraus.
-    const second = GEMMA_31B_ALTERNATE.provider;
-    expect(laneFallback('antrag')).toEqual([second, 'mistral']);
-    expect(laneFallback('social')).toEqual([second, 'mistral']);
+    const chain = [
+      { provider: GEMMA_31B_ALTERNATE.provider, model: GEMMA_31B_ALTERNATE.model },
+      { provider: 'mistral', model: 'mistral-large-4' },
+    ];
+    expect(laneFallback('antrag')).toEqual(chain);
+    expect(laneFallback('social')).toEqual(chain);
   });
 
   it('gives the artefact lane the second Gemma host, then Mistral', () => {
     // `doc_generation` liegt auf dem Gemma-Primär; der fällt aus der Kette.
-    expect(laneFallback('doc_generation')).toEqual([GEMMA_31B_ALTERNATE.provider, 'mistral']);
+    expect(laneFallback('doc_generation')).toEqual([
+      { provider: GEMMA_31B_ALTERNATE.provider, model: GEMMA_31B_ALTERNATE.model },
+      { provider: 'mistral', model: 'mistral-large-4' },
+    ]);
     // Die beiden Hosts sind zwei Vertragspartner, nicht einer zweimal.
     expect(GEMMA_31B_PRIMARY.provider).not.toBe(GEMMA_31B_ALTERNATE.provider);
   });
 
   /**
-   * #3064: ein Ausweichglied antwortet auf dem EIGENEN Standardmodell seines
-   * Anbieters, nicht auf dem des Primärs (`runChain` in ../generate.ts). Für
+   * #3064: ein Ausweichglied antwortete bis 12/2026 auf dem EIGENEN
+   * Standardmodell seines Anbieters (seitdem nennt jede Stufe ihr Modell). Für
    * `litellm` war das `verdigado-pro` = gpt-oss, ein Denkmodell — jede Lane mit
    * kleinem Ausgabebudget, die bis dorthin durchfiel, bekam eine Vorrede statt
    * einer Antwort. Kein Ausweichort darf ein Modell sein, das die Anfrage nicht
@@ -210,7 +219,7 @@ describe('laneFallback', () => {
    */
   it('lists no retired host in any chain', () => {
     for (const lane of LANE_IDS) {
-      expect(laneFallback(lane), lane).not.toContain('litellm');
+      expect(providersOf(laneFallback(lane)), lane).not.toContain('litellm');
     }
   });
 });

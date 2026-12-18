@@ -10,6 +10,11 @@
 import { streamText, type ModelMessage, type LanguageModel } from 'ai';
 
 import { GemmaChannelLoopError } from '../../../services/ai/gemmaChannelFilter.js';
+import {
+  getModelCostPolicy,
+  isLarge4Target,
+  large4Allowed,
+} from '../../../services/ai/modelCostPolicy.js';
 import { isReasoningCapable } from '../../../services/ai/modelDiscovery.js';
 import { recordSlowVerdict } from '../../../services/ai/modelHealth.js';
 import { clampToModelOutputLimit } from '../../../services/ai/modelOutputLimits.js';
@@ -34,11 +39,6 @@ import {
   isVisionCapable,
   type ResolvedModelTuple,
 } from '../agents/providers.js';
-import {
-  getModelCostPolicy,
-  isLarge4Target,
-  large4Allowed,
-} from '../../../services/ai/modelCostPolicy.js';
 
 import {
   createDegenerationGuard,
@@ -217,7 +217,8 @@ const EXPLICIT_SELECTION_REASONING: ReasoningSetting = 'on';
  * Explicit selections whose reasoning is graded by the auto policy (intent +
  * complexity) instead of the blanket `on` above.
  *
- * Ultra is Mistral Large 4, and at `high` it drafts the whole answer inside its
+ * Ultra was Mistral Large 4 until 18.12.2026 (now Mistral 5 Flash, which also
+ * thinks by default). At `high` Large 4 drafted the whole answer inside its
  * reasoning before writing it. Measured 18.11.2026 on a guest article with a
  * length target: 17,000–37,000 characters of reasoning for a 4,000-character
  * answer and turns of 131–290 s; in 4 of 8 runs the turn budget ran out first,
@@ -227,6 +228,13 @@ const EXPLICIT_SELECTION_REASONING: ReasoningSetting = 'on';
  * (`MISTRAL_LOWEST_REASONING`).
  */
 const POLICY_GRADED_SELECTIONS: ReadonlySet<string> = new Set(['gruenerator-ultra']);
+
+/**
+ * Explicit selections that never think. „Speed" (Mistral 5 Nano) is the tier
+ * that answers at once; the blanket `on` above sent it at `high`. On Mistral 5
+ * `off` is `low`, the lowest step the API accepts (`MISTRAL_LOWEST_REASONING`).
+ */
+const NO_REASONING_SELECTIONS: ReadonlySet<string> = new Set(['gruenerator-speed']);
 
 /**
  * The Mistral wire value for a setting: `@ai-sdk/mistral` validates
@@ -343,7 +351,7 @@ export async function resolveModel(
       `[ChatGraph] DE-Modellkosten: "${modelId}" löst auf ${requested.provider}/${requested.model} auf — ` +
         `ohne Ultra-Freigabe nicht zulässig, leite auf Gemma 4 um`
     );
-    const gemma = await resolveModelTuple('gemma-litellm', requestId);
+    const gemma = await resolveModelTuple('gruenerator-medium', requestId);
     if (gemma) {
       requested = gemma;
       remappedToGemma = true;
@@ -354,11 +362,13 @@ export async function resolveModel(
   if (requested) {
     modelProvider = requested.provider;
     modelName = requested.model;
-    resolvedId = remappedToGemma ? 'gemma-litellm' : modelId;
+    resolvedId = remappedToGemma ? 'gruenerator-medium' : modelId;
     contextWindow = requested.contextWindow;
     if (requested.sibling) sibling = requested.sibling;
     if (modelId && POLICY_GRADED_SELECTIONS.has(modelId)) {
       reasoningEffort = policySelection().reasoning;
+    } else if (modelId && NO_REASONING_SELECTIONS.has(modelId)) {
+      reasoningEffort = 'off';
     }
     log.info(
       `[ChatGraph] Using user-selected model: ${modelId} → ${modelProvider}/${modelName} reasoning=${reasoningEffort}`

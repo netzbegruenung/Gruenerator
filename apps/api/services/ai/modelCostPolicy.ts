@@ -255,15 +255,3 @@ export function filterLarge4Stages<T extends { provider: string; model: string }
   if (!currentRestrictLarge4()) return [...stages];
   return stages.filter((s) => !isLarge4Target(s.provider, s.model));
 }
-
-/**
- * Darf ein anbieter-only Kettenglied (dessen Modell `getDefaultModel(provider)`
- * heisst) im aktuellen Kontext laufen? `mistral` fällt bei Beschränkung heraus,
- * weil sein Provider-Default `mistral-large-4` ist — sind alle Gemma-Varianten
- * ausgefallen, gibt es einen verständlichen Fehler statt einer stillen
- * Hochstufung.
- */
-export function providerAllowedInChain(provider: string): boolean {
-  if (!currentRestrictLarge4()) return true;
-  return provider !== 'mistral';
-}

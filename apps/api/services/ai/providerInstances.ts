@@ -102,7 +102,13 @@ export function getMistralProvider(): ReturnType<typeof createMistral> {
  * `providerOptions.mistral.reasoningEffort` lässt nur diese beiden Werte zu.
  * `low` denkt gemessen ~60 Token (1,8 s), ohne Angabe ~160.
  */
-const MISTRAL_LOWEST_REASONING: Readonly<Record<string, string>> = { 'mistral-large-4': 'low' };
+// Mistral 5 Flash und Nano ebenso (am 18.12.2026 gemessen: `none` → 400 mit
+// derselben Meldung, `low` → 37 bzw. 50 Token für „ok").
+const MISTRAL_LOWEST_REASONING: Readonly<Record<string, string>> = {
+  'mistral-large-4': 'low',
+  'mistral-5-flash': 'low',
+  'mistral-5-nano': 'low',
+};
 
 const mistralLowestReasoningFetch: typeof fetch = async (input, init) => {
   if (typeof init?.body === 'string' && init.body.includes('"reasoning_effort":"none"')) {
@@ -130,7 +136,9 @@ const mistralLowestReasoningFetch: typeof fetch = async (input, init) => {
  * für diese Modelle auf den Draht geschrieben. Ein gesetztes
  * `providerOptions.mistral.reasoningEffort` gewinnt im SDK weiter.
  */
-const MISTRAL_THINKS_BY_DEFAULT = new Set(['mistral-large-4']);
+// Mistral 5 Flash und Nano denken ebenfalls ungefragt (18.12.2026: Antwort
+// ohne `reasoning_effort` kommt mit Denk-Teil).
+const MISTRAL_THINKS_BY_DEFAULT = new Set(['mistral-large-4', 'mistral-5-flash', 'mistral-5-nano']);
 
 const reasoningOffUnlessAsked: LanguageModelMiddleware = {
   transformParams: async ({ params }) =>
@@ -264,6 +272,14 @@ export interface RouteOptions {
    * eine Ebene höher fällt (z. B. AVOID_AS_SYNTH), gilt auch für den Ausweich.
    */
   acceptTarget?: (target: { provider: string; model: string }) => boolean;
+  /**
+   * Ohne API-Schlüssel auf einen anderen Anbieter ausweichen statt zu werfen
+   * (Melious ↔ Cortecs bei Gemma, sonst Mistral). Die Chat-Tür setzt das: ein
+   * Zug, der auf einer anderen Lane antwortet, schlägt einen 500. Hintergrund-
+   * und Worker-Pfade lassen es aus und scheitern laut — eine bewusste
+   * Produktentscheidung, keine Drift.
+   */
+  substituteMissingKey?: boolean;
 }
 
 /**

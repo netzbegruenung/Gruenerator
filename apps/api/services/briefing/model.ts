@@ -1,3 +1,5 @@
+import { GEMMA_31B_ON_MELIOUS_SPEED } from '../ai/gemmaHosts.js';
+
 /**
  * Das Modell für das Tagesbriefing — bewusst an `AI_LANES` vorbei gepinnt.
  *
@@ -9,7 +11,7 @@
  * `GENERIC_FALLBACK`; der persönliche Pfad wartet nicht darauf, sondern nimmt
  * nach dem Timeout die feste Vorlage.
  */
-export const BRIEFING_MODEL = { provider: 'melious', model: 'gemma-4-31b:speed' } as const;
+export const BRIEFING_MODEL = GEMMA_31B_ON_MELIOUS_SPEED;
 
 /** Sampling-Schlüssel des Aufrufs (keine Zeile in `AI_LANES` — gepinnt). */
 export const BRIEFING_LANE = 'briefing';

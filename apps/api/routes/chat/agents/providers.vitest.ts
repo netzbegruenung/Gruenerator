@@ -8,6 +8,7 @@ import {
   loopSynthChoice,
   getModelConfig,
   isUnifiedGemma,
+  LEGACY_MODEL_ALIASES,
   resolveModelTuple,
   unifiedFallbackStages,
   loopLaneTargets,
@@ -163,8 +164,19 @@ describe('AVAILABLE_MODELS', () => {
     expect(tuple).toMatchObject({ provider: 'melious', model: 'deepseek-v4.1-flash' });
     expect(tuple?.sibling).toEqual({
       provider: 'mistral',
-      model: 'mistral-large-4',
+      model: 'mistral-5-flash',
       contextWindow: 1_048_576,
+    });
+  });
+
+  it('Speed ist Mistral 5 Nano, Ultra Mistral 5 Flash (18.12.2026)', () => {
+    expect(getModelConfig('gruenerator-speed')).toMatchObject({
+      provider: 'mistral',
+      model: 'mistral-5-nano',
+    });
+    expect(getModelConfig('gruenerator-ultra')).toMatchObject({
+      provider: 'mistral',
+      model: 'mistral-5-flash',
     });
   });
 
@@ -283,6 +295,24 @@ describe('getModelConfig', () => {
 
   it('returns null for unknown model', () => {
     expect(getModelConfig('nonexistent')).toBeNull();
+  });
+
+  it('every legacy alias points at a registered lane and shadows none', () => {
+    for (const [alias, target] of Object.entries(LEGACY_MODEL_ALIASES)) {
+      expect(AVAILABLE_MODELS[target], `${alias} → ${target}`).toBeDefined();
+      expect(Object.hasOwn(AVAILABLE_MODELS, alias), alias).toBe(false);
+      expect(LEGACY_MODEL_ALIASES[target], `${target} is itself an alias`).toBeUndefined();
+    }
+  });
+
+  it('resolves no prototype key as a model', () => {
+    expect(getModelConfig('constructor')).toBeNull();
+    expect(getContextWindow('toString')).toBe(32768);
+  });
+
+  it('resolves the fallback sibling through the same lookup', async () => {
+    const tuple = await resolveModelTuple('mistral-medium-3.5', 'r');
+    expect(tuple?.sibling?.model).toBe(getModelConfig('gemma-4')?.model);
   });
 });
 

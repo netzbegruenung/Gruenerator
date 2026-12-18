@@ -118,6 +118,7 @@ import {
   GEMMA_31B_PRIMARY,
 } from './gemmaHosts.js';
 import { currentRestrictLarge4, isLarge4Target } from './modelCostPolicy.js';
+import { CORTECS_MISTRAL_SMALL_32, MISTRAL_LARGE_4, MISTRAL_SMALL } from './models.js';
 
 import type { ProviderName } from './providers.js';
 
@@ -205,19 +206,11 @@ const MELIOUS_GEMMA_4_ECO = { provider: 'melious', model: GEMMA_31B_ON_MELIOUS_E
  * ist der dritte Vertragspartner, kein Reasoning-Modell. Melious steht nicht
  * mehr in der Kette: es ist der Primär (Regel 1 oben).
  */
-/** Exportiert, weil `litellmRetired.ts` dasselbe Ziel braucht: der stillgelegte
- *  Verdigado-Alias `verdigado-pro` landet genau hier. Ein zweiter, handnotierter
- *  Modellname dort wäre die Art Doppelung, die diese Datei einsammelt. */
-export const CORTECS_SMALL_32 = {
-  provider: 'cortecs',
-  model: 'mistral-small-3.2-24b-instruct-2506',
-} as const;
-const MISTRAL_SMALL = { provider: 'mistral', model: 'mistral-small-latest' } as const;
 
 /** Die eine Kette der beiden kleinen Stufen. Sie teilen sie, weil sie dieselbe
  *  Arbeit in verschiedenem Tempo tun — die Stufen unterscheiden sich im
  *  Zeitbudget des Aufrufers, nicht in der Frage, wer einspringt. */
-const SMALL_CHAIN = [CORTECS_SMALL_32, MISTRAL_SMALL] as const;
+const SMALL_CHAIN = [CORTECS_MISTRAL_SMALL_32, MISTRAL_SMALL] as const;
 
 /**
  * Das dichte Gemma 4 31B — Primär und Ausweich kommen beide aus `gemmaHosts.ts`.
@@ -236,7 +229,6 @@ const GEMMA_HEDGE = GEMMA_31B_ALTERNATE;
 
 /** Mistral Large 4, direkt auf der Mistral-API — seit 12.10.2026 anstelle von
  *  Medium 3.5 (`mistral-medium-2604`). Die Messungen unten galten Medium 3.5. */
-const MISTRAL_LARGE = 'mistral-large-4';
 
 export const INTERMEDIATE_LANES = {
   /**
@@ -376,7 +368,7 @@ export const INTERMEDIATE_LANES = {
     // dieser Güte braucht, nicht ein kleines Modell.
     fallback: [
       { provider: GEMMA_HEDGE.provider, model: GEMMA_HEDGE.model },
-      { provider: 'mistral', model: MISTRAL_LARGE },
+      { provider: MISTRAL_LARGE_4.provider, model: MISTRAL_LARGE_4.model },
     ],
   },
 
@@ -385,7 +377,7 @@ export const INTERMEDIATE_LANES = {
    * FALSCHE ZAHL beim Nutzer ankommt — überall sonst wird eine schwächere
    * Antwort nur schwächer.
    *
-   * Primär ist Mistral Large 4 (`MISTRAL_LARGE`) — Entscheidung, nicht Messung.
+   * Primär ist Mistral Large 4 (`MISTRAL_LARGE_4`) — Entscheidung, nicht Messung.
    * Large 4 denkt IMMER mit `reasoning_effort: "low"` (`providerInstances.ts`
    * schreibt `none` darauf um, weil Mistral `none` für Large 4 ablehnt), und
    * `low` kostet noch ~100–200 versteckte Tokens, die gegen `max_tokens`
@@ -416,7 +408,7 @@ export const INTERMEDIATE_LANES = {
    */
   compute: {
     provider: 'mistral',
-    model: MISTRAL_LARGE,
+    model: MISTRAL_LARGE_4.model,
     // Die Reihenfolge steht in der Tabelle oben: Gemma 4 traf 100,0 % der
     // 17 Rechenfälle, Small 4 nur 94,1 %. Auf dieser Stufe ist ein Fehler eine
     // FALSCHE ZAHL beim Nutzer — die Kette folgt deshalb der Trefferquote und
@@ -510,7 +502,7 @@ export const INTERMEDIATE_LANES = {
     // (3,7 tok/s), der vom 29.08.2026 war ein harter 402.
     fallback: [
       { provider: GEMMA_HEDGE.provider, model: GEMMA_HEDGE.model },
-      { provider: 'mistral', model: MISTRAL_LARGE },
+      { provider: MISTRAL_LARGE_4.provider, model: MISTRAL_LARGE_4.model },
     ],
   },
 } as const satisfies Record<string, IntermediateLaneConfig>;

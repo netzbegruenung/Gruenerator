@@ -70,6 +70,7 @@ import { sharepicHeading } from '../artifact-panel/panelKind';
 import { ComposerAttachments } from '../assistant-ui/attachment';
 import { SearchDepthToggle } from '../SearchDepthToggle';
 
+import { AnimalModelPicker } from './AnimalModelPicker';
 import { useChatDensity } from './chatDensityContext';
 import { CloudFileBrowser, type CloudSelection, type CloudSourceHint } from './CloudFileBrowser';
 import { ComposerMentionPills } from './ComposerMentionPills';
@@ -78,7 +79,6 @@ import { ComposerToken } from './ComposerToken';
 import { TOOL_ICONS } from './composerToolIcons';
 import { FileMentionPopover } from './FileMentionPopover';
 import { MentionPopover } from './MentionPopover';
-import { ModelPicker } from './ModelPicker';
 import { PlusMenu } from './PlusMenu';
 import { VorlagenMentionPopover } from './VorlagenMentionPopover';
 import { WebMentionPopover } from './WebMentionPopover';
@@ -507,7 +507,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
       ? `Änderung an „${shortTitle(openTitle)}“ beschreiben …`
       : isMobile
         ? 'Schreibe...'
-        : 'Nachricht schreiben...');
+        : 'Grünerator schreiben…');
   const isMistral = useAgentStore((s) => s.selectedProvider === 'mistral');
   const pinnedConnector = useAgentStore((s) => s.pinnedConnector);
   const setPinnedConnector = useAgentStore((s) => s.setPinnedConnector);
@@ -1152,7 +1152,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
       )
     : null;
 
-  const modelPickerNode = <>{showModelPicker ? <ModelPicker /> : null}</>;
+  const modelPickerNode = <>{showModelPicker ? <AnimalModelPicker /> : null}</>;
 
   const composerInput = (
     <ComposerPrimitive.Input
@@ -1175,10 +1175,10 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
       // the viewport.
       className={
         isPill
-          ? 'max-h-[calc((100dvh_-_var(--mobile-keyboard-offset,0px))_*_0.4)] min-h-0 w-full min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-1.5 py-3 text-foreground max-sm:order-first max-sm:basis-full max-sm:px-2.5 max-sm:pb-1 outline-none placeholder:text-foreground-muted'
+          ? 'max-h-[calc((100dvh_-_var(--mobile-keyboard-offset,0px))_*_0.4)] min-h-0 w-full min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-1.5 py-3 text-foreground max-sm:order-first max-sm:basis-full max-sm:px-2.5 max-sm:pb-1 text-base outline-none placeholder:text-foreground-muted'
           : isCompact
             ? 'max-h-[min(calc((100dvh_-_var(--mobile-keyboard-offset,0px))_*_0.3),40cqh)] min-h-0 w-full flex-grow resize-none overflow-y-auto bg-transparent px-3 pt-2 pb-1.5 text-[13px] text-foreground outline-none placeholder:text-foreground-muted'
-            : 'max-h-[calc((100dvh_-_var(--mobile-keyboard-offset,0px))_*_0.4)] min-h-0 w-full flex-grow resize-none overflow-y-auto bg-transparent px-5 pt-3.5 pb-2.5 text-foreground outline-none placeholder:text-foreground-muted'
+            : 'max-h-[calc((100dvh_-_var(--mobile-keyboard-offset,0px))_*_0.4)] min-h-0 w-full flex-grow resize-none overflow-y-auto bg-transparent px-5 pt-3.5 pb-2.5 text-base text-foreground outline-none placeholder:text-foreground-muted'
       }
       onChange={handleInputChange}
       // Not gated on showMentions: the pill handling (Enter/Backspace) must
@@ -1419,7 +1419,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
                 {showToolToggles && <SearchDepthToggleSlot />}
                 {toolbarExtra}
               </div>
-              <div className="flex items-center gap-0.5">
+              <div className="flex min-w-0 items-center gap-0.5 [&>*:not(.tierwahl-trigger)]:shrink-0">
                 {modelPickerNode}
                 <ComposerVoiceToggle />
                 {slots?.sendAdornment}
