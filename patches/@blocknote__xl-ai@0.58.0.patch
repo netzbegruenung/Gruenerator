@@ -1,8 +1,7 @@
 diff --git a/dist/blocknote-xl-ai.js b/dist/blocknote-xl-ai.js
-index 05cc3c9..83d7bef 100644
 --- a/dist/blocknote-xl-ai.js
 +++ b/dist/blocknote-xl-ai.js
-@@ -58,7 +58,7 @@ var Se = (e) => {
+@@ -58,7 +58,7 @@
  	addAttributes() {
  		return { id: {
  			default: null,
@@ -11,7 +10,7 @@ index 05cc3c9..83d7bef 100644
  		} };
  	},
  	extendMarkSchema(e) {
-@@ -92,7 +92,7 @@ var Se = (e) => {
+@@ -92,7 +92,7 @@
  	addAttributes() {
  		return { id: {
  			default: null,
@@ -20,7 +19,7 @@ index 05cc3c9..83d7bef 100644
  		} };
  	},
  	extendMarkSchema(e) {
-@@ -127,7 +127,7 @@ var Se = (e) => {
+@@ -127,7 +127,7 @@
  		return {
  			id: {
  				default: null,
@@ -29,11 +28,10 @@ index 05cc3c9..83d7bef 100644
  			},
  			type: { validate: "string" },
  			attrName: {
-diff --git a/dist/server-BxHM-cWT.js b/dist/server-BxHM-cWT.js
-index fae56f2..8d45f3d 100644
---- a/dist/server-BxHM-cWT.js
-+++ b/dist/server-BxHM-cWT.js
-@@ -650,12 +650,15 @@ function L(e) {
+diff --git a/dist/server-D9haaKA7.js b/dist/server-D9haaKA7.js
+--- a/dist/server-D9haaKA7.js
++++ b/dist/server-D9haaKA7.js
+@@ -650,12 +650,15 @@
  		}
  		let h = a.mapping.map(l), g = a.mapping.map(l), _ = !0;
  		for (let e = m; e <= o.slice.content.size; e++) {

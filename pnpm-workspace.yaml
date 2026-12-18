@@ -259,7 +259,7 @@ allowBuilds:
 # and vitest resolve the ESM entry, the CJS `dist/` is unused. 9.0.12 is the
 # latest release. Guarded by packages/collab/src/hooks/idbOpenFailure.vitest.ts.
 #
-# `@blocknote/xl-ai@0.57.0` (since 0.55.0) declares the `id` of its AI suggestion marks
+# `@blocknote/xl-ai@0.58.0` (since 0.55.0) declares the `id` of its AI suggestion marks
 # (`insertion`/`deletion`/`modification`) as `{ default: null, validate:
 # "number" }`, while its agent creates the preview marks without an id
 # (`pmSchema.mark("insertion", {})`, src/prosemirror/agent.ts). prosemirror-model
@@ -272,12 +272,12 @@ allowBuilds:
 # is outdated: tiptap 3 passes `validate` through. The patch widens it to
 # "number|null". The app cannot fix this from outside: tiptap builds `attrs`
 # after `extendMarkSchema`, and a mark's own `addAttributes` beats
-# `addGlobalAttributes`. Unchanged in 0.57.0. Only the ESM entry is patched; since
+# `addGlobalAttributes`. Unchanged in 0.58.0. Only the ESM entry is patched; since
 # 0.57.0 the package ships no CJS build at all. Guarded by
 # packages/docs/src/lib/aiSuggestionMarks.vitest.ts.
 #
 # The same patch makes the agent replay (`getStepsAsAgent`, src/prosemirror/
-# agent.ts, built into dist/server-BxHM-cWT.js; the hash changes per release)
+# agent.ts, built into dist/server-D9haaKA7.js; the hash changes per release)
 # skip structurally incomplete prefixes. It types an insert in with
 # `slice.content.cut(0, i)`; inside nested blocks a cut ends in an empty
 # blockContainer/blockGroup, which the schema forbids and BlockNote core reads
@@ -285,7 +285,7 @@ allowBuilds:
 # — the AI added a list item, threw, and lost its children (#4956). Cuts whose
 # nodes fail `validContent` are skipped; the full slice is always applied.
 # Guarding core instead would mean patching every `firstChild` reader.
-# Unchanged in 0.57.0 (agent cut and core reader both).
+# Unchanged in 0.58.0 (agent cut and core reader both).
 # Both ESM entries import that chunk. Guarded by the "nested blocks" tests in
 # packages/docs/src/lib/structuralUpdateFallback.vitest.ts.
 #
@@ -300,7 +300,7 @@ allowBuilds:
 # the zod peer but ships the same declarations (ts-rest#852, #871, #872), and
 # the repo has had no commit since 2025-06-02 (ts-rest#797, #866).
 patchedDependencies:
-  '@blocknote/xl-ai@0.57.0': patches/@blocknote__xl-ai@0.57.0.patch
+  '@blocknote/xl-ai@0.58.0': patches/@blocknote__xl-ai@0.58.0.patch
   '@expo/config-plugins@58.0.14': patches/@expo__config-plugins@58.0.14.patch
   '@ts-rest/core@3.52.1': patches/@ts-rest__core@3.52.1.patch
   expo@58.1.3: patches/expo@58.1.3.patch
@@ -550,7 +550,6 @@ overrides:
   '@opentelemetry/core': ^2.12.0
   vite>esbuild: ^0.28.1
   tsx>esbuild: ^0.28.1
-  '@blocknote/xl-ai>ai': ^6.0.224
   '@blocknote/shadcn>tailwind-merge': 2.6.0
   hyperframes>puppeteer-core: 25.12.0
   '@types/node': 26.6.11
@@ -562,12 +561,12 @@ overrides:
   prosemirror-view: ^1.44.0
   prosemirror-model: ^1.25.13
   prosemirror-transform: ^1.12.7
-  '@blocknote/core': ^0.57.0
-  '@blocknote/react': ^0.57.0
-  '@blocknote/shadcn': ^0.57.0
-  '@blocknote/xl-ai': ^0.57.0
-  '@blocknote/xl-docx-exporter': ^0.57.0
-  '@blocknote/xl-odt-exporter': ^0.57.0
+  '@blocknote/core': ^0.58.0
+  '@blocknote/react': ^0.58.0
+  '@blocknote/shadcn': ^0.58.0
+  '@blocknote/xl-ai': ^0.58.0
+  '@blocknote/xl-docx-exporter': ^0.58.0
+  '@blocknote/xl-odt-exporter': ^0.58.0
   '@assistant-ui/core': ^0.3.38
   '@assistant-ui/store': ^0.3.25
   '@assistant-ui/react': ^0.15.38
