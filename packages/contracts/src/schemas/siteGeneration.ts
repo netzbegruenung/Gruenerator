@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { LEGAL_EMAIL_MAX } from './sites.js';
 import { websiteContentSchema } from './texte.js';
 
-export const WEBSITE_DESCRIPTION_MIN = 50;
+/** Ein Name genügt: was fehlt, füllt die Generierung mit Mustertext. */
+export const WEBSITE_DESCRIPTION_MIN = 2;
 export const WEBSITE_DESCRIPTION_MAX = 5000;
 export const SITE_FLYER_FIELD = 'flyer';
 export const SITE_FLYER_MAX_BYTES = 20 * 1024 * 1024;

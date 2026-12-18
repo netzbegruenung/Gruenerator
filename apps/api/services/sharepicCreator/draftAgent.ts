@@ -74,6 +74,7 @@ import {
   materialAsk,
   missingMaterial,
 } from './forms.js';
+import { repairNumberStrings } from './numberStringRepair.js';
 import { repairOrt } from './ortRepair.js';
 import {
   hasOwnPhoto,
@@ -463,7 +464,11 @@ export async function draftSharepic(
       // The revision's report is not design data: off before anything reads the spec.
       const { input, offen } = reports ? takeOffen(rawInput) : { input: rawInput, offen: null };
       if (!lacksStructure(input)) failure = { kind: 'content' };
-      const taken = takeScene(withPaletteColors(input, locale, design), personable);
+      // A quoted figure („akzent": "1") is that figure: a repair turn would send the string back (#6720).
+      const numbersFixed = repairNumberStrings(input);
+      if (numbersFixed.repairs.length)
+        log.info(`read quoted numbers: ${numbersFixed.repairs.join(', ')}`);
+      const taken = takeScene(withPaletteColors(numbersFixed.input, locale, design), personable);
       if (!taken.ok) return taken;
       const datumFixed = repairDatum(taken.input, given, keptWeekdays);
       const ortFixed = repairOrt(datumFixed.input, given);
