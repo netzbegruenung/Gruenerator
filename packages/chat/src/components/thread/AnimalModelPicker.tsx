@@ -23,7 +23,7 @@ import './animalModelPicker.css';
 
 const MENU_GAP = 12;
 const WINDOW_HEIGHT = 104;
-const TILE_WIDTH = 120;
+const TILE_WIDTH = 92;
 
 interface Layout {
   windowLeft: number;
@@ -163,7 +163,7 @@ export const AnimalModelPicker = memo(function AnimalModelPicker() {
       trigger.parentElement ??
       trigger
     ).getBoundingClientRect();
-    const menuWidth = Math.min(choices.length * TILE_WIDTH + 12, window.innerWidth - 16);
+    const menuWidth = Math.min(choices.length * TILE_WIDTH + 10, window.innerWidth - 16);
     const menuHeight = panelRef.current?.offsetHeight ?? 160;
     const menuLeft = Math.max(8, Math.min(form.right - 10, window.innerWidth - 8) - menuWidth);
     const fitsBelow = form.bottom + MENU_GAP + menuHeight <= window.innerHeight - 8;
@@ -248,16 +248,19 @@ export const AnimalModelPicker = memo(function AnimalModelPicker() {
       ref={triggerRef}
       type="button"
       className={cn(
-        'tierwahl-trigger',
+        'tierwahl-trigger min-w-0',
         composerToolbarButtonClass(isCompact),
         // Auf Augenhöhe mit dem Rollen-Chip links (36px, rund); kompakt bleibt die Toolbar-Größe.
-        !isCompact && 'h-9 gap-1 rounded-full px-3 py-0'
+        !isCompact && 'h-9 gap-1 rounded-full px-3 py-0 max-sm:gap-0.5 max-sm:px-2'
       )}
       aria-expanded={open}
       aria-haspopup="true"
       onClick={() => (open ? close(false) : setOpen(true))}
     >
-      <span className="sr-only">Modell wählen:</span> {current.name}
+      <span className="sr-only">Modell wählen:</span>{' '}
+      {/* Bei 320 px passt „Ausgewogen“ nicht neben Diktat und Senden: der Text
+          kürzt sich, der Name für Screenreader bleibt ganz. */}
+      <span className="truncate">{current.name}</span>
       <ChevronDown
         aria-hidden
         className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
@@ -293,7 +296,6 @@ export const AnimalModelPicker = memo(function AnimalModelPicker() {
             onClick={() => pick(a.id)}
           >
             <strong>{a.name}</strong>
-            <span>{a.hint}</span>
           </button>
         ))}
       </div>
@@ -319,7 +321,7 @@ export const AnimalModelPicker = memo(function AnimalModelPicker() {
         data-oben={layout?.menuTop === null}
         style={{
           gridTemplateColumns: `repeat(${choices.length}, minmax(0, 1fr))`,
-          width: layout?.menuWidth ?? choices.length * TILE_WIDTH + 12,
+          width: layout?.menuWidth ?? choices.length * TILE_WIDTH + 10,
           left: layout?.menuLeft ?? -9999,
           top: layout?.menuTop ?? undefined,
           bottom: layout?.menuBottom ?? undefined,
@@ -337,12 +339,11 @@ export const AnimalModelPicker = memo(function AnimalModelPicker() {
             onMouseLeave={leave}
           >
             {a.figure ? (
-              <AnimalFigure figure={a.figure} size={48} />
+              <AnimalFigure figure={a.figure} size={40} />
             ) : (
-              <div aria-hidden="true" style={{ width: 48, height: 48 }} />
+              <div aria-hidden="true" style={{ width: 40, height: 40 }} />
             )}
             <strong>{a.name}</strong>
-            <span>{a.hint}</span>
           </button>
         ))}
       </div>

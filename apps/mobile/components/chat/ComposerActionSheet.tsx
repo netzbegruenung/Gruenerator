@@ -315,7 +315,6 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
               }
             : { icon: 'hardware-chip-outline' as const })}
           title={animal.name}
-          value={animal.hint}
           onPress={() => {
             setSelectedModel(animal.modelId);
             setDetail(null);

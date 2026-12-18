@@ -28,10 +28,10 @@ describe('AnimalModelPicker', () => {
     await user.click(trigger());
     expect(trigger()).toHaveAttribute('aria-expanded', 'true');
     expect(tiles().map((t) => t.textContent)).toEqual([
-      'SupergrünSpart Strom',
-      'AusgewogenPasst sich an',
-      'SpeedAntwortet sofort',
-      'UltraDenkt gründlich',
+      'Supergrün',
+      'Ausgewogen',
+      'Speed',
+      'Ultra',
     ]);
 
     await user.click(screen.getByRole('button', { name: /^Speed/ }));
@@ -55,11 +55,7 @@ describe('AnimalModelPicker', () => {
       </ModelPreferencesProvider>
     );
     await user.click(trigger());
-    expect(tiles().map((t) => t.textContent)).toEqual([
-      'SupergrünSpart Strom',
-      'AusgewogenPasst sich an',
-      'UltraDenkt gründlich',
-    ]);
+    expect(tiles().map((t) => t.textContent)).toEqual(['Supergrün', 'Ausgewogen', 'Ultra']);
   });
 
   it('offers Panda only to people who have it unlocked', async () => {

@@ -19,7 +19,6 @@ export const MODEL_ANIMALS = [
     id: 'frosch',
     modelId: 'gruenerator-small',
     name: 'Supergrün',
-    hint: 'Spart Strom',
     paw: '#62b03c',
     figure: 'frosch',
   },
@@ -27,7 +26,6 @@ export const MODEL_ANIMALS = [
     id: 'fuchs',
     modelId: AUTO_MODEL_ID,
     name: 'Ausgewogen',
-    hint: 'Passt sich an',
     paw: '#8a4a24',
     figure: 'fuchs',
   },
@@ -35,7 +33,6 @@ export const MODEL_ANIMALS = [
     id: 'hase',
     modelId: 'gruenerator-speed',
     name: 'Speed',
-    hint: 'Antwortet sofort',
     paw: '#c39a62',
     figure: 'hase',
   },
@@ -43,7 +40,6 @@ export const MODEL_ANIMALS = [
     id: 'wisent',
     modelId: 'gruenerator-ultra',
     name: 'Ultra',
-    hint: 'Denkt gründlich',
     paw: '#7c4b2a',
     figure: 'wisent',
   },
@@ -51,7 +47,6 @@ export const MODEL_ANIMALS = [
     id: 'panda',
     modelId: 'gruenerator-panda',
     name: 'Panda',
-    hint: 'Für sehr anspruchsvolle Aufgaben',
     paw: null,
     figure: null,
   },
@@ -59,7 +54,6 @@ export const MODEL_ANIMALS = [
   id: string;
   modelId: SelectedModel;
   name: string;
-  hint: string;
   paw: string | null;
   figure: keyof typeof ANIMAL_SVG_INNER | null;
 }[];

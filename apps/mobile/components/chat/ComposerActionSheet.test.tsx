@@ -58,10 +58,9 @@ jest.mock('@gruenerator/chat', () => {
       id: 'frosch',
       modelId: 'gruenerator-small',
       name: 'Supergrün',
-      hint: 'Spart Strom',
       figure: 'frosch',
     },
-    { id: 'fuchs', modelId: 'auto', name: 'Ausgewogen', hint: 'Passt sich an', figure: 'fuchs' },
+    { id: 'fuchs', modelId: 'auto', name: 'Ausgewogen', figure: 'fuchs' },
   ];
   const state = {
     selectedAgentId: null,
