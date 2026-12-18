@@ -96,11 +96,23 @@ function build(scopes: string[], extra: { sitesEntitled?: boolean } = {}): Built
  *  other; read the options through the wrapper so both are comparable. */
 function enumOptions(built: Built, tool: string, field: string): string[] {
   const shape = built.tools.get(tool)?.config.inputSchema as
-    | Record<string, { options?: string[]; removeDefault?: () => { options?: string[] } }>
+    | Record<
+        string,
+        {
+          options?: string[];
+          removeDefault?: () => { options?: string[] };
+          unwrap?: () => { options?: string[] };
+        }
+      >
     | undefined;
   const entry = shape?.[field];
   if (!entry) throw new Error(`${tool}.${field} not registered`);
-  const inner = typeof entry.removeDefault === 'function' ? entry.removeDefault() : entry;
+  const inner =
+    typeof entry.removeDefault === 'function'
+      ? entry.removeDefault()
+      : typeof entry.unwrap === 'function'
+        ? entry.unwrap()
+        : entry;
   return inner.options ?? [];
 }
 
@@ -252,6 +264,7 @@ describe('connector directory criteria', () => {
     'list',
     'get',
     'search',
+    'overview',
     'find',
     'content',
     'feed',

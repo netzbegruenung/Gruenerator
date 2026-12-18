@@ -61,6 +61,17 @@ vi.mock('../research/researchController.js', () => ({
   getMergedFilters: (...a: unknown[]) => getMergedFilters(...a),
 }));
 
+const loadNotebookDocs = vi.fn();
+vi.mock('../../services/notebook/notebookFacets.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/notebook/notebookFacets.js')>()),
+  loadNotebookDocs: (...a: unknown[]) => loadNotebookDocs(...a),
+}));
+const checkNotebookAccess = vi.fn();
+vi.mock('../notebook/notebookAccess.js', () => ({
+  checkNotebookAccess: (...a: unknown[]) => checkNotebookAccess(...a),
+}));
+vi.mock('../../database/services/PostgresService.js', () => ({ getPostgresInstance: () => ({}) }));
+
 const { buildAuthenticatedMcpServer, renderNotebookAnswer } = await import('./serverFactory.js');
 
 type Handler = (args: Record<string, unknown>) => Promise<{
@@ -74,7 +85,7 @@ interface Registered {
   outputSchema?: unknown;
 }
 
-function buildTools() {
+function buildTools(scopes: string[] = ['search']) {
   const tools = new Map<string, { handler: Handler; config: Registered }>();
   const spy = vi.spyOn(McpServer.prototype, 'registerTool').mockImplementation(function (
     this: unknown,
@@ -87,7 +98,7 @@ function buildTools() {
   });
   buildAuthenticatedMcpServer({
     userId: 'user-1',
-    scopes: new Set(['search']),
+    scopes: new Set(scopes),
     userLocale: 'de-DE',
     req: {} as never,
   });
@@ -96,8 +107,12 @@ function buildTools() {
 }
 
 /** What the SDK does before it lets a result out: normalizeObjectSchema + parse. */
-async function callAndValidate(name: string, args: Record<string, unknown>) {
-  const entry = buildTools().get(name);
+async function callAndValidate(
+  name: string,
+  args: Record<string, unknown>,
+  scopes: string[] = ['search']
+) {
+  const entry = buildTools(scopes).get(name);
   if (!entry) throw new Error(`${name} nicht registriert`);
   const result = await entry.handler(args);
   if (result.isError) return result;
@@ -117,6 +132,8 @@ beforeEach(() => {
   executeDirectExamplesSearch.mockReset();
   executeDirectPressemitteilungExamples.mockReset();
   getMergedFilters.mockReset();
+  loadNotebookDocs.mockReset();
+  checkNotebookAccess.mockReset();
 });
 
 function hit(over: Record<string, unknown> = {}) {
@@ -131,6 +148,7 @@ function hit(over: Record<string, unknown> = {}) {
     page: 12,
     charStart: 300,
     charEnd: 1700,
+    date: '2024-11-01',
     score: 0.912,
     relevance: 'Sehr hoch',
     matched: true,
@@ -264,6 +282,55 @@ describe('gruenerator_get_filters', () => {
     expect(fields).toHaveLength(2);
     expect(fields[0]?.values).toHaveLength(30);
     expect(result.content[0]?.text).toContain('Inhaltstyp');
+  });
+
+  it('nennt für ein eigenes Notebook die Felder seiner Quellen', async () => {
+    checkNotebookAccess.mockResolvedValue({ exists: true, canRead: true });
+    loadNotebookDocs.mockResolvedValue([
+      {
+        priority: 'high',
+        row: {
+          id: 'd1',
+          sourceType: 'manual',
+          documentType: 'upload',
+          gremium: 'Kreistag',
+          tags: [],
+          docDate: '2024-03-18',
+          createdAt: null,
+        },
+      },
+      {
+        priority: null,
+        row: {
+          id: 'd2',
+          sourceType: 'manual',
+          documentType: 'upload',
+          gremium: null,
+          tags: [],
+          docDate: null,
+          createdAt: '2026-01-01',
+        },
+      },
+    ]);
+    const result = await callAndValidate('gruenerator_get_filters', { notebookId: 'nb-1' }, [
+      'search',
+      'content:read',
+    ]);
+    expect(getMergedFilters).not.toHaveBeenCalled();
+    const fields = (result.structuredContent as { fields: Array<{ field: string }> }).fields;
+    expect(fields.map((f) => f.field)).toEqual([
+      'source_type',
+      'document_type',
+      'gremium',
+      'priority',
+      'date',
+    ]);
+  });
+
+  it('gibt ohne content:read keine Notebook-Filter heraus', async () => {
+    const result = await callAndValidate('gruenerator_get_filters', { notebookId: 'nb-1' });
+    expect(result.isError).toBe(true);
+    expect(loadNotebookDocs).not.toHaveBeenCalled();
   });
 
   it('liefert auch ohne Filterfelder structuredContent — sonst kippt die Antwort in -32602', async () => {
