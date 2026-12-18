@@ -179,7 +179,10 @@ function draftSummary(
 ): string {
   const headline = sharepicHeadline(draft.spec);
   const slides = draft.spec.slides.length;
-  const alternativen = draft.alternativen ?? [];
+  // Only forms the client can order here: the draft also names a Faktenbild.
+  const alternativen = (draft.alternativen ?? []).filter((f) =>
+    (MCP_FORMS as readonly string[]).includes(f)
+  );
   const vorlage = opts.vorlage ?? null;
   return [
     `Sharepic ${opts.revised ? 'überarbeitet' : 'entworfen'}${vorlage ? ` aus der Vorlage „${vorlage.titel}“` : ''}${headline ? `: „${headline}“` : ''} (${slides === 1 ? 'ein Bild' : `Karussell mit ${slides} Bildern`}).`,

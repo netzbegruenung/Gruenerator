@@ -166,7 +166,7 @@ describe('registerSharepicApp', () => {
       spec,
       attributions: [null],
       chapters: [],
-      alternativen: ['zahl', 'vergleich'],
+      alternativen: ['zahl', 'faktenbild', 'vergleich'],
     });
     const res = await build().tools.get('create_sharepic')!.handler({
       auftrag: '„Klima schützen“',
@@ -174,6 +174,7 @@ describe('registerSharepicApp', () => {
     });
     expect(draftSharepic.mock.calls[0]![5]).toBe('zitat');
     expect(res.content[0]!.text).toContain('zahl, vergleich');
+    expect(res.content[0]!.text).not.toContain('faktenbild');
   });
 
   it('offers no Faktenbild, which needs a painted scene', () => {
