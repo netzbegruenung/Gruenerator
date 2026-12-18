@@ -265,7 +265,11 @@ export async function searchPassages(
   deps: PassageSearchDeps = defaultDeps()
 ): Promise<PassageSearchResult> {
   const query = input.query.trim();
-  const targets = [...new Set(input.targets)].slice(0, PASSAGE_TARGETS_MAX);
+  // `collections` und `notebookIds` sind einzeln auf das Limit geprüft, zusammen
+  // können es mehr sein. Was darüber liegt, läuft nicht — und steht in
+  // `unavailable`, sonst sähe ein nie durchsuchtes Notebook aus wie „keine Treffer".
+  const targets = [...new Set(input.targets)];
+  const searched = targets.slice(0, PASSAGE_TARGETS_MAX);
   const limit = Math.min(PASSAGE_LIMIT_MAX, Math.max(1, Math.floor(input.limit ?? 8)));
   const perSource = Math.max(1, Math.floor(input.perSource ?? 2));
   const mode = input.mode ?? 'hybrid';
@@ -273,7 +277,7 @@ export async function searchPassages(
   const detail = input.detail ?? 'concise';
 
   const unavailable: PassageSearchResult['unavailable'] = [];
-  const resolved = targets.map((t) => resolveTarget(t, input));
+  const resolved = searched.map((t) => resolveTarget(t, input));
   const runs = resolved.map(async (t): Promise<TargetPassage[]> => {
     if (t.kind === 'error') throw new Error(t.reason);
     if (t.kind === 'collection') {
@@ -289,10 +293,17 @@ export async function searchPassages(
 
   const all: TargetPassage[] = [];
   settled.forEach((s, i) => {
-    const target = targets[i]!;
+    const target = searched[i]!;
     if (s.status === 'fulfilled') all.push(...s.value);
     else unavailable.push({ target, reason: (s.reason as Error).message });
   });
+
+  for (const target of targets.slice(PASSAGE_TARGETS_MAX)) {
+    unavailable.push({
+      target,
+      reason: `Nicht durchsucht: höchstens ${PASSAGE_TARGETS_MAX} Ziele je Aufruf — dieses Ziel in einem eigenen Aufruf suchen.`,
+    });
+  }
 
   const ranked = all.filter((p) => p.text.trim().length > 0).sort((a, b) => b.score - a.score);
   const picked = spreadAcrossSources(
