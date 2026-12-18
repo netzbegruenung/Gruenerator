@@ -26,6 +26,34 @@ vi.mock('../../services/sharepicCreator/widgetPhotoUrls.js', () => ({
     'wald.jpg': 'https://app.test/api/thumbs/sharepic-photo/x/1?sig=s',
   }),
 }));
+const draftFromVorlage = vi.fn();
+vi.mock('../../services/sharepicCreator/vorlageDraft.js', () => ({
+  draftFromVorlage: (...a: unknown[]) => draftFromVorlage(...a),
+}));
+const vorlagen = [
+  {
+    id: 'zitat-de',
+    titel: 'Zitat',
+    form: 'zitat',
+    locale: 'de-DE',
+    anlass: 'die Aussage einer Person',
+    beschreibung: 'b',
+    thumbVersion: 'v1',
+    spec: { slides: [{}] },
+  },
+  {
+    id: 'termin-at',
+    titel: 'Termin',
+    form: 'termin',
+    locale: 'de-AT',
+    beschreibung: 'Termin mit Datum',
+    spec: { slides: [{}, {}] },
+  },
+];
+vi.mock('../../services/sharepicVorlagen/catalog.js', () => ({
+  listSharepicVorlagen: (locale: string) => vorlagen.filter((v) => v.locale === locale),
+  getSharepicVorlage: (id: string) => vorlagen.find((v) => v.id === id) ?? null,
+}));
 vi.mock('../../services/sharepicCreator/cutOut.js', () => ({ createCutOutPainter: () => null }));
 vi.mock('../../services/sharepicCreator/brandWords.js', () => ({ requestedBrand: () => null }));
 vi.mock('../../config/mcpServer.js', () => ({ APP_BASE_URL: 'https://app.test' }));
@@ -81,6 +109,7 @@ describe('registerSharepicApp', () => {
       'create_sharepic',
       'sharepic_review',
       'sharepic_save',
+      'sharepic_vorlagen',
     ]);
     const ui = (name: string) => tools.get(name)!.config._meta?.ui as Record<string, unknown>;
     expect(ui('create_sharepic')).toEqual({ resourceUri: SHAREPIC_WIDGET_URI });
@@ -114,6 +143,63 @@ describe('registerSharepicApp', () => {
     });
     // Images never travel in the result; it stays far below the host cap.
     expect(JSON.stringify(res).length).toBeLessThan(130_000);
+  });
+
+  it('passes an ordered form to the draft and names the alternatives', async () => {
+    draftSharepic.mockResolvedValue({
+      spec,
+      attributions: [null],
+      chapters: [],
+      alternativen: ['zahl', 'vergleich'],
+    });
+    const res = await build().tools.get('create_sharepic')!.handler({
+      auftrag: '„Klima schützen“',
+      form: 'zitat',
+    });
+    expect(draftSharepic.mock.calls[0]![5]).toBe('zitat');
+    expect(res.content[0]!.text).toContain('zahl, vergleich');
+  });
+
+  it('offers no Faktenbild, which needs a painted scene', () => {
+    const shape = build().tools.get('create_sharepic')!.config.inputSchema as Record<
+      string,
+      { unwrap: () => { options: string[] } }
+    >;
+    expect(shape.form!.unwrap().options).not.toContain('faktenbild');
+    expect(shape.form!.unwrap().options).toContain('zitat');
+  });
+
+  it("fills a Vorlage of the person's country without painters beyond the cut-out", async () => {
+    draftFromVorlage.mockResolvedValue({ spec, attributions: [null], chapters: [] });
+    const res = await build().tools.get('create_sharepic')!.handler({
+      auftrag: 'Klimaschutz',
+      vorlage: 'zitat-de',
+    });
+    expect(draftSharepic).not.toHaveBeenCalled();
+    const args = draftFromVorlage.mock.calls[0]![0] as Record<string, unknown>;
+    expect((args.vorlage as { id: string }).id).toBe('zitat-de');
+    expect(args.locale).toBe('de-DE');
+    expect(Object.keys(args.painters as object)).toEqual(['cutOut']);
+    expect(res.content[0]!.text).toContain('aus der Vorlage „Zitat“');
+  });
+
+  it('refuses a Vorlage of the other country', async () => {
+    const res = await build('de-DE').tools.get('create_sharepic')!.handler({
+      auftrag: 'x',
+      vorlage: 'termin-at',
+    });
+    expect(res.isError).toBe(true);
+    expect(draftFromVorlage).not.toHaveBeenCalled();
+  });
+
+  it("lists the country's Vorlagen with absolute preview links", async () => {
+    const res = await build('de-AT').tools.get('sharepic_vorlagen')!.handler({});
+    expect(res.content[0]!.text).toContain('termin-at · Termin (termin, 2 Seiten)');
+    expect(res.content[0]!.text).not.toContain('zitat-de');
+    const listed = (res.structuredContent as { vorlagen: { vorschau: string }[] }).vorlagen;
+    expect(listed[0]!.vorschau).toMatch(
+      /^https:\/\/app\.test\/api\/sharepic-vorlagen\/termin-at\/thumb/
+    );
   });
 
   it('turns a failed draft into a readable error', async () => {

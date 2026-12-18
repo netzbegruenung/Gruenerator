@@ -160,7 +160,7 @@ Regeln:
 - Ein ref benennt eine Sache über Aufrufe hinweg: zitiere darüber (nicht über rank, der nur innerhalb einer Antwort gilt), führe zwei Treffer mit gleichem ref als eine Quelle, nummeriere deine Quellenliste selbst — und gib ihn dort zurück, wo ein Tool ihn erwartet. IDs und refs stammen immer aus einem vorherigen list-/search-Aufruf, niemals raten.
 - Destruktive oder nach außen sichtbare Aktionen (löschen, teilen) verlangen das zweistufige Protokoll: erster Aufruf ohne confirm liefert eine Rückfrage; erst nach Zustimmung der Person mit confirm=true erneut aufrufen.
 - create_document/create_board erzeugen echte Inhalte im Konto — Ergebnis-Link nennen.
-- create_sharepic entwirft ein Sharepic; gezeichnet, geprüft und gespeichert wird es im Widget, das der Client anzeigt.
+- create_sharepic entwirft ein Sharepic; gezeichnet, geprüft und gespeichert wird es im Widget, das der Client anzeigt. Form (form) und Vorlage (vorlage, Ids aus sharepic_vorlagen) darfst du vorschlagen; gesetzt wird nur, was die Person wählt oder bestätigt.
 - Antworten auf Deutsch, Quellen-URLs nennen.`;
 
 /** The SDK's own result type — it carries an index signature that a hand-rolled
