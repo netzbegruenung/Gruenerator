@@ -21,6 +21,8 @@
  *    `deepResearchQuota.ts`.
  */
 
+import { sanitizeMentionTokens } from '@gruenerator/shared/utils';
+
 import { DEV_BYPASS_USER_ID } from '../../../config/devAuthBypass.js';
 import { env } from '../../../config/env.js';
 import { createDocumentWithContent } from '../../../services/docs/DocGenerationService.js';
@@ -49,6 +51,22 @@ function toLogSteps(steps: ResearchStep[]): ResearchLogStep[] {
 }
 
 /**
+ * Strips mention artifacts from a search query before it is shown to the user
+ * or handed to the research planner. The query can carry the mention in three
+ * forms: a durable token `@[Label](type:id)`, its `@Label` rendering, or a
+ * hand-typed `@id`. `sanitizeMentionTokens` removes the token form; the regex
+ * catches the two plain forms. A research question never legitimately contains
+ * an `@word`, so nothing real is lost.
+ */
+function stripMentionArtifacts(text: string): string {
+  const noTokens = sanitizeMentionTokens(text, 'remove');
+  return noTokens
+    .replace(/@[A-Za-z0-9_.-]+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+/**
  * Returns a state patch on success and `null` in every case where the turn
  * should fall through to the sourcedAnswer path — no key, no question, no
  * meterable user, or a failed run. The shared budget is NOT one of those
@@ -60,7 +78,7 @@ export async function runDeepAgentTurn(params: {
 }): Promise<Partial<ChatGraphState> | null> {
   const { state, sse } = params;
 
-  const question = state.searchQuery?.trim() ?? '';
+  const question = stripMentionArtifacts(state.searchQuery?.trim() ?? '');
   const userId = state.agentConfig?.userId ?? '';
 
   // Der Worker-Host, seit 21.08.2026 Cortecs statt Scaleway. Er ist der
@@ -98,9 +116,11 @@ export async function runDeepAgentTurn(params: {
   const started = Date.now();
 
   // Said in the chat itself, not only as a progress event: this turn takes
-  // minutes, and a silent stream reads as a hung request.
+  // minutes, and a silent stream reads as a hung request. No number: logged
+  // runs finished in ~80s (#6697), so a fixed "ten to fifteen minutes" was a
+  // lie in both directions.
   sse.send('text_delta', {
-    text: `Ich recherchiere jetzt gründlich zu „${question}". Das dauert zehn bis fünfzehn Minuten — den Fortschritt siehst du nebenan, am Ende bekommst du einen Bericht als Dokument.\n\n`,
+    text: `Ich recherchiere jetzt gründlich zu „${question}". Das kann eine Weile dauern — den Fortschritt siehst du nebenan, am Ende bekommst du einen Bericht als Dokument.\n\n`,
   });
   sse.send('research_log_start', { id: logId, title: `Recherche: ${question}` });
 
