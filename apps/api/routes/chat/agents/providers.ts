@@ -9,7 +9,8 @@ import {
   GEMMA_31B_ALTERNATE,
   GEMMA_31B_ON_CORTECS,
   GEMMA_31B_ON_MELIOUS,
-  GEMMA_31B_ON_MELIOUS_ECO,
+  GEMMA_31B_ON_MELIOUS_SPEED,
+  GEMMA_31B_ON_MELIOUS_SPEED_CONTEXT_WINDOW,
   GEMMA_31B_PRIMARY,
 } from '../../../services/ai/gemmaHosts.js';
 import { filterLarge4Stages } from '../../../services/ai/modelCostPolicy.js';
@@ -27,6 +28,7 @@ import {
 } from '../../../services/ai/models.js';
 import { isProviderConfigured } from '../../../services/ai/providerInstances.js';
 import { getModel as getModelFromFactory } from '../../../services/ai/providers.js';
+import { ECO_ROUTE, SPEED_ROUTE } from '../../../services/ai/tierRoutes.js';
 
 import {
   AVOID_AS_SYNTH,
@@ -123,10 +125,11 @@ const CTX_FULL = 262_144;
  * `:speed` (`meliousGoesWide`). Ausweich wie bei Mittel: dieselben Gewichte bei
  * Cortecs.
  */
+// Die Route „Eco" aus services/ai/tierRoutes.ts.
 const SMALL_ANSWER_LANE: ModelConfigSingle = {
   kind: 'single',
-  provider: 'melious',
-  model: GEMMA_31B_ON_MELIOUS_ECO,
+  provider: ECO_ROUTE.provider,
+  model: ECO_ROUTE.model,
   contextWindow: GEMMA_31B_ON_MELIOUS.contextWindow,
   fallback: GEMMA_31B_ALTERNATE.laneId,
 };
@@ -424,14 +427,24 @@ AVAILABLE_MODELS['gruenerator-ultra'] = {
   contextWindow: MISTRAL_5_FLASH.contextWindow,
   fallback: 'gruenerator-medium',
 };
-// „Speed" (Hase), seit 18.12.2026: Mistral 5 Nano, im Loop-Vergleich vom
-// 17.12.2026 rund dreimal so schnell wie Gemma. Ausweich wie bei Ultra.
+// „Speed" (Hase), seit 18.12.2026: die Route „Speed" aus services/ai/tierRoutes.ts
+// (Mistral 5 Nano, im Loop-Vergleich vom 17.12.2026 rund dreimal so schnell wie
+// Gemma). Ausweich ist dort wie hier Gemma 4 `:speed`: im Einzeldurchlauf als
+// Stream-Sibling unten, im Loop über `UNIFIED_LANE_FALLBACKS`.
 AVAILABLE_MODELS['gruenerator-speed'] = {
   kind: 'single',
-  provider: 'mistral',
-  model: MISTRAL_5_NANO.model,
+  provider: SPEED_ROUTE.provider,
+  model: SPEED_ROUTE.model,
   contextWindow: MISTRAL_5_NANO.contextWindow,
-  fallback: 'gruenerator-medium',
+  fallback: 'gemma-melious-speed',
+};
+/** Nur Ausweich von Speed, nicht im Wähler: Gemma 4 `:speed`, dahinter Gemma bei Cortecs. */
+AVAILABLE_MODELS['gemma-melious-speed'] = {
+  kind: 'single',
+  provider: GEMMA_31B_ON_MELIOUS_SPEED.provider,
+  model: GEMMA_31B_ON_MELIOUS_SPEED.model,
+  contextWindow: GEMMA_31B_ON_MELIOUS_SPEED_CONTEXT_WINDOW,
+  fallback: GEMMA_31B_ALTERNATE.laneId,
 };
 
 /**

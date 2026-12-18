@@ -32,6 +32,10 @@ interface Layout {
   menuWidth: number;
   menuTop: number | null;
   menuBottom: number | null;
+  /** Gesetzt, wenn das Menü auf keiner Seite ganz Platz hat: es scrollt dann. */
+  menuMaxHeight: number | null;
+  /** Das Tier über dem Composer weicht zuerst, wenn oben der Platz knapp ist. */
+  showWindow: boolean;
 }
 
 function useAnimalChoices(): {
@@ -164,18 +168,42 @@ export const AnimalModelPicker = memo(function AnimalModelPicker() {
       trigger
     ).getBoundingClientRect();
     const menuWidth = Math.min(choices.length * TILE_WIDTH + 10, window.innerWidth - 16);
-    const menuHeight = panelRef.current?.offsetHeight ?? 160;
+    // scrollHeight, nicht offsetHeight: ein schon begrenztes Menü misst sonst seine Grenze.
+    const menuHeight = panelRef.current?.scrollHeight ?? 160;
     const menuLeft = Math.max(8, Math.min(form.right - 10, window.innerWidth - 8) - menuWidth);
-    const fitsBelow = form.bottom + MENU_GAP + menuHeight <= window.innerHeight - 8;
-    setLayout({
-      windowLeft: t.left + t.width / 2 - 42,
-      edgeTop: form.top,
-      menuLeft,
-      menuWidth,
-      // Unten ist der Platz aus dem Entwurf; im Thread (Composer am Fuß) über dem Tier.
-      menuTop: fitsBelow ? form.bottom + MENU_GAP : null,
-      menuBottom: fitsBelow ? null : window.innerHeight - (form.top - WINDOW_HEIGHT - 8),
+    // Platz je Seite. Oben steht über dem Composer das Tier (WINDOW_HEIGHT);
+    // reicht der Platz mit ihm nicht, weicht es, bevor das Menü scrollen muss.
+    const below = window.innerHeight - 8 - (form.bottom + MENU_GAP);
+    const aboveWithWindow = form.top - WINDOW_HEIGHT - 16;
+    const aboveBare = form.top - MENU_GAP - 8;
+    const base = { windowLeft: t.left + t.width / 2 - 42, edgeTop: form.top, menuLeft, menuWidth };
+    const placeBelow = (maxHeight: number | null): Layout => ({
+      ...base,
+      menuTop: form.bottom + MENU_GAP,
+      menuBottom: null,
+      menuMaxHeight: maxHeight,
+      showWindow: true,
     });
+    const placeAbove = (withWindow: boolean, maxHeight: number | null): Layout => ({
+      ...base,
+      menuTop: null,
+      menuBottom:
+        window.innerHeight - (withWindow ? form.top - WINDOW_HEIGHT - 8 : form.top - MENU_GAP),
+      menuMaxHeight: maxHeight,
+      showWindow: withWindow,
+    });
+    // Unten ist der Platz aus dem Entwurf; im Thread (Composer am Fuß) über dem Tier.
+    setLayout(
+      menuHeight <= below
+        ? placeBelow(null)
+        : menuHeight <= aboveWithWindow
+          ? placeAbove(true, null)
+          : menuHeight <= aboveBare
+            ? placeAbove(false, null)
+            : below >= aboveBare
+              ? placeBelow(Math.max(below, 0))
+              : placeAbove(false, Math.max(aboveBare, 0))
+    );
   }, [choices.length]);
 
   useLayoutEffect(() => {
@@ -302,7 +330,7 @@ export const AnimalModelPicker = memo(function AnimalModelPicker() {
     </>
   ) : (
     <>
-      {layout && (
+      {layout?.showWindow && (
         <AnimalWindow
           choices={choices}
           selected={selected}
@@ -325,6 +353,8 @@ export const AnimalModelPicker = memo(function AnimalModelPicker() {
           left: layout?.menuLeft ?? -9999,
           top: layout?.menuTop ?? undefined,
           bottom: layout?.menuBottom ?? undefined,
+          maxHeight: layout?.menuMaxHeight ?? undefined,
+          overflowY: layout?.menuMaxHeight == null ? undefined : 'auto',
           transformOrigin: layout?.menuTop === null ? '88% 100%' : '88% 0',
         }}
       >

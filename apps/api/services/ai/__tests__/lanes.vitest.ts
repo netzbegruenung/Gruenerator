@@ -18,6 +18,7 @@ import {
   resolveLane,
 } from '../lanes.js';
 import { getDefaultModel } from '../providers.js';
+import { SPEED_ROUTE } from '../tierRoutes.js';
 
 import type { LaneId } from '../lanes.js';
 
@@ -107,7 +108,13 @@ describe('the lane table', () => {
   });
 
   it('leaves non-creation traffic on its own lanes', () => {
-    expect(route('image_picker').provider).not.toBe('mistral');
+    // Die Helfer-Zeilen fahren die Stufe `standard`, also die Route „Speed" —
+    // nie die Erstell-Lane Large 4.
+    expect(route('image_picker')).toEqual({
+      provider: SPEED_ROUTE.provider,
+      model: SPEED_ROUTE.model,
+    });
+    expect(route('image_picker').model).not.toBe('mistral-large-4');
   });
 
   it('answers types without a row on the default lane', () => {
@@ -180,9 +187,9 @@ describe('laneFallback', () => {
     const gemma = GEMMA_31B_PRIMARY.provider;
     expect(laneFallback('sharepic_zitat')[0]?.provider).toBe(gemma); // mistral is primary, so dropped
     expect(laneFallback('default')[0]?.provider).toBe(gemma); // mistral is primary, so dropped
-    // image_picker runs on the `standard` stage, itself on Melious since
-    // 19.11.2026 — so its chain starts on the second Gemma host.
-    expect(laneFallback('image_picker')[0]?.provider).toBe(GEMMA_31B_ALTERNATE.provider);
+    // image_picker runs on the `standard` stage, the Speed route since
+    // 18.12.2026 — and carries its chain: Gemma `:speed` first.
+    expect(laneFallback('image_picker')).toEqual(SPEED_ROUTE.fallback);
   });
 
   it('leaves the creation families the second Gemma host, then Mistral', () => {

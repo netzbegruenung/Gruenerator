@@ -14,6 +14,8 @@ import { getResearchCollectionIds } from '../config/notebooksConfig';
 import { useNotebookFilterStore } from '../stores/notebookFilterStore';
 import { usePreferencesStore } from '../stores/preferencesStore';
 
+import { useResetUnavailableModel } from './useResetUnavailableModel';
+
 interface MobileChatRuntimeOptions {
   adapters?: LocalRuntimeOptions['adapters'];
   /** Request config read at send time; the main chat's agent-store config by default. */
@@ -88,6 +90,9 @@ export function readAdapterConfig(): GrueneratorAdapterConfig {
 }
 
 export function useMobileChatRuntime(opts?: MobileChatRuntimeOptions) {
+  // Die Laufzeit sendet `selectedModel` aus dem Store: eine abgeschaltete Lane
+  // fällt hier auf `auto`, bevor der nächste Turn sie verschickt.
+  useResetUnavailableModel();
   const onThreadCreated = useCallback((newThreadId: string) => {
     useAgentStore.getState().mintThreadFromDraft(newThreadId);
   }, []);
