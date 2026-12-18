@@ -315,4 +315,25 @@ describe('searchPassages', () => {
       expect(out.results.map((r) => r.date)).toEqual(['2025-06-01', '2024-03-18']);
     });
   });
+
+  it('meldet Ziele über dem Limit in unavailable, statt sie still zu verwerfen', async () => {
+    const { deps } = makeDeps({ byCollection: { grundsatz_documents: [programm] } });
+    const out = await searchPassages(
+      {
+        query: 'Tempolimit',
+        targets: ['deutschland', 'bundestagsfraktion', 'bundestag-dip', 'x1', 'x2', 'nb-1', 'nb-2'],
+        userId: 'u1',
+        allowedCollections: ALLOWED,
+      },
+      deps
+    );
+    expect(out.targets).toHaveLength(7);
+    const dropped = out.unavailable.filter((u) => u.reason.includes('höchstens'));
+    expect(dropped.map((u) => u.target)).toEqual(['nb-1', 'nb-2']);
+    // Die beiden liefen nie: nicht einmal der Zugriff wurde geprüft.
+    const checked = (deps.access as unknown as { mock: { calls: unknown[][] } }).mock.calls.map(
+      (c) => c[0]
+    );
+    expect(checked).toEqual(['x1', 'x2']);
+  });
 });
