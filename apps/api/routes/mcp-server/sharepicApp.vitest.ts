@@ -54,6 +54,16 @@ vi.mock('../../services/sharepicVorlagen/catalog.js', () => ({
   listSharepicVorlagen: (locale: string) => vorlagen.filter((v) => v.locale === locale),
   getSharepicVorlage: (id: string) => vorlagen.find((v) => v.id === id) ?? null,
 }));
+const drafts = new Map<string, unknown>();
+vi.mock('../../services/sharepicCreator/mcpDraftStore.js', () => ({
+  storeMcpSharepicDraft: async (userId: string, draft: unknown) => {
+    const ref = `sharepic-draft:${drafts.size + 1}`;
+    drafts.set(`${userId}|${ref}`, draft);
+    return ref;
+  },
+  loadMcpSharepicDraft: async (userId: string, ref: string) =>
+    drafts.get(`${userId}|${ref}`) ?? null,
+}));
 vi.mock('../../services/sharepicCreator/cutOut.js', () => ({ createCutOutPainter: () => null }));
 vi.mock('../../services/sharepicCreator/brandWords.js', () => ({ requestedBrand: () => null }));
 vi.mock('../../config/mcpServer.js', () => ({ APP_BASE_URL: 'https://app.test' }));
@@ -101,7 +111,10 @@ const spec = {
 };
 
 describe('registerSharepicApp', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    drafts.clear();
+  });
 
   it('shows create_sharepic to the model and hides the helpers', () => {
     const { tools } = build();
@@ -109,6 +122,7 @@ describe('registerSharepicApp', () => {
       'create_sharepic',
       'sharepic_review',
       'sharepic_save',
+      'sharepic_ueberarbeiten',
       'sharepic_vorlagen',
     ]);
     const ui = (name: string) => tools.get(name)!.config._meta?.ui as Record<string, unknown>;
@@ -140,7 +154,9 @@ describe('registerSharepicApp', () => {
       brief: 'Klimaschutz',
       photoUrls: { 'wald.jpg': 'https://app.test/api/thumbs/sharepic-photo/x/1?sig=s' },
       appBase: 'https://app.test',
+      entwurf: 'sharepic-draft:1',
     });
+    expect(res.content[0]!.text).toContain('sharepic-draft:1');
     // Images never travel in the result; it stays far below the host cap.
     expect(JSON.stringify(res).length).toBeLessThan(130_000);
   });
@@ -200,6 +216,46 @@ describe('registerSharepicApp', () => {
     expect(listed[0]!.vorschau).toMatch(
       /^https:\/\/app\.test\/api\/sharepic-vorlagen\/termin-at\/thumb/
     );
+  });
+
+  it('revises a stored draft with the wish and reports what stayed open', async () => {
+    draftSharepic.mockResolvedValueOnce({ spec, attributions: [null], chapters: [] });
+    const { tools } = build();
+    await tools.get('create_sharepic')!.handler({ auftrag: 'Klimaschutz' });
+    const revised = { ...spec, locale: 'de-DE' };
+    draftSharepic.mockResolvedValueOnce({
+      spec: revised,
+      attributions: [null],
+      chapters: [],
+      offen: 'ein Foto vom Rathaus',
+    });
+    const res = await tools
+      .get('sharepic_ueberarbeiten')!
+      .handler({ entwurf: 'sharepic-draft:1', wunsch: 'Kürzere Überschrift' });
+    const args = draftSharepic.mock.calls[1]!;
+    expect(args[0]).toBe('Kürzere Überschrift');
+    expect(args[2]).toEqual(spec);
+    expect(Object.keys(args[4] as object)).toEqual(['cutOut']);
+    expect(args[13]).toBe(true);
+    expect(res.content[0]!.text).toContain('Nicht umgesetzt: ein Foto vom Rathaus');
+    expect(res.structuredContent).toMatchObject({
+      spec: revised,
+      brief: 'Klimaschutz\n\nÄnderung: Kürzere Überschrift',
+      entwurf: 'sharepic-draft:2',
+    });
+  });
+
+  it("finds no draft under another person's or an unknown ref", async () => {
+    draftSharepic.mockResolvedValueOnce({ spec, attributions: [null], chapters: [] });
+    await build().tools.get('create_sharepic')!.handler({ auftrag: 'Klimaschutz' });
+    drafts.set('user-2|sharepic-draft:9', { spec, attributions: [], brief: 'x' });
+    for (const entwurf of ['sharepic-draft:9', 'sharepic-draft:7']) {
+      const res = await build()
+        .tools.get('sharepic_ueberarbeiten')!
+        .handler({ entwurf, wunsch: 'x' });
+      expect(res.isError).toBe(true);
+    }
+    expect(draftSharepic).toHaveBeenCalledTimes(1);
   });
 
   it('turns a failed draft into a readable error', async () => {

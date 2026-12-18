@@ -45,6 +45,10 @@ import { createCutOutPainter } from '../../services/sharepicCreator/cutOut.js';
 import { DraftFailedError, draftSharepic } from '../../services/sharepicCreator/draftAgent.js';
 import { draftFailedBody } from '../../services/sharepicCreator/draftFailure.js';
 import { FORM_RECIPES } from '../../services/sharepicCreator/forms.js';
+import {
+  loadMcpSharepicDraft,
+  storeMcpSharepicDraft,
+} from '../../services/sharepicCreator/mcpDraftStore.js';
 import { reviewSharepic } from '../../services/sharepicCreator/review.js';
 import {
   SharepicSaveRejected,
@@ -157,6 +161,9 @@ const mcpFormSchema = z.enum(
   MCP_FORMS as [Exclude<SharepicFormId, 'faktenbild'>, ...Exclude<SharepicFormId, 'faktenbild'>[]]
 );
 
+/** What `sharepic_review` accepts as the brief. */
+const BRIEF_MAX = 2000;
+
 const formList = MCP_FORMS.map((id) => `${id}: ${FORM_RECIPES[id].wann}`).join('; ');
 
 function vorlageLine(v: SharepicVorlage): string {
@@ -165,20 +172,53 @@ function vorlageLine(v: SharepicVorlage): string {
 }
 
 /** What the model reads after a draft: what it shows, what went differently, what else would fit. */
-function draftSummary(draft: SharepicDraftResponse, vorlage: SharepicVorlage | null): string {
+function draftSummary(
+  draft: SharepicDraftResponse & { offen?: string },
+  ref: string,
+  opts: { vorlage?: SharepicVorlage | null; revised?: boolean } = {}
+): string {
   const headline = sharepicHeadline(draft.spec);
   const slides = draft.spec.slides.length;
   const alternativen = draft.alternativen ?? [];
+  const vorlage = opts.vorlage ?? null;
   return [
-    `Sharepic entworfen${vorlage ? ` aus der Vorlage „${vorlage.titel}“` : ''}${headline ? `: „${headline}“` : ''} (${slides === 1 ? 'ein Bild' : `Karussell mit ${slides} Bildern`}).`,
+    `Sharepic ${opts.revised ? 'überarbeitet' : 'entworfen'}${vorlage ? ` aus der Vorlage „${vorlage.titel}“` : ''}${headline ? `: „${headline}“` : ''} (${slides === 1 ? 'ein Bild' : `Karussell mit ${slides} Bildern`}).`,
     draft.hinweis ?? null,
+    draft.offen ? `Nicht umgesetzt: ${draft.offen}` : null,
     alternativen.length
       ? `Andere Formen, die zum Auftrag passen: ${alternativen.join(', ')}. Biete sie der Person an; mit form= entsteht ein neuer Entwurf.`
       : null,
+    `Entwurf: ${ref} (24 Stunden gültig). Änderungswünsche der Person gibst du mit diesem Entwurf an sharepic_ueberarbeiten.`,
     'Das Widget zeichnet und prüft es; dort speichert die Person es und öffnet es im Studio. Zeigt der Client kein Widget, lässt sich das Sharepic im Grünerator-Chat erstellen.',
   ]
     .filter(Boolean)
     .join('\n');
+}
+
+/** Stores the draft for revisions and hands the widget what it renders. */
+async function draftResult(
+  userId: string,
+  appBase: string,
+  draft: SharepicDraftResponse & { offen?: string },
+  brief: string,
+  opts: { vorlage?: SharepicVorlage | null; revised?: boolean } = {}
+): Promise<CallToolResult> {
+  const ref = await storeMcpSharepicDraft(userId, {
+    spec: draft.spec,
+    attributions: draft.attributions,
+    brief,
+  });
+  return {
+    content: [{ type: 'text' as const, text: draftSummary(draft, ref, opts) }],
+    structuredContent: {
+      spec: draft.spec,
+      attributions: draft.attributions,
+      brief,
+      photoUrls: await widgetPhotoUrls(draft.spec),
+      appBase,
+      entwurf: ref,
+    },
+  };
 }
 
 function guarded<A>(name: string, fn: (args: A) => Promise<CallToolResult>) {
@@ -200,7 +240,7 @@ export interface SharepicAppOptions {
   appBase?: string;
 }
 
-/** Registers `create_sharepic`, the Vorlagen list, two app-only helpers and the widget. Needs `content:write`. */
+/** Registers `create_sharepic`, its revision, the Vorlagen list, two app-only helpers and the widget. Needs `content:write`. */
 export function registerSharepicApp(server: McpServer, opts: SharepicAppOptions): void {
   const { userId } = opts;
   const appBase = opts.appBase ?? APP_BASE_URL;
@@ -333,16 +373,73 @@ export function registerSharepicApp(server: McpServer, opts: SharepicAppOptions)
           true
         );
       }
-      return {
-        content: [{ type: 'text' as const, text: draftSummary(draft, vorlage) }],
-        structuredContent: {
-          spec: draft.spec,
-          attributions: draft.attributions,
-          brief: auftrag,
-          photoUrls: await widgetPhotoUrls(draft.spec),
-          appBase,
-        },
-      };
+      return draftResult(userId, appBase, draft, auftrag, { vorlage });
+    })
+  );
+
+  server.registerTool(
+    'sharepic_ueberarbeiten',
+    {
+      title: 'Sharepic überarbeiten',
+      description:
+        'Überarbeitet einen Sharepic-Entwurf aus create_sharepic oder sharepic_ueberarbeiten nach dem Wunsch der Person (kürzere Überschrift, anderes Foto, andere Farbe, eine Seite mehr …) und zeigt das Ergebnis als neues Widget. Aufbau und Inhalte bleiben, soweit der Wunsch sie nicht ändert. Ändert nur den Entwurf: gespeicherte Designs bleiben unberührt, gespeichert wird wieder im Widget. Was nicht umsetzbar war, steht im Ergebnis. Gemalte KI-Bilder entstehen auch hier nicht.',
+      inputSchema: {
+        entwurf: z
+          .string()
+          .trim()
+          .min(1)
+          .max(80)
+          .describe('Der Entwurf aus dem letzten Ergebnis ("sharepic-draft:…"), nie raten'),
+        wunsch: z
+          .string()
+          .trim()
+          .min(1)
+          .max(2000)
+          .describe(
+            'Was sich ändern soll, in den Worten der Person; Texte, die wörtlich draufstehen sollen, in Anführungszeichen'
+          ),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+      _meta: widgetMeta(null),
+    },
+    guarded('sharepic_ueberarbeiten', async ({ entwurf, wunsch }) => {
+      const stored = await loadMcpSharepicDraft(userId, entwurf);
+      if (!stored) {
+        return text(
+          'Diesen Entwurf gibt es nicht (mehr): Entwürfe gelten 24 Stunden. Entwirf das Sharepic mit create_sharepic neu.',
+          true
+        );
+      }
+      let draft: SharepicDraftResponse & { offen?: string };
+      try {
+        draft = await draftSharepic(
+          wunsch,
+          stored.spec.locale,
+          stored.spec,
+          [],
+          paintersFor(userId),
+          null,
+          wunsch,
+          null,
+          null,
+          false,
+          null,
+          false,
+          wunsch,
+          true
+        );
+      } catch (err) {
+        if (!(err instanceof DraftFailedError)) throw err;
+        log.warn(`revision failed: ${err.message}`);
+        return text(
+          `Das Sharepic konnte nicht überarbeitet werden: ${draftFailedBody(err).error}`,
+          true
+        );
+      }
+      // The review checks the result against everything asked for so far, within sharepic_review's cap.
+      const change = `\n\nÄnderung: ${wunsch}`;
+      const brief = `${stored.brief.slice(0, Math.max(0, BRIEF_MAX - change.length))}${change}`;
+      return draftResult(userId, appBase, draft, brief.slice(0, BRIEF_MAX), { revised: true });
     })
   );
 
@@ -353,7 +450,7 @@ export function registerSharepicApp(server: McpServer, opts: SharepicAppOptions)
       description: 'Intern: das Widget lässt ein gerendertes Sharepic gegen den Auftrag prüfen.',
       inputSchema: {
         spec: z.record(z.string(), z.unknown()),
-        brief: z.string().trim().min(1).max(2000),
+        brief: z.string().trim().min(1).max(BRIEF_MAX),
         image: z.string().startsWith('data:image/').max(3_000_000),
       },
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
