@@ -50,6 +50,21 @@ function selfChromedPrefix(path: string): string | null {
   return SELF_CHROMED_PATH_PREFIXES.find((prefix) => pathname.startsWith(prefix)) ?? null;
 }
 
+/**
+ * The path the page shows now, from a navigation the WebView reports; null for another origin
+ * and for the login handoff it passes through first. The site creator moves on to the editor
+ * without a load, and the bar follows the page, not the path it was opened with.
+ */
+export function pagePath(url: string, origin: string): string | null {
+  try {
+    const parsed = new URL(url);
+    if (parsed.origin !== origin || parsed.pathname.startsWith('/api/')) return null;
+    return parsed.pathname;
+  } catch {
+    return null;
+  }
+}
+
 /** The editor bar for an editor, the plain bar (title and close) for anything else. */
 export type HeaderKind = 'editor' | 'plain';
 

@@ -27,7 +27,7 @@ export const validators = {
   description: (value: string): string | null => {
     if (!value) return 'Beschreibung ist erforderlich';
     if (value.length < WEBSITE_DESCRIPTION_MIN)
-      return `Mindestens ${WEBSITE_DESCRIPTION_MIN} Zeichen für gute KI-Ergebnisse empfohlen`;
+      return `Mindestens ${WEBSITE_DESCRIPTION_MIN} Zeichen`;
     if (value.length > WEBSITE_DESCRIPTION_MAX) return `Maximal ${WEBSITE_DESCRIPTION_MAX} Zeichen`;
     return null;
   },
