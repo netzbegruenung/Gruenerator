@@ -300,10 +300,10 @@ function substituteMissingKey(target: { provider: string; model: string }): {
 } {
   if (target.provider === 'melious' && !isProviderConfigured('melious')) {
     // Jeder Melious-Flavor der Gemma (`:balanced`, `:speed`, `:eco`) ist
-    // dasselbe Modell wie Cortecs' `gemma-4-31b-it`.
-    const wantsGemma =
-      target.model === PROVIDER_DEFAULTS.melious || MELIOUS_GEMMA_NAME.test(target.model);
-    if (wantsGemma && isProviderConfigured('cortecs')) {
+    // dasselbe Modell wie Cortecs' `gemma-4-31b-it`. Nur der Name entscheidet,
+    // nicht `PROVIDER_DEFAULTS.melious`: der Standard ist per
+    // `MELIOUS_DEFAULT_MODEL` einstellbar und muss kein Gemma sein.
+    if (MELIOUS_GEMMA_NAME.test(target.model) && isProviderConfigured('cortecs')) {
       log.warn(
         `MELIOUS_API_KEY not set — answering on Cortecs Gemma 4 instead (requested "${target.model}")`
       );
