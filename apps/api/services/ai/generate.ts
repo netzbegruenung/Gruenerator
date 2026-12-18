@@ -48,6 +48,7 @@ import { jsonCandidatesFromText } from './structuredParsing.js';
 
 import type { IntermediateLaneId } from './intermediateLanes.js';
 import type { LaneId } from './lanes.js';
+import type { ModelRef } from './models.js';
 import type { ProviderName } from './providers.js';
 import type { StructuredValidation } from './structuredParsing.js';
 import type { AIRequestData, AIRequestOptions, AiReasoning, AiResult, Tool } from './types.js';
@@ -224,9 +225,9 @@ function targetFor(call: AiCall): { provider: ProviderName; model: string | null
  * for one would produce the "nobody routed this" warning the pin exists to
  * answer. It gets the generic chain (`GENERIC_FALLBACK`), die, die jeder
  * gepinnte Typ über den Umschlag erreichte. Im beschränkten DE-Kontext entfällt
- * die Mistral-Stufe (Provider-Default Large 4) — siehe genericFallbackForContext.
+ * die Large-4-Stufe — siehe genericFallbackForContext.
  */
-function fallbackFor(call: AiCall): readonly ProviderName[] {
+function fallbackFor(call: AiCall): readonly ModelRef[] {
   return call.pinned == null ? laneFallback(resolveLane(call.lane)) : genericFallbackForContext();
 }
 
@@ -373,15 +374,16 @@ async function runChain(
   hooks: ChainHooks
 ): Promise<AiResult> {
   const target = targetFor(call);
-  const chain: ProviderName[] = [
-    target.provider,
-    ...fallbackFor(call).filter((p) => p !== target.provider),
+  const chain: { provider: ProviderName; model: string | null }[] = [
+    target,
+    ...fallbackFor(call).filter((stage) => stage.provider !== target.provider),
   ];
 
   const requestId = `gen_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
   let lastError: Error | undefined;
 
-  for (const [index, provider] of chain.entries()) {
+  for (const [index, stage] of chain.entries()) {
+    const { provider, model } = stage;
     // Abgebrochen heisst: niemand wartet mehr — kein Ausweichanbieter.
     if (call.signal?.aborted) {
       lastError = new Error(`aborted by caller after ${index} provider(s)`);
@@ -394,7 +396,10 @@ async function runChain(
     // hinterher wie eine Kette, die alles versucht hat.
     if (remaining <= 0) {
       log.warn(
-        `[${String(call.lane)}] budget spent after ${index} provider(s) — never tried: ${chain.slice(index).join(', ')}`
+        `[${String(call.lane)}] budget spent after ${index} provider(s) — never tried: ${chain
+          .slice(index)
+          .map((s) => s.provider)
+          .join(', ')}`
       );
       break;
     }
@@ -404,13 +409,12 @@ async function runChain(
         ? Math.min(attemptBudget(remaining, chain.length - index), call.maxAttemptMs)
         : attemptBudget(remaining, chain.length - index);
 
-    // The primary answers on the target's model; every fallback answers on its
-    // OWN default (`getDefaultModel`, via `model: null`). Carrying the
-    // primary's model down the chain instead would post
-    // `gemma4` at LiteLLM and `mistral-small-4-119b` at Mistral: each fallback
-    // would fail on an unknown model, so the chain would look like failover and
-    // never once catch anything.
-    const model = index === 0 ? target.model : null;
+    // Every stage answers on the model it names. Carrying the primary's model
+    // down the chain instead would post `gemma4` at LiteLLM and
+    // `mistral-small-4-119b` at Mistral: each fallback would fail on an unknown
+    // model, so the chain would look like failover and never once catch
+    // anything. Until 12/2026 a fallback answered on its provider's default
+    // (`model: null`) instead — that is how #3064 reached a thinking model.
     try {
       const result = await withBudget(
         executeProvider(provider, requestId, toEnvelope(call, model, extra, budget, hooks)),
@@ -428,7 +432,7 @@ async function runChain(
     const next = chain[index + 1];
     if (next) {
       log.warn(
-        `[${String(call.lane)}] ${provider} failed after ${budget}ms budget (${lastError.message}) — trying ${next}`
+        `[${String(call.lane)}] ${provider} failed after ${budget}ms budget (${lastError.message}) — trying ${next.provider}`
       );
     }
   }

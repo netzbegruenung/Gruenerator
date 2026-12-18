@@ -53,9 +53,18 @@ jest.mock('react-native-safe-area-context', () => ({
 // The real package pulls in ESM-only assistant-stream; the sheet needs only its
 // store and lists, and none of them matter for the attach tiles.
 jest.mock('@gruenerator/chat', () => {
+  const animals = [
+    {
+      id: 'frosch',
+      modelId: 'gruenerator-small',
+      name: 'Supergrün',
+      figure: 'frosch',
+    },
+    { id: 'fuchs', modelId: 'auto', name: 'Ausgewogen', figure: 'fuchs' },
+  ];
   const state = {
     selectedAgentId: null,
-    selectedModel: null,
+    selectedModel: 'auto',
     searchMode: 'fast',
     threadMode: 'chat',
     pinnedConnector: null,
@@ -69,8 +78,9 @@ jest.mock('@gruenerator/chat', () => {
   };
   return {
     useAgentStore: (select: (s: typeof state) => unknown) => select(state),
-    AUTO_MODEL_ID: 'auto',
-    AUTO_MODEL_OPTION: { id: 'auto', name: 'Auto' },
+    visibleModelAnimals: () => animals,
+    animalForModel: () => animals[1],
+    animalSvgXml: () => '<svg viewBox="0 0 120 120"></svg>',
     COMPOSER_MODES: [{ mode: 'chat', label: 'Chat', icon: 'chat' }],
     COMPOSER_MODES_TITLE: 'Modus',
     visibleComposerModels: () => [],

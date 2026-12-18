@@ -126,19 +126,19 @@ describe('aiText', () => {
     expect(callAt(1).provider).toBe(GEMMA_31B_ALTERNATE.provider);
   });
 
-  it('lets each fallback answer on its own default model', async () => {
-    // The primary's model belongs to the primary; every fallback gets its own
-    // `getDefaultModel`. Posting the Gemma-Kennung at LiteLLM would
-    // make every fallback attempt fail on an unknown model, i.e. a failover
-    // chain that can never catch anything. Das ist nicht bloss theoretisch:
-    // die beiden Gemma-Hosts schreiben denselben Modellnamen verschieden.
+  it('lets each fallback answer on the model its stage names', async () => {
+    // The primary's model belongs to the primary; every fallback names its
+    // own. Posting the Gemma-Kennung at LiteLLM would make every fallback
+    // attempt fail on an unknown model, i.e. a failover chain that can never
+    // catch anything. Das ist nicht bloss theoretisch: die beiden Gemma-Hosts
+    // schreiben denselben Modellnamen verschieden.
     executeProvider.mockResolvedValueOnce({ content: '', success: true });
     executeProvider.mockResolvedValueOnce(answered('Vom Fallback'));
 
     await aiText({ lane: 'antrag', prompt: 'x' });
 
     expect(callAt(0).data.options.model).toBe(GEMMA_31B_PRIMARY.model);
-    expect(callAt(1).data.options).not.toHaveProperty('model');
+    expect(callAt(1).data.options.model).toBe(GEMMA_31B_ALTERNATE.model);
   });
 
   it('falls over when one throws', async () => {
@@ -436,7 +436,7 @@ describe('pinned targets', () => {
     expect(callAt(0).data.type).toBe('chat_rerank');
   });
 
-  it('still fails over, on the generic chain and each provider’s own model', async () => {
+  it('still fails over, on the generic chain and the model each stage names', async () => {
     executeProvider.mockResolvedValueOnce({ content: '', success: true });
     executeProvider.mockResolvedValueOnce(answered('Vom Fallback'));
 
@@ -448,7 +448,7 @@ describe('pinned targets', () => {
     // (`getIntermediateModel`), diese hier auf dem Fassaden-Weg.
     expect(callAt(0).provider).toBe(GEMMA_31B_PRIMARY.provider);
     expect(callAt(1).provider).toBe(GEMMA_31B_ALTERNATE.provider);
-    expect(callAt(1).data.options).not.toHaveProperty('model');
+    expect(callAt(1).data.options.model).toBe(GEMMA_31B_ALTERNATE.model);
   });
 });
 

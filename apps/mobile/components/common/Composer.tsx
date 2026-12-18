@@ -621,7 +621,7 @@ function ComposerBody({
             ref={inputRef}
             testID={props.testIDPrefix ? `${props.testIDPrefix}-input` : undefined}
             style={[composerInputStyle(variant, fontScale), { color: theme.text }]}
-            placeholder={props.placeholder ?? 'Nachricht eingeben...'}
+            placeholder={props.placeholder ?? 'Grünerator schreiben…'}
             placeholderTextColor={theme.textSecondary}
             {...(props.accentColor && {
               cursorColor: props.accentColor,

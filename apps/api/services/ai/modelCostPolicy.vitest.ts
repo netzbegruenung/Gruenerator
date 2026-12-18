@@ -16,7 +16,6 @@ import {
   markUltraExplicit,
   ModelCostPolicyError,
   modelCostPolicyFor,
-  providerAllowedInChain,
   resolveAccountCountry,
   runWithModelCostPolicy,
   takeBlockedLarge4Count,
@@ -164,10 +163,7 @@ describe('Ketten-Filter', () => {
       expect(filterLarge4Stages(stages)).toEqual([
         { provider: 'melious', model: 'gemma-4-31b:balanced' },
       ]);
-      expect(providerAllowedInChain('mistral')).toBe(false);
-      expect(providerAllowedInChain('melious')).toBe(true);
     });
     expect(filterLarge4Stages(stages)).toHaveLength(2);
-    expect(providerAllowedInChain('mistral')).toBe(true);
   });
 });

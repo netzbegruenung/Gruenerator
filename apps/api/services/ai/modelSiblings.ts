@@ -32,10 +32,9 @@ import {
   GEMMA_31B_ON_MELIOUS,
   GEMMA_31B_ON_MELIOUS_SPEED,
 } from './gemmaHosts.js';
-import { GENERIC_FALLBACK } from './lanes.js';
+import { genericFallbackForContext } from './lanes.js';
 import { isModelSlow } from './modelHealth.js';
-import { providerAllowedInChain } from './modelCostPolicy.js';
-import { getDefaultModel, isProviderConfigured } from './providers.js';
+import { isProviderConfigured } from './providers.js';
 import { PANDA_FALLBACK_MODEL, PANDA_LANE_MODEL } from './textModelPolicy.js';
 
 import type { ProviderName } from './providers.js';
@@ -115,14 +114,6 @@ const MODEL_SIBLINGS: Readonly<Record<string, ModelTarget>> = {
   // Primär auf einen 404 aus.
 };
 
-/** `GENERIC_FALLBACK` aus lanes.ts — dieselbe Kette, nicht eine Abschrift davon.
- *  `litellm` stand hier bis zum 29.08.2026 an erster Stelle — und weil dieser
- *  Zweig `getDefaultModel(candidate)` nimmt, war das Ausweichziel eines zäh
- *  vermerkten Modells `verdigado-pro`, also gpt-oss. Genau der Weg, den das
- *  Veto weiter unten schon einmal zuschütten musste. Siehe
- *  ./litellmRetired.ts. */
-const FALLBACK_CHAIN: readonly ProviderName[] = GENERIC_FALLBACK;
-
 function usable(target: ModelTarget): boolean {
   return isProviderConfigured(target.provider) && !isModelSlow(target.provider, target.model);
 }
@@ -139,13 +130,14 @@ export function resolveAlternative(
   const sibling = MODEL_SIBLINGS[`${provider}/${model}`];
   if (sibling && usable(sibling) && isAcceptable(sibling)) return sibling;
 
-  // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): im beschränkten
-  // Kontext ist `mistral` als Ausweichziel ausgeschlossen (Provider-Default ist
-  // Large 4) — sonst würde ein zäh vermerktes Modell leise auf Large 4 gehoben.
-  for (const candidate of FALLBACK_CHAIN) {
-    if (candidate === provider) continue;
-    if (!providerAllowedInChain(candidate)) continue;
-    const target = { provider: candidate, model: getDefaultModel(candidate) };
+  // Dahinter `GENERIC_FALLBACK` aus lanes.ts — dieselbe Kette, nicht eine
+  // Abschrift. Jede Stufe nennt ihr Modell: bis 12/2026 nahm dieser Zweig den
+  // Standard des Anbieters (`getDefaultModel`), und als `litellm` noch vorne
+  // stand, war das Ausweichziel eines zähen Modells deshalb gpt-oss.
+  // DE-Modellkosten-Regel: im beschränkten Kontext entfällt die Large-4-Stufe —
+  // sonst würde ein zäh vermerktes Modell leise auf Large 4 gehoben.
+  for (const target of genericFallbackForContext()) {
+    if (target.provider === provider) continue;
     if (usable(target) && isAcceptable(target)) return target;
   }
   return null;

@@ -20,8 +20,10 @@
 import { type LanguageModel } from 'ai';
 
 import { env } from '../../../config/env.js';
-import { getCortecsProvider, getMistralChatModel } from '../../ai/providerInstances.js';
+import { GEMMA_31B_ON_CORTECS } from '../../ai/gemmaHosts.js';
 import { currentRestrictLarge4 } from '../../ai/modelCostPolicy.js';
+import { MISTRAL_LARGE_4 } from '../../ai/models.js';
+import { getCortecsProvider, getMistralChatModel } from '../../ai/providerInstances.js';
 
 /** A model plus the provider options its calls need. */
 export interface ResearchModel {
@@ -31,7 +33,7 @@ export interface ResearchModel {
 }
 
 /** Mistral Large 4 — seit 12.10.2026 anstelle von Medium 3.5 (`mistral-medium-2604`). */
-const MISTRAL_LARGE = 'mistral-large-4';
+const MISTRAL_LARGE = MISTRAL_LARGE_4.model;
 
 /**
  * Gemma 4 31B über Cortecs — dasselbe Modell, das `INTERMEDIATE_LANES.heavy`
@@ -72,7 +74,7 @@ const MISTRAL_LARGE = 'mistral-large-4';
  * misst sie (Tool-Call und `json_object`); wer sie braucht, lässt es laufen,
  * statt sich auf diesen Absatz zu verlassen.
  */
-const CORTECS_GEMMA = 'gemma-4-31b-it';
+const CORTECS_GEMMA = GEMMA_31B_ON_CORTECS.model;
 
 /**
  * Serial tool calls, for the lane that only ever uses tools one at a time.

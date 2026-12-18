@@ -44,14 +44,14 @@ const agentConfig = { provider: 'mistral', model: 'auto' };
 describe('resolveAutoSelection mit allowLarge4=false (DE)', () => {
   it('compute, Material-Arbeit, taskShape und precise-Hint laufen auf Gemma statt Medium/Large 4', () => {
     expect(resolveAutoSelection({ intent: 'compute', allowLarge4: false }).modelId).toBe(
-      'gemma-litellm'
+      'gruenerator-medium'
     );
     expect(
       resolveAutoSelection({ intent: 'direct', materialChars: 10_000, allowLarge4: false }).modelId
-    ).toBe('gemma-litellm');
+    ).toBe('gruenerator-medium');
     expect(
       resolveAutoSelection({ intent: 'direct', taskShape: 'code', allowLarge4: false }).modelId
-    ).toBe('gemma-litellm');
+    ).toBe('gruenerator-medium');
     // ohne Beschränkung bleibt die präzise Lane Medium (Large 4)
     expect(resolveAutoSelection({ intent: 'compute' }).modelId).toBe('mistral-medium-3.5');
     expect(resolveAutoSelection({ intent: 'direct', materialChars: 10_000 }).modelId).toBe(
@@ -76,7 +76,7 @@ describe('resolveModel im DE-Kontext', () => {
     await runWithModelCostPolicy(dePolicy(), async () => {
       const r = await resolveModel(agentConfig, 'mistral-medium-3.5', 'req-2');
       expect(r.modelName).not.toMatch(/mistral-large/);
-      expect(r.modelId).toBe('gemma-litellm');
+      expect(r.modelId).toBe('gruenerator-medium');
     });
   });
 
@@ -87,12 +87,16 @@ describe('resolveModel im DE-Kontext', () => {
     });
   });
 
-  it('Ultra mit ausdrücklicher Nutzerwahl (modelSelectionSource=user) darf Large 4', async () => {
-    await runWithModelCostPolicy(dePolicy(true), async () => {
-      const r = await resolveModel(agentConfig, 'gruenerator-ultra', 'req-4');
-      expect(r.modelName).toBe('mistral-large-4');
-      expect(r.provider).toBe('mistral');
-    });
+  // Seit 18.12.2026 ist Ultra Mistral 5 Flash: die Wahl braucht keine
+  // Large-4-Freigabe mehr und wird auch ohne sie nicht umgeleitet.
+  it('Ultra antwortet auf Mistral 5 Flash, mit und ohne ausdrückliche Nutzerwahl', async () => {
+    for (const explicit of [true, false]) {
+      await runWithModelCostPolicy(dePolicy(explicit), async () => {
+        const r = await resolveModel(agentConfig, 'gruenerator-ultra', 'req-4');
+        expect(r.modelName).toBe('mistral-5-flash');
+        expect(r.provider).toBe('mistral');
+      });
+    }
   });
 
   it('Klein und Mittel bleiben Gemma-Lanes', async () => {
@@ -104,9 +108,9 @@ describe('resolveModel im DE-Kontext', () => {
     });
   });
 
-  it('AT und BGSt behalten die bisherige Wahl (Ultra bleibt Large 4)', async () => {
+  it('AT und BGSt behalten Large 4 für die alte Kennung', async () => {
     await runWithModelCostPolicy(atPolicy(), async () => {
-      const r = await resolveModel(agentConfig, 'gruenerator-ultra', 'req-7');
+      const r = await resolveModel(agentConfig, 'mistral-medium-3.5', 'req-7');
       expect(r.modelName).toBe('mistral-large-4');
     });
     await runWithModelCostPolicy(bgstPolicy(), async () => {
@@ -132,14 +136,14 @@ describe('intermediateLanes + Sibling-Kette im DE-Kontext', () => {
 
   it('mistral fällt als Ausweichziel im beschränkten Kontext aus der Kette', () => {
     runWithModelCostPolicy(dePolicy(), () => {
-      expect(laneFallback('sharepic_headline').includes('mistral')).toBe(false);
-      expect(laneFallback('antrag').includes('mistral')).toBe(false);
+      expect(laneFallback('sharepic_headline').some((s) => s.provider === 'mistral')).toBe(false);
+      expect(laneFallback('antrag').some((s) => s.provider === 'mistral')).toBe(false);
       // ein zäh vermerktes Gemma-Ziel landet nicht auf mistral/large-4
       const alt = resolveAlternative('melious', 'gemma-4-31b:balanced');
       expect(alt).toBeNull();
     });
     // unbeschränkt bleibt mistral in der Kette (bei einer Gemma-Lane als letzter Halt)
-    expect(laneFallback('antrag').includes('mistral')).toBe(true);
+    expect(laneFallback('antrag').some((s) => s.provider === 'mistral')).toBe(true);
   });
 });
 

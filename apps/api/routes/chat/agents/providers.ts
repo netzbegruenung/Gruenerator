@@ -1,10 +1,10 @@
 /**
- * AI Provider Configuration
- * Manages Mistral and LiteLLM providers for the chat service
+ * Chat-Modelle: der Modellwähler (`AVAILABLE_MODELS`), die Kontextfenster je
+ * Wähler-ID und die Ketten des agentischen Loops. Gebaut wird jedes Modell in
+ * services/ai/providers.ts (`getModel`).
  */
 
 import { env } from '../../../config/env.js';
-import { withGemmaChannelFilter } from '../../../services/ai/gemmaChannelFilter.js';
 import {
   GEMMA_31B_ALTERNATE,
   GEMMA_31B_ON_CORTECS,
@@ -12,27 +12,21 @@ import {
   GEMMA_31B_ON_MELIOUS_ECO,
   GEMMA_31B_PRIMARY,
 } from '../../../services/ai/gemmaHosts.js';
-import { retireLiteLLM } from '../../../services/ai/litellmRetired.js';
-import {
-  assertModelTargetAllowed,
-  filterLarge4Stages,
-  providerAllowedInChain,
-} from '../../../services/ai/modelCostPolicy.js';
+import { filterLarge4Stages } from '../../../services/ai/modelCostPolicy.js';
 import { isVisionCapable } from '../../../services/ai/modelDiscovery.js';
-import { isModelSlow } from '../../../services/ai/modelHealth.js';
-import { pickHealthyTarget } from '../../../services/ai/modelSiblings.js';
+import { demoteSlow } from '../../../services/ai/modelHealth.js';
 import {
-  getGreenPTProvider,
-  getMeliousProvider,
-  getMistralChatModel,
-  getCortecsProvider,
-  isProviderConfigured,
-} from '../../../services/ai/providerInstances.js';
-import { getDefaultModel as getProviderDefaultModel } from '../../../services/ai/providers.js';
-import { PANDA_FALLBACK_MODEL, PANDA_LANE_MODEL } from '../../../services/ai/textModelPolicy.js';
-import { withWireSafeToolCallIds } from '../../../services/ai/toolCallIds.js';
-import { withUsageTracking } from '../../../services/usage/usageModelMiddleware.js';
-import { createLogger } from '../../../utils/logger.js';
+  GREENPT_GEMMA,
+  GREENPT_MISTRAL_MEDIUM,
+  MISTRAL_5_FLASH,
+  MISTRAL_5_NANO,
+  MISTRAL_LARGE_4,
+  MISTRAL_SMALL,
+  PANDA,
+  PANDA_FALLBACK,
+} from '../../../services/ai/models.js';
+import { isProviderConfigured } from '../../../services/ai/providerInstances.js';
+import { getModel as getModelFromFactory } from '../../../services/ai/providers.js';
 
 import {
   AVOID_AS_SYNTH,
@@ -46,10 +40,7 @@ import {
 
 import type { RouteOptions } from '../../../services/ai/providerInstances.js';
 import type { ProviderName } from '../../../services/ai/providers.js';
-import type { AgentConfig } from './types.js';
 import type { LanguageModel } from 'ai';
-
-const log = createLogger('chatProviders');
 
 /**
  * Wohin ein Zug mit Bildern geht, wenn die gewählte Lane keine Bilder kann —
@@ -78,8 +69,6 @@ export { isVisionCapable };
  * gepflegt werden muss.
  */
 export type Provider = 'mistral' | 'litellm' | 'melious' | 'greenpt' | 'cortecs';
-
-const GREENPT_DEFAULT_MODEL = 'mistral-medium-3.5-128b';
 
 export interface ModelConfigSingle {
   kind: 'single';
@@ -116,30 +105,6 @@ export type ModelConfig = ModelConfigSingle;
  * verified end-to-end (120k, needle retrieved, 32s cold / 3.6s warm).
  */
 const CTX_FULL = 262_144;
-/**
- * Ultra: Mistral Large 4. Gemessen 22.10.2026 wie oben — `GET /v1/models`
- * meldet `max_context_length: 1048576`, 1,35M Tokens kommen als sauberer 400
- * zurück („Prompt 1350024 > 1048576 maximum context length"), und ein
- * Nadeltest mit 861.094 Eingabe-Tokens fand die Nadel (erstes Token nach
- * 111 s). Nutzbar ist das nur, weil die Stream-Fristen das Einlesen
- * mitrechnen (routes/chat/services/prefillAllowance.ts) — ohne das riss die
- * 20-s-Frist schon ab ~100k Tokens.
- */
-const CTX_ULTRA = 1_048_576;
-/**
- * Panda: DeepSeek v4.1 Flash auf Melious. Die API lehnt erst über 1.000.000
- * Tokens ab (gemessen 22.10.2026), eingetragen ist aber der grösste GEMESSENE
- * Zug: 884.661 Eingabe-Tokens, Nadel gefunden, erstes Token nach 52,9 s. Der
- * Abstand ist gewollt — Melious' Gateway trennte bei früheren Messungen nach
- * 60 s Schweigen, und das Einlesen von 1M läge genau dort.
- */
-const CTX_PANDA = 880_000;
-/**
- * GLM-5.3 auf Melious, der Ausweich von „Panda" (`PANDA_FALLBACK_MODEL`).
- * Nadelprobe 19.11.2026: 513.156 Tokens angenommen und gefunden, 101,5 s
- * Einlesen. Melious nennt 1M; darüber ist nichts gemessen.
- */
-const CTX_PANDA_FALLBACK = 513_000;
 /**
  * „Klein" — die kleine Antwort-Lane.
  *
@@ -365,7 +330,7 @@ const GEMMA_ANSWER_LANE: ModelConfigSingle = {
 const GEMMA_4_GREENPT: ModelConfigSingle = {
   kind: 'single',
   provider: 'greenpt',
-  model: 'gemma4',
+  model: GREENPT_GEMMA.model,
   contextWindow: CTX_FULL,
 };
 
@@ -375,25 +340,17 @@ export const AVAILABLE_MODELS: Record<string, ModelConfig> = {
   'mistral-medium-3.5': {
     kind: 'single',
     provider: 'mistral',
-    model: 'mistral-large-4',
+    model: MISTRAL_LARGE_4.model,
     contextWindow: CTX_FULL,
-    fallback: 'gemma-4',
+    fallback: 'gruenerator-medium',
   },
-  // Legacy IDs — repointed to current Mistral generation (Large 4)
+  // Legacy ID — repointed to current Mistral generation (Large 4)
   'mistral-large': {
     kind: 'single',
     provider: 'mistral',
-    model: 'mistral-large-4',
+    model: MISTRAL_LARGE_4.model,
     contextWindow: CTX_FULL,
   },
-  'mistral-medium': {
-    kind: 'single',
-    provider: 'mistral',
-    model: 'mistral-large-4',
-    contextWindow: CTX_FULL,
-  },
-  // F0: Pixtral ist bei Mistral abgeschaltet (07.10.2026); die Bild-Lane ist Gemma 4.
-  'pixtral-large': GEMMA_ANSWER_LANE,
   melious: {
     kind: 'single',
     provider: 'melious',
@@ -413,9 +370,9 @@ export const AVAILABLE_MODELS: Record<string, ModelConfig> = {
   'mistral-small-4': {
     kind: 'single',
     provider: 'mistral',
-    model: 'mistral-small-latest',
+    model: MISTRAL_SMALL.model,
     contextWindow: CTX_FULL,
-    fallback: 'gpt-oss',
+    fallback: 'gruenerator-small',
   },
   // This USER-SELECTABLE lane stays off by default (catalog `offByDefault`), so
   // nothing picks it as an answer model unless asked for by id. The greenpt
@@ -424,24 +381,19 @@ export const AVAILABLE_MODELS: Record<string, ModelConfig> = {
   greenpt: {
     kind: 'single',
     provider: 'greenpt',
-    model: env.GREENPT_DEFAULT_MODEL || GREENPT_DEFAULT_MODEL,
+    model: env.GREENPT_DEFAULT_MODEL || GREENPT_MISTRAL_MEDIUM.model,
     contextWindow: CTX_FULL,
   },
 
-  // F0: der Name steckt in persistierten Thread-Zuständen und in gespeicherten
-  // Modell-Einstellungen. gpt-oss selbst bedient ihn seit dem 29.08.2026 NICHT
-  // mehr — siehe SMALL_ANSWER_LANE.
-  'gpt-oss': SMALL_ANSWER_LANE,
-  'gemma-4': GEMMA_ANSWER_LANE,
   // Der Name lügt seit 21.08.2026 und bleibt trotzdem: F0/F1 — er steckt in
   // persistierten Thread-Zuständen. Dahinter liegt das DICHTE 31B über Cortecs,
   // siehe GEMMA_4_31B_CORTECS. Kein Auto-Policy-Ziel mehr (in `gemma-litellm`
   // gefaltet am 07.08.2026 — siehe autoPolicy.ts), backend-only wie
   // `mistral-small-4`: nicht in MODEL_OPTIONS, also greift es niemand von Hand.
   // Seit dem 25.08.2026 ist es nicht mehr bloss ein Ausweich-Zeiger: dieselbe
-  // Konfiguration bedient über GEMMA_ANSWER_LANE auch `gemma-4`,
-  // `gemma-litellm` und `gruenerator-medium`. Der Ausweich-Zeiger zeigt jetzt
-  // andersherum — von hier auf `gemma-melious`.
+  // Konfiguration bedient über GEMMA_ANSWER_LANE auch `gruenerator-medium`
+  // (samt seinen Alt-Kennungen, siehe LEGACY_MODEL_ALIASES). Der Ausweich-Zeiger
+  // zeigt jetzt andersherum — von hier auf `gemma-melious`.
   'gemma-4-26b': GEMMA_4_31B_CORTECS,
   // Ohne Aufrufer seit 21.08.2026 — siehe GEMMA_4_GREENPT.
   'gemma-4-greenpt': GEMMA_4_GREENPT,
@@ -460,18 +412,26 @@ export const AVAILABLE_MODELS: Record<string, ModelConfig> = {
  */
 AVAILABLE_MODELS['gruenerator-small'] = SMALL_ANSWER_LANE;
 AVAILABLE_MODELS['gruenerator-medium'] = GEMMA_ANSWER_LANE;
-// Seit 06.10.2026 Mistral Large 4 (Public Preview). `reasoning_effort` sendet
-// @ai-sdk/mistral für diese ID seit 4.0.59 selbst.
-// Fenster: `CTX_ULTRA`, gemessen am 22.10.2026 (am 06.10.2026 meldete die API
-// noch 524.288). Der Ausweich bleibt Gemma bei Cortecs wie vorher: der Stream-Sibling
-// ist einstufig, und nur ein anderer Anbieter fängt auch einen Mistral-weiten
-// Ausfall ab. Er trägt 128k — `messagesForLane` kürzt für ihn neu.
+// Seit 18.12.2026 Mistral 5 Flash (vorher ab 06.10.2026 Mistral Large 4, das
+// die Auto-Policy über `mistral-medium-3.5` weiter fährt). Der Ausweich bleibt
+// Gemma: der Stream-Sibling ist einstufig, und nur ein anderer Anbieter fängt
+// auch einen Mistral-weiten Ausfall ab. Er trägt 128k — `messagesForLane`
+// kürzt für ihn neu.
 AVAILABLE_MODELS['gruenerator-ultra'] = {
   kind: 'single',
   provider: 'mistral',
-  model: 'mistral-large-4',
-  contextWindow: CTX_ULTRA,
-  fallback: 'gemma-4',
+  model: MISTRAL_5_FLASH.model,
+  contextWindow: MISTRAL_5_FLASH.contextWindow,
+  fallback: 'gruenerator-medium',
+};
+// „Speed" (Hase), seit 18.12.2026: Mistral 5 Nano, im Loop-Vergleich vom
+// 17.12.2026 rund dreimal so schnell wie Gemma. Ausweich wie bei Ultra.
+AVAILABLE_MODELS['gruenerator-speed'] = {
+  kind: 'single',
+  provider: 'mistral',
+  model: MISTRAL_5_NANO.model,
+  contextWindow: MISTRAL_5_NANO.contextWindow,
+  fallback: 'gruenerator-medium',
 };
 
 /**
@@ -479,7 +439,7 @@ AVAILABLE_MODELS['gruenerator-ultra'] = {
  * China-Sperre ausnimmt (`PANDA_LANE_MODEL` in services/ai/textModelPolicy.ts),
  * erreichbar nur über die Freischaltung in services/user/pandaEntitlement.ts.
  *
- * Fenster `CTX_PANDA` (gemessen 22.10.2026, siehe dort). Bis dahin stand hier
+ * Fenster `PANDA.contextWindow` (gemessen 22.10.2026, siehe dort). Bis dahin stand hier
  * `CTX_FULL` mit der Begründung, mehr hiesse dem Split-Loop mehr Material zu
  * erlauben als jeder anderen Lane — seit Ultra 1M trägt, gilt das nicht mehr,
  * und der Ausweich Ultra ist damit grösser als Panda selbst. Wer
@@ -494,23 +454,44 @@ AVAILABLE_MODELS['gruenerator-ultra'] = {
 AVAILABLE_MODELS['gruenerator-panda'] = {
   kind: 'single',
   provider: 'melious',
-  model: PANDA_LANE_MODEL,
-  contextWindow: CTX_PANDA,
+  model: PANDA.model,
+  contextWindow: PANDA.contextWindow,
   fallback: 'gruenerator-ultra',
 };
 
-// Legacy IDs from persisted client state and DB. F0 — sie werden tolerant
-// weitergelesen, nicht mehr angeboten. `litellm` und `gpt-oss-regolo` (historischer Name) zeigten
-// beide auf die Verdigado-Überlauflane; sie zeigen jetzt dorthin, wo „Klein"
-// hinzeigt.
-AVAILABLE_MODELS['litellm'] = SMALL_ANSWER_LANE;
-AVAILABLE_MODELS['gpt-oss-regolo'] = SMALL_ANSWER_LANE;
-AVAILABLE_MODELS['gemma-litellm'] = GEMMA_ANSWER_LANE;
-// F0: legacy alias for persisted values — Regolo was removed 2026-09-30. The
-// old lane ids resolve to the Gemma lanes that replaced it.
-AVAILABLE_MODELS['gemma-regolo'] = GEMMA_4_MELIOUS;
-AVAILABLE_MODELS['regolo'] = GEMMA_ANSWER_LANE;
 AVAILABLE_MODELS['gemma-melious'] = GEMMA_4_MELIOUS;
+
+/**
+ * Alt-Kennungen (F0) → die Lane, deren Konfiguration sie heute bedienen. Sie
+ * stecken in persistierten Thread-Zuständen, gespeicherten Modell-Einstellungen
+ * und ausgelieferten Clients; sie werden tolerant weitergelesen, nicht mehr
+ * angeboten. Ein Eintrag hier heisst: GENAU dieselbe Konfiguration wie das
+ * Ziel. Wer einer Alt-Kennung ein eigenes Verhalten geben will, macht daraus
+ * eine Zeile in `AVAILABLE_MODELS` (so `mistral-medium-3.5`: eigener
+ * Ausweich, eigenes Fenster). Aufgelöst wird nur in `lookupModel`.
+ */
+export const LEGACY_MODEL_ALIASES: Readonly<Record<string, string>> = {
+  // Gemma-Antwortlane. `gemma-litellm` war bis 18.12.2026 das Auto-Policy-Ziel;
+  // Pixtral ist bei Mistral abgeschaltet (07.10.2026), die Bild-Lane ist Gemma 4;
+  // `regolo` ist seit 30.09.2026 aus dem Produkt.
+  'gemma-4': 'gruenerator-medium',
+  'gemma-litellm': 'gruenerator-medium',
+  'pixtral-large': 'gruenerator-medium',
+  regolo: 'gruenerator-medium',
+  // Klein. gpt-oss bedient seit 29.08.2026 keine Lane mehr (SMALL_ANSWER_LANE);
+  // `litellm`/`gpt-oss-regolo` zeigten auf die Verdigado-Überlauflane.
+  'gpt-oss': 'gruenerator-small',
+  litellm: 'gruenerator-small',
+  'gpt-oss-regolo': 'gruenerator-small',
+  'gemma-regolo': 'gemma-melious',
+  'mistral-medium': 'mistral-large',
+};
+
+/** The one lookup of a selector id — canonical or legacy alias. */
+function lookupModel(modelId: string): ModelConfig | null {
+  const id = LEGACY_MODEL_ALIASES[modelId] ?? modelId;
+  return Object.hasOwn(AVAILABLE_MODELS, id) ? (AVAILABLE_MODELS[id] ?? null) : null;
+}
 // `gemma-4-verdigado` gab es hier bis 19.08.2026 als reines Failover-Ziel der
 // Gemma-Lane. Es stand nie im User-Katalog, war nie ein Auto-Policy-Ziel und
 // wurde nie persistiert (`streamWithFallback` behält die modelId des
@@ -523,7 +504,7 @@ AVAILABLE_MODELS['gemma-melious'] = GEMMA_4_MELIOUS;
  * Returns null if model ID is not recognized.
  */
 export function getModelConfig(modelId: string): ModelConfig | null {
-  return AVAILABLE_MODELS[modelId] || null;
+  return lookupModel(modelId);
 }
 
 /**
@@ -555,7 +536,7 @@ export async function resolveModelTuple(
   modelId: string,
   _requestId: string
 ): Promise<ResolvedModelTuple | null> {
-  const config = AVAILABLE_MODELS[modelId];
+  const config = lookupModel(modelId);
   if (!config) return null;
 
   const result: ResolvedModelTuple = {
@@ -563,9 +544,9 @@ export async function resolveModelTuple(
     model: config.model,
     contextWindow: config.contextWindow,
   };
-  // Honor configured fallback (e.g. mistral-medium-3.5 → gemma-4).
+  // Honor configured fallback (e.g. mistral-medium-3.5 → gruenerator-medium).
   if (config.fallback) {
-    const sib = AVAILABLE_MODELS[config.fallback];
+    const sib = lookupModel(config.fallback);
     if (sib) {
       result.sibling = {
         provider: sib.provider,
@@ -594,11 +575,12 @@ export function getContextWindow(
   // ProviderName. Vierte Kopie derselben Achse — siehe services/providers/types.ts.
   provider?: ProviderName | 'anthropic'
 ): number {
-  if (modelId && AVAILABLE_MODELS[modelId]) {
-    return AVAILABLE_MODELS[modelId].contextWindow;
-  }
+  const config = modelId ? lookupModel(modelId) : null;
+  if (config) return config.contextWindow;
   // Panda's Ausweich steht bewusst nicht in AVAILABLE_MODELS (nie wählbar).
-  if (modelId === PANDA_FALLBACK_MODEL && provider === 'melious') return CTX_PANDA_FALLBACK;
+  if (modelId === PANDA_FALLBACK.model && provider === PANDA_FALLBACK.provider) {
+    return PANDA_FALLBACK.contextWindow;
+  }
 
   // Provider-level defaults for agent configs that use 'auto' or unnamed models
   if (provider === 'mistral') return CTX_FULL;
@@ -633,148 +615,19 @@ export function getContextWindow(
 // repointed in the same change.
 export { isProviderConfigured };
 
+/**
+ * Die Chat-Tür: dieselbe Fabrik wie `services/ai/providers.ts`, nur mit
+ * `substituteMissingKey` — ein Chat-Zug, der auf einer anderen Lane antwortet,
+ * schlägt einen 500. Bis 12/2026 war das eine zweite, eigene Fabrik; sie wich
+ * NACH dem Kostenregel-Guard aus und buchte die Nutzung auf den Anbieter, der
+ * gar nicht angerufen wurde.
+ */
 export function getModel(
   provider: string,
   modelId: string,
   options: RouteOptions = {}
 ): LanguageModel {
-  // Ein zäh vermerktes Paar wird übersprungen statt abgewartet — siehe
-  // services/ai/modelSiblings.ts. Ohne Vermerk ändert sich hier nichts.
-  //
-  // `acceptTarget` MUSS hier durchgereicht werden. Dies ist die ZWEITE
-  // `getModel`-Tür neben der in `services/ai/providers.ts`, und es ist die, die
-  // der ganze Chat-Pfad benutzt (`responseStreamingService`, der Synth-Slot,
-  // `getRepairWriterFallback`). Nur an der anderen Tür gesetzt, wurde das
-  // Veto still verworfen und die Ausweichkette landete weiter auf
-  // `litellm/verdigado-pro` (= gpt-oss am Proxy) — der Fix hätte nichts
-  // bewirkt, und ein Test, der bloss das übergebene Options-Objekt prüft,
-  // hätte es nicht gemerkt.
-  // Dieselbe Stilllegung wie an der anderen Tür und aus demselben Grund vor
-  // allem anderen: services/ai/litellmRetired.ts.
-  const live = retireLiteLLM(provider, modelId);
-  // Das TATSÄCHLICHE Zielmodell vollständig auflösen, bevor der Guard prüft:
-  // ohne Modell-ID ist das der Provider-Default — bei `mistral` Large 4.
-  const requestedModel = live.model ?? modelId ?? getProviderDefaultModel(live.provider);
-  const healthy = pickHealthyTarget(live.provider, requestedModel, options.acceptTarget);
-  const lane = healthy ?? { provider: live.provider, model: requestedModel };
-
-  // Pre-Send-Guard der DE-Modellkosten-Regel: unmittelbar vor dem Versand das
-  // aufgelöste Zielmodell prüfen — für DE ohne Ultra-Freigabe darf kein Aufruf
-  // an Large 4 gehen (kontrollierter Abbruch + Alarm-Log, siehe modelCostPolicy.ts).
-  assertModelTargetAllowed(lane.provider, lane.model);
-
-  // Werkzeug-Aufruf-IDs werden erst hier leitungsfähig gemacht — siehe
-  // services/ai/toolCallIds.ts. Das ist die Tür, die der ganze Chat-Pfad
-  // benutzt, und damit die, über die der Wiederabspieler seine persistierten
-  // `tc_…`-IDs auf die Leitung schickt.
-  const model = withUsageTracking(
-    withWireSafeToolCallIds(instantiateModel(lane.provider, lane.model)),
-    lane.provider
-  );
-
-  // Ein Gesundheits-Tausch IST ein anderes Modell. Er wird nach `instantiateModel` gemeldet, weil das den
-  // Vermerk zurücksetzt, und über denselben Kanal wie der bestehende
-  // First-Token-Fallback: die Anzeige sagt dann, worauf geantwortet wurde.
-  if (healthy) lastFallbackProvider = healthy.provider;
-  return model;
-}
-
-/**
- * The key-missing divergence (Melious/Cortecs → Mistral or Melious) is DELIBERATE and must stay visible.
- *
- * The worker path (`services/ai/providers.ts`) throws without the API key.
- * This path substitutes another provider instead, because a chat turn that answers on a
- * different lane beats one that 500s. That is a real product decision, not
- * drift — but it used to be invisible: the caller could not tell it had been
- * handed a different provider, and the only trace was a console.log among
- * dozens of others.
- *
- * It is now logged at WARN and reported through `lastFallbackProvider` so a
- * caller that cares can say so. Do NOT "clean this up" by picking one side.
- */
-let lastFallbackProvider: string | null = null;
-
-/** The provider actually used, if the last instantiateModel silently substituted
- *  one. Read immediately after getModel; null when no substitution happened. */
-export function takeProviderFallback(): string | null {
-  const v = lastFallbackProvider;
-  lastFallbackProvider = null;
-  return v;
-}
-
-/**
- * Build the SDK model object for an ALREADY-CHOSEN provider/model pair.
- *
- * Was `resolveModel`, which is what `responseStreamingService` calls the
- * function that decides WHICH model a turn gets (user pick → auto policy →
- * agent default). Two different questions under one name, in the same call
- * chain; this one only constructs.
- */
-function instantiateModel(provider: string, modelId: string): LanguageModel {
-  lastFallbackProvider = null;
-  switch (provider) {
-    case 'mistral':
-      return getMistralChatModel(modelId);
-    // Stillgelegt — `getModel` oben biegt den Namen bereits um; dieser Zweig
-    // fängt nur einen direkten Aufruf ab. Siehe services/ai/litellmRetired.ts.
-    case 'litellm':
-      return withGemmaChannelFilter(
-        getCortecsProvider().chat(retireLiteLLM('litellm', modelId).model ?? '')
-      );
-    // F0: gespeicherter Name eines abgeschalteten Hosts (Regolo, 30.09.2026).
-    // `getModel` oben biegt ihn bereits um; dieser Zweig fängt nur einen
-    // direkten Aufruf ab. Siehe services/ai/litellmRetired.ts.
-    case 'regolo':
-      return withGemmaChannelFilter(
-        getCortecsProvider().chat(retireLiteLLM('regolo', modelId).model ?? '')
-      );
-    case 'melious': {
-      // Seit Melious der Gemma-Primär ist (28.10.2026), spiegelt das den
-      // Cortecs-Zweig unten: Gemma bleibt Gemma, nur beim anderen Host.
-      const wantsGemma = !modelId || modelId === GEMMA_4_MELIOUS.model;
-      if (!env.MELIOUS_API_KEY && wantsGemma && env.CORTECS_API_KEY) {
-        log.warn(
-          `MELIOUS_API_KEY not set — answering on Cortecs Gemma 4 instead (requested "${modelId}")`
-        );
-        lastFallbackProvider = 'cortecs';
-        return withGemmaChannelFilter(getCortecsProvider().chat(GEMMA_4_31B_CORTECS.model));
-      }
-      if (!env.MELIOUS_API_KEY) {
-        log.warn(
-          `MELIOUS_API_KEY not set — answering on Mistral instead of Melious (requested "${modelId}")`
-        );
-        lastFallbackProvider = 'mistral';
-        return getMistralChatModel(modelId);
-      }
-      return withGemmaChannelFilter(
-        getMeliousProvider().chat(modelId || env.MELIOUS_DEFAULT_MODEL || 'gemma-4-31b:balanced')
-      );
-    }
-    case 'greenpt':
-      return getGreenPTProvider().chat(
-        modelId || env.GREENPT_DEFAULT_MODEL || GREENPT_DEFAULT_MODEL
-      );
-    // Dieselbe Ersatzregel wie oben, aus demselben Grund — und hier zusätzlich,
-    // weil Cortecs vorausbezahlt ist: ein leeres Guthaben antwortet mit 401 wie
-    // ein fehlender Schlüssel, nur eben erst auf der Leitung. Der Schlüsseltest
-    // fängt den einen Fall früh ab, die Fallback-Kette den anderen.
-    case 'cortecs': {
-      if (!env.CORTECS_API_KEY) {
-        log.warn(
-          `CORTECS_API_KEY not set — answering on Melious Gemma 4 instead (requested "${modelId}")`
-        );
-        lastFallbackProvider = 'melious';
-        return withGemmaChannelFilter(getMeliousProvider().chat(GEMMA_4_MELIOUS.model));
-      }
-      return withGemmaChannelFilter(
-        getCortecsProvider().chat(modelId || GEMMA_4_31B_CORTECS.model)
-      );
-    }
-    case 'anthropic':
-      throw new Error('Anthropic provider is not yet implemented');
-    default:
-      throw new Error(`Unknown provider: ${provider}`);
-  }
+  return getModelFromFactory(provider, modelId, { ...options, substituteMissingKey: true });
 }
 
 /**
@@ -876,16 +729,15 @@ export function loopLaneTargets(
     ];
   }
   const own =
-    provider === 'melious' && modelName === PANDA_LANE_MODEL
-      ? [{ provider: 'melious' as const, model: PANDA_FALLBACK_MODEL }]
+    provider === PANDA.provider && modelName === PANDA.model
+      ? [{ provider: PANDA_FALLBACK.provider, model: PANDA_FALLBACK.model }]
       : [];
-  // DE-Modellkosten-Regel: `mistral` als anbieter-only Stufe entfällt im
-  // beschränkten Kontext (Provider-Default ist Large 4) — keine kostenpflichtige
-  // Hochstufung als Ausweich.
+  // DE-Modellkosten-Regel: im beschränkten Kontext entfällt jede Large-4-Stufe —
+  // keine kostenpflichtige Hochstufung als Ausweich.
   return [
     { provider: provider as Provider, model: modelName },
     ...own,
-    ...UNIFIED_LANE_FALLBACKS.filter((s) => providerAllowedInChain(s.provider)),
+    ...filterLarge4Stages(UNIFIED_LANE_FALLBACKS),
   ];
 }
 
@@ -924,9 +776,7 @@ export function resolveLoopLaneChain(
         : { provider: provider as Provider, model: modelName, languageModel: selected };
     return [first, ...declared.slice(1).map(stageModel)];
   }
-  const slow = (s: { provider: Provider; model: string }): boolean =>
-    isModelSlow(s.provider, s.model);
-  return [...declared.filter((s) => !slow(s)), ...declared.filter(slow)].map(stageModel);
+  return demoteSlow(declared).map(stageModel);
 }
 
 /**
@@ -1008,26 +858,4 @@ export function getRepairWriter(
     name: choice.model,
     provider: choice.provider,
   };
-}
-
-export function getProviderName(provider: AgentConfig['provider'] | Provider): string {
-  switch (provider) {
-    case 'mistral':
-      return 'Mistral AI';
-    case 'litellm':
-      return 'Verdigado';
-    case 'regolo':
-      // F0: gespeicherter Name; bedient wird die Gemma-Lane.
-      return 'Cortecs';
-    case 'melious':
-      return 'Melious';
-    case 'greenpt':
-      return 'GreenPT';
-    case 'cortecs':
-      return 'Cortecs';
-    case 'anthropic':
-      return 'Anthropic Claude';
-    default:
-      return 'Unknown';
-  }
 }

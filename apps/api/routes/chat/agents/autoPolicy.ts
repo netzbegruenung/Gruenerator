@@ -43,6 +43,7 @@ import {
   GEMMA_31B_ON_MELIOUS_SPEED,
 } from '../../../services/ai/gemmaHosts.js';
 import { currentRestrictLarge4, filterLarge4Stages } from '../../../services/ai/modelCostPolicy.js';
+import { MISTRAL_LARGE_4 } from '../../../services/ai/models.js';
 
 import { getPipelineAgent } from './pipelines/index.js';
 
@@ -84,7 +85,7 @@ type ReasoningRule = ReasoningSetting | Record<Complexity, ReasoningSetting>;
  * left this union with the 07.08.2026 lane fold — they stay registered in
  * providers.ts for persisted thread ids and intermediate stages only.
  */
-export const AUTO_LANE_IDS = ['gemma-litellm', 'mistral-medium-3.5'] as const;
+export const AUTO_LANE_IDS = ['gruenerator-medium', 'mistral-medium-3.5'] as const;
 export type AutoLaneId = (typeof AUTO_LANE_IDS)[number];
 
 interface AutoEntry {
@@ -110,11 +111,16 @@ const graded = (
  *
  * Der Ausweich ist der andere Gemma-Host (services/ai/gemmaHosts.ts).
  */
-const GEMMA: AutoLaneId = 'gemma-litellm';
+// Bis 18.12.2026 `gemma-litellm` — dieselbe Konfiguration, heute eine
+// Alt-Kennung in LEGACY_MODEL_ALIASES (providers.ts).
+const GEMMA: AutoLaneId = 'gruenerator-medium';
 /** Mistral Medium 3.5. Seit 12.10.2026 (Kosten) nur noch `compute` — narrating
  *  pre-computed figures without letting the writer invent its own arithmetic
  *  needs the more careful lane (see the `compute` entry below) — und die
  *  präzise Lane der Overrides in `resolveAutoSelection`. */
+// Der Name lügt (Large 4 seit 12.10.2026) und bleibt: F0, gespeicherte
+// Auswahl. Keine Alt-Kennung von `gruenerator-ultra` — eigenes Fenster
+// (CTX_FULL) und eigener Ausweich, siehe AVAILABLE_MODELS.
 const MEDIUM: AutoLaneId = 'mistral-medium-3.5';
 
 /**
@@ -548,7 +554,10 @@ export const LOOP_SYNTH_PRIMARY = {
   provider: GEMMA_31B_PRIMARY.provider,
   model: GEMMA_31B_PRIMARY.model,
 };
-export const LOOP_SYNTH_FALLBACK = { provider: 'mistral' as const, model: 'mistral-large-4' };
+export const LOOP_SYNTH_FALLBACK = {
+  provider: MISTRAL_LARGE_4.provider,
+  model: MISTRAL_LARGE_4.model,
+};
 
 /**
  * Die Synth-Fallback-Stufe für den aktuellen Request-Kontext.
