@@ -1419,7 +1419,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
                 {showToolToggles && <SearchDepthToggleSlot />}
                 {toolbarExtra}
               </div>
-              <div className="flex items-center gap-0.5">
+              <div className="flex min-w-0 items-center gap-0.5 [&>*:not(.tierwahl-trigger)]:shrink-0">
                 {modelPickerNode}
                 <ComposerVoiceToggle />
                 {slots?.sendAdornment}
