@@ -248,11 +248,42 @@ export function getModel(
   // ./toolCallIds.ts. Beide `getModel`-Türen tun das; wer eine dritte baut,
   // muss es mitbauen, sonst kippt der erste wiederabgespielte Aufruf die
   // Anfrage mit einem 400 des Mistral-Validators.
+  // Die Chat-Tür baut ganze Ketten im Voraus. Ein Ziel ohne Schlüssel scheitert
+  // dort erst beim Aufruf, wie es das Mistral-SDK ohnehin tut: die Kette nimmt
+  // das als Ablehnung und geht zur nächsten Stufe, statt beim Bau zu werfen.
+  if (
+    options.substituteMissingKey &&
+    lane.provider !== 'mistral' &&
+    !isProviderConfigured(lane.provider)
+  ) {
+    return missingKeyModel(lane);
+  }
   return withUsageTracking(
     withWireSafeToolCallIds(instantiateModel(lane.provider, lane.model)),
     lane.provider
   );
 }
+
+/** Ein Modell, das bei jedem Aufruf meldet, dass der Schlüssel seines Anbieters fehlt. */
+function missingKeyModel(target: { provider: string; model: string }): LanguageModel {
+  const fail = (): Promise<never> =>
+    Promise.reject(
+      new Error(
+        `${target.provider.toUpperCase()}_API_KEY not set — cannot call ${target.provider}/${target.model}`
+      )
+    );
+  return {
+    specificationVersion: 'v3',
+    provider: target.provider,
+    modelId: target.model,
+    supportedUrls: {},
+    doGenerate: fail,
+    doStream: fail,
+  };
+}
+
+/** Gemma 4 31B bei Melious, in jedem Flavor. */
+const MELIOUS_GEMMA_NAME = /^gemma-4-31b(?::balanced|:speed|:eco)?$/;
 
 /**
  * Das Ziel, das ohne fehlenden API-Schlüssel erreichbar ist (`substituteMissingKey`).
@@ -268,18 +299,23 @@ function substituteMissingKey(target: { provider: string; model: string }): {
   model: string;
 } {
   if (target.provider === 'melious' && !isProviderConfigured('melious')) {
+    // Jeder Melious-Flavor der Gemma (`:balanced`, `:speed`, `:eco`) ist
+    // dasselbe Modell wie Cortecs' `gemma-4-31b-it`.
     const wantsGemma =
-      target.model === PROVIDER_DEFAULTS.melious || target.model === GEMMA_31B_ON_MELIOUS.model;
+      target.model === PROVIDER_DEFAULTS.melious || MELIOUS_GEMMA_NAME.test(target.model);
     if (wantsGemma && isProviderConfigured('cortecs')) {
       log.warn(
         `MELIOUS_API_KEY not set — answering on Cortecs Gemma 4 instead (requested "${target.model}")`
       );
       return { provider: GEMMA_31B_ON_CORTECS.provider, model: GEMMA_31B_ON_CORTECS.model };
     }
-    log.warn(
-      `MELIOUS_API_KEY not set — answering on Mistral instead of Melious (requested "${target.model}")`
-    );
-    return { provider: 'mistral', model: target.model };
+    // Kein Ausweich für alles andere (Panda/DeepSeek, GLM, Gemma ohne Cortecs):
+    // bis 12/2026 ging die Anfrage hier an Mistral, aber mit dem Melious-
+    // Modellnamen, den Mistral nicht kennt (#6724). Der Standard des Anbieters
+    // wäre Large 4 und hebt still eine Stufe, die die DE-Kostenregel sperrt.
+    // Das Ziel bleibt stehen; `getModel` lässt es beim Aufruf mit dem fehlenden
+    // Schlüssel scheitern.
+    return target;
   }
   if (target.provider === 'cortecs' && !isProviderConfigured('cortecs')) {
     log.warn(

@@ -53,6 +53,35 @@ describe('substituteMissingKey', () => {
     expect(calls).toEqual(['melious/gemma-4-31b:balanced']);
   });
 
+  it('sends every Melious Gemma flavor to Cortecs Gemma', async () => {
+    configured.add('cortecs');
+    const { getModel } = await import('../providers.js');
+    getModel('melious', 'gemma-4-31b:eco', { substituteMissingKey: true });
+    getModel('melious', 'gemma-4-31b:speed', { substituteMissingKey: true });
+    expect(calls).toEqual(['cortecs/gemma-4-31b-it', 'cortecs/gemma-4-31b-it']);
+  });
+
+  // #6724: never to Mistral under a Melious model name Mistral does not serve.
+  it('fails a non-Gemma Melious model on the call when the Melious key is missing', async () => {
+    configured.add('mistral');
+    configured.add('cortecs');
+    const { getModel } = await import('../providers.js');
+    const model = getModel('melious', 'deepseek-v4.1-flash', { substituteMissingKey: true });
+    expect(calls).toEqual([]);
+    expect(model).toMatchObject({ provider: 'melious', modelId: 'deepseek-v4.1-flash' });
+    await expect(
+      (model as unknown as { doGenerate: () => Promise<unknown> }).doGenerate()
+    ).rejects.toThrow('MELIOUS_API_KEY not set');
+  });
+
+  it('does not send Melious Gemma to Mistral when Cortecs is missing too', async () => {
+    configured.add('mistral');
+    const { getModel } = await import('../providers.js');
+    const model = getModel('melious', 'gemma-4-31b:balanced', { substituteMissingKey: true });
+    expect(calls).toEqual([]);
+    expect(model).toMatchObject({ provider: 'melious', modelId: 'gemma-4-31b:balanced' });
+  });
+
   it('leaves a configured provider alone', async () => {
     configured.add('melious');
     const { getModel } = await import('../providers.js');
