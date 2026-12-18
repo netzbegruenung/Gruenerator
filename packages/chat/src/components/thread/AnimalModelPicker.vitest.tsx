@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ModelPreferencesProvider } from '../../context/ModelPreferencesContext';
 import { useAgentStore } from '../../stores/chatStore';
@@ -10,6 +10,7 @@ import { AnimalModelPicker } from './AnimalModelPicker';
 
 afterEach(() => {
   act(() => useAgentStore.getState().setSelectedModel('auto'));
+  vi.restoreAllMocks();
 });
 
 const trigger = () => screen.getByRole('button', { name: /^Modell wählen:/ });
@@ -91,5 +92,53 @@ describe('AnimalModelPicker', () => {
     await user.click(trigger());
     // Die Testseite hat keine Landmarken; das prüft die App, nicht der Wähler.
     expect(await axe(baseElement, { rules: { region: { enabled: false } } })).toHaveNoViolations();
+  });
+
+  // Review #6723: a tall draft pushes the composer down a short window.
+  describe('in a short window', () => {
+    const rect = (top: number, bottom: number) =>
+      ({ top, bottom, left: 100, right: 700, width: 600, height: bottom - top }) as DOMRect;
+
+    function layoutWith(form: DOMRect, menuHeight: number) {
+      vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(400);
+      vi.spyOn(HTMLFormElement.prototype, 'getBoundingClientRect').mockReturnValue(form);
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+        this: HTMLElement
+      ) {
+        return this.classList.contains('tierwahl-menue') ? menuHeight : 0;
+      });
+    }
+    const menu = () => screen.getByRole('group', { name: 'Modell' });
+    const animal = () => document.querySelector('.tierwahl-fenster');
+
+    it('drops the animal before the menu would leave the top', async () => {
+      layoutWith(rect(200, 380), 120);
+      const user = userEvent.setup();
+      render(
+        <form>
+          <AnimalModelPicker />
+        </form>
+      );
+      await user.click(trigger());
+      expect(animal()).toBeNull();
+      // Right above the composer: 400 - (200 - 12).
+      expect(menu().style.bottom).toBe('212px');
+      expect(menu().style.maxHeight).toBe('');
+    });
+
+    it('lets the menu scroll when neither side fits it', async () => {
+      layoutWith(rect(90, 380), 120);
+      const user = userEvent.setup();
+      render(
+        <form>
+          <AnimalModelPicker />
+        </form>
+      );
+      await user.click(trigger());
+      expect(animal()).toBeNull();
+      // Above: 90 - 12 - 8 = 70 px, below: none.
+      expect(menu().style.maxHeight).toBe('70px');
+      expect(menu().style.overflowY).toBe('auto');
+    });
   });
 });
