@@ -316,6 +316,15 @@ export function validateDraft(
   const givenDigits = new Set((given.match(NUMBER) ?? []).map(digits));
   // A share may also come spelled out; only its own numbers may use that.
   const givenShare = new Set([...givenDigits, ...spelledNumbers(given)]);
+  // A date the brief spells out („3. Februar") may come shortened („3.2.", „03.02.2027"):
+  // digits alone would read 32 (#6731). Only here — diagrams and shares keep givenDigits.
+  const givenDays = calendarDays(given);
+  const isGivenDate = (n: string) => {
+    const date = /^(\d{1,2})\.(\d{1,2})(?:\.(\d{2}|\d{4}))?$/.exec(n);
+    if (!date || !givenDays.has(`${Number(date[1])}.${Number(date[2])}`)) return false;
+    const year = date[3];
+    return !year || givenDigits.has(year) || givenDigits.has(`20${year}`);
+  };
   const givenPercent = /%|prozent/i.test(given);
   const briefWords = [...new Set(wordsOf(given))];
   base.value.slides.forEach((slide, s) => {
@@ -521,7 +530,9 @@ export function validateDraft(
         );
       }
       const known = shareTitles.has(text) ? givenShare : givenDigits;
-      const invented = (text.match(NUMBER) ?? []).filter((n) => !known.has(digits(n)));
+      const invented = (text.match(NUMBER) ?? []).filter(
+        (n) => !known.has(digits(n)) && !isGivenDate(n)
+      );
       if (invented.length) {
         errors.push(
           `${where}"${text}" nennt ${invented.join(', ')} – diese Zahl steht nicht im Auftrag. Ohne Zahl formulieren.`
