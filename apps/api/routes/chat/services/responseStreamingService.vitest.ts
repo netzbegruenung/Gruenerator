@@ -318,6 +318,16 @@ describe('resolveModel', () => {
     expect(editing.reasoningEffort).toBe('on');
   });
 
+  it('never thinks on a Speed selection, whatever the task', async () => {
+    mockResolveModelTuple.mockResolvedValue({ provider: 'mistral', model: 'mistral-5-nano' });
+    const resolution = await resolveModel(agentConfig, 'gruenerator-speed', 'req_test', {
+      intent: 'edit_current_doc',
+      complexity: 'complex',
+    });
+    expect(resolution.modelName).toBe('mistral-5-nano');
+    expect(resolution.reasoningEffort).toBe('off');
+  });
+
   it('keeps thinking on for the other explicit selections', async () => {
     mockResolveModelTuple.mockResolvedValue({ provider: 'melious', model: 'gemma-4-31b:balanced' });
     const resolution = await resolveModel(agentConfig, 'gemma-4', 'req_test', {
