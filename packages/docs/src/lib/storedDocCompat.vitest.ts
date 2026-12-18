@@ -25,6 +25,18 @@ import fixture055 from './__fixtures__/yjsDoc-blocknote-0.55.json';
  * When a BlockNote upgrade turns this red, stop and find out what changed in
  * the stored shape before shipping — do not regenerate the fixture to make it
  * pass. Add a fixture for the new version next to it instead.
+ *
+ * Understood and accepted shape changes so far:
+ * - 0.58 removed the `showPreview` prop from the image/video/audio block
+ *   schemas upstream (release notes: "Custom media toolbars no longer support
+ *   FilePreviewButton or the showPreview block property"). Documents written
+ *   by 0.55 carry `showPreview: true` on their media blocks; the current
+ *   schema no longer declares the prop, so the editor drops it on read and
+ *   any edit re-serializes those blocks without it. The prop only toggled a
+ *   media-toolbar preview button that 0.58 removed entirely, and nothing in
+ *   this repo reads it. The fixture stays untouched as the historical record;
+ *   `expected055` below encodes the change. A fixture written by 0.58 still
+ *   needs to be added next to this one.
  */
 
 // Same ProseMirror node as Mention.tsx; the React render is not needed here.
@@ -73,6 +85,25 @@ afterEach(() => {
 // column widths are `null`; compare the editor's blocks in the same form.
 const asStored = (blocks: unknown) => JSON.parse(JSON.stringify(blocks)) as unknown;
 
+// The 0.55 fixture carries `showPreview` on its media blocks, a prop the
+// current schema no longer declares (see the header comment). Strip it from
+// the expectation — everywhere, at any depth — instead of touching the fixture.
+const stripShowPreview = (node: unknown): unknown => {
+  if (Array.isArray(node)) return node.map(stripShowPreview);
+  if (!node || typeof node !== 'object') return node;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+    out[key] =
+      key === 'props' && value && typeof value === 'object'
+        ? Object.fromEntries(
+            Object.entries(value as Record<string, unknown>).filter(([k]) => k !== 'showPreview')
+          )
+        : stripShowPreview(value);
+  }
+  return out;
+};
+const expected055 = stripShowPreview(fixture055.blocks);
+
 function openStored(update: Uint8Array) {
   const doc = new Y.Doc();
   Y.applyUpdate(doc, update);
@@ -111,7 +142,7 @@ describe('documents stored by an older BlockNote', () => {
 
   it(`reads every block of a ${fixture055.writtenBy} document unchanged`, () => {
     const { editor } = openStored(update);
-    expect(asStored(editor.document)).toEqual(fixture055.blocks);
+    expect(asStored(editor.document)).toEqual(expected055);
   });
 
   it('an edit by the current version keeps the stored blocks intact', () => {
@@ -123,7 +154,7 @@ describe('documents stored by an older BlockNote', () => {
     );
 
     const reopened = openStored(Y.encodeStateAsUpdate(doc)).editor.document;
-    expect(asStored(reopened.slice(0, fixture055.blocks.length))).toEqual(fixture055.blocks);
+    expect(asStored(reopened.slice(0, fixture055.blocks.length))).toEqual(expected055);
     expect(reopened).toHaveLength(fixture055.blocks.length + 1);
   });
 });
