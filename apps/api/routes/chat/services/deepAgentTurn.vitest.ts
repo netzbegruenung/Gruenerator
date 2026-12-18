@@ -154,12 +154,58 @@ describe('success', () => {
     await run(sse);
 
     // The first thing the user sees must be prose, not a progress event: this
-    // turn is silent for minutes otherwise.
+    // turn is silent for minutes otherwise. No fixed duration (#6697): logged
+    // runs finished in ~80s, so a named number was a lie in both directions.
     expect(sse.sent[0]?.event).toBe('text_delta');
     expect(String((sse.sent[0]?.payload as { text: string }).text)).toContain(
-      'zehn bis fünfzehn Minuten'
+      'Das kann eine Weile dauern'
     );
     expect(sse.events()).toContain('research_log_start');
+  });
+
+  it('strips mention artifacts from the question before announcing it', async () => {
+    const sse = makeSse();
+
+    await run(sse, {
+      ...STATE,
+      searchQuery: '@[Tiefenrecherche](tool:deepresearch) Wie hat sich Windenergie entwickelt?',
+    });
+
+    const text = String((sse.sent[0]?.payload as { text: string }).text);
+    expect(text).not.toContain('Tiefenrecherche');
+    expect(text).not.toContain('deepresearch');
+    expect(text).toContain('Wie hat sich Windenergie entwickelt?');
+
+    const logStart = sse.payloadOf('research_log_start') as { title: string };
+    expect(logStart.title).not.toContain('Tiefenrecherche');
+    expect(logStart.title).toBe('Recherche: Wie hat sich Windenergie entwickelt?');
+  });
+
+  it('strips hand-typed @mention forms from the question', async () => {
+    const sse = makeSse();
+
+    await run(sse, {
+      ...STATE,
+      searchQuery: '@Tiefenrecherche Wie hat sich Windenergie entwickelt?',
+    });
+
+    const text = String((sse.sent[0]?.payload as { text: string }).text);
+    expect(text).not.toContain('@Tiefenrecherche');
+    expect(text).toContain('Wie hat sich Windenergie entwickelt?');
+  });
+
+  it('strips @mention labels with umlauts without leaving a fragment', async () => {
+    const sse = makeSse();
+
+    await run(sse, {
+      ...STATE,
+      searchQuery: '@Grünerator Wie hat sich Windenergie entwickelt?',
+    });
+
+    const text = String((sse.sent[0]?.payload as { text: string }).text);
+    expect(text).not.toContain('Grünerator');
+    expect(text).not.toContain('ünerator');
+    expect(text).toContain('Wie hat sich Windenergie entwickelt?');
   });
 
   it('closes the sidebar log with the document link', async () => {
