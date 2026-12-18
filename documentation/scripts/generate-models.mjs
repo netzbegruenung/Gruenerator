@@ -48,6 +48,9 @@ const SRC = {
   // Kontextfenster und Ausweich-Kennung daraus ab. Ohne diese Quelle liest
   // der Generator dort Property-Zugriffe auf einen Namen, den er nicht kennt.
   gemmaHosts: 'apps/api/services/ai/gemmaHosts.ts',
+  // Der Modellkatalog (`MISTRAL_5_FLASH`, `PANDA` …), seit 12/2026 die eine
+  // Stelle, an der ein Routing-Ziel seinen Modellnamen bekommt.
+  modelCatalog: 'apps/api/services/ai/models.ts',
   aiLanes: 'apps/api/services/ai/lanes.ts',
   transcription: 'apps/api/services/transcription/providerPolicy.ts',
   voxtral: 'apps/api/services/voice/mistralVoiceService.ts',
@@ -79,6 +82,8 @@ const OUT_FILE = 'documentation/src/generated/models.json';
 const MODEL_LABELS = {
   'mistral-medium-2604': 'Mistral Medium 3.5',
   'mistral-large-4': 'Mistral Large 4',
+  'mistral-5-flash': 'Mistral 5 Flash',
+  'mistral-5-nano': 'Mistral 5 Nano',
   'mistral-small-4-119b': 'Mistral Small 4',
   'mistral-small-latest': 'Mistral Small',
   'mistral-small-3.2-24b-instruct-2506': 'Mistral Small 3.2',
@@ -412,6 +417,7 @@ function generate() {
   // statt ihn ein zweites Mal zu behaupten.
   crossFileSources.push(parse(SRC.intermediate));
   crossFileSources.push(parse(SRC.embeddingConstants));
+  crossFileSources.push(parse(SRC.modelCatalog));
 
   const chat = parse(SRC.chatProviders);
   const lanes = parse(SRC.intermediate);
@@ -522,20 +528,27 @@ function generate() {
 
   // The German task wording is the hand-written half — see the header note.
   const rows = [
+    // Die Stufen des Modellwählers. „Ausgewogen" ist `auto`: die Auto-Policy
+    // antwortet meist auf Gemma 4, also auf der Lane `gruenerator-medium`.
     {
       id: 'chat',
-      task: 'Chat & Texte (Standard)',
-      models: fromRegistry(models, 'gruenerator-ultra'),
-    },
-    {
-      id: 'kreativ',
-      task: 'Kreativtexte, Antworten schreiben',
+      task: 'Chat & Texte (Standard, Ausgewogen)',
       models: fromRegistry(models, 'gruenerator-medium'),
     },
     {
-      id: 'schnell',
-      task: 'Schnelle Antworten',
+      id: 'sparsam',
+      task: 'Stromsparende Antworten (Supergrün)',
       models: fromRegistry(models, 'gruenerator-small'),
+    },
+    {
+      id: 'schnell',
+      task: 'Schnelle Antworten (Speed)',
+      models: fromRegistry(models, 'gruenerator-speed'),
+    },
+    {
+      id: 'gruendlich',
+      task: 'Gründliche Antworten (Ultra)',
+      models: fromRegistry(models, 'gruenerator-ultra'),
     },
     {
       id: 'zusammenfassen',
