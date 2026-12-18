@@ -24,10 +24,16 @@
 
 import {
   canvasTemplateTypeSchema,
+  SHAREPIC_FORMS,
+  sharepicBrandSchema,
   sharepicSizeSchema,
   sharepicSpecSchema,
+  sharepicVorlageThumbPath,
   stripInlineMarks,
+  type SharepicDraftResponse,
+  type SharepicFormId,
   type SharepicSpec,
+  type SharepicVorlage,
 } from '@gruenerator/contracts';
 import { type CallToolResult, type McpServer } from '@modelcontextprotocol/server';
 import * as Sentry from '@sentry/node';
@@ -38,12 +44,22 @@ import { requestedBrand } from '../../services/sharepicCreator/brandWords.js';
 import { createCutOutPainter } from '../../services/sharepicCreator/cutOut.js';
 import { DraftFailedError, draftSharepic } from '../../services/sharepicCreator/draftAgent.js';
 import { draftFailedBody } from '../../services/sharepicCreator/draftFailure.js';
+import { FORM_RECIPES } from '../../services/sharepicCreator/forms.js';
+import {
+  loadMcpSharepicDraft,
+  storeMcpSharepicDraft,
+} from '../../services/sharepicCreator/mcpDraftStore.js';
 import { reviewSharepic } from '../../services/sharepicCreator/review.js';
 import {
   SharepicSaveRejected,
   saveWidgetSharepic,
 } from '../../services/sharepicCreator/saveWidgetSharepic.js';
+import { draftFromVorlage } from '../../services/sharepicCreator/vorlageDraft.js';
 import { widgetPhotoUrls } from '../../services/sharepicCreator/widgetPhotoUrls.js';
+import {
+  getSharepicVorlage,
+  listSharepicVorlagen,
+} from '../../services/sharepicVorlagen/catalog.js';
 import { createLogger } from '../../utils/logger.js';
 
 import type { UserLocale } from '../../agents/langgraph/ChatGraph/types.js';
@@ -134,6 +150,80 @@ const paintersFor = (userId: string) => ({
   cutOut: createCutOutPainter(userId),
 });
 
+/**
+ * The forms a person or the client model may order over MCP. A Faktenbild is
+ * a painted scene, and nothing paints here (see `paintersFor`).
+ */
+const MCP_FORMS = SHAREPIC_FORMS.map((f) => f.id).filter(
+  (id): id is Exclude<SharepicFormId, 'faktenbild'> => id !== 'faktenbild'
+);
+const mcpFormSchema = z.enum(
+  MCP_FORMS as [Exclude<SharepicFormId, 'faktenbild'>, ...Exclude<SharepicFormId, 'faktenbild'>[]]
+);
+
+/** What `sharepic_review` accepts as the brief. */
+const BRIEF_MAX = 2000;
+
+const formList = MCP_FORMS.map((id) => `${id}: ${FORM_RECIPES[id].wann}`).join('; ');
+
+function vorlageLine(v: SharepicVorlage): string {
+  const seiten = v.spec.slides.length > 1 ? `, ${v.spec.slides.length} Seiten` : '';
+  return `- ${v.id} · ${v.titel} (${v.form}${seiten}): ${v.anlass ?? v.beschreibung}`;
+}
+
+/** What the model reads after a draft: what it shows, what went differently, what else would fit. */
+function draftSummary(
+  draft: SharepicDraftResponse & { offen?: string },
+  ref: string,
+  opts: { vorlage?: SharepicVorlage | null; revised?: boolean } = {}
+): string {
+  const headline = sharepicHeadline(draft.spec);
+  const slides = draft.spec.slides.length;
+  // Only forms the client can order here: the draft also names a Faktenbild.
+  const alternativen = (draft.alternativen ?? []).filter((f) =>
+    (MCP_FORMS as readonly string[]).includes(f)
+  );
+  const vorlage = opts.vorlage ?? null;
+  return [
+    `Sharepic ${opts.revised ? 'überarbeitet' : 'entworfen'}${vorlage ? ` aus der Vorlage „${vorlage.titel}“` : ''}${headline ? `: „${headline}“` : ''} (${slides === 1 ? 'ein Bild' : `Karussell mit ${slides} Bildern`}).`,
+    draft.hinweis ?? null,
+    draft.offen ? `Nicht umgesetzt: ${draft.offen}` : null,
+    alternativen.length
+      ? `Andere Formen, die zum Auftrag passen: ${alternativen.join(', ')}. Biete sie der Person an; mit form= entsteht ein neuer Entwurf.`
+      : null,
+    `Entwurf: ${ref} (24 Stunden gültig). Änderungswünsche der Person gibst du mit diesem Entwurf an sharepic_ueberarbeiten.`,
+    'Das Widget zeichnet und prüft es; dort speichert die Person es und öffnet es im Studio. Zeigt der Client kein Widget, lässt sich das Sharepic im Grünerator-Chat erstellen.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/** Stores the draft for revisions and hands the widget what it renders. */
+async function draftResult(
+  userId: string,
+  appBase: string,
+  draft: SharepicDraftResponse & { offen?: string },
+  brief: string,
+  opts: { vorlage?: SharepicVorlage | null; revised?: boolean } = {}
+): Promise<CallToolResult> {
+  const ref = await storeMcpSharepicDraft(userId, {
+    spec: draft.spec,
+    attributions: draft.attributions,
+    brief,
+  });
+  return {
+    content: [{ type: 'text' as const, text: draftSummary(draft, ref, opts) }],
+    structuredContent: {
+      spec: draft.spec,
+      attributions: draft.attributions,
+      brief,
+      photoUrls: await widgetPhotoUrls(draft.spec),
+      appBase,
+      entwurf: ref,
+    },
+  };
+}
+
 function guarded<A>(name: string, fn: (args: A) => Promise<CallToolResult>) {
   return async (args: A): Promise<CallToolResult> => {
     try {
@@ -153,18 +243,62 @@ export interface SharepicAppOptions {
   appBase?: string;
 }
 
-/** Registers `create_sharepic`, its two app-only helpers and the widget. Needs `content:write`. */
+/** Registers `create_sharepic`, its revision, the Vorlagen list, two app-only helpers and the widget. Needs `content:write`. */
 export function registerSharepicApp(server: McpServer, opts: SharepicAppOptions): void {
   const { userId } = opts;
   const appBase = opts.appBase ?? APP_BASE_URL;
   const locale = opts.userLocale === 'de-AT' ? 'de-AT' : 'de-DE';
 
   server.registerTool(
+    'sharepic_vorlagen',
+    {
+      title: 'Sharepic-Vorlagen ansehen',
+      description:
+        'Listet die Sharepic-Vorlagen des Grünerator-Katalogs für das Land der Person: Id, Titel, Form und wofür sie passt. Eine gewählte Vorlage gibst du create_sharepic als "vorlage"; deren Aufbau bleibt, Texte und Fotos kommen aus dem Auftrag. Wähle nach der Struktur des Inhalts (eine Kernbotschaft, ein Zitat, eine Zahl, ein Termin, mehrere Argumente) und schlage der Person höchstens drei mit je einem Satz vor. Erstellt nichts.',
+      inputSchema: {
+        design: sharepicBrandSchema
+          .optional()
+          .describe(
+            '"gruene-jugend" nur, wenn die Person das Design der Grünen Jugend will; Standard "gruene"'
+          ),
+      },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    },
+    guarded('sharepic_vorlagen', ({ design }) => {
+      const vorlagen = listSharepicVorlagen(locale, design ?? 'gruene');
+      if (vorlagen.length === 0) {
+        return Promise.resolve(
+          text(
+            'Für dieses Land und Design gibt es keine Vorlagen. Entwirf das Sharepic ohne Vorlage.'
+          )
+        );
+      }
+      return Promise.resolve({
+        content: [
+          {
+            type: 'text' as const,
+            text: `Vorlagen (${locale}):\n${vorlagen.map(vorlageLine).join('\n')}\n\nVorschaubilder öffnen sich nur für die angemeldete Person im Browser.`,
+          },
+        ],
+        structuredContent: {
+          vorlagen: vorlagen.map((v) => ({
+            id: v.id,
+            titel: v.titel,
+            form: v.form,
+            passtFuer: v.anlass ?? v.beschreibung,
+            seiten: v.spec.slides.length,
+            vorschau: `${appBase}${sharepicVorlageThumbPath(v.id, 1, v.thumbVersion)}`,
+          })),
+        },
+      });
+    })
+  );
+
+  server.registerTool(
     'create_sharepic',
     {
       title: 'Sharepic erstellen',
-      description:
-        'Entwirft ein Sharepic (Social-Media-Grafik im Design der Grünen) und zeigt es als interaktives Widget: dort wird es gezeichnet, geprüft und mit einem Klick als Design gespeichert, mit Link ins Grünerator-Studio. Übergib in "auftrag" Thema, Kernaussage und alle Fakten, Zahlen und Daten, die draufstehen sollen. Größe nur angeben, wenn die Person eine nennt.',
+      description: `Entwirft ein Sharepic (Social-Media-Grafik im Design der Grünen) und zeigt es als interaktives Widget: dort wird es gezeichnet, geprüft und mit einem Klick als Design gespeichert, mit Link ins Grünerator-Studio. Übergib in "auftrag" Thema, Kernaussage und alle Fakten, Zahlen, Daten und Orte, die draufstehen sollen; Texte, die wörtlich draufstehen sollen, in Anführungszeichen. Form und Vorlage sind optional: ohne sie wählt der Grünerator selbst. Größe nur angeben, wenn die Person eine nennt. Gemalte KI-Bilder entstehen hier nicht: Fotos kommen aus der Stockfoto-Suche, sonst ist der Hintergrund eine Markenfarbe.`,
       inputSchema: {
         auftrag: z
           .string()
@@ -172,31 +306,68 @@ export function registerSharepicApp(server: McpServer, opts: SharepicAppOptions)
           .min(1)
           .max(2000)
           .describe('Was das Sharepic sagen soll, mit allen Fakten'),
+        form: mcpFormSchema
+          .optional()
+          .describe(
+            `Bauform, nur wenn die Person sie nennt oder ihr sie vorgeschlagen und sie zugestimmt hat. Fehlt dem Auftrag das Material dafür, nimmt der Grünerator eine passende andere oder fragt nach. Formen: ${formList}`
+          ),
+        vorlage: z
+          .string()
+          .trim()
+          .min(1)
+          .max(80)
+          .optional()
+          .describe(
+            'Id einer Vorlage aus sharepic_vorlagen; dann gilt deren Form, "form" entfällt'
+          ),
         groesse: sharepicSizeSchema.optional().describe('Seitenverhältnis, Standard 4:5'),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       _meta: widgetMeta(null),
     },
-    guarded('create_sharepic', async ({ auftrag, groesse }) => {
-      let draft: Awaited<ReturnType<typeof draftSharepic>>;
+    guarded('create_sharepic', async ({ auftrag, form, vorlage: vorlageId, groesse }) => {
+      const sizes = groesse ? [groesse] : sharepicSizeSchema.options;
+      let vorlage: SharepicVorlage | null = null;
+      if (vorlageId) {
+        const found = getSharepicVorlage(vorlageId);
+        // Only the person's own country: the other country's design is not one they can use.
+        if (!found || found.locale !== locale) {
+          return text(
+            `Unbekannte Vorlage "${vorlageId}". Hol die Ids mit sharepic_vorlagen.`,
+            true
+          );
+        }
+        vorlage = found;
+      }
+      let draft: SharepicDraftResponse;
       try {
-        draft = await draftSharepic(
-          auftrag,
-          locale,
-          null,
-          [],
-          paintersFor(userId),
-          null,
-          auftrag,
-          null,
-          null,
-          true,
-          requestedBrand(auftrag),
-          false,
-          auftrag,
-          false,
-          groesse ? [groesse] : sharepicSizeSchema.options
-        );
+        draft = vorlage
+          ? await draftFromVorlage({
+              vorlage,
+              prompt: auftrag,
+              brief: auftrag,
+              locale,
+              photos: [],
+              painters: paintersFor(userId),
+              sizes,
+            })
+          : await draftSharepic(
+              auftrag,
+              locale,
+              null,
+              [],
+              paintersFor(userId),
+              form ?? null,
+              auftrag,
+              null,
+              null,
+              true,
+              requestedBrand(auftrag),
+              false,
+              auftrag,
+              false,
+              sizes
+            );
       } catch (err) {
         if (!(err instanceof DraftFailedError)) throw err;
         log.warn(`draft failed: ${err.message}`);
@@ -205,29 +376,73 @@ export function registerSharepicApp(server: McpServer, opts: SharepicAppOptions)
           true
         );
       }
-      const headline = sharepicHeadline(draft.spec);
-      const slides = draft.spec.slides.length;
-      return {
-        content: [
-          {
-            type: 'text' as const,
-            text: [
-              `Sharepic entworfen${headline ? `: „${headline}“` : ''} (${slides === 1 ? 'ein Bild' : `Karussell mit ${slides} Bildern`}).`,
-              draft.hinweis ?? null,
-              'Das Widget zeichnet und prüft es; dort speichert die Person es und öffnet es im Studio. Zeigt der Client kein Widget, lässt sich das Sharepic im Grünerator-Chat erstellen.',
-            ]
-              .filter(Boolean)
-              .join('\n'),
-          },
-        ],
-        structuredContent: {
-          spec: draft.spec,
-          attributions: draft.attributions,
-          brief: auftrag,
-          photoUrls: await widgetPhotoUrls(draft.spec),
-          appBase,
-        },
-      };
+      return draftResult(userId, appBase, draft, auftrag, { vorlage });
+    })
+  );
+
+  server.registerTool(
+    'sharepic_ueberarbeiten',
+    {
+      title: 'Sharepic überarbeiten',
+      description:
+        'Überarbeitet einen Sharepic-Entwurf aus create_sharepic oder sharepic_ueberarbeiten nach dem Wunsch der Person (kürzere Überschrift, anderes Foto, andere Farbe, eine Seite mehr …) und zeigt das Ergebnis als neues Widget. Aufbau und Inhalte bleiben, soweit der Wunsch sie nicht ändert. Ändert nur den Entwurf: gespeicherte Designs bleiben unberührt, gespeichert wird wieder im Widget. Was nicht umsetzbar war, steht im Ergebnis. Gemalte KI-Bilder entstehen auch hier nicht.',
+      inputSchema: {
+        entwurf: z
+          .string()
+          .trim()
+          .min(1)
+          .max(80)
+          .describe('Der Entwurf aus dem letzten Ergebnis ("sharepic-draft:…"), nie raten'),
+        wunsch: z
+          .string()
+          .trim()
+          .min(1)
+          .max(2000)
+          .describe(
+            'Was sich ändern soll, in den Worten der Person; Texte, die wörtlich draufstehen sollen, in Anführungszeichen'
+          ),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+      _meta: widgetMeta(null),
+    },
+    guarded('sharepic_ueberarbeiten', async ({ entwurf, wunsch }) => {
+      const stored = await loadMcpSharepicDraft(userId, entwurf);
+      if (!stored) {
+        return text(
+          'Diesen Entwurf gibt es nicht (mehr): Entwürfe gelten 24 Stunden. Entwirf das Sharepic mit create_sharepic neu.',
+          true
+        );
+      }
+      let draft: SharepicDraftResponse & { offen?: string };
+      try {
+        draft = await draftSharepic(
+          wunsch,
+          stored.spec.locale,
+          stored.spec,
+          [],
+          paintersFor(userId),
+          null,
+          wunsch,
+          null,
+          null,
+          false,
+          null,
+          false,
+          wunsch,
+          true
+        );
+      } catch (err) {
+        if (!(err instanceof DraftFailedError)) throw err;
+        log.warn(`revision failed: ${err.message}`);
+        return text(
+          `Das Sharepic konnte nicht überarbeitet werden: ${draftFailedBody(err).error}`,
+          true
+        );
+      }
+      // The review checks the result against everything asked for so far, within sharepic_review's cap.
+      const change = `\n\nÄnderung: ${wunsch}`;
+      const brief = `${stored.brief.slice(0, Math.max(0, BRIEF_MAX - change.length))}${change}`;
+      return draftResult(userId, appBase, draft, brief.slice(0, BRIEF_MAX), { revised: true });
     })
   );
 
@@ -238,7 +453,7 @@ export function registerSharepicApp(server: McpServer, opts: SharepicAppOptions)
       description: 'Intern: das Widget lässt ein gerendertes Sharepic gegen den Auftrag prüfen.',
       inputSchema: {
         spec: z.record(z.string(), z.unknown()),
-        brief: z.string().trim().min(1).max(2000),
+        brief: z.string().trim().min(1).max(BRIEF_MAX),
         image: z.string().startsWith('data:image/').max(3_000_000),
       },
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
