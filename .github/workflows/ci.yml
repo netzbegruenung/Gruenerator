@@ -11,9 +11,8 @@ on:
   # gemergt, ohne je getypecheckt oder reviewt worden zu sein (#3100).
   #
   # Der Preis dafuer ist gering: von ~400 PRs waren 14 gestapelt, und keiner
-  # zielte je auf einen langlebigen Branch — `test-branch` wird per push
-  # synchronisiert (sync-test-branch.yml), nicht per PR. `push:` bleibt auf
-  # master beschraenkt.
+  # zielte je auf einen langlebigen Branch. `push:` bleibt auf master
+  # beschraenkt.
   pull_request:
   # Required for the merge queue: GitHub builds each queued PR on a temporary
   # `gh-readonly-queue/*` branch and fires `merge_group`. Without this trigger

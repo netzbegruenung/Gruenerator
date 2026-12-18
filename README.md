@@ -207,7 +207,7 @@ Professional subtitle generation for videos:
 
 ## Monorepo Structure
 
-This is a **pnpm + Turborepo** monorepo: 6 apps, 16 packages, and 5 services.
+This is a **pnpm + Turborepo** monorepo: 6 apps, 16 packages, and 7 services.
 
 ### Apps
 
@@ -250,6 +250,8 @@ This is a **pnpm + Turborepo** monorepo: 6 apps, 16 packages, and 5 services.
 | `services/nango`         | Self-hosted OAuth broker for third-party connectors            |
 | `services/ota`           | Self-hosted OTA update server for `apps/mobile` (xprem)        |
 | `services/browser-agent` | Headless Chromium backend for the chat tool „Website erkunden“ |
+| `services/canvas-render` | Server-side PNG rendering for canvas designs                   |
+| `services/reel-render`   | HyperFrames worker for rendering video reels                   |
 
 User documentation lives in `documentation/` (Docusaurus, deployed to [doku.gruenerator.eu](https://doku.gruenerator.eu/)).
 

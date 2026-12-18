@@ -205,7 +205,7 @@ Im beschränkten DE-Kontext fällt jede Large-4-Stufe weg (`filterLarge4Stages`)
 
 - **NEVER `git stash`/`git stash pop`** — causes merge conflicts, loses work. Commit to a branch instead.
 - **Before PR**: `git fetch origin master` to ensure fresh remote ref.
-- **Regular merge only** (not squash). `test-branch` is long-lived; squash breaks commit identity.
+- **Regular merge only** (not squash). Squash breaks commit identity of stacked branches.
 - **PR merges require admin.** Ohne `--admin` scheitert `gh pr merge`. Mergen nur auf ausdrücklichen Wunsch der Person, dann `gh pr merge <nr> --merge --admin`.
 - **Gestapelte PRs: zwei Arten, zwei Wege.** `gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/netzbegruenung/Gruenerator/pulls/<nr> --jq .stack` sagt, welche vorliegt.
   - **Nativer Stack** (`.stack` gesetzt, z. B. `{"base":{"ref":"master"},"position":2}`): `gh pr merge` und `PUT …/pulls/<nr>/merge` werden abgelehnt („part of a stack“), die Basis lässt sich nicht umhängen. Gemergt wird über `gh api -X PUT repos/netzbegruenung/Gruenerator/pulls/<nr>/merge-async -f merge_method=merge -f merge_action=direct_merge -F bypass_rules=true`; das Ziel ist `.stack.base` (master), auch wenn `base.ref` noch den unteren Branch zeigt. Die PRs darüber hängt GitHub nach dem Merge selbst um.
@@ -253,7 +253,7 @@ gh api graphql -f query='{repository(owner:"netzbegruenung",name:"Gruenerator"){
 
 Leeres Array = kein Schlüsselwort erkannt. Steht es, erscheint es auch als „Linked issues" in der PR-Seitenleiste.
 
-**Automatisch geschlossen wird nur beim Merge in `master`.** Ein PR gegen einen anderen Branch (`test-branch`, oder der Basis-PR eines Stapels) lässt das Issue offen — und die Verknüpfung **entsteht dabei gar nicht erst**: GitHub wertet Body-Schlüsselwörter nur aus, solange der PR gegen den Default-Branch läuft. Am 15.09.2026 an #3300 gemessen (Basis `feat/gruenerator-voice`, `Closes #3295, closes #3296` korrekt im Body): `closingIssuesReferences` lieferte `[]`. Sie entsteht erst, wenn der PR auf `master` umgehängt wird — beim Merge des Basis-PRs passiert das automatisch.
+**Automatisch geschlossen wird nur beim Merge in `master`.** Ein PR gegen einen anderen Branch (etwa der Basis-PR eines Stapels) lässt das Issue offen — und die Verknüpfung **entsteht dabei gar nicht erst**: GitHub wertet Body-Schlüsselwörter nur aus, solange der PR gegen den Default-Branch läuft. Am 15.09.2026 an #3300 gemessen (Basis `feat/gruenerator-voice`, `Closes #3295, closes #3296` korrekt im Body): `closingIssuesReferences` lieferte `[]`. Sie entsteht erst, wenn der PR auf `master` umgehängt wird — beim Merge des Basis-PRs passiert das automatisch.
 
 **Bei einem gestapelten PR gehört das Schlüsselwort deshalb in die Commit-Message.** Dort schließt es sein Issue, sobald der Commit `master` erreicht, unabhängig von Basis und Merge-Reihenfolge; beides gleichzeitig zu setzen schadet nicht. Nachgesehen wird dann am Commit statt am PR, denn `closingIssuesReferences` bleibt bei dieser Variante leer:
 
