@@ -115,7 +115,9 @@ export const PINNED = GEMMA_31B_ON_MELIOUS_SPEED;
 const REASONING = 'medium' as const;
 /** Another model for a draft Gemma could not finish — not just its other host. Keeps
  *  its own low reasoning: the rescue is the fast way out, not a second long think. */
-const RESCUE = MISTRAL_LARGE_4;
+// Nur `{provider, model}`: der Katalogeintrag trägt auch `contextWindow`, das
+// in `pinned` nichts verloren hat.
+const RESCUE = { provider: MISTRAL_LARGE_4.provider, model: MISTRAL_LARGE_4.model } as const;
 const RESCUE_ATTEMPTS = 2;
 
 /** No slide with a background kind and typed items: nothing the person asked for went wrong. */
