@@ -4,6 +4,7 @@ import {
   GEMMA_31B_ON_MELIOUS_SPEED,
   GEMMA_31B_ON_MELIOUS_SPEED_CONTEXT_WINDOW,
 } from '../../ai/gemmaHosts.js';
+import { SPEED_ROUTE } from '../../ai/tierRoutes.js';
 
 /**
  * Feste Grenzen des Bundestag-Q&A. Alle Zahlen stehen hier und nirgends sonst,
@@ -17,6 +18,10 @@ import {
  * und `budget.vitest.ts` hält fest, dass die Lane selbst eine Zeile hat.
  */
 export const READ_CONTEXT_TOKENS_BY_MODEL: Record<string, number> = {
+  // Route „Speed" (seit 18.12.2026). Nano meldet 1M, nachgemessen ist das nicht:
+  // dasselbe Fenster wie sein Ausweich `:speed`, damit Lesefenster und Budgets
+  // sich durch den Wechsel nicht ändern.
+  [SPEED_ROUTE.model]: GEMMA_31B_ON_MELIOUS_SPEED_CONTEXT_WINDOW,
   [GEMMA_31B_ON_MELIOUS_SPEED.model]: GEMMA_31B_ON_MELIOUS_SPEED_CONTEXT_WINDOW,
   [GEMMA_31B_ON_MELIOUS.model]: GEMMA_31B_ON_MELIOUS.contextWindow,
   [GEMMA_31B_ON_CORTECS.model]: GEMMA_31B_ON_CORTECS.contextWindow,

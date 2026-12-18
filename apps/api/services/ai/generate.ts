@@ -43,7 +43,7 @@ import { GEMMA_31B_PRIMARY } from './gemmaHosts.js';
 import { intermediateLane } from './intermediateLanes.js';
 import { genericFallbackForContext, laneFallback, laneTarget, resolveLane } from './lanes.js';
 import { retireLiteLLM } from './litellmRetired.js';
-import { currentRestrictLarge4, isLarge4Target } from './modelCostPolicy.js';
+import { currentRestrictLarge4, filterLarge4Stages, isLarge4Target } from './modelCostPolicy.js';
 import { jsonCandidatesFromText } from './structuredParsing.js';
 
 import type { IntermediateLaneId } from './intermediateLanes.js';
@@ -118,7 +118,8 @@ export interface AiCall {
    * and the failover chain still runs — on each provider's own default model,
    * wie es der Umschlag für einen gepinnten Aufruf tat.
    */
-  pinned?: IntermediateLaneId | { provider: ProviderName; model: string };
+  pinned?:
+    IntermediateLaneId | { provider: ProviderName; model: string; fallback?: readonly ModelRef[] };
   /** Feeds the platform-specific sampling table (`services/ai/config.ts`). */
   platforms?: readonly string[];
   /**
@@ -223,12 +224,17 @@ function targetFor(call: AiCall): { provider: ProviderName; model: string | null
 /**
  * A pinned call has no lane row to read a chain off, and asking `resolveLane`
  * for one would produce the "nobody routed this" warning the pin exists to
- * answer. It gets the generic chain (`GENERIC_FALLBACK`), die, die jeder
- * gepinnte Typ über den Umschlag erreichte. Im beschränkten DE-Kontext entfällt
- * die Large-4-Stufe — siehe genericFallbackForContext.
+ * answer. Ein Pin, der seine Kette selbst trägt — eine Route aus
+ * `tierRoutes.ts` oder eine Stufe aus `INTERMEDIATE_LANES` —, bekommt diese;
+ * ein nacktes `{provider, model}` die generische (`GENERIC_FALLBACK`), die,
+ * die jeder gepinnte Typ über den Umschlag erreichte. Im beschränkten
+ * DE-Kontext entfällt die Large-4-Stufe.
  */
 function fallbackFor(call: AiCall): readonly ModelRef[] {
-  return call.pinned == null ? laneFallback(resolveLane(call.lane)) : genericFallbackForContext();
+  if (call.pinned == null) return laneFallback(resolveLane(call.lane));
+  const own =
+    typeof call.pinned === 'string' ? intermediateLane(call.pinned).fallback : call.pinned.fallback;
+  return own ? filterLarge4Stages(own) : genericFallbackForContext();
 }
 
 /**

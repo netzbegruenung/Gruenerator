@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import { AiProviderError } from '../../providers/providerErrors.js';
 import { GEMMA_31B_ALTERNATE, GEMMA_31B_PRIMARY } from '../gemmaHosts.js';
+import { SPEED_ROUTE } from '../tierRoutes.js';
 
 const executeProvider = vi.fn();
 
@@ -383,10 +384,9 @@ describe('pinned targets', () => {
   it('takes provider and model from the named intermediate stage', async () => {
     await aiText({ lane: 'chat_intent_classification', pinned: 'standard', prompt: 'x' });
 
-    // Seit 19.11.2026 Gemma `:speed` auf Melious (vorher GreenPT Small 3.2,
-    // Median 8,4 s) — siehe MELIOUS_GEMMA_4_SPEED in intermediateLanes.ts.
-    expect(callAt(0).provider).toBe('melious');
-    expect(callAt(0).data.options.model).toBe('gemma-4-31b:speed');
+    // Seit 18.12.2026 die Route „Speed" (services/ai/tierRoutes.ts).
+    expect(callAt(0).provider).toBe('mistral');
+    expect(callAt(0).data.options.model).toBe('mistral-5-nano');
   });
 
   it('takes a literal pair for the call sites that name one', async () => {
@@ -436,19 +436,42 @@ describe('pinned targets', () => {
     expect(callAt(0).data.type).toBe('chat_rerank');
   });
 
-  it('still fails over, on the generic chain and the model each stage names', async () => {
+  it("still fails over, on the stage's own chain and the model each stage names", async () => {
     executeProvider.mockResolvedValueOnce({ content: '', success: true });
     executeProvider.mockResolvedValueOnce(answered('Vom Fallback'));
 
     await aiText({ lane: 'chat_quality_gate', pinned: 'standard', prompt: 'x' });
 
-    // Die Fassaden-Kette ist GENERIC_FALLBACK ohne den Primär — mit Melious
-    // vorne ist der zweite Gemma-Host der zweite Halt. Diese Kette ist NICHT die
-    // `fallback`-Kette der Stufe: die greift auf dem direkten Weg
-    // (`getIntermediateModel`), diese hier auf dem Fassaden-Weg.
-    expect(callAt(0).provider).toBe(GEMMA_31B_PRIMARY.provider);
-    expect(callAt(1).provider).toBe(GEMMA_31B_ALTERNATE.provider);
-    expect(callAt(1).data.options.model).toBe(GEMMA_31B_ALTERNATE.model);
+    // Seit 18.12.2026 nimmt ein gepinnter Aufruf die Kette seiner Stufe — auf
+    // dem Fassaden-Weg dieselbe wie auf dem direkten (`getIntermediateModel`):
+    // hinter Nano Gemma `:speed`.
+    expect(callAt(0).provider).toBe('mistral');
+    expect(callAt(1).provider).toBe('melious');
+    expect(callAt(1).data.options.model).toBe('gemma-4-31b:speed');
+  });
+
+  it('fails over on the chain a pinned route carries', async () => {
+    executeProvider.mockResolvedValueOnce({ content: '', success: true });
+    executeProvider.mockResolvedValueOnce(answered('Vom Fallback'));
+
+    await aiText({ lane: 'briefing', pinned: SPEED_ROUTE, prompt: 'x' });
+
+    expect(callAt(0).data.options.model).toBe('mistral-5-nano');
+    expect(callAt(1).data.options.model).toBe('gemma-4-31b:speed');
+  });
+
+  it('keeps the generic chain for a bare provider/model pin', async () => {
+    executeProvider.mockResolvedValueOnce({ content: '', success: true });
+    executeProvider.mockResolvedValueOnce(answered('Vom Fallback'));
+
+    await aiText({
+      lane: 'text_adjustment',
+      pinned: { provider: 'mistral', model: 'mistral-small-latest' },
+      prompt: 'x',
+    });
+
+    expect(callAt(1).provider).toBe(GEMMA_31B_PRIMARY.provider);
+    expect(callAt(1).data.options.model).toBe(GEMMA_31B_PRIMARY.model);
   });
 });
 
