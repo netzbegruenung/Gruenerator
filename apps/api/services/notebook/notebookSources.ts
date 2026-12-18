@@ -309,6 +309,17 @@ function matchesFilter(row: NotebookSourceRow, filter: SourceFilter | undefined)
   return true;
 }
 
+/** Die Zeilen zu `ids`, gefiltert, ohne Sortierung. Gelöschte Dokumente fehlen. */
+export async function sourceRowsFor(
+  db: Pick<PostgresService, 'query'>,
+  ids: readonly string[],
+  filter?: SourceFilter,
+  opts: { withChars?: boolean } = {}
+): Promise<NotebookSourceRow[]> {
+  const rows = await fetchDocumentMetadata(db, ids, opts);
+  return rows.map(toSourceRow).filter((r) => matchesFilter(r, filter));
+}
+
 /** Alle Quellen eines Notebooks, gefiltert und sortiert — ohne Seitengrenze. */
 export async function allNotebookSources(
   input: {
@@ -320,17 +331,15 @@ export async function allNotebookSources(
   deps: Pick<NotebookSourcesDeps, 'db' | 'helper'>
 ): Promise<NotebookSourceRow[]> {
   const links = await deps.helper.getCollectionDocuments(input.collectionId);
-  const rows = await fetchDocumentMetadata(
+  const rows = await sourceRowsFor(
     deps.db,
     links.map((l) => l.document_id),
+    input.filter,
     { withChars: true }
   );
   const sortBy = input.sortBy ?? 'date';
   const order = input.order ?? (DESC_BY_DEFAULT.has(sortBy) ? 'desc' : 'asc');
-  return rows
-    .map(toSourceRow)
-    .filter((r) => matchesFilter(r, input.filter))
-    .sort(compareRows(sortBy, order));
+  return rows.sort(compareRows(sortBy, order));
 }
 
 export async function listNotebookSources(
@@ -827,6 +836,8 @@ export interface Passage {
   score: number;
   hasTerm: boolean;
   text: string;
+  /** `published_at` der Fundstelle, soweit die Sammlung eines führt. */
+  date?: string | null | undefined;
 }
 
 /** Standardlänge eines Passagen-Auszugs. */

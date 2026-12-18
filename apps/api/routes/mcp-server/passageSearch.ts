@@ -31,6 +31,11 @@ import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelp
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { getQdrantDocumentService } from '../../services/document-services/DocumentSearchService/index.js';
 import {
+  filterNotebookDocs,
+  loadNotebookDocs,
+  notebookDocDay,
+} from '../../services/notebook/notebookFacets.js';
+import {
   fetchDocumentLinks,
   findPassages,
   passageExcerpt,
@@ -46,6 +51,7 @@ import {
   resolveSystemCollection,
   type SystemNotebookSourcesDeps,
 } from '../../services/notebook/systemNotebookSources.js';
+import { priorityBoost } from '../../services/search/priority.js';
 import { collapseAliasDuplicates } from '../chat/agents/directSearchExecutors.js';
 import { formatRelevance } from '../chat/agents/searchFormatting.js';
 import { checkNotebookAccess } from '../notebook/notebookAccess.js';
@@ -57,6 +63,7 @@ export const PASSAGE_TARGETS_MAX = 5;
 const FULL_TEXT_MAX = 2400;
 
 export type PassageDetail = 'concise' | 'full';
+export type PassageSort = 'relevance' | 'date_desc' | 'date_asc';
 
 export interface PassageHit {
   ref: string | null;
@@ -71,6 +78,8 @@ export interface PassageHit {
   page: number | null;
   charStart: number | null;
   charEnd: number | null;
+  /** Datum der Quelle (JJJJ-MM-TT), soweit bekannt. */
+  date: string | null;
   score: number;
   relevance: string;
   matched: boolean;
@@ -99,6 +108,11 @@ export interface PassageSearchInput {
   perSource?: number;
   detail?: PassageDetail;
   rerank?: boolean;
+  /**
+   * `date_*` ordnet die relevantesten Treffer nach Datum — es holt nicht die
+   * neuesten Quellen. Für „nur aus 2025" `filters.date_from`/`date_to`.
+   */
+  sortBy?: PassageSort;
 }
 
 export interface PassageSearchDeps {
@@ -111,10 +125,14 @@ export interface PassageSearchDeps {
 
 let helperSingleton: NotebookQdrantHelper | null = null;
 
+export function getNotebookHelper(): NotebookQdrantHelper {
+  return (helperSingleton ??= new NotebookQdrantHelper());
+}
+
 function defaultDeps(): PassageSearchDeps {
   return {
     documentService: getQdrantDocumentService(),
-    helper: (helperSingleton ??= new NotebookQdrantHelper()),
+    helper: getNotebookHelper(),
     access: async (id, userId) => await checkNotebookAccess(id, userId),
     db: getPostgresInstance(),
     rerank: rerankNotebookResults,
@@ -203,27 +221,56 @@ async function searchCollection(
         score: tc.similarity ?? doc.similarity_score,
         hasTerm: tc.has_term === true,
         text: tc.text ?? tc.preview,
+        date: doc.published_at ?? null,
       };
     })
   );
 }
 
+/**
+ * Ein eigenes Notebook: Filter wählen die Quellen vorab aus (Postgres-Zeile
+ * und Priorität, `notebookFacets.ts`), die Suche läuft nur über sie. Die
+ * Priorität wirkt wie im Notebook-Chat als kleiner Bonus in der Sortierung.
+ */
 async function searchNotebook(
   id: string,
   userId: string,
-  input: { query: string; mode: FindMode; limit: number; rerank: boolean },
+  input: {
+    query: string;
+    mode: FindMode;
+    limit: number;
+    rerank: boolean;
+    filters: SubcategoryFilters | undefined;
+  },
   deps: PassageSearchDeps
 ): Promise<TargetPassage[]> {
   const access = await deps.access(id, userId);
   if (!access.exists || !access.canRead) throw new Error(NOT_FOUND);
-  const documentIds = (await deps.helper.getCollectionDocuments(id)).map((d) => d.document_id);
-  if (documentIds.length === 0) return [];
-  const { passages } = await findPassages({ documentIds, ...input, userId }, deps);
+  const docs = filterNotebookDocs(
+    await loadNotebookDocs(id, deps),
+    input.filters as Record<string, string | string[]> | undefined
+  );
+  if (docs.length === 0) return [];
+  const byId = new Map(docs.map((d) => [d.row.id, d]));
+  const { query, mode, limit, rerank } = input;
+  const { passages } = await findPassages(
+    { documentIds: [...byId.keys()], query, mode, limit, rerank, userId },
+    deps
+  );
   const links = await fetchDocumentLinks(
     deps.db,
     passages.map((p) => p.sourceId)
   );
-  return passages.map((p) => ({ ...p, target: id, url: links.get(p.sourceId) ?? null }));
+  return passages.map((p) => {
+    const doc = byId.get(p.sourceId);
+    return {
+      ...p,
+      score: p.score + priorityBoost(doc?.priority),
+      date: doc ? notebookDocDay(doc) : null,
+      target: id,
+      url: links.get(p.sourceId) ?? null,
+    };
+  });
 }
 
 type ResolvedTarget =
@@ -287,7 +334,12 @@ export async function searchPassages(
         deps
       );
     }
-    return await searchNotebook(t.id, input.userId!, { query, mode, limit, rerank }, deps);
+    return await searchNotebook(
+      t.id,
+      input.userId!,
+      { query, mode, limit, rerank, filters: input.filters },
+      deps
+    );
   });
   const settled = await Promise.allSettled(runs);
 
@@ -311,6 +363,19 @@ export async function searchPassages(
     limit,
     perSource
   ).map((p) => p.original);
+  if (input.sortBy === 'date_desc' || input.sortBy === 'date_asc') {
+    const sign = input.sortBy === 'date_asc' ? 1 : -1;
+    const day = (p: TargetPassage) => p.date?.slice(0, 10) ?? null;
+    // Stabil: gleiches oder fehlendes Datum behält die Relevanzfolge; ohne Datum hinten.
+    picked.sort((a, b) => {
+      const da = day(a);
+      const db = day(b);
+      if (da === db) return 0;
+      if (da === null) return 1;
+      if (db === null) return -1;
+      return sign * da.localeCompare(db);
+    });
+  }
 
   const results = picked.map((p, i): PassageHit => {
     const text = p.text.trim();
@@ -325,6 +390,7 @@ export async function searchPassages(
       page: p.pageNumber,
       charStart: p.charStart,
       charEnd: p.charEnd,
+      date: p.date?.slice(0, 10) ?? null,
       score: Math.round(p.score * 1000) / 1000,
       relevance: formatRelevance(p.score),
       matched: p.hasTerm,
@@ -340,6 +406,7 @@ export async function searchPassages(
 export function renderPassages(result: PassageSearchResult): string {
   const lines = result.results.map((r) => {
     const where = [
+      r.date ? r.date : null,
       r.page !== null ? `S. ${r.page}` : null,
       r.charStart !== null ? `Zeichen ${r.charStart}–${r.charEnd ?? '?'}` : null,
     ]

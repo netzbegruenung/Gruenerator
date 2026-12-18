@@ -19,6 +19,9 @@ function makeDeps(opts: {
   fail?: Record<string, string>;
   notebookDocs?: DocumentResult[];
   canRead?: boolean;
+  /** Postgres-Zeilen der Notebook-Quellen; Standard: doc-1 ohne Metadaten. */
+  rows?: Array<Record<string, unknown>>;
+  links?: Array<{ document_id: string; priority: 'high' | 'low' | null }>;
 }) {
   const search = vi.fn(async (params: { options: Record<string, unknown>; filters?: unknown }) => {
     const target = String(
@@ -35,7 +38,9 @@ function makeDeps(opts: {
       getSystemDocumentFullTextByUrl: vi.fn(),
     } as unknown as PassageSearchDeps['documentService'],
     helper: {
-      getCollectionDocuments: vi.fn(async () => [{ document_id: 'doc-1' }]),
+      getCollectionDocuments: vi.fn(
+        async () => opts.links ?? [{ document_id: 'doc-1', priority: null }]
+      ),
       getNotebookCollection: vi.fn(),
     } as unknown as PassageSearchDeps['helper'],
     access: vi.fn(async () => ({
@@ -44,10 +49,26 @@ function makeDeps(opts: {
       canRead: opts.canRead !== false,
       canEdit: true,
     })),
-    db: { query: vi.fn(async () => []) } as unknown as PassageSearchDeps['db'],
+    db: {
+      query: vi.fn(async (sql: string) =>
+        sql.includes('metadata') ? (opts.rows ?? [row('doc-1')]) : []
+      ),
+    } as unknown as PassageSearchDeps['db'],
     rerank: vi.fn() as unknown as PassageSearchDeps['rerank'],
   };
   return { deps, search };
+}
+
+function row(id: string, over: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id,
+    title: id,
+    source_type: 'manual',
+    document_type: 'upload',
+    created_at: '2026-01-10T00:00:00Z',
+    metadata: {},
+    ...over,
+  };
 }
 
 const programm = fakeSearchDoc(PROG, 'Regierungsprogramm 2025', 0.82, [
@@ -192,6 +213,107 @@ describe('searchPassages', () => {
     const full = await searchPassages({ ...base, detail: 'full' }, deps);
     expect(concise.results[0]!.text).toBeUndefined();
     expect(full.results[0]!.text).toContain('Sicherheitstempo');
+  });
+
+  describe('Notebook-Filter', () => {
+    const chunk = (id: string, similarity: number) => ({
+      ...fakeSearchDoc(id, id, similarity, [
+        { chunk_index: 0, text: `Radwege in ${id}.`, similarity },
+      ]),
+      document_id: id,
+    });
+    const rows = [
+      row('kt', { metadata: { doc_meta: { gremium: 'Kreistag', date: '2024-03-18' } } }),
+      row('sr', { metadata: { doc_meta: { gremium: 'Stadtrat', date: '2025-06-01' } } }),
+    ];
+    const links = [
+      { document_id: 'kt', priority: null },
+      { document_id: 'sr', priority: null },
+    ];
+
+    it('sucht nur in den Quellen, die zum Filter passen', async () => {
+      const { deps, search } = makeDeps({ rows, links, notebookDocs: [chunk('kt', 0.8)] });
+      await searchPassages(
+        {
+          query: 'Radwege',
+          targets: ['nb-1'],
+          userId: 'u1',
+          allowedCollections: ALLOWED,
+          filters: { gremium: 'kreistag' },
+        },
+        deps
+      );
+      const call = search.mock.calls[0] as unknown as [{ filters: { documentIds: string[] } }];
+      expect(call[0].filters.documentIds).toEqual(['kt']);
+    });
+
+    it('filtert nach Zeitraum über das Dokumentdatum', async () => {
+      const { deps, search } = makeDeps({ rows, links, notebookDocs: [chunk('sr', 0.8)] });
+      await searchPassages(
+        {
+          query: 'Radwege',
+          targets: ['nb-1'],
+          userId: 'u1',
+          allowedCollections: ALLOWED,
+          filters: { date_from: '2025-01-01' },
+        },
+        deps
+      );
+      const call = search.mock.calls[0] as unknown as [{ filters: { documentIds: string[] } }];
+      expect(call[0].filters.documentIds).toEqual(['sr']);
+    });
+
+    it('meldet einen unbekannten Filter statt ungefiltert zu suchen', async () => {
+      const { deps, search } = makeDeps({ rows, links });
+      const out = await searchPassages(
+        {
+          query: 'Radwege',
+          targets: ['nb-1'],
+          userId: 'u1',
+          allowedCollections: ALLOWED,
+          filters: { themes: 'klima' },
+        },
+        deps
+      );
+      expect(search).not.toHaveBeenCalled();
+      expect(out.unavailable[0]!.reason).toContain('themes');
+    });
+
+    it('hebt eine Quelle mit hoher Priorität und trägt ihr Datum', async () => {
+      const { deps } = makeDeps({
+        rows,
+        links: [
+          { document_id: 'kt', priority: 'high' },
+          { document_id: 'sr', priority: null },
+        ],
+        notebookDocs: [chunk('sr', 0.81), chunk('kt', 0.8)],
+      });
+      const out = await searchPassages(
+        { query: 'Radwege', targets: ['nb-1'], userId: 'u1', allowedCollections: ALLOWED },
+        deps
+      );
+      expect(out.results.map((r) => r.sourceId)).toEqual(['kt', 'sr']);
+      expect(out.results[0]!.date).toBe('2024-03-18');
+    });
+
+    it('ordnet mit sortBy=date_desc die Treffer nach Datum', async () => {
+      const { deps } = makeDeps({
+        rows,
+        links,
+        notebookDocs: [chunk('kt', 0.9), chunk('sr', 0.7)],
+      });
+      const out = await searchPassages(
+        {
+          query: 'Radwege',
+          targets: ['nb-1'],
+          userId: 'u1',
+          allowedCollections: ALLOWED,
+          sortBy: 'date_desc',
+        },
+        deps
+      );
+      expect(out.results.map((r) => r.date)).toEqual(['2025-06-01', '2024-03-18']);
+    });
   });
 
   it('meldet Ziele über dem Limit in unavailable, statt sie still zu verwerfen', async () => {

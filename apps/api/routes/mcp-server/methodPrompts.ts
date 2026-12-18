@@ -28,7 +28,7 @@ const CORPUS_WORKFLOW = [
   '1. **Land klären.** DE oder AT — nicht raten. Steht es nicht fest, frage nach.',
   '2. **Ziele wählen.** `gruenerator_search` durchsucht in einem Aufruf mehrere Ziele: `collections` (z. B. `deutschland`, `bundestagsfraktion`, ein Landesverband) und eigene `notebookIds`. Ohne Angabe nur `deutschland`.',
   '3. **Mehrfach suchen, nicht einmal.** 2–4 Varianten des Themas: der wichtigste Begriff allein, dann eine Zusammensetzung, dann ein Synonym. `searchMode:"text"` für Namen, Paragraphen und wörtliche Zitate.',
-  '4. **Vor gefilterter Suche `gruenerator_get_filters` aufrufen.** Filterwerte nie raten — sie unterscheiden sich pro Sammlung.',
+  '4. **Eingrenzen statt durchwühlen.** `gruenerator_get_filters` (mit `collection` oder `notebookId`) nennt die belegten Werte — Thema (`themes`), Person (`persons`), Typ, Zeitraum (`date_from`/`date_to`) —, `filters` grenzt die Suche damit ein. Filterwerte nie raten. „Was ist neu“: Zeitraum filtern und `sortBy:"date_desc"`.',
   '5. **Nachlesen statt raten.** Jeder Treffer trägt `notebookId` und `sourceId`: `notebook_quellen` mit `action="read"` liest den Zusammenhang (`seite` oder `abschnitt.von` = `charStart`), `action="cite"` mit `zitat` prüft ein wörtliches Zitat.',
   '6. **Erst danach schreiben.** Die Synthese ist deine Aufgabe. `unavailable` im Ergebnis heißt „nicht durchsucht“, nicht „steht nicht drin“.',
 ].join('\n');
@@ -36,8 +36,8 @@ const CORPUS_WORKFLOW = [
 const NOTEBOOK_WORKFLOW = [
   '## ABLAUF',
   '',
-  '1. **`notebooks` mit `action="list"`** — die IDs stammen immer von dort, nie aus einer Vermutung.',
-  '2. **`gruenerator_search` mit `notebookIds`** (oder `notebooks` `action="search"` für eines) — liefert Passagen mit `sourceId`, Seite (`page`) und Zeichenbereich (`charStart`–`charEnd`). Hat das Thema mehrere Aspekte, suche je Aspekt einzeln.',
+  '1. **`notebooks` mit `action="list"`** — die IDs stammen immer von dort, nie aus einer Vermutung. `action="overview"` zeigt ohne KI, was drinsteckt: Umfang, Zeitraum, Gremien, Tags, Priorität, neueste Quellen.',
+  '2. **`gruenerator_search` mit `notebookIds`** (oder `notebooks` `action="search"` für eines) — liefert Passagen mit `sourceId`, Seite (`page`) und Zeichenbereich (`charStart`–`charEnd`). Hat das Thema mehrere Aspekte, suche je Aspekt einzeln. `filters` grenzt auf Gremium, Tag, Priorität oder Zeitraum ein (Werte aus `gruenerator_get_filters` mit `notebookId`).',
   '3. **`notebook_quellen` mit `action="read"` und `sourceId`** — den Zusammenhang einer Fundstelle lesen (`seite`, `abschnitt.von` oder eine `section` aus `action="outline"`). Welche Quellen im Notebook liegen, zeigt `action="list"`.',
   '4. **Zitate prüfen: `notebook_quellen` mit `action="cite"` und `zitat`** — bestätigt, dass ein wörtliches Zitat so in der Quelle steht, und liefert seine genaue Fundstelle; mit `claim` statt `zitat` sucht es Sätze, die eine Behauptung belegen könnten.',
   '5. **Mit der Fundstelle belegen.** Nenne je Beleg Titel und Seite bzw. Zeichenbereich aus dem Tool-Ergebnis und nummeriere deine Quellenliste selbst.',
