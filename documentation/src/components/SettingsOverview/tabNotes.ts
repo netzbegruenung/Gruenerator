@@ -133,6 +133,15 @@ export const TAB_NOTES: TabNote[] = [
     ],
   },
   {
+    tab: 'modelle',
+    intro:
+      'Welche KI-Modelle du im Chat nutzt und wohin deine Eingaben gehen. Du legst fest, mit welchem Tier ein neuer Chat startet, welche Tiere im Modellwähler stehen und womit Bilder gemalt werden.',
+    extras: [
+      'Unter **Wohin deine Eingaben gehen** steht für jede Stufe und jede Funktion, welcher Anbieter sie bearbeitet und wer einspringt, wenn er ausfällt. Die Liste kommt direkt aus dem Routing des Servers, sie ist also immer aktuell.',
+      'Notebook-Antworten, Dokumente, Sharepics und die übrigen Funktionen haben feste Modelle; die Wahl im Chat gilt nur für den Chat.',
+    ],
+  },
+  {
     tab: 'benachrichtigungen',
     intro:
       'Worüber und wie du informiert wirst. Am einfachsten wählst du eine der drei Stufen; wer es genauer mag, schaltet jede Meldungsart einzeln pro Kanal.',

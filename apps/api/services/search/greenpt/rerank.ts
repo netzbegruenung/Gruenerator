@@ -63,7 +63,7 @@ export interface RerankResultItem {
   text: string;
 }
 
-const RERANK_MODEL = 'green-rerank';
+export const RERANK_MODEL = 'green-rerank';
 
 /**
  * Hard ceiling per call: `fetch` has no default timeout, and a hang would stall

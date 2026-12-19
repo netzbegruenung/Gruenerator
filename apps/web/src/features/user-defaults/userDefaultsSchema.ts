@@ -1,4 +1,4 @@
-import { type UserRole } from '@gruenerator/chat';
+import { type SelectedModel, type UserRole } from '@gruenerator/chat';
 import { type RoleRef } from '@gruenerator/contracts';
 
 export interface UserDefaultsRegistry {
@@ -18,6 +18,13 @@ export interface UserDefaultsRegistry {
      * sie bei jeder Wahl (siehe `ChatConfig.persistActiveRole`).
      */
     activeRole: RoleRef | null;
+  };
+  chat: {
+    /**
+     * Das Modell, mit dem der Wähler startet (Einstellungen → KI-Modelle).
+     * `null` oder fehlend heißt Ausgewogen. Kontoweit wie die Rolle.
+     */
+    defaultModel: SelectedModel | null;
   };
   notifications: Record<string, boolean>;
   boards: Record<string, boolean>;

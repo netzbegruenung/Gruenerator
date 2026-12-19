@@ -61,7 +61,7 @@ function voxtralRequestFields(options: TranscriptionOptions): {
  * successor of the retired `voxtral-mini-2602`. Pinned to the `-3` alias rather
  * than `-latest`, so a generation change stays a deliberate edit here.
  */
-const VOXTRAL_TRANSCRIBE_MODEL = 'voxtral-mini-transcribe-3';
+export const VOXTRAL_TRANSCRIBE_MODEL = 'voxtral-mini-transcribe-3';
 const VOXTRAL_STREAM_MODEL = 'voxtral-mini-transcribe-3';
 
 interface TranscriptionOptions {
