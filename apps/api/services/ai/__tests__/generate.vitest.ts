@@ -46,11 +46,11 @@ describe('aiText', () => {
   });
 
   it('routes through the lane registry', async () => {
-    await aiText({ lane: 'sharepic_zitat', prompt: 'Slogan' });
+    await aiText({ lane: 'board_generation', prompt: 'Board' });
 
     expect(callAt(0).provider).toBe('mistral');
     expect(callAt(0).data.options.model).toBe('mistral-large-4');
-    expect(callAt(0).data.type).toBe('sharepic_zitat');
+    expect(callAt(0).data.type).toBe('board_generation');
   });
 
   it('sends an unknown lane down the default lane rather than failing', async () => {
@@ -152,7 +152,7 @@ describe('aiText', () => {
   it('never retries the primary as its own fallback', async () => {
     executeProvider.mockResolvedValue({ content: '', success: true });
 
-    await aiText({ lane: 'sharepic_zitat', prompt: 'x' }).catch(() => undefined);
+    await aiText({ lane: 'board_generation', prompt: 'x' }).catch(() => undefined);
 
     const providers = executeProvider.mock.calls.map((c) => c[0]);
     expect(new Set(providers).size).toBe(providers.length);

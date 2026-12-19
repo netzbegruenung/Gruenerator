@@ -34,18 +34,7 @@ describe('the lane table', () => {
   // A verdigado alias under the Mistral provider is a 400 on every request:
   // the provider and the model of a lane have to name the same host.
   it('routes structured creation to Mistral Large 4', () => {
-    for (const type of [
-      'board_generation',
-      'canvas_ai_suggest',
-      'sharepic_dreizeilen',
-      'sharepic_zitat',
-      'sharepic_zitat_pure',
-      'sharepic_headline',
-      'sharepic_info',
-      'sharepic_veranstaltung',
-      'sharepic_simple',
-      'sharepic_slider',
-    ]) {
+    for (const type of ['board_generation', 'canvas_ai_suggest']) {
       expect(route(type), type).toEqual({ provider: 'mistral', model: 'mistral-large-4' });
     }
   });
@@ -128,7 +117,7 @@ describe('the lane table', () => {
   it('lets MAIN_LLM_OVERRIDE win over every row', () => {
     // Llama hat seit der Regolo-Abschaltung keinen eigenen Host mehr → Standard.
     expect(
-      laneTarget('sharepic_zitat', {}, { MAIN_LLM_OVERRIDE: 'Llama-3.3-70B-Instruct' })
+      laneTarget('board_generation', {}, { MAIN_LLM_OVERRIDE: 'Llama-3.3-70B-Instruct' })
     ).toEqual({ provider: 'mistral', model: 'Llama-3.3-70B-Instruct' });
   });
 
@@ -143,7 +132,7 @@ describe('the lane table', () => {
 
 describe('resolveLane', () => {
   it('recognises a known type', () => {
-    expect(resolveLane('sharepic_zitat')).toBe('sharepic_zitat');
+    expect(resolveLane('board_generation')).toBe('board_generation');
   });
 
   it('sends an unknown type to the default lane', () => {
@@ -178,10 +167,8 @@ describe('laneFallback', () => {
   });
 
   it('drops the primary from the chain and keeps the rest in order', () => {
-    // Short creative German is what Mistral is best at, so sharepics try it
-    // first; everything else leads with the Gemma 4 primary (gemmaHosts.ts).
+    // Chains lead with the Gemma 4 primary (gemmaHosts.ts).
     const gemma = GEMMA_31B_PRIMARY.provider;
-    expect(laneFallback('sharepic_zitat')[0]?.provider).toBe(gemma); // mistral is primary, so dropped
     expect(laneFallback('default')[0]?.provider).toBe(gemma); // mistral is primary, so dropped
     // image_picker runs on the `standard` stage, the Speed route since
     // 18.12.2026 — and carries its chain: Gemma `:speed` first.

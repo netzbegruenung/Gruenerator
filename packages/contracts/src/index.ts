@@ -75,7 +75,6 @@ export {
   speechContract,
   imagePickerContract,
   sharepicContract,
-  sharepicTextContract,
   unsplashContract,
   notificationsContract,
   memoryContract,
@@ -223,7 +222,6 @@ export * from './schemas/voiceLimits.js';
 export * from './schemas/speech.js';
 export * from './schemas/imagePicker.js';
 export * from './schemas/sharepic.js';
-export * from './schemas/sharepicText.js';
 export * from './schemas/unsplash.js';
 export * from './schemas/notifications.js';
 export * from './schemas/memory.js';

@@ -199,17 +199,6 @@ export const AI_LANES = {
   gruenerator_ask: LANE,
   gruenerator_ask_grundsatz: LANE,
 
-  // — Sharepics: short creative German. Mistral Medium 3.5 writes noticeably
-  //   better slogans and quotes here than GPT-OSS.
-  sharepic_dreizeilen: { provider: 'mistral', model: MISTRAL_LARGE },
-  sharepic_zitat: { provider: 'mistral', model: MISTRAL_LARGE },
-  sharepic_zitat_pure: { provider: 'mistral', model: MISTRAL_LARGE },
-  sharepic_headline: { provider: 'mistral', model: MISTRAL_LARGE },
-  sharepic_info: { provider: 'mistral', model: MISTRAL_LARGE },
-  sharepic_veranstaltung: { provider: 'mistral', model: MISTRAL_LARGE },
-  sharepic_simple: { provider: 'mistral', model: MISTRAL_LARGE },
-  sharepic_slider: { provider: 'mistral', model: MISTRAL_LARGE },
-
   // — Explainables: a source re-told in einfache Sprache as structured JSON.
   explainable: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
 
@@ -281,7 +270,7 @@ export function laneTarget(
 
   const model = overrides.model ?? row.model;
   // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): eine Lane, die
-  // fest auf Large 4 zeigt (default, board_generation, editor_ops_*, sharepic_*,
+  // fest auf Large 4 zeigt (default, board_generation, editor_ops_*,
   // …), läuft im beschränkten Kontext auf dem Gemma-Primär — interne Aufrufe
   // erhalten keine Ultra-Freigabe, auch nicht in einem Ultra-Chat.
   if (currentRestrictLarge4() && isLarge4Target(row.provider, model)) {
@@ -360,13 +349,6 @@ export const GENERIC_FALLBACK: readonly ModelRef[] = [
   { provider: MISTRAL_LARGE_4.provider, model: MISTRAL_LARGE_4.model },
 ];
 
-/** Die Sharepic-Kette: Mistral führt, weil kurzes kreatives Deutsch seine Stärke ist. */
-const SHAREPIC_FALLBACK: readonly ModelRef[] = [
-  { provider: MISTRAL_LARGE_4.provider, model: MISTRAL_LARGE_4.model },
-  { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model },
-  { provider: GEMMA_31B_ALTERNATE.provider, model: GEMMA_31B_ALTERNATE.model },
-];
-
 /**
  * `GENERIC_FALLBACK` für den aktuellen Request-Kontext. DE-Modellkosten-Regel:
  * im beschränkten Kontext entfällt die Large-4-Stufe — bei Ausfall zunächst die
@@ -378,15 +360,13 @@ export function genericFallbackForContext(): readonly ModelRef[] {
 }
 
 /**
- * Failover order after the primary. Two chains: sharepics lead with Mistral
- * because short creative German is what it is best at, everything else leads
- * with the fastest capable lane. Every stage names its model; the primary's
+ * Failover order after the primary: the lane's own chain, else the generic
+ * one. Every stage names its model; the primary's
  * provider is left out (a second model there shares its outage). Im
  * beschränkten DE-Kontext entfällt die Large-4-Stufe.
  */
 export function laneFallback(lane: LaneId): readonly ModelRef[] {
   const row: LaneConfig = AI_LANES[lane];
-  const chain =
-    row.fallback ?? (lane.startsWith('sharepic_') ? SHAREPIC_FALLBACK : GENERIC_FALLBACK);
+  const chain = row.fallback ?? GENERIC_FALLBACK;
   return filterLarge4Stages(chain.filter((stage) => stage.provider !== row.provider));
 }

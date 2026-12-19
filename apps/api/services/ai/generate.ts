@@ -20,9 +20,7 @@
  * `laneFallback`).
  *
  * Die Tabelle ist die einzige Routing-Quelle: die if/else-Kette, die sie
- * ersetzt hat (`providers/providerSelector.ts`), ist gelöscht. Eine Prompt-Config
- * bringt kein `model` und keinen `provider` mit; `promptConfigRouting.vitest.ts`
- * verbietet beides in allen Configs.
+ * ersetzt hat (`providers/providerSelector.ts`), ist gelöscht.
  *
  * Was kein Test abdeckt: ein `type` ohne Zeile in `AI_LANES`.
  * `resolveLane` schickt ihn auf `default` und protokolliert das — richtig für

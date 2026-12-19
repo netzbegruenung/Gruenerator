@@ -8,7 +8,6 @@ import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { env } from './config/env.js';
 import { requireAdminToken } from './middleware/adminTokenMiddleware.js';
 import authMiddleware from './middleware/authMiddleware.js';
-import { deprecatedRoute } from './middleware/deprecatedRoute.js';
 import { jsonBody } from './middleware/jsonBody.js';
 import { rateLimitMiddleware } from './middleware/rateLimitMiddleware.js';
 import { requireAiConsent } from './middleware/requireAiConsent.js';
@@ -137,13 +136,6 @@ import backgroundRemovalRoute from './routes/sharepic/backgroundRemoval.js';
 import campaignCanvasRoute from './routes/sharepic/sharepic_canvas/campaign_canvas.js';
 import { mountCampaignCanvasContractRouter } from './routes/sharepic/sharepic_canvas/campaignCanvasContractRouter.js';
 import imagineLabelCanvasRoute from './routes/sharepic/sharepic_canvas/imagine_label_canvas.js';
-import {
-  handleSharepicTextRequest,
-  handleSliderSmartRequest,
-  type SharepicType,
-} from './routes/sharepic/sharepic_text/index.js';
-import { mountSharepicTextContractRouter } from './routes/sharepic/sharepic_text/sharepicTextContractRouter.js';
-import { type SharepicRequest } from './routes/sharepic/sharepic_text/types.js';
 import { mountSharepicMailContractRouter } from './routes/sharepicMail/sharepicMailContractRouter.js';
 import { mountSheetsContractRouter } from './routes/sheets/sheetsContractRouter.js';
 import { mountSiteBlogContractRouter } from './routes/sites/siteBlogContractRouter.js';
@@ -827,51 +819,6 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/campaign_canvas', requireAuth);
   mountCampaignCanvasContractRouter(app);
   app.use('/api/campaign_canvas', standardMutationLimiter, campaignCanvasRoute);
-  // Sharepic-Textgenerierung.
-  const SHAREPIC_TEXT_TYPES: readonly SharepicType[] = [
-    'dreizeilen',
-    'zitat',
-    'zitat_pure',
-    'info',
-    'veranstaltung',
-    'simple',
-    'slider',
-  ];
-
-  const runSharepicText = async (
-    type: SharepicType,
-    req: Request,
-    res: Response
-  ): Promise<void> => {
-    if (type === 'slider' && (req.body as { smartCount?: unknown })?.smartCount) {
-      await handleSliderSmartRequest(req as SharepicRequest, res);
-      return;
-    }
-    await handleSharepicTextRequest(req as SharepicRequest, res, type);
-  };
-
-  // Auth und Limiter haengen am PRAEFIX und VOR dem Mount: createExpressEndpoints
-  // registriert die Handler direkt auf `app` und erbt keine spaetere
-  // Prefix-Middleware. Ohne diese Zeile waeren die Vertragsrouten offen.
-  app.use('/api/sharepic/text', aiGenerationLimiter, requireAuth, requireAiConsent);
-  mountSharepicTextContractRouter(app);
-
-  // DEPRECATED — die flachen `*_claude`-Pfade bleiben nur, bis das naechste
-  // Mobile-Release und der Desktop-Rebuild draussen sind. Danach ersatzlos
-  // entfernen; kanonisch ist POST /api/sharepic/text/:type.
-  for (const type of SHAREPIC_TEXT_TYPES) {
-    app.post(
-      `/api/${type}_claude`,
-      deprecatedRoute(`/api/sharepic/text/${type}`),
-      aiGenerationLimiter,
-      requireAuth,
-      requireAiConsent,
-      async (req: Request, res: Response): Promise<void> => {
-        await runSharepicText(type, req, res);
-      }
-    );
-  }
-
   app.use('/api/background-removal', aiGenerationLimiter, requireAuth, backgroundRemovalRoute);
 
   // ts-rest contract router for user-created agents — replaces the legacy

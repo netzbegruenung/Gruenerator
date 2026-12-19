@@ -56,7 +56,6 @@ describe('routes.ts mount order', () => {
       { prefix: '/api/image-picker', mount: 'mountImagePickerContractRouter(app)' },
       { prefix: '/api/unsplash', mount: 'mountUnsplashContractRouter(app)' },
       { prefix: '/api/exports', mount: 'mountExportsContractRouter(app)' },
-      { prefix: '/api/sharepic/text', mount: 'mountSharepicTextContractRouter(app)' },
       { prefix: '/api/translation', mount: 'mountTranslationContractRouter(app)' },
       { prefix: '/api/voice', mount: 'mountSpeechContractRouter(app)' },
       { prefix: '/api/trash', mount: 'mountTrashContractRouter(app)' },
@@ -65,8 +64,7 @@ describe('routes.ts mount order', () => {
     ];
 
     for (const { prefix, mount } of cases) {
-      // `requireAuth` need not be the FIRST middleware — /api/sharepic/text
-      // puts `aiGenerationLimiter` in front of it — only in the same call.
+      // `requireAuth` need not be the FIRST middleware — only in the same call.
       const guard = routesSource.search(
         new RegExp(`app\\.use\\('${escapeRegExp(prefix)}',[^)]*requireAuth`)
       );
