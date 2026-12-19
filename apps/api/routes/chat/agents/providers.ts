@@ -19,6 +19,7 @@ import { demoteSlow } from '../../../services/ai/modelHealth.js';
 import {
   GREENPT_GEMMA,
   GREENPT_MISTRAL_MEDIUM,
+  HETZNER_BIENENELFE,
   MISTRAL_5_FLASH,
   MISTRAL_5_NANO,
   MISTRAL_LARGE_4,
@@ -70,7 +71,7 @@ export { isVisionCapable };
  * Begründung steht bei `ModelConfigSingle` unten, damit sie nicht zweimal
  * gepflegt werden muss.
  */
-export type Provider = 'mistral' | 'litellm' | 'melious' | 'greenpt' | 'cortecs';
+export type Provider = 'mistral' | 'litellm' | 'melious' | 'greenpt' | 'cortecs' | 'hetzner';
 
 export interface ModelConfigSingle {
   kind: 'single';
@@ -606,6 +607,7 @@ export function getContextWindow(
   // führt 128k (Katalog). Die Zahl steht bei GEMMA_31B_ON_CORTECS, damit ein
   // Host-Wechsel sie nicht hier vergisst.
   if (provider === 'cortecs') return GEMMA_31B_ON_CORTECS.contextWindow;
+  if (provider === 'hetzner') return HETZNER_BIENENELFE.contextWindow;
 
   return DEFAULT_CONTEXT_WINDOW;
 }

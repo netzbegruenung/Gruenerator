@@ -26,9 +26,11 @@ import { createLogger } from '../../utils/logger.js';
 
 import { cortecsBaseUrl } from './cortecsEndpoint.js';
 import { cortecsFetchWithPolicy } from './cortecsRequestPolicy.js';
+import { contentAsToolCall, forcedToolAsJsonSchema } from './forcedToolJsonSchema.js';
 import { greenptFetchWithThinkingDisabled } from './greenptThinkingFetch.js';
 import { litellmFetchWithThinkingDisabled } from './litellmThinkingFetch.js';
 import { meliousFetch } from './meliousThinkingFetch.js';
+import { HETZNER_BIENENELFE } from './models.js';
 
 import type { LanguageModel, LanguageModelMiddleware } from 'ai';
 
@@ -37,6 +39,7 @@ const log = createLogger('providerInstances');
 export const LITELLM_DEFAULT_BASE_URL = 'https://litellm.netzbegruenung.verdigado.net';
 export const MELIOUS_BASE_URL = 'https://api.melious.ai/v1';
 export const GREENPT_BASE_URL = 'https://api.greenpt.ai/v1';
+export const HETZNER_DEFAULT_BASE_URL = 'https://inference.hetzner.com/v1';
 
 /**
  * Mistral regional inference.
@@ -70,6 +73,7 @@ let litellmInstance: ReturnType<typeof createOpenAI> | null = null;
 let meliousInstance: ReturnType<typeof createOpenAI> | null = null;
 let greenptInstance: ReturnType<typeof createOpenAI> | null = null;
 let cortecsInstance: ReturnType<typeof createOpenAI> | null = null;
+let hetznerInstance: ReturnType<typeof createOpenAI> | null = null;
 
 /**
  * Mistral. Does NOT throw on a missing key — `createMistral` reads
@@ -324,6 +328,56 @@ export function getCortecsProvider(): ReturnType<typeof createOpenAI> {
   return cortecsInstance;
 }
 
+/**
+ * Hetzner AI Inference (vLLM hinter einer OpenAI-kompatiblen Fläche).
+ *
+ * Bienenelfe 1 denkt ungefragt und legt das Denken in `message.reasoning`, ein
+ * Feld, das das AI SDK nicht liest — gemessen 19.12.2026: 199 von 200
+ * `max_tokens` im Denken, `content` leer. `reasoning_effort: 'none'` schaltet es
+ * ab (0 Denk-Tokens, Antwort in 0,26 s); gesetzt wird es nur, wenn der Aufrufer
+ * keine Stufe nennt — dieselbe Regel wie bei Melious.
+ *
+ * Einen erzwungenen Werkzeugaufruf (`tool_choice: 'required'`, so fragt
+ * `aiObject`) lehnt Hetzner ab: „response_template parsing cannot guarantee
+ * required tool choice without a format-compatible structural grammar"
+ * (19.12.2026, jeder Sharepic-Entwurf). `json_schema` nimmt es an — derselbe
+ * Umweg wie bei Melious (`forcedToolAsJsonSchema`).
+ *
+ * Wirft ohne Schlüssel, wie Cortecs und GreenPT.
+ */
+const HETZNER_NO_FORCED_TOOL = new Set([HETZNER_BIENENELFE.model]);
+
+const hetznerFetch: typeof fetch = async (input, init) => {
+  if (typeof init?.body !== 'string') return fetch(input, init);
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(init.body) as Record<string, unknown>;
+  } catch {
+    return fetch(input, init);
+  }
+  if (!body.messages) return fetch(input, init);
+  if (body.reasoning_effort == null) body.reasoning_effort = 'none';
+  const forcedTool = forcedToolAsJsonSchema(body, HETZNER_NO_FORCED_TOOL);
+  const response = await fetch(input, { ...init, body: JSON.stringify(body) });
+  return forcedTool && response.ok ? contentAsToolCall(response, forcedTool) : response;
+};
+
+export function getHetznerProvider(): ReturnType<typeof createOpenAI> {
+  if (!hetznerInstance) {
+    const apiKey = env.HETZNER_API_KEY;
+    if (!apiKey) {
+      throw new Error('HETZNER_API_KEY environment variable is required');
+    }
+    hetznerInstance = createOpenAI({
+      baseURL: env.HETZNER_BASE_URL ?? HETZNER_DEFAULT_BASE_URL,
+      apiKey,
+      name: 'hetzner',
+      fetch: hetznerFetch,
+    });
+  }
+  return hetznerInstance;
+}
+
 export interface RouteOptions {
   /**
    * Veto des Aufrufers gegen ein AUSWEICH-Ziel. Greift nur, wenn das Primär als
@@ -361,6 +415,8 @@ export function isProviderConfigured(provider: string): boolean {
       return !!env.MELIOUS_API_KEY;
     case 'greenpt':
       return !!env.GREENPT_API_KEY;
+    case 'hetzner':
+      return !!env.HETZNER_API_KEY;
     case 'anthropic':
       return false;
     default:
@@ -374,7 +430,7 @@ let logged = false;
 export function logProviderAvailability(): void {
   if (logged) return;
   logged = true;
-  const lanes = ['mistral', 'litellm', 'melious', 'greenpt', 'cortecs']
+  const lanes = ['mistral', 'litellm', 'melious', 'greenpt', 'cortecs', 'hetzner']
     .map((p) => `${p}=${isProviderConfigured(p) ? 'ok' : 'not configured'}`)
     .join(' · ');
   log.info(`Provider availability: ${lanes}`);

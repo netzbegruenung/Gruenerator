@@ -568,7 +568,7 @@ export const LOOP_SYNTH_FALLBACK = {
  * es einen verständlichen Fehler statt einer kostenpflichtigen Hochstufung.
  */
 export function loopSynthFallbackForContext(): {
-  provider: 'mistral' | 'melious' | 'greenpt' | 'cortecs' | 'litellm';
+  provider: 'mistral' | 'melious' | 'greenpt' | 'cortecs' | 'litellm' | 'hetzner';
   model: string;
 } {
   if (!currentRestrictLarge4()) return LOOP_SYNTH_FALLBACK;

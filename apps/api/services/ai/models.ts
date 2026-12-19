@@ -111,3 +111,14 @@ export const PANDA_FALLBACK = {
   model: PANDA_FALLBACK_MODEL,
   contextWindow: 513_000,
 } as const;
+
+/**
+ * Aleph Alphas Bienenelfe 1 bei Hetzner AI Inference (DE). Fenster laut
+ * `/v1/models` (`max_context_length` 262.144), nicht nachgemessen. Denkt
+ * ungefragt; abgeschaltet wird das am Draht (`getHetznerProvider`).
+ */
+export const HETZNER_BIENENELFE = {
+  provider: 'hetzner',
+  model: 'Aleph-Alpha/Bienenelfe-1',
+  contextWindow: 262_144,
+} as const;
