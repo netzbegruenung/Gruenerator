@@ -1,4 +1,4 @@
-export type TextProvider = 'mistral' | 'litellm' | 'melious' | 'greenpt' | 'cortecs';
+export type TextProvider = 'mistral' | 'litellm' | 'melious' | 'greenpt' | 'cortecs' | 'hetzner';
 export type ImageBackend = 'hosted' | 'melious';
 
 export type Provider = TextProvider;
@@ -21,6 +21,7 @@ export type TextModelId =
   | 'gruenerator-speed'
   | 'gruenerator-ultra'
   | 'gruenerator-panda'
+  | 'gruenerator-test'
   | 'greenpt';
 
 /**
@@ -151,6 +152,21 @@ export const MODEL_OPTIONS: ModelOption[] = [
     model: 'deepseek-v4.1-flash',
     provider: 'melious',
     icon: 'brain',
+    region: 'eu',
+    offByDefault: true,
+  },
+  {
+    modality: 'text',
+    id: 'gruenerator-test',
+    name: 'Test',
+    description: 'Testroute für neue Modelle',
+    // Zum Ausprobieren neuer Modelle im echten Chat, sichtbar nur für
+    // Instanz-Admins und den Dev-Bypass (apps/api/services/user/testLaneEntitlement.ts).
+    // Seit 19.12.2026 Bienenelfe 1 (Aleph Alpha) bei Hetzner. Das Modell
+    // dahinter wechselt mit dem Test; die Kennung bleibt.
+    model: 'Aleph-Alpha/Bienenelfe-1',
+    provider: 'hetzner',
+    icon: 'server',
     region: 'eu',
     offByDefault: true,
   },

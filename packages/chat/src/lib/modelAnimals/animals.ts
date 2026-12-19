@@ -12,7 +12,8 @@ import { type ANIMAL_SVG_INNER } from './animalSvgs';
  * - Speed: Mistral 5 Nano. Ultra: Mistral 5 Flash.
  *
  * Panda hat kein Tierbild und erscheint nur, wenn die Person Panda
- * freigeschaltet hat.
+ * freigeschaltet hat. Ebenso „Test": die Testroute für neue Modelle, die der
+ * Server nur Instanz-Admins und dem Dev-Bypass einschaltet.
  */
 export const MODEL_ANIMALS = [
   {
@@ -47,6 +48,13 @@ export const MODEL_ANIMALS = [
     id: 'panda',
     modelId: 'gruenerator-panda',
     name: 'Panda',
+    paw: null,
+    figure: null,
+  },
+  {
+    id: 'test',
+    modelId: 'gruenerator-test',
+    name: 'Test',
     paw: null,
     figure: null,
   },

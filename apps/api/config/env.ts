@@ -330,6 +330,11 @@ const envSchema = z.object({
   // Konto Betriebsvoraussetzung und nicht Komfort.
   CORTECS_API_KEY: z.string().optional(),
   CORTECS_BASE_URL: z.string().optional(),
+  // Hetzner AI Inference — OpenAI-kompatibel, https://inference.hetzner.com/v1
+  // (Standard, `HETZNER_BASE_URL` nur zum Umbiegen). Bedient u. a. Aleph Alphas
+  // Bienenelfe 1 (`provider: 'hetzner'`).
+  HETZNER_API_KEY: z.string().optional(),
+  HETZNER_BASE_URL: z.string().optional(),
   BFL_API_KEY: z.string().optional(),
 
   // ── DeepL (Übersetzer + Chat-Werkzeug `text_uebersetzen`) ────────────────
