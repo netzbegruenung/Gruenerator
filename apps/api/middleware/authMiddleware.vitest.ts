@@ -243,7 +243,7 @@ describe('requireAuth', () => {
       expect(policy).not.toBeNull();
       expect(policy?.userId).toBe('user-1');
       expect(policy?.country).toBe('unknown');
-      expect(policy?.restrictLarge4).toBe(false);
+      expect(policy?.restrictImageCost).toBe(false);
     });
   });
 

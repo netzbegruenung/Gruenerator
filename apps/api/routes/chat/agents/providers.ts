@@ -13,7 +13,6 @@ import {
   GEMMA_31B_ON_MELIOUS_SPEED_CONTEXT_WINDOW,
   GEMMA_31B_PRIMARY,
 } from '../../../services/ai/gemmaHosts.js';
-import { filterLarge4Stages } from '../../../services/ai/modelCostPolicy.js';
 import { isVisionCapable } from '../../../services/ai/modelDiscovery.js';
 import { demoteSlow } from '../../../services/ai/modelHealth.js';
 import {
@@ -39,10 +38,9 @@ import {
   AVOID_AS_SYNTH,
   mayWriteAnswer,
   LOOP_SYNTH_PRIMARY,
-  type UNIFIED_GEMMA_CHAIN,
   UNIFIED_LANE_FALLBACKS,
-  loopSynthFallbackForContext,
-  unifiedGemmaChainForContext,
+  LOOP_SYNTH_FALLBACK,
+  UNIFIED_GEMMA_CHAIN,
 } from './autoPolicy.js';
 
 import type { RouteOptions } from '../../../services/ai/providerInstances.js';
@@ -703,9 +701,7 @@ export function unifiedFallbackStages(
   wireModelName: string | null = null
 ): (typeof UNIFIED_GEMMA_CHAIN)[number][] {
   if (!isUnifiedGemma(provider, modelName)) return [];
-  // DE-Modellkosten-Regel: im beschränkten Kontext entfällt die Large-4-Stufe
-  // am Ende der Gemma-Kette (filterLarge4Stages, siehe modelCostPolicy.ts).
-  return filterLarge4Stages(unifiedGemmaChainForContext()).filter(
+  return UNIFIED_GEMMA_CHAIN.filter(
     (stage) => !reachesSameMeliousUpstream(stage, modelName, wireModelName)
   );
 }
@@ -771,13 +767,7 @@ export function loopLaneTargets(
     provider === PANDA.provider && modelName === PANDA.model
       ? [{ provider: PANDA_FALLBACK.provider, model: PANDA_FALLBACK.model }]
       : [];
-  // DE-Modellkosten-Regel: im beschränkten Kontext entfällt jede Large-4-Stufe —
-  // keine kostenpflichtige Hochstufung als Ausweich.
-  return [
-    { provider: provider as Provider, model: modelName },
-    ...own,
-    ...filterLarge4Stages(UNIFIED_LANE_FALLBACKS),
-  ];
+  return [{ provider: provider as Provider, model: modelName }, ...own, ...UNIFIED_LANE_FALLBACKS];
 }
 
 /**
@@ -877,11 +867,9 @@ export function loopSynthChoice(
 ): { provider: Provider | null; model: string } {
   const useWriter = undecided || AVOID_AS_SYNTH.test(resolvedModelName);
   if (!useWriter) return { provider: null, model: resolvedModelName };
-  // DE-Modellkosten-Regel: im beschränkten Kontext ist der Synth-Fallback nicht
-  // Large 4, sondern der zweite Gemma-Host (loopSynthFallbackForContext).
   return isProviderConfigured(LOOP_SYNTH_PRIMARY.provider)
     ? LOOP_SYNTH_PRIMARY
-    : loopSynthFallbackForContext();
+    : LOOP_SYNTH_FALLBACK;
 }
 
 export function getRepairWriter(

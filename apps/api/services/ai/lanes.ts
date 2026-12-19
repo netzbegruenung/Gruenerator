@@ -21,7 +21,6 @@
 import { GEMMA_31B_ALTERNATE, GEMMA_31B_ON_CORTECS, GEMMA_31B_PRIMARY } from './gemmaHosts.js';
 import { intermediateLane } from './intermediateLanes.js';
 import { MELIOUS_WIDE_MODEL } from './meliousThinkingFetch.js';
-import { currentRestrictLarge4, filterLarge4Stages, isLarge4Target } from './modelCostPolicy.js';
 import { MISTRAL_5_NANO, type ModelRef } from './models.js';
 import { BALANCED_ROUTE, ECO_ROUTE, SPEED_ROUTE } from './tierRoutes.js';
 
@@ -286,22 +285,10 @@ export function laneTarget(
 
   const mainOverride = environment.MAIN_LLM_OVERRIDE;
   if (mainOverride) {
-    // DE-Modellkosten-Regel gilt auch für den Operator-Override: ein Large-4-
-    // Name wird im beschränkten Kontext auf Gemma umgebogen.
-    if (currentRestrictLarge4() && isLarge4Target(providerForModel(mainOverride), mainOverride)) {
-      return { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model };
-    }
     return { provider: providerForModel(mainOverride), model: mainOverride };
   }
 
   const model = overrides.model ?? row.model;
-  // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): eine Lane, die
-  // fest auf Large 4 zeigt (default, board_generation, editor_ops_*, sharepic_*,
-  // …), läuft im beschränkten Kontext auf dem Gemma-Primär — interne Aufrufe
-  // erhalten keine Ultra-Freigabe, auch nicht in einem Ultra-Chat.
-  if (currentRestrictLarge4() && isLarge4Target(row.provider, model)) {
-    return { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model };
-  }
   return { provider: row.provider, model };
 }
 
@@ -376,16 +363,6 @@ export const GENERIC_FALLBACK: readonly ModelRef[] = [
 ];
 
 /**
- * `GENERIC_FALLBACK` für den aktuellen Request-Kontext. DE-Modellkosten-Regel:
- * im beschränkten Kontext entfällt die Large-4-Stufe — bei Ausfall zunächst die
- * verfügbaren Gemma-Varianten, danach ein verständlicher Fehler statt einer
- * kostenpflichtigen Hochstufung.
- */
-export function genericFallbackForContext(): readonly ModelRef[] {
-  return filterLarge4Stages(GENERIC_FALLBACK);
-}
-
-/**
  * Failover order after the primary. Eine Zeile mit eigener Kette (die Routen in
  * `tierRoutes.ts`) fährt sie, sonst `GENERIC_FALLBACK`. Every stage names its
  * model. Bei der generischen Kette entfällt der Anbieter des Primärs (ein
@@ -401,5 +378,5 @@ export function laneFallback(lane: LaneId): readonly ModelRef[] {
         (stage) => !(stage.provider === row.provider && stage.model === row.model)
       )
     : GENERIC_FALLBACK.filter((stage) => stage.provider !== row.provider);
-  return filterLarge4Stages(chain);
+  return chain;
 }

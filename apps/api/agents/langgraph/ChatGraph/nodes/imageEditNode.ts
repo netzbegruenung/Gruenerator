@@ -7,6 +7,7 @@
 
 import { DEFAULT_FLUX_MODEL_ID, IMAGE_MODEL_BY_ID } from '@gruenerator/shared/models';
 
+import { currentRestrictImageCost } from '../../../../services/ai/modelCostPolicy.js';
 import {
   FluxImageService,
   buildGreenEditPrompt,
@@ -14,7 +15,6 @@ import {
   type GenerateResult,
   type ReferenceImage,
 } from '../../../../services/flux/index.js';
-import { currentRestrictLarge4 } from '../../../../services/ai/modelCostPolicy.js';
 import {
   MAX_REFERENCE_IMAGES,
   deImageEditModel,
@@ -89,7 +89,7 @@ export async function imageEditNode(state: ChatGraphState): Promise<Partial<Chat
     // denn Melious lehnt Referenzbilder ab; ein Foto darf nie stillschweigend
     // zu einem völlig neuen Bild werden. Ausserhalb des DE-Kontexts bleibt es
     // beim bisherigen FluxImageService-Default (BFL FLUX 3).
-    const deModel = currentRestrictLarge4()
+    const deModel = currentRestrictImageCost()
       ? IMAGE_MODEL_BY_ID[deImageEditModel(imageAttachments.length)]
       : null;
     const effectiveModel = deModel ?? IMAGE_MODEL_BY_ID[DEFAULT_FLUX_MODEL_ID];

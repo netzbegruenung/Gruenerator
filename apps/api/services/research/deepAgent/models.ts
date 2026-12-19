@@ -21,7 +21,6 @@ import { type LanguageModel } from 'ai';
 
 import { env } from '../../../config/env.js';
 import { GEMMA_31B_ON_CORTECS } from '../../ai/gemmaHosts.js';
-import { currentRestrictLarge4 } from '../../ai/modelCostPolicy.js';
 import { getCortecsProvider, getMistralChatModel } from '../../ai/providerInstances.js';
 import { ULTRA_ROUTE } from '../../ai/tierRoutes.js';
 
@@ -122,13 +121,6 @@ const PARALLEL_TOOL_CALLS = { parallelToolCalls: true } as const;
  * Medium 3.5 ohne Denken. Eine eigene Ausweichkette hat der Lead nicht.
  */
 export function leadModel(): ResearchModel {
-  // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): Deep Research
-  // ist eine unabhängige Nebenaufgabe — auch in einem Ultra-Chat bekommt sie
-  // keine Large-4-Freigabe. Im beschränkten Kontext schreibt der Lead auf
-  // derselben Gemma-Lane wie der Worker.
-  if (currentRestrictLarge4()) {
-    return workerModel();
-  }
   requireMistralKey();
   return {
     model: getMistralChatModel(LEAD_MODEL),
