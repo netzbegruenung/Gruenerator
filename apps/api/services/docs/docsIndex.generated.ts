@@ -513,7 +513,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Unsere europäischen Partner",
     "anchor": "#unsere-europäischen-partner",
     "category": "Basics",
-    "text": "sowie Gemma 4 für die experimentellen Boxen im Bild-Editor (Bildelemente erkennen, Layout planen); seit dem 19.11.2026 außerdem Anfragen einordnen und Werkzeug-Planung mit Gemma 4 (Ausweichwege: Mistral Small über Cortecs, dann direkt bei Mistral) DeepL (Köln) — maschinelle Übersetzung von Texten und Dokumenten im Übersetzer und im Chat-Werkzeug textuebersetzen; Dokumente werden nach dem Abruf bei DeepL gelöscht verdigado eG (Deutschland / Finnland) — Infrastruktur und Datenbank. Die selbst gehostete Modell-Instanz bediente bis zum 29.08.2026 auch Sprachmodell-Anfragen; sie tut es nicht mehr (siehe Nachhaltigkeit) Staan (European Perspective SAS, Paris; Hosting bei OVH in Frankreich) — Websuche im Chat und in der Recherche, mit eigenem europäischem Suchindex. Suchanfragen werden dort 25 Monate gespeichert; fällt Staan aus, sucht GreenPT Hetzner (Deutschland) — Hosting, an deutschen Standorten mit 100 % Strom aus erneuerbaren Energien (EMAS-registriert) Wer europäische Werte vertritt, sollte europäische Werkzeuge nutzen. Der Grünerator zeigt, dass das ohne Qualitätsverlust möglich ist. Wie nachhaltig diese Partner arbeiten, zeigt Wie nachhaltig ist der Grünerator?."
+    "text": "sowie Gemma 4 für die experimentellen Boxen im Bild-Editor (Bildelemente erkennen, Layout planen); seit dem 19.11.2026 außerdem Anfragen einordnen und Werkzeug-Planung mit Gemma 4 (Ausweichwege: Mistral Small über Cortecs, dann direkt bei Mistral) DeepL (Köln) — maschinelle Übersetzung von Texten und Dokumenten im Übersetzer und im Chat-Werkzeug textuebersetzen; Dokumente werden nach dem Abruf bei DeepL gelöscht verdigado eG (Deutschland / Finnland) — Infrastruktur und Datenbank. Die selbst gehostete Modell-Instanz bediente bis zum 29.08.2026 auch Sprachmodell-Anfragen; sie tut es nicht mehr (siehe Nachhaltigkeit) Staan (European Perspective SAS, Paris; Hosting bei OVH in Frankreich) — Websuche im Chat und in der Recherche auf Basis des europäischen Suchindex, den Qwant und Ecosia gemeinsam entwickelt haben. Suchanfragen werden dort 25 Monate gespeichert; fällt Staan aus, sucht GreenPT Hetzner (Deutschland) — Hosting, an deutschen Standorten mit 100 % Strom aus erneuerbaren Energien (EMAS-registriert) Wer europäische Werte vertritt, sollte europäische Werkzeuge nutzen. Der Grünerator zeigt, dass das ohne Qualitätsverlust möglich ist."
   },
   {
     "url": "/docs/basics/gruenerator-pro-eu",
@@ -521,7 +521,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Unsere europäischen Partner",
     "anchor": "#unsere-europäischen-partner",
     "category": "Basics",
-    "text": "Details zu allen Anbietern findest du in unserer Datenschutzerklärung."
+    "text": "Wie nachhaltig diese Partner arbeiten, zeigt Wie nachhaltig ist der Grünerator?. Details zu allen Anbietern findest du in unserer Datenschutzerklärung."
   },
   {
     "url": "/docs/basics/intro",
@@ -1193,7 +1193,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "In der App",
     "anchor": "#in-der-app",
     "category": "Guides",
-    "text": "Öffne Workplace → Auto-Untertitel, tippe auf Neues Reel und wähle ein Video aus der Galerie oder nutze Aufnehmen. Tippe auf Reel erstellen. Nach der Transkription öffnet sich die Untertitelbearbeitung. Mit Teilen → Exportieren erstellst du das Video. Danach kannst du es über Speichern in der Galerie ablegen oder über Teilen weitergeben."
+    "text": "Öffne Workplace → Auto-Untertitel, tippe auf Neues Reel und wähle ein Video aus der Galerie oder nutze Aufnehmen. Tippe auf Reel erstellen. Nach der Transkription erscheint „Dein Reel ist fertig!“. Mit Bearbeiten öffnest du die Untertitelbearbeitung. Wenn du direkt exportieren möchtest, tippe auf Teilen. Mit Neues Reel startest du ein weiteres Reel. Im Menü Teilen wählst du Exportieren, um das Video mit Untertiteln zu erstellen. Das Menü erreichst du auch aus der Untertitelbearbeitung. Nach dem Export kannst du es über Speichern in der Galerie ablegen oder über Teilen weitergeben."
   },
   {
     "url": "/docs/guides/bilder-videos/video-untertiteln",
@@ -1809,7 +1809,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schritt 2: Grundlagen eintragen",
     "anchor": "#schritt-2-grundlagen-eintragen",
     "category": "Guides",
-    "text": "Links siehst du das Formular, rechts die Vorschau. Im Formular legst du die folgenden Angaben fest. Name: So erscheint das Rezept unter Deine Rezepte. Über die Schaltfläche daneben kannst du sein Symbol ändern. @mention: Der Name, mit dem du das Rezept im Chat aufrufst (z. B. @einladung). Er wird beim Anlegen aus dem Namen abgeleitet und lässt sich danach nicht mehr ändern. Beschreibung: Ein kurzer Satz, der erklärt, wofür das Rezept gedacht ist. Speichern bleibt deaktiviert, solange Name oder Anleitung leer sind."
+    "text": "Links siehst du das Formular, rechts die Vorschau. Im Formular legst du die folgenden Angaben fest. Name: So erscheint das Rezept unter Deine Rezepte. Über die Schaltfläche daneben kannst du sein Symbol ändern. @mention: Der Name, mit dem du das Rezept im Chat aufrufst (z. B. @einladung). Er wird beim Anlegen aus dem Namen abgeleitet und lässt sich danach nicht mehr ändern. Wann soll der Grünerator es nutzen? Beschreibe in mindestens 30 Zeichen, für welche Anfragen das Rezept gedacht ist. Diese Angabe ist zum Speichern erforderlich."
   },
   {
     "url": "/docs/guides/projekte/eigene-rezepte-erstellen",
@@ -1833,7 +1833,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schritt 5: Speichern und testen",
     "anchor": "#schritt-5-speichern-und-testen",
     "category": "Guides",
-    "text": "Klicke unten rechts in der Leiste neben Abbrechen auf Speichern. Anschließend kannst du das Rezept über Weitere Aktionen (⋯) → Im Chat verwenden direkt ausprobieren. Teste dabei, ob Ton, Aufbau und Länge der Anleitung entsprechen — passt etwas nicht, passe die Anleitung an und speichere erneut."
+    "text": "Klicke unten rechts in der Leiste neben Abbrechen auf Speichern. Du kannst auch mit leeren Pflichtfeldern darauf klicken. Fehlen Name, Anleitung oder eine ausreichend lange Beschreibung, zeigt der Editor die Fehler direkt an den Feldern und setzt den Fokus auf das erste fehlerhafte Feld. Nach dem Speichern kannst du das Rezept über Weitere Aktionen (⋯) → Im Chat verwenden direkt ausprobieren. Teste dabei, ob Ton, Aufbau und Länge der Anleitung entsprechen — passt etwas nicht, passe die Anleitung an und speichere erneut."
   },
   {
     "url": "/docs/guides/projekte/eigene-rezepte-erstellen",
@@ -1921,7 +1921,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Austausch: Beiträge, Kommentare und Erwähnungen",
     "anchor": "#austausch-beiträge-kommentare-und-erwähnungen",
     "category": "Guides",
-    "text": "Sobald außer dir noch andere im Projekt sind oder es bereits etwas zu besprechen gibt, erscheint unter den Chats der Abschnitt Austausch. Dort schreibst du über + Beiträge, teilst Inhalte mit einer Notiz und kommentierst. Suchen kannst du im Austausch über „…“ → „Im Austausch suchen“. Klicke auf + neben Austausch. Der Beitragseditor öffnet sich. Schreibe deinen Text, hänge bei Bedarf über „Dateien“ Anhänge an und klicke auf „Posten“. Ein Beitrag darf bis zu 5.000 Zeichen und zehn Dateien mit jeweils höchstens 25 MiB enthalten; auch ein Beitrag nur mit Dateien ist möglich. Über „Aus meinen Inhalten“ hängst du einen vorhandenen Inhalt an deinen Entwurf. Mit „Posten“ veröffentlichst du ihn im Austausch. Bei einem Eintrag im Wissen holt „Im Austausch besprechen“ ihn in den Austausch, damit ihr darüber schreiben könnt. Über die Sprechblase unter einem Beitrag öffnest du die Kommentare. Schreibe ins Feld „Kommentieren …“ und klicke auf „Senden“. Auf vorhandene Kommentare kannst du antworten; Antworten werden als Thread zusammengefasst. Kommentare dürfen bis zu 2.000 Zeichen enthalten. Über das Stecknadel-Symbol können Admins bis zu drei Einträge anheften."
+    "text": "Sobald außer dir noch andere im Projekt sind oder es bereits etwas zu besprechen gibt, erscheint unter den Chats der Abschnitt Austausch. Dort schreibst du über + Beiträge, teilst Inhalte mit einer Notiz und kommentierst. Suchen kannst du im Austausch über „…“ → „Im Austausch suchen“. Klicke auf + neben Austausch. Der Beitragseditor öffnet sich. Schreibe deinen Text, hänge bei Bedarf über „Dateien“ Anhänge an und klicke auf „Posten“. Ein Beitrag darf bis zu 5.000 Zeichen und zehn Dateien mit jeweils höchstens 25 MiB enthalten; auch ein Beitrag nur mit Dateien ist möglich. Über „Aus meinen Inhalten“ hängst du einen vorhandenen Inhalt an deinen Entwurf. Mit „Posten“ veröffentlichst du ihn im Austausch. Über die Sprechblase unter einem Beitrag öffnest du die Kommentare. Schreibe ins Feld „Kommentieren …“ und klicke auf „Senden“. Auf vorhandene Kommentare kannst du antworten; Antworten werden als Thread zusammengefasst. Kommentare dürfen bis zu 2.000 Zeichen enthalten. Über das Stecknadel-Symbol können Admins bis zu drei Einträge anheften. Eine weitere Anheftung löst die älteste. Angeheftete Einträge stehen im Austausch oben."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -1929,7 +1929,23 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Austausch: Beiträge, Kommentare und Erwähnungen",
     "anchor": "#austausch-beiträge-kommentare-und-erwähnungen",
     "category": "Guides",
-    "text": "Eine weitere Anheftung löst die älteste. Angeheftete Einträge stehen im Austausch oben. Die anderen Mitglieder bekommen eine Benachrichtigung, wenn jemand einen Beitrag schreibt oder einen Inhalt teilt. Tippe @ und wähle eine Person aus der Liste, um sie gezielt anzusprechen. Sie bekommt eine eigene Benachrichtigung. Mit @alle benachrichtigst du alle Mitglieder des Projekts. Antwortest du auf einen Kommentar, ist die Person, der du antwortest, schon erwähnt. Wie viele Benachrichtigungen du bekommst und welche auch per E-Mail kommen, stellst du in den Einstellungen unter Benachrichtigungen ein. Für ein einzelnes Projekt öffnest du Projektoptionen → Einstellungen → Benachrichtigungen. Unter E-Mails aus diesem Projekt wählst du Nur Erwähnungen, Alle Neuigkeiten oder Keine E-Mails. In der Glocke erscheinen die Benachrichtigungen weiterhin."
+    "text": "Die anderen Mitglieder bekommen eine Benachrichtigung, wenn jemand einen Beitrag schreibt oder einen Inhalt teilt. Tippe @ und wähle eine Person aus der Liste, um sie gezielt anzusprechen. Sie bekommt eine eigene Benachrichtigung. Mit @alle benachrichtigst du alle Mitglieder des Projekts. Antwortest du auf einen Kommentar, ist die Person, der du antwortest, schon erwähnt. Wie viele Benachrichtigungen du bekommst und welche auch per E-Mail kommen, stellst du in den Einstellungen unter Benachrichtigungen ein. Für ein einzelnes Projekt öffnest du Projektoptionen → Einstellungen → Benachrichtigungen. Unter E-Mails aus diesem Projekt wählst du Nur Erwähnungen, Alle Neuigkeiten oder Keine E-Mails. In der Glocke erscheinen die Benachrichtigungen weiterhin."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Cloud-Quellen verbinden (experimentell)",
+    "anchor": "#cloud-quellen-verbinden-experimentell",
+    "category": "Guides",
+    "text": "Als Admin eines Projekts kannst du Dateien aus einer Ablage mit dem Projekt verbinden. Sie erscheinen im Kontext und bleiben aktuell. Klicke in der Karte Cloud auf „Hinzufügen“ und wähle eine Quelle. Über „Wolke-Ordner …“ fügst du den Freigabelink eines Nextcloud-Ordners ein. Den Link bekommst du in der Wolke über „Teilen“ und „Link kopieren“. Neue Dateien im Ordner kommen von selbst dazu, gelöschte verschwinden aus dem Projekt. Pro Ordner werden höchstens 200 Dateien übernommen; bei einem großen Ordner kommen sie über mehrere Abgleiche herein. In der App heißt der Knopf „+ Ordner“. Über „Dateien aus Google Drive …“ wählst du im Google-Dateiwähler eine oder mehrere Dateien aus. Dafür muss Google Drive in den Einstellungen unter Konnektoren verbunden sein. Der Grünerator darf in Google Drive nur ausgewählte Dateien lesen, keine ganzen Ordner. Neue Dateien musst du deshalb selbst nachwählen. Geänderte Dateien liest er neu ein. Gelöschte Dateien und solche, die du ihm entziehst, verschwinden aus dem Projekt. Dieser Weg geht nur im Browser, nicht in der App. Der Grünerator gleicht jede Quelle einmal pro Stunde ab. Gelesen wird mit dem Zugang der Person, die die Quelle verbunden hat."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Cloud-Quellen verbinden (experimentell)",
+    "anchor": "#cloud-quellen-verbinden-experimentell",
+    "category": "Guides",
+    "text": "Verlässt sie das Projekt, pausiert der Abgleich, und die schon eingelesenen Dateien bleiben. Über das Menü an der Zeile kannst du „Jetzt abgleichen“ oder die Quelle „Trennen“. In der Wolke oder in Google Drive ändert keiner der beiden Schritte etwas."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -1937,7 +1953,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dateien und Notebooks hinzufügen",
     "anchor": "#dateien-und-notebooks-hinzufügen",
     "category": "Guides",
-    "text": "Rechts stehen die Abschnitte Notebooks und Dateien. Unter Dateien findest du alles außer Notebooks, zum Beispiel hochgeladene Dateien, Texte und Docs. Geteilte Rezepte haben ihren eigenen Abschnitt Rezepte. Wie der Chat darauf zugreift, zeigt der Artikel Im Projekt chatten. Klicke oben rechts auf „Hinzufügen“ oder im Abschnitt Notebooks auf „+“. Wähle „Vorhandenes hinzufügen …“, um etwas aus deinen eigenen Inhalten zu übernehmen, zum Beispiel ein Notebook. Mit „Neues Doc“, „Neues Sheet“, „Neue Präsentation“ oder „Neues Board“ legst du direkt im Projekt etwas Neues an. „Datei hochladen“, „Text“ und „Link“ (nur für Admins) bringen weiteres Material ein. Wähle im Auswahlfenster das Notebook aus, das du freigeben möchtest. Mitglieder des Projekts können das Notebook danach öffnen und lesen; durch das Hinzufügen erhalten sie keine Schreibrechte. Unter der Überschrift Dateien steht, wie viel davon Chats tatsächlich durchsuchen können, zum Beispiel „3 von 4 durchsuchbar“. Bei Dateien, die noch eingelesen werden oder sich nicht auslesen ließen, ist die Zahl niedriger. Nach sechs Einträgen zeigt „Alle anzeigen“ den Rest, und die Lupe neben der Überschrift öffnet die Suche."
+    "text": "Über „Kontext ansehen“ öffnest du den Dialog Kontext. Dort stehen Dateien, Texte, Docs und Notebooks in einer gemeinsamen Liste. Über die Lupe oben im Dialog suchst du nach Namen. Geteilte Rezepte haben ihren eigenen Abschnitt Rezepte. Wie der Chat darauf zugreift, zeigt der Artikel Im Projekt chatten. Klicke in der Zeile Kontext auf „Hinzufügen“. Im System-Projekt „Grünerator“ finden Instanz-Admins „Hinzufügen“ oben rechts auf der Projektseite. Wähle „Vorhandenes hinzufügen …“, um etwas aus deinen eigenen Inhalten zu übernehmen, zum Beispiel ein Notebook. Wähle im Auswahlfenster das Notebook aus, das du freigeben möchtest. Mitglieder des Projekts können das Notebook danach öffnen und lesen; durch das Hinzufügen erhalten sie keine Schreibrechte. Über das Menü in der Zeile Kontext kannst du auch eine Datei hochladen, Text einfügen oder als Admin einen Link hinzufügen. Dort kannst du außerdem direkt im Projekt Inhalte anlegen, etwa über „Neues Doc“ oder „Neues Board“. Unten im Dialog Kontext siehst du den Stand der Suche, zum Beispiel „3 von 4 durchsuchbar“. Ein Punkt am Dateinamen zeigt dir den Status, wenn eine Datei etwa noch eingelesen wird."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -1961,7 +1977,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Inhalte wieder entfernen",
     "anchor": "#inhalte-wieder-entfernen",
     "category": "Guides",
-    "text": "Jede Zeile im Wissen hat ein Menü „Weitere Aktionen für …“. Dort nimmst du den Inhalt mit „Aus dem Projekt entfernen“ wieder heraus, wenn du dazu berechtigt bist. Das löscht das ursprüngliche Notebook nicht, nur seine Freigabe im Projekt wird entfernt. Dasselbe Menü legt auch fest, ob Mitglieder den Inhalt „Bearbeiten“ oder „Nur lesen“ dürfen."
+    "text": "Die Einträge im Dialog Kontext haben je nach deinen Berechtigungen ein Menü „Weitere Aktionen für …“. Mit „Aus dem Projekt entfernen“ hebst du die Freigabe eines Notebooks für dieses Projekt auf. Bei geteilten Docs, Sheets, Präsentationen und Boards kannst du über das Menü einstellen, ob Mitglieder den Inhalt „Bearbeiten“ oder „Nur lesen“ dürfen."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -1969,7 +1985,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Menschen einladen",
     "anchor": "#menschen-einladen",
     "category": "Guides",
-    "text": "Du kannst jederzeit einladen, auch wenn du das Projekt zunächst allein genutzt hast. Öffne oben rechts auf der Projektseite das Drei-Punkte-Menü „Projektoptionen“ und wähle „Per E-Mail einladen“. Den Eintrag sehen nur Admins. Gib im Dialog „Einladen“ E-Mail-Adressen ein (Platzhalter: name@beispiel.de) und bestätige jede mit Enter oder einem Komma. Eingeladene erhalten eine E-Mail mit einem Beitrittslink zu diesem Projekt. Klicke auf „Einladen“, um die E-Mails zu verschicken. Wenn du die Einladung selbst verschicken möchtest, öffne Projektoptionen → Einladungslink kopieren. Im selben Menü kannst du auch Mitglieder verwalten. In einem archivierten Projekt kannst du nicht einladen."
+    "text": "Du kannst jederzeit einladen, auch wenn du das Projekt zunächst allein genutzt hast. Öffne oben rechts auf der Projektseite das Drei-Punkte-Menü „Projektoptionen“ und wähle „Per E-Mail einladen“. Den Eintrag sehen nur Admins. Gib im Dialog „Einladen“ E-Mail-Adressen ein (Platzhalter: name@beispiel.de) und bestätige jede mit Enter oder einem Komma. Eingeladene erhalten eine E-Mail mit einem Beitrittslink zu diesem Projekt. Klicke auf „Einladen“, um die E-Mails zu verschicken. Wenn du die Einladung selbst verschicken möchtest, öffne Projektoptionen → Einladungslink kopieren. Im selben Menü öffnet „Mitglieder (Anzahl)“ die Mitgliederliste. In einem archivierten Projekt kannst du nicht einladen."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -1993,7 +2009,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was in einem Projekt liegt",
     "anchor": "#was-in-einem-projekt-liegt",
     "category": "Guides",
-    "text": "Auf der Projektseite stehen Chats, Anweisungen, Notebooks, Dateien und Rezepte. Austausch zeigt Beiträge und Kommentare. Unter Geplant findest du wiederkehrende Aufgaben des Projekts. Einen neuen Auftrag mit Zeitplan legst du unter Grüneratoren → Neu → Wiederkehrende Aufgabe an."
+    "text": "Auf der Projektseite stehen Chats, Anweisungen, Notebooks, Dateien und Rezepte. Austausch zeigt Beiträge und Kommentare. Wenn du Geplante Aufgaben unter Einstellungen → Allgemein aktiviert hast, findest du deine wiederkehrenden Aufgaben in der Karte Wiederkehrend. Über Hinzufügen legst du dort eine Aufgabe für das Projekt an."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -2010,22 +2026,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
     "text": "Kein „Einladen“-Knopf? Dann bist du kein Admin des Projekts, das Projekt ist archiviert, oder es ist das System-Projekt „Grünerator“. Kein Abschnitt „Austausch“? Er erscheint erst, wenn außer dir jemand im Projekt ist oder es Beiträge gibt. Lade zuerst jemanden ein. Notebooks fehlen im Auswahlfenster? Es zeigt nur Inhalte, die dir gehören. Erstelle dafür zuerst ein Notebook. „Hinzufügen“ fehlt? Im System-Projekt „Grünerator“ dürfen nur Instanz-Admins Inhalte teilen und Beiträge schreiben. In allen anderen Projekten dürfen Mitglieder Inhalte hinzufügen. Entfernen können sie ihre eigenen Freigaben. Projekt-Admins können auch Freigaben anderer entfernen."
-  },
-  {
-    "url": "/docs/guides/projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Wolke & Drive verbinden (experimentell)",
-    "anchor": "#wolke--drive-verbinden-experimentell",
-    "category": "Guides",
-    "text": "Als Admin eines Projekts kannst du Dateien aus einer Ablage mit dem Projekt verbinden. Sie erscheinen im Wissen und bleiben aktuell. Das geht in der Karte Wolke & Drive unter dem Wissen über „+ Quelle“: Wolke-Ordner: Füge den Freigabelink eines Nextcloud-Ordners ein. Den Link bekommst du in der Wolke über „Teilen“ und „Link kopieren“. Neue Dateien im Ordner kommen von selbst dazu, gelöschte verschwinden aus dem Projekt. Pro Ordner werden höchstens 200 Dateien übernommen; bei einem großen Ordner kommen sie über mehrere Abgleiche herein. In der App heißt der Knopf „+ Ordner“. Dateien aus Google Drive: Wähle im Google-Dateiwähler eine oder mehrere Dateien aus. Dafür muss Google Drive in den Einstellungen unter Konnektoren verbunden sein. Der Grünerator darf in Google Drive nur ausgewählte Dateien lesen, keine ganzen Ordner. Neue Dateien musst du deshalb selbst nachwählen. Geänderte Dateien liest er neu ein. Gelöschte Dateien und solche, die du ihm entziehst, verschwinden aus dem Projekt. Dieser Weg geht nur im Browser, nicht in der App. Der Grünerator gleicht jede Quelle einmal pro Stunde ab. Gelesen wird mit dem Zugang der Person, die die Quelle verbunden hat."
-  },
-  {
-    "url": "/docs/guides/projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Wolke & Drive verbinden (experimentell)",
-    "anchor": "#wolke--drive-verbinden-experimentell",
-    "category": "Guides",
-    "text": "Verlässt sie das Projekt, pausiert der Abgleich, und die schon eingelesenen Dateien bleiben. Über das Menü an der Zeile kannst du „Jetzt abgleichen“ oder die Quelle „Trennen“. In der Wolke oder in Google Drive ändert keiner der beiden Schritte etwas."
   },
   {
     "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
