@@ -15,6 +15,8 @@ const taggedWith: string[][] = [];
 /** Rows the conditional UPDATE reports back. `[]` = another writer had won
  *  (the thread carries a title nobody asked us to replace). */
 let updateResult: unknown[] = [{ id: 't' }];
+/** Makes the tag UPDATE throw, as a dropped connection would. */
+let failTagWrite = false;
 /** Rows the "is this thread still unnamed?" SELECT reports back. */
 let unnamedRows: unknown[] = [{ title: null }];
 
@@ -25,7 +27,12 @@ function makeDb() {
         set: (values: { title?: string; tags?: string[] }) => {
           if (typeof values.title === 'string') written.push(values.title);
           const tags = (values as { tags?: unknown }).tags;
-          if (Array.isArray(tags)) taggedWith.push(tags as string[]);
+          if (Array.isArray(tags)) {
+            if (failTagWrite) {
+              chain.returning = () => Promise.reject(new Error('connection lost'));
+            }
+            taggedWith.push(tags as string[]);
+          }
           return chain;
         },
         where: () => chain,
@@ -70,6 +77,7 @@ function answering(content: string | null) {
 beforeEach(() => {
   written.length = 0;
   taggedWith.length = 0;
+  failTagWrite = false;
   updateResult = [{ id: 't' }];
   unnamedRows = [{ title: null }];
 });
@@ -271,6 +279,16 @@ describe('generateThreadTitle', () => {
     expect(executeProvider).toHaveBeenCalledTimes(1);
     expect(written[1]).toBe('Pendlerpauschale Höhe');
     expect(taggedWith).toEqual([['pendlerpauschale', 'steuern']]);
+  });
+
+  it('still writes the AI title when storing the tags fails', async () => {
+    failTagWrite = true;
+    answering('Pendlerpauschale Höhe\n["pendlerpauschale","steuern"]');
+    await generateThreadTitle('t-11', 'Wie hoch ist die Pendlerpauschale?', ANSWER, {
+      waitForAi: true,
+    });
+
+    expect(written[1]).toBe('Pendlerpauschale Höhe');
   });
 
   it('keeps the title when the answer carries no tag line', async () => {

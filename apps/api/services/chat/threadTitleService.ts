@@ -308,8 +308,15 @@ export async function generateThreadTitle(
         rawContent: content,
         type: typeof content,
       });
+      // Tags are stored apart from the title: a failed tag write must not
+      // cost the thread its AI title, as it could not when they were two calls.
       const tags = parseTags(content);
-      if (tags.length > 0) await saveTagsIfEmpty(threadId, tags);
+      const tagsSaved =
+        tags.length > 0
+          ? saveTagsIfEmpty(threadId, tags).catch((err: unknown) =>
+              log.warn(`[ThreadTitle] Saving tags failed for ${threadId}:`, err)
+            )
+          : null;
       const aiTitle = normalizeAiTitle(content);
 
       if (aiTitle) {
@@ -322,6 +329,7 @@ export async function generateThreadTitle(
           `[ThreadTitle] AI title rejected (value=${JSON.stringify(content)}), keeping fallback`
         );
       }
+      await tagsSaved;
     })
     .catch((err: unknown) => {
       log.warn(`[ThreadTitle] AI worker FAILED for ${threadId}, keeping fallback:`, err);
