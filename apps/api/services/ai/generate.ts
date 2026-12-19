@@ -234,7 +234,13 @@ function fallbackFor(call: AiCall): readonly ModelRef[] {
   if (call.pinned == null) return laneFallback(resolveLane(call.lane));
   const own =
     typeof call.pinned === 'string' ? intermediateLane(call.pinned).fallback : call.pinned.fallback;
-  return own ? filterLarge4Stages(own) : genericFallbackForContext();
+  if (own) return filterLarge4Stages(own);
+  // Die generische Kette lässt den Anbieter des Pins aus (ein zweites Modell
+  // dort teilt seinen Ausfall); eine eigene Kette hat ihre Stufen selbst gewählt.
+  const pinned = call.pinned;
+  const pinnedProvider =
+    typeof pinned === 'string' ? intermediateLane(pinned).provider : pinned.provider;
+  return genericFallbackForContext().filter((stage) => stage.provider !== pinnedProvider);
 }
 
 /**
@@ -382,7 +388,13 @@ async function runChain(
   const target = targetFor(call);
   const chain: { provider: ProviderName; model: string | null }[] = [
     target,
-    ...fallbackFor(call).filter((stage) => stage.provider !== target.provider),
+    // Nur das Ziel des Primärs selbst entfällt: `fallbackFor` hat den Anbieter
+    // dort schon herausgenommen, wo die generische Kette gilt, und eine eigene
+    // Kette (Balanced: `:speed` hinter `:balanced`) führt denselben Anbieter mit
+    // Absicht.
+    ...fallbackFor(call).filter(
+      (stage) => !(stage.provider === target.provider && stage.model === target.model)
+    ),
   ];
 
   const requestId = `gen_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;

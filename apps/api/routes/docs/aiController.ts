@@ -41,11 +41,8 @@ import { rateLimitMiddleware } from '../../middleware/rateLimitMiddleware.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
 import { GEMMA_31B_ON_CORTECS, GEMMA_31B_ON_MELIOUS } from '../../services/ai/gemmaHosts.js';
 import { currentRestrictLarge4 } from '../../services/ai/modelCostPolicy.js';
-import {
-  GREENPT_MISTRAL_MEDIUM,
-  HETZNER_BIENENELFE,
-  MISTRAL_LARGE_4,
-} from '../../services/ai/models.js';
+import { GREENPT_MISTRAL_MEDIUM, HETZNER_BIENENELFE } from '../../services/ai/models.js';
+import { SPEED_ROUTE } from '../../services/ai/tierRoutes.js';
 import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { getModel, isProviderConfigured } from '../chat/agents/providers.js';
@@ -126,8 +123,9 @@ const DOCS_AI_MODELS: Record<AgentConfig['provider'], string> = {
   // F0: gespeicherter Name eines abgeschalteten Hosts; bedient wird Cortecs (services/ai/litellmRetired.ts).
   regolo: GEMMA_31B_ON_CORTECS.model,
   melious: GEMMA_31B_ON_MELIOUS.model,
-  mistral: MISTRAL_LARGE_4.model,
-  anthropic: MISTRAL_LARGE_4.model,
+  // Die Route Speed (Mistral 5 Nano) seit 19.12.2026, vorher Large 4.
+  mistral: SPEED_ROUTE.model,
+  anthropic: SPEED_ROUTE.model,
   greenpt: GREENPT_MISTRAL_MEDIUM.model,
   cortecs: GEMMA_31B_ON_CORTECS.model,
   hetzner: HETZNER_BIENENELFE.model,
@@ -157,7 +155,7 @@ export async function handleAiRequest(req: TypedRequest<AiRequestBody>, res: Res
 
     log.info(`[DocsAI] Tool definitions received: ${Object.keys(toolDefinitions).join(', ')}`);
 
-    // Order: mistral first (mistral-medium-2604 / Medium 3.5), then melious
+    // Order: mistral first (Route Speed, Mistral 5 Nano), then melious
     // (Gemma 4 31B), cortecs last (Gemma 4 31B). `litellm` stand hier
     // bis zum 29.08.2026 und war der schlechteste denkbare letzte Halt: es
     // beantwortet einen erzwungenen Tool-Call mit Prosa, und dieser Endpunkt

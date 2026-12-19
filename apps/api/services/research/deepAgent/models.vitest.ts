@@ -33,9 +33,9 @@ describe('leadModel', () => {
 
   it('runs the lane whose tool-calling discipline the run depends on', () => {
     leadModel();
-    // Medium 3.5 → Large 4 on 12.10.2026; the reasoning pin for it sits in
-    // getMistralChatModel, which every Mistral call of the app goes through.
-    expect(mistralModel).toHaveBeenCalledWith('mistral-large-4');
+    // Large 4 → the Ultra route (Mistral 5 Flash) on 19.12.2026; the reasoning
+    // pin sits in getMistralChatModel, which every Mistral call of the app goes through.
+    expect(mistralModel).toHaveBeenCalledWith('mistral-5-flash');
   });
 
   it('names the key the lead actually needs', () => {

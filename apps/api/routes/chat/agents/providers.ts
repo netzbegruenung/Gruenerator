@@ -22,7 +22,6 @@ import {
   HETZNER_BIENENELFE,
   MISTRAL_5_FLASH,
   MISTRAL_5_NANO,
-  MISTRAL_LARGE_4,
   MISTRAL_SMALL,
   PANDA,
   PANDA_FALLBACK,
@@ -347,19 +346,22 @@ const GEMMA_4_GREENPT: ModelConfigSingle = {
 
 export const AVAILABLE_MODELS: Record<string, ModelConfig> = {
   // 'mistral' is intentionally absent — it uses agent defaults (like 'auto')
-  // Die ID bleibt (Auto-Policy, gespeicherte Auswahl); seit 12.10.2026 Large 4.
+  // Die ID bleibt (Auto-Policy, gespeicherte Auswahl); seit 12.10.2026 Large 4,
+  // seit 19.12.2026 die Route Ultra (Mistral 5 Flash). Das Fenster bleibt
+  // CTX_FULL, wie es für Large 4 stand — Flash trägt laut `/v1/models` 1M,
+  // aber `gruenerator-ultra` ist die Lane, die das ausspielt.
   'mistral-medium-3.5': {
     kind: 'single',
-    provider: 'mistral',
-    model: MISTRAL_LARGE_4.model,
+    provider: ULTRA_ROUTE.provider,
+    model: ULTRA_ROUTE.model,
     contextWindow: CTX_FULL,
     fallback: 'gruenerator-medium',
   },
-  // Legacy ID — repointed to current Mistral generation (Large 4)
+  // Legacy ID — repointed to the Ultra route (was Large 4 until 19.12.2026)
   'mistral-large': {
     kind: 'single',
-    provider: 'mistral',
-    model: MISTRAL_LARGE_4.model,
+    provider: ULTRA_ROUTE.provider,
+    model: ULTRA_ROUTE.model,
     contextWindow: CTX_FULL,
   },
   melious: {

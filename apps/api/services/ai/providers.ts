@@ -23,7 +23,7 @@ import { intermediateLane } from './intermediateLanes.js';
 import { RETIRED_LITELLM_DEFAULT, retireLiteLLM } from './litellmRetired.js';
 import { assertModelTargetAllowed, currentRestrictLarge4 } from './modelCostPolicy.js';
 import { demoteSlow } from './modelHealth.js';
-import { GREENPT_MISTRAL_MEDIUM, HETZNER_BIENENELFE, MISTRAL_LARGE_4 } from './models.js';
+import { GREENPT_MISTRAL_MEDIUM, HETZNER_BIENENELFE } from './models.js';
 import { pickHealthyTarget } from './modelSiblings.js';
 import {
   getGreenPTProvider,
@@ -33,6 +33,7 @@ import {
   getMeliousProvider,
   isProviderConfigured,
 } from './providerInstances.js';
+import { SPEED_ROUTE } from './tierRoutes.js';
 import { withWireSafeToolCallIds } from './toolCallIds.js';
 
 import type { IntermediateLaneId, LaneTarget } from './intermediateLanes.js';
@@ -75,7 +76,8 @@ export type ProviderName = (typeof PROVIDER_NAMES)[number];
 
 // Default models per provider
 const PROVIDER_DEFAULTS = {
-  mistral: MISTRAL_LARGE_4.model,
+  // Die Route Speed (Mistral 5 Nano); bis 19.12.2026 Mistral Large 4.
+  mistral: SPEED_ROUTE.model,
   // Stillgelegt: jede litellm-Anfrage geht an Cortecs, siehe ./litellmRetired.ts.
   // Der Eintrag bleibt, weil `getDefaultModel` ein `ProviderName` bedienen muss,
   // den gespeicherte Agenten-Konfigurationen weiterhin nennen dürfen (F0).
@@ -237,7 +239,7 @@ export function getModel(
 
   // Das TATSÄCHLICHE Zielmodell vollständig auflösen — auch wenn der Aufrufer
   // nur den Provider nennt (`getModel('mistral')`): der Provider-Default ist
-  // `mistral-large-4`, und der Guard unten muss ihn sehen, nicht eine leere ID.
+  // `mistral-5-nano`, und der Guard unten muss ihn sehen, nicht eine leere ID.
   const requestedModel = live.model || modelId || getDefaultModel(live.provider);
 
   // Ein zäh vermerktes Paar wird übersprungen statt abgewartet — siehe
