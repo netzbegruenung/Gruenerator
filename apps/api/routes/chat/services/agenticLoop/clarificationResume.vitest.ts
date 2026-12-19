@@ -60,9 +60,6 @@ vi.mock('../../../../services/chat/threadTitleService.js', () => ({
   threadNeedsTitle: vi.fn(async () => true),
   generateThreadTitle: generateTitleMock,
 }));
-vi.mock('../../../../services/chat/threadTagService.js', () => ({
-  generateThreadTags: vi.fn(async () => undefined),
-}));
 vi.mock('../../../../services/chat/threadRecallEmbeddingService.js', () => ({
   upsertThreadRecallPoint: vi.fn(async () => undefined),
 }));
