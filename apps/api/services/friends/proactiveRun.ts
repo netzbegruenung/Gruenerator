@@ -57,6 +57,7 @@ import { loadTurnMemories } from '../memory/memoryRetrieval.js';
 import { createNotification } from '../notifications/NotificationService.js';
 import { getInternalFriendPrompt } from '../skills/internalPrompts.js';
 
+import { aktionstageOn, type Aktionstag } from './aktionstage.js';
 import { mailFriendMessage } from './friendMail.js';
 import { getFriendPrefs, setFriendProactive } from './friendPrefs.js';
 import { friendThreadProjectId, getFriendProjectDefaults } from './friendProject.js';
@@ -145,6 +146,8 @@ export interface Inputs {
   lvName: string | null;
   recent: SocialPost[];
   anniversary: SocialPost[];
+  /** Gedenk- und Aktionstage von heute (`AKTIONSTAGE`); an ihnen schreibt der Friend. */
+  aktionstage: Aktionstag[];
   threadTail: Array<{ role: string; content: string }>;
   memoryLines: string;
   /** Eigene zugestellte Vorschläge, neueste zuerst: wie weit sie kamen und was die Person bewertete. */
@@ -468,6 +471,11 @@ export function buildPrompt(inputs: Inputs, day: string): string {
       ? `## Neue Posts seit dem letzten Nachsehen\n${inputs.recent.map((p, i) => postLine(`N${i + 1}`, p)).join('\n\n')}`
       : '## Neue Posts seit dem letzten Nachsehen\n(keine)'
   );
+  if (inputs.aktionstage.length > 0) {
+    parts.push(
+      `## Heute ist ein Gedenk- oder Aktionstag\n${inputs.aktionstage.map((a, i) => `[A${i + 1}] ${a.name}: ${a.hint}`).join('\n')}\nAn diesem Tag posten jedes Jahr viele Grünen-Konten. Schreib der Person heute (post: true), schlag einen Post zum Tag vor, der zu ihr passt, und nenne die Kennung [A…] in \`refs\`. Passt ein neuer Post oder ein Post von vor einem Jahr dazu, nenne ihn mit.`
+    );
+  }
   parts.push(
     inputs.anniversary.length > 0
       ? `## Heute vor einem Jahr gepostet\n${inputs.anniversary.map((p, i) => anniversaryLine(`J${i + 1}`, p, day)).join('\n\n')}`
@@ -547,6 +555,8 @@ export function validateDecision(
   known: ReadonlySet<string>,
   wantsSharepic: boolean
 ): StructuredValidation<Decision> {
+  // Ein Aktionstag ist der Anlass, den die Person erwartet: an ihm schweigt der Friend nicht.
+  const aktionstag = [...known].some((k) => k.startsWith('A'));
   const o = (input ?? {}) as Record<string, unknown>;
   if (typeof o.post !== 'boolean') return { ok: false, error: '`post` muss true oder false sein.' };
   const reason = typeof o.reason === 'string' ? o.reason.trim() : '';
@@ -559,6 +569,13 @@ export function validateDecision(
     return {
       ok: false,
       error: `Unbekannte Kennung(en): ${unknown.join(', ')}. Nimm nur vorgelegte.`,
+    };
+  }
+  if (!o.post && aktionstag) {
+    return {
+      ok: false,
+      error:
+        'Heute ist ein Aktionstag ([A…]): schreib der Person (post: true) und schlag einen Post dazu vor.',
     };
   }
   if (!o.post) {
@@ -602,14 +619,15 @@ export function validateDecision(
 
 /**
  * Art des Vorschlags aus den Verweisen (Nummerierung wie in `buildPrompt`):
- * ein Jahrestags-Post gewinnt, dann ein Post eines LV- oder Fraktionskontos,
+ * ein Jahrestags-Post oder Aktionstag gewinnt, dann ein Post eines LV- oder Fraktionskontos,
  * sonst Bund.
  */
 export function suggestionKind(
   refs: string[],
   material: { recent: SocialPost[]; anniversary: SocialPost[] }
 ): FriendSuggestionKind {
-  if (refs.some((r) => r.startsWith('J'))) return 'jahrestag';
+  // Ein Aktionstag ist ein wiederkehrender Anlass wie ein Jahrestag; `kind` ist F0.
+  if (refs.some((r) => r.startsWith('J') || r.startsWith('A'))) return 'jahrestag';
   const fromRegion = refs.some((r) => {
     if (!r.startsWith('N')) return false;
     const kind = material.recent[Number(r.slice(1)) - 1]?.accountKind;
@@ -679,7 +697,8 @@ export async function decideWith(
   const byTag = new Map<string, SocialPost>();
   inputs.recent.forEach((p, i) => byTag.set(`N${i + 1}`, p));
   inputs.anniversary.forEach((p, i) => byTag.set(`J${i + 1}`, p));
-  const known = new Set(byTag.keys());
+  // Aktionstage sind keine Posts: ihre Kennung ist gültig, trägt aber keinen Beleg.
+  const known = new Set([...byTag.keys(), ...inputs.aktionstage.map((_, i) => `A${i + 1}`)]);
   const prompt = buildPrompt(inputs, day);
   const result = await generate({
     lane: FRIENDS_LANE,
@@ -863,7 +882,12 @@ export async function runFriendProactive(
       loadSeen(userId, friendId, day),
     ]);
     const material = selectMaterial({ regional, national, yearAgo }, seen);
-    if (material.recent.length === 0 && material.anniversary.length === 0) {
+    const aktionstage = prefs.anniversaries ? aktionstageOn(day, profile.locale) : [];
+    if (
+      material.recent.length === 0 &&
+      material.anniversary.length === 0 &&
+      aktionstage.length === 0
+    ) {
       return await finish(
         userId,
         friendId,
@@ -891,6 +915,7 @@ export async function runFriendProactive(
       firstName: profile.firstName,
       lvName: lv?.name ?? null,
       ...material,
+      aktionstage,
       threadTail: tail.tail,
       memoryLines,
       history,
