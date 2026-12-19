@@ -16,6 +16,7 @@ import type {
 } from '../../../database/services/NotebookQdrantHelper.js';
 import type { AgentConfig } from '../../../routes/chat/agents/types.js';
 import type { ArtifactKindId } from '../../../routes/chat/services/artifactKindRegistry.js';
+import type { TurnTabularText } from '../../../routes/chat/services/attachmentProcessingService.js';
 import type { EditableArtifact } from '../../../routes/chat/services/editAddressee.js';
 import type { ProjectCollabDoc } from '../../../services/groups/projectCollabDocs.js';
 import type { ProjectTaskBoard } from '../../../services/groups/projectTaskBoard.js';
@@ -641,7 +642,7 @@ export interface ChatGraphInput {
    *  codegen. Same reason as `pdfFormAttachments`: `threadAttachments` is only
    *  written after the turn, and a vectorized table is gone from
    *  `attachmentContext` — the first-turn codegen had neither. */
-  turnTabularTexts?: Array<{ name: string; text: string }> | undefined;
+  turnTabularTexts?: TurnTabularText[] | undefined;
   /**
    * True when the requesting client declared the run_python client tool
    * (clientTools includes 'run_python') — i.e. it can execute the pandas code
@@ -958,7 +959,7 @@ export interface ChatGraphState {
   /** See the input-side field: this turn's fillable PDFs, name + base64. */
   pdfFormAttachments: Array<{ name: string; data: string }>;
   /** See `ChatGraphInput.turnTabularTexts`. */
-  turnTabularTexts?: Array<{ name: string; text: string }> | undefined;
+  turnTabularTexts?: TurnTabularText[] | undefined;
   clientCanRunPython: boolean;
   clientCanUseTabularTool: boolean;
   clientCanRenderSharepic: boolean;

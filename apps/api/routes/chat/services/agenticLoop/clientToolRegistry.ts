@@ -18,10 +18,10 @@ import {
 } from '../../agents/sharepicCheckTool.js';
 import { tabelleAuswertenClientTool } from '../../agents/tabelleAuswertenTool.js';
 
-import type { PersistedStep } from './types.js';
 import type { ChatGraphState } from '../../../../agents/langgraph/ChatGraph/types.js';
 import type { StoredLoopClientToolState } from '../loopClientToolStateStore.js';
 import type { SSEWriter } from '../sseHelpers.js';
+import type { PersistedStep } from './types.js';
 
 const log = createLogger('ClientToolRegistry');
 
@@ -30,6 +30,12 @@ export interface LoopClientTool {
   loopToolName: string;
   /** Name des Browser-Executors, z. B. 'render_sharepic' | 'run_python'. */
   clientToolName: string;
+  /**
+   * Führt der Client das Werkzeug in diesem Zug aus? Fehlt ⇒ immer. `false` ⇒
+   * das Gate hält den Aufruf nicht, und `execute` läuft auf dem Server
+   * (`tabelle_auswerten` in der App).
+   */
+  runsInClient?: (state: ChatGraphState) => boolean;
   resolve(ctx: {
     threadId: string | null;
     state: ChatGraphState;

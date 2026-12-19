@@ -313,10 +313,25 @@ export function isTabularAttachment(name: string, mimeType: string): boolean {
  *  — die hochgeladenen und die aus einem PDF abgeleiteten (#6174). */
 export function turnTabularTextsOf(
   processedMeta: readonly ProcessedAttachmentMeta[]
-): Array<{ name: string; text: string }> {
+): TurnTabularText[] {
   return processedMeta
     .filter((m) => !m.isImage && m.extractedText && isTabularAttachment(m.name, m.mimeType))
-    .map((m) => ({ name: m.name, text: m.extractedText ?? '' }));
+    .map((m) => ({
+      name: m.name,
+      text: m.extractedText ?? '',
+      mimeType: m.mimeType,
+      // The bytes for the server sandbox: with a standing approval the tool
+      // runs before the turn writes its thread rows.
+      ...(m.fileData ? { data: m.fileData } : {}),
+    }));
+}
+
+export interface TurnTabularText {
+  name: string;
+  text: string;
+  mimeType?: string;
+  /** Raw base64 of the upload, when it was small enough to keep. */
+  data?: string;
 }
 
 export interface ProcessedAttachmentMeta {

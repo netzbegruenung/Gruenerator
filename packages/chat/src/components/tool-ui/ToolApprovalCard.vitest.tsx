@@ -85,7 +85,7 @@ describe('ToolApprovalCard — eigene Werkzeuge', () => {
     expect(screen.getByText('Tabelle auswerten ausführen?')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Der Grünerator erzeugt dafür Python-Code und führt ihn in deinem Browser aus.'
+        'Der Grünerator erzeugt dafür Python-Code und führt ihn in deinem Browser aus – in der App auf einem Server von Melious (EU), dorthin geht dann auch die Tabelle.'
       )
     ).toBeInTheDocument();
   });
