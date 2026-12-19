@@ -1187,11 +1187,11 @@ export async function setupRoutes(app: Application): Promise<void> {
   mountBoardCardDocumentsContractRouter(app);
   // Sheets (Univer): only the AI planning route — CRUD/share run via /api/docs/*.
   app.use('/api/sheets', requireAuth, authenticatedReadLimiter);
-  app.use(['/api/sheets/generate', '/api/sheets/:id/ai'], requireAiConsent);
+  app.use('/api/sheets/:id/ai', requireAiConsent);
   mountSheetsContractRouter(app);
   // Presentations (reveal.js): AI planning route + PPTX export — CRUD/share via /api/docs/*.
   app.use('/api/presentations', requireAuth, authenticatedReadLimiter);
-  app.use(['/api/presentations/generate', '/api/presentations/:id/ai'], requireAiConsent);
+  app.use('/api/presentations/:id/ai', requireAiConsent);
   mountPresentationsContractRouter(app);
   app.use('/api/presentations', presentationExportRouter);
   // Before the authenticated mount: the profile picture is public by profile id.

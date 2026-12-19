@@ -237,16 +237,6 @@ describe('routes.ts mount order', () => {
         mount: 'mountBoardSchedulesContractRouter(app)',
       },
       {
-        path: '/api/sheets/generate',
-        auth: "app.use('/api/sheets', requireAuth",
-        mount: 'mountSheetsContractRouter(app)',
-      },
-      {
-        path: '/api/presentations/generate',
-        auth: "app.use('/api/presentations', requireAuth",
-        mount: 'mountPresentationsContractRouter(app)',
-      },
-      {
         path: '/api/sites/generate',
         auth: "app.use('/api/sites', standardMutationLimiter, requireAuth)",
         mount: 'mountSitesContractRouter(app)',
