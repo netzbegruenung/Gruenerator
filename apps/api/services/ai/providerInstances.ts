@@ -348,6 +348,8 @@ export function getCortecsProvider(): ReturnType<typeof createOpenAI> {
 // `Aleph-Alpha/Kolibri-1` ist der alte Name desselben Modells (models.ts).
 const HETZNER_NO_FORCED_TOOL = new Set([HETZNER_BIENENELFE.model, 'Aleph-Alpha/Kolibri-1']);
 
+const HETZNER_FINISH_NOTE =
+  'Rufe jetzt kein Werkzeug auf und schreibe keinen Werkzeugaufruf. Antworte der Person direkt mit dem vorhandenen Material.';
 const hetznerFetch: typeof fetch = async (input, init) => {
   if (typeof init?.body !== 'string') return fetch(input, init);
   let body: Record<string, unknown>;
@@ -358,6 +360,16 @@ const hetznerFetch: typeof fetch = async (input, init) => {
   }
   if (!body.messages) return fetch(input, init);
   if (body.reasoning_effort == null) body.reasoning_effort = 'none';
+  // Bienenelfe schreibt bei `tool_choice: 'none'` den Aufruf, den es nicht
+  // machen darf, als JSON-Text in die Antwort (`{"name": "web_search", …}`),
+  // auch wenn der System-Prompt „Rufe KEINE Tools mehr auf" sagt. Gemessen
+  // 19.12.2026: Anweisung im System-Prompt 5/6 Lecks, als letzte Nachricht 0/6.
+  if (body.tool_choice === 'none' && Array.isArray(body.messages)) {
+    body.messages = [
+      ...(body.messages as unknown[]),
+      { role: 'system', content: HETZNER_FINISH_NOTE },
+    ];
+  }
   const forcedTool = forcedToolAsJsonSchema(body, HETZNER_NO_FORCED_TOOL);
   const response = await fetch(input, { ...init, body: JSON.stringify(body) });
   return forcedTool && response.ok ? contentAsToolCall(response, forcedTool) : response;
