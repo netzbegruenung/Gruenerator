@@ -86,11 +86,9 @@ import {
   FiSidebar,
   FiX,
 } from 'react-icons/fi';
-import { PiSun, PiMoon, PiDesktop } from 'react-icons/pi';
 import { useBeforeUnload, useParams, useSearchParams } from 'react-router-dom';
 
 import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars';
-import useDarkMode from '../../components/hooks/useDarkMode';
 import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
 import { useCanSeeSites } from '../../config/sitesGate';
 import { useAuth } from '../../hooks/useAuth';
@@ -216,7 +214,6 @@ function EditorContent() {
     staleTime: 5 * 60 * 1000,
   });
   const isGuest = Boolean(isAuthResolved) && !user;
-  const [, , themePreference, cycleTheme] = useDarkMode();
 
   const guestIdentity = useMemo(() => (isGuest ? getOrCreateGuestIdentity() : null), [isGuest]);
 
@@ -883,91 +880,69 @@ function EditorContent() {
   // right pill; phone: in the pill at the bottom right.
   const documentTools = (
     <>
-      <DropdownMenu>
-        <span className="flex items-center">
-          {isEditable && (
-            <PillButton
-              aria-label="Rückgängig"
-              title="Rückgängig (Strg+Z)"
-              onClick={undo}
-              disabled={!canUndo}
-            >
-              <FiCornerUpLeft />
-            </PillButton>
-          )}
-          <DropdownMenuTrigger asChild>
-            <PillButton
-              variant={isEditable ? 'caret' : 'icon'}
-              aria-label={isEditable ? 'Wiederholen und Versionshistorie' : 'Versionshistorie'}
-            >
-              {isEditable ? <FiChevronDown /> : <FiClock />}
-            </PillButton>
-          </DropdownMenuTrigger>
-        </span>
-        <PillMenuContent side={isMobile ? 'top' : 'bottom'}>
-          {isEditable && (
-            <>
-              <PillMenuItem disabled={!canUndo} onSelect={undo}>
+      {(isEditable || !isGuest) && (
+        <DropdownMenu>
+          <span className="flex items-center">
+            {isEditable && (
+              <PillButton
+                aria-label="Rückgängig"
+                title="Rückgängig (Strg+Z)"
+                onClick={undo}
+                disabled={!canUndo}
+              >
                 <FiCornerUpLeft />
-                Rückgängig
-              </PillMenuItem>
-              <PillMenuItem disabled={!canRedo} onSelect={redo}>
-                <FiCornerUpRight />
-                Wiederholen
-              </PillMenuItem>
-              <PillMenuSeparator />
-            </>
-          )}
-          {!isGuest && (
-            <PillMenuItem
-              disabled={hasPendingAIChanges}
-              title={
-                hasPendingAIChanges ? 'Während einer KI-Überprüfung nicht verfügbar' : undefined
-              }
-              onSelect={() => togglePanel('versions')}
-            >
-              <FiClock />
-              Versionshistorie
-            </PillMenuItem>
-          )}
-          {!isGuest && commentCount > 0 && (
-            <PillMenuItem onSelect={() => togglePanel('comments')}>
-              <FiMessageCircle />
-              Kommentare
-            </PillMenuItem>
-          )}
-          {!isGuest && canEdit && suggestionModeEnabled && (
-            <PillMenuItem onSelect={() => togglePanel('suggestions')}>
-              <FiList />
-              Änderungen prüfen
-            </PillMenuItem>
-          )}
-          {!isGuest && <PillMenuSeparator />}
-          <PillMenuItem
-            // Cycle Hell → Dunkel → System; keep the menu open to click through.
-            onSelect={(e) => {
-              e.preventDefault();
-              cycleTheme();
-            }}
-          >
-            {themePreference === 'light' ? (
-              <PiSun />
-            ) : themePreference === 'dark' ? (
-              <PiMoon />
-            ) : (
-              <PiDesktop />
+              </PillButton>
             )}
-            <span className="flex-1">Darstellung</span>
-            <span className="text-sm text-grey-600 dark:text-grey-400">
-              {themePreference === 'light'
-                ? 'Hell'
-                : themePreference === 'dark'
-                  ? 'Dunkel'
-                  : 'System'}
-            </span>
-          </PillMenuItem>
-        </PillMenuContent>
-      </DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <PillButton
+                variant={isEditable ? 'caret' : 'icon'}
+                aria-label={isEditable ? 'Wiederholen und Versionshistorie' : 'Versionshistorie'}
+              >
+                {isEditable ? <FiChevronDown /> : <FiClock />}
+              </PillButton>
+            </DropdownMenuTrigger>
+          </span>
+          <PillMenuContent side={isMobile ? 'top' : 'bottom'}>
+            {isEditable && (
+              <>
+                <PillMenuItem disabled={!canUndo} onSelect={undo}>
+                  <FiCornerUpLeft />
+                  Rückgängig
+                </PillMenuItem>
+                <PillMenuItem disabled={!canRedo} onSelect={redo}>
+                  <FiCornerUpRight />
+                  Wiederholen
+                </PillMenuItem>
+                {!isGuest && <PillMenuSeparator />}
+              </>
+            )}
+            {!isGuest && (
+              <PillMenuItem
+                disabled={hasPendingAIChanges}
+                title={
+                  hasPendingAIChanges ? 'Während einer KI-Überprüfung nicht verfügbar' : undefined
+                }
+                onSelect={() => togglePanel('versions')}
+              >
+                <FiClock />
+                Versionshistorie
+              </PillMenuItem>
+            )}
+            {!isGuest && commentCount > 0 && (
+              <PillMenuItem onSelect={() => togglePanel('comments')}>
+                <FiMessageCircle />
+                Kommentare
+              </PillMenuItem>
+            )}
+            {!isGuest && canEdit && suggestionModeEnabled && (
+              <PillMenuItem onSelect={() => togglePanel('suggestions')}>
+                <FiList />
+                Änderungen prüfen
+              </PillMenuItem>
+            )}
+          </PillMenuContent>
+        </DropdownMenu>
+      )}
 
       <DropdownMenu open={exportMenuOpen} onOpenChange={setExportMenuOpen}>
         <DropdownMenuTrigger asChild>
@@ -1078,7 +1053,7 @@ function EditorContent() {
               end={
                 <>
                   {!isMobile && <FloatingPill>{documentTools}</FloatingPill>}
-                  <FloatingPill className="gap-2 pl-2 max-md:pl-2 max-md:pr-0.5 max-md:shrink-0">
+                  <FloatingPill className="ec-pill--people max-md:shrink-0">
                     {isGuest && guestIdentity && (
                       <GuestBadge
                         guestName={guestIdentity.guestName}

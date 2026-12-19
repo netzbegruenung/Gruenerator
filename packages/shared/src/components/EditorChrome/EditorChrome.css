@@ -78,6 +78,12 @@
 .ec-btn svg {
   width: 18px;
   height: 18px;
+  stroke-width: 1.8;
+}
+
+.ec-btn svg {
+  width: 18px;
+  height: 18px;
 }
 
 .ec-btn:hover:not(:disabled) {
@@ -116,8 +122,9 @@
 }
 
 .ec-btn--caret svg {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.2;
 }
 
 /* Text-Knopf in einer Pille, z. B. „Chat“. */
@@ -135,7 +142,7 @@
   background: var(--secondary-600, #587c6d);
   color: #ffffff;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .ec-btn--primary:hover:not(:disabled) {
@@ -171,6 +178,9 @@
 .ec-title {
   margin: 0;
   padding: 0 14px;
+  /* Body font, not the global h1 Raleway. */
+  font-family: inherit;
+  letter-spacing: normal;
   font-size: 16px;
   font-weight: 700;
   line-height: 1.2;
@@ -280,4 +290,15 @@
     height: 48px;
     padding: 0;
   }
+}
+
+/* Pill with collaborator avatars and the share button. */
+.ec-pill--people {
+  gap: 8px;
+  padding-left: 8px;
+}
+
+.ec-pill--people [data-slot='avatar'] {
+  width: 30px;
+  height: 30px;
 }
