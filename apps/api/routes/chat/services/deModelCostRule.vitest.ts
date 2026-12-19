@@ -136,7 +136,7 @@ describe('intermediateLanes + Sibling-Kette im DE-Kontext', () => {
 
   it('mistral fällt als Ausweichziel im beschränkten Kontext aus der Kette', () => {
     runWithModelCostPolicy(dePolicy(), () => {
-      expect(laneFallback('sharepic_headline').some((s) => s.provider === 'mistral')).toBe(false);
+      expect(laneFallback('board_generation').some((s) => s.provider === 'mistral')).toBe(false);
       expect(laneFallback('antrag').some((s) => s.provider === 'mistral')).toBe(false);
       // ein zäh vermerktes Gemma-Ziel landet nicht auf mistral/large-4
       const alt = resolveAlternative('melious', 'gemma-4-31b:balanced');
@@ -207,14 +207,9 @@ describe('Bild-Defaults im DE-Kontext (BFL nur bei bewusster Wahl, Referenzen ni
 });
 
 describe('laneTarget im DE-Kontext', () => {
-  it('Mistral/Large-4-Lanes (default, sharepic, editor_ops) laufen auf Gemma', () => {
+  it('Mistral/Large-4-Lanes (default, editor_ops) laufen auf Gemma', () => {
     runWithModelCostPolicy(dePolicy(), () => {
-      for (const lane of [
-        'default',
-        'sharepic_headline',
-        'editor_ops_board',
-        'board_generation',
-      ] as const) {
+      for (const lane of ['default', 'editor_ops_board', 'board_generation'] as const) {
         const t = laneTarget(lane);
         expect(t.model).not.toMatch(/mistral-large/);
         expect(t.provider).not.toBe('mistral');

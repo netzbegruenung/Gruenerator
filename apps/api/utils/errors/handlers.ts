@@ -214,7 +214,7 @@ export function withErrorHandling<T extends (...args: unknown[]) => Promise<unkn
  * Safely extract error message from unknown catch variable
  * Use this in catch blocks when useUnknownInCatchVariables is enabled
  */
-export function getErrorMessage(error: unknown): string {
+function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (typeof error === 'string') return error;
   if (error && typeof error === 'object' && 'message' in error) {
