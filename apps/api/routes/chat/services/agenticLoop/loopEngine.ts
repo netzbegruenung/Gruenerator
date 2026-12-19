@@ -523,16 +523,18 @@ export function buildPrepareStep(
   // Eine Nudge pro Zug: scheitert auch der zweite Versuch, bleibt es dabei.
   let retryNudged = false;
   return ({ stepNumber, steps }) => {
+    // Immer zuerst lesen, auch auf dem Schlussschritt: der Zusatzschritt
+    // (secondArtifact.ts) zählt die Schritte über diesen Aufruf.
     const active = activeTools(steps);
-    // Auf JEDEM Zweig, nicht nur dem letzten: `toolChoice: 'none'` unterdrückt
-    // den Aufruf, nicht die Definitionen — der Katalog wird auch auf dem
-    // Schlussschritt mitgeschickt und bezahlt.
     const scope = active ? { activeTools: active } : {};
     if (stepNumber >= maxSteps - 1 || forceFinish()) {
+      // `toolChoice: 'none'` unterdrückt den Aufruf, nicht die Definitionen:
+      // ohne die leere Liste ginge der ganze Katalog (~7.300 Tokens) noch
+      // einmal mit, auf einem Schritt, der kein Werkzeug rufen darf.
       return {
         toolChoice: 'none' as const,
         system: `${baseSystem}${extraSystem()}${typeof finishSuffix === 'function' ? finishSuffix() : finishSuffix}`,
-        ...scope,
+        activeTools: [],
       };
     }
     let nudge = '';
