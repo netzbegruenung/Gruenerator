@@ -169,7 +169,8 @@ export const ECO_ROUTE: ModelRoute = {
  */
 export const PANDA_ROUTE: ModelRoute = {
   ...primaryOf(PANDA),
-  streamFallback: { provider: MISTRAL_5_FLASH.provider, model: MISTRAL_5_FLASH.model },
+  // Die Stufe Ultra, nicht ihr heutiges Modell: ein Wechsel an ULTRA_ROUTE zieht mit.
+  streamFallback: { provider: ULTRA_ROUTE.provider, model: ULTRA_ROUTE.model },
   formerModels: [],
   fallback: [
     { provider: PANDA_FALLBACK.provider, model: PANDA_FALLBACK.model },
