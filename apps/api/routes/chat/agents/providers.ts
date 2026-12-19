@@ -29,7 +29,12 @@ import {
 } from '../../../services/ai/models.js';
 import { isProviderConfigured } from '../../../services/ai/providerInstances.js';
 import { getModel as getModelFromFactory } from '../../../services/ai/providers.js';
-import { ECO_ROUTE, SPEED_ROUTE } from '../../../services/ai/tierRoutes.js';
+import {
+  BALANCED_ROUTE,
+  ECO_ROUTE,
+  SPEED_ROUTE,
+  ULTRA_ROUTE,
+} from '../../../services/ai/tierRoutes.js';
 
 import {
   AVOID_AS_SYNTH,
@@ -292,10 +297,12 @@ const GEMMA_4_31B_CORTECS: ModelConfigSingle = {
  * Ausweichseite der anderen ist. Was hier ausgewählt wird, ist nur, welche von
  * beiden die Lane-Namen bedient, die der Chat tatsächlich benutzt.
  */
+// Die Route „Balanced" aus services/ai/tierRoutes.ts (Primär = GEMMA_31B_PRIMARY).
+// Der Stream-Ausweich bleibt der andere Gemma-Host, nicht `:speed`.
 const GEMMA_ANSWER_LANE: ModelConfigSingle = {
   kind: 'single',
-  provider: GEMMA_31B_PRIMARY.provider,
-  model: GEMMA_31B_PRIMARY.model,
+  provider: BALANCED_ROUTE.provider,
+  model: BALANCED_ROUTE.model,
   contextWindow: GEMMA_31B_PRIMARY.contextWindow,
   // Der Ausweich ist der ANDERE Host — abgeleitet, nicht behauptet. Ein zweites
   // Mal hingeschriebener Kennungsname wäre genau die Stelle, an der ein
@@ -416,15 +423,15 @@ export const AVAILABLE_MODELS: Record<string, ModelConfig> = {
  */
 AVAILABLE_MODELS['gruenerator-small'] = SMALL_ANSWER_LANE;
 AVAILABLE_MODELS['gruenerator-medium'] = GEMMA_ANSWER_LANE;
-// Seit 18.12.2026 Mistral 5 Flash (vorher ab 06.10.2026 Mistral Large 4, das
-// die Auto-Policy über `mistral-medium-3.5` weiter fährt). Der Ausweich bleibt
+// Die Route „Ultra" aus services/ai/tierRoutes.ts (Mistral 5 Flash, seit
+// 18.12.2026; vorher ab 06.10.2026 Mistral Large 4). Der Ausweich bleibt
 // Gemma: der Stream-Sibling ist einstufig, und nur ein anderer Anbieter fängt
 // auch einen Mistral-weiten Ausfall ab. Er trägt 128k — `messagesForLane`
 // kürzt für ihn neu.
 AVAILABLE_MODELS['gruenerator-ultra'] = {
   kind: 'single',
-  provider: 'mistral',
-  model: MISTRAL_5_FLASH.model,
+  provider: ULTRA_ROUTE.provider,
+  model: ULTRA_ROUTE.model,
   contextWindow: MISTRAL_5_FLASH.contextWindow,
   fallback: 'gruenerator-medium',
 };
