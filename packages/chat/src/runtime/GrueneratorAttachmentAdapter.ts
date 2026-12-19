@@ -1,3 +1,5 @@
+import { isTabularFile } from '@gruenerator/shared/python';
+
 import {
   ATTACHMENT_META_PART_NAME,
   getPdfPageCount,
@@ -10,7 +12,6 @@ import {
   fileToBase64,
   getAcceptedFileTypes,
 } from '../lib/fileUtils';
-import { isTabularFile } from '../lib/spreadsheetSetup';
 import { useAttachmentNoticeStore } from '../stores/attachmentNoticeStore';
 import { usePythonFileStore } from '../stores/pythonFileStore';
 

@@ -22,7 +22,7 @@ import path from 'node:path';
 import { computePayloadSchema } from '@gruenerator/contracts';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { parseComputeResult } from '../lib/computeResult';
+import { parseComputeResult } from '@gruenerator/shared/python';
 
 import { ENGINE_WHEEL_FILES, runPythonCore, type PyRuntime } from './runCore';
 

@@ -334,6 +334,12 @@
       "import": "./dist/chat/index.js",
       "default": "./dist/chat/index.js"
     },
+    "./python": {
+      "development": "./src/python/index.ts",
+      "types": "./src/python/index.ts",
+      "import": "./dist/python/index.js",
+      "default": "./dist/python/index.js"
+    },
     "./models": {
       "development": "./src/models/index.ts",
       "types": "./src/models/index.ts",
