@@ -7,7 +7,9 @@
 export {
   BALANCED_ROUTE,
   ECO_ROUTE,
+  PANDA_ROUTE,
   SPEED_ROUTE,
+  TEST_ROUTE,
   ULTRA_ROUTE,
   type ModelRoute,
 } from '@gruenerator/core/models';

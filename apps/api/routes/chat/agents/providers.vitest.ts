@@ -67,7 +67,7 @@ describe('isUnifiedGemma (lanes with the Gemma ladder behind them)', () => {
     expect(isUnifiedGemma(provider, model)).toBe(expected);
   });
 
-  it('honours a MELIOUS_DEFAULT_MODEL name', () => {
+  it('treats the Melious Gemma of the Balanced route as unified', () => {
     expect(isUnifiedGemma('melious', GEMMA_31B_ON_MELIOUS.model)).toBe(true);
   });
 });
@@ -436,7 +436,7 @@ describe('unifiedFallbackStages', () => {
 
   it('läuft der Turn schon auf :speed, folgen :balanced und Mistral', () => {
     expect(unifiedFallbackStages('melious', 'gemma-4-31b:speed')).toEqual([
-      GEMMA_31B_ON_MELIOUS,
+      { provider: GEMMA_31B_ON_MELIOUS.provider, model: GEMMA_31B_ON_MELIOUS.model },
       LOOP_SYNTH_FALLBACK,
     ]);
   });

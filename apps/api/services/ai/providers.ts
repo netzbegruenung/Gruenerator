@@ -10,7 +10,6 @@
 
 import { PROVIDER_NAMES } from '@gruenerator/core/models';
 
-import { env } from '../../config/env.js';
 import { createLogger } from '../../utils/logger.js';
 import { withUsageTracking } from '../usage/usageModelMiddleware.js';
 
@@ -76,8 +75,8 @@ const PROVIDER_DEFAULTS = {
   // Der Eintrag bleibt, weil `getDefaultModel` ein `ProviderName` bedienen muss,
   // den gespeicherte Agenten-Konfigurationen weiterhin nennen dürfen (F0).
   litellm: RETIRED_LITELLM_DEFAULT.model,
-  melious: env.MELIOUS_DEFAULT_MODEL ?? GEMMA_31B_ON_MELIOUS.model,
-  greenpt: env.GREENPT_DEFAULT_MODEL ?? GREENPT_MISTRAL_MEDIUM.model,
+  melious: GEMMA_31B_ON_MELIOUS.model,
+  greenpt: GREENPT_MISTRAL_MEDIUM.model,
   // Das DICHTE Gemma 4 31B, nicht die MoE-Variante `gemma-4-26b-a4b-it`: die
   // ist über Cortecs seit dem 21.08.2026 unbedienbar. Benannt statt geerbt —
   // Cortecs vermittelt einen ganzen Katalog, ein unbenannter Default hier wäre
@@ -292,9 +291,8 @@ function substituteMissingKey(target: { provider: string; model: string }): {
 } {
   if (target.provider === 'melious' && !isProviderConfigured('melious')) {
     // Jeder Melious-Flavor der Gemma (`:balanced`, `:speed`, `:eco`) ist
-    // dasselbe Modell wie Cortecs' `gemma-4-31b-it`. Nur der Name entscheidet,
-    // nicht `PROVIDER_DEFAULTS.melious`: der Standard ist per
-    // `MELIOUS_DEFAULT_MODEL` einstellbar und muss kein Gemma sein.
+    // dasselbe Modell wie Cortecs' `gemma-4-31b-it`. Nur der Name entscheidet:
+    // Panda (DeepSeek) und GLM laufen ebenfalls über Melious und sind kein Gemma.
     if (MELIOUS_GEMMA_NAME.test(target.model) && isProviderConfigured('cortecs')) {
       log.warn(
         `MELIOUS_API_KEY not set — answering on Cortecs Gemma 4 instead (requested "${target.model}")`

@@ -4,6 +4,8 @@
  * services/ai/providers.ts (`getModel`).
  */
 
+import { TIER_ROUTES, routeForPrimary, type ModelRef } from '@gruenerator/core/models';
+
 import { env } from '../../../config/env.js';
 import {
   GEMMA_31B_ALTERNATE,
@@ -19,25 +21,18 @@ import {
   GREENPT_GEMMA,
   GREENPT_MISTRAL_MEDIUM,
   HETZNER_BIENENELFE,
-  MISTRAL_5_FLASH,
-  MISTRAL_5_NANO,
   MISTRAL_SMALL,
-  PANDA,
   PANDA_FALLBACK,
 } from '../../../services/ai/models.js';
 import { isProviderConfigured } from '../../../services/ai/providerInstances.js';
 import { getModel as getModelFromFactory } from '../../../services/ai/providers.js';
-import {
-  BALANCED_ROUTE,
-  ECO_ROUTE,
-  SPEED_ROUTE,
-  ULTRA_ROUTE,
-} from '../../../services/ai/tierRoutes.js';
+import { BALANCED_ROUTE, ULTRA_ROUTE } from '../../../services/ai/tierRoutes.js';
 
 import {
   AVOID_AS_SYNTH,
   mayWriteAnswer,
   LOOP_SYNTH_PRIMARY,
+  loopStages,
   UNIFIED_LANE_FALLBACKS,
   LOOP_SYNTH_FALLBACK,
   UNIFIED_GEMMA_CHAIN,
@@ -129,12 +124,13 @@ const CTX_FULL = 262_144;
  * Cortecs.
  */
 // Die Route „Eco" aus services/ai/tierRoutes.ts.
+// Fenster und Stream-Ausweich (Cortecs) stehen an der Route; der Ausweich wird
+// unten für alle Stufen gemeinsam eingetragen (`laneIdFor`).
 const SMALL_ANSWER_LANE: ModelConfigSingle = {
   kind: 'single',
-  provider: ECO_ROUTE.provider,
-  model: ECO_ROUTE.model,
-  contextWindow: GEMMA_31B_ON_MELIOUS.contextWindow,
-  fallback: GEMMA_31B_ALTERNATE.laneId,
+  provider: TIER_ROUTES['gruenerator-small'].provider,
+  model: TIER_ROUTES['gruenerator-small'].model,
+  contextWindow: TIER_ROUTES['gruenerator-small'].contextWindow,
 };
 
 /**
@@ -300,11 +296,9 @@ const GEMMA_ANSWER_LANE: ModelConfigSingle = {
   kind: 'single',
   provider: BALANCED_ROUTE.provider,
   model: BALANCED_ROUTE.model,
-  contextWindow: GEMMA_31B_PRIMARY.contextWindow,
-  // Der Ausweich ist der ANDERE Host — abgeleitet, nicht behauptet. Ein zweites
-  // Mal hingeschriebener Kennungsname wäre genau die Stelle, an der ein
-  // Host-Wechsel den Ausweg auf sich selbst zeigen liesse.
-  fallback: GEMMA_31B_ALTERNATE.laneId,
+  contextWindow: BALANCED_ROUTE.contextWindow,
+  // Der Ausweich ist der ANDERE Host (`streamFallback` der Route) — abgeleitet,
+  // nicht behauptet, siehe `laneIdFor` unten.
 };
 
 /**
@@ -365,7 +359,7 @@ export const AVAILABLE_MODELS: Record<string, ModelConfig> = {
   melious: {
     kind: 'single',
     provider: 'melious',
-    model: env.MELIOUS_DEFAULT_MODEL || GEMMA_31B_ON_MELIOUS.model,
+    model: GEMMA_31B_ON_MELIOUS.model,
     // Gemessen, nicht CTX_FULL — siehe GEMMA_31B_ON_MELIOUS. Ein gegen 262k
     // bemessener Prompt bekam hier einen 400.
     contextWindow: GEMMA_31B_ON_MELIOUS.contextWindow,
@@ -392,7 +386,7 @@ export const AVAILABLE_MODELS: Record<string, ModelConfig> = {
   greenpt: {
     kind: 'single',
     provider: 'greenpt',
-    model: env.GREENPT_DEFAULT_MODEL || GREENPT_MISTRAL_MEDIUM.model,
+    model: GREENPT_MISTRAL_MEDIUM.model,
     contextWindow: CTX_FULL,
   },
 
@@ -432,8 +426,7 @@ AVAILABLE_MODELS['gruenerator-ultra'] = {
   kind: 'single',
   provider: ULTRA_ROUTE.provider,
   model: ULTRA_ROUTE.model,
-  contextWindow: MISTRAL_5_FLASH.contextWindow,
-  fallback: 'gruenerator-medium',
+  contextWindow: ULTRA_ROUTE.contextWindow,
 };
 // „Speed" (Hase), seit 18.12.2026: die Route „Speed" aus services/ai/tierRoutes.ts
 // (Mistral 5 Nano, im Loop-Vergleich vom 17.12.2026 rund dreimal so schnell wie
@@ -441,10 +434,9 @@ AVAILABLE_MODELS['gruenerator-ultra'] = {
 // Stream-Sibling unten, im Loop über `UNIFIED_LANE_FALLBACKS`.
 AVAILABLE_MODELS['gruenerator-speed'] = {
   kind: 'single',
-  provider: SPEED_ROUTE.provider,
-  model: SPEED_ROUTE.model,
-  contextWindow: MISTRAL_5_NANO.contextWindow,
-  fallback: 'gemma-melious-speed',
+  provider: TIER_ROUTES['gruenerator-speed'].provider,
+  model: TIER_ROUTES['gruenerator-speed'].model,
+  contextWindow: TIER_ROUTES['gruenerator-speed'].contextWindow,
 };
 /** Nur Ausweich von Speed, nicht im Wähler: Gemma 4 `:speed`, dahinter Gemma bei Cortecs. */
 AVAILABLE_MODELS['gemma-melious-speed'] = {
@@ -474,10 +466,9 @@ AVAILABLE_MODELS['gemma-melious-speed'] = {
  */
 AVAILABLE_MODELS['gruenerator-panda'] = {
   kind: 'single',
-  provider: 'melious',
-  model: PANDA.model,
-  contextWindow: PANDA.contextWindow,
-  fallback: 'gruenerator-ultra',
+  provider: TIER_ROUTES['gruenerator-panda'].provider,
+  model: TIER_ROUTES['gruenerator-panda'].model,
+  contextWindow: TIER_ROUTES['gruenerator-panda'].contextWindow,
 };
 
 /**
@@ -489,13 +480,35 @@ AVAILABLE_MODELS['gruenerator-panda'] = {
  */
 AVAILABLE_MODELS['gruenerator-test'] = {
   kind: 'single',
-  provider: HETZNER_BIENENELFE.provider,
-  model: HETZNER_BIENENELFE.model,
-  contextWindow: HETZNER_BIENENELFE.contextWindow,
-  fallback: 'gruenerator-medium',
+  provider: TIER_ROUTES['gruenerator-test'].provider,
+  model: TIER_ROUTES['gruenerator-test'].model,
+  contextWindow: TIER_ROUTES['gruenerator-test'].contextWindow,
 };
 
 AVAILABLE_MODELS['gemma-melious'] = GEMMA_4_MELIOUS;
+
+/**
+ * Die Kennung in `AVAILABLE_MODELS`, die dieses Ziel bedient. Die Stufen
+ * (`TIER_ROUTES`) kommen zuerst, damit ein Ziel, das eine Stufe ist, unter
+ * ihrem Namen gefunden wird.
+ */
+function laneIdFor(target: ModelRef): string {
+  const ids = [...Object.keys(TIER_ROUTES), ...Object.keys(AVAILABLE_MODELS)];
+  const id = ids.find((candidate) => {
+    const config = AVAILABLE_MODELS[candidate];
+    return config?.provider === target.provider && config.model === target.model;
+  });
+  if (!id) throw new Error(`no lane in AVAILABLE_MODELS serves ${target.provider}/${target.model}`);
+  return id;
+}
+
+// Der Stream-Ausweich jeder Stufe kommt von ihrer Route: `streamFallback`, sonst
+// die erste Stufe der Kette. Ein Modellwechsel an der Route nimmt ihn mit.
+for (const [tierId, route] of Object.entries(TIER_ROUTES)) {
+  const config = AVAILABLE_MODELS[tierId];
+  const target = route.streamFallback ?? route.fallback[0];
+  if (config && target) config.fallback = laneIdFor(target);
+}
 
 /**
  * Alt-Kennungen (F0) → die Lane, deren Konfiguration sie heute bedienen. Sie
@@ -668,8 +681,8 @@ export function getModel(
 }
 
 /**
- * Gemma 4 31B on Melious, in any routing flavor (`:balanced`/`:speed`/`:eco`,
- * also when the name comes from `MELIOUS_DEFAULT_MODEL`) — the lanes that get
+ * Gemma 4 31B on Melious, in any routing flavor (`:balanced`/`:speed`/`:eco`)
+ * — the lanes that get
  * `UNIFIED_GEMMA_CHAIN` behind them. Cortecs' `gemma-4-31b-it`, GreenPT and the
  * DeepSeek/Panda lane run the loop without a chain (since the split mode went,
  * #5441, every lane runs the unified loop).
@@ -763,11 +776,14 @@ export function loopLaneTargets(
       ...unifiedFallbackStages(provider, modelName, wireModelName),
     ];
   }
-  const own =
-    provider === PANDA.provider && modelName === PANDA.model
-      ? [{ provider: PANDA_FALLBACK.provider, model: PANDA_FALLBACK.model }]
-      : [];
-  return [{ provider: provider as Provider, model: modelName }, ...own, ...UNIFIED_LANE_FALLBACKS];
+  // Eine Lane mit eigener Route fährt deren Kette (Ultra, Speed, Panda, Test);
+  // Cortecs führt der Loop bewusst nicht (Entscheidung 05.11.2026, siehe
+  // UNIFIED_GEMMA_CHAIN) — die Route nennt es für den Einzeldurchlauf und die
+  // Fassade, der Loop überspringt die Stufe. Alle anderen (GreenPT, Cortecs,
+  // Mistral Small) bekommen `UNIFIED_LANE_FALLBACKS`.
+  const route = routeForPrimary(provider, modelName);
+  const behind = route ? loopStages(route.fallback) : UNIFIED_LANE_FALLBACKS;
+  return [{ provider: provider as Provider, model: modelName }, ...behind];
 }
 
 /**
