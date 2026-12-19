@@ -113,24 +113,6 @@ describe('sampling is the same wherever the request lands', () => {
     }
   });
 
-  it('a twitter post is capped at 8000 tokens on every provider', async () => {
-    // The clearest case of the old split: capped on mistral by
-    // PLATFORM_MAX_TOKENS, uncapped everywhere else — so the same post came out
-    // a different length depending on which lane the fallback chain reached.
-    const social = {
-      type: 'social',
-      messages: [{ role: 'user' as const, content: 'Post' }],
-      options: {},
-      metadata: { platforms: ['twitter'] },
-    };
-
-    for (const name of PROVIDERS) {
-      generateText.mockClear();
-      await run(name, social);
-      expect(sentToSdk().maxOutputTokens, name).toBe(8000);
-    }
-  });
-
   it('greedy decoding gets top_p 1 rather than a stray narrow value', async () => {
     for (const name of PROVIDERS) {
       generateText.mockClear();

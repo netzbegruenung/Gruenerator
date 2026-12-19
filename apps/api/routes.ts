@@ -27,7 +27,6 @@ import { mountLandesverbandAdminContractRouter } from './routes/admin/landesverb
 import { mountLvAdminAssignmentContractRouter } from './routes/admin/lvAdminAssignmentContractRouter.js';
 import { mountTableRepairContractRouter } from './routes/admin/tableRepairContractRouter.js';
 import { mountAgentVisibilityContractRouter } from './routes/agents/agentVisibilityContractRouter.js';
-import antraegeRouter from './routes/antraege/index.js';
 import { mountAppReleaseContractRouter } from './routes/app/appReleaseContractRouter.js';
 import { mountAgentCommentsContractRouter } from './routes/auth/agentComments/agentCommentsContractRouter.js';
 import { mountEntityCommentsContractRouter } from './routes/auth/entityComments/entityCommentsContractRouter.js';
@@ -123,7 +122,6 @@ import presentationExportRouter from './routes/presentations/presentationExportC
 import { mountPresentationsContractRouter } from './routes/presentations/presentationsContractRouter.js';
 import { createPreviewPageRouter } from './routes/preview/previewPageRouter.js';
 import { mountPrivacyContractRouter } from './routes/privacy/privacyContractRouter.js';
-import protokollRouter from './routes/protokoll/index.js';
 import { mountRecurringTasksContractRouter } from './routes/recurringTasks/recurringTasksContractRouter.js';
 import { mountReisekostenContractRouter } from './routes/reisekosten/reisekostenContractRouter.js';
 import { releasesRouter } from './routes/releases/index.js';
@@ -159,7 +157,6 @@ import subtitlerProjectRouter from './routes/subtitler/projectController.js';
 import subtitlerShareRouter from './routes/subtitler/shareController.js';
 import { mountSubtitlerContractRouter } from './routes/subtitler/subtitlerContractRouter.js';
 import { mountSupportContractRouter } from './routes/support/supportContractRouter.js';
-import { universalRouter, textAdjustmentRouter } from './routes/texte/index.js';
 import { mountTexteContractRouter } from './routes/texte/texteContractRouter.js';
 import { mountTranslationContractRouter } from './routes/translation/translationContractRouter.js';
 import { translationUploadRouter } from './routes/translation/translationUploadRouter.js';
@@ -446,8 +443,6 @@ export async function setupRoutes(app: Application): Promise<void> {
     groupsRouter: _userGroupsRouter,
   } = await import('./routes/auth/index.js');
   const { default: documentsRouter } = await import('./routes/documents/index.js');
-  const { default: socialRoute } = await import('./routes/texte/social.js');
-  const { default: customPromptRoute } = await import('./routes/custom_prompts/custom_prompt.js');
   const { internalNotebookRouter } = await import('./routes/notebook/index.js');
   const { default: nextcloudApiRouter } = await import('./routes/nextcloud/nextcloudApi.js');
   const { default: connectionsRouter } =
@@ -741,21 +736,14 @@ export async function setupRoutes(app: Application): Promise<void> {
   // denial-of-service lever.
   app.use('/api/transparency', publicReadLimiter);
   mountTransparencyContractRouter(app);
-  app.use('/api/antraege', requireAuth, requireAiConsent, standardMutationLimiter, antraegeRouter);
   app.use('/api/scanner', publicReadLimiter, scannerRouter);
-  app.use('/api/protokoll', publicReadLimiter, protokollRouter);
 
-  // Alle Texte-Generatoren sind KI-Eingänge: Anmeldung plus Art.-9-Einwilligung.
-  // Die beiden Vertragsrouten brauchen die Middleware auf ihrem eigenen Pfad,
-  // weil createExpressEndpoints direkt auf der App registriert und die
-  // Middleware eines späteren `app.use`-Mounts nie sieht. Eng am Pfad statt am
-  // Präfix `/api/texte`, damit die weiter unten gemounteten Geschwister
-  // (adjustment, universal) requireAuth und den Limiter nicht
-  // doppelt bekommen — zwei Sitzungsauflösungen und doppelte Kontingentzählung
-  // pro Anfrage.
+  // Alttext ist ein KI-Eingang: Anmeldung plus Art.-9-Einwilligung. Die
+  // Vertragsroute braucht die Middleware auf ihrem eigenen Pfad, weil
+  // createExpressEndpoints direkt auf der App registriert und die Middleware
+  // eines späteren `app.use`-Mounts nie sieht.
   app.use('/api/texte/alttext', requireAuth, requireAiConsent, aiGenerationLimiter);
   mountTexteContractRouter(app);
-  app.use('/api/texte/social', requireAuth, requireAiConsent, aiGenerationLimiter, socialRoute);
   // DeepL-Übersetzer (Seite + Admin-Glossar). Anmeldung und Art.-9-Einwilligung
   // am Präfix, VOR dem Vertrags-Mount (createExpressEndpoints registriert auf
   // der App). Kein aiGenerationLimiter: der Dokument-Status wird alle 3 s
@@ -886,50 +874,6 @@ export async function setupRoutes(app: Application): Promise<void> {
 
   app.use('/api/background-removal', aiGenerationLimiter, requireAuth, backgroundRemovalRoute);
 
-  app.use(
-    '/api/texte/adjustment',
-    aiGenerationLimiter,
-    requireAuth,
-    requireAiConsent,
-    textAdjustmentRouter
-  );
-  app.use(
-    '/api/texte/universal',
-    aiGenerationLimiter,
-    requireAuth,
-    requireAiConsent,
-    universalRouter
-  );
-
-  // DEPRECATED — flache `claude_*`-Pfade der ersten Generatoren-Generation.
-  // Bleiben nur, bis das naechste Mobile-Release und der Desktop-Rebuild
-  // draussen sind; danach ersatzlos entfernen.
-  app.use(
-    '/api/claude_social',
-    deprecatedRoute('/api/texte/social'),
-    aiGenerationLimiter,
-    requireAuth,
-    requireAiConsent,
-    socialRoute
-  );
-  app.use(
-    '/api/claude_text_adjustment',
-    deprecatedRoute('/api/texte/adjustment'),
-    aiGenerationLimiter,
-    requireAuth,
-    requireAiConsent,
-    textAdjustmentRouter
-  );
-  app.use(
-    '/api/claude_universal',
-    deprecatedRoute('/api/texte/universal'),
-    aiGenerationLimiter,
-    requireAuth,
-    requireAiConsent,
-    universalRouter
-  );
-  app.use('/api/custom_prompt', aiGenerationLimiter, customPromptRoute);
-  app.use('/api/auth/custom_prompt', aiGenerationLimiter, customPromptRoute);
   // ts-rest contract router for user-created agents — replaces the legacy
   // userAgentsRouter. requireAuth runs before the contract mount because
   // createExpressEndpoints registers handlers directly on the app, bypassing

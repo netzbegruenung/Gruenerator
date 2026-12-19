@@ -85,17 +85,13 @@ describe('the lane table', () => {
   it('routes finished texts to Gemma 4 on its primary host, with the model named', () => {
     for (const type of [
       'antrag',
-      'antrag_simple',
       'kleine_anfrage',
       'grosse_anfrage',
       'universal',
       'leichte_sprache',
-      'custom_prompt',
-      'protokoll',
       'rede',
       'wahlprogramm',
       'buergeranfragen',
-      'social',
       'social_post_edit',
       'subtitler_social',
     ]) {
@@ -203,7 +199,7 @@ describe('laneFallback', () => {
       { provider: 'mistral', model: 'mistral-large-4' },
     ];
     expect(laneFallback('antrag')).toEqual(chain);
-    expect(laneFallback('social')).toEqual(chain);
+    expect(laneFallback('rede')).toEqual(chain);
   });
 
   it('gives the artefact lane the second Gemma host, then Mistral', () => {

@@ -137,9 +137,6 @@ export const getLocalizedText = (key: LocalizationKey, locale: Locale = 'de-DE')
 export const localizePlaceholders = (text: string, locale: Locale = 'de-DE') =>
   localizationService.localizePlaceholders(text, locale);
 
-export const localizePromptObject = <T>(promptObj: T, locale: Locale = 'de-DE') =>
-  localizationService.localizePromptObject(promptObj, locale);
-
 export const getPartyName = (locale: Locale = 'de-DE') => localizationService.getPartyName(locale);
 
 export const extractLocaleFromRequest = (req: RequestWithLocale) =>

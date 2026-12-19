@@ -120,8 +120,6 @@ export interface AiCall {
    */
   pinned?:
     IntermediateLaneId | { provider: ProviderName; model: string; fallback?: readonly ModelRef[] };
-  /** Feeds the platform-specific sampling table (`services/ai/config.ts`). */
-  platforms?: readonly string[];
   /**
    * Constrained JSON decoding — the wire field, not a prompt request.
    *
@@ -273,7 +271,6 @@ function toEnvelope(
     options,
     ...(timeoutMs != null && { timeoutMs }),
     ...(call.signal != null && { signal: call.signal }),
-    ...(call.platforms != null && { metadata: { platforms: [...call.platforms] } }),
     ...(hooks.onToolInputText != null && { onToolInputText: hooks.onToolInputText }),
   };
 }
