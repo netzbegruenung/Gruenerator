@@ -23,7 +23,7 @@ export function startDocsTour(): void {
       popover: {
         title: 'Alles Wichtige oben',
         description:
-          'Titel umbenennen, Rückgängig/Wiederholen — und hinter dem Menü rechts: Teilen, Versionshistorie und Export (Word, PDF, ODT).',
+          'Titel umbenennen, rechts Rückgängig mit Versionshistorie, Export (Word, PDF, ODT) und Teilen.',
         side: 'bottom',
       },
     },
@@ -32,7 +32,7 @@ export function startDocsTour(): void {
       popover: {
         title: 'KI-Assistent',
         description: 'Hier öffnest du den Assistenten für dieses Dokument.',
-        side: 'bottom',
+        side: 'top',
         onNextClick: openChatThenNext(SEL.chatToggle, SEL.chat),
       },
     },
@@ -42,7 +42,7 @@ export function startDocsTour(): void {
         title: 'Mit dem Dokument arbeiten',
         description:
           'Stell Fragen zum Text oder beschreib eine Änderung („Kürze die Einleitung") — der Assistent schreibt sie direkt ins Dokument, du übernimmst oder verwirfst sie anschließend.',
-        side: 'left',
+        side: 'right',
       },
     },
   ]);
