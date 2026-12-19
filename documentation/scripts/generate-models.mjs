@@ -254,6 +254,13 @@ function resolveObjectLiteral(sf, node, seen = new Set()) {
  * point of naming them.
  */
 function readLane(sf, node, relFile, what) {
+  // A lane that points at a named route (`standard: SPEED_ROUTE`): the route
+  // data is loaded, not read as literals — its primary is built by a helper call.
+  const named = unwrap(node);
+  if (named && ts.isIdentifier(named) && coreRoutes[named.text]?.model) {
+    const { provider, model } = coreRoutes[named.text];
+    return { provider, model };
+  }
   // Auch aus einer Querverweis-Quelle: `standard: SPEED_ROUTE` (tierRoutes.ts).
   const obj = resolveObjectLiteral(sf, node);
   if (!obj) {
@@ -333,10 +340,13 @@ function loadTierRoutes() {
     new Function('module', 'exports', 'require', outputText)(module, module.exports, localRequire);
     return module.exports;
   };
-  const { TIER_ROUTES } = load('routes');
-  if (!TIER_ROUTES) fail(SRC.tierRoutes, 'TIER_ROUTES', 'an exported route table');
-  return TIER_ROUTES;
+  const routes = load('routes');
+  if (!routes.TIER_ROUTES) fail(SRC.tierRoutes, 'TIER_ROUTES', 'an exported route table');
+  return routes;
 }
+
+/** The loaded core route exports (`SPEED_ROUTE`, `TIER_ROUTES` …), set by `generate()`. */
+let coreRoutes = {};
 
 /** A picker tier → the rows it contributes: the route primary and its stream fallback. */
 function fromTierRoute(routes, id) {
@@ -370,7 +380,8 @@ function generate() {
   const transcription = parse(SRC.transcription);
   const catalog = parse(SRC.catalog);
 
-  const tierRoutes = loadTierRoutes();
+  coreRoutes = loadTierRoutes();
+  const tierRoutes = coreRoutes.TIER_ROUTES;
 
   // Intermediate lanes — one object literal keyed by lane id.
   const laneDecl = findDeclaration(lanes, 'INTERMEDIATE_LANES');
