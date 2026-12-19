@@ -19,7 +19,6 @@ const embedThreadAttachmentForRag = vi.fn();
 const threadNeedsTitle = vi.fn();
 const generateThreadTitle = vi.fn();
 const isThreadTemporary = vi.fn();
-const generateThreadTags = vi.fn(async () => undefined);
 const upsertThreadRecallPoint = vi.fn(async () => undefined);
 
 vi.mock('./threadPersistenceService.js', () => ({
@@ -33,9 +32,6 @@ vi.mock('./threadPersistenceService.js', () => ({
 vi.mock('../../../services/chat/threadTitleService.js', () => ({
   threadNeedsTitle,
   generateThreadTitle,
-}));
-vi.mock('../../../services/chat/threadTagService.js', () => ({
-  generateThreadTags,
 }));
 vi.mock('../../../services/chat/threadRecallEmbeddingService.js', () => ({
   upsertThreadRecallPoint,
@@ -81,7 +77,6 @@ beforeEach(() => {
   threadNeedsTitle.mockReset().mockResolvedValue(false);
   generateThreadTitle.mockReset().mockResolvedValue('Titel');
   isThreadTemporary.mockReset().mockResolvedValue(false);
-  generateThreadTags.mockClear();
   upsertThreadRecallPoint.mockClear();
 });
 
@@ -251,6 +246,7 @@ describe('persistResumedResponse names a thread that is still unnamed', () => {
 
     expect(generateThreadTitle).toHaveBeenCalledWith('thread-1', 'Frage?', 'Die Antwort.', {
       imageGenerated: false,
+      waitForAi: true,
     });
   });
 
@@ -268,7 +264,6 @@ describe('persistResumedResponse names a thread that is still unnamed', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(generateThreadTitle).not.toHaveBeenCalled();
-    expect(generateThreadTags).not.toHaveBeenCalled();
     expect(upsertThreadRecallPoint).not.toHaveBeenCalled();
   });
 

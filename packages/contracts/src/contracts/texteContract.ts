@@ -1,11 +1,5 @@
 /**
- * ts-rest-Vertrag für die beiden Texte-Generatoren mit klarer
- * Anfrage/Antwort-Form.
- *
- * Nicht hier drin und mit Absicht: `POST /api/texte/social`. Die Route kann auf
- * `?stream=true` in Server-Sent Events umschalten und schreibt dann direkt in
- * `res` — eine Form, die ts-rest nicht abbildet. Sie bleibt Express, prüft ihren
- * Rumpf aber über `validateBody`.
+ * ts-rest-Vertrag für die Alt-Text-Routen.
  *
  * Authentifizierung: `routes.ts` legt `requireAuth` + `requireAiConsent` auf das
  * Präfix `/api/texte`, bevor dieser Router gemountet wird — `createExpressEndpoints`

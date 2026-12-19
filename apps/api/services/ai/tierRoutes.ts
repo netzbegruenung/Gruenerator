@@ -51,7 +51,8 @@ export const ULTRA_ROUTE: ModelRoute = {
  * „Balanced": Gemma 4 31B auf dem Primär-Host (Melious `:balanced`, siehe
  * `gemmaHosts.ts`), dahinter dieselben Gewichte auf `:speed` (anderer
  * Upstream), bei Cortecs und als letzte Stufe Mistral 5 Nano — eine andere
- * Modellfamilie, falls Gemma als Ganzes ausfällt. Bedient die Sharepic-Lanes.
+ * Modellfamilie, falls Gemma als Ganzes ausfällt. Bedient die Stufe „Mittel“
+ * im Modellwähler.
  */
 export const BALANCED_ROUTE: ModelRoute = {
   provider: GEMMA_31B_PRIMARY.provider,

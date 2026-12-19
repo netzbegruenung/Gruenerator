@@ -46,11 +46,11 @@ describe('aiText', () => {
   });
 
   it('routes through the lane registry', async () => {
-    await aiText({ lane: 'sharepic_zitat', prompt: 'Slogan' });
+    await aiText({ lane: 'board_generation', prompt: 'Board' });
 
-    expect(callAt(0).provider).toBe('melious');
-    expect(callAt(0).data.options.model).toBe('gemma-4-31b:balanced');
-    expect(callAt(0).data.type).toBe('sharepic_zitat');
+    expect(callAt(0).provider).toBe('mistral');
+    expect(callAt(0).data.options.model).toBe('mistral-5-nano');
+    expect(callAt(0).data.type).toBe('board_generation');
   });
 
   it('sends an unknown lane down the default lane rather than failing', async () => {
@@ -152,15 +152,15 @@ describe('aiText', () => {
   it('never retries the primary as its own fallback', async () => {
     executeProvider.mockResolvedValue({ content: '', success: true });
 
-    await aiText({ lane: 'sharepic_zitat', prompt: 'x' }).catch(() => undefined);
+    await aiText({ lane: 'board_generation', prompt: 'x' }).catch(() => undefined);
 
-    // Provider AND model: the Balanced route runs `:speed` behind `:balanced` on
-    // Melious on purpose, but never the same target twice.
+    // Provider AND model: a lane's own chain may repeat the provider, but never
+    // the same target twice.
     const targets = executeProvider.mock.calls.map(
       (_, i) => `${callAt(i).provider}/${callAt(i).data.options.model}`
     );
     expect(new Set(targets).size).toBe(targets.length);
-    expect(targets[0]).toBe('melious/gemma-4-31b:balanced');
+    expect(targets[0]).toBe('mistral/mistral-5-nano');
     expect(targets[1]).toBe('melious/gemma-4-31b:speed');
   });
 
