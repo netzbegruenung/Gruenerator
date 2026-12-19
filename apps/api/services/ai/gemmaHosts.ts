@@ -215,6 +215,13 @@ export interface GemmaHost {
  *  07.10.2026 auf dem FI-Knoten, am 21.10.2026 auf berget/SE mit 198k — siehe
  *  die Nachmessung bei GEMMA_31B_ON_CORTECS.
  *
+ *  NACHMESSUNG 19.12.2026: `:balanced` und `:eco` gehen jetzt an Melious'
+ *  eigenen Knoten in FRANKREICH (`provider_id: 'melious'`, `location: 'FR'`,
+ *  28 g/kWh laut Melious), `:speed` weiter an infercom/DE. Der FR-Knoten nahm
+ *  121.651 Tokens an (177 s), die 45k-Kante oben gilt dort nicht mehr; die
+ *  FI-Zahlen bleiben als Messstand stehen. Bei kurzen Prompts: 1.200 Ausgabe-
+ *  Tokens in 17 s (~70 tok/s) gegen 4,5 s (~265 tok/s) auf `:speed`.
+ *
  *  Bilder: am 23.09.2026 HTTP 400 auf einen echten Bild-Turn, am 02.10.2026
  *  HTTP 200 mit korrekten Antworten auf allen drei Flavors (#4008) — daher
  *  `vision: true` in `modelDiscovery.ts`. Mehrere Bilder pro Zug ungeprüft.

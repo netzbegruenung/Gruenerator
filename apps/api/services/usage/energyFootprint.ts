@@ -182,8 +182,10 @@ const MODEL_ENERGY: Readonly<Record<string, EnergyCoefficients>> = {
     mWhFixed: 0,
     basis: 'measured',
   },
-  // `:speed` — dieselben Gewichte, Upstream infercom/DE statt Melious' FI-Knoten.
-  // Seit 19.11.2026 Primär der kleinen Zwischenstufen (intermediateLanes.ts).
+  // `:speed` — dieselben Gewichte, Upstream infercom/DE statt Melious' eigenem
+  // Knoten (bis 11/2026 FI, seit 12/2026 FR). Vom 19.11. bis 18.12.2026 Primär
+  // der Stufe `standard`, seither nur noch Ausweich hinter Mistral 5 Nano
+  // (`SPEED_ROUTE`) und Ziel der Wire-Umleitung grosser Bodies.
   // Melious meldet auch diese Aufrufe selbst (`environment_impact`); der Eintrag
   // gilt nur für Zeilen ohne Meldung. Auf `:speed` NICHT gemessen, deshalb die
   // Zahlen von `:balanced` als `bound`: der Rechenzentrums-Unterschied bleibt
@@ -441,6 +443,12 @@ const GRID_INTENSITY_G_PER_KWH: Readonly<Record<string, number>> = {
   // Über Melious gerechnete Berget-Zeilen tragen diese Live-Messung; die 45
   // gilt nur noch für Cortecs-Zeilen und Melious-Zeilen ohne Messung.
   berget: 45,
+  // Melious' Energiewerte sind KEINE Messung. Laut Melious-Doku
+  // (Environmental impact, 12/2026): energy_kwh = TDP einer GPU × Dauer der
+  // Anfrage × PUE. Das überschätzt Batch-Betrieb und lässt Leerlauf weg; ein
+  // langsamerer Upstream wirkt auf derselben Hardware teurer. Gemessen
+  // 19.12.2026, 1.200 Ausgabe-Tokens: infercom/DE 14,5 Wh in 4,5 s (≈ 10 kW
+  // gebucht), melious/FR 6,8 Wh in 17 s (≈ 1,4 kW).
   // Melious' eigener Faktor, NICHT ein Landeswert: jede nicht-gestreamte
   // Antwort am 23.09.2026 (9 von 9, `location: 'FI'`) ergab carbon_g_co2 /
   // energy_kwh = 193,0 — konstant, obwohl die Doku stündliche electricity-map-
