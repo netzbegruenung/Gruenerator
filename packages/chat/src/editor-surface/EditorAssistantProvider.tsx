@@ -32,8 +32,6 @@ import { ChatCollaborationProvider } from '../context/ChatCollaborationContext';
 import { ChatSurfaceProvider, createChatSurfaceStore } from '../context/ChatSurfaceContext';
 import { useChatCollaboration } from '../hooks/useChatCollaboration';
 import { useInterruptSignal, useQueueInterruptGuard } from '../hooks/useQueueInterruptGuard';
-import { isOneShotUltraResetDue } from '../lib/modelCostClient';
-import { AUTO_MODEL_ID } from '../lib/resolveAutoModel';
 import { GrueneratorAttachmentAdapter } from '../runtime/GrueneratorAttachmentAdapter';
 import {
   createGrueneratorModelAdapter,
@@ -262,22 +260,14 @@ function EditorAssistantHost({
   // Pinned binding: one thread per mount, resolved by the surface — the aui
   // runtime's per-run thread id is never consulted (see ThreadBinding).
   const interruptSignal = useInterruptSignal();
-  // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): Ultra-One-Shot
-  // auch in Editor-Surfaces — nach Zug-Abschluss zurück auf „Automatisch".
-  const onComplete = useCallback(() => {
-    const s = surfaceStore.getState();
-    if (isOneShotUltraResetDue(s.selectedModel, s.selectedModelSource)) {
-      surfaceStore.setState({ selectedModel: AUTO_MODEL_ID, selectedModelSource: 'restored' });
-    }
-  }, [surfaceStore]);
   const modelAdapter = useMemo(
     () =>
       createGrueneratorModelAdapter(
         getConfig,
-        { onInterrupt: interruptSignal.notify, onComplete },
+        { onInterrupt: interruptSignal.notify },
         { threadBinding: 'pinned' }
       ),
-    [getConfig, interruptSignal, onComplete]
+    [getConfig, interruptSignal]
   );
   const attachmentAdapter = useMemo(
     () => (adapter.attachments === false ? null : new GrueneratorAttachmentAdapter()),

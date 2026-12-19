@@ -41,9 +41,7 @@ import { useInterruptSignal, useQueueInterruptGuard } from '../hooks/useQueueInt
 import { adoptRejection } from '../lib/adoptRejection';
 import { getDefaultAgent } from '../lib/agents';
 import { handleDictationError } from '../lib/dictationErrorHandler';
-import { isDeModelCostClient, isOneShotUltraResetDue } from '../lib/modelCostClient';
 import { notifyError } from '../lib/notify';
-import { AUTO_MODEL_ID } from '../lib/resolveAutoModel';
 import { chatSuggestions } from '../lib/suggestions';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 import { useAgentStore } from '../stores/chatStore';
@@ -283,20 +281,6 @@ function useGrueneratorThreadRuntime() {
     pinnedConnector,
   ]);
 
-  // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): eine aus der
-  // Persistenz übernommene Ultra-Voreinstellung wird für betroffene DE-Clients
-  // bei der Umstellung auf „Automatisch" zurückgesetzt — sie war keine
-  // ausdrückliche Wahl dieser Nachricht (Quelle 'restored').
-  useEffect(() => {
-    if (
-      isDeModelCostClient() &&
-      selectedModel === 'gruenerator-ultra' &&
-      selectedModelSource === 'restored'
-    ) {
-      useAgentStore.setState({ selectedModel: AUTO_MODEL_ID, selectedModelSource: 'restored' });
-    }
-  }, [selectedModel, selectedModelSource]);
-
   const fetchFn = useChatConfigStore((s) => s.fetch);
   const onUnauthorized = useChatConfigStore((s) => s.onUnauthorized);
   const runtimeApiClient = useMemo(
@@ -336,15 +320,6 @@ function useGrueneratorThreadRuntime() {
       if (useAgentStore.getState().currentThreadId) {
         incrementMessageCount();
         incrementMessageCount();
-      }
-      // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): Ultra gilt
-      // nur für EINE Nachricht — nach ABSCHLUSS des Zuges (nicht beim Versand,
-      // sonst würde eine pausierte Ultra-Nachricht beim Resume auf Gemma
-      // zurückfallen) fällt die Auswahl für betroffene DE-Clients auf
-      // „Automatisch" zurück. AT und BGSt behalten ihre bisherige Bedienung.
-      const s = useAgentStore.getState();
-      if (isOneShotUltraResetDue(s.selectedModel, s.selectedModelSource)) {
-        useAgentStore.setState({ selectedModel: AUTO_MODEL_ID, selectedModelSource: 'restored' });
       }
     },
     [incrementMessageCount]
