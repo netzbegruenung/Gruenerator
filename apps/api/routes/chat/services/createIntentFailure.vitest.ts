@@ -50,10 +50,8 @@ vi.mock('../../../services/sheets/SheetGenerationService.js', () => ({
   createSheetDocument: vi.fn(),
 }));
 vi.mock('../../../services/presentations/PresentationGenerationService.js', () => ({
-  PRESENTATION_GENERATION_PROMPT: 'presentation',
   PRESENTATION_TOOL_SCHEMA: TOOL_SCHEMA,
   parsePresentationStructure: () => null,
-  createPresentationDocument: vi.fn(),
   findEmptySlides: () => [],
 }));
 vi.mock('../../../services/pdf/PdfGenerationService.js', () => ({

@@ -137,7 +137,5 @@ export const getLocalizedText = (key: LocalizationKey, locale: Locale = 'de-DE')
 export const localizePlaceholders = (text: string, locale: Locale = 'de-DE') =>
   localizationService.localizePlaceholders(text, locale);
 
-export const getPartyName = (locale: Locale = 'de-DE') => localizationService.getPartyName(locale);
-
 export const extractLocaleFromRequest = (req: RequestWithLocale) =>
   localizationService.extractLocaleFromRequest(req);
