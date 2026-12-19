@@ -8,6 +8,8 @@
  * - Provider availability checking
  */
 
+import { PROVIDER_NAMES } from '@gruenerator/core/models';
+
 import { env } from '../../config/env.js';
 import { createLogger } from '../../utils/logger.js';
 import { withUsageTracking } from '../usage/usageModelMiddleware.js';
@@ -54,14 +56,7 @@ import type { LanguageModel } from 'ai';
  */
 const log = createLogger('aiProviders');
 
-export const PROVIDER_NAMES = [
-  'mistral',
-  'litellm',
-  'melious',
-  'greenpt',
-  'cortecs',
-  'hetzner',
-] as const;
+export { PROVIDER_NAMES };
 
 /**
  * Abgeleitet von `PROVIDER_NAMES`, damit sich die Anbietermenge nie zweimal
