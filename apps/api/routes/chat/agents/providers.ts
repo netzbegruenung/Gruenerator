@@ -473,6 +473,21 @@ AVAILABLE_MODELS['gruenerator-panda'] = {
   fallback: 'gruenerator-ultra',
 };
 
+/**
+ * „Test": die Testroute für neue Modelle (nur Admins und Dev-Bypass, siehe
+ * services/user/testLaneEntitlement.ts). Seit 19.12.2026 Bienenelfe 1 bei
+ * Hetzner. Kann keine Bilder: im Einzeldurchlauf greift dann die Bild-Weiche
+ * (`isVisionCapable`), im Loop liest `bild_ansehen`. Ausweich vor dem ersten
+ * Token: Gemma, damit ein Ausfall als Ausweich im Log steht und nicht als Fehler.
+ */
+AVAILABLE_MODELS['gruenerator-test'] = {
+  kind: 'single',
+  provider: HETZNER_BIENENELFE.provider,
+  model: HETZNER_BIENENELFE.model,
+  contextWindow: HETZNER_BIENENELFE.contextWindow,
+  fallback: 'gruenerator-medium',
+};
+
 AVAILABLE_MODELS['gemma-melious'] = GEMMA_4_MELIOUS;
 
 /**

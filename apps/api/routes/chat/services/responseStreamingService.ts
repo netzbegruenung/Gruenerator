@@ -234,7 +234,12 @@ const POLICY_GRADED_SELECTIONS: ReadonlySet<string> = new Set(['gruenerator-ultr
  * that answers at once; the blanket `on` above sent it at `high`. On Mistral 5
  * `off` is `low`, the lowest step the API accepts (`MISTRAL_LOWEST_REASONING`).
  */
-const NO_REASONING_SELECTIONS: ReadonlySet<string> = new Set(['gruenerator-speed']);
+// „Test" ebenso: Bienenelfe denkt sonst über Kleinigkeiten bis an die Frist
+// (19.12.2026, Sharepic-Entwurf mit `medium`: 30–40k Zeichen Denken).
+const NO_REASONING_SELECTIONS: ReadonlySet<string> = new Set([
+  'gruenerator-speed',
+  'gruenerator-test',
+]);
 
 /**
  * The Mistral wire value for a setting: `@ai-sdk/mistral` validates

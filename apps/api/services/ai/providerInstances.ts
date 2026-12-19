@@ -345,7 +345,8 @@ export function getCortecsProvider(): ReturnType<typeof createOpenAI> {
  *
  * Wirft ohne Schlüssel, wie Cortecs und GreenPT.
  */
-const HETZNER_NO_FORCED_TOOL = new Set([HETZNER_BIENENELFE.model]);
+// `Aleph-Alpha/Kolibri-1` ist der alte Name desselben Modells (models.ts).
+const HETZNER_NO_FORCED_TOOL = new Set([HETZNER_BIENENELFE.model, 'Aleph-Alpha/Kolibri-1']);
 
 const hetznerFetch: typeof fetch = async (input, init) => {
   if (typeof init?.body !== 'string') return fetch(input, init);

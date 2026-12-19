@@ -41,7 +41,11 @@ import { rateLimitMiddleware } from '../../middleware/rateLimitMiddleware.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
 import { GEMMA_31B_ON_CORTECS, GEMMA_31B_ON_MELIOUS } from '../../services/ai/gemmaHosts.js';
 import { currentRestrictLarge4 } from '../../services/ai/modelCostPolicy.js';
-import { GREENPT_MISTRAL_MEDIUM, MISTRAL_LARGE_4 } from '../../services/ai/models.js';
+import {
+  GREENPT_MISTRAL_MEDIUM,
+  HETZNER_BIENENELFE,
+  MISTRAL_LARGE_4,
+} from '../../services/ai/models.js';
 import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { getModel, isProviderConfigured } from '../chat/agents/providers.js';
@@ -126,6 +130,7 @@ const DOCS_AI_MODELS: Record<AgentConfig['provider'], string> = {
   anthropic: MISTRAL_LARGE_4.model,
   greenpt: GREENPT_MISTRAL_MEDIUM.model,
   cortecs: GEMMA_31B_ON_CORTECS.model,
+  hetzner: HETZNER_BIENENELFE.model,
 };
 
 /**

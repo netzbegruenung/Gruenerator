@@ -29,7 +29,8 @@ export interface AgentConfig {
   defaultModel?: string | undefined;
   // 'regolo' is legacy (F0): removed 2026-09-30, kept because stored agent rows and the
   // contract enum still carry it; `resolveModel` retires it to Cortecs.
-  provider: 'mistral' | 'anthropic' | 'litellm' | 'regolo' | 'melious' | 'greenpt' | 'cortecs';
+  provider:
+    'mistral' | 'anthropic' | 'litellm' | 'regolo' | 'melious' | 'greenpt' | 'cortecs' | 'hetzner';
   params: {
     max_tokens: number;
     temperature: number;
