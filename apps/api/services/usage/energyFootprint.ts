@@ -398,6 +398,11 @@ const GRID_INTENSITY_G_PER_KWH: Readonly<Record<string, number>> = {
   // Vorbehalt weiter unten). Vorher 363 — das war der 2024er Erstwert, den das
   // UBA inzwischen selbst auf 353 revidiert hat.
   litellm: 344,
+  // Hetzner AI Inference (seit 19.12.2026, Bienenelfe 1). ANNAHME: deutscher
+  // Standort — Hetzner nennt für den Inferenzdienst kein Rechenzentrum, der
+  // Wert ist der deutsche Netzfaktor wie bei litellm oben. Wer den Standort
+  // klärt, klärt auch die PUE-Zeile.
+  hetzner: 344,
   // Historische Zeile: Regolo ist seit 30.09.2026 kein Anbieter mehr; sie erklärt nur
   // gespeicherte Nutzungszeilen (Lookup-Toleranz, F0).
   regolo: 270, // Italy 2024, Ember Yearly Electricity Data
@@ -635,6 +640,9 @@ const PUE_BY_PROVIDER: Readonly<Record<string, number>> = {
   // nach oben beim PUE. Eine Ausweitung von EMAS auf Finnland ist öffentlich
   // nicht angekündigt (erster Zyklus läuft bis 2028).
   litellm: 1.13,
+  // Hetzner AI Inference: derselbe EMAS-PUE wie oben, unter derselben
+  // Standort-Annahme wie beim Netzfaktor (GRID_INTENSITY_G_PER_KWH.hetzner).
+  hetzner: 1.13,
   // Seeweb (Regolo's operator). Two sources agree on 1,2: the DHH Group
   // sustainability report 2024, p. 8 ("achieving a PUE below 1,20") and
   // Seeweb's own page. Read the second one carefully though — it says 1,2 is

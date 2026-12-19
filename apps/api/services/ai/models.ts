@@ -111,3 +111,17 @@ export const PANDA_FALLBACK = {
   model: PANDA_FALLBACK_MODEL,
   contextWindow: 513_000,
 } as const;
+
+/**
+ * Aleph Alphas Bienenelfe 1 bei Hetzner AI Inference (DE) — der neue offizielle
+ * Name von Kolibri 1. `Aleph-Alpha/Kolibri-1` steht weiter im Katalog und zeigt
+ * auf dieselben Gewichte (`s3://models/kolibri-1-nvfp4`); die Antwort nennt sich
+ * noch „Kolibri 1" (19.12.2026). Fenster laut `max_context_length` 262.144, nicht
+ * nachgemessen. Keine Bilder („is not a multimodal model"). Denkt ungefragt;
+ * abgeschaltet wird das am Draht (`getHetznerProvider`).
+ */
+export const HETZNER_BIENENELFE = {
+  provider: 'hetzner',
+  model: 'Aleph-Alpha/Bienenelfe-1',
+  contextWindow: 262_144,
+} as const;

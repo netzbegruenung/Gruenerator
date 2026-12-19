@@ -1,6 +1,7 @@
 /**
- * Staan (European Perspective SAS, Paris; Qwant's index) as the first engine of
- * the chain. `POST /v2/search/web`, always the "Search for AI" variant except
+ * Staan (European Perspective SAS, Paris; European index developed by Qwant and
+ * Ecosia) is the first engine of the chain.
+ * `POST /v2/search/web` uses the "Search for AI" variant except
  * on `fast`: Staan fetches the result pages itself and returns the passages
  * that answer the query, so the chat needs no crawl of its own for them.
  *

@@ -23,12 +23,13 @@ import { intermediateLane } from './intermediateLanes.js';
 import { RETIRED_LITELLM_DEFAULT, retireLiteLLM } from './litellmRetired.js';
 import { assertModelTargetAllowed, currentRestrictLarge4 } from './modelCostPolicy.js';
 import { demoteSlow } from './modelHealth.js';
-import { GREENPT_MISTRAL_MEDIUM, MISTRAL_LARGE_4 } from './models.js';
+import { GREENPT_MISTRAL_MEDIUM, HETZNER_BIENENELFE, MISTRAL_LARGE_4 } from './models.js';
 import { pickHealthyTarget } from './modelSiblings.js';
 import {
   getGreenPTProvider,
   getMistralChatModel,
   getCortecsProvider,
+  getHetznerProvider,
   getMeliousProvider,
   isProviderConfigured,
 } from './providerInstances.js';
@@ -53,7 +54,14 @@ import type { LanguageModel } from 'ai';
  */
 const log = createLogger('aiProviders');
 
-export const PROVIDER_NAMES = ['mistral', 'litellm', 'melious', 'greenpt', 'cortecs'] as const;
+export const PROVIDER_NAMES = [
+  'mistral',
+  'litellm',
+  'melious',
+  'greenpt',
+  'cortecs',
+  'hetzner',
+] as const;
 
 /**
  * Abgeleitet von `PROVIDER_NAMES`, damit sich die Anbietermenge nie zweimal
@@ -79,6 +87,7 @@ const PROVIDER_DEFAULTS = {
   // Cortecs vermittelt einen ganzen Katalog, ein unbenannter Default hier wäre
   // eine Wette darauf, welches Modell er gerade vorne führt.
   cortecs: GEMMA_31B_ON_CORTECS.model,
+  hetzner: HETZNER_BIENENELFE.model,
 } as const;
 
 /**
@@ -359,6 +368,9 @@ function instantiateModel(provider: ProviderName | string, modelId?: string): La
       const cortecs = getCortecsProvider();
       return withGemmaChannelFilter(cortecs.chat(modelId || PROVIDER_DEFAULTS.cortecs));
     }
+    case 'hetzner': {
+      return getHetznerProvider().chat(modelId || PROVIDER_DEFAULTS.hetzner);
+    }
     default:
       throw new Error(`Unknown provider: ${provider}`);
   }
@@ -379,6 +391,8 @@ export function getDefaultModel(provider: ProviderName | string): string {
       return PROVIDER_DEFAULTS.greenpt;
     case 'cortecs':
       return PROVIDER_DEFAULTS.cortecs;
+    case 'hetzner':
+      return PROVIDER_DEFAULTS.hetzner;
     default:
       return PROVIDER_DEFAULTS.mistral;
   }
@@ -396,5 +410,6 @@ export function normalizeProviderName(provider: string): ProviderName {
   if (lower === 'melious') return 'melious';
   if (lower === 'greenpt') return 'greenpt';
   if (lower === 'cortecs') return 'cortecs';
+  if (lower === 'hetzner') return 'hetzner';
   return 'mistral';
 }

@@ -177,6 +177,7 @@ const CONFIG_HINT: Record<ProviderName, string> = {
   melious: 'MELIOUS_API_KEY',
   greenpt: 'GREENPT_API_KEY',
   cortecs: 'CORTECS_API_KEY',
+  hetzner: 'HETZNER_API_KEY',
 };
 
 /** Frist dieses Versuchs und Abbruch des Aufrufers, was davon gesetzt ist. */
