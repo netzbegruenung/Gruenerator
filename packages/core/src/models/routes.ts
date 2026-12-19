@@ -66,6 +66,11 @@ export interface ModelRoute {
   readonly formerModels: readonly StoredModelRef[];
 }
 
+/** Der Primär einer Route aus einer Modell-Konstante: Anbieter, Name und Fenster zusammen. */
+function primaryOf(spec: { provider: ProviderName; model: string; contextWindow: number }) {
+  return { provider: spec.provider, model: spec.model, contextWindow: spec.contextWindow };
+}
+
 /**
  * „Ultra": Mistral 5 Flash, dahinter Gemma 4 `:balanced` (Melious) und dieselben
  * Gewichte bei Cortecs — drei Vertragspartner. Der Wähler-Eintrag
@@ -75,9 +80,7 @@ export interface ModelRoute {
  * die Route auch, was vorher Mistral Large 4 trug.
  */
 export const ULTRA_ROUTE: ModelRoute = {
-  provider: MISTRAL_5_FLASH.provider,
-  model: MISTRAL_5_FLASH.model,
-  contextWindow: MISTRAL_5_FLASH.contextWindow,
+  ...primaryOf(MISTRAL_5_FLASH),
   formerModels: [
     // Mistral Large 4 bis 18.12.2026, Mistral Medium 3.5 davor; `-latest` ist
     // der Schema-Standard neuer Agents (userAgents.ts).
@@ -98,9 +101,7 @@ export const ULTRA_ROUTE: ModelRoute = {
  * Modellfamilie, falls Gemma als Ganzes ausfällt. Bedient die Sharepic-Lanes.
  */
 export const BALANCED_ROUTE: ModelRoute = {
-  provider: GEMMA_31B_PRIMARY.provider,
-  model: GEMMA_31B_PRIMARY.model,
-  contextWindow: GEMMA_31B_PRIMARY.contextWindow,
+  ...primaryOf(GEMMA_31B_PRIMARY),
   // Der Einzeldurchlauf weicht auf den ANDEREN Host aus (anderer Vertragspartner,
   // dieselben Gewichte), nicht auf `:speed` desselben Kontos.
   streamFallback: { provider: GEMMA_31B_ALTERNATE.provider, model: GEMMA_31B_ALTERNATE.model },
@@ -130,9 +131,7 @@ export const BALANCED_ROUTE: ModelRoute = {
  * damit trotz Denken.
  */
 export const SPEED_ROUTE: ModelRoute = {
-  provider: MISTRAL_5_NANO.provider,
-  model: MISTRAL_5_NANO.model,
-  contextWindow: MISTRAL_5_NANO.contextWindow,
+  ...primaryOf(MISTRAL_5_NANO),
   formerModels: [],
   fallback: [
     { provider: GEMMA_31B_ON_MELIOUS_SPEED.provider, model: GEMMA_31B_ON_MELIOUS_SPEED.model },
@@ -169,9 +168,7 @@ export const ECO_ROUTE: ModelRoute = {
  * apps/api (`textModelPolicy.ts`).
  */
 export const PANDA_ROUTE: ModelRoute = {
-  provider: PANDA.provider,
-  model: PANDA.model,
-  contextWindow: PANDA.contextWindow,
+  ...primaryOf(PANDA),
   streamFallback: { provider: MISTRAL_5_FLASH.provider, model: MISTRAL_5_FLASH.model },
   formerModels: [],
   fallback: [
@@ -188,9 +185,7 @@ export const PANDA_ROUTE: ModelRoute = {
  * im Log steht und nicht als Fehler.
  */
 export const TEST_ROUTE: ModelRoute = {
-  provider: HETZNER_BIENENELFE.provider,
-  model: HETZNER_BIENENELFE.model,
-  contextWindow: HETZNER_BIENENELFE.contextWindow,
+  ...primaryOf(HETZNER_BIENENELFE),
   streamFallback: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model },
   formerModels: [],
   fallback: [
