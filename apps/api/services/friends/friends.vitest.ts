@@ -23,6 +23,7 @@ import {
   type DecisionGenerate,
   type Inputs,
 } from './proactiveRun.js';
+import { AKTIONSTAGE, aktionstageOn } from './aktionstage.js';
 import {
   anniversaryWindow,
   buildSocialPostFilter,
@@ -259,6 +260,7 @@ describe('proactive decision', () => {
       memoryLines: '',
       history: [],
       collective: { national: [], landesverband: [] },
+      aktionstage: [],
     };
     const prompt = buildPrompt(
       {
@@ -291,6 +293,7 @@ describe('proactive decision', () => {
       memoryLines: '',
       history: [],
       collective: { national: [], landesverband: [] },
+      aktionstage: [],
       ...SETTINGS,
     };
     const prompt = buildPrompt(
@@ -317,6 +320,7 @@ describe('proactive decision', () => {
         ...SETTINGS,
         history: [],
         collective: { national: [], landesverband: [] },
+        aktionstage: [],
       },
       '2026-12-08'
     );
@@ -342,6 +346,7 @@ describe('proactive decision', () => {
         ...SETTINGS,
         history: [],
         collective: { national: [], landesverband: [] },
+        aktionstage: [],
       },
       '2026-12-08'
     );
@@ -362,6 +367,7 @@ describe('proactive decision', () => {
         ...SETTINGS,
         history: [],
         collective: { national: [], landesverband: [] },
+        aktionstage: [],
       },
       '2026-12-08'
     );
@@ -376,6 +382,7 @@ describe('proactive decision', () => {
         lvName: null,
         recent: [],
         anniversary: [post()],
+        aktionstage: [],
         threadTail: [],
         memoryLines: '',
         ...SETTINGS,
@@ -465,6 +472,7 @@ describe('proactive decision', () => {
         ...SETTINGS,
         history: [],
         collective: { national: Array.from({ length: 12 }, (_, i) => rate(i)), landesverband: [] },
+        aktionstage: [],
       },
       '2026-12-08'
     );
@@ -485,6 +493,7 @@ describe('proactive decision', () => {
         ...SETTINGS,
         history: [],
         collective: { national: [], landesverband: [] },
+        aktionstage: [],
       },
       '2026-12-08'
     );
@@ -521,6 +530,7 @@ describe('who a failed decision belongs to', () => {
     ...SETTINGS,
     history: [],
     collective: { national: [], landesverband: [] },
+    aktionstage: [],
   };
   const answering = (result: unknown) => (async () => result) as unknown as DecisionGenerate;
 
@@ -687,5 +697,74 @@ describe('friendSignalBodySchema', () => {
     expect(friendSignalBodySchema.safeParse({ kind: 'copied_text', messageId: 'x' }).success).toBe(
       false
     );
+  });
+});
+
+describe('Aktionstage', () => {
+  it('finds the 25.11. for both countries and country-only days per locale', () => {
+    expect(aktionstageOn('2026-11-25', 'de-DE').map((a) => a.date)).toEqual(['11-25']);
+    expect(aktionstageOn('2026-11-25', 'de-AT')).toHaveLength(1);
+    expect(aktionstageOn('2026-10-03', 'de-AT')).toEqual([]);
+    expect(aktionstageOn('2026-10-26', 'de-AT')).toHaveLength(1);
+    expect(aktionstageOn('2026-11-09', 'de-DE')).toHaveLength(2);
+    expect(aktionstageOn('2026-11-09', 'de-AT')).toHaveLength(1);
+    expect(aktionstageOn('2026-07-14', 'de-DE')).toEqual([]);
+  });
+
+  it('keeps every date a valid MM-DD', () => {
+    for (const a of AKTIONSTAGE) {
+      expect(a.date).toMatch(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/);
+    }
+  });
+
+  it('puts the day into the prompt with an [A] tag', () => {
+    const inputs: Inputs = {
+      locale: 'de-DE',
+      firstName: null,
+      lvName: null,
+      recent: [],
+      anniversary: [],
+      aktionstage: aktionstageOn('2026-11-25', 'de-DE'),
+      threadTail: [],
+      memoryLines: '',
+      history: [],
+      collective: { national: [], landesverband: [] },
+      ...SETTINGS,
+    };
+    const prompt = buildPrompt(inputs, '2026-11-25');
+    expect(prompt).toContain('## Heute ist ein Gedenk- oder Aktionstag');
+    expect(prompt).toContain('[A1] Internationaler Tag gegen Gewalt an Frauen');
+  });
+
+  it('refuses silence on an Aktionstag and accepts a message that cites it', () => {
+    const known = new Set(['A1', 'N1']);
+    const silent = {
+      post: false,
+      message: '',
+      reason: 'nichts',
+      refs: [],
+      sharepic: '',
+      topic: '',
+    };
+    expect(validateDecision(silent, known, false).ok).toBe(false);
+    expect(validateDecision(silent, new Set(['N1']), false).ok).toBe(true);
+    const write = { ...silent, post: true, message: 'Heute ist der 25.11.', refs: ['A1'] };
+    expect(validateDecision(write, known, false)).toMatchObject({ ok: true });
+  });
+
+  it('counts an Aktionstag suggestion as jahrestag', () => {
+    expect(suggestionKind(['A1'], { recent: [], anniversary: [] })).toBe('jahrestag');
+  });
+
+  it('shows no belegzeile for an [A] ref', () => {
+    const decision: Decision = {
+      post: true,
+      message: 'Hi',
+      reason: 'r',
+      refs: ['A1'],
+      sharepic: '',
+      topic: null,
+    };
+    expect(composeMessage(decision, new Map())).toBe('Hi');
   });
 });
