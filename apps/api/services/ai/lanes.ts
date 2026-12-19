@@ -236,8 +236,8 @@ export const AI_LANES = {
 
   // — Browser-Agent (`services/browser-agent`, browser-use): jeder Schritt
   //   trägt einen Screenshot im Prompt. `:speed` (infercom/DE, ~130k Fenster)
-  //   gemessen; `:balanced` (FI-Knoten, ~45k) lief im Browser-Spike in
-  //   Zeitüberschreitungen. Rückfall über `laneFallback` (cortecs, mistral).
+  //   gemessen; `:balanced` (damals FI-Knoten, ~45k; seit 12/2026 FR mit
+  //   ≥121k, aber langsam) lief im Browser-Spike in Zeitüberschreitungen. Rückfall über `laneFallback` (cortecs, mistral).
   browser_agent: { provider: 'melious', model: MELIOUS_WIDE_MODEL },
 } as const satisfies Record<string, LaneConfig>;
 

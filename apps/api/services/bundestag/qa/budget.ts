@@ -30,7 +30,7 @@ export const READ_CONTEXT_TOKENS_BY_MODEL: Record<string, number> = {
   'gemma-4-26b-a4b': 200_000,
 };
 
-/** Wie die Lane `balanced` (FI-Knoten): lieber zu klein als zu groß. */
+/** Wie die Lane `balanced` (gemessen am FI-Knoten, ~45k): lieber zu klein als zu groß. */
 const READ_CONTEXT_TOKENS_DEFAULT = 40_000;
 
 /** Ausgabe-Reserve des Leseaufrufs (`maxOutputTokens` in `read.ts`). */
