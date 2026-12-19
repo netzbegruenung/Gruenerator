@@ -108,56 +108,6 @@ export function createErrorResponse(
 }
 
 /**
- * Sends a success response with consistent logging
- */
-export function sendSuccessResponse(
-  res: Response,
-  result: AiResult | string,
-  routePath: string,
-  formData: Record<string, unknown> = {},
-  additionalMetadata: Record<string, unknown> = {}
-): void {
-  const response = createSuccessResponse(result, routePath, formData, additionalMetadata);
-
-  // Extract route name for logging
-  const routeName = routePath.replace('/api/', '').replace('/', '_');
-  console.log(`[${routeName}] Success: ${response.content?.length || 0} chars generated`);
-
-  res.json(response);
-}
-
-/**
- * Sends a success response with attachment metadata and consistent logging
- */
-export function sendSuccessResponseWithAttachments(
-  res: Response,
-  result: AiResult,
-  routePath: string,
-  formData: Record<string, unknown>,
-  attachmentInfo: AttachmentInfo
-): void {
-  const response = createSuccessResponseWithAttachments(
-    result,
-    routePath,
-    formData,
-    attachmentInfo
-  );
-
-  // Extract route name for logging
-  const routeName = routePath.replace('/api/', '').replace('/', '_');
-
-  // Enhanced logging with source information
-  const sourcesInfo = response.metadata?.webSearchUsed
-    ? ` with ${response.metadata.webSearchSourcesCount} web search sources`
-    : '';
-  console.log(
-    `[${routeName}] Success: ${response.content?.length || 0} chars generated${sourcesInfo}`
-  );
-
-  res.json(response);
-}
-
-/**
  * Sends an error response with consistent logging (secure)
  */
 export function sendErrorResponse(
@@ -184,7 +134,5 @@ export default {
   createSuccessResponse,
   createSuccessResponseWithAttachments,
   createErrorResponse,
-  sendSuccessResponse,
-  sendSuccessResponseWithAttachments,
   sendErrorResponse,
 };

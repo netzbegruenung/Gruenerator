@@ -1,7 +1,7 @@
 import type { FormData, ContentType } from './types.js';
 
-// routePath ist der routeType aus dem PromptProcessor ('/social', '/universal',
-// '/antrag_simple', …) — NICHT die URL.
+// routePath ist ein routeType ('/social', '/universal', '/antrag_simple', …)
+// — NICHT die URL.
 export function detectContentType(routePath: string, formData: FormData = {}): ContentType {
   if (routePath.includes('antrag') || routePath.includes('antraege')) {
     const requestType = formData.requestType || 'antrag';

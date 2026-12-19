@@ -34,13 +34,7 @@ export {
 // ============================================================================
 // ERROR HANDLER (Service Layer - Monitoring & Telemetry)
 // ============================================================================
-export {
-  ErrorHandler,
-  createErrorHandler,
-  withErrorHandling,
-  getErrorMessage,
-  toError,
-} from './handlers.js';
+export { ErrorHandler, createErrorHandler, withErrorHandling, toError } from './handlers.js';
 
 // ============================================================================
 // ROUTE ERROR HANDLERS (HTTP Layer)
@@ -48,9 +42,7 @@ export {
 export {
   classifyError,
   handleRouteError,
-  handleValidationError,
   handleAttachmentError,
-  withErrorHandler,
   addCorrelationId,
 } from './routes.js';
 

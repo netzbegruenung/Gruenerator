@@ -103,7 +103,7 @@ export function isAmbiguousGraphicRequest(text: string): boolean {
 
 const INSTAGRAM_PLATFORM_PATTERN = /\b(instagram|insta|reels?|story)\b/i;
 const FACEBOOK_PLATFORM_PATTERN = /\b(facebook|fb|fb-?post|fb-?beitrag)\b/i;
-// Mastodon/Bluesky share Twitter's 280-char budget (see prompts/social.json).
+// Mastodon/Bluesky share Twitter's 280-char budget.
 const TWITTER_PLATFORM_PATTERN = /\b(twitter|tweets?|tweete\w*|x-?post|bluesky|mastodon)\b/i;
 const LINKEDIN_PLATFORM_PATTERN = /\blinked-?in\b/i;
 
