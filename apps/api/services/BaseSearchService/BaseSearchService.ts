@@ -545,6 +545,7 @@ export class BaseSearchService {
         chunk_index: topChunks[0]?.chunk_index ?? null,
         top_chunks: topChunks.map((tc) => ({
           chunk_index: tc.chunk_index,
+          similarity: tc.similarity_adjusted ?? tc.similarity,
           content_type: tc.content_type ?? null,
           page_number: tc.page_number ?? null,
           chunk_type: tc.chunk_type ?? null,
@@ -1130,6 +1131,7 @@ export class BaseSearchService {
         chunk_index: topChunks[0]?.chunk_index ?? null,
         top_chunks: topChunks.map((tc) => ({
           chunk_index: tc.chunk_index,
+          similarity: tc.similarity_adjusted ?? tc.similarity,
           content_type: tc.content_type ?? null,
           page_number: tc.page_number ?? null,
           chunk_type: tc.chunk_type ?? null,
@@ -1407,6 +1409,7 @@ export class BaseSearchService {
         chunk_index: topChunks[0]?.chunk_index ?? null,
         top_chunks: topChunks.map((tc) => ({
           chunk_index: tc.chunk_index,
+          similarity: tc.similarity_adjusted ?? tc.similarity,
           content_type: tc.content_type ?? null,
           page_number: tc.page_number ?? null,
           chunk_type: tc.chunk_type ?? null,

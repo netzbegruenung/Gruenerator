@@ -9,10 +9,17 @@ import { z } from 'zod';
 
 import {
   getCanonicalByKey,
+  isRemoteCollection,
   getMcpExposedCollections,
 } from '../../config/systemCollectionsConfig.js';
+import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { Sentry } from '../../lib/sentry.js';
 import { lookupUmfragen } from '../../services/monitor/UmfragenService.js';
+import {
+  loadNotebookDocs,
+  notebookFacets,
+  type NotebookFilterField as FilterField,
+} from '../../services/notebook/notebookFacets.js';
 import { runNotebookSearch } from '../../services/notebook/notebookToolSearch.js';
 import { getDeepLService } from '../../services/translation/DeepLService.js';
 import { getProfileService } from '../../services/user/ProfileService.js';
@@ -21,7 +28,6 @@ import { makeBriefingLesenTool } from '../chat/agents/briefingLesenTool.js';
 import {
   executeDirectExamplesSearch,
   executeDirectPressemitteilungExamples,
-  executeDirectSearch,
 } from '../chat/agents/directSearchExecutors.js';
 import { makeGroupsTool } from '../chat/agents/groupTools.js';
 import { makeNotebookSourcesTool, READ_ACTIONS } from '../chat/agents/notebookSourceTools.js';
@@ -38,6 +44,7 @@ import { makeRecipesTool } from '../chat/agents/textFormTools.js';
 import { makeTranslateTool } from '../chat/agents/translationTools.js';
 import { makeUserAgentsTool } from '../chat/agents/userAgentTools.js';
 import { runBoardGeneration, runDocGeneration } from '../chat/services/intentExecutionService.js';
+import { checkNotebookAccess } from '../notebook/notebookAccess.js';
 import { getMergedFilters } from '../research/researchController.js';
 
 import { registerAgentPrompts } from './agentPrompts.js';
@@ -74,7 +81,18 @@ import {
   buildNotebookPrompt,
   buildRecherchePrompt,
 } from './methodPrompts.js';
+import { loadOwnOverview, systemOverviewText } from './notebookOverviewMcp.js';
 import { registerNuudelTools } from './nuudelTools.js';
+import {
+  getNotebookHelper,
+  PASSAGE_LIMIT_MAX,
+  PASSAGE_TARGETS_MAX,
+  renderPassages,
+  searchPassages,
+  systemCollectionOf,
+  type PassageDetail,
+  type PassageSort,
+} from './passageSearch.js';
 import {
   prepareProjectCreate,
   projectContextInputShape,
@@ -155,12 +173,13 @@ const INSTRUCTIONS = `Grünerator MCP (angemeldet): Zugriff auf die eigenen Grü
 Für belegte Antworten aus mehreren Quellen gilt ein festes Vorgehen: die Resource gruenerator://methode beschreibt Ablauf und Zitierprotokoll, gruenerator://sammlungen listet die durchsuchbaren Sammlungen. Die Prompts "recherche" und "notebook-antwort" bringen beides fertig mit.
 
 Regeln:
-- Kein Tool schreibt dir den Text der Recherche — die Synthese aus den Treffern ist deine Aufgabe. Ausnahme: notebooks mit action="search" liefert bereits eine belegte Antwort.
+- Suchen: gruenerator_search (Sammlungen und eigene Notebooks in einem Aufruf, Passagen mit Fundstelle). Lesen und Zitate prüfen: notebook_quellen (read, cite) mit notebookId und sourceId aus dem Treffer.
+- Kein Tool schreibt dir den Text der Recherche — die Synthese aus den Treffern ist deine Aufgabe. Ausnahme nur auf Wunsch: notebooks action="search" mit answer=true.
 - Lesen und Schreiben sind getrennte Werkzeuge: \`<name>\` liest, \`<name>_write\` legt an oder ändert, \`<name>_delete\` löscht.
 - Ein ref benennt eine Sache über Aufrufe hinweg: zitiere darüber (nicht über rank, der nur innerhalb einer Antwort gilt), führe zwei Treffer mit gleichem ref als eine Quelle, nummeriere deine Quellenliste selbst — und gib ihn dort zurück, wo ein Tool ihn erwartet. IDs und refs stammen immer aus einem vorherigen list-/search-Aufruf, niemals raten.
 - Destruktive oder nach außen sichtbare Aktionen (löschen, teilen) verlangen das zweistufige Protokoll: erster Aufruf ohne confirm liefert eine Rückfrage; erst nach Zustimmung der Person mit confirm=true erneut aufrufen.
 - create_document/create_board erzeugen echte Inhalte im Konto — Ergebnis-Link nennen.
-- create_sharepic entwirft ein Sharepic; gezeichnet, geprüft und gespeichert wird es im Widget, das der Client anzeigt. Form (form) und Vorlage (vorlage, Ids aus sharepic_vorlagen) darfst du vorschlagen; gesetzt wird nur, was die Person wählt oder bestätigt. Änderungswünsche an einem Entwurf gehen mit dessen Kennung (entwurf) an sharepic_ueberarbeiten, nicht als neuer Entwurf.
+- create_sharepic entwirft ein Sharepic; ein Karussell ist EIN Aufruf mit allen Folien im Auftrag, nie ein Aufruf je Folie. Gezeichnet, geprüft und gespeichert wird es im Widget, das der Client anzeigt. Form (form) und Vorlage (vorlage, Ids aus sharepic_vorlagen) darfst du vorschlagen; gesetzt wird nur, was die Person wählt oder bestätigt. Änderungswünsche an einem Entwurf gehen mit dessen Kennung (entwurf) an sharepic_ueberarbeiten, nicht als neuer Entwurf.
 - Antworten auf Deutsch, Quellen-URLs nennen.`;
 
 /** The SDK's own result type — it carries an index signature that a hand-rolled
@@ -224,8 +243,25 @@ const SEARCH_OUTPUT_SCHEMA = {
       excerpt: z.string(),
       relevance: z.string(),
       collection: z.string(),
+      notebookId: z
+        .string()
+        .describe('Für notebook_quellen: Sammlungsschlüssel oder Notebook-ID dieses Treffers.'),
+      sourceId: z
+        .string()
+        .describe('Für notebook_quellen read/cite: die Quelle (bei Sammlungen ihre URL).'),
+      page: z.number().nullable(),
+      charStart: z.number().nullable(),
+      charEnd: z.number().nullable(),
+      date: z.string().nullable().describe('Datum der Quelle (JJJJ-MM-TT), soweit bekannt.'),
+      score: z.number().describe('Wert dieser Passage, nicht des ganzen Dokuments.'),
+      matched: z.boolean().describe('Der Suchbegriff steht wörtlich in der Passage.'),
+      text: z.string().optional().describe('Nur mit detail="full": die ganze Passage.'),
     })
   ),
+  collections: z.array(z.string()).describe('Alle durchsuchten Ziele, in Aufrufreihenfolge.'),
+  unavailable: z
+    .array(z.object({ target: z.string(), reason: z.string() }))
+    .describe('Ziele, die NICHT durchsucht wurden — das heißt nicht, dass dort nichts steht.'),
 };
 
 const EXAMPLES_OUTPUT_SCHEMA = {
@@ -240,7 +276,7 @@ const EXAMPLES_OUTPUT_SCHEMA = {
  *  of the prose, not of the data. A collection without filter fields returns
  *  `fields: []`; that is a success and needs the object like any other. */
 const FILTERS_OUTPUT_SCHEMA = {
-  collection: z.string(),
+  collection: z.string().describe('Sammlungsschlüssel oder Notebook-ID.'),
   fields: z.array(
     z.object({
       field: z.string(),
@@ -449,17 +485,51 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     server.registerTool(
       'gruenerator_search',
       {
-        title: 'Grüne Programme & Beschlüsse durchsuchen',
-        description: `Semantische Suche in Programmen, Beschlüssen und Positionen von Bündnis 90/Die Grünen (DE) und den Grünen (AT). Einzelne Begriffe treffen besser als ganze Sätze — suche lieber mehrfach mit Varianten. Der Katalog aller ${SEARCH_COLLECTIONS.length} Sammlungen steht in der Resource gruenerator://sammlungen; das Vorgehen samt Zitierprotokoll in gruenerator://methode. Sammlungen: ${SEARCH_COLLECTIONS.join(', ')}.`,
+        title: 'Grüne Programme, Beschlüsse und Notebooks durchsuchen',
+        description: `Die Suche des Grünerators: liefert Passagen mit Fundstelle (Seite, Zeichenbereich), keinen fertigen Text — die Antwort schreibst du aus den Treffern. Durchsucht in EINEM Aufruf bis zu ${PASSAGE_TARGETS_MAX} Ziele: Sammlungen der Grünen (DE/AT: Programme, Beschlüsse, Landesverbände, Fraktion, Parlamente)${contentRead ? ' und eigene Notebooks (notebookIds aus notebooks action="list")' : ''}. Jeder Treffer trägt notebookId und sourceId — damit liest notebook_quellen action="read" den Zusammenhang und action="cite" prüft ein Zitat. Einzelne Begriffe treffen besser als ganze Sätze; suche mit 2–4 Varianten. Wichtige Sammlungen: deutschland (Grundsatz-, Wahl- und Regierungsprogramme), bundestagsfraktion, gruene-de, abgeordnetenwatch (Abstimmungen), bundestag-dip (Reden, Drucksachen), oesterreich und gruene-at (AT), Landesverbände unter ihrem Namen (bayern, berlin, …). Alle ${SEARCH_COLLECTIONS.length}: ${SEARCH_COLLECTIONS.join(', ')} (Katalog: gruenerator://sammlungen; Vorgehen und Zitierprotokoll: gruenerator://methode).`,
         inputSchema: {
           query: z.string().min(1).describe('Suchbegriff oder Frage'),
-          collection: z.enum(SEARCH_COLLECTIONS).default('deutschland'),
-          limit: z.number().int().min(1).max(20).default(5),
+          collection: z
+            .enum(SEARCH_COLLECTIONS)
+            .default('deutschland')
+            .describe('Eine Sammlung. Für mehrere Ziele collections nehmen.'),
+          collections: z
+            .array(z.enum(SEARCH_COLLECTIONS))
+            .min(1)
+            .max(PASSAGE_TARGETS_MAX)
+            .optional()
+            .describe('Mehrere Sammlungen in einem Aufruf; ersetzt collection.'),
+          notebookIds: z
+            .array(z.string())
+            .min(1)
+            .max(PASSAGE_TARGETS_MAX)
+            .optional()
+            .describe(
+              'Eigene Notebooks (id aus notebooks action="list"); werden zusammen mit collections durchsucht. Braucht die Berechtigung content:read.'
+            ),
+          limit: z.number().int().min(1).max(PASSAGE_LIMIT_MAX).default(8),
+          perSource: z
+            .number()
+            .int()
+            .min(1)
+            .max(PASSAGE_LIMIT_MAX)
+            .default(2)
+            .describe('Höchstens so viele Passagen aus einer Quelle (Streuung über Dokumente).'),
+          detail: z
+            .enum(['concise', 'full'])
+            .default('concise')
+            .describe('concise: Auszug um die Fundstelle. full: zusätzlich die ganze Passage.'),
           filters: z
             .record(z.string(), z.union([z.string(), z.array(z.string())]))
             .optional()
             .describe(
-              'Feldfilter, z.B. {"content_type":"praxishilfe"}. Werte NIE raten — vorher gruenerator_get_filters aufrufen.'
+              'Feldfilter, z.B. {"content_type":"praxishilfe"} oder {"themes":"klima","date_from":"2025-01-01"}; gelten für jedes Ziel, eigene Notebooks kennen source_type, document_type, gremium, tag, priority, date_from, date_to. Werte NIE raten — vorher gruenerator_get_filters aufrufen (mit collection oder notebookId).'
+            ),
+          sortBy: z
+            .enum(['relevance', 'date_desc', 'date_asc'])
+            .default('relevance')
+            .describe(
+              'Reihenfolge der gefundenen Passagen. date_desc ordnet die relevantesten nach Datum, neueste zuerst — es holt nicht die neuesten Quellen; für einen Zeitraum filters.date_from/date_to setzen.'
             ),
           searchMode: z
             .enum(['hybrid', 'vector', 'text'])
@@ -471,83 +541,114 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
         outputSchema: SEARCH_OUTPUT_SCHEMA,
         annotations: READONLY,
       },
-      guarded('gruenerator_search', async ({ query, collection, limit, filters, searchMode }) => {
-        const result = await executeDirectSearch({
-          query,
-          collection,
-          limit,
-          searchMode,
-          ...(filters ? { filters } : {}),
-        });
-        if (result.error) return text(result.message ?? 'Suche fehlgeschlagen.', true);
-        const hits = result.results.map((r) => ({
-          // `rank` orders THIS response, `ref` identifies the source across
-          // responses. A client citing by rank re-labels the same document on
-          // every call.
-          ref: buildSourceRef({ url: r.url, documentId: r.documentId }),
-          rank: r.rank,
-          title: r.source,
-          url: r.url ?? null,
-          excerpt: r.excerpt,
-          relevance: r.relevance,
-          collection,
-        }));
-        const payload = { collection, query, resultsCount: hits.length, results: hits };
-        if (hits.length === 0) return structured('Keine Treffer.', payload);
-        const lines = hits.map(
-          (r) =>
-            `[${r.rank}] **${r.title}** (${r.relevance})${r.url ? ` — ${r.url}` : ''}${r.ref ? ` [ref: ${r.ref}]` : ''}\n${r.excerpt}`
-        );
-        return structured(lines.join('\n\n'), payload);
-      })
+      guarded(
+        'gruenerator_search',
+        async (args: {
+          query: string;
+          collection: string;
+          collections?: string[] | undefined;
+          notebookIds?: string[] | undefined;
+          limit: number;
+          perSource: number;
+          detail: PassageDetail;
+          filters?: Record<string, string | string[]> | undefined;
+          sortBy: PassageSort;
+          searchMode: 'hybrid' | 'vector' | 'text';
+        }) => {
+          const targets = [...(args.collections ?? [args.collection]), ...(args.notebookIds ?? [])];
+          const result = await searchPassages({
+            query: args.query,
+            targets,
+            userId: contentRead ? userId : null,
+            allowedCollections: SEARCH_COLLECTIONS,
+            mode: args.searchMode,
+            limit: args.limit,
+            perSource: args.perSource,
+            detail: args.detail,
+            sortBy: args.sortBy,
+            ...(args.filters ? { filters: args.filters } : {}),
+          });
+          if (result.resultsCount === 0 && result.unavailable.length === result.targets.length) {
+            return text(renderPassages(result), true);
+          }
+          return structured(renderPassages(result), {
+            // `collection` bleibt das erste Ziel: Clients vor 12/2026 lesen es.
+            collection: result.targets[0] ?? args.collection,
+            collections: result.targets,
+            query: result.query,
+            resultsCount: result.resultsCount,
+            results: result.results,
+            unavailable: result.unavailable,
+          });
+        }
+      )
     );
 
     server.registerTool(
       'gruenerator_get_filters',
       {
-        title: 'Filterwerte einer Sammlung',
-        description:
-          'Nennt die tatsächlich belegten Filterwerte einer Sammlung samt Trefferzahl. Vor jeder gefilterten Suche aufrufen — die Werte unterscheiden sich pro Sammlung und lassen sich nicht erraten.',
-        inputSchema: { collection: z.enum(SEARCH_COLLECTIONS) },
+        title: 'Filterwerte einer Sammlung oder eines Notebooks',
+        description: `Nennt die tatsächlich belegten Filterwerte samt Zahl der Quellen — für filters in gruenerator_search. Vor jeder gefilterten Suche aufrufen: die Werte unterscheiden sich je Ziel und lassen sich nicht erraten. Sammlungen haben z. B. Typ, Thema (themes), Person (persons) und Zeitraum${contentRead ? '; eigene Notebooks (notebookId) Herkunft, Dokumenttyp, Gremium, Tag, Priorität und Zeitraum' : ''}.`,
+        inputSchema: {
+          collection: z.enum(SEARCH_COLLECTIONS).optional(),
+          notebookId: z
+            .string()
+            .optional()
+            .describe('Statt collection: ein eigenes Notebook (id aus notebooks action="list").'),
+        },
         outputSchema: FILTERS_OUTPUT_SCHEMA,
         annotations: READONLY,
       },
-      guarded('gruenerator_get_filters', async ({ collection }) => {
-        const config = getCanonicalByKey(collection);
-        if (!config) return text(`Unbekannte Sammlung: ${collection}`, true);
-
-        // Same 30-minute cache the Recherche page uses; the aggregation is a
-        // fan-out of Qdrant facet queries and far too costly per tool call.
-        const merged = await getMergedFilters([config.id]);
-
-        const entries = Object.entries(merged.filters);
-        const fields = entries.map(([field, entry]) => ({
-          field,
-          label: entry.label,
-          type: entry.type,
-          ...(entry.values ? { values: entry.values } : {}),
-          ...(entry.min ? { min: entry.min } : {}),
-          ...(entry.max ? { max: entry.max } : {}),
-        }));
-        if (entries.length === 0) {
-          return structured(`Sammlung "${collection}" hat keine Filterfelder.`, {
-            collection,
-            fields,
-          });
+      guarded('gruenerator_get_filters', async ({ collection, notebookId }) => {
+        const target = notebookId ?? collection;
+        if (!target) return text('collection oder notebookId angeben.', true);
+        const config = systemCollectionOf(target);
+        if (!config && !contentRead) return text(`Unbekannte Sammlung: ${target}`, true);
+        if (config && !SEARCH_COLLECTIONS.includes(config.key)) {
+          return text(`Diese Sammlung steht hier nicht zur Verfügung: ${target}`, true);
         }
 
-        const blocks = entries.map(([field, entry]) => {
-          if (entry.type === 'date_range') {
-            return `**${field}** (${entry.label}, Zeitraum): ${entry.min ?? '?'} bis ${entry.max ?? '?'}`;
+        let fields: FilterField[];
+        if (config) {
+          // Same 30-minute cache the Recherche page uses; the aggregation is a
+          // fan-out of Qdrant facet queries and far too costly per tool call.
+          const merged = await getMergedFilters([config.id]);
+          fields = Object.entries(merged.filters).map(([field, entry]) => ({
+            field,
+            label: entry.label,
+            type: entry.type,
+            ...(entry.values ? { values: entry.values } : {}),
+            ...(entry.min ? { min: entry.min } : {}),
+            ...(entry.max ? { max: entry.max } : {}),
+          }));
+        } else {
+          const access = await checkNotebookAccess(target, userId);
+          if (!access.exists || !access.canRead) {
+            return text('Notebook nicht gefunden oder kein Zugriff.', true);
           }
-          const values = (entry.values ?? [])
+          fields = notebookFacets(
+            await loadNotebookDocs(target, {
+              helper: getNotebookHelper(),
+              db: getPostgresInstance(),
+            })
+          );
+        }
+
+        if (fields.length === 0) {
+          return structured(`"${target}" hat keine Filterfelder.`, { collection: target, fields });
+        }
+        const blocks = fields.map((f) => {
+          if (f.type === 'date_range') {
+            return `**${f.field}** (${f.label}, Zeitraum): ${f.min ?? '?'} bis ${f.max ?? '?'}`;
+          }
+          const values = (f.values ?? [])
             .slice(0, 25)
             .map((v) => `${v.value} (${v.count})`)
             .join(', ');
-          return `**${field}** (${entry.label}): ${values || '— keine Werte'}`;
+          return `**${f.field}** (${f.label}): ${values || '— keine Werte'}`;
         });
-        return structured(`Filterfelder für "${collection}":\n\n${blocks.join('\n')}`, {
-          collection,
+        return structured(`Filterfelder für "${target}":\n\n${blocks.join('\n')}`, {
+          collection: target,
           fields,
         });
       })
@@ -756,17 +857,60 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     const notebooksTool = makeNotebooksTool(ctx);
     registerAiTool(server, 'notebooks', notebooksTool, {
       title: 'Notebooks lesen und befragen',
-      description: `Die Notebooks der Person (Wissenssammlungen) auflisten (list — die id steht im ref; scope="mine" die eigenen, scope="system" die vom Grünerator gepflegten Wissenssammlungen, scope="basis" die öffentlich geteilten anderer), Details mit Dokumenten, Wolke-Ordnern und Freigaben ansehen (get) oder inhaltlich befragen (search mit id + query). search liefert eine belegte Antwort mit [n]-Markern und der Quellenliste, auf die sich die Marker beziehen.`,
-      actions: ['list', 'get', 'search'],
+      description: `Die Notebooks der Person (Wissenssammlungen) auflisten (list — die id steht im ref; scope="mine" die eigenen, scope="system" die vom Grünerator gepflegten Wissenssammlungen, scope="basis" die öffentlich geteilten anderer), Details mit Dokumenten, Wolke-Ordnern und Freigaben ansehen (get) einen Überblick ohne KI holen (overview mit id: Umfang, Zeitraum, Themen, Personen, häufige Begriffe, Filterwerte und neueste Quellen — vor einer gezielten Suche) oder inhaltlich befragen (search mit id + query). search liefert Passagen mit Fundstelle wie gruenerator_search (dort auch mehrere Notebooks und Sammlungen in einem Aufruf). Nur mit answer=true schreibt der Grünerator selbst eine belegte Antwort mit [n]-Markern — das ist eine Zusammenfassung aus zweiter Hand; nimm sie nur, wenn die Person genau die will.`,
+      actions: ['list', 'get', 'overview', 'search'],
+      extraShape: {
+        answer: z
+          .boolean()
+          .default(false)
+          .describe(
+            'Nur bei search: true = fertige Antwort des Grünerators statt Passagen (nur eigene Notebooks).'
+          ),
+      },
       overrides: {
-        // Die belegte Antwort IST das Ergebnis — als Markdown, nicht als
-        // Registry-Eintrag wie im Chat.
+        overview: async (args) => {
+          const id = typeof args.id === 'string' ? args.id : '';
+          if (!id) return { error: 'overview braucht id (aus list).' };
+          const config = systemCollectionOf(id);
+          if (config) {
+            if (!SEARCH_COLLECTIONS.includes(config.key)) {
+              return { error: 'Diese Sammlung steht hier nicht zur Verfügung.' };
+            }
+            return await systemOverviewText(config);
+          }
+          const access = await checkNotebookAccess(id, userId);
+          if (!access.exists || !access.canRead) {
+            return { error: 'Notebook nicht gefunden oder kein Zugriff.' };
+          }
+          const helper = getNotebookHelper();
+          const notebook = await helper.getNotebookCollection(id);
+          return await loadOwnOverview(id, notebook?.name ?? 'Notebook', {
+            helper,
+            db: getPostgresInstance(),
+          });
+        },
         search: async (args) => {
           const id = typeof args.id === 'string' ? args.id : '';
           const query = typeof args.query === 'string' ? args.query : '';
-          const outcome = await runNotebookSearch({ collectionId: id, query, userId });
-          if (!outcome.ok) return { error: outcome.error };
-          return renderNotebookAnswer(outcome.result, outcome.notebookName);
+          if (!id || !query.trim()) return { error: 'search braucht id (aus list) und query.' };
+          if (args.answer === true && !systemCollectionOf(id)) {
+            const outcome = await runNotebookSearch({ collectionId: id, query, userId });
+            if (!outcome.ok) return { error: outcome.error };
+            return renderNotebookAnswer(outcome.result, outcome.notebookName);
+          }
+          const limit = typeof args.limit === 'number' ? args.limit : 8;
+          const result = await searchPassages({
+            query,
+            targets: [id],
+            userId,
+            allowedCollections: SEARCH_COLLECTIONS,
+            limit: Math.min(limit, PASSAGE_LIMIT_MAX),
+            perSource: 3,
+          });
+          if (result.resultsCount === 0 && result.unavailable.length > 0) {
+            return { error: result.unavailable[0]!.reason };
+          }
+          return renderPassages(result);
         },
       },
       readOnly: true,
@@ -808,6 +952,36 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
       title: 'Quellen eines Notebooks lesen',
       description: `Die Quellen EINES Notebooks (notebookId aus notebooks action="list"; für ein System-Notebook der Sammlungsschlüssel aus scope="system", z. B. deutschland — dort ist die sourceId die URL der Quelle, und es lässt sich nur lesen): auflisten (list, sortier- und filterbar — die sourceId steht im ref), gliedern (outline), lesen (read — ab Zeichen mit abschnitt.von, eine seite, eine section aus outline oder ein chunks-Bereich) und Passagen finden (find mit query, optional nur in einer sourceId). find liefert Rohpassagen mit Seite und Zeichenbereich, keine fertige Antwort. Außerdem: wörtliche Vorkommen zählen (grep mit phrase), Umfang und Lemmata zählen (stats), Quellen ordnen (rank mit by), ein Zitat prüfen oder Belege für eine Behauptung finden (cite mit zitat oder claim). exhaustive=false heißt: nicht alle Quellen gelesen — Zahlen sind dann Untergrenzen.`,
       actions: [...READ_ACTIONS],
+      overrides: {
+        find: async (args) => {
+          const notebookId = typeof args.notebookId === 'string' ? args.notebookId : '';
+          const config = notebookId ? systemCollectionOf(notebookId) : null;
+          // Eine Remote-Sammlung (bundestag-dip) kennt nur die Suche — die läuft
+          // dort über denselben Kern wie gruenerator_search.
+          if (config && isRemoteCollection(config) && !args.sourceId) {
+            const result = await searchPassages({
+              query: typeof args.query === 'string' ? args.query : '',
+              targets: [notebookId],
+              userId,
+              allowedCollections: SEARCH_COLLECTIONS,
+              ...(typeof args.limit === 'number' ? { limit: args.limit } : {}),
+              perSource: 3,
+            });
+            if (result.resultsCount === 0 && result.unavailable.length > 0) {
+              return { error: result.unavailable[0]!.reason };
+            }
+            return renderPassages(result);
+          }
+          const raw = (await sourcesTool.execute!(args, {
+            toolCallId: 'mcp-notebook_quellen',
+            messages: [],
+            context: undefined,
+          })) as Record<string, unknown>;
+          // `sources` ist der Registerblock des Chats — im MCP leer und irreführend.
+          const { sources: _sources, ...rest } = raw;
+          return rest;
+        },
+      },
       readOnly: true,
     });
     if (contentWrite) {

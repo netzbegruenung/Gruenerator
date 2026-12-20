@@ -112,9 +112,8 @@
  */
 
 import { GEMMA_31B_ALTERNATE, GEMMA_31B_PRIMARY } from './gemmaHosts.js';
-import { currentRestrictLarge4, isLarge4Target } from './modelCostPolicy.js';
-import { MISTRAL_LARGE_4 } from './models.js';
-import { ECO_ROUTE, SPEED_ROUTE } from './tierRoutes.js';
+import { MISTRAL_5_NANO } from './models.js';
+import { ECO_ROUTE, SPEED_ROUTE, ULTRA_ROUTE } from './tierRoutes.js';
 
 import type { ProviderName } from './providers.js';
 
@@ -197,9 +196,6 @@ export interface IntermediateLaneConfig extends LaneTarget {
  */
 const GEMMA_PRIMARY = GEMMA_31B_PRIMARY;
 const GEMMA_HEDGE = GEMMA_31B_ALTERNATE;
-
-/** Mistral Large 4, direkt auf der Mistral-API — seit 12.10.2026 anstelle von
- *  Medium 3.5 (`mistral-medium-2604`). Die Messungen unten galten Medium 3.5. */
 
 export const INTERMEDIATE_LANES = {
   /**
@@ -335,12 +331,12 @@ export const INTERMEDIATE_LANES = {
     provider: GEMMA_PRIMARY.provider,
     model: GEMMA_PRIMARY.model,
     // Erst dieselben Gewichte beim anderen Vertragspartner — das ist die Lane,
-    // die diese Stufe ohnehin kennt (GEMMA_31B_ALTERNATE). Dahinter Mistral
-    // Medium 3.5, weil `heavy` lange Prosa schreibt und ein drittes Glied
-    // dieser Güte braucht, nicht ein kleines Modell.
+    // die diese Stufe ohnehin kennt (GEMMA_31B_ALTERNATE). Dahinter Mistral 5
+    // Nano (seit 19.12.2026, vorher Large 4): eine andere Modellfamilie für den
+    // Fall, dass Gemma als Ganzes ausfällt.
     fallback: [
       { provider: GEMMA_HEDGE.provider, model: GEMMA_HEDGE.model },
-      { provider: MISTRAL_LARGE_4.provider, model: MISTRAL_LARGE_4.model },
+      { provider: MISTRAL_5_NANO.provider, model: MISTRAL_5_NANO.model },
     ],
   },
 
@@ -349,8 +345,9 @@ export const INTERMEDIATE_LANES = {
    * FALSCHE ZAHL beim Nutzer ankommt — überall sonst wird eine schwächere
    * Antwort nur schwächer.
    *
-   * Primär ist Mistral Large 4 (`MISTRAL_LARGE_4`) — Entscheidung, nicht Messung.
-   * Large 4 denkt IMMER mit `reasoning_effort: "low"` (`providerInstances.ts`
+   * Primär ist die Route „Ultra" (`ULTRA_ROUTE`, Mistral 5 Flash; bis 19.12.2026
+   * Mistral Large 4) — Entscheidung, nicht Messung. Die Notiz zu Large 4:
+   * Large 4 dachte IMMER mit `reasoning_effort: "low"` (`providerInstances.ts`
    * schreibt `none` darauf um, weil Mistral `none` für Large 4 ablehnt), und
    * `low` kostet noch ~100–200 versteckte Tokens, die gegen `max_tokens`
    * zählen. Sonde 08.11.2026 (Drahtkörper mitgeschnitten): mit `max_tokens`
@@ -378,21 +375,7 @@ export const INTERMEDIATE_LANES = {
    * (eigenes `CODEGEN_MODEL` mit derselben Begründung). Diese Stufe sammelt
    * die Doppelung ein.
    */
-  compute: {
-    provider: 'mistral',
-    model: MISTRAL_LARGE_4.model,
-    // Die Reihenfolge steht in der Tabelle oben: Gemma 4 traf 100,0 % der
-    // 17 Rechenfälle, Small 4 nur 94,1 %. Auf dieser Stufe ist ein Fehler eine
-    // FALSCHE ZAHL beim Nutzer — die Kette folgt deshalb der Trefferquote und
-    // nicht dem Energiewert.
-    // Beide Gemma-Hosts aus gemmaHosts.ts: bis zum 28.10.2026 stand der zweite
-    // als `MELIOUS_GEMMA_4` fest hier, und mit Melious als Primär wäre die Kette
-    // zweimal derselbe Vertragspartner gewesen.
-    fallback: [
-      { provider: GEMMA_PRIMARY.provider, model: GEMMA_PRIMARY.model },
-      { provider: GEMMA_HEDGE.provider, model: GEMMA_HEDGE.model },
-    ],
-  },
+  compute: ULTRA_ROUTE,
 
   /**
    * Prüfen, was ein anderes Modell geschrieben hat — mit eigenem Kontext.
@@ -474,7 +457,7 @@ export const INTERMEDIATE_LANES = {
     // (3,7 tok/s), der vom 29.08.2026 war ein harter 402.
     fallback: [
       { provider: GEMMA_HEDGE.provider, model: GEMMA_HEDGE.model },
-      { provider: MISTRAL_LARGE_4.provider, model: MISTRAL_LARGE_4.model },
+      { provider: MISTRAL_5_NANO.provider, model: MISTRAL_5_NANO.model },
     ],
   },
 } as const satisfies Record<string, IntermediateLaneConfig>;
@@ -490,20 +473,5 @@ export type IntermediateLaneId = keyof typeof INTERMEDIATE_LANES;
  * Aufrufstelle.
  */
 export function intermediateLane(lane: IntermediateLaneId): IntermediateLaneConfig {
-  const config = INTERMEDIATE_LANES[lane];
-  // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): die globale
-  // Tabelle bleibt unverändert (parallele AT-Anfragen behalten ihre
-  // Konfiguration), aber im beschränkten Request-Kontext wird jedes Large-4-Ziel
-  // — Primär wie Ausweich (compute-Primär, heavy-Fallback) — auf den
-  // Gemma-Primär umgebogen. Interne Stufen bekommen keine Ultra-Freigabe.
-  if (!currentRestrictLarge4()) return config;
-  const remap = (t: LaneTarget): LaneTarget =>
-    isLarge4Target(t.provider, t.model)
-      ? { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model }
-      : t;
-  return {
-    ...config,
-    ...remap(config),
-    fallback: config.fallback.map(remap),
-  };
+  return INTERMEDIATE_LANES[lane];
 }

@@ -318,10 +318,8 @@ const envSchema = z.object({
   // https://api.melious.ai/v1. The default model includes the documented
   // `:balanced` is the default routing flavor for chat.
   MELIOUS_API_KEY: z.string().optional(),
-  MELIOUS_DEFAULT_MODEL: z.string().optional(),
   // GreenPT — OpenAI-compatible, https://api.greenpt.ai/v1
   GREENPT_API_KEY: z.string().optional(),
-  GREENPT_DEFAULT_MODEL: z.string().optional(),
   // Cortecs Sky Inference — OpenAI-kompatibler Router, seit 21.08.2026 der Host
   // der Gemma-Lane (`provider: 'cortecs'`). Vermittelt an Unteranbieter und
   // nennt den gewählten im Header `x-cortecs-provider`; `gemma-4-26b-a4b-it`
@@ -330,6 +328,11 @@ const envSchema = z.object({
   // Konto Betriebsvoraussetzung und nicht Komfort.
   CORTECS_API_KEY: z.string().optional(),
   CORTECS_BASE_URL: z.string().optional(),
+  // Hetzner AI Inference — OpenAI-kompatibel, https://inference.hetzner.com/v1
+  // (Standard, `HETZNER_BASE_URL` nur zum Umbiegen). Bedient u. a. Aleph Alphas
+  // Bienenelfe 1 (`provider: 'hetzner'`).
+  HETZNER_API_KEY: z.string().optional(),
+  HETZNER_BASE_URL: z.string().optional(),
   BFL_API_KEY: z.string().optional(),
 
   // ── DeepL (Übersetzer + Chat-Werkzeug `text_uebersetzen`) ────────────────

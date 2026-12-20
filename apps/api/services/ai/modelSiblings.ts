@@ -27,15 +27,12 @@
 
 import { createLogger } from '../../utils/logger.js';
 
-import {
-  GEMMA_31B_ON_CORTECS,
-  GEMMA_31B_ON_MELIOUS,
-  GEMMA_31B_ON_MELIOUS_SPEED,
-} from './gemmaHosts.js';
-import { genericFallbackForContext } from './lanes.js';
+import { GEMMA_31B_ON_CORTECS } from './gemmaHosts.js';
+import { GENERIC_FALLBACK } from './lanes.js';
 import { isModelSlow } from './modelHealth.js';
 import { isProviderConfigured } from './providers.js';
-import { PANDA_FALLBACK_MODEL, PANDA_LANE_MODEL } from './textModelPolicy.js';
+import { PANDA_LANE_MODEL } from './textModelPolicy.js';
+import { BALANCED_ROUTE, PANDA_ROUTE } from './tierRoutes.js';
 
 import type { ProviderName } from './providers.js';
 
@@ -80,11 +77,19 @@ export interface ModelTarget {
  */
 const GREENPT_DEEPSEEK_CLEARED = false;
 
+/** Nur Anbieter und Modell — eine Route oder ein Host reist nicht mit Extra-Feldern weiter. */
+function toTarget(ref: { provider: ProviderName; model: string } | undefined): ModelTarget {
+  if (!ref) throw new Error('route without the stage a sibling needs');
+  return { provider: ref.provider, model: ref.model };
+}
+
 const MODEL_SIBLINGS: Readonly<Record<string, ModelTarget>> = {
   // „Panda": nur in diese Richtung — GreenPT ist Ausweich, nie Primär.
-  [`melious/${PANDA_LANE_MODEL}`]: GREENPT_DEEPSEEK_CLEARED
+  // Der Ausweich ist die erste Stufe der Route (GLM-5.3), solange GreenPT nicht
+  // freigegeben ist.
+  [`${PANDA_ROUTE.provider}/${PANDA_ROUTE.model}`]: GREENPT_DEEPSEEK_CLEARED
     ? { provider: 'greenpt', model: PANDA_LANE_MODEL }
-    : { provider: 'melious', model: PANDA_FALLBACK_MODEL },
+    : toTarget(PANDA_ROUTE.fallback[0]),
   // Das dichte 31B auf seinen beiden Hosts — dieselben GEWICHTE, nicht nur
   // dieselbe Familie. Gemessen 21.08.2026 am Prüf-Prompt: Inhaltstreue in 22
   // Läufen nicht unterscheidbar, Cortecs 210,7 gegen 81,3 tok/s bei 1122 gegen
@@ -98,14 +103,10 @@ const MODEL_SIBLINGS: Readonly<Record<string, ModelTarget>> = {
   // Melious, anderer Upstream (infercom/DE), am 06.11.2026 während einer
   // `:balanced`-Störung unverändert schnell (GEMMA_31B_ON_MELIOUS_SPEED). Ist
   // auch `:speed` zäh, folgt FALLBACK_CHAIN: Cortecs, dann Mistral.
-  [`${GEMMA_31B_ON_MELIOUS.provider}/${GEMMA_31B_ON_MELIOUS.model}`]: {
-    provider: GEMMA_31B_ON_MELIOUS_SPEED.provider,
-    model: GEMMA_31B_ON_MELIOUS_SPEED.model,
-  },
-  [`${GEMMA_31B_ON_CORTECS.provider}/${GEMMA_31B_ON_CORTECS.model}`]: {
-    provider: GEMMA_31B_ON_MELIOUS.provider,
-    model: GEMMA_31B_ON_MELIOUS.model,
-  },
+  // `fallback[0]` der Route Balanced ist genau dieses `:speed`; der Test
+  // `modelSiblings.vitest.ts` hält fest, dass es dieselben Gewichte bleiben.
+  [`${BALANCED_ROUTE.provider}/${BALANCED_ROUTE.model}`]: toTarget(BALANCED_ROUTE.fallback[0]),
+  [`${GEMMA_31B_ON_CORTECS.provider}/${GEMMA_31B_ON_CORTECS.model}`]: toTarget(BALANCED_ROUTE),
   // `cortecs/gemma-4-26b-a4b-it` stand hier bis zum 21.08.2026 und ist WEG,
   // nicht vergessen: die Modell-ID ist über Cortecs unbedienbar geworden (der
   // einzige brauchbare Unterauftragnehmer verschwand aus dem Katalog, der
@@ -134,9 +135,7 @@ export function resolveAlternative(
   // Abschrift. Jede Stufe nennt ihr Modell: bis 12/2026 nahm dieser Zweig den
   // Standard des Anbieters (`getDefaultModel`), und als `litellm` noch vorne
   // stand, war das Ausweichziel eines zähen Modells deshalb gpt-oss.
-  // DE-Modellkosten-Regel: im beschränkten Kontext entfällt die Large-4-Stufe —
-  // sonst würde ein zäh vermerktes Modell leise auf Large 4 gehoben.
-  for (const target of genericFallbackForContext()) {
+  for (const target of GENERIC_FALLBACK) {
     if (target.provider === provider) continue;
     if (usable(target) && isAcceptable(target)) return target;
   }

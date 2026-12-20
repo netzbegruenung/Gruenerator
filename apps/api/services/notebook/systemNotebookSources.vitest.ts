@@ -413,6 +413,44 @@ describe('findSystemPassages', () => {
     });
   });
 
+  it('ordnet Passagen nach ihrem eigenen Wert und streut über Quellen', async () => {
+    // Live 18.12.2026: alle zehn Passagen trugen 0,822 (den Wert des Dokuments),
+    // neun davon waren Nachbarabschnitte ohne den gesuchten Begriff.
+    const HH_B = 'https://gruene-hamburg.de/b';
+    const { deps } = makeSystemDeps([], {
+      searchResults: [
+        fakeSearchDoc(HH_A, 'Programm', 0.82, [
+          { chunk_index: 3, text: 'Mobilität allgemein.', similarity: 0.55 },
+          {
+            chunk_index: 4,
+            text: 'Tempolimit 130 auf Autobahnen.',
+            similarity: 0.91,
+            has_term: true,
+          },
+          { chunk_index: 5, text: 'Bahnausbau.', similarity: 0.6 },
+          { chunk_index: 6, text: 'Radwege.', similarity: 0.58 },
+        ]),
+        fakeSearchDoc(HH_B, 'Beschluss', 0.5, [
+          { chunk_index: 0, text: 'Tempolimit jetzt.', similarity: 0.52 },
+        ]),
+      ],
+    });
+    const out = await findSystemPassages(
+      {
+        collection: resolved('hamburg'),
+        query: 'Tempolimit',
+        mode: 'hybrid',
+        limit: 4,
+        rerank: false,
+      },
+      deps
+    );
+    expect(out.passages[0]).toMatchObject({ chunkIndex: 4, score: 0.91, hasTerm: true });
+    expect(new Set(out.passages.map((p) => p.score)).size).toBeGreaterThan(1);
+    // Höchstens drei aus Programm, dann kommt der Beschluss trotz schwächerem Wert dran.
+    expect(out.passages.map((p) => p.sourceId)).toContain(HH_B);
+  });
+
   it('searches the whole collection without a URL', async () => {
     const { deps, search } = makeSystemDeps([]);
     await findSystemPassages(

@@ -4,9 +4,9 @@
  * Provides TypeScript interfaces for search parameters, results, and scoring.
  */
 
-import type { SearchPatternResult } from './keyword-extractor-types.js';
 import type { SourceDatePrecision } from '../search/recency.js';
 import type { SparseVector } from '../text/index.js';
+import type { SearchPatternResult } from './keyword-extractor-types.js';
 
 // ============ Search Parameters ============
 
@@ -242,6 +242,11 @@ export interface DocumentData {
 
 export interface TopChunk {
   chunk_index: number;
+  /**
+   * Der eigene Wert dieses Chunks. `similarity_score` des Dokuments ist ein
+   * Gesamtwert über alle Chunks; wer Passagen ordnet, braucht diesen hier.
+   */
+  similarity?: number | undefined;
   content_type?: string | null | undefined;
   page_number?: number | null | undefined;
   chunk_type?: string | null | undefined;

@@ -266,6 +266,44 @@ describe('registerSharepicApp', () => {
     expect(res.content[0]!.text).toContain('Der Entwurf ist nicht gelungen.');
   });
 
+  it('tells the model to order a carousel in one call when the slide count broke', async () => {
+    const err = Object.assign(new DraftFailedError('x'), { reason: 'carousel_slide_count' });
+    draftSharepic.mockRejectedValue(err);
+    const res = await build()
+      .tools.get('create_sharepic')!
+      .handler({ auftrag: 'Slide 2 von 5 eines Instagram-Karussells' });
+    expect(res.isError).toBe(true);
+    expect(res.content[0]!.text).toContain('EINEM Auftrag');
+    expect(res.content[0]!.text).not.toContain('Sag mir');
+  });
+
+  it('lists what each slide says, so a bare slide is visible without the image', async () => {
+    draftSharepic.mockResolvedValue({
+      spec: {
+        ...spec,
+        slides: [
+          spec.slides[0],
+          { background: { kind: 'farbe' }, items: [{ type: 'headline', lines: ['Artenschutz'] }] },
+          { background: { kind: 'farbe' }, items: [] },
+        ],
+      },
+      attributions: [null],
+      chapters: [],
+    });
+    const res = await build().tools.get('create_sharepic')!.handler({ auftrag: 'x' });
+    const out = res.content[0]!.text;
+    expect(out).toContain('Folie 1: Klima · schützen');
+    expect(out).toContain('Folie 2: Artenschutz');
+    expect(out).toContain('Folie 3: (ohne Text)');
+    expect(out).toContain('sharepic_ueberarbeiten');
+  });
+
+  it('says in its description that a carousel is one call', () => {
+    const desc = (build().tools.get('create_sharepic')!.config as { description?: string })
+      .description;
+    expect(desc).toContain('nie ein Aufruf je Folie');
+  });
+
   it('reviews only a valid spec', async () => {
     reviewSharepic.mockResolvedValue({ ok: true, issues: [], patch: [] });
     const { tools } = build();

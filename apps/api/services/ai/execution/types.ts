@@ -20,6 +20,5 @@ export interface ResponseMetadata {
 }
 
 export interface RequestMetadata {
-  platforms?: string[] | undefined;
   [key: string]: unknown;
 }

@@ -10,6 +10,7 @@ import {
 
 import { PANDA_MODEL_ID, isPandaEntitled } from './pandaEntitlement.js';
 import { getProfileService } from './ProfileService.js';
+import { TEST_MODEL_ID, isTestLaneEntitled } from './testLaneEntitlement.js';
 
 import type { UserProfile } from './types.js';
 
@@ -70,6 +71,14 @@ export async function getModelPreferencesForUser(
       isPandaEntitled(profile?.panda_enabled) &&
       (isStoredPreference(pandaStored) ? pandaStored.enabled : true),
   };
+  // The test lane: on for instance admins and the dev bypass, off for
+  // everyone else whatever they stored.
+  const testStored = stored[TEST_MODEL_ID];
+  result[TEST_MODEL_ID] = {
+    enabled:
+      (await isTestLaneEntitled(userId, profile?.email)) &&
+      (isStoredPreference(testStored) ? testStored.enabled : true),
+  };
   return result;
 }
 
@@ -110,6 +119,9 @@ export async function setModelPreference(
     if (!isPandaEntitled(profile?.panda_enabled)) {
       throw new Error('Panda is not unlocked for this account');
     }
+  }
+  if (resolved === TEST_MODEL_ID && enabled && !(await isTestLaneEntitled(userId))) {
+    throw new Error('The test lane is for instance admins only');
   }
   await getProfileService().updateUserDefault(userId, USER_DEFAULTS_KEY, resolved, { enabled });
   return getModelPreferencesForUser(userId);

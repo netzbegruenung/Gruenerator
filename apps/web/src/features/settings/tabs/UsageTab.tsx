@@ -159,7 +159,7 @@ function FootprintNote({ footprint }: { footprint: UsageFootprintDto }) {
   return (
     <p className="m-0">
       {measuredPct > 0
-        ? `${formatCount(measuredPct)} % der Ersparnis oben stützen sich auf Messwerte, die unser Anbieter GreenPT mitliefert. Der Rest ist `
+        ? `${formatCount(measuredPct)} % der Ersparnis oben stützen sich auf Werte, die unsere Anbieter je Anfrage selbst melden — auch das sind Schätzungen. Der Rest ist `
         : 'Die Ersparnis oben ist '}
       aus Token-Zahlen hochgerechnet — mit Energiewerten, die an genau denselben Modellen gemessen
       wurden.{' '}

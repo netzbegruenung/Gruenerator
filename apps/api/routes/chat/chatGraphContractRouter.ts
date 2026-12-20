@@ -30,7 +30,6 @@ import { sanitizeMentionTokens } from '@gruenerator/shared/utils';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { sessionHasAiConsent } from '../../middleware/requireAiConsent.js';
-import { markUltraExplicit } from '../../services/ai/modelCostPolicy.js';
 import { resumableStreams, startStreamRecorder } from '../../services/chat/resumableStreams.js';
 import { type ThreadRunLease } from '../../services/chat/threadRunLock.js';
 import { countUserTurns } from '../../services/memory/memoryReview.js';
@@ -82,17 +81,6 @@ export const chatGraphContractRouter = s.router(chatGraphContract, {
     const sse = createSSEStream(args.res);
     const requestId = `req_${Date.now()}`;
     log.info('[chatGraphContract] stream handler entered, request_id=%s', requestId);
-
-    // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): nur eine
-    // AUSDRÜCKLICHE Nutzerwahl ('user') der ID `gruenerator-ultra` darf für DE
-    // Large 4 freigeben — beides gemeinsam prüfen, sonst schaltet eine später
-    // automatische Ersetzung (z. B. abgelehntes Panda → Ultra) fälschlich frei.
-    // Alte Clients senden `modelSelectionSource` nicht — ihr automatisch
-    // mitgesendetes Ultra (gespeicherte Voreinstellung) gilt dann nicht als
-    // ausdrückliche Wahl.
-    markUltraExplicit(
-      args.body.modelSelectionSource === 'user' && args.body.modelId === 'gruenerator-ultra'
-    );
 
     // Die einzige Frist über dem GANZEN Zug — hier und nicht im Loop, weil
     // Klassifikation und Suche davor liegen und je eigene, unabhängige
@@ -550,12 +538,6 @@ export const chatGraphContractRouter = s.router(chatGraphContract, {
 
   resume: async (args) => {
     const sse = createSSEStream(args.res);
-    // Gleiche Markierung wie im stream-Handler (beide Bedingungen gemeinsam —
-    // sonst könnte eine automatische Ersetzung nach abgelehntem Panda als
-    // bewusste Ultra-Wahl durchgehen).
-    markUltraExplicit(
-      args.body.modelSelectionSource === 'user' && args.body.modelId === 'gruenerator-ultra'
-    );
     return runChatGraphResume({ req: args.req, body: args.body, sse });
   },
 

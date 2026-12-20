@@ -54,6 +54,7 @@ import {
   SharepicSaveRejected,
   saveWidgetSharepic,
 } from '../../services/sharepicCreator/saveWidgetSharepic.js';
+import { textsOf } from '../../services/sharepicCreator/slideTexts.js';
 import { draftFromVorlage } from '../../services/sharepicCreator/vorlageDraft.js';
 import { widgetPhotoUrls } from '../../services/sharepicCreator/widgetPhotoUrls.js';
 import {
@@ -96,6 +97,30 @@ export function sharepicHeadline(spec: SharepicSpec): string | null {
     if (clean) return clean;
   }
   return null;
+}
+
+/** What each slide says, so the model sees a slide that came out bare without seeing the image. */
+export function slideTextLines(spec: SharepicSpec): string[] {
+  return spec.slides.map((slide, i) => {
+    const said = textsOf(slide)
+      .map((t) => stripInlineMarks(t).replace(/\s+/g, ' ').trim())
+      .filter(Boolean)
+      .join(' · ');
+    return `Folie ${i + 1}: ${said || '(ohne Text)'}`;
+  });
+}
+
+/**
+ * A failed draft as the client model reads it. The creator's text speaks to a
+ * person in the chat („Sag mir, was dir lieber ist“); here a model reads it,
+ * and a carousel that broke the slide count was almost always ordered one
+ * slide per call (live 19.12.2026: „Slide 2 von 5 eines Karussells …“).
+ */
+export function mcpDraftFailedText(err: DraftFailedError, lead: string): string {
+  if (err.reason === 'carousel_slide_count') {
+    return `${lead}: Ein Karussell braucht 2 bis 8 Folien in EINEM Auftrag. Rufe create_sharepic nie je Folie auf: Gib alle Folien mit ihren Texten, Zahlen und Quellen zusammen in einen Auftrag, oder bestelle ausdrücklich ein einzelnes Bild.`;
+  }
+  return `${lead}: ${draftFailedBody(err).error}`;
 }
 
 /** The shell the host renders. Everything heavy comes from the web build. */
@@ -186,6 +211,8 @@ function draftSummary(
   const vorlage = opts.vorlage ?? null;
   return [
     `Sharepic ${opts.revised ? 'überarbeitet' : 'entworfen'}${vorlage ? ` aus der Vorlage „${vorlage.titel}“` : ''}${headline ? `: „${headline}“` : ''} (${slides === 1 ? 'ein Bild' : `Karussell mit ${slides} Bildern`}).`,
+    `Was draufsteht:\n${slideTextLines(draft.spec).join('\n')}`,
+    'Fehlt auf einer Folie etwas, das der Auftrag verlangt, überarbeite den Entwurf mit sharepic_ueberarbeiten, statt die Person selbst prüfen zu lassen.',
     draft.hinweis ?? null,
     draft.offen ? `Nicht umgesetzt: ${draft.offen}` : null,
     alternativen.length
@@ -298,7 +325,7 @@ export function registerSharepicApp(server: McpServer, opts: SharepicAppOptions)
     'create_sharepic',
     {
       title: 'Sharepic erstellen',
-      description: `Entwirft ein Sharepic (Social-Media-Grafik im Design der Grünen) und zeigt es als interaktives Widget: dort wird es gezeichnet, geprüft und mit einem Klick als Design gespeichert, mit Link ins Grünerator-Studio. Übergib in "auftrag" Thema, Kernaussage und alle Fakten, Zahlen, Daten und Orte, die draufstehen sollen; Texte, die wörtlich draufstehen sollen, in Anführungszeichen. Form und Vorlage sind optional: ohne sie wählt der Grünerator selbst. Größe nur angeben, wenn die Person eine nennt. Gemalte KI-Bilder entstehen hier nicht: Fotos kommen aus der Stockfoto-Suche, sonst ist der Hintergrund eine Markenfarbe.`,
+      description: `Entwirft ein Sharepic (Social-Media-Grafik im Design der Grünen) und zeigt es als interaktives Widget: dort wird es gezeichnet, geprüft und mit einem Klick als Design gespeichert, mit Link ins Grünerator-Studio. Übergib in "auftrag" Thema, Kernaussage und alle Fakten, Zahlen, Daten und Orte, die draufstehen sollen; Texte, die wörtlich draufstehen sollen, in Anführungszeichen. Ein Karussell (2–8 Folien) entsteht in EINEM Aufruf: alle Folien mit ihren Inhalten in einen Auftrag („Folie 1: …, Folie 2: …“), nie ein Aufruf je Folie. Form und Vorlage sind optional: ohne sie wählt der Grünerator selbst. Größe nur angeben, wenn die Person eine nennt. Gemalte KI-Bilder entstehen hier nicht: Fotos kommen aus der Stockfoto-Suche, sonst ist der Hintergrund eine Markenfarbe.`,
       inputSchema: {
         auftrag: z
           .string()
@@ -371,10 +398,7 @@ export function registerSharepicApp(server: McpServer, opts: SharepicAppOptions)
       } catch (err) {
         if (!(err instanceof DraftFailedError)) throw err;
         log.warn(`draft failed: ${err.message}`);
-        return text(
-          `Das Sharepic konnte nicht entworfen werden: ${draftFailedBody(err).error}`,
-          true
-        );
+        return text(mcpDraftFailedText(err, 'Das Sharepic konnte nicht entworfen werden'), true);
       }
       return draftResult(userId, appBase, draft, auftrag, { vorlage });
     })
@@ -434,10 +458,7 @@ export function registerSharepicApp(server: McpServer, opts: SharepicAppOptions)
       } catch (err) {
         if (!(err instanceof DraftFailedError)) throw err;
         log.warn(`revision failed: ${err.message}`);
-        return text(
-          `Das Sharepic konnte nicht überarbeitet werden: ${draftFailedBody(err).error}`,
-          true
-        );
+        return text(mcpDraftFailedText(err, 'Das Sharepic konnte nicht überarbeitet werden'), true);
       }
       // The review checks the result against everything asked for so far, within sharepic_review's cap.
       const change = `\n\nÄnderung: ${wunsch}`;

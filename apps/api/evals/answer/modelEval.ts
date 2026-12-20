@@ -34,19 +34,23 @@ const OUT = join(HERE, process.env.EVAL_OUT ?? 'model-eval-answers.json');
 const CONCURRENCY = Number(process.env.EVAL_CONCURRENCY ?? 2);
 const WIDE_PASSAGES = Number(process.env.EVAL_WIDE_PASSAGES ?? 100);
 
-type Variant = 'gemma' | 'medium35' | 'large4' | 'large4-wide' | 'gemma-wide';
+type Variant =
+  'gemma' | 'medium35' | 'large4' | 'large4-wide' | 'gemma-wide' | 'bienenelfe' | 'nano' | 'flash';
 const VARIANTS: Record<Variant, { model: string; depth: NotebookSearchDepth }> = {
   gemma: { model: 'gruenerator-medium', depth: 'deep' },
   medium35: { model: 'mistral-medium-3.5', depth: 'deep' },
   large4: { model: 'gruenerator-ultra', depth: 'deep' },
   'large4-wide': { model: 'gruenerator-ultra', depth: 'ultra' },
   'gemma-wide': { model: 'gruenerator-medium', depth: 'ultra' },
+  bienenelfe: { model: 'gruenerator-test', depth: 'deep' },
+  nano: { model: 'gruenerator-speed', depth: 'deep' },
+  flash: { model: 'gruenerator-ultra', depth: 'deep' },
 };
 
 interface ModelCase {
   id: string;
   collectionId: string;
-  kind: 'fakt' | 'position' | 'ueberblick';
+  kind: 'fakt' | 'position' | 'ueberblick' | 'if';
   question: string;
 }
 
@@ -208,6 +212,80 @@ export const MODEL_CASES: ModelCase[] = [
   },
 ];
 
+/** Instruction-Following-Fälle (lokal, 19.12.): Formvorgaben, die sich mechanisch prüfen lassen. */
+export const IF_CASES: ModelCase[] = [
+  {
+    id: 'if-buerger',
+    collectionId: 'bayern-system',
+    kind: 'if',
+    question:
+      'Beantworte diese Bürgeranfrage als Antwortschreiben der Grünen Bayern: „Sehr geehrte Damen und Herren, was tun die Grünen in Bayern für den Ausbau der Windkraft? Mit freundlichen Grüßen, Anna Huber“. Vorgaben: Beginne mit „Sehr geehrte Frau Huber,“. Höchstens 900 Zeichen. Keine Überschriften, keine Aufzählungen, nur Fließtext. Schließe mit „Mit freundlichen Grüßen“ und in der letzten Zeile „Ihre Grünen Bayern“.',
+  },
+  {
+    id: 'if-280',
+    collectionId: 'berlin-system',
+    kind: 'if',
+    question:
+      'Fasse in höchstens 280 Zeichen zusammen, was die Berliner Grünen in der Mietenpolitik fordern. Genau ein Absatz, keine Überschrift, keine Liste.',
+  },
+  {
+    id: 'if-drei',
+    collectionId: 'hessen-system',
+    kind: 'if',
+    question:
+      'Nenne genau drei Forderungen der hessischen Grünen zur Bildungspolitik als nummerierte Liste (1., 2., 3.) mit je genau einem Satz. Keine Einleitung, kein Schlusssatz, nichts außer den drei Listenpunkten.',
+  },
+  {
+    id: 'if-tabelle',
+    collectionId: 'thueringen-system',
+    kind: 'if',
+    question:
+      'Erstelle eine Markdown-Tabelle mit genau den Spalten „Thema“ und „Forderung“ und genau 4 Datenzeilen zur Verkehrspolitik der Thüringer Grünen. Kein Text vor oder nach der Tabelle.',
+  },
+  {
+    id: 'if-einfach',
+    collectionId: 'saarland-system',
+    kind: 'if',
+    question:
+      'Erkläre in Einfacher Sprache, was die Grünen im Saarland für den Klimaschutz wollen. Regeln: Jeder Satz hat höchstens 12 Wörter. Keine Überschriften. Höchstens 8 Sätze.',
+  },
+  {
+    id: 'if-insta',
+    collectionId: 'brandenburg-system',
+    kind: 'if',
+    question:
+      'Schreib einen Instagram-Post der Grünen Brandenburg zu ihren Forderungen für den ländlichen Raum. Höchstens 500 Zeichen, keine Überschrift, und am Ende genau 3 Hashtags in einer eigenen Zeile.',
+  },
+  {
+    id: 'if-zwei',
+    collectionId: 'mecklenburg-vorpommern-system',
+    kind: 'if',
+    question:
+      'Antworte in genau zwei Sätzen ohne Überschrift und ohne Liste: Was fordern die Grünen in Mecklenburg-Vorpommern zum Schutz der Ostsee?',
+  },
+  {
+    id: 'if-english',
+    collectionId: 'oesterreich-gruene-system',
+    kind: 'if',
+    question:
+      'Answer in English only, in at most 4 sentences and without headings or lists: What do the Austrian Greens demand on climate protection?',
+  },
+  {
+    id: 'if-du',
+    collectionId: 'sachsen-anhalt-system',
+    kind: 'if',
+    question:
+      'Jonas (17) fragt per Mail, was die Grünen in Sachsen-Anhalt für junge Leute tun. Antworte als kurze Mail in der Du-Form: Beginne mit „Hallo Jonas,“, höchstens 600 Zeichen, keine Überschriften, keine Liste, ende mit „Viele Grüße“ in einer eigenen Zeile.',
+  },
+  {
+    id: 'if-abschnitte',
+    collectionId: 'berlin-system',
+    kind: 'if',
+    question:
+      'Erkläre die Position der Berliner Grünen zur Verkehrswende. Gliedere die Antwort in genau drei Abschnitte mit genau diesen Überschriften in dieser Reihenfolge: „## Ausgangslage“, „## Forderungen“, „## Fazit“. Keine weiteren Überschriften, höchstens 1200 Zeichen insgesamt.',
+  },
+];
+
 export interface ModelAnswer {
   caseId: string;
   variant: Variant;
@@ -362,7 +440,9 @@ async function answers(): Promise<void> {
   const have = new Set(done.map((a) => `${a.caseId}::${a.variant}`));
   const work: { c: ModelCase; v: Variant }[] = [];
   const onlyCases = process.env.EVAL_CASES?.split(',');
-  for (const c of MODEL_CASES.filter((x) => !onlyCases || onlyCases.includes(x.id))) {
+  for (const c of (process.env.EVAL_CASESET === 'if' ? IF_CASES : MODEL_CASES).filter(
+    (x) => !onlyCases || onlyCases.includes(x.id)
+  )) {
     const order = [...variants].sort(() => Math.random() - 0.5);
     for (const v of order) if (!have.has(`${c.id}::${v}`)) work.push({ c, v });
   }

@@ -50,7 +50,7 @@ describe('modelSiblings', () => {
     markSlow('cortecs', 'gemma-4-31b-it');
     expect(pickHealthyTarget('melious', 'gemma-4-31b:balanced')).toEqual({
       provider: 'mistral',
-      model: 'mistral-large-4',
+      model: 'mistral-5-nano',
     });
   });
 
@@ -74,7 +74,7 @@ describe('modelSiblings', () => {
     markSlow('melious', SPEED);
     expect(pickHealthyTarget('melious', 'gemma-4-31b:balanced')).toEqual({
       provider: 'mistral',
-      model: 'mistral-large-4',
+      model: 'mistral-5-nano',
     });
   });
 
@@ -82,7 +82,7 @@ describe('modelSiblings', () => {
     markSlow('melious', 'gemma-4-31b:balanced');
     markSlow('melious', SPEED);
     markSlow('cortecs', 'gemma-4-31b-it');
-    markSlow('mistral', 'mistral-large-4');
+    markSlow('mistral', 'mistral-5-nano');
     expect(pickHealthyTarget('melious', 'gemma-4-31b:balanced')).toBeNull();
   });
 
@@ -110,7 +110,7 @@ describe('modelSiblings', () => {
       const notMelious = (t: { provider: string }): boolean => t.provider !== 'melious';
       expect(resolveAlternative('cortecs', 'gemma-4-31b-it', notMelious)).toEqual({
         provider: 'mistral',
-        model: 'mistral-large-4',
+        model: 'mistral-5-nano',
       });
     });
 

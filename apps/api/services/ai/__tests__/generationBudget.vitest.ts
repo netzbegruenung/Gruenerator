@@ -24,7 +24,7 @@ describe('determineMaxTokens', () => {
   });
 
   it('leaves the other lanes on the default', () => {
-    expect(determineMaxTokens({ type: 'sharepic_zitat' })).toBe(4096);
+    expect(determineMaxTokens({ type: 'qa_draft' })).toBe(4096);
   });
 
   it('lets an explicit budget win', () => {
