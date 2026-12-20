@@ -59,7 +59,7 @@ function sharepicRecipe(toolNames: readonly string[] | undefined): string[] {
 function sheetRecipe(toolNames: readonly string[] | undefined): string[] {
   if (!toolNames?.includes('edit_sheet')) return [];
   return [
-    '- TABELLEN-REZEPT: Verlangt die Person eine Änderung an einer vorhandenen Tabelle (Werte, Spalten, Sortierung, Formatierung), rufst du edit_sheet mit ihrem Wortlaut auf. Fragen zum Inhalt der Tabelle beantwortest du mit read_sheet. Meldet edit_sheet needsConfirmation, frag die Person und rufe erst nach ihrem „ja" mit confirm=true erneut auf. Behaupte NIEMALS eine Tabellen-Änderung ohne erfolgreichen edit_sheet-Aufruf.',
+    '- TABELLEN-REZEPT: Verlangt die Person eine Änderung an einer vorhandenen Tabelle (Werte, Spalten, Sortierung, Formatierung), rufst du edit_sheet mit ihrem Wortlaut auf. Fragen zum Inhalt der Tabelle beantwortest du mit read_sheet. Meldet edit_sheet needsConfirmation, frag die Person und rufe erst nach ihrem „ja" mit confirm=true erneut auf. Soll eine angehängte Excel-/CSV-Datei den Inhalt ersetzen, setzt du "datei" statt die Werte abzutippen. Behaupte NIEMALS eine Tabellen-Änderung ohne erfolgreichen edit_sheet-Aufruf.',
   ];
 }
 

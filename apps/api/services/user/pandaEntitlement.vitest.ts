@@ -10,6 +10,11 @@ vi.mock('./testLaneEntitlement.js', () => ({
   gateTestModelId: async (id: unknown) => id,
 }));
 
+// Die Tierwahl liest das Profil selbst — hier geht es nur um das Panda-Gatter.
+vi.mock('./tierModelChoice.js', () => ({
+  applyTierModelChoice: async (id: unknown) => id,
+}));
+
 vi.mock('./ProfileService.js', () => ({
   getProfileService: () => ({ getProfileById: getProfileByIdMock }),
 }));

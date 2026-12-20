@@ -181,8 +181,6 @@ interface CardDetailPanelProps {
   currentUserAvatarRobotId?: number;
   onPrevCard?: () => void;
   onNextCard?: () => void;
-  // Grünerator-Spalte run button is expert-only.
-  expertMode?: boolean;
   /** Board has a Gantt view: offer the end of the card's span (#6306). */
   showEndDate?: boolean;
 }
@@ -204,7 +202,6 @@ export const CardDetailPanel = memo(function CardDetailPanel({
   currentUserAvatarRobotId = 1,
   onPrevCard,
   onNextCard,
-  expertMode = false,
   showEndDate = false,
 }: CardDetailPanelProps) {
   const navigate = useNavigate();
@@ -1088,8 +1085,8 @@ export const CardDetailPanel = memo(function CardDetailPanel({
             </section>
 
             {/* Grünerator-Spalte — runs the configured Grünerator agent on this card.
-                Expert-only; renders nothing unless the card's status column carries an aiTask. */}
-            {expertMode && <AgentRunButton boardId={boardId} row={row} fields={fields} />}
+                Renders nothing unless the card's status column carries an aiTask. */}
+            <AgentRunButton boardId={boardId} row={row} fields={fields} />
 
             {/* Checklists */}
             <CardChecklists

@@ -431,8 +431,9 @@ const GRID_INTENSITY_G_PER_KWH: Readonly<Record<string, number>> = {
   // UBA inzwischen selbst auf 353 revidiert hat.
   litellm: 344,
   // Hetzner AI Inference (seit 19.12.2026, Bienenelfe 1). ANNAHME: deutscher
-  // Standort — Hetzner nennt für den Inferenzdienst kein Rechenzentrum, der
-  // Wert ist der deutsche Netzfaktor wie bei litellm oben. Wer den Standort
+  // Standort — Hetzner nennt für den Inferenzdienst kein Rechenzentrum
+  // (Deutschland oder Finnland); der Wert ist der deutsche Netzfaktor wie bei
+  // litellm oben, der schlechtere der beiden. Wer den Standort
   // klärt, klärt auch die PUE-Zeile.
   hetzner: 344,
   // Historische Zeile: Regolo ist seit 30.09.2026 kein Anbieter mehr; sie erklärt nur

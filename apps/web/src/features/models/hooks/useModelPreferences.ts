@@ -16,6 +16,7 @@ interface ModelPreferencesResponse {
   success: boolean;
   preferences: Record<string, ModelPreference>;
   defaults: Record<string, ModelPreference>;
+  available?: TextModelId[];
 }
 
 const QUERY_KEY = ['model-preferences'];
@@ -75,8 +76,16 @@ export function useModelPreferences(options: UseModelPreferencesOptions = {}) {
     [preferences, query.data]
   );
 
+  // Ältere Server schicken `available` nicht: dann gilt, was eingeschaltet ist.
+  const available = useMemo(
+    () =>
+      new Set<TextModelId>(query.data?.available ?? (enabledModelIds ? [...enabledModelIds] : [])),
+    [query.data, enabledModelIds]
+  );
+
   return {
     preferences,
+    available,
     defaults: query.data?.defaults ?? {},
     enabledModelIds,
     isLoading: query.isLoading,

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  EDITOR_INSERT_TEXT_MAX_LENGTH,
   EDITOR_MENU_MAX_ACTIONS,
   EDITOR_TITLE_MAX_LENGTH,
   FILE_TRANSFER_CHUNK_MAX_BASE64_LENGTH,
@@ -279,6 +280,17 @@ describe('parseWebViewMessage — PRESENTING', () => {
   });
 });
 
+describe('page chrome', () => {
+  it('accepts PAGE_CHROME with a boolean state only', () => {
+    expect(parseWebViewMessage({ type: 'PAGE_CHROME', active: true, x: 1 })).toEqual({
+      type: 'PAGE_CHROME',
+      active: true,
+    });
+    expect(parseWebViewMessage({ type: 'PAGE_CHROME', active: 'yes' })).toBeNull();
+    expect(parseWebViewMessage({ type: 'PAGE_CHROME' })).toBeNull();
+  });
+});
+
 describe('hardware back round-trip (#4403)', () => {
   it('accepts CLOSE_HANDLER and drops extra fields', () => {
     expect(parseWebViewMessage(JSON.stringify({ type: 'CLOSE_HANDLER', active: true }))).toEqual({
@@ -409,6 +421,44 @@ describe('native editor bar', () => {
     });
     expect(parseHostMessage({ type: 'EDITOR_ACTION', id: '' })).toBeNull();
     expect(parseHostMessage({ type: 'EDITOR_ACTION', id: 7 })).toBeNull();
+  });
+
+  it('accepts canDictate as a boolean only', () => {
+    expect(parseWebViewMessage({ ...state, canDictate: true })).toEqual({
+      ...state,
+      canDictate: true,
+    });
+    expect(parseWebViewMessage({ ...state, canDictate: 'yes' })).toEqual(state);
+  });
+
+  it('accepts DICTATION_STATE only with a boolean', () => {
+    expect(parseHostMessage({ type: 'DICTATION_STATE', listening: true, evil: 1 })).toEqual({
+      type: 'DICTATION_STATE',
+      listening: true,
+    });
+    expect(parseHostMessage({ type: 'DICTATION_STATE', listening: 'yes' })).toBeNull();
+  });
+
+  it('accepts DICTATE_TOGGLE from the page and drops extra fields', () => {
+    expect(parseWebViewMessage({ type: 'DICTATE_TOGGLE', evil: 1 })).toEqual({
+      type: 'DICTATE_TOGGLE',
+    });
+  });
+
+  it('accepts EDITOR_INSERT_TEXT within the cap and drops extra fields', () => {
+    expect(parseHostMessage({ type: 'EDITOR_INSERT_TEXT', text: ' Hallo Welt', evil: 1 })).toEqual({
+      type: 'EDITOR_INSERT_TEXT',
+      text: ' Hallo Welt',
+    });
+    expect(parseHostMessage({ type: 'EDITOR_INSERT_TEXT', text: '   ' })).toBeNull();
+    expect(parseHostMessage({ type: 'EDITOR_INSERT_TEXT', text: 3 })).toBeNull();
+    expect(
+      parseHostMessage({
+        type: 'EDITOR_INSERT_TEXT',
+        text: 'x'.repeat(EDITOR_INSERT_TEXT_MAX_LENGTH + 1),
+      })
+    ).toBeNull();
+    expect(parseWebViewMessage({ type: 'EDITOR_INSERT_TEXT', text: 'x' })).toBeNull();
   });
 
   it('keeps the two directions apart', () => {

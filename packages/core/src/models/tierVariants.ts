@@ -1,0 +1,93 @@
+/**
+ * Welche Modelle eine Stufe des Modellwählers fahren darf — die Wahl unter
+ * Einstellungen → KI-Modelle. Der erste Eintrag ist der Primär der Route und
+ * damit die Voreinstellung; jeder weitere passt zum Namen der Stufe (Speed
+ * bleibt schnell, Ultra gründlich, Supergrün sparsam).
+ *
+ * Die Kennungen sind F0: sie stehen in `profiles.user_defaults.chat.tierModels`.
+ * Ein Eintrag, den es nicht mehr gibt, fällt beim Lesen auf die Voreinstellung
+ * zurück. Gesperrte Modelle (China-Sperre) gehören nicht hierher, ebenso wenig
+ * Mistral-Modelle außer Mistral 5 Nano und Mistral 5 Flash: alle anderen
+ * (Small, Medium 3.5, Large) gelten seit 20.12.2026 als veraltet.
+ */
+import {
+  GEMMA_31B_ON_MELIOUS_SPEED,
+  GEMMA_31B_ON_MELIOUS_SPEED_CONTEXT_WINDOW,
+} from './gemmaHosts.js';
+import { TIER_ROUTES } from './routes.js';
+import { HETZNER_BIENENELFE } from './specs.js';
+
+import type { ProviderName } from './providers.js';
+
+export interface TierVariant {
+  readonly id: string;
+  readonly name: string;
+  readonly provider: ProviderName;
+  readonly model: string;
+  readonly contextWindow: number;
+}
+
+function primary(tier: keyof typeof TIER_ROUTES, id: string, name: string): TierVariant {
+  const route = TIER_ROUTES[tier];
+  return {
+    id,
+    name,
+    provider: route.provider,
+    model: route.model,
+    contextWindow: route.contextWindow,
+  };
+}
+
+export const TIER_VARIANTS = {
+  'gruenerator-small': [
+    primary('gruenerator-small', 'gemma-eco', 'Gemma 4 Eco'),
+    { id: 'bienenelfe', name: 'Bienenelfe 1', ...HETZNER_BIENENELFE },
+  ],
+  // „Ausgewogen“ (die Auto-Policy) antwortet auf dieser Stufe.
+  'gruenerator-medium': [primary('gruenerator-medium', 'gemma-balanced', 'Gemma 4 Balanced')],
+  'gruenerator-speed': [
+    primary('gruenerator-speed', 'mistral-nano', 'Mistral 5 Nano'),
+    {
+      id: 'gemma-speed',
+      name: 'Gemma 4 Speed',
+      provider: GEMMA_31B_ON_MELIOUS_SPEED.provider,
+      model: GEMMA_31B_ON_MELIOUS_SPEED.model,
+      contextWindow: GEMMA_31B_ON_MELIOUS_SPEED_CONTEXT_WINDOW,
+    },
+  ],
+  'gruenerator-ultra': [
+    primary('gruenerator-ultra', 'mistral-flash', 'Mistral 5 Flash'),
+    {
+      id: 'amazon-ergo',
+      name: 'Amazon Ergo',
+      provider: 'melious',
+      model: 'amazon-ergo',
+      // Melious nennt kein Fenster (`/v1/models` 20.12.2026); 128k ist gesetzt,
+      // nicht gemessen. Werkzeugaufruf geprüft: 2/2 richtig, ~1 s, denkt kurz.
+      contextWindow: 128_000,
+    },
+  ],
+} as const satisfies Partial<Record<keyof typeof TIER_ROUTES, readonly TierVariant[]>>;
+
+export type TierWithVariants = keyof typeof TIER_VARIANTS;
+
+export function hasTierVariants(id: string): id is TierWithVariants {
+  return Object.hasOwn(TIER_VARIANTS, id);
+}
+
+/**
+ * Die Lane-Kennung, unter der der Server eine gewählte Variante führt:
+ * `<stufe>:<variante>`, die Voreinstellung bleibt die Stufe selbst.
+ * Unbekannte Varianten fallen auf die Voreinstellung zurück.
+ */
+export function tierVariantLaneId(tier: TierWithVariants, variantId: unknown): string {
+  const variants: readonly TierVariant[] = TIER_VARIANTS[tier];
+  const index = variants.findIndex((v) => v.id === variantId);
+  return index > 0 ? `${tier}:${variants[index]!.id}` : tier;
+}
+
+/** Die Stufe einer Lane-Kennung: `gruenerator-speed:gemma-speed` → `gruenerator-speed`. */
+export function tierOfLaneId(id: string): string {
+  const colon = id.indexOf(':');
+  return colon === -1 ? id : id.slice(0, colon);
+}

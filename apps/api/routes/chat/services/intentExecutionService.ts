@@ -19,6 +19,7 @@
 // fat tools, the MCP server factory and the board agent flow all import them
 // from this module — and because they are the seam both chat paths share.
 export {
+  createSheetFromFile,
   pdfKindFromText,
   runBoardGeneration,
   runDocGeneration,

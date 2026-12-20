@@ -17,8 +17,21 @@ import {
   FormattingToolbarController,
   SuggestionMenuController,
   getDefaultReactSlashMenuItems,
-  getFormattingToolbarItems,
   ThreadsSidebar,
+  BlockTypeSelect,
+  TableCellMergeButton,
+  FileCaptionButton,
+  FileReplaceButton,
+  FileRenameButton,
+  FileDeleteButton,
+  FileDownloadButton,
+  BasicTextStyleButton,
+  TextAlignButton,
+  ColorStyleButton,
+  NestBlockButton,
+  UnnestBlockButton,
+  CreateLinkButton,
+  AddCommentButton,
 } from '@blocknote/react';
 import { filterSuggestionItems } from '@blocknote/core/extensions';
 import { ForkYDocExtension, withCollaboration, YjsVersioningExtension } from '@blocknote/core/yjs';
@@ -539,7 +552,38 @@ const BlockNoteEditorInner = ({
     return '/images/tiptap-ui-placeholder-image.jpg';
   }, []);
 
-  const toolbarItems = useMemo(() => getFormattingToolbarItems(), []);
+  // BlockNote's default items, grouped with dividers: block type, file/table
+  // context buttons, inline styles, alignment, colour and indent, link and
+  // comment. The AI button follows in the same group as link and comment.
+  const toolbarItems = useMemo(
+    () => [
+      <BlockTypeSelect key="blockTypeSelect" />,
+      <TableCellMergeButton key="tableCellMergeButton" />,
+      <FileCaptionButton key="fileCaptionButton" />,
+      <FileReplaceButton key="replaceFileButton" />,
+      <FileRenameButton key="fileRenameButton" />,
+      <FileDeleteButton key="fileDeleteButton" />,
+      <FileDownloadButton key="fileDownloadButton" />,
+      <span key="div-1" aria-hidden="true" className="docs-toolbar-divider" />,
+      <BasicTextStyleButton basicTextStyle="bold" key="boldStyleButton" />,
+      <BasicTextStyleButton basicTextStyle="italic" key="italicStyleButton" />,
+      <BasicTextStyleButton basicTextStyle="underline" key="underlineStyleButton" />,
+      <BasicTextStyleButton basicTextStyle="strike" key="strikeStyleButton" />,
+      <BasicTextStyleButton basicTextStyle="code" key="codeStyleButton" />,
+      <span key="div-2" aria-hidden="true" className="docs-toolbar-divider" />,
+      <TextAlignButton textAlignment="left" key="textAlignLeftButton" />,
+      <TextAlignButton textAlignment="center" key="textAlignCenterButton" />,
+      <TextAlignButton textAlignment="right" key="textAlignRightButton" />,
+      <span key="div-3" aria-hidden="true" className="docs-toolbar-divider" />,
+      <ColorStyleButton key="colorStyleButton" />,
+      <NestBlockButton key="nestBlockButton" />,
+      <UnnestBlockButton key="unnestBlockButton" />,
+      <span key="div-4" aria-hidden="true" className="docs-toolbar-divider" />,
+      <CreateLinkButton key="createLinkButton" />,
+      <AddCommentButton key="addCommentButton" />,
+    ],
+    []
+  );
 
   const formattingToolbar = useCallback(
     () => (

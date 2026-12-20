@@ -1,4 +1,4 @@
-import { useUserProfileStore } from '@gruenerator/chat/stores';
+import { applyDefaultModel, useUserProfileStore } from '@gruenerator/chat/stores';
 import { useEffect } from 'react';
 
 import { useUserDefaultsQuery } from '../features/user-defaults/userDefaultsQueries';
@@ -31,5 +31,6 @@ export function useHydrateUserProfile() {
       modelCostRestricted: data?.modelCostRestricted ?? null,
       isHydrated: true,
     });
+    applyDefaultModel(data?.userDefaults?.chat?.defaultModel ?? null);
   }, [data, isSuccess, locale]);
 }

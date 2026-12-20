@@ -67,10 +67,12 @@ vi.mock('../../../agents/langgraph/ChatGraph/nodes/imageNode.js', () => ({
 }));
 const runSharepicGeneration = vi.fn<(o: unknown) => Promise<unknown>>();
 const runDocGeneration = vi.fn<(o: unknown) => Promise<unknown>>();
+const createSheetFromFile = vi.fn<(o: unknown) => Promise<unknown>>();
 const runBoardGeneration = vi.fn<(o: unknown) => Promise<unknown>>();
 vi.mock('../services/intentExecutionService.js', () => ({
   runSharepicGeneration: (o: unknown): Promise<unknown> => runSharepicGeneration(o),
   runDocGeneration: (o: unknown): Promise<unknown> => runDocGeneration(o),
+  createSheetFromFile: (o: unknown): Promise<unknown> => createSheetFromFile(o),
   runBoardGeneration: (o: unknown): Promise<unknown> => runBoardGeneration(o),
 }));
 
@@ -1855,7 +1857,10 @@ describe('makeCreateSharepicTool (Phase 3n fat tool)', () => {
 });
 
 describe('makeCreateDocTool (compound presentation/sheet fat tool)', () => {
-  beforeEach(() => runDocGeneration.mockReset());
+  beforeEach(() => {
+    runDocGeneration.mockReset();
+    createSheetFromFile.mockReset();
+  });
 
   const DOC = {
     documentId: 'doc-1',
@@ -1885,6 +1890,48 @@ describe('makeCreateDocTool (compound presentation/sheet fat tool)', () => {
       createdDocument: null,
       ...over,
     }) as unknown as ChatGraphState;
+
+  // Support 12/2026: „Mach aus der Excel-Datei ein Sheet" ließ das Modell die
+  // Werte abtippen — gekappt auf 60 Zeilen, Zahlen umgeschrieben.
+  it('builds a sheet from an attached file cell by cell, without a model', async () => {
+    const SHEET = { documentId: 's1', title: 'orte', subtype: 'sheets', url: '/office/s1' };
+    createSheetFromFile.mockResolvedValue(SHEET);
+    const events: SseEvent[] = [];
+    const state = withUser({
+      turnTabularTexts: [
+        {
+          name: 'orte.csv',
+          text: '',
+          mimeType: 'text/csv',
+          data: Buffer.from('Ort;PLZ\nDresden;01067\n').toString('base64'),
+        },
+      ],
+    } as Partial<ChatGraphState>);
+    const out = (await exec(makeTool('sheet', state, events), {
+      prompt: 'Tabelle aus der Datei',
+      datei: 'orte.csv',
+    })) as { note: string };
+    expect(runDocGeneration).not.toHaveBeenCalled();
+    const passed = createSheetFromFile.mock.calls[0][0] as {
+      structure: { title: string; sheets: Array<{ columns: string[]; rows: unknown[][] }> };
+    };
+    expect(passed.structure.title).toBe('orte');
+    expect(passed.structure.sheets[0].columns).toEqual(['Ort', 'PLZ']);
+    expect(passed.structure.sheets[0].rows).toEqual([['Dresden', '01067']]);
+    expect(out.note).toContain('2 Zeilen × 2 Spalten');
+    expect(state.createdDocument).toEqual(SHEET);
+    expect(events.some((e) => e.type === 'document_created')).toBe(true);
+  });
+
+  it('builds nothing from a file that is not there, and says so', async () => {
+    const out = (await exec(makeTool('sheet', withUser()), {
+      prompt: 'x',
+      datei: 'fehlt.xlsx',
+    })) as { error: string };
+    expect(out.error).toContain('keine Tabellendatei');
+    expect(createSheetFromFile).not.toHaveBeenCalled();
+    expect(runDocGeneration).not.toHaveBeenCalled();
+  });
 
   it('builds nothing on a turn that ordered an edit to an existing artifact (live 11.10.2026)', async () => {
     const out = (await exec(makeTool('presentation', withUser({ artifactEditOrder: true })), {
