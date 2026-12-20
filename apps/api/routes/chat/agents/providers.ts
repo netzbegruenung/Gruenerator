@@ -511,6 +511,19 @@ for (const [tierId, route] of Object.entries(TIER_ROUTES)) {
 }
 
 /**
+ * Bienenelfe 1 (Aleph Alpha) bei Hetzner, fest — anders als `gruenerator-test`, dessen Modell mit
+ * jedem Test wechselt. Wählbar für den Chatbot einer Website (`SITE_CHATBOT_MODEL_LANES`), nicht im
+ * Modellwähler. Ausweich vor dem ersten Token: die Gemma-4-Route „Mittel".
+ */
+AVAILABLE_MODELS['hetzner-bienenelfe'] = {
+  kind: 'single',
+  provider: HETZNER_BIENENELFE.provider,
+  model: HETZNER_BIENENELFE.model,
+  contextWindow: HETZNER_BIENENELFE.contextWindow,
+  fallback: 'gruenerator-medium',
+};
+
+/**
  * Alt-Kennungen (F0) → die Lane, deren Konfiguration sie heute bedienen. Sie
  * stecken in persistierten Thread-Zuständen, gespeicherten Modell-Einstellungen
  * und ausgelieferten Clients; sie werden tolerant weitergelesen, nicht mehr

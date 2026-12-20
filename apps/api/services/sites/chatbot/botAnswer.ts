@@ -1,0 +1,174 @@
+/**
+ * Eine Frage an den Chatbot einer Website, von der Website selbst gestellt (`POST <Website>/chat`,
+ * `routes/sites/public/sitePages.ts`). Antwortet als SSE-Strom wie der Grün-O-Mat
+ * (`text_delta`, `completion`, `error`), aber aus den Notebooks der Inhaber*in, auf ihre Kosten
+ * und ohne irgendetwas von der Frage zu speichern oder zu protokollieren.
+ */
+import {
+  SITE_CHATBOT_MESSAGES,
+  type SiteChatbotModel,
+  publicSiteChatbotQuestionSchema,
+} from '@gruenerator/contracts';
+
+import { handleNotebookStream } from '../../../routes/chat/notebookStreamCore.js';
+import {
+  type SSEEventPayloads,
+  type SSEEventType,
+  SSEWriter,
+} from '../../../routes/chat/services/sseHelpers.js';
+import { screenInput } from '../../../routes/gruenomat/topicGuard.js';
+import { createLogger } from '../../../utils/logger.js';
+import { runWithUsageContext } from '../../../utils/usageContext.js';
+
+import { type AvailableChatbot } from './botAccess.js';
+import { consumeVisitorQuestion } from './botLimits.js';
+import { blockedMessage, buildBotSystemPrompt, noAnswerMessage } from './botPrompt.js';
+import { claimChatbotQuestion, markChatbotUnanswered } from './siteChatbots.js';
+
+import type { Request, Response } from 'express';
+
+const log = createLogger('siteChatbot');
+
+/**
+ * Wahl der Inhaber*in → Lane in `AVAILABLE_MODELS`. Jede fällt vor dem ersten Token auf Gemma 4
+ * zurück (Ausweich der Route bzw. von `hetzner-bienenelfe`).
+ */
+export const SITE_CHATBOT_MODEL_LANES: Record<SiteChatbotModel, string> = {
+  gemma_balanced: 'gruenerator-medium',
+  gemma_eco: 'gruenerator-small',
+  mistral_nano: 'gruenerator-speed',
+  bienenelfe: 'hetzner-bienenelfe',
+};
+
+const CHATBOT_MESSAGES = SITE_CHATBOT_MESSAGES;
+
+function reject(res: Response, status: number, error: string): void {
+  res.status(status).set('Cache-Control', 'no-store').json({ error });
+}
+
+/** A source as the visitor's page shows it. */
+export interface VisitorCitation {
+  index: string;
+  title: string;
+  quote: string;
+  url: string | null;
+}
+
+const QUOTE_MAX = 300;
+const HTTP_URL = /^https?:\/\//i;
+
+function field(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null
+    ? (value as Record<string, unknown>)[key]
+    : null;
+}
+
+const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+/** Title, quote and public link only: never document ids, file names or notebook names. */
+export function visitorCitations(citations: unknown): VisitorCitation[] {
+  if (!Array.isArray(citations)) return [];
+  return citations.map((c) => {
+    const url = text(field(c, 'source_url'));
+    return {
+      index: text(field(c, 'index')),
+      title: text(field(c, 'document_title')),
+      quote: (text(field(c, 'quote')) || text(field(c, 'cited_text'))).slice(0, QUOTE_MAX),
+      url: HTTP_URL.test(url) ? url : null,
+    };
+  });
+}
+
+/**
+ * The stream a visitor receives. The notebook core reports search steps, queries, warnings and
+ * the owner's raw sources; a public page gets the answer text, its sources cut down by
+ * `visitorCitations`, and the error text. Everything else is dropped here, at the boundary.
+ */
+export class VisitorSSE extends SSEWriter {
+  constructor(res: Response) {
+    SSEWriter.initHeaders(res);
+    super(res);
+  }
+
+  override send<T extends SSEEventType>(event: T, data: SSEEventPayloads[T]): void {
+    if (event === 'text_delta') {
+      this.sendRaw(event, { text: text(field(data, 'text')) });
+    } else if (event === 'completion') {
+      this.sendRaw(event, {
+        answer: text(field(data, 'answer')),
+        citations: visitorCitations(field(data, 'citations')),
+      });
+    } else if (event === 'error') {
+      this.sendRaw(event, { error: text(field(data, 'error')) || CHATBOT_MESSAGES.unavailable });
+    }
+  }
+}
+
+/** Eine fertige Antwort ohne Modell (abgewiesene Frage), im selben Format wie eine echte. */
+function answerWithoutModel(res: Response, answer: string): void {
+  const sse = new VisitorSSE(res);
+  sse.send('text_delta', { text: answer });
+  sse.send('completion', { answer, citations: [] });
+  sse.end();
+}
+
+export async function answerChatbotQuestion(
+  req: Request,
+  res: Response,
+  bot: AvailableChatbot,
+  siteTitle: string
+): Promise<void> {
+  const parsed = publicSiteChatbotQuestionSchema.safeParse(req.body);
+  if (!parsed.success) return reject(res, 400, CHATBOT_MESSAGES.invalid);
+  const { question } = parsed.data;
+  const siteId = bot.row.site_id;
+
+  const visitor = await consumeVisitorQuestion(siteId, req.ip ?? 'unknown');
+  if (visitor === 'unavailable') return reject(res, 503, CHATBOT_MESSAGES.unavailable);
+  if (visitor === 'minute') return reject(res, 429, CHATBOT_MESSAGES.visitorMinute);
+  if (visitor === 'day') return reject(res, 429, CHATBOT_MESSAGES.visitorDay);
+
+  // Deliberately no question text in the log: the Chatbot stores nothing of what visitors ask.
+  const screen = screenInput(question);
+  if (screen.blocked) {
+    log.info(`[siteChatbot] ${siteId}: question blocked (${screen.reason})`);
+    return answerWithoutModel(res, blockedMessage(bot.row.voice));
+  }
+
+  if (!(await claimChatbotQuestion(siteId, bot.ownerId))) {
+    return reject(res, 429, CHATBOT_MESSAGES.botDay);
+  }
+
+  const noAnswer = noAnswerMessage(bot.row.voice);
+  // Usage is booked to the person who released the notebooks; the visitor has no account.
+  const result = await runWithUsageContext(
+    { req: { user: { id: bot.ownerId } }, feature: 'sites' },
+    () =>
+      handleNotebookStream({
+        req,
+        res,
+        messages: [{ role: 'user', content: question }],
+        collectionId: bot.notebookIds[0],
+        scopeNotebookIds: bot.notebookIds,
+        userId: bot.ownerId,
+        mode: 'fast',
+        model: SITE_CHATBOT_MODEL_LANES[bot.row.model],
+        systemPromptOverride: buildBotSystemPrompt({
+          botName: bot.row.name,
+          siteTitle,
+          voice: bot.row.voice,
+          instructions: bot.row.instructions,
+        }),
+        noResultsMessage: noAnswer,
+        minResultsForGeneration: 2,
+        emitEvidenceWarning: false,
+        untraced: true,
+        sse: new VisitorSSE(res),
+      })
+  );
+  if (!result || result.answer === noAnswer) {
+    await markChatbotUnanswered(siteId).catch((err: unknown) =>
+      log.warn('[siteChatbot] could not count an unanswered question', err)
+    );
+  }
+}

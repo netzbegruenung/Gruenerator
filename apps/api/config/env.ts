@@ -367,6 +367,8 @@ const envSchema = z.object({
   // `false` switches reranking off (callers keep retrieval order) — a kill
   // switch that needs no code change, and the off arm of the retrieval eval.
   GREENPT_RERANK_ENABLED: boolFlag(true),
+  // Notschalter für alle Chatbots auf Websites (services/sites/chatbot/botAccess.ts).
+  SITE_CHATBOTS_ENABLED: boolFlag(true),
 
   // No DEEP_AGENT_* switches. Which lane the subagent runs on and whether the
   // lead delegates in parallel are RESEARCH decisions with measurements behind

@@ -7,10 +7,13 @@ import {
   type SiteDomainProblem,
   type SiteDomainStatus,
   type SiteRole,
+  type SiteChatbotModel,
+  type SiteChatbotVoice,
 } from '@gruenerator/contracts';
 import { type InferSelectModel, sql } from 'drizzle-orm';
 import {
   boolean,
+  date,
   index,
   integer,
   jsonb,
@@ -175,4 +178,44 @@ export const sitePostTerms = pgTable(
     term_id: uuid('term_id').notNull(),
   },
   (t) => [primaryKey({ columns: [t.post_id, t.term_id] })]
+);
+
+/** Chatbot einer Website (`services/sites/chatbot/`); eine Zeile je Website, hart gelöscht. */
+export const siteChatbots = pgTable(
+  'site_chatbots',
+  {
+    site_id: uuid('site_id').primaryKey(),
+    // Wer die Notebooks freigegeben hat und zahlt; null nach Kontolöschung.
+    owner_user_id: uuid('owner_user_id'),
+    enabled: boolean('enabled').notNull().default(false),
+    name: text('name').notNull(),
+    greeting: text('greeting').notNull().default(''),
+    suggestions: jsonb('suggestions').$type<string[]>().notNull().default([]),
+    voice: text('voice').$type<SiteChatbotVoice>().notNull().default('assistant'),
+    model: text('model').$type<SiteChatbotModel>().notNull().default('gemma_balanced'),
+    instructions: text('instructions').notNull().default(''),
+    notebook_ids: text('notebook_ids').array().notNull().default([]),
+    show_launcher: boolean('show_launcher').notNull().default(true),
+    created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('site_chatbots_owner').on(t.owner_user_id)]
+);
+
+export type SiteChatbotRow = InferSelectModel<typeof siteChatbots>;
+
+/** Tageszähler eines Chatbots (Europe/Berlin); nie Fragetexte. */
+export const siteChatbotUsageDaily = pgTable(
+  'site_chatbot_usage_daily',
+  {
+    site_id: uuid('site_id').notNull(),
+    day: date('day').notNull(),
+    owner_user_id: uuid('owner_user_id'),
+    questions: integer('questions').notNull().default(0),
+    unanswered: integer('unanswered').notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.site_id, t.day] }),
+    index('site_chatbot_usage_owner_day').on(t.owner_user_id, t.day),
+  ]
 );

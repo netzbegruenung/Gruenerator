@@ -1,0 +1,104 @@
+/**
+ * Die eine Regel, ob der Chatbot einer Website gerade antwortet. Beide Türen fragen sie bei jedem
+ * Aufruf: die öffentliche Website (Knopf, Baustein, `/chat`, Fragen) und die Einstellungen, die
+ * der Inhaber*in den Grund zeigen.
+ */
+import { type SiteChatbotProblem } from '@gruenerator/contracts';
+import { and, eq, isNotNull } from 'drizzle-orm';
+
+import { env } from '../../../config/env.js';
+import { siteChatbots, userSites, type SiteChatbotRow } from '../../../database/schema/sites.js';
+import { getDrizzleInstance } from '../../../database/services/DrizzleService.js';
+import { NotebookQdrantHelper } from '../../../database/services/NotebookQdrantHelper.js';
+import { notTrashed } from '../../../database/trash.js';
+import { getProfileService } from '../../user/ProfileService.js';
+import { profileHasSites } from '../../user/sitesEntitlement.js';
+import { owningProjectNotTrashed } from '../publishedSite.js';
+
+/**
+ * Gate: Chatbots sind vorerst nur für Instanz-Admins. Wirkt an zwei Stellen, beide hier: ein
+ * Chatbot einer Nicht-Admin-Person antwortet nicht (`judge`), und die Einstellungen antworten
+ * Nicht-Admins mit 404 (`mayUseChatbots`), worauf der Editor die Zeile weglässt. Freigeben heißt:
+ * die Konstante auf `false`.
+ */
+export const SITE_CHATBOT_ADMIN_ONLY = true;
+
+/** Darf `userId` einen Chatbot einrichten? Die Website-Rolle prüft der Router extra. */
+export async function mayUseChatbots(userId: string): Promise<boolean> {
+  if (!env.SITE_CHATBOTS_ENABLED) return false;
+  if (!SITE_CHATBOT_ADMIN_ONLY) return true;
+  const profile = await getProfileService().getProfileById(userId);
+  return profile?.is_admin === true;
+}
+
+let helper: NotebookQdrantHelper | null = null;
+
+/** Die freigegebenen Notebooks, die es noch gibt, der Person gehören und nicht gesperrt sind. */
+async function usableNotebooks(ownerId: string, ids: readonly string[]): Promise<string[]> {
+  const notebooks = await Promise.all(
+    ids.map((id) => (helper ??= new NotebookQdrantHelper()).getNotebookCollection(id))
+  );
+  return notebooks
+    .filter((n) => n !== null && n.user_id === ownerId && n.moderation === 'ok')
+    .map((n) => n!.id);
+}
+
+async function isPublished(siteId: string): Promise<boolean> {
+  const rows = await getDrizzleInstance()
+    .select({ id: userSites.id })
+    .from(userSites)
+    .where(
+      and(
+        eq(userSites.id, siteId),
+        eq(userSites.is_published, true),
+        eq(userSites.moderation, 'ok'),
+        isNotNull(userSites.published_snapshot),
+        notTrashed(userSites),
+        owningProjectNotTrashed
+      )
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
+export interface AvailableChatbot {
+  row: SiteChatbotRow;
+  ownerId: string;
+  notebookIds: string[];
+}
+
+type Verdict = { ok: true; bot: AvailableChatbot } | { ok: false; problem: SiteChatbotProblem };
+
+async function judge(row: SiteChatbotRow): Promise<Verdict> {
+  if (!env.SITE_CHATBOTS_ENABLED) return { ok: false, problem: 'instance_off' };
+  const ownerId = row.owner_user_id;
+  if (!ownerId) return { ok: false, problem: 'not_entitled' };
+  const profile = await getProfileService().getProfileById(ownerId);
+  if (!profileHasSites(profile) || (SITE_CHATBOT_ADMIN_ONLY && profile?.is_admin !== true)) {
+    return { ok: false, problem: 'not_entitled' };
+  }
+  if (profile?.ai_consent_at == null) return { ok: false, problem: 'no_ai_consent' };
+  const notebookIds = await usableNotebooks(ownerId, row.notebook_ids);
+  if (notebookIds.length === 0) return { ok: false, problem: 'no_notebook' };
+  if (!(await isPublished(row.site_id))) return { ok: false, problem: 'not_published' };
+  return { ok: true, bot: { row, ownerId, notebookIds } };
+}
+
+/** Für die Einstellungen: warum er nicht antwortet, `null` = er antwortet (sofern eingeschaltet). */
+export async function chatbotProblem(row: SiteChatbotRow): Promise<SiteChatbotProblem | null> {
+  const verdict = await judge(row);
+  return verdict.ok ? null : verdict.problem;
+}
+
+/** Für die öffentliche Website: der eingeschaltete, antwortbereite Chatbot oder null. */
+export async function availableChatbot(siteId: string): Promise<AvailableChatbot | null> {
+  const rows = await getDrizzleInstance()
+    .select()
+    .from(siteChatbots)
+    .where(and(eq(siteChatbots.site_id, siteId), eq(siteChatbots.enabled, true)))
+    .limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  const verdict = await judge(row);
+  return verdict.ok ? verdict.bot : null;
+}
