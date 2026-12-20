@@ -264,7 +264,16 @@ export default function ModelsTab() {
         })}
       </SettingsSection>
 
-      <SettingsSection title="Bilder">
+      {sites.data && (
+        <SettingsSection
+          title="Textmodelle"
+          description="Was eine Antwort an CO₂ und Wasser kostet, beste Note zuerst."
+        >
+          <ModelGradeGrid models={gradedModels} />
+        </SettingsSection>
+      )}
+
+      <SettingsSection title="Bildmodelle">
         <SettingsRow id="modelle.bilder">
           <div className="flex items-center gap-3">
             {imageSite && (
@@ -289,15 +298,6 @@ export default function ModelsTab() {
           </div>
         </SettingsRow>
       </SettingsSection>
-
-      {sites.data && (
-        <SettingsSection
-          title="Modelle im Vergleich"
-          description="Was eine Antwort an CO₂ und Wasser kostet, beste Note zuerst."
-        >
-          <ModelGradeGrid models={gradedModels} />
-        </SettingsSection>
-      )}
     </div>
   );
 }
