@@ -1,4 +1,5 @@
 import './canvasHost';
+import './canvasChrome.css';
 import { useDocumentFormat } from '@ggraphic/editor/collab';
 import { type ShareAction, type ShareNav } from '@ggraphic/editor/shell';
 import {
@@ -21,7 +22,7 @@ import {
 } from '@gruenerator/collab';
 import { type CanvasDocument } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
-import { EditableTitle } from '@gruenerator/shared/components/EditableTitle';
+import { PillMenuItem, PillTitle } from '@gruenerator/shared/components/EditorChrome';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -31,7 +32,7 @@ import {
   PiPresentationChart,
   PiUsersThree,
 } from 'react-icons/pi';
-import { useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { DottedBackground } from '../../components/common/DottedBackground';
 import withAuthRequired from '../../components/common/LoginRequired/withAuthRequired';
@@ -335,18 +336,58 @@ function CollabCanvasStudioContent() {
     }
   );
 
+  const navigate = useNavigate();
+  const [resizeOpen, setResizeOpen] = useState(false);
+  // „Größe ändern“ opens once the title menu has closed (see `onMenuCloseAutoFocus`).
+  const resizeAfterMenuRef = useRef(false);
+  const resizeControl = useMemo(
+    () => ({ open: resizeOpen, onOpenChange: setResizeOpen }),
+    [resizeOpen]
+  );
+  const handleDuplicate = useCallback(async () => {
+    if (!id) return;
+    try {
+      const result = await getContractsClient().canvas.clone({ params: { id }, body: {} });
+      if (result.status !== 201) throw new ApiError(result.status, `HTTP ${result.status}`);
+      await flushBeforeClose();
+      void queryClient.invalidateQueries({ queryKey: ['canvas', 'list'] });
+      void navigate(`/studio/canvas/${result.body.newCanvasId}`);
+    } catch (err) {
+      console.error('[canvas-duplicate] clone failed', err);
+    }
+  }, [id, flushBeforeClose, queryClient, navigate]);
+
   const chromeCenter = canvas ? (
     <div className="flex items-center gap-sm min-w-0 max-canvas-mobile:flex-col max-canvas-mobile:items-start max-canvas-mobile:gap-0">
-      <EditableTitle
-        as="span"
-        title={canvas.title}
-        editable={canEdit}
-        onTitleChange={handleTitleChange}
-        className="max-w-full text-[14.5px] font-bold text-white truncate"
-        editableClassName="cursor-pointer rounded px-1.5 -mx-1.5 hover:bg-white/15 transition-colors"
-        inputClassName="text-[14.5px] [@media(pointer:coarse)]:text-[16px] font-bold text-white bg-primary-800 border border-white/40 rounded px-1.5 -mx-1.5 outline-none w-64 max-w-full placeholder:text-white"
-        ariaLabel="Canvas-Titel bearbeiten"
-      />
+      <div className="canvas-title-on-bar">
+        <PillTitle
+          title={canvas.title}
+          editable={canEdit}
+          onTitleChange={(next) => void handleTitleChange(next)}
+          onDuplicate={() => void handleDuplicate()}
+          {...(canEdit && !collab.isReadOnly
+            ? {
+                leadingItems: (
+                  <PillMenuItem
+                    onSelect={() => {
+                      resizeAfterMenuRef.current = true;
+                    }}
+                  >
+                    Größe ändern
+                  </PillMenuItem>
+                ),
+              }
+            : {})}
+          onMenuCloseAutoFocus={(e) => {
+            if (!resizeAfterMenuRef.current) return;
+            resizeAfterMenuRef.current = false;
+            e.preventDefault();
+            setResizeOpen(true);
+          }}
+          menuLabel="Designmenü"
+          inputLabel="Designtitel"
+        />
+      </div>
       {!isLive && (
         <span
           className="size-2 rounded-full bg-amber-300 shrink-0 max-canvas-mobile:hidden"
@@ -506,7 +547,7 @@ function CollabCanvasStudioContent() {
               Nur Ansicht: Du hast nur Leserechte für dieses Design und kannst es nicht ändern.
             </p>
           )}
-          <div className="flex-1 min-h-0">
+          <div className="canvas-studio-page flex-1 min-h-0">
             <MasterCanvasEditor
               key={canvas.id}
               showPageElements={user?.show_page_elements ?? false}
@@ -530,7 +571,9 @@ function CollabCanvasStudioContent() {
                     }
                   : undefined
               }
-              {...(hostChrome ? { hostChrome } : { chromeLeft, chromeCenter, chromeRight })}
+              {...(hostChrome
+                ? { hostChrome }
+                : { chromeLeft, chromeCenter, chromeRight, resizeControl })}
               exportApiRef={exportApi}
               accessSection={accessSection}
               shareActions={shareActions}

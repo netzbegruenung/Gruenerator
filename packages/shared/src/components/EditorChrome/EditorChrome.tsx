@@ -89,6 +89,7 @@ export function PillTitle({
   inputLabel = 'Dokumenttitel',
   leadingItems,
   extraItems,
+  onMenuCloseAutoFocus,
 }: {
   title: string;
   editable?: boolean;
@@ -103,6 +104,11 @@ export function PillTitle({
   leadingItems?: ReactNode;
   /** Further `PillMenuItem`s, below a separator. */
   extraItems?: ReactNode;
+  /**
+   * When the menu closes and would hand focus back to the title. An item that opens a popover
+   * opens it here and calls `preventDefault()`: opened earlier, the focus return closes it again.
+   */
+  onMenuCloseAutoFocus?: (event: Event) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(title);
@@ -165,7 +171,9 @@ export function PillTitle({
             if (renamingRef.current) {
               e.preventDefault();
               renamingRef.current = false;
+              return;
             }
+            onMenuCloseAutoFocus?.(e);
           }}
         >
           {canRename && (
