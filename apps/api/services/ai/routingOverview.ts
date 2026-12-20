@@ -7,9 +7,6 @@
  * Reranking und Bilder aus ihren eigenen Ketten. Wer dort etwas umstellt,
  * ändert diese Übersicht mit. Ein Anbieter ohne Schlüssel auf dieser Instanz
  * fällt heraus: er bekäme keine Anfrage, also steht er auch nicht da.
- *
- * Läuft im Request-Kontext: die DE-Modellkostenregel (`filterLarge4Stages`,
- * `laneTarget`) gilt hier genauso wie im echten Aufruf.
  */
 import {
   type AiRoutingFeatureId,
@@ -38,7 +35,6 @@ import { TRANSCRIPTION_CHAIN } from '../transcription/providerPolicy.js';
 import { VOXTRAL_TRANSCRIBE_MODEL } from '../voice/mistralVoiceService.js';
 
 import { laneFallback, laneTarget, type LaneId } from './lanes.js';
-import { filterLarge4Stages } from './modelCostPolicy.js';
 import { isProviderConfigured } from './providerInstances.js';
 
 import type { ProviderName } from './providers.js';
@@ -112,7 +108,7 @@ export function buildRoutingOverview(input: {
     })),
     {
       id: 'sharepics',
-      steps: configuredText(filterLarge4Stages([SHAREPIC_DRAFT, SHAREPIC_RESCUE])),
+      steps: configuredText([SHAREPIC_DRAFT, SHAREPIC_RESCUE]),
     },
     {
       id: 'transkription',

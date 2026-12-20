@@ -119,8 +119,7 @@ export interface SharepicTextFieldDescriptor {
   /**
    * The field carries Markdown-lite (`**bold**`, `_italic_`, `<u>…</u>`, list
    * markers) and is rendered with mixed runs. Mirrors `richText` on the
-   * canvas-editor text element and `multilineFields` in the API's
-   * `TYPE_CONFIGS`; parity tests on both sides keep the three in step.
+   * canvas-editor text element.
    */
   richText?: boolean;
 }

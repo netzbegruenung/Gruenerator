@@ -1,10 +1,3 @@
-export interface PlatformGuideline {
-  maxLength: number;
-  style: string;
-  focus: string;
-  additionalGuidelines: string;
-}
-
 export interface DocumentContextMetadata {
   document_id: string;
   similarity_score: number;

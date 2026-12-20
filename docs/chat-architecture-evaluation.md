@@ -57,7 +57,7 @@ Der Chat hat die Recherche mit PR #2137 auf die Websuche-Stufen umgestellt; das 
 
 **Beleg dafür, dass der Graph nie lief:** `ChatStateAnnotation` in `ChatGraph.ts` ist gegenüber dem lebenden `ChatGraphState` (`ChatGraph/types.ts:518-868`) um ~25 Felder zurückgeblieben. Liefe der Graph, verlöre er sie bei jedem Übergang.
 
-> Wer „wir sind ein LangGraph-Projekt" annimmt, liegt falsch: seit 21.10.2026 ist `@langchain/langgraph` gar nicht mehr installiert. Die letzten Nutzer (`FlyerToSiteGraph`, `AntragAgentGraph`, `ImageSelectionGraph`) waren lineare Pipelines und sind jetzt einfache Funktionen (Flyer unter `services/sites/flyerToSite/`, Bildauswahl in `services/image/selectCatalogImage.ts`), der Antrag-Agent-Modus hatte keinen Aufrufer und ist gelöscht. `agents/langgraph/` heißt nur noch so; die Verzeichnisse darin (`ChatGraph`, `SearchGraph`, `WebSearchGraph`, `PRAgent`) importieren kein LangGraph.
+> Wer „wir sind ein LangGraph-Projekt" annimmt, liegt falsch: seit 21.10.2026 ist `@langchain/langgraph` gar nicht mehr installiert. Die letzten Nutzer (`FlyerToSiteGraph`, `AntragAgentGraph`, `ImageSelectionGraph`) waren lineare Pipelines und sind jetzt einfache Funktionen (Flyer unter `services/sites/flyerToSite/`, Bildauswahl in `services/image/selectCatalogImage.ts`), der Antrag-Agent-Modus hatte keinen Aufrufer und ist gelöscht. `agents/langgraph/` heißt nur noch so; die Verzeichnisse darin (`ChatGraph`, `SearchGraph`, `WebSearchGraph`) importieren kein LangGraph.
 
 ### 2.4 Drei Unterfragen-Planer, zwei Zitat-Syntaxen
 
@@ -129,7 +129,7 @@ Wir fahren `ai@7.0.37` und nutzen einen erstaunlich kleinen Teil davon.
 | **`activeTools`** (stabil, in `prepareStep` **pro Step** überschreibbar) | Der Katalog wird heute pro Turn neu gebaut (`buildChatToolCatalog`, 441 Z.). Genau das ist der „per-turn catalog selector = Phase 3n"-TODO in `toolCatalog.ts:28`, `domainTools.ts:16`, `agenticLoop/routing.ts:122` |
 | **`toolsContext` + `contextSchema` pro Tool** | Tools **einmal auf Modulebene** definierbar; Request-Werte kommen als typisiertes `context` in `execute`. Ein Tool sieht nur seinen eigenen Context — `runtimeContext` erreicht `execute` **nicht** (nur `prepareStep`, Lifecycle-Callbacks, `toolApproval`) |
 | **`timeout: { totalMs, stepMs, firstChunkMs, chunkMs }`** | Möglicherweise `createIdleDeadline` — `chunkMs` ist ausdrücklich Idle-Erkennung. **`toolMs` ersetzt `withTimeout` ausdrücklich NICHT — siehe §4.4** |
-| **Natives `toolApproval`** (HMAC-signiert, Replay-Fix in 7.0.36) | Unser HITL (`confirmActionService` + `pendingActionStore` + `resumePipeline`) mit hartkodiertem 6er-Enum. **`agents/langgraph/streamingProcessor.ts:372` verwirft den nativen `tool-approval-request`-Chunk ausdrücklich** |
+| **Natives `toolApproval`** (HMAC-signiert, Replay-Fix in 7.0.36) | Unser HITL (`confirmActionService` + `pendingActionStore` + `resumePipeline`) mit hartkodiertem 6er-Enum. |
 | **Subagent-Muster** | `agent.generate()` in ein `tool()` wickeln, `toModelOutput` formt, was das Elternmodell sieht. Kontext-Isolation + kompakte Übergabe ohne zweite Runtime |
 | `hasToolCall` als `stopWhen` | `forceFinish()`/`forcedToolForStep()`-Closures durch `LoopEngineParams` |
 | `onToolExecutionStart`/`-End`, `onStepEnd` | Teile der SSE-Emission in `wrapTools.ts` |
@@ -293,7 +293,7 @@ Zusatzfalle: die Postgres-Tabellen `notebook_collections`/`notebook_collection_d
 
 **Der Phasenplan aus §8 ist abgearbeitet** (Phasen A–N, PRs #2677–#2717). Was oben als Bestandsaufnahme steht, beschreibt damit den Zustand VOR dem Programm; dieser Abschnitt hält fest, was heute gilt.
 
-**Ein Aufrufweg zum Modell.** `services/ai/generate.ts` (`aiText`/`aiObject`/`aiTools` → `executeProvider`), geroutet über `AI_LANES`. Der zweite Weg ist gelöscht, nicht deprecated: `aiService.ts`, `AiClient`, `utils/getAiClient.ts` und `app.locals.aiClient` gibt es nicht mehr. Die letzte stille Umroutung — eine Prompt-Config, die per `options.model` die Tabelle übergeht — ist mit ihr entfallen; `promptConfigRouting.vitest.ts` bewacht das über alle Configs. Wer die Tabelle umgehen muss, sagt das mit `AiCall.pinned` im Code.
+**Ein Aufrufweg zum Modell.** `services/ai/generate.ts` (`aiText`/`aiObject`/`aiTools` → `executeProvider`), geroutet über `AI_LANES`. Der zweite Weg ist gelöscht, nicht deprecated: `aiService.ts`, `AiClient`, `utils/getAiClient.ts` und `app.locals.aiClient` gibt es nicht mehr. Die letzte stille Umroutung — eine Prompt-Config, die per `options.model` die Tabelle übergeht — ist mit ihr entfallen; seit 12/2026 gibt es keine Prompt-Configs mehr, die `loadPromptConfig` las. Wer die Tabelle umgehen muss, sagt das mit `AiCall.pinned` im Code.
 
 **Ein Turn-Entscheider.** `decideTurnPlan` (`routes/chat/services/agenticLoop/turnPlan.ts`) beantwortet „wie läuft dieser Turn, unter welchem Intent" in einer Funktion; `plan.intent` ist danach endgültig, niemand schreibt ihn nach. Vorher lag die Antwort auf drei Schichten, die sich gegenseitig korrigierten — und genau in den Nähten dazwischen sassen die letzten zwei Fehler des Programms (Pipeline-Zwang vs. System-Tool-Auffang; Loop-Schalter vs. `agentic_to_search`).
 

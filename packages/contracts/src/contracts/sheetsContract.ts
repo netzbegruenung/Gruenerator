@@ -3,8 +3,6 @@ import { z } from 'zod';
 
 import {
   claimSheetOpsResponseSchema,
-  generateSheetBodySchema,
-  generateSheetResponseSchema,
   sheetAiRequestBodySchema,
   sheetAiResponseSchema,
   sheetContentResponseSchema,
@@ -56,22 +54,6 @@ export const sheetsContract = c.router({
       500: sheetErrorResponseSchema,
     },
     summary: 'Generate sheet operations from a natural-language request',
-  },
-  /**
-   * POST /api/sheets/generate
-   * Direct, non-chat generator: build a full spreadsheet from a description,
-   * create the sheet document and seed its Y.Doc. Returns the new id/title.
-   */
-  generate: {
-    method: 'POST',
-    path: '/api/sheets/generate',
-    body: generateSheetBodySchema,
-    responses: {
-      201: generateSheetResponseSchema,
-      400: sheetErrorResponseSchema,
-      500: sheetErrorResponseSchema,
-    },
-    summary: 'Generate a complete spreadsheet from a description',
   },
   /**
    * POST /api/sheets/:id/pending-ops/claim

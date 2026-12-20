@@ -130,8 +130,8 @@ describe('a draft Gemma cannot finish', () => {
     const [gemma, rescue] = draftCalls();
     expect(gemma!.pinned.model).toBe('gemma-4-31b:speed');
     expect(gemma!.reasoning).toBe('medium');
-    expect(rescue!.pinned).toEqual({ provider: 'mistral', model: 'mistral-large-4' });
-    // The rescue is the fast way out: Large 4 keeps its own low setting.
+    expect(rescue!.pinned).toEqual({ provider: 'mistral', model: 'mistral-5-nano' });
+    // The rescue is the fast way out: Nano keeps its own low setting.
     expect(rescue).not.toHaveProperty('reasoning');
     expect(rescue!.attempts).toBe(2);
   });
