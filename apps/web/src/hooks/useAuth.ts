@@ -417,6 +417,7 @@ const buildE2EBypassAuthData = (): AuthData => {
       anweisungen: true,
       labor_enabled: true,
       sites_enabled: true,
+      sites_unlocked: true,
       chat: true,
       interactive_antrag_enabled: true,
       vorlagen: true,
