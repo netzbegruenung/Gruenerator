@@ -1,147 +1,250 @@
 import { useCollaborators } from '@gruenerator/collab';
-import { EditableTitle } from '@gruenerator/shared/components/EditableTitle';
-import { memo } from 'react';
-import { FiArrowLeft } from 'react-icons/fi';
+import {
+  FloatingEditorHeader,
+  FloatingPill,
+  PillButton,
+  PillMenuContent,
+  PillMenuItem,
+  PillMenuSeparator,
+  PillTitle,
+} from '@gruenerator/shared/components/EditorChrome';
+import {
+  DropdownMenu,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+  useIsMobile,
+} from '@gruenerator/ui';
+import { Fragment, memo, type ReactNode } from 'react';
+import { FiActivity, FiArrowLeft, FiCheck, FiColumns, FiShare2 } from 'react-icons/fi';
 import { PiStar, PiStarFill } from 'react-icons/pi';
 
+import { CollaboratorAvatars } from '../../../components/editor/CollaboratorAvatars';
 import { useHostAwareBack } from '../../../hooks/useHostAwareBack';
-import { hasNativeEditorBar } from '../../../hooks/useNativeEditorBar';
 import useSidebarFavouritesStore, { useIsFavourite } from '../../../stores/sidebarFavouritesStore';
+import { isEmbedded } from '../../../utils/platform';
 
-import { BoardDropdown } from './BoardDropdown';
-import { PresenceAvatars } from './PresenceAvatars';
+import { type BoardActionId, type BoardActionsOptions, useBoardActions } from './useBoardActions';
 
-import type { DeckExportFormat } from '../transfer/exportDeck';
-import type { BoardSettingsSection } from './board-overview/settings/BoardSettingsDialog';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 
 import { startTabLink } from '@/utils/startpage';
 
-interface BoardInlineHeaderProps {
-  title: string;
-  boardId: string;
+interface BoardInlineHeaderProps extends Omit<
+  BoardActionsOptions,
+  'isFavourite' | 'onToggleFavourite'
+> {
   isConnected: boolean;
   isSynced: boolean;
-  isArchived: boolean;
-  /** Connection is read-only: no rename, plus a "Nur Ansicht" badge. */
-  readOnly?: boolean;
-  expertMode: boolean;
   provider: HocuspocusProvider | null;
-  onDelete: () => void;
-  onArchiveToggle: () => void;
-  onExpertModeToggle: () => void;
-  onRename: (title: string) => void;
-  onOpenSettings?: () => void;
-  onOpenActivity?: () => void;
-  onDuplicate?: () => void;
-  onExport?: (format: DeckExportFormat) => void;
-  onOpenFullSettings?: (section: BoardSettingsSection) => void;
-  compact?: boolean;
+  /** Whiteboard: the pills float over the endless surface instead of sitting above it. */
+  floating?: boolean;
+  /** Title-menu entries of the board's views (kanban boards): switch, add, fields. */
+  viewMenu?: (entriesOnly: boolean) => ReactNode;
+  /** First in the tools pill: search and filter of the open view. */
+  viewTools?: ReactNode;
 }
 
+/**
+ * The board's header in the editor-chrome pills (as in Docs): title with its
+ * menu, tools, people and „Teilen“. Kanban keeps it in the page flow, because
+ * the columns scroll sideways under anything floating; the whiteboard floats it.
+ */
 export const BoardInlineHeader = memo(function BoardInlineHeader({
-  title,
-  boardId,
   isConnected,
   isSynced,
-  isArchived,
-  readOnly,
-  expertMode,
   provider,
-  onDelete,
-  onArchiveToggle,
-  onExpertModeToggle,
-  onRename,
-  onOpenSettings,
-  onOpenActivity,
-  onDuplicate,
-  onExport,
-  onOpenFullSettings,
-  compact,
+  floating,
+  viewMenu,
+  viewTools,
+  ...options
 }: BoardInlineHeaderProps) {
+  const { boardId, title, readOnly, onRename } = options;
   const handleBack = useHostAwareBack(startTabLink('arbeiten'));
   const collaborators = useCollaborators(provider);
   const isFavourite = useIsFavourite(boardId);
   const toggleFavourite = useSidebarFavouritesStore((s) => s.toggleFavourite);
+  const isMobile = useIsMobile();
 
-  const menu = (
-    <BoardDropdown
-      boardId={boardId}
-      title={title}
-      isArchived={isArchived}
-      readOnly={readOnly}
-      expertMode={expertMode}
-      onDelete={onDelete}
-      onArchiveToggle={onArchiveToggle}
-      onExpertModeToggle={onExpertModeToggle}
-      onRename={onRename}
-      onOpenSettings={onOpenSettings}
-      onOpenActivity={onOpenActivity}
-      onDuplicate={onDuplicate}
-      onExport={onExport}
-      onOpenFullSettings={onOpenFullSettings}
-      isFavourite={isFavourite}
-      onToggleFavourite={() => toggleFavourite(boardId)}
-    />
-  );
+  const { actions, dialogs, nativeBar } = useBoardActions({
+    ...options,
+    isFavourite,
+    onToggleFavourite: () => toggleFavourite(boardId),
+  });
 
-  // The app draws the bar natively; the menu stays mounted for its dialogs and
-  // its half of the bridge, see `BoardDropdown`.
-  if (hasNativeEditorBar()) return menu;
+  // The app draws the bar natively; the dialogs stay for its menu.
+  // In the app the title menu is native and flat; what needs a web menu — the
+  // views, search and filter — sits in one pill above the board instead.
+  if (nativeBar) {
+    if (!viewTools && !viewMenu) return dialogs;
+    return (
+      <>
+        {dialogs}
+        <FloatingEditorHeader
+          inline
+          end={
+            <FloatingPill>
+              {viewTools}
+              {viewMenu && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <PillButton aria-label="Ansicht">
+                      <FiColumns />
+                    </PillButton>
+                  </DropdownMenuTrigger>
+                  <PillMenuContent>{viewMenu(true)}</PillMenuContent>
+                </DropdownMenu>
+              )}
+            </FloatingPill>
+          }
+        />
+      </>
+    );
+  }
 
-  const showStatusDot = !isConnected || !isSynced;
-  const statusClass = !isConnected ? 'bg-red-500' : 'bg-yellow-500';
+  const status = !isConnected ? 'Offline' : !isSynced ? 'Speichert …' : null;
+  const exportJson = actions['export-deck-json'];
+  const exportCsv = actions['export-deck-csv'];
+
+  // On a phone only search and filter stay in the tools pill; activity and the
+  // star move into the title menu.
+  const toolsInMenu = isMobile;
+
+  const item = (id: BoardActionId, className?: string) => {
+    const action = actions[id];
+    if (!action) return null;
+    return (
+      <PillMenuItem key={id} onSelect={action.run} className={className}>
+        {action.label}
+        {action.checked && <FiCheck className="ml-auto" />}
+      </PillMenuItem>
+    );
+  };
+
+  // Text only, three groups under „Umbenennen / Duplizieren / Beschreibung“:
+  // how you see the board, what leaves it, and its end. On the right only a
+  // checkmark (on) or a chevron (submenu) — the one column worth reading.
+  const leadingItems = item('description');
+
+  const groups: ReactNode[] = [
+    <>
+      {viewMenu?.(false)}
+      {exportJson && exportCsv && (
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger className="ec-menu-item">Exportieren</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="ec-menu">
+            <PillMenuItem onSelect={exportJson.run}>Als Deck-JSON</PillMenuItem>
+            <PillMenuItem onSelect={exportCsv.run}>Als CSV</PillMenuItem>
+            {actions.print && (
+              <>
+                <PillMenuSeparator />
+                <PillMenuItem onSelect={actions.print.run}>{actions.print.label}</PillMenuItem>
+              </>
+            )}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      )}
+      {item('watch')}
+      {toolsInMenu && item('activity')}
+      {toolsInMenu && actions.favourite && (
+        <PillMenuItem onSelect={actions.favourite.run}>
+          Favorit
+          {isFavourite && <FiCheck className="ml-auto" />}
+        </PillMenuItem>
+      )}
+    </>,
+    actions.archive || actions.delete ? (
+      <>
+        {item('archive')}
+        {item('delete', 'ec-menu-item--danger')}
+      </>
+    ) : null,
+  ];
+  const titleMenuItems = groups.filter(Boolean).map((group, i) => (
+    <Fragment key={i}>
+      {i > 0 && <PillMenuSeparator />}
+      {group}
+    </Fragment>
+  ));
+
+  const hasTools = viewTools || (!toolsInMenu && (actions.activity || actions.favourite));
 
   return (
-    <div
-      className={`z-10 flex w-full items-center justify-between gap-sm ${compact ? 'px-sm py-xs' : 'px-xs py-xs sm:p-lg'}`}
-    >
-      <div className="flex min-w-0 flex-1 items-center gap-sm">
-        <button
-          onClick={handleBack}
-          className="flex shrink-0 items-center text-grey-500 hover:text-foreground transition-colors bg-transparent border-none cursor-pointer p-1 max-sm:p-[14px] rounded-md hover:bg-grey-100 dark:hover:bg-[#2a2a2a]"
-          aria-label="Zurück zur Board-Liste"
-        >
-          <FiArrowLeft size={compact ? 16 : 18} />
-        </button>
-        {/* eslint-disable-next-line jsx-a11y/heading-has-content -- `as="h1"` wird
-            über polymorphicPropName als Überschrift erkannt, der Text kommt aber
-            über `title`, nicht über children. */}
-        <EditableTitle
-          as="h1"
-          title={title}
-          editable={!readOnly}
-          activateOn="doubleClick"
-          onTitleChange={onRename}
-          className={`${compact ? 'text-sm' : 'text-lg sm:text-2xl'} font-bold tracking-tight text-foreground-heading m-0 min-w-0 truncate`}
-          inputClassName={`${compact ? 'text-sm' : 'text-lg sm:text-2xl'} font-bold tracking-tight text-foreground-heading m-0 bg-transparent border-none outline-none`}
-          editableClassName="cursor-pointer"
-        />
-        {readOnly && (
-          <span className="shrink-0 text-xs text-grey-500 bg-grey-100 dark:bg-grey-800 dark:text-grey-300 px-2 py-0.5 rounded">
-            Nur Ansicht
-          </span>
-        )}
-        {showStatusDot && <div className={`w-2 h-2 rounded-full shrink-0 ${statusClass}`} />}
-      </div>
-
-      <div className="flex shrink-0 items-center justify-end gap-sm">
-        <PresenceAvatars collaborators={collaborators} />
-        <button
-          onClick={() => toggleFavourite(boardId)}
-          aria-label={isFavourite ? 'Aus Favoriten entfernen' : 'Zu Favoriten'}
-          title={isFavourite ? 'Aus Favoriten entfernen' : 'Zu Favoriten'}
-          // On a phone the star lives in the board menu, so the title keeps the row.
-          className="flex items-center justify-center w-7 h-7 max-sm:hidden rounded-md hover:bg-grey-100 dark:hover:bg-[#2a2a2a] bg-transparent border-none cursor-pointer transition-colors"
-        >
-          {isFavourite ? (
-            <PiStarFill size={16} className="text-primary-600 dark:text-primary-400" />
-          ) : (
-            <PiStar size={16} className="text-grey-400" />
-          )}
-        </button>
-        {menu}
-      </div>
-    </div>
+    <>
+      {dialogs}
+      <FloatingEditorHeader
+        inline={!floating}
+        start={
+          <>
+            <FloatingPill className="min-w-0">
+              {(isMobile || isEmbedded()) && (
+                <PillButton aria-label="Zurück zur Board-Liste" onClick={handleBack}>
+                  <FiArrowLeft />
+                </PillButton>
+              )}
+              <PillTitle
+                title={title}
+                editable={!readOnly}
+                onTitleChange={onRename}
+                onDuplicate={actions.duplicate?.run}
+                menuLabel="Board-Menü"
+                inputLabel="Board-Name"
+                leadingItems={leadingItems}
+                extraItems={titleMenuItems}
+              />
+            </FloatingPill>
+            {status && (
+              <span className="ec-status max-md:hidden" role="status">
+                {status}
+              </span>
+            )}
+          </>
+        }
+        end={
+          <>
+            {hasTools && (
+              <FloatingPill>
+                {viewTools}
+                {!toolsInMenu && actions.activity && (
+                  <PillButton aria-label="Aktivität anzeigen" onClick={actions.activity.run}>
+                    <FiActivity />
+                  </PillButton>
+                )}
+                {!toolsInMenu && actions.favourite && (
+                  <PillButton
+                    aria-label={actions.favourite.label}
+                    aria-pressed={isFavourite}
+                    onClick={actions.favourite.run}
+                  >
+                    {isFavourite ? (
+                      <PiStarFill className="text-primary-600 dark:text-primary-400" />
+                    ) : (
+                      <PiStar />
+                    )}
+                  </PillButton>
+                )}
+              </FloatingPill>
+            )}
+            <FloatingPill className="ec-pill--people max-md:shrink-0">
+              {readOnly && (
+                <span className="px-2 text-sm text-grey-600 dark:text-grey-400">Nur Ansicht</span>
+              )}
+              <CollaboratorAvatars collaborators={collaborators} />
+              {actions.share &&
+                (isMobile ? (
+                  <PillButton aria-label="Teilen" onClick={actions.share.run}>
+                    <FiShare2 />
+                  </PillButton>
+                ) : (
+                  <PillButton variant="primary" onClick={actions.share.run}>
+                    Teilen
+                  </PillButton>
+                ))}
+            </FloatingPill>
+          </>
+        }
+      />
+    </>
   );
 });

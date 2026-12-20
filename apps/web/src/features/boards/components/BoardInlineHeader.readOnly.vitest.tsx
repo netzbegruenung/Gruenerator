@@ -2,54 +2,67 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import { renderWithProviders } from '../../../test-utils';
+import { axe, renderWithProviders } from '../../../test-utils';
 
-import { BoardDropdown } from './BoardDropdown';
+import { BoardInlineHeader } from './BoardInlineHeader';
 
 const noop = () => {};
 
-async function openMenu(readOnly: boolean) {
-  renderWithProviders(
-    <BoardDropdown
+function renderHeader(readOnly: boolean) {
+  return renderWithProviders(
+    <BoardInlineHeader
       boardId="b1"
       title="Wahlkampf"
       isArchived={false}
       readOnly={readOnly}
-      expertMode={false}
+      isConnected
+      isSynced
+      provider={null}
       onDelete={noop}
       onArchiveToggle={noop}
-      onExpertModeToggle={noop}
       onRename={noop}
-      onOpenSettings={noop}
       onOpenActivity={noop}
       onDuplicate={noop}
       onExport={noop}
-      onOpenFullSettings={noop}
-      isFavourite={false}
-      onToggleFavourite={noop}
+      description=""
+      onSaveDescription={noop}
     />
   );
-  await userEvent.click(screen.getByRole('button', { name: 'Board-Menü' }));
+}
+
+async function titleMenu() {
+  await userEvent.click(screen.getByRole('button', { name: 'Wahlkampf, Board-Menü' }));
   return screen.getAllByRole('menuitem').map((item) => item.textContent?.trim());
 }
 
-describe('BoardDropdown read-only', () => {
+describe('BoardInlineHeader', () => {
   it('offers a viewer only what needs read access', async () => {
-    const items = await openMenu(true);
-    expect(items).toContain('Board duplizieren');
-    expect(items).toContain('Aktivität anzeigen');
-    expect(items).toContain('Als Deck-JSON exportieren');
-    expect(items).toContain('Als CSV exportieren');
+    renderHeader(true);
+    expect(screen.getByRole('button', { name: 'Aktivität anzeigen' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Teilen' })).toBeNull();
+    const items = await titleMenu();
+    expect(items).toContain('Duplizieren');
+    expect(items).toContain('Exportieren');
     expect(items).not.toContain('Umbenennen');
-    expect(items).not.toContain('Teilen');
-    expect(items).not.toContain('Board-Einstellungen');
+    expect(items).not.toContain('Beschreibung …');
+    expect(items).not.toContain('Löschen');
   });
 
-  it('keeps the full menu for editors', async () => {
-    const items = await openMenu(false);
+  it('gives editors every former setting in the title menu', async () => {
+    renderHeader(false);
+    expect(screen.getByRole('button', { name: 'Teilen' })).toBeTruthy();
+    const items = await titleMenu();
     expect(items).toContain('Umbenennen');
-    expect(items).toContain('Teilen');
-    expect(items).toContain('Board-Einstellungen');
-    expect(items).not.toContain('Board duplizieren');
+    expect(items).toContain('Beschreibung …');
+    expect(items).toContain('Duplizieren');
+    expect(items).toContain('Exportieren');
+    expect(items).toContain('Beobachten');
+    expect(items).toContain('Löschen');
+    expect(items).not.toContain('Expert*innenmodus');
+  });
+
+  it('has no axe violations', async () => {
+    const { container } = renderHeader(false);
+    expect(await axe(container)).toHaveNoViolations();
   });
 });
