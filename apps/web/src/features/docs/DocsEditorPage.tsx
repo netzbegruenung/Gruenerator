@@ -35,6 +35,7 @@ import {
   useVersionHistoryShortcut,
   useDocsAdapter,
   useUpdateDocument,
+  useDuplicateDocument,
   lazyWithRetry,
   highlightPassages,
   ErrorBoundary,
@@ -60,6 +61,7 @@ import {
   useIsMobile,
   useScreenCornerReservation,
 } from '@gruenerator/ui';
+import { useVoxtralDictation } from '@gruenerator/voice';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Suspense,
@@ -73,20 +75,20 @@ import {
 } from 'react';
 import {
   FiArrowLeft,
-  FiChevronDown,
   FiClock,
   FiCornerUpLeft,
   FiCornerUpRight,
   FiDownload,
   FiEdit3,
-  FiList,
+  FiMic,
+  FiSquare,
   FiMessageCircle,
   FiMessageSquare,
   FiShare2,
   FiSidebar,
   FiX,
 } from 'react-icons/fi';
-import { useBeforeUnload, useParams, useSearchParams } from 'react-router-dom';
+import { useBeforeUnload, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars';
 import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
@@ -154,6 +156,23 @@ function SidebarCornerReservation() {
 
 // The chat toggle sits in the bottom-left corner; floating neighbours (the
 // feedback launcher) move out of its way.
+/** Dictation as a pill button next to export; text goes in at the cursor. */
+function DictationPillButton({ editor }: { editor: BlockNoteEditor }) {
+  const handleDelta = useCallback(
+    (delta: string) => {
+      if (delta) editor.insertInlineContent(delta);
+    },
+    [editor]
+  );
+  const { isDictating, toggle } = useVoxtralDictation({ onDelta: handleDelta });
+  const label = isDictating ? 'Diktat stoppen' : 'Diktat starten';
+  return (
+    <PillButton aria-label={label} aria-pressed={isDictating} onClick={toggle}>
+      {isDictating ? <FiSquare /> : <FiMic />}
+    </PillButton>
+  );
+}
+
 function ChatToggleCornerReservation() {
   useScreenCornerReservation({ corner: 'bottom-left', vertical: '4.5rem' });
   return null;
@@ -282,6 +301,20 @@ function EditorContent() {
     [id, queryClient, updateDocument]
   );
 
+  const navigate = useNavigate();
+  const { mutateAsync: duplicateDocument } = useDuplicateDocument();
+  const handleDuplicate = useCallback(async () => {
+    if (!id) return;
+    const { toast } = await import('sonner');
+    try {
+      const copy = await duplicateDocument(id);
+      toast.success('Kopie angelegt');
+      void navigate(`/office/${copy.id}`);
+    } catch {
+      toast.error('Duplizieren fehlgeschlagen');
+    }
+  }, [id, duplicateDocument, navigate]);
+
   const [showShareModal, setShowShareModal] = useState(false);
   // Also gates the connected-providers query: only fetched once export opens.
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
@@ -299,7 +332,7 @@ function EditorContent() {
   useEffect(() => {
     // Sticky latch: flips once when chat first opens, then settles (guarded by
     // !hasOpenedChat). Keeps DocsChatPanel mounted across close/reopen.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+
     if (activeSidebar === 'chat' && !hasOpenedChat) setHasOpenedChat(true);
   }, [activeSidebar, hasOpenedChat]);
   const [editor, setEditor] = useState<BlockNoteEditor | null>(null);
@@ -878,30 +911,17 @@ function EditorContent() {
 
   // Undo ⌄ (history and panels), export, track changes. Desktop: in the top
   // right pill; phone: in the pill at the bottom right.
-  const documentTools = (
+  // Clock button whose menu holds undo, redo, version history and comments — a pill of its own.
+  const historyTools = (
     <>
       {(isEditable || !isGuest) && (
         <DropdownMenu>
-          <span className="flex items-center">
-            {isEditable && (
-              <PillButton
-                aria-label="Rückgängig"
-                title="Rückgängig (Strg+Z)"
-                onClick={undo}
-                disabled={!canUndo}
-              >
-                <FiCornerUpLeft />
-              </PillButton>
-            )}
-            <DropdownMenuTrigger asChild>
-              <PillButton
-                variant={isEditable ? 'caret' : 'icon'}
-                aria-label={isEditable ? 'Wiederholen und Versionshistorie' : 'Versionshistorie'}
-              >
-                {isEditable ? <FiChevronDown /> : <FiClock />}
-              </PillButton>
-            </DropdownMenuTrigger>
-          </span>
+          {/* One clock button; the menu holds undo, redo and the version history. */}
+          <DropdownMenuTrigger asChild>
+            <PillButton aria-label="Versionshistorie">
+              <FiClock />
+            </PillButton>
+          </DropdownMenuTrigger>
           <PillMenuContent side={isMobile ? 'top' : 'bottom'}>
             {isEditable && (
               <>
@@ -934,16 +954,27 @@ function EditorContent() {
                 Kommentare
               </PillMenuItem>
             )}
-            {!isGuest && canEdit && suggestionModeEnabled && (
-              <PillMenuItem onSelect={() => togglePanel('suggestions')}>
-                <FiList />
-                Änderungen prüfen
-              </PillMenuItem>
-            )}
           </PillMenuContent>
         </DropdownMenu>
       )}
+    </>
+  );
 
+  // Dictation, track changes, export.
+  const documentTools = (
+    <>
+      {/* The app's WebView grants no microphone, so getUserMedia fails there. */}
+      {isEditable && editor && !hasNativeHost() && <DictationPillButton editor={editor} />}
+      {!isGuest && canEdit && (
+        <PillButton
+          aria-label="Änderungen nachverfolgen (Experimentell)"
+          aria-pressed={suggestionModeEnabled}
+          disabled={hasPendingAIChanges}
+          onClick={toggleSuggestions}
+        >
+          <FiEdit3 />
+        </PillButton>
+      )}
       <DropdownMenu open={exportMenuOpen} onOpenChange={setExportMenuOpen}>
         <DropdownMenuTrigger asChild>
           <PillButton aria-label="Exportieren">
@@ -986,17 +1017,6 @@ function EditorContent() {
           ))}
         </PillMenuContent>
       </DropdownMenu>
-
-      {!isGuest && canEdit && (
-        <PillButton
-          aria-label="Änderungen nachverfolgen (Experimentell)"
-          aria-pressed={suggestionModeEnabled}
-          disabled={hasPendingAIChanges}
-          onClick={toggleSuggestions}
-        >
-          <FiEdit3 />
-        </PillButton>
-      )}
     </>
   );
 
@@ -1041,6 +1061,7 @@ function EditorContent() {
                       title={docData.title}
                       editable={isEditable}
                       onTitleChange={handleTitleChange}
+                      {...(!isGuest ? { onDuplicate: () => void handleDuplicate() } : {})}
                     />
                   </FloatingPill>
                   {connectionStatus && (
@@ -1052,6 +1073,9 @@ function EditorContent() {
               }
               end={
                 <>
+                  {!isMobile && (isEditable || !isGuest) && (
+                    <FloatingPill>{historyTools}</FloatingPill>
+                  )}
                   {!isMobile && <FloatingPill>{documentTools}</FloatingPill>}
                   <FloatingPill className="ec-pill--people max-md:shrink-0">
                     {isGuest && guestIdentity && (
@@ -1105,8 +1129,8 @@ function EditorContent() {
                 onCloseVersions={closeVersions}
                 onEditorReady={handleEditorReady}
                 localUser={suggestionAuthor}
-                // The app's WebView grants no microphone, so getUserMedia fails there.
-                showDictationButton={!hasNativeHost()}
+                // Dictation sits in the header pill, next to export.
+                showDictationButton={false}
               />
             ) : syncGate === 'unavailable' ? (
               <CollabUnavailable provider={provider} />
@@ -1123,9 +1147,12 @@ function EditorContent() {
           {showChrome && isMobile && (
             <>
               <MobileToolsCornerReservation chatOpen={effectivePanel === 'chat'} />
-              <FloatingPill className="absolute z-20 right-3 bottom-4 px-0.5">
-                {documentTools}
-              </FloatingPill>
+              <div className="absolute z-20 right-3 bottom-4 flex gap-2">
+                {(isEditable || !isGuest) && (
+                  <FloatingPill className="px-0.5">{historyTools}</FloatingPill>
+                )}
+                <FloatingPill className="px-0.5">{documentTools}</FloatingPill>
+              </div>
             </>
           )}
 
