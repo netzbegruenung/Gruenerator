@@ -38,6 +38,16 @@ describe('agentEditorLogic', () => {
     expect(currentModelId({ model: 'nope', provider: 'mistral' })).toBeNull();
   });
 
+  it('still finds the tier of an agent saved with a former model of that tier', () => {
+    // F0: stored pairs from before the tier's model was swapped.
+    expect(currentModelId({ model: 'mistral-large-4', provider: 'mistral' })).toBe(
+      'gruenerator-ultra'
+    );
+    expect(currentModelId({ model: 'gemma-4-31b-it', provider: 'cortecs' })).toBe(
+      'gruenerator-medium'
+    );
+  });
+
   it('defaults the timezone by locale', () => {
     expect(defaultScheduleFor('de-AT').timezone).toBe('Europe/Vienna');
     expect(defaultScheduleFor('de-DE').timezone).toBe('Europe/Berlin');

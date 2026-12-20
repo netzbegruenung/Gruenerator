@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   AVAILABLE_MODELS,
+  loopLaneTargets,
   LEGACY_MODEL_ALIASES,
   resolveModelTuple,
 } from '../../../routes/chat/agents/providers.js';
@@ -21,7 +22,7 @@ import { INTERMEDIATE_LANES } from '../intermediateLanes.js';
 import { AI_LANES, GENERIC_FALLBACK, laneFallback, laneTarget, type LaneId } from '../lanes.js';
 import { MISTRAL_5_FLASH, MISTRAL_5_NANO } from '../models.js';
 import { getDefaultModel } from '../providers.js';
-import { BALANCED_ROUTE, ECO_ROUTE, SPEED_ROUTE, ULTRA_ROUTE } from '../tierRoutes.js';
+import { BALANCED_ROUTE, ECO_ROUTE, PANDA_ROUTE, SPEED_ROUTE, ULTRA_ROUTE } from '../tierRoutes.js';
 
 const LARGE = /mistral-large/;
 const ROUTES = { ULTRA_ROUTE, BALANCED_ROUTE, SPEED_ROUTE, ECO_ROUTE };
@@ -120,5 +121,52 @@ describe('Mistral Large 4 is out of the routing', () => {
     expect(stages({ fallback: INTERMEDIATE_LANES.heavy.fallback }).at(-1)).toBe(nano);
     expect(stages({ fallback: INTERMEDIATE_LANES.pruefung.fallback }).at(-1)).toBe(nano);
     expect(UNIFIED_GEMMA_CHAIN.at(-1)).toMatchObject({ model: MISTRAL_5_NANO.model });
+  });
+});
+
+describe('the loop chain follows the route (Cortecs is skipped, decision 05.11.2026)', () => {
+  const chain = (route: { provider: string; model: string }) =>
+    loopLaneTargets(route.provider, route.model).map((t) => `${t.provider}/${t.model}`);
+
+  it('Ultra: Flash, then Gemma `:balanced` — no longer the global `:speed`', () => {
+    expect(chain(ULTRA_ROUTE)).toEqual([
+      `mistral/${MISTRAL_5_FLASH.model}`,
+      'melious/gemma-4-31b:balanced',
+    ]);
+  });
+
+  it('Speed and Panda keep the chain they had before the routes were the source', () => {
+    expect(chain(SPEED_ROUTE)).toEqual([
+      `mistral/${MISTRAL_5_NANO.model}`,
+      'melious/gemma-4-31b:speed',
+    ]);
+    expect(chain(PANDA_ROUTE)).toEqual([
+      `melious/${PANDA_ROUTE.model}`,
+      'melious/glm-5.3',
+      'melious/gemma-4-31b:speed',
+    ]);
+  });
+
+  it('the Gemma ladder is the Balanced route without its Cortecs stage', () => {
+    expect(UNIFIED_GEMMA_CHAIN.map((s) => `${s.provider}/${s.model}`)).toEqual([
+      'melious/gemma-4-31b:balanced',
+      'melious/gemma-4-31b:speed',
+      `mistral/${MISTRAL_5_NANO.model}`,
+    ]);
+  });
+
+  it('a lane without a route of its own gets the shared `:speed` behind it', () => {
+    expect(loopLaneTargets('cortecs', 'gemma-4-31b-it').map((t) => t.model)).toEqual([
+      'gemma-4-31b-it',
+      'gemma-4-31b:speed',
+    ]);
+  });
+
+  it('the generic fallback is the Balanced route, one stage per contract partner', () => {
+    expect(GENERIC_FALLBACK.map((s) => `${s.provider}/${s.model}`)).toEqual([
+      'melious/gemma-4-31b:balanced',
+      'cortecs/gemma-4-31b-it',
+      `mistral/${MISTRAL_5_NANO.model}`,
+    ]);
   });
 });

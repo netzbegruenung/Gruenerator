@@ -36,12 +36,9 @@ import {
 } from '@gruenerator/shared/agents';
 import { type ChatIntentId, intentsWithDisposition } from '@gruenerator/shared/chat-intents';
 
-import {
-  GEMMA_31B_PRIMARY,
-  GEMMA_31B_ON_MELIOUS,
-  GEMMA_31B_ON_MELIOUS_SPEED,
-} from '../../../services/ai/gemmaHosts.js';
+import { GEMMA_31B_PRIMARY, GEMMA_31B_ON_MELIOUS_SPEED } from '../../../services/ai/gemmaHosts.js';
 import { MISTRAL_5_NANO } from '../../../services/ai/models.js';
+import { BALANCED_ROUTE } from '../../../services/ai/tierRoutes.js';
 
 import { getPipelineAgent } from './pipelines/index.js';
 
@@ -552,6 +549,16 @@ export const LOOP_SYNTH_FALLBACK = {
 export { GEMMA_31B_ON_MELIOUS_SPEED };
 
 /**
+ * Die Stufen einer Route, die der Loop fährt: alle ausser Cortecs. Das Gemma
+ * der Loop-Leiter läuft über Melious (Entscheidung 05.11.2026); Cortecs bleibt
+ * Ausweich des Einzeldurchlaufs und der Fassade. Die Policy lebt hier, die
+ * Reihenfolge an der Route.
+ */
+export function loopStages<T extends { provider: string }>(stages: readonly T[]): T[] {
+  return stages.filter((stage) => stage.provider !== 'cortecs');
+}
+
+/**
  * Lane ladder for a unified Gemma turn: Gemma 4 31B on Melious, then the same
  * weights on Melious' `:speed` upstream, then Mistral 5 Nano (another model
  * family) — each step taken if the lane before rejects or goes silent before
@@ -559,9 +566,8 @@ export { GEMMA_31B_ON_MELIOUS_SPEED };
  * Gemma runs via Melious (decision 05.11.2026).
  */
 export const UNIFIED_GEMMA_CHAIN = [
-  GEMMA_31B_ON_MELIOUS,
-  GEMMA_31B_ON_MELIOUS_SPEED,
-  LOOP_SYNTH_FALLBACK,
+  { provider: BALANCED_ROUTE.provider, model: BALANCED_ROUTE.model },
+  ...loopStages(BALANCED_ROUTE.fallback),
 ] as const;
 
 /**

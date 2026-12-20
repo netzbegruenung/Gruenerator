@@ -18,11 +18,11 @@
  * derive them from their own configuration, never from a request body.
  */
 
-import { GEMMA_31B_ALTERNATE, GEMMA_31B_ON_CORTECS, GEMMA_31B_PRIMARY } from './gemmaHosts.js';
+import { GEMMA_31B_ON_CORTECS, GEMMA_31B_PRIMARY } from './gemmaHosts.js';
 import { intermediateLane } from './intermediateLanes.js';
 import { MELIOUS_WIDE_MODEL } from './meliousThinkingFetch.js';
-import { MISTRAL_5_NANO, type ModelRef } from './models.js';
-import { ECO_ROUTE, SPEED_ROUTE } from './tierRoutes.js';
+import { type ModelRef } from './models.js';
+import { BALANCED_ROUTE, ECO_ROUTE, SPEED_ROUTE } from './tierRoutes.js';
 
 import type { ProviderName } from './providers.js';
 
@@ -334,10 +334,14 @@ export function providerForModel(modelName = ''): ProviderName {
  * worauf ein Ausweich antwortet.
  */
 export const GENERIC_FALLBACK: readonly ModelRef[] = [
-  { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model },
-  { provider: GEMMA_31B_ALTERNATE.provider, model: GEMMA_31B_ALTERNATE.model },
-  { provider: MISTRAL_5_NANO.provider, model: MISTRAL_5_NANO.model },
-];
+  { provider: BALANCED_ROUTE.provider, model: BALANCED_ROUTE.model },
+  ...BALANCED_ROUTE.fallback,
+].filter(
+  // Eine Stufe je Vertragspartner: `:speed` bei Melious ist derselbe Anbieter
+  // wie der Primär (die Route führt es für sich, der Loop und die Siblings
+  // nehmen es), und ein zweites Modell dort teilt seinen Ausfall.
+  (stage, i, all) => all.findIndex((other) => other.provider === stage.provider) === i
+);
 
 /**
  * Failover order after the primary. Eine Zeile mit eigener Kette (die Routen in

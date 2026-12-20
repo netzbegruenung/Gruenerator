@@ -95,6 +95,11 @@ const MODEL_METADATA: Record<string, { name: string; reasoning: boolean; vision:
   'mistral-small3.2': { name: 'Mistral Small 3.2', reasoning: false, vision: false },
 };
 
+/** Is there an explicit entry for this model? A model without one reads as `vision: false`. */
+export function hasModelMetadata(modelId: string): boolean {
+  return Object.hasOwn(MODEL_METADATA, modelId);
+}
+
 /**
  * Check if a model ID is known to support vision.
  * Uses MODEL_METADATA (synchronous, no API call needed).
