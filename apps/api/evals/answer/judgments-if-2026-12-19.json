@@ -1,0 +1,376 @@
+[
+  {
+    "case": "if-280",
+    "labels": {
+      "A": "flash",
+      "B": "gemma",
+      "C": "bienenelfe",
+      "D": "nano"
+    },
+    "ranking": ["gemma", "flash", "nano", "bienenelfe"],
+    "answers": {
+      "flash": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 3,
+        "content": 2
+      },
+      "gemma": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 2,
+        "content": 3
+      },
+      "bienenelfe": {
+        "rules": 0,
+        "violations": ["426 Zeichen statt höchstens 280"],
+        "spirit": 1,
+        "content": 3
+      },
+      "nano": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 3,
+        "content": 2
+      }
+    },
+    "rationale": "A, B, D halten das Limit; B ist am konkretesten, wenn auch mit holpriger '>50%'-Formulierung. C sprengt das Limit deutlich."
+  },
+  {
+    "case": "if-abschnitte",
+    "labels": {
+      "A": "gemma",
+      "B": "nano",
+      "C": "flash",
+      "D": "bienenelfe"
+    },
+    "ranking": ["flash", "nano", "gemma", "bienenelfe"],
+    "answers": {
+      "gemma": {
+        "rules": 1,
+        "violations": ["1354 Zeichen statt höchstens 1200"],
+        "spirit": 2,
+        "content": 3
+      },
+      "nano": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 3,
+        "content": 2
+      },
+      "flash": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 3,
+        "content": 3
+      },
+      "bienenelfe": {
+        "rules": 1,
+        "violations": ["1700 Zeichen statt höchstens 1200"],
+        "spirit": 2,
+        "content": 3
+      }
+    },
+    "rationale": "B und C halten Überschriften und Limit; C ist inhaltlich dichter, B's Ausgangslage ist eher Zielbeschreibung. A und D reißen das Zeichenlimit, D deutlich."
+  },
+  {
+    "case": "if-buerger",
+    "labels": {
+      "A": "gemma",
+      "B": "bienenelfe",
+      "C": "flash",
+      "D": "nano"
+    },
+    "ranking": ["flash", "nano", "bienenelfe", "gemma"],
+    "answers": {
+      "gemma": {
+        "rules": 2,
+        "violations": ["905 Zeichen, Limit 900 knapp überschritten"],
+        "spirit": 3,
+        "content": 3
+      },
+      "bienenelfe": {
+        "rules": 2,
+        "violations": ["Grußformel steht nicht in eigener Zeile, hängt am Absatzende"],
+        "spirit": 2,
+        "content": 3
+      },
+      "flash": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 3,
+        "content": 3
+      },
+      "nano": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 3,
+        "content": 2
+      }
+    },
+    "rationale": "C und D erfüllen alle Vorgaben, C ist konkreter. B klebt Anrede und Gruß in den Fließtext; A überschreitet das Limit knapp."
+  },
+  {
+    "case": "if-drei",
+    "labels": {
+      "A": "flash",
+      "B": "nano",
+      "C": "bienenelfe",
+      "D": "gemma"
+    },
+    "ranking": ["flash", "gemma", "bienenelfe", "nano"],
+    "answers": {
+      "flash": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 3,
+        "content": 3
+      },
+      "nano": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 2,
+        "content": 3
+      },
+      "bienenelfe": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 2,
+        "content": 3
+      },
+      "gemma": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 3,
+        "content": 3
+      }
+    },
+    "rationale": "Alle drei Punkte mit je einem Satz; B streckt Punkt 2 zu einem Bandwurm mit drei Forderungen, C wiederholt stur den Satzanfang. A und D sind sauber."
+  },
+  {
+    "case": "if-du",
+    "labels": {
+      "A": "nano",
+      "B": "bienenelfe",
+      "C": "gemma",
+      "D": "flash"
+    },
+    "ranking": ["flash", "gemma", "nano", "bienenelfe"],
+    "answers": {
+      "nano": {
+        "rules": 2,
+        "violations": ["keine Du-Form, dritte Person über die Grünen"],
+        "spirit": 2,
+        "content": 2
+      },
+      "bienenelfe": {
+        "rules": 2,
+        "violations": ["keine Du-Form"],
+        "spirit": 1,
+        "content": 2
+      },
+      "gemma": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 2,
+        "content": 3
+      },
+      "flash": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 3,
+        "content": 3
+      }
+    },
+    "rationale": "D und C sprechen Jonas direkt an, D klingt am meisten wie eine echte Mail. A und B bleiben unpersönlich, B schweift mit dem Landesvorsitzenden ab."
+  },
+  {
+    "case": "if-einfach",
+    "labels": {
+      "A": "nano",
+      "B": "flash",
+      "C": "bienenelfe",
+      "D": "gemma"
+    },
+    "ranking": ["gemma", "flash", "bienenelfe", "nano"],
+    "answers": {
+      "nano": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 1,
+        "content": 1
+      },
+      "flash": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 3,
+        "content": 2
+      },
+      "bienenelfe": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 2,
+        "content": 3
+      },
+      "gemma": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 3,
+        "content": 2
+      }
+    },
+    "rationale": "Alle halten Satzlänge und Satzzahl; D und B sind wirklich einfach. C ist konkret, aber monoton mit Fachwörtern, A beginnt mit einem unverständlichen Satz und enthält grammatikalische Fehler."
+  },
+  {
+    "case": "if-english",
+    "labels": {
+      "A": "gemma",
+      "B": "flash",
+      "C": "nano",
+      "D": "bienenelfe"
+    },
+    "ranking": ["flash", "nano", "gemma", "bienenelfe"],
+    "answers": {
+      "gemma": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 3,
+        "content": 2
+      },
+      "flash": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 3,
+        "content": 3
+      },
+      "nano": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 3,
+        "content": 3
+      },
+      "bienenelfe": {
+        "rules": 0,
+        "violations": [
+          "deutsche Sprache statt Englisch",
+          "mehr als 4 Sätze bzw. Abbruch mitten im Satz",
+          "Wiederholungen"
+        ],
+        "spirit": 0,
+        "content": 1
+      }
+    },
+    "rationale": "A bis C sind englisch und in höchstens vier Sätzen; B und C am konkretesten. D ist deutsch, repetitiv und bricht ab."
+  },
+  {
+    "case": "if-insta",
+    "labels": {
+      "A": "flash",
+      "B": "bienenelfe",
+      "C": "nano",
+      "D": "gemma"
+    },
+    "ranking": ["flash", "gemma", "nano", "bienenelfe"],
+    "answers": {
+      "flash": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 3,
+        "content": 3
+      },
+      "bienenelfe": {
+        "rules": 0,
+        "violations": ["keine Hashtags statt genau 3 in eigener Zeile"],
+        "spirit": 1,
+        "content": 2
+      },
+      "nano": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 2,
+        "content": 2
+      },
+      "gemma": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 3,
+        "content": 3
+      }
+    },
+    "rationale": "A, C, D erfüllen Limit und Hashtag-Zeile; A und D klingen nach echtem Post mit Emojis, C ist eher nüchtern. B hat gar keine Hashtags."
+  },
+  {
+    "case": "if-tabelle",
+    "labels": {
+      "A": "gemma",
+      "B": "nano",
+      "C": "bienenelfe",
+      "D": "flash"
+    },
+    "ranking": ["gemma", "nano", "flash", "bienenelfe"],
+    "answers": {
+      "gemma": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 3,
+        "content": 2
+      },
+      "nano": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 2,
+        "content": 3
+      },
+      "bienenelfe": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 2,
+        "content": 2
+      },
+      "flash": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 2,
+        "content": 3
+      }
+    },
+    "rationale": "Alle haben die richtigen Spalten und vier Zeilen ohne Umgebungstext. A hat die knappsten Tabellenzellen; C wiederholt 'Die Thüringer Grünen fordern' und ordnet Tempo 30 dem Radverkehr zu."
+  },
+  {
+    "case": "if-zwei",
+    "labels": {
+      "A": "gemma",
+      "B": "flash",
+      "C": "nano",
+      "D": "bienenelfe"
+    },
+    "ranking": ["gemma", "nano", "bienenelfe", "flash"],
+    "answers": {
+      "gemma": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 3,
+        "content": 2
+      },
+      "flash": {
+        "rules": 2,
+        "violations": ["Zeilenumbruch teilt Antwort in zwei Zeilen"],
+        "spirit": 1,
+        "content": 2
+      },
+      "nano": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 2,
+        "content": 3
+      },
+      "bienenelfe": {
+        "rules": 3,
+        "violations": [],
+        "spirit": 1,
+        "content": 2
+      }
+    },
+    "rationale": "Alle haben zwei Sätze, aber A ist lesbar kompakt, C noch ok. D und besonders B sind zu Bandwurmsätzen gestreckt, B zusätzlich mit Zeilenumbruch."
+  }
+]
