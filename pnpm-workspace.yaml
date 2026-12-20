@@ -35,11 +35,10 @@ minimumReleaseAgeExclude:
   # Movm/ggraphic#282) published 2026-12-09 18:19 UTC. Inert from 2026-12-12 18:20 UTC,
   # remove then.
   - '@ggraphic/core@0.1.0-alpha.9'
-  # Editor alpha.37 (GgraphicPreview on the embed facade, Movm/ggraphic#297; hover outline
-  # after a keyboard-ended crop, #298; text min width = widest word, #296; text field
-  # closes with its element, #295) published 2026-12-16 08:22 UTC. Inert from
-  # 2026-12-19 08:25 UTC, remove then.
-  - '@ggraphic/editor@0.1.0-alpha.37'
+  # Editor alpha.38 (optional `resizeControl`: the host opens „Größe ändern“ from its own
+  # menu, Movm/ggraphic#300) published 2026-12-20 19:39 UTC. Inert from
+  # 2026-12-23 19:40 UTC, remove then.
+  - '@ggraphic/editor@0.1.0-alpha.38'
   # GHSA-ghv9-86vm-4v8m (cross-spawn, critical, Windows only) fails the `pnpm audit`
   # gate in Guards on every PR; the floor below needs the fix release. cross-spawn
   # 7.1.2 published 2026-11-29 03:57 UTC by the same maintainer as 7.0.6.

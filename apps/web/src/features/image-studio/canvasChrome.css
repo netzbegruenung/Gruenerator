@@ -1,0 +1,89 @@
+/* Untere Leiste wie bei Canva: Miniaturen über die ganze Breite, darunter
+   eine ruhige Zeile mit Zoom und Seitenanzeige. Keine Kapseln, der Grund
+   der Fläche geht durch. */
+@media (min-width: 900px) {
+  .canvas-studio-page .canvas-bottom-bar {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding: 4px 16px 8px;
+    background: var(--editor-canvas-bg);
+    pointer-events: auto;
+  }
+
+  .canvas-studio-page .canvas-bottom-bar > div {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  /* Miniaturen und Übersicht teilen sich eine Zeile, solange beide passen;
+     sonst rutscht die Übersicht darunter und der Streifen scrollt. */
+  .canvas-studio-page .canvas-bottom-bar > div:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .canvas-studio-page .canvas-bottom-bar > div:first-child > div {
+    width: 100%;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .canvas-studio-page .canvas-bottom-bar > div:last-child {
+    margin-left: auto;
+  }
+
+  .canvas-studio-page .page-thumbnail-strip {
+    gap: 12px;
+    padding: 6px 2px;
+  }
+
+  .canvas-studio-page .page-thumbnail {
+    height: 76px !important;
+    border-radius: 10px;
+    background: var(--editor-surface);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  }
+
+  .canvas-studio-page .canvas-meta-bar {
+    gap: 12px;
+    font-size: 13px;
+  }
+}
+
+/* Titelmenü (wie Docs) in der grünen Kopfleiste. */
+.canvas-title-on-bar {
+  display: flex;
+  min-width: 0;
+  color: #ffffff;
+}
+
+.canvas-title-on-bar .ec-title-heading,
+.canvas-title-on-bar .ec-title {
+  color: #ffffff;
+  font-size: 14.5px;
+}
+
+.canvas-title-on-bar .ec-title--menu:hover,
+.canvas-title-on-bar .ec-title--menu[aria-expanded='true'] {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.canvas-title-on-bar .ec-title--menu:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.canvas-title-on-bar .ec-title-input {
+  border-color: rgba(255, 255, 255, 0.4);
+  background: var(--primary-800, #00553b);
+  color: #ffffff;
+  font-size: 14.5px;
+}
+
+.canvas-title-on-bar .ec-title-input::placeholder {
+  color: #ffffff;
+}
