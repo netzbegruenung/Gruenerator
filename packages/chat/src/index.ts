@@ -77,6 +77,7 @@ export {
   enabledModelIdsFromPreferences,
   SEARCH_DEPTHS,
   showsSearchDepth,
+  REASONING_TOGGLE,
   visibleComposerModels,
   type ComposerModeDef,
   type ComposerIconKey,

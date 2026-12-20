@@ -75,6 +75,8 @@ jest.mock('@gruenerator/chat', () => {
     setThreadMode: () => {},
     setPinnedConnector: () => {},
     toggleTool: () => {},
+    reasoningOn: false,
+    setReasoningOn: () => {},
   };
   return {
     useAgentStore: (select: (s: typeof state) => unknown) => select(state),
@@ -91,6 +93,7 @@ jest.mock('@gruenerator/chat', () => {
     connectorMentionables: () => [],
     connectorId: () => null,
     COMPOSER_TOOLS: [],
+    REASONING_TOGGLE: { label: 'Gründlich nachdenken', description: 'Erst überlegen' },
     resolveMentionable: () => null,
   };
 });

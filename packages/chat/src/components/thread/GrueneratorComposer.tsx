@@ -14,7 +14,7 @@ import { type SharepicVorlage } from '@gruenerator/contracts';
 import { useMobileKeyboardOffset } from '@gruenerator/shared/hooks';
 import { mcpBrandColor } from '@gruenerator/shared/utils';
 import { cn, useIsMobile, useMeasuredCornerReservation } from '@gruenerator/ui';
-import { ArrowUp, Mic, Paperclip, Plug, Scan, Search, Square, X } from 'lucide-react';
+import { ArrowUp, Lightbulb, Mic, Paperclip, Plug, Scan, Search, Square, X } from 'lucide-react';
 import {
   memo,
   startTransition,
@@ -31,7 +31,7 @@ import { useChatCollaborationContext } from '../../context/ChatCollaborationCont
 import { useMentionablesQuery } from '../../hooks/useMentionablesQuery';
 import { handleAttachmentAddError } from '../../lib/attachmentErrorHandler';
 import { getCaretCoords } from '../../lib/caretPosition';
-import { COMPOSER_TOOLS, showsSearchDepth } from '../../lib/composerControls';
+import { COMPOSER_TOOLS, REASONING_TOGGLE, showsSearchDepth } from '../../lib/composerControls';
 import { connectorBrandIcon } from '../../lib/connectorBrand';
 import {
   registerDocumentSlug,
@@ -513,6 +513,8 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   const setPinnedConnector = useAgentStore((s) => s.setPinnedConnector);
   const enabledTools = useAgentStore((s) => s.enabledTools);
   const toggleTool = useAgentStore((s) => s.toggleTool);
+  const reasoningOn = useAgentStore((s) => s.reasoningOn);
+  const setReasoningOn = useAgentStore((s) => s.setReasoningOn);
   // Set while /chat/<slug> is still opening its thread; main is the draft until
   // then, so typing or sending would start a new thread (#5701). The input's
   // autoFocus re-runs once `disabled` drops.
@@ -1151,6 +1153,19 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
           : []
       )
     : null;
+  // „Gründlich nachdenken“ hält wie ein Werkzeug-Schalter bis zum Neuladen —
+  // also hier sichtbar, mit × zum Abschalten.
+  if (disabledToolChips && reasoningOn) {
+    disabledToolChips.push(
+      <ComposerToken
+        key="reasoning"
+        icon={Lightbulb}
+        label={REASONING_TOGGLE.label}
+        removeLabel={`${REASONING_TOGGLE.label} ausschalten`}
+        onRemove={() => setReasoningOn(false)}
+      />
+    );
+  }
 
   const modelPickerNode = <>{showModelPicker ? <AnimalModelPicker /> : null}</>;
 

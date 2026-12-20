@@ -160,6 +160,9 @@ interface AgentState {
   threadRoutePending: boolean;
   threadMode: ThreadMode;
   searchMode: SearchMode;
+  /** „Gründlich nachdenken“ im Composer (`REASONING_TOGGLE`). Nicht persistiert,
+   *  wie die Werkzeug-Schalter; die dauerhafte Wahl liegt in den Einstellungen. */
+  reasoningOn: boolean;
   /**
    * Notebook retrieval depth. A preference, not a filter: it says how much work
    * an answer is worth to you, which does not change per notebook, so unlike the
@@ -217,6 +220,7 @@ interface AgentState {
    *  an abandoned draft's pin out of unrelated pre-existing threads. */
   mintThreadFromDraft: (threadId: string) => void;
   toggleTool: (tool: ToolKey) => void;
+  setReasoningOn: (on: boolean) => void;
   setAllTools: (enabled: boolean) => void;
   setSelectedNotebook: (notebookId: string) => void;
   setPendingMessage: (message: string | null) => void;
@@ -317,6 +321,7 @@ export const useAgentStore = create<AgentState>()(
       threadRoutePending: false,
       threadMode: 'chat' as ThreadMode,
       searchMode: 'web' as SearchMode,
+      reasoningOn: false,
       notebookDepth: DEFAULT_NOTEBOOK_DEPTH,
       notebookSourceTiers: {},
       notebookAnswerMode: DEFAULT_NOTEBOOK_COMPOSER_MODE,
@@ -449,6 +454,8 @@ export const useAgentStore = create<AgentState>()(
       setThreadMode: (mode) => set({ threadMode: mode }),
 
       setSearchMode: (mode) => set({ searchMode: mode }),
+
+      setReasoningOn: (on) => set({ reasoningOn: on }),
 
       setNotebookDepth: (depth) => set({ notebookDepth: depth }),
       setNotebookSourceTier: (notebookId, tier) =>

@@ -13,6 +13,7 @@ import {
   connectorMentionables,
   connectorId,
   COMPOSER_TOOLS,
+  REASONING_TOGGLE,
   resolveMentionable,
   // notebookMentionables — Notebook-Modus vorerst nicht weiterverfolgt (08/2026).
   type ComposerIconKey,
@@ -148,6 +149,8 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
   const setPinnedConnector = useAgentStore((s) => s.setPinnedConnector);
   const enabledTools = useAgentStore((s) => s.enabledTools);
   const toggleTool = useAgentStore((s) => s.toggleTool);
+  const reasoningOn = useAgentStore((s) => s.reasoningOn);
+  const setReasoningOn = useAgentStore((s) => s.setReasoningOn);
 
   // Module-level list, filled by `useMentionablesSync` on the composer that owns
   // this sheet. Read during the render that opens the sheet, exactly as web's
@@ -455,8 +458,9 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
             )}
 
             <ListGroup>
-              {COMPOSER_TOOLS.map((tool, i) => {
-                const last = i === COMPOSER_TOOLS.length - 1;
+              {COMPOSER_TOOLS.map((tool) => {
+                // Die Nachdenken-Zeile darunter schließt die Gruppe.
+                const last = false;
                 if (tool.kind === 'toggle') {
                   return (
                     <ListRow
@@ -496,6 +500,19 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
                   />
                 );
               })}
+              <ListRow
+                icon="bulb-outline"
+                title={REASONING_TOGGLE.label}
+                value={REASONING_TOGGLE.description}
+                last
+                accessory={
+                  <Switch
+                    value={reasoningOn}
+                    onValueChange={setReasoningOn}
+                    trackColor={{ true: colors.primary[600], false: colors.grey[300] }}
+                  />
+                }
+              />
             </ListGroup>
           </>
         )}

@@ -155,6 +155,18 @@ export const COMPOSER_TOOLS: ComposerToolDef[] = [
   },
 ];
 
+/**
+ * „Gründlich nachdenken“: ein Schalter neben den Werkzeugen. An, schickt jede
+ * Nachricht `reasoning: 'on'` mit und der Server lässt das Modell vor der Antwort
+ * überlegen (auch bei Speed, nie bei Bienenelfe). Aus, entscheidet die Regel —
+ * es gibt deshalb kein „nie“ im Composer, das liegt in den Einstellungen.
+ * Gilt bis zum Neuladen, wie die Werkzeug-Schalter.
+ */
+export const REASONING_TOGGLE = {
+  label: 'Gründlich nachdenken',
+  description: 'Erst überlegen, dann antworten',
+} as const;
+
 export type SearchDepthIconKey = 'fast' | 'deep';
 
 export interface SearchDepthDef {

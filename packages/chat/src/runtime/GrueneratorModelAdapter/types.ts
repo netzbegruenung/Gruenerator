@@ -13,7 +13,12 @@ import type { CodeArtifact } from '../../stores/artifactLiveStore';
 import type { ToolKey, ThreadMode, SearchMode } from '../../stores/chatStore';
 import type { ConfirmActionData, DocumentCreatedData } from '../../types/messageMetadata';
 import type { ChatModelRunResult, ToolCallMessagePart } from '@assistant-ui/react';
-import type { RoleRef, BahnPayload, NotebookDepth } from '@gruenerator/contracts';
+import type {
+  RoleRef,
+  BahnPayload,
+  NotebookDepth,
+  ReasoningPreference,
+} from '@gruenerator/contracts';
 
 export type GrueneratorMessageMetadata = {
   progress?: ChatProgress;
@@ -74,6 +79,8 @@ export interface GrueneratorAdapterConfig {
   notebookMode?: NotebookDepth;
   threadMode?: ThreadMode;
   searchMode?: SearchMode;
+  /** „Gründlich nachdenken“ (`REASONING_TOGGLE`): `on`, oder fehlt — dann entscheidet der Server. */
+  reasoning?: ReasoningPreference;
   customSystemPrompt?: string | null;
   customRoleName?: string | null;
   /** Verweis auf die gewählte Rolle; der Prompttext bleibt server-seitig. */
