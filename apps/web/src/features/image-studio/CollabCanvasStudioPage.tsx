@@ -347,9 +347,10 @@ function CollabCanvasStudioContent() {
   const handleDuplicate = useCallback(async () => {
     if (!id) return;
     try {
+      // Erst offene Bearbeitungen sichern, sonst fehlt der Kopie die letzte Änderung.
+      await flushBeforeClose();
       const result = await getContractsClient().canvas.clone({ params: { id }, body: {} });
       if (result.status !== 201) throw new ApiError(result.status, `HTTP ${result.status}`);
-      await flushBeforeClose();
       void queryClient.invalidateQueries({ queryKey: ['canvas', 'list'] });
       void navigate(`/studio/canvas/${result.body.newCanvasId}`);
     } catch (err) {

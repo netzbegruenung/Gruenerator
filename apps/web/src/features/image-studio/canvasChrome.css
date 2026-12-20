@@ -83,3 +83,7 @@
   color: #ffffff;
   font-size: 14.5px;
 }
+
+.canvas-title-on-bar .ec-title-input::placeholder {
+  color: #ffffff;
+}
