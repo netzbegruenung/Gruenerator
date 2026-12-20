@@ -43,12 +43,20 @@ describe('buildPrepareStep — kein erzwungener Aufruf', () => {
 
   it('nur der Schlussschritt entzieht die Werkzeuge', () => {
     const prep = buildPrepareStep('sys', 'SUFF', 1, never);
-    expect(prep({ stepNumber: 0 })).toEqual({ toolChoice: 'none', system: 'sysSUFF' });
+    expect(prep({ stepNumber: 0 })).toEqual({
+      toolChoice: 'none',
+      system: 'sysSUFF',
+      activeTools: [],
+    });
   });
 
   it('forceFinish beendet auch vor dem letzten Schritt', () => {
     const prep = buildPrepareStep('sys', 'SUFF', 5, () => true);
-    expect(prep({ stepNumber: 0 })).toEqual({ toolChoice: 'none', system: 'sysSUFF' });
+    expect(prep({ stepNumber: 0 })).toEqual({
+      toolChoice: 'none',
+      system: 'sysSUFF',
+      activeTools: [],
+    });
   });
 });
 
@@ -63,15 +71,21 @@ describe('buildPrepareStep — welche Werkzeuge mitgehen', () => {
     expect(prep({ stepNumber: 0 })).toEqual({});
   });
 
-  it('schneidet auf JEDEM Zweig, auch auf dem Schlussschritt', () => {
+  it('schickt auf dem Schlussschritt keine Definitionen mit', () => {
     // `toolChoice: 'none'` unterdrückt den AUFRUF, nicht die Definitionen: ohne
-    // das Feld hier zahlt der Schlussschritt den vollen Katalog noch einmal.
-    const prep = buildPrepareStep('sys', 'SUFF', 1, never, undefined, scope);
+    // die leere Liste zahlt der Schlussschritt den Katalog noch einmal.
+    let reads = 0;
+    const prep = buildPrepareStep('sys', 'SUFF', 1, never, undefined, () => {
+      reads += 1;
+      return scope();
+    });
     expect(prep({ stepNumber: 0 })).toEqual({
       toolChoice: 'none',
       system: 'sysSUFF',
-      activeTools: ['gruenerator_search', 'meine_inhalte_laden'],
+      activeTools: [],
     });
+    // Der Getter läuft trotzdem: der Zusatzschritt zählt über ihn.
+    expect(reads).toBe(1);
   });
 
   it('liest den Umfang bei JEDEM Schritt neu — ein Lader wirkt sofort', () => {
@@ -168,6 +182,7 @@ describe('buildPrepareStep — one retry after a step whose calls all failed', (
     expect(prep({ stepNumber: 1, steps: [failedStep] })).toEqual({
       toolChoice: 'none',
       system: 'sysSUFF',
+      activeTools: [],
     });
   });
 });

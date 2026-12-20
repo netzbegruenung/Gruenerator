@@ -18,7 +18,7 @@ import {
   resolveLane,
 } from '../lanes.js';
 import { getDefaultModel } from '../providers.js';
-import { BALANCED_ROUTE, SPEED_ROUTE } from '../tierRoutes.js';
+import { SPEED_ROUTE } from '../tierRoutes.js';
 
 import type { LaneId } from '../lanes.js';
 
@@ -33,26 +33,6 @@ function route(type: string): { provider: string; model: string } {
 describe('the lane table', () => {
   // A verdigado alias under the Mistral provider is a 400 on every request:
   // the provider and the model of a lane have to name the same host.
-  it('routes the sharepic lanes to the Balanced route (Gemma 4 `:balanced`)', () => {
-    for (const type of [
-      'sharepic_dreizeilen',
-      'sharepic_zitat',
-      'sharepic_zitat_pure',
-      'sharepic_headline',
-      'sharepic_info',
-      'sharepic_veranstaltung',
-      'sharepic_simple',
-      'sharepic_slider',
-    ]) {
-      expect(route(type), type).toEqual({
-        provider: BALANCED_ROUTE.provider,
-        model: BALANCED_ROUTE.model,
-      });
-      // `:speed` behind `:balanced` stays in the chain although both are Melious.
-      expect(laneFallback(type as LaneId), type).toEqual(BALANCED_ROUTE.fallback);
-    }
-  });
-
   it('routes the structured-creation lanes to the Speed route (Mistral 5 Nano)', () => {
     for (const type of [
       'board_generation',
@@ -103,17 +83,13 @@ describe('the lane table', () => {
   it('routes finished texts to Gemma 4 on its primary host, with the model named', () => {
     for (const type of [
       'antrag',
-      'antrag_simple',
       'kleine_anfrage',
       'grosse_anfrage',
       'universal',
       'leichte_sprache',
-      'custom_prompt',
-      'protokoll',
       'rede',
       'wahlprogramm',
       'buergeranfragen',
-      'social',
       'social_post_edit',
       'subtitler_social',
     ]) {
@@ -150,7 +126,7 @@ describe('the lane table', () => {
   it('lets MAIN_LLM_OVERRIDE win over every row', () => {
     // Llama hat seit der Regolo-Abschaltung keinen eigenen Host mehr → Standard.
     expect(
-      laneTarget('sharepic_zitat', {}, { MAIN_LLM_OVERRIDE: 'Llama-3.3-70B-Instruct' })
+      laneTarget('board_generation', {}, { MAIN_LLM_OVERRIDE: 'Llama-3.3-70B-Instruct' })
     ).toEqual({ provider: 'mistral', model: 'Llama-3.3-70B-Instruct' });
   });
 
@@ -165,7 +141,7 @@ describe('the lane table', () => {
 
 describe('resolveLane', () => {
   it('recognises a known type', () => {
-    expect(resolveLane('sharepic_zitat')).toBe('sharepic_zitat');
+    expect(resolveLane('board_generation')).toBe('board_generation');
   });
 
   it('sends an unknown type to the default lane', () => {
@@ -214,10 +190,8 @@ describe('laneFallback', () => {
   });
 
   it('drops the primary from the chain and keeps the rest in order', () => {
-    // Short creative German is what Mistral is best at, so sharepics try it
-    // first; everything else leads with the Gemma 4 primary (gemmaHosts.ts).
+    // Chains lead with the Gemma 4 primary (gemmaHosts.ts).
     const gemma = GEMMA_31B_PRIMARY.provider;
-    expect(laneFallback('sharepic_zitat')[0]?.provider).toBe(gemma); // mistral is primary, so dropped
     expect(laneFallback('default')[0]?.provider).toBe(gemma); // mistral is primary, so dropped
     // image_picker runs on the `standard` stage, the Speed route since
     // 18.12.2026 — and carries its chain: Gemma `:speed` first.
@@ -235,7 +209,7 @@ describe('laneFallback', () => {
       { provider: 'mistral', model: 'mistral-5-nano' },
     ];
     expect(laneFallback('antrag')).toEqual(chain);
-    expect(laneFallback('social')).toEqual(chain);
+    expect(laneFallback('rede')).toEqual(chain);
   });
 
   it('gives the artefact lane the second Gemma host, then Mistral', () => {

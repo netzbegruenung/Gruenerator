@@ -19,8 +19,8 @@ import {
 } from './classes.js';
 import { ERROR_TYPES } from './constants.js';
 
-import type { ErrorClassification, RequestWithCorrelation } from './types.js';
 import type { AuthenticatedRequest } from '../../middleware/types.js';
+import type { ErrorClassification, RequestWithCorrelation } from './types.js';
 import type { Request, Response, NextFunction } from 'express';
 
 /** Request that may carry a session ID (set by session middleware) */
@@ -167,35 +167,11 @@ export function handleRouteError(
 }
 
 /**
- * Handle validation errors specifically
- */
-export function handleValidationError(res: Response, routePath: string, message: string): void {
-  const error = new ValidationError(`Validation failed: ${message}`);
-  sendErrorResponse(res, routePath, error, message, 400);
-}
-
-/**
  * Handle attachment errors specifically
  */
 export function handleAttachmentError(res: Response, routePath: string, message: string): void {
   const error = new Error(`Attachment error: ${message}`);
   handleRouteError(error, routePath, res);
-}
-
-/**
- * Wrap async route handlers with consistent error handling
- */
-export function withErrorHandler(
-  handler: (req: Request, res: Response, next?: NextFunction) => Promise<void>,
-  routePath?: string
-): (req: Request, res: Response, next: NextFunction) => Promise<void> {
-  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      await handler(req, res, next);
-    } catch (error) {
-      handleRouteError(error as Error, routePath || req.originalUrl || 'unknown', res, req);
-    }
-  };
 }
 
 /**

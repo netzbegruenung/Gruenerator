@@ -109,24 +109,14 @@ export const AI_LANES = {
 
   // — Fertige Texte. Gemma 4 schreibt das beste Deutsch; es sitzt aus demselben
   //   Grund im Synth-Slot des Chat-Loops.
-  //
-  //   Die Anträge saßen auf GPT-OSS mit der Notiz "reasoning is handled via
-  //   reasoningEffort". Auf DIESEM Pfad stimmte das nie: der Ausführungspfad
-  //   (services/ai/execution/execute.ts) reicht keine Reasoning-Option durch. Im
-  //   Streaming-Pfad (agents/langgraph/streamingProcessor.ts) gilt sie und
-  //   wird dort providerspezifisch gesetzt.
   antrag: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
-  antrag_simple: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
   kleine_anfrage: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
   grosse_anfrage: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
   universal: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
   leichte_sprache: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
-  custom_prompt: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
-  protokoll: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
   rede: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
   wahlprogramm: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
   buergeranfragen: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
-  social: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
   social_post_edit: {
     provider: GEMMA_31B_PRIMARY.provider,
     model: GEMMA_4,
@@ -211,18 +201,6 @@ export const AI_LANES = {
   gruenerator_ask: LANE,
   gruenerator_ask_grundsatz: LANE,
 
-  // — Sharepics: short creative German. Seit 19.12.2026 die Route „Balanced"
-  //   (Gemma 4 31B `:balanced`, dahinter `:speed`, Cortecs, Nano); bis dahin
-  //   Mistral Large 4 mit Gemma dahinter.
-  sharepic_dreizeilen: BALANCED_ROUTE,
-  sharepic_zitat: BALANCED_ROUTE,
-  sharepic_zitat_pure: BALANCED_ROUTE,
-  sharepic_headline: BALANCED_ROUTE,
-  sharepic_info: BALANCED_ROUTE,
-  sharepic_veranstaltung: BALANCED_ROUTE,
-  sharepic_simple: BALANCED_ROUTE,
-  sharepic_slider: BALANCED_ROUTE,
-
   // — Explainables: a source re-told in einfache Sprache as structured JSON.
   explainable: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
 
@@ -255,9 +233,8 @@ const warnedUnknown = new Set<string>();
 /**
  * The lane for a `type` string.
  *
- * Tolerant because one caller is genuinely dynamic — `PromptProcessor`'s
- * `routeType` comes from prompt-config JSON — but noisy about it, once per
- * unknown id. An unrouted type still WORKS; it just runs on `default`, and the
+ * Tolerant because some callers build the id at runtime, but noisy about it,
+ * once per unknown id. An unrouted type still WORKS; it just runs on `default`, and the
  * point of the log is that somebody chose that by not choosing.
  */
 export function resolveLane(id: string): LaneId {
