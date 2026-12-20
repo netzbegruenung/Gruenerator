@@ -30,15 +30,24 @@ import {
   toast,
 } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 
 import SettingsRow, { SettingsRowLayout } from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
+
+import { ImageTransparencyPill, ModelGradeGrid, type GradedModel } from './ModelGradeGrid';
 
 import { useModelPreferences } from '@/features/models/hooks/useModelPreferences';
 import { useSetUserDefault, useUserDefault } from '@/features/user-defaults/userDefaultsQueries';
 
 const IMAGE_KEY = ['image-model-preference'];
+const SITES_KEY = ['model-sites'];
+
+async function fetchSites() {
+  const res = await getContractsClient().modelPreferences.getSites();
+  if (res.status !== 200) throw new ApiError(res.status, 'Standorte konnten nicht geladen werden');
+  return res.body;
+}
 
 async function fetchImageModel(): Promise<ImageModelId> {
   const res = await getContractsClient().imageModelPreference.getPreference();
@@ -48,6 +57,7 @@ async function fetchImageModel(): Promise<ImageModelId> {
 
 export function prefetch(queryClient: QueryClient) {
   void queryClient.prefetchQuery({ queryKey: IMAGE_KEY, queryFn: fetchImageModel });
+  void queryClient.prefetchQuery({ queryKey: SITES_KEY, queryFn: fetchSites });
 }
 
 export default function ModelsTab() {
@@ -59,6 +69,7 @@ export default function ModelsTab() {
   const setTierModels = useSetUserDefault<'chat', 'tierModels'>();
 
   const imageModel = useQuery({ queryKey: IMAGE_KEY, queryFn: fetchImageModel });
+  const sites = useQuery({ queryKey: SITES_KEY, queryFn: fetchSites, staleTime: 10 * 60 * 1000 });
 
   const setImageModel = useMutation({
     mutationFn: async (modelId: ImageModelId) => {
@@ -77,9 +88,10 @@ export default function ModelsTab() {
     [enabledModelIds]
   );
   const pickerAnimals = visibleModelAnimals(visibleIds);
-  // Schaltbar ist jede Lane, die dieses Konto nutzen darf; Ausgewogen nicht.
-  const switchable = MODEL_ANIMALS.filter(
-    (a) => a.modelId !== AUTO_MODEL_ID && available.has(a.modelId as TextModelId)
+  // Jede Lane, die dieses Konto nutzen darf, dazu Ausgewogen (immer sichtbar,
+  // ohne Schalter): es antwortet auf `gruenerator-medium`.
+  const tierRows = MODEL_ANIMALS.filter(
+    (a) => a.modelId === AUTO_MODEL_ID || available.has(a.modelId as TextModelId)
   );
 
   const defaultModel: SelectedModel =
@@ -94,6 +106,24 @@ export default function ModelsTab() {
       toast.error('Die Auswahl konnte nicht gespeichert werden.');
     }
   };
+
+  // Je wählbarem Modell eine Karte; dasselbe Modell unter zwei Stufen nur einmal.
+  const gradedModels = useMemo<GradedModel[]>(() => {
+    const data = sites.data;
+    if (!data) return [];
+    const seen = new Set<string>();
+    return data.models.flatMap((m) => {
+      const variant = hasTierVariants(m.tier)
+        ? TIER_VARIANTS[m.tier].find((v) => v.id === m.variant)
+        : undefined;
+      const provider = data.providers.find((p) => p.id === m.provider);
+      if (!variant || !provider || seen.has(variant.name)) return [];
+      seen.add(variant.name);
+      return [{ key: `${m.tier}:${m.variant}`, name: variant.name, model: m, provider }];
+    });
+  }, [sites.data]);
+
+  const imageSite = sites.data?.images.find((i) => i.id === imageModel.data);
 
   const onPickVariant = (tier: string, variantId: string) =>
     setTierModels.mutate(
@@ -138,68 +168,86 @@ export default function ModelsTab() {
         title="Stufen"
         description="Welches Modell hinter jedem Tier steht und ob es im Chat zur Wahl steht."
       >
-        {switchable.map((animal) => {
-          const tier = animal.modelId;
+        {tierRows.map((animal) => {
+          const isAuto = animal.modelId === AUTO_MODEL_ID;
+          const tier: string = isAuto ? 'gruenerator-medium' : animal.modelId;
           const variants = hasTierVariants(tier) ? TIER_VARIANTS[tier] : null;
           const stored = hasTierVariants(tier) ? tierModels?.[tier] : undefined;
           const picked = variants?.find((v) => v.id === stored) ?? variants?.[0];
           return (
-            <SettingsRowLayout
-              key={animal.id}
-              id={`modelle.stufe.${animal.id}`}
-              title={animal.name}
-            >
-              <div className="flex items-center gap-3">
-                {variants && picked && (
-                  <Select
-                    value={picked.id}
-                    disabled={setTierModels.isPending}
-                    onValueChange={(value) => onPickVariant(tier, value)}
-                  >
-                    <SelectTrigger size="sm" aria-label={`Modell für ${animal.name}`}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {variants.map((v) => (
-                        <SelectItem key={v.id} value={v.id}>
-                          {v.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-                <Switch
-                  checked={preferences[tier]?.enabled ?? false}
-                  disabled={isSaving || !enabledModelIds}
-                  onCheckedChange={(checked) => void onToggle(tier as TextModelId, checked)}
-                  aria-label={`${animal.name} im Modellwähler zeigen`}
-                />
-              </div>
-            </SettingsRowLayout>
+            <Fragment key={animal.id}>
+              <SettingsRowLayout id={`modelle.stufe.${animal.id}`} title={animal.name}>
+                <div className="flex items-center gap-3">
+                  {variants && picked && variants.length === 1 && (
+                    <span className="text-sm text-grey-600 dark:text-grey-300">{picked.name}</span>
+                  )}
+                  {variants && picked && variants.length > 1 && (
+                    <Select
+                      value={picked.id}
+                      disabled={setTierModels.isPending}
+                      onValueChange={(value) => onPickVariant(tier, value)}
+                    >
+                      <SelectTrigger size="sm" aria-label={`Modell für ${animal.name}`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {variants.map((v) => (
+                          <SelectItem key={v.id} value={v.id}>
+                            {v.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  {!isAuto && (
+                    <Switch
+                      checked={preferences[tier as TextModelId]?.enabled ?? false}
+                      disabled={isSaving || !enabledModelIds}
+                      onCheckedChange={(checked) => void onToggle(tier as TextModelId, checked)}
+                      aria-label={`${animal.name} im Modellwähler zeigen`}
+                    />
+                  )}
+                </div>
+              </SettingsRowLayout>
+            </Fragment>
           );
         })}
       </SettingsSection>
 
       <SettingsSection title="Bilder">
         <SettingsRow id="modelle.bilder">
-          <Select
-            value={imageModel.data}
-            disabled={!imageModel.data || setImageModel.isPending}
-            onValueChange={(value) => setImageModel.mutate(value as ImageModelId)}
-          >
-            <SelectTrigger size="sm" aria-label="Bildmodell">
-              <SelectValue placeholder="Lädt …" />
-            </SelectTrigger>
-            <SelectContent>
-              {IMAGE_MODELS.map((m) => (
-                <SelectItem key={m.id} value={m.id}>
-                  {m.name} · {m.description}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="flex items-center gap-3">
+            {imageSite && (
+              <ImageTransparencyPill provider={imageSite.provider} grade={imageSite.transparency} />
+            )}
+            <Select
+              value={imageModel.data}
+              disabled={!imageModel.data || setImageModel.isPending}
+              onValueChange={(value) => setImageModel.mutate(value as ImageModelId)}
+            >
+              <SelectTrigger size="sm" aria-label="Bildmodell">
+                <SelectValue placeholder="Lädt …" />
+              </SelectTrigger>
+              <SelectContent>
+                {IMAGE_MODELS.map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    {m.name} · {m.description}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </SettingsRow>
       </SettingsSection>
+
+      {sites.data && (
+        <SettingsSection
+          title="Modelle im Vergleich"
+          description="Was eine Antwort an CO₂ und Wasser kostet, beste Note zuerst."
+        >
+          <ModelGradeGrid models={gradedModels} />
+        </SettingsSection>
+      )}
     </div>
   );
 }

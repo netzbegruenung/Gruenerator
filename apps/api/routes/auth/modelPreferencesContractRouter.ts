@@ -3,6 +3,7 @@
  *
  *   - GET   /api/auth/profile/model-preferences
  *   - PATCH /api/auth/profile/model-preferences
+ *   - GET   /api/auth/profile/model-sites
  *
  * Auth: requireAuth must be applied at /api/auth/profile before this mount.
  */
@@ -10,6 +11,7 @@
 import { modelPreferencesContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { buildModelSites } from '../../services/usage/modelSites.js';
 import {
   getAvailableModelIds,
   getModelPreferencesForUser,
@@ -39,6 +41,15 @@ export const modelPreferencesContractRouter = s.router(modelPreferencesContract,
     } catch (error) {
       log.error('[modelPreferencesContract.getPreferences] Error:', error);
       return { status: 500 as const, body: { error: 'Failed to load model preferences' } };
+    }
+  },
+
+  getSites: async () => {
+    try {
+      return { status: 200 as const, body: await buildModelSites() };
+    } catch (error) {
+      log.error('[modelPreferencesContract.getSites] Error:', error);
+      return { status: 500 as const, body: { error: 'Failed to load model sites' } };
     }
   },
 

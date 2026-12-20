@@ -40,14 +40,16 @@ function primary(tier: keyof typeof TIER_ROUTES, id: string, name: string): Tier
 
 export const TIER_VARIANTS = {
   'gruenerator-small': [
-    primary('gruenerator-small', 'gemma-eco', 'Gemma 4 · Melious Eco'),
-    { id: 'bienenelfe', name: 'Bienenelfe 1 · Hetzner', ...HETZNER_BIENENELFE },
+    primary('gruenerator-small', 'gemma-eco', 'Gemma 4 Eco'),
+    { id: 'bienenelfe', name: 'Bienenelfe 1', ...HETZNER_BIENENELFE },
   ],
+  // „Ausgewogen“ (die Auto-Policy) antwortet auf dieser Stufe.
+  'gruenerator-medium': [primary('gruenerator-medium', 'gemma-balanced', 'Gemma 4 Balanced')],
   'gruenerator-speed': [
     primary('gruenerator-speed', 'mistral-nano', 'Mistral 5 Nano'),
     {
       id: 'gemma-speed',
-      name: 'Gemma 4 · Melious Speed',
+      name: 'Gemma 4 Speed',
       provider: GEMMA_31B_ON_MELIOUS_SPEED.provider,
       model: GEMMA_31B_ON_MELIOUS_SPEED.model,
       contextWindow: GEMMA_31B_ON_MELIOUS_SPEED_CONTEXT_WINDOW,
@@ -57,7 +59,7 @@ export const TIER_VARIANTS = {
     primary('gruenerator-ultra', 'mistral-flash', 'Mistral 5 Flash'),
     {
       id: 'amazon-ergo',
-      name: 'Amazon Ergo · Melious',
+      name: 'Amazon Ergo',
       provider: 'melious',
       model: 'amazon-ergo',
       // Melious nennt kein Fenster (`/v1/models` 20.12.2026); 128k ist gesetzt,
