@@ -75,6 +75,21 @@ export const siteChatbotSettingsSchema = z.object({
 });
 export type SiteChatbotSettings = z.infer<typeof siteChatbotSettingsSchema>;
 
+/** Ein neuer Chatbot, bevor jemand etwas einstellt: im Editor wie im Chat und über MCP. */
+export function defaultSiteChatbotSettings(siteTitle: string): SiteChatbotSettings {
+  return {
+    enabled: true,
+    name: `Frag ${siteTitle}`.trim().slice(0, 60),
+    greeting: '',
+    suggestions: [],
+    voice: 'assistant',
+    model: 'gemma_balanced',
+    instructions: '',
+    notebook_ids: [],
+    show_launcher: true,
+  };
+}
+
 export const siteChatbotDayCountSchema = z.object({
   day: z.string(),
   questions: z.number().int(),

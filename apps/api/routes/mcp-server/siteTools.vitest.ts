@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   rebuild: vi.fn(),
   blogPublish: vi.fn(),
   blogDelete: vi.fn(),
+  chatbotSet: vi.fn(),
+  chatbotRemove: vi.fn(),
 }));
 
 const loose = () => z.object({}).passthrough();
@@ -27,6 +29,11 @@ vi.mock('../chat/agents/siteBlogTools.js', () => ({
   makeBlogPublishTool: () => ({ inputSchema: loose(), execute: mocks.blogPublish }),
   makeBlogDeleteTool: () => ({ inputSchema: loose(), execute: mocks.blogDelete }),
 }));
+vi.mock('../chat/agents/siteChatbotTools.js', () => ({
+  makeChatbotReadTool: () => ({ inputSchema: loose(), execute: vi.fn() }),
+  makeChatbotSetTool: () => ({ inputSchema: loose(), execute: mocks.chatbotSet }),
+  makeChatbotRemoveTool: () => ({ inputSchema: loose(), execute: mocks.chatbotRemove }),
+}));
 vi.mock('../../services/canvas/canvasRepository.js', () => ({}));
 
 import { registerSiteTools } from './siteTools.js';
@@ -37,13 +44,13 @@ type Handler = (args: Record<string, unknown>) => Promise<{
 }>;
 type Registered = { config: { annotations?: Record<string, unknown> }; h: Handler };
 
-function setup(write: boolean): Map<string, Registered> {
+function setup(write: boolean, chatbots = false): Map<string, Registered> {
   const tools = new Map<string, Registered>();
   const server = {
     registerTool: (name: string, config: Registered['config'], h: Handler) =>
       tools.set(name, { config, h }),
   } as unknown as McpServer;
-  registerSiteTools(server, { userId: 'u1', userLocale: 'de-DE', write });
+  registerSiteTools(server, { userId: 'u1', userLocale: 'de-DE', write, chatbots });
   return tools;
 }
 
@@ -88,6 +95,32 @@ describe('sites MCP tools', () => {
       await tools.get(name)!.h({ site: 'anna', artikel: 'radweg', rev: 2, confirm: true });
       expect(mock).toHaveBeenCalledOnce();
     }
+  });
+
+  it('lists the chatbot tools only for people who may use chatbots', () => {
+    expect([...setup(true)].some(([name]) => name.startsWith('chatbot_'))).toBe(false);
+    expect([...setup(false, true).keys()]).toContain('chatbot_lesen');
+    expect([...setup(false, true).keys()]).not.toContain('chatbot_einrichten');
+    const names = [...setup(true, true).keys()].filter((name) => name.startsWith('chatbot_'));
+    expect(names).toEqual(['chatbot_lesen', 'chatbot_einrichten', 'chatbot_entfernen']);
+    expect(setup(true, true).get('chatbot_einrichten')!.config.annotations?.openWorldHint).toBe(
+      true
+    );
+  });
+
+  it('sets up and removes a chatbot only with confirm=true, naming the notebooks', async () => {
+    const tools = setup(true, true);
+    const asked = await tools.get('chatbot_einrichten')!.h({ site: 'anna', notebooks: ['Kita'] });
+    expect(asked.content[0]!.text).toContain('Kita');
+    expect(asked.content[0]!.text).toContain('confirm=true');
+    expect(mocks.chatbotSet).not.toHaveBeenCalled();
+    mocks.chatbotSet.mockResolvedValue({ ok: true, note: 'gespeichert' });
+    await tools.get('chatbot_einrichten')!.h({ site: 'anna', notebooks: ['Kita'], confirm: true });
+    expect(mocks.chatbotSet).toHaveBeenCalledOnce();
+
+    const removeAsked = await tools.get('chatbot_entfernen')!.h({ site: 'anna' });
+    expect(removeAsked.content[0]!.text).toContain('confirm=true');
+    expect(mocks.chatbotRemove).not.toHaveBeenCalled();
   });
 
   it('rebuilds only with confirm=true', async () => {

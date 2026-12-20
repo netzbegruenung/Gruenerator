@@ -155,6 +155,11 @@ import {
   makeBlogWriteTool,
 } from './siteBlogTools.js';
 import {
+  makeChatbotReadTool,
+  makeChatbotRemoveTool,
+  makeChatbotSetTool,
+} from './siteChatbotTools.js';
+import {
   makeSiteCreateTool,
   makeSiteEditTool,
   makeSitePublishTool,
@@ -1317,6 +1322,13 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
       if (!state.siteScope || state.siteScope.role === 'admin') {
         tools.blog_artikel_veroeffentlichen = makeBlogPublishTool(personalCtx);
         tools.blog_artikel_loeschen = makeBlogDeleteTool(personalCtx);
+      }
+      // Der Chatbot der Website: nur wer Chatbots nutzen darf (`chatbotsEntitled`, vorerst
+      // Instanz-Admins) und nur für Admins der Website; Einrichten und Entfernen fragen.
+      if (state.chatbotsEntitled && (!state.siteScope || state.siteScope.role === 'admin')) {
+        tools.chatbot_lesen = makeChatbotReadTool(personalCtx);
+        tools.chatbot_einrichten = makeChatbotSetTool(personalCtx);
+        tools.chatbot_entfernen = makeChatbotRemoveTool(personalCtx);
       }
     }
     if (state.enabledTools?.['media'] !== false) {

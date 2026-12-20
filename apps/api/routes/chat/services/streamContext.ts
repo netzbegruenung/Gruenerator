@@ -64,6 +64,7 @@ import {
 } from '../../../services/memory/index.js';
 import { findRole, resolveCustomSystemPrompt } from '../../../services/roles/roleSystemPrompt.js';
 import { loadUserRoles } from '../../../services/roles/userRoles.js';
+import { mayUseChatbots } from '../../../services/sites/chatbot/botAccess.js';
 import { resolveSiteScope } from '../../../services/sites/siteChatScope.js';
 import { recordItemUsageSafe } from '../../../services/usage/ItemUsageService.js';
 import { gatePandaModelId } from '../../../services/user/pandaEntitlement.js';
@@ -1622,6 +1623,9 @@ async function buildStreamContextInner({
   // its site creator: it has no site editor to open a draft in (`sitesToolsAllowed`).
   if (sitesToolsAllowed(initialState.clientPlatform, rawSiteCreate)) {
     initialState.sitesEntitled = await isUserSitesEntitled(user.id).catch(() => false);
+    if (initialState.sitesEntitled) {
+      initialState.chatbotsEntitled = await mayUseChatbots(user.id).catch(() => false);
+    }
     // KI-Seitenleiste: the Website open in the editor, after the editor-role check.
     if (initialState.sitesEntitled && rawCurrentSite) {
       initialState.siteScope = await resolveSiteScope(user.id, rawCurrentSite).catch(

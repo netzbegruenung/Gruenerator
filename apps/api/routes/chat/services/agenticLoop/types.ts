@@ -310,6 +310,10 @@ export const TOOL_TIMEOUT_OVERRIDES_MS: Record<string, number> = {
   blog_artikel_schreiben: 60_000,
   blog_artikel_veroeffentlichen: 15_000,
   blog_artikel_loeschen: 15_000,
+  // Einstellungen, Notebook-Liste (Qdrant) und der Verfügbarkeits-Befund.
+  chatbot_lesen: 15_000,
+  chatbot_einrichten: 20_000,
+  chatbot_entfernen: 15_000,
 };
 
 /**

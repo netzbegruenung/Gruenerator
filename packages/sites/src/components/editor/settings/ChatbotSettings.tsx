@@ -1,4 +1,5 @@
 import {
+  defaultSiteChatbotSettings,
   SITE_CHATBOT_LIMITS,
   SITE_CHATBOT_MODEL_LABEL,
   SITE_CHATBOT_PROBLEM_MESSAGES,
@@ -23,17 +24,7 @@ function initial(chatbot: SiteChatbot | null, siteTitle: string): SiteChatbotSet
     const { url: _url, problem: _problem, ...settings } = chatbot;
     return settings;
   }
-  return {
-    enabled: true,
-    name: `Frag ${siteTitle}`.slice(0, 60),
-    greeting: '',
-    suggestions: [],
-    voice: 'assistant',
-    model: 'gemma_balanced',
-    instructions: '',
-    notebook_ids: [],
-    show_launcher: true,
-  };
+  return defaultSiteChatbotSettings(siteTitle);
 }
 
 /** „Heute 42 von 300 Fragen“: today's row is the newest, if there was a question today. */

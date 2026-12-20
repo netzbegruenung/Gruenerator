@@ -18,6 +18,11 @@ import {
   makeBlogWriteTool,
 } from '../chat/agents/siteBlogTools.js';
 import {
+  makeChatbotReadTool,
+  makeChatbotRemoveTool,
+  makeChatbotSetTool,
+} from '../chat/agents/siteChatbotTools.js';
+import {
   makeSiteCreateTool,
   makeSiteEditTool,
   makeSitePublishTool,
@@ -39,6 +44,9 @@ export const BLOG_MCP_READ_TOOL = 'blog_lesen';
 export const BLOG_MCP_WRITE_TOOL = 'blog_artikel_schreiben';
 export const BLOG_MCP_PUBLISH_TOOL = 'blog_artikel_veroeffentlichen';
 export const BLOG_MCP_DELETE_TOOL = 'blog_artikel_loeschen';
+export const CHATBOT_MCP_READ_TOOL = 'chatbot_lesen';
+export const CHATBOT_MCP_SET_TOOL = 'chatbot_einrichten';
+export const CHATBOT_MCP_REMOVE_TOOL = 'chatbot_entfernen';
 
 /** `editor_link` on any level → absolute, so the link works outside the app. */
 export function absolutizeEditorLinks(value: unknown): unknown {
@@ -121,6 +129,25 @@ const blogPublishNote = (args: ToolArgs) =>
 const blogDeleteNote = (args: ToolArgs) =>
   `Artikel „${String(args.artikel ?? '')}“ in den Papierkorb legen? Ein veröffentlichter ist sofort offline; wiederherstellen geht 30 Tage lang. Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`;
 
+const chatbotSetNote = (args: ToolArgs) => {
+  const site = String(args.site ?? '');
+  const notebooks = Array.isArray(args.notebooks) ? args.notebooks.map(String) : null;
+  const lines = [`Chatbot der Website „${site}“ einrichten bzw. ändern?`];
+  if (notebooks) {
+    lines.push(
+      notebooks.length > 0
+        ? `Er antwortet dann aus: ${notebooks.join(', ')}. Alles darin kann Besucher*innen als Quelle gezeigt werden.`
+        : 'Er bekommt kein Notebook und antwortet dann niemandem.'
+    );
+  }
+  if (args.eingeschaltet === false) lines.push('Er wird ausgeschaltet und antwortet niemandem.');
+  lines.push('Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.');
+  return lines.join(' ');
+};
+
+const chatbotRemoveNote = (args: ToolArgs) =>
+  `Chatbot der Website „${String(args.site ?? '')}“ entfernen, samt Einstellungen und Zählern? Knopf und Chat-Seite sind sofort weg. Zum Pausieren reicht chatbot_einrichten mit eingeschaltet=false. Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`;
+
 const publishNote = (args: ToolArgs) =>
   args.veroeffentlichen === false
     ? `Website „${String(args.site ?? '')}“ offline nehmen? Der Entwurf bleibt erhalten. Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`
@@ -133,9 +160,12 @@ export function registerSiteTools(
     userLocale: Parameters<typeof makeMcpPersonalCtx>[1];
     read?: boolean;
     write?: boolean;
+    /** `profileMayUseChatbots`: without it the `chatbot_*` tools are not listed. */
+    chatbots?: boolean;
   }
 ): void {
   const ctx = makeMcpPersonalCtx(opts.userId, opts.userLocale);
+  const chatbots = opts.chatbots === true;
   if (opts.read !== false) {
     registerAiTool(server, SITES_MCP_READ_TOOL, wrapped(makeSitesReadTool(ctx)), {
       title: 'Websites lesen',
@@ -149,8 +179,37 @@ export function registerSiteTools(
         'Liest den Blog einer eigenen Website. Ohne artikel: die Artikel (Id, Titel, Adresse, Status, Datum, Kategorien, Schlagwörter, rev) und die Kategorien und Schlagwörter der Website. Mit artikel (Id oder Adresse): ein Artikel ganz, der Text als Markdown, mit rev. Vor jedem Ändern, Veröffentlichen oder Löschen aufrufen: Ids und revs kommen nur von hier.',
       readOnly: true,
     });
+    if (chatbots) {
+      registerAiTool(server, CHATBOT_MCP_READ_TOOL, wrapped(makeChatbotReadTool(ctx)), {
+        title: 'Chatbot einer Website lesen',
+        description:
+          'Liest den Chatbot einer eigenen Website (beantwortet Fragen von Besucher*innen aus freigegebenen eigenen Notebooks, als Knopf auf jeder Seite und unter <Website>/chat): eingerichtet, eingeschaltet, ob er antwortet (sonst grund), name, begruessung, vorschlaege, stimme, modell, anweisungen, notebooks, knopf_auf_jeder_seite, chat_seite, Fragen heute und in sieben Tagen, dazu verfuegbare_notebooks (eigene Notebooks mit Id und Name). Nur Admins der Website. Vor jedem chatbot_einrichten aufrufen.',
+        readOnly: true,
+      });
+    }
   }
   if (opts.write !== true) return;
+  if (chatbots) {
+    registerAiTool(server, CHATBOT_MCP_SET_TOOL, wrapped(makeChatbotSetTool(ctx), chatbotSetNote), {
+      title: 'Chatbot einer Website einrichten',
+      description:
+        'Richtet den Chatbot einer eigenen Website ein oder ändert ihn; nur die genannten Felder ändern sich, ein neuer bekommt für den Rest Vorgaben. notebooks: Ids oder Namen aus verfuegbare_notebooks von chatbot_lesen, höchstens 3, ersetzt die Liste; alles darin kann Besucher*innen als Quelle gezeigt werden. eingeschaltet (false = vom Netz, Einstellungen bleiben), name (≤60), begruessung (≤300), vorschlaege (≤4 Beispielfragen, je ≤120), stimme (assistant = KI-Assistent über die Person, first_person = Ich-Form), modell (gemma_balanced, gemma_eco, mistral_nano, bienenelfe; Ausfall → Gemma 4), anweisungen (≤500, Ton und Schwerpunkte, kein Wissen), knopf_auf_jeder_seite. Nur Admins der Website. Die Antwort sagt, ob er antwortet, sonst warum nicht. Zweischrittig: ohne confirm=true kommt nur eine Bestätigungsfrage zurück, und nichts ändert sich.',
+      extraShape: CONFIRM_SHAPE,
+      // Sichtbar für alle Besucher*innen der Website.
+      openWorld: true,
+    });
+    registerAiTool(
+      server,
+      CHATBOT_MCP_REMOVE_TOOL,
+      wrapped(makeChatbotRemoveTool(ctx), chatbotRemoveNote),
+      {
+        title: 'Chatbot einer Website entfernen',
+        description:
+          'Entfernt den Chatbot einer Website samt Einstellungen und Tageszählern; Knopf und <Website>/chat sind sofort weg. Zum Pausieren stattdessen chatbot_einrichten mit eingeschaltet=false. Nur Admins der Website. Zweischrittig: ohne confirm=true kommt nur eine Bestätigungsfrage zurück.',
+        extraShape: CONFIRM_SHAPE,
+      }
+    );
+  }
   registerAiTool(server, BLOG_MCP_WRITE_TOOL, wrapped(makeBlogWriteTool(ctx)), {
     title: 'Blog-Artikel schreiben',
     description:

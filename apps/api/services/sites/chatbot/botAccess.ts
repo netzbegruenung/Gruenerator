@@ -23,12 +23,20 @@ import { owningProjectNotTrashed } from '../publishedSite.js';
  */
 export const SITE_CHATBOT_ADMIN_ONLY = true;
 
-/** Darf `userId` einen Chatbot einrichten? Die Website-Rolle prüft der Router extra. */
+type Profile = Parameters<typeof profileHasSites>[0];
+
+/**
+ * Darf diese Person Chatbots einrichten? Sites-Freischaltung, Instanz-Schalter und (solange das
+ * Gate steht) Instanz-Admin. Eine Antwort für alle Türen: Einstellungen, Chat-Werkzeuge, MCP.
+ * Die Website-Rolle (Admin) prüft jede Tür zusätzlich je Website.
+ */
+export function profileMayUseChatbots(profile: Profile): boolean {
+  if (!env.SITE_CHATBOTS_ENABLED || !profileHasSites(profile)) return false;
+  return !SITE_CHATBOT_ADMIN_ONLY || profile?.is_admin === true;
+}
+
 export async function mayUseChatbots(userId: string): Promise<boolean> {
-  if (!env.SITE_CHATBOTS_ENABLED) return false;
-  if (!SITE_CHATBOT_ADMIN_ONLY) return true;
-  const profile = await getProfileService().getProfileById(userId);
-  return profile?.is_admin === true;
+  return profileMayUseChatbots(await getProfileService().getProfileById(userId));
 }
 
 let helper: NotebookQdrantHelper | null = null;
@@ -74,9 +82,7 @@ async function judge(row: SiteChatbotRow): Promise<Verdict> {
   const ownerId = row.owner_user_id;
   if (!ownerId) return { ok: false, problem: 'not_entitled' };
   const profile = await getProfileService().getProfileById(ownerId);
-  if (!profileHasSites(profile) || (SITE_CHATBOT_ADMIN_ONLY && profile?.is_admin !== true)) {
-    return { ok: false, problem: 'not_entitled' };
-  }
+  if (!profileMayUseChatbots(profile)) return { ok: false, problem: 'not_entitled' };
   if (profile?.ai_consent_at == null) return { ok: false, problem: 'no_ai_consent' };
   const notebookIds = await usableNotebooks(ownerId, row.notebook_ids);
   if (notebookIds.length === 0) return { ok: false, problem: 'no_notebook' };
