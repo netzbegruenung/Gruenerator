@@ -1,0 +1,118 @@
+import { type SiteChatbotResponse } from '@gruenerator/contracts';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const api = vi.hoisted(() => ({
+  getSiteChatbot: vi.fn(),
+  setSiteChatbot: vi.fn(),
+  removeSiteChatbot: vi.fn(),
+}));
+
+vi.mock('@gruenerator/shared/api', () => ({ getContractsClient: () => ({ sites: api }) }));
+vi.mock('../../../hooks/useToast', () => ({
+  useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }),
+}));
+
+import { ChatbotSettings } from './ChatbotSettings';
+
+const NOTEBOOKS = [
+  { id: 'nb1', name: 'Programm' },
+  { id: 'nb2', name: 'Reden' },
+  { id: 'nb3', name: 'Presse' },
+  { id: 'nb4', name: 'Archiv' },
+];
+const reply = (patch: Partial<SiteChatbotResponse> = {}) => ({
+  status: 200,
+  body: {
+    chatbot: null,
+    notebooks: NOTEBOOKS,
+    usage: [],
+    limits: { perBotPerDay: 300 },
+    ...patch,
+  } satisfies SiteChatbotResponse,
+});
+
+function renderPanel() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <ChatbotSettings siteId="s1" siteTitle="Anna" />
+    </QueryClientProvider>
+  );
+  return userEvent.setup();
+}
+
+describe('ChatbotSettings', () => {
+  beforeEach(() => {
+    for (const fn of Object.values(api)) fn.mockReset();
+  });
+
+  it('renders nothing while Chatbots are not open to the person', async () => {
+    api.getSiteChatbot.mockResolvedValue({ status: 404, body: { error: 'nein' } });
+    renderPanel();
+    await vi.waitFor(() => expect(api.getSiteChatbot).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull();
+  });
+
+  it('sets a Chatbot up from chosen notebooks, voice, model and suggestions', async () => {
+    api.getSiteChatbot.mockResolvedValue(reply());
+    api.setSiteChatbot.mockResolvedValue(reply());
+    const user = renderPanel();
+    await user.click(await screen.findByLabelText('Programm'));
+    await user.click(screen.getByLabelText('Reden'));
+    await user.click(screen.getByLabelText('In deinem Namen (Ich-Form)'));
+    await user.selectOptions(screen.getByLabelText('Modell'), 'mistral_nano');
+    await user.type(screen.getByLabelText('Vorgeschlagene Fragen'), 'Radwege?{enter}{enter}Wo?');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(api.setSiteChatbot.mock.calls[0]?.[0]).toMatchObject({
+      params: { id: 's1' },
+      body: {
+        enabled: true,
+        name: 'Frag Anna',
+        notebook_ids: ['nb1', 'nb2'],
+        voice: 'first_person',
+        model: 'mistral_nano',
+        suggestions: ['Radwege?', 'Wo?'],
+        show_launcher: true,
+      },
+    });
+  });
+
+  it('allows at most three notebooks', async () => {
+    api.getSiteChatbot.mockResolvedValue(reply());
+    const user = renderPanel();
+    for (const name of ['Programm', 'Reden', 'Presse']) {
+      await user.click(await screen.findByLabelText(name));
+    }
+    expect(screen.getByLabelText('Archiv')).toBeDisabled();
+  });
+
+  it('names why a switched-on Chatbot does not answer, and the day count', async () => {
+    api.getSiteChatbot.mockResolvedValue(
+      reply({
+        chatbot: {
+          enabled: true,
+          name: 'Frag Anna',
+          greeting: '',
+          suggestions: [],
+          voice: 'assistant',
+          model: 'gemma_balanced',
+          instructions: '',
+          notebook_ids: ['nb1'],
+          show_launcher: true,
+          url: 'https://grsites.de/anna/chat',
+          problem: 'not_published',
+        },
+        usage: [],
+      })
+    );
+    renderPanel();
+    expect(
+      await screen.findByText('Der Chatbot erscheint, sobald die Website veröffentlicht ist.')
+    ).toBeInTheDocument();
+    expect(screen.getByText(/^Heute 0 von 300 Fragen/)).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('https://grsites.de/anna/chat')).toBeNull();
+  });
+});

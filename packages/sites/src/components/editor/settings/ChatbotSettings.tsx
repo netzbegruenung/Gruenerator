@@ -1,0 +1,308 @@
+import {
+  SITE_CHATBOT_LIMITS,
+  SITE_CHATBOT_MODEL_LABEL,
+  SITE_CHATBOT_PROBLEM_MESSAGES,
+  SITE_CHATBOT_VOICE_LABEL,
+  type SiteChatbot,
+  siteChatbotModelSchema,
+  type SiteChatbotResponse,
+  type SiteChatbotSettings,
+  siteChatbotVoiceSchema,
+} from '@gruenerator/contracts';
+import { Button, Checkbox, CopyLinkRow, Input, Label, Switch, Textarea } from '@gruenerator/ui';
+import { useId, useState } from 'react';
+
+import { useSiteChatbot } from '../../../hooks/useSiteChatbot';
+import { useToast } from '../../../hooks/useToast';
+import { handleApiError } from '../../../utils/errorHandler';
+
+const HINT = 'text-sm text-grey-600 dark:text-grey-400';
+
+function initial(chatbot: SiteChatbot | null, siteTitle: string): SiteChatbotSettings {
+  if (chatbot) {
+    const { url: _url, problem: _problem, ...settings } = chatbot;
+    return settings;
+  }
+  return {
+    enabled: true,
+    name: `Frag ${siteTitle}`.slice(0, 60),
+    greeting: '',
+    suggestions: [],
+    voice: 'assistant',
+    model: 'gemma_balanced',
+    instructions: '',
+    notebook_ids: [],
+    show_launcher: true,
+  };
+}
+
+/** „Heute 42 von 300 Fragen“: today's row is the newest, if there was a question today. */
+function todayLine(data: SiteChatbotResponse, today: string): string {
+  const row = data.usage.find((day) => day.day === today);
+  const asked = row?.questions ?? 0;
+  const week = data.usage.reduce((sum, day) => sum + day.questions, 0);
+  const open = data.usage.reduce((sum, day) => sum + day.unanswered, 0);
+  return `Heute ${asked} von ${data.limits.perBotPerDay} Fragen · 7 Tage: ${week} Fragen, ${open} ohne Antwort aus deinen Notebooks`;
+}
+
+const berlinToday = () =>
+  new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
+
+function ChatbotForm({
+  data,
+  siteTitle,
+  busy,
+  onSave,
+  onRemove,
+}: {
+  data: SiteChatbotResponse;
+  siteTitle: string;
+  busy: boolean;
+  onSave: (settings: SiteChatbotSettings) => Promise<void>;
+  onRemove: () => Promise<void>;
+}) {
+  const id = useId();
+  const [form, setForm] = useState(() => initial(data.chatbot, siteTitle));
+  const [suggestionText, setSuggestionText] = useState(form.suggestions.join('\n'));
+  const [confirming, setConfirming] = useState(false);
+  const set = <K extends keyof SiteChatbotSettings>(field: K, value: SiteChatbotSettings[K]) =>
+    setForm((prev) => ({ ...prev, [field]: value }));
+  const toggleNotebook = (notebookId: string, on: boolean) =>
+    set(
+      'notebook_ids',
+      on ? [...form.notebook_ids, notebookId] : form.notebook_ids.filter((n) => n !== notebookId)
+    );
+  const full = form.notebook_ids.length >= SITE_CHATBOT_LIMITS.notebooksMax;
+  const { chatbot } = data;
+
+  return (
+    <div className="grid gap-md">
+      <p className={HINT}>
+        Besucher*innen deiner Website stellen Fragen und bekommen Antworten mit Quellen, nur aus den
+        Notebooks, die du hier freigibst. Fragen werden nicht gespeichert, nur gezählt.
+      </p>
+      {chatbot?.enabled && chatbot.problem && (
+        <p role="status" className="text-sm font-semibold text-red-700 dark:text-red-400">
+          {SITE_CHATBOT_PROBLEM_MESSAGES[chatbot.problem]}
+        </p>
+      )}
+      {chatbot && <p className={HINT}>{todayLine(data, berlinToday())}</p>}
+      {chatbot?.url && chatbot.enabled && !chatbot.problem && (
+        <CopyLinkRow value={chatbot.url} copyLabel="Link kopieren" copiedLabel="Kopiert" />
+      )}
+      <form
+        className="grid gap-md"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const suggestions = suggestionText
+            .split('\n')
+            .map((line) => line.trim())
+            .filter(Boolean)
+            .slice(0, SITE_CHATBOT_LIMITS.suggestionsMax);
+          void onSave({ ...form, suggestions });
+        }}
+      >
+        <div className="flex items-center justify-between gap-sm">
+          <Label htmlFor={`${id}-enabled`}>Chatbot antwortet</Label>
+          <Switch
+            id={`${id}-enabled`}
+            checked={form.enabled}
+            onCheckedChange={(on) => set('enabled', on)}
+          />
+        </div>
+
+        <fieldset className="grid gap-xs">
+          <legend className="mb-xs font-semibold text-foreground">Notebooks</legend>
+          <p className={HINT}>
+            Alles in diesen Notebooks kann Besucher*innen als Quelle gezeigt werden. Höchstens{' '}
+            {SITE_CHATBOT_LIMITS.notebooksMax}.
+          </p>
+          {data.notebooks.length === 0 ? (
+            <p className={HINT}>
+              Du hast noch kein Notebook. Leg eins an und lade die Unterlagen hoch, aus denen der
+              Chatbot antworten soll.
+            </p>
+          ) : (
+            data.notebooks.map((notebook) => {
+              const checked = form.notebook_ids.includes(notebook.id);
+              return (
+                <div key={notebook.id} className="flex min-h-11 items-center gap-xs">
+                  <Checkbox
+                    id={`${id}-nb-${notebook.id}`}
+                    checked={checked}
+                    disabled={!checked && full}
+                    onCheckedChange={(on) => toggleNotebook(notebook.id, on === true)}
+                  />
+                  <Label htmlFor={`${id}-nb-${notebook.id}`} className="font-normal">
+                    {notebook.name}
+                  </Label>
+                </div>
+              );
+            })
+          )}
+        </fieldset>
+
+        <div className="grid gap-xs">
+          <Label htmlFor={`${id}-name`}>Name</Label>
+          <Input
+            id={`${id}-name`}
+            value={form.name}
+            maxLength={60}
+            required
+            onChange={(e) => set('name', e.target.value)}
+          />
+        </div>
+
+        <fieldset className="grid gap-xs">
+          <legend className="mb-xs font-semibold text-foreground">Er spricht</legend>
+          {siteChatbotVoiceSchema.options.map((voice) => (
+            <label key={voice} className="flex min-h-11 items-center gap-xs">
+              <input
+                type="radio"
+                name={`${id}-voice`}
+                value={voice}
+                checked={form.voice === voice}
+                onChange={() => set('voice', voice)}
+                className="size-4 accent-primary-600"
+              />
+              {SITE_CHATBOT_VOICE_LABEL[voice]}
+            </label>
+          ))}
+        </fieldset>
+
+        <div className="grid gap-xs">
+          <Label htmlFor={`${id}-model`}>Modell</Label>
+          <select
+            id={`${id}-model`}
+            value={form.model}
+            onChange={(e) => set('model', siteChatbotModelSchema.parse(e.target.value))}
+            aria-describedby={`${id}-model-hint`}
+            className="min-h-11 rounded-md border border-grey-300 bg-background px-sm text-foreground dark:border-grey-600"
+          >
+            {siteChatbotModelSchema.options.map((model) => (
+              <option key={model} value={model}>
+                {SITE_CHATBOT_MODEL_LABEL[model]}
+              </option>
+            ))}
+          </select>
+          <p id={`${id}-model-hint`} className={HINT}>
+            Fällt das Modell aus, antwortet Gemma 4.
+          </p>
+        </div>
+
+        <div className="grid gap-xs">
+          <Label htmlFor={`${id}-greeting`}>Begrüßung</Label>
+          <Textarea
+            id={`${id}-greeting`}
+            value={form.greeting}
+            maxLength={300}
+            rows={2}
+            onChange={(e) => set('greeting', e.target.value)}
+          />
+        </div>
+
+        <div className="grid gap-xs">
+          <Label htmlFor={`${id}-suggestions`}>Vorgeschlagene Fragen</Label>
+          <Textarea
+            id={`${id}-suggestions`}
+            value={suggestionText}
+            rows={3}
+            aria-describedby={`${id}-suggestions-hint`}
+            onChange={(e) => setSuggestionText(e.target.value)}
+          />
+          <p id={`${id}-suggestions-hint`} className={HINT}>
+            Eine Frage pro Zeile, höchstens {SITE_CHATBOT_LIMITS.suggestionsMax}.
+          </p>
+        </div>
+
+        <div className="grid gap-xs">
+          <Label htmlFor={`${id}-instructions`}>Hinweise für den Chatbot</Label>
+          <Textarea
+            id={`${id}-instructions`}
+            value={form.instructions}
+            maxLength={500}
+            rows={3}
+            aria-describedby={`${id}-instructions-hint`}
+            onChange={(e) => set('instructions', e.target.value)}
+          />
+          <p id={`${id}-instructions-hint`} className={HINT}>
+            Etwa Ton oder Schwerpunkte. Die Quellen ersetzen sie nicht: geantwortet wird nur aus den
+            Notebooks.
+          </p>
+        </div>
+
+        <div className="flex items-center justify-between gap-sm">
+          <Label htmlFor={`${id}-launcher`}>Knopf auf jeder Seite</Label>
+          <Switch
+            id={`${id}-launcher`}
+            checked={form.show_launcher}
+            onCheckedChange={(on) => set('show_launcher', on)}
+          />
+        </div>
+
+        <div className="flex flex-wrap gap-xs">
+          <Button type="submit" disabled={busy}>
+            Speichern
+          </Button>
+          {chatbot &&
+            (confirming ? (
+              <>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={busy}
+                  onClick={() => void onRemove()}
+                >
+                  Wirklich entfernen
+                </Button>
+                <Button type="button" variant="ghost" onClick={() => setConfirming(false)}>
+                  Abbrechen
+                </Button>
+              </>
+            ) : (
+              <Button type="button" variant="ghost" onClick={() => setConfirming(true)}>
+                Chatbot entfernen
+              </Button>
+            ))}
+        </div>
+      </form>
+    </div>
+  );
+}
+
+export function ChatbotSettings({ siteId, siteTitle }: { siteId: string; siteTitle: string }) {
+  const { data, isLoading, save, remove, isBusy } = useSiteChatbot(siteId);
+  const toast = useToast();
+
+  if (isLoading) {
+    return (
+      <div className="h-11 animate-pulse rounded-lg bg-grey-100 dark:bg-grey-800" aria-hidden />
+    );
+  }
+  if (!data) return null;
+
+  return (
+    <ChatbotForm
+      key={data.chatbot ? 'set' : 'new'}
+      data={data}
+      siteTitle={siteTitle}
+      busy={isBusy}
+      onSave={async (settings) => {
+        try {
+          await save(settings);
+          toast.success('Chatbot gespeichert');
+        } catch (err) {
+          handleApiError(err, toast);
+        }
+      }}
+      onRemove={async () => {
+        try {
+          await remove();
+          toast.success('Chatbot entfernt');
+        } catch (err) {
+          handleApiError(err, toast);
+        }
+      }}
+    />
+  );
+}

@@ -8,6 +8,7 @@ const hoisted = vi.hoisted(() => ({
   check: vi.fn(),
   role: { current: 'admin' as 'admin' | 'editor' },
   openSupport: { current: null as (() => void) | null },
+  chatbotAvailable: { current: false },
 }));
 
 vi.mock('@gruenerator/shared/api', () => ({
@@ -28,6 +29,14 @@ vi.mock('../legal/LegalPanel', () => ({
   LegalPanel: () => <p>Impressum-Formular</p>,
 }));
 vi.mock('./DomainSettings', () => ({ DomainSettings: () => null }));
+// The Chatbot form has its own tests (ChatbotSettings.vitest.tsx).
+vi.mock('./ChatbotSettings', () => ({ ChatbotSettings: () => <p>Chatbot-Formular</p> }));
+vi.mock('../../../hooks/useSiteChatbot', () => ({
+  useSiteChatbot: () => ({
+    data: hoisted.chatbotAvailable.current ? { chatbot: null } : null,
+    available: hoisted.chatbotAvailable.current,
+  }),
+}));
 // One live article puts „Blog“ into the header menu, and so into the panel.
 vi.mock('../../../blog/blogApi', () => ({ useLatestPostsPreview: () => [{ slug: 'a' }] }));
 vi.mock('../../../SitesContext', () => ({
@@ -49,6 +58,7 @@ describe('SettingsPanel', () => {
     hoisted.site.current = { id: 's1', subdomain: 'anna', last_published: null, legal: null };
     hoisted.role.current = 'admin';
     hoisted.openSupport.current = null;
+    hoisted.chatbotAvailable.current = false;
     useEditorStore.setState({ focusedField: null });
     useEditorPrefs.setState({ multiPage: false, layers: false });
   });
@@ -63,6 +73,18 @@ describe('SettingsPanel', () => {
     expect(screen.getByRole('button', { name: /^Adresse/ })).toHaveTextContent('grsites.de/anna');
     expect(screen.getByRole('button', { name: /^Impressum/ })).toHaveTextContent('Fehlt');
     expect(screen.queryByRole('heading', { name: 'Hilfe' })).toBeNull();
+  });
+
+  it('shows „Chatbot“ only while Chatbots are open to the person', async () => {
+    renderWithDraft(<SettingsPanel />);
+    expect(screen.queryByRole('button', { name: /^Chatbot/ })).toBeNull();
+  });
+
+  it('opens the Chatbot settings from its row', async () => {
+    hoisted.chatbotAvailable.current = true;
+    const { user } = renderWithDraft(<SettingsPanel />);
+    await user.click(screen.getByRole('button', { name: /^Chatbot/ }));
+    expect(screen.getByText('Chatbot-Formular')).toBeInTheDocument();
   });
 
   it('keeps „Mehrere Seiten“ off for a one-pager until switched on', async () => {
