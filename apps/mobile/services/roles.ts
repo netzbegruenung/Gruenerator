@@ -21,7 +21,7 @@ export interface ProfileDefaults {
   hasChosenRole: boolean;
   /**
    * Serverseitige DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md),
-   * `null` bis geladen — autoritativ für den clientseitigen Ultra-One-Shot-Reset.
+   * `null` bis geladen; der Client nutzt es derzeit nicht mehr.
    */
   modelCostRestricted: boolean | null;
 }

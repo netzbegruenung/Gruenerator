@@ -1,3 +1,5 @@
+import { TIER_ROUTES } from './routes.js';
+
 export type TextProvider = 'mistral' | 'litellm' | 'melious' | 'greenpt' | 'cortecs' | 'hetzner';
 export type ImageBackend = 'hosted' | 'melious';
 
@@ -103,8 +105,8 @@ export const MODEL_OPTIONS: ModelOption[] = [
     // Seit 07.11.2026 Gemma 4 31B über Melious `:eco` (berget/SE), vorher
     // `mistral-small-3.2` auf Cortecs, bis 29.08.2026 gpt-oss 120B (#3064).
     // Begründung und Messung: `SMALL_ANSWER_LANE` in apps/api.
-    model: 'gemma-4-31b:eco',
-    provider: 'melious',
+    model: TIER_ROUTES['gruenerator-small'].model,
+    provider: TIER_ROUTES['gruenerator-small'].provider,
     icon: 'zap',
     region: 'self-hosted',
   },
@@ -113,8 +115,11 @@ export const MODEL_OPTIONS: ModelOption[] = [
     id: 'gruenerator-medium',
     name: 'Mittel',
     description: 'Ausgewogen, für den Alltag',
-    model: 'gemma-4-31b-it',
-    provider: 'cortecs',
+    // Modell und Anbieter kommen aus der Route. Bis 19.12.2026 stand hier
+    // Cortecs `gemma-4-31b-it`, die API fuhr „Mittel" aber schon auf Melious
+    // `:balanced`; der alte Wert steht in `formerModels` (gespeicherte Agents).
+    model: TIER_ROUTES['gruenerator-medium'].model,
+    provider: TIER_ROUTES['gruenerator-medium'].provider,
     icon: 'server',
     region: 'self-hosted',
   },
@@ -124,8 +129,8 @@ export const MODEL_OPTIONS: ModelOption[] = [
     name: 'Ultra',
     description: 'Denkt gründlich',
     // Seit 18.12.2026 Mistral 5 Flash, vorher Mistral Large 4.
-    model: 'mistral-5-flash',
-    provider: 'mistral',
+    model: TIER_ROUTES['gruenerator-ultra'].model,
+    provider: TIER_ROUTES['gruenerator-ultra'].provider,
     icon: 'sparkles',
     region: 'eu',
   },
@@ -134,8 +139,8 @@ export const MODEL_OPTIONS: ModelOption[] = [
     id: 'gruenerator-speed',
     name: 'Speed',
     description: 'Antwortet sofort',
-    model: 'mistral-5-nano',
-    provider: 'mistral',
+    model: TIER_ROUTES['gruenerator-speed'].model,
+    provider: TIER_ROUTES['gruenerator-speed'].provider,
     icon: 'zap',
     region: 'eu',
   },
@@ -149,8 +154,8 @@ export const MODEL_OPTIONS: ModelOption[] = [
     // Accounts, die ein Admin nach der Schulung freigeschaltet hat (auf der
     // Instanz `bgst` standardmäßig); `offByDefault` hält sie aus dem
     // Agent-Editor und aus den Standard-Präferenzen.
-    model: 'deepseek-v4.1-flash',
-    provider: 'melious',
+    model: TIER_ROUTES['gruenerator-panda'].model,
+    provider: TIER_ROUTES['gruenerator-panda'].provider,
     icon: 'brain',
     region: 'eu',
     offByDefault: true,
@@ -164,8 +169,8 @@ export const MODEL_OPTIONS: ModelOption[] = [
     // Instanz-Admins und den Dev-Bypass (apps/api/services/user/testLaneEntitlement.ts).
     // Seit 19.12.2026 Bienenelfe 1 (Aleph Alpha) bei Hetzner. Das Modell
     // dahinter wechselt mit dem Test; die Kennung bleibt.
-    model: 'Aleph-Alpha/Bienenelfe-1',
-    provider: 'hetzner',
+    model: TIER_ROUTES['gruenerator-test'].model,
+    provider: TIER_ROUTES['gruenerator-test'].provider,
     icon: 'server',
     region: 'eu',
     offByDefault: true,

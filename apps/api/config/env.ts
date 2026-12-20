@@ -318,10 +318,8 @@ const envSchema = z.object({
   // https://api.melious.ai/v1. The default model includes the documented
   // `:balanced` is the default routing flavor for chat.
   MELIOUS_API_KEY: z.string().optional(),
-  MELIOUS_DEFAULT_MODEL: z.string().optional(),
   // GreenPT — OpenAI-compatible, https://api.greenpt.ai/v1
   GREENPT_API_KEY: z.string().optional(),
-  GREENPT_DEFAULT_MODEL: z.string().optional(),
   // Cortecs Sky Inference — OpenAI-kompatibler Router, seit 21.08.2026 der Host
   // der Gemma-Lane (`provider: 'cortecs'`). Vermittelt an Unteranbieter und
   // nennt den gewählten im Header `x-cortecs-provider`; `gemma-4-26b-a4b-it`

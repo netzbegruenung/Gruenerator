@@ -18,12 +18,11 @@
  * derive them from their own configuration, never from a request body.
  */
 
-import { GEMMA_31B_ALTERNATE, GEMMA_31B_ON_CORTECS, GEMMA_31B_PRIMARY } from './gemmaHosts.js';
+import { GEMMA_31B_ON_CORTECS, GEMMA_31B_PRIMARY } from './gemmaHosts.js';
 import { intermediateLane } from './intermediateLanes.js';
 import { MELIOUS_WIDE_MODEL } from './meliousThinkingFetch.js';
-import { currentRestrictLarge4, filterLarge4Stages, isLarge4Target } from './modelCostPolicy.js';
-import { MISTRAL_LARGE_4, type ModelRef } from './models.js';
-import { ECO_ROUTE, SPEED_ROUTE } from './tierRoutes.js';
+import { type ModelRef } from './models.js';
+import { BALANCED_ROUTE, ECO_ROUTE, SPEED_ROUTE } from './tierRoutes.js';
 
 import type { ProviderName } from './providers.js';
 
@@ -39,7 +38,6 @@ export interface LaneConfig {
   readonly fallback?: readonly ModelRef[];
 }
 
-const MISTRAL_LARGE = MISTRAL_LARGE_4.model;
 /** Gemma 4, dichtes 31B — Provider UND Modellname kommen aus `gemmaHosts.ts`,
  *  der einen Stelle, die den Host wählt. Nicht hier benennen: die beiden Hosts
  *  schreiben denselben Modellnamen verschieden, ein hart notierter Name
@@ -64,8 +62,11 @@ export const AI_LANES = {
    * PDF generation died. The artefact lanes were moved to Medium 3.5 for that
    * reason; the fallthrough now lands somewhere that can satisfy the mode it
    * promises.
+   *
+   * Seit 19.12.2026 die Route „Speed" (Mistral 5 Nano, Ausweich Gemma `:speed`
+   * und Cortecs) — Mistral Large 4 ist aus dem Routing.
    */
-  default: { provider: 'mistral', model: MISTRAL_LARGE },
+  default: SPEED_ROUTE,
 
   // — Notebook / QA. Gemma 4 seit 12.10.2026 (Kosten), vorher Mistral Medium 3.5;
   //   Mistral bleibt über `laneFallback` der letzte Ausweich.
@@ -108,24 +109,14 @@ export const AI_LANES = {
 
   // — Fertige Texte. Gemma 4 schreibt das beste Deutsch; es sitzt aus demselben
   //   Grund im Synth-Slot des Chat-Loops.
-  //
-  //   Die Anträge saßen auf GPT-OSS mit der Notiz "reasoning is handled via
-  //   reasoningEffort". Auf DIESEM Pfad stimmte das nie: der Ausführungspfad
-  //   (services/ai/execution/execute.ts) reicht keine Reasoning-Option durch. Im
-  //   Streaming-Pfad (agents/langgraph/streamingProcessor.ts) gilt sie und
-  //   wird dort providerspezifisch gesetzt.
   antrag: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
-  antrag_simple: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
   kleine_anfrage: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
   grosse_anfrage: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
   universal: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
   leichte_sprache: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
-  custom_prompt: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
-  protokoll: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
   rede: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
   wahlprogramm: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
   buergeranfragen: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
-  social: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
   social_post_edit: {
     provider: GEMMA_31B_PRIMARY.provider,
     model: GEMMA_4,
@@ -176,8 +167,8 @@ export const AI_LANES = {
   //   (#5842), Melious lieferte danach in 10–14 s. Das grössere Output-Budget in
   //   services/ai/config.ts gehört weiter dazu.
   doc_generation: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
-  board_generation: { provider: 'mistral', model: MISTRAL_LARGE },
-  canvas_ai_suggest: { provider: 'mistral', model: MISTRAL_LARGE },
+  board_generation: SPEED_ROUTE,
+  canvas_ai_suggest: SPEED_ROUTE,
   // — Editor-Op-Planer (board/sheet/presentation), der `edit_document`-
   //   Werkzeug im agentischen Loop (#3426). Erzwungener Tool-Call wie die
   //   Zeilen darüber; alle drei planten vorher auf einer privaten Kette
@@ -188,16 +179,17 @@ export const AI_LANES = {
   //   in vertauschter Reihenfolge gegenüber der alten privaten Kette. Sheet
   //   und Presentation waren zuvor auf Mistral GEPINNT ohne Ausweichkette
   //   ("fail loudly" statt leise herabzustufen) — eine Lane hat dafür kein
-  //   Feld, sie bekommen jetzt dieselbe generische Ausweichkette.
-  editor_ops_board: { provider: 'mistral', model: MISTRAL_LARGE },
-  editor_ops_sheet: { provider: 'mistral', model: MISTRAL_LARGE },
-  editor_ops_presentation: { provider: 'mistral', model: MISTRAL_LARGE },
+  //   Feld, sie bekommen jetzt dieselbe Ausweichkette. Seit 19.12.2026 alle
+  //   auf der Route Speed (Mistral 5 Nano).
+  editor_ops_board: SPEED_ROUTE,
+  editor_ops_sheet: SPEED_ROUTE,
+  editor_ops_presentation: SPEED_ROUTE,
   // PDF-Editor: Formularfelder aus dem Chat füllen (set_field), gleiche Route wie die
   // anderen Editor-Op-Planer.
-  pdf_field_fill: { provider: 'mistral', model: MISTRAL_LARGE },
+  pdf_field_fill: SPEED_ROUTE,
   // Reisekosten: Felder eines hochgeladenen Gliederungs-Formulars den Abrechnungswerten
   // zuordnen und seine Sätze lesen — einmal je Upload, dieselbe Aufgabe wie pdf_field_fill.
-  reisekosten_formular: { provider: 'mistral', model: MISTRAL_LARGE },
+  reisekosten_formular: SPEED_ROUTE,
 
   // — Fast helper tasks. Alle auf der `standard`-Stufe (Route „Speed"), samt
   //   ihrer Ausweichkette: kurze Ausgabe, aber nutzersichtbare Latenz. Ein Edit
@@ -208,17 +200,6 @@ export const AI_LANES = {
   image_picker: LANE,
   gruenerator_ask: LANE,
   gruenerator_ask_grundsatz: LANE,
-
-  // — Sharepics: short creative German. Mistral Medium 3.5 writes noticeably
-  //   better slogans and quotes here than GPT-OSS.
-  sharepic_dreizeilen: { provider: 'mistral', model: MISTRAL_LARGE },
-  sharepic_zitat: { provider: 'mistral', model: MISTRAL_LARGE },
-  sharepic_zitat_pure: { provider: 'mistral', model: MISTRAL_LARGE },
-  sharepic_headline: { provider: 'mistral', model: MISTRAL_LARGE },
-  sharepic_info: { provider: 'mistral', model: MISTRAL_LARGE },
-  sharepic_veranstaltung: { provider: 'mistral', model: MISTRAL_LARGE },
-  sharepic_simple: { provider: 'mistral', model: MISTRAL_LARGE },
-  sharepic_slider: { provider: 'mistral', model: MISTRAL_LARGE },
 
   // — Explainables: a source re-told in einfache Sprache as structured JSON.
   explainable: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
@@ -236,8 +217,8 @@ export const AI_LANES = {
 
   // — Browser-Agent (`services/browser-agent`, browser-use): jeder Schritt
   //   trägt einen Screenshot im Prompt. `:speed` (infercom/DE, ~130k Fenster)
-  //   gemessen; `:balanced` (FI-Knoten, ~45k) lief im Browser-Spike in
-  //   Zeitüberschreitungen. Rückfall über `laneFallback` (cortecs, mistral).
+  //   gemessen; `:balanced` (damals FI-Knoten, ~45k; seit 12/2026 FR mit
+  //   ≥121k, aber langsam) lief im Browser-Spike in Zeitüberschreitungen. Rückfall über `laneFallback` (cortecs, mistral).
   browser_agent: { provider: 'melious', model: MELIOUS_WIDE_MODEL },
 } as const satisfies Record<string, LaneConfig>;
 
@@ -252,9 +233,8 @@ const warnedUnknown = new Set<string>();
 /**
  * The lane for a `type` string.
  *
- * Tolerant because one caller is genuinely dynamic — `PromptProcessor`'s
- * `routeType` comes from prompt-config JSON — but noisy about it, once per
- * unknown id. An unrouted type still WORKS; it just runs on `default`, and the
+ * Tolerant because some callers build the id at runtime, but noisy about it,
+ * once per unknown id. An unrouted type still WORKS; it just runs on `default`, and the
  * point of the log is that somebody chose that by not choosing.
  */
 export function resolveLane(id: string): LaneId {
@@ -282,22 +262,10 @@ export function laneTarget(
 
   const mainOverride = environment.MAIN_LLM_OVERRIDE;
   if (mainOverride) {
-    // DE-Modellkosten-Regel gilt auch für den Operator-Override: ein Large-4-
-    // Name wird im beschränkten Kontext auf Gemma umgebogen.
-    if (currentRestrictLarge4() && isLarge4Target(providerForModel(mainOverride), mainOverride)) {
-      return { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model };
-    }
     return { provider: providerForModel(mainOverride), model: mainOverride };
   }
 
   const model = overrides.model ?? row.model;
-  // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): eine Lane, die
-  // fest auf Large 4 zeigt (default, board_generation, editor_ops_*, sharepic_*,
-  // …), läuft im beschränkten Kontext auf dem Gemma-Primär — interne Aufrufe
-  // erhalten keine Ultra-Freigabe, auch nicht in einem Ultra-Chat.
-  if (currentRestrictLarge4() && isLarge4Target(row.provider, model)) {
-    return { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model };
-  }
   return { provider: row.provider, model };
 }
 
@@ -366,38 +334,30 @@ export function providerForModel(modelName = ''): ProviderName {
  * worauf ein Ausweich antwortet.
  */
 export const GENERIC_FALLBACK: readonly ModelRef[] = [
-  { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model },
-  { provider: GEMMA_31B_ALTERNATE.provider, model: GEMMA_31B_ALTERNATE.model },
-  { provider: MISTRAL_LARGE_4.provider, model: MISTRAL_LARGE_4.model },
-];
-
-/** Die Sharepic-Kette: Mistral führt, weil kurzes kreatives Deutsch seine Stärke ist. */
-const SHAREPIC_FALLBACK: readonly ModelRef[] = [
-  { provider: MISTRAL_LARGE_4.provider, model: MISTRAL_LARGE_4.model },
-  { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model },
-  { provider: GEMMA_31B_ALTERNATE.provider, model: GEMMA_31B_ALTERNATE.model },
-];
+  { provider: BALANCED_ROUTE.provider, model: BALANCED_ROUTE.model },
+  ...BALANCED_ROUTE.fallback,
+].filter(
+  // Eine Stufe je Vertragspartner: `:speed` bei Melious ist derselbe Anbieter
+  // wie der Primär (die Route führt es für sich, der Loop und die Siblings
+  // nehmen es), und ein zweites Modell dort teilt seinen Ausfall.
+  (stage, i, all) => all.findIndex((other) => other.provider === stage.provider) === i
+);
 
 /**
- * `GENERIC_FALLBACK` für den aktuellen Request-Kontext. DE-Modellkosten-Regel:
- * im beschränkten Kontext entfällt die Large-4-Stufe — bei Ausfall zunächst die
- * verfügbaren Gemma-Varianten, danach ein verständlicher Fehler statt einer
- * kostenpflichtigen Hochstufung.
- */
-export function genericFallbackForContext(): readonly ModelRef[] {
-  return filterLarge4Stages(GENERIC_FALLBACK);
-}
-
-/**
- * Failover order after the primary. Two chains: sharepics lead with Mistral
- * because short creative German is what it is best at, everything else leads
- * with the fastest capable lane. Every stage names its model; the primary's
- * provider is left out (a second model there shares its outage). Im
- * beschränkten DE-Kontext entfällt die Large-4-Stufe.
+ * Failover order after the primary. Eine Zeile mit eigener Kette (die Routen in
+ * `tierRoutes.ts`) fährt sie, sonst `GENERIC_FALLBACK`. Every stage names its
+ * model. Bei der generischen Kette entfällt der Anbieter des Primärs (ein
+ * zweites Modell dort teilt seinen Ausfall); eine eigene Kette hat ihre
+ * Stufen selbst gewählt — Balanced führt `:speed` bei Melious hinter
+ * `:balanced` bewusst, anderer Upstream —, dort entfällt nur das Ziel des
+ * Primärs selbst.
  */
 export function laneFallback(lane: LaneId): readonly ModelRef[] {
   const row: LaneConfig = AI_LANES[lane];
-  const chain =
-    row.fallback ?? (lane.startsWith('sharepic_') ? SHAREPIC_FALLBACK : GENERIC_FALLBACK);
-  return filterLarge4Stages(chain.filter((stage) => stage.provider !== row.provider));
+  const chain = row.fallback
+    ? row.fallback.filter(
+        (stage) => !(stage.provider === row.provider && stage.model === row.model)
+      )
+    : GENERIC_FALLBACK.filter((stage) => stage.provider !== row.provider);
+  return chain;
 }

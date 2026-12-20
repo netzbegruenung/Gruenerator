@@ -4,7 +4,11 @@ import {
   type FormState,
   type ScheduleState,
 } from '@gruenerator/shared/grueneratoren';
-import { isModelEnabledByDefault, TEXT_MODELS } from '@gruenerator/shared/models';
+import {
+  isModelEnabledByDefault,
+  TEXT_MODELS,
+  tierIdForStoredModel,
+} from '@gruenerator/shared/models';
 
 /** Dieselbe Modellauswahl wie im Chat-Composer, aus dem Katalog. */
 export const MODEL_OPTIONS = TEXT_MODELS.filter((m) => isModelEnabledByDefault(m.id));
@@ -35,9 +39,8 @@ export function taskInstructionTooLong(form: FormState): boolean {
 
 /** Das gespeicherte {model, provider}-Paar zurück auf eine Katalog-Id. */
 export function currentModelId(form: Pick<FormState, 'model' | 'provider'>): string | null {
-  return (
-    MODEL_OPTIONS.find((m) => m.model === form.model && m.provider === form.provider)?.id ?? null
-  );
+  const tierId = tierIdForStoredModel(form.model, form.provider);
+  return MODEL_OPTIONS.find((m) => m.id === tierId)?.id ?? null;
 }
 
 export interface CustomRecipeOption {

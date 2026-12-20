@@ -29,12 +29,16 @@
  *   node scripts/generate-models.mjs           # write the JSON
  *   node scripts/generate-models.mjs --check   # exit 1 if the committed JSON is stale
  */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import {
   constStringArray,
   fail,
   findDeclaration,
   objectEntries,
   parse,
+  REPO_ROOT,
   ts,
   unwrap,
 } from './lib/ast.mjs';
@@ -43,17 +47,13 @@ import { runGenerator } from './lib/audit.mjs';
 const SRC = {
   chatProviders: 'apps/api/routes/chat/agents/providers.ts',
   intermediate: 'apps/api/services/ai/intermediateLanes.ts',
-  // Wer Gemma 4 bedient, steht seit dem 25.08.2026 nur noch hier; die
-  // Lane-Konfigurationen in `chatProviders` leiten Provider, Modellname,
-  // Kontextfenster und Ausweich-Kennung daraus ab. Ohne diese Quelle liest
-  // der Generator dort Property-Zugriffe auf einen Namen, den er nicht kennt.
-  gemmaHosts: 'apps/api/services/ai/gemmaHosts.ts',
-  // Der Modellkatalog (`MISTRAL_5_FLASH`, `PANDA` …), seit 12/2026 die eine
-  // Stelle, an der ein Routing-Ziel seinen Modellnamen bekommt.
-  modelCatalog: 'apps/api/services/ai/models.ts',
-  // Die benannten Routen Speed und Eco (`SPEED_ROUTE`, `ECO_ROUTE`), seit
-  // 18.12.2026; Lanes und Zwischenstufen zeigen auf sie.
-  tierRoutes: 'apps/api/services/ai/tierRoutes.ts',
+  // Wer Gemma 4 bedient, die Modellkonstanten und die benannten Routen stehen
+  // seit 19.12.2026 als reine Daten in @gruenerator/core (apps/api re-exportiert
+  // nur noch). Die AST-Quellen unten lösen Namen daraus auf; die Stufen des
+  // Modellwählers liest `loadTierRoutes` direkt aus den Routen.
+  gemmaHosts: 'packages/core/src/models/gemmaHosts.ts',
+  modelCatalog: 'packages/core/src/models/specs.ts',
+  tierRoutes: 'packages/core/src/models/routes.ts',
   aiLanes: 'apps/api/services/ai/lanes.ts',
   transcription: 'apps/api/services/transcription/providerPolicy.ts',
   voxtral: 'apps/api/services/voice/mistralVoiceService.ts',
@@ -254,6 +254,13 @@ function resolveObjectLiteral(sf, node, seen = new Set()) {
  * point of naming them.
  */
 function readLane(sf, node, relFile, what) {
+  // A lane that points at a named route (`standard: SPEED_ROUTE`): the route
+  // data is loaded, not read as literals — its primary is built by a helper call.
+  const named = unwrap(node);
+  if (named && ts.isIdentifier(named) && coreRoutes[named.text]?.model) {
+    const { provider, model } = coreRoutes[named.text];
+    return { provider, model };
+  }
   // Auch aus einer Querverweis-Quelle: `standard: SPEED_ROUTE` (tierRoutes.ts).
   const obj = resolveObjectLiteral(sf, node);
   if (!obj) {
@@ -302,109 +309,53 @@ function constString(sf, name, relFile) {
   return value;
 }
 
-// ── AVAILABLE_MODELS ────────────────────────────────────────────────────────
+// ── The picker tiers ────────────────────────────────────────────────────────
 
 /**
- * The chat model registry, including the entries added by assignment after the
- * object literal (`AVAILABLE_MODELS['gruenerator-ultra'] = …`). The three
- * size lanes the picker offers are all defined that way, so an extractor that
- * only reads the literal would return exactly the rows nobody asks about.
+ * The tier routes (`TIER_ROUTES` in packages/core/src/models/routes.ts), loaded
+ * from the real data instead of read as literals: the picker lanes in the API
+ * derive their model, window and fallback from them, so the routes ARE the
+ * answer. The four files are pure data (no env, no node imports — a guard test
+ * in apps/api keeps that true), so they are transpiled to CommonJS and run in
+ * memory; nothing else of the app is executed.
  */
-function readAvailableModels(sf) {
-  const decl = findDeclaration(sf, 'AVAILABLE_MODELS');
-  if (!decl || !ts.isObjectLiteralExpression(decl)) {
-    fail(SRC.chatProviders, 'AVAILABLE_MODELS', 'an object literal keyed by model id');
-  }
-
-  const raw = new Map();
-  for (const [key, value] of objectEntries(decl)) raw.set(key, value);
-
-  // `AVAILABLE_MODELS['id'] = <expr>` statements further down the file.
-  const assignments = [];
-  const visit = (node) => {
-    if (
-      ts.isBinaryExpression(node) &&
-      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-      ts.isElementAccessExpression(node.left) &&
-      ts.isIdentifier(node.left.expression) &&
-      node.left.expression.text === 'AVAILABLE_MODELS'
-    ) {
-      const key = resolveString(sf, node.left.argumentExpression);
-      if (key) assignments.push([key, unwrap(node.right)]);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sf);
-  for (const [key, value] of assignments) raw.set(key, value);
-
-  /** Resolve one entry to `{ kind, … }`, following identifiers and aliases. */
-  const resolveConfig = (node, seen = new Set()) => {
-    const n = unwrap(node);
-    if (!n) return undefined;
-    if (ts.isIdentifier(n)) {
-      if (seen.has(`id:${n.text}`)) return undefined;
-      seen.add(`id:${n.text}`);
-      const own = findDeclaration(sf, n.text);
-      if (own) return resolveConfig(own, seen);
-      for (const cross of crossFileSources) {
-        const found = findDeclaration(cross, n.text);
-        if (found) return resolveConfig(found, seen);
+function loadTierRoutes() {
+  const dir = 'packages/core/src/models';
+  const cache = new Map();
+  const load = (name) => {
+    if (cache.has(name)) return cache.get(name).exports;
+    const source = readFileSync(path.join(REPO_ROOT, dir, `${name}.ts`), 'utf-8');
+    const { outputText } = ts.transpileModule(source, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    });
+    const module = { exports: {} };
+    cache.set(name, module);
+    const localRequire = (spec) => {
+      const match = /^\.\/(\w+)\.js$/.exec(spec);
+      if (!match) {
+        throw new Error(`${dir}/${name}.ts imports "${spec}" — core model files must stay pure.`);
       }
-      return undefined;
-    }
-    // `AVAILABLE_MODELS['gruenerator-ultra'] = AVAILABLE_MODELS['mistral-medium-3.5']`
-    if (ts.isElementAccessExpression(n)) {
-      const key = resolveString(sf, n.argumentExpression);
-      if (!key || seen.has(`key:${key}`)) return undefined;
-      seen.add(`key:${key}`);
-      return resolveConfig(raw.get(key), seen);
-    }
-    if (!ts.isObjectLiteralExpression(n)) return undefined;
-    const props = objectEntries(n);
-    const kind = resolveString(sf, props.get('kind'));
-    if (kind === 'overflow') {
-      return {
-        kind,
-        primary: readLane(sf, props.get('primary'), SRC.chatProviders, 'primary'),
-        overflow: readLane(sf, props.get('overflow'), SRC.chatProviders, 'overflow'),
-      };
-    }
-    const provider = resolveString(sf, props.get('provider'));
-    const model = resolveString(sf, props.get('model'));
-    if (!provider || !model) return undefined;
-    const fallback = resolveString(sf, props.get('fallback'));
-    return { kind: 'single', provider, model, fallback };
+      return load(match[1]);
+    };
+    new Function('module', 'exports', 'require', outputText)(module, module.exports, localRequire);
+    return module.exports;
   };
-
-  const models = new Map();
-  for (const key of raw.keys()) {
-    const config = resolveConfig(raw.get(key));
-    if (config) models.set(key, config);
-  }
-  return models;
+  const routes = load('routes');
+  if (!routes.TIER_ROUTES) fail(SRC.tierRoutes, 'TIER_ROUTES', 'an exported route table');
+  return routes;
 }
 
-/** A registry id → the rows it contributes, its `fallback` pointer followed. */
-function fromRegistry(models, id, roleForFallback = 'fallback') {
-  const config = models.get(id);
-  if (!config) {
-    fail(SRC.chatProviders, `AVAILABLE_MODELS['${id}']`, 'a resolvable model configuration');
-  }
-  const where = `${SRC.chatProviders} AVAILABLE_MODELS['${id}']`;
-  if (config.kind === 'overflow') {
-    return [
-      entry(config.primary.provider, config.primary.model, where),
-      entry(config.overflow.provider, config.overflow.model, where, 'overflow'),
-    ];
-  }
-  const rows = [entry(config.provider, config.model, where)];
-  if (config.fallback) {
-    const target = models.get(config.fallback);
-    if (!target || target.kind !== 'single') {
-      fail(SRC.chatProviders, `fallback '${config.fallback}'`, 'a single-provider entry');
-    }
-    rows.push(entry(target.provider, target.model, where, roleForFallback));
-  }
+/** The loaded core route exports (`SPEED_ROUTE`, `TIER_ROUTES` …), set by `generate()`. */
+let coreRoutes = {};
+
+/** A picker tier → the rows it contributes: the route primary and its stream fallback. */
+function fromTierRoute(routes, id) {
+  const route = routes[id];
+  if (!route) fail(SRC.tierRoutes, `TIER_ROUTES['${id}']`, 'a route');
+  const where = `${SRC.tierRoutes} TIER_ROUTES['${id}']`;
+  const rows = [entry(route.provider, route.model, where)];
+  const next = route.streamFallback ?? route.fallback[0];
+  if (next) rows.push(entry(next.provider, next.model, where, 'fallback'));
   return rows;
 }
 
@@ -429,7 +380,8 @@ function generate() {
   const transcription = parse(SRC.transcription);
   const catalog = parse(SRC.catalog);
 
-  const models = readAvailableModels(chat);
+  coreRoutes = loadTierRoutes();
+  const tierRoutes = coreRoutes.TIER_ROUTES;
 
   // Intermediate lanes — one object literal keyed by lane id.
   const laneDecl = findDeclaration(lanes, 'INTERMEDIATE_LANES');
@@ -537,22 +489,22 @@ function generate() {
     {
       id: 'chat',
       task: 'Chat & Texte (Standard, Ausgewogen)',
-      models: fromRegistry(models, 'gruenerator-medium'),
+      models: fromTierRoute(tierRoutes, 'gruenerator-medium'),
     },
     {
       id: 'sparsam',
       task: 'Stromsparende Antworten (Supergrün)',
-      models: fromRegistry(models, 'gruenerator-small'),
+      models: fromTierRoute(tierRoutes, 'gruenerator-small'),
     },
     {
       id: 'schnell',
       task: 'Schnelle Antworten (Speed)',
-      models: fromRegistry(models, 'gruenerator-speed'),
+      models: fromTierRoute(tierRoutes, 'gruenerator-speed'),
     },
     {
       id: 'gruendlich',
       task: 'Gründliche Antworten (Ultra)',
-      models: fromRegistry(models, 'gruenerator-ultra'),
+      models: fromTierRoute(tierRoutes, 'gruenerator-ultra'),
     },
     {
       id: 'zusammenfassen',

@@ -11,7 +11,6 @@ import {
   type Citation as ChatCitation,
   type FallbackInfo,
 } from '../hooks/useChatGraphStream';
-import { isOneShotUltraResetDue } from '../lib/modelCostClient';
 import { notifyWarning } from '../lib/notify';
 import { AUTO_MODEL_ID, resolveAutoModel } from '../lib/resolveAutoModel';
 import { parseSSELine } from '../lib/sseParser';
@@ -794,15 +793,6 @@ export function createNotebookModelAdapter(
       callbacks.onComplete?.(metadata);
       console.debug('[Notebook] ⏱ onComplete callback: %.1fms', performance.now() - tCb0);
 
-      // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): Ultra gilt
-      // nur für EINE Nachricht — nach ABSCHLUSS des Zuges fällt eine
-      // ausdrückliche Ultra-Wahl auch im Notebook (Web und Mobile, die
-      // beide diesen Adapter nutzen) auf „Automatisch" zurück. Zentral hier,
-      // damit keine Notebook-Oberfläche den Reset vergisst (Review #6639 R4).
-      const agentState = useAgentStore.getState();
-      if (isOneShotUltraResetDue(agentState.selectedModel, agentState.selectedModelSource)) {
-        useAgentStore.setState({ selectedModel: AUTO_MODEL_ID, selectedModelSource: 'restored' });
-      }
       console.debug(`[Notebook] ⏱ Total: ${Math.round(performance.now() - c0)}ms`);
     } else if (accumulatedText && streamErrorEncountered) {
       // Partial answer + a stream error: the text must NOT be presented as

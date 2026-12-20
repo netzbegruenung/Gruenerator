@@ -50,36 +50,6 @@ export function isExcludedTextModel(model: string): boolean {
   return EXCLUDED_TEXT_MODEL.test(model);
 }
 
-/**
- * Die eine benannte Ausnahme: DeepSeek v4.1 Flash auf der Lane „Panda".
- *
- * Entschieden am 01.10.2026: Accounts, die nach einer Schulung von einem
- * Instanz-Admin freigeschaltet wurden (auf `bgst` standardmäßig), dürfen eine
- * chinesische Modellfamilie bewusst wählen. Das ist eine ausgewiesene Wahl im
- * Modellwähler, nie ein Default, nie ein Ausweichziel einer anderen Lane.
- *
- * Deshalb steht die Ausnahme HIER als Name und nicht in der Regex oben:
- * `isExcludedTextModel` sperrt DeepSeek weiter überall (Playground-Liste,
- * Provider-Defaults, `AI_LANES`), und der Wächter in
- * routes/chat/agents/providers.vitest.ts lässt das Modell genau an der Lane
- * `gruenerator-panda` und ihrem GreenPT-Geschwister zu.
- */
-export const PANDA_LANE_MODEL = 'deepseek-v4.1-flash';
-
-/**
- * Die zweite benannte Ausnahme, und sie hängt an der ersten: GLM-5.3 auf
- * Melious ist der Ausweich der Lane „Panda" — nur dort, nie wählbar, nie
- * Ausweich einer anderen Lane.
- *
- * Entschieden am 19.11.2026: Wer Panda freigeschaltet bekommen hat, hat die
- * chinesische Modellfamilie bewusst gewählt; fällt DeepSeek aus, bleibt der
- * Zug in derselben Wahl. Für alle anderen gilt die Sperre unverändert.
- *
- * Warum GLM und nicht `deepseek-v4.1-flash-1017`: gemessen am 19.11.2026 streamt
- * GLM-5.3 auf Melious Werkzeugargumente (rund 500 Chunks, längste Pause 1,1 s),
- * die 1017-Fassung puffert sie wie Panda selbst (14–18 s Stille).
- *
- * Der Wächter in routes/chat/agents/providers.vitest.ts lässt das Modell genau
- * in der Loop-Kette von Panda zu.
- */
-export const PANDA_FALLBACK_MODEL = 'glm-5.3';
+// Die beiden benannten Ausnahmen stehen als Daten in @gruenerator/core/models
+// (specs.ts), weil die Routen sie tragen; die Sperre selbst bleibt hier.
+export { PANDA_FALLBACK_MODEL, PANDA_LANE_MODEL } from '@gruenerator/core/models';
