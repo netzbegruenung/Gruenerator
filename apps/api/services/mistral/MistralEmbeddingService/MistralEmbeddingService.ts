@@ -90,9 +90,7 @@ export class MistralEmbeddingService {
     }
 
     // Generate new embedding using client
-    console.log(
-      `[MistralEmbeddingService] Generating embedding for "${query.substring(0, 50)}..."`
-    );
+    console.log(`[MistralEmbeddingService] Generating embedding (${query.length} chars)`);
     const startTime = Date.now();
     const embedding = await this.client.generateEmbedding(query);
     const duration = Date.now() - startTime;
