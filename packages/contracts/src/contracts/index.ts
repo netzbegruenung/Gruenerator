@@ -57,7 +57,6 @@ export { voiceContract } from './voiceContract.js';
 export { speechContract } from './speechContract.js';
 export { imagePickerContract } from './imagePickerContract.js';
 export { sharepicContract } from './sharepicContract.js';
-export { sharepicTextContract } from './sharepicTextContract.js';
 export { unsplashContract } from './unsplashContract.js';
 export { notificationsContract } from './notificationsContract.js';
 export { memoryContract, type MemoryContract } from './memoryContract.js';

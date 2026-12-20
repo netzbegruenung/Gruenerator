@@ -9,10 +9,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** Titles handed to db.update().set(), in order. */
 const written: string[] = [];
+/** Tag lists handed to db.update().set(), in order. */
+const taggedWith: string[][] = [];
 
 /** Rows the conditional UPDATE reports back. `[]` = another writer had won
  *  (the thread carries a title nobody asked us to replace). */
 let updateResult: unknown[] = [{ id: 't' }];
+/** Makes the tag UPDATE throw, as a dropped connection would. */
+let failTagWrite = false;
 /** Rows the "is this thread still unnamed?" SELECT reports back. */
 let unnamedRows: unknown[] = [{ title: null }];
 
@@ -20,8 +24,15 @@ function makeDb() {
   return {
     update: () => {
       const chain: Record<string, unknown> = {
-        set: (values: { title?: string }) => {
+        set: (values: { title?: string; tags?: string[] }) => {
           if (typeof values.title === 'string') written.push(values.title);
+          const tags = (values as { tags?: unknown }).tags;
+          if (Array.isArray(tags)) {
+            if (failTagWrite) {
+              chain.returning = () => Promise.reject(new Error('connection lost'));
+            }
+            taggedWith.push(tags as string[]);
+          }
           return chain;
         },
         where: () => chain,
@@ -65,6 +76,8 @@ function answering(content: string | null) {
 
 beforeEach(() => {
   written.length = 0;
+  taggedWith.length = 0;
+  failTagWrite = false;
   updateResult = [{ id: 't' }];
   unnamedRows = [{ title: null }];
 });
@@ -255,6 +268,37 @@ describe('generateThreadTitle', () => {
 
     expect(title).toBe('Die Protokolle vom 30. Juni');
     expect(written[0]).toBe('Die Protokolle vom 30. Juni');
+  });
+
+  it('takes title and tags from ONE model call', async () => {
+    answering('Pendlerpauschale Höhe\n["pendlerpauschale","steuern"]');
+    await generateThreadTitle('t-9', 'Wie hoch ist die Pendlerpauschale?', ANSWER, {
+      waitForAi: true,
+    });
+
+    expect(executeProvider).toHaveBeenCalledTimes(1);
+    expect(written[1]).toBe('Pendlerpauschale Höhe');
+    expect(taggedWith).toEqual([['pendlerpauschale', 'steuern']]);
+  });
+
+  it('still writes the AI title when storing the tags fails', async () => {
+    failTagWrite = true;
+    answering('Pendlerpauschale Höhe\n["pendlerpauschale","steuern"]');
+    await generateThreadTitle('t-11', 'Wie hoch ist die Pendlerpauschale?', ANSWER, {
+      waitForAi: true,
+    });
+
+    expect(written[1]).toBe('Pendlerpauschale Höhe');
+  });
+
+  it('keeps the title when the answer carries no tag line', async () => {
+    answering('Pendlerpauschale Höhe');
+    await generateThreadTitle('t-10', 'Wie hoch ist die Pendlerpauschale?', ANSWER, {
+      waitForAi: true,
+    });
+
+    expect(written[1]).toBe('Pendlerpauschale Höhe');
+    expect(taggedWith).toEqual([]);
   });
 
   it('returns the title it wrote, so a route can hand it to the client', async () => {

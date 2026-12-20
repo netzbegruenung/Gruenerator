@@ -348,7 +348,7 @@ export function GeneralStory({ data }: { data: GeneralData }) {
               >
                 <p>{`So viel CO₂ wie ${carTrip(usage.emissionsG)} Autofahrt.`}</p>
               </Receipt>
-              <Note>{`${formatPercent(usage.measuredShare)} des Stroms wurden gemessen, der Rest ist geschätzt.`}</Note>
+              <Note>{`${formatPercent(usage.measuredShare)} des Stroms melden die Anbieter selbst, den Rest rechnen wir hoch. Beides sind Schätzungen.`}</Note>
               <SinceNote />
             </>
           )

@@ -17,6 +17,13 @@ import { beforeEach, describe, it, expect, vi } from 'vitest';
 const getProfileByIdMock = vi.fn();
 const updateUserDefaultMock = vi.fn();
 
+const isTestLaneEntitledMock = vi.fn(async () => false);
+vi.mock('./testLaneEntitlement.js', () => ({
+  TEST_MODEL_ID: 'gruenerator-test',
+  isTestLaneEntitled: (...args: unknown[]) => isTestLaneEntitledMock(...(args as [])),
+  gateTestModelId: async (id: unknown) => id,
+}));
+
 vi.mock('./ProfileService.js', () => ({
   getProfileService: () => ({
     getProfileById: getProfileByIdMock,
@@ -34,6 +41,35 @@ import {
 beforeEach(() => {
   getProfileByIdMock.mockReset();
   updateUserDefaultMock.mockReset();
+  isTestLaneEntitledMock.mockReset();
+  isTestLaneEntitledMock.mockResolvedValue(false);
+});
+
+describe('the test lane', () => {
+  it('stays off for an account without the right, whatever it stored', async () => {
+    getProfileByIdMock.mockResolvedValue({
+      user_defaults: { models: { 'gruenerator-test': { enabled: true } } },
+    });
+    const prefs = await getModelPreferencesForUser('user-1');
+    expect(prefs['gruenerator-test'].enabled).toBe(false);
+  });
+
+  it('is on for an admin, who can still hide it', async () => {
+    isTestLaneEntitledMock.mockResolvedValue(true);
+    getProfileByIdMock.mockResolvedValue({ user_defaults: {} });
+    expect((await getModelPreferencesForUser('admin'))['gruenerator-test'].enabled).toBe(true);
+    getProfileByIdMock.mockResolvedValue({
+      user_defaults: { models: { 'gruenerator-test': { enabled: false } } },
+    });
+    expect((await getModelPreferencesForUser('admin'))['gruenerator-test'].enabled).toBe(false);
+  });
+
+  it('refuses to switch it on without the right', async () => {
+    await expect(setModelPreference('user-1', 'gruenerator-test', true)).rejects.toThrow(
+      'instance admins'
+    );
+    expect(updateUserDefaultMock).not.toHaveBeenCalled();
+  });
 });
 
 describe('modelPreferences', () => {

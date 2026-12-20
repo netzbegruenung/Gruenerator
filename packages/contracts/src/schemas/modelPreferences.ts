@@ -20,6 +20,8 @@ export const modelIdSchema = z.enum([
   'greenpt',
   // Additiv seit 18.12.2026 (Hase im Modellwähler).
   'gruenerator-speed',
+  // Additiv seit 19.12.2026: Testroute, nur Admins und Dev-Bypass.
+  'gruenerator-test',
   // Veraltet — nur noch entgegengenommen, nicht mehr angeboten.
   'mistral-medium-3.5',
   'litellm',

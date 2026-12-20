@@ -71,7 +71,16 @@ export const agentFrontmatterSchema = z.object({
   model: z.string().min(1),
   defaultModel: z.string().min(1).optional(),
   // legacy: Regolo removed 2026-09-30, kept so stored rows still parse
-  provider: z.enum(['mistral', 'anthropic', 'litellm', 'regolo', 'melious', 'greenpt', 'cortecs']),
+  provider: z.enum([
+    'mistral',
+    'anthropic',
+    'litellm',
+    'regolo',
+    'melious',
+    'greenpt',
+    'cortecs',
+    'hetzner',
+  ]),
   params: agentParamsSchema,
   openingMessage: z.string(),
   welcomeQuestion: z.string().optional(),

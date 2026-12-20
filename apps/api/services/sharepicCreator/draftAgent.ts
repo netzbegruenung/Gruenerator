@@ -39,7 +39,7 @@ import {
 import { createLogger } from '../../utils/logger.js';
 import { GEMMA_31B_ON_MELIOUS_SPEED } from '../ai/gemmaHosts.js';
 import { aiObject, type AiObjectCall } from '../ai/generate.js';
-import { MISTRAL_LARGE_4 } from '../ai/models.js';
+import { MISTRAL_5_NANO } from '../ai/models.js';
 import { getUnsplashService } from '../unsplash/UnsplashApiService.js';
 
 import { weekdayId } from './briefFacts.js';
@@ -115,10 +115,12 @@ export const PINNED = GEMMA_31B_ON_MELIOUS_SPEED;
 /** Gemma on Melious knows on and off only; any level is the same think (09.11.2026). */
 const REASONING = 'medium' as const;
 /** Another model for a draft Gemma could not finish — not just its other host. Keeps
- *  its own low reasoning: the rescue is the fast way out, not a second long think. */
+ *  its own low reasoning: the rescue is the fast way out, not a second long think.
+ *  Mistral 5 Nano since 19.12.2026 (was Large 4); the Balanced route's own Gemma
+ *  stage would be the family that just failed, so the rescue skips it. */
 // Nur `{provider, model}`: der Katalogeintrag trägt auch `contextWindow`, das
 // in `pinned` nichts verloren hat.
-const RESCUE = { provider: MISTRAL_LARGE_4.provider, model: MISTRAL_LARGE_4.model } as const;
+const RESCUE = { provider: MISTRAL_5_NANO.provider, model: MISTRAL_5_NANO.model } as const;
 const RESCUE_ATTEMPTS = 2;
 
 /** No slide with a background kind and typed items: nothing the person asked for went wrong. */

@@ -17,9 +17,8 @@ import {
 } from '@gruenerator/contracts';
 import { IMAGE_MODEL_BY_ID } from '@gruenerator/shared/models';
 
-import { currentRestrictLarge4 } from '../ai/modelCostPolicy.js';
-
 import { createLogger } from '../../utils/logger.js';
+import { currentRestrictImageCost } from '../ai/modelCostPolicy.js';
 import { serializeLayout } from '../flux/flux3Boxes.js';
 // DB-freie Modellwahl (flux/referenceImages) — NICHT user/imageModelPreference:
 // das würde den ProfileService samt DB/Qdrant in reine Modellwahl-Module
@@ -41,7 +40,7 @@ const log = createLogger('sharepicCreator:scene');
  * Hintergrundgenerierung ist kein bewusster BFL-Wunsch.
  */
 export function sceneModel(hasReference = false) {
-  if (!currentRestrictLarge4()) return IMAGE_MODEL_BY_ID['flux-pro'];
+  if (!currentRestrictImageCost()) return IMAGE_MODEL_BY_ID['flux-pro'];
   // DE-Kontext: referenzabhängig über die zentrale Wahl (deImageEditModel) —
   // ohne Referenzbild FLUX.2 [klein] über Melious; MIT Referenz (Personenfoto)
   // BFL Flux Klein, denn Melious lehnt Referenzbilder ab.

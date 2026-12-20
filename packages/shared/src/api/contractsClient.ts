@@ -297,7 +297,6 @@ const NAMESPACES = {
   imageEdit: { contract: 'imageEditContract', opts: 'plain' },
   sharepicCreator: { contract: 'sharepicCreatorContract', opts: 'plain' },
   sharepicVorlagen: { contract: 'sharepicVorlagenContract', opts: 'plain' },
-  sharepicText: { contract: 'sharepicTextContract', opts: 'plain' },
   adminVorlagen: { contract: 'adminVorlagenContract', opts: 'plain' },
   userTemplates: { contract: 'userTemplatesContract', opts: 'plain' },
   sharedTemplate: { contract: 'sharedTemplateContract', opts: 'plain' },

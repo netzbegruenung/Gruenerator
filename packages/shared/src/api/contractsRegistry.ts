@@ -87,7 +87,6 @@ import {
   researchContract,
   sharedTemplateContract,
   sharepicCreatorContract,
-  sharepicTextContract,
   sharepicVorlagenContract,
   sharesReadContract,
   sheetsContract,
@@ -207,7 +206,6 @@ export type ContractRegistryName =
   | 'researchContract'
   | 'sharedTemplateContract'
   | 'sharepicCreatorContract'
-  | 'sharepicTextContract'
   | 'sharepicVorlagenContract'
   | 'sharesReadContract'
   | 'sheetsContract'
@@ -323,7 +321,6 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   researchContract,
   sharedTemplateContract,
   sharepicCreatorContract,
-  sharepicTextContract,
   sharepicVorlagenContract,
   sharesReadContract,
   sheetsContract,
