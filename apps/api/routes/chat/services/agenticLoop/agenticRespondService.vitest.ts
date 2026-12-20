@@ -289,7 +289,7 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
       { ...baseParams(fakeState(), 'x'.repeat(4000), 'Kurze Frage?'), sse },
       fakeDeps({
         provider: 'mistral',
-        modelName: 'mistral-large-4',
+        modelName: 'mistral-5-flash',
         onLoop: (p) => {
           p.onRepairWriterUnhealthy?.('synth_stall');
           p.onRepairWriterUnhealthy?.('synth_empty');
@@ -297,21 +297,22 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
       })
     );
     expect(slowVerdicts.map((v) => `${v.provider}/${v.model}:${v.reason}`)).toEqual([
-      'mistral/mistral-large-4:synth_stall',
-      'mistral/mistral-large-4:synth_empty',
+      'mistral/mistral-5-nano:synth_stall',
+      'mistral/mistral-5-nano:synth_empty',
     ]);
   });
 
   it('vermerkt die Stufe des Index — ein Index ausserhalb der Leiter zählt nicht', async () => {
-    // Jede Lane ausser Melious-Gemma bekommt Gemma :speed dahinter
-    // (UNIFIED_LANE_FALLBACKS).
+    // Ultra (Mistral 5 Flash) fährt die Kette seiner Route: Gemma :balanced
+    // dahinter (seit 19.12.2026; vorher die gemeinsame Gemma :speed). Lanes ohne
+    // eigene Route bekommen UNIFIED_LANE_FALLBACKS.
     slowVerdicts.length = 0;
     const { sse } = fakeSse();
     await streamAgenticResponse(
       { ...baseParams(fakeState(), 'x'.repeat(4000), 'Kurze Frage?'), sse },
       fakeDeps({
         provider: 'mistral',
-        modelName: 'mistral-large-4',
+        modelName: 'mistral-5-flash',
         onLoop: (p) => {
           p.onLaneUnhealthy?.(0, 'stall');
           p.onLaneUnhealthy?.(1, 'stall');
@@ -319,8 +320,8 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
       })
     );
     expect(slowVerdicts.map((v) => `${v.provider}/${v.model}:${v.reason}`)).toEqual([
-      'mistral/mistral-large-4:unified:stall',
-      'melious/gemma-4-31b:speed:unified:stall',
+      'mistral/mistral-5-flash:unified:stall',
+      'melious/gemma-4-31b:balanced:unified:stall',
     ]);
   });
 });
@@ -349,7 +350,7 @@ describe('streamAgenticResponse — synth fallback window (#4201)', () => {
       },
       fakeDeps({
         provider: 'mistral',
-        modelName: 'mistral-large-4',
+        modelName: 'mistral-5-flash',
         contextWindow: 262_144,
         onLoop: (p) => (seen = p),
       })

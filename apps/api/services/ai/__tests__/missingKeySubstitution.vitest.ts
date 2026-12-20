@@ -74,22 +74,6 @@ describe('substituteMissingKey', () => {
     ).rejects.toThrow('MELIOUS_API_KEY not set');
   });
 
-  // Review #6723: the Melious default is configurable; a non-Gemma default is not Gemma.
-  it('does not treat a non-Gemma MELIOUS_DEFAULT_MODEL as Gemma', async () => {
-    configured.add('cortecs');
-    vi.resetModules();
-    vi.stubEnv('MELIOUS_DEFAULT_MODEL', 'deepseek-v4.1-flash');
-    try {
-      const { getModel } = await import('../providers.js');
-      const model = getModel('melious', 'deepseek-v4.1-flash', { substituteMissingKey: true });
-      expect(calls).toEqual([]);
-      expect(model).toMatchObject({ provider: 'melious', modelId: 'deepseek-v4.1-flash' });
-    } finally {
-      vi.unstubAllEnvs();
-      vi.resetModules();
-    }
-  });
-
   it('does not send Melious Gemma to Mistral when Cortecs is missing too', async () => {
     configured.add('mistral');
     const { getModel } = await import('../providers.js');

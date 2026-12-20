@@ -775,6 +775,7 @@ function EditorContent() {
     onRename: (title) => void handleTitleChange(title),
     history: { canUndo, canRedo, undo, redo },
     onShare: !isGuest && canEdit ? () => setShowShareModal(true) : undefined,
+    onInsertText: editor ? (text) => editor.insertInlineContent(text) : undefined,
     // The chat has its own floating pill, in the app too.
     actions: [
       ...(!isGuest

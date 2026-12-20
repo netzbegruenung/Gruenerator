@@ -108,15 +108,27 @@ export function isPdfTableCsvName(name: string): boolean {
 
 /**
  * Hat dieses PDF eine Tabelle als CSV neben sich (Namen aus `pdfTableFileName`)?
- * Dann wird sie gerechnet, und Auszüge aus dem PDF-Text dürfen nicht als Quelle
- * daneben liegen: live 01.12.2026 las das Modell sonst 34-mal `dokumente_lesen`
- * und zählte selbst, statt `tabelle_auswerten` zu rufen — beim CSV-Upload
- * verhindert das derselbe Filter über den Dateinamen.
+ * Dann wird sie gerechnet, und ihre Zeilen dürfen nicht als Quelle daneben
+ * liegen: live 01.12.2026 las das Modell sonst 34-mal `dokumente_lesen` und
+ * zählte selbst, statt `tabelle_auswerten` zu rufen. Der Fließtext des PDFs
+ * bleibt Quelle (`withoutTableRows`) — bis 12/2026 fiel das ganze PDF weg, und
+ * auf „Was ist das für ein Dokument?" kam „du hast kein Dokument angehängt".
  */
 export function isPdfWithTableCsv(title: string, attachmentNames: readonly string[]): boolean {
   if (!PDF_EXT.test(title)) return false;
   const prefix = `${title.replace(PDF_EXT, '')} (Tabelle`;
   return attachmentNames.some((n) => n.startsWith(prefix) && n.endsWith(').csv'));
+}
+
+/** Der Text ohne Pipe-Tabellenzeilen: was von einem PDF-Auszug neben seiner
+ *  gerechneten Tabelle (`isPdfWithTableCsv`) zitierbar bleibt. */
+export function withoutTableRows(text: string): string {
+  return text
+    .split('\n')
+    .filter((line) => !TABLE_ROW.test(line) && !SEPARATOR.test(line))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 /** Das PDF unter `pdfNames`, aus dessen Tabelle `name` abgeleitet ist, sonst null. */

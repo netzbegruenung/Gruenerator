@@ -57,8 +57,9 @@ interface UserProfileState {
    * Serverseitig ermittelte DE-Modellkosten-Regel (Plan
    * 2026-12-15-de-modellkosten.md): `true`, wenn für dieses Konto Large 4 nur
    * bei ausdrücklicher Ultra-Wahl erlaubt ist. Kommt mit der user-defaults-
-   * Antwort (`modelCostRestricted`) und ist autoritativ für den Ultra-One-
-   * Shot-Reset — `null` heisst „noch nicht geladen" (Fallback: Locale-Näherung).
+   * Antwort (`modelCostRestricted`); der Client liest sie derzeit nicht mehr
+   * (Ultra läuft auf Mistral 5 Flash, der Ultra-One-Shot-Reset ist weg) —
+   * `null` heisst „noch nicht geladen".
    */
   modelCostRestricted: boolean | null;
 }

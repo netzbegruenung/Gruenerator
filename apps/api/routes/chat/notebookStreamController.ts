@@ -25,7 +25,6 @@ import {
 } from '../../services/recipes/resolveRecipeBody.js';
 import { withRetry } from '../../services/search/searchRetryStrategy.js';
 import { resolveNotebookTier } from '../../services/user/pandaEntitlement.js';
-import { markUltraExplicit } from '../../services/ai/modelCostPolicy.js';
 import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { ThreadId, UserId } from '../../utils/types/branded.js';
@@ -158,13 +157,6 @@ router.post(
       return;
     }
 
-    // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): explizite
-    // Ultra-Wahl auch im Notebook freigeben — aber nur als gemeinsame
-    // Bedingung (Quelle 'user' + Modell 'gruenerator-ultra'); die Notebook-
-    // Suchtiefe allein oder ein gespeicherter Wert nie.
-    markUltraExplicit(
-      req.body.modelSelectionSource === 'user' && req.body.model === 'gruenerator-ultra'
-    );
     const {
       messages: rawMessages,
       collectionId,

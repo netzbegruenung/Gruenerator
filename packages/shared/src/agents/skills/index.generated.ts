@@ -260,6 +260,22 @@ export const SKILLS = [
     modelOnly: true,
   },
   {
+    identifier: 'gruenerator-universal',
+    title: 'Mit Tabellen arbeiten',
+    description:
+      'Welches Werkzeug bei Tabellen was kann: Excel-/CSV-Datei als Tabelle übernehmen, ändern, lesen, auswerten. Nutzen, wenn eine angehängte Tabellendatei in eine Tabelle soll oder eine Tabelle bearbeitet wird.',
+    iconKey: 'PiChartBar',
+    avatar: '📊',
+    backgroundColor: '#316049',
+    mention: 'tabellen',
+    skillCategory: 'dokumente',
+    audience: 'all',
+    promptTemplate: 'Mach aus dieser Datei eine Tabelle: ',
+    rolle: 'methode',
+    modelOnly: true,
+    recommendedTools: ['create_sheet', 'edit_sheet', 'read_sheet', 'tabelle_auswerten'],
+  },
+  {
     identifier: 'gruenerator-oeffentlichkeitsarbeit-berlin',
     title: 'PM Berlin (Partei)',
     description:

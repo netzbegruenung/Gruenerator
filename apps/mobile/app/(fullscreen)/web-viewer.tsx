@@ -1,6 +1,7 @@
 import { type MenuAction } from '@expo/ui/community/menu';
 import {
   HOST_CAPABILITY_EDITOR_CHROME,
+  HOST_CAPABILITY_EDITOR_DICTATION,
   HOST_CAPABILITY_EDITOR_PRIMARY_ACTION,
   HOST_CAPABILITY_FILE_TRANSFER,
   HOST_CAPABILITY_REQUEST_CLOSE,
@@ -35,6 +36,7 @@ import { MenuActionSheet } from '../../components/chat/MenuActionSheet';
 import { RenameSheet } from '../../components/common/RenameSheet';
 import { WebView } from '../../components/common/WebView';
 import { WebViewSkeleton } from '../../components/webview/WebViewSkeleton';
+import { useSpeechToText } from '../../hooks/useSpeechToText';
 import { WEB_ORIGIN } from '../../services/webOrigin';
 import { createCloseRequest } from '../../services/webview/closeRequest';
 import {
@@ -71,6 +73,7 @@ const HOST_CAPABILITIES_SCRIPT = hostCapabilitiesScript([
   HOST_CAPABILITY_REQUEST_CLOSE,
   HOST_CAPABILITY_EDITOR_CHROME,
   HOST_CAPABILITY_EDITOR_PRIMARY_ACTION,
+  HOST_CAPABILITY_EDITOR_DICTATION,
   HOST_CAPABILITY_FILE_TRANSFER,
 ]);
 
@@ -85,7 +88,13 @@ function HeaderIcon({
   disabled = false,
   color,
 }: {
-  icon: 'close' | 'chevron-back' | 'ellipsis-vertical' | EditorBarButton['ionicon'];
+  icon:
+    | 'close'
+    | 'chevron-back'
+    | 'ellipsis-vertical'
+    | 'mic-outline'
+    | 'stop'
+    | EditorBarButton['ionicon'];
   label: string;
   onPress: () => void;
   disabled?: boolean;
@@ -220,6 +229,16 @@ export default function WebViewerScreen() {
   const sendToPage = useCallback((message: WebViewInboundMessage) => {
     webViewRef.current?.postMessage(JSON.stringify(message));
   }, []);
+  // On-device recognition (as the chat composer): the WebView grants no microphone, and the
+  // page gets only the text, one utterance per press.
+  const { isListening, toggle: toggleSpeech } = useSpeechToText();
+  const dictate = useCallback(
+    () =>
+      void toggleSpeech((transcript) =>
+        sendToPage({ type: 'EDITOR_INSERT_TEXT', text: `${transcript} ` })
+      ),
+    [toggleSpeech, sendToPage]
+  );
   const sendCommand = useCallback(
     (command: EditorCommand) => sendToPage({ type: 'EDITOR_COMMAND', command }),
     [sendToPage]
@@ -465,6 +484,14 @@ export default function WebViewerScreen() {
                       color={theme.text}
                     />
                   ))}
+                {bar.dictation && (
+                  <HeaderIcon
+                    icon={isListening ? 'stop' : 'mic-outline'}
+                    label={isListening ? 'Diktat stoppen' : 'Diktat starten'}
+                    onPress={dictate}
+                    color={theme.text}
+                  />
+                )}
                 {bar.primary && (
                   <Pressable
                     onPress={() => {
@@ -515,6 +542,12 @@ export default function WebViewerScreen() {
                 hidden={button.hidden}
               />
             ))}
+            <Stack.Toolbar.Button
+              icon={isListening ? 'stop.fill' : 'mic'}
+              accessibilityLabel={isListening ? 'Diktat stoppen' : 'Diktat starten'}
+              onPress={dictate}
+              hidden={!bar.dictation}
+            />
             <Stack.Toolbar.Button
               variant="prominent"
               tintColor={colors.primary[600]}

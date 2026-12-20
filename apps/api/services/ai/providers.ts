@@ -8,7 +8,8 @@
  * - Provider availability checking
  */
 
-import { env } from '../../config/env.js';
+import { PROVIDER_NAMES } from '@gruenerator/core/models';
+
 import { createLogger } from '../../utils/logger.js';
 import { withUsageTracking } from '../usage/usageModelMiddleware.js';
 
@@ -21,9 +22,8 @@ import {
 } from './gemmaHosts.js';
 import { intermediateLane } from './intermediateLanes.js';
 import { RETIRED_LITELLM_DEFAULT, retireLiteLLM } from './litellmRetired.js';
-import { assertModelTargetAllowed, currentRestrictLarge4 } from './modelCostPolicy.js';
 import { demoteSlow } from './modelHealth.js';
-import { GREENPT_MISTRAL_MEDIUM, HETZNER_BIENENELFE, MISTRAL_LARGE_4 } from './models.js';
+import { GREENPT_MISTRAL_MEDIUM, HETZNER_BIENENELFE } from './models.js';
 import { pickHealthyTarget } from './modelSiblings.js';
 import {
   getGreenPTProvider,
@@ -33,6 +33,7 @@ import {
   getMeliousProvider,
   isProviderConfigured,
 } from './providerInstances.js';
+import { SPEED_ROUTE } from './tierRoutes.js';
 import { withWireSafeToolCallIds } from './toolCallIds.js';
 
 import type { IntermediateLaneId, LaneTarget } from './intermediateLanes.js';
@@ -54,14 +55,7 @@ import type { LanguageModel } from 'ai';
  */
 const log = createLogger('aiProviders');
 
-export const PROVIDER_NAMES = [
-  'mistral',
-  'litellm',
-  'melious',
-  'greenpt',
-  'cortecs',
-  'hetzner',
-] as const;
+export { PROVIDER_NAMES };
 
 /**
  * Abgeleitet von `PROVIDER_NAMES`, damit sich die Anbietermenge nie zweimal
@@ -75,13 +69,14 @@ export type ProviderName = (typeof PROVIDER_NAMES)[number];
 
 // Default models per provider
 const PROVIDER_DEFAULTS = {
-  mistral: MISTRAL_LARGE_4.model,
+  // Die Route Speed (Mistral 5 Nano); bis 19.12.2026 Mistral Large 4.
+  mistral: SPEED_ROUTE.model,
   // Stillgelegt: jede litellm-Anfrage geht an Cortecs, siehe ./litellmRetired.ts.
   // Der Eintrag bleibt, weil `getDefaultModel` ein `ProviderName` bedienen muss,
   // den gespeicherte Agenten-Konfigurationen weiterhin nennen dürfen (F0).
   litellm: RETIRED_LITELLM_DEFAULT.model,
-  melious: env.MELIOUS_DEFAULT_MODEL ?? GEMMA_31B_ON_MELIOUS.model,
-  greenpt: env.GREENPT_DEFAULT_MODEL ?? GREENPT_MISTRAL_MEDIUM.model,
+  melious: GEMMA_31B_ON_MELIOUS.model,
+  greenpt: GREENPT_MISTRAL_MEDIUM.model,
   // Das DICHTE Gemma 4 31B, nicht die MoE-Variante `gemma-4-26b-a4b-it`: die
   // ist über Cortecs seit dem 21.08.2026 unbedienbar. Benannt statt geerbt —
   // Cortecs vermittelt einen ganzen Katalog, ein unbenannter Default hier wäre
@@ -211,12 +206,6 @@ export {
  */
 export function getMonitorModel(): LanguageModel {
   if (isProviderConfigured('melious')) return getModel('melious', GEMMA_31B_ON_MELIOUS_ECO);
-  // DE-Modellkosten-Regel: `getModel('mistral')` heisst mistral-large-4 — im
-  // beschränkten Kontext wäre das ein teurer Hintergrundaufruf; der Guard in
-  // getModel würde kontrolliert abbrechen, hier die saubere Umgehung.
-  if (currentRestrictLarge4() && isProviderConfigured('cortecs')) {
-    return getModel('cortecs', GEMMA_31B_ON_CORTECS.model);
-  }
   return getModel('mistral');
 }
 
@@ -237,21 +226,14 @@ export function getModel(
 
   // Das TATSÄCHLICHE Zielmodell vollständig auflösen — auch wenn der Aufrufer
   // nur den Provider nennt (`getModel('mistral')`): der Provider-Default ist
-  // `mistral-large-4`, und der Guard unten muss ihn sehen, nicht eine leere ID.
+  // `mistral-5-nano`, und die Tauschprüfung unten muss ihn sehen, nicht eine leere ID.
   const requestedModel = live.model || modelId || getDefaultModel(live.provider);
 
   // Ein zäh vermerktes Paar wird übersprungen statt abgewartet — siehe
   // services/ai/modelSiblings.ts. Ohne Vermerk ändert sich hier nichts.
   const healthy = pickHealthyTarget(live.provider, requestedModel, options.acceptTarget);
   const picked = healthy ?? { provider: live.provider, model: requestedModel };
-  // Vor dem Guard: er muss das Ziel sehen, das wirklich angerufen wird.
   const lane = options.substituteMissingKey ? substituteMissingKey(picked) : picked;
-
-  // Pre-Send-Guard der DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md):
-  // unmittelbar vor dem Versand das aufgelöste Zielmodell prüfen. Für DE
-  // ausserhalb der BGSt ohne ausdrückliche Ultra-Wahl darf kein Aufruf an
-  // Large 4 gehen — kontrollierter Abbruch + Alarm-Log + Zähler.
-  assertModelTargetAllowed(lane.provider, lane.model);
 
   // Werkzeug-Aufruf-IDs werden erst hier leitungsfähig gemacht — siehe
   // ./toolCallIds.ts. Beide `getModel`-Türen tun das; wer eine dritte baut,
@@ -309,9 +291,8 @@ function substituteMissingKey(target: { provider: string; model: string }): {
 } {
   if (target.provider === 'melious' && !isProviderConfigured('melious')) {
     // Jeder Melious-Flavor der Gemma (`:balanced`, `:speed`, `:eco`) ist
-    // dasselbe Modell wie Cortecs' `gemma-4-31b-it`. Nur der Name entscheidet,
-    // nicht `PROVIDER_DEFAULTS.melious`: der Standard ist per
-    // `MELIOUS_DEFAULT_MODEL` einstellbar und muss kein Gemma sein.
+    // dasselbe Modell wie Cortecs' `gemma-4-31b-it`. Nur der Name entscheidet:
+    // Panda (DeepSeek) und GLM laufen ebenfalls über Melious und sind kein Gemma.
     if (MELIOUS_GEMMA_NAME.test(target.model) && isProviderConfigured('cortecs')) {
       log.warn(
         `MELIOUS_API_KEY not set — answering on Cortecs Gemma 4 instead (requested "${target.model}")`
@@ -321,8 +302,7 @@ function substituteMissingKey(target: { provider: string; model: string }): {
     // Kein Ausweich für alles andere (Panda/DeepSeek, GLM, Gemma ohne Cortecs):
     // bis 12/2026 ging die Anfrage hier an Mistral, aber mit dem Melious-
     // Modellnamen, den Mistral nicht kennt (#6724). Der Standard des Anbieters
-    // wäre Large 4 und hebt still eine Stufe, die die DE-Kostenregel sperrt.
-    // Das Ziel bleibt stehen; `getModel` lässt es beim Aufruf mit dem fehlenden
+    // wäre Nano, also ein ganz anderes Modell als verlangt. Das Ziel bleibt stehen; `getModel` lässt es beim Aufruf mit dem fehlenden
     // Schlüssel scheitern.
     return target;
   }

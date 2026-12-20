@@ -617,3 +617,33 @@ describe('die Modell-IDs, die die Gemma-Stufen wirklich senden', () => {
     expect(hasEnergyCoefficients('gemma-4-26b-a4b-it')).toBe(false);
   });
 });
+
+describe('Panda fallback and test lane (#6780)', () => {
+  it('reproduces Melious-reported glm-5.3 energy for a long answer within 15%', () => {
+    // 2 calls on 19.12.2026: 40 in / 800 out → 3.023 and 3.465 Wh (mean 3.244 Wh),
+    // booked under `melious` (PUE 1.2), so the estimate uses the same provider.
+    const fp = estimateFootprint({
+      provider: 'melious',
+      model: 'glm-5.3',
+      inputTokens: 40,
+      outputTokens: 800,
+      requests: 1,
+    });
+    expect(fp?.basis).toBe('measured');
+    const wh = (fp?.energyWms ?? 0) / 3_600_000;
+    expect(Math.abs(wh - 3.244) / 3.244).toBeLessThan(0.15);
+  });
+
+  it('values Bienenelfe on Hetzner as a bound with the Hetzner PUE', () => {
+    const fp = estimateFootprint({
+      provider: 'hetzner',
+      model: 'Aleph-Alpha/Bienenelfe-1',
+      inputTokens: 100,
+      outputTokens: 800,
+      requests: 1,
+    });
+    expect(fp?.basis).toBe('bound');
+    expect(fp?.energyWms).toBeGreaterThan(0);
+    expect(fp?.emissionsUg).toBeGreaterThan(0);
+  });
+});

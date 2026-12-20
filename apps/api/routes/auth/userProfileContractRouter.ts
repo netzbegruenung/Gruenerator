@@ -16,11 +16,10 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 import { fromNodeHeaders } from 'better-auth/node';
 
 import { auth } from '../../config/betterAuth.js';
-import { currentRestrictLarge4 } from '../../services/ai/modelCostPolicy.js';
 import { setUserLocale } from '../../services/localization/localeCache.js';
 import { assignInstanceRole } from '../../services/roles/instanceRoleAssignment.js';
-import { getProfileService } from '../../services/user/ProfileService.js';
 import { deleteUserAccount } from '../../services/user/deleteUserAccount.js';
+import { getProfileService } from '../../services/user/ProfileService.js';
 import { forwardBetterAuthCookies } from '../../utils/betterAuthBridge.js';
 import { refreshSessionUserSnapshot } from '../../utils/betterAuthSessionUser.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
@@ -494,11 +493,11 @@ export const userProfileContractRouter = s.router(userProfileContract, {
         body: {
           success: true as const,
           userDefaults,
-          // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): die
-          // serverseitig aufgelöste Kostenregel als Boolean an den Client —
-          // autoritativ für den Ultra-One-Shot-Reset (die UI-Locale darf ihn
-          // nicht umgehen). requireAuth hat den Policy-Kontext gesetzt.
-          modelCostRestricted: currentRestrictLarge4(),
+          // F0: ausgelieferte Clients lesen das Feld. Die DE-Regel, die Large 4
+          // von DE-Konten fernhielt, gibt es seit 19.12.2026 nicht mehr (Large 4
+          // ist aus dem Routing), also immer false. Entfernen frühestens
+          // 2027-06-01.
+          modelCostRestricted: false,
         },
       };
     } catch (error) {

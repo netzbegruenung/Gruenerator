@@ -257,7 +257,15 @@ export interface LoadedSheetState {
   workbook: {
     name?: string;
     sheetOrder?: string[];
-    sheets?: Record<string, { name?: string; cellData?: Record<string, Record<string, CellData>> }>;
+    sheets?: Record<
+      string,
+      {
+        name?: string;
+        rowCount?: number;
+        columnCount?: number;
+        cellData?: Record<string, Record<string, CellData>>;
+      }
+    >;
   } | null;
   /** Summaries of queued chat edits no editor has applied yet. */
   pending?: string[];
