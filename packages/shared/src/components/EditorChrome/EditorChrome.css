@@ -39,6 +39,16 @@
   pointer-events: none;
 }
 
+/* In the page flow instead of over it: where the content scrolls sideways (kanban). */
+.ec-header.ec-header--inline {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  flex-shrink: 0;
+  padding: 16px 16px 8px;
+}
+
 .ec-header > * {
   pointer-events: auto;
 }
@@ -284,6 +294,20 @@
 .ec-menu-item svg {
   width: 18px;
   height: 18px;
+}
+
+/* With a mouse the rows can be denser; touch keeps 44px. Menus carry text only:
+   a checkmark or a submenu chevron on the right is the one thing to look at. */
+@media (pointer: fine) {
+  .ec-menu-item {
+    min-height: 36px;
+    font-size: 15px;
+  }
+}
+
+.ec-menu-item[data-variant='destructive'],
+.ec-menu-item.ec-menu-item--danger {
+  color: var(--color-red-600, #dc2626);
 }
 
 .ec-menu-separator {

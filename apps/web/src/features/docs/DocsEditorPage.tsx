@@ -77,13 +77,10 @@ import {
 import {
   FiArrowLeft,
   FiClock,
-  FiCornerUpLeft,
-  FiCornerUpRight,
   FiDownload,
   FiEdit3,
   FiMic,
   FiSquare,
-  FiMessageCircle,
   FiMessageSquare,
   FiShare2,
   FiSidebar,
@@ -770,6 +767,7 @@ function EditorContent() {
 
   // The app's native bar: the same actions as the bar below and its menu.
   const nativeBar = useNativeEditorBar({
+    ownChrome: true,
     title: docData?.title ?? null,
     canEdit: isEditable,
     onRename: (title) => void handleTitleChange(title),
@@ -932,11 +930,9 @@ function EditorContent() {
             {isEditable && (
               <>
                 <PillMenuItem disabled={!canUndo} onSelect={undo}>
-                  <FiCornerUpLeft />
                   Rückgängig
                 </PillMenuItem>
                 <PillMenuItem disabled={!canRedo} onSelect={redo}>
-                  <FiCornerUpRight />
                   Wiederholen
                 </PillMenuItem>
                 {!isGuest && <PillMenuSeparator />}
@@ -950,15 +946,11 @@ function EditorContent() {
                 }
                 onSelect={() => togglePanel('versions')}
               >
-                <FiClock />
                 Versionshistorie
               </PillMenuItem>
             )}
             {!isGuest && commentCount > 0 && (
-              <PillMenuItem onSelect={() => togglePanel('comments')}>
-                <FiMessageCircle />
-                Kommentare
-              </PillMenuItem>
+              <PillMenuItem onSelect={() => togglePanel('comments')}>Kommentare</PillMenuItem>
             )}
           </PillMenuContent>
         </DropdownMenu>
@@ -1058,7 +1050,7 @@ function EditorContent() {
               start={
                 <>
                   <FloatingPill className="min-w-0">
-                    {isMobile && !isGuest && (
+                    {(isMobile || isEmbedded()) && !isGuest && (
                       <PillButton aria-label="Zurück" onClick={handleBack}>
                         <FiArrowLeft />
                       </PillButton>

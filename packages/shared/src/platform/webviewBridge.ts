@@ -110,6 +110,16 @@ export const HOST_CAPABILITY_EDITOR_CHROME = 'editorChrome';
 export const HOST_CAPABILITY_EDITOR_PRIMARY_ACTION = 'editorPrimaryAction';
 
 /**
+ * The host hides its native bar while the page reports `PAGE_CHROME` with
+ * `active: true`, and insets the page below the status bar instead. Such a page
+ * draws its own header (title, menu, a back button that sends `CLOSE`) the way
+ * it does in a browser, so app and web look the same. Takes precedence over
+ * `HOST_CAPABILITY_EDITOR_CHROME` for the pages that report it (Docs, Boards);
+ * binaries from before it keep drawing the native bar for them.
+ */
+export const HOST_CAPABILITY_PAGE_CHROME = 'pageChrome';
+
+/**
  * The host's editor bar draws a dictation button when the page reports
  * `EDITOR_STATE.canDictate`, and sends the recognised text as `EDITOR_INSERT_TEXT`.
  * The page's own button needs the microphone, which the WebView does not grant.
@@ -276,6 +286,15 @@ export type WebViewOutboundMessage =
        * when the host announced `HOST_CAPABILITY_REQUEST_CLOSE`.
        */
       type: 'CLOSE_HANDLER';
+      active: boolean;
+    }
+  | {
+      /**
+       * The page draws its own header (`true`) or no longer does (`false`);
+       * while `true` the host hides its bar. Only sent when the host announced
+       * `HOST_CAPABILITY_PAGE_CHROME`.
+       */
+      type: 'PAGE_CHROME';
       active: boolean;
     }
   | {

@@ -206,7 +206,7 @@ export function parseWebViewMessage(raw: unknown): WebViewOutboundMessage | null
     if (!isTransferId(transferId)) return null;
     return { type, transferId };
   }
-  if (type === 'PRESENTING' || type === 'CLOSE_HANDLER') {
+  if (type === 'PRESENTING' || type === 'CLOSE_HANDLER' || type === 'PAGE_CHROME') {
     const active = (candidate as { active?: unknown }).active;
     if (typeof active !== 'boolean') return null;
     return { type, active };
