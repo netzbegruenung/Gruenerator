@@ -431,6 +431,20 @@ describe('native editor bar', () => {
     expect(parseWebViewMessage({ ...state, canDictate: 'yes' })).toEqual(state);
   });
 
+  it('accepts DICTATION_STATE only with a boolean', () => {
+    expect(parseHostMessage({ type: 'DICTATION_STATE', listening: true, evil: 1 })).toEqual({
+      type: 'DICTATION_STATE',
+      listening: true,
+    });
+    expect(parseHostMessage({ type: 'DICTATION_STATE', listening: 'yes' })).toBeNull();
+  });
+
+  it('accepts DICTATE_TOGGLE from the page and drops extra fields', () => {
+    expect(parseWebViewMessage({ type: 'DICTATE_TOGGLE', evil: 1 })).toEqual({
+      type: 'DICTATE_TOGGLE',
+    });
+  });
+
   it('accepts EDITOR_INSERT_TEXT within the cap and drops extra fields', () => {
     expect(parseHostMessage({ type: 'EDITOR_INSERT_TEXT', text: ' Hallo Welt', evil: 1 })).toEqual({
       type: 'EDITOR_INSERT_TEXT',
