@@ -12,10 +12,14 @@ export const SITE_CHATBOT_LIMITS = {
   perVisitorPerDay: 20,
   /** Fragen je Besucher*in und Chatbot in einer Minute. */
   perVisitorPerMinute: 5,
+  /** Fragen je Besucher*in über alle Chatbots am Tag. */
+  perVisitorAllBotsPerDay: 60,
   /** Fragen je Chatbot am Tag. */
   perBotPerDay: 300,
   /** Fragen über alle Chatbots einer Inhaber*in am Tag. */
   perOwnerPerDay: 600,
+  /** Fragen über alle Chatbots der Instanz am Tag: die harte Kostengrenze. */
+  perInstancePerDay: 5000,
   questionMaxChars: 1000,
   notebooksMax: 3,
   suggestionsMax: 4,

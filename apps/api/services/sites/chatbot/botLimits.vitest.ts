@@ -16,7 +16,20 @@ const redis = vi.hoisted(() => {
 });
 vi.mock('../../../utils/redis/client.js', () => ({ redisClient: redis.client }));
 
-const { consumeVisitorQuestion } = await import('./botLimits.js');
+const { consumeVisitorQuestion, visitorAddress } = await import('./botLimits.js');
+
+describe('visitorAddress', () => {
+  it.each([
+    ['203.0.113.5', '203.0.113.5'],
+    ['::ffff:203.0.113.5', '203.0.113.5'],
+    ['2001:0db8:000a:000b:1:2:3:4', '2001:db8:a:b::/64'],
+    ['2001:db8::1', '2001:db8:0:0::/64'],
+    ['2001:DB8:A:B::', '2001:db8:a:b::/64'],
+    ['::1', '0:0:0:0::/64'],
+  ])('%s → %s', (ip, expected) => {
+    expect(visitorAddress(ip)).toBe(expected);
+  });
+});
 
 const NOON = new Date('2026-12-20T11:00:00Z');
 const later = (minutes: number) => new Date(NOON.getTime() + minutes * 60_000);
@@ -42,6 +55,23 @@ describe('consumeVisitorQuestion', () => {
     }
     expect(await consumeVisitorQuestion('s1', '203.0.113.5', later(30))).toBe('day');
     expect(await consumeVisitorQuestion('s2', '203.0.113.5', later(30))).toBe('ok');
+  });
+
+  it('allows sixty questions a day across all Chatbots', async () => {
+    for (let i = 0; i < 60; i += 1) {
+      const bot = `s${Math.floor(i / 20)}`;
+      expect(await consumeVisitorQuestion(bot, '203.0.113.5', later(i))).toBe('ok');
+    }
+    expect(await consumeVisitorQuestion('s9', '203.0.113.5', later(70))).toBe('day');
+    expect(await consumeVisitorQuestion('s9', '203.0.113.6', later(70))).toBe('ok');
+  });
+
+  it('counts one IPv6 /64 as one visitor', async () => {
+    for (let i = 0; i < 5; i += 1) {
+      expect(await consumeVisitorQuestion('s1', `2001:db8:a:b::${i + 1}`, NOON)).toBe('ok');
+    }
+    expect(await consumeVisitorQuestion('s1', '2001:db8:a:b:ffff::9', NOON)).toBe('minute');
+    expect(await consumeVisitorQuestion('s1', '2001:db8:a:c::1', NOON)).toBe('ok');
   });
 
   it('keeps no address in Redis, only a hash', async () => {

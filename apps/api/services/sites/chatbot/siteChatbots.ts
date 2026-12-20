@@ -190,6 +190,10 @@ export async function claimChatbotQuestion(siteId: string, ownerId: string): Pro
       SELECT COALESCE(SUM(questions), 0) FROM site_chatbot_usage_daily
       WHERE owner_user_id = ${ownerId}::uuid AND day = ${BERLIN_TODAY}
     ) < ${SITE_CHATBOT_LIMITS.perOwnerPerDay}
+    AND (
+      SELECT COALESCE(SUM(questions), 0) FROM site_chatbot_usage_daily
+      WHERE day = ${BERLIN_TODAY}
+    ) < ${SITE_CHATBOT_LIMITS.perInstancePerDay}
     ON CONFLICT (site_id, day) DO UPDATE
       SET questions = site_chatbot_usage_daily.questions + 1,
           owner_user_id = EXCLUDED.owner_user_id

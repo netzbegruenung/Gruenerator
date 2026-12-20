@@ -96,6 +96,26 @@ describe.skipIf(!url)('site chatbot counters (DB)', () => {
     expect(await store.claimChatbotQuestion(other, owner)).toBe(false);
   });
 
+  it('stops every Chatbot once the instance has used the day', async () => {
+    await pool.query('DELETE FROM site_chatbot_usage_daily');
+    const site = await mkSite();
+    const someoneElse = randomUUID();
+    const theirs = randomUUID();
+    await pool.query("INSERT INTO profiles (id, display_name) VALUES ($1, 'Q')", [someoneElse]);
+    await pool.query(
+      `INSERT INTO user_sites (id, user_id, subdomain, site_title) VALUES ($1, $2, $3, 'T')`,
+      [theirs, someoneElse, `c-${randomUUID().slice(0, 8)}-${n++}`]
+    );
+    await pool.query(
+      `INSERT INTO site_chatbot_usage_daily (site_id, day, owner_user_id, questions)
+       VALUES ($1, (now() AT TIME ZONE 'Europe/Berlin')::date, $2, $3)`,
+      [theirs, someoneElse, SITE_CHATBOT_LIMITS.perInstancePerDay]
+    );
+    expect(await store.claimChatbotQuestion(site, owner)).toBe(false);
+    await pool.query('DELETE FROM site_chatbot_usage_daily WHERE site_id = $1', [theirs]);
+    expect(await store.claimChatbotQuestion(site, owner)).toBe(true);
+  });
+
   it('counts unanswered questions and reports the last seven days', async () => {
     const site = await mkSite();
     await pool.query(
