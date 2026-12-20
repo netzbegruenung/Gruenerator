@@ -7,7 +7,7 @@ import {
   DropdownMenuTrigger,
 } from '@gruenerator/ui';
 import { forwardRef, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { FiChevronDown, FiCopy, FiEdit2 } from 'react-icons/fi';
+import { FiChevronDown } from 'react-icons/fi';
 
 import './EditorChrome.css';
 
@@ -29,13 +29,16 @@ export function FloatingEditorHeader({
   start,
   end,
   dataTour,
+  inline,
 }: {
   start?: ReactNode;
   end?: ReactNode;
   dataTour?: string;
+  /** In the page flow instead of floating over the surface. */
+  inline?: boolean;
 }) {
   return (
-    <header className="ec-header" data-tour={dataTour}>
+    <header className={join('ec-header', inline && 'ec-header--inline')} data-tour={dataTour}>
       {start}
       <div className="ec-header__spacer" />
       {end}
@@ -82,12 +85,24 @@ export function PillTitle({
   onTitleChange,
   onDuplicate,
   placeholder = 'Unbenannt',
+  menuLabel = 'Dokumentmenü',
+  inputLabel = 'Dokumenttitel',
+  leadingItems,
+  extraItems,
 }: {
   title: string;
   editable?: boolean;
   onTitleChange?: (title: string) => void;
   onDuplicate?: () => void;
   placeholder?: string;
+  /** Accessible name of the menu, after the title („Board-Menü“). */
+  menuLabel?: string;
+  /** Accessible name of the rename input. */
+  inputLabel?: string;
+  /** `PillMenuItem`s in the first group, after „Umbenennen“ and „Duplizieren“. */
+  leadingItems?: ReactNode;
+  /** Further `PillMenuItem`s, below a separator. */
+  extraItems?: ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(title);
@@ -109,7 +124,7 @@ export function PillTitle({
         autoFocus
         onFocus={(e) => e.currentTarget.select()}
         className="ec-title-input"
-        aria-label="Dokumenttitel"
+        aria-label={inputLabel}
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onBlur={commit}
@@ -127,7 +142,7 @@ export function PillTitle({
     );
   }
 
-  if (!canRename && !onDuplicate) {
+  if (!canRename && !onDuplicate && !leadingItems && !extraItems) {
     return <h1 className="ec-title">{shown}</h1>;
   }
 
@@ -138,7 +153,7 @@ export function PillTitle({
           <button
             type="button"
             className="ec-title ec-title--menu"
-            aria-label={`${shown}, Dokumentmenü`}
+            aria-label={`${shown}, ${menuLabel}`}
           >
             <span className="ec-title__text">{shown}</span>
             <FiChevronDown aria-hidden="true" className="ec-title__caret" />
@@ -161,16 +176,13 @@ export function PillTitle({
                 setEditing(true);
               }}
             >
-              <FiEdit2 />
               Umbenennen
             </PillMenuItem>
           )}
-          {onDuplicate && (
-            <PillMenuItem onSelect={onDuplicate}>
-              <FiCopy />
-              Duplizieren
-            </PillMenuItem>
-          )}
+          {onDuplicate && <PillMenuItem onSelect={onDuplicate}>Duplizieren</PillMenuItem>}
+          {leadingItems}
+          {extraItems && (canRename || onDuplicate || leadingItems) && <PillMenuSeparator />}
+          {extraItems}
         </PillMenuContent>
       </DropdownMenu>
     </h1>
