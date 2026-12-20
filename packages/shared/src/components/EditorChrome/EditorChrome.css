@@ -191,13 +191,42 @@
   max-width: 28rem;
 }
 
-.ec-title--editable {
-  cursor: text;
-  border-radius: 12px;
+.ec-title-heading {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  font: inherit;
 }
 
-.ec-title--editable:hover {
+/* The title is the trigger of the document menu (rename, duplicate). */
+.ec-title--menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ec-title--menu:hover,
+.ec-title--menu[aria-expanded='true'] {
   background: var(--hover-color-alt, #f0f4f3);
+}
+
+.ec-title__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ec-title__caret {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.2;
 }
 
 .ec-title-input {

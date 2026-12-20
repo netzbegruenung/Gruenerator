@@ -1,12 +1,13 @@
 import {
+  DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from '@gruenerator/ui';
-import { forwardRef, type ComponentProps, type ReactNode } from 'react';
-
-import { EditableTitle } from '../EditableTitle';
+import { forwardRef, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { FiChevronDown, FiCopy, FiEdit2 } from 'react-icons/fi';
 
 import './EditorChrome.css';
 
@@ -71,28 +72,108 @@ export function PillDivider() {
   return <span aria-hidden="true" className="ec-divider" />;
 }
 
-/** Dokumenttitel in einer Pille, inline umbenennbar. */
+/**
+ * Dokumenttitel in einer Pille. Ein Klick öffnet ein Menü („Umbenennen“,
+ * „Duplizieren“); erst „Umbenennen“ macht daraus ein Eingabefeld.
+ */
 export function PillTitle({
   title,
   editable,
   onTitleChange,
+  onDuplicate,
+  placeholder = 'Unbenannt',
 }: {
   title: string;
   editable?: boolean;
   onTitleChange?: (title: string) => void;
+  onDuplicate?: () => void;
+  placeholder?: string;
 }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(title);
+  // The menu returns focus to its trigger on close; while starting a rename that
+  // would land on a trigger that is about to unmount instead of the input.
+  const renamingRef = useRef(false);
+  const canRename = !!editable && !!onTitleChange;
+  const shown = title || placeholder;
+
+  if (editing) {
+    const commit = () => {
+      setEditing(false);
+      const next = value.trim() || placeholder;
+      if (next !== shown) onTitleChange?.(next);
+    };
+    return (
+      <input
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- exists only after the person chose „Umbenennen“
+        autoFocus
+        onFocus={(e) => e.currentTarget.select()}
+        className="ec-title-input"
+        aria-label="Dokumenttitel"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commit();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            setValue(title);
+            setEditing(false);
+          }
+        }}
+      />
+    );
+  }
+
+  if (!canRename && !onDuplicate) {
+    return <h1 className="ec-title">{shown}</h1>;
+  }
+
   return (
-    // eslint-disable-next-line jsx-a11y/heading-has-content -- false positive from `as="h1"`: the heading text is the `title` prop, EditableTitle renders it
-    <EditableTitle
-      title={title}
-      editable={editable}
-      onTitleChange={onTitleChange}
-      className="ec-title"
-      editableClassName="ec-title--editable"
-      inputClassName="ec-title-input"
-      ariaLabel="Dokumenttitel bearbeiten"
-      as="h1"
-    />
+    <h1 className="ec-title-heading">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className="ec-title ec-title--menu"
+            aria-label={`${shown}, Dokumentmenü`}
+          >
+            <span className="ec-title__text">{shown}</span>
+            <FiChevronDown aria-hidden="true" className="ec-title__caret" />
+          </button>
+        </DropdownMenuTrigger>
+        <PillMenuContent
+          align="start"
+          onCloseAutoFocus={(e) => {
+            if (renamingRef.current) {
+              e.preventDefault();
+              renamingRef.current = false;
+            }
+          }}
+        >
+          {canRename && (
+            <PillMenuItem
+              onSelect={() => {
+                renamingRef.current = true;
+                setValue(title);
+                setEditing(true);
+              }}
+            >
+              <FiEdit2 />
+              Umbenennen
+            </PillMenuItem>
+          )}
+          {onDuplicate && (
+            <PillMenuItem onSelect={onDuplicate}>
+              <FiCopy />
+              Duplizieren
+            </PillMenuItem>
+          )}
+        </PillMenuContent>
+      </DropdownMenu>
+    </h1>
   );
 }
 
