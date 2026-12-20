@@ -16,6 +16,7 @@ describe('buildEditorBar', () => {
       buttons: [],
       menu: [],
       primary: null,
+      dictation: false,
     });
   });
 
@@ -75,5 +76,12 @@ describe('titleMaxWidth', () => {
 
   it('never squeezes the title to nothing', () => {
     expect(titleMaxWidth(200, buildEditorBar('editor', canvas))).toBe(96);
+  });
+
+  it('shows the dictation button only when the page says it can take text', () => {
+    expect(buildEditorBar('editor', canvas).dictation).toBe(false);
+    expect(buildEditorBar('editor', { ...canvas, canDictate: true }).dictation).toBe(true);
+    expect(buildEditorBar('editor', { ...canvas, canDictate: false }).dictation).toBe(false);
+    expect(buildEditorBar('editor', null).dictation).toBe(false);
   });
 });
