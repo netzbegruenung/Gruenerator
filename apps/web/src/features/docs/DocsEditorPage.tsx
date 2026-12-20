@@ -774,8 +774,11 @@ function EditorContent() {
     onRename: (title) => void handleTitleChange(title),
     history: { canUndo, canRedo, undo, redo },
     onShare: !isGuest && canEdit ? () => setShowShareModal(true) : undefined,
+    // The chat has its own floating pill, in the app too.
     actions: [
-      { id: 'chat', label: 'Chat', run: () => togglePanel('chat') },
+      ...(!isGuest
+        ? [{ id: 'duplicate', label: 'Duplizieren', run: () => void handleDuplicate() }]
+        : []),
       ...(!isGuest && commentCount > 0
         ? [{ id: 'comments', label: 'Kommentare', run: () => togglePanel('comments') }]
         : []),
@@ -1156,7 +1159,8 @@ function EditorContent() {
             </>
           )}
 
-          {showChrome && (
+          {/* Not part of the chrome: the app's native bar has no chat button. */}
+          {!isInlineEmbed && (
             <>
               <ChatToggleCornerReservation />
               <PillButton
