@@ -73,7 +73,7 @@ Single workspace: `pnpm --filter @gruenerator/api test`, `pnpm --filter @gruener
 
 ### Page Layout Modes
 
-`layoutMode` in `routes.ts` (type `LayoutMode` in `PageLayout.tsx`): `default` (full header + `mt-lg`), `fullscreen` (header + `pt-12` + `h-dvh`), `immersive` (no header, `h-dvh`), `sidebarOnly` (SidebarToggle only), `noChrome` (bare content).
+`layoutMode` in `routes.ts` (type `LayoutMode` in `PageLayout.tsx`): `default` (full header + `mt-lg`), `fullscreen` (header + `pt-12` + `h-dvh`), `immersive` (no header, `h-dvh`), `sidebarOnly` (SidebarToggle only), `rail` (app rail without the floating mobile toggle; the page brings its own back/menu control), `noChrome` (bare content).
 
 ### Resource URLs — Notion-style slugs, never bare UUIDs
 

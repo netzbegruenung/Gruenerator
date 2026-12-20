@@ -129,6 +129,8 @@ export interface ControllableCanvasWrapperProps {
   exportApiRef?: React.Ref<CanvasEditorExportApi>;
   /** See CanvasEditorProps.hostChrome. */
   hostChrome?: CanvasEditorHostChrome;
+  /** See CanvasEditorProps.resizeControl. */
+  resizeControl?: { open: boolean; onOpenChange: (open: boolean) => void };
   /** See CanvasEditorProps.readOnly. */
   readOnly?: boolean;
 }
@@ -184,6 +186,7 @@ function ControllableCanvasEditor({
   showPageElements,
   exportApiRef,
   hostChrome,
+  resizeControl,
   readOnly,
 }: ControllableCanvasWrapperProps) {
   const isCollab = !!collaborative;
@@ -333,6 +336,7 @@ function ControllableCanvasEditor({
         showPageElements={showPageElements}
         exportApiRef={exportApiRef}
         hostChrome={hostChrome}
+        {...(resizeControl ? { resizeControl } : {})}
         readOnly={readOnly}
       />
     );

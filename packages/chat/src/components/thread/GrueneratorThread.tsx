@@ -67,6 +67,11 @@ interface GrueneratorThreadProps {
   /** Start suggestions on the empty thread instead of the agent's (an editor's own tasks). */
   openingQuestions?: readonly string[];
   /**
+   * The welcome screen (greeting, description, start suggestions) on the empty
+   * thread. On by default; a small floating chat starts empty instead.
+   */
+  showWelcome?: boolean;
+  /**
    * The conversation's first line, said by the Grünerator: replaces the welcome screen and stays
    * above the messages as an answer (the site creator opens with what to tell it). `example`
    * stands in the empty composer as its placeholder until the first message.
@@ -176,6 +181,7 @@ export function GrueneratorThread({
   showMessageActions = true,
   showRoleBadge = true,
   openingQuestions,
+  showWelcome = true,
   openingMessage,
   plusMenu,
   composerDisclaimer,
@@ -284,7 +290,7 @@ export function GrueneratorThread({
                       {openingMessage.text}
                     </p>
                   </div>
-                ) : (
+                ) : showWelcome ? (
                   <AuiIf condition={(s) => s.thread.isEmpty && !threadRoutePending}>
                     <WelcomeScreen
                       firstName={firstName ?? null}
@@ -301,7 +307,7 @@ export function GrueneratorThread({
                         : {})}
                     />
                   </AuiIf>
-                )}
+                ) : null}
 
                 <AuiIf condition={(s) => s.thread.isLoading || threadRoutePending}>
                   <ThreadLoadingSkeleton compact={isCompact} />

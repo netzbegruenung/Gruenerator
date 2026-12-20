@@ -226,6 +226,18 @@
       "import": "./dist/components/EditorTopBar/index.js",
       "default": "./dist/components/EditorTopBar/index.js"
     },
+    "./components/EditorChrome": {
+      "development": "./src/components/EditorChrome/index.ts",
+      "types": "./src/components/EditorChrome/index.ts",
+      "import": "./dist/components/EditorChrome/index.js",
+      "default": "./dist/components/EditorChrome/index.js"
+    },
+    "./components/EditorChrome": {
+      "development": "./src/components/EditorChrome/index.ts",
+      "types": "./src/components/EditorChrome/index.ts",
+      "import": "./dist/components/EditorChrome/index.js",
+      "default": "./dist/components/EditorChrome/index.js"
+    },
     "./components/EditableTitle": {
       "development": "./src/components/EditableTitle/index.ts",
       "types": "./src/components/EditableTitle/index.ts",

@@ -110,6 +110,33 @@ export const HOST_CAPABILITY_EDITOR_CHROME = 'editorChrome';
 export const HOST_CAPABILITY_EDITOR_PRIMARY_ACTION = 'editorPrimaryAction';
 
 /**
+ * The host hides its native bar while the page reports `PAGE_CHROME` with
+ * `active: true`, and insets the page below the status bar instead. Such a page
+ * draws its own header (title, menu, a back button that sends `CLOSE`) the way
+ * it does in a browser, so app and web look the same. Takes precedence over
+ * `HOST_CAPABILITY_EDITOR_CHROME` for the pages that report it (Docs, Boards);
+ * binaries from before it keep drawing the native bar for them.
+ */
+export const HOST_CAPABILITY_PAGE_CHROME = 'pageChrome';
+
+/**
+ * The host's editor bar draws a dictation button when the page reports
+ * `EDITOR_STATE.canDictate`, and sends the recognised text as `EDITOR_INSERT_TEXT`.
+ * The page's own button needs the microphone, which the WebView does not grant.
+ */
+export const HOST_CAPABILITY_EDITOR_DICTATION = 'editorDictation';
+
+/**
+ * Dictation for a page that draws its own header (`PAGE_CHROME`), where the host's bar and its mic
+ * button are hidden: the page's mic button sends `DICTATE_TOGGLE`, the host recognises speech on
+ * the device, answers with `DICTATION_STATE` and sends the text as `EDITOR_INSERT_TEXT`.
+ */
+export const HOST_CAPABILITY_PAGE_DICTATION = 'pageDictation';
+
+/** Longest `text` an `EDITOR_INSERT_TEXT` may carry; the parser rejects more. */
+export const EDITOR_INSERT_TEXT_MAX_LENGTH = 4000;
+
+/**
  * The host takes files in pieces: `FILE_TRANSFER_BEGIN`, then `FILE_TRANSFER_CHUNK`s
  * it acknowledges one at a time, then `FILE_TRANSFER_END`. For what does not fit
  * one `DOWNLOAD_FILE` — an exported video is 30–40 MB for two minutes. One
@@ -270,6 +297,22 @@ export type WebViewOutboundMessage =
     }
   | {
       /**
+       * The page draws its own header (`true`) or no longer does (`false`);
+       * while `true` the host hides its bar. Only sent when the host announced
+       * `HOST_CAPABILITY_PAGE_CHROME`.
+       */
+      type: 'PAGE_CHROME';
+      active: boolean;
+    }
+  | {
+      /**
+       * The page's mic button: start dictation, or stop it while it runs. Only sent when the host
+       * announced `HOST_CAPABILITY_PAGE_DICTATION`.
+       */
+      type: 'DICTATE_TOGGLE';
+    }
+  | {
+      /**
        * What the host's native editor bar shows. Sent whenever any field
        * changes; only when the host announced `HOST_CAPABILITY_EDITOR_CHROME`.
        */
@@ -291,6 +334,11 @@ export type WebViewOutboundMessage =
       actions?: EditorMenuAction[];
       /** A labelled button beside the icons; see `HOST_CAPABILITY_EDITOR_PRIMARY_ACTION`. */
       primaryAction?: EditorPrimaryAction;
+      /**
+       * The page takes `EDITOR_INSERT_TEXT` at the cursor, so the host may draw a dictation
+       * button. Absent means false; see `HOST_CAPABILITY_EDITOR_DICTATION`.
+       */
+      canDictate?: boolean;
     }
   | {
       /**
@@ -402,6 +450,19 @@ export type WebViewInboundMessage =
       /** The user renamed the document in the host's native editor bar. */
       type: 'EDITOR_RENAME';
       title: string;
+    }
+  | {
+      /**
+       * Text the host recognised from the user's speech, to insert at the cursor; only after
+       * the page reported `EDITOR_STATE.canDictate`. See `HOST_CAPABILITY_EDITOR_DICTATION`.
+       */
+      type: 'EDITOR_INSERT_TEXT';
+      text: string;
+    }
+  | {
+      /** Whether the host's dictation is listening, after a `DICTATE_TOGGLE` and when it ends. */
+      type: 'DICTATION_STATE';
+      listening: boolean;
     }
   | {
       /** The user picked an entry of the host's "…" menu; `id` is one from `EDITOR_STATE.actions`. */

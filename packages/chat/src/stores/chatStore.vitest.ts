@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { useAgentStore } from './chatStore';
+import { applyDefaultModel, useAgentStore } from './chatStore';
 
 /**
  * Wer Skill-Mention und angehefteten Konnektor über Thread-Übergänge trägt.
@@ -188,5 +188,32 @@ describe('notebookSourceTiers persistence (v19)', () => {
       'landtag-nrw-system': 'documents-first',
       'landtag-berlin-system': 'equal',
     });
+  });
+});
+
+describe('applyDefaultModel', () => {
+  it('setzt das Standardmodell, solange niemand gewählt hat', () => {
+    useAgentStore.setState({ selectedModel: 'auto', selectedModelSource: 'restored' });
+    applyDefaultModel('gruenerator-speed');
+    expect(useAgentStore.getState().selectedModel).toBe('gruenerator-speed');
+    expect(useAgentStore.getState().selectedModelSource).toBe('restored');
+  });
+
+  it('überschreibt keine Wahl im Composer', () => {
+    useAgentStore.getState().setSelectedModel('gruenerator-ultra');
+    applyDefaultModel('gruenerator-small');
+    expect(useAgentStore.getState().selectedModel).toBe('gruenerator-ultra');
+  });
+
+  it('lässt einen unbekannten Wert auf Ausgewogen', () => {
+    useAgentStore.setState({ selectedModel: 'auto', selectedModelSource: 'restored' });
+    applyDefaultModel('weg-lane' as never);
+    expect(useAgentStore.getState().selectedModel).toBe('auto');
+  });
+
+  it('null führt zurück auf Ausgewogen', () => {
+    useAgentStore.setState({ selectedModel: 'gruenerator-speed', selectedModelSource: 'restored' });
+    applyDefaultModel(null);
+    expect(useAgentStore.getState().selectedModel).toBe('auto');
   });
 });

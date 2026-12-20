@@ -143,6 +143,12 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Was du im Grünerator löschst, ist nicht sofort weg: Es liegt zunächst 30 Tage im Papierkorb. Bis dahin kannst du es wiederherstellen; danach wird es endgültig gelöscht."
   },
   {
+    "url": "/docs/guides/einrichten/ki-modelle-einstellen",
+    "title": "Wie stelle ich die KI-Modelle ein?",
+    "category": "Guides",
+    "lead": "Im Chat wählst du eine Stufe: Supergrün, Ausgewogen, Speed oder Ultra. In den Einstellungen legst du fest, welches Modell hinter jeder Stufe antwortet und ob es vor der Antwort nachdenkt. Schulnoten…"
+  },
+  {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
     "title": "Wie richte ich den Grünerator für meinen Landesverband ein?",
     "category": "Guides",
@@ -1522,6 +1528,54 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#was-nicht-im-papierkorb-landet",
     "category": "Guides",
     "text": "Leere Chats ohne eine einzige Nachricht werden sofort gelöscht — es gibt nichts wiederherzustellen. Der Chat an einem Dokument wird beim Löschen sofort geleert. Geschützt ist hier das Dokument selbst: Löschst du das Dokument, landet es im Papierkorb."
+  },
+  {
+    "url": "/docs/guides/einrichten/ki-modelle-einstellen",
+    "pageTitle": "Wie stelle ich die KI-Modelle ein?",
+    "heading": "Wie stelle ich die KI-Modelle ein?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Im Chat wählst du eine Stufe: Supergrün, Ausgewogen, Speed oder Ultra. In den Einstellungen legst du fest, welches Modell hinter jeder Stufe antwortet und ob es vor der Antwort nachdenkt. Schulnoten zeigen dir dabei, was eine Antwort an CO₂ und Wasser kostet."
+  },
+  {
+    "url": "/docs/guides/einrichten/ki-modelle-einstellen",
+    "pageTitle": "Wie stelle ich die KI-Modelle ein?",
+    "heading": "So geht's",
+    "anchor": "#so-gehts",
+    "category": "Guides",
+    "text": "Einstellungen öffnen. Klicke unten in der Seitenleiste auf dein Profilbild und wähle Einstellungen. Wähle links in der Gruppe Dein Grünerator den Bereich KI-Modelle. Direkt geht es über /settings/modelle. Standardmodell wählen. Unter Chat legst du fest, mit welcher Stufe ein neuer Chat startet. Wählst du im Chat eine andere Stufe, gilt sie, bis du die Seite neu lädst. Modell je Stufe wählen. Unter Stufen wählst du in der ersten Auswahl jeder Zeile das Modell, das auf dieser Stufe antwortet: Stufe | Modelle zur Wahl | ---------- | ----------------------------- | Supergrün | Gemma 4 Eco, Bienenelfe 1 | Ausgewogen | Gemma 4 Balanced (fest) | Speed | Mistral 5 Nano, Gemma 4 Speed | Ultra | Mistral 5 Flash, Amazon Ergo | Nachdenken je Modell einstellen. Die zweite Auswahl gilt für das Modell, das gerade in dieser Zeile steht: Automatisch: Das Modell denkt bei Recherchen, Vergleichen und ausführlichen Aufträgen nach, bei einfachen Fragen nicht. Gründlich: Das Modell denkt vor jeder Antwort nach. Eine Antwort dauert dann 10 bis 30 Sekunden länger. Schnell: Das Modell denkt so wenig wie möglich. Mistral-Modelle denken auch dann noch kurz, ganz abschalten lässt es sich bei ihnen nicht."
+  },
+  {
+    "url": "/docs/guides/einrichten/ki-modelle-einstellen",
+    "pageTitle": "Wie stelle ich die KI-Modelle ein?",
+    "heading": "So geht's",
+    "anchor": "#so-gehts",
+    "category": "Guides",
+    "text": "Wechselst du das Modell einer Stufe, behält jedes Modell seine eigene Einstellung. Bei Bienenelfe 1 steht statt der Auswahl „denkt nie“: Mit Nachdenken schafft es die Antwort nicht rechtzeitig. Stufen im Chat zeigen oder ausblenden. Mit dem Schalter am Ende jeder Zeile legst du fest, ob die Stufe im Modellwähler des Chats erscheint. Ausgewogen ist immer dabei. Bildmodell wählen. Ganz unten, unter Bildmodelle, legst du fest, womit der Grünerator Bilder malt, wenn du im Auftrag nichts anderes sagst. Daneben steht, wie offen der Anbieter über Standort, Strom und Kühlung berichtet. ![Der Abschnitt Bildmodelle mit dem Bildmodell FLUX.2 [klein] und der Transparenz-Note 3−](/img/guides/einrichten/ki-modelle-bildmodelle.webp) Alle Änderungen werden sofort gespeichert und gelten auf allen Geräten, auf denen du angemeldet bist."
+  },
+  {
+    "url": "/docs/guides/einrichten/ki-modelle-einstellen",
+    "pageTitle": "Wie stelle ich die KI-Modelle ein?",
+    "heading": "Was bedeuten die Noten?",
+    "anchor": "#was-bedeuten-die-noten",
+    "category": "Guides",
+    "text": "Unter Textmodelle steht jedes Modell auf einer Karte, das mit der besten Note zuerst. Die Karte nennt auch, wer es betreibt und wo seine Server stehen. Die große Note oben rechts bewertet eine Antwort: wie viel CO₂ und Wasser 1000 Wörter kosten. Geschätzt wird aus der Größe des Modells, dem Rechenzentrum und dem Strommix am Standort. Die Note ist das Mittel aus CO₂ und Wasser. CO₂ und Wasser auf der Karte bewerten das Rechenzentrum selbst, unabhängig davon, wie viel das Modell rechnet: wie sauber der Strom ist und wie viel Wasser die Kühlung braucht. Steht eine Spanne wie „1–6“ da, ist offen, an welchem Standort das Modell gerade läuft. Transparenz sagt, wie viel der Anbieter über Standort, Strom und Kühlung veröffentlicht. Sie zählt nicht zur großen Note. Rechenaufwand ist keine Note. Er sagt nur, wie groß das Modell ist, von „sehr niedrig“ bis „sehr hoch“. Ein größeres Modell kostet mehr Strom, kann aber auch mehr. „?“ steht da, wo ein Wert fehlt. Der Grünerator rechnet dann nicht mit einer Annahme weiter."
+  },
+  {
+    "url": "/docs/guides/einrichten/ki-modelle-einstellen",
+    "pageTitle": "Wie stelle ich die KI-Modelle ein?",
+    "heading": "Was bedeuten die Noten?",
+    "anchor": "#was-bedeuten-die-noten",
+    "category": "Guides",
+    "text": "Über das i neben dem Modellnamen siehst du, woraus die Note entsteht: Kühlung, Strom am Chip, PUE (der Faktor, um den das Rechenzentrum mehr Strom braucht als die Chips), Strommix sowie CO₂ und Wasser je 1000 Wörter. Darunter stehen die Quellen. Für kurze Texte und einfache Fragen reicht Supergrün oder Speed meist aus. Stell das Nachdenken dort auf Automatisch oder Schnell. Gründlich lohnt sich für die Stufe, mit der du recherchierst oder lange Texte schreibst."
+  },
+  {
+    "url": "/docs/guides/einrichten/ki-modelle-einstellen",
+    "pageTitle": "Wie stelle ich die KI-Modelle ein?",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
+    "category": "Guides",
+    "text": "Nachhaltigkeit – wie der Grünerator Strom und CO₂ misst und schätzt Grünerator personalisieren – dauerhafte Anweisungen und Rollen Einstellungen – alle persönlichen Einstellungen im Überblick"
   },
   {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
@@ -3825,7 +3879,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Darunter folgt, nur für Admins des Landesverbands, die Verwaltung: wer im Landesvorsitz in Pressemitteilungen zitiert werden darf, die Lage im Land (Regierungschefin, Koalition, ob die Grünen im Landtag vertreten sind), die Rezepte des Landesverbands mit Vorgaben für alle, was für den ganzen Landesverband geteilt ist, und die Liste der Nutzerinnen. Erinnerungen. Was sich der Grünerator aus euren Gesprächen dauerhaft gemerkt hat. Du siehst jeden Eintrag, kannst suchen, einzelne löschen oder eigene hinzufügen. Gedächtnis: Der Grünerator merkt sich, was du ihm ausdrücklich sagst („merk dir …\") — und berücksichtigt es in jedem Chat. Aus: nichts wird gespeichert oder verwendet. Von selbst merken: Der Grünerator liest ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich. Anhänge und lange eingefügte Texte liest er dafür nicht. Was er behalten hat, findest du unten mit dem Filter „Automatisch“; dort kannst du es ändern oder löschen. Erinnerungen entstehen im Gespräch von selbst — dieser Bereich ist die Kontrolle darüber, nicht die einzige Quelle. Alles auf einmal löschen ist möglich und wird vorher abgefragt. Briefe."
+    "text": "Darunter folgt, nur für Admins des Landesverbands, die Verwaltung: wer im Landesvorsitz in Pressemitteilungen zitiert werden darf, die Lage im Land (Regierungschefin, Koalition, ob die Grünen im Landtag vertreten sind), die Rezepte des Landesverbands mit Vorgaben für alle, was für den ganzen Landesverband geteilt ist, und die Liste der Nutzerinnen. Erinnerungen. Was sich der Grünerator aus euren Gesprächen dauerhaft gemerkt hat. Du siehst jeden Eintrag, kannst suchen, einzelne löschen oder eigene hinzufügen. Gedächtnis: Der Grünerator merkt sich, was du ihm ausdrücklich sagst („merk dir …\") — und berücksichtigt es in jedem Chat. Aus: nichts wird gespeichert oder verwendet. Von selbst merken: Der Grünerator liest ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich. Anhänge und lange eingefügte Texte liest er dafür nicht. Was er behalten hat, findest du unten mit dem Filter „Automatisch“; dort kannst du es ändern oder löschen. Erinnerungen entstehen im Gespräch von selbst — dieser Bereich ist die Kontrolle darüber, nicht die einzige Quelle. Alles auf einmal löschen ist möglich und wird vorher abgefragt. KI-Modelle."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3833,7 +3887,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Absenderangaben für den PDF-Export von Briefen. Du kannst mehrere Briefköpfe anlegen — etwa einen für den Kreisverband und einen für die Fraktion — und beim Export auswählen, welcher oben links erscheint. Genau ein Briefkopf ist der Standard; der Export schlägt ihn vor. Löschst du den Standard, rückt automatisch ein anderer nach. Reisekosten. Die festen Angaben für deine Reisekostenabrechnungen: Funktion, Wahl oder Beschluss, Anschrift und Telefon. Sie gelten für jede Abrechnung, im Reisekosten-Grünerator wie im Chat, der damit das Formular ausfüllt, ohne nachzufragen. Angaben für Abrechnungen: Funktion, Wahl/Beschluss, Anschrift und Telefon. Der Grünerator trägt sie in jede Reisekostenabrechnung ein, auch im Chat. Bankverbindung: IBAN und BIC bleiben nur in diesem Browser. Im Chat bleibt die IBAN leer und wird auf dem Ausdruck von Hand eingetragen. Deine Abrechnungen: Alle gespeicherten Abrechnungen, auch die im Chat erstellten IBAN und BIC stehen unter Bankverbindung und bleiben nur in diesem Browser; der Grünerator speichert sie nie. In Dateien aus dem Chat bleibt das Feld deshalb frei zum Eintragen."
+    "text": "Welche KI-Modelle du im Chat nutzt. Du legst fest, mit welchem Tier ein neuer Chat startet, welches Modell hinter jedem Tier steht, welche Tiere im Modellwähler stehen und womit Bilder gemalt werden. Standardmodell: Mit welchem Tier ein neuer Chat startet. Eine Wahl im Chat gilt weiter, bis du die Seite neu lädst. Stufen: Welches Modell hinter Supergrün, Speed und Ultra steht, ob es vor der Antwort nachdenkt und welche Tiere im Chat zur Wahl stehen. Automatisch denkt es bei Recherchen, Vergleichen und ausführlichen Aufträgen, Gründlich bei jeder Antwort (10 bis 30 Sekunden länger), Schnell so wenig wie möglich. Bienenelfe denkt nie, weil es sonst die Antwort nicht rechtzeitig schafft. Ausgewogen ist immer dabei; Panda und Test erscheinen nur nach Freischaltung. Bildmodell: Womit der Grünerator Bilder malt, wenn du nichts anderes sagst. Jede Stufe bietet nur Modelle an, die zu ihrem Namen passen: Supergrün Gemma 4 (Eco) oder Bienenelfe bei Hetzner, Speed Mistral 5 Nano oder Gemma 4 (Speed), Ultra Mistral 5 Flash oder Amazon Ergo. Fällt das gewählte Modell aus, springt die Voreinstellung der Stufe ein. Die Wahl gilt im Chat und im Notebook."
+  },
+  {
+    "url": "/docs/sonstiges/einstellungen",
+    "pageTitle": "Einstellungen",
+    "heading": "Die Bereiche im Einzelnen",
+    "anchor": "#die-bereiche-im-einzelnen",
+    "category": "Sonstiges",
+    "text": "Dokumente, Sharepics und die übrigen Funktionen haben feste Modelle. Briefe. Absenderangaben für den PDF-Export von Briefen. Du kannst mehrere Briefköpfe anlegen — etwa einen für den Kreisverband und einen für die Fraktion — und beim Export auswählen, welcher oben links erscheint. Genau ein Briefkopf ist der Standard; der Export schlägt ihn vor. Löschst du den Standard, rückt automatisch ein anderer nach. Reisekosten. Die festen Angaben für deine Reisekostenabrechnungen: Funktion, Wahl oder Beschluss, Anschrift und Telefon. Sie gelten für jede Abrechnung, im Reisekosten-Grünerator wie im Chat, der damit das Formular ausfüllt, ohne nachzufragen. Angaben für Abrechnungen: Funktion, Wahl/Beschluss, Anschrift und Telefon. Der Grünerator trägt sie in jede Reisekostenabrechnung ein, auch im Chat. Bankverbindung: IBAN und BIC bleiben nur in diesem Browser. Im Chat bleibt die IBAN leer und wird auf dem Ausdruck von Hand eingetragen. Deine Abrechnungen: Alle gespeicherten Abrechnungen, auch die im Chat erstellten IBAN und BIC stehen unter Bankverbindung und bleiben nur in diesem Browser; der Grünerator speichert sie nie. In Dateien aus dem Chat bleibt das Feld deshalb frei zum Eintragen."
   },
   {
     "url": "/docs/sonstiges/einstellungen",

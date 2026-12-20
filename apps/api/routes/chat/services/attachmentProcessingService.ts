@@ -309,29 +309,28 @@ export function isTabularAttachment(name: string, mimeType: string): boolean {
   );
 }
 
-/** Die Tabellen dieses Turns (Name + Text) für den Codegen von `tabelle_auswerten`
- *  — die hochgeladenen und die aus einem PDF abgeleiteten (#6174). */
+/** Eine Tabelle dieses Turns: Text für den Codegen, Bytes (base64, bis 2 MB)
+ *  für `create_sheet`/`edit_sheet` mit `datei`. */
+export interface TurnTabularFile {
+  name: string;
+  text: string;
+  mimeType: string;
+  data?: string;
+}
+
+/** Die Tabellen dieses Turns für den Codegen von `tabelle_auswerten` und den
+ *  Datei-Import ins Sheet — die hochgeladenen und die aus einem PDF abgeleiteten (#6174). */
 export function turnTabularTextsOf(
   processedMeta: readonly ProcessedAttachmentMeta[]
-): TurnTabularText[] {
+): TurnTabularFile[] {
   return processedMeta
     .filter((m) => !m.isImage && m.extractedText && isTabularAttachment(m.name, m.mimeType))
     .map((m) => ({
       name: m.name,
       text: m.extractedText ?? '',
       mimeType: m.mimeType,
-      // The bytes for the server sandbox: with a standing approval the tool
-      // runs before the turn writes its thread rows.
-      ...(m.fileData ? { data: m.fileData } : {}),
+      ...(m.fileData != null && { data: m.fileData }),
     }));
-}
-
-export interface TurnTabularText {
-  name: string;
-  text: string;
-  mimeType?: string;
-  /** Raw base64 of the upload, when it was small enough to keep. */
-  data?: string;
 }
 
 export interface ProcessedAttachmentMeta {

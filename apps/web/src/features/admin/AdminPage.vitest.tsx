@@ -88,6 +88,7 @@ describe('AdminPage', () => {
       'Glossar',
       'Parteitage',
       'Statistik',
+      'Energie je Turn',
       'Friends',
       'App-Updates',
       'Sherpa-ID',

@@ -1,6 +1,7 @@
 import {
   HOST_CAPABILITIES_GLOBAL,
   HOST_CAPABILITY_EDITOR_CHROME,
+  HOST_CAPABILITY_EDITOR_DICTATION,
   HOST_CAPABILITY_EDITOR_PRIMARY_ACTION,
 } from '@gruenerator/shared';
 import { act, renderHook } from '@testing-library/react';
@@ -152,5 +153,23 @@ describe('useNativeEditorBar', () => {
     expect(posted.at(-1)).toMatchObject({ canEdit: false, canUndo: false, canRedo: false });
     fromHost({ type: 'EDITOR_RENAME', title: 'Neu' });
     expect(options.onRename).not.toHaveBeenCalled();
+  });
+
+  it('offers dictation only to a host that announced it, and only when editable', () => {
+    const onInsertText = vi.fn();
+    setup({ onInsertText });
+    expect(posted.at(-1)).not.toHaveProperty('canDictate');
+
+    win[HOST_CAPABILITIES_GLOBAL] = [
+      HOST_CAPABILITY_EDITOR_CHROME,
+      HOST_CAPABILITY_EDITOR_DICTATION,
+    ];
+    setup({ onInsertText });
+    expect(posted.at(-1)).toMatchObject({ canDictate: true });
+    fromHost({ type: 'EDITOR_INSERT_TEXT', text: 'Hallo' });
+    expect(onInsertText).toHaveBeenCalledWith('Hallo');
+
+    setup({ onInsertText, canEdit: false });
+    expect(posted.at(-1)).not.toHaveProperty('canDictate');
   });
 });

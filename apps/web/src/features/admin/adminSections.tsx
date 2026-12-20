@@ -24,6 +24,7 @@ import {
   FiUserCheck,
   FiUserX,
   FiUsers,
+  FiZap,
 } from 'react-icons/fi';
 
 import { type CURRENT_INSTANCE } from '../../config/instance';
@@ -202,6 +203,16 @@ export const ADMIN_SECTIONS = [
     description:
       'Was auf dieser Instanz entstanden ist, über die Zeit. Nur Summen, keine Personen. Ein Klick auf eine Zeile zeigt Verlauf und Untertypen.',
     ...lazySection(() => import('./tabs/StatisticsTab')),
+  },
+  {
+    id: 'energie',
+    group: 'daten',
+    label: 'Energie je Turn',
+    icon: FiZap,
+    title: 'Energie je Turn',
+    description:
+      'Was eine Chat-Frage an Strom und CO₂ kostet, wie viele Modellaufrufe sie auslöst und wie viel vom Prompt aus dem Cache kommt. Nur Summen, keine Personen.',
+    ...lazySection(() => import('./tabs/EnergyTab')),
   },
   {
     id: 'friends',

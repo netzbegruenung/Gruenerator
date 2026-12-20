@@ -236,8 +236,11 @@ describe('Fokusring und Symbole (WCAG 1.4.11, 2.4.11)', () => {
 });
 
 describe('Titelfeld im Bild-Studio auf dem Verlauf der Menüleiste (WCAG 1.4.3)', () => {
-  const page = read('apps/web/src/features/image-studio/CollabCanvasStudioPage.tsx');
-  const inputClass = /inputClassName="([^"]+)"/.exec(page)?.[1] ?? '';
+  // Das Titelfeld ist die Eingabe der Titel-Pille; ihre Farben setzt canvasChrome.css.
+  const chrome = read('apps/web/src/features/image-studio/canvasChrome.css');
+  const inputRule = /\.canvas-title-on-bar \.ec-title-input \{([^}]*)\}/.exec(chrome)?.[1] ?? '';
+  const placeholderRule =
+    /\.canvas-title-on-bar \.ec-title-input::placeholder \{([^}]*)\}/.exec(chrome)?.[1] ?? '';
   const editor = read('packages/canvas-editor/src/styles/variables.css');
   const gradient = /--editor-menubar-gradient:[^;]*;/.exec(editor)?.[0] ?? '';
   const deep = /--editor-green-deep:\s*(#[0-9a-fA-F]{6})/.exec(editor)?.[1] ?? '';
@@ -262,15 +265,16 @@ describe('Titelfeld im Bild-Studio auf dem Verlauf der Menüleiste (WCAG 1.4.3)'
 
   /** Field colour over one gradient stop: solid token, or white at some alpha. */
   function fieldOver(stop: string): string {
-    const solid = /(?:^|\s)bg-primary-(\d+)(?:\s|$)/.exec(inputClass)?.[1];
+    const solid = /background:\s*var\(--primary-(\d+)/.exec(inputRule)?.[1];
     if (solid) return token(`primary-${solid}`);
-    const alpha = /(?:^|\s)bg-white\/(\d+)(?:\s|$)/.exec(inputClass)?.[1];
-    return alpha ? mix(stop, '#ffffff', Number(alpha) / 100) : stop;
+    const alpha = /background:\s*rgba\(255,\s*255,\s*255,\s*([\d.]+)\)/.exec(inputRule)?.[1];
+    return alpha ? mix(stop, '#ffffff', Number(alpha)) : stop;
   }
 
-  it('liest den Verlauf (drei Stützstellen) und die Eingabeklassen', () => {
+  it('liest den Verlauf (drei Stützstellen) und die Regeln des Titelfelds', () => {
     expect(stops).toHaveLength(3);
-    expect(inputClass).toContain('placeholder:text-white');
+    expect(inputRule).toMatch(/color:\s*#ffffff/);
+    expect(placeholderRule).toMatch(/color:\s*#ffffff/);
   });
 
   it('Platzhalter und Text erreichen 4,5:1 an jeder Stelle des Verlaufs', () => {

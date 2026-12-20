@@ -23,6 +23,7 @@ import type {
   SearchResult,
 } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { CreatePdfResult } from '../../../services/pdf/PdfGenerationService.js';
+import type { SheetStructure } from '../../../services/sheets/SheetGenerationService.js';
 import type { ExplainableSource } from '@gruenerator/contracts';
 
 const log = createLogger('ChatGraphController');
@@ -221,6 +222,31 @@ export async function runPdfGeneration(opts: {
       return repaired.ok ? repaired.data : null;
     },
   });
+}
+
+/**
+ * Eine Tabelle aus einer angehängten Datei — ohne Modell: die Zellen kommen aus
+ * der Datei (`sheetFromFile`). Wie `runDocGeneration` landet sie im Projekt,
+ * wenn der Chat ein Team-Chat ist.
+ */
+export async function createSheetFromFile(opts: {
+  structure: SheetStructure;
+  userId: string;
+  threadId?: string | null;
+}): Promise<CreatedDocument> {
+  const { createSheetDocument } =
+    await import('../../../services/sheets/SheetGenerationService.js');
+  const doc = await createSheetDocument(opts.structure, opts.userId, 'chat');
+  if (opts.threadId) {
+    const { shareCreatedIntoTeamChatProject } =
+      await import('../../../services/groups/createInGroup.js');
+    await shareCreatedIntoTeamChatProject({
+      threadId: opts.threadId,
+      userId: opts.userId,
+      documentId: doc.id,
+    });
+  }
+  return { documentId: doc.id, title: doc.title, subtype: 'sheets', url: `/office/${doc.id}` };
 }
 
 type DocGenerationOpts = Parameters<typeof generateDocArtifact>[0];

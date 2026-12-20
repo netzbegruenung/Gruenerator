@@ -105,8 +105,6 @@ interface ColumnBoardProps {
   onCardClick: (row: Row) => void;
   onRenameCard: (rowId: string, title: string) => void;
   fields: Field[];
-  // When false, the AI-column menu actions are hidden (expert-only).
-  expertMode: boolean;
 }
 
 const ColumnBoard = memo(function ColumnBoard({
@@ -134,7 +132,6 @@ const ColumnBoard = memo(function ColumnBoard({
   onCardClick,
   onRenameCard,
   fields,
-  expertMode,
 }: ColumnBoardProps) {
   const onRename = useCallback(
     (name: string) => onRenameGroup(groupId, name),
@@ -196,8 +193,8 @@ const ColumnBoard = memo(function ColumnBoard({
           onColorChange={onColor}
           onDuplicate={onDuplicate}
           hasAiTask={hasAiTask}
-          onConfigureAi={expertMode ? onConfigureAi : undefined}
-          onRemoveAi={expertMode ? onRemoveAi : undefined}
+          onConfigureAi={onConfigureAi}
+          onRemoveAi={onRemoveAi}
           onSetLimit={isRealColumn ? onSetLimitCb : undefined}
           onMoveLeft={isRealColumn && canMoveLeft ? onMoveLeft : undefined}
           onMoveRight={isRealColumn && canMoveRight ? onMoveRight : undefined}
@@ -245,8 +242,6 @@ interface PlannerKanbanProps {
   /** Board name — passed through to the card detail panel breadcrumb. */
   boardTitle?: string;
   provider?: HocuspocusProvider | null;
-  // Grünerator-Spalten (AI columns) are expert-only; gates creation + run buttons.
-  expertMode?: boolean;
   // When set (e.g. opened from a notification's `?card=` deep link), open the
   // card detail panel for this row, then call onDeepLinkConsumed to clear it.
   deepLinkRow?: Row | null;
@@ -270,7 +265,6 @@ export function PlannerKanban({
   boardId,
   boardTitle,
   provider,
-  expertMode = false,
   deepLinkRow,
   onDeepLinkConsumed,
 }: PlannerKanbanProps) {
@@ -778,12 +772,10 @@ export function PlannerKanban({
                     <FiPlus className="mr-2" size={14} />
                     Neue Spalte
                   </DropdownMenuItem>
-                  {expertMode && (
-                    <DropdownMenuItem onClick={openAiDialogForNew}>
-                      <FiZap className="mr-2" size={14} />
-                      Neue Grünerator-Spalte
-                    </DropdownMenuItem>
-                  )}
+                  <DropdownMenuItem onClick={openAiDialogForNew}>
+                    <FiZap className="mr-2" size={14} />
+                    Neue Grünerator-Spalte
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
               {laneHiddenGroups.length > 0 && (
@@ -844,7 +836,6 @@ export function PlannerKanban({
               onCardClick={handleCardClick}
               onRenameCard={handleRenameCard}
               fields={fields}
-              expertMode={expertMode}
             />
           );
         }}
@@ -912,7 +903,6 @@ export function PlannerKanban({
         currentUserAvatarRobotId={userAvatarRobotId}
         onPrevCard={handlePrevCard}
         onNextCard={handleNextCard}
-        expertMode={expertMode}
       />
     </BoardAwarenessProvider>
   );
