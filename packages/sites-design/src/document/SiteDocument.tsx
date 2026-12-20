@@ -17,7 +17,9 @@ import { visibleBlocks } from '../model/visibility.js';
 import { SiteArticleBody } from '../site/blog/SiteArticleBody.js';
 import { SiteBlogBody } from '../site/blog/SiteBlogBody.js';
 import { ImageCreditsProvider } from '../site/ImageCredit.js';
-import { SiteBody } from '../site/SiteBody.js';
+import { SiteChatLauncher, SiteChatPanel, type SiteChatView } from '../site/SiteChat.js';
+import { SiteBody, SiteShell } from '../site/SiteBody.js';
+import { CONTAINER } from '../site/layout.js';
 import { SiteLegalBody } from '../site/SiteLegalBody.js';
 
 export interface SiteDocumentProps {
@@ -40,6 +42,10 @@ export interface SiteDocumentProps {
   imageCredits?: UnsplashCredits;
   /** The site shows Unsplash photos: its privacy policy says so. */
   usesUnsplash?: boolean;
+  /** The Website's Chatbot while it answers, with the script that runs it. */
+  chat?: SiteChatView & { scriptSrc: string };
+  /** `<Website>/chat`, set with `chat`. */
+  chatPath?: string;
 }
 
 /** JSON for a `<script type="application/ld+json">`: no `<` can close the element. */
@@ -60,7 +66,10 @@ export function SiteDocument({
   blogView,
   imageCredits,
   usesUnsplash = false,
+  chat,
+  chatPath,
 }: SiteDocumentProps) {
+  const chatLinks = chat && chatPath ? { chat: chatPath, datenschutz: links.datenschutz } : null;
   const meta = siteMeta(snapshot, document, pageId, blogView);
   const article = blogView?.kind === 'article' ? blogView.article.post : null;
   // Preload the cut the home hero renders: a photo hero shows the portrait full-bleed.
@@ -156,12 +165,22 @@ export function SiteDocument({
             <SiteBlogBody snapshot={snapshot} links={links} index={blogView.index} />
           ) : blogView?.kind === 'article' ? (
             <SiteArticleBody snapshot={snapshot} links={links} article={blogView.article} />
+          ) : document === 'chat' && chat && chatLinks ? (
+            <SiteShell snapshot={snapshot} links={links} visible={[]} backHome={links.home}>
+              <div data-ground="paper" className="site:py-section">
+                <div className={`${CONTAINER} site:max-w-prose`}>
+                  <h1 className="site:mb-8 site:text-h2 site:text-heading">{chat.name}</h1>
+                  <SiteChatPanel chat={chat} links={chatLinks} idPrefix="site-chat-page" />
+                </div>
+              </div>
+            </SiteShell>
           ) : document === 'impressum' || document === 'datenschutz' ? (
             <SiteLegalBody
               snapshot={snapshot}
               links={links}
               document={document}
               usesUnsplash={usesUnsplash}
+              usesChatbot={chat !== undefined}
             />
           ) : (
             <SiteBody
@@ -173,7 +192,13 @@ export function SiteDocument({
             />
           )}
         </ImageCreditsProvider>
+        {chat?.launcher && chatLinks && document !== 'chat' && (
+          <SiteChatLauncher chat={chat} links={chatLinks} />
+        )}
         {consentScriptSrc && <script type="module" src={consentScriptSrc} />}
+        {chat && (document === 'chat' || chat.launcher) && (
+          <script type="module" src={chat.scriptSrc} />
+        )}
       </body>
     </html>
   );

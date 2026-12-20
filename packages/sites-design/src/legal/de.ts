@@ -129,6 +129,39 @@ export function withUnsplash(template: LegalTemplate): LegalTemplate {
   };
 }
 
+/**
+ * A Website whose Chatbot answers: a section on what a question sends where (same text in DE and
+ * AT, the legal basis is the DSGVO's in both). Questions go to the site's own address only, so
+ * „no connection to other providers“ stays true for the browser.
+ */
+export function withChatbot(template: LegalTemplate): LegalTemplate {
+  const chatbot: LegalSection = {
+    heading: 'Chatbot',
+    blocks: [
+      {
+        kind: 'text',
+        text: 'Der Chatbot dieser Website beantwortet Fragen aus Dokumenten, die dafür freigegeben wurden. Deine Frage schickt dein Browser an die Adresse dieser Website, also an den Server des Grünerators. Für die Antwort gehen deine Frage und passende Textstellen aus den Dokumenten an ein KI-Modell eines Anbieters in der Europäischen Union.',
+      },
+      {
+        kind: 'text',
+        text: 'Frage und Antwort werden nicht gespeichert. Gezählt wird nur, wie viele Fragen am Tag gestellt werden. Damit niemand den Chatbot überlastet, wird eine Prüfsumme deiner IP-Adresse höchstens 26 Stunden lang als Zähler vorgehalten. Rechtsgrundlage ist das berechtigte Interesse, Fragen zur Website zu beantworten und den Dienst vor Missbrauch zu schützen (Art. 6 Abs. 1 lit. f DSGVO).',
+      },
+      {
+        kind: 'text',
+        text: 'Antworten schreibt eine KI. Sie können Fehler enthalten; die genannten Quellen zeigen, worauf eine Antwort beruht.',
+      },
+      {
+        kind: 'pending',
+        note: 'Welche KI-Anbieter im Einzelnen und ob sie als Auftragsverarbeiter (Art. 28 DSGVO) tätig werden.',
+      },
+    ],
+  };
+  const at = template.sections.findIndex((section) => section.heading === 'Meldungen');
+  const sections = [...template.sections];
+  sections.splice(at === -1 ? sections.length : at, 0, chatbot);
+  return { ...template, sections };
+}
+
 /** Instagram section; only the legal-basis sentence differs between DE and AT. */
 export function instagramSection(legalBasis: string): LegalSection {
   return {

@@ -29,6 +29,7 @@
     },
     "./site.css": "./dist/site.css",
     "./consent.js": "./dist/client/siteConsent.js",
+    "./chat.js": "./dist/client/siteChat.js",
     "./fonts/*": "./assets/fonts/*"
   },
   "scripts": {

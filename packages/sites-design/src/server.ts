@@ -17,12 +17,14 @@ import { sitePageOf } from './model/pages.js';
 import { type SiteBlogLinks, sitePaths } from './model/paths.js';
 import { visibleBlocks } from './model/visibility.js';
 import { SiteDocument } from './document/SiteDocument.js';
+import { type SiteChatView } from './site/SiteChat.js';
 
 export { siteFontFaceCss, siteFontFiles, siteFontPreloads } from './model/fonts.js';
 export { sitePaths, TERM_PATH_SEGMENTS } from './model/paths.js';
 export { type SiteArticle, type SiteBlogIndex } from './model/blog.js';
 export { type SiteBlogView } from './model/meta.js';
 export { SITE_FAVICON_PATH, SITE_FAVICON_SVG } from './model/favicon.js';
+export { type SiteChatView } from './site/SiteChat.js';
 
 export interface RenderSitePageInput {
   document: SiteDocumentKind;
@@ -48,6 +50,11 @@ export interface RenderSitePageInput {
   imageCredits?: UnsplashCredits;
   /** The site or a published article shows Unsplash photos: the privacy policy says so. */
   usesUnsplash?: boolean;
+  /**
+   * The Website's Chatbot, while it answers: its button on every page, its page (`document`
+   * `chat`, required there) and the paragraph in the privacy policy. Absent: none of these.
+   */
+  chat?: SiteChatView & { scriptSrc: string };
 }
 
 const ORIGIN = /^https?:\/\/[a-z0-9.-]+(:\d+)?$/;
@@ -84,7 +91,14 @@ export function renderSitePage(input: RenderSitePageInput): { html: string } {
 
   const latest = input.latestPosts ?? [];
   const snapshot = withoutEmptyPostsBlock(input.snapshot, latest);
-  const { blogPaths, sitemap: _sitemap, ...paths } = sitePaths(handle, input.atRoot ?? false);
+  const {
+    blogPaths,
+    sitemap: _sitemap,
+    chat: chatPath,
+    ...paths
+  } = sitePaths(handle, input.atRoot ?? false);
+  const chat = input.chat ?? null;
+  if (input.document === 'chat' && !chat) throw new Error('chat document without a Chatbot');
   const blogView = input.document === 'blog' ? (input.blogView ?? null) : null;
   if (input.document === 'blog' && !blogView) throw new Error('blog document without a view');
   const blogLinks = input.hasBlog || blogView ? blogPaths : null;
@@ -96,7 +110,9 @@ export function renderSitePage(input: RenderSitePageInput): { html: string } {
     ? blogPath(blogPaths, blogView)
     : document === 'page' && page !== null
       ? paths.page(page.slug)
-      : paths[document === 'page' || document === 'blog' ? 'home' : document];
+      : document === 'chat'
+        ? chatPath
+        : paths[document === 'page' || document === 'blog' ? 'home' : document];
   const canonical = `${origin}${path}`;
   const withScript =
     (document === 'home' || document === 'page') &&
@@ -118,6 +134,7 @@ export function renderSitePage(input: RenderSitePageInput): { html: string } {
       blogView,
       ...(input.imageCredits ? { imageCredits: input.imageCredits } : {}),
       usesUnsplash: input.usesUnsplash ?? false,
+      ...(chat ? { chat, chatPath } : {}),
     })
   );
   return { html: /^<!doctype html>/i.test(markup) ? markup : `<!DOCTYPE html>${markup}` };
