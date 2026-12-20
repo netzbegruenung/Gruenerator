@@ -335,8 +335,18 @@ async function finishTabelleRun({
 async function sandboxInputFiles(
   state: ChatGraphState,
   threadId: string | null
-): Promise<SandboxInputFile[]> {
-  const stored = threadId ? await getThreadTabularFiles(threadId).catch(() => []) : [];
+): Promise<SandboxInputFile[] | null> {
+  let stored: SandboxInputFile[] = [];
+  if (threadId) {
+    try {
+      stored = await getThreadTabularFiles(threadId);
+    } catch (err) {
+      log.warn(
+        `[Tabelle] Gespeicherte Tabellen nicht ladbar (Thread ${threadId}): ${err instanceof Error ? err.message : String(err)}`
+      );
+      return null;
+    }
+  }
   const names = new Set(stored.map((f) => f.name));
   const fromTurn = (state.turnTabularTexts ?? [])
     .filter((t) => t.data && !names.has(t.name))
@@ -378,6 +388,9 @@ async function runTabelleOnServer({
   const { code } = generated;
 
   const files = await sandboxInputFiles(state, threadId);
+  if (files === null) {
+    return { error: 'Die Tabellen dieses Chats sind gerade nicht ladbar.' };
+  }
   if (files.length === 0) {
     return {
       error: 'Die Tabelle liegt auf dem Server nicht vor — bitte die Datei erneut anhängen.',
