@@ -37,7 +37,7 @@ const KNOWN_MISSING_METADATA = [
   'Aleph-Alpha/Bienenelfe-1', // Testlane, Modell ohne Bilder
   'glm-5.3', // Panda-Ausweich, Textmodell
 ];
-const KNOWN_MISSING_ENERGY = ['Aleph-Alpha/Bienenelfe-1', 'glm-5.3'];
+const KNOWN_MISSING_ENERGY: string[] = [];
 
 describe('every model a route can run on has its property entries', () => {
   it('finds the models of the routes', () => {
