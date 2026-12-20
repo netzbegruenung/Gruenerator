@@ -78,7 +78,8 @@ export function EditorChatPanel({
             <X size={18} />
           </button>
         </div>
-        <div className="flex-1 min-h-0">{children}</div>
+        {/* Narrow card: the thread and its composer sit 10px from the edge. */}
+        <div className="flex-1 min-h-0 [--thread-inline:10px]">{children}</div>
       </section>
     );
   }
