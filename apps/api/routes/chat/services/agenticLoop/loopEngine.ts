@@ -23,6 +23,7 @@ import {
 
 import { GEMMA_31B_ON_MELIOUS } from '../../../../services/ai/gemmaHosts.js';
 import { PANDA_LANE_MODEL } from '../../../../services/ai/textModelPolicy.js';
+import { type AiReasoning } from '../../../../services/ai/types.js';
 import { classifyProviderError } from '../../../../services/providers/providerErrors.js';
 import { buildAiTelemetry } from '../../../../services/telemetry/langfuseTelemetry.js';
 import { recordDecision } from '../../../../utils/decisionJournal.js';
@@ -626,6 +627,9 @@ export interface LoopEngineParams {
    * because `@ai-sdk/mistral` takes the effort per request, not per client.
    */
   providerOptions?: Record<string, Record<string, string>>;
+  /** Denken auf jeder Lane, nicht nur Mistral — nur bei „Gründlich nachdenken“
+   *  (agenticRespondService). Fehlt es, gilt der Aus-Schalter des Anbieters. */
+  reasoning?: AiReasoning;
   /** The absolute turn ceiling plus request and approval gates — never the
    *  soft tool budget, which ends tool work via `forceFinish` (loopBudget.ts). */
   abortSignal: AbortSignal;
@@ -884,6 +888,7 @@ async function streamWithTools(
     temperature: p.temperature,
     ...(p.maxOutputTokens != null && { maxOutputTokens: p.maxOutputTokens }),
     ...(p.providerOptions != null && { providerOptions: p.providerOptions }),
+    ...(p.reasoning != null && { reasoning: p.reasoning }),
     // Kombiniert, damit eine verstummte Lane wirklich abgebaut wird statt nur
     // verlassen.
     abortSignal: AbortSignal.any([
@@ -1241,6 +1246,7 @@ async function writeRepair(p: LoopEngineParams, deps: LoopDeps): Promise<string>
       temperature: p.temperature,
       ...(p.maxOutputTokens != null && { maxOutputTokens: p.maxOutputTokens }),
       ...(p.providerOptions != null && { providerOptions: p.providerOptions }),
+      ...(p.reasoning != null && { reasoning: p.reasoning }),
       // Combined so a stalled provider call is torn down, not just abandoned.
       abortSignal: AbortSignal.any([p.abortSignal, idle.signal]),
       ...phaseTelemetry('synth'),

@@ -311,6 +311,7 @@ export async function streamAgenticResponse(
         ...(finalState.complexity != null && { complexity: finalState.complexity }),
         ...(finalState.taskShape != null && { taskShape: finalState.taskShape }),
         materialChars: carriedMaterialChars,
+        reasoningPreference: finalState.reasoningPreference,
       }
     );
 
@@ -693,6 +694,12 @@ export async function streamAgenticResponse(
       // `promptCacheKey` keeps the thread's turns on one Mistral prompt cache
       // (cached input is billed at 10 %). Ignored by every non-Mistral client.
       ...(mistralOptions != null && { providerOptions: { mistral: mistralOptions } }),
+      // Ausnahme: „Gründlich nachdenken“ im Composer. Dann bekommt auch eine
+      // Nicht-Mistral-Lane `reasoning`, und `meliousFetch` lässt den gesetzten
+      // Wert stehen. Das Denken ist im Loop unsichtbar (der Chat-Completions-
+      // Parser liest `reasoning_content` nicht) und kostet ~4 s je Aufruf.
+      ...(finalState.reasoningPreference === 'on' &&
+        resolution.reasoningEffort === 'on' && { reasoning: 'medium' as const }),
       abortSignal,
       ensureOwedTools,
       forceFinish: () =>

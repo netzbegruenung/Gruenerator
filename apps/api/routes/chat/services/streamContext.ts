@@ -357,6 +357,7 @@ async function buildStreamContextInner({
     activeRecipeId: rawActiveRecipeId,
     enabledTools,
     modelId: requestedModelId,
+    reasoning: requestedReasoning,
     attachments,
     documentIds: rawDocumentIds,
     textIds: rawTextIds,
@@ -1532,6 +1533,8 @@ async function buildStreamContextInner({
     // exklusiven Platz, Methoden-Rezepte (Bundestag-Recherche, Rechtsstand)
     // stapeln sich daneben.
     activeSkillMention: activeSkillMentionForTurn ?? undefined,
+    // „Gründlich nachdenken“ aus dem Composer; ohne Feld entscheidet die Regel.
+    ...(requestedReasoning != null && { reasoningPreference: requestedReasoning }),
     methodSkillMentions: turnRecipes.methods,
     // Die Zeilen-id der gewählten Textform. Kein Token-Gegenstück: Mention-Tokens
     // nennen die Mention, die id kommt nur aus dem Body — und schlägt sie im

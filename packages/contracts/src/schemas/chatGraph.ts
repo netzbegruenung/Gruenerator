@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { currentBoardSchema } from './boards.js';
 import { canvasAiCapabilitiesSchema, canvasAiSnapshotSchema } from './canvasAi.js';
 import { computePayloadSchema } from './chatStreamEvents.js';
+import { reasoningPreferenceSchema } from './modelPreferences.js';
 import { roleRefSchema } from './roleRef.js';
 import {
   SHAREPIC_UPLOAD_MAX,
@@ -231,6 +232,9 @@ export const chatStreamBodySchema = z.object({
   // Clients senden das Feld nicht — ihr automatisch mitgesendetes Ultra gilt
   // serverseitig für DE-Konten dann nicht als ausdrückliche Wahl.
   modelSelectionSource: z.enum(['user', 'auto']).nullish(),
+  // Additiv: „Gründlich nachdenken“ im Composer. Fehlt das Feld (alte
+  // Clients, Schalter aus), entscheidet der Server wie bisher.
+  reasoning: reasoningPreferenceSchema.nullish(),
   attachments: z.array(chatAttachmentSchema).nullish(),
   notebookIds: z.array(z.string()).nullish(),
   forcedTools: z.array(z.string()).nullish(),

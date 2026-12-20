@@ -7,12 +7,14 @@
  * - Streaming text via SSE with first-token deadline + cross-provider fallback
  */
 
+import { type ReasoningPreference } from '@gruenerator/contracts';
 import { streamText, type ModelMessage, type LanguageModel } from 'ai';
 
 import { GemmaChannelLoopError } from '../../../services/ai/gemmaChannelFilter.js';
 import { isReasoningCapable } from '../../../services/ai/modelDiscovery.js';
 import { recordSlowVerdict } from '../../../services/ai/modelHealth.js';
 import { clampToModelOutputLimit } from '../../../services/ai/modelOutputLimits.js';
+import { HETZNER_BIENENELFE } from '../../../services/ai/models.js';
 import { pickHealthyTarget } from '../../../services/ai/modelSiblings.js';
 import {
   isReasoningStreamModel,
@@ -237,6 +239,23 @@ const NO_REASONING_SELECTIONS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Die Wahl der Person („Gründlich nachdenken“ im Composer) über der Regel oben.
+ * `auto` oder nichts lässt die Regel stehen; `off` schaltet ab; `on` schaltet
+ * ein — außer für Bienenelfe, die mit Denken bis an die Frist läuft (siehe
+ * `NO_REASONING_SELECTIONS`). Am Modell geprüft, nicht an der Lane-Id: die
+ * Tierstufen können Bienenelfe auch unter anderem Namen fahren.
+ */
+export function applyReasoningPreference(
+  ruled: ReasoningSetting,
+  preference: ReasoningPreference | null | undefined,
+  modelName: string
+): ReasoningSetting {
+  if (preference === 'off') return 'off';
+  if (preference === 'on') return modelName === HETZNER_BIENENELFE.model ? 'off' : 'on';
+  return ruled;
+}
+
+/**
  * The Mistral wire value for a setting: `@ai-sdk/mistral` validates
  * reasoningEffort against `'high' | 'none'` and throws a ZodError on anything
  * else (verified live against the API).
@@ -297,6 +316,8 @@ export async function resolveModel(
     recipeMention?: string | null;
     /** For surfaces without a classifier (notebook) — see resolveAutoSelection. */
     surface?: 'notebook';
+    /** Die Wahl der Person — siehe {@link applyReasoningPreference}. */
+    reasoningPreference?: ReasoningPreference | null;
   }
 ): Promise<ModelResolution> {
   // Last resort only: both branches below replace it with a registry pair.
@@ -424,6 +445,18 @@ export async function resolveModel(
     log.info(
       `[ChatGraph] Images present — fallback ${sibling ? `is ${VISION_MODEL.model}` : 'dropped'}, the lane's sibling lacks vision`
     );
+  }
+
+  // Zuletzt, am endgültigen Modell: die Vision-Weiche kann es oben noch tauschen.
+  const preference = options?.reasoningPreference;
+  if (preference != null && preference !== 'auto') {
+    const ruled = reasoningEffort;
+    reasoningEffort = applyReasoningPreference(ruled, preference, modelName);
+    if (reasoningEffort !== ruled) {
+      log.info(
+        `[ChatGraph] reasoning ${ruled} → ${reasoningEffort} (Wahl der Person: ${preference})`
+      );
+    }
   }
 
   const result: ModelResolution = {
