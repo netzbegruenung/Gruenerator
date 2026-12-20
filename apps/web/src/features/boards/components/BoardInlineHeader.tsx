@@ -15,6 +15,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   useIsMobile,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { Fragment, memo, type ReactNode } from 'react';
 import { FiActivity, FiArrowLeft, FiCheck, FiColumns, FiShare2 } from 'react-icons/fi';
@@ -66,6 +67,8 @@ export const BoardInlineHeader = memo(function BoardInlineHeader({
   const isFavourite = useIsFavourite(boardId);
   const toggleFavourite = useSidebarFavouritesStore((s) => s.toggleFavourite);
   const isMobile = useIsMobile();
+  const status = !isConnected ? 'Offline' : !isSynced ? 'Speichert …' : null;
+  useAnnouncement(status ?? '');
 
   const { actions, dialogs, nativeBar } = useBoardActions({
     ...options,
@@ -103,7 +106,6 @@ export const BoardInlineHeader = memo(function BoardInlineHeader({
     );
   }
 
-  const status = !isConnected ? 'Offline' : !isSynced ? 'Speichert …' : null;
   const exportJson = actions['export-deck-json'];
   const exportCsv = actions['export-deck-csv'];
 
@@ -194,11 +196,7 @@ export const BoardInlineHeader = memo(function BoardInlineHeader({
                 extraItems={titleMenuItems}
               />
             </FloatingPill>
-            {status && (
-              <span className="ec-status max-md:hidden" role="status">
-                {status}
-              </span>
-            )}
+            {status && <span className="ec-status max-md:hidden">{status}</span>}
           </>
         }
         end={
