@@ -60,6 +60,7 @@ import {
   Skeleton,
   useIsMobile,
   useScreenCornerReservation,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useVoxtralDictation } from '@gruenerator/voice';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -826,6 +827,7 @@ function EditorContent() {
   const initialContent = useMemo(() => docData?.content || '', [docData?.content]);
 
   const connectionStatus = useDelayedConnectionStatus(isConnected, isLocalLoaded);
+  useAnnouncement(connectionStatus ? CONNECTION_LABELS[connectionStatus] : '');
   const showDisconnected = connectionStatus !== undefined;
 
   if (docIsLoading || !isAuthResolved) {
@@ -1060,7 +1062,7 @@ function EditorContent() {
                     />
                   </FloatingPill>
                   {connectionStatus && (
-                    <span className="ec-status max-md:hidden" role="status">
+                    <span className="ec-status max-md:hidden">
                       {CONNECTION_LABELS[connectionStatus]}
                     </span>
                   )}
