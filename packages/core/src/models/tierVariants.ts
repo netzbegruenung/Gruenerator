@@ -6,14 +6,16 @@
  *
  * Die Kennungen sind F0: sie stehen in `profiles.user_defaults.chat.tierModels`.
  * Ein Eintrag, den es nicht mehr gibt, fällt beim Lesen auf die Voreinstellung
- * zurück. Gesperrte Modelle (China-Sperre) gehören nicht hierher.
+ * zurück. Gesperrte Modelle (China-Sperre) gehören nicht hierher, ebenso wenig
+ * Mistral-Modelle außer Mistral 5 Nano und Mistral 5 Flash: alle anderen
+ * (Small, Medium 3.5, Large) gelten seit 20.12.2026 als veraltet.
  */
 import {
   GEMMA_31B_ON_MELIOUS_SPEED,
   GEMMA_31B_ON_MELIOUS_SPEED_CONTEXT_WINDOW,
 } from './gemmaHosts.js';
-import { MISTRAL_SMALL } from './specs.js';
 import { TIER_ROUTES } from './routes.js';
+import { HETZNER_BIENENELFE } from './specs.js';
 
 import type { ProviderName } from './providers.js';
 
@@ -39,13 +41,7 @@ function primary(tier: keyof typeof TIER_ROUTES, id: string, name: string): Tier
 export const TIER_VARIANTS = {
   'gruenerator-small': [
     primary('gruenerator-small', 'gemma-eco', 'Gemma 4 · Melious Eco'),
-    {
-      id: 'mistral-small',
-      name: 'Mistral Small',
-      provider: MISTRAL_SMALL.provider,
-      model: MISTRAL_SMALL.model,
-      contextWindow: 128_000,
-    },
+    { id: 'bienenelfe', name: 'Bienenelfe 1 · Hetzner', ...HETZNER_BIENENELFE },
   ],
   'gruenerator-speed': [
     primary('gruenerator-speed', 'mistral-nano', 'Mistral 5 Nano'),
@@ -60,11 +56,13 @@ export const TIER_VARIANTS = {
   'gruenerator-ultra': [
     primary('gruenerator-ultra', 'mistral-flash', 'Mistral 5 Flash'),
     {
-      id: 'mistral-medium',
-      name: 'Mistral Medium 3.5',
-      provider: 'mistral',
-      model: 'mistral-medium-2604',
-      contextWindow: 262_144,
+      id: 'amazon-ergo',
+      name: 'Amazon Ergo · Melious',
+      provider: 'melious',
+      model: 'amazon-ergo',
+      // Melious nennt kein Fenster (`/v1/models` 20.12.2026); 128k ist gesetzt,
+      // nicht gemessen. Werkzeugaufruf geprüft: 2/2 richtig, ~1 s, denkt kurz.
+      contextWindow: 128_000,
     },
   ],
 } as const satisfies Partial<Record<keyof typeof TIER_ROUTES, readonly TierVariant[]>>;

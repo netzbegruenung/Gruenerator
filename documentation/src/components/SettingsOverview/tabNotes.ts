@@ -137,7 +137,7 @@ export const TAB_NOTES: TabNote[] = [
     intro:
       'Welche KI-Modelle du im Chat nutzt. Du legst fest, mit welchem Tier ein neuer Chat startet, welches Modell hinter jedem Tier steht, welche Tiere im Modellwähler stehen und womit Bilder gemalt werden.',
     extras: [
-      'Jede Stufe bietet nur Modelle an, die zu ihrem Namen passen: Speed etwa Mistral 5 Nano oder Gemma 4 über die schnelle Route von Melious. Fällt das gewählte Modell aus, springt die Voreinstellung der Stufe ein.',
+      'Jede Stufe bietet nur Modelle an, die zu ihrem Namen passen: Supergrün Gemma 4 (Eco) oder Bienenelfe bei Hetzner, Speed Mistral 5 Nano oder Gemma 4 (Speed), Ultra Mistral 5 Flash oder Amazon Ergo. Fällt das gewählte Modell aus, springt die Voreinstellung der Stufe ein.',
       'Die Wahl gilt im Chat und im Notebook. Dokumente, Sharepics und die übrigen Funktionen haben feste Modelle.',
     ],
   },
