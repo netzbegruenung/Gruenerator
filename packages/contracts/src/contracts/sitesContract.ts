@@ -13,6 +13,7 @@
 import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
 
+import { siteChatbotResponseSchema, siteChatbotSettingsSchema } from '../schemas/siteChatbot.js';
 import { setSiteDomainBodySchema, siteDomainResponseSchema } from '../schemas/siteDomains.js';
 import { siteGenerateBodySchema } from '../schemas/siteGeneration.js';
 import { siteUndoBodySchema } from '../schemas/siteOps.js';
@@ -443,6 +444,57 @@ export const sitesContract = c.router({
       500: sitesErrorSchema,
     },
     summary: 'Disconnect the own domain of a site',
+  },
+
+  /** GET /api/sites/:id/chatbot — the site's Chatbot, its problem and the last seven days (admin). */
+  getSiteChatbot: {
+    method: 'GET',
+    path: '/api/sites/:id/chatbot',
+    pathParams: z.object({ id: z.string().guid() }),
+    responses: {
+      200: siteChatbotResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Get the Chatbot of a site',
+  },
+
+  /**
+   * PUT /api/sites/:id/chatbot — create or replace the Chatbot. The caller becomes the person
+   * whose notebooks it reads and who pays; 400 when a notebook is not the caller's own.
+   */
+  setSiteChatbot: {
+    method: 'PUT',
+    path: '/api/sites/:id/chatbot',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: siteChatbotSettingsSchema,
+    responses: {
+      200: siteChatbotResponseSchema,
+      400: sitesErrorSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Set up the Chatbot of a site',
+  },
+
+  /** DELETE /api/sites/:id/chatbot — remove the Chatbot and its counts (admin). */
+  removeSiteChatbot: {
+    method: 'DELETE',
+    path: '/api/sites/:id/chatbot',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: c.noBody(),
+    responses: {
+      204: c.noBody(),
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Remove the Chatbot of a site',
   },
 
   /**
