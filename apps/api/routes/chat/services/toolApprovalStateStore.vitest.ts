@@ -73,6 +73,8 @@ describe('suspended turn store — table texts', () => {
 
     expect(await toolApprovalStateStore.store('thread-2', data)).toBe(true);
     const back = await toolApprovalStateStore.get('thread-2');
-    expect(back?.classifiedState.turnTabularTexts).toEqual([{ name: csv.name, text: 'ID\n1\n' }]);
+    expect(back?.classifiedState.turnTabularTexts).toEqual([
+      { name: csv.name, text: 'ID\n1\n', mimeType: 'text/csv' },
+    ]);
   });
 });
