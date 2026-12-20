@@ -94,6 +94,7 @@ import { useCanSeeSites } from '../../config/sitesGate';
 import { useAuth } from '../../hooks/useAuth';
 import { useCollaborationConfig } from '../../hooks/useCollaborationConfig';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
+import { useNativeDictation } from '../../hooks/useNativeDictation';
 import { useNativeEditorBar } from '../../hooks/useNativeEditorBar';
 import { useExportStore, type PdfExportOptions } from '../../stores/core/exportStore';
 import { downloadBlob } from '../../utils/downloadFile';
@@ -155,7 +156,17 @@ function SidebarCornerReservation() {
 // The chat toggle sits in the bottom-left corner; floating neighbours (the
 // feedback launcher) move out of its way.
 /** Dictation as a pill button next to export; text goes in at the cursor. */
-function DictationPillButton({ editor }: { editor: BlockNoteEditor }) {
+function DictationPill({ dictating, onToggle }: { dictating: boolean; onToggle: () => void }) {
+  const label = dictating ? 'Diktat stoppen' : 'Diktat starten';
+  return (
+    <PillButton aria-label={label} aria-pressed={dictating} onClick={onToggle}>
+      {dictating ? <FiSquare /> : <FiMic />}
+    </PillButton>
+  );
+}
+
+/** In the browser: Voxtral over the page's own microphone. */
+function BrowserDictationPill({ editor }: { editor: BlockNoteEditor }) {
   const handleDelta = useCallback(
     (delta: string) => {
       if (delta) editor.insertInlineContent(delta);
@@ -163,12 +174,7 @@ function DictationPillButton({ editor }: { editor: BlockNoteEditor }) {
     [editor]
   );
   const { isDictating, toggle } = useVoxtralDictation({ onDelta: handleDelta });
-  const label = isDictating ? 'Diktat stoppen' : 'Diktat starten';
-  return (
-    <PillButton aria-label={label} aria-pressed={isDictating} onClick={toggle}>
-      {isDictating ? <FiSquare /> : <FiMic />}
-    </PillButton>
-  );
+  return <DictationPill dictating={isDictating} onToggle={toggle} />;
 }
 
 function ChatToggleCornerReservation() {
@@ -765,6 +771,9 @@ function EditorContent() {
     setVersionsPortalTarget(activeSidebar === 'versions' ? versionsPortalRef.current : null);
   }, [activeSidebar]);
 
+  const nativeDictation = useNativeDictation(
+    isEditable && editor ? (text) => editor.insertInlineContent(text) : null
+  );
   // The app's native bar: the same actions as the bar below and its menu.
   const nativeBar = useNativeEditorBar({
     ownChrome: true,
@@ -961,8 +970,13 @@ function EditorContent() {
   // Dictation, track changes, export.
   const documentTools = (
     <>
-      {/* The app's WebView grants no microphone, so getUserMedia fails there. */}
-      {isEditable && editor && !hasNativeHost() && <DictationPillButton editor={editor} />}
+      {/* The app's WebView grants no microphone: there the app listens (`nativeDictation`). */}
+      {isEditable && editor && nativeDictation && (
+        <DictationPill dictating={nativeDictation.listening} onToggle={nativeDictation.toggle} />
+      )}
+      {isEditable && editor && !nativeDictation && !hasNativeHost() && (
+        <BrowserDictationPill editor={editor} />
+      )}
       {!isGuest && canEdit && (
         <PillButton
           aria-label="Änderungen nachverfolgen (Experimentell)"
