@@ -110,6 +110,16 @@ export const HOST_CAPABILITY_EDITOR_CHROME = 'editorChrome';
 export const HOST_CAPABILITY_EDITOR_PRIMARY_ACTION = 'editorPrimaryAction';
 
 /**
+ * The host hides its native bar while the page reports `PAGE_CHROME` with
+ * `active: true`, and insets the page below the status bar instead. Such a page
+ * draws its own header (title, menu, a back button that sends `CLOSE`) the way
+ * it does in a browser, so app and web look the same. Takes precedence over
+ * `HOST_CAPABILITY_EDITOR_CHROME` for the pages that report it (Docs, Boards);
+ * binaries from before it keep drawing the native bar for them.
+ */
+export const HOST_CAPABILITY_PAGE_CHROME = 'pageChrome';
+
+/**
  * The host takes files in pieces: `FILE_TRANSFER_BEGIN`, then `FILE_TRANSFER_CHUNK`s
  * it acknowledges one at a time, then `FILE_TRANSFER_END`. For what does not fit
  * one `DOWNLOAD_FILE` — an exported video is 30–40 MB for two minutes. One
@@ -266,6 +276,15 @@ export type WebViewOutboundMessage =
        * when the host announced `HOST_CAPABILITY_REQUEST_CLOSE`.
        */
       type: 'CLOSE_HANDLER';
+      active: boolean;
+    }
+  | {
+      /**
+       * The page draws its own header (`true`) or no longer does (`false`);
+       * while `true` the host hides its bar. Only sent when the host announced
+       * `HOST_CAPABILITY_PAGE_CHROME`.
+       */
+      type: 'PAGE_CHROME';
       active: boolean;
     }
   | {

@@ -279,6 +279,17 @@ describe('parseWebViewMessage — PRESENTING', () => {
   });
 });
 
+describe('page chrome', () => {
+  it('accepts PAGE_CHROME with a boolean state only', () => {
+    expect(parseWebViewMessage({ type: 'PAGE_CHROME', active: true, x: 1 })).toEqual({
+      type: 'PAGE_CHROME',
+      active: true,
+    });
+    expect(parseWebViewMessage({ type: 'PAGE_CHROME', active: 'yes' })).toBeNull();
+    expect(parseWebViewMessage({ type: 'PAGE_CHROME' })).toBeNull();
+  });
+});
+
 describe('hardware back round-trip (#4403)', () => {
   it('accepts CLOSE_HANDLER and drops extra fields', () => {
     expect(parseWebViewMessage(JSON.stringify({ type: 'CLOSE_HANDLER', active: true }))).toEqual({

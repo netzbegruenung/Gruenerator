@@ -3,6 +3,7 @@ import {
   HOST_CAPABILITY_EDITOR_CHROME,
   HOST_CAPABILITY_EDITOR_PRIMARY_ACTION,
   HOST_CAPABILITY_FILE_TRANSFER,
+  HOST_CAPABILITY_PAGE_CHROME,
   HOST_CAPABILITY_REQUEST_CLOSE,
   HOST_CAPABILITY_SHARE,
   hostCapabilitiesScript,
@@ -29,6 +30,7 @@ import {
   Platform,
   useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type WebViewMessageEvent } from 'react-native-webview';
 
 import { MenuActionSheet } from '../../components/chat/MenuActionSheet';
@@ -72,6 +74,7 @@ const HOST_CAPABILITIES_SCRIPT = hostCapabilitiesScript([
   HOST_CAPABILITY_EDITOR_CHROME,
   HOST_CAPABILITY_EDITOR_PRIMARY_ACTION,
   HOST_CAPABILITY_FILE_TRANSFER,
+  HOST_CAPABILITY_PAGE_CHROME,
 ]);
 
 /** How long hardware back waits for the page's `CLOSE`; its own flush bounds itself at 1 s. */
@@ -135,6 +138,9 @@ export default function WebViewerScreen() {
   // The page's present mode is open; see `PRESENTING` in the bridge.
   const [presenting, setPresenting] = useState(false);
   const [editorBar, setEditorBar] = useState<EditorBarState | null>(null);
+  // The page draws its own header (Docs, Boards); see `PAGE_CHROME` in the bridge.
+  const [pageChrome, setPageChrome] = useState(false);
+  const insets = useSafeAreaInsets();
   const [renaming, setRenaming] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   /** Bumped to remount the WebView on a fresh handoff after its web process died. */
@@ -319,6 +325,7 @@ export default function WebViewerScreen() {
     setLoading(true);
     setPresenting(false);
     setEditorBar(null);
+    setPageChrome(false);
     closeRequest.setPageHandles(false);
     setAttempt((n) => n + 1);
   }, [restartBudget, closeRequest]);
@@ -344,6 +351,10 @@ export default function WebViewerScreen() {
       }
       if (message.type === 'PRESENTING') {
         setPresenting(message.active);
+        return;
+      }
+      if (message.type === 'PAGE_CHROME') {
+        setPageChrome(message.active);
         return;
       }
       if (message.type === 'EDITOR_STATE') {
@@ -418,7 +429,9 @@ export default function WebViewerScreen() {
           and in system colours: no large title, no back label, icons only. */}
       <Stack.Screen
         options={{
-          headerShown: !presenting,
+          // A page with its own header (`PAGE_CHROME`) shows it instead, as
+          // in a browser; the WebView then starts below the status bar.
+          headerShown: !presenting && !pageChrome,
           // Without a background, Liquid Glass (iOS 26) makes the bar
           // translucent and lays the WebView out under it. The page cannot
           // inset for a bar it does not know about: its dialogs and the canvas
@@ -495,7 +508,7 @@ export default function WebViewerScreen() {
           }),
         }}
       />
-      {!presenting && process.env.EXPO_OS === 'ios' && (
+      {!presenting && !pageChrome && process.env.EXPO_OS === 'ios' && (
         <>
           <Stack.Toolbar placement="left">
             <Stack.Toolbar.Button
@@ -554,8 +567,9 @@ export default function WebViewerScreen() {
         placeholder
       ) : (
         // The overlay is positioned against this box, not the screen, so the
-        // skeleton starts below the bar like the page will.
-        <View style={styles.webview}>
+        // skeleton starts below the bar like the page will. Without the bar
+        // (`PAGE_CHROME`) the box starts below the status bar instead.
+        <View style={[styles.webview, pageChrome && !presenting && { paddingTop: insets.top }]}>
           <WebView
             key={attempt}
             ref={webViewRef}
@@ -574,6 +588,7 @@ export default function WebViewerScreen() {
               // editor bar's state without any of them saying so.
               setPresenting(false);
               setEditorBar(null);
+              setPageChrome(false);
               closeRequest.setPageHandles(false);
             }}
             onLoadEnd={() => setLoading(false)}

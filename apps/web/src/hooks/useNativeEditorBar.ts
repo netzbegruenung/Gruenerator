@@ -3,6 +3,7 @@ import {
   type EditorPrimaryAction,
   HOST_CAPABILITY_EDITOR_CHROME,
   HOST_CAPABILITY_EDITOR_PRIMARY_ACTION,
+  HOST_CAPABILITY_PAGE_CHROME,
   hostSupports,
   parseHostMessage,
   postToNativeHost,
@@ -18,6 +19,14 @@ import { isEmbedded } from '../utils/platform';
  */
 export function hasNativeEditorBar(): boolean {
   return isEmbedded() && hostSupports(HOST_CAPABILITY_EDITOR_CHROME);
+}
+
+/**
+ * True when the app hides its bar for a page that draws its own header (see
+ * `HOST_CAPABILITY_PAGE_CHROME`). Older binaries only know the native bar.
+ */
+export function hostHidesBarForPageChrome(): boolean {
+  return isEmbedded() && hostSupports(HOST_CAPABILITY_PAGE_CHROME);
 }
 
 /**
@@ -47,6 +56,12 @@ export interface NativeEditorBarOptions {
   actions?: readonly NativeEditorBarAction[];
   /** The labelled button (only sent where `hasNativeEditorPrimaryAction`). */
   primaryAction?: EditorPrimaryAction & { run: () => void };
+  /**
+   * The page has a header that works on a phone (Docs, Boards): where the host
+   * can hide its bar, it does, and the page shows that header instead, the
+   * same as in a browser. Older hosts still get the native bar.
+   */
+  ownChrome?: boolean;
 }
 
 /**
@@ -59,7 +74,14 @@ export interface NativeEditorBarOptions {
  * says what it has.
  */
 export function useNativeEditorBar(options: NativeEditorBarOptions): boolean {
-  const [enabled] = useState(hasNativeEditorBar);
+  const [pageChrome] = useState(() => options.ownChrome === true && hostHidesBarForPageChrome());
+  const [enabled] = useState(() => !pageChrome && hasNativeEditorBar());
+
+  useEffect(() => {
+    if (!pageChrome) return;
+    postToNativeHost({ type: 'PAGE_CHROME', active: true });
+    return () => postToNativeHost({ type: 'PAGE_CHROME', active: false });
+  }, [pageChrome]);
   const { title, canEdit, history, onShare, actions = [], primaryAction } = options;
 
   // The callbacks change identity on every render of most editors; the
