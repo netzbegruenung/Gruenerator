@@ -133,7 +133,7 @@ function ChatbotForm({
                     disabled={!checked && full}
                     onCheckedChange={(on) => toggleNotebook(notebook.id, on === true)}
                   />
-                  <Label htmlFor={`${id}-nb-${notebook.id}`} className="font-normal">
+                  <Label htmlFor={`${id}-nb-${notebook.id}`} className="leading-snug font-normal">
                     {notebook.name}
                   </Label>
                 </div>
@@ -177,7 +177,7 @@ function ChatbotForm({
             value={form.model}
             onChange={(e) => set('model', siteChatbotModelSchema.parse(e.target.value))}
             aria-describedby={`${id}-model-hint`}
-            className="min-h-11 rounded-md border border-grey-300 bg-background px-sm text-foreground dark:border-grey-600"
+            className="min-h-11 w-full min-w-0 rounded-md border border-grey-300 bg-background px-sm text-foreground dark:border-grey-600"
           >
             {siteChatbotModelSchema.options.map((model) => (
               <option key={model} value={model}>

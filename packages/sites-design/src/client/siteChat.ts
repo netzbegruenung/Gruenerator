@@ -83,11 +83,14 @@ async function ask(chat: HTMLElement, question: string, fetchFn: Fetch): Promise
   const endpoint = chat.getAttribute('data-endpoint');
   if (!log || !endpoint) return;
 
-  log.appendChild(el(doc, 'p', question)).setAttribute('data-chat-from', 'visitor');
+  const asked = log.appendChild(el(doc, 'p', question));
+  asked.setAttribute('data-chat-from', 'visitor');
   const answer = el(doc, 'div');
   answer.setAttribute('data-chat-from', 'bot');
   const text = answer.appendChild(el(doc, 'p'));
   log.appendChild(answer);
+  // The panel scrolls; keep the new question in view so the answer streams in below it.
+  asked.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
   if (status) status.textContent = MESSAGES.busy;
 
   let shown = '';

@@ -103,7 +103,7 @@ beforeEach(() => {
   h.consume.mockReset().mockResolvedValue('ok');
   h.claim.mockReset().mockResolvedValue(true);
   h.unanswered.mockReset().mockResolvedValue(undefined);
-  h.stream.mockReset().mockResolvedValue({ answer: 'Ja.[1]', citations: [] });
+  h.stream.mockReset().mockResolvedValue({ answer: 'Ja.[1]', citations: [{ index: '1' }] });
   h.usageUser = null;
 });
 
@@ -176,6 +176,13 @@ describe('answerChatbotQuestion', () => {
     await done;
     expect(h.unanswered).toHaveBeenCalledWith('site-1');
   });
+
+  it('counts an answer without any source as unanswered', async () => {
+    h.stream.mockResolvedValue({ answer: 'Dazu finde ich leider nichts.', citations: [] });
+    const { done } = ask({ question: 'Kreisverband?' });
+    await done;
+    expect(h.unanswered).toHaveBeenCalledWith('site-1');
+  });
 });
 
 describe('what a visitor receives', () => {
@@ -205,6 +212,17 @@ describe('what a visitor receives', () => {
       { index: '2', title: 'Notiz', quote: 'x'.repeat(300), url: null },
     ]);
     expect(visitorCitations('nope')).toEqual([]);
+  });
+
+  it('quotes arrive as plain text, without Markdown headings or bold', () => {
+    const [source] = visitorCitations([
+      {
+        index: '1',
+        document_title: 'Satzung',
+        quote: '# Satzung über Gebühren\n\n## § 3 Höhe\nDer Platz kostet **310 Euro**.',
+      },
+    ]);
+    expect(source?.quote).toBe('Satzung über Gebühren § 3 Höhe Der Platz kostet 310 Euro.');
   });
 
   it('the stream drops search steps, queries and warnings', () => {

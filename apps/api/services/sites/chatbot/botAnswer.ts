@@ -65,6 +65,16 @@ function field(value: unknown, key: string): unknown {
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
+/** Chunks are structured Markdown; a visitor sees the quote as plain text. */
+function plainQuote(quote: string): string {
+  return quote
+    .replace(/(^|\s)#{1,6}\s+/g, '$1')
+    .replace(/\*\*|__/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, QUOTE_MAX);
+}
+
 /** Title, quote and public link only: never document ids, file names or notebook names. */
 export function visitorCitations(citations: unknown): VisitorCitation[] {
   if (!Array.isArray(citations)) return [];
@@ -73,7 +83,7 @@ export function visitorCitations(citations: unknown): VisitorCitation[] {
     return {
       index: text(field(c, 'index')),
       title: text(field(c, 'document_title')),
-      quote: (text(field(c, 'quote')) || text(field(c, 'cited_text'))).slice(0, QUOTE_MAX),
+      quote: plainQuote(text(field(c, 'quote')) || text(field(c, 'cited_text'))),
       url: HTTP_URL.test(url) ? url : null,
     };
   });
@@ -166,7 +176,9 @@ export async function answerChatbotQuestion(
         sse: new VisitorSSE(res),
       })
   );
-  if (!result || result.answer === noAnswer) {
+  // Without a single valid source the model did not answer from the notebooks, even when it wrote
+  // its own "kann ich nicht beantworten" instead of the fixed no-results message.
+  if (!result || result.citations.length === 0) {
     await markChatbotUnanswered(siteId).catch((err: unknown) =>
       log.warn('[siteChatbot] could not count an unanswered question', err)
     );
