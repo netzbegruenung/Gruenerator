@@ -69,13 +69,35 @@ describe('variant lanes', () => {
 });
 
 describe('reasoningPreferenceOf', () => {
-  it('reads the stored value and falls back to auto', async () => {
+  it('reads the setting of the model that answers, default variant included', async () => {
+    getProfileByIdMock.mockResolvedValue({
+      user_defaults: {
+        chat: {
+          reasoning: {
+            'gruenerator-speed:mistral-nano': 'on',
+            'gruenerator-speed:gemma-speed': 'off',
+            'gruenerator-medium:gemma-balanced': 'on',
+            'gruenerator-panda': 'off',
+          },
+        },
+      },
+    });
+    expect(await reasoningPreferenceOf('u1', 'gruenerator-speed')).toBe('on');
+    expect(await reasoningPreferenceOf('u1', 'gruenerator-speed:gemma-speed')).toBe('off');
+    expect(await reasoningPreferenceOf('u1', 'auto')).toBe('on');
+    expect(await reasoningPreferenceOf('u1', 'gruenerator-panda')).toBe('off');
+    expect(await reasoningPreferenceOf('u1', 'gruenerator-ultra')).toBe('auto');
+  });
+
+  it('falls back to auto for an unknown value, a non-map, no profile or a DB error', async () => {
+    getProfileByIdMock.mockResolvedValue({
+      user_defaults: { chat: { reasoning: { 'gruenerator-speed:mistral-nano': 'loud' } } },
+    });
+    expect(await reasoningPreferenceOf('u1', 'gruenerator-speed')).toBe('auto');
     getProfileByIdMock.mockResolvedValue({ user_defaults: { chat: { reasoning: 'on' } } });
-    expect(await reasoningPreferenceOf('u1')).toBe('on');
-    getProfileByIdMock.mockResolvedValue({ user_defaults: { chat: { reasoning: 'loud' } } });
-    expect(await reasoningPreferenceOf('u1')).toBe('auto');
+    expect(await reasoningPreferenceOf('u1', 'gruenerator-speed')).toBe('auto');
     getProfileByIdMock.mockRejectedValue(new Error('db down'));
-    expect(await reasoningPreferenceOf('u1')).toBe('auto');
-    expect(await reasoningPreferenceOf(null)).toBe('auto');
+    expect(await reasoningPreferenceOf('u1', 'gruenerator-speed')).toBe('auto');
+    expect(await reasoningPreferenceOf(null, 'gruenerator-speed')).toBe('auto');
   });
 });

@@ -172,36 +172,11 @@ export default function ModelsTab() {
             </SelectContent>
           </Select>
         </SettingsRow>
-        <SettingsRow id="modelle.nachdenken">
-          <Select
-            value={reasoning ?? 'auto'}
-            onValueChange={(value) =>
-              setReasoning.mutate(
-                { generator: 'chat', key: 'reasoning', value: value as ReasoningPreference },
-                {
-                  onError: () =>
-                    toast.error('Die Einstellung zum Nachdenken konnte nicht gespeichert werden.'),
-                }
-              )
-            }
-          >
-            <SelectTrigger size="sm" aria-label="Nachdenken">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {REASONING_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </SettingsRow>
       </SettingsSection>
 
       <SettingsSection
         title="Stufen"
-        description="Welches Modell hinter jedem Tier steht und ob es im Chat zur Wahl steht."
+        description="Welches Modell hinter jedem Tier steht, ob es vor der Antwort nachdenkt und ob es im Chat zur Wahl steht."
       >
         {tierRows.map((animal) => {
           const isAuto = animal.modelId === AUTO_MODEL_ID;
@@ -209,6 +184,10 @@ export default function ModelsTab() {
           const variants = hasTierVariants(tier) ? TIER_VARIANTS[tier] : null;
           const stored = hasTierVariants(tier) ? tierModels?.[tier] : undefined;
           const picked = variants?.find((v) => v.id === stored) ?? variants?.[0];
+          // Schlüssel wie `reasoningKeyOf` auf dem Server: je Modell, nicht je Stufe.
+          const reasoningKey = picked ? `${tier}:${picked.id}` : tier;
+          // Bienenelfe denkt nie (bis an die Frist), Test fährt Bienenelfe.
+          const neverThinks = picked?.id === 'bienenelfe' || tier === 'gruenerator-test';
           return (
             <Fragment key={animal.id}>
               <SettingsRowLayout id={`modelle.stufe.${animal.id}`} title={animal.name}>
@@ -229,6 +208,42 @@ export default function ModelsTab() {
                         {variants.map((v) => (
                           <SelectItem key={v.id} value={v.id}>
                             {v.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  {neverThinks ? (
+                    <span className="text-sm text-grey-500 dark:text-grey-400">denkt nie</span>
+                  ) : (
+                    <Select
+                      value={reasoning?.[reasoningKey] ?? 'auto'}
+                      onValueChange={(value) =>
+                        setReasoning.mutate(
+                          {
+                            generator: 'chat',
+                            key: 'reasoning',
+                            value: { ...reasoning, [reasoningKey]: value as ReasoningPreference },
+                          },
+                          {
+                            onError: () =>
+                              toast.error(
+                                'Die Einstellung zum Nachdenken konnte nicht gespeichert werden.'
+                              ),
+                          }
+                        )
+                      }
+                    >
+                      <SelectTrigger
+                        size="sm"
+                        aria-label={`Nachdenken für ${picked?.name ?? animal.name}`}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {REASONING_OPTIONS.map((o) => (
+                          <SelectItem key={o.value} value={o.value}>
+                            {o.label}
                           </SelectItem>
                         ))}
                       </SelectContent>

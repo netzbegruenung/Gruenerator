@@ -33,10 +33,11 @@ export interface UserDefaultsRegistry {
      */
     tierModels: Partial<Record<TierWithVariants, string>>;
     /**
-     * Ob der Chat nachdenkt (Einstellungen → KI-Modelle). Fehlend heißt
-     * `auto`. Gelesen wird serverseitig (`reasoningPreferenceOf`).
+     * Ob ein Modell nachdenkt (Einstellungen → KI-Modelle), je Modell:
+     * `<stufe>:<variante>` bzw. die Stufe ohne Varianten → Einstellung.
+     * Fehlend heißt `auto`. Gelesen wird serverseitig (`reasoningPreferenceOf`).
      */
-    reasoning: ReasoningPreference;
+    reasoning: Partial<Record<string, ReasoningPreference>>;
   };
   notifications: Record<string, boolean>;
   boards: Record<string, boolean>;
