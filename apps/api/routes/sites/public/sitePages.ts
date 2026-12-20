@@ -6,6 +6,7 @@ import {
   type PublishedSiteSnapshot,
   SITE_BLOG_FEED_SIZE,
   SITE_BLOG_PAGE_SIZE,
+  SITE_CHATBOT_MESSAGES,
   type SiteTermKind,
   type UnsplashCredits,
 } from '@gruenerator/contracts';
@@ -13,11 +14,13 @@ import {
   renderSitePage,
   SITE_FAVICON_PATH,
   SITE_FAVICON_SVG,
+  type SiteChatView,
   sitePaths,
   type RenderSitePageInput,
 } from '@gruenerator/sites-design/server';
 import {
   type ErrorRequestHandler,
+  json,
   type Request,
   type RequestHandler,
   type Response,
@@ -35,7 +38,9 @@ import { createSitesReadLimiter, SITE_BARE_CSP, siteCsp } from './siteSecurity.j
 
 const log = createLogger('sitePages');
 
-const ASSET_PATTERN = /^(site)\.([0-9a-f]{12})\.css$|^(consent)\.([0-9a-f]{12})\.js$/;
+const ASSET_PATTERN = /^(?:(site)\.([0-9a-f]{12})\.css|(consent|chat)\.([0-9a-f]{12})\.js)$/;
+/** The Chatbot's page and question address under a Website (`sitePaths(...).chat`). */
+const CHAT_SLUG = 'chat';
 const NOT_FOUND_HTML =
   '<!DOCTYPE html><html lang="de"><meta charset="utf-8"><title>Nicht gefunden</title><p>Diese Website gibt es nicht.</p></html>';
 
@@ -57,6 +62,13 @@ export interface SitePagesOptions {
   loadPreview?: (token: string) => Promise<SitePreview | null>;
   /** Origins allowed to frame the preview: the Grünerator's own web and desktop apps. */
   previewFrameAncestors?: readonly string[];
+  /** The Chatbots of Websites (`services/sites/chatbot/publicChatbot.ts`); absent: none. */
+  chatbot?: {
+    /** What a page of `handle` shows of its Chatbot; null while it does not answer. */
+    view: (handle: string) => Promise<SiteChatView | null>;
+    /** Answers a question posted to `<Website>/chat` as an event stream. */
+    answer: (req: Request, res: Response, handle: string, siteTitle: string) => Promise<void>;
+  };
 }
 
 /** Set by the host gate on an own domain: the origin to render with (`https://www.anna.de`). */
@@ -85,6 +97,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
     customHostnameFor,
     loadPreview,
     previewFrameAncestors = [],
+    chatbot,
   } = options;
   const router = Router();
   // Fonts and stock images read from disk; a page pulls several of them, so the cap sits above the page limit.
@@ -183,7 +196,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
       sendSiteNotFound(res);
       return;
     }
-    const asset = match[1] ? assets.stylesheet : assets.consent;
+    const asset = match[1] ? assets.stylesheet : match[3] === 'chat' ? assets.chat : assets.consent;
     const version = match[2] ?? match[4];
     res
       .set({
@@ -297,9 +310,12 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
     site: OpenSite,
     input: Pick<RenderSitePageInput, 'document' | 'pageId' | 'blogView' | 'hasBlog' | 'latestPosts'>
   ): Promise<void> {
+    // Every page of a Website with an answering Chatbot carries its button.
+    const chat = (await chatbot?.view(site.handle)) ?? null;
     const { html } = renderSitePage({
       ...input,
       ...(await imagesOf(site, input)),
+      ...(chat ? { chat: { ...chat, scriptSrc: assets.chat.href } } : {}),
       snapshot: site.snapshot,
       handle: site.handle,
       origin: site.renderOrigin,
@@ -310,8 +326,11 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
       reportEmail,
       robots,
     });
+    const asks = chat !== null && (chat.launcher || input.document === 'chat');
     sendCached(req, res, html, {
-      'Content-Security-Policy': siteCsp(assets.styleHash(site.snapshot.locale)),
+      'Content-Security-Policy': siteCsp(assets.styleHash(site.snapshot.locale), [], {
+        chat: asks,
+      }),
       'Content-Type': 'text/html; charset=utf-8',
     });
   }
@@ -351,6 +370,57 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
         ...(latest ? { latestPosts: latest.posts } : {}),
       });
     };
+
+  /**
+   * `<Website>/chat`, the Chatbot's own page. A Website that already has a page with the path
+   * `chat` keeps it: that page was there first.
+   */
+  const chatPage: RequestHandler = async (req, res, next) => {
+    const site = await openSite(req, res, (paths) => paths.chat);
+    if (!site) return;
+    if (site.snapshot.sections.pages.slice(1).some((p) => p.slug === CHAT_SLUG)) {
+      req.params.slug = CHAT_SLUG;
+      await page('page')(req, res, next);
+      return;
+    }
+    if (!(await chatbot?.view(site.handle))) {
+      sendSiteNotFound(res);
+      return;
+    }
+    await sendPage(req, res, site, {
+      document: 'chat',
+      hasBlog: await blog.hasPublicPosts(site.handle),
+    });
+  };
+
+  const chatJson = json({ limit: '16kb' });
+  const askChatbot: RequestHandler = async (req, res) => {
+    const refuse = (status: number, error: string) =>
+      res.status(status).set('Cache-Control', 'no-store').json({ error });
+    // Only the Website's own pages ask; a browser on another site says so in Sec-Fetch-Site.
+    const from = req.get('sec-fetch-site');
+    if (!chatbot || (from !== undefined && from !== 'same-origin')) {
+      refuse(404, SITE_CHATBOT_MESSAGES.unavailable);
+      return;
+    }
+    const checked = checkSiteHandle(req.params.handle as string);
+    const snapshot =
+      checked.ok && checked.handle === req.params.handle
+        ? await loadSnapshot(checked.handle)
+        : null;
+    if (!checked.ok || !snapshot) {
+      refuse(404, SITE_CHATBOT_MESSAGES.unavailable);
+      return;
+    }
+    await new Promise<void>((resolve) => {
+      chatJson(req, res, (err?: unknown) => {
+        if (err) refuse(400, SITE_CHATBOT_MESSAGES.invalid);
+        resolve();
+      });
+    });
+    if (res.headersSent) return;
+    await chatbot.answer(req, res, checked.handle, snapshot.site_title);
+  };
 
   /** `?seite=n`: absent is page 1; anything but a plain number from 2 up is not a page. */
   const pageNumber = (raw: unknown): number | null => {
@@ -468,6 +538,8 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
   router.get('/:handle/blog/kategorie/:term', blogIndex('category'));
   router.get('/:handle/blog/schlagwort/:term', blogIndex('tag'));
   router.get('/:handle/blog/:post', article);
+  router.get(`/:handle/${CHAT_SLUG}`, chatPage);
+  router.post(`/:handle/${CHAT_SLUG}`, askChatbot);
   router.get('/:handle/:slug', page('page'));
 
   router.use((_req, res) => sendSiteNotFound(res));

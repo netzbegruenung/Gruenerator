@@ -32,6 +32,7 @@ describe('site assets', () => {
     mkdirSync(join(dir, 'fonts'));
     writeFileSync(join(dir, 'site.css'), 'a{}');
     writeFileSync(join(dir, 'consent.js'), 'x');
+    writeFileSync(join(dir, 'chat.js'), 'c');
     writeFileSync(join(dir, 'fonts/PTSans-Regular.woff2'), 'f');
     state.gotham = join(dir, 'gotham.woff2');
     writeFileSync(state.gotham, 'g');
@@ -39,6 +40,7 @@ describe('site assets', () => {
     paths = {
       css: join(dir, 'site.css'),
       consent: join(dir, 'consent.js'),
+      chat: join(dir, 'chat.js'),
       bundledFontsDir: join(dir, 'fonts'),
     };
     assets = createSiteAssets(paths);

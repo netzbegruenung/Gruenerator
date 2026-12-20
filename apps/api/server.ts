@@ -81,6 +81,7 @@ import {
   LV_SOCIAL_IMAGE_PATH,
 } from './services/scrapers/utils/lvSocialImages.js';
 import { publicBlog } from './services/sites/blog/publicBlog.js';
+import { answerForHandle, chatbotViewForHandle } from './services/sites/chatbot/publicChatbot.js';
 import {
   customHostnameForHandle,
   lookupCustomHost,
@@ -295,6 +296,7 @@ async function startWorker(): Promise<void> {
               blog: publicBlog,
               unsplashCredits,
               loadPreview: loadSitePreview,
+              chatbot: { view: chatbotViewForHandle, answer: answerForHandle },
               // The web and desktop apps frame the draft preview on the overview tiles. ASCII
               // only: the list spells umlaut domains both ways, and a header carries punycode.
               previewFrameAncestors: getCorsOrigins(isDevelopment).filter((o) =>

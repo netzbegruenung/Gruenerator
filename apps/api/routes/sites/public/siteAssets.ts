@@ -21,7 +21,7 @@ export function siteFontUrl(file: SiteFontFile): string {
 }
 
 export interface SiteAsset {
-  name: 'site' | 'consent';
+  name: 'site' | 'consent' | 'chat';
   version: string;
   href: string;
   body: Buffer;
@@ -31,12 +31,14 @@ export interface SiteAsset {
 export interface SiteAssetPaths {
   css: string;
   consent: string;
+  chat: string;
   bundledFontsDir: string;
 }
 
 export interface SiteAssets {
   stylesheet: SiteAsset;
   consent: SiteAsset;
+  chat: SiteAsset;
   fontPath(file: string): string | null;
   styleHash(locale: SupportedLocale): string;
 }
@@ -57,6 +59,7 @@ function loadAsset(name: SiteAsset['name'], path: string): SiteAsset {
 export function createSiteAssets(paths: SiteAssetPaths): SiteAssets {
   const stylesheet = loadAsset('site', paths.css);
   const consent = loadAsset('consent', paths.consent);
+  const chat = loadAsset('chat', paths.chat);
   const allowed = new Set<string>([...siteFontFiles('de-DE'), ...siteFontFiles('de-AT')]);
   const hashes: Record<SupportedLocale, string> = {
     'de-DE': cspHash(siteFontFaceCss('de-DE', siteFontUrl)),
@@ -66,6 +69,7 @@ export function createSiteAssets(paths: SiteAssetPaths): SiteAssets {
   return {
     stylesheet,
     consent,
+    chat,
     fontPath(file) {
       if (!allowed.has(file)) return null;
       const brand = brandFontFileSchema.safeParse(file);
@@ -83,6 +87,7 @@ export function defaultSiteAssetPaths(): SiteAssetPaths {
   return {
     css: resolve('@gruenerator/sites-design/site.css'),
     consent: resolve('@gruenerator/sites-design/consent.js'),
+    chat: resolve('@gruenerator/sites-design/chat.js'),
     bundledFontsDir: dirname(resolve('@gruenerator/sites-design/fonts/PTSans-Regular.woff2')),
   };
 }
