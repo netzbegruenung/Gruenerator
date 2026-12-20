@@ -13,7 +13,6 @@ import {
   GEMMA_31B_ON_MELIOUS_SPEED_CONTEXT_WINDOW,
   GEMMA_31B_PRIMARY,
 } from '../../../services/ai/gemmaHosts.js';
-import { filterLarge4Stages } from '../../../services/ai/modelCostPolicy.js';
 import { isVisionCapable } from '../../../services/ai/modelDiscovery.js';
 import { demoteSlow } from '../../../services/ai/modelHealth.js';
 import {
@@ -22,23 +21,26 @@ import {
   HETZNER_BIENENELFE,
   MISTRAL_5_FLASH,
   MISTRAL_5_NANO,
-  MISTRAL_LARGE_4,
   MISTRAL_SMALL,
   PANDA,
   PANDA_FALLBACK,
 } from '../../../services/ai/models.js';
 import { isProviderConfigured } from '../../../services/ai/providerInstances.js';
 import { getModel as getModelFromFactory } from '../../../services/ai/providers.js';
-import { ECO_ROUTE, SPEED_ROUTE } from '../../../services/ai/tierRoutes.js';
+import {
+  BALANCED_ROUTE,
+  ECO_ROUTE,
+  SPEED_ROUTE,
+  ULTRA_ROUTE,
+} from '../../../services/ai/tierRoutes.js';
 
 import {
   AVOID_AS_SYNTH,
   mayWriteAnswer,
   LOOP_SYNTH_PRIMARY,
-  type UNIFIED_GEMMA_CHAIN,
   UNIFIED_LANE_FALLBACKS,
-  loopSynthFallbackForContext,
-  unifiedGemmaChainForContext,
+  LOOP_SYNTH_FALLBACK,
+  UNIFIED_GEMMA_CHAIN,
 } from './autoPolicy.js';
 
 import type { RouteOptions } from '../../../services/ai/providerInstances.js';
@@ -292,10 +294,12 @@ const GEMMA_4_31B_CORTECS: ModelConfigSingle = {
  * Ausweichseite der anderen ist. Was hier ausgewählt wird, ist nur, welche von
  * beiden die Lane-Namen bedient, die der Chat tatsächlich benutzt.
  */
+// Die Route „Balanced" aus services/ai/tierRoutes.ts (Primär = GEMMA_31B_PRIMARY).
+// Der Stream-Ausweich bleibt der andere Gemma-Host, nicht `:speed`.
 const GEMMA_ANSWER_LANE: ModelConfigSingle = {
   kind: 'single',
-  provider: GEMMA_31B_PRIMARY.provider,
-  model: GEMMA_31B_PRIMARY.model,
+  provider: BALANCED_ROUTE.provider,
+  model: BALANCED_ROUTE.model,
   contextWindow: GEMMA_31B_PRIMARY.contextWindow,
   // Der Ausweich ist der ANDERE Host — abgeleitet, nicht behauptet. Ein zweites
   // Mal hingeschriebener Kennungsname wäre genau die Stelle, an der ein
@@ -340,19 +344,22 @@ const GEMMA_4_GREENPT: ModelConfigSingle = {
 
 export const AVAILABLE_MODELS: Record<string, ModelConfig> = {
   // 'mistral' is intentionally absent — it uses agent defaults (like 'auto')
-  // Die ID bleibt (Auto-Policy, gespeicherte Auswahl); seit 12.10.2026 Large 4.
+  // Die ID bleibt (Auto-Policy, gespeicherte Auswahl); seit 12.10.2026 Large 4,
+  // seit 19.12.2026 die Route Ultra (Mistral 5 Flash). Das Fenster bleibt
+  // CTX_FULL, wie es für Large 4 stand — Flash trägt laut `/v1/models` 1M,
+  // aber `gruenerator-ultra` ist die Lane, die das ausspielt.
   'mistral-medium-3.5': {
     kind: 'single',
-    provider: 'mistral',
-    model: MISTRAL_LARGE_4.model,
+    provider: ULTRA_ROUTE.provider,
+    model: ULTRA_ROUTE.model,
     contextWindow: CTX_FULL,
     fallback: 'gruenerator-medium',
   },
-  // Legacy ID — repointed to current Mistral generation (Large 4)
+  // Legacy ID — repointed to the Ultra route (was Large 4 until 19.12.2026)
   'mistral-large': {
     kind: 'single',
-    provider: 'mistral',
-    model: MISTRAL_LARGE_4.model,
+    provider: ULTRA_ROUTE.provider,
+    model: ULTRA_ROUTE.model,
     contextWindow: CTX_FULL,
   },
   melious: {
@@ -416,15 +423,15 @@ export const AVAILABLE_MODELS: Record<string, ModelConfig> = {
  */
 AVAILABLE_MODELS['gruenerator-small'] = SMALL_ANSWER_LANE;
 AVAILABLE_MODELS['gruenerator-medium'] = GEMMA_ANSWER_LANE;
-// Seit 18.12.2026 Mistral 5 Flash (vorher ab 06.10.2026 Mistral Large 4, das
-// die Auto-Policy über `mistral-medium-3.5` weiter fährt). Der Ausweich bleibt
+// Die Route „Ultra" aus services/ai/tierRoutes.ts (Mistral 5 Flash, seit
+// 18.12.2026; vorher ab 06.10.2026 Mistral Large 4). Der Ausweich bleibt
 // Gemma: der Stream-Sibling ist einstufig, und nur ein anderer Anbieter fängt
 // auch einen Mistral-weiten Ausfall ab. Er trägt 128k — `messagesForLane`
 // kürzt für ihn neu.
 AVAILABLE_MODELS['gruenerator-ultra'] = {
   kind: 'single',
-  provider: 'mistral',
-  model: MISTRAL_5_FLASH.model,
+  provider: ULTRA_ROUTE.provider,
+  model: ULTRA_ROUTE.model,
   contextWindow: MISTRAL_5_FLASH.contextWindow,
   fallback: 'gruenerator-medium',
 };
@@ -694,9 +701,7 @@ export function unifiedFallbackStages(
   wireModelName: string | null = null
 ): (typeof UNIFIED_GEMMA_CHAIN)[number][] {
   if (!isUnifiedGemma(provider, modelName)) return [];
-  // DE-Modellkosten-Regel: im beschränkten Kontext entfällt die Large-4-Stufe
-  // am Ende der Gemma-Kette (filterLarge4Stages, siehe modelCostPolicy.ts).
-  return filterLarge4Stages(unifiedGemmaChainForContext()).filter(
+  return UNIFIED_GEMMA_CHAIN.filter(
     (stage) => !reachesSameMeliousUpstream(stage, modelName, wireModelName)
   );
 }
@@ -762,13 +767,7 @@ export function loopLaneTargets(
     provider === PANDA.provider && modelName === PANDA.model
       ? [{ provider: PANDA_FALLBACK.provider, model: PANDA_FALLBACK.model }]
       : [];
-  // DE-Modellkosten-Regel: im beschränkten Kontext entfällt jede Large-4-Stufe —
-  // keine kostenpflichtige Hochstufung als Ausweich.
-  return [
-    { provider: provider as Provider, model: modelName },
-    ...own,
-    ...filterLarge4Stages(UNIFIED_LANE_FALLBACKS),
-  ];
+  return [{ provider: provider as Provider, model: modelName }, ...own, ...UNIFIED_LANE_FALLBACKS];
 }
 
 /**
@@ -868,11 +867,9 @@ export function loopSynthChoice(
 ): { provider: Provider | null; model: string } {
   const useWriter = undecided || AVOID_AS_SYNTH.test(resolvedModelName);
   if (!useWriter) return { provider: null, model: resolvedModelName };
-  // DE-Modellkosten-Regel: im beschränkten Kontext ist der Synth-Fallback nicht
-  // Large 4, sondern der zweite Gemma-Host (loopSynthFallbackForContext).
   return isProviderConfigured(LOOP_SYNTH_PRIMARY.provider)
     ? LOOP_SYNTH_PRIMARY
-    : loopSynthFallbackForContext();
+    : LOOP_SYNTH_FALLBACK;
 }
 
 export function getRepairWriter(

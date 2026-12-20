@@ -21,8 +21,7 @@
 import { GEMMA_31B_ALTERNATE, GEMMA_31B_ON_CORTECS, GEMMA_31B_PRIMARY } from './gemmaHosts.js';
 import { intermediateLane } from './intermediateLanes.js';
 import { MELIOUS_WIDE_MODEL } from './meliousThinkingFetch.js';
-import { currentRestrictLarge4, filterLarge4Stages, isLarge4Target } from './modelCostPolicy.js';
-import { MISTRAL_LARGE_4, type ModelRef } from './models.js';
+import { MISTRAL_5_NANO, type ModelRef } from './models.js';
 import { ECO_ROUTE, SPEED_ROUTE } from './tierRoutes.js';
 
 import type { ProviderName } from './providers.js';
@@ -39,7 +38,6 @@ export interface LaneConfig {
   readonly fallback?: readonly ModelRef[];
 }
 
-const MISTRAL_LARGE = MISTRAL_LARGE_4.model;
 /** Gemma 4, dichtes 31B — Provider UND Modellname kommen aus `gemmaHosts.ts`,
  *  der einen Stelle, die den Host wählt. Nicht hier benennen: die beiden Hosts
  *  schreiben denselben Modellnamen verschieden, ein hart notierter Name
@@ -64,8 +62,11 @@ export const AI_LANES = {
    * PDF generation died. The artefact lanes were moved to Medium 3.5 for that
    * reason; the fallthrough now lands somewhere that can satisfy the mode it
    * promises.
+   *
+   * Seit 19.12.2026 die Route „Speed" (Mistral 5 Nano, Ausweich Gemma `:speed`
+   * und Cortecs) — Mistral Large 4 ist aus dem Routing.
    */
-  default: { provider: 'mistral', model: MISTRAL_LARGE },
+  default: SPEED_ROUTE,
 
   // — Notebook / QA. Gemma 4 seit 12.10.2026 (Kosten), vorher Mistral Medium 3.5;
   //   Mistral bleibt über `laneFallback` der letzte Ausweich.
@@ -166,8 +167,8 @@ export const AI_LANES = {
   //   (#5842), Melious lieferte danach in 10–14 s. Das grössere Output-Budget in
   //   services/ai/config.ts gehört weiter dazu.
   doc_generation: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
-  board_generation: { provider: 'mistral', model: MISTRAL_LARGE },
-  canvas_ai_suggest: { provider: 'mistral', model: MISTRAL_LARGE },
+  board_generation: SPEED_ROUTE,
+  canvas_ai_suggest: SPEED_ROUTE,
   // — Editor-Op-Planer (board/sheet/presentation), der `edit_document`-
   //   Werkzeug im agentischen Loop (#3426). Erzwungener Tool-Call wie die
   //   Zeilen darüber; alle drei planten vorher auf einer privaten Kette
@@ -178,16 +179,17 @@ export const AI_LANES = {
   //   in vertauschter Reihenfolge gegenüber der alten privaten Kette. Sheet
   //   und Presentation waren zuvor auf Mistral GEPINNT ohne Ausweichkette
   //   ("fail loudly" statt leise herabzustufen) — eine Lane hat dafür kein
-  //   Feld, sie bekommen jetzt dieselbe generische Ausweichkette.
-  editor_ops_board: { provider: 'mistral', model: MISTRAL_LARGE },
-  editor_ops_sheet: { provider: 'mistral', model: MISTRAL_LARGE },
-  editor_ops_presentation: { provider: 'mistral', model: MISTRAL_LARGE },
+  //   Feld, sie bekommen jetzt dieselbe Ausweichkette. Seit 19.12.2026 alle
+  //   auf der Route Speed (Mistral 5 Nano).
+  editor_ops_board: SPEED_ROUTE,
+  editor_ops_sheet: SPEED_ROUTE,
+  editor_ops_presentation: SPEED_ROUTE,
   // PDF-Editor: Formularfelder aus dem Chat füllen (set_field), gleiche Route wie die
   // anderen Editor-Op-Planer.
-  pdf_field_fill: { provider: 'mistral', model: MISTRAL_LARGE },
+  pdf_field_fill: SPEED_ROUTE,
   // Reisekosten: Felder eines hochgeladenen Gliederungs-Formulars den Abrechnungswerten
   // zuordnen und seine Sätze lesen — einmal je Upload, dieselbe Aufgabe wie pdf_field_fill.
-  reisekosten_formular: { provider: 'mistral', model: MISTRAL_LARGE },
+  reisekosten_formular: SPEED_ROUTE,
 
   // — Fast helper tasks. Alle auf der `standard`-Stufe (Route „Speed"), samt
   //   ihrer Ausweichkette: kurze Ausgabe, aber nutzersichtbare Latenz. Ein Edit
@@ -260,22 +262,10 @@ export function laneTarget(
 
   const mainOverride = environment.MAIN_LLM_OVERRIDE;
   if (mainOverride) {
-    // DE-Modellkosten-Regel gilt auch für den Operator-Override: ein Large-4-
-    // Name wird im beschränkten Kontext auf Gemma umgebogen.
-    if (currentRestrictLarge4() && isLarge4Target(providerForModel(mainOverride), mainOverride)) {
-      return { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model };
-    }
     return { provider: providerForModel(mainOverride), model: mainOverride };
   }
 
   const model = overrides.model ?? row.model;
-  // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): eine Lane, die
-  // fest auf Large 4 zeigt (default, board_generation, editor_ops_*,
-  // …), läuft im beschränkten Kontext auf dem Gemma-Primär — interne Aufrufe
-  // erhalten keine Ultra-Freigabe, auch nicht in einem Ultra-Chat.
-  if (currentRestrictLarge4() && isLarge4Target(row.provider, model)) {
-    return { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model };
-  }
   return { provider: row.provider, model };
 }
 
@@ -346,27 +336,24 @@ export function providerForModel(modelName = ''): ProviderName {
 export const GENERIC_FALLBACK: readonly ModelRef[] = [
   { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model },
   { provider: GEMMA_31B_ALTERNATE.provider, model: GEMMA_31B_ALTERNATE.model },
-  { provider: MISTRAL_LARGE_4.provider, model: MISTRAL_LARGE_4.model },
+  { provider: MISTRAL_5_NANO.provider, model: MISTRAL_5_NANO.model },
 ];
 
 /**
- * `GENERIC_FALLBACK` für den aktuellen Request-Kontext. DE-Modellkosten-Regel:
- * im beschränkten Kontext entfällt die Large-4-Stufe — bei Ausfall zunächst die
- * verfügbaren Gemma-Varianten, danach ein verständlicher Fehler statt einer
- * kostenpflichtigen Hochstufung.
- */
-export function genericFallbackForContext(): readonly ModelRef[] {
-  return filterLarge4Stages(GENERIC_FALLBACK);
-}
-
-/**
- * Failover order after the primary: the lane's own chain, else the generic
- * one. Every stage names its model; the primary's
- * provider is left out (a second model there shares its outage). Im
- * beschränkten DE-Kontext entfällt die Large-4-Stufe.
+ * Failover order after the primary. Eine Zeile mit eigener Kette (die Routen in
+ * `tierRoutes.ts`) fährt sie, sonst `GENERIC_FALLBACK`. Every stage names its
+ * model. Bei der generischen Kette entfällt der Anbieter des Primärs (ein
+ * zweites Modell dort teilt seinen Ausfall); eine eigene Kette hat ihre
+ * Stufen selbst gewählt — Balanced führt `:speed` bei Melious hinter
+ * `:balanced` bewusst, anderer Upstream —, dort entfällt nur das Ziel des
+ * Primärs selbst.
  */
 export function laneFallback(lane: LaneId): readonly ModelRef[] {
   const row: LaneConfig = AI_LANES[lane];
-  const chain = row.fallback ?? GENERIC_FALLBACK;
-  return filterLarge4Stages(chain.filter((stage) => stage.provider !== row.provider));
+  const chain = row.fallback
+    ? row.fallback.filter(
+        (stage) => !(stage.provider === row.provider && stage.model === row.model)
+      )
+    : GENERIC_FALLBACK.filter((stage) => stage.provider !== row.provider);
+  return chain;
 }

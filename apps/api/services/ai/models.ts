@@ -5,7 +5,7 @@
  * Primär ist), alles andere hier. Routing-Code — Lanes, Zwischenstufen,
  * Ausweichketten, Modellwähler, Auto-Policy — nennt ein Modell über diese
  * Konstanten, nie als String; `models.vitest.ts` hält das fest. Bis 12/2026
- * stand `'mistral-large-4'` in sechs Dateien, und jeder Modellwechsel musste
+ * stand `'mistral-large-4'` (bis 19.12.2026 das Hauptmodell) in sechs Dateien, und jeder Modellwechsel musste
  * sie alle finden.
  *
  * Nicht hierher gehören Eigenschaftstabellen, die nach dem Modellnamen
@@ -24,26 +24,10 @@ export interface ModelRef {
 }
 
 /**
- * Mistral Large 4 — seit 12.10.2026 anstelle von Medium 3.5 (`mistral-medium-2604`).
- *
- * Fenster gemessen 22.10.2026: `GET /v1/models` meldet `max_context_length:
- * 1048576`, 1,35M Tokens kommen als sauberer 400 zurück („Prompt 1350024 >
- * 1048576 maximum context length"), und ein Nadeltest mit 861.094
- * Eingabe-Tokens fand die Nadel (erstes Token nach 111 s). Nutzbar ist das nur,
- * weil die Stream-Fristen das Einlesen mitrechnen
- * (routes/chat/services/prefillAllowance.ts) — ohne das riss die 20-s-Frist
- * schon ab ~100k Tokens.
- */
-export const MISTRAL_LARGE_4 = {
-  provider: 'mistral',
-  model: 'mistral-large-4',
-  contextWindow: 1_048_576,
-} as const;
-
-/**
  * Mistral 5 bei Mistral selbst (EU). Flash bedient seit 18.12.2026 „Ultra",
- * Nano „Speed". Fenster laut `/v1/models` (`max_context_length`), nicht mit
- * einem langen Prompt nachgemessen. Loop-Messung 17.12.2026
+ * Nano „Speed" — und seit 19.12.2026 alles, was Mistral Large 4 trug. Fenster
+ * laut `/v1/models` (`max_context_length`), nicht mit einem langen Prompt
+ * nachgemessen (Large 4 trug 1M gemessen: Nadel bei 861.094 Tokens, 22.10.2026). Loop-Messung 17.12.2026
  * (evals/models/results-2026-12-17.md): Flash 9/10 grün bei 10,9 s Median,
  * Nano 8/10 bei 6,7 s; die Antwortqualität ist dort nicht bewertet.
  */

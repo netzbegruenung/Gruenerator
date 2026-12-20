@@ -289,7 +289,7 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
       { ...baseParams(fakeState(), 'x'.repeat(4000), 'Kurze Frage?'), sse },
       fakeDeps({
         provider: 'mistral',
-        modelName: 'mistral-large-4',
+        modelName: 'mistral-5-flash',
         onLoop: (p) => {
           p.onRepairWriterUnhealthy?.('synth_stall');
           p.onRepairWriterUnhealthy?.('synth_empty');
@@ -297,8 +297,8 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
       })
     );
     expect(slowVerdicts.map((v) => `${v.provider}/${v.model}:${v.reason}`)).toEqual([
-      'mistral/mistral-large-4:synth_stall',
-      'mistral/mistral-large-4:synth_empty',
+      'mistral/mistral-5-nano:synth_stall',
+      'mistral/mistral-5-nano:synth_empty',
     ]);
   });
 
@@ -311,7 +311,7 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
       { ...baseParams(fakeState(), 'x'.repeat(4000), 'Kurze Frage?'), sse },
       fakeDeps({
         provider: 'mistral',
-        modelName: 'mistral-large-4',
+        modelName: 'mistral-5-flash',
         onLoop: (p) => {
           p.onLaneUnhealthy?.(0, 'stall');
           p.onLaneUnhealthy?.(1, 'stall');
@@ -319,7 +319,7 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
       })
     );
     expect(slowVerdicts.map((v) => `${v.provider}/${v.model}:${v.reason}`)).toEqual([
-      'mistral/mistral-large-4:unified:stall',
+      'mistral/mistral-5-flash:unified:stall',
       'melious/gemma-4-31b:speed:unified:stall',
     ]);
   });
@@ -349,7 +349,7 @@ describe('streamAgenticResponse — synth fallback window (#4201)', () => {
       },
       fakeDeps({
         provider: 'mistral',
-        modelName: 'mistral-large-4',
+        modelName: 'mistral-5-flash',
         contextWindow: 262_144,
         onLoop: (p) => (seen = p),
       })

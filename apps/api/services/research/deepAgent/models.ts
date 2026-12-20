@@ -21,9 +21,8 @@ import { type LanguageModel } from 'ai';
 
 import { env } from '../../../config/env.js';
 import { GEMMA_31B_ON_CORTECS } from '../../ai/gemmaHosts.js';
-import { currentRestrictLarge4 } from '../../ai/modelCostPolicy.js';
-import { MISTRAL_LARGE_4 } from '../../ai/models.js';
 import { getCortecsProvider, getMistralChatModel } from '../../ai/providerInstances.js';
+import { ULTRA_ROUTE } from '../../ai/tierRoutes.js';
 
 /** A model plus the provider options its calls need. */
 export interface ResearchModel {
@@ -32,8 +31,8 @@ export interface ResearchModel {
   temperature: number;
 }
 
-/** Mistral Large 4 — seit 12.10.2026 anstelle von Medium 3.5 (`mistral-medium-2604`). */
-const MISTRAL_LARGE = MISTRAL_LARGE_4.model;
+/** Die Route Ultra (Mistral 5 Flash) — bis 19.12.2026 Mistral Large 4, davor Medium 3.5. */
+const LEAD_MODEL = ULTRA_ROUTE.model;
 
 /**
  * Gemma 4 31B über Cortecs — dasselbe Modell, das `INTERMEDIATE_LANES.heavy`
@@ -112,24 +111,19 @@ const PARALLEL_TOOL_CALLS = { parallelToolCalls: true } as const;
 /**
  * The lead agent: plans, delegates, and writes the final report.
  *
- * Mistral Large 4 because the run lives or dies on tool-calling discipline —
- * a lead that fumbles `task` or `write_file` produces no document at all.
+ * Die Route Ultra (Mistral 5 Flash, `ULTRA_ROUTE`), because the run lives or
+ * dies on tool-calling discipline — a lead that fumbles `task` or `write_file`
+ * produces no document at all.
  *
- * Large 4 denkt ohne `reasoning_effort` von selbst (#4553); `getMistralChatModel`
- * schreibt für dieses Modell `none` auf den Draht. Der Lead lief bis 12.10.2026
- * auf Medium 3.5 ohne Denken.
+ * Mistral 5 denkt ohne `reasoning_effort` von selbst (#4553, damals Large 4);
+ * `getMistralChatModel` setzt dafür die Stufe auf den Draht und streicht die
+ * Temperatur. Der Lead lief bis 19.12.2026 auf Large 4, bis 12.10.2026 auf
+ * Medium 3.5 ohne Denken. Eine eigene Ausweichkette hat der Lead nicht.
  */
 export function leadModel(): ResearchModel {
-  // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): Deep Research
-  // ist eine unabhängige Nebenaufgabe — auch in einem Ultra-Chat bekommt sie
-  // keine Large-4-Freigabe. Im beschränkten Kontext schreibt der Lead auf
-  // derselben Gemma-Lane wie der Worker.
-  if (currentRestrictLarge4()) {
-    return workerModel();
-  }
   requireMistralKey();
   return {
-    model: getMistralChatModel(MISTRAL_LARGE),
+    model: getMistralChatModel(LEAD_MODEL),
     providerOptions: { mistral: PARALLEL_TOOL_CALLS },
     temperature: 0.3,
   };

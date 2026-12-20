@@ -40,12 +40,8 @@ import { z } from 'zod';
 import { rateLimitMiddleware } from '../../middleware/rateLimitMiddleware.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
 import { GEMMA_31B_ON_CORTECS, GEMMA_31B_ON_MELIOUS } from '../../services/ai/gemmaHosts.js';
-import { currentRestrictLarge4 } from '../../services/ai/modelCostPolicy.js';
-import {
-  GREENPT_MISTRAL_MEDIUM,
-  HETZNER_BIENENELFE,
-  MISTRAL_LARGE_4,
-} from '../../services/ai/models.js';
+import { GREENPT_MISTRAL_MEDIUM, HETZNER_BIENENELFE } from '../../services/ai/models.js';
+import { SPEED_ROUTE } from '../../services/ai/tierRoutes.js';
 import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { getModel, isProviderConfigured } from '../chat/agents/providers.js';
@@ -126,8 +122,9 @@ const DOCS_AI_MODELS: Record<AgentConfig['provider'], string> = {
   // F0: gespeicherter Name eines abgeschalteten Hosts; bedient wird Cortecs (services/ai/litellmRetired.ts).
   regolo: GEMMA_31B_ON_CORTECS.model,
   melious: GEMMA_31B_ON_MELIOUS.model,
-  mistral: MISTRAL_LARGE_4.model,
-  anthropic: MISTRAL_LARGE_4.model,
+  // Die Route Speed (Mistral 5 Nano) seit 19.12.2026, vorher Large 4.
+  mistral: SPEED_ROUTE.model,
+  anthropic: SPEED_ROUTE.model,
   greenpt: GREENPT_MISTRAL_MEDIUM.model,
   cortecs: GEMMA_31B_ON_CORTECS.model,
   hetzner: HETZNER_BIENENELFE.model,
@@ -157,18 +154,12 @@ export async function handleAiRequest(req: TypedRequest<AiRequestBody>, res: Res
 
     log.info(`[DocsAI] Tool definitions received: ${Object.keys(toolDefinitions).join(', ')}`);
 
-    // Order: mistral first (mistral-medium-2604 / Medium 3.5), then melious
+    // Order: mistral first (Route Speed, Mistral 5 Nano), then melious
     // (Gemma 4 31B), cortecs last (Gemma 4 31B). `litellm` stand hier
     // bis zum 29.08.2026 und war der schlechteste denkbare letzte Halt: es
     // beantwortet einen erzwungenen Tool-Call mit Prosa, und dieser Endpunkt
     // tut nichts anderes als Tools aufzurufen.
-    // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): im beschränkten
-    // Kontext führt Mistral Large 4 nicht — die Kette beginnt bei den
-    // Gemma-Hosts, und ein mistral/large-4-Ziel wird auf Gemma umgebogen.
-    const restricted = currentRestrictLarge4();
-    const providerChain: AgentConfig['provider'][] = restricted
-      ? ['melious', 'cortecs', 'mistral']
-      : ['mistral', 'melious', 'cortecs'];
+    const providerChain: AgentConfig['provider'][] = ['mistral', 'melious', 'cortecs'];
     const provider = providerChain.find((p) => isProviderConfigured(p));
 
     if (!provider) {
@@ -176,9 +167,6 @@ export async function handleAiRequest(req: TypedRequest<AiRequestBody>, res: Res
       return res.status(500).json({ error: 'AI provider not configured' });
     }
 
-    // Im beschränkten Kontext ist `provider` wegen der umsortierten Kette ein
-    // Gemma-Host; steht nur noch mistral zur Verfügung, greift der Pre-Send-
-    // Guard in getModel (kontrollierter Abbruch statt Large-4-Aufruf).
     const modelId = DOCS_AI_MODELS[provider];
     log.info(`[DocsAI] Using provider: ${provider}, model: ${modelId} (format: markdown)`);
     const model = getModel(provider, modelId);

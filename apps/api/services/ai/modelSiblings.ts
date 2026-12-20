@@ -32,7 +32,7 @@ import {
   GEMMA_31B_ON_MELIOUS,
   GEMMA_31B_ON_MELIOUS_SPEED,
 } from './gemmaHosts.js';
-import { genericFallbackForContext } from './lanes.js';
+import { GENERIC_FALLBACK } from './lanes.js';
 import { isModelSlow } from './modelHealth.js';
 import { isProviderConfigured } from './providers.js';
 import { PANDA_FALLBACK_MODEL, PANDA_LANE_MODEL } from './textModelPolicy.js';
@@ -134,9 +134,7 @@ export function resolveAlternative(
   // Abschrift. Jede Stufe nennt ihr Modell: bis 12/2026 nahm dieser Zweig den
   // Standard des Anbieters (`getDefaultModel`), und als `litellm` noch vorne
   // stand, war das Ausweichziel eines zähen Modells deshalb gpt-oss.
-  // DE-Modellkosten-Regel: im beschränkten Kontext entfällt die Large-4-Stufe —
-  // sonst würde ein zäh vermerktes Modell leise auf Large 4 gehoben.
-  for (const target of genericFallbackForContext()) {
+  for (const target of GENERIC_FALLBACK) {
     if (target.provider === provider) continue;
     if (usable(target) && isAcceptable(target)) return target;
   }

@@ -10,11 +10,6 @@
 import { streamText, type ModelMessage, type LanguageModel } from 'ai';
 
 import { GemmaChannelLoopError } from '../../../services/ai/gemmaChannelFilter.js';
-import {
-  getModelCostPolicy,
-  isLarge4Target,
-  large4Allowed,
-} from '../../../services/ai/modelCostPolicy.js';
 import { isReasoningCapable } from '../../../services/ai/modelDiscovery.js';
 import { recordSlowVerdict } from '../../../services/ai/modelHealth.js';
 import { clampToModelOutputLimit } from '../../../services/ai/modelOutputLimits.js';
@@ -316,15 +311,6 @@ export async function resolveModel(
 
   const isAuto = !modelId || modelId === 'mistral' || modelId === 'auto';
 
-  // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): Die
-  // URSPRÜNGLICHE Wahl vor automatischen Ersetzungen erfassen — nur die
-  // ausdrücklich gewählte ID `gruenerator-ultra` (mit bestätigter Nutzerwahl
-  // aus dem Vertragsfeld `modelSelectionSource`) gibt Large 4 frei. Weder ein
-  // Notebook-Ultra, ein abgelehnter Panda-Zugriff, eine Modell-ID aus einem alten
-  // Verlauf noch ein interner Wechsel erteilen diese Freigabe.
-  const costPolicy = getModelCostPolicy();
-  const allowLarge4 = large4Allowed(costPolicy, modelId);
-
   // What the auto policy would decide for this turn — the lane on `auto`, the
   // reasoning strength also for `POLICY_GRADED_SELECTIONS`.
   const policySelection = () =>
@@ -337,37 +323,18 @@ export async function resolveModel(
       ...(options?.agentId != null && { agentId: options.agentId }),
       ...(options?.recipeMention != null && { recipeMention: options.recipeMention }),
       ...(options?.surface != null && { surface: options.surface }),
-      allowLarge4,
     });
 
-  let requested = isAuto ? null : await resolveModelTuple(modelId, requestId);
+  const requested = isAuto ? null : await resolveModelTuple(modelId, requestId);
   if (!isAuto && !requested) {
     log.warn(`[ChatGraph] Unknown model ID "${modelId}", using the auto policy`);
     unknownModelId = modelId;
   }
 
-  // DE-Modellkosten-Regel: eine aufgelöste Large-4-Lane ohne Freigabe (alte
-  // Aliase wie `mistral-medium-3.5`/`mistral-large`, interne Wechsel, aus
-  // dem Verlauf übernommene IDs) wird auf die Gemma-Antwortlane umgeleitet —
-  // vor Kontextkürzung und Modellaufruf.
-  let remappedToGemma = false;
-  if (requested && !allowLarge4 && isLarge4Target(requested.provider, requested.model)) {
-    log.info(
-      `[ChatGraph] DE-Modellkosten: "${modelId}" löst auf ${requested.provider}/${requested.model} auf — ` +
-        `ohne Ultra-Freigabe nicht zulässig, leite auf Gemma 4 um`
-    );
-    const gemma = await resolveModelTuple('gruenerator-medium', requestId);
-    if (gemma) {
-      requested = gemma;
-      remappedToGemma = true;
-      unknownModelId = modelId;
-    }
-  }
-
   if (requested) {
     modelProvider = requested.provider;
     modelName = requested.model;
-    resolvedId = remappedToGemma ? 'gruenerator-medium' : modelId;
+    resolvedId = modelId;
     contextWindow = requested.contextWindow;
     if (requested.sibling) sibling = requested.sibling;
     if (modelId && POLICY_GRADED_SELECTIONS.has(modelId)) {
@@ -457,16 +424,6 @@ export async function resolveModel(
     log.info(
       `[ChatGraph] Images present — fallback ${sibling ? `is ${VISION_MODEL.model}` : 'dropped'}, the lane's sibling lacks vision`
     );
-  }
-
-  // DE-Modellkosten-Regel: ein Large-4-Sibling (z. B. Panda → Ultra) ist ohne
-  // Freigabe kein zulässiger Ausweich — bei Ausfall laufen die Gemma-Varianten,
-  // danach ein verständlicher Fehler; keine kostenpflichtige Hochstufung.
-  if (!allowLarge4 && sibling && isLarge4Target(sibling.provider, sibling.model)) {
-    log.info(
-      `[ChatGraph] DE-Modellkosten: Sibling ${sibling.provider}/${sibling.model} ohne Ultra-Freigabe entfernt`
-    );
-    sibling = undefined;
   }
 
   const result: ModelResolution = {
