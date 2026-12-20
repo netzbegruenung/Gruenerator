@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  EDITOR_INSERT_TEXT_MAX_LENGTH,
   EDITOR_MENU_MAX_ACTIONS,
   EDITOR_TITLE_MAX_LENGTH,
   FILE_TRANSFER_CHUNK_MAX_BASE64_LENGTH,
@@ -409,6 +410,30 @@ describe('native editor bar', () => {
     });
     expect(parseHostMessage({ type: 'EDITOR_ACTION', id: '' })).toBeNull();
     expect(parseHostMessage({ type: 'EDITOR_ACTION', id: 7 })).toBeNull();
+  });
+
+  it('accepts canDictate as a boolean only', () => {
+    expect(parseWebViewMessage({ ...state, canDictate: true })).toEqual({
+      ...state,
+      canDictate: true,
+    });
+    expect(parseWebViewMessage({ ...state, canDictate: 'yes' })).toEqual(state);
+  });
+
+  it('accepts EDITOR_INSERT_TEXT within the cap and drops extra fields', () => {
+    expect(parseHostMessage({ type: 'EDITOR_INSERT_TEXT', text: ' Hallo Welt', evil: 1 })).toEqual({
+      type: 'EDITOR_INSERT_TEXT',
+      text: ' Hallo Welt',
+    });
+    expect(parseHostMessage({ type: 'EDITOR_INSERT_TEXT', text: '   ' })).toBeNull();
+    expect(parseHostMessage({ type: 'EDITOR_INSERT_TEXT', text: 3 })).toBeNull();
+    expect(
+      parseHostMessage({
+        type: 'EDITOR_INSERT_TEXT',
+        text: 'x'.repeat(EDITOR_INSERT_TEXT_MAX_LENGTH + 1),
+      })
+    ).toBeNull();
+    expect(parseWebViewMessage({ type: 'EDITOR_INSERT_TEXT', text: 'x' })).toBeNull();
   });
 
   it('keeps the two directions apart', () => {
