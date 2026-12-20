@@ -1,0 +1,333 @@
+/* ─────────────────────────────────────────────
+   Editor Chrome — schwebende Pillen über der Arbeitsfläche
+   (Kopfzeile, Werkzeuggruppen, Menüs). Ersetzt für ein Editor die
+   durchgehende EditorTopBar; Maße aus dem Design „Grünerator Docs Redesign“.
+   ───────────────────────────────────────────── */
+
+.ec-pill {
+  --ec-surface: var(--background-color, #ffffff);
+  --ec-border: rgba(0, 0, 0, 0.08);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 48px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  background: var(--ec-surface);
+  border: 1px solid var(--ec-border);
+  border-radius: 24px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  color: var(--font-color-h, #262626);
+  min-width: 0;
+}
+
+[data-theme='dark'] .ec-pill {
+  --ec-surface: var(--dark-elevation-2, #242424);
+  --ec-border: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.ec-header {
+  position: absolute;
+  z-index: 20;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.ec-header > * {
+  pointer-events: auto;
+}
+
+.ec-header__spacer {
+  flex: 1;
+  pointer-events: none;
+}
+
+@media (max-width: 767px) {
+  .ec-header {
+    top: calc(12px + env(safe-area-inset-top));
+    left: 12px;
+    right: 12px;
+    gap: 8px;
+  }
+}
+
+.ec-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.ec-btn svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+}
+
+.ec-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.ec-btn:hover:not(:disabled) {
+  background: var(--hover-color-alt, #f0f4f3);
+}
+
+.ec-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ec-btn:focus-visible {
+  outline: 2px solid var(--secondary-600, #587c6d);
+  outline-offset: 2px;
+}
+
+.ec-btn[aria-pressed='true'],
+.ec-btn[aria-expanded='true'],
+.ec-btn[data-active='true'] {
+  background: var(--secondary-100, #d5e1dc);
+  color: var(--secondary-900, #1e2a25);
+}
+
+[data-theme='dark'] .ec-btn[aria-pressed='true'],
+[data-theme='dark'] .ec-btn[aria-expanded='true'],
+[data-theme='dark'] .ec-btn[data-active='true'] {
+  background: var(--secondary-800, #31453c);
+  color: #ffffff;
+}
+
+/* Schmaler Pfeil neben einem Icon-Knopf (Rückgängig ⌄). */
+.ec-btn--caret {
+  min-width: 24px;
+  width: 24px;
+  border-radius: 12px;
+}
+
+.ec-btn--caret svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.2;
+}
+
+/* Text-Knopf in einer Pille, z. B. „Chat“. */
+.ec-btn--label {
+  padding: 0 14px 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* Hauptaktion (Teilen) */
+.ec-btn--primary {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 18px;
+  background: var(--secondary-600, #587c6d);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.ec-btn--primary:hover:not(:disabled) {
+  background: var(--secondary-700, #445f54);
+}
+
+@media (max-width: 767px) {
+  .ec-btn {
+    min-width: 44px;
+    height: 44px;
+    border-radius: 22px;
+  }
+
+  .ec-btn--caret {
+    min-width: 32px;
+    width: 32px;
+    border-radius: 12px;
+  }
+}
+
+.ec-divider {
+  width: 1px;
+  height: 22px;
+  margin: 0 6px;
+  background: var(--grey-200, #dcdcdc);
+  flex: none;
+}
+
+[data-theme='dark'] .ec-divider {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.ec-title {
+  margin: 0;
+  padding: 0 14px;
+  /* Body font, not the global h1 Raleway. */
+  font-family: inherit;
+  letter-spacing: normal;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 28rem;
+}
+
+.ec-title-heading {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  font: inherit;
+}
+
+/* The title is the trigger of the document menu (rename, duplicate). */
+.ec-title--menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ec-title--menu:hover,
+.ec-title--menu[aria-expanded='true'] {
+  background: var(--hover-color-alt, #f0f4f3);
+}
+
+.ec-title__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ec-title__caret {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.2;
+}
+
+.ec-title-input {
+  height: 32px;
+  margin: 0 6px;
+  padding: 0 8px;
+  border: 1px solid var(--grey-300, #bdbdbd);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  min-width: 12rem;
+}
+
+@media (max-width: 767px) {
+  .ec-title {
+    padding: 0 12px 0 2px;
+    max-width: 52vw;
+  }
+}
+
+.ec-status {
+  font-size: 14px;
+  color: var(--font-color-secondary, #656565);
+  white-space: nowrap;
+}
+
+/* Menüs an einer Pille */
+.ec-menu {
+  min-width: 240px;
+  padding: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 20px;
+  background: var(--background-color, #ffffff);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+}
+
+[data-theme='dark'] .ec-menu {
+  background: var(--dark-elevation-2, #242424);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.ec-menu-item {
+  min-height: 44px;
+  gap: 12px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 16px;
+  color: var(--font-color-h, #262626);
+  cursor: pointer;
+}
+
+.ec-menu-item svg {
+  width: 18px;
+  height: 18px;
+}
+
+.ec-menu-separator {
+  height: 1px;
+  margin: 6px 12px;
+  background: var(--grey-100, #efefef);
+}
+
+[data-theme='dark'] .ec-menu-separator {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.ec-menu-label {
+  padding: 8px 12px 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--font-color-secondary, #525252);
+}
+
+/* Einzelner schwebender Knopf im Pillen-Stil (z. B. „Chat“ unten links). */
+.ec-btn.ec-fab {
+  height: 44px;
+  padding: 0 18px 0 14px;
+  gap: 8px;
+  border-radius: 24px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+@media (max-width: 767px) {
+  .ec-btn.ec-fab {
+    width: 48px;
+    height: 48px;
+    padding: 0;
+  }
+}
+
+/* Pill with collaborator avatars and the share button. */
+.ec-pill--people {
+  gap: 8px;
+  padding-left: 8px;
+}
+
+.ec-pill--people [data-slot='avatar'] {
+  width: 30px;
+  height: 30px;
+}

@@ -106,7 +106,8 @@ const PageLayout = ({
   }
 
   const isImmersive = layoutMode === 'immersive';
-  const isSidebarOnly = layoutMode === 'sidebarOnly' || hideAppHeader;
+  const isRail = layoutMode === 'rail';
+  const isSidebarOnly = layoutMode === 'sidebarOnly' || isRail || hideAppHeader;
   const hideHeader = isImmersive || isSidebarOnly;
 
   // Ab `md` trägt die Sidebar ihren eigenen Umschalter (Logo in der Kopfzeile).
@@ -168,7 +169,7 @@ const PageLayout = ({
             )}
           </div>
         </header>
-      ) : isSidebarOnly ? (
+      ) : isSidebarOnly && !isRail ? (
         <div className="fixed top-0 left-0 z-[1002] px-2.5 h-12 flex items-center pointer-events-none">
           <div className={floatingToggleClass}>
             <SidebarToggle variant={isWorkplaceSurface(pathname) ? 'ghost' : 'default'} />

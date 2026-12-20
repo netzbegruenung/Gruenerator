@@ -1,10 +1,11 @@
 import { type Document } from '@gruenerator/docs';
 import { Skeleton } from '@gruenerator/ui';
 import { useQuery } from '@tanstack/react-query';
-import { lazy, Suspense } from 'react';
-import { Navigate, useParams } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { useAuth } from '../../hooks/useAuth';
+import useSidebarStore from '../../stores/sidebarStore';
 import { isEmbedded } from '../../utils/platform';
 import { platformFetch } from '../../utils/platformFetch';
 
@@ -58,9 +59,26 @@ export default function CollabDocRoute() {
     staleTime: 30_000,
   });
 
+  const subtype = docData?.document_subtype;
+  // The route shows the app's icon rail (`rail` layout) for the text editor
+  // only; the other editors keep their full width, and the chat's inline
+  // preview iframe has no room for app navigation.
+  const [searchParams] = useSearchParams();
+  const hideRail =
+    searchParams.get('embedded') === 'true' ||
+    subtype === 'sheets' ||
+    subtype === 'presentations' ||
+    subtype === 'pdf';
+  const requestHideSidebar = useSidebarStore((s) => s.requestHideSidebar);
+  const releaseHideSidebar = useSidebarStore((s) => s.releaseHideSidebar);
+  useEffect(() => {
+    if (!hideRail) return;
+    requestHideSidebar('collab-doc-route');
+    return () => releaseHideSidebar('collab-doc-route');
+  }, [hideRail, requestHideSidebar, releaseHideSidebar]);
+
   if (isLoading) return <EditorSkeleton />;
 
-  const subtype = docData?.document_subtype;
   // Canvas-Folien gehören in den Canvas-Editor; BlockNote würde den Y.Doc leer anzeigen.
   if (subtype === 'canvas') return <Navigate to={`/studio/canvas/${id}`} replace />;
   // A PDF opened without a session is a public link: only the rendered export, no editor.

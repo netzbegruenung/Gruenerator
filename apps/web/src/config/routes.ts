@@ -25,7 +25,12 @@ import { withSitesGate } from './sitesGate';
 /**
  * Route configuration interface
  */
-export type LayoutMode = 'default' | 'fullscreen' | 'immersive' | 'noChrome' | 'sidebarOnly';
+/**
+ * `rail`: like `sidebarOnly` (icon rail on desktop, no app header), but without
+ * the floating menu toggle — the page draws its own menu button on phones.
+ */
+export type LayoutMode =
+  'default' | 'fullscreen' | 'immersive' | 'noChrome' | 'sidebarOnly' | 'rail';
 
 export interface RouteConfig {
   path: string;
@@ -1080,7 +1085,7 @@ const standardRoutes: RouteConfig[] = [
   { path: '/office', component: ToWorkplace },
   // Dispatches to the BlockNote or Univer editor by document_subtype. Public so
   // a shared link reaches guests: the backend and the editors gate access.
-  { path: '/office/:id', component: CollabDocRoute, layoutMode: 'immersive', public: true },
+  { path: '/office/:id', component: CollabDocRoute, layoutMode: 'rail', public: true },
   // Former type-scoped overviews open the Workplace filtered to their type. Static
   // paths precede their `:id` siblings so the redirect wins over the editor route.
   { path: '/docs', component: DocsToWorkplace },
