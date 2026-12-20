@@ -729,6 +729,7 @@ function EditorContent() {
     onRename: (title) => void handleTitleChange(title),
     history: { canUndo, canRedo, undo, redo },
     onShare: !isGuest && canEdit ? () => setShowShareModal(true) : undefined,
+    onInsertText: editor ? (text) => editor.insertInlineContent(text) : undefined,
     actions: [
       { id: 'chat', label: 'Chat', run: () => togglePanel('chat') },
       ...(!isGuest && commentCount > 0
