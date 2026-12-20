@@ -1,10 +1,9 @@
 /**
  * ts-rest contract for AI model preferences.
  *
- * Three routes:
+ * Two routes:
  *   - GET   /api/auth/profile/model-preferences
  *   - PATCH /api/auth/profile/model-preferences
- *   - GET   /api/auth/profile/model-routing
  *
  * Both auth-protected (requireAuth at /api/auth/profile in routes.ts).
  */
@@ -13,7 +12,6 @@ import { initContract } from '@ts-rest/core';
 import {
   modelPreferencesResponseSchema,
   modelPreferencesErrorResponseSchema,
-  modelRoutingResponseSchema,
   updateModelPreferenceBodySchema,
 } from '../schemas/modelPreferences.js';
 
@@ -43,17 +41,6 @@ export const modelPreferencesContract = c.router(
         500: modelPreferencesErrorResponseSchema,
       },
       summary: 'Update a single AI model preference',
-    },
-
-    getRouting: {
-      method: 'GET',
-      path: '/api/auth/profile/model-routing',
-      responses: {
-        200: modelRoutingResponseSchema,
-        401: modelPreferencesErrorResponseSchema,
-        500: modelPreferencesErrorResponseSchema,
-      },
-      summary: 'Which provider and model serve each tier and feature for this account',
     },
   },
   { pathPrefix: '' }

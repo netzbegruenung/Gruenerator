@@ -1,27 +1,22 @@
 /**
- * Einstellungen → KI-Modelle: Standardmodell, Tiere im Wähler, Bildmodell und
- * die Übersicht, wohin Eingaben gehen.
+ * Einstellungen → KI-Modelle: Standardmodell, je Stufe das Modell und ob sie im
+ * Wähler steht, Bildmodell.
  *
  * Nichts hier pflegt eine eigene Liste: die Tiere kommen aus `MODEL_ANIMALS`,
- * die Bildmodelle aus dem Katalog, und welche Anbieter wofür rechnen, liefert
- * der Server aus seinen Routing-Tabellen (`GET /api/auth/profile/model-routing`).
+ * die wählbaren Modelle je Stufe aus `TIER_VARIANTS`, die Bildmodelle aus dem
+ * Katalog.
  */
 import {
   AUTO_MODEL_ID,
   MODEL_ANIMALS,
   visibleModelAnimals,
-  type ModelAnimal,
   type SelectedModel,
 } from '@gruenerator/chat';
-import {
-  type AiRoutingFeatureId,
-  type AiRoutingStep,
-  type ModelRoutingResponse,
-} from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import {
   IMAGE_MODELS,
-  TEXT_MODEL_BY_ID,
+  TIER_VARIANTS,
+  hasTierVariants,
   type ImageModelId,
   type TextModelId,
 } from '@gruenerator/shared/models';
@@ -42,29 +37,8 @@ import SettingsSection from '../components/SettingsSection';
 
 import { useModelPreferences } from '@/features/models/hooks/useModelPreferences';
 import { useSetUserDefault, useUserDefault } from '@/features/user-defaults/userDefaultsQueries';
-import { providerLabel } from '@/utils/usageFormat';
 
-const ROUTING_KEY = ['model-routing'];
 const IMAGE_KEY = ['image-model-preference'];
-
-const FEATURE_LABELS: Record<AiRoutingFeatureId, string> = {
-  notebook: 'Notebook-Antworten',
-  dokumente: 'Dokumente, Tabellen, Präsentationen',
-  boards: 'Boards',
-  sharepics: 'Sharepics',
-  explainables: 'Explainables',
-  podcasts: 'Podcasts',
-  transkription: 'Transkription',
-  websuche: 'Websuche',
-  reranking: 'Sortierung der Suchtreffer',
-  bilder: 'Bilder',
-};
-
-async function fetchRouting(): Promise<ModelRoutingResponse> {
-  const res = await getContractsClient().modelPreferences.getRouting();
-  if (res.status !== 200) throw new ApiError(res.status, 'Routing konnte nicht geladen werden');
-  return res.body;
-}
 
 async function fetchImageModel(): Promise<ImageModelId> {
   const res = await getContractsClient().imageModelPreference.getPreference();
@@ -73,43 +47,7 @@ async function fetchImageModel(): Promise<ImageModelId> {
 }
 
 export function prefetch(queryClient: QueryClient) {
-  void queryClient.prefetchQuery({ queryKey: ROUTING_KEY, queryFn: fetchRouting });
   void queryClient.prefetchQuery({ queryKey: IMAGE_KEY, queryFn: fetchImageModel });
-}
-
-function tierLabel(modelId: string): string {
-  if (modelId === AUTO_MODEL_ID) return 'Ausgewogen';
-  return MODEL_ANIMALS.find((a) => a.modelId === modelId)?.name ?? modelId;
-}
-
-function StepChain({ steps }: { steps: AiRoutingStep[] }) {
-  if (steps.length === 0) {
-    return <span className="text-xs text-grey-500 dark:text-grey-400">auf dieser Instanz aus</span>;
-  }
-  return (
-    <ol className="m-0 flex list-none flex-col items-end gap-0.5 p-0 text-right text-xs">
-      {steps.map((step, i) => (
-        <li
-          key={`${step.provider}/${step.model ?? ''}`}
-          className="text-grey-700 dark:text-grey-300"
-        >
-          {i > 0 && <span className="text-grey-500 dark:text-grey-400">sonst </span>}
-          <span className="font-medium text-foreground">{providerLabel(step.provider)}</span>
-          {step.model && (
-            <span className="ml-1 font-mono text-[11px] text-grey-500 dark:text-grey-400">
-              {step.model}
-            </span>
-          )}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function animalDescription(animal: ModelAnimal): string {
-  if (animal.modelId === AUTO_MODEL_ID) return 'Wählt je Aufgabe, antwortet meist mit Gemma 4';
-  const option = TEXT_MODEL_BY_ID[animal.modelId as TextModelId];
-  return option ? `${option.description} · ${providerLabel(option.provider)}` : '';
 }
 
 export default function ModelsTab() {
@@ -117,8 +55,9 @@ export default function ModelsTab() {
   const { preferences, available, enabledModelIds, toggleModel, isSaving } = useModelPreferences();
   const { value: storedDefault } = useUserDefault<'chat', 'defaultModel'>('chat', 'defaultModel');
   const setDefault = useSetUserDefault<'chat', 'defaultModel'>();
+  const { value: tierModels } = useUserDefault<'chat', 'tierModels'>('chat', 'tierModels');
+  const setTierModels = useSetUserDefault<'chat', 'tierModels'>();
 
-  const routing = useQuery({ queryKey: ROUTING_KEY, queryFn: fetchRouting });
   const imageModel = useQuery({ queryKey: IMAGE_KEY, queryFn: fetchImageModel });
 
   const setImageModel = useMutation({
@@ -129,10 +68,7 @@ export default function ModelsTab() {
       if (res.status !== 200) throw new ApiError(res.status, 'Bildmodell nicht gespeichert');
       return res.body.defaultImageModel;
     },
-    onSuccess: (modelId) => {
-      queryClient.setQueryData(IMAGE_KEY, modelId);
-      void queryClient.invalidateQueries({ queryKey: ROUTING_KEY });
-    },
+    onSuccess: (modelId) => queryClient.setQueryData(IMAGE_KEY, modelId),
     onError: () => toast.error('Das Bildmodell konnte nicht gespeichert werden.'),
   });
 
@@ -154,11 +90,16 @@ export default function ModelsTab() {
   const onToggle = async (modelId: TextModelId, enabled: boolean) => {
     try {
       await toggleModel(modelId, enabled);
-      void queryClient.invalidateQueries({ queryKey: ROUTING_KEY });
     } catch {
       toast.error('Die Auswahl konnte nicht gespeichert werden.');
     }
   };
+
+  const onPickVariant = (tier: string, variantId: string) =>
+    setTierModels.mutate(
+      { generator: 'chat', key: 'tierModels', value: { ...tierModels, [tier]: variantId } },
+      { onError: () => toast.error('Das Modell konnte nicht gespeichert werden.') }
+    );
 
   return (
     <div className="flex flex-col gap-8">
@@ -194,24 +135,49 @@ export default function ModelsTab() {
       </SettingsSection>
 
       <SettingsSection
-        title="Im Modellwähler"
-        description="Ausgeblendete Tiere stehen im Chat nicht mehr zur Wahl. Ausgewogen bleibt immer."
+        title="Stufen"
+        description="Welches Modell hinter jedem Tier steht und ob es im Chat zur Wahl steht."
       >
-        {switchable.map((animal) => (
-          <SettingsRowLayout
-            key={animal.id}
-            id={`modelle.waehler.${animal.id}`}
-            title={animal.name}
-            description={animalDescription(animal)}
-          >
-            <Switch
-              checked={preferences[animal.modelId]?.enabled ?? false}
-              disabled={isSaving || !enabledModelIds}
-              onCheckedChange={(checked) => void onToggle(animal.modelId as TextModelId, checked)}
-              aria-label={`${animal.name} im Modellwähler zeigen`}
-            />
-          </SettingsRowLayout>
-        ))}
+        {switchable.map((animal) => {
+          const tier = animal.modelId;
+          const variants = hasTierVariants(tier) ? TIER_VARIANTS[tier] : null;
+          const stored = hasTierVariants(tier) ? tierModels?.[tier] : undefined;
+          const picked = variants?.find((v) => v.id === stored) ?? variants?.[0];
+          return (
+            <SettingsRowLayout
+              key={animal.id}
+              id={`modelle.stufe.${animal.id}`}
+              title={animal.name}
+            >
+              <div className="flex items-center gap-3">
+                {variants && picked && (
+                  <Select
+                    value={picked.id}
+                    disabled={setTierModels.isPending}
+                    onValueChange={(value) => onPickVariant(tier, value)}
+                  >
+                    <SelectTrigger size="sm" aria-label={`Modell für ${animal.name}`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {variants.map((v) => (
+                        <SelectItem key={v.id} value={v.id}>
+                          {v.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+                <Switch
+                  checked={preferences[tier]?.enabled ?? false}
+                  disabled={isSaving || !enabledModelIds}
+                  onCheckedChange={(checked) => void onToggle(tier as TextModelId, checked)}
+                  aria-label={`${animal.name} im Modellwähler zeigen`}
+                />
+              </div>
+            </SettingsRowLayout>
+          );
+        })}
       </SettingsSection>
 
       <SettingsSection title="Bilder">
@@ -233,39 +199,6 @@ export default function ModelsTab() {
             </SelectContent>
           </Select>
         </SettingsRow>
-      </SettingsSection>
-
-      <SettingsSection
-        title="Wohin deine Eingaben gehen"
-        description={
-          <>
-            Welcher Anbieter für dich rechnet, und wer einspringt, wenn er ausfällt. Die Liste kommt
-            direkt aus dem Routing des Servers. Sitz und Verarbeitungsort der Anbieter stehen in der{' '}
-            <a href="/datenschutz" className="underline">
-              Datenschutzerklärung
-            </a>
-            .
-          </>
-        }
-      >
-        {routing.isError && (
-          <p className="m-0 py-3 text-sm text-red-700 dark:text-red-300">
-            Die Übersicht konnte nicht geladen werden.
-          </p>
-        )}
-        {/* Nur Stufen mit Tier: eine Lane ohne (etwa `gruenerator-medium`) steht im Wähler nicht. */}
-        {routing.data?.tiers
-          .filter((t) => MODEL_ANIMALS.some((a) => a.modelId === t.modelId))
-          .map((t) => (
-            <SettingsRowLayout key={`tier-${t.modelId}`} title={`Chat: ${tierLabel(t.modelId)}`}>
-              <StepChain steps={t.steps} />
-            </SettingsRowLayout>
-          ))}
-        {routing.data?.features.map((f) => (
-          <SettingsRowLayout key={`feature-${f.id}`} title={FEATURE_LABELS[f.id]}>
-            <StepChain steps={f.steps} />
-          </SettingsRowLayout>
-        ))}
       </SettingsSection>
     </div>
   );

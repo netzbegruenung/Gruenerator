@@ -463,11 +463,11 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
       'Mit welchem Tier ein neuer Chat startet. Eine Wahl im Chat gilt weiter, bis du die Seite neu lädst.',
   },
   {
-    id: 'modelle.waehler',
+    id: 'modelle.stufen',
     tab: 'modelle',
-    title: 'Im Modellwähler',
+    title: 'Stufen',
     description:
-      'Welche Tiere im Chat zur Wahl stehen. Ausgewogen ist immer dabei; Panda und Test erscheinen nur nach Freischaltung.',
+      'Welches Modell hinter Supergrün, Speed und Ultra steht, und welche Tiere im Chat zur Wahl stehen. Ausgewogen ist immer dabei; Panda und Test erscheinen nur nach Freischaltung.',
   },
   {
     id: 'modelle.bilder',

@@ -53,11 +53,6 @@ const ADAPTERS: Readonly<Record<WebSearchProviderId, ProviderAdapter>> = {
   greenpt: greenptAdapter,
 };
 
-/** The engines of the chain that have a key here, in chain order. */
-export function configuredWebSearchEngines(): WebSearchProviderId[] {
-  return env.WEB_SEARCH_CHAIN.filter((id) => ADAPTERS[id].available());
-}
-
 /** Whether some configured engine in the chain could serve this request. */
 export function canWebSearch(request: WebSearchRequest): boolean {
   return env.WEB_SEARCH_CHAIN.some(

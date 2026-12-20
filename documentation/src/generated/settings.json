@@ -228,10 +228,10 @@
       "title": "Standardmodell",
       "description": "Mit welchem Tier ein neuer Chat startet. Eine Wahl im Chat gilt weiter, bis du die Seite neu lädst."
     },
-    "modelle.waehler": {
+    "modelle.stufen": {
       "tab": "modelle",
-      "title": "Im Modellwähler",
-      "description": "Welche Tiere im Chat zur Wahl stehen. Ausgewogen ist immer dabei; Panda und Test erscheinen nur nach Freischaltung."
+      "title": "Stufen",
+      "description": "Welches Modell hinter Supergrün, Speed und Ultra steht, und welche Tiere im Chat zur Wahl stehen. Ausgewogen ist immer dabei; Panda und Test erscheinen nur nach Freischaltung."
     },
     "modelle.bilder": {
       "tab": "modelle",

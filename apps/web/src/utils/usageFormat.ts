@@ -123,8 +123,6 @@ export const PROVIDER_LABELS: Record<string, string> = {
   // sitzt in Luxemburg, während es in Deutschland rechnet — eine Flagge im
   // Label müsste sich für eins von beidem entscheiden und würde das andere
   // falsch behaupten.
-  melious: 'Melious',
-  hetzner: 'Hetzner',
   infercom: 'infercom',
   berget: 'Berget',
   litellm: 'verdigado',

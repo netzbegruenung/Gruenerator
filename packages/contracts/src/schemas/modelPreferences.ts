@@ -50,58 +50,6 @@ export const updateModelPreferenceBodySchema = z.object({
   enabled: z.boolean(),
 });
 
-/**
- * Wohin die Eingaben einer Person gehen: je Stufe des Modellwählers und je
- * Funktion die Kette aus Anbieter und Modell, erste Stufe zuerst. Der Server
- * leitet sie aus seinen Routing-Tabellen ab (`services/ai/routingOverview.ts`),
- * damit die Einstellungen nie eine zweite Liste pflegen.
- */
-export const aiRoutingProviderSchema = z.enum([
-  'mistral',
-  'litellm',
-  'melious',
-  'greenpt',
-  'cortecs',
-  'hetzner',
-  'staan',
-  'bfl',
-]);
-export type AiRoutingProvider = z.infer<typeof aiRoutingProviderSchema>;
-
-export const aiRoutingFeatureIdSchema = z.enum([
-  'notebook',
-  'dokumente',
-  'boards',
-  'sharepics',
-  'explainables',
-  'podcasts',
-  'transkription',
-  'websuche',
-  'reranking',
-  'bilder',
-]);
-export type AiRoutingFeatureId = z.infer<typeof aiRoutingFeatureIdSchema>;
-
-export const aiRoutingStepSchema = z.object({
-  provider: aiRoutingProviderSchema,
-  model: z.string().nullable(),
-});
-export type AiRoutingStep = z.infer<typeof aiRoutingStepSchema>;
-
-export const modelRoutingResponseSchema = z.object({
-  /** Nur Stufen, die das Konto nutzen darf; `auto` ist „Ausgewogen". */
-  tiers: z.array(
-    z.object({
-      modelId: z.union([modelIdSchema, z.literal('auto')]),
-      steps: z.array(aiRoutingStepSchema),
-    })
-  ),
-  features: z.array(
-    z.object({ id: aiRoutingFeatureIdSchema, steps: z.array(aiRoutingStepSchema) })
-  ),
-});
-export type ModelRoutingResponse = z.infer<typeof modelRoutingResponseSchema>;
-
 export const modelPreferencesErrorResponseSchema = z.object({
   error: z.string(),
 });

@@ -1,5 +1,6 @@
 import { type SelectedModel, type UserRole } from '@gruenerator/chat';
 import { type RoleRef } from '@gruenerator/contracts';
+import { type TierWithVariants } from '@gruenerator/shared/models';
 
 export interface UserDefaultsRegistry {
   profile: {
@@ -25,6 +26,12 @@ export interface UserDefaultsRegistry {
      * `null` oder fehlend heißt Ausgewogen. Kontoweit wie die Rolle.
      */
     defaultModel: SelectedModel | null;
+    /**
+     * Welches Modell eine Stufe fährt (Einstellungen → KI-Modelle): Stufe →
+     * Varianten-Id aus `TIER_VARIANTS`. Fehlt ein Eintrag, gilt der Primär
+     * der Route. Gelesen wird serverseitig (`applyTierModelChoice`).
+     */
+    tierModels: Partial<Record<TierWithVariants, string>>;
   };
   notifications: Record<string, boolean>;
   boards: Record<string, boolean>;
