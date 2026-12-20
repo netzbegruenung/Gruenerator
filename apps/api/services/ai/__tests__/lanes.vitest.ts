@@ -33,9 +33,18 @@ function route(type: string): { provider: string; model: string } {
 describe('the lane table', () => {
   // A verdigado alias under the Mistral provider is a 400 on every request:
   // the provider and the model of a lane have to name the same host.
-  it('routes structured creation to Mistral Large 4', () => {
-    for (const type of ['board_generation', 'canvas_ai_suggest']) {
-      expect(route(type), type).toEqual({ provider: 'mistral', model: 'mistral-large-4' });
+  it('routes the structured-creation lanes to the Speed route (Mistral 5 Nano)', () => {
+    for (const type of [
+      'board_generation',
+      'canvas_ai_suggest',
+      'editor_ops_board',
+      'editor_ops_sheet',
+      'editor_ops_presentation',
+      'pdf_field_fill',
+      'reisekosten_formular',
+    ]) {
+      expect(route(type), type).toEqual({ provider: 'mistral', model: SPEED_ROUTE.model });
+      expect(laneFallback(type as LaneId), type).toEqual(SPEED_ROUTE.fallback);
     }
   });
 
@@ -94,18 +103,18 @@ describe('the lane table', () => {
 
   it('leaves non-creation traffic on its own lanes', () => {
     // Die Helfer-Zeilen fahren die Stufe `standard`, also die Route „Speed" —
-    // nie die Erstell-Lane Large 4.
+    // dieselbe Route wie die Erstell-Lanes ohne Gemma-Sharepics.
     expect(route('image_picker')).toEqual({
       provider: SPEED_ROUTE.provider,
       model: SPEED_ROUTE.model,
     });
-    expect(route('image_picker').model).not.toBe('mistral-large-4');
+    expect(route('image_picker').model).toBe('mistral-5-nano');
   });
 
   it('answers types without a row on the default lane', () => {
-    expect(route('text_adjustment').model).toBe('mistral-large-4');
-    expect(route('chat_quality_gate').model).toBe('mistral-large-4');
-    expect(route('no_such_type')).toEqual({ provider: 'mistral', model: 'mistral-large-4' });
+    expect(route('text_adjustment').model).toBe('mistral-5-nano');
+    expect(route('chat_quality_gate').model).toBe('mistral-5-nano');
+    expect(route('no_such_type')).toEqual({ provider: 'mistral', model: 'mistral-5-nano' });
   });
 
   it('lets a caller-named model win', () => {
@@ -162,6 +171,20 @@ const providersOf = (chain: readonly { provider: string }[]): string[] =>
 describe('laneFallback', () => {
   it('never lists the lane its own primary', () => {
     for (const lane of LANE_IDS) {
+      const row: { provider: string; model: string | null } = AI_LANES[lane];
+      // A row with its own chain (the routes in tierRoutes.ts) may name another
+      // flavor of the same provider — Balanced runs `:speed` behind `:balanced`
+      // on purpose (other upstream) — but never its own target again.
+      expect(
+        laneFallback(lane).filter((s) => s.provider === row.provider && s.model === row.model),
+        lane
+      ).toEqual([]);
+    }
+  });
+
+  it('keeps the provider filter on the generic chain', () => {
+    for (const lane of LANE_IDS) {
+      if ('fallback' in AI_LANES[lane]) continue;
       expect(providersOf(laneFallback(lane)), lane).not.toContain(AI_LANES[lane].provider);
     }
   });
@@ -183,7 +206,7 @@ describe('laneFallback', () => {
     // Kette, taucht hier aber NICHT auf: `laneFallback` filtert ihn heraus.
     const chain = [
       { provider: GEMMA_31B_ALTERNATE.provider, model: GEMMA_31B_ALTERNATE.model },
-      { provider: 'mistral', model: 'mistral-large-4' },
+      { provider: 'mistral', model: 'mistral-5-nano' },
     ];
     expect(laneFallback('antrag')).toEqual(chain);
     expect(laneFallback('rede')).toEqual(chain);
@@ -193,7 +216,7 @@ describe('laneFallback', () => {
     // `doc_generation` liegt auf dem Gemma-Primär; der fällt aus der Kette.
     expect(laneFallback('doc_generation')).toEqual([
       { provider: GEMMA_31B_ALTERNATE.provider, model: GEMMA_31B_ALTERNATE.model },
-      { provider: 'mistral', model: 'mistral-large-4' },
+      { provider: 'mistral', model: 'mistral-5-nano' },
     ]);
     // Die beiden Hosts sind zwei Vertragspartner, nicht einer zweimal.
     expect(GEMMA_31B_PRIMARY.provider).not.toBe(GEMMA_31B_ALTERNATE.provider);

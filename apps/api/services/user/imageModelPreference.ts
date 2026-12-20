@@ -4,7 +4,7 @@ import {
   type ImageModelId,
 } from '@gruenerator/shared/models';
 
-import { currentRestrictLarge4 } from '../ai/modelCostPolicy.js';
+import { currentRestrictImageCost } from '../ai/modelCostPolicy.js';
 // DB-freies Modul: die reine Modellwahl (DE_IMAGE_DEFAULT/deImageEditModel)
 // liegt in flux/referenceImages, damit sceneBackground & Co. keinen
 // ProfileService samt DB/Qdrant importieren (Review #6639 Runde 5).
@@ -33,7 +33,7 @@ export async function getImageModelForUser(
   const stored = profile?.user_defaults?.[USER_DEFAULTS_KEY] as Record<string, unknown> | undefined;
   const value = stored?.[DEFAULT_FIELD];
   if (isImageModelId(value)) return value;
-  return currentRestrictLarge4() ? DE_IMAGE_DEFAULT : DEFAULT_IMAGE_MODEL_ID;
+  return currentRestrictImageCost() ? DE_IMAGE_DEFAULT : DEFAULT_IMAGE_MODEL_ID;
 }
 
 export async function setImageModelForUser(

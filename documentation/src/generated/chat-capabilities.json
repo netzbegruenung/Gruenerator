@@ -400,6 +400,13 @@
       "category": "sonstiges"
     },
     {
+      "command": "@tabellen",
+      "title": "Mit Tabellen arbeiten",
+      "description": "Welches Werkzeug bei Tabellen was kann: Excel-/CSV-Datei als Tabelle übernehmen, ändern, lesen, auswerten. Nutzen, wenn eine angehängte Tabellendatei in eine Tabelle soll oder eine Tabelle bearbeitet wird.",
+      "avatar": "📊",
+      "category": "dokumente"
+    },
+    {
       "command": "@presse-berlin-partei",
       "title": "PM Berlin (Partei)",
       "description": "Pressemitteilung der Berliner GRÜNEN. Nutzen statt der allgemeinen Pressemitteilung, wenn für den Landesverband Berlin geschrieben wird.",

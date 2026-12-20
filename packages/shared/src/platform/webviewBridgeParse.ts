@@ -13,6 +13,7 @@ import {
 import { z } from 'zod';
 
 import {
+  EDITOR_INSERT_TEXT_MAX_LENGTH,
   EDITOR_MENU_MAX_ACTIONS,
   EDITOR_TITLE_MAX_LENGTH,
   type EditorCommand,
@@ -221,6 +222,7 @@ export function parseWebViewMessage(raw: unknown): WebViewOutboundMessage | null
     const history = (candidate as { history?: unknown }).history;
     const canShare = (candidate as { canShare?: unknown }).canShare;
     const actions = parseEditorMenuActions((candidate as { actions?: unknown }).actions);
+    const canDictate = (candidate as { canDictate?: unknown }).canDictate;
     const primaryAction = parseEditorPrimaryAction(
       (candidate as { primaryAction?: unknown }).primaryAction
     );
@@ -234,6 +236,7 @@ export function parseWebViewMessage(raw: unknown): WebViewOutboundMessage | null
       ...(typeof canShare === 'boolean' && { canShare }),
       ...(actions !== null && { actions }),
       ...(primaryAction !== null && { primaryAction }),
+      ...(typeof canDictate === 'boolean' && { canDictate }),
     };
   }
   if (type === 'RENDER_HOST_READY') {
@@ -350,6 +353,12 @@ export function parseHostMessage(raw: unknown): WebViewInboundMessage | null {
     const trimmed = title.trim();
     if (trimmed.length === 0 || trimmed.length > EDITOR_TITLE_MAX_LENGTH) return null;
     return { type: 'EDITOR_RENAME', title: trimmed };
+  }
+  if (type === 'EDITOR_INSERT_TEXT') {
+    const text = (candidate as { text?: unknown }).text;
+    if (typeof text !== 'string' || text.trim().length === 0) return null;
+    if (text.length > EDITOR_INSERT_TEXT_MAX_LENGTH) return null;
+    return { type: 'EDITOR_INSERT_TEXT', text };
   }
   if (type === 'EDITOR_ACTION') {
     const id = (candidate as { id?: unknown }).id;

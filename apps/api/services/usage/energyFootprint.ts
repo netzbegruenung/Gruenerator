@@ -220,6 +220,38 @@ const MODEL_ENERGY: Readonly<Record<string, EnergyCoefficients>> = {
     mWhFixed: 0,
     basis: 'measured',
   },
+  // `glm-5.3` auf Melious — Panda-Ausweich (`PANDA_FALLBACK_MODEL`). Wie bei
+  // Gemma und DeepSeek darüber aus Melious' EIGENEN Meldungen kalibriert; der
+  // Eintrag gilt nur für Zeilen ohne `environment_impact` (gestreamte, oder
+  // eine Antwort, die die Messung nicht trug). 5 nicht-gestreamte Aufrufe am
+  // 19.12.2026, `location: 'FR'`, `provider_id: 'melious'`, PUE 1,2:
+  // Ausgabe 2 x 800 Tokens (40 Tokens Eingabe) → 3.023 / 3.465 mWh, im Mittel
+  // 4,05 mWh/Token; reiner Prefill 2 x 26.786 Tokens (2 Tokens Ausgabe) →
+  // 1.245 / 844 mWh, 0,039 mWh/Token. × 1,25/1,2 wie oben. Der Fixanteil
+  // bleibt 0 wie bei den Geschwister-Zeilen: ein 4-Token-Aufruf kam auf 38
+  // mWh (der Koeffizient sagte ~17), 5 Aufrufe tragen keinen Fit. Melious'
+  // Zahlen sind TDP x Dauer x PUE (siehe `melious` im Netzfaktor), keine
+  // Messung, und streuen entsprechend (±14 % zwischen zwei gleichen Aufrufen).
+  'glm-5.3': {
+    mWhPerOutputToken: 4.22,
+    mWhPerInputToken: 0.0403,
+    mWhFixed: 0,
+    basis: 'measured',
+  },
+  // `Aleph-Alpha/Bienenelfe-1` auf Hetzner AI Inference — Testlane
+  // `gruenerator-test` (nur Admins), seit 19.12.2026. Hetzner meldet keinen
+  // Verbrauch, und ein GreenPT-Äquivalent gibt es nicht: ungemessen, deshalb
+  // dieselbe Klammer wie die anderen ungemessenen Lanes (BOUND_CEILING,
+  // angezeigt wird die Mitte). Gegenprobe, AUSDRÜCKLICH eine Schätzung: 3
+  // Aufrufe am 19.12.2026 → 800 Ausgabe-Tokens in 3,55–3,66 s ≈ 220 Tokens/s;
+  // mit ANGENOMMENEN 700 W (eine GPU, die Hardware nennt Hetzner nicht) wären
+  // das TDP x Dauer = 0,88 mWh/Token, bei PUE-Bezug 1,25 → 1,10 — innerhalb
+  // der Klammer (0,81 bis 4,52), weshalb sie nicht enger gezogen wird. Der
+  // Durchsatz-Proxy lag oben schon einmal um 62 % daneben (Regolo). Netzfaktor
+  // und PUE für `hetzner` stehen unter den Annahmen "Deutschland, EMAS".
+  'Aleph-Alpha/Bienenelfe-1': {
+    ...BOUND_CEILING,
+  },
   // `gemma-4-26b-a4b-it` (Scaleway, die `heavy`-Stufe seit 01.08.2026) fehlt
   // hier BEWUSST und bleibt „nicht abgedeckt". Es ist eine andere Architektur
   // als das 31B — MoE mit 4B aktiven Parametern —, der Koeffizient des 31B gilt

@@ -7,6 +7,7 @@ import {
   isPdfWithTableCsv,
   pdfTableFileName,
   tableToCsv,
+  withoutTableRows,
 } from './pdfTableCsv.js';
 
 // The shape Mistral OCR returned live for a survey export (01.12.2026):
@@ -147,5 +148,16 @@ describe('attachmentWindowIds (#6599)', () => {
       { id: 'p', name: 'Bericht.pdf' },
     ];
     expect(attachmentWindowIds(own, 1)).toEqual(new Set(['c']));
+  });
+});
+
+describe('withoutTableRows', () => {
+  it('lässt den Fließtext stehen und nimmt nur die Tabellenzeilen heraus', () => {
+    const text = 'Vorher.\n\n| Art | Frist |\n| --- | --- |\n| Logs | 7 Tage |\n\nNachher.';
+    expect(withoutTableRows(text)).toBe('Vorher.\n\nNachher.');
+  });
+
+  it('wird leer, wenn nur eine Tabelle da war', () => {
+    expect(withoutTableRows('| 412 | Nordviertel |')).toBe('');
   });
 });

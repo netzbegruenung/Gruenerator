@@ -2,6 +2,7 @@ import {
   type EditorMenuAction,
   type EditorPrimaryAction,
   HOST_CAPABILITY_EDITOR_CHROME,
+  HOST_CAPABILITY_EDITOR_DICTATION,
   HOST_CAPABILITY_EDITOR_PRIMARY_ACTION,
   HOST_CAPABILITY_PAGE_CHROME,
   hostSupports,
@@ -54,6 +55,8 @@ export interface NativeEditorBarOptions {
   onShare?: () => void;
   /** Everything else the page's own bar offers, in menu order. */
   actions?: readonly NativeEditorBarAction[];
+  /** Inserts dictated text at the cursor; left out where the page takes none. Needs `canEdit`. */
+  onInsertText?: (text: string) => void;
   /** The labelled button (only sent where `hasNativeEditorPrimaryAction`). */
   primaryAction?: EditorPrimaryAction & { run: () => void };
   /**
@@ -82,7 +85,7 @@ export function useNativeEditorBar(options: NativeEditorBarOptions): boolean {
     postToNativeHost({ type: 'PAGE_CHROME', active: true });
     return () => postToNativeHost({ type: 'PAGE_CHROME', active: false });
   }, [pageChrome]);
-  const { title, canEdit, history, onShare, actions = [], primaryAction } = options;
+  const { title, canEdit, history, onShare, onInsertText, actions = [], primaryAction } = options;
 
   // The callbacks change identity on every render of most editors; the
   // listener reads the latest ones instead of re-subscribing each time.
@@ -95,6 +98,8 @@ export function useNativeEditorBar(options: NativeEditorBarOptions): boolean {
   const canRedo = canEdit && (history?.canRedo ?? false);
   const hasHistory = history !== undefined;
   const canShare = onShare !== undefined;
+  const canDictate =
+    canEdit && onInsertText !== undefined && hostSupports(HOST_CAPABILITY_EDITOR_DICTATION);
   // Only what the host shows; the `run` closures would make it differ every render.
   const menuKey = JSON.stringify(
     actions.map(({ id, label, destructive, checked }) => ({ id, label, destructive, checked }))
@@ -117,12 +122,24 @@ export function useNativeEditorBar(options: NativeEditorBarOptions): boolean {
       canRedo,
       history: hasHistory,
       canShare,
+      ...(canDictate && { canDictate }),
       actions: JSON.parse(menuKey) as EditorMenuAction[],
       ...(primaryKey !== null && {
         primaryAction: JSON.parse(primaryKey) as EditorPrimaryAction,
       }),
     });
-  }, [enabled, title, canEdit, canUndo, canRedo, hasHistory, canShare, menuKey, primaryKey]);
+  }, [
+    enabled,
+    title,
+    canEdit,
+    canUndo,
+    canRedo,
+    hasHistory,
+    canShare,
+    canDictate,
+    menuKey,
+    primaryKey,
+  ]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -136,6 +153,8 @@ export function useNativeEditorBar(options: NativeEditorBarOptions): boolean {
         else current.history?.redo();
       } else if (message?.type === 'EDITOR_RENAME' && current.canEdit) {
         current.onRename(message.title);
+      } else if (message?.type === 'EDITOR_INSERT_TEXT') {
+        if (current.canEdit) current.onInsertText?.(message.text);
       } else if (message?.type === 'EDITOR_ACTION') {
         if (current.primaryAction?.id === message.id) {
           if (!current.primaryAction.disabled) current.primaryAction.run();
