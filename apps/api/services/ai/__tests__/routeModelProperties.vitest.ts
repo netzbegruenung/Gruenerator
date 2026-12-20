@@ -30,12 +30,11 @@ const routeModels = [
  * still gelassen werden (die Liste ist in beide Richtungen exakt: eine
  * geschlossene Lücke macht den Test rot, bis der Eintrag fällt).
  * Ein fehlender Vision-Eintrag liest als `vision: false`; ihn zu ergänzen
- * ändert das Verhalten und ist deshalb nicht Teil der Routen-Umstellung.
+ * ändert das Verhalten und braucht erst eine Messung (so geschehen für
+ * `gemma-4-31b:eco`/`:speed`, #6778).
  */
 const KNOWN_MISSING_METADATA = [
   'Aleph-Alpha/Bienenelfe-1', // Testlane, Modell ohne Bilder
-  'gemma-4-31b:eco', // `:balanced` hat den Eintrag, `:eco`/`:speed` nicht
-  'gemma-4-31b:speed',
   'glm-5.3', // Panda-Ausweich, Textmodell
 ];
 const KNOWN_MISSING_ENERGY = ['Aleph-Alpha/Bienenelfe-1', 'glm-5.3'];

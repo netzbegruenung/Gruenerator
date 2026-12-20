@@ -55,6 +55,13 @@ const MODEL_METADATA: Record<string, { name: string; reasoning: boolean; vision:
   // für `:speed`, `:balanced` und ohne Flavor, als data-URL und https-URL
   // (#4008). Nur ein Bild pro Zug geprüft.
   'gemma-4-31b:balanced': { name: 'Gemma 4 31B', reasoning: false, vision: true },
+  // `:eco` und `:speed`: dieselben Gewichte, eigene Zeilen, weil die Route den
+  // Flavor im Namen trägt. Gemessen 19.12.2026 (#6778), n=3 je Flavor, ein
+  // rotes PNG mit „GRÜN 42“ als data-URL an /v1/chat/completions: HTTP 200,
+  // 3/3 lasen Farbe und Text richtig, 1,3–1,8 s. Ohne Zeile las `:eco`/`:speed`
+  // als `vision: false`, und Bild-Züge wichen aus.
+  'gemma-4-31b:eco': { name: 'Gemma 4 31B', reasoning: false, vision: true },
+  'gemma-4-31b:speed': { name: 'Gemma 4 31B', reasoning: false, vision: true },
   // Lane „Panda" auf Melious (Ausweich GreenPT). `reasoning: true` ehrlich:
   // es denkt standardmäßig, `reasoning_effort: 'none'` schaltet ab (gemessen
   // 01.10.2026). Bewusst `vision: false`, obwohl Melious am 07.10.2026 eine
