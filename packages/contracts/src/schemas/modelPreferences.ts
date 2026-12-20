@@ -47,6 +47,16 @@ export const modelPreferencesResponseSchema = z.object({
   available: z.array(modelIdSchema).optional(),
 });
 
+/**
+ * Ob der Chat nachdenkt (Einstellungen → KI-Modelle, gespeichert unter
+ * `profiles.user_defaults.chat.reasoning`). F0: die Werte stehen in Profilen.
+ * `auto` = die Stufe und die Auto-Regel entscheiden; `on` denkt auch bei Speed
+ * und hebt den Gemma-Pin im Loop auf (nicht bei Bienenelfe, das bis an die
+ * Frist denkt); `off` denkt nie.
+ */
+export const reasoningPreferenceSchema = z.enum(['auto', 'on', 'off']);
+export type ReasoningPreference = z.infer<typeof reasoningPreferenceSchema>;
+
 export const updateModelPreferenceBodySchema = z.object({
   modelId: modelIdSchema,
   enabled: z.boolean(),

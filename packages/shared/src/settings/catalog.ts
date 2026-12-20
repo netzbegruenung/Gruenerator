@@ -463,6 +463,13 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
       'Mit welchem Tier ein neuer Chat startet. Eine Wahl im Chat gilt weiter, bis du die Seite neu lädst.',
   },
   {
+    id: 'modelle.nachdenken',
+    tab: 'modelle',
+    title: 'Nachdenken',
+    description:
+      'Ob das Modell vor der Antwort nachdenkt. Automatisch denkt es bei Recherchen, Vergleichen und ausführlichen Aufträgen. Gründlich denkt bei jeder Antwort und braucht 10 bis 30 Sekunden länger. Schnell denkt so wenig wie möglich. Bienenelfe denkt nie, weil es sonst die Antwort nicht rechtzeitig schafft.',
+  },
+  {
     id: 'modelle.stufen',
     tab: 'modelle',
     title: 'Stufen',

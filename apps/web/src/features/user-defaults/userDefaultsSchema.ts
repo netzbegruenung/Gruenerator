@@ -1,5 +1,5 @@
 import { type SelectedModel, type UserRole } from '@gruenerator/chat';
-import { type RoleRef } from '@gruenerator/contracts';
+import { type ReasoningPreference, type RoleRef } from '@gruenerator/contracts';
 import { type TierWithVariants } from '@gruenerator/shared/models';
 
 export interface UserDefaultsRegistry {
@@ -32,6 +32,11 @@ export interface UserDefaultsRegistry {
      * der Route. Gelesen wird serverseitig (`applyTierModelChoice`).
      */
     tierModels: Partial<Record<TierWithVariants, string>>;
+    /**
+     * Ob der Chat nachdenkt (Einstellungen → KI-Modelle). Fehlend heißt
+     * `auto`. Gelesen wird serverseitig (`reasoningPreferenceOf`).
+     */
+    reasoning: ReasoningPreference;
   };
   notifications: Record<string, boolean>;
   boards: Record<string, boolean>;

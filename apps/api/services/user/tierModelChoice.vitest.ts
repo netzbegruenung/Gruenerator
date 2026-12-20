@@ -11,7 +11,7 @@ vi.mock('./ProfileService.js', () => ({
   getProfileService: () => ({ getProfileById: getProfileByIdMock }),
 }));
 
-import { applyTierModelChoice } from './tierModelChoice.js';
+import { applyTierModelChoice, reasoningPreferenceOf } from './tierModelChoice.js';
 
 function withChoices(tierModels: Record<string, unknown>) {
   getProfileByIdMock.mockResolvedValue({ user_defaults: { chat: { tierModels } } });
@@ -65,5 +65,17 @@ describe('variant lanes', () => {
         expect(tuple?.sibling, `${tier}:${variant.id} sibling`).toBeDefined();
       }
     }
+  });
+});
+
+describe('reasoningPreferenceOf', () => {
+  it('reads the stored value and falls back to auto', async () => {
+    getProfileByIdMock.mockResolvedValue({ user_defaults: { chat: { reasoning: 'on' } } });
+    expect(await reasoningPreferenceOf('u1')).toBe('on');
+    getProfileByIdMock.mockResolvedValue({ user_defaults: { chat: { reasoning: 'loud' } } });
+    expect(await reasoningPreferenceOf('u1')).toBe('auto');
+    getProfileByIdMock.mockRejectedValue(new Error('db down'));
+    expect(await reasoningPreferenceOf('u1')).toBe('auto');
+    expect(await reasoningPreferenceOf(null)).toBe('auto');
   });
 });

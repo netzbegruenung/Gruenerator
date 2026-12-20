@@ -12,6 +12,7 @@ import {
   visibleModelAnimals,
   type SelectedModel,
 } from '@gruenerator/chat';
+import { type ReasoningPreference } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import {
   IMAGE_MODELS,
@@ -41,6 +42,13 @@ import { useModelPreferences } from '@/features/models/hooks/useModelPreferences
 import { useSetUserDefault, useUserDefault } from '@/features/user-defaults/userDefaultsQueries';
 
 const IMAGE_KEY = ['image-model-preference'];
+
+/** Die Drahtwerte sind F0 (`reasoningPreferenceSchema`), die Beschriftung nicht. */
+const REASONING_OPTIONS: { value: ReasoningPreference; label: string }[] = [
+  { value: 'auto', label: 'Automatisch' },
+  { value: 'on', label: 'Gründlich' },
+  { value: 'off', label: 'Schnell' },
+];
 const SITES_KEY = ['model-sites'];
 
 async function fetchSites() {
@@ -65,6 +73,8 @@ export default function ModelsTab() {
   const { preferences, available, enabledModelIds, toggleModel, isSaving } = useModelPreferences();
   const { value: storedDefault } = useUserDefault<'chat', 'defaultModel'>('chat', 'defaultModel');
   const setDefault = useSetUserDefault<'chat', 'defaultModel'>();
+  const { value: reasoning } = useUserDefault<'chat', 'reasoning'>('chat', 'reasoning');
+  const setReasoning = useSetUserDefault<'chat', 'reasoning'>();
   const { value: tierModels } = useUserDefault<'chat', 'tierModels'>('chat', 'tierModels');
   const setTierModels = useSetUserDefault<'chat', 'tierModels'>();
 
@@ -157,6 +167,31 @@ export default function ModelsTab() {
               {pickerAnimals.map((a) => (
                 <SelectItem key={a.id} value={a.modelId}>
                   {a.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+        <SettingsRow id="modelle.nachdenken">
+          <Select
+            value={reasoning ?? 'auto'}
+            onValueChange={(value) =>
+              setReasoning.mutate(
+                { generator: 'chat', key: 'reasoning', value: value as ReasoningPreference },
+                {
+                  onError: () =>
+                    toast.error('Die Einstellung zum Nachdenken konnte nicht gespeichert werden.'),
+                }
+              )
+            }
+          >
+            <SelectTrigger size="sm" aria-label="Nachdenken">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {REASONING_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
                 </SelectItem>
               ))}
             </SelectContent>
