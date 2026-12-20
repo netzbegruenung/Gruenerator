@@ -125,7 +125,7 @@ function CustomFieldRow({
                   onClick={() =>
                     onChange(on ? selected.filter((s) => s !== opt.id) : [...selected, opt.id])
                   }
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-grey-200 bg-transparent px-2 py-1 text-xs font-medium text-foreground aria-pressed:border-primary-500 aria-pressed:bg-primary-50 dark:border-grey-700 dark:aria-pressed:bg-primary-900/30"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-grey-200 bg-transparent px-2 py-1 text-xs font-medium text-foreground aria-pressed:border-primary-500 aria-pressed:bg-primary-50 aria-pressed:inset-ring-1 aria-pressed:inset-ring-primary-500 dark:border-grey-700 dark:aria-pressed:bg-primary-900/30 dark:aria-pressed:inset-ring-primary-400"
                 >
                   <span
                     className="h-2 w-2 shrink-0 rounded-full"
