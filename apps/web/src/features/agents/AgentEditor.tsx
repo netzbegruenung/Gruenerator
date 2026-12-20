@@ -8,7 +8,11 @@ import {
   type FormState,
   type Locale,
 } from '@gruenerator/shared/grueneratoren';
-import { isModelEnabledByDefault, TEXT_MODELS } from '@gruenerator/shared/models';
+import {
+  isModelEnabledByDefault,
+  TEXT_MODELS,
+  tierIdForStoredModel,
+} from '@gruenerator/shared/models';
 import { Button, Input, Textarea } from '@gruenerator/ui';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -140,9 +144,11 @@ function AgentEditor({
     .map((s) => s.trim())
     .filter(Boolean);
 
-  // Match the stored {model, provider} pair back to a catalog option id.
-  const currentModelId =
-    MODEL_OPTIONS.find((m) => m.model === form.model && m.provider === form.provider)?.id ?? '';
+  // Match the stored {model, provider} pair back to a catalog option id. A tier
+  // whose model was swapped still finds agents saved with its former model
+  // (`formerModels` on the route), instead of showing an empty select.
+  const storedTierId = tierIdForStoredModel(form.model, form.provider);
+  const currentModelId = MODEL_OPTIONS.find((m) => m.id === storedTierId)?.id ?? '';
 
   const toolCount = form.enabledTools.length + (form.inlineSourceLinks ? 1 : 0);
   const notebookCount = form.defaultNotebookIds.length;

@@ -49,7 +49,7 @@ describe('aiText', () => {
     await aiText({ lane: 'board_generation', prompt: 'Board' });
 
     expect(callAt(0).provider).toBe('mistral');
-    expect(callAt(0).data.options.model).toBe('mistral-large-4');
+    expect(callAt(0).data.options.model).toBe('mistral-5-nano');
     expect(callAt(0).data.type).toBe('board_generation');
   });
 
@@ -154,9 +154,14 @@ describe('aiText', () => {
 
     await aiText({ lane: 'board_generation', prompt: 'x' }).catch(() => undefined);
 
-    const providers = executeProvider.mock.calls.map((c) => c[0]);
-    expect(new Set(providers).size).toBe(providers.length);
-    expect(providers[0]).toBe('mistral');
+    // Provider AND model: a lane's own chain may repeat the provider, but never
+    // the same target twice.
+    const targets = executeProvider.mock.calls.map(
+      (_, i) => `${callAt(i).provider}/${callAt(i).data.options.model}`
+    );
+    expect(new Set(targets).size).toBe(targets.length);
+    expect(targets[0]).toBe('mistral/mistral-5-nano');
+    expect(targets[1]).toBe('melious/gemma-4-31b:speed');
   });
 
   it('reports the last provider error as the cause when everything fails', async () => {

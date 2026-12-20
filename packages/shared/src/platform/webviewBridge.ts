@@ -120,6 +120,16 @@ export const HOST_CAPABILITY_EDITOR_PRIMARY_ACTION = 'editorPrimaryAction';
 export const HOST_CAPABILITY_PAGE_CHROME = 'pageChrome';
 
 /**
+ * The host's editor bar draws a dictation button when the page reports
+ * `EDITOR_STATE.canDictate`, and sends the recognised text as `EDITOR_INSERT_TEXT`.
+ * The page's own button needs the microphone, which the WebView does not grant.
+ */
+export const HOST_CAPABILITY_EDITOR_DICTATION = 'editorDictation';
+
+/** Longest `text` an `EDITOR_INSERT_TEXT` may carry; the parser rejects more. */
+export const EDITOR_INSERT_TEXT_MAX_LENGTH = 4000;
+
+/**
  * The host takes files in pieces: `FILE_TRANSFER_BEGIN`, then `FILE_TRANSFER_CHUNK`s
  * it acknowledges one at a time, then `FILE_TRANSFER_END`. For what does not fit
  * one `DOWNLOAD_FILE` — an exported video is 30–40 MB for two minutes. One
@@ -310,6 +320,11 @@ export type WebViewOutboundMessage =
       actions?: EditorMenuAction[];
       /** A labelled button beside the icons; see `HOST_CAPABILITY_EDITOR_PRIMARY_ACTION`. */
       primaryAction?: EditorPrimaryAction;
+      /**
+       * The page takes `EDITOR_INSERT_TEXT` at the cursor, so the host may draw a dictation
+       * button. Absent means false; see `HOST_CAPABILITY_EDITOR_DICTATION`.
+       */
+      canDictate?: boolean;
     }
   | {
       /**
@@ -421,6 +436,14 @@ export type WebViewInboundMessage =
       /** The user renamed the document in the host's native editor bar. */
       type: 'EDITOR_RENAME';
       title: string;
+    }
+  | {
+      /**
+       * Text the host recognised from the user's speech, to insert at the cursor; only after
+       * the page reported `EDITOR_STATE.canDictate`. See `HOST_CAPABILITY_EDITOR_DICTATION`.
+       */
+      type: 'EDITOR_INSERT_TEXT';
+      text: string;
     }
   | {
       /** The user picked an entry of the host's "…" menu; `id` is one from `EDITOR_STATE.actions`. */

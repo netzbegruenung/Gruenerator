@@ -37,11 +37,9 @@ import { createLogger } from '../../utils/logger.js';
 import { AiProviderError, classifyProviderError } from '../providers/providerErrors.js';
 
 import { executeProvider } from './execution/index.js';
-import { GEMMA_31B_PRIMARY } from './gemmaHosts.js';
 import { intermediateLane } from './intermediateLanes.js';
-import { genericFallbackForContext, laneFallback, laneTarget, resolveLane } from './lanes.js';
+import { GENERIC_FALLBACK, laneFallback, laneTarget, resolveLane } from './lanes.js';
 import { retireLiteLLM } from './litellmRetired.js';
-import { currentRestrictLarge4, filterLarge4Stages, isLarge4Target } from './modelCostPolicy.js';
 import { jsonCandidatesFromText } from './structuredParsing.js';
 
 import type { IntermediateLaneId } from './intermediateLanes.js';
@@ -207,13 +205,6 @@ function targetFor(call: AiCall): { provider: ProviderName; model: string | null
   // ins Protokoll; genau diese Zeile hat in #3064 den falschen Eindruck erweckt,
   // eine Lane habe gpt-oss ANGEFRAGT. Siehe ./litellmRetired.ts.
   const live = retireLiteLLM(chosen.provider, chosen.model);
-  // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): gepinnte interne
-  // Aufrufe (z. B. Sharepic-RESCUE) sind Nebenaufgaben und bekommen auch in
-  // einem Ultra-Chat keine Large-4-Freigabe — im beschränkten Kontext wird das
-  // Ziel auf den Gemma-Primär umgebogen.
-  if (currentRestrictLarge4() && isLarge4Target(live.provider, live.model)) {
-    return { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model };
-  }
   return { provider: live.provider as ProviderName, model: live.model };
 }
 
@@ -223,14 +214,19 @@ function targetFor(call: AiCall): { provider: ProviderName; model: string | null
  * answer. Ein Pin, der seine Kette selbst trägt — eine Route aus
  * `tierRoutes.ts` oder eine Stufe aus `INTERMEDIATE_LANES` —, bekommt diese;
  * ein nacktes `{provider, model}` die generische (`GENERIC_FALLBACK`), die,
- * die jeder gepinnte Typ über den Umschlag erreichte. Im beschränkten
- * DE-Kontext entfällt die Large-4-Stufe.
+ * die jeder gepinnte Typ über den Umschlag erreichte.
  */
 function fallbackFor(call: AiCall): readonly ModelRef[] {
   if (call.pinned == null) return laneFallback(resolveLane(call.lane));
   const own =
     typeof call.pinned === 'string' ? intermediateLane(call.pinned).fallback : call.pinned.fallback;
-  return own ? filterLarge4Stages(own) : genericFallbackForContext();
+  if (own) return own;
+  // Die generische Kette lässt den Anbieter des Pins aus (ein zweites Modell
+  // dort teilt seinen Ausfall); eine eigene Kette hat ihre Stufen selbst gewählt.
+  const pinned = call.pinned;
+  const pinnedProvider =
+    typeof pinned === 'string' ? intermediateLane(pinned).provider : pinned.provider;
+  return GENERIC_FALLBACK.filter((stage) => stage.provider !== pinnedProvider);
 }
 
 /**
@@ -377,7 +373,13 @@ async function runChain(
   const target = targetFor(call);
   const chain: { provider: ProviderName; model: string | null }[] = [
     target,
-    ...fallbackFor(call).filter((stage) => stage.provider !== target.provider),
+    // Nur das Ziel des Primärs selbst entfällt: `fallbackFor` hat den Anbieter
+    // dort schon herausgenommen, wo die generische Kette gilt, und eine eigene
+    // Kette (Balanced: `:speed` hinter `:balanced`) führt denselben Anbieter mit
+    // Absicht.
+    ...fallbackFor(call).filter(
+      (stage) => !(stage.provider === target.provider && stage.model === target.model)
+    ),
   ];
 
   const requestId = `gen_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
