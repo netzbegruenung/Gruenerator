@@ -33,4 +33,14 @@ describe('authStore.clearAuth', () => {
 
     expect(localStorage.getItem(key)).toBeNull();
   });
+
+  it('keeps unsent chat drafts when the session merely expired', () => {
+    const key = 'gruenerator:chat-draft:thread-2';
+    localStorage.setItem(key, JSON.stringify({ text: 'Langer halber Text', savedAt: Date.now() }));
+
+    useAuthStore.getState().clearAuth('authq-guest');
+
+    expect(localStorage.getItem(key)).not.toBeNull();
+    localStorage.removeItem(key);
+  });
 });
