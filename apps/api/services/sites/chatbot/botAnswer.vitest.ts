@@ -85,6 +85,7 @@ const BOT = {
   },
   ownerId: 'owner-1',
   notebookIds: ['nb-1', 'nb-2'],
+  systemNotebookIds: [] as string[],
 };
 
 const ask = (body: unknown, token: string = signChatbotToken('bot-1')) => {
@@ -111,6 +112,8 @@ beforeEach(() => {
   h.unanswered.mockReset().mockResolvedValue(undefined);
   h.stream.mockReset().mockResolvedValue({ answer: 'Ja.[1]', citations: [{ index: '1' }] });
   h.usageUser = null;
+  BOT.notebookIds = ['nb-1', 'nb-2'];
+  BOT.systemNotebookIds = [];
 });
 
 describe('answerChatbotQuestion', () => {
@@ -206,6 +209,33 @@ describe('answerChatbotQuestion', () => {
     const { done } = ask({ question: 'Kreisverband?' });
     await done;
     expect(h.unanswered).toHaveBeenCalledWith('bot-1');
+  });
+});
+
+describe('released system notebooks', () => {
+  it('passes own notebooks as the scope and the released system ones beside them', async () => {
+    BOT.systemNotebookIds = ['gruene-de-system'];
+    await ask({ question: 'Radwege?' }).done;
+    expect(h.stream.mock.calls[0]![0]).toMatchObject({
+      collectionId: 'nb-1',
+      scopeNotebookIds: ['nb-1', 'nb-2'],
+      scopeSystemNotebookIds: ['gruene-de-system'],
+    });
+  });
+
+  it('searches system notebooks alone through the multi-collection path', async () => {
+    BOT.notebookIds = [];
+    BOT.systemNotebookIds = ['gruene-de-system'];
+    await ask({ question: 'Radwege?' }).done;
+    const options = h.stream.mock.calls[0]![0] as Record<string, unknown>;
+    expect(options.collectionIds).toEqual(['gruene-de-system']);
+    expect(options).not.toHaveProperty('collectionId');
+    expect(options).not.toHaveProperty('scopeNotebookIds');
+  });
+
+  it('sends no system scope when none is released', async () => {
+    await ask({ question: 'Radwege?' }).done;
+    expect(h.stream.mock.calls[0]![0]).not.toHaveProperty('scopeSystemNotebookIds');
   });
 });
 

@@ -163,6 +163,18 @@ export async function answerChatbotQuestion(
     return reject(res, 429, CHATBOT_MESSAGES.botDay);
   }
 
+  // Own notebooks search as one scope under the first, released system notebooks join it; with
+  // system notebooks alone the core's multi-collection path searches exactly those.
+  const sources =
+    bot.notebookIds.length > 0
+      ? {
+          collectionId: bot.notebookIds[0],
+          scopeNotebookIds: bot.notebookIds,
+          ...(bot.systemNotebookIds.length > 0 && {
+            scopeSystemNotebookIds: bot.systemNotebookIds,
+          }),
+        }
+      : { collectionIds: bot.systemNotebookIds };
   const noAnswer = noAnswerMessage(bot.row.voice);
   // Usage is booked to the person who released the notebooks; the visitor has no account.
   const result = await runWithUsageContext(
@@ -172,8 +184,7 @@ export async function answerChatbotQuestion(
         req,
         res,
         messages: [{ role: 'user', content: question }],
-        collectionId: bot.notebookIds[0],
-        scopeNotebookIds: bot.notebookIds,
+        ...sources,
         userId: bot.ownerId,
         mode: 'fast',
         model: SITE_CHATBOT_MODEL_LANES[bot.row.model],

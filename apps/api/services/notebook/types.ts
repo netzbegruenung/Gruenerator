@@ -247,4 +247,10 @@ export interface GetSearchContextParams {
    * zusammengeführt, Hoch vor Niedrig. Fehlt ⇒ nur `collectionId`.
    */
   scopeCollectionIds?: string[] | undefined;
+  /**
+   * Systemsammlungen, die die Suche unter `collectionId` (ein eigenes Notebook) zusätzlich
+   * durchsucht — die vom Inhaber*in freigegebenen System-Notebooks eines Chatbots. Der Aufrufer
+   * prüft Freigabe und Zielgruppe; hier wird genau diese Liste gesucht und sonst nichts.
+   */
+  scopeSystemCollectionIds?: string[] | undefined;
 }

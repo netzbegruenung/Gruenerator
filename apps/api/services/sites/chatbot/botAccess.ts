@@ -15,6 +15,13 @@ import { getProfileService } from '../../user/ProfileService.js';
 import { profileHasSites } from '../../user/sitesEntitlement.js';
 import { owningProjectNotTrashed } from '../publishedSite.js';
 
+import {
+  audienceOfLocale,
+  isReleasableSystemNotebook,
+  splitNotebookIds,
+  type ReleaseAudience,
+} from './botNotebooks.js';
+
 /**
  * Gate: Chatbots sind vorerst nur für Instanz-Admins. Wirkt an zwei Stellen, beide hier: ein
  * Chatbot einer Nicht-Admin-Person antwortet nicht (`judge`), und die Einstellungen antworten
@@ -41,14 +48,27 @@ export async function mayUseChatbots(userId: string): Promise<boolean> {
 
 let helper: NotebookQdrantHelper | null = null;
 
-/** Die freigegebenen Notebooks, die es noch gibt, der Person gehören und nicht gesperrt sind. */
-async function usableNotebooks(ownerId: string, ids: readonly string[]): Promise<string[]> {
+/**
+ * Die freigegebenen Quellen, die noch gelten. Eigene Notebooks: es gibt sie noch, sie gehören der
+ * Person und sind nicht gesperrt. System-Notebooks: nur solche, die die Zielgruppe der Person
+ * freigeben darf (`botNotebooks.ts`); eine gespeicherte Id, die das nicht mehr erfüllt (Land
+ * gewechselt, Sammlung entfernt), fällt hier heraus und trägt nie zu einer Antwort bei.
+ */
+async function usableNotebooks(
+  ownerId: string,
+  ids: readonly string[],
+  audience: ReleaseAudience
+): Promise<{ own: string[]; system: string[] }> {
+  const { own, system } = splitNotebookIds(ids);
   const notebooks = await Promise.all(
-    ids.map((id) => (helper ??= new NotebookQdrantHelper()).getNotebookCollection(id))
+    own.map((id) => (helper ??= new NotebookQdrantHelper()).getNotebookCollection(id))
   );
-  return notebooks
-    .filter((n) => n !== null && n.user_id === ownerId && n.moderation === 'ok')
-    .map((n) => n!.id);
+  return {
+    own: notebooks
+      .filter((n) => n !== null && n.user_id === ownerId && n.moderation === 'ok')
+      .map((n) => n!.id),
+    system: system.filter((id) => isReleasableSystemNotebook(id, audience)),
+  };
 }
 
 async function isPublished(siteId: string): Promise<boolean> {
@@ -72,7 +92,10 @@ async function isPublished(siteId: string): Promise<boolean> {
 export interface AvailableChatbot {
   row: ChatbotRow;
   ownerId: string;
+  /** Eigene Notebooks der Inhaber*in. */
   notebookIds: string[];
+  /** Freigegebene System-Notebooks (`gruene-de-system`, …), nach Zielgruppe geprüft. */
+  systemNotebookIds: string[];
 }
 
 type Verdict = { ok: true; bot: AvailableChatbot } | { ok: false; problem: SiteChatbotProblem };
@@ -84,11 +107,17 @@ async function judge(row: ChatbotRow): Promise<Verdict> {
   const profile = await getProfileService().getProfileById(ownerId);
   if (!profileMayUseChatbots(profile)) return { ok: false, problem: 'not_entitled' };
   if (profile?.ai_consent_at == null) return { ok: false, problem: 'no_ai_consent' };
-  const notebookIds = await usableNotebooks(ownerId, row.notebook_ids);
-  if (notebookIds.length === 0) return { ok: false, problem: 'no_notebook' };
+  const { own: notebookIds, system: systemNotebookIds } = await usableNotebooks(
+    ownerId,
+    row.notebook_ids,
+    audienceOfLocale(profile?.locale)
+  );
+  if (notebookIds.length === 0 && systemNotebookIds.length === 0) {
+    return { ok: false, problem: 'no_notebook' };
+  }
   if (row.site_id && !(await isPublished(row.site_id)))
     return { ok: false, problem: 'not_published' };
-  return { ok: true, bot: { row, ownerId, notebookIds } };
+  return { ok: true, bot: { row, ownerId, notebookIds, systemNotebookIds } };
 }
 
 /** Für die Einstellungen: warum er nicht antwortet, `null` = er antwortet (sofern eingeschaltet). */

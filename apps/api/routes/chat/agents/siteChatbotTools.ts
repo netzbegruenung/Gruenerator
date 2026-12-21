@@ -30,6 +30,10 @@ import { z } from 'zod';
 import { NotebookQdrantHelper } from '../../../database/services/NotebookQdrantHelper.js';
 import { mayUseChatbots } from '../../../services/sites/chatbot/botAccess.js';
 import {
+  audienceOfLocale,
+  releasableSystemNotebooks,
+} from '../../../services/sites/chatbot/botNotebooks.js';
+import {
   accessChatbot,
   createChatbot,
   getChatbot,
@@ -42,6 +46,7 @@ import {
 } from '../../../services/sites/chatbot/siteChatbots.js';
 import { requireSiteRole } from '../../../services/sites/siteAccess.js';
 import { findSite } from '../../../services/sites/siteDraftOps.js';
+import { getProfileService } from '../../../services/user/ProfileService.js';
 
 import {
   NO_SESSION,
@@ -159,6 +164,15 @@ async function ownNotebooks(userId: string): Promise<{ id: string; name: string 
     .sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 
+/** The System notebooks the person's audience (DE/AT) may release, as the settings list them. */
+async function systemNotebooks(userId: string): Promise<{ id: string; name: string }[]> {
+  const profile = await getProfileService().getProfileById(userId);
+  return releasableSystemNotebooks(audienceOfLocale(profile?.locale)).map(({ id, name }) => ({
+    id,
+    name,
+  }));
+}
+
 /** The editor; the Chatbot sits there under Einstellungen → Chatbot. */
 const settingsLink = (site: Site) => editorPath(site.subdomain);
 
@@ -174,11 +188,14 @@ export function describeChatbot(site: Site | null, data: SiteChatbotResponse) {
     sieben_tage_fragen: data.usage.reduce((sum, day) => sum + day.questions, 0),
     sieben_tage_ohne_antwort: data.usage.reduce((sum, day) => sum + day.unanswered, 0),
   };
-  const available = data.notebooks.map((n) => ({ id: n.id, name: n.name }));
+  const own = data.notebooks.map((n) => ({ id: n.id, name: n.name }));
+  const system = data.system_notebooks.map((n) => ({ id: n.id, name: n.name }));
+  const available = [...own, ...system];
   const bot = data.chatbot;
   const base = {
     website: bot?.site?.title ?? site?.subdomain ?? null,
-    verfuegbare_notebooks: available,
+    verfuegbare_notebooks: own,
+    verfuegbare_system_notebooks: system,
     ...(site ? { editor_link: settingsLink(site) } : {}),
   };
   if (!bot) {
@@ -186,8 +203,8 @@ export function describeChatbot(site: Site | null, data: SiteChatbotResponse) {
       ...base,
       eingerichtet: false,
       note:
-        available.length === 0
-          ? 'Kein Chatbot eingerichtet, und die Person hat noch kein eigenes Notebook. Ein Chatbot antwortet nur aus eigenen Notebooks: zuerst eins anlegen und befüllen.'
+        own.length === 0
+          ? 'Kein Chatbot eingerichtet, und die Person hat noch kein eigenes Notebook. Ein Chatbot antwortet aus eigenen Notebooks und aus System-Notebooks (verfuegbare_system_notebooks, z. B. das Parteiprogramm): beides ist möglich.'
           : 'Kein Chatbot eingerichtet. chatbot_einrichten legt einen an.',
     };
   }
@@ -293,8 +310,8 @@ export function resolveNotebooks(
         ok: false,
         message:
           byName.length > 1
-            ? `Mehrere Notebooks heißen „${ref}“. Nimm die Id. Eigene Notebooks: ${list}.`
-            : `Kein eigenes Notebook „${ref}“. Ein Chatbot antwortet nur aus eigenen Notebooks: ${list}.`,
+            ? `Mehrere Notebooks heißen „${ref}“. Nimm die Id. Zur Auswahl: ${list}.`
+            : `Kein Notebook „${ref}“ zur Auswahl. Ein Chatbot antwortet nur aus eigenen Notebooks und freigebbaren System-Notebooks: ${list}.`,
       };
     }
     if (!ids.includes(match.id)) ids.push(match.id);
@@ -320,7 +337,7 @@ export function makeChatbotSetTool(ctx: PersonalToolCtx): Tool {
     description: `Richtet einen Chatbot ein oder ändert ihn. Er beantwortet Fragen von Besucher*innen, nur aus den Notebooks, die hier freigegeben werden, mit Quellen. Drei Wege: ohne chatbot und site (und ohne geöffnete Website) entsteht ein eigenständiger Chatbot ohne Website (name ist dann Pflicht), erreichbar unter grsites.de/bot/<Name>-<Kürzel> und per iframe einbettbar; mit chatbot (Name oder Kürzel) ändert sich ein bestehender; mit site der Chatbot dieser Website (Knopf auf jeder Seite und <Website>/chat, sobald sie veröffentlicht ist). Eigenständige nur die Inhaber*in, der einer Website nur ihre Admins. Nur die genannten Felder ändern sich; ein neuer Chatbot bekommt für den Rest die Vorgaben (eingeschaltet, Stimme assistant, Modell gemma_balanced, Knopf auf jeder Seite).
 
 Felder:
-- "notebooks": Ids oder Namen aus "verfuegbare_notebooks" von chatbot_lesen, höchstens ${SITE_CHATBOT_LIMITS.notebooksMax}; die Liste ersetzt die bisherige. Nur eigene Notebooks. ALLES in diesen Notebooks kann Besucher*innen als Quelle gezeigt werden: nenne der Person vorher, welche du freigibst. Ohne Notebook antwortet der Chatbot nicht.
+- "notebooks": Ids oder Namen aus "verfuegbare_notebooks" (eigene) und "verfuegbare_system_notebooks" (Parteiprogramm, Landesverband … für das Land der Person) von chatbot_lesen, zusammen höchstens ${SITE_CHATBOT_LIMITS.notebooksMax}; die Liste ersetzt die bisherige. ALLES in diesen Notebooks kann Besucher*innen als Quelle gezeigt werden: nenne der Person vorher, welche du freigibst. Ohne Notebook antwortet der Chatbot nicht.
 - "einbetten_auf": Domains, die den Chatbot per iframe einbetten dürfen, z. B. "https://beispiel.de" (nur Domain, ohne Pfad; die Liste ersetzt die bisherige, höchstens ${SITE_CHATBOT_LIMITS.embedOriginsMax}). Die Antwort enthält dann das fertige iframe.
 - "eingeschaltet": false nimmt ihn vom Netz, die Einstellungen bleiben.
 - "name" (höchstens 60 Zeichen), "begruessung" (erster Satz im Chat, höchstens 300), "vorschlaege" (bis zu ${SITE_CHATBOT_LIMITS.suggestionsMax} Beispielfragen, je höchstens 120 Zeichen; die Liste ersetzt die bisherige).
@@ -360,7 +377,10 @@ Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die
       }
 
       const current = target.kind === 'none' ? null : await dataOf(target, userId);
-      const available = current?.notebooks ?? (await ownNotebooks(userId));
+      const available = [
+        ...(current?.notebooks ?? (await ownNotebooks(userId))),
+        ...(current?.system_notebooks ?? (await systemNotebooks(userId))),
+      ];
       let base: SiteChatbotSettings;
       if (current?.chatbot) {
         const {

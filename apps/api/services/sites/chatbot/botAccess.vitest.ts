@@ -31,7 +31,7 @@ vi.mock('../../../database/services/DrizzleService.js', () => ({
 }));
 vi.mock('../publishedSite.js', () => ({ owningProjectNotTrashed: {} }));
 
-const { chatbotProblem, mayUseChatbots } = await import('./botAccess.js');
+const { availableChatbotRow, chatbotProblem, mayUseChatbots } = await import('./botAccess.js');
 
 const ROW = {
   id: 'bot-1',
@@ -87,5 +87,40 @@ describe('mayUseChatbots', () => {
     h.profile = { is_admin: true };
     h.env.SITE_CHATBOTS_ENABLED = false;
     expect(await mayUseChatbots('owner-1')).toBe(false);
+  });
+});
+
+describe('released system notebooks', () => {
+  const rowWith = (...ids: string[]) =>
+    ({ ...ROW, notebook_ids: ids }) as unknown as Parameters<typeof availableChatbotRow>[0];
+
+  it('answers from a system notebook alone and keeps own and system ids apart', async () => {
+    const bot = await availableChatbotRow(rowWith('nb-1', 'gruene-de-system'));
+    expect(bot?.notebookIds).toEqual(['nb-1']);
+    expect(bot?.systemNotebookIds).toEqual(['gruene-de-system']);
+    const only = await availableChatbotRow(rowWith('gruene-de-system'));
+    expect(only?.notebookIds).toEqual([]);
+    expect(only?.systemNotebookIds).toEqual(['gruene-de-system']);
+  });
+
+  it('drops a collection of the other country, an agent-only one and an unknown id', async () => {
+    // A de-DE owner may not release the Austrian party's notebook, nor internal or invented ids.
+    const bot = await availableChatbotRow(
+      rowWith(
+        'nb-1',
+        'gruene-at-system',
+        'ricarda-lang-tweets-system',
+        'examples-system',
+        'x-system'
+      )
+    );
+    expect(bot?.systemNotebookIds).toEqual([]);
+    expect(await chatbotProblem(rowWith('gruene-at-system'))).toBe('no_notebook');
+  });
+
+  it('follows the owner: an Austrian owner releases the Austrian notebook, not the German one', async () => {
+    h.profile = { ...h.profile, locale: 'de-AT' };
+    const bot = await availableChatbotRow(rowWith('gruene-at-system', 'gruene-de-system'));
+    expect(bot?.systemNotebookIds).toEqual(['gruene-at-system']);
   });
 });

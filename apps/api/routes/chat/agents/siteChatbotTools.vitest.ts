@@ -24,6 +24,9 @@ vi.mock('../../../database/services/NotebookQdrantHelper.js', () => ({
   },
 }));
 
+vi.mock('../../../services/user/ProfileService.js', () => ({
+  getProfileService: () => ({ getProfileById: async () => ({ locale: 'de-DE' }) }),
+}));
 vi.mock('../../../services/sites/chatbot/botAccess.js', () => ({ mayUseChatbots: m.mayUse }));
 vi.mock('../../../services/sites/siteAccess.js', () => ({ requireSiteRole: m.role }));
 vi.mock('../../../services/sites/chatbot/siteChatbots.js', () => ({
@@ -105,6 +108,7 @@ function response(chatbot: Partial<NonNullable<SiteChatbotResponse['chatbot']>> 
       ...chatbot,
     },
     notebooks,
+    system_notebooks: [{ id: 'gruene-de-system', name: 'Grüne Deutschland', description: '' }],
     usage: [],
     limits: { perBotPerDay: 300 },
   } as SiteChatbotResponse;
@@ -235,9 +239,18 @@ describe('chatbot_einrichten', () => {
 
   it('saves nothing for a notebook that is not the person’s own', async () => {
     const out = await set({ site: 'anna', notebooks: ['Fremdes Notebook'] });
-    expect(out.error).toMatch(/Kein eigenes Notebook „Fremdes Notebook“/);
+    expect(out.error).toMatch(/Kein Notebook „Fremdes Notebook“ zur Auswahl/);
     expect(out.error).toContain('Radverkehr');
     expect(m.set).not.toHaveBeenCalled();
+  });
+
+  it('takes a system notebook by name or id, next to an own one', async () => {
+    m.set.mockResolvedValue({ ok: true, response: response({}) });
+    await set({ site: 'anna', notebooks: ['Kita', 'gruene-de-system'] });
+    expect(m.set.mock.calls[0]![2]).toMatchObject({ notebook_ids: [NB_KITA, 'gruene-de-system'] });
+    m.set.mockClear();
+    await set({ site: 'anna', notebooks: ['Grüne Deutschland'] });
+    expect(m.set.mock.calls[0]![2]).toMatchObject({ notebook_ids: ['gruene-de-system'] });
   });
 
   it('names the field in its own words when a value is out of range', async () => {

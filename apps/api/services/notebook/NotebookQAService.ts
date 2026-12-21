@@ -576,6 +576,7 @@ export class NotebookQAService {
     getCollectionFn,
     getDocumentIdsFn,
     scopeCollectionIds,
+    scopeSystemCollectionIds,
   }: GetSearchContextParams): Promise<SearchContext | null> {
     const trimmedQuestion = (question || '').trim();
 
@@ -649,7 +650,8 @@ export class NotebookQAService {
         getCollectionFn,
         getDocumentIdsFn,
         lexicalTerms,
-        scopeCollectionIds
+        scopeCollectionIds,
+        scopeSystemCollectionIds
       );
     }
 
@@ -765,11 +767,16 @@ export class NotebookQAService {
     getCollectionFn?: (id: string) => Promise<{ name: string; user_id: string | null } | null>,
     getDocumentIdsFn?: (id: string) => Promise<string[]>,
     lexicalTerms?: string[],
-    scopeCollectionIds?: string[]
+    scopeCollectionIds?: string[],
+    scopeSystemCollectionIds?: string[]
   ): Promise<SearchContext | null> {
     const systemConfig = getSystemCollectionConfig(collectionId);
     const scope = scopeCollectionIds?.length ? scopeCollectionIds : [collectionId];
     const isSystem = !!systemConfig;
+    // Nur neben eigenen Notebooks sinnvoll: ist `collectionId` selbst eine Systemsammlung, gilt
+    // der Mehrfachweg mit `collectionIds`.
+    const systemScope = isSystem ? [] : [...new Set(scopeSystemCollectionIds ?? [])];
+    const unavailable = new Set<string>();
 
     // Get collection details
     let collection: { name: string; user_id: string | null } | null;
@@ -885,19 +892,49 @@ export class NotebookQAService {
             return this._applySourceIdPostFilter(expanded, effectiveFilters);
           })
         );
-        return deduplicateResults(perQuery.flat(), false);
+        // Freigegebene System-Notebooks (Chatbot) laufen neben den eigenen mit; nur diese Ids,
+        // nie eine Sammlung, die der Aufrufer nicht ausdrücklich nennt.
+        const systemHits = await Promise.all(
+          group.flatMap((q) =>
+            systemScope.map((sId) =>
+              this._searchCollectionOrMark(
+                unavailable,
+                sId,
+                q,
+                documentScope,
+                this._extractCollectionFilters(sId, effectiveFilters, systemScope),
+                profile,
+                sourceTier,
+                g === 0 ? lexicalTerms : undefined
+              )
+            )
+          )
+        );
+        // Mit System-Notebooks trennt der Schlüssel die Sammlungen (gleiche Dokument-Id, anderer Ort).
+        return deduplicateResults(
+          [...perQuery.flat(), ...systemHits.flat()],
+          systemScope.length > 0
+        );
       })
     );
     if (failures.length > 0 && failures.length === queryGroups.flat().length) {
       throw failures[0];
     }
 
-    const priorities = isSystem
+    const userPriorities = isSystem
       ? await loadPriorityLookup([{ id: collectionId, isSystem }])
       : scopedPriorityLookup(
           await loadPriorityLookup(scope.map((id) => ({ id, isSystem: false }))),
           scope
         );
+    const systemPriorities =
+      systemScope.length > 0
+        ? await loadPriorityLookup(systemScope.map((id) => ({ id, isSystem: true })))
+        : null;
+    const priorities: typeof userPriorities = (result) =>
+      systemPriorities && result.collection_id && systemScope.includes(result.collection_id)
+        ? systemPriorities(result)
+        : userPriorities(result);
     const sortedResults = selectPassages(
       resultsByGroup.map((group) => withPriorities(group, priorities)),
       { threshold: profile.threshold, allowCreatedAt: !isSystem },
@@ -906,6 +943,7 @@ export class NotebookQAService {
     );
 
     if (sortedResults.length === 0) {
+      if (unavailable.size > 0) throw new Error([...unavailable].join(' · '));
       return null;
     }
 
@@ -921,9 +959,10 @@ export class NotebookQAService {
       contextSummary,
       collectionName: collection?.name ?? collectionId,
       isMulti: false,
-      effectiveCollectionIds: [collectionId],
+      effectiveCollectionIds: [collectionId, ...systemScope],
       documentScope,
       effectiveFilters,
+      ...(unavailable.size > 0 && { unavailableSources: [...unavailable] }),
     };
   }
 

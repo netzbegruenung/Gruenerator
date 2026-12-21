@@ -270,6 +270,37 @@ export function ChatbotForm({
           )}
         </fieldset>
 
+        {data.system_notebooks.length > 0 && (
+          <fieldset className="grid gap-xs">
+            <legend className="mb-xs font-semibold text-foreground">Grünes Wissen</legend>
+            <p className={HINT}>
+              Programme, Beschlüsse und Positionen der Partei, passend zu deinem Land. Sie zählen
+              mit zu den höchstens {SITE_CHATBOT_LIMITS.notebooksMax} Notebooks. Der Chatbot zitiert
+              daraus mit Quelle.
+            </p>
+            {data.system_notebooks.map((notebook) => {
+              const checked = form.notebook_ids.includes(notebook.id);
+              return (
+                <div key={notebook.id} className="flex min-h-11 items-center gap-xs">
+                  <Checkbox
+                    id={`${id}-nb-${notebook.id}`}
+                    checked={checked}
+                    disabled={!checked && full}
+                    aria-describedby={`${id}-nb-${notebook.id}-hint`}
+                    onCheckedChange={(on) => toggleNotebook(notebook.id, on === true)}
+                  />
+                  <Label htmlFor={`${id}-nb-${notebook.id}`} className="leading-snug font-normal">
+                    {notebook.name}
+                    <span id={`${id}-nb-${notebook.id}-hint`} className={`${HINT} block`}>
+                      {notebook.description}
+                    </span>
+                  </Label>
+                </div>
+              );
+            })}
+          </fieldset>
+        )}
+
         <div className="grid gap-xs">
           <Label htmlFor={`${id}-name`}>Name</Label>
           <Input
