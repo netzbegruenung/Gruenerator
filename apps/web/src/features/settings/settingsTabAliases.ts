@@ -12,7 +12,9 @@ import { type SettingsTab } from './settingsDialogStore';
  */
 export const TAB_ALIASES: Record<string, SettingsTab> = {
   profil: 'allgemein',
-  briefkoepfe: 'briefe',
+  // Bis zum 21.12.2026 ein eigener Bereich, jetzt mit den Reisekosten in „Reisen & Briefe".
+  briefe: 'reisekosten',
+  briefkoepfe: 'reisekosten',
   verbindungen: 'wolke',
   mcp: 'konnektoren',
   // Bis zum 16.11.2026 ein eigener Bereich, jetzt über dem Verbrauch in der Nutzung.

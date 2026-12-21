@@ -1,5 +1,5 @@
 /**
- * Einstellungen → Reisekosten: the details every Reisekostenabrechnung needs
+ * Einstellungen → Reisen & Briefe (tab key `reisekosten`): the details every Reisekostenabrechnung needs
  * and that do not change from trip to trip. The tab only shows what is set;
  * each row opens a dialog to change it. Funktion, Wahl/Beschluss, address and
  * phone are saved on the server, so the chat fills them in (the address is
@@ -21,10 +21,9 @@ import {
 } from '@gruenerator/ui';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
-import { PiBank, PiIdentificationCard, PiLockSimple, PiReceipt } from 'react-icons/pi';
-import { Link } from 'react-router-dom';
+import { PiBank, PiFlask, PiIdentificationCard, PiLockSimple, PiPlus } from 'react-icons/pi';
 
-import { reisekostenKeys } from '../../reisekosten/api';
+import { reisekostenKeys, useAbrechnungen } from '../../reisekosten/api';
 import { istMusterIban, usePrivatStore } from '../../reisekosten/privatStore';
 import {
   LEERES_PROFIL,
@@ -32,16 +31,20 @@ import {
   saveReisekostenProfil,
   useReisekostenProfil,
 } from '../../reisekosten/profil';
+import { auszahlung, zeitraum } from '../../reisekosten/utils/abrechnung';
+import { eur } from '../../reisekosten/utils/format';
 import { SettingsList, SettingsListRow } from '../components/SettingsListRow';
 import SettingsSection from '../components/SettingsSection';
 import { SettingsFormSkeleton } from '../components/SettingsSkeleton';
 import { getSettingsEntry } from '../settingsCatalog';
-import { useSettingsDialogStore } from '../settingsDialogStore';
 
+import LetterheadsSection, { prefetch as prefetchLetterheads } from './LetterheadsSection';
+import { DialogLink } from './privacy/PrivacySubView';
 import ReisekostenGliederungRow from './ReisekostenGliederungSection';
 
 export const prefetch = (queryClient: QueryClient) => {
   void queryClient.prefetchQuery(reisekostenProfilQuery);
+  prefetchLetterheads(queryClient);
 };
 
 type Feld = keyof ReisekostenProfil;
@@ -302,6 +305,95 @@ function BankRow() {
   );
 }
 
+/** Tiles show the newest few; the rest is one click away on the Reisekosten page. */
+const KACHELN_MAX = 6;
+
+const kachelKlasse =
+  'flex min-h-24 flex-col justify-between gap-xs rounded-xl border border-grey-200 p-sm no-underline transition-colors hover:border-primary-400 hover:bg-background-alt focus-visible:outline-2 dark:border-grey-800';
+
+function AbrechnungenKacheln() {
+  const { data, isPending, isError } = useAbrechnungen();
+  const entry = getSettingsEntry('reisekosten.abrechnungen');
+  const sichtbar = data?.slice(0, KACHELN_MAX) ?? [];
+
+  return (
+    <section
+      data-settings-id="reisekosten.abrechnungen"
+      aria-label={entry.title}
+      className="flex scroll-mt-4 flex-col gap-sm"
+    >
+      <div className="flex items-baseline gap-sm">
+        <h2 className="m-0 font-[Raleway] text-[15px] font-semibold text-foreground-heading">
+          {entry.title}
+        </h2>
+        {data && data.length > KACHELN_MAX && (
+          <DialogLink
+            to="/reisekosten"
+            className="ml-auto text-[13px] text-primary-700 dark:text-primary-300"
+          >
+            Alle {data.length} anzeigen
+          </DialogLink>
+        )}
+      </div>
+      {isError && (
+        <p className="m-0 text-sm text-grey-500">
+          Deine Abrechnungen konnten nicht geladen werden.
+        </p>
+      )}
+      <ul className="m-0 grid list-none grid-cols-1 gap-sm p-0 sm:grid-cols-2 lg:grid-cols-3">
+        {isPending &&
+          [0, 1, 2].map((i) => (
+            <li
+              key={i}
+              aria-hidden
+              className="min-h-24 animate-pulse rounded-xl bg-grey-100 dark:bg-grey-900"
+            />
+          ))}
+        {sichtbar.map((a) => (
+          <li key={a.id}>
+            <DialogLink to={`/reisekosten/${a.slug}`} className={kachelKlasse}>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold text-foreground">
+                  {a.titel || 'Ohne Anlass'}
+                </span>
+                <span className="block truncate text-xs text-grey-600 dark:text-grey-400">
+                  {zeitraum(a)}
+                  {a.state.reise.ziel ? ` · ${a.state.reise.ziel}` : ''}
+                </span>
+              </span>
+              <span className="flex items-center justify-between gap-xs">
+                <span
+                  className={
+                    a.status === 'eingereicht'
+                      ? 'rounded-full bg-primary-100 px-2 py-0.5 text-xs text-primary-700 dark:bg-primary-950 dark:text-primary-200'
+                      : 'rounded-full bg-grey-100 px-2 py-0.5 text-xs text-grey-600 dark:bg-grey-800 dark:text-grey-300'
+                  }
+                >
+                  {a.status === 'eingereicht' ? 'Eingereicht' : 'Entwurf'}
+                </span>
+                <span className="text-sm font-semibold tabular-nums text-foreground">
+                  {eur(auszahlung(a))}
+                </span>
+              </span>
+            </DialogLink>
+          </li>
+        ))}
+        {data && (
+          <li>
+            <DialogLink
+              to="/reisekosten/neu"
+              className={`${kachelKlasse} items-center justify-center border-dashed text-sm text-grey-600 dark:text-grey-400`}
+            >
+              <PiPlus aria-hidden className="size-5" />
+              Neue Abrechnung
+            </DialogLink>
+          </li>
+        )}
+      </ul>
+    </section>
+  );
+}
+
 export default function ReisekostenTab() {
   const { data, isPending, isError } = useReisekostenProfil();
 
@@ -309,37 +401,35 @@ export default function ReisekostenTab() {
 
   const profil = data ?? LEERES_PROFIL;
   return (
-    <SettingsSection
-      title="Reisekosten"
-      description="Der Grünerator trägt diese Angaben in jede Reisekostenabrechnung ein, im Chat wie unter Reisekosten."
-    >
-      {isError ? (
-        <p className="m-0 py-md text-sm text-grey-500">
-          Deine Angaben konnten nicht geladen werden.
-        </p>
-      ) : (
-        <SettingsList>
-          <AngabenRow profil={profil} />
-          <BankRow />
-          <ReisekostenGliederungRow profil={profil} />
-          <SettingsListRow
-            id="reisekosten.abrechnungen"
-            mark={<PiReceipt className="size-4" />}
-            name={getSettingsEntry('reisekosten.abrechnungen').title}
-            meta="Auch die im Chat erstellten"
-            actions={
-              <Button
-                asChild
-                size="sm"
-                variant="outline"
-                onClick={() => useSettingsDialogStore.getState().close()}
-              >
-                <Link to="/reisekosten">Öffnen</Link>
-              </Button>
-            }
-          />
-        </SettingsList>
-      )}
-    </SettingsSection>
+    <div className="flex flex-col gap-lg">
+      <SettingsSection
+        title="Reisekosten"
+        aside={
+          <span className="inline-flex items-center gap-1 rounded-full bg-primary-100 px-2 py-0.5 text-[11px] font-semibold text-primary-700 dark:bg-primary-950 dark:text-primary-200">
+            <PiFlask aria-hidden className="size-3.5" />
+            Experimentell
+          </span>
+        }
+        description="Der Grünerator trägt diese Angaben in jede Reisekostenabrechnung ein, im Chat wie unter Reisekosten. Prüfe jede Abrechnung vor dem Einreichen."
+      >
+        {isError ? (
+          <p className="m-0 py-md text-sm text-grey-500">
+            Deine Angaben konnten nicht geladen werden.
+          </p>
+        ) : (
+          <SettingsList>
+            <AngabenRow profil={profil} />
+            <BankRow />
+            <ReisekostenGliederungRow profil={profil} />
+          </SettingsList>
+        )}
+      </SettingsSection>
+
+      <AbrechnungenKacheln />
+
+      <div data-settings-id="reisekosten.briefkoepfe" className="scroll-mt-4">
+        <LetterheadsSection />
+      </div>
+    </div>
   );
 }

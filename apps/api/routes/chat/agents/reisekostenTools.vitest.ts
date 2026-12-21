@@ -591,7 +591,7 @@ describe('profile prefill', () => {
     });
     expect(out.ok).toBe(true);
     expect(out.hinweise).not.toEqual(
-      expect.arrayContaining([expect.stringMatching(/Einstellungen → Reisekosten/)])
+      expect.arrayContaining([expect.stringMatching(/Einstellungen → Reisen & Briefe/)])
     );
   });
 
@@ -610,7 +610,7 @@ describe('profile prefill', () => {
     const { ctx } = makeCtx();
     const out = await run(makeReisekostenTool(ctx), { bahn: { betrag: 50 }, pdfErstellen: false });
     expect(out.hinweise).toEqual(
-      expect.arrayContaining([expect.stringMatching(/Einstellungen → Reisekosten/)])
+      expect.arrayContaining([expect.stringMatching(/Einstellungen → Reisen & Briefe/)])
     );
   });
 });

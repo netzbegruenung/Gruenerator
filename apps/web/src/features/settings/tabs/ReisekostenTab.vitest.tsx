@@ -4,6 +4,7 @@
  * without a form offers the person's own upload in its dialog.
  */
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
+import { emptyReisekostenState } from '@gruenerator/shared/reisekosten';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
@@ -96,5 +97,41 @@ describe('ReisekostenTab Gliederung', () => {
     expect(await screen.findByText('Hauptstr. 1, 10115 Berlin')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
     expect(await screen.findByLabelText('Straße')).toHaveValue('Hauptstr.');
+  });
+
+  it('shows each claim as a tile and the letterheads below', async () => {
+    const leer = emptyReisekostenState();
+    const abrechnung = {
+      id: '00000000-0000-4000-8000-000000000001',
+      slug: 'laenderrat-abc123',
+      titel: 'Länderrat',
+      status: 'entwurf',
+      state: {
+        ...leer,
+        reise: { ...leer.reise, reisebeginn: '2026-11-14T09:00', ziel: 'Hannover' },
+      },
+      belege: [],
+      createdAt: '2026-11-15T10:00:00Z',
+      updatedAt: '2026-11-15T10:00:00Z',
+    };
+    server.use(
+      http.get('http://localhost/api/reisekosten/profil', () => HttpResponse.json(PROFIL)),
+      http.get('http://localhost/api/reisekosten/vorgaben', () => HttpResponse.json(VORGABEN)),
+      http.get('http://localhost/api/reisekosten/abrechnungen', () =>
+        HttpResponse.json({ abrechnungen: [abrechnung] })
+      ),
+      http.get('http://localhost/api/auth/letterheads', () =>
+        HttpResponse.json({ letterheads: [] })
+      )
+    );
+    renderWithProviders(<ReisekostenTab />);
+
+    const kachel = await screen.findByRole('link', { name: /Länderrat/ });
+    expect(kachel).toHaveAttribute('href', '/reisekosten/laenderrat-abc123');
+    expect(screen.getByRole('link', { name: /Neue Abrechnung/ })).toHaveAttribute(
+      'href',
+      '/reisekosten/neu'
+    );
+    expect(await screen.findByRole('heading', { name: 'Briefköpfe' })).toBeInTheDocument();
   });
 });

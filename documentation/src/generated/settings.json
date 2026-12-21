@@ -49,12 +49,8 @@
       "label": "KI-Modelle"
     },
     {
-      "value": "briefe",
-      "label": "Briefe"
-    },
-    {
       "value": "reisekosten",
-      "label": "Reisekosten"
+      "label": "Reisen & Briefe"
     },
     {
       "value": "konnektoren",
@@ -212,6 +208,11 @@
       "tab": "reisekosten",
       "title": "Deine Abrechnungen",
       "description": "Alle gespeicherten Abrechnungen, auch die im Chat erstellten"
+    },
+    "reisekosten.briefkoepfe": {
+      "tab": "reisekosten",
+      "title": "Briefköpfe",
+      "description": "Absender, Versandweg und eigenes Briefpapier für den PDF-Export von Briefen"
     },
     "erinnerungen.gedaechtnis": {
       "tab": "erinnerungen",

@@ -159,7 +159,6 @@ export default function ReisekostenGliederungRow({ profil }: { profil: Reisekost
       id="reisekosten.gliederung"
       mark={<PiMapPin className="size-4" />}
       name="Gliederung"
-      badge={{ label: 'Experimentell' }}
       meta={meta}
       actions={
         data && (
