@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { downloadShareImage, renderShareImageWhenReady, shareImage } from '../share/share-canvas';
 import { type ShareCard } from '../share/share-kit';
 
-import { Display, Lead } from './parts';
+import { Display, Lead, Stage } from './parts';
 
 function CardPreview({ card, filename }: { card: ShareCard; filename: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -63,7 +63,13 @@ export function ShareSlide({ title, cards }: { title: string; cards: ShareChoice
   const current = cards[Math.min(picked, cards.length - 1)];
   if (!current) return null;
   return (
-    <>
+    <Stage
+      art={
+        <div className="wr-share">
+          <CardPreview key={current.filename} card={current.card} filename={current.filename} />
+        </div>
+      }
+    >
       <Display>{title}</Display>
       <Lead>Speichere das Bild oder teile es direkt.</Lead>
       {cards.length > 1 && (
@@ -81,9 +87,6 @@ export function ShareSlide({ title, cards }: { title: string; cards: ShareChoice
           ))}
         </div>
       )}
-      <div className="wr-share">
-        <CardPreview key={current.filename} card={current.card} filename={current.filename} />
-      </div>
-    </>
+    </Stage>
   );
 }

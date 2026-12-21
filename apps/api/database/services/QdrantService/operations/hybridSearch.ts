@@ -18,6 +18,7 @@ import { createLogger } from '../../../../utils/logger.js';
 import { collectionSupportsBm25 } from './batchOperations.js';
 import { vectorSearch } from './vectorSearch.js';
 
+import type { SparseVector } from '../../../../services/text/index.js';
 import type {
   HybridSearchOptions,
   HybridSearchResponse,
@@ -30,7 +31,6 @@ import type {
   VariantSearchResult,
   QdrantFilter,
 } from './types.js';
-import type { SparseVector } from '../../../../services/text/index.js';
 
 const logger = createLogger('QdrantOperations:hybridSearch');
 
@@ -384,7 +384,7 @@ async function hybridSearchServerSide(
     : '';
 
   logger.info(
-    `Server-side hybrid (${fusion}): ${results.length}/${points.length} results${joinCoverage} for "${query}"`
+    `Server-side hybrid (${fusion}): ${results.length}/${points.length} results${joinCoverage} (${query.length} chars)`
   );
 
   return {
@@ -450,7 +450,7 @@ export async function performTextSearch(
   limit: number = 10
 ): Promise<TextSearchResult[]> {
   try {
-    logger.debug(`Text search: "${searchTerm}" in collection "${collection}"`);
+    logger.debug(`Text search (${searchTerm.length} chars) in collection "${collection}"`);
 
     const variants = generateQueryVariants(searchTerm);
     logger.debug(`Generated ${variants.length} query variants: ${variants.join(', ')}`);
@@ -566,7 +566,7 @@ export async function performTextSearch(
     if (mergedPoints.length > 0) {
       logger.debug(`Text search matches found: ${mergedPoints.length}`);
     } else {
-      logger.debug(`No text matches found for "${searchTerm}"`);
+      logger.debug(`No text matches found (${searchTerm.length} chars)`);
     }
 
     const results: TextSearchResult[] = mergedPoints.map(({ point, variant }) => ({
@@ -588,7 +588,7 @@ export async function performTextSearch(
     return limitedResults;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    logger.warn(`Text search failed for "${searchTerm}": ${message}`);
+    logger.warn(`Text search failed (${searchTerm.length} chars): ${message}`);
     return [];
   }
 }

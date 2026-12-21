@@ -221,6 +221,12 @@ jobs:
               - 'packages/contracts/**'
               - 'packages/query/**'
               - 'packages/sites-design/**'
+              - 'apps/gruen-o-mat/**'
+              - 'packages/chat/**'
+              - 'packages/voice/**'
+              - 'packages/ui/**'
+              - 'packages/collab/**'
+              - 'apps/web/src/assets/fonts/**'
               - *install
               - *tsconfig
             hocuspocus:

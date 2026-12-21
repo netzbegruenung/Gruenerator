@@ -1179,6 +1179,11 @@ export interface ChatGraphState {
   /** Sites unlocked for the person (`isUserSitesEntitled`), read fresh per turn, web only. */
   sitesEntitled?: boolean;
   /**
+   * May set up Website Chatbots (`profileMayUseChatbots`: Sites, instance switch and, while
+   * the gate stands, instance admin), read fresh per turn. Mounts the `chatbot_*` tools.
+   */
+  chatbotsEntitled?: boolean;
+  /**
    * The site open in the Sites editor, when the turn comes from its AI sidebar
    * (`currentSite` on the request, editor role checked in `streamContext`). The
    * site tools are mounted directly and bound to it (`routes/chat/agents/siteTools.ts`).

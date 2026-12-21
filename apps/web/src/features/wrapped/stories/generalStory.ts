@@ -112,6 +112,7 @@ const TEMPLATE: readonly SlideEntry<GeneralData>[] = [
   },
   { when: (d) => d.me !== null && !hasPersonalData(d), slides: ['info-du-leer'] },
   'share',
+  'bundestag',
   'outro',
 ];
 

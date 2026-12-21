@@ -1,0 +1,172 @@
+import { type SiteChatbotResponse } from '@gruenerator/contracts';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { axe } from 'vitest-axe';
+
+const api = vi.hoisted(() => ({
+  getSiteChatbot: vi.fn(),
+  setSiteChatbot: vi.fn(),
+  removeSiteChatbot: vi.fn(),
+}));
+
+vi.mock('@gruenerator/shared/api', () => ({ getContractsClient: () => ({ sites: api }) }));
+vi.mock('../../../hooks/useToast', () => ({
+  useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }),
+}));
+
+import { ChatbotSettings } from './ChatbotSettings';
+
+const NOTEBOOKS = [
+  { id: 'nb1', name: 'Programm' },
+  { id: 'nb2', name: 'Reden' },
+  { id: 'nb3', name: 'Presse' },
+  { id: 'nb4', name: 'Archiv' },
+];
+const reply = (patch: Partial<SiteChatbotResponse> = {}) => ({
+  status: 200,
+  body: {
+    chatbot: null,
+    notebooks: NOTEBOOKS,
+    usage: [],
+    limits: { perBotPerDay: 300 },
+    ...patch,
+  } satisfies SiteChatbotResponse,
+});
+
+function renderPanel() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <ChatbotSettings siteId="s1" siteTitle="Anna" />
+    </QueryClientProvider>
+  );
+  return userEvent.setup();
+}
+
+describe('ChatbotSettings', () => {
+  beforeEach(() => {
+    for (const fn of Object.values(api)) fn.mockReset();
+  });
+
+  it('renders nothing while Chatbots are not open to the person', async () => {
+    api.getSiteChatbot.mockResolvedValue({ status: 404, body: { error: 'nein' } });
+    renderPanel();
+    await vi.waitFor(() => expect(api.getSiteChatbot).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull();
+  });
+
+  it('sets a Chatbot up from chosen notebooks, voice, model and suggestions', async () => {
+    api.getSiteChatbot.mockResolvedValue(reply());
+    api.setSiteChatbot.mockResolvedValue(reply());
+    const user = renderPanel();
+    await user.click(await screen.findByLabelText('Programm'));
+    await user.click(screen.getByLabelText('Reden'));
+    await user.click(screen.getByLabelText('In deinem Namen (Ich-Form)'));
+    await user.selectOptions(screen.getByLabelText('Modell'), 'mistral_nano');
+    await user.type(screen.getByLabelText('Vorgeschlagene Fragen'), 'Radwege?{enter}{enter}Wo?');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(api.setSiteChatbot.mock.calls[0]?.[0]).toMatchObject({
+      params: { id: 's1' },
+      body: {
+        enabled: true,
+        name: 'Frag Anna',
+        notebook_ids: ['nb1', 'nb2'],
+        voice: 'first_person',
+        model: 'mistral_nano',
+        suggestions: ['Radwege?', 'Wo?'],
+        show_launcher: true,
+      },
+    });
+  });
+
+  it('allows at most three notebooks', async () => {
+    api.getSiteChatbot.mockResolvedValue(reply());
+    const user = renderPanel();
+    for (const name of ['Programm', 'Reden', 'Presse']) {
+      await user.click(await screen.findByLabelText(name));
+    }
+    expect(screen.getByLabelText('Archiv')).toBeDisabled();
+  });
+
+  it('names why a switched-on Chatbot does not answer, and the day count', async () => {
+    api.getSiteChatbot.mockResolvedValue(
+      reply({
+        chatbot: {
+          id: 'c1',
+          slug: 'frag-anna-ab12cd',
+          site: null,
+          embed_origins: [],
+          enabled: true,
+          name: 'Frag Anna',
+          greeting: '',
+          suggestions: [],
+          voice: 'assistant',
+          model: 'gemma_balanced',
+          instructions: '',
+          notebook_ids: ['nb1'],
+          show_launcher: true,
+          url: 'https://grsites.de/anna/chat',
+          problem: 'not_published',
+        },
+        usage: [],
+      })
+    );
+    renderPanel();
+    expect(
+      await screen.findByText('Der Chatbot erscheint, sobald die Website veröffentlicht ist.')
+    ).toBeInTheDocument();
+    expect(screen.getByText(/^Heute 0 von 300 Fragen/)).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('https://grsites.de/anna/chat')).toBeNull();
+  });
+
+  it('adds and removes embed domains and shows the iframe code', async () => {
+    api.getSiteChatbot.mockResolvedValue(
+      reply({
+        chatbot: {
+          id: 'c1',
+          slug: 'frag-anna-ab12cd',
+          site: null,
+          embed_origins: [],
+          enabled: true,
+          name: 'Frag Anna',
+          greeting: '',
+          suggestions: [],
+          voice: 'assistant',
+          model: 'gemma_balanced',
+          instructions: '',
+          notebook_ids: ['nb1'],
+          show_launcher: true,
+          url: 'https://grsites.de/anna/chat',
+          problem: null,
+        },
+      })
+    );
+    api.setSiteChatbot.mockResolvedValue(reply());
+    const user = renderPanel();
+    expect(screen.queryByLabelText('Einbettungs-Code')).toBeNull();
+    await user.type(await screen.findByLabelText('Domain hinzufügen'), 'nicht gültig');
+    await user.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('keine gültige Domain');
+    await user.clear(screen.getByLabelText('Domain hinzufügen'));
+    await user.type(screen.getByLabelText('Domain hinzufügen'), 'Beispiel.de');
+    await user.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+    expect(screen.getByText('https://beispiel.de')).toBeInTheDocument();
+    expect(screen.getByLabelText('Einbettungs-Code')).toHaveValue(
+      '<iframe src="https://grsites.de/anna/chat" title="Frag Anna" style="width:100%;height:600px;border:0" loading="lazy"></iframe>'
+    );
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(api.setSiteChatbot.mock.calls[0]?.[0]).toMatchObject({
+      body: { embed_origins: ['https://beispiel.de'] },
+    });
+  });
+
+  it('has no axe violations', async () => {
+    api.getSiteChatbot.mockResolvedValueOnce(reply());
+    renderPanel();
+    await screen.findByLabelText('Programm');
+    // The render container, like BlogPages: the panel sits inside the editor's landmarks.
+    expect(await axe(document.body.firstElementChild as HTMLElement)).toHaveNoViolations();
+  });
+});

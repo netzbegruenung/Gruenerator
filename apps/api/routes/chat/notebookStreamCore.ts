@@ -36,6 +36,7 @@ import { expandQuery, extractSearchTerms } from '../../services/search/QueryExpa
 import {
   BOTH_LANES_FAILED,
   buildAiTelemetry,
+  type LangfuseTrace,
   withLangfuseTrace,
 } from '../../services/telemetry/langfuseTelemetry.js';
 import { toUserFacingMessage } from '../../utils/errors/index.js';
@@ -111,6 +112,16 @@ export interface NotebookStreamOptions {
   emitEvidenceWarning?: boolean;
   /** Filter search to specific document IDs within the collection. */
   documentIds?: string[];
+  /**
+   * Eigene Notebooks, deren Quellen diese eine Suche unter `collectionId` gemeinsam durchsucht
+   * (der Chatbot einer Website). Jedes prüft `checkNotebookAccess` für `userId`.
+   */
+  scopeNotebookIds?: string[];
+  /**
+   * Kein Langfuse-Trace, keine KI-Telemetrie: Frage und Antwort verlassen den Prozess nur zum
+   * Modell. Für Fragen anonymer Besucher*innen (Chatbot einer Website), die nichts speichern.
+   */
+  untraced?: boolean;
   /** Shared SSE writer — if provided, used instead of creating one internally. */
   sse?: SSEWriter;
   /**
@@ -395,6 +406,7 @@ export async function handleNotebookStream(
         sourceTier,
         queries,
         ...(lexicalTerms.length > 0 && { lexicalTerms }),
+        ...(options.scopeNotebookIds?.length && { scopeCollectionIds: options.scopeNotebookIds }),
         getCollectionFn: async (id: string) => {
           const systemConfig = getSystemCollectionConfig(id);
           if (systemConfig) return null;
@@ -590,9 +602,11 @@ export async function handleNotebookStream(
 
     // Handle no results case
     if (!searchContext) {
-      const noResultsMessage = collectionId
-        ? 'Leider konnte ich in dieser Sammlung keine passenden Stellen zu Ihrer Frage finden.'
-        : 'Leider konnte ich in den verfügbaren Quellen keine passenden Informationen zu Ihrer Frage finden.';
+      const noResultsMessage =
+        options.noResultsMessage ??
+        (collectionId
+          ? 'Leider konnte ich in dieser Sammlung keine passenden Stellen zu Ihrer Frage finden.'
+          : 'Leider konnte ich in den verfügbaren Quellen keine passenden Informationen zu Ihrer Frage finden.');
 
       sse.send('text_delta', { text: noResultsMessage });
       sse.send('completion', {
@@ -698,50 +712,56 @@ export async function handleNotebookStream(
 
     sse.send('response_start', { message: 'Generiere Antwort...' });
 
-    const notebookTelemetry = buildAiTelemetry('notebook-chat.respond');
+    const notebookTelemetry = options.untraced
+      ? undefined
+      : buildAiTelemetry('notebook-chat.respond');
     let traceId: string | null = null;
     // Wrap in a trace so propagateAttributes sets trace-level user/session —
     // AI SDK telemetry carries no metadata of its own, so without this
     // notebook traces would show empty User/Session.
-    const fullText: string | null = await withLangfuseTrace(
-      {
-        name: 'notebook-turn',
-        ...(userId && { userId }),
-        ...(collectionId && { sessionId: collectionId }),
-      },
-      async (trace) => {
-        traceId = trace.traceId ?? null;
-        const text = await streamWithFallback({
-          primary: primaryResolution,
-          sse,
-          logPrefix: '[Notebook]',
-          messages: {
-            primary: aiMessages,
-            window: primaryResolution.contextWindow ?? null,
-            rebuild: assembleMessages,
-          },
-          buildStream: async (resolution, messages) => {
-            return streamForResolution({
-              resolution,
-              messages,
-              maxTokens: baseMaxOutput,
-              temperature: 0.2,
-              sse,
-              signal: abortController.signal,
-              logPrefix: '[Notebook]',
-              ...(notebookTelemetry && { telemetry: notebookTelemetry }),
-            });
-          },
-        });
-        // Both lanes dead → null, not a throw; the span has to say so itself.
-        trace.update(
-          text === null
-            ? { input: userContent, level: 'ERROR', statusMessage: BOTH_LANES_FAILED }
-            : { input: userContent, output: text }
-        );
-        return text;
-      }
-    );
+    const traced = <T>(fn: (trace: LangfuseTrace) => Promise<T>): Promise<T> =>
+      options.untraced
+        ? fn({ traceId: undefined, update: () => {} })
+        : withLangfuseTrace(
+            {
+              name: 'notebook-turn',
+              ...(userId && { userId }),
+              ...(collectionId && { sessionId: collectionId }),
+            },
+            fn
+          );
+    const fullText: string | null = await traced(async (trace) => {
+      traceId = trace.traceId ?? null;
+      const text = await streamWithFallback({
+        primary: primaryResolution,
+        sse,
+        logPrefix: '[Notebook]',
+        messages: {
+          primary: aiMessages,
+          window: primaryResolution.contextWindow ?? null,
+          rebuild: assembleMessages,
+        },
+        buildStream: async (resolution, messages) => {
+          return streamForResolution({
+            resolution,
+            messages,
+            maxTokens: baseMaxOutput,
+            temperature: 0.2,
+            sse,
+            signal: abortController.signal,
+            logPrefix: '[Notebook]',
+            ...(notebookTelemetry && { telemetry: notebookTelemetry }),
+          });
+        },
+      });
+      // Both lanes dead → null, not a throw; the span has to say so itself.
+      trace.update(
+        text === null
+          ? { input: userContent, level: 'ERROR', statusMessage: BOTH_LANES_FAILED }
+          : { input: userContent, output: text }
+      );
+      return text;
+    });
 
     if (fullText === null) {
       log.debug(`⏱ Total (stream failed): ${Date.now() - t0}ms`);

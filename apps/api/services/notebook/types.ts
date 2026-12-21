@@ -241,4 +241,10 @@ export interface GetSearchContextParams {
     collectionId: string
   ) => Promise<{ name: string; user_id: string | null } | null>;
   getDocumentIdsFn?: (collectionId: string) => Promise<string[]>;
+  /**
+   * Eigene Notebooks, deren Quellen EINE Suche unter `collectionId` gemeinsam durchsucht (der
+   * Chatbot einer Website, bis zu drei). Jedes geht durch dieselbe Zugriffsprüfung; Stufen werden
+   * zusammengeführt, Hoch vor Niedrig. Fehlt ⇒ nur `collectionId`.
+   */
+  scopeCollectionIds?: string[] | undefined;
 }

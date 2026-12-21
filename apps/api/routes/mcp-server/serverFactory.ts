@@ -407,6 +407,8 @@ export interface McpServerBuildOptions {
    * Profil ist also so frisch wie bei einer Prüfung je Aufruf.
    */
   sitesEntitled?: boolean;
+  /** Aus dem Profil (`profileMayUseChatbots`): sonst fehlen die `chatbot_*`-Werkzeuge. */
+  chatbotsEntitled?: boolean;
   /** The live Express request — carries req.user. */
   req: Request;
 }
@@ -436,7 +438,7 @@ function mirrorTitleIntoAnnotations(server: McpServer): void {
 }
 
 export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpServer {
-  const { userId, scopes, apiKey, userLocale, sitesEntitled, req } = opts;
+  const { userId, scopes, apiKey, userLocale, sitesEntitled, chatbotsEntitled, req } = opts;
   const has = (s: string) => scopes.has(s);
   const contentRead = has('content:read');
   const contentWrite = has('content:write');
@@ -1259,7 +1261,13 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     });
     if (contentRead) registerWolkeTools(server, { userId, userLocale });
     if (sitesEntitled === true) {
-      registerSiteTools(server, { userId, userLocale, read: contentRead, write: contentWrite });
+      registerSiteTools(server, {
+        userId,
+        userLocale,
+        read: contentRead,
+        write: contentWrite,
+        chatbots: chatbotsEntitled === true,
+      });
     }
   }
   if (has('groups:read')) registerProjectContextTool(server, userId);

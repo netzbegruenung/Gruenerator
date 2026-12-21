@@ -1,7 +1,7 @@
 /**
  * Ported from Bundestag Wrapped (github.com/Movm/Bundestag_Wrapped, AGPL-3.0)
  *
- * One layout: full-width answer bars, one under the other. Once answered, the options stay and show the result, the
+ * The question beside four answer cards (under it on a phone). Once answered, the options stay and show the result, the
  * result is announced in a polite status region, and the story moves on by
  * itself after a pause (a hit reads faster than a miss).
  */
@@ -11,6 +11,7 @@ import { use, useEffect, useId } from 'react';
 
 import { ENTER } from '../engine/motion';
 import { StoryContext } from '../engine/StoryContext';
+import { Eyebrow, Stage } from '../slides/parts';
 
 import { type QuizModel, useQuizEngine } from './engine';
 import { QuizChoice } from './QuizChoice';
@@ -40,18 +41,22 @@ export function Quiz({
   }, [answered, right, next, slideId]);
 
   return (
-    <div className="wr-quiz">
+    <Stage
+      art={
+        <div role="group" aria-labelledby={questionId} className="wr-quiz__tiles">
+          {engine.options.map((option) => (
+            <QuizChoice key={option.letter} option={option} answered={answered} />
+          ))}
+        </div>
+      }
+    >
+      <Eyebrow>Schätz mal</Eyebrow>
       <motion.h2 id={questionId} variants={ENTER.rise} className="wr-display wr-quiz__question">
         {quiz.question}
       </motion.h2>
-      <div role="group" aria-labelledby={questionId} className="wr-quiz__tiles">
-        {engine.options.map((option) => (
-          <QuizChoice key={option.letter} option={option} answered={answered} />
-        ))}
-      </div>
       <p className="wr-quiz__verdict" aria-hidden="true">
-        {answered ? engine.verdict : ' '}
+        {answered ? engine.verdict : 'Tipp auf eine Karte.'}
       </p>
-    </div>
+    </Stage>
   );
 }

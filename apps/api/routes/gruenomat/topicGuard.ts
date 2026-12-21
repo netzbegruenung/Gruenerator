@@ -103,6 +103,8 @@ const LEAKAGE_MARKERS = [
   'ZITATIONS-PROTOKOLL',
   'ANTWORT-STIL',
   '## VERBOTEN',
+  // Chatbot einer Website (services/sites/chatbot/botPrompt.ts).
+  'HINWEISE DER INHABER',
   'systemPromptOverride',
   'handleNotebookStream',
   'user_question>',

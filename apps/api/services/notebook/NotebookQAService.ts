@@ -70,7 +70,7 @@ import { applySourceTier } from '../search/sourceTier.js';
 
 import { inspectCorpusState } from './corpusState.js';
 import { isSourceUnavailable } from './remoteSources/errors.js';
-import { loadPriorityLookup, withPriorities } from './resolvePriorities.js';
+import { loadPriorityLookup, scopedPriorityLookup, withPriorities } from './resolvePriorities.js';
 
 import type {
   EnrichedPersonSearchResult,
@@ -575,6 +575,7 @@ export class NotebookQAService {
     lexicalTerms,
     getCollectionFn,
     getDocumentIdsFn,
+    scopeCollectionIds,
   }: GetSearchContextParams): Promise<SearchContext | null> {
     const trimmedQuestion = (question || '').trim();
 
@@ -647,7 +648,8 @@ export class NotebookQAService {
         sourceTier,
         getCollectionFn,
         getDocumentIdsFn,
-        lexicalTerms
+        lexicalTerms,
+        scopeCollectionIds
       );
     }
 
@@ -762,9 +764,11 @@ export class NotebookQAService {
     sourceTier: NotebookSourceTier | undefined,
     getCollectionFn?: (id: string) => Promise<{ name: string; user_id: string | null } | null>,
     getDocumentIdsFn?: (id: string) => Promise<string[]>,
-    lexicalTerms?: string[]
+    lexicalTerms?: string[],
+    scopeCollectionIds?: string[]
   ): Promise<SearchContext | null> {
     const systemConfig = getSystemCollectionConfig(collectionId);
+    const scope = scopeCollectionIds?.length ? scopeCollectionIds : [collectionId];
     const isSystem = !!systemConfig;
 
     // Get collection details
@@ -786,13 +790,16 @@ export class NotebookQAService {
       // the canonical access predicate, which honours owner / share_mode='authenticated'
       // (+ group memberships when applicable).
       if (collection.user_id !== 'SYSTEM') {
-        const access = await checkNotebookAccess(collectionId, userId ?? null);
-        if (!access.canRead) {
-          throw new Error('Collection not found or access denied');
+        for (const id of scope) {
+          const access = await checkNotebookAccess(id, userId ?? null);
+          if (!access.canRead) {
+            throw new Error('Collection not found or access denied');
+          }
         }
       }
       // Links to trashed documents stay until the purge; they are not sources.
-      documentIds = await withoutTrashedDocuments(await getDocumentIdsFn(collectionId));
+      const linked = await Promise.all(scope.map((id) => getDocumentIdsFn(id)));
+      documentIds = await withoutTrashedDocuments([...new Set(linked.flat())]);
       if (!documentIds || documentIds.length === 0) {
         throw new Error('No documents found in this collection');
       }
@@ -885,7 +892,12 @@ export class NotebookQAService {
       throw failures[0];
     }
 
-    const priorities = await loadPriorityLookup([{ id: collectionId, isSystem }]);
+    const priorities = isSystem
+      ? await loadPriorityLookup([{ id: collectionId, isSystem }])
+      : scopedPriorityLookup(
+          await loadPriorityLookup(scope.map((id) => ({ id, isSystem: false }))),
+          scope
+        );
     const sortedResults = selectPassages(
       resultsByGroup.map((group) => withPriorities(group, priorities)),
       { threshold: profile.threshold, allowCreatedAt: !isSystem },

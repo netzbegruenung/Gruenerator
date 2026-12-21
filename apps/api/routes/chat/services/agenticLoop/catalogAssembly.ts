@@ -618,6 +618,9 @@ export async function assembleToolCatalog(
             'blog_artikel_schreiben',
             'blog_artikel_veroeffentlichen',
             'blog_artikel_loeschen',
+            'chatbot_lesen',
+            'chatbot_einrichten',
+            'chatbot_entfernen',
           ]
         : []),
       // Im Website-Assistenten (/sites/erstellen) entsteht die Website im Gespräch.

@@ -138,6 +138,7 @@ import { mountCampaignCanvasContractRouter } from './routes/sharepic/sharepic_ca
 import imagineLabelCanvasRoute from './routes/sharepic/sharepic_canvas/imagine_label_canvas.js';
 import { mountSharepicMailContractRouter } from './routes/sharepicMail/sharepicMailContractRouter.js';
 import { mountSheetsContractRouter } from './routes/sheets/sheetsContractRouter.js';
+import { mountChatbotsContractRouter } from './routes/sites/chatbotsContractRouter.js';
 import { mountSiteBlogContractRouter } from './routes/sites/siteBlogContractRouter.js';
 import { mountSitesContractRouter } from './routes/sites/sitesContractRouter.js';
 import { mountSkillPromptContractRouter } from './routes/skills/skillPromptContractRouter.js';
@@ -1292,6 +1293,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/sites/generate', requireSitesAccess, aiGenerationLimiter, requireAiConsent);
   mountSitesContractRouter(app);
   mountSiteBlogContractRouter(app);
+  // The Chatbots of a person; each route gates itself (`mayUseChatbots`, 404 without).
+  app.use('/api/chatbots', standardMutationLimiter, requireAuth);
+  mountChatbotsContractRouter(app);
   app.use('/api/flux/green-edit', aiGenerationLimiter, fluxImageEditingRoute);
   // ts-rest contract router for image editing (multi-reference). requireAuth +
   // limiter run at the prefix because createExpressEndpoints registers
