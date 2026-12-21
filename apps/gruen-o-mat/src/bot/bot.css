@@ -2,3 +2,10 @@
 
 /* The „Vorschläge" menu comes from @gruenerator/ui, which the chat stylesheet does not scan. */
 @source "../../../../packages/ui/src/components/dropdown-menu.tsx";
+/* The footer and page frame are rendered by the server in BotDocument. */
+@source "../../../../packages/sites-design/src/document/BotDocument.tsx";
+
+/* The Grün-O-Mat's #root fills the viewport; here the server's footer shares it. */
+#root {
+  min-height: 0;
+}

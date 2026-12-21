@@ -29,13 +29,12 @@ export interface BotAppAssets {
 }
 
 /** The app's start data; `<` escaped so no value can close the script element. */
-function botConfigJson(chat: SiteChatView, chatPath: string, datenschutzPath: string): string {
+function botConfigJson(chat: SiteChatView, chatPath: string): string {
   return JSON.stringify({
     name: chat.name,
     greeting: chat.greeting,
     suggestions: chat.suggestions,
     chatPath,
-    datenschutzPath,
     token: chat.token ?? '',
   }).replace(/</g, '\\u003c');
 }
@@ -92,10 +91,14 @@ export function BotDocument({
           </>
         )}
       </head>
-      <body>
+      <body
+        className={
+          document === 'chat' ? 'flex h-dvh flex-col bg-background text-foreground' : undefined
+        }
+      >
         {document === 'chat' ? (
           <>
-            <div id="root" />
+            <div id="root" className="min-h-0 flex-1" />
             <noscript>
               <p>{`${chat.name} braucht JavaScript.`}</p>
             </noscript>
@@ -103,9 +106,20 @@ export function BotDocument({
               id="bot-config"
               type="application/json"
               dangerouslySetInnerHTML={{
-                __html: botConfigJson(chat, chatPath, datenschutzPath),
+                __html: botConfigJson(chat, chatPath),
               }}
             />
+            {/* Rendered here, not by the app: the link never passes through page data. The composer already says that answers can be wrong. */}
+            <footer className="flex items-center justify-center border-t border-border px-4 py-2">
+              <a
+                href={datenschutzPath}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-foreground-muted underline underline-offset-2 transition-colors hover:text-foreground"
+              >
+                Datenschutz
+              </a>
+            </footer>
             <script type="module" src={app?.scriptSrc} />
           </>
         ) : (

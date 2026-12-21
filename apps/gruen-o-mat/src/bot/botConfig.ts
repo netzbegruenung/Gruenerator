@@ -8,7 +8,6 @@ export interface BotConfig {
   suggestions: string[];
   /** Where questions are posted: `/bot/<slug>` or `<Website>/chat`. */
   chatPath: string;
-  datenschutzPath: string;
   /** The page's signed token; the server answers only with it. */
   token: string;
 }
@@ -17,7 +16,7 @@ export const BOT_CONFIG_ID = 'bot-config';
 
 const str = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 
-/** Only a path on this site: the values become a link and a fetch target, never `javascript:` or another host. */
+/** Only a path on this site: it becomes the fetch target, never another host. */
 const SAME_SITE_PATH = /^\/(?!\/)[^\s\\]*$/;
 const sameSitePath = (value: unknown): string | null => {
   const path = str(value);
@@ -35,9 +34,8 @@ export function readBotConfig(doc: Document): BotConfig | null {
   }
   const name = str(data.name);
   const chatPath = sameSitePath(data.chatPath);
-  const datenschutzPath = sameSitePath(data.datenschutzPath);
   const token = str(data.token);
-  if (!name || !chatPath || !datenschutzPath || !token) return null;
+  if (!name || !chatPath || !token) return null;
   return {
     name,
     greeting: str(data.greeting) ?? '',
@@ -45,7 +43,6 @@ export function readBotConfig(doc: Document): BotConfig | null {
       ? data.suggestions.filter((s): s is string => typeof s === 'string')
       : [],
     chatPath,
-    datenschutzPath,
     token,
   };
 }

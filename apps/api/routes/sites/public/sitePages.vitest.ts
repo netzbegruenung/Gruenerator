@@ -321,7 +321,7 @@ describe('Chatbot', () => {
     expect(res.status).toBe(200);
     expect(html).toContain(`src="${assets.botApp!.scriptSrc}"`);
     expect(html).toContain('"chatPath":"/anna/chat"');
-    expect(html).toContain('"datenschutzPath":"/anna/datenschutz"');
+    expect(html).toContain('href="/anna/datenschutz"');
     expect(html).toContain('"token":"1800000000000.sig"');
     expect(res.headers.get('cache-control')).toBe('private, max-age=300');
     const csp = res.headers.get('content-security-policy');
@@ -396,7 +396,7 @@ describe('Chatbot', () => {
       expect(res.status).toBe(200);
       expect(html).toContain('"token":"1800000000000.sig"');
       expect(html).toContain('"chatPath":"/bot/frag-anna-aB12cD"');
-      expect(html).toContain('"datenschutzPath":"/bot/frag-anna-aB12cD/datenschutz"');
+      expect(html).toContain('href="/bot/frag-anna-aB12cD/datenschutz"');
       expect(html).toContain('<title>Frag Anna</title>');
       expect(html).toContain(`src="${assets.botApp!.scriptSrc}"`);
       expect(html).toContain(`href="${assets.botApp!.styleHref}"`);
