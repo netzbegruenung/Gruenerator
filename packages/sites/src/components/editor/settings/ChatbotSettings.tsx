@@ -42,7 +42,11 @@ function todayLine(data: SiteChatbotResponse, today: string): string {
   const asked = row?.questions ?? 0;
   const week = data.usage.reduce((sum, day) => sum + day.questions, 0);
   const open = data.usage.reduce((sum, day) => sum + day.unanswered, 0);
-  return `Heute ${asked} von ${data.limits.perBotPerDay} Fragen · 7 Tage: ${week} Fragen, ${open} ohne Antwort aus deinen Notebooks`;
+  const helpful = data.usage.reduce((sum, day) => sum + day.helpful, 0);
+  const notHelpful = data.usage.reduce((sum, day) => sum + day.not_helpful, 0);
+  const votes =
+    helpful + notHelpful > 0 ? ` · ${helpful} hilfreich, ${notHelpful} nicht hilfreich` : '';
+  return `Heute ${asked} von ${data.limits.perBotPerDay} Fragen · 7 Tage: ${week} Fragen, ${open} ohne Antwort aus deinen Notebooks${votes}`;
 }
 
 const berlinToday = () =>
