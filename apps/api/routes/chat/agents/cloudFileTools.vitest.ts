@@ -11,6 +11,8 @@ import { NextcloudHttpError } from '../../../services/api-clients/nextcloudApiCl
 import { createSourceRegistry } from '../services/agenticLoop/sourceRegistry.js';
 
 import { CloudAccessError } from '../../../services/files/index.js';
+import { NoTextExtractedError } from '../../../services/OcrService/errors.js';
+import { ocrService } from '../../../services/OcrService/index.js';
 import { makeCloudFilesTool, type AttachedNotebookFolder } from './cloudFileTools.js';
 
 // `emitToolConfirmAction` legt die Karte in Redis ab. Ohne erreichbares Redis
@@ -353,6 +355,27 @@ describe('read', () => {
     });
     const result = await run({ action: 'read', path: 'leer.txt' });
     expect(String(result.error)).toContain('kein Text');
+  });
+
+  it('says the same in German when OCR finds no text in a scan (#6823)', async () => {
+    const spy = vi
+      .spyOn(ocrService, 'extractTextFromDocument')
+      .mockRejectedValue(new NoTextExtractedError());
+    try {
+      const { run, notes } = makeCtx({
+        read: async () => ({
+          buffer: Buffer.from('%PDF-1.4'),
+          mimeType: 'application/pdf',
+          size: 8,
+        }),
+      });
+      const result = await run({ action: 'read', path: 'scan.pdf' });
+      expect(String(result.error)).toContain('ließ sich kein Text gewinnen');
+      expect(String(result.error)).not.toMatch(/Mistral|No text extracted/);
+      expect(notes.map(([, content]) => content).join('\n')).not.toMatch(/Mistral/);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('needs a path', async () => {
