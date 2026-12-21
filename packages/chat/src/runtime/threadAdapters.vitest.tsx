@@ -122,6 +122,37 @@ describe('useGrueneratorThreadAdapters (unstable_useAdapters)', () => {
     expect(useAgentStore.getState().threadRouteError).toBe(false);
   });
 
+  it('does not overwrite messages sent after a failed load when retrying', async () => {
+    let online = false;
+    useChatConfigStore.getState().configure({
+      fetch: async (url: string) => {
+        if (!online) throw new TypeError('Failed to fetch');
+        const threadId = new URL(url, 'http://test').searchParams.get('threadId') ?? '';
+        return new Response(
+          JSON.stringify([{ id: `${threadId}-1`, role: 'user', content: MESSAGES[threadId] }]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      },
+    });
+
+    const runtime = mountRuntime();
+    await waitFor(() => expect(runtime.threads.getState().threadIds).toContain('thread-a'));
+    await act(async () => {
+      await runtime.threads.switchToThread('thread-a');
+    });
+    await waitFor(() => expect(useAgentStore.getState().threadRouteError).toBe(true));
+
+    await act(async () => {
+      runtime.thread.append({ role: 'user', content: [{ type: 'text', text: 'Neu' }] });
+    });
+    await waitFor(() => expect(mainThreadText(runtime)).toContain('Neu'));
+
+    online = true;
+    act(() => useAgentStore.getState().retryThreadRoute());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(mainThreadText(runtime)).toContain('Neu');
+  });
+
   it('loads the opened thread’s own history, also after a switch', async () => {
     const requested: string[] = [];
     useChatConfigStore.getState().configure({

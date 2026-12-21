@@ -70,8 +70,19 @@ export function clearDraft(remoteId: string): void {
   storage()?.removeItem(keyOf(remoteId));
 }
 
+let generation = 0;
+
+/**
+ * Zählt die Aufrufe von `clearAllDrafts`. Ein entprellter Schreibvorgang aus
+ * einer älteren Generation (getippt, dann abgemeldet) wird verworfen.
+ */
+export function draftGeneration(): number {
+  return generation;
+}
+
 /** Beim Abmelden: kein Entwurf überlebt das Konto auf einem geteilten Rechner. */
 export function clearAllDrafts(): void {
+  generation += 1;
   const store = storage();
   if (!store) return;
   const keys: string[] = [];

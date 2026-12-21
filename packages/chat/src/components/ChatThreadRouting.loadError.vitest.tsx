@@ -149,4 +149,39 @@ describe('ChatThreadRouting — a deep link that fails to load', () => {
     await waitFor(() => expect(mainRemoteId()).toBe(thread.id));
     expect(onGone).not.toHaveBeenCalled();
   });
+
+  it('keeps the banner when the history retry fails again', async () => {
+    const thread = threadOf('3b7d9f1e-5a2c-4d6e-8f0a-1b2c3d4e5f60', 'Hq8vLs');
+    const base = makeFetch(thread, { slug: 0 });
+    let historyFailures = 2;
+    useChatConfigStore.getState().configure({
+      fetch: async (url: string) => {
+        if (url.startsWith('/api/chat-service/messages')) {
+          if (historyFailures > 0) {
+            historyFailures -= 1;
+            throw new TypeError('Failed to fetch');
+          }
+          return new Response(JSON.stringify([{ id: 'm1', role: 'user', content: 'Hallo' }]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return base(url);
+      },
+      onUnauthorized: () => {},
+    });
+    const user = userEvent.setup();
+
+    render(<Host slug={thread.slugSuffix} onGone={() => {}} />);
+    await screen.findByText('Chat konnte nicht geladen werden');
+
+    await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    await waitFor(() => expect(historyFailures).toBe(0));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByText('Chat konnte nicht geladen werden')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    await waitFor(() => expect(auiBox.current?.thread().getState().messages.length).toBe(1));
+    expect(screen.queryByText('Chat konnte nicht geladen werden')).toBeNull();
+  });
 });

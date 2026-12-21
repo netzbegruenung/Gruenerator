@@ -1,7 +1,7 @@
 import { useAui, useAuiEvent, useAuiState } from '@assistant-ui/react';
 import { useEffect, useRef } from 'react';
 
-import { clearDraft, loadDraft, saveDraft } from '../lib/composerDrafts';
+import { clearDraft, draftGeneration, loadDraft, saveDraft } from '../lib/composerDrafts';
 import { isThreadTemporary } from '../runtime/GrueneratorThreadListAdapter';
 
 const SAVE_DEBOUNCE_MS = 300;
@@ -25,7 +25,7 @@ export function useComposerDraftPersistence(): void {
 
   const current = useRef({ threadId, remoteId });
   current.current = { threadId, remoteId };
-  const pending = useRef<{ remoteId: string; text: string } | null>(null);
+  const pending = useRef<{ remoteId: string; text: string; generation: number } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const flush = () => {
@@ -33,7 +33,7 @@ export function useComposerDraftPersistence(): void {
     timer.current = null;
     const next = pending.current;
     pending.current = null;
-    if (next) saveDraft(next.remoteId, next.text);
+    if (next && next.generation === draftGeneration()) saveDraft(next.remoteId, next.text);
   };
 
   // Ein Thread-Wechsel mitten im Entprellen schreibt den Entwurf noch unter
@@ -50,7 +50,11 @@ export function useComposerDraftPersistence(): void {
       case 'user':
       case 'recall':
       case 'return':
-        pending.current = { remoteId: activeRemoteId, text: event.text };
+        pending.current = {
+          remoteId: activeRemoteId,
+          text: event.text,
+          generation: draftGeneration(),
+        };
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(flush, SAVE_DEBOUNCE_MS);
         return;

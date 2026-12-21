@@ -105,17 +105,21 @@ export function useGrueneratorThreadAdapters() {
         const remoteId = failedLoad.current;
         if (!remoteId || state.threadRouteRetry === prev.threadRouteRetry) return;
         failedLoad.current = null;
+        // Sent in the meantime: the thread is live again, and importing the
+        // server rows would replace what it shows (also checked after the await).
+        const blankThread = () => {
+          const thread = auiRef.current.thread();
+          return thread.getState().messages.length === 0 ? thread : null;
+        };
+        if (!blankThread()) return;
         const url = `${useChatConfigStore.getState().endpoints.messages}?threadId=${remoteId}`;
-        reloadSavedThread(
-          () => auiRef.current.thread(),
-          chatApiClient,
-          url,
-          convertToThreadMessageLike
-        ).catch((error: unknown) => {
-          console.error('Error reloading messages:', error);
-          failedLoad.current = remoteId;
-          useAgentStore.getState().setThreadRouteError(true);
-        });
+        reloadSavedThread(blankThread, chatApiClient, url, convertToThreadMessageLike).catch(
+          (error: unknown) => {
+            console.error('Error reloading messages:', error);
+            failedLoad.current = remoteId;
+            useAgentStore.getState().setThreadRouteError(true);
+          }
+        );
       }),
     [auiRef]
   );

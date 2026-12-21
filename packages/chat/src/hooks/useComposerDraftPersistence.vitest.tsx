@@ -16,7 +16,7 @@ import { act, render, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { loadDraft, saveDraft } from '../lib/composerDrafts';
+import { clearAllDrafts, loadDraft, saveDraft } from '../lib/composerDrafts';
 
 import { useComposerDraftPersistence } from './useComposerDraftPersistence';
 
@@ -116,6 +116,16 @@ describe('useComposerDraftPersistence', () => {
     type(runtime, 'Halbfertig');
     await waitFor(() => expect(loadDraft('thread-a')).toBe('Halbfertig'), { timeout: 2000 });
     expect(loadDraft('thread-b')).toBeNull();
+  });
+
+  it('drops a pending write when all drafts are cleared (logout mid-typing)', async () => {
+    const runtime = await mount();
+    await open(runtime, 'thread-a');
+    type(runtime, 'Nach dem Abmelden weg');
+    await act(async () => {});
+    clearAllDrafts();
+    await new Promise((r) => setTimeout(r, 500));
+    expect(loadDraft('thread-a')).toBeNull();
   });
 
   it('clears the draft on send', async () => {
