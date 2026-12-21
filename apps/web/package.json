@@ -89,7 +89,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@babel/core": "7.29.17",
-    "@ggraphic/editor": "0.1.0-alpha.38",
+    "@ggraphic/editor": "0.1.0-alpha.39",
     "@gruenerator/eslint-config": "workspace:*",
     "@playwright/test": "^1.66.0",
     "@rolldown/plugin-babel": "^0.3.2",

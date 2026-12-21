@@ -56,6 +56,7 @@ export type SettingsTab =
   | 'briefe'
   | 'reisekosten'
   | 'erinnerungen'
+  | 'modelle'
   | 'benachrichtigungen'
   | 'wolke'
   | 'websites'
@@ -453,6 +454,26 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     title: 'Von selbst merken',
     description:
       'Der Grünerator liest ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich. Anhänge und lange eingefügte Texte liest er dafür nicht. Was er behalten hat, findest du unten mit dem Filter „Automatisch“; dort kannst du es ändern oder löschen.',
+  },
+  {
+    id: 'modelle.standard',
+    tab: 'modelle',
+    title: 'Standardmodell',
+    description:
+      'Mit welchem Tier ein neuer Chat startet. Eine Wahl im Chat gilt weiter, bis du die Seite neu lädst.',
+  },
+  {
+    id: 'modelle.stufen',
+    tab: 'modelle',
+    title: 'Stufen',
+    description:
+      'Welches Modell hinter Supergrün, Speed und Ultra steht, ob es vor der Antwort nachdenkt und welche Tiere im Chat zur Wahl stehen. Automatisch denkt es bei Recherchen, Vergleichen und ausführlichen Aufträgen, Gründlich bei jeder Antwort (10 bis 30 Sekunden länger), Schnell so wenig wie möglich. Bienenelfe denkt nie, weil es sonst die Antwort nicht rechtzeitig schafft. Ausgewogen ist immer dabei; Panda und Test erscheinen nur nach Freischaltung.',
+  },
+  {
+    id: 'modelle.bilder',
+    tab: 'modelle',
+    title: 'Bildmodell',
+    description: 'Womit der Grünerator Bilder malt, wenn du nichts anderes sagst.',
   },
   {
     id: 'tagesbriefing.schalter',

@@ -30,6 +30,7 @@ import {
 import {
   PiBank,
   PiBrain,
+  PiCpu,
   PiEnvelopeSimple,
   PiIdentificationBadge,
   PiPaintBrushBroad,
@@ -120,6 +121,7 @@ const NAV: {
     icon: PiBrain,
     group: 'gruenerator',
   },
+  { value: 'modelle', label: 'KI-Modelle', icon: PiCpu, group: 'gruenerator' },
   { value: 'briefe', label: 'Briefe', icon: PiEnvelopeSimple, group: 'gruenerator' },
   { value: 'reisekosten', label: 'Reisekosten', icon: PiTrain, group: 'gruenerator' },
   {

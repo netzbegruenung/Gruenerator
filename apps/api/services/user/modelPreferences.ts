@@ -82,6 +82,22 @@ export async function getModelPreferencesForUser(
   return result;
 }
 
+/** Die Modelle, die dieses Konto einschalten darf: alle außer Panda und Test ohne Freigabe. */
+export async function getAvailableModelIds(
+  userId: string,
+  preloadedProfile?: UserProfile | null
+): Promise<TextModelId[]> {
+  const profile =
+    preloadedProfile !== undefined
+      ? preloadedProfile
+      : await getProfileService().getProfileById(userId);
+  const panda = isPandaEntitled(profile?.panda_enabled);
+  const test = await isTestLaneEntitled(userId, profile?.email);
+  return TEXT_MODEL_IDS.filter(
+    (id) => (id !== PANDA_MODEL_ID || panda) && (id !== TEST_MODEL_ID || test)
+  );
+}
+
 /**
  * Der unter einer Vendor-ID abgelegte Wert derselben Lane.
  *

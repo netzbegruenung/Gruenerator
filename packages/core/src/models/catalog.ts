@@ -192,7 +192,7 @@ export const MODEL_OPTIONS: ModelOption[] = [
     // F1: the ids `flux-pro`/`flux-max` stay; since 10/2026 both are FLUX 3.
     id: 'flux-pro',
     family: 'flux',
-    name: '⭐ FLUX 3',
+    name: 'FLUX 3',
     description: 'Ausgewogener Standard (1 Bild)',
     backend: 'hosted',
     modelPath: FLUX3_MODEL_PATH,
@@ -206,7 +206,7 @@ export const MODEL_OPTIONS: ModelOption[] = [
     modality: 'image',
     id: 'flux-klein',
     family: 'flux',
-    name: '⭐ Flux Klein',
+    name: 'Flux Klein',
     description: 'Schnell & günstig (½ Bild)',
     backend: 'hosted',
     modelPath: '/v1/flux-2-klein-9b',
@@ -220,7 +220,7 @@ export const MODEL_OPTIONS: ModelOption[] = [
     modality: 'image',
     id: 'flux-max',
     family: 'flux',
-    name: '⭐ FLUX 3 (2K)',
+    name: 'FLUX 3 (2K)',
     description: 'Höchste Auflösung (2 Bilder)',
     backend: 'hosted',
     modelPath: FLUX3_MODEL_PATH,
@@ -236,7 +236,7 @@ export const MODEL_OPTIONS: ModelOption[] = [
     // 2026-09-30). The ID resolves to Melious.
     id: 'regolo-image',
     family: 'melious',
-    name: '🌿 FLUX.2 [klein]',
+    name: 'FLUX.2 [klein]',
     description: 'Melious-Fallback für Bilder',
     backend: 'melious',
     costMultiplier: 1,
@@ -246,7 +246,7 @@ export const MODEL_OPTIONS: ModelOption[] = [
 ];
 
 export const IMAGE_FAMILIES: ImageFamilyOption[] = [
-  { id: 'flux', name: '⭐ Flux', description: 'Black Forest Labs (EU)', region: 'eu' },
+  { id: 'flux', name: 'Flux', description: 'Black Forest Labs (EU)', region: 'eu' },
   {
     id: 'melious',
     name: '🌿 Melious',

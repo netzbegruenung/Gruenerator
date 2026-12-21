@@ -58,7 +58,16 @@
 .canvas-title-on-bar {
   display: flex;
   min-width: 0;
+  max-width: 100%;
   color: #ffffff;
+}
+
+/* The pill shrinks to the bar's middle and truncates, as the inline title did: on a phone the middle
+   is about 100px between the back arrow and undo/redo. */
+.canvas-title-on-bar .ec-title-heading,
+.canvas-title-on-bar .ec-title {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .canvas-title-on-bar .ec-title-heading,

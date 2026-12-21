@@ -167,6 +167,7 @@ const TAB_SKELETONS: Record<SettingsTab, () => React.ReactElement> = {
   briefe: () => <SettingsCardsSkeleton cards={2} />,
   reisekosten: () => <SettingsFormSkeleton />,
   erinnerungen: () => <SettingsCardsSkeleton cards={4} />,
+  modelle: () => <SettingsRowsSkeleton rows={6} />,
   benachrichtigungen: () => <SettingsRowsSkeleton rows={2} />,
   wolke: () => <SettingsCardsSkeleton cards={2} />,
   websites: () => <SettingsCardsSkeleton cards={2} />,

@@ -7,6 +7,7 @@
  * - Streaming text via SSE with first-token deadline + cross-provider fallback
  */
 
+import { tierOfLaneId } from '@gruenerator/core/models';
 import { streamText, type ModelMessage, type LanguageModel } from 'ai';
 
 import { GemmaChannelLoopError } from '../../../services/ai/gemmaChannelFilter.js';
@@ -231,9 +232,11 @@ const POLICY_GRADED_SELECTIONS: ReadonlySet<string> = new Set(['gruenerator-ultr
  */
 // „Test" ebenso: Bienenelfe denkt sonst über Kleinigkeiten bis an die Frist
 // (19.12.2026, Sharepic-Entwurf mit `medium`: 30–40k Zeichen Denken).
+// Ebenso Bienenelfe als Wahl hinter Supergrün (Einstellungen → KI-Modelle).
 const NO_REASONING_SELECTIONS: ReadonlySet<string> = new Set([
   'gruenerator-speed',
   'gruenerator-test',
+  'gruenerator-small:bienenelfe',
 ]);
 
 /**
@@ -337,9 +340,12 @@ export async function resolveModel(
     resolvedId = modelId;
     contextWindow = requested.contextWindow;
     if (requested.sibling) sibling = requested.sibling;
-    if (modelId && POLICY_GRADED_SELECTIONS.has(modelId)) {
+    if (modelId && POLICY_GRADED_SELECTIONS.has(tierOfLaneId(modelId))) {
       reasoningEffort = policySelection().reasoning;
-    } else if (modelId && NO_REASONING_SELECTIONS.has(modelId)) {
+    } else if (
+      modelId &&
+      (NO_REASONING_SELECTIONS.has(modelId) || NO_REASONING_SELECTIONS.has(tierOfLaneId(modelId)))
+    ) {
       reasoningEffort = 'off';
     }
     log.info(

@@ -5,6 +5,7 @@ import {
   HOST_CAPABILITY_EDITOR_PRIMARY_ACTION,
   HOST_CAPABILITY_FILE_TRANSFER,
   HOST_CAPABILITY_PAGE_CHROME,
+  HOST_CAPABILITY_PAGE_DICTATION,
   HOST_CAPABILITY_REQUEST_CLOSE,
   HOST_CAPABILITY_SHARE,
   hostCapabilitiesScript,
@@ -78,6 +79,7 @@ const HOST_CAPABILITIES_SCRIPT = hostCapabilitiesScript([
   HOST_CAPABILITY_EDITOR_DICTATION,
   HOST_CAPABILITY_FILE_TRANSFER,
   HOST_CAPABILITY_PAGE_CHROME,
+  HOST_CAPABILITY_PAGE_DICTATION,
 ]);
 
 /** How long hardware back waits for the page's `CLOSE`; its own flush bounds itself at 1 s. */
@@ -245,6 +247,11 @@ export default function WebViewerScreen() {
       ),
     [toggleSpeech, sendToPage]
   );
+  // A page with its own header starts dictation from its mic button (`DICTATE_TOGGLE`) and shows
+  // whether it listens.
+  useEffect(() => {
+    sendToPage({ type: 'DICTATION_STATE', listening: isListening });
+  }, [isListening, sendToPage]);
   const sendCommand = useCallback(
     (command: EditorCommand) => sendToPage({ type: 'EDITOR_COMMAND', command }),
     [sendToPage]
@@ -376,6 +383,10 @@ export default function WebViewerScreen() {
         setPageChrome(message.active);
         return;
       }
+      if (message.type === 'DICTATE_TOGGLE') {
+        dictate();
+        return;
+      }
       if (message.type === 'EDITOR_STATE') {
         const { type: _type, ...state } = message;
         setEditorBar(state);
@@ -409,7 +420,7 @@ export default function WebViewerScreen() {
         });
       }
     },
-    [closeRequest, shareQueue]
+    [closeRequest, shareQueue, dictate]
   );
 
   if (!path) {

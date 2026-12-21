@@ -996,10 +996,15 @@ export function formatTabularComputeGuidance(
 
 Die Berechnung über die angehängte Tabelle wurde bereits per Code ausgeführt (siehe BERECHNUNGSERGEBNIS unten). Übernimm die Werte EXAKT und formuliere eine kurze, klare Antwort. Gib KEINEN Code-Block aus und rechne NICHT selbst nach.`;
   }
+  // Tool turn: the agentic loop mounts `tabelle_auswerten` (approval-gated,
+  // result returns to the loop) — in the browser or, for a client without
+  // Python, in the server sandbox. Same predicate as the catalog. No python
+  // block in the answer: fenced blocks only run on click (c12f94316a).
+  const toolTurn = opts.loop === true && isTabelleAuswertenMountable(state);
   // Client cannot execute Python (mobile/voice declare no run_python client
-  // tool). A python block would render there but never run — steer the model
-  // to derive the answer from the attached document context instead.
-  if (!state.clientCanRunPython) {
+  // tool) and no tool runs it either. A python block would render there but
+  // never run — steer the model to derive the answer from the document context.
+  if (!state.clientCanRunPython && !toolTurn) {
     return `
 
 ## TABELLENDATEN — OHNE CODE-AUSFÜHRUNG RECHNEN
@@ -1011,10 +1016,7 @@ Der*die Nutzer*in hat eine Tabelle (CSV/Excel/ODS) angehängt. Auf diesem Gerät
 - Soll die Tabelle AUSGEFÜLLT werden (Werte eintragen, Vorlage befüllen), geht das auf diesem Gerät nicht: sag kurz, dass das Ausfüllen und der Download der fertigen Datei derzeit nur im Browser (Web-Version) funktioniert, und nenne stattdessen die Werte, die einzutragen wären.
 - Wurde bereits ein BERECHNUNGSERGEBNIS geliefert (siehe unten), übernimm dessen Werte EXAKT und rechne nicht neu.`;
   }
-  // Tool turn: the agentic loop mounts `tabelle_auswerten` (approval-gated,
-  // result returns to the loop) — same predicate as the catalog. No python
-  // block in the answer: fenced blocks only run on click (c12f94316a).
-  if (opts.loop === true && isTabelleAuswertenMountable(state)) {
+  if (toolTurn) {
     return `
 
 ## TABELLENDATEN — MIT DEM WERKZEUG RECHNEN

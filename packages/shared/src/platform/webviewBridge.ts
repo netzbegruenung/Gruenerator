@@ -126,6 +126,13 @@ export const HOST_CAPABILITY_PAGE_CHROME = 'pageChrome';
  */
 export const HOST_CAPABILITY_EDITOR_DICTATION = 'editorDictation';
 
+/**
+ * Dictation for a page that draws its own header (`PAGE_CHROME`), where the host's bar and its mic
+ * button are hidden: the page's mic button sends `DICTATE_TOGGLE`, the host recognises speech on
+ * the device, answers with `DICTATION_STATE` and sends the text as `EDITOR_INSERT_TEXT`.
+ */
+export const HOST_CAPABILITY_PAGE_DICTATION = 'pageDictation';
+
 /** Longest `text` an `EDITOR_INSERT_TEXT` may carry; the parser rejects more. */
 export const EDITOR_INSERT_TEXT_MAX_LENGTH = 4000;
 
@@ -299,6 +306,13 @@ export type WebViewOutboundMessage =
     }
   | {
       /**
+       * The page's mic button: start dictation, or stop it while it runs. Only sent when the host
+       * announced `HOST_CAPABILITY_PAGE_DICTATION`.
+       */
+      type: 'DICTATE_TOGGLE';
+    }
+  | {
+      /**
        * What the host's native editor bar shows. Sent whenever any field
        * changes; only when the host announced `HOST_CAPABILITY_EDITOR_CHROME`.
        */
@@ -444,6 +458,11 @@ export type WebViewInboundMessage =
        */
       type: 'EDITOR_INSERT_TEXT';
       text: string;
+    }
+  | {
+      /** Whether the host's dictation is listening, after a `DICTATE_TOGGLE` and when it ends. */
+      type: 'DICTATION_STATE';
+      listening: boolean;
     }
   | {
       /** The user picked an entry of the host's "…" menu; `id` is one from `EDITOR_STATE.actions`. */
