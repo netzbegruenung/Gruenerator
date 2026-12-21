@@ -1,4 +1,8 @@
-import { type SiteListItem, type SiteRole } from '@gruenerator/contracts';
+import {
+  siteChatbotSettingsSchema,
+  type SiteListItem,
+  type SiteRole,
+} from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
@@ -196,4 +200,48 @@ export function useSiteSharingMutations(id: string) {
     onSuccess: refresh,
   });
   return { setRole, removeMember, setGroup, removeGroup };
+}
+
+export const CHATBOTS_QUERY_KEY = ['sites', 'chatbots'] as const;
+
+/**
+ * The person's Chatbots (own ones and those of Websites she administers). `null` when Chatbots are
+ * not available to her (the API answers 404 then); the screen shows no section.
+ */
+export function useChatbotList() {
+  return useQuery({
+    queryKey: CHATBOTS_QUERY_KEY,
+    queryFn: async () => {
+      const res = await getContractsClient().chatbots.listChatbots();
+      if (res.status === 404) return null;
+      if (res.status !== 200) throw new Error('Chatbots konnten nicht geladen werden');
+      return res.body;
+    },
+  });
+}
+
+/**
+ * Switches a Chatbot on or off. The API takes only the full settings, so the current ones are
+ * read first and sent back with `enabled` changed; everything else stays as the editor left it.
+ */
+export function useSetChatbotEnabled() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, enabled }: { id: string; enabled: boolean }) => {
+      const client = getContractsClient().chatbots;
+      const current = await client.getChatbot({ params: { id } });
+      if (current.status !== 200 || !current.body.chatbot) {
+        throw new Error('Der Chatbot konnte nicht geladen werden');
+      }
+      const res = await client.setChatbot({
+        params: { id },
+        body: siteChatbotSettingsSchema.parse({ ...current.body.chatbot, enabled }),
+      });
+      if (res.status !== 200) {
+        const error = (res.body as { error?: string } | null)?.error;
+        throw new Error(error ?? 'Der Chatbot konnte nicht geändert werden');
+      }
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: CHATBOTS_QUERY_KEY }),
+  });
 }
