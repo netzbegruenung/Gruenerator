@@ -40,6 +40,16 @@ vi.mock('../services/postResponseService.js', async (orig) => {
   const { postResponseMock } = await import('./harness/mocks.js');
   return postResponseMock((await orig()) as Record<string, unknown>);
 });
+// The Baum budget lives in Redis, which CI does not run: without this the reservation
+// fails closed and a forced @deepresearch turn falls back to a plain search (#6803).
+vi.mock('../services/deepResearchQuota.js', async (orig) => ({
+  ...((await orig()) as Record<string, unknown>),
+  reserveDeepResearch: async () => ({
+    ok: true,
+    status: { day: '2026-12-21', used: 1, limit: 10, unlimited: false },
+  }),
+  releaseDeepResearch: async () => {},
+}));
 vi.mock('../services/pipelineStateStore.js', async () => {
   const { pipelineStateStoreMock } = await import('./harness/mocks.js');
   return pipelineStateStoreMock();

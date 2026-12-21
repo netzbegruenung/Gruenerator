@@ -129,7 +129,7 @@ beforeEach(() => {
   // The hook keeps the last overview per notebook; each test answers for itself.
   localStorage.clear();
   useNotebookStore.setState({ activeFilters: {} });
-  // Not an admin unless a test says so: Wrapped is admin only for now.
+  // Not an admin: Wrapped is open to everyone since #6802.
   useAuthStore.setState({ user: { id: 'u', is_admin: false } as never });
   pollParliaments.length = 0;
   server.use(
@@ -171,8 +171,6 @@ describe('NotebookOverviewPage', () => {
   });
 
   it('links the Wrapped story only when the edition has one for this LV', async () => {
-    // Wrapped is admin only for now (adminToolsGate).
-    useAuthStore.setState({ user: { id: 'u', is_admin: true } as never });
     const index = (stories: Array<{ lvId: string; name: string }>) => ({
       edition: '2026',
       from: '2026-01-01',
@@ -193,22 +191,6 @@ describe('NotebookOverviewPage', () => {
       'href',
       '/wrapped/mecklenburg-vorpommern'
     );
-  });
-
-  it('hides the Wrapped link from everyone but instance admins for now', async () => {
-    const asked = vi.fn();
-    server.use(
-      http.get(ENDPOINT('mecklenburg-vorpommern-system'), () => HttpResponse.json(overview())),
-      http.get('http://localhost/api/wrapped', () => {
-        asked();
-        return HttpResponse.json({}, { status: 403 });
-      })
-    );
-    renderAt('/notebooks/mecklenburg-vorpommern/uebersicht');
-
-    expect(await screen.findByRole('heading', { name: 'Aktivität' })).toBeVisible();
-    expect(screen.queryByRole('link', { name: /Wrapped/ })).toBeNull();
-    expect(asked).not.toHaveBeenCalled();
   });
 
   it('renders the exact figures, without an agents card', async () => {
