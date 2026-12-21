@@ -83,6 +83,32 @@ import type { StreamMetadata } from '../hooks/useChatGraphStream';
  * `aui` goes through a ref so every call sees the current `threadListItem`
  * (resolve lazily, never capture at mount).
  */
+/**
+ * A saved thread's history, as load() and the retry banner both need it: the
+ * rows without a still-running turn (that one is resumed, not imported), and
+ * the queued greeting when the thread has nothing else to show.
+ */
+async function fetchSavedHistory(remoteId: string) {
+  const { endpoints } = useChatConfigStore.getState();
+  const loaded = await chatApiClient.get<LoadedMessage[]>(
+    `${endpoints.messages}?threadId=${remoteId}`
+  );
+  const { rows, live } = splitLiveTurn(loaded);
+  let messages = convertToThreadMessageLike(rows);
+  const initialMsg = useAgentStore.getState().pendingInitialAssistantMessage;
+  if (messages.length === 0 && initialMsg) {
+    messages = [
+      {
+        role: 'assistant' as const,
+        content: [{ type: 'text' as const, text: initialMsg }],
+        id: `initial_${remoteId}`,
+      },
+    ];
+    useAgentStore.getState().setPendingInitialAssistantMessage(null);
+  }
+  return { messages, live };
+}
+
 export function useGrueneratorThreadAdapters() {
   const aui = useAui();
   const auiRef = useShimRef(aui);
@@ -112,14 +138,25 @@ export function useGrueneratorThreadAdapters() {
           return thread.getState().messages.length === 0 ? thread : null;
         };
         if (!blankThread()) return;
-        const url = `${useChatConfigStore.getState().endpoints.messages}?threadId=${remoteId}`;
-        reloadSavedThread(blankThread, chatApiClient, url, convertToThreadMessageLike).catch(
-          (error: unknown) => {
+        // The same steps as load(): import the rows, then re-attach to a turn
+        // that is still running on the server.
+        fetchSavedHistory(remoteId)
+          .then(({ messages, live }) => {
+            const thread = blankThread();
+            if (!thread) return;
+            thread.import(ExportedMessageRepository.fromArray(messages));
+            if (!live) return;
+            thread.resumeRun({
+              // The imported head; the thread's state may not show it yet.
+              parentId: messages.at(-1)?.id ?? null,
+              stream: (options) => resumeChatTurn(live.streamId, live.partialText, options),
+            });
+          })
+          .catch((error: unknown) => {
             console.error('Error reloading messages:', error);
             failedLoad.current = remoteId;
             useAgentStore.getState().setThreadRouteError(true);
-          }
-        );
+          });
       }),
     [auiRef]
   );
@@ -127,7 +164,6 @@ export function useGrueneratorThreadAdapters() {
   const history = useShimMemo(
     () => ({
       async load() {
-        const { endpoints } = useChatConfigStore.getState();
         let remoteId: string | null;
         try {
           const itemState = auiRef.current.threadListItem.getState();
@@ -164,24 +200,8 @@ export function useGrueneratorThreadAdapters() {
           // response from the thread the user just left landed after the runtime
           // had settled elsewhere — and the URL then followed the wrong one.
           try {
-            const loaded = await chatApiClient.get<LoadedMessage[]>(
-              `${endpoints.messages}?threadId=${remoteId}`
-            );
-            const { rows: msgs, live } = splitLiveTurn(loaded);
+            const { messages: converted, live } = await fetchSavedHistory(remoteId);
             pendingResume.current = live;
-            let converted = convertToThreadMessageLike(msgs);
-
-            const initialMsg = useAgentStore.getState().pendingInitialAssistantMessage;
-            if (converted.length === 0 && initialMsg) {
-              converted = [
-                {
-                  role: 'assistant' as const,
-                  content: [{ type: 'text' as const, text: initialMsg }],
-                  id: `initial_${remoteId}`,
-                },
-              ];
-              useAgentStore.getState().setPendingInitialAssistantMessage(null);
-            }
 
             // Compaction state, thread settings and the interpreter's tabular
             // files are loaded by ThreadDataSyncEffect, which keys on the

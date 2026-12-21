@@ -211,4 +211,65 @@ describe('useGrueneratorThreadAdapters (unstable_useAdapters)', () => {
 
     await waitFor(() => expect(urls.some((u) => u.includes('/streams/live-1'))).toBe(true));
   });
+
+  it('re-attaches to a turn still running when the retry loads the history', async () => {
+    let online = false;
+    const urls: string[] = [];
+    useChatConfigStore.getState().configure({
+      fetch: async (url: string) => {
+        if (!online) throw new TypeError('Failed to fetch');
+        urls.push(url);
+        if (url.includes('/streams/')) return new Response(null, { status: 204 });
+        return new Response(
+          JSON.stringify([
+            { id: 'u1', role: 'user', content: 'Hallo' },
+            {
+              id: 'live-2',
+              role: 'assistant',
+              content: 'Teil',
+              metadata: { interrupted: true, live: true },
+            },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      },
+    });
+
+    const runtime = mountRuntime();
+    await waitFor(() => expect(runtime.threads.getState().threadIds).toContain('thread-a'));
+    await act(async () => {
+      await runtime.threads.switchToThread('thread-a');
+    });
+    await waitFor(() => expect(useAgentStore.getState().threadRouteError).toBe(true));
+
+    online = true;
+    act(() => useAgentStore.getState().retryThreadRoute());
+
+    await waitFor(() => expect(mainThreadText(runtime)).toContain('Hallo'));
+    await waitFor(() => expect(urls.some((u) => u.includes('/streams/live-2'))).toBe(true));
+  });
+
+  it('shows the queued assistant message when the retried thread is still empty', async () => {
+    let online = false;
+    useChatConfigStore.getState().configure({
+      fetch: async () => {
+        if (!online) throw new TypeError('Failed to fetch');
+        return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } });
+      },
+    });
+
+    const runtime = mountRuntime();
+    await waitFor(() => expect(runtime.threads.getState().threadIds).toContain('thread-a'));
+    await act(async () => {
+      await runtime.threads.switchToThread('thread-a');
+    });
+    await waitFor(() => expect(useAgentStore.getState().threadRouteError).toBe(true));
+
+    useAgentStore.getState().setPendingInitialAssistantMessage('Willkommen zurück');
+    online = true;
+    act(() => useAgentStore.getState().retryThreadRoute());
+
+    await waitFor(() => expect(mainThreadText(runtime)).toBe('Willkommen zurück'));
+    expect(useAgentStore.getState().pendingInitialAssistantMessage).toBeNull();
+  });
 });
