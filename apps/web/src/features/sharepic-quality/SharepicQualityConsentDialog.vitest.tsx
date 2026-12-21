@@ -13,7 +13,7 @@ import { promptSharepicQualityConsent, useSharepicQualityPrompt } from './sharep
 import { useAuthStore } from '@/stores/authStore';
 import { axe, renderWithProviders, screen, waitFor } from '@/test-utils';
 
-const setConsent = vi.fn((_granted: boolean) => Promise.resolve());
+const setConsent = vi.fn((_granted: boolean) => Promise.resolve(true));
 
 function signIn(consent: boolean | null) {
   useAuthStore.setState({
