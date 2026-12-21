@@ -1,5 +1,5 @@
 import { type PublicSiteChatbotTurn, SITE_CHATBOT_LIMITS } from '@gruenerator/contracts';
-import { Button, Input, Label } from '@gruenerator/ui';
+import { announce, Button, Input, Label, useAnnouncement } from '@gruenerator/ui';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { ChatbotTrialError, streamChatbotTrial, type TrialSource } from './chatbotTrialStream';
@@ -28,6 +28,9 @@ export function ChatbotTrial({ chatbotId, dirty }: { chatbotId: string; dirty: b
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Through the central announcer (#6266): the status line while it searches, the error at once.
+  useAnnouncement(status);
+  useAnnouncement(error, 'assertive');
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -53,11 +56,13 @@ export function ChatbotTrial({ chatbotId, dirty }: { chatbotId: string; dirty: b
         (event) => {
           if (event.type === 'status') setStatus(event.message);
           else if (event.type === 'delta') setDraft((prev) => prev + event.text);
-          else
+          else {
             setTurns((prev) => [
               ...prev,
               { question: text, answer: event.answer, sources: event.sources },
             ]);
+            announce(readable(event.answer));
+          }
         },
         abort.current.signal
       );
@@ -129,17 +134,13 @@ export function ChatbotTrial({ chatbotId, dirty }: { chatbotId: string; dirty: b
         </div>
       ))}
 
-      <div aria-live="polite" className="grid gap-xs">
+      <div className="grid gap-xs">
         {busy && (status || draft) && (
           <p className="m-0 whitespace-pre-wrap text-foreground">
             {draft ? readable(draft) : <span className={HINT}>{status}</span>}
           </p>
         )}
-        {error && (
-          <p role="alert" className="m-0 text-sm text-red-700 dark:text-red-400">
-            {error}
-          </p>
-        )}
+        {error && <p className="m-0 text-sm text-red-700 dark:text-red-400">{error}</p>}
       </div>
 
       {dirty ? (
