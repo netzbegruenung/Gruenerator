@@ -85,6 +85,7 @@ const PERSISTENT: Record<string, [number, string]> = {
   'packages/chat/src/components/message-parts/ImageGenerationFrame.tsx': [1, STATE],
   'packages/chat/src/components/message-parts/SharepicBloom.tsx': [1, STATE],
   'packages/chat/src/components/message-parts/VisualBlock.tsx': [1, STATE],
+  'packages/chat/src/components/thread/ThreadLoadErrorBanner.tsx': [1, STATE],
   'packages/chat/src/components/thread/ThreadLoadingSkeleton.tsx': [1, STATE],
   'packages/collab/src/components/CollabUnavailable.tsx': [1, STATE],
   'packages/presentations/src/components/PresentMode.tsx': [1, STATE],
