@@ -57,6 +57,7 @@ import { parseLocalDate, RECURRENCE_OPTIONS } from '../utils/recurrence';
 import { CardActivity } from './CardActivity';
 import { CardChecklists } from './CardChecklists';
 import { CardComments } from './CardComments';
+import { CardCustomFields } from './CardCustomFields';
 import { CardDescription } from './CardDescription';
 import { CardFiles } from './CardFiles';
 import { MemberPicker } from './MemberPicker';
@@ -1081,6 +1082,15 @@ export const CardDetailPanel = memo(function CardDetailPanel({
                     )}
                   </div>
                 </div>
+
+                {/* Eigene Felder aus den Board-Einstellungen */}
+                <CardCustomFields
+                  fields={fields}
+                  row={row}
+                  onUpdateCell={onUpdateCell}
+                  rowClassName={propertyRow}
+                  labelClassName={propertyLabel}
+                />
               </div>
             </section>
 
