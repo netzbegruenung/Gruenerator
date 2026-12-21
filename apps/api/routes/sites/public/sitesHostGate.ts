@@ -23,15 +23,18 @@ export function isSitesPassthrough(method: string, path: string): boolean {
   return (method === 'GET' || method === 'HEAD') && PASSTHROUGH_PATH.test(path);
 }
 
-// `/<handle>`, `/<handle>/<page>`, and under `/<handle>/blog` up to an archive (`kategorie/<slug>`).
-const PAGE_PATH = /^\/(?!_site(?:\/|$))[^/]+(?:\/blog(?:\/[^/]+){1,2}|\/[^/]+)?\/?$/;
+// `/<handle>`, `/<handle>/<page>`, under `/<handle>/blog` up to an archive (`kategorie/<slug>`),
+// and a Chatbot's thumb address: `/<handle>/chat/vote` or `/bot/<slug>/vote`.
+const PAGE_PATH =
+  /^\/(?!_site(?:\/|$))[^/]+(?:\/blog(?:\/[^/]+){1,2}|\/chat\/vote|\/[^/]+)?\/?$|^\/bot\/[^/]+\/vote\/?$/;
 const UNLIMITED_PATHS = new Set(['/robots.txt', '/favicon.ico']);
 
 export function isSitesPagePath(path: string): boolean {
   return PAGE_PATH.test(path) && !UNLIMITED_PATHS.has(path);
 }
 
-const CUSTOM_PAGE_PATH = /^\/(blog(?:\/[^/]+){1,2}|[^/]+)?\/?$/;
+// `chat/vote` is the Chatbot's thumb address (`<chat page>/vote`), the one page path with a second segment.
+const CUSTOM_PAGE_PATH = /^\/(blog(?:\/[^/]+){1,2}|chat\/vote|[^/]+)?\/?$/;
 const CUSTOM_PASSTHROUGH_PREFIXES = ['/_site/', '/api/image-picker/stock-image/'];
 const CUSTOM_PASSTHROUGH_PATHS = new Set(['/robots.txt', '/favicon.ico']);
 

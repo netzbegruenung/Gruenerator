@@ -83,6 +83,10 @@ export interface SitePagesOptions {
     } | null>;
     /** Answers a question posted to `/bot/<slug>` as an event stream. */
     answerBot: (req: Request, res: Response, slug: string) => Promise<void>;
+    /** Counts a thumb posted to `<Website>/chat/vote`; never a question. */
+    vote: (req: Request, res: Response, handle: string) => Promise<void>;
+    /** Counts a thumb posted to `/bot/<slug>/vote`. */
+    voteBot: (req: Request, res: Response, slug: string) => Promise<void>;
   };
 }
 
@@ -582,6 +586,60 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
     await chatbot.answer(req, res, checked.handle, snapshot.site_title);
   };
 
+  const voteBot: RequestHandler = async (req, res) => {
+    const refuse = (status: number, error: string) =>
+      res.status(status).set('Cache-Control', 'no-store').json({ error });
+    const slug = req.params.slug as string;
+    const from = req.get('sec-fetch-site');
+    if (!chatbot || !BOT_SLUG.test(slug) || (from !== undefined && from !== 'same-origin')) {
+      refuse(404, SITE_CHATBOT_MESSAGES.unavailable);
+      return;
+    }
+    await new Promise<void>((resolve) => {
+      chatJson(req, res, (err?: unknown) => {
+        if (err) refuse(400, SITE_CHATBOT_MESSAGES.invalid);
+        resolve();
+      });
+    });
+    if (res.headersSent) return;
+    try {
+      await chatbot.voteBot(req, res, slug);
+    } catch (err) {
+      log.warn(`[sitePages] chatbot vote for ${slug} failed`, err);
+      if (!res.headersSent) refuse(503, SITE_CHATBOT_MESSAGES.unavailable);
+      else res.end();
+    }
+  };
+
+  const voteChatbot: RequestHandler = async (req, res) => {
+    const refuse = (status: number, error: string) =>
+      res.status(status).set('Cache-Control', 'no-store').json({ error });
+    const from = req.get('sec-fetch-site');
+    if (!chatbot || (from !== undefined && from !== 'same-origin')) {
+      refuse(404, SITE_CHATBOT_MESSAGES.unavailable);
+      return;
+    }
+    const checked = checkSiteHandle(req.params.handle as string);
+    if (!checked.ok || checked.handle !== req.params.handle) {
+      refuse(404, SITE_CHATBOT_MESSAGES.unavailable);
+      return;
+    }
+    await new Promise<void>((resolve) => {
+      chatJson(req, res, (err?: unknown) => {
+        if (err) refuse(400, SITE_CHATBOT_MESSAGES.invalid);
+        resolve();
+      });
+    });
+    if (res.headersSent) return;
+    try {
+      await chatbot.vote(req, res, checked.handle);
+    } catch (err) {
+      log.warn(`[sitePages] chatbot vote for ${checked.handle} failed`, err);
+      if (!res.headersSent) refuse(503, SITE_CHATBOT_MESSAGES.unavailable);
+      else res.end();
+    }
+  };
+
   /** `?seite=n`: absent is page 1; anything but a plain number from 2 up is not a page. */
   const pageNumber = (raw: unknown): number | null => {
     if (raw === undefined) return 1;
@@ -693,6 +751,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
   router.get('/bot/:slug', botPage('chat'));
   router.get('/bot/:slug/datenschutz', botPage('datenschutz'));
   router.post('/bot/:slug', askBot);
+  router.post('/bot/:slug/vote', voteBot);
 
   router.get('/:handle', page('home'));
   router.get('/:handle/impressum', page('impressum'));
@@ -705,6 +764,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
   router.get('/:handle/blog/:post', article);
   router.get(`/:handle/${CHAT_SLUG}`, chatPage);
   router.post(`/:handle/${CHAT_SLUG}`, askChatbot);
+  router.post(`/:handle/${CHAT_SLUG}/vote`, voteChatbot);
   router.get('/:handle/:slug', page('page'));
 
   router.use((_req, res) => sendSiteNotFound(res));

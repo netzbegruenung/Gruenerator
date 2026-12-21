@@ -217,6 +217,8 @@ export const chatbotUsageDaily = pgTable(
     owner_user_id: uuid('owner_user_id'),
     questions: integer('questions').notNull().default(0),
     unanswered: integer('unanswered').notNull().default(0),
+    helpful: integer('helpful').notNull().default(0),
+    not_helpful: integer('not_helpful').notNull().default(0),
   },
   (t) => [
     primaryKey({ columns: [t.chatbot_id, t.day] }),
