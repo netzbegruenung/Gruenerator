@@ -69,6 +69,7 @@ import { recordItemUsageSafe } from '../../../services/usage/ItemUsageService.js
 import { gatePandaModelId } from '../../../services/user/pandaEntitlement.js';
 import { isUserSitesEntitled } from '../../../services/user/sitesEntitlement.js';
 import { gateTestModelId } from '../../../services/user/testLaneEntitlement.js';
+import { applyTierModelChoice } from '../../../services/user/tierModelChoice.js';
 import { NextcloudShareManager } from '../../../utils/integrations/nextcloud/shareManager.js';
 import { createLogger } from '../../../utils/logger.js';
 import { captureSseError } from '../../../utils/observability/captureSseError.js';
@@ -1413,7 +1414,11 @@ async function buildStreamContextInner({
   // === Resolve context window for model-aware budgets ===
   // Gated first: an unentitled Panda request is answered on Ultra, the test
   // lane without the right on Gemma, and the budgets must fit the model that answers.
-  const modelId = await gateTestModelId(await gatePandaModelId(requestedModelId, userId), userId);
+  // Then the person's model for that tier (Einstellungen → KI-Modelle).
+  const modelId = await applyTierModelChoice(
+    await gateTestModelId(await gatePandaModelId(requestedModelId, userId), userId),
+    userId
+  );
   const contextWindowTokens = turnContextWindow(modelId);
 
   // === Initialize state ===

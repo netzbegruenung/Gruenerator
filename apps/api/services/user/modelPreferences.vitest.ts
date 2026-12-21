@@ -32,6 +32,7 @@ vi.mock('./ProfileService.js', () => ({
 }));
 
 import {
+  getAvailableModelIds,
   getDefaultModelPreferences,
   getModelPreferencesForUser,
   isModelEnabledForUser,
@@ -261,5 +262,22 @@ describe('modelPreferences', () => {
     it('falls back to platform default for an id missing from the map', () => {
       expect(isModelEnabledForUser({} as never, 'gruenerator-medium')).toBe(true);
     });
+  });
+});
+
+describe('getAvailableModelIds', () => {
+  it('leaves out Panda without an unlock and the test lane without the right', async () => {
+    getProfileByIdMock.mockResolvedValue({ panda_enabled: false, user_defaults: {} });
+    const ids = await getAvailableModelIds('user-1');
+    expect(ids).not.toContain('gruenerator-panda');
+    expect(ids).not.toContain('gruenerator-test');
+    expect(ids).toContain('gruenerator-ultra');
+  });
+
+  it('offers both once unlocked', async () => {
+    isTestLaneEntitledMock.mockResolvedValue(true);
+    getProfileByIdMock.mockResolvedValue({ panda_enabled: true, user_defaults: {} });
+    const ids = await getAvailableModelIds('admin');
+    expect(ids).toEqual(expect.arrayContaining(['gruenerator-panda', 'gruenerator-test']));
   });
 });

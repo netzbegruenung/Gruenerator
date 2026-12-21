@@ -39,6 +39,7 @@ export function DocsAssistantChat() {
       userLocale={userLocale}
       firstName={state.userName ?? null}
       density="compact"
+      showWelcome={false}
       showToolToggles={false}
       composerSlots={{
         aboveInput: <SelectionChip documentId={state.targetId} />,

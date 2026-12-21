@@ -1,5 +1,7 @@
 import {
+  type AdminEnergyQuery,
   type AdminStatsQuery,
+  type GetAdminEnergyResponseDto,
   type GetAdminStatsResponseDto,
   type GetVorlagenNutzungResponseDto,
   type VorlagenNutzungQuery,
@@ -41,6 +43,24 @@ export function useVorlagenNutzung(query: VorlagenNutzungQuery) {
     queryKey: ['admin-stats-vorlagen', query],
     queryFn: () => fetchVorlagenNutzung(query),
     staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+async function fetchAdminEnergy(query: AdminEnergyQuery): Promise<GetAdminEnergyResponseDto> {
+  const result = await getContractsClient().adminStats.getEnergy({ query });
+  if (result.status !== 200) {
+    throw new ApiError(result.status, `Failed to fetch energy per turn (HTTP ${result.status})`);
+  }
+  return result.body;
+}
+
+/** Energy, model calls and cache share per chat turn; computed live on the server. */
+export function useAdminEnergy(query: AdminEnergyQuery) {
+  return useQuery({
+    queryKey: ['admin-stats-energy', query],
+    queryFn: () => fetchAdminEnergy(query),
+    staleTime: 5 * 60_000,
     placeholderData: keepPreviousData,
   });
 }

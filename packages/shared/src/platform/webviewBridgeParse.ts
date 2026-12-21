@@ -206,7 +206,8 @@ export function parseWebViewMessage(raw: unknown): WebViewOutboundMessage | null
     if (!isTransferId(transferId)) return null;
     return { type, transferId };
   }
-  if (type === 'PRESENTING' || type === 'CLOSE_HANDLER') {
+  if (type === 'DICTATE_TOGGLE') return { type };
+  if (type === 'PRESENTING' || type === 'CLOSE_HANDLER' || type === 'PAGE_CHROME') {
     const active = (candidate as { active?: unknown }).active;
     if (typeof active !== 'boolean') return null;
     return { type, active };
@@ -359,6 +360,11 @@ export function parseHostMessage(raw: unknown): WebViewInboundMessage | null {
     if (typeof text !== 'string' || text.trim().length === 0) return null;
     if (text.length > EDITOR_INSERT_TEXT_MAX_LENGTH) return null;
     return { type: 'EDITOR_INSERT_TEXT', text };
+  }
+  if (type === 'DICTATION_STATE') {
+    const listening = (candidate as { listening?: unknown }).listening;
+    if (typeof listening !== 'boolean') return null;
+    return { type, listening };
   }
   if (type === 'EDITOR_ACTION') {
     const id = (candidate as { id?: unknown }).id;

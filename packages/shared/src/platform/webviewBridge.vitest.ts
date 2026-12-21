@@ -280,6 +280,17 @@ describe('parseWebViewMessage — PRESENTING', () => {
   });
 });
 
+describe('page chrome', () => {
+  it('accepts PAGE_CHROME with a boolean state only', () => {
+    expect(parseWebViewMessage({ type: 'PAGE_CHROME', active: true, x: 1 })).toEqual({
+      type: 'PAGE_CHROME',
+      active: true,
+    });
+    expect(parseWebViewMessage({ type: 'PAGE_CHROME', active: 'yes' })).toBeNull();
+    expect(parseWebViewMessage({ type: 'PAGE_CHROME' })).toBeNull();
+  });
+});
+
 describe('hardware back round-trip (#4403)', () => {
   it('accepts CLOSE_HANDLER and drops extra fields', () => {
     expect(parseWebViewMessage(JSON.stringify({ type: 'CLOSE_HANDLER', active: true }))).toEqual({
@@ -418,6 +429,20 @@ describe('native editor bar', () => {
       canDictate: true,
     });
     expect(parseWebViewMessage({ ...state, canDictate: 'yes' })).toEqual(state);
+  });
+
+  it('accepts DICTATION_STATE only with a boolean', () => {
+    expect(parseHostMessage({ type: 'DICTATION_STATE', listening: true, evil: 1 })).toEqual({
+      type: 'DICTATION_STATE',
+      listening: true,
+    });
+    expect(parseHostMessage({ type: 'DICTATION_STATE', listening: 'yes' })).toBeNull();
+  });
+
+  it('accepts DICTATE_TOGGLE from the page and drops extra fields', () => {
+    expect(parseWebViewMessage({ type: 'DICTATE_TOGGLE', evil: 1 })).toEqual({
+      type: 'DICTATE_TOGGLE',
+    });
   });
 
   it('accepts EDITOR_INSERT_TEXT within the cap and drops extra fields', () => {

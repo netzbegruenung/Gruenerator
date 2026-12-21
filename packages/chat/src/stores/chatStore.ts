@@ -810,6 +810,33 @@ export const useAgentStore = create<AgentState>()(
  * would leak into an unrelated thread. That is why the distinction lives at the
  * call sites, not in a null-check here.
  */
+/**
+ * Das Standardmodell der Person (Einstellungen → KI-Modelle) für den Wähler.
+ *
+ * Greift nur, solange in dieser Sitzung niemand selbst gewählt hat
+ * (`selectedModelSource !== 'user'`): eine Wahl im Composer gilt, bis die Seite
+ * neu lädt, wie bisher. Ein unbekannter Wert (Lane entfernt) lässt Ausgewogen
+ * stehen. Ob das Konto die Lane nutzen darf, entscheidet weiter der Wähler
+ * (`AnimalModelPicker` fällt auf Ausgewogen zurück) und der Server.
+ */
+export function applyDefaultModel(model: SelectedModel | null): void {
+  const state = useAgentStore.getState();
+  if (state.selectedModelSource === 'user') return;
+  const next = model ?? AUTO_MODEL_ID;
+  if (next === state.selectedModel) return;
+  if (next === AUTO_MODEL_ID) {
+    useAgentStore.setState({ selectedModel: next, selectedModelSource: 'restored' });
+    return;
+  }
+  const option = next in TEXT_MODEL_BY_ID ? TEXT_MODEL_BY_ID[next] : undefined;
+  if (!option) return;
+  useAgentStore.setState({
+    selectedModel: next,
+    selectedProvider: option.provider,
+    selectedModelSource: 'restored',
+  });
+}
+
 function switchThread(threadId: string | null, opts: { keepMentions: boolean }): void {
   if (useAgentStore.getState().currentThreadId === threadId) return;
   useAgentStore.setState({
