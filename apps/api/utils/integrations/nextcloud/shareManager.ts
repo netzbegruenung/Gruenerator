@@ -128,6 +128,7 @@ export class NextcloudShareManager {
           password: password || null,
           is_active: true,
           mcp_enabled: false,
+          write_enabled: false,
           created_at: new Date().toISOString(),
         };
 
@@ -176,6 +177,7 @@ export class NextcloudShareManager {
         password: null,
         is_active: true,
         mcp_enabled: false,
+        write_enabled: false,
         created_at: new Date().toISOString(),
       };
       return { links: [...currentLinks, link], result: link };
@@ -293,6 +295,11 @@ export class NextcloudShareManager {
             updates.password === undefined ? originalLink.password : updates.password || null,
           is_active: updates.is_active != null ? updates.is_active : originalLink.is_active,
           mcp_enabled: updates.mcp_enabled != null ? updates.mcp_enabled : originalLink.mcp_enabled,
+          // Ein anderer Link ist eine andere Freigabe: das Schreibrecht galt der alten.
+          write_enabled:
+            updates.share_link != null && updates.share_link !== originalLink.share_link
+              ? false
+              : (updates.write_enabled ?? originalLink.write_enabled),
           updated_at: new Date().toISOString(),
         };
 
