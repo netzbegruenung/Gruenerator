@@ -1,4 +1,4 @@
-import { useUserProfileStore } from '@gruenerator/chat/stores';
+import { clearAllDrafts, useUserProfileStore } from '@gruenerator/chat/stores';
 import {
   type ChatBackground,
   type FeedbackButtonMode,
@@ -252,6 +252,8 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
     // The sharepic creator keeps its chat in localStorage; it must not outlive the account.
     clearCreatorSession();
+    // Ungesendete Chat-Entwürfe ebenso (geteilte Rechner).
+    clearAllDrafts();
 
     // Clear React Query cache to prevent stale auth data
     if (
