@@ -102,7 +102,7 @@ export const USER_SELECTABLE_TOOLS: readonly UserSelectableTool[] = [
     key: 'cloud_files',
     label: 'Dateiablagen',
     description:
-      'Durchsucht die verbundenen Ablagen (Wolke, OneDrive, Google Drive), listet Dateien auf und liest sie. In Wolke-Ordnern mit Erlaubnis auch ablegen, umbenennen und verschieben, nie löschen.',
+      'Durchsucht die verbundenen Ablagen (Wolke, OneDrive, Google Drive) nach Dateinamen und Stichwörtern im Inhalt, listet Dateien auf und liest sie. In Wolke-Ordnern mit Erlaubnis auch ablegen, umbenennen und verschieben, nie löschen.',
   },
   {
     key: 'atlassian',

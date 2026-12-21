@@ -39,6 +39,12 @@ import {
   type SavableArtifactKind,
 } from '../../../services/files/artifactToFile.js';
 import {
+  CONTENT_SEARCH_MAX_BYTES,
+  CONTENT_SEARCH_MAX_FILES,
+  searchCloudContents,
+  type ContentSearchResult,
+} from '../../../services/files/cloudContentSearch.js';
+import {
   CLOUD_REORGANIZE_MAX_OPS,
   CloudAccessError,
   describeOp,
@@ -164,8 +170,8 @@ const WRITE_ACTIONS = new Set([
   'reorganize',
 ]);
 
-/** Wie tief `tree` geht: genug für eine Ablagestruktur, endlich wegen der PROPFINDs. */
-const CLOUD_TREE_MAX_DEPTH = 6;
+/** Wie tief `tree` geht: so tief wie jedes Blättern (`CLOUD_BROWSE_MAX_DEPTH`). */
+const CLOUD_TREE_MAX_DEPTH = 8;
 /** Wie viele Ordner bzw. Dateinamen je Ordner `tree` zeigt. */
 const TREE_MAX_FOLDERS = 150;
 const TREE_FILES_PER_FOLDER = 8;
@@ -293,6 +299,77 @@ function renderListing(
       readable: e.isSupported,
       info: entryLine(e),
     })),
+    ...(notes.length ? { note: notes.join(' ') } : {}),
+  };
+}
+
+/**
+ * Inhaltssuche → Antwort. Jede Fundstelle wird eine zitierbare Quelle; was
+ * nicht durchsucht wurde, steht vollständig in `note`, damit „nichts
+ * gefunden" nie als „nichts da" ankommt.
+ */
+function renderContentSearch(
+  root: CloudRoot,
+  path: string,
+  result: ContentSearchResult,
+  reg: SourceRegistry
+): Record<string, unknown> {
+  const where = `${SERVICE_NAME[root.providerId]}-Suche „${result.terms.join(' ')}" in ${rootLabel(root)}${path ? ` / ${path}` : ''}`;
+  const notes: string[] = [];
+  const { skipped } = result;
+  if (skipped.overLimit > 0) {
+    notes.push(
+      `${skipped.overLimit} weitere lesbare Dateien wurden nicht durchsucht (Deckel: ${CONTENT_SEARCH_MAX_FILES} Dateien bzw. ${Math.round(CONTENT_SEARCH_MAX_BYTES / 1024 / 1024)} MB je Suche, die neuesten zuerst). Mit path auf einen Unterordner eingrenzen; wer in diesem Ordner regelmäßig sucht, legt aus ihm ein Notebook an.`
+    );
+  }
+  if (skipped.needsOcr.length > 0) {
+    notes.push(
+      `${skipped.needsOcr.length} Scans oder Bilder ohne Textschicht wurden nicht durchsucht (dafür bräuchte es Texterkennung — einzeln mit read lesen oder den Ordner als Notebook anlegen).`
+    );
+  }
+  if (skipped.unreadable.length > 0) {
+    notes.push(`${skipped.unreadable.length} Dateien ließen sich nicht lesen.`);
+  }
+  if (result.listingIncomplete) {
+    notes.push(
+      'Der Ordner ist größer als ein Durchlauf erfasst — nicht alle Unterordner wurden geöffnet.'
+    );
+  }
+
+  if (result.hits.length === 0) {
+    groundNote(
+      reg,
+      where,
+      [`Kein Treffer in ${result.searched} durchsuchten Dateien.`, ...notes].join(' ')
+    );
+  }
+  const sources = result.hits.length
+    ? reg.register(
+        result.hits.map((hit, idx): SearchResult => ({
+          source: `wolke:${root.connectionId}:${hit.path}`,
+          title: hit.name,
+          content: hit.snippets.length
+            ? [`Fundstellen in ${hit.path}:`, ...hit.snippets].join('\n\n')
+            : `Dateiname passt: ${hit.path}`,
+          relevance: 0.7,
+          chunkIndex: idx,
+        }))
+      )
+    : null;
+
+  return {
+    connectionId: root.connectionId,
+    connection: rootLabel(root),
+    path: path || '/',
+    terms: result.terms,
+    searchedFiles: result.searched,
+    hitCount: result.hits.length,
+    hits: result.hits.map((hit) => ({
+      path: hit.path,
+      occurrences: hit.occurrences,
+      ...(hit.nameMatch ? { nameMatch: true } : {}),
+    })),
+    ...(sources ? { sources } : {}),
     ...(notes.length ? { note: notes.join(' ') } : {}),
   };
 }
@@ -429,7 +506,7 @@ export function makeCloudFilesTool(ctx: CloudToolCtx): Tool {
   return tool({
     description: `Zugriff auf die verbundenen Dateiablagen der Person — die WOLKE (Nextcloud-Freigaben), OneDrive (Microsoft 365) und Google Drive: Ordner durchsehen, Dateien finden und lesen.
 
-NUTZE FÜR: welche Ablagen (Wolke-Links, OneDrive, Google Drive) die Person verbunden hat und an welchen Notebooks sie hängen (list_connections — beantwortet „welche Ordner sind verbunden?" vollständig, ein zweiter Aufruf ist dafür nicht nötig), was in einem Ordner liegt (list), die Ordnerstruktur auf einen Blick (tree — nur Ordner mit Dateianzahl), eine Datei über ihren Namen finden (find), den Inhalt einer Datei lesen und zitieren (read), eine Verbindung prüfen (test_connection), einen Freigabe-Link hinzufügen (add_connection — wird der Person zur Bestätigung angezeigt).
+NUTZE FÜR: welche Ablagen (Wolke-Links, OneDrive, Google Drive) die Person verbunden hat und an welchen Notebooks sie hängen (list_connections — beantwortet „welche Ordner sind verbunden?" vollständig, ein zweiter Aufruf ist dafür nicht nötig), was in einem Ordner liegt (list), die Ordnerstruktur auf einen Blick (tree — nur Ordner mit Dateianzahl), eine Datei über ihren Namen finden (find, optional ab einem Unterordner mit path), Stichwörter IM INHALT der Dateien suchen (search mit query, optional path und extensions — liest bis zu ${CONTENT_SEARCH_MAX_FILES} Dateien ohne Texterkennung und liefert Fundstellen; Scans findet sie nicht), den Inhalt einer Datei lesen und zitieren (read), eine Verbindung prüfen (test_connection), einen Freigabe-Link hinzufügen (add_connection — wird der Person zur Bestätigung angezeigt).
 
 SCHREIBEN geht nur in einer Wolke-Verbindung mit writable=true (siehe list_connections): Ordner anlegen, auch verschachtelt (create_folder mit path), Text als Datei ablegen (save mit path = Zielordner, name, content), ein Grünerator-Dokument oder Sharepic ablegen (save_artifact mit artifactKind + artifactId, Dokument → .docx, Sharepic → PNG) — das läuft direkt. Umbenennen (rename mit path + newName), Verschieben (move mit path + targetPath) und Aufräumen (reorganize mit operations, höchstens ${CLOUD_REORGANIZE_MAX_OPS} Schritte) zeigen der Person erst eine Bestätigungskarte. Mehrere Änderungen an einer Struktur sind EIN reorganize, nie viele Einzelaufrufe; vorher mit tree ansehen. Belegte Namen werden nie überschrieben (Datei bekommt „ (2)"), gelöscht wird nichts. Wie man eine Ablage sinnvoll ordnet, beschreibt das Rezept @wolke-ablage.
 
@@ -441,6 +518,7 @@ Pfade sind immer relativ zur Verbindung; nimm sie aus einer vorherigen Antwort, 
         'list_connections',
         'list',
         'find',
+        'search',
         'read',
         'test_connection',
         'add_connection',
@@ -465,6 +543,12 @@ Pfade sind immer relativ zur Verbindung; nimm sie aus einer vorherigen Antwort, 
         .default(false)
         .describe('Bei list: auch Unterordner durchlaufen (langsamer)'),
       name: z.string().optional().describe('Namensbestandteil der gesuchten Datei (find)'),
+      query: z
+        .string()
+        .optional()
+        .describe(
+          'Stichwörter für die Inhaltssuche (search); alle müssen vorkommen, "Phrasen" in Anführungszeichen'
+        ),
       extensions: z
         .array(z.string())
         .optional()
@@ -502,7 +586,7 @@ Pfade sind immer relativ zur Verbindung; nimm sie aus einer vorherigen Antwort, 
         ),
     }),
     execute: async (args) => {
-      const { action, connectionId, path, recursive, name, extensions, link, label } = args;
+      const { action, connectionId, path, recursive, name, extensions, link, label, query } = args;
       const userId = requireUserId(state);
       if (!userId) return { error: NO_SESSION };
 
@@ -682,8 +766,9 @@ Pfade sind immer relativ zur Verbindung; nimm sie aus einer vorherigen Antwort, 
           const listing = await providerFor(root.providerId).find(root, {
             ...(name?.trim() ? { name: name.trim() } : {}),
             ...(extensions?.length ? { extensions } : {}),
+            ...(path?.trim() ? { path: path.trim() } : {}),
           });
-          const rendered = renderListing(root, '', listing);
+          const rendered = renderListing(root, path ?? '', listing);
           groundListing(
             sourceRegistry,
             `${SERVICE_NAME[root.providerId]}-Suche: ${name ?? extensions?.join(', ')}`,
@@ -691,6 +776,21 @@ Pfade sind immer relativ zur Verbindung; nimm sie aus einer vorherigen Antwort, 
             listing.note ? `kein Treffer. ${listing.note}` : 'kein Treffer'
           );
           return rendered;
+        }
+
+        if (action === 'search') {
+          if (!query?.trim()) return { error: 'search braucht eine query mit Stichwörtern.' };
+          const result = await searchCloudContents({
+            provider: providerFor(root.providerId),
+            root,
+            path: path ?? '',
+            query,
+            ...(extensions?.length ? { extensions } : {}),
+          });
+          if (result.terms.length === 0) {
+            return { error: 'Die query enthält keine Stichwörter mit mindestens zwei Zeichen.' };
+          }
+          return renderContentSearch(root, path ?? '', result, sourceRegistry);
         }
 
         // read

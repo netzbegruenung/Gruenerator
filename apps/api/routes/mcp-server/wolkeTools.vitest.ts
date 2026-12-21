@@ -106,7 +106,7 @@ describe('wolke_dateien MCP tool', () => {
     const tool = setup();
     expect(tool.config.annotations?.readOnlyHint).toBe(true);
     const action = tool.config.inputSchema.action as { options: string[] };
-    expect(action.options).toEqual(['list_connections', 'list', 'tree', 'find', 'read']);
+    expect(action.options).toEqual(['list_connections', 'list', 'tree', 'find', 'search', 'read']);
   });
 
   it('lists only own, active connections the person switched on for MCP', async () => {

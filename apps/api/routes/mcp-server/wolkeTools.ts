@@ -71,6 +71,16 @@ function renderResult(action: unknown, result: unknown): unknown {
   if (action === 'tree' && typeof r.outline === 'string') {
     return [`# ${String(r.connection)} / ${String(r.path)}`, r.outline].join('\n\n');
   }
+  if (action === 'search' && Array.isArray(r.terms)) {
+    return [
+      `# Suche „${(r.terms as string[]).join(' ')}" in ${String(r.connection)} / ${String(r.path)}`,
+      `${String(r.hitCount)} Treffer in ${String(r.searchedFiles)} durchsuchten Dateien.`,
+      typeof r.sources === 'string' ? r.sources : '',
+      typeof r.note === 'string' ? `_${r.note}_` : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+  }
   if (action === 'read' && typeof r.file === 'string' && typeof r.sources === 'string') {
     return [
       `# ${r.file}${typeof r.connection === 'string' ? ` (${r.connection})` : ''}`,
@@ -104,8 +114,8 @@ export function registerWolkeTools(
 
   registerAiTool(server, WOLKE_MCP_TOOL, tool, {
     title: 'Wolke-Ordner lesen',
-    description: `Die Nextcloud-Ordner (Grüne Wolke oder jede andere Nextcloud), die die Person für MCP freigegeben hat, lesend: freigegebene Verbindungen auflisten (list_connections, mit den Notebooks, an denen Ordner hängen), Ordnerinhalt ansehen (list, mit recursive auch Unterordner), die Ordnerstruktur auf einen Blick (tree — nur Ordner mit Dateianzahl), Dateien über Namen oder Endung finden (find) und den Text einer Datei lesen (read). connectionId und Pfade stammen aus einer vorherigen Antwort, nie raten. Freigegeben wird je Verbindung unter Einstellungen → Wolke („Über MCP abrufbar"); fehlt eine Verbindung, ist sie nicht freigegeben. Ablegen und umsortieren geht mit ${WOLKE_MCP_WRITE_TOOL}; wie man eine Ablage ordnet, steht in gruenerator://wolke.`,
-    actions: ['list_connections', 'list', 'tree', 'find', 'read'],
+    description: `Die Nextcloud-Ordner (Grüne Wolke oder jede andere Nextcloud), die die Person für MCP freigegeben hat, lesend: freigegebene Verbindungen auflisten (list_connections, mit den Notebooks, an denen Ordner hängen), Ordnerinhalt ansehen (list, mit recursive auch Unterordner), die Ordnerstruktur auf einen Blick (tree — nur Ordner mit Dateianzahl), Dateien über Namen oder Endung finden (find, mit path ab einem Unterordner), Stichwörter im Inhalt der Dateien suchen (search mit query — liest bis zu 50 Dateien ohne Texterkennung und liefert Fundstellen, Scans nicht) und den Text einer Datei lesen (read). connectionId und Pfade stammen aus einer vorherigen Antwort, nie raten. Freigegeben wird je Verbindung unter Einstellungen → Wolke („Über MCP abrufbar"); fehlt eine Verbindung, ist sie nicht freigegeben. Ablegen und umsortieren geht mit ${WOLKE_MCP_WRITE_TOOL}; wie man eine Ablage ordnet, steht in gruenerator://wolke.`,
+    actions: ['list_connections', 'list', 'tree', 'find', 'search', 'read'],
     readOnly: true,
     openWorld: true,
   });

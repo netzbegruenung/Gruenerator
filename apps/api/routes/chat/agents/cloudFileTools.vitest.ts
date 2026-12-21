@@ -343,6 +343,62 @@ describe('find', () => {
   });
 });
 
+describe('find below a subfolder', () => {
+  it('passes path through as the start folder', async () => {
+    const find = vi.fn(async () => listing());
+    const { run } = makeCtx({ find });
+    await run({ action: 'find', name: 'x', path: 'Gremien/2026' });
+    expect(find).toHaveBeenCalledWith(ROOT, { name: 'x', path: 'Gremien/2026' });
+  });
+});
+
+describe('search', () => {
+  it('searches file contents below path and grounds every hit as a citable source', async () => {
+    const list = vi.fn(async () =>
+      listing({
+        entries: [
+          entry('Gremien/2026/03/Protokoll.md'),
+          entry('Gremien/2026/03/Andere.md'),
+          entry('Gremien/Scan.png'),
+        ],
+      })
+    );
+    const read = vi.fn(async (_root: CloudRoot, path: string) => ({
+      buffer: Buffer.from(
+        path.endsWith('Protokoll.md') ? 'Beschluss zum Radweg am Markt' : 'Haushalt'
+      ),
+      mimeType: 'text/markdown',
+      size: 30,
+    }));
+    const { run, registered } = makeCtx({ list, read });
+    const result = await run({ action: 'search', query: 'radweg', path: 'Gremien' });
+
+    expect(list).toHaveBeenCalledWith(ROOT, 'Gremien', { recursive: true });
+    expect(result.hitCount).toBe(1);
+    expect(result.searchedFiles).toBe(2);
+    expect(result.hits).toEqual([{ path: 'Gremien/2026/03/Protokoll.md', occurrences: 1 }]);
+    // Der Text geht in die Registry, nicht ins Ergebnis.
+    expect(JSON.stringify(result)).not.toContain('Markt');
+    expect(sourceText(registered)).toContain('Beschluss zum Radweg am Markt');
+    expect(String(result.note)).toContain('Scans oder Bilder');
+  });
+
+  it('turns a miss into a note that says how much was searched', async () => {
+    const { run, notes } = makeCtx({
+      list: async () => listing({ entries: [entry('a.txt')] }),
+      read: async () => ({ buffer: Buffer.from('nichts'), mimeType: 'text/plain', size: 6 }),
+    });
+    const result = await run({ action: 'search', query: 'radweg' });
+    expect(result.hitCount).toBe(0);
+    expect(notes[0]?.[1]).toContain('Kein Treffer in 1 durchsuchten Dateien');
+  });
+
+  it('needs a query', async () => {
+    const { run } = makeCtx({ list: async () => listing() });
+    expect(String((await run({ action: 'search' })).error)).toContain('query');
+  });
+});
+
 describe('read', () => {
   it('grounds the text in the source registry and returns the lean shape', async () => {
     const { run, registered } = makeCtx({
@@ -984,7 +1040,7 @@ describe('tree', () => {
     );
     const { run } = makeCtx({ list });
     const result = await run({ action: 'tree' });
-    expect(list).toHaveBeenCalledWith(ROOT, '', { recursive: true, maxDepth: 6 });
+    expect(list).toHaveBeenCalledWith(ROOT, '', { recursive: true, maxDepth: 8 });
     expect(result.outline).toContain('Presse/ (2 Dateien): a.pdf, b.pdf');
     expect(result.outline).toContain('Leer/ (0 Dateien)');
     expect(result.fileCount).toBe(3);

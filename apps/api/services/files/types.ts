@@ -134,6 +134,8 @@ export interface CloudFindQuery {
   name?: string;
   /** Endungen inklusive Punkt, z. B. `['.pdf']`. */
   extensions?: string[];
+  /** Ordner, ab dem gesucht wird (relativ zur Wurzel); leer = die ganze Verbindung. */
+  path?: string;
   maxDepth?: number;
   maxFiles?: number;
 }
