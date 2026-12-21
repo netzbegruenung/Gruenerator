@@ -73,6 +73,7 @@ import { createRecipeRegistry, recipeKey, type RecipeRegistry } from './recipeRe
 import { type SourceRegistry } from './sourceRegistry.js';
 import { type ToolApprovalGate } from './toolApprovalGate.js';
 import { toolCallTimeoutMs } from './toolCallTimeouts.js';
+import { orderToolRecord } from './toolOrder.js';
 import { toolResultBudget } from './toolResultBudgets.js';
 import {
   createToolScope,
@@ -632,10 +633,14 @@ export async function assembleToolCatalog(
   });
   Object.assign(tools, toolScope.loaderTools());
 
+  // Stable provider-prefix order: see toolOrder.ts. Last, so every mounting
+  // step above (conditional, MCP, loaders) is already in the record.
+  const orderedTools = orderToolRecord(tools, new Set(Object.keys(mcpCatalog?.tools ?? {})));
+
   const toolLabels = new Map(mcpCatalog?.labels ?? []);
 
   return {
-    tools,
+    tools: orderedTools,
     mcpCatalog,
     staleConnectorName,
     recipeCatalog,
