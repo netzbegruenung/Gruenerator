@@ -62,6 +62,7 @@ import {
   subscribeThreadTags,
   type ExternalThreadEntry,
 } from './GrueneratorThreadListAdapter';
+import { toMcpWidgetOutput } from './mcpWidgetOutput';
 import { MESSAGE_QUEUE_ENABLED } from './messageQueueFlag';
 import { splitLiveTurn } from './resumableStream';
 import { useShimEffect, useShimMemo, useShimRef } from './tapReactShim';
@@ -573,6 +574,12 @@ export function GrueneratorChatRuntimeProvider({
     return McpAppRenderer({
       host: McpAppsRemoteHost({ url: mcpAppsUrl, fetch: bridgeFetch }),
       hostInfo: { name: 'gruenerator', version: '1.0.0' },
+      // The widget gets the tool's own result (structuredContent + content
+      // blocks), not the model-facing part result; see mcpWidgetOutput.ts.
+      forPart: (part) => {
+        const output = toMcpWidgetOutput(part.result);
+        return output ? { output } : {};
+      },
     });
   }, [mcpAppsUrl, fetchFn]);
 
