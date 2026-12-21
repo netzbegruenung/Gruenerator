@@ -10,6 +10,7 @@ import {
   type SiteChatbotModel,
   publicSiteChatbotQuestionSchema,
   publicSiteChatbotVoteSchema,
+  siteChatbotTrialSchema,
 } from '@gruenerator/contracts';
 import { type ModelMessage } from 'ai';
 
@@ -28,7 +29,8 @@ import { createLogger } from '../../../utils/logger.js';
 import { runWithUsageContext } from '../../../utils/usageContext.js';
 
 import { type AvailableChatbot } from './botAccess.js';
-import { consumeVisitorQuestion, consumeVisitorVote } from './botLimits.js';
+import { mostlyUnhelpful, notifyChatbotAttention } from './botAttention.js';
+import { consumeOwnerTrial, consumeVisitorQuestion, consumeVisitorVote } from './botLimits.js';
 import { blockedMessage, buildBotSystemPrompt, noAnswerMessage } from './botPrompt.js';
 import { checkChatbotToken, signChatbotToken } from './botToken.js';
 import { claimChatbotQuestion, markChatbotUnanswered, recordChatbotVote } from './siteChatbots.js';
@@ -79,6 +81,8 @@ export interface VisitorCitation {
   document_title: string;
   cited_text: string;
   source_url: string | null;
+  /** Only in the owner's trial run: the notebook the source comes from. */
+  notebook?: string;
 }
 
 const QUOTE_MAX = 300;
@@ -102,16 +106,21 @@ function plainQuote(quote: string): string {
     .slice(0, QUOTE_MAX);
 }
 
-/** Title, quote and public link only: never document ids, file names or notebook names. */
-export function visitorCitations(citations: unknown): VisitorCitation[] {
+/**
+ * Title, quote and public link only: never document ids, file names or notebook names. The
+ * owner's trial run (`owner`) adds the notebook name, so she sees where an answer came from.
+ */
+export function visitorCitations(citations: unknown, owner = false): VisitorCitation[] {
   if (!Array.isArray(citations)) return [];
   return citations.map((c) => {
     const url = text(field(c, 'source_url'));
+    const notebook = text(field(c, 'collection_name'));
     return {
       index: text(field(c, 'index')),
       document_title: text(field(c, 'document_title')),
       cited_text: plainQuote(text(field(c, 'quote')) || text(field(c, 'cited_text'))),
       source_url: HTTP_URL.test(url) ? url : null,
+      ...(owner && notebook && { notebook }),
     };
   });
 }
@@ -165,10 +174,12 @@ export class VisitorSSE extends SSEWriter {
   private draft = '';
   private released = 0;
   private leaked = false;
+  private readonly owner: boolean;
 
-  constructor(res: Response) {
+  constructor(res: Response, opts: { owner?: boolean } = {}) {
     SSEWriter.initHeaders(res);
     super(res);
+    this.owner = opts.owner ?? false;
   }
 
   private release(): void {
@@ -202,7 +213,7 @@ export class VisitorSSE extends SSEWriter {
       if (answer !== '' && this.released === 0) this.sendRaw('text_delta', { text: answer });
       this.sendRaw(event, {
         answer,
-        citations: visitorCitations(field(data, 'citations')),
+        citations: visitorCitations(field(data, 'citations'), this.owner),
       });
     } else if (event === 'error') {
       this.sendRaw(event, { error: text(field(data, 'error')) || CHATBOT_MESSAGES.unavailable });
@@ -211,8 +222,8 @@ export class VisitorSSE extends SSEWriter {
 }
 
 /** Eine fertige Antwort ohne Modell (abgewiesene Frage), im selben Format wie eine echte. */
-function answerWithoutModel(res: Response, answer: string): void {
-  const sse = new VisitorSSE(res);
+function answerWithoutModel(res: Response, answer: string, owner = false): void {
+  const sse = new VisitorSSE(res, { owner });
   sse.send('completion', { answer, citations: [] });
   sse.end();
 }
@@ -265,9 +276,37 @@ export async function answerChatbotQuestion(
   }
 
   if (!(await claimChatbotQuestion(chatbotId, bot.ownerId))) {
+    void notifyChatbotAttention(bot, 'day_limit');
     return reject(res, 429, CHATBOT_MESSAGES.botDay);
   }
 
+  const result = await streamBotAnswer(req, res, bot, siteTitle, question, history, {
+    usageUserId: bot.ownerId,
+  });
+  // Without a single valid source the model did not answer from the notebooks, even when it wrote
+  // its own "kann ich nicht beantworten" instead of the fixed no-results message.
+  if (!result || result.citations.length === 0) {
+    await markChatbotUnanswered(chatbotId).catch((err: unknown) =>
+      log.warn('[siteChatbot] could not count an unanswered question', err)
+    );
+  }
+}
+
+/**
+ * Search and answer, the same for a visitor and the owner's trial run. Usage is booked to
+ * `usageUserId`: the owner for a visitor (who has no account), the person trying it in the editor.
+ * The notebooks are searched as the owner, who released them.
+ */
+async function streamBotAnswer(
+  req: Request,
+  res: Response,
+  bot: AvailableChatbot,
+  siteTitle: string | null,
+  question: string,
+  history: readonly PublicSiteChatbotTurn[],
+  opts: { usageUserId: string; owner?: boolean }
+) {
+  const chatbotId = bot.row.id;
   const earlier = historyMessages(history);
   if (earlier.length === 0 && history.length > 0) {
     log.info(`[siteChatbot] ${chatbotId}: history dropped (blocked turn)`);
@@ -284,40 +323,55 @@ export async function answerChatbotQuestion(
           }),
         }
       : { collectionIds: bot.systemNotebookIds };
-  const noAnswer = noAnswerMessage(bot.row.voice);
-  // Usage is booked to the person who released the notebooks; the visitor has no account.
-  const result = await runWithUsageContext(
-    { req: { user: { id: bot.ownerId } }, feature: 'sites' },
-    () =>
-      handleNotebookStream({
-        req,
-        res,
-        messages: [...earlier, { role: 'user', content: question }],
-        ...sources,
-        userId: bot.ownerId,
-        mode: 'fast',
-        model: SITE_CHATBOT_MODEL_LANES[bot.row.model],
-        systemPromptOverride: buildBotSystemPrompt({
-          botName: bot.row.name,
-          siteTitle,
-          voice: bot.row.voice,
-          instructions: bot.row.instructions,
-        }),
-        noResultsMessage: noAnswer,
-        minResultsForGeneration: 2,
-        emitEvidenceWarning: false,
-        untraced: true,
-        noReasoning: true,
-        sse: new VisitorSSE(res),
-      })
+  return runWithUsageContext({ req: { user: { id: opts.usageUserId } }, feature: 'sites' }, () =>
+    handleNotebookStream({
+      req,
+      res,
+      messages: [...earlier, { role: 'user', content: question }],
+      ...sources,
+      userId: bot.ownerId,
+      mode: 'fast',
+      model: SITE_CHATBOT_MODEL_LANES[bot.row.model],
+      systemPromptOverride: buildBotSystemPrompt({
+        botName: bot.row.name,
+        siteTitle,
+        voice: bot.row.voice,
+        instructions: bot.row.instructions,
+      }),
+      noResultsMessage: noAnswerMessage(bot.row.voice),
+      minResultsForGeneration: 2,
+      emitEvidenceWarning: false,
+      untraced: true,
+      noReasoning: true,
+      sse: new VisitorSSE(res, { owner: opts.owner ?? false }),
+    })
   );
-  // Without a single valid source the model did not answer from the notebooks, even when it wrote
-  // its own "kann ich nicht beantworten" instead of the fixed no-results message.
-  if (!result || result.citations.length === 0) {
-    await markChatbotUnanswered(chatbotId).catch((err: unknown) =>
-      log.warn('[siteChatbot] could not count an unanswered question', err)
-    );
-  }
+}
+
+/**
+ * Eine Probefrage der Inhaber*in im Editor (`POST /api/chatbots/:id/try`): dieselbe Antwort wie
+ * für Besucher*innen, aber ohne Seiten-Zeichen und ohne Besucherlimits; es zählt nur ein eigenes
+ * Kontingent je Person, und die Nutzung bucht auf sie. Nichts davon landet in den Tageszählern.
+ */
+export async function answerChatbotTrial(
+  req: Request,
+  res: Response,
+  bot: AvailableChatbot,
+  siteTitle: string | null,
+  userId: string
+): Promise<void> {
+  const parsed = siteChatbotTrialSchema.safeParse(req.body);
+  if (!parsed.success) return reject(res, 400, CHATBOT_MESSAGES.invalid);
+  const verdict = await consumeOwnerTrial(userId);
+  if (verdict === 'unavailable') return reject(res, 503, CHATBOT_MESSAGES.unavailable);
+  if (verdict !== 'ok') return reject(res, 429, CHATBOT_MESSAGES.trialLimit);
+  const { question, history } = parsed.data;
+  const screen = screenInput(question);
+  if (screen.blocked) return answerWithoutModel(res, blockedMessage(bot.row.voice), true);
+  await streamBotAnswer(req, res, bot, siteTitle, question, history, {
+    usageUserId: userId,
+    owner: true,
+  });
 }
 
 /**
@@ -335,6 +389,8 @@ export async function recordChatbotVoteRequest(
   const verdict = await consumeVisitorVote(bot.row.id, req.ip ?? 'unknown');
   if (verdict === 'unavailable') return reject(res, 503, CHATBOT_MESSAGES.unavailable);
   if (verdict === 'limit') return reject(res, 429, CHATBOT_MESSAGES.voteLimit);
-  await recordChatbotVote(bot.row.id, bot.ownerId, parsed.data.vote);
+  const today = await recordChatbotVote(bot.row.id, bot.ownerId, parsed.data.vote);
+  if (mostlyUnhelpful(today.helpful, today.not_helpful))
+    void notifyChatbotAttention(bot, 'unhelpful');
   res.status(204).set('Cache-Control', 'no-store').end();
 }

@@ -10,6 +10,8 @@ const h = vi.hoisted(() => ({
   unanswered: vi.fn(),
   stream: vi.fn(),
   consumeVote: vi.fn(),
+  consumeTrial: vi.fn(),
+  attention: vi.fn(),
   record: vi.fn(),
   usageUser: null as string | null,
   logged: [] as unknown[][],
@@ -23,11 +25,16 @@ vi.mock('../../../utils/logger.js', () => {
 vi.mock('./botLimits.js', () => ({
   consumeVisitorQuestion: h.consume,
   consumeVisitorVote: h.consumeVote,
+  consumeOwnerTrial: h.consumeTrial,
 }));
 vi.mock('./siteChatbots.js', () => ({
   claimChatbotQuestion: h.claim,
   markChatbotUnanswered: h.unanswered,
   recordChatbotVote: h.record,
+}));
+vi.mock('./botAttention.js', () => ({
+  notifyChatbotAttention: h.attention,
+  mostlyUnhelpful: (up: number, down: number) => up + down >= 10 && down * 2 > up + down,
 }));
 vi.mock('../../../routes/chat/notebookStreamCore.js', () => ({ handleNotebookStream: h.stream }));
 vi.mock('../../../utils/usageContext.js', () => ({
@@ -39,6 +46,7 @@ vi.mock('../../../utils/usageContext.js', () => ({
 
 const {
   answerChatbotQuestion,
+  answerChatbotTrial,
   recordChatbotVoteRequest,
   VisitorSSE,
   VISITOR_PROGRESS,
@@ -131,7 +139,9 @@ beforeEach(() => {
   h.unanswered.mockReset().mockResolvedValue(undefined);
   h.stream.mockReset().mockResolvedValue({ answer: 'Ja.[1]', citations: [{ index: '1' }] });
   h.consumeVote.mockReset().mockResolvedValue('ok');
-  h.record.mockReset().mockResolvedValue(undefined);
+  h.consumeTrial.mockReset().mockResolvedValue('ok');
+  h.record.mockReset().mockResolvedValue({ helpful: 1, not_helpful: 0 });
+  h.attention.mockReset().mockResolvedValue(undefined);
   h.usageUser = null;
   h.logged = [];
   BOT.notebookIds = ['nb-1', 'nb-2'];
@@ -195,13 +205,17 @@ describe('answerChatbotQuestion', () => {
     expect(h.stream).not.toHaveBeenCalled();
   });
 
-  it('a Chatbot over its day limit costs no model call', async () => {
+  it('a Chatbot over its day limit costs no model call and tells the owner', async () => {
     h.claim.mockResolvedValue(false);
     const { res, done } = ask({ question: 'Radwege?' });
     await done;
     expect(res.statusCode).toBe(429);
     expect(res.jsonBody).toEqual({ error: SITE_CHATBOT_MESSAGES.botDay });
     expect(h.stream).not.toHaveBeenCalled();
+    expect(h.attention).toHaveBeenCalledWith(
+      expect.objectContaining({ ownerId: 'owner-1' }),
+      'day_limit'
+    );
   });
 
   it('answers a blocked question itself, without counting it or asking a model', async () => {
@@ -246,6 +260,55 @@ describe('answerChatbotQuestion', () => {
     const { done } = ask({ question: 'Kreisverband?' });
     await done;
     expect(h.unanswered).toHaveBeenCalledWith('bot-1');
+  });
+});
+
+describe('answerChatbotTrial (Probelauf im Editor)', () => {
+  const tryIt = (body: unknown) => {
+    const res = fakeRes();
+    const req = { body, ip: '203.0.113.5', on: vi.fn() } as unknown as Request;
+    return {
+      res,
+      done: answerChatbotTrial(
+        req,
+        res as unknown as Response,
+        BOT as unknown as Parameters<typeof answerChatbotTrial>[2],
+        'Anna Beispiel',
+        'editor-7'
+      ),
+    };
+  };
+
+  it('needs no page token and touches no visitor limit or day counter', async () => {
+    const { done } = tryIt({ question: 'Radwege?' });
+    await done;
+    expect(h.consumeTrial).toHaveBeenCalledWith('editor-7');
+    expect(h.consume).not.toHaveBeenCalled();
+    expect(h.claim).not.toHaveBeenCalled();
+    expect(h.unanswered).not.toHaveBeenCalled();
+    // Searched as the owner, booked to the person trying it.
+    expect(h.stream.mock.calls[0]![0]).toMatchObject({ userId: 'owner-1' });
+    expect(h.usageUser).toBe('editor-7');
+  });
+
+  it('stops at its own limit without a model call', async () => {
+    h.consumeTrial.mockResolvedValue('minute');
+    const { res, done } = tryIt({ question: 'Radwege?' });
+    await done;
+    expect(res.statusCode).toBe(429);
+    expect(res.jsonBody).toEqual({ error: SITE_CHATBOT_MESSAGES.trialLimit });
+    expect(h.stream).not.toHaveBeenCalled();
+  });
+
+  it('the owner sees which notebook a source comes from', async () => {
+    const { res, done } = tryIt({ question: 'Radwege?' });
+    await done;
+    const sse = h.stream.mock.calls[0]![0].sse as InstanceType<typeof VisitorSSE>;
+    sse.send('completion', {
+      answer: 'Ja.[1]',
+      citations: [{ index: '1', document_title: 'Programm', collection_name: 'Mein Notebook' }],
+    } as never);
+    expect(res.written).toContain('"notebook":"Mein Notebook"');
   });
 });
 
@@ -542,6 +605,17 @@ describe('recordChatbotVoteRequest', () => {
     expect(h.record).toHaveBeenCalledWith('bot-1', 'owner-1', 'not_helpful');
     expect(h.consume).not.toHaveBeenCalled();
     expect(h.claim).not.toHaveBeenCalled();
+    expect(h.attention).not.toHaveBeenCalled();
+  });
+
+  it('tells the owner once most of at least ten thumbs point down', async () => {
+    h.record.mockResolvedValue({ helpful: 4, not_helpful: 6 });
+    const { done } = vote({ vote: 'not_helpful' });
+    await done;
+    expect(h.attention).toHaveBeenCalledWith(
+      expect.objectContaining({ ownerId: 'owner-1' }),
+      'unhelpful'
+    );
   });
 
   it('answers 403 for a missing, foreign or expired page token', async () => {

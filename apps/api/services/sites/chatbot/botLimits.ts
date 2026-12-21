@@ -100,3 +100,24 @@ export async function consumeVisitorVote(
     return 'unavailable';
   }
 }
+
+/**
+ * Probefragen der Inhaber*in im Editor: je Person, nicht je Chatbot, damit mehrere Chatbots keine
+ * eigenen Kontingente ergeben. Wie bei Besucherfragen fail-closed ohne Redis.
+ */
+export async function consumeOwnerTrial(
+  userId: string,
+  now: Date = new Date()
+): Promise<'ok' | 'minute' | 'day' | 'unavailable'> {
+  if (!redisClient.isReady) return 'unavailable';
+  try {
+    const minute = Math.floor(now.getTime() / 60_000);
+    const perMinute = await bump(`chatbot:trial:${userId}:m:${minute}`, 65);
+    if (perMinute > SITE_CHATBOT_LIMITS.trialsPerMinute) return 'minute';
+    const perDay = await bump(`chatbot:trial:${userId}:d:${berlinDay(now)}`, 26 * 60 * 60);
+    return perDay > SITE_CHATBOT_LIMITS.trialsPerDay ? 'day' : 'ok';
+  } catch (err) {
+    log.warn('[siteChatbotLimits] Redis error, refusing trial:', err);
+    return 'unavailable';
+  }
+}

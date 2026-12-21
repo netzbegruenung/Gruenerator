@@ -22,6 +22,9 @@ export const SITE_CHATBOT_LIMITS = {
   perBotPerDay: 300,
   /** Fragen je Chatbot in einer Minute, von allen Besucher*innen zusammen. */
   perBotPerMinute: 30,
+  /** Probefragen im Editor je Person in einer Minute bzw. am Tag; zählen nie als Besucherfrage. */
+  trialsPerMinute: 10,
+  trialsPerDay: 100,
   /** Chatbots je Person (Website-Chatbots zählen mit). */
   perOwnerBots: 10,
   /** Domains, von denen ein Chatbot eingebettet werden darf. */
@@ -85,6 +88,7 @@ export const SITE_CHATBOT_MESSAGES = {
   token: 'Die Seite ist zu lange offen. Lade sie neu und stell deine Frage noch einmal.',
   unavailable: 'Der Chatbot ist gerade nicht verfügbar.',
   voteLimit: 'Danke, das reicht für heute.',
+  trialLimit: 'Genug ausprobiert für den Moment. Versuch es gleich noch einmal oder morgen.',
 } as const;
 
 /**
@@ -325,6 +329,14 @@ export const publicSiteChatbotQuestionSchema = z.object({
   /** Das signierte Zeichen der Seite (`data-token`); ohne gültiges antwortet der Chatbot nicht. */
   token: z.string().max(200),
 });
+
+/**
+ * Body von `POST /api/chatbots/:id/try`: eine Probefrage der Inhaber*in im Editor, mit den
+ * gespeicherten Einstellungen, auch vor dem Veröffentlichen und Einschalten. Ohne Seiten-Zeichen,
+ * die Sitzung genügt.
+ */
+export const siteChatbotTrialSchema = publicSiteChatbotQuestionSchema.omit({ token: true });
+export type SiteChatbotTrial = z.infer<typeof siteChatbotTrialSchema>;
 
 /** Body von `POST <Chat-Adresse>/vote`: Daumen unter einer Antwort, ohne Text und ohne Bezug zur Frage. */
 export const publicSiteChatbotVoteSchema = z.object({
