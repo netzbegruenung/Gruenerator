@@ -109,7 +109,7 @@
     "adm-zip": "^0.6.1",
     "ai": "^7.1.4",
     "apify-client": "^3.0.0",
-    "assistant-stream": "^0.3.60",
+    "assistant-stream": "^0.3.62",
     "axios": "^1.22.0",
     "better-auth": "^1.7.30",
     "blurhash": "^2.0.5",

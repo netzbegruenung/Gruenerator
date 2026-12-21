@@ -2,6 +2,7 @@ import { useAuiState } from '@assistant-ui/react';
 import {
   ArtifactPanel,
   ChatThreadRouting,
+  ThreadLoadErrorBanner,
   GrueneratorThread,
   SharepicArtifactPanel,
   setMentionInstance,
@@ -526,6 +527,7 @@ function ChatPage() {
         ) : (
           <>
             <TemporaryChatBanner />
+            <ThreadLoadErrorBanner />
             <GrueneratorThread
               onNavigate={handleNavigate}
               firstName={firstName}

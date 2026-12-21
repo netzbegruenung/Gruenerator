@@ -3,6 +3,7 @@
 import { ShieldQuestion, Check, X, Clock } from 'lucide-react';
 import { memo, useState } from 'react';
 
+import { useReadonlyMode } from '../../context/ReadonlyModeContext';
 import {
   REJECT_REASON_MAX_LENGTH,
   REJECT_REASON_PLACEHOLDER,
@@ -46,6 +47,8 @@ export const ToolApprovalCard = memo(function ToolApprovalCard({
   respondToApproval,
 }: ToolApprovalCardProps) {
   const [busy, setBusy] = useState(false);
+  // Im geteilten Chat entscheidet nur, wer den Chat führt (der Server antwortet sonst 403).
+  const readonly = useReadonlyMode();
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
   const internal = internalApprovalDisplay(toolName);
@@ -112,7 +115,9 @@ export const ToolApprovalCard = memo(function ToolApprovalCard({
         </details>
       )}
 
-      {rejecting ? (
+      {readonly ? (
+        <p className="ms-[38px] text-xs text-foreground-muted">Wartet auf Bestätigung</p>
+      ) : rejecting ? (
         <div className="ms-[38px] flex flex-col gap-2">
           <textarea
             aria-label="Begründung für die Ablehnung"
