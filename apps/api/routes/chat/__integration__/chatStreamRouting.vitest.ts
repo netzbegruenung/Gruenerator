@@ -72,6 +72,7 @@ const { runTurn } = await import('./harness/trace.js');
 const { pinChatEnv } = await import('./harness/env.js');
 const { respond } = await import('./harness/respondScript.js');
 const { resolveAutoSelection } = await import('../agents/autoPolicy.js');
+const { DEEP_RESEARCH_UNAVAILABLE_ANSWER } = await import('../services/deepResearchQuota.js');
 
 const suite = useChatApp();
 
@@ -137,12 +138,12 @@ describe('loop entry', () => {
   });
 
   /**
-   * The other half, and the reason the change is safe: `@deepresearch` is the
-   * ONLY token authorising Linkup's `sourcedAnswer` dossier, and that dossier is
-   * written on the single-pass path. It sets `forcedTool`, which the gate keeps
-   * out of the loop — so widening the intent set must not reach it.
+   * The other half, and the reason the change is safe: `@deepresearch` hands
+   * the whole turn to the deep agent (`searchBranch.ts` → `runDeepAgentTurn`),
+   * whose text is the answer. It sets `forcedTool`, which the gate keeps out of
+   * the loop — so widening the intent set must not reach it.
    */
-  it('leaves a forced @deepresearch turn on the single-pass dossier path', async () => {
+  it('hands a forced @deepresearch turn to the deep agent, outside the loop', async () => {
     const { trace } = await runTurn(suite.baseUrl(), {
       messages: [userTurn('@[Deep Research](tool:deepresearch) wer war Marilyn Monroe')],
     });
@@ -150,7 +151,10 @@ describe('loop entry', () => {
     expect(trace.intent).toBe('research');
     expect(trace.agentic).toBe(false);
     expect(respond.agenticCalls).toHaveLength(0);
-    expect(respond.singlePassCalls).toHaveLength(1);
+    // The deep agent's text is served verbatim — no second, single-pass answer
+    // over it. The harness runs no agent, so that text is the "unavailable" one.
+    expect(respond.singlePassCalls).toHaveLength(0);
+    expect(trace.fullText).toBe(DEEP_RESEARCH_UNAVAILABLE_ANSWER);
   });
 });
 

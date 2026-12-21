@@ -4,7 +4,14 @@
  * services/ai/providers.ts (`getModel`).
  */
 
-import { TIER_ROUTES, routeForPrimary, type ModelRef } from '@gruenerator/core/models';
+import {
+  TIER_ROUTES,
+  TIER_VARIANTS,
+  routeForPrimary,
+  tierVariantLaneId,
+  type ModelRef,
+  type TierWithVariants,
+} from '@gruenerator/core/models';
 
 import { env } from '../../../config/env.js';
 import {
@@ -522,6 +529,30 @@ AVAILABLE_MODELS['hetzner-bienenelfe'] = {
   contextWindow: HETZNER_BIENENELFE.contextWindow,
   fallback: 'gruenerator-medium',
 };
+
+/**
+ * Die wählbaren Modelle einer Stufe (Einstellungen → KI-Modelle), jedes als
+ * eigene Lane `<stufe>:<variante>`. Die Voreinstellung ist die Stufe selbst.
+ * Im Einzeldurchlauf springt die Voreinstellung der Stufe ein, wenn sie bei
+ * einem anderen Anbieter läuft, sonst deren eigener Ausweich — so fängt auch
+ * eine Variante einen Ausfall ihres Anbieters ab.
+ */
+for (const [tierId, variants] of Object.entries(TIER_VARIANTS) as [
+  TierWithVariants,
+  (typeof TIER_VARIANTS)[TierWithVariants],
+][]) {
+  const tier = AVAILABLE_MODELS[tierId];
+  for (const variant of variants.slice(1)) {
+    AVAILABLE_MODELS[tierVariantLaneId(tierId, variant.id)] = {
+      kind: 'single',
+      provider: variant.provider,
+      model: variant.model,
+      contextWindow: variant.contextWindow,
+      fallback:
+        tier?.provider !== variant.provider ? tierId : (tier?.fallback ?? 'gruenerator-medium'),
+    };
+  }
+}
 
 /**
  * Alt-Kennungen (F0) → die Lane, deren Konfiguration sie heute bedienen. Sie

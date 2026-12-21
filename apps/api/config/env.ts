@@ -318,6 +318,11 @@ const envSchema = z.object({
   // https://api.melious.ai/v1. The default model includes the documented
   // `:balanced` is the default routing flavor for chat.
   MELIOUS_API_KEY: z.string().optional(),
+  // Nowtricity (Strommix je Land, live), Einstellungen → KI-Modelle. Optional:
+  // ohne Schlüssel zeigen die Einstellungen das Jahresmittel. Der Schlüssel
+  // (kommerziell, alle Länder) verlangt einen Link auf nowtricity.com im
+  // statischen HTML von gruenerator.eu (apps/web/index.html).
+  NOWTRICITY_API_KEY: z.string().optional(),
   // GreenPT — OpenAI-compatible, https://api.greenpt.ai/v1
   GREENPT_API_KEY: z.string().optional(),
   // Cortecs Sky Inference — OpenAI-kompatibler Router, seit 21.08.2026 der Host

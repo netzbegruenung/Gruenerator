@@ -146,7 +146,8 @@ export function decidedApprovalPills(
 const INTERNAL_APPROVAL_DISPLAY: Record<string, { title: string; description: string }> = {
   tabelle_auswerten: {
     title: 'Tabelle auswerten',
-    description: 'Der Grünerator erzeugt dafür Python-Code und führt ihn in deinem Browser aus.',
+    description:
+      'Der Grünerator erzeugt dafür Python-Code und führt ihn in deinem Browser aus – in der App auf einem Server von Melious (EU), dorthin geht dann auch die Tabelle.',
   },
   nuudel_umfrage_anlegen: {
     title: 'nuudel-Umfrage anlegen',

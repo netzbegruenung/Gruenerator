@@ -5,7 +5,7 @@
  * (lastComputeStore) or as the `result` of a run_python client-tool resume.
  */
 
-import type { ComputeResult } from '../stores/lastComputeStore';
+import { type ComputePayload as ComputeResult } from '@gruenerator/contracts';
 
 /** Caps for figures travelling with the run_python resume payload: they end up
  *  as base64 in the message metadata (generatedImage pattern), so both count

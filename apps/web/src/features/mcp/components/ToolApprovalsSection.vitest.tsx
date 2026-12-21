@@ -23,7 +23,9 @@ describe('ToolApprovalsSection', () => {
       { scopeKey: 'system-wetter/forecast', toolLabel: 'Wetter: Vorhersage' },
     ];
     render(<ToolApprovalsSection onSuccess={vi.fn()} onError={vi.fn()} />);
-    expect(screen.getByText('Tabellen auswerten (Python im Browser)')).toBeInTheDocument();
+    expect(
+      screen.getByText('Tabellen auswerten (Python im Browser, in der App bei Melious)')
+    ).toBeInTheDocument();
     expect(screen.queryByText('tabelle_auswerten')).not.toBeInTheDocument();
     expect(screen.getByText('Wetter: Vorhersage')).toBeInTheDocument();
   });
