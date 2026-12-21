@@ -18,6 +18,7 @@ import {
 } from '../../../config/systemCollectionsConfig.js';
 import { DocumentSearchService } from '../../../services/document-services/index.js';
 import { searchExamples } from '../../../services/examples/exampleSearchService.js';
+import { passageExcerpt } from '../../../services/notebook/notebookSources.js';
 import { isSourceUnavailable } from '../../../services/notebook/remoteSources/errors.js';
 import { resolveSearchPlan, type SearchTier } from '../../../services/search/searchDepth.js';
 import { webSearch, type WebSearchLocale } from '../../../services/search/web/webSearch.js';
@@ -49,6 +50,8 @@ export interface DirectSearchResult {
     score?: number;
     /** Datum der Quelle (Veröffentlichung), wo die Sammlung eines führt. */
     publishedDate?: string;
+    /** Herausgeber (z. B. Landesverband oder Fraktion), wo die Sammlung ihn führt. */
+    publisher?: string;
     collectionId?: string;
     /** Priorität der Notebook-Quelle (nur `high`/`low`, `normal` fehlt). */
     priority?: NotebookSourcePriority;
@@ -416,8 +419,11 @@ export async function executeDirectSearch(params: {
         relevance: formatRelevance(result.similarity_score || result.max_similarity || 0),
         source: result.title || 'Unbekannte Quelle',
         ...(result.source_url ? { url: result.source_url } : {}),
-        excerpt: truncateText(
-          result.relevant_content || result.top_chunks?.[0]?.preview || '',
+        excerpt: passageExcerpt(
+          (result.relevant_content || result.top_chunks?.[0]?.preview || '')
+            .replace(/\s+/g, ' ')
+            .trim(),
+          query,
           800
         ),
         searchMethod: result.search_methods?.[0] || 'hybrid',
@@ -429,6 +435,8 @@ export async function executeDirectSearch(params: {
           ? { chunkIndex: result.chunk_index ?? result.top_chunks?.[0]?.chunk_index }
           : {}),
         ...(result.similarity_score ? { score: result.similarity_score } : {}),
+        ...(result.published_at ? { publishedDate: result.published_at.slice(0, 10) } : {}),
+        ...(result.source_name ? { publisher: result.source_name } : {}),
         collectionId: collection,
       }));
 

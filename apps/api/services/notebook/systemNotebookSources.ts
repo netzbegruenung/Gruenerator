@@ -710,6 +710,8 @@ export async function findSystemPassages(
         hasTerm: tc.has_term === true,
         text: tc.text ?? tc.preview,
         ...(doc.published_at ? { date: doc.published_at } : {}),
+        ...(doc.content_type_label ? { contentType: doc.content_type_label } : {}),
+        ...(doc.source_name ? { publisher: doc.source_name } : {}),
       }))
     )
     .filter((p) => p.text.trim().length > 0)

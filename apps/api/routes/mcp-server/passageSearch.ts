@@ -80,6 +80,10 @@ export interface PassageHit {
   charEnd: number | null;
   /** Datum der Quelle (JJJJ-MM-TT), soweit bekannt. */
   date: string | null;
+  /** Art der Quelle („Beschluss“, „Pressemitteilung“ …), soweit die Sammlung sie führt. */
+  contentType: string | null;
+  /** Herausgeber, z. B. Landesverband oder Fraktion, soweit die Sammlung ihn führt. */
+  publisher: string | null;
   score: number;
   relevance: string;
   matched: boolean;
@@ -222,6 +226,8 @@ async function searchCollection(
         hasTerm: tc.has_term === true,
         text: tc.text ?? tc.preview,
         date: doc.published_at ?? null,
+        contentType: doc.content_type_label ?? null,
+        publisher: doc.source_name ?? null,
       };
     })
   );
@@ -391,6 +397,8 @@ export async function searchPassages(
       charStart: p.charStart,
       charEnd: p.charEnd,
       date: p.date?.slice(0, 10) ?? null,
+      contentType: p.contentType ?? null,
+      publisher: p.publisher ?? null,
       score: Math.round(p.score * 1000) / 1000,
       relevance: formatRelevance(p.score),
       matched: p.hasTerm,
@@ -406,7 +414,9 @@ export async function searchPassages(
 export function renderPassages(result: PassageSearchResult): string {
   const lines = result.results.map((r) => {
     const where = [
-      r.date ? r.date : null,
+      r.contentType,
+      r.publisher,
+      r.date,
       r.page !== null ? `S. ${r.page}` : null,
       r.charStart !== null ? `Zeichen ${r.charStart}–${r.charEnd ?? '?'}` : null,
     ]

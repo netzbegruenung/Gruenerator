@@ -201,6 +201,33 @@ describe('searchPassages', () => {
     expect(out.unavailable).toEqual([]);
   });
 
+  it('nennt Art, Herausgeber und Datum der Quelle', async () => {
+    const beschluss = {
+      ...fakeSearchDoc('https://gruene.berlin/beschluesse/hitzeschutz', 'Hitzeschutz', 0.8, [
+        { chunk_index: 0, text: 'Mehr Klimaanlagen erhöhen den Stromverbrauch.', similarity: 0.8 },
+      ]),
+      published_at: '2023-06-17T00:00:00Z',
+      content_type_label: 'Beschluss',
+      source_name: 'Grüne Berlin',
+    };
+    const { deps } = makeDeps({ byCollection: { grundsatz_documents: [beschluss] } });
+    const out = await searchPassages(
+      {
+        query: 'Klimaanlagen',
+        targets: ['deutschland'],
+        userId: null,
+        allowedCollections: ALLOWED,
+      },
+      deps
+    );
+    expect(out.results[0]).toMatchObject({
+      contentType: 'Beschluss',
+      publisher: 'Grüne Berlin',
+      date: '2023-06-17',
+    });
+    expect(renderPassages(out)).toContain('Beschluss, Grüne Berlin, 2023-06-17');
+  });
+
   it('gibt den ganzen Text nur mit detail=full', async () => {
     const { deps } = makeDeps({ byCollection: { grundsatz_documents: [programm] } });
     const base = {

@@ -230,3 +230,45 @@ describe('executeDirectSearch — lvContentType', () => {
     expect(must().some((c) => c.key === 'content_type')).toBe(false);
   });
 });
+
+describe('executeDirectSearch — Auszug und Herkunft', () => {
+  // Nachgestellt nach der Berlin-Suche „Klimaanlagen“ (21.12.2026): der Begriff
+  // stand bei Zeichen ~790 eines Chunks, der Auszug waren die ersten 800 Zeichen,
+  // und die Kernaussage fiel hinter den Schnitt.
+  const lead = 'Energetische Sanierungen wollen wir sozial gestalten. '.repeat(14);
+  const chunk = `${lead}Anstelle der meist üblichen Klimaanlagen mit ihrem hohen Stromverbrauch setzen wir auf passive Kühlung.`;
+
+  it('schneidet den Auszug um den Treffer statt am Anfang', async () => {
+    expect(chunk.indexOf('Klimaanlagen')).toBeGreaterThan(700);
+    search.mockResolvedValue({
+      success: true,
+      results: [
+        { document_id: 'd', title: 'Wahlprogramm', relevant_content: chunk, top_chunks: [] },
+      ],
+    });
+    const result = await executeDirectSearch({ query: 'Klimaanlagen' });
+    expect(result.results[0]!.excerpt).toContain('setzen wir auf passive Kühlung');
+    expect(result.results[0]!.excerpt.length).toBeLessThanOrEqual(802);
+  });
+
+  it('gibt Datum und Herausgeber der Quelle mit', async () => {
+    search.mockResolvedValue({
+      success: true,
+      results: [
+        {
+          document_id: 'd',
+          title: 'Hitzeschutz',
+          relevant_content: 'Klimaanlagen',
+          top_chunks: [],
+          published_at: '2023-06-17T00:00:00Z',
+          source_name: 'Grüne Berlin',
+        },
+      ],
+    });
+    const result = await executeDirectSearch({ query: 'Klimaanlagen' });
+    expect(result.results[0]).toMatchObject({
+      publishedDate: '2023-06-17',
+      publisher: 'Grüne Berlin',
+    });
+  });
+});

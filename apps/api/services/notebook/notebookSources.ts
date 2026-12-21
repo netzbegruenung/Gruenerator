@@ -838,6 +838,10 @@ export interface Passage {
   text: string;
   /** `published_at` der Fundstelle, soweit die Sammlung eines führt. */
   date?: string | null | undefined;
+  /** Art der Quelle laut Sammlung („Beschluss“, „Pressemitteilung“ …), soweit bekannt. */
+  contentType?: string | null | undefined;
+  /** Wer die Quelle herausgibt (z. B. Landesverband oder Fraktion), soweit bekannt. */
+  publisher?: string | null | undefined;
 }
 
 /** Standardlänge eines Passagen-Auszugs. */

@@ -253,6 +253,14 @@ const SEARCH_OUTPUT_SCHEMA = {
       charStart: z.number().nullable(),
       charEnd: z.number().nullable(),
       date: z.string().nullable().describe('Datum der Quelle (JJJJ-MM-TT), soweit bekannt.'),
+      contentType: z
+        .string()
+        .nullable()
+        .describe('Art der Quelle („Beschluss“, „Pressemitteilung“ …), soweit bekannt.'),
+      publisher: z
+        .string()
+        .nullable()
+        .describe('Herausgeber, z. B. Landesverband oder Fraktion, soweit bekannt.'),
       score: z.number().describe('Wert dieser Passage, nicht des ganzen Dokuments.'),
       matched: z.boolean().describe('Der Suchbegriff steht wörtlich in der Passage.'),
       text: z.string().optional().describe('Nur mit detail="full": die ganze Passage.'),
