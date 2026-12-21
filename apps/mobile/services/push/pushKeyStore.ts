@@ -26,6 +26,12 @@ export interface PushRegistration {
   userId: string;
   token: string;
   syncedAt: number;
+  /**
+   * Server time of the consent („Zustimmen“), sent back on every later
+   * registration. Missing in registrations from before the consent dialog;
+   * those are switched off (`syncPushRegistration`).
+   */
+  consentedAt?: string;
 }
 
 export function readPushKey(): Promise<string | null> {

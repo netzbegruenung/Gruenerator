@@ -8,7 +8,11 @@ const env = { NODE_ENV: 'production', ALLOW_DEV_AUTH_BYPASS: false };
 vi.mock('../../config/env.js', () => ({ env }));
 const getSession = vi.fn();
 vi.mock('../../config/betterAuth.js', () => ({ auth: { api: { getSession } } }));
-const registerPushDevice = vi.fn(async (_input: Record<string, unknown>) => 'dev-id');
+const CONSENTED_AT = new Date('2026-12-21T10:00:00.000Z');
+const registerPushDevice = vi.fn(async (_input: Record<string, unknown>) => ({
+  id: 'dev-id',
+  consentedAt: CONSENTED_AT,
+}));
 const unregisterPushDevice = vi.fn(async (_userId: string, _id: string) => {});
 vi.mock('../../services/push/pushDevices.js', () => ({ registerPushDevice, unregisterPushDevice }));
 vi.mock('../../utils/logger.js', () => ({
@@ -24,6 +28,7 @@ const body = {
   token: 'apns-token',
   key: KEY,
   apnsEnvironment: 'sandbox' as const,
+  consent: { version: '2026-12-21', givenAt: null },
 };
 const req = (userId: string) => ({ user: { id: userId }, headers: {} });
 
@@ -37,7 +42,10 @@ describe('pushContractRouter.register', () => {
   it('binds the device to the session that registered it', async () => {
     getSession.mockResolvedValue({ session: { id: 'sess-1' } });
     const res = await pushContractRouter.register({ req: req('u1'), body } as never);
-    expect(res).toEqual({ status: 200, body: { id: 'dev-id' } });
+    expect(res).toEqual({
+      status: 200,
+      body: { id: 'dev-id', consentedAt: '2026-12-21T10:00:00.000Z' },
+    });
     expect(registerPushDevice).toHaveBeenCalledWith({
       userId: 'u1',
       sessionId: 'sess-1',
@@ -45,7 +53,18 @@ describe('pushContractRouter.register', () => {
       token: 'apns-token',
       key: Buffer.alloc(32, 7),
       apnsEnvironment: 'sandbox',
+      consentVersion: '2026-12-21',
+      consentGivenAt: null,
     });
+  });
+
+  it('carries the stamp of an earlier consent over to a rotated token', async () => {
+    getSession.mockResolvedValue({ session: { id: 'sess-1' } });
+    const consent = { version: '2026-12-21', givenAt: '2026-12-20T08:00:00.000Z' };
+    await pushContractRouter.register({ req: req('u1'), body: { ...body, consent } } as never);
+    expect(registerPushDevice).toHaveBeenCalledWith(
+      expect.objectContaining({ consentGivenAt: new Date('2026-12-20T08:00:00.000Z') })
+    );
   });
 
   it('refuses without a resolvable session', async () => {

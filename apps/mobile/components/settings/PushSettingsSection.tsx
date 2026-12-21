@@ -36,8 +36,9 @@ const PUSH_PRIVACY_URL = 'https://gruenerator.eu/datenschutz#push-mitteilungen';
  *
  * Ein Alert statt Häkchen-Dialog: der Knopf „Zustimmen“ unter dem Text ist die
  * ausdrückliche Handlung, Abbrechen lässt alles aus. Nachweis (Art. 7 Abs. 1):
- * die App meldet das Gerät erst nach „Zustimmen“ an, also ist
- * `push_devices.created_at` (Serverzeit) der Zeitpunkt der Einwilligung.
+ * `push_devices.consented_at` (Serverzeit des ersten Anmeldens nach
+ * „Zustimmen“, bei Tokenwechseln übernommen) und `consent_version`
+ * (`PUSH_CONSENT_VERSION`). Wer diesen Text ändert, hebt die Version.
  */
 function askPushConsent(): Promise<boolean> {
   const transfer =

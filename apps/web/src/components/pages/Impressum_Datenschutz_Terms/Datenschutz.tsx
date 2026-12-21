@@ -771,10 +771,11 @@ const Datenschutz = () => {
       <p>
         Rechtsgrundlage ist Deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Weil schon die Nutzung
         der GRÜNERATOR-App auf eine politische Haltung schließen lassen kann, holen wir sie als
-        ausdrückliche Einwilligung ein (Art. 9 Abs. 2 lit. a DSGVO). Du kannst sie jederzeit
-        widerrufen, indem Du Push in der App wieder ausschaltest; die Rechtmäßigkeit der bis dahin
-        erfolgten Verarbeitung bleibt davon unberührt. Das Speichern des Geräte-Tokens und des
-        Schlüssels auf Deinem Gerät ist für die von Dir angeforderte Push-Funktion unbedingt
+        ausdrückliche Einwilligung ein (Art. 9 Abs. 2 lit. a DSGVO). Als Nachweis speichern wir zur
+        Geräte-Anmeldung den Zeitpunkt Deiner Zustimmung und die Fassung des Hinweistexts. Du kannst
+        sie jederzeit widerrufen, indem Du Push in der App wieder ausschaltest; die Rechtmäßigkeit
+        der bis dahin erfolgten Verarbeitung bleibt davon unberührt. Das Speichern des Geräte-Tokens
+        und des Schlüssels auf Deinem Gerät ist für die von Dir angeforderte Push-Funktion unbedingt
         erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG).
       </p>
       <p>
