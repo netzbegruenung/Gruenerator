@@ -588,6 +588,7 @@ export async function streamAgenticResponse(
     const synthContext: SynthPromptContext = {
       state: finalState,
       systemMessage,
+      turnContext: turnContext ?? null,
       mcpNote,
       steps,
       tools,

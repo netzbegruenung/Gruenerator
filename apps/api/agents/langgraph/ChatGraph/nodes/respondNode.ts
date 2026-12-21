@@ -2066,6 +2066,14 @@ export interface SystemMessageOptions {
    */
   recallAsMessage?: boolean;
   /**
+   * Nur über {@link buildTurnPrompt}: die Blöcke, die sich je Turn ändern,
+   * kommen als `turnBlocks` getrennt zurück, statt im Prompt zu stehen. Der
+   * Loop schickt sie mit dem Rückblick als zweite System-Nachricht. Vorher
+   * stand schon das Datum nach ~600 Zeichen, und der Prefix-Cache traf über
+   * Turns hinweg kaum mehr als den Anfang der Agent-Rolle.
+   */
+  turnBlocksAsMessage?: boolean;
+  /**
    * Eingefügten Text aus dem Prompt lassen — nur über {@link buildTurnPrompt},
    * das ihn als `turnPaste` zurückgibt, damit der Aufrufer ihn in die Nachricht
    * legt. Wer die Option ohne das tut, verliert den Paste (#5406).
@@ -2633,6 +2641,13 @@ interface PromptBlock {
   /** Welche Zusammenbauten diesen Block auswählen. */
   readonly branches: readonly PromptBranch[];
   readonly render: (ctx: PromptBlockContext) => string;
+  /**
+   * Bleibt über Turns und Personen gleich (bis auf wenige feste Fassungen wie
+   * Land oder Plattform). Nur diese Blöcke stehen im Loop vorn im Prompt; alles
+   * andere geht mit `turnBlocksAsMessage` in die zweite System-Nachricht, damit
+   * der Prefix-Cache des Anbieters Prompt und Werkzeuge über Turns hinweg trifft.
+   */
+  readonly turnInvariant?: true;
 }
 
 const BOTH: readonly PromptBranch[] = ['default', 'custom'];
@@ -2650,15 +2665,40 @@ const CUSTOM_ONLY: readonly PromptBranch[] = ['custom'];
  * sehen (`respondNodePrompt.vitest.ts`).
  */
 const PROMPT_BLOCKS = [
-  { id: 'custom-system-prompt', branches: CUSTOM_ONLY, render: (ctx) => ctx.customSystemPrompt },
-  { id: 'system-role', branches: DEFAULT_ONLY, render: (ctx) => ctx.systemRole },
+  {
+    id: 'custom-system-prompt',
+    branches: CUSTOM_ONLY,
+    render: (ctx) => ctx.customSystemPrompt,
+    turnInvariant: true,
+  },
+  {
+    id: 'system-role',
+    branches: DEFAULT_ONLY,
+    render: (ctx) => ctx.systemRole,
+    turnInvariant: true,
+  },
   { id: 'skill-fragment', branches: BOTH, render: (ctx) => ctx.skillFragment },
   { id: 'degradation-notes', branches: DEFAULT_ONLY, render: (ctx) => ctx.degradationBlock },
   { id: 'datum', branches: BOTH, render: (ctx) => `\nHeutiges Datum: ${ctx.today}` },
   { id: 'geltungsstand', branches: BOTH, render: (ctx) => ctx.geltungsstand },
-  { id: 'locale-context', branches: BOTH, render: (ctx) => ctx.localeContext },
-  { id: 'platform-context', branches: BOTH, render: (ctx) => ctx.platformContext },
-  { id: 'product-identity', branches: DEFAULT_ONLY, render: (ctx) => ctx.productIdentity },
+  {
+    id: 'locale-context',
+    branches: BOTH,
+    render: (ctx) => ctx.localeContext,
+    turnInvariant: true,
+  },
+  {
+    id: 'platform-context',
+    branches: BOTH,
+    render: (ctx) => ctx.platformContext,
+    turnInvariant: true,
+  },
+  {
+    id: 'product-identity',
+    branches: DEFAULT_ONLY,
+    render: (ctx) => ctx.productIdentity,
+    turnInvariant: true,
+  },
   { id: 'product-knowledge', branches: BOTH, render: (ctx) => ctx.productKnowledge },
   { id: 'docs-page-map', branches: BOTH, render: (ctx) => ctx.docsPageMap },
   { id: 'user-instructions', branches: BOTH, render: (ctx) => ctx.userInstructionsFormatted },
@@ -2768,10 +2808,11 @@ export const PROMPT_BLOCK_ORDER: readonly PromptBlockId[] = PROMPT_BLOCKS.map((b
 function renderPromptBlocks(
   branch: PromptBranch,
   ctx: PromptBlockContext
-): { id: PromptBlockId; text: string }[] {
+): { id: PromptBlockId; text: string; turnInvariant: boolean }[] {
   return PROMPT_BLOCKS.filter((b) => b.branches.includes(branch)).map((b) => ({
     id: b.id,
     text: b.render(ctx),
+    turnInvariant: 'turnInvariant' in b,
   }));
 }
 
@@ -2793,6 +2834,12 @@ export async function buildSystemMessage(
 
 export interface TurnPrompt {
   systemMessage: string;
+  /**
+   * Mit `turnBlocksAsMessage`: alle Blöcke, die sich je Turn ändern, in
+   * Prompt-Reihenfolge — für die zweite System-Nachricht des Loops
+   * (`turnContext`). Sonst immer `null`, und sie stehen in `systemMessage`.
+   */
+  turnBlocks: string | null;
   /**
    * Der eingefügte Text dieses Turns als eigener, eingefasster Block — gehört
    * in die aktuelle Nutzernachricht (`withTurnPaste`), nicht in den Prompt.
@@ -2817,13 +2864,30 @@ export async function buildTurnPrompt(
   opts: Omit<SystemMessageOptions, 'pasteInUserTurn'> = {}
 ): Promise<TurnPrompt> {
   const bypass = composerBypass(state);
-  if (bypass !== null) return { systemMessage: bypass, turnPaste: null };
+  if (bypass !== null) return { systemMessage: bypass, turnBlocks: null, turnPaste: null };
 
   const { branch, ctx } = await buildPromptBlockContext(state, { ...opts, pasteInUserTurn: true });
+  const blocks = renderPromptBlocks(branch, ctx);
+  if (!opts.turnBlocksAsMessage) {
+    return {
+      systemMessage: blocks.map((b) => b.text).join(''),
+      turnBlocks: null,
+      turnPaste: ctx.turnPaste || null,
+    };
+  }
+  const turnBlocks = blocks
+    // Die Hierarchie-Regel hängt der Loop selbst an jeden Prompt
+    // (`withInstructionHierarchy`); hier stünde sie doppelt.
+    .filter((b) => !b.turnInvariant && b.id !== 'instruction-hierarchy')
+    .map((b) => b.text)
+    .join('')
+    .trim();
   return {
-    systemMessage: renderPromptBlocks(branch, ctx)
+    systemMessage: blocks
+      .filter((b) => b.turnInvariant)
       .map((b) => b.text)
       .join(''),
+    turnBlocks: turnBlocks || null,
     turnPaste: ctx.turnPaste || null,
   };
 }

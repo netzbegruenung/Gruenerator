@@ -126,6 +126,12 @@ export function buildConnectorNotes(params: {
 export interface SynthPromptContext {
   state: ChatGraphState;
   systemMessage: string;
+  /**
+   * Die zweite System-Nachricht des Loops (Blöcke dieses Turns, Rückblick).
+   * Der Schreiber bekommt sie ohnehin mit; hier nur, damit Prüfungen auf den
+   * Prompt-Inhalt sie mitlesen.
+   */
+  turnContext?: string | null;
   /** The connector note both phases share (see buildConnectorNotes). */
   mcpNote: string;
   /** LIVE reference — the gather phase is still filling it when the context is
@@ -189,7 +195,9 @@ Die Suche für diesen Turn ist bereits GELAUFEN — ihre Treffer stehen oben. De
   // The writer never sees buildToolUsageBlock; on an artifact thread the
   // inventory in systemMessage already carries the sentence.
   const phantomNote =
-    producedArtifact || ctx.systemMessage.includes(NO_PHANTOM_ACTION_RULE)
+    producedArtifact ||
+    ctx.systemMessage.includes(NO_PHANTOM_ACTION_RULE) ||
+    (ctx.turnContext ?? '').includes(NO_PHANTOM_ACTION_RULE)
       ? ''
       : `\n\n${NO_PHANTOM_ACTION_RULE}`;
   // The "you researched NOTHING" note is a lie when a connector tool DID run

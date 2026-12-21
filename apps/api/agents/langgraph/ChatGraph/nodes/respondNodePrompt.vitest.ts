@@ -21,6 +21,8 @@ import {
   runWithDecisionJournal,
 } from '../../../../utils/decisionJournal.js';
 
+import { INSTRUCTION_HIERARCHY_RULE } from '../../../../routes/chat/services/untrustedContent.js';
+
 import { INLINE_SOURCE_URL_RULE, SOURCE_LINK_RULE } from './sourceLinkRule.js';
 
 import type * as productKnowledge from '../../../../services/chat/productKnowledge.js';
@@ -1085,6 +1087,56 @@ describe('recallAsMessage', () => {
     const without = await buildSystemMessage(state(), { ...OPTS, recallAsMessage: true });
     expect(without).not.toContain('RELEVANTE VERGANGENE GESPRÄCHE');
     expect(withRecall.replace(`\n\n${RECALL}`, '')).toBe(without);
+  });
+});
+
+describe('buildTurnPrompt — turnBlocksAsMessage (Prefix-Cache)', () => {
+  const OPTS = {
+    retrievalExpected: true,
+    loop: true,
+    recallAsMessage: true,
+    turnBlocksAsMessage: true,
+  } as const;
+
+  it('hält den Prompt über verschiedene Turns und Personen bytegleich', async () => {
+    const a = await buildTurnPrompt(makeState({ intent: 'direct' }), OPTS);
+    const b = await buildTurnPrompt(
+      makeState({
+        intent: 'search',
+        messages: [{ role: 'user', content: 'Schreib einen Post zum Klimageld' }],
+        userInstructions: 'Ich bin Pressesprecherin im KV Köln.',
+      }),
+      OPTS
+    );
+    expect(a.systemMessage).toBe(b.systemMessage);
+    expect(a.systemMessage).toContain('Du bist der Grünerator-Agent');
+    expect(a.turnBlocks).not.toBe(b.turnBlocks);
+  });
+
+  it('schickt Datum, Nutzerkontext und Antwort-Regeln in die zweite Nachricht', async () => {
+    const { systemMessage, turnBlocks } = await buildTurnPrompt(makeState(), OPTS);
+    for (const perTurn of ['Heutiges Datum:', '## NUTZERKONTEXT', '## ANTWORT-REGELN']) {
+      expect(systemMessage).not.toContain(perTurn);
+      expect(turnBlocks).toContain(perTurn);
+    }
+  });
+
+  it('verliert keinen Block, nur die Hierarchie-Regel hängt der Loop selbst an', async () => {
+    const state = () => makeState({ userInstructions: 'Duz mich.' });
+    const whole = await buildTurnPrompt(state(), { ...OPTS, turnBlocksAsMessage: false });
+    const split = await buildTurnPrompt(state(), OPTS);
+    expect(whole.turnBlocks).toBeNull();
+    expect(whole.systemMessage).toContain(INSTRUCTION_HIERARCHY_RULE);
+    const both = `${split.systemMessage}\n${split.turnBlocks ?? ''}`;
+    expect(both).not.toContain(INSTRUCTION_HIERARCHY_RULE.trim());
+    const lines = (text: string) =>
+      text
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
+    expect(lines(both).sort()).toEqual(
+      lines(whole.systemMessage.replace(INSTRUCTION_HIERARCHY_RULE, '')).sort()
+    );
   });
 });
 
