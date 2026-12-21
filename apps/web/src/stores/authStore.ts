@@ -1,4 +1,4 @@
-import { useUserProfileStore } from '@gruenerator/chat/stores';
+import { clearAllDrafts, useUserProfileStore } from '@gruenerator/chat/stores';
 import {
   type ChatBackground,
   type FeedbackButtonMode,
@@ -252,6 +252,17 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
     // The sharepic creator keeps its chat in localStorage; it must not outlive the account.
     clearCreatorSession();
+    // Ungesendete Chat-Entwürfe ebenso (geteilte Rechner), aber nur, wenn die
+    // Person geht: läuft bloß die Sitzung ab ('authq-guest'), braucht sie ihren
+    // halben Text nach dem erneuten Anmelden. Fremde Konten sehen ihn nicht,
+    // denn ein Entwurf hängt am Chat, den nur sein Konto öffnen kann.
+    if (
+      source === 'logout' ||
+      source === 'logout-emergency' ||
+      source.startsWith('delete-account')
+    ) {
+      clearAllDrafts();
+    }
 
     // Clear React Query cache to prevent stale auth data
     if (

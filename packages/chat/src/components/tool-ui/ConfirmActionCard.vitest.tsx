@@ -14,6 +14,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ReadonlyModeContext } from '../../context/ReadonlyModeContext';
 import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
 import { useConfirmActionStore } from '../../stores/confirmActionStore';
 
@@ -158,5 +159,33 @@ describe('ConfirmActionList — mehrere Karten einer Antwort', () => {
   it('zeigt bei einer einzelnen Karte keinen Sammelknopf', () => {
     renderCards([board(1)]);
     expect(screen.queryByRole('button', { name: /Alle bestätigen/ })).toBeNull();
+  });
+});
+
+describe('ConfirmActionList — geteilter Chat (nur lesen)', () => {
+  function renderReadonly(actions: ConfirmActionData[]) {
+    const queryClient = new QueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ReadonlyModeContext.Provider value={true}>
+          <ConfirmActionList actions={actions} />
+        </ReadonlyModeContext.Provider>
+      </QueryClientProvider>
+    );
+  }
+
+  it('shows the decision state but no action buttons in a readonly thread', () => {
+    renderReadonly([actionOf('modify_board', 'r1'), actionOf('modify_board', 'r2')]);
+    expect(screen.queryByRole('button', { name: 'Anlegen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Abbrechen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Alle bestätigen/ })).toBeNull();
+    expect(screen.getAllByText('Projekt „Klima-AG" anlegen')).toHaveLength(2);
+    expect(screen.getAllByText('Wartet auf Bestätigung')).toHaveLength(2);
+  });
+
+  it('keeps showing a decided card in a readonly thread', () => {
+    useConfirmActionStore.setState({ cards: { r1: { status: 'rejected' } } });
+    renderReadonly([actionOf('modify_board', 'r1')]);
+    expect(screen.getByText('Abgebrochen')).toBeTruthy();
   });
 });

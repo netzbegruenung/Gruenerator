@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { memo, useCallback } from 'react';
 
+import { useReadonlyMode } from '../../context/ReadonlyModeContext';
 import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
 import {
   countOpenConfirmCards,
@@ -124,10 +125,11 @@ export const ConfirmActionList = memo(function ConfirmActionList({
   const confirmAll = useConfirmActionStore((s) => s.confirmAll);
   const open = countOpenConfirmCards(cards, actions);
   const busy = actions.some((a) => cards[a.actionId]?.status === 'loading');
+  const readonly = useReadonlyMode();
 
   return (
     <div>
-      {open >= 2 && (
+      {open >= 2 && !readonly && (
         <div className="mt-3 flex items-center gap-2">
           <button
             type="button"
@@ -162,6 +164,8 @@ export const ConfirmActionCard = memo(function ConfirmActionCard({
   const decide = useConfirmActionStore((s) => s.decide);
   const reset = useConfirmActionStore((s) => s.reset);
   const resultUrl = status === 'confirmed' ? webResultUrl(url) : null;
+  // Im geteilten Chat bestätigt nur, wer den Chat führt (confirmController antwortet sonst 403).
+  const readonly = useReadonlyMode();
 
   const Icon = ICON_MAP[action.type] || FileText;
 
@@ -259,27 +263,31 @@ export const ConfirmActionCard = memo(function ConfirmActionCard({
         </div>
       )}
 
-      <div className="flex items-center gap-2 ml-6">
-        <button
-          onClick={() => handleConfirm(true)}
-          disabled={status === 'loading'}
-          className="px-3 py-1.5 text-sm rounded-full bg-primary-600 text-white hover:bg-primary-600/90 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer inline-flex items-center gap-1.5"
-        >
-          {status === 'loading' ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Check className="h-3.5 w-3.5" />
-          )}
-          {action.confirmLabel}
-        </button>
-        <button
-          onClick={() => handleConfirm(false)}
-          disabled={status === 'loading'}
-          className="px-3 py-1.5 text-sm rounded-full border border-grey-300 dark:border-grey-600 bg-background text-foreground hover:bg-grey-100 dark:hover:bg-grey-800 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer"
-        >
-          {action.cancelLabel}
-        </button>
-      </div>
+      {readonly ? (
+        <p className="ml-6 text-xs text-foreground-muted">Wartet auf Bestätigung</p>
+      ) : (
+        <div className="flex items-center gap-2 ml-6">
+          <button
+            onClick={() => handleConfirm(true)}
+            disabled={status === 'loading'}
+            className="px-3 py-1.5 text-sm rounded-full bg-primary-600 text-white hover:bg-primary-600/90 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer inline-flex items-center gap-1.5"
+          >
+            {status === 'loading' ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Check className="h-3.5 w-3.5" />
+            )}
+            {action.confirmLabel}
+          </button>
+          <button
+            onClick={() => handleConfirm(false)}
+            disabled={status === 'loading'}
+            className="px-3 py-1.5 text-sm rounded-full border border-grey-300 dark:border-grey-600 bg-background text-foreground hover:bg-grey-100 dark:hover:bg-grey-800 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          >
+            {action.cancelLabel}
+          </button>
+        </div>
+      )}
     </div>
   );
 });

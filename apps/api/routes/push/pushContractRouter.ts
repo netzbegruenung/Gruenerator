@@ -47,15 +47,20 @@ export const pushContractRouter = s.router(pushContract, {
       const user = getAuthedUser(req);
       const sessionId = await resolveSessionId(req, user.id);
       if (sessionId === 'none') return { status: 401 as const, body: NO_SESSION };
-      const id = await registerPushDevice({
+      const device = await registerPushDevice({
         userId: user.id,
         sessionId,
         platform: body.platform,
         token: body.token,
         key: Buffer.from(body.key, 'base64'),
         apnsEnvironment: body.apnsEnvironment,
+        consentVersion: body.consent.version,
+        consentGivenAt: body.consent.givenAt ? new Date(body.consent.givenAt) : null,
       });
-      return { status: 200 as const, body: { id } };
+      return {
+        status: 200 as const,
+        body: { id: device.id, consentedAt: device.consentedAt.toISOString() },
+      };
     } catch (error) {
       log.error('[push.register] Error:', error);
       return { status: 500 as const, body: INTERNAL };
