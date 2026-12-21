@@ -13,9 +13,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@assistant-ui/core": "^0.3.40",
+    "@assistant-ui/core": "^0.3.41",
     "@gruenerator/shared": "workspace:*",
-    "@mistralai/mistralai": "^4.1.0",
+    "@mistralai/mistralai": "^4.2.0",
     "livekit-client": "^2.26.3",
     "zustand": "5.1.0"
   },
