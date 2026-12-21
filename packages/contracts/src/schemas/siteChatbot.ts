@@ -107,7 +107,19 @@ export function normalizeEmbedOrigin(input: string): string | null {
   return `${url.protocol}//${host}${url.port ? `:${url.port}` : ''}`;
 }
 
-const CONTACT_EMAIL = /^[^\s@:/?#]+@[^\s@:/?#]+\.[^\s@:/?#]+$/;
+/** Characters no plain e-mail address carries here (one pass, no backtracking). */
+const NOT_IN_EMAIL = /[\s:/?#]/;
+
+/**
+ * `name@host.tld`: one `@` with something before it, and a dot inside the host with something on
+ * both sides. Checked without a regex over the parts: the old pattern backtracked polynomially on
+ * long dotted input (CodeQL js/polynomial-redos).
+ */
+function isContactEmail(value: string): boolean {
+  const at = value.indexOf('@');
+  if (at < 1 || at !== value.lastIndexOf('@') || NOT_IN_EMAIL.test(value)) return false;
+  return value.slice(at + 2, -1).includes('.');
+}
 
 /**
  * Wohin der Kontakt-Knopf des Chatbots führt: eine E-Mail-Adresse (mit oder ohne `mailto:`) wird
@@ -119,7 +131,7 @@ export function normalizeChatbotContact(input: string): string | null {
   const raw = input.trim();
   if (!raw) return null;
   const address = raw.replace(/^mailto:/i, '');
-  if (CONTACT_EMAIL.test(address)) return `mailto:${address}`;
+  if (isContactEmail(address)) return `mailto:${address}`;
   let url: URL;
   try {
     url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`);
