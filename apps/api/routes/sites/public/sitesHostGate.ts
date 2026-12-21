@@ -23,8 +23,10 @@ export function isSitesPassthrough(method: string, path: string): boolean {
   return (method === 'GET' || method === 'HEAD') && PASSTHROUGH_PATH.test(path);
 }
 
-// `/<handle>`, `/<handle>/<page>`, and under `/<handle>/blog` up to an archive (`kategorie/<slug>`).
-const PAGE_PATH = /^\/(?!_site(?:\/|$))[^/]+(?:\/blog(?:\/[^/]+){1,2}|\/[^/]+)?\/?$/;
+// `/<handle>`, `/<handle>/<page>`, under `/<handle>/blog` up to an archive (`kategorie/<slug>`),
+// and a Chatbot's thumb address: `/<handle>/chat/vote` or `/bot/<slug>/vote`.
+const PAGE_PATH =
+  /^\/(?!_site(?:\/|$))[^/]+(?:\/blog(?:\/[^/]+){1,2}|\/chat\/vote|\/[^/]+)?\/?$|^\/bot\/[^/]+\/vote\/?$/;
 const UNLIMITED_PATHS = new Set(['/robots.txt', '/favicon.ico']);
 
 export function isSitesPagePath(path: string): boolean {
