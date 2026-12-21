@@ -29,6 +29,7 @@ const reply = (patch: Partial<SiteChatbotResponse> = {}) => ({
   body: {
     chatbot: null,
     notebooks: NOTEBOOKS,
+    system_notebooks: [],
     usage: [],
     limits: { perBotPerDay: 300 },
     ...patch,
@@ -78,6 +79,26 @@ describe('ChatbotSettings', () => {
         suggestions: ['Radwege?', 'Wo?'],
         show_launcher: true,
       },
+    });
+  });
+
+  it('offers the system notebooks of the person’s country and counts them against the limit', async () => {
+    api.getSiteChatbot.mockResolvedValue(
+      reply({
+        system_notebooks: [
+          { id: 'gruene-at-system', name: 'Die Grünen (Österreich)', description: 'Positionen' },
+        ],
+      })
+    );
+    api.setSiteChatbot.mockResolvedValue(reply());
+    const user = renderPanel();
+    await user.click(await screen.findByLabelText(/Die Grünen \(Österreich\)/));
+    await user.click(screen.getByLabelText('Programm'));
+    await user.click(screen.getByLabelText('Reden'));
+    expect(screen.getByLabelText('Presse')).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(api.setSiteChatbot.mock.calls[0]?.[0]).toMatchObject({
+      body: { notebook_ids: ['gruene-at-system', 'nb1', 'nb2'] },
     });
   });
 

@@ -20,6 +20,7 @@ import {
 import { buildChatbotSlug, extractSlugSuffix, generateSlugSuffix } from '@gruenerator/shared/utils';
 import { and, desc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 
+import { isSystemCollectionId } from '../../../config/systemCollectionsConfig.js';
 import {
   type ChatbotRow,
   chatbots,
@@ -30,11 +31,18 @@ import { getDrizzleInstance } from '../../../database/services/DrizzleService.js
 import { NotebookQdrantHelper } from '../../../database/services/NotebookQdrantHelper.js';
 import { notTrashed } from '../../../database/trash.js';
 import { isUniqueViolation } from '../../trash/ownedRowTrash.js';
+import { getProfileService } from '../../user/ProfileService.js';
 import { customHostnameForHandle } from '../customDomainHosts.js';
 import { requireSiteRole } from '../siteAccess.js';
 import { listSitesFor, publicSiteOrigin, publicSiteUrl } from '../siteService.js';
 
 import { chatbotProblem } from './botAccess.js';
+import {
+  audienceOfLocale,
+  isReleasableSystemNotebook,
+  releasableSystemNotebooks,
+  type ReleaseAudience,
+} from './botNotebooks.js';
 
 const BERLIN_TODAY = sql`(now() AT TIME ZONE 'Europe/Berlin')::date`;
 
@@ -138,17 +146,24 @@ async function releasableNotebooks(userId: string): Promise<{ id: string; name: 
     .sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 
+/** Die Zielgruppe (DE/AT) der Person, die einstellt und zahlt: sie bestimmt die System-Notebooks. */
+async function audienceOf(userId: string): Promise<ReleaseAudience> {
+  return audienceOfLocale((await getProfileService().getProfileById(userId))?.locale);
+}
+
 async function toResponse(
   row: ChatbotRow | null,
   userId: string,
   site: BotSite | null
 ): Promise<SiteChatbotResponse> {
-  const [usage, releasable] = await Promise.all([
+  const [usage, releasable, audience] = await Promise.all([
     row ? recentChatbotUsage(row.id) : Promise.resolve([]),
     releasableNotebooks(userId),
+    audienceOf(userId),
   ]);
+  const system_notebooks = releasableSystemNotebooks(audience);
   const limits = { perBotPerDay: SITE_CHATBOT_LIMITS.perBotPerDay };
-  if (!row) return { chatbot: null, notebooks: releasable, usage, limits };
+  if (!row) return { chatbot: null, notebooks: releasable, system_notebooks, usage, limits };
   const problem: SiteChatbotProblem | null = await chatbotProblem(row);
   const chatbot: SiteChatbot = {
     id: row.id,
@@ -167,7 +182,7 @@ async function toResponse(
     site,
     problem,
   };
-  return { chatbot, notebooks: releasable, usage, limits };
+  return { chatbot, notebooks: releasable, system_notebooks, usage, limits };
 }
 
 /** Der Chatbot einer Website samt Zuständen; ohne Chatbot `chatbot: null`. */
@@ -265,7 +280,8 @@ type Checked =
 
 /**
  * Notebooks und Domains prüfen. Die Person, die speichert, zahlt und gibt die Notebooks frei:
- * eine NEU hinzugefügte Id muss ihr eigenes Notebook sein (sonst Fehler). Ids, die schon
+ * eine NEU hinzugefügte Id muss ihr eigenes Notebook oder ein für ihre Zielgruppe freigebbares
+ * System-Notebook sein (sonst Fehler). Ids, die schon
  * gespeichert waren und nicht mehr ihre eigenen sind oder nicht mehr existieren (gelöscht, oder
  * die Vorgängerin hat gespeichert), fallen still weg, damit das Speichern nicht daran hängt.
  */
@@ -275,7 +291,22 @@ async function checkSettings(
   stored: readonly string[]
 ): Promise<Checked> {
   const notebookIds: string[] = [];
+  let audience: ReleaseAudience | null = null;
   for (const id of new Set(settings.notebook_ids)) {
+    if (isSystemCollectionId(id)) {
+      // System-Notebooks: nur, was die Zielgruppe der speichernden Person freigeben darf. Eine
+      // schon gespeicherte, die nicht mehr passt, fällt still weg wie ein gelöschtes Notebook.
+      audience ??= await audienceOf(userId);
+      if (isReleasableSystemNotebook(id, audience)) {
+        notebookIds.push(id);
+      } else if (!stored.includes(id)) {
+        return {
+          ok: false,
+          error: 'Dieses System-Notebook kannst du für deinen Chatbot nicht freigeben.',
+        };
+      }
+      continue;
+    }
     const notebook = await notebookHelper().getNotebookCollection(id);
     if (notebook && notebook.user_id === userId) {
       notebookIds.push(id);

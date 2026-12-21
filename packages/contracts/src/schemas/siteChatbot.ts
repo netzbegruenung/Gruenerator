@@ -31,7 +31,15 @@ export const SITE_CHATBOT_LIMITS = {
   /** Fragen über alle Chatbots der Instanz am Tag: die harte Kostengrenze. */
   perInstancePerDay: 5000,
   questionMaxChars: 1000,
+  /**
+   * Freigegebene Notebooks je Chatbot, eigene UND System-Notebooks zusammen: eine Obergrenze, weil
+   * jede Quelle eine eigene Suche je Frage kostet und die Antwort aus wenigen Quellen besser wird.
+   */
   notebooksMax: 3,
+  /** Verlauf einer Folgefrage: so viele Frage-Antwort-Paare, je Text gekürzt (#6811). */
+  historyPairsMax: 3,
+  historyQuestionMaxChars: 300,
+  historyAnswerMaxChars: 600,
   suggestionsMax: 4,
 } as const;
 
@@ -99,6 +107,16 @@ export function normalizeEmbedOrigin(input: string): string | null {
   return `${url.protocol}//${host}${url.port ? `:${url.port}` : ''}`;
 }
 
+/**
+ * Eine freigegebene Quelle: die Id eines eigenen Notebooks (UUID) oder einer Systemsammlung
+ * (`gruene-de-system`, …). Welche Systemsammlungen die Inhaber*in freigeben darf, entscheidet der
+ * Server nach ihrer Zielgruppe (DE/AT); hier steht nur die Form.
+ */
+export const siteChatbotNotebookIdSchema = z
+  .string()
+  .max(80)
+  .regex(/^[a-z0-9][a-z0-9-]*$/i);
+
 export const siteChatbotSettingsSchema = z.object({
   enabled: z.boolean(),
   name: z.string().trim().min(1).max(60),
@@ -107,7 +125,7 @@ export const siteChatbotSettingsSchema = z.object({
   voice: siteChatbotVoiceSchema,
   model: siteChatbotModelSchema,
   instructions: z.string().trim().max(500),
-  notebook_ids: z.array(z.string().uuid()).max(SITE_CHATBOT_LIMITS.notebooksMax),
+  notebook_ids: z.array(siteChatbotNotebookIdSchema).max(SITE_CHATBOT_LIMITS.notebooksMax),
   show_launcher: z.boolean(),
   /** Domains, von denen der Chatbot eingebettet werden darf; der Server normalisiert sie. */
   embed_origins: z
@@ -188,6 +206,10 @@ export const siteChatbotResponseSchema = z.object({
   chatbot: siteChatbotSchema.nullable(),
   /** Die eigenen Notebooks der fragenden Person, aus denen sie den Chatbot antworten lassen kann. */
   notebooks: z.array(z.object({ id: z.string(), name: z.string() })),
+  /** System-Notebooks (Parteiprogramm, Landesverband …), die zur Zielgruppe der Person passen. */
+  system_notebooks: z
+    .array(z.object({ id: z.string(), name: z.string(), description: z.string() }))
+    .default([]),
   /** Die letzten sieben Tage, ältester zuerst; Tage ohne Fragen fehlen. */
   usage: z.array(siteChatbotDayCountSchema),
   limits: z.object({ perBotPerDay: z.number().int() }),
@@ -218,9 +240,24 @@ export const chatbotListResponseSchema = z.object({
 });
 export type ChatbotListResponse = z.infer<typeof chatbotListResponseSchema>;
 
-/** Body von `POST <Website>/chat` und `POST /bot/<slug>`: die Frage und das Seiten-Zeichen. Verlauf, Notebook und Modell wählt der Server. */
+/** Eine frühere Runde im Gespräch: Frage der Besucher*in und die Antwort, die sie gesehen hat. */
+export const publicSiteChatbotTurnSchema = z.object({
+  question: z.string().trim().min(1).max(SITE_CHATBOT_LIMITS.historyQuestionMaxChars),
+  answer: z.string().trim().min(1).max(SITE_CHATBOT_LIMITS.historyAnswerMaxChars),
+});
+export type PublicSiteChatbotTurn = z.infer<typeof publicSiteChatbotTurnSchema>;
+
+/**
+ * Body von `POST <Website>/chat` und `POST /bot/<slug>`: die Frage, die letzten Runden und das
+ * Seiten-Zeichen. Notebook und Modell wählt der Server. Der Verlauf kommt vom Browser und wird nie
+ * gespeichert: er dient nur dazu, eine Folgefrage zu verstehen (Suchanfrage und Antwortkontext).
+ */
 export const publicSiteChatbotQuestionSchema = z.object({
   question: z.string().trim().min(1).max(SITE_CHATBOT_LIMITS.questionMaxChars),
+  history: z
+    .array(publicSiteChatbotTurnSchema)
+    .max(SITE_CHATBOT_LIMITS.historyPairsMax)
+    .default([]),
   /** Das signierte Zeichen der Seite (`data-token`); ohne gültiges antwortet der Chatbot nicht. */
   token: z.string().max(200),
 });
