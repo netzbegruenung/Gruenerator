@@ -30,6 +30,7 @@ vi.mock('@gruenerator/chat', () => {
     useChatRuntimeReady: () => chat.ready,
     ArtifactPanel: () => null,
     ChatThreadRouting: () => null,
+    ThreadLoadErrorBanner: () => null,
     GrueneratorThread: () => null,
     SharepicArtifactPanel: () => null,
     setMentionInstance: () => {},

@@ -69,6 +69,17 @@ export interface ChatThreadRoutingProps {
  * App-agnostic: navigation goes through the injected callbacks, resolution
  * through the adapter's slug caches.
  */
+/**
+ * Network failure (`fetch` rejects with a TypeError) or a server-side status:
+ * the thread may well exist. Everything else — not found, no access — is
+ * treated as gone, as before.
+ */
+function isTransientLoadError(err: unknown): boolean {
+  if (err instanceof TypeError) return true;
+  const status = (err as { status?: unknown } | null)?.status;
+  return typeof status === 'number' && (status >= 500 || status === 408 || status === 429);
+}
+
 export function ChatThreadRouting({
   threadSlug,
   onNavigateToThread,
@@ -79,6 +90,8 @@ export function ChatThreadRouting({
 }: ChatThreadRoutingProps) {
   const aui = useAui();
   const suffix = threadSlug ? extractSlugSuffix(threadSlug) : null;
+  // „Erneut versuchen" (ThreadLoadErrorBanner) bumps this to re-run the switch.
+  const routeRetry = useAgentStore((s) => s.threadRouteRetry);
 
   // `useAui()` returns a new client whenever the main thread changes. As a
   // dependency of the effect below, that re-ran it whenever the runtime left a
@@ -113,6 +126,9 @@ export function ChatThreadRouting({
         useAgentStore.getState().setThreadRoutePending(pending);
       }
     };
+    if (useAgentStore.getState().threadRouteError) {
+      useAgentStore.getState().setThreadRouteError(false);
+    }
     if (!threadSlug) {
       setPending(false);
       // Bare /chat means "no thread": park the runtime on a draft so the
@@ -191,10 +207,16 @@ export function ChatThreadRouting({
             // The sidebar loads the list page by page, so a thread beyond the
             // loaded pages is not in the slug cache: ask the server for it.
             // Failing here means the thread is really gone (or not readable).
+            // `null` means the server has no such thread for this user; a
+            // throw is a network or server error and leaves the URL alone.
             try {
               remoteId = await lookupThreadBySlugSuffix(suffix);
-            } catch {
-              remoteId = null;
+            } catch (err) {
+              if (cancelled) return;
+              if (!isTransientLoadError(err)) throw err;
+              console.warn('[ChatThreadRouting] Thread lookup failed, offering a retry:', err);
+              if (routeRunRef.current === run) useAgentStore.getState().setThreadRouteError(true);
+              return;
             }
             if (cancelled) return;
           }
@@ -254,7 +276,14 @@ export function ChatThreadRouting({
         // The thread can vanish between the cache lookup and the switch: the
         // adapter's fetch() then rejects with "Thread <id> not found".
         console.warn('[ChatThreadRouting] Failed to open thread from URL:', err);
-        if (!cancelled) onThreadGone();
+        if (cancelled) return;
+        // A network or server error does not mean the thread is gone: keep
+        // the URL and let the banner offer a retry.
+        if (isTransientLoadError(err)) {
+          if (routeRunRef.current === run) useAgentStore.getState().setThreadRouteError(true);
+        } else {
+          onThreadGone();
+        }
       } finally {
         setPending(false);
       }
@@ -263,7 +292,7 @@ export function ChatThreadRouting({
     return () => {
       cancelled = true;
     };
-  }, [threadSlug, suffix, onThreadGone, onOpenNotebookThread, adoptOpenThread]);
+  }, [threadSlug, suffix, onThreadGone, onOpenNotebookThread, adoptOpenThread, routeRetry]);
 
   // ---------------------------------------------------------------- thread → URL
   // Two primitive selectors rather than one object: a fresh object per render
