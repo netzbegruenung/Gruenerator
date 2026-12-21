@@ -900,3 +900,66 @@ describe('draft preview', () => {
     expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
   });
 });
+
+describe('Chatbot without the chat app build', () => {
+  let noBotServer: Server;
+  let noBotBase = '';
+
+  beforeAll(async () => {
+    const noBotAssets = createSiteAssets({
+      css: join(dir, 'site.css'),
+      consent: join(dir, 'consent.js'),
+      chat: join(dir, 'chat.js'),
+      botAppDir: join(dir, 'missing-bot'),
+      bundledFontsDir: join(dir, 'fonts'),
+    });
+    expect(noBotAssets.botApp).toBeNull();
+    const app = express();
+    app.use(
+      createSitePagesRouter({
+        assets: noBotAssets,
+        origin: ORIGIN,
+        reportEmail: 'meldung@gruenerator.eu',
+        robots: 'noindex',
+        loadSnapshot,
+        blog,
+        unsplashCredits,
+        customHostnameFor,
+        loadPreview,
+        previewFrameAncestors: FRAME_ANCESTORS,
+        chatbot,
+      })
+    );
+    noBotServer = createServer(app);
+    await new Promise<void>((resolve) => noBotServer.listen(0, '127.0.0.1', resolve));
+    noBotBase = `http://127.0.0.1:${(noBotServer.address() as AddressInfo).port}`;
+  });
+
+  afterAll(async () => {
+    await new Promise<void>((resolve, reject) =>
+      noBotServer.close((err) => (err ? reject(err) : resolve()))
+    );
+  });
+
+  it('/bot/<slug> and the framed chat answer 503, uncached and with the bare CSP', async () => {
+    chatbot.view.mockResolvedValue(BOT);
+    chatbot.bySlug.mockResolvedValue({
+      view: { ...BOT, token: '1800000000000.sig' },
+      slug: 'frag-anna-aB12cD',
+      embedOrigins: [],
+    });
+    for (const path of ['/bot/frag-anna-aB12cD', '/anna/chat?embed=1']) {
+      const res = await fetch(`${noBotBase}${path}`);
+      expect(res.status, path).toBe(503);
+      expect(res.headers.get('cache-control'), path).toBe('no-store');
+      expect(res.headers.get('content-security-policy'), path).toBe(SITE_BARE_CSP);
+    }
+  });
+
+  it('the Website and its privacy page keep working', async () => {
+    chatbot.view.mockResolvedValue(BOT);
+    for (const path of ['/anna', '/anna/datenschutz']) {
+      expect((await fetch(`${noBotBase}${path}`)).status, path).toBe(200);
+    }
+  });
+});
