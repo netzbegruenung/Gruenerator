@@ -19,7 +19,9 @@ describe('chatbot page token', () => {
   it('rejects a tampered expiry, a tampered signature and garbage', () => {
     const [expires, sig] = signChatbotToken('bot-1', NOW).split('.') as [string, string];
     expect(verifyChatbotToken(`${Number(expires) + 1000}.${sig}`, 'bot-1', NOW)).toBe(false);
-    expect(verifyChatbotToken(`${expires}.${sig.slice(0, -1)}A`, 'bot-1', NOW)).toBe(false);
+    // The first character carries six full bits; the last one only partly, so changing it can decode to the same bytes.
+    const tampered = `${sig.startsWith('A') ? 'B' : 'A'}${sig.slice(1)}`;
+    expect(verifyChatbotToken(`${expires}.${tampered}`, 'bot-1', NOW)).toBe(false);
     for (const bad of ['', 'x', '1.2', undefined, null, 5, `${expires}.`]) {
       expect(verifyChatbotToken(bad, 'bot-1', NOW)).toBe(false);
     }

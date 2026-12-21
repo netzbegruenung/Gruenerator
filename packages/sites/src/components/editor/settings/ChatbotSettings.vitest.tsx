@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { axe } from 'vitest-axe';
 
 const api = vi.hoisted(() => ({
   getSiteChatbot: vi.fn(),
@@ -159,5 +160,13 @@ describe('ChatbotSettings', () => {
     expect(api.setSiteChatbot.mock.calls[0]?.[0]).toMatchObject({
       body: { embed_origins: ['https://beispiel.de'] },
     });
+  });
+
+  it('has no axe violations', async () => {
+    api.getSiteChatbot.mockResolvedValueOnce(reply());
+    renderPanel();
+    await screen.findByLabelText('Programm');
+    // The render container, like BlogPages: the panel sits inside the editor's landmarks.
+    expect(await axe(document.body.firstElementChild as HTMLElement)).toHaveNoViolations();
   });
 });
