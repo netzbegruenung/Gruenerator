@@ -32,6 +32,7 @@ import type {
 } from '../document-services/DocumentSearchService/types.js';
 import type { PageRange } from '../document-services/TextChunker/types.js';
 import type { DocDateKind } from '../documentMeta/headerMeta.js';
+import type { SourceDatePrecision } from '../search/recency.js';
 import type { ExpandedChunkResult } from '../search/types.js';
 
 /**
@@ -838,6 +839,8 @@ export interface Passage {
   text: string;
   /** `published_at` der Fundstelle, soweit die Sammlung eines führt. */
   date?: string | null | undefined;
+  /** Wie genau `date` bekannt ist; bei `year` sind Monat und Tag geraten. */
+  datePrecision?: SourceDatePrecision | null | undefined;
   /** Art der Quelle laut Sammlung („Beschluss“, „Pressemitteilung“ …), soweit bekannt. */
   contentType?: string | null | undefined;
   /** Wer die Quelle herausgibt (z. B. Landesverband oder Fraktion), soweit bekannt. */
@@ -849,7 +852,7 @@ export const PASSAGE_EXCERPT_CHARS = 600;
 
 /**
  * Ein Auszug um die Fundstelle statt ab Chunk-Anfang: die ganze Anfrage, sonst
- * der erste Begriff der Anfrage (ab vier Zeichen), der im Text vorkommt. Ohne
+ * der längste Begriff der Anfrage (ab vier Zeichen), der im Text vorkommt. Ohne
  * Fundstelle der Anfang. Geschnitten wird an Wortgrenzen, ohne Hervorhebung —
  * der Auszug soll sich wörtlich zitieren lassen.
  */
@@ -866,7 +869,10 @@ export function passageExcerpt(
     ...query
       .toLowerCase()
       .split(/[^\p{L}\p{N}]+/u)
-      .filter((t) => t.length >= 4),
+      .filter((t) => t.length >= 4)
+      // Längste zuerst: in „Wie stehen die Grünen zu Klimaanlagen?“ trägt
+      // „Klimaanlagen“ die Frage, nicht das überall vorkommende „Grünen“.
+      .sort((a, b) => b.length - a.length),
   ].filter(Boolean);
   let idx = -1;
   for (const term of terms) {

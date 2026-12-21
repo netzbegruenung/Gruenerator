@@ -251,6 +251,38 @@ describe('executeDirectSearch — Auszug und Herkunft', () => {
     expect(result.results[0]!.excerpt.length).toBeLessThanOrEqual(802);
   });
 
+  it('zentriert auf den längsten Begriff, wenn die Anfrage ein Satz ist', async () => {
+    const text = `Die Grünen in Berlin wollen sozial sanieren. ${chunk}`;
+    search.mockResolvedValue({
+      success: true,
+      results: [
+        { document_id: 'd', title: 'Wahlprogramm', relevant_content: text, top_chunks: [] },
+      ],
+    });
+    const result = await executeDirectSearch({
+      query: 'Wie stehen die Grünen Berlin aktuell zu Klimaanlagen?',
+    });
+    expect(result.results[0]!.excerpt).toContain('passive Kühlung');
+  });
+
+  it('nennt bei einer nur aufs Jahr genauen Quelle nur das Jahr', async () => {
+    search.mockResolvedValue({
+      success: true,
+      results: [
+        {
+          document_id: 'd',
+          title: 'Beschluss',
+          relevant_content: 'Klimaanlagen',
+          top_chunks: [],
+          published_at: '2023-06-15T00:00:00Z',
+          date_precision: 'year',
+        },
+      ],
+    });
+    const result = await executeDirectSearch({ query: 'Klimaanlagen' });
+    expect(result.results[0]!.publishedDate).toBe('2023');
+  });
+
   it('gibt Datum und Herausgeber der Quelle mit', async () => {
     search.mockResolvedValue({
       success: true,

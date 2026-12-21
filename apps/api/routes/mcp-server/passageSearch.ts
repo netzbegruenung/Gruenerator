@@ -52,6 +52,7 @@ import {
   type SystemNotebookSourcesDeps,
 } from '../../services/notebook/systemNotebookSources.js';
 import { priorityBoost } from '../../services/search/priority.js';
+import { isoDateAtPrecision } from '../../services/search/recency.js';
 import { collapseAliasDuplicates } from '../chat/agents/directSearchExecutors.js';
 import { formatRelevance } from '../chat/agents/searchFormatting.js';
 import { checkNotebookAccess } from '../notebook/notebookAccess.js';
@@ -78,7 +79,7 @@ export interface PassageHit {
   page: number | null;
   charStart: number | null;
   charEnd: number | null;
-  /** Datum der Quelle (JJJJ-MM-TT), soweit bekannt. */
+  /** Datum der Quelle, so genau wie bekannt (`JJJJ-MM-TT`, `JJJJ-MM` oder `JJJJ`). */
   date: string | null;
   /** Art der Quelle („Beschluss“, „Pressemitteilung“ …), soweit die Sammlung sie führt. */
   contentType: string | null;
@@ -226,6 +227,7 @@ async function searchCollection(
         hasTerm: tc.has_term === true,
         text: tc.text ?? tc.preview,
         date: doc.published_at ?? null,
+        datePrecision: doc.date_precision ?? null,
         contentType: doc.content_type_label ?? null,
         publisher: doc.source_name ?? null,
       };
@@ -396,7 +398,7 @@ export async function searchPassages(
       page: p.pageNumber,
       charStart: p.charStart,
       charEnd: p.charEnd,
-      date: p.date?.slice(0, 10) ?? null,
+      date: isoDateAtPrecision(p.date, p.datePrecision),
       contentType: p.contentType ?? null,
       publisher: p.publisher ?? null,
       score: Math.round(p.score * 1000) / 1000,
