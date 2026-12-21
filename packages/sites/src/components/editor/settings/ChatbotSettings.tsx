@@ -1,6 +1,8 @@
 import {
   defaultSiteChatbotSettings,
+  normalizeChatbotContact,
   normalizeEmbedOrigin,
+  SITE_CHATBOT_CONTACT_MAX,
   SITE_CHATBOT_LIMITS,
   SITE_CHATBOT_MODEL_LABEL,
   SITE_CHATBOT_PROBLEM_MESSAGES,
@@ -55,7 +57,7 @@ const berlinToday = () =>
 /** The iframe snippet for pages that may embed the Chatbot. */
 export function embedCode(url: string, name: string): string {
   const title = name.replace(/"/g, '&quot;');
-  return `<iframe src="${url}" title="${title}" style="width:100%;height:600px;border:0" loading="lazy"></iframe>`;
+  return `<iframe src="${url}" title="${title}" style="width:100%;height:600px;border:0" allow="clipboard-write" loading="lazy"></iframe>`;
 }
 
 function EmbedFields({
@@ -205,6 +207,8 @@ export function ChatbotForm({
   // The settings row of a Website has no Chatbot yet before the first save; only a saved one
   // without `site` stands alone (no launcher, no Website in the wording).
   const onSite = !chatbot || chatbot.site !== null;
+  const contactInvalid =
+    form.contact_url.trim() !== '' && normalizeChatbotContact(form.contact_url) === null;
 
   return (
     <div className="grid gap-md">
@@ -394,6 +398,29 @@ export function ChatbotForm({
           </p>
         </div>
 
+        <div className="grid gap-xs">
+          <Label htmlFor={`${id}-contact`}>Kontakt</Label>
+          <Input
+            id={`${id}-contact`}
+            value={form.contact_url}
+            maxLength={SITE_CHATBOT_CONTACT_MAX}
+            placeholder="name@beispiel.de oder https://beispiel.de/kontakt"
+            aria-invalid={contactInvalid}
+            aria-describedby={`${id}-contact-hint`}
+            onChange={(e) => set('contact_url', e.target.value)}
+          />
+          <p
+            id={`${id}-contact-hint`}
+            className={contactInvalid ? 'text-sm text-red-700 dark:text-red-400' : HINT}
+          >
+            {contactInvalid
+              ? 'Bitte einen https-Link oder eine E-Mail-Adresse eintragen.'
+              : onSite
+                ? 'Wohin „Kontakt aufnehmen“ im Chat führt, etwa wenn der Chatbot etwas nicht weiß. Leer: die E-Mail-Adresse deiner Website.'
+                : 'Wohin „Kontakt aufnehmen“ im Chat führt, etwa wenn der Chatbot etwas nicht weiß. Leer: kein Kontakt-Link.'}
+          </p>
+        </div>
+
         {onSite && (
           <div className="flex items-center justify-between gap-sm">
             <Label htmlFor={`${id}-launcher`}>Knopf auf jeder Seite</Label>
@@ -414,7 +441,7 @@ export function ChatbotForm({
         />
 
         <div className="flex flex-wrap gap-xs">
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" disabled={busy || contactInvalid}>
             Speichern
           </Button>
           {chatbot &&

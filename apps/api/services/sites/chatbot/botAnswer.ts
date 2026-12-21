@@ -19,14 +19,18 @@ import {
   type SSEEventType,
   SSEWriter,
 } from '../../../routes/chat/services/sseHelpers.js';
-import { containsPromptLeakage, screenInput } from '../../../routes/gruenomat/topicGuard.js';
+import {
+  containsPromptLeakage,
+  LEAKAGE_MARKER_MAX_LENGTH,
+  screenInput,
+} from '../../../routes/gruenomat/topicGuard.js';
 import { createLogger } from '../../../utils/logger.js';
 import { runWithUsageContext } from '../../../utils/usageContext.js';
 
 import { type AvailableChatbot } from './botAccess.js';
 import { consumeVisitorQuestion, consumeVisitorVote } from './botLimits.js';
 import { blockedMessage, buildBotSystemPrompt, noAnswerMessage } from './botPrompt.js';
-import { verifyChatbotToken } from './botToken.js';
+import { checkChatbotToken, signChatbotToken } from './botToken.js';
 import { claimChatbotQuestion, markChatbotUnanswered, recordChatbotVote } from './siteChatbots.js';
 
 import type { Request, Response } from 'express';
@@ -48,6 +52,22 @@ const CHATBOT_MESSAGES = SITE_CHATBOT_MESSAGES;
 
 function reject(res: Response, status: number, error: string): void {
   res.status(status).set('Cache-Control', 'no-store').json({ error });
+}
+
+/**
+ * Only a page that carries a token for THIS Chatbot asks. A genuine token that ran out a short
+ * while ago is answered with a fresh one beside the refusal, so the visitor's page asks again
+ * instead of telling them to reload. Returns whether the request may go on.
+ */
+function acceptToken(req: Request, res: Response, chatbotId: string): boolean {
+  const check = checkChatbotToken(field(req.body, 'token'), chatbotId);
+  if (check === 'valid') return true;
+  const body =
+    check === 'renewable'
+      ? { error: CHATBOT_MESSAGES.token, token: signChatbotToken(chatbotId) }
+      : { error: CHATBOT_MESSAGES.token };
+  res.status(403).set('Cache-Control', 'no-store').json(body);
+  return false;
 }
 
 /**
@@ -96,26 +116,90 @@ export function visitorCitations(citations: unknown): VisitorCitation[] {
   });
 }
 
+/** What the visitor's status line says while the Chatbot searches and writes. */
+export const VISITOR_PROGRESS = {
+  searching: 'Suche in den Unterlagen …',
+  writing: 'Schreibe Antwort …',
+} as const;
+
+/**
+ * A sentence ends at `.`, `!`, `?` or `…` — with closing quotes, brackets and the citation
+ * markers the prompt puts after the punctuation (`…ein.[1] `) — or at a line break.
+ */
+const SENTENCE_END = /[.!?…]["'“”»)]*(?:\[\d+\])*\s+|\n+/g;
+
+/** One or two digits right before the end of a string: `30`, `3`, never `2028`. */
+const ORDINAL_TAIL = /(?:^|\D)\d{1,2}$/;
+
+/**
+ * The end of the last whole sentence in `text[from, to)`, or `from` when there is none. A full
+ * stop after a one- or two-digit number is an ordinal (`30. Juni`, `3. Platz`), not the end of a
+ * sentence; after a year (`2028.`) it is.
+ */
+export function lastSentenceEnd(text: string, from: number, to: number): number {
+  let end = from;
+  SENTENCE_END.lastIndex = from;
+  for (let m = SENTENCE_END.exec(text); m && m.index < to; m = SENTENCE_END.exec(text)) {
+    const after = m.index + m[0].length;
+    if (after > to) break;
+    if (text[m.index] === '.' && ORDINAL_TAIL.test(text.slice(Math.max(0, m.index - 3), m.index)))
+      continue;
+    end = after;
+  }
+  return end;
+}
+
 /**
  * The stream a visitor receives. The notebook core reports search steps, queries, warnings and
- * the owner's raw sources; a public page gets the answer text, its sources cut down by
- * `visitorCitations`, and the error text. Everything else is dropped here, at the boundary.
+ * the owner's raw sources; a public page gets two fixed status lines, the answer text, its
+ * sources cut down by `visitorCitations`, and the error text. Everything else is dropped here,
+ * at the boundary.
+ *
+ * The answer goes out sentence by sentence, never a word the leak check has not seen: a stretch
+ * is released only when the whole text so far passes `containsPromptLeakage` AND at least
+ * `LEAKAGE_MARKER_MAX_LENGTH` characters follow it. A marker overlapping a released stretch would
+ * then lie wholly inside the checked text and would have stopped the release. After a hit nothing
+ * more goes out; the core's final check replaces the answer in `completion`.
  */
 export class VisitorSSE extends SSEWriter {
+  private draft = '';
+  private released = 0;
+  private leaked = false;
+
   constructor(res: Response) {
     SSEWriter.initHeaders(res);
     super(res);
   }
 
-  override send<T extends SSEEventType>(event: T, data: SSEEventPayloads[T]): void {
-    if (event === 'text_delta') {
-      // Nothing streams to the visitor: a half-written answer could still carry a leaked
-      // instruction that only the final leak check catches. The deltas stay unsent; the checked
-      // final text goes out once, with `completion`.
+  private release(): void {
+    if (this.leaked) return;
+    if (containsPromptLeakage(this.draft)) {
+      this.leaked = true;
       return;
+    }
+    const end = lastSentenceEnd(
+      this.draft,
+      this.released,
+      this.draft.length - LEAKAGE_MARKER_MAX_LENGTH
+    );
+    if (end <= this.released) return;
+    this.sendRaw('text_delta', { text: this.draft.slice(this.released, end) });
+    this.released = end;
+  }
+
+  override send<T extends SSEEventType>(event: T, data: SSEEventPayloads[T]): void {
+    if (event === 'search_start') {
+      this.sendRaw(event, { message: VISITOR_PROGRESS.searching });
+    } else if (event === 'response_start') {
+      this.sendRaw(event, { message: VISITOR_PROGRESS.writing });
+    } else if (event === 'text_delta') {
+      this.draft += text(field(data, 'text'));
+      this.release();
     } else if (event === 'completion') {
       const answer = text(field(data, 'answer'));
-      if (answer !== '') this.sendRaw('text_delta', { text: answer });
+      // The page shows `completion.answer` in the end either way (with renumbered citations);
+      // a text delta is only owed when nothing went out before.
+      if (answer !== '' && this.released === 0) this.sendRaw('text_delta', { text: answer });
       this.sendRaw(event, {
         answer,
         citations: visitorCitations(field(data, 'citations')),
@@ -129,7 +213,6 @@ export class VisitorSSE extends SSEWriter {
 /** Eine fertige Antwort ohne Modell (abgewiesene Frage), im selben Format wie eine echte. */
 function answerWithoutModel(res: Response, answer: string): void {
   const sse = new VisitorSSE(res);
-  sse.send('text_delta', { text: answer });
   sse.send('completion', { answer, citations: [] });
   sse.end();
 }
@@ -161,10 +244,8 @@ export async function answerChatbotQuestion(
   bot: AvailableChatbot,
   siteTitle: string | null
 ): Promise<void> {
-  // First, before any limit or model work: only a page that carries a token for THIS Chatbot asks.
-  if (!verifyChatbotToken(field(req.body, 'token'), bot.row.id)) {
-    return reject(res, 403, CHATBOT_MESSAGES.token);
-  }
+  // First, before any limit or model work.
+  if (!acceptToken(req, res, bot.row.id)) return;
   const parsed = publicSiteChatbotQuestionSchema.safeParse(req.body);
   if (!parsed.success) return reject(res, 400, CHATBOT_MESSAGES.invalid);
   const { question, history } = parsed.data;
@@ -226,6 +307,7 @@ export async function answerChatbotQuestion(
         minResultsForGeneration: 2,
         emitEvidenceWarning: false,
         untraced: true,
+        noReasoning: true,
         sse: new VisitorSSE(res),
       })
   );
@@ -247,9 +329,7 @@ export async function recordChatbotVoteRequest(
   res: Response,
   bot: AvailableChatbot
 ): Promise<void> {
-  if (!verifyChatbotToken(field(req.body, 'token'), bot.row.id)) {
-    return reject(res, 403, CHATBOT_MESSAGES.token);
-  }
+  if (!acceptToken(req, res, bot.row.id)) return;
   const parsed = publicSiteChatbotVoteSchema.safeParse(req.body);
   if (!parsed.success) return reject(res, 400, CHATBOT_MESSAGES.invalid);
   const verdict = await consumeVisitorVote(bot.row.id, req.ip ?? 'unknown');

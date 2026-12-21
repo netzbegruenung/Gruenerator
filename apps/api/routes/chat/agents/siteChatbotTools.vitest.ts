@@ -219,6 +219,7 @@ describe('chatbot_einrichten', () => {
       instructions: '',
       notebook_ids: [NB_KITA, NB_RAD],
       show_launcher: true,
+      contact_url: '',
       embed_origins: [],
     });
     expect(out).toMatchObject({ ok: true, antwortet: true });
@@ -343,7 +344,7 @@ describe('standalone chatbots and the chatbot parameter', () => {
     );
     expect(m.set).not.toHaveBeenCalled();
     expect(out.iframe).toBe(
-      '<iframe src="https://grsites.test/bot/neu-abc234" title="Frag die Kita" style="width:100%;height:600px;border:0" loading="lazy"></iframe>'
+      '<iframe src="https://grsites.test/bot/neu-abc234" title="Frag die Kita" style="width:100%;height:600px;border:0" allow="clipboard-write" loading="lazy"></iframe>'
     );
     expect(out.note).toContain('<iframe');
   });

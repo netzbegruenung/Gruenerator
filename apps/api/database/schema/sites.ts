@@ -200,6 +200,8 @@ export const chatbots = pgTable(
     instructions: text('instructions').notNull().default(''),
     notebook_ids: text('notebook_ids').array().notNull().default([]),
     show_launcher: boolean('show_launcher').notNull().default(true),
+    // Kontakt-Knopf: https-Link oder mailto:; leer = E-Mail der Website bzw. kein Knopf.
+    contact_url: text('contact_url').notNull().default(''),
     created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

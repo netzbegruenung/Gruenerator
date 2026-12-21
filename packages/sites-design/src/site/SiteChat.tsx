@@ -15,6 +15,8 @@ export interface SiteChatView {
   launcher: boolean;
   /** Signed page token the chat sends with each question; set where the chat itself renders. */
   token?: string;
+  /** Where „Kontakt aufnehmen“ leads (`https://…` or `mailto:…`); null: no such link. */
+  contact?: string | null;
 }
 
 export interface SiteChatLinks {

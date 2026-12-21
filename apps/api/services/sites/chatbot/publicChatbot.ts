@@ -59,6 +59,7 @@ function viewOf(bot: AvailableChatbot): SiteChatView {
     greeting: bot.row.greeting,
     suggestions: bot.row.suggestions,
     launcher: bot.row.show_launcher,
+    contact: bot.row.contact_url || null,
   };
 }
 

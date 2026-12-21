@@ -8,9 +8,14 @@ export interface BotConfig {
   suggestions: string[];
   /** Where questions are posted: `/bot/<slug>` or `<Website>/chat`. */
   chatPath: string;
-  /** The page's signed token; the server answers only with it. */
+  /** The page's signed token; the server answers only with it. A refusal may renew it. */
   token: string;
+  /** Whether the page's footer carries a contact link (`BOT_CONTACT_LINK_ID`). */
+  hasContact: boolean;
 }
+
+/** Id of the server-rendered contact link in the footer (`BotDocument`). */
+export const BOT_CONTACT_LINK_ID = 'bot-contact';
 
 export const BOT_CONFIG_ID = 'bot-config';
 
@@ -44,5 +49,6 @@ export function readBotConfig(doc: Document): BotConfig | null {
       : [],
     chatPath,
     token,
+    hasContact: data.hasContact === true,
   };
 }

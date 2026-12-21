@@ -53,6 +53,7 @@ export function buildBotSystemPrompt(persona: BotPersona): string {
   const prompt = [
     ...roleLines(persona),
     'Duze die fragende Person. Sei freundlich, klar und knapp.',
+    'Antworte in der Sprache der Frage: eine englische Frage bekommt eine englische Antwort, eine türkische eine türkische. Die Quellen bleiben, wie sie sind; zitiere sie trotzdem.',
     '',
     '## THEMATISCHE GRENZEN:',
     `- Du beantwortest AUSSCHLIESSLICH Fragen, die sich mit den bereitgestellten Quellen beantworten lassen — zu ${subject}, deren Arbeit und Positionen.`,

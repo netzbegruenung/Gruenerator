@@ -9,6 +9,7 @@
 import {
   type ChatbotListResponse,
   type ChatbotSummary,
+  normalizeChatbotContact,
   normalizeEmbedOrigin,
   SITE_CHATBOT_LIMITS,
   type SiteChatbot,
@@ -177,6 +178,7 @@ async function toResponse(
     instructions: row.instructions,
     notebook_ids: row.notebook_ids,
     show_launcher: row.show_launcher,
+    contact_url: row.contact_url,
     embed_origins: row.embed_origins,
     url: chatbotUrl(row, site),
     site,
@@ -355,6 +357,7 @@ function valuesOf(userId: string, settings: SiteChatbotSettings, checked: Checke
     instructions: settings.instructions,
     notebook_ids: checked.notebookIds,
     show_launcher: settings.show_launcher,
+    contact_url: normalizeChatbotContact(settings.contact_url) ?? '',
     embed_origins: checked.embedOrigins,
     updated_at: new Date(),
   };

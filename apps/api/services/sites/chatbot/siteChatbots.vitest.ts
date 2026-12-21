@@ -66,6 +66,7 @@ const SETTINGS: SiteChatbotSettings = {
   instructions: '',
   notebook_ids: [],
   show_launcher: true,
+  contact_url: '',
   embed_origins: [],
 };
 
@@ -83,6 +84,7 @@ const ROW = {
   enabled: true,
   name: 'Frag Anna',
   show_launcher: true,
+  contact_url: '',
   suggestions: [] as string[],
   created_at: new Date(0),
   updated_at: new Date(0),
@@ -180,12 +182,14 @@ describe('createChatbot', () => {
     const result = await store.createChatbot('u1', {
       ...SETTINGS,
       embed_origins: ['Beispiel.DE', 'https://beispiel.de/', 'http://localhost:5173'],
+      contact_url: 'anna@beispiel.de',
     });
     expect(result.ok).toBe(true);
     expect(written('values')).toMatchObject({
       site_id: null,
       owner_user_id: 'u1',
       embed_origins: ['https://beispiel.de', 'http://localhost:5173'],
+      contact_url: 'mailto:anna@beispiel.de',
     });
     expect(written('values')?.slug_suffix).toMatch(/^[a-zA-Z0-9]{6}$/);
   });
