@@ -198,12 +198,16 @@ export function ChatbotForm({
     );
   const full = form.notebook_ids.length >= SITE_CHATBOT_LIMITS.notebooksMax;
   const { chatbot } = data;
+  // The settings row of a Website has no Chatbot yet before the first save; only a saved one
+  // without `site` stands alone (no launcher, no Website in the wording).
+  const onSite = !chatbot || chatbot.site !== null;
 
   return (
     <div className="grid gap-md">
       <p className={HINT}>
-        Besucher*innen deiner Website stellen Fragen und bekommen Antworten mit Quellen, nur aus den
-        Notebooks, die du hier freigibst. Fragen werden nicht gespeichert, nur gezählt.
+        {onSite ? 'Besucher*innen deiner Website' : 'Besucher*innen'} stellen Fragen und bekommen
+        Antworten mit Quellen, nur aus den Notebooks, die du hier freigibst. Fragen werden nicht
+        gespeichert, nur gezählt.
       </p>
       {chatbot?.enabled && chatbot.problem && (
         <p role="status" className="text-sm font-semibold text-red-700 dark:text-red-400">
@@ -355,14 +359,16 @@ export function ChatbotForm({
           </p>
         </div>
 
-        <div className="flex items-center justify-between gap-sm">
-          <Label htmlFor={`${id}-launcher`}>Knopf auf jeder Seite</Label>
-          <Switch
-            id={`${id}-launcher`}
-            checked={form.show_launcher}
-            onCheckedChange={(on) => set('show_launcher', on)}
-          />
-        </div>
+        {onSite && (
+          <div className="flex items-center justify-between gap-sm">
+            <Label htmlFor={`${id}-launcher`}>Knopf auf jeder Seite</Label>
+            <Switch
+              id={`${id}-launcher`}
+              checked={form.show_launcher}
+              onCheckedChange={(on) => set('show_launcher', on)}
+            />
+          </div>
+        )}
 
         <EmbedFields
           id={id}

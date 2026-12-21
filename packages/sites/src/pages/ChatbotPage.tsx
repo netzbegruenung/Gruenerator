@@ -1,3 +1,4 @@
+import { extractSlugSuffix } from '@gruenerator/shared/utils';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,7 +11,7 @@ import {
   Button,
   Skeleton,
 } from '@gruenerator/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FiArrowLeft, FiExternalLink, FiTrash2 } from 'react-icons/fi';
 import { Link, useNavigate } from 'react-router-dom';
 
@@ -39,10 +40,20 @@ export function ChatbotPage({ slug }: { slug: string }) {
   const navigate = useNavigate();
   const toast = useToast();
   const list = useChatbots();
-  const id = list.data?.chatbots.find((c) => c.slug === slug)?.id ?? null;
+  // Matched by the suffix: renaming changes the name part of the slug, never the suffix.
+  const suffix = extractSlugSuffix(slug);
+  const entry = suffix
+    ? (list.data?.chatbots.find((c) => extractSlugSuffix(c.slug) === suffix) ?? null)
+    : null;
+  const id = entry?.id ?? null;
   const { data, isLoading, error, refetch, save, remove, isBusy } = useChatbot(id);
   const [confirming, setConfirming] = useState(false);
   const toOverview = () => void navigate(paths.overview);
+
+  const canonical = entry?.slug ?? null;
+  useEffect(() => {
+    if (canonical && canonical !== slug) void navigate(paths.chatbot(canonical), { replace: true });
+  }, [canonical, slug, navigate, paths]);
 
   let body;
   if (list.isLoading || (id && isLoading)) {

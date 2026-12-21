@@ -347,18 +347,18 @@ describe('Chatbot', () => {
   describe('/bot/<slug>', () => {
     const found = (embedOrigins: string[] = []) => ({
       view: { ...BOT, token: '1800000000000.sig' },
-      slug: 'frag-anna-ab12cd',
+      slug: 'frag-anna-aB12cD',
       embedOrigins,
     });
 
     it('renders the bare chat page with the token, no site chrome and a private cache', async () => {
       chatbot.bySlug.mockResolvedValue(found());
-      const res = await get('/bot/frag-anna-ab12cd');
+      const res = await get('/bot/frag-anna-aB12cD');
       const html = await res.text();
       expect(res.status).toBe(200);
       expect(html).toContain('data-token="1800000000000.sig"');
-      expect(html).toContain('data-endpoint="/bot/frag-anna-ab12cd"');
-      expect(html).toContain('href="/bot/frag-anna-ab12cd/datenschutz"');
+      expect(html).toContain('data-endpoint="/bot/frag-anna-aB12cD"');
+      expect(html).toContain('href="/bot/frag-anna-aB12cD/datenschutz"');
       expect(html).toContain('<title>Frag Anna</title>');
       expect(html).toContain('KI-Chatbot · Antworten können Fehler enthalten');
       expect(html).toContain(`src="${assets.chat.href}"`);
@@ -367,13 +367,13 @@ describe('Chatbot', () => {
 
     it('frames only from the listed origins, none without any', async () => {
       chatbot.bySlug.mockResolvedValue(found());
-      const none = await get('/bot/frag-anna-ab12cd');
+      const none = await get('/bot/frag-anna-aB12cD');
       expect(none.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
       expect(none.headers.get('content-security-policy')).toContain("connect-src 'self';");
       chatbot.bySlug.mockResolvedValue(
         found(['https://anna.example', 'https://x.example:8443', 'javascript:alert(1)'])
       );
-      const some = await get('/bot/frag-anna-ab12cd');
+      const some = await get('/bot/frag-anna-aB12cD');
       const csp = some.headers.get('content-security-policy')!;
       expect(csp).toContain('frame-ancestors https://anna.example https://x.example:8443');
       expect(csp).not.toContain('javascript');
@@ -382,42 +382,42 @@ describe('Chatbot', () => {
 
     it('serves the privacy page as a draft with the chatbot section', async () => {
       chatbot.bySlug.mockResolvedValue(found());
-      const html = await (await get('/bot/frag-anna-ab12cd/datenschutz')).text();
+      const html = await (await get('/bot/frag-anna-aB12cD/datenschutz')).text();
       expect(html).toContain('>Chatbot<');
       expect(html).toContain('Entwurf');
-      expect(html).toContain('href="/bot/frag-anna-ab12cd"');
+      expect(html).toContain('href="/bot/frag-anna-aB12cD"');
     });
 
     it('redirects a non-canonical slug, 404s an unknown one and 503s a failing lookup', async () => {
       chatbot.bySlug.mockResolvedValue(found());
       const moved = await get('/bot/alter-name-ab12cd', {}, 'manual');
       expect(moved.status).toBe(301);
-      expect(moved.headers.get('location')).toBe('/bot/frag-anna-ab12cd');
+      expect(moved.headers.get('location')).toBe('/bot/frag-anna-aB12cD');
       chatbot.bySlug.mockResolvedValue(null);
       expect((await get('/bot/nope-zzzzzz')).status).toBe(404);
       expect((await get('/bot/Gro%C3%9F')).status).toBe(404);
       chatbot.bySlug.mockRejectedValue(new Error('db down'));
-      const down = await get('/bot/frag-anna-ab12cd');
+      const down = await get('/bot/frag-anna-aB12cD');
       expect(down.status).toBe(503);
       expect(down.headers.get('cache-control')).toBe('no-store');
     });
 
     it('a question goes to the Chatbot by slug; another site is refused', async () => {
-      const ok = await ask('/bot/frag-anna-ab12cd', JSON.stringify({ question: 'Hi?' }), {
+      const ok = await ask('/bot/frag-anna-aB12cD', JSON.stringify({ question: 'Hi?' }), {
         'sec-fetch-site': 'same-origin',
       });
       expect(await ok.json()).toEqual({ asked: 'Hi?' });
       expect(chatbot.answerBot).toHaveBeenCalledWith(
         expect.anything(),
         expect.anything(),
-        'frag-anna-ab12cd'
+        'frag-anna-aB12cD'
       );
-      const cross = await ask('/bot/frag-anna-ab12cd', '{"question":"x"}', {
+      const cross = await ask('/bot/frag-anna-aB12cD', '{"question":"x"}', {
         'sec-fetch-site': 'cross-site',
       });
       expect(cross.status).toBe(404);
       chatbot.answerBot.mockRejectedValueOnce(new Error('db down'));
-      expect((await ask('/bot/frag-anna-ab12cd', '{"question":"x"}')).status).toBe(503);
+      expect((await ask('/bot/frag-anna-aB12cD', '{"question":"x"}')).status).toBe(503);
     });
   });
 

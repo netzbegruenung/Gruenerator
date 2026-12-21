@@ -48,7 +48,7 @@ const NOT_FOUND_HTML =
 type SitePaths = ReturnType<typeof sitePaths>;
 
 /** `<name>-<suffix>` as the slug builder makes it; anything else is no Chatbot address. */
-const BOT_SLUG = /^[a-z0-9-]{1,80}$/;
+const BOT_SLUG = /^[A-Za-z0-9-]{1,80}$/;
 const EMBED_ORIGIN = /^https?:\/\/[a-z0-9.-]+(:\d+)?$/;
 const UNAVAILABLE_HTML =
   '<!DOCTYPE html><html lang="de"><meta charset="utf-8"><title>Nicht erreichbar</title><p>Der Chatbot ist gerade nicht verfügbar.</p></html>';
