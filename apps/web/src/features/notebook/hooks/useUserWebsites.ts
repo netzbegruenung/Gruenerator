@@ -1,9 +1,10 @@
 /**
  * Websites connected to the account.
  *
- * Shared by the settings tab and the notebook WordPress source: the notebook
- * only stores a `websiteId`, so both need the same catalogue to resolve a name
- * and URL from it.
+ * Used by the notebook WordPress source: the notebook only stores a
+ * `websiteId`, so it needs this catalogue to resolve a name and URL from it —
+ * and to connect, refresh and remove websites (since 21.12.2026 the only
+ * surface for that; the settings tab is gone).
  */
 import { type UserWebsite } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
@@ -11,8 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 const QUERY_KEY = ['user-websites'] as const;
 
-/** Shared by the hook and the tab's preload, so both hit the same cache entry. */
-export const userWebsitesQuery = {
+const userWebsitesQuery = {
   queryKey: QUERY_KEY,
   queryFn: async (): Promise<UserWebsite[]> => {
     const result = await getContractsClient().userWebsites.listWebsites();
@@ -38,8 +38,9 @@ export function useAddUserWebsite() {
       const body = result.body as { error?: string } | undefined;
       throw new ApiError(result.status, body?.error || 'Website konnte nicht verbunden werden.');
     },
-    // WebsitesTab toasts the reason itself; a "REST-API deaktiviert" 422 is the
-    // user's site, not our bug, and must not also toast or reach GlitchTip.
+    // The caller (the notebook's WordpressPanel) shows the reason itself; a
+    // "REST-API deaktiviert" 422 is the user's site, not our bug, and must not
+    // also toast or reach GlitchTip.
     meta: { silent: true },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: QUERY_KEY }),
   });
