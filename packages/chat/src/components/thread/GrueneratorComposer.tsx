@@ -89,6 +89,8 @@ interface GrueneratorComposerProps {
   onNavigate?: (path: string) => void;
   firstName?: string | null;
   placeholder?: string;
+  /** What a screen reader calls the input; a Chatbot on a Website is not the Grünerator. */
+  inputLabel?: string;
   disclaimer?: string;
   disclaimerCompact?: string;
   showMentions?: boolean;
@@ -463,6 +465,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   onNavigate,
   firstName,
   placeholder,
+  inputLabel = 'Nachricht an den Grünerator',
   disclaimer = 'KI-generierte Ergebnisse vor der Veröffentlichung prüfen — sie können fehlerhaft, unvollständig oder irreführend sein.',
   disclaimerCompact = AI_DISCLAIMER_COMPACT,
   showMentions = true,
@@ -1160,7 +1163,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
       autoFocus={typeof window !== 'undefined' && !window.matchMedia('(pointer: coarse)').matches}
       placeholder={effectivePlaceholder}
       // Stable name: the placeholder disappears on input and differs on mobile.
-      aria-label="Nachricht an den Grünerator"
+      aria-label={inputLabel}
       aria-describedby={submitHintId}
       disabled={threadRoutePending}
       // Phones have no Shift+Enter: there Enter breaks the line and the send

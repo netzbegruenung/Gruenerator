@@ -53,6 +53,9 @@ function botConfigJson(
 /** Id of the footer's contact link; the app's „Kontakt aufnehmen“ button clicks it. */
 export const BOT_CONTACT_LINK_ID = 'bot-contact';
 
+/** Id of the footer's privacy link; the note before the first question opens it. */
+export const BOT_PRIVACY_LINK_ID = 'bot-privacy';
+
 /** Only `https:` and `mailto:` reach the page as the contact link. */
 function contactHref(contact: string | null | undefined): string | null {
   const href = contact ? safeHref(contact) : null;
@@ -145,6 +148,7 @@ export function BotDocument({
             {/* Rendered here, not by the app: the link never passes through page data. The composer already says that answers can be wrong. */}
             <footer className="flex items-center justify-center gap-4 border-t border-border px-4 py-2">
               <a
+                id={BOT_PRIVACY_LINK_ID}
                 href={datenschutzPath}
                 target="_blank"
                 rel="noopener noreferrer"
