@@ -57,3 +57,30 @@ describe('site chat launcher', () => {
     expect($<HTMLAnchorElement>('[data-chat-open]').getAttribute('href')).toBe('/anna/chat');
   });
 });
+
+describe('block „Chat“', () => {
+  const withTrigger = (launcher: boolean) => {
+    document.body.innerHTML =
+      '<a href="/anna/chat" data-chat-trigger>Frage stellen</a>' +
+      (launcher
+        ? renderToStaticMarkup(createElement(SiteChatLauncher, { chat: BOT, links: LINKS }))
+        : '');
+    document.documentElement.removeAttribute('data-site-chat-ready');
+    initSiteChat(document);
+  };
+
+  it('opens the panel instead of following the link', () => {
+    withTrigger(true);
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    $<HTMLAnchorElement>('[data-chat-trigger]').dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    expect($('[data-chat-panel]').hidden).toBe(false);
+  });
+
+  it('keeps the link to the chat page without a launcher', () => {
+    withTrigger(false);
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    $<HTMLAnchorElement>('[data-chat-trigger]').dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(false);
+  });
+});

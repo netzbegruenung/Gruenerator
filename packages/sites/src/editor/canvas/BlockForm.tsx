@@ -4,6 +4,7 @@ import { type ReactNode } from 'react';
 import { AboutSectionEditor } from '../../components/editor/sections/AboutSectionEditor';
 import { ActionsSectionEditor } from '../../components/editor/sections/ActionsSectionEditor';
 import { CalloutSectionEditor } from '../../components/editor/sections/CalloutSectionEditor';
+import { ChatSectionEditor } from '../../components/editor/sections/ChatSectionEditor';
 import { ContactSectionEditor } from '../../components/editor/sections/ContactSectionEditor';
 import { FaqSectionEditor } from '../../components/editor/sections/FaqSectionEditor';
 import { HeroImageSectionEditor } from '../../components/editor/sections/HeroImageSectionEditor';
@@ -37,6 +38,7 @@ const FORMS: Record<SiteBlockType, (props: { blockId: string }) => ReactNode> = 
   themes: ThemesSectionEditor,
   actions: ActionsSectionEditor,
   posts: PostsSectionEditor,
+  chat: ChatSectionEditor,
   socialFeed: SocialFeedSectionEditor,
   contact: ContactSectionEditor,
 };

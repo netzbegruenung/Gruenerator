@@ -188,6 +188,7 @@ export function SiteDocument({
               mode="public"
               {...(document === 'page' && pageId !== undefined ? { pageId } : {})}
               {...(blog ? { blog } : {})}
+              {...(chat && chatPath ? { chatPath } : {})}
             />
           )}
         </ImageCreditsProvider>

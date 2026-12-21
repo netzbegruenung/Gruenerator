@@ -61,13 +61,19 @@ export interface RenderSitePageInput {
 
 const ORIGIN = /^https?:\/\/[a-z0-9.-]+(:\d+)?$/;
 
-/** A posts block without articles to show would be an empty band: the page leaves it out. */
-function withoutEmptyPostsBlock(
+/**
+ * A posts block without articles to show would be an empty band, a chat block without a Chatbot
+ * that answers a button to nowhere: the page leaves both out.
+ */
+function withoutEmptyBlocks(
   snapshot: PublishedSiteSnapshot,
-  latest: readonly PublicSitePost[]
+  latest: readonly PublicSitePost[],
+  hasChat: boolean
 ): PublishedSiteSnapshot {
   const keep = (block: SiteBlock) =>
-    block.type !== 'posts' || selectBlockPosts(block, latest).length > 0;
+    block.type === 'posts'
+      ? selectBlockPosts(block, latest).length > 0
+      : block.type !== 'chat' || hasChat;
   if (siteBlocksOf(snapshot.sections.pages).every(keep)) return snapshot;
   return {
     ...snapshot,
@@ -92,7 +98,7 @@ export function renderSitePage(input: RenderSitePageInput): { html: string } {
   if (!ORIGIN.test(origin)) throw new Error('invalid origin');
 
   const latest = input.latestPosts ?? [];
-  const snapshot = withoutEmptyPostsBlock(input.snapshot, latest);
+  const snapshot = withoutEmptyBlocks(input.snapshot, latest, input.chat !== undefined);
   const {
     blogPaths,
     sitemap: _sitemap,

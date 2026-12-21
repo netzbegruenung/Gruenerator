@@ -51,6 +51,8 @@ export interface SectionContext {
   /** Resolves a link field (also `page:<id>`); null when it is not usable. */
   resolveLink: (raw: string) => ResolvedLink | null;
   edit: SiteEditSlots | null;
+  /** `<Website>/chat` while its Chatbot answers, for the block „Chat“; null otherwise. */
+  chatHref: string | null;
   /** Newest published articles for the posts block; `links` null while the blog is offline. */
   blog: { posts: readonly PublicSitePost[]; links: SiteBlogLinks | null } | null;
 }

@@ -36,6 +36,7 @@ describe('site block registry', () => {
       'actions',
       'callout',
       'posts',
+      'chat',
       'socialFeed',
       'contact',
     ]);
