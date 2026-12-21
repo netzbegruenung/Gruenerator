@@ -127,6 +127,16 @@ describe.skipIf(!url)('site chatbot counters (DB)', () => {
     expect(usage[0]).toMatchObject({ questions: 1, unanswered: 1 });
   });
 
+  it('counts thumbs as daily counters without touching the question counters', async () => {
+    const site = await mkSite();
+    await store.recordChatbotVote(site, owner, 'helpful');
+    await store.recordChatbotVote(site, owner, 'helpful');
+    await store.recordChatbotVote(site, owner, 'not_helpful');
+    const usage = await store.recentChatbotUsage(site);
+    expect(usage).toHaveLength(1);
+    expect(usage[0]).toMatchObject({ questions: 0, helpful: 2, not_helpful: 1 });
+  });
+
   it('removing the Chatbot removes older counters but keeps today’s', async () => {
     const bot = await mkSite();
     await store.claimChatbotQuestion(bot, owner);

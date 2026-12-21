@@ -15,6 +15,9 @@ export const SITE_CHATBOT_LIMITS = {
   perVisitorPerMinute: 5,
   /** Fragen je Besucher*in über alle Chatbots am Tag. */
   perVisitorAllBotsPerDay: 60,
+  /** Daumen je Besucher*in (IP) und Chatbot in einer Minute bzw. am Tag; zählen nie als Frage. */
+  votesPerVisitorPerMinute: 10,
+  votesPerVisitorPerDay: 100,
   /** Fragen je Chatbot am Tag. */
   perBotPerDay: 300,
   /** Fragen je Chatbot in einer Minute, von allen Besucher*innen zusammen. */
@@ -77,6 +80,7 @@ export const SITE_CHATBOT_MESSAGES = {
   botMinute: 'Der Chatbot wird gerade sehr oft gefragt. Versuch es gleich noch einmal.',
   token: 'Die Seite ist zu lange offen. Lade sie neu und stell deine Frage noch einmal.',
   unavailable: 'Der Chatbot ist gerade nicht verfügbar.',
+  voteLimit: 'Danke, das reicht für heute.',
 } as const;
 
 /**
@@ -151,6 +155,9 @@ export const siteChatbotDayCountSchema = z.object({
   day: z.string(),
   questions: z.number().int(),
   unanswered: z.number().int(),
+  /** Daumen hoch / runter unter den Antworten; nur Zähler. */
+  helpful: z.number().int(),
+  not_helpful: z.number().int(),
 });
 export type SiteChatbotDayCount = z.infer<typeof siteChatbotDayCountSchema>;
 
@@ -254,3 +261,10 @@ export const publicSiteChatbotQuestionSchema = z.object({
   /** Das signierte Zeichen der Seite (`data-token`); ohne gültiges antwortet der Chatbot nicht. */
   token: z.string().max(200),
 });
+
+/** Body von `POST <Chat-Adresse>/vote`: Daumen unter einer Antwort, ohne Text und ohne Bezug zur Frage. */
+export const publicSiteChatbotVoteSchema = z.object({
+  vote: z.enum(['helpful', 'not_helpful']),
+  token: z.string().max(200),
+});
+export type PublicSiteChatbotVote = z.infer<typeof publicSiteChatbotVoteSchema>;

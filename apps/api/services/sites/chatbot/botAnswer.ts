@@ -9,6 +9,7 @@ import {
   SITE_CHATBOT_MESSAGES,
   type SiteChatbotModel,
   publicSiteChatbotQuestionSchema,
+  publicSiteChatbotVoteSchema,
 } from '@gruenerator/contracts';
 import { type ModelMessage } from 'ai';
 
@@ -23,10 +24,10 @@ import { createLogger } from '../../../utils/logger.js';
 import { runWithUsageContext } from '../../../utils/usageContext.js';
 
 import { type AvailableChatbot } from './botAccess.js';
-import { consumeVisitorQuestion } from './botLimits.js';
+import { consumeVisitorQuestion, consumeVisitorVote } from './botLimits.js';
 import { blockedMessage, buildBotSystemPrompt, noAnswerMessage } from './botPrompt.js';
 import { verifyChatbotToken } from './botToken.js';
-import { claimChatbotQuestion, markChatbotUnanswered } from './siteChatbots.js';
+import { claimChatbotQuestion, markChatbotUnanswered, recordChatbotVote } from './siteChatbots.js';
 
 import type { Request, Response } from 'express';
 
@@ -235,4 +236,25 @@ export async function answerChatbotQuestion(
       log.warn('[siteChatbot] could not count an unanswered question', err)
     );
   }
+}
+
+/**
+ * Ein Daumen unter einer Antwort (`POST <Chat-Adresse>/vote`). Gleiche Zeichenprüfung und
+ * Adress-Begrenzung wie die Frage, zählt aber nie als Frage und speichert nur den Tageszähler.
+ */
+export async function recordChatbotVoteRequest(
+  req: Request,
+  res: Response,
+  bot: AvailableChatbot
+): Promise<void> {
+  if (!verifyChatbotToken(field(req.body, 'token'), bot.row.id)) {
+    return reject(res, 403, CHATBOT_MESSAGES.token);
+  }
+  const parsed = publicSiteChatbotVoteSchema.safeParse(req.body);
+  if (!parsed.success) return reject(res, 400, CHATBOT_MESSAGES.invalid);
+  const verdict = await consumeVisitorVote(bot.row.id, req.ip ?? 'unknown');
+  if (verdict === 'unavailable') return reject(res, 503, CHATBOT_MESSAGES.unavailable);
+  if (verdict === 'limit') return reject(res, 429, CHATBOT_MESSAGES.voteLimit);
+  await recordChatbotVote(bot.row.id, bot.ownerId, parsed.data.vote);
+  res.status(204).set('Cache-Control', 'no-store').end();
 }

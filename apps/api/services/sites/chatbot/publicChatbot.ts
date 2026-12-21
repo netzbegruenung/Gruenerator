@@ -18,7 +18,7 @@ import { notTrashed } from '../../../database/trash.js';
 import { createLogger } from '../../../utils/logger.js';
 
 import { type AvailableChatbot, availableChatbot, availableChatbotRow } from './botAccess.js';
-import { answerChatbotQuestion } from './botAnswer.js';
+import { answerChatbotQuestion, recordChatbotVoteRequest } from './botAnswer.js';
 import { signChatbotToken } from './botToken.js';
 import { chatbotBySlugSuffix, chatbotSlug } from './siteChatbots.js';
 
@@ -187,4 +187,18 @@ export async function answerForBot(req: Request, res: Response, slug: string): P
   const found = await chatbotBySlug(slug, { fresh: true });
   if (!found) return unavailable(res);
   await answerChatbotQuestion(req, res, found.bot, found.siteTitle);
+}
+
+/** A thumb posted to `<Website>/chat/vote`. */
+export async function voteForHandle(req: Request, res: Response, handle: string): Promise<void> {
+  const bot = await chatbotOfHandle(handle);
+  if (!bot) return unavailable(res);
+  await recordChatbotVoteRequest(req, res, bot);
+}
+
+/** A thumb posted to `/bot/<slug>/vote`; the Chatbot is looked up fresh. */
+export async function voteForBot(req: Request, res: Response, slug: string): Promise<void> {
+  const found = await chatbotBySlug(slug, { fresh: true });
+  if (!found) return unavailable(res);
+  await recordChatbotVoteRequest(req, res, found.bot);
 }

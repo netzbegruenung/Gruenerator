@@ -145,6 +145,8 @@ const chatbot = {
     } | null>
   >(),
   answerBot: vi.fn<(req: Request, res: Response, slug: string) => Promise<void>>(),
+  vote: vi.fn<(req: Request, res: Response, handle: string) => Promise<void>>(),
+  voteBot: vi.fn<(req: Request, res: Response, slug: string) => Promise<void>>(),
 };
 const BOT: SiteChatView = {
   name: 'Frag Anna',
@@ -259,6 +261,12 @@ beforeEach(() => {
   chatbot.bySlug.mockReset().mockResolvedValue(null);
   chatbot.answerBot.mockReset().mockImplementation(async (req, res) => {
     res.json({ asked: (req.body as { question?: unknown }).question });
+  });
+  chatbot.vote.mockReset().mockImplementation(async (_req, res) => {
+    res.status(204).end();
+  });
+  chatbot.voteBot.mockReset().mockImplementation(async (_req, res) => {
+    res.status(204).end();
   });
 });
 
@@ -458,6 +466,28 @@ describe('Chatbot', () => {
       chatbot.answerBot.mockRejectedValueOnce(new Error('db down'));
       expect((await ask('/bot/frag-anna-aB12cD', '{"question":"x"}')).status).toBe(503);
     });
+  });
+
+  it('a thumb goes to the Chatbot of the Website or of the slug; another site is refused', async () => {
+    const own = await ask('/anna/chat/vote', '{"vote":"helpful"}', {
+      'sec-fetch-site': 'same-origin',
+    });
+    expect(own.status).toBe(204);
+    expect(chatbot.vote).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'anna');
+    const bot = await ask('/bot/frag-anna-aB12cD/vote', '{"vote":"not_helpful"}');
+    expect(bot.status).toBe(204);
+    expect(chatbot.voteBot).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      'frag-anna-aB12cD'
+    );
+    const cross = await ask('/anna/chat/vote', '{"vote":"helpful"}', {
+      'sec-fetch-site': 'cross-site',
+    });
+    expect(cross.status).toBe(404);
+    chatbot.voteBot.mockRejectedValueOnce(new Error('db down'));
+    expect((await ask('/bot/frag-anna-aB12cD/vote', '{"vote":"helpful"}')).status).toBe(503);
+    expect(chatbot.answer).not.toHaveBeenCalled();
   });
 
   it('serves the chat script under its version', async () => {
@@ -898,5 +928,68 @@ describe('draft preview', () => {
   it('a published page keeps refusing every frame', async () => {
     const res = await get('/anna');
     expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+  });
+});
+
+describe('Chatbot without the chat app build', () => {
+  let noBotServer: Server;
+  let noBotBase = '';
+
+  beforeAll(async () => {
+    const noBotAssets = createSiteAssets({
+      css: join(dir, 'site.css'),
+      consent: join(dir, 'consent.js'),
+      chat: join(dir, 'chat.js'),
+      botAppDir: join(dir, 'missing-bot'),
+      bundledFontsDir: join(dir, 'fonts'),
+    });
+    expect(noBotAssets.botApp).toBeNull();
+    const app = express();
+    app.use(
+      createSitePagesRouter({
+        assets: noBotAssets,
+        origin: ORIGIN,
+        reportEmail: 'meldung@gruenerator.eu',
+        robots: 'noindex',
+        loadSnapshot,
+        blog,
+        unsplashCredits,
+        customHostnameFor,
+        loadPreview,
+        previewFrameAncestors: FRAME_ANCESTORS,
+        chatbot,
+      })
+    );
+    noBotServer = createServer(app);
+    await new Promise<void>((resolve) => noBotServer.listen(0, '127.0.0.1', resolve));
+    noBotBase = `http://127.0.0.1:${(noBotServer.address() as AddressInfo).port}`;
+  });
+
+  afterAll(async () => {
+    await new Promise<void>((resolve, reject) =>
+      noBotServer.close((err) => (err ? reject(err) : resolve()))
+    );
+  });
+
+  it('/bot/<slug> and the framed chat answer 503, uncached and with the bare CSP', async () => {
+    chatbot.view.mockResolvedValue(BOT);
+    chatbot.bySlug.mockResolvedValue({
+      view: { ...BOT, token: '1800000000000.sig' },
+      slug: 'frag-anna-aB12cD',
+      embedOrigins: [],
+    });
+    for (const path of ['/bot/frag-anna-aB12cD', '/anna/chat?embed=1']) {
+      const res = await fetch(`${noBotBase}${path}`);
+      expect(res.status, path).toBe(503);
+      expect(res.headers.get('cache-control'), path).toBe('no-store');
+      expect(res.headers.get('content-security-policy'), path).toBe(SITE_BARE_CSP);
+    }
+  });
+
+  it('the Website and its privacy page keep working', async () => {
+    chatbot.view.mockResolvedValue(BOT);
+    for (const path of ['/anna', '/anna/datenschutz']) {
+      expect((await fetch(`${noBotBase}${path}`)).status, path).toBe(200);
+    }
   });
 });

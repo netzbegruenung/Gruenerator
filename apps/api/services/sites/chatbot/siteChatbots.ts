@@ -123,6 +123,8 @@ export async function recentChatbotUsage(chatbotId: string): Promise<SiteChatbot
       day: chatbotUsageDaily.day,
       questions: chatbotUsageDaily.questions,
       unanswered: chatbotUsageDaily.unanswered,
+      helpful: chatbotUsageDaily.helpful,
+      not_helpful: chatbotUsageDaily.not_helpful,
     })
     .from(chatbotUsageDaily)
     .where(
@@ -507,4 +509,22 @@ export async function markChatbotUnanswered(chatbotId: string): Promise<void> {
     .where(
       and(eq(chatbotUsageDaily.chatbot_id, chatbotId), eq(chatbotUsageDaily.day, BERLIN_TODAY))
     );
+}
+
+/**
+ * Bucht einen Daumen auf den heutigen Tag. Nur der Zähler, nie ein Text oder Bezug zur Frage; eine
+ * Zeile ohne Fragen ist möglich (Abstimmung über Mitternacht), sie zählt in keiner Summe als Frage.
+ */
+export async function recordChatbotVote(
+  chatbotId: string,
+  ownerId: string,
+  vote: 'helpful' | 'not_helpful'
+): Promise<void> {
+  const helpful = vote === 'helpful' ? 1 : 0;
+  await getDrizzleInstance().execute(sql`
+    INSERT INTO chatbot_usage_daily (chatbot_id, day, owner_user_id, helpful, not_helpful)
+    VALUES (${chatbotId}::uuid, ${BERLIN_TODAY}, ${ownerId}::uuid, ${helpful}, ${1 - helpful})
+    ON CONFLICT (chatbot_id, day) DO UPDATE
+      SET helpful = chatbot_usage_daily.helpful + ${helpful},
+          not_helpful = chatbot_usage_daily.not_helpful + ${1 - helpful}`);
 }
