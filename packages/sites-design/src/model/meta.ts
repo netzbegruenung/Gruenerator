@@ -5,7 +5,7 @@ import { siteCopy } from './copy.js';
 import { sitePageOf } from './pages.js';
 
 /** `blog`: a page of the blog, which one `SiteBlogView` says. */
-export type SiteDocumentKind = 'home' | 'page' | 'impressum' | 'datenschutz' | 'blog';
+export type SiteDocumentKind = 'home' | 'page' | 'impressum' | 'datenschutz' | 'blog' | 'chat';
 
 /** The blog page a document shows, when it shows one. */
 export type SiteBlogView =
@@ -56,7 +56,9 @@ export function siteMeta(
           ? `${copy.impressum} – ${name}`
           : document === 'datenschutz'
             ? `${copy.datenschutzTitle} – ${name}`
-            : name;
+            : document === 'chat'
+              ? `Chat – ${name}`
+              : name;
   const tagline = snapshot.tagline.trim();
   return {
     title,

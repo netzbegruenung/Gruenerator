@@ -53,6 +53,8 @@ const INTERNAL_TOOL_LABELS: Record<string, string> = {
   'internal/site_neu_aufbauen': 'Startseiten von Websites neu aufbauen',
   'internal/blog_artikel_veroeffentlichen': 'Blog-Artikel veröffentlichen',
   'internal/blog_artikel_loeschen': 'Blog-Artikel löschen',
+  'internal/chatbot_einrichten': 'Chatbots von Websites einrichten',
+  'internal/chatbot_entfernen': 'Chatbots von Websites entfernen',
 };
 
 /** `mcp:<serverId>/<tool>` → nur der Werkzeugname, für die Anzeige ohne Label. */

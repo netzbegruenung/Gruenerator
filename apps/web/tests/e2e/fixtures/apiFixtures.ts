@@ -1280,6 +1280,7 @@ const PARAMETER_ROUTEN: Record<string, unknown> = {
     creator_name: 'Test User',
   },
   '/api/sites': eigeneSites,
+  '/api/chatbots': { chatbots: [], limit: 10, publicOrigin: null },
   // Die Projektseite liest diese Listen als nackte Arrays bzw. eigene Hüllen;
   // die Auffangregel (ein Objekt) stürzte sie mit „o.map is not a function" ab.
   '/api/boards': [],

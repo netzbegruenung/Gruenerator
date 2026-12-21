@@ -9,11 +9,14 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "build:bot": "vite build --config vite.bot.config.ts"
   },
   "dependencies": {
     "@assistant-ui/react": "^0.15.40",
     "@gruenerator/chat": "workspace:*",
+    "@gruenerator/ui": "workspace:*",
+    "@tanstack/react-query": "^5.104.1",
     "lucide-react": "^1.89.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
