@@ -169,6 +169,13 @@ export const CONFIRM_ACTION_CONFIG: Record<
     icon: 'clipboard-list',
     confirmLabel: 'Übernehmen',
   },
+  wolke_reorganize: {
+    title: 'Wolke-Ordner umsortieren',
+    description:
+      'Die Schritte laufen der Reihe nach. Nichts wird gelöscht oder überschrieben; ein belegtes Ziel hält den Lauf an.',
+    icon: 'folder-input',
+    confirmLabel: 'Umsortieren',
+  },
   edit_doc_text: {
     title: 'Dokument ändern',
     description: 'Die Stellen werden im Dokument ersetzt. Vorher und nachher siehst du unten.',

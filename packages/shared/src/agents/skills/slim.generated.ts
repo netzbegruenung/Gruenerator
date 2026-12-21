@@ -807,4 +807,12 @@ export const SKILL_SLIMS: readonly SkillSlim[] = [
     skillCategory: 'dokumente',
     audience: 'all',
   },
+  {
+    identifier: 'gruenerator-universal',
+    mention: 'wolke-ablage',
+    title: 'Wolke-Ablage',
+    iconKey: 'PiBooks',
+    skillCategory: 'sonstiges',
+    audience: 'all',
+  },
 ];

@@ -214,6 +214,14 @@ const ETAG_RE = webdavTag('getetag', 's');
 const COLLECTION_RE = /<(?:[A-Za-z][\w.-]*:)?collection(?![\w.-])\s*\/?>/;
 const MULTISTATUS_RE = /<(?:[A-Za-z][\w.-]*:)?multistatus(?![\w.-])/;
 
+const PERMISSIONS_RE = webdavTag('permissions', 's');
+
+/** `oc:permissions` aus einer PROPFIND-Antwort (erster Eintrag), sonst `null`. */
+export function parsePermissions(xmlData: string): string | null {
+  const value = PERMISSIONS_RE.exec(xmlData)?.[1]?.trim();
+  return value ? value : null;
+}
+
 /**
  * PROPFIND-Antwort → Dateiliste. Regex statt XML-Parser, bewusst: die Antwort
  * ist flach, und ein echter Parser zöge drei Aufrufer hinter sich her
@@ -468,6 +476,29 @@ class NextcloudApiClient {
         errorCode: 'unknown',
       };
     }
+  }
+
+  /**
+   * Die Rechte, die Nextcloud dem Link an der Freigabe-Wurzel gibt, als
+   * `oc:permissions`-Buchstaben (z. B. `RGDNVCK`), oder `null`, wenn der
+   * Server das Feld nicht liefert. Ein Lese-Verb wie jedes andere hier.
+   *
+   * Gemessen 21.12.2026 an wolke.netzbegruenung.de: ein Link mit „Bearbeiten
+   * erlauben" meldet an der Wurzel `RGDNVCK` (C Datei anlegen, K Ordner
+   * anlegen, N umbenennen, V verschieben). `ocs:share-permissions` gibt es
+   * unter `public.php/webdav` nicht (404 im Propstat).
+   */
+  async readRootPermissions(): Promise<string | null> {
+    const response = await this.axiosInstance.request<string>({
+      method: 'PROPFIND',
+      url: this.webdavUrl,
+      headers: { Depth: '0', 'Content-Type': 'application/xml' },
+      data: `<?xml version="1.0" encoding="utf-8" ?>
+             <d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
+                 <d:prop><oc:permissions/></d:prop>
+             </d:propfind>`,
+    });
+    return parsePermissions(String(response.data ?? ''));
   }
 
   /**

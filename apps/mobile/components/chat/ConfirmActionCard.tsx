@@ -42,6 +42,7 @@ const ICON_MAP: Record<ConfirmActionData['type'], IoniconsIconName> = {
   create_antragsgruen_motion: 'clipboard-outline',
   set_antragsgruen_agenda: 'list-outline',
   edit_doc_text: 'create-outline',
+  wolke_reorganize: 'folder-open-outline',
 };
 
 /**
