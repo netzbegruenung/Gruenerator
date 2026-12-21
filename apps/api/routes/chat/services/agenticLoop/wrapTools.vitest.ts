@@ -768,6 +768,18 @@ describe('wrapToolsForLoop — Browser-Werkzeug-Gate (check_sharepic)', () => {
     ]);
   });
 
+  it("'server' ⇒ das Werkzeug läuft hier, mit Karte und Schritt", async () => {
+    const { ctx, steps } = makeCtx({ clientToolGate: { hold: async () => 'server' as const } });
+    const execute = vi.fn(async () => ({ ergebnis: 'Summe: 42' }));
+    const tools = wrapToolsForLoop({ tabelle_auswerten: { execute } } as unknown as ToolSet, ctx);
+
+    expect(await run(tools, 'tabelle_auswerten', { auftrag: 'Summe' })).toEqual({
+      ergebnis: 'Summe: 42',
+    });
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(steps).toHaveLength(1);
+  });
+
   it('gibt einen Gate-Fehler als Ergebnis ans Modell zurück', async () => {
     const { ctx } = makeCtx({
       clientToolGate: { hold: async () => ({ error: 'Es gibt kein Sharepic.' }) },

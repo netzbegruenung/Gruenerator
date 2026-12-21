@@ -4,7 +4,7 @@
  * Which coloured field a slide sits on is decided by its role (the slide-id
  * prefix), never per slide. A new slide only needs a conventional id.
  */
-export const SURFACES = ['ink', 'deep', 'mint', 'sand'] as const;
+export const SURFACES = ['ink', 'mint', 'sand', 'night'] as const;
 export type Surface = (typeof SURFACES)[number];
 
 export const SLIDE_ROLES = [
@@ -14,23 +14,27 @@ export const SLIDE_ROLES = [
   'info',
   'reveal',
   'share',
+  'crossover',
   'finale',
 ] as const;
 export type SlideRole = (typeof SLIDE_ROLES)[number];
 
 const ROLE_SURFACE: Record<SlideRole, Surface> = {
   cover: 'ink',
-  section: 'deep',
+  section: 'mint',
   quiz: 'mint',
   info: 'sand',
   reveal: 'ink',
   share: 'sand',
-  finale: 'ink',
+  // Bundestag Wrapped wears its own colours.
+  crossover: 'night',
+  finale: 'sand',
 };
 
 export function slideRole(slideId: string): SlideRole {
   if (slideId === 'intro') return 'cover';
   if (slideId === 'share') return 'share';
+  if (slideId === 'bundestag') return 'crossover';
   if (slideId === 'outro' || slideId === 'finale') return 'finale';
   if (slideId.startsWith('quiz')) return 'quiz';
   if (slideId.startsWith('info')) return 'info';

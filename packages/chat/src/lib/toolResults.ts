@@ -388,6 +388,24 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     iconKey: 'book',
     accent: 'personal',
   },
+  chatbot_lesen: {
+    label: 'Chatbot lesen',
+    activeLabel: 'Lese den Chatbot …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  chatbot_einrichten: {
+    label: 'Chatbot einrichten',
+    activeLabel: 'Richte den Chatbot ein …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  chatbot_entfernen: {
+    label: 'Chatbot entfernen',
+    activeLabel: 'Entferne den Chatbot …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
   nuudel_werkzeuge_laden: {
     label: 'nuudel-Werkzeuge',
     activeLabel: 'Öffne die nuudel-Werkzeuge',

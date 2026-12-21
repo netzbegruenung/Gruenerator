@@ -153,14 +153,14 @@ export class BaseSearchService {
       const validatedParams = this.validateSearchParams(params);
       const { query, userId, filters, options } = validatedParams;
 
-      console.log(`[${this.serviceName}] Performing similarity search for: "${query}"`);
+      console.log(`[${this.serviceName}] Performing similarity search (${query.length} chars)`);
 
       // Check cache first
       if (options.useCache) {
         const cacheKey = this.generateCacheKey(validatedParams);
         const cached = this.cache.get(cacheKey) as SearchResponse | undefined;
         if (cached) {
-          console.log(`[${this.serviceName}] Cache hit for query: "${query}"`);
+          console.log(`[${this.serviceName}] Cache hit for query (${query.length} chars)`);
           return cached;
         }
       }
@@ -214,7 +214,7 @@ export class BaseSearchService {
         this.cache.set(cacheKey, response);
       }
 
-      console.log(`[${this.serviceName}] Found ${results.length} results for: "${query}"`);
+      console.log(`[${this.serviceName}] Found ${results.length} results (${query.length} chars)`);
       return response;
     } catch (error) {
       const errorResponse: SearchResponse = this.errorHandler.handle(error as Error, {
@@ -236,7 +236,7 @@ export class BaseSearchService {
       const validatedParams = this.validateSearchParams(params);
       const { query, userId, filters, options } = validatedParams;
 
-      console.log(`[${this.serviceName}] Performing hybrid search for: "${query}"`);
+      console.log(`[${this.serviceName}] Performing hybrid search (${query.length} chars)`);
 
       // Check cache first
       if (options.useCache) {
@@ -246,7 +246,7 @@ export class BaseSearchService {
         } as ValidatedSearchParams & { searchType: string });
         const cached = this.cache.get(cacheKey) as SearchResponse | undefined;
         if (cached) {
-          console.log(`[${this.serviceName}] Cache hit for hybrid query: "${query}"`);
+          console.log(`[${this.serviceName}] Cache hit for hybrid query (${query.length} chars)`);
           return cached;
         }
       }
@@ -326,7 +326,9 @@ export class BaseSearchService {
         this.cache.set(cacheKey, response);
       }
 
-      console.log(`[${this.serviceName}] Found ${results.length} hybrid results for: "${query}"`);
+      console.log(
+        `[${this.serviceName}] Found ${results.length} hybrid results (${query.length} chars)`
+      );
       // NACH dem Cachen und auf einer Kopie: der Marker gilt für DIESEN Aufruf,
       // nicht für die Antwort. `this.cache.set` legt oben dasselbe Objekt ab —
       // ein späterer Cache-Treffer hat gar nicht rerankt und dürfte die Warnung

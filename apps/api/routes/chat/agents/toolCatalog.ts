@@ -155,6 +155,11 @@ import {
   makeBlogWriteTool,
 } from './siteBlogTools.js';
 import {
+  makeChatbotReadTool,
+  makeChatbotRemoveTool,
+  makeChatbotSetTool,
+} from './siteChatbotTools.js';
+import {
   makeSiteCreateTool,
   makeSiteEditTool,
   makeSitePublishTool,
@@ -163,7 +168,11 @@ import {
   makeSitesReadTool,
 } from './siteTools.js';
 import { makeSocialPostsTool } from './socialPostsTool.js';
-import { isTabelleAuswertenMountable, makeTabelleAuswertenTool } from './tabelleAuswertenTool.js';
+import {
+  isTabelleAuswertenMountable,
+  makeTabelleAuswertenTool,
+  tabelleRunsInClient,
+} from './tabelleAuswertenTool.js';
 import { makeRecipesTool } from './textFormTools.js';
 import { threadHasArtifact } from './threadArtifactTarget.js';
 import { werkzeugFehler } from './toolFailure.js';
@@ -1318,6 +1327,13 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
         tools.blog_artikel_veroeffentlichen = makeBlogPublishTool(personalCtx);
         tools.blog_artikel_loeschen = makeBlogDeleteTool(personalCtx);
       }
+      // Der Chatbot der Website: nur wer Chatbots nutzen darf (`chatbotsEntitled`, vorerst
+      // Instanz-Admins) und nur für Admins der Website; Einrichten und Entfernen fragen.
+      if (state.chatbotsEntitled && (!state.siteScope || state.siteScope.role === 'admin')) {
+        tools.chatbot_lesen = makeChatbotReadTool(personalCtx);
+        tools.chatbot_einrichten = makeChatbotSetTool(personalCtx);
+        tools.chatbot_entfernen = makeChatbotRemoveTool(personalCtx);
+      }
     }
     if (state.enabledTools?.['media'] !== false) {
       tools.media = makeMediaTool(personalCtx);
@@ -1455,12 +1471,14 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
       tools.read_pdf_form = makeReadPdfFormTool(pdfCtx);
       tools.fill_pdf_form = makeFillPdfFormTool(pdfCtx);
     }
-    // Tabellen rechnen: Code läuft im Browser (Pyodide), also nur mit einer
-    // Oberfläche, die das kann, und mit Thread — die Pause hängt an ihm. Vor dem
-    // Lauf fragt das Freigabe-Gate (INTERNAL_APPROVAL_REQUIRED_TOOLS) — das
-    // ohne angemeldete Person aus ist; dann lieber gar nicht montieren.
+    // Tabellen rechnen: im Browser (Pyodide), wo der Client das kann, sonst in
+    // der Melious-Sandbox. Mit Thread — Pause und gespeicherte Tabelle hängen an
+    // ihm. Vor dem Lauf fragt das Freigabe-Gate (INTERNAL_APPROVAL_REQUIRED_TOOLS) —
+    // das ohne angemeldete Person aus ist; dann lieber gar nicht montieren.
     if (loop.threadId && isTabelleAuswertenMountable({ ...state, agentConfig })) {
-      tools.tabelle_auswerten = makeTabelleAuswertenTool();
+      tools.tabelle_auswerten = makeTabelleAuswertenTool(
+        tabelleRunsInClient(state) ? undefined : { state, sse, threadId: loop.threadId }
+      );
     }
     // Reisekostenabrechnung (Beta). Nur in Reisekosten-Turns: das Eingabeschema
     // ist gross und zählte sonst gegen das Katalogbudget jedes Recherche-Turns.

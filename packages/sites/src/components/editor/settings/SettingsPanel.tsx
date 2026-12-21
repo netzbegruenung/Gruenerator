@@ -8,6 +8,7 @@ import { useDraft } from '../../../draft/SiteDraftContext';
 import { rememberedLegal } from '../../../hooks/legalSaveGate';
 import { type HandleCheck } from '../../../hooks/useHandleCheck';
 import { useSite, useSiteLocale } from '../../../hooks/useSite';
+import { useSiteChatbot } from '../../../hooks/useSiteChatbot';
 import { useToast } from '../../../hooks/useToast';
 import { useSitesSupport } from '../../../SitesContext';
 import { useEditorPrefs, useMultiPage } from '../../../stores/editorPrefsStore';
@@ -16,11 +17,12 @@ import { handleApiError } from '../../../utils/errorHandler';
 import { LegalPanel } from '../legal/LegalPanel';
 
 import { AddressField } from './AddressField';
+import { ChatbotSettings } from './ChatbotSettings';
 import { DomainSettings } from './DomainSettings';
 import { MenuSettings } from './MenuSettings';
 import { VARIANT_LABELS, VariantPicker } from './VariantPicker';
 
-type SettingsView = 'list' | 'farben' | 'menue' | 'adresse' | 'impressum';
+type SettingsView = 'list' | 'farben' | 'menue' | 'adresse' | 'impressum' | 'chatbot';
 
 /** A publish issue or a click on the page asks for a field: open the subview that holds it. */
 function viewFor(field: FocusedField | null): SettingsView | null {
@@ -210,6 +212,31 @@ function Subview({
   );
 }
 
+/** Shown only while Chatbots are open to this person (the server answers 404 otherwise). */
+function ChatbotRow({ siteId, onOpen }: { siteId: string; onOpen: () => void }) {
+  const { data, available } = useSiteChatbot(siteId);
+  if (!available) return null;
+  const chatbot = data?.chatbot ?? null;
+  const status = !chatbot ? null : !chatbot.enabled ? (
+    <span className="text-grey-600 dark:text-grey-400">Aus</span>
+  ) : chatbot.problem ? (
+    <span className="font-semibold text-red-700 dark:text-red-400">Antwortet nicht</span>
+  ) : (
+    <span className="flex items-center gap-1 font-semibold text-primary-600 dark:text-primary-400">
+      <FiCheck aria-hidden="true" className="size-4" />
+      Antwortet
+    </span>
+  );
+  return (
+    <Row
+      title="Chatbot"
+      detail="Fragen an deine Website, beantwortet aus deinen Notebooks"
+      status={status}
+      onClick={onOpen}
+    />
+  );
+}
+
 function VariantStatus() {
   const variant = useDraft((d) => d.variant);
   const blocks = useDraft((d) => d.pages[0]?.blocks ?? []);
@@ -279,6 +306,12 @@ export function SettingsPanel() {
         <DomainSettings siteId={site.id} />
       </Subview>
     );
+  } else if (view === 'chatbot' && isAdmin) {
+    content = (
+      <Subview title="Chatbot" onBack={back}>
+        <ChatbotSettings siteId={site.id} siteTitle={site.site_title} />
+      </Subview>
+    );
   } else if (view === 'impressum' && isAdmin) {
     content = (
       <Subview title="Impressum" onBack={back}>
@@ -330,6 +363,7 @@ export function SettingsPanel() {
               }
               onClick={() => setView('impressum')}
             />
+            <ChatbotRow siteId={site.id} onOpen={() => setView('chatbot')} />
           </Group>
         )}
         {openSupport && (

@@ -324,3 +324,26 @@
     object-position: 100% 100%;
   }
 }
+
+/* The three dots of a pending chat answer; still (not hidden) for visitors who prefer less motion. */
+@keyframes site-chat-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+[data-chat-typing] > span {
+  animation: site-chat-dot 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-chat-typing] > span {
+    animation: none;
+    opacity: 0.6;
+  }
+}

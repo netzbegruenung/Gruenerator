@@ -45,6 +45,7 @@ export {
   generateSlugSuffix,
   buildNotebookSlug,
   buildGroupSlug,
+  buildChatbotSlug,
   buildChatThreadSlug,
   buildVideoProjectSlug,
   extractSlugSuffix,

@@ -103,11 +103,11 @@ class EmbeddingCache {
 
       if (cached) {
         const embedding = parseJSON<number[]>(cached);
-        console.log(`[EmbeddingCache] Cache HIT for "${query.substring(0, 50)}..."`);
+        console.log(`[EmbeddingCache] Cache HIT (${query.length} chars)`);
         return embedding;
       }
 
-      console.log(`[EmbeddingCache] Cache MISS for "${query.substring(0, 50)}..."`);
+      console.log(`[EmbeddingCache] Cache MISS (${query.length} chars)`);
       return null;
     } catch (error) {
       console.error('[EmbeddingCache] Error retrieving from cache:', error);
@@ -128,7 +128,7 @@ class EmbeddingCache {
     try {
       const key = this.generateCacheKey(query);
       await this.redis.setEx(key, this.ttl, JSON.stringify(embedding));
-      console.log(`[EmbeddingCache] Cached embedding for "${query.substring(0, 50)}..."`);
+      console.log(`[EmbeddingCache] Cached embedding (${query.length} chars)`);
       return true;
     } catch (error) {
       console.error('[EmbeddingCache] Error caching embedding:', error);

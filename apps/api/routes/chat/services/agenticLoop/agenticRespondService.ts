@@ -424,6 +424,7 @@ export async function streamAgenticResponse(
     clientToolGate = createClientToolGate(async (call) => {
       const clientTool = LOOP_CLIENT_TOOLS.get(call.toolName);
       if (!clientTool) return { error: `${call.toolName} läuft nicht im Browser.` };
+      if (clientTool.runsInClient && !clientTool.runsInClient(finalState)) return 'server';
       const resolved = await clientTool.resolve({
         threadId: threadId ?? null,
         state: finalState,

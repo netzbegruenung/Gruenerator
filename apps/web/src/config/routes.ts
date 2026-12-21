@@ -447,15 +447,8 @@ const PodcastPage = lazy(() => import('../features/podcasts/PodcastPage'));
 const CollabCanvasStudioPage = lazy(loadCanvasStudioPage);
 const GruenOMatDemoPage = lazy(() => import('../features/gruen-o-mat/GruenOMatDemoPage'));
 const TestsommerPage = lazy(() => import('../features/testsommer/TestsommerPage'));
-// Wrapped is admin only for now — see adminToolsGate.
-const WrappedPage = lazy(async () => {
-  const { default: Page } = await import('../features/wrapped/WrappedPage');
-  return { default: withAdminToolGate(Page) };
-});
-const LvWrappedPage = lazy(async () => {
-  const { default: Page } = await import('../features/wrapped/LvWrappedPage');
-  return { default: withAdminToolGate(Page) };
-});
+const WrappedPage = lazy(() => import('../features/wrapped/WrappedPage'));
+const LvWrappedPage = lazy(() => import('../features/wrapped/LvWrappedPage'));
 const MonitorBriefingPage = lazy(() => import('../features/monitor/pages/MonitorBriefingPage'));
 const MonitorTopicPage = lazy(() => import('../features/monitor/pages/MonitorTopicPage'));
 const MonitorUmfragenPage = lazy(() => import('../features/monitor/pages/MonitorUmfragenPage'));
@@ -1101,6 +1094,8 @@ const standardRoutes: RouteConfig[] = [
   { path: '/sites/erstellen', component: SitesEditPage, layoutMode: 'sidebarOnly' },
   // Only the creator's phone, for the app's native creator (it embeds this page).
   { path: '/sites/erstellen/vorschau', component: SitesEditPage, layoutMode: 'noChrome' },
+  // `chatbots` is a reserved site handle: the Chatbot editor, before `/sites/:handle/*`.
+  { path: '/sites/chatbots/:slug', component: SitesEditPage, layoutMode: 'sidebarOnly' },
   // One route for the site and its blog (`blog`, `blog/<postId>`): switching between them keeps
   // the editor mounted, so its draft session and open panel survive the move.
   { path: '/sites/:handle/*', component: SitesEditPage, layoutMode: 'immersive' },

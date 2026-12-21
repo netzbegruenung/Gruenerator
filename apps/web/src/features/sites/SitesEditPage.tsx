@@ -1,4 +1,5 @@
 import {
+  ChatbotPage,
   CreatePreviewPage,
   CreateSitePage,
   EditPage,
@@ -27,6 +28,8 @@ export function SitesEditPage() {
   // `/sites/erstellen` has its own route (with the sidebar), so it carries no `:handle`.
   const creating = useMatch('/sites/erstellen') !== null;
   const previewing = useMatch('/sites/erstellen/vorschau') !== null;
+  // `chatbots` is a reserved handle; `/sites/chatbots/<slug>` edits a Chatbot.
+  const chatbotSlug = useMatch('/sites/chatbots/:slug')?.params.slug ?? null;
   const handle = creating ? 'erstellen' : params.handle;
   // `/sites/:handle/*` is one route, so the editor stays mounted between the site and its blog.
   const [section, postId] = (params['*'] ?? '').split('/');
@@ -36,7 +39,9 @@ export function SitesEditPage() {
   if (handle === 'neu') return <Navigate to="/sites/erstellen" replace state={state} />;
   return (
     <SitesProviderWeb>
-      {previewing ? (
+      {chatbotSlug ? (
+        <ChatbotPage slug={chatbotSlug} />
+      ) : previewing ? (
         <CreatePreviewPage />
       ) : !handle ? (
         <SitesOverviewPage />
