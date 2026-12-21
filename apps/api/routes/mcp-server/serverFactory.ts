@@ -110,7 +110,7 @@ import {
 import { registerReisekostenTools } from './reisekostenTools.js';
 import { registerSharepicApp } from './sharepicApp.js';
 import { registerSiteTools } from './siteTools.js';
-import { registerWolkeTools } from './wolkeTools.js';
+import { registerWolkeMethod, registerWolkeTools } from './wolkeTools.js';
 
 import type { UserLocale } from '../../agents/langgraph/ChatGraph/types.js';
 import type { QAResponse } from '../../services/notebook/types.js';
@@ -252,7 +252,18 @@ const SEARCH_OUTPUT_SCHEMA = {
       page: z.number().nullable(),
       charStart: z.number().nullable(),
       charEnd: z.number().nullable(),
-      date: z.string().nullable().describe('Datum der Quelle (JJJJ-MM-TT), soweit bekannt.'),
+      date: z
+        .string()
+        .nullable()
+        .describe('Datum der Quelle, so genau wie bekannt: JJJJ-MM-TT, JJJJ-MM oder nur JJJJ.'),
+      contentType: z
+        .string()
+        .nullable()
+        .describe('Art der Quelle („Beschluss“, „Pressemitteilung“ …), soweit bekannt.'),
+      publisher: z
+        .string()
+        .nullable()
+        .describe('Herausgeber, z. B. Landesverband oder Fraktion, soweit bekannt.'),
       score: z.number().describe('Wert dieser Passage, nicht des ganzen Dokuments.'),
       matched: z.boolean().describe('Der Suchbegriff steht wörtlich in der Passage.'),
       text: z.string().optional().describe('Nur mit detail="full": die ganze Passage.'),
@@ -297,6 +308,7 @@ const FILTERS_OUTPUT_SCHEMA = {
  */
 function registerMethod(server: McpServer): void {
   registerAgentPrompts(server);
+  registerWolkeMethod(server);
 
   server.registerPrompt(
     'recherche',
@@ -1259,7 +1271,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
       read: contentRead,
       write: contentWrite,
     });
-    if (contentRead) registerWolkeTools(server, { userId, userLocale });
+    if (contentRead) registerWolkeTools(server, { userId, userLocale, write: contentWrite });
     if (sitesEntitled === true) {
       registerSiteTools(server, {
         userId,

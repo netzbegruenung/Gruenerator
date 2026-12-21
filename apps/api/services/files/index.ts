@@ -42,6 +42,19 @@ export {
 
 export { CloudAccessError } from './driveErrors.js';
 
+export {
+  CLOUD_REORGANIZE_MAX_OPS,
+  CloudWriteForbiddenError,
+  NextcloudShareWriter,
+  describeOp,
+  describeWriteError,
+  nextcloudShareWriter,
+  permissionsAllowWriting,
+  summarizeReorganize,
+  type CloudReorganizeResult,
+  type CloudWriteOp,
+} from './nextcloudShareWriter.js';
+
 export type {
   CloudConnectionErrorCode,
   CloudConnectionTest,

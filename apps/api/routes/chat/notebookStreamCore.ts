@@ -118,6 +118,11 @@ export interface NotebookStreamOptions {
    */
   scopeNotebookIds?: string[];
   /**
+   * Freigegebene Systemsammlungen, die neben `scopeNotebookIds` mitsuchen (Chatbot). Nur mit
+   * einem eigenen Notebook als `collectionId`; rein systemische Chatbots nehmen `collectionIds`.
+   */
+  scopeSystemNotebookIds?: string[];
+  /**
    * Kein Langfuse-Trace, keine KI-Telemetrie: Frage und Antwort verlassen den Prozess nur zum
    * Modell. Für Fragen anonymer Besucher*innen (Chatbot einer Website), die nichts speichern.
    */
@@ -407,6 +412,9 @@ export async function handleNotebookStream(
         queries,
         ...(lexicalTerms.length > 0 && { lexicalTerms }),
         ...(options.scopeNotebookIds?.length && { scopeCollectionIds: options.scopeNotebookIds }),
+        ...(options.scopeSystemNotebookIds?.length && {
+          scopeSystemCollectionIds: options.scopeSystemNotebookIds,
+        }),
         getCollectionFn: async (id: string) => {
           const systemConfig = getSystemCollectionConfig(id);
           if (systemConfig) return null;

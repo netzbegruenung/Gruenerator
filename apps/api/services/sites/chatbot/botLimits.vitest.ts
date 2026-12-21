@@ -16,7 +16,8 @@ const redis = vi.hoisted(() => {
 });
 vi.mock('../../../utils/redis/client.js', () => ({ redisClient: redis.client }));
 
-const { consumeVisitorQuestion, visitorAddress } = await import('./botLimits.js');
+const { consumeVisitorQuestion, consumeVisitorVote, visitorAddress } =
+  await import('./botLimits.js');
 
 describe('visitorAddress', () => {
   it.each([
@@ -94,5 +95,24 @@ describe('consumeVisitorQuestion', () => {
     redis.client.isReady = true;
     redis.client.incr.mockRejectedValueOnce(new Error('down'));
     expect(await consumeVisitorQuestion('s1', '203.0.113.5', NOON)).toBe('unavailable');
+  });
+});
+
+describe('consumeVisitorVote', () => {
+  it('allows ten thumbs a minute, never touching the question counters', async () => {
+    for (let i = 0; i < 10; i += 1) {
+      expect(await consumeVisitorVote('s1', '203.0.113.5', NOON)).toBe('ok');
+    }
+    expect(await consumeVisitorVote('s1', '203.0.113.5', NOON)).toBe('limit');
+    expect(await consumeVisitorQuestion('s1', '203.0.113.5', NOON)).toBe('ok');
+  });
+
+  it('allows a hundred thumbs a day, and none without Redis', async () => {
+    for (let i = 0; i < 100; i += 1) {
+      expect(await consumeVisitorVote('s1', '203.0.113.5', later(i))).toBe('ok');
+    }
+    expect(await consumeVisitorVote('s1', '203.0.113.5', later(200))).toBe('limit');
+    redis.client.isReady = false;
+    expect(await consumeVisitorVote('s2', '203.0.113.5', NOON)).toBe('unavailable');
   });
 });

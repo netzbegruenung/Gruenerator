@@ -21,6 +21,13 @@ export interface NextcloudShareLink {
    * Off unless switched on under Einstellungen → Wolke.
    */
   mcp_enabled: boolean;
+  /**
+   * The person allows the Grünerator (chat and, together with `mcp_enabled`,
+   * MCP) to create files and folders here and to rename or move them. Off
+   * unless switched on under Einstellungen → Wolke, and only switchable on a
+   * share that Nextcloud reports as editable. Nothing ever deletes.
+   */
+  write_enabled: boolean;
   created_at: string;
   updated_at?: string | undefined;
 }
@@ -82,4 +89,5 @@ export interface ShareLinkUpdates {
   password?: string | null | undefined;
   is_active?: boolean | undefined;
   mcp_enabled?: boolean | undefined;
+  write_enabled?: boolean | undefined;
 }

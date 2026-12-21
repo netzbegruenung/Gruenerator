@@ -207,7 +207,7 @@
     },
     "cloud_files": {
       "label": "Dateiablagen",
-      "description": "Durchsucht die verbundenen Ablagen (Wolke, OneDrive, Google Drive), listet Dateien auf und liest sie — ausschließlich lesend."
+      "description": "Durchsucht die verbundenen Ablagen (Wolke, OneDrive, Google Drive) nach Dateinamen und Stichwörtern im Inhalt, listet Dateien auf und liest sie. In Wolke-Ordnern mit Erlaubnis auch ablegen, umbenennen und verschieben, nie löschen."
     },
     "examples": {
       "label": "Social-Media-Beispiele",
@@ -1018,6 +1018,13 @@
       "description": "Überträgt einen vorhandenen Text in Leichte Sprache nach den Regeln des Netzwerks Leichte Sprache und prüft die Fassung nach. Nutzen, wenn Menschen den Text verstehen sollen, die nicht gut lesen können.",
       "avatar": "🗣️",
       "category": "dokumente"
+    },
+    {
+      "command": "@wolke-ablage",
+      "title": "Wolke-Ablage",
+      "description": "Nextcloud-Ordner durchsuchen, aufräumen und befüllen: Ordner anlegen, umbenennen, verschieben, Dokumente und Sharepics ablegen. Nutzen, wenn jemand in der verbundenen Wolke etwas finden, ablegen oder ordnen will.",
+      "avatar": "🗂️",
+      "category": "sonstiges"
     }
   ],
   "skillCategoryLabels": {

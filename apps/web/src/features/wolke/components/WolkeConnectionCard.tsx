@@ -2,6 +2,7 @@ import { Button, Switch, useConfirm } from '@gruenerator/ui';
 import {
   useDeleteShareLink,
   useSetShareLinkMcpEnabled,
+  useSetShareLinkWriteEnabled,
   useTestConnection,
   useUpdateShareLinkPassword,
   connectionErrorMessage,
@@ -35,6 +36,7 @@ const WolkeConnectionCard = ({ shareLink, onSuccess, onError }: WolkeConnectionC
   const testMutation = useTestConnection();
   const passwordMutation = useUpdateShareLinkPassword();
   const mcpMutation = useSetShareLinkMcpEnabled();
+  const writeMutation = useSetShareLinkWriteEnabled();
 
   const parsed = useMemo(
     () => (shareLink.share_link ? parseShareLink(shareLink.share_link) : null),
@@ -105,6 +107,19 @@ const WolkeConnectionCard = ({ shareLink, onSuccess, onError }: WolkeConnectionC
       onError?.(
         'Fehler beim Speichern: ' + (error instanceof Error ? error.message : String(error))
       );
+    }
+  };
+
+  const handleWriteChange = async (enabled: boolean) => {
+    try {
+      await writeMutation.mutateAsync({ id: shareLink.id, enabled });
+      onSuccess?.(
+        enabled
+          ? 'Der Grünerator darf in diesem Ordner jetzt ablegen und umsortieren.'
+          : 'Der Grünerator liest diesen Ordner nur noch.'
+      );
+    } catch (error) {
+      onError?.(error instanceof Error ? error.message : String(error));
     }
   };
 
@@ -233,6 +248,22 @@ const WolkeConnectionCard = ({ shareLink, onSuccess, onError }: WolkeConnectionC
           checked={shareLink.mcp_enabled === true}
           disabled={mcpMutation.isPending}
           onCheckedChange={(checked) => void handleMcpChange(checked)}
+        />
+      </div>
+      <div className={cn(ROW_TEXT_INDENT, 'flex items-center justify-between gap-sm')}>
+        <label
+          htmlFor={`wolke-write-${shareLink.id}`}
+          className="text-[13px] text-grey-600 dark:text-grey-400"
+        >
+          <span className="text-foreground">Grünerator darf hier ablegen und umsortieren</span> ·
+          Neue Ordner und Dateien legt er direkt an, Umbenennen und Verschieben fragt er vorher.
+          Gelöscht oder überschrieben wird nie. Braucht einen Link mit „Bearbeiten erlauben“.
+        </label>
+        <Switch
+          id={`wolke-write-${shareLink.id}`}
+          checked={shareLink.write_enabled === true}
+          disabled={writeMutation.isPending}
+          onCheckedChange={(checked) => void handleWriteChange(checked)}
         />
       </div>
       {passwordOpen && (

@@ -86,6 +86,8 @@ import {
   answerForHandle,
   botPageBySlug,
   chatbotViewForHandle,
+  voteForBot,
+  voteForHandle,
 } from './services/sites/chatbot/publicChatbot.js';
 import {
   customHostnameForHandle,
@@ -306,6 +308,8 @@ async function startWorker(): Promise<void> {
                 answer: answerForHandle,
                 bySlug: botPageBySlug,
                 answerBot: answerForBot,
+                vote: voteForHandle,
+                voteBot: voteForBot,
               },
               // The web and desktop apps frame the draft preview on the overview tiles. ASCII
               // only: the list spells umlaut domains both ways, and a header carries punycode.

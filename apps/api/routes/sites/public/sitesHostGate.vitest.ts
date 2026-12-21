@@ -179,9 +179,16 @@ describe('createSitesHostGate', () => {
 
   it('the limiter counts the page routes, subpages and unknown names, not assets', async () => {
     const before = limited;
-    for (const p of ['/anna/impressum', '/anna/datenschutz', '/anna/themen', '/nope'])
+    for (const p of [
+      '/anna/impressum',
+      '/anna/datenschutz',
+      '/anna/themen',
+      '/nope',
+      '/anna/chat/vote',
+      '/bot/frag-anna-aB12cD/vote',
+    ])
       await get(p, 'sites.localhost');
-    expect(limited).toBe(before + 4);
+    expect(limited).toBe(before + 6);
     for (const p of [
       '/_site/site.css',
       '/_site/fonts/a.woff2',
@@ -190,7 +197,7 @@ describe('createSitesHostGate', () => {
       '/favicon.ico',
     ])
       await get(p, 'sites.localhost');
-    expect(limited).toBe(before + 4);
+    expect(limited).toBe(before + 6);
   });
 
   it('a limited page answers 429 with no-store, the bare CSP and a German body', async () => {
@@ -267,6 +274,7 @@ describe('customHostPath', () => {
     expect(customHostPath('/bernd', 'anna')).toBe('/anna/bernd');
     expect(customHostPath('/impressum/', 'anna')).toBe('/anna/impressum');
     expect(customHostPath('/datenschutz', 'anna')).toBe('/anna/datenschutz');
+    expect(customHostPath('/chat/vote', 'anna')).toBe('/anna/chat/vote');
   });
 
   it('passes assets and rejects deeper paths', () => {

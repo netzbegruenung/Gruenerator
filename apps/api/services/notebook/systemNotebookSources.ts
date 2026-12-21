@@ -709,7 +709,11 @@ export async function findSystemPassages(
         score: tc.similarity ?? doc.similarity_score,
         hasTerm: tc.has_term === true,
         text: tc.text ?? tc.preview,
-        ...(doc.published_at ? { date: doc.published_at } : {}),
+        ...(doc.published_at
+          ? { date: doc.published_at, datePrecision: doc.date_precision ?? null }
+          : {}),
+        ...(doc.content_type_label ? { contentType: doc.content_type_label } : {}),
+        ...(doc.source_name ? { publisher: doc.source_name } : {}),
       }))
     )
     .filter((p) => p.text.trim().length > 0)

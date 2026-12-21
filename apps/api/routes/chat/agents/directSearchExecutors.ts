@@ -18,7 +18,9 @@ import {
 } from '../../../config/systemCollectionsConfig.js';
 import { DocumentSearchService } from '../../../services/document-services/index.js';
 import { searchExamples } from '../../../services/examples/exampleSearchService.js';
+import { passageExcerpt } from '../../../services/notebook/notebookSources.js';
 import { isSourceUnavailable } from '../../../services/notebook/remoteSources/errors.js';
+import { isoDateAtPrecision } from '../../../services/search/recency.js';
 import { resolveSearchPlan, type SearchTier } from '../../../services/search/searchDepth.js';
 import { webSearch, type WebSearchLocale } from '../../../services/search/web/webSearch.js';
 import { createLogger } from '../../../utils/logger.js';
@@ -49,6 +51,8 @@ export interface DirectSearchResult {
     score?: number;
     /** Datum der Quelle (Veröffentlichung), wo die Sammlung eines führt. */
     publishedDate?: string;
+    /** Herausgeber (z. B. Landesverband oder Fraktion), wo die Sammlung ihn führt. */
+    publisher?: string;
     collectionId?: string;
     /** Priorität der Notebook-Quelle (nur `high`/`low`, `normal` fehlt). */
     priority?: NotebookSourcePriority;
@@ -411,26 +415,34 @@ export async function executeDirectSearch(params: {
 
     const formattedResults = collapseAliasDuplicates(response.results)
       .slice(0, limit)
-      .map((result: DocumentResult, index: number) => ({
-        rank: index + 1,
-        relevance: formatRelevance(result.similarity_score || result.max_similarity || 0),
-        source: result.title || 'Unbekannte Quelle',
-        ...(result.source_url ? { url: result.source_url } : {}),
-        excerpt: truncateText(
-          result.relevant_content || result.top_chunks?.[0]?.preview || '',
-          800
-        ),
-        searchMethod: result.search_methods?.[0] || 'hybrid',
-        ...(result.top_chunks?.[0]?.content_type
-          ? { contentType: result.top_chunks[0].content_type }
-          : {}),
-        ...(result.document_id ? { documentId: result.document_id } : {}),
-        ...(result.chunk_index != null || result.top_chunks?.[0]?.chunk_index != null
-          ? { chunkIndex: result.chunk_index ?? result.top_chunks?.[0]?.chunk_index }
-          : {}),
-        ...(result.similarity_score ? { score: result.similarity_score } : {}),
-        collectionId: collection,
-      }));
+      .map((result: DocumentResult, index: number) => {
+        const publishedDate = isoDateAtPrecision(result.published_at, result.date_precision);
+        return {
+          rank: index + 1,
+          relevance: formatRelevance(result.similarity_score || result.max_similarity || 0),
+          source: result.title || 'Unbekannte Quelle',
+          ...(result.source_url ? { url: result.source_url } : {}),
+          excerpt: passageExcerpt(
+            (result.relevant_content || result.top_chunks?.[0]?.preview || '')
+              .replace(/\s+/g, ' ')
+              .trim(),
+            query,
+            800
+          ),
+          searchMethod: result.search_methods?.[0] || 'hybrid',
+          ...(result.top_chunks?.[0]?.content_type
+            ? { contentType: result.top_chunks[0].content_type }
+            : {}),
+          ...(result.document_id ? { documentId: result.document_id } : {}),
+          ...(result.chunk_index != null || result.top_chunks?.[0]?.chunk_index != null
+            ? { chunkIndex: result.chunk_index ?? result.top_chunks?.[0]?.chunk_index }
+            : {}),
+          ...(result.similarity_score ? { score: result.similarity_score } : {}),
+          ...(publishedDate ? { publishedDate } : {}),
+          ...(result.source_name ? { publisher: result.source_name } : {}),
+          collectionId: collection,
+        };
+      });
 
     log.info(`[Direct Search] Found ${formattedResults.length} results for "${query}"`);
 

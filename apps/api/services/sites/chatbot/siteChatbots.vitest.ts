@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   calls: [] as { method: string; args: unknown[] }[],
   notebooks: new Map<string, { id: string; user_id: string }>(),
   role: 'admin' as 'admin' | 'forbidden' | 'not_found',
+  locale: 'de-DE' as string | null,
 }));
 
 function chain(): unknown {
@@ -40,6 +41,9 @@ vi.mock('../../../database/services/NotebookQdrantHelper.js', () => ({
   },
 }));
 vi.mock('./botAccess.js', () => ({ chatbotProblem: async () => null }));
+vi.mock('../../user/ProfileService.js', () => ({
+  getProfileService: () => ({ getProfileById: async () => ({ locale: h.locale }) }),
+}));
 vi.mock('../siteAccess.js', () => ({
   requireSiteRole: async () => (h.role === 'admin' ? { role: 'admin' } : h.role),
 }));
@@ -99,6 +103,7 @@ beforeEach(() => {
   h.calls = [];
   h.notebooks.clear();
   h.role = 'admin';
+  h.locale = 'de-DE';
 });
 
 describe('saveChatbot: notebooks', () => {
@@ -128,6 +133,22 @@ describe('saveChatbot: notebooks', () => {
       });
     }
     expect(written('set')).toBeUndefined();
+  });
+
+  it('accepts a system notebook of the saver’s audience and refuses the other country’s', async () => {
+    h.results = [[{ ...ROW, notebook_ids: ['gruene-de-system'] }], []];
+    const ok = await store.saveChatbot(ROW as Row, 'u1', {
+      ...SETTINGS,
+      notebook_ids: ['gruene-de-system'],
+    });
+    expect(ok.ok).toBe(true);
+    expect(written('set')?.notebook_ids).toEqual(['gruene-de-system']);
+
+    const refused = await store.saveChatbot(ROW as Row, 'u1', {
+      ...SETTINGS,
+      notebook_ids: ['gruene-at-system'],
+    });
+    expect(refused).toMatchObject({ ok: false, error: expect.stringContaining('System-Notebook') });
   });
 
   it('a site admin who saves takes over: the previous owner’s notebooks fall away', async () => {

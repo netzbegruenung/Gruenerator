@@ -296,9 +296,30 @@ export async function executeAction(
         label ?? ''
       );
       return {
-        message: `Wolke-Verbindung **„${saved.label || action.payload.host}"** wurde hinzugefügt. Der Grünerator liest daraus, schreibt aber nichts.`,
+        message: `Wolke-Verbindung **„${saved.label || action.payload.host}"** wurde hinzugefügt. Der Grünerator liest daraus; ablegen und umsortieren darf er erst, wenn du es unter Einstellungen → Wolke einschaltest.`,
         url: '/settings/wolke',
       };
+    }
+
+    case 'wolke_reorganize': {
+      const {
+        nextcloudShareProvider,
+        nextcloudShareWriter,
+        summarizeReorganize,
+        describeWriteError,
+      } = await import('../../services/files/index.js');
+      const p = action.payload;
+      // Die Verbindung frisch auflösen: zwischen Karte und Klick kann der Haken
+      // ausgeschaltet oder die Verbindung entfernt worden sein.
+      const roots = await nextcloudShareProvider.listRoots(action.userId);
+      const root = roots.find((r) => r.connectionId === p.connectionId && r.origin === 'own');
+      if (!root) throw new ConfirmActionRefusal('Diese Wolke-Verbindung gibt es nicht mehr.');
+      try {
+        const result = await nextcloudShareWriter.reorganize(root, p.operations);
+        return { message: summarizeReorganize(result, p.connectionLabel) };
+      } catch (err) {
+        throw new ConfirmActionRefusal(describeWriteError(err));
+      }
     }
 
     case 'attach_wolke_folder': {
