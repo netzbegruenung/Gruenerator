@@ -92,7 +92,7 @@ describe('mayUseChatbots', () => {
 
 describe('released system notebooks', () => {
   const rowWith = (...ids: string[]) =>
-    ({ ...ROW, notebook_ids: ids }) as unknown as Parameters<typeof availableChatbotRow>[0];
+    ({ ...ROW, notebook_ids: ids }) as unknown as Parameters<typeof chatbotProblem>[0];
 
   it('answers from a system notebook alone and keeps own and system ids apart', async () => {
     const bot = await availableChatbotRow(rowWith('nb-1', 'gruene-de-system'));

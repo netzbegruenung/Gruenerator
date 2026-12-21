@@ -279,7 +279,13 @@ NUTZE vor jedem chatbot_einrichten und wenn die Person wissen will, wie ihr Chat
       const site = target.site;
       const result = describeChatbot(
         site,
-        data ?? { chatbot: null, notebooks: [], usage: [], limits: { perBotPerDay: 0 } }
+        data ?? {
+          chatbot: null,
+          notebooks: [],
+          system_notebooks: [],
+          usage: [],
+          limits: { perBotPerDay: 0 },
+        }
       );
       groundNote(
         sourceRegistry,
