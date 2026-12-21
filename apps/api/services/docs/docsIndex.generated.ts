@@ -993,7 +993,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Im Video",
     "anchor": "#im-video",
     "category": "Guides",
-    "text": "In knapp einer Minute siehst du, wie du im Chat zu einer Fahrradtour einlädst, den Treffpunkt korrigierst und im Studio die Überschrift änderst. Danach lädst du das Sharepic als PNG herunter. Das Video hat eingeblendete Untertitel. Die Stimme ist mit Grünerator Voice KI-generiert."
+    "text": "Aus einer Einladung zur Fahrradtour wird ein Karussell. Du siehst, wie du im Chat den Treffpunkt korrigierst, im Studio mit einer Vorlage die zweite Folie gestaltest und ein Fahrradsymbol einfügst. Zum Schluss lädst du beide Bilder als ZIP herunter. Das Video hat eingeblendete Untertitel und eine mit Grünerator Voice erzeugte KI-Stimme."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1009,7 +1009,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Karussell-Seiten ordnen",
     "anchor": "#karussell-seiten-ordnen",
     "category": "Guides",
-    "text": "Verschiebe Seiten mit den Pfeilen oberhalb der Seite. Seite duplizieren übernimmt die Gestaltung, + ergänzt eine leere Seite und Seite löschen entfernt die ausgewählte Seite."
+    "text": "Für eine zweite Folie klicke links unter Vorlagen auf ein Layout. Es wird als neue Seite hinter der aktuellen eingefügt. Über die Miniaturen unten wechselst du zwischen den Seiten. Mit den Pfeilen oberhalb einer Seite verschiebst du sie. Seite duplizieren übernimmt die Gestaltung, + ergänzt eine leere Seite und Seite löschen entfernt die ausgewählte Seite."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
