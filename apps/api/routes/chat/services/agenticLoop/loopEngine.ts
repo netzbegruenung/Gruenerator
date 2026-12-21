@@ -612,6 +612,11 @@ export interface LoopEngineParams {
   toolSystem: string;
   /** Per-turn recall, sent as a second system message (see {@link withTurnContext}). */
   turnContext?: string | null;
+  /**
+   * Der Rezeptkatalog, angehängt an `turnContext` — nur in der Werkzeugphase:
+   * der Reparatur-Schreiber hat kein `rezept_laden`, ihm wäre er Lärm.
+   */
+  turnRecipeCatalog?: string;
   /** Builds the repair writer's system from the numbered sources block. */
   buildRepairSystem: (sourcesBlock: string) => string;
   getSourcesBlock: () => string;
@@ -876,9 +881,10 @@ async function streamWithTools(
   hasNextLane: boolean
 ): Promise<StreamWithToolsResult> {
   const unifiedSystem = `${p.toolSystem}${LOOP_SUFFIX}`;
+  const toolTurnContext = p.turnContext ? `${p.turnContext}${p.turnRecipeCatalog ?? ''}` : null;
   const prefillMs = prefillAllowanceForModel(
     model,
-    `${unifiedSystem}${p.turnContext ?? ''}`,
+    `${unifiedSystem}${toolTurnContext ?? ''}`,
     p.messages
   );
   const { idle, idleMs } = createToolPhaseIdle(p, model, prefillMs);
@@ -899,7 +905,7 @@ async function streamWithTools(
   );
   const result = deps.streamText({
     model,
-    system: withTurnContext(unifiedSystem, p.turnContext),
+    system: withTurnContext(unifiedSystem, toolTurnContext),
     messages: p.messages,
     tools: toolsForProvider(p.tools),
     stopWhen: isStepCount(p.maxSteps),
@@ -913,7 +919,7 @@ async function streamWithTools(
       idle.signal,
       ...(firstResponse ? [firstResponse.signal] : []),
     ]),
-    prepareStep: withTurnContextOnSteps(prepareStep, p.turnContext),
+    prepareStep: withTurnContextOnSteps(prepareStep, toolTurnContext),
     experimental_repairToolCall: repairToolCall,
     ...phaseTelemetry('unified'),
     onError: logStreamError('unified'),

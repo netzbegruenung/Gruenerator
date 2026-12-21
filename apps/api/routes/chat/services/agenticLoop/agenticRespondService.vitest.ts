@@ -1058,6 +1058,37 @@ describe('streamAgenticResponse — turnContext', () => {
     expect(params?.turnContext).toBe('## RÜCKBLICK');
     expect(params?.toolSystem).not.toContain('## RÜCKBLICK');
   });
+
+  it('legt den Rezeptkatalog hinter den Rückblick statt in toolSystem (Präfix-Cache, Nähe)', async () => {
+    const { sse } = fakeSse();
+    let seen: LoopEngineParams | null = null;
+    const recipeCatalog = [
+      {
+        key: 'presse',
+        mention: 'presse',
+        title: 'Pressemitteilung',
+        description: 'Für Pressetexte.',
+        source: 'system',
+        origin: 'system',
+        id: null,
+      },
+    ];
+    const deps = fakeDeps({
+      onLoop: (p) => (seen = p),
+      assemble: (async () => ({
+        ...EMPTY_CATALOG,
+        recipeCatalog,
+        recipeRegistry: { ...EMPTY_CATALOG.recipeRegistry, remaining: 3, pinnedTitle: null },
+      })) as unknown as AgenticRespondDeps['assembleToolCatalog'],
+    });
+    await streamAgenticResponse(
+      { ...baseParams(fakeState(), 'x'.repeat(4000), 'Frage?'), sse, turnContext: '## RÜCKBLICK' },
+      deps
+    );
+    const params = seen as LoopEngineParams | null;
+    expect(params?.turnRecipeCatalog).toContain('Pressemitteilung');
+    expect(params?.toolSystem).not.toContain('Pressemitteilung');
+  });
 });
 
 // #5399: im split-Modus las der Planer das ganze Dokument mit (live 06.11.2026:

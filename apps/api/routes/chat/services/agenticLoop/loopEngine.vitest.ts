@@ -1295,6 +1295,25 @@ describe('runAgenticLoop — turnContext als zweite System-Nachricht', () => {
     expect(sys[2].content).toContain(FORCE_FINISH_SYSTEM_SUFFIX.trim().slice(0, 20));
   });
 
+  it('hängt den Rezeptkatalog an den Rückblick, nur in der Werkzeugphase', async () => {
+    const seen: SysOpts[] = [];
+    const deps: LoopDeps = {
+      streamText: ((o: SysOpts) => {
+        seen.push(o);
+        return streamOf([{ type: 'text-delta', text: 'A' }]);
+      }) as unknown as LoopDeps['streamText'],
+      generateText: (() => Promise.resolve({})) as unknown as LoopDeps['generateText'],
+    };
+    await runAgenticLoop(
+      baseParams({ maxSteps: 3, turnContext: RECALL, turnRecipeCatalog: '\n\nVERFÜGBARE REZEPTE' }),
+      deps
+    );
+    expect(seen[0].system).toEqual([
+      { role: 'system', content: `TOOLSYS${LOOP_SUFFIX}` },
+      { role: 'system', content: `${RECALL}\n\nVERFÜGBARE REZEPTE` },
+    ]);
+  });
+
   it('ohne turnContext bleibt der Aufruf-Prompt ein String, der Schlussschritt trägt Prompt + Zusatz', async () => {
     const [call] = await run(null);
     expect(call.system).toBe(`TOOLSYS${LOOP_SUFFIX}`);
