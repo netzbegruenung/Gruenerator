@@ -100,6 +100,24 @@ describe('ChatbotSettings', () => {
     });
   });
 
+  it('reads the Website in by default and saves fixed answers', async () => {
+    api.getSiteChatbot.mockResolvedValue(reply());
+    api.setSiteChatbot.mockResolvedValue(reply());
+    const user = renderPanel();
+    const siteContent = await screen.findByLabelText('Inhalte der Website als Quelle');
+    expect(siteContent).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Feste Antwort hinzufügen' }));
+    await user.type(screen.getByLabelText('Frage 1'), 'Wann ist Sprechstunde?');
+    await user.type(screen.getByLabelText('Antwort'), 'Dienstags um 17 Uhr.');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(api.setSiteChatbot.mock.calls[0]?.[0]).toMatchObject({
+      body: {
+        use_site_content: true,
+        faq: [{ question: 'Wann ist Sprechstunde?', answer: 'Dienstags um 17 Uhr.' }],
+      },
+    });
+  });
+
   it('offers the system notebooks of the person’s country and counts them against the limit', async () => {
     api.getSiteChatbot.mockResolvedValue(
       reply({
@@ -147,6 +165,8 @@ describe('ChatbotSettings', () => {
           notebook_ids: ['nb1'],
           show_launcher: true,
           contact_url: '',
+          use_site_content: false,
+          faq: [],
           url: 'https://grsites.de/anna/chat',
           problem: 'not_published',
         },
@@ -179,6 +199,8 @@ describe('ChatbotSettings', () => {
           notebook_ids: ['nb1'],
           show_launcher: true,
           contact_url: '',
+          use_site_content: false,
+          faq: [],
           url: 'https://grsites.de/anna/chat',
           problem: null,
         },
