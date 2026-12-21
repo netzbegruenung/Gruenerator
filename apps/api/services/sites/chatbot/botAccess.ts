@@ -71,6 +71,20 @@ async function usableNotebooks(
   };
 }
 
+/**
+ * Das Notebook mit Website-Inhalten und festen Antworten (`botSources.ts`), wenn es etwas enthält
+ * und der Inhaber*in gehört. Es zählt nicht gegen `notebooksMax`: die Person wählt es nicht.
+ */
+async function sourceNotebook(row: ChatbotRow): Promise<string | null> {
+  if (!row.source_notebook_id || Object.keys(row.source_docs).length === 0) return null;
+  const notebook = await (helper ??= new NotebookQdrantHelper()).getNotebookCollection(
+    row.source_notebook_id
+  );
+  return notebook && notebook.user_id === row.owner_user_id && notebook.moderation === 'ok'
+    ? notebook.id
+    : null;
+}
+
 async function isPublished(siteId: string): Promise<boolean> {
   const rows = await getDrizzleInstance()
     .select({ id: userSites.id })
@@ -92,7 +106,7 @@ async function isPublished(siteId: string): Promise<boolean> {
 export interface AvailableChatbot {
   row: ChatbotRow;
   ownerId: string;
-  /** Eigene Notebooks der Inhaber*in. */
+  /** Eigene Notebooks der Inhaber*in, zuletzt das mit Website-Inhalten und festen Antworten. */
   notebookIds: string[];
   /** Freigegebene System-Notebooks (`gruene-de-system`, …), nach Zielgruppe geprüft. */
   systemNotebookIds: string[];
@@ -107,11 +121,11 @@ async function judge(row: ChatbotRow): Promise<Verdict> {
   const profile = await getProfileService().getProfileById(ownerId);
   if (!profileMayUseChatbots(profile)) return { ok: false, problem: 'not_entitled' };
   if (profile?.ai_consent_at == null) return { ok: false, problem: 'no_ai_consent' };
-  const { own: notebookIds, system: systemNotebookIds } = await usableNotebooks(
-    ownerId,
-    row.notebook_ids,
-    audienceOfLocale(profile?.locale)
-  );
+  const [{ own, system: systemNotebookIds }, sources] = await Promise.all([
+    usableNotebooks(ownerId, row.notebook_ids, audienceOfLocale(profile?.locale)),
+    sourceNotebook(row),
+  ]);
+  const notebookIds = sources ? [...own, sources] : own;
   if (notebookIds.length === 0 && systemNotebookIds.length === 0) {
     return { ok: false, problem: 'no_notebook' };
   }

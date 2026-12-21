@@ -41,6 +41,10 @@ export const SITE_CHATBOT_LIMITS = {
   historyQuestionMaxChars: 300,
   historyAnswerMaxChars: 600,
   suggestionsMax: 4,
+  /** Feste Antworten je Chatbot, und wie lang Frage und Antwort sein dürfen. */
+  faqMax: 10,
+  faqQuestionMaxChars: 200,
+  faqAnswerMaxChars: 1000,
 } as const;
 
 /** `assistant`: „Ich bin der KI-Assistent der Website von …“; `first_person`: „Ich setze mich …“. */
@@ -143,6 +147,16 @@ export const siteChatbotNotebookIdSchema = z
   .max(80)
   .regex(/^[a-z0-9][a-z0-9-]*$/i);
 
+/**
+ * Eine feste Antwort: die Inhaber*in legt fest, was der Chatbot auf diese Frage sagt (Termine,
+ * Sprechstunde, Mitgliedschaft). Sie wird wie eine Quelle eingelesen und gilt als maßgeblich.
+ */
+export const siteChatbotFaqEntrySchema = z.object({
+  question: z.string().trim().min(1).max(SITE_CHATBOT_LIMITS.faqQuestionMaxChars),
+  answer: z.string().trim().min(1).max(SITE_CHATBOT_LIMITS.faqAnswerMaxChars),
+});
+export type SiteChatbotFaqEntry = z.infer<typeof siteChatbotFaqEntrySchema>;
+
 export const siteChatbotSettingsSchema = z.object({
   enabled: z.boolean(),
   name: z.string().trim().min(1).max(60),
@@ -166,6 +180,13 @@ export const siteChatbotSettingsSchema = z.object({
       message: 'Bitte einen https-Link oder eine E-Mail-Adresse eintragen.',
     })
     .default(''),
+  /**
+   * Nur beim Chatbot einer Website: Seiten und Blogartikel der veröffentlichten Website sind eine
+   * weitere Quelle (eingelesen beim Veröffentlichen). Fehlt das Feld, bleibt es aus: ein Client,
+   * der es nicht kennt, schaltet beim Speichern nichts ein.
+   */
+  use_site_content: z.boolean().default(false),
+  faq: z.array(siteChatbotFaqEntrySchema).max(SITE_CHATBOT_LIMITS.faqMax).default([]),
   /** Domains, von denen der Chatbot eingebettet werden darf; der Server normalisiert sie. */
   embed_origins: z
     .array(z.string().trim().max(200))
@@ -187,6 +208,8 @@ export function defaultSiteChatbotSettings(siteTitle: string): SiteChatbotSettin
     notebook_ids: [],
     show_launcher: true,
     contact_url: '',
+    use_site_content: true,
+    faq: [],
     embed_origins: [],
   };
 }
@@ -217,7 +240,8 @@ export type SiteChatbotProblem = z.infer<typeof siteChatbotProblemSchema>;
 
 export const SITE_CHATBOT_PROBLEM_MESSAGES: Record<SiteChatbotProblem, string> = {
   not_published: 'Der Chatbot erscheint, sobald die Website veröffentlicht ist.',
-  no_notebook: 'Wähle mindestens ein Notebook, aus dem der Chatbot antworten darf.',
+  no_notebook:
+    'Wähle mindestens ein Notebook, lege feste Antworten an oder nimm die Inhalte der Website als Quelle.',
   no_ai_consent: 'Der Chatbot braucht deine Einwilligung zur KI-Nutzung (Einstellungen).',
   not_entitled: 'Chatbots sind für dein Konto noch nicht freigeschaltet.',
   instance_off: 'Chatbots sind gerade für alle ausgeschaltet.',
