@@ -4,6 +4,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { readBotConfig, type BotConfig } from './botConfig';
+import { loadHistory } from './botHistory';
 import { BotThread } from './BotThread';
 import { createVisitorFetch } from './visitorFetch';
 
@@ -14,6 +15,7 @@ function BotApp({ config }: { config: BotConfig }) {
   return (
     <main className="h-full overflow-hidden">
       <NotebookChatProvider
+        initialMessages={loadHistory(config.chatPath)}
         collections={[{ id: 'chatbot', name: config.name, linkType: 'url' }]}
         mode="fast"
         endpoint={config.chatPath}

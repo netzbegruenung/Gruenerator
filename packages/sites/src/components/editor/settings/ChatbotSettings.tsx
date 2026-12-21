@@ -57,7 +57,7 @@ const berlinToday = () =>
 /** The iframe snippet for pages that may embed the Chatbot. */
 export function embedCode(url: string, name: string): string {
   const title = name.replace(/"/g, '&quot;');
-  return `<iframe src="${url}" title="${title}" style="width:100%;height:600px;border:0" loading="lazy"></iframe>`;
+  return `<iframe src="${url}" title="${title}" style="width:100%;height:600px;border:0" allow="clipboard-write" loading="lazy"></iframe>`;
 }
 
 function EmbedFields({

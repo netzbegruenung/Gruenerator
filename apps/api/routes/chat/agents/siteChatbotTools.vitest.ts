@@ -344,7 +344,7 @@ describe('standalone chatbots and the chatbot parameter', () => {
     );
     expect(m.set).not.toHaveBeenCalled();
     expect(out.iframe).toBe(
-      '<iframe src="https://grsites.test/bot/neu-abc234" title="Frag die Kita" style="width:100%;height:600px;border:0" loading="lazy"></iframe>'
+      '<iframe src="https://grsites.test/bot/neu-abc234" title="Frag die Kita" style="width:100%;height:600px;border:0" allow="clipboard-write" loading="lazy"></iframe>'
     );
     expect(out.note).toContain('<iframe');
   });

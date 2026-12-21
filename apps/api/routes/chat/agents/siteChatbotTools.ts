@@ -244,7 +244,7 @@ export function describeChatbot(site: Site | null, data: SiteChatbotResponse) {
 
 /** The ready-made iframe for a bot's page. */
 export const iframeSnippet = (url: string, name: string) =>
-  `<iframe src="${url}" title="${name.replace(/"/g, '&quot;')}" style="width:100%;height:600px;border:0" loading="lazy"></iframe>`;
+  `<iframe src="${url}" title="${name.replace(/"/g, '&quot;')}" style="width:100%;height:600px;border:0" allow="clipboard-write" loading="lazy"></iframe>`;
 
 export function makeChatbotReadTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;

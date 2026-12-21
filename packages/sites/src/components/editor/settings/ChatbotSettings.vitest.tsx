@@ -195,7 +195,7 @@ describe('ChatbotSettings', () => {
     await user.click(screen.getByRole('button', { name: 'Hinzufügen' }));
     expect(screen.getByText('https://beispiel.de')).toBeInTheDocument();
     expect(screen.getByLabelText('Einbettungs-Code')).toHaveValue(
-      '<iframe src="https://grsites.de/anna/chat" title="Frag Anna" style="width:100%;height:600px;border:0" loading="lazy"></iframe>'
+      '<iframe src="https://grsites.de/anna/chat" title="Frag Anna" style="width:100%;height:600px;border:0" allow="clipboard-write" loading="lazy"></iframe>'
     );
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(api.setSiteChatbot.mock.calls[0]?.[0]).toMatchObject({
