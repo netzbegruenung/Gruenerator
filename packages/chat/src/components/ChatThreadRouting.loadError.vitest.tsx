@@ -74,6 +74,7 @@ function makeFetch(oldThread: ReturnType<typeof threadOf>, failures: { slug: num
 }
 
 const auiBox: { current: AssistantClient | null } = { current: null };
+const navBox: { current: ((path: string) => void) | null } = { current: null };
 
 function AuiExpose() {
   const aui = useAui();
@@ -87,6 +88,7 @@ function Host({ slug, onGone }: { slug: string; onGone: () => void }) {
   const [path, setPath] = useState(`/chat/alter-chat-${slug}`);
   const threadSlug = path.startsWith('/chat/') ? path.slice('/chat/'.length) : null;
   const toThread = useCallback((slug: string) => setPath(`/chat/${slug}`), []);
+  navBox.current = setPath;
   return (
     <GrueneratorChatRuntimeProvider userId="u1" activePath={path} onNavigate={setPath}>
       <AuiExpose />
@@ -183,5 +185,28 @@ describe('ChatThreadRouting — a deep link that fails to load', () => {
     await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
     await waitFor(() => expect(auiBox.current?.thread().getState().messages.length).toBe(1));
     expect(screen.queryByText('Chat konnte nicht geladen werden')).toBeNull();
+  });
+
+  it('keeps the banner when the URL of the open thread is rewritten', async () => {
+    const thread = threadOf('6a8c0e2f-4b6d-4f8a-9c1e-3d5f7a9b1c2e', 'Zr5uPn');
+    const base = makeFetch(thread, { slug: 0 });
+    useChatConfigStore.getState().configure({
+      fetch: async (url: string) => {
+        if (url.startsWith('/api/chat-service/messages')) throw new TypeError('Failed to fetch');
+        return base(url);
+      },
+      onUnauthorized: () => {},
+    });
+
+    render(<Host slug={thread.slugSuffix} onGone={() => {}} />);
+    await screen.findByText('Chat konnte nicht geladen werden');
+    await waitFor(() => expect(mainRemoteId()).toBe(thread.id));
+
+    // A new title rewrites the slug; the suffix, and so the thread, stay the same.
+    act(() => navBox.current?.(`/chat/neuer-titel-${thread.slugSuffix}`));
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(mainRemoteId()).toBe(thread.id);
+    expect(screen.getByText('Chat konnte nicht geladen werden')).toBeInTheDocument();
   });
 });

@@ -126,10 +126,16 @@ export function ChatThreadRouting({
         useAgentStore.getState().setThreadRoutePending(pending);
       }
     };
-    if (useAgentStore.getState().threadRouteError) {
-      useAgentStore.getState().setThreadRouteError(false);
-    }
+    // The retry banner belongs to the thread it failed on. Cleared only when
+    // the URL leaves that thread; a rewrite of the open thread's URL (new
+    // title, legacy id → slug) keeps a flag that history.load() raised.
+    const clearRouteError = () => {
+      if (useAgentStore.getState().threadRouteError) {
+        useAgentStore.getState().setThreadRouteError(false);
+      }
+    };
     if (!threadSlug) {
+      clearRouteError();
       setPending(false);
       // Bare /chat means "no thread": park the runtime on a draft so the
       // composer opens a new conversation instead of silently continuing the
@@ -184,6 +190,7 @@ export function ChatThreadRouting({
     // new thread (and its late `mintThreadFromDraft` would then point
     // `currentThreadId` at it while the view shows the linked one), so the
     // composer waits for this flag to drop (#5701).
+    clearRouteError();
     setPending(true);
     let cancelled = false;
     void (async () => {
