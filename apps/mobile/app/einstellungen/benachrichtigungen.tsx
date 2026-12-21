@@ -1,6 +1,7 @@
 import { NOTIFICATION_LEVEL_OPTIONS, getSettingsEntry } from '@gruenerator/shared/settings';
 import { Alert } from 'react-native';
 
+import { PushSettingsSection } from '../../components/settings/PushSettingsSection';
 import {
   SettingsFootnote,
   SettingsRow,
@@ -48,6 +49,7 @@ export default function BenachrichtigungenScreen() {
           ))}
         </SettingsSection>
       )}
+      <PushSettingsSection />
     </SettingsScreen>
   );
 }

@@ -121,6 +121,7 @@ import presentationExportRouter from './routes/presentations/presentationExportC
 import { mountPresentationsContractRouter } from './routes/presentations/presentationsContractRouter.js';
 import { createPreviewPageRouter } from './routes/preview/previewPageRouter.js';
 import { mountPrivacyContractRouter } from './routes/privacy/privacyContractRouter.js';
+import { mountPushContractRouter } from './routes/push/pushContractRouter.js';
 import { mountRecurringTasksContractRouter } from './routes/recurringTasks/recurringTasksContractRouter.js';
 import { mountReisekostenContractRouter } from './routes/reisekosten/reisekostenContractRouter.js';
 import { releasesRouter } from './routes/releases/index.js';
@@ -986,6 +987,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/briefing', requireAuth, standardMutationLimiter);
   app.use('/api/dev/briefing', requireAuth);
   mountBriefingContractRouter(app);
+  // App push devices — registration is rare (opt-in, token change, weekly heartbeat).
+  app.use('/api/push', requireAuth, standardMutationLimiter);
+  mountPushContractRouter(app);
 
   // Persönliche Vorschläge unter dem Start-Composer — reine Lesetür, das Modell
   // läuft im Hintergrund (services/startSuggestions/service.ts).

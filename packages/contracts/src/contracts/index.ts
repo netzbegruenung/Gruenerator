@@ -91,6 +91,7 @@ export { userAgentsContract } from './userAgentsContract.js';
 export { userTextFormsContract } from './userTextFormsContract.js';
 export { recurringTasksContract } from './recurringTasksContract.js';
 export { briefingContract } from './briefingContract.js';
+export { pushContract } from './pushContract.js';
 export { startSuggestionsContract } from './startSuggestionsContract.js';
 export { friendsContract } from './friendsContract.js';
 export { userAgentsSharingContract } from './userAgentsSharingContract.js';

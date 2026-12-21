@@ -73,6 +73,7 @@ import { startExplainableImageWorker } from './services/explainables/explainable
 import { startFriendWorker } from './services/friends/friendWorker.js';
 import { startNotificationCleanup } from './services/notifications/notificationCleanupService.js';
 import { startPodcastWorker } from './services/podcasts/podcastWorker.js';
+import { startPushDeviceSweeper } from './services/push/pushDeviceSweeper.js';
 import { startRecurringTaskWorker } from './services/recurringTasks/recurringTaskWorker.js';
 import { startDeepResearchCleanup } from './services/research/deepAgent/resumableRuns.js';
 import { startContentSyncDispatcher } from './services/scrapers/contentSyncDispatcher.js';
@@ -149,6 +150,7 @@ if (skipCluster) {
   startNotebookLinkCleanup();
   startTrashPurge();
   startTemporaryThreadSweeper();
+  startPushDeviceSweeper();
   startCustomDomainCheck();
   startNotificationCleanup();
   startDeepResearchCleanup();
@@ -235,6 +237,7 @@ if (skipCluster) {
   startNotebookLinkCleanup();
   startTrashPurge();
   startTemporaryThreadSweeper();
+  startPushDeviceSweeper();
   startCustomDomainCheck();
   startNotificationCleanup();
   startDeepResearchCleanup();
