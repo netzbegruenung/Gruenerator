@@ -21,17 +21,14 @@ import {
   type ContentSyncJobStatus,
   type ContentSyncResult,
   type ContentSyncSource,
+  type ContentSyncSourceStat,
 } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
-import { loadLandesverbandContacts } from '../../config/landesverbaendeConfig.js';
-import { sendContentSyncEmail } from '../../services/email/emailService.js';
 import { upsertSyncEvents } from '../../services/monitor/ContentSyncEventsService.js';
 import { getContentStatsMarkdown } from '../../services/scrapers/contentStats.js';
-import {
-  isContentSyncEmailEnabled,
-  recordContentSyncRun,
-} from '../../services/scrapers/contentSyncRunLog.js';
+import { mailNewContentSyncFindings } from '../../services/scrapers/contentSyncFindingMail.js';
+import { recordContentSyncRun } from '../../services/scrapers/contentSyncRunLog.js';
 import { drainExtractionStats } from '../../services/scrapers/extractionRecorder.js';
 import { drainSyncEvents } from '../../services/scrapers/syncEventRecorder.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
@@ -75,6 +72,8 @@ interface SyncResult {
   pruned?: number;
   pruneSkippedReason?: string | null;
   fetchErrors?: number;
+  /** Landesverbände: counts per source. Every other source is one entry, built from the totals. */
+  sources?: ContentSyncSourceStat[];
 }
 
 function skipReasonCounts(reasons: SyncResult['skipReasons']): Record<string, number> | undefined {
@@ -124,12 +123,19 @@ function withErrorSamples<T extends { errorMessages: string[] }>(
  * optional, so returning a result without it type-checks silently.
  */
 function withLandesverbandSamples<
-  T extends { errorMessages: string[]; deadLinkMessages: string[] },
->(result: T): T & { errorSamples: string[]; deadLinkSamples: string[] } {
+  T extends {
+    errorMessages: string[];
+    deadLinkMessages: string[];
+    sourceStats: ContentSyncSourceStat[];
+  },
+>(
+  result: T
+): T & { errorSamples: string[]; deadLinkSamples: string[]; sources: ContentSyncSourceStat[] } {
   return {
     ...result,
     errorSamples: result.errorMessages,
     deadLinkSamples: result.deadLinkMessages,
+    sources: result.sourceStats,
   };
 }
 
@@ -446,15 +452,10 @@ function drainAndLogExtraction(label: string): ReturnType<typeof drainExtraction
 
 /**
  * Scoped per-LV run — mirrors update-all-content.ts's `--landesverband` CLI
- * path, including its own email notification (recipient from
- * landesverbaendeContacts.json, suppressed when nothing changed).
+ * path. It sends no report of its own: what is wrong reaches the admins as a
+ * finding (`mailNewContentSyncFindings`), once, not every hour.
  */
-async function runScopedLandesverband(
-  landesverband: string,
-  opts: RunOpts,
-  runUrl: string | undefined,
-  fallbackEmail: string | undefined
-): Promise<SyncResult> {
+async function runScopedLandesverband(landesverband: string, opts: RunOpts): Promise<SyncResult> {
   const { landesverbandScraperService } =
     await import('../../services/scrapers/implementations/LandesverbandScraper/index.js');
 
@@ -465,68 +466,6 @@ async function runScopedLandesverband(
     recent: opts.recent,
     landesverband,
   });
-
-  const extraction = drainAndLogExtraction(`LV ${landesverband}`);
-
-  // Tote Links stehen bewusst NICHT in dieser Bedingung. Nichts auf unserer
-  // Seite bringt sie je auf 0 (#2971), also hiesse "tote Links lösen eine Mail
-  // aus" für LV Berlin: jede Nacht dieselben vier URLs an einen echten
-  // Posteingang — genau das Rauschen, gegen das die Trennung antritt. Geht
-  // ohnehin eine Mail raus, stehen sie drin; siehe ContentSyncSourceResult.
-  const hasChanges = result.stored + result.updated + result.errors > 0;
-  if (!opts.dryRun) {
-    if (!(await isContentSyncEmailEnabled())) {
-      log.info(`Per-LV run ${landesverband}: mails are off in the admin panel — skipping email`);
-    } else if (!hasChanges) {
-      log.info(
-        `Per-LV run ${landesverband}: no new/updated docs and no hard errors — skipping email` +
-          (result.deadLinks > 0 ? ` (${result.deadLinks} dead link(s), not a reason to write)` : '')
-      );
-    } else {
-      const { env } = await import('../../config/env.js');
-      const emailTo =
-        loadLandesverbandContacts()[landesverband] ?? fallbackEmail ?? env.CONTENT_SYNC_EMAIL;
-      if (emailTo) {
-        try {
-          const sent = await sendContentSyncEmail(emailTo, {
-            timestamp: new Date().toISOString(),
-            totalDuration: result.duration,
-            sources: [
-              {
-                name: `Landesverband ${landesverband}`,
-                status: result.errors > 0 ? 'failed' : 'success',
-                stored: result.stored,
-                updated: result.updated,
-                skipped: result.skipped,
-                errors: result.errors,
-                ...(result.errorMessages.length ? { errorSamples: result.errorMessages } : {}),
-                ...(result.deadLinks ? { deadLinks: result.deadLinks } : {}),
-                ...(result.deadLinkMessages.length
-                  ? { deadLinkSamples: result.deadLinkMessages }
-                  : {}),
-                duration: result.duration,
-              },
-            ],
-            totals: {
-              sources: 1,
-              succeeded: result.errors > 0 ? 0 : 1,
-              failed: result.errors > 0 ? 1 : 0,
-              stored: result.stored,
-              updated: result.updated,
-              skipped: result.skipped,
-              errors: result.errors,
-            },
-            extraction,
-            runUrl,
-            dryRun: opts.dryRun,
-          });
-          log.info(sent ? 'LV email sent' : 'LV email skipped (SMTP not configured)');
-        } catch (emailErr) {
-          log.warn(`LV email send failed (non-fatal): ${toError(emailErr).message}`);
-        }
-      }
-    }
-  }
 
   // Hard errors stay hard. This used to return `fetchErrors: result.errors,
   // errors: 0` — but the Landesverband scraper reports a single undifferentiated
@@ -546,6 +485,7 @@ async function runScopedLandesverband(
     deadLinkSamples: result.deadLinkMessages,
     skipReasons: result.skipReasons,
     qualityFlags: result.qualityFlags,
+    sources: result.sourceStats,
   };
 }
 
@@ -603,7 +543,7 @@ async function executeSyncRun(
     if (sourceId === 'landesverbaende' && landesverband) {
       name = `Landesverband ${landesverband}`;
       timeoutMs = 50 * 60 * 1000;
-      runPromise = runScopedLandesverband(landesverband, opts, runUrl, fallbackEmail);
+      runPromise = runScopedLandesverband(landesverband, opts);
     } else {
       const source = await loadSource(sourceId);
       await source.init();
@@ -647,6 +587,18 @@ async function executeSyncRun(
     await recordContentSyncRun({
       ...runIdentity,
       name,
+      sources: result.sources ?? [
+        {
+          sourceId,
+          name,
+          stored: result.stored,
+          updated: result.updated,
+          skipped: result.skipped,
+          errors: result.errors,
+          deadLinks: result.deadLinks ?? 0,
+          errorSamples: result.errorSamples ?? [],
+        },
+      ],
       status: 'success',
       stored: result.stored,
       updated: result.updated,
@@ -658,6 +610,7 @@ async function executeSyncRun(
       deadLinkSamples: result.deadLinkSamples ?? [],
       durationMs,
     });
+    if (!opts.dryRun) await mailNewContentSyncFindings(fallbackEmail);
 
     return {
       status: 200,
@@ -693,6 +646,7 @@ async function executeSyncRun(
       ...runIdentity,
       name: landesverband ? `Landesverband ${landesverband}` : sourceId,
       status: 'failed',
+      sources: [],
       stored: 0,
       updated: 0,
       skipped: 0,
@@ -703,6 +657,7 @@ async function executeSyncRun(
       deadLinkSamples: [],
       durationMs,
     });
+    if (!opts.dryRun) await mailNewContentSyncFindings(fallbackEmail);
     return {
       status: 500,
       body: { success: false, sourceId, error: toUserFacingMessage(err), durationMs },
@@ -819,10 +774,6 @@ export const contentSyncContractRouter = s.router(contentSyncContract, {
 
   listSources: async () => {
     return { status: 200 as const, body: { sources: [...contentSyncSourceSchema.options] } };
-  },
-
-  getSettings: async () => {
-    return { status: 200 as const, body: { emailEnabled: await isContentSyncEmailEnabled() } };
   },
 
   getStats: async () => {
