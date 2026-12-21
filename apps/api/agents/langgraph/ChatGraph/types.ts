@@ -17,6 +17,7 @@ import type {
 import type { AgentConfig } from '../../../routes/chat/agents/types.js';
 import type { ArtifactKindId } from '../../../routes/chat/services/artifactKindRegistry.js';
 import type { EditableArtifact } from '../../../routes/chat/services/editAddressee.js';
+import type { CloudWriteOp } from '../../../services/files/nextcloudShareWriter.js';
 import type { ProjectCollabDoc } from '../../../services/groups/projectCollabDocs.js';
 import type { ProjectTaskBoard } from '../../../services/groups/projectTaskBoard.js';
 import type { RenderedMemory } from '../../../services/memory/memoryPrompt.js';
@@ -1762,6 +1763,17 @@ export interface AddCloudConnectionPayload {
 }
 
 /**
+ * Umbenennen, Verschieben und Aufräumen in einer Wolke-Verbindung, nach
+ * Bestätigung ausgeführt von `NextcloudShareWriter.reorganize`. Die Schritte
+ * stehen hier, damit die Karte genau das ausführt, was sie gezeigt hat.
+ */
+export interface WolkeReorganizePayload {
+  connectionId: string;
+  connectionLabel: string;
+  operations: CloudWriteOp[];
+}
+
+/**
  * Einen Wolke-Ordner an ein Notebook hängen und die erste Charge importieren.
  * `collectionId === null` heißt: das Notebook wird beim Bestätigen erst
  * angelegt (`create` mit `wolkeFolder`). `audience` kommt aus der Sitzung des
@@ -1885,6 +1897,7 @@ export type PendingAction = {
   | { type: 'join_group'; payload: JoinGroupPayload }
   | { type: 'add_cloud_connection'; payload: AddCloudConnectionPayload }
   | { type: 'attach_wolke_folder'; payload: AttachWolkeFolderPayload }
+  | { type: 'wolke_reorganize'; payload: WolkeReorganizePayload }
   | { type: 'set_notebook_visibility'; payload: SetNotebookVisibilityPayload }
   | { type: 'share_notebook'; payload: ShareNotebookPayload }
   | { type: 'set_group_visibility'; payload: SetGroupVisibilityPayload }
