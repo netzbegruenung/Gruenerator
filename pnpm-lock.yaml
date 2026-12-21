@@ -1851,6 +1851,9 @@ importers:
       pyodide:
         specifier: ^314.0.8
         version: 314.0.8
+      safe-content-frame:
+        specifier: 0.0.34
+        version: 0.0.34
       tailwind-merge:
         specifier: ^3.7.3
         version: 3.7.3
