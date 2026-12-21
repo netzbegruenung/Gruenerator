@@ -5,9 +5,10 @@ import {
 } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Linking } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
 
 import { disablePush, enablePush, isPushEnabled } from '../../services/push/pushRegistration';
+import { openUrl } from '../../services/share';
 
 import { SettingsRow, SettingsSection } from './SettingsScreen';
 
@@ -18,12 +19,68 @@ function groupOn(prefs: Preferences, types: readonly string[]): boolean {
   return types.every((t) => prefs[t]?.push === true && prefs[t]?.in_app === true);
 }
 
+const PUSH_PRIVACY_URL = 'https://gruenerator.eu/datenschutz#push-mitteilungen';
+
+/**
+ * Ausdrückliche Einwilligung vor dem Systemdialog (#6820).
+ *
+ * Zwei Gründe, beide aus der Datenschutzerklärung („Push-Mitteilungen der
+ * GRÜNERATOR-App“), die diesen Text wörtlich tragen muss:
+ * - Art. 9 Abs. 2 lit. a DSGVO: Apple bzw. Google sehen, dass das Gerät
+ *   Mitteilungen der GRÜNERATOR-App bekommt (apns-topic, Firebase-Projekt).
+ *   Das kann eine politische Haltung offenlegen (EuGH C-252/21, Rn. 68 ff.).
+ * - nur iOS, Art. 49 Abs. 1 lit. a DSGVO: Apple Inc. ist nicht nach dem
+ *   EU-US Data Privacy Framework zertifiziert, und der Apple-Entwicklervertrag
+ *   bietet für APNs keine Standardvertragsklauseln (nur für iCloud). Die
+ *   Einwilligung muss deshalb über die Risiken aufklären.
+ *
+ * Ein Alert statt Häkchen-Dialog: der Knopf „Zustimmen“ unter dem Text ist die
+ * ausdrückliche Handlung, Abbrechen lässt alles aus. Nachweis (Art. 7 Abs. 1):
+ * die App meldet das Gerät erst nach „Zustimmen“ an, also ist
+ * `push_devices.created_at` (Serverzeit) der Zeitpunkt der Einwilligung.
+ */
+function askPushConsent(): Promise<boolean> {
+  const transfer =
+    Platform.OS === 'ios'
+      ? 'Zugestellt werden sie über den Apple Push Notification service von Apple Inc. in den USA. ' +
+        'Apple ist nicht nach dem EU-US Data Privacy Framework zertifiziert und bietet für diesen ' +
+        'Dienst keine Standardvertragsklauseln an. Dein Schutz in den USA ist deshalb nicht ' +
+        'gleichwertig gesichert, etwa gegen Zugriffe von US-Behörden, und Du kannst Dich dort ' +
+        'womöglich nicht wirksam dagegen wehren.'
+      : 'Zugestellt werden sie über Firebase Cloud Messaging von Google LLC in den USA ' +
+        '(zertifiziert nach dem EU-US Data Privacy Framework).';
+  const message =
+    `${transfer}\n\nDen Inhalt verschlüsseln wir vorher. Sichtbar bleibt, dass und wann Dein ` +
+    'Gerät eine Mitteilung der GRÜNERATOR-App bekommt. Weil das auf Deine politische Haltung ' +
+    'schließen lassen kann, brauchen wir dafür Deine ausdrückliche Einwilligung. Widerrufen ' +
+    'kannst Du sie jederzeit, indem Du Push wieder ausschaltest.';
+  return new Promise((resolve) => {
+    Alert.alert(
+      'Push einschalten?',
+      message,
+      [
+        {
+          text: 'Datenschutz',
+          onPress: () => {
+            void openUrl(PUSH_PRIVACY_URL);
+            resolve(false);
+          },
+        },
+        { text: 'Abbrechen', style: 'cancel', onPress: () => resolve(false) },
+        { text: 'Zustimmen', onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) }
+    );
+  });
+}
+
 /** Flip push on this device; explains every way switching on can fail. */
 async function switchDevice(value: boolean): Promise<boolean> {
   if (!value) {
     await disablePush();
     return false;
   }
+  if (!(await askPushConsent())) return false;
   const result = await enablePush();
   if (result === 'denied') {
     Alert.alert(
