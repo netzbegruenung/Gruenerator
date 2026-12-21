@@ -63,14 +63,26 @@ function decodeEntities(text: string): string {
     .replace(/&amp;/g, '&');
 }
 
+/** Bis nichts mehr fällt: ein Durchgang ließe aus `<<b>w:t>` wieder `<w:t>` stehen. */
+function stripTags(xml: string): string {
+  let prev: string;
+  let out = xml;
+  do {
+    prev = out;
+    out = out.replace(/<[^>]*>/g, '');
+  } while (out !== prev);
+  return out;
+}
+
 /** Office-XML → Text: Absätze bleiben Zeilen, alles andere fällt weg. */
 export function xmlToText(xml: string): string {
   return decodeEntities(
-    xml
-      .replace(/<(w:tab|text:tab|text:s)\b[^>]*\/>/g, ' ')
-      .replace(/<\/(w:p|a:p|text:p|text:h)>/g, '\n')
-      .replace(/<(w:br|a:br|text:line-break)\b[^>]*\/>/g, '\n')
-      .replace(/<[^>]+>/g, '')
+    stripTags(
+      xml
+        .replace(/<(w:tab|text:tab|text:s)\b[^>]*\/>/g, ' ')
+        .replace(/<\/(w:p|a:p|text:p|text:h)>/g, '\n')
+        .replace(/<(w:br|a:br|text:line-break)\b[^>]*\/>/g, '\n')
+    )
   )
     .replace(/[ \t]+/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
