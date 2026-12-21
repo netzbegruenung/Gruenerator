@@ -159,7 +159,7 @@
     "@types/compression": "^1.8.1",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
-    "@types/express-serve-static-core": "^5.1.4",
+    "@types/express-serve-static-core": "^5.1.5",
     "@types/http-errors": "^2.0.5",
     "@types/morgan": "^1.9.10",
     "@types/multer": "^2.3.0",
