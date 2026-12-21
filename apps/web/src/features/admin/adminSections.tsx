@@ -251,7 +251,7 @@ export const ADMIN_SECTIONS = [
     icon: FiRefreshCw,
     title: 'Content-Sync',
     description:
-      'Die letzten 200 Läufe der Scraper: was neu kam, was fehlschlug. Die stündlichen Landesverband-Läufe stehen einzeln drin, aufbewahrt werden 90 Tage.',
+      'Was beim Einlesen der Quellen gerade schiefläuft: abgebrochene Läufe, Fehler, Quellen, die nichts mehr finden oder nichts Neues mehr speichern. Darunter der Verlauf aller Läufe der letzten 90 Tage.',
     // Der Sync läuft dort, wo Landesverbands-Inhalte geführt werden; die
     // stündlichen Läufe sind Landesverbands-Läufe.
     available: hasLandesverbaende,
