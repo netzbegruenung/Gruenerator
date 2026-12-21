@@ -7,7 +7,11 @@
 import { Router } from 'express';
 
 import { isSystemCollectionId } from '../../config/systemCollectionsConfig.js';
-import { rateLimitMiddleware, rateLimitInfo } from '../../middleware/rateLimitMiddleware.js';
+import {
+  incrementRateLimit,
+  rateLimitMiddleware,
+  rateLimitInfo,
+} from '../../middleware/rateLimitMiddleware.js';
 import { createLogger } from '../../utils/logger.js';
 import { handleNotebookStream } from '../chat/notebookStreamCore.js';
 import { createSSEStream } from '../chat/services/sseHelpers.js';
@@ -62,7 +66,11 @@ interface GruenOMatStreamRequest {
 
 router.post(
   '/stream',
-  rateLimitMiddleware('gruen_o_mat', { autoIncrement: true }),
+  // Kein autoIncrement: Der Endpunkt antwortet per SSE (res.write), nie über
+  // res.json — das autoIncrement der Middleware wrappt nur res.json und hat
+  // deshalb nie gezählt (#6793). Gezählt wird explizit im Handler, sobald die
+  // Frage die Generierung erreicht.
+  rateLimitMiddleware('gruen_o_mat'),
   async (req, res) => {
     const { messages, collectionId: requestedCollection } = req.body as GruenOMatStreamRequest;
     const collectionId =
@@ -104,6 +112,10 @@ router.post(
       sse.end();
       return;
     }
+
+    // Erst hier zählen: Validierungsfehler (400) und geblockte Eingaben
+    // (topicGuard, keine Modellkosten) verlassen den Handler vorher.
+    await incrementRateLimit(req);
 
     await handleNotebookStream({
       req,
