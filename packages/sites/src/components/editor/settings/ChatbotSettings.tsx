@@ -1,5 +1,6 @@
 import {
   defaultSiteChatbotSettings,
+  normalizeEmbedOrigin,
   SITE_CHATBOT_LIMITS,
   SITE_CHATBOT_MODEL_LABEL,
   SITE_CHATBOT_PROBLEM_MESSAGES,
@@ -12,6 +13,7 @@ import {
 } from '@gruenerator/contracts';
 import { Button, Checkbox, CopyLinkRow, Input, Label, Switch, Textarea } from '@gruenerator/ui';
 import { useId, useState } from 'react';
+import { FiCopy, FiX } from 'react-icons/fi';
 
 import { useSiteChatbot } from '../../../hooks/useSiteChatbot';
 import { useToast } from '../../../hooks/useToast';
@@ -21,7 +23,14 @@ const HINT = 'text-sm text-grey-600 dark:text-grey-400';
 
 function initial(chatbot: SiteChatbot | null, siteTitle: string): SiteChatbotSettings {
   if (chatbot) {
-    const { url: _url, problem: _problem, ...settings } = chatbot;
+    const {
+      id: _id,
+      slug: _slug,
+      site: _site,
+      url: _url,
+      problem: _problem,
+      ...settings
+    } = chatbot;
     return settings;
   }
   return defaultSiteChatbotSettings(siteTitle);
@@ -39,7 +48,130 @@ function todayLine(data: SiteChatbotResponse, today: string): string {
 const berlinToday = () =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
 
-function ChatbotForm({
+/** The iframe snippet for pages that may embed the Chatbot. */
+export function embedCode(url: string, name: string): string {
+  const title = name.replace(/"/g, '&quot;');
+  return `<iframe src="${url}" title="${title}" style="width:100%;height:600px;border:0" loading="lazy"></iframe>`;
+}
+
+function EmbedFields({
+  id,
+  origins,
+  onChange,
+  url,
+  name,
+}: {
+  id: string;
+  origins: string[];
+  onChange: (origins: string[]) => void;
+  url: string | null;
+  name: string;
+}) {
+  const [draft, setDraft] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
+  const full = origins.length >= SITE_CHATBOT_LIMITS.embedOriginsMax;
+
+  const add = () => {
+    if (!draft.trim()) return;
+    const origin = normalizeEmbedOrigin(draft);
+    if (!origin) {
+      setError('Das ist keine gültige Domain, etwa „beispiel.de“.');
+      return;
+    }
+    setError(null);
+    setDraft('');
+    if (!origins.includes(origin)) onChange([...origins, origin]);
+  };
+  const code = url && origins.length > 0 ? embedCode(url, name) : null;
+
+  return (
+    <fieldset className="grid gap-xs">
+      <legend className="mb-xs font-semibold text-foreground">Einbetten erlauben auf</legend>
+      <p id={`${id}-embed-hint`} className={HINT}>
+        Nur diese Seiten dürfen den Chatbot per iframe zeigen. Höchstens{' '}
+        {SITE_CHATBOT_LIMITS.embedOriginsMax}.
+      </p>
+      {origins.length > 0 && (
+        <ul className="m-0 grid list-none gap-xs p-0">
+          {origins.map((origin) => (
+            <li key={origin} className="flex min-h-11 items-center justify-between gap-xs">
+              <span className="min-w-0 [overflow-wrap:anywhere]">{origin}</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={`${origin} entfernen`}
+                onClick={() => onChange(origins.filter((o) => o !== origin))}
+              >
+                <FiX aria-hidden="true" className="size-4" />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex gap-xs">
+        <Input
+          id={`${id}-embed`}
+          aria-label="Domain hinzufügen"
+          aria-describedby={`${id}-embed-hint${error ? ` ${id}-embed-error` : ''}`}
+          aria-invalid={error ? true : undefined}
+          value={draft}
+          placeholder="beispiel.de"
+          disabled={full}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              add();
+            }
+          }}
+        />
+        <Button type="button" variant="outline" disabled={full || !draft.trim()} onClick={add}>
+          Hinzufügen
+        </Button>
+      </div>
+      {error && (
+        <p
+          id={`${id}-embed-error`}
+          role="alert"
+          className="text-sm font-semibold text-red-700 dark:text-red-400"
+        >
+          {error}
+        </p>
+      )}
+      {code && (
+        <div className="mt-xs grid gap-xs">
+          <Label htmlFor={`${id}-embed-code`}>Einbettungs-Code</Label>
+          <Textarea
+            id={`${id}-embed-code`}
+            readOnly
+            rows={3}
+            value={code}
+            className="font-mono text-sm"
+          />
+          <div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                void navigator.clipboard
+                  .writeText(code)
+                  .then(() => toast.success('Code kopiert'))
+                  .catch(() => toast.error('Kopieren hat nicht geklappt'));
+              }}
+            >
+              <FiCopy aria-hidden="true" className="size-4" />
+              Code kopieren
+            </Button>
+          </div>
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+export function ChatbotForm({
   data,
   siteTitle,
   busy,
@@ -50,7 +182,8 @@ function ChatbotForm({
   siteTitle: string;
   busy: boolean;
   onSave: (settings: SiteChatbotSettings) => Promise<void>;
-  onRemove: () => Promise<void>;
+  /** Without it the form has no remove button (the standalone page deletes from its header). */
+  onRemove?: () => Promise<void>;
 }) {
   const id = useId();
   const [form, setForm] = useState(() => initial(data.chatbot, siteTitle));
@@ -231,11 +364,20 @@ function ChatbotForm({
           />
         </div>
 
+        <EmbedFields
+          id={id}
+          origins={form.embed_origins}
+          onChange={(origins) => set('embed_origins', origins)}
+          url={chatbot?.url ?? null}
+          name={form.name}
+        />
+
         <div className="flex flex-wrap gap-xs">
           <Button type="submit" disabled={busy}>
             Speichern
           </Button>
           {chatbot &&
+            onRemove &&
             (confirming ? (
               <>
                 <Button

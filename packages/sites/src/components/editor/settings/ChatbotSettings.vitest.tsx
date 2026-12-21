@@ -93,6 +93,10 @@ describe('ChatbotSettings', () => {
     api.getSiteChatbot.mockResolvedValue(
       reply({
         chatbot: {
+          id: 'c1',
+          slug: 'frag-anna-ab12cd',
+          site: null,
+          embed_origins: [],
           enabled: true,
           name: 'Frag Anna',
           greeting: '',
@@ -114,5 +118,46 @@ describe('ChatbotSettings', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/^Heute 0 von 300 Fragen/)).toBeInTheDocument();
     expect(screen.queryByDisplayValue('https://grsites.de/anna/chat')).toBeNull();
+  });
+
+  it('adds and removes embed domains and shows the iframe code', async () => {
+    api.getSiteChatbot.mockResolvedValue(
+      reply({
+        chatbot: {
+          id: 'c1',
+          slug: 'frag-anna-ab12cd',
+          site: null,
+          embed_origins: [],
+          enabled: true,
+          name: 'Frag Anna',
+          greeting: '',
+          suggestions: [],
+          voice: 'assistant',
+          model: 'gemma_balanced',
+          instructions: '',
+          notebook_ids: ['nb1'],
+          show_launcher: true,
+          url: 'https://grsites.de/anna/chat',
+          problem: null,
+        },
+      })
+    );
+    api.setSiteChatbot.mockResolvedValue(reply());
+    const user = renderPanel();
+    expect(screen.queryByLabelText('Einbettungs-Code')).toBeNull();
+    await user.type(await screen.findByLabelText('Domain hinzufügen'), 'nicht gültig');
+    await user.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('keine gültige Domain');
+    await user.clear(screen.getByLabelText('Domain hinzufügen'));
+    await user.type(screen.getByLabelText('Domain hinzufügen'), 'Beispiel.de');
+    await user.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+    expect(screen.getByText('https://beispiel.de')).toBeInTheDocument();
+    expect(screen.getByLabelText('Einbettungs-Code')).toHaveValue(
+      '<iframe src="https://grsites.de/anna/chat" title="Frag Anna" style="width:100%;height:600px;border:0" loading="lazy"></iframe>'
+    );
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(api.setSiteChatbot.mock.calls[0]?.[0]).toMatchObject({
+      body: { embed_origins: ['https://beispiel.de'] },
+    });
   });
 });

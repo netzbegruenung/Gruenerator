@@ -2,6 +2,7 @@ import { type SiteChatbotResponse, type SiteChatbotSettings } from '@gruenerator
 import { getContractsClient } from '@gruenerator/shared/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { CHATBOTS_LIST_KEY } from './useChatbots';
 import { SITES_QUERY_KEY, toApiError } from './useSite';
 
 const chatbotKey = (siteId: string) => [...SITES_QUERY_KEY, 'chatbot', siteId] as const;
@@ -35,7 +36,10 @@ export function useSiteChatbot(siteId: string, enabled = true) {
       if (res.status !== 200) throw toApiError(res);
       return res.body;
     },
-    onSuccess: (body) => queryClient.setQueryData(key, body),
+    onSuccess: (body) => {
+      queryClient.setQueryData(key, body);
+      void queryClient.invalidateQueries({ queryKey: CHATBOTS_LIST_KEY });
+    },
   });
 
   const remove = useMutation({
@@ -43,10 +47,12 @@ export function useSiteChatbot(siteId: string, enabled = true) {
       const res = await getContractsClient().sites.removeSiteChatbot({ params: { id: siteId } });
       if (res.status !== 204) throw toApiError(res);
     },
-    onSuccess: () =>
+    onSuccess: () => {
       queryClient.setQueryData<SiteChatbotResponse | null>(key, (old) =>
         old ? { ...old, chatbot: null, usage: [] } : old
-      ),
+      );
+      void queryClient.invalidateQueries({ queryKey: CHATBOTS_LIST_KEY });
+    },
   });
 
   return {

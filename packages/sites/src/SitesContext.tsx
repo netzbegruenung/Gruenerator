@@ -175,6 +175,7 @@ export function useSitesPaths() {
     () => ({
       overview: basePath,
       create: `${basePath}/erstellen`,
+      chatbot: (slug: string) => `${basePath}/chatbots/${encodeURIComponent(slug)}`,
       site: (handle: string) => `${basePath}/${encodeURIComponent(handle)}`,
       blog: (handle: string) => `${basePath}/${encodeURIComponent(handle)}/blog`,
       article: (handle: string, postId: string) =>
