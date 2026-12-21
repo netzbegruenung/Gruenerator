@@ -16,6 +16,8 @@ export interface BotPersona {
   siteTitle: string | null;
   voice: SiteChatbotVoice;
   instructions: string;
+  /** „Einfacher erklären“: the same question once more, answered in plain language. */
+  simple?: boolean;
 }
 
 export const OWNER_NOTES_HEADING = 'HINWEISE DER INHABER*IN';
@@ -68,6 +70,11 @@ export function buildBotSystemPrompt(persona: BotPersona): string {
     '',
     '## ANTWORT-STIL:',
     '- Höchstens 3 kurze Absätze, verständlich und ohne Fachjargon.',
+    ...(persona.simple
+      ? [
+          '- Diese Frage wurde schon einmal beantwortet; die Person bittet darum, es EINFACHER zu erklären. Schreib in einfacher Sprache: kurze Sätze mit einer Aussage, bekannte Wörter, Fachwörter und Abkürzungen gleich erklären, ein Beispiel aus dem Alltag, wo es passt. Die Zitate bleiben.',
+        ]
+      : []),
     '- Fakten in FLIESSTEXT integrieren, mehrere Quellen SYNTHESIEREN.',
     '',
     '## ZITATIONS-PROTOKOLL:',

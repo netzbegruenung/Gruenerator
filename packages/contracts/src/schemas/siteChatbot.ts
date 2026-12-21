@@ -22,6 +22,8 @@ export const SITE_CHATBOT_LIMITS = {
   perBotPerDay: 300,
   /** Fragen je Chatbot in einer Minute, von allen Besucher*innen zusammen. */
   perBotPerMinute: 30,
+  /** Antworten, die je Chatbot gleichzeitig laufen dürfen; jede weitere bekommt `botMinute`. */
+  runningPerBot: 5,
   /** Probefragen im Editor je Person in einer Minute bzw. am Tag; zählen nie als Besucherfrage. */
   trialsPerMinute: 10,
   trialsPerDay: 100,
@@ -373,6 +375,11 @@ export const publicSiteChatbotQuestionSchema = z.object({
     .array(publicSiteChatbotTurnSchema)
     .max(SITE_CHATBOT_LIMITS.historyPairsMax)
     .default([]),
+  /**
+   * „Einfacher erklären“: dieselbe Frage noch einmal, beantwortet in einfacher Sprache. Zählt wie
+   * jede Frage.
+   */
+  simple: z.boolean().default(false),
   /** Das signierte Zeichen der Seite (`data-token`); ohne gültiges antwortet der Chatbot nicht. */
   token: z.string().max(200),
 });

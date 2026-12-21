@@ -121,3 +121,36 @@ export async function consumeOwnerTrial(
     return 'unavailable';
   }
 }
+
+/**
+ * Ein Platz unter den gleichzeitig laufenden Antworten eines Chatbots (`runningPerBot`). Wer einen
+ * bekommt, gibt ihn mit `releaseBotSlot` zurück, sobald die Antwort steht oder abbricht; der Zähler
+ * verfällt nach zwei Minuten von selbst, falls ein Prozess dazwischen stirbt. Fail-closed wie die
+ * übrigen Grenzen.
+ */
+const RUNNING_TTL_SECONDS = 120;
+
+const runningKey = (chatbotId: string) => `chatbot:${chatbotId}:running`;
+
+export async function acquireBotSlot(chatbotId: string): Promise<'ok' | 'busy' | 'unavailable'> {
+  if (!redisClient.isReady) return 'unavailable';
+  try {
+    const key = runningKey(chatbotId);
+    const running = await redisClient.incr(key);
+    await redisClient.expire(key, RUNNING_TTL_SECONDS);
+    if (running <= SITE_CHATBOT_LIMITS.runningPerBot) return 'ok';
+    await redisClient.decr(key);
+    return 'busy';
+  } catch (err) {
+    log.warn('[siteChatbotLimits] Redis error, refusing question:', err);
+    return 'unavailable';
+  }
+}
+
+export async function releaseBotSlot(chatbotId: string): Promise<void> {
+  try {
+    await redisClient.decr(runningKey(chatbotId));
+  } catch (err) {
+    log.warn('[siteChatbotLimits] could not release a running slot:', err);
+  }
+}
