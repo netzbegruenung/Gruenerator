@@ -742,7 +742,9 @@ export interface ChatGraphInput {
   /** Ausdrücklicher Landesverband des Projekts, in dem der Chat liegt. Siehe `ChatGraphState.projectLandesverband`. */
   projectLandesverband?: string | null | undefined;
   activeSkillMention?: string | undefined;
-  /** „Gründlich nachdenken“ aus dem Composer. Siehe `ChatGraphState.reasoningPreference`. */
+  /** „Gründlich nachdenken“: Schalter aus dem Composer, sonst die gespeicherte
+   *  Einstellung der Lane (streamContext fällt auf `reasoningPreferenceOf` zurück).
+   *  Siehe `ChatGraphState.reasoningPreference`. */
   reasoningPreference?: ReasoningPreference | undefined;
   /** Gewählte Methoden-Rezepte (`skillRole === 'methode'`). Siehe `ChatGraphState.methodSkillMentions`. */
   methodSkillMentions?: string[] | undefined;
