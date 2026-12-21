@@ -3,12 +3,14 @@ sidebar_label: 'Grüne Wolke einbinden'
 laender: [de, at]
 sidebar_position: 2
 tags: [konnektoren, dateien]
-description: 'Einen Wolke-Ordner zum Lesen verbinden, Dateien im Chat nutzen und den Zugriff verwalten.'
+description: 'Einen Ordner aus der Grünen Wolke oder einer anderen Nextcloud verbinden, Dateien im Chat nutzen, dort ablegen und aufräumen lassen.'
 ---
 
 # Wie binde ich die Grüne Wolke ein?
 
-Verbinde einen Ordner aus der Grünen Wolke, damit du seine Dateien im Chat verwenden oder in ein Notebook importieren kannst. Der Grünerator liest die Dateien über einen Freigabe-Link.
+Verbinde einen Ordner aus der Grünen Wolke, damit du seine Dateien im Chat verwenden oder in ein Notebook importieren kannst. Der Grünerator liest die Dateien über einen Freigabe-Link. Wenn du es erlaubst, legt er dort auch Dateien ab und räumt den Ordner auf.
+
+Das klappt mit jeder Nextcloud, nicht nur mit der Grünen Wolke: Der Freigabe-Link deiner Nextcloud funktioniert genauso.
 
 ## Was du benötigst
 
@@ -27,7 +29,7 @@ Melde dich in der Grünen Wolke an und wähle den Ordner aus, dessen Inhalte du 
 **Prüfe vor der Freigabe, wer den Ordner öffnen darf.** Ein öffentlicher Freigabe-Link funktioniert ohne Wolke-Konto. Ohne Passwort kann jede Person mit dem Link auf den Ordner zugreifen. Schütze den Link mit einem Passwort, wenn der Zugriff zusätzlich abgesichert sein soll.
 
 1. Öffne am gewählten Ordner **Teilen** und wähle **Öffentlichen Link erstellen**.
-2. Wähle **Nur anzeigen**.
+2. Wähle **Nur anzeigen**. Soll der Grünerator dort auch ablegen und aufräumen, wähle **Bearbeiten erlauben** (siehe [unten](#ablegen-und-umsortieren-erlauben)).
 
 ![Teilen-Dialog der Grünen Wolke mit der Option „Öffentlichen Link erstellen“](/assets/images/wolke-tutorial/step5.png)
 
@@ -39,7 +41,7 @@ Melde dich in der Grünen Wolke an und wähle den Ordner aus, dessen Inhalte du 
 
 ## Wichtige Hinweise
 
-Die Verbindung dient zum Lesen. Wenn du den Freigabe-Link in der Grünen Wolke deaktivierst oder er abläuft, endet der Zugriff über diesen Link.
+Die Verbindung dient zum Lesen. Schreiben ist für jeden Ordner aus, bis du es einschaltest. Wenn du den Freigabe-Link in der Grünen Wolke deaktivierst oder er abläuft, endet der Zugriff über diesen Link.
 
 ## Wenn etwas nicht klappt
 
@@ -47,15 +49,31 @@ Die Verbindung dient zum Lesen. Wenn du den Freigabe-Link in der Grünen Wolke d
 - **Der Link ist abgelaufen oder der Ordner fehlt.** Prüfe zuerst, ob der Ordner und die Freigabe in der Wolke noch vorhanden sind. Ist die Freigabe abgelaufen oder gelöscht, erstelle einen neuen Link und verbinde ihn erneut.
 - **Der Link erlaubt nur Uploads oder zeigt auf eine einzelne Datei.** Erstelle für den Ordner einen Freigabe-Link mit **Nur anzeigen**. **Dateien ablegen** ist eine reine Upload-Freigabe.
 
+## Ablegen und umsortieren erlauben
+
+Der Grünerator kann in einem verbundenen Ordner neue Ordner anlegen, Dokumente und Sharepics ablegen, Dateien umbenennen und verschieben. Dafür braucht es zwei Dinge:
+
+1. Der Ordner ist in der Nextcloud mit **Bearbeiten erlauben** geteilt. Hast du ihn mit **Nur anzeigen** verbunden, ändere die Freigabe in der Nextcloud oder verbinde einen neuen Link.
+2. Unter **Einstellungen → Wolke & Grüne Tools** schaltest du an der Verbindung **Grünerator darf hier ablegen und umsortieren** ein. Erlaubt der Link kein Bearbeiten, sagt dir die Einstellung das.
+
+Danach gilt:
+
+- **Neues entsteht direkt.** Ordner und Dateien legt der Grünerator ohne Rückfrage an. Ist ein Dateiname schon vergeben, bekommt die neue Datei eine Nummer, zum Beispiel „Pressemitteilung (2).docx“.
+- **Umbenennen und Verschieben fragt vorher.** Du siehst eine Karte mit allen geplanten Schritten und bestätigst sie selbst. Ein Aufräumen mit vielen Schritten ist eine Karte, nicht viele.
+- **Gelöscht und überschrieben wird nie.** Was weg soll, löschst du selbst in der Nextcloud.
+- **Nur deine eigenen Verbindungen.** Ordner, die andere mit deinem Projekt geteilt haben, bleiben auch mit der Erlaubnis lesend.
+
+Dokumente landen als Word-Datei (.docx), Sharepics als PNG, je Seite eine Datei.
+
 ## Im Chat
 
-Frag zum Beispiel „Was liegt im Wolke-Ordner Anträge?“ oder „Such in meiner Wolke nach der Datei zum Parteitag“. Wenn du eine bestimmte Datei selbst auswählen willst, öffne die Dateiauswahl mit `@wolke`.
+Frag zum Beispiel „Was liegt im Wolke-Ordner Anträge?“ oder „Such in meiner Wolke nach der Datei zum Parteitag“. Mit eingeschaltetem Ablegen geht auch „Leg das Dokument im Ordner Presse ab“ oder „Schau dir die Ordnerstruktur an und räum sie auf“. Das Rezept `@wolke-ablage` sorgt dafür, dass der Grünerator erst die Struktur ansieht, dann einen Vorschlag macht und ihn erst nach deiner Bestätigung umsetzt. Wenn du eine bestimmte Datei selbst auswählen willst, öffne die Dateiauswahl mit `@wolke`.
 
 Du kannst einen Freigabe-Link auch in eine Chat-Nachricht einfügen oder mit `@link` anhängen. Der Chat prüft den Link und fragt vor dem Hinzufügen nach. Nutze bei geschützten Freigaben das Passwortfeld in den Einstellungen.
 
 ## In Claude, ChatGPT und anderen KI-Apps
 
-Wenn du den [Grünerator mit einem KI-Chat verbunden](./gruenerator-mit-ki-chat-verbinden.md) hast, kann dieser deine Wolke-Ordner lesen. Das ist für jeden Ordner erst einmal aus. Schalte es unter **Einstellungen → Wolke & Grüne Tools** an der Verbindung mit **Über MCP abrufbar** ein. Danach kann die KI-App den Ordner durchsehen, Dateien suchen und ihren Text lesen. Ändern oder löschen kann sie nichts. Ordner, die andere mit deinem Projekt geteilt haben, bleiben für KI-Apps gesperrt.
+Wenn du den [Grünerator mit einem KI-Chat verbunden](./gruenerator-mit-ki-chat-verbinden.md) hast, kann dieser deine Wolke-Ordner lesen. Das ist für jeden Ordner erst einmal aus. Schalte es unter **Einstellungen → Wolke & Grüne Tools** an der Verbindung mit **Über MCP abrufbar** ein. Danach kann die KI-App den Ordner durchsehen, Dateien suchen und ihren Text lesen. Ist an der Verbindung zusätzlich **Grünerator darf hier ablegen und umsortieren** an, kann sie dort auch ablegen, umbenennen und verschieben. Umbenennen und Verschieben fragt sie vorher bei dir nach. Löschen kann sie nichts. Das Vorgehen dafür steht für die KI-App im Prompt `wolke-ablage`. Ordner, die andere mit deinem Projekt geteilt haben, bleiben für KI-Apps gesperrt.
 
 Bedenke, dass der Text der gelesenen Dateien an den Anbieter der KI-App geht. Schalte den Zugriff deshalb nur für Ordner ein, deren Inhalt dort hin darf.
 
