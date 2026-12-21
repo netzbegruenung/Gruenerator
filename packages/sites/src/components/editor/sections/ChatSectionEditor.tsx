@@ -80,7 +80,7 @@ export function ChatSectionEditor({ blockId: _blockId }: { blockId: string }) {
         </>
       ) : (
         <>
-          <p role="status" className="m-0 text-sm font-semibold text-foreground">
+          <p className="m-0 text-sm font-semibold text-foreground">
             {!chatbot.enabled
               ? 'Der Chatbot ist ausgeschaltet.'
               : chatbot.problem
