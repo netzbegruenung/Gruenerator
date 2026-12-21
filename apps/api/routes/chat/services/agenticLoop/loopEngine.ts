@@ -467,17 +467,35 @@ export function withTurnContext(
   ];
 }
 
-/** Ein `system` aus prepareStep ERSETZT das des Aufrufs — also ebenfalls einpacken. */
+/**
+ * Ein `system` aus prepareStep ERSETZT das des Aufrufs — also ebenfalls einpacken.
+ * Reihenfolge: unveränderlicher Prompt → Turn-Teil → Schritt-Zusätze (Rezept,
+ * Nudge, Schlusshinweis), damit die erste Nachricht in jedem Schritt dieselben
+ * Bytes trägt und der Anbieter-Cache auch nach `rezept_laden` greift.
+ */
 function withTurnContextOnSteps<
   F extends (...args: never[]) => { system?: string | SystemModelMessage[] },
 >(prepare: F, turnContext: string | null | undefined): F {
   if (!turnContext) return prepare;
   return ((...args: Parameters<F>) => {
     const step = prepare(...args);
-    return step.system === undefined || typeof step.system !== 'string'
-      ? step
-      : { ...step, system: withTurnContext(step.system, turnContext) };
+    if (step.system === undefined) return step;
+    if (typeof step.system === 'string')
+      return { ...step, system: withTurnContext(step.system, turnContext) };
+    const [first, ...rest] = step.system;
+    return {
+      ...step,
+      system: [first, { role: 'system' as const, content: turnContext }, ...rest],
+    };
   }) as F;
+}
+
+/** Prompt unverändert als erste Nachricht, was sich je Schritt ändert dahinter. */
+function withStepExtras(baseSystem: string, extras: string): SystemModelMessage[] {
+  return [
+    { role: 'system', content: baseSystem },
+    { role: 'system', content: extras },
+  ];
 }
 
 /** On the last step (or when forceFinish trips) strip tools AND explain why
@@ -517,7 +535,8 @@ export function buildPrepareStep(
     undefined
 ): ({ stepNumber, steps }: { stepNumber: number; steps?: ReadonlyArray<PreparedStepView> }) => {
   toolChoice?: 'none';
-  system?: string;
+  /** [Prompt, Zusätze]: der Prompt bleibt in jedem Schritt byte-gleich, siehe {@link withTurnContextOnSteps}. */
+  system?: SystemModelMessage[];
   activeTools?: readonly string[];
 } {
   // Eine Nudge pro Zug: scheitert auch der zweite Versuch, bleibt es dabei.
@@ -533,7 +552,10 @@ export function buildPrepareStep(
       // einmal mit, auf einem Schritt, der kein Werkzeug rufen darf.
       return {
         toolChoice: 'none' as const,
-        system: `${baseSystem}${extraSystem()}${typeof finishSuffix === 'function' ? finishSuffix() : finishSuffix}`,
+        system: withStepExtras(
+          baseSystem,
+          `${extraSystem()}${typeof finishSuffix === 'function' ? finishSuffix() : finishSuffix}`
+        ),
         activeTools: [],
       };
     }
@@ -543,7 +565,7 @@ export function buildPrepareStep(
       if (nudge) retryNudged = true;
     }
     const extra = `${extraSystem()}${nudge}`;
-    return extra ? { system: `${baseSystem}${extra}`, ...scope } : { ...scope };
+    return extra ? { system: withStepExtras(baseSystem, extra), ...scope } : { ...scope };
   };
 }
 
