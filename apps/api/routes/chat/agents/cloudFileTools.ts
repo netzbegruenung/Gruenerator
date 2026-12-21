@@ -55,6 +55,7 @@ import {
   nextcloudShareWriter,
   summarizeReorganize,
 } from '../../../services/files/index.js';
+import { NoTextExtractedError } from '../../../services/OcrService/errors.js';
 import { createLogger } from '../../../utils/logger.js';
 import { maybeRunHeadlessDirectWrite } from '../services/agenticLoop/headlessDirectWrite.js';
 import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
@@ -797,11 +798,16 @@ Pfade sind immer relativ zur Verbindung; nimm sie aus einer vorherigen Antwort, 
         if (!path?.trim()) return { error: 'read braucht einen path.' };
         const download = await providerFor(root.providerId).read(root, path);
         const fileName = download.name ?? path.split('/').filter(Boolean).pop() ?? path;
+        // Findet die OCR in einem Scan keine Schrift, wirft sie statt leeren
+        // Text zu liefern — beides heißt hier dasselbe (#6823).
         const text = await extractTextFromFile({
           buffer: download.buffer,
           mimetype: download.mimeType ?? 'application/octet-stream',
           originalname: fileName,
           size: download.size,
+        }).catch((err: unknown) => {
+          if (err instanceof NoTextExtractedError) return '';
+          throw err;
         });
         if (!text.trim()) {
           const message = `Aus „${fileName}" ließ sich kein Text gewinnen — das Format wird nicht unterstützt oder die Datei ist leer.`;
