@@ -7,7 +7,7 @@ import { Gear } from './shapes';
 
 const BUNDESTAG_WRAPPED = 'https://bundestag-wrapped.de';
 
-/** Seats of a plenary hall: nine rows on a half circle, in a 1440×560 box. */
+/** Seats of a plenary hall: nine rows on a half circle around (720, 440). */
 const SEATS = Array.from({ length: 9 }, (_, row) => {
   const r = 200 + row * 25;
   const n = Math.round((Math.PI * r) / 24);
@@ -23,7 +23,7 @@ export function Bundestag() {
   return (
     <div className="wr-crossover">
       <motion.div variants={ENTER.pop} className="wr-crossover__hall" aria-hidden="true">
-        <svg viewBox="420 160 600 300">
+        <svg viewBox="310 30 820 420">
           {SEATS.map((seat) => (
             <circle
               key={`${seat.x.toFixed(1)}-${seat.y.toFixed(1)}`}

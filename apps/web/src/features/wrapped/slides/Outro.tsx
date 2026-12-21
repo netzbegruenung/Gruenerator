@@ -8,7 +8,6 @@ import { lvOption } from '../stories/lvStory';
 
 import { photoCredit } from './Match';
 import { Display, Eyebrow, Lead } from './parts';
-import { Gear } from './shapes';
 
 export interface OutroLink {
   to: string;
@@ -40,7 +39,6 @@ export function Outro({
   const credit = photoCredit(heroPhotos);
   return (
     <>
-      <Gear className="wr-outro-gear" />
       {hero ?? <Eyebrow>Grünerator Wrapped 2026</Eyebrow>}
       <Display>{title}</Display>
       <Lead>{lead}</Lead>

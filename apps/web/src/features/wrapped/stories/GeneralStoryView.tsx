@@ -434,13 +434,10 @@ export function GeneralStory({ data }: { data: GeneralData }) {
         return (
           <Stage
             art={
-              <>
-                <TypeCard
-                  title={who.title}
-                  items={who.basis === 'made' ? madeItems(who.made, 4) : []}
-                />
-                <Callout>Das bist du</Callout>
-              </>
+              <TypeCard
+                title={who.title}
+                items={who.basis === 'made' ? madeItems(who.made, 4) : []}
+              />
             }
           >
             <Eyebrow>Dein Typ</Eyebrow>
