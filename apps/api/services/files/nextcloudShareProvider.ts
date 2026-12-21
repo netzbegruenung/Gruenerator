@@ -116,7 +116,8 @@ function sortEntries(entries: CloudEntry[]): CloudEntry[] {
 type ShareLinkRow = Pick<
   NextcloudShareLink,
   'id' | 'share_link' | 'password' | 'label' | 'is_active'
->;
+> &
+  Partial<Pick<NextcloudShareLink, 'write_enabled'>>;
 
 export interface NextcloudProviderDeps {
   listOwnLinks(userId: string): Promise<ShareLinkRow[]>;
@@ -171,6 +172,9 @@ export class NextcloudShareProvider implements CloudFileProvider {
       host,
       origin,
       isActive: link.is_active !== false,
+      // Über ein Projekt geteilt heißt lesend: schreiben darf nur, wem die
+      // Verbindung gehört (Entscheidung 21.12.2026).
+      writable: origin === 'own' && link.is_active !== false && link.write_enabled === true,
       secret: link.share_link,
       password: link.password,
     };
@@ -198,6 +202,7 @@ export class NextcloudShareProvider implements CloudFileProvider {
     return {
       entries: sortEntries(walk.files.map(toEntry)),
       folderCount: walk.folderCount,
+      folders: walk.folders,
       depthLimited: walk.depthLimited,
       truncated: walk.truncated,
     };

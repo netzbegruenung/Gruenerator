@@ -34,6 +34,8 @@ export interface FolderWalkResult {
   files: NextcloudFile[];
   /** Subfolders visited below the root (the root itself is not counted). */
   folderCount: number;
+  /** Their share-relative paths, empty ones included — the folder tree. */
+  folders: string[];
   /** Subfolders left unvisited because maxDepth was reached. */
   depthLimited: boolean;
   /** True when maxFiles cut the listing short. */
@@ -73,6 +75,7 @@ export async function walkWolkeFolder(
   const maxFiles = options.maxFiles ?? WOLKE_MAX_WALK_FILES;
 
   const files: NextcloudFile[] = [];
+  const folders: string[] = [];
   const seenFileHrefs = new Set<string>();
   // A PROPFIND on a folder returns the folder itself as the first entry. Without
   // this the walk would list "Stadtrat" from inside "Stadtrat" forever.
@@ -99,6 +102,7 @@ export async function walkWolkeFolder(
           if (!childPath || visitedFolders.has(childPath)) continue;
           visitedFolders.add(childPath);
           folderCount++;
+          folders.push(childPath);
           if (depth < maxDepth) {
             nextFrontier.push(childPath);
           } else {
@@ -120,5 +124,5 @@ export async function walkWolkeFolder(
     frontier = nextFrontier;
   }
 
-  return { files, folderCount, depthLimited, truncated };
+  return { files, folderCount, folders, depthLimited, truncated };
 }
