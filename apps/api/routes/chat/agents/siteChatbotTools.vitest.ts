@@ -68,6 +68,10 @@ const notebooks = [
 function response(chatbot: Partial<NonNullable<SiteChatbotResponse['chatbot']>> | null) {
   return {
     chatbot: chatbot && {
+      id: 'b1',
+      slug: 'frag-anna-abc234',
+      site: null,
+      embed_origins: ['https://anna.de'],
       enabled: true,
       name: 'Frag Anna',
       greeting: '',
@@ -153,6 +157,7 @@ describe('chatbot_einrichten', () => {
       instructions: '',
       notebook_ids: [NB_KITA, NB_RAD],
       show_launcher: true,
+      embed_origins: [],
     });
     expect(out).toMatchObject({ ok: true, antwortet: true });
     expect(out.note).toMatch(/antwortet unter https:\/\/grsites\.test\/anna\/chat/);
@@ -162,6 +167,7 @@ describe('chatbot_einrichten', () => {
     m.get.mockResolvedValue(response({ greeting: 'Hallo!', voice: 'first_person' }));
     await set({ modell: 'bienenelfe' });
     expect(m.set.mock.calls[0]![2]).toMatchObject({
+      embed_origins: ['https://anna.de'],
       greeting: 'Hallo!',
       voice: 'first_person',
       model: 'bienenelfe',

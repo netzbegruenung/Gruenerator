@@ -75,6 +75,7 @@ function fakeRes() {
 
 const BOT = {
   row: {
+    id: 'bot-1',
     site_id: 'site-1',
     name: 'Frag Anna',
     voice: 'assistant' as const,
@@ -87,7 +88,11 @@ const BOT = {
 
 const ask = (body: unknown) => {
   const res = fakeRes();
-  const req = { body, ip: '203.0.113.5', on: vi.fn() } as unknown as Request;
+  const req = {
+    body: { token: 't', ...(body as object) },
+    ip: '203.0.113.5',
+    on: vi.fn(),
+  } as unknown as Request;
   return {
     res,
     done: answerChatbotQuestion(
@@ -120,6 +125,7 @@ describe('answerChatbotQuestion', () => {
 
   it.each([
     ['minute', 429, SITE_CHATBOT_MESSAGES.visitorMinute],
+    ['botMinute', 429, SITE_CHATBOT_MESSAGES.botMinute],
     ['day', 429, SITE_CHATBOT_MESSAGES.visitorDay],
     ['unavailable', 503, SITE_CHATBOT_MESSAGES.unavailable],
   ])('a visitor over the %s limit costs no model call', async (verdict, status, error) => {
@@ -154,7 +160,7 @@ describe('answerChatbotQuestion', () => {
   it('asks the core as the owner, over the released notebooks, with the chosen model', async () => {
     const { done } = ask({ question: 'Radwege?' });
     await done;
-    expect(h.claim).toHaveBeenCalledWith('site-1', 'owner-1');
+    expect(h.claim).toHaveBeenCalledWith('bot-1', 'owner-1');
     expect(h.usageUser).toBe('owner-1');
     const options = h.stream.mock.calls[0]![0] as Record<string, unknown>;
     expect(options).toMatchObject({
@@ -174,14 +180,14 @@ describe('answerChatbotQuestion', () => {
     h.stream.mockResolvedValue({ answer: noAnswerMessage('assistant'), citations: [] });
     const { done } = ask({ question: 'Mondlandung?' });
     await done;
-    expect(h.unanswered).toHaveBeenCalledWith('site-1');
+    expect(h.unanswered).toHaveBeenCalledWith('bot-1');
   });
 
   it('counts an answer without any source as unanswered', async () => {
     h.stream.mockResolvedValue({ answer: 'Dazu finde ich leider nichts.', citations: [] });
     const { done } = ask({ question: 'Kreisverband?' });
     await done;
-    expect(h.unanswered).toHaveBeenCalledWith('site-1');
+    expect(h.unanswered).toHaveBeenCalledWith('bot-1');
   });
 });
 

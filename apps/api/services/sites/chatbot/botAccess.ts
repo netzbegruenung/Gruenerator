@@ -1,13 +1,13 @@
 /**
- * Die eine Regel, ob der Chatbot einer Website gerade antwortet. Beide Türen fragen sie bei jedem
- * Aufruf: die öffentliche Website (Knopf, Baustein, `/chat`, Fragen) und die Einstellungen, die
- * der Inhaber*in den Grund zeigen.
+ * Die eine Regel, ob ein Chatbot gerade antwortet. Beide Türen fragen sie bei jedem Aufruf: die
+ * öffentlichen Seiten (Knopf, Baustein, `/chat`, `/bot/<slug>`, Fragen) und die Einstellungen, die
+ * der Inhaber*in den Grund zeigen. Ein eigenständiger Chatbot braucht keine veröffentlichte Website.
  */
 import { type SiteChatbotProblem } from '@gruenerator/contracts';
 import { and, eq, isNotNull } from 'drizzle-orm';
 
 import { env } from '../../../config/env.js';
-import { siteChatbots, userSites, type SiteChatbotRow } from '../../../database/schema/sites.js';
+import { chatbots, userSites, type ChatbotRow } from '../../../database/schema/sites.js';
 import { getDrizzleInstance } from '../../../database/services/DrizzleService.js';
 import { NotebookQdrantHelper } from '../../../database/services/NotebookQdrantHelper.js';
 import { notTrashed } from '../../../database/trash.js';
@@ -70,14 +70,14 @@ async function isPublished(siteId: string): Promise<boolean> {
 }
 
 export interface AvailableChatbot {
-  row: SiteChatbotRow;
+  row: ChatbotRow;
   ownerId: string;
   notebookIds: string[];
 }
 
 type Verdict = { ok: true; bot: AvailableChatbot } | { ok: false; problem: SiteChatbotProblem };
 
-async function judge(row: SiteChatbotRow): Promise<Verdict> {
+async function judge(row: ChatbotRow): Promise<Verdict> {
   if (!env.SITE_CHATBOTS_ENABLED) return { ok: false, problem: 'instance_off' };
   const ownerId = row.owner_user_id;
   if (!ownerId) return { ok: false, problem: 'not_entitled' };
@@ -86,25 +86,32 @@ async function judge(row: SiteChatbotRow): Promise<Verdict> {
   if (profile?.ai_consent_at == null) return { ok: false, problem: 'no_ai_consent' };
   const notebookIds = await usableNotebooks(ownerId, row.notebook_ids);
   if (notebookIds.length === 0) return { ok: false, problem: 'no_notebook' };
-  if (!(await isPublished(row.site_id))) return { ok: false, problem: 'not_published' };
+  if (row.site_id && !(await isPublished(row.site_id)))
+    return { ok: false, problem: 'not_published' };
   return { ok: true, bot: { row, ownerId, notebookIds } };
 }
 
 /** Für die Einstellungen: warum er nicht antwortet, `null` = er antwortet (sofern eingeschaltet). */
-export async function chatbotProblem(row: SiteChatbotRow): Promise<SiteChatbotProblem | null> {
+export async function chatbotProblem(row: ChatbotRow): Promise<SiteChatbotProblem | null> {
   const verdict = await judge(row);
   return verdict.ok ? null : verdict.problem;
 }
 
-/** Für die öffentliche Website: der eingeschaltete, antwortbereite Chatbot oder null. */
+/** Der Chatbot, wenn er eingeschaltet und antwortbereit ist, sonst null. */
+export async function availableChatbotRow(
+  row: ChatbotRow | null
+): Promise<AvailableChatbot | null> {
+  if (!row?.enabled) return null;
+  const verdict = await judge(row);
+  return verdict.ok ? verdict.bot : null;
+}
+
+/** Für die öffentliche Website: ihr eingeschalteter, antwortbereiter Chatbot oder null. */
 export async function availableChatbot(siteId: string): Promise<AvailableChatbot | null> {
   const rows = await getDrizzleInstance()
     .select()
-    .from(siteChatbots)
-    .where(and(eq(siteChatbots.site_id, siteId), eq(siteChatbots.enabled, true)))
+    .from(chatbots)
+    .where(and(eq(chatbots.site_id, siteId), eq(chatbots.enabled, true)))
     .limit(1);
-  const row = rows[0];
-  if (!row) return null;
-  const verdict = await judge(row);
-  return verdict.ok ? verdict.bot : null;
+  return availableChatbotRow(rows[0] ?? null);
 }

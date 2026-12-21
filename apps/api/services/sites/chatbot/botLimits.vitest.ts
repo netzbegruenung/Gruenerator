@@ -66,6 +66,15 @@ describe('consumeVisitorQuestion', () => {
     expect(await consumeVisitorQuestion('s9', '203.0.113.6', later(70))).toBe('ok');
   });
 
+  it('allows thirty questions a minute per Chatbot from all visitors together', async () => {
+    for (let i = 0; i < 30; i += 1) {
+      expect(await consumeVisitorQuestion('s1', `203.0.113.${i + 1}`, NOON)).toBe('ok');
+    }
+    expect(await consumeVisitorQuestion('s1', '203.0.114.1', NOON)).toBe('botMinute');
+    expect(await consumeVisitorQuestion('s2', '203.0.114.1', NOON)).toBe('ok');
+    expect(await consumeVisitorQuestion('s1', '203.0.114.1', later(1))).toBe('ok');
+  });
+
   it('counts one IPv6 /64 as one visitor', async () => {
     for (let i = 0; i < 5; i += 1) {
       expect(await consumeVisitorQuestion('s1', `2001:db8:a:b::${i + 1}`, NOON)).toBe('ok');

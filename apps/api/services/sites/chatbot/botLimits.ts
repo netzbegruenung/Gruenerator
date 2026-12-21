@@ -1,6 +1,6 @@
 /**
  * Grenzen je Besucher*in: 20 Fragen am Tag und 5 in der Minute je Chatbot, 60 am Tag über alle
- * Chatbots. Gezählt in Redis, bewusst fail-closed: ohne Redis antwortet kein Chatbot, denn jede
+ * Chatbots; dazu 30 Fragen in der Minute je Chatbot von allen zusammen (viele Adressen, ein Ziel). Gezählt in Redis, bewusst fail-closed: ohne Redis antwortet kein Chatbot, denn jede
  * Frage kostet die Inhaber*in. Die Tageslimits je Chatbot, je Inhaber*in und für die ganze Instanz
  * zählt die Datenbank (`claimChatbotQuestion`).
  */
@@ -14,7 +14,7 @@ import { redisClient } from '../../../utils/redis/client.js';
 
 const log = createLogger('siteChatbotLimits');
 
-export type VisitorVerdict = 'ok' | 'day' | 'minute' | 'unavailable';
+export type VisitorVerdict = 'ok' | 'day' | 'minute' | 'botMinute' | 'unavailable';
 
 function berlinDay(now: Date): string {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(now);
@@ -51,23 +51,25 @@ function hashed(value: string): string {
 }
 
 export async function consumeVisitorQuestion(
-  siteId: string,
+  chatbotId: string,
   ip: string,
   now: Date = new Date()
 ): Promise<VisitorVerdict> {
   if (!redisClient.isReady) return 'unavailable';
   // The address itself never lands in Redis, only hashes.
   const address = visitorAddress(ip);
-  const visitor = hashed(`${siteId}:${address}`);
+  const visitor = hashed(`${chatbotId}:${address}`);
   const day = berlinDay(now);
   const dayTtl = 26 * 60 * 60;
   try {
     const minute = Math.floor(now.getTime() / 60_000);
-    const perMinute = await bump(`site_chatbot:${siteId}:${visitor}:m:${minute}`, 65);
+    const perMinute = await bump(`chatbot:${chatbotId}:${visitor}:m:${minute}`, 65);
     if (perMinute > SITE_CHATBOT_LIMITS.perVisitorPerMinute) return 'minute';
-    const perDay = await bump(`site_chatbot:${siteId}:${visitor}:d:${day}`, dayTtl);
+    const botMinute = await bump(`chatbot:${chatbotId}:burst:${minute}`, 65);
+    if (botMinute > SITE_CHATBOT_LIMITS.perBotPerMinute) return 'botMinute';
+    const perDay = await bump(`chatbot:${chatbotId}:${visitor}:d:${day}`, dayTtl);
     if (perDay > SITE_CHATBOT_LIMITS.perVisitorPerDay) return 'day';
-    const allBots = await bump(`site_chatbot:all:${hashed(address)}:d:${day}`, dayTtl);
+    const allBots = await bump(`chatbot:all:${hashed(address)}:d:${day}`, dayTtl);
     if (allBots > SITE_CHATBOT_LIMITS.perVisitorAllBotsPerDay) return 'day';
     return 'ok';
   } catch (err) {

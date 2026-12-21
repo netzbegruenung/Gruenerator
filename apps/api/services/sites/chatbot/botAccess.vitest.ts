@@ -34,7 +34,8 @@ vi.mock('../publishedSite.js', () => ({ owningProjectNotTrashed: {} }));
 const { chatbotProblem, mayUseChatbots } = await import('./botAccess.js');
 
 const ROW = {
-  site_id: 'site-1',
+  id: 'bot-1',
+  site_id: 'site-1' as string | null,
   owner_user_id: 'owner-1',
   enabled: true,
   notebook_ids: ['nb-1', 'nb-gone'],
@@ -69,6 +70,12 @@ describe('chatbotProblem', () => {
   ])('%s', async (problem, breakIt) => {
     breakIt();
     expect(await chatbotProblem(ROW)).toBe(problem);
+  });
+
+  it('a standalone Chatbot needs no published website', async () => {
+    h.published = false;
+    expect(await chatbotProblem({ ...ROW, site_id: null })).toBeNull();
+    expect(await chatbotProblem(ROW)).toBe('not_published');
   });
 
   it('a Chatbot whose owner left answers nobody', async () =>

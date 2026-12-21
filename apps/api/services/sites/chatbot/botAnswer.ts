@@ -131,21 +131,22 @@ export async function answerChatbotQuestion(
   const parsed = publicSiteChatbotQuestionSchema.safeParse(req.body);
   if (!parsed.success) return reject(res, 400, CHATBOT_MESSAGES.invalid);
   const { question } = parsed.data;
-  const siteId = bot.row.site_id;
+  const chatbotId = bot.row.id;
 
-  const visitor = await consumeVisitorQuestion(siteId, req.ip ?? 'unknown');
+  const visitor = await consumeVisitorQuestion(chatbotId, req.ip ?? 'unknown');
   if (visitor === 'unavailable') return reject(res, 503, CHATBOT_MESSAGES.unavailable);
   if (visitor === 'minute') return reject(res, 429, CHATBOT_MESSAGES.visitorMinute);
+  if (visitor === 'botMinute') return reject(res, 429, CHATBOT_MESSAGES.botMinute);
   if (visitor === 'day') return reject(res, 429, CHATBOT_MESSAGES.visitorDay);
 
   // Deliberately no question text in the log: the Chatbot stores nothing of what visitors ask.
   const screen = screenInput(question);
   if (screen.blocked) {
-    log.info(`[siteChatbot] ${siteId}: question blocked (${screen.reason})`);
+    log.info(`[siteChatbot] ${chatbotId}: question blocked (${screen.reason})`);
     return answerWithoutModel(res, blockedMessage(bot.row.voice));
   }
 
-  if (!(await claimChatbotQuestion(siteId, bot.ownerId))) {
+  if (!(await claimChatbotQuestion(chatbotId, bot.ownerId))) {
     return reject(res, 429, CHATBOT_MESSAGES.botDay);
   }
 
@@ -179,7 +180,7 @@ export async function answerChatbotQuestion(
   // Without a single valid source the model did not answer from the notebooks, even when it wrote
   // its own "kann ich nicht beantworten" instead of the fixed no-results message.
   if (!result || result.citations.length === 0) {
-    await markChatbotUnanswered(siteId).catch((err: unknown) =>
+    await markChatbotUnanswered(chatbotId).catch((err: unknown) =>
       log.warn('[siteChatbot] could not count an unanswered question', err)
     );
   }

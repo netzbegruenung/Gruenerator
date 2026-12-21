@@ -137,6 +137,7 @@ export {
   adminWrappedContract,
   sitesContract,
   siteBlogContract,
+  chatbotsContract,
   texteContract,
   reisekostenContract,
   promptsContract,

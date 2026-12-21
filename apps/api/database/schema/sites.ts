@@ -180,13 +180,17 @@ export const sitePostTerms = pgTable(
   (t) => [primaryKey({ columns: [t.post_id, t.term_id] })]
 );
 
-/** Chatbot einer Website (`services/sites/chatbot/`); eine Zeile je Website, hart gelöscht. */
-export const siteChatbots = pgTable(
-  'site_chatbots',
+/** Chatbot (`services/sites/chatbot/`): eigenständig oder der einer Website; hart gelöscht. */
+export const chatbots = pgTable(
+  'chatbots',
   {
-    site_id: uuid('site_id').primaryKey(),
-    // Wer die Notebooks freigegeben hat und zahlt; null nach Kontolöschung.
-    owner_user_id: uuid('owner_user_id'),
+    id: uuid('id').primaryKey().defaultRandom(),
+    // Wer die Notebooks freigegeben hat und zahlt.
+    owner_user_id: uuid('owner_user_id').notNull(),
+    slug_suffix: text('slug_suffix').notNull().unique(),
+    // Gesetzt: der Chatbot dieser Website; leer: eigenständig.
+    site_id: uuid('site_id').unique(),
+    embed_origins: text('embed_origins').array().notNull().default([]),
     enabled: boolean('enabled').notNull().default(false),
     name: text('name').notNull(),
     greeting: text('greeting').notNull().default(''),
@@ -199,23 +203,23 @@ export const siteChatbots = pgTable(
     created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('site_chatbots_owner').on(t.owner_user_id)]
+  (t) => [index('chatbots_owner').on(t.owner_user_id)]
 );
 
-export type SiteChatbotRow = InferSelectModel<typeof siteChatbots>;
+export type ChatbotRow = InferSelectModel<typeof chatbots>;
 
-/** Tageszähler eines Chatbots (Europe/Berlin); nie Fragetexte. */
-export const siteChatbotUsageDaily = pgTable(
-  'site_chatbot_usage_daily',
+/** Tageszähler eines Chatbots (Europe/Berlin); nie Fragetexte, bewusst ohne FK auf `chatbots`. */
+export const chatbotUsageDaily = pgTable(
+  'chatbot_usage_daily',
   {
-    site_id: uuid('site_id').notNull(),
+    chatbot_id: uuid('chatbot_id').notNull(),
     day: date('day').notNull(),
     owner_user_id: uuid('owner_user_id'),
     questions: integer('questions').notNull().default(0),
     unanswered: integer('unanswered').notNull().default(0),
   },
   (t) => [
-    primaryKey({ columns: [t.site_id, t.day] }),
-    index('site_chatbot_usage_owner_day').on(t.owner_user_id, t.day),
+    primaryKey({ columns: [t.chatbot_id, t.day] }),
+    index('chatbot_usage_owner_day').on(t.owner_user_id, t.day),
   ]
 );

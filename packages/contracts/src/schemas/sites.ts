@@ -39,6 +39,8 @@ export const RESERVED_SITE_HANDLES: readonly string[] = [
   'ftp',
   'blog',
   'shop',
+  'bot',
+  'chatbots',
   'test',
   'dev',
   'staging',

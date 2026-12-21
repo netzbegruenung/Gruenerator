@@ -147,6 +147,7 @@ const FEATURE_BY_PREFIX: ReadonlyArray<readonly [string, UsageFeature]> = (
     ['/api/monitor', 'monitor'],
 
     ['/api/sites', 'sites'],
+    ['/api/chatbots', 'sites'],
     ['/api/gruen-o-mat', 'sites'],
 
     ['/api/texte', 'texte'],

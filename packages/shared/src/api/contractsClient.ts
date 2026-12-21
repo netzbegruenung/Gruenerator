@@ -333,6 +333,7 @@ const NAMESPACES = {
   wrapped: { contract: 'wrappedContract', opts: 'plain' },
   sites: { contract: 'sitesContract', opts: 'plain' },
   siteBlog: { contract: 'siteBlogContract', opts: 'plain' },
+  chatbots: { contract: 'chatbotsContract', opts: 'plain' },
   unsplash: { contract: 'unsplashContract', opts: 'plain' },
   texte: { contract: 'texteContract', opts: 'plain' },
   subtitler: { contract: 'subtitlerContract', opts: 'validated' },

@@ -228,7 +228,14 @@ Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die
       const current = await getSiteChatbot(site.id, userId);
       let base: SiteChatbotSettings;
       if (current.chatbot) {
-        const { url: _url, problem: _problem, ...settings } = current.chatbot;
+        const {
+          id: _id,
+          slug: _slug,
+          site: _site,
+          url: _url,
+          problem: _problem,
+          ...settings
+        } = current.chatbot;
         base = settings;
       } else {
         const row = await findSite(userId, site.id);
@@ -251,6 +258,7 @@ Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die
         instructions: args.anweisungen ?? base.instructions,
         notebook_ids: notebookIds,
         show_launcher: args.knopf_auf_jeder_seite ?? base.show_launcher,
+        embed_origins: base.embed_origins,
       };
       const parsed = siteChatbotSettingsSchema.safeParse(next);
       if (!parsed.success) {

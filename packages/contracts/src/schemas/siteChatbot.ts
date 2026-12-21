@@ -1,9 +1,10 @@
 /**
- * Chatbot einer Website (`site_chatbots`): beantwortet Fragen von Besucher*innen aus den
- * Notebooks, die die Inhaber*in dafür freigibt. Zu sehen als Knopf auf jeder Seite und als eigene
- * Seite `grsites.de/<handle>/chat` (bzw. `<eigene-domain>/chat`).
+ * Chatbot (`chatbots`): beantwortet Fragen von Besucher*innen aus den Notebooks, die die
+ * Inhaber*in dafür freigibt. Entweder der Chatbot einer Website (Knopf auf jeder Seite und eigene
+ * Seite `grsites.de/<handle>/chat`, bzw. `<eigene-domain>/chat`) oder eigenständig unter
+ * `grsites.de/bot/<name>-<kürzel>`, einbettbar per iframe von den eingetragenen Domains.
  *
- * Gespeichert werden nur Tageszähler je Website (`site_chatbot_usage_daily`), nie die Fragen.
+ * Gespeichert werden nur Tageszähler je Chatbot (`chatbot_usage_daily`), nie die Fragen.
  */
 import { z } from 'zod';
 
@@ -16,6 +17,12 @@ export const SITE_CHATBOT_LIMITS = {
   perVisitorAllBotsPerDay: 60,
   /** Fragen je Chatbot am Tag. */
   perBotPerDay: 300,
+  /** Fragen je Chatbot in einer Minute, von allen Besucher*innen zusammen. */
+  perBotPerMinute: 30,
+  /** Chatbots je Person (Website-Chatbots zählen mit). */
+  perOwnerBots: 10,
+  /** Domains, von denen ein Chatbot eingebettet werden darf. */
+  embedOriginsMax: 10,
   /** Fragen über alle Chatbots einer Inhaber*in am Tag. */
   perOwnerPerDay: 600,
   /** Fragen über alle Chatbots der Instanz am Tag: die harte Kostengrenze. */
@@ -59,8 +66,34 @@ export const SITE_CHATBOT_MESSAGES = {
   visitorDay: 'Du hast heute schon viele Fragen gestellt. Morgen geht es weiter.',
   visitorMinute: 'Einen Moment bitte — du kannst gleich die nächste Frage stellen.',
   botDay: 'Der Chatbot hat sein Tageslimit erreicht. Morgen ist er wieder da.',
+  botMinute: 'Der Chatbot wird gerade sehr oft gefragt. Versuch es gleich noch einmal.',
+  token: 'Die Seite ist zu lange offen. Lade sie neu und stell deine Frage noch einmal.',
   unavailable: 'Der Chatbot ist gerade nicht verfügbar.',
 } as const;
+
+/**
+ * Eine Domain, von der ein Chatbot eingebettet werden darf, als `https://host[:port]` in
+ * Kleinbuchstaben ohne Pfad; `http` nur für localhost/127.0.0.1 (Entwicklung). Alles andere ist
+ * `null`. Eine Quelle für Server, Web und Chat-Werkzeuge.
+ */
+export function normalizeEmbedOrigin(input: string): string | null {
+  const raw = input.trim();
+  if (!raw) return null;
+  let url: URL;
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
+  if (url.username || url.password || url.search || url.hash) return null;
+  if (url.pathname !== '/' && url.pathname !== '') return null;
+  const host = url.hostname.toLowerCase();
+  const local = host === 'localhost' || host === '127.0.0.1';
+  if (url.protocol === 'http:' && !local) return null;
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+  if (!host.includes('.') && !local) return null;
+  return `${url.protocol}//${host}${url.port ? `:${url.port}` : ''}`;
+}
 
 export const siteChatbotSettingsSchema = z.object({
   enabled: z.boolean(),
@@ -72,6 +105,11 @@ export const siteChatbotSettingsSchema = z.object({
   instructions: z.string().trim().max(500),
   notebook_ids: z.array(z.string().uuid()).max(SITE_CHATBOT_LIMITS.notebooksMax),
   show_launcher: z.boolean(),
+  /** Domains, von denen der Chatbot eingebettet werden darf; der Server normalisiert sie. */
+  embed_origins: z
+    .array(z.string().trim().max(200))
+    .max(SITE_CHATBOT_LIMITS.embedOriginsMax)
+    .default([]),
 });
 export type SiteChatbotSettings = z.infer<typeof siteChatbotSettingsSchema>;
 
@@ -87,6 +125,7 @@ export function defaultSiteChatbotSettings(siteTitle: string): SiteChatbotSettin
     instructions: '',
     notebook_ids: [],
     show_launcher: true,
+    embed_origins: [],
   };
 }
 
@@ -119,9 +158,21 @@ export const SITE_CHATBOT_PROBLEM_MESSAGES: Record<SiteChatbotProblem, string> =
   instance_off: 'Chatbots sind gerade für alle ausgeschaltet.',
 };
 
+/** Die Website, an der ein Chatbot hängt. */
+export const siteChatbotSiteSchema = z.object({
+  id: z.string(),
+  handle: z.string(),
+  title: z.string(),
+});
+
 export const siteChatbotSchema = siteChatbotSettingsSchema.extend({
-  /** Die eigene Seite des Chatbots, `<Website>/chat`; null ohne Sites-Host. */
+  id: z.string(),
+  /** `<name>-<kürzel>`: der Teil der Adresse `grsites.de/bot/<slug>`. */
+  slug: z.string(),
+  /** Die eigene Seite des Chatbots: `<Website>/chat` bei einer Website, sonst `/bot/<slug>`; null ohne Sites-Host. */
   url: z.string().nullable(),
+  /** Die Website, an der er hängt; null bei einem eigenständigen Chatbot. */
+  site: siteChatbotSiteSchema.nullable(),
   problem: siteChatbotProblemSchema.nullable(),
 });
 export type SiteChatbot = z.infer<typeof siteChatbotSchema>;
@@ -136,7 +187,33 @@ export const siteChatbotResponseSchema = z.object({
 });
 export type SiteChatbotResponse = z.infer<typeof siteChatbotResponseSchema>;
 
-/** Body von `POST <Website>/chat`: nur die Frage. Verlauf, Notebook und Modell wählt der Server. */
+/** Eine Zeile der Chatbot-Übersicht. */
+export const chatbotSummarySchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  url: z.string().nullable(),
+  name: z.string(),
+  enabled: z.boolean(),
+  problem: siteChatbotProblemSchema.nullable(),
+  site: siteChatbotSiteSchema.nullable(),
+  /** Fragen heute. */
+  questions_today: z.number().int(),
+});
+export type ChatbotSummary = z.infer<typeof chatbotSummarySchema>;
+
+/** Die eigenen Chatbots der Person und die der Websites, auf denen sie Admin ist. */
+export const chatbotListResponseSchema = z.object({
+  chatbots: z.array(chatbotSummarySchema),
+  /** Höchstens so viele Chatbots je Person (`SITE_CHATBOT_LIMITS.perOwnerBots`). */
+  limit: z.number().int(),
+  /** `https://grsites.de` o. Ä.; null ohne Sites-Host. */
+  publicOrigin: z.string().nullable(),
+});
+export type ChatbotListResponse = z.infer<typeof chatbotListResponseSchema>;
+
+/** Body von `POST <Website>/chat` und `POST /bot/<slug>`: die Frage und das Seiten-Zeichen. Verlauf, Notebook und Modell wählt der Server. */
 export const publicSiteChatbotQuestionSchema = z.object({
   question: z.string().trim().min(1).max(SITE_CHATBOT_LIMITS.questionMaxChars),
+  /** Das signierte Zeichen der Seite (`data-token`); ohne gültiges antwortet der Chatbot nicht. */
+  token: z.string().max(200),
 });

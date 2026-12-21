@@ -104,6 +104,7 @@ export { wrappedContract } from './wrappedContract.js';
 export { adminWrappedContract } from './adminWrappedContract.js';
 export { sitesContract } from './sitesContract.js';
 export { siteBlogContract } from './siteBlogContract.js';
+export { chatbotsContract } from './chatbotsContract.js';
 export { texteContract } from './texteContract.js';
 export { reisekostenContract } from './reisekostenContract.js';
 export { promptsContract } from './promptsContract.js';
