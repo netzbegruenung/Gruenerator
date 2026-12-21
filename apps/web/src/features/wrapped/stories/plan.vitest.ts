@@ -168,7 +168,7 @@ describe('generalPlan', () => {
     const plan = generalPlan(general({ me: null }));
     expect(plan).not.toContain('intro-du');
     expect(plan).not.toContain('info-du-leer');
-    expect(plan.slice(-2)).toEqual(['share', 'outro']);
+    expect(plan.slice(-3)).toEqual(['share', 'bundestag', 'outro']);
   });
 });
 
@@ -240,7 +240,7 @@ describe('lead-ins', () => {
     } as unknown as WrappedLv;
     const plan = lvPlan({ lv: full, stories: [] });
     expect(coldOpens(plan)).toEqual([]);
-    expect(plan.slice(-4)).toEqual(['intro-match', 'reveal-match', 'share', 'outro']);
+    expect(plan.slice(-5)).toEqual(['intro-match', 'reveal-match', 'share', 'bundestag', 'outro']);
     // The comparison carries on the topics chapter, without a lead-in of its own.
     expect(plan[plan.indexOf('reveal-themen') + 1]).toBe('info-besonders');
   });
@@ -292,6 +292,7 @@ describe('lvPlan', () => {
       'quiz-monat',
       'reveal-verlauf',
       'share',
+      'bundestag',
       'outro',
     ]);
   });
