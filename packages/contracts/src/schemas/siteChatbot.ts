@@ -107,6 +107,32 @@ export function normalizeEmbedOrigin(input: string): string | null {
   return `${url.protocol}//${host}${url.port ? `:${url.port}` : ''}`;
 }
 
+const CONTACT_EMAIL = /^[^\s@:/?#]+@[^\s@:/?#]+\.[^\s@:/?#]+$/;
+
+/**
+ * Wohin der Kontakt-Knopf des Chatbots führt: eine E-Mail-Adresse (mit oder ohne `mailto:`) wird
+ * `mailto:<adresse>`, ein Link wird `https://…`; ohne Schema gilt `https://`. Alles andere
+ * (`http`, `javascript:`, Zugangsdaten im Link) ist `null`. Eine Quelle für Server, Web und
+ * Chat-Werkzeuge.
+ */
+export function normalizeChatbotContact(input: string): string | null {
+  const raw = input.trim();
+  if (!raw) return null;
+  const address = raw.replace(/^mailto:/i, '');
+  if (CONTACT_EMAIL.test(address)) return `mailto:${address}`;
+  let url: URL;
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password) return null;
+  if (!url.hostname.includes('.')) return null;
+  return url.toString();
+}
+
+export const SITE_CHATBOT_CONTACT_MAX = 300;
+
 /**
  * Eine freigegebene Quelle: die Id eines eigenen Notebooks (UUID) oder einer Systemsammlung
  * (`gruene-de-system`, …). Welche Systemsammlungen die Inhaber*in freigeben darf, entscheidet der
@@ -127,6 +153,19 @@ export const siteChatbotSettingsSchema = z.object({
   instructions: z.string().trim().max(500),
   notebook_ids: z.array(siteChatbotNotebookIdSchema).max(SITE_CHATBOT_LIMITS.notebooksMax),
   show_launcher: z.boolean(),
+  /**
+   * Kontakt-Knopf: ein https-Link oder eine E-Mail-Adresse; leer heißt beim Chatbot einer Website
+   * „die E-Mail-Adresse der Website“, sonst kein Knopf. Der Server speichert die Form von
+   * `normalizeChatbotContact`.
+   */
+  contact_url: z
+    .string()
+    .trim()
+    .max(SITE_CHATBOT_CONTACT_MAX)
+    .refine((v) => v === '' || normalizeChatbotContact(v) !== null, {
+      message: 'Bitte einen https-Link oder eine E-Mail-Adresse eintragen.',
+    })
+    .default(''),
   /** Domains, von denen der Chatbot eingebettet werden darf; der Server normalisiert sie. */
   embed_origins: z
     .array(z.string().trim().max(200))
@@ -147,6 +186,7 @@ export function defaultSiteChatbotSettings(siteTitle: string): SiteChatbotSettin
     instructions: '',
     notebook_ids: [],
     show_launcher: true,
+    contact_url: '',
     embed_origins: [],
   };
 }

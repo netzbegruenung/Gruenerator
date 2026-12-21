@@ -234,6 +234,7 @@ export function describeChatbot(site: Site | null, data: SiteChatbotResponse) {
       name: names.get(id) ?? '(nicht mehr verfügbar)',
     })),
     knopf_auf_jeder_seite: bot.show_launcher,
+    kontakt: bot.contact_url,
     link: bot.url,
     ...(bot.url ? { chat_seite: bot.url } : {}),
     einbetten_auf: bot.embed_origins,
@@ -337,6 +338,7 @@ const FIELD_NAMES: Record<string, string> = {
   instructions: 'anweisungen',
   notebook_ids: 'notebooks',
   show_launcher: 'knopf_auf_jeder_seite',
+  contact_url: 'kontakt',
 };
 
 export function makeChatbotSetTool(ctx: PersonalToolCtx): Tool {
@@ -353,6 +355,7 @@ Felder:
 - "modell": "gemma_balanced" (Gemma 4, ausgewogen; Vorgabe), "gemma_eco" (Gemma 4, spart Strom), "mistral_nano" (antwortet schnell) oder "bienenelfe" (Aleph Alpha, Deutschland). Fällt eines aus, antwortet Gemma 4.
 - "anweisungen": Hinweise zu Ton und Schwerpunkten, höchstens 500 Zeichen. Kein Wissen hineinschreiben: Fakten kommen nur aus den Notebooks.
 - "knopf_auf_jeder_seite": false zeigt keinen Knopf (nur bei Chatbots einer Website wirksam).
+- "kontakt": wohin der Kontakt-Knopf im Chat führt, ein https-Link (z. B. Kontaktseite) oder eine E-Mail-Adresse; "" entfernt ihn. Leer nimmt der Chatbot einer Website die E-Mail-Adresse der Website. Besucher*innen sehen den Knopf, wenn der Chatbot etwas nicht beantworten kann.
 
 Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die Oberfläche zeigt ihr den Aufruf, und sie erlaubt oder lehnt ab. Die Antwort sagt, ob er antwortet, und sonst warum nicht.`,
     inputSchema: z.object({
@@ -367,6 +370,7 @@ Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die
       anweisungen: z.string().optional(),
       notebooks: z.array(NOTEBOOK_REF).optional().describe('Ids oder Namen eigener Notebooks'),
       knopf_auf_jeder_seite: z.boolean().optional(),
+      kontakt: z.string().optional().describe('https-Link oder E-Mail-Adresse; "" entfernt'),
       einbetten_auf: z.array(z.string()).optional().describe('Domains, die einbetten dürfen'),
     }),
     execute: async (args) => {
@@ -438,6 +442,7 @@ Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die
         instructions: args.anweisungen ?? base.instructions,
         notebook_ids: notebookIds,
         show_launcher: args.knopf_auf_jeder_seite ?? base.show_launcher,
+        contact_url: args.kontakt ?? base.contact_url,
         embed_origins: embedOrigins,
       };
       const parsed = siteChatbotSettingsSchema.safeParse(next);

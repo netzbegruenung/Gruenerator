@@ -82,6 +82,24 @@ describe('ChatbotSettings', () => {
     });
   });
 
+  it('takes an e-mail or https link as contact and blocks saving anything else', async () => {
+    api.getSiteChatbot.mockResolvedValue(reply());
+    api.setSiteChatbot.mockResolvedValue(reply());
+    const user = renderPanel();
+    const contact = await screen.findByLabelText('Kontakt');
+    await user.type(contact, 'javascript:alert(1)');
+    expect(contact).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+    await user.clear(contact);
+    await user.type(contact, 'anna@beispiel.de');
+    expect(contact).toHaveAttribute('aria-invalid', 'false');
+    await user.click(screen.getByLabelText('Programm'));
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(api.setSiteChatbot.mock.calls[0]?.[0]).toMatchObject({
+      body: { contact_url: 'anna@beispiel.de' },
+    });
+  });
+
   it('offers the system notebooks of the person’s country and counts them against the limit', async () => {
     api.getSiteChatbot.mockResolvedValue(
       reply({
@@ -128,6 +146,7 @@ describe('ChatbotSettings', () => {
           instructions: '',
           notebook_ids: ['nb1'],
           show_launcher: true,
+          contact_url: '',
           url: 'https://grsites.de/anna/chat',
           problem: 'not_published',
         },
@@ -159,6 +178,7 @@ describe('ChatbotSettings', () => {
           instructions: '',
           notebook_ids: ['nb1'],
           show_launcher: true,
+          contact_url: '',
           url: 'https://grsites.de/anna/chat',
           problem: null,
         },

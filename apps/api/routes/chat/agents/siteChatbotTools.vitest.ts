@@ -219,6 +219,7 @@ describe('chatbot_einrichten', () => {
       instructions: '',
       notebook_ids: [NB_KITA, NB_RAD],
       show_launcher: true,
+      contact_url: '',
       embed_origins: [],
     });
     expect(out).toMatchObject({ ok: true, antwortet: true });
