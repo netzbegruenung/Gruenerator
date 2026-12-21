@@ -129,7 +129,7 @@ beforeEach(() => {
   // The hook keeps the last overview per notebook; each test answers for itself.
   localStorage.clear();
   useNotebookStore.setState({ activeFilters: {} });
-  // Not an admin: Wrapped is open to everyone since #6802.
+  // A regular person: Wrapped is open to everyone since 21.12.2026.
   useAuthStore.setState({ user: { id: 'u', is_admin: false } as never });
   pollParliaments.length = 0;
   server.use(

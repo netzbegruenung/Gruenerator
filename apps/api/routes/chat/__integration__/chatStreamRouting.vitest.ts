@@ -40,16 +40,6 @@ vi.mock('../services/postResponseService.js', async (orig) => {
   const { postResponseMock } = await import('./harness/mocks.js');
   return postResponseMock((await orig()) as Record<string, unknown>);
 });
-// The Baum budget lives in Redis, which CI does not run: without this the reservation
-// fails closed and a forced @deepresearch turn falls back to a plain search (#6803).
-vi.mock('../services/deepResearchQuota.js', async (orig) => ({
-  ...((await orig()) as Record<string, unknown>),
-  reserveDeepResearch: async () => ({
-    ok: true,
-    status: { day: '2026-12-21', used: 1, limit: 10, unlimited: false },
-  }),
-  releaseDeepResearch: async () => {},
-}));
 vi.mock('../services/pipelineStateStore.js', async () => {
   const { pipelineStateStoreMock } = await import('./harness/mocks.js');
   return pipelineStateStoreMock();
@@ -58,6 +48,24 @@ vi.mock('../services/sharepicEditService.js', async (orig) => {
   const { sharepicEditMock } = await import('./harness/mocks.js');
   return sharepicEditMock((await orig()) as Record<string, unknown>);
 });
+// The tree budget lives in Redis. Without it (CI) the reservation fails closed
+// and @deepresearch falls back to a normal search, so the routing test would
+// measure the machine instead of the route: book every run.
+vi.mock('../services/deepResearchQuota.js', async (orig) => ({
+  ...((await orig()) as Record<string, unknown>),
+  reserveDeepResearch: async () => ({
+    ok: true,
+    status: {
+      usedUnits: 0,
+      limitUnits: null,
+      remainingUnits: null,
+      resetsAt: new Date('2026-12-22T00:00:00Z'),
+      newsletterBonus: false,
+      day: '2026-12-21',
+    },
+  }),
+  releaseDeepResearch: async () => {},
+}));
 vi.mock('../services/agenticLoop/agenticRespondService.js', async (orig) => {
   const { fakeStreamAgenticResponse } = await import('./harness/respondScript.js');
   return {
