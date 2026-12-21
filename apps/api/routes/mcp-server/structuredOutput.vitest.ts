@@ -149,6 +149,8 @@ function hit(over: Record<string, unknown> = {}) {
     charStart: 300,
     charEnd: 1700,
     date: '2024-11-01',
+    contentType: 'Programm',
+    publisher: null,
     score: 0.912,
     relevance: 'Sehr hoch',
     matched: true,

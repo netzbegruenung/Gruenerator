@@ -30,7 +30,8 @@ const CORPUS_WORKFLOW = [
   '3. **Mehrfach suchen, nicht einmal.** 2–4 Varianten des Themas: der wichtigste Begriff allein, dann eine Zusammensetzung, dann ein Synonym. `searchMode:"text"` für Namen, Paragraphen und wörtliche Zitate.',
   '4. **Eingrenzen statt durchwühlen.** `gruenerator_get_filters` (mit `collection` oder `notebookId`) nennt die belegten Werte — Thema (`themes`), Person (`persons`), Typ, Zeitraum (`date_from`/`date_to`) —, `filters` grenzt die Suche damit ein. Filterwerte nie raten. „Was ist neu“: Zeitraum filtern und `sortBy:"date_desc"`.',
   '5. **Nachlesen statt raten.** Jeder Treffer trägt `notebookId` und `sourceId`: `notebook_quellen` mit `action="read"` liest den Zusammenhang (`seite` oder `abschnitt.von` = `charStart`), `action="cite"` mit `zitat` prüft ein wörtliches Zitat.',
-  '6. **Erst danach schreiben.** Die Synthese ist deine Aufgabe. `unavailable` im Ergebnis heißt „nicht durchsucht“, nicht „steht nicht drin“.',
+  '6. **Quellen gewichten.** Jeder Treffer nennt, soweit bekannt, Art (`contentType`), Herausgeber (`publisher`) und Datum (`date`). Bei „aktuell“ oder „wie stehen sie“ zählt das Neueste, und ein Wahlprogramm oder Beschluss der Partei wiegt mehr als eine Pressemitteilung oder ein Papier der Fraktion. Sag dazu, aus welchem Jahr und von wem eine Aussage stammt.',
+  '7. **Erst danach schreiben.** Die Synthese ist deine Aufgabe. `unavailable` im Ergebnis heißt „nicht durchsucht“, nicht „steht nicht drin“.',
 ].join('\n');
 
 const NOTEBOOK_WORKFLOW = [
