@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { toHeadDoc, type HeadDoc } from '../notebook/notebookOverviewService.js';
 
+import { greenNames, klubHeadDocs, klubTopic } from './klubDocs.js';
 import { findLvMatches, type LvProfile } from './lvMatch.js';
 import { buildLvWrapped, editionMonths, MIN_DATED_DOCUMENTS, omitSection } from './lvWrapped.js';
 import { creationQuiz, estimateQuiz, pickLeaderQuiz, pickTermQuiz } from './quiz.js';
@@ -386,5 +387,83 @@ describe('creationQuiz', () => {
     expect(quiz?.options).not.toContain('parteiwissen');
     expect(quiz?.options).not.toContain('websuche');
     expect(quiz && quiz.options[quiz.answer]).toBe('sharepic');
+  });
+});
+
+describe('klub docs (Nationalrat motions for Österreich)', () => {
+  const window = { from: '2026-01-01T00:00:00+01:00', to: '2026-12-01T00:00:00+01:00' };
+  const person = (id: string, vorname: string, nachname: string, frak: string[]) => ({
+    vorname,
+    nachname,
+    Attribute: { uri: `/person/${id}`, frak },
+  });
+  const motion = (over: Record<string, unknown>) => ({
+    HIS_URL: `/gegenstand/XXVIII/A/${++nextId}`,
+    DATUMSORT: '20260310',
+    Fraktionen: '["GRÜNE"]',
+    Personen: '["1"]',
+    THEMEN: '["Klima, Umwelt und Energie"]',
+    DOKTYP_LANG: 'Selbständiger Entschließungsantrag',
+    ...over,
+  });
+
+  it('prefers a specific subject area over the catch-alls', () => {
+    expect(klubTopic(['Inneres und Recht', 'Verkehr und Infrastruktur'])).toBe('mobilitaet');
+    expect(klubTopic(['Inneres und Recht'])).toBe('justiz');
+    expect(klubTopic(['Sport'])).toBe('kultur');
+    expect(klubTopic(['Unbekannt'])).toBeNull();
+    expect(klubTopic([])).toBeNull();
+  });
+
+  it('names only people who sat for the Greens', () => {
+    const names = greenNames([
+      person('1', 'Meri', 'Disoski', ['GRÜNE']),
+      person('2', 'Herbert', 'Kickl', ['FPÖ']),
+      { vorname: 'Ohne', nachname: 'Uri', Attribute: { frak: ['GRÜNE'] } },
+    ]);
+    expect([...names]).toEqual([['1', 'Meri Disoski']]);
+  });
+
+  it('keeps green motions inside the window, as Klub documents', () => {
+    const names = new Map([['1', 'Meri Disoski']]);
+    const docs = klubHeadDocs(
+      [
+        motion({ Personen: '["1","2"]', Fraktionen: '["SPÖ","GRÜNE"]' }),
+        motion({ Fraktionen: '["FPÖ"]' }),
+        motion({ DATUMSORT: '20261205' }),
+        motion({ DATUMSORT: '20251231' }),
+      ],
+      names,
+      window
+    );
+    expect(docs).toHaveLength(1);
+    expect(docs[0]).toMatchObject({
+      publishedAt: '2026-03-10T00:00:00+00:00',
+      primaryTopic: 'klima',
+      persons: ['Meri Disoski'],
+      sourceType: 'fraktion',
+      keywords: [],
+    });
+  });
+
+  it('carries a story past the minimum on its own', () => {
+    const rows = Array.from({ length: MIN_DATED_DOCUMENTS }, (_, i) =>
+      motion({ DATUMSORT: `202605${String((i % 28) + 1).padStart(2, '0')}` })
+    );
+    const docs = klubHeadDocs(rows, new Map([['1', 'Meri Disoski']]), window);
+    const built = buildLvWrapped({
+      lvId: 'oesterreich',
+      name: 'Grüne Österreich',
+      docs,
+      allLvDocs: null,
+      baseline: null,
+      computedAt,
+    });
+    expect(built.payload?.totals.fraktion).toBe(MIN_DATED_DOCUMENTS);
+    expect(built.payload?.topics[0]?.topic).toBe('klima');
+    expect(built.payload?.persons[0]).toEqual({
+      person: 'Meri Disoski',
+      count: MIN_DATED_DOCUMENTS,
+    });
   });
 });

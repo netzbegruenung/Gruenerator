@@ -6,7 +6,8 @@
  *   - `publish`  releases the stored drafts without recomputing.
  *
  * Österreich has no Landesverband notebook with dated material, so its story
- * comes from gruene.at and skips everything that compares against the others.
+ * comes from gruene.at plus the motions of the Grüner Klub im Nationalrat
+ * (`klubDocs.ts`) and skips everything that compares against the others.
  */
 import {
   WRAPPED_EDITION,
@@ -34,6 +35,7 @@ import {
   type PublishedWindow,
 } from '../notebook/notebookOverviewService.js';
 
+import { loadKlubDocs } from './klubDocs.js';
 import { findLvMatches } from './lvMatch.js';
 import { buildLvWrapped, omitSection } from './lvWrapped.js';
 import { computePlatformWrapped } from './platformWrapped.js';
@@ -133,9 +135,28 @@ async function computeLvStories(
       config.qdrantCollection,
       headFilter(config.id, window, skip)
     );
+    if (lvId === 'oesterreich') {
+      // Without the Klub the story would be a handful of gruene.at pages: no story then.
+      try {
+        docs.push(...(await loadKlubDocs(window)));
+      } catch (error: unknown) {
+        log.warn(`[wrapped] oesterreich: Nationalrat unavailable: ${String(error)}`);
+        results.push({
+          lvId,
+          status: 'unavailable' as const,
+          payload: null,
+          documents: docs.length,
+          dated: 0,
+          profile: null,
+        });
+        continue;
+      }
+    }
     const built = buildLvWrapped({
       lvId,
-      name: config.name,
+      // The collection is named after its website ("Grüne Österreich (gruene.at)");
+      // the story is about the party and its Klub.
+      name: lvId === 'oesterreich' ? 'Grüne Österreich' : config.name,
       docs,
       allLvDocs: isLv ? allLvDocs : null,
       baseline: isLv ? baseline : null,

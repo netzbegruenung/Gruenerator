@@ -85,7 +85,10 @@ export function rowsOf(body: { header?: { label: string }[]; rows?: unknown[][] 
   });
 }
 
-async function postFilter(list: '101' | '211', filter: Record<string, string[]>): Promise<NrRow[]> {
+async function postFilter(
+  list: '101' | '211' | '409',
+  filter: Record<string, string[]>
+): Promise<NrRow[]> {
   const url = `${PARLAMENT_BASE}/Filter/api/filter/data/${list}?js=eval&showAll=true`;
   for (let attempt = 1; ; attempt++) {
     try {
@@ -131,6 +134,17 @@ export class NationalratFilterApi implements NationalratApi {
         (r) => r.NRBR === 'NR'
       )
     );
+  }
+
+  /**
+   * Alle Personen des Parlaments seit 1945 (Liste 409, ~3.000 Zeilen, 10 MB).
+   * Die Liste nimmt keinen Filter an (gemessen am 21.12.2026: `GP`, `NRBR`, `FR`
+   * werden still ignoriert), deshalb kommt sie ganz und bleibt im Cache. Die
+   * Person einer Zeile steht in `Attribute.uri` (`/person/<id>`) — dieselbe Id
+   * wie in `Personen` der Gegenstände.
+   */
+  personen(): Promise<NrRow[]> {
+    return this.#cached('409', () => postFilter('409', {}));
   }
 
   protokolle(gp: string): Promise<NrRow[]> {

@@ -34,6 +34,7 @@ import {
   type LvData,
   lvNotebookPath,
   lvPlan,
+  KLUB_STORY_LV,
   lvShareCard,
   matchDeck,
   monthOption,
@@ -67,6 +68,14 @@ export function LvStory({ data }: { data: LvData }) {
     ) : null;
 
   const place = lvPlace(lv); // "in Berlin"
+  // Österreich's story is mostly the Klub's motions in the Nationalrat (`klubDocs.ts`),
+  // and its people are their movers, not people written about.
+  const klub = lv.lvId === KLUB_STORY_LV;
+  const documentsLabel = klub ? 'Anträge und Veröffentlichungen' : 'Veröffentlichungen';
+  // Topics come only from the Klub's motions: gruene.at pages carry no topic.
+  const topicNoun = klub ? 'Anträge' : 'Veröffentlichungen';
+  // A busiest day needs at least two (`lvWrapped.ts`), so always plural.
+  const dayNoun = klub ? 'Anträgen und Veröffentlichungen' : 'Veröffentlichungen';
   const greens = `die Grünen ${place}`;
   const Greens = `Die Grünen ${place}`;
   const notebook = lvNotebookPath(lv.lvId);
@@ -108,16 +117,17 @@ export function LvStory({ data }: { data: LvData }) {
                   label="Veröffentlichungen nach Absender"
                   items={countItems([
                     { label: 'von der Partei', value: lv.totals.party },
-                    { label: 'aus der Fraktion', value: lv.totals.fraktion },
+                    {
+                      label: klub ? 'Anträge des Klubs' : 'aus der Fraktion',
+                      value: lv.totals.fraktion,
+                    },
                   ])}
                 />
               ) : null
             }
           >
             <Eyebrow>Januar bis November 2026</Eyebrow>
-            <Figures
-              items={[{ value: formatCount(lv.totals.documents), label: 'Veröffentlichungen' }]}
-            />
+            <Figures items={[{ value: formatCount(lv.totals.documents), label: documentsLabel }]} />
             {publishingPace(lv.totals.documents, EDITION_DAYS) && (
               <Lead>{publishingPace(lv.totals.documents, EDITION_DAYS)}</Lead>
             )}
@@ -143,7 +153,7 @@ export function LvStory({ data }: { data: LvData }) {
                 : 'Das Jahr im Verlauf'}
             </Display>
             {lv.busiestDay && (
-              <Lead>{`Der aktivste Tag war der ${dayLabel(lv.busiestDay.day)} mit ${formatCount(lv.busiestDay.count)} ${lv.busiestDay.count === 1 ? 'Veröffentlichung' : 'Veröffentlichungen'}.`}</Lead>
+              <Lead>{`Der aktivste Tag war der ${dayLabel(lv.busiestDay.day)} mit ${formatCount(lv.busiestDay.count)} ${dayNoun}.`}</Lead>
             )}
           </Stage>
         );
@@ -169,7 +179,7 @@ export function LvStory({ data }: { data: LvData }) {
                 label="Häufigste Themen"
                 items={lv.topics.slice(0, 5).map((t) => ({
                   label: topicName(t.topic),
-                  detail: `${formatCount(t.count)} Veröffentlichungen · ${formatPercent(t.share)}`,
+                  detail: `${formatCount(t.count)} ${topicNoun} · ${formatPercent(t.share)}`,
                 }))}
               />
             }
@@ -204,17 +214,34 @@ export function LvStory({ data }: { data: LvData }) {
           </Stage>
         );
       case 'intro-koepfe':
-        return (
+        return klub ? (
+          <Teaser
+            title="Ein paar Namen standen immer wieder darunter"
+            lead="Wer hat die meisten Anträge eingebracht?"
+          />
+        ) : (
           <Teaser title="Ein paar Namen fielen immer wieder" lead="Über wen wurde geschrieben?" />
         );
       case 'reveal-koepfe':
         return (
           <Stage art={<People people={lv.persons.slice(0, 5)} />}>
-            <Display>Über diese Menschen wurde am meisten geschrieben</Display>
-            <Note>
-              Die Zahl zeigt, in wie vielen Veröffentlichungen sie vorkommen, auch politische
-              Gegner*innen.
-            </Note>
+            {klub ? (
+              <>
+                <Display>Diese Abgeordneten haben am meisten eingebracht</Display>
+                <Note>
+                  Die Zahl zeigt, auf wie vielen Anträgen des Grünen Klubs im Nationalrat sie
+                  stehen. Quelle: Parlament Österreich, parlament.gv.at, CC BY 4.0.
+                </Note>
+              </>
+            ) : (
+              <>
+                <Display>Über diese Menschen wurde am meisten geschrieben</Display>
+                <Note>
+                  Die Zahl zeigt, in wie vielen Veröffentlichungen sie vorkommen, auch politische
+                  Gegner*innen.
+                </Note>
+              </>
+            )}
           </Stage>
         );
       case 'quiz-match':
@@ -273,7 +300,11 @@ export function LvStory({ data }: { data: LvData }) {
           <Outro
             title={`Das war das Jahr der Grünen ${place}`}
             lead={
-              otherStories.length > 0 ? 'Und die anderen Landesverbände?' : 'Weiter geht es hier:'
+              otherStories.length === 0
+                ? 'Weiter geht es hier:'
+                : klub
+                  ? 'Und die Landesverbände in Deutschland?'
+                  : 'Und die anderen Landesverbände?'
             }
             links={links}
             stories={otherStories}
