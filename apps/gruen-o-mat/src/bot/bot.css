@@ -1,0 +1,4 @@
+@import '../styles/index.css';
+
+/* The „Vorschläge" menu comes from @gruenerator/ui, which the chat stylesheet does not scan. */
+@source "../../../../packages/ui/src/components/dropdown-menu.tsx";

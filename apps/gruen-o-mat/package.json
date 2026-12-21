@@ -15,6 +15,7 @@
   "dependencies": {
     "@assistant-ui/react": "^0.15.40",
     "@gruenerator/chat": "workspace:*",
+    "@gruenerator/ui": "workspace:*",
     "@tanstack/react-query": "^5.104.1",
     "lucide-react": "^1.89.0",
     "react": "19.3.0",
