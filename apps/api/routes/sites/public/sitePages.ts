@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import {
   checkSiteHandle,
   collectUnsplashUrls,
+  normalizeChatbotContact,
   type PublishedSiteSnapshot,
   SITE_BLOG_FEED_SIZE,
   SITE_BLOG_PAGE_SIZE,
@@ -92,6 +93,15 @@ export interface SitePagesOptions {
 
 /** Set by the host gate on an own domain: the origin to render with (`https://www.anna.de`). */
 export const CUSTOM_ORIGIN_LOCAL = 'customSiteOrigin';
+
+/** The Website's own e-mail (contact block, else the legal notice) as the Chatbot's contact link. */
+export function siteContactHref(
+  snapshot: Pick<PublishedSiteSnapshot, 'contact_email' | 'legal'>
+): string | null {
+  return (
+    normalizeChatbotContact(snapshot.contact_email) ?? normalizeChatbotContact(snapshot.legal.email)
+  );
+}
 
 export function sendSiteNotFound(res: Response): void {
   res
@@ -431,7 +441,8 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
       }
       const { html } = renderBotPage({
         document: 'chat',
-        chat: view,
+        // Without a contact link of its own, the Chatbot of a Website offers the Website's e-mail.
+        chat: view.contact ? view : { ...view, contact: siteContactHref(site.snapshot) },
         chatPath: site.paths.chat,
         datenschutzPath: site.paths.datenschutz,
         origin: site.renderOrigin,

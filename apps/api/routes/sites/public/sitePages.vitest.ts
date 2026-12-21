@@ -337,6 +337,19 @@ describe('Chatbot', () => {
     expect(csp).toContain("connect-src 'self';");
   });
 
+  it('the framed chat links the Website e-mail as contact, its own link first', async () => {
+    chatbot.view.mockResolvedValue({ ...BOT, token: '1800000000000.sig' });
+    loadSnapshot.mockResolvedValue(snapshot({ contact_email: 'anna@beispiel.de' }));
+    let html = await (await get('/anna/chat?embed=1')).text();
+    expect(html).toContain('id="bot-contact" href="mailto:anna@beispiel.de"');
+    expect(html).toContain('"hasContact":true');
+    expect(html).toContain('<base target="_blank"/>');
+
+    chatbot.view.mockResolvedValue({ ...BOT, token: 't', contact: 'https://anna.de/kontakt' });
+    html = await (await get('/anna/chat?embed=1')).text();
+    expect(html).toContain('id="bot-contact" href="https://anna.de/kontakt"');
+  });
+
   it('serves the chat app files and nothing beside them', async () => {
     const js = await get(assets.botApp!.scriptSrc);
     expect(js.status).toBe(200);

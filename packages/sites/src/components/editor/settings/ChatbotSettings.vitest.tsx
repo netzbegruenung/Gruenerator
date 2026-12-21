@@ -82,6 +82,42 @@ describe('ChatbotSettings', () => {
     });
   });
 
+  it('takes an e-mail or https link as contact and blocks saving anything else', async () => {
+    api.getSiteChatbot.mockResolvedValue(reply());
+    api.setSiteChatbot.mockResolvedValue(reply());
+    const user = renderPanel();
+    const contact = await screen.findByLabelText('Kontakt');
+    await user.type(contact, 'javascript:alert(1)');
+    expect(contact).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+    await user.clear(contact);
+    await user.type(contact, 'anna@beispiel.de');
+    expect(contact).toHaveAttribute('aria-invalid', 'false');
+    await user.click(screen.getByLabelText('Programm'));
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(api.setSiteChatbot.mock.calls[0]?.[0]).toMatchObject({
+      body: { contact_url: 'anna@beispiel.de' },
+    });
+  });
+
+  it('reads the Website in by default and saves fixed answers', async () => {
+    api.getSiteChatbot.mockResolvedValue(reply());
+    api.setSiteChatbot.mockResolvedValue(reply());
+    const user = renderPanel();
+    const siteContent = await screen.findByLabelText('Inhalte der Website als Quelle');
+    expect(siteContent).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Feste Antwort hinzufügen' }));
+    await user.type(screen.getByLabelText('Frage 1'), 'Wann ist Sprechstunde?');
+    await user.type(screen.getByLabelText('Antwort'), 'Dienstags um 17 Uhr.');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(api.setSiteChatbot.mock.calls[0]?.[0]).toMatchObject({
+      body: {
+        use_site_content: true,
+        faq: [{ question: 'Wann ist Sprechstunde?', answer: 'Dienstags um 17 Uhr.' }],
+      },
+    });
+  });
+
   it('offers the system notebooks of the person’s country and counts them against the limit', async () => {
     api.getSiteChatbot.mockResolvedValue(
       reply({
@@ -128,6 +164,9 @@ describe('ChatbotSettings', () => {
           instructions: '',
           notebook_ids: ['nb1'],
           show_launcher: true,
+          contact_url: '',
+          use_site_content: false,
+          faq: [],
           url: 'https://grsites.de/anna/chat',
           problem: 'not_published',
         },
@@ -159,6 +198,9 @@ describe('ChatbotSettings', () => {
           instructions: '',
           notebook_ids: ['nb1'],
           show_launcher: true,
+          contact_url: '',
+          use_site_content: false,
+          faq: [],
           url: 'https://grsites.de/anna/chat',
           problem: null,
         },
@@ -175,7 +217,7 @@ describe('ChatbotSettings', () => {
     await user.click(screen.getByRole('button', { name: 'Hinzufügen' }));
     expect(screen.getByText('https://beispiel.de')).toBeInTheDocument();
     expect(screen.getByLabelText('Einbettungs-Code')).toHaveValue(
-      '<iframe src="https://grsites.de/anna/chat" title="Frag Anna" style="width:100%;height:600px;border:0" loading="lazy"></iframe>'
+      '<iframe src="https://grsites.de/anna/chat" title="Frag Anna" style="width:100%;height:600px;border:0" allow="clipboard-write" loading="lazy"></iframe>'
     );
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(api.setSiteChatbot.mock.calls[0]?.[0]).toMatchObject({

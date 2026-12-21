@@ -41,6 +41,10 @@ export const SITE_CHATBOT_LIMITS = {
   historyQuestionMaxChars: 300,
   historyAnswerMaxChars: 600,
   suggestionsMax: 4,
+  /** Feste Antworten je Chatbot, und wie lang Frage und Antwort sein dürfen. */
+  faqMax: 10,
+  faqQuestionMaxChars: 200,
+  faqAnswerMaxChars: 1000,
 } as const;
 
 /** `assistant`: „Ich bin der KI-Assistent der Website von …“; `first_person`: „Ich setze mich …“. */
@@ -107,6 +111,44 @@ export function normalizeEmbedOrigin(input: string): string | null {
   return `${url.protocol}//${host}${url.port ? `:${url.port}` : ''}`;
 }
 
+/** Characters no plain e-mail address carries here (one pass, no backtracking). */
+const NOT_IN_EMAIL = /[\s:/?#]/;
+
+/**
+ * `name@host.tld`: one `@` with something before it, and a dot inside the host with something on
+ * both sides. Checked without a regex over the parts: the old pattern backtracked polynomially on
+ * long dotted input (CodeQL js/polynomial-redos).
+ */
+function isContactEmail(value: string): boolean {
+  const at = value.indexOf('@');
+  if (at < 1 || at !== value.lastIndexOf('@') || NOT_IN_EMAIL.test(value)) return false;
+  return value.slice(at + 2, -1).includes('.');
+}
+
+/**
+ * Wohin der Kontakt-Knopf des Chatbots führt: eine E-Mail-Adresse (mit oder ohne `mailto:`) wird
+ * `mailto:<adresse>`, ein Link wird `https://…`; ohne Schema gilt `https://`. Alles andere
+ * (`http`, `javascript:`, Zugangsdaten im Link) ist `null`. Eine Quelle für Server, Web und
+ * Chat-Werkzeuge.
+ */
+export function normalizeChatbotContact(input: string): string | null {
+  const raw = input.trim();
+  if (!raw) return null;
+  const address = raw.replace(/^mailto:/i, '');
+  if (isContactEmail(address)) return `mailto:${address}`;
+  let url: URL;
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password) return null;
+  if (!url.hostname.includes('.')) return null;
+  return url.toString();
+}
+
+export const SITE_CHATBOT_CONTACT_MAX = 300;
+
 /**
  * Eine freigegebene Quelle: die Id eines eigenen Notebooks (UUID) oder einer Systemsammlung
  * (`gruene-de-system`, …). Welche Systemsammlungen die Inhaber*in freigeben darf, entscheidet der
@@ -116,6 +158,16 @@ export const siteChatbotNotebookIdSchema = z
   .string()
   .max(80)
   .regex(/^[a-z0-9][a-z0-9-]*$/i);
+
+/**
+ * Eine feste Antwort: die Inhaber*in legt fest, was der Chatbot auf diese Frage sagt (Termine,
+ * Sprechstunde, Mitgliedschaft). Sie wird wie eine Quelle eingelesen und gilt als maßgeblich.
+ */
+export const siteChatbotFaqEntrySchema = z.object({
+  question: z.string().trim().min(1).max(SITE_CHATBOT_LIMITS.faqQuestionMaxChars),
+  answer: z.string().trim().min(1).max(SITE_CHATBOT_LIMITS.faqAnswerMaxChars),
+});
+export type SiteChatbotFaqEntry = z.infer<typeof siteChatbotFaqEntrySchema>;
 
 export const siteChatbotSettingsSchema = z.object({
   enabled: z.boolean(),
@@ -127,6 +179,26 @@ export const siteChatbotSettingsSchema = z.object({
   instructions: z.string().trim().max(500),
   notebook_ids: z.array(siteChatbotNotebookIdSchema).max(SITE_CHATBOT_LIMITS.notebooksMax),
   show_launcher: z.boolean(),
+  /**
+   * Kontakt-Knopf: ein https-Link oder eine E-Mail-Adresse; leer heißt beim Chatbot einer Website
+   * „die E-Mail-Adresse der Website“, sonst kein Knopf. Der Server speichert die Form von
+   * `normalizeChatbotContact`.
+   */
+  contact_url: z
+    .string()
+    .trim()
+    .max(SITE_CHATBOT_CONTACT_MAX)
+    .refine((v) => v === '' || normalizeChatbotContact(v) !== null, {
+      message: 'Bitte einen https-Link oder eine E-Mail-Adresse eintragen.',
+    })
+    .default(''),
+  /**
+   * Nur beim Chatbot einer Website: Seiten und Blogartikel der veröffentlichten Website sind eine
+   * weitere Quelle (eingelesen beim Veröffentlichen). Fehlt das Feld, bleibt es aus: ein Client,
+   * der es nicht kennt, schaltet beim Speichern nichts ein.
+   */
+  use_site_content: z.boolean().default(false),
+  faq: z.array(siteChatbotFaqEntrySchema).max(SITE_CHATBOT_LIMITS.faqMax).default([]),
   /** Domains, von denen der Chatbot eingebettet werden darf; der Server normalisiert sie. */
   embed_origins: z
     .array(z.string().trim().max(200))
@@ -147,6 +219,9 @@ export function defaultSiteChatbotSettings(siteTitle: string): SiteChatbotSettin
     instructions: '',
     notebook_ids: [],
     show_launcher: true,
+    contact_url: '',
+    use_site_content: true,
+    faq: [],
     embed_origins: [],
   };
 }
@@ -177,7 +252,8 @@ export type SiteChatbotProblem = z.infer<typeof siteChatbotProblemSchema>;
 
 export const SITE_CHATBOT_PROBLEM_MESSAGES: Record<SiteChatbotProblem, string> = {
   not_published: 'Der Chatbot erscheint, sobald die Website veröffentlicht ist.',
-  no_notebook: 'Wähle mindestens ein Notebook, aus dem der Chatbot antworten darf.',
+  no_notebook:
+    'Wähle mindestens ein Notebook, lege feste Antworten an oder nimm die Inhalte der Website als Quelle.',
   no_ai_consent: 'Der Chatbot braucht deine Einwilligung zur KI-Nutzung (Einstellungen).',
   not_entitled: 'Chatbots sind für dein Konto noch nicht freigeschaltet.',
   instance_off: 'Chatbots sind gerade für alle ausgeschaltet.',
