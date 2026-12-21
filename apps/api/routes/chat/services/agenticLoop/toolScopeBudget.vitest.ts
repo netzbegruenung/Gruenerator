@@ -68,6 +68,8 @@ function buildFor(userText: string, { sitesEntitled = false, siteCreate = false 
     // Die Sites-Gruppe montiert nur mit Freischaltung (wenige Konten). Die Budgets messen
     // ein gewöhnliches Konto; Vollständigkeit und Lader-Deckel laufen mit Freischaltung.
     sitesEntitled,
+    // Die `chatbot_*`-Werkzeuge der Gruppe kommen mit der Chatbot-Freischaltung dazu.
+    chatbotsEntitled: sitesEntitled,
     // `site_skizze` gibt es nur im Website-Creator.
     siteCreate,
   } as unknown as ChatGraphState;

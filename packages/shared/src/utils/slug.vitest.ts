@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { extractSlugSuffix, slugSuffixFrom } from './slug.js';
+import { buildChatbotSlug, extractSlugSuffix, slugSuffixFrom } from './slug.js';
 
 describe('slugSuffixFrom', () => {
   it('builds a six-character suffix that extractSlugSuffix recognises', () => {
@@ -18,5 +18,17 @@ describe('slugSuffixFrom', () => {
     });
     expect(calls).toBe(2);
     expect(suffix).toBe('aaaaaa');
+  });
+});
+
+describe('buildChatbotSlug', () => {
+  it('slugifies the name and keeps the suffix extractable', () => {
+    const slug = buildChatbotSlug('Frag Anna Müller', 'ab3xK9');
+    expect(slug).toBe('frag-anna-mueller-ab3xK9');
+    expect(extractSlugSuffix(slug)).toBe('ab3xK9');
+  });
+
+  it('falls back to "chatbot" for a name without letters', () => {
+    expect(buildChatbotSlug('!!!', 'ab3xK9')).toBe('chatbot-ab3xK9');
   });
 });
