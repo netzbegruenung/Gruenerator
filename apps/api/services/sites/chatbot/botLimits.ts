@@ -77,3 +77,26 @@ export async function consumeVisitorQuestion(
     return 'unavailable';
   }
 }
+
+/**
+ * Ein Daumen je Besucher*in: eigene Zähler, damit er weder die Fragenlimits berührt noch von ihnen
+ * gesperrt wird. Wie bei Fragen fail-closed ohne Redis.
+ */
+export async function consumeVisitorVote(
+  chatbotId: string,
+  ip: string,
+  now: Date = new Date()
+): Promise<'ok' | 'limit' | 'unavailable'> {
+  if (!redisClient.isReady) return 'unavailable';
+  const visitor = hashed(`${chatbotId}:${visitorAddress(ip)}`);
+  try {
+    const minute = Math.floor(now.getTime() / 60_000);
+    const perMinute = await bump(`chatbot:${chatbotId}:${visitor}:vm:${minute}`, 65);
+    if (perMinute > SITE_CHATBOT_LIMITS.votesPerVisitorPerMinute) return 'limit';
+    const perDay = await bump(`chatbot:${chatbotId}:${visitor}:vd:${berlinDay(now)}`, 26 * 60 * 60);
+    return perDay > SITE_CHATBOT_LIMITS.votesPerVisitorPerDay ? 'limit' : 'ok';
+  } catch (err) {
+    log.warn('[siteChatbotLimits] Redis error, refusing vote:', err);
+    return 'unavailable';
+  }
+}

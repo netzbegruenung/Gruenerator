@@ -267,6 +267,7 @@ describe('customHostPath', () => {
     expect(customHostPath('/bernd', 'anna')).toBe('/anna/bernd');
     expect(customHostPath('/impressum/', 'anna')).toBe('/anna/impressum');
     expect(customHostPath('/datenschutz', 'anna')).toBe('/anna/datenschutz');
+    expect(customHostPath('/chat/vote', 'anna')).toBe('/anna/chat/vote');
   });
 
   it('passes assets and rejects deeper paths', () => {

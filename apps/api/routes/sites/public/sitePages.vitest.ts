@@ -145,6 +145,8 @@ const chatbot = {
     } | null>
   >(),
   answerBot: vi.fn<(req: Request, res: Response, slug: string) => Promise<void>>(),
+  vote: vi.fn<(req: Request, res: Response, handle: string) => Promise<void>>(),
+  voteBot: vi.fn<(req: Request, res: Response, slug: string) => Promise<void>>(),
 };
 const BOT: SiteChatView = {
   name: 'Frag Anna',
@@ -259,6 +261,12 @@ beforeEach(() => {
   chatbot.bySlug.mockReset().mockResolvedValue(null);
   chatbot.answerBot.mockReset().mockImplementation(async (req, res) => {
     res.json({ asked: (req.body as { question?: unknown }).question });
+  });
+  chatbot.vote.mockReset().mockImplementation(async (_req, res) => {
+    res.status(204).end();
+  });
+  chatbot.voteBot.mockReset().mockImplementation(async (_req, res) => {
+    res.status(204).end();
   });
 });
 
@@ -458,6 +466,28 @@ describe('Chatbot', () => {
       chatbot.answerBot.mockRejectedValueOnce(new Error('db down'));
       expect((await ask('/bot/frag-anna-aB12cD', '{"question":"x"}')).status).toBe(503);
     });
+  });
+
+  it('a thumb goes to the Chatbot of the Website or of the slug; another site is refused', async () => {
+    const own = await ask('/anna/chat/vote', '{"vote":"helpful"}', {
+      'sec-fetch-site': 'same-origin',
+    });
+    expect(own.status).toBe(204);
+    expect(chatbot.vote).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'anna');
+    const bot = await ask('/bot/frag-anna-aB12cD/vote', '{"vote":"not_helpful"}');
+    expect(bot.status).toBe(204);
+    expect(chatbot.voteBot).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      'frag-anna-aB12cD'
+    );
+    const cross = await ask('/anna/chat/vote', '{"vote":"helpful"}', {
+      'sec-fetch-site': 'cross-site',
+    });
+    expect(cross.status).toBe(404);
+    chatbot.voteBot.mockRejectedValueOnce(new Error('db down'));
+    expect((await ask('/bot/frag-anna-aB12cD/vote', '{"vote":"helpful"}')).status).toBe(503);
+    expect(chatbot.answer).not.toHaveBeenCalled();
   });
 
   it('serves the chat script under its version', async () => {

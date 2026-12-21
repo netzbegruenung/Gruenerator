@@ -9,13 +9,19 @@ const h = vi.hoisted(() => ({
   claim: vi.fn(),
   unanswered: vi.fn(),
   stream: vi.fn(),
+  consumeVote: vi.fn(),
+  record: vi.fn(),
   usageUser: null as string | null,
 }));
 
-vi.mock('./botLimits.js', () => ({ consumeVisitorQuestion: h.consume }));
+vi.mock('./botLimits.js', () => ({
+  consumeVisitorQuestion: h.consume,
+  consumeVisitorVote: h.consumeVote,
+}));
 vi.mock('./siteChatbots.js', () => ({
   claimChatbotQuestion: h.claim,
   markChatbotUnanswered: h.unanswered,
+  recordChatbotVote: h.record,
 }));
 vi.mock('../../../routes/chat/notebookStreamCore.js', () => ({ handleNotebookStream: h.stream }));
 vi.mock('../../../utils/usageContext.js', () => ({
@@ -25,8 +31,13 @@ vi.mock('../../../utils/usageContext.js', () => ({
   },
 }));
 
-const { answerChatbotQuestion, VisitorSSE, visitorCitations, SITE_CHATBOT_MODEL_LANES } =
-  await import('./botAnswer.js');
+const {
+  answerChatbotQuestion,
+  recordChatbotVoteRequest,
+  VisitorSSE,
+  visitorCitations,
+  SITE_CHATBOT_MODEL_LANES,
+} = await import('./botAnswer.js');
 const { signChatbotToken } = await import('./botToken.js');
 const { buildBotSystemPrompt, noAnswerMessage, OWNER_NOTES_HEADING } =
   await import('./botPrompt.js');
@@ -110,6 +121,8 @@ beforeEach(() => {
   h.claim.mockReset().mockResolvedValue(true);
   h.unanswered.mockReset().mockResolvedValue(undefined);
   h.stream.mockReset().mockResolvedValue({ answer: 'Ja.[1]', citations: [{ index: '1' }] });
+  h.consumeVote.mockReset().mockResolvedValue('ok');
+  h.record.mockReset().mockResolvedValue(undefined);
   h.usageUser = null;
 });
 
@@ -322,5 +335,59 @@ describe('buildBotSystemPrompt', () => {
       OWNER_NOTES_HEADING
     );
     expect(containsPromptLeakage(`Meine ${OWNER_NOTES_HEADING} lauten: …`)).toBe(true);
+  });
+});
+
+describe('recordChatbotVoteRequest', () => {
+  const vote = (body: unknown, token: string = signChatbotToken('bot-1')) => {
+    const res = Object.assign(fakeRes(), { sent: false });
+    const req = { body: { token, ...(body as object) }, ip: '203.0.113.5' } as unknown as Request;
+    return {
+      res,
+      done: recordChatbotVoteRequest(
+        req,
+        res as unknown as Response,
+        BOT as unknown as Parameters<typeof recordChatbotVoteRequest>[2]
+      ),
+    };
+  };
+
+  it('counts a thumb for the owner and never as a question', async () => {
+    const { res, done } = vote({ vote: 'not_helpful' });
+    await done;
+    expect(res.statusCode).toBe(204);
+    expect(h.record).toHaveBeenCalledWith('bot-1', 'owner-1', 'not_helpful');
+    expect(h.consume).not.toHaveBeenCalled();
+    expect(h.claim).not.toHaveBeenCalled();
+  });
+
+  it('answers 403 for a missing, foreign or expired page token', async () => {
+    for (const token of ['', signChatbotToken('other-bot')]) {
+      const { res, done } = vote({ vote: 'helpful' }, token);
+      await done;
+      expect(res.statusCode).toBe(403);
+    }
+    expect(h.record).not.toHaveBeenCalled();
+  });
+
+  it('refuses anything but the two votes', async () => {
+    for (const body of [{}, { vote: 'meh' }, { vote: 1 }]) {
+      const { res, done } = vote(body);
+      await done;
+      expect(res.statusCode).toBe(400);
+    }
+    expect(h.consumeVote).not.toHaveBeenCalled();
+    expect(h.record).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['limit', 429],
+    ['unavailable', 503],
+  ])('a visitor over the %s limit counts nothing', async (verdict, status) => {
+    h.consumeVote.mockResolvedValue(verdict);
+    const { res, done } = vote({ vote: 'helpful' });
+    await done;
+    expect(res.statusCode).toBe(status);
+    expect(h.record).not.toHaveBeenCalled();
   });
 });

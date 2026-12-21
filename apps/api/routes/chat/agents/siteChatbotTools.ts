@@ -173,6 +173,8 @@ export function describeChatbot(site: Site | null, data: SiteChatbotResponse) {
     tageslimit: data.limits.perBotPerDay,
     sieben_tage_fragen: data.usage.reduce((sum, day) => sum + day.questions, 0),
     sieben_tage_ohne_antwort: data.usage.reduce((sum, day) => sum + day.unanswered, 0),
+    sieben_tage_hilfreich: data.usage.reduce((sum, day) => sum + day.helpful, 0),
+    sieben_tage_nicht_hilfreich: data.usage.reduce((sum, day) => sum + day.not_helpful, 0),
   };
   const available = data.notebooks.map((n) => ({ id: n.id, name: n.name }));
   const bot = data.chatbot;
