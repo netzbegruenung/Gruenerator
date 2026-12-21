@@ -1,5 +1,7 @@
 import { ApiError, getGlobalApiClient } from '@gruenerator/shared/api';
 
+import { connectionErrorMessage } from '../lib/connectionErrors';
+
 import {
   type ConnectionTestResult,
   type LinkGroupShare,
@@ -93,6 +95,27 @@ export async function setShareLinkMcpEnabled(id: string, enabled: boolean): Prom
   const apiClient = getGlobalApiClient();
   const response = await apiClient.put(`/nextcloud/share-links/${id}`, { mcp_enabled: enabled });
   return response.data;
+}
+
+/**
+ * Erlaubt dem Grünerator, hier abzulegen und umzusortieren, oder nimmt es
+ * zurück. Der Server prüft beim Einschalten, ob der Link Bearbeiten erlaubt;
+ * sonst kommt `no_write_permission` als Fehler mit dem Satz für die Person.
+ */
+export async function setShareLinkWriteEnabled(id: string, enabled: boolean): Promise<ShareLink> {
+  const apiClient = getGlobalApiClient();
+  try {
+    const response = await apiClient.put(`/nextcloud/share-links/${id}`, {
+      write_enabled: enabled,
+    });
+    return response.data;
+  } catch (err) {
+    const e = err as { code?: unknown; response?: { data?: { code?: unknown } } };
+    if (e.response?.data?.code === 'no_write_permission' || e.code === 'no_write_permission') {
+      throw new Error(connectionErrorMessage('no_write_permission'));
+    }
+    throw err;
+  }
 }
 
 export async function browseFolder(shareLinkId: string, path?: string): Promise<WolkeFileItem[]> {

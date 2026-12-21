@@ -467,21 +467,24 @@ export const LANDESVERBAENDE_CONFIG: LandesverbaendeConfig = {
       name: 'Grüne Bayern Beschlüsse',
       shortName: 'BY',
       type: 'landesverband',
-      baseUrl: 'https://www.gruene-bayern.de',
+      baseUrl: 'https://gruene-bayern.de',
       cms: 'wordpress',
       maxAgeYears: 5,
       contentPaths: [
         {
-          // gruene-bayern.de runs WordPress (jkb theme) with German /kategorie/
-          // permalinks but ROOT post permalinks (/<slug>/). The /kategorie/beschluesse/
-          // listing is a virtual index, so its article links don't share the listing
-          // path — the off-path filter would drop every result. Discover via the WP
-          // REST API instead (category 5 = Beschlüsse), which yields canonical URLs and
-          // auto-disables the off-path filter.
+          // gruene-bayern.de runs WordPress with German /kategorie/ listings, but post
+          // permalinks live elsewhere (since the relaunch in late October 2026:
+          // /blog/<yyyy>/<mm>/<dd>/<slug>/ on the bare domain; before: /<slug>/ on www).
+          // The /kategorie/beschluesse/ listing is a virtual index, so its article
+          // links don't share the listing path — the off-path filter would drop every
+          // result. Discover via the WP REST API instead, which yields canonical URLs
+          // and auto-disables the off-path filter. The relaunch renumbered the
+          // categories (Beschlüsse 5 → 3, Presse 29 → 19): an unknown id returns an
+          // empty list, not an error, so a stale id silently stops the source.
           type: 'beschluss',
           path: '/kategorie/beschluesse/',
           listSelector: 'article a[href], .entry-title a, h2 a, h3 a',
-          wpApi: { categoryId: 5 },
+          wpApi: { categoryId: 3, boundByAge: true },
         },
         {
           // Regierungsprogramm PDF, previously only in the hand-run scrape-bayern.ts
@@ -497,7 +500,7 @@ export const LANDESVERBAENDE_CONFIG: LandesverbaendeConfig = {
           ageExempt: true,
           staticUrls: [
             {
-              url: 'https://www.gruene-bayern.de/dateien/Regierungsprogramm_final_22_06_2023.pdf',
+              url: 'https://gruene-bayern.de/wp-content/uploads/sites/1/2023/06/Regierungsprogramm_final_22_06_2023.pdf',
               title: 'Regierungsprogramm der Grünen Bayern 2023',
             },
           ],
@@ -517,17 +520,18 @@ export const LANDESVERBAENDE_CONFIG: LandesverbaendeConfig = {
       name: 'Grüne Bayern Presse',
       shortName: 'BY',
       type: 'landesverband',
-      baseUrl: 'https://www.gruene-bayern.de',
+      baseUrl: 'https://gruene-bayern.de',
       cms: 'wordpress',
       maxAgeYears: 5,
       contentPaths: [
         {
-          // WP REST API, category 29 = Presse (focused press releases, not the
-          // broader /archiv/ Aktuelles listing which mixes blog + member news).
+          // WP REST API, category 19 = Presse (focused press releases, not the
+          // broader Aktuelles category 2 which mixes blog + member news). Was 29
+          // before the relaunch, see bayern-lv-beschluesse.
           type: 'presse',
           path: '/kategorie/presse/',
           listSelector: 'article a[href], .entry-title a, h2 a, h3 a',
-          wpApi: { categoryId: 29 },
+          wpApi: { categoryId: 19, boundByAge: true },
         },
       ],
       contentSelectors: {

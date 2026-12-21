@@ -110,7 +110,7 @@ import {
 import { registerReisekostenTools } from './reisekostenTools.js';
 import { registerSharepicApp } from './sharepicApp.js';
 import { registerSiteTools } from './siteTools.js';
-import { registerWolkeTools } from './wolkeTools.js';
+import { registerWolkeMethod, registerWolkeTools } from './wolkeTools.js';
 
 import type { UserLocale } from '../../agents/langgraph/ChatGraph/types.js';
 import type { QAResponse } from '../../services/notebook/types.js';
@@ -308,6 +308,7 @@ const FILTERS_OUTPUT_SCHEMA = {
  */
 function registerMethod(server: McpServer): void {
   registerAgentPrompts(server);
+  registerWolkeMethod(server);
 
   server.registerPrompt(
     'recherche',
@@ -1270,7 +1271,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
       read: contentRead,
       write: contentWrite,
     });
-    if (contentRead) registerWolkeTools(server, { userId, userLocale });
+    if (contentRead) registerWolkeTools(server, { userId, userLocale, write: contentWrite });
     if (sitesEntitled === true) {
       registerSiteTools(server, {
         userId,

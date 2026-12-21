@@ -101,13 +101,17 @@ export function LvStory({ data }: { data: LvData }) {
         return (
           <Stage
             art={
-              <Tiles
-                label="Veröffentlichungen nach Absender"
-                items={countItems([
-                  { label: 'von der Partei', value: lv.totals.party },
-                  { label: 'aus der Fraktion', value: lv.totals.fraktion },
-                ])}
-              />
+              // Without a Fraktion source (or without party posts) the split would
+              // show a 0 tile and repeat the total, so it only appears with both.
+              lv.totals.party > 0 && lv.totals.fraktion > 0 ? (
+                <Tiles
+                  label="Veröffentlichungen nach Absender"
+                  items={countItems([
+                    { label: 'von der Partei', value: lv.totals.party },
+                    { label: 'aus der Fraktion', value: lv.totals.fraktion },
+                  ])}
+                />
+              ) : null
             }
           >
             <Eyebrow>Januar bis November 2026</Eyebrow>

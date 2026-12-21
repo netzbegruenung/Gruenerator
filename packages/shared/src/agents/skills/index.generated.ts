@@ -1433,4 +1433,19 @@ export const SKILLS = [
     audience: 'all',
     promptTemplate: 'Übertrage diesen Text in Leichte Sprache: ',
   },
+  {
+    identifier: 'gruenerator-universal',
+    title: 'Wolke-Ablage',
+    description:
+      'Nextcloud-Ordner durchsuchen, aufräumen und befüllen: Ordner anlegen, umbenennen, verschieben, Dokumente und Sharepics ablegen. Nutzen, wenn jemand in der verbundenen Wolke etwas finden, ablegen oder ordnen will.',
+    iconKey: 'PiBooks',
+    avatar: '🗂️',
+    backgroundColor: '#316049',
+    mention: 'wolke-ablage',
+    skillCategory: 'sonstiges',
+    audience: 'all',
+    promptTemplate: 'Schau dir meinen Wolke-Ordner an und ',
+    rolle: 'methode',
+    recommendedTools: ['cloud_files'],
+  },
 ] as const satisfies readonly SystemSkill[];

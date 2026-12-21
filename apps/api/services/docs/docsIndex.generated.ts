@@ -236,7 +236,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
     "title": "Wie binde ich die Grüne Wolke ein?",
     "category": "Guides",
-    "lead": "Verbinde einen Ordner aus der Grünen Wolke, damit du seine Dateien im Chat verwenden oder in ein Notebook importieren kannst. Der Grünerator liest die Dateien über einen Freigabe-Link."
+    "lead": "Verbinde einen Ordner aus der Grünen Wolke, damit du seine Dateien im Chat verwenden oder in ein Notebook importieren kannst. Der Grünerator liest die Dateien über einen Freigabe-Link. Wenn du es erl…"
   },
   {
     "url": "/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",
@@ -2503,7 +2503,23 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie binde ich die Grüne Wolke ein?",
     "anchor": "",
     "category": "Guides",
-    "text": "Verbinde einen Ordner aus der Grünen Wolke, damit du seine Dateien im Chat verwenden oder in ein Notebook importieren kannst. Der Grünerator liest die Dateien über einen Freigabe-Link."
+    "text": "Verbinde einen Ordner aus der Grünen Wolke, damit du seine Dateien im Chat verwenden oder in ein Notebook importieren kannst. Der Grünerator liest die Dateien über einen Freigabe-Link. Wenn du es erlaubst, legt er dort auch Dateien ab und räumt den Ordner auf. Das klappt mit jeder Nextcloud, nicht nur mit der Grünen Wolke: Der Freigabe-Link deiner Nextcloud funktioniert genauso."
+  },
+  {
+    "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
+    "pageTitle": "Wie binde ich die Grüne Wolke ein?",
+    "heading": "Ablegen und umsortieren erlauben",
+    "anchor": "#ablegen-und-umsortieren-erlauben",
+    "category": "Guides",
+    "text": "Der Grünerator kann in einem verbundenen Ordner neue Ordner anlegen, Dokumente und Sharepics ablegen, Dateien umbenennen und verschieben. Dafür braucht es zwei Dinge: Der Ordner ist in der Nextcloud mit Bearbeiten erlauben geteilt. Hast du ihn mit Nur anzeigen verbunden, ändere die Freigabe in der Nextcloud oder verbinde einen neuen Link. Unter Einstellungen → Wolke & Grüne Tools schaltest du an der Verbindung Grünerator darf hier ablegen und umsortieren ein. Erlaubt der Link kein Bearbeiten, sagt dir die Einstellung das. Danach gilt: Neues entsteht direkt. Ordner und Dateien legt der Grünerator ohne Rückfrage an. Ist ein Dateiname schon vergeben, bekommt die neue Datei eine Nummer, zum Beispiel „Pressemitteilung (2).docx“. Umbenennen und Verschieben fragt vorher. Du siehst eine Karte mit allen geplanten Schritten und bestätigst sie selbst. Ein Aufräumen mit vielen Schritten ist eine Karte, nicht viele. Gelöscht und überschrieben wird nie. Was weg soll, löschst du selbst in der Nextcloud. Nur deine eigenen Verbindungen. Ordner, die andere mit deinem Projekt geteilt haben, bleiben auch mit der Erlaubnis lesend."
+  },
+  {
+    "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
+    "pageTitle": "Wie binde ich die Grüne Wolke ein?",
+    "heading": "Ablegen und umsortieren erlauben",
+    "anchor": "#ablegen-und-umsortieren-erlauben",
+    "category": "Guides",
+    "text": "Dokumente landen als Word-Datei (.docx), Sharepics als PNG, je Seite eine Datei."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2511,7 +2527,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Im Chat",
     "anchor": "#im-chat",
     "category": "Guides",
-    "text": "Frag zum Beispiel „Was liegt im Wolke-Ordner Anträge?“ oder „Such in meiner Wolke nach der Datei zum Parteitag“. Wenn du eine bestimmte Datei selbst auswählen willst, öffne die Dateiauswahl mit @wolke. Du kannst einen Freigabe-Link auch in eine Chat-Nachricht einfügen oder mit @link anhängen. Der Chat prüft den Link und fragt vor dem Hinzufügen nach. Nutze bei geschützten Freigaben das Passwortfeld in den Einstellungen."
+    "text": "Frag zum Beispiel „Was liegt im Wolke-Ordner Anträge?“ oder „Such in meiner Wolke nach der Datei zum Parteitag“. Der Grünerator sucht auch im Inhalt der Dateien: „In welchem Protokoll steht etwas zum Radweg?“ Er geht dabei bis zu acht Ordnerebenen tief und durchsucht je Suche bis zu 50 Dateien, die neuesten zuerst. Bei größeren Ordnern sagt er dir, was er ausgelassen hat, und du kannst die Suche auf einen Unterordner eingrenzen. Gescannte PDFs und Fotos findet diese Suche nicht, weil sie dafür erst eine Texterkennung bräuchte. Wenn du in einem Ordner oft suchst, lege aus ihm ein Notebook an: Dort wird jede Datei einmal gelesen, auch Scans, und die Suche geht über alles. Mit eingeschaltetem Ablegen geht auch „Leg das Dokument im Ordner Presse ab“ oder „Schau dir die Ordnerstruktur an und räum sie auf“. Das Rezept @wolke-ablage sorgt dafür, dass der Grünerator erst die Struktur ansieht, dann einen Vorschlag macht und ihn erst nach deiner Bestätigung umsetzt. Wenn du eine bestimmte Datei selbst auswählen willst, öffne die Dateiauswahl mit @wolke. Du kannst einen Freigabe-Link auch in eine Chat-Nachricht einfügen oder mit @link anhängen."
+  },
+  {
+    "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
+    "pageTitle": "Wie binde ich die Grüne Wolke ein?",
+    "heading": "Im Chat",
+    "anchor": "#im-chat",
+    "category": "Guides",
+    "text": "Der Chat prüft den Link und fragt vor dem Hinzufügen nach. Nutze bei geschützten Freigaben das Passwortfeld in den Einstellungen."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2519,7 +2543,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "In Claude, ChatGPT und anderen KI-Apps",
     "anchor": "#in-claude-chatgpt-und-anderen-ki-apps",
     "category": "Guides",
-    "text": "Wenn du den Grünerator mit einem KI-Chat verbunden hast, kann dieser deine Wolke-Ordner lesen. Das ist für jeden Ordner erst einmal aus. Schalte es unter Einstellungen → Wolke & Grüne Tools an der Verbindung mit Über MCP abrufbar ein. Danach kann die KI-App den Ordner durchsehen, Dateien suchen und ihren Text lesen. Ändern oder löschen kann sie nichts. Ordner, die andere mit deinem Projekt geteilt haben, bleiben für KI-Apps gesperrt. Bedenke, dass der Text der gelesenen Dateien an den Anbieter der KI-App geht. Schalte den Zugriff deshalb nur für Ordner ein, deren Inhalt dort hin darf."
+    "text": "Wenn du den Grünerator mit einem KI-Chat verbunden hast, kann dieser deine Wolke-Ordner lesen. Das ist für jeden Ordner erst einmal aus. Schalte es unter Einstellungen → Wolke & Grüne Tools an der Verbindung mit Über MCP abrufbar ein. Danach kann die KI-App den Ordner durchsehen, Dateien suchen und ihren Text lesen. Ist an der Verbindung zusätzlich Grünerator darf hier ablegen und umsortieren an, kann sie dort auch ablegen, umbenennen und verschieben. Umbenennen und Verschieben fragt sie vorher bei dir nach. Löschen kann sie nichts. Das Vorgehen dafür steht für die KI-App im Prompt wolke-ablage. Ordner, die andere mit deinem Projekt geteilt haben, bleiben für KI-Apps gesperrt. Bedenke, dass der Text der gelesenen Dateien an den Anbieter der KI-App geht. Schalte den Zugriff deshalb nur für Ordner ein, deren Inhalt dort hin darf."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2535,7 +2559,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schritt 2: Öffentlichen Link erstellen",
     "anchor": "#schritt-2-öffentlichen-link-erstellen",
     "category": "Guides",
-    "text": "Prüfe vor der Freigabe, wer den Ordner öffnen darf. Ein öffentlicher Freigabe-Link funktioniert ohne Wolke-Konto. Ohne Passwort kann jede Person mit dem Link auf den Ordner zugreifen. Schütze den Link mit einem Passwort, wenn der Zugriff zusätzlich abgesichert sein soll. Öffne am gewählten Ordner Teilen und wähle Öffentlichen Link erstellen. Wähle Nur anzeigen."
+    "text": "Prüfe vor der Freigabe, wer den Ordner öffnen darf. Ein öffentlicher Freigabe-Link funktioniert ohne Wolke-Konto. Ohne Passwort kann jede Person mit dem Link auf den Ordner zugreifen. Schütze den Link mit einem Passwort, wenn der Zugriff zusätzlich abgesichert sein soll. Öffne am gewählten Ordner Teilen und wähle Öffentlichen Link erstellen. Wähle Nur anzeigen. Soll der Grünerator dort auch ablegen und aufräumen, wähle Bearbeiten erlauben (siehe unten)."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2583,7 +2607,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wichtige Hinweise",
     "anchor": "#wichtige-hinweise",
     "category": "Guides",
-    "text": "Die Verbindung dient zum Lesen. Wenn du den Freigabe-Link in der Grünen Wolke deaktivierst oder er abläuft, endet der Zugriff über diesen Link."
+    "text": "Die Verbindung dient zum Lesen. Schreiben ist für jeden Ordner aus, bis du es einschaltest. Wenn du den Freigabe-Link in der Grünen Wolke deaktivierst oder er abläuft, endet der Zugriff über diesen Link."
   },
   {
     "url": "/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",
@@ -2831,7 +2855,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Deine eigenen Inhalte",
     "anchor": "#deine-eigenen-inhalte",
     "category": "Guides",
-    "text": "Weil die Verbindung an deinem Konto hängt, erreicht dein Assistent auch das, was im Grünerator dir gehört: Dokumente, Tabellen und Präsentationen, Boards und Aufgaben, Notebooks, Projekte und Medien — je nachdem, wozu du beim Verbinden zugestimmt hast. „Liste meine Notebooks auf\" „Was steht in meinem Wahlkampf-Notebook zur Verkehrswende?\" „Welche Aufgaben sind bei mir noch offen?\" „Leg mir ein Dokument mit einer Rede zum Thema X an\" Beim Notebook bekommst du eine belegte Antwort samt Quellenliste zurück. Die Suche im Parteikorpus liefert dagegen die gefundenen Textstellen und keine fertig formulierte Antwort — die schreibt dein KI-Assistent selbst daraus. Das ist der Unterschied zum Grünerator-Chat, der die Synthese übernimmt. Wolke-Ordner liest dein Assistent nur, wenn du es für den Ordner unter Einstellungen → Wolke & Grüne Tools mit Über MCP abrufbar eingeschaltet hast (so geht's). „Was liegt in meinem Wolke-Ordner Anträge?\" Aktionen, die etwas löschen oder nach außen sichtbar machen, fragen immer zuerst nach. Erst nach deinem Ja werden sie ausgeführt."
+    "text": "Weil die Verbindung an deinem Konto hängt, erreicht dein Assistent auch das, was im Grünerator dir gehört: Dokumente, Tabellen und Präsentationen, Boards und Aufgaben, Notebooks, Projekte und Medien — je nachdem, wozu du beim Verbinden zugestimmt hast. „Liste meine Notebooks auf\" „Was steht in meinem Wahlkampf-Notebook zur Verkehrswende?\" „Welche Aufgaben sind bei mir noch offen?\" „Leg mir ein Dokument mit einer Rede zum Thema X an\" Beim Notebook bekommst du eine belegte Antwort samt Quellenliste zurück. Die Suche im Parteikorpus liefert dagegen die gefundenen Textstellen und keine fertig formulierte Antwort — die schreibt dein KI-Assistent selbst daraus. Das ist der Unterschied zum Grünerator-Chat, der die Synthese übernimmt. Wolke-Ordner liest dein Assistent nur, wenn du es für den Ordner unter Einstellungen → Wolke & Grüne Tools mit Über MCP abrufbar eingeschaltet hast (so geht's)."
+  },
+  {
+    "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
+    "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
+    "heading": "Deine eigenen Inhalte",
+    "anchor": "#deine-eigenen-inhalte",
+    "category": "Guides",
+    "text": "„Was liegt in meinem Wolke-Ordner Anträge?\" Hast du an der Verbindung außerdem Grünerator darf hier ablegen und umsortieren eingeschaltet, kann er dort auch ablegen und aufräumen: „Räum meinen Wolke-Ordner Presse nach Jahren auf.\" Aktionen, die etwas löschen oder nach außen sichtbar machen, fragen immer zuerst nach. Erst nach deinem Ja werden sie ausgeführt."
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
