@@ -186,11 +186,19 @@ beforeAll(async () => {
   writeFileSync(join(dir, 'site.css'), 'a{}');
   writeFileSync(join(dir, 'consent.js'), 'x');
   writeFileSync(join(dir, 'chat.js'), 'c');
+  mkdirSync(join(dir, 'bot/.vite'), { recursive: true });
+  writeFileSync(join(dir, 'bot/main-abc.js'), 'b');
+  writeFileSync(join(dir, 'bot/main-abc.css'), 'b{}');
+  writeFileSync(
+    join(dir, 'bot/.vite/manifest.json'),
+    JSON.stringify({ 'src/bot/main.tsx': { file: 'main-abc.js', css: ['main-abc.css'] } })
+  );
   writeFileSync(join(dir, 'fonts/PTSans-Regular.woff2'), 'f');
   assets = createSiteAssets({
     css: join(dir, 'site.css'),
     consent: join(dir, 'consent.js'),
     chat: join(dir, 'chat.js'),
+    botAppDir: join(dir, 'bot'),
     bundledFontsDir: join(dir, 'fonts'),
   });
 
@@ -272,7 +280,7 @@ describe('Chatbot', () => {
     expect((await get('/anna/chat')).status).toBe(404);
   });
 
-  it('every page carries the button, the script, connect-src and the privacy paragraph', async () => {
+  it('every page carries the button, the script, a same-origin frame and the privacy paragraph', async () => {
     chatbot.view.mockResolvedValue(BOT);
     for (const path of ['/anna', '/anna/themen', '/anna/impressum']) {
       const res = await get(path);
@@ -280,23 +288,53 @@ describe('Chatbot', () => {
       expect(html, path).toContain('data-site-chat-launcher');
       expect(html, path).toContain(`src="${assets.chat.href}"`);
       expect(html, path).toContain('href="/anna/chat"');
-      expect(res.headers.get('content-security-policy'), path).toContain("connect-src 'self';");
+      expect(html, path).toContain('data-src="/anna/chat?embed=1"');
+      // The page itself asks nothing: the framed chat does, so no token and no connect-src here.
+      expect(html, path).not.toContain('sig');
+      const csp = res.headers.get('content-security-policy');
+      expect(csp, path).toContain("frame-src 'self' https://www.instagram.com;");
+      expect(csp, path).not.toContain('connect-src');
     }
     expect(await (await get('/anna/datenschutz')).text()).toContain('>Chatbot<');
   });
 
-  it('without the button only the chat page loads the script', async () => {
+  it('without the button only the chat page frames the chat', async () => {
     chatbot.view.mockResolvedValue({ ...BOT, launcher: false });
     const home = await get('/anna');
     expect(await home.text()).not.toContain(assets.chat.href);
-    expect(home.headers.get('content-security-policy')).not.toContain('connect-src');
+    expect(home.headers.get('content-security-policy')).toContain(
+      'frame-src https://www.instagram.com;'
+    );
     const page = await get('/anna/chat');
     expect(page.status).toBe(200);
     const html = await page.text();
-    expect(html).toContain('data-site-chat');
-    expect(html).toContain('Hallo! Was willst du wissen?');
+    expect(html).toContain('<iframe title="Frag Anna" src="/anna/chat?embed=1"');
+    expect(html).not.toContain(assets.chat.href);
     expect(html).toContain(`href="${ORIGIN}/anna/chat"`);
-    expect(page.headers.get('content-security-policy')).toContain("connect-src 'self';");
+    expect(page.headers.get('content-security-policy')).toContain("frame-src 'self'");
+  });
+
+  it('the framed chat is the chat app with the token, framed only by the Website', async () => {
+    chatbot.view.mockResolvedValue({ ...BOT, token: '1800000000000.sig' });
+    const res = await get('/anna/chat?embed=1');
+    const html = await res.text();
+    expect(res.status).toBe(200);
+    expect(html).toContain(`src="${assets.botApp!.scriptSrc}"`);
+    expect(html).toContain('"chatPath":"/anna/chat"');
+    expect(html).toContain('"datenschutzPath":"/anna/datenschutz"');
+    expect(html).toContain('"token":"1800000000000.sig"');
+    expect(res.headers.get('cache-control')).toBe('private, max-age=300');
+    const csp = res.headers.get('content-security-policy');
+    expect(csp).toContain("frame-ancestors 'self'");
+    expect(csp).toContain("connect-src 'self';");
+  });
+
+  it('serves the chat app files and nothing beside them', async () => {
+    const js = await get(assets.botApp!.scriptSrc);
+    expect(js.status).toBe(200);
+    expect(js.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    expect((await get('/_site/bot/manifest.json')).status).toBe(404);
+    expect((await get('/_site/bot/..%2Fsite.css')).status).toBe(404);
   });
 
   it('a page the Website already has at /chat keeps that path', async () => {
@@ -356,12 +394,13 @@ describe('Chatbot', () => {
       const res = await get('/bot/frag-anna-aB12cD');
       const html = await res.text();
       expect(res.status).toBe(200);
-      expect(html).toContain('data-token="1800000000000.sig"');
-      expect(html).toContain('data-endpoint="/bot/frag-anna-aB12cD"');
-      expect(html).toContain('href="/bot/frag-anna-aB12cD/datenschutz"');
+      expect(html).toContain('"token":"1800000000000.sig"');
+      expect(html).toContain('"chatPath":"/bot/frag-anna-aB12cD"');
+      expect(html).toContain('"datenschutzPath":"/bot/frag-anna-aB12cD/datenschutz"');
       expect(html).toContain('<title>Frag Anna</title>');
-      expect(html).toContain('KI-Chatbot · Antworten können Fehler enthalten');
-      expect(html).toContain(`src="${assets.chat.href}"`);
+      expect(html).toContain(`src="${assets.botApp!.scriptSrc}"`);
+      expect(html).toContain(`href="${assets.botApp!.styleHref}"`);
+      expect(html).not.toContain(assets.chat.href);
       expect(res.headers.get('cache-control')).toBe('private, max-age=300');
     });
 

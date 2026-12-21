@@ -753,6 +753,9 @@ importers:
       '@gruenerator/chat':
         specifier: workspace:*
         version: link:../../packages/chat
+      '@tanstack/react-query':
+        specifier: ^5.108.4
+        version: 5.108.7(@types/react@19.3.0)(react@19.3.0)
       lucide-react:
         specifier: ^1.89.0
         version: 1.89.0(@types/react@19.3.0)(react@19.3.0)

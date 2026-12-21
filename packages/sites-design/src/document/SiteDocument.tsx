@@ -17,7 +17,7 @@ import { visibleBlocks } from '../model/visibility.js';
 import { SiteArticleBody } from '../site/blog/SiteArticleBody.js';
 import { SiteBlogBody } from '../site/blog/SiteBlogBody.js';
 import { ImageCreditsProvider } from '../site/ImageCredit.js';
-import { SiteChatLauncher, SiteChatPanel, type SiteChatView } from '../site/SiteChat.js';
+import { SiteChatFrame, SiteChatLauncher, type SiteChatView } from '../site/SiteChat.js';
 import { SiteBody, SiteShell } from '../site/SiteBody.js';
 import { CONTAINER } from '../site/layout.js';
 import { SiteLegalBody } from '../site/SiteLegalBody.js';
@@ -169,7 +169,7 @@ export function SiteDocument({
             <SiteShell snapshot={snapshot} links={links} visible={[]} backHome={links.home}>
               <div data-ground="paper" className="site:py-6">
                 <div className={`${CONTAINER} site:h-[max(28rem,calc(100dvh-12rem))]`}>
-                  <SiteChatPanel chat={chat} links={chatLinks} idPrefix="site-chat-page" />
+                  <SiteChatFrame chat={chat} links={chatLinks} />
                 </div>
               </div>
             </SiteShell>
@@ -195,9 +195,7 @@ export function SiteDocument({
           <SiteChatLauncher chat={chat} links={chatLinks} />
         )}
         {consentScriptSrc && <script type="module" src={consentScriptSrc} />}
-        {chat && (document === 'chat' || chat.launcher) && (
-          <script type="module" src={chat.scriptSrc} />
-        )}
+        {chat?.launcher && document !== 'chat' && <script type="module" src={chat.scriptSrc} />}
       </body>
     </html>
   );

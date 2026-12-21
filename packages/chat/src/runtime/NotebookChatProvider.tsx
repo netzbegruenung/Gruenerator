@@ -32,6 +32,8 @@ export interface NotebookChatProviderProps extends NotebookChatAdapterOptions {
   initialMessages?: readonly ThreadMessageLike[];
   /** Offer "Einfach erklären" under persisted answers (the notebook page, not embedded chats). */
   offerExplainable?: boolean;
+  /** Dictation needs a signed-in session; a public page turns it off. */
+  dictation?: boolean;
 }
 
 /**
@@ -48,6 +50,7 @@ function NotebookChatProviderInner({
   initialMessages,
   threadId: initialThreadId,
   offerExplainable = false,
+  dictation = true,
   ...adapterOptions
 }: NotebookChatProviderProps) {
   const adapter = useNotebookChatAdapter({ ...adapterOptions, threadId: initialThreadId });
@@ -72,7 +75,7 @@ function NotebookChatProviderInner({
     initialMessages,
     unstable_enableMessageQueue: MESSAGE_QUEUE_ENABLED,
     adapters: {
-      dictation: dictationAdapter,
+      ...(dictation ? { dictation: dictationAdapter } : {}),
       attachments: attachmentAdapter,
       feedback: feedbackAdapter,
       ...(historyAdapter ? { history: historyAdapter } : {}),

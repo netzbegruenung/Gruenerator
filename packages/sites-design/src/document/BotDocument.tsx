@@ -4,7 +4,7 @@ import { DEFAULT_SITE_VARIANT } from '@gruenerator/contracts';
 import { withChatbot } from '../legal/de.js';
 import { LEGAL_DRAFT_NOTICE } from '../legal/types.js';
 import { siteFontFaceCss, siteFontPreloads, type SiteFontFile } from '../model/fonts.js';
-import { SiteChatPanel, type SiteChatView } from '../site/SiteChat.js';
+import { type SiteChatView } from '../site/SiteChat.js';
 
 export type BotDocumentKind = 'chat' | 'datenschutz';
 
@@ -18,16 +18,35 @@ export interface BotDocumentProps {
   canonical: string;
   stylesheetHref: string;
   fontUrl: (file: SiteFontFile) => string;
-  scriptSrc: string;
+  /** The chat app (`apps/gruen-o-mat`, entry `src/bot/main.tsx`); the privacy page needs none. */
+  app: BotAppAssets | null;
   robots: 'index' | 'noindex';
+}
+
+export interface BotAppAssets {
+  scriptSrc: string;
+  styleHref: string;
+}
+
+/** The app's start data; `<` escaped so no value can close the script element. */
+function botConfigJson(chat: SiteChatView, chatPath: string, datenschutzPath: string): string {
+  return JSON.stringify({
+    name: chat.name,
+    greeting: chat.greeting,
+    suggestions: chat.suggestions,
+    chatPath,
+    datenschutzPath,
+    token: chat.token ?? '',
+  }).replace(/</g, '\\u003c');
 }
 
 const LOCALE = 'de-DE';
 const LINK = 'site:underline site:underline-offset-4';
 
 /**
- * A Chatbot without a Website: the chat panel on the full height of its frame, no navigation.
- * Built to be embedded as an iframe, so it always speaks German and uses the default look.
+ * A Chatbot's chat on its own (`/bot/<slug>`, `<Website>/chat?embed=1`): the Grün-O-Mat's chat
+ * app on the full height of its frame, and its privacy policy in the Sites look. Built to be
+ * embedded as an iframe, so it always speaks German.
  */
 export function BotDocument({
   document,
@@ -37,9 +56,10 @@ export function BotDocument({
   canonical,
   stylesheetHref,
   fontUrl,
-  scriptSrc,
+  app,
   robots,
 }: BotDocumentProps) {
+  if (document === 'chat' && !app) throw new Error('the chat page needs the chat app');
   const title = document === 'chat' ? chat.name : `Datenschutz – ${chat.name}`;
   const legal = withChatbot({ status: 'draft', title: 'Datenschutzerklärung', sections: [] });
   return (
@@ -53,34 +73,44 @@ export function BotDocument({
           content={robots === 'noindex' ? 'noindex, nofollow' : 'index, follow'}
         />
         <link rel="canonical" href={canonical} />
-        {siteFontPreloads(LOCALE).map((file) => (
-          <link
-            key={file}
-            rel="preload"
-            as="font"
-            type="font/woff2"
-            href={fontUrl(file)}
-            crossOrigin="anonymous"
-          />
-        ))}
-        <link rel="stylesheet" href={stylesheetHref} />
-        <style dangerouslySetInnerHTML={{ __html: siteFontFaceCss(LOCALE, fontUrl) }} />
+        {document === 'chat' ? (
+          <link rel="stylesheet" href={app?.styleHref} />
+        ) : (
+          <>
+            {siteFontPreloads(LOCALE).map((file) => (
+              <link
+                key={file}
+                rel="preload"
+                as="font"
+                type="font/woff2"
+                href={fontUrl(file)}
+                crossOrigin="anonymous"
+              />
+            ))}
+            <link rel="stylesheet" href={stylesheetHref} />
+            <style dangerouslySetInnerHTML={{ __html: siteFontFaceCss(LOCALE, fontUrl) }} />
+          </>
+        )}
       </head>
       <body>
-        <div
-          data-ground="paper"
-          className="site:flex site:h-dvh site:flex-col site:p-0 site:sm:p-4"
-        >
-          {document === 'chat' ? (
-            <main id="inhalt" className="site:min-h-0 site:flex-1">
-              <SiteChatPanel
-                chat={chat}
-                links={{ chat: chatPath, datenschutz: datenschutzPath }}
-                idPrefix="bot-chat"
-              />
-            </main>
-          ) : (
-            <main id="inhalt" className="site:min-h-0 site:flex-1 site:overflow-y-auto">
+        {document === 'chat' ? (
+          <>
+            <div id="root" />
+            <noscript>
+              <p>{`${chat.name} braucht JavaScript.`}</p>
+            </noscript>
+            <script
+              id="bot-config"
+              type="application/json"
+              dangerouslySetInnerHTML={{
+                __html: botConfigJson(chat, chatPath, datenschutzPath),
+              }}
+            />
+            <script type="module" src={app?.scriptSrc} />
+          </>
+        ) : (
+          <div data-ground="paper" className="site:flex site:min-h-dvh site:flex-col site:p-4">
+            <main id="inhalt" className="site:flex-1">
               <div className="site:max-w-prose">
                 <p>
                   <a href={chatPath} className={LINK}>
@@ -118,9 +148,8 @@ export function BotDocument({
                 ))}
               </div>
             </main>
-          )}
-        </div>
-        {document === 'chat' && <script type="module" src={scriptSrc} />}
+          </div>
+        )}
       </body>
     </html>
   );

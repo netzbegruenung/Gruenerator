@@ -47,12 +47,15 @@ function reject(res: Response, status: number, error: string): void {
   res.status(status).set('Cache-Control', 'no-store').json({ error });
 }
 
-/** A source as the visitor's page shows it. */
+/**
+ * A source as the visitor's page shows it, in the field names of a notebook citation so the
+ * chat's own source cards read it (`notebookCitationSchema`).
+ */
 export interface VisitorCitation {
   index: string;
-  title: string;
-  quote: string;
-  url: string | null;
+  document_title: string;
+  cited_text: string;
+  source_url: string | null;
 }
 
 const QUOTE_MAX = 300;
@@ -83,9 +86,9 @@ export function visitorCitations(citations: unknown): VisitorCitation[] {
     const url = text(field(c, 'source_url'));
     return {
       index: text(field(c, 'index')),
-      title: text(field(c, 'document_title')),
-      quote: plainQuote(text(field(c, 'quote')) || text(field(c, 'cited_text'))),
-      url: HTTP_URL.test(url) ? url : null,
+      document_title: text(field(c, 'document_title')),
+      cited_text: plainQuote(text(field(c, 'quote')) || text(field(c, 'cited_text'))),
+      source_url: HTTP_URL.test(url) ? url : null,
     };
   });
 }

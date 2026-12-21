@@ -229,11 +229,11 @@ describe('what a visitor receives', () => {
     ).toEqual([
       {
         index: '1',
-        title: 'Programm',
-        quote: 'Wir bauen Radwege.',
-        url: 'https://anna.de/programm',
+        document_title: 'Programm',
+        cited_text: 'Wir bauen Radwege.',
+        source_url: 'https://anna.de/programm',
       },
-      { index: '2', title: 'Notiz', quote: 'x'.repeat(300), url: null },
+      { index: '2', document_title: 'Notiz', cited_text: 'x'.repeat(300), source_url: null },
     ]);
     expect(visitorCitations('nope')).toEqual([]);
   });
@@ -246,7 +246,7 @@ describe('what a visitor receives', () => {
         quote: '# Satzung über Gebühren\n\n## § 3 Höhe\nDer Platz kostet **310 Euro**.',
       },
     ]);
-    expect(source?.quote).toBe('Satzung über Gebühren § 3 Höhe Der Platz kostet 310 Euro.');
+    expect(source?.cited_text).toBe('Satzung über Gebühren § 3 Höhe Der Platz kostet 310 Euro.');
   });
 
   it('buffers deltas and sends the final text once, before completion', () => {

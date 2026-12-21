@@ -87,6 +87,8 @@ async function expectNoViolations(html: string) {
     window.document.documentElement
   );
   const result = await axe.run(window.document, {
+    // jsdom loads no frame; the chat inside is the Grün-O-Mat app, checked on its own.
+    iframes: false,
     runOnly: {
       type: 'tag',
       values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'],

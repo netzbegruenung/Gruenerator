@@ -34,7 +34,7 @@ import { createLogger } from '../../../utils/logger.js';
 import { stockImageHandler } from '../../image/stockImage.js';
 
 import { renderBlogFeed, renderSitemap } from './blogFeeds.js';
-import { siteFontUrl, type SiteAssets } from './siteAssets.js';
+import { BOT_APP_PREFIX, siteFontUrl, type SiteAssets } from './siteAssets.js';
 import { createSitesReadLimiter, SITE_BARE_CSP, siteCsp } from './siteSecurity.js';
 
 const log = createLogger('sitePages');
@@ -205,6 +205,19 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
     });
   });
 
+  // The Chatbot app's build: content-hashed names, so every file is immutable.
+  router.get(`${BOT_APP_PREFIX}:file`, fileLimiter, (req, res) => {
+    const path = assets.botApp?.filePath(req.params.file as string);
+    if (!path) {
+      sendSiteNotFound(res);
+      return;
+    }
+    res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    res.sendFile(path, { cacheControl: false }, (err) => {
+      if (err && !res.headersSent) sendSiteNotFound(res);
+    });
+  });
+
   router.get('/_site/:asset', (req, res) => {
     const match = ASSET_PATTERN.exec(req.params.asset);
     if (!match) {
@@ -341,11 +354,14 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
       reportEmail,
       robots,
     });
-    const asks = chat !== null && (chat.launcher || input.document === 'chat');
+    // The button and the chat page frame the chat from this Website's own origin.
+    const frames = chat !== null && (chat.launcher || input.document === 'chat');
     sendCached(req, res, html, {
-      'Content-Security-Policy': siteCsp(assets.styleHash(site.snapshot.locale), [], {
-        chat: asks,
-      }),
+      'Content-Security-Policy': siteCsp(
+        assets.styleHash(site.snapshot.locale),
+        [],
+        frames ? { chat: 'frame' } : {}
+      ),
       'Content-Type': 'text/html; charset=utf-8',
     });
   }
@@ -398,8 +414,39 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
       await page('page')(req, res, next);
       return;
     }
-    if (!(await chatbot?.view(site.handle))) {
+    const view = await chatbot?.view(site.handle);
+    if (!view) {
       sendSiteNotFound(res);
+      return;
+    }
+    if (req.query.embed === '1') {
+      // The chat alone, for the frames of this Website's own pages (button and chat page).
+      if (!assets.botApp) {
+        sendChatUnavailable(res);
+        return;
+      }
+      const { html } = renderBotPage({
+        document: 'chat',
+        chat: view,
+        chatPath: site.paths.chat,
+        datenschutzPath: site.paths.datenschutz,
+        origin: site.renderOrigin,
+        stylesheetHref: assets.stylesheet.href,
+        fontUrl: siteFontUrl,
+        app: assets.botApp,
+        robots: 'noindex',
+      });
+      res
+        .status(200)
+        .set({
+          // Carries a page token that is good for 24 h: no cache may keep it longer than 5 min.
+          'Cache-Control': 'private, max-age=300',
+          'Content-Security-Policy': siteCsp(assets.styleHash('de-DE'), ["'self'"], {
+            chat: 'app',
+          }),
+          'Content-Type': 'text/html; charset=utf-8',
+        })
+        .send(html);
       return;
     }
     await sendPage(req, res, site, {
@@ -409,6 +456,17 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
   };
 
   const chatJson = json({ limit: '16kb' });
+
+  function sendChatUnavailable(res: Response): void {
+    res
+      .status(503)
+      .set({
+        'Cache-Control': 'no-store',
+        'Content-Security-Policy': SITE_BARE_CSP,
+        'Content-Type': 'text/html; charset=utf-8',
+      })
+      .send(UNAVAILABLE_HTML);
+  }
 
   /** `/bot/<slug>` and its privacy policy: a Chatbot's own page, made to sit in an iframe. */
   const botPage =
@@ -424,14 +482,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
         found = await chatbot.bySlug(slug);
       } catch (err) {
         log.warn(`[sitePages] chatbot lookup for ${slug} failed`, err);
-        res
-          .status(503)
-          .set({
-            'Cache-Control': 'no-store',
-            'Content-Security-Policy': SITE_BARE_CSP,
-            'Content-Type': 'text/html; charset=utf-8',
-          })
-          .send(UNAVAILABLE_HTML);
+        sendChatUnavailable(res);
         return;
       }
       if (!found) {
@@ -445,6 +496,11 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
         res.set('Cache-Control', 'public, max-age=60').redirect(301, `${path}${query}`);
         return;
       }
+      const app = assets.botApp;
+      if (document === 'chat' && !app) {
+        sendChatUnavailable(res);
+        return;
+      }
       const { html } = renderBotPage({
         document,
         chat: found.view,
@@ -452,7 +508,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
         origin,
         stylesheetHref: assets.stylesheet.href,
         fontUrl: siteFontUrl,
-        chatScriptSrc: assets.chat.href,
+        app,
         robots,
       });
       // helmet's X-Frame-Options would forbid every frame; frame-ancestors names who may.
@@ -465,7 +521,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
           'Content-Security-Policy': siteCsp(
             assets.styleHash('de-DE'),
             found.embedOrigins.filter((o) => EMBED_ORIGIN.test(o)),
-            { chat: document === 'chat' }
+            document === 'chat' ? { chat: 'app' } : {}
           ),
           'Content-Type': 'text/html; charset=utf-8',
         })

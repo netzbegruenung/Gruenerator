@@ -16,7 +16,7 @@ import { type SiteBlogView, type SiteDocumentKind } from './model/meta.js';
 import { sitePageOf } from './model/pages.js';
 import { type SiteBlogLinks, sitePaths } from './model/paths.js';
 import { visibleBlocks } from './model/visibility.js';
-import { BotDocument, type BotDocumentKind } from './document/BotDocument.js';
+import { BotDocument, type BotAppAssets, type BotDocumentKind } from './document/BotDocument.js';
 import { SiteDocument } from './document/SiteDocument.js';
 import { type SiteChatView } from './site/SiteChat.js';
 
@@ -26,6 +26,7 @@ export { type SiteArticle, type SiteBlogIndex } from './model/blog.js';
 export { type SiteBlogView } from './model/meta.js';
 export { SITE_FAVICON_PATH, SITE_FAVICON_SVG } from './model/favicon.js';
 export { type SiteChatView } from './site/SiteChat.js';
+export { type BotAppAssets } from './document/BotDocument.js';
 
 export interface RenderSitePageInput {
   document: SiteDocumentKind;
@@ -143,20 +144,24 @@ export function renderSitePage(input: RenderSitePageInput): { html: string } {
 
 export interface RenderBotPageInput {
   document: BotDocumentKind;
+  /** With `token` for the chat. */
   chat: SiteChatView;
-  /** `/bot/<slug>` */
+  /** `/bot/<slug>` or `<Website>/chat`: where questions are posted. */
   chatPath: string;
+  /** Defaults to `<chatPath>/datenschutz`; a Website's Chatbot links the Website's. */
+  datenschutzPath?: string;
   origin: string;
   stylesheetHref: string;
   fontUrl: (file: SiteFontFile) => string;
-  chatScriptSrc: string;
+  /** Required for `chat`. */
+  app: BotAppAssets | null;
   robots: 'index' | 'noindex';
 }
 
-/** The page of a Chatbot without a Website (`/bot/<slug>` and its privacy policy). */
+/** A Chatbot's chat on its own and its privacy policy (`/bot/<slug>`, `<Website>/chat?embed=1`). */
 export function renderBotPage(input: RenderBotPageInput): { html: string } {
   if (!ORIGIN.test(input.origin)) throw new Error('invalid origin');
-  const datenschutzPath = `${input.chatPath}/datenschutz`;
+  const datenschutzPath = input.datenschutzPath ?? `${input.chatPath}/datenschutz`;
   const markup = renderToStaticMarkup(
     createElement(BotDocument, {
       document: input.document,
@@ -166,7 +171,7 @@ export function renderBotPage(input: RenderBotPageInput): { html: string } {
       canonical: `${input.origin}${input.document === 'chat' ? input.chatPath : datenschutzPath}`,
       stylesheetHref: input.stylesheetHref,
       fontUrl: input.fontUrl,
-      scriptSrc: input.chatScriptSrc,
+      app: input.app,
       robots: input.robots,
     })
   );

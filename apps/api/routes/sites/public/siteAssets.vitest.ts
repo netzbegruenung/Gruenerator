@@ -33,6 +33,13 @@ describe('site assets', () => {
     writeFileSync(join(dir, 'site.css'), 'a{}');
     writeFileSync(join(dir, 'consent.js'), 'x');
     writeFileSync(join(dir, 'chat.js'), 'c');
+    mkdirSync(join(dir, 'bot/.vite'), { recursive: true });
+    writeFileSync(join(dir, 'bot/main-abc.js'), 'b');
+    writeFileSync(join(dir, 'bot/main-abc.css'), 'b{}');
+    writeFileSync(
+      join(dir, 'bot/.vite/manifest.json'),
+      JSON.stringify({ 'src/bot/main.tsx': { file: 'main-abc.js', css: ['main-abc.css'] } })
+    );
     writeFileSync(join(dir, 'fonts/PTSans-Regular.woff2'), 'f');
     state.gotham = join(dir, 'gotham.woff2');
     writeFileSync(state.gotham, 'g');
@@ -41,9 +48,22 @@ describe('site assets', () => {
       css: join(dir, 'site.css'),
       consent: join(dir, 'consent.js'),
       chat: join(dir, 'chat.js'),
+      botAppDir: join(dir, 'bot'),
       bundledFontsDir: join(dir, 'fonts'),
     };
     assets = createSiteAssets(paths);
+  });
+
+  it('finds the chatbot app by its manifest and serves only its own files', () => {
+    expect(assets.botApp!.scriptSrc).toBe('/_site/bot/main-abc.js');
+    expect(assets.botApp!.styleHref).toBe('/_site/bot/main-abc.css');
+    expect(assets.botApp!.filePath('main-abc.js')).toBe(join(dir, 'bot/main-abc.js'));
+    expect(assets.botApp!.filePath('.vite')).toBeNull();
+    expect(assets.botApp!.filePath('../site.css')).toBeNull();
+  });
+
+  it('without a chatbot app build the other assets still load', () => {
+    expect(createSiteAssets({ ...paths, botAppDir: join(dir, 'nope') }).botApp).toBeNull();
   });
 
   it('versions the stylesheet by its content', () => {
