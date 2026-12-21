@@ -250,10 +250,12 @@ export const userProfileSchema = z.object({
     .transform((value) => (value instanceof Date ? value.toISOString() : value)),
   /** Sharepics zur Qualitätskontrolle: null = noch nicht gefragt. */
   sharepic_quality_consent: z.boolean().nullish(),
+  /** Optional im Ausgabetyp: handgebaute Profile (Dev-Bypass, Tests) brauchen ihn nicht. */
   sharepic_quality_consent_at: z
     .union([z.string(), z.date()])
     .nullish()
-    .transform((value) => (value instanceof Date ? value.toISOString() : value)),
+    .transform((value) => (value instanceof Date ? value.toISOString() : value))
+    .optional(),
   is_admin: z.boolean().optional(),
   groups_enabled: z.boolean().default(false),
   custom_generators: z.boolean().default(false),

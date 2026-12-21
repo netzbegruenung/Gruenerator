@@ -91,6 +91,8 @@ const PrivacyTab = () => {
 
   const aiConsentAt = useAuthStore((s) => s.user?.ai_consent_at ?? null);
   const setAiConsent = useAuthStore((s) => s.setAiConsent);
+  const sharepicQualityConsent = useAuthStore((s) => s.user?.sharepic_quality_consent === true);
+  const setSharepicQualityConsent = useAuthStore((s) => s.setSharepicQualityConsent);
 
   const [view, setView] = useState<PrivacyView | null>(null);
   const manageButtons = useRef<Partial<Record<PrivacyView, HTMLButtonElement | null>>>({});
@@ -177,6 +179,18 @@ const PrivacyTab = () => {
             .
           </p>
         </div>
+
+        <SettingsRow id="datenschutz.sharepic-qualitaet">
+          <Switch
+            checked={sharepicQualityConsent}
+            onCheckedChange={(checked) =>
+              void setSharepicQualityConsent(checked).then((ok) => {
+                if (ok && !checked) toast.success('Alle gespeicherten Kopien sind gelöscht.');
+              })
+            }
+            aria-label="Sharepics zur Qualitätskontrolle speichern"
+          />
+        </SettingsRow>
       </SettingsSection>
 
       <SettingsSection title="Deine Daten">
