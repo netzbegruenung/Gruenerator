@@ -8,6 +8,7 @@ import {
   SITE_CHATBOT_PROBLEM_MESSAGES,
   SITE_CHATBOT_VOICE_LABEL,
   type SiteChatbot,
+  type SiteChatbotFaqEntry,
   siteChatbotModelSchema,
   type SiteChatbotResponse,
   type SiteChatbotSettings,
@@ -177,6 +178,73 @@ function EmbedFields({
   );
 }
 
+/** Feste Antworten: je Eintrag eine Frage und die Antwort, die der Chatbot darauf gibt. */
+function FaqFields({
+  id,
+  faq,
+  onChange,
+}: {
+  id: string;
+  faq: SiteChatbotFaqEntry[];
+  onChange: (faq: SiteChatbotFaqEntry[]) => void;
+}) {
+  const update = (index: number, entry: Partial<SiteChatbotFaqEntry>) =>
+    onChange(faq.map((e, i) => (i === index ? { ...e, ...entry } : e)));
+  return (
+    <fieldset className="grid gap-sm">
+      <legend className="mb-xs font-semibold text-foreground">Feste Antworten</legend>
+      <p className={HINT}>
+        Was der Chatbot auf bestimmte Fragen sicher sagen soll, etwa Sprechstunde, Termine oder
+        Mitgliedschaft. Sie gelten als maßgeblich. Höchstens {SITE_CHATBOT_LIMITS.faqMax}.
+      </p>
+      {faq.map((entry, index) => (
+        <div
+          // Controlled inputs, entries carry no id; the position is the identity.
+          // eslint-disable-next-line react/no-array-index-key
+          key={index}
+          className="grid gap-xs rounded-lg border border-grey-200 p-sm dark:border-grey-700"
+        >
+          <Label htmlFor={`${id}-faq-${index}-q`}>Frage {index + 1}</Label>
+          <Input
+            id={`${id}-faq-${index}-q`}
+            value={entry.question}
+            maxLength={SITE_CHATBOT_LIMITS.faqQuestionMaxChars}
+            required
+            onChange={(e) => update(index, { question: e.target.value })}
+          />
+          <Label htmlFor={`${id}-faq-${index}-a`}>Antwort</Label>
+          <Textarea
+            id={`${id}-faq-${index}-a`}
+            value={entry.answer}
+            maxLength={SITE_CHATBOT_LIMITS.faqAnswerMaxChars}
+            rows={3}
+            required
+            onChange={(e) => update(index, { answer: e.target.value })}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            className="justify-self-start"
+            onClick={() => onChange(faq.filter((_, i) => i !== index))}
+          >
+            Frage {index + 1} entfernen
+          </Button>
+        </div>
+      ))}
+      {faq.length < SITE_CHATBOT_LIMITS.faqMax && (
+        <Button
+          type="button"
+          variant="outline"
+          className="justify-self-start"
+          onClick={() => onChange([...faq, { question: '', answer: '' }])}
+        >
+          Feste Antwort hinzufügen
+        </Button>
+      )}
+    </fieldset>
+  );
+}
+
 export function ChatbotForm({
   data,
   siteTitle,
@@ -214,8 +282,8 @@ export function ChatbotForm({
     <div className="grid gap-md">
       <p className={HINT}>
         {onSite ? 'Besucher*innen deiner Website' : 'Besucher*innen'} stellen Fragen und bekommen
-        Antworten mit Quellen, nur aus den Notebooks, die du hier freigibst. Fragen werden nicht
-        gespeichert, nur gezählt.
+        Antworten mit Quellen, nur aus dem, was du hier freigibst. Fragen werden nicht gespeichert,
+        nur gezählt.
       </p>
       {chatbot?.enabled && chatbot.problem && (
         <p role="status" className="text-sm font-semibold text-red-700 dark:text-red-400">
@@ -308,6 +376,26 @@ export function ChatbotForm({
             })}
           </fieldset>
         )}
+
+        {onSite && (
+          <div className="grid gap-xs">
+            <div className="flex items-center justify-between gap-sm">
+              <Label htmlFor={`${id}-site-content`}>Inhalte der Website als Quelle</Label>
+              <Switch
+                id={`${id}-site-content`}
+                checked={form.use_site_content}
+                aria-describedby={`${id}-site-content-hint`}
+                onCheckedChange={(on) => set('use_site_content', on)}
+              />
+            </div>
+            <p id={`${id}-site-content-hint`} className={HINT}>
+              Seiten und Blogartikel deiner veröffentlichten Website. Sie werden beim
+              Veröffentlichen eingelesen und zählen nicht zu den Notebooks.
+            </p>
+          </div>
+        )}
+
+        <FaqFields id={id} faq={form.faq} onChange={(faq) => set('faq', faq)} />
 
         <div className="grid gap-xs">
           <Label htmlFor={`${id}-name`}>Name</Label>

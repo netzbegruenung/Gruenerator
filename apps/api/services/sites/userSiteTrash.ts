@@ -218,7 +218,14 @@ export async function removeSiteSideStores(query: SiteQuery, id: string): Promis
  * site keeps its draft.
  */
 export async function purgeUserSite(id: string, cutoff: Date | null): Promise<boolean> {
+  // The Chatbot row goes with the site (FK cascade); its sources notebook would stay behind.
+  const { chatbotForSite } = await import('./chatbot/siteChatbots.js');
+  const chatbot = await chatbotForSite(id);
   if ((await deleteTrashedRow(USER_SITE_TRASH, id, cutoff)) === null) return false;
+  if (chatbot) {
+    const { removeChatbotSources } = await import('./chatbot/botSources.js');
+    await removeChatbotSources(chatbot);
+  }
   await closeSiteRooms([id]);
   const db = getPostgresInstance();
   await removeSiteSideStores((text, params) => db.query(text, params), id);

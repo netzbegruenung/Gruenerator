@@ -235,6 +235,8 @@ export function describeChatbot(site: Site | null, data: SiteChatbotResponse) {
     })),
     knopf_auf_jeder_seite: bot.show_launcher,
     kontakt: bot.contact_url,
+    ...(bot.site ? { website_als_quelle: bot.use_site_content } : {}),
+    feste_antworten: bot.faq.map((e) => ({ frage: e.question, antwort: e.answer })),
     link: bot.url,
     ...(bot.url ? { chat_seite: bot.url } : {}),
     einbetten_auf: bot.embed_origins,
@@ -339,6 +341,8 @@ const FIELD_NAMES: Record<string, string> = {
   notebook_ids: 'notebooks',
   show_launcher: 'knopf_auf_jeder_seite',
   contact_url: 'kontakt',
+  use_site_content: 'website_als_quelle',
+  faq: 'feste_antworten',
 };
 
 export function makeChatbotSetTool(ctx: PersonalToolCtx): Tool {
@@ -347,7 +351,7 @@ export function makeChatbotSetTool(ctx: PersonalToolCtx): Tool {
     description: `Richtet einen Chatbot ein oder ändert ihn. Er beantwortet Fragen von Besucher*innen, nur aus den Notebooks, die hier freigegeben werden, mit Quellen. Drei Wege: ohne chatbot und site (und ohne geöffnete Website) entsteht ein eigenständiger Chatbot ohne Website (name ist dann Pflicht), erreichbar unter grsites.de/bot/<Name>-<Kürzel> und per iframe einbettbar; mit chatbot (Name oder Kürzel) ändert sich ein bestehender; mit site der Chatbot dieser Website (Knopf auf jeder Seite und <Website>/chat, sobald sie veröffentlicht ist). Eigenständige nur die Inhaber*in, der einer Website nur ihre Admins. Nur die genannten Felder ändern sich; ein neuer Chatbot bekommt für den Rest die Vorgaben (eingeschaltet, Stimme assistant, Modell gemma_balanced, Knopf auf jeder Seite).
 
 Felder:
-- "notebooks": Ids oder Namen aus "verfuegbare_notebooks" (eigene) und "verfuegbare_system_notebooks" (Parteiprogramm, Landesverband … für das Land der Person) von chatbot_lesen, zusammen höchstens ${SITE_CHATBOT_LIMITS.notebooksMax}; die Liste ersetzt die bisherige. ALLES in diesen Notebooks kann Besucher*innen als Quelle gezeigt werden: nenne der Person vorher, welche du freigibst. Ohne Notebook antwortet der Chatbot nicht.
+- "notebooks": Ids oder Namen aus "verfuegbare_notebooks" (eigene) und "verfuegbare_system_notebooks" (Parteiprogramm, Landesverband … für das Land der Person) von chatbot_lesen, zusammen höchstens ${SITE_CHATBOT_LIMITS.notebooksMax}; die Liste ersetzt die bisherige. ALLES in diesen Notebooks kann Besucher*innen als Quelle gezeigt werden: nenne der Person vorher, welche du freigibst. Ohne Notebook, feste Antworten oder Website als Quelle antwortet der Chatbot nicht.
 - "einbetten_auf": Domains, die den Chatbot per iframe einbetten dürfen, z. B. "https://beispiel.de" (nur Domain, ohne Pfad; die Liste ersetzt die bisherige, höchstens ${SITE_CHATBOT_LIMITS.embedOriginsMax}). Die Antwort enthält dann das fertige iframe.
 - "eingeschaltet": false nimmt ihn vom Netz, die Einstellungen bleiben.
 - "name" (höchstens 60 Zeichen), "begruessung" (erster Satz im Chat, höchstens 300), "vorschlaege" (bis zu ${SITE_CHATBOT_LIMITS.suggestionsMax} Beispielfragen, je höchstens 120 Zeichen; die Liste ersetzt die bisherige).
@@ -356,6 +360,8 @@ Felder:
 - "anweisungen": Hinweise zu Ton und Schwerpunkten, höchstens 500 Zeichen. Kein Wissen hineinschreiben: Fakten kommen nur aus den Notebooks.
 - "knopf_auf_jeder_seite": false zeigt keinen Knopf (nur bei Chatbots einer Website wirksam).
 - "kontakt": wohin der Kontakt-Knopf im Chat führt, ein https-Link (z. B. Kontaktseite) oder eine E-Mail-Adresse; "" entfernt ihn. Leer nimmt der Chatbot einer Website die E-Mail-Adresse der Website. Besucher*innen sehen den Knopf, wenn der Chatbot etwas nicht beantworten kann.
+- "website_als_quelle": nur beim Chatbot einer Website; true liest Seiten und Blogartikel der veröffentlichten Website als weitere Quelle ein (zählt nicht zu den Notebooks; ein neuer Website-Chatbot hat es an). Damit antwortet er auch ganz ohne Notebook.
+- "feste_antworten": bis zu ${SITE_CHATBOT_LIMITS.faqMax} Paare {frage, antwort}, die der Chatbot als maßgeblich nimmt (Sprechstunde, Termine, Mitgliedschaft); die Liste ersetzt die bisherige, [] entfernt alle.
 
 Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die Oberfläche zeigt ihr den Aufruf, und sie erlaubt oder lehnt ab. Die Antwort sagt, ob er antwortet, und sonst warum nicht.`,
     inputSchema: z.object({
@@ -371,6 +377,11 @@ Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die
       notebooks: z.array(NOTEBOOK_REF).optional().describe('Ids oder Namen eigener Notebooks'),
       knopf_auf_jeder_seite: z.boolean().optional(),
       kontakt: z.string().optional().describe('https-Link oder E-Mail-Adresse; "" entfernt'),
+      website_als_quelle: z.boolean().optional(),
+      feste_antworten: z
+        .array(z.object({ frage: z.string(), antwort: z.string() }))
+        .optional()
+        .describe('Frage-Antwort-Paare, ersetzt die bisherige Liste'),
       einbetten_auf: z.array(z.string()).optional().describe('Domains, die einbetten dürfen'),
     }),
     execute: async (args) => {
@@ -443,6 +454,10 @@ Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die
         notebook_ids: notebookIds,
         show_launcher: args.knopf_auf_jeder_seite ?? base.show_launcher,
         contact_url: args.kontakt ?? base.contact_url,
+        use_site_content: args.website_als_quelle ?? base.use_site_content,
+        faq: args.feste_antworten
+          ? args.feste_antworten.map((e) => ({ question: e.frage, answer: e.antwort }))
+          : base.faq,
         embed_origins: embedOrigins,
       };
       const parsed = siteChatbotSettingsSchema.safeParse(next);

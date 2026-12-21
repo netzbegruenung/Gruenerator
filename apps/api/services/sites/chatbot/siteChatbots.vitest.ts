@@ -41,6 +41,11 @@ vi.mock('../../../database/services/NotebookQdrantHelper.js', () => ({
   },
 }));
 vi.mock('./botAccess.js', () => ({ chatbotProblem: async () => null }));
+const sources = vi.hoisted(() => ({
+  syncChatbotSources: vi.fn(async (_id: string) => {}),
+  removeChatbotSources: vi.fn(async (_row: unknown) => {}),
+}));
+vi.mock('./botSources.js', () => sources);
 vi.mock('../../user/ProfileService.js', () => ({
   getProfileService: () => ({ getProfileById: async () => ({ locale: h.locale }) }),
 }));
@@ -67,6 +72,8 @@ const SETTINGS: SiteChatbotSettings = {
   notebook_ids: [],
   show_launcher: true,
   contact_url: '',
+  use_site_content: false,
+  faq: [],
   embed_origins: [],
 };
 
@@ -85,6 +92,10 @@ const ROW = {
   name: 'Frag Anna',
   show_launcher: true,
   contact_url: '',
+  use_site_content: false,
+  faq: [],
+  source_notebook_id: null as string | null,
+  source_docs: {},
   suggestions: [] as string[],
   created_at: new Date(0),
   updated_at: new Date(0),
@@ -112,7 +123,7 @@ describe('saveChatbot: notebooks', () => {
   it('drops silently an id that was stored but is no longer the saver’s own', async () => {
     own('mine');
     // update().returning(), recentChatbotUsage()
-    h.results = [[{ ...ROW, notebook_ids: ['mine'] }], []];
+    h.results = [[{ ...ROW, notebook_ids: ['mine'] }], [], []];
     const result = await store.saveChatbot(
       { ...ROW, notebook_ids: ['mine', 'gone', 'theirs'] } as Row,
       'u1',
@@ -138,7 +149,7 @@ describe('saveChatbot: notebooks', () => {
   });
 
   it('accepts a system notebook of the saver’s audience and refuses the other country’s', async () => {
-    h.results = [[{ ...ROW, notebook_ids: ['gruene-de-system'] }], []];
+    h.results = [[{ ...ROW, notebook_ids: ['gruene-de-system'] }], [], []];
     const ok = await store.saveChatbot(ROW as Row, 'u1', {
       ...SETTINGS,
       notebook_ids: ['gruene-de-system'],
@@ -157,7 +168,7 @@ describe('saveChatbot: notebooks', () => {
     own('mine');
     h.notebooks.set('old-owner', { id: 'old-owner', user_id: 'u0' });
     // ownerBotCount, update().returning(), recentChatbotUsage(), siteOf()
-    h.results = [[{ n: 0 }], [{ ...ROW, owner_user_id: 'u2', site_id: 's1' }], [], []];
+    h.results = [[{ n: 0 }], [{ ...ROW, owner_user_id: 'u2', site_id: 's1' }], [], [], []];
     const result = await store.saveChatbot(
       { ...ROW, owner_user_id: 'u0', site_id: 's1', notebook_ids: ['old-owner'] } as Row,
       'u2',
@@ -178,7 +189,7 @@ describe('createChatbot', () => {
 
   it('normalizes the embed origins and drops duplicates', async () => {
     // ownerBotCount, insert().returning(), recentChatbotUsage()
-    h.results = [[{ n: 0 }], [ROW], []];
+    h.results = [[{ n: 0 }], [ROW], [], []];
     const result = await store.createChatbot('u1', {
       ...SETTINGS,
       embed_origins: ['Beispiel.DE', 'https://beispiel.de/', 'http://localhost:5173'],
@@ -192,6 +203,7 @@ describe('createChatbot', () => {
       contact_url: 'mailto:anna@beispiel.de',
     });
     expect(written('values')?.slug_suffix).toMatch(/^[a-zA-Z0-9]{6}$/);
+    expect(sources.syncChatbotSources).toHaveBeenCalledWith(ROW.id);
   });
 
   it.each(['http://beispiel.de', 'https://beispiel.de/pfad', 'javascript:alert(1)', 'nodot'])(
@@ -232,8 +244,10 @@ describe('accessChatbot', () => {
 
 describe('removeChatbot', () => {
   it('keeps today’s counters, so deleting and recreating resets no daily limit', async () => {
-    h.results = [[{ id: 'bot-1' }], undefined];
+    // chatbotById(), delete().returning(), usage delete
+    h.results = [[ROW], [{ id: 'bot-1' }], undefined];
     expect(await store.removeChatbot('bot-1')).toBe(true);
+    expect(sources.removeChatbotSources).toHaveBeenCalledWith(ROW);
     const usageDelete = h.calls.filter((c) => c.method === 'where').at(-1)!;
     const { sql: text, params } = new PgDialect().sqlToQuery(usageDelete.args[0] as never);
     expect(text).toContain('"chatbot_id" = $1');
