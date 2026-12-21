@@ -990,6 +990,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
     "pageTitle": "Sharepics erstellen und bearbeiten",
+    "heading": "Im Video",
+    "anchor": "#im-video",
+    "category": "Guides",
+    "text": "In knapp einer Minute siehst du, wie du im Chat zu einer Fahrradtour einlädst, den Treffpunkt korrigierst und im Studio die Überschrift änderst. Danach lädst du das Sharepic als PNG herunter. Das Video hat eingeblendete Untertitel. Die Stimme ist mit Grünerator Voice KI-generiert."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
     "heading": "In der App",
     "anchor": "#in-der-app",
     "category": "Guides",
@@ -3033,7 +3041,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Videoguides",
     "anchor": "",
     "category": "Guides",
-    "text": "Jedes Video dauert etwa eine Minute und zeigt eine Funktion am echten Bildschirm. Die Videos haben eingeblendete Untertitel, die Stimme ist mit Grünerator Voice KI-generiert. Zum Guide Zum Guide Zum Guide Zum Guide"
+    "text": "Jedes Video dauert etwa eine Minute und zeigt eine Funktion am echten Bildschirm. Die Videos haben eingeblendete Untertitel, die Stimme ist mit Grünerator Voice KI-generiert. Zum Guide Zum Guide Zum Guide Zum Guide Zum Guide"
   },
   {
     "url": "/docs/guides/weitere-tools/text-vertonen",
