@@ -33,6 +33,10 @@ export const SITE_CHATBOT_LIMITS = {
    * jede Quelle eine eigene Suche je Frage kostet und die Antwort aus wenigen Quellen besser wird.
    */
   notebooksMax: 3,
+  /** Verlauf einer Folgefrage: so viele Frage-Antwort-Paare, je Text gekürzt (#6811). */
+  historyPairsMax: 3,
+  historyQuestionMaxChars: 300,
+  historyAnswerMaxChars: 600,
   suggestionsMax: 4,
 } as const;
 
@@ -229,9 +233,24 @@ export const chatbotListResponseSchema = z.object({
 });
 export type ChatbotListResponse = z.infer<typeof chatbotListResponseSchema>;
 
-/** Body von `POST <Website>/chat` und `POST /bot/<slug>`: die Frage und das Seiten-Zeichen. Verlauf, Notebook und Modell wählt der Server. */
+/** Eine frühere Runde im Gespräch: Frage der Besucher*in und die Antwort, die sie gesehen hat. */
+export const publicSiteChatbotTurnSchema = z.object({
+  question: z.string().trim().min(1).max(SITE_CHATBOT_LIMITS.historyQuestionMaxChars),
+  answer: z.string().trim().min(1).max(SITE_CHATBOT_LIMITS.historyAnswerMaxChars),
+});
+export type PublicSiteChatbotTurn = z.infer<typeof publicSiteChatbotTurnSchema>;
+
+/**
+ * Body von `POST <Website>/chat` und `POST /bot/<slug>`: die Frage, die letzten Runden und das
+ * Seiten-Zeichen. Notebook und Modell wählt der Server. Der Verlauf kommt vom Browser und wird nie
+ * gespeichert: er dient nur dazu, eine Folgefrage zu verstehen (Suchanfrage und Antwortkontext).
+ */
 export const publicSiteChatbotQuestionSchema = z.object({
   question: z.string().trim().min(1).max(SITE_CHATBOT_LIMITS.questionMaxChars),
+  history: z
+    .array(publicSiteChatbotTurnSchema)
+    .max(SITE_CHATBOT_LIMITS.historyPairsMax)
+    .default([]),
   /** Das signierte Zeichen der Seite (`data-token`); ohne gültiges antwortet der Chatbot nicht. */
   token: z.string().max(200),
 });

@@ -5,10 +5,12 @@
  * und ohne irgendetwas von der Frage zu speichern oder zu protokollieren.
  */
 import {
+  type PublicSiteChatbotTurn,
   SITE_CHATBOT_MESSAGES,
   type SiteChatbotModel,
   publicSiteChatbotQuestionSchema,
 } from '@gruenerator/contracts';
+import { type ModelMessage } from 'ai';
 
 import { handleNotebookStream } from '../../../routes/chat/notebookStreamCore.js';
 import {
@@ -16,7 +18,7 @@ import {
   type SSEEventType,
   SSEWriter,
 } from '../../../routes/chat/services/sseHelpers.js';
-import { screenInput } from '../../../routes/gruenomat/topicGuard.js';
+import { containsPromptLeakage, screenInput } from '../../../routes/gruenomat/topicGuard.js';
 import { createLogger } from '../../../utils/logger.js';
 import { runWithUsageContext } from '../../../utils/usageContext.js';
 
@@ -131,6 +133,27 @@ function answerWithoutModel(res: Response, answer: string): void {
   sse.end();
 }
 
+/**
+ * The turns of an earlier conversation, as the visitor's browser sends them (#6811). A visitor
+ * controls every word, the "assistant" turns included, so each text goes through the same screen
+ * as a question, and the answers also through the leak check. One bad turn drops the whole
+ * history: the question is then answered on its own, never with a half-trusted context. Returns
+ * the model messages; the texts are never logged.
+ */
+export function historyMessages(history: readonly PublicSiteChatbotTurn[]): ModelMessage[] {
+  const clean = history.every(
+    (turn) =>
+      !screenInput(turn.question).blocked &&
+      !screenInput(turn.answer).blocked &&
+      !containsPromptLeakage(turn.answer)
+  );
+  if (!clean) return [];
+  return history.flatMap((turn): ModelMessage[] => [
+    { role: 'user', content: turn.question },
+    { role: 'assistant', content: turn.answer },
+  ]);
+}
+
 export async function answerChatbotQuestion(
   req: Request,
   res: Response,
@@ -143,7 +166,7 @@ export async function answerChatbotQuestion(
   }
   const parsed = publicSiteChatbotQuestionSchema.safeParse(req.body);
   if (!parsed.success) return reject(res, 400, CHATBOT_MESSAGES.invalid);
-  const { question } = parsed.data;
+  const { question, history } = parsed.data;
   const chatbotId = bot.row.id;
 
   const visitor = await consumeVisitorQuestion(chatbotId, req.ip ?? 'unknown');
@@ -163,6 +186,10 @@ export async function answerChatbotQuestion(
     return reject(res, 429, CHATBOT_MESSAGES.botDay);
   }
 
+  const earlier = historyMessages(history);
+  if (earlier.length === 0 && history.length > 0) {
+    log.info(`[siteChatbot] ${chatbotId}: history dropped (blocked turn)`);
+  }
   // Own notebooks search as one scope under the first, released system notebooks join it; with
   // system notebooks alone the core's multi-collection path searches exactly those.
   const sources =
@@ -183,7 +210,7 @@ export async function answerChatbotQuestion(
       handleNotebookStream({
         req,
         res,
-        messages: [{ role: 'user', content: question }],
+        messages: [...earlier, { role: 'user', content: question }],
         ...sources,
         userId: bot.ownerId,
         mode: 'fast',
