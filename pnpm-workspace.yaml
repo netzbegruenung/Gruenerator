@@ -441,6 +441,14 @@ auditConfig:
     # apps/web or services/hocuspocus. A floor is impossible (no fix). Re-check
     # 2026-12-02; drop once picomatch ships a fix.
     - GHSA-fc5q-39xc-vjpf
+    # plist <5.0.1 uncontrolled recursion in the binary parser (GHSA-rwwr-mcmf-whxp).
+    # Only apps/mobile build tooling carries plist 3.1.1: @expo/config-plugins →
+    # xcode → simple-plist (prebuild) and @react-native-vector-icons/common's
+    # `rnvi-update-plist` script. Both read the project's own Info.plist, never
+    # outside input, and no app bundle loads plist. plist 5 is ESM-only while
+    # both consumers `require()` ^3, so a floor would break prebuild. Re-check
+    # 2027-01-21; drop once Expo moves to plist 5.
+    - GHSA-rwwr-mcmf-whxp
 
 # Moved here from package.json's `pnpm.overrides`. scripts/sync-pnpm-overrides.mjs
 # and scripts/check-override-ranges.mjs read this block.
