@@ -27,8 +27,20 @@ function BotApp({ config }: { config: BotConfig }) {
   );
 }
 
+/** `theme=auto`: follow the device, also when it switches while the chat is open. */
+function followDeviceTheme(): void {
+  const dark = window.matchMedia('(prefers-color-scheme: dark)');
+  const apply = () => {
+    if (dark.matches) document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.removeAttribute('data-theme');
+  };
+  apply();
+  dark.addEventListener('change', apply);
+}
+
 const root = document.getElementById('root');
 const config = readBotConfig(document);
+if (config?.theme === 'auto') followDeviceTheme();
 if (root && config) {
   useChatConfigStore.getState().configure({
     fetch: createVisitorFetch(config),

@@ -3,6 +3,28 @@
  * loads the chat frame (`<Website>/chat?embed=1`) the first time the panel opens.
  */
 
+/** The greeting bubble shows this long after the page loads. */
+export const BUBBLE_DELAY_MS = 4000;
+/** Closed once, the bubble stays away for the rest of the visit (this tab). */
+const BUBBLE_DISMISSED_KEY = 'site-chat-bubble-dismissed';
+
+function bubbleDismissed(): boolean {
+  try {
+    return sessionStorage.getItem(BUBBLE_DISMISSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function dismissBubble(bubble: HTMLElement): void {
+  bubble.hidden = true;
+  try {
+    sessionStorage.setItem(BUBBLE_DISMISSED_KEY, '1');
+  } catch {
+    // Without storage it comes back on the next page; nothing else breaks.
+  }
+}
+
 /** Wires the launcher; returns how to open its panel (for the block „Chat“), or null. */
 function wireLauncher(launcher: HTMLElement): (() => void) | null {
   const open = launcher.querySelector<HTMLAnchorElement>('[data-chat-open]');
@@ -11,7 +33,9 @@ function wireLauncher(launcher: HTMLElement): (() => void) | null {
   if (!open || !panel || !frame) return null;
   open.setAttribute('role', 'button');
   open.setAttribute('aria-expanded', 'false');
+  const bubble = launcher.querySelector<HTMLElement>('[data-chat-bubble]');
   const setOpen = (next: boolean) => {
+    if (next && bubble) dismissBubble(bubble);
     if (next && !frame.getAttribute('src')) frame.src = frame.dataset.src ?? '';
     panel.hidden = !next;
     open.setAttribute('aria-expanded', String(next));
@@ -29,6 +53,14 @@ function wireLauncher(launcher: HTMLElement): (() => void) | null {
       setOpen(false);
     }
   });
+  if (bubble && !bubbleDismissed()) {
+    launcher
+      .querySelector('[data-chat-bubble-close]')
+      ?.addEventListener('click', () => dismissBubble(bubble));
+    setTimeout(() => {
+      if (panel.hidden && !bubbleDismissed()) bubble.hidden = false;
+    }, BUBBLE_DELAY_MS);
+  }
   return () => setOpen(true);
 }
 
