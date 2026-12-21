@@ -110,6 +110,9 @@ async function toBgr(image: Buffer): Promise<BgrFrame> {
     .removeAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
+  // sharp hands out greyscale as 3 channels too; anything else would be a garbled
+  // frame without a face in it, so it fails closed (photo_unreadable).
+  if (info.channels !== 3) throw new Error(`unexpected ${info.channels} channels`);
   const bgr = new Uint8Array(data.length);
   for (let i = 0; i < data.length; i += 3) {
     bgr[i] = data[i + 2];
@@ -213,10 +216,16 @@ export async function captureSharepicSample(
     }
 
     // Consent is read again in the INSERT: a revocation during the face check wins.
+    // FOR SHARE makes it a read of the latest row, not of the statement snapshot:
+    // a revocation committing meanwhile is waited for and seen, and one that comes
+    // later waits for this INSERT, so its DELETE sees the row.
     const inserted = (await pg.query(
       `INSERT INTO sharepic_quality_samples (canvas_id, user_id, variant)
        SELECT $1::uuid, $2::uuid, $3::jsonb
-       WHERE EXISTS (SELECT 1 FROM profiles WHERE id = $2::uuid AND sharepic_quality_consent = true)
+       WHERE EXISTS (
+         SELECT 1 FROM profiles WHERE id = $2::uuid AND sharepic_quality_consent = true
+         FOR SHARE
+       )
        ON CONFLICT (canvas_id) DO NOTHING
        RETURNING canvas_id`,
       [canvasId, userId, JSON.stringify(variant)]
@@ -264,7 +273,9 @@ function decodeCursor(cursor: string): { createdKey: string; canvasId: string } 
 
 /**
  * Newest first, without the person. A sharepic in the Papierkorb drops out at
- * once (the join), its row goes with the purge (FK cascade).
+ * once (the join), its row goes with the purge (FK cascade). So does the copy
+ * of a person who revoked, should the delete at revocation have failed — the
+ * sweep then removes it.
  */
 export async function listSharepicSamples(
   cursorText: string | null
@@ -275,6 +286,7 @@ export async function listSharepicSamples(
      FROM sharepic_quality_samples s
      JOIN collaborative_documents d
        ON d.id = s.canvas_id AND d.deleted_at IS NULL AND d.is_deleted = false
+     JOIN profiles p ON p.id = s.user_id AND p.sharepic_quality_consent = true
      WHERE s.created_at >= NOW() - ($1::int * INTERVAL '1 day')
        AND ($2::timestamptz IS NULL OR (s.created_at, s.canvas_id) < ($2::timestamptz, $3::uuid))
      ORDER BY s.created_at DESC, s.canvas_id DESC
@@ -300,10 +312,14 @@ export async function sweepExpiredSharepicSamples(): Promise<number> {
   const rows = (await getPostgresInstance().query(
     `DELETE FROM sharepic_quality_samples
      WHERE created_at < NOW() - ($1::int * INTERVAL '1 day')
+        OR NOT EXISTS (
+          SELECT 1 FROM profiles p
+          WHERE p.id = sharepic_quality_samples.user_id AND p.sharepic_quality_consent = true
+        )
      RETURNING canvas_id`,
     [RETENTION_DAYS]
   )) as Array<{ canvas_id: string }>;
-  if (rows.length > 0) log.info(`[sweep] deleted ${rows.length} expired samples`);
+  if (rows.length > 0) log.info(`[sweep] deleted ${rows.length} expired or revoked samples`);
   return rows.length;
 }
 

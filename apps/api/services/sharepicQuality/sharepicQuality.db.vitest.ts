@@ -230,6 +230,42 @@ describe.skipIf(!url)('sharepic_quality_samples gegen Postgres', () => {
     expect(await count()).toBe(0);
   });
 
+  it('a revocation committing while the INSERT runs wins', async () => {
+    const user = await newUser(true);
+    const revoker = await pool.connect();
+    try {
+      await revoker.query('BEGIN');
+      await revoker.query(`UPDATE profiles SET sharepic_quality_consent = false WHERE id = $1`, [
+        user,
+      ]);
+      // The capture's first read still sees consent; its INSERT has to wait for the lock.
+      const pending = capture(user);
+      for (let i = 0; i < 100; i++) {
+        const waiting = await pool.query(
+          `SELECT 1 FROM pg_stat_activity
+           WHERE wait_event_type = 'Lock' AND query LIKE 'INSERT INTO sharepic_quality_samples%'`
+        );
+        if (waiting.rowCount) break;
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      await revoker.query('COMMIT');
+      expect((await pending).out).toBe('no_consent');
+    } finally {
+      revoker.release();
+    }
+    expect(await count()).toBe(0);
+  });
+
+  it('hides and sweeps copies whose person no longer consents', async () => {
+    const user = await newUser(true);
+    await capture(user);
+    // A revocation whose delete failed: consent is off, the copy is still there.
+    await pool.query(`UPDATE profiles SET sharepic_quality_consent = false WHERE id = $1`, [user]);
+    expect((await listSharepicSamples(null)).items).toHaveLength(0);
+    expect(await sweepExpiredSharepicSamples()).toBe(1);
+    expect(await count()).toBe(0);
+  });
+
   it('sweeps copies older than the retention period', async () => {
     const user = await newUser(true);
     const { canvasId } = await capture(user);

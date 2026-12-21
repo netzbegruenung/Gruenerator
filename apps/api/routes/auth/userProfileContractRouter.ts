@@ -178,10 +178,18 @@ export const userProfileContractRouter = s.router(userProfileContract, {
         await forgetStartSuggestions(user.id);
       }
       // Widerruf löscht die gespeicherten Kopien sofort (Art. 7 Abs. 3, Art. 17 DSGVO).
+      // The revocation is already stored: a failed delete must not report it as
+      // unsaved. The admin list hides copies without consent from now on, and the
+      // sweep deletes them.
       if (sharepic_quality_consent === false) {
         const { deleteSharepicSamplesOf } =
           await import('../../services/sharepicQuality/sharepicQuality.js');
-        await deleteSharepicSamplesOf(user.id);
+        await deleteSharepicSamplesOf(user.id).catch((error: unknown) => {
+          log.error(
+            `[Profile Contract PUT /profile] Deleting sharepic samples of ${user.id} failed; the sweep removes them:`,
+            error
+          );
+        });
       }
 
       const sessionUser = args.req.user as UserProfile | undefined;

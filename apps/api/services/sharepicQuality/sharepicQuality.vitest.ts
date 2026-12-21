@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
 import { loadYunet, type YunetDetector } from '../videoAi/faces/yunet.js';
@@ -135,5 +136,12 @@ describe('hasFace with the real YuNet model', () => {
     expect(detector).not.toBeNull();
     expect(await hasFace(detector!, stock(STOCK_FACE))).toBe(true);
     expect(await hasFace(detector!, stock('absolutvision-WYd_PkCa1BY-unsplash.jpg'))).toBe(false);
+  }, 30_000);
+
+  it('finds the faces in the same photo in black and white (1 channel)', async () => {
+    const detector = await loadYunet();
+    const grey = await sharp(stock(STOCK_FACE)).toColourspace('b-w').jpeg().toBuffer();
+    expect((await sharp(grey).metadata()).channels).toBe(1);
+    expect(await hasFace(detector!, grey)).toBe(true);
   }, 30_000);
 });
