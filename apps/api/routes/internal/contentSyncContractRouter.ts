@@ -72,8 +72,12 @@ interface SyncResult {
   pruned?: number;
   pruneSkippedReason?: string | null;
   fetchErrors?: number;
-  /** Landesverbände: counts per source. Every other source is one entry, built from the totals. */
-  sources?: ContentSyncSourceStat[];
+  /**
+   * Landesverbände: counts per source. Every other source is one entry, built
+   * from the totals. Not `sources`: the Bundestag scraper already returns a
+   * `sources` field of its own shape.
+   */
+  sourceStats?: ContentSyncSourceStat[];
 }
 
 function skipReasonCounts(reasons: SyncResult['skipReasons']): Record<string, number> | undefined {
@@ -123,19 +127,12 @@ function withErrorSamples<T extends { errorMessages: string[] }>(
  * optional, so returning a result without it type-checks silently.
  */
 function withLandesverbandSamples<
-  T extends {
-    errorMessages: string[];
-    deadLinkMessages: string[];
-    sourceStats: ContentSyncSourceStat[];
-  },
->(
-  result: T
-): T & { errorSamples: string[]; deadLinkSamples: string[]; sources: ContentSyncSourceStat[] } {
+  T extends { errorMessages: string[]; deadLinkMessages: string[] },
+>(result: T): T & { errorSamples: string[]; deadLinkSamples: string[] } {
   return {
     ...result,
     errorSamples: result.errorMessages,
     deadLinkSamples: result.deadLinkMessages,
-    sources: result.sourceStats,
   };
 }
 
@@ -485,7 +482,7 @@ async function runScopedLandesverband(landesverband: string, opts: RunOpts): Pro
     deadLinkSamples: result.deadLinkMessages,
     skipReasons: result.skipReasons,
     qualityFlags: result.qualityFlags,
-    sources: result.sourceStats,
+    sourceStats: result.sourceStats,
   };
 }
 
@@ -587,7 +584,7 @@ async function executeSyncRun(
     await recordContentSyncRun({
       ...runIdentity,
       name,
-      sources: result.sources ?? [
+      sources: result.sourceStats ?? [
         {
           sourceId,
           name,
