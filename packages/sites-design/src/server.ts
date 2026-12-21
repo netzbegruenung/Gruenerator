@@ -16,6 +16,7 @@ import { type SiteBlogView, type SiteDocumentKind } from './model/meta.js';
 import { sitePageOf } from './model/pages.js';
 import { type SiteBlogLinks, sitePaths } from './model/paths.js';
 import { visibleBlocks } from './model/visibility.js';
+import { BotDocument, type BotDocumentKind } from './document/BotDocument.js';
 import { SiteDocument } from './document/SiteDocument.js';
 import { type SiteChatView } from './site/SiteChat.js';
 
@@ -135,6 +136,38 @@ export function renderSitePage(input: RenderSitePageInput): { html: string } {
       ...(input.imageCredits ? { imageCredits: input.imageCredits } : {}),
       usesUnsplash: input.usesUnsplash ?? false,
       ...(chat ? { chat, chatPath } : {}),
+    })
+  );
+  return { html: /^<!doctype html>/i.test(markup) ? markup : `<!DOCTYPE html>${markup}` };
+}
+
+export interface RenderBotPageInput {
+  document: BotDocumentKind;
+  chat: SiteChatView;
+  /** `/bot/<slug>` */
+  chatPath: string;
+  origin: string;
+  stylesheetHref: string;
+  fontUrl: (file: SiteFontFile) => string;
+  chatScriptSrc: string;
+  robots: 'index' | 'noindex';
+}
+
+/** The page of a Chatbot without a Website (`/bot/<slug>` and its privacy policy). */
+export function renderBotPage(input: RenderBotPageInput): { html: string } {
+  if (!ORIGIN.test(input.origin)) throw new Error('invalid origin');
+  const datenschutzPath = `${input.chatPath}/datenschutz`;
+  const markup = renderToStaticMarkup(
+    createElement(BotDocument, {
+      document: input.document,
+      chat: input.chat,
+      chatPath: input.chatPath,
+      datenschutzPath,
+      canonical: `${input.origin}${input.document === 'chat' ? input.chatPath : datenschutzPath}`,
+      stylesheetHref: input.stylesheetHref,
+      fontUrl: input.fontUrl,
+      scriptSrc: input.chatScriptSrc,
+      robots: input.robots,
     })
   );
   return { html: /^<!doctype html>/i.test(markup) ? markup : `<!DOCTYPE html>${markup}` };

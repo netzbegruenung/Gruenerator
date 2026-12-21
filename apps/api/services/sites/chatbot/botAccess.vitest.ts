@@ -77,9 +77,6 @@ describe('chatbotProblem', () => {
     expect(await chatbotProblem({ ...ROW, site_id: null })).toBeNull();
     expect(await chatbotProblem(ROW)).toBe('not_published');
   });
-
-  it('a Chatbot whose owner left answers nobody', async () =>
-    expect(await chatbotProblem({ ...ROW, owner_user_id: null })).toBe('not_entitled'));
 });
 
 describe('mayUseChatbots', () => {

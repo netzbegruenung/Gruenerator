@@ -72,14 +72,16 @@ const ROW = {
   site_id: null as string | null,
   embed_origins: [] as string[],
   notebook_ids: [] as string[],
-  suggestions: [],
   greeting: '',
   instructions: '',
-  voice: 'assistant',
-  model: 'gemma_balanced',
+  voice: 'assistant' as const,
+  model: 'gemma_balanced' as const,
   enabled: true,
   name: 'Frag Anna',
   show_launcher: true,
+  suggestions: [] as string[],
+  created_at: new Date(0),
+  updated_at: new Date(0),
 };
 type Row = Parameters<typeof store.saveChatbot>[0];
 

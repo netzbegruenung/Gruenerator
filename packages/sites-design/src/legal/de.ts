@@ -140,11 +140,11 @@ export function withChatbot(template: LegalTemplate): LegalTemplate {
     blocks: [
       {
         kind: 'text',
-        text: 'Der Chatbot dieser Website beantwortet Fragen aus Dokumenten, die dafür freigegeben wurden. Deine Frage schickt dein Browser an die Adresse dieser Website, also an den Server des Grünerators. Für die Antwort gehen deine Frage und passende Textstellen aus den Dokumenten an ein KI-Modell eines Anbieters in der Europäischen Union.',
+        text: 'Dieser Chatbot beantwortet Fragen aus Dokumenten, die dafür freigegeben wurden. Deine Frage schickt dein Browser an den Server des Grünerators, auch wenn der Chatbot in eine andere Seite eingebettet ist. Für die Antwort gehen deine Frage und passende Textstellen aus den Dokumenten an ein KI-Modell eines Anbieters in der Europäischen Union.',
       },
       {
         kind: 'text',
-        text: 'Frage und Antwort werden nicht gespeichert. Gezählt wird nur, wie viele Fragen am Tag gestellt werden. Damit niemand den Chatbot überlastet, wird eine Prüfsumme deiner IP-Adresse höchstens 26 Stunden lang als Zähler vorgehalten. Rechtsgrundlage ist das berechtigte Interesse, Fragen zur Website zu beantworten und den Dienst vor Missbrauch zu schützen (Art. 6 Abs. 1 lit. f DSGVO).',
+        text: 'Frage und Antwort werden nicht gespeichert. Gezählt wird nur, wie viele Fragen am Tag gestellt werden. Damit niemand den Chatbot überlastet, wird eine Prüfsumme deiner IP-Adresse höchstens 26 Stunden lang als Zähler vorgehalten. Rechtsgrundlage ist das berechtigte Interesse, Fragen zu beantworten und den Dienst vor Missbrauch zu schützen (Art. 6 Abs. 1 lit. f DSGVO).',
       },
       {
         kind: 'text',

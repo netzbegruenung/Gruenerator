@@ -1,6 +1,6 @@
 /**
- * The Chatbot on a public Website (`site/SiteChat.tsx`): posts a question to `<Website>/chat`
- * and shows the streamed answer with its sources. Same origin only, no storage, no history —
+ * The Chatbot on a public Website (`site/SiteChat.tsx`): posts a question (with the page's signed
+ * `data-token`) to `data-endpoint` (`<Website>/chat` or `/bot/<slug>`) and shows the streamed answer with its sources. Same origin only, no storage, no history —
  * every question stands alone. Text goes into the page as text nodes, never as markup.
  */
 
@@ -16,6 +16,7 @@ type Fetch = typeof fetch;
 const CITE_MARKER = /\[cite:(\d+)\]/g;
 const MESSAGES = {
   failed: 'Die Antwort kam nicht an. Bitte versuch es gleich noch einmal.',
+  expired: 'Die Seite ist zu lange offen. Lade sie neu und stell deine Frage noch einmal.',
   busy: 'Antwort kommt …',
 } as const;
 
@@ -102,12 +103,15 @@ async function ask(chat: HTMLElement, question: string, fetchFn: Fetch): Promise
     const res = await fetchFn(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, token: chat.getAttribute('data-token') ?? '' }),
       credentials: 'omit',
     });
     if (!res.ok || !res.body) {
       const error = field(await res.json().catch(() => null), 'error');
-      show(typeof error === 'string' ? error : MESSAGES.failed);
+      // 403: the page token ran out (24 h); the server's text already says to reload.
+      show(
+        typeof error === 'string' ? error : res.status === 403 ? MESSAGES.expired : MESSAGES.failed
+      );
       return;
     }
     const reader = res.body.getReader();

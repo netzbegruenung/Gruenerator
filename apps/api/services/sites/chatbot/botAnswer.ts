@@ -23,6 +23,7 @@ import { runWithUsageContext } from '../../../utils/usageContext.js';
 import { type AvailableChatbot } from './botAccess.js';
 import { consumeVisitorQuestion } from './botLimits.js';
 import { blockedMessage, buildBotSystemPrompt, noAnswerMessage } from './botPrompt.js';
+import { verifyChatbotToken } from './botToken.js';
 import { claimChatbotQuestion, markChatbotUnanswered } from './siteChatbots.js';
 
 import type { Request, Response } from 'express';
@@ -102,10 +103,15 @@ export class VisitorSSE extends SSEWriter {
 
   override send<T extends SSEEventType>(event: T, data: SSEEventPayloads[T]): void {
     if (event === 'text_delta') {
-      this.sendRaw(event, { text: text(field(data, 'text')) });
+      // Nothing streams to the visitor: a half-written answer could still carry a leaked
+      // instruction that only the final leak check catches. The deltas stay unsent; the checked
+      // final text goes out once, with `completion`.
+      return;
     } else if (event === 'completion') {
+      const answer = text(field(data, 'answer'));
+      if (answer !== '') this.sendRaw('text_delta', { text: answer });
       this.sendRaw(event, {
-        answer: text(field(data, 'answer')),
+        answer,
         citations: visitorCitations(field(data, 'citations')),
       });
     } else if (event === 'error') {
@@ -126,8 +132,12 @@ export async function answerChatbotQuestion(
   req: Request,
   res: Response,
   bot: AvailableChatbot,
-  siteTitle: string
+  siteTitle: string | null
 ): Promise<void> {
+  // First, before any limit or model work: only a page that carries a token for THIS Chatbot asks.
+  if (!verifyChatbotToken(field(req.body, 'token'), bot.row.id)) {
+    return reject(res, 403, CHATBOT_MESSAGES.token);
+  }
   const parsed = publicSiteChatbotQuestionSchema.safeParse(req.body);
   if (!parsed.success) return reject(res, 400, CHATBOT_MESSAGES.invalid);
   const { question } = parsed.data;

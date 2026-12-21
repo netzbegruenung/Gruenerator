@@ -27,6 +27,7 @@ vi.mock('../../../utils/usageContext.js', () => ({
 
 const { answerChatbotQuestion, VisitorSSE, visitorCitations, SITE_CHATBOT_MODEL_LANES } =
   await import('./botAnswer.js');
+const { signChatbotToken } = await import('./botToken.js');
 const { buildBotSystemPrompt, noAnswerMessage, OWNER_NOTES_HEADING } =
   await import('./botPrompt.js');
 const { containsPromptLeakage } = await import('../../../routes/gruenomat/topicGuard.js');
@@ -86,10 +87,10 @@ const BOT = {
   notebookIds: ['nb-1', 'nb-2'],
 };
 
-const ask = (body: unknown) => {
+const ask = (body: unknown, token: string = signChatbotToken('bot-1')) => {
   const res = fakeRes();
   const req = {
-    body: { token: 't', ...(body as object) },
+    body: { token, ...(body as object) },
     ip: '203.0.113.5',
     on: vi.fn(),
   } as unknown as Request;
@@ -113,6 +114,23 @@ beforeEach(() => {
 });
 
 describe('answerChatbotQuestion', () => {
+  it('answers 403 before any limit when the page token is missing, foreign or expired', async () => {
+    const tokens = [
+      '',
+      'nope',
+      signChatbotToken('other-bot'),
+      signChatbotToken('bot-1', Date.now() - 25 * 60 * 60 * 1000),
+    ];
+    for (const token of tokens) {
+      const { res, done } = ask({ question: 'Hallo?' }, token);
+      await done;
+      expect(res.statusCode).toBe(403);
+      expect(res.jsonBody).toEqual({ error: SITE_CHATBOT_MESSAGES.token });
+    }
+    expect(h.consume).not.toHaveBeenCalled();
+    expect(h.stream).not.toHaveBeenCalled();
+  });
+
   it('refuses a question that is empty or too long, before counting it', async () => {
     for (const body of [{}, { question: '  ' }, { question: 'x'.repeat(1001) }]) {
       const { res, done } = ask(body);
@@ -231,6 +249,19 @@ describe('what a visitor receives', () => {
     expect(source?.quote).toBe('Satzung über Gebühren § 3 Höhe Der Platz kostet 310 Euro.');
   });
 
+  it('buffers deltas and sends the final text once, before completion', () => {
+    const res = fakeRes();
+    const sse = new VisitorSSE(res as unknown as Response);
+    sse.send('text_delta', { text: 'Halb' });
+    sse.send('text_delta', { text: 'fertig' });
+    expect(res.written).not.toContain('Halb');
+    sse.send('completion', { answer: 'Geprüft.', citations: [] } as never);
+    const frames = res.written.split('\n\n').filter((f) => f.startsWith('event:'));
+    expect(frames.map((f) => f.split('\n')[0])).toEqual(['event: text_delta', 'event: completion']);
+    expect(frames[0]).toContain('"text":"Geprüft."');
+    expect(res.written).not.toContain('fertig');
+  });
+
   it('the stream drops search steps, queries and warnings', () => {
     const res = fakeRes();
     const sse = new VisitorSSE(res as unknown as Response);
@@ -267,6 +298,16 @@ describe('buildBotSystemPrompt', () => {
     expect(buildBotSystemPrompt({ ...persona, voice: 'first_person' })).toContain(
       'Du bist eine KI'
     );
+  });
+
+  it('names the bot, not a Website, when it has none', () => {
+    const alone = { botName: 'Frag Anna', siteTitle: null, instructions: '' };
+    for (const voice of ['assistant', 'first_person'] as const) {
+      const prompt = buildBotSystemPrompt({ ...alone, voice });
+      expect(prompt).toContain('Du bist „Frag Anna“');
+      expect(prompt).not.toContain('Website');
+      expect(prompt).not.toContain('null');
+    }
   });
 
   it('fences the owner notes, and an answer quoting them counts as a leak', () => {

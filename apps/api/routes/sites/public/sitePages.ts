@@ -11,6 +11,7 @@ import {
   type UnsplashCredits,
 } from '@gruenerator/contracts';
 import {
+  renderBotPage,
   renderSitePage,
   SITE_FAVICON_PATH,
   SITE_FAVICON_SVG,
@@ -46,6 +47,12 @@ const NOT_FOUND_HTML =
 
 type SitePaths = ReturnType<typeof sitePaths>;
 
+/** `<name>-<suffix>` as the slug builder makes it; anything else is no Chatbot address. */
+const BOT_SLUG = /^[a-z0-9-]{1,80}$/;
+const EMBED_ORIGIN = /^https?:\/\/[a-z0-9.-]+(:\d+)?$/;
+const UNAVAILABLE_HTML =
+  '<!DOCTYPE html><html lang="de"><meta charset="utf-8"><title>Nicht erreichbar</title><p>Der Chatbot ist gerade nicht verfügbar.</p></html>';
+
 export interface SitePagesOptions {
   assets: SiteAssets;
   origin: string;
@@ -68,6 +75,14 @@ export interface SitePagesOptions {
     view: (handle: string) => Promise<SiteChatView | null>;
     /** Answers a question posted to `<Website>/chat` as an event stream. */
     answer: (req: Request, res: Response, handle: string, siteTitle: string) => Promise<void>;
+    /** What `/bot/<slug>` shows (view with a fresh token, canonical slug, who may embed it). */
+    bySlug: (slug: string) => Promise<{
+      view: SiteChatView;
+      slug: string;
+      embedOrigins: readonly string[];
+    } | null>;
+    /** Answers a question posted to `/bot/<slug>` as an event stream. */
+    answerBot: (req: Request, res: Response, slug: string) => Promise<void>;
   };
 }
 
@@ -394,6 +409,95 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
   };
 
   const chatJson = json({ limit: '16kb' });
+
+  /** `/bot/<slug>` and its privacy policy: a Chatbot's own page, made to sit in an iframe. */
+  const botPage =
+    (document: 'chat' | 'datenschutz'): RequestHandler =>
+    async (req, res) => {
+      const slug = req.params.slug as string;
+      if (!chatbot || !BOT_SLUG.test(slug)) {
+        sendSiteNotFound(res);
+        return;
+      }
+      let found: Awaited<ReturnType<typeof chatbot.bySlug>>;
+      try {
+        found = await chatbot.bySlug(slug);
+      } catch (err) {
+        log.warn(`[sitePages] chatbot lookup for ${slug} failed`, err);
+        res
+          .status(503)
+          .set({
+            'Cache-Control': 'no-store',
+            'Content-Security-Policy': SITE_BARE_CSP,
+            'Content-Type': 'text/html; charset=utf-8',
+          })
+          .send(UNAVAILABLE_HTML);
+        return;
+      }
+      if (!found) {
+        sendSiteNotFound(res);
+        return;
+      }
+      if (found.slug !== slug) {
+        const queryAt = req.originalUrl.indexOf('?');
+        const query = queryAt === -1 ? '' : req.originalUrl.slice(queryAt);
+        const path = `/bot/${found.slug}${document === 'datenschutz' ? '/datenschutz' : ''}`;
+        res.set('Cache-Control', 'public, max-age=60').redirect(301, `${path}${query}`);
+        return;
+      }
+      const { html } = renderBotPage({
+        document,
+        chat: found.view,
+        chatPath: `/bot/${found.slug}`,
+        origin,
+        stylesheetHref: assets.stylesheet.href,
+        fontUrl: siteFontUrl,
+        chatScriptSrc: assets.chat.href,
+        robots,
+      });
+      // helmet's X-Frame-Options would forbid every frame; frame-ancestors names who may.
+      res.removeHeader('X-Frame-Options');
+      res
+        .status(200)
+        .set({
+          // The page carries a token that is good for 24 h: no cache may keep it longer than 5 min.
+          'Cache-Control': 'private, max-age=300',
+          'Content-Security-Policy': siteCsp(
+            assets.styleHash('de-DE'),
+            found.embedOrigins.filter((o) => EMBED_ORIGIN.test(o)),
+            { chat: document === 'chat' }
+          ),
+          'Content-Type': 'text/html; charset=utf-8',
+        })
+        .send(html);
+    };
+
+  const askBot: RequestHandler = async (req, res) => {
+    const refuse = (status: number, error: string) =>
+      res.status(status).set('Cache-Control', 'no-store').json({ error });
+    const slug = req.params.slug as string;
+    // Same rule as `<Website>/chat`: the iframe is on this host, so its question is same-origin.
+    const from = req.get('sec-fetch-site');
+    if (!chatbot || !BOT_SLUG.test(slug) || (from !== undefined && from !== 'same-origin')) {
+      refuse(404, SITE_CHATBOT_MESSAGES.unavailable);
+      return;
+    }
+    await new Promise<void>((resolve) => {
+      chatJson(req, res, (err?: unknown) => {
+        if (err) refuse(400, SITE_CHATBOT_MESSAGES.invalid);
+        resolve();
+      });
+    });
+    if (res.headersSent) return;
+    try {
+      await chatbot.answerBot(req, res, slug);
+    } catch (err) {
+      log.warn(`[sitePages] chatbot question for ${slug} failed`, err);
+      if (!res.headersSent) refuse(503, SITE_CHATBOT_MESSAGES.unavailable);
+      else res.end();
+    }
+  };
+
   const askChatbot: RequestHandler = async (req, res) => {
     const refuse = (status: number, error: string) =>
       res.status(status).set('Cache-Control', 'no-store').json({ error });
@@ -528,6 +632,11 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
     ]);
     sendCached(req, res, xml, { 'Content-Type': 'application/xml; charset=utf-8' });
   };
+
+  // `bot` is a reserved handle, so these never shadow a Website.
+  router.get('/bot/:slug', botPage('chat'));
+  router.get('/bot/:slug/datenschutz', botPage('datenschutz'));
+  router.post('/bot/:slug', askBot);
 
   router.get('/:handle', page('home'));
   router.get('/:handle/impressum', page('impressum'));

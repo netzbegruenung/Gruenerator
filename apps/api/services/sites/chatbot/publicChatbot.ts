@@ -19,6 +19,7 @@ import { createLogger } from '../../../utils/logger.js';
 
 import { type AvailableChatbot, availableChatbot, availableChatbotRow } from './botAccess.js';
 import { answerChatbotQuestion } from './botAnswer.js';
+import { signChatbotToken } from './botToken.js';
 import { chatbotBySlugSuffix, chatbotSlug } from './siteChatbots.js';
 
 const log = createLogger('publicChatbot');
@@ -37,6 +38,16 @@ async function siteIdOf(handle: string): Promise<string | null> {
   return rows[0]?.id ?? null;
 }
 
+async function siteTitleOf(siteId: string | null): Promise<string | null> {
+  if (!siteId) return null;
+  const rows = await getDrizzleInstance()
+    .select({ title: userSites.site_title })
+    .from(userSites)
+    .where(and(eq(userSites.id, siteId), notTrashed(userSites)))
+    .limit(1);
+  return rows[0]?.title ?? null;
+}
+
 async function chatbotOfHandle(handle: string): Promise<AvailableChatbot | null> {
   const siteId = await siteIdOf(handle);
   return siteId ? availableChatbot(siteId) : null;
@@ -51,11 +62,22 @@ function viewOf(bot: AvailableChatbot): SiteChatView {
   };
 }
 
-const views = new Map<string, { view: SiteChatView | null; until: number }>();
+/** The cached view has no token (it lives 60 s, a token 24 h and is signed per page). */
+interface CachedView {
+  view: SiteChatView | null;
+  id: string | null;
+  until: number;
+}
 
-function remember(key: string, view: SiteChatView | null, until: number): void {
+const views = new Map<string, CachedView>();
+
+function remember(key: string, entry: CachedView): void {
   if (views.size >= VIEW_CACHE_MAX) views.clear();
-  views.set(key, { view, until });
+  views.set(key, entry);
+}
+
+function withToken(entry: CachedView, now: number): SiteChatView | null {
+  return entry.view && entry.id ? { ...entry.view, token: signChatbotToken(entry.id, now) } : null;
 }
 
 /**
@@ -68,15 +90,19 @@ export async function chatbotViewForHandle(
   now: number = Date.now()
 ): Promise<SiteChatView | null> {
   const cached = views.get(handle);
-  if (cached && cached.until > now) return cached.view;
+  if (cached && cached.until > now) return withToken(cached, now);
   try {
     const bot = await chatbotOfHandle(handle);
-    const view = bot ? viewOf(bot) : null;
-    remember(handle, view, now + VIEW_TTL_MS);
-    return view;
+    const entry = {
+      view: bot ? viewOf(bot) : null,
+      id: bot?.row.id ?? null,
+      until: now + VIEW_TTL_MS,
+    };
+    remember(handle, entry);
+    return withToken(entry, now);
   } catch (err) {
     log.warn(`[publicChatbot] lookup for ${handle} failed, page renders without chat`, err);
-    remember(handle, null, now + FAILED_TTL_MS);
+    remember(handle, { view: null, id: null, until: now + FAILED_TTL_MS });
     return null;
   }
 }
@@ -102,17 +128,24 @@ function unavailable(res: Response): void {
 
 export interface StandaloneChatbot {
   bot: AvailableChatbot;
+  /** With a fresh page token. */
   view: SiteChatView;
   slug: string;
+  /** Title of its Website for a Chatbot that sits on one; null for a standalone Chatbot. */
+  siteTitle: string | null;
 }
 
-const standalone = new Map<string, { value: StandaloneChatbot | null; until: number }>();
+const standalone = new Map<
+  string,
+  { value: Omit<StandaloneChatbot, 'view'> | null; until: number }
+>();
 
 /**
- * The standalone Chatbot at `/bot/<slug>`, when it answers; null for an unknown slug, a Chatbot of
- * a Website (those live under their Website), or one that does not answer. The lookup goes by the
- * suffix; the name part of the slug is cosmetic (`slug` of the result is the canonical one). `fresh` skips the 60 s memory (questions).
- * A failing lookup propagates: the route decides (the page answers 404, a question 503).
+ * The Chatbot at `/bot/<slug>`, when it answers (standalone, or one of a Website under the same
+ * availability rule, published-Website check included); null for an unknown slug or one that
+ * does not answer. The lookup goes by the suffix; the name part of the slug is cosmetic (`slug`
+ * of the result is the canonical one). `fresh` skips the 60 s memory (questions). A failing
+ * lookup propagates: the route decides (the page answers 503, a question too).
  */
 export async function chatbotBySlug(
   slug: string,
@@ -122,18 +155,36 @@ export async function chatbotBySlug(
   const suffix = extractSlugSuffix(slug);
   if (!suffix) return null;
   const cached = standalone.get(suffix);
-  if (!opts.fresh && cached && cached.until > now) return cached.value;
-  const row = await chatbotBySlugSuffix(slug);
-  const bot = row && !row.site_id ? await availableChatbotRow(row) : null;
-  const value = bot ? { bot, view: viewOf(bot), slug: chatbotSlug(bot.row) } : null;
-  if (standalone.size >= VIEW_CACHE_MAX) standalone.clear();
-  standalone.set(suffix, { value, until: now + VIEW_TTL_MS });
-  return value;
+  let value: Omit<StandaloneChatbot, 'view'> | null;
+  if (!opts.fresh && cached && cached.until > now) {
+    value = cached.value;
+  } else {
+    const row = await chatbotBySlugSuffix(slug);
+    const bot = await availableChatbotRow(row);
+    value = bot
+      ? { bot, slug: chatbotSlug(bot.row), siteTitle: await siteTitleOf(bot.row.site_id) }
+      : null;
+    if (standalone.size >= VIEW_CACHE_MAX) standalone.clear();
+    standalone.set(suffix, { value, until: now + VIEW_TTL_MS });
+  }
+  return value
+    ? { ...value, view: { ...viewOf(value.bot), token: signChatbotToken(value.bot.row.id, now) } }
+    : null;
+}
+
+/** What `/bot/<slug>` renders and frames: the view with its token, and who may embed it. */
+export async function botPageBySlug(
+  slug: string
+): Promise<{ view: SiteChatView; slug: string; embedOrigins: string[] } | null> {
+  const found = await chatbotBySlug(slug);
+  return found
+    ? { view: found.view, slug: found.slug, embedOrigins: found.bot.row.embed_origins }
+    : null;
 }
 
 /** A question posted to `/bot/<slug>`; the Chatbot is looked up fresh. */
 export async function answerForBot(req: Request, res: Response, slug: string): Promise<void> {
   const found = await chatbotBySlug(slug, { fresh: true });
   if (!found) return unavailable(res);
-  await answerChatbotQuestion(req, res, found.bot, found.bot.row.name);
+  await answerChatbotQuestion(req, res, found.bot, found.siteTitle);
 }

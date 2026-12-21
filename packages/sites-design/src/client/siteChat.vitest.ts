@@ -41,7 +41,7 @@ async function settle() {
 
 beforeEach(() => {
   document.body.innerHTML = renderToStaticMarkup(
-    createElement(SiteChatLauncher, { chat: BOT, links: LINKS })
+    createElement(SiteChatLauncher, { chat: { ...BOT, token: 'tok.123' }, links: LINKS })
   );
   document.documentElement.removeAttribute('data-site-chat-ready');
   fetchFn.mockReset();
@@ -94,7 +94,7 @@ describe('initSiteChat', () => {
 
     const [url, init] = fetchFn.mock.calls[0]!;
     expect(url).toBe('/anna/chat');
-    expect(init?.body).toBe(JSON.stringify({ question: 'Radwege?' }));
+    expect(init?.body).toBe(JSON.stringify({ question: 'Radwege?', token: 'tok.123' }));
     expect(init?.credentials).toBe('omit');
     const bot = document.querySelectorAll('[data-chat-from="bot"]');
     const answer = bot[bot.length - 1]!;
@@ -116,6 +116,37 @@ describe('initSiteChat', () => {
     await settle();
     const bot = document.querySelectorAll('[data-chat-from="bot"]');
     expect(bot[bot.length - 1]!.textContent).toBe('Morgen geht es weiter.');
+  });
+
+  it('shows a one-delta or completion-only answer', async () => {
+    fetchFn.mockResolvedValueOnce(
+      streamOf(
+        frame('text_delta', { text: 'Ganz auf einmal.' }),
+        frame('completion', { answer: 'Ganz auf einmal.', citations: [] })
+      )
+    );
+    $<HTMLButtonElement>('[data-chat-suggestion]').click();
+    await settle();
+    let bot = document.querySelectorAll('[data-chat-from="bot"]');
+    expect(bot[bot.length - 1]!.querySelector('p')?.textContent).toBe('Ganz auf einmal.');
+
+    fetchFn.mockResolvedValueOnce(
+      streamOf(frame('completion', { answer: 'Nur Abschluss.', citations: [] }))
+    );
+    $<HTMLTextAreaElement>('textarea').value = 'Noch?';
+    $<HTMLFormElement>('[data-chat-form]').requestSubmit();
+    await settle();
+    bot = document.querySelectorAll('[data-chat-from="bot"]');
+    expect(bot[bot.length - 1]!.querySelector('p')?.textContent).toBe('Nur Abschluss.');
+  });
+
+  it('tells the visitor to reload when the token ran out', async () => {
+    fetchFn.mockResolvedValue(new Response('{}', { status: 403 }));
+    $<HTMLTextAreaElement>('textarea').value = 'Hallo?';
+    $<HTMLFormElement>('[data-chat-form]').requestSubmit();
+    await settle();
+    const bot = document.querySelectorAll('[data-chat-from="bot"]');
+    expect(bot[bot.length - 1]!.textContent).toContain('Lade sie neu');
   });
 
   it('sends nothing for an empty question', async () => {

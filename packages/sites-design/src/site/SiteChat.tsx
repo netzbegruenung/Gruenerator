@@ -13,6 +13,8 @@ export interface SiteChatView {
   suggestions: readonly string[];
   /** The floating button on every page. */
   launcher: boolean;
+  /** Signed page token the script sends with each question (`data-token`); set per render. */
+  token?: string;
 }
 
 export interface SiteChatLinks {
@@ -32,21 +34,29 @@ export function SiteChatPanel({
   chat,
   links,
   idPrefix,
+  fill = false,
 }: {
   chat: SiteChatView;
   links: SiteChatLinks;
   /** Two panels never share a page, but the ids stay distinct per place anyway. */
   idPrefix: string;
+  /** The panel takes the height of its parent and the log scrolls (the bare Chatbot page). */
+  fill?: boolean;
 }) {
   const questionId = `${idPrefix}-frage`;
   return (
-    <div data-site-chat data-endpoint={links.chat} className="site:flex site:flex-col site:gap-4">
+    <div
+      data-site-chat
+      data-endpoint={links.chat}
+      {...(chat.token ? { 'data-token': chat.token } : {})}
+      className={`site:flex site:flex-col site:gap-4${fill ? ' site:h-full site:min-h-0' : ''}`}
+    >
       <div
         data-chat-log
         role="log"
         aria-live="polite"
         aria-label={`Unterhaltung mit ${chat.name}`}
-        className="site:flex site:flex-col site:gap-4"
+        className={`site:flex site:flex-col site:gap-4${fill ? ' site:min-h-0 site:flex-1 site:overflow-y-auto' : ''}`}
       >
         {chat.greeting && <p data-chat-from="bot">{chat.greeting}</p>}
       </div>
