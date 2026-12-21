@@ -131,6 +131,7 @@ export const userProfileContractRouter = s.router(userProfileContract, {
         scheduled_tasks_enabled,
         memory_auto_enabled,
         ai_consent,
+        sharepic_quality_consent,
       } = args.body;
 
       const updateData: Record<string, string | number | boolean | null | undefined> = {};
@@ -162,6 +163,9 @@ export const userProfileContractRouter = s.router(userProfileContract, {
       // Dialog beim nächsten Aufruf wieder erscheint.
       if (ai_consent !== undefined)
         updateData.ai_consent_at = ai_consent ? new Date().toISOString() : null;
+      // The timestamp is set in ProfileService, next to the value.
+      if (sharepic_quality_consent !== undefined)
+        updateData.sharepic_quality_consent = sharepic_quality_consent;
 
       log.debug(
         `[Profile Contract PUT /profile] Updating profile for user ${user.id}:`,
@@ -172,6 +176,12 @@ export const userProfileContractRouter = s.router(userProfileContract, {
       if (ai_consent === false) {
         const { forgetStartSuggestions } = await import('../../services/startSuggestions/cache.js');
         await forgetStartSuggestions(user.id);
+      }
+      // Widerruf löscht die gespeicherten Kopien sofort (Art. 7 Abs. 3, Art. 17 DSGVO).
+      if (sharepic_quality_consent === false) {
+        const { deleteSharepicSamplesOf } =
+          await import('../../services/sharepicQuality/sharepicQuality.js');
+        await deleteSharepicSamplesOf(user.id);
       }
 
       const sessionUser = args.req.user as UserProfile | undefined;

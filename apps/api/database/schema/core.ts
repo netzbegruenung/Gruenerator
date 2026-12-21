@@ -98,6 +98,9 @@ export const profiles = pgTable(
     landesverband_id: text('landesverband_id'),
     /** Art. 9 Abs. 2 lit. a DSGVO — NULL heißt „nicht erteilt bzw. widerrufen". */
     ai_consent_at: timestamp('ai_consent_at', { withTimezone: true }),
+    /** Sharepics zur Qualitätskontrolle: null = noch nicht gefragt. See services/sharepicQuality/. */
+    sharepic_quality_consent: boolean('sharepic_quality_consent'),
+    sharepic_quality_consent_at: timestamp('sharepic_quality_consent_at', { withTimezone: true }),
   },
   (table) => ({
     emailIdx: index('idx_profiles_email').on(table.email),
