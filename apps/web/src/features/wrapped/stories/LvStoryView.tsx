@@ -15,12 +15,14 @@ import {
   monthLabel,
   publishingPace,
 } from '../format';
+import { Bundestag } from '../slides/Bundestag';
 import { Cover } from '../slides/Cover';
 import { MatchPostcards, MatchSwipe } from '../slides/Match';
 import { MonthChart } from '../slides/MonthChart';
 import { Outro, type OutroLink } from '../slides/Outro';
-import { Display, Eyebrow, Figures, Lead, Note } from '../slides/parts';
+import { Display, Eyebrow, Figures, Lead, Note, Stage } from '../slides/parts';
 import { People } from '../slides/People';
+import { countItems, Tiles } from '../slides/pieces';
 import { QuizSlide } from '../slides/QuizSlide';
 import { Ranking } from '../slides/Ranking';
 import { ShareSlide } from '../slides/ShareSlide';
@@ -97,20 +99,25 @@ export function LvStory({ data }: { data: LvData }) {
         );
       case 'reveal-dokumente':
         return (
-          <>
+          <Stage
+            art={
+              <Tiles
+                label="Veröffentlichungen nach Absender"
+                items={countItems([
+                  { label: 'von der Partei', value: lv.totals.party },
+                  { label: 'aus der Fraktion', value: lv.totals.fraktion },
+                ])}
+              />
+            }
+          >
             <Eyebrow>Januar bis November 2026</Eyebrow>
             <Figures
               items={[{ value: formatCount(lv.totals.documents), label: 'Veröffentlichungen' }]}
             />
-            <Lead>
-              {[
-                `${formatCount(lv.totals.party)} von der Partei, ${formatCount(lv.totals.fraktion)} aus der Fraktion.`,
-                publishingPace(lv.totals.documents, EDITION_DAYS),
-              ]
-                .filter(Boolean)
-                .join(' ')}
-            </Lead>
-          </>
+            {publishingPace(lv.totals.documents, EDITION_DAYS) && (
+              <Lead>{publishingPace(lv.totals.documents, EDITION_DAYS)}</Lead>
+            )}
+          </Stage>
         );
       case 'quiz-monat':
         return quiz(
@@ -123,17 +130,18 @@ export function LvStory({ data }: { data: LvData }) {
         return <Teaser title="Manche Monate waren voller als andere" lead="Welcher lag vorn?" />;
       case 'reveal-verlauf':
         return (
-          <>
+          <Stage
+            art={<MonthChart monthly={lv.monthly} strongest={lv.strongestMonth?.month ?? null} />}
+          >
             <Display>
               {lv.strongestMonth
                 ? `Im ${monthLabel(lv.strongestMonth.month)} war am meisten los`
                 : 'Das Jahr im Verlauf'}
             </Display>
-            <MonthChart monthly={lv.monthly} strongest={lv.strongestMonth?.month ?? null} />
             {lv.busiestDay && (
               <Lead>{`Der aktivste Tag war der ${dayLabel(lv.busiestDay.day)} mit ${formatCount(lv.busiestDay.count)} ${lv.busiestDay.count === 1 ? 'Veröffentlichung' : 'Veröffentlichungen'}.`}</Lead>
             )}
-          </>
+          </Stage>
         );
       case 'quiz-thema':
         return quiz(
@@ -151,16 +159,19 @@ export function LvStory({ data }: { data: LvData }) {
         );
       case 'reveal-themen':
         return (
-          <>
+          <Stage
+            art={
+              <Ranking
+                label="Häufigste Themen"
+                items={lv.topics.slice(0, 5).map((t) => ({
+                  label: topicName(t.topic),
+                  detail: `${formatCount(t.count)} Veröffentlichungen · ${formatPercent(t.share)}`,
+                }))}
+              />
+            }
+          >
             <Display>{`Die Top-Themen der Grünen ${place}`}</Display>
-            <Ranking
-              label="Häufigste Themen"
-              items={lv.topics.slice(0, 5).map((t) => ({
-                label: topicName(t.topic),
-                detail: `${formatCount(t.count)} Veröffentlichungen · ${formatPercent(t.share)}`,
-              }))}
-            />
-          </>
+          </Stage>
         );
       case 'info-besonders':
         return (
@@ -183,11 +194,10 @@ export function LvStory({ data }: { data: LvData }) {
         );
       case 'reveal-begriffe':
         return (
-          <>
+          <Stage art={<Words words={lv.terms.slice(0, 10)} />}>
             <Display>{`So schreiben ${greens}`}</Display>
-            <Words words={lv.terms.slice(0, 10)} />
             <Note>Diese Wörter kommen hier viel öfter vor als in anderen Landesverbänden.</Note>
-          </>
+          </Stage>
         );
       case 'intro-koepfe':
         return (
@@ -195,14 +205,13 @@ export function LvStory({ data }: { data: LvData }) {
         );
       case 'reveal-koepfe':
         return (
-          <>
+          <Stage art={<People people={lv.persons.slice(0, 5)} />}>
             <Display>Über diese Menschen wurde am meisten geschrieben</Display>
-            <People people={lv.persons.slice(0, 5)} />
             <Note>
               Die Zahl zeigt, in wie vielen Veröffentlichungen sie vorkommen, auch politische
               Gegner*innen.
             </Note>
-          </>
+          </Stage>
         );
       case 'quiz-match':
         return quiz(
@@ -253,6 +262,8 @@ export function LvStory({ data }: { data: LvData }) {
             ]}
           />
         );
+      case 'bundestag':
+        return <Bundestag />;
       case 'outro':
         return (
           <Outro
