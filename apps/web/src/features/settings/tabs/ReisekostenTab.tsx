@@ -1,15 +1,27 @@
 /**
  * Einstellungen → Reisekosten: the details every Reisekostenabrechnung needs
- * and that do not change from trip to trip. Funktion, Wahl/Beschluss, address
- * and phone are saved on the server, so the chat fills them in (the address is
+ * and that do not change from trip to trip. The tab only shows what is set;
+ * each row opens a dialog to change it. Funktion, Wahl/Beschluss, address and
+ * phone are saved on the server, so the chat fills them in (the address is
  * also where each trip starts). Bank details stay in this browser — the chat
  * leaves them blank for handwriting, the web form fills them in.
  */
 import { type ReisekostenProfil } from '@gruenerator/contracts';
-import { Button, Input, Label, useAnnouncement } from '@gruenerator/ui';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+  toast,
+} from '@gruenerator/ui';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
-import { PiLockSimple } from 'react-icons/pi';
+import { PiBank, PiIdentificationCard, PiLockSimple, PiReceipt } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { reisekostenKeys } from '../../reisekosten/api';
@@ -20,13 +32,13 @@ import {
   saveReisekostenProfil,
   useReisekostenProfil,
 } from '../../reisekosten/profil';
-import SettingsRow from '../components/SettingsRow';
+import { SettingsList, SettingsListRow } from '../components/SettingsListRow';
 import SettingsSection from '../components/SettingsSection';
 import { SettingsFormSkeleton } from '../components/SettingsSkeleton';
 import { getSettingsEntry } from '../settingsCatalog';
 import { useSettingsDialogStore } from '../settingsDialogStore';
 
-import ReisekostenGliederungSection from './ReisekostenGliederungSection';
+import ReisekostenGliederungRow from './ReisekostenGliederungSection';
 
 export const prefetch = (queryClient: QueryClient) => {
   void queryClient.prefetchQuery(reisekostenProfilQuery);
@@ -67,136 +79,226 @@ function Field({
   );
 }
 
-function AngabenForm({ gespeichert }: { gespeichert: ReisekostenProfil }) {
+/** One line per filled-in part; empty when nothing is set. */
+function angabenZeilen(p: ReisekostenProfil): string[] {
+  const funktion = [p.funktion, p.wahlBeschlussVom && `gewählt am ${p.wahlBeschlussVom}`]
+    .filter(Boolean)
+    .join(', ');
+  const strasse = [p.strasse, p.hausnr].filter(Boolean).join(' ');
+  const ort = [p.plz, p.ort].filter(Boolean).join(' ');
+  const anschrift = [strasse, ort].filter(Boolean).join(', ');
+  return [funktion, anschrift, p.telefon && `Tel. ${p.telefon}`].filter(Boolean);
+}
+
+function AngabenDialog({
+  gespeichert,
+  open,
+  onOpenChange,
+}: {
+  gespeichert: ReisekostenProfil;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const id = useId();
   const qc = useQueryClient();
-  // Only the edits are local: a profile that arrives later (the one-time move
-  // of a browser-stored address) still shows in every untouched field.
-  const [entwurf, setEntwurf] = useState<Partial<ReisekostenProfil>>({});
-  const werte = { ...gespeichert, ...entwurf };
-  const [status, setStatus] = useState<'ruhe' | 'speichert' | 'gespeichert' | 'fehler'>('ruhe');
-
-  const set = (feld: Feld) => (v: string) => {
-    setEntwurf((e) => ({ ...e, [feld]: v }));
-    setStatus('ruhe');
-  };
+  const [werte, setWerte] = useState<ReisekostenProfil>(gespeichert);
+  const [speichert, setSpeichert] = useState(false);
+  const set = (feld: Feld) => (v: string) => setWerte((w) => ({ ...w, [feld]: v }));
   const geaendert = (Object.keys(werte) as Feld[]).some((k) => werte[k] !== gespeichert[k]);
 
   const speichern = async (e: React.FormEvent) => {
     e.preventDefault();
-    setStatus('speichert');
+    setSpeichert(true);
     try {
       const saved = await saveReisekostenProfil(werte);
       qc.setQueryData(reisekostenKeys.profil, saved);
-      setEntwurf({});
-      setStatus('gespeichert');
+      toast.success('Angaben gespeichert.');
+      onOpenChange(false);
     } catch {
-      setStatus('fehler');
+      toast.error('Nicht gespeichert – bitte noch einmal versuchen.');
+    } finally {
+      setSpeichert(false);
     }
   };
 
-  const entry = getSettingsEntry('reisekosten.angaben');
   return (
-    <form
-      onSubmit={(e) => void speichern(e)}
-      data-settings-id="reisekosten.angaben"
-      aria-label={entry.title}
-      className="flex scroll-mt-4 flex-col gap-sm py-3.5"
-    >
-      <div className="grid grid-cols-1 gap-sm sm:grid-cols-2">
-        <Field
-          id={`${id}-funktion`}
-          label="Funktion"
-          value={werte.funktion}
-          onChange={set('funktion')}
-          placeholder="z. B. Delegierte*r zum Länderrat"
-        />
-        <Field
-          id={`${id}-wahl`}
-          label="Wahl/Beschluss vom"
-          value={werte.wahlBeschlussVom}
-          onChange={set('wahlBeschlussVom')}
-          placeholder="TT.MM.JJJJ"
-        />
-      </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] gap-sm">
-        <Field
-          id={`${id}-strasse`}
-          label="Straße"
-          value={werte.strasse}
-          onChange={set('strasse')}
-          autoComplete="address-line1"
-        />
-        <Field id={`${id}-hausnr`} label="Nr." value={werte.hausnr} onChange={set('hausnr')} />
-      </div>
-      <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-sm">
-        <Field
-          id={`${id}-plz`}
-          label="PLZ"
-          value={werte.plz}
-          onChange={set('plz')}
-          inputMode="numeric"
-          autoComplete="postal-code"
-        />
-        <Field
-          id={`${id}-ort`}
-          label="Ort"
-          value={werte.ort}
-          onChange={set('ort')}
-          autoComplete="address-level2"
-        />
-      </div>
-      <Field
-        id={`${id}-tel`}
-        label="Telefon für Rückfragen"
-        value={werte.telefon}
-        onChange={set('telefon')}
-        inputMode="tel"
-        autoComplete="tel"
-        className="sm:max-w-[50%]"
-      />
-      <div className="flex flex-wrap items-center gap-sm">
-        <Button type="submit" size="sm" disabled={!geaendert || status === 'speichert'}>
-          {status === 'speichert' ? 'Speichert …' : 'Speichern'}
-        </Button>
-        <StatusText
-          text={
-            status === 'gespeichert'
-              ? 'Gespeichert.'
-              : status === 'fehler'
-                ? 'Nicht gespeichert – bitte noch einmal versuchen.'
-                : ''
-          }
-        />
-      </div>
-    </form>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <form onSubmit={(e) => void speichern(e)} className="flex flex-col gap-sm">
+          <DialogHeader>
+            <DialogTitle>Angaben für Abrechnungen</DialogTitle>
+            <DialogDescription>
+              Steht in jeder Abrechnung, im Chat wie unter Reisekosten. Deine Anschrift ist auch der
+              Start deiner Reisen.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-1 gap-sm sm:grid-cols-2">
+            <Field
+              id={`${id}-funktion`}
+              label="Funktion"
+              value={werte.funktion}
+              onChange={set('funktion')}
+              placeholder="z. B. Delegierte*r zum Länderrat"
+            />
+            <Field
+              id={`${id}-wahl`}
+              label="Wahl/Beschluss vom"
+              value={werte.wahlBeschlussVom}
+              onChange={set('wahlBeschlussVom')}
+              placeholder="TT.MM.JJJJ"
+            />
+          </div>
+          <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] gap-sm">
+            <Field
+              id={`${id}-strasse`}
+              label="Straße"
+              value={werte.strasse}
+              onChange={set('strasse')}
+              autoComplete="address-line1"
+            />
+            <Field id={`${id}-hausnr`} label="Nr." value={werte.hausnr} onChange={set('hausnr')} />
+          </div>
+          <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-sm">
+            <Field
+              id={`${id}-plz`}
+              label="PLZ"
+              value={werte.plz}
+              onChange={set('plz')}
+              inputMode="numeric"
+              autoComplete="postal-code"
+            />
+            <Field
+              id={`${id}-ort`}
+              label="Ort"
+              value={werte.ort}
+              onChange={set('ort')}
+              autoComplete="address-level2"
+            />
+          </div>
+          <Field
+            id={`${id}-tel`}
+            label="Telefon für Rückfragen"
+            value={werte.telefon}
+            onChange={set('telefon')}
+            inputMode="tel"
+            autoComplete="tel"
+          />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Abbrechen
+            </Button>
+            <Button type="submit" disabled={!geaendert || speichert}>
+              {speichert ? 'Speichert …' : 'Speichern'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-function Bankverbindung() {
+function AngabenRow({ profil }: { profil: ReisekostenProfil }) {
+  const [open, setOpen] = useState(false);
+  const zeilen = angabenZeilen(profil);
+  return (
+    <SettingsListRow
+      id="reisekosten.angaben"
+      mark={<PiIdentificationCard className="size-4" />}
+      name={getSettingsEntry('reisekosten.angaben').title}
+      wrapName
+      meta={
+        zeilen.length > 0
+          ? zeilen.map((z) => (
+              <span key={z} className="block">
+                {z}
+              </span>
+            ))
+          : 'Noch nicht ausgefüllt'
+      }
+      actions={
+        <>
+          <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>
+            {zeilen.length > 0 ? 'Bearbeiten' : 'Ausfüllen'}
+          </Button>
+          {/* Mounted per opening, so the form starts from the saved profile every time. */}
+          {open && <AngabenDialog gespeichert={profil} open={open} onOpenChange={setOpen} />}
+        </>
+      }
+    />
+  );
+}
+
+const maskiereIban = (iban: string) => {
+  const kompakt = iban.replace(/\s+/g, '');
+  return kompakt.length > 8 ? `${kompakt.slice(0, 4)} •••• ${kompakt.slice(-4)}` : kompakt;
+};
+
+function BankDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const id = useId();
   const bank = usePrivatStore((s) => s.daten);
   const setBank = usePrivatStore((s) => s.setDaten);
+  const [iban, setIban] = useState(bank.iban);
+  const [bic, setBic] = useState(bank.bic);
+
+  const speichern = (e: React.FormEvent) => {
+    e.preventDefault();
+    setBank({ iban: iban.trim(), bic: bic.trim() });
+    toast.success('Bankverbindung gespeichert.');
+    onOpenChange(false);
+  };
+
   return (
-    <div
-      data-settings-id="reisekosten.bankverbindung"
-      className="flex scroll-mt-4 flex-col gap-sm py-3.5"
-    >
-      <p className="m-0 flex items-center gap-2 text-xs text-grey-500 dark:text-grey-400">
-        <PiLockSimple aria-hidden className="size-4 shrink-0" />
-        Bleibt nur in diesem Browser und wird nie an den Grünerator gesendet. Im Chat bleibt die
-        IBAN deshalb leer: trag sie auf dem Ausdruck von Hand ein.
-      </p>
-      <div className="grid grid-cols-1 gap-sm sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Field
-          id={`${id}-iban`}
-          label={istMusterIban(bank.iban) ? 'IBAN (Musterdaten – bitte ersetzen)' : 'IBAN'}
-          value={bank.iban}
-          onChange={(iban) => setBank({ iban })}
-        />
-        <Field id={`${id}-bic`} label="BIC" value={bank.bic} onChange={(bic) => setBank({ bic })} />
-      </div>
-    </div>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <form onSubmit={speichern} className="flex flex-col gap-sm">
+          <DialogHeader>
+            <DialogTitle>Bankverbindung</DialogTitle>
+            <DialogDescription className="flex items-start gap-2">
+              <PiLockSimple aria-hidden className="mt-0.5 size-4 shrink-0" />
+              Bleibt nur in diesem Browser. Im Chat bleibt die IBAN leer: trag sie auf dem Ausdruck
+              von Hand ein.
+            </DialogDescription>
+          </DialogHeader>
+          <Field id={`${id}-iban`} label="IBAN" value={iban} onChange={setIban} />
+          <Field id={`${id}-bic`} label="BIC" value={bic} onChange={setBic} className="sm:w-1/2" />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Abbrechen
+            </Button>
+            <Button type="submit" disabled={iban === bank.iban && bic === bank.bic}>
+              Speichern
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function BankRow() {
+  const [open, setOpen] = useState(false);
+  const bank = usePrivatStore((s) => s.daten);
+  const muster = istMusterIban(bank.iban);
+  return (
+    <SettingsListRow
+      id="reisekosten.bankverbindung"
+      mark={<PiBank className="size-4" />}
+      name="Bankverbindung"
+      badge={muster ? { label: 'Musterdaten', tone: 'neutral' } : undefined}
+      meta={
+        bank.iban
+          ? `${maskiereIban(bank.iban)}${bank.bic ? ` · ${bank.bic}` : ''} · nur in diesem Browser`
+          : 'Nicht hinterlegt · bleibt nur in diesem Browser'
+      }
+      actions={
+        <>
+          <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>
+            {bank.iban && !muster ? 'Bearbeiten' : 'Hinterlegen'}
+          </Button>
+          {open && <BankDialog open={open} onOpenChange={setOpen} />}
+        </>
+      }
+    />
   );
 }
 
@@ -205,44 +307,39 @@ export default function ReisekostenTab() {
 
   if (isPending) return <SettingsFormSkeleton />;
 
+  const profil = data ?? LEERES_PROFIL;
   return (
-    <div className="flex flex-col gap-lg">
-      {!isError && <ReisekostenGliederungSection profil={data ?? LEERES_PROFIL} />}
-
-      <SettingsSection
-        title="Reisekosten"
-        description="Diese Angaben trägt der Grünerator in jede Reisekostenabrechnung ein, im Chat wie unter Reisekosten. Deine Anschrift ist dabei auch der Start deiner Reisen."
-      >
-        {isError ? (
-          <p className="m-0 py-md text-sm text-grey-500">
-            Deine Angaben konnten nicht geladen werden.
-          </p>
-        ) : (
-          <AngabenForm gespeichert={data ?? LEERES_PROFIL} />
-        )}
-      </SettingsSection>
-
-      <SettingsSection title="Bankverbindung">
-        <Bankverbindung />
-      </SettingsSection>
-
-      <SettingsSection title="Abrechnungen">
-        <SettingsRow id="reisekosten.abrechnungen">
-          <Button
-            asChild
-            variant="outline"
-            onClick={() => useSettingsDialogStore.getState().close()}
-          >
-            <Link to="/reisekosten">Öffnen</Link>
-          </Button>
-        </SettingsRow>
-      </SettingsSection>
-    </div>
+    <SettingsSection
+      title="Reisekosten"
+      description="Der Grünerator trägt diese Angaben in jede Reisekostenabrechnung ein, im Chat wie unter Reisekosten."
+    >
+      {isError ? (
+        <p className="m-0 py-md text-sm text-grey-500">
+          Deine Angaben konnten nicht geladen werden.
+        </p>
+      ) : (
+        <SettingsList>
+          <AngabenRow profil={profil} />
+          <BankRow />
+          <ReisekostenGliederungRow profil={profil} />
+          <SettingsListRow
+            id="reisekosten.abrechnungen"
+            mark={<PiReceipt className="size-4" />}
+            name={getSettingsEntry('reisekosten.abrechnungen').title}
+            meta="Auch die im Chat erstellten"
+            actions={
+              <Button
+                asChild
+                size="sm"
+                variant="outline"
+                onClick={() => useSettingsDialogStore.getState().close()}
+              >
+                <Link to="/reisekosten">Öffnen</Link>
+              </Button>
+            }
+          />
+        </SettingsList>
+      )}
+    </SettingsSection>
   );
-}
-
-/** Short status next to a button; read once through the announcer, not a live region of its own. */
-function StatusText({ text }: { text: string }) {
-  useAnnouncement(text);
-  return <span className="text-xs text-grey-500">{text}</span>;
 }

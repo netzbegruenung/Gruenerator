@@ -97,6 +97,34 @@ function parseSaetze(text: Record<string, string>): ReisekostenSaetze | string {
   return out as unknown as ReisekostenSaetze;
 }
 
+const eur = (n: number) => `${String(n).replace('.', ',')} €`;
+
+/** The rates as a read-only list. */
+export function SaetzeLesen({ vorgabe }: { vorgabe: ReisekostenVorgabe }) {
+  const s = vorgabe.saetze;
+  if (!s) return null;
+  const zeilen: [string, string][] = [
+    ['Pkw', `${eur(s.kmSatzPkw)}/km`],
+    ['Motorrad', `${eur(s.kmSatzMotorrad)}/km`],
+    ['km-Obergrenze', s.kmObergrenze === null ? 'keine' : `${s.kmObergrenze} km`],
+    ['Verpflegung eintägig', eur(s.verpflegungEintaegig)],
+    ['An-/Abreisetag', eur(s.verpflegungAnreiseAbreise)],
+    ['Voller Tag', eur(s.verpflegungZwischentag)],
+    ['Übernachtungspauschale', `${eur(s.uebernachtungPauschale)}/Nacht`],
+    ['Frist', `${s.fristMonate} Monate`],
+  ];
+  return (
+    <dl className="m-0 mt-2 grid grid-cols-[auto_1fr] gap-x-md gap-y-1 text-xs text-grey-600 dark:text-grey-300">
+      {zeilen.map(([k, v]) => (
+        <div key={k} className="contents">
+          <dt>{k}</dt>
+          <dd className="m-0">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 const formatDatum = (iso: string) =>
   new Date(iso).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -128,7 +156,30 @@ function SaetzeForm({
   );
   const [fehler, setFehler] = useState<string | null>(null);
   const [gespeichert, setGespeichert] = useState(false);
+  // Rates read out of an upload still need a look, so those open for editing.
+  const [bearbeiten, setBearbeiten] = useState(Boolean(vorgabe?.saetzeAusFormular));
   const fehlen = new Set(vorgabe?.saetzeFehlen ?? []);
+
+  if (!bearbeiten) {
+    return (
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center justify-between gap-sm">
+          <h3 className="m-0 text-sm font-medium text-foreground">Sätze</h3>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setBearbeiten(true)}>
+            Bearbeiten
+          </Button>
+        </div>
+        {vorgabe?.saetze ? (
+          <SaetzeLesen vorgabe={vorgabe} />
+        ) : (
+          <p className="m-0 text-xs text-grey-600 dark:text-grey-400">
+            Steuerfreie Pauschalen ({eur(STANDARD_SAETZE.kmSatzPkw)}/km Pkw)
+          </p>
+        )}
+        <StatusText text={gespeichert ? 'Gespeichert.' : ''} />
+      </div>
+    );
+  }
 
   const speichern = (e: React.FormEvent) => {
     e.preventDefault();
@@ -142,7 +193,10 @@ function SaetzeForm({
     aktion.mutate(
       { art: 'saetze', saetze },
       {
-        onSuccess: () => setGespeichert(true),
+        onSuccess: () => {
+          setGespeichert(true);
+          setBearbeiten(false);
+        },
         onError: (err) => setFehler(err.message),
       }
     );
@@ -200,7 +254,9 @@ function SaetzeForm({
         <Button type="submit" size="sm" disabled={aktion.isPending}>
           {aktion.isPending ? 'Speichert …' : 'Sätze speichern'}
         </Button>
-        <StatusText text={gespeichert ? 'Gespeichert.' : ''} />
+        <Button type="button" size="sm" variant="ghost" onClick={() => setBearbeiten(false)}>
+          Abbrechen
+        </Button>
       </div>
       {fehler && <Fehler>{fehler}</Fehler>}
     </form>

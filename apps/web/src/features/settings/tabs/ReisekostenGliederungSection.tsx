@@ -1,96 +1,101 @@
 /**
  * Einstellungen → Reisekosten → Gliederung (experimental): which Gliederung's
- * form and rates the chat uses, and where that form comes from.
+ * form and rates the chat uses, and where that form comes from. The row shows
+ * the choice; picking another Gliederung and uploading a form happen in a dialog.
  */
-import { type ReisekostenProfil, type ReisekostenVorgabe } from '@gruenerator/contracts';
-import { Label, useAnnouncement } from '@gruenerator/ui';
-import { useId } from 'react';
+import {
+  type ReisekostenProfil,
+  type ReisekostenVorgabe,
+  type ReisekostenVorgabenResponse,
+} from '@gruenerator/contracts';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  Label,
+  useAnnouncement,
+} from '@gruenerator/ui';
+import { useId, useState } from 'react';
+import { PiMapPin } from 'react-icons/pi';
 
 import { dateiUrl, useGliederungWaehlen, useVorgaben } from '../../reisekosten/vorgaben';
+import { SettingsListRow } from '../components/SettingsListRow';
 
-import ReisekostenVorgabeEditor from './ReisekostenVorgabeEditor';
-
-function SaetzeLesen({ vorgabe }: { vorgabe: ReisekostenVorgabe }) {
-  const s = vorgabe.saetze;
-  if (!s) return null;
-  const eur = (n: number) => `${String(n).replace('.', ',')} €`;
-  const zeilen: [string, string][] = [
-    ['Pkw', `${eur(s.kmSatzPkw)}/km`],
-    ['Motorrad', `${eur(s.kmSatzMotorrad)}/km`],
-    ['km-Obergrenze', s.kmObergrenze === null ? 'keine' : `${s.kmObergrenze} km`],
-    ['Verpflegung eintägig', eur(s.verpflegungEintaegig)],
-    ['An-/Abreisetag', eur(s.verpflegungAnreiseAbreise)],
-    ['Voller Tag', eur(s.verpflegungZwischentag)],
-    ['Übernachtungspauschale', `${eur(s.uebernachtungPauschale)}/Nacht`],
-    ['Frist', `${s.fristMonate} Monate`],
-  ];
-  return (
-    <dl className="m-0 mt-2 grid grid-cols-[auto_1fr] gap-x-md gap-y-1 text-xs text-grey-600 dark:text-grey-300">
-      {zeilen.map(([k, v]) => (
-        <div key={k} className="contents">
-          <dt>{k}</dt>
-          <dd className="m-0">{v}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
+import ReisekostenVorgabeEditor, { SaetzeLesen } from './ReisekostenVorgabeEditor';
 
 function Fehler({ children }: { children: string }) {
   useAnnouncement(children, 'assertive');
-  return <p className="m-0 py-2 text-sm text-red-700 dark:text-red-300">{children}</p>;
+  return <p className="m-0 text-sm text-red-700 dark:text-red-300">{children}</p>;
 }
 
-export default function ReisekostenGliederungSection({ profil }: { profil: ReisekostenProfil }) {
-  const id = useId();
-  const { data, isPending, isError } = useVorgaben();
-  const waehlen = useGliederungWaehlen();
+const gliederungName = (data: ReisekostenVorgabenResponse) =>
+  data.gliederungen.find((g) => g.id === data.gliederung)?.name ?? null;
 
-  const name = data?.gliederungen.find((g) => g.id === data.gliederung)?.name ?? 'Deine Gliederung';
+/** Where the form the chat fills in comes from, in one short line. */
+function formularQuelle(data: ReisekostenVorgabenResponse): string {
+  switch (data.aktiv) {
+    case 'eingebaut':
+      return 'Formular des Landesverbands NRW (eingebaut)';
+    case 'landesverband':
+      return `Formular von ${gliederungName(data) ?? 'deiner Gliederung'}`;
+    case 'eigene':
+      return 'Dein eigenes Formular';
+    case 'keine':
+      return 'Noch kein Formular hinterlegt';
+  }
+}
+
+function GliederungDialog({
+  data,
+  profil,
+  open,
+  onOpenChange,
+}: {
+  data: ReisekostenVorgabenResponse;
+  profil: ReisekostenProfil;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const id = useId();
+  const waehlen = useGliederungWaehlen();
+  const name = gliederungName(data) ?? 'Deine Gliederung';
+  const landesverband: ReisekostenVorgabe | null = data.landesverband;
 
   return (
-    <div className="flex flex-col" data-settings-id="reisekosten.gliederung">
-      <div className="flex flex-wrap items-baseline gap-x-sm gap-y-xs pb-1">
-        <h2 className="m-0 font-[Raleway] text-[15px] font-semibold text-foreground-heading">
-          Gliederung
-        </h2>
-        <span className="self-center rounded-full bg-primary-100 px-2 py-0.5 text-[11px] font-semibold text-primary-700 dark:bg-primary-950 dark:text-primary-200">
-          Experimentell
-        </span>
-      </div>
-      <p className="m-0 mb-1.5 mt-0.5 max-w-[64ch] text-[13px] text-grey-600 dark:text-grey-400">
-        Der Grünerator füllt im Chat das Formular deiner Gliederung aus und rechnet mit deren
-        Sätzen.
-      </p>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Gliederung</DialogTitle>
+          <DialogDescription>
+            Der Grünerator füllt im Chat das Formular deiner Gliederung aus und rechnet mit deren
+            Sätzen. Experimentell: prüfe die Datei vor dem Einreichen.
+          </DialogDescription>
+        </DialogHeader>
 
-      <div className="flex flex-col gap-sm py-3.5">
-        {isPending && <p className="m-0 text-sm text-grey-500">Lädt …</p>}
-        {isError && <Fehler>Die Gliederungen konnten nicht geladen werden.</Fehler>}
-        {data && (
-          <div className="flex max-w-xs flex-col gap-1">
-            <Label htmlFor={id} className="text-xs font-medium text-grey-600 dark:text-grey-300">
-              Meine Gliederung
-            </Label>
-            <select
-              id={id}
-              className="h-9 rounded-md border border-grey-300 bg-background px-2 text-sm dark:border-grey-700"
-              value={data.gliederung ?? ''}
-              disabled={waehlen.isPending}
-              onChange={(e) => waehlen.mutate({ profil, gliederung: e.target.value || null })}
-            >
-              <option value="">Nicht gewählt (NRW)</option>
-              {data.gliederungen.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+        <div className="flex max-w-xs flex-col gap-1">
+          <Label htmlFor={id} className="text-xs font-medium text-grey-600 dark:text-grey-300">
+            Meine Gliederung
+          </Label>
+          <select
+            id={id}
+            className="h-9 rounded-md border border-grey-300 bg-background px-2 text-sm dark:border-grey-700"
+            value={data.gliederung ?? ''}
+            disabled={waehlen.isPending}
+            onChange={(e) => waehlen.mutate({ profil, gliederung: e.target.value || null })}
+          >
+            <option value="">Nicht gewählt (NRW)</option>
+            {data.gliederungen.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+        </div>
         {waehlen.isError && <Fehler>{waehlen.error.message}</Fehler>}
-      </div>
 
-      {data && (
         <div className="divide-y divide-grey-200 dark:divide-grey-800">
           {data.aktiv === 'eingebaut' && (
             <p className="m-0 py-3.5 text-sm text-foreground">
@@ -98,26 +103,24 @@ export default function ReisekostenGliederungSection({ profil }: { profil: Reise
             </p>
           )}
 
-          {data.aktiv === 'landesverband' &&
-            data.landesverband &&
-            !data.darfGliederungBearbeiten && (
-              <div className="py-3.5 text-sm text-foreground">
-                <p className="m-0">
-                  {name} hat sein Formular hinterlegt: {data.landesverband.formular?.name}{' '}
-                  {data.landesverband.formular && (
-                    <a href={dateiUrl('gliederung')} download className="underline">
-                      Herunterladen
-                    </a>
-                  )}
-                </p>
-                <SaetzeLesen vorgabe={data.landesverband} />
-              </div>
-            )}
+          {data.aktiv === 'landesverband' && landesverband && !data.darfGliederungBearbeiten && (
+            <div className="py-3.5 text-sm text-foreground">
+              <p className="m-0">
+                {name} hat sein Formular hinterlegt: {landesverband.formular?.name}{' '}
+                {landesverband.formular && (
+                  <a href={dateiUrl('gliederung')} download className="underline">
+                    Herunterladen
+                  </a>
+                )}
+              </p>
+              <SaetzeLesen vorgabe={landesverband} />
+            </div>
+          )}
 
           {data.gliederung && data.darfGliederungBearbeiten && (
             <ReisekostenVorgabeEditor
               ebene="gliederung"
-              vorgabe={data.landesverband}
+              vorgabe={landesverband}
               titel={`Für alle in ${name} hinterlegen`}
             />
           )}
@@ -136,7 +139,38 @@ export default function ReisekostenGliederungSection({ profil }: { profil: Reise
             </>
           )}
         </div>
-      )}
-    </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export default function ReisekostenGliederungRow({ profil }: { profil: ReisekostenProfil }) {
+  const { data, isPending, isError } = useVorgaben();
+  const [open, setOpen] = useState(false);
+
+  const meta = isPending
+    ? 'Lädt …'
+    : isError || !data
+      ? 'Die Gliederungen konnten nicht geladen werden.'
+      : `${gliederungName(data) ?? 'Nicht gewählt'} · ${formularQuelle(data)}`;
+
+  return (
+    <SettingsListRow
+      id="reisekosten.gliederung"
+      mark={<PiMapPin className="size-4" />}
+      name="Gliederung"
+      badge={{ label: 'Experimentell' }}
+      meta={meta}
+      actions={
+        data && (
+          <>
+            <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>
+              Ändern
+            </Button>
+            <GliederungDialog data={data} profil={profil} open={open} onOpenChange={setOpen} />
+          </>
+        )
+      }
+    />
   );
 }
