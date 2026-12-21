@@ -1,7 +1,7 @@
 ---
 identifier: 'gruenerator-universal'
 title: 'Wolke-Ablage'
-description: 'Nextcloud-Ordner ansehen, aufräumen und befüllen: Struktur lesen, Ordner anlegen, umbenennen, verschieben, Dokumente und Sharepics ablegen. Für jede verbundene Wolke.'
+description: 'Nextcloud-Ordner durchsuchen, aufräumen und befüllen: Ordner anlegen, umbenennen, verschieben, Dokumente und Sharepics ablegen. Nutzen, wenn jemand in der verbundenen Wolke etwas finden, ablegen oder ordnen will.'
 iconKey: 'PiBooks'
 avatar: '🗂️'
 backgroundColor: '#316049'
