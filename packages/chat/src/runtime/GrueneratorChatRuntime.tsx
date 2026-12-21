@@ -95,6 +95,31 @@ export function useGrueneratorThreadAdapters() {
   // history and asks the runtime to resume, resume() re-attaches to it.
   const pendingResume = useShimRef<{ streamId: string; partialText: string } | null>(null);
 
+  // The thread whose history failed to load on a network or server error, so
+  // the retry banner (threadRouteError) can fetch it again. history.load() runs
+  // once per thread runtime: switching back to the open thread would not.
+  const failedLoad = useShimRef<string | null>(null);
+  useShimEffect(
+    () =>
+      useAgentStore.subscribe((state, prev) => {
+        const remoteId = failedLoad.current;
+        if (!remoteId || state.threadRouteRetry === prev.threadRouteRetry) return;
+        failedLoad.current = null;
+        const url = `${useChatConfigStore.getState().endpoints.messages}?threadId=${remoteId}`;
+        reloadSavedThread(
+          () => auiRef.current.thread(),
+          chatApiClient,
+          url,
+          convertToThreadMessageLike
+        ).catch((error: unknown) => {
+          console.error('Error reloading messages:', error);
+          failedLoad.current = remoteId;
+          useAgentStore.getState().setThreadRouteError(true);
+        });
+      }),
+    [auiRef]
+  );
+
   const history = useShimMemo(
     () => ({
       async load() {
@@ -172,10 +197,12 @@ export function useGrueneratorThreadAdapters() {
               // A server hiccup or offline blip. Clearing the id here rendered
               // the thread empty AND made the next message fork a brand-new
               // thread, so the conversation looked lost. Keep the binding and
-              // say what happened.
+              // say what happened; the banner offers the retry.
+              failedLoad.current = remoteId;
+              useAgentStore.getState().setThreadRouteError(true);
               notifyError(
                 'Chatverlauf konnte nicht geladen werden',
-                'Deine Unterhaltung ist nicht verloren — lade die Seite neu.'
+                'Deine Unterhaltung ist nicht verloren.'
               );
             }
           }

@@ -21,6 +21,7 @@ import { useEffect } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { useChatConfigStore } from '../stores/chatConfigStore';
+import { useAgentStore } from '../stores/chatStore';
 
 import { useGrueneratorThreadAdapters } from './GrueneratorChatRuntime';
 
@@ -91,6 +92,34 @@ function mainThreadText(runtime: AssistantRuntime): string {
 describe('useGrueneratorThreadAdapters (unstable_useAdapters)', () => {
   afterEach(() => {
     useChatConfigStore.getState().configure();
+    useAgentStore.getState().setThreadRouteError(false);
+  });
+
+  it('flags a history load that failed on the network and reloads it on retry', async () => {
+    let online = false;
+    useChatConfigStore.getState().configure({
+      fetch: async (url: string) => {
+        if (!online) throw new TypeError('Failed to fetch');
+        const threadId = new URL(url, 'http://test').searchParams.get('threadId') ?? '';
+        return new Response(
+          JSON.stringify([{ id: `${threadId}-1`, role: 'user', content: MESSAGES[threadId] }]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      },
+    });
+
+    const runtime = mountRuntime();
+    await waitFor(() => expect(runtime.threads.getState().threadIds).toContain('thread-a'));
+    await act(async () => {
+      await runtime.threads.switchToThread('thread-a');
+    });
+    await waitFor(() => expect(useAgentStore.getState().threadRouteError).toBe(true));
+    expect(mainThreadText(runtime)).toBe('');
+
+    online = true;
+    act(() => useAgentStore.getState().retryThreadRoute());
+    await waitFor(() => expect(mainThreadText(runtime)).toBe('Nachricht aus A'));
+    expect(useAgentStore.getState().threadRouteError).toBe(false);
   });
 
   it('loads the opened thread’s own history, also after a switch', async () => {
