@@ -7,14 +7,18 @@ import {
   sharepicPatchOpSchema,
   sharepicPhotoAttributionSchema,
   sharepicSpecSchema,
+  siteHeroLayoutSchema,
+  type SiteSketchEventDetail,
 } from '@gruenerator/contracts';
 import { z } from 'zod';
 
 import {
+  EDITOR_INSERT_TEXT_MAX_LENGTH,
   EDITOR_MENU_MAX_ACTIONS,
   EDITOR_TITLE_MAX_LENGTH,
   type EditorCommand,
   type EditorMenuAction,
+  type EditorPrimaryAction,
   FILE_TRANSFER_CHUNK_MAX_BASE64_LENGTH,
   FILE_TRANSFER_MAX_BYTES,
   isSafeDownloadFilename,
@@ -24,6 +28,35 @@ import {
 } from './webviewBridge.js';
 
 const FILE_TRANSFER_ID_MAX_LENGTH = 64;
+
+/**
+ * A site creator sketch from the app. Every field optional, as `site_skizze` sends them; zod
+ * drops unknown fields, so the parsed value is rebuilt like every other branch.
+ */
+const siteSketchDetailSchema = z.object({
+  name: z.string().max(200).optional(),
+  ueber: z.string().max(4000).optional(),
+  themen: z.array(z.string().max(200)).max(12).optional(),
+  adresse: z.string().max(63).optional(),
+  kopf: siteHeroLayoutSchema.optional(),
+  blog: z.boolean().optional(),
+  frage: z.enum(['kopf', 'blog']).optional(),
+});
+
+/**
+ * What `site_skizze` knows so far, as the phone draws it: the known fields only, unknown ones
+ * dropped, `null` when a field has the wrong shape. The app reads the tool's arguments with it,
+ * the preview page the message the app sends on.
+ */
+export function parseSiteSketchDetail(raw: unknown): SiteSketchEventDetail | null {
+  const detail = siteSketchDetailSchema.safeParse(raw);
+  if (!detail.success) return null;
+  // Rebuilt without the keys zod leaves as `undefined` (the sketch merges field by field);
+  // the cast only restores the key types `Object.fromEntries` loses.
+  return Object.fromEntries(
+    Object.entries(detail.data).filter(([, value]) => value !== undefined)
+  ) as SiteSketchEventDetail;
+}
 
 const isTransferId = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= FILE_TRANSFER_ID_MAX_LENGTH;
@@ -55,6 +88,19 @@ function parseEditorMenuActions(raw: unknown): EditorMenuAction[] | null {
     if (actions.length === EDITOR_MENU_MAX_ACTIONS) break;
   }
   return actions;
+}
+
+function parseEditorPrimaryAction(raw: unknown): EditorPrimaryAction | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const id = (raw as { id?: unknown }).id;
+  const label = (raw as { label?: unknown }).label;
+  if (typeof id !== 'string' || id.length === 0 || id.length > EDITOR_ACTION_ID_MAX_LENGTH) {
+    return null;
+  }
+  if (typeof label !== 'string' || label.length === 0) return null;
+  if (label.length > EDITOR_ACTION_LABEL_MAX_LENGTH) return null;
+  const disabled = (raw as { disabled?: unknown }).disabled === true;
+  return { id, label, ...(disabled && { disabled }) };
 }
 
 /** One design variation of a creator draft as it crosses the bridge. */
@@ -110,6 +156,7 @@ export function parseWebViewMessage(raw: unknown): WebViewOutboundMessage | null
   // branch narrows on its own (repo convention for discriminated unions).
   if (type === 'CLOSE') return { type: 'CLOSE' };
   if (type === 'SESSION_LOST') return { type: 'SESSION_LOST' };
+  if (type === 'SITE_PREVIEW_READY') return { type: 'SITE_PREVIEW_READY' };
   if (type === 'DOWNLOAD_FILE' || type === 'SHARE_FILE') {
     const filename = (candidate as { filename?: unknown }).filename;
     const mime = (candidate as { mime?: unknown }).mime;
@@ -159,7 +206,8 @@ export function parseWebViewMessage(raw: unknown): WebViewOutboundMessage | null
     if (!isTransferId(transferId)) return null;
     return { type, transferId };
   }
-  if (type === 'PRESENTING' || type === 'CLOSE_HANDLER') {
+  if (type === 'DICTATE_TOGGLE') return { type };
+  if (type === 'PRESENTING' || type === 'CLOSE_HANDLER' || type === 'PAGE_CHROME') {
     const active = (candidate as { active?: unknown }).active;
     if (typeof active !== 'boolean') return null;
     return { type, active };
@@ -175,6 +223,10 @@ export function parseWebViewMessage(raw: unknown): WebViewOutboundMessage | null
     const history = (candidate as { history?: unknown }).history;
     const canShare = (candidate as { canShare?: unknown }).canShare;
     const actions = parseEditorMenuActions((candidate as { actions?: unknown }).actions);
+    const canDictate = (candidate as { canDictate?: unknown }).canDictate;
+    const primaryAction = parseEditorPrimaryAction(
+      (candidate as { primaryAction?: unknown }).primaryAction
+    );
     return {
       type: 'EDITOR_STATE',
       title,
@@ -184,6 +236,8 @@ export function parseWebViewMessage(raw: unknown): WebViewOutboundMessage | null
       ...(typeof history === 'boolean' && { history }),
       ...(typeof canShare === 'boolean' && { canShare }),
       ...(actions !== null && { actions }),
+      ...(primaryAction !== null && { primaryAction }),
+      ...(typeof canDictate === 'boolean' && { canDictate }),
     };
   }
   if (type === 'RENDER_HOST_READY') {
@@ -280,6 +334,15 @@ export function parseHostMessage(raw: unknown): WebViewInboundMessage | null {
   if (typeof candidate !== 'object' || candidate === null) return null;
   const type = (candidate as { type?: unknown }).type;
   if (type === 'REQUEST_CLOSE') return { type: 'REQUEST_CLOSE' };
+  if (type === 'SITE_PREVIEW_SKETCH') {
+    const sketch = parseSiteSketchDetail((candidate as { detail?: unknown }).detail);
+    return sketch ? { type: 'SITE_PREVIEW_SKETCH', detail: sketch } : null;
+  }
+  if (type === 'SITE_PREVIEW_CREATED') {
+    const adresse = (candidate as { detail?: { adresse?: unknown } }).detail?.adresse;
+    if (typeof adresse !== 'string' || adresse.length === 0 || adresse.length > 63) return null;
+    return { type: 'SITE_PREVIEW_CREATED', detail: { adresse } };
+  }
   if (type === 'EDITOR_COMMAND') {
     const command = (candidate as { command?: unknown }).command;
     const known = EDITOR_COMMANDS.find((c) => c === command);
@@ -291,6 +354,17 @@ export function parseHostMessage(raw: unknown): WebViewInboundMessage | null {
     const trimmed = title.trim();
     if (trimmed.length === 0 || trimmed.length > EDITOR_TITLE_MAX_LENGTH) return null;
     return { type: 'EDITOR_RENAME', title: trimmed };
+  }
+  if (type === 'EDITOR_INSERT_TEXT') {
+    const text = (candidate as { text?: unknown }).text;
+    if (typeof text !== 'string' || text.trim().length === 0) return null;
+    if (text.length > EDITOR_INSERT_TEXT_MAX_LENGTH) return null;
+    return { type: 'EDITOR_INSERT_TEXT', text };
+  }
+  if (type === 'DICTATION_STATE') {
+    const listening = (candidate as { listening?: unknown }).listening;
+    if (typeof listening !== 'boolean') return null;
+    return { type, listening };
   }
   if (type === 'EDITOR_ACTION') {
     const id = (candidate as { id?: unknown }).id;

@@ -207,6 +207,7 @@ function useGrueneratorThreadRuntime() {
   const {
     selectedAgentId,
     selectedModel,
+    selectedModelSource,
     enabledTools,
     selectedNotebookId,
     threadMode,
@@ -222,6 +223,7 @@ function useGrueneratorThreadRuntime() {
     useShallow((s) => ({
       selectedAgentId: s.selectedAgentId,
       selectedModel: s.selectedModel,
+      selectedModelSource: s.selectedModelSource,
       enabledTools: s.enabledTools,
       selectedNotebookId: s.selectedNotebookId,
       threadMode: s.threadMode,
@@ -245,6 +247,10 @@ function useGrueneratorThreadRuntime() {
     return {
       agentId: selectedAgentId,
       modelId: selectedModel,
+      // Nur eine ausdrückliche Wahl im Wähler ('user') darf serverseitig Large 4
+      // freigeben (Plan 2026-12-15-de-modellkosten.md); Persistenz und
+      // Auto-Auflösung senden 'auto'.
+      modelSelectionSource: selectedModelSource === 'user' ? 'user' : 'auto',
       enabledTools,
       threadId: useAgentStore.getState().currentThreadId,
       selectedNotebookId,
@@ -261,6 +267,7 @@ function useGrueneratorThreadRuntime() {
   }, [
     selectedAgentId,
     selectedModel,
+    selectedModelSource,
     enabledTools,
     selectedNotebookId,
     threadMode,

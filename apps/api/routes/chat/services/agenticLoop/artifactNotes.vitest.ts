@@ -5,6 +5,7 @@ import {
   buildPreLoopEditNotes,
   editOutcomeAfterPreamble,
   editOutcomeTail,
+  siteCreateNote,
   siteScopeNote,
 } from './artifactNotes.js';
 
@@ -689,5 +690,28 @@ describe('siteScopeNote (KI-Seitenleiste)', () => {
     expect(note).toContain('sites_lesen');
     expect(note).not.toContain('Veröffentlichen darf nur');
     expect(note).not.toContain('Ausgewählt');
+  });
+
+  it('im Artikel-Editor: nennt den Artikel und lenkt auf blog_lesen und ersetzen', () => {
+    const article = { id: '00000000-0000-4000-8000-000000000002', title: 'Mehr Bäume' };
+    const note = siteScopeNote(makeState({ siteScope: { ...scope, article } }));
+    expect(note).toContain('am Artikel „Mehr Bäume“');
+    expect(note).toContain(`blog_lesen (artikel: ${article.id})`);
+    expect(note).toContain('`ersetzen`');
+    expect(note).toContain('Veröffentlichen darf nur');
+    expect(note).not.toContain('sites_lesen');
+  });
+});
+
+describe('siteCreateNote (Website-Creator)', () => {
+  it('fehlt außerhalb des Creators', () => {
+    expect(siteCreateNote(makeState())).toBe('');
+  });
+
+  it('führt das Gespräch bis site_anlegen und steht in den Vorab-Notizen', () => {
+    const note = siteCreateNote(makeState({ siteCreate: true }));
+    expect(note).toContain('site_skizze');
+    expect(note).toContain('site_anlegen');
+    expect(buildPreLoopEditNotes(makeState({ siteCreate: true }))).toContain(note);
   });
 });

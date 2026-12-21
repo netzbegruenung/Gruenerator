@@ -16,12 +16,12 @@
   "author": "Moritz Wächter",
   "license": "MIT",
   "dependencies": {
-    "playwright-core": "1.65.2"
+    "playwright-core": "1.66.0"
   },
   "devDependencies": {
     "@gruenerator/contracts": "workspace:*",
     "@gruenerator/eslint-config": "workspace:*",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "eslint": "^9.39.5",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"

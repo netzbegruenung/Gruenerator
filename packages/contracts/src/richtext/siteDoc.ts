@@ -24,8 +24,13 @@ import {
   siteBlockBackgroundSchema,
   siteBlockSpec,
   siteBlockTypeSchema,
+  sitePostsCategorySchema,
+  sitePostsCountSchema,
   siteHeaderStyleSchema,
+  siteNavSchema,
+  compactSiteNav,
   siteCardColumnsSchema,
+  siteClaimSizeSchema,
   siteHeroLayoutSchema,
   siteImagePositionSchema,
   siteImageFocusSchema,
@@ -49,6 +54,7 @@ import {
   SITE_YDOC_KEYS,
   SITE_YDOC_SCHEMA_VERSION,
   siteBlockFragmentKey,
+  siteClaim2FragmentKey,
   siteClaimFragmentKey,
   siteItemFragmentKey,
   type SiteFieldKey,
@@ -86,6 +92,7 @@ const defaultFieldValues: SiteFieldValues = {
   profileImageFocus: null,
   variant: defaults.variant,
   header: defaults.header,
+  nav: null,
   contact_email: defaults.contact_email,
   contact_phone: defaults.contact_phone,
   social_links: defaults.social_links,
@@ -113,6 +120,10 @@ export function getBlockFragment(ydoc: Y.Doc, blockId: string): Y.XmlFragment {
 
 export function getHeroClaimFragment(ydoc: Y.Doc, blockId: string): Y.XmlFragment {
   return ydoc.getXmlFragment(siteClaimFragmentKey(blockId));
+}
+
+export function getHeroClaim2Fragment(ydoc: Y.Doc, blockId: string): Y.XmlFragment {
+  return ydoc.getXmlFragment(siteClaim2FragmentKey(blockId));
 }
 
 export function getItemFragment(ydoc: Y.Doc, itemId: string): Y.XmlFragment {
@@ -178,6 +189,10 @@ function readField(fields: Y.Map<unknown>, key: SiteFieldKey): SiteFieldValues[S
   switch (key) {
     case 'profileImageFocus':
       return readFocus(value);
+    case 'nav': {
+      const parsed = siteNavSchema.safeParse(value);
+      return parsed.success ? compactSiteNav(parsed.data) : null;
+    }
     case 'variant':
       return readSiteVariant(typeof value === 'string' ? value : null);
     case 'header': {
@@ -203,7 +218,7 @@ function readField(fields: Y.Map<unknown>, key: SiteFieldKey): SiteFieldValues[S
 
 /** Plain fields each block type keeps as single keys of its Y.Map (rich text lives apart). */
 const OWN_SCALARS: { [T in SiteBlockType]: readonly string[] } = {
-  hero: ['layout'],
+  hero: ['layout', 'kicker', 'greeting', 'buttonLabel', 'claimSize', 'claim2Size'],
   about: ['title'],
   text: ['title', 'lead', 'imageUrl', 'imageFocus', 'imagePosition'],
   quote: ['text', 'author', 'role'],
@@ -212,10 +227,11 @@ const OWN_SCALARS: { [T in SiteBlockType]: readonly string[] } = {
   faq: ['title'],
   milestones: ['title'],
   heroImage: ['imageUrl', 'imageFocus', 'title', 'subtitle'],
-  themes: ['columns'],
-  actions: ['columns'],
+  themes: ['title', 'columns'],
+  actions: ['title', 'columns'],
   socialFeed: ['title', 'instagramUsername'],
   contact: ['title', 'backgroundImageUrl', 'backgroundFocus'],
+  posts: ['title', 'linkLabel', 'count', 'columns', 'category'],
 };
 
 /**
@@ -254,7 +270,7 @@ const isListType = (type: SiteBlockType): type is SiteCardType => type in ITEM_S
 /** A patch value: `null` or `undefined` clears an optional field such as a focus. */
 type Clearable<T> = { [K in keyof T]?: T[K] | null };
 export type SiteBlockPatch<T extends SiteBlockType> = Clearable<
-  Omit<SiteBlockOf<T>, 'id' | 'type' | 'hidden' | 'items' | 'content' | 'claim'>
+  Omit<SiteBlockOf<T>, 'id' | 'type' | 'hidden' | 'items' | 'content' | 'claim' | 'claim2'>
 >;
 /** Distributes over the card types, so each keeps its own fields. */
 export type SiteItemPatch = SiteCard extends infer C
@@ -269,6 +285,10 @@ function readScalar(key: string, value: unknown, fallback: unknown): unknown {
     const parsed = siteHeroLayoutSchema.safeParse(value);
     return parsed.success ? parsed.data : undefined;
   }
+  if (key === 'claimSize' || key === 'claim2Size') {
+    const parsed = siteClaimSizeSchema.safeParse(value);
+    return parsed.success ? parsed.data : undefined;
+  }
   if (key === 'background') {
     const parsed = siteBlockBackgroundSchema.safeParse(value);
     return parsed.success ? parsed.data : undefined;
@@ -280,6 +300,14 @@ function readScalar(key: string, value: unknown, fallback: unknown): unknown {
   }
   if (key === 'columns') {
     const parsed = siteCardColumnsSchema.safeParse(value);
+    return parsed.success ? parsed.data : undefined;
+  }
+  if (key === 'count') {
+    const parsed = sitePostsCountSchema.safeParse(value);
+    return parsed.success ? parsed.data : undefined;
+  }
+  if (key === 'category') {
+    const parsed = sitePostsCategorySchema.safeParse(value);
     return parsed.success ? parsed.data : undefined;
   }
   // A field the type's defaults leave out is optional: unset unless the doc holds a value.
@@ -339,6 +367,8 @@ function decodeBlock(ydoc: Y.Doc, id: string, map: YBlock): SiteBlock | null {
   if (type === 'hero') {
     const claim = fragmentToClaim(getHeroClaimFragment(ydoc, id));
     if (claim) block['claim'] = claim;
+    const claim2 = fragmentToClaim(getHeroClaim2Fragment(ydoc, id));
+    if (claim2) block['claim2'] = claim2;
   }
   if (isListType(type)) {
     const lists = itemMaps(map);
@@ -373,6 +403,9 @@ function writeBlock(ydoc: Y.Doc, block: SiteBlock): YBlock {
   if (block.type === 'hero' && block.claim) {
     seedFragment(getHeroClaimFragment(ydoc, block.id), block.claim, claimSchema);
   }
+  if (block.type === 'hero' && block.claim2) {
+    seedFragment(getHeroClaim2Fragment(ydoc, block.id), block.claim2, claimSchema);
+  }
   if ('items' in block) {
     const items = new Y.Map<Y.Map<unknown>>();
     const order = new Y.Array<string>();
@@ -406,6 +439,7 @@ function writeSeedFields(ydoc: Y.Doc, draft: SiteDraft): void {
     profileImageFocus: draft.profileImageFocus ?? null,
     variant: draft.variant,
     header: draft.header,
+    nav: compactSiteNav(draft.nav),
     contact_email: draft.contact_email,
     contact_phone: draft.contact_phone,
     social_links: draft.social_links,
@@ -526,6 +560,7 @@ function decodePages(ydoc: Y.Doc): SitePage[] {
 export function decodeSiteDraft(ydoc: Y.Doc): SiteDraft {
   const fields = fieldsMap(ydoc);
   const profileImageFocus = readField(fields, 'profileImageFocus');
+  const nav = readField(fields, 'nav');
   return {
     site_title: readField(fields, 'site_title'),
     tagline: readField(fields, 'tagline'),
@@ -533,6 +568,7 @@ export function decodeSiteDraft(ydoc: Y.Doc): SiteDraft {
     ...(profileImageFocus ? { profileImageFocus } : {}),
     variant: readField(fields, 'variant'),
     header: readField(fields, 'header'),
+    ...(nav ? { nav } : {}),
     contact_email: readField(fields, 'contact_email'),
     contact_phone: readField(fields, 'contact_phone'),
     social_links: readField(fields, 'social_links'),
@@ -890,7 +926,12 @@ export {
   siteOpsBodySchema,
   siteUndoBodySchema,
 } from '../schemas/siteOps.js';
-export { siteMarkdownToRichText, siteRichTextToMarkdown } from './siteMarkdown.js';
+export {
+  articleDocToMarkdown,
+  articleMarkdownToDoc,
+  siteMarkdownToRichText,
+  siteRichTextToMarkdown,
+} from './siteMarkdown.js';
 
 /** FNV-1a over the JSON form: 8 hex characters, enough to tell a read from a later state. */
 function revOf(value: unknown): string {
@@ -939,10 +980,11 @@ const BLOCK_OP_KEYS: { [T in SiteBlockType]: Partial<Record<string, OpTarget>> }
   faq: { title: 'title' },
   milestones: { title: 'title' },
   heroImage: { title: 'title', subtitle: 'subtitle', image: 'imageUrl', image_focus: 'imageFocus' },
-  themes: { columns: 'columns' },
-  actions: { columns: 'columns' },
+  themes: { title: 'title', columns: 'columns' },
+  actions: { title: 'title', columns: 'columns' },
   socialFeed: { title: 'title', instagramUsername: 'instagramUsername' },
   contact: { title: 'title', image: 'backgroundImageUrl', image_focus: 'backgroundFocus' },
+  posts: { title: 'title', button: 'linkLabel', columns: 'columns' },
 };
 
 /** Card field → Y key; an action card's `title` is its button text. */

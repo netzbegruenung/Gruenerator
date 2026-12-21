@@ -7,7 +7,7 @@ import { Stack, Redirect, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { memo, useEffect, type ReactNode } from 'react';
-import { View, useColorScheme } from 'react-native';
+import { Platform, View, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { ReducedMotionConfig, ReduceMotion } from 'react-native-reanimated';
@@ -22,7 +22,6 @@ import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { NoticeToast } from '../components/common/NoticeToast';
 import { AppDrawer } from '../components/navigation';
 import { PushBridge } from '../components/push/PushBridge';
-import { SettingsSheet } from '../components/settings';
 import { CURRENT_INSTANCE } from '../config/instance';
 import { useReduceMotion } from '../hooks/useAccessibilityPreferences';
 import { useAppInitialization } from '../hooks/useAppInitialization';
@@ -207,13 +206,6 @@ const AppStack = memo(function AppStack() {
         <Stack.Screen name="auth" options={{ headerShown: false }} />
         <Stack.Screen name="gruppen-join/[token]" options={{ headerShown: false }} />
         <Stack.Screen
-          name="(modals)"
-          options={{
-            headerShown: false,
-            presentation: 'modal',
-          }}
-        />
-        <Stack.Screen
           name="(focused)"
           options={{
             headerShown: false,
@@ -225,6 +217,16 @@ const AppStack = memo(function AppStack() {
           options={{
             headerShown: false,
             animation: 'slide_from_right',
+          }}
+        />
+        {/* Settings: their own stack. On iOS a full-screen modal closed with
+            the X at its root, as in the design; Android pushes it like any page. */}
+        <Stack.Screen
+          name="einstellungen"
+          options={{
+            headerShown: false,
+            presentation: Platform.OS === 'ios' ? 'fullScreenModal' : 'card',
+            animation: Platform.OS === 'ios' ? 'default' : 'slide_from_right',
           }}
         />
         <Stack.Screen
@@ -289,10 +291,6 @@ function RootLayout() {
                     <AppStack />
                   </SignedOutGate>
                 )}
-                {/* Settings are a sheet, not a route, so they open over whatever
-                    is on screen. Mounted here — once — because the drawer and the
-                    profile menu both reach for them from different screens. */}
-                {user ? <SettingsSheet /> : null}
                 {/* App-Push: Registrierung pflegen und getippte Meldungen öffnen. */}
                 {user ? <PushBridge userId={user.id} /> : null}
                 {/* Zeichnet Sharepics für den Chat in einer versteckten WebView

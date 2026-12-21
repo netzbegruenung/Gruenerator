@@ -12,7 +12,6 @@ import { intentToolNames } from '@gruenerator/shared/chat-intents';
 
 import { renumberAnswerCitations } from '../../../agents/langgraph/ChatGraph/nodes/citationUtils.js';
 import { upsertThreadRecallPoint } from '../../../services/chat/threadRecallEmbeddingService.js';
-import { generateThreadTags } from '../../../services/chat/threadTagService.js';
 import {
   generateThreadTitle,
   threadNeedsTitle,
@@ -409,18 +408,11 @@ export async function seedThreadTitleIfUnnamed(params: {
     fullTextPreview: fullText.slice(0, 100),
     imageGenerated,
   });
-  const titlePromise = generateThreadTitle(threadId, userText, fullText, {
-    imageGenerated,
-  }).catch((err) => log.warn('[ChatGraph] Thread title generation failed:', err));
-  // Auto-tag from the same first exchange. Triggered here (not only via the
-  // client generate-title endpoint) so every flow — web, mobile, resumed —
-  // gets tags; saveTagsIfEmpty keeps it idempotent and non-clobbering.
-  const tagsPromise = generateThreadTags(threadId, userText, fullText).catch((err) =>
-    log.warn('[ChatGraph] Thread tag generation failed:', err)
-  );
-  // Embed the thread for semantic recall AFTER title + tags land, so the
-  // recall point carries them. Fire-and-forget: recall is best-effort.
-  Promise.allSettled([titlePromise, tagsPromise])
+  // One model call names the thread AND tags it (threadTitleService). Embed
+  // the thread for semantic recall AFTER both land, so the recall point
+  // carries them. Fire-and-forget: recall is best-effort.
+  generateThreadTitle(threadId, userText, fullText, { imageGenerated, waitForAi: true })
+    .catch((err) => log.warn('[ChatGraph] Thread title generation failed:', err))
     .then(() => upsertThreadRecallPoint(threadId))
     .catch((err) => log.warn('[ChatGraph] Thread recall embedding failed:', err));
 }
@@ -501,12 +493,6 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
       ...(agentId && agentId !== 'gruenerator-universal' ? { agentId } : {}),
       citations: persistedCitations,
       searchResults: finalState.searchResults?.slice(0, MAX_SOURCES).map(forPersistence) || [],
-      // Image hits, so a reloaded turn still shows what it found. Stored BARE —
-      // the `proxyUrl` handle is deliberately NOT persisted: it is a signed 24h
-      // capability and a database row outlives it. The load path mints a fresh
-      // one (messagesController), which also keeps the "signed at the moment of
-      // handing out" rule true on reload.
-      ...(finalState.webImageResults?.length ? { searchImages: finalState.webImageResults } : {}),
       // The browser session of a `website_erkunden` call — asset URLs only, so
       // the session view survives a reload without base64 in the row.
       // A session still `running` when the turn is persisted never got its end

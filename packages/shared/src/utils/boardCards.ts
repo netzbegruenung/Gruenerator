@@ -64,7 +64,10 @@ export function boardStatusOptions(fields: readonly BoardFieldLike[]): BoardStat
  * markiert (`isDone: false`).
  */
 export function getBoardDoneStatusId(fields: readonly BoardFieldLike[]): string | null {
-  const options = boardStatusOptions(fields);
+  return doneIdOfOptions(boardStatusOptions(fields));
+}
+
+function doneIdOfOptions(options: readonly BoardStatusOption[]): string | null {
   const explicit = options.find((o) => o.isDone === true);
   if (explicit) return explicit.id;
   const legacy = options.find(
@@ -73,6 +76,78 @@ export function getBoardDoneStatusId(fields: readonly BoardFieldLike[]): string 
       (LEGACY_DONE_IDS.has(o.id) || LEGACY_DONE_NAMES.has(o.name.trim().toLowerCase()))
   );
   return legacy?.id ?? null;
+}
+
+/**
+ * Schreibt die heutige Erledigt-Antwort als ausdrückliche `isDone`-Marken, wenn noch
+ * keine Option eine trägt. Vor jedem Umbenennen einer Status-Spalte nötig: auf einem
+ * Alt-Board erkennt `getBoardDoneStatusId` die Erledigt-Spalte nur am Namen, ein
+ * Umbenennen verschöbe oder löschte sie sonst still (#6680).
+ */
+export function withExplicitBoardDone<T extends BoardStatusOption>(options: readonly T[]): T[] {
+  if (options.some((o) => o.isDone === true)) return [...options];
+  const doneId = doneIdOfOptions(options);
+  return options.map((o) => ({ ...o, isDone: o.id === doneId }));
+}
+
+/**
+ * Board-Zeilen und -Felder liegen als ganze JSON-Werte im Y.Array und werden per
+ * `delete` + `insert` ersetzt. Ersetzen zwei Clients denselben Eintrag gleichzeitig,
+ * führt Yjs beide Löschungen zusammen und behält BEIDE Einfügungen: zwei Einträge mit
+ * derselben Id (#6681). Gelesen wird deshalb nur der erste je Id — die Reihenfolge im
+ * Y.Array ist auf jedem Client dieselbe, also sehen alle denselben Gewinner.
+ */
+export function dedupeBoardEntries<T>(items: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const id = (item as { id?: unknown } | null)?.id;
+    if (typeof id !== 'string') return true;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
+/** Das Stück eines `Y.Array`, das `replaceBoardEntry` braucht (shared hängt nicht an yjs-Typen). */
+export interface BoardYArrayLike {
+  toJSON(): unknown[];
+  delete(index: number, length?: number): void;
+  insert(index: number, content: unknown[]): void;
+  push(content: unknown[]): void;
+}
+
+/**
+ * Ersetzt den Eintrag mit `id` im Y.Array durch `next` — und räumt dabei jede Dublette
+ * derselben Id ab (#6681), sodass der nächste Schreiber ein gespaltenes Board heilt.
+ * Fehlt die Id, wird `next` angehängt, wenn `appendIfMissing` gesetzt ist.
+ * Im Aufrufer innerhalb einer Transaktion aufrufen.
+ */
+export function replaceBoardEntry(
+  yArray: BoardYArrayLike,
+  id: string,
+  next: unknown,
+  appendIfMissing = false
+): boolean {
+  const indices = yArray
+    .toJSON()
+    .flatMap((item, i) => ((item as { id?: unknown } | null)?.id === id ? [i] : []));
+  const first = indices[0];
+  if (first === undefined) {
+    if (appendIfMissing) yArray.push([next]);
+    return appendIfMissing;
+  }
+  for (const index of indices.slice(1).reverse()) yArray.delete(index, 1);
+  yArray.delete(first, 1);
+  yArray.insert(first, [next]);
+  return true;
+}
+
+/** Entfernt jeden Eintrag mit `id` (auch Dubletten) aus dem Y.Array. */
+export function removeBoardEntry(yArray: BoardYArrayLike, id: string): void {
+  const items = yArray.toJSON();
+  for (let i = items.length - 1; i >= 0; i--) {
+    if ((items[i] as { id?: unknown } | null)?.id === id) yArray.delete(i, 1);
+  }
 }
 
 /**
@@ -179,6 +254,93 @@ export function resolveBoardStatusId(
   if (byId) return byId.id;
   const wanted = status.trim().toLowerCase();
   return options.find((o) => o.name.toLowerCase() === wanted)?.id ?? null;
+}
+
+/** Spaltenfarben des Boards; `transparent` (Index 0) bekommt keine neue Spalte. */
+export const BOARD_COLUMN_COLORS = [
+  'transparent',
+  '#7c9885',
+  '#c9a0a0',
+  '#b4a0c9',
+  '#c4b08b',
+  '#8da4bf',
+  '#d4a07a',
+  '#a0c9a8',
+  '#c9b0c0',
+] as const;
+
+/** Labelfarben des Boards, in der Reihenfolge, in der neue Labels sie bekommen. */
+export const BOARD_LABEL_COLORS = [
+  '#7c9885',
+  '#c9a0a0',
+  '#b4a0c9',
+  '#c4b08b',
+  '#d4a07a',
+  '#8da4bf',
+  '#a0c9a8',
+  '#c9b0c0',
+] as const;
+
+/** Der Id-Teil aus einem Spalten- oder Labelnamen, wie das Web ihn bildet. */
+export function boardOptionSlug(name: string): string {
+  return (
+    name
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')
+      .slice(0, 24) || 'x'
+  );
+}
+
+export interface BoardColumnsAddResult {
+  /** Das Status-Feld mit den neuen Optionen; ersetzt `fields[index]`. */
+  field: BoardFieldLike & Record<string, unknown>;
+  index: number;
+  added: BoardStatusOption[];
+  /** Namen, die es als Spalte schon gab — nichts geschrieben. */
+  existing: string[];
+}
+
+/**
+ * Neue Spalten (Optionen des Status-Felds) hinten anhängen, wie das Web sie anlegt:
+ * Id `status-<slug>-<zufall>`, Farbe reihum. Ein Name, den es schon gibt (ohne
+ * Groß-/Kleinschreibung), bleibt eine Spalte. Schreibt nichts; `null` = kein Status-Feld.
+ */
+export function addBoardStatusColumns(
+  fields: readonly (BoardFieldLike & Record<string, unknown>)[],
+  names: readonly string[]
+): BoardColumnsAddResult | null {
+  const index = fields.findIndex((f) => f.id === BOARD_STATUS_FIELD_ID);
+  if (index === -1) return null;
+  const statusField = fields[index] as BoardFieldLike & Record<string, unknown>;
+  const typeOptions = (statusField.typeOptions ?? {}) as Record<string, unknown>;
+  const options: Array<BoardStatusOption & { color?: string }> = [...boardStatusOptions(fields)];
+  const added: BoardStatusOption[] = [];
+  const existing: string[] = [];
+  for (const raw of names) {
+    const name = raw.trim();
+    if (!name) continue;
+    const lc = name.toLowerCase();
+    if (options.some((o) => o.name.trim().toLowerCase() === lc)) {
+      existing.push(name);
+      continue;
+    }
+    const palette = BOARD_COLUMN_COLORS.length - 1;
+    const option = {
+      id: `status-${boardOptionSlug(name)}-${Math.random().toString(36).slice(2, 7)}`,
+      name,
+      color: BOARD_COLUMN_COLORS[(options.length % palette) + 1] as string,
+    };
+    options.push(option);
+    added.push(option);
+  }
+  return {
+    field: { ...statusField, typeOptions: { ...typeOptions, options } },
+    index,
+    added,
+    existing,
+  };
 }
 
 /** Eine Karten-Zeile im `Y.Array('rows')`: einfaches JSON, nie `Y.Map` (#6274). */
@@ -366,4 +528,57 @@ export function applyBoardCardChanges(
     assigneeNames,
     cardTitle: typeof title === 'string' && title.trim() ? title : null,
   };
+}
+
+export interface BoardChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+  doneBy?: string;
+  doneAt?: string;
+  assignee?: unknown;
+}
+
+export interface BoardChecklistGroup {
+  id: string;
+  title: string;
+  items: BoardChecklistItem[];
+}
+
+/** Die Checklisten einer Karte (Zelle `field-checklist`, JSON), tolerant wie das Web liest. */
+export function parseBoardChecklists(raw: unknown): BoardChecklistGroup[] {
+  if (typeof raw !== 'string' || raw === '') return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (g): g is BoardChecklistGroup =>
+        !!g && typeof g === 'object' && 'id' in g && Array.isArray((g as { items?: unknown }).items)
+    );
+  } catch {
+    return [];
+  }
+}
+
+export interface BoardLinkedDoc {
+  id: string;
+  title: string;
+}
+
+/** Die verknüpften Dokumente einer Karte (Zelle `field-linked-docs`, JSON). */
+export function parseBoardLinkedDocs(raw: unknown): BoardLinkedDoc[] {
+  if (typeof raw !== 'string' || raw === '') return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (d): d is BoardLinkedDoc =>
+        !!d &&
+        typeof d === 'object' &&
+        typeof (d as { id?: unknown }).id === 'string' &&
+        typeof (d as { title?: unknown }).title === 'string'
+    );
+  } catch {
+    return [];
+  }
 }

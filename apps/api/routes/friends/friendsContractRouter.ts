@@ -6,12 +6,14 @@
 import {
   friendIdSchema,
   friendsContract,
+  socialImportPlatformSchema,
   type FriendId,
   type FriendSettingsResponse,
 } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { berlinDay, shiftDay } from '../../services/briefing/time.js';
 import { getFriendPrefs, updateFriendPrefs } from '../../services/friends/friendPrefs.js';
 import {
   listFriendProjectOptions,
@@ -20,8 +22,19 @@ import {
   setFriendProjectDefaults,
 } from '../../services/friends/friendProject.js';
 import { suggestionsFromRoles } from '../../services/friends/friendRoles.js';
+import {
+  loadSharepicGallery,
+  loadSharepicTrends,
+} from '../../services/friends/friendSharepicLog.js';
+import { recordSignal, recordVariantSignal } from '../../services/friends/friendSignals.js';
 import { ensureFriendThread, listFriendSummaries } from '../../services/friends/friendThread.js';
+import {
+  deleteSocialImport,
+  importSocialPosts,
+  readSocialImportStatus,
+} from '../../services/friends/ownSocialPosts.js';
 import { runFriendProactive } from '../../services/friends/proactiveRun.js';
+import { loadReactionRates } from '../../services/friends/reactionRates.js';
 import { loadUserRoles } from '../../services/roles/userRoles.js';
 import { isInstanceAdmin } from '../../utils/adminAuthz.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
@@ -200,6 +213,122 @@ export const friendsContractRouter = s.router(friendsContract, {
       return { status: 200 as const, body: { ok: true as const } };
     } catch (error) {
       log.error('[friends.feedback] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  signal: async (args) => {
+    try {
+      const { kind, messageId, variantId, threadId } = args.body;
+      const userId = getAuthedUser(args.req).id;
+      if (messageId) await recordSignal(userId, { messageId }, kind);
+      else if (variantId) await recordVariantSignal(userId, variantId, threadId ?? null, kind);
+    } catch (error) {
+      // Immer 204 (siehe Contract): Clients melden für jede Nachricht, ein
+      // Signalfehler ist Beiwerk und gehört ins Log, nicht zum Client.
+      log.error('[friends.signal] Error:', error);
+    }
+    return { status: 204 as const, body: undefined };
+  },
+
+  // Auch bei offenem Friends-Zugang nur für Instanz-Admins (das Präfix sperrt nur unter FRIENDS_ADMIN_ONLY).
+  insights: async (args) => {
+    try {
+      const user = getAuthedUser(args.req);
+      if (!(await isInstanceAdmin(user.id, user.email))) {
+        return { status: 403 as const, body: { message: 'Administratorrechte erforderlich' } };
+      }
+      const { locale, landesverband, days } = args.query;
+      // `friend_runs.day` ist ein Berliner Tag, kein UTC-Tag.
+      const until = berlinDay(new Date());
+      const rows = await loadReactionRates({
+        friendId: 'social',
+        locale,
+        landesverband: landesverband ?? null,
+        since: shiftDay(until, -days),
+        until,
+      });
+      return { status: 200 as const, body: { rows } };
+    } catch (error) {
+      log.error('[friends.insights] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  socialImportStatus: async (args) => {
+    try {
+      const userId = getAuthedUser(args.req).id;
+      const imports = await Promise.all(
+        socialImportPlatformSchema.options.map((p) => readSocialImportStatus(userId, p))
+      );
+      return { status: 200 as const, body: { imports } };
+    } catch (error) {
+      log.error('[friends.socialImportStatus] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  sharepics: async (args) => {
+    try {
+      const user = getAuthedUser(args.req);
+      if (!(await isInstanceAdmin(user.id, user.email))) {
+        return { status: 403 as const, body: { message: 'Administratorrechte erforderlich' } };
+      }
+      const { locale, landesverband, topic, days, cursor } = args.query;
+      const body = await loadSharepicGallery({
+        locale: locale ?? null,
+        landesverband: landesverband ?? null,
+        topic: topic ?? null,
+        days,
+        cursor: cursor ?? null,
+      });
+      return { status: 200 as const, body };
+    } catch (error) {
+      log.error('[friends.sharepics] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  socialImport: async (args) => {
+    try {
+      const status = await importSocialPosts(
+        getAuthedUser(args.req).id,
+        args.params.platform,
+        args.body
+      );
+      return { status: 200 as const, body: status };
+    } catch (error) {
+      log.error('[friends.socialImport] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  sharepicTrends: async (args) => {
+    try {
+      const user = getAuthedUser(args.req);
+      if (!(await isInstanceAdmin(user.id, user.email))) {
+        return { status: 403 as const, body: { message: 'Administratorrechte erforderlich' } };
+      }
+      const { locale, landesverband, days, dimension } = args.query;
+      const rows = await loadSharepicTrends({
+        locale,
+        landesverband: landesverband ?? null,
+        days,
+        dimension,
+      });
+      return { status: 200 as const, body: { rows } };
+    } catch (error) {
+      log.error('[friends.sharepicTrends] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  deleteSocialImport: async (args) => {
+    try {
+      const status = await deleteSocialImport(getAuthedUser(args.req).id, args.params.platform);
+      return { status: 200 as const, body: status };
+    } catch (error) {
+      log.error('[friends.deleteSocialImport] Error:', error);
       return { status: 500 as const, body: INTERNAL };
     }
   },

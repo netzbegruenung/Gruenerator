@@ -4,14 +4,13 @@
  * Presentations are collaborative_documents rows (subtype 'presentations');
  * CRUD, sharing and permissions run through the polymorphic /api/docs/*
  * endpoints. Deck EDITING is tool-based (the agentic loop's edit_document tool →
- * presentationAiService → `editor_operations` SSE) — this router only owns the
- * direct generator.
+ * presentationAiService → `editor_operations` SSE) — this router owns content
+ * reads and AI ops.
  */
 
 import { isPresentationBrand, presentationsContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
-import { aiText } from '../../services/ai/generate.js';
 import { extractLocaleFromRequest } from '../../services/localization/index.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
@@ -96,53 +95,6 @@ export const presentationsContractRouter = s.router(presentationsContract, {
         status: 500 as const,
         body: {
           error: 'Failed to generate presentation operations',
-          details: error instanceof Error ? error.message : String(error),
-        },
-      };
-    }
-  },
-
-  generate: async (args) => {
-    try {
-      const userId = getAuthedUser(args.req).id;
-      const description = args.body.description.trim();
-      if (description.length < 3) {
-        return {
-          status: 400 as const,
-          body: { error: 'Description is required (min 3 characters)' },
-        };
-      }
-
-      const {
-        PRESENTATION_GENERATION_PROMPT,
-        parsePresentationStructure,
-        createPresentationDocument,
-      } = await import('../../services/presentations/PresentationGenerationService.js');
-
-      const generated = await aiText({
-        lane: 'doc_generation',
-        system: PRESENTATION_GENERATION_PROMPT,
-        prompt: description,
-        temperature: 0.4,
-      });
-
-      const structure = generated ? parsePresentationStructure(generated) : null;
-      if (!structure) {
-        return { status: 500 as const, body: { error: 'Failed to generate presentation' } };
-      }
-
-      const presentation = await createPresentationDocument(
-        structure,
-        userId,
-        requesterBrandLocale(args.req)
-      );
-      return { status: 201 as const, body: { id: presentation.id, title: presentation.title } };
-    } catch (error) {
-      log.error('[Presentations Contract] Error generating presentation:', error);
-      return {
-        status: 500 as const,
-        body: {
-          error: 'Failed to generate presentation',
           details: error instanceof Error ? error.message : String(error),
         },
       };

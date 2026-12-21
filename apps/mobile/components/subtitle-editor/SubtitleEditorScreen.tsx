@@ -6,7 +6,6 @@
 
 import { getVideoUrl, getProject } from '@gruenerator/shared';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useFocusEffect } from 'expo-router';
 import { useVideoPlayer } from 'expo-video';
 import { useRef, useEffect, useCallback, useState, lazy, Suspense } from 'react';
 import {
@@ -58,6 +57,8 @@ import type {
   SubtitleStylePreference,
   SubtitleHeightPreference,
 } from '@gruenerator/shared/subtitle-editor';
+
+import { useDiscardGuard } from '../../hooks/useDiscardGuard';
 
 interface SubtitleEditorScreenProps {
   project: Project;
@@ -202,22 +203,19 @@ export function SubtitleEditorScreen({
     confirmDiscardChanges,
   } = useSubtitleEditor({ player, timelineRef });
 
-  useFocusEffect(
-    useCallback(() => {
-      return () => {
-        if (hasUnsavedChanges) {
-          void confirmDiscardChanges();
-        }
-      };
-    }, [hasUnsavedChanges, confirmDiscardChanges])
-  );
+  // Hardware back and the vertical dismiss gesture go through the same
+  // confirmation as the close button; `release` lets a confirmed or saved
+  // exit pass. Replaces the old blur-time prompt, which asked a second time
+  // after the user had already discarded.
+  const release = useDiscardGuard(hasUnsavedChanges, confirmDiscardChanges);
 
   const handleSave = useCallback(async () => {
     const success = await saveChanges();
     if (success && onSaved) {
+      release();
       onSaved();
     }
-  }, [saveChanges, onSaved]);
+  }, [saveChanges, onSaved, release]);
 
   const exportHook = useSubtitleExport(saveChanges);
   const { startExport, reset: resetExport } = exportHook;
@@ -237,16 +235,18 @@ export function SubtitleEditorScreen({
       const shouldDiscard = await confirmDiscardChanges();
       if (!shouldDiscard) return;
     }
+    release();
     onBack();
-  }, [hasUnsavedChanges, confirmDiscardChanges, onBack]);
+  }, [hasUnsavedChanges, confirmDiscardChanges, onBack, release]);
 
   const handleShareSave = useCallback(async () => {
     setShowShareModal(false);
     const success = await saveChanges();
     if (success) {
+      release();
       onBack();
     }
-  }, [saveChanges, onBack]);
+  }, [saveChanges, onBack, release]);
 
   const handleShareExport = useCallback(() => {
     setShowShareModal(false);

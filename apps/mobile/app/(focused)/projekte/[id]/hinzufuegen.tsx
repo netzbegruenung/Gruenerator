@@ -14,8 +14,8 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '../../../../components/common';
-import { NeutralBackdrop } from '../../../../components/common/NeutralBackdrop';
-import { ScreenScaffold } from '../../../../components/navigation/ScreenScaffold';
+import { useNeutralPageColor } from '../../../../components/common/NeutralBackdrop';
+import { SubpageScreen } from '../../../../components/navigation/SubpageScreen';
 import { AddableContentList } from '../../../../components/projekte/AddableContentList';
 import { useGroupFeed } from '../../../../hooks/useGroupContent';
 import { useGroupDetails } from '../../../../hooks/useGroups';
@@ -34,6 +34,7 @@ export default function ProjektHinzufuegenScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const groupId = id ?? '';
   const theme = useTheme();
+  const pageColor = useNeutralPageColor();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
 
@@ -81,8 +82,10 @@ export default function ProjektHinzufuegenScreen() {
   const count = selected.size;
 
   return (
-    <ScreenScaffold backdrop={<NeutralBackdrop />} title="Inhalte hinzufügen" onBack={close}>
-      <KeyboardAvoidingView style={styles.flex} behavior="padding">
+    <SubpageScreen pageColor={pageColor} title="Inhalte hinzufügen">
+      {/* `automaticOffset`: below the stack header the parent-relative
+          frame falls short of the window position, see AssistantThread. */}
+      <KeyboardAvoidingView style={styles.flex} behavior="padding" automaticOffset>
         <ScrollView
           contentContainerStyle={[styles.column, styles.scroll]}
           keyboardShouldPersistTaps="handled"
@@ -125,7 +128,7 @@ export default function ProjektHinzufuegenScreen() {
           </Button>
         </View>
       </KeyboardAvoidingView>
-    </ScreenScaffold>
+    </SubpageScreen>
   );
 }
 

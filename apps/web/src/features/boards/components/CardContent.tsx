@@ -154,6 +154,7 @@ export const CardContent = memo(function CardContent({
         >
           <RobotAvatar
             robotId={activeUser.user.avatarRobotId ?? 1}
+            userId={activeUser.user.id}
             displayName={activeUser.user.name}
             sizePx={14}
             className="w-3.5 h-3.5"
@@ -195,6 +196,7 @@ export const CardContent = memo(function CardContent({
           title={title}
           editable={!readOnly}
           activateOn="doubleClick"
+          onSingleClick={handleClick}
           onTitleChange={(newTitle) => onRenameCard(row.id, newTitle)}
           className={cn(
             'text-sm font-medium',
@@ -262,6 +264,7 @@ export const CardContent = memo(function CardContent({
                 <RobotAvatar
                   key={`${a.id}-${a.name}`}
                   robotId={a.avatarRobotId ?? 1}
+                  userId={a.id || null}
                   displayName={a.name}
                   sizePx={16}
                   className={cn(

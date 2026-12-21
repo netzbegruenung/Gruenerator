@@ -305,15 +305,23 @@ export const DEFERRABLE_GROUPS = [
     tools: [
       'sites_lesen',
       'site_anlegen',
+      'site_skizze',
       'site_bearbeiten',
       'site_neu_aufbauen',
       'site_veroeffentlichen',
+      'blog_lesen',
+      'blog_artikel_schreiben',
+      'blog_artikel_veroeffentlichen',
+      'blog_artikel_loeschen',
+      'chatbot_lesen',
+      'chatbot_einrichten',
+      'chatbot_entfernen',
     ],
     // Nur das Produktwort und die eigene Website; ein „Webseite" in einer Recherche meint fast
     // immer eine fremde Seite (scrape_url, website_erkunden).
-    hint: /\bsites?\b|grsites|(?:meine|eigene|unsere)[nrs]?\s+website|kandidat\w*[- ]?(?:website|seite)|website\s+(?:bauen|erstellen|anlegen|veröffentlichen)/i,
+    hint: /\bsites?\b|grsites|(?:meine|eigene|unsere)[nrs]?\s+website|kandidat\w*[- ]?(?:website|seite)|website\s+(?:bauen|erstellen|anlegen|veröffentlichen)|\bblog/i,
     loaderDescription:
-      'Schaltet die Sites-Werkzeuge frei: sites_lesen (eigene Websites auflisten oder eine Website als Gliederung mit Block-Ids lesen), site_anlegen (neue Website aus einer Beschreibung bauen), site_bearbeiten (Texte, Bilder, Blöcke, Farben, Unterseiten einer Website ändern), site_neu_aufbauen (Startseite einer bestehenden Website aus einer Beschreibung neu bauen), site_veroeffentlichen (Website veröffentlichen oder offline nehmen).\n\nNUTZE WENN die Person eine eigene Website für sich als Kandidat*in oder für ein Projekt bauen, ändern oder veröffentlichen will. NICHT zum Lesen fremder Webseiten (dafür scrape_url).',
+      'Schaltet die Sites-Werkzeuge frei: sites_lesen (Websites auflisten oder als Gliederung lesen), site_anlegen, site_bearbeiten (Texte, Bilder, Blöcke, Unterseiten), site_neu_aufbauen, site_veroeffentlichen, die blog_*-Werkzeuge für den Blog und, falls freigeschaltet, die chatbot_*-Werkzeuge für den Chatbot einer Website.\n\nNUTZE WENN die Person ihre eigene Website (als Kandidat*in oder für ein Projekt), deren Blog oder deren Chatbot bauen, ändern oder veröffentlichen will. NICHT zum Lesen fremder Webseiten (dafür scrape_url).',
   },
 ] as const satisfies readonly DeferrableGroup[];
 

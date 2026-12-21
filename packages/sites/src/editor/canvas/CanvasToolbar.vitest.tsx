@@ -54,32 +54,12 @@ beforeEach(() => {
 });
 
 describe('CanvasToolbar', () => {
-  it('picks the place below a block, also below the profile, and opens the picker', async () => {
-    const { user } = renderToolbar(select('hero'));
-    await user.click(screen.getByRole('button', { name: 'Baustein darunter einfügen' }));
-    expect(useEditorStore.getState()).toMatchObject({
-      insertTarget: { afterBlockId: 'hero' },
-      sidebarTab: 'bausteine',
-      elementPanel: null,
-    });
-    // Leaving the picker lets the place go.
-    useEditorStore.getState().openSidebarTab('seite');
-    expect(useEditorStore.getState().insertTarget).toBeNull();
-  });
-
-  it('greys out inserting on a full page', () => {
-    const many: SiteBlock[] = [
-      { id: 'hero', type: 'hero' },
-      ...Array.from({ length: 19 }, (_, i) => ({
-        id: `q${i}`,
-        type: 'quote' as const,
-        text: '',
-        author: '',
-        role: '',
-      })),
-    ];
-    renderToolbar(select('q3'), many);
-    expect(screen.getByRole('button', { name: 'Baustein darunter einfügen' })).toBeDisabled();
+  it('leaves inserting to the canvas „+“, closing to a click beside the block, the name to the label', () => {
+    renderToolbar(select('co'));
+    const toolbar = screen.getByRole('toolbar', { name: 'Werkzeuge: Kontakt' });
+    expect(screen.queryByRole('button', { name: 'Baustein darunter einfügen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Auswahl aufheben' })).toBeNull();
+    expect(toolbar).not.toHaveTextContent('Kontakt');
   });
 
   it('offers image, details and the block tools for a plain block', () => {
@@ -90,12 +70,12 @@ describe('CanvasToolbar', () => {
     expect(screen.getByRole('button', { name: 'Kontakt ausblenden' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Kontakt löschen' })).toBeInTheDocument();
     // One contact block per page.
-    expect(screen.getByRole('button', { name: 'Kontakt doppeln' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Kontakt duplizieren' })).toBeDisabled();
   });
 
   it('offers no block tools on the profile', () => {
     renderToolbar({ blockId: 'hero', itemId: null, path: 'site_title' });
-    for (const name of [/ausblenden/, /löschen/, /doppeln/, /nach oben/, /nach unten/]) {
+    for (const name of [/ausblenden/, /löschen/, /duplizieren/, /nach oben/, /nach unten/]) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
   });
@@ -109,7 +89,7 @@ describe('CanvasToolbar', () => {
 
   it('duplicates a theme block right after it and selects the copy', async () => {
     const { user, ydoc } = renderToolbar(select('th'));
-    await user.click(screen.getByRole('button', { name: 'Themen doppeln' }));
+    await user.click(screen.getByRole('button', { name: 'Themen duplizieren' }));
     const draft = decodeSiteDraft(ydoc);
     const copy = blocksOf(draft)[3];
     expect(copy?.type).toBe('themes');
@@ -171,10 +151,18 @@ describe('CanvasToolbar', () => {
 
   it('opens and closes the details panel', async () => {
     const { user } = renderToolbar(select('hero'));
-    const details = screen.getByRole('button', { name: 'Profil bearbeiten' });
+    const details = screen.getByRole('button', { name: 'Kopfbereich bearbeiten' });
     await user.click(details);
     expect(useEditorStore.getState().elementPanel).toBe('details');
     await user.click(details);
     expect(useEditorStore.getState().elementPanel).toBeNull();
+  });
+
+  it('switches the look of the head from the toolbar', async () => {
+    const { user, ydoc } = renderToolbar(select('hero'));
+    await user.click(screen.getByRole('button', { name: 'Aussehen' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Vollbild' }));
+    const head = blocksOf(decodeSiteDraft(ydoc)).find((b) => b.id === 'hero');
+    expect(head).toMatchObject({ layout: 'vollbild' });
   });
 });

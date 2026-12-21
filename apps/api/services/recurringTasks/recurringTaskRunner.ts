@@ -20,6 +20,7 @@ import {
   createThread,
 } from '../../routes/chat/services/threadPersistenceService.js';
 import { createLogger } from '../../utils/logger.js';
+import { runWithUserModelCostPolicy } from '../ai/modelCostPolicyResolver.js';
 import { type RunVerdict } from '../backgroundRuns/runVerifier.js';
 import {
   defaultVerifiedTurnDeps,
@@ -33,7 +34,6 @@ import { loadProjectRunContext, type ProjectRunContext } from '../groups/project
 import { createNotification } from '../notifications/NotificationService.js';
 
 import { isLastRun, lastRunNote } from './recurringEnd.js';
-
 import {
   bumpRecurringFailureCount,
   finishRecurringTaskRun,
@@ -66,12 +66,28 @@ export function withLastRunNote(task: RecurringTask, now: Date = new Date()): st
 /**
  * Run a single recurring task end-to-end. Owns its own failure handling (records a
  * 'failed' run + fires agent_task_failed) so the worker loop can stay a thin drain.
+ *
+ * DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): der Lauf bekommt
+ * serverseitig die Policy seines Besitzers — Instanz des Workers + Land aus den
+ * verknüpften Anmeldeanbietern des Kontos. Bei gemeinsam genutzten Workern
+ * kommt die Ursprungsinstanz aus dem Job (hier: die Instanz des API-Prozesses),
+ * nie aus einem client-gelieferten Feld.
  */
 export async function runRecurringTask(
   task: RecurringTask,
   /** Die beim Claim angelegte 'running'-Zeile, die dieser Lauf abschliesst. */
   runId: string,
   deps: RecurringRunnerDeps = defaultVerifiedTurnDeps
+): Promise<void> {
+  return runWithUserModelCostPolicy(task.user_id, () =>
+    runRecurringTaskInternal(task, runId, deps)
+  );
+}
+
+async function runRecurringTaskInternal(
+  task: RecurringTask,
+  runId: string,
+  deps: RecurringRunnerDeps
 ): Promise<void> {
   const startedAt = Date.now();
   const userLocale: UserLocale = task.locale === 'de-AT' ? 'de-AT' : 'de-DE';
@@ -119,6 +135,10 @@ export async function runRecurringTask(
         // Honor the bound agent's tool selection; the default universal agent
         // (no agent_identifier) keeps the full tool set.
         restrictToAgentTools: !!task.agent_identifier,
+        // Opt-in der Aufgabe: create-artige Confirm-Aktionen (z. B. add_card)
+        // dürfen im Hintergrund direkt laufen — es gäbe sonst niemanden, der
+        // die Bestätigungskarte quittiert.
+        allowWrites: task.allow_writes,
         ...(project && { project }),
       },
       { verifyInstruction: task.instruction },

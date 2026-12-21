@@ -73,7 +73,6 @@ import {
 import { IMAGE_TOOL, imageVisibility } from '../services/imageVisibility.js';
 import { hasReachableForm } from '../services/pdfFormAvailability.js';
 import { isReisekostenTurn } from '../services/reisekostenAvailability.js';
-import { withImageProxy } from '../services/searchImagePayload.js';
 import { turnImagesOf } from '../services/turnImages.js';
 
 import {
@@ -144,21 +143,36 @@ import {
 import { makeEditPresentationTool, makeReadPresentationTool } from './presentationLoopTools.js';
 import { makeRechnenTool } from './rechnenTool.js';
 import { makeRecurringTasksTool } from './recurringTaskTools.js';
-import { makeReisekostenTool } from './reisekostenTools.js';
-import { harvestSearchImages, imageDeliveryNote } from './searchImageHarvest.js';
+import { makeReisekostenLesenTool, makeReisekostenTool } from './reisekostenTools.js';
 import { agentAllowsWebSearch, createSearchTools } from './searchTools.js';
 import { makeCheckSharepicTool } from './sharepicCheckTool.js';
 import { makeEditSharepicTool, makeReadSharepicTool } from './sharepicLoopTools.js';
 import { hasThreadSheet, makeEditSheetTool, makeReadSheetTool } from './sheetLoopTools.js';
 import {
+  makeBlogDeleteTool,
+  makeBlogPublishTool,
+  makeBlogReadTool,
+  makeBlogWriteTool,
+} from './siteBlogTools.js';
+import {
+  makeChatbotReadTool,
+  makeChatbotRemoveTool,
+  makeChatbotSetTool,
+} from './siteChatbotTools.js';
+import {
   makeSiteCreateTool,
   makeSiteEditTool,
   makeSitePublishTool,
   makeSiteRebuildTool,
+  makeSiteSketchTool,
   makeSitesReadTool,
 } from './siteTools.js';
 import { makeSocialPostsTool } from './socialPostsTool.js';
-import { isTabelleAuswertenMountable, makeTabelleAuswertenTool } from './tabelleAuswertenTool.js';
+import {
+  isTabelleAuswertenMountable,
+  makeTabelleAuswertenTool,
+  tabelleRunsInClient,
+} from './tabelleAuswertenTool.js';
 import { makeRecipesTool } from './textFormTools.js';
 import { threadHasArtifact } from './threadArtifactTarget.js';
 import { werkzeugFehler } from './toolFailure.js';
@@ -297,32 +311,6 @@ type ExecuteFn = (input: unknown, options: { toolCallId: string }) => Promise<un
 type LoopContext = { sse: SSEWriter; state: ChatGraphState };
 
 /**
- * Move a tool result's image hits onto the turn and out to the client, and give
- * the model back the one thing it may know about them: how many there are.
- *
- * Returns null (and sends nothing) when there is nothing new — including on
- * every non-loop caller, where there is no stream to send on. The turn's list
- * lives on `state.webImageResults`, the same field the single-pass path fills,
- * so everything downstream of the state sees one shape regardless of which path
- * produced it.
- *
- * The proxy handles are minted HERE, at the moment of handing out, because that
- * is what makes the proxy's capability check mean anything (see
- * `searchImagePayload`). The full accumulated list is re-sent on every search
- * rather than a delta: the client then just replaces its list, and no ordering
- * or dedup logic has to exist twice.
- */
-function takeSearchImages(result: unknown, loop: LoopContext | undefined): string | null {
-  if (!loop) return null;
-  const { images, added } = harvestSearchImages(result, loop.state.webImageResults ?? []);
-  if (added === 0) return null;
-  loop.state.webImageResults = images;
-  loop.sse.send('search_images', { images: images.map(withImageProxy) });
-  log.info(`[toolCatalog] ${added} Bildtreffer an den Client gesendet (gesamt ${images.length})`);
-  return imageDeliveryNote(images.length);
-}
-
-/**
  * Read the top hits of a `tiefenrecherche` search and keep the part that answers
  * the question.
  *
@@ -348,11 +336,28 @@ async function crawlDeepHits(
   if (meta.tier !== 'tiefenrecherche') return { results: mapped, crawledCount: 0 };
 
   const query = typeof meta.query === 'string' ? meta.query : '';
+  // The page the engine already read on this tier, by URL — the crawler then
+  // only distills it instead of fetching it again.
+  const prefetched = new Map<string, string>();
+  const rawResults = (result as { results?: unknown }).results;
+  if (Array.isArray(rawResults)) {
+    for (const r of rawResults as Array<{ url?: unknown; fullContent?: unknown }>) {
+      if (typeof r.url === 'string' && typeof r.fullContent === 'string') {
+        prefetched.set(r.url, r.fullContent);
+      }
+    }
+  }
   // Seeds carry only what the crawler needs. Deliberately NOT the whole
   // `SearchResult`: the crawl result is merged back field by field below, and
   // spreading it wholesale would drag `fullContent` — the raw page — into the
   // registry and from there into `chat_messages.tool_results`.
-  const seeds: Array<{ url: string; title: string; content: string; relevance: number }> = [];
+  const seeds: Array<{
+    url: string;
+    title: string;
+    content: string;
+    relevance: number;
+    fullContent?: string;
+  }> = [];
   // Bounded scan: validation is a DNS round trip each, and `tiefenrecherche`
   // hands us 20 hits. Without the bound a run of blocked hosts would turn the
   // search into 20 serial lookups before the first page is even fetched.
@@ -364,7 +369,14 @@ async function crawlDeepHits(
       log.warn(`[toolCatalog] deep crawl skipped ${r.url}: ${check.error ?? 'invalid'}`);
       continue;
     }
-    seeds.push({ url: r.url, title: r.title, content: r.content, relevance: r.relevance ?? 0 });
+    const page = prefetched.get(r.url);
+    seeds.push({
+      url: r.url,
+      title: r.title,
+      content: r.content,
+      relevance: r.relevance ?? 0,
+      ...(page ? { fullContent: page } : {}),
+    });
   }
   if (seeds.length === 0) return { results: mapped, crawledCount: 0 };
 
@@ -482,11 +494,6 @@ export function buildChatToolCatalog(params: {
     // `tiefe: 'tiefenrecherche'`. Comes from the user's own words, not from the
     // model's judgement — see resolveSearchTier.
     ...(loop?.state.explicitDeepRequest === true && { explicitDeepRequest: true }),
-    // Whether this turn's searches bring image hits back. Decided by the
-    // classifier — from the user's own words or from its judgement of the
-    // subject — and merely carried here. The same signal the single-pass path
-    // reads in `searchNode`, so both paths show pictures on the same turns.
-    ...(loop?.state.webWantsImages === true && { wantsImages: true }),
     // What a narrowing `seiten` argument is checked against. The mention-free
     // form, for the same reason the sharepic licence reads it: a mention LABEL
     // ("@[Recherche](tool:web_search)") is not something the user typed about a
@@ -543,10 +550,6 @@ export function buildChatToolCatalog(params: {
     }
     const decorated: ExecuteFn = async (input, options) => {
       const result = await original(input, options);
-      // Before the lean shape below discards everything but `sources`: image hits
-      // leave the tool result here, travel to the client as their own event, and
-      // reach the model only as a count (see searchImageHarvest).
-      const bilder = takeSearchImages(result, loop);
       // A note the tool put on its own result — web_search's discarded site
       // scope — is about this very search. The lean shapes below dropped it, so
       // on every search that found something the model still believed the
@@ -563,13 +566,7 @@ export function buildChatToolCatalog(params: {
         Array.isArray((result as { results?: unknown }).results)
           ? ((result as { results: Record<string, unknown>[] }).results ?? [])
           : [];
-      // A search that found ONLY images is the "zeig mir Fotos" turn — the one
-      // case where an empty `results` is a success. Returning the raw result here
-      // would hand the model the image URLs it must not have, so it gets the note
-      // and nothing else.
-      if (raw.length === 0) {
-        return bilder ? { resultCount: 0, sources: '', bilder, ...hinweis } : result;
-      }
+      if (raw.length === 0) return result;
       // CRITICAL: executeDirectSearch/executeDirectWebSearch items carry their
       // text in `excerpt` (docs) / `snippet` (web) — NOT `content`. The source
       // registry keys on `content`, so without this normalisation every result
@@ -608,8 +605,7 @@ export function buildChatToolCatalog(params: {
         // snippet does not grow by being allowed to.
         enriched.crawledCount > 0 ? { snippetChars: DEEP_CRAWL_TARGET_CHARS } : undefined
       );
-      if (!sources)
-        return { resultCount: 0, sources: '', ...(bilder ? { bilder } : {}), ...hinweis };
+      if (!sources) return { resultCount: 0, sources: '', ...hinweis };
       // Lean model-facing shape: the numbered `sources` block is the grounding
       // (the raw content lives in the registry → done.citations). Dropping the
       // heavy `results[]` here keeps `sources` intact under result truncation
@@ -617,7 +613,6 @@ export function buildChatToolCatalog(params: {
       return {
         resultCount: enriched.results.length,
         sources,
-        ...(bilder ? { bilder } : {}),
         ...hinweis,
       };
     };
@@ -1146,7 +1141,9 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
     // enough).
     // The Sites editor's AI sidebar (`siteScope`) is such a surface too: it edits the
     // open site through the site tools.
-    const editorSurface = isEditorSurface(state.enabledTools) || state.siteScope != null;
+    // The site creator likewise: what it makes is the Website, through site_anlegen.
+    const editorSurface =
+      isEditorSurface(state.enabledTools) || state.siteScope != null || state.siteCreate === true;
 
     // Tool-based editor edit: the MODEL decides and writes the instruction,
     // instead of the client round-trip to the bespoke /api/{sheets,…}/:id/ai
@@ -1309,17 +1306,33 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
       tools.nuudel_umfrage_bearbeiten = makeNuudelEditTool(personalCtx);
       tools.nuudel_umfrage_loeschen = makeNuudelDeleteTool(personalCtx);
     }
-    // Hinter der Gruppe `sites` (`toolScope.ts`), nur mit Freischaltung und im Web;
+    // Hinter der Gruppe `sites` (`toolScope.ts`), nur mit Freischaltung, im Web und im
+    // Website-Creator der App (`sitesToolsAllowed`);
     // Veröffentlichen fragt über das Freigabe-Gate (`INTERNAL_APPROVAL_REQUIRED_TOOLS`).
     // Im Sites-Editor (`siteScope`) an die offene Website gebunden: kein Anlegen einer
     // weiteren, Veröffentlichen nur für Admins der Website.
     if (state.sitesEntitled) {
       tools.sites_lesen = makeSitesReadTool(personalCtx);
       if (!state.siteScope) tools.site_anlegen = makeSiteCreateTool(personalCtx);
+      if (state.siteCreate) tools.site_skizze = makeSiteSketchTool();
       tools.site_bearbeiten = makeSiteEditTool(personalCtx);
       tools.site_neu_aufbauen = makeSiteRebuildTool(personalCtx);
       if (!state.siteScope || state.siteScope.role === 'admin') {
         tools.site_veroeffentlichen = makeSitePublishTool(personalCtx);
+      }
+      // Der Blog der Website: Schreiben bleibt privat, Veröffentlichen und Löschen fragen.
+      tools.blog_lesen = makeBlogReadTool(personalCtx);
+      tools.blog_artikel_schreiben = makeBlogWriteTool(personalCtx);
+      if (!state.siteScope || state.siteScope.role === 'admin') {
+        tools.blog_artikel_veroeffentlichen = makeBlogPublishTool(personalCtx);
+        tools.blog_artikel_loeschen = makeBlogDeleteTool(personalCtx);
+      }
+      // Der Chatbot der Website: nur wer Chatbots nutzen darf (`chatbotsEntitled`, vorerst
+      // Instanz-Admins) und nur für Admins der Website; Einrichten und Entfernen fragen.
+      if (state.chatbotsEntitled && (!state.siteScope || state.siteScope.role === 'admin')) {
+        tools.chatbot_lesen = makeChatbotReadTool(personalCtx);
+        tools.chatbot_einrichten = makeChatbotSetTool(personalCtx);
+        tools.chatbot_entfernen = makeChatbotRemoveTool(personalCtx);
       }
     }
     if (state.enabledTools?.['media'] !== false) {
@@ -1458,12 +1471,14 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
       tools.read_pdf_form = makeReadPdfFormTool(pdfCtx);
       tools.fill_pdf_form = makeFillPdfFormTool(pdfCtx);
     }
-    // Tabellen rechnen: Code läuft im Browser (Pyodide), also nur mit einer
-    // Oberfläche, die das kann, und mit Thread — die Pause hängt an ihm. Vor dem
-    // Lauf fragt das Freigabe-Gate (INTERNAL_APPROVAL_REQUIRED_TOOLS) — das
-    // ohne angemeldete Person aus ist; dann lieber gar nicht montieren.
+    // Tabellen rechnen: im Browser (Pyodide), wo der Client das kann, sonst in
+    // der Melious-Sandbox. Mit Thread — Pause und gespeicherte Tabelle hängen an
+    // ihm. Vor dem Lauf fragt das Freigabe-Gate (INTERNAL_APPROVAL_REQUIRED_TOOLS) —
+    // das ohne angemeldete Person aus ist; dann lieber gar nicht montieren.
     if (loop.threadId && isTabelleAuswertenMountable({ ...state, agentConfig })) {
-      tools.tabelle_auswerten = makeTabelleAuswertenTool();
+      tools.tabelle_auswerten = makeTabelleAuswertenTool(
+        tabelleRunsInClient(state) ? undefined : { state, sse, threadId: loop.threadId }
+      );
     }
     // Reisekostenabrechnung (Beta). Nur in Reisekosten-Turns: das Eingabeschema
     // ist gross und zählte sonst gegen das Katalogbudget jedes Recherche-Turns.
@@ -1477,6 +1492,7 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
       )
     ) {
       tools.reisekosten_abrechnung = makeReisekostenTool({ state, sse });
+      tools.reisekosten_abrechnungen = makeReisekostenLesenTool({ state, sse });
     }
     // Text → audio file (Grünerator Voice engine). Never in an editor sidebar:
     // the file is a NEW artifact, and those surfaces only edit the open one.

@@ -17,7 +17,13 @@ import { loadPlatformToolRows, loadPlatformYearRows } from './yearActivity.js';
 import { extrapolateFootprint, summarizePlatformYear } from './yearStats.js';
 
 /** Not something anyone "created": people, and Agents (closed for new ones since 21.11.2026). */
-const NOT_WORKS: ReadonlySet<AdminStatsKind> = new Set(['active_users', 'signups', 'agents']);
+const NOT_WORKS: ReadonlySet<AdminStatsKind> = new Set([
+  'active_users',
+  'signups',
+  'mcp_connections',
+  'mcp_signups',
+  'agents',
+]);
 
 /** The edition's last day, inclusive — the form `computeAdminStats` takes. */
 function lastDay(): string {

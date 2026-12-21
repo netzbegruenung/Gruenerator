@@ -98,16 +98,65 @@ export function pdfTableFileName(pdfName: string, index: number, count: number):
 }
 
 /**
+ * Ist das eine aus einem PDF gezogene Tabelle (Namen aus `pdfTableFileName`)?
+ * Rechnen lässt sie sich, ausfüllen nicht: es gibt keine Datei der Person, in
+ * die etwas zurückgeschrieben würde.
+ */
+export function isPdfTableCsvName(name: string): boolean {
+  return /\s\(Tabelle(?: \d+)?\)\.csv$/.test(name);
+}
+
+/**
  * Hat dieses PDF eine Tabelle als CSV neben sich (Namen aus `pdfTableFileName`)?
- * Dann wird sie gerechnet, und Auszüge aus dem PDF-Text dürfen nicht als Quelle
- * daneben liegen: live 01.12.2026 las das Modell sonst 34-mal `dokumente_lesen`
- * und zählte selbst, statt `tabelle_auswerten` zu rufen — beim CSV-Upload
- * verhindert das derselbe Filter über den Dateinamen.
+ * Dann wird sie gerechnet, und ihre Zeilen dürfen nicht als Quelle daneben
+ * liegen: live 01.12.2026 las das Modell sonst 34-mal `dokumente_lesen` und
+ * zählte selbst, statt `tabelle_auswerten` zu rufen. Der Fließtext des PDFs
+ * bleibt Quelle (`withoutTableRows`) — bis 12/2026 fiel das ganze PDF weg, und
+ * auf „Was ist das für ein Dokument?" kam „du hast kein Dokument angehängt".
  */
 export function isPdfWithTableCsv(title: string, attachmentNames: readonly string[]): boolean {
   if (!PDF_EXT.test(title)) return false;
   const prefix = `${title.replace(PDF_EXT, '')} (Tabelle`;
   return attachmentNames.some((n) => n.startsWith(prefix) && n.endsWith(').csv'));
+}
+
+/** Der Text ohne Pipe-Tabellenzeilen: was von einem PDF-Auszug neben seiner
+ *  gerechneten Tabelle (`isPdfWithTableCsv`) zitierbar bleibt. */
+export function withoutTableRows(text: string): string {
+  return text
+    .split('\n')
+    .filter((line) => !TABLE_ROW.test(line) && !SEPARATOR.test(line))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** Das PDF unter `pdfNames`, aus dessen Tabelle `name` abgeleitet ist, sonst null. */
+export function pdfTableParent(name: string, pdfNames: readonly string[]): string | null {
+  return pdfNames.find((pdf) => isPdfWithTableCsv(pdf, [name])) ?? null;
+}
+
+/**
+ * Welche Thread-Anhänge in einen Folge-Turn kommen: die `limit` neuesten
+ * Dateien, die die Person selbst geschickt hat, und dazu die Tabellen-CSVs der
+ * PDFs darunter. Die abgeleiteten CSVs zählen nicht mit — sonst füllt ein Upload
+ * von vier PDFs mit Tabellen das Fenster allein mit CSVs und schiebt die PDFs
+ * hinaus (#6599). `rows` neueste zuerst; zurück kommen die Ids der Auswahl.
+ */
+export function attachmentWindowIds(
+  rows: ReadonlyArray<{ id: string; name: string }>,
+  limit: number
+): Set<string> {
+  const pdfNames = rows.filter((r) => PDF_EXT.test(r.name)).map((r) => r.name);
+  const parentOf = new Map(rows.map((r) => [r.id, pdfTableParent(r.name, pdfNames)]));
+  const uploads = rows.filter((r) => parentOf.get(r.id) == null).slice(0, limit);
+  const keptPdfs = new Set(uploads.map((r) => r.name));
+  const ids = new Set(uploads.map((r) => r.id));
+  for (const r of rows) {
+    const parent = parentOf.get(r.id);
+    if (parent != null && keptPdfs.has(parent)) ids.add(r.id);
+  }
+  return ids;
 }
 
 function csvField(value: string): string {

@@ -3,7 +3,7 @@
 import { beforeEach, afterEach, describe, expect, it, jest } from '@jest/globals';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import { FriendSettingsDetail } from './FriendSettingsDetail';
 
@@ -46,7 +46,8 @@ const BODY: FriendSettingsResponse = {
 
 describe('FriendSettingsDetail', () => {
   let client: QueryClient;
-  const setDetail = jest.fn();
+  const openPane = jest.fn();
+  const picked = jest.fn();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -60,7 +61,8 @@ describe('FriendSettingsDetail', () => {
     });
     getSettings.mockReset();
     settings.mockReset();
-    setDetail.mockReset();
+    openPane.mockReset();
+    picked.mockReset();
     getSettings.mockResolvedValue({ status: 200, body: BODY });
   });
 
@@ -68,7 +70,7 @@ describe('FriendSettingsDetail', () => {
 
   it('shows the project and where empty fields take their value from', async () => {
     await render(
-      <FriendSettingsDetail friendId="social" detail="friendSettings" setDetail={setDetail} />,
+      <FriendSettingsDetail friendId="social" onOpenPane={openPane} onPicked={picked} />,
       { wrapper }
     );
 
@@ -81,7 +83,7 @@ describe('FriendSettingsDetail', () => {
   it('saves a switch as a partial patch', async () => {
     settings.mockResolvedValue({ status: 200, body: { ...BODY, sharepic: true } });
     await render(
-      <FriendSettingsDetail friendId="social" detail="friendSettings" setDetail={setDetail} />,
+      <FriendSettingsDetail friendId="social" onOpenPane={openPane} onPicked={picked} />,
       { wrapper }
     );
 
@@ -99,7 +101,12 @@ describe('FriendSettingsDetail', () => {
   it('links another project from its picker page and goes back', async () => {
     settings.mockResolvedValue({ status: 200, body: BODY });
     await render(
-      <FriendSettingsDetail friendId="social" detail="friendProject" setDetail={setDetail} />,
+      <FriendSettingsDetail
+        friendId="social"
+        pane="projekt"
+        onOpenPane={openPane}
+        onPicked={picked}
+      />,
       { wrapper }
     );
 
@@ -111,6 +118,34 @@ describe('FriendSettingsDetail', () => {
         body: { projectId: '22222222-2222-4222-8222-222222222222' },
       })
     );
-    expect(setDetail).toHaveBeenCalledWith('friendSettings');
+    expect(picked).toHaveBeenCalled();
+  });
+
+  it('renders the text settings inside a list group', async () => {
+    await render(
+      <FriendSettingsDetail friendId="social" onOpenPane={openPane} onPicked={picked} />,
+      { wrapper }
+    );
+
+    const group = await screen.findByTestId('friend-text-settings');
+    expect(within(group).getByLabelText('Wofür postest du?')).toBeTruthy();
+    expect(within(group).getByLabelText('Dein Account')).toBeTruthy();
+  });
+
+  it('fills the field from a suggestion chip', async () => {
+    settings.mockResolvedValue({ status: 200, body: { ...BODY, postsFor: 'Ortsverband Alfter' } });
+    await render(
+      <FriendSettingsDetail friendId="social" onOpenPane={openPane} onPicked={picked} />,
+      { wrapper }
+    );
+
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Ortsverband Alfter' }));
+
+    await waitFor(() =>
+      expect(settings).toHaveBeenCalledWith({
+        params: { friendId: 'social' },
+        body: { postsFor: 'Ortsverband Alfter' },
+      })
+    );
   });
 });

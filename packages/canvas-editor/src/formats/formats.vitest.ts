@@ -61,6 +61,12 @@ describe('Format-Ids', () => {
       ['print-briefbogen-a4', 'print'],
       ['print-zeitung-a4', 'print'],
       ['print-a5-hoch', 'print'],
+      ['print-a5-quer', 'print'],
+      ['print-a4-quer', 'print'],
+      ['print-a2-hoch', 'print'],
+      ['print-a2-quer', 'print'],
+      ['print-a0-hoch', 'print'],
+      ['print-a0-quer', 'print'],
       ['story-portrait', 'digital'],
       ['newsletter-header', 'digital'],
       ['post-landscape', 'digital'],
@@ -136,6 +142,12 @@ describe('Druckformate', () => {
     ['print-briefbogen-a4', { w: 210, h: 297 }, 5, 2, 1426, 2000, 300, null],
     ['print-zeitung-a4', { w: 210, h: 297 }, 5, 4, 1426, 2000, 300, 'last-page'],
     ['print-a5-hoch', { w: 148, h: 210 }, 4, 1, 1426, 2000],
+    ['print-a5-quer', { w: 210, h: 148 }, 4, 1, 2000, 1426],
+    ['print-a4-quer', { w: 297, h: 210 }, 4, 1, 2000, 1426],
+    ['print-a2-hoch', { w: 420, h: 594 }, 10, 1, 1420, 2000, 150],
+    ['print-a2-quer', { w: 594, h: 420 }, 10, 1, 2000, 1420, 150],
+    ['print-a0-hoch', { w: 841, h: 1189 }, 10, 1, 1418, 2000, 150],
+    ['print-a0-quer', { w: 1189, h: 841 }, 10, 1, 2000, 1418, 150],
   ] as const)('%s', (id, trimMm, safeMm, seiten, width, height, exportDpi = 300, impressum?) => {
     const f = print(id);
     expect(f.print).toEqual({
@@ -197,10 +209,10 @@ describe('getCanvasFormatOrDefault', () => {
   });
 
   it('bildet ein unbekanntes Druckformat nicht still auf 4:5 ab', () => {
-    expect(isUnsupportedFormatId('print-a5-quer')).toBe(true);
+    expect(isUnsupportedFormatId('print-b1-hoch')).toBe(true);
     expect(isUnsupportedFormatId('print-a3-hoch')).toBe(false);
     expect(isUnsupportedFormatId('story')).toBe(false);
     expect(isUnsupportedFormatId(null)).toBe(false);
-    expect(() => getCanvasFormatOrDefault('print-a5-quer')).toThrow(UnsupportedCanvasFormatError);
+    expect(() => getCanvasFormatOrDefault('print-b1-hoch')).toThrow(UnsupportedCanvasFormatError);
   });
 });

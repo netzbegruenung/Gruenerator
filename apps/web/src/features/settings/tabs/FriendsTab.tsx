@@ -10,8 +10,9 @@ import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-q
 import { Check, Lock } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 
-import SettingsRow from '../components/SettingsRow';
+import SettingsRow, { SettingsRowLayout } from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
+import { getSettingsEntry } from '../settingsCatalog';
 
 import { useCanSeeAdminTools } from '@/config/adminToolsGate';
 import { QUERY_KEYS, useProfile } from '@/features/auth/hooks/useProfileData';
@@ -179,12 +180,13 @@ const FriendsTab = ({ starterOnly = false }: FriendsTabProps) => {
 
   const selected = GRUENERATOR_FRIENDS.find((f) => f.id === selectedId);
 
-  // Das Profilbild ist eine Zeile; die ganze Truppe klappt erst auf „Ändern"
-  // auf. So steht es neben den Grünerator Friends, ohne mit ihnen verwechselt
-  // zu werden: runde Figur hier, eckiges Zeichen dort.
+  // Der Friend ist eine Zeile; die ganze Truppe klappt erst auf „Ändern"
+  // auf. So steht er neben den Grünerator Friends, ohne mit ihnen verwechselt
+  // zu werden: runde Figur hier, eckiges Zeichen dort. Das Profilbild ist seit
+  // 12/2026 davon getrennt (Konto → Profilbild).
   return (
     <div className="flex flex-col gap-8">
-      <SettingsSection title="Profilbild">
+      <SettingsSection title="Dein Friend">
         <SettingsRow id="friends.avatar">
           <div className="flex items-center gap-sm">
             <img
@@ -211,6 +213,11 @@ const FriendsTab = ({ starterOnly = false }: FriendsTabProps) => {
           </div>
         )}
       </SettingsSection>
+      {isAdmin && (
+        <SettingsSection title="Transparenz">
+          <SettingsRowLayout {...getSettingsEntry('friends.lernen')}>{null}</SettingsRowLayout>
+        </SettingsSection>
+      )}
       {isAdmin && (
         <Suspense fallback={null}>
           <GrueneratorFriendsSettings />

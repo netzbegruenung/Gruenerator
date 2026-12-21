@@ -9,7 +9,7 @@
  *   3. a snapshot row written before per-locale trends gives Austria nothing
  *      rather than the German list,
  *   4. trends24 answers the production server with 403 (the page stayed empty
- *      on 03.10.2026) — a failed or empty direct fetch goes through Linkup.
+ *      on 03.10.2026) — a failed or empty direct fetch goes through GreenPT.
  *
  * Run: `npx vitest run services/monitor/TwitterTrendsScraper.vitest.ts`
  */
@@ -24,11 +24,11 @@ vi.mock('../scrapers/implementations/UrlCrawler/index.js', () => ({
   urlCrawler: { fetchUrl: (...args: unknown[]) => fetchUrl(...args) },
 }));
 
-const linkupFetchPage = vi.fn();
-let linkupAvailable = true;
-vi.mock('../search/LinkupService.js', () => ({
-  getLinkupService: () =>
-    linkupAvailable ? { fetchPage: (...args: unknown[]) => linkupFetchPage(...args) } : null,
+const scrapePage = vi.fn();
+let scrapeAvailable = true;
+vi.mock('../search/greenpt/scrape.js', () => ({
+  scrapeAvailable: () => scrapeAvailable,
+  scrapePage: (...args: unknown[]) => scrapePage(...args),
 }));
 
 const { pickTrendsForLocale, scrapeTrendsByLocale, scrapeTwitterTrends } =
@@ -47,8 +47,8 @@ function trendPage(...names: string[]): { html: string } {
 
 beforeEach(() => {
   fetchUrl.mockReset();
-  linkupFetchPage.mockReset();
-  linkupAvailable = true;
+  scrapePage.mockReset();
+  scrapeAvailable = true;
 });
 
 describe('scrapeTwitterTrends', () => {
@@ -75,43 +75,43 @@ describe('scrapeTwitterTrends', () => {
 
   it('returns an empty list instead of throwing when the page is unreachable', async () => {
     fetchUrl.mockRejectedValue(new Error('timeout'));
-    linkupFetchPage.mockRejectedValue(new Error('Linkup 500'));
+    scrapePage.mockRejectedValue(new Error('GreenPT 500'));
 
     await expect(scrapeTwitterTrends('at')).resolves.toEqual([]);
   });
 });
 
-describe('scrapeTwitterTrends via Linkup', () => {
-  it('fetches the page through Linkup when trends24 refuses the direct request', async () => {
+describe('scrapeTwitterTrends via GreenPT', () => {
+  it('fetches the page through GreenPT when trends24 refuses the direct request', async () => {
     fetchUrl.mockRejectedValue(new Error('HTTP 403: '));
-    linkupFetchPage.mockResolvedValue(trendPage('Zuckersteuer').html);
+    scrapePage.mockResolvedValue(trendPage('Zuckersteuer').html);
 
     const trends = await scrapeTwitterTrends('de');
 
-    expect(linkupFetchPage).toHaveBeenCalledWith('https://trends24.in/germany/');
+    expect(scrapePage).toHaveBeenCalledWith('https://trends24.in/germany/', 'rawHtml');
     expect(trends.map((t) => t.name)).toEqual(['Zuckersteuer']);
   });
 
-  it('falls back to Linkup when the direct page carries no trends', async () => {
+  it('falls back to GreenPT when the direct page carries no trends', async () => {
     fetchUrl.mockResolvedValue({ html: '<html><body>Just a moment...</body></html>' });
-    linkupFetchPage.mockResolvedValue(trendPage('LASK').html);
+    scrapePage.mockResolvedValue(trendPage('LASK').html);
 
     const trends = await scrapeTwitterTrends('at');
 
     expect(trends.map((t) => t.name)).toEqual(['LASK']);
   });
 
-  it('does not pay for Linkup when the direct fetch works', async () => {
+  it('does not pay for GreenPT when the direct fetch works', async () => {
     fetchUrl.mockResolvedValue(trendPage('Zuckersteuer'));
 
     await scrapeTwitterTrends('de');
 
-    expect(linkupFetchPage).not.toHaveBeenCalled();
+    expect(scrapePage).not.toHaveBeenCalled();
   });
 
-  it('returns an empty list when the direct fetch fails and Linkup is not configured', async () => {
+  it('returns an empty list when the direct fetch fails and GreenPT is not configured', async () => {
     fetchUrl.mockRejectedValue(new Error('HTTP 403: '));
-    linkupAvailable = false;
+    scrapeAvailable = false;
 
     await expect(scrapeTwitterTrends('de')).resolves.toEqual([]);
   });
@@ -135,7 +135,7 @@ describe('scrapeTrendsByLocale', () => {
         ? Promise.reject(new Error('503'))
         : Promise.resolve(trendPage('Zuckersteuer'))
     );
-    linkupFetchPage.mockRejectedValue(new Error('Linkup 500'));
+    scrapePage.mockRejectedValue(new Error('GreenPT 500'));
 
     const byLocale = await scrapeTrendsByLocale();
 

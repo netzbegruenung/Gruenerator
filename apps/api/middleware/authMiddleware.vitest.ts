@@ -89,6 +89,9 @@ vi.mock('../utils/observability/captureAuthIssue.js', () => ({
 // Import AFTER mocks so the middleware picks up the mocked modules.
 const { requireAuth, optionalAuth, requireAdmin, getUserId } = await import('./authMiddleware.js');
 const { signRenderAssetToken } = await import('../services/canvasRender/assetToken.js');
+// DE-Modellkosten-Regel: Lazy-ALS-Kontext + zentral aufgelöste Policy.
+const { getModelCostPolicy, runWithLazyModelCostPolicy } =
+  await import('../services/ai/modelCostPolicy.js');
 
 // ── Test helpers ──────────────────────────────────────────────────────────
 
@@ -207,6 +210,69 @@ describe('requireAuth', () => {
     expect(req.user?.email).toBe('alice@example.com');
     expect(req.user?.display_name).toBe('Alice');
     expect(req.user?.is_admin).toBe(true);
+  });
+
+  it('löst die ModelCostPolicy zentral auf, sobald ein Lazy-Kontext aktiv ist (DE-Regel)', async () => {
+    getSessionMock.mockResolvedValue({
+      session: { id: 'sess-1', userId: 'user-1' },
+      user: {
+        id: 'user-1',
+        email: 'alice@example.com',
+        name: 'Alice',
+        emailVerified: true,
+        image: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        avatar_robot_id: 3,
+        beta_features: { workplace: true },
+        user_defaults: {},
+        is_admin: true,
+        first_name: 'Alice',
+      },
+    });
+    const req = mockReq();
+    const { res } = mockRes();
+    const next = vi.fn() as NextFunction;
+
+    // Wie routes.ts: Lazy-Box aufspannen, dann Auth — die Policy muss danach
+    // synchron lesbar sein (DB-Resolver schlägt hier fehl → country 'unknown').
+    await runWithLazyModelCostPolicy(req, async () => {
+      await requireAuth(req, res, next);
+      await vi.waitFor(() => expect(next).toHaveBeenCalledTimes(1));
+      const policy = getModelCostPolicy();
+      expect(policy).not.toBeNull();
+      expect(policy?.userId).toBe('user-1');
+      expect(policy?.country).toBe('unknown');
+      expect(policy?.restrictImageCost).toBe(false);
+    });
+  });
+
+  it('ohne Lazy-Kontext bleibt next() synchron (bestehende Verträge)', async () => {
+    getSessionMock.mockResolvedValue({
+      session: { id: 'sess-1', userId: 'user-1' },
+      user: {
+        id: 'user-1',
+        email: 'alice@example.com',
+        name: 'Alice',
+        emailVerified: true,
+        image: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        avatar_robot_id: 3,
+        beta_features: { workplace: true },
+        user_defaults: {},
+        is_admin: true,
+        first_name: 'Alice',
+      },
+    });
+    const req = mockReq();
+    const { res } = mockRes();
+    const next = vi.fn() as NextFunction;
+
+    await requireAuth(req, res, next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(getModelCostPolicy()).toBeNull();
   });
 
   it('500s (fail-fast) when ALLOW_DEV_AUTH_BYPASS is true in production', async () => {

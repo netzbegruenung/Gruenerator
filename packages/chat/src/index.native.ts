@@ -167,7 +167,7 @@ export { normalizeMathDelimiters, normalizeUnicodeMath } from './lib/normalizeMa
 export { splitMathSegments, type MathSegment } from './lib/mathSegments';
 
 // Compute results (run_python stdout → ComputeData entries; shared with web)
-export { parseComputeResult } from './lib/computeResult';
+export { parseComputeResult } from '@gruenerator/shared/python';
 // Audio among a compute payload's file assets. Native needs it for the same
 // reason web does: its ComputeCard must not call a recording a calculation.
 export { audioAssetsOf, type ComputeFileAsset } from './lib/computeAssets';
@@ -198,6 +198,10 @@ export {
   type SelectedModel,
 } from './lib/resolveAutoModel';
 
+// DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md) — plattformfrei:
+// Mobile braucht denselben Ultra-One-Shot-Reset wie Web (Review #6639 Runde 4:
+// Metro löst über index.native.ts auf, der Export darf hier nicht fehlen).
+
 // Composer controls — shared source of truth for the chat composer's modes/tools/labels/icons
 export {
   COMPOSER_MODES,
@@ -215,6 +219,15 @@ export {
   type SearchDepthDef,
   type SearchDepthIconKey,
 } from './lib/composerControls';
+export {
+  MODEL_ANIMALS,
+  animalForModel,
+  animalSvgXml,
+  visibleModelAnimals,
+  type ModelAnimal,
+  type ModelAnimalFigure,
+  type ModelAnimalId,
+} from './lib/modelAnimals';
 
 // Notebook retrieval depth — shared registry for the notebook page's tier control
 export {
@@ -352,7 +365,12 @@ export {
 // Contiguous tool-call runs. Web gets the boundaries from assistant-ui's
 // ToolGroup slot; @assistant-ui/react-native has none, so mobile derives them
 // here and both then feed the same computeToolGroupView.
-export { selectToolRun, type ToolRunView } from './lib/toolRunGrouping';
+export {
+  chatPartGroupBy,
+  selectToolRunState,
+  toolRunView,
+  type GroupablePart,
+} from './lib/toolRunGrouping';
 export { type ToolGroupView, type ToolGroupMode } from './lib/narrationView';
 
 // Which tool calls live in the shimmering status line instead of drawing a card.

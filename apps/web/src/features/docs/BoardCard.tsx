@@ -18,11 +18,17 @@ export const BoardCard = memo(function BoardCard({
   onDelete,
   onRename,
   onShare,
+  onDuplicate,
+  previewClassName = 'h-[210px]',
 }: {
   board: BoardCardBoard;
-  onDelete: (id: string, e: React.MouseEvent) => void;
+  /** Left out for a board someone else owns: the server would refuse it. */
+  onDelete?: (id: string, e: React.MouseEvent) => void;
   onRename: (board: { id: string; title: string }, e: React.MouseEvent) => void;
   onShare?: (board: { id: string; title: string }, e: React.MouseEvent) => void;
+  onDuplicate?: (board: { id: string; title: string }, e: React.MouseEvent) => void;
+  /** Size of the preview plate; the Workplace grid makes it square like its media cards. */
+  previewClassName?: string;
 }) {
   const navigate = useNavigate();
   const isWhiteboard = getBoardType(board) === 'whiteboard';
@@ -50,7 +56,12 @@ export const BoardCard = memo(function BoardCard({
         'dark:border-grey-700/60 dark:hover:border-secondary-700'
       )}
     >
-      <div className="h-[210px] overflow-hidden border-b border-grey-100 bg-grey-50 p-4 dark:border-grey-700/60 dark:bg-grey-800/40">
+      <div
+        className={cn(
+          'overflow-hidden border-b border-grey-100 bg-grey-50 p-4 dark:border-grey-700/60 dark:bg-grey-800/40',
+          previewClassName
+        )}
+      >
         <BoardPreviewBody
           boardType={isWhiteboard ? 'whiteboard' : 'kanban'}
           preview={boardPreview}
@@ -67,9 +78,11 @@ export const BoardCard = memo(function BoardCard({
         <CardActionMenu
           className={interactiveCardControl}
           ariaLabel="Boardoptionen"
+          onOpen={handleClick}
           onRename={(e) => onRename(board, e)}
-          onDelete={(e) => onDelete(board.id, e)}
+          {...(onDelete ? { onDelete: (e: React.MouseEvent) => onDelete(board.id, e) } : {})}
           {...(onShare ? { onShare: (e: React.MouseEvent) => onShare(board, e) } : {})}
+          {...(onDuplicate ? { onDuplicate: (e: React.MouseEvent) => onDuplicate(board, e) } : {})}
         />
       </div>
     </InteractiveCard>

@@ -41,6 +41,12 @@
     background-color: transparent;
   }
 
+  /* Behind a contact or Hero-Bild photo: a neutral dark area while the image loads or fails to. */
+  [data-block-type='contact'][data-ground='photo'],
+  [data-block-type='heroImage'][data-ground='photo'] {
+    background-color: rgb(0 0 0 / 60%);
+  }
+
   h1,
   h2 {
     font-family: var(--site-font-display);
@@ -107,6 +113,112 @@
       color: var(--site-color-link);
       text-decoration: underline;
     }
+
+    /* Blog articles only: quote, info box, divider and picture between the paragraphs. */
+    blockquote {
+      margin-block: 1.5em;
+      padding-inline-start: 1.5rem;
+      border-inline-start: 5px solid var(--site-color-accent);
+      font-size: 1.5rem;
+      line-height: 1.4;
+      font-weight: 700;
+    }
+
+    figure {
+      margin-block: 1.5em;
+    }
+
+    figure[data-quote] blockquote {
+      margin-block: 0;
+    }
+
+    figcaption {
+      margin-block-start: 0.5em;
+      font-size: 0.875em;
+      line-height: 1.45;
+      color: color-mix(in srgb, var(--site-color-ink) 82%, var(--site-color-ground));
+    }
+
+    figure[data-quote] figcaption {
+      padding-inline-start: calc(1.5rem + 5px);
+      font-size: 1rem;
+      color: var(--site-color-ink);
+    }
+
+    figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: var(--site-radius-card);
+    }
+
+    /* A wide picture reaches past the text column where the page has room. */
+    @media (min-width: 64rem) {
+      figure[data-wide] {
+        margin-inline: -6rem;
+      }
+    }
+
+    aside[data-info-box] {
+      margin-block: 1.5em;
+      padding: 1.25rem 1.375rem;
+      border-radius: var(--site-radius-card);
+      background: color-mix(in srgb, var(--site-color-accent) 12%, transparent);
+
+      > :last-child {
+        margin-block-end: 0;
+      }
+    }
+
+    hr {
+      width: 6rem;
+      margin: 2.25em auto;
+      border: 0;
+      border-block-start: 2px solid currentColor;
+      opacity: 0.35;
+    }
+  }
+}
+
+/* The darkening behind text on a hero photo, in rules and not tokens: a gradient kept in a token
+   would resolve its alpha once at the root, and the alpha differs per element. Under the text it
+   holds the full alpha; past the text it eases out (smoothstep stops), so its edge is not seen.
+   The text scrim takes its alpha from `--site-hero-scrim-alpha` on the element and fades out
+   upwards too, so the photo above the text stays bright. */
+@layer base {
+  .site-hero-scrim {
+    background-image: linear-gradient(
+      to right,
+      rgb(var(--site-hero-scrim-rgb) / var(--site-hero-scrim-alpha)) calc(100% - 20rem),
+      rgb(var(--site-hero-scrim-rgb) / calc(var(--site-hero-scrim-alpha) * 0.896))
+        calc(100% - 16rem),
+      rgb(var(--site-hero-scrim-rgb) / calc(var(--site-hero-scrim-alpha) * 0.648))
+        calc(100% - 12rem),
+      rgb(var(--site-hero-scrim-rgb) / calc(var(--site-hero-scrim-alpha) * 0.352)) calc(100% - 8rem),
+      rgb(var(--site-hero-scrim-rgb) / calc(var(--site-hero-scrim-alpha) * 0.104)) calc(100% - 4rem),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      rgb(0 0 0 / 0.104) 2rem,
+      rgb(0 0 0 / 0.352) 4rem,
+      rgb(0 0 0 / 0.648) 6rem,
+      rgb(0 0 0 / 0.896) 8rem,
+      #000 10rem
+    );
+  }
+
+  .site-hero-header-scrim {
+    background-image: linear-gradient(
+      to bottom,
+      rgb(var(--site-hero-scrim-rgb) / var(--site-hero-header-scrim)) 38%,
+      rgb(var(--site-hero-scrim-rgb) / calc(var(--site-hero-header-scrim) * 0.896)) 50.4%,
+      rgb(var(--site-hero-scrim-rgb) / calc(var(--site-hero-header-scrim) * 0.648)) 62.8%,
+      rgb(var(--site-hero-scrim-rgb) / calc(var(--site-hero-header-scrim) * 0.352)) 75.2%,
+      rgb(var(--site-hero-scrim-rgb) / calc(var(--site-hero-header-scrim) * 0.104)) 87.6%,
+      transparent
+    );
   }
 }
 
@@ -210,5 +322,28 @@
 
   .site-focus-100-100 {
     object-position: 100% 100%;
+  }
+}
+
+/* The three dots of a pending chat answer; still (not hidden) for visitors who prefer less motion. */
+@keyframes site-chat-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+[data-chat-typing] > span {
+  animation: site-chat-dot 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-chat-typing] > span {
+    animation: none;
+    opacity: 0.6;
   }
 }

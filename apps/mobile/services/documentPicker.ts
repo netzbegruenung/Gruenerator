@@ -2,7 +2,7 @@
  * Document Picker Service
  *
  * Reusable file picking and upload utilities for the mobile app.
- * Used by scanner, chat document browser, and content picker.
+ * Used by the chat document browser, the content picker and the Übersetzer.
  */
 
 import { FILE_LIMITS, isSupportedFileType, isImageMimeType } from '@gruenerator/chat';
@@ -38,16 +38,6 @@ const DOCUMENT_TYPES = [
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   'application/vnd.oasis.opendocument.text',
-];
-
-const SCANNER_TYPES = [
-  'application/pdf',
-  'image/png',
-  'image/jpeg',
-  'image/gif',
-  'image/webp',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 ];
 
 /**
@@ -90,13 +80,6 @@ export async function pickDocuments(types: string[] = DOCUMENT_TYPES): Promise<P
     mimeType: asset.mimeType || 'application/octet-stream',
     size: asset.size || 0,
   }));
-}
-
-/**
- * Pick a document using the scanner-compatible type list (includes GIF).
- */
-export async function pickDocumentForScanner(): Promise<PickedDocument | null> {
-  return pickDocument(SCANNER_TYPES);
 }
 
 /**

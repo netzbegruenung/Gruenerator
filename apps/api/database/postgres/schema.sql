@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS profiles (
     is_admin BOOLEAN DEFAULT FALSE,
     profile_image INTEGER DEFAULT 1,
     avatar_robot_id INTEGER DEFAULT 1,
+    avatar_image TEXT,
     keycloak_id TEXT,
     sherpa_id TEXT,
     username TEXT,
@@ -1573,6 +1574,25 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_reisekosten_abrechnungen_slug_suffix
 -- Purge-Worker: abgelaufene Papierkorb-Zeilen.
 CREATE INDEX IF NOT EXISTS idx_reisekosten_abrechnungen_trashed
     ON reisekosten_abrechnungen (deleted_at) WHERE deleted_at IS NOT NULL;
+
+-- Feste Reisekosten-Angaben + Chat-Bezug (zz_20261214_reisekosten_profile.sql).
+CREATE TABLE IF NOT EXISTS reisekosten_profile (
+    user_id UUID PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+    funktion TEXT NOT NULL DEFAULT '',
+    wahl_beschluss_vom TEXT NOT NULL DEFAULT '',
+    strasse TEXT NOT NULL DEFAULT '',
+    hausnr TEXT NOT NULL DEFAULT '',
+    plz TEXT NOT NULL DEFAULT '',
+    ort TEXT NOT NULL DEFAULT '',
+    telefon TEXT NOT NULL DEFAULT '',
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE reisekosten_abrechnungen
+    ADD COLUMN IF NOT EXISTS thread_id UUID REFERENCES chat_threads(id) ON DELETE SET NULL;
+
+CREATE INDEX IF NOT EXISTS idx_reisekosten_abrechnungen_thread
+    ON reisekosten_abrechnungen (user_id, thread_id) WHERE thread_id IS NOT NULL AND deleted_at IS NULL;
 
 -- Explainables (zz_20261009_explainables.sql).
 CREATE TABLE IF NOT EXISTS explainables (

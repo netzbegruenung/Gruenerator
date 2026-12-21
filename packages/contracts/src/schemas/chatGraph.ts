@@ -186,6 +186,8 @@ export const currentSiteSchema = z.object({
   pageId: z.string().max(80).nullish(),
   blockId: z.string().max(80).nullish(),
   itemId: z.string().max(80).nullish(),
+  /** The blog article open in the article editor of that Website. */
+  postId: z.string().guid().nullish(),
 });
 export type CurrentSite = z.infer<typeof currentSiteSchema>;
 
@@ -222,6 +224,13 @@ export const chatStreamBodySchema = z.object({
   threadId: z.string().nullish(),
   enabledTools: z.record(z.string(), z.boolean()).nullish(),
   modelId: z.string().nullish(),
+  // Additiv (Plan 2026-12-15-de-modellkosten.md): bestätigt, dass die
+  // Modellwahl AUSDRÜCKLICH vom Nutzer für diese Nachricht getroffen wurde.
+  // 'user' = aktiv im Wähler picked; 'auto' = automatisch aufgelöst
+  // (resolveAutoModel, gespeicherte Voreinstellung, Notebook-Tiefe). Alte
+  // Clients senden das Feld nicht — ihr automatisch mitgesendetes Ultra gilt
+  // serverseitig für DE-Konten dann nicht als ausdrückliche Wahl.
+  modelSelectionSource: z.enum(['user', 'auto']).nullish(),
   attachments: z.array(chatAttachmentSchema).nullish(),
   notebookIds: z.array(z.string()).nullish(),
   forcedTools: z.array(z.string()).nullish(),
@@ -287,6 +296,10 @@ export const chatStreamBodySchema = z.object({
   // it, by id. The server binds the site tools to it after an editor-role
   // check; without the role the field is ignored. Additive (12/2026).
   currentSite: currentSiteSchema.nullish(),
+  // The site creator (/sites/erstellen): the chat leads through a new Website and builds it
+  // with site_anlegen. Ignored without the Sites entitlement or next to currentSite.
+  // Additive (12/2026).
+  siteCreate: z.boolean().nullish(),
   // The sharepic variant the user marked as "active for chat editing" (card
   // toggle). Targets the sharepic_edit branch; canvasId is set once the
   // variant has been minted into a canvas document.
@@ -360,6 +373,11 @@ export const chatStreamBodySchema = z.object({
 
 export const chatResumeBodySchema = z.object({
   threadId: z.string(),
+  // Additiv (Plan 2026-12-15-de-modellkosten.md): Modellwahl des fortgesetzten
+  // Zuges + Quelle. Nur 'user' zusammen mit modelId 'gruenerator-ultra' gibt
+  // für DE Large 4 frei; fehlt eins von beiden, gilt die Wahl als nicht bestätigt.
+  modelId: z.string().nullish(),
+  modelSelectionSource: z.enum(['user', 'auto']).nullish(),
   // ask_human path (legacy, still used): the human's answer string.
   resume: z.string().optional(),
   // Generic client-tool path: the tool that was executed client-side and its

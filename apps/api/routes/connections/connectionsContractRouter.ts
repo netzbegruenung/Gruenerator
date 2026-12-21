@@ -16,6 +16,7 @@ import multer from 'multer';
 
 import { env } from '../../config/env.js';
 import { SlackApiError } from '../../services/api-clients/slackClient.js';
+import { readCalendar } from '../../services/connections/calendar.js';
 import {
   ConnectionNotAllowedError,
   ConnectionNotConfiguredError,
@@ -39,7 +40,7 @@ const log = createLogger('connectionsContractRouter');
 
 const s = initServer();
 
-function failure<S extends 400 | 403 | 404 | 413 | 500>(
+function failure<S extends 400 | 403 | 404 | 409 | 413 | 500>(
   status: S,
   message: string,
   reauth = false
@@ -98,6 +99,33 @@ function cloudUpload(req: Request, res: Response, next: NextFunction): void {
 }
 
 export const connectionsContractRouter = s.router(connectionsContract, {
+  calendar: async ({ req, res, params, query }) => {
+    res.setHeader('Cache-Control', 'no-store');
+    let accessToken: string;
+    try {
+      ({ accessToken } = await ConnectionService.getConnection(
+        getAuthedUser(req).id,
+        params.provider
+      ));
+    } catch (err) {
+      if (err instanceof ConnectionNotAllowedError) return failure(403, err.message);
+      return failure(403, 'Kalender nicht verbunden oder Zugang abgelaufen.', true);
+    }
+
+    try {
+      const result = await readCalendar(params.provider, accessToken, query.start, query.end);
+      return { status: 200 as const, body: { success: true as const, ...result } };
+    } catch (err) {
+      const status = axios.isAxiosError(err) ? err.response?.status : null;
+      if (status === 401 || status === 403) {
+        return failure(403, 'Kalenderzugriff fehlt — bitte neu verbinden.', true);
+      }
+      // Axios errors may include the user's authorization header and provider payload.
+      log.error('[calendar] request failed', { provider: params.provider, status });
+      return failure(500, 'Der Kalender konnte nicht vollständig geladen werden.');
+    }
+  },
+
   browse: async ({ req, params, query }) => {
     const userId = getAuthedUser(req).id;
 
@@ -137,7 +165,9 @@ export const connectionsContractRouter = s.router(connectionsContract, {
       if (err instanceof ConnectionNotAllowedError) return failure(403, err.message);
       if (err instanceof ConnectionNotConfiguredError) {
         log.warn(`[connectLink] ${params.provider}: integration missing in Nango`);
-        return failure(500, err.message);
+        // 409, kein 5xx: ein bekannter Zustand dieser Instanz, kein Ausfall —
+        // die API protokolliert ihn, der Client zeigt nur den Satz.
+        return failure(409, err.message);
       }
       log.error(`[connectLink] ${params.provider} failed`, err);
       return failure(500, 'Verbindung konnte nicht gestartet werden.');

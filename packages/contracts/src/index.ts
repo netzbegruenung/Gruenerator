@@ -23,6 +23,7 @@ export {
   exportsContract,
   recentValuesContract,
   recentActivityContract,
+  workplaceContract,
   contentContract,
   trashContract,
   itemUsageContract,
@@ -74,7 +75,6 @@ export {
   speechContract,
   imagePickerContract,
   sharepicContract,
-  sharepicTextContract,
   unsplashContract,
   notificationsContract,
   memoryContract,
@@ -89,6 +89,7 @@ export {
   supportContract,
   adminSupportContract,
   adminContentSyncContract,
+  adminOffboardingContract,
   modelPreferencesContract,
   imageModelPreferenceContract,
   mcpServersContract,
@@ -134,7 +135,10 @@ export {
   contentSyncContract,
   monitorContract,
   wrappedContract,
+  adminWrappedContract,
   sitesContract,
+  siteBlogContract,
+  chatbotsContract,
   texteContract,
   reisekostenContract,
   promptsContract,
@@ -157,6 +161,7 @@ export * from './schemas/textForm.js';
 export * from './schemas/exports.js';
 export * from './schemas/recentValues.js';
 export * from './schemas/recentActivity.js';
+export * from './schemas/workplace.js';
 export * from './schemas/content.js';
 export * from './schemas/trash.js';
 export * from './schemas/itemUsage.js';
@@ -182,6 +187,7 @@ export * from './schemas/bundestag.js';
 export * from './schemas/bahn.js';
 export * from './schemas/boardFlow.js';
 export * from './schemas/boards.js';
+export * from './schemas/boardOps.js';
 export * from './schemas/sheets.js';
 export * from './schemas/presentations.js';
 export * from './schemas/boardComments.js';
@@ -218,7 +224,6 @@ export * from './schemas/voiceLimits.js';
 export * from './schemas/speech.js';
 export * from './schemas/imagePicker.js';
 export * from './schemas/sharepic.js';
-export * from './schemas/sharepicText.js';
 export * from './schemas/unsplash.js';
 export * from './schemas/notifications.js';
 export * from './schemas/memory.js';
@@ -232,6 +237,7 @@ export * from './schemas/adminReports.js';
 export * from './schemas/adminRenderBenchmark.js';
 export * from './schemas/support.js';
 export * from './schemas/adminContentSync.js';
+export * from './schemas/adminOffboarding.js';
 export * from './schemas/translation.js';
 export * from './schemas/modelPreferences.js';
 export * from './schemas/imageModelPreference.js';
@@ -274,10 +280,15 @@ export * from './schemas/wrapped.js';
 export * from './schemas/siteDraft.js';
 export * from './schemas/siteOps.js';
 export * from './schemas/sites.js';
+export * from './schemas/siteBlog.js';
 export * from './schemas/siteDomains.js';
+export * from './schemas/siteChatbot.js';
 export * from './schemas/siteClaim.js';
 export * from './schemas/siteGeneration.js';
 export * from './schemas/siteGenerated.js';
+export * from './schemas/siteDesign.js';
+export * from './schemas/siteHead.js';
+export * from './schemas/siteSocialLink.js';
 export * from './schemas/texte.js';
 export * from './schemas/richtext.js';
 export * from './schemas/reisekosten.js';
@@ -300,6 +311,7 @@ export * from './schemas/lvAdminAssignment.js';
 export * from './schemas/instanceAdminOverview.js';
 export * from './schemas/adminStats.js';
 export * from './schemas/vorlagenNutzung.js';
+export * from './schemas/adminEnergy.js';
 export * from './schemas/landesverbandAdmin.js';
 
 // Canvas-Textlayout: Umbruch, Aufzählungsmarker, hängender Einzug und

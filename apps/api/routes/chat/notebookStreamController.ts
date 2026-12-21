@@ -74,6 +74,10 @@ const notebookStreamRequestSchema = z.object({
   collectionIds: z.array(z.string()).optional(),
   filters: z.record(z.string(), z.unknown()).optional(),
   model: z.string().optional(),
+  // Additiv (Plan 2026-12-15-de-modellkosten.md): 'user' = ausdrückliche
+  // Modellwahl für diesen Zug — nur zusammen mit model 'gruenerator-ultra' gibt
+  // das für DE Large 4 frei. Notebook-Tiefe/Mode allein nie.
+  modelSelectionSource: z.enum(['user', 'auto']).nullish(),
   mode: notebookDepthSchema.optional(),
   /** Quellen-Ampel; fehlt ⇒ `equal`. */
   sourceTier: notebookSourceTierSchema.optional(),

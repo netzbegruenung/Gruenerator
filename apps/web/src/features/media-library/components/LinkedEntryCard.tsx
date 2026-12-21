@@ -38,7 +38,7 @@ import type { MediathekEntry } from '../hooks/useMediathek';
 
 import { cn } from '@/utils/cn';
 
-type LinkedEntry = Exclude<MediathekEntry, { kind: 'media' }>;
+type LinkedEntry = Exclude<MediathekEntry, { kind: 'media' | 'office' }>;
 type DesignEntry = Extract<LinkedEntry, { kind: 'canvas' }>;
 type ReelEntry = Extract<LinkedEntry, { kind: 'video' }>;
 

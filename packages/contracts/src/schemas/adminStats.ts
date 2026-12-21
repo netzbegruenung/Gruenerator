@@ -24,6 +24,8 @@ import { z } from 'zod';
 export const adminStatsKindSchema = z.enum([
   'active_users',
   'signups',
+  'mcp_connections',
+  'mcp_signups',
   'chats',
   'chat_messages',
   'documents',

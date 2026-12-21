@@ -9,7 +9,7 @@
  * ist privat; nach außen sichtbar wird erst `site_veroeffentlichen`, und das
  * fragt über das Freigabe-Gate (`INTERNAL_APPROVAL_REQUIRED_TOOLS`).
  *
- * Montiert nur mit Freischaltung (`state.sitesEntitled`, nur Web) und hinter
+ * Montiert nur mit Freischaltung (`state.sitesEntitled`: Web und der Creator der App) und hinter
  * der Gruppe `sites` (`toolScope.ts`). Die MCP-Werkzeuge
  * (`routes/mcp-server/siteTools.ts`) rufen dieselben Dienste.
  *
@@ -21,7 +21,12 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { siteOpInputSchema, SITE_OPS_MAX, type SitePublishIssue } from '@gruenerator/contracts';
+import {
+  siteHeroLayoutSchema,
+  siteOpInputSchema,
+  SITE_OPS_MAX,
+  type SitePublishIssue,
+} from '@gruenerator/contracts';
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
@@ -62,17 +67,17 @@ export const SITE_REBUILD_TOOL = 'site_neu_aufbauen';
 
 export const editorPath = (subdomain: string) => `/sites/${encodeURIComponent(subdomain)}`;
 
-const SITE_REF = z
+export const SITE_REF = z
   .string()
   .trim()
   .min(1)
   .max(200)
   .describe(
-    'Adresse (z. B. "anna-beispiel"), Id oder Titel der Website aus sites_lesen; im Sites-Editor weglassen'
+    'Adresse (z. B. "anna-beispiel"), Id oder Titel der Website aus sites_lesen; weglassen im Sites-Editor oder wenn die Person nur eine Website hat'
   );
 
 /** The site a call means: the one open in the editor, else the one the model names. */
-async function targetSite(
+export async function targetSite(
   state: ChatGraphState,
   userId: string,
   ref: string | undefined
@@ -80,8 +85,18 @@ async function targetSite(
   if (state.siteScope) {
     return { site: { id: state.siteScope.siteId, subdomain: state.siteScope.subdomain } };
   }
-  if (!ref) return { error: 'Welche Website? Nenne ihre Adresse aus sites_lesen.' };
-  return findSite(userId, ref);
+  if (ref) return findSite(userId, ref);
+  // Without a name a person with one website means that one; asking would only cost a turn.
+  const sites = await listSitesFor(userId);
+  if (sites.length === 1) return { site: sites[0]! };
+  if (sites.length === 0) {
+    return { error: 'Die Person hat noch keine Website. site_anlegen baut eine.' };
+  }
+  return {
+    error: `Welche Website? Die Person hat mehrere: ${sites
+      .map((site) => `${site.site_title} (${site.subdomain})`)
+      .join(', ')}. Sagt der Auftrag es nicht, frag sie.`,
+  };
 }
 
 /** One key per turn, shared by every changing call of it, so one „Zurücknehmen“ takes all back. */
@@ -221,11 +236,16 @@ export function makeSiteCreateTool(ctx: PersonalToolCtx): Tool {
 REGELN:
 - "beschreibung" mit allem, was die Person über sich bzw. das Projekt gesagt hat (Name, Ort, Amt, Themen, Ton). Fehlt Wer und Wofür ganz, frag in EINER kurzen Frage danach.
 - "adresse" schlägst du selbst vor: Kleinbuchstaben, Zahlen, Bindestriche, 3 bis 30 Zeichen, meist der Name ("anna-beispiel"). Ist sie vergeben, kommt ein Fehler; nimm dann eine Variante.
+- "kopf" (portrait|vollbild|karte) und "blog" nur, wenn die Person es gewählt hat; ohne Angabe Porträt und kein Blog.
 - In einem Projekt-Chat entsteht die Website im Projekt, wenn die Person dort Admin ist.
 - Danach: Link nennen, und dass sie vor dem Veröffentlichen das Impressum im Editor eintragen muss.`,
     inputSchema: z.object({
       beschreibung: z.string().trim().min(10).max(4000),
       adresse: z.string().trim().min(3).max(30),
+      kopf: siteHeroLayoutSchema
+        .optional()
+        .describe('Der Kopf der Seite: Porträt (Foto neben dem Namen), Vollbild oder Karte'),
+      blog: z.boolean().optional().describe('true: mit Blog („Neueste Artikel“ auf der Seite)'),
       im_projekt: z
         .boolean()
         .optional()
@@ -244,6 +264,7 @@ REGELN:
           email: '',
           locale: state.userLocale,
           groupId,
+          design: { heroLayout: args.kopf ?? 'portrait', blog: args.blog ? 'cards' : 'none' },
           signal: abortSignal ?? new AbortController().signal,
         });
         if (!created.ok) return { error: created.message };
@@ -265,6 +286,40 @@ REGELN:
   });
 }
 
+/**
+ * The site creator's sketch: what the conversation has learned so far, drawn on the phone
+ * beside the chat. No side effect; the client's tool card hands the arguments to the preview.
+ */
+export function makeSiteSketchTool(): Tool {
+  return tool({
+    description: `Zeichnet die entstehende Website als Skizze auf das Handy neben dem Gespräch, ohne etwas anzulegen. Ruf es jedes Mal, wenn du etwas Neues über die Seite erfahren hast (Name, Über mich, Themen, Adresse, Kopf, Blog), mit allem, was du bisher weißt, und stell danach die nächste Frage. Erwähne die Skizze nicht.`,
+    inputSchema: z.object({
+      name: z.string().trim().max(80).optional().describe('Name der Person bzw. des Projekts'),
+      ueber: z
+        .string()
+        .trim()
+        .max(400)
+        .optional()
+        .describe('Zwei, drei Sätze „Über mich“ in der Ich-Form, aus dem, was die Person sagte'),
+      themen: z
+        .array(z.string().trim().min(1).max(60))
+        .max(4)
+        .optional()
+        .describe('Die Themen der Person als kurze Überschriften'),
+      adresse: z.string().trim().max(30).optional().describe('Die vereinbarte Adresse'),
+      kopf: siteHeroLayoutSchema.optional(),
+      blog: z.boolean().optional(),
+      frage: z
+        .enum(['kopf', 'blog'])
+        .optional()
+        .describe(
+          'Die Ja/Nein-Frage, die du gleich stellst, zum Vorschlag in kopf bzw. blog: das Handy zeigt ihn markiert, darunter Ja und Nein. Nach dem Ja ohne frage rufen.'
+        ),
+    }),
+    execute: () => Promise.resolve({ ok: true }),
+  });
+}
+
 export function makeSiteEditTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;
   return tool({
@@ -272,8 +327,8 @@ export function makeSiteEditTool(ctx: PersonalToolCtx): Tool {
 
 Operationen ("op"):
 - set_page {rev (von page), site_title, tagline, profile_image, profile_image_focus, variant, header, contact_email, contact_phone, social_links} — tagline ist auch die Beschreibung für Suchmaschinen; variant (dunkel|hell|leuchtend) ist das Farbschema der ganzen Seite, header (weiss|farbig) der Kopf; social_links {instagram|facebook|twitter|linkedin|mastodon|youtube: "https://…"}, "" entfernt eine Plattform
-- set_block {block, rev, title, subtitle, text, image, image_focus, layout, imagePosition, columns, background, heading_bar, instagramUsername, button, link, claim, claim_highlight} — nur Felder, die der Blocktyp hat; background (weiss|hell|dunkel|leuchtend, null = wie das Farbschema) und heading_bar (Strich unter der Überschrift) gehen bei jedem Block; hero: layout (portrait|vollbild|karte), claim (Spruch, höchstens 90 Zeichen, "" entfernt ihn) und claim_highlight (Wort daraus in Akzentfarbe); image_focus {x, y} in 0|25|50|75|100 legt den Bildausschnitt fest (heroImage, contact, Karten), null = Mitte
-- Layout: ein text-Block kann ein Bild neben dem Text tragen ("image", "imagePosition": links|rechts, ohne Angabe rechts; "" entfernt das Bild); themes, highlights und actions zeigen ihre Karten auf breiten Bildschirmen in 2 oder 3 Spalten ("columns": 2|3). Auf dem Handy stehen alle untereinander.
+- set_block {block, rev, title, subtitle, text, image, image_focus, layout, imagePosition, columns, background, heading_bar, instagramUsername, button, link, claim, claim_highlight} — nur Felder, die der Blocktyp hat; background (weiss|hell|dunkel|leuchtend, null = wie das Farbschema) und heading_bar (Strich unter der Überschrift) gehen bei jedem Block; hero: layout (portrait|vollbild|karte|balken; karte = Text auf heller Karte unter dem Foto, balken = jede Spruchzeile auf eigenem Balken), claim (Spruch, höchstens 90 Zeichen, "" entfernt ihn) und claim_highlight (Wort daraus in Akzentfarbe); image_focus {x, y} in 0|25|50|75|100 legt den Bildausschnitt fest (heroImage, contact, Karten), null = Mitte
+- Layout: ein text-Block kann ein Bild neben dem Text tragen ("image", "imagePosition": links|rechts, ohne Angabe rechts; "" entfernt das Bild); themes und actions tragen eine eigene Überschrift ("title", "" = Standard „Meine Themen“ bzw. „Mach mit“), posts den Text des Links zu allen Artikeln ("button", "" = „Alle Artikel“); themes, highlights und actions zeigen ihre Karten auf breiten Bildschirmen in 2 oder 3 Spalten ("columns": 2|3). Auf dem Handy stehen alle untereinander.
 - duplicate_block {block} — Kopie direkt dahinter, mit Karten und Texten
 - add_block {type, after?, page?, items?, dazu die Felder von set_block ohne rev} — neuer Block, ohne "after" ans Ende; "page" (Seiten-Id) bestimmt die Seite, sonst die von "after", sonst die Startseite
 - Zitat (quote): text ist nur der Satz, ohne Anführungszeichen (die setzt die Seite) und ohne Namen; der Name steht in title, die Funktion in subtitle

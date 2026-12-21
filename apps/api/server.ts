@@ -80,6 +80,13 @@ import {
   LV_SOCIAL_IMAGE_DIR,
   LV_SOCIAL_IMAGE_PATH,
 } from './services/scrapers/utils/lvSocialImages.js';
+import { publicBlog } from './services/sites/blog/publicBlog.js';
+import {
+  answerForBot,
+  answerForHandle,
+  botPageBySlug,
+  chatbotViewForHandle,
+} from './services/sites/chatbot/publicChatbot.js';
 import {
   customHostnameForHandle,
   lookupCustomHost,
@@ -87,10 +94,12 @@ import {
 } from './services/sites/customDomainHosts.js';
 import { customDomainTarget, startCustomDomainCheck } from './services/sites/customDomains.js';
 import { loadPublishedSite } from './services/sites/publishedSite.js';
+import { loadSitePreview } from './services/sites/sitePreview.js';
 import { startCleanupScheduler as startExportCleanup } from './services/subtitler/exportCleanupService.js';
 import { tusServer, handleBinaryUpload } from './services/subtitler/tusService.js';
 import { shutdownLangfuseTelemetry } from './services/telemetry/langfuseTelemetry.js';
 import { startTrashPurge } from './services/trash/trashPurgeService.js';
+import { unsplashCredits } from './services/unsplash/unsplashPhotos.js';
 import { startVideoAiRenderWorker } from './services/videoAi/render/renderWorker.js';
 import { startVideoAiWorker } from './services/videoAi/videoAiWorker.js';
 import { getCorsOrigins, PRIMARY_DOMAIN } from './utils/domainUtils.js';
@@ -289,6 +298,20 @@ async function startWorker(): Promise<void> {
               reportEmail: env.SITES_REPORT_EMAIL ?? '',
               robots: SITE_ROBOTS,
               loadSnapshot: loadPublishedSite,
+              blog: publicBlog,
+              unsplashCredits,
+              loadPreview: loadSitePreview,
+              chatbot: {
+                view: chatbotViewForHandle,
+                answer: answerForHandle,
+                bySlug: botPageBySlug,
+                answerBot: answerForBot,
+              },
+              // The web and desktop apps frame the draft preview on the overview tiles. ASCII
+              // only: the list spells umlaut domains both ways, and a header carries punycode.
+              previewFrameAncestors: getCorsOrigins(isDevelopment).filter((o) =>
+                /^(https?|tauri):\/\/[\x21-\x7e]+$/.test(o)
+              ),
               ...(ownDomains ? { customHostnameFor: customHostnameForHandle } : {}),
             }),
             limiter: sitesReadLimiter,

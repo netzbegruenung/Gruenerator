@@ -55,7 +55,7 @@ export function actionUrlToRoute(url: string): Href {
   if (legacyGroup) {
     return { pathname: '/(focused)/projekte/[id]', params: { id: legacyGroup[1]! } };
   }
-  if (/^\/gruppen(?:[?#]|$)/.test(url)) return '/(focused)/projekte';
+  if (/^\/gruppen(?:[?#]|$)/.test(url)) return '/projekte';
   const chatThread = url.match(/^\/chat\/([^/?#]+)/);
   if (chatThread) {
     return { pathname: '/(focused)/chat-conversation', params: { threadId: chatThread[1]! } };

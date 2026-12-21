@@ -9,14 +9,8 @@ import styles from './index.module.css';
 /**
  * Start page (12/2026), help-centre pattern: search first, then the common
  * tasks, then every section with its top pages. The search here is the same
- * plugin component as in the navbar, enlarged; the sharepics are decoration.
+ * plugin component as in the navbar, enlarged.
  */
-const PICS = [
-  '/img/features/sharepic-goodnews.webp',
-  '/img/features/sharepic-infografik-zahl.webp',
-  '/img/features/sharepic-aufruf.webp',
-];
-
 export default function Home(): ReactNode {
   const { siteConfig } = useDocusaurusContext();
 
@@ -64,11 +58,6 @@ export default function Home(): ReactNode {
                 </Link>
               </div>
             </div>
-          </div>
-          <div className={styles.stack} aria-hidden="true">
-            {PICS.map((src, i) => (
-              <img key={src} src={src} alt="" className={styles[`pic${i}`]} />
-            ))}
           </div>
         </div>
       </header>

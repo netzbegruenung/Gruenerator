@@ -95,6 +95,51 @@ RUN rm -rf dist/prompts dist/public dist/assets && \
     cp -r assets dist/assets
 
 # =============================================================================
+# Stage 1b: The Chatbot app on grsites (`/bot/<slug>`, `<Website>/chat?embed=1`)
+# =============================================================================
+# The Grün-O-Mat's chat as a static bundle (apps/gruen-o-mat, vite.bot.config.ts). A stage of
+# its own so the API's install stays free of React and the chat packages; only the built files
+# reach the production image.
+FROM node:22-slim AS botapp
+
+RUN corepack enable
+
+WORKDIR /app
+
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY patches ./patches
+COPY tsconfig.base.json ./
+COPY packages/shared/package.json ./packages/shared/
+COPY packages/query/package.json ./packages/query/
+COPY packages/core/package.json ./packages/core/
+COPY packages/contracts/package.json ./packages/contracts/
+COPY packages/chat/package.json ./packages/chat/
+COPY packages/voice/package.json ./packages/voice/
+COPY packages/ui/package.json ./packages/ui/
+COPY packages/collab/package.json ./packages/collab/
+COPY apps/gruen-o-mat/package.json ./apps/gruen-o-mat/
+
+# Same linker flags as the builder above (#2924).
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile --node-linker=isolated --shamefully-hoist \
+        --filter @gruenerator/gruen-o-mat...
+
+COPY packages/shared ./packages/shared
+COPY packages/query ./packages/query
+COPY packages/core ./packages/core
+COPY packages/contracts ./packages/contracts
+COPY packages/chat ./packages/chat
+COPY packages/voice ./packages/voice
+COPY packages/ui ./packages/ui
+COPY packages/collab ./packages/collab
+# The app's stylesheet loads PT Sans and Raleway from the web app's font folder.
+COPY apps/web/src/assets/fonts ./apps/web/src/assets/fonts
+COPY apps/gruen-o-mat ./apps/gruen-o-mat
+
+WORKDIR /app/apps/gruen-o-mat
+RUN pnpm run build:bot
+
+# =============================================================================
 # Stage 2: Production - Fresh install with production deps only
 # =============================================================================
 FROM node:22-slim AS production
@@ -177,6 +222,8 @@ COPY --from=builder --chown=gruenerator:gruenerator /app/packages/core/dist ./pa
 COPY --from=builder --chown=gruenerator:gruenerator /app/packages/contracts/dist ./packages/contracts/dist
 COPY --from=builder --chown=gruenerator:gruenerator /app/packages/sites-design/dist ./packages/sites-design/dist
 COPY --from=builder --chown=gruenerator:gruenerator /app/packages/sites-design/assets ./packages/sites-design/assets
+# Served from here by routes/sites/public/siteAssets.ts (`../gruen-o-mat/dist/bot` from apps/api).
+COPY --from=botapp --chown=gruenerator:gruenerator /app/apps/gruen-o-mat/dist/bot ./apps/gruen-o-mat/dist/bot
 COPY --from=builder --chown=gruenerator:gruenerator /app/services/hocuspocus/dist ./services/hocuspocus/dist
 
 # Copy compiled API with bundled assets

@@ -220,6 +220,9 @@ async function* runClientToolResumes(params: {
   callbacks: GrueneratorAdapterCallbacks;
   agentInfo?: { agentId: string; agentMention?: string } | undefined;
   abortSignal?: AbortSignal | undefined;
+  /** Modellwahl des Zuges (DE-Modellkosten-Regel: Resume trägt sie mit). */
+  modelId?: string | undefined;
+  modelSelectionSource?: 'user' | 'auto' | undefined;
 }): AsyncGenerator<ChatModelRunResult, StreamOutcome, void> {
   let current = params.outcome;
   let rounds = 0;
@@ -251,7 +254,15 @@ async function* runClientToolResumes(params: {
     const resumeResponse = await configFetch(endpoints.chatResume, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ threadId, toolName, result }),
+      body: JSON.stringify({
+        threadId,
+        toolName,
+        result,
+        // DE-Modellkosten-Regel: Resume trägt Modellwahl + Quelle mit, damit eine
+        // pausierte Ultra-Nachricht beim Fortsetzen nicht auf Gemma fällt.
+        modelId: params.modelId,
+        modelSelectionSource: params.modelSelectionSource,
+      }),
       signal: params.abortSignal,
     });
     if (!resumeResponse.ok) {
@@ -409,6 +420,8 @@ export function createGrueneratorModelAdapter(
               callbacks,
               agentInfo: config.agentId ? { agentId: config.agentId } : undefined,
               abortSignal,
+              modelId: config.modelId,
+              modelSelectionSource: config.modelSelectionSource,
             });
           }
           if (resumeOutcome.interrupted) {
@@ -442,6 +455,9 @@ export function createGrueneratorModelAdapter(
             body: JSON.stringify({
               threadId: config.threadId,
               resume: answer,
+              // DE-Modellkosten-Regel: Modellwahl + Quelle mitsenden (siehe oben).
+              modelId: config.modelId,
+              modelSelectionSource: config.modelSelectionSource,
             }),
             signal: abortSignal,
           });
@@ -468,6 +484,8 @@ export function createGrueneratorModelAdapter(
               callbacks,
               agentInfo: config.agentId ? { agentId: config.agentId } : undefined,
               abortSignal,
+              modelId: config.modelId,
+              modelSelectionSource: config.modelSelectionSource,
             });
           }
           if (resumeOutcome.interrupted) {
@@ -802,6 +820,7 @@ export function createGrueneratorModelAdapter(
       let injectedCurrentBoard: CurrentBoard | undefined;
       let injectedCurrentCanvas: CurrentCanvas | undefined;
       let injectedCurrentSite: CurrentSite | undefined;
+      let injectedSiteCreate = false;
       if (config.threadId) {
         const provider = contextProviders.get(config.threadId);
         if (provider) {
@@ -823,6 +842,7 @@ export function createGrueneratorModelAdapter(
             // the assistant only chats.
             if (ctx.currentBoard) injectedCurrentBoard = ctx.currentBoard;
             if (ctx.currentSite) injectedCurrentSite = ctx.currentSite;
+            if (ctx.siteCreate) injectedSiteCreate = true;
             // Live sharepic context (studio sidebar). Required for the loop's
             // edit_document tool to have a canvas to plan ops against, and the
             // only carrier of the sharepic text the model reads. `text` gets the
@@ -908,6 +928,7 @@ export function createGrueneratorModelAdapter(
         injectedCurrentBoard,
         injectedCurrentCanvas,
         injectedCurrentSite,
+        injectedSiteCreate,
         injectedAttachmentContext,
         seededInitialAssistantMessage,
         // Every turn of a temporary thread says so: the server only reads it
@@ -993,6 +1014,8 @@ export function createGrueneratorModelAdapter(
             callbacks,
             agentInfo: streamAgentInfo,
             abortSignal,
+            modelId: config.modelId,
+            modelSelectionSource: config.modelSelectionSource,
           });
         }
       } catch (err) {

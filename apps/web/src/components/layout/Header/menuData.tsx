@@ -14,7 +14,7 @@ export interface MenuFlags {
   canSeeSites?: boolean;
   /** The start-page setting: its tab is the bare `/start`, the other one `/start/<tab>`. */
   home?: StartPage;
-  /** The one-page start layout: Workplace takes the Grünerator mark, Chat has no entry. */
+  /** The one-page start layout: Start takes the Grünerator mark, Chat has no entry. */
   combined?: boolean;
 }
 
@@ -61,7 +61,7 @@ export const getDirectMenuItems = ({
 }: MenuFlags = {}): DirectMenuItemsResult => {
   const items: DirectMenuItemsResult = {};
 
-  // Chat and Workplace are the two views of `/start` (formerly tabs at the top).
+  // Chat and Start are the two views of `/start` (formerly tabs at the top).
   // The start-page view also owns `/` and the bare `/start`.
   const homeAliases = (tab: StartPage) => (tab === home ? ['/', START_PATH] : []);
   items.startseite = {
@@ -76,9 +76,11 @@ export const getDirectMenuItems = ({
   items.workplace = {
     id: 'workplace',
     path: startTabPath('arbeiten', home),
-    title: 'Workplace',
-    description: 'Erstellen, Dokumente & Medien',
-    icon: getIcon('navigation', combined ? 'home' : 'workplace'),
+    // Id `workplace` is F1 (pinned layouts); the page it opens is the Arbeiten tab
+    // of /start. „Workplace" names /workplace since 12/2026, so this entry is „Start".
+    title: 'Start',
+    description: 'Begrüßung, Zuletzt & dein Office',
+    icon: getIcon('navigation', combined ? 'home' : 'desk'),
     exactActivePaths: ['/start/arbeiten', ...homeAliases('arbeiten')],
   };
 
@@ -125,8 +127,8 @@ export const getFooterLinks = (): MenuItemType[] => [
   {
     id: 'apps',
     path: '/apps',
-    title: 'Apps & Connect',
-    description: 'Apps und KI-Chat-Integration',
+    title: 'Apps',
+    description: 'Der Grünerator fürs Handy',
   },
   {
     id: 'support',

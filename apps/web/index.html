@@ -459,6 +459,12 @@
     </script>
 
     <div id="root">
+      <!-- Quellenangabe für den Strommix in Einstellungen → KI-Modelle. Nowtricity
+           verlangt für den API-Schlüssel einen folgbaren Link im statischen HTML;
+           React ersetzt den Inhalt von #root beim Start. -->
+      <p>
+        Strommix-Daten: <a href="https://www.nowtricity.com">Nowtricity</a>
+      </p>
       <div class="app-shell" aria-hidden="true">
         <div class="app-shell__rail">
           <!-- Inline, not a file: an image request queues behind the entry chunks

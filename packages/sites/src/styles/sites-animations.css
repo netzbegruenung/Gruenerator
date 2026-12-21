@@ -1,7 +1,7 @@
 /* Keyframes referenced via Tailwind arbitrary animate-[...] utilities across the
    sites package. Imported once from src/index.ts so they are available wherever
-   the package is consumed (the editor sections, CreateSiteScreen and the
-   loading overlay all rely on them). */
+   the package is consumed (the editor sections and the loading overlay rely
+   on them). */
 
 @keyframes field-highlight {
   0% {
@@ -9,17 +9,6 @@
   }
   100% {
     background-color: transparent;
-  }
-}
-
-@keyframes step-enter {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
   }
 }
 

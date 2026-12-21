@@ -22,7 +22,7 @@ import {
   type GenerateResult,
   type ReferenceImage,
 } from '../../services/flux/index.js';
-import { fitToBudget } from '../../services/flux/referenceImages.js';
+import { fitToBudget, resolveImageEditModel } from '../../services/flux/referenceImages.js';
 import {
   getTreeBudget,
   toTreeBudgetStatusDto,
@@ -50,7 +50,13 @@ export const imageEditContractRouter = s.router(imageEditContract, {
     try {
       const userId = getAuthedUser(req).id;
 
-      const modelId: ImageModelId = body.imageModel ?? (await getImageModelForUser(userId));
+      // Zentrale referenzabhängige Wahl: mit Referenzbildern darf nie Melious
+      // laufen (lehnt Referenzen ab) — im DE-Kontext landet man so bei BFL Flux
+      // Klein statt beim Melious-Profildefault.
+      const modelId: ImageModelId = resolveImageEditModel(
+        body.imageModel ?? (await getImageModelForUser(userId)),
+        body.images.length
+      );
       const model = IMAGE_MODEL_BY_ID[modelId];
       const maxRefs = model.maxReferenceImages ?? 1;
 

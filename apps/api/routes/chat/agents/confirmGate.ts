@@ -41,6 +41,16 @@ export function confirmGate(opts: {
   /** Die Rückfrage an die Person, z. B. „Soll Folie 2 wirklich gelöscht werden?" */
   question: string;
 }): ConfirmGateStop | null {
+  // MCP: der Client fragt die Person selbst, `confirm=true` ist ihre Zustimmung.
+  // Bis 12/2026 lehnte der Gate dort mangels Thread jede Löschung ab.
+  if (opts.state.confirmMode === 'mcp') {
+    return opts.confirm
+      ? null
+      : {
+          needsConfirmation: true,
+          note: `${opts.question} Frage die Person und rufe erst nach ihrer Zustimmung mit confirm=true erneut auf.`,
+        };
+  }
   // Kein Mensch am Lauf: der Zweischritt bestätigte sich sonst selbst, und die
   // Rückfrage ginge an einen stummen Sink.
   if (!opts.threadId) return { error: 'Das ist in diesem Kontext nicht möglich.' };

@@ -50,6 +50,13 @@ export type GrueneratorMessageMetadata = {
 export interface GrueneratorAdapterConfig {
   agentId: string | null;
   modelId: string;
+  /**
+   * Additiv (Plan 2026-12-15-de-modellkosten.md): 'user' = die Modellwahl wurde
+   * AUSDRÜCKLICH für diese Nachricht getroffen, 'auto' = automatisch aufgelöst
+   * (resolveAutoModel, gespeicherte Voreinstellung, Notebook-Tiefe). Der Server
+   * gibt Large 4 für DE-Konten nur bei 'user' frei.
+   */
+  modelSelectionSource?: 'user' | 'auto';
   enabledTools: Record<ToolKey, boolean>;
   threadId: string | null;
   selectedNotebookId?: string;

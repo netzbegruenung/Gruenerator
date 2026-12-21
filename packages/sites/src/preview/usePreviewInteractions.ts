@@ -15,33 +15,151 @@ export function selectionAt(target: Element | null): EditorSelection | null {
 }
 
 /**
+ * The photo that fills the head (Vollbild, Karte) is its ground, not a picture in it: a click on
+ * it selects the block like a click on any ground would. Its menu opens on a right-click.
+ */
+function isHeadPhoto(image: Element): boolean {
+  return image.closest('[data-block-type="hero"][data-ground="photo"]') !== null;
+}
+
+/** How long after a pointer press a focus still counts as that press (focus comes first). */
+const POINTER_FOCUS_MS = 800;
+
+/**
  * Clicking or tabbing into the page selects what is under it; the toolbar follows the selection.
  * Inline fields keep their own focus and caret, so nothing here prevents the default.
+ *
+ * A click edits what it lands on: a text field takes the caret without the block toolbar, an
+ * image (when `hasImage` says the selection has one) opens its menu at the pointer. A click on the block
+ * itself, around its texts and images, brings the block toolbar; so does the photo that fills the
+ * head, which is the block's ground. Tabbing in always brings it:
+ * the keyboard reaches the block's tools through it.
  */
-export function usePreviewSelection(doc: Document | null): void {
+export function usePreviewSelection(
+  doc: Document | null,
+  hasImage?: (selection: EditorSelection) => boolean
+): void {
   useEffect(() => {
     if (!doc) return;
+    let pressedAt = -Infinity;
+    const press = (event: Event) => {
+      pressedAt = event.timeStamp;
+    };
+    // A press on a block's own ground selects the block. Chrome would put the caret into the
+    // nearest editable text instead, starting an edit nobody asked for.
+    const keepCaretOut = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      if (!target?.closest?.('[data-block-id]')) return;
+      if (
+        target.closest(
+          '[data-inline-edit], [contenteditable], input, textarea, select, button, a, label'
+        )
+      )
+        return;
+      event.preventDefault();
+      (doc.activeElement as HTMLElement | null)?.blur?.();
+    };
     const select = (event: Event) => {
       // A link to another page switches the page; it selects nothing on this one.
       const target = event.target as Element | null;
+      // The „+“ under a block picks a place for a new one; it selects nothing.
+      if (target?.closest?.('[data-editor-plus]')) {
+        useEditorStore.getState().closeCanvasMenu();
+        return;
+      }
+      // The header menu is no block: a click on it opens its settings („Menü“). A link to
+      // another page still switches the page on top of that.
+      if (event.type === 'click' && target?.closest?.('header nav')) {
+        if (!target.closest('a[data-site-page]')) event.preventDefault();
+        useEditorStore.getState().focusPath('settings', 'nav');
+        return;
+      }
       if (target?.closest?.('a[data-site-page]') && !target.closest('[data-inline-edit]')) return;
-      useEditorStore.getState().select(selectionAt(target));
+      const state = useEditorStore.getState();
+      const selection = selectionAt(target);
+      const byPointer = event.type === 'click' || event.timeStamp - pressedAt < POINTER_FOCUS_MS;
+      if (!selection || !byPointer) {
+        state.select(selection);
+        return;
+      }
+      const image = target?.closest?.('img');
+      if (image && !isHeadPhoto(image) && hasImage?.(selection)) {
+        // Focus comes before the click; the menu opens with the click, where the pointer is.
+        // (No `instanceof MouseEvent`: the event comes from the frame's window, not this one.)
+        if (event.type === 'click') {
+          const { clientX, clientY } = event as MouseEvent;
+          state.select(selection, {
+            blockToolbar: false,
+            canvasMenu: { x: clientX, y: clientY, image, block: false },
+          });
+        } else {
+          state.select(selection, { blockToolbar: false });
+        }
+        return;
+      }
+      const inText = selection.path !== null && target?.closest?.('[data-inline-edit]') != null;
+      state.select(selection, { blockToolbar: !inText });
+    };
+    // A right-click opens the menu of what is under it, at the pointer. Inside the text being
+    // written the browser's own menu stays: spelling suggestions, copy and paste.
+    const openMenu = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      const writing = target?.closest?.('[data-inline-edit]');
+      if (writing && writing.contains(doc.activeElement)) return;
+      // The header is no block: its menu offers the menu's settings.
+      if (target?.closest?.('header')?.querySelector('nav')) {
+        event.preventDefault();
+        useEditorStore.getState().select(null, {
+          blockToolbar: false,
+          canvasMenu: {
+            x: event.clientX,
+            y: event.clientY,
+            image: null,
+            block: false,
+            header: true,
+          },
+        });
+        return;
+      }
+      const selection = selectionAt(target);
+      if (!selection) return;
+      event.preventDefault();
+      // On the head photo the darkening lies over the photo: the menu still offers the photo.
+      const head = target?.closest?.('[data-block-type="hero"][data-ground="photo"]');
+      const image =
+        target?.closest?.('img') ?? head?.querySelector('[data-field="profile_image"] img') ?? null;
+      useEditorStore.getState().select(selection, {
+        blockToolbar: false,
+        canvasMenu: {
+          x: event.clientX,
+          y: event.clientY,
+          image: image && hasImage?.(selection) ? image : null,
+          block: true,
+        },
+      });
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       const state = useEditorStore.getState();
-      if (state.elementPanel) state.openElementPanel(null);
+      if (state.canvasMenu) state.closeCanvasMenu();
+      else if (state.elementPanel) state.openElementPanel(null);
       else state.select(null);
     };
+    doc.addEventListener('pointerdown', press, true);
+    doc.addEventListener('mousedown', keepCaretOut);
     doc.addEventListener('click', select);
     doc.addEventListener('focusin', select);
+    doc.addEventListener('contextmenu', openMenu);
     doc.addEventListener('keydown', onKeyDown);
     return () => {
+      doc.removeEventListener('pointerdown', press, true);
+      doc.removeEventListener('mousedown', keepCaretOut);
       doc.removeEventListener('click', select);
       doc.removeEventListener('focusin', select);
+      doc.removeEventListener('contextmenu', openMenu);
       doc.removeEventListener('keydown', onKeyDown);
     };
-  }, [doc]);
+  }, [doc, hasImage]);
 }
 
 /** Outlines the selected block and card, and the highlighted field inside the page. */

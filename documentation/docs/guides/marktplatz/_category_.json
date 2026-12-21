@@ -1,0 +1,10 @@
+{
+  "label": "Marktplatz",
+  "position": 7,
+  "collapsible": false,
+  "description": "Agents, Rezepte und Vorlagen anderer finden und nutzen oder eigene Inhalte veröffentlichen.",
+  "link": {
+    "type": "generated-index",
+    "description": "Agents, Rezepte und Vorlagen anderer finden und nutzen oder eigene Inhalte veröffentlichen."
+  }
+}

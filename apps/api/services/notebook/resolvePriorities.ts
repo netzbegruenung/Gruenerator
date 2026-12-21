@@ -84,6 +84,27 @@ export async function loadPriorityLookup(
   };
 }
 
+/**
+ * Eine Suche über mehrere eigene Notebooks (`scopeCollectionIds`) markiert jeden Treffer mit der
+ * ersten Sammlung; seine Stufe kann aber in jedem der Notebooks gesetzt sein. Hoch schlägt
+ * Niedrig, Niedrig schlägt keine Stufe.
+ */
+export function scopedPriorityLookup(
+  lookup: PriorityLookup,
+  collectionIds: readonly string[]
+): PriorityLookup {
+  if (collectionIds.length <= 1) return lookup;
+  return (result) => {
+    let found: NotebookSourcePriority | null = null;
+    for (const id of collectionIds) {
+      const priority = lookup({ ...result, collection_id: id });
+      if (priority === 'high') return 'high';
+      found ??= priority;
+    }
+    return found;
+  };
+}
+
 export function withPriorities(
   results: ExpandedChunkResult[],
   lookup: PriorityLookup

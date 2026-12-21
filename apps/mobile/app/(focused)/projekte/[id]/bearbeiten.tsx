@@ -8,7 +8,6 @@ import {
 } from '@gruenerator/shared/groups';
 import { useAuth } from '@gruenerator/shared/hooks';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
@@ -27,6 +26,7 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SegmentedControl } from '../../../../components/common/SegmentedControl';
 import { canEditCollaboration } from '../../../../components/projekte/settingsRules';
 import { SheetHeader } from '../../../../components/projekte/SheetHeader';
+import { useDiscardGuard } from '../../../../hooks/useDiscardGuard';
 import { useGroupDetails, useUpdateGroupInfo } from '../../../../hooks/useGroups';
 import { useTheme } from '../../../../hooks/useTheme';
 import { useNoticeStore } from '../../../../stores/noticeStore';
@@ -105,6 +105,8 @@ export default function ProjektBearbeitenScreen() {
     sharePolicy === collabBase.sharePolicy &&
     shareWriteDefault === collabBase.shareWriteDefault &&
     austauschEnabled === collabBase.austauschEnabled;
+  // Only once the loaded values are seeded; before that nothing was typed.
+  const release = useDiscardGuard(seeded && !unchanged);
   const showCollaboration =
     !!group && canEditCollaboration(group, detailsQuery.data?.membership.isAdmin === true);
   const canSave = seeded && name.trim().length > 0 && !unchanged && !isPending && !!id;
@@ -128,7 +130,7 @@ export default function ProjektBearbeitenScreen() {
       },
       {
         onSuccess: () => {
-          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          release();
           router.back();
         },
         onError: (error: Error) => useNoticeStore.getState().show('error', error.message),

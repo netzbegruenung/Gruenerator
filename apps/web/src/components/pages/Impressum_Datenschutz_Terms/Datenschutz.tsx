@@ -63,7 +63,7 @@ const Datenschutz = () => {
   return (
     <div className="page-container">
       <h1>Datenschutzerklärung</h1>
-      <p>Stand: 13. Dezember 2026</p>
+      <p>Stand: 19. Dezember 2026</p>
 
       <h2>Einleitung</h2>
       <p>
@@ -264,8 +264,8 @@ const Datenschutz = () => {
               <td>GreenPT BV</td>
               <td>Niederlande (Sitz), Frankreich (Verarbeitung, EU)</td>
               <td>
-                KI-Textmodelle, Reranking von Suchergebnissen sowie Audio-/Videotranskription (keine
-                dauerhafte Speicherung)
+                KI-Textmodelle, Ersatz-Websuche, Abruf einzelner Webseiten, Reranking von
+                Suchergebnissen sowie Audio-/Videotranskription (keine dauerhafte Speicherung)
               </td>
             </tr>
             <tr>
@@ -294,7 +294,8 @@ const Datenschutz = () => {
               </td>
               <td>Deutschland (EU)</td>
               <td>
-                KI-Textmodelle sowie Bildgenerierung (FLUX.2 [klein]);{' '}
+                KI-Textmodelle, Bildgenerierung (FLUX.2 [klein]) sowie das Ausrechnen von Tabellen
+                in der App;{' '}
                 <a href="https://melious.ai/de/legal/dpa" target="_blank" rel="noopener noreferrer">
                   Auftragsverarbeitungsvertrag
                 </a>
@@ -309,14 +310,9 @@ const Datenschutz = () => {
               <td>Bildgenerierung (FLUX)</td>
             </tr>
             <tr>
-              <td>Linkup Technologies SAS</td>
-              <td>Frankreich (EU)</td>
-              <td>agentische Web-Recherche mit Quellenangaben</td>
-            </tr>
-            <tr>
-              <td>SearXNG (selbst gehostet)</td>
-              <td>Deutschland (EU)</td>
-              <td>Metasuche für die Suchfunktion</td>
+              <td>European Perspective SAS (Staan)</td>
+              <td>Frankreich (EU, Hosting bei OVH)</td>
+              <td>Websuche (Suchanfragen; Speicherung 25 Monate)</td>
             </tr>
             <tr>
               <td>GlitchTip (selbst gehostet)</td>
@@ -346,8 +342,8 @@ const Datenschutz = () => {
         Althanstraße 4, 1090 Wien, Österreich (FN 560802i) · KugelAudio GmbH, Rosenthaler Str. 36,
         10178 Berlin, Deutschland (Amtsgericht Charlottenburg, HRB 277989 B) · Melious AI GmbH,
         Universität des Saarlandes, Campus Starterzentrum, Geb. A1.2, 66123 Saarbrücken, Deutschland
-        · Linkup Technologies SAS, 28 avenue des Pépinières, 94260 Fresnes, Frankreich (RCS Créteil
-        930 910 740).
+        · European Perspective SAS (Staan), 42 avenue de la Porte de Clichy, 75017 Paris, Frankreich
+        (RCS Paris 928 439 785).
       </p>
 
       <p>
@@ -596,10 +592,24 @@ const Datenschutz = () => {
       <p>
         Für die Notebook-Funktion werden vom Verantwortlichen bereitgestellte oder von benannten
         Webseiten automatisiert ausgelesene (gescrapte) Inhalte eingelesen, indexiert und für eine
-        KI-gestützte Frage-Antwort-Funktion (Vektorsuche) vorgehalten. Für die Web-Recherche werden
-        Deine Suchanfragen über die selbst gehostete Metasuche (SearXNG) sowie über Linkup
-        Technologies (Frankreich, EU) verarbeitet. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b und lit.
-        f DSGVO.
+        KI-gestützte Frage-Antwort-Funktion (Vektorsuche) vorgehalten. Für die Websuche werden Deine
+        Suchanfragen an Staan (European Perspective SAS, Paris; Verarbeitung ausschließlich auf
+        Servern von OVH in Frankreich) übermittelt, ersatzweise an GreenPT. Abweichend von den
+        übrigen Dienstleistern speichert Staan die Suchanfragen 25 Monate. Schicke deshalb keine
+        personenbezogenen Daten Dritter als Suchanfrage. Einzelne Webseiten, die für eine Antwort
+        gelesen werden, ruft GreenPT ab. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b und lit. f DSGVO.
+      </p>
+
+      <h3 id="tabellen">Tabellen im Chat auswerten</h3>
+      <p>
+        Lässt Du eine angehängte Tabelle (Excel oder CSV) im Chat ausrechnen, erzeugt der GRÜNERATOR
+        dafür Python-Code und fragt Dich vorher um Erlaubnis. Im Browser und in der Desktop-App
+        läuft der Code auf Deinem Gerät; die Tabelle verlässt es dafür nicht. In der GRÜNERATOR-App
+        läuft er auf einem Server von Melious AI GmbH (Deutschland, Rechenzentrum in der EU): dafür
+        wird die ganze Tabelle zusammen mit dem Code dorthin übermittelt, in einer abgeschotteten
+        Umgebung ohne Netzzugang verarbeitet und mit dem Ergebnis zurückgegeben. Was dabei entsteht
+        (Ergebnis, Diagramme, erzeugte Dateien), speichern wir bei der Chat-Nachricht.
+        Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.
       </p>
 
       <h3 id="antragsgruen">Antragsgrün-Seiten (experimentell)</h3>
@@ -641,6 +651,49 @@ const Datenschutz = () => {
         entfernen; mit dem Löschen Deines Kontos wird die Zuordnung gelöscht. Die Umfrage selbst
         bleibt bei nuudel, bis sie abläuft oder Du sie dort löschst. Rechtsgrundlage ist Art. 6 Abs.
         1 lit. b DSGVO.
+      </p>
+
+      <h3 id="konnektoren">Verbundene Konten (Konnektoren)</h3>
+      <p>
+        Unter „Konnektoren“ kannst Du ein Konto bei Google oder Microsoft mit dem GRÜNERATOR
+        verbinden. Die Verbindung kommt nur zustande, wenn Du sie selbst startest und im
+        Zustimmungsdialog des Anbieters freigibst. Der GRÜNERATOR erhält dabei Zugangstoken, die er
+        auf eigenen Servern über einen selbst betriebenen OAuth-Dienst (Nango) speichert. Mit ihnen
+        greift er nur im freigegebenen Umfang und nur auf Deine Anforderung hin auf Dein Konto zu.
+      </p>
+      <p>
+        <strong>Google Kalender:</strong> Der GRÜNERATOR liest für den Zeitraum, den Du wählst, die
+        Termine Deines Hauptkalenders, und zwar Titel, Beginn und Ende. Außerdem liest er die
+        belegten Zeiten, um Dir freie Zeitfenster zu zeigen. Die Termine werden Dir nur angezeigt
+        und nicht gespeichert. Der Zugriff ist rein lesend; der GRÜNERATOR legt keine Termine an und
+        ändert oder löscht keine.
+      </p>
+      <p>
+        <strong>Google Drive, Docs und Sheets:</strong> Der GRÜNERATOR liest nur die Dateien, die Du
+        auswählst, und verarbeitet sie für die Funktion, für die Du sie ausgewählt hast, zum
+        Beispiel als Anhang im Chat (siehe „KI-Textgenerierung und Chat“).
+      </p>
+      <p>
+        Die Nutzung und Übermittlung von Informationen, die der GRÜNERATOR über Google-APIs erhält,
+        entspricht der{' '}
+        <a
+          href="https://developers.google.com/terms/api-services-user-data-policy"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Google API Services User Data Policy
+        </a>
+        , einschließlich der Anforderungen zur eingeschränkten Nutzung („Limited Use“). Daten aus
+        Deinem Google-Konto werden nur für die Funktionen verwendet, die Du aufrufst. Sie werden
+        nicht verkauft, nicht für Werbung verwendet und nicht zum Training von KI-Modellen genutzt.
+        Menschen sehen sie nur, wenn Du ausdrücklich zustimmst, es aus Sicherheitsgründen oder zur
+        Erfüllung gesetzlicher Pflichten nötig ist.
+      </p>
+      <p>
+        Unter „Konnektoren“ kannst Du eine Verbindung jederzeit trennen; dabei werden die
+        gespeicherten Zugangstoken gelöscht. Zusätzlich kannst Du den Zugriff in Deinem Google-Konto
+        unter „Drittanbieter-Apps und -Dienste“ widerrufen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b
+        DSGVO.
       </p>
 
       <h3>Fehler- und Anwendungsmonitoring (GlitchTip)</h3>

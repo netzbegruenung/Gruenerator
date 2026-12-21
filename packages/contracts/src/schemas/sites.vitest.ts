@@ -2,12 +2,20 @@ import { describe, expect, it } from 'vitest';
 
 import { emptyRichTextDoc } from './richtext.js';
 import {
+  SITE_ROLE_LABEL,
+  siteCapabilities,
+  siteMemberErrorMessage,
   buildSiteSnapshot,
   buildSitePreviewSnapshot,
   checkSiteHandle,
   readSiteVariant,
+  SITE_STATUS_LABEL,
+  siteQuota,
+  siteSections,
+  siteStatus,
   updateUserSiteBodySchema,
   type SiteBlock,
+  type SiteListItem,
   type SiteSnapshotSource,
 } from './sites.js';
 
@@ -530,4 +538,83 @@ describe('buildSitePreviewSnapshot', () => {
     expect(buildSitePreviewSnapshot({ ...validSource(), theme: 'pink' }, 'de-DE').variant).toBe(
       'dunkel'
     ));
+});
+
+describe('site overview', () => {
+  const item = (over: Partial<SiteListItem>): SiteListItem => ({
+    id: 'id',
+    subdomain: 'anna',
+    site_title: 'Anna',
+    is_published: true,
+    last_published: null,
+    moderation: 'ok',
+    updated_at: null,
+    profile_image: null,
+    theme: null,
+    preview: null,
+    role: 'admin',
+    group: null,
+    is_creator: true,
+    ...over,
+  });
+
+  it('reads the status from moderation first, then publishing', () => {
+    expect(siteStatus(item({}))).toBe('published');
+    expect(siteStatus(item({ is_published: false }))).toBe('draft');
+    expect(siteStatus(item({ moderation: 'hidden' }))).toBe('hidden');
+    expect(SITE_STATUS_LABEL.draft).toBe('Entwurf');
+  });
+
+  it('groups own, project and shared sites, leaving out empty groups', () => {
+    const own = item({ id: 'own' });
+    const project = item({ id: 'p', group: { id: 'g', name: 'KV' }, is_creator: true });
+    const shared = item({ id: 's', is_creator: false });
+    expect(siteSections([own, project, shared]).map((s) => [s.title, s.sites])).toEqual([
+      ['Meine Websites', [own]],
+      ['Projekte', [project]],
+      ['Mit mir geteilt', [shared]],
+    ]);
+    expect(siteSections([shared]).map((s) => s.id)).toEqual(['sites-shared']);
+  });
+
+  it('is full at the personal limit unless a project can still take a site', () => {
+    const sites = [item({ id: 'a' }), item({ id: 'b' }), item({ id: 'c', is_creator: false })];
+    expect(siteQuota({ sites, limit: 2, canCreateInProject: false })).toEqual({
+      ownCount: 2,
+      full: true,
+    });
+    expect(siteQuota({ sites, limit: 2, canCreateInProject: true }).full).toBe(false);
+    expect(siteQuota({ sites, limit: 3, canCreateInProject: false }).full).toBe(false);
+  });
+});
+
+describe('site sharing rules', () => {
+  it('labels roles like the share dialog', () => {
+    expect(SITE_ROLE_LABEL).toEqual({ admin: 'Admin', editor: 'Bearbeiten', viewer: 'Ansehen' });
+  });
+
+  it('explains member errors', () => {
+    expect(siteMemberErrorMessage('last_admin')).toBe('Mindestens eine Person muss Admin bleiben.');
+    expect(siteMemberErrorMessage('not_eligible')).toBe(
+      'Diese Person kann nicht hinzugefügt werden.'
+    );
+    expect(siteMemberErrorMessage('not_personal')).toBe(
+      'Eine Projekt-Website teilst du über ihr Projekt.'
+    );
+  });
+
+  it('lets admins manage, and share only personal sites into projects', () => {
+    expect(siteCapabilities({ role: 'admin', group: null })).toEqual({
+      manage: true,
+      shareProjects: true,
+    });
+    expect(siteCapabilities({ role: 'admin', group: { id: 'g', name: 'KV' } })).toEqual({
+      manage: true,
+      shareProjects: false,
+    });
+    expect(siteCapabilities({ role: 'editor', group: null })).toEqual({
+      manage: false,
+      shareProjects: false,
+    });
+  });
 });

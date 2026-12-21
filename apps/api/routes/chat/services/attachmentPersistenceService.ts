@@ -27,6 +27,7 @@ import { generateContentHash } from '../../../utils/validation/hash.js';
 import { getIntermediateModel } from '../agents/providers.js';
 
 import { isTabularAttachment } from './attachmentProcessingService.js';
+import { attachmentWindowIds } from './pdfTableCsv.js';
 
 const log = createLogger('AttachmentPersistenceService');
 
@@ -213,7 +214,9 @@ export async function saveThreadAttachment(params: SaveAttachmentParams): Promis
 /**
  * Get all thread attachments for a thread.
  *
- * Picks the `limit` MOST RECENT rows (`ORDER BY created_at DESC`) but returns
+ * Picks the `limit` MOST RECENT uploads (`ORDER BY created_at DESC`) — plus the
+ * table CSVs derived from the PDFs among them, which do not count against the
+ * limit (#6599) — but returns
  * them oldest-first — the `reverse()` below is load-bearing, and the two steps
  * mean different things: DESC decides WHICH attachments survive the limit,
  * ascending order decides how they read in a prompt.
@@ -227,14 +230,29 @@ export async function getThreadAttachments(
 ): Promise<ThreadAttachment[]> {
   const postgres = getPostgresInstance();
 
+  // Zuerst nur die Namen: welche Zeilen ins Fenster kommen, entscheidet
+  // `attachmentWindowIds` — die Tabellen-CSVs eines PDFs zählen nicht mit (#6599).
+  const index = await postgres.query(
+    `SELECT id, name FROM chat_thread_attachments
+     WHERE thread_id = $1
+     ORDER BY created_at DESC`,
+    [threadId]
+  );
+  const ids = [
+    ...attachmentWindowIds(
+      index.map((row) => ({ id: row.id as string, name: row.name as string })),
+      limit
+    ),
+  ];
+  if (ids.length === 0) return [];
+
   const result = await postgres.query(
     `SELECT id, name, mime_type, is_image, extracted_text, document_id, summary, created_at,
             file_data IS NOT NULL AS has_file_data, pdf_fillable
      FROM chat_thread_attachments
-     WHERE thread_id = $1
-     ORDER BY created_at DESC
-     LIMIT $2`,
-    [threadId, limit]
+     WHERE thread_id = $1 AND id = ANY($2::uuid[])
+     ORDER BY created_at DESC`,
+    [threadId, ids]
   );
 
   const attachments = result.map((row) => ({

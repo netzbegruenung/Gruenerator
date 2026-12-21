@@ -113,10 +113,8 @@ export const chatWarningCodeSchema = z.enum([
   // in quality accidentally, it was capped on purpose, and the message names the
   // reset time. Always carries a `messageOverride`.
   'deep_research_quota_spent',
-  // The research agent ran but produced no usable report, so the turn fell back
-  // to the ordinary deep-research answer. Worth telling the user: the run cost
-  // them minutes of waiting, and silence would read as the long path having
-  // simply been slow.
+  // The research agent ran but produced no usable report. Not sent since
+  // 17.12.2026 (the turn's own answer says it); kept so stored events parse.
   'deep_agent_failed',
   'classifier_degraded',
   'summary_partial',

@@ -1,5 +1,6 @@
-import { type UserRole } from '@gruenerator/chat';
-import { type RoleRef } from '@gruenerator/contracts';
+import { type SelectedModel, type UserRole } from '@gruenerator/chat';
+import { type ReasoningPreference, type RoleRef } from '@gruenerator/contracts';
+import { type TierWithVariants } from '@gruenerator/shared/models';
 
 export interface UserDefaultsRegistry {
   profile: {
@@ -18,6 +19,25 @@ export interface UserDefaultsRegistry {
      * sie bei jeder Wahl (siehe `ChatConfig.persistActiveRole`).
      */
     activeRole: RoleRef | null;
+  };
+  chat: {
+    /**
+     * Das Modell, mit dem der Wähler startet (Einstellungen → KI-Modelle).
+     * `null` oder fehlend heißt Ausgewogen. Kontoweit wie die Rolle.
+     */
+    defaultModel: SelectedModel | null;
+    /**
+     * Welches Modell eine Stufe fährt (Einstellungen → KI-Modelle): Stufe →
+     * Varianten-Id aus `TIER_VARIANTS`. Fehlt ein Eintrag, gilt der Primär
+     * der Route. Gelesen wird serverseitig (`applyTierModelChoice`).
+     */
+    tierModels: Partial<Record<TierWithVariants, string>>;
+    /**
+     * Ob ein Modell nachdenkt (Einstellungen → KI-Modelle), je Modell:
+     * `<stufe>:<variante>` bzw. die Stufe ohne Varianten → Einstellung.
+     * Fehlend heißt `auto`. Gelesen wird serverseitig (`reasoningPreferenceOf`).
+     */
+    reasoning: Partial<Record<string, ReasoningPreference>>;
   };
   notifications: Record<string, boolean>;
   boards: Record<string, boolean>;

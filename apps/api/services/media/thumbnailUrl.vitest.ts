@@ -10,6 +10,7 @@ vi.mock('../../config/env.js', () => ({ env: envMock }));
 
 const {
   buildCanvasThumbnailUrl,
+  canvasThumbnailForClient,
   buildStoredImageTileUrl,
   buildThumbnailBase,
   buildThumbnailTileUrl,
@@ -122,6 +123,31 @@ describe('thumbnailUrl', () => {
         buildCanvasThumbnailUrl('canvas-id', '/api/share/tok/download', {}) as string
       );
       expect(full.params.get('w')).toBeNull();
+    });
+  });
+
+  describe('canvasThumbnailForClient', () => {
+    it('hands out the signed tile, never the session-bound stored path', () => {
+      const url = canvasThumbnailForClient('canvas-id', '/api/share/tok/download') as string;
+      expect(parse(url).path).toMatch(/^\/api\/thumbs\/canvas\/canvas-id\//);
+    });
+
+    it('falls back to the stored download path only when nothing can be signed', () => {
+      envMock.MEDIA_URL_SIGNING_SECRET = undefined;
+      expect(canvasThumbnailForClient('canvas-id', '/api/share/tok/download')).toBe(
+        '/api/share/tok/download'
+      );
+    });
+
+    it.each([
+      ['an absolute URL', 'https://evil.example/api/share/abc123/download'],
+      ['a preview URL', '/api/share/abc123/preview?w=400'],
+      ['junk', 'nonsense'],
+      ['nothing', null],
+    ])('drops %s instead of passing a client-written string on', (_label, stored) => {
+      expect(canvasThumbnailForClient('canvas-id', stored)).toBeNull();
+      envMock.MEDIA_URL_SIGNING_SECRET = undefined;
+      expect(canvasThumbnailForClient('canvas-id', stored)).toBeNull();
     });
   });
 

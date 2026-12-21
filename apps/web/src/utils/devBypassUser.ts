@@ -23,7 +23,8 @@ export function getDevBypassUserId(): string | null {
 /**
  * Admin flag for the bypass user. The a11y lane needs it for the admin-only
  * tools (`/wrapped`, see `adminToolsGate`); every other run keeps a normal user.
- * Set `sessionStorage['gr.devBypassAdmin'] = 'true'` before the app boots.
+ * Set `sessionStorage['gr.devBypassAdmin'] = 'true'` before the app boots, or start the dev
+ * server with `VITE_DEV_BYPASS_ADMIN=true` to make every tab an admin.
  * Same guards as {@link getDevBypassUserId}.
  */
 export const DEV_BYPASS_ADMIN_STORAGE_KEY = 'gr.devBypassAdmin';
@@ -32,6 +33,8 @@ export function getDevBypassAdmin(): boolean {
   if (import.meta.env.VITE_E2E_AUTH_BYPASS !== 'true') return false;
   if (typeof window === 'undefined') return false;
   if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)) return false;
+  // A demo server can make every tab an admin (e.g. for Sites) without touching each tab.
+  if (import.meta.env.VITE_DEV_BYPASS_ADMIN === 'true') return true;
   try {
     return window.sessionStorage.getItem(DEV_BYPASS_ADMIN_STORAGE_KEY) === 'true';
   } catch {

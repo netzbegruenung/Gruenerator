@@ -104,7 +104,7 @@ describe('actionUrlToRoute for projects', () => {
   });
 
   it('maps a bare /gruppen to the project list', () => {
-    expect(actionUrlToRoute('/gruppen')).toBe('/(focused)/projekte');
+    expect(actionUrlToRoute('/gruppen')).toBe('/projekte');
   });
 
   it('pushes /projekte/<id>?beitrag=<share> unchanged so the screen reads beitrag', () => {

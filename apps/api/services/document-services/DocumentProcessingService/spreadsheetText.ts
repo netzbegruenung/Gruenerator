@@ -33,7 +33,7 @@ export const MAX_TABLE_ROWS = 20_000;
 
 export type SpreadsheetExtension = Extract<DocumentUploadFormat, { kind: 'table' }>['extension'];
 
-function decodeCsv(buffer: Buffer): string {
+export function decodeCsv(buffer: Buffer): string {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
   } catch {

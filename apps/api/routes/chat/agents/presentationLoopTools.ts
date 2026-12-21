@@ -144,6 +144,9 @@ NUTZE bei JEDER Änderung an einer vorhandenen Präsentation. "anweisung" ist de
         }));
       if (outcome.status === 'failed') return { error: outcome.message };
       if (canvasOutcome?.status === 'needs_confirmation') {
+        // Löschen ohne Thread (Hintergrundlauf): keine Karte speichern, die
+        // niemand bestätigen kann — sauber verweigern wie der confirmGate.
+        if (!ctx.threadId) return { error: 'Löschen ist in diesem Kontext nicht möglich.' };
         const pending: PendingAction = {
           actionId: newActionId(),
           threadId: ctx.threadId,

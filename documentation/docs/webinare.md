@@ -72,7 +72,7 @@ Ehrenamtliche Arbeit ist ganz schön zeitaufwendig. Manchmal wünschen wir uns e
 
 **Über den Referenten**
 
-Moritz Wächter ist der Entwickler des Grünerators. Er ist Kreisvorsitzender der Grünen im Rhein-Sieg-Kreis und seit zehn Jahren ehrenamtlich auf kommunaler Ebene unterwegs.
+Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik.
 
 </details>
 
@@ -97,7 +97,7 @@ Du möchtest Pressemitteilungen schneller erstellen oder deine Social-Media-Prä
 
 ### Über den Referenten
 
-Moritz Wächter ist der Entwickler des Grünerators. Er ist Kreisvorsitzender der Grünen im Rhein-Sieg-Kreis und seit zehn Jahren ehrenamtlich auf kommunaler Ebene unterwegs.
+Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik.
 
 <details>
 <summary><strong>Muster-Einladungstext zum Kopieren</strong></summary>
@@ -106,7 +106,7 @@ Moritz Wächter ist der Entwickler des Grünerators. Er ist Kreisvorsitzender de
 
 Du möchtest Pressemitteilungen schneller erstellen oder Deine Social-Media-Präsenz stärken? Der Grünerator macht's möglich. Im Webinar zeige ich Dir, wie Du das KI-Tool optimal einsetzt, um Deine Arbeit vor Ort zu unterstützen.
 
-Der Grünerator ist ein speziell für die Grünen entwickeltes KI-Tool, das grüne Inhalte nach Wahl erstellen kann. Das Tool ist einfach und selbsterklärend. Du gibst Deine Stichworte in die vorgegebenen Felder ein – der Grünerator erstellt unter Berücksichtigung grüner Sprache und Werte Grünen Content. Das Ergebnis ist ein Vorschlag, den Du weiterbearbeiten kannst. Egal ob für die tägliche Fraktionsarbeit, Wahlkampf oder Social Media – der Grünerator ist Dein digitaler Partner.
+Im Webinar übst du, im Grünerator-Chat aus Stichpunkten einen Textentwurf zu machen und ihn im Gespräch zu überarbeiten. Wir probieren Rezepte für Pressemitteilungen und Social-Media-Beiträge aus und prüfen, welche Angaben und Quellen vor einer Veröffentlichung kontrolliert werden sollten.
 
 **Das lernst Du im Webinar:**
 
@@ -116,7 +116,7 @@ Der Grünerator ist ein speziell für die Grünen entwickeltes KI-Tool, das grü
 
 **Über den Referenten**
 
-Moritz Wächter ist der Entwickler des Grünerators. Er ist Kreisvorsitzender der Grünen im Rhein-Sieg-Kreis und seit zehn Jahren ehrenamtlich auf kommunaler Ebene unterwegs.
+Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik.
 
 </details>
 
@@ -131,36 +131,36 @@ Moritz Wächter ist der Entwickler des Grünerators. Er ist Kreisvorsitzender de
 | **Voraussetzungen** | Grundkenntnisse erforderlich               |
 | **Referent**        | Moritz Wächter, Entwickler des Grünerators |
 
-Du kennst den Grünerator schon? Dann lerne jetzt die fortgeschrittenen Funktionen kennen. Im Webinar zeige ich dir, wie du einen Account erstellst und konfigurierst, wie du dir deinen ersten eigenen Agenten erstellst und wie du unsere Grüne Nextcloud einbindest.
+Du kennst den Grünerator schon? Dann lerne jetzt die fortgeschrittenen Funktionen kennen. Im Webinar lernst du, wie du den Grünerator für deine Arbeit einrichtest, einen eigenen Grünerator-Agent erstellst und Dokumente aus der Grünen Wolke nutzt.
 
 ### Das lernst du im Webinar
 
 - **Profil**: Wie du einen Account erstellst und konfigurierst
-- **Eigene Agents**: Wie du dir deinen ersten eigenen Agenten erstellst
-- **Wolke**: Wie du unsere Grüne Nextcloud einbindest
+- **Eigener Grünerator-Agent** für einen wiederkehrenden Aufgabenbereich.
+- **Grüne Wolke** verbinden und Dateien im Chat nutzen. [Grüne Wolke einbinden](./guides/verbinden/gruene-wolke-einbinden.md)
 
 ### Über den Referenten
 
-Moritz Wächter ist der Entwickler des Grünerators. Er ist Kreisvorsitzender der Grünen im Rhein-Sieg-Kreis und seit zehn Jahren ehrenamtlich auf kommunaler Ebene unterwegs.
+Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik.
 
 <details>
 <summary><strong>Muster-Einladungstext zum Kopieren</strong></summary>
 
 ### GRÜNERATOR Advanced – Eigene KI-Tools erstellen
 
-Du hast bereits Erfahrung mit dem Grünerator und möchtest noch mehr aus dem Tool herausholen? In diesem fortgeschrittenen Webinar zeige ich Dir, wie Du eigene Agents erstellst und die Cloud-Anbindung optimal nutzt.
+Du hast bereits Erfahrung mit dem Grünerator? In diesem Webinar richtest du einen eigenen Grünerator-Agent ein und bindest die Grüne Wolke ein.
 
 Der Grünerator ist ein speziell für die Grünen entwickeltes KI-Tool, das grüne Inhalte nach Wahl erstellen kann. In diesem zweiten Webinar gehen wir über die Grundlagen hinaus und tauchen in die erweiterten Funktionen ein. Du lernst, wie Du das Tool an Deine spezifischen Bedürfnisse anpasst und noch effizienter in Deiner politischen Arbeit einsetzt.
 
 **Das lernst du im Webinar:**
 
 - Profil: Wie du einen Account erstellst und konfigurierst
-- Eigene Agents: Wie du dir deinen ersten eigenen Agenten erstellst
-- Wolke: Wie du unsere Grüne Nextcloud einbindest
+- Einen eigenen Grünerator-Agent für wiederkehrende Aufgaben erstellen
+- Die Grüne Wolke einbinden und Dokumente im Chat nutzen
 
 **Über den Referenten**
 
-Moritz Wächter ist der Entwickler des Grünerators. Er ist Kreisvorsitzender der Grünen im Rhein-Sieg-Kreis und seit zehn Jahren ehrenamtlich auf kommunaler Ebene unterwegs.
+Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik.
 
 </details>
 

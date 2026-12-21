@@ -1,10 +1,11 @@
 {
-  "label": "Texte & Dokumente",
+  "label": "Dokumente & Tabellen",
   "position": 1,
   "collapsible": false,
-  "description": "Posts, Anträge und Dokumente schreiben, überarbeiten, übersetzen und vertonen.",
+  "description": "Dokumente, Tabellen, Präsentationen und Boards anlegen und gemeinsam bearbeiten.",
   "link": {
     "type": "generated-index",
-    "description": "Posts, Anträge und Dokumente schreiben, überarbeiten, übersetzen und vertonen."
+    "slug": "/category/office",
+    "description": "Dokumente, Tabellen, Präsentationen und Boards anlegen und gemeinsam bearbeiten."
   }
 }

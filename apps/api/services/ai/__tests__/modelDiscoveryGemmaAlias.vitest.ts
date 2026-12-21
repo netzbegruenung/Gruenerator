@@ -13,3 +13,12 @@ describe('model metadata — legacy gemma alias', () => {
     expect(isReasoningCapable('gemma')).toBe(true);
   });
 });
+
+describe('model metadata — Melious gemma flavors (#6778)', () => {
+  it.each(['gemma-4-31b:eco', 'gemma-4-31b:speed', 'gemma-4-31b:balanced'])(
+    '%s reads as vision-capable',
+    (model) => {
+      expect(isVisionCapable(model)).toBe(true);
+    }
+  );
+});

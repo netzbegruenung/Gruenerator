@@ -82,14 +82,18 @@ describe('AdminPage', () => {
       'Nutzer:innen',
       'Rollen',
       'Landesverbände',
+      'Offboarding',
       'Rezepte',
       'Agents',
       'Glossar',
       'Parteitage',
       'Statistik',
+      'Energie je Turn',
+      'Friends',
       'App-Updates',
       'Sherpa-ID',
       'Content-Sync',
+      'Wrapped',
       'Chunk-Inspektor',
       'Tabellen-Reparatur',
       'Konnektor-Test',
@@ -98,13 +102,13 @@ describe('AdminPage', () => {
     ]);
   });
 
-  // bgst blendet das Vorlagen-Werkzeug (`hide.toolIds`) und beide
-  // Landesverbands-Kategorien (`hide.notebookCategories`) aus.
+  // bgst blendet die Landesverbands-Kategorien (`hide.notebookCategories`)
+  // aus; Vorlagen führt es seit #6642 wieder.
   it('lässt weg, was die Instanz nicht führt', async () => {
     await renderAdminOn('bgst');
 
     const entries = navEntries();
-    expect(entries).not.toContain('Vorlagen');
+    expect(entries).toContain('Vorlagen');
     expect(entries).not.toContain('Landesverbände');
     expect(entries).not.toContain('Content-Sync');
   });
@@ -123,9 +127,8 @@ describe('AdminPage', () => {
   // Eine ausgeblendete Unterseite darf auch über ihre URL nicht laden — sonst
   // liefe ihr Datenabruf trotzdem.
   it('leitet eine Unterseite, die die Instanz nicht führt, auf den Überblick', async () => {
-    await renderAdminOn('bgst', '/admin/vorlagen');
+    await renderAdminOn('bgst', '/admin/landesverbaende');
     expect(await screen.findByText('Überblicksinhalt')).toBeInTheDocument();
-    expect(screen.queryByText('Vorlagenliste')).toBeNull();
   });
 
   // Schmal klappt die Navigation hinter einen Knopf mit dem aktuellen Bereich;

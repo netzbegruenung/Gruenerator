@@ -5,6 +5,7 @@ export { useMobileKeyboardOffset } from './useMobileKeyboardOffset.js';
 export { useLiveResearch } from './useLiveResearch.js';
 export { useResearchFacets } from './useResearchFacets.js';
 export {
+  FRIENDS_LIST_KEY,
   friendFallbacks,
   friendSettingsKey,
   useFriendSettings,

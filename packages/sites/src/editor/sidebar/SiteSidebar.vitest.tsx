@@ -1,4 +1,5 @@
 import { act, screen, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
@@ -8,14 +9,28 @@ const assistant = vi.hoisted(() => ({
 vi.mock('../../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),
   useSitesAssistant: () => assistant.current,
+  useSitesPaths: () => ({
+    site: (handle: string) => `/sites/${handle}`,
+    blog: (handle: string) => `/sites/${handle}/blog`,
+  }),
 }));
+
+// The rail is off on a desktop for now (`DESKTOP_RAIL`); its tests run with it on, and the
+// no-rail tests switch it off.
+const rail = vi.hoisted(() => ({ on: true }));
+vi.mock('./tabs', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    get DESKTOP_RAIL() {
+      return rail.on;
+    },
+  };
+});
 
 // The tab contents have their own tests; here they only need to be recognisable.
 vi.mock('../../components/editor/settings/SettingsPanel', () => ({
   SettingsPanel: () => <p>Adresse, Impressum und Domain</p>,
-}));
-vi.mock('../../components/editor/settings/DesignPanel', () => ({
-  DesignPanel: () => <p>Design-Formular</p>,
 }));
 vi.mock('../canvas/SelectionForm', () => ({
   SelectionForm: ({ selection, panel }: { selection: { blockId: string }; panel: string }) => (
@@ -28,6 +43,7 @@ vi.mock('../canvas/SelectionForm', () => ({
 import { removeSiteBlock } from '@gruenerator/contracts/site-ydoc';
 
 import { BASE_DRAFT, blocksOf } from '../../draft/testDoc';
+import { useEditorPrefs } from '../../stores/editorPrefsStore';
 import { useEditorStore } from '../../stores/editorStore';
 import { renderWithDraft } from '../../test/renderWithDraft';
 
@@ -52,14 +68,23 @@ const reset = () =>
     sidebarTab: null,
     focusedField: null,
     highlightedElement: null,
+    previewScrolled: false,
+    dockMenu: null,
   });
 
-function renderSidebar() {
+function Location() {
+  return <output aria-label="Adresse">{useLocation().pathname}</output>;
+}
+
+function renderSidebar({ handle, blogOpen }: { handle?: string; blogOpen?: boolean } = {}) {
   return renderWithDraft(
-    <div data-editor-chrome-root="">
-      <SiteSidebarTabs />
-      <SiteSidebarPanel />
-    </div>
+    <MemoryRouter initialEntries={[blogOpen ? '/sites/anna/blog' : '/sites/anna']}>
+      <div data-editor-chrome-root="">
+        <SiteSidebarTabs handle={handle} blogOpen={blogOpen} />
+        <SiteSidebarPanel />
+      </div>
+      <Location />
+    </MemoryRouter>
   );
 }
 
@@ -67,12 +92,14 @@ const about = blocksOf(BASE_DRAFT).find((b) => b.type === 'about');
 
 beforeEach(() => {
   reset();
+  useEditorPrefs.setState({ layers: false });
   setViewport(false);
 });
 afterEach(() => {
   act(reset);
   vi.unstubAllGlobals();
   assistant.current = null;
+  rail.on = true;
 });
 
 describe('site sidebar', () => {
@@ -83,14 +110,16 @@ describe('site sidebar', () => {
       within(nav)
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-label'))
-    ).toEqual(['Bausteine hinzufügen', 'Seite ordnen', 'Design', 'Einstellungen']);
+    ).toEqual(['Bausteine hinzufügen', 'Einstellungen']);
 
-    await user.click(screen.getByRole('button', { name: 'Design' }));
-    expect(screen.getByRole('region', { name: 'Design' })).toHaveTextContent('Design-Formular');
+    await user.click(screen.getByRole('button', { name: 'Einstellungen' }));
+    expect(screen.getByRole('region', { name: 'Einstellungen' })).toHaveTextContent(
+      'Adresse, Impressum und Domain'
+    );
     expect(await axe(container)).toHaveNoViolations();
 
-    await user.click(screen.getByRole('button', { name: 'Design' }));
-    expect(screen.queryByRole('region', { name: 'Design' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Einstellungen' }));
+    expect(screen.queryByRole('region', { name: 'Einstellungen' })).toBeNull();
   });
 
   it('shows the block form for the selection and swaps it for a tab', async () => {
@@ -152,6 +181,124 @@ describe('site sidebar', () => {
     expect(sheet).toHaveAttribute('aria-label', 'Einstellungen');
   });
 
+  it('floats as a pill over the preview on a phone, and docks under an open sheet', async () => {
+    setViewport(true);
+    const { user, container } = renderSidebar();
+    const nav = screen.getByRole('navigation', { name: 'Bereiche der Website' });
+    expect(nav).toHaveClass('absolute', 'rounded-full', 'backdrop-blur-xl');
+    expect(nav).not.toHaveClass('order-2');
+    expect(await axe(container)).toHaveNoViolations();
+    await user.click(screen.getByRole('button', { name: 'Einstellungen' }));
+    expect(nav).toHaveClass('order-2');
+    expect(nav).not.toHaveClass('absolute');
+    // The bar still switches tabs while the sheet is open.
+    await user.click(screen.getByRole('button', { name: 'Bausteine hinzufügen' }));
+    expect(screen.getByRole('button', { name: 'Bausteine hinzufügen' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: 'Einstellungen' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+  });
+
+  it('shrinks to a small pill while the preview is scrolled down, as on iOS 26', async () => {
+    setViewport(true);
+    const { user, container } = renderSidebar();
+    const nav = screen.getByRole('navigation', { name: 'Bereiche der Website' });
+    act(() => useEditorStore.getState().setPreviewScrolled(true));
+    expect(within(nav).getAllByRole('button')).toHaveLength(1);
+    expect(await axe(container)).toHaveNoViolations();
+    // A tap opens it again, until the preview has scrolled back up.
+    await user.click(within(nav).getByRole('button', { name: 'Bereiche einblenden' }));
+    expect(within(nav).getByRole('button', { name: 'Einstellungen' })).toBeInTheDocument();
+    act(() => useEditorStore.getState().setPreviewScrolled(false));
+    act(() => useEditorStore.getState().setPreviewScrolled(true));
+    expect(within(nav).getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('stays full on the desktop rail while the preview is scrolled', () => {
+    renderSidebar();
+    act(() => useEditorStore.getState().setPreviewScrolled(true));
+    expect(screen.getByRole('button', { name: 'Einstellungen' })).toBeInTheDocument();
+  });
+
+  describe('layers entry', () => {
+    const names = () =>
+      within(screen.getByRole('navigation', { name: 'Bereiche der Website' }))
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label'));
+
+    it('is off by default, on a phone and on the desktop', () => {
+      setViewport(true);
+      renderSidebar({ handle: 'anna' });
+      expect(names()).not.toContain('Ebenen');
+    });
+
+    it('is not on the desktop rail even when switched on', () => {
+      useEditorPrefs.setState({ layers: true });
+      renderSidebar({ handle: 'anna' });
+      expect(names()).not.toContain('Ebenen');
+    });
+
+    it('is not in the blog workspace', () => {
+      setViewport(true);
+      useEditorPrefs.setState({ layers: true });
+      renderSidebar({ handle: 'anna', blogOpen: true });
+      expect(names()).not.toContain('Ebenen');
+    });
+
+    it('opens the layers above the bar, and a tab replaces them', async () => {
+      setViewport(true);
+      useEditorPrefs.setState({ layers: true });
+      const { user, container } = renderSidebar({ handle: 'anna' });
+      expect(names().at(-1)).toBe('Ebenen');
+      const layers = screen.getByRole('button', { name: 'Ebenen' });
+      expect(layers).toHaveAttribute('aria-expanded', 'false');
+      await user.click(layers);
+      expect(layers).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByRole('list', { name: 'Bausteine der Seite' })).toBeInTheDocument();
+      expect(await axe(container)).toHaveNoViolations();
+      await user.click(screen.getByRole('button', { name: 'Einstellungen' }));
+      expect(useEditorStore.getState().dockMenu).toBeNull();
+      expect(screen.queryByRole('list', { name: 'Bausteine der Seite' })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Ebenen' }));
+      await user.click(screen.getByRole('button', { name: 'Ebenen' }));
+      expect(screen.queryByRole('list', { name: 'Bausteine der Seite' })).toBeNull();
+    });
+  });
+
+  it('leaves the blog out of the desktop rail: the site menu in the top bar leads there', () => {
+    renderSidebar({ handle: 'anna' });
+    const nav = screen.getByRole('navigation', { name: 'Bereiche der Website' });
+    expect(
+      within(nav)
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label'))
+    ).toEqual(['Bausteine hinzufügen', 'Einstellungen']);
+  });
+
+  it('on a phone leads to the blog workspace and back to the page with the panel open', async () => {
+    setViewport(true);
+    const { user, unmount } = renderSidebar({ handle: 'anna' });
+    const nav = screen.getByRole('navigation', { name: 'Bereiche der Website' });
+    expect(
+      within(nav)
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label'))
+    ).toEqual(['Bausteine hinzufügen', 'Blog', 'Einstellungen']);
+    await user.click(screen.getByRole('button', { name: 'Blog' }));
+    expect(screen.getByRole('status', { name: 'Adresse' })).toHaveTextContent('/sites/anna/blog');
+    unmount();
+
+    renderSidebar({ handle: 'anna', blogOpen: true });
+    expect(screen.getByRole('button', { name: 'Blog' })).toHaveAttribute('aria-expanded', 'true');
+    await user.click(screen.getByRole('button', { name: 'Bausteine hinzufügen' }));
+    expect(screen.getByRole('status', { name: 'Adresse' })).toHaveTextContent(/^\/sites\/anna$/);
+    expect(useEditorStore.getState().sidebarTab).toBe('bausteine');
+  });
+
   it('offers the chat tab only when the host hands in a chat', async () => {
     renderSidebar();
     expect(screen.queryByRole('button', { name: 'Website per Chat bauen' })).toBeNull();
@@ -167,5 +314,29 @@ describe('site sidebar', () => {
     await user.click(screen.getByRole('button', { name: 'Auswahl aufheben' }));
     expect(useEditorStore.getState().selection).toBeNull();
     expect(screen.queryByText(/Bezieht sich auf/)).toBeNull();
+  });
+
+  describe('desktop without the rail', () => {
+    beforeEach(() => {
+      rail.on = false;
+    });
+
+    it('shows a chat button instead of the rail and steps it aside while the chat is open', async () => {
+      assistant.current = { Provider: null, Panel: () => <p>Chat-Verlauf</p> };
+      const { user } = renderSidebar();
+      expect(screen.queryByRole('navigation', { name: 'Bereiche der Website' })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Website per Chat bauen' }));
+      expect(useEditorStore.getState().sidebarTab).toBe('chat');
+      expect(screen.queryByRole('button', { name: 'Website per Chat bauen' })).toBeNull();
+    });
+
+    it('closes the panel from its own heading row', async () => {
+      assistant.current = { Provider: null, Panel: () => <p>Chat-Verlauf</p> };
+      act(() => useEditorStore.getState().openSidebarTab('chat'));
+      const { user } = renderSidebar();
+      expect(screen.getByRole('heading', { name: 'Chat' })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Chat schließen' }));
+      expect(useEditorStore.getState().sidebarTab).toBeNull();
+    });
   });
 });

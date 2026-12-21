@@ -1,4 +1,4 @@
-import { Button, toast } from '@gruenerator/ui';
+import { Button, ConfirmDialogProvider, toast } from '@gruenerator/ui';
 import {
   fetchShareLinks,
   useShareLinks,
@@ -67,7 +67,7 @@ const WolkeTab = () => {
         title="Grüne Wolke"
         description={
           showEmpty
-            ? 'Verbinde deine Wolke. Dann findet der Grünerator deine Dateien und legt Ergebnisse dort ab.'
+            ? 'Verbinde einen Ordner aus der Grünen Wolke, damit der Grünerator die freigegebenen Dateien lesen kann.'
             : undefined
         }
         aside={
@@ -98,16 +98,18 @@ const WolkeTab = () => {
         )}
 
         {hasLinks && (
-          <SettingsList>
-            {shareLinks.map((link) => (
-              <WolkeConnectionCard
-                key={link.id}
-                shareLink={link}
-                onSuccess={onSuccess}
-                onError={onError}
-              />
-            ))}
-          </SettingsList>
+          <ConfirmDialogProvider>
+            <SettingsList>
+              {shareLinks.map((link) => (
+                <WolkeConnectionCard
+                  key={link.id}
+                  shareLink={link}
+                  onSuccess={onSuccess}
+                  onError={onError}
+                />
+              ))}
+            </SettingsList>
+          </ConfirmDialogProvider>
         )}
 
         {showEmpty && !showManualForm && !showWizard && (

@@ -35,6 +35,13 @@ export const recurringTaskSchema = z.object({
   delivery: recurringTaskDeliverySchema,
   /** Whether a completed run additionally notifies the user by email. */
   emailNotify: z.boolean(),
+  /**
+   * Opt-in for background writes: when true, create-type confirm actions
+   * (e.g. `boards_tasks` add_card) execute directly in the headless run
+   * instead of being refused for lack of a confirmable thread. Deletes,
+   * shares and publishes stay refused. Additiv — ältere Clients sehen false.
+   */
+  allowWrites: z.boolean().optional(),
   recurrence: scheduleRecurrenceSchema,
   timezone: z.string(),
   enabled: z.boolean(),
@@ -65,6 +72,8 @@ export const createRecurringTaskBodySchema = z.object({
   groupId: z.string().uuid().nullish(),
   delivery: recurringTaskDeliverySchema.default('document'),
   emailNotify: z.boolean().default(true),
+  /** Background runs may execute create-type writes directly (default: refuse). */
+  allowWrites: z.boolean().default(false),
   recurrence: scheduleRecurrenceSchema,
   timezone: z.string().min(1).default('Europe/Berlin'),
   locale: z.string().default('de-DE'),

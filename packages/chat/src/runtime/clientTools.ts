@@ -16,8 +16,9 @@
  * an interrupt this client cannot execute (mobile/voice send none).
  */
 
+import { capComputeFiles, capFigures, parseComputeResult } from '@gruenerator/shared/python';
+
 import { createChatApiClient } from '../context/ChatContext';
-import { capComputeFiles, capFigures, parseComputeResult } from '../lib/computeResult';
 import { type PythonFile, useChatConfigStore } from '../stores/chatConfigStore';
 import { useAgentStore } from '../stores/chatStore';
 import { useComputeExportStore } from '../stores/computeExportStore';

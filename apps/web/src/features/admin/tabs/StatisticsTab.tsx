@@ -32,6 +32,8 @@ import { VorlagenNutzungPanel } from './VorlagenNutzungPanel';
 const KIND_LABELS: Record<AdminStatsKind, string> = {
   active_users: 'Aktive Personen',
   signups: 'Neue Konten',
+  mcp_connections: 'MCP-Verbindungen',
+  mcp_signups: 'Neukonten über MCP',
   chats: 'Chats',
   chat_messages: 'Chat-Nachrichten',
   documents: 'Dokumente',
@@ -55,6 +57,10 @@ const KIND_NOTES: Partial<Record<AdminStatsKind, string>> = {
   active_users: `Erst seit ${formatDate(USAGE_TRACKED_SINCE)} erfasst. Gezählt wird, wer im Raster mindestens einen KI-Aufruf hatte.`,
   signups:
     'Bei Konten aus der Zeit vor der Umstellung auf Better Auth ist das Anmeldedatum nachgetragen und nicht verlässlich.',
+  mcp_connections:
+    'Personen, die sich zum ersten Mal über einen MCP-Client verbunden haben, nach dessen Anbieter. Vor dem 24.09.2026 nur, wer danach noch ein gültiges Token hatte. Gelöschte Konten fehlen.',
+  mcp_signups:
+    'Abgeleitet, nicht gespeichert: Konten, die höchstens 30 Minuten vor ihrer ersten MCP-Verbindung angelegt wurden. Gezählt im Monat der Anmeldung.',
   chats:
     'Leere Chats löscht der Grünerator sofort; sie fehlen. Dokument-Chats entstehen beim Öffnen des Chats neben einem Dokument, auch ohne Nachricht. Automatisch angelegte Chats und Kopien geteilter Chats werden erst seit Dezember 2026 getrennt gezählt.',
   documents:
@@ -72,6 +78,17 @@ const RECIPE_LABELS: Record<string, string> = {
   preset: 'Preset',
   custom: 'Eigenes',
   recipe: 'Rezept-Stil',
+};
+
+/** Values of `provider` in the view mcp_first_connections. */
+const MCP_PROVIDER_LABELS: Record<string, string> = {
+  claude: 'Claude',
+  chatgpt: 'ChatGPT',
+  cursor: 'Cursor',
+  vscode: 'VS Code / Copilot',
+  lechat: 'Le Chat',
+  excel: 'Excel-Add-in',
+  sonstige: 'Sonstige',
 };
 
 /** Labels per subtype. Unknown values are counter rows from before the split. */
@@ -92,6 +109,8 @@ const SUBTYPE_LABELS: Partial<Record<AdminStatsKind, Record<string, string>>> = 
     freigestellt: 'Freigestelltes Foto',
     infografik: 'Infografik-Illustration',
   },
+  mcp_connections: MCP_PROVIDER_LABELS,
+  mcp_signups: MCP_PROVIDER_LABELS,
   chats: {
     chat: 'Chat',
     search: 'Suche',

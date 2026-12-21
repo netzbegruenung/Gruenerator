@@ -20,7 +20,7 @@ Das Model Context Protocol (MCP) ist ein offener Standard, über den KI-Anwendun
 - ein Konto bei einem KI-Chat, der eigene MCP-Verbindungen unterstützt
 - bei Arbeits- oder Organisationskonten gegebenenfalls die Freigabe einer administrierenden Person
 
-Für alle Anwendungen verwendest du dieselbe Server-Adresse:
+In Claude findest du den Grünerator im Verzeichnis (siehe [Claude](#claude)). Alle anderen Anwendungen verbinden sich über diese Server-Adresse:
 
 ```text
 https://mcp.gruenerator.eu
@@ -50,13 +50,30 @@ Die aktuell unterstützten Tarife und die genaue Verwaltung für Arbeitsbereiche
 
 ## Claude
 
+Den Grünerator gibt es im offiziellen Verzeichnis von Claude, als **Connector** und als **Plugin**. Die Server-Adresse brauchst du dafür nicht.
+
+### Connector für claude.ai, Desktop und App
+
+1. Öffne in Claude **Settings → Connectors** und klicke auf **Browse connectors**.
+2. Suche nach **Grünerator**.
+3. Klicke auf **Connect**, melde dich beim Grünerator an und bestätige den Zugriff.
+4. Aktiviere den Grünerator im Chat unter **Search and tools**.
+
+### Plugin für Claude Code und Cowork
+
+Das Plugin bringt den Connector mit und dazu drei Arbeitsabläufe: **belegt recherchieren**, **Inhalte erstellen** und **Notebook befragen**. Öffne die [Plugin-Seite des Grünerators](https://claude.ai/customize/plugins/id/d541ce41-acbb-466e-a6fe-ab0f15a06552%40anthropic-plugin-directory?via=directory) und installiere es von dort.
+
+### Ohne Verzeichnis
+
+Falls dein Konto keinen Zugriff auf das Verzeichnis hat, legst du die Verbindung selbst an:
+
 1. Öffne in Claude **Settings → Connectors**.
 2. Klicke auf **Add custom connector**.
 3. Trage `Grünerator` als Namen und `https://mcp.gruenerator.eu` als Server-Adresse ein.
 4. Speichere die Verbindung, melde dich beim Grünerator an und bestätige den Zugriff.
 5. Aktiviere den Grünerator im Chat unter **Search and tools**.
 
-Bei Team- und Enterprise-Konten muss eine organisationsweite Verbindung zunächst von einer administrierenden Person angelegt werden. Details stehen in der [offiziellen Claude-Anleitung](https://support.anthropic.com/en/articles/11175166-about-custom-integrations-using-remote-mcp).
+Bei Team- und Enterprise-Konten muss eine administrierende Person den Connector zuerst für die Organisation freigeben. Details stehen in der [offiziellen Claude-Anleitung](https://support.anthropic.com/en/articles/11175166-about-custom-integrations-using-remote-mcp).
 
 ## Mistral Le Chat
 

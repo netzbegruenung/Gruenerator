@@ -1,5 +1,4 @@
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import * as Haptics from 'expo-haptics';
 import { type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -60,11 +59,6 @@ export function BriefingCard({
   const c = useDashboardColors();
   const reduceMotion = useReduceMotion();
 
-  const toggle = () => {
-    void Haptics.selectionAsync();
-    state.onToggle();
-  };
-
   return (
     <View
       aria-busy={busy}
@@ -75,7 +69,7 @@ export function BriefingCard({
       ]}
     >
       <Pressable
-        onPress={toggle}
+        onPress={state.onToggle}
         accessibilityRole="button"
         accessibilityLabel={title}
         accessibilityState={{ expanded: state.open }}
@@ -97,7 +91,7 @@ export function BriefingCard({
       <View>{children}</View>
       {more ? (
         <Pressable
-          onPress={toggle}
+          onPress={state.onToggle}
           accessibilityRole="button"
           accessibilityLabel={`${title}: ${state.open ? 'Weniger' : 'Mehr'} anzeigen`}
           accessibilityState={{ expanded: state.open }}

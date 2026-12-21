@@ -27,8 +27,8 @@ import {
   filterWorkplaceTools,
 } from '../../../config/workplaceToolsConfig';
 import { webAppDocsAdapter } from '../../docs/docsAdapter';
-import { usePdfUpload } from '../../docs/OpenPdfButton';
 import { useOfficeCreate } from '../../docs/useOfficeCreate';
+import { usePdfUpload } from '../../docs/usePdfUpload';
 
 import type { IconType } from '../../../config/icons';
 
@@ -64,7 +64,7 @@ function NewContentMenuInner() {
   // entries keep their per-instance filter; the menu only shortens their titles.
   const office = filterWorkplaceTools(OFFICE_SUITE_TOOLS);
   const create = (kind: OfficeSuiteTool['create']) => {
-    if (kind === 'gallery') void navigate('/office');
+    if (kind === 'gallery') void navigate('/workplace?neu=vorlagen');
     else if (kind === 'board') createBlankBoard();
     else if (kind === 'sheet') void createBlankSheet();
     else if (kind === 'pres') void createBlankPresentation();

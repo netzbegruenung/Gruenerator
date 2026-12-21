@@ -136,6 +136,44 @@ export const contentErrorSchema = z.object({
   error: z.string(),
 });
 
+// ── Office library ─────────────────────────────────────────────────────────
+export const officeFilterSchema = z.enum(['all', 'doc', 'sheet', 'pres', 'board']);
+export type OfficeFilter = z.infer<typeof officeFilterSchema>;
+
+export const officeQuerySchema = z.object({
+  typ: officeFilterSchema.optional(),
+  search: z.string().max(500).optional(),
+  sort: z.enum(['newest', 'oldest']).optional(),
+  limit: z
+    .string()
+    .regex(/^[1-9]\d*$/)
+    .optional(),
+  offset: z.string().regex(/^\d+$/).optional(),
+});
+export type OfficeQuery = z.infer<typeof officeQuerySchema>;
+
+/** Card projection; never downloads complete document bodies for a list. */
+export const officeItemSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  updated_at: z.string(),
+  document_subtype: z.string(),
+  content: z.string(),
+  creator_name: z.string(),
+  access_type: z.enum(['owner', 'direct', 'group']),
+  group_shares: z.array(z.object({ group_id: z.string(), group_name: z.string() })),
+});
+export type OfficeItem = z.infer<typeof officeItemSchema>;
+
+export const officeResponseSchema = z.object({
+  items: z.array(officeItemSchema),
+  total: z.number(),
+  limit: z.number(),
+  offset: z.number(),
+  hasMore: z.boolean(),
+});
+export type OfficeResponse = z.infer<typeof officeResponseSchema>;
+
 // ── Mediathek ──────────────────────────────────────────────────────────────
 
 /**
@@ -155,6 +193,11 @@ export const mediathekFilterSchema = z.enum([
   'image',
   'video',
   'audio',
+  // Office kinds, answered only with `office=1` (the Workplace on web).
+  'doc',
+  'sheet',
+  'pres',
+  'board',
 ]);
 export type MediathekFilter = z.infer<typeof mediathekFilterSchema>;
 
@@ -193,6 +236,14 @@ export const mediathekVideoProjectItemSchema = contentItemBaseSchema.extend({
 });
 
 /**
+ * A document, sheet, office presentation or board the user may open, in the
+ * Office library's card shape. Only with `office=1`.
+ */
+export const mediathekOfficeItemSchema = officeItemSchema.extend({
+  kind: z.literal('office'),
+});
+
+/**
  * Everything the user has in the Mediathek: their media files (minus uploaded
  * videos, which are raw material of the Video Editor), their Reels, their
  * Video-Editor projects and the editable canvas Sharepics, as one list ordered
@@ -203,11 +254,13 @@ export const mediathekItemSchema = z.discriminatedUnion('kind', [
   videoContentItemSchema,
   canvasContentItemSchema,
   mediathekVideoProjectItemSchema,
+  mediathekOfficeItemSchema,
 ]);
 
 export type MediathekItem = z.infer<typeof mediathekItemSchema>;
 export type MediathekMediaItem = z.infer<typeof mediathekMediaItemSchema>;
 export type MediathekVideoProjectItem = z.infer<typeof mediathekVideoProjectItemSchema>;
+export type MediathekOfficeItem = z.infer<typeof mediathekOfficeItemSchema>;
 
 export const mediathekQuerySchema = z.object({
   typ: mediathekFilterSchema.optional(),
@@ -217,6 +270,12 @@ export const mediathekQuerySchema = z.object({
   sort: z.enum(['newest', 'oldest']).optional(),
   limit: z.string().optional(),
   offset: z.string().optional(),
+  /**
+   * `1`: office documents and boards join the list (the Workplace on web). A
+   * client that does not ask, like the app's shipped binaries, never gets the
+   * `office` kind or matches for its filters.
+   */
+  office: z.enum(['1']).optional(),
 });
 
 export const mediathekResponseSchema = z.object({
@@ -229,41 +288,3 @@ export const mediathekResponseSchema = z.object({
 });
 
 export type MediathekResponse = z.infer<typeof mediathekResponseSchema>;
-
-// ── Office library ─────────────────────────────────────────────────────────
-export const officeFilterSchema = z.enum(['all', 'doc', 'sheet', 'pres', 'board']);
-export type OfficeFilter = z.infer<typeof officeFilterSchema>;
-
-export const officeQuerySchema = z.object({
-  typ: officeFilterSchema.optional(),
-  search: z.string().max(500).optional(),
-  sort: z.enum(['newest', 'oldest']).optional(),
-  limit: z
-    .string()
-    .regex(/^[1-9]\d*$/)
-    .optional(),
-  offset: z.string().regex(/^\d+$/).optional(),
-});
-export type OfficeQuery = z.infer<typeof officeQuerySchema>;
-
-/** Card projection; never downloads complete document bodies for a list. */
-export const officeItemSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  updated_at: z.string(),
-  document_subtype: z.string(),
-  content: z.string(),
-  creator_name: z.string(),
-  access_type: z.enum(['owner', 'direct', 'group']),
-  group_shares: z.array(z.object({ group_id: z.string(), group_name: z.string() })),
-});
-export type OfficeItem = z.infer<typeof officeItemSchema>;
-
-export const officeResponseSchema = z.object({
-  items: z.array(officeItemSchema),
-  total: z.number(),
-  limit: z.number(),
-  offset: z.number(),
-  hasMore: z.boolean(),
-});
-export type OfficeResponse = z.infer<typeof officeResponseSchema>;

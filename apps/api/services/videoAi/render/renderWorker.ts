@@ -28,7 +28,7 @@ import { getPostgresInstance } from '../../../database/services/PostgresService.
 import { createIntervalWorker } from '../../../utils/intervalWorker.js';
 import { createLogger } from '../../../utils/logger.js';
 import { reportBackgroundError } from '../../../utils/reportBackgroundError.js';
-import { runWithUsageContext } from '../../../utils/usageContext.js';
+import { runWorkerWithUserContexts } from '../../ai/modelCostPolicyResolver.js';
 import { createNotification } from '../../notifications/NotificationService.js';
 import { getSharedMediaService } from '../../sharedMediaService.js';
 import { ffprobe } from '../../subtitler/ffmpegWrapper.js';
@@ -391,22 +391,20 @@ export async function processRender(render: ClaimedRender, deps: RenderWorkerDep
       fontsAvailable,
     });
     const words = timeline.words.map((w) => w.text);
-    const postTexts = await runWithUsageContext(
-      { req: { user: { id: render.user_id } }, feature: 'video_ai' },
-      () =>
-        deps.postTexts({
-          hookTitle: title,
-          transcriptText: words.join(' '),
-          transcriptWords: words,
-          brief: {
-            topic: project.brief.topic ?? null,
-            format: timeline.edl.format,
-            target: null,
-            hints: null,
-            locale: timeline.locale,
-          },
+    const postTexts = await runWorkerWithUserContexts(render.user_id, 'video_ai', () =>
+      deps.postTexts({
+        hookTitle: title,
+        transcriptText: words.join(' '),
+        transcriptWords: words,
+        brief: {
+          topic: project.brief.topic ?? null,
+          format: timeline.edl.format,
+          target: null,
+          hints: null,
           locale: timeline.locale,
-        })
+        },
+        locale: timeline.locale,
+      })
     );
 
     // --- Mediathek: the last check, then the two items ---------------------

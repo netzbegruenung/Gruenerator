@@ -14,9 +14,29 @@ vi.mock('../../../database/services/PostgresService.js', () => ({
 vi.mock('sharp', () => ({ default: () => ({}) }));
 const bridgeConfirmedAltToCanvas = vi.hoisted(() => vi.fn());
 vi.mock('./sharepicAltBridge.js', () => ({ bridgeConfirmedAltToCanvas }));
+const canvasCanFollowVariant = vi.hoisted(() => vi.fn());
+vi.mock('./sharepicCanvasFollow.js', () => ({ canvasCanFollowVariant }));
+const applyDeckChanges = vi.hoisted(() => vi.fn());
+vi.mock('../../../services/canvas/canvasStateService.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  applyDeckChanges,
+}));
+const updateCanvas = vi.hoisted(() => vi.fn());
+const formatChangeCrossesCategory = vi.hoisted(() => vi.fn());
+vi.mock('../../../services/canvas/canvasRepository.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  updateCanvas,
+  formatChangeCrossesCategory,
+}));
+const insertCanvasVersion = vi.hoisted(() => vi.fn());
+vi.mock('../../../services/canvas/canvasVersionRepository.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  insertCanvasVersion,
+}));
 
 import {
   applyCreatorQuickEdit,
+  catchUpStaleCanvas,
   saveConfirmedAltText,
   saveReviewedCreatorSpec,
 } from './sharepicEditService.js';
@@ -55,12 +75,19 @@ const CANVAS = '0c1c0c1c-0000-4000-8000-00000000c001';
  * Canvas liveness lookups answer on the side: the stamped canvas is live unless
  * `canvasLive` says it is in the trash.
  */
-function rows(variant: Record<string, unknown>, reads = 2, { canvasLive = true } = {}) {
+function rows(
+  variant: Record<string, unknown>,
+  reads = 2,
+  { canvasLive = true, bound = null as string | null } = {}
+) {
   const row = messageWith(variant);
   let left = reads;
   query.mockImplementation(async (sql: string, params?: unknown[]) => {
     if (String(sql).includes('FROM collaborative_documents')) {
       return canvasLive ? (params![0] as string[]).map((id) => ({ id })) : [];
+    }
+    if (String(sql).includes('FROM chat_thread_canvases')) {
+      return bound ? [{ canvas_id: bound }] : [];
     }
     return left-- > 0 ? [row] : [];
   });
@@ -71,7 +98,14 @@ function written(): { toolCalls: Array<{ result: { variants: Array<Record<string
   return JSON.parse(String(update![1][1])) as ReturnType<typeof written>;
 }
 
-beforeEach(() => query.mockReset());
+beforeEach(() => {
+  query.mockReset();
+  canvasCanFollowVariant.mockReset().mockResolvedValue(false);
+  applyDeckChanges.mockReset();
+  updateCanvas.mockReset();
+  formatChangeCrossesCategory.mockReset().mockResolvedValue(false);
+  insertCanvasVersion.mockReset().mockResolvedValue(2);
+});
 
 describe('saveReviewedCreatorSpec', () => {
   it('replaces the spec of the persisted variant', async () => {
@@ -180,7 +214,7 @@ describe('applyCreatorQuickEdit', () => {
 
   it('puts the typed text into the spec and saves it like a reviewed spec', async () => {
     rows(VARIANT, 3);
-    const out = await applyCreatorQuickEdit('t1', 'v1', {
+    const out = await applyCreatorQuickEdit('t1', 'v1', 'u1', {
       texts: [{ item: 0, text: 'Bus für alle' }],
     });
     expect(out).toMatchObject({ ok: true, editorChangesDropped: false });
@@ -199,6 +233,7 @@ describe('applyCreatorQuickEdit', () => {
     const out = await applyCreatorQuickEdit(
       't1',
       'v1',
+      'u1',
       { background: { query: 'Windrad' } },
       resolve
     );
@@ -227,13 +262,13 @@ describe('applyCreatorQuickEdit', () => {
     };
     rows({ ...VARIANT, initialProps: { creatorSpec: onPhoto, attributions: [null] } }, 3);
     const resolve = vi.fn().mockResolvedValue(photo);
-    await applyCreatorQuickEdit('t1', 'v1', { background: { query: 'Radweg' } }, resolve);
+    await applyCreatorQuickEdit('t1', 'v1', 'u1', { background: { query: 'Radweg' } }, resolve);
     expect(resolve).toHaveBeenCalledWith('Radweg', 'old-unsplash.jpg');
   });
 
   it('rejects an item that takes no text and writes nothing', async () => {
     rows(VARIANT, 3);
-    const out = await applyCreatorQuickEdit('t1', 'v1', { texts: [{ item: 7, text: 'x' }] });
+    const out = await applyCreatorQuickEdit('t1', 'v1', 'u1', { texts: [{ item: 7, text: 'x' }] });
     expect(out).toMatchObject({ ok: false, reason: 'unprocessable' });
     expect(query.mock.calls.some(([sql]) => String(sql).startsWith('UPDATE'))).toBe(false);
   });
@@ -259,6 +294,7 @@ describe('applyCreatorQuickEdit', () => {
     const out = await applyCreatorQuickEdit(
       't1',
       'v1',
+      'u1',
       { background: { query: 'Windrad' } },
       resolve
     );
@@ -271,15 +307,56 @@ describe('applyCreatorQuickEdit', () => {
     const out = await applyCreatorQuickEdit(
       't1',
       'v1',
+      'u1',
       { background: { query: 'xyzzy' } },
       vi.fn().mockResolvedValue(null)
     );
     expect(out).toMatchObject({ ok: false, reason: 'unprocessable' });
   });
 
-  it('lets go of a canvas the variant had been opened as, and says so', async () => {
+  // #6572: the canvas every chat sharepic is saved as follows the edit while the editor left it alone.
+  it('keeps a canvas the editor did not change and marks it as behind', async () => {
+    canvasCanFollowVariant.mockResolvedValue(true);
     rows({ ...VARIANT, canvasId: CANVAS }, 3);
-    const out = await applyCreatorQuickEdit('t1', 'v1', { texts: [{ item: 0, text: 'Neu' }] });
+    const out = await applyCreatorQuickEdit('t1', 'v1', 'u1', {
+      texts: [{ item: 0, text: 'Neu' }],
+    });
+    expect(canvasCanFollowVariant).toHaveBeenCalledWith(CANVAS, 'u1');
+    expect(out).toMatchObject({ ok: true, editorChangesDropped: false, followingCanvasId: CANVAS });
+    const variant = written().toolCalls[0]!.result.variants[0]!;
+    expect(variant.canvasId).toBe(CANVAS);
+    expect(variant.canvasStale).toBe(true);
+    expect(
+      (variant.initialProps as { editorChangesDropped?: true }).editorChangesDropped
+    ).toBeUndefined();
+    expect(
+      query.mock.calls.some(([sql]) => String(sql).startsWith('DELETE FROM chat_thread_canvases'))
+    ).toBe(false);
+  });
+
+  // The save after the turn binds the canvas without stamping it on the variant.
+  it('finds the canvas through the thread binding when the variant carries no stamp', async () => {
+    canvasCanFollowVariant.mockResolvedValue(true);
+    rows(structuredClone(VARIANT), 3, { bound: CANVAS });
+    const out = await applyCreatorQuickEdit('t1', 'v1', 'u1', { size: '9:16' });
+    expect(out).toMatchObject({ ok: true, editorChangesDropped: false, followingCanvasId: CANVAS });
+    expect(written().toolCalls[0]!.result.variants[0]!.canvasStale).toBe(true);
+  });
+
+  it('unbinds a bound canvas the editor changed, though the variant carries no stamp', async () => {
+    rows(structuredClone(VARIANT), 3, { bound: CANVAS });
+    const out = await applyCreatorQuickEdit('t1', 'v1', 'u1', { size: '9:16' });
+    expect(out).toMatchObject({ ok: true, editorChangesDropped: true, followingCanvasId: null });
+    expect(
+      query.mock.calls.some(([sql]) => String(sql).startsWith('DELETE FROM chat_thread_canvases'))
+    ).toBe(true);
+  });
+
+  it('lets go of a canvas the editor changed, and says so', async () => {
+    rows({ ...VARIANT, canvasId: CANVAS }, 3);
+    const out = await applyCreatorQuickEdit('t1', 'v1', 'u1', {
+      texts: [{ item: 0, text: 'Neu' }],
+    });
     expect(out).toMatchObject({ ok: true, editorChangesDropped: true });
     const variant = written().toolCalls[0]!.result.variants[0]!;
     expect(variant.canvasId).toBeUndefined();
@@ -296,7 +373,7 @@ describe('applyCreatorQuickEdit', () => {
     const variant = structuredClone(VARIANT);
     const before = structuredClone(variant.initialProps.creatorSpec);
     rows(variant, 3);
-    const out = await applyCreatorQuickEdit('t1', 'v1', { size: '9:16' });
+    const out = await applyCreatorQuickEdit('t1', 'v1', 'u1', { size: '9:16' });
     expect(out).toMatchObject({ ok: true });
     const props = written().toolCalls[0]!.result.variants[0]!.initialProps as {
       creatorSpec: SharepicSpec;
@@ -306,7 +383,7 @@ describe('applyCreatorQuickEdit', () => {
 
   it('says so when the sharepic already has the size, and writes nothing', async () => {
     rows(structuredClone(VARIANT), 3);
-    const out = await applyCreatorQuickEdit('t1', 'v1', { size: '4:5' });
+    const out = await applyCreatorQuickEdit('t1', 'v1', 'u1', { size: '4:5' });
     expect(out).toEqual({
       ok: false,
       reason: 'unprocessable',
@@ -317,9 +394,55 @@ describe('applyCreatorQuickEdit', () => {
 
   it('says not_found before the turn is persisted', async () => {
     query.mockResolvedValue([]);
-    expect(await applyCreatorQuickEdit('t1', 'v1', { texts: [{ item: 0, text: 'x' }] })).toEqual({
+    expect(
+      await applyCreatorQuickEdit('t1', 'v1', 'u1', { texts: [{ item: 0, text: 'x' }] })
+    ).toEqual({
       ok: false,
       reason: 'not_found',
     });
+  });
+});
+
+describe('catchUpStaleCanvas', () => {
+  const composed = { pages: [{ configId: 'freeform', state: { elements: [] } }] };
+  const args = {
+    threadId: 't1',
+    variantId: 'v1',
+    canvasId: CANVAS,
+    userId: 'u1',
+    initialProps: composed,
+    format: 'story-portrait',
+  };
+
+  it('rewrites a canvas a quick edit left behind, as one more version', async () => {
+    canvasCanFollowVariant.mockResolvedValue(true);
+    rows({ ...VARIANT, canvasId: CANVAS, canvasStale: true }, 3);
+    await catchUpStaleCanvas(args);
+    const pages = [{ id: 'seed-0', configId: 'freeform', state: { elements: [] } }];
+    expect(applyDeckChanges).toHaveBeenCalledWith(CANVAS, {
+      seedPages: pages,
+      replacePages: pages,
+      newPages: pages,
+      format: 'story-portrait',
+    });
+    expect(updateCanvas).toHaveBeenCalledWith(CANVAS, 'u1', { format: 'story-portrait' });
+    expect(insertCanvasVersion).toHaveBeenCalledWith(
+      expect.objectContaining({ canvasId: CANVAS, origin: 'chat-edit', state: { pages } })
+    );
+    expect(written().toolCalls[0]!.result.variants[0]!.canvasStale).toBeUndefined();
+  });
+
+  it('leaves a canvas the editor changed meanwhile, and stops trying', async () => {
+    rows({ ...VARIANT, canvasId: CANVAS, canvasStale: true }, 3);
+    await catchUpStaleCanvas(args);
+    expect(applyDeckChanges).not.toHaveBeenCalled();
+    expect(written().toolCalls[0]!.result.variants[0]!.canvasStale).toBeUndefined();
+  });
+
+  it('does nothing for a canvas that is not behind', async () => {
+    rows({ ...VARIANT, canvasId: CANVAS }, 3);
+    await catchUpStaleCanvas(args);
+    expect(canvasCanFollowVariant).not.toHaveBeenCalled();
+    expect(applyDeckChanges).not.toHaveBeenCalled();
   });
 });

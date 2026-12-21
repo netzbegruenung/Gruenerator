@@ -5,7 +5,7 @@ import { toolNameFromScopeKey } from './toolApprovalsApi';
 describe('toolNameFromScopeKey', () => {
   it('names the internal table tool in plain German', () => {
     expect(toolNameFromScopeKey('internal/tabelle_auswerten')).toBe(
-      'Tabellen auswerten (Python im Browser)'
+      'Tabellen auswerten (Python im Browser, in der App bei Melious)'
     );
   });
 

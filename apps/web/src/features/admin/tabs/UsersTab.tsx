@@ -1,7 +1,9 @@
+import { hasLandesverbandContentIn } from '@gruenerator/shared/agents';
 import { useDebouncedSearch } from '@gruenerator/shared/studio-assets';
 import { ConfirmDialogProvider, Input, toast, useConfirm } from '@gruenerator/ui';
 import { useState } from 'react';
 
+import { CURRENT_INSTANCE } from '../../../config/instance';
 import { useAuthStore } from '../../../stores/authStore';
 import { AdminPanel } from '../components/adminUi';
 import AdminUserTable, { type AdminUserRow } from '../components/AdminUserTable';
@@ -11,8 +13,10 @@ import {
   useSetUserPanda,
   useSetUserSites,
 } from '../hooks/useInstanceOverview';
+import { RoleDialog } from '../landesverband-assignment/RoleAssignments';
 
 function UsersList() {
+  const [target, setTarget] = useState<AdminUserRow | null>(null);
   const [search, setSearch] = useState('');
   const q = useDebouncedSearch(search);
   const { data: users, isLoading } = useInstanceAdminUsers(q);
@@ -77,11 +81,13 @@ function UsersList() {
           pandaPendingUserId={setPanda.isPending ? (setPanda.variables?.userId ?? null) : null}
           onSitesChange={(userId, enabled) => setSites.mutate({ userId, enabled })}
           sitesPendingUserId={setSites.isPending ? (setSites.variables?.userId ?? null) : null}
+          {...(hasLandesverbandContentIn(CURRENT_INSTANCE) ? { onAssignLv: setTarget } : {})}
           onAdminChange={(user, isAdmin) => void handleAdminChange(user, isAdmin)}
           adminPendingUserId={setAdmin.isPending ? (setAdmin.variables?.userId ?? null) : null}
           currentUserId={currentUserId}
         />
       </AdminPanel>
+      {target && <RoleDialog user={target} close={() => setTarget(null)} />}
     </div>
   );
 }

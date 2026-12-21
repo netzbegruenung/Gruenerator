@@ -6,11 +6,14 @@
  * - `mediathek:<share token>` (also `sharepic:<token>` from the media tool): an image of the
  *   person's own media library, checked for owner, type and trash;
  * - `stock:<Stichwort>`: the best matching stock photo for the keyword;
- * - a URL the outline already shows (kept as it is), or `''` to remove the image.
+ * - a URL the outline already shows (kept as it is), or `''` to remove the image. An Unsplash
+ *   photo counts only once its credit is recorded (picked in the editor): a tool cannot hotlink
+ *   a photo nobody credits.
  */
-import { isSiteImage } from '@gruenerator/contracts';
+import { isSiteImage, isUnsplashPhotoUrl } from '@gruenerator/contracts';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { unsplashCredits } from '../unsplash/unsplashPhotos.js';
 
 import { pickImage } from './generation/runSiteGeneration.js';
 
@@ -24,6 +27,12 @@ export async function resolveSiteImage(userId: string, ref: string): Promise<Sit
   const value = ref.trim();
   if (value === '' || (isSiteImage(value) && value.startsWith('/')))
     return { ok: true, url: value };
+  if (isUnsplashPhotoUrl(value)) {
+    const credits = await unsplashCredits([value]);
+    return credits[value]
+      ? { ok: true, url: value }
+      : { ok: false, message: 'Unsplash-Fotos nur über die Bildauswahl im Editor' };
+  }
 
   const libraryPrefix = LIBRARY_PREFIXES.find((prefix) => value.startsWith(prefix));
   if (libraryPrefix) {

@@ -288,8 +288,9 @@ export function useSharepicArtifact(variant: SharepicVariant) {
         })
       : null;
     const href = full ?? imageBase64;
-    if (!href) return;
+    if (!href) return false;
     await downloadDataUrl(href, `sharepic-${variant.canvasType}.png`);
+    return true;
   }, [imageBase64, variant.canvasType, renderInput]);
 
   const openInStudio = useCallback(() => {

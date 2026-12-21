@@ -42,7 +42,7 @@ cymem==2.0.16
     #   preshed
     #   spacy
     #   thinc
-fastapi==0.165.1
+fastapi==0.168.3
     # via gruenerator-nlp (pyproject.toml)
 h11==0.16.0
     # via
@@ -54,14 +54,14 @@ httptools==0.9.0
     # via uvicorn
 httpx==0.29.0
     # via weasel
-idna==3.21
+idna==3.22
     # via
     #   anyio
     #   httpx
     #   requests
 jinja2==3.1.6
     # via spacy
-markdown-it-py==4.3.0
+markdown-it-py==4.4.0
     # via rich
 markupsafe==3.0.4
     # via jinja2
@@ -77,7 +77,7 @@ numpy==2.5.5
     #   blis
     #   spacy
     #   thinc
-opentelemetry-api==1.45.3
+opentelemetry-api==1.46.2
     # via fastapi
 orjson==3.13.0
     # via gruenerator-nlp (pyproject.toml)
@@ -86,7 +86,7 @@ packaging==26.4
     #   spacy
     #   thinc
     #   weasel
-preshed==3.0.15
+preshed==3.0.16
     # via
     #   spacy
     #   thinc
@@ -103,7 +103,7 @@ pygments==2.21.0
     # via rich
 python-dotenv==1.2.4
     # via uvicorn
-pyyaml==6.0.4
+pyyaml==6.0.5
     # via uvicorn
 requests==2.34.2
     # via
@@ -119,7 +119,7 @@ shellingham==1.5.4
     # via typer
 smart-open==9.0.6
     # via weasel
-spacy==3.8.18
+spacy==3.8.21
     # via gruenerator-nlp (pyproject.toml)
 spacy-legacy==3.0.12
     # via spacy
@@ -134,9 +134,9 @@ starlette==1.10.0
     # via fastapi
 thinc==8.3.14
     # via spacy
-tqdm==4.70.1
+tqdm==4.70.2
     # via spacy
-typer==0.29.3
+typer==0.29.4
     # via
     #   spacy
     #   weasel
@@ -152,11 +152,11 @@ typing-inspection==0.4.5
     # via
     #   fastapi
     #   pydantic
-urllib3==2.8.0
+urllib3==2.8.1
     # via requests
-uvicorn==0.55.0
+uvicorn==0.58.0
     # via gruenerator-nlp (pyproject.toml)
-uvloop==0.23.0
+uvloop==0.24.0
     # via uvicorn
 wasabi==1.1.3
     # via
@@ -165,7 +165,7 @@ wasabi==1.1.3
     #   weasel
 watchfiles==1.3.0
     # via uvicorn
-weasel==1.0.1
+weasel==1.1.0
     # via spacy
 websockets==17.4
     # via uvicorn

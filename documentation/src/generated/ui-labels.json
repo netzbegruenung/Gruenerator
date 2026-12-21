@@ -188,11 +188,6 @@
   "canvas.weiss": {
     "title": "Weiß"
   },
-  "catalog.office": {
-    "title": "Office",
-    "subtitle": "Dokumente, Boards, Tabellen & Präsentationen",
-    "path": "/office"
-  },
   "catalog.tool-agentura": {
     "title": "Grüneratoren",
     "subtitle": "Deine Agents, Rezepte und Aufgaben",
@@ -221,7 +216,7 @@
   "catalog.tool-mediathek": {
     "title": "Mediathek",
     "subtitle": "Alle deine Bilder, Sharepics, KI-Bilder, Videos und Audios",
-    "path": "/studio"
+    "path": "/workplace"
   },
   "catalog.tool-notebooks": {
     "title": "Notebooks",
@@ -264,9 +259,9 @@
     "path": "/studio/sticker"
   },
   "catalog.tool-studio": {
-    "title": "Studio",
-    "subtitle": "Sharepics, KI-Bilder & Videos",
-    "path": "/studio"
+    "title": "Workplace",
+    "subtitle": "Sharepics, Dokumente, Tabellen, Boards & Videos",
+    "path": "/workplace"
   },
   "catalog.tool-suche": {
     "title": "Websuche",
@@ -302,12 +297,6 @@
     "title": "Zeichenzähler",
     "subtitle": "Zeichen, Wörter & Social-Limits zählen",
     "path": "/zeichenzaehler"
-  },
-  "composer.import": {
-    "title": "Importieren"
-  },
-  "composer.photo-upload": {
-    "title": "Foto hochladen …"
   },
   "lv.bayern": {
     "title": "Bayern",
@@ -375,8 +364,8 @@
     "agentSlug": "gruene-thueringen"
   },
   "menu.apps": {
-    "title": "Apps & Connect",
-    "subtitle": "Apps und KI-Chat-Integration",
+    "title": "Apps",
+    "subtitle": "Der Grünerator fürs Handy",
     "path": "/apps"
   },
   "menu.grueneratoren": {
@@ -398,17 +387,26 @@
     "path": "/support"
   },
   "menu.workplace": {
-    "title": "Workplace",
-    "subtitle": "Erstellen, Dokumente & Medien"
+    "title": "Start",
+    "subtitle": "Begrüßung, Zuletzt & dein Office"
+  },
+  "workplace-create.import": {
+    "title": "Datei importieren …"
+  },
+  "workplace-create.whiteboard": {
+    "title": "Whiteboard"
+  },
+  "workplace-create.wissen": {
+    "title": "Notebook"
   },
   "workplace.boards": {
     "title": "Leeres Board",
     "subtitle": "Leeres Kanban-Board"
   },
   "workplace.canvas": {
-    "title": "Studio",
-    "subtitle": "Videos, Sharepics, KI-Bilder & Uploads",
-    "path": "/studio"
+    "title": "Workplace",
+    "subtitle": "Designs, Dokumente, Boards & Videos",
+    "path": "/workplace"
   },
   "workplace.canvas-ki": {
     "title": "Neues Sharepic",
@@ -425,18 +423,12 @@
     "path": "/marktplatz"
   },
   "workplace.mcp": {
-    "title": "Apps & MCP",
-    "subtitle": "ChatGPT & Co verbinden",
-    "path": "/apps"
+    "title": "MCP-Server",
+    "subtitle": "ChatGPT & Co verbinden"
   },
   "workplace.newsletter": {
     "title": "Newsletter",
     "subtitle": "Updates abonnieren"
-  },
-  "workplace.office": {
-    "title": "Office",
-    "subtitle": "Dokumente, Boards, Tabellen & Slides",
-    "path": "/office"
   },
   "workplace.presentations": {
     "title": "Leere Präsentation",

@@ -45,7 +45,7 @@ import { buildChatToolCatalog as buildChatToolCatalogReal } from '../../agents/t
 import { readArtifactContent } from '../artifactReader.js';
 import { isTabularAttachment } from '../attachmentProcessingService.js';
 import { extractTextContent } from '../messageHelpers.js';
-import { isPdfWithTableCsv } from '../pdfTableCsv.js';
+import { isPdfWithTableCsv, withoutTableRows } from '../pdfTableCsv.js';
 import { sendChatWarning, type SSEWriter } from '../sseHelpers.js';
 import {
   getRecentThreadSources,
@@ -72,6 +72,7 @@ import { ACTION_DIGEST_TOOLS, buildToolObservationReplay } from './mcpReplay.js'
 import { createRecipeRegistry, recipeKey, type RecipeRegistry } from './recipeRegistry.js';
 import { type SourceRegistry } from './sourceRegistry.js';
 import { type ToolApprovalGate } from './toolApprovalGate.js';
+import { toolCallTimeoutMs } from './toolCallTimeouts.js';
 import { toolResultBudget } from './toolResultBudgets.js';
 import {
   createToolScope,
@@ -79,15 +80,14 @@ import {
   METHOD_RECIPE_TOOL,
   type ToolScope,
 } from './toolScope.js';
-import {
-  NEAR_DUPLICATE_EXEMPT_TOOLS,
-  TOOL_TIMEOUT_OVERRIDES_MS,
-  type PersistedStep,
-  type ToolLabel,
-} from './types.js';
+import { NEAR_DUPLICATE_EXEMPT_TOOLS, type PersistedStep, type ToolLabel } from './types.js';
 import { wrapToolsForLoop, type ToolHooks } from './wrapTools.js';
 
-import type { ChatGraphState, PriorLookup } from '../../../../agents/langgraph/ChatGraph/types.js';
+import type {
+  ChatGraphState,
+  PriorLookup,
+  SearchResult,
+} from '../../../../agents/langgraph/ChatGraph/types.js';
 import type { ToolActivity } from './toolActivity.js';
 import type { ModelMessage, ToolSet } from 'ai';
 import type { Request } from 'express';
@@ -609,7 +609,23 @@ export async function assembleToolCatalog(
       // In der KI-Seitenleiste des Sites-Editors ist jeder Turn eine Website-Bitte:
       // die Website-Werkzeuge warten dort nicht hinter dem Lader.
       ...(state.siteScope
-        ? ['sites_lesen', 'site_bearbeiten', 'site_neu_aufbauen', 'site_veroeffentlichen']
+        ? [
+            'sites_lesen',
+            'site_bearbeiten',
+            'site_neu_aufbauen',
+            'site_veroeffentlichen',
+            'blog_lesen',
+            'blog_artikel_schreiben',
+            'blog_artikel_veroeffentlichen',
+            'blog_artikel_loeschen',
+            'chatbot_lesen',
+            'chatbot_einrichten',
+            'chatbot_entfernen',
+          ]
+        : []),
+      // Im Website-Assistenten (/sites/erstellen) entsteht die Website im Gespräch.
+      ...(state.siteCreate
+        ? ['site_skizze', 'site_anlegen', 'sites_lesen', 'site_bearbeiten']
         : []),
     ],
     enforce: isToolScopeEnforced(),
@@ -787,13 +803,25 @@ export function priorLookups(steps: PersistedStep[]): PriorLookup[] {
     });
 }
 
-/** Eine Tabelle, die `tabelle_auswerten` rechnet: die Datei selbst oder das PDF,
- *  aus dem sie als CSV abgeleitet wurde (#6174). */
-function isComputedTable(title: string, attachmentNames: readonly string[]): boolean {
-  return isTabularAttachment(title, '') || isPdfWithTableCsv(title, attachmentNames);
+/**
+ * Was von einem Treffer bleibt, wenn `tabelle_auswerten` die Tabellen rechnet:
+ * eine Tabellendatei fällt ganz weg, ein PDF mit abgeleiteter CSV (#6174) nur
+ * mit seinen Tabellenzeilen. Sein Fließtext bleibt Quelle — vorher fiel das
+ * ganze PDF weg, und das Modell sah von einem angehängten Dokument nichts.
+ */
+function withoutComputedTables(
+  results: readonly SearchResult[],
+  attachmentNames: readonly string[]
+): SearchResult[] {
+  return results.flatMap((r) => {
+    if (isTabularAttachment(r.title, '')) return [];
+    if (!isPdfWithTableCsv(r.title, attachmentNames)) return [r];
+    const content = withoutTableRows(r.content);
+    return content ? [{ ...r, content }] : [];
+  });
 }
 
-/** Die Anhangsnamen dieses Turns und des Threads, für `isComputedTable`. */
+/** Die Anhangsnamen dieses Turns und des Threads, für `withoutComputedTables`. */
 export function attachmentNamesOf(state: ChatGraphState): string[] {
   return [
     ...(state.turnTabularTexts ?? []).map((t) => t.name),
@@ -847,7 +875,7 @@ export async function rehydrateCarriedSources(params: {
       ? params.toolHistory.sources()
       : await getRecentThreadSources(params.threadId);
     const carried = params.skipTables
-      ? prior.filter((r) => !isComputedTable(r.title, params.attachmentNames ?? []))
+      ? withoutComputedTables(prior, params.attachmentNames ?? [])
       : prior;
     if (carried.length > 0) {
       params.sourceRegistry.seedCarried(carried);
@@ -919,6 +947,19 @@ export interface SeededTurnMaterial extends SeededAttachedDocuments {
   writerNote: string;
 }
 
+/** Was der Schreiber von einer angehängten Datei zu sehen bekommt. */
+interface AttachedVisibility {
+  label: string;
+  /** Passagen aus dem Vorab-Abruf liegen als Quelle vor. */
+  shown: boolean;
+  /** Ihre Tabellen rechnet `tabelle_auswerten`, sie stehen nicht als Text da. */
+  tablesComputed: boolean;
+}
+
+interface SeededDocuments extends SeededAttachedDocuments {
+  writerNote: string;
+}
+
 export async function seedAttachedDocuments(params: {
   state: ChatGraphState;
   sourceRegistry: SourceRegistry;
@@ -931,17 +972,27 @@ export async function seedAttachedDocuments(params: {
   skipTables?: boolean;
   onInfo: (message: string) => void;
   onError: (message: string) => void;
-}): Promise<SeededAttachedDocuments> {
+}): Promise<SeededDocuments> {
+  const material = resolveTurnMaterial(params.state);
+  const names = attachmentNamesOf(params.state);
+  const noteFor = (results: readonly SearchResult[]) =>
+    attachedVisibilityNote(
+      material.qdrantDocs.map((doc) => ({
+        label: doc.label,
+        shown: results.some((r) => r.documentSourceId === doc.id || r.title === doc.label),
+        tablesComputed: params.skipTables === true && isPdfWithTableCsv(doc.label, names),
+      })),
+      params.isMounted ? params.toolName : null
+    );
   try {
-    const material = resolveTurnMaterial(params.state);
     // Ein gewähltes Notebook kommt über denselben Fan-out wie in `searchNode`:
     // der Turn läuft im Loop (seit Phase 7, gemessen 08.11.2026), und ohne den
     // Vorab-Abruf würde die Frage am Notebook vorbei beantwortet.
     const sources = [...material.qdrantDocs, ...material.notebooks];
-    if (sources.length === 0) return NOTHING_SEEDED;
+    if (sources.length === 0) return { ...NOTHING_SEEDED, writerNote: '' };
 
     const query = attachedDocsQuery(params.state);
-    if (!query) return NOTHING_SEEDED;
+    if (!query) return { ...NOTHING_SEEDED, writerNote: noteFor([]) };
 
     const contentType = contentTypesOf(params.state.detectedFilters);
     const retrieved = await retrieveAttachedDocuments(params.state, query, {
@@ -951,25 +1002,25 @@ export async function seedAttachedDocuments(params: {
     // Ein Tabellenauszug als Quelle [N] stach das berechnete Ergebnis aus: der
     // Schreiber hatte es zweimal im Prompt und zitierte trotzdem die grösste
     // Buchung aus dem Auszug (live 27.10.2026, B-0142 statt B-0060).
-    const results = params.skipTables
-      ? retrieved.filter((r) => !isComputedTable(r.title, attachmentNamesOf(params.state)))
-      : retrieved;
+    const results = params.skipTables ? withoutComputedTables(retrieved, names) : retrieved;
+    const writerNote = noteFor(results);
     if (results.length === 0) {
       params.onInfo(
         `[Agentic] Vorab-Abruf über ${sources.length} angehängte(s) Dokument(e) ohne Treffer`
       );
-      return NOTHING_SEEDED;
+      return { ...NOTHING_SEEDED, writerNote };
     }
 
     const block = params.sourceRegistry.seedAttached(results, ATTACHED_DOC_SNIPPET_CHARS);
     params.onInfo(
       `[Agentic] ${results.length} Passage(n) aus ${sources.length} angehängten Dokument(en) vorab abgerufen`
     );
-    if (!params.isMounted) return { replay: [], delivered: true };
+    if (!params.isMounted) return { replay: [], delivered: true, writerNote };
 
     const toolCallId = `seed-attached-${params.state.agentConfig.userId ?? 'anon'}`;
     return {
       delivered: true,
+      writerNote,
       replay: [
         {
           role: 'assistant',
@@ -1008,7 +1059,7 @@ export async function seedAttachedDocuments(params: {
     params.onError(
       `[Agentic] Vorab-Abruf der Anhänge übersprungen: ${err instanceof Error ? err.message : err}`
     );
-    return NOTHING_SEEDED;
+    return { ...NOTHING_SEEDED, writerNote: noteFor([]) };
   }
 }
 
@@ -1447,8 +1498,36 @@ export async function seedTurnMaterial(params: {
       pages.delivered ||
       agentNotebooks.delivered ||
       projectDocs.delivered,
-    writerNote: unreadableCloudFilesNote(cloud.unreadable),
+    writerNote: docs.writerNote + unreadableCloudFilesNote(cloud.unreadable),
   };
+}
+
+/**
+ * Sagt dem Schreiber für jede angehängte Datei, was er davon sieht — und dass
+ * sie angehängt IST. Ein großer Anhang steht nicht im Prompt (vektorisiert), der
+ * Schreiber kennt ihn nur über die Passagen des Vorab-Abrufs. Blieb der leer,
+ * hatte er keine Spur der Datei und antwortete „du hast kein Dokument
+ * angehängt" (Support 12/2026, PDF mit Tabelle). Gleiches Muster wie
+ * `unreadableCloudFilesNote`: keine Quelle, damit niemand sie mit [N] belegt.
+ */
+export function attachedVisibilityNote(
+  docs: readonly AttachedVisibility[],
+  readTool: string | null
+): string {
+  if (docs.length === 0) return '';
+  const lines = docs.map((d) => {
+    const seen = d.shown
+      ? 'du siehst nur die Passagen in den Quellen unten, nicht das ganze Dokument'
+      : 'zu dieser Frage wurde darin keine passende Passage gefunden, du siehst ihren Inhalt also nicht';
+    const tables = d.tablesComputed
+      ? '; ihre Tabellen siehst du nicht als Text, sie werden mit tabelle_auswerten gerechnet'
+      : '';
+    return `- „${d.label}": ${seen}${tables}.`;
+  });
+  const reread = readTool
+    ? ` Wenn dir etwas fehlt, lies mit ${readTool} nach (z. B. abschnitt von 0 für den Anfang).`
+    : '';
+  return `\n\nANGEHÄNGTE DATEIEN DIESES TURNS (sie sind angehängt — behaupte NIE, es sei keine Datei angehängt oder hochgeladen):\n${lines.join('\n')}\nSag offen, was du davon gesehen hast und was nicht, statt Inhalte zu raten oder zu erfinden.${reread}`;
 }
 
 /**
@@ -1475,9 +1554,10 @@ export function unreadableCloudFilesNote(files: readonly UnreadableFile[]): stri
  * cross-cutting the loop gets from `wrapToolsForLoop`, configured in one place
  * so no call site can mount a catalog without them.
  *
- * `TOOL_TIMEOUT_OVERRIDES_MS` is what keeps the generation tools (`create_*`)
- * alive: the generic 20s per-call budget was never reachable for a structured
- * LLM call over a long brief plus its repair attempt (see types.ts).
+ * `toolCallTimeoutMs` is what keeps the generation tools (`create_*`) alive —
+ * the generic 20s per-call budget was never reachable for a structured LLM call
+ * over a long brief plus its repair attempt (see types.ts) — and what lets a
+ * connector call run as long as the MCP client itself waits (#6456).
  */
 export function wrapAssembledTools(
   tools: ToolSet,
@@ -1516,7 +1596,7 @@ export function wrapAssembledTools(
     recordStep: ctx.recordStep,
     perCallTimeoutMs: ctx.perCallTimeoutMs,
     toolActivity: ctx.toolActivity,
-    perCallTimeoutOverridesMs: TOOL_TIMEOUT_OVERRIDES_MS,
+    perCallTimeoutFor: (name: string) => toolCallTimeoutMs(name, ctx.toolLabels),
     nearDuplicateExemptTools: NEAR_DUPLICATE_EXEMPT_TOOLS,
     getTextOffset: ctx.getTextOffset,
     ...(ctx.hooks ? { hooks: ctx.hooks } : {}),

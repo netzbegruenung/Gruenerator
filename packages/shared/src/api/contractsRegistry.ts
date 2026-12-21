@@ -7,6 +7,8 @@
 // fails tsc: contractsClient.ts types CONTRACTS as a Pick over NAMESPACES.
 import {
   adminContentSyncContract,
+  adminWrappedContract,
+  adminOffboardingContract,
   adminReportsContract,
   adminRenderBenchmarkContract,
   adminStatsContract,
@@ -86,10 +88,12 @@ import {
   researchContract,
   sharedTemplateContract,
   sharepicCreatorContract,
-  sharepicTextContract,
   sharepicVorlagenContract,
   sharesReadContract,
   sheetsContract,
+  siteBlogContract,
+  chatbotsContract,
+  unsplashContract,
   sitesContract,
   skillPromptContract,
   skillVisibilityContract,
@@ -116,6 +120,7 @@ import {
   videoAiContract,
   videoProjectsContract,
   wolkePendingContract,
+  workplaceContract,
 } from '@gruenerator/contracts';
 
 import type * as ContractsModule from '@gruenerator/contracts';
@@ -123,6 +128,8 @@ import type * as ContractsModule from '@gruenerator/contracts';
 // Explicit type: the inferred object type is too large for declaration emit.
 export type ContractRegistryName =
   | 'adminContentSyncContract'
+  | 'adminWrappedContract'
+  | 'adminOffboardingContract'
   | 'adminReportsContract'
   | 'adminRenderBenchmarkContract'
   | 'adminStatsContract'
@@ -202,10 +209,12 @@ export type ContractRegistryName =
   | 'researchContract'
   | 'sharedTemplateContract'
   | 'sharepicCreatorContract'
-  | 'sharepicTextContract'
   | 'sharepicVorlagenContract'
   | 'sharesReadContract'
   | 'sheetsContract'
+  | 'siteBlogContract'
+  | 'chatbotsContract'
+  | 'unsplashContract'
   | 'sitesContract'
   | 'skillPromptContract'
   | 'skillVisibilityContract'
@@ -231,10 +240,13 @@ export type ContractRegistryName =
   | 'userWebsitesContract'
   | 'videoAiContract'
   | 'videoProjectsContract'
-  | 'wolkePendingContract';
+  | 'wolkePendingContract'
+  | 'workplaceContract';
 
 export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   adminContentSyncContract,
+  adminWrappedContract,
+  adminOffboardingContract,
   adminReportsContract,
   adminRenderBenchmarkContract,
   adminStatsContract,
@@ -314,10 +326,12 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   researchContract,
   sharedTemplateContract,
   sharepicCreatorContract,
-  sharepicTextContract,
   sharepicVorlagenContract,
   sharesReadContract,
   sheetsContract,
+  siteBlogContract,
+  chatbotsContract,
+  unsplashContract,
   sitesContract,
   skillPromptContract,
   skillVisibilityContract,
@@ -344,4 +358,5 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   videoAiContract,
   videoProjectsContract,
   wolkePendingContract,
+  workplaceContract,
 };

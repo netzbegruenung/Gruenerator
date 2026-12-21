@@ -38,7 +38,7 @@ export const TAB_NOTES: TabNote[] = [
       'Dein Profilbild ist ein Grünerator Friend — ausgewählt wird er im Bereich „Friends".',
       'Die Sprachwahl entscheidet nicht nur über Wortwahl, sondern auch über Inhalte: Mit „Deutsch (Österreich)" bekommst du österreichische Quellen und Begriffe statt deutscher.',
       '**Animationen reduzieren** und **Transparenz reduzieren** (Gruppe „Bedienungshilfen") schalten dekorative Bewegung bzw. durchscheinende Flächen und Unschärfe ab — hilfreich bei Reizempfindlichkeit oder auf schwächerer Hardware. Sie folgen zunächst den Vorgaben deines Betriebssystems, gelten auf allen Geräten, an denen du angemeldet bist, und greifen sofort.',
-      'Der Link **/settings/barrierefreiheit** führt weiterhin hierher — bis zum 28.08.2026 war das ein eigener Bereich, danach die untere Hälfte von „Datenschutz".',
+      'Der Link **/settings/barrierefreiheit** führt zu **Allgemein**. Dort stehen die Schalter seit dem 17.11.2026 unter **Bedienungshilfen**. Bis zum 28.08.2026 hatten sie einen eigenen Bereich, danach standen sie unter **Datenschutz**.',
 
       '**Tagesbriefing im Chat** (Gruppe „Funktionen") entscheidet, ob dir der Grünerator beim ersten Besuch des Tages zuerst schreibt. Es ist aus, bis du es einschaltest, und braucht deine Einwilligung in die KI-Verarbeitung. Das Briefing erscheint als neuer Chat in der Seitenleiste; eines, auf das du nicht geantwortet hast, wird am nächsten Tag durch das neue ersetzt. Der Link **/settings/tagesbriefing** führt hierher.',
     ],
@@ -114,12 +114,31 @@ export const TAB_NOTES: TabNote[] = [
     ],
   },
   {
+    tab: 'reisekosten',
+    intro:
+      'Die festen Angaben für deine Reisekostenabrechnungen: Funktion, Wahl oder Beschluss, Anschrift und Telefon. Sie gelten für jede Abrechnung, im Reisekosten-Grünerator wie im Chat, der damit das Formular ausfüllt, ohne nachzufragen.',
+    extras: [
+      'IBAN und BIC stehen unter **Bankverbindung** und bleiben nur in diesem Browser; der Grünerator speichert sie nie. In Dateien aus dem Chat bleibt das Feld deshalb frei zum Eintragen.',
+      'Unter **Gliederung** (experimentell) wählst du deinen Landesverband oder den Bundesverband. Der Chat füllt dann dessen Formular aus und rechnet mit dessen Sätzen. Hat die Gliederung noch kein Formular hinterlegt, kannst du dein eigenes (PDF oder Excel) hochladen; die Sätze und die Zuordnung der Felder lassen sich prüfen und korrigieren. LV-Admins hinterlegen das Formular für alle unter **Landesverband**.',
+      'Unter **Abrechnungen** geht es zu allen gespeicherten Abrechnungen, auch zu denen, die der Chat angelegt hat.',
+    ],
+  },
+  {
     tab: 'erinnerungen',
     intro:
       'Was sich der Grünerator aus euren Gesprächen dauerhaft gemerkt hat. Du siehst jeden Eintrag, kannst suchen, einzelne löschen oder eigene hinzufügen.',
     extras: [
       'Erinnerungen entstehen im Gespräch von selbst — dieser Bereich ist die Kontrolle darüber, nicht die einzige Quelle.',
       'Alles auf einmal löschen ist möglich und wird vorher abgefragt.',
+    ],
+  },
+  {
+    tab: 'modelle',
+    intro:
+      'Welche KI-Modelle du im Chat nutzt. Du legst fest, mit welchem Tier ein neuer Chat startet, welches Modell hinter jedem Tier steht, welche Tiere im Modellwähler stehen und womit Bilder gemalt werden.',
+    extras: [
+      'Jede Stufe bietet nur Modelle an, die zu ihrem Namen passen: Supergrün Gemma 4 (Eco) oder Bienenelfe bei Hetzner, Speed Mistral 5 Nano oder Gemma 4 (Speed), Ultra Mistral 5 Flash oder Amazon Ergo. Fällt das gewählte Modell aus, springt die Voreinstellung der Stufe ein.',
+      'Die Wahl gilt im Chat und im Notebook. Dokumente, Sharepics und die übrigen Funktionen haben feste Modelle.',
     ],
   },
   {

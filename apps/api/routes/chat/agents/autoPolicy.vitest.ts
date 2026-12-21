@@ -38,7 +38,7 @@ describe('autoPolicy — every intent resolves to a real lane', () => {
     // Was the GPT-OSS speed lane until the 2026-07-31 wind-down. A catch-all is
     // where that lane does the most damage: an unlisted intent may be one that
     // forces a tool call, and GPT-OSS answers those with prose.
-    expect(sel.modelId).toBe('gemma-litellm');
+    expect(sel.modelId).toBe('gruenerator-medium');
     expect(sel.reasoning).toBe('off');
   });
 
@@ -72,7 +72,7 @@ describe('autoPolicy — a non-off reasoning setting is always actionable', () =
 describe('autoPolicy — lane assignment per task shape', () => {
   it('direct answers take the Gemma content lane with reasoning OFF', () => {
     const sel = resolveAutoSelection({ intent: 'direct', complexity: 'simple' });
-    expect(sel.modelId).toBe('gemma-litellm');
+    expect(sel.modelId).toBe('gruenerator-medium');
     expect(sel.reasoning).toBe('off');
   });
 
@@ -84,14 +84,14 @@ describe('autoPolicy — lane assignment per task shape', () => {
       'create_presentation',
     ]) {
       const sel = resolveAutoSelection({ intent, complexity: 'moderate' });
-      expect(sel.modelId, intent).toBe('gemma-litellm');
+      expect(sel.modelId, intent).toBe('gruenerator-medium');
       expect(sel.reasoning, intent).toBe('on');
     }
   });
 
   it('prose-over-sources takes the Gemma lane', () => {
     for (const intent of ['research', 'search', 'web', 'compare', 'bundestag', 'news']) {
-      expect(resolveAutoSelection({ intent }).modelId, intent).toBe('gemma-litellm');
+      expect(resolveAutoSelection({ intent }).modelId, intent).toBe('gruenerator-medium');
     }
   });
 
@@ -155,7 +155,7 @@ describe('autoPolicy — lane assignment per task shape', () => {
       'wetter',
       'umfragen',
     ]) {
-      expect(resolveAutoSelection({ intent }).modelId, intent).toBe('gemma-litellm');
+      expect(resolveAutoSelection({ intent }).modelId, intent).toBe('gruenerator-medium');
     }
   });
 
@@ -201,7 +201,7 @@ describe('autoPolicy — lane assignment per task shape', () => {
     // keine Dokumente speichern" while the document is created anyway; the
     // `autolane` eval guards Gemma here. See the note in autoPolicy.ts.
     for (const intent of ['save_as_doc', 'modify_doc', 'share_doc', 'artifact']) {
-      expect(resolveAutoSelection({ intent }).modelId, intent).toBe('gemma-litellm');
+      expect(resolveAutoSelection({ intent }).modelId, intent).toBe('gruenerator-medium');
     }
   });
 
@@ -326,7 +326,7 @@ describe('autoPolicy — agent routing hint', () => {
 
   it('does NOT override an intent that already has a task shape', () => {
     const sel = resolveAutoSelection({ intent: 'create_sheet', agentId: CREATIVE_AGENT });
-    expect(sel.modelId).toBe('gemma-litellm');
+    expect(sel.modelId).toBe('gruenerator-medium');
   });
 
   it('überschreibbar sind genau die prose-Dispositionen plus agentic', () => {
@@ -363,7 +363,7 @@ describe('autoPolicy — agent routing hint', () => {
 
   it('an unknown agent id is ignored rather than fatal', () => {
     expect(resolveAutoSelection({ intent: 'direct', agentId: 'nope' }).modelId).toBe(
-      'gemma-litellm'
+      'gruenerator-medium'
     );
   });
 });
@@ -401,7 +401,7 @@ describe('autoPolicy — classifier-less surfaces', () => {
   it('notebook pins the Gemma lane regardless of intent', () => {
     for (const intent of ['direct', 'search', undefined]) {
       const sel = resolveAutoSelection({ intent, surface: 'notebook' });
-      expect(sel.modelId, String(intent)).toBe('gemma-litellm');
+      expect(sel.modelId, String(intent)).toBe('gruenerator-medium');
     }
   });
 
@@ -430,10 +430,10 @@ describe('autoPolicy — taskShape override', () => {
     // A search turn with a JSON wish still answers over sources on its lane;
     // pinned tool intents are already precise.
     expect(resolveAutoSelection({ intent: 'web', taskShape: 'code' }).modelId).toBe(
-      'gemma-litellm'
+      'gruenerator-medium'
     );
     expect(resolveAutoSelection({ intent: 'create_sheet', taskShape: 'code' }).modelId).toBe(
-      'gemma-litellm'
+      'gruenerator-medium'
     );
   });
 
@@ -450,7 +450,7 @@ describe('autoPolicy — taskShape override', () => {
   });
 
   it('no shape → unchanged speed lane', () => {
-    expect(resolveAutoSelection({ intent: 'produktion' }).modelId).toBe('gemma-litellm');
+    expect(resolveAutoSelection({ intent: 'produktion' }).modelId).toBe('gruenerator-medium');
   });
 });
 
@@ -495,10 +495,10 @@ describe('resolveAutoSelection — carried material', () => {
   it('a short quote is not document work', () => {
     // A pasted sentence must not move the whole turn to the slow lane.
     expect(resolveAutoSelection({ intent: 'produktion', materialChars: 400 }).modelId).toBe(
-      'gemma-litellm'
+      'gruenerator-medium'
     );
     expect(resolveAutoSelection({ intent: 'produktion', materialChars: 2_999 }).modelId).toBe(
-      'gemma-litellm'
+      'gruenerator-medium'
     );
     expect(resolveAutoSelection({ intent: 'produktion', materialChars: 3_000 }).modelId).toBe(
       'mistral-medium-3.5'
@@ -508,7 +508,7 @@ describe('resolveAutoSelection — carried material', () => {
   it('leaves pinned tool intents alone', () => {
     // Same scope as the shape and hint overrides.
     expect(resolveAutoSelection({ intent: 'web', materialChars: ARTICLE }).modelId).toBe(
-      'gemma-litellm'
+      'gruenerator-medium'
     );
   });
 
@@ -540,7 +540,7 @@ describe('resolveAutoSelection — Pipeline-Agenten', () => {
       agentId: ES,
       materialChars: MATERIAL,
     });
-    expect(selection.modelId).toBe('gemma-litellm');
+    expect(selection.modelId).toBe('gruenerator-medium');
     // Denken versuchsweise aus (14.08.2026): auf dieser Lane kam es in keinem
     // gemessenen Lauf durch, jeder endete im Rückfall „zweiter Versuch ohne
     // Denken". Was der Test festhält, ist die Lane und ihre Unverdrehbarkeit —
@@ -553,7 +553,7 @@ describe('resolveAutoSelection — Pipeline-Agenten', () => {
     expect(
       resolveAutoSelection({ intent: 'produktion', agentId: ES, taskShape: 'strict_format' })
         .modelId
-    ).toBe('gemma-litellm');
+    ).toBe('gruenerator-medium');
   });
 
   it('ein gewöhnlicher Agent mit demselben Material bleibt auf der präzisen Lane', () => {
@@ -575,10 +575,19 @@ describe('UNIFIED_GEMMA_CHAIN', () => {
     const { UNIFIED_GEMMA_CHAIN, LOOP_SYNTH_FALLBACK, GEMMA_31B_ON_MELIOUS_SPEED } =
       await import('./autoPolicy.js');
     const { GEMMA_31B_ON_MELIOUS } = await import('../../../services/ai/gemmaHosts.js');
-    expect(UNIFIED_GEMMA_CHAIN[0]).toBe(GEMMA_31B_ON_MELIOUS);
-    expect(UNIFIED_GEMMA_CHAIN[1]).toBe(GEMMA_31B_ON_MELIOUS_SPEED);
+    expect(UNIFIED_GEMMA_CHAIN[0]).toEqual({
+      provider: GEMMA_31B_ON_MELIOUS.provider,
+      model: GEMMA_31B_ON_MELIOUS.model,
+    });
+    expect(UNIFIED_GEMMA_CHAIN[1]).toEqual({
+      provider: GEMMA_31B_ON_MELIOUS_SPEED.provider,
+      model: GEMMA_31B_ON_MELIOUS_SPEED.model,
+    });
     expect(GEMMA_31B_ON_MELIOUS_SPEED).toEqual({ provider: 'melious', model: 'gemma-4-31b:speed' });
-    expect(UNIFIED_GEMMA_CHAIN[2]).toBe(LOOP_SYNTH_FALLBACK);
+    expect(UNIFIED_GEMMA_CHAIN[2]).toEqual({
+      provider: LOOP_SYNTH_FALLBACK.provider,
+      model: LOOP_SYNTH_FALLBACK.model,
+    });
     expect(UNIFIED_GEMMA_CHAIN).toHaveLength(3);
     for (const entry of UNIFIED_GEMMA_CHAIN) expect(entry.provider).not.toBe('cortecs');
   });

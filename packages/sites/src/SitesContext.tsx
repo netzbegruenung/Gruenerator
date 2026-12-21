@@ -27,8 +27,26 @@ export interface SitesAssistantTarget {
   siteId: string;
   /** Viewers get no chat; publishing through it is for admins (the server checks again). */
   role: 'admin' | 'editor';
-  /** Read on every send: the page shown and the block/card selected, by id. */
-  getSelection: () => { pageId: string | null; blockId: string | null; itemId: string | null };
+  /**
+   * Read on every send: the page shown and the block/card selected, by id — or, in the article
+   * editor, the article. May wait, so the article editor can save its draft first.
+   */
+  getSelection: () => SitesAssistantSelection | Promise<SitesAssistantSelection>;
+}
+
+export interface SitesAssistantSelection {
+  pageId: string | null;
+  blockId: string | null;
+  itemId: string | null;
+  postId?: string | null;
+}
+
+/** What the article editor needs from the chat around it (inside `Provider`). */
+export interface SitesAssistantControls {
+  /** An answer is being written. */
+  running: boolean;
+  /** Puts a text into the composer, to be sent or changed. */
+  prefill: (text: string) => void;
 }
 
 /**
@@ -38,7 +56,10 @@ export interface SitesAssistantTarget {
  */
 export interface SitesAssistant {
   Provider: ComponentType<SitesAssistantTarget & { children: ReactNode }>;
-  Panel: ComponentType;
+  /** The thread; `openingQuestions` replaces the site editor's start suggestions. */
+  Panel: ComponentType<{ openingQuestions?: readonly string[] }>;
+  /** Hook, only inside `Provider`; null while the chat is not ready. */
+  useControls: () => SitesAssistantControls | null;
 }
 
 export interface SitesContextValue {
@@ -50,6 +71,31 @@ export interface SitesContextValue {
   collaboration: CollaborationConfig;
   /** The KI-Seitenleiste; without it the editor has no „Chat“ tab. */
   assistant?: SitesAssistant | null;
+  /** Opens the host's support (Einstellungen › Hilfe › Support); without it the row is left out. */
+  openSupport?: (() => void) | null;
+  /** The app's native editor bar, when the page runs in its WebView; see `SitesNativeEditorBar`. */
+  nativeEditorBar?: SitesNativeEditorBar | null;
+}
+
+/** What the editor reports to a native editor bar, and what its buttons do. */
+export interface SitesNativeEditorBarOptions {
+  /** null: report nothing (yet). */
+  title: string | null;
+  canEdit: boolean;
+  onRename: (title: string) => void;
+  history?: { canUndo: boolean; canRedo: boolean; undo: () => void; redo: () => void };
+  onShare?: () => void;
+  actions?: readonly { id: string; label: string; destructive?: boolean; run: () => void }[];
+  primaryAction?: { id: string; label: string; disabled?: boolean; run: () => void };
+}
+
+/**
+ * The host app draws the editor's top bar natively (title, undo, publish, a "…" menu). `enabled`
+ * is fixed for the page's lifetime; the editor hides its own bar exactly then.
+ */
+export interface SitesNativeEditorBar {
+  enabled: boolean;
+  useBar: (options: SitesNativeEditorBarOptions) => unknown;
 }
 
 const SitesContext = createContext<SitesContextValue | null>(null);
@@ -66,11 +112,33 @@ export function SitesProvider({
   reportError,
   collaboration,
   assistant = null,
+  openSupport = null,
+  nativeEditorBar = null,
   children,
 }: SitesProviderProps) {
   const value = useMemo<SitesContextValue>(
-    () => ({ basePath, auth, login, logout, reportError, collaboration, assistant }),
-    [basePath, auth, login, logout, reportError, collaboration, assistant]
+    () => ({
+      basePath,
+      auth,
+      login,
+      logout,
+      reportError,
+      collaboration,
+      assistant,
+      openSupport,
+      nativeEditorBar,
+    }),
+    [
+      basePath,
+      auth,
+      login,
+      logout,
+      reportError,
+      collaboration,
+      assistant,
+      openSupport,
+      nativeEditorBar,
+    ]
   );
 
   return <SitesContext.Provider value={value}>{children}</SitesContext.Provider>;
@@ -88,6 +156,14 @@ export function useSitesAssistant(): SitesAssistant | null {
   return useSitesContext().assistant ?? null;
 }
 
+export function useSitesNativeEditorBar(): SitesNativeEditorBar | null {
+  return useSitesContext().nativeEditorBar ?? null;
+}
+
+export function useSitesSupport(): (() => void) | null {
+  return useSitesContext().openSupport ?? null;
+}
+
 export function useSitesBasePath(): string {
   return useSitesContext().basePath;
 }
@@ -99,7 +175,11 @@ export function useSitesPaths() {
     () => ({
       overview: basePath,
       create: `${basePath}/erstellen`,
+      chatbot: (slug: string) => `${basePath}/chatbots/${encodeURIComponent(slug)}`,
       site: (handle: string) => `${basePath}/${encodeURIComponent(handle)}`,
+      blog: (handle: string) => `${basePath}/${encodeURIComponent(handle)}/blog`,
+      article: (handle: string, postId: string) =>
+        `${basePath}/${encodeURIComponent(handle)}/blog/${encodeURIComponent(postId)}`,
     }),
     [basePath]
   );

@@ -1,12 +1,12 @@
 import { groupContentKey } from '@gruenerator/shared/groups';
 import { useQueryClient } from '@tanstack/react-query';
-import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
 import { SheetHeader } from '../../../../components/projekte/SheetHeader';
+import { useDiscardGuard } from '../../../../hooks/useDiscardGuard';
 import { useTheme } from '../../../../hooks/useTheme';
 import { getGlobalApiClient } from '../../../../services/api';
 import { useNoticeStore } from '../../../../stores/noticeStore';
@@ -31,6 +31,10 @@ export default function ProjektTextScreen() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // Ask before swipe-down / Abbrechen / Android back throws away input.
+  const dirty = title.trim().length > 0 || text.trim().length > 0;
+  const release = useDiscardGuard(dirty);
+
   const canSave = title.trim().length > 0 && text.trim().length > 0 && !busy && !!id;
 
   const save = async () => {
@@ -43,7 +47,7 @@ export default function ProjektTextScreen() {
         groupId: id,
       });
       void queryClient.invalidateQueries({ queryKey: groupContentKey(id) });
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      release();
       router.back();
     } catch (err) {
       useNoticeStore

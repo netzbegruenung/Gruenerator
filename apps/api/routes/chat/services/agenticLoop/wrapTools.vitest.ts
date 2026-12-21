@@ -299,7 +299,7 @@ describe('wrapToolsForLoop', () => {
     // without loosening the cap that protects every other tool.
     const { ctx } = makeCtx({
       perCallTimeoutMs: 20,
-      perCallTimeoutOverridesMs: { research: 400 },
+      perCallTimeoutFor: (name) => (name === 'research' ? 400 : null),
     });
     const tools = wrapToolsForLoop(
       {
@@ -766,6 +766,18 @@ describe('wrapToolsForLoop — Browser-Werkzeug-Gate (check_sharepic)', () => {
     expect(held).toEqual([
       { toolName: 'check_sharepic', stepId: 'call_9', args: { variantId: 'v1' } },
     ]);
+  });
+
+  it("'server' ⇒ das Werkzeug läuft hier, mit Karte und Schritt", async () => {
+    const { ctx, steps } = makeCtx({ clientToolGate: { hold: async () => 'server' as const } });
+    const execute = vi.fn(async () => ({ ergebnis: 'Summe: 42' }));
+    const tools = wrapToolsForLoop({ tabelle_auswerten: { execute } } as unknown as ToolSet, ctx);
+
+    expect(await run(tools, 'tabelle_auswerten', { auftrag: 'Summe' })).toEqual({
+      ergebnis: 'Summe: 42',
+    });
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(steps).toHaveLength(1);
   });
 
   it('gibt einen Gate-Fehler als Ergebnis ans Modell zurück', async () => {

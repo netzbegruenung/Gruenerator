@@ -9,7 +9,6 @@ import {
 } from '@gruenerator/shared/groups';
 import { formatRelativeTime } from '@gruenerator/shared/utils';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -18,7 +17,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { useNoticeStore } from '../../stores/noticeStore';
 import { BODY_FONT, colors } from '../../theme';
 import { MenuActionSheet } from '../chat/MenuActionSheet';
-import { SHEET_HANDOFF_MS } from '../common/CreateMenuSheet';
+import { SHEET_HANDOFF_MS } from '../common/sheetHandoff';
 
 import { buildCloudSourceActions, DETACH_SOURCE_ID, SYNC_SOURCE_ID } from './cloudSourcesMenu';
 import { useProjekteTone } from './projekteTone';
@@ -67,14 +66,14 @@ export function ProjectCloudSourcesCard({
   const canEdit = isAdmin && !archived;
   if (sources.length === 0 && !canEdit) return null;
 
-  // Erfolg spürt man (Haptik), die Zeile zeigt das Ergebnis; nur Fehler und Lücken melden sich.
+  // Die Zeile zeigt das Ergebnis; nur Fehler und Lücken melden sich.
   const runSync = (source: GroupCloudSource) =>
     sync.mutate(source.id, {
       onSuccess: (result) => {
         if (result.source.lastError) notice('error', result.source.lastError);
         else if (result.summary.failed > 0 || result.summary.pending > 0) {
           notice('warning', cloudSyncSummaryText(result.summary));
-        } else void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        }
       },
       onError: (error: Error) => notice('error', error.message),
     });
@@ -87,8 +86,6 @@ export function ProjectCloudSourcesCard({
         style: 'destructive',
         onPress: () =>
           detach.mutate(source.id, {
-            onSuccess: () =>
-              void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
             onError: (error: Error) => notice('error', error.message),
           }),
       },

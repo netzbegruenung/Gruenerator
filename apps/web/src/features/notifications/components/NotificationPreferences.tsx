@@ -1,10 +1,11 @@
 import { type NotificationLevel, type NotificationType } from '@gruenerator/contracts';
+import { NOTIFICATION_LEVEL_OPTIONS } from '@gruenerator/shared/settings';
 import { Switch, Skeleton } from '@gruenerator/ui';
 import { Bell, Mail, Smartphone } from 'lucide-react';
 import React from 'react';
 
 import { useNotificationPreferences } from '../hooks/useNotificationPreferences';
-import { LEVEL_OPTIONS, RAW_TYPE_META, getRawTypesByGroup } from '../notificationPreferenceMeta';
+import { RAW_TYPE_META, getRawTypesByGroup } from '../notificationPreferenceMeta';
 import { CHANNEL_ORDER } from '../types/preferences';
 
 import type { NotificationChannel } from '../types/preferences';
@@ -90,7 +91,7 @@ const NotificationPreferences: React.FC<NotificationPreferencesProps> = ({
               onChange={(value) => {
                 if (!isApplyingLevel && value !== 'custom') void handleSelectLevel(value);
               }}
-              options={LEVEL_OPTIONS.map(({ value, label }) => ({ value, label }))}
+              options={NOTIFICATION_LEVEL_OPTIONS.map(({ value, label }) => ({ value, label }))}
             />
           </SettingsRow>
         </SettingsSection>

@@ -1,6 +1,7 @@
-import { Button } from '@gruenerator/ui';
+import { Button, Switch, useConfirm } from '@gruenerator/ui';
 import {
   useDeleteShareLink,
+  useSetShareLinkMcpEnabled,
   useTestConnection,
   useUpdateShareLinkPassword,
   connectionErrorMessage,
@@ -9,12 +10,12 @@ import {
   WolkeFolderBrowser,
   type ShareLink,
 } from '@gruenerator/wolke';
-import { useState, useEffect, useRef, useMemo, type FormEvent } from 'react';
+import { useState, useMemo, type FormEvent } from 'react';
 import { FiChevronDown, FiExternalLink, FiLock, FiTrash2, FiUsers, FiWifi } from 'react-icons/fi';
 
 import ShareWolkeLinkDialog from './ShareWolkeLinkDialog';
 
-import SettingsListRow from '@/features/settings/components/SettingsListRow';
+import SettingsListRow, { ROW_TEXT_INDENT } from '@/features/settings/components/SettingsListRow';
 import { cn } from '@/utils/cn';
 
 interface WolkeConnectionCardProps {
@@ -25,15 +26,15 @@ interface WolkeConnectionCardProps {
 
 const WolkeConnectionCard = ({ shareLink, onSuccess, onError }: WolkeConnectionCardProps) => {
   const [expanded, setExpanded] = useState(false);
-  const [deleteArmed, setDeleteArmed] = useState(false);
+  const confirm = useConfirm();
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [newPassword, setNewPassword] = useState('');
-  const deleteTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const deleteMutation = useDeleteShareLink();
   const testMutation = useTestConnection();
   const passwordMutation = useUpdateShareLinkPassword();
+  const mcpMutation = useSetShareLinkMcpEnabled();
 
   const parsed = useMemo(
     () => (shareLink.share_link ? parseShareLink(shareLink.share_link) : null),
@@ -44,10 +45,6 @@ const WolkeConnectionCard = ({ shareLink, onSuccess, onError }: WolkeConnectionC
   const dateAdded = shareLink.created_at
     ? new Date(shareLink.created_at).toLocaleDateString('de-DE')
     : null;
-
-  useEffect(() => {
-    return () => clearTimeout(deleteTimerRef.current);
-  }, []);
 
   const handleTest = async () => {
     try {
@@ -96,20 +93,38 @@ const WolkeConnectionCard = ({ shareLink, onSuccess, onError }: WolkeConnectionC
     if (newPassword) void savePassword(newPassword);
   };
 
-  const handleDelete = async () => {
-    if (!deleteArmed) {
-      setDeleteArmed(true);
-      clearTimeout(deleteTimerRef.current);
-      deleteTimerRef.current = setTimeout(() => setDeleteArmed(false), 3000);
-      return;
+  const handleMcpChange = async (enabled: boolean) => {
+    try {
+      await mcpMutation.mutateAsync({ id: shareLink.id, enabled });
+      onSuccess?.(
+        enabled
+          ? 'Der Ordner ist jetzt über MCP abrufbar.'
+          : 'Der Ordner ist nicht mehr über MCP abrufbar.'
+      );
+    } catch (error) {
+      onError?.(
+        'Fehler beim Speichern: ' + (error instanceof Error ? error.message : String(error))
+      );
     }
+  };
+
+  const handleDelete = async () => {
+    const confirmed = await confirm({
+      title: `Verbindung zu „${displayName}“ entfernen?`,
+      description:
+        'Die Dateien bleiben in der Wolke. Projekte verlieren den Zugriff über diese Verbindung.',
+      confirmLabel: 'Entfernen',
+    });
+    if (!confirmed) return;
 
     try {
       await deleteMutation.mutateAsync(shareLink.id);
+      onSuccess?.('Verbindung entfernt.');
     } catch (error) {
-      onError?.('Fehler beim Löschen: ' + (error instanceof Error ? error.message : String(error)));
+      onError?.(
+        'Fehler beim Entfernen: ' + (error instanceof Error ? error.message : String(error))
+      );
     }
-    setDeleteArmed(false);
   };
 
   return (
@@ -194,20 +209,32 @@ const WolkeConnectionCard = ({ shareLink, onSuccess, onError }: WolkeConnectionC
           <Button
             variant="ghost"
             size="icon"
-            className={cn(
-              'h-9 w-9 pointer-coarse:size-11',
-              deleteArmed && 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20'
-            )}
+            className="h-9 w-9 pointer-coarse:size-11"
             onClick={handleDelete}
             disabled={deleteMutation.isPending}
-            title={deleteArmed ? 'Nochmal klicken zum Löschen' : 'Löschen'}
-            aria-label={deleteArmed ? 'Nochmal klicken zum Löschen' : 'Löschen'}
+            title="Verbindung entfernen"
+            aria-label={`Verbindung zu „${displayName}“ entfernen`}
           >
             <FiTrash2 className="w-4 h-4" />
           </Button>
         </>
       }
     >
+      <div className={cn(ROW_TEXT_INDENT, 'flex items-center justify-between gap-sm')}>
+        <label
+          htmlFor={`wolke-mcp-${shareLink.id}`}
+          className="text-[13px] text-grey-600 dark:text-grey-400"
+        >
+          <span className="text-foreground">Über MCP abrufbar</span> · Claude, ChatGPT und andere
+          KI-Apps dürfen diesen Ordner über deinen Grünerator-Zugang lesen.
+        </label>
+        <Switch
+          id={`wolke-mcp-${shareLink.id}`}
+          checked={shareLink.mcp_enabled === true}
+          disabled={mcpMutation.isPending}
+          onCheckedChange={(checked) => void handleMcpChange(checked)}
+        />
+      </div>
       {passwordOpen && (
         <form
           id={`wolke-password-${shareLink.id}`}

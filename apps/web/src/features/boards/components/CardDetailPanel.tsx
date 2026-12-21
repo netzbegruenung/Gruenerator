@@ -57,6 +57,7 @@ import { parseLocalDate, RECURRENCE_OPTIONS } from '../utils/recurrence';
 import { CardActivity } from './CardActivity';
 import { CardChecklists } from './CardChecklists';
 import { CardComments } from './CardComments';
+import { CardCustomFields } from './CardCustomFields';
 import { CardDescription } from './CardDescription';
 import { CardFiles } from './CardFiles';
 import { MemberPicker } from './MemberPicker';
@@ -181,8 +182,6 @@ interface CardDetailPanelProps {
   currentUserAvatarRobotId?: number;
   onPrevCard?: () => void;
   onNextCard?: () => void;
-  // Grünerator-Spalte run button is expert-only.
-  expertMode?: boolean;
   /** Board has a Gantt view: offer the end of the card's span (#6306). */
   showEndDate?: boolean;
 }
@@ -204,7 +203,6 @@ export const CardDetailPanel = memo(function CardDetailPanel({
   currentUserAvatarRobotId = 1,
   onPrevCard,
   onNextCard,
-  expertMode = false,
   showEndDate = false,
 }: CardDetailPanelProps) {
   const navigate = useNavigate();
@@ -763,6 +761,7 @@ export const CardDetailPanel = memo(function CardDetailPanel({
                               ) : (
                                 <RobotAvatar
                                   robotId={a.avatarRobotId ?? 1}
+                                  userId={a.id || null}
                                   displayName={a.name}
                                   sizePx={20}
                                   className="w-5 h-5 shrink-0"
@@ -1083,12 +1082,21 @@ export const CardDetailPanel = memo(function CardDetailPanel({
                     )}
                   </div>
                 </div>
+
+                {/* Eigene Felder aus den Board-Einstellungen */}
+                <CardCustomFields
+                  fields={fields}
+                  row={row}
+                  onUpdateCell={onUpdateCell}
+                  rowClassName={propertyRow}
+                  labelClassName={propertyLabel}
+                />
               </div>
             </section>
 
             {/* Grünerator-Spalte — runs the configured Grünerator agent on this card.
-                Expert-only; renders nothing unless the card's status column carries an aiTask. */}
-            {expertMode && <AgentRunButton boardId={boardId} row={row} fields={fields} />}
+                Renders nothing unless the card's status column carries an aiTask. */}
+            <AgentRunButton boardId={boardId} row={row} fields={fields} />
 
             {/* Checklists */}
             <CardChecklists

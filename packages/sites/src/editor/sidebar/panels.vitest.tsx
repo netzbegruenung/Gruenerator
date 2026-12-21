@@ -17,9 +17,27 @@ vi.mock('../../SitesContext', () => ({
 import { BASE_DRAFT, blocksOf } from '../../draft/testDoc';
 import { useEditorStore } from '../../stores/editorStore';
 import { renderWithDraft } from '../../test/renderWithDraft';
+import { useCurrentPage } from '../useCurrentPage';
 
 import { BlocksPanel } from './BlocksPanel';
-import { PagePanel } from './PagePanel';
+import { BlockOutline, PagesMenu } from './PagePanel';
+
+/** The page bar's two menus side by side: the pages (with the shown page's settings) and the order. */
+function PagePanel({
+  selectedBlockId,
+  onSelectBlock,
+}: {
+  selectedBlockId: string | null;
+  onSelectBlock: (blockId: string) => void;
+}) {
+  const page = useCurrentPage();
+  return (
+    <>
+      <PagesMenu handle="vorschau" postsLive={0} onOpenBlog={null} />
+      <BlockOutline page={page} selectedBlockId={selectedBlockId} onSelectBlock={onSelectBlock} />
+    </>
+  );
+}
 
 const types = (ydoc: Parameters<typeof decodeSiteDraft>[0]) =>
   blocksOf(decodeSiteDraft(ydoc)).map((b) => b.type);
@@ -34,7 +52,7 @@ describe('PagePanel', () => {
       'listitem'
     );
     expect(items.map((li) => li.querySelector('[data-block-row]')?.textContent)).toEqual([
-      'Profil',
+      'Kopfbereich',
       'Über mich',
       'Hero-Bild',
       'Themen',
@@ -42,15 +60,22 @@ describe('PagePanel', () => {
       'InstagramAusgeblendet',
       'Kontakt',
     ]);
-    expect(screen.queryByRole('group', { name: 'Profil: Aktionen' })).toBeNull();
-    // Every block but the profile has a grip to drag it by.
-    expect(screen.queryByRole('button', { name: /^Profil verschieben/ })).toBeNull();
+    // The profile stays on top: no grip, no actions.
+    expect(screen.queryByRole('button', { name: 'Mehr zu: Kopfbereich' })).toBeNull();
+    expect(screen.getByText('immer oben')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Kopfbereich verschieben/ })).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Über mich verschieben, Position 2 von 7' })
     ).toBeInTheDocument();
-    const up = screen.getByRole('button', { name: 'Über mich nach oben' });
-    expect(up).toHaveAttribute('aria-disabled', 'true');
-    expect(up).toHaveAccessibleDescription('Das Profil bleibt oben');
+  });
+
+  it('keeps „Nach oben“ off right under the profile', async () => {
+    const { user } = renderWithDraft(<PagePanel selectedBlockId={null} onSelectBlock={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Mehr zu: Über mich' }));
+    expect(screen.getByRole('menuitem', { name: 'Nach oben' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
   });
 
   it('moves, hides and duplicates through the draft operations', async () => {
@@ -60,54 +85,46 @@ describe('PagePanel', () => {
     );
     const before = types(ydoc);
 
-    await user.click(screen.getByRole('button', { name: 'Über mich nach unten' }));
+    const more = async (label: string, item: string) => {
+      await user.click(screen.getByRole('button', { name: `Mehr zu: ${label}` }));
+      await user.click(screen.getByRole('menuitem', { name: item }));
+    };
+
+    await more('Über mich', 'Nach unten');
     expect(types(ydoc).slice(0, 3)).toEqual([before[0], before[2], before[1]]);
 
-    await user.click(screen.getByRole('button', { name: 'Themen ausblenden' }));
+    await user.click(screen.getByRole('button', { name: 'Ausblenden: Themen' }));
     expect(blocksOf(decodeSiteDraft(ydoc)).find((b) => b.type === 'themes')?.hidden).toBe(true);
-    expect(screen.getByRole('button', { name: 'Themen einblenden' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Einblenden: Themen' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Themen doppeln' }));
+    await more('Themen', 'Duplizieren');
     expect(types(ydoc).filter((t) => t === 'themes')).toHaveLength(2);
     expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('group', { name: 'Themen 2: Aktionen' })).toBeInTheDocument();
-    // Contact exists once per page: no second one, and the button says why.
-    const dup = screen.getByRole('button', { name: 'Kontakt doppeln' });
-    expect(dup).toHaveAttribute('aria-disabled', 'true');
-    expect(dup).toHaveAccessibleDescription('Gibt es nur einmal pro Seite');
-    await user.click(dup);
-    expect(types(ydoc).filter((t) => t === 'contact')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Mehr zu: Themen 2' })).toBeInTheDocument();
+    // Contact exists once per page: no second one.
+    await user.click(screen.getByRole('button', { name: 'Mehr zu: Kontakt' }));
+    expect(screen.getByRole('menuitem', { name: 'Duplizieren' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
   });
 
   it('deletes only after the confirmation', async () => {
     const { user, ydoc } = renderWithDraft(
       <PagePanel selectedBlockId={null} onSelectBlock={() => {}} />
     );
-    await user.click(screen.getByRole('button', { name: 'Hero-Bild löschen' }));
+    await user.click(screen.getByRole('button', { name: 'Mehr zu: Hero-Bild' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Baustein löschen' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Hero-Bild löschen?' });
     expect(types(ydoc)).toContain('heroImage');
     await user.click(within(dialog).getByRole('button', { name: 'Löschen' }));
     expect(types(ydoc)).not.toContain('heroImage');
   });
 
-  it('keeps focus on a move button that reaches the end of the list', async () => {
-    const { user, ydoc } = renderWithDraft(
-      <PagePanel selectedBlockId={null} onSelectBlock={() => {}} />
-    );
-    const last = blocksOf(decodeSiteDraft(ydoc)).at(-2);
-    const label = last?.type === 'socialFeed' ? 'Instagram' : '';
-    const down = screen.getByRole('button', { name: `${label} nach unten` });
-    await user.click(down);
-    expect(screen.getByRole('button', { name: `${label} nach unten` })).toHaveFocus();
-    expect(screen.getByRole('button', { name: `${label} nach unten` })).toHaveAttribute(
-      'aria-disabled',
-      'true'
-    );
-  });
-
   it('moves focus to the next row after a delete', async () => {
     const { user } = renderWithDraft(<PagePanel selectedBlockId={null} onSelectBlock={() => {}} />);
-    await user.click(screen.getByRole('button', { name: 'Hero-Bild löschen' }));
+    await user.click(screen.getByRole('button', { name: 'Mehr zu: Hero-Bild' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Baustein löschen' }));
     await user.click(
       within(screen.getByRole('alertdialog', { name: 'Hero-Bild löschen?' })).getByRole('button', {
         name: 'Löschen',
@@ -152,6 +169,7 @@ describe('BlocksPanel', () => {
       'Fragen und Antworten',
       'Aktionen',
       'Aufruf-Band',
+      'Neueste Artikel',
       'Instagram',
       'Kontakt',
     ];
@@ -180,6 +198,35 @@ describe('BlocksPanel', () => {
     expect(types(ydoc).at(-1)).toBe('about');
   });
 
+  it('swaps the look of the head on the home page instead of adding one', async () => {
+    const { user, ydoc } = renderWithDraft(
+      <BlocksPanel selectedBlockId={null} onAdded={() => {}} />
+    );
+    const head = screen.getByRole('list', { name: 'Kopfbereich' });
+    expect(within(head).getByRole('button', { name: /^Porträt/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await user.click(within(head).getByRole('button', { name: /^Karte/ }));
+    expect(within(head).getByRole('button', { name: /^Karte/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    const heads = blocksOf(decodeSiteDraft(ydoc)).filter((b) => b.type === 'hero');
+    expect(heads).toHaveLength(1);
+    expect(heads[0]).toMatchObject({ layout: 'karte' });
+  });
+
+  it('offers no head on a further page', () => {
+    useEditorStore.setState({ pageId: 'p2' });
+    renderWithDraft(
+      <BlocksPanel selectedBlockId={null} onAdded={() => {}} />,
+      withPages(further('p2', 'themen', 'Themen'))
+    );
+    expect(screen.queryByRole('list', { name: 'Kopfbereich' })).toBeNull();
+    useEditorStore.setState({ pageId: null });
+  });
+
   it('adds at the place picked with „+“, ahead of the selection, and names it', async () => {
     const [hero, about] = blocksOf(BASE_DRAFT);
     useEditorStore.getState().insertAfter(hero!.id);
@@ -187,7 +234,7 @@ describe('BlocksPanel', () => {
       const { user, ydoc } = renderWithDraft(
         <BlocksPanel selectedBlockId={about?.id ?? null} onAdded={() => {}} />
       );
-      expect(screen.getByText(/Neue Bausteine kommen hinter „Profil“/)).toBeInTheDocument();
+      expect(screen.getByText(/Neue Bausteine kommen hinter „Kopfbereich“/)).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: /^Zitat/ }));
       expect(types(ydoc)[1]).toBe('quote');
     } finally {
@@ -197,7 +244,7 @@ describe('BlocksPanel', () => {
 
   it('offers no hero and greys out types at their limit', () => {
     renderWithDraft(<BlocksPanel selectedBlockId={null} onAdded={() => {}} />);
-    expect(screen.queryByRole('button', { name: /^Profil/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Kopfbereich/ })).toBeNull();
     expect(screen.getByRole('button', { name: /^Kontakt/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: /^Themen/ })).toBeEnabled();
   });
@@ -285,7 +332,7 @@ describe('PagePanel pages', () => {
     expect(screen.getByLabelText('Titel der Unterseite')).toHaveValue('Über mich');
     expect(screen.getByLabelText('Pfad')).toHaveValue('ueber-mich');
     // The outline now lists the further page's blocks only.
-    expect(screen.queryByRole('button', { name: 'Profil' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Kopfbereich' })).toBeNull();
   });
 
   it('adds a page from a template after the current page and switches to it', async () => {
@@ -329,7 +376,7 @@ describe('PagePanel pages', () => {
     await user.clear(slug);
     await user.type(slug, 'impressum');
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Diesen Pfad belegt schon das Impressum oder der Datenschutz'
+      'Diesen Pfad belegen schon Impressum, Datenschutz oder das Blog'
     );
     expect(slug).toBeInvalid();
     expect(stored()).not.toBe('impressum');
@@ -407,7 +454,7 @@ describe('BlocksPanel on a further page', () => {
       <BlocksPanel selectedBlockId={text.id} onAdded={() => {}} />,
       withPages(further('p2', 'ueber-mich', 'Über mich', [text]))
     );
-    expect(screen.queryByRole('button', { name: /^Profil/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Kopfbereich/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: /^Zitat/ }));
     const pages = decodeSiteDraft(ydoc).pages;
     expect(pages[1]?.blocks.map((b) => b.type)).toEqual(['text', 'quote']);

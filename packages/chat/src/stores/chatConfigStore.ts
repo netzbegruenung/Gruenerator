@@ -348,6 +348,8 @@ export interface ResolvedEndpoints {
   feedback: string;
   /** 👍/👎 on a message a Friend wrote on its own (no Langfuse trace). */
   friendFeedback: string;
+  /** Kopiert, im Editor geöffnet, heruntergeladen: Signale zu einem Friend-Vorschlag. */
+  friendSignal: string;
   /** MCP-Apps widget bridge base (read-resource / tools/call / resources/*). */
   mcpApps: string;
   /** Connected MCP servers; the grant card posts to `<base>/<id>/tool-grant`. */
@@ -397,6 +399,8 @@ export interface ChatRequestContext {
   currentCanvas?: CurrentCanvas;
   /** The Website open in the Sites editor and its selection (KI-Seitenleiste). */
   currentSite?: CurrentSite;
+  /** The site creator: the chat leads through a new Website. */
+  siteCreate?: boolean;
 }
 
 export type ChatRequestContextProvider = () => Promise<ChatRequestContext> | ChatRequestContext;
@@ -524,6 +528,7 @@ const DEFAULT_ENDPOINTS: ResolvedEndpoints = {
   chatConfirm: '/api/chat-service/confirm',
   feedback: '/api/chat-service/feedback',
   friendFeedback: '/api/friends/feedback',
+  friendSignal: '/api/friends/signal',
   mcpApps: '/api/mcp-apps',
   mcpServers: '/api/mcp/servers',
   streams: '/api/chat-service/streams',

@@ -139,7 +139,8 @@ export function useSiteLocale(): SupportedLocale {
   return current?.locale ?? user?.locale ?? 'de-DE';
 }
 
-function useSiteMutations() {
+/** The site mutations, without an open site: the editor reads them through `useSite`, the overview directly. */
+export function useSiteMutations() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
@@ -206,6 +207,34 @@ function useSiteMutations() {
     onSuccess: storeSite,
   });
 
+  const renameMutation = useMutation({
+    // Callers surface errors themselves; the app-wide mutation toast would show a second one.
+    meta: { silent: true },
+    mutationFn: async ({ id, title }: { id: string; title: string }) => {
+      const res = await getContractsClient().sites.renameSite({
+        params: { id },
+        body: { site_title: title },
+      });
+      if (res.status !== 200) throw toApiError(res);
+      return res.body.site;
+    },
+    onSuccess: storeSite,
+  });
+
+  const duplicateMutation = useMutation({
+    // Callers surface errors themselves; the app-wide mutation toast would show a second one.
+    meta: { silent: true },
+    mutationFn: async (id: string) => {
+      const res = await getContractsClient().sites.duplicateSite({ params: { id }, body: {} });
+      if (res.status !== 200) throw toApiError(res);
+      return res.body.site;
+    },
+    // Only the list: the copy's role and project come with it, not with the returned row.
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: SITE_LIST_KEY });
+    },
+  });
+
   const deleteMutation = useMutation({
     // Callers surface errors themselves; the app-wide mutation toast would show a second one.
     meta: { silent: true },
@@ -224,6 +253,8 @@ function useSiteMutations() {
     updateSite: updateMutation.mutateAsync,
     togglePublish: publishMutation.mutateAsync,
     deleteSite: deleteMutation.mutateAsync,
+    renameSite: renameMutation.mutateAsync,
+    duplicateSite: duplicateMutation.mutateAsync,
     isCreating: createMutation.isPending,
     isUpdating: updateMutation.isPending,
     isPublishing: publishMutation.isPending,

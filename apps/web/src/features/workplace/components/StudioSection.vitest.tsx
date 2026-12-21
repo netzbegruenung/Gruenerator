@@ -1,9 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SharepicPhone } from './StudioSection';
+import { SharepicPhone, StudioSection } from './StudioSection';
 
 import { type User, useAuthStore } from '@/stores/authStore';
+import { renderWithProviders } from '@/test-utils';
 
 let intersect: ((entries: { isIntersecting: boolean }[]) => void) | null = null;
 const play = vi.fn();
@@ -82,5 +83,21 @@ describe('SharepicPhone film (WCAG 2.2.2)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Film abspielen' }));
     expect(play).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('button', { name: 'Film anhalten' })).toBeInTheDocument();
+  });
+});
+
+describe('StudioSection', () => {
+  it('places one Office card between Sharepics and the video editor and links to Workplace from the section header', () => {
+    renderWithProviders(<StudioSection />);
+    const section = within(screen.getByRole('region', { name: 'Gestalte grüne Inhalte' }));
+    expect(
+      section.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+    ).toEqual(['Sharepics im Chat', 'Dein Office', expect.stringContaining('Video-Editor')]);
+    const workplaceLink = section.getByRole('link', { name: 'Zum Workplace' });
+    expect(workplaceLink).toHaveAttribute('href', '/workplace');
+    expect(
+      section.getByRole('heading', { level: 2 }).closest('[data-slot="section-header"]')
+    ).toContainElement(workplaceLink);
+    expect(section.queryByRole('link', { name: 'Zum Studio' })).not.toBeInTheDocument();
   });
 });

@@ -18,7 +18,13 @@ vi.mock('../../services/document-services/DocumentSearchService/index.js', () =>
   getQdrantDocumentService: () => ({ deleteUserDocuments: vi.fn() }),
 }));
 vi.mock('../../services/user/ProfileService.js', () => ({
-  getProfileService: () => ({ deleteProfile, updateProfile }),
+  getProfileService: () => ({
+    deleteProfile,
+    updateProfile,
+    getProfileById: vi.fn(async () => ({ id: 'user-1', user_defaults: {} })),
+    createProfile: vi.fn(async (p: unknown) => p),
+    getUserDefaults: vi.fn(() => ({})),
+  }),
 }));
 vi.mock('../../services/localization/localeCache.js', () => ({ setUserLocale: vi.fn() }));
 vi.mock('../../services/roles/instanceRoleAssignment.js', () => ({
@@ -96,6 +102,28 @@ function updateProfileWith(body: Record<string, unknown>): Promise<{ status: num
     body,
   });
 }
+
+describe('getUserDefaults — modelCostRestricted (F0-Feld)', () => {
+  type GetUserDefaults = (args: unknown) => Promise<{
+    status: number;
+    body: { modelCostRestricted?: boolean };
+  }>;
+
+  it('liefert modelCostRestricted immer false (F0-Feld, die Regel gibt es nicht mehr)', async () => {
+    const { modelCostPolicyFor, runWithModelCostPolicy } =
+      await import('../../services/ai/modelCostPolicy.js');
+    const handler = userProfileContractRouter.getUserDefaults as unknown as GetUserDefaults;
+    const args = { req: { user: { id: 'user-1' }, headers: {}, query: {} }, body: {} };
+
+    const de = await runWithModelCostPolicy(
+      modelCostPolicyFor({ instanceId: 'production', country: 'DE', userId: 'user-1' }),
+      () => handler(args)
+    );
+    expect(de.status).toBe(200);
+    expect(de.body.modelCostRestricted).toBe(false);
+    expect((await handler(args)).body.modelCostRestricted).toBe(false);
+  });
+});
 
 describe('updateProfile consent withdrawal', () => {
   it('drops the cached start suggestions when AI consent is withdrawn', async () => {

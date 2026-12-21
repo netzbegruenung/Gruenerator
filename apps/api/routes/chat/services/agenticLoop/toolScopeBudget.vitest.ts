@@ -59,7 +59,7 @@ afterAll(() => {
   env.ANTRAGSGRUEN_BOT_PASSWORD = agBotPassword;
 });
 
-function buildFor(userText: string, { sitesEntitled = false } = {}): ToolSet {
+function buildFor(userText: string, { sitesEntitled = false, siteCreate = false } = {}): ToolSet {
   const state = {
     userLocale: 'de-DE',
     intent: 'agentic',
@@ -68,6 +68,10 @@ function buildFor(userText: string, { sitesEntitled = false } = {}): ToolSet {
     // Die Sites-Gruppe montiert nur mit Freischaltung (wenige Konten). Die Budgets messen
     // ein gewöhnliches Konto; Vollständigkeit und Lader-Deckel laufen mit Freischaltung.
     sitesEntitled,
+    // Die `chatbot_*`-Werkzeuge der Gruppe kommen mit der Chatbot-Freischaltung dazu.
+    chatbotsEntitled: sitesEntitled,
+    // `site_skizze` gibt es nur im Website-Creator.
+    siteCreate,
   } as unknown as ChatGraphState;
   const { tools } = buildChatToolCatalog({
     agentConfig,
@@ -97,7 +101,7 @@ function tokensOf(tools: ToolSet, names: readonly string[]): number {
 
 describe('Werkzeugkatalog — Budget je Aufruf', () => {
   it('montiert jedes Werkzeug, das die zurückgestellte Gruppe nennt', () => {
-    const tools = buildFor(RECHERCHE_TURN, { sitesEntitled: true });
+    const tools = buildFor(RECHERCHE_TURN, { sitesEntitled: true, siteCreate: true });
     for (const group of DEFERRABLE_GROUPS) {
       for (const name of group.tools) {
         // Schlägt fehl, sobald ein Werkzeug umbenannt oder ausgebaut wurde —

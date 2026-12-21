@@ -37,8 +37,7 @@ jobs:
       # `gh pr merge --auto --squash`, which failed on every single patch PR
       # ("Auto merge is not allowed for this repository") because the repo has
       # allow_auto_merge disabled — so the job went red for free. It also used
-      # --squash, which this repo forbids: test-branch is long-lived and squash
-      # breaks commit identity across the master↔test-branch sync.
+      # --squash, which this repo forbids (regular merges only).
       # Re-enabling it needs BOTH: allow_auto_merge on the repo AND --merge.
 
       - name: Comment on minor updates

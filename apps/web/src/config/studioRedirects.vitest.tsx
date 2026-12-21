@@ -26,14 +26,22 @@ function renderFrom(from: string) {
   );
 }
 
-// Studio and Mediathek are one page, creation moved into the chat (11/2026).
-// The old addresses stay reachable for good: links, pinned tabs, search hits.
+// Studio and Mediathek became one page (11/2026), and with Office the Workplace
+// (12/2026). The old addresses stay reachable for good: links, pinned tabs,
+// search hits.
 describe('studio redirects', () => {
   it.each([
-    ['/studio/mediathek?typ=audio', '/studio?typ=audio'],
-    ['/media-library', '/studio'],
-    ['/studio/gallery', '/studio'],
-    ['/studio/freistellen', '/studio'],
+    ['/studio', '/workplace'],
+    ['/studio?typ=video', '/workplace?typ=video'],
+    ['/office', '/workplace'],
+    ['/docs', '/workplace?typ=doc'],
+    ['/sheets', '/workplace?typ=sheet'],
+    ['/presentations', '/workplace?typ=pres'],
+    ['/boards', '/workplace?typ=board'],
+    ['/studio/mediathek?typ=audio', '/workplace?typ=audio'],
+    ['/media-library', '/workplace'],
+    ['/studio/gallery', '/workplace'],
+    ['/studio/freistellen', '/workplace'],
     ['/studio/freitext', '/chat'],
     ['/studio/bild', '/chat'],
   ])('%s leads to %s', async (from, to) => {

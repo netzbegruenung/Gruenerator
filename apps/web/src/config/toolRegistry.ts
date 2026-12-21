@@ -20,7 +20,7 @@
 import { type InstanceChannel } from '@gruenerator/shared/instances';
 
 import { getIcon, type ActionIconName, type IconType, type NavigationIconName } from './icons';
-import { NEWSLETTER_SIGNUP_URL } from './newsletter';
+import { MCP_GUIDE_URL, NEWSLETTER_SIGNUP_URL } from './newsletter';
 
 import { PiGlobe, RiSpyLine } from '@/config/shellIcons.generated';
 
@@ -83,20 +83,27 @@ export interface ToolDefinition {
 // their own order (SEARCH_ORDER / MENU_ORDER below).
 const TOOLS = [
   {
-    id: 'office',
-    title: 'Office',
-    path: '/office',
-    icon: { navigation: 'desk' },
-    tile: { group: 'bereiche', description: 'Dokumente, Boards, Tabellen & Slides' },
-    // Deliberately a bare search id (not tool-office): it mirrors the
-    // favourites entry so featureIndex dedupes the two. The former per-type
-    // entries (docs, boards, sheets, presentations) are gone — their paths were
-    // mere redirects to /office, so a hit sent the user through a visible
-    // detour. Their synonyms live on here so "excel" or "kanban" still finds
-    // Office.
+    // The Workplace: Studio and Office on one page since 12/2026. Id `canvas` and
+    // search id `tool-studio` are F1 (pinned favourites, search history); the
+    // former `office` entry is an alias onto it (LEGACY_TOOL_ID_ALIASES). Its
+    // synonyms live on here so "excel" or "kanban" still finds the page.
+    id: 'canvas',
+    title: 'Workplace',
+    path: '/workplace',
+    icon: { navigation: 'workplace' },
+    tile: { group: 'bereiche', description: 'Designs, Dokumente, Boards & Videos' },
     search: {
-      subtitle: 'Dokumente, Boards, Tabellen & Präsentationen',
+      id: 'tool-studio',
+      subtitle: 'Sharepics, Dokumente, Tabellen, Boards & Videos',
       keywords: [
+        'workplace',
+        'studio',
+        'sharepic',
+        'bild',
+        'grafik',
+        'design',
+        'poster',
+        'kachel',
         'office',
         'docs',
         'dokumente',
@@ -129,20 +136,6 @@ const TOOLS = [
       ],
     },
     favourite: true,
-    theme: true,
-  },
-  {
-    id: 'canvas',
-    title: 'Studio',
-    path: '/studio',
-    icon: { navigation: 'sharepic' },
-    tile: { group: 'bereiche', description: 'Videos, Sharepics, KI-Bilder & Uploads' },
-    search: {
-      id: 'tool-studio',
-      subtitle: 'Sharepics, KI-Bilder & Videos',
-      keywords: ['studio', 'sharepic', 'bild', 'grafik', 'design', 'poster', 'kachel'],
-    },
-    favourite: { title: 'Bilder & Videos' },
     theme: true,
   },
   {
@@ -336,8 +329,8 @@ const TOOLS = [
   },
   {
     id: 'mcp',
-    title: 'Apps & MCP',
-    path: '/apps',
+    title: 'MCP-Server',
+    href: MCP_GUIDE_URL,
     icon: { actions: 'link' },
     menuItem: { description: 'ChatGPT & Co verbinden' },
   },
@@ -491,11 +484,11 @@ const TOOLS = [
       keywords: ['parteitag', 'ldk', 'bdk', 'rede', 'reel'],
     },
   },
-  // The Mediathek is the /studio page now; kept for its search hit (F1 id).
+  // The Mediathek is the Workplace now; kept for its search hit (F1 id).
   {
     id: 'mediathek',
     title: 'Mediathek',
-    path: '/studio',
+    path: '/workplace',
     icon: { navigation: 'mediathek' },
     search: {
       id: 'tool-mediathek',
@@ -546,12 +539,12 @@ export interface OfficeSuiteActionDefinition {
   create: OfficeCreateKind;
 }
 
-// The /office create tiles are actions, not navigable tools (no route of their
-// own), so they live outside TOOLS — which also keeps their ids ('docs',
-// 'boards', …) from colliding with ToolId while the same strings serve as
-// legacy favourite aliases below. "Vorlagen" opens the template gallery; the
-// rest create an empty resource and open its editor (see DocsPage's
-// officeToolStrip). The id doubles as the TOOL_THEME key.
+// The office create actions are not navigable tools (no route of their own), so
+// they live outside TOOLS — which also keeps their ids ('docs', 'boards', …) from
+// colliding with ToolId while the same strings serve as legacy favourite aliases
+// below. "Vorlagen" opens the template gallery; the rest create an empty
+// resource and open its editor (see useOfficeCreate and useWorkplaceActions).
+// The id doubles as the TOOL_THEME key.
 const OFFICE_SUITE_ACTIONS = [
   {
     id: 'vorlagen',
@@ -613,10 +606,12 @@ export type ToolSearchId = SearchIdOf<(typeof TOOLS)[number]>;
 // (office unification; Gruppen → Spaces → Projekte), and
 // LEGACY_FAVOURITE_ITEMS keeps not-yet-migrated pins resolving in the sidebar.
 export const LEGACY_TOOL_ID_ALIASES: Record<string, ToolId> = {
-  docs: 'office',
-  boards: 'office',
-  sheets: 'office',
-  presentations: 'office',
+  // Studio and Office became the Workplace (12/2026), which kept the Studio's id.
+  office: 'canvas',
+  docs: 'canvas',
+  boards: 'canvas',
+  sheets: 'canvas',
+  presentations: 'canvas',
   notebooks: 'wissen',
   gruppen: 'projekte',
   spaces: 'projekte',
@@ -631,7 +626,7 @@ export const LEGACY_TOOL_ID_ALIASES: Record<string, ToolId> = {
 // Legacy ids kept ONLY so already-pinned favourites still resolve — they are
 // part of the sidebar resolution map but never of the visible default set, so
 // the global search never surfaces them (their paths are mere redirects to
-// /office respectively the Notebooks in the Marktplatz). Includes the former ids of the /projekte tool
+// the Workplace respectively the Notebooks in the Marktplatz). Includes the former ids of the /projekte tool
 // (Gruppen → Spaces → Projekte renames).
 const LEGACY_FAVOURITE_ITEMS: readonly {
   id: string;
@@ -659,7 +654,7 @@ const LEGACY_FAVOURITE_ITEMS: readonly {
   // The Grüneratoren tile left the Arbeiten strip for the Marktplatz (the overview is in the sidebar).
   { id: 'agents', title: 'Grüneratoren', path: '/grueneratoren', icon: { component: RiSpyLine } },
   // The Mediathek tile left with the merge into the /studio page (11/2026).
-  { id: 'mediathek', title: 'Mediathek', path: '/studio', icon: { navigation: 'mediathek' } },
+  { id: 'mediathek', title: 'Mediathek', path: '/workplace', icon: { navigation: 'mediathek' } },
   // KI-Schnitt and Parteitage left with the Studio's „Weitere Werkzeuge" menu (11/2026).
   {
     id: 'studio-ki-schnitt',
@@ -718,7 +713,6 @@ const SEARCH_ORDER = [
   'tool-zeichenzaehler',
   'tool-uebersetzer',
   'tool-vorlagen',
-  'office',
   'tool-notebooks',
   'tool-chat',
   'tool-suche',

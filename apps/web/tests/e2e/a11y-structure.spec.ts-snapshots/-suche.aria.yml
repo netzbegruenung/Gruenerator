@@ -2,11 +2,11 @@
   - heading "Grünerator Suche" [level=1]
   - paragraph: KI-gestützte Recherche in Grünen Quellen und dem Web
   - textbox "Nachricht an den Grünerator":
-    - /placeholder: Nachricht schreiben...
+    - /placeholder: Grünerator schreiben…
   - button "Aktionen und Modus"
   - button "🚲 Verkehrswende in Kommunen"
   - button "🌍 Klimaschutz für Kommunen"
   - button "⚡ Energiewende aktuell"
-  - 'button "Modell wählen: Auto (automatisch, empfohlen)"'
+  - 'button "Modell wählen: Ausgewogen"'
   - button "Diktat starten"
   - paragraph: KI-Systeme können Fakten falsch interpretieren. Bitte prüfe die Quellen.

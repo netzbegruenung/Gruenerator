@@ -8,6 +8,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
+import { type SharepicVariant } from '@gruenerator/contracts';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -181,6 +182,7 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
         day: DAY,
         reason: 'Anlass',
         seen: ['https://x/a', 'https://x/b'],
+        ...TRAITS,
       }
     );
     const run = await pool.query(
@@ -203,9 +205,60 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
         day: 'kein-datum',
         reason: 'Anlass',
         seen: [],
+        ...TRAITS,
       })
     ).rejects.toThrow();
     expect(await messageCount()).toBe(0);
+  });
+
+  it('logs the drafted sharepic in the transaction of the message, and with it rolls back', async () => {
+    const variant = {
+      id: 'sv1',
+      canvasType: 'freeform',
+      initialProps: {
+        creatorSpec: {
+          locale: 'de-DE',
+          slides: [
+            {
+              background: { kind: 'farbe', color: 'tanne' },
+              position: 'mitte',
+              align: 'links',
+              items: [{ type: 'headline', lines: ['Busse statt Stau'] }],
+              logo: false,
+            },
+          ],
+        },
+      },
+    } satisfies SharepicVariant;
+    await claim(USER, 'social', DAY, false);
+    await expect(
+      appendMessage(
+        threadId,
+        USER,
+        'social',
+        null,
+        'Hallo',
+        [],
+        { day: 'kein-datum', reason: 'A', seen: [], ...TRAITS },
+        null,
+        variant
+      )
+    ).rejects.toThrow();
+    expect((await pool.query(`SELECT 1 FROM friend_sharepics`)).rows).toHaveLength(0);
+
+    await appendMessage(
+      threadId,
+      USER,
+      'social',
+      null,
+      'Hallo',
+      [],
+      { day: DAY, reason: 'A', seen: [], ...TRAITS },
+      null,
+      variant
+    );
+    const rows = (await pool.query(`SELECT variant_id, text FROM friend_sharepics`)).rows;
+    expect(rows).toEqual([{ variant_id: 'sv1', text: 'Busse statt Stau' }]);
   });
 
   it('does not write when someone else wrote since the run read the thread', async () => {
@@ -219,6 +272,7 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
         day: DAY,
         reason: 'Anlass',
         seen: [],
+        ...TRAITS,
       })
     ).toBeNull();
     expect(await messageCount()).toBe(1);
@@ -264,3 +318,11 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
     expect((await dueCandidates(DAY, 14)).some((row) => row.user_id === USER)).toBe(true);
   });
 });
+/** Merkmale eines Vorschlags, die diese Tests nicht prüfen. */
+const TRAITS = {
+  kind: 'bund',
+  topic: null,
+  landesverband: null,
+  locale: 'de-DE',
+  sharepicVariantId: null,
+} as const;

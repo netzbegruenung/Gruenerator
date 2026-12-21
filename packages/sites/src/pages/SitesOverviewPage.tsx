@@ -1,9 +1,10 @@
-import { type SiteListItem, type SiteSummary } from '@gruenerator/contracts';
+import { siteQuota, siteSections, type SiteSummary } from '@gruenerator/contracts';
 import { Button, SectionHeader, Skeleton } from '@gruenerator/ui';
 import { useEffect } from 'react';
 import { FiPlus } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
+import { ChatbotsSection } from '../chatbots/ChatbotsSection';
 import { LoadErrorState } from '../components/common/LoadErrorState';
 import { SitesSearch } from '../components/SitesSearch';
 import { SiteTile } from '../components/SiteTile';
@@ -34,18 +35,6 @@ function OverviewSkeleton() {
   );
 }
 
-/** Sites I created (the personal quota counts these), project sites, and the rest shared with me. */
-function groupSites(sites: SiteListItem[]) {
-  const mine = sites.filter((s) => s.group === null && s.is_creator);
-  const projects = sites.filter((s) => s.group !== null);
-  const shared = sites.filter((s) => s.group === null && !s.is_creator);
-  return [
-    { id: 'sites-mine', title: 'Meine Websites', sites: mine },
-    { id: 'sites-projects', title: 'Projekte', sites: projects },
-    { id: 'sites-shared', title: 'Mit mir geteilt', sites: shared },
-  ].filter((section) => section.sites.length > 0);
-}
-
 /**
  * `/sites`, built like Projekte: a greeting, a search over the own sites, then the sites as
  * tiles. Creating happens on its own page (`/sites/erstellen`); without any site that page opens
@@ -66,10 +55,10 @@ export function SitesOverviewPage() {
     if (empty) void navigate(paths.create, { replace: true });
   }, [empty, navigate, paths]);
 
-  const ownCount = (sites ?? []).filter((site) => site.group === null && site.is_creator).length;
   const canCreateInProject = (projects.data ?? []).some((p) => p.isAdmin);
-  // A full personal quota still leaves project sites to project admins.
-  const full = !!sites && ownCount >= limit && !canCreateInProject;
+  const quota = siteQuota({ sites: sites ?? [], limit, canCreateInProject });
+  const ownCount = quota.ownCount;
+  const full = !!sites && quota.full;
   const create = full ? null : () => void navigate(paths.create, { state: FROM_OVERVIEW_STATE });
   const open = (site: SiteSummary) =>
     void navigate(paths.site(site.subdomain), { state: FROM_OVERVIEW_STATE });
@@ -85,7 +74,7 @@ export function SitesOverviewPage() {
       />
     );
   } else {
-    const sections = groupSites(sites);
+    const sections = siteSections(sites);
     body = (
       <>
         <div className="mx-auto max-w-[860px] px-4 pb-2 pt-10 max-md:pt-4">
@@ -139,6 +128,7 @@ export function SitesOverviewPage() {
             </ul>
           </section>
         ))}
+        <ChatbotsSection />
       </>
     );
   }

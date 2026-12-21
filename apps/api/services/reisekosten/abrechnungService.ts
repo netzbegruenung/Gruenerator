@@ -87,7 +87,8 @@ export async function getAbrechnung(
 
 export async function createAbrechnung(
   userId: string,
-  state: ReisekostenServerState
+  state: ReisekostenServerState,
+  threadId: string | null = null
 ): Promise<ReisekostenAbrechnungRow> {
   const clean = serverState(state);
   const rows = await getDrizzleInstance()
@@ -97,9 +98,24 @@ export async function createAbrechnung(
       slug_suffix: generateSlugSuffix(),
       titel: titelOf(clean),
       state: clean,
+      thread_id: threadId,
     })
     .returning();
   return rows[0]!;
+}
+
+/** The newest live Abrechnung made in this chat, or null. */
+export async function abrechnungOfThread(
+  userId: string,
+  threadId: string
+): Promise<ReisekostenAbrechnungRow | null> {
+  const rows = await getDrizzleInstance()
+    .select()
+    .from(t)
+    .where(and(eq(t.thread_id, threadId), eq(t.user_id, userId), notTrashed(t)))
+    .orderBy(desc(t.updated_at))
+    .limit(1);
+  return rows[0] ?? null;
 }
 
 export async function updateAbrechnung(

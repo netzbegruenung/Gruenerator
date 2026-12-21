@@ -12,6 +12,9 @@ import {
   siteDraftFromSite,
   siteDraftToRowColumns,
   siteDraftToSnapshotSource,
+  SITE_HANDLE_MAX,
+  SITE_HANDLE_MESSAGES,
+  SITE_TITLE_MAX,
   SITES_PER_ACCOUNT_MAX,
   updateUserSiteBodySchema,
   type CreateSiteBody,
@@ -36,6 +39,7 @@ import { resolvePublishLocale } from './publishLocale.js';
 import { getSiteRoles, requireSiteRole } from './siteAccess.js';
 import { readSiteDraft, siteRoom } from './siteDraftDoc.js';
 import { toSite, toSiteListPreview } from './siteMapper.js';
+import { sitePreviewUrl } from './sitePreview.js';
 import { siteAccountLockKey, siteGroupLockKey } from './userSiteTrash.js';
 
 const log = createLogger('siteService');
@@ -52,11 +56,7 @@ export function publicSiteUrl(subdomain: string): string | null {
   return origin ? `${origin}/${subdomain}` : null;
 }
 
-export const HANDLE_MESSAGES = {
-  invalid:
-    'Die Adresse darf nur Kleinbuchstaben, Zahlen und Bindestriche enthalten und muss 3 bis 30 Zeichen lang sein',
-  reserved: 'Diese Adresse ist reserviert',
-} as const;
+export const HANDLE_MESSAGES = SITE_HANDLE_MESSAGES;
 
 /** Every site the person could touch (own, member, project, shared), with the resolved role. */
 export async function listSitesFor(userId: string): Promise<SiteListItem[]> {
@@ -85,11 +85,13 @@ export async function listSitesFor(userId: string): Promise<SiteListItem[]> {
     rows.map((row) => row.id),
     userId
   );
+  const origin = publicSiteOrigin();
   const sites: SiteListItem[] = [];
   rows.forEach((row) => {
     const role = roles.get(row.id);
     if (!role) return;
     const site = toSite(row);
+    const previewUrl = sitePreviewUrl(origin, site.id);
     sites.push({
       id: site.id,
       subdomain: site.subdomain,
@@ -104,6 +106,7 @@ export async function listSitesFor(userId: string): Promise<SiteListItem[]> {
       role,
       group: row.group_id && row.group_name ? { id: row.group_id, name: row.group_name } : null,
       is_creator: row.user_id === userId,
+      ...(previewUrl ? { preview_url: previewUrl } : {}),
     });
   });
   return sites;
@@ -182,7 +185,7 @@ function blockedResult(blocker: 'forbidden' | 'limit', groupId: string | null): 
 const TAKEN: CreateFailure = {
   ok: false,
   code: 'taken',
-  message: 'Diese Adresse ist bereits vergeben',
+  message: SITE_HANDLE_MESSAGES.taken,
 };
 
 /**
@@ -282,6 +285,85 @@ export async function createSiteFor(
   if (row === 'forbidden' || row === 'limit') return blockedResult(row, group_id);
   if (!row) throw new Error('site insert returned no row');
   return { ok: true, site: toSite(row) };
+}
+
+export type DuplicateSiteResult =
+  CreateSiteResult | { ok: false; code: 'not_found' | 'draft_unreadable'; message: string };
+
+const COPY_SUFFIX = 'kopie';
+
+/** `<handle>-kopie`, then `-kopie-2` … within the handle limit; reserved names drop out. */
+function copyHandleCandidates(handle: string): string[] {
+  const out: string[] = [];
+  for (let n = 1; n <= 20; n++) {
+    const tail = n === 1 ? `-${COPY_SUFFIX}` : `-${COPY_SUFFIX}-${n}`;
+    const base = handle.slice(0, SITE_HANDLE_MAX - tail.length).replace(/-+$/, '');
+    const checked = checkSiteHandle(`${base}${tail}`);
+    if (checked.ok) out.push(checked.handle);
+  }
+  return out;
+}
+
+/**
+ * Copies a site as a new, unpublished one: the current draft (all pages and blocks), the legal
+ * notice and the background, in the same project, under a free `<handle>-kopie` address and the
+ * title "<title> (Kopie)". Blog articles, members and a custom domain stay with the original.
+ * Admin of the source; the quota and the project rights are `createSiteFor`'s.
+ */
+export async function duplicateSiteFor(
+  userId: string,
+  siteId: string
+): Promise<DuplicateSiteResult> {
+  const access = await requireSiteRole(siteId, userId, 'admin');
+  if (typeof access === 'string') {
+    return {
+      ok: false,
+      code: access,
+      message:
+        access === 'forbidden'
+          ? 'Nur Admins können eine Website duplizieren'
+          : 'Website nicht gefunden',
+    };
+  }
+  const rows = await db.query<UserSiteRow>(
+    'SELECT * FROM user_sites WHERE id = $1 AND deleted_at IS NULL',
+    [siteId]
+  );
+  const source = rows?.[0];
+  if (!source) return { ok: false, code: 'not_found', message: 'Website nicht gefunden' };
+  const site = toSite(source);
+
+  let draft: SiteDraft;
+  try {
+    draft = (await readSiteDraft(site.id)) ?? siteDraftFromSite(site);
+  } catch (error) {
+    log.error(`Reading the draft of ${siteRoom(site.id)} for a copy failed:`, error);
+    return {
+      ok: false,
+      code: 'draft_unreadable',
+      message: 'Der Entwurf konnte nicht gelesen werden',
+    };
+  }
+
+  const candidates = copyHandleCandidates(site.subdomain);
+  const taken = await db.query<{ subdomain: string }>(
+    'SELECT subdomain FROM user_sites WHERE subdomain = ANY($1) AND deleted_at IS NULL',
+    [candidates]
+  );
+  const used = new Set((taken ?? []).map((row) => row.subdomain));
+  const handle = candidates.find((candidate) => !used.has(candidate));
+  if (!handle) return TAKEN;
+
+  const columns = siteDraftToRowColumns(draft);
+  const suffix = ' (Kopie)';
+  return createSiteFor(userId, {
+    ...columns,
+    subdomain: handle,
+    site_title: `${columns.site_title.slice(0, SITE_TITLE_MAX - suffix.length)}${suffix}`,
+    ...(site.background_image ? { background_image: site.background_image } : {}),
+    ...(site.legal ? { legal: site.legal } : {}),
+    ...(access.groupId ? { group_id: access.groupId } : {}),
+  });
 }
 
 const PUBLISH_ROW_COLUMNS = updateUserSiteBodySchema

@@ -5,9 +5,14 @@ import {
   type MediathekMediaItem,
   type TrashKind,
 } from '@gruenerator/contracts';
-import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import {
+  deleteMediathekItem,
+  duplicateMediathekItem,
+  fetchMediathekPage,
   mediaApi,
+  MEDIATHEK_QUERY_KEY,
+  mediathekQueryKey,
+  renameMediathekItem,
   type MediaImageMetadata,
   type MediaItem,
   type MediaUpdateParams,
@@ -17,15 +22,9 @@ import {
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
-import apiClient from '../../../components/utils/apiClient';
 import { invalidateAfterTrashChange } from '../../trash/invalidateAfterTrashChange';
 
-/**
- * Under `['content']` because the endpoint is `/api/content/mediathek`: a restore
- * from the Papierkorb invalidates that prefix for every kind, Reels and canvases
- * included.
- */
-export const MEDIATHEK_QUERY_KEY = ['content', 'mediathek'] as const;
+export { MEDIATHEK_QUERY_KEY };
 
 const PAGE_SIZE = 50;
 
@@ -34,6 +33,7 @@ const TRASH_KIND = {
   canvas: 'collaborative_document',
   video: 'subtitler_project',
   videoProject: 'collaborative_document',
+  office: 'collaborative_document',
 } as const satisfies Record<MediathekItem['kind'], TrashKind>;
 
 /** The card and dialog components speak `MediaItem`; the wire is a little wider. */
@@ -59,6 +59,9 @@ export function toMediaItem({
 export type MediathekEntry =
   { kind: 'media'; id: string; item: MediaItem } | Exclude<MediathekItem, { kind: 'media' }>;
 
+/** A document, sheet, office presentation or board of the Workplace. */
+export type { OfficeEntry } from '@gruenerator/shared/media-library';
+
 export function useMediathek(filters: {
   typ: MediathekFilter;
   search: string;
@@ -68,24 +71,10 @@ export function useMediathek(filters: {
 }) {
   const format = filters.format ?? null;
   const queryClient = useQueryClient();
+  const q = { typ: filters.typ, search: filters.search, sort: filters.sort, format };
   const query = useInfiniteQuery({
-    queryKey: [...MEDIATHEK_QUERY_KEY, filters.typ, filters.search, filters.sort, format],
-    queryFn: async ({ pageParam }) => {
-      const res = await getContractsClient().content.listMediathek({
-        query: {
-          typ: filters.typ,
-          sort: filters.sort,
-          limit: String(PAGE_SIZE),
-          offset: String(pageParam),
-          ...(filters.search ? { search: filters.search } : {}),
-          ...(format ? { format } : {}),
-        },
-      });
-      if (res.status !== 200) {
-        throw new ApiError(res.status, 'Die Mediathek konnte nicht geladen werden.');
-      }
-      return res.body;
-    },
+    queryKey: mediathekQueryKey(q),
+    queryFn: ({ pageParam }) => fetchMediathekPage(q, pageParam, PAGE_SIZE),
     initialPageParam: 0,
     getNextPageParam: (last) => (last.hasMore ? last.offset + last.limit : undefined),
     // A new search or filter keeps the last result until the next one lands.
@@ -110,22 +99,7 @@ export function useMediathek(filters: {
   /** Moves the entry to the Papierkorb; true when that worked. */
   const remove = useCallback(
     async (entry: MediathekEntry): Promise<boolean> => {
-      try {
-        if (entry.kind === 'media') {
-          if (!(await mediaApi.deleteMedia(entry.id)).success) return false;
-        } else if (entry.kind === 'canvas') {
-          const res = await getContractsClient().canvas.remove({ params: { id: entry.id } });
-          if (res.status !== 200) return false;
-        } else if (entry.kind === 'videoProject') {
-          const res = await getContractsClient().videoProjects.delete({ params: { id: entry.id } });
-          if (res.status !== 200) return false;
-        } else {
-          await apiClient.delete(entry.deleteEndpoint.replace(/^\/api/, ''));
-        }
-      } catch (err) {
-        console.warn('[useMediathek] delete failed', err);
-        return false;
-      }
+      if (!(await deleteMediathekItem(entry))) return false;
       // Every list of that kind, not just this one: the Studio strips and
       // „Zuletzt" show the same item. `['content']` covers the Mediathek itself.
       invalidateAfterTrashChange(queryClient, TRASH_KIND[entry.kind]);
@@ -145,16 +119,10 @@ export function useMediathek(filters: {
 
   /** A copy of a design, Reel or Video-Editor project next to the original; true when that worked. */
   const duplicate = useCallback(
-    async (entry: Exclude<MediathekEntry, { kind: 'media' }>): Promise<boolean> => {
-      const client = getContractsClient();
-      const res =
-        entry.kind === 'canvas'
-          ? await client.canvas.clone({ params: { id: entry.id }, body: {} })
-          : entry.kind === 'videoProject'
-            ? await client.videoProjects.duplicate({ params: { id: entry.id } })
-            : await client.subtitler.duplicateProject({ params: { projectId: entry.id } });
-      if (res.status === 201) refresh();
-      return res.status === 201;
+    async (entry: Exclude<MediathekEntry, { kind: 'media' | 'office' }>): Promise<boolean> => {
+      const ok = await duplicateMediathekItem(entry);
+      if (ok) refresh();
+      return ok;
     },
     [refresh]
   );
@@ -163,18 +131,9 @@ export function useMediathek(filters: {
   const rename = useCallback(
     async (entry: MediathekEntry, title: string): Promise<boolean> => {
       if (entry.kind === 'media') return update(entry.id, { title });
-      const client = getContractsClient();
-      const res =
-        entry.kind === 'canvas'
-          ? await client.canvas.update({ params: { id: entry.id }, body: { title } })
-          : entry.kind === 'videoProject'
-            ? await client.videoProjects.update({ params: { id: entry.id }, body: { title } })
-            : await client.subtitler.updateProject({
-                params: { projectId: entry.id },
-                body: { title },
-              });
-      if (res.status === 200) refresh();
-      return res.status === 200;
+      const ok = await renameMediathekItem(entry, title);
+      if (ok) refresh();
+      return ok;
     },
     [refresh, update]
   );

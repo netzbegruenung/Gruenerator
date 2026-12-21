@@ -4,6 +4,10 @@ import { useCallback, useState, type JSX, type ReactNode } from 'react';
 import { PiImageSquare, PiPaintBrush, PiTextAa } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
+import {
+  hasNativeEditorPrimaryAction,
+  useNativeEditorBar,
+} from '../../../hooks/useNativeEditorBar';
 import { useAuthStore } from '../../../stores/authStore';
 
 import { BadgeDesigner } from './BadgeDesigner';
@@ -37,6 +41,12 @@ export interface StickerCreatorProps {
   returnTo?: StickerCreatorReturn;
   /** Takes the new sticker instead of the closing step — e.g. straight onto a Profilbild. */
   onCreated?: (item: StudioAssetItem) => void;
+  /**
+   * The title for the app's native editor bar. Only the page passes one: the dialog sits inside
+   * the canvas editor, which owns the bar. Where the host draws the bar, it carries the title and
+   * the save button, and the page's header keeps only what the bar cannot hold.
+   */
+  nativeBarTitle?: string;
 }
 
 /**
@@ -51,6 +61,7 @@ export function StickerCreator({
   className,
   returnTo = null,
   onCreated,
+  nativeBarTitle,
 }: StickerCreatorProps): JSX.Element {
   const locale = useAuthStore((s) => s.locale);
   const [kind, setKind] = useState<CreatorKind>('image');
@@ -77,6 +88,25 @@ export function StickerCreator({
     if (onCreated) onCreated(item);
     else setCreated(item);
   };
+
+  const openSave = () => setSaveOpen(true);
+  // Older app binaries draw no labelled button; there saving sits in the "…" menu.
+  const save =
+    created === null
+      ? { id: 'save-sticker', label: 'Speichern', disabled: !draft, run: openSave }
+      : null;
+  const native =
+    useNativeEditorBar({
+      title: nativeBarTitle ?? null,
+      canEdit: false,
+      onRename: () => {},
+      ...(save && hasNativeEditorPrimaryAction()
+        ? { primaryAction: save }
+        : {
+            actions:
+              save && draft ? [{ id: save.id, label: 'Sticker speichern', run: openSave }] : [],
+          }),
+    }) && nativeBarTitle !== undefined;
 
   const shell = ({ stage, controls }: DesignerParts) => (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
@@ -105,60 +135,57 @@ export function StickerCreator({
 
   return (
     <div className={cn('flex min-h-0 flex-col bg-background text-foreground', className)}>
-      <header className="flex flex-none flex-wrap items-center justify-between gap-sm border-b border-border py-2.5 pr-4 pl-14 md:grid md:h-[72px] md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-md md:px-6 md:py-0 lg:px-8">
-        <div className="flex min-w-0 items-center gap-2">
-          {headerStart}
-          <div className="flex min-w-0 items-baseline gap-3.5">
-            {heading}
-            {description ? (
-              <span className="hidden truncate text-[15px] text-muted-foreground xl:inline">
-                {description}
-              </span>
-            ) : null}
+      {native && created && !headerStart ? null : (
+        <header className="flex flex-none flex-wrap items-center justify-between gap-sm border-b border-border py-2.5 pr-4 pl-14 md:grid md:h-[72px] md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-md md:px-6 md:py-0 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2">
+            {headerStart}
+            <div className="flex min-w-0 items-baseline gap-3.5">
+              {native ? null : heading}
+              {description && !native ? (
+                <span className="hidden truncate text-[15px] text-muted-foreground xl:inline">
+                  {description}
+                </span>
+              ) : null}
+            </div>
           </div>
-        </div>
-        {created ? (
-          <span aria-hidden="true" />
-        ) : (
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            aria-label="Art des Stickers"
-            value={kind}
-            onValueChange={(v) => {
-              if (v && v !== kind) switchKind(v as CreatorKind);
-            }}
-          >
-            {KINDS.map((k) => (
-              <ToggleGroupItem key={k.value} value={k.value} className="h-9 gap-1.5 px-3">
-                <k.icon aria-hidden="true" className="size-[18px]" />
-                <span className="max-sm:sr-only">{k.label}</span>
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        )}
-        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-          {created || onCreated ? null : (
-            <Button asChild variant="outline" className="max-md:hidden">
-              <Link to={`/studio/sticker/gestalten${returnTo ? `?return=${returnTo}` : ''}`}>
-                <PiPaintBrush aria-hidden="true" className="size-[18px]" />
-                Im Editor gestalten
-              </Link>
-            </Button>
-          )}
-          {created ? null : (
-            <Button
-              type="button"
-              variant="brand"
-              disabled={!draft}
-              onClick={() => setSaveOpen(true)}
+          {created ? (
+            <span aria-hidden="true" />
+          ) : (
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              aria-label="Art des Stickers"
+              value={kind}
+              onValueChange={(v) => {
+                if (v && v !== kind) switchKind(v as CreatorKind);
+              }}
             >
-              Sticker speichern
-            </Button>
+              {KINDS.map((k) => (
+                <ToggleGroupItem key={k.value} value={k.value} className="h-9 gap-1.5 px-3">
+                  <k.icon aria-hidden="true" className="size-[18px]" />
+                  <span className="max-sm:sr-only">{k.label}</span>
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
           )}
-          {headerEnd}
-        </div>
-      </header>
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+            {created || onCreated || native ? null : (
+              <Button asChild variant="outline" className="max-md:hidden">
+                <Link to={`/studio/sticker/gestalten${returnTo ? `?return=${returnTo}` : ''}`}>
+                  <PiPaintBrush aria-hidden="true" className="size-[18px]" />
+                  Im Editor gestalten
+                </Link>
+              </Button>
+            )}
+            {created || native ? null : (
+              <Button type="button" variant="brand" disabled={!draft} onClick={openSave}>
+                Sticker speichern
+              </Button>
+            )}
+            {headerEnd}
+          </div>
+        </header>
+      )}
       {doneCard ??
         (kind === 'badge' ? (
           <BadgeDesigner key={`badge-${session}`} locale={locale} onDraft={takeDraft}>

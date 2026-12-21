@@ -172,8 +172,8 @@ export const GEMESSEN: GemesseneRoute[] = [
   { muster: '/reel', url: '/reel' },
   { muster: '/voice-agent', url: '/voice-agent' },
 
-  // Studio.
-  { muster: '/studio', url: '/studio' },
+  // Workplace (Designs, Medien und Office in einer Bibliothek) und Studio-Werkzeuge.
+  { muster: '/workplace', url: '/workplace' },
   { muster: '/studio/profilbild', url: '/studio/profilbild' },
   { muster: '/studio/sticker', url: '/studio/sticker' },
   { muster: '/studio/sticker/neu', url: '/studio/sticker/neu' },
@@ -195,10 +195,9 @@ export const GEMESSEN: GemesseneRoute[] = [
     admin: true,
   },
 
-  // Office und Boards. Das Kanban liegt auf `/boards/:id` — `/boards` ist eine
+  // Boards. Das Kanban liegt auf `/boards/:id` — `/boards` ist eine
   // Weiterleitung. Die Routen-Prüfung sieht ein leeres Board (die Karten kommen
   // per Hocuspocus); die Karten misst `Barrierefreiheit: Board mit Karten`.
-  { muster: '/office', url: '/office' },
   {
     muster: '/boards/:id',
     url: '/boards/11111111-1111-4111-8111-111111111111',
@@ -255,7 +254,8 @@ export const AUSGENOMMEN: Record<string, Ausnahme> = {
   '/texte/*': weiter('/texte/pressemitteilung'),
   '/workplace/wissen': weiter('/workplace/wissen'),
   '/wissen': weiter('/wissen'),
-  '/workplace': weiter('/workplace'),
+  '/studio': weiter('/studio'),
+  '/office': weiter('/office'),
   '/workplace/arbeiten': weiter('/workplace/arbeiten'),
   '/agentura/rezept/neu': weiter('/agentura/rezept/neu'),
   '/agentura/rezept/:mention/bearbeiten': weiter('/agentura/rezept/pruef-rezept/bearbeiten'),
@@ -397,10 +397,25 @@ export const AUSGENOMMEN: Record<string, Ausnahme> = {
     art: 'anderer-block',
     warum: 'Alter Pfad des Einstellungsdialogs; die Bereiche misst `Zustände`.',
   },
-  '/sites/:handle': {
+  '/sites/erstellen': {
     art: 'anderer-block',
     warum:
-      'Der Website-Editor braucht einen Hocuspocus mit Entwurf; `sites.spec.ts` (Rollen im Editor) startet ihn und misst ihn mit axe.',
+      'Der Website-Creator ist ein Gespräch mit dem Modell; `sites.spec.ts` (create, edit, publish) spielt Skizze und Anlegen über die Fenster-Events und misst ihn mit axe.',
+  },
+  '/sites/erstellen/vorschau': {
+    art: 'anderer-block',
+    warum:
+      'Nur das Handy des Website-Creators für die App; es ist dasselbe `CreatePhone`, das `sites.spec.ts` auf `/sites/erstellen` mit axe misst.',
+  },
+  '/sites/chatbots/:slug': {
+    art: 'anderer-block',
+    warum:
+      'Der Chatbot-Editor ist das Formular `ChatbotSettings`, dasselbe wie unter Einstellungen → Chatbot im Website-Editor; `packages/sites/src/components/editor/settings/ChatbotSettings.vitest.tsx` misst es mit axe.',
+  },
+  '/sites/:handle/*': {
+    art: 'anderer-block',
+    warum:
+      'Der Website-Editor samt Blog (`blog`, `blog/<id>`) braucht einen Hocuspocus mit Entwurf; `sites.spec.ts` (Rollen im Editor) misst den Editor, `packages/sites/src/blog/BlogPages.vitest.tsx` Artikelliste und Artikel-Editor mit axe.',
   },
 
   // Kanal `internal`.

@@ -1,6 +1,7 @@
 import { MessagePrimitive, useAuiState } from '@assistant-ui/react-native';
 import {
   agentMentionables,
+  chatPartGroupBy,
   getCustomAgentMentionables,
   getUserAgentMentionables,
   getDefaultAgent,
@@ -45,28 +46,49 @@ import { AssistantActionBar } from './AssistantActionBar';
 import { AssistantTextPart } from './AssistantTextPart';
 import { BranchPicker } from './BranchPicker';
 import { MessageCitationsContext } from './citationContext';
+import { useMessageActions } from './messageActionsContext';
 import { resolveMessageAgent, shouldShowAgentBadge } from './messageAgent';
 import { MessageDaySeparator } from './MessageDaySeparator';
 import { MessageErrorBanner } from './MessageErrorBanner';
 import { messageLayout } from './messageLayout';
-import { HiddenReasoningPart } from './ReasoningBlock';
 import { RunActivitySummary } from './RunActivitySummary';
+import { ToolCallGroup } from './ToolCallGroup';
 import { AssistantToolCallPartWithNarration } from './ToolCallPart';
-import { ToolGroupScope } from './toolGroupContext';
 import { VorlagenSuggestionsSection } from './VorlagenSuggestionsSection';
 
+// Same grouping as web (`chatPartGroupBy`): adjacent tool calls collect into a
+// run that `ToolCallGroup` frames; questions, approvals and result cards stand
+// on their own.
+//
 // Reasoning renders NOTHING in document order: the thinking hangs under the
 // status line's chevron (StatusLineDetails), and retires with it.
 //
-// No `Empty` slot either. The typing dots belong to ChatStatusLine, which is the
+// `indicator="never"`: the typing dots belong to ChatStatusLine, which is the
 // only place that knows whether something better is available. As a part slot
 // they were a second, blind decider, happily filling every silence the shimmer's
 // own gates produced — which is what a plain question looked like on mobile.
-const partsComponents = {
-  Text: AssistantTextPart,
-  tools: { Fallback: AssistantToolCallPartWithNarration },
-  Reasoning: HiddenReasoningPart,
-};
+function AssistantMessageParts() {
+  return (
+    <MessagePrimitive.GroupedParts groupBy={chatPartGroupBy} indicator="never">
+      {({ part, children }) => {
+        switch (part.type) {
+          case 'group-tool':
+            return <ToolCallGroup indices={part.indices}>{children}</ToolCallGroup>;
+          case 'group-text':
+            return <>{children}</>;
+          case 'text':
+            return <AssistantTextPart text={part.text} />;
+          case 'reasoning':
+            return <></>;
+          case 'tool-call':
+            return <AssistantToolCallPartWithNarration {...part} />;
+          default:
+            return null;
+        }
+      }}
+    </MessagePrimitive.GroupedParts>
+  );
+}
 
 export const AssistantMessage = memo(function AssistantMessage() {
   const theme = useTheme();
@@ -105,6 +127,7 @@ export const AssistantMessage = memo(function AssistantMessage() {
   const isRunning = useAuiState((s) => s.thread.isRunning);
   const isLast = useAuiState((s) => s.message.isLast);
   const isStreaming = isRunning && isLast;
+  const showActions = useMessageActions();
   const statusParts = message.content as ReadonlyArray<StatusPartLike>;
   const hasOwnDetail =
     message.content.some((p) => p.type === 'tool-call') ||
@@ -208,9 +231,7 @@ export const AssistantMessage = memo(function AssistantMessage() {
             <SearchImagesSection images={searchImages} theme={theme} />
           )}
           <MessageCitationsContext.Provider value={citationCtx}>
-            <ToolGroupScope>
-              <MessagePrimitive.Parts components={partsComponents} />
-            </ToolGroupScope>
+            <AssistantMessageParts />
           </MessageCitationsContext.Provider>
           {vorlagenSuggestions && (
             <VorlagenSuggestionsSection data={vorlagenSuggestions} theme={theme} />
@@ -262,7 +283,7 @@ export const AssistantMessage = memo(function AssistantMessage() {
         <BranchPicker theme={theme} />
         {/* Like ChatGPT, the actions arrive with the finished answer. Mounted while
           streaming, the bar and its sheets re-rendered on every token. */}
-        {!isStreaming && (
+        {!isStreaming && showActions && (
           <AssistantActionBar theme={theme} messageText={messageText} metadata={metadata} />
         )}
         <CitationDetailSheet

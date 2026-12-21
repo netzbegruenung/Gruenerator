@@ -1,6 +1,7 @@
-import { type SharepicQuickEditBody } from '@gruenerator/contracts';
+import { type CanvasTemplateType, type SharepicQuickEditBody } from '@gruenerator/contracts';
 
 import { dropCachedSharepicRender } from '../../hooks/useSharepicThumbnail';
+import { saveSharepicCanvas } from '../../runtime/sharepicReview';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
 import { useSharepicAltStore } from '../../stores/sharepicAltStore';
 import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
@@ -13,19 +14,25 @@ export type CreatorQuickEditOutcome = { ok: true } | { ok: false; error: string 
  * session in line: card and panel render the corrected props (like after the
  * vision review), the alt texts and the region mark of the replaced spec go.
  * One path for the panel and the size chip under the card.
+ *
+ * A canvas the variant is saved as stays its canvas when the editor changed
+ * nothing on it (`followingCanvasId`, #6572): the browser composes the edited
+ * sharepic and saves it into that canvas, so the Mediathek keeps one design per
+ * sharepic. One the editor did change is let go of (`editorChangesDropped`).
  */
 export async function applyCreatorQuickEdit(
   threadId: string,
   variantId: string,
   props: Record<string, unknown>,
-  body: SharepicQuickEditBody
+  body: SharepicQuickEditBody,
+  canvasType: CanvasTemplateType
 ): Promise<CreatorQuickEditOutcome> {
   const edit = useChatConfigStore.getState().quickEditCreatorSharepic;
   if (!edit) return { ok: false, error: 'Die Änderung ist hier nicht möglich.' };
   try {
     const res = await edit(threadId, variantId, body);
     if (!res.ok) return { ok: false, error: res.error };
-    const { creatorSpec, attributions, editorChangesDropped } = res.result;
+    const { creatorSpec, attributions, editorChangesDropped, followingCanvasId } = res.result;
     const next: Record<string, unknown> = {
       ...props,
       creatorSpec,
@@ -49,6 +56,16 @@ export async function applyCreatorQuickEdit(
       }
     } else if (editorChangesDropped) {
       live.dropEntry(variantId);
+    }
+    if (followingCanvasId) {
+      // Until the canvas is rewritten its state is the old sharepic: the card renders the props.
+      live.dropEntry(variantId);
+      void saveSharepicCanvas(threadId, {
+        id: variantId,
+        canvasType,
+        initialProps: next,
+        canvasId: followingCanvasId,
+      });
     }
     // The mark pointed into the version that was just replaced.
     live.setMarkedRegion(null);

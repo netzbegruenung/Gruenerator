@@ -73,12 +73,21 @@ export function SiteLegalBody({
   snapshot,
   links,
   document,
+  usesUnsplash = false,
+  usesChatbot = false,
 }: {
   snapshot: PublishedSiteSnapshot;
   links: SiteLinks;
   document: LegalDocumentKind;
+  /** The site shows Unsplash photos: the privacy policy names the connection. */
+  usesUnsplash?: boolean;
+  /** The Website has a Chatbot that answers: the privacy policy describes it. */
+  usesChatbot?: boolean;
 }) {
-  const template = legalTemplate(snapshot.locale, document);
+  const template = legalTemplate(snapshot.locale, document, {
+    unsplash: usesUnsplash,
+    chatbot: usesChatbot,
+  });
 
   return (
     <SiteShell snapshot={snapshot} links={links} visible={[]} backHome={links.home}>

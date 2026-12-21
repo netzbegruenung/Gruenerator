@@ -43,6 +43,7 @@ export function openCardsAssignedTo(board: BoardState, userId: string): MyOpenCa
   const doneId = getBoardDoneStatusId(board.fields);
   const cards: MyOpenCard[] = [];
   for (const row of board.rows) {
+    if (row.archivedAt) continue;
     const status = row.cells[FIELD_IDS.STATUS];
     if (doneId !== null && status === doneId) continue;
     if (!boardAssigneeUserIds(row.cells[FIELD_IDS.ASSIGNEE]).includes(userId)) continue;

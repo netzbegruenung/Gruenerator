@@ -20,7 +20,7 @@ import { applyKiLabel } from '../../routes/sharepic/sharepic_canvas/imagine_labe
 import { createIntervalWorker } from '../../utils/intervalWorker.js';
 import { createLogger } from '../../utils/logger.js';
 import { reportBackgroundError } from '../../utils/reportBackgroundError.js';
-import { runWithUsageContext } from '../../utils/usageContext.js';
+import { runWorkerWithUserContexts } from '../ai/modelCostPolicyResolver.js';
 import { FluxImageService } from '../flux/index.js';
 import { getTreeBudget } from '../trees/index.js';
 
@@ -183,9 +183,7 @@ export async function drainExplainableImages(
     if (!row) break;
     processed++;
     try {
-      await runWithUsageContext({ req: { user: { id: row.user_id } }, feature: 'notebook' }, () =>
-        processClaimed(row, deps)
-      );
+      await runWorkerWithUserContexts(row.user_id, 'notebook', () => processClaimed(row, deps));
     } catch (error) {
       // The claim stays; it is retried once stale, up to MAX_ATTEMPTS.
       reportBackgroundError(error, { job: 'explainable-images', explainableId: row.id });

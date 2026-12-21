@@ -54,7 +54,9 @@ export type SettingsTab =
   | 'rollen'
   | 'landesverband'
   | 'briefe'
+  | 'reisekosten'
   | 'erinnerungen'
+  | 'modelle'
   | 'benachrichtigungen'
   | 'wolke'
   | 'websites'
@@ -91,16 +93,14 @@ const BOTH: readonly SettingsPlatform[] = ['web', 'mobile'];
 
 export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
-    // Web-only: the app dropped its Konto overview. Rows the user cannot change,
-    // restating what the Grüner Login already shows, earned no space on a
-    // surface built for reading state at a glance. Deleting an account is
-    // irreversible and takes a typed confirmation, so it stays on the surface
-    // the user sits down at; mobile points at it in prose.
+    // In the app the Konto page is where logging out and deleting the account
+    // live; name and e-mail are read-only there, as on the web.
     id: 'allgemein.konto',
     tab: 'konto',
     title: 'Konto',
     description:
       'Name, Benutzername und E-Mail stammen aus deinem Grünen Login und werden dort geändert',
+    platforms: BOTH,
   },
   {
     id: 'allgemein.aussehen',
@@ -183,14 +183,15 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     platforms: BOTH,
   },
   // „Deine Daten": was gespeichert ist, was geteilt ist, und es mitnehmen
-  // (Art. 15/20 DSGVO). Web-only, die Endpunkte unter /api/privacy sind für die
-  // App schon nutzbar.
+  // (Art. 15/20 DSGVO). Nur der Export auch in der App: wer nur die App nutzt,
+  // braucht einen Weg, seine Daten mitzunehmen (#6709).
   {
     id: 'datenschutz.export',
     tab: 'datenschutz',
     title: 'Daten exportieren',
     description:
       'Deine Chats, Erinnerungen, Dokumente, Agents, Rezepte und Vorlagen als ZIP. Medien lädst du in der Mediathek herunter',
+    platforms: BOTH,
   },
   {
     id: 'datenschutz.geteilt',
@@ -282,11 +283,31 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     description: 'Gelöschte Inhalte 30 Tage lang wiederherstellen oder vorher endgültig löschen',
   },
   {
+    // Web-only: die App kann noch nichts hochladen und zeigt weiter den Friend.
+    id: 'konto.profilbild',
+    tab: 'konto',
+    title: 'Profilbild',
+    description:
+      'Dein Friend oder ein eigenes Bild. So sehen dich andere in Projekten, Boards und Kommentaren.',
+  },
+  {
+    // Die Id bleibt (F1, Suche und App kennen sie); seit 12/2026 ist der Friend
+    // vom Profilbild getrennt (`konto.profilbild`).
     id: 'friends.avatar',
     tab: 'friends',
-    title: 'Dein Profilbild',
-    description: 'Wer dich in Chats, Projekten und Kommentaren vertritt',
+    title: 'Dein Friend',
+    description:
+      'Begleitet dich durch den Grünerator. Ohne eigenes Profilbild ist er auch dein Profilbild.',
     platforms: BOTH,
+  },
+  {
+    id: 'friends.lernen',
+    tab: 'friends',
+    adminOnly: true,
+    platforms: BOTH,
+    title: 'Was der Friend von dir lernt',
+    description:
+      'Der Friend lernt aus dem, was du mit seinen Vorschlägen machst — antworten, bearbeiten, kopieren, herunterladen, posten. Ob du eine Nachricht gelesen hast, wird nicht erfasst. Andere sehen davon nur Summen ab fünf Personen. Die Sharepic-Entwürfe des Friends sehen Instanz-Admins ohne deinen Namen, um zu erkennen, was gut ankommt; deine eigenen Änderungen daran nicht.',
   },
   // Grünerator Friends (experimentell, nur Instanz-Admins): die Einstellungen
   // des Social-Media-Friends, in Web und App. Nur die Vorgaben für alle im
@@ -389,11 +410,43 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     description: 'Wie der Friend dir schreibt',
   },
   {
+    id: 'friends.social.instagram_export',
+    tab: 'friends',
+    adminOnly: true,
+    title: 'Instagram-Export',
+    description:
+      'Deine eigenen Posts, Reels und Stories, damit der Friend sie auswerten kann. Gelesen werden nur Texte, Daten und Kennzahlen, keine Bilder und keine Nachrichten',
+  },
+  {
+    // Web-only: the app has no Reisekosten form yet.
+    id: 'reisekosten.angaben',
+    tab: 'reisekosten',
+    title: 'Angaben für Abrechnungen',
+    description:
+      'Funktion, Wahl/Beschluss, Anschrift und Telefon. Der Grünerator trägt sie in jede Reisekostenabrechnung ein, auch im Chat.',
+  },
+  {
+    id: 'reisekosten.bankverbindung',
+    tab: 'reisekosten',
+    title: 'Bankverbindung',
+    description:
+      'IBAN und BIC bleiben nur in diesem Browser. Im Chat bleibt die IBAN leer und wird auf dem Ausdruck von Hand eingetragen.',
+  },
+  {
+    id: 'reisekosten.abrechnungen',
+    tab: 'reisekosten',
+    title: 'Deine Abrechnungen',
+    description: 'Alle gespeicherten Abrechnungen, auch die im Chat erstellten',
+  },
+  {
+    // Der Schalter auch in der App (#6709); die Liste der Erinnerungen und
+    // „Von selbst merken" bleiben im Web, die App hat keine Verwaltung dafür.
     id: 'erinnerungen.gedaechtnis',
     tab: 'erinnerungen',
     title: 'Gedächtnis',
     description:
       'Der Grünerator merkt sich, was du ihm ausdrücklich sagst („merk dir …") — und berücksichtigt es in jedem Chat. Aus: nichts wird gespeichert oder verwendet.',
+    platforms: BOTH,
   },
   {
     id: 'erinnerungen.von_selbst_merken',
@@ -401,6 +454,26 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     title: 'Von selbst merken',
     description:
       'Der Grünerator liest ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich. Anhänge und lange eingefügte Texte liest er dafür nicht. Was er behalten hat, findest du unten mit dem Filter „Automatisch“; dort kannst du es ändern oder löschen.',
+  },
+  {
+    id: 'modelle.standard',
+    tab: 'modelle',
+    title: 'Standardmodell',
+    description:
+      'Mit welchem Tier ein neuer Chat startet. Eine Wahl im Chat gilt weiter, bis du die Seite neu lädst.',
+  },
+  {
+    id: 'modelle.stufen',
+    tab: 'modelle',
+    title: 'Stufen',
+    description:
+      'Welches Modell hinter Supergrün, Speed und Ultra steht, ob es vor der Antwort nachdenkt und welche Tiere im Chat zur Wahl stehen. Automatisch denkt es bei Recherchen, Vergleichen und ausführlichen Aufträgen, Gründlich bei jeder Antwort (10 bis 30 Sekunden länger), Schnell so wenig wie möglich. Bienenelfe denkt nie, weil es sonst die Antwort nicht rechtzeitig schafft. Ausgewogen ist immer dabei; Panda und Test erscheinen nur nach Freischaltung.',
+  },
+  {
+    id: 'modelle.bilder',
+    tab: 'modelle',
+    title: 'Bildmodell',
+    description: 'Womit der Grünerator Bilder malt, wenn du nichts anderes sagst.',
   },
   {
     id: 'tagesbriefing.schalter',
@@ -421,14 +494,14 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     platforms: BOTH,
   },
   {
-    // Web-only: die App empfängt Push-Benachrichtigungen, stellt sie aber
-    // nirgends ein. Die Stufe gilt kontoweit — sie am Rechner zu setzen wirkt
-    // auf dem Gerät mit, eine Zeile ohne Fläche dahinter nicht.
+    // Die Stufe gilt kontoweit für die Glocke und E-Mails; die App stellt sie
+    // auf ihrer Seite „Benachrichtigungen" ein (#6708).
     id: 'benachrichtigungen.stufe',
     tab: 'benachrichtigungen',
     title: 'Wie viel wir melden',
     description:
       'Wenig meldet nur Kritisches und Persönliches, Mittel die wichtigen Ereignisse, Viele alles.',
+    platforms: BOTH,
   },
   {
     id: 'benachrichtigungen.testmail',

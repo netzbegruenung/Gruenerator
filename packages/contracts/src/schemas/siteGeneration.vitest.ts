@@ -17,11 +17,11 @@ const content = (over: { actionText?: string; heroText?: string; heading?: strin
 
 describe('siteGenerateBodySchema', () => {
   it('accepts a description at the limits', () => {
-    expect(siteGenerateBodySchema.safeParse({ description: 'a'.repeat(50) }).success).toBe(true);
+    expect(siteGenerateBodySchema.safeParse({ description: 'Al' }).success).toBe(true);
     expect(siteGenerateBodySchema.safeParse({ description: 'a'.repeat(5000) }).success).toBe(true);
   });
   it('rejects a description outside the limits', () => {
-    expect(siteGenerateBodySchema.safeParse({ description: 'a'.repeat(49) }).success).toBe(false);
+    expect(siteGenerateBodySchema.safeParse({ description: 'A' }).success).toBe(false);
     expect(siteGenerateBodySchema.safeParse({ description: 'a'.repeat(5001) }).success).toBe(false);
   });
   it('accepts an empty or valid e-mail and rejects a long or invalid one', () => {

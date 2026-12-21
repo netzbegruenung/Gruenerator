@@ -20,9 +20,7 @@
  * `laneFallback`).
  *
  * Die Tabelle ist die einzige Routing-Quelle: die if/else-Kette, die sie
- * ersetzt hat (`providers/providerSelector.ts`), ist gelöscht. Eine Prompt-Config
- * bringt kein `model` und keinen `provider` mit; `promptConfigRouting.vitest.ts`
- * verbietet beides in allen Configs.
+ * ersetzt hat (`providers/providerSelector.ts`), ist gelöscht.
  *
  * Was kein Test abdeckt: ein `type` ohne Zeile in `AI_LANES`.
  * `resolveLane` schickt ihn auf `default` und protokolliert das — richtig für
@@ -46,6 +44,7 @@ import { jsonCandidatesFromText } from './structuredParsing.js';
 
 import type { IntermediateLaneId } from './intermediateLanes.js';
 import type { LaneId } from './lanes.js';
+import type { ModelRef } from './models.js';
 import type { ProviderName } from './providers.js';
 import type { StructuredValidation } from './structuredParsing.js';
 import type { AIRequestData, AIRequestOptions, AiReasoning, AiResult, Tool } from './types.js';
@@ -115,9 +114,8 @@ export interface AiCall {
    * and the failover chain still runs — on each provider's own default model,
    * wie es der Umschlag für einen gepinnten Aufruf tat.
    */
-  pinned?: IntermediateLaneId | { provider: ProviderName; model: string };
-  /** Feeds the platform-specific sampling table (`services/ai/config.ts`). */
-  platforms?: readonly string[];
+  pinned?:
+    IntermediateLaneId | { provider: ProviderName; model: string; fallback?: readonly ModelRef[] };
   /**
    * Constrained JSON decoding — the wire field, not a prompt request.
    *
@@ -213,11 +211,22 @@ function targetFor(call: AiCall): { provider: ProviderName; model: string | null
 /**
  * A pinned call has no lane row to read a chain off, and asking `resolveLane`
  * for one would produce the "nobody routed this" warning the pin exists to
- * answer. It gets the generic chain (`GENERIC_FALLBACK`), die, die jeder
- * gepinnte Typ über den Umschlag erreichte.
+ * answer. Ein Pin, der seine Kette selbst trägt — eine Route aus
+ * `tierRoutes.ts` oder eine Stufe aus `INTERMEDIATE_LANES` —, bekommt diese;
+ * ein nacktes `{provider, model}` die generische (`GENERIC_FALLBACK`), die,
+ * die jeder gepinnte Typ über den Umschlag erreichte.
  */
-function fallbackFor(call: AiCall): readonly ProviderName[] {
-  return call.pinned == null ? laneFallback(resolveLane(call.lane)) : GENERIC_FALLBACK;
+function fallbackFor(call: AiCall): readonly ModelRef[] {
+  if (call.pinned == null) return laneFallback(resolveLane(call.lane));
+  const own =
+    typeof call.pinned === 'string' ? intermediateLane(call.pinned).fallback : call.pinned.fallback;
+  if (own) return own;
+  // Die generische Kette lässt den Anbieter des Pins aus (ein zweites Modell
+  // dort teilt seinen Ausfall); eine eigene Kette hat ihre Stufen selbst gewählt.
+  const pinned = call.pinned;
+  const pinnedProvider =
+    typeof pinned === 'string' ? intermediateLane(pinned).provider : pinned.provider;
+  return GENERIC_FALLBACK.filter((stage) => stage.provider !== pinnedProvider);
 }
 
 /**
@@ -256,7 +265,6 @@ function toEnvelope(
     options,
     ...(timeoutMs != null && { timeoutMs }),
     ...(call.signal != null && { signal: call.signal }),
-    ...(call.platforms != null && { metadata: { platforms: [...call.platforms] } }),
     ...(hooks.onToolInputText != null && { onToolInputText: hooks.onToolInputText }),
   };
 }
@@ -363,15 +371,22 @@ async function runChain(
   hooks: ChainHooks
 ): Promise<AiResult> {
   const target = targetFor(call);
-  const chain: ProviderName[] = [
-    target.provider,
-    ...fallbackFor(call).filter((p) => p !== target.provider),
+  const chain: { provider: ProviderName; model: string | null }[] = [
+    target,
+    // Nur das Ziel des Primärs selbst entfällt: `fallbackFor` hat den Anbieter
+    // dort schon herausgenommen, wo die generische Kette gilt, und eine eigene
+    // Kette (Balanced: `:speed` hinter `:balanced`) führt denselben Anbieter mit
+    // Absicht.
+    ...fallbackFor(call).filter(
+      (stage) => !(stage.provider === target.provider && stage.model === target.model)
+    ),
   ];
 
   const requestId = `gen_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
   let lastError: Error | undefined;
 
-  for (const [index, provider] of chain.entries()) {
+  for (const [index, stage] of chain.entries()) {
+    const { provider, model } = stage;
     // Abgebrochen heisst: niemand wartet mehr — kein Ausweichanbieter.
     if (call.signal?.aborted) {
       lastError = new Error(`aborted by caller after ${index} provider(s)`);
@@ -384,7 +399,10 @@ async function runChain(
     // hinterher wie eine Kette, die alles versucht hat.
     if (remaining <= 0) {
       log.warn(
-        `[${String(call.lane)}] budget spent after ${index} provider(s) — never tried: ${chain.slice(index).join(', ')}`
+        `[${String(call.lane)}] budget spent after ${index} provider(s) — never tried: ${chain
+          .slice(index)
+          .map((s) => s.provider)
+          .join(', ')}`
       );
       break;
     }
@@ -394,13 +412,12 @@ async function runChain(
         ? Math.min(attemptBudget(remaining, chain.length - index), call.maxAttemptMs)
         : attemptBudget(remaining, chain.length - index);
 
-    // The primary answers on the target's model; every fallback answers on its
-    // OWN default (`getDefaultModel`, via `model: null`). Carrying the
-    // primary's model down the chain instead would post
-    // `gemma4` at LiteLLM and `mistral-small-4-119b` at Mistral: each fallback
-    // would fail on an unknown model, so the chain would look like failover and
-    // never once catch anything.
-    const model = index === 0 ? target.model : null;
+    // Every stage answers on the model it names. Carrying the primary's model
+    // down the chain instead would post `gemma4` at LiteLLM and
+    // `mistral-small-4-119b` at Mistral: each fallback would fail on an unknown
+    // model, so the chain would look like failover and never once catch
+    // anything. Until 12/2026 a fallback answered on its provider's default
+    // (`model: null`) instead — that is how #3064 reached a thinking model.
     try {
       const result = await withBudget(
         executeProvider(provider, requestId, toEnvelope(call, model, extra, budget, hooks)),
@@ -418,7 +435,7 @@ async function runChain(
     const next = chain[index + 1];
     if (next) {
       log.warn(
-        `[${String(call.lane)}] ${provider} failed after ${budget}ms budget (${lastError.message}) — trying ${next}`
+        `[${String(call.lane)}] ${provider} failed after ${budget}ms budget (${lastError.message}) — trying ${next.provider}`
       );
     }
   }

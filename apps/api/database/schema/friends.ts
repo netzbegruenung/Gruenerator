@@ -4,7 +4,11 @@ import {
   type FriendPausedReason,
   type FriendPlatform,
   type FriendRunOutcome,
+  type FriendSuggestionKind,
   type FriendTone,
+  type SharepicVariant,
+  type SocialImportKind,
+  type SocialImportPlatform,
 } from '@gruenerator/contracts';
 import { type InferSelectModel } from 'drizzle-orm';
 import {
@@ -39,6 +43,12 @@ export const friendRuns = pgTable(
     seen: jsonb('seen').$type<string[]>().notNull(),
     message_id: uuid('message_id'),
     feedback: text('feedback').$type<FriendFeedback>(),
+    // Merkmale des Vorschlags: `migrations/zz_20261213a_friend_signals.sql`.
+    kind: text('kind').$type<FriendSuggestionKind>(),
+    topic: text('topic'),
+    landesverband: text('landesverband'),
+    locale: text('locale').$type<'de-DE' | 'de-AT'>(),
+    sharepic_variant_id: text('sharepic_variant_id'),
     created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -94,3 +104,64 @@ export const friendProjectDefaults = pgTable(
   (t) => [primaryKey({ columns: [t.group_id, t.friend_id] })]
 );
 export type FriendProjectDefaultsRow = InferSelectModel<typeof friendProjectDefaults>;
+
+/**
+ * Die vom Friend entworfenen Sharepics: Merkmale als Spalten, die Variante als JSON.
+ * Thema, Art, Landesverband und Locale stehen in `friend_runs` (Join).
+ * DDL: `migrations/zz_20261213b_friend_sharepics.sql`.
+ */
+export const friendSharepics = pgTable('friend_sharepics', {
+  variant_id: text('variant_id').primaryKey(),
+  user_id: uuid('user_id').notNull(),
+  friend_id: text('friend_id').notNull(),
+  day: date('day', { mode: 'string' }).notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  canvas_type: text('canvas_type').notNull(),
+  brand: text('brand'),
+  format: text('format'),
+  thema: text('thema'),
+  slide_count: integer('slide_count').notNull(),
+  background_kind: text('background_kind').notNull(),
+  item_types: text('item_types').array().$type<string[]>().notNull(),
+  text: text('text').notNull(),
+  text_chars: integer('text_chars').notNull(),
+  variant: jsonb('variant').$type<SharepicVariant>().notNull(),
+});
+export type FriendSharepicRow = InferSelectModel<typeof friendSharepics>;
+
+/**
+ * Eigene Posts einer Person aus dem Daten-Export einer Plattform (Instagram).
+ * DDL: `migrations/zz_20261213b_user_social_import.sql`.
+ */
+export const userSocialPosts = pgTable(
+  'user_social_posts',
+  {
+    user_id: uuid('user_id').notNull(),
+    platform: text('platform').$type<SocialImportPlatform>().notNull(),
+    post_key: text('post_key').notNull(),
+    kind: text('kind').$type<SocialImportKind>().notNull(),
+    caption: text('caption').notNull().default(''),
+    media_count: smallint('media_count').notNull().default(1),
+    published_at: timestamp('published_at', { withTimezone: true }).notNull(),
+    imported_at: timestamp('imported_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.user_id, t.platform, t.post_key] })]
+);
+export type UserSocialPostRow = InferSelectModel<typeof userSocialPosts>;
+
+/**
+ * Kennzahlen-Dateien des Exports als Beschriftung-Wert-Paare; ein neuer Import ersetzt sie.
+ * DDL: `migrations/zz_20261213b_user_social_import.sql`.
+ */
+export const userSocialInsights = pgTable(
+  'user_social_insights',
+  {
+    user_id: uuid('user_id').notNull(),
+    platform: text('platform').$type<SocialImportPlatform>().notNull(),
+    file: text('file').notNull(),
+    entries: jsonb('entries').$type<{ label: string; value: string }[]>().notNull(),
+    imported_at: timestamp('imported_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.user_id, t.platform, t.file] })]
+);
+export type UserSocialInsightRow = InferSelectModel<typeof userSocialInsights>;

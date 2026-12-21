@@ -9,25 +9,35 @@ import type { Href } from 'expo-router';
  * All valid app routes as a union type
  */
 export type AppRoute =
-  // Home: the Chat | Arbeiten pager
+  // The tabs: Start (the chat), Projekte, Workplace, Tools
   | '/'
   | '/start'
+  | '/projekte'
+  | '/studio'
+  // Tools pinned to the bar in place of Projekte or the Workplace
+  | '/tab-marktplatz'
+  | '/tab-uebersetzer'
+  | '/tab-parteitage'
+  | '/tab-sites'
+  | '/tools'
   // Tools
   | '/(focused)/reel'
   | '/(focused)/parteitage'
+  | '/(focused)/sites'
+  | '/(focused)/sites/[id]'
   | '/(fullscreen)/video-editor'
-  | '/(focused)/scanner'
-  | '/(focused)/studio'
+  | '/(focused)/scanner' // redirects to Tools
   | '/(focused)/vorlagen'
   | '/(focused)/profilbild'
   | '/(focused)/sticker'
   | '/(focused)/sticker-neu'
   | '/(focused)/marktplatz'
   | '/(focused)/uebersetzer'
-  // Wissen
+  // Briefing; `/(focused)/wissen` only redirects to Projekte
   | '/(focused)/wissen'
   | '/(focused)/briefing'
   | '/(focused)/umfragen'
+  | '/(focused)/suche'
   // Auth routes
   | '/(auth)/login'
   | '/(auth)/onboarding'
@@ -39,7 +49,6 @@ export type AppRoute =
   | '/notebook/[id]/chat'
   | '/(focused)/notebook-reader'
   | '/(focused)/agents'
-  | '/(focused)/projekte'
   // Fullscreen routes
   | '/(fullscreen)/subtitle-editor';
 

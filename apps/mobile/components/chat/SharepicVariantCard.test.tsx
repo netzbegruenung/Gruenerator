@@ -28,6 +28,24 @@ jest.mock('@gruenerator/chat', () => {
   };
 });
 jest.mock('@gruenerator/shared/api', () => ({ getContractsClient: jest.fn() }));
+// Records each Modal's `onDismiss`: on device it fires after the slide-out,
+// which a test renderer has no way to play.
+const mockModalDismiss = new Set<() => void>();
+jest.mock('react-native/Libraries/Modal/Modal', () => ({
+  __esModule: true,
+  default: ({
+    visible,
+    onDismiss,
+    children,
+  }: {
+    visible: boolean;
+    onDismiss?: () => void;
+    children: unknown;
+  }) => {
+    if (onDismiss) mockModalDismiss.add(onDismiss);
+    return visible ? children : null;
+  },
+}));
 jest.mock('../../hooks/useSharepicPreview', () => ({
   useSharepicPreview: jest.fn(),
   useSharepicPages: (variant: { pages?: unknown[] }) => variant.pages ?? [],
@@ -75,11 +93,18 @@ function preview(status: SharepicPreviewStatus) {
 
 const sharepic = () => screen.getByTestId('chat-sharepic');
 
+/** The sheet has slid out: iOS's Modal `onDismiss`. */
+const finishDismiss = () =>
+  act(async () => {
+    for (const dismiss of mockModalDismiss) dismiss();
+  });
+
 /** Let a save or a studio hand-off settle — both reset their busy flag after. */
 const settle = () => act(async () => {});
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockModalDismiss.clear();
 });
 
 describe('SharepicVariantCard', () => {
@@ -97,6 +122,10 @@ describe('SharepicVariantCard', () => {
 
     expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByText('Teilen'));
+    // Not while the sheet is still sliding out: iOS has no view controller to
+    // present the share sheet from then (GlitchTip MOBILE-I).
+    expect(shareBase64Image).not.toHaveBeenCalled();
+    await finishDismiss();
     expect(shareBase64Image).toHaveBeenCalledWith(IMAGE, 'Sharepic teilen');
   });
 
@@ -105,6 +134,7 @@ describe('SharepicVariantCard', () => {
     await render(<SharepicVariantCard data={data()} theme={lightTheme} />);
     await fireEvent(sharepic(), 'longPress');
     await fireEvent.press(screen.getByText('In Galerie speichern'));
+    await finishDismiss();
     await settle();
     expect(saveImageToGallery).toHaveBeenCalledWith(IMAGE);
   });

@@ -4,7 +4,7 @@
  * Verdikt-Buchführung. Modell/Loop kommen über die Deps-Injektion, die
  * Delivery-/Buchführungs-Module über vi.mock.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const {
   finishRun,
@@ -63,6 +63,7 @@ function task(overrides: Partial<RecurringTask> = {}): RecurringTask {
     instruction: 'Fasse die Woche zusammen.',
     delivery: 'document',
     email_notify: true,
+    allow_writes: false,
     rrule: 'FREQ=WEEKLY',
     timezone: 'Europe/Berlin',
     enabled: true,
@@ -305,6 +306,22 @@ describe('runRecurringTask — Delivery unverändert', () => {
     expect(call.agentId).toBe('mein-agent');
     expect(call.restrictToAgentTools).toBe(true);
   });
+
+  it('allow_writes der Aufgabe reicht allowWrites an den headless Turn durch', async () => {
+    const deps = makeDeps({ turns: [turn()] });
+    await runRecurringTask(task({ allow_writes: true }), RUN_ID, deps);
+
+    const call = deps.runTurnMock.mock.calls[0]![0] as Record<string, unknown>;
+    expect(call.allowWrites).toBe(true);
+  });
+
+  it('ohne Opt-in bleibt allowWrites false', async () => {
+    const deps = makeDeps({ turns: [turn()] });
+    await runRecurringTask(task(), RUN_ID, deps);
+
+    const call = deps.runTurnMock.mock.calls[0]![0] as Record<string, unknown>;
+    expect(call.allowWrites).toBe(false);
+  });
 });
 
 describe('runRecurringTask — Projekt der Aufgabe (#5939)', () => {
@@ -361,10 +378,19 @@ describe('runRecurringTask — Projekt der Aufgabe (#5939)', () => {
 describe('runRecurringTask — letzter Lauf vor `ends_at`', () => {
   const DAILY = 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0';
 
+  // Feste Uhr: 10:00 Berlin. Mit der echten Uhr lag zwischen 8 und 9 Uhr der
+  // heutige 9:00-Lauf noch innerhalb der Stunde bis `ends_at` (#6746).
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-18T09:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('der letzte Lauf bekommt den Hinweis in der Anweisung, geprüft wird gegen die reine', async () => {
     const deps = makeDeps({ turns: [turn()] });
-    // Morgen 23:59 Berlin: heute passt ein Lauf, morgen 9:00 auch → heute nicht letzter.
-    // Heute 23:59 UTC-Ende: nach dem jetzigen Lauf passt keiner mehr.
+    // Ende um 11:00 Berlin: der nächste Lauf (morgen 9:00) liegt dahinter.
     const endsAt = new Date(Date.now() + 60 * 60 * 1000);
     await runRecurringTask(task({ rrule: DAILY, ends_at: endsAt }), RUN_ID, deps);
 

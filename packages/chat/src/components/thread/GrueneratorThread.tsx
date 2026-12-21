@@ -54,6 +54,10 @@ interface GrueneratorThreadProps {
   toolbarExtra?: ReactNode;
   showMentions?: boolean;
   showPlusMenu?: boolean;
+  /** `upload`: the plus becomes a plain „Datei anhängen“ button (see the composer). */
+  plusMenu?: 'full' | 'upload';
+  /** Replaces the composer's line under the input (the AI disclaimer by default). */
+  composerDisclaimer?: string;
   showToolToggles?: boolean;
   showModelPicker?: boolean;
   /** The action row under each answer (copy, read aloud, as document). On by default. */
@@ -62,6 +66,17 @@ interface GrueneratorThreadProps {
   showRoleBadge?: boolean;
   /** Start suggestions on the empty thread instead of the agent's (an editor's own tasks). */
   openingQuestions?: readonly string[];
+  /**
+   * The welcome screen (greeting, description, start suggestions) on the empty
+   * thread. On by default; a small floating chat starts empty instead.
+   */
+  showWelcome?: boolean;
+  /**
+   * The conversation's first line, said by the Grünerator: replaces the welcome screen and stays
+   * above the messages as an answer (the site creator opens with what to tell it). `example`
+   * stands in the empty composer as its placeholder until the first message.
+   */
+  openingMessage?: { text: string; example?: string };
   composerSlots?: {
     aboveInput?: ReactNode;
     belowInput?: ReactNode;
@@ -166,6 +181,10 @@ export function GrueneratorThread({
   showMessageActions = true,
   showRoleBadge = true,
   openingQuestions,
+  showWelcome = true,
+  openingMessage,
+  plusMenu,
+  composerDisclaimer,
   composerSlots,
   requireProfileHydration,
   enableSearch = false,
@@ -175,6 +194,8 @@ export function GrueneratorThread({
   userLocale,
 }: GrueneratorThreadProps = {}) {
   const isRunning = useAuiState((s) => s.thread.isRunning);
+  const isEmpty = useAuiState((s) => s.thread.isEmpty);
+  const examplePlaceholder = isEmpty ? (openingMessage?.example ?? null) : null;
   useRunAnnouncements(isRunning);
   const messageComponents = useMemo(() => ({ UserMessage, AssistantMessage }), []);
   // The Viewport owns the scroll box AND the viewport context provider, which
@@ -251,25 +272,42 @@ export function GrueneratorThread({
                 className={
                   isCompact
                     ? 'relative flex flex-grow flex-col gap-2 px-2 pt-3 pb-2'
-                    : 'relative flex flex-grow flex-col gap-6 px-4 pt-8 pb-4 sm:px-6 lg:px-8'
+                    : 'relative flex flex-grow flex-col gap-6 px-[var(--thread-inline,1rem)] pt-8 pb-4 sm:px-[var(--thread-inline,1.5rem)] lg:px-[var(--thread-inline,2rem)]'
                 }
               >
                 {/* While the linked thread is still opening, main is the blank
                     draft: show the skeleton, not that draft's welcome (#5701). */}
-                <AuiIf condition={(s) => s.thread.isEmpty && !threadRoutePending}>
-                  <WelcomeScreen
-                    firstName={firstName ?? null}
-                    description={activeAgent?.description}
-                    questions={(openingQuestions ?? activeAgent?.openingQuestions)?.map((text) => ({
-                      text,
-                    }))}
-                    avatar={activeAgent?.avatar}
-                    {...(activeAgent?.icon ? { icon: activeAgent.icon } : {})}
-                    {...(activeAgent?.welcomeQuestion
-                      ? { welcomeQuestion: activeAgent.welcomeQuestion }
-                      : {})}
-                  />
-                </AuiIf>
+                {openingMessage ? (
+                  <div
+                    className={
+                      isCompact
+                        ? 'mx-auto w-full min-w-0 pl-8'
+                        : 'mx-auto w-full min-w-0 max-w-3xl sm:pl-12'
+                    }
+                  >
+                    <span className="sr-only">KI-generierte Antwort:</span>
+                    <p className="m-0 leading-relaxed text-pretty text-foreground">
+                      {openingMessage.text}
+                    </p>
+                  </div>
+                ) : showWelcome ? (
+                  <AuiIf condition={(s) => s.thread.isEmpty && !threadRoutePending}>
+                    <WelcomeScreen
+                      firstName={firstName ?? null}
+                      description={activeAgent?.description}
+                      questions={(openingQuestions ?? activeAgent?.openingQuestions)?.map(
+                        (text) => ({
+                          text,
+                        })
+                      )}
+                      avatar={activeAgent?.avatar}
+                      {...(activeAgent?.icon ? { icon: activeAgent.icon } : {})}
+                      {...(activeAgent?.welcomeQuestion
+                        ? { welcomeQuestion: activeAgent.welcomeQuestion }
+                        : {})}
+                    />
+                  </AuiIf>
+                ) : null}
 
                 <AuiIf condition={(s) => s.thread.isLoading || threadRoutePending}>
                   <ThreadLoadingSkeleton compact={isCompact} />
@@ -307,11 +345,16 @@ export function GrueneratorThread({
               insideAgent={!!activeAgent}
               {...(showMentions !== undefined && { showMentions })}
               {...(showPlusMenu !== undefined && { showPlusMenu })}
+              {...(plusMenu ? { plusMenu } : {})}
+              {...(composerDisclaimer
+                ? { disclaimer: composerDisclaimer, disclaimerCompact: composerDisclaimer }
+                : {})}
               {...(showToolToggles !== undefined && { showToolToggles })}
               {...(showModelPicker !== undefined && { showModelPicker })}
               {...(composerSlots ? { slots: composerSlots } : {})}
               {...(requireProfileHydration !== undefined && { requireProfileHydration })}
               {...(enablePastedTextAttachments !== undefined && { enablePastedTextAttachments })}
+              {...(examplePlaceholder ? { placeholder: examplePlaceholder } : {})}
             />
           </ThreadPrimitive.Root>
         </ChatRoleBadgeContext.Provider>

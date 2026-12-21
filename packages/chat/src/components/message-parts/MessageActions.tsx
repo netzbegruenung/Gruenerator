@@ -74,6 +74,7 @@ import {
   type DocumentActionId,
 } from '../../lib/messageDocumentActions';
 import { notifyError } from '../../lib/notify';
+import { isFriendMessage, reportFriendSignal } from '../../runtime/friendSignals';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
 import { ConnectorTargetDialog } from '../ConnectorTargetDialog';
 import { useChatDensity } from '../thread/chatDensityContext';
@@ -153,8 +154,13 @@ export const MessageActions = memo(function MessageActions({
     return typeof id === 'string' ? id : null;
   });
 
+  const friendMessage = useAuiState((s) => s.message);
+
   const handleCopy = async () => {
     await navigator.clipboard.writeText(content);
+    if (isFriendMessage(friendMessage)) {
+      reportFriendSignal({ kind: 'copied_text', messageId: friendMessage.id });
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

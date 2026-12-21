@@ -45,6 +45,8 @@ export function useHydrateUserProfile(): void {
       activeRole: data.activeRole,
       hasChosenRole: data.hasChosenRole,
       locale: locale || 'de-DE',
+      // Serverseitige DE-Modellkosten-Regel (autoritativ für den Ultra-Reset).
+      modelCostRestricted: data.modelCostRestricted,
       isHydrated: true,
     });
   }, [data, isSuccess, locale]);

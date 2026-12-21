@@ -55,6 +55,7 @@ const TEMPLATE: readonly SlideEntry<LvData>[] = [
     ],
   },
   'share',
+  'bundestag',
   'outro',
 ];
 

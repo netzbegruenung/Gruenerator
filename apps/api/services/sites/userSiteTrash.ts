@@ -94,7 +94,7 @@ interface TrashedSiteAccess {
  * to; `moderation = 'removed'` caps it, as there. One expression for restore, list and get —
  * `site` is the `user_sites` alias, `user` the placeholder holding the person's id.
  */
-const siteAdminExpr = (site: string, user: string) => `
+export const siteAdminExpr = (site: string, user: string) => `
        ${site}.moderation <> 'removed' AND (
          EXISTS (SELECT 1 FROM site_members sm
                   WHERE sm.site_id = ${site}.id AND sm.user_id = ${user} AND sm.role = 'admin')

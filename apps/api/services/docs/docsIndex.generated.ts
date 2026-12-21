@@ -10,7 +10,7 @@
  */
 
 export interface DocPage {
-  /** Site-relative URL path, e.g. `/docs/guides/chat/dateien-im-chat-auswerten`. */
+  /** Site-relative URL path, e.g. `/docs/guides/chat/texte-im-chat-schreiben`. */
   url: string;
   title: string;
   category: string;
@@ -53,12 +53,6 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Der Grünerator ist ein speziell für Bündnis 90/Die Grünen entwickeltes KI-Tool. Er erstellt Texte wie Pressemitteilungen, Social-Media-Beiträge, Anträge für kommunale Parlamente und viele weitere. Au…"
   },
   {
-    "url": "/docs/basics/Kennzeichnungs-Guide",
-    "title": "Kennzeichnung grünerierter Inhalte",
-    "category": "Basics",
-    "lead": "Bei der Nutzung des Grünerators stellen sich viele von euch Fragen der Transparenz: Wann muss ich kennzeichnen, dass ein Text von KI erstellt wurde und wann nicht?"
-  },
-  {
     "url": "/docs/basics/nachhaltigkeit",
     "title": "Wie nachhaltig ist der Grünerator?",
     "category": "Basics",
@@ -71,22 +65,10 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Der Grünerator steht auf den Schultern vieler freier Open-Source-Projekte – Software, die offen entwickelt wird und die alle nutzen, einsehen und weiterentwickeln dürfen. Das passt zu unserer Haltung…"
   },
   {
-    "url": "/docs/basics/risiken-und-gefahren-von-llms",
-    "title": "Risiken und Gefahren",
-    "category": "Basics",
-    "lead": "Zugegeben, KI ist praktisch. Aber wir wären nicht bei den GRÜNEN, wenn wir nicht auch darauf achten würden, welche Risiken und Gefahren KI zugrunde liegen. Ich würde folgende Punkte fokussieren:"
-  },
-  {
-    "url": "/docs/basics/wie-llms-funktionieren",
-    "title": "Wie LLMs funktionieren",
-    "category": "Basics",
-    "lead": "Ein großes Sprachmodell, wie zum Beispiel ChatGPT , ist ein KI-Modell, das darauf trainiert ist, menschenähnlichen Text zu verstehen und zu erzeugen. Es ist im Kern eine hochentwickelte Anwendung von…"
-  },
-  {
     "url": "/docs/bildnachweise",
     "title": "Bildnachweise & Lizenzen",
     "category": "Allgemein",
-    "lead": "Der Sharepic- und Canvas-Editor des Grünerators nutzt großartige, frei verfügbare Icon- und Illustrations-Sammlungen. Alle hier eingesetzten Sets sind kostenlos für private und kommerzielle Nutzung f…"
+    "lead": "Im Sharepic- und Canvas-Editor findest du Icons und Illustrationen aus den folgenden Sammlungen. Für jedes Set gelten die Bedingungen der jeweiligen Lizenz."
   },
   {
     "url": "/docs/guides",
@@ -98,25 +80,25 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
     "title": "Wie erstelle ich KI-Bilder?",
     "category": "Guides",
-    "lead": "Am Ende hast du ein eigenes KI-Bild als Datei oder eine Grundlage für ein Sharepic. Du brauchst keine Bildbearbeitungskenntnisse; entscheidend ist eine gute Beschreibung."
+    "lead": "Erstelle oder bearbeite KI-Bilder direkt im Grünerator-Chat. Das Ergebnis erscheint in der Antwort. Du kannst es als Bilddatei speichern oder im Workplace als Grundlage für ein Sharepic verwenden."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
     "title": "Wie erstelle ich ein Sharepic?",
     "category": "Guides",
-    "lead": "Am Ende hast du ein fertiges Sharepic oder Karussell im Grünen-Design. Du kannst mit einer Vorlage beginnen, deinen Text im Studio eingeben oder das Sharepic direkt im Chat anfordern."
+    "lead": "Erstelle ein einzelnes Bild oder ein Karussell im Grünen-Design. Im Chat beschreibst du dein Motiv und die Inhalte. Im Workplace kannst du das fertige Design weiterbearbeiten oder mit einer leeren Se…"
   },
   {
     "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
     "title": "Wie bearbeite ich Sharepics im Editor?",
     "category": "Guides",
-    "lead": "In etwa fünf bis zehn Minuten passt du Texte, Farben und Anordnung eines vorhandenen Sharepics an und lädst das Ergebnis herunter. Dieser Guide zeigt den Editor im Browser; die Screenshots stammen au…"
+    "lead": "Im Studio-Editor kannst du jede Seite eines Sharepics einzeln bearbeiten. Diese Anleitung zeigt die Bedienung im Browser. Die Screenshots zeigen ein österreichisches Beispiel-Karussell."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
     "title": "Wie schneide und exportiere ich ein Video?",
     "category": "Guides",
-    "lead": "Im Video Editor kannst du kurze Clips schneiden, Text einblenden und Untertitel gestalten. Am Ende hältst du ein MP4 zum Veröffentlichen in der Hand. Der Editor ist in der Beta."
+    "lead": "Im Video-Editor kannst du Clips schneiden, Text einblenden und Untertitel gestalten. Das fertige Video kannst du als MP4 exportieren. Der Editor ist in der Beta."
   },
   {
     "url": "/docs/guides/bilder-videos/video-untertiteln",
@@ -125,16 +107,22 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Mit Auto-Untertitel machst du aus einem oder mehreren aufgenommenen Clips ein Video mit eingebrannten Untertiteln. Das funktioniert zum Beispiel für ein Reel, eine Einladung oder einen kurzen Mitschn…"
   },
   {
-    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
-    "title": "Wie werte ich Dateien im Chat aus?",
+    "url": "/docs/guides/chat/chat-antworten-exportieren",
+    "title": "Chat-Antworten exportieren und weiterbearbeiten",
     "category": "Guides",
-    "lead": "Du kannst dem Grünerator Dateien mitgeben, statt ihren Inhalt abzutippen: ein Gesetzesentwurf, eine Studie, ein Screenshot, eine Tabelle. Er liest sie und bezieht sie in die Antwort ein."
+    "lead": "Klicke im Browser unter der gewünschten Antwort auf das Blatt-Symbol Als Dokument. Das Menü bezieht sich auf diese einzelne Antwort. Lade sie direkt als Datei herunter, öffne sie zur Weiterbearbeitun…"
   },
   {
-    "url": "/docs/guides/einrichten/agent-umwandeln",
-    "title": "Wie wandle ich einen bestehenden Agent um?",
+    "url": "/docs/guides/chat/erinnerungen-erstellen",
+    "title": "Wie erstelle ich Erinnerungen?",
     "category": "Guides",
-    "lead": "Eigene Grünerator-Agents, die du bereits angelegt hast, kannst du weiter verwenden. Für neue Aufgaben legst du ein Rezept oder Projekt an. Willst du die Anleitung eines bisherigen Agents übernehmen,…"
+    "lead": "Speichere wiederkehrende Informationen wie deine Funktion oder eine gewünschte Schreibweise. Der Grünerator kann sie dann in späteren Gesprächen berücksichtigen. Entscheide zuerst, wo die Information…"
+  },
+  {
+    "url": "/docs/guides/chat/texte-im-chat-schreiben",
+    "title": "Texte im Chat schreiben",
+    "category": "Guides",
+    "lead": "Öffne den Chat und beschreibe im Eingabefeld, was du schreiben willst. Gib die wichtigsten Fakten mit. Anschließend kannst du den Entwurf im selben Chat überarbeiten."
   },
   {
     "url": "/docs/guides/einrichten/app-installieren",
@@ -143,22 +131,22 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "In wenigen Minuten installierst du die Grünerator-App direkt über den App Store auf einem iPhone oder iPad oder über Google Play auf einem Android-Gerät."
   },
   {
-    "url": "/docs/guides/einrichten/eigene-rezepte-erstellen",
-    "title": "Wie erstelle ich ein eigenes Rezept?",
-    "category": "Guides",
-    "lead": "Ein Rezept ist eine Schreibvorgabe für eine bestimmte Textsorte: Aufbau, Ton und Länge, einmal festgelegt und danach per @mention auf jeden Agenten anwendbar. Anders als ein Agent ist ein Rezept kein…"
-  },
-  {
-    "url": "/docs/guides/einrichten/erinnerungen-erstellen",
-    "title": "Wie erstelle ich Erinnerungen?",
-    "category": "Guides",
-    "lead": "Am Ende weiß der Grünerator wichtige, wiederkehrende Dinge über deine Arbeit auch in einem neuen Chat — zum Beispiel deine Funktion oder wie du Texte am liebsten formulierst. Du behältst dabei die Ko…"
-  },
-  {
     "url": "/docs/guides/einrichten/gruenerator-personalisieren",
     "title": "Wie personalisiere ich den Grünerator?",
     "category": "Guides",
     "lead": "Am Ende berücksichtigt der Grünerator deine wiederkehrenden Hinweise bei jeder Antwort — zum Beispiel Ansprache, Ton und die Perspektive, aus der du arbeitest. Du musst sie dann nicht mehr in jeden A…"
+  },
+  {
+    "url": "/docs/guides/einrichten/inhalte-wiederherstellen",
+    "title": "Wie stelle ich gelöschte Inhalte wieder her?",
+    "category": "Guides",
+    "lead": "Was du im Grünerator löschst, ist nicht sofort weg: Es liegt zunächst 30 Tage im Papierkorb. Bis dahin kannst du es wiederherstellen; danach wird es endgültig gelöscht."
+  },
+  {
+    "url": "/docs/guides/einrichten/ki-modelle-einstellen",
+    "title": "Wie stelle ich die KI-Modelle ein?",
+    "category": "Guides",
+    "lead": "Im Chat wählst du eine Stufe: Supergrün, Ausgewogen, Speed oder Ultra. In den Einstellungen legst du fest, welches Modell hinter jeder Stufe antwortet und ob es vor der Antwort nachdenkt. Schulnoten…"
   },
   {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
@@ -167,52 +155,76 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Wenn du in einer Landesgeschäftsstelle arbeitest, kann der Grünerator mehr als generisch-grün schreiben: Er kennt die Pressemitteilungen, Beschlüsse und Wahlprogramme deines Landesverbands, schreibt…"
   },
   {
-    "url": "/docs/guides/einrichten/marktplatz-nutzen",
+    "url": "/docs/guides/marktplatz/marktplatz-nutzen",
     "title": "Wie finde und nutze ich etwas aus dem Marktplatz?",
     "category": "Guides",
     "lead": "Im Marktplatz kannst du einen Grünerator-Agent oder ein Rezept zuerst ausprobieren und dann für spätere Aufgaben speichern. Dort findest du auch öffentliche Vorlagen, Sticker, Hintergründe und Notebo…"
   },
   {
-    "url": "/docs/guides/texte-dokumente/antwort-weitergeben",
-    "title": "Wie gebe ich eine Antwort als Erklärseite oder Podcast weiter?",
+    "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
+    "title": "Eigenes Notebook",
     "category": "Guides",
-    "lead": "Bereite eine Antwort so auf, dass andere sie leichter lesen oder anhören können. Beide Wege beginnen im Menü unter der Antwort."
+    "lead": "In etwa zehn Minuten legst du ein eigenes Notebook an, das eure Dokumente bündelt und ihren Inhalt im Grünerator durchsuchbar macht — für Anträge, Beschlüsse, Programme oder Pressemitteilungen. Du br…"
+  },
+  {
+    "url": "/docs/guides/notebooks/magic-search-in-notebooks-nutzen",
+    "title": "Wie nutze ich Magic Search in einem Notebook?",
+    "category": "Guides",
+    "lead": "Mit Magic Search findest du passende Quellen oder lässt Fragen aus einem Notebook beantworten, ohne Suche oder Chat zu wählen."
+  },
+  {
+    "url": "/docs/guides/notebooks/podcast-aus-notebook-erstellen",
+    "title": "Wie erstelle ich aus meinem Notebook einen Podcast?",
+    "category": "Guides",
+    "lead": "Aus einer Antwort deines Notebooks wird ein kurzes Gespräch zweier KI-Stimmen: Eine Stimme moderiert, die andere erklärt. So kannst du Wissen aus euren Quellen anhören oder an Menschen weitergeben, d…"
+  },
+  {
+    "url": "/docs/guides/projekte/eigene-rezepte-erstellen",
+    "title": "Wie erstelle ich ein eigenes Rezept?",
+    "category": "Guides",
+    "lead": "Ein Rezept ist eine Schreibvorgabe für eine bestimmte Textsorte: Aufbau, Ton und Länge, einmal festgelegt und danach per @mention auf jeden Agenten anwendbar. Anders als ein Agent ist ein Rezept kein…"
+  },
+  {
+    "url": "/docs/guides/projekte/im-projekt-chatten",
+    "title": "Wie nutze ich Projektwissen im Chat?",
+    "category": "Guides",
+    "lead": "Im Projektchat kannst du aus gemeinsamen Beschlüssen, Dateien oder Notebooks einen Entwurf machen."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "title": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "category": "Guides",
+    "lead": "Am Ende hast du ein Projekt, in dem du Dateien und Notebooks ablegst, mit Chats darauf zugreifst und bei Bedarf andere Menschen einlädst. Es gibt nur eine Art von Projekt: Du legst es immer auf demse…"
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
+    "title": "Wie plane ich Aufgaben mit einem Board?",
+    "category": "Guides",
+    "lead": "Mit einem Board plant ihr Aufgaben für eine Kampagne oder Redaktion. Spalten zeigen den Stand, Karten enthalten die Aufgaben. Der Grünerator kann bei Recherche und Entwürfen mitarbeiten."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-importieren",
+    "title": "Wie importiere ich ein Board von Trello, Nextcloud Deck & Co. in den Grünerator?",
+    "category": "Guides",
+    "lead": "In wenigen Minuten machst du aus einem Board-Export oder einer Aufgabenliste ein neues Kanban-Board im Grünerator. Dort kannst du die Karten weiterbearbeiten und das Board mit deinem Projekt teilen."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
     "title": "Wie bearbeite ich ein Dokument?",
     "category": "Guides",
-    "lead": "Im Dokumenteditor gibt es drei verschiedene Wege: Du kannst Text direkt bearbeiten, den Chat um eine KI-Änderung bitten oder Änderungen für andere nachvollziehbar vorschlagen. Dieser Guide zeigt, wan…"
+    "lead": "Lege im Workplace ein Dokument an, bearbeite den Text und teile ihn mit deinem Team. Im Änderungsmodus könnt ihr manuelle Änderungen einzeln prüfen."
   },
   {
     "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
     "title": "Wie erstelle und exportiere ich eine Präsentation?",
     "category": "Guides",
-    "lead": "Erstelle einen Foliensatz mit Sprechernotizen, um ihn vorzutragen oder zu exportieren. Du kannst im Chat mit einem Entwurf beginnen oder in Office eine neue Leere Präsentation anlegen. In der App öff…"
+    "lead": "Erstelle einen Foliensatz mit Sprechernotizen, um ihn vorzutragen oder zu exportieren. Du kannst im Chat mit einem Entwurf beginnen oder im Workplace in der Leiste oben eine neue „Präsentation“ anleg…"
   },
   {
     "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
     "title": "Wie bearbeite und exportiere ich eine Tabelle?",
     "category": "Guides",
-    "lead": "Lege eine Tabelle an, prüfe deine Daten und lade sie als Excel-Datei herunter. Du kannst auf der Office-Startseite mit Leere Tabelle anfangen oder im Chat mit einem Entwurf starten. In der App öffnet…"
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/text-vertonen",
-    "title": "Wie vertone ich einen Text?",
-    "category": "Guides",
-    "lead": "Mit Grünerator Voice verwandelst du Text in eine Audiodatei. Du kannst damit eine Vorlesefassung, eine Ansage für den Anrufbeantworter oder eine Audiodeskription erstellen. Am Ende kannst du das Erge…"
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/texte-dokumente-uebersetzen",
-    "title": "Wie übersetze ich Texte und Dokumente?",
-    "category": "Guides",
-    "lead": "Der Übersetzer überträgt eingegebenen Text oder eine vollständige Datei mit DeepL in eine andere Sprache. Das Grünen-Glossar wird automatisch verwendet, wenn für das gewählte Sprachpaar eines hinterl…"
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
-    "title": "Texte im Chat schreiben",
-    "category": "Guides",
-    "lead": "Öffne den Chat und beschreibe im Eingabefeld, was du schreiben willst. Gib die wichtigsten Fakten mit. Anschließend kannst du den Entwurf im selben Chat überarbeiten."
+    "lead": "Lege eine Tabelle an, prüfe deine Daten und lade sie als Excel-Datei herunter. Du kannst im Workplace in der Leiste oben mit „Tabelle“ anfangen oder im Chat mit einem Entwurf starten. In der App öffn…"
   },
   {
     "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
@@ -224,7 +236,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
     "title": "Wie binde ich die Grüne Wolke ein?",
     "category": "Guides",
-    "lead": "Die Grüne Wolke ist unser sicherer Cloud-Speicher für alle grünen Organisationen. Über einen öffentlichen Freigabe-Link kann der Grünerator deine Wolke-Dateien lesen: Du kannst Ordner durchstöbern, D…"
+    "lead": "Verbinde einen Ordner aus der Grünen Wolke, damit du seine Dateien im Chat verwenden oder in ein Notebook importieren kannst. Der Grünerator liest die Dateien über einen Freigabe-Link."
   },
   {
     "url": "/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",
@@ -251,40 +263,22 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Die Sitzung ist vorbei – aber das Protokoll und die Aufgabenliste fehlen noch? Sally übernimmt die Aufzeichnung und Transkription. Im Grünerator verarbeitest du die Gesprächsinhalte weiter, etwa zu e…"
   },
   {
-    "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
-    "title": "Wie plane ich Aufgaben mit einem Board?",
+    "url": "/docs/guides/videos",
+    "title": "Videoguides",
     "category": "Guides",
-    "lead": "Mit einem Board plant ihr Aufgaben für eine Kampagne oder Redaktion. Spalten zeigen den Stand, Karten enthalten die Aufgaben. Der Grünerator kann bei Recherche und Entwürfen mitarbeiten."
+    "lead": "Jedes Video dauert etwa eine Minute und zeigt eine Funktion am echten Bildschirm. Die Videos haben eingeblendete Untertitel, die Stimme ist mit Grünerator Voice KI-generiert."
   },
   {
-    "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
-    "title": "Eigenes Notebook",
+    "url": "/docs/guides/weitere-tools/text-vertonen",
+    "title": "Wie vertone ich einen Text?",
     "category": "Guides",
-    "lead": "In etwa zehn Minuten legst du ein eigenes Notebook an, das eure Dokumente bündelt und ihren Inhalt im Grünerator durchsuchbar macht — für Anträge, Beschlüsse, Programme oder Pressemitteilungen. Du br…"
+    "lead": "Mit Grünerator Voice verwandelst du Text in eine Audiodatei. Du kannst damit eine Vorlesefassung, eine Ansage für den Anrufbeantworter oder eine Audiodeskription erstellen. Am Ende kannst du das Erge…"
   },
   {
-    "url": "/docs/guides/wissen-projekte/im-projekt-chatten",
-    "title": "Wie nutze ich Projektwissen im Chat?",
+    "url": "/docs/guides/weitere-tools/texte-dokumente-uebersetzen",
+    "title": "Wie übersetze ich Texte und Dokumente?",
     "category": "Guides",
-    "lead": "Im Projektchat kannst du aus gemeinsamen Beschlüssen, Dateien oder Notebooks einen Entwurf machen."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/inhalte-wiederherstellen",
-    "title": "Wie stelle ich gelöschte Inhalte wieder her?",
-    "category": "Guides",
-    "lead": "Was du im Grünerator löschst, ist nicht sofort weg: Es liegt zunächst 30 Tage im Papierkorb. Bis dahin kannst du es wiederherstellen; danach wird es endgültig gelöscht."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/magic-search-in-notebooks-nutzen",
-    "title": "Wie nutze ich Magic Search in einem Notebook?",
-    "category": "Guides",
-    "lead": "Mit Magic Search findest du passende Quellen oder lässt Fragen aus einem Notebook beantworten, ohne Suche oder Chat zu wählen."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
-    "title": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "category": "Guides",
-    "lead": "Am Ende hast du ein Projekt, in dem du Dateien und Notebooks ablegst, mit Chats darauf zugreifst und bei Bedarf andere Menschen einlädst. Es gibt nur eine Art von Projekt: Du legst es immer auf demse…"
+    "lead": "Der Übersetzer überträgt eingegebenen Text oder eine vollständige Datei mit DeepL in eine andere Sprache. Das Grünen-Glossar wird automatisch verwendet, wenn für das gewählte Sprachpaar eines hinterl…"
   },
   {
     "url": "/docs/sonstiges/archiv/newsletter/2025-03-gruugo",
@@ -377,16 +371,34 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Der Grünerator durchsucht und indexiert Inhalte aus verschiedenen Quellen der Grünen Partei. Insgesamt sind 1.627.585 Vektoren in der Datenbank gespeichert."
   },
   {
+    "url": "/docs/sonstiges/Kennzeichnungs-Guide",
+    "title": "Kennzeichnung grünerierter Inhalte",
+    "category": "Sonstiges",
+    "lead": "Bei KI-Inhalten unterscheiden sich die Transparenzpflichten je nach Inhalt und Verwendung. Die Anforderungen für Anbieter und für Menschen oder Organisationen, die solche Inhalte veröffentlichen, sin…"
+  },
+  {
     "url": "/docs/sonstiges/notebook",
     "title": "Deine Daten im Grünerator",
     "category": "Sonstiges",
-    "lead": "Landesverbände und Abgeordnetenbüros können ein Grünerator Notebook erwerben und eigene Daten in den Grünerator einpflegen. Damit ermöglicht ihr, dass Basismitglieder und Kommunalos den Grünerator da…"
+    "lead": "Landesverbände und Abgeordnetenbüros können über dieses Angebot ein Notebook für ihre Organisation anfragen. Damit stellt ihr beispielsweise eigene Beschlüsse oder Positionspapiere für die Recherche…"
+  },
+  {
+    "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
+    "title": "Risiken und Gefahren",
+    "category": "Sonstiges",
+    "lead": "Sprachmodelle helfen beim Entwerfen, Zusammenfassen und Recherchieren. Auch ein flüssig geschriebener Text kann falsche Zahlen, verzerrte Darstellungen oder erfundene Quellen enthalten. Für die polit…"
   },
   {
     "url": "/docs/sonstiges/wie-diese-doku-entsteht",
     "title": "Wie diese Doku entsteht",
     "category": "Sonstiges",
     "lead": "Diese Dokumentation beschreibt ein Werkzeug, das sich fast wöchentlich ändert. Damit die Beschreibung nicht still veraltet, entsteht sie größtenteils direkt am Quellcode des Grünerators — die Aufzähl…"
+  },
+  {
+    "url": "/docs/sonstiges/wie-llms-funktionieren",
+    "title": "Wie LLMs funktionieren",
+    "category": "Sonstiges",
+    "lead": "Ein großes Sprachmodell (LLM, englisch large language model) verarbeitet Sprache und kann zum Beispiel Texte entwerfen, zusammenfassen oder übersetzen. ChatGPT und der Grünerator sind Anwendungen, di…"
   },
   {
     "url": "/docs/webinare",
@@ -411,7 +423,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Bekannte Barrieren und Auswege",
     "anchor": "#bekannte-barrieren-und-auswege",
     "category": "Basics",
-    "text": "Zeichenflächen (Sharepics, Whiteboards) bekommt ein Screenreader nur als Kurzfassung, nicht ihr Aussehen. Den Inhalt erreichst du über die Element-Listen oben. Freihand-Zeichnen geht nur mit Maus, Finger oder Stift. Notizen, Formen, Text und Verbinder legst du ohne Zeichnen an. Videos ohne Untertitel: Nur Videos aus dem Untertitel-Werkzeug (Simple Reel) haben eine Untertitelspur. Für andere eigene Videos erzeugt „Untertitel erzeugen“ in der Mediathek eine. Der Gruenerator Video Editor kommt von einem externen Anbieter und ist nicht geprüft. Barrierefrei bedienbar ist Simple Reel (/studio/video). Widgets fremder Konnektoren im Chat können wir nicht prüfen. Mobil-App: Bei der größten Systemschrift brechen einzelne lange Wörter noch mitten im Wort um. Wie VoiceOver und TalkBack auf echten Geräten vorlesen, ist noch nicht geprüft. Seiten außerhalb unserer automatischen Prüfung können einzelne Farbpaare mit zu wenig Kontrast haben."
+    "text": "Zeichenflächen (Sharepics, Whiteboards) bekommt ein Screenreader nur als Kurzfassung, nicht ihr Aussehen. Den Inhalt erreichst du über die Element-Listen oben. Freihand-Zeichnen geht nur mit Maus, Finger oder Stift. Notizen, Formen, Text und Verbinder legst du ohne Zeichnen an. Bei Videos aus Auto-Untertitel kannst du in der Vorschau und auf der geteilten Seite eine Untertitelspur einschalten, wenn ein Transkript vorliegt. Die exportierte Videodatei zeigt die Untertitel fest im Bild. Für ein eigenes Video in der Mediathek wählst du im Kartenmenü Untertiteln. Der Gruenerator Video Editor kommt von einem externen Anbieter und ist nicht geprüft. Barrierefrei bedienbar ist Simple Reel (/studio/video). Widgets fremder Konnektoren im Chat können wir nicht prüfen. Mobil-App: Bei der größten Systemschrift brechen einzelne lange Wörter noch mitten im Wort um. Wie VoiceOver und TalkBack auf echten Geräten vorlesen, ist noch nicht geprüft. Seiten außerhalb unserer automatischen Prüfung können einzelne Farbpaare mit zu wenig Kontrast haben."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -435,7 +447,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Exporte",
     "anchor": "#exporte",
     "category": "Basics",
-    "text": "Am zugänglichsten: PDFs aus Chat, Dokumenten, Briefen und Explainables. Sie sind getaggt, mit Struktur, Sprache und Titel, und bestehen die automatische Prüfung nach PDF/UA-1. Brauchst du ein zugängliches PDF, nimm diesen Weg. PDFs aus dem Sharepic-Editor sind ebenfalls getaggt und in Lesereihenfolge. Fotos lesen sich nur vor, wenn du ihnen im Editor eine Bildbeschreibung gibst, sonst gelten sie als Schmuck. PowerPoint und Word tragen Folientitel und Bildbeschreibungen. Linien- und Balkendiagramme in PowerPoint aus dem Sharepic-Editor unterscheiden ihre Reihen nur über die Farbe. Eingeschränkt: PDFs aus dem PDF-Editor sind nur getaggt, wenn du lediglich ein Formular ausgefüllt hast. Ältere Whiteboards kommen als Bild ohne Text ins PDF. Den Alternativtext zum Posten eines Sharepics trägst du unter „Herunterladen und Teilen“ ein, bei mehreren Seiten für jede Seite einzeln. Im Chat schlägt „Alt-Text vorschlagen“ einen vor."
+    "text": "Am zugänglichsten: PDFs aus Chat, Dokumenten, Briefen und Explainables. Sie sind getaggt, mit Struktur, Sprache und Titel, und bestehen die automatische Prüfung nach PDF/UA-1. Brauchst du ein zugängliches PDF, nimm diesen Weg. PDFs aus dem Sharepic-Editor sind ebenfalls getaggt und in Lesereihenfolge. Fotos lesen sich nur vor, wenn du ihnen im Editor eine Bildbeschreibung gibst, sonst gelten sie als Schmuck. PowerPoint und Word tragen Folientitel und Bildbeschreibungen. Linien- und Balkendiagramme in PowerPoint aus dem Sharepic-Editor unterscheiden ihre Reihen nur über die Farbe. Eingeschränkt: PDFs aus dem PDF-Editor sind nur getaggt, wenn du lediglich ein Formular ausgefüllt hast. Ältere Whiteboards kommen als Bild ohne Text ins PDF. Den Alternativtext zum Posten eines Sharepics kannst du im Editor über Teilen → Beschreibung pro Seite eintragen. Unter Tools → Alt-Texte kannst du Beschreibungen vorschlagen lassen und kopieren. In der Seitenleiste im Chat gibt es dafür Alt-Text vorschlagen."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -483,7 +495,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Unsere europäischen Partner",
     "anchor": "#unsere-europäischen-partner",
     "category": "Basics",
-    "text": "Mistral AI (Frankreich) — Mistral Large 4 (mistral-large-4) für die Stufe Ultra, Sharepic-Texte, Rechenschritte und als Ausweichweg (seit Oktober 2026 anstelle von Mistral Medium 3.5), Suche und Notebooks mit mistral-embed, Transkription mit Voxtral (Standard, außer im Öko-Modus und bei Untertiteln; dort als Ausweichweg) KugelAudio (Berlin, Deutschland) — Sprachausgabe mit kugel-3.5 (seit November 2026, davor kugel-3): das Vorlesen von Antworten und die Stimme im Sprachdialog, ausschließlich über den EU-Endpunkt api.eu.kugelaudio.com. Seit September 2026 anstelle von Mistral Speech. Keine dauerhafte Speicherung der Inhalte, kein Training; jede erzeugte Audiodatei trägt ein Wasserzeichen nach Art."
+    "text": "Mistral AI (Frankreich) — Mistral 5 Flash (mistral-5-flash) für die Stufe Ultra und Mistral 5 Nano (mistral-5-nano) für die Stufe Speed (beide seit Dezember 2026; antwortet Mistral nicht, schreibt Gemma 4 über Melious), Mistral Large 4 (mistral-large-4) für Sharepic-Texte, Rechenschritte und als Ausweichweg (seit Oktober 2026 anstelle von Mistral Medium 3.5), Suche und Notebooks mit mistral-embed, Transkription mit Voxtral (Standard, außer im Öko-Modus und bei Untertiteln; dort als Ausweichweg) KugelAudio (Berlin, Deutschland) — Sprachausgabe mit kugel-3.5 (seit November 2026, davor kugel-3): das Vorlesen von Antworten und die Stimme im Sprachdialog, ausschließlich über den EU-Endpunkt api.eu.kugelaudio.com. Seit September 2026 anstelle von Mistral Speech. Keine dauerhafte Speicherung der Inhalte, kein Training; jede erzeugte Audiodatei trägt ein Wasserzeichen nach Art."
   },
   {
     "url": "/docs/basics/gruenerator-pro-eu",
@@ -499,7 +511,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Unsere europäischen Partner",
     "anchor": "#unsere-europäischen-partner",
     "category": "Basics",
-    "text": "Cortecs bekommt bei jeder Anfrage die Weisung, nur in der EU ansässige Anbieter mit Zero Data Retention einzusetzen; welcher Anbieter tatsächlich gerechnet hat, steht in jeder Antwort und wird protokolliert GreenPT (Utrecht, Niederlande; Verarbeitung in Paris, Frankreich) — erzeugte Dateien (PDFs, Präsentationen, Tabellen, Dokumente) mit Gemma 4, das Sortieren von Suchergebnissen (Reranking) sowie die Transkription im Öko-Modus (im Werkzeug „Transkription“ voreingestellt, solange keine Sprecherinnen erkannt werden sollen) und für Untertitel, weil nur GreenPT die Zeit jedes Worts liefert, 100 % erneuerbare Energie Melious (Saarbrücken, Deutschland; Gemma 4 läuft teils auf Melious-Knoten in Finnland, teils bei Infercom in Deutschland, für die Modellstufe Klein bei Berget in Schweden) — seit dem 28.10.2026 der Hauptweg für Gemma 4 (gemma-4-31b:balanced), das Modell, das die meisten Chat-Antworten und fertigen Texte schreibt, lange Dokumente zusammenfasst, Notebook-Antworten gibt, Dokumente im Chat bearbeitet und Bilder liest, seit dem 07.11.2026 auch in der Modellstufe Klein; außerdem Bilderzeugung mit FLUX 2 Klein, unter anderem für „KI-Bild erstellen“ im Sharepic-Editor, sowie"
+    "text": "Cortecs bekommt bei jeder Anfrage die Weisung, nur in der EU ansässige Anbieter mit Zero Data Retention einzusetzen; welcher Anbieter tatsächlich gerechnet hat, steht in jeder Antwort und wird protokolliert GreenPT (Utrecht, Niederlande; Verarbeitung in Paris, Frankreich) — erzeugte Dateien (PDFs, Präsentationen, Tabellen, Dokumente) mit Gemma 4, das Sortieren von Suchergebnissen (Reranking) sowie die Transkription im Öko-Modus (im Werkzeug „Transkription“ voreingestellt, solange keine Sprecherinnen erkannt werden sollen) und für Untertitel, weil nur GreenPT die Zeit jedes Worts liefert, 100 % erneuerbare Energie Melious (Saarbrücken, Deutschland; Gemma 4 läuft teils auf Melious-Knoten in Finnland, teils bei Infercom in Deutschland, für die Modellstufe Supergrün bei Berget in Schweden) — seit dem 28.10.2026 der Hauptweg für Gemma 4 (gemma-4-31b:balanced), das Modell, das die meisten Chat-Antworten und fertigen Texte schreibt, lange Dokumente zusammenfasst, Notebook-Antworten gibt, Dokumente im Chat bearbeitet und Bilder liest, seit dem 07.11.2026 auch in der Modellstufe Supergrün; außerdem Bilderzeugung mit FLUX 2 Klein, unter anderem für „KI-Bild erstellen“ im Sharepic-Editor,"
   },
   {
     "url": "/docs/basics/gruenerator-pro-eu",
@@ -507,7 +519,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Unsere europäischen Partner",
     "anchor": "#unsere-europäischen-partner",
     "category": "Basics",
-    "text": "Gemma 4 für die experimentellen Boxen im Bild-Editor (Bildelemente erkennen, Layout planen); seit dem 19.11.2026 außerdem Anfragen einordnen und Werkzeug-Planung mit Gemma 4 (Ausweichwege: Mistral Small über Cortecs, dann direkt bei Mistral) DeepL (Köln) — maschinelle Übersetzung von Texten und Dokumenten im Übersetzer und im Chat-Werkzeug textuebersetzen; Dokumente werden nach dem Abruf bei DeepL gelöscht verdigado eG (Deutschland / Finnland) — Infrastruktur und Datenbank. Die selbst gehostete Modell-Instanz bediente bis zum 29.08.2026 auch Sprachmodell-Anfragen; sie tut es nicht mehr (siehe Nachhaltigkeit) Linkup (Paris) — Websuche mit Quellenangaben im Chat und in der Recherche SearXNG (selbstgehostet, Deutschland) — Suche Hetzner (Deutschland) — Hosting, an deutschen Standorten mit 100 % Strom aus erneuerbaren Energien (EMAS-registriert) Wer europäische Werte vertritt, sollte europäische Werkzeuge nutzen. Der Grünerator zeigt, dass das ohne Qualitätsverlust möglich ist. Wie nachhaltig diese Partner arbeiten, zeigt Wie nachhaltig ist der Grünerator?. Details zu allen Anbietern findest du in unserer Datenschutzerklärung."
+    "text": "sowie Gemma 4 für die experimentellen Boxen im Bild-Editor (Bildelemente erkennen, Layout planen); seit dem 19.11.2026 außerdem Anfragen einordnen und Werkzeug-Planung mit Gemma 4 (Ausweichwege: Mistral Small über Cortecs, dann direkt bei Mistral) DeepL (Köln) — maschinelle Übersetzung von Texten und Dokumenten im Übersetzer und im Chat-Werkzeug textuebersetzen; Dokumente werden nach dem Abruf bei DeepL gelöscht verdigado eG (Deutschland / Finnland) — Infrastruktur und Datenbank. Die selbst gehostete Modell-Instanz bediente bis zum 29.08.2026 auch Sprachmodell-Anfragen; sie tut es nicht mehr (siehe Nachhaltigkeit) Staan (European Perspective SAS, Paris; Hosting bei OVH in Frankreich) — Websuche im Chat und in der Recherche auf Basis des europäischen Suchindex, den Qwant und Ecosia gemeinsam entwickelt haben. Suchanfragen werden dort 25 Monate gespeichert; fällt Staan aus, sucht GreenPT Hetzner (Deutschland) — Hosting, an deutschen Standorten mit 100 % Strom aus erneuerbaren Energien (EMAS-registriert) Wer europäische Werte vertritt, sollte europäische Werkzeuge nutzen. Der Grünerator zeigt, dass das ohne Qualitätsverlust möglich ist."
+  },
+  {
+    "url": "/docs/basics/gruenerator-pro-eu",
+    "pageTitle": "Grünerator Pro-EU",
+    "heading": "Unsere europäischen Partner",
+    "anchor": "#unsere-europäischen-partner",
+    "category": "Basics",
+    "text": "Wie nachhaltig diese Partner arbeiten, zeigt Wie nachhaltig ist der Grünerator?. Details zu allen Anbietern findest du in unserer Datenschutzerklärung."
   },
   {
     "url": "/docs/basics/intro",
@@ -558,46 +578,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Der Grünerator hilft beim Erstellen von Untertiteln für Instagram Reels & TikToks und kreiert Alt-Texte für Sharepics. Beides ist essenziell für mehr Barrierefreiheit im Netz, aber auch viel Aufwand, den viele Ehrenamtliche kaum schaffen. Mit dem Reel-Grünerator und dem Grünerator für Alt-Texte nimmt der Grünerator diese Aufgaben fast vollständig ab."
   },
   {
-    "url": "/docs/basics/Kennzeichnungs-Guide",
-    "pageTitle": "Kennzeichnung grünerierter Inhalte",
-    "heading": "Kennzeichnung grünerierter Inhalte",
-    "anchor": "",
-    "category": "Basics",
-    "text": "Bei der Nutzung des Grünerators stellen sich viele von euch Fragen der Transparenz: Wann muss ich kennzeichnen, dass ein Text von KI erstellt wurde und wann nicht? ---"
-  },
-  {
-    "url": "/docs/basics/Kennzeichnungs-Guide",
-    "pageTitle": "Kennzeichnung grünerierter Inhalte",
-    "heading": "Bilder und Videos immer kennzeichnen",
-    "anchor": "#bilder-und-videos-immer-kennzeichnen",
-    "category": "Basics",
-    "text": "KI-generierte oder mit KI bearbeitete Bilder und Videos müssen immer gekennzeichnet werden. Bei Bildern fügt der Grünerator die Kennzeichnung standardmäßig hinzu („KI-Generiert mit dem Grünerator\" oder kurz „KI-Generiert\"). Du kannst sie im Bild-Editor zwar abwählen — dann bist du aber selbst dafür verantwortlich, das Bild bei der Veröffentlichung als KI-generiert zu kennzeichnen."
-  },
-  {
-    "url": "/docs/basics/Kennzeichnungs-Guide",
-    "pageTitle": "Kennzeichnung grünerierter Inhalte",
-    "heading": "Grundsätzlich: Kennzeichnungspflicht bei KI-Texten",
-    "anchor": "#grundsätzlich-kennzeichnungspflicht-bei-ki-texten",
-    "category": "Basics",
-    "text": "Im neuen europäischen AI Act (Artikel 50) steht: Wenn ein KI-System „Text generiert oder manipuliert, der zu dem Zweck veröffentlicht wird, die Öffentlichkeit über Angelegenheiten von öffentlichem Interesse zu informieren“, muss offengelegt werden, dass der Text künstlich erstellt oder verändert wurde. Das betrifft insbesondere unsere politische Kommunikation."
-  },
-  {
-    "url": "/docs/basics/Kennzeichnungs-Guide",
-    "pageTitle": "Kennzeichnung grünerierter Inhalte",
-    "heading": "Präzise Kennzeichnung",
-    "anchor": "#präzise-kennzeichnung",
-    "category": "Basics",
-    "text": "Wenn Inhalte gekennzeichnet werden, muss die Kennzeichnung immer präzise benennen, wofür der Grünerator eingesetzt wurde. Zum Beispiel: Bei diesem Wahlprogramm wurde die Rechtschreibung mit dem Grünerator, der grünen KI, korrigiert."
-  },
-  {
-    "url": "/docs/basics/Kennzeichnungs-Guide",
-    "pageTitle": "Kennzeichnung grünerierter Inhalte",
-    "heading": "Wichtige Ausnahme – redaktionelle Verantwortung",
-    "anchor": "#wichtige-ausnahme--redaktionelle-verantwortung",
-    "category": "Basics",
-    "text": "Diese Pflicht entfällt, „wenn die KI-generierten Inhalte einer menschlichen Überprüfung oder redaktionellen Kontrolle unterzogen wurden und eine natürliche oder juristische Person die redaktionelle Verantwortung für die Veröffentlichung der Inhalte trägt.“ Mit anderen Worten: Wenn wir die Texte selbst prüfen, überarbeiten und die Verantwortung übernehmen, ist eine Kennzeichnung nicht notwendig. Da wir dies beim Grünerator ohnehin immer tun, empfehle ich, zumindest bei Social-Media-Texten und Pressemitteilungen darauf zu verzichten. Bei Wahlprogrammen oder längeren Texten empfehle ich, kenntlich zu machen, wie KI genutzt wurde, etwa zur Recherche oder zum Vergleich mit anderen Programmen."
-  },
-  {
     "url": "/docs/basics/nachhaltigkeit",
     "pageTitle": "Wie nachhaltig ist der Grünerator?",
     "heading": "Wie nachhaltig ist der Grünerator?",
@@ -627,7 +607,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So entsteht eine Zahl",
     "anchor": "#so-entsteht-eine-zahl",
     "category": "Basics",
-    "text": "Die Transparenz-Seite veröffentlicht die Eingaben und das Ergebnis je Anbieter. Damit lässt sich nachvollziehen, wie eine Summe zustande kommt, ohne technische Modellnamen kennen zu müssen. Direkt gemessene Anfragen: Wir übernehmen die Energie und CO₂-Werte aus der Antwort des Anbieters. 1 kWh = 1.000 Wh; die CO₂-Angabe wird unverändert in Gramm ausgewiesen. Geschätzte Textanfragen: Für jede Anfrage rechnen wir Energie = Eingabe-Tokens × Eingabe-Faktor + Ausgabe-Tokens × Ausgabe-Faktor + Anfragen × Grundwert. Ausgabe-Tokens zählen deutlich stärker, weil das Erzeugen einer Antwort mehr Rechenzeit benötigt als das Einlesen einer Anfrage. Rechenzentrum: Der geschätzte Energiebedarf wird mit dem PUE des Rechenzentrums korrigiert. Ist kein PUE veröffentlicht, kennzeichnen wir den standortbasierten Ersatzwert als Schätzung. CO₂: CO₂ = Energie in kWh × Netzintensität in g CO₂/kWh. Die Transparenz-Seite zeigt für jeden Anbieter die verwendete Netzintensität und den PUE direkt neben dessen Anteil. Für direkt gemessene Anfragen fallen keine zusätzlichen Annahmen an."
+    "text": "Die Transparenz-Seite veröffentlicht die Eingaben und das Ergebnis je Anbieter. Damit lässt sich nachvollziehen, wie eine Summe zustande kommt, ohne technische Modellnamen kennen zu müssen. Vom Anbieter gemeldete Anfragen: Wir übernehmen die Energie und CO₂-Werte aus der Antwort des Anbieters. Gemessen sind sie nicht: Melious etwa rechnet je Anfrage die Nennleistung einer GPU mal die Dauer der Anfrage mal den PUE. Bei ausgelasteten Servern, die viele Anfragen gleichzeitig bearbeiten, liegt das eher zu hoch, und ein langsamerer Server wirkt auf derselben Hardware teurer. 1 kWh = 1.000 Wh; die CO₂-Angabe wird unverändert in Gramm ausgewiesen. Geschätzte Textanfragen: Für jede Anfrage rechnen wir Energie = Eingabe-Tokens × Eingabe-Faktor + Ausgabe-Tokens × Ausgabe-Faktor + Anfragen × Grundwert. Ausgabe-Tokens zählen deutlich stärker, weil das Erzeugen einer Antwort mehr Rechenzeit benötigt als das Einlesen einer Anfrage. Rechenzentrum: Der geschätzte Energiebedarf wird mit dem PUE des Rechenzentrums korrigiert. Ist kein PUE veröffentlicht, kennzeichnen wir den standortbasierten Ersatzwert als Schätzung. CO₂: CO₂ = Energie in kWh × Netzintensität in g CO₂/kWh."
   },
   {
     "url": "/docs/basics/nachhaltigkeit",
@@ -635,7 +615,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So entsteht eine Zahl",
     "anchor": "#so-entsteht-eine-zahl",
     "category": "Basics",
-    "text": "Für geschätzte Anfragen zeigt die Transparenz-Seite getrennt, welcher Anteil gemessen, mit einem kalibrierten Faktor geschätzt oder noch nicht bewertbar ist. Wo die Einordnung nur eine plausible Bandbreite zulässt, veröffentlichen wir Untergrenze, Mittelwert und Obergrenze statt einer einzelnen scheinpräzisen Zahl. Die Methode bleibt bei einem Wechsel der eingesetzten Technik gleich: Neue Systeme liefern entweder eigene Messwerte oder erhalten vor dem Einsatz ein versioniertes Berechnungsprofil. Die Seite zeigt immer die aktuellen Summen und Annahmen aus dem laufenden System – nicht eine von Hand gepflegte Modellliste."
+    "text": "Die Transparenz-Seite zeigt für jeden Anbieter die verwendete Netzintensität und den PUE direkt neben dessen Anteil. Für gemeldete Anfragen treffen wir keine eigenen Annahmen, übernehmen aber die des Anbieters. Für geschätzte Anfragen zeigt die Transparenz-Seite getrennt, welcher Anteil vom Anbieter gemeldet, mit einem kalibrierten Faktor geschätzt oder noch nicht bewertbar ist. Wo die Einordnung nur eine plausible Bandbreite zulässt, veröffentlichen wir Untergrenze, Mittelwert und Obergrenze statt einer einzelnen scheinpräzisen Zahl. Die Methode bleibt bei einem Wechsel der eingesetzten Technik gleich: Neue Systeme liefern entweder eigene Messwerte oder erhalten vor dem Einsatz ein versioniertes Berechnungsprofil. Die Seite zeigt immer die aktuellen Summen und Annahmen aus dem laufenden System – nicht eine von Hand gepflegte Modellliste."
   },
   {
     "url": "/docs/basics/nachhaltigkeit",
@@ -691,7 +671,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Zwei Begriffe, die unsere Rechnung beeinflussen",
     "anchor": "#zwei-begriffe-die-unsere-rechnung-beeinflussen",
     "category": "Basics",
-    "text": "PUE (Power Usage Effectiveness) beschreibt die Effizienz eines Rechenzentrums. Ein PUE von 1,0 hieße: Jeder Watt Strom versorgt direkt die IT. Bei einem PUE von 1,25 kommen auf 100 Watt Rechenarbeit weitere 25 Watt für Kühlung, Stromversorgung und andere Infrastruktur hinzu. Darum rechnen wir den PUE in die Energie einer Anfrage ein. Netzintensität meint hier nicht die Auslastung des Internets, sondern den CO₂-Gehalt des Stromnetzes: Wie viele Gramm CO₂ bei einer Kilowattstunde Strom am Rechenzentrumsstandort entstehen. Dieser Wert kann je Land, Region und Tageszeit schwanken – etwa wenn viel Wind- oder Solarstrom verfügbar ist. GreenPT erklärt diesen Ansatz und seine PUE-Werte auf seiner Nachhaltigkeitsseite; dort werden für einzelne Rechenzentren auch stündliche CO₂-Daten genutzt. Wo wir einen direkt gemessenen Anbieterwert erhalten, übernehmen wir ihn. Andernfalls verwenden wir die dokumentierte standortbasierte Netzintensität und weisen die Unsicherheit aus."
+    "text": "PUE (Power Usage Effectiveness) beschreibt die Effizienz eines Rechenzentrums. Ein PUE von 1,0 hieße: Jeder Watt Strom versorgt direkt die IT. Bei einem PUE von 1,25 kommen auf 100 Watt Rechenarbeit weitere 25 Watt für Kühlung, Stromversorgung und andere Infrastruktur hinzu. Darum rechnen wir den PUE in die Energie einer Anfrage ein. Netzintensität meint hier nicht die Auslastung des Internets, sondern den CO₂-Gehalt des Stromnetzes: Wie viele Gramm CO₂ bei einer Kilowattstunde Strom am Rechenzentrumsstandort entstehen. Dieser Wert kann je Land, Region und Tageszeit schwanken – etwa wenn viel Wind- oder Solarstrom verfügbar ist. GreenPT erklärt diesen Ansatz und seine PUE-Werte auf seiner Nachhaltigkeitsseite; dort werden für einzelne Rechenzentren auch stündliche CO₂-Daten genutzt. Wo wir einen Wert vom Anbieter erhalten, übernehmen wir ihn. Andernfalls verwenden wir die dokumentierte standortbasierte Netzintensität und weisen die Unsicherheit aus."
   },
   {
     "url": "/docs/basics/open-source",
@@ -830,244 +810,12 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Yjs und Hocuspocus arbeiten zusammen, damit mehrere Menschen gleichzeitig am selben Dokument oder Board arbeiten können. Yjs ist ein sogenanntes CRDT-Framework: eine Technik, die parallele Änderungen mehrerer Personen automatisch und ohne Konflikte zusammenführt – dieselbe Idee, die auch hinter Google Docs steckt. Hocuspocus ist der passende Server dazu (ursprünglich für den Editor Tiptap entwickelt): Er verbindet alle Beteiligten über eine dauerhafte Echtzeit-Verbindung und sichert den gemeinsamen Stand laufend in der Datenbank, damit keine Eingabe verloren geht. Yjs: GitHub · NPM Hocuspocus: GitHub · NPM"
   },
   {
-    "url": "/docs/basics/risiken-und-gefahren-von-llms",
-    "pageTitle": "Risiken und Gefahren",
-    "heading": "Risiken und Gefahren",
-    "anchor": "",
-    "category": "Basics",
-    "text": "Zugegeben, KI ist praktisch. Aber wir wären nicht bei den GRÜNEN, wenn wir nicht auch darauf achten würden, welche Risiken und Gefahren KI zugrunde liegen. Ich würde folgende Punkte fokussieren:"
-  },
-  {
-    "url": "/docs/basics/risiken-und-gefahren-von-llms",
-    "pageTitle": "Risiken und Gefahren",
-    "heading": "3. Regulatorische Risiken und verbotene Praktiken laut EU AI Act",
-    "anchor": "#3-regulatorische-risiken-und-verbotene-praktiken-laut-eu-ai-act",
-    "category": "Basics",
-    "text": "Die EU-Gesetzgebung für Künstliche Intelligenz (AI Act) adressiert explizit eine Reihe von Hochrisikobereichen und verbietet bestimmte KI-Praktiken, um die Grundrechte zu schützen und Missbrauch zu verhindern."
-  },
-  {
-    "url": "/docs/basics/risiken-und-gefahren-von-llms",
-    "pageTitle": "Risiken und Gefahren",
-    "heading": "Begrenztes Kontextfenster",
-    "anchor": "#begrenztes-kontextfenster",
-    "category": "Basics",
-    "text": "LLMs können sich nur an eine begrenzte Anzahl von Wörtern in einer Konversation \"erinnern\". Wird diese Grenze überschritten, beginnen sie, den Kontext zu vergessen. Wer schon mal länger in einem KI-Chatfenster gehangen hat wird es kennen: Je länger man drin ist, desto komischer werden die Antworten."
-  },
-  {
-    "url": "/docs/basics/risiken-und-gefahren-von-llms",
-    "pageTitle": "Risiken und Gefahren",
-    "heading": "Datenschutzbedenken",
-    "anchor": "#datenschutzbedenken",
-    "category": "Basics",
-    "text": "Bei der Nutzung von LLMs besteht das Risiko, dass sensible oder persönliche Informationen, die in die Modelle eingegeben werden, nicht ausreichend geschützt sind."
-  },
-  {
-    "url": "/docs/basics/risiken-und-gefahren-von-llms",
-    "pageTitle": "Risiken und Gefahren",
-    "heading": "Fazit",
-    "anchor": "#fazit",
-    "category": "Basics",
-    "text": "Zusammenfassend lässt sich sagen, dass die Gefahren von LLMs von tiefgreifenden technischen Limitierungen bis hin zu weitreichenden gesellschaftlichen und ethischen Problemen reichen, die sorgfältige Regulierung und verantwortungsvolle Anwendung erfordern."
-  },
-  {
-    "url": "/docs/basics/risiken-und-gefahren-von-llms",
-    "pageTitle": "Risiken und Gefahren",
-    "heading": "Fehlinformation und Manipulation",
-    "anchor": "#fehlinformation-und-manipulation",
-    "category": "Basics",
-    "text": "Die Fähigkeit von LLMs, menschenähnliche Texte, Bilder oder Videos zu erzeugen (sogenannte \"Deepfakes\"), macht es zunehmend schwierig, maschinengenerierte Inhalte von authentischen zu unterscheiden. Dies birgt erhebliche Risiken für die Integrität des Informationsökosystems und das Vertrauen der Öffentlichkeit, da es zu großflächiger Fehlinformation, Manipulation, Betrug und Identitätsdiebstahl führen kann."
-  },
-  {
-    "url": "/docs/basics/risiken-und-gefahren-von-llms",
-    "pageTitle": "Risiken und Gefahren",
-    "heading": "Halluzinationen",
-    "anchor": "#halluzinationen",
-    "category": "Basics",
-    "text": "Ein großes Problem ist die Tendenz von LLMs, \"Fakten zu halluzinieren\", das heißt, sie erfinden plausible, aber unwahre oder nicht durch Belege gestützte Informationen. Dies geschieht, weil LLMs auf statistischen Mustern und Wahrscheinlichkeiten basieren, anstatt die Wahrheit der Ausgabe zu überprüfen."
-  },
-  {
-    "url": "/docs/basics/risiken-und-gefahren-von-llms",
-    "pageTitle": "Risiken und Gefahren",
-    "heading": "Kosten und Effizienz",
-    "anchor": "#kosten-und-effizienz",
-    "category": "Basics",
-    "text": "LLMs sind extrem groß und ihr Training erfordert enorme Rechenressourcen und ist sehr kostspielig (z.B. bis zu 4,6 Millionen US-Dollar für einen einzelnen Trainingslauf von GPT-3 175B). Auch die Inferenz (die Zeit, die das Modell für eine Antwort benötigt) ist ein entscheidender Faktor. Eine hohe Latenz kann LLMs für Echtzeitanwendungen, wie Suchmaschinen, ungeeignet machen."
-  },
-  {
-    "url": "/docs/basics/risiken-und-gefahren-von-llms",
-    "pageTitle": "Risiken und Gefahren",
-    "heading": "Mangel an gesundem Menschenverstand",
-    "anchor": "#mangel-an-gesundem-menschenverstand",
-    "category": "Basics",
-    "text": "LLMs können sehr plausibel klingen, doch fehlt ihnen oft ein tiefgreifenderes Verständnis des Kontextes. Sie besitzen keinen \"gesunden Menschenverstand\" im menschlichen Sinne. Dies kann zu Fehlern führen, etwa bei logischen Fragen."
-  },
-  {
-    "url": "/docs/basics/risiken-und-gefahren-von-llms",
-    "pageTitle": "Risiken und Gefahren",
-    "heading": "Mangelnde Interpretierbarkeit",
-    "anchor": "#mangelnde-interpretierbarkeit",
-    "category": "Basics",
-    "text": "Obwohl LLMs über Argumentationsfähigkeiten verfügen, sind ihre internen Prozesse oft undurchsichtig. Es ist nicht immer leicht nachvollziehbar, wie sie zu bestimmten Ergebnissen kommen. Die Transparenz ist ein wichtiger Aspekt, der durch die EU-Verordnung gefordert wird, um Betreibern ein besseres Verständnis zu ermöglichen."
-  },
-  {
-    "url": "/docs/basics/risiken-und-gefahren-von-llms",
-    "pageTitle": "Risiken und Gefahren",
-    "heading": "Schädliche Inhalte und Missbrauchspotenzial",
-    "anchor": "#schädliche-inhalte-und-missbrauchspotenzial",
-    "category": "Basics",
-    "text": "LLMs können zusammenhängende, qualitativ hochwertige und plausible Texte generieren, was sie zu potenziellen Werkzeugen für die Verbreitung von Hassreden, Diskriminierung, Aufstachelung zu Gewalt, falschen Narrativen oder Social-Engineering-Angriffen macht. Es besteht auch ein \"Dual-Use-Potenzial\", bei dem LLMs missbraucht werden könnten, um illegale Informationen bereitzustellen, z.B. zur Waffenproliferation oder Terrorplanung."
-  },
-  {
-    "url": "/docs/basics/risiken-und-gefahren-von-llms",
-    "pageTitle": "Risiken und Gefahren",
-    "heading": "Schwierige Leistungsvorhersage bei Skalierung",
-    "anchor": "#schwierige-leistungsvorhersage-bei-skalierung",
-    "category": "Basics",
-    "text": "Es ist nicht immer klar, wie sich die Leistung von LLMs mit zunehmender Größe entwickelt. Es gibt Phänomene wie \"Inverse Scaling\" oder \"U-förmige Phänomene\", bei denen größere Modelle nicht zwangsläufig besser sind oder die Leistung sogar abnimmt. Dies macht die Planung und Investition in größere Modelle komplex und risikoreich."
-  },
-  {
-    "url": "/docs/basics/risiken-und-gefahren-von-llms",
-    "pageTitle": "Risiken und Gefahren",
-    "heading": "Systemische Risiken von KI-Modellen mit allgemeinem Verwendungszweck",
-    "anchor": "#systemische-risiken-von-ki-modellen-mit-allgemeinem-verwendungszweck",
-    "category": "Basics",
-    "text": "LLMs, insbesondere große generative KI-Modelle, können systemische Risiken bergen, die weitreichende negative Auswirkungen auf die öffentliche Gesundheit, Sicherheit, die demokratischen Prozesse und die Gesellschaft insgesamt haben können. Dies beinhaltet das Risiko der Verbreitung illegaler, falscher oder diskriminierender Inhalte und die Beeinflussung demokratischer Prozesse. Die EU-Verordnung legt Schwellenwerte für die Rechenleistung fest, ab denen ein Modell als systemisches Risiko eingestuft wird, und fordert Bewertungen und Minderungsmaßnahmen von den Anbietern."
-  },
-  {
-    "url": "/docs/basics/risiken-und-gefahren-von-llms",
-    "pageTitle": "Risiken und Gefahren",
-    "heading": "Verbotene KI-Praktiken (Artikel 5 des AI Act)",
-    "anchor": "#verbotene-ki-praktiken-artikel-5-des-ai-act",
-    "category": "Basics",
-    "text": "#### Manipulative KI-Systeme Verboten sind KI-Systeme, die menschliches Verhalten durch unterschwellige Beeinflussung oder die Ausnutzung von Schwachstellen einer Person oder Gruppe (z.B. Alter, Behinderung, soziale/wirtschaftliche Situation) erheblich nachteilig beeinflussen und dadurch physischen, psychischen oder finanziellen Schaden verursachen können. Im politischen Kontext könnte dies beispielsweise ein KI-System sein, das Wähler manipuliert, indem es auf nicht wahrnehmbare Weise Emotionen oder Vorurteile anspricht. #### Soziale Bewertung (Social Scoring) KI-Systeme, die Menschen oder Gruppen über einen bestimmten Zeitraum anhand ihres sozialen Verhaltens oder ihrer persönlichen Merkmale bewerten oder klassifizieren und dies zu Diskriminierung oder Ausgrenzung führt, sind verboten. Ein kommunalpolitisches Beispiel wäre ein System, das Bürger nach ihrem Engagement in der Gemeinde bewertet und dies dann für den Zugang zu öffentlichen Dienstleistungen verwendet. #### Echtzeit-Biometrische Fernidentifizierung Diese Praxis ist grundsätzlich verboten, da sie massiv in die Privatsphäre eingreift und ein Gefühl ständiger Überwachung erzeugen kann."
-  },
-  {
-    "url": "/docs/basics/risiken-und-gefahren-von-llms",
-    "pageTitle": "Risiken und Gefahren",
-    "heading": "Verbotene KI-Praktiken (Artikel 5 des AI Act)",
-    "anchor": "#verbotene-ki-praktiken-artikel-5-des-ai-act",
-    "category": "Basics",
-    "text": "Es gibt nur eng definierte und streng begrenzte Ausnahmen, beispielsweise für die Suche nach Opfern von Straftaten, zur Abwehr von Terroranschlägen oder zur Identifizierung von Tätern bei besonders schweren Verbrechen. Diese Ausnahmen erfordern eine vorherige Genehmigung durch eine Justiz- oder Verwaltungsbehörde und sind zeitlich, geografisch und personenbezogen beschränkt. #### Risikobewertung von Straftaten basierend auf Profiling KI-Systeme, die das Risiko einer Person, eine Straftat zu begehen oder erneut zu begehen, ausschließlich auf Basis ihres Profilings oder persönlicher Eigenschaften vorhersagen, sind verboten. Eine KI-gestützte Vorhersage, dass ein Bürger aufgrund seiner sozioökonomischen Daten wahrscheinlich kriminell wird, wäre ein solches verbotenes System. #### Weitere verbotene Praktiken Ungezieltes Auslesen von Gesichtsbildern zur Datenbankerstellung: Das Erstellen oder Erweitern von Gesichtserkennungsdatenbanken durch das ungezielte Auslesen von Gesichtsbildern aus dem Internet oder von Videoüberwachungsaufnahmen ist untersagt."
-  },
-  {
-    "url": "/docs/basics/risiken-und-gefahren-von-llms",
-    "pageTitle": "Risiken und Gefahren",
-    "heading": "Verbotene KI-Praktiken (Artikel 5 des AI Act)",
-    "anchor": "#verbotene-ki-praktiken-artikel-5-des-ai-act",
-    "category": "Basics",
-    "text": "Emotionserkennung am Arbeitsplatz und in Bildungseinrichtungen: Der Einsatz von KI-Systemen zur Ableitung von Emotionen von Personen in diesen Kontexten ist verboten, es sei denn, es dient medizinischen oder Sicherheitszwecken. Biometrische Kategorisierung sensibler Attribute: Das Kategorisieren von Personen anhand biometrischer Daten zur Ableitung von Rasse, politischen Ansichten, sexueller Orientierung oder religiösen Überzeugungen ist verboten."
-  },
-  {
-    "url": "/docs/basics/risiken-und-gefahren-von-llms",
-    "pageTitle": "Risiken und Gefahren",
-    "heading": "Verzerrungen (Bias)",
-    "anchor": "#verzerrungen-bias",
-    "category": "Basics",
-    "text": "LLMs können verzerrte Ergebnisse (Biases) reproduzieren, die aus den Trainingsdaten stammen. Da diese Modelle mit riesigen Mengen an Daten trainiert werden, die menschliche Vorurteile und gesellschaftliche Ungleichheiten widerspiegeln können, können sie diskriminierende Muster fortschreiben und verstärken. Dies kann sich in unterschiedlicher Leistung zwischen demografischen Gruppen (z.B. basierend auf Dialekt, Religion, Geschlecht oder Rasse) zeigen. Im kommunalpolitischen Kontext könnte dies beispielsweise bedeuten, dass KI-Systeme bei der Bewertung von Sozialleistungen unbewusst bestimmte Bevölkerungsgruppen benachteiligen, wenn die Trainingsdaten historische Ungleichheiten widerspiegeln."
-  },
-  {
-    "url": "/docs/basics/wie-llms-funktionieren",
-    "pageTitle": "Wie LLMs funktionieren",
-    "heading": "Wie LLMs funktionieren",
-    "anchor": "",
-    "category": "Basics",
-    "text": "Ein großes Sprachmodell, wie zum Beispiel ChatGPT , ist ein KI-Modell, das darauf trainiert ist, menschenähnlichen Text zu verstehen und zu erzeugen. Es ist im Kern eine hochentwickelte Anwendung von Sprachverarbeitung (NLP), maschinellem Lernen und Deep Learning. In vielen Filmen und Serien, insbesondere Kinderfilmen, gibt es die Rolle des alten weisen Mannes oder der alten weisen Frau, die als Mentor oder Mentorin gilt. Diese Leute haben über viele Jahre unfassbar viel gelesen, unfassbar viel Wissen angehäuft. Stellt euch ein LLM grundsätzlich so ähnlich vor, nur eben viel viel schneller trainiert."
-  },
-  {
-    "url": "/docs/basics/wie-llms-funktionieren",
-    "pageTitle": "Wie LLMs funktionieren",
-    "heading": "1. Eingabeverarbeitung (Input Embedding & Tokenisierung)",
-    "anchor": "#1-eingabeverarbeitung-input-embedding--tokenisierung",
-    "category": "Basics",
-    "text": "Zuerst wird die Frage in kleinere \"Bausteine\" zerlegt, was man Tokenisierung nennt. Aus dem Satz werden einzelne Wörter wie \"Wie\", \"können\", \"Luftqualität\", \"Stadtgemeinde\" usw gezogen. Jeder dieser Bausteine wird dann in eine Reihe von Zahlen umgewandelt – einen numerischen Vektor. Stell dir vor, dass Wörtern mit ähnlicher Bedeutung auch ähnliche Zahlen zugewiesen werden. So könnte der Zahlencode für \"Luftqualität\" nah am Code für \"Emissionen\" oder \"Feinstaub\" liegen, während \"Kommunen\" auf den lokalen Kontext hinweist."
-  },
-  {
-    "url": "/docs/basics/wie-llms-funktionieren",
-    "pageTitle": "Wie LLMs funktionieren",
-    "heading": "2. Kontext erfassen (Encoder)",
-    "anchor": "#2-kontext-erfassen-encoder",
-    "category": "Basics",
-    "text": "Die Sequenz dieser Zahlencodes wird dann von einem Teil des Modells, dem Encoder, verarbeitet. Dieser Encoder \"liest\" die Abfolge der Bausteine und erfasst die Beziehungen zwischen ihnen, um den gesamten Kontext und die Bedeutung Ihrer Frage zu verstehen. Er erkennt also, dass es um die nachhaltige Verbesserung der Luftqualität innerhalb einer Kommune geht."
-  },
-  {
-    "url": "/docs/basics/wie-llms-funktionieren",
-    "pageTitle": "Wie LLMs funktionieren",
-    "heading": "3. Antwort-Ideen entwickeln (Decoder)",
-    "anchor": "#3-antwort-ideen-entwickeln-decoder",
-    "category": "Basics",
-    "text": "Die vom Encoder verstandene Information wird an einen anderen Teil des Modells, den Decoder, weitergegeben. Der Decoder beginnt nun, eine Sequenz von Zahlencodes zu generieren, die potenzielle Lösungsansätze für Ihre Frage darstellen. Das könnten Ideen sein wie \"Ausbau des öffentlichen Nahverkehrs\", \"Förderung von Elektromobilität\", \"Erweiterung von Grünflächen\" oder \"Einführung strengerer Emissionsstandards für Unternehmen\"."
-  },
-  {
-    "url": "/docs/basics/wie-llms-funktionieren",
-    "pageTitle": "Wie LLMs funktionieren",
-    "heading": "4. Fokus setzen (Aufmerksamkeitsmechanismus)",
-    "anchor": "#4-fokus-setzen-aufmerksamkeitsmechanismus",
-    "category": "Basics",
-    "text": "Während der Decoder diese Lösungsansätze generiert, nutzt er einen Aufmerksamkeitsmechanismus. Das ist wie ein Spotlight, das sich selektiv auf die Teile Ihrer ursprünglichen Frage konzentriert, die für die gerade erzeugte Antwort am relevantesten sind. Wenn das Modell beispielsweise \"Ausbau des öffentlichen Nahverkehrs\" vorschlägt, könnte sich der Fokus auf die Wörter \"Luftqualität\" und \"Kommune\" in Ihrer Frage richten, da dies direkt mit der Lösung in Verbindung steht. Dies hilft dem Modell, maßgeschneiderte Antworten zu geben."
-  },
-  {
-    "url": "/docs/basics/wie-llms-funktionieren",
-    "pageTitle": "Wie LLMs funktionieren",
-    "heading": "5. Wahrscheinlichkeiten abwägen (Output Projection)",
-    "anchor": "#5-wahrscheinlichkeiten-abwägen-output-projection",
-    "category": "Basics",
-    "text": "Zuletzt werden die vom Decoder erzeugten Zahlencodes durch weitere Schichten geleitet, die eine Wahrscheinlichkeitsverteilung über mögliche nächste Wörter oder Lösungsvorschläge erzeugen. Das Modell wählt dann das Wort oder die Phrase aus, die am wahrscheinlichsten ist, basierend auf dem, was es gelernt hat. Dieser Prozess wird Wort für Wort wiederholt, bis eine vollständige und kohärente Antwort generiert wurde."
-  },
-  {
-    "url": "/docs/basics/wie-llms-funktionieren",
-    "pageTitle": "Wie LLMs funktionieren",
-    "heading": "Der Lernprozess (Training)",
-    "anchor": "#der-lernprozess-training",
-    "category": "Basics",
-    "text": "Damit ein LLM menschenähnlich sprechen kann, muss es \"lernen\". Dieser Lernprozess, das Training, ist entscheidend: Riesige Datenmengen: Modelle wie GPT-4, das lange Zeit die Basis für ChatGPT bildete, wurden mit gigantischen Textmengen trainiert – für GPT-4 waren das 300 Milliarden Wörter. Diese Texte stammen aus dem Internet, aber das Modell weiß nicht, welche spezifischen Dokumente Teil seines Trainings waren. Es lernt daraus Sprachmuster, Grammatik, Fakten und Zusammenhänge, ohne diese explizit als Regeln programmiert bekommen zu haben. Menschliche Aufsicht: Der Lernprozess wird oft durch menschliches Feedback verbessert. Das Modell erhält positives oder negatives Feedback zu seinen Antworten, wodurch es seine Fähigkeiten weiter verfeinert, kohärentere und passendere Texte zu erzeugen. Hyperparameter: Das sind wie die \"Lernregeln\" des Modells. Sie beeinflussen, wie schnell und präzise das Modell lernt, indem sie ihm helfen, den Kontext besser zu erkennen und verschiedene Eingaben und Ausgaben zu verwalten."
-  },
-  {
-    "url": "/docs/basics/wie-llms-funktionieren",
-    "pageTitle": "Wie LLMs funktionieren",
-    "heading": "Der Lernprozess (Training)",
-    "anchor": "#der-lernprozess-training",
-    "category": "Basics",
-    "text": "Das Transformer-Modell ist die spezielle Architektur eines neuronalen Netzwerks, die bei ChatGPT zum Einsatz kommt und besonders gut darin ist, zusammenhängende Textsequenzen zu verarbeiten und zu generieren."
-  },
-  {
-    "url": "/docs/basics/wie-llms-funktionieren",
-    "pageTitle": "Wie LLMs funktionieren",
-    "heading": "Die Bausteine: Neuronale Netzwerke",
-    "anchor": "#die-bausteine-neuronale-netzwerke",
-    "category": "Basics",
-    "text": "Der wichtigste Bestandteil eines LLM ist ein neuronales Netzwerk. Stellt euch das wie ein riesiges, komplexes Rechenmodell vor, das die Funktionsweise des menschlichen Gehirns nachahmt. Es besteht aus vielen miteinander verbundenen \"Einheiten\", die man als Neuronen bezeichnen könnte. Diese Neuronen sind über \"Verbindungen\" miteinander verknüpft, denen Gewichte zugewiesen sind. Jedes Neuron empfängt Informationen und gibt basierend auf einfachen Regeln eine Ausgabe weiter. Das Netzwerk lernt, indem es diese Gewichte anpasst – so wie wir durch Erfahrung lernen, unsere Reaktionen zu verfeinern."
-  },
-  {
-    "url": "/docs/basics/wie-llms-funktionieren",
-    "pageTitle": "Wie LLMs funktionieren",
-    "heading": "Neuere Modelle wie GPT-4 können noch mehr:",
-    "anchor": "#neuere-modelle-wie-gpt-4-können-noch-mehr",
-    "category": "Basics",
-    "text": "Internetverbindung: Sie können sich mit dem Internet verbinden, um auf aktuelle Informationen zuzugreifen und so relevantere und aktuellere Antworten zu geben. Plugins: Sie können mit zusätzlichen Software-Tools, sogenannten Plugins, erweitert werden. Diese Plugins ermöglichen dem Modell, neue Funktionen zu nutzen, wie zum Beispiel Bilder zu generieren, Sprachen zu übersetzen oder sogar Musik zu komponieren. Multimodalität: GPT-4 ist multimodal, was bedeutet, dass es Informationen in verschiedenen Formen verarbeiten und erzeugen kann. Es kann beispielsweise Fragen zu Bildern beantworten oder Bilder aus Textbeschreibungen erstellen."
-  },
-  {
-    "url": "/docs/basics/wie-llms-funktionieren",
-    "pageTitle": "Wie LLMs funktionieren",
-    "heading": "Quelle",
-    "anchor": "#quelle",
-    "category": "Basics",
-    "text": "Dieser Grünerator-Guide basiert auf wissenschaftlichen Erkenntnissen aus: Briganti, G. (2024). How ChatGPT works: a mini review. European Archives of Oto-Rhino-Laryngology, 281, 1565–1569."
-  },
-  {
-    "url": "/docs/basics/wie-llms-funktionieren",
-    "pageTitle": "Wie LLMs funktionieren",
-    "heading": "Wie ein LLM eine Antwort generiert",
-    "anchor": "#wie-ein-llm-eine-antwort-generiert",
-    "category": "Basics",
-    "text": "Nehmen wir an, wir stellen chatgpt diese Frage: „Wie können wir die Luftqualität in unserer Kommune nachhaltig verbessern?\" Wie würde ChatGPT diese Frage beantworten?"
-  },
-  {
     "url": "/docs/bildnachweise",
     "pageTitle": "Bildnachweise & Lizenzen",
     "heading": "Bildnachweise & Lizenzen",
     "anchor": "",
     "category": "Allgemein",
-    "text": "Der Sharepic- und Canvas-Editor des Grünerators nutzt großartige, frei verfügbare Icon- und Illustrations-Sammlungen. Alle hier eingesetzten Sets sind kostenlos für private und kommerzielle Nutzung freigegeben. Ein herzliches Dankeschön an die Künstler:innen und Communities, die diese Werke offen zugänglich machen. 💚 Insgesamt stehen im Editor rund 17.000 Icons und 2.195 Illustrationen zur Verfügung."
+    "text": "Im Sharepic- und Canvas-Editor findest du Icons und Illustrationen aus den folgenden Sammlungen. Für jedes Set gelten die Bedingungen der jeweiligen Lizenz."
   },
   {
     "url": "/docs/bildnachweise",
@@ -1080,10 +828,18 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/bildnachweise",
     "pageTitle": "Bildnachweise & Lizenzen",
+    "heading": "Fotos",
+    "anchor": "#fotos",
+    "category": "Allgemein",
+    "text": "Bei Fotos aus Unsplash findest du im Teilen-Menü des Studio-Editors unter Beschreibung den Fotonachweis, sofern er für das Design hinterlegt ist. Die Nutzungsbedingungen für frei verfügbare Bilder findest du bei Unsplash. Unsplash-Lizenz"
+  },
+  {
+    "url": "/docs/bildnachweise",
+    "pageTitle": "Bildnachweise & Lizenzen",
     "heading": "Icons",
     "anchor": "#icons",
     "category": "Allgemein",
-    "text": "Sammlung | Urheber:in | Anzahl | Lizenz | Quelle | ------------------- | ---------------------- | ------ | ---------- | ---------------------------------------------------------------------------------------------------------- | Tabler Icons | Paweł Kuna & Community | 6.100 | MIT | tabler.io/icons · GitHub | Remix Icon | Remix Design | 3.200 | Apache 2.0 | remixicon.com | Bootstrap Icons | Bootstrap | 2.100 | MIT | icons.getbootstrap.com | Lucide | Lucide Contributors | 1.800 | ISC | lucide.dev | Iconoir | Luca Burgio | 1.700 | MIT | iconoir.com | Heroicons | Tailwind Labs | 1.300 | MIT | heroicons.com | Flowbite Icons | Themesberg | 800 | MIT | flowbite.com/icons · GitHub | Die Icons sind lokal gebündelt (@iconify-json/) und funktionieren vollständig offline; jede Sammlung wird als eigener Lazy-Chunk nachgeladen."
+    "text": "Die sieben gebündelten Iconify-Sammlungen enthalten rund 18.000 Icons. Die Zahlen beziehen sich auf die im Grünerator eingesetzten Paketversionen und zählen die Aliasnamen im Editor nicht mit. Sammlung | Urheber:in | Anzahl | Lizenz | Quelle | ------------------- | ---------------------- | -----: | ---------- | ----------------------------------------------------------------------------------------- | Tabler Icons | Paweł Kuna & Community | 6.947 | MIT | Tabler Icons | Remix Icon | Remix Design | 3.229 | Apache 2.0 | Gebündelte Remix-Icon-Sammlung | Bootstrap Icons | Bootstrap | 2.084 | MIT | Bootstrap Icons | Lucide | Lucide Contributors | 2.095 | ISC | Lucide | Iconoir | Luca Burgio | 1.682 | MIT | Iconoir | Heroicons | Tailwind Labs | 1.288 | MIT | Heroicons | Flowbite Icons | Themesberg | 804 | MIT | Flowbite Icons |"
   },
   {
     "url": "/docs/bildnachweise",
@@ -1091,7 +847,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Illustrationen",
     "anchor": "#illustrationen",
     "category": "Allgemein",
-    "text": "Sammlung | Urheber:in | Anzahl | Lizenz | Quelle | --------------------- | ----------------------------- | ------ | --------------------------------------------------------------------- | --------------------------------------------------------- | unDraw | Katerina Limpitsouni | 1.608 | unDraw-Lizenz (frei, ohne Namensnennung) | undraw.co | Open Peeps | Pablo Stanley | 189 | CC0 (Public Domain) | openpeeps.com | Free Gophers Pack | Maria Letta | 153 | CC0 (Public Domain) | GitHub | illlustrations.co | Vijay Verma | 131 | MIT | illlustrations.co | Transhumans | Pablo Stanley | 38 | Kostenlos (privat & kommerziell) | transhumans.xyz | Open Doodles | Pablo Stanley | 33 | CC0 (Public Domain) | opendoodles.com | Humaaans | Pablo Stanley | 32 | Kostenlos (privat & kommerziell) | humaaans.com | React Kawaii | Miuki Miu (Elizabet Oliveira) | 11 | MIT | reactkawaii.com |"
+    "text": "Sammlung | Urheber:in | Anzahl | Lizenz | Quelle | --------------------- | ----------------------------- | ------ | --------------------------------------------------------------------- | --------------------------------------------------------- | unDraw | Katerina Limpitsouni | 1.608 | unDraw-Lizenz (frei, ohne Namensnennung) | undraw.co | Open Peeps | Pablo Stanley | 189 | CC0 (Public Domain) | openpeeps.com | Free Gophers Pack | Maria Letta | 153 | CC0 (Public Domain) | GitHub | illlustrations.co | Vijay Verma | 131 | MIT | illlustrations.co | Transhumans | Pablo Stanley | 38 | Kostenlos (privat & kommerziell) | transhumans.xyz | Open Doodles | Pablo Stanley | 33 | CC0 (Public Domain) | opendoodles.com | Humaaans | Pablo Stanley | 32 | Kostenlos (privat & kommerziell) | humaaans.com | React Kawaii | Miuki Miu (Elizabet Oliveira) | 11 | MIT | reactkawaii.com | Für unDraw gelten besondere Bedingungen, unter anderem für die Weitergabe als Sammlung und für KI-Training. unDraw-Lizenz"
   },
   {
     "url": "/docs/guides",
@@ -1099,7 +855,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Guides",
     "anchor": "",
     "category": "Guides",
-    "text": "Kurze Schritt-für-Schritt-Anleitungen für eine bestimmte Aufgabe. Sie sind nach dem sortiert, was du erledigen willst. Fang mit einem Social-Media-Beitrag, einem Sharepic oder einem eigenen Notebook an. Guides mit der Markierung Einstieg brauchen kein Vorwissen."
+    "text": "Kurze Schritt-für-Schritt-Anleitungen für eine bestimmte Aufgabe. Sie sind nach dem sortiert, was du erledigen willst. Lieber zuschauen? In den Videoguides findest du alle Erklärvideos auf einer Seite."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -1107,7 +863,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie erstelle ich KI-Bilder?",
     "anchor": "",
     "category": "Guides",
-    "text": "Am Ende hast du ein eigenes KI-Bild als Datei oder eine Grundlage für ein Sharepic. Du brauchst keine Bildbearbeitungskenntnisse; entscheidend ist eine gute Beschreibung."
+    "text": "Erstelle oder bearbeite KI-Bilder direkt im Grünerator-Chat. Das Ergebnis erscheint in der Antwort. Du kannst es als Bilddatei speichern oder im Workplace als Grundlage für ein Sharepic verwenden."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -1115,7 +871,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ausgabe",
     "anchor": "#ausgabe",
     "category": "Guides",
-    "text": "Herunterladen: Der Button oben rechts speichert die gerade ausgewählte Version als Bilddatei. Im Editor öffnen: Öffnet die ausgewählte Version im Studio-Canvas, etwa um daraus ein Sharepic mit Text und Gestaltungselementen zu machen. Neu starten: Das Pfeil-Symbol oben rechts löscht alle Versionen und führt zurück ins Studio."
+    "text": "Im Browser speichern. Klicke unter dem Bild auf Herunterladen. In der App speichern oder weitergeben. Tippe unter dem Bild auf Speichern für die Fotomediathek oder auf Teilen für das Teilen-Menü deines Geräts. Im Workplace wiederfinden. Die Bilder landen automatisch unter Workplace → Deine Inhalte. Wähle den Filter KI-Bilder, um sie schneller zu finden. Ein Sharepic gestalten. Mit Im Editor öffnen übernimmt der Studio-Editor das Bild als Hintergrund. Dort kannst du Text, Absender und weitere Gestaltungselemente ergänzen."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -1123,31 +879,23 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Bild bearbeiten",
     "anchor": "#bild-bearbeiten",
     "category": "Guides",
-    "text": "Sobald ein Bild da ist, bearbeitet jede Nachricht im Chat dieses Bild: Schreibe nur die gewünschte Änderung in das Feld, zum Beispiel: „Entferne die Autos im Vordergrund und ergänze einen Zebrastreifen.“ Falls sich die KI an einem anderen Bild orientieren soll, hänge es über das Bild-Symbol neben dem Pfeil als Referenzbild an. Schicke die Anweisung mit dem Pfeil ab. Das Original bleibt erhalten; die Änderung erscheint im Chat und als neue Version in der Vorschau. Möchtest du eine ältere Version anders weiterbearbeiten, wählst du zuerst ihr Vorschaubild in der Versionsleiste unter der Vorschau und gibst dann die neue Anweisung ein. So entsteht ein neuer Zweig, ohne spätere Versionen zu löschen. Du kannst statt eines KI-Bildes auch ein eigenes Foto bearbeiten: Klicke im Studio links im Eingabefeld auf das Plus-Symbol (Importieren), wähle Foto hochladen … (JPEG, PNG oder WebP, bis 10 MB) und schreibe, was sich ändern soll. Mit Foto bedeutet Bild Bearbeiten statt Neuerstellen; das Foto öffnet sich im Bild-Editor und wird nach deiner Anweisung verändert. Der Bild-Editor hat keine eigene Startseite: Jedes neue Bild beginnt im Studio. Danach funktioniert das Bearbeiten genauso."
+    "text": "Möchtest du am zuletzt erzeugten Bild etwas ändern, schreibe im selben Chat einen Folgeauftrag. Benenne die Stelle möglichst genau und sag, was erhalten bleiben soll. Zum Beispiel „Ersetze das Auto links im Bild durch ein Lastenrad. Lass die Gebäude und die Perspektive unverändert.“ Die neue Fassung erscheint in einer eigenen Antwort. Für eine frühere Fassung kannst du das Bild aus der entsprechenden Antwort erneut anhängen."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
     "pageTitle": "Wie erstelle ich KI-Bilder?",
-    "heading": "Damit die Bilder glaubwürdig werden",
-    "anchor": "#damit-die-bilder-glaubwürdig-werden",
+    "heading": "Bild prüfen und kennzeichnen",
+    "anchor": "#bild-prüfen-und-kennzeichnen",
     "category": "Guides",
-    "text": "Beschreibe, was zu sehen sein soll — nicht nur das Thema. Wer ist im Bild? Wo spielt es? Welche Tageszeit, Perspektive und Stimmung soll es haben? Nenne Stil und Format im Text. „Illustration, Querformat“ oder „Story im Hochformat“ reicht. Keine falschen Tatsachenbilder. Ein KI-Bild darf nicht den Eindruck erwecken, es dokumentiere ein reales Ereignis, eine echte Person oder einen tatsächlichen Zustand, wenn das nicht stimmt. Prüfe Rechte und Privatsphäre. Lade nur Bilder hoch, die du verwenden darfst. Bei bearbeiteten Fotos brauchst du insbesondere die Rechte am Ausgangsbild und solltest abgebildete Personen nicht täuschend echt verändern."
+    "text": "Prüfe vor der Veröffentlichung, ob Menschen, Schilder und andere Details plausibel sind. Kennzeichne fiktive oder veränderte Szenen so, dass sie nicht für Aufnahmen eines realen Ereignisses gehalten werden. Verwende nur Ausgangsfotos, die du bearbeiten und für deinen Zweck verwenden darfst. Die Originaldatei aus dem Chat enthält eine maschinenlesbare KI-Kennzeichnung in den Metadaten. Beim Export aus dem Studio-Editor können diese Metadaten verloren gehen. Ergänze zur Veröffentlichung einen sichtbaren Hinweis wie „KI-generiert mit dem Grünerator“ im Motiv oder im Begleittext."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
     "pageTitle": "Wie erstelle ich KI-Bilder?",
-    "heading": "Einzelne Elemente gezielt ändern (Expertenmodus)",
-    "anchor": "#einzelne-elemente-gezielt-ändern-expertenmodus",
+    "heading": "Eigenes Foto bearbeiten",
+    "anchor": "#eigenes-foto-bearbeiten",
     "category": "Guides",
-    "text": "Manchmal soll nur ein Ding im Bild anders werden: ein Sonnenschirm weg, ein E-Scooter durch ein Lastenrad ersetzt. Dafür gibt es oben rechts den Expertenmodus (experimentell). Klicke auf Expertenmodus. Die KI erkennt die Elemente des Bildes und legt um jedes einen dezenten Rahmen. Fährst du mit der Maus darüber, erscheint sein Name, etwa „Sonnenschirm 2“. Klicke auf das Element, das sich ändern soll. Daneben öffnet sich ein kleines Menü. Schreibe unter Ersetzen durch …, was stattdessen dort sein soll, oder klicke auf Entfernen. Ziehst du den Rahmen, wandert das Element an die neue Stelle; der Punkt unten rechts ändert die Größe. Rückgängig setzt das Element zurück. Mit + in der Leiste unter dem Bild fügst du ein neues Element hinzu und beschreibst, was dort entstehen soll. Klicke auf Anwenden. Die Änderungen erscheinen im Chat, zum Beispiel „E-Scooter → ein Lastenrad mit grünem Rahmen“, und als neue Version. Die Erkennung startet erst, wenn du den Expertenmodus zum ersten Mal einschaltest, und dauert je nach Bild bis zu einer halben Minute. Danach wird jede neue Version im Hintergrund erkannt."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
-    "pageTitle": "Wie erstelle ich KI-Bilder?",
-    "heading": "Einzelne Elemente gezielt ändern (Expertenmodus)",
-    "anchor": "#einzelne-elemente-gezielt-ändern-expertenmodus",
-    "category": "Guides",
-    "text": "Schreibst du im Expertenmodus eine Nachricht in den Chat, nimmt sie die geänderten Rahmen mit. Auf dem Handy wechselt die Ansicht beim Einschalten in die Vorschau."
+    "text": "Hänge das Foto im Browser über + → Vom Gerät hochladen an. In der App findest du unter + die Optionen Fotos und Kamera. Weitere Anhänge sind in der Anleitung zu Dateien im Chat beschrieben. Beschreibe, was am Foto geändert werden soll. Mit @bildbearbeiten wählst du das Werkzeug direkt. Mit @stadtbegruenen kannst du gezielt eine Begrünung für ein Straßenfoto ausprobieren. Wenn du mehrere Fotos anhängst, benenne sie im Auftrag in der Reihenfolge des Uploads. Zum Beispiel „Nutze Bild 1 als Ausgangsfoto und orientiere dich bei den Farben an Bild 2.“"
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -1155,7 +903,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Format und Größe einstellen",
     "anchor": "#format-und-größe-einstellen",
     "category": "Guides",
-    "text": "Beim Erstellen wählt die KI das Format aus deinem Text (Standard 4:5). Das Studio verwendet dafür diese Größen: 4:5: 1088 × 1360 Pixel 1:1: 1216 × 1216 Pixel 4:3: 1408 × 1056 Pixel 3:4: 1056 × 1408 Pixel 16:9: 1792 × 1008 Pixel 9:16: 1008 × 1792 Pixel Brauchst du ein anderes Format, nenne es in einer neuen Beschreibung im Studio."
+    "text": "Der Chat erstellt neue Bilder im Hochformat 4:5. Für ein anderes Ausgabeformat kannst du das Bild im Browser mit Im Editor öffnen als Design anlegen. Über Größe ändern stellst du dort beispielsweise ein Story-Format ein und kannst den Bildausschnitt anpassen."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -1163,15 +911,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So geht's",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Studio öffnen. Öffne im Bereich Arbeiten das Studio. Dort gibt es ein einziges Eingabefeld, in dem du nur tippst, was du brauchst. Schreibe dabei „Bild“, „Foto“ oder „Illustration“, dann erkennt Auto rechts im Feld ein KI-Bild („Auto · KI-Bild“). Du kannst den Modus auch selbst auf Bild stellen. Bild konkret beschreiben. Du nennst Motiv, Ort, Perspektive, Licht und Stimmung. Zum Beispiel: „Eine schöne Stadt“ ist zu allgemein. „Geschützte Radwege“, die Tageszeit und der dokumentarische Stil geben dem Bild dagegen eine klare Richtung. Stil und Format im Text nennen. Du wählst beides nicht mehr aus, die KI liest es aus deiner Beschreibung. Ohne Hinweis entsteht ein realistisches Foto im Format 4:5. „Aquarell“, „Zeichnung“ oder „Comic“ ergeben eine Illustration, „Banner“ oder „Titelbild“ ein breites Bild (16:9), „Story“ ein schmales (9:16), „Profilbild“ ein quadratisches (1:1). Ein genanntes Seitenverhältnis gilt immer. Eigenes Foto verändern: Klicke links im Feld auf das Plus-Symbol (Importieren), wähle Foto hochladen … (JPEG, PNG oder WebP, bis 10 MB) und beschreibe die Änderung. Im Modus Bild wird dann dieses Foto bearbeitet statt ein neues Bild erzeugt. Absenden."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
-    "pageTitle": "Wie erstelle ich KI-Bilder?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "Drücke Enter oder klicke auf den lila Pfeil. Das Bild entsteht im Bild-Editor, der sich in einem neuen Tab öffnet: links der Chat mit deinen Anweisungen, rechts die Vorschau. Solange das Bild entsteht, zeigt die Vorschau eine Platzhalter-Karte. Auf dem Handy wechselst du über die Reiter Chat und Vorschau. Kennzeichnung. Jedes Bild aus dem Bild-Editor trägt sichtbar „KI-Generiert mit dem Grünerator“; die maschinenlesbare Kennzeichnung steht zusätzlich in den Metadaten. Ergebnis prüfen. Prüfe anschließend Format und Kennzeichnung sowie Menschen, Gegenstände, Schilder und die politische Aussage: KI-Bilder können überzeugend wirken und trotzdem falsche oder unplausible Details enthalten."
+    "text": "Öffne den Chat im Browser oder in der Grünerator-App. Schreibe, welches Bild du erstellen möchtest. Mit @bildgenerieren kannst du das Werkzeug Bildgenerierung direkt auswählen. Beschreibe das Motiv und gib dem Bild einen Stil. Konkrete Angaben zu Perspektive, Licht und Farben helfen, etwa „aus der Vogelperspektive“, „warmes Abendlicht“ oder „als Aquarell“. Ohne Stilvorgabe erstellt der Grünerator ein fotorealistisches Motiv. Sende die Nachricht. Sobald das Bild fertig ist, kannst du es im Chat anklicken oder antippen, um es größer anzusehen."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -1179,7 +919,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Wie erstelle ich ein Sharepic? — mit einer Vorlage, im Studio oder direkt im Chat starten Kennzeichnungs-Guide — Kennzeichnung von KI-Bildern und -Videos Bildnachweise & Lizenzen — Quellen und Lizenzen der Icons und Illustrationen im Canvas"
+    "text": "Wie erstelle ich ein Sharepic? Kennzeichnungs-Guide Bildnachweise & Lizenzen"
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -1187,7 +927,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Das Bild trifft die Idee nicht? Formuliere die Beschreibung konkreter und ändere nur einen Aspekt pro neuer Variante. So erkennst du, welche Anweisung wirkt. Eine Änderung geht zu weit? Wähle in der Versionsleiste wieder die passende frühere Version und arbeite von dort weiter. Das Ergebnis soll ein Social-Media-Motiv werden? Öffne es mit „Im Editor öffnen“ und ergänze dort Überschrift, Absender und weitere Gestaltung."
+    "text": "Der Chat antwortet mit Text? Wähle @bildgenerieren für ein neues Bild oder @bildbearbeiten für ein vorhandenes. Der Chat bearbeitet das falsche Bild? Hänge die gewünschte Fassung an die neue Nachricht an und beschreibe die Änderung direkt dazu. Das Bild fehlt im Workplace? Aktualisiere die Übersicht und prüfe den Filter KI-Bilder. Du kannst das Ergebnis auch direkt in der Chat-Antwort herunterladen."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1195,7 +935,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie erstelle ich ein Sharepic?",
     "anchor": "",
     "category": "Guides",
-    "text": "Am Ende hast du ein fertiges Sharepic oder Karussell im Grünen-Design. Du kannst mit einer Vorlage beginnen, deinen Text im Studio eingeben oder das Sharepic direkt im Chat anfordern. Wenn du noch überlegst, wie dein Sharepic aussehen soll, springe zu Form wählen."
+    "text": "Erstelle ein einzelnes Bild oder ein Karussell im Grünen-Design. Im Chat beschreibst du dein Motiv und die Inhalte. Im Workplace kannst du das fertige Design weiterbearbeiten oder mit einer leeren Seite anfangen."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1211,15 +951,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Direkt im Chat erstellen",
     "anchor": "#direkt-im-chat-erstellen",
     "category": "Guides",
-    "text": "Schreibe im normalen Chat zum Beispiel: „Erstelle dazu ein Sharepic“ oder „Mach daraus ein Karussell mit drei Slides“. Der Grünerator erzeugt das Sharepic direkt in der Antwort. Während das Sharepic entsteht, sagt der Grünerator in einem Satz, wie er es gestaltet; sobald es fertig ist, klappt dieser Satz unter „Gearbeitet für …“ ein. Fährst du mit der Maus über das Sharepic, erscheinen zwei Knöpfe (auf dem Handy sind sie immer sichtbar): „Bearbeiten“ (oder ein Klick aufs Bild) öffnet die Seitenleiste. Dort findest du „Herunterladen“, „Text bearbeiten“, „Im Studio öffnen“ und die Versionen. Solange die Seitenleiste offen ist, ändern weitere Nachrichten wie „Kürze die zweite Folie“ oder „Mach die Überschrift sachlicher“ genau dieses Sharepic. Das Download-Symbol speichert das Bild direkt. Im Chat vorgeschlagene Designs erscheinen unter „Diese Design-Optionen passen zu deinem Beitrag“. Mit „Mit meinem Text erstellen“ wird dein Beitrag in die gewählte Vorlage eingesetzt; „Kopie bearbeiten“ öffnet eine unveränderte Kopie."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Feinschliff ohne neue KI-Runde",
-    "anchor": "#feinschliff-ohne-neue-ki-runde",
-    "category": "Guides",
-    "text": "Mit „Feinschliff“ änderst du den Look sofort. Je nach Inhalt erscheinen dort „Zeilenboxen“, „Navigation“, „Nummerierung“, „Schluss-Slide“, „Liste“, „Zahl“, „Schlagzeile“ und „Diagramm“. Nicht passende Varianten sind ausgegraut. „Wie entworfen“ stellt den KI-Entwurf wieder her. Für Deutschland gibt es Tanne, Dunkeltanne, Grasgrün, Mint, Hellgrau, Creme, Aubergine und Weiß. Die eigene Österreich-Palette besteht aus Dunkelgrün, Hellgrün und Weiß. Bei mehreren Slides kannst du außerdem helle und dunkle Farben abwechseln lassen. Die nächste Chat-Nachricht baut auf deinem umgestalteten Stand auf. Beispiel mit erfundenen Terminen, KI-generiert mit dem Grünerator."
+    "text": "Öffne den Chat und beschreibe dein Sharepic. Nenne die Form, die Zielgruppe und die Kernaussage. Wenn bereits ein Beitrag im Gespräch steht, genügt etwa „Mach daraus ein Karussell mit drei Folien“. Im Browser kannst du das Werkzeug auch über @sharepic auswählen. Möchtest du eigene Fotos einsetzen, hänge sie im Browser über + → Vom Gerät hochladen an. In der App öffnest du + → Fotos. Sag im Auftrag, wo das Foto hin soll, etwa „Nutze das angehängte Foto auf der ersten Folie als Hintergrund“. Pro Sharepic sind bis zu vier eigene Fotos möglich. Schicke den Auftrag ab. Der Entwurf erscheint in der Antwort. Bei einem Karussell kannst du die Folien einzeln ansehen. Wenn der Chat passende Vorlagen vorschlägt, setzt Mit meinem Text erstellen den Beitrag in das gewählte Design ein. Mit Kopie bearbeiten öffnest du eine Kopie der Vorlage."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1227,7 +959,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Form wählen",
     "anchor": "#form-wählen",
     "category": "Guides",
-    "text": "Im Sharepic-Creator kannst du die gewünschte Form im Auftrag nennen. Alle folgenden Formen gibt es im deutschen und im österreichischen Design. Was möchtest du zeigen? | Welche Form passt? | ------------------------------------------------ | -------------------------------------------------------------------------------------------- | Eine Aussage, ein Zitat oder ein Gespräch | Einzelbild, Zitat oder Interview | Mehrere Aussagen in einer Geschichte | Karussell mit drei bis acht Slides | Einen Ablauf, eine Kennzahl oder ihre Berechnung | Infografik, Große Zahl oder Rechnung | Mehrere Werte oder ein Motiv mit Daten | Diagramm oder Faktenbild | Zwei Positionen oder verbreitete Behauptungen | Vergleich oder Faktencheck | Eine Meldung, ein Spiel oder einen Termin | Schlagzeile, Bingo, Veranstaltung für einen oder Termine für mehrere Termine | Die folgenden Beispiele zeigen dieselbe Diagrammform im deutschen und österreichischen Design. Die Werte sind erfunden."
+    "text": "Nenne die Form im Chat-Auftrag. Die folgenden Formen gibt es im deutschen und im österreichischen Design. Was möchtest du zeigen? | Welche Form passt? | ------------------------------------------------ | -------------------------------------------------------------------------------------------- | Eine Aussage, ein Zitat oder ein Gespräch | Einzelbild, Zitat oder Interview | Mehrere Aussagen in einer Geschichte | Karussell mit zwei bis acht Folien | Einen Ablauf, eine Kennzahl oder ihre Berechnung | Infografik, Große Zahl oder Rechnung | Mehrere Werte oder ein Motiv mit Daten | Diagramm oder Faktenbild | Zwei Positionen oder verbreitete Behauptungen | Vergleich oder Faktencheck | Eine Meldung, ein Spiel oder einen Termin | Schlagzeile, Bingo, Veranstaltung für einen oder Termine für mehrere Termine | Eine Person oder ein Teammitglied | Vorstellung, zum Beispiel als Steckbrief | Die Beispiele zeigen dieselbe Diagrammform im deutschen und österreichischen Design. Die Werte sind erfunden."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Wie erstelle ich ein Sharepic?",
+    "heading": "Im Chat überarbeiten",
+    "anchor": "#im-chat-überarbeiten",
+    "category": "Guides",
+    "text": "Öffne im Browser am Einzelbild Bearbeiten oder klicke auf das Bild. Beim Karussell wählst du Im Chat bearbeiten. Die Seitenleiste zeigt, welches Sharepic aktiv ist. Schreib dann zum Beispiel „Mach die Überschrift sachlicher“ oder „Tausche Folie 2 und 3“. Mit Bereich markieren kannst du der KI eine Stelle zeigen. Wähle bei einem Karussell vorher die passende Folie. Bei Einzelbildern stehen je nach Entwurf direkte Werkzeuge wie Text bearbeiten, Hintergrund tauschen und Größe ändern zur Verfügung. Wenn unter der Karte Als Story (9:16) oder Als Beitrag (4:5) angezeigt wird, kannst du die Größe direkt dort wechseln. Prüfe danach den Bildausschnitt und die Textumbrüche."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1235,23 +975,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Im Editor weiterarbeiten",
     "anchor": "#im-editor-weiterarbeiten",
     "category": "Guides",
-    "text": "Mit „Herunterladen“ speicherst du ein einzelnes Sharepic als PNG. Bei einem Karussell heißt der Button „Als ZIP herunterladen“. Mit „Im Editor öffnen“ wird das Ergebnis als bearbeitbare Leinwand angelegt; bei einem Karussell wird jede Slide zu einer eigenen Seite. Dort kannst du Texte, Größen, Positionen und weitere Gestaltungselemente einzeln ändern. Aus dem normalen Chat erreichst du den Editor über „Bearbeiten“ und dann „Im Studio öffnen“. Die einzelnen Schritte mit Screenshots findest du im Guide Wie bearbeite ich Sharepics im Editor?."
+    "text": "Wähle im Browser in der Seitenleiste Im Studio öffnen. Ein Karussell kannst du auch über Studio direkt an seiner Chat-Karte öffnen. Jede Folie wird zu einer eigenen Seite. Im Editor kannst du Texte, Größen, Anordnung und weitere Elemente einzeln ändern. Die Schritte mit Screenshots findest du in der Anleitung zum Sharepic-Editor. Direkt im Chat speicherst du im Browser ein einzelnes Sharepic über Herunterladen als PNG. Beim Karussell lädt Als ZIP an der Karte oder Alle als ZIP in der Seitenleiste die Folien gemeinsam herunter. Im Studio findest du deine Designs unter Deine Inhalte."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
     "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Im Sharepic-Creator überarbeiten",
-    "anchor": "#im-sharepic-creator-überarbeiten",
+    "heading": "Im Workplace starten",
+    "anchor": "#im-workplace-starten",
     "category": "Guides",
-    "text": "Jede weitere Nachricht bearbeitet den aktuellen Entwurf. Beschreibe nur die gewünschte Änderung, zum Beispiel: Im Web kannst du im Creator über „Eigenes Foto anhängen“ weitere Fotos ergänzen, solange insgesamt höchstens vier verwendet werden. Nach einem Neuladen stellt der Browser die letzte Creator-Unterhaltung samt Gestaltung wieder her."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Im Studio aus Text erstellen",
-    "anchor": "#im-studio-aus-text-erstellen",
-    "category": "Guides",
-    "text": "Studio öffnen. Öffne im Bereich Arbeiten das Studio. In der Mitte steht das Eingabefeld „Erstellen oder suchen“. Sharepic auswählen. Rechts im Eingabefeld steht zunächst „Auto“. Sobald dein Text nach einem Sharepic klingt, erscheint „Auto · Sharepic“. Du kannst über „Modus wählen“ auch direkt „Sharepic“ einstellen. Ist unklar, was entstehen soll, wird es ein Sharepic; ein falsch erkannter Modus lässt sich dort ebenfalls umstellen. Auftrag eingeben. Beschreibe Thema, Form, Zielgruppe und Kernaussage. Nenne zum Beispiel „Einzelbild“, „Karussell“, „Zitat“, „Termine“, „Große Zahl“ oder „Diagramm“. Über Importieren und Foto hochladen … kannst du im Web bis zu vier eigene Fotos anhängen. Erstellen. Klicke auf „Erstellen“ oder drücke Enter. Der Sharepic-Creator öffnet sich in einem neuen Tab als „Sharepic aus Freitext“. Links siehst du den Chat, rechts die Vorschau. Entwurf prüfen. Bei einem Karussell blätterst du durch mehrere Slides. Im Chat steht außerdem, ob eine Illustration KI-generiert ist, ein eigenes Foto verwendet wurde oder von wem ein Stockfoto auf Unsplash stammt."
+    "text": "Öffne das Workplace und wähle ein Format wie Instagram-Beitrag (4:5), Facebook-Beitrag (1:1) oder Instagram-Story (9:16). Der Editor öffnet eine leere Seite mit dem Bereich Vorlagen. Wähle dort ein passendes Design oder füge der leeren Seite eigene Texte, Bilder und Formen hinzu."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1259,7 +991,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "In der App",
     "anchor": "#in-der-app",
     "category": "Guides",
-    "text": "Öffne „Arbeiten“, tippe auf „Neu erstellen“ und wähle „Bild erstellen“. Stelle im Eingabefeld den Modus auf „Sharepic“ und schicke deine Beschreibung ab. Danach wischst du im Chat durch die Slides, öffnest „Feinschliff“ über das Regler-Symbol und wechselst über „Im Editor öffnen“ oben rechts in den Editor. Im Feinschliff heißt die Rückkehr zum ursprünglichen Entwurf in der App „Zurücksetzen“. In der App kannst du derzeit keine eigenen Fotos anhängen. Die Creator-Sitzung wird dort außerdem nicht gespeichert."
+    "text": "Starte das Sharepic im normalen Chat und wische bei einem Karussell durch die Folien. Tippe auf ein Bild, um es zu vergrößern. Halte das Bild oder eine Folie gedrückt. Wähle Teilen, um das angezeigte Bild weiterzugeben, oder In Galerie speichern, um es auf dem Gerät abzulegen. Im Studio bearbeiten öffnet das ganze Design."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1275,7 +1007,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Mit einer Vorlage beginnen",
     "anchor": "#mit-einer-vorlage-beginnen",
     "category": "Guides",
-    "text": "Vorlagen öffnen. Öffne Vorlagen. Die Seite heißt „Vorlagen-Datenbank“. Unter „Filter“ kannst du „Grünerator“ auswählen; über „Vorlagen durchsuchen …“ suchst du nach Thema oder Form. Vorlage ansehen. Klicke auf eine Vorlage. Die Detailansicht zeigt alle Seiten, das Land und die Sharepic-Form. Enthält die Vorlage ein Unsplash-Foto, steht dort auch der Fotonachweis. Vorlage verwenden. Mit „Kopie bearbeiten“ öffnest du eine eigene Kopie direkt im Studio-Editor. Unter „Im Chat erstellen“ findest du außerdem passende Beispiel-Eingaben. Klicke auf eine Eingabe, um sie im Sharepic-Creator zu öffnen, oder nutze „Kopieren“. Eine Kopie übernimmt zunächst Aufbau, Farben und Texte der Vorlage. Im Editor kannst du jedes Element einzeln ändern."
+    "text": "Öffne Vorlagen. In der Vorlagen-Datenbank kannst du im Browser nach einem Thema oder einer Form suchen, etwa „Einladung“ oder „Karussell“. Öffne eine Grünerator-Vorlage. In der Detailansicht siehst du die Seiten, das Land und die Form. Bei einem Unsplash-Foto steht der Fotonachweis dabei. Mit Kopie bearbeiten erhältst du eine eigene bearbeitbare Kopie. Im Browser kannst du auch Im Chat erstellen wählen oder eine Beispiel-Anfrage anklicken. Der Chat öffnet sich mit der Vorlage und einem Auftrag, den du vor dem Absenden anpassen kannst. In der App startet das Antippen eines Vorlagenbeispiels den Auftrag im Chat."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1283,7 +1015,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Vor dem Veröffentlichen prüfen",
     "anchor": "#vor-dem-veröffentlichen-prüfen",
     "category": "Guides",
-    "text": "Stimmen Zahlen, Namen, Daten, Zitate und politische Aussagen mit deinen Quellen überein? Darfst du eigene oder gefundene Fotos verwenden, und ist der nötige Fotonachweis dabei? Ist die sichtbare KI-Kennzeichnung korrekt? Lass sie auch bei Änderungen im Editor stehen. Sind alle Texte gut lesbar und auf jeder Slide vollständig? Beispielrechnung ohne echte Messwerte, KI-generiert mit dem Grünerator."
+    "text": "Stimmen Zahlen, Namen, Daten, Zitate und politische Aussagen mit deinen Quellen überein? Darfst du eigene oder gefundene Fotos verwenden, und ist der nötige Fotonachweis dabei? Ist die sichtbare KI-Kennzeichnung korrekt? Lass sie auch bei Änderungen im Editor stehen. Sind alle Texte gut lesbar und auf jeder Folie vollständig? Hast du einen Alt-Text für die Veröffentlichung? In der Seitenleiste im Browser kannst du ihn für das Bild oder jede einzelne Folie vorschlagen lassen, prüfen und kopieren. Beispielrechnung ohne echte Messwerte, KI-generiert mit dem Grünerator. Im Chat steht bei neu erstellten Sharepics, woher die Bilder stammen. Dort siehst du etwa, ob ein eigenes Foto, ein Stockfoto oder ein KI-Bild verwendet wurde. Prüfe bei einem Stockfoto den angegebenen Fotonachweis."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1299,7 +1031,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Welcher Einstieg passt zu mir?",
     "anchor": "#welcher-einstieg-passt-zu-mir",
     "category": "Guides",
-    "text": "Vorlage verwenden Du suchst zuerst einen passenden Look und ersetzt anschließend die Inhalte. Im Studio erstellen Du hast schon ein Thema oder einen Text und möchtest daraus gezielt ein Sharepic machen. Im Chat erstellen Du arbeitest ohnehin an einem Beitrag und möchtest im selben Gespräch ein Sharepic dazu erzeugen."
+    "text": "Im Chat erstellen Du möchtest aus einem Thema oder einem vorhandenen Beitrag einen Entwurf machen. Vorlage verwenden Du hast ein passendes Design gefunden und willst Text und Bilder austauschen. Im Workplace starten Du möchtest die Größe zuerst festlegen und das Design selbst aufbauen."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
@@ -1307,7 +1039,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie bearbeite ich Sharepics im Editor?",
     "anchor": "",
     "category": "Guides",
-    "text": "In etwa fünf bis zehn Minuten passt du Texte, Farben und Anordnung eines vorhandenen Sharepics an und lädst das Ergebnis herunter. Dieser Guide zeigt den Editor im Browser; die Screenshots stammen aus einem österreichischen Beispiel-Karussell."
+    "text": "Im Studio-Editor kannst du jede Seite eines Sharepics einzeln bearbeiten. Diese Anleitung zeigt die Bedienung im Browser. Die Screenshots zeigen ein österreichisches Beispiel-Karussell."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
@@ -1315,7 +1047,39 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Damit die Bearbeitung gelingt",
     "anchor": "#damit-die-bearbeitung-gelingt",
     "category": "Guides",
-    "text": "Kurze Texte bleiben lesbar. Prüfe nach jeder Änderung Zeilenumbrüche und Abstände auf jeder Seite. Gezielt stapeln. Über das Rechtsklick-Menü kannst du ein Objekt beispielsweise Ganz nach vorne holen oder Ganz nach hinten legen. KI gezielt einsetzen. Unter Chat kannst du Änderungen beschreiben. Prüfe anschließend das Ergebnis auf allen betroffenen Seiten."
+    "text": "Alt-Texte für die Veröffentlichung. Unter Tools → Alt-Texte kannst du dir für die aktuelle Seite oder alle Seiten Beschreibungen vorschlagen lassen. Prüfe die Texte und kopiere sie beim Veröffentlichen in die Alternativtext-Felder. Seitenelemente per Tastatur erreichen. Aktiviere im Browser unter Einstellungen → Allgemein → Bedienungshilfen die Option Seitenelemente im Editor. Mit Alt + Umschalt + E öffnest du die Liste mit den Elementen der aktuellen Seite in Vorlesereihenfolge. Vor dem Veröffentlichen prüfen. Stimmen Namen, Zahlen und Zitate? Sind die Texte vollständig lesbar und die Bildnachweise korrekt? Erhalte die erforderliche KI-Kennzeichnung auch beim Export."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
+    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
+    "heading": "Format ändern",
+    "anchor": "#format-ändern",
+    "category": "Guides",
+    "text": "Klicke oben auf Größe ändern und wähle das gewünschte Format, zum Beispiel Instagram-Story (9:16). Mit Die Größe dieses Designs anpassen änderst du alle Seiten des geöffneten Designs. Wählst du Kopieren & Größe ändern, entsteht ein zweites Design im neuen Format. Bei einem Karussell kannst du unter Seiten für die Kopie auswählen, welche Seiten in die Kopie übernommen werden. Prüfe danach Bildausschnitte und Textumbrüche."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
+    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
+    "heading": "Herunterladen",
+    "anchor": "#herunterladen",
+    "category": "Guides",
+    "text": "Öffne oben rechts Teilen → Download, wähle ein Format und klicke auf Herunterladen. Was brauchst du? | Einstellung | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | Ein einzelnes Bild | Wähle PNG, JPG oder WebP. Bei mehreren Seiten wählst du Aktuelle Seite. Du kannst die Auflösung 1× oder 2× wählen. PNG und WebP unterstützen auch einen transparenten Hintergrund. | Alle Folien als Bilddateien | Wähle das Bildformat und unter Seiten auswählen die Option Alle … Seiten (ZIP). Das ZIP enthält eine Datei pro Seite im gewählten Format. Die Schalter für Auflösung und Transparenz stehen bei diesem Bildexport nur für die aktuelle Seite zur Verfügung. | Ein Dokument zum Weitergeben | Wähle PDF. Alle Seiten stehen in einer Datei. | Eine skalierbare Grafik | Wähle SVG (Vektor). Bei mehreren Seiten kannst du die aktuelle Seite oder alle Seiten zusammen als ZIP exportieren. |"
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
+    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
+    "heading": "Karussell-Seiten ordnen",
+    "anchor": "#karussell-seiten-ordnen",
+    "category": "Guides",
+    "text": "Unten wechselst du über die Miniaturen zwischen den Seiten. Mit den Pfeilen oberhalb einer Seite verschiebst du sie nach vorne oder hinten. Mit Seite duplizieren übernimmst du die Gestaltung einer Seite als Ausgangspunkt für die nächste. Über + unten fügst du eine Seite hinzu. Mit Seite löschen entfernst du eine Seite."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
+    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
+    "heading": "Mit dem Chat bearbeiten",
+    "anchor": "#mit-dem-chat-bearbeiten",
+    "category": "Guides",
+    "text": "Öffne Chat, sofern der Chat für dein Design verfügbar ist. Beschreibe die Änderung möglichst konkret, etwa „Kürze die Überschrift auf Seite 2 und behalte die Farben bei.“ Prüfe den Vorschlag auf allen betroffenen Seiten und klicke Behalten oder Verwerfen."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
@@ -1323,15 +1087,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So geht's",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Sharepic öffnen. Öffne dein vorhandenes Sharepic im Studio. Du siehst die bearbeitbaren Seiten und unten ihre Miniaturen. Klicke auf die gewünschte Seite. Wenn du noch keinen Entwurf hast, beginne mit Sharepic erstellen. Text ändern. Doppelklicke auf einen Text auf der Leinwand und schreibe deine Korrektur. Mit einem Klick außerhalb beendest du die Eingabe. Alternativ öffnest du links Text und bearbeitest die vorhandenen Textfelder. Dort kannst du auch neue Texte hinzufügen. Gestaltung anpassen. Klicke ein Element an: Oben erscheint die dazu passende Werkzeugleiste, etwa für Textfarbe, Schriftgröße, Ausrichtung und Deckkraft. Ziehe das Element an seine neue Position oder nutze die Griffe am Auswahlrahmen zum Vergrößern und Verkleinern. Während der direkten Texteingabe kannst du Textstellen markieren und die angebotene Textformatierung verwenden. Bilder oder Elemente ergänzen. Unter Elemente findest du unter anderem Formen, Icons und Fotos. Eigene Bilder fügst du über Uploads hinzu. Anschließend wählst du das eingefügte Objekt auf der Leinwand aus und passt Größe und Position an. Karussell ordnen. Wechsle über die Miniaturen zwischen den Seiten."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "Die Pfeile oberhalb einer Seite verschieben sie nach oben oder unten. Seite duplizieren übernimmt ihren Aufbau in eine weitere Seite. Mit dem Plus unten ergänzt du eine Seite; Seite löschen entfernt eine Seite. Ergebnis herunterladen. Öffne oben rechts Teilen, dann Download. Für eine einzelne Seite wählst du PNG, JPG oder WebP und einfache oder doppelte Auflösung. Für das gesamte Karussell wählst du im Seitenmenü alle Seiten als ZIP und startest den Download. Das ZIP enthält PNG-Dateien mit festen Einstellungen; Formatwahl, Auflösung und Transparenz gelten dafür nicht."
+    "text": "Sharepic öffnen. Wähle im Workplace unter Deine Inhalte dein Design aus. Bei einem Sharepic aus dem Chat findest du den Einstieg unter Bearbeiten → Im Studio öffnen. Ein Karussell kannst du direkt an der Chat-Karte über Studio öffnen. Brauchst du zuerst einen Entwurf, beginne mit Sharepic erstellen. Text ändern. Wähle über die Miniaturen unten die Seite aus. Doppelklicke auf den Text auf der Leinwand und ändere ihn. Ein Klick außerhalb beendet die Eingabe. Über Text kannst du vorhandene Texte in der Seitenleiste bearbeiten oder ein Textfeld hinzufügen. Gestaltung anpassen. Wähle ein Element aus. In der Werkzeugleiste erscheinen passende Einstellungen, etwa für Schriftgröße, Farbe, Ausrichtung oder Deckkraft. Ziehe das Element an seinen Platz oder ändere seine Größe über die Griffe am Rahmen. Beim Schreiben kannst du auch einzelne Wörter markieren und formatieren. Bilder oder Elemente ergänzen. Unter Elemente findest du Formen, Icons und Fotos. Eigene Bilder fügst du über Uploads ein. Mit einem Rechtsklick änderst du die Reihenfolge übereinanderliegender Elemente über Ganz nach vorne oder Ganz nach hinten."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
@@ -1339,7 +1095,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Teilen",
     "anchor": "#teilen",
     "category": "Guides",
-    "text": "Über Teilen → Personen gibst du das Sharepic mit Anmeldung frei. Kopiere den Link. Sobald die eingeladene Person ihn angemeldet öffnet, erscheint sie in der Zugriffsliste. Dort wählst du Ansehen oder Bearbeiten und kannst den Zugriff wieder entziehen. Du kannst das bearbeitbare Sharepic auch mit einem Projekt teilen. Für die Weitergabe ohne Grünerator-Konto lade das fertige Bild herunter."
+    "text": "Wenn dir das Design gehört, verwaltest du den Zugriff direkt unter Teilen. Personen Zugriff geben. In der Zeile Link aus wählst du Ansehen oder Bearbeiten und klickst auf Link kopieren. Wer den Link angemeldet öffnet, erscheint in der Zugriffsliste. Dort kannst du die Rechte einzelner Personen ändern oder entziehen. Mit einem Projekt gemeinsam bearbeiten. Wähle unter Teilen → Projekt hinzufügen dein Projekt aus und bestimme in der Zugriffsliste, ob die Mitglieder das Design ansehen oder bearbeiten dürfen. Die aktuelle Seite im Projektfeed posten. Wähle Teilen → Ins Projekt, dann ein Team-Projekt. Mit Posten erscheint die aktuelle Seite als Bild im Feed. Du kannst einen Begleittext ergänzen. Die Bilder per E-Mail erhalten. Unter Teilen → Per Mail senden → An mich senden bekommst du alle Seiten einzeln als PNG an die E-Mail-Adresse deines Kontos. So kannst du die Bilder auch an Personen ohne Grünerator-Konto weitergeben. Eine wiederverwendbare Vorlage speichern. Öffne Teilen → Vorlage, gib einen Titel ein und wähle Für mich speichern. Du findest das Ergebnis unter Meine Vorlagen und kannst es anschließend teilen."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
@@ -1355,7 +1111,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Ein Objekt lässt sich nicht bewegen? Prüfe das Schloss in der Auswahlleiste und entsperre es bei Bedarf. Eine versehentliche Änderung machst du über den Rückwärtspfeil oben rückgängig. Die Verbindung ist getrennt? Änderungen werden automatisch synchronisiert. Stelle die Verbindung wieder her, bevor du den Editor verlässt. Vor dem Veröffentlichen: Prüfe Namen, Zahlen und Zitate, Bildrechte und Fotonachweise. Erhalte die erforderliche KI-Kennzeichnung."
+    "text": "Ein Objekt lässt sich nicht bewegen? Prüfe das Schloss in der Werkzeugleiste und entsperre das Element. Steht oben Nur Ansicht, brauchst du Bearbeitungsrechte für das Design. Eine Änderung war versehentlich? Nutze den Rückwärtspfeil oben. Die Verbindung ist getrennt? Verbinde dich erneut und warte, bis deine Änderungen synchronisiert sind, bevor du den Editor verlässt."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -1363,7 +1119,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie schneide und exportiere ich ein Video?",
     "anchor": "",
     "category": "Guides",
-    "text": "Im Video Editor kannst du kurze Clips schneiden, Text einblenden und Untertitel gestalten. Am Ende hältst du ein MP4 zum Veröffentlichen in der Hand. Der Editor ist in der Beta."
+    "text": "Im Video-Editor kannst du Clips schneiden, Text einblenden und Untertitel gestalten. Das fertige Video kannst du als MP4 exportieren. Der Editor ist in der Beta."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -1371,7 +1127,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ein Projekt öffnen",
     "anchor": "#ein-projekt-öffnen",
     "category": "Guides",
-    "text": "Öffne Neues Video, wähle Video Editor und füge einen oder mehrere Clips hinzu. Über Im Editor öffnen landest du mit automatisch erzeugten Untertiteln im Projekt. Du kannst auch Ohne Video starten: leeres Projekt öffnen wählen und deine Clips unter Uploads hinzufügen. Hast du bereits ein Video mit Auto-Untertitel bearbeitet, wähle auf der Fertig-Seite Im Video Editor öffnen."
+    "text": "Öffne Neues Video, wähle Video Editor und füge einen oder mehrere Clips hinzu. Über Im Editor öffnen landest du mit automatisch erzeugten Untertiteln im Projekt. Du kannst auch Ohne Video starten: leeres Projekt öffnen wählen und deine Clips unter Uploads hinzufügen. Hast du bereits ein Video mit Auto-Untertitel bearbeitet, wähle auf der Fertig-Seite Bearbeiten → Im Video Editor schneiden. Die Untertitel kommen als bearbeitbare Spur mit. Ein bereits hochgeladenes Video öffnest du im Studio unter Deine Inhalte über das Drei-Punkte-Menü Im Video-Editor öffnen."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -1379,7 +1135,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Exportieren und später weiterarbeiten",
     "anchor": "#exportieren-und-später-weiterarbeiten",
     "category": "Guides",
-    "text": "Klicke auf Video exportieren und lass den Tab geöffnet, bis der Export fertig ist. Öffne dann die Glocke neben dem Exportknopf. Unter Letzte Exporte lädst du die MP4-Datei über das Download-Symbol herunter. Spiele sie vor dem Veröffentlichen einmal ab. Dein bearbeitbares Projekt findest du danach unter Studio → Videoprojekte."
+    "text": "Klicke auf Video exportieren und lass den Tab geöffnet, bis der Export fertig ist. Öffne dann die Glocke neben dem Exportknopf. Unter Letzte Exporte lädst du die MP4-Datei über das Download-Symbol herunter. Spiele sie vor dem Veröffentlichen einmal ab. Dein bearbeitbares Projekt findest du unter Workplace → Deine Inhalte, mit dem Filter Videos. Dort kannst du es öffnen, duplizieren oder über Herunterladen einen neuen Export im Editor starten."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -1387,7 +1143,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "In der App",
     "anchor": "#in-der-app",
     "category": "Guides",
-    "text": "Auf dem iPhone und iPad steht der Video Editor ab iOS beziehungsweise iPadOS 26 zur Verfügung. Auf Android hängt der Export davon ab, ob das Gerät den benötigten Video-Encoder unterstützt. Lass die App beim Export im Vordergrund."
+    "text": "Öffne im Workplace den Video-Editor. Auf dem iPhone und iPad ist dafür iOS beziehungsweise iPadOS 26 oder neuer nötig. Auf Android hängt der Export davon ab, ob das Gerät den benötigten Video-Encoder unterstützt. Lass die App beim Export im Vordergrund."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -1395,7 +1151,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Parteitagsrede weiterverwenden",
     "anchor": "#parteitagsrede-weiterverwenden",
     "category": "Guides",
-    "text": "Wenn du Instanz-Admin bist, öffne unter Parteitage den gewünschten Parteitag. Benötigst du dafür ein Passwort, bekommst du es von den Verantwortlichen. Wähle an einer Rede In Editor laden, um sie zu schneiden, oder Nur untertiteln für ein fertiges Video der gesamten Rede. Wenn die Originaldatei fehlt, zeigt das Projekt Quelle nicht mehr verfügbar."
+    "text": "Wenn du Instanz-Admin bist, öffne unter Parteitage den gewünschten Parteitag. Benötigst du dafür ein Passwort, bekommst du es von den Verantwortlichen. Spiele die Rede bis zur gewünschten Stelle ab und wähle Bearbeiten → Im Editor schneiden. Der Editor öffnet sich an dieser Stelle. Über Bearbeiten → Nur untertiteln kannst du die gesamte Rede automatisch untertiteln."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -1403,7 +1159,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schneiden und kontrollieren",
     "anchor": "#schneiden-und-kontrollieren",
     "category": "Guides",
-    "text": "Ziehe den Abspielkopf in der Zeitleiste an die gewünschte Schnittstelle. Klicke mit der rechten Maustaste auf den Clip und wähle An Abspielposition teilen. Wähle das überflüssige Stück aus und lösche es. Für eine Kürzung am Anfang oder Ende kannst du auch den jeweiligen Clip-Rand ziehen. Spiele die Schnittstelle ab. Kontrolliere die Untertitel auf ihrer eigenen Spur. Über Untertitel links kannst du die Darstellung bearbeiten. Über Text fügst du zum Beispiel einen Titel hinzu."
+    "text": "Ziehe den Abspielkopf in der Zeitleiste an die gewünschte Schnittstelle. Klicke mit der rechten Maustaste auf den Clip und wähle An Abspielposition teilen. Wähle das überflüssige Stück aus und lösche es. Für eine Kürzung am Anfang oder Ende kannst du auch den jeweiligen Clip-Rand ziehen. Spiele die Schnittstelle ab. Kontrolliere die Untertitel auf ihrer eigenen Spur. Über Untertitel links kannst du die Darstellung ändern oder über Untertitel erzeugen erstmals eine Untertitelspur anlegen. Über Text fügst du zum Beispiel einen Titel hinzu."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/video-schneiden",
+    "pageTitle": "Wie schneide und exportiere ich ein Video?",
+    "heading": "Videoprojekt teilen",
+    "anchor": "#videoprojekt-teilen",
+    "category": "Guides",
+    "text": "Wähle im Drei-Punkte-Menü des Videoprojekts Teilen. Du kannst einer Person mit Grünerator-Konto Zugriff per Link geben oder das Videoprojekt für ein Projekt freigeben. Lege fest, ob die anderen das Videoprojekt ansehen oder bearbeiten dürfen. Wenn du das fertige Video als Datei weitergeben willst, nutze den MP4-Export."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -1424,10 +1188,26 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/bilder-videos/video-untertiteln",
     "pageTitle": "Wie untertitele ich ein Video automatisch?",
+    "heading": "Fertiges Video teilen",
+    "anchor": "#fertiges-video-teilen",
+    "category": "Guides",
+    "text": "Wenn Teilen auf der Fertig-Seite verfügbar ist, kannst du am Rechner über Link erstellen einen Freigabelink erzeugen. Liegt ein Transkript vor, lässt sich die Untertitelspur im Player auf der geteilten Seite einschalten. Zum Herunterladen über den Link ist ein Grünerator-Konto nötig. Auf unterstützten Mobilgeräten öffnet Teilen das Teilen-Menü des Geräts mit der Videodatei."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/video-untertiteln",
+    "pageTitle": "Wie untertitele ich ein Video automatisch?",
+    "heading": "In der App",
+    "anchor": "#in-der-app",
+    "category": "Guides",
+    "text": "Öffne Workplace → Auto-Untertitel, tippe auf Neues Reel und wähle ein Video aus der Galerie oder nutze Aufnehmen. Tippe auf Reel erstellen. Nach der Transkription erscheint „Dein Reel ist fertig!“. Mit Bearbeiten öffnest du die Untertitelbearbeitung. Wenn du direkt exportieren möchtest, tippe auf Teilen. Mit Neues Reel startest du ein weiteres Reel. Im Menü Teilen wählst du Exportieren, um das Video mit Untertiteln zu erstellen. Das Menü erreichst du auch aus der Untertitelbearbeitung. Nach dem Export kannst du es über Speichern in der Galerie ablegen oder über Teilen weitergeben."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/video-untertiteln",
+    "pageTitle": "Wie untertitele ich ein Video automatisch?",
     "heading": "Text oder Darstellung korrigieren",
     "anchor": "#text-oder-darstellung-korrigieren",
     "category": "Guides",
-    "text": "Auf der Fertig-Seite öffnet Bearbeiten (Stift) den Untertitel-Editor. Bei einem gespeicherten Projekt erscheint daneben Im Video Editor öffnen (Filmklappe). Dort kannst du das Video weiter schneiden. Die Untertitel kommen als bearbeitbare Spur mit. Klicke auf eine Untertitel-Karte. Die Vorschau springt an die passende Stelle. Ändere den Text und drücke Enter oder klicke außerhalb des Feldes. Öffne bei Bedarf Einstellungen (Zahnrad). Dort änderst du Stil, Position und Qualität. Tiefer ist die Standardposition. Mittig setzt die Untertitel weiter nach oben. Klicke auf Download (1080p) oder Download (HD). Der Grünerator rendert deine Änderungen und öffnet wieder die Fertig-Seite."
+    "text": "Öffne auf der Fertig-Seite Bearbeiten. Wenn ein Auswahlmenü erscheint, wähle Untertitel anpassen. Über Im Video Editor schneiden öffnest du das Video mit seiner bearbeitbaren Untertitelspur im Video-Editor. Klicke auf eine Untertitel-Karte. Die Vorschau springt an die passende Stelle. Ändere den Text und drücke Enter oder klicke außerhalb des Feldes. Öffne bei Bedarf Einstellungen (Zahnrad). Dort änderst du Stil, Position und Qualität. Tiefer ist die Standardposition. Mittig setzt die Untertitel weiter nach oben. Mit Projekt speichern sicherst du deine Bearbeitung für später. Download (1080p) oder Download (HD) rendert das Video mit deinen Änderungen."
   },
   {
     "url": "/docs/guides/bilder-videos/video-untertiteln",
@@ -1435,7 +1215,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Video hochladen und herunterladen",
     "anchor": "#video-hochladen-und-herunterladen",
     "category": "Guides",
-    "text": "Öffne Neues Video und wähle Untertitel. Wähle ein oder mehrere Videos aus. Unterstützt werden MP4, MOV, AVI, MKV und WebM bis 500 MB je Datei. Bei mehreren Clips legst du unter Reihenfolge fest, wie sie aneinandergefügt werden. Du kannst sie mit den Pfeilknöpfen nach oben und unten verschieben. Klicke auf Untertitel erstellen. Der Grünerator lädt die Videos hoch, transkribiert die Tonspur und rendert das Video. Lass den Tab geöffnet, bis „Dein Video ist fertig!“ erscheint. Spiele das Ergebnis ab. Wenn die Untertitel stimmen, klicke auf Herunterladen."
+    "text": "Öffne Neues Video und wähle Untertitel. Wähle ein oder mehrere Videos aus. Unterstützt werden MP4, MOV, AVI, MKV und WebM bis 500 MB je Datei. Bei mehreren Clips legst du unter Reihenfolge fest, wie sie aneinandergefügt werden. Du kannst sie mit den Pfeilknöpfen nach oben und unten verschieben. Klicke auf Untertitel erstellen. Der Grünerator lädt die Videos hoch, transkribiert die Tonspur und rendert das Video. Lass den Tab geöffnet, bis „Dein Video ist fertig!“ erscheint. Spiele das Ergebnis ab und prüfe bei mehreren Clips auch die Übergänge. Wenn die Untertitel stimmen, klicke auf Herunterladen. Wenn ein Transkript vorliegt, kannst du in der Vorschau zusätzlich eine Untertitelspur einschalten. In der heruntergeladenen Videodatei sind die Untertitel ins Bild gerendert. Für ein bereits hochgeladenes Video öffne im Workplace unter Deine Inhalte das Drei-Punkte-Menü am Video und wähle Untertiteln."
   },
   {
     "url": "/docs/guides/bilder-videos/video-untertiteln",
@@ -1451,87 +1231,191 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Ein Name oder eine Zahl ist falsch. Korrigiere die Stelle in Bearbeiten und prüfe sie vor der Veröffentlichung noch einmal im Video. Die Bearbeitungs-Vorschau zeigt nur den ersten Clip. Öffne das gespeicherte Video noch einmal im Studio unter Deine Inhalte. Der Upload schlägt fehl. Prüfe Format und Größe. Bei einer problematischen Datei hilft häufig ein erneuter Export als MP4. Der Download startet nicht. Warte auf die Fertig-Seite und klicke dort auf Herunterladen."
+    "text": "Ein Name oder eine Zahl ist falsch. Korrigiere die Stelle in Bearbeiten und prüfe sie vor der Veröffentlichung noch einmal im Video. Der Upload schlägt fehl. Prüfe Format und Größe. Bei einer problematischen Datei hilft häufig ein erneuter Export als MP4. Der Download startet nicht. Warte auf die Fertig-Seite und klicke dort auf Herunterladen."
   },
   {
-    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
-    "pageTitle": "Wie werte ich Dateien im Chat aus?",
-    "heading": "Wie werte ich Dateien im Chat aus?",
+    "url": "/docs/guides/chat/chat-antworten-exportieren",
+    "pageTitle": "Chat-Antworten exportieren und weiterbearbeiten",
+    "heading": "Chat-Antworten exportieren und weiterbearbeiten",
     "anchor": "",
     "category": "Guides",
-    "text": "Du kannst dem Grünerator Dateien mitgeben, statt ihren Inhalt abzutippen: ein Gesetzesentwurf, eine Studie, ein Screenshot, eine Tabelle. Er liest sie und bezieht sie in die Antwort ein."
+    "text": "Klicke im Browser unter der gewünschten Antwort auf das Blatt-Symbol Als Dokument. Das Menü bezieht sich auf diese einzelne Antwort. Lade sie direkt als Datei herunter, öffne sie zur Weiterbearbeitung im Workplace oder nutze sie als Erklärseite, Podcast oder Vorlage für ein Rezept. In der Grünerator-App findest du unter Weitere Optionen (drei Punkte) unter anderem Als Word herunterladen und Im Editor öffnen."
   },
   {
-    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
-    "pageTitle": "Wie werte ich Dateien im Chat aus?",
-    "heading": "Grenzen",
-    "anchor": "#grenzen",
+    "url": "/docs/guides/chat/chat-antworten-exportieren",
+    "pageTitle": "Chat-Antworten exportieren und weiterbearbeiten",
+    "heading": "Antwort als Datei herunterladen",
+    "anchor": "#antwort-als-datei-herunterladen",
     "category": "Guides",
-    "text": "Pro Nachricht kannst du bis zu Dateien anhängen, jede bis und alle zusammen bis . Wählst du mehrere Dateien auf einmal aus und der Grünerator kann eine davon nicht lesen, bekommst du für diese eine Datei einen Hinweis mit der Liste der erlaubten Typen. Die übrigen Dateien der Auswahl hängen ganz normal an — du musst nichts erneut anhängen."
+    "text": "Als Word (.docx) eignet sich zum Weiterbearbeiten in einem Textprogramm. Als PDF eignet sich zum Weitergeben oder Drucken. Unter Weitere Formate findest du Markdown (.md) und Text (.txt). Enthält die Antwort Tabellen, kannst du dort jede Tabelle einzeln als CSV herunterladen und in einer Tabellenkalkulation öffnen. Wähle Weitere Formate → PDF mit Briefkopf …, wenn du einen Absender hinzufügen möchtest. Wähle einen gespeicherten Absender oder gib ihn im Dialog ein. Sobald du eine Empfängeranschrift einträgst, wird daraus ein Brief nach DIN 5008. Prüfe eine vorausgefüllte Anschrift vor dem Export. Wenn der Grünerator Quellen zur Antwort anzeigt, fügt er sie bei Word, PDF, Markdown und Text als Quellenliste an. Im Dokument-Menü können auch verbundene Dienste erscheinen. In Google Drive speichern und In OneDrive speichern legen eine Word-Datei ab. Mit In Teams ablegen … wählst du einen Kanal für die Word-Datei. Mit In Slack posten … sendest du den Antworttext in einen Kanal."
   },
   {
-    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
-    "pageTitle": "Wie werte ich Dateien im Chat aus?",
-    "heading": "So geht’s",
-    "anchor": "#so-gehts",
+    "url": "/docs/guides/chat/chat-antworten-exportieren",
+    "pageTitle": "Chat-Antworten exportieren und weiterbearbeiten",
+    "heading": "Antwort als Erklärseite weitergeben",
+    "anchor": "#antwort-als-erklärseite-weitergeben",
     "category": "Guides",
-    "text": "Öffne den Chat und klicke links im Eingabefeld auf +. Wähle Vom Gerät hochladen oder Vorhandene Datei für Material aus der Wolke, deinen Dokumenten oder einem Notebook. Gespeicherte Dokumente und Texte findest du auch über @docs. Schreib, was der Grünerator aus der Datei entnehmen soll. Zum Beispiel „Fasse die drei Empfehlungen zusammen und nenne jeweils die Fundstelle.“ Vergleiche Zitate und Zahlen mit der Datei."
+    "text": "Öffne unter einer Antwort im Notebook das Dokument-Menü und wähle Als Explainable öffnen. Im allgemeinen Chat kannst du mit @explainable-erstellen um eine Erklärseite bitten. Prüfe den Text in einfacher Sprache und die bis zu drei Erklärbilder. Wähle unter Teilen entweder Angemeldete mit Link oder Öffentlicher Link und klicke auf Link kopieren. Einen öffentlichen Link können auch Personen ohne Grünerator-Konto öffnen. Prüfe vor dem Teilen, ob der Inhalt für diesen Personenkreis geeignet ist. Wenn du eine Datei brauchst, wähle auf der Erklärseite Als PDF herunterladen."
   },
   {
-    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
-    "pageTitle": "Wie werte ich Dateien im Chat aus?",
-    "heading": "Was damit gut funktioniert",
-    "anchor": "#was-damit-gut-funktioniert",
+    "url": "/docs/guides/chat/chat-antworten-exportieren",
+    "pageTitle": "Chat-Antworten exportieren und weiterbearbeiten",
+    "heading": "Antwort als Podcast oder Rezept nutzen",
+    "anchor": "#antwort-als-podcast-oder-rezept-nutzen",
     "category": "Guides",
-    "text": "Anträge und politische Dokumente — einen bestehenden Antrag hochladen und um eine Fassung für den eigenen Kreisverband bitten. Einen Gesetzesentwurf hochladen und nach den Punkten fragen, die für die Kommune relevant sind. Pressearbeit — eine Studie hochladen und eine Pressemitteilung daraus entwickeln lassen, mit den Zahlen aus dem Papier statt aus dem Gedächtnis. Tabellen und Zahlen — eine Excel- oder CSV-Datei hochladen und daraus eine Auswertung, eine Grafik oder eine fertige Grünerator-Tabelle machen lassen. Eine angehängte Tabelle bleibt im Chat, damit Folgefragen darauf weiterrechnen können — auch wenn du eine Freigabe zum Auswerten offen lässt oder ablehnst. Sie geht erst mit dem Chat. Dass eine Zahl aus deiner Datei stammt, heißt nicht, dass sie richtig übernommen wurde. Prüf sie, bevor der Text nach außen geht — mehr dazu unter Risiken und Gefahren von LLMs."
+    "text": "Als Podcast anhören erstellt aus der Antwort ein Gespräch mit zwei KI-Stimmen. Wie du das Ergebnis prüfst und die MP3 findest, steht in der Podcast-Anleitung. Als Rezept speichern öffnet den Rezept-Ersteller mit der Antwort als Ausgangspunkt für eine wiederverwendbare Schreibvorlage. Dort kannst du das Rezept bearbeiten und speichern."
   },
   {
-    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
-    "pageTitle": "Wie werte ich Dateien im Chat aus?",
-    "heading": "Was du hochladen kannst",
-    "anchor": "#was-du-hochladen-kannst",
+    "url": "/docs/guides/chat/chat-antworten-exportieren",
+    "pageTitle": "Chat-Antworten exportieren und weiterbearbeiten",
+    "heading": "Antwort im Editor öffnen",
+    "anchor": "#antwort-im-editor-öffnen",
     "category": "Guides",
-    "text": "Deutlich mehr als nur PDFs und Bilder: Quellcode-Dateien werden an ihrer Endung erkannt, nicht am Dateityp — Browser melden .ts sonst als Video und würden die Datei ablehnen."
+    "text": "Wähle Im Editor bearbeiten. Der Grünerator legt aus der Antwort ein eigenes Dokument an und öffnet es in einem neuen Tab. Du findest das Dokument anschließend im Workplace wieder. Dort kannst du Text direkt bearbeiten und Zugriffsrechte vergeben."
   },
   {
-    "url": "/docs/guides/chat/dateien-im-chat-auswerten",
-    "pageTitle": "Wie werte ich Dateien im Chat aus?",
+    "url": "/docs/guides/chat/chat-antworten-exportieren",
+    "pageTitle": "Chat-Antworten exportieren und weiterbearbeiten",
+    "heading": "Das Dokument mit dem Chat bearbeiten",
+    "anchor": "#das-dokument-mit-dem-chat-bearbeiten",
+    "category": "Guides",
+    "text": "Die Chat-Seitenleiste steht im Browser zur Verfügung. Du kannst sie auch in Dokumenten öffnen, die du direkt im Workplace angelegt hast. Der Chat rechts kennt den aktuellen Inhalt des geöffneten Dokuments. Er kann Fragen zum Text beantworten, Hintergründe recherchieren und auf Wunsch direkt Änderungen vorschlagen. Klicke oben rechts auf das Chat-Symbol. Wenn du Änderungen von der KI vorschlagen lassen willst, schalte Änderungen nachverfolgen vorher aus. Prüfe den Schalter mit dem Stift neben dem Eingabefeld: An: Der Chat darf Änderungen im Dokument vorschlagen. Diese Einstellung ist bei einem neuen Dokument vorausgewählt. Aus: Der Chat kann den Inhalt lesen und Fragen beantworten, darf ihn aber nicht bearbeiten. Wenn nur eine bestimmte Stelle geändert werden soll, markiere sie zuerst im Dokument. Über dem Eingabefeld erscheint dann „Auswahl: …“. Ohne Auswahl bezieht sich der Chat auf das gesamte Dokument. Schreibe möglichst genau, was passieren soll, zum Beispiel: „Formuliere den ausgewählten Absatz kürzer und klarer.“ Wenn der Chat die falsche Stelle bearbeitet, markiere den gewünschten Text erneut und prüfe „Auswahl: …“ über dem Eingabefeld."
+  },
+  {
+    "url": "/docs/guides/chat/chat-antworten-exportieren",
+    "pageTitle": "Chat-Antworten exportieren und weiterbearbeiten",
+    "heading": "Ein bearbeitetes Dokument exportieren",
+    "anchor": "#ein-bearbeitetes-dokument-exportieren",
+    "category": "Guides",
+    "text": "Öffne im Dokument oben rechts Mehr Aktionen → Exportieren. Lade die aktuelle Fassung als Word (.docx), PDF (.pdf), ODT (.odt) für LibreOffice, Markdown (.md) oder Text (.txt) herunter. Für einen Absender oder einen Brief wählst du Als PDF mit Briefkopf oder Brief …. Wenn du einen passenden Dienst verbunden hast, findest du auch hier die Optionen für Google Drive, OneDrive, Teams und Slack. Wenn der Export wegen offener Änderungsvorschläge blockiert ist, übernimm oder verwirf einen offenen KI-Vorschlag und nimm alle offenen manuellen Vorschläge an oder lehne sie ab. Bei Lesezugriff kann eine Person mit Bearbeitungsrechten die Vorschläge prüfen."
+  },
+  {
+    "url": "/docs/guides/chat/chat-antworten-exportieren",
+    "pageTitle": "Chat-Antworten exportieren und weiterbearbeiten",
+    "heading": "KI-Vorschlag prüfen",
+    "anchor": "#ki-vorschlag-prüfen",
+    "category": "Guides",
+    "text": "Während „KI schreibt …“ angezeigt wird, wartest du, bis der Vorschlag fertig ist. Danach siehst du Einfügungen und Löschungen direkt im Text: Übernehmen schreibt den Vorschlag dauerhaft in das gemeinsame Dokument. Verwerfen stellt den Text vor dem KI-Vorschlag wieder her. Prüfe den geänderten Text immer vollständig, bevor du ihn übernimmst. Wenn du während der Prüfung den Tab schließt oder die Seite neu lädst, kann der noch nicht übernommene KI-Vorschlag verloren gehen."
+  },
+  {
+    "url": "/docs/guides/chat/chat-antworten-exportieren",
+    "pageTitle": "Chat-Antworten exportieren und weiterbearbeiten",
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Im Projekt chatten Grüne Wolke einbinden"
+    "text": "Einen eigenen Text vertonen Inhalte wiederherstellen"
   },
   {
-    "url": "/docs/guides/einrichten/agent-umwandeln",
-    "pageTitle": "Wie wandle ich einen bestehenden Agent um?",
-    "heading": "Wie wandle ich einen bestehenden Agent um?",
+    "url": "/docs/guides/chat/erinnerungen-erstellen",
+    "pageTitle": "Wie erstelle ich Erinnerungen?",
+    "heading": "Wie erstelle ich Erinnerungen?",
     "anchor": "",
     "category": "Guides",
-    "text": "Eigene Grünerator-Agents, die du bereits angelegt hast, kannst du weiter verwenden. Für neue Aufgaben legst du ein Rezept oder Projekt an. Willst du die Anleitung eines bisherigen Agents übernehmen, dauert die Umwandlung nur wenige Minuten. Der ursprüngliche Agent bleibt dabei erhalten."
+    "text": "Speichere wiederkehrende Informationen wie deine Funktion oder eine gewünschte Schreibweise. Der Grünerator kann sie dann in späteren Gesprächen berücksichtigen. Entscheide zuerst, wo die Information gelten soll. Für mehrere Chats. Lege eine persönliche Erinnerung an. Sie kann auch in Projektchats einfließen. Für ein bestimmtes Projekt. Lege die Information in deinem Projekt-Gedächtnis ab. Automatisch aus Nachrichten. Aktiviere Von selbst merken, damit der Grünerator wiederkehrende Informationen erkennen kann. Für ein Gespräch ohne Gedächtnis. Starte einen temporären Chat. Separat gespeicherte Ergebnisse wie Dokumente und Sharepics bleiben erhalten."
   },
   {
-    "url": "/docs/guides/einrichten/agent-umwandeln",
-    "pageTitle": "Wie wandle ich einen bestehenden Agent um?",
-    "heading": "So geht’s",
+    "url": "/docs/guides/chat/erinnerungen-erstellen",
+    "pageTitle": "Wie erstelle ich Erinnerungen?",
+    "heading": "Erinnerungen importieren",
+    "anchor": "#erinnerungen-importieren",
+    "category": "Guides",
+    "text": "Öffne unter Verwalten den Bereich Erinnerungen importieren und wähle Importieren. Du kannst einen früheren JSON-Export des Grünerators hochladen oder Text einfügen. Über Prompt kopieren bekommst du eine Frage, mit der du Erinnerungen aus einem anderen Assistenten als Text vorbereiten kannst. Wähle in der Vorschau die gewünschten Einträge und prüfe jeweils, ob es ein Fakt oder eine Anweisung ist. Vorhandene Einträge sind als Schon gespeichert markiert. Erst mit Importieren speicherst du deine Auswahl als persönliche Erinnerungen."
+  },
+  {
+    "url": "/docs/guides/chat/erinnerungen-erstellen",
+    "pageTitle": "Wie erstelle ich Erinnerungen?",
+    "heading": "Projekt-Gedächtnis",
+    "anchor": "#projekt-gedächtnis",
+    "category": "Guides",
+    "text": "Öffne im Projekt die Karte Gedächtnis und wähle Hinzufügen. Du kannst auch im Projektchat „Merk dir, dass …“ schreiben. So gespeicherte Einträge gelten standardmäßig nur in diesem Projekt und sind nur für dich sichtbar. Wenn du im Chat ausdrücklich um Geltung überall bittest, speichert der Grünerator die Information als persönliche Erinnerung. In der Karte Gedächtnis kannst du deine Einträge bearbeiten und löschen. Wenn du das Projekt verlässt, löscht der Grünerator deine Einträge für dieses Projekt."
+  },
+  {
+    "url": "/docs/guides/chat/erinnerungen-erstellen",
+    "pageTitle": "Wie erstelle ich Erinnerungen?",
+    "heading": "So geht's",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Öffne die bisherige Übersicht Grüneratoren unter gruenerator.eu/grueneratoren. Wähle deinen Agent unter Agents laufen aus oder öffne seine Bearbeitungsseite und klicke auf Umwandeln. In der App findest du In Rezept oder Projekt umwandeln im Editor deines Agents. Wähle Rezept, wenn du vor allem eine wiederverwendbare Schreibanleitung brauchst. Wähle Projekt, wenn auch Notebooks, Projektanweisungen oder wiederkehrende Aufgaben dazugehören. Lies unter Was passiert, was der Grünerator bei deiner Auswahl übernimmt. Wechsel zwischen den beiden Zielen, um die Angaben zu vergleichen. Bestätige mit In Rezept umwandeln oder In Projekt umwandeln. Öffne den Nachfolger und probiere ihn mit einer typischen Anfrage aus. Später kommst du über Nachfolger ansehen wieder dorthin."
+    "text": "Öffne über dein Profilbild Einstellungen → Erinnerungen. Schalte Gedächtnis ein und klicke im Abschnitt Erinnerungen auf Hinzufügen. Wähle Fakt für eine Information, die bei passenden Fragen einfließt, oder Anweisung für eine Vorgabe, die der Grünerator bei seinen Antworten berücksichtigen soll. Trage eine einzelne Aussage mit bis zu 400 Zeichen ein und klicke auf Speichern. Deine neue Erinnerung steht anschließend in der Liste. Eine Rolle wie „Ich bin Sprecherin des Kreisverbands Beispielstadt“ ist ein Fakt. „Schreib Pressemitteilungen in kurzen Absätzen“ ist eine Anweisung. Speichere beides als zwei Einträge. So kannst du später jeden einzeln ändern. In der Liste kannst du Erinnerungen bearbeiten und einzeln löschen. Über Verwalten lädst du sie als JSON-Datei herunter. Mit Alle löschen entfernst du deine gespeicherten Erinnerungen nach einer Sicherheitsabfrage."
   },
   {
-    "url": "/docs/guides/einrichten/agent-umwandeln",
-    "pageTitle": "Wie wandle ich einen bestehenden Agent um?",
-    "heading": "Was kommt mit?",
-    "anchor": "#was-kommt-mit",
+    "url": "/docs/guides/chat/erinnerungen-erstellen",
+    "pageTitle": "Wie erstelle ich Erinnerungen?",
+    "heading": "Temporärer Chat",
+    "anchor": "#temporärer-chat",
     "category": "Guides",
-    "text": "| Rezept | Projekt | ----------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | Anleitung | Die Rolle wird zur Rezept-Anleitung. | Die Rolle wird zur Projektanweisung. Eine längere Rolle kommt als eigenes Rezept ins Projekt. | Notebooks und wiederkehrende Aufgaben | Sie bleiben beim bisherigen Agent. | Notebooks werden ins Projekt geteilt. Eigene wiederkehrende Aufgaben können dort weiterlaufen. | Freigaben an Projekte | Der Grünerator versucht, das Rezept in dieselben Projekte zu teilen. | Das neue Projekt startest du allein. Weitere Personen kannst du danach einladen. | Prüfe die Angaben im Dialog besonders bei öffentlichen Agents und Agents mit fester Werkzeug- oder Modellwahl. Eine öffentliche Listung, Begrüßung und Startfragen werden bei der Umwandlung nicht übernommen. Wenn beim Anlegen weniger mitkam als angekündigt, zeigt der Dialog, was fehlt."
+    "text": "Wähle im Browser unter dem Eingabefeld eines neuen Chats Temporärer Chat. Der Hinweis über dem Chat zeigt dir, dass der Modus aktiv ist. Der Grünerator verwendet in diesem Chat keine Erinnerungen und legt keine neuen an. Der Chat bleibt außerhalb von Verlauf und Suche. Er lässt sich nicht teilen. Frühestens 24 Stunden nach der letzten Nachricht löscht der Grünerator den Chat automatisch und endgültig. Separat gespeicherte Ergebnisse bleiben erhalten. Ein im Chat erstelltes Dokument oder Sharepic findest du weiterhin an der gewohnten Stelle. Wenn du es entfernen willst, lösche es dort."
   },
   {
-    "url": "/docs/guides/einrichten/agent-umwandeln",
-    "pageTitle": "Wie wandle ich einen bestehenden Agent um?",
+    "url": "/docs/guides/chat/erinnerungen-erstellen",
+    "pageTitle": "Wie erstelle ich Erinnerungen?",
+    "heading": "Von selbst merken",
+    "anchor": "#von-selbst-merken",
+    "category": "Guides",
+    "text": "Bei eingeschaltetem Gedächtnis kannst du im normalen Chat „Merk dir, dass …“ schreiben, um eine Erinnerung anzulegen. Wenn du zusätzlich Von selbst merken einschaltest, kann der Grünerator auch ohne diese Aufforderung wiederkehrende Informationen aus deinen eigenen Nachrichten speichern. Der Schalter ist anfangs ausgeschaltet und setzt ein eingeschaltetes Gedächtnis voraus. Die Auswertung sucht nach dauerhaften Angaben über dich und deine Arbeitsweise. Sensible Angaben, Passwörter und Informationen über andere Personen soll sie auslassen. Anhänge und längere eingefügte Texte bleiben bei dieser Auswertung außen vor. Die automatische Auswertung lässt temporäre und geteilte Chats aus. In der App ist Von selbst merken für Chats nicht aktiv. Du findest automatisch gespeicherte Einträge in der Liste unter Automatisch. Dort kannst du sie ändern oder löschen."
+  },
+  {
+    "url": "/docs/guides/chat/erinnerungen-erstellen",
+    "pageTitle": "Wie erstelle ich Erinnerungen?",
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Wie erstelle ich ein eigenes Rezept? Projekte Im Projekt chatten"
+    "text": "Den Grünerator personalisieren Alle Einstellungen im Überblick"
+  },
+  {
+    "url": "/docs/guides/chat/texte-im-chat-schreiben",
+    "pageTitle": "Texte im Chat schreiben",
+    "heading": "Texte im Chat schreiben",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Öffne den Chat und beschreibe im Eingabefeld, was du schreiben willst. Gib die wichtigsten Fakten mit. Anschließend kannst du den Entwurf im selben Chat überarbeiten. Das passende Rezept für die Textsorte wählt der Grünerator meist selbst, du siehst es über der Antwort. Wenn du einen bestimmten Stil oder Aufbau brauchst, wähle per @ selbst ein Rezept, etwa @presse für eine Pressemitteilung. Du kannst im selben Auftrag eine Quelle angeben, zum Beispiel @presse @at Klimaticket. Die Rezept-Bibliothek erreichst du auch über + im Eingabefeld. Eigene, geteilte und öffentliche Rezepte findest du in der @-Liste."
+  },
+  {
+    "url": "/docs/guides/chat/texte-im-chat-schreiben",
+    "pageTitle": "Texte im Chat schreiben",
+    "heading": "Antrag für den Gemeinderat schreiben",
+    "anchor": "#antrag-für-den-gemeinderat-schreiben",
+    "category": "Guides",
+    "text": "Anlass, Zuständigkeit und Frist angeben. Nenne die konkrete Maßnahme, die Finanzierung und die Abschnitte, die dein Gremium erwartet. Verwende die Begriffe deines Gremiums. Schreib in Österreich etwa Gemeinderat und Budget oder Voranschlag in den Auftrag. Beschlussvorschlag prüfen. Der Teil, über den abgestimmt wird, muss für sich verständlich sein. Er soll festlegen, wer was bis wann tut. Erläuterungen kommen in den Sachverhalt oder die Begründung. Entwurf verfeinern. Bitte im Chat etwa um einen präziseren Beschlussvorschlag oder einen ergänzenden Prüfauftrag zur Barrierefreiheit. Prüfe vor dem Einreichen alle Zahlen, die Finanzierung und die zitierten Paragrafen anhand der für deine Gemeinde geltenden Regeln. Wenn der Entwurf auf euren lokalen Beschlüssen oder Vereinbarungen aufbauen soll, hinterlege sie in einem Notebook."
+  },
+  {
+    "url": "/docs/guides/chat/texte-im-chat-schreiben",
+    "pageTitle": "Texte im Chat schreiben",
+    "heading": "Dateien anhängen",
+    "anchor": "#dateien-anhängen",
+    "category": "Guides",
+    "text": "Material musst du nicht abtippen. Klicke im Eingabefeld auf + und wähle Vom Gerät hochladen oder Vorhandene Datei für Material aus der Wolke, deinen Dokumenten oder einem Notebook. Gespeicherte Dokumente erreichst du auch über @docs. Schreib dann, was der Grünerator daraus machen soll, etwa „Mach aus dieser Studie eine Pressemitteilung mit den wichtigsten Zahlen.“ Pro Nachricht kannst du bis zu Dateien anhängen, jede bis und alle zusammen bis . Möglich sind unter anderem: Eine angehängte Tabelle bleibt im Chat, damit Folgefragen darauf weiterrechnen können. Vergleiche Zahlen und Zitate mit der Datei, bevor der Text nach außen geht."
+  },
+  {
+    "url": "/docs/guides/chat/texte-im-chat-schreiben",
+    "pageTitle": "Texte im Chat schreiben",
+    "heading": "Im Video",
+    "anchor": "#im-video",
+    "category": "Guides",
+    "text": "In anderthalb Minuten siehst du, wie du einen Instagram-Beitrag schreibst und verfeinerst, eine Datei anhängst, einen Antrag entwirfst und ein Rezept wählst. Das Video enthält Untertitel, die Stimme ist mit Grünerator Voice KI-generiert."
+  },
+  {
+    "url": "/docs/guides/chat/texte-im-chat-schreiben",
+    "pageTitle": "Texte im Chat schreiben",
+    "heading": "Rezepte auswählen",
+    "anchor": "#rezepte-auswählen",
+    "category": "Guides",
+    "text": "Rezepte geben dem Chat eine feste Vorlage für eine Textsorte. Meist wählt der Grünerator das passende Rezept selbst, über der Antwort steht dann etwa „Rezept: Instagram-Post Ortsverband“. Willst du ein bestimmtes, tippe im Chat @ und wähle es aus der Liste. Alle Rezepte findest du auch im Eingabefeld unter + → Rezepte."
+  },
+  {
+    "url": "/docs/guides/chat/texte-im-chat-schreiben",
+    "pageTitle": "Texte im Chat schreiben",
+    "heading": "Social-Media-Beitrag schreiben",
+    "anchor": "#social-media-beitrag-schreiben",
+    "category": "Guides",
+    "text": "Plattform und Anlass nennen. Schreib direkt in deinen Auftrag, ob du etwa einen Instagram-Beitrag, einen Post für Facebook, LinkedIn oder X oder einen Text für ein Reel brauchst. Gib an, wen du erreichen willst. Bei einer Einladung helfen Datum, Uhrzeit, Adresse und Programm. Entwurf verfeinern. „Kürzer“, „weniger Emojis“ oder „anderer Einstieg“ genügt. Die Angaben aus dem Auftrag musst du im selben Chat nicht wiederholen. Bei Bedarf ein Sharepic erstellen. Schreib „Mach ein Sharepic daraus“. Das Bild erscheint im Chat. Wähle Bearbeiten, um es zu ändern, oder Im Studio öffnen, um die Elemente einzeln anzupassen. Die Sharepic-Anleitung zeigt die Schritte. Prüfe vor dem Veröffentlichen vor allem Termine, Namen, Zahlen und Zitate. Wie du KI-generierte Beiträge kennzeichnest, steht im Kennzeichnungs-Guide. In Chats von vor August 2026 können Social-Media-Beiträge als Karte mit der Kennzeichnung Experimentell erscheinen. Diese Karten kannst du weiterhin im Chat überarbeiten. Neue Beiträge erscheinen als gewöhnliche Chat-Antwort."
+  },
+  {
+    "url": "/docs/guides/chat/texte-im-chat-schreiben",
+    "pageTitle": "Texte im Chat schreiben",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
+    "category": "Guides",
+    "text": "Chat-Antworten exportieren und weiterbearbeiten Risiken & Gefahren erklärt, warum du KI-generierte Angaben selbst prüfen solltest."
   },
   {
     "url": "/docs/guides/einrichten/app-installieren",
@@ -1547,7 +1431,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Android",
     "anchor": "#android",
     "category": "Guides",
-    "text": "Der Play Store prüft automatisch, ob dein Smartphone oder Tablet kompatibel ist. Store-Seite öffnen. Öffne auf deinem Android-Gerät die Seite Apps & Connect und tippe bei Android auf Bei Google Play. Du kannst auch direkt die Grünerator-App bei Google Play öffnen. App installieren. Prüfe, dass als App Grünerator und als Anbieter Moritz Wächter angezeigt werden. Tippe anschließend auf Installieren. Google Play lädt die passende Version und legt die App auf deinem Gerät ab. App öffnen und anmelden. Tippe nach der Installation auf Öffnen, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an. Bist du am Computer bei Google Play angemeldet, heißt die Schaltfläche Auf weiteren Geräten installieren. Wähle dort dein Android-Gerät aus. Dafür muss auf dem Gerät derselbe Google-Account verwendet werden; die Installation startet anschließend automatisch."
+    "text": "Der Play Store prüft automatisch, ob dein Smartphone oder Tablet kompatibel ist. Store-Seite öffnen. Öffne auf deinem Android-Gerät die Seite Apps und tippe bei Android auf Bei Google Play. Du kannst auch direkt die Grünerator-App bei Google Play öffnen. App installieren. Prüfe, dass als App Grünerator und als Anbieter Moritz Wächter angezeigt werden. Tippe anschließend auf Installieren. Google Play lädt die passende Version und legt die App auf deinem Gerät ab. App öffnen und anmelden. Tippe nach der Installation auf Öffnen, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an. Bist du am Computer bei Google Play angemeldet, heißt die Schaltfläche Auf weiteren Geräten installieren. Wähle dort dein Android-Gerät aus. Dafür muss auf dem Gerät derselbe Google-Account verwendet werden; die Installation startet anschließend automatisch."
   },
   {
     "url": "/docs/guides/einrichten/app-installieren",
@@ -1563,7 +1447,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "iPhone und iPad",
     "anchor": "#iphone-und-ipad",
     "category": "Guides",
-    "text": "Du benötigst iOS oder iPadOS 16.4 oder neuer und einen Apple Account. Store-Seite öffnen. Öffne auf deinem iPhone oder iPad die Seite Apps & Connect und tippe auf Im App Store öffnen. Du kannst auch direkt die Grünerator-App im App Store öffnen. App installieren. Prüfe, dass als App Grünerator angezeigt wird, und tippe auf Laden. Je nach Einstellung bestätigst du die Installation mit Face ID, Touch ID oder deinem Passwort. App öffnen und anmelden. Tippe nach der Installation auf Öffnen, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an. Die TestFlight-Beta wird nicht mehr weitergeführt. Installiere die App aus dem App Store; die TestFlight-Version kannst du danach löschen."
+    "text": "Du benötigst iOS oder iPadOS 16.4 oder neuer und einen Apple Account. Store-Seite öffnen. Öffne auf deinem iPhone oder iPad die Seite Apps und tippe auf Im App Store öffnen. Du kannst auch direkt die Grünerator-App im App Store öffnen. App installieren. Prüfe, dass als App Grünerator angezeigt wird, und tippe auf Laden. Je nach Einstellung bestätigst du die Installation mit Face ID, Touch ID oder deinem Passwort. App öffnen und anmelden. Tippe nach der Installation auf Öffnen, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an. Die TestFlight-Beta wird nicht mehr weitergeführt. Installiere die App aus dem App Store; die TestFlight-Version kannst du danach löschen."
   },
   {
     "url": "/docs/guides/einrichten/app-installieren",
@@ -1572,166 +1456,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
     "text": "„Laden“ fehlt oder die App ist auf dem iPhone nicht kompatibel: Prüfe unter Einstellungen → Allgemein → Info, ob mindestens iOS oder iPadOS 16.4 installiert ist. „Installieren“ fehlt bei Google Play: Prüfe, ob du im Play Store mit einem Google-Account angemeldet bist und ob die Seite dein Gerät als kompatibel anzeigt. Das falsche Android-Gerät wird ausgewählt: Öffne die Store-Seite direkt auf dem gewünschten Gerät oder wähle es am Computer unter Auf weiteren Geräten installieren aus. Die App startet nicht oder verhält sich unerwartet: Installiere zuerst das neueste Update. Bleibt der Fehler bestehen, nutze den Support-Button im Grünerator und nenne Gerätetyp, Betriebssystem-Version und die Schritte bis zum Fehler. Weitere Hinweise zur Installation unter Android enthält Google Play-Hilfe: Apps und digitale Inhalte herunterladen."
-  },
-  {
-    "url": "/docs/guides/einrichten/eigene-rezepte-erstellen",
-    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
-    "heading": "Wie erstelle ich ein eigenes Rezept?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Ein Rezept ist eine Schreibvorgabe für eine bestimmte Textsorte: Aufbau, Ton und Länge, einmal festgelegt und danach per @mention auf jeden Agenten anwendbar. Anders als ein Agent ist ein Rezept kein eigenständiges Gegenüber — es ist eine Vorlage, die du im Chat kurz aktivierst, etwa @presse für eine Pressemitteilung oder ein selbst gebautes @einladung für Einladungen zur Mitgliederversammlung. Unter Projekte kannst du dir eigene Rezepte für Textsorten anlegen, die du häufiger schreibst."
-  },
-  {
-    "url": "/docs/guides/einrichten/eigene-rezepte-erstellen",
-    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
-    "heading": "Als Standard-Rezept an einem eigenen Agenten hinterlegen",
-    "anchor": "#als-standard-rezept-an-einem-eigenen-agenten-hinterlegen",
-    "category": "Guides",
-    "text": "Bei einem bestehenden eigenen Agent kannst du im Tab Grundlagen unter Standard-Rezept (optional) eines deiner Rezepte auswählen. Der Agent verwendet es dann automatisch, sobald du im Chat kein anderes Rezept per @mention wählst. Die Anleitung eines bestehenden Agents kannst du auch in ein Rezept oder Projekt umwandeln."
-  },
-  {
-    "url": "/docs/guides/einrichten/eigene-rezepte-erstellen",
-    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
-    "heading": "Ein mitgeliefertes Rezept anpassen",
-    "anchor": "#ein-mitgeliefertes-rezept-anpassen",
-    "category": "Guides",
-    "text": "Rezepte, die der Grünerator mitbringt (z. B. Presse, Instagram, Facebook, Landesverbands-Rezepte), kannst du mit deinem eigenen Stil überschreiben, ohne sie neu zu bauen: Such das Rezept im Marktplatz (mitgelieferte Rezepte findest du dort über die Suche), öffne Alle Details und klicke auf seiner Detailseite auf „Mit eigenen Beispielen anpassen\". Das öffnet denselben Editor — Name und @mention sind dabei fest vorgegeben, Anleitung und Beispiele füllst du selbst. Danach zeigt die Detailseite des Rezepts das Abzeichen „Du hast diesen Stil angepasst\", und die Schaltfläche heißt fortan „Angepassten Stil bearbeiten\"."
-  },
-  {
-    "url": "/docs/guides/einrichten/eigene-rezepte-erstellen",
-    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
-    "heading": "Schritt 1: Deine Rezepte öffnen",
-    "anchor": "#schritt-1-deine-rezepte-öffnen",
-    "category": "Guides",
-    "text": "Öffne im Browser Mehr → Projekte in der Seitenleiste und klicke neben Deine Rezepte auf Neues Rezept. Soll das Rezept sofort im Projekt liegen, öffne das Projekt und klicke unter Rezepte auf + Rezept. Nach dem Speichern wird es mit dem Projekt geteilt."
-  },
-  {
-    "url": "/docs/guides/einrichten/eigene-rezepte-erstellen",
-    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
-    "heading": "Schritt 2: Einen Weg wählen",
-    "anchor": "#schritt-2-einen-weg-wählen",
-    "category": "Guides",
-    "text": "Auf der Startseite des Rezept-Erstellers stehen dir zwei Wege offen: Beschreiben: Schreibe ins Eingabefeld, wofür das Rezept gedacht ist — zum Beispiel „Ein Rezept für Einladungen zur Mitgliederversammlung: förmlicher Ton, mit Tagesordnung und Anmeldehinweis.\" Der Grünerator erstellt daraus einmalig einen Entwurf und öffnet den Editor. Manuell: Über „Lieber manuell anlegen?\" öffnest du denselben Editor mit leeren Feldern. Gespeichert ist das Rezept in keinem der beiden Fälle, solange du nicht auf Speichern klickst. Du kannst ein Rezept auch im Chat anlegen, etwa mit „Erstell mir ein Rezept für Einladungen zur Mitgliederversammlung\". Der Chat speichert es dann sofort und zeigt dir die Anleitung sowie einen Link zum Bearbeiten. Prüfe sie im Editor, wie ab Schritt 3 beschrieben. Auch Name, Beschreibung und Anleitung eines eigenen Rezepts kannst du im Chat ändern lassen."
-  },
-  {
-    "url": "/docs/guides/einrichten/eigene-rezepte-erstellen",
-    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
-    "heading": "Schritt 3: Grundlagen prüfen",
-    "anchor": "#schritt-3-grundlagen-prüfen",
-    "category": "Guides",
-    "text": "Links siehst du das Formular, rechts die Vorschau. Das Formular ist nicht aufgeteilt — alle Felder stehen untereinander. Oben legst du fest: Name: So erscheint das Rezept unter Deine Rezepte. Über die Schaltfläche daneben kannst du sein Symbol ändern. @mention: Der Name, mit dem du das Rezept im Chat aufrufst (z. B. @einladung). Er wird beim Anlegen aus dem Namen abgeleitet und lässt sich danach nicht mehr ändern. Beschreibung: Ein kurzer Satz, der erklärt, wofür das Rezept gedacht ist. Speichern bleibt deaktiviert, solange Name oder Anleitung leer sind."
-  },
-  {
-    "url": "/docs/guides/einrichten/eigene-rezepte-erstellen",
-    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
-    "heading": "Schritt 4: Die Anleitung schreiben",
-    "anchor": "#schritt-4-die-anleitung-schreiben",
-    "category": "Guides",
-    "text": "Unter Anleitung trägst du die eigentliche Schreibvorgabe ein: Ton, Aufbau, Länge und alles, was das Ergebnis konsequent einhalten soll. Dieser Text wird dem Modell als Schreibvorgabe gegeben. Baue je Textsorte ein eigenes Rezept, statt mehrere Anlässe in eine Anleitung zu mischen — das hält die Vorgabe eindeutig und das Ergebnis vorhersehbar. Die Anleitung beschreibt Stil und Aufbau — nicht Inhalte. Konkrete Fakten, Namen oder Themen gibst du beim Aufruf im Chat mit (@einladung Klimaschutz-AG, 12. März), nicht fest in der Anleitung. So bleibt das Rezept für jeden Anlass wiederverwendbar."
-  },
-  {
-    "url": "/docs/guides/einrichten/eigene-rezepte-erstellen",
-    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
-    "heading": "Schritt 5: Optional aus Beispielen anlernen",
-    "anchor": "#schritt-5-optional-aus-beispielen-anlernen",
-    "category": "Guides",
-    "text": "Statt die Anleitung selbst zu schreiben, kannst du sie aus vorhandenen Texten ableiten lassen. Öffne dazu unterhalb des Anleitungsfeldes die Klappe „Aus Beispielen lernen\": Füge mehrere Beispieltexte in das eine Textfeld ein — hintereinander, getrennt durch eine Zeile aus ---, eine Überschrift wie „Beispiel 2\", eine Nummerierung oder doppelte Leerzeilen. Alternativ lädst du PDF-, Word-, PowerPoint-, Bild- oder Textdateien hoch. Klicke auf „Gemeinsamkeiten erkennen\". Der Grünerator leitet daraus eine Anleitung ab und trägt sie in das Feld Anleitung darüber ein. Der Knopf bleibt gesperrt, solange das Rezept keinen Namen hat — der Name beschriftet den erkannten Stil. Prüfe und passe das Ergebnis dort an — die KI liefert einen Entwurf, keine endgültige Vorgabe. Steht schon eine Anleitung im Feld, fragt der Grünerator vorher nach: die Analyse schreibt sie komplett neu."
-  },
-  {
-    "url": "/docs/guides/einrichten/eigene-rezepte-erstellen",
-    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
-    "heading": "Schritt 6: Speichern und testen",
-    "anchor": "#schritt-6-speichern-und-testen",
-    "category": "Guides",
-    "text": "Klicke oben rechts auf Speichern. Anschließend kannst du das Rezept über Im Chat verwenden direkt ausprobieren. Teste dabei, ob Ton, Aufbau und Länge der Anleitung entsprechen — passt etwas nicht, passe die Anleitung an und speichere erneut."
-  },
-  {
-    "url": "/docs/guides/einrichten/eigene-rezepte-erstellen",
-    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
-    "heading": "Teilen",
-    "anchor": "#teilen",
-    "category": "Guides",
-    "text": "Unter Teilen am Ende des Formulars (nur bei bereits gespeicherten eigenen Rezepten) legst du die Sichtbarkeit fest: Privat — nur du siehst das Rezept. Mit Projekten geteilt — du wählst eines oder mehrere deiner Projekte aus; alle Mitglieder können das Rezept dann im Chat nutzen. Das geht auch im Chat („Teile mein Rezept @einladung mit der Klima-AG\"); der Chat zeigt dir dann eine Karte, und geteilt wird erst, wenn du sie bestätigst. Mit Anmeldung — alle eingeloggten Nutzer*innen können es aufrufen. Zusätzlich kannst du dein Rezept „Öffentlich\" listen, damit es andere im Marktplatz finden. Dafür bestätigst du einmal, dass du die Inhalte besitzt (oder zur Veröffentlichung berechtigt bist) oder dass sie öffentlich verfügbar sind — dieses Attest erscheint, sobald du die Listung aktivierst."
-  },
-  {
-    "url": "/docs/guides/einrichten/eigene-rezepte-erstellen",
-    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
-    "heading": "Tipps für die Nutzung",
-    "anchor": "#tipps-für-die-nutzung",
-    "category": "Guides",
-    "text": "Ein Rezept je Textsorte — mische nicht mehrere Anlässe in eine Anleitung. Keine Fakten oder Namen in die Anleitung — die gibst du beim Aufruf im Chat mit. Kombiniere Rezept + Quelle + Thema im Chat, z. B. @presse @grundsatz Klimaschutz in Kommunen. Schau dir ähnliche Rezepte im Marktplatz an, bevor du eines neu baust — vielleicht reicht ein angepasster Stil eines mitgelieferten Rezepts."
-  },
-  {
-    "url": "/docs/guides/einrichten/eigene-rezepte-erstellen",
-    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Wie wandle ich einen bestehenden Agent um? Marktplatz: mitgelieferte und öffentliche Rezepte finden Projekte: Rezepte gemeinsam nutzen"
-  },
-  {
-    "url": "/docs/guides/einrichten/erinnerungen-erstellen",
-    "pageTitle": "Wie erstelle ich Erinnerungen?",
-    "heading": "Wie erstelle ich Erinnerungen?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Am Ende weiß der Grünerator wichtige, wiederkehrende Dinge über deine Arbeit auch in einem neuen Chat — zum Beispiel deine Funktion oder wie du Texte am liebsten formulierst. Du behältst dabei die Kontrolle: Jede Erinnerung lässt sich ansehen, ändern, exportieren oder löschen."
-  },
-  {
-    "url": "/docs/guides/einrichten/erinnerungen-erstellen",
-    "pageTitle": "Wie erstelle ich Erinnerungen?",
-    "heading": "Erinnerungen importieren",
-    "anchor": "#erinnerungen-importieren",
-    "category": "Guides",
-    "text": "Du hast schon mit einem anderen Assistenten gearbeitet oder einen eigenen Export? Unter Verwalten klickst du bei Erinnerungen importieren auf Importieren. Text einfügen: Mit Prompt kopieren bekommst du eine fertige Frage für deinen bisherigen Assistenten (etwa ChatGPT oder Claude). Füge seine Antwort in das Feld ein und klicke auf Vorschau. Datei: Lege eine JSON-Datei ab, die du vorher mit Exportieren aus dem Grünerator geladen hast. In der Vorschau wählst du aus, was ins Gedächtnis soll, und kannst bei jedem Eintrag zwischen Anweisung und Fakt wechseln. Was du schon gespeichert hast, ist mit Schon gespeichert markiert. Gespeichert wird erst, wenn du auf Importieren klickst. Importierte Erinnerungen gelten in jedem Chat, nicht nur in einem Projekt."
-  },
-  {
-    "url": "/docs/guides/einrichten/erinnerungen-erstellen",
-    "pageTitle": "Wie erstelle ich Erinnerungen?",
-    "heading": "Projekt-Gedächtnis",
-    "anchor": "#projekt-gedächtnis",
-    "category": "Guides",
-    "text": "In einem Projekt kannst du dir Dinge merken lassen, die nur dort gelten — etwa die Laufzeit einer Kampagne. Sag dafür im Projekt-Chat „Merk dir, dass …\". Was du dort speicherst, gilt standardmäßig nur in den Chats dieses Projekts; sagst du ausdrücklich, dass es überall gelten soll, landet es in deinen allgemeinen Erinnerungen. Auf der Seite des Projekts findest du die Karte Gedächtnis. Dort siehst du deine Einträge für dieses Projekt, kannst mit Hinzufügen neue anlegen und sie bearbeiten oder löschen. Die Einträge sind nur für dich: andere Mitglieder sehen sie nicht, und in Chats anderer Projekte oder außerhalb von Projekten kommen sie nicht vor. Deine allgemeinen Erinnerungen gelten auch in Projekt-Chats. Verlässt du ein Projekt, werden deine Einträge dafür gelöscht."
-  },
-  {
-    "url": "/docs/guides/einrichten/erinnerungen-erstellen",
-    "pageTitle": "Wie erstelle ich Erinnerungen?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "Einstellungen öffnen. Klicke unten in der Seitenleiste auf dein Profilbild und wähle Einstellungen. Direkt dorthin führt auch /settings/erinnerungen. Erinnerungen auswählen. Klicke links auf Erinnerungen. Lass den Schalter Gedächtnis eingeschaltet, damit der Grünerator gespeicherte Erinnerungen verwendet und neue anlegen kann. Klicke anschließend oben rechts auf Hinzufügen. Art wählen und Inhalt eintragen. Entscheide zuerst, wie der Grünerator die Erinnerung verwenden soll: Fakt wird genutzt, wenn er zu deiner Frage passt — etwa deine Funktion oder dein Ortsverband. Anweisung gilt bei jeder Antwort — etwa eine dauerhaft gewünschte Ansprache oder Schreibweise. Trage anschließend eine einzelne, kurze Aussage ein, zum Beispiel als Fakt: Klicke danach auf Speichern. Eine Erinnerung darf höchstens 400 Zeichen lang sein. Erinnerungen pflegen. Mit dem Stift auf einer Erinnerung kannst du ihren Text berichtigen. Mit dem Papierkorb entfernst du sie einzeln. Über das Suchfeld und die Filter Alle, Anweisung, Fakt und Automatisch findest du Einträge schnell wieder. Unter Verwalten lädt Exportieren alle Erinnerungen als JSON-Datei herunter."
-  },
-  {
-    "url": "/docs/guides/einrichten/erinnerungen-erstellen",
-    "pageTitle": "Wie erstelle ich Erinnerungen?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "„Ich bin im Kreisverband Beispielstadt und möchte kurze Pressemitteilungen\" speicherst du besser als zwei Erinnerungen. Dann kannst du eine davon ändern, ohne die andere anzufassen. Im Chat speichert der Grünerator nur etwas, wenn du ihn ausdrücklich darum bittest — zum Beispiel mit „Merk dir, dass …\" —, außer du schaltest Von selbst merken ein (siehe unten). Schau gelegentlich in diesen Bereich, korrigiere Veraltetes und lösche, was der Grünerator nicht mehr berücksichtigen soll. Alle löschen entfernt sämtliche gespeicherten Erinnerungen nach einer Sicherheitsabfrage."
-  },
-  {
-    "url": "/docs/guides/einrichten/erinnerungen-erstellen",
-    "pageTitle": "Wie erstelle ich Erinnerungen?",
-    "heading": "Temporärer Chat",
-    "anchor": "#temporärer-chat",
-    "category": "Guides",
-    "text": "Für ein Gespräch, das keine Spuren hinterlassen soll, klickst du in einem neuen Chat unter dem Eingabefeld auf Temporärer Chat. Ein Hinweis über dem Chat zeigt dann an, dass er läuft. Der Chat erscheint nicht im Verlauf und nicht in der Suche, und der Grünerator greift später nicht darauf zurück. Er läuft ohne Gedächtnis: Der Grünerator verwendet keine Erinnerungen und speichert keine neuen, auch nicht auf „Merk dir …\" hin. Er lässt sich nicht teilen. 24 Stunden nach der letzten Nachricht wird er endgültig gelöscht, ohne Umweg über den Papierkorb. Was du in einem temporären Chat erstellst — etwa Dokumente, Sharepics oder Dateien —, wird mit dem Chat nicht gelöscht. Es liegt danach an der gewohnten Stelle und bleibt, bis du es selbst löschst."
-  },
-  {
-    "url": "/docs/guides/einrichten/erinnerungen-erstellen",
-    "pageTitle": "Wie erstelle ich Erinnerungen?",
-    "heading": "Von selbst merken",
-    "anchor": "#von-selbst-merken",
-    "category": "Guides",
-    "text": "Mit dem Schalter Von selbst merken im Bereich Gedächtnis liest der Grünerator ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich — etwa deine Funktion oder wie du Antworten haben möchtest. Der Schalter ist zu Beginn ausgeschaltet; er lässt sich nur einschalten, wenn Gedächtnis an ist. Was er liest: nur, was du selbst in den Chat getippt hast. Anhänge und lange eingefügte Texte liest er dafür nicht. Was er sich nicht merken soll: Inhalte des Textes, an dem ihr gerade arbeitet, Angaben über andere Menschen, Gesundheit, Religion oder Weltanschauung und ähnlich sensible Angaben, Passwörter, Telefonnummern und Adressen. Im Zweifel merkt er sich nichts. Wo du es siehst: Im Chat zeigt der Grünerator davon nichts. Was er sich gemerkt hat, steht hier in der Liste — du erkennst es am Filter Automatisch und kannst es dort ändern oder löschen. In einem temporären Chat und in jedem Chat, den du mit anderen geteilt hast, merkt er sich nichts von selbst. In der App merkt er sich ebenfalls nichts von selbst."
-  },
-  {
-    "url": "/docs/guides/einrichten/erinnerungen-erstellen",
-    "pageTitle": "Wie erstelle ich Erinnerungen?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Den Grünerator personalisieren — allgemeine Hinweise für jede Antwort hinterlegen Einstellungen — alle Funktionen des Bereichs im Überblick"
   },
   {
     "url": "/docs/guides/einrichten/gruenerator-personalisieren",
@@ -1766,6 +1490,94 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Erinnerungen im Grünerator erstellen — einzelne Fakten dauerhaft speichern und verwalten Einstellungen — alle persönlichen Einstellungen im Überblick"
   },
   {
+    "url": "/docs/guides/einrichten/inhalte-wiederherstellen",
+    "pageTitle": "Wie stelle ich gelöschte Inhalte wieder her?",
+    "heading": "Wie stelle ich gelöschte Inhalte wieder her?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Was du im Grünerator löschst, ist nicht sofort weg: Es liegt zunächst 30 Tage im Papierkorb. Bis dahin kannst du es wiederherstellen; danach wird es endgültig gelöscht. Du erreichst den Papierkorb über dein Konto-Menü unten in der Seitenleiste (Papierkorb), über Zuletzt auf der Startseite oder in den Einstellungen."
+  },
+  {
+    "url": "/docs/guides/einrichten/inhalte-wiederherstellen",
+    "pageTitle": "Wie stelle ich gelöschte Inhalte wieder her?",
+    "heading": "Endgültig löschen",
+    "anchor": "#endgültig-löschen",
+    "category": "Guides",
+    "text": "Endgültig löschen entfernt ihn sofort und ohne Rückweg. Papierkorb leeren löscht alles darin endgültig. Solange ein Inhalt im Papierkorb liegt, ist er für alle anderen unsichtbar: Er taucht in keiner Liste und keiner Suche auf, und öffentliche Links darauf funktionieren nicht mehr. Nach dem Wiederherstellen sind Freigaben wieder nutzbar. Eine gelöschte Website kommt als unveröffentlichter Entwurf zurück und muss erneut veröffentlicht werden."
+  },
+  {
+    "url": "/docs/guides/einrichten/inhalte-wiederherstellen",
+    "pageTitle": "Wie stelle ich gelöschte Inhalte wieder her?",
+    "heading": "Im Papierkorb wiederherstellen",
+    "anchor": "#im-papierkorb-wiederherstellen",
+    "category": "Guides",
+    "text": "Öffne den Papierkorb und grenze die Liste bei Bedarf nach Inhaltstyp ein. Suche den Eintrag. Das Datum zeigt dir, wann er endgültig gelöscht wird. Wähle Wiederherstellen. Du findest den Inhalt danach wieder am bisherigen Ort."
+  },
+  {
+    "url": "/docs/guides/einrichten/inhalte-wiederherstellen",
+    "pageTitle": "Wie stelle ich gelöschte Inhalte wieder her?",
+    "heading": "Rückgängig direkt nach dem Löschen",
+    "anchor": "#rückgängig-direkt-nach-dem-löschen",
+    "category": "Guides",
+    "text": "Nach dem Löschen erscheint kurz eine Meldung „… wurde in den Papierkorb verschoben.\" mit der Schaltfläche Rückgängig. Ein Klick darauf holt den Inhalt sofort zurück — der Umweg über den Papierkorb ist dann nicht nötig."
+  },
+  {
+    "url": "/docs/guides/einrichten/inhalte-wiederherstellen",
+    "pageTitle": "Wie stelle ich gelöschte Inhalte wieder her?",
+    "heading": "Was nicht im Papierkorb landet",
+    "anchor": "#was-nicht-im-papierkorb-landet",
+    "category": "Guides",
+    "text": "Leere Chats ohne eine einzige Nachricht werden sofort gelöscht — es gibt nichts wiederherzustellen. Der Chat an einem Dokument wird beim Löschen sofort geleert. Geschützt ist hier das Dokument selbst: Löschst du das Dokument, landet es im Papierkorb."
+  },
+  {
+    "url": "/docs/guides/einrichten/ki-modelle-einstellen",
+    "pageTitle": "Wie stelle ich die KI-Modelle ein?",
+    "heading": "Wie stelle ich die KI-Modelle ein?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Im Chat wählst du eine Stufe: Supergrün, Ausgewogen, Speed oder Ultra. In den Einstellungen legst du fest, welches Modell hinter jeder Stufe antwortet und ob es vor der Antwort nachdenkt. Schulnoten zeigen dir dabei, was eine Antwort an CO₂ und Wasser kostet."
+  },
+  {
+    "url": "/docs/guides/einrichten/ki-modelle-einstellen",
+    "pageTitle": "Wie stelle ich die KI-Modelle ein?",
+    "heading": "So geht's",
+    "anchor": "#so-gehts",
+    "category": "Guides",
+    "text": "Einstellungen öffnen. Klicke unten in der Seitenleiste auf dein Profilbild und wähle Einstellungen. Wähle links in der Gruppe Dein Grünerator den Bereich KI-Modelle. Direkt geht es über /settings/modelle. Standardmodell wählen. Unter Chat legst du fest, mit welcher Stufe ein neuer Chat startet. Wählst du im Chat eine andere Stufe, gilt sie, bis du die Seite neu lädst. Modell je Stufe wählen. Unter Stufen wählst du in der ersten Auswahl jeder Zeile das Modell, das auf dieser Stufe antwortet: Stufe | Modelle zur Wahl | ---------- | ----------------------------- | Supergrün | Gemma 4 Eco, Bienenelfe 1 | Ausgewogen | Gemma 4 Balanced (fest) | Speed | Mistral 5 Nano, Gemma 4 Speed | Ultra | Mistral 5 Flash, Amazon Ergo | Nachdenken je Modell einstellen. Die zweite Auswahl gilt für das Modell, das gerade in dieser Zeile steht: Automatisch: Das Modell denkt bei Recherchen, Vergleichen und ausführlichen Aufträgen nach, bei einfachen Fragen nicht. Gründlich: Das Modell denkt vor jeder Antwort nach. Eine Antwort dauert dann 10 bis 30 Sekunden länger. Schnell: Das Modell denkt so wenig wie möglich. Mistral-Modelle denken auch dann noch kurz, ganz abschalten lässt es sich bei ihnen nicht."
+  },
+  {
+    "url": "/docs/guides/einrichten/ki-modelle-einstellen",
+    "pageTitle": "Wie stelle ich die KI-Modelle ein?",
+    "heading": "So geht's",
+    "anchor": "#so-gehts",
+    "category": "Guides",
+    "text": "Wechselst du das Modell einer Stufe, behält jedes Modell seine eigene Einstellung. Bei Bienenelfe 1 steht statt der Auswahl „denkt nie“: Mit Nachdenken schafft es die Antwort nicht rechtzeitig. Stufen im Chat zeigen oder ausblenden. Mit dem Schalter am Ende jeder Zeile legst du fest, ob die Stufe im Modellwähler des Chats erscheint. Ausgewogen ist immer dabei. Bildmodell wählen. Ganz unten, unter Bildmodelle, legst du fest, womit der Grünerator Bilder malt, wenn du im Auftrag nichts anderes sagst. Daneben steht, wie offen der Anbieter über Standort, Strom und Kühlung berichtet. ![Der Abschnitt Bildmodelle mit dem Bildmodell FLUX.2 [klein] und der Transparenz-Note 3−](/img/guides/einrichten/ki-modelle-bildmodelle.webp) Alle Änderungen werden sofort gespeichert und gelten auf allen Geräten, auf denen du angemeldet bist."
+  },
+  {
+    "url": "/docs/guides/einrichten/ki-modelle-einstellen",
+    "pageTitle": "Wie stelle ich die KI-Modelle ein?",
+    "heading": "Was bedeuten die Noten?",
+    "anchor": "#was-bedeuten-die-noten",
+    "category": "Guides",
+    "text": "Unter Textmodelle steht jedes Modell auf einer Karte, das mit der besten Note zuerst. Die Karte nennt auch, wer es betreibt und wo seine Server stehen. Die große Note oben rechts bewertet eine Antwort: wie viel CO₂ und Wasser 1000 Wörter kosten. Geschätzt wird aus der Größe des Modells, dem Rechenzentrum und dem Strommix am Standort. Die Note ist das Mittel aus CO₂ und Wasser. CO₂ und Wasser auf der Karte bewerten das Rechenzentrum selbst, unabhängig davon, wie viel das Modell rechnet: wie sauber der Strom ist und wie viel Wasser die Kühlung braucht. Steht eine Spanne wie „1–6“ da, ist offen, an welchem Standort das Modell gerade läuft. Transparenz sagt, wie viel der Anbieter über Standort, Strom und Kühlung veröffentlicht. Sie zählt nicht zur großen Note. Rechenaufwand ist keine Note. Er sagt nur, wie groß das Modell ist, von „sehr niedrig“ bis „sehr hoch“. Ein größeres Modell kostet mehr Strom, kann aber auch mehr. „?“ steht da, wo ein Wert fehlt. Der Grünerator rechnet dann nicht mit einer Annahme weiter."
+  },
+  {
+    "url": "/docs/guides/einrichten/ki-modelle-einstellen",
+    "pageTitle": "Wie stelle ich die KI-Modelle ein?",
+    "heading": "Was bedeuten die Noten?",
+    "anchor": "#was-bedeuten-die-noten",
+    "category": "Guides",
+    "text": "Über das i neben dem Modellnamen siehst du, woraus die Note entsteht: Kühlung, Strom am Chip, PUE (der Faktor, um den das Rechenzentrum mehr Strom braucht als die Chips), Strommix sowie CO₂ und Wasser je 1000 Wörter. Darunter stehen die Quellen. Für kurze Texte und einfache Fragen reicht Supergrün oder Speed meist aus. Stell das Nachdenken dort auf Automatisch oder Schnell. Gründlich lohnt sich für die Stufe, mit der du recherchierst oder lange Texte schreibst."
+  },
+  {
+    "url": "/docs/guides/einrichten/ki-modelle-einstellen",
+    "pageTitle": "Wie stelle ich die KI-Modelle ein?",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
+    "category": "Guides",
+    "text": "Nachhaltigkeit – wie der Grünerator Strom und CO₂ misst und schätzt Grünerator personalisieren – dauerhafte Anweisungen und Rollen Einstellungen – alle persönlichen Einstellungen im Überblick"
+  },
+  {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
     "pageTitle": "Wie richte ich den Grünerator für meinen Landesverband ein?",
     "heading": "Wie richte ich den Grünerator für meinen Landesverband ein?",
@@ -1787,7 +1599,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Noch persönlicher",
     "anchor": "#noch-persönlicher",
     "category": "Guides",
-    "text": "Drei Stellschrauben, die unabhängig vom Landesverband für dich arbeiten: Einstellungen → Personalisierung → Anweisungen — kurze Hinweise, die bei jeder Antwort mitlaufen („Duze die Leser*innen und schreibe knapp.“). Einstellungen → Erinnerungen — was sich der Grünerator aus euren Gesprächen merken darf. Einstellungen → Hintergrund und Allgemein — Aussehen und Startseite. Alles gilt für dein Konto, also auf allen Geräten, an denen du angemeldet bist. Mehr dazu unter Einstellungen."
+    "text": "Drei Stellschrauben, die unabhängig vom Landesverband für dich arbeiten: Einstellungen → Anweisungen — kurze Hinweise, die bei jeder Antwort mitlaufen („Duze die Leser*innen und schreibe knapp.“). Einstellungen → Erinnerungen — was sich der Grünerator aus euren Gesprächen merken darf. Einstellungen → Hintergrund und Allgemein — Aussehen und Startseite. Alles gilt für dein Konto, also auf allen Geräten, an denen du angemeldet bist. Mehr dazu unter Einstellungen."
   },
   {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
@@ -1803,7 +1615,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schritt 1: Deine Rolle eintragen",
     "anchor": "#schritt-1-deine-rolle-eintragen",
     "category": "Guides",
-    "text": "Öffne die Einstellungen — über dein Profilbild unten in der Seitenleiste oder direkt über /settings. Geh zu Personalisierung. Wenn du den Grünerator zum ersten Mal benutzt, ist das gleich der erste Schritt der Einrichtung („Was machst du bei den Grünen?“). Unter Deine Rollen auf Hinzufügen. Wähle nacheinander: Ebene: Land Bundesland: dein Landesverband Rolle: Mitarbeiter*in Landesgeschäftsstelle (in Österreich: Mitarbeiter*in Landesorganisation) Der Assistent zeigt dir zum Schluss die freigeschalteten Rezepte und das Notebook deines Landesverbands. Speichere die Rolle. Danach steht unter deinen Rollen ein Knopf „Zu deinem Landesverband“, der den Marktplatz direkt bei deinem Landesverband öffnet. Im eigenen Profil schaltet die Geschäftsstellen-Rolle die Rezepte und das Notebook des Landesverbands frei. Für gemeinsame Chats kann ein Projekt-Admin den Landesverband fürs Projekt einstellen. Du kannst mehrere Rollen anlegen (etwa Landesgeschäftsstelle und Kreisverband). Im Chat wählst du dann über das + links im Eingabefeld aus, in welcher Rolle du gerade schreibst; das Kürzel der aktiven Rolle steht als Chip daneben (z. B. LGS)."
+    "text": "Öffne die Einstellungen — über dein Profilbild unten in der Seitenleiste oder direkt über /settings. Öffne Rollen. Wenn du den Grünerator zum ersten Mal benutzt, kannst du deine Rolle auch im ersten Schritt der Einrichtung angeben. Klicke auf Hinzufügen. Wähle nacheinander: Ebene: Land Bundesland: dein Landesverband Rolle: Mitarbeiter*in Landesgeschäftsstelle (in Österreich: Mitarbeiter*in Landesorganisation) Der Assistent zeigt dir zum Schluss die freigeschalteten Rezepte und das Notebook deines Landesverbands. Speichere die Rolle. Danach steht unter deinen Rollen ein Knopf „Zu deinem Landesverband“, der den Marktplatz direkt bei deinem Landesverband öffnet. Im eigenen Profil schaltet die Geschäftsstellen-Rolle die Rezepte und das Notebook des Landesverbands frei. Für gemeinsame Chats kann ein Projekt-Admin den Landesverband fürs Projekt einstellen. Du kannst mehrere Rollen anlegen (etwa Landesgeschäftsstelle und Kreisverband). Im Chat wählst du dann über das + links im Eingabefeld aus, in welcher Rolle du gerade schreibst; das Kürzel der aktiven Rolle steht als Chip daneben (z. B. LGS)."
   },
   {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
@@ -1830,7 +1642,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Dein Bundesland ist nicht dabei. Die verfügbaren Rezepte und Notebooks unterscheiden sich je nach Landesverband. Welche Landesverbände abgedeckt sind, siehst du unter Rezepte nutzen. Die allgemeinen Rezepte (@presse, @instagram, @facebook, …) stehen dir wie allen anderen offen. Du hast die Rolle gerade erst angelegt. Der Einstieg zu deinem Landesverband erscheint, sobald die Einstellungen gespeichert sind; ein Neuladen der Seite hilft, wenn ein Tab schon länger offen stand. In der App genügt es, sie einmal neu zu starten."
   },
   {
-    "url": "/docs/guides/einrichten/marktplatz-nutzen",
+    "url": "/docs/guides/marktplatz/marktplatz-nutzen",
     "pageTitle": "Wie finde und nutze ich etwas aus dem Marktplatz?",
     "heading": "Wie finde und nutze ich etwas aus dem Marktplatz?",
     "anchor": "",
@@ -1838,7 +1650,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Im Marktplatz kannst du einen Grünerator-Agent oder ein Rezept zuerst ausprobieren und dann für spätere Aufgaben speichern. Dort findest du auch öffentliche Vorlagen, Sticker, Hintergründe und Notebooks."
   },
   {
-    "url": "/docs/guides/einrichten/marktplatz-nutzen",
+    "url": "/docs/guides/marktplatz/marktplatz-nutzen",
     "pageTitle": "Wie finde und nutze ich etwas aus dem Marktplatz?",
     "heading": "Eigenes veröffentlichen",
     "anchor": "#eigenes-veröffentlichen",
@@ -1846,7 +1658,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Wähle im Marktplatz + → Element hinzufügen, dann Art, Inhalt und Sichtbarkeit. Agents, Rezepte und Notebooks kannst du auch mit Projekten teilen. Für eine öffentliche Listung musst du die passenden Rechte bestätigen. Öffentliche Einträge werden für das Land deines Kontos gelistet, und eingereichte Vorlagen werden vorab geprüft. Über Privat nimmst du die Freigabe zurück."
   },
   {
-    "url": "/docs/guides/einrichten/marktplatz-nutzen",
+    "url": "/docs/guides/marktplatz/marktplatz-nutzen",
     "pageTitle": "Wie finde und nutze ich etwas aus dem Marktplatz?",
     "heading": "Einen Eintrag melden",
     "anchor": "#einen-eintrag-melden",
@@ -1854,7 +1666,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Öffne einen öffentlichen Eintrag einer anderen Person, klicke auf Melden und wähle den Grund. Das Grünerator-Team prüft die Meldung."
   },
   {
-    "url": "/docs/guides/einrichten/marktplatz-nutzen",
+    "url": "/docs/guides/marktplatz/marktplatz-nutzen",
     "pageTitle": "Wie finde und nutze ich etwas aus dem Marktplatz?",
     "heading": "Merken und anheften",
     "anchor": "#merken-und-anheften",
@@ -1862,7 +1674,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Für Vorlagen, Sticker, Hintergründe und Notebooks setzt du über Merken ein Lesezeichen. Du findest sie anschließend im jeweiligen Bereich wieder, etwa Notebooks unter Projekte → Deine Notebooks. Der Stern heftet Agents an deine Seitenleiste und Rezepte an das +-Menü im Chat."
   },
   {
-    "url": "/docs/guides/einrichten/marktplatz-nutzen",
+    "url": "/docs/guides/marktplatz/marktplatz-nutzen",
     "pageTitle": "Wie finde und nutze ich etwas aus dem Marktplatz?",
     "heading": "So geht’s",
     "anchor": "#so-gehts",
@@ -1870,44 +1682,508 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Öffne im Browser Mehr → Marktplatz oder gehe direkt zum Marktplatz. In der App erreichst du ihn unter anderem über Grüneratoren oder Vorlagen. Wähle die Art des Eintrags und suche nach dem Namen oder Thema. Unter Herkunft kannst du auf Offiziell, Öffentlich oder deinen freigeschalteten Landesverband eingrenzen. Angezeigt werden Einträge für dein Land und für beide Länder. Öffne einen Agent oder ein Rezept und klicke auf Im Chat ausprobieren. Ein Agent bringt sein eigenes Wissen und eigene Werkzeuge mit. Ein Rezept gibt den Stil und Aufbau für eine einzelne Aufgabe vor. Beide kannst du auch per @ im Chat auswählen. Klicke auf Zu meinen Grüneratoren, um einen Agent oder ein Rezept für später hinzuzufügen. Deine Rezepte findest du unter Projekte → Deine Rezepte."
   },
   {
-    "url": "/docs/guides/einrichten/marktplatz-nutzen",
+    "url": "/docs/guides/marktplatz/marktplatz-nutzen",
     "pageTitle": "Wie finde und nutze ich etwas aus dem Marktplatz?",
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Eigenes Rezept erstellen oder ein mitgeliefertes anpassen Bestehenden Agent umwandeln Notebook teilen"
+    "text": "Eigenes Rezept erstellen oder ein mitgeliefertes anpassen Notebook teilen"
   },
   {
-    "url": "/docs/guides/texte-dokumente/antwort-weitergeben",
-    "pageTitle": "Wie gebe ich eine Antwort als Erklärseite oder Podcast weiter?",
-    "heading": "Wie gebe ich eine Antwort als Erklärseite oder Podcast weiter?",
+    "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
+    "pageTitle": "Eigenes Notebook",
+    "heading": "Eigenes Notebook",
     "anchor": "",
     "category": "Guides",
-    "text": "Bereite eine Antwort so auf, dass andere sie leichter lesen oder anhören können. Beide Wege beginnen im Menü unter der Antwort."
+    "text": "In etwa zehn Minuten legst du ein eigenes Notebook an, das eure Dokumente bündelt und ihren Inhalt im Grünerator durchsuchbar macht — für Anträge, Beschlüsse, Programme oder Pressemitteilungen. Du brauchst dafür ein paar Dateien."
   },
   {
-    "url": "/docs/guides/texte-dokumente/antwort-weitergeben",
-    "pageTitle": "Wie gebe ich eine Antwort als Erklärseite oder Podcast weiter?",
-    "heading": "Erklärseite erstellen",
-    "anchor": "#erklärseite-erstellen",
+    "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
+    "pageTitle": "Eigenes Notebook",
+    "heading": "Ein eigenes Notebook anlegen",
+    "anchor": "#ein-eigenes-notebook-anlegen",
     "category": "Guides",
-    "text": "Öffne unter der Antwort das Dokument-Menü und wähle Als Explainable öffnen. Du kannst im Chat auch direkt mit @explainable-erstellen um eine Erklärseite bitten. Lies den Text in einfacher Sprache und prüfe die bis zu drei Erklärbilder, etwa zu einem Ablauf oder einem Vorher-Nachher-Vergleich. Nutze zum Weitergeben den eigenen Freigabelink. Diesen Link können auch Personen ohne Grünerator-Konto öffnen. Prüfe deshalb, ob die Seite für eine öffentliche Weitergabe geeignet ist."
+    "text": "Notebook anlegen. Öffne im Bereich Arbeiten das Menü Neu erstellen neben Zuletzt und wähle Notebook. Der Grünerator legt ein leeres Unbenanntes Notebook an und öffnet es direkt im Editor. Unter Projekte → Deine Notebooks findest du es später wieder. Name, Beschreibung und Labels bearbeiten. Gib dem Notebook oben einen Namen. Darunter kannst du eine Beschreibung und bis zu zehn Labels hinzufügen, damit du das Notebook leichter wiederfindest. Dateien hinzufügen. Ziehe im Tab Upload deine Dateien in die Ablagefläche oder klicke auf Dateien auswählen. Der Upload startet direkt nach der Auswahl. Der Editor zeigt dir den Fortschritt. Angenommen werden PDF, DOCX, PPTX, TXT, MD, Tabellen (CSV, XLSX, XLS, ODS) und Bilder (PNG, JPG, AVIF), bis 50 MB pro Datei. Ältere Formate wie .doc oder .odt speicherst du vorher einmal als PDF. Pro Notebook kannst du bis zu 1.000 Dokumente aufnehmen. Tabellen werden bis zu 20.000 Zeilen eingelesen, ausgeblendete Blätter bleiben außen vor. Bilder werden per Texterkennung verarbeitet. Nach dem Upload liest der Grünerator den Inhalt im Hintergrund ein."
   },
   {
-    "url": "/docs/guides/texte-dokumente/antwort-weitergeben",
-    "pageTitle": "Wie gebe ich eine Antwort als Erklärseite oder Podcast weiter?",
-    "heading": "Podcast erstellen",
-    "anchor": "#podcast-erstellen",
+    "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
+    "pageTitle": "Eigenes Notebook",
+    "heading": "Ein eigenes Notebook anlegen",
+    "anchor": "#ein-eigenes-notebook-anlegen",
     "category": "Guides",
-    "text": "Öffne unter einer Chat- oder Notebook-Antwort das Dokument-Menü und wähle Als Podcast anhören. Warte, bis das Gespräch mit zwei KI-Stimmen im Player bereitsteht. Eine Folge dauert etwa zwei bis fünf Minuten. Höre sie vor der Weitergabe an und prüfe fachliche Aussagen und Namen. Die MP3 liegt auch in der Mediathek. Sie bleibt dort, wenn du den Podcast löschst."
+    "text": "Solange eine Datei den Status Wird indexiert hat, kannst du das Notebook schon öffnen und weitere Quellen hinzufügen. Sobald die Datei Bereit ist, kann der Chat ihren Inhalt durchsuchen. Beim Erstellen gehört das Notebook nur dir. Du kannst die Sichtbarkeit später ändern."
   },
   {
-    "url": "/docs/guides/texte-dokumente/antwort-weitergeben",
-    "pageTitle": "Wie gebe ich eine Antwort als Erklärseite oder Podcast weiter?",
+    "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
+    "pageTitle": "Eigenes Notebook",
+    "heading": "Im Marktplatz listen",
+    "anchor": "#im-marktplatz-listen",
+    "category": "Guides",
+    "text": "Schalte im Modus Mit Anmeldung zusätzlich Auf „Öffentlich“ listen ein. Bestätige, dass du die Daten besitzt oder die Rechte zur Veröffentlichung hast oder dass die Inhalte öffentlich verfügbar sind. Der Eintrag ist anschließend im Marktplatz auffindbar. Du kannst stattdessen im Marktplatz über + → Element hinzufügen beginnen. Gemerkte, geteilte und eigene Notebooks findest du unter Projekte → Deine Notebooks wieder. Im Chat wählst du geteilte Notebooks mit @ aus."
+  },
+  {
+    "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
+    "pageTitle": "Eigenes Notebook",
+    "heading": "Notebook teilen",
+    "anchor": "#notebook-teilen",
+    "category": "Guides",
+    "text": "Nach dem Anlegen gehört das Notebook dir. Du kannst es einem Team zur Verfügung stellen oder es für angemeldete Personen deines Landes freigeben. Öffne im Browser Projekte → Deine Notebooks. Klicke im Drei-Punkte-Menü des eigenen Notebooks auf Bearbeiten. Klicke oben rechts auf Teilen. Hier stellst du die Sichtbarkeit ein. Über das Teilen-Menü direkt an der Notebook-Karte kannst du alternativ den Link kopieren oder das Notebook zu einem Projekt hinzufügen. Wähle Privat, Mit Projekten geteilt oder Mit Anmeldung. Bei Mit Anmeldung ist das Notebook für eingeloggte Personen aus deinem Land sichtbar. Bei einer Projektfreigabe wählst du die Projekte und legst fest, wer das Notebook bearbeiten darf. Das kannst du auf dich, auf die Projekt-Admins oder auf alle Mitglieder der ausgewählten Projekte begrenzen."
+  },
+  {
+    "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
+    "pageTitle": "Eigenes Notebook",
+    "heading": "Weitere Quellen einbinden",
+    "anchor": "#weitere-quellen-einbinden",
+    "category": "Guides",
+    "text": "Neben Upload stehen dir Wolke, Docs und WordPress zur Verfügung. Über das Zahnrad Quellen im Notebook blendest du weitere Tabs ein. Tabs mit vorhandenen Quellen bleiben sichtbar. Mit Alle Quellen aktualisieren liest der Grünerator verbundene Quellen erneut ein. Wolke: Kopiere den Freigabelink eines Ordners oder einer einzelnen Datei aus der Wolke und füge ihn über Hinzufügen ein. Mit Unterordner einbeziehen stellst du für einen verbundenen Ordner ein, ob der Grünerator seine Unterordner mit einliest. Docs: Wähle die vorhandenen Dokumente aus, deren Text durchsuchbar werden soll. WordPress (Beta): Gib die Adresse einer WordPress-Website ein und wähle Beiträge, Seiten oder Rubriken aus. Bei anderen Websites kannst du heruntergeladene Dokumente hochladen."
+  },
+  {
+    "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
+    "pageTitle": "Eigenes Notebook",
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Einen eigenen Text vertonen Inhalte wiederherstellen"
+    "text": "Marktplatz nutzen Ein gelöschtes Notebook wiederherstellen Wie binde ich die Grüne Wolke ein? — Voraussetzung, um Wolke-Ordner anzuhängen Landesverband-Rezepte — Österreich: vorgefertigte Wissensdatenbank der Grünen Österreich"
+  },
+  {
+    "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
+    "pageTitle": "Eigenes Notebook",
+    "heading": "Wenn etwas nicht klappt",
+    "anchor": "#wenn-etwas-nicht-klappt",
+    "category": "Guides",
+    "text": "Eine Quelle ist rot als „Nicht durchsuchbar“ markiert? Lies den Grund in der Dokumentenliste. Bei einer leeren oder beschädigten Datei lade eine lesbare Fassung erneut hoch. Ein gescanntes oder großes PDF braucht möglicherweise länger für die Texterkennung und Indexierung. „Teilen“ fehlt im Editor? Der Dialog zur Sichtbarkeit steht der Person zur Verfügung, der das Notebook gehört. Das Notebook erscheint nicht im Marktplatz? Kontrolliere die Listung und die Rechtebestätigung. Der Marktplatz berücksichtigt das Land des Kontos."
+  },
+  {
+    "url": "/docs/guides/notebooks/magic-search-in-notebooks-nutzen",
+    "pageTitle": "Wie nutze ich Magic Search in einem Notebook?",
+    "heading": "Wie nutze ich Magic Search in einem Notebook?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Mit Magic Search findest du passende Quellen oder lässt Fragen aus einem Notebook beantworten, ohne Suche oder Chat zu wählen."
+  },
+  {
+    "url": "/docs/guides/notebooks/magic-search-in-notebooks-nutzen",
+    "pageTitle": "Wie nutze ich Magic Search in einem Notebook?",
+    "heading": "Damit du schneller zum Ziel kommst",
+    "anchor": "#damit-du-schneller-zum-ziel-kommst",
+    "category": "Guides",
+    "text": "Quellen finden: Nutze kurze Begriffe wie Hitzeschutz, Mietendeckel oder Radverkehr. Das zeigt Originalquellen und Fundstellen ohne KI. Treffer eingrenzen: Nutze über der Liste Suchart, Sortierung, Zeitraum und — wenn vorhanden — Personen. Rechts wechselst du zwischen Kacheln und Liste. Inhalte verstehen: Stelle eine ausformulierte Frage, wenn du eine Erklärung, Zusammenfassung oder Gegenüberstellung möchtest. Exakt arbeiten: Fragen nach der Zahl der Quellen, nach Seitenzahlen oder danach, wie oft ein Begriff vorkommt, beantwortet der Chat aus allen Quellen. Eine bestimmte Seite liest er nach, wenn du Dokument und Seite nennst, zum Beispiel „Was steht auf Seite 3 der Satzung?“."
+  },
+  {
+    "url": "/docs/guides/notebooks/magic-search-in-notebooks-nutzen",
+    "pageTitle": "Wie nutze ich Magic Search in einem Notebook?",
+    "heading": "So geht's",
+    "anchor": "#so-gehts",
+    "category": "Guides",
+    "text": "Notebook öffnen. Gehe zu Notebooks und öffne das Notebook Berlin. Im Tab Chat findest du das Eingabefeld. Magic Search auswählen. Klicke rechts im Eingabefeld auf den aktuellen Antwortmodus und wähle Magic Search. Der Modus ist als „Empfohlen“ gekennzeichnet und passt sich deiner Eingabe an. Mit Stichworten suchen. Gib Hitzeschutz ein. Beim Tippen erscheinen passende Beschlüsse, Pressemitteilungen, Wahlprogramme und Wahlprüfsteine. Die Treffer kommen direkt aus den Quellen — ohne KI-Zusammenfassung. Volltext und Fundstellen lesen. Klicke auf eine Trefferkarte. Der Volltext öffnet sich im Notebook: relevante Textstellen sind farbig hinterlegt und nummeriert, der Suchbegriff ist darin fett markiert. Rechts stehen alle relevanten Stellen. Klicke sie an oder nutze „Vorherige Stelle“ und „Nächste Stelle“. „Im Web öffnen“ führt zum Original, „Ergebnisse“ zurück. Darunter bringen dich zwei Buttons mit dem Dokument in den Chat: „Mit KI zusammenfassen“ startet einen neuen Chat und lässt das Dokument gleich zusammenfassen. „Im Chat besprechen“ hängt es an einen neuen Chat, und du stellst deine Fragen selbst."
+  },
+  {
+    "url": "/docs/guides/notebooks/magic-search-in-notebooks-nutzen",
+    "pageTitle": "Wie nutze ich Magic Search in einem Notebook?",
+    "heading": "So geht's",
+    "anchor": "#so-gehts",
+    "category": "Guides",
+    "text": "In beiden Fällen bleibt das Dokument für das ganze Gespräch angehängt, auch für Folgefragen. Eine Frage stellen. Formuliere stattdessen eine vollständige Frage, zum Beispiel: Magic Search erkennt die Frage am Satzbau oder Fragezeichen. Der Button „Suchen“ wird zu „Nachricht senden“; beim Absenden öffnet sich die Unterhaltung in einem neuen Browser-Tab. Deine Trefferliste bleibt im bisherigen Tab erhalten."
+  },
+  {
+    "url": "/docs/guides/notebooks/magic-search-in-notebooks-nutzen",
+    "pageTitle": "Wie nutze ich Magic Search in einem Notebook?",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
+    "category": "Guides",
+    "text": "Ein Notebook teilen Wie erstelle ich ein eigenes Notebook? — eigene Dokumente durchsuchbar machen"
+  },
+  {
+    "url": "/docs/guides/notebooks/magic-search-in-notebooks-nutzen",
+    "pageTitle": "Wie nutze ich Magic Search in einem Notebook?",
+    "heading": "Wenn etwas nicht klappt",
+    "anchor": "#wenn-etwas-nicht-klappt",
+    "category": "Guides",
+    "text": "Keine Treffer? Probiere weniger oder andere Begriffe und entferne Filter. Falscher Weg erkannt? Wähle über den Modus-Schalter Manuell, wenn du nur die Quellen sehen willst. Eine ausformulierte Frage startet immer den Chat. Antwort statt Originalquelle? Prüfe die angegebenen Fundstellen. KI-generierte Antworten können ungenau sein; Zahlen und Zitate solltest du immer in der Quelle kontrollieren."
+  },
+  {
+    "url": "/docs/guides/notebooks/podcast-aus-notebook-erstellen",
+    "pageTitle": "Wie erstelle ich aus meinem Notebook einen Podcast?",
+    "heading": "Wie erstelle ich aus meinem Notebook einen Podcast?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Aus einer Antwort deines Notebooks wird ein kurzes Gespräch zweier KI-Stimmen: Eine Stimme moderiert, die andere erklärt. So kannst du Wissen aus euren Quellen anhören oder an Menschen weitergeben, die lieber zuhören als lesen."
+  },
+  {
+    "url": "/docs/guides/notebooks/podcast-aus-notebook-erstellen",
+    "pageTitle": "Wie erstelle ich aus meinem Notebook einen Podcast?",
+    "heading": "Podcast erstellen",
+    "anchor": "#podcast-erstellen",
+    "category": "Guides",
+    "text": "Stelle deinem Notebook eine Frage, zum Beispiel über Magic Search. Öffne unter der Antwort das Dokument-Menü und wähle Als Podcast anhören. Warte, bis das Gespräch im Player bereitsteht. Eine Folge dauert etwa zwei bis fünf Minuten. Höre sie vor der Weitergabe an und prüfe fachliche Aussagen und Namen. Die MP3 liegt auch in der Mediathek. Sie bleibt dort, wenn du den Podcast löschst. Dasselbe Menü gibt es auch unter Antworten im Chat."
+  },
+  {
+    "url": "/docs/guides/notebooks/podcast-aus-notebook-erstellen",
+    "pageTitle": "Wie erstelle ich aus meinem Notebook einen Podcast?",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
+    "category": "Guides",
+    "text": "Eigenes Notebook erstellen Antwort als Erklärseite weitergeben Einen eigenen Text vertonen"
+  },
+  {
+    "url": "/docs/guides/projekte/eigene-rezepte-erstellen",
+    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
+    "heading": "Wie erstelle ich ein eigenes Rezept?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Ein Rezept ist eine Schreibvorgabe für eine bestimmte Textsorte: Aufbau, Ton und Länge, einmal festgelegt und danach per @mention auf jeden Agenten anwendbar. Anders als ein Agent ist ein Rezept kein eigenständiges Gegenüber — es ist eine Vorlage, die du im Chat kurz aktivierst, etwa @presse für eine Pressemitteilung oder ein selbst gebautes @einladung für Einladungen zur Mitgliederversammlung. Unter Projekte kannst du dir eigene Rezepte für Textsorten anlegen, die du häufiger schreibst."
+  },
+  {
+    "url": "/docs/guides/projekte/eigene-rezepte-erstellen",
+    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
+    "heading": "Als Standard-Rezept an einem eigenen Agenten hinterlegen",
+    "anchor": "#als-standard-rezept-an-einem-eigenen-agenten-hinterlegen",
+    "category": "Guides",
+    "text": "Bei einem bestehenden eigenen Agent kannst du im Tab Grundlagen unter Standard-Rezept (optional) eines deiner Rezepte auswählen. Der Agent verwendet es dann automatisch, sobald du im Chat kein anderes Rezept per @mention wählst."
+  },
+  {
+    "url": "/docs/guides/projekte/eigene-rezepte-erstellen",
+    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
+    "heading": "Ein mitgeliefertes Rezept anpassen",
+    "anchor": "#ein-mitgeliefertes-rezept-anpassen",
+    "category": "Guides",
+    "text": "Rezepte, die der Grünerator mitbringt (z. B. Presse, Instagram, Facebook, Landesverbands-Rezepte), kannst du mit deinem eigenen Stil überschreiben, ohne sie neu zu bauen: Such das Rezept im Marktplatz (mitgelieferte Rezepte findest du dort über die Suche), öffne Alle Details und klicke auf seiner Detailseite auf Anpassen. Das öffnet denselben Editor — Name und @mention sind dabei fest vorgegeben, Anleitung und Beispiele füllst du selbst. Danach zeigt die Detailseite des Rezepts das Abzeichen „Du hast diesen Stil angepasst\", und die Schaltfläche heißt fortan „Angepassten Stil bearbeiten\"."
+  },
+  {
+    "url": "/docs/guides/projekte/eigene-rezepte-erstellen",
+    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
+    "heading": "Schritt 1: Deine Rezepte öffnen",
+    "anchor": "#schritt-1-deine-rezepte-öffnen",
+    "category": "Guides",
+    "text": "Öffne im Browser Mehr → Projekte in der Seitenleiste und klicke neben Deine Rezepte auf Neues Rezept. Soll das Rezept sofort im Projekt liegen, öffne das Projekt und klicke unter Rezepte auf + Rezept. Nach dem Speichern wird es mit dem Projekt geteilt. Der Editor öffnet sich direkt mit leeren Feldern. Du kannst ein Rezept auch im Chat anlegen, etwa mit „Erstell mir ein Rezept für Einladungen zur Mitgliederversammlung\". Der Chat speichert es dann sofort und zeigt dir die Anleitung sowie einen Link zum Bearbeiten. Prüfe sie im Editor, wie ab Schritt 2 beschrieben. Auch Name, Beschreibung und Anleitung eines eigenen Rezepts kannst du im Chat ändern lassen."
+  },
+  {
+    "url": "/docs/guides/projekte/eigene-rezepte-erstellen",
+    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
+    "heading": "Schritt 2: Grundlagen eintragen",
+    "anchor": "#schritt-2-grundlagen-eintragen",
+    "category": "Guides",
+    "text": "Links siehst du das Formular, rechts die Vorschau. Im Formular legst du die folgenden Angaben fest. Name: So erscheint das Rezept unter Deine Rezepte. Über die Schaltfläche daneben kannst du sein Symbol ändern. @mention: Der Name, mit dem du das Rezept im Chat aufrufst (z. B. @einladung). Er wird beim Anlegen aus dem Namen abgeleitet und lässt sich danach nicht mehr ändern. Wann soll der Grünerator es nutzen? Beschreibe in mindestens 30 Zeichen, für welche Anfragen das Rezept gedacht ist. Diese Angabe ist zum Speichern erforderlich."
+  },
+  {
+    "url": "/docs/guides/projekte/eigene-rezepte-erstellen",
+    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
+    "heading": "Schritt 3: Die Anleitung schreiben",
+    "anchor": "#schritt-3-die-anleitung-schreiben",
+    "category": "Guides",
+    "text": "Unter Anleitung trägst du die eigentliche Schreibvorgabe ein: Ton, Aufbau, Länge und alles, was das Ergebnis konsequent einhalten soll. Dieser Text wird dem Modell als Schreibvorgabe gegeben. Baue je Textsorte ein eigenes Rezept, statt mehrere Anlässe in eine Anleitung zu mischen — das hält die Vorgabe eindeutig und das Ergebnis vorhersehbar. Die Anleitung beschreibt Stil und Aufbau — nicht Inhalte. Konkrete Fakten, Namen oder Themen gibst du beim Aufruf im Chat mit (@einladung Klimaschutz-AG, 12. März), nicht fest in der Anleitung. So bleibt das Rezept für jeden Anlass wiederverwendbar."
+  },
+  {
+    "url": "/docs/guides/projekte/eigene-rezepte-erstellen",
+    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
+    "heading": "Schritt 4: Optional aus Beispielen lernen",
+    "anchor": "#schritt-4-optional-aus-beispielen-lernen",
+    "category": "Guides",
+    "text": "Statt die Anleitung selbst zu schreiben, kannst du sie aus vorhandenen Texten ableiten lassen. Öffne dazu unterhalb des Anleitungsfeldes die Klappe „Aus Beispielen lernen\": Füge mehrere Beispieltexte in das eine Textfeld ein — hintereinander, getrennt durch eine Zeile aus ---, eine Überschrift wie „Beispiel 2\", eine Nummerierung oder doppelte Leerzeilen. Alternativ lädst du PDF-, Word-, PowerPoint-, Bild- oder Textdateien hoch. Klicke auf Anleitung erstellen. Der Grünerator leitet daraus eine Anleitung ab und trägt sie in das Feld Anleitung darüber ein. Der Knopf bleibt gesperrt, solange das Rezept keinen Namen hat — der Name beschriftet den erkannten Stil. Prüfe und passe das Ergebnis dort an — die KI liefert einen Entwurf, keine endgültige Vorgabe. Steht schon eine Anleitung im Feld, fragt der Grünerator vorher nach: die Analyse schreibt sie komplett neu."
+  },
+  {
+    "url": "/docs/guides/projekte/eigene-rezepte-erstellen",
+    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
+    "heading": "Schritt 5: Speichern und testen",
+    "anchor": "#schritt-5-speichern-und-testen",
+    "category": "Guides",
+    "text": "Klicke unten rechts in der Leiste neben Abbrechen auf Speichern. Du kannst auch mit leeren Pflichtfeldern darauf klicken. Fehlen Name, Anleitung oder eine ausreichend lange Beschreibung, zeigt der Editor die Fehler direkt an den Feldern und setzt den Fokus auf das erste fehlerhafte Feld. Nach dem Speichern kannst du das Rezept über Weitere Aktionen (⋯) → Im Chat verwenden direkt ausprobieren. Teste dabei, ob Ton, Aufbau und Länge der Anleitung entsprechen — passt etwas nicht, passe die Anleitung an und speichere erneut."
+  },
+  {
+    "url": "/docs/guides/projekte/eigene-rezepte-erstellen",
+    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
+    "heading": "Teilen",
+    "anchor": "#teilen",
+    "category": "Guides",
+    "text": "Öffne bei einem gespeicherten eigenen Rezept unten im Editor das Menü Weitere Aktionen (⋯) und wähle Teilen …. Im Dialog kannst du die Sichtbarkeit einstellen. Über Projekt hinzufügen… wählst du ein Projekt aus. Seine Mitglieder können das Rezept im Chat nutzen. Das geht auch im Chat, etwa mit „Teile mein Rezept @einladung mit der Klima-AG“. Bestätige dort die Freigabe auf der Karte. Mit Alle mit Anmeldung können eingeloggte Personen mit dem Link das Rezept öffnen und im Chat verwenden. Ohne Projektfreigabe und bei ausgeschaltetem Schalter bleibt das Rezept privat. Mit Im Marktplatz listen erscheint dein Rezept unter Öffentlich. Bestätige dafür, dass du die nötigen Rechte hast oder dass die Inhalte öffentlich verfügbar sind. Der Schalter aktiviert auch Alle mit Anmeldung."
+  },
+  {
+    "url": "/docs/guides/projekte/eigene-rezepte-erstellen",
+    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
+    "heading": "Tipps für die Nutzung",
+    "anchor": "#tipps-für-die-nutzung",
+    "category": "Guides",
+    "text": "Ein Rezept je Textsorte — mische nicht mehrere Anlässe in eine Anleitung. Keine Fakten oder Namen in die Anleitung — die gibst du beim Aufruf im Chat mit. Kombiniere Rezept + Quelle + Thema im Chat, z. B. @presse @grundsatz Klimaschutz in Kommunen. Schau dir ähnliche Rezepte im Marktplatz an, bevor du eines neu baust — vielleicht reicht ein angepasster Stil eines mitgelieferten Rezepts."
+  },
+  {
+    "url": "/docs/guides/projekte/eigene-rezepte-erstellen",
+    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
+    "category": "Guides",
+    "text": "Marktplatz: mitgelieferte und öffentliche Rezepte finden Projekte: Rezepte gemeinsam nutzen"
+  },
+  {
+    "url": "/docs/guides/projekte/im-projekt-chatten",
+    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
+    "heading": "Wie nutze ich Projektwissen im Chat?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Im Projektchat kannst du aus gemeinsamen Beschlüssen, Dateien oder Notebooks einen Entwurf machen."
+  },
+  {
+    "url": "/docs/guides/projekte/im-projekt-chatten",
+    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
+    "heading": "Entscheiden, wer den Chat sieht",
+    "anchor": "#entscheiden-wer-den-chat-sieht",
+    "category": "Guides",
+    "text": "Unter dem Eingabefeld ist Im Projekt teilen beim Start eingeschaltet. So können die Projektmitglieder den Chat öffnen und darin weiterschreiben. Schalte die Freigabe vor dem Senden aus, wenn du den Entwurf zunächst für dich behalten willst. Dein privater Projektchat kann weiterhin Projektwissen verwenden. Geteilt: Privat:"
+  },
+  {
+    "url": "/docs/guides/projekte/im-projekt-chatten",
+    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
+    "heading": "Ergebnisse im Projekt ablegen",
+    "anchor": "#ergebnisse-im-projekt-ablegen",
+    "category": "Guides",
+    "text": "Bitte im geteilten Projektchat zum Beispiel „Lege die Einladung als Doc an“. Das erstellte Doc erscheint im Chat und im Projekt. Im Beispiel steht die Einladung danach unter Dateien. Für Aufgaben kannst du fragen „Welche offenen Karten gibt es auf unseren Boards?“. Der Projektchat sucht dann in den offenen Aufgaben der Projekt-Boards."
+  },
+  {
+    "url": "/docs/guides/projekte/im-projekt-chatten",
+    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
+    "heading": "Im Projekt chatten",
+    "anchor": "#im-projekt-chatten",
+    "category": "Guides",
+    "text": "Öffne dein Projekt und klicke auf Neuen Chat im Projekt starten. Die Projektanweisungen laufen mit. Entscheide vor dem Senden, wer das Gespräch sehen darf. Stelle eine Frage oder gib einen Schreibauftrag. Wähle bei Bedarf das genaue Notebook oder Rezept per @. Prüfe die Fundstellen und lege das Ergebnis bei Bedarf im Projekt ab."
+  },
+  {
+    "url": "/docs/guides/projekte/im-projekt-chatten",
+    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
+    "heading": "Mit Projektwissen arbeiten",
+    "anchor": "#mit-projektwissen-arbeiten",
+    "category": "Guides",
+    "text": "Die Klima-AG hat ihre Beschlüsse als Notebook geteilt und ein Rezept für Einladungen hinterlegt. Eine mögliche Anfrage lautet: Fasse die Beschlüsse aus unserem Notebook „Klima-AG – Beschlüsse“ zusammen und entwirf daraus eine Einladung zum nächsten Treffen. Nenne die Quellen für die Beschlüsse. Du kannst das Notebook auch über @ und die Datei oder den gespeicherten Text über @docs („Dokument einfügen“) auswählen. Geteilte Notebooks findest du unter Notebooks → aus deinen Projekten. Bei einer fehlenden Quelle zeigt dir der Abschnitt Dateien, ob eine Datei bereits durchsuchbar ist. Wenn ein bestimmtes Rezept gelten soll, wähle es ausdrücklich per @. In einem Projekt mit eingestelltem Landesverband kannst du auch dessen Rezepte und Wissensdatenbank verwenden."
+  },
+  {
+    "url": "/docs/guides/projekte/im-projekt-chatten",
+    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
+    "category": "Guides",
+    "text": "Projekt erstellen und andere einladen Dateien im Chat anhängen Erinnerungen im Projekt verwalten Landesverband fürs Projekt einstellen"
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Am Ende hast du ein Projekt, in dem du Dateien und Notebooks ablegst, mit Chats darauf zugreifst und bei Bedarf andere Menschen einlädst. Es gibt nur eine Art von Projekt: Du legst es immer auf demselben Weg an, nutzt es allein oder mit anderen und kannst jederzeit Mitglieder einladen."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Austausch: Beiträge, Kommentare und Erwähnungen",
+    "anchor": "#austausch-beiträge-kommentare-und-erwähnungen",
+    "category": "Guides",
+    "text": "Sobald außer dir noch andere im Projekt sind oder es bereits etwas zu besprechen gibt, erscheint unter den Chats der Abschnitt Austausch. Dort schreibst du über + Beiträge, teilst Inhalte mit einer Notiz und kommentierst. Suchen kannst du im Austausch über „…“ → „Im Austausch suchen“. Klicke auf + neben Austausch. Der Beitragseditor öffnet sich. Schreibe deinen Text, hänge bei Bedarf über „Dateien“ Anhänge an und klicke auf „Posten“. Ein Beitrag darf bis zu 5.000 Zeichen und zehn Dateien mit jeweils höchstens 25 MiB enthalten; auch ein Beitrag nur mit Dateien ist möglich. Über „Aus meinen Inhalten“ hängst du einen vorhandenen Inhalt an deinen Entwurf. Mit „Posten“ veröffentlichst du ihn im Austausch. Über die Sprechblase unter einem Beitrag öffnest du die Kommentare. Schreibe ins Feld „Kommentieren …“ und klicke auf „Senden“. Auf vorhandene Kommentare kannst du antworten; Antworten werden als Thread zusammengefasst. Kommentare dürfen bis zu 2.000 Zeichen enthalten. Über das Stecknadel-Symbol können Admins bis zu drei Einträge anheften. Eine weitere Anheftung löst die älteste. Angeheftete Einträge stehen im Austausch oben."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Austausch: Beiträge, Kommentare und Erwähnungen",
+    "anchor": "#austausch-beiträge-kommentare-und-erwähnungen",
+    "category": "Guides",
+    "text": "Die anderen Mitglieder bekommen eine Benachrichtigung, wenn jemand einen Beitrag schreibt oder einen Inhalt teilt. Tippe @ und wähle eine Person aus der Liste, um sie gezielt anzusprechen. Sie bekommt eine eigene Benachrichtigung. Mit @alle benachrichtigst du alle Mitglieder des Projekts. Antwortest du auf einen Kommentar, ist die Person, der du antwortest, schon erwähnt. Wie viele Benachrichtigungen du bekommst und welche auch per E-Mail kommen, stellst du in den Einstellungen unter Benachrichtigungen ein. Für ein einzelnes Projekt öffnest du Projektoptionen → Einstellungen → Benachrichtigungen. Unter E-Mails aus diesem Projekt wählst du Nur Erwähnungen, Alle Neuigkeiten oder Keine E-Mails. In der Glocke erscheinen die Benachrichtigungen weiterhin."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Cloud-Quellen verbinden (experimentell)",
+    "anchor": "#cloud-quellen-verbinden-experimentell",
+    "category": "Guides",
+    "text": "Als Admin eines Projekts kannst du Dateien aus einer Ablage mit dem Projekt verbinden. Sie erscheinen im Kontext und bleiben aktuell. Klicke in der Karte Cloud auf „Hinzufügen“ und wähle eine Quelle. Über „Wolke-Ordner …“ fügst du den Freigabelink eines Nextcloud-Ordners ein. Den Link bekommst du in der Wolke über „Teilen“ und „Link kopieren“. Neue Dateien im Ordner kommen von selbst dazu, gelöschte verschwinden aus dem Projekt. Pro Ordner werden höchstens 200 Dateien übernommen; bei einem großen Ordner kommen sie über mehrere Abgleiche herein. In der App heißt der Knopf „+ Ordner“. Über „Dateien aus Google Drive …“ wählst du im Google-Dateiwähler eine oder mehrere Dateien aus. Dafür muss Google Drive in den Einstellungen unter Konnektoren verbunden sein. Der Grünerator darf in Google Drive nur ausgewählte Dateien lesen, keine ganzen Ordner. Neue Dateien musst du deshalb selbst nachwählen. Geänderte Dateien liest er neu ein. Gelöschte Dateien und solche, die du ihm entziehst, verschwinden aus dem Projekt. Dieser Weg geht nur im Browser, nicht in der App. Der Grünerator gleicht jede Quelle einmal pro Stunde ab. Gelesen wird mit dem Zugang der Person, die die Quelle verbunden hat."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Cloud-Quellen verbinden (experimentell)",
+    "anchor": "#cloud-quellen-verbinden-experimentell",
+    "category": "Guides",
+    "text": "Verlässt sie das Projekt, pausiert der Abgleich, und die schon eingelesenen Dateien bleiben. Über das Menü an der Zeile kannst du „Jetzt abgleichen“ oder die Quelle „Trennen“. In der Wolke oder in Google Drive ändert keiner der beiden Schritte etwas."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Dateien und Notebooks hinzufügen",
+    "anchor": "#dateien-und-notebooks-hinzufügen",
+    "category": "Guides",
+    "text": "Über „Kontext ansehen“ öffnest du den Dialog Kontext. Dort stehen Dateien, Texte, Docs und Notebooks in einer gemeinsamen Liste. Über die Lupe oben im Dialog suchst du nach Namen. Geteilte Rezepte haben ihren eigenen Abschnitt Rezepte. Wie der Chat darauf zugreift, zeigt der Artikel Im Projekt chatten. Klicke in der Zeile Kontext auf „Hinzufügen“. Im System-Projekt „Grünerator“ finden Instanz-Admins „Hinzufügen“ oben rechts auf der Projektseite. Wähle „Vorhandenes hinzufügen …“, um etwas aus deinen eigenen Inhalten zu übernehmen, zum Beispiel ein Notebook. Wähle im Auswahlfenster das Notebook aus, das du freigeben möchtest. Mitglieder des Projekts können das Notebook danach öffnen und lesen; durch das Hinzufügen erhalten sie keine Schreibrechte. Über das Menü in der Zeile Kontext kannst du auch eine Datei hochladen, Text einfügen oder als Admin einen Link hinzufügen. Dort kannst du außerdem direkt im Projekt Inhalte anlegen, etwa über „Neues Doc“ oder „Neues Board“. Unten im Dialog Kontext siehst du den Stand der Suche, zum Beispiel „3 von 4 durchsuchbar“. Ein Punkt am Dateinamen zeigt dir den Status, wenn eine Datei etwa noch eingelesen wird."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Im Projekt chatten",
+    "anchor": "#im-projekt-chatten",
+    "category": "Guides",
+    "text": "Starte ein Gespräch auf der Projektseite. Der Chat greift auf Anweisungen und durchsuchbares Projektwissen zu. Wie du Sichtbarkeit und Quellen einstellst, zeigt Im Projekt chatten."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Im Video",
+    "anchor": "#im-video",
+    "category": "Guides",
+    "text": "In gut einer Minute siehst du, wie du ein Projekt anlegst, Material und Anweisungen hinzufügst und im Projekt chattest. Das Video enthält Untertitel."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Inhalte wieder entfernen",
+    "anchor": "#inhalte-wieder-entfernen",
+    "category": "Guides",
+    "text": "Die Einträge im Dialog Kontext haben je nach deinen Berechtigungen ein Menü „Weitere Aktionen für …“. Mit „Aus dem Projekt entfernen“ hebst du die Freigabe eines Notebooks für dieses Projekt auf. Bei geteilten Docs, Sheets, Präsentationen und Boards kannst du über das Menü einstellen, ob Mitglieder den Inhalt „Bearbeiten“ oder „Nur lesen“ dürfen."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Menschen einladen",
+    "anchor": "#menschen-einladen",
+    "category": "Guides",
+    "text": "Du kannst jederzeit einladen, auch wenn du das Projekt zunächst allein genutzt hast. Öffne oben rechts auf der Projektseite das Drei-Punkte-Menü „Projektoptionen“ und wähle „Per E-Mail einladen“. Den Eintrag sehen nur Admins. Gib im Dialog „Einladen“ E-Mail-Adressen ein (Platzhalter: name@beispiel.de) und bestätige jede mit Enter oder einem Komma. Eingeladene erhalten eine E-Mail mit einem Beitrittslink zu diesem Projekt. Klicke auf „Einladen“, um die E-Mails zu verschicken. Wenn du die Einladung selbst verschicken möchtest, öffne Projektoptionen → Einladungslink kopieren. Im selben Menü öffnet „Mitglieder (Anzahl)“ die Mitgliederliste. In einem archivierten Projekt kannst du nicht einladen."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Projekt anlegen",
+    "anchor": "#projekt-anlegen",
+    "category": "Guides",
+    "text": "Öffne im Browser Mehr → Projekte in der Seitenleiste oder gehe direkt zu gruenerator.eu/projekte. Klicke neben Deine Projekte auf das Plus (Neues Projekt). Du kannst auch im Feld oben einen Namen eingeben und „… als Projekt erstellen“ wählen. Es öffnet sich der Dialog „Neues Projekt“. Gib unter Name den Namen des Projekts ein. Er darf höchstens 100 Zeichen lang sein. Optional beschreibst du unter „Worum geht es in diesem Projekt?“ das Thema in ein bis zwei Sätzen. Optional hängst du über „Dateien auswählen“ gleich Dateien an. Optional gibst du E-Mail-Adressen ein, um Menschen einzuladen. Bestätige jede Adresse mit Enter oder einem Komma. Klicke auf „Projekt erstellen“. Hast du Adressen eingetragen, heißt der Knopf „Erstellen & einladen“. Das neue Projekt öffnet sich automatisch. Du bist Admin und kannst Mitglieder und Inhalte verwalten."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Projekt archivieren oder verlassen",
+    "anchor": "#projekt-archivieren-oder-verlassen",
+    "category": "Guides",
+    "text": "Öffne Projektoptionen → Einstellungen → Archivieren und Löschen. Als Projekt-Admin kannst du das Projekt dort Archivieren oder Wiederherstellen. Wenn dir Projekt verlassen angezeigt wird, klicke auf Verlassen. Archivierte Projekte stehen auf der Seite Projekte unter Archiviert. Du kannst ihre Inhalte lesen. Wiederkehrende Aufgaben des Projekts pausieren bis zur Wiederherstellung. Projekt-Admins können ein Projekt auch unter Öffentliche Projekte auffindbar machen, damit Interessierte eine Beitrittsanfrage stellen können."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Was in einem Projekt liegt",
+    "anchor": "#was-in-einem-projekt-liegt",
+    "category": "Guides",
+    "text": "Auf der Projektseite stehen Chats, Anweisungen, Notebooks, Dateien und Rezepte. Austausch zeigt Beiträge und Kommentare. Wenn du Geplante Aufgaben unter Einstellungen → Allgemein aktiviert hast, findest du deine wiederkehrenden Aufgaben in der Karte Wiederkehrend. Über Hinzufügen legst du dort eine Aufgabe für das Projekt an."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
+    "category": "Guides",
+    "text": "Wie erstelle ich ein eigenes Notebook? — Quellen sammeln und ein Notebook aufbauen"
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Wenn etwas nicht klappt",
+    "anchor": "#wenn-etwas-nicht-klappt",
+    "category": "Guides",
+    "text": "Kein „Einladen“-Knopf? Dann bist du kein Admin des Projekts, das Projekt ist archiviert, oder es ist das System-Projekt „Grünerator“. Kein Abschnitt „Austausch“? Er erscheint erst, wenn außer dir jemand im Projekt ist oder es Beiträge gibt. Lade zuerst jemanden ein. Notebooks fehlen im Auswahlfenster? Es zeigt nur Inhalte, die dir gehören. Erstelle dafür zuerst ein Notebook. „Hinzufügen“ fehlt? Im System-Projekt „Grünerator“ dürfen nur Instanz-Admins Inhalte teilen und Beiträge schreiben. In allen anderen Projekten dürfen Mitglieder Inhalte hinzufügen. Entfernen können sie ihre eigenen Freigaben. Projekt-Admins können auch Freigaben anderer entfernen."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
+    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
+    "heading": "Wie plane ich Aufgaben mit einem Board?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Mit einem Board plant ihr Aufgaben für eine Kampagne oder Redaktion. Spalten zeigen den Stand, Karten enthalten die Aufgaben. Der Grünerator kann bei Recherche und Entwürfen mitarbeiten. Wenn du bereits ein Board in einem anderen Werkzeug pflegst, kannst du es in den Grünerator importieren."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
+    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
+    "heading": "Auf dem Handy",
+    "anchor": "#auf-dem-handy",
+    "category": "Guides",
+    "text": "In der App öffnet ein Board den vollen Editor — dieselbe Oberfläche wie im Browser, nur ohne Menüleiste drumherum. Karten verschieben, Spalten anlegen, Grünerator-Spalten einrichten: alles geht direkt vom Handy aus."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
+    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
+    "heading": "Aufgaben im Projektchat finden",
+    "anchor": "#aufgaben-im-projektchat-finden",
+    "category": "Guides",
+    "text": "Wenn ein Board mit deinem Projekt geteilt ist, kannst du im Projektchat fragen: „Welche offenen Karten gibt es auf unseren Boards?“ Der Chat sucht in den offenen Aufgaben der Boards dieses Projekts."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
+    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
+    "heading": "Den Grünerator in einer Karte fragen",
+    "anchor": "#den-grünerator-in-einer-karte-fragen",
+    "category": "Guides",
+    "text": "Schreib in einem Kartenkommentar @Grünerator und dahinter deinen Auftrag. Die Antwort erscheint als Kommentar an derselben Karte — der Zusammenhang bleibt also dort, wo die Aufgabe steht. „@Grünerator recherchier den aktuellen Stand beim Radwegeausbau und fass das kurz zusammen.\" Standardmäßig antwortet er als Kommentar. Sagst du ausdrücklich, dass etwas anderes herauskommen soll, erzeugt er stattdessen ein eigenes Dokument und hängt es an die Karte, etwa mit „…und mach eine Tabelle daraus“. Genauso entstehen eine Präsentation, ein Dokument oder neue Karten („…leg daraus Aufgaben an“). Auch ein Entwurf zählt dazu: „@Grünerator schreib einen kurzen Entwurf für die Pressemitteilung“ legt ein Dokument an und verknüpft es unter Dateien mit der Karte. Tabellen, Präsentationen und Aufgabenlisten entstehen nur, wenn du sie ausdrücklich nennst. Das ist Absicht: Wer nur eine Frage stellt, soll eine Antwort bekommen und nicht ungefragt ein neues Dokument. Beim Erledigen bearbeitet er nur die Karten, die reine Text- und Recherchearbeit sind; Karten für Menschen (Termine, Druck, Absprachen) bleiben liegen."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
+    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
+    "heading": "Den Grünerator in einer Karte fragen",
+    "anchor": "#den-grünerator-in-einer-karte-fragen",
+    "category": "Guides",
+    "text": "Baut ein Schritt auf einem anderen auf, wartet er, bis der vorige fertig ist, und liest dessen Ergebnis mit. Scheitert ein Schritt, brechen die darauf aufbauenden ab. Jedes Ergebnis landet an seiner eigenen Karte. Erzeugte Dokumente erben die Freigabe des Boards. Wer das Board sehen darf, sieht auch das Ergebnis — du musst nichts zusätzlich freigeben."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
+    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
+    "heading": "Fertige Aufgaben",
+    "anchor": "#fertige-aufgaben",
+    "category": "Guides",
+    "text": "Reicht keine davon, gibst du stattdessen eine eigene Anweisung ein. Bei Recherche-Aufgaben sucht der Grünerator zuerst und formuliert danach — er schreibt nicht aus dem Gedächtnis. Bei zitierten Recherchen bekommst du die Quellen mitgeliefert; prüf sie, bevor etwas nach außen geht."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
+    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
+    "heading": "Grünerator-Spalten",
+    "anchor": "#grünerator-spalten",
+    "category": "Guides",
+    "text": "Eine Grünerator-Spalte ist eine Spalte, die selbst arbeitet. Du richtest sie einmal ein, und danach durchläuft jede Karte drei Schritte: Quelle → KI-Schritt → Ergebnis. Grünerator-Spalten gibt es nur im Expert*innenmodus. Du schaltest ihn im Menü des Boards (⋯ neben dem Titel) ein, danach findest du die Grünerator-Spalte unter + neben der letzten Spalte. Quelle — woher der Inhalt kommt: aus der Karte selbst, von einer Webadresse oder aus einem Social-Media-Beitrag. KI-Schritt — was damit geschehen soll. Entweder eine der fertigen Aufgaben (unten) oder eine eigene Anweisung. Ergebnis — was dabei herauskommt: ein Kommentar, ein Dokument, eine Tabelle, eine Präsentation oder eine E-Mail. Das Ganze lässt sich auch nach Zeitplan laufen lassen — etwa jeden Montagmorgen."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
+    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
+    "heading": "Im Video",
+    "anchor": "#im-video",
+    "category": "Guides",
+    "text": "In einer Minute siehst du, wie du ein Board anlegst, Karten ausfüllst und verschiebst und den Grünerator in einer Karte um einen Entwurf bittest. Das Video enthält Untertitel, die Stimme ist mit Grünerator Voice KI-generiert."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
+    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
+    "heading": "So geht’s",
+    "anchor": "#so-gehts",
+    "category": "Guides",
+    "text": "Klicke im Workplace in der Leiste oben auf „Board“. Ein neues Board hat schon die Spalten Zu erledigen, In Arbeit und Erledigt. Den Namen änderst du per Doppelklick auf den Titel. Lege für jede Aufgabe über Karte hinzufügen eine Karte an. Ein Klick auf eine Karte öffnet sie. Ergänze eine Beschreibung, unter Zuständig wer sich kümmert und unter Termin bis wann. Ändert sich der Stand, ziehst du die Karte in die passende Spalte."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-importieren",
+    "pageTitle": "Wie importiere ich ein Board von Trello, Nextcloud Deck & Co. in den Grünerator?",
+    "heading": "Wie importiere ich ein Board von Trello, Nextcloud Deck & Co. in den Grünerator?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "In wenigen Minuten machst du aus einem Board-Export oder einer Aufgabenliste ein neues Kanban-Board im Grünerator. Dort kannst du die Karten weiterbearbeiten und das Board mit deinem Projekt teilen."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-importieren",
+    "pageTitle": "Wie importiere ich ein Board von Trello, Nextcloud Deck & Co. in den Grünerator?",
+    "heading": "So geht’s",
+    "anchor": "#so-gehts",
+    "category": "Guides",
+    "text": "Exportiere das Board aus dem bisherigen Werkzeug. Du brauchst eine Datei mit maximal 50 MB. Trello: Öffne das Board-Menü, wähle Drucken, exportieren und teilen und dann den JSON-Export. Trello-Hilfe zum Export Nextcloud Deck: Öffne das Drei-Punkte-Menü neben dem Board-Namen, wähle den Export des Boards und speichere es als JSON. WeKan: Öffne rechts die Board-Einstellungen und wähle den WeKan-JSON-Export. WeKan-Dokumentation zum Export Asana, Jira, Microsoft Planner und andere Werkzeuge: Exportiere die Aufgabenliste als CSV oder Excel. Die erste Zeile sollte Spaltenüberschriften wie Titel und Status enthalten. Klicke auf der Grünerator-Startseite auf das + neben der Liste der zuletzt bearbeiteten Inhalte. Wähle Datei importieren …. Wähle die Exportdatei von deinem Gerät aus oder ziehe sie in den Dialog. Folge der Auswahl im Dialog. Eine JSON-Datei mit einem einzelnen Board öffnet das neue Board direkt. Enthält die Datei mehrere Boards, wähle eines aus. Bei CSV oder Excel prüfst du zuerst die Spaltenzuordnung. Ordne zum Beispiel Aufgabenname dem Kartentitel und Status der Board-Spalte zu. Leg das Board an, sobald die Vorschau die erwartete Anzahl an Karten und Spalten zeigt."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-importieren",
+    "pageTitle": "Wie importiere ich ein Board von Trello, Nextcloud Deck & Co. in den Grünerator?",
+    "heading": "Was kommt mit?",
+    "anchor": "#was-kommt-mit",
+    "category": "Guides",
+    "text": "Beim JSON-Import werden Listen zu Spalten. Je nach Export kommen Kartenbeschreibungen, Labels, Fälligkeiten und Checklisten mit. Übernommene Namen von Zuständigen lassen sich auf den Karten durch Grünerator-Profile ersetzen. Ergänze benötigte Kommentare und Anhänge von Hand. Gib das neue Board im Grünerator für die Personen oder das Projekt frei, die damit weiterarbeiten sollen."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-importieren",
+    "pageTitle": "Wie importiere ich ein Board von Trello, Nextcloud Deck & Co. in den Grünerator?",
+    "heading": "Wenn etwas nicht klappt",
+    "anchor": "#wenn-etwas-nicht-klappt",
+    "category": "Guides",
+    "text": "Die Exportdatei wird abgelehnt. Falls der Export ein ZIP-Archiv ist, entpacke es und wähle die JSON-Datei des Boards aus. Bei anderen Werkzeugen kannst du eine Aufgabenliste als CSV oder Excel verwenden. In Nextcloud Deck fehlt der JSON-Export im Menü. Bitte die Nextcloud-Administration um einen Deck-Export. Die Datei kann mehrere Boards enthalten, aus denen du beim Import das gewünschte auswählst. Deck-Dokumentation zum Export Aus der Aufgabenliste wird eine Tabelle. Benenne die Spalten für Kartentitel und Listen zum Beispiel Titel und Status und importiere die Datei erneut."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -1915,7 +2191,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie bearbeite ich ein Dokument?",
     "anchor": "",
     "category": "Guides",
-    "text": "Im Dokumenteditor gibt es drei verschiedene Wege: Du kannst Text direkt bearbeiten, den Chat um eine KI-Änderung bitten oder Änderungen für andere nachvollziehbar vorschlagen. Dieser Guide zeigt, wann du welchen Weg nutzt und wie du das Dokument mit anderen teilst."
+    "text": "Lege im Workplace ein Dokument an, bearbeite den Text und teile ihn mit deinem Team. Im Änderungsmodus könnt ihr manuelle Änderungen einzeln prüfen."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -1923,7 +2199,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Änderungen für andere vorschlagen",
     "anchor": "#änderungen-für-andere-vorschlagen",
     "category": "Guides",
-    "text": "Mit „Änderungen nachverfolgen (Experimentell)“ arbeitest du ähnlich wie im Änderungsmodus einer Textverarbeitung: Deine Bearbeitungen werden markiert und können später angenommen oder abgelehnt werden. Klicke oben rechts auf die drei Punkte („Mehr Aktionen“). Wähle „Änderungen nachverfolgen (Experimentell)“. Ein Häkchen im Menü zeigt, dass der Modus aktiv ist. Bearbeite den Text wie gewohnt. Einfügungen, Löschungen und Formatierungen werden nun als Vorschläge markiert. Der Modus gilt für das ganze Dokument und wird auch mit anderen Bearbeiter*innen synchronisiert. Klicke auf eine markierte Änderung, um „Annehmen“ oder „Ablehnen“ direkt am Text zu wählen. In der Seitenleiste „Änderungen“ kannst du zu jedem Vorschlag springen und ihn einzeln prüfen. Mit „Alle annehmen“ oder „Alle ablehnen“ entscheidest du über sämtliche offenen Vorschläge auf einmal; anschließend musst du die Auswahl noch bestätigen. Auf einem kleinen Bildschirm öffnet sich die Seitenleiste nicht automatisch. Öffne dann erneut „Mehr Aktionen“ und wähle „Änderungen prüfen“. KI-Bearbeitung und Änderungsmodus können nicht gleichzeitig verwendet werden. Übernimm oder verwirf zuerst einen offenen KI-Vorschlag."
+    "text": "Mit „Änderungen nachverfolgen (Experimentell)“ arbeitest du ähnlich wie im Änderungsmodus einer Textverarbeitung: Deine Bearbeitungen werden markiert und können später angenommen oder abgelehnt werden. Klicke oben rechts auf die drei Punkte („Mehr Aktionen“). Wähle „Änderungen nachverfolgen (Experimentell)“. Ein Häkchen im Menü zeigt, dass der Modus aktiv ist. Bearbeite den Text wie gewohnt. Einfügungen, Löschungen und Formatierungen werden nun als Vorschläge markiert. Der Modus gilt für das ganze Dokument und wird auch mit anderen Bearbeiter*innen synchronisiert. Klicke auf eine markierte Änderung, um „Annehmen“ oder „Ablehnen“ direkt am Text zu wählen. In der Seitenleiste „Änderungen“ kannst du zu jedem Vorschlag springen und ihn einzeln prüfen. Mit „Alle annehmen“ oder „Alle ablehnen“ entscheidest du über sämtliche offenen Vorschläge auf einmal. Anschließend musst du die Auswahl noch bestätigen. Hast du die Seitenleiste geschlossen, öffnest du sie über „Mehr Aktionen“ → „Änderungen prüfen“. Auf einem kleinen Bildschirm öffnet sie sich nicht von selbst. KI-Bearbeitung und Änderungsmodus können nicht gleichzeitig verwendet werden."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -1931,7 +2207,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Änderungen für andere vorschlagen",
     "anchor": "#änderungen-für-andere-vorschlagen",
     "category": "Guides",
-    "text": "Beende umgekehrt den Änderungsmodus, bevor du den Chat um eine Bearbeitung bittest."
+    "text": "Übernimm oder verwirf zuerst einen offenen KI-Vorschlag. Beende umgekehrt den Änderungsmodus, bevor du den Chat um eine Bearbeitung bittest."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -1939,7 +2215,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Das Dokument mit dem Chat bearbeiten",
     "anchor": "#das-dokument-mit-dem-chat-bearbeiten",
     "category": "Guides",
-    "text": "Öffne dafür die Browser-Version. Im nativen Dokumenteditor fehlt die Chat-Seitenleiste derzeit. Der Chat rechts kennt den aktuellen Inhalt des geöffneten Dokuments. Er kann Fragen zum Text beantworten, Hintergründe recherchieren und auf Wunsch direkt Änderungen vorschlagen. Klicke oben rechts auf das Chat-Symbol. Prüfe den Schalter mit dem Stift neben dem Eingabefeld: An: Der Chat darf Änderungen im Dokument vorschlagen. Diese Einstellung ist bei einem neuen Dokument vorausgewählt. Aus: Der Chat kann den Inhalt lesen und Fragen beantworten, darf ihn aber nicht bearbeiten. Wenn nur eine bestimmte Stelle geändert werden soll, markiere sie zuerst im Dokument. Über dem Eingabefeld erscheint dann „Auswahl: …“. Ohne Auswahl bezieht sich der Chat auf das gesamte Dokument. Schreibe möglichst genau, was passieren soll, zum Beispiel: „Formuliere den ausgewählten Absatz kürzer und klarer.“ Mit „An“ wird nicht jede Nachricht automatisch zu einer Änderung. Für eine Bearbeitung solltest du ausdrücklich schreiben, was im Dokument geändert werden soll."
+    "text": "Im Browser kannst du dem Chat Fragen zum geöffneten Dokument stellen und Änderungen vorschlagen lassen. Die Anleitung zeigt, wie du eine Textstelle auswählst und KI-Vorschläge prüfst."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -1947,7 +2223,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dateien einlesen",
     "anchor": "#dateien-einlesen",
     "category": "Guides",
-    "text": "Im Browser kannst du PDF-, Word-, ODT- und PowerPoint-Dateien als bearbeitbaren Inhalt in ein Dokument einlesen. Bei gescannten Seiten wird der Text erkannt. Für abfotografierte Seiten öffnest du den Scanner und kopierst den erkannten Text ins Dokument."
+    "text": "Aus einer Datei wird im Browser ein neues, bearbeitbares Dokument. Klicke im Workplace in der Leiste oben auf „Importieren“. Das geht mit PDF-, Word-, ODT-, PowerPoint-, Text- und Markdown-Dateien. Bei gescannten Seiten wird der Text erkannt. Dateien aus der Grünen Wolke holst du im selben Dialog über „Aus Wolke“."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -1955,7 +2231,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dokument anlegen",
     "anchor": "#dokument-anlegen",
     "category": "Guides",
-    "text": "Öffne Mehr → Office. Dort kannst du Dokumente, Tabellen, Präsentationen und Boards anlegen. Unter Vorlagen findest du Vorlagen, etwa für Protokolle oder Einladungen. In der App findest du Dokumente unter Arbeiten."
+    "text": "Öffne den Workplace und klicke in der Leiste oben auf „Dokument“. Daneben legst du Tabellen, Präsentationen und Boards an. Unter „Vorlagen“ findest du Vorlagen, etwa für Protokolle oder Einladungen. In der App findest du Dokumente ebenfalls im Workplace."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -1963,7 +2239,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dokument öffnen und direkt bearbeiten",
     "anchor": "#dokument-öffnen-und-direkt-bearbeiten",
     "category": "Guides",
-    "text": "Öffne Office und klicke auf das gewünschte Dokument. Klicke an die Stelle im Dokument, die du ändern möchtest. Du kannst sofort schreiben, Text löschen oder neue Absätze mit Enter anlegen. Es gibt keinen Speichern-Button: Deine Änderungen werden automatisch synchronisiert. Markiere Text, um die schwebende Werkzeugleiste zu öffnen. Dort kannst du unter anderem den Absatztyp ändern, Text fett oder kursiv setzen, ausrichten, verlinken oder kommentieren. Für einen neuen Block kannst du auch / tippen und anschließend zum Beispiel eine Überschrift oder Liste auswählen. Den Dokumenttitel änderst du mit einem Klick auf den Titel oben links. Mit den Pfeilen oben rechts machst du deine letzte Bearbeitung rückgängig oder stellst sie wieder her. Auf der Tastatur funktionieren dafür auch Strg/⌘ + Z und Strg/⌘ + Umschalt + Z."
+    "text": "Öffne den Workplace, wähle den Filter Dokumente und klicke auf das gewünschte Dokument. Klicke an die Stelle im Dokument, die du ändern möchtest. Du kannst sofort schreiben, Text löschen oder neue Absätze mit Enter anlegen. Es gibt keinen Speichern-Button: Deine Änderungen werden automatisch synchronisiert. Markiere Text, um die schwebende Werkzeugleiste zu öffnen. Dort kannst du unter anderem den Absatztyp ändern, Text fett oder kursiv setzen, ausrichten, verlinken oder kommentieren. Für einen neuen Block kannst du auch / tippen und anschließend zum Beispiel eine Überschrift oder Liste auswählen. Den Dokumenttitel änderst du mit einem Klick auf den Titel oben links. Mit den Pfeilen oben rechts machst du deine letzte Bearbeitung rückgängig oder stellst sie wieder her. Auf einem kleinen Bildschirm stehen „Rückgängig“ und „Wiederholen“ im Menü „Mehr Aktionen“. Auf der Tastatur funktionieren dafür auch Strg/⌘ + Z und Strg/⌘ + Umschalt + Z."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -1971,23 +2247,31 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dokument teilen",
     "anchor": "#dokument-teilen",
     "category": "Guides",
-    "text": "Klicke im Dokument auf Teilen und wähle die Sichtbarkeit. Privat gibt das Dokument für dich und ausdrücklich eingeladene Personen frei. Mit Anmeldung erlaubt den Zugriff mit Link und Grünerator-Konto. Öffentlich erlaubt den Zugriff mit Link auch ohne Konto. Lege fest, wer lesen oder bearbeiten darf. In Office gilt diese Freigabe auch für Tabellen, Präsentationen und Boards. Prüfe vor dem Teilen, ob Namen, Adressen oder interne Absprachen sichtbar würden. Gib den Link an das Team weiter. Eingeladene mit Bearbeitungsrechten können gleichzeitig schreiben. Änderungen und farbige Positionsmarkierungen erscheinen während der Arbeit. Du kannst Rechte später im selben Dialog zurücknehmen. Über die Versionshistorie kannst du eine frühere Fassung ansehen und bei Bedarf wiederherstellen."
+    "text": "Klicke oben rechts auf die drei Punkte („Mehr Aktionen“) und wähle „Teilen“. Wähle unter „Zugriffsmodus“ die Sichtbarkeit. Privat gibt das Dokument nur für eingeladene Personen und Projekte frei. Mit Anmeldung erlaubt den Zugriff mit Link und Grünerator-Konto. Öffentlich erlaubt den Zugriff mit Link auch ohne Konto. Bei Mit Anmeldung und Öffentlich legst du unter „Link-Berechtigung“ fest, ob andere das Dokument „Kann bearbeiten“ oder nur „Kann ansehen“. Mit „Mit Projekt teilen“ gibst du es einem ganzen Projekt frei. Prüfe vor dem Teilen, ob Namen, Adressen oder interne Absprachen sichtbar würden. Klicke auf „Link kopieren“ und gib den Link an das Team weiter. Wer bearbeiten darf, kann gleichzeitig schreiben. Änderungen und farbige Positionsmarkierungen mit Namen erscheinen während der Arbeit. Tabellen und Präsentationen teilst du über denselben Dialog. Rechte nimmst du unter „Personen mit Zugriff“ mit „Berechtigung entziehen“ wieder zurück."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
     "pageTitle": "Wie bearbeite ich ein Dokument?",
-    "heading": "KI-Vorschlag prüfen",
-    "anchor": "#ki-vorschlag-prüfen",
+    "heading": "Frühere Fassungen und Export",
+    "anchor": "#frühere-fassungen-und-export",
     "category": "Guides",
-    "text": "Während „KI schreibt …“ angezeigt wird, wartest du, bis der Vorschlag fertig ist. Danach siehst du Einfügungen und Löschungen direkt im Text: Übernehmen schreibt den Vorschlag dauerhaft in das gemeinsame Dokument. Verwerfen entfernt den Vorschlag und lässt den bisherigen Text unverändert. Prüfe den geänderten Text immer vollständig, bevor du ihn übernimmst. Wenn du während der Prüfung den Tab schließt oder die Seite neu lädst, kann der noch nicht übernommene KI-Vorschlag verloren gehen."
+    "text": "Unter „Mehr Aktionen“ → „Versionshistorie“ siehst du frühere Fassungen und kannst sie wiederherstellen. Unter „Exportieren“ lädst du das Dokument als Word, PDF, ODT, Markdown oder Text herunter. Solange Änderungsvorschläge offen sind, ist der Export gesperrt. Wenn du eine Website mit Sites hast, findest du dort auch „Als Blogbeitrag auf Website …“. Der Grünerator legt das Dokument als Entwurf im Blog deiner Website an und öffnet den Artikel. Dort prüfst du Titelbild, Kategorie und Kurzfassung und veröffentlichst ihn. Der Artikel ist eine Kopie: Spätere Änderungen am Dokument landen nicht darin. Bilder aus dem Dokument werden nicht übernommen, du fügst sie im Artikel hinzu."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
     "pageTitle": "Wie bearbeite ich ein Dokument?",
-    "heading": "Welcher Weg passt wann?",
-    "anchor": "#welcher-weg-passt-wann",
+    "heading": "Im Video",
+    "anchor": "#im-video",
     "category": "Guides",
-    "text": "Direkt bearbeiten: für eigene, sofort gültige Korrekturen und neue Inhalte. Chat mit „An“: wenn die KI einen Abschnitt umformulieren, kürzen oder ergänzen soll. Du entscheidest anschließend über den gesamten KI-Vorschlag. Änderungen nachverfolgen: wenn andere Personen deine einzelnen manuellen Änderungen prüfen sollen. Chat mit „Aus“: wenn du nur eine Frage zum Dokument stellen oder recherchieren möchtest."
+    "text": "In gut einer Minute siehst du, wie du ein Dokument anlegst, schreibst und formatierst, mit dem Chat überarbeitest, teilst, Änderungen nachverfolgst und exportierst. Das Video enthält Untertitel, die Stimme ist mit Grünerator Voice KI-generiert."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
+    "pageTitle": "Wie bearbeite ich ein Dokument?",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
+    "category": "Guides",
+    "text": "Ein bearbeitetes Dokument exportieren Inhalte wiederherstellen"
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -1995,7 +2279,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Du kannst nicht tippen? Prüfe, ob oben „Lesezugriff“ angezeigt wird. Dann fehlen dir Bearbeitungsrechte. Der Chat ändert nichts? Prüfe, ob der Stift-Schalter auf „An“ steht, und formuliere ausdrücklich eine Bearbeitungsanweisung. Die KI bearbeitet die falsche Stelle? Markiere zuerst den gewünschten Text und prüfe, ob „Auswahl: …“ über dem Chatfeld erscheint. KI-Bearbeitung ist nicht verfügbar? Beende zuerst „Änderungen nachverfolgen“. Beide Funktionen verwenden dieselben Änderungsmarkierungen. Der Export ist blockiert? Nimm alle offenen Änderungen an oder lehne sie ab. Dokumente mit offenen Änderungsvorschlägen können nicht exportiert werden."
+    "text": "Du kannst nicht tippen? Prüfe, ob oben „Lesezugriff“ angezeigt wird. Dann fehlen dir Bearbeitungsrechte."
   },
   {
     "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
@@ -2003,7 +2287,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie erstelle und exportiere ich eine Präsentation?",
     "anchor": "",
     "category": "Guides",
-    "text": "Erstelle einen Foliensatz mit Sprechernotizen, um ihn vorzutragen oder zu exportieren. Du kannst im Chat mit einem Entwurf beginnen oder in Office eine neue Leere Präsentation anlegen. In der App öffnest du deine Präsentation unter Arbeiten."
+    "text": "Erstelle einen Foliensatz mit Sprechernotizen, um ihn vorzutragen oder zu exportieren. Du kannst im Chat mit einem Entwurf beginnen oder im Workplace in der Leiste oben eine neue „Präsentation“ anlegen. In der App öffnest du deine Präsentation im Workplace."
   },
   {
     "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
@@ -2019,7 +2303,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Exportieren",
     "anchor": "#exportieren",
     "category": "Guides",
-    "text": "Über Download in der Kopfzeile stehen zwei Formate zur Wahl: Als PDF — öffnet die Präsentation in einem neuen Tab in einer druckfertigen Ansicht und dann den Druckdialog. Wähle dort als Ziel „Als PDF speichern\"; Hintergrundgrafiken sind bereits aktiviert, Querformat stellst du im Druckdialog selbst ein. Du bekommst eine Seite pro Folie, im selben Design wie im Vortragsmodus. Als PowerPoint (.pptx) — erzeugt eine bearbeitbare Datei für PowerPoint und LibreOffice Impress: Texte, Aufzählungen, Farben, Logo und Sprechernotizen bleiben erhalten. Die Datei verweist auf die Grünen-Hausschriften, kann sie aber nicht mitliefern. Auf einem Rechner ohne diese Schriften ersetzt PowerPoint sie durch eine ähnliche — der Text bleibt vollständig, das Schriftbild weicht ab. Wenn das Aussehen zählt, nimm den PDF-Weg. Wer die Präsentation nur über einen Freigabe-Link geöffnet hat, kann sie als PDF exportieren, aber nicht als .pptx."
+    "text": "Unter Herunterladen in der Kopfzeile kannst du zwischen zwei Formaten wählen. Als PDF — öffnet die Präsentation in einem neuen Tab in einer druckfertigen Ansicht und dann den Druckdialog. Wähle dort als Ziel „Als PDF speichern\"; Hintergrundgrafiken sind bereits aktiviert, Querformat stellst du im Druckdialog selbst ein. Du bekommst eine Seite pro Folie, im selben Design wie im Vortragsmodus. Als PowerPoint (.pptx) — erzeugt eine bearbeitbare Datei für PowerPoint und LibreOffice Impress: Texte, Aufzählungen, Farben, Logo und Sprechernotizen bleiben erhalten. Die Datei verweist auf die Grünen-Hausschriften, kann sie aber nicht mitliefern. Auf einem Rechner ohne diese Schriften ersetzt PowerPoint sie durch eine ähnliche — der Text bleibt vollständig, das Schriftbild weicht ab. Wenn das Aussehen zählt, nimm den PDF-Weg. Wer die Präsentation nur über einen Freigabe-Link geöffnet hat, kann sie als PDF exportieren, aber nicht als .pptx."
   },
   {
     "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
@@ -2059,7 +2343,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Zugriffsrechte für ein Office-Dokument vergeben Barrierefreiheit"
+    "text": "Zugriffsrechte für ein Dokument vergeben Barrierefreiheit"
   },
   {
     "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
@@ -2067,7 +2351,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie bearbeite und exportiere ich eine Tabelle?",
     "anchor": "",
     "category": "Guides",
-    "text": "Lege eine Tabelle an, prüfe deine Daten und lade sie als Excel-Datei herunter. Du kannst auf der Office-Startseite mit Leere Tabelle anfangen oder im Chat mit einem Entwurf starten. In der App öffnet sich die Tabelle unter Arbeiten im eingebetteten Editor."
+    "text": "Lege eine Tabelle an, prüfe deine Daten und lade sie als Excel-Datei herunter. Du kannst im Workplace in der Leiste oben mit „Tabelle“ anfangen oder im Chat mit einem Entwurf starten. In der App öffnet sich die Tabelle aus dem Workplace im eingebetteten Editor."
   },
   {
     "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
@@ -2075,7 +2359,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Bestehende Dateien importieren",
     "anchor": "#bestehende-dateien-importieren",
     "category": "Guides",
-    "text": "Über Tabelle importieren kannst du vorhandene Dateien hochladen. Unterstützt sind , bis pro Datei. Die Umwandlung passiert vollständig in deinem Browser — die Datei wird dafür nicht an einen Server geschickt. Aus dem Import entsteht eine neue Grünerator-Tabelle. Die Ursprungsdatei bleibt unberührt."
+    "text": "Öffne im Bereich Arbeiten neben Zuletzt das Menü Neu erstellen und wähle Datei importieren …. Wähle dann deine Tabellendatei aus. Erkennt der Grünerator darin eine Aufgabenliste und schlägt ein Board vor, kannst du Als Tabelle importieren wählen. Unterstützt sind , bis pro Datei. Die Umwandlung passiert vollständig in deinem Browser — die Datei wird dafür nicht an einen Server geschickt. Aus dem Import entsteht eine neue Grünerator-Tabelle. Die Ursprungsdatei bleibt unberührt."
   },
   {
     "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
@@ -2123,159 +2407,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Dateien im Chat auswerten Zugriffsrechte für ein Office-Dokument vergeben"
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/text-vertonen",
-    "pageTitle": "Wie vertone ich einen Text?",
-    "heading": "Wie vertone ich einen Text?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Mit Grünerator Voice verwandelst du Text in eine Audiodatei. Du kannst damit eine Vorlesefassung, eine Ansage für den Anrufbeantworter oder eine Audiodeskription erstellen. Am Ende kannst du das Ergebnis anhören, herunterladen oder per Link teilen."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/text-vertonen",
-    "pageTitle": "Wie vertone ich einen Text?",
-    "heading": "Damit die Aufnahme natürlich klingt",
-    "anchor": "#damit-die-aufnahme-natürlich-klingt",
-    "category": "Guides",
-    "text": "Schreibe fürs Ohr. Kurze Sätze und klare Übergänge lassen sich leichter verstehen als verschachtelte Schriftsprache. Schreibe Abkürzungen aus. Aus „OV“, „z. B.“ oder einer Webadresse entsteht sonst nicht immer die gewünschte Aussprache. Prüfe Eigennamen besonders sorgfältig. Bei ungewöhnlichen Namen kann eine lautnahe Schreibweise helfen. Höre das Ergebnis danach noch einmal vollständig an. Nutze Pausen gezielt. Eine Pause zwischen Begrüßung, Information und Kontaktmöglichkeit macht besonders Anrufbeantworter-Ansagen verständlicher. Kontrolliere KI-Entwürfe. Der Entwurfsassistent hilft beim Formulieren, kennt aber nicht automatisch eure tatsächlichen Erreichbarkeiten oder Kontaktdaten."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/text-vertonen",
-    "pageTitle": "Wie vertone ich einen Text?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "Voice öffnen. Öffne im Bereich Arbeiten unter Weitere den Eintrag Voice. Direkt erreichbar ist das Werkzeug auch unter /voice. Text einfügen und für das Hören prüfen. Trage in das Textfeld den Text ein, der gesprochen werden soll. Voice liest grundsätzlich das vor, was dort steht. Schreibe deshalb Abkürzungen aus und entferne Links, Fußnoten oder Zeichen, die nicht mitgesprochen werden sollen. Wenn du noch keinen fertigen Text hast, klicke unter dem Textfeld auf „Text mit KI entwerfen“ (auf dem Handy das Funkel-Symbol). Je nach Aufnahmeart fragt der Grünerator nach den nötigen Angaben und setzt anschließend einen Entwurf in das Textfeld. Der Entwurf wird noch nicht vertont: Lies ihn vollständig durch und korrigiere Namen, Telefonnummern, Uhrzeiten und Aussprache. Liegt der Text schon als Datei vor, etwa ein Antrag oder eine Pressemitteilung, klicke auf „Datei einfügen“ (auf dem Handy das Dokument-Symbol) und wähle eine PDF- oder Word-Datei (DOCX). Der Text landet an der Stelle des Cursors. Seitenzahlen, am Zeilenende getrennte Wörter und Zeilenumbrüche aus dem Layout räumt Voice dabei auf; Kopf- und Fußzeilen, Fußnoten und Tabellen prüfst du selbst."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/text-vertonen",
-    "pageTitle": "Wie vertone ich einen Text?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "Ist die Datei länger als das, was ins Textfeld passt, fügt Voice nur den Anfang ein und sagt dir, wie viel fehlt. Pausen setzen. Setze den Cursor an die gewünschte Stelle und klicke auf „Pause einfügen“ (auf dem Handy das Pause-Symbol). Im Text erscheint [Pause]; in der fertigen Aufnahme dauert diese Pause eine halbe Sekunde. Für eine längere Pause kannst du die Schaltfläche mehrfach verwenden. Einstellungen prüfen. Unter dem Textfeld steht in einer Zeile, was gerade eingestellt ist, zum Beispiel „Vorlesefassung · Männlich 1 · Normal“. Klicke darauf, um die Einstellungen aufzuklappen (auf dem Handy öffnen sie sich von unten): Art der Aufnahme: Vorlesefassung macht aus einem geschriebenen Text eine Hörfassung und ist voreingestellt. Anrufbeantworter erstellt eine Ansage für ein Büro, eine Ortsgruppe oder ein Abgeordnetenbüro. Audiodeskription beschreibt ein Sharepic, Plakat oder Video für Menschen, die es nicht sehen. Die Art ändert die Hinweise im Textfeld und die erlaubte Textlänge. Stimme: Mit dem Lautsprecher neben der Auswahl hörst du eine Probe. Tempo: „Langsam“, „Normal“ oder „Schnell“."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/text-vertonen",
-    "pageTitle": "Wie vertone ich einen Text?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "Neben der Schaltfläche „Vertonen“ zeigt Voice während des Schreibens die ungefähr erwartete Audiodauer an. Audio erzeugen. Klicke auf „Vertonen“ und warte, bis die Aufnahme fertig ist. Längere Vorlesefassungen teilt Voice automatisch in mehrere Abschnitte und setzt sie wieder zu einer Datei zusammen. Ergebnis prüfen und verwenden. Spiele die Aufnahme zuerst direkt im Browser ab. Über „Herunterladen“ wählst du das passende Format: MP3 eignet sich für Messenger, Websites und Podcasts. Telefon-WAV ist für Telefonanlagen wie Fritz!Box, Asterisk und 3CX vorbereitet. Mit „Link kopieren“ teilst du eine abspielbare Version. Das Ergebnis wird außerdem automatisch in der Mediathek gespeichert; über „Zuletzt vertont“ findest du es später wieder. Änderst du danach Text oder Einstellungen, weist Voice darauf hin — mit „Neu vertonen“ entsteht eine aktualisierte Datei."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/text-vertonen",
-    "pageTitle": "Wie vertone ich einen Text?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Aus einer Chat-Antwort einen Podcast erstellen Barrierefreiheit — Inhalte für möglichst viele Menschen zugänglich machen Deine Daten im Grünerator — wie der Grünerator mit Inhalten und Daten umgeht"
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/text-vertonen",
-    "pageTitle": "Wie vertone ich einen Text?",
-    "heading": "Wenn etwas nicht klappt",
-    "anchor": "#wenn-etwas-nicht-klappt",
-    "category": "Guides",
-    "text": "„Vertonen“ ist ausgegraut? Das Textfeld ist leer oder eine Aufnahme wird bereits erzeugt. Der Text wird an einer Stelle falsch gesprochen? Ändere die Schreibweise im Textfeld und erzeuge eine neue Aufnahme. Satzzeichen und ausgeschriebene Begriffe helfen bei Betonung und Aussprache. „Datei einfügen“ klappt nicht? Unterstützt werden PDF und DOCX mit höchstens 20 Seiten. Eine ODT-Datei speicherst du vorher als PDF oder DOCX. Der Text ist zu lang? Beachte den Zeichenzähler unter dem Textfeld. Die Vorlesefassung erlaubt bis zu 24.576 Zeichen; Anrufbeantworter und Audiodeskription haben niedrigere, in der Oberfläche angezeigte Grenzen. Das Tagesbudget ist aufgebraucht? Voice zeigt nach einer Aufnahme die verbleibenden Bäume an. Neue Vertonungen sind wieder möglich, sobald das tägliche Budget zurückgesetzt wurde. Der Download schlägt fehl? Die Aufnahme bleibt in der Mediathek gespeichert. Öffne „Zuletzt vertont“ und versuche den Download dort erneut."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/texte-dokumente-uebersetzen",
-    "pageTitle": "Wie übersetze ich Texte und Dokumente?",
-    "heading": "Wie übersetze ich Texte und Dokumente?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Der Übersetzer überträgt eingegebenen Text oder eine vollständige Datei mit DeepL in eine andere Sprache. Das Grünen-Glossar wird automatisch verwendet, wenn für das gewählte Sprachpaar eines hinterlegt ist."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/texte-dokumente-uebersetzen",
-    "pageTitle": "Wie übersetze ich Texte und Dokumente?",
-    "heading": "Ein vollständiges Dokument übersetzen",
-    "anchor": "#ein-vollständiges-dokument-übersetzen",
-    "category": "Guides",
-    "text": "Wechsle oben zum Bereich „Dokument“. Klicke auf „Datei auswählen oder hierher ziehen“ oder ziehe die Datei in das Upload-Feld. Unterstützt werden unter anderem Word-, PowerPoint-, Excel-, PDF-, Text-, HTML-, Untertitel- und Bilddateien; die vollständige Liste steht direkt unter dem Feld. Die Datei darf höchstens 30 MB groß sein. Wähle Ausgangssprache und Zielsprache. Wenn für die Zielsprache ein Grünen-Glossar vorhanden ist, musst du die Ausgangssprache ausdrücklich auswählen. „Automatisch erkennen“ ist dann deaktiviert und die Oberfläche erklärt den Grund. Bei einer PDF-Datei kannst du zusätzlich „Als bearbeitbare Word-Datei (.docx) ausgeben“ auswählen. Ohne diese Option bleibt das Ausgabeformat eine PDF. Klicke auf „Dokument übersetzen“. Die Seite zeigt den Fortschritt und gegebenenfalls die geschätzte Restzeit an. Sobald „Fertig“ erscheint, klicke auf „Herunterladen“. Der Dateiname wird automatisch für die übersetzte Fassung angepasst. Dokumente werden von DeepL mit mindestens 50.000 Zeichen abgerechnet. Der Übersetzer zeigt dein verbleibendes tägliches Baum-Budget direkt auf der Seite an; 20.000 Zeichen entsprechen einem Baum."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/texte-dokumente-uebersetzen",
-    "pageTitle": "Wie übersetze ich Texte und Dokumente?",
-    "heading": "Einen Text übersetzen",
-    "anchor": "#einen-text-übersetzen",
-    "category": "Guides",
-    "text": "Übersetzer öffnen. Öffne im Bereich Arbeiten unter Weitere den Eintrag Übersetzer. Direkt erreichbar ist das Werkzeug auch unter /uebersetzer. Der Bereich „Text“ ist beim Öffnen bereits ausgewählt. Sprachen wählen. Links unter „Von“ legst du die Ausgangssprache fest. In den meisten Fällen kannst du „Automatisch erkennen“ ausgewählt lassen. Rechts unter „Nach“ wählst du die gewünschte Zielsprache. Häufig verwendete Sprachen stehen direkt in der Leiste; über den Pfeil öffnest du die vollständige Liste. Wenn die Zielsprache verschiedene Anreden unterstützt, erscheint rechts ein Regler-Symbol mit dem Namen „Anrede“. Dort kannst du „Standard“, „Förmlich (Sie)“ oder „Vertraut (du)“ wählen. Text eingeben oder einfügen. Schreibe den Ausgangstext in das linke Feld. Bei Texten mit höchstens 2.000 Zeichen beginnt die Übersetzung automatisch, sobald du kurz nicht mehr tippst. Du musst keine Schaltfläche drücken. Lange Texte bewusst starten. Hat der Text mehr als 2.000 Zeichen, erscheint der Hinweis „Langer Text — auf Knopfdruck übersetzen.“ Klicke dann auf „Übersetzen“. Insgesamt sind bis zu 50.000 Zeichen möglich. Ergebnis prüfen und kopieren. Die Übersetzung erscheint rechts."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/texte-dokumente-uebersetzen",
-    "pageTitle": "Wie übersetze ich Texte und Dokumente?",
-    "heading": "Einen Text übersetzen",
-    "anchor": "#einen-text-übersetzen",
-    "category": "Guides",
-    "text": "Bei automatischer Erkennung wird darunter die erkannte Ausgangssprache angezeigt. Dort siehst du auch, ob das Grünen-Glossar angewendet wurde. Klicke auf „Kopieren“, um die Übersetzung in die Zwischenablage zu übernehmen. Mit der Schaltfläche „Sprachen tauschen“ kannst du Ausgangs- und Zielsprache wechseln. Wenn die Ausgangssprache automatisch erkannt wird, ist die Schaltfläche verfügbar, sobald die erste Übersetzung fertig ist."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/texte-dokumente-uebersetzen",
-    "pageTitle": "Wie übersetze ich Texte und Dokumente?",
-    "heading": "Gute Übersetzungen prüfen",
-    "anchor": "#gute-übersetzungen-prüfen",
-    "category": "Guides",
-    "text": "Namen, Zahlen und Links kontrollieren. Sie sollten in der Übersetzung unverändert oder passend formatiert sein. Anrede bewusst festlegen. „Sie“ und „du“ prägen den ganzen Text. Prüfe trotzdem, ob die Übersetzung durchgängig zur Zielgruppe passt. Fachbegriffe nicht blind übernehmen. Der Hinweis „Grünen-Glossar angewendet“ bestätigt, dass hinterlegte Begriffe verwendet wurden. Er ersetzt nicht die inhaltliche Schlussprüfung. Layout von Dokumenten ansehen. Öffne die heruntergeladene Datei und kontrolliere Seitenumbrüche, Tabellen, Textfelder und Schriftgrößen. Übersetzter Text kann länger oder kürzer als das Original sein. Besonders wichtige Inhalte gegenlesen lassen. Bei rechtlichen, finanziellen oder öffentlich sensiblen Texten sollte eine sprachkundige Person die Fassung freigeben."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/texte-dokumente-uebersetzen",
-    "pageTitle": "Wie übersetze ich Texte und Dokumente?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Wie bearbeite ich ein Dokument? — übersetzten Text im Office weiterbearbeiten Deine Daten im Grünerator — wie der Grünerator mit Inhalten und Daten umgeht"
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/texte-dokumente-uebersetzen",
-    "pageTitle": "Wie übersetze ich Texte und Dokumente?",
-    "heading": "Wenn etwas nicht klappt",
-    "anchor": "#wenn-etwas-nicht-klappt",
-    "category": "Guides",
-    "text": "Es erscheint keine Übersetzung? Warte nach dem Tippen einen kurzen Moment. Bei mehr als 2.000 Zeichen musst du „Übersetzen“ anklicken. „Dokument übersetzen“ ist ausgegraut? Prüfe, ob eine unterstützte Datei gewählt ist und ob Ausgangs- und Zielsprache vollständig festgelegt sind. Für ein Glossar kann eine ausdrücklich gewählte Ausgangssprache nötig sein. Die Datei wird abgelehnt? Prüfe Dateiendung und Größe. Zulässige Formate und die Grenze von 30 MB stehen unter dem Upload-Feld. Das Tagesbudget ist aufgebraucht? Die Seite zeigt die verbleibenden Bäume an. Neue Übersetzungen sind wieder möglich, sobald das tägliche Budget zurückgesetzt wurde. Der Download schlägt fehl? Klicke nach der Fehlermeldung erneut auf „Herunterladen“. Das fertige Ergebnis bleibt für einen weiteren Versuch verfügbar."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
-    "pageTitle": "Texte im Chat schreiben",
-    "heading": "Texte im Chat schreiben",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Öffne den Chat und beschreibe im Eingabefeld, was du schreiben willst. Gib die wichtigsten Fakten mit. Anschließend kannst du den Entwurf im selben Chat überarbeiten. Wenn du einen bestimmten Stil oder Aufbau brauchst, wähle per @ ein Rezept, etwa @presse für eine Pressemitteilung. Du kannst im selben Auftrag eine Quelle angeben, zum Beispiel @presse @at Klimaticket. Die Rezept-Bibliothek erreichst du auch über + im Eingabefeld. Eigene, geteilte und öffentliche Rezepte findest du in der @-Liste."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
-    "pageTitle": "Texte im Chat schreiben",
-    "heading": "Antrag für den Gemeinderat schreiben",
-    "anchor": "#antrag-für-den-gemeinderat-schreiben",
-    "category": "Guides",
-    "text": "Anlass, Zuständigkeit und Frist angeben. Nenne die konkrete Maßnahme, die Finanzierung und die Abschnitte, die dein Gremium erwartet. Verwende die Begriffe deines Gremiums. Schreib in Österreich etwa Gemeinderat und Budget oder Voranschlag in den Auftrag. Beschlussvorschlag prüfen. Der Teil, über den abgestimmt wird, muss für sich verständlich sein. Er soll festlegen, wer was bis wann tut. Erläuterungen kommen in den Sachverhalt oder die Begründung. Entwurf verfeinern. Bitte im Chat etwa um einen präziseren Beschlussvorschlag oder einen ergänzenden Prüfauftrag zur Barrierefreiheit. Prüfe vor dem Einreichen alle Zahlen, die Finanzierung und die zitierten Paragrafen anhand der für deine Gemeinde geltenden Regeln. Wenn der Entwurf auf euren lokalen Beschlüssen oder Vereinbarungen aufbauen soll, hinterlege sie in einem Notebook."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
-    "pageTitle": "Texte im Chat schreiben",
-    "heading": "Rezepte auswählen",
-    "anchor": "#rezepte-auswählen",
-    "category": "Guides",
-    "text": "Rezepte geben dem Chat eine feste Vorlage für eine Textsorte. Tippe im Chat @ und wähle ein Rezept aus der Liste."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
-    "pageTitle": "Texte im Chat schreiben",
-    "heading": "Social-Media-Beitrag schreiben",
-    "anchor": "#social-media-beitrag-schreiben",
-    "category": "Guides",
-    "text": "Plattform und Anlass nennen. Schreib direkt in deinen Auftrag, ob du etwa einen Instagram-Beitrag, einen Post für Facebook, LinkedIn oder X oder einen Text für ein Reel brauchst. Gib an, wen du erreichen willst. Bei einer Einladung helfen Datum, Uhrzeit, Adresse und Programm. Entwurf verfeinern. „Kürzer“, „weniger Emojis“ oder „anderer Einstieg“ genügt. Die Angaben aus dem Auftrag musst du im selben Chat nicht wiederholen. Bei Bedarf ein Bild erstellen. Schreib „Mach ein Sharepic daraus“ oder nutze @sharepic. Für den Feinschliff öffnet sich der Editor. Der Beitrag bleibt im Chat erhalten. Prüfe vor dem Veröffentlichen vor allem Termine, Namen, Zahlen und Zitate. Wie du KI-generierte Beiträge kennzeichnest, steht im Kennzeichnungs-Guide. In Chats von vor August 2026 können Social-Media-Beiträge als Karte mit der Kennzeichnung Experimentell erscheinen. Diese Karten kannst du weiterhin im Chat überarbeiten. Neue Beiträge erscheinen als gewöhnliche Chat-Antwort."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/texte-im-chat-schreiben",
-    "pageTitle": "Texte im Chat schreiben",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Risiken & Gefahren erklärt, warum du KI-generierte Angaben selbst prüfen solltest."
+    "text": "Dateien im Chat anhängen Zugriffsrechte für ein Dokument vergeben"
   },
   {
     "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
@@ -2371,7 +2503,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie binde ich die Grüne Wolke ein?",
     "anchor": "",
     "category": "Guides",
-    "text": "Die Grüne Wolke ist unser sicherer Cloud-Speicher für alle grünen Organisationen. Über einen öffentlichen Freigabe-Link kann der Grünerator deine Wolke-Dateien lesen: Du kannst Ordner durchstöbern, Dateien in Notebooks importieren, Dokumente aus der Wolke in den Docs-Editor holen und Dateien im Chat erwähnen. Der Zugriff ist ausschließlich lesend — der Grünerator schreibt, ändert und löscht nichts in deiner Wolke."
+    "text": "Verbinde einen Ordner aus der Grünen Wolke, damit du seine Dateien im Chat verwenden oder in ein Notebook importieren kannst. Der Grünerator liest die Dateien über einen Freigabe-Link."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2379,7 +2511,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Im Chat",
     "anchor": "#im-chat",
     "category": "Guides",
-    "text": "Sobald eine Verbindung steht, kann der Chat damit arbeiten, ohne dass du erst eine Datei aussuchst. Frag einfach: „Welche Wolke-Ordner habe ich?\", „Was liegt in Anträge?\", „Such mir die Datei mit Parteitag im Namen\" oder „Lies mir rede.pdf vor\" — Zitate aus der Datei erscheinen wie bei jeder anderen Quelle. Du kannst auch eine neue Verbindung direkt im Chat anlegen: füge den Freigabe-Link in eine Nachricht ein — oder häng ihn über @link an. Der Grünerator prüft ihn zuerst und fragt dich dann, ob er ihn hinzufügen soll — gespeichert wird nichts, bevor du zustimmst. Über @wolke bleibt daneben die Dateiauswahl im Eingabefeld, wenn du genau eine bestimmte Datei anhängen willst. Auch hier gilt der Zugriff von oben: Der Chat liest, listet und sucht — er legt nichts an, ändert nichts und löscht nichts in deiner Wolke. Und er sieht ausschließlich das, was in den freigegebenen Ordnern liegt; deine übrige Wolke bleibt unsichtbar."
+    "text": "Frag zum Beispiel „Was liegt im Wolke-Ordner Anträge?“ oder „Such in meiner Wolke nach der Datei zum Parteitag“. Wenn du eine bestimmte Datei selbst auswählen willst, öffne die Dateiauswahl mit @wolke. Du kannst einen Freigabe-Link auch in eine Chat-Nachricht einfügen oder mit @link anhängen. Der Chat prüft den Link und fragt vor dem Hinzufügen nach. Nutze bei geschützten Freigaben das Passwortfeld in den Einstellungen."
+  },
+  {
+    "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
+    "pageTitle": "Wie binde ich die Grüne Wolke ein?",
+    "heading": "In Claude, ChatGPT und anderen KI-Apps",
+    "anchor": "#in-claude-chatgpt-und-anderen-ki-apps",
+    "category": "Guides",
+    "text": "Wenn du den Grünerator mit einem KI-Chat verbunden hast, kann dieser deine Wolke-Ordner lesen. Das ist für jeden Ordner erst einmal aus. Schalte es unter Einstellungen → Wolke & Grüne Tools an der Verbindung mit Über MCP abrufbar ein. Danach kann die KI-App den Ordner durchsehen, Dateien suchen und ihren Text lesen. Ändern oder löschen kann sie nichts. Ordner, die andere mit deinem Projekt geteilt haben, bleiben für KI-Apps gesperrt. Bedenke, dass der Text der gelesenen Dateien an den Anbieter der KI-App geht. Schalte den Zugriff deshalb nur für Ordner ein, deren Inhalt dort hin darf."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2387,7 +2527,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schritt 1: Ordner auswählen",
     "anchor": "#schritt-1-ordner-auswählen",
     "category": "Guides",
-    "text": "Öffne die Grüne Wolke in einem neuen Tab, melde dich an und wähle den Ordner aus, dessen Inhalte du im Grünerator nutzen möchtest. Ein eigener Ordner wie \"Grünerator\" oder \"Teilen\" hilft dabei, den Zugriff überschaubar zu halten — der Grünerator sieht nur, was in dem freigegebenen Ordner liegt."
+    "text": "Melde dich in der Grünen Wolke an und wähle den Ordner aus, dessen Inhalte du im Grünerator nutzen möchtest."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2395,7 +2535,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schritt 2: Öffentlichen Link erstellen",
     "anchor": "#schritt-2-öffentlichen-link-erstellen",
     "category": "Guides",
-    "text": "Wähle den Ordner aus und klicke rechts auf „Teilen\". Klicke dann unten auf „Öffentlichen Link erstellen\", um einen Freigabe-Link zu generieren. Die Standard-Berechtigung „Nur anzeigen\" genügt — mehr Rechte braucht der Grünerator nicht. Wichtig: Wähle nicht „Dateien ablegen\" — eine solche Upload-Freigabe erlaubt kein Lesen, der Grünerator kann daraus nichts abrufen."
+    "text": "Prüfe vor der Freigabe, wer den Ordner öffnen darf. Ein öffentlicher Freigabe-Link funktioniert ohne Wolke-Konto. Ohne Passwort kann jede Person mit dem Link auf den Ordner zugreifen. Schütze den Link mit einem Passwort, wenn der Zugriff zusätzlich abgesichert sein soll. Öffne am gewählten Ordner Teilen und wähle Öffentlichen Link erstellen. Wähle Nur anzeigen."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2403,7 +2543,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schritt 3: Link kopieren und verwenden",
     "anchor": "#schritt-3-link-kopieren-und-verwenden",
     "category": "Guides",
-    "text": "Der öffentliche Link wurde erstellt! Im Grünerator führt dich unter Einstellungen → Wolke (erreichbar über das Konto-Menü am unteren Rand der Seitenleiste) ein Einrichtungs-Assistent Schritt für Schritt durch die Verbindung: Link einfügen, optional benennen — der Grünerator testet die Verbindung dann automatisch und zeigt dir bei Problemen konkrete Lösungshinweise. Der Link sollte etwa so aussehen: https://wolke.netzbegruenung.de/s/AbCdEfGhIj"
+    "text": "Kopiere den Freigabe-Link und öffne im Grünerator Einstellungen → Wolke & Grüne Tools. Beim ersten Ordner wählst du Einrichtung starten und gehst mit Weiter bis zum Feld Wolke-Link. Wenn du bereits einen Ordner verbunden hast, wähle Hinzufügen. Füge den Link ein. Bei einer geschützten Freigabe trägst du das Passwort im Passwortfeld ein. Du kannst dem Ordner optional eine Bezeichnung geben. Wähle Verbinden oder im manuellen Formular Hinzufügen. Die Verbindung erscheint anschließend unter Grüne Wolke."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2411,7 +2551,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was du benötigst",
     "anchor": "#was-du-benötigst",
     "category": "Guides",
-    "text": "Für die Einrichtung brauchst du Zugang zur Grünen Wolke unter wolke.netzbegruenung.de, einen Ordner mit den Dateien, die der Grünerator sehen soll, und etwa 5 Minuten Zeit."
+    "text": "Du brauchst im Browser Zugang zur Grünen Wolke und die Berechtigung, den gewünschten Ordner freizugeben."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2419,7 +2559,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weitere Tipps für die Nutzung",
     "anchor": "#weitere-tipps-für-die-nutzung",
     "category": "Guides",
-    "text": "Organisiere deine Dateien in thematischen Ordnern und nutze aussagekräftige Namen — etwa \"Anträge\", \"Pressemitteilungen\" oder \"Reden\". So findet der Grünerator (und du) die richtigen Dokumente schneller, zum Beispiel beim Import in ein Notebook oder beim Erwähnen einer Datei im Chat."
+    "text": "Ein eigener Ordner mit den Dateien für eine Aufgabe hält die Freigabe überschaubar. Mit aussagekräftigen Dateinamen findest du die Unterlagen später im Chat oder beim Notebook-Import leichter wieder."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2427,7 +2567,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Einen Wolke-Ordner mit einem Notebook verbinden Dateien im Chat hinzufügen"
+    "text": "Einen Wolke-Ordner mit einem Notebook verbinden Dateien im Chat anhängen"
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2435,7 +2575,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Falls die Verbindung nicht klappt, prüfe, ob der Link über „Öffentlichen Link erstellen\" erzeugt wurde, ob der Ordner noch existiert und ob der Link passwortgeschützt ist — passwortgeschützte Links kann der Grünerator nicht öffnen. Meldet der Grünerator, die Verbindung sei abgelaufen oder abgewiesen, wurde der Link in der Wolke gelöscht, ist abgelaufen oder nachträglich mit einem Passwort versehen worden. Erstelle dann einen neuen Link und verbinde ihn unter Einstellungen → Wolke neu. Meldet er eine Upload-Freigabe („Dateien ablegen\"), erstelle einen neuen Link mit der Berechtigung „Nur anzeigen\" — aus einer reinen Upload-Freigabe kann er nichts lesen. Öffne die Grüne Wolke und folge der Anleitung Schritt für Schritt."
+    "text": "Der Grünerator fragt nach dem Passwort. Gib das Passwort der Ordnerfreigabe ein. Wenn es abgewiesen wird, prüfe es in der Wolke unter Teilen. Der Link ist abgelaufen oder der Ordner fehlt. Prüfe zuerst, ob der Ordner und die Freigabe in der Wolke noch vorhanden sind. Ist die Freigabe abgelaufen oder gelöscht, erstelle einen neuen Link und verbinde ihn erneut. Der Link erlaubt nur Uploads oder zeigt auf eine einzelne Datei. Erstelle für den Ordner einen Freigabe-Link mit Nur anzeigen. Dateien ablegen ist eine reine Upload-Freigabe."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2443,7 +2583,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wichtige Hinweise",
     "anchor": "#wichtige-hinweise",
     "category": "Guides",
-    "text": "Der Grünerator greift nur lesend auf deine Wolke zu. Ein Link mit der Berechtigung „Nur anzeigen\" reicht deshalb aus. Links mit „Kann bearbeiten\" funktionieren ebenfalls — der Grünerator nutzt die Schreibrechte nie, du kannst die Berechtigung in der Wolke bedenkenlos auf „Nur anzeigen\" zurückstellen. Nicht geeignet ist dagegen die Berechtigung „Dateien ablegen\": Eine reine Upload-Freigabe erlaubt kein Lesen. Der Link darf nicht passwortgeschützt sein. Er funktioniert auch ohne Ablaufdatum, und du kannst ihn in der Wolke jederzeit deaktivieren — damit endet auch der Zugriff des Grünerators. Beachte: Ein öffentlicher Freigabe-Link ist für alle nutzbar, die ihn kennen. Teile ihn nur dort, wo das in Ordnung ist, und gib nur Ordner frei, deren Inhalte dafür geeignet sind."
+    "text": "Die Verbindung dient zum Lesen. Wenn du den Freigabe-Link in der Grünen Wolke deaktivierst oder er abläuft, endet der Zugriff über diesen Link."
   },
   {
     "url": "/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",
@@ -2467,7 +2607,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Claude",
     "anchor": "#claude",
     "category": "Guides",
-    "text": "Öffne in Claude Settings → Connectors. Klicke auf Add custom connector. Trage Grünerator als Namen und https://mcp.gruenerator.eu als Server-Adresse ein. Speichere die Verbindung, melde dich beim Grünerator an und bestätige den Zugriff. Aktiviere den Grünerator im Chat unter Search and tools. Bei Team- und Enterprise-Konten muss eine organisationsweite Verbindung zunächst von einer administrierenden Person angelegt werden. Details stehen in der offiziellen Claude-Anleitung."
+    "text": "Den Grünerator gibt es im offiziellen Verzeichnis von Claude, als Connector und als Plugin. Die Server-Adresse brauchst du dafür nicht."
+  },
+  {
+    "url": "/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",
+    "pageTitle": "Wie verbinde ich den Grünerator mit ChatGPT & Co.?",
+    "heading": "Connector für claude.ai, Desktop und App",
+    "anchor": "#connector-für-claudeai-desktop-und-app",
+    "category": "Guides",
+    "text": "Öffne in Claude Settings → Connectors und klicke auf Browse connectors. Suche nach Grünerator. Klicke auf Connect, melde dich beim Grünerator an und bestätige den Zugriff. Aktiviere den Grünerator im Chat unter Search and tools."
   },
   {
     "url": "/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",
@@ -2480,10 +2628,26 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",
     "pageTitle": "Wie verbinde ich den Grünerator mit ChatGPT & Co.?",
+    "heading": "Ohne Verzeichnis",
+    "anchor": "#ohne-verzeichnis",
+    "category": "Guides",
+    "text": "Falls dein Konto keinen Zugriff auf das Verzeichnis hat, legst du die Verbindung selbst an: Öffne in Claude Settings → Connectors. Klicke auf Add custom connector. Trage Grünerator als Namen und https://mcp.gruenerator.eu als Server-Adresse ein. Speichere die Verbindung, melde dich beim Grünerator an und bestätige den Zugriff. Aktiviere den Grünerator im Chat unter Search and tools. Bei Team- und Enterprise-Konten muss eine administrierende Person den Connector zuerst für die Organisation freigeben. Details stehen in der offiziellen Claude-Anleitung."
+  },
+  {
+    "url": "/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",
+    "pageTitle": "Wie verbinde ich den Grünerator mit ChatGPT & Co.?",
     "heading": "OpenWebUI",
     "anchor": "#openwebui",
     "category": "Guides",
     "text": "Für diese Schritte brauchst du Administrationsrechte in deiner OpenWebUI-Installation. Die Installation muss externe MCP-Server über Streamable HTTP unterstützen. Öffne Admin Settings → Integrations. Klicke unter External Tool Servers auf + Add Connection. Wähle MCP (Streamable HTTP). Trage Grünerator als Namen und https://mcp.gruenerator.eu als Server-Adresse ein. Wähle OAuth 2.1, speichere und bestätige die Anmeldung beim Grünerator. Aktiviere den Server anschließend in der Werkzeugauswahl des Chats. Die Menünamen können sich je nach installierter Version unterscheiden. Maßgeblich ist die OpenWebUI-Dokumentation."
+  },
+  {
+    "url": "/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",
+    "pageTitle": "Wie verbinde ich den Grünerator mit ChatGPT & Co.?",
+    "heading": "Plugin für Claude Code und Cowork",
+    "anchor": "#plugin-für-claude-code-und-cowork",
+    "category": "Guides",
+    "text": "Das Plugin bringt den Connector mit und dazu drei Arbeitsabläufe: belegt recherchieren, Inhalte erstellen und Notebook befragen. Öffne die Plugin-Seite des Grünerators und installiere es von dort."
   },
   {
     "url": "/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",
@@ -2499,7 +2663,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was du brauchst",
     "anchor": "#was-du-brauchst",
     "category": "Guides",
-    "text": "ein Grünerator-Konto ein Konto bei einem KI-Chat, der eigene MCP-Verbindungen unterstützt bei Arbeits- oder Organisationskonten gegebenenfalls die Freigabe einer administrierenden Person Für alle Anwendungen verwendest du dieselbe Server-Adresse: Ältere Anleitungen nennen zusätzlich /mcp oder /v2. Diese Adressen werden weiterhin weitergeleitet; für eine neue Verbindung genügt die Adresse oben."
+    "text": "ein Grünerator-Konto ein Konto bei einem KI-Chat, der eigene MCP-Verbindungen unterstützt bei Arbeits- oder Organisationskonten gegebenenfalls die Freigabe einer administrierenden Person In Claude findest du den Grünerator im Verzeichnis (siehe Claude). Alle anderen Anwendungen verbinden sich über diese Server-Adresse: Ältere Anleitungen nennen zusätzlich /mcp oder /v2. Diese Adressen werden weiterhin weitergeleitet; für eine neue Verbindung genügt die Adresse oben."
   },
   {
     "url": "/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden",
@@ -2667,7 +2831,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Deine eigenen Inhalte",
     "anchor": "#deine-eigenen-inhalte",
     "category": "Guides",
-    "text": "Weil die Verbindung an deinem Konto hängt, erreicht dein Assistent auch das, was im Grünerator dir gehört: Dokumente, Tabellen und Präsentationen, Boards und Aufgaben, Notebooks, Projekte und Medien — je nachdem, wozu du beim Verbinden zugestimmt hast. „Liste meine Notebooks auf\" „Was steht in meinem Wahlkampf-Notebook zur Verkehrswende?\" „Welche Aufgaben sind bei mir noch offen?\" „Leg mir ein Dokument mit einer Rede zum Thema X an\" Beim Notebook bekommst du eine belegte Antwort samt Quellenliste zurück. Die Suche im Parteikorpus liefert dagegen die gefundenen Textstellen und keine fertig formulierte Antwort — die schreibt dein KI-Assistent selbst daraus. Das ist der Unterschied zum Grünerator-Chat, der die Synthese übernimmt. Aktionen, die etwas löschen oder nach außen sichtbar machen, fragen immer zuerst nach. Erst nach deinem Ja werden sie ausgeführt."
+    "text": "Weil die Verbindung an deinem Konto hängt, erreicht dein Assistent auch das, was im Grünerator dir gehört: Dokumente, Tabellen und Präsentationen, Boards und Aufgaben, Notebooks, Projekte und Medien — je nachdem, wozu du beim Verbinden zugestimmt hast. „Liste meine Notebooks auf\" „Was steht in meinem Wahlkampf-Notebook zur Verkehrswende?\" „Welche Aufgaben sind bei mir noch offen?\" „Leg mir ein Dokument mit einer Rede zum Thema X an\" Beim Notebook bekommst du eine belegte Antwort samt Quellenliste zurück. Die Suche im Parteikorpus liefert dagegen die gefundenen Textstellen und keine fertig formulierte Antwort — die schreibt dein KI-Assistent selbst daraus. Das ist der Unterschied zum Grünerator-Chat, der die Synthese übernimmt. Wolke-Ordner liest dein Assistent nur, wenn du es für den Ordner unter Einstellungen → Wolke & Grüne Tools mit Über MCP abrufbar eingeschaltet hast (so geht's). „Was liegt in meinem Wolke-Ordner Anträge?\" Aktionen, die etwas löschen oder nach außen sichtbar machen, fragen immer zuerst nach. Erst nach deinem Ja werden sie ausgeführt."
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
@@ -2910,388 +3074,124 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Sally ist verbunden, wird im Chat aber nicht genutzt: Prüfe Aktiv und wähle Sally ausdrücklich über die @-Vorschläge aus. Die Anmeldung öffnet sich nicht: Erlaube Pop-ups für den Grünerator und starte Verbinden erneut. Der Token wird abgelehnt: Prüfe Vollständigkeit und Ablaufdatum. Verwende den Token aus Integrationen → MCP ohne Bearer im Grünerator-Feld. „Token erstellen“ fehlt oder Sally MCP ist deaktiviert: Lass die Freigabe im Sally-Unternehmenskonto durch eure Administration prüfen. Das Gespräch wird nicht gefunden: Prüfe Titel, Zeitraum, Unternehmenskonto und deinen Zugriff direkt in Sally. Suche zunächst nach wenigen markanten Stichwörtern. Die Zusammenfassung lässt einen wichtigen Punkt aus: Bitte ausdrücklich um Prüfung des Transkripts und um eine Belegstelle."
   },
   {
-    "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
-    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
-    "heading": "Wie plane ich Aufgaben mit einem Board?",
+    "url": "/docs/guides/videos",
+    "pageTitle": "Videoguides",
+    "heading": "Videoguides",
     "anchor": "",
     "category": "Guides",
-    "text": "Mit einem Board plant ihr Aufgaben für eine Kampagne oder Redaktion. Spalten zeigen den Stand, Karten enthalten die Aufgaben. Der Grünerator kann bei Recherche und Entwürfen mitarbeiten."
+    "text": "Jedes Video dauert etwa eine Minute und zeigt eine Funktion am echten Bildschirm. Die Videos haben eingeblendete Untertitel, die Stimme ist mit Grünerator Voice KI-generiert. Zum Guide Zum Guide Zum Guide Zum Guide"
   },
   {
-    "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
-    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
-    "heading": "Auf dem Handy",
-    "anchor": "#auf-dem-handy",
-    "category": "Guides",
-    "text": "In der App öffnet ein Board den vollen Editor — dieselbe Oberfläche wie im Browser, nur ohne Menüleiste drumherum. Karten verschieben, Spalten anlegen, Grünerator-Spalten einrichten: alles geht direkt vom Handy aus."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
-    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
-    "heading": "Aufgaben im Projektchat finden",
-    "anchor": "#aufgaben-im-projektchat-finden",
-    "category": "Guides",
-    "text": "Wenn ein Board mit deinem Projekt geteilt ist, kannst du im Projektchat fragen: „Welche offenen Karten gibt es auf unseren Boards?“ Der Chat sucht in den offenen Aufgaben der Boards dieses Projekts."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
-    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
-    "heading": "Den Grünerator in einer Karte fragen",
-    "anchor": "#den-grünerator-in-einer-karte-fragen",
-    "category": "Guides",
-    "text": "Schreib in einem Kartenkommentar @Grünerator und dahinter deinen Auftrag. Die Antwort erscheint als Kommentar an derselben Karte — der Zusammenhang bleibt also dort, wo die Aufgabe steht. „@Grünerator recherchier den aktuellen Stand beim Radwegeausbau und fass das kurz zusammen.\" Standardmäßig antwortet er als Kommentar. Sagst du ausdrücklich, dass etwas anderes herauskommen soll, erzeugt er stattdessen ein eigenes Dokument und hängt es an die Karte, etwa mit „…und mach eine Tabelle daraus“. Genauso entstehen eine Präsentation, ein Dokument oder neue Karten („…leg daraus Aufgaben an“). Tabellen, Präsentationen und Aufgabenlisten entstehen nur, wenn du sie ausdrücklich nennst. Das ist Absicht: Wer nur eine Frage stellt, soll eine Antwort bekommen und nicht ungefragt ein neues Dokument. Beim Erledigen bearbeitet er nur die Karten, die reine Text- und Recherchearbeit sind; Karten für Menschen (Termine, Druck, Absprachen) bleiben liegen. Baut ein Schritt auf einem anderen auf, wartet er, bis der vorige fertig ist, und liest dessen Ergebnis mit. Scheitert ein Schritt, brechen die darauf aufbauenden ab. Jedes Ergebnis landet an seiner eigenen Karte."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
-    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
-    "heading": "Den Grünerator in einer Karte fragen",
-    "anchor": "#den-grünerator-in-einer-karte-fragen",
-    "category": "Guides",
-    "text": "Erzeugte Dokumente erben die Freigabe des Boards. Wer das Board sehen darf, sieht auch das Ergebnis — du musst nichts zusätzlich freigeben."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
-    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
-    "heading": "Fertige Aufgaben",
-    "anchor": "#fertige-aufgaben",
-    "category": "Guides",
-    "text": "Reicht keine davon, gibst du stattdessen eine eigene Anweisung ein. Bei Recherche-Aufgaben sucht der Grünerator zuerst und formuliert danach — er schreibt nicht aus dem Gedächtnis. Bei zitierten Recherchen bekommst du die Quellen mitgeliefert; prüf sie, bevor etwas nach außen geht."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
-    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
-    "heading": "Grünerator-Spalten",
-    "anchor": "#grünerator-spalten",
-    "category": "Guides",
-    "text": "Eine Grünerator-Spalte ist eine Spalte, die selbst arbeitet. Du richtest sie einmal ein, und danach durchläuft jede Karte drei Schritte: Quelle → KI-Schritt → Ergebnis. Quelle — woher der Inhalt kommt: aus der Karte selbst, von einer Webadresse oder aus einem Social-Media-Beitrag. KI-Schritt — was damit geschehen soll. Entweder eine der fertigen Aufgaben (unten) oder eine eigene Anweisung. Ergebnis — was dabei herauskommt: ein Kommentar, ein Dokument, eine Tabelle, eine Präsentation oder eine E-Mail. Das Ganze lässt sich auch nach Zeitplan laufen lassen — etwa jeden Montagmorgen."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen",
-    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
-    "heading": "So geht’s",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "Lege in Office ein Leeres Board an. Erstelle die Spalten Ideen, In Arbeit und Fertig. Lege für jede Aufgabe eine Karte an. Ergänze eine Beschreibung und weise sie jemandem zu. Ziehe Karten in die jeweils passende Spalte, wenn sich der Stand ändert."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
-    "pageTitle": "Eigenes Notebook",
-    "heading": "Eigenes Notebook",
+    "url": "/docs/guides/weitere-tools/text-vertonen",
+    "pageTitle": "Wie vertone ich einen Text?",
+    "heading": "Wie vertone ich einen Text?",
     "anchor": "",
     "category": "Guides",
-    "text": "In etwa zehn Minuten legst du ein eigenes Notebook an, das eure Dokumente bündelt und ihren Inhalt im Grünerator durchsuchbar macht — für Anträge, Beschlüsse, Programme oder Pressemitteilungen. Du brauchst dafür ein paar Dateien."
+    "text": "Mit Grünerator Voice verwandelst du Text in eine Audiodatei. Du kannst damit eine Vorlesefassung, eine Ansage für den Anrufbeantworter oder eine Audiodeskription erstellen. Am Ende kannst du das Ergebnis anhören, herunterladen oder per Link teilen."
   },
   {
-    "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
-    "pageTitle": "Eigenes Notebook",
-    "heading": "Ein eigenes Notebook anlegen",
-    "anchor": "#ein-eigenes-notebook-anlegen",
+    "url": "/docs/guides/weitere-tools/text-vertonen",
+    "pageTitle": "Wie vertone ich einen Text?",
+    "heading": "Damit die Aufnahme natürlich klingt",
+    "anchor": "#damit-die-aufnahme-natürlich-klingt",
     "category": "Guides",
-    "text": "Editor öffnen. Im Arbeiten-Tab steht neben „Zuletzt\" der Knopf „Neu erstellen\"; dort wählst du Notebook, und der Editor öffnet sich (/notebooks/neu). Deine fertigen Notebooks findest du danach unter Projekte im Abschnitt „Deine Notebooks\". Dateien hochladen. Der Editor führt dich durch drei Schritte: Quellen → Details → Überprüfen. Im ersten wählst du die Kachel Dateien hochladen und ziehst deine Dokumente ins Fenster oder suchst sie im Dateibrowser. Sie sammeln sich als Vorschau „Bereit zum Hochladen\", wo du einzelne wieder entfernen kannst, dann startest du mit „Hochladen\". Angenommen werden PDF, DOCX, PPTX, TXT, MD, Tabellen (CSV, XLSX, XLS, ODS) und Bilder (PNG, JPG, AVIF), bis 50 MB pro Datei. Ältere Formate wie .doc oder .odt speicherst du vorher einmal als PDF. Pro Notebook kannst du bis zu 1.000 Dokumente aufnehmen. Tabellen werden bis zu 20.000 Zeilen eingelesen, ausgeblendete Blätter bleiben außen vor. Bilder werden per Texterkennung verarbeitet. Name, Beschreibung, Labels. Den Namen schlägt der Editor aus deiner ersten Datei vor; du kannst ihn überschreiben."
+    "text": "Schreibe fürs Ohr. Kurze Sätze und klare Übergänge lassen sich leichter verstehen als verschachtelte Schriftsprache. Schreibe Abkürzungen aus. Aus „OV“, „z. B.“ oder einer Webadresse entsteht sonst nicht immer die gewünschte Aussprache. Prüfe Eigennamen besonders sorgfältig. Bei ungewöhnlichen Namen kann eine lautnahe Schreibweise helfen. Höre das Ergebnis danach noch einmal vollständig an. Nutze Pausen gezielt. Eine Pause zwischen Begrüßung, Information und Kontaktmöglichkeit macht besonders Anrufbeantworter-Ansagen verständlicher. Kontrolliere KI-Entwürfe. Der Entwurfsassistent hilft beim Formulieren, kennt aber nicht automatisch eure tatsächlichen Erreichbarkeiten oder Kontaktdaten."
   },
   {
-    "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
-    "pageTitle": "Eigenes Notebook",
-    "heading": "Ein eigenes Notebook anlegen",
-    "anchor": "#ein-eigenes-notebook-anlegen",
-    "category": "Guides",
-    "text": "Die Beschreibung ist optional, hilft aber später beim Wiederfinden — genau wie die bis zu zehn frei wählbaren Labels. Erstellen. Im dritten Schritt siehst du die Zusammenfassung. „Notebook erstellen\" wird aktiv, sobald ein Name steht und mindestens ein Dokument hochgeladen ist. Danach landest du direkt im Bearbeiten-Bereich. Das Hochladen ist sofort durch; damit der Inhalt durchsuchbar wird, läuft die Indexierung im Hintergrund weiter (erkennbar am Hinweis „Wird verarbeitet…\"). Du kannst das Notebook trotzdem schon erstellen und benutzen — neue Dokumente tauchen in den Antworten auf, sobald sie fertig sind. Beim Erstellen gehört das Notebook nur dir. Du kannst die Sichtbarkeit später ändern."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
-    "pageTitle": "Eigenes Notebook",
-    "heading": "Im Marktplatz listen",
-    "anchor": "#im-marktplatz-listen",
-    "category": "Guides",
-    "text": "Schalte im Modus Mit Anmeldung zusätzlich Auf „Öffentlich“ listen ein. Bestätige, dass du die Daten besitzt oder die Rechte zur Veröffentlichung hast oder dass die Inhalte öffentlich verfügbar sind. Der Eintrag ist anschließend im Marktplatz auffindbar. Du kannst stattdessen im Marktplatz über + → Element hinzufügen beginnen. Gemerkte, geteilte und eigene Notebooks findest du unter Projekte → Deine Notebooks wieder. Im Chat wählst du geteilte Notebooks mit @ aus."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
-    "pageTitle": "Eigenes Notebook",
-    "heading": "Notebook teilen",
-    "anchor": "#notebook-teilen",
-    "category": "Guides",
-    "text": "Nach dem Anlegen gehört das Notebook dir. Du kannst es einem Team zur Verfügung stellen oder es für angemeldete Personen deines Landes freigeben. Öffne im Browser Projekte → Deine Notebooks. Klicke im Drei-Punkte-Menü des eigenen Notebooks auf Bearbeiten. Klicke oben rechts auf Teilen. Hier stellst du die Sichtbarkeit ein. Über das Teilen-Menü direkt an der Notebook-Karte kannst du alternativ den Link kopieren oder das Notebook zu einem Projekt hinzufügen. Wähle Privat, Mit Projekten geteilt oder Mit Anmeldung. Bei Mit Anmeldung ist das Notebook für eingeloggte Personen aus deinem Land sichtbar. Bei einer Projektfreigabe wählst du die Projekte und legst fest, wer das Notebook bearbeiten darf. Das kannst du auf dich, auf die Projekt-Admins oder auf alle Mitglieder der ausgewählten Projekte begrenzen."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
-    "pageTitle": "Eigenes Notebook",
-    "heading": "Weitere Quellen einbinden",
-    "anchor": "#weitere-quellen-einbinden",
-    "category": "Guides",
-    "text": "Du kannst bestehende Quellen im Notebook-Editor ergänzen und unter Alle Quellen aktualisieren erneut einlesen. Die Anbindung dieser Quellen ist experimentell. Aus der Wolke verbinden: Wähle eine eingerichtete Freigabe und den gewünschten Ordner. Unterordner einbeziehen liest auf Wunsch auch seine Unterordner ein. Fehlgeschlagene Dateien zeigt der Grünerator mit Grund an. Aus Docs importieren: Wähle die vorhandenen Dokumente aus, deren Text durchsuchbar werden soll. Von einer Website: Gib die Adresse einer WordPress-Website ein und wähle Beiträge, Seiten oder Rubriken aus. Bei anderen Websites kannst du heruntergeladene Dokumente hochladen."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
-    "pageTitle": "Eigenes Notebook",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Marktplatz nutzen Ein gelöschtes Notebook wiederherstellen Wie binde ich die Grüne Wolke ein? — Voraussetzung, um Wolke-Ordner anzuhängen Landesverband-Rezepte — Österreich: vorgefertigte Wissensdatenbank der Grünen Österreich"
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/eigenes-notebook-erstellen",
-    "pageTitle": "Eigenes Notebook",
-    "heading": "Wenn etwas nicht klappt",
-    "anchor": "#wenn-etwas-nicht-klappt",
-    "category": "Guides",
-    "text": "Eine Quelle ist rot als „Nicht durchsuchbar“ markiert? Lies den Grund in der Dokumentenliste. Bei einer leeren oder beschädigten Datei lade eine lesbare Fassung erneut hoch. Ein gescanntes oder großes PDF braucht möglicherweise länger für die Texterkennung und Indexierung. „Teilen“ fehlt im Editor? Der Dialog zur Sichtbarkeit steht der Person zur Verfügung, der das Notebook gehört. Das Notebook erscheint nicht im Marktplatz? Kontrolliere die Listung und die Rechtebestätigung. Der Marktplatz berücksichtigt das Land des Kontos."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/im-projekt-chatten",
-    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
-    "heading": "Wie nutze ich Projektwissen im Chat?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Im Projektchat kannst du aus gemeinsamen Beschlüssen, Dateien oder Notebooks einen Entwurf machen."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/im-projekt-chatten",
-    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
-    "heading": "Entscheiden, wer den Chat sieht",
-    "anchor": "#entscheiden-wer-den-chat-sieht",
-    "category": "Guides",
-    "text": "Unter dem Eingabefeld ist Im Projekt teilen beim Start eingeschaltet. So können die Projektmitglieder den Chat öffnen und darin weiterschreiben. Schalte die Freigabe vor dem Senden aus, wenn du den Entwurf zunächst für dich behalten willst. Dein privater Projektchat kann weiterhin Projektwissen verwenden. Geteilt: Privat:"
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/im-projekt-chatten",
-    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
-    "heading": "Ergebnisse im Projekt ablegen",
-    "anchor": "#ergebnisse-im-projekt-ablegen",
-    "category": "Guides",
-    "text": "Bitte im geteilten Projektchat zum Beispiel „Lege die Einladung als Doc an“. Das erstellte Doc erscheint im Chat und im Projekt. Im Beispiel steht die Einladung danach unter Dateien. Für Aufgaben kannst du fragen „Welche offenen Karten gibt es auf unseren Boards?“. Der Projektchat sucht dann in den offenen Aufgaben der Projekt-Boards."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/im-projekt-chatten",
-    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
-    "heading": "Im Projekt chatten",
-    "anchor": "#im-projekt-chatten",
-    "category": "Guides",
-    "text": "Öffne dein Projekt und klicke auf Neuen Chat im Projekt starten. Die Projektanweisungen laufen mit. Entscheide vor dem Senden, wer das Gespräch sehen darf. Stelle eine Frage oder gib einen Schreibauftrag. Wähle bei Bedarf das genaue Notebook oder Rezept per @. Prüfe die Fundstellen und lege das Ergebnis bei Bedarf im Projekt ab."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/im-projekt-chatten",
-    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
-    "heading": "Mit Projektwissen arbeiten",
-    "anchor": "#mit-projektwissen-arbeiten",
-    "category": "Guides",
-    "text": "Die Klima-AG hat ihre Beschlüsse als Notebook geteilt und ein Rezept für Einladungen hinterlegt. Eine mögliche Anfrage lautet: Fasse die Beschlüsse aus unserem Notebook „Klima-AG – Beschlüsse“ zusammen und entwirf daraus eine Einladung zum nächsten Treffen. Nenne die Quellen für die Beschlüsse. Du kannst das Notebook auch über @ und die Datei oder den gespeicherten Text über @docs („Dokument einfügen“) auswählen. Geteilte Notebooks findest du unter Notebooks → aus deinen Projekten. Bei einer fehlenden Quelle zeigt dir der Abschnitt Dateien, ob eine Datei bereits durchsuchbar ist. Wenn ein bestimmtes Rezept gelten soll, wähle es ausdrücklich per @. In einem Projekt mit eingestelltem Landesverband kannst du auch dessen Rezepte und Wissensdatenbank verwenden."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/im-projekt-chatten",
-    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Projekt erstellen und andere einladen Dateien im Chat auswerten Erinnerungen im Projekt verwalten Landesverband fürs Projekt einstellen"
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/inhalte-wiederherstellen",
-    "pageTitle": "Wie stelle ich gelöschte Inhalte wieder her?",
-    "heading": "Wie stelle ich gelöschte Inhalte wieder her?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Was du im Grünerator löschst, ist nicht sofort weg: Es liegt zunächst 30 Tage im Papierkorb. Bis dahin kannst du es wiederherstellen; danach wird es endgültig gelöscht. Du erreichst den Papierkorb über dein Konto-Menü unten in der Seitenleiste (Papierkorb), über Zuletzt auf der Startseite oder in den Einstellungen."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/inhalte-wiederherstellen",
-    "pageTitle": "Wie stelle ich gelöschte Inhalte wieder her?",
-    "heading": "Endgültig löschen",
-    "anchor": "#endgültig-löschen",
-    "category": "Guides",
-    "text": "Endgültig löschen entfernt ihn sofort und ohne Rückweg. Papierkorb leeren löscht alles darin endgültig. Solange ein Inhalt im Papierkorb liegt, ist er für alle anderen unsichtbar: Er taucht in keiner Liste und keiner Suche auf, und öffentliche Links darauf funktionieren nicht mehr. Nach dem Wiederherstellen sind Freigaben wieder nutzbar. Eine gelöschte Website kommt als unveröffentlichter Entwurf zurück und muss erneut veröffentlicht werden."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/inhalte-wiederherstellen",
-    "pageTitle": "Wie stelle ich gelöschte Inhalte wieder her?",
-    "heading": "Im Papierkorb wiederherstellen",
-    "anchor": "#im-papierkorb-wiederherstellen",
-    "category": "Guides",
-    "text": "Öffne den Papierkorb und grenze die Liste bei Bedarf nach Inhaltstyp ein. Suche den Eintrag. Das Datum zeigt dir, wann er endgültig gelöscht wird. Wähle Wiederherstellen. Du findest den Inhalt danach wieder am bisherigen Ort."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/inhalte-wiederherstellen",
-    "pageTitle": "Wie stelle ich gelöschte Inhalte wieder her?",
-    "heading": "Rückgängig direkt nach dem Löschen",
-    "anchor": "#rückgängig-direkt-nach-dem-löschen",
-    "category": "Guides",
-    "text": "Nach dem Löschen erscheint kurz eine Meldung „… wurde in den Papierkorb verschoben.\" mit der Schaltfläche Rückgängig. Ein Klick darauf holt den Inhalt sofort zurück — der Umweg über den Papierkorb ist dann nicht nötig."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/inhalte-wiederherstellen",
-    "pageTitle": "Wie stelle ich gelöschte Inhalte wieder her?",
-    "heading": "Was nicht im Papierkorb landet",
-    "anchor": "#was-nicht-im-papierkorb-landet",
-    "category": "Guides",
-    "text": "Leere Chats ohne eine einzige Nachricht werden sofort gelöscht — es gibt nichts wiederherzustellen. Der Chat an einem Dokument wird beim Löschen sofort geleert. Geschützt ist hier das Dokument selbst: Löschst du das Dokument, landet es im Papierkorb."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/magic-search-in-notebooks-nutzen",
-    "pageTitle": "Wie nutze ich Magic Search in einem Notebook?",
-    "heading": "Wie nutze ich Magic Search in einem Notebook?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Mit Magic Search findest du passende Quellen oder lässt Fragen aus einem Notebook beantworten, ohne Suche oder Chat zu wählen."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/magic-search-in-notebooks-nutzen",
-    "pageTitle": "Wie nutze ich Magic Search in einem Notebook?",
-    "heading": "Damit du schneller zum Ziel kommst",
-    "anchor": "#damit-du-schneller-zum-ziel-kommst",
-    "category": "Guides",
-    "text": "Quellen finden: Nutze kurze Begriffe wie Hitzeschutz, Mietendeckel oder Radverkehr. Das zeigt Originalquellen und Fundstellen ohne KI. Treffer eingrenzen: Nutze über der Liste Suchart, Sortierung, Zeitraum und — wenn vorhanden — Personen. Rechts wechselst du zwischen Kacheln und Liste. Inhalte verstehen: Stelle eine ausformulierte Frage, wenn du eine Erklärung, Zusammenfassung oder Gegenüberstellung möchtest. Exakt arbeiten: Fragen nach der Zahl der Quellen, nach Seitenzahlen oder danach, wie oft ein Begriff vorkommt, beantwortet der Chat aus allen Quellen. Eine bestimmte Seite liest er nach, wenn du Dokument und Seite nennst, zum Beispiel „Was steht auf Seite 3 der Satzung?“."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/magic-search-in-notebooks-nutzen",
-    "pageTitle": "Wie nutze ich Magic Search in einem Notebook?",
+    "url": "/docs/guides/weitere-tools/text-vertonen",
+    "pageTitle": "Wie vertone ich einen Text?",
     "heading": "So geht's",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Notebook öffnen. Gehe zu Notebooks und öffne das Notebook Berlin. Im Tab Chat findest du das Eingabefeld. Magic Search auswählen. Klicke rechts im Eingabefeld auf den aktuellen Antwortmodus und wähle Magic Search. Der Modus ist als „Empfohlen“ gekennzeichnet und passt sich deiner Eingabe an. Mit Stichworten suchen. Gib Hitzeschutz ein. Beim Tippen erscheinen passende Beschlüsse, Pressemitteilungen, Wahlprogramme und Wahlprüfsteine. Die Treffer kommen direkt aus den Quellen — ohne KI-Zusammenfassung. Volltext und Fundstellen lesen. Klicke auf eine Trefferkarte. Der Volltext öffnet sich im Notebook: relevante Textstellen sind farbig hinterlegt und nummeriert, der Suchbegriff ist darin fett markiert. Rechts stehen alle relevanten Stellen. Klicke sie an oder nutze „Vorherige Stelle“ und „Nächste Stelle“. „Im Web öffnen“ führt zum Original, „Ergebnisse“ zurück. Darunter bringen dich zwei Buttons mit dem Dokument in den Chat: „Mit KI zusammenfassen“ startet einen neuen Chat und lässt das Dokument gleich zusammenfassen. „Im Chat besprechen“ hängt es an einen neuen Chat, und du stellst deine Fragen selbst."
+    "text": "Voice öffnen. Öffne im Bereich Arbeiten unter Mehr Produktivität mit dem Grünerator die Kachel Vertonen & transkribieren. Direkt erreichbar ist das Werkzeug auch unter /voice. Text einfügen und für das Hören prüfen. Trage in das Textfeld den Text ein, der gesprochen werden soll. Voice liest grundsätzlich das vor, was dort steht. Schreibe deshalb Abkürzungen aus und entferne Links, Fußnoten oder Zeichen, die nicht mitgesprochen werden sollen. Wenn du noch keinen fertigen Text hast, klicke unter dem Textfeld auf „Text mit KI entwerfen“ (auf dem Handy das Funkel-Symbol). Je nach Aufnahmeart fragt der Grünerator nach den nötigen Angaben und setzt anschließend einen Entwurf in das Textfeld. Der Entwurf wird noch nicht vertont: Lies ihn vollständig durch und korrigiere Namen, Telefonnummern, Uhrzeiten und Aussprache. Liegt der Text schon als Datei vor, etwa ein Antrag oder eine Pressemitteilung, klicke auf „Datei einfügen“ (auf dem Handy das Dokument-Symbol) und wähle eine PDF- oder Word-Datei (DOCX). Der Text landet an der Stelle des Cursors."
   },
   {
-    "url": "/docs/guides/wissen-projekte/magic-search-in-notebooks-nutzen",
-    "pageTitle": "Wie nutze ich Magic Search in einem Notebook?",
+    "url": "/docs/guides/weitere-tools/text-vertonen",
+    "pageTitle": "Wie vertone ich einen Text?",
     "heading": "So geht's",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "In beiden Fällen bleibt das Dokument für das ganze Gespräch angehängt, auch für Folgefragen. Eine Frage stellen. Formuliere stattdessen eine vollständige Frage, zum Beispiel: Magic Search erkennt die Frage am Satzbau oder Fragezeichen. Der Button „Suchen“ wird zu „Nachricht senden“; beim Absenden öffnet sich die Unterhaltung in einem neuen Browser-Tab. Deine Trefferliste bleibt im bisherigen Tab erhalten."
+    "text": "Seitenzahlen, am Zeilenende getrennte Wörter und Zeilenumbrüche aus dem Layout räumt Voice dabei auf; Kopf- und Fußzeilen, Fußnoten und Tabellen prüfst du selbst. Ist die Datei länger als das, was ins Textfeld passt, fügt Voice nur den Anfang ein und sagt dir, wie viel fehlt. Pausen setzen. Setze den Cursor an die gewünschte Stelle und klicke auf „Pause einfügen“ (auf dem Handy das Pause-Symbol). Im Text erscheint [Pause]; in der fertigen Aufnahme dauert diese Pause eine halbe Sekunde. Für eine längere Pause kannst du die Schaltfläche mehrfach verwenden. Einstellungen prüfen. Unter dem Textfeld steht in einer Zeile, was gerade eingestellt ist, zum Beispiel „Vorlesefassung · Männlich 1 · Normal“. Klicke darauf, um die Einstellungen aufzuklappen (auf dem Handy öffnen sie sich von unten): Art der Aufnahme: Vorlesefassung macht aus einem geschriebenen Text eine Hörfassung und ist voreingestellt. Anrufbeantworter erstellt eine Ansage für ein Büro, eine Ortsgruppe oder ein Abgeordnetenbüro. Audiodeskription beschreibt ein Sharepic, Plakat oder Video für Menschen, die es nicht sehen. Die Art ändert die Hinweise im Textfeld und die erlaubte Textlänge."
   },
   {
-    "url": "/docs/guides/wissen-projekte/magic-search-in-notebooks-nutzen",
-    "pageTitle": "Wie nutze ich Magic Search in einem Notebook?",
+    "url": "/docs/guides/weitere-tools/text-vertonen",
+    "pageTitle": "Wie vertone ich einen Text?",
+    "heading": "So geht's",
+    "anchor": "#so-gehts",
+    "category": "Guides",
+    "text": "Stimme: Mit dem Lautsprecher neben der Auswahl hörst du eine Probe. Tempo: „Langsam“, „Normal“ oder „Schnell“. Neben der Schaltfläche „Vertonen“ zeigt Voice während des Schreibens die ungefähr erwartete Audiodauer an. Audio erzeugen. Klicke auf „Vertonen“ und warte, bis die Aufnahme fertig ist. Längere Vorlesefassungen teilt Voice automatisch in mehrere Abschnitte und setzt sie wieder zu einer Datei zusammen. Ergebnis prüfen und verwenden. Spiele die Aufnahme zuerst direkt im Browser ab. Über „Herunterladen“ wählst du das passende Format: MP3 eignet sich für Messenger, Websites und Podcasts. Telefon-WAV ist für Telefonanlagen wie Fritz!Box, Asterisk und 3CX vorbereitet. Mit „Link kopieren“ teilst du eine abspielbare Version. Das Ergebnis wird außerdem automatisch in der Mediathek gespeichert; über „Zuletzt vertont“ findest du es später wieder. Änderst du danach Text oder Einstellungen, weist Voice darauf hin — mit „Neu vertonen“ entsteht eine aktualisierte Datei."
+  },
+  {
+    "url": "/docs/guides/weitere-tools/text-vertonen",
+    "pageTitle": "Wie vertone ich einen Text?",
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Ein Notebook teilen Wie erstelle ich ein eigenes Notebook? — eigene Dokumente durchsuchbar machen"
+    "text": "Aus deinem Notebook einen Podcast erstellen Barrierefreiheit — Inhalte für möglichst viele Menschen zugänglich machen Deine Daten im Grünerator — wie der Grünerator mit Inhalten und Daten umgeht"
   },
   {
-    "url": "/docs/guides/wissen-projekte/magic-search-in-notebooks-nutzen",
-    "pageTitle": "Wie nutze ich Magic Search in einem Notebook?",
+    "url": "/docs/guides/weitere-tools/text-vertonen",
+    "pageTitle": "Wie vertone ich einen Text?",
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Keine Treffer? Probiere weniger oder andere Begriffe und entferne Filter. Falscher Weg erkannt? Wähle über den Modus-Schalter Manuell, wenn du nur die Quellen sehen willst. Eine ausformulierte Frage startet immer den Chat. Antwort statt Originalquelle? Prüfe die angegebenen Fundstellen. KI-generierte Antworten können ungenau sein; Zahlen und Zitate solltest du immer in der Quelle kontrollieren."
+    "text": "„Vertonen“ ist ausgegraut? Das Textfeld ist leer oder eine Aufnahme wird bereits erzeugt. Der Text wird an einer Stelle falsch gesprochen? Ändere die Schreibweise im Textfeld und erzeuge eine neue Aufnahme. Satzzeichen und ausgeschriebene Begriffe helfen bei Betonung und Aussprache. „Datei einfügen“ klappt nicht? Unterstützt werden PDF und DOCX mit höchstens 20 Seiten. Eine ODT-Datei speicherst du vorher als PDF oder DOCX. Der Text ist zu lang? Beachte den Zeichenzähler unter dem Textfeld. Die Vorlesefassung erlaubt bis zu 24.576 Zeichen; Anrufbeantworter und Audiodeskription haben niedrigere, in der Oberfläche angezeigte Grenzen. Das Tagesbudget ist aufgebraucht? Voice zeigt nach einer Aufnahme die verbleibenden Bäume an. Neue Vertonungen sind wieder möglich, sobald das tägliche Budget zurückgesetzt wurde. Der Download schlägt fehl? Die Aufnahme bleibt in der Mediathek gespeichert. Öffne „Zuletzt vertont“ und versuche den Download dort erneut."
   },
   {
-    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "url": "/docs/guides/weitere-tools/texte-dokumente-uebersetzen",
+    "pageTitle": "Wie übersetze ich Texte und Dokumente?",
+    "heading": "Wie übersetze ich Texte und Dokumente?",
     "anchor": "",
     "category": "Guides",
-    "text": "Am Ende hast du ein Projekt, in dem du Dateien und Notebooks ablegst, mit Chats darauf zugreifst und bei Bedarf andere Menschen einlädst. Es gibt nur eine Art von Projekt: Du legst es immer auf demselben Weg an, nutzt es allein oder mit anderen und kannst jederzeit Mitglieder einladen."
+    "text": "Der Übersetzer überträgt eingegebenen Text oder eine vollständige Datei mit DeepL in eine andere Sprache. Das Grünen-Glossar wird automatisch verwendet, wenn für das gewählte Sprachpaar eines hinterlegt ist."
   },
   {
-    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Austausch: Beiträge, Kommentare und Erwähnungen",
-    "anchor": "#austausch-beiträge-kommentare-und-erwähnungen",
+    "url": "/docs/guides/weitere-tools/texte-dokumente-uebersetzen",
+    "pageTitle": "Wie übersetze ich Texte und Dokumente?",
+    "heading": "Ein vollständiges Dokument übersetzen",
+    "anchor": "#ein-vollständiges-dokument-übersetzen",
     "category": "Guides",
-    "text": "Sobald außer dir noch andere im Projekt sind oder es bereits etwas zu besprechen gibt, erscheint unter den Chats der Abschnitt Austausch. Dort schreibst du über + Beiträge, teilst Inhalte mit einer Notiz und kommentierst. Suchen kannst du im Austausch über „…“ → „Im Austausch suchen“. Klicke auf + neben Austausch. Der Beitragseditor öffnet sich. Schreibe deinen Text, hänge bei Bedarf über „Dateien“ Anhänge an und klicke auf „Posten“. Ein Beitrag darf bis zu 5.000 Zeichen und zehn Dateien mit jeweils höchstens 25 MiB enthalten; auch ein Beitrag nur mit Dateien ist möglich. Über „Aus meinen Inhalten“ hängst du einen vorhandenen Inhalt an deinen Entwurf. Mit „Posten“ veröffentlichst du ihn im Austausch. Bei einem Eintrag im Wissen holt „Im Austausch besprechen“ ihn in den Austausch, damit ihr darüber schreiben könnt. Über die Sprechblase unter einem Beitrag öffnest du die Kommentare. Schreibe ins Feld „Kommentieren …“ und klicke auf „Senden“. Auf vorhandene Kommentare kannst du antworten; Antworten werden als Thread zusammengefasst. Kommentare dürfen bis zu 2.000 Zeichen enthalten. Über das Stecknadel-Symbol können Admins bis zu drei Einträge anheften."
+    "text": "Wechsle oben zum Bereich „Dokument“. Klicke auf „Datei auswählen oder hierher ziehen“ oder ziehe die Datei in das Upload-Feld. Unterstützt werden unter anderem Word-, PowerPoint-, Excel-, PDF-, Text-, HTML-, Untertitel- und Bilddateien; die vollständige Liste steht direkt unter dem Feld. Die Datei darf höchstens 30 MB groß sein. Wähle Ausgangssprache und Zielsprache. Wenn für die Zielsprache ein Grünen-Glossar vorhanden ist, musst du die Ausgangssprache ausdrücklich auswählen. „Automatisch erkennen“ ist dann deaktiviert und die Oberfläche erklärt den Grund. Bei einer PDF-Datei kannst du zusätzlich „Als bearbeitbare Word-Datei (.docx) ausgeben“ auswählen. Ohne diese Option bleibt das Ausgabeformat eine PDF. Klicke auf „Dokument übersetzen“. Die Seite zeigt den Fortschritt und gegebenenfalls die geschätzte Restzeit an. Sobald „Fertig“ erscheint, klicke auf „Herunterladen“. Der Dateiname wird automatisch für die übersetzte Fassung angepasst. Dokumente werden von DeepL mit mindestens 50.000 Zeichen abgerechnet. Der Übersetzer zeigt dein verbleibendes tägliches Baum-Budget direkt auf der Seite an; 20.000 Zeichen entsprechen einem Baum."
   },
   {
-    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Austausch: Beiträge, Kommentare und Erwähnungen",
-    "anchor": "#austausch-beiträge-kommentare-und-erwähnungen",
+    "url": "/docs/guides/weitere-tools/texte-dokumente-uebersetzen",
+    "pageTitle": "Wie übersetze ich Texte und Dokumente?",
+    "heading": "Einen Text übersetzen",
+    "anchor": "#einen-text-übersetzen",
     "category": "Guides",
-    "text": "Eine weitere Anheftung löst die älteste. Angeheftete Einträge stehen im Austausch oben. Die anderen Mitglieder bekommen eine Benachrichtigung, wenn jemand einen Beitrag schreibt oder einen Inhalt teilt. Tippe @ und wähle eine Person aus der Liste, um sie gezielt anzusprechen. Sie bekommt eine eigene Benachrichtigung. Mit @alle benachrichtigst du alle Mitglieder des Projekts. Antwortest du auf einen Kommentar, ist die Person, der du antwortest, schon erwähnt. Wie viele Benachrichtigungen du bekommst und welche auch per E-Mail kommen, stellst du in den Einstellungen unter Benachrichtigungen ein. „Benachrichtigungen stummschalten“ im Menü „Projektoptionen“ stoppt die E-Mails dieses Projekts; in der Glocke erscheinen sie weiterhin."
+    "text": "Übersetzer öffnen. Öffne im Bereich Arbeiten unter Weitere den Eintrag Übersetzer. Direkt erreichbar ist das Werkzeug auch unter /uebersetzer. Der Bereich „Text“ ist beim Öffnen bereits ausgewählt. Sprachen wählen. Links unter „Von“ legst du die Ausgangssprache fest. In den meisten Fällen kannst du „Automatisch erkennen“ ausgewählt lassen. Rechts unter „Nach“ wählst du die gewünschte Zielsprache. Häufig verwendete Sprachen stehen direkt in der Leiste; über den Pfeil öffnest du die vollständige Liste. Wenn die Zielsprache verschiedene Anreden unterstützt, erscheint rechts ein Regler-Symbol mit dem Namen „Anrede“. Dort kannst du „Standard“, „Förmlich (Sie)“ oder „Vertraut (du)“ wählen. Text eingeben oder einfügen. Schreibe den Ausgangstext in das linke Feld. Bei Texten mit höchstens 2.000 Zeichen beginnt die Übersetzung automatisch, sobald du kurz nicht mehr tippst. Du musst keine Schaltfläche drücken. Lange Texte bewusst starten. Hat der Text mehr als 2.000 Zeichen, erscheint der Hinweis „Langer Text — auf Knopfdruck übersetzen.“ Klicke dann auf „Übersetzen“. Insgesamt sind bis zu 50.000 Zeichen möglich. Ergebnis prüfen und kopieren. Die Übersetzung erscheint rechts."
   },
   {
-    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Dateien und Notebooks hinzufügen",
-    "anchor": "#dateien-und-notebooks-hinzufügen",
+    "url": "/docs/guides/weitere-tools/texte-dokumente-uebersetzen",
+    "pageTitle": "Wie übersetze ich Texte und Dokumente?",
+    "heading": "Einen Text übersetzen",
+    "anchor": "#einen-text-übersetzen",
     "category": "Guides",
-    "text": "Rechts stehen die Abschnitte Notebooks und Dateien. Unter Dateien findest du alles außer Notebooks, zum Beispiel hochgeladene Dateien, Texte und Docs. Geteilte Rezepte haben ihren eigenen Abschnitt Rezepte. Wie der Chat darauf zugreift, zeigt der Artikel Im Projekt chatten. Klicke oben rechts auf „Hinzufügen“ oder im Abschnitt Notebooks auf „+“. Wähle „Vorhandenes hinzufügen …“, um etwas aus deinen eigenen Inhalten zu übernehmen, zum Beispiel ein Notebook. Mit „Neues Doc“, „Neues Sheet“, „Neue Präsentation“ oder „Neues Board“ legst du direkt im Projekt etwas Neues an. „Datei hochladen“, „Text“ und „Link“ (nur für Admins) bringen weiteres Material ein. Wähle im Auswahlfenster das Notebook aus, das du freigeben möchtest. Mitglieder des Projekts können das Notebook danach öffnen und lesen; durch das Hinzufügen erhalten sie keine Schreibrechte. Unter der Überschrift Dateien steht, wie viel davon Chats tatsächlich durchsuchen können, zum Beispiel „3 von 4 durchsuchbar“. Bei Dateien, die noch eingelesen werden oder sich nicht auslesen ließen, ist die Zahl niedriger. Nach sechs Einträgen zeigt „Alle anzeigen“ den Rest, und die Lupe neben der Überschrift öffnet die Suche."
+    "text": "Bei automatischer Erkennung wird darunter die erkannte Ausgangssprache angezeigt. Dort siehst du auch, ob das Grünen-Glossar angewendet wurde. Klicke auf „Kopieren“, um die Übersetzung in die Zwischenablage zu übernehmen. Mit der Schaltfläche „Sprachen tauschen“ kannst du Ausgangs- und Zielsprache wechseln. Wenn die Ausgangssprache automatisch erkannt wird, ist die Schaltfläche verfügbar, sobald die erste Übersetzung fertig ist."
   },
   {
-    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Im Projekt chatten",
-    "anchor": "#im-projekt-chatten",
+    "url": "/docs/guides/weitere-tools/texte-dokumente-uebersetzen",
+    "pageTitle": "Wie übersetze ich Texte und Dokumente?",
+    "heading": "Gute Übersetzungen prüfen",
+    "anchor": "#gute-übersetzungen-prüfen",
     "category": "Guides",
-    "text": "Starte ein Gespräch auf der Projektseite. Der Chat greift auf Anweisungen und durchsuchbares Projektwissen zu. Wie du Sichtbarkeit und Quellen einstellst, zeigt Im Projekt chatten."
+    "text": "Namen, Zahlen und Links kontrollieren. Sie sollten in der Übersetzung unverändert oder passend formatiert sein. Anrede bewusst festlegen. „Sie“ und „du“ prägen den ganzen Text. Prüfe trotzdem, ob die Übersetzung durchgängig zur Zielgruppe passt. Fachbegriffe nicht blind übernehmen. Der Hinweis „Grünen-Glossar angewendet“ bestätigt, dass hinterlegte Begriffe verwendet wurden. Er ersetzt nicht die inhaltliche Schlussprüfung. Layout von Dokumenten ansehen. Öffne die heruntergeladene Datei und kontrolliere Seitenumbrüche, Tabellen, Textfelder und Schriftgrößen. Übersetzter Text kann länger oder kürzer als das Original sein. Besonders wichtige Inhalte gegenlesen lassen. Bei rechtlichen, finanziellen oder öffentlich sensiblen Texten sollte eine sprachkundige Person die Fassung freigeben."
   },
   {
-    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Im Video",
-    "anchor": "#im-video",
-    "category": "Guides",
-    "text": "In gut einer Minute siehst du, wie du ein Projekt anlegst, Material und Anweisungen hinzufügst und im Projekt chattest. Das Video enthält Untertitel."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Inhalte wieder entfernen",
-    "anchor": "#inhalte-wieder-entfernen",
-    "category": "Guides",
-    "text": "Jede Zeile im Wissen hat ein Menü „Weitere Aktionen für …“. Dort nimmst du den Inhalt mit „Aus dem Projekt entfernen“ wieder heraus, wenn du dazu berechtigt bist. Das löscht das ursprüngliche Notebook nicht, nur seine Freigabe im Projekt wird entfernt. Dasselbe Menü legt auch fest, ob Mitglieder den Inhalt „Bearbeiten“ oder „Nur lesen“ dürfen."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Menschen einladen",
-    "anchor": "#menschen-einladen",
-    "category": "Guides",
-    "text": "Du kannst jederzeit einladen, auch wenn du das Projekt zunächst allein genutzt hast. Öffne oben rechts auf der Projektseite das Drei-Punkte-Menü „Projektoptionen“ und wähle „Per E-Mail einladen“. Den Eintrag sehen nur Admins. Gib im Dialog „Einladen“ E-Mail-Adressen ein (Platzhalter: name@beispiel.de) und bestätige jede mit Enter oder einem Komma. Eingeladene erhalten eine E-Mail mit einem Beitrittslink zu diesem Projekt. Klicke auf „Einladen“, um die E-Mails zu verschicken. Wenn du die Einladung selbst verschicken möchtest, öffne Projektoptionen → Einladungslink kopieren. Im selben Menü kannst du auch Mitglieder verwalten. In einem archivierten Projekt kannst du nicht einladen."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Projekt anlegen",
-    "anchor": "#projekt-anlegen",
-    "category": "Guides",
-    "text": "Öffne im Browser Mehr → Projekte in der Seitenleiste oder gehe direkt zu gruenerator.eu/projekte. Klicke neben Deine Projekte auf das Plus (Neues Projekt). Du kannst auch im Feld oben einen Namen eingeben und „… als Projekt erstellen“ wählen. Es öffnet sich der Dialog „Neues Projekt“. Gib unter Name den Namen des Projekts ein. Er darf höchstens 100 Zeichen lang sein. Optional beschreibst du unter „Worum geht es in diesem Projekt?“ das Thema in ein bis zwei Sätzen. Optional hängst du über „Dateien auswählen“ gleich Dateien an. Optional gibst du E-Mail-Adressen ein, um Menschen einzuladen. Bestätige jede Adresse mit Enter oder einem Komma. Klicke auf „Projekt erstellen“. Hast du Adressen eingetragen, heißt der Knopf „Erstellen & einladen“. Das neue Projekt öffnet sich automatisch. Du bist Admin und kannst Mitglieder und Inhalte verwalten."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Projekt archivieren oder verlassen",
-    "anchor": "#projekt-archivieren-oder-verlassen",
-    "category": "Guides",
-    "text": "Im Menü „Projektoptionen“ findest du „Archivieren“ (und später „Wiederherstellen“) sowie „Projekt verlassen“. Archivierte Projekte stehen auf der Seite Projekte unter Archiviert. Du kannst ihre Inhalte lesen. Wiederkehrende Aufgaben des Projekts pausieren bis zur Wiederherstellung. Projekt-Admins können ein Projekt auch unter Öffentliche Projekte auffindbar machen, damit Interessierte eine Beitrittsanfrage stellen können."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Was in einem Projekt liegt",
-    "anchor": "#was-in-einem-projekt-liegt",
-    "category": "Guides",
-    "text": "Auf der Projektseite stehen Chats, Anweisungen, Notebooks, Dateien und Rezepte. Austausch zeigt Beiträge und Kommentare. Unter Geplant findest du wiederkehrende Aufgaben des Projekts. Einen neuen Auftrag mit Zeitplan legst du unter Grüneratoren → Neu → Wiederkehrende Aufgabe an."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "url": "/docs/guides/weitere-tools/texte-dokumente-uebersetzen",
+    "pageTitle": "Wie übersetze ich Texte und Dokumente?",
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Wie erstelle ich ein eigenes Notebook? — Quellen sammeln und ein Notebook aufbauen"
+    "text": "Wie bearbeite ich ein Dokument? — übersetzten Text im Workplace weiterbearbeiten Deine Daten im Grünerator — wie der Grünerator mit Inhalten und Daten umgeht"
   },
   {
-    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "url": "/docs/guides/weitere-tools/texte-dokumente-uebersetzen",
+    "pageTitle": "Wie übersetze ich Texte und Dokumente?",
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Kein „Einladen“-Knopf? Dann bist du kein Admin des Projekts, das Projekt ist archiviert, oder es ist das System-Projekt „Grünerator“. Kein Abschnitt „Austausch“? Er erscheint erst, wenn außer dir jemand im Projekt ist oder es Beiträge gibt. Lade zuerst jemanden ein. Notebooks fehlen im Auswahlfenster? Es zeigt nur Inhalte, die dir gehören. Erstelle dafür zuerst ein Notebook. „Hinzufügen“ fehlt? Im System-Projekt „Grünerator“ dürfen nur Instanz-Admins Inhalte teilen und Beiträge schreiben. In allen anderen Projekten dürfen Mitglieder Inhalte hinzufügen. Entfernen können sie ihre eigenen Freigaben. Projekt-Admins können auch Freigaben anderer entfernen."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Wolke & Drive verbinden (experimentell)",
-    "anchor": "#wolke--drive-verbinden-experimentell",
-    "category": "Guides",
-    "text": "Als Admin eines Projekts kannst du Dateien aus einer Ablage mit dem Projekt verbinden. Sie erscheinen im Wissen und bleiben aktuell. Das geht in der Karte Wolke & Drive unter dem Wissen über „+ Quelle“: Wolke-Ordner: Füge den Freigabelink eines Nextcloud-Ordners ein. Den Link bekommst du in der Wolke über „Teilen“ und „Link kopieren“. Neue Dateien im Ordner kommen von selbst dazu, gelöschte verschwinden aus dem Projekt. Pro Ordner werden höchstens 200 Dateien übernommen; bei einem großen Ordner kommen sie über mehrere Abgleiche herein. In der App heißt der Knopf „+ Ordner“. Dateien aus Google Drive: Wähle im Google-Dateiwähler eine oder mehrere Dateien aus. Dafür muss Google Drive in den Einstellungen unter Konnektoren verbunden sein. Der Grünerator darf in Google Drive nur ausgewählte Dateien lesen, keine ganzen Ordner. Neue Dateien musst du deshalb selbst nachwählen. Geänderte Dateien liest er neu ein. Gelöschte Dateien und solche, die du ihm entziehst, verschwinden aus dem Projekt. Dieser Weg geht nur im Browser, nicht in der App. Der Grünerator gleicht jede Quelle einmal pro Stunde ab. Gelesen wird mit dem Zugang der Person, die die Quelle verbunden hat."
-  },
-  {
-    "url": "/docs/guides/wissen-projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Wolke & Drive verbinden (experimentell)",
-    "anchor": "#wolke--drive-verbinden-experimentell",
-    "category": "Guides",
-    "text": "Verlässt sie das Projekt, pausiert der Abgleich, und die schon eingelesenen Dateien bleiben. Über das Menü an der Zeile kannst du „Jetzt abgleichen“ oder die Quelle „Trennen“. In der Wolke oder in Google Drive ändert keiner der beiden Schritte etwas."
+    "text": "Es erscheint keine Übersetzung? Warte nach dem Tippen einen kurzen Moment. Bei mehr als 2.000 Zeichen musst du „Übersetzen“ anklicken. „Dokument übersetzen“ ist ausgegraut? Prüfe, ob eine unterstützte Datei gewählt ist und ob Ausgangs- und Zielsprache vollständig festgelegt sind. Für ein Glossar kann eine ausdrücklich gewählte Ausgangssprache nötig sein. Die Datei wird abgelehnt? Prüfe Dateiendung und Größe. Zulässige Formate und die Grenze von 30 MB stehen unter dem Upload-Feld. Das Tagesbudget ist aufgebraucht? Die Seite zeigt die verbleibenden Bäume an. Neue Übersetzungen sind wieder möglich, sobald das tägliche Budget zurückgesetzt wurde. Der Download schlägt fehl? Klicke nach der Fehlermeldung erneut auf „Herunterladen“. Das fertige Ergebnis bleibt für einen weiteren Versuch verfügbar."
   },
   {
     "url": "/docs/sonstiges/archiv/newsletter/2025-03-gruugo",
@@ -3875,7 +3775,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Einstellungen",
     "anchor": "",
     "category": "Sonstiges",
-    "text": "Alles, was du am Grünerator für dich einstellen kannst, liegt in einem Fenster: Einstellungen. Du öffnest es über dein Profilbild unten in der Seitenleiste oder direkt über die Adresse /settings. Es legt sich über die Seite, auf der du gerade bist — du verlierst also nichts, was du angefangen hast. Was du hier änderst, gilt für dein Konto und damit auf allen Geräten, an denen du angemeldet bist. Gespeichert wird sofort; nur bei längeren Texten wie den Anweisungen gibt es einen Speichern-Knopf. Hier findest du auch Links zu weiteren Anleitungen. Gelöschte Inhalte wiederherstellen — siehe Papierkorb. Was der Chat kann — steht unter Chat-Guides Einstellungen einzelner Agents (Region, Modell, Werkzeuge) — die gehören zum jeweiligen Agenten, nicht zu deinem Konto, siehe Bestehende Agents umwandeln"
+    "text": "Alles, was du am Grünerator für dich einstellen kannst, liegt in einem Fenster: Einstellungen. Du öffnest es über dein Profilbild unten in der Seitenleiste oder direkt über die Adresse /settings. Es legt sich über die Seite, auf der du gerade bist — du verlierst also nichts, was du angefangen hast. Was du hier änderst, gilt für dein Konto und damit auf allen Geräten, an denen du angemeldet bist. Gespeichert wird sofort; nur bei längeren Texten wie den Anweisungen gibt es einen Speichern-Knopf. Hier findest du auch Links zu weiteren Anleitungen. Gelöschte Inhalte wiederherstellen — siehe Papierkorb. Was der Chat kann — steht unter Chat-Guides Einstellungen einzelner Agents (Region, Modell, Werkzeuge) — die gehören zum jeweiligen Agenten, nicht zu deinem Konto"
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3907,7 +3807,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "durchscheinende Flächen und Unschärfe ab — hilfreich bei Reizempfindlichkeit oder auf schwächerer Hardware. Sie folgen zunächst den Vorgaben deines Betriebssystems, gelten auf allen Geräten, an denen du angemeldet bist, und greifen sofort. Der Link /settings/barrierefreiheit führt weiterhin hierher — bis zum 28.08.2026 war das ein eigener Bereich, danach die untere Hälfte von „Datenschutz\". Tagesbriefing im Chat (Gruppe „Funktionen\") entscheidet, ob dir der Grünerator beim ersten Besuch des Tages zuerst schreibt. Es ist aus, bis du es einschaltest, und braucht deine Einwilligung in die KI-Verarbeitung. Das Briefing erscheint als neuer Chat in der Seitenleiste; eines, auf das du nicht geantwortet hast, wird am nächsten Tag durch das neue ersetzt. Der Link /settings/tagesbriefing führt hierher. Konto. Wer du bist und was am Konto hängt. Hier steht nichts, was du einstellen müsstest — es ist der Ort für den Papierkorb und fürs endgültige Löschen."
+    "text": "durchscheinende Flächen und Unschärfe ab — hilfreich bei Reizempfindlichkeit oder auf schwächerer Hardware. Sie folgen zunächst den Vorgaben deines Betriebssystems, gelten auf allen Geräten, an denen du angemeldet bist, und greifen sofort. Der Link /settings/barrierefreiheit führt zu Allgemein. Dort stehen die Schalter seit dem 17.11.2026 unter Bedienungshilfen. Bis zum 28.08.2026 hatten sie einen eigenen Bereich, danach standen sie unter Datenschutz. Tagesbriefing im Chat (Gruppe „Funktionen\") entscheidet, ob dir der Grünerator beim ersten Besuch des Tages zuerst schreibt. Es ist aus, bis du es einschaltest, und braucht deine Einwilligung in die KI-Verarbeitung. Das Briefing erscheint als neuer Chat in der Seitenleiste; eines, auf das du nicht geantwortet hast, wird am nächsten Tag durch das neue ersetzt. Der Link /settings/tagesbriefing führt hierher. Konto. Wer du bist und was am Konto hängt. Hier steht nichts, was du einstellen müsstest — es ist der Ort für den Papierkorb und fürs endgültige Löschen."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3915,7 +3815,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Konto: Name, Benutzername und E-Mail stammen aus deinem Grünen Login und werden dort geändert Papierkorb: Gelöschte Inhalte 30 Tage lang wiederherstellen oder vorher endgültig löschen Die Gruppe Grüner Login zeigt Anzeigename, Benutzername und E-Mail. Die drei kommen aus deinem Grünen Login und lassen sich nur dort ändern, wo du dich anmeldest. Die Zeile Papierkorb öffnet die Seite mit allem, was du gelöscht hast. Dort bleibt es 30 Tage, lässt sich wiederherstellen oder vorher endgültig löschen. Erreichbar ist sie auch über das Kontomenü in der Seitenleiste und über „Zuletzt\" im Workplace. Ganz unten kannst du dein Konto endgültig löschen. Das entfernt deine Inhalte und lässt sich nicht rückgängig machen. Hintergrund. Der farbige Schimmer auf deiner Startseite — der Fläche, auf der du nach dem Anmelden stehst. Jede Kachel zeigt den Verlauf, den sie einstellt; ein Klick übernimmt ihn sofort. Startseiten-Hintergrund: Färbt den Schimmer hinter dem Chat-Start und den Senden-Button darauf Die Auswahl ist zweigeteilt: Bunt verteilt mehrere Farben über die Fläche, Einfarbig legt einen Ton darüber."
+    "text": "Konto: Name, Benutzername und E-Mail stammen aus deinem Grünen Login und werden dort geändert Papierkorb: Gelöschte Inhalte 30 Tage lang wiederherstellen oder vorher endgültig löschen Profilbild: Dein Friend oder ein eigenes Bild. So sehen dich andere in Projekten, Boards und Kommentaren. Die Gruppe Grüner Login zeigt Anzeigename, Benutzername und E-Mail. Die drei kommen aus deinem Grünen Login und lassen sich nur dort ändern, wo du dich anmeldest. Die Zeile Papierkorb öffnet die Seite mit allem, was du gelöscht hast. Dort bleibt es 30 Tage, lässt sich wiederherstellen oder vorher endgültig löschen. Erreichbar ist sie auch über das Kontomenü in der Seitenleiste und über „Zuletzt\" im Workplace. Ganz unten kannst du dein Konto endgültig löschen. Das entfernt deine Inhalte und lässt sich nicht rückgängig machen. Hintergrund. Der farbige Schimmer auf deiner Startseite — der Fläche, auf der du nach dem Anmelden stehst. Jede Kachel zeigt den Verlauf, den sie einstellt; ein Klick übernimmt ihn sofort."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3923,7 +3823,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Innerhalb von „Bunt\" unterscheiden sich Nebel, Klarer Kern und Dunst von unten nicht in der Farbe — sie nutzen dieselben vier Töne hinter unterschiedlich viel weißem Schleier. Der Senden-Button unter dem Composer übernimmt die Farbe des gewählten Hintergrunds — die Kachel zeigt ihn als Punkt mit an. Neutral schaltet den Verlauf ganz ab; dann steht dort die normale Seitenfläche. Im Dunkelmodus bleiben dieselben Presets, nur gedämpft — die Kacheln zeigen die Fassung, die zu deinem Farbschema gehört. Friends. Dein Profilbild: eine Galerie gezeichneter Grünerator-Figuren, aus der du deinen „Friend\" wählst. Er erscheint überall dort, wo du auftauchst — in Chats, Projekten und Kommentaren. Dein Profilbild: Wer dich in Chats, Projekten und Kommentaren vertritt Solange die Einrichtung läuft, stehen drei zur Wahl — Feuri, Robosam und Schildi. Die übrige Truppe kommt dazu, sobald du sie abgeschlossen hast. Ein Klick auf eine Figur übernimmt sie sofort; ein Foto-Upload ist nicht vorgesehen. Wolki ist zunächst gesperrt und wird freigeschaltet, sobald du deine Grüne Wolke verbunden hast. Benachrichtigungen. Worüber und wie du informiert wirst."
+    "text": "Startseiten-Hintergrund: Färbt den Schimmer hinter dem Chat-Start und den Senden-Button darauf Die Auswahl ist zweigeteilt: Bunt verteilt mehrere Farben über die Fläche, Einfarbig legt einen Ton darüber. Innerhalb von „Bunt\" unterscheiden sich Nebel, Klarer Kern und Dunst von unten nicht in der Farbe — sie nutzen dieselben vier Töne hinter unterschiedlich viel weißem Schleier. Der Senden-Button unter dem Composer übernimmt die Farbe des gewählten Hintergrunds — die Kachel zeigt ihn als Punkt mit an. Neutral schaltet den Verlauf ganz ab; dann steht dort die normale Seitenfläche. Im Dunkelmodus bleiben dieselben Presets, nur gedämpft — die Kacheln zeigen die Fassung, die zu deinem Farbschema gehört. Friends. Dein Profilbild: eine Galerie gezeichneter Grünerator-Figuren, aus der du deinen „Friend\" wählst. Er erscheint überall dort, wo du auftauchst — in Chats, Projekten und Kommentaren. Dein Friend: Begleitet dich durch den Grünerator. Ohne eigenes Profilbild ist er auch dein Profilbild. Solange die Einrichtung läuft, stehen drei zur Wahl — Feuri, Robosam und Schildi. Die übrige Truppe kommt dazu, sobald du sie abgeschlossen hast."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3931,7 +3831,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Am einfachsten wählst du eine der drei Stufen; wer es genauer mag, schaltet jede Meldungsart einzeln pro Kanal. Wie viel wir melden: Wenig meldet nur Kritisches und Persönliches, Mittel die wichtigen Ereignisse, Viele alles. E-Mail-Zustellung testen: Sendet dir sofort eine Test-E-Mail an deine Profil-Adresse, um die Zustellung zu prüfen. Wenig: Nur kritische & persönliche Benachrichtigungen Mittel: Empfohlen – wichtige Ereignisse Viele: Alle Benachrichtigungen Dokument geteilt: Wenn ein Dokument mit dir geteilt wird Berechtigung geändert: Wenn deine Berechtigung an einem Dokument geändert wird Zugriff entzogen: Wenn dein Zugriff auf ein Dokument entzogen wird Aufgaben-Updates: Updates zu deinen Board-Aufgaben Neue Kommentare: Neue Kommentare auf Karten Antworten: Antworten auf deine Kommentare Erwähnungen: Wenn du in einem Kommentar erwähnt wirst Zuweisungen: Wenn dir eine Karte zugewiesen wird Statusänderungen: Wenn sich der Status einer beobachteten Karte ändert Neue Anhänge: Wenn eine Datei an eine beobachtete Karte angehängt wird Fälligkeits-Erinnerung: Erinnerung, wenn eine Karte demnächst fällig ist Beobachtete Karten: Aktivität auf Karten, die du beobachtest Lauf erledigt:"
+    "text": "Ein Klick auf eine Figur übernimmt sie sofort; ein Foto-Upload ist nicht vorgesehen. Wolki ist zunächst gesperrt und wird freigeschaltet, sobald du deine Grüne Wolke verbunden hast. Benachrichtigungen. Worüber und wie du informiert wirst. Am einfachsten wählst du eine der drei Stufen; wer es genauer mag, schaltet jede Meldungsart einzeln pro Kanal. Wie viel wir melden: Wenig meldet nur Kritisches und Persönliches, Mittel die wichtigen Ereignisse, Viele alles. E-Mail-Zustellung testen: Sendet dir sofort eine Test-E-Mail an deine Profil-Adresse, um die Zustellung zu prüfen. Wenig: Nur kritische & persönliche Benachrichtigungen Mittel: Empfohlen – wichtige Ereignisse Viele: Alle Benachrichtigungen Dokument geteilt: Wenn ein Dokument mit dir geteilt wird Berechtigung geändert: Wenn deine Berechtigung an einem Dokument geändert wird Zugriff entzogen: Wenn dein Zugriff auf ein Dokument entzogen wird Aufgaben-Updates: Updates zu deinen Board-Aufgaben Neue Kommentare: Neue Kommentare auf Karten Antworten: Antworten auf deine Kommentare Erwähnungen: Wenn du in einem Kommentar erwähnt wirst Zuweisungen: Wenn dir eine Karte zugewiesen wird Statusänderungen: Wenn sich der Status einer"
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3939,7 +3839,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Wenn eine wiederkehrende Aufgabe oder ein Board-Zeitplan fertig ist Lauf fehlgeschlagen: Wenn ein geplanter Lauf nicht ausgeführt werden konnte Lauf wartet auf Freigabe: Wenn ein geplanter Lauf auf deine Freigabe wartet Mitglied tritt bei: Wenn ein Mitglied einem deiner Projekte beitritt Mitglied tritt aus: Wenn ein Mitglied eines deiner Projekte verlässt Rollenänderung: Wenn sich eine Rolle in dem Projekt ändert Geteilte Inhalte: Wenn Inhalte in einem deiner Projekte geteilt werden Kommentare in Projekten: Wenn jemand deinen geteilten Inhalt oder einen Beitrag kommentiert, den du kommentiert hast Neue Beiträge: Wenn jemand in einem deiner Projekte einen Beitrag schreibt Team-Chats: Wenn jemand in einem Team-Chat schreibt, an dem du beteiligt bist Erwähnungen: Wenn dich jemand in einem Projekt mit @Name erwähnt @alle: Wenn jemand in einem deiner Projekte alle mit @alle anspricht Projekt aufgelöst: Wenn eines deiner Projekte aufgelöst wird Beitrittsanfragen: Wenn jemand deinem öffentlichen Projekt beitreten möchte Beitritt angenommen: Wenn deine Beitrittsanfrage angenommen wird Beitritt abgelehnt: Wenn deine Beitrittsanfrage abgelehnt wird Gemeldete Inhalte: Wenn jemand einen"
+    "text": "beobachteten Karte ändert Neue Anhänge: Wenn eine Datei an eine beobachtete Karte angehängt wird Fälligkeits-Erinnerung: Erinnerung, wenn eine Karte demnächst fällig ist Beobachtete Karten: Aktivität auf Karten, die du beobachtest Lauf erledigt: Wenn eine wiederkehrende Aufgabe oder ein Board-Zeitplan fertig ist Lauf fehlgeschlagen: Wenn ein geplanter Lauf nicht ausgeführt werden konnte Lauf wartet auf Freigabe: Wenn ein geplanter Lauf auf deine Freigabe wartet Mitglied tritt bei: Wenn ein Mitglied einem deiner Projekte beitritt Mitglied tritt aus: Wenn ein Mitglied eines deiner Projekte verlässt Rollenänderung: Wenn sich eine Rolle in dem Projekt ändert Geteilte Inhalte: Wenn Inhalte in einem deiner Projekte geteilt werden Kommentare in Projekten: Wenn jemand deinen geteilten Inhalt oder einen Beitrag kommentiert, den du kommentiert hast Neue Beiträge: Wenn jemand in einem deiner Projekte einen Beitrag schreibt Team-Chats: Wenn jemand in einem Team-Chat schreibt, an dem du beteiligt bist Erwähnungen: Wenn dich jemand in einem Projekt mit @Name erwähnt @alle: Wenn jemand in einem deiner Projekte alle mit @alle anspricht Projekt aufgelöst: Wenn eines deiner Projekte aufgelöst wird"
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3947,7 +3847,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Inhalt in einem Projekt meldet, das du verwaltest Transfer-Download: Wenn jemand deine geteilte Datei herunterlädt Notebook-Likes: Wenn jemand dein öffentliches Notebook mag Vorlagen-Likes: Wenn jemand deine veröffentlichte Vorlage mag Vorlage freigegeben: Wenn deine eingereichte Vorlage freigegeben wird Vorlage abgelehnt: Wenn deine eingereichte Vorlage abgelehnt wird Neue Wolke-Dateien: Neue Dateien in den Wolke-Ordnern deiner Notebooks Tagesbriefing: Deine Übersicht beim ersten Besuch des Tages Friends: Wenn dir ein Friend von sich aus schreibt Friends: braucht dich: Wenn ein Friend nach Fehlern pausiert und du ihn wieder einschalten musst KI-Schnitt fertig: Wenn dein KI-Schnitt zur Vorschau bereitsteht KI-Schnitt fehlgeschlagen: Wenn ein KI-Schnitt nicht erstellt werden konnte Support (Admin): Wenn jemand dem Support schreibt Antworten vom Support: Wenn der Support auf dein Anliegen antwortet Neue Avatare: Wenn neue Profil-Avatare verfügbar sind Datenschutz. Die beiden Einwilligungen, die der Grünerator von dir einholt, und unter „Deine Daten\" alles, was du über deine gespeicherten Inhalte wissen und mitnehmen willst."
+    "text": "Beitrittsanfragen: Wenn jemand deinem öffentlichen Projekt beitreten möchte Beitritt angenommen: Wenn deine Beitrittsanfrage angenommen wird Beitritt abgelehnt: Wenn deine Beitrittsanfrage abgelehnt wird Gemeldete Inhalte: Wenn jemand einen Inhalt in einem Projekt meldet, das du verwaltest Transfer-Download: Wenn jemand deine geteilte Datei herunterlädt Notebook-Likes: Wenn jemand dein öffentliches Notebook mag Vorlagen-Likes: Wenn jemand deine veröffentlichte Vorlage mag Vorlage freigegeben: Wenn deine eingereichte Vorlage freigegeben wird Vorlage abgelehnt: Wenn deine eingereichte Vorlage abgelehnt wird Neue Wolke-Dateien: Neue Dateien in den Wolke-Ordnern deiner Notebooks Tagesbriefing: Deine Übersicht beim ersten Besuch des Tages Friends: Wenn dir ein Friend von sich aus schreibt Friends: braucht dich: Wenn ein Friend nach Fehlern pausiert und du ihn wieder einschalten musst KI-Schnitt fertig: Wenn dein KI-Schnitt zur Vorschau bereitsteht KI-Schnitt fehlgeschlagen: Wenn ein KI-Schnitt nicht erstellt werden konnte Support (Admin): Wenn jemand dem Support schreibt Antworten vom Support: Wenn der Support auf dein Anliegen antwortet Neue Avatare: Wenn neue Profil-Avatare verfügbar"
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3955,7 +3855,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Die Einwilligungen gelten mit Wirkung für die Zukunft und lassen sich jederzeit zurücknehmen — was bereits verarbeitet wurde, bleibt davon unberührt. Reichweitenmessung: Anonyme Statistik mit Umami (eigene Server, EU). Nur nach Einwilligung — jederzeit widerrufbar Einwilligung in die KI-Verarbeitung: Ausdrückliche Einwilligung nach Art. 9 DSGVO, weil sich aus deinen Eingaben politische Meinungen ergeben können Daten exportieren: Deine Chats, Erinnerungen, Dokumente, Agents, Rezepte und Vorlagen als ZIP. Medien lädst du in der Mediathek herunter Geteilte Inhalte: Alles, was du per Link oder öffentlich teilst. Hier kannst du jede Freigabe beenden Hochgeladene Dateien: Dateien, die du in Chats angehängt hast Gedächtnis: Was sich der Grünerator über dich merkt Konto: Gelöschtes aus dem Papierkorb zurückholen oder dein Konto mit allen Daten löschen Reichweitenmessung steuert die anonyme Statistik mit Umami, die wir auf eigenen Servern in der EU betreiben. Ohne deine Zustimmung wird das Skript gar nicht erst geladen; der Schalter gilt für den Browser, in dem du ihn umlegst. Einwilligung in die KI-Verarbeitung ist die ausdrückliche Einwilligung nach Art."
+    "text": "sind Datenschutz. Die beiden Einwilligungen, die der Grünerator von dir einholt, und unter „Deine Daten\" alles, was du über deine gespeicherten Inhalte wissen und mitnehmen willst. Die Einwilligungen gelten mit Wirkung für die Zukunft und lassen sich jederzeit zurücknehmen — was bereits verarbeitet wurde, bleibt davon unberührt. Reichweitenmessung: Anonyme Statistik mit Umami (eigene Server, EU). Nur nach Einwilligung — jederzeit widerrufbar Einwilligung in die KI-Verarbeitung: Ausdrückliche Einwilligung nach Art. 9 DSGVO, weil sich aus deinen Eingaben politische Meinungen ergeben können Daten exportieren: Deine Chats, Erinnerungen, Dokumente, Agents, Rezepte und Vorlagen als ZIP. Medien lädst du in der Mediathek herunter Geteilte Inhalte: Alles, was du per Link oder öffentlich teilst. Hier kannst du jede Freigabe beenden Hochgeladene Dateien: Dateien, die du in Chats angehängt hast Gedächtnis: Was sich der Grünerator über dich merkt Konto: Gelöschtes aus dem Papierkorb zurückholen oder dein Konto mit allen Daten löschen Reichweitenmessung steuert die anonyme Statistik mit Umami, die wir auf eigenen Servern in der EU betreiben."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3963,7 +3863,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "9 DSGVO: Weil über den Grünerator politische Inhalte entstehen, können sich aus deinen Eingaben politische Meinungen ergeben. Nimmst du sie zurück, fragen wir beim nächsten Aufruf der KI-Funktionen erneut. Daten exportieren lädt deine Chats, Erinnerungen, Dokumente, Agents, Rezepte, Vorlagen, Freigaben und deine Nutzung als ZIP herunter (Art. 15 und 20 DSGVO). Bilder, Videos und Audios stehen darin als Liste; die Dateien selbst lädst du in der Mediathek herunter. Geteilte Inhalte zeigt alles, was du per Link oder öffentlich teilst — Chats, Dokumente, Explainables, Notebooks, Datei-Transfers, Websites, Agents, Rezepte und Vorlagen — und beendet jede Freigabe mit einem Klick. Was du in Projekten teilst, siehst du im jeweiligen Projekt. Hochgeladene Dateien listet die Dateien, die du in Chats angehängt hast. Löschst du eine, verschwinden die Datei und ihr ausgelesener Text; Antworten, die der Grünerator schon daraus geschrieben hat, bleiben im Chat stehen. Anweisungen. Dauerhafte Hinweise, die der Grünerator bei jeder Antwort mitdenkt — ohne dass du sie jedes Mal neu schreiben musst. Ein freies Textfeld für Vorlieben wie „Duze die Leserinnen und schreibe knapp.\" Rollen."
+    "text": "Ohne deine Zustimmung wird das Skript gar nicht erst geladen; der Schalter gilt für den Browser, in dem du ihn umlegst. Einwilligung in die KI-Verarbeitung ist die ausdrückliche Einwilligung nach Art. 9 DSGVO: Weil über den Grünerator politische Inhalte entstehen, können sich aus deinen Eingaben politische Meinungen ergeben. Nimmst du sie zurück, fragen wir beim nächsten Aufruf der KI-Funktionen erneut. Daten exportieren lädt deine Chats, Erinnerungen, Dokumente, Agents, Rezepte, Vorlagen, Freigaben und deine Nutzung als ZIP herunter (Art. 15 und 20 DSGVO). Bilder, Videos und Audios stehen darin als Liste; die Dateien selbst lädst du in der Mediathek herunter. Geteilte Inhalte zeigt alles, was du per Link oder öffentlich teilst — Chats, Dokumente, Explainables, Notebooks, Datei-Transfers, Websites, Agents, Rezepte und Vorlagen — und beendet jede Freigabe mit einem Klick. Was du in Projekten teilst, siehst du im jeweiligen Projekt. Hochgeladene Dateien listet die Dateien, die du in Chats angehängt hast. Löschst du eine, verschwinden die Datei und ihr ausgelesener Text; Antworten, die der Grünerator schon daraus geschrieben hat, bleiben im Chat stehen. Anweisungen."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3971,7 +3871,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Deine Ämter und Ebenen: Ebene (Bund, Land, Kommune), Bundesland und Funktion. Daraus weiß der Grünerator, aus welcher Perspektive du schreibst, und schlägt passende Quellen und Formulierungen vor. Rollen: Deine Ämter und Ebenen — der Grünerator richtet Ansprache und Inhalte danach aus. Anlegen und Ändern am Rechner. Landesverband. Der Bereich für deinen Landesverband. Er erscheint nur, wenn dir einer zugeteilt ist — über eine Rolle in der Landesgeschäftsstelle oder als Admin eines Landesverbands — und trägt dann dessen Namen. Oben führen drei Kacheln zu Notebook, Projekt und Rezepten deines Landesverbands. Der Schalter In der Seitenleiste blendet den Eintrag mit diesen drei Zielen in der linken Leiste ein oder aus. Darunter folgt, nur für Admins des Landesverbands, die Verwaltung: wer im Landesvorsitz in Pressemitteilungen zitiert werden darf, die Lage im Land (Regierungschefin, Koalition, ob die Grünen im Landtag vertreten sind), die Rezepte des Landesverbands mit Vorgaben für alle, was für den ganzen Landesverband geteilt ist, und die Liste der Nutzerinnen. Erinnerungen. Was sich der Grünerator aus euren Gesprächen dauerhaft gemerkt hat."
+    "text": "Dauerhafte Hinweise, die der Grünerator bei jeder Antwort mitdenkt — ohne dass du sie jedes Mal neu schreiben musst. Ein freies Textfeld für Vorlieben wie „Duze die Leserinnen und schreibe knapp.\" Rollen. Deine Ämter und Ebenen: Ebene (Bund, Land, Kommune), Bundesland und Funktion. Daraus weiß der Grünerator, aus welcher Perspektive du schreibst, und schlägt passende Quellen und Formulierungen vor. Rollen: Deine Ämter und Ebenen — der Grünerator richtet Ansprache und Inhalte danach aus. Anlegen und Ändern am Rechner. Landesverband. Der Bereich für deinen Landesverband. Er erscheint nur, wenn dir einer zugeteilt ist — über eine Rolle in der Landesgeschäftsstelle oder als Admin eines Landesverbands — und trägt dann dessen Namen. Oben führen drei Kacheln zu Notebook, Projekt und Rezepten deines Landesverbands. Der Schalter In der Seitenleiste blendet den Eintrag mit diesen drei Zielen in der linken Leiste ein oder aus."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3979,7 +3879,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Du siehst jeden Eintrag, kannst suchen, einzelne löschen oder eigene hinzufügen. Gedächtnis: Der Grünerator merkt sich, was du ihm ausdrücklich sagst („merk dir …\") — und berücksichtigt es in jedem Chat. Aus: nichts wird gespeichert oder verwendet. Von selbst merken: Der Grünerator liest ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich. Anhänge und lange eingefügte Texte liest er dafür nicht. Was er behalten hat, findest du unten mit dem Filter „Automatisch“; dort kannst du es ändern oder löschen. Erinnerungen entstehen im Gespräch von selbst — dieser Bereich ist die Kontrolle darüber, nicht die einzige Quelle. Alles auf einmal löschen ist möglich und wird vorher abgefragt. Briefe. Absenderangaben für den PDF-Export von Briefen. Du kannst mehrere Briefköpfe anlegen — etwa einen für den Kreisverband und einen für die Fraktion — und beim Export auswählen, welcher oben links erscheint. Genau ein Briefkopf ist der Standard; der Export schlägt ihn vor. Löschst du den Standard, rückt automatisch ein anderer nach. Konnektoren. Externe Dienste, die der Chat mitbenutzen darf."
+    "text": "Darunter folgt, nur für Admins des Landesverbands, die Verwaltung: wer im Landesvorsitz in Pressemitteilungen zitiert werden darf, die Lage im Land (Regierungschefin, Koalition, ob die Grünen im Landtag vertreten sind), die Rezepte des Landesverbands mit Vorgaben für alle, was für den ganzen Landesverband geteilt ist, und die Liste der Nutzerinnen. Erinnerungen. Was sich der Grünerator aus euren Gesprächen dauerhaft gemerkt hat. Du siehst jeden Eintrag, kannst suchen, einzelne löschen oder eigene hinzufügen. Gedächtnis: Der Grünerator merkt sich, was du ihm ausdrücklich sagst („merk dir …\") — und berücksichtigt es in jedem Chat. Aus: nichts wird gespeichert oder verwendet. Von selbst merken: Der Grünerator liest ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich. Anhänge und lange eingefügte Texte liest er dafür nicht. Was er behalten hat, findest du unten mit dem Filter „Automatisch“; dort kannst du es ändern oder löschen. Erinnerungen entstehen im Gespräch von selbst — dieser Bereich ist die Kontrolle darüber, nicht die einzige Quelle. Alles auf einmal löschen ist möglich und wird vorher abgefragt. KI-Modelle."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3987,7 +3887,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Ist einer verbunden, kannst du ihn im Gespräch ansprechen — wie das im Detail geht, steht unter Konnektoren. Konnektoren: Verbundene Dienste, die im Chat als eigene Quelle ansprechbar sind Microsoft 365 (experimentell) verbindet dein OneDrive; danach wählst du Dateien im Chat über die Erwähnung aus. Google Workspace (experimentell) verbindet dein Google Drive. Im Chat öffnet sich dafür die Dateiauswahl von Google; der Grünerator liest nur die Dateien, die du dort auswählst. Immer erlaubte Werkzeuge listet, was du im Chat mit „Immer erlauben\" freigegeben hast — diese Werkzeuge laufen ohne Rückfrage. Entfernst du eines, fragt der Chat vor der nächsten Ausführung wieder nach. Die Liste erscheint erst, wenn es eine solche Freigabe gibt. Wolke & Grüne Tools. Die Verbindung zur Grünen Wolke (Nextcloud) und die Grünen Tools, die der Grünerator für dich bedient. Über einen Freigabe-Link liest der Grünerator die Dateien eines Ordners — im Chat per Erwähnung, in Notebooks und im Docs-Editor. Er liest nur, er schreibt nichts zurück. Ein Assistent führt durch die Einrichtung. Antragsgrün (experimentell): die Seiten, die der Grünerator für dich auf antragsgruen.de angelegt hat."
+    "text": "Welche KI-Modelle du im Chat nutzt. Du legst fest, mit welchem Tier ein neuer Chat startet, welches Modell hinter jedem Tier steht, welche Tiere im Modellwähler stehen und womit Bilder gemalt werden. Standardmodell: Mit welchem Tier ein neuer Chat startet. Eine Wahl im Chat gilt weiter, bis du die Seite neu lädst. Stufen: Welches Modell hinter Supergrün, Speed und Ultra steht, ob es vor der Antwort nachdenkt und welche Tiere im Chat zur Wahl stehen. Automatisch denkt es bei Recherchen, Vergleichen und ausführlichen Aufträgen, Gründlich bei jeder Antwort (10 bis 30 Sekunden länger), Schnell so wenig wie möglich. Bienenelfe denkt nie, weil es sonst die Antwort nicht rechtzeitig schafft. Ausgewogen ist immer dabei; Panda und Test erscheinen nur nach Freischaltung. Bildmodell: Womit der Grünerator Bilder malt, wenn du nichts anderes sagst. Jede Stufe bietet nur Modelle an, die zu ihrem Namen passen: Supergrün Gemma 4 (Eco) oder Bienenelfe bei Hetzner, Speed Mistral 5 Nano oder Gemma 4 (Speed), Ultra Mistral 5 Flash oder Amazon Ergo. Fällt das gewählte Modell aus, springt die Voreinstellung der Stufe ein. Die Wahl gilt im Chat und im Notebook."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3995,7 +3895,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Solange er dort Admin ist, kann er im Chat Anträge einreichen und die Tagesordnung pflegen — jeweils erst, wenn du bestätigst. Der Abschnitt erscheint nur, wo der Grünerator Antragsgrün-Seiten anlegen kann oder du schon eine hast. Antragsgrün lässt den Grünerator sich nicht selbst austragen. Zugriff entziehen zeigt, welches Konto du in der Personenverwaltung deiner Seite entfernst, und prüft danach, ob der Zugriff weg ist. Aus der Liste entfernen löscht nur unseren Eintrag: Der Grünerator speichert danach nichts mehr über die Seite, die Seite selbst bleibt bestehen. Umfragen (experimentell): die Umfragen und Terminfindungen, die der Grünerator für dich auf nuudel.digitalcourage.de angelegt hat. Im Chat kann er ihr Ergebnis lesen und sie nach deiner Freigabe ändern oder löschen. Öffnen führt zur Umfrage, wie die Teilnehmenden sie sehen; Verwalten zur Admin-Seite bei nuudel. Bei Umfragen löscht Aus der Liste entfernen ebenfalls nur unseren Eintrag: Der Grünerator vergisst den Admin-Link, die Umfrage bleibt bei nuudel bestehen, bis sie abläuft. Meine Websites."
+    "text": "Dokumente, Sharepics und die übrigen Funktionen haben feste Modelle. Briefe. Absenderangaben für den PDF-Export von Briefen. Du kannst mehrere Briefköpfe anlegen — etwa einen für den Kreisverband und einen für die Fraktion — und beim Export auswählen, welcher oben links erscheint. Genau ein Briefkopf ist der Standard; der Export schlägt ihn vor. Löschst du den Standard, rückt automatisch ein anderer nach. Reisekosten. Die festen Angaben für deine Reisekostenabrechnungen: Funktion, Wahl oder Beschluss, Anschrift und Telefon. Sie gelten für jede Abrechnung, im Reisekosten-Grünerator wie im Chat, der damit das Formular ausfüllt, ohne nachzufragen. Angaben für Abrechnungen: Funktion, Wahl/Beschluss, Anschrift und Telefon. Der Grünerator trägt sie in jede Reisekostenabrechnung ein, auch im Chat. Bankverbindung: IBAN und BIC bleiben nur in diesem Browser. Im Chat bleibt die IBAN leer und wird auf dem Ausdruck von Hand eingetragen. Deine Abrechnungen: Alle gespeicherten Abrechnungen, auch die im Chat erstellten IBAN und BIC stehen unter Bankverbindung und bleiben nur in diesem Browser; der Grünerator speichert sie nie. In Dateien aus dem Chat bleibt das Feld deshalb frei zum Eintragen."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -4003,7 +3903,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Eigene Websites verbinden, damit ihre Beiträge in Notebooks zur Verfügung stehen — etwa die Seite deines Kreisverbands als Quelle für Recherche und Textentwürfe. Funktioniert mit WordPress-Websites, deren REST-Schnittstelle öffentlich erreichbar ist. Die Kategorien der Website werden einmal abgefragt und stehen danach überall zur Auswahl. Nutzung. Dein Stand heute und was du mit dem Grünerator gemacht hast: oben die Bäume, darunter deine Werke über die gesamte Zeit und der KI-Verbrauch der letzten 7, 30 oder 90 Tage — Anfragen, Bilder, Transkriptionen, Web-Recherchen und Sprachausgabe. Bäume: Dein tägliches Kontingent für Bilder, Sprachausgabe, Übersetzungen und Tiefenrecherche Nutzung: Was du erstellt hast und wie viele Anfragen, Bilder und Recherchen auf dein Konto gehen Bäume sind dein tägliches Guthaben für alles, was spürbar Rechenleistung braucht: KI-Bilder, Grünerator Voice, den Übersetzer und die Tiefenrecherche. Jedes Konto hat 10 Bäume am Tag; sie werden um Mitternacht (UTC) zurückgesetzt, angezeigt in deiner Ortszeit. Wer den Grünerator-Newsletter abonniert hat, bekommt 5 Bäume mehr — 15 statt 10."
+    "text": "Unter Gliederung (experimentell) wählst du deinen Landesverband oder den Bundesverband. Der Chat füllt dann dessen Formular aus und rechnet mit dessen Sätzen. Hat die Gliederung noch kein Formular hinterlegt, kannst du dein eigenes (PDF oder Excel) hochladen; die Sätze und die Zuordnung der Felder lassen sich prüfen und korrigieren. LV-Admins hinterlegen das Formular für alle unter Landesverband. Unter Abrechnungen geht es zu allen gespeicherten Abrechnungen, auch zu denen, die der Chat angelegt hat. Konnektoren. Externe Dienste, die der Chat mitbenutzen darf. Ist einer verbunden, kannst du ihn im Gespräch ansprechen — wie das im Detail geht, steht unter Konnektoren. Konnektoren: Verbundene Dienste, die im Chat als eigene Quelle ansprechbar sind Microsoft 365 (experimentell) verbindet dein OneDrive; danach wählst du Dateien im Chat über die Erwähnung aus. Google Workspace (experimentell) verbindet dein Google Drive. Im Chat öffnet sich dafür die Dateiauswahl von Google; der Grünerator liest nur die Dateien, die du dort auswählst. Immer erlaubte Werkzeuge listet, was du im Chat mit „Immer erlauben\" freigegeben hast — diese Werkzeuge laufen ohne Rückfrage."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -4011,7 +3911,31 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Das zählt nur, wenn die abonnierte Adresse dieselbe ist wie die deines Grünerator-Kontos. Ein Baum entspricht einem KI-Bild mit dem Standardmodell (0,5 beim kleinen, 2 beim großen), 3 Minuten Sprachausgabe, 20.000 Zeichen Übersetzung (2,5 für ein ganzes Dokument) oder einer Tiefenrecherche. Auf manchen Instanzen (etwa bgst) ist das Kontingent unbegrenzt. Der Vergleich mit ChatGPT zeigt, wie viel CO₂ und Strom dieselbe Textarbeit dort gekostet hätte; „So rechnen wir\" klappt die Herleitung auf. Welche Modelle und Anbieter dahinter arbeiten, steht auf der Transparenz-Seite, nicht hier. Hier gibt es nichts einzustellen — der Bereich zeigt nur an. Automatische Hintergrundprozesse zählen nicht mit. Der Link /settings/baeume führt weiterhin hierher. Support. Kontaktwege, wenn etwas klemmt oder dir etwas fehlt: der Chat-Kanal der Community und eine E-Mail-Adresse. Hier gibt es nichts einzustellen. Support: Wo du Hilfe bekommst und Rückmeldung loswirst"
+    "text": "Entfernst du eines, fragt der Chat vor der nächsten Ausführung wieder nach. Die Liste erscheint erst, wenn es eine solche Freigabe gibt. Wolke & Grüne Tools. Die Verbindung zur Grünen Wolke (Nextcloud) und die Grünen Tools, die der Grünerator für dich bedient. Über einen Freigabe-Link liest der Grünerator die Dateien eines Ordners — im Chat per Erwähnung, in Notebooks und im Docs-Editor. Er liest nur, er schreibt nichts zurück. Ein Assistent führt durch die Einrichtung. Antragsgrün (experimentell): die Seiten, die der Grünerator für dich auf antragsgruen.de angelegt hat. Solange er dort Admin ist, kann er im Chat Anträge einreichen und die Tagesordnung pflegen — jeweils erst, wenn du bestätigst. Der Abschnitt erscheint nur, wo der Grünerator Antragsgrün-Seiten anlegen kann oder du schon eine hast. Antragsgrün lässt den Grünerator sich nicht selbst austragen. Zugriff entziehen zeigt, welches Konto du in der Personenverwaltung deiner Seite entfernst, und prüft danach, ob der Zugriff weg ist. Aus der Liste entfernen löscht nur unseren Eintrag: Der Grünerator speichert danach nichts mehr über die Seite, die Seite selbst bleibt bestehen."
+  },
+  {
+    "url": "/docs/sonstiges/einstellungen",
+    "pageTitle": "Einstellungen",
+    "heading": "Die Bereiche im Einzelnen",
+    "anchor": "#die-bereiche-im-einzelnen",
+    "category": "Sonstiges",
+    "text": "Umfragen (experimentell): die Umfragen und Terminfindungen, die der Grünerator für dich auf nuudel.digitalcourage.de angelegt hat. Im Chat kann er ihr Ergebnis lesen und sie nach deiner Freigabe ändern oder löschen. Öffnen führt zur Umfrage, wie die Teilnehmenden sie sehen; Verwalten zur Admin-Seite bei nuudel. Bei Umfragen löscht Aus der Liste entfernen ebenfalls nur unseren Eintrag: Der Grünerator vergisst den Admin-Link, die Umfrage bleibt bei nuudel bestehen, bis sie abläuft. Meine Websites. Eigene Websites verbinden, damit ihre Beiträge in Notebooks zur Verfügung stehen — etwa die Seite deines Kreisverbands als Quelle für Recherche und Textentwürfe. Funktioniert mit WordPress-Websites, deren REST-Schnittstelle öffentlich erreichbar ist. Die Kategorien der Website werden einmal abgefragt und stehen danach überall zur Auswahl. Nutzung. Dein Stand heute und was du mit dem Grünerator gemacht hast: oben die Bäume, darunter deine Werke über die gesamte Zeit und der KI-Verbrauch der letzten 7, 30 oder 90 Tage — Anfragen, Bilder, Transkriptionen, Web-Recherchen und Sprachausgabe."
+  },
+  {
+    "url": "/docs/sonstiges/einstellungen",
+    "pageTitle": "Einstellungen",
+    "heading": "Die Bereiche im Einzelnen",
+    "anchor": "#die-bereiche-im-einzelnen",
+    "category": "Sonstiges",
+    "text": "Bäume: Dein tägliches Kontingent für Bilder, Sprachausgabe, Übersetzungen und Tiefenrecherche Nutzung: Was du erstellt hast und wie viele Anfragen, Bilder und Recherchen auf dein Konto gehen Bäume sind dein tägliches Guthaben für alles, was spürbar Rechenleistung braucht: KI-Bilder, Grünerator Voice, den Übersetzer und die Tiefenrecherche. Jedes Konto hat 10 Bäume am Tag; sie werden um Mitternacht (UTC) zurückgesetzt, angezeigt in deiner Ortszeit. Wer den Grünerator-Newsletter abonniert hat, bekommt 5 Bäume mehr — 15 statt 10. Das zählt nur, wenn die abonnierte Adresse dieselbe ist wie die deines Grünerator-Kontos. Ein Baum entspricht einem KI-Bild mit dem Standardmodell (0,5 beim kleinen, 2 beim großen), 3 Minuten Sprachausgabe, 20.000 Zeichen Übersetzung (2,5 für ein ganzes Dokument) oder einer Tiefenrecherche. Auf manchen Instanzen (etwa bgst) ist das Kontingent unbegrenzt. Der Vergleich mit ChatGPT zeigt, wie viel CO₂ und Strom dieselbe Textarbeit dort gekostet hätte; „So rechnen wir\" klappt die Herleitung auf. Welche Modelle und Anbieter dahinter arbeiten, steht auf der Transparenz-Seite, nicht hier. Hier gibt es nichts einzustellen — der Bereich zeigt nur an."
+  },
+  {
+    "url": "/docs/sonstiges/einstellungen",
+    "pageTitle": "Einstellungen",
+    "heading": "Die Bereiche im Einzelnen",
+    "anchor": "#die-bereiche-im-einzelnen",
+    "category": "Sonstiges",
+    "text": "Automatische Hintergrundprozesse zählen nicht mit. Der Link /settings/baeume führt weiterhin hierher. Support. Kontaktwege, wenn etwas klemmt oder dir etwas fehlt: der Chat-Kanal der Community und eine E-Mail-Adresse. Hier gibt es nichts einzustellen. Support: Wo du Hilfe bekommst und Rückmeldung loswirst"
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -4054,12 +3978,52 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Der Grünerator durchsucht und indexiert Inhalte aus verschiedenen Quellen der Grünen Partei. Insgesamt sind 1.627.585 Vektoren in der Datenbank gespeichert."
   },
   {
+    "url": "/docs/sonstiges/Kennzeichnungs-Guide",
+    "pageTitle": "Kennzeichnung grünerierter Inhalte",
+    "heading": "Kennzeichnung grünerierter Inhalte",
+    "anchor": "",
+    "category": "Sonstiges",
+    "text": "Bei KI-Inhalten unterscheiden sich die Transparenzpflichten je nach Inhalt und Verwendung. Die Anforderungen für Anbieter und für Menschen oder Organisationen, die solche Inhalte veröffentlichen, sind in Artikel 50 des EU AI Act geregelt."
+  },
+  {
+    "url": "/docs/sonstiges/Kennzeichnungs-Guide",
+    "pageTitle": "Kennzeichnung grünerierter Inhalte",
+    "heading": "Grundsätzlich: Kennzeichnungspflicht bei KI-Texten",
+    "anchor": "#grundsätzlich-kennzeichnungspflicht-bei-ki-texten",
+    "category": "Sonstiges",
+    "text": "Wenn du einen KI-generierten oder KI-veränderten Text veröffentlichst, um die Öffentlichkeit über eine Angelegenheit von öffentlichem Interesse zu informieren, ist der KI-Einsatz grundsätzlich offenzulegen. Das kann etwa auf politische Öffentlichkeitsarbeit zutreffen."
+  },
+  {
+    "url": "/docs/sonstiges/Kennzeichnungs-Guide",
+    "pageTitle": "Kennzeichnung grünerierter Inhalte",
+    "heading": "KI-Bilder, Videos und Audio",
+    "anchor": "#ki-bilder-videos-und-audio",
+    "category": "Sonstiges",
+    "text": "Wer KI-generierte oder bearbeitete Bild-, Video- oder Toninhalte veröffentlicht, die als Deepfake gelten, muss grundsätzlich offenlegen, dass sie künstlich erzeugt oder verändert wurden. Für offensichtlich künstlerische, satirische oder fiktionale Inhalte gibt es eine angepasste Form der Offenlegung. Artikel 50 Absatz 4 Die maschinenlesbare Kennzeichnung in der Datei ist eine eigene Pflicht für Anbieter entsprechender KI-Systeme. In der Originaldatei eines KI-Bildes aus dem Grünerator-Chat steckt sie in den Metadaten. Für einen sichtbaren Hinweis kannst du zum Beispiel „KI-generiert mit dem Grünerator“ ins Motiv oder den Begleittext schreiben. Die Anleitung zu KI-Bildern zeigt, worauf du beim Export achten solltest."
+  },
+  {
+    "url": "/docs/sonstiges/Kennzeichnungs-Guide",
+    "pageTitle": "Kennzeichnung grünerierter Inhalte",
+    "heading": "Präzise Kennzeichnung",
+    "anchor": "#präzise-kennzeichnung",
+    "category": "Sonstiges",
+    "text": "Beschreibe, wofür du den Grünerator eingesetzt hast. Bei einem Bild kannst du etwa schreiben „Die Illustration wurde mit dem Grünerator erzeugt“. Für einen Text passt zum Beispiel „Der Grünerator hat beim Formulieren geholfen. Die Redaktion hat die Angaben geprüft und verantwortet die veröffentlichte Fassung.“"
+  },
+  {
+    "url": "/docs/sonstiges/Kennzeichnungs-Guide",
+    "pageTitle": "Kennzeichnung grünerierter Inhalte",
+    "heading": "Wichtige Ausnahme – redaktionelle Verantwortung",
+    "anchor": "#wichtige-ausnahme--redaktionelle-verantwortung",
+    "category": "Sonstiges",
+    "text": "Bei solchen Texten gibt es eine Ausnahme, wenn Menschen den Inhalt geprüft oder redaktionell kontrolliert haben und eine Person oder Organisation die redaktionelle Verantwortung für die Veröffentlichung übernimmt. Bei einer Pressemitteilung heißt das beispielsweise, dass die Redaktion Zahlen, Zitate und Aussagen vor der Veröffentlichung überprüft und für die veröffentlichte Fassung verantwortlich ist."
+  },
+  {
     "url": "/docs/sonstiges/notebook",
     "pageTitle": "Deine Daten im Grünerator",
     "heading": "Deine Daten im Grünerator",
     "anchor": "",
     "category": "Sonstiges",
-    "text": "Landesverbände und Abgeordnetenbüros können ein Grünerator Notebook erwerben und eigene Daten in den Grünerator einpflegen. Damit ermöglicht ihr, dass Basismitglieder und Kommunalos den Grünerator dauerhaft kostenfrei nutzen können. Zur Einführung in Funktionen, Datenschutz und Open‑Source‑Grundlagen siehe die Einführung."
+    "text": "Landesverbände und Abgeordnetenbüros können über dieses Angebot ein Notebook für ihre Organisation anfragen. Damit stellt ihr beispielsweise eigene Beschlüsse oder Positionspapiere für die Recherche bereit und unterstützt die kostenfreie Nutzung des Grünerators durch Basismitglieder und Ehrenamtliche. Ein eigenes Notebook für deine Arbeit kannst du direkt im Grünerator anlegen. Die Anleitung zeigt, wie du Dokumente hinzufügst und den Zugriff festlegst. Eigenes Notebook erstellen"
   },
   {
     "url": "/docs/sonstiges/notebook",
@@ -4067,7 +4031,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ablauf & Kontakt",
     "anchor": "#ablauf--kontakt",
     "category": "Sonstiges",
-    "text": "Größe bestimmen und Preis zuordnen (LV). Kontakt aufnehmen per E‑Mail an info@moritz-waechter.de und Notebook anfragen. Eigene Daten einpflegen und interne Bekanntmachung – ab dann profitieren alle Ehrenamtlichen unmittelbar."
+    "text": "Schreibt, für welche Organisation ihr ein Notebook einrichten möchtet und welche Quellen ihr einbinden wollt. Die Konditionen könnt ihr bei der Anfrage bestätigen lassen. Notebook anfragen Legt fest, wer die Inhalte pflegt und wer Zugriff erhält. Wie die Freigabe und die Auswahl im Chat funktionieren, steht in der Notebook-Anleitung."
   },
   {
     "url": "/docs/sonstiges/notebook",
@@ -4083,7 +4047,135 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Warum ein Notebook erwerben?",
     "anchor": "#warum-ein-notebook-erwerben",
     "category": "Sonstiges",
-    "text": "Eigene Daten im Grünerator: Eure Inhalte, Positionen und Beschlüsse fließen direkt in die KI‑gestützten Antworten ein. Sicherer, dauerhafter, kostenfreier Zugang für Basismitglieder. Priorisierte Weiterentwicklung zugunsten der kommunalen Arbeit und Ehrenamtlichen."
+    "text": "Wenn ihr das Notebook für eine Frage auswählt, kann der Grünerator passende Stellen aus euren Dokumenten als Quellen heranziehen. Sicherer, dauerhafter, kostenfreier Zugang für Basismitglieder. Priorisierte Weiterentwicklung zugunsten der kommunalen Arbeit und Ehrenamtlichen."
+  },
+  {
+    "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
+    "pageTitle": "Risiken und Gefahren",
+    "heading": "Risiken und Gefahren",
+    "anchor": "",
+    "category": "Sonstiges",
+    "text": "Sprachmodelle helfen beim Entwerfen, Zusammenfassen und Recherchieren. Auch ein flüssig geschriebener Text kann falsche Zahlen, verzerrte Darstellungen oder erfundene Quellen enthalten. Für die politische Arbeit lohnt sich deshalb eine Prüfung vor der Weitergabe."
+  },
+  {
+    "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
+    "pageTitle": "Risiken und Gefahren",
+    "heading": "3. Regulatorische Risiken und verbotene Praktiken laut EU AI Act",
+    "anchor": "#3-regulatorische-risiken-und-verbotene-praktiken-laut-eu-ai-act",
+    "category": "Sonstiges",
+    "text": "Der EU AI Act regelt KI nach Verwendungszweck und Risiko. Überblick der Europäischen Kommission"
+  },
+  {
+    "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
+    "pageTitle": "Risiken und Gefahren",
+    "heading": "Begrenztes Kontextfenster",
+    "anchor": "#begrenztes-kontextfenster",
+    "category": "Sonstiges",
+    "text": "Ein Modell verarbeitet pro Anfrage nur eine begrenzte Menge an Tokens, also Textbausteinen. Dazu zählen neben deiner Frage auch der mitgegebene Verlauf und Quellen. In langen Gesprächen können ältere Details fehlen oder zusammengefasst werden. Wiederhole die entscheidenden Vorgaben, wenn sie für einen neuen Schritt gebraucht werden. Erklärung zu Tokens und Kontextgrenzen"
+  },
+  {
+    "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
+    "pageTitle": "Risiken und Gefahren",
+    "heading": "Datenschutzbedenken",
+    "anchor": "#datenschutzbedenken",
+    "category": "Sonstiges",
+    "text": "Prüfe vor dem Hochladen, welche Informationen ihr für die Aufgabe braucht und weitergeben dürft. Für einen Textentwurf genügt oft eine Fassung ohne Namen, Kontaktdaten oder vertrauliche Fallangaben. Informationen zur Verarbeitung findest du in den Datenschutzhinweisen des Grünerators."
+  },
+  {
+    "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
+    "pageTitle": "Risiken und Gefahren",
+    "heading": "Fazit",
+    "anchor": "#fazit",
+    "category": "Sonstiges",
+    "text": "Prüfe Namen, Zahlen, Zitate und Rechtsgrundlagen vor der Veröffentlichung, beschränke die übermittelten Daten auf das Nötige und mach kenntlich, wenn der Inhalt durch KI erzeugt oder verändert wurde. Wie Sprachmodelle funktionieren"
+  },
+  {
+    "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
+    "pageTitle": "Risiken und Gefahren",
+    "heading": "Fehlinformation und Manipulation",
+    "anchor": "#fehlinformation-und-manipulation",
+    "category": "Sonstiges",
+    "text": "Mit generativer KI lassen sich Texte, Bilder, Stimmen und Videos verändern oder nachbilden. Besonders täuschende Aufnahmen realer Personen oder Ereignisse werden als Deepfakes bezeichnet. Prüfe Herkunft und ursprünglichen Kontext, bevor du fragliche Inhalte weiterverbreitest. Für eigene Veröffentlichungen hilft der Kennzeichnungs-Guide."
+  },
+  {
+    "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
+    "pageTitle": "Risiken und Gefahren",
+    "heading": "Halluzinationen",
+    "anchor": "#halluzinationen",
+    "category": "Sonstiges",
+    "text": "Ein Sprachmodell kann falsche Angaben als sichere Fakten ausgeben. Das betrifft auch scheinbar genaue Zitate, URLs und Paragrafen. Öffne Belege, die eine Antwort nennt, und prüfe, ob sie die Aussage tatsächlich stützen. Bei Angaben zu einem Antrag lohnt sich der Vergleich mit dem Originalbeschluss oder der amtlichen Quelle. Technischer Bericht zu GPT-4"
+  },
+  {
+    "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
+    "pageTitle": "Risiken und Gefahren",
+    "heading": "Kosten und Effizienz",
+    "anchor": "#kosten-und-effizienz",
+    "category": "Sonstiges",
+    "text": "Training und Betrieb brauchen Rechenleistung, Energie und Infrastruktur. Aufwand und Antwortzeit hängen unter anderem vom Modell und von der Aufgabe ab. Wie der Grünerator mit diesen Kosten und dem Energieverbrauch umgeht, steht unter Nachhaltigkeit."
+  },
+  {
+    "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
+    "pageTitle": "Risiken und Gefahren",
+    "heading": "Mangel an gesundem Menschenverstand",
+    "anchor": "#mangel-an-gesundem-menschenverstand",
+    "category": "Sonstiges",
+    "text": "Ein Modell arbeitet mit dem Kontext, den es erhält. Fehlen etwa die Zuständigkeit eines Gremiums oder der Termin eines Beschlusses, kann es Lücken durch plausible Annahmen füllen. Gib solche Fakten mit und lass Annahmen kenntlich machen."
+  },
+  {
+    "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
+    "pageTitle": "Risiken und Gefahren",
+    "heading": "Mangelnde Interpretierbarkeit",
+    "anchor": "#mangelnde-interpretierbarkeit",
+    "category": "Sonstiges",
+    "text": "Die Vorgänge in einem Modell sind nur teilweise nachvollziehbar. Eine ausgegebene Begründung hilft dir, einzelne Behauptungen zu prüfen. Ob sie fachlich trägt, entscheidest du anhand überprüfbarer Informationen."
+  },
+  {
+    "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
+    "pageTitle": "Risiken und Gefahren",
+    "heading": "Schädliche Inhalte und Missbrauchspotenzial",
+    "anchor": "#schädliche-inhalte-und-missbrauchspotenzial",
+    "category": "Sonstiges",
+    "text": "Generative KI kann die Verbreitung von Hass, Belästigung, Betrug oder Falschinformationen erleichtern. Bei scheinbar persönlichen Nachrichten mit einer Geldforderung oder Bitte um Zugangsdaten prüfe die Identität über einen bekannten Kontaktweg."
+  },
+  {
+    "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
+    "pageTitle": "Risiken und Gefahren",
+    "heading": "Schwierige Leistungsvorhersage bei Skalierung",
+    "anchor": "#schwierige-leistungsvorhersage-bei-skalierung",
+    "category": "Sonstiges",
+    "text": "Größere Modelle können in manchen Aufgaben besser abschneiden. Für die eigene Arbeit zählen Ergebnisse im konkreten Einsatz, etwa bei der Prüfung von Quellen, bei langen Dokumenten oder bei sprachlichen Besonderheiten."
+  },
+  {
+    "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
+    "pageTitle": "Risiken und Gefahren",
+    "heading": "Systemische Risiken von KI-Modellen mit allgemeinem Verwendungszweck",
+    "anchor": "#systemische-risiken-von-ki-modellen-mit-allgemeinem-verwendungszweck",
+    "category": "Sonstiges",
+    "text": "Bei manchen universell einsetzbaren Modellen können Risiken weit über einzelne Antworten hinausreichen. Ein hoher Trainingsaufwand ist ein Kriterium für die Einstufung. Auch Fähigkeiten und Wirkung des Modells spielen eine Rolle. Anbieter entsprechend eingestufter Modelle müssen unter anderem Risiken bewerten und mindern. AI Act, Artikel 51 und 55"
+  },
+  {
+    "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
+    "pageTitle": "Risiken und Gefahren",
+    "heading": "Verbotene KI-Praktiken (Artikel 5 des AI Act)",
+    "anchor": "#verbotene-ki-praktiken-artikel-5-des-ai-act",
+    "category": "Sonstiges",
+    "text": "Die folgenden Punkte fassen wichtige Anwendungsfälle zusammen. Voraussetzungen und Ausnahmen stehen im Artikel 5. #### Manipulative KI-Systeme Das Verbot erfasst bestimmte unterschwellige, absichtlich manipulative oder täuschende Verfahren sowie das Ausnutzen von Schutzbedürftigkeit, etwa wegen Alters, Behinderung oder sozialer Lage. Entscheidend sind die Voraussetzungen im Gesetz, darunter die wesentliche Beeinflussung des Verhaltens und ein erheblicher Schaden oder dessen hinreichende Wahrscheinlichkeit. #### Soziale Bewertung (Social Scoring) Das Verbot greift bei KI-gestützten sozialen Bewertungen, die zu einer Benachteiligung in einem sachfremden Zusammenhang oder zu einer ungerechtfertigten beziehungsweise unverhältnismäßigen Benachteiligung führen. #### Echtzeit-Biometrische Fernidentifizierung Der AI Act beschränkt die biometrische Echtzeit-Fernidentifizierung für die Strafverfolgung im öffentlich zugänglichen Raum. Sie ist dort grundsätzlich untersagt. Für eng begrenzte Ausnahmen gelten strenge Voraussetzungen und besondere Genehmigungsregeln."
+  },
+  {
+    "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
+    "pageTitle": "Risiken und Gefahren",
+    "heading": "Verbotene KI-Praktiken (Artikel 5 des AI Act)",
+    "anchor": "#verbotene-ki-praktiken-artikel-5-des-ai-act",
+    "category": "Sonstiges",
+    "text": "#### Risikobewertung von Straftaten basierend auf Profiling Verboten sind Systeme, die das individuelle Risiko einer Straftat allein aus Profiling oder persönlichen Merkmalen ableiten. Für die Unterstützung einer menschlichen Bewertung auf Grundlage überprüfbarer Tatsachen mit direktem Bezug zu einer Straftat enthält der Artikel eine Ausnahme. #### Weitere verbotene Praktiken Der Artikel erfasst auch das wahllose Sammeln von Gesichtsbildern zur Erstellung oder Erweiterung von Gesichtserkennungsdatenbanken. Emotionserkennung am Arbeitsplatz oder in Bildungseinrichtungen ist grundsätzlich untersagt. Der Artikel sieht Ausnahmen für medizinische und sicherheitsbezogene Zwecke vor. Das Verbot erfasst die Ableitung bestimmter sensibler Merkmale mittels biometrischer Kategorisierung, etwa politischer Einstellungen oder religiöser Überzeugungen. Auch hier enthält der Artikel Ausnahmen. Seit dem 2. Dezember 2026 gelten zusätzliche Verbote für bestimmte KI-Anwendungen, die intime Inhalte ohne Einwilligung oder Darstellungen sexuellen Kindesmissbrauchs erzeugen oder verändern. Änderungsverordnung zum AI Act"
+  },
+  {
+    "url": "/docs/sonstiges/risiken-und-gefahren-von-llms",
+    "pageTitle": "Risiken und Gefahren",
+    "heading": "Verzerrungen (Bias)",
+    "anchor": "#verzerrungen-bias",
+    "category": "Sonstiges",
+    "text": "Modelle können Ungleichheiten aus Trainingsdaten reproduzieren. Beispielsweise können sie verschiedene sprachliche oder gesellschaftliche Perspektiven unterschiedlich gut abbilden. Achte beim Prüfen darauf, welche Betroffenen vorkommen, welche fehlen und ob der Text einer Gruppe pauschal Eigenschaften zuschreibt."
   },
   {
     "url": "/docs/sonstiges/wie-diese-doku-entsteht",
@@ -4155,7 +4247,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was direkt aus dem Code kommt",
     "anchor": "#was-direkt-aus-dem-code-kommt",
     "category": "Sonstiges",
-    "text": "Für die Teile, die reine Aufzählung sind, gibt es keine abgetippte Kopie in der Doku. Ein Skript liest die Konfigurationsdateien des Grünerators und schreibt daraus eine Datenliste, die die Doku-Seite beim Bauen einbindet: Was | Woraus | Wo du es siehst | ------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | Einstellungen | Der Aufbau des Einstellungen-Dialogs und alle Schalter darin | Einstellungen | Office-Funktionen | Die Verträge zwischen App und KI — und was der Editor davon wirklich ausführt | Tabellen bearbeiten, Präsentationen erstellen | Dateilimits, Sammlungen, Konnektoren | Die Upload-Prüfung und die Konnektor-Registry | Dateien hinzufügen, Konnektoren | Namen von Werkzeugen und Menüpunkten im Fließtext | Dieselben Konfigurationen | überall dort, wo ein Name genannt wird | Zwei Eigenschaften dieses Verfahrens sind entscheidend: Es wird nichts geraten."
+    "text": "Für die Teile, die reine Aufzählung sind, gibt es keine abgetippte Kopie in der Doku. Ein Skript liest die Konfigurationsdateien des Grünerators und schreibt daraus eine Datenliste, die die Doku-Seite beim Bauen einbindet: Was | Woraus | Wo du es siehst | ------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | Einstellungen | Der Aufbau des Einstellungen-Dialogs und alle Schalter darin | Einstellungen | Office-Funktionen | Die Verträge zwischen App und KI — und was der Editor davon wirklich ausführt | Tabellen bearbeiten, Präsentationen erstellen | Dateilimits, Sammlungen, Konnektoren | Die Upload-Prüfung und die Konnektor-Registry | Dateien anhängen, Konnektoren | Namen von Werkzeugen und Menüpunkten im Fließtext | Dieselben Konfigurationen | überall dort, wo ein Name genannt wird | Zwei Eigenschaften dieses Verfahrens sind entscheidend: Es wird nichts geraten."
   },
   {
     "url": "/docs/sonstiges/wie-diese-doku-entsteht",
@@ -4164,6 +4256,78 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#was-direkt-aus-dem-code-kommt",
     "category": "Sonstiges",
     "text": "Das Skript liest den Code als Struktur, so wie ein Editor das tut, und übernimmt nur Zeichenketten daraus. Die App selbst wird dabei nie ausgeführt. Veraltung bricht den Bau. Wird im Grünerator ein Werkzeug umbenannt und die Liste nicht neu erzeugt, schlägt die Prüfung im Pull Request fehl. Eine falsche Bezeichnung kann hier nicht unbemerkt online gehen. Was das Verfahren nicht leistet: Es beschreibt, was die App anbietet — nicht, ob es gut funktioniert oder wann man es benutzen sollte. Deshalb steht neben jeder ausgelesenen Liste geschriebener Text: Beispielfragen, Hinweise, Einordnung. Das ist die Hälfte aus der zweiten Zeile der Tabelle — meist von der KI formuliert, immer von einem Menschen freigegeben."
+  },
+  {
+    "url": "/docs/sonstiges/wie-llms-funktionieren",
+    "pageTitle": "Wie LLMs funktionieren",
+    "heading": "Wie LLMs funktionieren",
+    "anchor": "",
+    "category": "Sonstiges",
+    "text": "Ein großes Sprachmodell (LLM, englisch large language model) verarbeitet Sprache und kann zum Beispiel Texte entwerfen, zusammenfassen oder übersetzen. ChatGPT und der Grünerator sind Anwendungen, die Sprachmodelle für solche Aufgaben einsetzen."
+  },
+  {
+    "url": "/docs/sonstiges/wie-llms-funktionieren",
+    "pageTitle": "Wie LLMs funktionieren",
+    "heading": "1. Eingabeverarbeitung (Input Embedding & Tokenisierung)",
+    "anchor": "#1-eingabeverarbeitung-input-embedding--tokenisierung",
+    "category": "Sonstiges",
+    "text": "Ein Tokenizer zerlegt die Frage in Tokens. Das können ganze Wörter, Wortteile, Zeichen oder Satzzeichen sein. Jedes Token bekommt eine Kennzahl. Daraus bildet das Modell Zahlenvektoren, mit denen es weiterrechnet. Wie Text in Tokens zerlegt wird"
+  },
+  {
+    "url": "/docs/sonstiges/wie-llms-funktionieren",
+    "pageTitle": "Wie LLMs funktionieren",
+    "heading": "2. Den Kontext mit Aufmerksamkeit verarbeiten",
+    "anchor": "#2-den-kontext-mit-aufmerksamkeit-verarbeiten",
+    "category": "Sonstiges",
+    "text": "Der Aufmerksamkeitsmechanismus setzt die Tokens deiner Frage mit dem verfügbaren Gesprächskontext in Beziehung. Wenn du „für eine Stadt mit viel Durchzugsverkehr“ ergänzt, kann das die Antwort in Richtung Verkehrsberuhigung lenken. Transformer können unterschiedlich aufgebaut sein. Für viele textgenerierende Systeme reicht ein Decoder, der die Eingabe und den bisher erzeugten Text verarbeitet. Transformer-Architektur · Beispiel eines autoregressiven Sprachmodells"
+  },
+  {
+    "url": "/docs/sonstiges/wie-llms-funktionieren",
+    "pageTitle": "Wie LLMs funktionieren",
+    "heading": "3. Das nächste Token wählen",
+    "anchor": "#3-das-nächste-token-wählen",
+    "category": "Sonstiges",
+    "text": "Das Modell schätzt, welche Tokens als Nächstes passen. Das gewählte Token kommt zum bisherigen Text hinzu. Dieser Vorgang wiederholt sich bis zum Ende der Antwort. Je nach Modell und Einstellungen kann bei gleicher Frage ein anderer Text entstehen. Ob die Vorschläge für eure Gemeinde passen, prüfst du anhand der verfügbaren Quellen. Technischer Bericht zu GPT-4"
+  },
+  {
+    "url": "/docs/sonstiges/wie-llms-funktionieren",
+    "pageTitle": "Wie LLMs funktionieren",
+    "heading": "Der Lernprozess (Training)",
+    "anchor": "#der-lernprozess-training",
+    "category": "Sonstiges",
+    "text": "Vortraining. Das Modell lernt aus vielen Beispielen. Bei GPT-Modellen gehört dazu die Aufgabe, in einer Folge das nächste Token vorherzusagen. Zusammensetzung und Umfang der Trainingsdaten hängen vom Modell ab. OpenAI hat für GPT-4 keine genaue Zusammensetzung der Trainingsdaten veröffentlicht. Technischer Bericht zu GPT-4 Nachtraining. Anbieter passen das Modell für bestimmte Aufgaben an, etwa für Dialoge. Dazu können Beispielantworten, menschliche Rückmeldungen oder automatisch bewertete Lösungen dienen. Nutzung im Chat. Eine Nachricht liefert Kontext für die aktuelle Aufgabe. Der Chat kann frühere Nachrichten oder gespeicherte Anweisungen mitgeben. Das Modell muss dafür nicht neu trainiert werden."
+  },
+  {
+    "url": "/docs/sonstiges/wie-llms-funktionieren",
+    "pageTitle": "Wie LLMs funktionieren",
+    "heading": "Die Bausteine: Neuronale Netzwerke",
+    "anchor": "#die-bausteine-neuronale-netzwerke",
+    "category": "Sonstiges",
+    "text": "Ein Sprachmodell enthält viele verknüpfte Rechenschritte. Gewichte sind Zahlen, die bestimmen, wie stark sich Eingaben auf das Ergebnis auswirken. Beim Training werden diese Zahlen angepasst. Viele Sprachmodelle arbeiten mit Transformern. Deren Aufmerksamkeitsmechanismus nutzt Beziehungen zwischen den Bausteinen einer Eingabe, um deren Kontext zu erfassen. Attention Is All You Need"
+  },
+  {
+    "url": "/docs/sonstiges/wie-llms-funktionieren",
+    "pageTitle": "Wie LLMs funktionieren",
+    "heading": "Quelle",
+    "anchor": "#quelle",
+    "category": "Sonstiges",
+    "text": "Zum Weiterlesen findest du hier die Einführung von Briganti (2024) und die Risiken von Sprachmodellen in der Praxis."
+  },
+  {
+    "url": "/docs/sonstiges/wie-llms-funktionieren",
+    "pageTitle": "Wie LLMs funktionieren",
+    "heading": "Was Chat-Anwendungen zusätzlich können",
+    "anchor": "#was-chat-anwendungen-zusätzlich-können",
+    "category": "Sonstiges",
+    "text": "Quellen heranziehen. Der Grünerator kann Inhalte aus Websuche, hochgeladenen Dateien oder Notebooks in den aktuellen Auftrag aufnehmen. Für einen Antrag zur Luftqualität kannst du beispielsweise den Messbericht anhängen und die Antwort mit dem Bericht vergleichen. Dateien im Chat anhängen Werkzeuge einsetzen. Ein Chat kann ein passendes Werkzeug ansprechen, zum Beispiel um ein Bild zu erstellen. KI-Bilder im Grünerator erstellen Bilder verarbeiten. Ein multimodales Modell kann neben Text auch andere Eingabeformen verarbeiten. Welche Eingaben und Ausgaben verfügbar sind, hängt vom Modell und von der Anwendung ab. Beispiel für multimodale Eingaben in GPT-4"
+  },
+  {
+    "url": "/docs/sonstiges/wie-llms-funktionieren",
+    "pageTitle": "Wie LLMs funktionieren",
+    "heading": "Wie ein LLM eine Antwort generiert",
+    "anchor": "#wie-ein-llm-eine-antwort-generiert",
+    "category": "Sonstiges",
+    "text": "Stell dir vor, du fragst im Grünerator: „Wie können wir die Luftqualität in unserer Gemeinde verbessern?“"
   },
   {
     "url": "/docs/webinare",
@@ -4195,7 +4359,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Das lernst du im Webinar",
     "anchor": "#das-lernst-du-im-webinar",
     "category": "Allgemein",
-    "text": "Profil: Wie du einen Account erstellst und konfigurierst Eigene Agents: Wie du dir deinen ersten eigenen Agenten erstellst Wolke: Wie du unsere Grüne Nextcloud einbindest"
+    "text": "Profil: Wie du einen Account erstellst und konfigurierst Eigener Grünerator-Agent für einen wiederkehrenden Aufgabenbereich. Grüne Wolke verbinden und Dateien im Chat nutzen. Grüne Wolke einbinden"
   },
   {
     "url": "/docs/webinare",
@@ -4211,15 +4375,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "GRÜNERATOR – KI für die kommunalpolitische Arbeit nutzen",
     "anchor": "#grünerator--ki-für-die-kommunalpolitische-arbeit-nutzen",
     "category": "Allgemein",
-    "text": "Du möchtest Pressemitteilungen schneller erstellen oder Deine Social-Media-Präsenz stärken? Der Grünerator macht's möglich. Im Webinar zeige ich Dir, wie Du das KI-Tool optimal einsetzt, um Deine Arbeit vor Ort zu unterstützen. Der Grünerator ist ein speziell für die Grünen entwickeltes KI-Tool, das grüne Inhalte nach Wahl erstellen kann. Das Tool ist einfach und selbsterklärend. Du gibst Deine Stichworte in die vorgegebenen Felder ein – der Grünerator erstellt unter Berücksichtigung grüner Sprache und Werte Grünen Content. Das Ergebnis ist ein Vorschlag, den Du weiterbearbeiten kannst. Egal ob für die tägliche Fraktionsarbeit, Wahlkampf oder Social Media – der Grünerator ist Dein digitaler Partner. Das lernst Du im Webinar: Erste Hands-on Übungen: Gemeinsam erstellen wir Pressemitteilungen und Social Media Posts Workflow-Optimierung: Wir lernen zusammen, wie du den Grünerator in deine Workflows einbaust Praktische Tipps und Tricks: Wie Du die KI optimal für Deine kommunalpolitische Arbeit nutzt Über den Referenten Moritz Wächter ist der Entwickler des Grünerators."
-  },
-  {
-    "url": "/docs/webinare",
-    "pageTitle": "Webinare",
-    "heading": "GRÜNERATOR – KI für die kommunalpolitische Arbeit nutzen",
-    "anchor": "#grünerator--ki-für-die-kommunalpolitische-arbeit-nutzen",
-    "category": "Allgemein",
-    "text": "Er ist Kreisvorsitzender der Grünen im Rhein-Sieg-Kreis und seit zehn Jahren ehrenamtlich auf kommunaler Ebene unterwegs. ---"
+    "text": "Du möchtest Pressemitteilungen schneller erstellen oder Deine Social-Media-Präsenz stärken? Der Grünerator macht's möglich. Im Webinar zeige ich Dir, wie Du das KI-Tool optimal einsetzt, um Deine Arbeit vor Ort zu unterstützen. Im Webinar übst du, im Grünerator-Chat aus Stichpunkten einen Textentwurf zu machen und ihn im Gespräch zu überarbeiten. Wir probieren Rezepte für Pressemitteilungen und Social-Media-Beiträge aus und prüfen, welche Angaben und Quellen vor einer Veröffentlichung kontrolliert werden sollten. Das lernst Du im Webinar: Erste Hands-on Übungen: Gemeinsam erstellen wir Pressemitteilungen und Social Media Posts Workflow-Optimierung: Wir lernen zusammen, wie du den Grünerator in deine Workflows einbaust Praktische Tipps und Tricks: Wie Du die KI optimal für Deine kommunalpolitische Arbeit nutzt Über den Referenten Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. ---"
   },
   {
     "url": "/docs/webinare",
@@ -4227,7 +4383,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Grünerator Advanced",
     "anchor": "#grünerator-advanced",
     "category": "Allgemein",
-    "text": "| | ------------------- | ------------------------------------------ | Dauer | 90 Minuten | Level | Fortgeschritten | Voraussetzungen | Grundkenntnisse erforderlich | Referent | Moritz Wächter, Entwickler des Grünerators | Du kennst den Grünerator schon? Dann lerne jetzt die fortgeschrittenen Funktionen kennen. Im Webinar zeige ich dir, wie du einen Account erstellst und konfigurierst, wie du dir deinen ersten eigenen Agenten erstellst und wie du unsere Grüne Nextcloud einbindest."
+    "text": "| | ------------------- | ------------------------------------------ | Dauer | 90 Minuten | Level | Fortgeschritten | Voraussetzungen | Grundkenntnisse erforderlich | Referent | Moritz Wächter, Entwickler des Grünerators | Du kennst den Grünerator schon? Dann lerne jetzt die fortgeschrittenen Funktionen kennen. Im Webinar lernst du, wie du den Grünerator für deine Arbeit einrichtest, einen eigenen Grünerator-Agent erstellst und Dokumente aus der Grünen Wolke nutzt."
   },
   {
     "url": "/docs/webinare",
@@ -4235,7 +4391,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "GRÜNERATOR Advanced – Eigene KI-Tools erstellen",
     "anchor": "#grünerator-advanced--eigene-ki-tools-erstellen",
     "category": "Allgemein",
-    "text": "Du hast bereits Erfahrung mit dem Grünerator und möchtest noch mehr aus dem Tool herausholen? In diesem fortgeschrittenen Webinar zeige ich Dir, wie Du eigene Agents erstellst und die Cloud-Anbindung optimal nutzt. Der Grünerator ist ein speziell für die Grünen entwickeltes KI-Tool, das grüne Inhalte nach Wahl erstellen kann. In diesem zweiten Webinar gehen wir über die Grundlagen hinaus und tauchen in die erweiterten Funktionen ein. Du lernst, wie Du das Tool an Deine spezifischen Bedürfnisse anpasst und noch effizienter in Deiner politischen Arbeit einsetzt. Das lernst du im Webinar: Profil: Wie du einen Account erstellst und konfigurierst Eigene Agents: Wie du dir deinen ersten eigenen Agenten erstellst Wolke: Wie du unsere Grüne Nextcloud einbindest Über den Referenten Moritz Wächter ist der Entwickler des Grünerators. Er ist Kreisvorsitzender der Grünen im Rhein-Sieg-Kreis und seit zehn Jahren ehrenamtlich auf kommunaler Ebene unterwegs. ---"
+    "text": "Du hast bereits Erfahrung mit dem Grünerator? In diesem Webinar richtest du einen eigenen Grünerator-Agent ein und bindest die Grüne Wolke ein. Der Grünerator ist ein speziell für die Grünen entwickeltes KI-Tool, das grüne Inhalte nach Wahl erstellen kann. In diesem zweiten Webinar gehen wir über die Grundlagen hinaus und tauchen in die erweiterten Funktionen ein. Du lernst, wie Du das Tool an Deine spezifischen Bedürfnisse anpasst und noch effizienter in Deiner politischen Arbeit einsetzt. Das lernst du im Webinar: Profil: Wie du einen Account erstellst und konfigurierst Einen eigenen Grünerator-Agent für wiederkehrende Aufgaben erstellen Die Grüne Wolke einbinden und Dokumente im Chat nutzen Über den Referenten Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. ---"
   },
   {
     "url": "/docs/webinare",
@@ -4259,7 +4415,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Über den Referenten",
     "anchor": "#über-den-referenten",
     "category": "Allgemein",
-    "text": "Moritz Wächter ist der Entwickler des Grünerators. Er ist Kreisvorsitzender der Grünen im Rhein-Sieg-Kreis und seit zehn Jahren ehrenamtlich auf kommunaler Ebene unterwegs. Muster-Einladungstext zum Kopieren"
+    "text": "Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. Muster-Einladungstext zum Kopieren"
   },
   {
     "url": "/docs/webinare",
@@ -4267,7 +4423,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Über den Referenten",
     "anchor": "#über-den-referenten",
     "category": "Allgemein",
-    "text": "Moritz Wächter ist der Entwickler des Grünerators. Er ist Kreisvorsitzender der Grünen im Rhein-Sieg-Kreis und seit zehn Jahren ehrenamtlich auf kommunaler Ebene unterwegs. Muster-Einladungstext zum Kopieren"
+    "text": "Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. Muster-Einladungstext zum Kopieren"
   },
   {
     "url": "/docs/webinare",
@@ -4291,6 +4447,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Webinar-Einladung: KI-Basics - Künstliche Intelligenz für ehrenamtliche Politik",
     "anchor": "#webinar-einladung-ki-basics---künstliche-intelligenz-für-ehrenamtliche-politik",
     "category": "Allgemein",
-    "text": "Grüne in Ortsverbänden und Fraktionen Alle, die ihre ehrenamtliche Arbeit effizienter gestalten möchten Einsteiger ohne technische Vorkenntnisse Alle, die KI verantwortungsvoll und klimabewusst einsetzen möchten Über den Referenten Moritz Wächter ist der Entwickler des Grünerators. Er ist Kreisvorsitzender der Grünen im Rhein-Sieg-Kreis und seit zehn Jahren ehrenamtlich auf kommunaler Ebene unterwegs. ---"
+    "text": "Grüne in Ortsverbänden und Fraktionen Alle, die ihre ehrenamtliche Arbeit effizienter gestalten möchten Einsteiger ohne technische Vorkenntnisse Alle, die KI verantwortungsvoll und klimabewusst einsetzen möchten Über den Referenten Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. ---"
   }
 ];

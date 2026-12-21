@@ -92,21 +92,30 @@ test.describe('Sites: Zugang und Anlegen', () => {
     // Without a site the overview hands straight over to creating one.
     await expect(page).toHaveURL(/\/sites\/erstellen$/, { timeout: 15_000 });
 
-    // Create: address, description, generate. The site is created right away, no review step.
-    await page.getByLabel('Adresse').fill(HANDLE);
-    await expect(page.getByRole('button', { name: /Weiter/ })).toBeEnabled();
-    await page.getByRole('button', { name: /Weiter/ }).click();
-    await page.locator('#description').fill(DESCRIPTION);
-    await page.getByRole('button', { name: /Seite generieren/ }).click();
-    await expect.poll(() => state.site?.subdomain ?? null).toBe(HANDLE);
-    await expect(page).toHaveURL(new RegExp(`/sites/${HANDLE}$`));
+    // The creator shows a sample page once the input is touched, then builds the site block by
+    // block from the stubbed generation. Reduced motion shortens each block's dwell.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const input = page.getByRole('textbox', { name: 'Über dich' });
+    await expect(input).toBeVisible({ timeout: 15_000 });
+    await input.click();
+    await expect(page.locator('.site-create__page')).toBeVisible();
+    {
+      const { violations } = await wcagAxe(page).analyze();
+      expect(violations, violations.map((v) => `${v.id}: ${v.help}`).join('\n')).toEqual([]);
+    }
+    await input.fill(DESCRIPTION);
+    await page.getByRole('button', { name: 'Absenden' }).click();
+
+    const openEditor = page.getByRole('button', { name: 'Im Editor bearbeiten' });
+    await expect(openEditor).toBeVisible({ timeout: 30_000 });
+    const handle = state.site?.subdomain ?? '';
     expect(state.createBodies[0]).toMatchObject({
-      subdomain: HANDLE,
+      subdomain: handle,
       site_title: GENERATED.hero.heading,
     });
+    await openEditor.click();
+    await expect(page).toHaveURL(new RegExp(`/sites/${handle}$`));
 
-    // Edit and publish through the stubbed API; the editor needs Hocuspocus.
-    const headline = 'Zusammen für Musterstadt';
     const call = (method: string, path: string, body: unknown) =>
       page.evaluate(
         async ({ method, path, body }) => {
@@ -119,6 +128,9 @@ test.describe('Sites: Zugang und Anlegen', () => {
         },
         { method, path, body }
       );
+
+    // Edit and publish through the stubbed API; the editor needs Hocuspocus.
+    const headline = 'Zusammen für Musterstadt';
     const id = state.site?.id ?? '';
     expect(await call('PUT', `/api/sites/${id}`, { tagline: headline, legal: LEGAL })).toBe(200);
     expect(await call('POST', `/api/sites/${id}/publish`, { publish: true })).toBe(200);
@@ -126,7 +138,7 @@ test.describe('Sites: Zugang und Anlegen', () => {
     expect(state.snapshot?.tagline).toBe(headline);
 
     const publicPage = await context.newPage();
-    await publicPage.goto(`${PUBLIC_ORIGIN}/${HANDLE}`);
+    await publicPage.goto(`${PUBLIC_ORIGIN}/${handle}`);
     await expect(publicPage.locator('main')).toBeVisible();
     await expect(publicPage.locator('html')).toHaveAttribute('lang', 'de-DE');
     await expect(publicPage.getByText(headline).first()).toBeVisible();
@@ -273,7 +285,11 @@ test.describe('Sites: Editor-Raum', () => {
     test('admin: share dialog lists people and projects, axe clean', async ({ page }) => {
       const room = await openEditor(page, 'admin');
       try {
-        await page.getByRole('button', { name: 'Teilen' }).click({ timeout: 15_000 });
+        // Sharing sits in the site menu (the site's name in the bar), not on a button of its own.
+        await page
+          .getByRole('button', { name: GENERATED.hero.heading, exact: true })
+          .click({ timeout: 15_000 });
+        await page.getByRole('menuitem', { name: 'Teilen & Zugriff' }).click();
         const dialog = page.getByRole('dialog');
         await expect(dialog.getByRole('heading', { name: 'Personen' })).toBeVisible();
         await expect(dialog.getByRole('heading', { name: 'Projekte' })).toBeVisible();

@@ -454,12 +454,17 @@ export class PostgresPersistence {
 
         const autoTitle = extractAutoTitle(preview);
         if (autoTitle) {
+          // Same subtype scope as the preview write above: the Y.Doc shape alone
+          // does not prove this row is a doc, and a board created from the
+          // Redaktionsplan template carries the default title "Neuer Redaktionsplan".
           const result = await this.db(
             `UPDATE collaborative_documents
              SET title = $2
-             WHERE id = $1 AND title = ANY($3::text[])
+             WHERE id = $1
+               AND title = ANY($3::text[])
+               AND document_subtype = ANY($4::text[])
              RETURNING id`,
-            [documentId, autoTitle, [...DEFAULT_TITLES]]
+            [documentId, autoTitle, [...DEFAULT_TITLES], DOC_SUBTYPES_PARAM]
           );
           if (result.length > 0) {
             log.info(`[AutoTitle] Renamed document ${documentId} to "${autoTitle}"`);

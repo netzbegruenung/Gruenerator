@@ -48,7 +48,11 @@ const noopSse = {
  */
 export function makeMcpPersonalCtx(userId: string, userLocale: UserLocale): PersonalToolCtx {
   return {
-    state: { agentConfig: { userId }, userLocale } as unknown as PersonalToolCtx['state'],
+    state: {
+      agentConfig: { userId },
+      userLocale,
+      confirmMode: 'mcp',
+    } as unknown as PersonalToolCtx['state'],
     sse: noopSse,
     threadId: null,
     sourceRegistry: noopRegistry,

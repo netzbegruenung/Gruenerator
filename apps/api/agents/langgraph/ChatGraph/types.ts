@@ -612,6 +612,14 @@ export interface ChatGraphInput {
    */
   hasTabularAttachment?: boolean | undefined;
   /**
+   * True when the person attached a spreadsheet of their own (this turn or
+   * earlier) — `hasTabularAttachment` minus the CSVs drawn from a PDF's tables.
+   * Only such a file can be filled in; live 14.12.2026 „IBAN trag ich selbst
+   * ein" next to two train tickets became a spreadsheet fill and the reply
+   * claimed a finished claim without calling the claim tool.
+   */
+  hasSheetFile?: boolean | undefined;
+  /**
    * Anzahl der aktiven eigenen Wolke-Verbindungen. Das primäre Tor für
    * `cloud_files` im Werkzeugkatalog — er wird synchron gebaut und kann die
    * Frage nicht selbst stellen. Gesetzt in `buildStreamContext` aus einem
@@ -633,7 +641,8 @@ export interface ChatGraphInput {
    *  codegen. Same reason as `pdfFormAttachments`: `threadAttachments` is only
    *  written after the turn, and a vectorized table is gone from
    *  `attachmentContext` — the first-turn codegen had neither. */
-  turnTabularTexts?: Array<{ name: string; text: string }> | undefined;
+  turnTabularTexts?:
+    Array<{ name: string; text: string; mimeType?: string; data?: string }> | undefined;
   /**
    * True when the requesting client declared the run_python client tool
    * (clientTools includes 'run_python') — i.e. it can execute the pandas code
@@ -777,6 +786,8 @@ export interface SiteScope {
   selection: { pageId?: string; blockId?: string; itemId?: string } | null;
   /** The draft outline at the start of the turn (JSON), or null when too large or unreadable. */
   outline: string | null;
+  /** The blog article open in the article editor, when the turn comes from there. */
+  article?: { id: string; title: string } | null;
 }
 
 export interface ChatGraphState {
@@ -822,6 +833,13 @@ export interface ChatGraphState {
   threadId: string | null;
   agentConfig: AgentConfig;
   enabledTools: Record<string, boolean>;
+  /**
+   * Background runs only (recurring tasks with `allow_writes`): create-type
+   * confirm actions (see HEADLESS_DIRECT_WRITE_TYPES) execute directly instead
+   * of being refused for lack of a thread. Deletes/shares/publishes are NOT
+   * in that set and stay refused. Null/absent in interactive chat turns.
+   */
+  headlessAllowWrites?: boolean | undefined;
   userLocale: UserLocale;
   /** Client shell ('web'/'app') — distinct from `platform`, the social-post target. */
   clientPlatform: ClientPlatform;
@@ -932,6 +950,8 @@ export interface ChatGraphState {
   /** Set by `enrichContext` when the turn needs whole documents — see `WholeDocumentTurn`. */
   wholeDocument?: WholeDocumentTurn | null | undefined;
   hasTabularAttachment: boolean;
+  /** See the input-side field. */
+  hasSheetFile: boolean;
   /** See the input-side field: the tool-catalog gate for `cloud_files`. */
   cloudConnectionCount: number;
   /** See the input-side field: the tool-catalog gate for `atlassian`. */
@@ -939,7 +959,8 @@ export interface ChatGraphState {
   /** See the input-side field: this turn's fillable PDFs, name + base64. */
   pdfFormAttachments: Array<{ name: string; data: string }>;
   /** See `ChatGraphInput.turnTabularTexts`. */
-  turnTabularTexts?: Array<{ name: string; text: string }> | undefined;
+  turnTabularTexts?:
+    Array<{ name: string; text: string; mimeType?: string; data?: string }> | undefined;
   clientCanRunPython: boolean;
   clientCanUseTabularTool: boolean;
   clientCanRenderSharepic: boolean;
@@ -1158,11 +1179,22 @@ export interface ChatGraphState {
   /** Sites unlocked for the person (`isUserSitesEntitled`), read fresh per turn, web only. */
   sitesEntitled?: boolean;
   /**
+   * May set up Website Chatbots (`profileMayUseChatbots`: Sites, instance switch and, while
+   * the gate stands, instance admin), read fresh per turn. Mounts the `chatbot_*` tools.
+   */
+  chatbotsEntitled?: boolean;
+  /**
    * The site open in the Sites editor, when the turn comes from its AI sidebar
    * (`currentSite` on the request, editor role checked in `streamContext`). The
    * site tools are mounted directly and bound to it (`routes/chat/agents/siteTools.ts`).
    */
   siteScope?: SiteScope | null;
+  /**
+   * The turn comes from the site creator (/sites/erstellen, `siteCreate` on the request,
+   * entitlement checked in `streamContext`): the loop leads through a new Website, sketches it
+   * with `site_skizze` and builds it with `site_anlegen`. Never set next to `siteScope`.
+   */
+  siteCreate?: boolean;
   memoryRetrieveTimeMs: number;
 
   // Chat history context (from past conversation search, injected by controller)
@@ -1234,7 +1266,7 @@ export interface ChatGraphState {
 
   /**
    * The user asked for a thorough/deep research in so many words — the ONLY route
-   * to Linkup's expensive `deep` engine depth (`tiefenrecherche`).
+   * to the engine's expensive `deep` setting (`tiefenrecherche`).
    *
    * Set deterministically in the classifier's post-pass (`isExplicitDeepRequest`),
    * not by the LLM: it gates a paid setting, so it has to be inspectable and
@@ -1246,9 +1278,9 @@ export interface ChatGraphState {
   explicitDeepRequest: boolean;
 
   /**
-   * The user typed `@deepresearch`. The ONLY route from the chat to Linkup's
-   * `sourcedAnswer` endpoint, where LINKUP writes the dossier — a synthesis
-   * surcharge on top of the already-expensive deep engine, hence one per day.
+   * The user typed `@deepresearch`. The ONLY route from the chat to the research
+   * agent (`deepAgentTurn`), which runs for minutes and writes a dossier — hence
+   * a daily quota.
    *
    * Not a classifier output and not derivable from the wording: an intent a model
    * inferred cannot be a spending authorisation. Set in the router from the
@@ -1259,12 +1291,13 @@ export interface ChatGraphState {
   deepResearchRequested?: boolean;
 
   /**
-   * Linkup's finished dossier, set only when the gated `@deepresearch` path ran.
+   * The finished `@deepresearch` answer — the agent's summary, or the notice that
+   * it could not deliver — set only when the gated path ran.
    *
    * Present means the answer is ALREADY WRITTEN and must be served verbatim: the
    * router streams it as the assistant message and skips synthesis entirely.
-   * Running a model over it would paraphrase a text we already paid for, cost a
-   * second LLM pass, and break the [N]↔source-order coupling this path relies on.
+   * Running a model over it would paraphrase it, cost a second LLM pass, and
+   * break the [N]↔source-order coupling this path relies on.
    */
   deepResearchAnswer?: string | null;
 
@@ -1282,32 +1315,6 @@ export interface ChatGraphState {
    * search restriction, a full URL with a path is a read instruction (`scrape_url`).
    */
   webSiteScope?: { include: string[]; exclude: string[] } | null;
-
-  /**
-   * The user asked to SEE images from the web this turn ("zeig mir Bilder von der
-   * Demo"), from the deterministic `wantsImageResults` heuristic.
-   *
-   * Never a default. Image hits cost the same call but are useful on a vanishing
-   * minority of turns, so a factual question must not quietly pay for pictures
-   * nobody looks at. The flag has to be EARNED by an explicit ask — either this
-   * heuristic or the loop's `bilder: true` argument.
-   *
-   * Distinct from the `image` intent, which GENERATES a picture. Same nouns,
-   * different verb, different subsystem.
-   */
-  webWantsImages?: boolean;
-
-  /**
-   * Image hits from this turn's web search — named links, never rendered as
-   * `<img>` (see `WebImageResult`).
-   *
-   * Deliberately its own field rather than entries in `searchResults`: an image
-   * carries no text, so a source registry entry for it would be a numbered
-   * citation with an empty snippet. Keeping the lists apart is also what stops
-   * these from reaching the sharepic/social path, where a web image would be
-   * treated as usable material rather than as research context.
-   */
-  webImageResults?: WebImageResult[];
 
   /**
    * The browser session a `website_erkunden` call ran this turn (steps,
@@ -1436,6 +1443,10 @@ export interface ChatGraphState {
    *  sie statt neuer — live 11.10.2026 schickte das Modell auf „ja" die
    *  Ersetzungen einer älteren Rückfrage. */
   lastTurnPendingEdit?: { toolName: string; args: Record<string, unknown> } | null;
+  /** Set only by the MCP server (`makeMcpPersonalCtx`): there the client asks the person
+   *  itself, so `confirm=true` is the consent and no chat thread is needed (`confirmGate`).
+   *  Absent = chat. A headless run has neither and stays refused. */
+  confirmMode?: 'mcp';
   /** Rückfragen der Bearbeitungswerkzeuge in DIESEM Turn (confirmGate) — der
    *  Schreiber zeigt sie knapp, statt das Artefakt neu auszuschreiben. */
   chatArtifactQuestions?: string[] | null;
@@ -1606,17 +1617,6 @@ export interface ClassificationResult {
    * ChatGraphState for what that cost.
    */
   needsResearch?: boolean | undefined;
-  /**
-   * Would pictures belong beside this answer? The classifier's judgement — it is
-   * the node that already reads what the turn is about, and a regex cannot tell
-   * "wer war Marilyn Monroe" (a person: yes) from "wie berechne ich die
-   * Grunderwerbsteuer" (a procedure: no).
-   *
-   * Absent whenever no LLM classification ran, which is every tier that
-   * short-circuits earlier. That is why the deterministic "the user asked for
-   * photos" check stays beside it instead of being replaced by it.
-   */
-  wantsImages?: boolean | undefined;
   needsClarification?: boolean | undefined;
   clarificationQuestion?: string | undefined;
   clarificationOptions?: string[] | undefined;

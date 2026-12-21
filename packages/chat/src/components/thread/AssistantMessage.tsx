@@ -1,6 +1,6 @@
 'use client';
 
-import { MessagePrimitive, groupPartByType, useAuiState } from '@assistant-ui/react';
+import { MessagePrimitive, useAuiState } from '@assistant-ui/react';
 import { FRIEND_PROACTIVE_INTENT } from '@gruenerator/contracts';
 import { type SkillIcon } from '@gruenerator/shared/agents';
 import { memo, useCallback, useMemo, useState } from 'react';
@@ -12,6 +12,7 @@ import { SOURCE_TIER_LABEL } from '../../lib/notebookSourceTier';
 import { phosphorAgentIcon } from '../../lib/phosphorAgentIcon';
 import { selectRunActivity } from '../../lib/runActivityView';
 import { lastSharepicToolCallId, selectSharepicPreamble } from '../../lib/sharepicPlacement';
+import { chatPartGroupBy } from '../../lib/toolRunGrouping';
 import {
   selectReasoningText,
   selectSearchSources,
@@ -65,11 +66,6 @@ function AssistantMessageTextPart() {
   );
 }
 
-// Only adjacent tool calls collect into a group; any other part (text,
-// reasoning) ends the run, exactly like the old `ToolGroup` slot did. Text
-// runs group too, only so a run knows its part indices (the folded preamble).
-const groupBy = groupPartByType({ 'tool-call': ['group-tool'], text: ['group-text'] });
-
 /**
  * `foldBefore`: text runs that end before this part index are the sharepic
  * preamble of a finished turn — they now live in the „Gearbeitet für …" row.
@@ -79,7 +75,7 @@ function AssistantMessageParts({ foldBefore }: { foldBefore: number | null }) {
     // `indicator="never"`: the old `Parts` rendered an empty text part at the
     // end of a running turn without text. It drew nothing; the running turn is
     // announced by the status line.
-    <MessagePrimitive.GroupedParts groupBy={groupBy} indicator="never">
+    <MessagePrimitive.GroupedParts groupBy={chatPartGroupBy} indicator="never">
       {({ part, children }) => {
         switch (part.type) {
           case 'group-tool':

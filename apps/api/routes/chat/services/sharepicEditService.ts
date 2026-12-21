@@ -36,11 +36,18 @@ import sharp from 'sharp';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
 import { escapeRegExp } from '../../../services/BaseSearchService/textUtils.js';
 import { baseForPatch } from '../../../services/canvas/canvasPatchBase.js';
-import { checkCanvasWriteAccess, createCanvas } from '../../../services/canvas/canvasRepository.js';
+import {
+  checkCanvasWriteAccess,
+  createCanvas,
+  formatChangeCrossesCategory,
+  updateCanvas,
+} from '../../../services/canvas/canvasRepository.js';
 import {
   applyCanvasStatePatch,
+  applyDeckChanges,
   getCurrentCanvasState,
   seedCanvasPages,
+  type CanvasPageDef,
 } from '../../../services/canvas/canvasStateService.js';
 import {
   insertCanvasVersion,
@@ -66,6 +73,7 @@ import { runCanvasEditDecision } from '../../canvas/services/runCanvasSuggest.js
 import { finishEditTurn } from './editTurnCompletion.js';
 import { toJsonbParam } from './jsonbParam.js';
 import { bridgeConfirmedAltToCanvas } from './sharepicAltBridge.js';
+import { canvasCanFollowVariant } from './sharepicCanvasFollow.js';
 import { dropDeadCanvasStamps } from './sharepicCanvasStamps.js';
 import { firstSlideText } from './sharepicCreatorVariant.js';
 import { elementsInRegion, stateForRegion, withRegionHint } from './sharepicRegionHit.js';
@@ -86,7 +94,7 @@ interface ThreadCanvasRow {
 }
 
 interface VariantHit {
-  variant: SharepicVariant & { canvasId?: string };
+  variant: SharepicVariant & { canvasId?: string; canvasStale?: true };
   messageId: string;
 }
 
@@ -132,7 +140,7 @@ async function findVariants(
     const meta = metas[i];
     const sharepicCall = sharepicVariantCall(meta?.toolCalls);
     const variants = (sharepicCall?.result?.variants ?? []) as Array<
-      SharepicVariant & { canvasId?: string }
+      SharepicVariant & { canvasId?: string; canvasStale?: true }
     >;
     if (variants.length === 0) continue;
 
@@ -154,6 +162,17 @@ async function attachCanvasIdToMessage(
   variantId: string,
   canvasId: string
 ): Promise<void> {
+  await updatePersistedVariant(messageId, variantId, (v) => {
+    v.canvasId = canvasId;
+  });
+}
+
+/** Rewrites one persisted variant of a message in place. */
+async function updatePersistedVariant(
+  messageId: string,
+  variantId: string,
+  mutate: (variant: { canvasId?: string; canvasStale?: true }) => void
+): Promise<void> {
   const pg = getPostgresInstance();
   const rows = (await pg.query(`SELECT tool_results FROM chat_messages WHERE id = $1`, [
     messageId,
@@ -168,7 +187,7 @@ async function attachCanvasIdToMessage(
     if (!isSharepicVariantTool(tc?.toolName)) continue;
     for (const v of tc.result?.variants ?? []) {
       if (v?.id === variantId) {
-        (v as { canvasId?: string }).canvasId = canvasId;
+        mutate(v as { canvasId?: string; canvasStale?: true });
         changed = true;
       }
     }
@@ -248,20 +267,28 @@ export type ReviewedSpecOutcome = 'saved' | 'not_found' | 'minted' | 'design_cha
  * variant's canvas type and stays.
  *
  * `quick` is the panel's quick edit, which lands here too: its photo credits
- * go along, and a variant that already is a canvas is let go of it — the same
- * thing a chat revision of such a sharepic does (`editorChangesDropped`), the
- * canvas stays in the Mediathek but no longer follows the variant.
+ * go along. A variant that already is a canvas keeps it when it `follows` (the
+ * editor changed nothing on it, `canvasCanFollowVariant`): the variant is marked
+ * `canvasStale` and the next save from the browser rewrites that canvas
+ * (`catchUpStaleCanvas`), so the Mediathek holds one design per sharepic (#6572).
+ * Otherwise it is let go of — the same thing a chat revision of such a sharepic
+ * does (`editorChangesDropped`), the canvas stays in the Mediathek but no longer
+ * follows the variant.
  */
 export async function saveReviewedCreatorSpec(
   threadId: string,
   variantId: string,
   spec: SharepicSpec,
-  quick?: { attributions: SharepicChatProps['attributions'] }
+  quick?: {
+    attributions: SharepicChatProps['attributions'];
+    /** The variant's canvas (stamped or bound), and whether it follows the edit. */
+    canvas: { id: string; follows: boolean } | null;
+  }
 ): Promise<ReviewedSpecOutcome> {
   const hit = (await findVariants(threadId, variantId)).hits[0];
   if (!hit) return 'not_found';
-  const wasCanvas = Boolean(hit.variant.canvasId);
-  if (wasCanvas && !quick) return 'minted';
+  if (hit.variant.canvasId && !quick) return 'minted';
+  const dropCanvas = quick?.canvas != null && !quick.canvas.follows;
   const prior = parseSharepicChatProps(hit.variant.initialProps)?.creatorSpec;
   if (!prior) return 'not_found';
   if (prior.locale !== spec.locale || prior.brand !== spec.brand) return 'design_changed';
@@ -286,9 +313,12 @@ export async function saveReviewedCreatorSpec(
         // The edited spec is the base now; a tweak choice made for the old one no longer fits.
         delete next.creatorBase;
         delete next.creatorTweaks;
-        if ((v as { canvasId?: string }).canvasId) {
+        const bound = v as { canvasId?: string; canvasStale?: true };
+        if (quick.canvas?.follows) {
+          bound.canvasStale = true;
+        } else if (dropCanvas) {
           next.editorChangesDropped = true;
-          delete (v as { canvasId?: string }).canvasId;
+          delete bound.canvasId;
         }
       }
       v.initialProps = next;
@@ -309,7 +339,7 @@ export async function saveReviewedCreatorSpec(
       hit.messageId,
       toJsonbParam(meta),
     ]);
-    if (quick && wasCanvas) {
+    if (dropCanvas) {
       // "Im Studio öffnen" mints from the saved spec again instead of finding the old canvas.
       await client.query(
         `DELETE FROM chat_thread_canvases WHERE thread_id = $1 AND variant_id = $2`,
@@ -326,6 +356,7 @@ export type CreatorQuickEditOutcome =
       creatorSpec: SharepicSpec;
       attributions: SharepicChatProps['attributions'];
       editorChangesDropped: boolean;
+      followingCanvasId: string | null;
     }
   | { ok: false; reason: 'not_found' }
   | { ok: false; reason: 'unprocessable'; message: string };
@@ -342,6 +373,7 @@ const QUICK_EDIT_NO_FIT = 'Diese Änderung passt nicht zu diesem Sharepic.';
 export async function applyCreatorQuickEdit(
   threadId: string,
   variantId: string,
+  userId: string,
   body: SharepicQuickEditBody,
   resolvePhoto: (
     query: string,
@@ -389,15 +421,23 @@ export async function applyCreatorQuickEdit(
     spec = { ...spec, format: sharepicFormatForSize(body.size) };
   }
 
-  const hadCanvas = Boolean(hit.variant.canvasId);
-  const outcome = await saveReviewedCreatorSpec(threadId, variantId, spec, { attributions });
+  // The save after the turn binds the canvas without stamping it on the variant: the binding counts.
+  const canvasId = hit.variant.canvasId ?? (await findBoundCanvas(threadId, variantId));
+  const canvas = canvasId
+    ? { id: canvasId, follows: await canvasCanFollowVariant(canvasId, userId) }
+    : null;
+  const outcome = await saveReviewedCreatorSpec(threadId, variantId, spec, {
+    attributions,
+    canvas,
+  });
   if (outcome === 'not_found') return { ok: false, reason: 'not_found' };
   if (outcome !== 'saved') return unprocessable(QUICK_EDIT_NO_FIT);
   return {
     ok: true,
     creatorSpec: spec,
     attributions,
-    editorChangesDropped: hadCanvas,
+    editorChangesDropped: canvas !== null && !canvas.follows,
+    followingCanvasId: canvas?.follows ? canvas.id : null,
   };
 }
 
@@ -679,6 +719,64 @@ export async function createSeededCanvas(args: {
     userId,
   });
   return canvas.id;
+}
+
+const isComposedPage = (p: unknown): p is { id?: unknown; configId: string; state: object } =>
+  !!p &&
+  typeof p === 'object' &&
+  typeof (p as { configId?: unknown }).configId === 'string' &&
+  !!(p as { state?: unknown }).state &&
+  typeof (p as { state?: unknown }).state === 'object';
+
+/**
+ * A quick edit kept the variant's canvas but cannot rewrite it: the server
+ * cannot compose a creator sharepic. The browser's next save of the variant
+ * hands in the composed pages, and they replace the canvas's pages, size and
+ * all, as one more version (#6572). If the editor changed the canvas in the
+ * meantime, its work stays: the canvas is left as it is.
+ */
+export async function catchUpStaleCanvas(args: {
+  threadId: string;
+  variantId: string;
+  canvasId: string;
+  userId: string;
+  initialProps: Record<string, unknown>;
+  format: string | null;
+}): Promise<void> {
+  const { canvasId, userId, initialProps, format } = args;
+  const hit = (await findVariants(args.threadId, args.variantId)).hits[0];
+  if (!hit?.variant.canvasStale) return;
+  const composed = initialProps.pages;
+  if (!Array.isArray(composed) || composed.length === 0 || !composed.every(isComposedPage)) return;
+  const pages: CanvasPageDef[] = composed.map((p, i) => ({
+    ...(p as CanvasPageDef),
+    id: typeof p.id === 'string' ? p.id : `seed-${i}`,
+  }));
+
+  if (format && (await formatChangeCrossesCategory(canvasId, format))) {
+    log.warn(`[SharepicFollow] ${canvasId} cannot take format ${format}; left as it is`);
+  } else if (await canvasCanFollowVariant(canvasId, userId)) {
+    await applyDeckChanges(canvasId, {
+      seedPages: pages,
+      replacePages: pages,
+      newPages: pages,
+      ...(format && { format }),
+    });
+    if (format) await updateCanvas(canvasId, userId, { format });
+    await insertCanvasVersion({
+      canvasId,
+      state: { ...initialProps, pages },
+      summary: 'Im Chat geändert',
+      origin: 'chat-edit',
+      userId,
+    });
+    log.info(`[SharepicFollow] ${canvasId} follows variant ${args.variantId}`);
+  } else {
+    log.info(`[SharepicFollow] ${canvasId} was edited meanwhile; left as it is`);
+  }
+  await updatePersistedVariant(hit.messageId, args.variantId, (v) => {
+    delete v.canvasStale;
+  });
 }
 
 export interface MintVariantResult {

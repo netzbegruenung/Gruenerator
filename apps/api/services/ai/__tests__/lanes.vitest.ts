@@ -18,6 +18,7 @@ import {
   resolveLane,
 } from '../lanes.js';
 import { getDefaultModel } from '../providers.js';
+import { SPEED_ROUTE } from '../tierRoutes.js';
 
 import type { LaneId } from '../lanes.js';
 
@@ -32,20 +33,18 @@ function route(type: string): { provider: string; model: string } {
 describe('the lane table', () => {
   // A verdigado alias under the Mistral provider is a 400 on every request:
   // the provider and the model of a lane have to name the same host.
-  it('routes structured creation to Mistral Large 4', () => {
+  it('routes the structured-creation lanes to the Speed route (Mistral 5 Nano)', () => {
     for (const type of [
       'board_generation',
       'canvas_ai_suggest',
-      'sharepic_dreizeilen',
-      'sharepic_zitat',
-      'sharepic_zitat_pure',
-      'sharepic_headline',
-      'sharepic_info',
-      'sharepic_veranstaltung',
-      'sharepic_simple',
-      'sharepic_slider',
+      'editor_ops_board',
+      'editor_ops_sheet',
+      'editor_ops_presentation',
+      'pdf_field_fill',
+      'reisekosten_formular',
     ]) {
-      expect(route(type), type).toEqual({ provider: 'mistral', model: 'mistral-large-4' });
+      expect(route(type), type).toEqual({ provider: 'mistral', model: SPEED_ROUTE.model });
+      expect(laneFallback(type as LaneId), type).toEqual(SPEED_ROUTE.fallback);
     }
   });
 
@@ -84,17 +83,13 @@ describe('the lane table', () => {
   it('routes finished texts to Gemma 4 on its primary host, with the model named', () => {
     for (const type of [
       'antrag',
-      'antrag_simple',
       'kleine_anfrage',
       'grosse_anfrage',
       'universal',
       'leichte_sprache',
-      'custom_prompt',
-      'protokoll',
       'rede',
       'wahlprogramm',
       'buergeranfragen',
-      'social',
       'social_post_edit',
       'subtitler_social',
     ]) {
@@ -107,13 +102,19 @@ describe('the lane table', () => {
   });
 
   it('leaves non-creation traffic on its own lanes', () => {
-    expect(route('image_picker').provider).not.toBe('mistral');
+    // Die Helfer-Zeilen fahren die Stufe `standard`, also die Route „Speed" —
+    // dieselbe Route wie die Erstell-Lanes ohne Gemma-Sharepics.
+    expect(route('image_picker')).toEqual({
+      provider: SPEED_ROUTE.provider,
+      model: SPEED_ROUTE.model,
+    });
+    expect(route('image_picker').model).toBe('mistral-5-nano');
   });
 
   it('answers types without a row on the default lane', () => {
-    expect(route('text_adjustment').model).toBe('mistral-large-4');
-    expect(route('chat_quality_gate').model).toBe('mistral-large-4');
-    expect(route('no_such_type')).toEqual({ provider: 'mistral', model: 'mistral-large-4' });
+    expect(route('text_adjustment').model).toBe('mistral-5-nano');
+    expect(route('chat_quality_gate').model).toBe('mistral-5-nano');
+    expect(route('no_such_type')).toEqual({ provider: 'mistral', model: 'mistral-5-nano' });
   });
 
   it('lets a caller-named model win', () => {
@@ -125,7 +126,7 @@ describe('the lane table', () => {
   it('lets MAIN_LLM_OVERRIDE win over every row', () => {
     // Llama hat seit der Regolo-Abschaltung keinen eigenen Host mehr → Standard.
     expect(
-      laneTarget('sharepic_zitat', {}, { MAIN_LLM_OVERRIDE: 'Llama-3.3-70B-Instruct' })
+      laneTarget('board_generation', {}, { MAIN_LLM_OVERRIDE: 'Llama-3.3-70B-Instruct' })
     ).toEqual({ provider: 'mistral', model: 'Llama-3.3-70B-Instruct' });
   });
 
@@ -140,7 +141,7 @@ describe('the lane table', () => {
 
 describe('resolveLane', () => {
   it('recognises a known type', () => {
-    expect(resolveLane('sharepic_zitat')).toBe('sharepic_zitat');
+    expect(resolveLane('board_generation')).toBe('board_generation');
   });
 
   it('sends an unknown type to the default lane', () => {
@@ -164,22 +165,37 @@ describe('providerForModel', () => {
   });
 });
 
+const providersOf = (chain: readonly { provider: string }[]): string[] =>
+  chain.map((stage) => stage.provider);
+
 describe('laneFallback', () => {
   it('never lists the lane its own primary', () => {
     for (const lane of LANE_IDS) {
-      expect(laneFallback(lane), lane).not.toContain(AI_LANES[lane].provider);
+      const row: { provider: string; model: string | null } = AI_LANES[lane];
+      // A row with its own chain (the routes in tierRoutes.ts) may name another
+      // flavor of the same provider — Balanced runs `:speed` behind `:balanced`
+      // on purpose (other upstream) — but never its own target again.
+      expect(
+        laneFallback(lane).filter((s) => s.provider === row.provider && s.model === row.model),
+        lane
+      ).toEqual([]);
+    }
+  });
+
+  it('keeps the provider filter on the generic chain', () => {
+    for (const lane of LANE_IDS) {
+      if ('fallback' in AI_LANES[lane]) continue;
+      expect(providersOf(laneFallback(lane)), lane).not.toContain(AI_LANES[lane].provider);
     }
   });
 
   it('drops the primary from the chain and keeps the rest in order', () => {
-    // Short creative German is what Mistral is best at, so sharepics try it
-    // first; everything else leads with the Gemma 4 primary (gemmaHosts.ts).
+    // Chains lead with the Gemma 4 primary (gemmaHosts.ts).
     const gemma = GEMMA_31B_PRIMARY.provider;
-    expect(laneFallback('sharepic_zitat')[0]).toBe(gemma); // mistral is primary, so dropped
-    expect(laneFallback('default')[0]).toBe(gemma); // mistral is primary, so dropped
-    // image_picker runs on the `standard` stage, itself on Melious since
-    // 19.11.2026 — so its chain starts on the second Gemma host.
-    expect(laneFallback('image_picker')[0]).toBe(GEMMA_31B_ALTERNATE.provider);
+    expect(laneFallback('default')[0]?.provider).toBe(gemma); // mistral is primary, so dropped
+    // image_picker runs on the `standard` stage, the Speed route since
+    // 18.12.2026 — and carries its chain: Gemma `:speed` first.
+    expect(laneFallback('image_picker')).toEqual(SPEED_ROUTE.fallback);
   });
 
   it('leaves the creation families the second Gemma host, then Mistral', () => {
@@ -188,21 +204,27 @@ describe('laneFallback', () => {
     // Der erste Ausweich ist der ZWEITE Host derselben Gewichte
     // (GEMMA_31B_ALTERNATE, seit 28.10.2026 Cortecs). Der Primär steht in der
     // Kette, taucht hier aber NICHT auf: `laneFallback` filtert ihn heraus.
-    const second = GEMMA_31B_ALTERNATE.provider;
-    expect(laneFallback('antrag')).toEqual([second, 'mistral']);
-    expect(laneFallback('social')).toEqual([second, 'mistral']);
+    const chain = [
+      { provider: GEMMA_31B_ALTERNATE.provider, model: GEMMA_31B_ALTERNATE.model },
+      { provider: 'mistral', model: 'mistral-5-nano' },
+    ];
+    expect(laneFallback('antrag')).toEqual(chain);
+    expect(laneFallback('rede')).toEqual(chain);
   });
 
   it('gives the artefact lane the second Gemma host, then Mistral', () => {
     // `doc_generation` liegt auf dem Gemma-Primär; der fällt aus der Kette.
-    expect(laneFallback('doc_generation')).toEqual([GEMMA_31B_ALTERNATE.provider, 'mistral']);
+    expect(laneFallback('doc_generation')).toEqual([
+      { provider: GEMMA_31B_ALTERNATE.provider, model: GEMMA_31B_ALTERNATE.model },
+      { provider: 'mistral', model: 'mistral-5-nano' },
+    ]);
     // Die beiden Hosts sind zwei Vertragspartner, nicht einer zweimal.
     expect(GEMMA_31B_PRIMARY.provider).not.toBe(GEMMA_31B_ALTERNATE.provider);
   });
 
   /**
-   * #3064: ein Ausweichglied antwortet auf dem EIGENEN Standardmodell seines
-   * Anbieters, nicht auf dem des Primärs (`runChain` in ../generate.ts). Für
+   * #3064: ein Ausweichglied antwortete bis 12/2026 auf dem EIGENEN
+   * Standardmodell seines Anbieters (seitdem nennt jede Stufe ihr Modell). Für
    * `litellm` war das `verdigado-pro` = gpt-oss, ein Denkmodell — jede Lane mit
    * kleinem Ausgabebudget, die bis dorthin durchfiel, bekam eine Vorrede statt
    * einer Antwort. Kein Ausweichort darf ein Modell sein, das die Anfrage nicht
@@ -210,7 +232,7 @@ describe('laneFallback', () => {
    */
   it('lists no retired host in any chain', () => {
     for (const lane of LANE_IDS) {
-      expect(laneFallback(lane), lane).not.toContain('litellm');
+      expect(providersOf(laneFallback(lane)), lane).not.toContain('litellm');
     }
   });
 });

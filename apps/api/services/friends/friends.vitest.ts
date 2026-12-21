@@ -1,3 +1,4 @@
+import { friendSignalBodySchema, topicCategorySchema } from '@gruenerator/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../database/services/PostgresService.js', () => ({ getPostgresInstance: vi.fn() }));
@@ -16,11 +17,13 @@ import {
   runRetryDue,
   selectMaterial,
   SharedOutage,
+  suggestionKind,
   validateDecision,
   type Decision,
   type DecisionGenerate,
   type Inputs,
 } from './proactiveRun.js';
+import { AKTIONSTAGE, aktionstageOn } from './aktionstage.js';
 import {
   anniversaryWindow,
   buildSocialPostFilter,
@@ -126,7 +129,26 @@ describe('proactive decision', () => {
       validateDecision({ post: false, message: '', reason: 'Nichts Neues', refs: [] }, known, true)
     ).toEqual({
       ok: true,
-      value: { post: false, message: '', reason: 'Nichts Neues', refs: [], sharepic: '' },
+      value: {
+        post: false,
+        message: '',
+        reason: 'Nichts Neues',
+        refs: [],
+        sharepic: '',
+        topic: null,
+      },
+    });
+  });
+
+  it('keeps a known topic and drops an unknown one', () => {
+    const base = { post: true, message: 'Hi', reason: 'r', refs: ['N1'], sharepic: 's' };
+    expect(validateDecision({ ...base, topic: 'klima' }, known, true)).toMatchObject({
+      ok: true,
+      value: { topic: 'klima' },
+    });
+    expect(validateDecision({ ...base, topic: 'quatsch' }, known, true)).toMatchObject({
+      ok: true,
+      value: { topic: null },
     });
   });
 
@@ -181,6 +203,7 @@ describe('proactive decision', () => {
       reason: 'Jahrestag',
       refs: ['J1'],
       sharepic: 'Klimageld jetzt',
+      topic: null,
     };
     const text = composeMessage(decision, new Map([['J1', post()]]));
     expect(text).toContain(
@@ -196,6 +219,7 @@ describe('proactive decision', () => {
       reason: 'Welle',
       refs: ['N1', 'N2'],
       sharepic: 's',
+      topic: null,
     };
     const long = 'Wir bringen heute den Antrag auf Prüfung eines AfD-Verbots ein. '.repeat(3);
     const text = composeMessage(
@@ -219,6 +243,7 @@ describe('proactive decision', () => {
       reason: 'r',
       refs: ['J1'],
       sharepic: 's',
+      topic: null,
     };
     const parts = composeMessage(decision, new Map([['J1', post()]]), 'Kein Bild.').split('\n\n');
     expect(parts.slice(0, 2)).toEqual(['Hi', 'Kein Bild.']);
@@ -233,7 +258,9 @@ describe('proactive decision', () => {
       anniversary: [],
       threadTail: [],
       memoryLines: '',
-      feedback: [],
+      history: [],
+      collective: { national: [], landesverband: [] },
+      aktionstage: [],
     };
     const prompt = buildPrompt(
       {
@@ -264,7 +291,9 @@ describe('proactive decision', () => {
       anniversary: [],
       threadTail: [],
       memoryLines: '',
-      feedback: [],
+      history: [],
+      collective: { national: [], landesverband: [] },
+      aktionstage: [],
       ...SETTINGS,
     };
     const prompt = buildPrompt(
@@ -289,7 +318,9 @@ describe('proactive decision', () => {
         threadTail: [],
         memoryLines: '',
         ...SETTINGS,
-        feedback: [],
+        history: [],
+        collective: { national: [], landesverband: [] },
+        aktionstage: [],
       },
       '2026-12-08'
     );
@@ -313,7 +344,9 @@ describe('proactive decision', () => {
         threadTail: [],
         memoryLines: '',
         ...SETTINGS,
-        feedback: [],
+        history: [],
+        collective: { national: [], landesverband: [] },
+        aktionstage: [],
       },
       '2026-12-08'
     );
@@ -332,7 +365,9 @@ describe('proactive decision', () => {
         threadTail: [],
         memoryLines: '',
         ...SETTINGS,
-        feedback: [],
+        history: [],
+        collective: { national: [], landesverband: [] },
+        aktionstage: [],
       },
       '2026-12-08'
     );
@@ -347,18 +382,102 @@ describe('proactive decision', () => {
         lvName: null,
         recent: [],
         anniversary: [post()],
+        aktionstage: [],
         threadTail: [],
         memoryLines: '',
         ...SETTINGS,
-        feedback: [
-          { day: '2026-12-05', value: 'negative', reason: 'Jahrestag Klimageld' },
-          { day: '2026-12-01', value: 'positive', reason: null },
+        history: [
+          {
+            day: '2026-12-10',
+            kind: 'jahrestag',
+            topic: 'klima',
+            reason: null,
+            stage: 3,
+            feedback: null,
+          },
+          {
+            day: '2026-12-05',
+            kind: 'bund',
+            topic: null,
+            reason: null,
+            stage: 0,
+            feedback: 'negative',
+          },
+          {
+            day: '2026-11-20',
+            kind: null,
+            topic: null,
+            reason: 'Jahrestag Atomausstieg',
+            stage: 0,
+            feedback: 'negative',
+          },
         ],
+        collective: {
+          national: [
+            {
+              kind: 'jahrestag',
+              topic: 'klima',
+              suggestions: 5,
+              people: 5,
+              reacted: 3,
+              rejected: 1,
+              posted: 0,
+            },
+            {
+              kind: 'bund',
+              topic: 'wohnen',
+              suggestions: 10,
+              people: 6,
+              reacted: 8,
+              rejected: 0,
+              posted: 2,
+            },
+          ],
+          landesverband: [],
+        },
       },
       '2026-12-08'
     );
-    expect(prompt).toContain('- 2026-12-05 👎 Anlass: Jahrestag Klimageld');
-    expect(prompt).toContain('- 2026-12-01 👍 Anlass: (unbekannt)');
+    expect(prompt).toContain('## Deine bisherigen Vorschläge');
+    expect(prompt).toContain('- 2026-12-10 Jahrestag · klima: gepostet');
+    expect(prompt).toContain('- 2026-12-05 Bund: keine Reaktion, 👎');
+    expect(prompt).toContain(
+      '- 2026-11-20 Vorschlag (Anlass: Jahrestag Atomausstieg): keine Reaktion, 👎'
+    );
+    expect(prompt).toContain('## Was bei anderen ankam (bundesweit, 60 Tage)');
+    expect(prompt).toContain('- Jahrestag · klima: 5 Vorschläge, Reaktion 60 %, abgelehnt 20 %');
+    expect(prompt.indexOf('Bund · wohnen')).toBeLessThan(prompt.indexOf('Jahrestag · klima: 5'));
+    expect(prompt).not.toContain('eigenen Landesverband ankam');
+  });
+
+  it('says österreichweit for Austrian people and caps rate lines at eight', () => {
+    const rate = (i: number) => ({
+      kind: 'bund' as const,
+      topic: topicCategorySchema.options[i]!,
+      suggestions: 5,
+      people: 5,
+      reacted: i % 5,
+      rejected: 0,
+      posted: 0,
+    });
+    const prompt = buildPrompt(
+      {
+        locale: 'de-AT',
+        firstName: null,
+        lvName: null,
+        recent: [],
+        anniversary: [post()],
+        threadTail: [],
+        memoryLines: '',
+        ...SETTINGS,
+        history: [],
+        collective: { national: Array.from({ length: 12 }, (_, i) => rate(i)), landesverband: [] },
+        aktionstage: [],
+      },
+      '2026-12-08'
+    );
+    expect(prompt).toContain('(österreichweit, 60 Tage)');
+    expect(prompt.match(/Vorschläge, Reaktion/g)).toHaveLength(8);
   });
 
   it('leaves the ratings section out when there are none', () => {
@@ -372,11 +491,14 @@ describe('proactive decision', () => {
         threadTail: [],
         memoryLines: '',
         ...SETTINGS,
-        feedback: [],
+        history: [],
+        collective: { national: [], landesverband: [] },
+        aktionstage: [],
       },
       '2026-12-08'
     );
-    expect(prompt).not.toContain('Rückmeldungen');
+    expect(prompt).not.toContain('Deine bisherigen Vorschläge');
+    expect(prompt).not.toContain('Was bei anderen');
   });
 });
 
@@ -406,7 +528,9 @@ describe('who a failed decision belongs to', () => {
     threadTail: [],
     memoryLines: '',
     ...SETTINGS,
-    feedback: [],
+    history: [],
+    collective: { national: [], landesverband: [] },
+    aktionstage: [],
   };
   const answering = (result: unknown) => (async () => result) as unknown as DecisionGenerate;
 
@@ -519,5 +643,128 @@ describe('readSocialPosts ordering', () => {
       'ECONNREFUSED'
     );
     expect(isMissingRangeIndex(new Error('connect ECONNREFUSED'))).toBe(false);
+  });
+});
+
+describe('suggestionKind', () => {
+  const none = { recent: [], anniversary: [] };
+
+  it('any J ref is jahrestag', () => {
+    expect(suggestionKind(['N1', 'J1'], { recent: [post()], anniversary: [post()] })).toBe(
+      'jahrestag'
+    );
+  });
+
+  it('an N ref to an LV or Fraktion account is landesverband', () => {
+    const lv = post({ accountKind: 'landesverband', landesverband: 'HE' });
+    expect(suggestionKind(['N1'], { recent: [lv], anniversary: [] })).toBe('landesverband');
+    const fraktion = post({ accountKind: 'fraktion' });
+    expect(suggestionKind(['N1'], { recent: [fraktion], anniversary: [] })).toBe('landesverband');
+  });
+
+  it('a federal account or no refs is bund', () => {
+    expect(suggestionKind(['N1'], { recent: [post()], anniversary: [] })).toBe('bund');
+    expect(suggestionKind([], none)).toBe('bund');
+  });
+});
+
+describe('buildPrompt topic', () => {
+  it('the tool schema asks for the topic with the enum values', async () => {
+    const { TOOL_SCHEMA } = await import('./proactiveRun.js');
+    expect(TOOL_SCHEMA.properties.topic.enum).toContain('klima');
+    expect(TOOL_SCHEMA.required).toContain('topic');
+  });
+});
+
+describe('friendSignalBodySchema', () => {
+  const id = '3f2b8c1e-5d4a-4b6e-9c7d-1a2b3c4d5e6f';
+
+  it('takes exactly one of messageId and variantId', () => {
+    expect(friendSignalBodySchema.safeParse({ kind: 'copied_text', messageId: id }).success).toBe(
+      true
+    );
+    expect(
+      friendSignalBodySchema.safeParse({ kind: 'opened_editor', variantId: 'v1' }).success
+    ).toBe(true);
+  });
+
+  it('rejects a body with both ids, none, or a non-uuid messageId', () => {
+    expect(
+      friendSignalBodySchema.safeParse({ kind: 'copied_text', messageId: id, variantId: 'v1' })
+        .success
+    ).toBe(false);
+    expect(friendSignalBodySchema.safeParse({ kind: 'copied_text' }).success).toBe(false);
+    expect(friendSignalBodySchema.safeParse({ kind: 'copied_text', messageId: 'x' }).success).toBe(
+      false
+    );
+  });
+});
+
+describe('Aktionstage', () => {
+  it('finds the 25.11. for both countries and country-only days per locale', () => {
+    expect(aktionstageOn('2026-11-25', 'de-DE').map((a) => a.date)).toEqual(['11-25']);
+    expect(aktionstageOn('2026-11-25', 'de-AT')).toHaveLength(1);
+    expect(aktionstageOn('2026-10-03', 'de-AT')).toEqual([]);
+    expect(aktionstageOn('2026-10-26', 'de-AT')).toHaveLength(1);
+    expect(aktionstageOn('2026-11-09', 'de-DE')).toHaveLength(2);
+    expect(aktionstageOn('2026-11-09', 'de-AT')).toHaveLength(1);
+    expect(aktionstageOn('2026-07-14', 'de-DE')).toEqual([]);
+  });
+
+  it('keeps every date a valid MM-DD', () => {
+    for (const a of AKTIONSTAGE) {
+      expect(a.date).toMatch(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/);
+    }
+  });
+
+  it('puts the day into the prompt with an [A] tag', () => {
+    const inputs: Inputs = {
+      locale: 'de-DE',
+      firstName: null,
+      lvName: null,
+      recent: [],
+      anniversary: [],
+      aktionstage: aktionstageOn('2026-11-25', 'de-DE'),
+      threadTail: [],
+      memoryLines: '',
+      history: [],
+      collective: { national: [], landesverband: [] },
+      ...SETTINGS,
+    };
+    const prompt = buildPrompt(inputs, '2026-11-25');
+    expect(prompt).toContain('## Heute ist ein Gedenk- oder Aktionstag');
+    expect(prompt).toContain('[A1] Internationaler Tag gegen Gewalt an Frauen');
+  });
+
+  it('refuses silence on an Aktionstag and accepts a message that cites it', () => {
+    const known = new Set(['A1', 'N1']);
+    const silent = {
+      post: false,
+      message: '',
+      reason: 'nichts',
+      refs: [],
+      sharepic: '',
+      topic: '',
+    };
+    expect(validateDecision(silent, known, false).ok).toBe(false);
+    expect(validateDecision(silent, new Set(['N1']), false).ok).toBe(true);
+    const write = { ...silent, post: true, message: 'Heute ist der 25.11.', refs: ['A1'] };
+    expect(validateDecision(write, known, false)).toMatchObject({ ok: true });
+  });
+
+  it('counts an Aktionstag suggestion as jahrestag', () => {
+    expect(suggestionKind(['A1'], { recent: [], anniversary: [] })).toBe('jahrestag');
+  });
+
+  it('shows no belegzeile for an [A] ref', () => {
+    const decision: Decision = {
+      post: true,
+      message: 'Hi',
+      reason: 'r',
+      refs: ['A1'],
+      sharepic: '',
+      topic: null,
+    };
+    expect(composeMessage(decision, new Map())).toBe('Hi');
   });
 });

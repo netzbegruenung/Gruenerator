@@ -220,6 +220,9 @@ export const TOOL_TIMEOUT_OVERRIDES_MS: Record<string, number> = {
   // verworfen. Die Längenzählung braucht den Planer nicht mehr (`textlaenge`);
   // die Frist gilt den Plänen, die lang werden dürfen (Angaben nachrechnen).
   rechnen: 45_000,
+  // Codegen (Mistral, ~5–15 s) plus ein Sandbox-Lauf (~3 s, bis 60 s) plus
+  // Plausibilitätsprüfung — nur in der App; im Browser hält das Gate den Aufruf.
+  tabelle_auswerten: 90_000,
   // Ein echter Browser-Lauf: der Dienst deckelt ihn bei 170 s und schickt dann
   // ein Teilergebnis; 10 s Luft für Bilder speichern und den Rückweg.
   website_erkunden: 180_000,
@@ -305,6 +308,15 @@ export const TOOL_TIMEOUT_OVERRIDES_MS: Record<string, number> = {
   // Die ganze Generierung wie site_anlegen, dann eine Operationsliste.
   site_neu_aufbauen: 150_000,
   site_veroeffentlichen: 20_000,
+  blog_lesen: 15_000,
+  // Bilder im Text: je Stockbild eine Suche.
+  blog_artikel_schreiben: 60_000,
+  blog_artikel_veroeffentlichen: 15_000,
+  blog_artikel_loeschen: 15_000,
+  // Einstellungen, Notebook-Liste (Qdrant) und der Verfügbarkeits-Befund.
+  chatbot_lesen: 15_000,
+  chatbot_einrichten: 20_000,
+  chatbot_entfernen: 15_000,
 };
 
 /**

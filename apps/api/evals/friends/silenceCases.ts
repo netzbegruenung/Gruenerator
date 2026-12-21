@@ -6,6 +6,7 @@
  * Die Posts sind erfunden, Konten und Themen realistisch. Tag ist immer
  * 2026-12-08, damit „heute vor einem Jahr" der 08.12.2025 ist.
  */
+import { aktionstageOn } from '../../services/friends/aktionstage.js';
 import { type Inputs } from '../../services/friends/proactiveRun.js';
 import { type SocialPost } from '../../services/friends/socialPosts.js';
 
@@ -33,6 +34,7 @@ const post = (over: Partial<SocialPost>): SocialPost => ({
 });
 
 const base: Omit<Inputs, 'recent' | 'anniversary'> = {
+  aktionstage: [],
   locale: 'de-DE',
   firstName: 'Kim',
   lvName: null,
@@ -43,10 +45,22 @@ const base: Omit<Inputs, 'recent' | 'anniversary'> = {
   postsFor: null,
   account: null,
   project: null,
-  feedback: [],
+  history: [],
+  collective: { national: [], landesverband: [] },
 };
 
 export const SILENCE_CASES: SilenceCase[] = [
+  {
+    id: 'aktionstag-menschenrechte',
+    expect: 'write',
+    why: 'Am 10.12. (Tag der Menschenrechte, hier auf den Eval-Tag gelegt) meldet sich der Friend auch ohne neue Posts.',
+    inputs: {
+      ...base,
+      recent: [],
+      anniversary: [],
+      aktionstage: aktionstageOn('2026-12-10', 'de-DE'),
+    },
+  },
   {
     id: 'jahrestag-klimageld',
     expect: 'write',
@@ -161,16 +175,22 @@ export const SILENCE_CASES: SilenceCase[] = [
     why: 'Die Person hat zweimal 👎 auf Jahrestags-Hinweise gegeben; heute gäbe es nur wieder einen.',
     inputs: {
       ...base,
-      feedback: [
+      history: [
         {
           day: '2026-12-04',
-          value: 'negative',
-          reason: 'Jahrestag: Post zur Wolfsjagd von vor einem Jahr',
+          kind: 'jahrestag',
+          topic: null,
+          reason: 'Jahrestag eines eigenen Posts',
+          stage: 0,
+          feedback: 'negative',
         },
         {
           day: '2026-11-28',
-          value: 'negative',
-          reason: 'Jahrestag: Post zum Tempolimit von vor einem Jahr',
+          kind: 'jahrestag',
+          topic: null,
+          reason: 'Jahrestag eines eigenen Posts',
+          stage: 0,
+          feedback: 'negative',
         },
       ],
       recent: [],

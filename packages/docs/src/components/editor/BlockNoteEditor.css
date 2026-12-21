@@ -155,6 +155,30 @@
   max-height: 30dvh;
 }
 
+/* Slash- und @-Menü: BlockNote 0.57 malt die Item-Labels des shadcn-Menüs
+   ausschließlich über rohe Tailwind-Utilities (text-base, text-popover-foreground,
+   aria-selected:*), die das Host-App-Tailwind per @source-Scan aus
+   @blocknote/shadcn/dist emittieren muss. Kommt dabei etwas abhanden, malen
+   die Items nur noch ihren Hintergrund — der markierte Eintrag ein leerer
+   grüner Balken —, während die Gruppen-Labels (geerbter Text) stehen bleiben
+   (#6586). Deshalb Farbe und Schriftgröße der Labels hier zusätzlich über die
+   stabilen bn-Klassen absichern, damit sie nie von der Utility-Emission abhängen. */
+.bn-suggestion-menu {
+  background-color: var(--bn-colors-menu-background, var(--background-color, #ffffff));
+  color: var(--bn-colors-menu-text, var(--font-color, #1f2937));
+}
+
+.bn-suggestion-menu-item {
+  color: inherit;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.bn-suggestion-menu-item[aria-selected='true'] {
+  background-color: var(--bn-colors-selected-background, var(--secondary-100, #d5e1dc));
+  color: var(--bn-colors-menu-text, var(--font-color, #1f2937));
+}
+
 /* Link toolbar */
 .bn-link-toolbar {
   border-radius: 6px;
@@ -551,4 +575,130 @@
   color: var(--suggest-color, #f87171);
   background-color: rgba(248, 113, 113, 0.12);
   text-decoration-color: var(--suggest-color, #f87171);
+}
+
+/* ─────────────────────────────────────────────
+   Flache Seite (Docs-Editor im Web, `.docs-page-flat` am Scrollbereich):
+   kein A4-Blatt, eine ruhige Spalte. Andere Hosts (App-WebView) behalten
+   das Blatt oben.
+   ───────────────────────────────────────────── */
+.docs-page-flat .blocknote-wrapper {
+  /* 720px Text + BlockNotes 54px Seitenrand je Seite für Ziehgriff und Plus. */
+  max-width: 828px;
+  min-height: auto;
+  margin: 0 auto;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.docs-page-flat .bn-editor.bn-default-styles {
+  font-size: 1.125rem;
+}
+
+.docs-page-flat .bn-block-content[data-content-type='paragraph'] {
+  line-height: 1.55;
+}
+
+/* Überschriften relativ zur 18px-Grundschrift: 40 / 24 / 20px. Das Gewicht
+   setzt BlockNote mit (0,5,0) auf 700; Raleway steht hier auf 600. */
+.docs-page-flat .bn-block-content[data-content-type='heading']:not([data-level]),
+.docs-page-flat .bn-block-content[data-content-type='heading'][data-level='1'] {
+  --level: 2.2222em;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.docs-page-flat .bn-block-content[data-content-type='heading'][data-level='2'] {
+  --level: 1.3333em;
+  line-height: 1.25;
+}
+
+.docs-page-flat .bn-block-content[data-content-type='heading'][data-level='3'] {
+  --level: 1.1111em;
+}
+
+.docs-page-flat .bn-block-outer[data-prev-level='1'] {
+  --prev-level: 2.2222em;
+}
+
+.docs-page-flat .bn-block-outer[data-prev-level='2'] {
+  --prev-level: 1.3333em;
+}
+
+.docs-page-flat .bn-block-outer[data-prev-level='3'] {
+  --prev-level: 1.1111em;
+}
+
+.docs-page-flat .bn-block-content[data-content-type='heading'] {
+  font-weight: 600 !important;
+}
+
+@media (max-width: 767px) {
+  .docs-page-flat .blocknote-wrapper {
+    padding: 0;
+  }
+
+  .docs-page-flat .bn-editor {
+    padding-inline: 24px;
+  }
+
+  .docs-page-flat .bn-block-content[data-content-type='heading']:not([data-level]),
+  .docs-page-flat .bn-block-content[data-content-type='heading'][data-level='1'] {
+    --level: 1.6667em;
+  }
+}
+
+/* Schwebende Auswahl-Leiste als Pille (nicht die feste Leiste oben). */
+.bn-shadcn .bn-formatting-toolbar {
+  height: 48px;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 24px;
+  background: var(--background-color, #ffffff);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+
+[data-theme='dark'] .bn-shadcn .bn-formatting-toolbar {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: var(--dark-elevation-2, #242424);
+}
+
+.bn-shadcn .bn-formatting-toolbar .bn-toolbar-button {
+  min-width: 36px;
+  height: 36px;
+  border-radius: 12px;
+}
+
+.bn-shadcn .bn-formatting-toolbar .bn-toolbar-button[aria-pressed='true'],
+.bn-shadcn .bn-formatting-toolbar .bn-toolbar-button[data-state='on'] {
+  background: var(--secondary-100, #d5e1dc);
+  color: var(--secondary-900, #1e2a25);
+}
+
+[data-theme='dark'] .bn-shadcn .bn-formatting-toolbar .bn-toolbar-button[aria-pressed='true'],
+[data-theme='dark'] .bn-shadcn .bn-formatting-toolbar .bn-toolbar-button[data-state='on'] {
+  background: var(--secondary-800, #31453c);
+  color: #ffffff;
+}
+
+.bn-formatting-toolbar .docs-toolbar-divider {
+  flex: none;
+  width: 1px;
+  height: 22px;
+  margin: 0 6px;
+  background: var(--grey-200, #dcdcdc);
+}
+
+[data-theme='dark'] .bn-formatting-toolbar .docs-toolbar-divider {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+/* Die feste Leiste (Einstellung „fixed“) bleibt ein Balken. */
+.blocknote-static-toolbar .bn-formatting-toolbar {
+  height: auto;
+  border-radius: 0;
 }

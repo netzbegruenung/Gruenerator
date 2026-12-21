@@ -18,7 +18,7 @@
  */
 
 import {
-  parseSharepicChatProps,
+  sharepicChatPropsSchema,
   SHAREPIC_SOURCE_KEY,
   shareCanvasPreviewUrl,
   sharepicFormatSchema,
@@ -322,6 +322,24 @@ function keyFor(
  * the file. Only the chat cards ask for `'preview'`, and they display it at
  * 420px and throw it away; the app's render page asks for `'app'`.
  */
+/**
+ * Why a creator sharepic produced no picture before anything was drawn.
+ *
+ * These paths answer in milliseconds, and the app's render page passes on only
+ * "capture returned no image": one iPhone reported that 62 times (GlitchTip
+ * #705, 14.12.2026) and nothing said which step refused. Only the step and the
+ * schema paths go out, never the sharepic's words.
+ */
+function reportCreatorFailure(
+  stage: 'props' | 'slide' | 'compose',
+  extra: Record<string, unknown>,
+  error?: unknown
+): void {
+  const context = { tags: { sharepicRender: `creator-${stage}` }, extra };
+  if (error === undefined) Sentry.captureMessage(`sharepic creator ${stage} failed`, context);
+  else Sentry.captureException(error, context);
+}
+
 async function renderCreatorSlide(
   props: SharepicChatProps,
   quality: RenderQuality
@@ -333,12 +351,20 @@ async function renderCreatorSlide(
       sharepicPhotoSrc(props.photos ?? [])
     );
     const slide = composed.slides[props.slide ?? 0];
-    if (!slide) return null;
+    if (!slide) {
+      reportCreatorFailure('slide', {
+        slide: props.slide ?? 0,
+        composedSlides: composed.slides.length,
+        specSlides: props.creatorSpec.slides.length,
+      });
+      return null;
+    }
     return await renderSharepicToImage(composed.templateType, slide, {
       quality,
       formatId: composed.format,
     });
-  } catch {
+  } catch (error: unknown) {
+    reportCreatorFailure('compose', { specSlides: props.creatorSpec.slides.length }, error);
     return null;
   }
 }
@@ -387,8 +413,17 @@ export function renderSharepicToImage(
   const transparent = options?.transparent ?? false;
   const strict = options?.strict ?? false;
   if ('creatorSpec' in initialProps) {
-    const creator = parseSharepicChatProps(initialProps);
-    return creator ? renderCreatorSlide(creator, quality) : Promise.resolve(null);
+    const parsed = sharepicChatPropsSchema.safeParse(initialProps);
+    if (!parsed.success) {
+      reportCreatorFailure('props', {
+        issues: parsed.error.issues.slice(0, 10).map((issue) => ({
+          path: issue.path.join('.'),
+          code: issue.code,
+        })),
+      });
+      return Promise.resolve(null);
+    }
+    return renderCreatorSlide(parsed.data, quality);
   }
   const formatId = options?.formatId ?? storedSize(initialProps);
   return queue.run(keyFor(canvasType, initialProps, quality, formatId, transparent, strict), () =>

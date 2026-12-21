@@ -53,6 +53,8 @@ export interface AIPromptInputProps {
   leading?: ReactNode;
   /** Pill variant: row under the pill (reference chips, size inputs, badges). */
   belowRow?: ReactNode;
+  /** Accessible name of the text field; defaults to the create question. */
+  ariaLabel?: string;
 }
 
 function ActionButton({
@@ -176,6 +178,7 @@ export const AIPromptInput = React.memo(function AIPromptInput({
   variant = 'card',
   leading,
   belowRow,
+  ariaLabel = 'Was möchtest du erstellen?',
 }: AIPromptInputProps) {
   const { isDictating, toggle: toggleDictation } = useDictation({
     onTranscript: (text) => onChange(text),
@@ -232,7 +235,7 @@ export const AIPromptInput = React.memo(function AIPromptInput({
               onChange={(e) => onChange(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={placeholder}
-              aria-label="Was möchtest du erstellen?"
+              aria-label={ariaLabel}
               disabled={disabled || isLoading}
               rows={1}
               className="max-sm:order-first max-sm:basis-full flex-1 w-full min-w-0 max-h-[calc((100dvh_-_var(--mobile-keyboard-offset,0px))_*_0.4)] overflow-y-auto field-sizing-content resize-none text-[15px] outline-none placeholder:text-grey-400 bg-transparent border-none px-1.5 py-3"
@@ -287,7 +290,7 @@ export const AIPromptInput = React.memo(function AIPromptInput({
               onChange={(e) => onChange(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={placeholder}
-              aria-label="Was möchtest du erstellen?"
+              aria-label={ariaLabel}
               rows={rows}
               disabled={disabled || isLoading}
               // Grows with its content up to 40 % of the visible viewport;

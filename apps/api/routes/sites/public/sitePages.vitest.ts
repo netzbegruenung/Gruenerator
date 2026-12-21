@@ -4,8 +4,14 @@ import { type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { type PublishedSiteSnapshot, publishedSiteSnapshotSchema } from '@gruenerator/contracts';
-import express from 'express';
+import {
+  emptyArticleDoc,
+  type PublicSitePost,
+  type PublishedSiteSnapshot,
+  publishedSiteSnapshotSchema,
+} from '@gruenerator/contracts';
+import { type SiteChatView } from '@gruenerator/sites-design/server';
+import express, { type Request, type Response } from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const cacheDir = join(tmpdir(), `site-pages-thumb-cache-${process.pid}`);
@@ -100,6 +106,53 @@ const WITH_PROFILE = snapshot({ profile_image: STOCK });
 
 const loadSnapshot = vi.fn<(handle: string) => Promise<PublishedSiteSnapshot | null>>();
 const customHostnameFor = vi.fn<(handle: string) => string | null>();
+const loadPreview =
+  vi.fn<(token: string) => Promise<{ handle: string; snapshot: PublishedSiteSnapshot } | null>>();
+const FRAME_ANCESTORS = ['https://gruenerator.eu', 'tauri://localhost'];
+
+const post = (slug: string, patch: Partial<PublicSitePost> = {}): PublicSitePost => ({
+  slug,
+  title: `Titel ${slug}`,
+  excerpt: 'Kurz & gut',
+  body: emptyArticleDoc(),
+  coverImage: '',
+  coverImageFocus: null,
+  authorName: '',
+  metaDescription: '',
+  publishedAt: '2026-12-01T09:00:00.000Z',
+  updatedAt: '2026-12-02T09:00:00.000Z',
+  categories: [{ slug: 'verkehr', name: 'Verkehr' }],
+  tags: [],
+  ...patch,
+});
+const blog = {
+  publicPosts: vi.fn(),
+  publicArticle: vi.fn(),
+  publicTerm: vi.fn(),
+  hasPublicPosts: vi.fn(),
+  publicBlogIndex: vi.fn(),
+  publicPostsUseUnsplash: vi.fn(),
+};
+const unsplashCredits = vi.fn();
+const chatbot = {
+  view: vi.fn<(handle: string) => Promise<SiteChatView | null>>(),
+  answer: vi.fn<(req: Request, res: Response, handle: string, title: string) => Promise<void>>(),
+  bySlug: vi.fn<
+    (slug: string) => Promise<{
+      view: SiteChatView;
+      slug: string;
+      embedOrigins: readonly string[];
+    } | null>
+  >(),
+  answerBot: vi.fn<(req: Request, res: Response, slug: string) => Promise<void>>(),
+};
+const BOT: SiteChatView = {
+  name: 'Frag Anna',
+  greeting: 'Hallo! Was willst du wissen?',
+  suggestions: ['Was ist dein Plan für Radwege?'],
+  launcher: true,
+};
+const UNSPLASH = 'https://images.unsplash.com/photo-1500000000000-abcdef123456?ixid=M3w1MDB8MHwx';
 
 let dir: string;
 let assets: ReturnType<typeof createSiteAssets>;
@@ -132,10 +185,20 @@ beforeAll(async () => {
   mkdirSync(join(dir, 'fonts'));
   writeFileSync(join(dir, 'site.css'), 'a{}');
   writeFileSync(join(dir, 'consent.js'), 'x');
+  writeFileSync(join(dir, 'chat.js'), 'c');
+  mkdirSync(join(dir, 'bot/.vite'), { recursive: true });
+  writeFileSync(join(dir, 'bot/main-abc.js'), 'b');
+  writeFileSync(join(dir, 'bot/main-abc.css'), 'b{}');
+  writeFileSync(
+    join(dir, 'bot/.vite/manifest.json'),
+    JSON.stringify({ 'src/bot/main.tsx': { file: 'main-abc.js', css: ['main-abc.css'] } })
+  );
   writeFileSync(join(dir, 'fonts/PTSans-Regular.woff2'), 'f');
   assets = createSiteAssets({
     css: join(dir, 'site.css'),
     consent: join(dir, 'consent.js'),
+    chat: join(dir, 'chat.js'),
+    botAppDir: join(dir, 'bot'),
     bundledFontsDir: join(dir, 'fonts'),
   });
 
@@ -154,7 +217,12 @@ beforeAll(async () => {
       reportEmail: 'meldung@gruenerator.eu',
       robots: 'noindex',
       loadSnapshot,
+      blog,
+      unsplashCredits,
       customHostnameFor,
+      loadPreview,
+      previewFrameAncestors: FRAME_ANCESTORS,
+      chatbot,
     })
   );
   server = createServer(app);
@@ -175,6 +243,361 @@ beforeEach(() => {
   loadSnapshot.mockResolvedValue(GERMAN);
   customHostnameFor.mockReset();
   customHostnameFor.mockReturnValue(null);
+  loadPreview.mockReset();
+  loadPreview.mockResolvedValue(null);
+  blog.publicPosts.mockReset().mockResolvedValue({ posts: [], total: 0 });
+  blog.publicArticle.mockReset().mockResolvedValue(null);
+  blog.publicTerm.mockReset().mockResolvedValue(null);
+  blog.hasPublicPosts.mockReset().mockResolvedValue(false);
+  blog.publicBlogIndex.mockReset().mockResolvedValue({ posts: [], terms: [] });
+  blog.publicPostsUseUnsplash.mockReset().mockResolvedValue(false);
+  unsplashCredits.mockReset().mockResolvedValue({});
+  chatbot.view.mockReset().mockResolvedValue(null);
+  chatbot.answer.mockReset().mockImplementation(async (req, res) => {
+    res.json({ asked: (req.body as { question?: unknown }).question });
+  });
+  chatbot.bySlug.mockReset().mockResolvedValue(null);
+  chatbot.answerBot.mockReset().mockImplementation(async (req, res) => {
+    res.json({ asked: (req.body as { question?: unknown }).question });
+  });
+});
+
+describe('Chatbot', () => {
+  const ask = (path: string, body: string, headers: Record<string, string> = {}) =>
+    fetch(`${base}${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body,
+    });
+
+  it('a Website without an answering Chatbot shows nothing of it and may not fetch', async () => {
+    const res = await get('/anna');
+    const html = await res.text();
+    expect(html).not.toContain('data-site-chat');
+    expect(html).not.toContain(assets.chat.href);
+    expect(res.headers.get('content-security-policy')).not.toContain('connect-src');
+    expect(await (await get('/anna/datenschutz')).text()).not.toContain('>Chatbot<');
+    expect((await get('/anna/chat')).status).toBe(404);
+  });
+
+  it('every page carries the button, the script, a same-origin frame and the privacy paragraph', async () => {
+    chatbot.view.mockResolvedValue(BOT);
+    for (const path of ['/anna', '/anna/themen', '/anna/impressum']) {
+      const res = await get(path);
+      const html = await res.text();
+      expect(html, path).toContain('data-site-chat-launcher');
+      expect(html, path).toContain(`src="${assets.chat.href}"`);
+      expect(html, path).toContain('href="/anna/chat"');
+      expect(html, path).toContain('data-src="/anna/chat?embed=1"');
+      // The page itself asks nothing: the framed chat does, so no token and no connect-src here.
+      expect(html, path).not.toContain('sig');
+      const csp = res.headers.get('content-security-policy');
+      expect(csp, path).toContain("frame-src 'self' https://www.instagram.com;");
+      expect(csp, path).not.toContain('connect-src');
+    }
+    expect(await (await get('/anna/datenschutz')).text()).toContain('>Chatbot<');
+  });
+
+  it('without the button only the chat page frames the chat', async () => {
+    chatbot.view.mockResolvedValue({ ...BOT, launcher: false });
+    const home = await get('/anna');
+    expect(await home.text()).not.toContain(assets.chat.href);
+    expect(home.headers.get('content-security-policy')).toContain(
+      'frame-src https://www.instagram.com;'
+    );
+    const page = await get('/anna/chat');
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain('<iframe title="Frag Anna" src="/anna/chat?embed=1"');
+    expect(html).not.toContain(assets.chat.href);
+    expect(html).toContain(`href="${ORIGIN}/anna/chat"`);
+    expect(page.headers.get('content-security-policy')).toContain("frame-src 'self'");
+  });
+
+  it('the framed chat is the chat app with the token, framed only by the Website', async () => {
+    chatbot.view.mockResolvedValue({ ...BOT, token: '1800000000000.sig' });
+    const res = await get('/anna/chat?embed=1');
+    const html = await res.text();
+    expect(res.status).toBe(200);
+    expect(html).toContain(`src="${assets.botApp!.scriptSrc}"`);
+    expect(html).toContain('"chatPath":"/anna/chat"');
+    expect(html).toContain('href="/anna/datenschutz"');
+    expect(html).toContain('"token":"1800000000000.sig"');
+    expect(res.headers.get('cache-control')).toBe('private, max-age=300');
+    const csp = res.headers.get('content-security-policy');
+    expect(csp).toContain("frame-ancestors 'self'");
+    expect(csp).toContain("connect-src 'self';");
+  });
+
+  it('serves the chat app files and nothing beside them', async () => {
+    const js = await get(assets.botApp!.scriptSrc);
+    expect(js.status).toBe(200);
+    expect(js.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    expect((await get('/_site/bot/manifest.json')).status).toBe(404);
+    expect((await get('/_site/bot/..%2Fsite.css')).status).toBe(404);
+  });
+
+  it('a page the Website already has at /chat keeps that path', async () => {
+    chatbot.view.mockResolvedValue(BOT);
+    loadSnapshot.mockResolvedValue(
+      snapshot({
+        sections: {
+          pages: [
+            { id: 'start', slug: '', title: '', blocks: [{ id: 'hero', type: 'hero' }] },
+            {
+              id: 'eigen',
+              slug: 'chat',
+              title: 'Mein Chat',
+              blocks: [{ id: 'q', type: 'quote', text: 'Eigene Seite', author: 'A', role: '' }],
+            },
+          ],
+        },
+      })
+    );
+    expect(await (await get('/anna/chat')).text()).toContain('Eigene Seite');
+  });
+
+  it('a question goes to the Chatbot with the handle and the Website title', async () => {
+    const res = await ask('/anna/chat', JSON.stringify({ question: 'Radwege?' }), {
+      'sec-fetch-site': 'same-origin',
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ asked: 'Radwege?' });
+    expect(chatbot.answer).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      'anna',
+      'Anna Beispiel'
+    );
+  });
+
+  it('refuses another site, an unknown Website and an oversized body without asking', async () => {
+    const cross = await ask('/anna/chat', '{"question":"x"}', { 'sec-fetch-site': 'cross-site' });
+    expect(cross.status).toBe(404);
+    loadSnapshot.mockResolvedValueOnce(null);
+    expect((await ask('/bert/chat', '{"question":"x"}')).status).toBe(404);
+    const big = await ask('/anna/chat', JSON.stringify({ question: 'x'.repeat(20_000) }));
+    expect(big.status).toBe(400);
+    expect(big.headers.get('cache-control')).toBe('no-store');
+    expect(chatbot.answer).not.toHaveBeenCalled();
+  });
+
+  describe('/bot/<slug>', () => {
+    const found = (embedOrigins: string[] = []) => ({
+      view: { ...BOT, token: '1800000000000.sig' },
+      slug: 'frag-anna-aB12cD',
+      embedOrigins,
+    });
+
+    it('renders the bare chat page with the token, no site chrome and a private cache', async () => {
+      chatbot.bySlug.mockResolvedValue(found());
+      const res = await get('/bot/frag-anna-aB12cD');
+      const html = await res.text();
+      expect(res.status).toBe(200);
+      expect(html).toContain('"token":"1800000000000.sig"');
+      expect(html).toContain('"chatPath":"/bot/frag-anna-aB12cD"');
+      expect(html).toContain('href="/bot/frag-anna-aB12cD/datenschutz"');
+      expect(html).toContain('<title>Frag Anna</title>');
+      expect(html).toContain(`src="${assets.botApp!.scriptSrc}"`);
+      expect(html).toContain(`href="${assets.botApp!.styleHref}"`);
+      expect(html).not.toContain(assets.chat.href);
+      expect(res.headers.get('cache-control')).toBe('private, max-age=300');
+    });
+
+    it('frames only from the listed origins, none without any', async () => {
+      chatbot.bySlug.mockResolvedValue(found());
+      const none = await get('/bot/frag-anna-aB12cD');
+      expect(none.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+      expect(none.headers.get('content-security-policy')).toContain("connect-src 'self';");
+      chatbot.bySlug.mockResolvedValue(
+        found(['https://anna.example', 'https://x.example:8443', 'javascript:alert(1)'])
+      );
+      const some = await get('/bot/frag-anna-aB12cD');
+      const csp = some.headers.get('content-security-policy')!;
+      expect(csp).toContain('frame-ancestors https://anna.example https://x.example:8443');
+      expect(csp).not.toContain('javascript');
+      expect(some.headers.get('x-frame-options')).toBeNull();
+    });
+
+    it('serves the privacy page as a draft with the chatbot section', async () => {
+      chatbot.bySlug.mockResolvedValue(found());
+      const html = await (await get('/bot/frag-anna-aB12cD/datenschutz')).text();
+      expect(html).toContain('>Chatbot<');
+      expect(html).toContain('Entwurf');
+      expect(html).toContain('href="/bot/frag-anna-aB12cD"');
+    });
+
+    it('redirects a non-canonical slug, 404s an unknown one and 503s a failing lookup', async () => {
+      chatbot.bySlug.mockResolvedValue(found());
+      const moved = await get('/bot/alter-name-ab12cd', {}, 'manual');
+      expect(moved.status).toBe(301);
+      expect(moved.headers.get('location')).toBe('/bot/frag-anna-aB12cD');
+      chatbot.bySlug.mockResolvedValue(null);
+      expect((await get('/bot/nope-zzzzzz')).status).toBe(404);
+      expect((await get('/bot/Gro%C3%9F')).status).toBe(404);
+      chatbot.bySlug.mockRejectedValue(new Error('db down'));
+      const down = await get('/bot/frag-anna-aB12cD');
+      expect(down.status).toBe(503);
+      expect(down.headers.get('cache-control')).toBe('no-store');
+    });
+
+    it('a question goes to the Chatbot by slug; another site is refused', async () => {
+      const ok = await ask('/bot/frag-anna-aB12cD', JSON.stringify({ question: 'Hi?' }), {
+        'sec-fetch-site': 'same-origin',
+      });
+      expect(await ok.json()).toEqual({ asked: 'Hi?' });
+      expect(chatbot.answerBot).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        'frag-anna-aB12cD'
+      );
+      const cross = await ask('/bot/frag-anna-aB12cD', '{"question":"x"}', {
+        'sec-fetch-site': 'cross-site',
+      });
+      expect(cross.status).toBe(404);
+      chatbot.answerBot.mockRejectedValueOnce(new Error('db down'));
+      expect((await ask('/bot/frag-anna-aB12cD', '{"question":"x"}')).status).toBe(503);
+    });
+  });
+
+  it('serves the chat script under its version', async () => {
+    const res = await get(assets.chat.href);
+    expect(res.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
+    expect(await res.text()).toBe('c');
+  });
+});
+
+describe('Unsplash photos', () => {
+  const WITH_UNSPLASH = snapshot({ profile_image: UNSPLASH });
+
+  it('credits the photographer at the photo and loads it from Unsplash', async () => {
+    loadSnapshot.mockResolvedValue(WITH_UNSPLASH);
+    unsplashCredits.mockResolvedValue({
+      [UNSPLASH]: {
+        photographer: 'Ada Lens',
+        profileUrl: 'https://unsplash.com/@ada?utm_source=gruenerator',
+      },
+    });
+    const res = await get('/anna');
+    const html = await res.text();
+    expect(res.headers.get('content-security-policy')).toContain(
+      "img-src 'self' https://images.unsplash.com;"
+    );
+    expect(unsplashCredits).toHaveBeenCalledWith(new Set([UNSPLASH]));
+    expect(html).toContain(`${UNSPLASH}&amp;w=800&amp;fm=webp`);
+    expect(html).toContain('>Ada Lens</a>');
+    expect(html).toContain('og:image" content="https://images.unsplash.com/');
+  });
+
+  it('asks for no credits on a page without Unsplash photos', async () => {
+    await get('/anna');
+    expect(unsplashCredits).not.toHaveBeenCalled();
+  });
+
+  it('names Unsplash in the privacy policy only when the site or an article uses it', async () => {
+    expect(await (await get('/anna/datenschutz')).text()).not.toContain('Fotos von Unsplash');
+    blog.publicPostsUseUnsplash.mockResolvedValue(true);
+    expect(await (await get('/anna/datenschutz')).text()).toContain('Fotos von Unsplash');
+    blog.publicPostsUseUnsplash.mockResolvedValue(false);
+    loadSnapshot.mockResolvedValue(WITH_UNSPLASH);
+    const html = await (await get('/anna/datenschutz')).text();
+    expect(html).toContain('Fotos von Unsplash');
+    expect(html).not.toContain('keine Verbindung zu anderen Anbietern');
+  });
+});
+
+describe('blog', () => {
+  const eleven = Array.from({ length: 11 }, (_, i) => post(`a${i + 1}`));
+
+  it('a Website without articles has no blog, feed or menu entry', async () => {
+    for (const p of [
+      '/anna/blog',
+      '/anna/blog/feed.xml',
+      '/anna/blog/x',
+      '/anna/blog/kategorie/x',
+    ]) {
+      expect((await get(p)).status, p).toBe(404);
+    }
+    expect(await (await get('/anna')).text()).not.toContain('href="/anna/blog"');
+  });
+
+  it('links the blog from the home page once an article is online', async () => {
+    blog.hasPublicPosts.mockResolvedValue(true);
+    expect(await (await get('/anna')).text()).toContain('href="/anna/blog"');
+  });
+
+  it('pages the overview and refuses pages that do not exist', async () => {
+    blog.publicPosts.mockImplementation(async (_h: string, o: { offset?: number }) => ({
+      posts: eleven.slice(o.offset ?? 0, (o.offset ?? 0) + 10),
+      total: 11,
+    }));
+    const first = await get('/anna/blog');
+    expect(first.status).toBe(200);
+    expect(first.headers.get('content-security-policy')).toBe(siteCsp(assets.styleHash('de-DE')));
+    expect(await first.text()).toContain('href="/anna/blog?seite=2"');
+    const second = await (await get('/anna/blog?seite=2')).text();
+    expect(second).toContain('Titel a11');
+    expect(blog.publicPosts).toHaveBeenLastCalledWith('anna', { limit: 10, offset: 10 });
+    for (const q of ['?seite=1', '?seite=0', '?seite=x', '?seite=3']) {
+      expect((await get(`/anna/blog${q}`)).status, q).toBe(404);
+    }
+  });
+
+  it('serves an archive only for a used term', async () => {
+    blog.publicPosts.mockResolvedValue({ posts: [post('a1')], total: 1 });
+    expect((await get('/anna/blog/schlagwort/radweg')).status).toBe(404);
+    blog.publicTerm.mockResolvedValue({ slug: 'verkehr', name: 'Verkehr' });
+    const res = await get('/anna/blog/kategorie/verkehr');
+    expect(res.status).toBe(200);
+    expect(blog.publicTerm).toHaveBeenLastCalledWith('anna', 'category', 'verkehr');
+    expect(blog.publicPosts).toHaveBeenLastCalledWith('anna', {
+      limit: 10,
+      offset: 0,
+      term: { kind: 'category', slug: 'verkehr' },
+    });
+  });
+
+  it('serves an article and 404s an unknown one', async () => {
+    expect((await get('/anna/blog/unbekannt')).status).toBe(404);
+    blog.publicArticle.mockResolvedValue({ post: post('a2'), older: post('a3'), newer: null });
+    const res = await get('/anna/blog/a2');
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('<link rel="canonical" href="https://grsites.de/anna/blog/a2"/>');
+    expect(html).toContain('href="/anna/blog/a3"');
+  });
+
+  it('the feed is RSS with absolute links and escaped text', async () => {
+    blog.publicPosts.mockResolvedValue({ posts: [post('a1')], total: 1 });
+    const res = await get('/anna/blog/feed.xml');
+    expect(res.headers.get('content-type')).toBe('application/rss+xml; charset=utf-8');
+    const xml = await res.text();
+    expect(xml).toContain('<link>https://grsites.de/anna/blog/a1</link>');
+    expect(xml).toContain('<description>Kurz &amp; gut</description>');
+    expect(xml).toContain('<language>de-de</language>');
+  });
+
+  it('the sitemap lists pages, articles and archives', async () => {
+    blog.publicBlogIndex.mockResolvedValue({
+      posts: [{ slug: 'a1', updatedAt: '2026-12-02T09:00:00.000Z' }],
+      terms: [{ kind: 'tag', slug: 'radweg' }],
+    });
+    const res = await get('/anna/sitemap.xml');
+    expect(res.headers.get('content-type')).toBe('application/xml; charset=utf-8');
+    const xml = await res.text();
+    expect(xml).toContain('<loc>https://grsites.de/anna</loc>');
+    expect(xml).toContain('<loc>https://grsites.de/anna/blog</loc>');
+    expect(xml).toContain(
+      '<url><loc>https://grsites.de/anna/blog/a1</loc><lastmod>2026-12-02T09:00:00.000Z</lastmod></url>'
+    );
+    expect(xml).toContain('<loc>https://grsites.de/anna/blog/schlagwort/radweg</loc>');
+  });
+
+  it('sends blog paths to the own domain, query kept', async () => {
+    customHostnameFor.mockReturnValue('www.anna.de');
+    const res = await get('/anna/blog?seite=2', {}, 'manual');
+    expect(res.headers.get('location')).toBe('https://www.anna.de/blog?seite=2');
+  });
 });
 
 describe('own domains', () => {
@@ -443,5 +866,37 @@ describe('site pages', () => {
     expect(res.headers.get('content-type')).toBe('text/plain; charset=utf-8');
     expect(res.headers.get('content-security-policy')).toBe(SITE_BARE_CSP);
     expect(await res.text()).toBe('User-agent: *\nAllow: /\n');
+  });
+});
+
+describe('draft preview', () => {
+  it('renders the draft home page, never cached, framed only by the Grünerator', async () => {
+    loadPreview.mockResolvedValue({
+      handle: 'anna',
+      snapshot: snapshot({ site_title: 'Anna Entwurf' }),
+    });
+    const res = await get('/_site/vorschau/tok.sig');
+    expect(res.status).toBe(200);
+    expect(loadPreview).toHaveBeenCalledWith('tok.sig');
+    expect(loadSnapshot).not.toHaveBeenCalled();
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+    const csp = res.headers.get('content-security-policy');
+    expect(csp).toBe(siteCsp(assets.styleHash('de-DE'), FRAME_ANCESTORS));
+    expect(csp).toContain('frame-ancestors https://gruenerator.eu tauri://localhost');
+    const html = await res.text();
+    expect(html).toContain('Anna Entwurf');
+    expect(html).toContain('noindex');
+  });
+
+  it('an unknown or expired token is the plain 404, unframeable', async () => {
+    const res = await get('/_site/vorschau/expired.sig');
+    expect(res.status).toBe(404);
+    expect(res.headers.get('content-security-policy')).toBe(SITE_BARE_CSP);
+  });
+
+  it('a published page keeps refusing every frame', async () => {
+    const res = await get('/anna');
+    expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
   });
 });

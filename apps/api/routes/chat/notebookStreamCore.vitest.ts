@@ -472,23 +472,18 @@ describe('handleNotebookStream — rerank option', () => {
   });
 });
 
-describe('handleNotebookStream — conversation history (ultra only)', () => {
-  it('hands the history to the model in ultra, between system prompt and question', async () => {
-    await run('ultra', HISTORY_MESSAGES);
-    const msgs = modelMessages();
-    expect(msgs.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user']);
-    expect(msgs[1].content).toBe('Was sagt das Programm zu Windkraft?');
-    // The final user message carries the CURRENT question plus sources.
-    expect(msgs[3].content).toContain('Und was heißt das für Bayern?');
-  });
-
-  it.each(['fast', 'deep'] as const)('drops incoming history explicitly in %s', async (mode) => {
-    // The chat-mode client has always sent the full thread to this endpoint;
-    // below ultra it must be ignored, not spread unbudgeted into the prompt.
-    await run(mode, HISTORY_MESSAGES);
-    const msgs = modelMessages();
-    expect(msgs.map((m) => m.role)).toEqual(['system', 'user']);
-  });
+describe('handleNotebookStream — conversation history (every tier)', () => {
+  it.each(['fast', 'deep', 'ultra'] as const)(
+    'hands the history to the model in %s, between system prompt and question',
+    async (mode) => {
+      await run(mode, HISTORY_MESSAGES);
+      const msgs = modelMessages();
+      expect(msgs.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user']);
+      expect(msgs[1].content).toBe('Was sagt das Programm zu Windkraft?');
+      // The final user message carries the CURRENT question plus sources.
+      expect(msgs[3].content).toContain('Und was heißt das für Bayern?');
+    }
+  );
 
   it('rewrites old citation markers to the merged numbering and appends the carried source', async () => {
     await run('ultra', HISTORY_MESSAGES);
@@ -518,7 +513,7 @@ describe('handleNotebookStream — conversation history (ultra only)', () => {
 });
 
 describe('query rewrite in deep', () => {
-  it('rewrites a follow-up against the history without feeding history to the model', async () => {
+  it('rewrites a follow-up against the history and feeds the history to the model', async () => {
     vi.clearAllMocks();
     setupMocks();
     expandQuery.mockResolvedValue({ primary: 'Hitzeschutz Bayern', alternatives: [] });
@@ -529,7 +524,7 @@ describe('query rewrite in deep', () => {
     );
     const ctx = getSearchContext.mock.calls[0][0] as { queries: string[] };
     expect(ctx.queries).toEqual(['Hitzeschutz Bayern']);
-    expect(modelMessages().filter((m) => m.role === 'assistant')).toHaveLength(0);
+    expect(modelMessages().filter((m) => m.role === 'assistant')).toHaveLength(1);
   });
 
   it('does not call the rewriter without history', async () => {

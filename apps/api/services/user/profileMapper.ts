@@ -29,6 +29,7 @@ export function toUserProfile(row: ProfileSelectModel): UserProfile {
     ...(row.username != null && { username: row.username }),
     ...(row.display_name != null && { display_name: row.display_name }),
     avatar_robot_id: row.avatar_robot_id,
+    avatar_image: row.avatar_image,
     ...(row.chat_color != null && { chat_color: row.chat_color }),
     ...(chatBackgroundSchema.safeParse(row.chat_background).success && {
       chat_background: row.chat_background as ChatBackground,

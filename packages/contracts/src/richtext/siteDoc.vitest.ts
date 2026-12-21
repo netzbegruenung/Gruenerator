@@ -19,6 +19,7 @@ import {
   duplicateSiteBlock,
   encodeSiteSeed,
   getBlockFragment,
+  getHeroClaim2Fragment,
   getHeroClaimFragment,
   getItemFragment,
   isSiteDocSeeded,
@@ -267,6 +268,29 @@ describe('site ydoc codec', () => {
     expect(decodeSiteDraft(ydoc).tagline).toBe('Neu');
     ydoc.getMap(SITE_YDOC_KEYS.fields).set('header', 'lila');
     expect(decodeSiteDraft(ydoc).header).toBe('weiss');
+  });
+});
+
+describe('header menu settings', () => {
+  const nav = { labels: { about: 'Über Anna' }, hidden: ['actions'], contactHighlight: false };
+
+  it('round-trips through the doc and the row, and an untouched site has none', () => {
+    const ydoc = seeded();
+    expect(decodeSiteDraft(ydoc).nav).toBeUndefined();
+    setSiteField(ydoc, 'nav', nav);
+    const draft = decodeSiteDraft(ydoc);
+    expect(draft.nav).toEqual(nav);
+    expect(siteDraftToSnapshotSource(draft, null).sections?.nav).toEqual(nav);
+    const built = buildSiteSnapshot(siteDraftToSnapshotSource(draft, legal), 'de-DE');
+    expect(built.ok && built.snapshot.sections.nav).toEqual(nav);
+  });
+
+  it('leaves defaults out of the row and reads a broken value as none', () => {
+    const ydoc = seeded();
+    setSiteField(ydoc, 'nav', { labels: { about: ' ' }, hidden: [], contactHighlight: true });
+    expect(decodeSiteDraft(ydoc).nav).toBeUndefined();
+    ydoc.getMap(SITE_YDOC_KEYS.fields).set('nav', 'kaputt');
+    expect(decodeSiteDraft(ydoc).nav).toBeUndefined();
   });
 });
 
@@ -591,6 +615,46 @@ describe('hero claim', () => {
     const hero = decodeSiteDraft(ydoc).pages[0]!.blocks.find((b) => b.type === 'hero');
     expect(hero).toMatchObject({ layout: 'karte', claim });
     expect(getHeroClaimFragment(ydoc, hero!.id).length).toBe(1);
+  });
+
+  it('round-trips the own head texts and leaves empty ones out', () => {
+    const own = { kicker: 'Direktkandidatin', greeting: 'Moin, ich bin', buttonLabel: '' };
+    const ydoc = seeded(blocks().map((b) => (b.type === 'hero' ? { ...b, ...own } : b)));
+    const hero = decodeSiteDraft(ydoc).pages[0]!.blocks.find((b) => b.type === 'hero');
+    expect(hero).toMatchObject({ kicker: 'Direktkandidatin', greeting: 'Moin, ich bin' });
+    expect(hero).not.toHaveProperty('buttonLabel');
+  });
+
+  it('round-trips the own headings of themes and actions and the blog link label', () => {
+    const ydoc = seeded([
+      ...blocks(),
+      { id: 'th', type: 'themes', title: 'Wofür ich stehe', items: [] },
+      { id: 'ac', type: 'actions', title: '', items: [] },
+      { id: 'po', type: 'posts', title: '', linkLabel: 'Zum Blog' },
+    ]);
+    const read = decodeSiteDraft(ydoc).pages[0]!.blocks;
+    expect(read.find((b) => b.id === 'th')).toMatchObject({ title: 'Wofür ich stehe' });
+    // Empty means the default text: the field stays out.
+    expect(read.find((b) => b.id === 'ac')).not.toHaveProperty('title');
+    expect(read.find((b) => b.id === 'po')).toMatchObject({ linkLabel: 'Zum Blog' });
+  });
+
+  it('round-trips the second line in its own fragment and the line sizes', () => {
+    const lines = { claim2: claim, claimSize: 'klein' as const, claim2Size: 'gross' as const };
+    const ydoc = seeded(blocks().map((b) => (b.type === 'hero' ? { ...b, ...lines } : b)));
+    const hero = decodeSiteDraft(ydoc).pages[0]!.blocks.find((b) => b.type === 'hero');
+    expect(hero).toMatchObject(lines);
+    expect(hero).not.toHaveProperty('claim');
+    expect(getHeroClaim2Fragment(ydoc, hero!.id).length).toBe(1);
+    expect(getHeroClaimFragment(ydoc, hero!.id).length).toBe(0);
+  });
+
+  it('reads an unknown line size as automatic', () => {
+    const ydoc = seeded(blocks());
+    const heroId = decodeSiteDraft(ydoc).pages[0]!.blocks.find((b) => b.type === 'hero')!.id;
+    (ydoc.getMap(SITE_YDOC_KEYS.blocks).get(heroId) as Y.Map<unknown>).set('claimSize', 'riesig');
+    const hero = decodeSiteDraft(ydoc).pages[0]!.blocks.find((b) => b.type === 'hero');
+    expect(hero).not.toHaveProperty('claimSize');
   });
 
   it('leaves the claim out while its fragment holds no text', () => {

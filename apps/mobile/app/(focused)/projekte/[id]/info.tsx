@@ -18,15 +18,15 @@ import {
 } from '@gruenerator/shared/groups';
 import { useAuthStore } from '@gruenerator/shared/stores';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Alert, View, Text, StyleSheet, ScrollView, Switch } from 'react-native';
 
 import { MenuActionSheet } from '../../../../components/chat/MenuActionSheet';
 import { ListGroup, ListRow, SkeletonRows } from '../../../../components/common';
-import { NeutralBackdrop } from '../../../../components/common/NeutralBackdrop';
-import { ScreenScaffold } from '../../../../components/navigation/ScreenScaffold';
+import { useNeutralPageColor } from '../../../../components/common/NeutralBackdrop';
+import { ProfileAvatar } from '../../../../components/common/ProfileAvatar';
+import { SubpageScreen } from '../../../../components/navigation/SubpageScreen';
 import { FEED_KIND_ICONS } from '../../../../components/projekte/feedIcons';
 import { MOBILE_CARDS } from '../../../../components/projekte/overviewCards';
 import { appProjectViews } from '../../../../components/projekte/projectTabs';
@@ -61,7 +61,6 @@ import { spacing, typography, borderRadius, BODY_FONT } from '../../../../theme'
 import { CONTENT_MAX_WIDTH } from '../../../../theme/layout';
 import { roleLabel } from '../../../../utils/groups';
 import { filterHiddenFeed } from '../../../../utils/hiddenMembers';
-import { goBackOr } from '../../../../utils/navigation';
 
 /**
  * Was im Web die Seitenleiste ist, als Einstellungsseite: Beschreibung,
@@ -76,6 +75,7 @@ import { goBackOr } from '../../../../utils/navigation';
 export default function ProjektInfoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
+  const pageColor = useNeutralPageColor();
   const tone = useProjekteTone();
   const router = useRouter();
   const currentUserId = useAuthStore((s) => s.user?.id ?? null);
@@ -105,11 +105,10 @@ export default function ProjektInfoScreen() {
   const canShareLink = !!group && canShareInviteLink(group, isAdmin);
   const canLeave = !!group && canLeaveProject(group, currentUserId);
   const fail = (error: Error) => useNoticeStore.getState().show('error', error.message);
-  const done = () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
   const chooseEmailLevel = (level: GroupEmailNotifications) => {
     if (level === emailLevel || emailMutation.isPending) return;
-    emailMutation.mutate(level, { onSuccess: done, onError: fail });
+    emailMutation.mutate(level, { onError: fail });
   };
 
   const shareInvite = () => {
@@ -126,7 +125,6 @@ export default function ProjektInfoScreen() {
           text: 'Erneuern',
           onPress: () =>
             renewLinkMutation.mutate(undefined, {
-              onSuccess: done,
               onError: fail,
             }),
         },
@@ -145,10 +143,7 @@ export default function ProjektInfoScreen() {
           style: 'destructive',
           onPress: () =>
             leaveMutation.mutate(id, {
-              onSuccess: () => {
-                done();
-                router.replace('/(focused)/projekte');
-              },
+              onSuccess: () => router.dismissTo('/projekte'),
               onError: fail,
             }),
         },
@@ -169,8 +164,7 @@ export default function ProjektInfoScreen() {
           {
             text: 'Entfernen',
             style: 'destructive',
-            onPress: () =>
-              removeMutation.mutate(target.user_id, { onSuccess: done, onError: fail }),
+            onPress: () => removeMutation.mutate(target.user_id, { onError: fail }),
           },
         ]
       );
@@ -178,7 +172,7 @@ export default function ProjektInfoScreen() {
     }
     roleMutation.mutate(
       { memberId: menuMember.user_id, role: actionId === MAKE_ADMIN_ID ? 'admin' : 'member' },
-      { onSuccess: done, onError: fail }
+      { onError: fail }
     );
   };
   const sections = groupFeedByKind(feedQuery.data ?? []);
@@ -241,11 +235,7 @@ export default function ProjektInfoScreen() {
   );
 
   return (
-    <ScreenScaffold
-      backdrop={<NeutralBackdrop />}
-      title={group?.name ?? 'Projekt'}
-      onBack={() => goBackOr({ pathname: '/(focused)/projekte/[id]', params: { id: id ?? '' } })}
-    >
+    <SubpageScreen pageColor={pageColor} title={group?.name ?? 'Projekt'}>
       <ScrollView
         contentContainerStyle={[styles.column, styles.scrollContent]}
         showsVerticalScrollIndicator={false}
@@ -379,9 +369,7 @@ export default function ProjektInfoScreen() {
                     title={group.archived_at ? 'Projekt wiederherstellen' : 'Projekt archivieren'}
                     last
                     disabled={archiveMutation.isPending}
-                    onPress={() =>
-                      archiveMutation.mutate(!group.archived_at, { onSuccess: done, onError: fail })
-                    }
+                    onPress={() => archiveMutation.mutate(!group.archived_at, { onError: fail })}
                   />
                 )}
               </ListGroup>
@@ -418,7 +406,14 @@ export default function ProjektInfoScreen() {
                   return (
                     <ListRow
                       key={member.user_id}
-                      icon="person-outline"
+                      leading={
+                        <ProfileAvatar
+                          size="small"
+                          userId={member.user_id}
+                          displayName={member.display_name ?? member.first_name}
+                          email={member.email ?? ''}
+                        />
+                      }
                       title={member.display_name ?? member.first_name ?? member.email ?? 'Mitglied'}
                       value={roleLabel(member.role)}
                       last={i === members.length - 1}
@@ -476,7 +471,7 @@ export default function ProjektInfoScreen() {
         onSelect={selectMemberAction}
         onClose={() => setMenuMember(null)}
       />
-    </ScreenScaffold>
+    </SubpageScreen>
   );
 }
 

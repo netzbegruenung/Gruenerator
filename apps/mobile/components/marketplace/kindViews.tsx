@@ -14,7 +14,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { resolveChatUrl } from '../../services/chatApiUrl';
 import { vorlageImageUri } from '../../services/vorlagen';
 import { BODY_FONT, borderRadius } from '../../theme';
-import { galleryTilePath } from '../profilbild/galleryModel';
+import { galleryTilePath } from '../studio-assets/studioAssetModel';
 
 import { templatePageUris } from './marketplaceTarget';
 

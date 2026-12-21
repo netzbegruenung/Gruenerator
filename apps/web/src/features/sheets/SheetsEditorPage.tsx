@@ -65,7 +65,7 @@ const ShareModal = lazyWithRetry(() =>
 
 function SheetsEditorContent() {
   const { id } = useParams<{ id: string }>();
-  const handleBack = useHostAwareBack('/office');
+  const handleBack = useHostAwareBack('/workplace');
   const location = useLocation();
   const [searchParams] = useSearchParams();
   // Set by the chat panel's docked preview iframe (ArtifactPanel) — drops the
@@ -78,7 +78,7 @@ function SheetsEditorContent() {
   const isInlineEmbed = searchParams.get('embedded') === 'true';
   const adapter = useDocsAdapter();
 
-  // Template picked at creation (SPA nav-state from DocsPage). Seeds the fresh
+  // Template picked at creation (SPA nav-state from useOfficeTemplates). Seeds the fresh
   // sheet's workbook on first open; the bridge's `seeded` guard ignores it
   // once the doc has content, so a reload (state gone) is a no-op.
   const seedWorkbook = (location.state as { sheetTemplate?: Partial<IWorkbookData> } | null)

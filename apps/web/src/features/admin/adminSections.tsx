@@ -8,6 +8,7 @@ import {
   FiCpu,
   FiFilm,
   FiFlag,
+  FiGift,
   FiGlobe,
   FiGrid,
   FiInbox,
@@ -21,7 +22,9 @@ import {
   FiServer,
   FiSmartphone,
   FiUserCheck,
+  FiUserX,
   FiUsers,
+  FiZap,
 } from 'react-icons/fi';
 
 import { type CURRENT_INSTANCE } from '../../config/instance';
@@ -136,10 +139,20 @@ export const ADMIN_SECTIONS = [
     group: 'menschen',
     label: 'Landesverbände',
     icon: FiMap,
-    title: 'Landesverband-Admins',
-    description: 'Lege fest, wer welchen Landesverband administrieren darf.',
+    title: 'Landesverbände',
+    description: 'Verwalte Profilrollen und Adminrechte für die Landesverbände.',
     available: hasLandesverbaende,
     ...lazySection(() => import('./landesverband-assignment/LandesverbandAssignmentTab')),
+  },
+  {
+    id: 'offboarding',
+    group: 'menschen',
+    label: 'Offboarding',
+    icon: FiUserX,
+    title: 'Offboarding',
+    description:
+      'Konten von Personen löschen, die das Grüne Netz verlassen haben. Die Grüne-API meldet sie, du prüfst die Vorschau und startest den Lauf.',
+    ...lazySection(() => import('./tabs/OffboardingTab')),
   },
   {
     id: 'rezepte',
@@ -192,6 +205,26 @@ export const ADMIN_SECTIONS = [
     ...lazySection(() => import('./tabs/StatisticsTab')),
   },
   {
+    id: 'energie',
+    group: 'daten',
+    label: 'Energie je Turn',
+    icon: FiZap,
+    title: 'Energie je Turn',
+    description:
+      'Was eine Chat-Frage an Strom und CO₂ kostet, wie viele Modellaufrufe sie auslöst und wie viel vom Prompt aus dem Cache kommt. Nur Summen, keine Personen.',
+    ...lazySection(() => import('./tabs/EnergyTab')),
+  },
+  {
+    id: 'friends',
+    group: 'daten',
+    label: 'Friends',
+    icon: FiUsers,
+    title: 'Friends',
+    description:
+      'Wie oft auf Vorschläge des Social-Friends reagiert wird, nach Art und Thema. Nur Summen ab 5 Personen.',
+    ...lazySection(() => import('./tabs/FriendsInsightsTab')),
+  },
+  {
     id: 'app-updates',
     group: 'daten',
     label: 'App-Updates',
@@ -223,6 +256,17 @@ export const ADMIN_SECTIONS = [
     // stündlichen Läufe sind Landesverbands-Läufe.
     available: hasLandesverbaende,
     ...lazySection(() => import('./tabs/ContentSyncTab')),
+  },
+  {
+    id: 'wrapped',
+    group: 'daten',
+    label: 'Wrapped',
+    icon: FiGift,
+    title: 'Grünerator Wrapped',
+    description:
+      'Die Stories der Ausgabe prüfen, rechnen und veröffentlichen: Plattform und je Landesverband. „Dein Jahr“ rechnet live und erscheint hier nicht.',
+    available: (instanceId) => isToolOfferedIn('wrapped', instanceId),
+    ...lazySection(() => import('./tabs/WrappedTab')),
   },
   {
     id: 'chunks',

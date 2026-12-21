@@ -350,27 +350,3 @@ export function getRawTypesByGroup(): {
     }))
     .filter((g) => g.types.length > 0);
 }
-
-export interface LevelOption {
-  value: 'low' | 'medium' | 'high';
-  label: string;
-  description: string;
-}
-
-export const LEVEL_OPTIONS: LevelOption[] = [
-  {
-    value: 'low',
-    label: 'Wenig',
-    description: 'Nur kritische & persönliche Benachrichtigungen',
-  },
-  {
-    value: 'medium',
-    label: 'Mittel',
-    description: 'Empfohlen – wichtige Ereignisse',
-  },
-  {
-    value: 'high',
-    label: 'Viele',
-    description: 'Alle Benachrichtigungen',
-  },
-];

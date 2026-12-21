@@ -10,8 +10,6 @@ export { LocalizationService, localizationService } from './LocalizationService.
 export {
   getLocalizedText,
   localizePlaceholders,
-  localizePromptObject,
-  getPartyName,
   extractLocaleFromRequest,
   PARTY_NAMES,
   LOCALE_MAPPINGS,

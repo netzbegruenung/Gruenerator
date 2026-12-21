@@ -64,10 +64,13 @@ import {
 } from '../../../services/memory/index.js';
 import { findRole, resolveCustomSystemPrompt } from '../../../services/roles/roleSystemPrompt.js';
 import { loadUserRoles } from '../../../services/roles/userRoles.js';
+import { mayUseChatbots } from '../../../services/sites/chatbot/botAccess.js';
 import { resolveSiteScope } from '../../../services/sites/siteChatScope.js';
 import { recordItemUsageSafe } from '../../../services/usage/ItemUsageService.js';
 import { gatePandaModelId } from '../../../services/user/pandaEntitlement.js';
 import { isUserSitesEntitled } from '../../../services/user/sitesEntitlement.js';
+import { gateTestModelId } from '../../../services/user/testLaneEntitlement.js';
+import { applyTierModelChoice } from '../../../services/user/tierModelChoice.js';
 import { NextcloudShareManager } from '../../../utils/integrations/nextcloud/shareManager.js';
 import { createLogger } from '../../../utils/logger.js';
 import { captureSseError } from '../../../utils/observability/captureSseError.js';
@@ -103,7 +106,9 @@ import {
   sanitizeUIFileParts,
 } from './messageHelpers.js';
 import { notebookIdsForTurn } from './notebookScopeFromText.js';
+import { isPdfTableCsvName } from './pdfTableCsv.js';
 import { type NotebookSourceCheck, resolveNotebookSources } from './resolveNotebookSources.js';
+import { sitesToolsAllowed } from './sitesAccess.js';
 import { type createSSEStream, PROGRESS_MESSAGES, sseFail } from './sseHelpers.js';
 import { canWriteThread } from './threadAccessService.js';
 import {
@@ -372,6 +377,7 @@ async function buildStreamContextInner({
     sharepicSizes: rawSharepicSizes,
     temporary: rawTemporary,
     currentSite: rawCurrentSite,
+    siteCreate: rawSiteCreate,
   } = body;
   // Voice surfaces send `{ role, content }`; every reader below expects `parts` (#6487).
   const clientMessages = contentToUIParts(rawClientMessages);
@@ -1224,6 +1230,14 @@ async function buildStreamContextInner({
     docAttachments.some((a) => isTabularAttachment(a.name, a.type)) ||
     processedMeta.some((m) => !m.isImage && isTabularAttachment(m.name, m.mimeType)) ||
     previousAttachments.some((a) => isTabularAttachment(a.name, a.mimeType));
+  // Dasselbe ohne die aus PDF-Tabellen gezogenen CSVs: nur eine eigene Datei
+  // lässt sich ausfüllen (siehe `hasSheetFile` in ChatGraph/types.ts).
+  const isSheetFile = (name: string, mime: string) =>
+    isTabularAttachment(name, mime) && !isPdfTableCsvName(name);
+  const hasSheetFile =
+    docAttachments.some((a) => isSheetFile(a.name, a.type)) ||
+    processedMeta.some((m) => !m.isImage && isSheetFile(m.name, m.mimeType)) ||
+    previousAttachments.some((a) => isSheetFile(a.name, a.mimeType));
 
   // Raw bytes of this turn's FILLABLE PDFs, for the PDF form tools — built by
   // attachmentProcessing at the site of its AcroForm probe (#2835), so a
@@ -1398,9 +1412,13 @@ async function buildStreamContextInner({
   }
 
   // === Resolve context window for model-aware budgets ===
-  // Gated first: an unentitled Panda request is answered on Ultra, and the
-  // budgets must fit the model that answers.
-  const modelId = await gatePandaModelId(requestedModelId, userId);
+  // Gated first: an unentitled Panda request is answered on Ultra, the test
+  // lane without the right on Gemma, and the budgets must fit the model that answers.
+  // Then the person's model for that tier (Einstellungen → KI-Modelle).
+  const modelId = await applyTierModelChoice(
+    await gateTestModelId(await gatePandaModelId(requestedModelId, userId), userId),
+    userId
+  );
   const contextWindowTokens = turnContextWindow(modelId);
 
   // === Initialize state ===
@@ -1434,6 +1452,7 @@ async function buildStreamContextInner({
     imageAttachments: imageAttachments.length > 0 ? imageAttachments : undefined,
     threadAttachments: previousAttachments.length > 0 ? previousAttachments : undefined,
     hasTabularAttachment,
+    hasSheetFile,
     ...(pdfFormAttachments.length > 0 && { pdfFormAttachments }),
     ...(turnTabularTexts.length > 0 && { turnTabularTexts }),
     clientCanRunPython: clientTools?.includes('run_python') ?? false,
@@ -1605,10 +1624,13 @@ async function buildStreamContextInner({
   initialState.memoryEnabled = memoryEnabled;
   if (temporaryThread) initialState.temporaryChat = true;
   initialState.scheduledTasksEnabled = user.scheduled_tasks_enabled ?? false;
-  // Fresh from the database like the REST gate, not from the session snapshot. Web only: the
-  // app has no site editor to open a draft in.
-  if (initialState.clientPlatform === 'web') {
+  // Fresh from the database like the REST gate, not from the session snapshot. The app only in
+  // its site creator: it has no site editor to open a draft in (`sitesToolsAllowed`).
+  if (sitesToolsAllowed(initialState.clientPlatform, rawSiteCreate)) {
     initialState.sitesEntitled = await isUserSitesEntitled(user.id).catch(() => false);
+    if (initialState.sitesEntitled) {
+      initialState.chatbotsEntitled = await mayUseChatbots(user.id).catch(() => false);
+    }
     // KI-Seitenleiste: the Website open in the editor, after the editor-role check.
     if (initialState.sitesEntitled && rawCurrentSite) {
       initialState.siteScope = await resolveSiteScope(user.id, rawCurrentSite).catch(
@@ -1617,6 +1639,10 @@ async function buildStreamContextInner({
           return null;
         }
       );
+    }
+    // The site creator: a thread without a site yet. An open site wins.
+    if (initialState.sitesEntitled && rawSiteCreate === true && !initialState.siteScope) {
+      initialState.siteCreate = true;
     }
   }
   if (memoryContext) {

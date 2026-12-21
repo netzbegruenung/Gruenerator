@@ -113,6 +113,13 @@ interface AgentState {
   selectedAgentId: string | null;
   selectedProvider: Provider;
   selectedModel: SelectedModel;
+  /**
+   * 'user' = die aktuelle Modellwahl wurde AUSDRÜCKLICH im Wähler getroffen
+   * (Plan 2026-12-15-de-modellkosten.md, Vertragsfeld `modelSelectionSource`);
+   * 'restored' = aus Persistenz/Voreinstellung übernommen oder automatisch
+   * aufgelöst. Nur 'user' darf serverseitig Large 4 freigeben.
+   */
+  selectedModelSource: 'user' | 'restored';
   currentThreadId: string | null;
   enabledTools: Record<ToolKey, boolean>;
   selectedNotebookId: string;
@@ -293,6 +300,7 @@ export const useAgentStore = create<AgentState>()(
       selectedAgentId: null,
       selectedProvider: 'litellm',
       selectedModel: AUTO_MODEL_ID,
+      selectedModelSource: 'restored',
       currentThreadId: null,
       enabledTools: { ...DEFAULT_ENABLED_TOOLS },
       selectedNotebookId: 'gruenerator-notebook',
@@ -373,13 +381,17 @@ export const useAgentStore = create<AgentState>()(
 
       setSelectedModel: (model) => {
         if (model === AUTO_MODEL_ID) {
-          set({ selectedModel: model });
+          set({ selectedModel: model, selectedModelSource: 'user' });
           return;
         }
         const modelOption =
           model in TEXT_MODEL_BY_ID ? TEXT_MODEL_BY_ID[model as TextModelId] : undefined;
         if (modelOption) {
-          set({ selectedModel: model, selectedProvider: modelOption.provider });
+          set({
+            selectedModel: model,
+            selectedProvider: modelOption.provider,
+            selectedModelSource: 'user',
+          });
         }
       },
 
@@ -791,6 +803,33 @@ export const useAgentStore = create<AgentState>()(
  * would leak into an unrelated thread. That is why the distinction lives at the
  * call sites, not in a null-check here.
  */
+/**
+ * Das Standardmodell der Person (Einstellungen → KI-Modelle) für den Wähler.
+ *
+ * Greift nur, solange in dieser Sitzung niemand selbst gewählt hat
+ * (`selectedModelSource !== 'user'`): eine Wahl im Composer gilt, bis die Seite
+ * neu lädt, wie bisher. Ein unbekannter Wert (Lane entfernt) lässt Ausgewogen
+ * stehen. Ob das Konto die Lane nutzen darf, entscheidet weiter der Wähler
+ * (`AnimalModelPicker` fällt auf Ausgewogen zurück) und der Server.
+ */
+export function applyDefaultModel(model: SelectedModel | null): void {
+  const state = useAgentStore.getState();
+  if (state.selectedModelSource === 'user') return;
+  const next = model ?? AUTO_MODEL_ID;
+  if (next === state.selectedModel) return;
+  if (next === AUTO_MODEL_ID) {
+    useAgentStore.setState({ selectedModel: next, selectedModelSource: 'restored' });
+    return;
+  }
+  const option = next in TEXT_MODEL_BY_ID ? TEXT_MODEL_BY_ID[next] : undefined;
+  if (!option) return;
+  useAgentStore.setState({
+    selectedModel: next,
+    selectedProvider: option.provider,
+    selectedModelSource: 'restored',
+  });
+}
+
 function switchThread(threadId: string | null, opts: { keepMentions: boolean }): void {
   if (useAgentStore.getState().currentThreadId === threadId) return;
   useAgentStore.setState({
