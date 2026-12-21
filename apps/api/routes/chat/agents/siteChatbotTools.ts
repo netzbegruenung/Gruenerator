@@ -459,6 +459,8 @@ Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die
           ? args.feste_antworten.map((e) => ({ question: e.frage, answer: e.antwort }))
           : base.faq,
         embed_origins: embedOrigins,
+        // Das Werkzeug stellt das Aussehen nicht ein: es bleibt, wie es im Editor steht.
+        appearance: base.appearance,
       };
       const parsed = siteChatbotSettingsSchema.safeParse(next);
       if (!parsed.success) {

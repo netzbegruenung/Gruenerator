@@ -13,6 +13,8 @@ import {
   normalizeEmbedOrigin,
   SITE_CHATBOT_LIMITS,
   type SiteChatbot,
+  type SiteChatbotAppearance,
+  siteChatbotAppearanceSchema,
   type SiteChatbotDayCount,
   type SiteChatbotProblem,
   type SiteChatbotResponse,
@@ -90,6 +92,12 @@ export async function chatbotBySlugSuffix(slug: string): Promise<ChatbotRow | nu
     .where(eq(chatbots.slug_suffix, suffix))
     .limit(1);
   return rows[0] ?? null;
+}
+
+/** Das Aussehen mit Vorgaben für alles, was die Zeile (noch) nicht trägt. */
+export function chatbotAppearance(row: Pick<ChatbotRow, 'appearance'>): SiteChatbotAppearance {
+  const parsed = siteChatbotAppearanceSchema.safeParse(row.appearance);
+  return parsed.success ? parsed.data : siteChatbotAppearanceSchema.parse({});
 }
 
 export function chatbotSlug(row: Pick<ChatbotRow, 'name' | 'slug_suffix'>): string {
@@ -202,6 +210,7 @@ async function toResponse(
     use_site_content: row.use_site_content,
     faq: row.faq,
     embed_origins: row.embed_origins,
+    appearance: chatbotAppearance(row),
     url: chatbotUrl(row, site),
     site,
     problem,
@@ -383,6 +392,7 @@ function valuesOf(userId: string, settings: SiteChatbotSettings, checked: Checke
     use_site_content: settings.use_site_content,
     faq: settings.faq,
     embed_origins: checked.embedOrigins,
+    appearance: settings.appearance,
     updated_at: new Date(),
   };
 }
