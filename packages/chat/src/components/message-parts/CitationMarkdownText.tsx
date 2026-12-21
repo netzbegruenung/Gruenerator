@@ -14,11 +14,28 @@ import { StreamdownMarkdownText } from './StreamdownMarkdownText';
  * rekursiert je Ebene. Ohne diese Grenze riss eine solche Nachricht den ganzen
  * Chat mit. Statt der Formatierung steht dann der Rohtext da.
  */
-class MarkdownRenderBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  override state = { failed: false };
+type BoundaryProps = { text: string; children: ReactNode };
+type BoundaryState = { failed: boolean; failedText: string | null; text: string };
 
-  static getDerivedStateFromError(): { failed: boolean } {
+class MarkdownRenderBoundary extends Component<BoundaryProps, BoundaryState> {
+  override state: BoundaryState = { failed: false, failedText: null, text: this.props.text };
+
+  static getDerivedStateFromError(): Partial<BoundaryState> {
     return { failed: true };
+  }
+
+  // A failure belongs to the text it happened on. A streaming chunk can break
+  // the parser halfway through a table or math block; the next chunk, and the
+  // finished answer, get formatting again.
+  static getDerivedStateFromProps(
+    props: BoundaryProps,
+    state: BoundaryState
+  ): Partial<BoundaryState> {
+    if (state.failed && state.failedText === null) return { failedText: state.text };
+    if (state.failed && props.text !== state.failedText) {
+      return { failed: false, failedText: null, text: props.text };
+    }
+    return { text: props.text };
   }
 
   override componentDidCatch(error: Error, info: ErrorInfo): void {
@@ -41,8 +58,9 @@ function RawMessageText() {
  * See streamdownRenderer.ts for how to flip it.
  */
 function CitationMarkdownTextImpl() {
+  const { text } = useMessagePartText();
   return (
-    <MarkdownRenderBoundary>
+    <MarkdownRenderBoundary text={text}>
       {isStreamdownRendererEnabled() ? <StreamdownMarkdownText /> : <LegacyCitationMarkdownText />}
     </MarkdownRenderBoundary>
   );

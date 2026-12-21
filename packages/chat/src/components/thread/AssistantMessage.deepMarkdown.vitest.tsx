@@ -51,4 +51,18 @@ describe('AssistantMessage — deeply nested markdown', () => {
     );
     expect(container.textContent).toContain(text.slice(-20));
   });
+
+  it('formats again once the text no longer breaks the renderer', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrap = (text: string) => (
+      <QueryClientProvider client={client}>
+        <Thread text={text} />
+      </QueryClientProvider>
+    );
+    const { container, rerender } = render(wrap(`${'>'.repeat(5000)} x`));
+    expect(container.querySelector('[data-streamdown="strong"]')).toBeNull();
+
+    rerender(wrap('Das ist **fett**.'));
+    expect(container.querySelector('[data-streamdown="strong"]')?.textContent).toBe('fett');
+  });
 });
