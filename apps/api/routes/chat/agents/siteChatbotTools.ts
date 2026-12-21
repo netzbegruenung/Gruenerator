@@ -13,6 +13,7 @@
  */
 import {
   defaultSiteChatbotSettings,
+  normalizeEmbedOrigin,
   SITE_CHATBOT_LIMITS,
   SITE_CHATBOT_MODEL_LABEL,
   SITE_CHATBOT_PROBLEM_MESSAGES,
@@ -26,10 +27,17 @@ import {
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
+import { NotebookQdrantHelper } from '../../../database/services/NotebookQdrantHelper.js';
 import { mayUseChatbots } from '../../../services/sites/chatbot/botAccess.js';
 import {
+  accessChatbot,
+  createChatbot,
+  getChatbot,
   getSiteChatbot,
+  listChatbots,
+  removeChatbot,
   removeSiteChatbot,
+  saveChatbot,
   setSiteChatbot,
 } from '../../../services/sites/chatbot/siteChatbots.js';
 import { requireSiteRole } from '../../../services/sites/siteAccess.js';
@@ -42,7 +50,9 @@ import {
   requireUserId,
   type PersonalToolCtx,
 } from './personalDataTools.js';
-import { SITE_REF, editorPath, targetSite } from './siteTools.js';
+import { SITE_REF, editorPath } from './siteTools.js';
+
+import type { ChatbotRow } from '../../../database/schema/sites.js';
 
 export const CHATBOT_READ_TOOL = 'chatbot_lesen';
 export const CHATBOT_SET_TOOL = 'chatbot_einrichten';
@@ -55,19 +65,98 @@ export const NOT_ENTITLED =
 const NOT_ADMIN =
   'Den Chatbot einer Website richten nur ihre Admins ein. Die Person ist dort nicht Admin.';
 
-/** The website a call means, after both checks the settings route makes. */
-async function chatbotSite(
+const CHATBOT_REF = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .describe('Name oder Kürzel (slug) eines eigenen Chatbots; Vorrang vor site');
+
+type Target =
+  | { kind: 'bot'; row: ChatbotRow; site: Site | null }
+  | { kind: 'site'; site: Site }
+  | { kind: 'none' }
+  | { error: string };
+
+/** The chatbot a name or slug means, among the caller's own. */
+async function findChatbot(
+  userId: string,
+  ref: string
+): Promise<{ id: string } | { error: string }> {
+  const { chatbots } = await listChatbots(userId);
+  const needle = ref.trim().toLowerCase();
+  const list = () => chatbots.map((b) => `„${b.name}“ (${b.slug})`).join(', ') || 'noch keiner';
+  const exact = chatbots.find((b) => b.slug.toLowerCase() === needle || b.id === ref.trim());
+  if (exact) return exact;
+  const byName = chatbots.filter((b) => b.name.trim().toLowerCase() === needle);
+  if (byName.length === 1) return byName[0]!;
+  if (byName.length > 1) {
+    return {
+      error: `Mehrere Chatbots heißen „${ref}“. Nimm das Kürzel: ${byName.map((b) => b.slug).join(', ')}.`,
+    };
+  }
+  return { error: `Kein Chatbot „${ref}“. Eigene Chatbots: ${list()}.` };
+}
+
+/**
+ * What a call means, after the checks the settings routes make. Precedence: `chatbot`, then
+ * `site`, then the website open in the editor; without any, `none`.
+ */
+async function resolveTarget(
   ctx: PersonalToolCtx,
   userId: string,
-  ref: string | undefined
-): Promise<{ site: Site } | { error: string }> {
+  args: { chatbot?: string | undefined; site?: string | undefined }
+): Promise<Target> {
   if (!(await mayUseChatbots(userId))) return { error: NOT_ENTITLED };
-  const found = await targetSite(ctx.state, userId, ref);
-  if ('error' in found) return found;
-  const access = await requireSiteRole(found.site.id, userId, 'admin');
+  if (args.chatbot) {
+    const found = await findChatbot(userId, args.chatbot);
+    if ('error' in found) return found;
+    const access = await accessChatbot(found.id, userId);
+    if (!access.ok) {
+      return {
+        error:
+          access.reason === 'forbidden'
+            ? NOT_ADMIN
+            : `Diesen Chatbot gibt es nicht (mehr) oder er gehört der Person nicht.`,
+      };
+    }
+    return {
+      kind: 'bot',
+      row: access.row,
+      site: access.site ? { id: access.site.id, subdomain: access.site.handle } : null,
+    };
+  }
+  const scope = ctx.state.siteScope;
+  let site: Site;
+  if (args.site) {
+    const found = await findSite(userId, args.site);
+    if ('error' in found) return found;
+    site = found.site;
+  } else if (scope) {
+    site = { id: scope.siteId, subdomain: scope.subdomain };
+  } else {
+    return { kind: 'none' };
+  }
+  const access = await requireSiteRole(site.id, userId, 'admin');
   if (access === 'not_found') return { error: 'Diese Website gibt es nicht (mehr).' };
   if (access === 'forbidden') return { error: NOT_ADMIN };
-  return { site: found.site };
+  return { kind: 'site', site };
+}
+
+/** The data of a resolved target; null for `none`. */
+async function dataOf(target: Extract<Target, { kind: 'bot' | 'site' }>, userId: string) {
+  return target.kind === 'site'
+    ? getSiteChatbot(target.site.id, userId)
+    : getChatbot(target.row.id, userId);
+}
+
+/** The person's releasable notebooks, as the settings list them (own, not blocked). */
+async function ownNotebooks(userId: string): Promise<{ id: string; name: string }[]> {
+  const own = await new NotebookQdrantHelper().getUserNotebookCollectionsLight(userId);
+  return own
+    .filter((n) => n.moderation === 'ok')
+    .map((n) => ({ id: n.id, name: n.name }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 
 /** The editor; the Chatbot sits there under Einstellungen → Chatbot. */
@@ -77,7 +166,7 @@ const berlinToday = () =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
 
 /** What the model needs to talk about the Chatbot, in the words of the settings. */
-export function describeChatbot(site: Site, data: SiteChatbotResponse) {
+export function describeChatbot(site: Site | null, data: SiteChatbotResponse) {
   const today = data.usage.find((day) => day.day === berlinToday());
   const nutzung = {
     heute: today?.questions ?? 0,
@@ -86,12 +175,12 @@ export function describeChatbot(site: Site, data: SiteChatbotResponse) {
     sieben_tage_ohne_antwort: data.usage.reduce((sum, day) => sum + day.unanswered, 0),
   };
   const available = data.notebooks.map((n) => ({ id: n.id, name: n.name }));
-  const base = {
-    website: site.subdomain,
-    verfuegbare_notebooks: available,
-    editor_link: settingsLink(site),
-  };
   const bot = data.chatbot;
+  const base = {
+    website: bot?.site?.title ?? site?.subdomain ?? null,
+    verfuegbare_notebooks: available,
+    ...(site ? { editor_link: settingsLink(site) } : {}),
+  };
   if (!bot) {
     return {
       ...base,
@@ -113,6 +202,7 @@ export function describeChatbot(site: Site, data: SiteChatbotResponse) {
       ? { grund: SITE_CHATBOT_PROBLEM_MESSAGES[bot.problem], problem: bot.problem }
       : {}),
     name: bot.name,
+    kuerzel: bot.slug,
     begruessung: bot.greeting,
     vorschlaege: bot.suggestions,
     stimme: bot.voice,
@@ -125,25 +215,60 @@ export function describeChatbot(site: Site, data: SiteChatbotResponse) {
       name: names.get(id) ?? '(nicht mehr verfügbar)',
     })),
     knopf_auf_jeder_seite: bot.show_launcher,
+    link: bot.url,
     ...(bot.url ? { chat_seite: bot.url } : {}),
+    einbetten_auf: bot.embed_origins,
     nutzung,
   };
 }
 
+/** The ready-made iframe for a bot's page. */
+export const iframeSnippet = (url: string, name: string) =>
+  `<iframe src="${url}" title="${name.replace(/"/g, '&quot;')}" style="width:100%;height:600px;border:0" loading="lazy"></iframe>`;
+
 export function makeChatbotReadTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;
   return tool({
-    description: `Liest den Chatbot einer eigenen Website (Sites, grsites.de): ob er eingerichtet und eingeschaltet ist, ob er gerade antwortet (sonst "grund"), Name, Begrüßung, Vorschläge, Stimme, Modell, Anweisungen, freigegebene Notebooks, ob der Knopf auf jeder Seite steht, die Adresse seiner Seite (<Website>/chat) und die Fragen heute und in den letzten sieben Tagen. Dazu "verfuegbare_notebooks": die eigenen Notebooks, aus denen er antworten kann.
+    description: `Liest einen Chatbot der Person (Sites, grsites.de): eigenständig (ohne Website, unter grsites.de/bot/<Name>-<Kürzel>, auch als iframe einbettbar) oder der einer eigenen Website. Ohne chatbot und site (und ohne geöffnete Website): die Liste aller eigenen Chatbots mit Name, link, eingeschaltet, website und Fragen heute. Mit chatbot (Name oder Kürzel) oder site: ob er eingeschaltet ist und antwortet (sonst "grund"), Name, Begrüßung, Vorschläge, Stimme, Modell, Anweisungen, freigegebene Notebooks, Knopf auf jeder Seite, link, einbetten_auf (Domains, die ihn einbetten dürfen) und die Fragen heute und in den letzten sieben Tagen. Dazu "verfuegbare_notebooks": die eigenen Notebooks, aus denen er antworten kann.
 
 NUTZE vor jedem chatbot_einrichten und wenn die Person wissen will, wie ihr Chatbot steht oder wie oft er gefragt wurde. Die Fragen selbst werden nie gespeichert, nur Tageszähler.`,
-    inputSchema: z.object({ site: SITE_REF.optional() }),
+    inputSchema: z.object({ chatbot: CHATBOT_REF.optional(), site: SITE_REF.optional() }),
     execute: async (args) => {
       const userId = requireUserId(state);
       if (!userId) return { error: NO_SESSION };
-      const found = await chatbotSite(ctx, userId, args.site);
-      if ('error' in found) return { error: found.error };
-      const result = describeChatbot(found.site, await getSiteChatbot(found.site.id, userId));
-      groundNote(sourceRegistry, `Chatbot von ${found.site.subdomain}`, 'Chatbot gelesen.');
+      const target = await resolveTarget(ctx, userId, args);
+      if ('error' in target) return { error: target.error };
+      if (target.kind === 'none') {
+        const list = await listChatbots(userId);
+        groundNote(sourceRegistry, 'Chatbots der Person', 'Chatbots gelesen.');
+        return {
+          chatbots: list.chatbots.map((b) => ({
+            name: b.name,
+            kuerzel: b.slug,
+            link: b.url,
+            eingeschaltet: b.enabled,
+            antwortet: b.enabled && b.problem === null,
+            website: b.site?.title ?? null,
+            heute: b.questions_today,
+          })),
+          hoechstens: list.limit,
+          hinweis:
+            list.chatbots.length === 0
+              ? 'Noch kein Chatbot. chatbot_einrichten ohne chatbot und site legt einen eigenständigen an (name nötig).'
+              : 'Für Einstellungen und Zahlen eines Chatbots chatbot (Name oder Kürzel) angeben.',
+        };
+      }
+      const data = await dataOf(target, userId);
+      const site = target.site;
+      const result = describeChatbot(
+        site,
+        data ?? { chatbot: null, notebooks: [], usage: [], limits: { perBotPerDay: 0 } }
+      );
+      groundNote(
+        sourceRegistry,
+        `Chatbot von ${site?.subdomain ?? data?.chatbot?.name ?? ''}`.trim(),
+        'Chatbot gelesen.'
+      );
       return result;
     },
   });
@@ -192,19 +317,21 @@ const FIELD_NAMES: Record<string, string> = {
 export function makeChatbotSetTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;
   return tool({
-    description: `Richtet den Chatbot einer eigenen Website ein oder ändert ihn. Der Chatbot beantwortet Fragen von Besucher*innen der Website, nur aus den Notebooks, die hier freigegeben werden, mit Quellen; zu sehen als Knopf auf jeder Seite und auf <Website>/chat, sobald die Website veröffentlicht ist. Nur Admins der Website. Nur die genannten Felder ändern sich; ein neuer Chatbot bekommt für den Rest die Vorgaben (eingeschaltet, Name „Frag <Website-Titel>“, Stimme assistant, Modell gemma_balanced, Knopf auf jeder Seite).
+    description: `Richtet einen Chatbot ein oder ändert ihn. Er beantwortet Fragen von Besucher*innen, nur aus den Notebooks, die hier freigegeben werden, mit Quellen. Drei Wege: ohne chatbot und site (und ohne geöffnete Website) entsteht ein eigenständiger Chatbot ohne Website (name ist dann Pflicht), erreichbar unter grsites.de/bot/<Name>-<Kürzel> und per iframe einbettbar; mit chatbot (Name oder Kürzel) ändert sich ein bestehender; mit site der Chatbot dieser Website (Knopf auf jeder Seite und <Website>/chat, sobald sie veröffentlicht ist). Eigenständige nur die Inhaber*in, der einer Website nur ihre Admins. Nur die genannten Felder ändern sich; ein neuer Chatbot bekommt für den Rest die Vorgaben (eingeschaltet, Stimme assistant, Modell gemma_balanced, Knopf auf jeder Seite).
 
 Felder:
 - "notebooks": Ids oder Namen aus "verfuegbare_notebooks" von chatbot_lesen, höchstens ${SITE_CHATBOT_LIMITS.notebooksMax}; die Liste ersetzt die bisherige. Nur eigene Notebooks. ALLES in diesen Notebooks kann Besucher*innen als Quelle gezeigt werden: nenne der Person vorher, welche du freigibst. Ohne Notebook antwortet der Chatbot nicht.
+- "einbetten_auf": Domains, die den Chatbot per iframe einbetten dürfen, z. B. "https://beispiel.de" (nur Domain, ohne Pfad; die Liste ersetzt die bisherige, höchstens ${SITE_CHATBOT_LIMITS.embedOriginsMax}). Die Antwort enthält dann das fertige iframe.
 - "eingeschaltet": false nimmt ihn vom Netz, die Einstellungen bleiben.
 - "name" (höchstens 60 Zeichen), "begruessung" (erster Satz im Chat, höchstens 300), "vorschlaege" (bis zu ${SITE_CHATBOT_LIMITS.suggestionsMax} Beispielfragen, je höchstens 120 Zeichen; die Liste ersetzt die bisherige).
 - "stimme": "assistant" (spricht als KI-Assistent über die Person) oder "first_person" (spricht in ihrem Namen, Ich-Form).
 - "modell": "gemma_balanced" (Gemma 4, ausgewogen; Vorgabe), "gemma_eco" (Gemma 4, spart Strom), "mistral_nano" (antwortet schnell) oder "bienenelfe" (Aleph Alpha, Deutschland). Fällt eines aus, antwortet Gemma 4.
 - "anweisungen": Hinweise zu Ton und Schwerpunkten, höchstens 500 Zeichen. Kein Wissen hineinschreiben: Fakten kommen nur aus den Notebooks.
-- "knopf_auf_jeder_seite": false zeigt keinen Knopf; der Chatbot bleibt dann über <Website>/chat und den Baustein erreichbar.
+- "knopf_auf_jeder_seite": false zeigt keinen Knopf (nur bei Chatbots einer Website wirksam).
 
 Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die Oberfläche zeigt ihr den Aufruf, und sie erlaubt oder lehnt ab. Die Antwort sagt, ob er antwortet, und sonst warum nicht.`,
     inputSchema: z.object({
+      chatbot: CHATBOT_REF.optional(),
       site: SITE_REF.optional(),
       eingeschaltet: z.boolean().optional(),
       name: z.string().optional(),
@@ -215,19 +342,27 @@ Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die
       anweisungen: z.string().optional(),
       notebooks: z.array(NOTEBOOK_REF).optional().describe('Ids oder Namen eigener Notebooks'),
       knopf_auf_jeder_seite: z.boolean().optional(),
+      einbetten_auf: z.array(z.string()).optional().describe('Domains, die einbetten dürfen'),
     }),
     execute: async (args) => {
       const userId = requireUserId(state);
       if (!userId) return { error: NO_SESSION };
       const forbidden = refuseForbiddenAction(state);
       if (forbidden) return forbidden;
-      const found = await chatbotSite(ctx, userId, args.site);
-      if ('error' in found) return { error: found.error };
-      const site = found.site;
+      const target = await resolveTarget(ctx, userId, args);
+      if ('error' in target) return { error: target.error };
+      if (target.kind === 'none' && !args.name?.trim()) {
+        return {
+          error:
+            'Ein Chatbot ohne Website braucht einen Namen (name). Oder site angeben, dann entsteht der Chatbot dieser Website.',
+          note: 'Nichts ist gespeichert.',
+        };
+      }
 
-      const current = await getSiteChatbot(site.id, userId);
+      const current = target.kind === 'none' ? null : await dataOf(target, userId);
+      const available = current?.notebooks ?? (await ownNotebooks(userId));
       let base: SiteChatbotSettings;
-      if (current.chatbot) {
+      if (current?.chatbot) {
         const {
           id: _id,
           slug: _slug,
@@ -237,16 +372,33 @@ Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die
           ...settings
         } = current.chatbot;
         base = settings;
+      } else if (target.kind === 'site') {
+        const row = await findSite(userId, target.site.id);
+        base = defaultSiteChatbotSettings(
+          'site' in row ? row.site.site_title : target.site.subdomain
+        );
       } else {
-        const row = await findSite(userId, site.id);
-        base = defaultSiteChatbotSettings('site' in row ? row.site.site_title : site.subdomain);
+        base = defaultSiteChatbotSettings(args.name!.trim());
       }
 
       let notebookIds = base.notebook_ids;
       if (args.notebooks) {
-        const resolved = resolveNotebooks(args.notebooks, current.notebooks);
+        const resolved = resolveNotebooks(args.notebooks, available);
         if (!resolved.ok) return { error: resolved.message, note: 'Nichts ist gespeichert.' };
         notebookIds = resolved.ids;
+      }
+      let embedOrigins = base.embed_origins;
+      if (args.einbetten_auf) {
+        const bad = args.einbetten_auf.filter((raw) => !normalizeEmbedOrigin(raw));
+        if (bad.length > 0) {
+          return {
+            error: `Keine gültige Domain: ${bad.map((b) => `„${b}“`).join(', ')}. Nur Domain, ohne Pfad, z. B. https://beispiel.de.`,
+            note: 'Nichts ist gespeichert.',
+          };
+        }
+        embedOrigins = [
+          ...new Set(args.einbetten_auf.map((raw) => normalizeEmbedOrigin(raw) as string)),
+        ];
       }
       const next = {
         enabled: args.eingeschaltet ?? base.enabled,
@@ -258,7 +410,7 @@ Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die
         instructions: args.anweisungen ?? base.instructions,
         notebook_ids: notebookIds,
         show_launcher: args.knopf_auf_jeder_seite ?? base.show_launcher,
-        embed_origins: base.embed_origins,
+        embed_origins: embedOrigins,
       };
       const parsed = siteChatbotSettingsSchema.safeParse(next);
       if (!parsed.success) {
@@ -266,24 +418,38 @@ Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die
           error: 'invalid',
           issues: parsed.error.issues.map((issue) => {
             const field = String(issue.path[0] ?? '');
-            return { path: FIELD_NAMES[field] ?? field, message: issue.message };
+            return {
+              path: field === 'embed_origins' ? 'einbetten_auf' : (FIELD_NAMES[field] ?? field),
+              message: issue.message,
+            };
           }),
           note: 'Nichts ist gespeichert. Korrigiere die genannten Felder.',
         };
       }
 
-      const saved = await setSiteChatbot(site.id, userId, parsed.data);
+      const saved =
+        target.kind === 'site'
+          ? await setSiteChatbot(target.site.id, userId, parsed.data)
+          : target.kind === 'bot'
+            ? await saveChatbot(target.row, userId, parsed.data)
+            : await createChatbot(userId, parsed.data);
       if (!saved.ok) return { error: saved.error, note: 'Nichts ist gespeichert.' };
+      const site = target.kind === 'none' ? null : target.site;
       const described = describeChatbot(site, saved.response);
       const bot = saved.response.chatbot;
       const where = bot?.url ? ` unter ${bot.url}` : '';
-      const note = !bot?.enabled
+      let note = !bot?.enabled
         ? `Chatbot „${parsed.data.name}“ gespeichert und ausgeschaltet: er antwortet niemandem.`
         : bot.problem
           ? `Chatbot „${parsed.data.name}“ gespeichert, antwortet aber noch nicht: ${SITE_CHATBOT_PROBLEM_MESSAGES[bot.problem]}`
           : `Chatbot „${parsed.data.name}“ gespeichert und antwortet${where}.`;
+      let iframe: string | undefined;
+      if (bot?.url && bot.embed_origins.length > 0) {
+        iframe = iframeSnippet(bot.url, bot.name);
+        note += ` Einbetten auf ${bot.embed_origins.join(', ')}: ${iframe}`;
+      }
       groundNote(sourceRegistry, 'Chatbot gespeichert', note);
-      return { ok: true, ...described, note };
+      return { ok: true, ...described, ...(iframe ? { iframe } : {}), note };
     },
   });
 }
@@ -291,21 +457,28 @@ Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die
 export function makeChatbotRemoveTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;
   return tool({
-    description: `Entfernt den Chatbot einer Website samt Einstellungen und Tageszählern; Knopf und <Website>/chat sind sofort weg. Nur Admins der Website. Nur zum endgültigen Entfernen: zum Pausieren chatbot_einrichten mit eingeschaltet=false, dann bleiben die Einstellungen.
+    description: `Entfernt einen Chatbot (chatbot: Name oder Kürzel, oder site: der einer Website) samt Einstellungen und Tageszählern; Knopf, <Website>/chat bzw. grsites.de/bot/… sind sofort weg, eingebettete iframes zeigen nichts mehr. Eigenständige nur die Inhaber*in, der einer Website nur ihre Admins. Nur zum endgültigen Entfernen: zum Pausieren chatbot_einrichten mit eingeschaltet=false, dann bleiben die Einstellungen.
 
 Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die Oberfläche zeigt ihr den Aufruf, und sie erlaubt oder lehnt ab.`,
-    inputSchema: z.object({ site: SITE_REF.optional() }),
+    inputSchema: z.object({ chatbot: CHATBOT_REF.optional(), site: SITE_REF.optional() }),
     execute: async (args) => {
       const userId = requireUserId(state);
       if (!userId) return { error: NO_SESSION };
       const forbidden = refuseForbiddenAction(state);
       if (forbidden) return forbidden;
-      const found = await chatbotSite(ctx, userId, args.site);
-      if ('error' in found) return { error: found.error };
-      if (!(await removeSiteChatbot(found.site.id))) {
-        return { error: 'Diese Website hat keinen Chatbot.' };
+      const target = await resolveTarget(ctx, userId, args);
+      if ('error' in target) return { error: target.error };
+      if (target.kind === 'none') {
+        return { error: 'Welcher Chatbot? Gib chatbot (Name oder Kürzel) oder site an.' };
       }
-      const note = `Der Chatbot der Website ${found.site.subdomain} ist entfernt; Knopf und Chat-Seite sind weg.`;
+      const removed =
+        target.kind === 'site'
+          ? await removeSiteChatbot(target.site.id)
+          : await removeChatbot(target.row.id);
+      if (!removed) return { error: 'Diesen Chatbot gibt es nicht (mehr).' };
+      const what =
+        target.kind === 'site' ? `der Website ${target.site.subdomain}` : `„${target.row.name}“`;
+      const note = `Der Chatbot ${what} ist entfernt; Knopf, Chat-Seite und eingebettete iframes sind weg.`;
       groundNote(sourceRegistry, 'Chatbot entfernt', note);
       return { ok: true, note };
     },

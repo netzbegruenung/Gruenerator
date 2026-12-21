@@ -9,6 +9,19 @@ const m = vi.hoisted(() => ({
   get: vi.fn(),
   set: vi.fn(),
   remove: vi.fn(),
+  access: vi.fn(),
+  create: vi.fn(),
+  getBot: vi.fn(),
+  list: vi.fn(),
+  removeBot: vi.fn(),
+  save: vi.fn(),
+  ownNotebooks: vi.fn(),
+}));
+
+vi.mock('../../../database/services/NotebookQdrantHelper.js', () => ({
+  NotebookQdrantHelper: class {
+    getUserNotebookCollectionsLight = m.ownNotebooks;
+  },
 }));
 
 vi.mock('../../../services/sites/chatbot/botAccess.js', () => ({ mayUseChatbots: m.mayUse }));
@@ -17,6 +30,12 @@ vi.mock('../../../services/sites/chatbot/siteChatbots.js', () => ({
   getSiteChatbot: m.get,
   setSiteChatbot: m.set,
   removeSiteChatbot: m.remove,
+  accessChatbot: m.access,
+  createChatbot: m.create,
+  getChatbot: m.getBot,
+  listChatbots: m.list,
+  removeChatbot: m.removeBot,
+  saveChatbot: m.save,
 }));
 vi.mock('../../../services/sites/siteService.js', () => ({
   listSitesFor: m.listSites,
@@ -91,6 +110,24 @@ function response(chatbot: Partial<NonNullable<SiteChatbotResponse['chatbot']>> 
   } as SiteChatbotResponse;
 }
 
+const summary = (id: string, name: string, slug: string, site: object | null = null) => ({
+  id,
+  slug,
+  name,
+  url: `https://grsites.test/bot/${slug}`,
+  enabled: true,
+  problem: null,
+  site,
+  questions_today: 3,
+});
+const kita = summary('b1', 'Kita-Bot', 'kita-bot-abc234');
+const kita2 = summary('b2', 'Kita-Bot', 'kita-bot-def567');
+const other = summary('b3', 'Rad', 'rad-ghj892', {
+  id: 's1',
+  handle: 'anna',
+  title: 'Anna Beispiel',
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   m.mayUse.mockResolvedValue(true);
@@ -98,6 +135,27 @@ beforeEach(() => {
   m.findSite.mockResolvedValue({ site });
   m.listSites.mockResolvedValue([site]);
   m.get.mockResolvedValue(response(null));
+  m.ownNotebooks.mockResolvedValue(notebooks.map((n) => ({ ...n, moderation: 'ok' as const })));
+  m.list.mockResolvedValue({
+    chatbots: [kita, kita2, other],
+    limit: 5,
+    publicOrigin: 'https://grsites.test',
+  });
+  m.access.mockImplementation(async (id: string) => ({
+    ok: true,
+    row: { id, name: 'Frag Anna' },
+    site: null,
+  }));
+  m.getBot.mockResolvedValue(response({}));
+  m.save.mockImplementation(async (_r: unknown, _u: string, settings: object) => ({
+    ok: true,
+    response: response({ site: null, ...settings }),
+  }));
+  m.create.mockImplementation(async (_u: string, settings: object) => ({
+    ok: true,
+    response: response({ site: null, url: 'https://grsites.test/bot/neu-abc234', ...settings }),
+  }));
+  m.removeBot.mockResolvedValue(true);
   m.set.mockImplementation(async (_s: string, _u: string, settings: object) => ({
     ok: true,
     response: response(settings),
@@ -126,7 +184,7 @@ describe('who may use the chatbot tools', () => {
 
 describe('chatbot_lesen', () => {
   it('says there is none yet and lists the notebooks it could use', async () => {
-    const out = await read({});
+    const out = await read({ site: 'anna' });
     expect(out).toMatchObject({ eingerichtet: false, verfuegbare_notebooks: notebooks });
   });
 
@@ -146,7 +204,7 @@ describe('chatbot_lesen', () => {
 
 describe('chatbot_einrichten', () => {
   it('creates one from the defaults, taking notebooks by name', async () => {
-    const out = await set({ notebooks: ['kita', NB_RAD] });
+    const out = await set({ site: 'anna', notebooks: ['kita', NB_RAD] });
     expect(m.set).toHaveBeenCalledWith('s1', 'u1', {
       enabled: true,
       name: 'Frag Anna Beispiel',
@@ -165,7 +223,7 @@ describe('chatbot_einrichten', () => {
 
   it('changes only the fields it names', async () => {
     m.get.mockResolvedValue(response({ greeting: 'Hallo!', voice: 'first_person' }));
-    await set({ modell: 'bienenelfe' });
+    await set({ site: 'anna', modell: 'bienenelfe' });
     expect(m.set.mock.calls[0]![2]).toMatchObject({
       embed_origins: ['https://anna.de'],
       greeting: 'Hallo!',
@@ -176,14 +234,18 @@ describe('chatbot_einrichten', () => {
   });
 
   it('saves nothing for a notebook that is not the person’s own', async () => {
-    const out = await set({ notebooks: ['Fremdes Notebook'] });
+    const out = await set({ site: 'anna', notebooks: ['Fremdes Notebook'] });
     expect(out.error).toMatch(/Kein eigenes Notebook „Fremdes Notebook“/);
     expect(out.error).toContain('Radverkehr');
     expect(m.set).not.toHaveBeenCalled();
   });
 
   it('names the field in its own words when a value is out of range', async () => {
-    const out = await set({ name: 'x'.repeat(61), vorschlaege: ['a', 'b', 'c', 'd', 'e'] });
+    const out = await set({
+      site: 'anna',
+      name: 'x'.repeat(61),
+      vorschlaege: ['a', 'b', 'c', 'd', 'e'],
+    });
     expect(out.error).toBe('invalid');
     expect((out.issues as { path: string }[]).map((i) => i.path).sort()).toEqual([
       'name',
@@ -194,14 +256,14 @@ describe('chatbot_einrichten', () => {
 
   it('says when it is saved but does not answer yet', async () => {
     m.set.mockResolvedValue({ ok: true, response: response({ problem: 'no_ai_consent' }) });
-    const out = await set({ notebooks: ['Kita'] });
+    const out = await set({ site: 'anna', notebooks: ['Kita'] });
     expect(out.note).toMatch(/antwortet aber noch nicht: .*Einwilligung/);
   });
 
   it('says a switched-off chatbot answers nobody', async () => {
     m.get.mockResolvedValue(response({}));
     m.set.mockResolvedValue({ ok: true, response: response({ enabled: false }) });
-    const out = await set({ eingeschaltet: false });
+    const out = await set({ site: 'anna', eingeschaltet: false });
     expect(out.note).toMatch(/ausgeschaltet/);
   });
 });
@@ -209,9 +271,9 @@ describe('chatbot_einrichten', () => {
 describe('chatbot_entfernen', () => {
   it('removes it, or says there is none', async () => {
     m.remove.mockResolvedValue(true);
-    expect(await remove({})).toMatchObject({ ok: true });
+    expect(await remove({ site: 'anna' })).toMatchObject({ ok: true });
     m.remove.mockResolvedValue(false);
-    expect((await remove({})).error).toMatch(/keinen Chatbot/);
+    expect((await remove({ site: 'anna' })).error).toMatch(/nicht \(mehr\)/);
   });
 });
 
@@ -225,5 +287,91 @@ describe('resolveNotebooks', () => {
 
   it('drops a notebook named twice', () => {
     expect(resolveNotebooks(['Kita', NB_KITA], notebooks)).toEqual({ ok: true, ids: [NB_KITA] });
+  });
+});
+
+describe('standalone chatbots and the chatbot parameter', () => {
+  it('lists the person’s chatbots when no target is named', async () => {
+    const out = await read({});
+    expect((out.chatbots as { kuerzel: string }[]).map((b) => b.kuerzel)).toEqual([
+      'kita-bot-abc234',
+      'kita-bot-def567',
+      'rad-ghj892',
+    ]);
+    expect(out.chatbots).toContainEqual(
+      expect.objectContaining({ name: 'Rad', website: 'Anna Beispiel', heute: 3 })
+    );
+    expect(out.hinweis).toMatch(/chatbot/);
+    expect(m.get).not.toHaveBeenCalled();
+  });
+
+  it('reads one by slug, with link and the embedding domains', async () => {
+    const out = await read({ chatbot: 'rad-ghj892' });
+    expect(m.access).toHaveBeenCalledWith('b3', 'u1');
+    expect(out).toMatchObject({
+      link: 'https://grsites.test/anna/chat',
+      einbetten_auf: ['https://anna.de'],
+    });
+  });
+
+  it('creates a standalone chatbot and hands out the iframe', async () => {
+    const out = await set({
+      name: 'Frag die Kita',
+      notebooks: ['Kita'],
+      einbetten_auf: ['Beispiel.de', 'https://beispiel.de/'],
+    });
+    expect(m.create).toHaveBeenCalledWith(
+      'u1',
+      expect.objectContaining({
+        name: 'Frag die Kita',
+        notebook_ids: [NB_KITA],
+        embed_origins: ['https://beispiel.de'],
+      })
+    );
+    expect(m.set).not.toHaveBeenCalled();
+    expect(out.iframe).toBe(
+      '<iframe src="https://grsites.test/bot/neu-abc234" title="Frag die Kita" style="width:100%;height:600px;border:0" loading="lazy"></iframe>'
+    );
+    expect(out.note).toContain('<iframe');
+  });
+
+  it('wants a name for a chatbot without website', async () => {
+    const out = await set({ notebooks: ['Kita'] });
+    expect(out.error).toMatch(/Namen/);
+    expect(m.create).not.toHaveBeenCalled();
+  });
+
+  it('edits an existing chatbot by its unique name', async () => {
+    await set({ chatbot: 'rad', eingeschaltet: false });
+    expect(m.save).toHaveBeenCalledOnce();
+    expect(m.save.mock.calls[0]![0]).toMatchObject({ id: 'b3' });
+    expect(m.save.mock.calls[0]![2]).toMatchObject({ enabled: false });
+  });
+
+  it('asks for the slug when a name is ambiguous, and lists names when unknown', async () => {
+    const ambiguous = await set({ chatbot: 'kita-bot', eingeschaltet: false });
+    expect(ambiguous.error).toMatch(/Mehrere Chatbots.*kita-bot-abc234, kita-bot-def567/);
+    const unknown = await set({ chatbot: 'Nope' });
+    expect(unknown.error).toMatch(/Kein Chatbot „Nope“.*Rad/);
+    expect(m.save).not.toHaveBeenCalled();
+  });
+
+  it('refuses a chatbot that is not the person’s', async () => {
+    m.access.mockResolvedValue({ ok: false, reason: 'not_found' });
+    const out = await set({ chatbot: 'rad', eingeschaltet: false });
+    expect(out.error).toMatch(/gehört der Person nicht/);
+    expect(m.save).not.toHaveBeenCalled();
+  });
+
+  it('refuses invalid embedding domains', async () => {
+    const out = await set({ name: 'Neu', einbetten_auf: ['https://x.de/pfad', 'intranet'] });
+    expect(out.error).toMatch(/„https:\/\/x\.de\/pfad“, „intranet“/);
+    expect(m.create).not.toHaveBeenCalled();
+  });
+
+  it('removes a standalone chatbot, and asks which one when none is named', async () => {
+    expect(await remove({ chatbot: 'rad' })).toMatchObject({ ok: true });
+    expect(m.removeBot).toHaveBeenCalledWith('b3');
+    expect((await remove({})).error).toMatch(/Welcher Chatbot/);
   });
 });

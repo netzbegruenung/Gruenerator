@@ -129,15 +129,35 @@ const blogPublishNote = (args: ToolArgs) =>
 const blogDeleteNote = (args: ToolArgs) =>
   `Artikel „${String(args.artikel ?? '')}“ in den Papierkorb legen? Ein veröffentlichter ist sofort offline; wiederherstellen geht 30 Tage lang. Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`;
 
+/** „Chatbot X“, „Chatbot der Website Y“ or „neuen eigenständigen Chatbot“ — whatever the call targets. */
+const chatbotTarget = (args: ToolArgs) =>
+  typeof args.chatbot === 'string' && args.chatbot
+    ? `Chatbot „${args.chatbot}“`
+    : typeof args.site === 'string' && args.site
+      ? `Chatbot der Website „${args.site}“`
+      : null;
+
 const chatbotSetNote = (args: ToolArgs) => {
-  const site = String(args.site ?? '');
+  const target = chatbotTarget(args);
   const notebooks = Array.isArray(args.notebooks) ? args.notebooks.map(String) : null;
-  const lines = [`Chatbot der Website „${site}“ einrichten bzw. ändern?`];
+  const origins = Array.isArray(args.einbetten_auf) ? args.einbetten_auf.map(String) : null;
+  const lines = [
+    target
+      ? `${target} einrichten bzw. ändern?`
+      : `Einen neuen eigenständigen Chatbot${typeof args.name === 'string' ? ` „${args.name}“` : ''} (ohne Website) anlegen? Er läuft unter grsites.de/bot/…`,
+  ];
   if (notebooks) {
     lines.push(
       notebooks.length > 0
         ? `Er antwortet dann aus: ${notebooks.join(', ')}. Alles darin kann Besucher*innen als Quelle gezeigt werden.`
         : 'Er bekommt kein Notebook und antwortet dann niemandem.'
+    );
+  }
+  if (origins) {
+    lines.push(
+      origins.length > 0
+        ? `Einbetten per iframe dürfen dann nur: ${origins.join(', ')}.`
+        : 'Einbetten per iframe darf dann niemand.'
     );
   }
   if (args.eingeschaltet === false) lines.push('Er wird ausgeschaltet und antwortet niemandem.');
@@ -146,7 +166,7 @@ const chatbotSetNote = (args: ToolArgs) => {
 };
 
 const chatbotRemoveNote = (args: ToolArgs) =>
-  `Chatbot der Website „${String(args.site ?? '')}“ entfernen, samt Einstellungen und Zählern? Knopf und Chat-Seite sind sofort weg. Zum Pausieren reicht chatbot_einrichten mit eingeschaltet=false. Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`;
+  `${chatbotTarget(args) ?? 'Chatbot'} entfernen, samt Einstellungen und Zählern? Knopf, Chat-Seite und eingebettete iframes sind sofort weg. Zum Pausieren reicht chatbot_einrichten mit eingeschaltet=false. Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`;
 
 const publishNote = (args: ToolArgs) =>
   args.veroeffentlichen === false
@@ -183,7 +203,7 @@ export function registerSiteTools(
       registerAiTool(server, CHATBOT_MCP_READ_TOOL, wrapped(makeChatbotReadTool(ctx)), {
         title: 'Chatbot einer Website lesen',
         description:
-          'Liest den Chatbot einer eigenen Website (beantwortet Fragen von Besucher*innen aus freigegebenen eigenen Notebooks, als Knopf auf jeder Seite und unter <Website>/chat): eingerichtet, eingeschaltet, ob er antwortet (sonst grund), name, begruessung, vorschlaege, stimme, modell, anweisungen, notebooks, knopf_auf_jeder_seite, chat_seite, Fragen heute und in sieben Tagen, dazu verfuegbare_notebooks (eigene Notebooks mit Id und Name). Nur Admins der Website. Vor jedem chatbot_einrichten aufrufen.',
+          'Liest einen Chatbot (beantwortet Fragen von Besucher*innen aus freigegebenen eigenen Notebooks): eigenständig ohne Website (grsites.de/bot/<Name>-<Kürzel>, per iframe einbettbar) oder der einer eigenen Website (Knopf auf jeder Seite, <Website>/chat). Ohne chatbot und site: die Liste der eigenen Chatbots (name, kuerzel, link, eingeschaltet, website, heute). Mit chatbot (Name oder Kürzel) oder site: eingerichtet, eingeschaltet, ob er antwortet (sonst grund), name, begruessung, vorschlaege, stimme, modell, anweisungen, notebooks, knopf_auf_jeder_seite, link, einbetten_auf (Domains), Fragen heute und in sieben Tagen, dazu verfuegbare_notebooks (eigene Notebooks mit Id und Name). Eigenständige nur die Inhaber*in, die einer Website nur ihre Admins. Vor jedem chatbot_einrichten aufrufen.',
         readOnly: true,
       });
     }
@@ -193,7 +213,7 @@ export function registerSiteTools(
     registerAiTool(server, CHATBOT_MCP_SET_TOOL, wrapped(makeChatbotSetTool(ctx), chatbotSetNote), {
       title: 'Chatbot einer Website einrichten',
       description:
-        'Richtet den Chatbot einer eigenen Website ein oder ändert ihn; nur die genannten Felder ändern sich, ein neuer bekommt für den Rest Vorgaben. notebooks: Ids oder Namen aus verfuegbare_notebooks von chatbot_lesen, höchstens 3, ersetzt die Liste; alles darin kann Besucher*innen als Quelle gezeigt werden. eingeschaltet (false = vom Netz, Einstellungen bleiben), name (≤60), begruessung (≤300), vorschlaege (≤4 Beispielfragen, je ≤120), stimme (assistant = KI-Assistent über die Person, first_person = Ich-Form), modell (gemma_balanced, gemma_eco, mistral_nano, bienenelfe; Ausfall → Gemma 4), anweisungen (≤500, Ton und Schwerpunkte, kein Wissen), knopf_auf_jeder_seite. Nur Admins der Website. Die Antwort sagt, ob er antwortet, sonst warum nicht. Zweischrittig: ohne confirm=true kommt nur eine Bestätigungsfrage zurück, und nichts ändert sich.',
+        'Richtet einen Chatbot ein oder ändert ihn. Ohne chatbot und site entsteht ein eigenständiger Chatbot ohne Website (name Pflicht; Adresse grsites.de/bot/<Name>-<Kürzel>, per iframe einbettbar); mit chatbot (Name oder Kürzel aus chatbot_lesen) ändert sich ein bestehender; mit site der Chatbot dieser Website. Nur die genannten Felder ändern sich, ein neuer bekommt für den Rest Vorgaben. einbetten_auf: Domains, die per iframe einbetten dürfen (z. B. https://beispiel.de, ohne Pfad; ersetzt die Liste), die Antwort enthält dann das iframe. notebooks: Ids oder Namen aus verfuegbare_notebooks von chatbot_lesen, höchstens 3, ersetzt die Liste; alles darin kann Besucher*innen als Quelle gezeigt werden. eingeschaltet (false = vom Netz, Einstellungen bleiben), name (≤60), begruessung (≤300), vorschlaege (≤4 Beispielfragen, je ≤120), stimme (assistant = KI-Assistent über die Person, first_person = Ich-Form), modell (gemma_balanced, gemma_eco, mistral_nano, bienenelfe; Ausfall → Gemma 4), anweisungen (≤500, Ton und Schwerpunkte, kein Wissen), knopf_auf_jeder_seite. Eigenständige nur die Inhaber*in, die einer Website nur ihre Admins. Die Antwort sagt, ob er antwortet, sonst warum nicht. Zweischrittig: ohne confirm=true kommt nur eine Bestätigungsfrage zurück, und nichts ändert sich.',
       extraShape: CONFIRM_SHAPE,
       // Sichtbar für alle Besucher*innen der Website.
       openWorld: true,
@@ -205,7 +225,7 @@ export function registerSiteTools(
       {
         title: 'Chatbot einer Website entfernen',
         description:
-          'Entfernt den Chatbot einer Website samt Einstellungen und Tageszählern; Knopf und <Website>/chat sind sofort weg. Zum Pausieren stattdessen chatbot_einrichten mit eingeschaltet=false. Nur Admins der Website. Zweischrittig: ohne confirm=true kommt nur eine Bestätigungsfrage zurück.',
+          'Entfernt einen Chatbot (chatbot: Name oder Kürzel, oder site) samt Einstellungen und Tageszählern; Knopf, <Website>/chat bzw. grsites.de/bot/… sind sofort weg. Zum Pausieren stattdessen chatbot_einrichten mit eingeschaltet=false. Eigenständige nur die Inhaber*in, die einer Website nur ihre Admins. Zweischrittig: ohne confirm=true kommt nur eine Bestätigungsfrage zurück.',
         extraShape: CONFIRM_SHAPE,
       }
     );

@@ -123,6 +123,19 @@ describe('sites MCP tools', () => {
     expect(mocks.chatbotRemove).not.toHaveBeenCalled();
   });
 
+  it('names the standalone chatbot, its domains and the target in the confirmation', async () => {
+    const tools = setup(true, true);
+    const create = await tools
+      .get('chatbot_einrichten')!
+      .h({ name: 'Frag die Kita', einbetten_auf: ['https://beispiel.de'] });
+    expect(create.content[0]!.text).toMatch(/eigenständigen Chatbot „Frag die Kita“/);
+    expect(create.content[0]!.text).toContain('https://beispiel.de');
+    const remove = await tools.get('chatbot_entfernen')!.h({ chatbot: 'Frag die Kita' });
+    expect(remove.content[0]!.text).toContain('Chatbot „Frag die Kita“');
+    expect(mocks.chatbotSet).not.toHaveBeenCalled();
+    expect(mocks.chatbotRemove).not.toHaveBeenCalled();
+  });
+
   it('rebuilds only with confirm=true', async () => {
     const tool = setup(true).get('site_neu_aufbauen')!;
     const asked = await tool.h({ site: 'anna', beschreibung: 'Anna, Musterstadt, Klima' });
