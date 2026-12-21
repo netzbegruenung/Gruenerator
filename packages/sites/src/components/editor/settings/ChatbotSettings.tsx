@@ -45,6 +45,15 @@ function initial(chatbot: SiteChatbot | null, siteTitle: string): SiteChatbotSet
 
 const themeQuery = (theme: SiteChatbotTheme) => (theme === 'light' ? '' : `?theme=${theme}`);
 
+/**
+ * The form's key: it starts again from the saved settings whenever those change. After a save the
+ * server's normalized values (contact link, domains) replace the typed ones, so the form is no
+ * longer "unsaved" and the trial is open; a refetch with the same settings keeps typed edits.
+ */
+export function chatbotFormKey(chatbot: SiteChatbot | null): string {
+  return chatbot ? JSON.stringify(initial(chatbot, '')) : 'new';
+}
+
 /** The iframe snippet for pages that may embed the Chatbot. */
 export function embedCode(url: string, name: string, theme: SiteChatbotTheme = 'light'): string {
   const title = name.replace(/"/g, '&quot;');
@@ -658,7 +667,7 @@ export function ChatbotSettings({ siteId, siteTitle }: { siteId: string; siteTit
 
   return (
     <ChatbotForm
-      key={data.chatbot ? 'set' : 'new'}
+      key={chatbotFormKey(data.chatbot)}
       data={data}
       siteTitle={siteTitle}
       busy={isBusy}

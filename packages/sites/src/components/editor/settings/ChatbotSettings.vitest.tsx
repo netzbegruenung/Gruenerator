@@ -283,6 +283,40 @@ describe('ChatbotSettings', () => {
     });
   });
 
+  it('after a save the normalized values count as saved, so the trial opens', async () => {
+    const saved = {
+      id: 'c1',
+      slug: 'frag-anna-ab12cd',
+      site: { id: 's1', handle: 'anna', title: 'Anna' },
+      embed_origins: [],
+      enabled: true,
+      name: 'Frag Anna',
+      greeting: '',
+      suggestions: [],
+      voice: 'assistant' as const,
+      model: 'gemma_balanced' as const,
+      instructions: '',
+      notebook_ids: ['nb1'],
+      show_launcher: true,
+      contact_url: '',
+      use_site_content: false,
+      faq: [],
+      appearance: DEFAULT_SITE_CHATBOT_APPEARANCE,
+      url: 'https://grsites.de/anna/chat',
+      problem: null,
+    };
+    api.getSiteChatbot.mockResolvedValue(reply({ chatbot: saved }));
+    api.setSiteChatbot.mockResolvedValue(
+      reply({ chatbot: { ...saved, contact_url: 'mailto:anna@beispiel.de' } })
+    );
+    const user = renderPanel();
+    await user.type(await screen.findByLabelText('Kontakt'), 'anna@beispiel.de');
+    expect(screen.getByText(/Speichere zuerst/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await vi.waitFor(() => expect(screen.queryByText(/Speichere zuerst/)).toBeNull());
+    expect(screen.getByLabelText('Kontakt')).toHaveValue('mailto:anna@beispiel.de');
+  });
+
   it('has no axe violations', async () => {
     api.getSiteChatbot.mockResolvedValueOnce(reply());
     renderPanel();
