@@ -57,6 +57,15 @@
  * direkt über APNs/FCM, Inhalt je Gerät verschlüsselt): was Apple und Google
  * sehen, steht in `apps/api/services/push/` (Kopfkommentare der Sender und
  * `pushCrypto.ts`), die Gerätezeile in `push_devices`.
+ *
+ * Am 21.12.2026 korrigiert (#6820): Apple Inc. ist NICHT nach dem DPF
+ * zertifiziert (Teilnehmerliste geprüft, Google LLC schon), und der
+ * Apple-Entwicklervertrag bietet für APNs weder Auftragsverarbeitungs- noch
+ * Standardvertragsklauseln (die gibt es dort nur für iCloud, Anlage 4 Ziff. 3.6).
+ * Grundlage für Apple ist deshalb Art. 49 Abs. 1 lit. a, zusammen mit Art. 9
+ * Abs. 2 lit. a eingeholt im Dialog vor dem Einschalten
+ * (`apps/mobile/components/settings/PushSettingsSection.tsx`). Der Text dort
+ * und der hier müssen zusammen geändert werden.
  */
 
 const Datenschutz = () => {
@@ -364,7 +373,8 @@ const Datenschutz = () => {
         Rechenzentren in den USA nutzt. Das geschieht nur, solange der EU-Endpunkt gar nicht
         antwortet. Und schaltest Du in der GRÜNERATOR-App Push-Mitteilungen ein, stellen Apple bzw.
         Google (USA) sie zu, mit verschlüsseltem Inhalt (siehe „Push-Mitteilungen der
-        GRÜNERATOR-App“). Sollte künftig ausnahmsweise eine Drittlandübermittlung erfolgen,
+        GRÜNERATOR-App“; für Apple nur mit Deiner ausdrücklichen Einwilligung nach Art. 49 Abs. 1
+        lit. a DSGVO). Sollte künftig ausnahmsweise eine weitere Drittlandübermittlung erfolgen,
         geschieht dies nur auf Grundlage eines Angemessenheitsbeschlusses (Art. 45 DSGVO) oder
         geeigneter Garantien wie der EU-Standardvertragsklauseln (Art. 46 DSGVO); wir informieren
         Dich hierüber gesondert.
@@ -735,12 +745,13 @@ const Datenschutz = () => {
       <h3 id="push-mitteilungen">Push-Mitteilungen der GRÜNERATOR-App</h3>
       <p>
         Push-Mitteilungen sind in der GRÜNERATOR-App für iOS und Android ausgeschaltet. Erst wenn Du
-        sie unter „Einstellungen → Benachrichtigungen“ einschaltest, fragt die App nach der
-        Erlaubnis des Betriebssystems und meldet das Gerät bei uns an. Wir speichern dann ein
-        Geräte-Token des Zustelldienstes, die Plattform (iOS oder Android) und einen Schlüssel, den
-        Dein Gerät selbst erzeugt hat, verknüpft mit Deinem Konto und der Anmeldesitzung, mit der Du
-        die Mitteilungen eingeschaltet hast. Welche Arten von Mitteilungen Dich erreichen, legst Du
-        in denselben Einstellungen fest.
+        sie unter „Einstellungen → Benachrichtigungen“ einschaltest und der Übermittlung im
+        folgenden Hinweis ausdrücklich zustimmst, fragt die App nach der Erlaubnis des
+        Betriebssystems und meldet das Gerät bei uns an. Wir speichern dann ein Geräte-Token des
+        Zustelldienstes, die Plattform (iOS oder Android) und einen Schlüssel, den Dein Gerät selbst
+        erzeugt hat, verknüpft mit Deinem Konto und der Anmeldesitzung, mit der Du die Mitteilungen
+        eingeschaltet hast. Welche Arten von Mitteilungen Dich erreichen, legst Du in denselben
+        Einstellungen fest.
       </p>
       <p>
         Zugestellt werden Push-Mitteilungen technisch zwingend über den Dienst des jeweiligen
@@ -753,16 +764,34 @@ const Datenschutz = () => {
         bei iOS zusätzlich den gleichbleibenden Platzhaltertext „Neue Benachrichtigung“ und eine
         Kennung zum Gruppieren, die für jedes Gerät anders gebildet wird. Erkennbar ist für sie
         damit, dass und wann Dein Gerät eine Mitteilung der GRÜNERATOR-App erhält, nicht aber, was
-        darin steht oder von wem sie stammt.
+        darin steht oder von wem sie stammt. Auf Android erzeugt das Firebase-SDK der App beim
+        Einschalten zudem eine Installationskennung, die es an Google übermittelt; beim Ausschalten
+        löschen wir das Geräte-Token auch bei Google.
       </p>
       <p>
-        Rechtsgrundlage ist Deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die Du jederzeit
-        widerrufen kannst, indem Du Push in der App wieder ausschaltest. Für die Übermittlung an
-        Apple und Google in die USA stützen wir uns auf den Angemessenheitsbeschluss der
-        EU-Kommission zum EU-US Data Privacy Framework (Art. 45 DSGVO), nach dem Apple Inc. und
-        Google LLC zertifiziert sind. Die Anmeldung des Geräts löschen wir, sobald Du Push
-        ausschaltest, Dich abmeldest, Deine Anmeldesitzung endet, Du Dein Konto löschst oder Apple
-        bzw. Google melden, dass das Geräte-Token nicht mehr gültig ist.
+        Rechtsgrundlage ist Deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Weil schon die Nutzung
+        der GRÜNERATOR-App auf eine politische Haltung schließen lassen kann, holen wir sie als
+        ausdrückliche Einwilligung ein (Art. 9 Abs. 2 lit. a DSGVO). Als Nachweis speichern wir zur
+        Geräte-Anmeldung den Zeitpunkt Deiner Zustimmung und die Fassung des Hinweistexts. Du kannst
+        sie jederzeit widerrufen, indem Du Push in der App wieder ausschaltest; die Rechtmäßigkeit
+        der bis dahin erfolgten Verarbeitung bleibt davon unberührt. Das Speichern des Geräte-Tokens
+        und des Schlüssels auf Deinem Gerät ist für die von Dir angeforderte Push-Funktion unbedingt
+        erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG).
+      </p>
+      <p>
+        Für die Übermittlung an Google LLC in die USA stützen wir uns auf den
+        Angemessenheitsbeschluss der EU-Kommission zum EU-US Data Privacy Framework (Art. 45 DSGVO),
+        nach dem Google LLC zertifiziert ist. Apple Inc. ist nach diesem Rahmen nicht zertifiziert,
+        und für den Apple Push Notification service bietet Apple keine Standardvertragsklauseln an.
+        Die Übermittlung an Apple stützen wir deshalb auf Deine ausdrückliche Einwilligung (Art. 49
+        Abs. 1 lit. a DSGVO), die die App vor dem Einschalten einholt. Dabei weisen wir Dich auf das
+        Risiko hin: In den USA ist kein dem EU-Recht gleichwertiges Schutzniveau gesichert,
+        US-Behörden können auf die bei Apple vorliegenden Angaben zugreifen, und wirksame
+        Rechtsbehelfe stehen Dir dort möglicherweise nicht zur Verfügung. Gering halten wir dieses
+        Risiko, indem Apple nur die oben genannten Angaben erhält und nie den Inhalt einer
+        Mitteilung. Die Anmeldung des Geräts löschen wir, sobald Du Push ausschaltest, Dich
+        abmeldest, Deine Anmeldesitzung endet, Du Dein Konto löschst oder Apple bzw. Google melden,
+        dass das Geräte-Token nicht mehr gültig ist.
       </p>
 
       <h3 id="qualitaetssicherung">Qualitätssicherung der KI-Chat-Funktion (Langfuse)</h3>

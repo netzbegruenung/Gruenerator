@@ -441,10 +441,19 @@ auditConfig:
     # apps/web or services/hocuspocus. A floor is impossible (no fix). Re-check
     # 2026-12-02; drop once picomatch ships a fix.
     - GHSA-fc5q-39xc-vjpf
+    # plist <5.0.1 uncontrolled recursion in the binary parser (GHSA-rwwr-mcmf-whxp).
+    # Only apps/mobile build tooling carries plist 3.1.1: @expo/config-plugins →
+    # xcode → simple-plist (prebuild) and @react-native-vector-icons/common's
+    # `rnvi-update-plist` script. Both read the project's own Info.plist, never
+    # outside input, and no app bundle loads plist. plist 5 is ESM-only while
+    # both consumers `require()` ^3, so a floor would break prebuild. Re-check
+    # 2027-01-21; drop once Expo moves to plist 5.
+    - GHSA-rwwr-mcmf-whxp
 
 # Moved here from package.json's `pnpm.overrides`. scripts/sync-pnpm-overrides.mjs
 # and scripts/check-override-ranges.mjs read this block.
 overrides:
+  papaparse: '>=5.7.1'
   adm-zip: '>=0.6.1'
   '@expo/dom-webview': ~58.0.2
   '@types/react': 19.3.0
@@ -566,13 +575,15 @@ overrides:
   '@blocknote/xl-ai': ^0.58.0
   '@blocknote/xl-docx-exporter': ^0.58.0
   '@blocknote/xl-odt-exporter': ^0.58.0
-  '@assistant-ui/core': ^0.3.38
-  '@assistant-ui/store': ^0.3.25
-  '@assistant-ui/react': ^0.15.38
-  '@assistant-ui/tap': ^0.9.27
-  '@assistant-ui/react-markdown': ^0.14.26
-  '@assistant-ui/react-streamdown': ^0.3.23
+  '@assistant-ui/core': ^0.3.43
+  '@assistant-ui/store': ^0.3.26
+  '@assistant-ui/react': ^0.15.42
+  '@assistant-ui/tap': ^0.9.29
+  '@assistant-ui/react-markdown': ^0.14.29
+  '@assistant-ui/react-streamdown': ^0.3.26
   '@assistant-ui/react-native': 0.1.53
+  assistant-stream: ^0.3.62
+  assistant-cloud: ^0.3.3
   '@tiptap/core': ^3.35.2
   '@tiptap/extension-bold': ^3.35.2
   '@tiptap/extension-code': ^3.35.2

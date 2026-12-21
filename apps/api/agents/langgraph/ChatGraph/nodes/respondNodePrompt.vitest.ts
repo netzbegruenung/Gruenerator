@@ -751,6 +751,7 @@ describe('Blockliste — Auswahl und Reihenfolge', () => {
       'system-role',
       'degradation-notes',
       'product-identity',
+      'paste-rule',
       'intent-guidance',
       'pipeline-source-text',
       'answer-rules',
@@ -1111,6 +1112,70 @@ describe('buildTurnPrompt — turnBlocksAsMessage (Prefix-Cache)', () => {
     expect(a.systemMessage).toBe(b.systemMessage);
     expect(a.systemMessage).toContain('Du bist der Grünerator-Agent');
     expect(a.turnBlocks).not.toBe(b.turnBlocks);
+  });
+
+  it('hält den Prompt auch bei Paste und Folgefrage zu einem Paste bytegleich', async () => {
+    const paste = 'Termine: 12.01. Neujahrsempfang';
+    const base = await buildTurnPrompt(makeState({ intent: 'direct' }), OPTS);
+    const variants = [
+      makeState({
+        intent: 'produktion',
+        ...material([
+          {
+            kind: 'paste',
+            name: 'Eingefügter Text.txt',
+            heading: PASTED_TEXT_HEADING,
+            text: paste,
+          },
+        ]),
+        messages: [{ role: 'user', content: 'Hier sind die Termine' }],
+      } as never),
+      makeState({
+        intent: 'produktion',
+        messages: [{ role: 'user', content: 'Mach aus der Datei einen Post' }],
+        wholeDocument: {
+          origin: 'thread',
+          ask: 'paste',
+          docs: [{ name: 'Eingefügter Text.txt', text: paste, documentId: 'd1' }],
+          chars: paste.length,
+          budgetChars: 10000,
+          fits: true,
+        },
+      } as never),
+    ];
+    for (const state of variants) {
+      expect((await buildTurnPrompt(state, OPTS)).systemMessage).toBe(base.systemMessage);
+    }
+  });
+
+  it('gibt die Paste-Regel als Anweisung des Turns mit', async () => {
+    const pasted = await buildTurnPrompt(
+      makeState({
+        intent: 'produktion',
+        ...material([
+          { kind: 'paste', name: 'Eingefügter Text.txt', heading: PASTED_TEXT_HEADING, text: 'x' },
+        ]),
+        messages: [{ role: 'user', content: 'Hier' }],
+      } as never),
+      OPTS
+    );
+    expect(pasted.turnBlocks).toContain('Bestreite nie, dass es ihn gibt');
+    expect(pasted.systemMessage).not.toContain('Bestreite nie, dass es ihn gibt');
+  });
+
+  // Bewusste Ausnahme (Kommentar an `isNeutralTurn`): ein Zusammenfassungs-Turn
+  // tauscht die Rolle. Wer das ändert, misst vorher mit dem Eval `summary-neutral`.
+  it('tauscht bei einer Zusammenfassung die Rolle — die einzige Ausnahme', async () => {
+    const base = await buildTurnPrompt(makeState({ intent: 'direct' }), OPTS);
+    const summary = await buildTurnPrompt(
+      makeState({
+        intent: 'summary',
+        messages: [{ role: 'user', content: 'Fasse das Dokument zusammen' }],
+      } as never),
+      OPTS
+    );
+    expect(summary.systemMessage).not.toBe(base.systemMessage);
+    expect(summary.systemMessage).toContain('Dokumente objektiv und neutral zusammenfasst');
   });
 
   it('schickt Datum, Nutzerkontext und Antwort-Regeln in die zweite Nachricht', async () => {

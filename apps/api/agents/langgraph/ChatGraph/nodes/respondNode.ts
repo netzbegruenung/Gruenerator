@@ -2283,15 +2283,21 @@ async function buildPromptBlockContext(state: ChatGraphState, opts: SystemMessag
   //
   // Dieselbe Textfassung wie `toolCatalog`/`catalogAssembly`: mit einer
   // @-Erwähnung in der Nachricht dürfen die beiden Tore nicht auseinanderlaufen.
+  // Bewusste Ausnahme vom invarianten Loop-Prompt: ein Zusammenfassungs-Turn
+  // tauscht Rolle und Identität und verfehlt damit den Prefix-Cache. Die
+  // Neutralität als Turn-Anweisung neben der Agent-Rolle war gemessen nicht
+  // neutraler, aber sprachlich schwächer (Eval `summary-neutral`, 21.12.2026).
   const isNeutralTurn = intent === 'summary';
   const userQuestion = state.lastUserTextNoMentions ?? lastUserText(state);
-  const productIdentity = isNeutralTurn
-    ? ''
-    : buildCompactProductIdentity(state.userLocale) +
-      // Auch die Folgefrage zu einer Einfügung aus einem früheren Turn („Mach aus
-      // der Datei einen Post"): `wholeDocument` (Ursprung `thread`) trägt sie, die
-      // Material-Liste dieses Turns nicht (#5455).
-      (turnCarriesMaterial(state) || state.wholeDocument != null ? `\n${PASTE_AS_TEXT_RULE}` : '');
+  const productIdentity = isNeutralTurn ? '' : buildCompactProductIdentity(state.userLocale);
+  // Eigener Block, nicht Teil der Identität: er hängt am Turn, die Identität nicht.
+  // Auch die Folgefrage zu einer Einfügung aus einem früheren Turn („Mach aus
+  // der Datei einen Post"): `wholeDocument` (Ursprung `thread`) trägt sie, die
+  // Material-Liste dieses Turns nicht (#5455).
+  const pasteRule =
+    !isNeutralTurn && (turnCarriesMaterial(state) || state.wholeDocument != null)
+      ? `\n${PASTE_AS_TEXT_RULE}`
+      : '';
   let productKnowledge = '';
   if (!isNeutralTurn && isProductMetaQuestion(userQuestion)) {
     productKnowledge = await buildProductKnowledgeBlock({
@@ -2533,6 +2539,7 @@ async function buildPromptBlockContext(state: ChatGraphState, opts: SystemMessag
     localeContext,
     platformContext,
     productIdentity,
+    pasteRule,
     productKnowledge,
     docsPageMap,
     userInstructionsFormatted,
@@ -2699,6 +2706,7 @@ const PROMPT_BLOCKS = [
     render: (ctx) => ctx.productIdentity,
     turnInvariant: true,
   },
+  { id: 'paste-rule', branches: DEFAULT_ONLY, render: (ctx) => ctx.pasteRule },
   { id: 'product-knowledge', branches: BOTH, render: (ctx) => ctx.productKnowledge },
   { id: 'docs-page-map', branches: BOTH, render: (ctx) => ctx.docsPageMap },
   { id: 'user-instructions', branches: BOTH, render: (ctx) => ctx.userInstructionsFormatted },

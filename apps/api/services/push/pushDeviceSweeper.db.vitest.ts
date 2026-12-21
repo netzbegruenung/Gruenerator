@@ -35,8 +35,8 @@ async function device(hours: number): Promise<string> {
   );
   const id = randomUUID();
   await pool.query(
-    `INSERT INTO push_devices (id, user_id, session_id, platform, token, key)
-     VALUES ($1, $2, $3, 'android', $4, $5)`,
+    `INSERT INTO push_devices (id, user_id, session_id, platform, token, key, consented_at, consent_version)
+     VALUES ($1, $2, $3, 'android', $4, $5, now(), 'test')`,
     [id, A, sessionId, randomUUID(), randomBytes(32)]
   );
   return id;

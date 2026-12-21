@@ -84,15 +84,9 @@ export const DOCS_PAGES: readonly DocPage[] = [
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "title": "Wie erstelle ich ein Sharepic?",
+    "title": "Sharepics erstellen und bearbeiten",
     "category": "Guides",
-    "lead": "Erstelle ein einzelnes Bild oder ein Karussell im Grünen-Design. Im Chat beschreibst du dein Motiv und die Inhalte. Im Workplace kannst du das fertige Design weiterbearbeiten oder mit einer leeren Se…"
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "title": "Wie bearbeite ich Sharepics im Editor?",
-    "category": "Guides",
-    "lead": "Im Studio-Editor kannst du jede Seite eines Sharepics einzeln bearbeiten. Diese Anleitung zeigt die Bedienung im Browser. Die Screenshots zeigen ein österreichisches Beispiel-Karussell."
+    "lead": "Erstelle ein einzelnes Bild oder ein Karussell im deutschen oder österreichischen Grünen-Design. Im Chat beschreibst du deine Idee. Im Studio kannst du jede Seite selbst gestalten."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -927,7 +921,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Wie erstelle ich ein Sharepic? Kennzeichnungs-Guide Bildnachweise & Lizenzen"
+    "text": "Sharepics erstellen und bearbeiten Kennzeichnungs-Guide Bildnachweise & Lizenzen"
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -939,187 +933,115 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Wie erstelle ich ein Sharepic?",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
+    "heading": "Sharepics erstellen und bearbeiten",
     "anchor": "",
     "category": "Guides",
-    "text": "Erstelle ein einzelnes Bild oder ein Karussell im Grünen-Design. Im Chat beschreibst du dein Motiv und die Inhalte. Im Workplace kannst du das fertige Design weiterbearbeiten oder mit einer leeren Seite anfangen."
+    "text": "Erstelle ein einzelnes Bild oder ein Karussell im deutschen oder österreichischen Grünen-Design. Im Chat beschreibst du deine Idee. Im Studio kannst du jede Seite selbst gestalten. Sharepic erstellen · Bestehendes Sharepic bearbeiten · Herunterladen und teilen"
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Beispiele für gute Eingaben",
-    "anchor": "#beispiele-für-gute-eingaben",
-    "category": "Guides",
-    "text": "Sag möglichst konkret, welche Form, Zielgruppe, Kernaussage und Handlungsaufforderung du brauchst. Bei Zahlen oder Diagrammen gehören Quelle und Zeitraum in die Eingabe."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Direkt im Chat erstellen",
-    "anchor": "#direkt-im-chat-erstellen",
-    "category": "Guides",
-    "text": "Öffne den Chat und beschreibe dein Sharepic. Nenne die Form, die Zielgruppe und die Kernaussage. Wenn bereits ein Beitrag im Gespräch steht, genügt etwa „Mach daraus ein Karussell mit drei Folien“. Im Browser kannst du das Werkzeug auch über @sharepic auswählen. Möchtest du eigene Fotos einsetzen, hänge sie im Browser über + → Vom Gerät hochladen an. In der App öffnest du + → Fotos. Sag im Auftrag, wo das Foto hin soll, etwa „Nutze das angehängte Foto auf der ersten Folie als Hintergrund“. Pro Sharepic sind bis zu vier eigene Fotos möglich. Schicke den Auftrag ab. Der Entwurf erscheint in der Antwort. Bei einem Karussell kannst du die Folien einzeln ansehen. Wenn der Chat passende Vorlagen vorschlägt, setzt Mit meinem Text erstellen den Beitrag in das gewählte Design ein. Mit Kopie bearbeiten öffnest du eine Kopie der Vorlage."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
     "heading": "Form wählen",
     "anchor": "#form-wählen",
     "category": "Guides",
-    "text": "Nenne die Form im Chat-Auftrag. Die folgenden Formen gibt es im deutschen und im österreichischen Design. Was möchtest du zeigen? | Welche Form passt? | ------------------------------------------------ | -------------------------------------------------------------------------------------------- | Eine Aussage, ein Zitat oder ein Gespräch | Einzelbild, Zitat oder Interview | Mehrere Aussagen in einer Geschichte | Karussell mit zwei bis acht Folien | Einen Ablauf, eine Kennzahl oder ihre Berechnung | Infografik, Große Zahl oder Rechnung | Mehrere Werte oder ein Motiv mit Daten | Diagramm oder Faktenbild | Zwei Positionen oder verbreitete Behauptungen | Vergleich oder Faktencheck | Eine Meldung, ein Spiel oder einen Termin | Schlagzeile, Bingo, Veranstaltung für einen oder Termine für mehrere Termine | Eine Person oder ein Teammitglied | Vorstellung, zum Beispiel als Steckbrief | Die Beispiele zeigen dieselbe Diagrammform im deutschen und österreichischen Design. Die Werte sind erfunden."
+    "text": "Was möchtest du zeigen? | Welche Form passt? | ------------------------------------------------ | -------------------------------------------------------------------------------------------- | Eine Aussage, ein Zitat oder ein Gespräch | Einzelbild, Zitat oder Interview | Mehrere Aussagen in einer Geschichte | Karussell mit zwei bis acht Folien | Einen Ablauf, eine Kennzahl oder ihre Berechnung | Infografik, Große Zahl oder Rechnung | Mehrere Werte oder ein Motiv mit Daten | Diagramm oder Faktenbild | Zwei Positionen oder verbreitete Behauptungen | Vergleich oder Faktencheck | Eine Meldung, ein Spiel oder einen Termin | Schlagzeile, Bingo, Veranstaltung für einen oder Termine für mehrere Termine | Eine Person oder ein Teammitglied | Vorstellung, zum Beispiel als Steckbrief | Zwei Beispiele für den Chat Erstelle ein Karussell für Deutschland mit drei Gründen für mehr Radwege. Zeige pro Folie einen Vorteil für Familien. Nutze nur Farbflächen und schließe mit „Jetzt mitmachen“. Gestalte ein Einzelbild für Die Grünen Graz im österreichischen Design. Lade zum Nachbarschaftstreffen am 18. Oktober um 18 Uhr im Stadtteilzentrum ein. Verwende mein Foto als Hintergrund."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Im Chat überarbeiten",
-    "anchor": "#im-chat-überarbeiten",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
+    "heading": "Form wählen",
+    "anchor": "#form-wählen",
     "category": "Guides",
-    "text": "Öffne im Browser am Einzelbild Bearbeiten oder klicke auf das Bild. Beim Karussell wählst du Im Chat bearbeiten. Die Seitenleiste zeigt, welches Sharepic aktiv ist. Schreib dann zum Beispiel „Mach die Überschrift sachlicher“ oder „Tausche Folie 2 und 3“. Mit Bereich markieren kannst du der KI eine Stelle zeigen. Wähle bei einem Karussell vorher die passende Folie. Bei Einzelbildern stehen je nach Entwurf direkte Werkzeuge wie Text bearbeiten, Hintergrund tauschen und Größe ändern zur Verfügung. Wenn unter der Karte Als Story (9:16) oder Als Beitrag (4:5) angezeigt wird, kannst du die Größe direkt dort wechseln. Prüfe danach den Bildausschnitt und die Textumbrüche."
+    "text": "Gib bei Zahlen Quelle und Zeitraum an. Die Diagramme zeigen dieselben Beispieldaten im deutschen und österreichischen Design."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Im Editor weiterarbeiten",
-    "anchor": "#im-editor-weiterarbeiten",
-    "category": "Guides",
-    "text": "Wähle im Browser in der Seitenleiste Im Studio öffnen. Ein Karussell kannst du auch über Studio direkt an seiner Chat-Karte öffnen. Jede Folie wird zu einer eigenen Seite. Im Editor kannst du Texte, Größen, Anordnung und weitere Elemente einzeln ändern. Die Schritte mit Screenshots findest du in der Anleitung zum Sharepic-Editor. Direkt im Chat speicherst du im Browser ein einzelnes Sharepic über Herunterladen als PNG. Beim Karussell lädt Als ZIP an der Karte oder Alle als ZIP in der Seitenleiste die Folien gemeinsam herunter. Im Studio findest du deine Designs unter Deine Inhalte."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Im Workplace starten",
-    "anchor": "#im-workplace-starten",
-    "category": "Guides",
-    "text": "Öffne das Workplace und wähle ein Format wie Instagram-Beitrag (4:5), Facebook-Beitrag (1:1) oder Instagram-Story (9:16). Der Editor öffnet eine leere Seite mit dem Bereich Vorlagen. Wähle dort ein passendes Design oder füge der leeren Seite eigene Texte, Bilder und Formen hinzu."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "In der App",
-    "anchor": "#in-der-app",
-    "category": "Guides",
-    "text": "Starte das Sharepic im normalen Chat und wische bei einem Karussell durch die Folien. Tippe auf ein Bild, um es zu vergrößern. Halte das Bild oder eine Folie gedrückt. Wähle Teilen, um das angezeigte Bild weiterzugeben, oder In Galerie speichern, um es auf dem Gerät abzulegen. Im Studio bearbeiten öffnet das ganze Design."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Mit anderen teilen",
-    "anchor": "#mit-anderen-teilen",
-    "category": "Guides",
-    "text": "Im Editor kannst du Personen oder Projekten Zugriff geben."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Mit einer Vorlage beginnen",
-    "anchor": "#mit-einer-vorlage-beginnen",
-    "category": "Guides",
-    "text": "Öffne Vorlagen. In der Vorlagen-Datenbank kannst du im Browser nach einem Thema oder einer Form suchen, etwa „Einladung“ oder „Karussell“. Öffne eine Grünerator-Vorlage. In der Detailansicht siehst du die Seiten, das Land und die Form. Bei einem Unsplash-Foto steht der Fotonachweis dabei. Mit Kopie bearbeiten erhältst du eine eigene bearbeitbare Kopie. Im Browser kannst du auch Im Chat erstellen wählen oder eine Beispiel-Anfrage anklicken. Der Chat öffnet sich mit der Vorlage und einem Auftrag, den du vor dem Absenden anpassen kannst. In der App startet das Antippen eines Vorlagenbeispiels den Auftrag im Chat."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Vor dem Veröffentlichen prüfen",
-    "anchor": "#vor-dem-veröffentlichen-prüfen",
-    "category": "Guides",
-    "text": "Stimmen Zahlen, Namen, Daten, Zitate und politische Aussagen mit deinen Quellen überein? Darfst du eigene oder gefundene Fotos verwenden, und ist der nötige Fotonachweis dabei? Ist die sichtbare KI-Kennzeichnung korrekt? Lass sie auch bei Änderungen im Editor stehen. Sind alle Texte gut lesbar und auf jeder Folie vollständig? Hast du einen Alt-Text für die Veröffentlichung? In der Seitenleiste im Browser kannst du ihn für das Bild oder jede einzelne Folie vorschlagen lassen, prüfen und kopieren. Beispielrechnung ohne echte Messwerte, KI-generiert mit dem Grünerator. Im Chat steht bei neu erstellten Sharepics, woher die Bilder stammen. Dort siehst du etwa, ob ein eigenes Foto, ein Stockfoto oder ein KI-Bild verwendet wurde. Prüfe bei einem Stockfoto den angegebenen Fotonachweis."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Wie erstelle ich KI-Bilder? — eigene Bilder erzeugen und bearbeiten Kennzeichnungs-Guide — KI-Inhalte richtig kennzeichnen Bildnachweise & Lizenzen — Rechte und Quellen bei Bildern"
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Welcher Einstieg passt zu mir?",
-    "anchor": "#welcher-einstieg-passt-zu-mir",
-    "category": "Guides",
-    "text": "Im Chat erstellen Du möchtest aus einem Thema oder einem vorhandenen Beitrag einen Entwurf machen. Vorlage verwenden Du hast ein passendes Design gefunden und willst Text und Bilder austauschen. Im Workplace starten Du möchtest die Größe zuerst festlegen und das Design selbst aufbauen."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
-    "heading": "Wie bearbeite ich Sharepics im Editor?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Im Studio-Editor kannst du jede Seite eines Sharepics einzeln bearbeiten. Diese Anleitung zeigt die Bedienung im Browser. Die Screenshots zeigen ein österreichisches Beispiel-Karussell."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
-    "heading": "Damit die Bearbeitung gelingt",
-    "anchor": "#damit-die-bearbeitung-gelingt",
-    "category": "Guides",
-    "text": "Alt-Texte für die Veröffentlichung. Unter Tools → Alt-Texte kannst du dir für die aktuelle Seite oder alle Seiten Beschreibungen vorschlagen lassen. Prüfe die Texte und kopiere sie beim Veröffentlichen in die Alternativtext-Felder. Seitenelemente per Tastatur erreichen. Aktiviere im Browser unter Einstellungen → Allgemein → Bedienungshilfen die Option Seitenelemente im Editor. Mit Alt + Umschalt + E öffnest du die Liste mit den Elementen der aktuellen Seite in Vorlesereihenfolge. Vor dem Veröffentlichen prüfen. Stimmen Namen, Zahlen und Zitate? Sind die Texte vollständig lesbar und die Bildnachweise korrekt? Erhalte die erforderliche KI-Kennzeichnung auch beim Export."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
     "heading": "Format ändern",
     "anchor": "#format-ändern",
     "category": "Guides",
-    "text": "Klicke oben auf Größe ändern und wähle das gewünschte Format, zum Beispiel Instagram-Story (9:16). Mit Die Größe dieses Designs anpassen änderst du alle Seiten des geöffneten Designs. Wählst du Kopieren & Größe ändern, entsteht ein zweites Design im neuen Format. Bei einem Karussell kannst du unter Seiten für die Kopie auswählen, welche Seiten in die Kopie übernommen werden. Prüfe danach Bildausschnitte und Textumbrüche."
+    "text": "Wähle unter Größe ändern das neue Format. Die Größe dieses Designs anpassen ändert alle Seiten. Mit Kopieren & Größe ändern bleibt das Original erhalten. Unter Seiten für die Kopie kannst du einzelne Seiten auswählen. Prüfe danach Bildausschnitte und Textumbrüche."
   },
   {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
+    "heading": "Häufige Probleme",
+    "anchor": "#häufige-probleme",
+    "category": "Guides",
+    "text": "Element lässt sich nicht bewegen? Löse das Schloss in der Werkzeugleiste. Bei Nur Ansicht brauchst du Bearbeitungsrechte. Versehentlich etwas geändert? Klicke oben auf den Rückwärtspfeil. Verbindung getrennt? Verbinde dich erneut und warte vor dem Schließen, bis alle Änderungen synchronisiert sind. Seitenelemente per Tastatur erreichen Aktiviere im Browser unter Einstellungen → Allgemein → Bedienungshilfen die Option Seitenelemente im Editor. Alt + Umschalt + E öffnet die Elemente der aktuellen Seite in Vorlesereihenfolge. Weiterlesen · KI-Bilder erstellen · Kennzeichnungs-Guide · Bildnachweise & Lizenzen"
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
     "heading": "Herunterladen",
     "anchor": "#herunterladen",
     "category": "Guides",
-    "text": "Öffne oben rechts Teilen → Download, wähle ein Format und klicke auf Herunterladen. Was brauchst du? | Einstellung | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | Ein einzelnes Bild | Wähle PNG, JPG oder WebP. Bei mehreren Seiten wählst du Aktuelle Seite. Du kannst die Auflösung 1× oder 2× wählen. PNG und WebP unterstützen auch einen transparenten Hintergrund. | Alle Folien als Bilddateien | Wähle das Bildformat und unter Seiten auswählen die Option Alle … Seiten (ZIP). Das ZIP enthält eine Datei pro Seite im gewählten Format. Die Schalter für Auflösung und Transparenz stehen bei diesem Bildexport nur für die aktuelle Seite zur Verfügung. | Ein Dokument zum Weitergeben | Wähle PDF. Alle Seiten stehen in einer Datei. | Eine skalierbare Grafik | Wähle SVG (Vektor). Bei mehreren Seiten kannst du die aktuelle Seite oder alle Seiten zusammen als ZIP exportieren. |"
+    "text": "Im Chat speicherst du ein Einzelbild über Herunterladen als PNG, ein Karussell über Als ZIP oder Alle als ZIP. Im Editor öffnest du Teilen → Download. Was brauchst du? | Was wählst du? | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | Einzelbild | PNG, JPG oder WebP und Aktuelle Seite. Nur hier kannst du die Auflösung wählen (1× oder 2×) und bei PNG oder WebP den Hintergrund transparent machen. | Alle Folien als Bilder | Bildformat und Seiten auswählen → Alle … Seiten (ZIP) | Alle Seiten in einer Datei | PDF | Skalierbare Grafik | SVG (Vektor) für die aktuelle Seite oder alle Seiten als ZIP |"
   },
   {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
+    "heading": "Im Chat überarbeiten",
+    "anchor": "#im-chat-überarbeiten",
+    "category": "Guides",
+    "text": "Klicke beim Einzelbild auf Bearbeiten, beim Karussell auf Im Chat bearbeiten. Die Seitenleiste zeigt den aktiven Entwurf. Schreib etwa „Tausche Folie 2 und 3“. Für eine gezielte Änderung wähle die Folie und zeige mit Bereich markieren die gewünschte Stelle. Bei Einzelbildern kannst du je nach Entwurf direkt Text bearbeiten, den Hintergrund tauschen oder die Größe ändern."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
+    "heading": "Im Editor weiterarbeiten",
+    "anchor": "#im-editor-weiterarbeiten",
+    "category": "Guides",
+    "text": "Öffne im Workplace unter Deine Inhalte dein Design. Aus dem Chat kommst du über Bearbeiten → Im Studio öffnen dorthin, beim Karussell direkt über Studio. Jede Folie wird zu einer Seite. Text ändern. Wähle unten die Seite und doppelklicke auf den Text. Klicke zum Abschließen außerhalb des Textfelds. Unter Text ergänzt du neue Textfelder. Gestaltung anpassen. Wähle ein Element, um Farbe oder Schriftgröße in der Werkzeugleiste zu ändern. Ziehe es an seinen Platz oder ändere die Größe an den Griffen. Bilder einfügen. Unter Elemente findest du Formen, Icons und Fotos, unter Uploads eigene Bilder. Per Rechtsklick änderst du die Reihenfolge überlappender Elemente."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
+    "heading": "In der App",
+    "anchor": "#in-der-app",
+    "category": "Guides",
+    "text": "Hänge Fotos im Chat über + → Fotos an. Tippst du auf ein Vorlagenbeispiel, startet der Auftrag sofort. Wische durch die Folien und halte ein Bild gedrückt. Wähle Teilen oder In Galerie speichern. Im Studio bearbeiten öffnet das ganze Design."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
     "heading": "Karussell-Seiten ordnen",
     "anchor": "#karussell-seiten-ordnen",
     "category": "Guides",
-    "text": "Unten wechselst du über die Miniaturen zwischen den Seiten. Mit den Pfeilen oberhalb einer Seite verschiebst du sie nach vorne oder hinten. Mit Seite duplizieren übernimmst du die Gestaltung einer Seite als Ausgangspunkt für die nächste. Über + unten fügst du eine Seite hinzu. Mit Seite löschen entfernst du eine Seite."
+    "text": "Verschiebe Seiten mit den Pfeilen oberhalb der Seite. Seite duplizieren übernimmt die Gestaltung, + ergänzt eine leere Seite und Seite löschen entfernt die ausgewählte Seite."
   },
   {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
     "heading": "Mit dem Chat bearbeiten",
     "anchor": "#mit-dem-chat-bearbeiten",
     "category": "Guides",
-    "text": "Öffne Chat, sofern der Chat für dein Design verfügbar ist. Beschreibe die Änderung möglichst konkret, etwa „Kürze die Überschrift auf Seite 2 und behalte die Farben bei.“ Prüfe den Vorschlag auf allen betroffenen Seiten und klicke Behalten oder Verwerfen."
+    "text": "Falls Chat verfügbar ist, beschreibe die Änderung, etwa „Kürze die Überschrift auf Seite 2 und behalte die Farben bei.“ Prüfe die betroffenen Seiten und wähle Behalten oder Verwerfen."
   },
   {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
+    "heading": "Sharepic erstellen",
+    "anchor": "#sharepic-erstellen",
     "category": "Guides",
-    "text": "Sharepic öffnen. Wähle im Workplace unter Deine Inhalte dein Design aus. Bei einem Sharepic aus dem Chat findest du den Einstieg unter Bearbeiten → Im Studio öffnen. Ein Karussell kannst du direkt an der Chat-Karte über Studio öffnen. Brauchst du zuerst einen Entwurf, beginne mit Sharepic erstellen. Text ändern. Wähle über die Miniaturen unten die Seite aus. Doppelklicke auf den Text auf der Leinwand und ändere ihn. Ein Klick außerhalb beendet die Eingabe. Über Text kannst du vorhandene Texte in der Seitenleiste bearbeiten oder ein Textfeld hinzufügen. Gestaltung anpassen. Wähle ein Element aus. In der Werkzeugleiste erscheinen passende Einstellungen, etwa für Schriftgröße, Farbe, Ausrichtung oder Deckkraft. Ziehe das Element an seinen Platz oder ändere seine Größe über die Griffe am Rahmen. Beim Schreiben kannst du auch einzelne Wörter markieren und formatieren. Bilder oder Elemente ergänzen. Unter Elemente findest du Formen, Icons und Fotos. Eigene Bilder fügst du über Uploads ein. Mit einem Rechtsklick änderst du die Reihenfolge übereinanderliegender Elemente über Ganz nach vorne oder Ganz nach hinten."
+    "text": "Öffne den Chat und nenne Form, Zielgruppe und Kernaussage. Steht dein Beitrag schon im Chat, genügt „Mach daraus ein Karussell mit drei Folien“. Im Browser kannst du das Werkzeug auch mit @sharepic auswählen. Hänge bei Bedarf bis zu vier Fotos über + → Vom Gerät hochladen an. Schreib dazu, wo sie erscheinen sollen. Schicke den Auftrag ab. Prüfe den Entwurf direkt in der Antwort, bei einem Karussell Folie für Folie. Mit einer Vorlage beginnen. Suche unter Vorlagen nach Thema oder Form. Kopie bearbeiten öffnet eine eigene Kopie. Über Im Chat erstellen kannst du den Auftrag vor dem Absenden anpassen. Schlägt der Chat eine Vorlage vor, wähle Mit meinem Text erstellen, um deinen Beitrag einzusetzen. Mit einer leeren Seite beginnen. Öffne das Workplace und wähle ein Format wie Instagram-Beitrag (4:5) oder Instagram-Story (9:16). Füge im Editor Texte, Bilder und Formen hinzu."
   },
   {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
     "heading": "Teilen",
     "anchor": "#teilen",
     "category": "Guides",
-    "text": "Wenn dir das Design gehört, verwaltest du den Zugriff direkt unter Teilen. Personen Zugriff geben. In der Zeile Link aus wählst du Ansehen oder Bearbeiten und klickst auf Link kopieren. Wer den Link angemeldet öffnet, erscheint in der Zugriffsliste. Dort kannst du die Rechte einzelner Personen ändern oder entziehen. Mit einem Projekt gemeinsam bearbeiten. Wähle unter Teilen → Projekt hinzufügen dein Projekt aus und bestimme in der Zugriffsliste, ob die Mitglieder das Design ansehen oder bearbeiten dürfen. Die aktuelle Seite im Projektfeed posten. Wähle Teilen → Ins Projekt, dann ein Team-Projekt. Mit Posten erscheint die aktuelle Seite als Bild im Feed. Du kannst einen Begleittext ergänzen. Die Bilder per E-Mail erhalten. Unter Teilen → Per Mail senden → An mich senden bekommst du alle Seiten einzeln als PNG an die E-Mail-Adresse deines Kontos. So kannst du die Bilder auch an Personen ohne Grünerator-Konto weitergeben. Eine wiederverwendbare Vorlage speichern. Öffne Teilen → Vorlage, gib einen Titel ein und wähle Für mich speichern. Du findest das Ergebnis unter Meine Vorlagen und kannst es anschließend teilen."
+    "text": "Gehört dir das Design, legst du unter Teilen fest, wer es ansehen oder bearbeiten darf. Ziel | So geht’s | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | Personen einladen | Bei Link aus die Berechtigung Ansehen oder Bearbeiten wählen und Link kopieren. Wer ihn angemeldet öffnet, erscheint in der Zugriffsliste. Dort kannst du Rechte ändern oder entziehen. | Gemeinsam am Design arbeiten | Projekt hinzufügen wählen und die Rechte für das Projekt festlegen. | Nur die aktuelle Seite als Bild posten | Ins Projekt wählen, ein Team-Projekt auswählen und auf Posten klicken. | Alle Seiten als PNG per E-Mail erhalten | Per Mail senden → An mich senden | Design wiederverwenden | Vorlage öffnen, Titel eingeben und Für mich speichern wählen. Das Design steht unter Meine Vorlagen bereit. |"
   },
   {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
+    "heading": "Vor dem Veröffentlichen prüfen",
+    "anchor": "#vor-dem-veröffentlichen-prüfen",
     "category": "Guides",
-    "text": "Eine Sharepic-Form wählen Kennzeichnungs-Guide Bildnachweise & Lizenzen"
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
-    "heading": "Wenn etwas nicht klappt",
-    "anchor": "#wenn-etwas-nicht-klappt",
-    "category": "Guides",
-    "text": "Ein Objekt lässt sich nicht bewegen? Prüfe das Schloss in der Werkzeugleiste und entsperre das Element. Steht oben Nur Ansicht, brauchst du Bearbeitungsrechte für das Design. Eine Änderung war versehentlich? Nutze den Rückwärtspfeil oben. Die Verbindung ist getrennt? Verbinde dich erneut und warte, bis deine Änderungen synchronisiert sind, bevor du den Editor verlässt."
+    "text": "Stimmen Namen, Zahlen, Termine und Zitate mit deinen Quellen überein? Darfst du die Bilder verwenden? Prüfe Bildquelle und Fotonachweis im Chat. Ist die erforderliche KI-Kennzeichnung auch nach dem Export sichtbar? Sind alle Texte vollständig und gut lesbar? Hast du für jede Folie einen Alt-Text? Lass ihn in der Chat-Seitenleiste oder im Editor unter Tools → Alt-Texte vorschlagen. Prüfe ihn und kopiere ihn beim Veröffentlichen ins Alternativtext-Feld."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
