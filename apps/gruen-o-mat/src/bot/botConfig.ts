@@ -17,6 +17,13 @@ export const BOT_CONFIG_ID = 'bot-config';
 
 const str = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 
+/** Only a path on this site: the values become a link and a fetch target, never `javascript:` or another host. */
+const SAME_SITE_PATH = /^\/(?!\/)[^\s\\]*$/;
+const sameSitePath = (value: unknown): string | null => {
+  const path = str(value);
+  return path !== null && SAME_SITE_PATH.test(path) ? path : null;
+};
+
 export function readBotConfig(doc: Document): BotConfig | null {
   const raw = doc.getElementById(BOT_CONFIG_ID)?.textContent;
   if (!raw) return null;
@@ -27,8 +34,8 @@ export function readBotConfig(doc: Document): BotConfig | null {
     return null;
   }
   const name = str(data.name);
-  const chatPath = str(data.chatPath);
-  const datenschutzPath = str(data.datenschutzPath);
+  const chatPath = sameSitePath(data.chatPath);
+  const datenschutzPath = sameSitePath(data.datenschutzPath);
   const token = str(data.token);
   if (!name || !chatPath || !datenschutzPath || !token) return null;
   return {
