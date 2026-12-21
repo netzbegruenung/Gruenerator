@@ -80,4 +80,14 @@ describe('createClientToolGate', () => {
     ).toBe(false);
     expect(gate.pending()?.toolCallId).toBe('c1');
   });
+
+  it("'server' ⇒ nicht gehalten, kein Abbruch: der Server führt das Werkzeug aus", async () => {
+    const gate = createClientToolGate(async () => 'server');
+
+    const held = await gate.hold({ toolName: 'tabelle_auswerten', stepId: 'c1', args: {} });
+
+    expect(held).toBe('server');
+    expect(gate.hasPending()).toBe(false);
+    expect(gate.signal.aborted).toBe(false);
+  });
 });

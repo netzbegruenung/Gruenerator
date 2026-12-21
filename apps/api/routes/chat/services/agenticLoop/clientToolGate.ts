@@ -6,13 +6,18 @@ const log = createLogger('clientToolGate');
 
 type HeldCall = { toolName: string; stepId: string; args: Record<string, unknown> };
 
-export type ClientToolRequestResolver = (
-  call: HeldCall
-) => Promise<{ clientToolName: string; clientArgs: Record<string, unknown> } | { error: string }>;
+export type ClientToolRequest =
+  { clientToolName: string; clientArgs: Record<string, unknown> } | { error: string };
+
+/** `'server'`: dieser Client führt das Werkzeug nicht aus — nicht halten. */
+export type ClientToolRequestResolver = (call: HeldCall) => Promise<ClientToolRequest | 'server'>;
 
 export interface ClientToolGate {
-  /** Hält den Aufruf an und bricht den Zug ab. `error` ⇒ nicht gehalten, das Modell erfährt warum. */
-  hold(call: HeldCall): Promise<{ error: string } | null>;
+  /**
+   * Hält den Aufruf an und bricht den Zug ab (`null`). `error` ⇒ nicht gehalten,
+   * das Modell erfährt warum. `'server'` ⇒ nicht gehalten, der Server führt aus.
+   */
+  hold(call: HeldCall): Promise<{ error: string } | 'server' | null>;
   /**
    * Setzt einen schon aufgelösten Aufruf aus einer Freigabe-Pause wieder ein
    * (#5044) und bricht den Zug ab wie `hold`. `false` ⇒ ein anderer Aufruf
@@ -54,6 +59,7 @@ export function createClientToolGate(resolve: ClientToolRequestResolver): Client
     async hold(call) {
       if (held) return WAITING;
       const resolved = await resolve(call);
+      if (resolved === 'server') return 'server';
       if ('error' in resolved) return { error: resolved.error };
       // Ein Geschwister-Aufruf kann während des Auflösens gewonnen haben.
       if (held) return WAITING;

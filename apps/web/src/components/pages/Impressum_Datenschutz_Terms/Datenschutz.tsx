@@ -58,7 +58,7 @@ const Datenschutz = () => {
   return (
     <div className="page-container">
       <h1>Datenschutzerklärung</h1>
-      <p>Stand: 16. Dezember 2026</p>
+      <p>Stand: 19. Dezember 2026</p>
 
       <h2>Einleitung</h2>
       <p>
@@ -289,7 +289,8 @@ const Datenschutz = () => {
               </td>
               <td>Deutschland (EU)</td>
               <td>
-                KI-Textmodelle sowie Bildgenerierung (FLUX.2 [klein]);{' '}
+                KI-Textmodelle, Bildgenerierung (FLUX.2 [klein]) sowie das Ausrechnen von Tabellen
+                in der App;{' '}
                 <a href="https://melious.ai/de/legal/dpa" target="_blank" rel="noopener noreferrer">
                   Auftragsverarbeitungsvertrag
                 </a>
@@ -590,6 +591,18 @@ const Datenschutz = () => {
         übrigen Dienstleistern speichert Staan die Suchanfragen 25 Monate. Schicke deshalb keine
         personenbezogenen Daten Dritter als Suchanfrage. Einzelne Webseiten, die für eine Antwort
         gelesen werden, ruft GreenPT ab. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b und lit. f DSGVO.
+      </p>
+
+      <h3 id="tabellen">Tabellen im Chat auswerten</h3>
+      <p>
+        Lässt Du eine angehängte Tabelle (Excel oder CSV) im Chat ausrechnen, erzeugt der GRÜNERATOR
+        dafür Python-Code und fragt Dich vorher um Erlaubnis. Im Browser und in der Desktop-App
+        läuft der Code auf Deinem Gerät; die Tabelle verlässt es dafür nicht. In der GRÜNERATOR-App
+        läuft er auf einem Server von Melious AI GmbH (Deutschland, Rechenzentrum in der EU): dafür
+        wird die ganze Tabelle zusammen mit dem Code dorthin übermittelt, in einer abgeschotteten
+        Umgebung ohne Netzzugang verarbeitet und mit dem Ergebnis zurückgegeben. Was dabei entsteht
+        (Ergebnis, Diagramme, erzeugte Dateien), speichern wir bei der Chat-Nachricht.
+        Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.
       </p>
 
       <h3 id="antragsgruen">Antragsgrün-Seiten (experimentell)</h3>
