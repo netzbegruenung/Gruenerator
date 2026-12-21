@@ -158,15 +158,6 @@ export const TAB_NOTES: TabNote[] = [
     ],
   },
   {
-    tab: 'websites',
-    intro:
-      'Eigene Websites verbinden, damit ihre Beiträge in Notebooks zur Verfügung stehen — etwa die Seite deines Kreisverbands als Quelle für Recherche und Textentwürfe.',
-    extras: [
-      'Funktioniert mit WordPress-Websites, deren REST-Schnittstelle öffentlich erreichbar ist.',
-      'Die Kategorien der Website werden einmal abgefragt und stehen danach überall zur Auswahl.',
-    ],
-  },
-  {
     tab: 'konnektoren',
     intro:
       'Externe Dienste, die der Chat mitbenutzen darf. Ist einer verbunden, kannst du ihn im Gespräch ansprechen — wie das im Detail geht, steht unter Konnektoren.',

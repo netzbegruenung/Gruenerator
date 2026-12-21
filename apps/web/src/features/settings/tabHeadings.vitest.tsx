@@ -25,7 +25,6 @@ import ReisekostenTab from './tabs/ReisekostenTab';
 import RolesSection from './tabs/RolesSection';
 import SupportTab from './tabs/SupportTab';
 import UsageTab from './tabs/UsageTab';
-import WebsitesTab from './tabs/WebsitesTab';
 import WolkeTab from './tabs/WolkeTab';
 
 import { useAuthStore } from '@/stores/authStore';
@@ -49,7 +48,6 @@ const TABS: [string, ComponentType][] = [
   ['reisekosten', ReisekostenTab],
   ['erinnerungen', MemoriesSection],
   ['onboarding', OnboardingTab],
-  ['websites', WebsitesTab],
   ['wolke', WolkeTab],
 ];
 
