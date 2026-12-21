@@ -128,13 +128,22 @@ export const VISITOR_PROGRESS = {
  */
 const SENTENCE_END = /[.!?…]["'“”»)]*(?:\[\d+\])*\s+|\n+/g;
 
-/** The end of the last whole sentence in `text[from, to)`, or `from` when there is none. */
+/** One or two digits right before the end of a string: `30`, `3`, never `2028`. */
+const ORDINAL_TAIL = /(?:^|\D)\d{1,2}$/;
+
+/**
+ * The end of the last whole sentence in `text[from, to)`, or `from` when there is none. A full
+ * stop after a one- or two-digit number is an ordinal (`30. Juni`, `3. Platz`), not the end of a
+ * sentence; after a year (`2028.`) it is.
+ */
 export function lastSentenceEnd(text: string, from: number, to: number): number {
   let end = from;
   SENTENCE_END.lastIndex = from;
   for (let m = SENTENCE_END.exec(text); m && m.index < to; m = SENTENCE_END.exec(text)) {
     const after = m.index + m[0].length;
     if (after > to) break;
+    if (text[m.index] === '.' && ORDINAL_TAIL.test(text.slice(Math.max(0, m.index - 3), m.index)))
+      continue;
     end = after;
   }
   return end;
@@ -298,6 +307,7 @@ export async function answerChatbotQuestion(
         minResultsForGeneration: 2,
         emitEvidenceWarning: false,
         untraced: true,
+        noReasoning: true,
         sse: new VisitorSSE(res),
       })
   );

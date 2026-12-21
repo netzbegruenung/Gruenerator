@@ -228,6 +228,7 @@ describe('answerChatbotQuestion', () => {
       mode: 'fast',
       untraced: true,
       emitEvidenceWarning: false,
+      noReasoning: true,
     });
     expect(options.sse).toBeInstanceOf(VisitorSSE);
     expect(h.unanswered).not.toHaveBeenCalled();
@@ -452,6 +453,9 @@ describe('what a visitor receives', () => {
     expect(lastSentenceEnd(text, 0, 3)).toBe(0);
     expect(lastSentenceEnd(text, 6, -5)).toBe(6);
     expect(lastSentenceEnd('Zeile\nnoch', 0, 11)).toBe(6);
+    // „bis zum 30. Juni“: a full stop after a digit is an ordinal, not the end of a sentence.
+    const date = 'Er kommt bis zum 30. Juni 2028. Dann';
+    expect(lastSentenceEnd(date, 0, date.length)).toBe(date.indexOf('Dann'));
   });
 
   it('the stream drops search steps, queries and warnings', () => {
