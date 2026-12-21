@@ -10,6 +10,11 @@ export interface ShareLink {
   has_password?: boolean;
   /** MCP-Clients (Claude, ChatGPT …) dürfen diese Freigabe lesen. Standard aus. */
   mcp_enabled?: boolean;
+  /**
+   * Der Grünerator darf hier ablegen, umbenennen und verschieben (nie löschen).
+   * Standard aus; braucht einen Freigabe-Link mit „Bearbeiten erlauben".
+   */
+  write_enabled?: boolean;
   created_at?: string;
   updated_at?: string;
   display_name?: string;
@@ -36,6 +41,7 @@ export type ConnectionErrorCode =
   | 'forbidden'
   | 'file_drop'
   | 'file_share'
+  | 'no_write_permission'
   | 'unknown';
 
 export interface ConnectionTestResult {
