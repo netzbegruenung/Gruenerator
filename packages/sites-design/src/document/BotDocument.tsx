@@ -67,19 +67,18 @@ export function BotDocument({
         <style dangerouslySetInnerHTML={{ __html: siteFontFaceCss(LOCALE, fontUrl) }} />
       </head>
       <body>
-        <div data-ground="paper" className="site:flex site:h-dvh site:flex-col site:p-4">
+        <div
+          data-ground="paper"
+          className="site:flex site:h-dvh site:flex-col site:p-0 site:sm:p-4"
+        >
           {document === 'chat' ? (
-            <>
-              <h1 className="site:mb-3 site:text-[1.25rem] site:text-heading">{chat.name}</h1>
-              <main id="inhalt" className="site:min-h-0 site:flex-1">
-                <SiteChatPanel
-                  chat={chat}
-                  links={{ chat: chatPath, datenschutz: datenschutzPath }}
-                  idPrefix="bot-chat"
-                  fill
-                />
-              </main>
-            </>
+            <main id="inhalt" className="site:min-h-0 site:flex-1">
+              <SiteChatPanel
+                chat={chat}
+                links={{ chat: chatPath, datenschutz: datenschutzPath }}
+                idPrefix="bot-chat"
+              />
+            </main>
           ) : (
             <main id="inhalt" className="site:min-h-0 site:flex-1 site:overflow-y-auto">
               <div className="site:max-w-prose">

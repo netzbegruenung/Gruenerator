@@ -102,8 +102,10 @@ describe('initSiteChat', () => {
     expect(answer.querySelector('b')).toBeNull();
     const link = answer.querySelector('a')!;
     expect(link.getAttribute('href')).toBe('https://a.de/p');
-    expect(link.textContent).toBe('[1] Programm');
-    expect($('[data-chat-suggestions]').hasAttribute('hidden')).toBe(true);
+    expect(link.textContent).toBe('Programm');
+    expect(answer.querySelector('ol li span')?.textContent).toBe('1');
+    expect($('[data-chat-welcome]').hasAttribute('hidden')).toBe(true);
+    expect(answer.querySelector('[data-chat-typing]')).toBeNull();
     expect($('[data-chat-status]').textContent).toBe('');
   });
 
@@ -114,8 +116,9 @@ describe('initSiteChat', () => {
     $<HTMLTextAreaElement>('textarea').value = 'Noch eine?';
     $<HTMLFormElement>('[data-chat-form]').requestSubmit();
     await settle();
-    const bot = document.querySelectorAll('[data-chat-from="bot"]');
-    expect(bot[bot.length - 1]!.textContent).toBe('Morgen geht es weiter.');
+    expect($('[data-chat-notice]').textContent).toBe('Morgen geht es weiter.');
+    expect($('[data-chat-notice]').hasAttribute('hidden')).toBe(false);
+    expect(document.querySelector('[data-chat-from="bot"]')).toBeNull();
   });
 
   it('shows a one-delta or completion-only answer', async () => {
@@ -145,8 +148,7 @@ describe('initSiteChat', () => {
     $<HTMLTextAreaElement>('textarea').value = 'Hallo?';
     $<HTMLFormElement>('[data-chat-form]').requestSubmit();
     await settle();
-    const bot = document.querySelectorAll('[data-chat-from="bot"]');
-    expect(bot[bot.length - 1]!.textContent).toContain('Lade sie neu');
+    expect($('[data-chat-notice]').textContent).toContain('Lade sie neu');
   });
 
   it('sends nothing for an empty question', async () => {

@@ -167,9 +167,8 @@ export function SiteDocument({
             <SiteArticleBody snapshot={snapshot} links={links} article={blogView.article} />
           ) : document === 'chat' && chat && chatLinks ? (
             <SiteShell snapshot={snapshot} links={links} visible={[]} backHome={links.home}>
-              <div data-ground="paper" className="site:py-section">
-                <div className={`${CONTAINER} site:max-w-prose`}>
-                  <h1 className="site:mb-8 site:text-h2 site:text-heading">{chat.name}</h1>
+              <div data-ground="paper" className="site:py-6">
+                <div className={`${CONTAINER} site:h-[max(28rem,calc(100dvh-12rem))]`}>
                   <SiteChatPanel chat={chat} links={chatLinks} idPrefix="site-chat-page" />
                 </div>
               </div>

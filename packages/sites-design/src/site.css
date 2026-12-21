@@ -3,3 +3,4 @@
 @import './styles/base.css';
 @source "./site/**/*.tsx";
 @source "./client/**/*.ts";
+@source "./document/**/*.tsx";
