@@ -579,12 +579,11 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
       // der Browser muss erst ausführen, das Ergebnis entsteht in der
       // Fortsetzung. Scheitert das Auflösen, geht der Fehler als gewöhnliches
       // Ergebnis ans Modell und der Zug läuft weiter.
+      // `'server'`: dieser Client führt es nicht aus — es läuft hier weiter wie
+      // jedes andere Werkzeug.
       if (LOOP_CLIENT_TOOLS.has(toolName) && ctx.clientToolGate) {
-        return (
-          (await ctx.clientToolGate.hold({ toolName, stepId, args })) ?? {
-            error: 'Warte auf die Darstellung im Browser.',
-          }
-        );
+        const held = await ctx.clientToolGate.hold({ toolName, stepId, args });
+        if (held !== 'server') return held ?? { error: 'Warte auf die Darstellung im Browser.' };
       }
 
       // Captured at tool START (before execution) — the semantics of textOffset.

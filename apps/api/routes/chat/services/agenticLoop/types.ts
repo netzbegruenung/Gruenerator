@@ -220,6 +220,9 @@ export const TOOL_TIMEOUT_OVERRIDES_MS: Record<string, number> = {
   // verworfen. Die Längenzählung braucht den Planer nicht mehr (`textlaenge`);
   // die Frist gilt den Plänen, die lang werden dürfen (Angaben nachrechnen).
   rechnen: 45_000,
+  // Codegen (Mistral, ~5–15 s) plus ein Sandbox-Lauf (~3 s, bis 60 s) plus
+  // Plausibilitätsprüfung — nur in der App; im Browser hält das Gate den Aufruf.
+  tabelle_auswerten: 90_000,
   // Ein echter Browser-Lauf: der Dienst deckelt ihn bei 170 s und schickt dann
   // ein Teilergebnis; 10 s Luft für Bilder speichern und den Rückweg.
   website_erkunden: 180_000,
