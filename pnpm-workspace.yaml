@@ -475,7 +475,15 @@ overrides:
   jsdom: 31.0.1
   # jsdom 31 drives parse5-parser-stream with parse5 8.1's tokenizer
   # (`flushCharacters`); the stream package only asks for ^8.0.0 and got 8.0.1.
-  parse5@>=8 <9: '>=8.1.0 <9'
+  parse5@>=8 <9: '>=8.1.1 <9'
+  # parse5 <8.1.1 DoS (GHSA-wp8c-jm64-5g84) has no fix on the 7 line, and cheerio
+  # 1.2.0 (API scrapers parsing outside HTML, Docusaurus) still asks for ^7.3.0.
+  # Lifted out of cheerio's range on purpose: parse5 8 is ESM-only and cheerio's
+  # CJS build loads it through require(esm) (Node >= 22.12). The adapters follow
+  # parse5. Drop once cheerio ships parse5 8.
+  parse5@<8: '>=8.1.1 <9'
+  parse5-htmlparser2-tree-adapter@<8: '>=8.0.2 <9'
+  parse5-parser-stream@<8: '>=8.1.1 <9'
   rollup: '>=4.59.0'
   zod@>=4 <5: '>=4.6.6 <5'
   '@types/express-serve-static-core': ^5.0.0
