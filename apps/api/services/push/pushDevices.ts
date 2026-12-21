@@ -20,10 +20,25 @@ export interface RegisterPushDeviceInput {
   token: string;
   key: Buffer;
   apnsEnvironment: ApnsEnvironment | null;
+  /** The consent text version the app showed. */
+  consentVersion: string;
+  /** Stamp from an earlier registration; null = consent given just now. */
+  consentGivenAt: Date | null;
 }
 
-export async function registerPushDevice(input: RegisterPushDeviceInput): Promise<string> {
+export interface RegisteredPushDevice {
+  id: string;
+  consentedAt: Date;
+}
+
+export async function registerPushDevice(
+  input: RegisterPushDeviceInput
+): Promise<RegisteredPushDevice> {
   const db = getDrizzleInstance();
+  // A stamp from the device can never lie in the future.
+  const now = new Date();
+  const consentedAt =
+    input.consentGivenAt && input.consentGivenAt < now ? input.consentGivenAt : now;
   const values = {
     user_id: input.userId,
     session_id: input.sessionId,
@@ -31,6 +46,8 @@ export async function registerPushDevice(input: RegisterPushDeviceInput): Promis
     token: input.token,
     key: input.key,
     apns_environment: input.apnsEnvironment,
+    consented_at: consentedAt,
+    consent_version: input.consentVersion,
   };
   const [row] = await db
     .insert(pushDevices)
@@ -39,7 +56,7 @@ export async function registerPushDevice(input: RegisterPushDeviceInput): Promis
       target: pushDevices.token,
       set: { ...values, last_seen_at: sql`now()` },
     })
-    .returning({ id: pushDevices.id });
+    .returning({ id: pushDevices.id, consentedAt: pushDevices.consented_at });
 
   const surplus = await db
     .select({ id: pushDevices.id })
@@ -55,7 +72,7 @@ export async function registerPushDevice(input: RegisterPushDeviceInput): Promis
       )
     );
   }
-  return row.id;
+  return row;
 }
 
 export async function unregisterPushDevice(userId: string, deviceId: string): Promise<void> {

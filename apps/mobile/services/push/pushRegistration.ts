@@ -7,6 +7,7 @@
  * Push belongs to a session: when the login goes away, so does the local state;
  * the server row goes with the session by itself.
  */
+import { PUSH_CONSENT_VERSION } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { useAuthStore } from '@gruenerator/shared/stores';
 import { type EventSubscription } from 'expo';
@@ -43,17 +44,28 @@ async function deviceKey(): Promise<string> {
   return generated;
 }
 
-async function register(userId: string, token: string): Promise<void> {
+/**
+ * `consentedAt` null = the person pressed „Zustimmen“ just now; the server
+ * stamps its own time. Otherwise the stamp from the first registration.
+ */
+async function register(userId: string, token: string, consentedAt: string | null): Promise<void> {
   const res = await getContractsClient().push.register({
     body: {
       platform: Platform.OS === 'ios' ? 'ios' : 'android',
       token,
       key: await deviceKey(),
       apnsEnvironment: await apnsEnvironment(),
+      consent: { version: PUSH_CONSENT_VERSION, givenAt: consentedAt },
     },
   });
   if (res.status !== 200) throw new Error(`Push registration failed (HTTP ${res.status})`);
-  await writeRegistration({ deviceId: res.body.id, userId, token, syncedAt: Date.now() });
+  await writeRegistration({
+    deviceId: res.body.id,
+    userId,
+    token,
+    syncedAt: Date.now(),
+    consentedAt: res.body.consentedAt,
+  });
 }
 
 async function nativeToken(): Promise<string> {
@@ -71,6 +83,7 @@ export async function isPushEnabled(): Promise<boolean> {
   return (await readRegistration()) !== null;
 }
 
+/** Only after the consent dialog in `PushSettingsSection` returned „Zustimmen“. */
 export async function enablePush(): Promise<EnablePushResult> {
   const userId = useAuthStore.getState().user?.id;
   if (!userId) return 'failed';
@@ -91,7 +104,7 @@ export async function enablePush(): Promise<EnablePushResult> {
     return 'unavailable';
   }
   try {
-    await register(userId, token);
+    await register(userId, token, null);
     return 'enabled';
   } catch {
     return 'failed';
@@ -128,10 +141,16 @@ export async function syncPushRegistration(userId: string): Promise<void> {
     await forgetDevice();
     return;
   }
+  // Switched on before the consent dialog existed: off, until the person
+  // switches it on again and answers the dialog.
+  if (!registration.consentedAt) {
+    await disablePush();
+    return;
+  }
   try {
     const token = await nativeToken();
     if (token !== registration.token || Date.now() - registration.syncedAt > HEARTBEAT_MS) {
-      await register(userId, token);
+      await register(userId, token, registration.consentedAt);
     }
   } catch {
     // Offline or token unavailable — the next start tries again.
@@ -144,8 +163,12 @@ let tokenSubscription: EventSubscription | null = null;
 export function watchPushToken(userId: string): void {
   tokenSubscription ??= Notifications.addPushTokenListener(({ data }) => {
     void readRegistration().then((registration) => {
-      if (registration?.userId === userId && registration.token !== String(data)) {
-        return register(userId, String(data)).catch(() => {});
+      if (
+        registration?.userId === userId &&
+        registration.consentedAt &&
+        registration.token !== String(data)
+      ) {
+        return register(userId, String(data), registration.consentedAt).catch(() => {});
       }
     });
   });

@@ -26,7 +26,22 @@ describe('PUSH_NOTIFICATION_GROUPS', () => {
 });
 
 describe('registerPushDeviceBodySchema', () => {
-  const ok = { platform: 'ios', token: 't', key: KEY, apnsEnvironment: 'production' };
+  const ok = {
+    platform: 'ios',
+    token: 't',
+    key: KEY,
+    apnsEnvironment: 'production',
+    consent: { version: '2026-12-21', givenAt: null },
+  };
+
+  it('requires the consent behind a registration (Art. 7(1) GDPR)', () => {
+    const { consent: _consent, ...withoutConsent } = ok;
+    expect(registerPushDeviceBodySchema.safeParse(withoutConsent).success).toBe(false);
+    const carried = { ...ok, consent: { version: '2026-12-21', givenAt: '2026-12-20T08:00:00Z' } };
+    expect(registerPushDeviceBodySchema.safeParse(carried).success).toBe(true);
+    const bogus = { ...ok, consent: { version: '2026-12-21', givenAt: 'gestern' } };
+    expect(registerPushDeviceBodySchema.safeParse(bogus).success).toBe(false);
+  });
 
   it('accepts iOS with an APNs environment and Android without', () => {
     expect(registerPushDeviceBodySchema.safeParse(ok).success).toBe(true);
