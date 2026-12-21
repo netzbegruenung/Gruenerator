@@ -69,8 +69,8 @@ export function NotificationList({ onNavigate }: Props) {
     refresh,
     loadMore,
     markAsRead,
-    markAllAsRead,
     dismiss,
+    dismissAll,
   } = useNotifications();
 
   const handlePress = useCallback(
@@ -144,8 +144,6 @@ export function NotificationList({ onNavigate }: Props) {
     [isDark, theme, handlePress, dismiss]
   );
 
-  const hasUnread = notifications.some((n) => !n.is_read);
-
   // Nothing to report means nothing to show. A heading over the words "Keine
   // Benachrichtigungen" is two lines spent saying there is no news, in a menu
   // whose job is to be short. The separator belongs to this block, so dropping
@@ -159,15 +157,13 @@ export function NotificationList({ onNavigate }: Props) {
         <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
           Benachrichtigungen
         </Text>
-        {hasUnread && (
-          <Pressable
-            onPress={() => void markAllAsRead()}
-            style={({ pressed }) => [styles.readAllBtn, pressed && { opacity: 0.5 }]}
-            accessibilityRole="button"
-          >
-            <Text style={[styles.readAll, { color: colors.primary[600] }]}>Alle gelesen</Text>
-          </Pressable>
-        )}
+        <Pressable
+          onPress={() => void dismissAll()}
+          style={({ pressed }) => [styles.readAllBtn, pressed && { opacity: 0.5 }]}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.readAll, { color: colors.primary[600] }]}>Alle erledigt</Text>
+        </Pressable>
       </View>
 
       {isLoading && notifications.length === 0 ? (
@@ -230,7 +226,7 @@ const styles = StyleSheet.create({
   // 44pt to hit, pulled into the header's padding so the label keeps its place.
   // `hitSlop` alone did not help: Android only honours it inside the parent's
   // bounds, and this header is about 20dp tall — a near miss landed on the
-  // panel behind it and "Alle gelesen" did nothing.
+  // panel behind it and the button did nothing.
   readAllBtn: {
     minHeight: 44,
     justifyContent: 'center',
