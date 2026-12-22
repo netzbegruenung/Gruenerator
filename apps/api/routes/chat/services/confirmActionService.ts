@@ -19,6 +19,7 @@ import type {
   ConfirmActionType,
 } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { SSEWriter } from './sseHelpers.js';
+import type { ConfirmActionEvent, PersistedConfirmAction } from '@gruenerator/contracts';
 
 const log = createLogger('ChatGraphController');
 
@@ -406,6 +407,28 @@ export async function emitConfirmAction(opts: {
 /** Fresh pending-action id (backend runtime — Date.now/Math.random are fine here). */
 export function newActionId(): string {
   return `action_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/**
+ * Die Karten eines Turns, wie sie in `chat_messages.tool_results.confirmActions`
+ * liegen (#6838): Wire-Form plus Entscheidungsstand. Meist `open`; wurde eine
+ * Werkzeug-Karte schon während des Streams entschieden, steht das in Redis. Das
+ * volle `PendingAction`-Payload bleibt bewusst nur in Redis: Dokumentinhalte und
+ * Board-Zeilen gehören nicht in die Nachrichten-Metadaten.
+ *
+ * Teil-Writer ohne Karten-Log (headless Pfade) haben keine Karten beigesteuert.
+ */
+export async function persistedConfirmCards(
+  threadId: string,
+  cards: readonly ConfirmActionEvent[] | undefined
+): Promise<PersistedConfirmAction[]> {
+  return Promise.all(
+    (cards ?? []).map(async (card) => ({
+      ...card,
+      status: 'open' as const,
+      ...(await pendingActionStore.getDecision(threadId, card.actionId)),
+    }))
+  );
 }
 
 const CONFIRM_CARD_UNSUPPORTED = werkzeugFehler({

@@ -12,6 +12,52 @@ export type ConfirmActionOutcome =
   | { status: 'expired' }
   | { status: 'error'; message: string };
 
+/**
+ * Reload-Hälfte einer persistierten Bestätigungskarte (#6838): validiert die
+ * aus der Datenbank gelesene Form und füllt die Wire-Optionals mit Defaults,
+ * wie es die Live-Karte vom Emitter schon fertig bekommt. `resultUrl` wird auf
+ * relative Pfade und http(s) beschränkt — ein kaputter oder fremder DB-Wert
+ * dürfte nie als Link gerendert werden. Ungültige Karten werden verworfen
+ * (null), statt eine halb gerenderte Karte zu zeigen.
+ */
+export function normalizePersistedConfirmAction(raw: unknown): ConfirmActionData | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const card = raw as Record<string, unknown>;
+  if (typeof card.actionId !== 'string' || typeof card.type !== 'string') return null;
+  if (typeof card.title !== 'string') return null;
+  const status = card.status;
+  if (
+    status !== undefined &&
+    !['open', 'confirmed', 'rejected', 'expired'].includes(String(status))
+  ) {
+    return null;
+  }
+  const rawUrl = card.resultUrl;
+  const resultUrl = typeof rawUrl === 'string' && /^(https?:\/\/|\/)/.test(rawUrl) ? rawUrl : null;
+  const metadata = Array.isArray(card.metadata)
+    ? card.metadata.filter(
+        (m): m is { key: string; value: string } =>
+          !!m &&
+          typeof m === 'object' &&
+          typeof (m as Record<string, unknown>).key === 'string' &&
+          typeof (m as Record<string, unknown>).value === 'string'
+      )
+    : [];
+  return {
+    actionId: card.actionId,
+    type: card.type as ConfirmActionData['type'],
+    title: card.title,
+    description: typeof card.description === 'string' ? card.description : '',
+    icon: typeof card.icon === 'string' ? card.icon : 'file-text',
+    metadata,
+    confirmLabel: typeof card.confirmLabel === 'string' ? card.confirmLabel : 'Bestätigen',
+    cancelLabel: typeof card.cancelLabel === 'string' ? card.cancelLabel : 'Abbrechen',
+    threadId: typeof card.threadId === 'string' ? card.threadId : '',
+    ...(status !== undefined ? { status: status as ConfirmActionData['status'] } : {}),
+    ...(resultUrl !== null ? { resultUrl } : {}),
+  };
+}
+
 export async function confirmChatAction(
   action: ConfirmActionData,
   confirmed: boolean

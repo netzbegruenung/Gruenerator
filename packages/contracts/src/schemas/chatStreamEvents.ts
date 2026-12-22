@@ -441,6 +441,21 @@ export const confirmActionEventSchema = z.object({
 });
 export type ConfirmActionEvent = z.infer<typeof confirmActionEventSchema>;
 
+/**
+ * Eine Bestätigungskarte, wie sie in `chat_messages.tool_results` liegt
+ * (`confirmActions`): die Wire-Form des SSE-Events plus der serverseitig
+ * geführte Entscheidungsstand. `open` heißt: der Redis-Eintrag kann noch
+ * leben (TTL 5 min) — abgelaufene Karten stempelt der Lesepfad beim Laden
+ * um (`messagesController`). Die Entscheidung selbst schreibt
+ * `confirmController` nach (#6838); der Client darf sie niemals selbst
+ * persistieren.
+ */
+export const persistedConfirmActionSchema = confirmActionEventSchema.extend({
+  status: z.enum(['open', 'confirmed', 'rejected', 'expired']),
+  resultUrl: z.string().nullable().optional(),
+});
+export type PersistedConfirmAction = z.infer<typeof persistedConfirmActionSchema>;
+
 export const documentCreatedEventSchema = z.object({
   documentId: z.string(),
   title: z.string(),

@@ -131,7 +131,7 @@ function ConfirmActionCard({
   onOutcome: ConfirmOutcomeHandler;
 }) {
   const router = useRouter();
-  const { status, url, error: errorMessage } = useConfirmCard(action.actionId);
+  const { status, url, error: errorMessage } = useConfirmCard(action);
   const decide = useConfirmActionStore((s) => s.decide);
   const reset = useConfirmActionStore((s) => s.reset);
   const resultUrl = status === 'confirmed' ? (url ?? null) : null;
