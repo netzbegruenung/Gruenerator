@@ -32,6 +32,7 @@ import { aiObject } from '../ai/generate.js';
 
 import { repairPatchNumbers } from './numberStringRepair.js';
 import { paletteHint, paletteSubstitutions, withPaletteColors } from './paletteColors.js';
+import { withoutPhotoFocus } from './photoFocus.js';
 import { basicsText } from './styleguide.js';
 import { toJpegBase64 } from './toJpegBase64.js';
 import { structureOf } from './toolSchema.js';
@@ -403,8 +404,8 @@ export async function reviewSharepic(
   image: string,
   mode: SharepicReviewMode = 'draft'
 ): Promise<SharepicReviewResponse> {
-  const slides = spec.slides
-    .map((slide, s) => {
+  const slides = withoutPhotoFocus(spec)
+    .slides.map((slide, s) => {
       const { items, ...frame } = slide;
       const lines = items.map((item, i) => `  ${i}: ${JSON.stringify(item)}`).join('\n');
       return `Slide ${s}: ${JSON.stringify(frame)}\n items:\n${lines}`;

@@ -35,16 +35,17 @@ import {
   sharepicFormLabel,
   type SharepicFormId,
 } from '@gruenerator/contracts';
+import { type SharepicModel } from '@gruenerator/core/models';
 
 import { createLogger } from '../../utils/logger.js';
-import { GEMMA_31B_ON_MELIOUS_SPEED } from '../ai/gemmaHosts.js';
+import { getUsageUserId } from '../../utils/usageContext.js';
 import { aiObject, type AiObjectCall } from '../ai/generate.js';
-import { MISTRAL_5_NANO } from '../ai/models.js';
 import { getUnsplashService } from '../unsplash/UnsplashApiService.js';
+import { sharepicModelOf } from '../user/sharepicModelChoice.js';
 
 import { weekdayId } from './briefFacts.js';
 import { carouselLookProblems, holdCarouselSurface } from './carouselLook.js';
-import { carouselSeitenText } from './carouselSeiten.js';
+import { CAROUSEL_STORY_TEXT, carouselSeitenText } from './carouselSeiten.js';
 import { findStockPhotos, stockPhotoCredit, type FoundPhoto } from './catalog.js';
 import { type DatumRepair, repairDatum } from './datumRepair.js';
 import { type DraftFailure, DraftFailedError, sameFailure } from './draftFailure.js';
@@ -90,6 +91,7 @@ import {
   withPaletteColors,
 } from './paletteColors.js';
 import { ownPhotosText } from './photoAnalysis.js';
+import { textOffFaces, withoutPhotoFocus, withPhotoFocus } from './photoFocus.js';
 import { repairPhotoRefs } from './photoRefRepair.js';
 import { withoutLocale, KEEP_THE_REST, REPORT_UNMET, focusHint } from './revisionPrompt.js';
 import {
@@ -105,22 +107,11 @@ import { terminAnswerOf } from './terminGap.js';
 const log = createLogger('sharepicCreator:draft');
 
 /**
- * Gemma 4 on Melious `:speed` (infercom, DE), thinking. Measured 09.11.2026 on 15
- * briefs with reasoning on: `:balanced` went to the FI node every time (~45 tok/s,
- * median 51 s per draft, two first drafts lost their whole budget to thinking);
- * `:speed` writes ~180–270 tok/s. Without reasoning Gemma needed twice the repair
- * rounds and gave up on „Grün.“. Same price per token on both flavors.
+ * Both drafting models think: Flash was measured at this level (22.12.2026), and
+ * Gemma without reasoning needed twice the repair rounds (09.11.2026; it knows on
+ * and off only). The rescue keeps its own low setting: it is the fast way out.
  */
-export const PINNED = GEMMA_31B_ON_MELIOUS_SPEED;
-/** Gemma on Melious knows on and off only; any level is the same think (09.11.2026). */
 const REASONING = 'medium' as const;
-/** Another model for a draft Gemma could not finish — not just its other host. Keeps
- *  its own low reasoning: the rescue is the fast way out, not a second long think.
- *  Mistral 5 Nano since 19.12.2026 (was Large 4); the Balanced route's own Gemma
- *  stage would be the family that just failed, so the rescue skips it. */
-// Nur `{provider, model}`: der Katalogeintrag trägt auch `contextWindow`, das
-// in `pinned` nichts verloren hat.
-const RESCUE = { provider: MISTRAL_5_NANO.provider, model: MISTRAL_5_NANO.model } as const;
 const RESCUE_ATTEMPTS = 2;
 
 /** No slide with a background kind and typed items: nothing the person asked for went wrong. */
@@ -216,11 +207,15 @@ export function needsPrompt(args: {
   return `${args.task}${words}${args.ownPhotos.length ? `\n\n${ownPhotosText(args.ownPhotos)}` : ''}\n\n${countryHint}\n\n## Formen\n${formCatalog()}\n\n${order} ${ALTERNATIVES_NEED_MATERIAL}\n\nBevor du baust: Welche Form, für welches Land, welche Beispiele und Kapitel brauchst du, und wonach soll gesucht werden?`;
 }
 
-/** The first call itself, on the creator's pinned model. */
-export function needsCall(system: string, prompt: string): AiObjectCall<Needs> {
+/** The first call itself, on the model that drafts. */
+export function needsCall(
+  system: string,
+  prompt: string,
+  pinned: SharepicModel['ref']
+): AiObjectCall<Needs> {
   return {
     lane: 'sharepic_creator',
-    pinned: PINNED,
+    pinned,
     reasoning: REASONING,
     system,
     prompt,
@@ -243,7 +238,7 @@ export function needsCall(system: string, prompt: string): AiObjectCall<Needs> {
 export async function draftSharepic(
   prompt: string,
   defaultLocale: SharepicCreatorLocale,
-  current: SharepicSpec | null = null,
+  stored: SharepicSpec | null = null,
   ownPhotos: readonly SharepicOwnPhoto[] = [],
   /** Without them (no user) a scene becomes a colour and an illustration an icon. */
   painters: SharepicPainters = {},
@@ -276,6 +271,8 @@ export async function draftSharepic(
   sizes: readonly SharepicSize[] = sharepicSizeSchema.options
 ): Promise<SharepicDraftResponse & { offen?: string }> {
   // The brief as validation reads it: a revision's draft counts as given.
+  // The model and every comparison see the draft without what the program measured.
+  const current = stored && withoutPhotoFocus(stored);
   const given = current ? `${prompt}\n${JSON.stringify(current)}` : prompt;
   // A form picked in the UI whose material is missing would fail every attempt: ask for it instead.
   const pinned = named ? assertMaterial(named, given) : null;
@@ -294,6 +291,8 @@ export async function draftSharepic(
     ? `Aktueller Entwurf:\n${JSON.stringify(withoutLocale(current))}\n\nÄnderungswunsch:\n${prompt}${focusHint(current, focus)}\n\n${KEEP_THE_REST}${reports ? `\n${REPORT_UNMET}` : ''}${hasOwnPhoto(current) ? `\n${OWN_PHOTO_RULE}` : ''}`
     : `Auftrag:\n${prompt}`;
 
+  // The person's choice, read from the request's owner like the usage booking.
+  const model = await sharepicModelOf(getUsageUserId());
   const needs = await aiObject<Needs>(
     needsCall(
       systemPrompt(fixed ?? defaultLocale, design),
@@ -306,7 +305,8 @@ export async function draftSharepic(
         request: current ? null : request,
         prompt,
         oneSlide,
-      })
+      }),
+      model.ref
     )
   );
   if (!needs.ok) {
@@ -364,6 +364,8 @@ export async function draftSharepic(
     ownPhotos.length ? ownPhotosText(ownPhotos) : '',
     ...chapters.map(chapterText),
     chapters.includes('karussell') ? carouselSeitenText(locale, design) : '',
+    // A revision keeps the story it has.
+    !current && (form === 'karussell' || carouselToo) ? CAROUSEL_STORY_TEXT : '',
     examplesText(
       locale,
       [...new Set([...(recipe?.anlass ?? []), ...wanted.anlass])].slice(0, 3),
@@ -456,7 +458,7 @@ export async function draftSharepic(
   const draftSchema = reports ? withOffen(baseSchema) : baseSchema;
   const draftCall: AiObjectCall<Drafted> = {
     lane: 'sharepic_creator',
-    pinned: PINNED,
+    pinned: model.ref,
     system: `${systemPrompt(locale, design)}\n\n${context.join('\n\n')}${limited ? `\n\n${sizesNote(sizes)}` : ''}`,
     prompt: `${task}${colourHint}\n\n${form ? `Form: ${sharepicFormLabel(form)}${carouselToo ? ' im Karussell (2–8 Slides)' : ''} – ${FORM_RECIPES[form].wann}.\n\n` : ''}${build}`,
     toolName: 'entwurf_abgeben',
@@ -613,8 +615,10 @@ export async function draftSharepic(
   const [prev, last] = lastErrors.slice(-2);
   const repeats = failure.kind !== 'structure' && !!prev && !!last && sameFailure(prev, last);
   if (!draft.ok && !draft.cause && !photoGuard.fallback(draft.error) && !repeats) {
-    log.warn(`draft failed on ${PINNED.model}, retrying on ${RESCUE.model}: ${draft.error}`);
-    draft = await aiObject({ ...tracked, pinned: RESCUE, attempts: RESCUE_ATTEMPTS });
+    log.warn(
+      `draft failed on ${model.ref.model}, retrying on ${model.rescue.model}: ${draft.error}`
+    );
+    draft = await aiObject({ ...tracked, pinned: model.rescue, attempts: RESCUE_ATTEMPTS });
   }
   // Every attempt dropped the own photo: keep it and say so rather than fail.
   const photoKept = draft.ok ? null : photoGuard.fallback(draft.error);
@@ -861,6 +865,11 @@ export async function draftSharepic(
     ]
       .filter(Boolean)
       .join(' ') || null;
+  // Last, once every photo is settled: a revision keeps what its photos were placed by.
+  if (painters.loadPhoto) {
+    const focused = await withPhotoFocus(spec, stored, ownPhotos, painters.loadPhoto);
+    spec = current ? focused : textOffFaces(focused);
+  }
   // Unsplash counts a photo as used once it lands on a draft (API Terms).
   for (const name of new Set(photoNames(spec.slides))) {
     const location = photos.find((p) => p.filename === name)?.live?.attribution.downloadLocation;
