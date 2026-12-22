@@ -23,6 +23,7 @@ import {
   type SharepicSpec,
   type SharepicTextSide,
 } from '@gruenerator/contracts';
+import { getBrandPack } from '@gruenerator/contracts/brand';
 import sharp from 'sharp';
 
 import { createLogger } from '../../utils/logger.js';
@@ -114,9 +115,12 @@ export async function withPhotoFocus(
   for (const { background: bg } of previous?.slides ?? []) {
     if (bg.kind !== 'farbe') focus.set(bg.filename, bg.fokus ?? null);
   }
+  // `upload:N` can name another photo by now, so a kept box of one is measured again.
+  const settled = (name: string) =>
+    focus.has(name) && !(focus.get(name) && name.startsWith('upload:'));
   const open = new Set(
     spec.slides.flatMap(({ background: bg }) =>
-      bg.kind !== 'farbe' && !focus.has(bg.filename) && !isSharepicSceneRef(bg.filename)
+      bg.kind !== 'farbe' && !settled(bg.filename) && !isSharepicSceneRef(bg.filename)
         ? [bg.filename]
         : []
     )
@@ -190,10 +194,13 @@ export async function withoutGreenFaces(
 
 /** Every sharepic size is this wide. */
 const WIDTH = 1080;
-/** How far from its edge a text block reaches, as a share of the canvas: it fills about half. */
 /** A quote alone is lower: its type never grows into a headline's. */
 const QUOTE_SHARE = 0.44;
+/** How far from its edge a text block reaches, as a share of the canvas: it fills about half. */
 const TEXT_SHARE = { unten: 0.48, oben: 0.48, links: 0.6, rechts: 0.6 } as const;
+
+/** Boxes in the middle leave the photo free above them. */
+const MIDDLE_SHARE = 0.74;
 
 /** Whether the faces stay clear of a text on `side` once the composer has moved the photo. */
 function facesClear(
@@ -224,11 +231,12 @@ function facesClear(
   );
 }
 
-function slideOffFaces(slide: SharepicSlide, spec: SharepicSpec): SharepicSlide[] {
+function slideOffFaces(slide: SharepicSlide, spec: SharepicSpec, order: string): SharepicSlide[] {
   const bg = slide.background;
   if (bg.kind !== 'foto' || !bg.fokus) return [];
   if (slide.items.some((i) => i.type === 'steckbrief')) return [];
   const brand = brandIdFor(spec.locale, spec.brand);
+  const { composer } = getBrandPack(spec.locale, spec.brand);
   const [across, down] = sharepicSizeLabel(spec.format).split(':').map(Number) as [number, number];
   const height = (WIDTH * down) / across;
   const quote = slide.items.length === 1 && slide.items[0]!.type === 'zitat';
@@ -239,13 +247,22 @@ function slideOffFaces(slide: SharepicSlide, spec: SharepicSpec): SharepicSlide[
       side,
       quote && (side === 'unten' || side === 'oben') ? QUOTE_SHARE : TEXT_SHARE[side]
     );
-  // Top or bottom text follows `position`, side text its column.
-  const beside = bg.textSeite === 'links' || bg.textSeite === 'rechts';
-  const now = beside ? bg.textSeite : slide.position === 'oben' ? 'oben' : 'unten';
-  if (!beside && clear(now)) return [];
   // The Austrian poster quote always stands at the bottom.
-  const poster = brand === 'gruene-at' && slide.items.some((i) => i.type === 'zitat');
-  const sides = (['unten', 'oben'] as const).filter((s) => s !== now && !(poster && s === 'oben'));
+  const poster = composer.quoteStyle === 'poster' && slide.items.some((i) => i.type === 'zitat');
+  // Line boxes stand where `position` says, also in the middle; free text keeps its column.
+  const boxed = composer.features.zeilenboxen && !!slide.zeilenboxen;
+  const boxesOnly = boxed && !slide.items.some((i) => i.type === 'zitat' || i.type === 'frage');
+  const beside = !poster && !boxesOnly && (bg.textSeite === 'links' || bg.textSeite === 'rechts');
+  // Top or bottom text follows `position`, side text its column.
+  const now = beside ? bg.textSeite : !poster && slide.position === 'oben' ? 'oben' : 'unten';
+  const middle = boxed && !beside && slide.position === 'mitte';
+  if (middle ? facesClear(bg.fokus, height, 'unten', MIDDLE_SHARE) : !beside && clear(now))
+    return [];
+  // The person asked for this column.
+  if (beside && new RegExp(`\\b${now}\\b`, 'i').test(order) && clear(now)) return [];
+  const sides = (['unten', 'oben'] as const).filter(
+    (s) => (middle || s !== now) && !(poster && s === 'oben')
+  );
   // Also for a column no face asks for: it is half as wide and sets the type small.
   const side = sides.find(clear);
   if (side) return [{ ...slide, position: side, background: { ...bg, textSeite: side } }];
@@ -265,11 +282,12 @@ function slideOffFaces(slide: SharepicSlide, spec: SharepicSpec): SharepicSlide[
 /**
  * A first draft's text off the faces and out of a needless side column: on the other side of the photo, or, where
  * the people fill it, beside the photo. The model places the text from a
- * description of the photo and does not see where the heads are.
+ * description of the photo and does not see where the heads are. A free column
+ * the order names stays.
  */
-export function textOffFaces(spec: SharepicSpec): SharepicSpec {
+export function textOffFaces(spec: SharepicSpec, order: string): SharepicSpec {
   return spec.slides.reduce<SharepicSpec>((result, slide, i) => {
-    const [moved] = slideOffFaces(slide, result);
+    const [moved] = slideOffFaces(slide, result, order);
     if (!moved) return result;
     const next = { ...result, slides: result.slides.map((s, k) => (k === i ? moved : s)) };
     // The schema decides whether the slide's extras fit the other layout.

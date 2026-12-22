@@ -86,7 +86,8 @@ const LINE_MAX = 18;
 const MARK = /\*\*|==|\+\+/g;
 
 function headlineLines(text: string): string[] {
-  const lines = text.split(LINE.trim()).map((line) => line.trim());
+  // Only the spaced slash is a break: „24/7“ is not.
+  const lines = text.split(/\s+\/\s+/).map((line) => line.trim());
   const fits = (line: string) =>
     line.replace(MARK, '').length <= LINE_MAX && (line.match(MARK)?.length ?? 0) % 2 === 0;
   if (lines.every(fits)) return lines;
@@ -103,6 +104,16 @@ function headlineLines(text: string): string[] {
       return out;
     }, []);
 }
+
+/** The bare wording, to find a sentence of the draft in the order. */
+const wording = (text: string) =>
+  text
+    .replace(MARK, '')
+    .replaceAll(LINE, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[.!?]+$/, '')
+    .toLowerCase();
 
 type Rewrite = (text: string) => string;
 
@@ -167,8 +178,10 @@ export async function withoutInventedFirstPerson(
   source: string
 ): Promise<SharepicSpec> {
   const texts: string[] = [];
+  const order = wording(source);
   mapSpec(spec, (text) => {
-    if (FIRST_PERSON.test(text)) texts.push(text);
+    // What the order says word for word is not invented.
+    if (FIRST_PERSON.test(text) && !order.includes(wording(text))) texts.push(text);
     return text;
   });
   if (!texts.length) return spec;

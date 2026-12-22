@@ -66,16 +66,38 @@ describe('withPhotoFocus', () => {
 
   it('leaves the photos a revision already shows as they were', async () => {
     const load = vi.fn();
-    const kept = deck(onPhoto(focus(0.1)));
+    const stock = (fokus?: SharepicPhotoFocus): Slide =>
+      slide({
+        background: {
+          kind: 'foto',
+          filename: 'bus.jpg',
+          ...(fokus && { fokus: { ...fokus, foto: 'bus.jpg' } }),
+          textSeite: 'unten',
+        },
+      });
+    const kept = deck(stock(focus(0.1)));
     const revised = await withPhotoFocus(withoutPhotoFocus(kept), kept, [], load);
     expect(JSON.stringify(revised.slides[0]!.background)).toBe(
       JSON.stringify((await withPhotoFocus(kept, kept, [], load)).slides[0]!.background)
     );
-    expect(revised.slides[0]!.background).toMatchObject({ fokus: focus(0.1) });
-    expect((await withPhotoFocus(deck(slide()), deck(slide()), [], load)).slides).toEqual([
-      slide(),
-    ]);
+    expect(revised.slides[0]!.background).toMatchObject({
+      fokus: { ...focus(0.1), foto: 'bus.jpg' },
+    });
+    // An own photo from before the measuring keeps its place, too.
+    for (const old of [stock(), slide()])
+      expect((await withPhotoFocus(deck(old), deck(old), [], load)).slides).toEqual([old]);
     expect(load).not.toHaveBeenCalled();
+  });
+
+  it('measures an own photo again: its id may stand for another one now', async () => {
+    detect.mockResolvedValue([]);
+    const kept = deck(onPhoto(focus(0.1)));
+    const spec = await withPhotoFocus(kept, kept, [], async () => photo(400, 200));
+    expect(spec.slides[0]!.background).toMatchObject({ fokus: { foto: 'upload:1', aspekt: 2 } });
+    expect(spec.slides[0]!.background).not.toHaveProperty('fokus.gesicht');
+    // Unreadable, the known box is the best there is.
+    const unread = await withPhotoFocus(kept, kept, [], async () => null);
+    expect(unread.slides).toEqual(kept.slides);
   });
 
   it('keeps the draft when a photo cannot be read', async () => {
@@ -130,9 +152,9 @@ describe('faces stay undyed', () => {
   it('also when a revision washes a photo it already knew', async () => {
     const background = {
       kind: 'foto',
-      filename: 'upload:1',
+      filename: 'bus.jpg',
       textSeite: 'unten',
-      fokus: focus(0.1),
+      fokus: { ...focus(0.1), foto: 'bus.jpg' },
     } as const;
     const { fokus: _, ...plain } = background;
     const spec = await withPhotoFocus(
@@ -146,7 +168,7 @@ describe('faces stay undyed', () => {
 });
 
 describe('textOffFaces', () => {
-  const after = (s: Slide) => textOffFaces(deck(s)).slides[0]!;
+  const after = (s: Slide) => textOffFaces(deck(s), '').slides[0]!;
 
   it('leaves a face clear of the text alone', () => {
     const s = onPhoto(focus(0.1));
@@ -176,15 +198,20 @@ describe('a text column beside the photo', () => {
 
   it('becomes full-width text when no face needs the column', () => {
     const spec = deck(beside({ foto: 'upload:1', aspekt: 1.5 }));
-    expect(textOffFaces(spec).slides[0]).toMatchObject({
+    expect(textOffFaces(spec, 'Bus').slides[0]).toMatchObject({
       position: 'unten',
       background: { textSeite: 'unten' },
     });
   });
 
+  it('stays where the order names it', () => {
+    const spec = deck(beside({ foto: 'upload:1', aspekt: 1.5 }));
+    expect(textOffFaces(spec, 'Text rechts neben das Windrad')).toEqual(spec);
+  });
+
   it('stays where a tall face leaves room only at its side', () => {
     const spec = deck(beside({ ...focus(0.1, 0.8, 0.1, 0.25), aspekt: 0.8 }));
-    expect(textOffFaces(spec)).toEqual(spec);
+    expect(textOffFaces(spec, '')).toEqual(spec);
   });
 });
 
@@ -192,7 +219,33 @@ it('keeps the photo large above a short quote', () => {
   // A chin just past the middle: too low for a headline block, fine for a quote.
   const items: Slide['items'] = [{ type: 'zitat', text: 'Ein Satz.', name: 'Maxi Mustergrün' }];
   const s = { ...onPhoto({ ...focus(0, 0.68, 0.53, 0.22), aspekt: 2 }), items };
-  expect(textOffFaces(deck(s)).slides[0]).toEqual(s);
+  expect(textOffFaces(deck(s), '').slides[0]).toEqual(s);
+});
+
+it('moves line boxes off a face in the middle', () => {
+  const boxes = { zeilenboxen: true, position: 'mitte' } as const;
+  // Ends just above the middle: clear of bottom text, not of boxes in the middle.
+  const near = { ...onPhoto(focus(0.15, 0.32)), ...boxes };
+  expect(textOffFaces(deck(near), '').slides[0]).toMatchObject({ position: 'unten' });
+  const gj = textOffFaces({ ...deck(near), brand: 'gruene-jugend' }, '');
+  expect(gj.slides[0]).toMatchObject({ position: 'unten' });
+  const none = { ...onPhoto({ foto: 'upload:1', aspekt: 0.8 }), ...boxes };
+  expect(textOffFaces(deck(none), '').slides[0]).toEqual(none);
+});
+
+it('judges an Austrian quote at the bottom, whatever side the draft names', () => {
+  // Room at the left, but the poster quote runs across the foot of the photo.
+  const s = slide({
+    background: {
+      kind: 'foto',
+      filename: 'upload:1',
+      fokus: focus(0.1, 0.8, 0.7, 0.25),
+      textSeite: 'links',
+    },
+    items: [{ type: 'zitat', text: 'Ein Satz.', name: 'Maxi Mustergrün' }],
+  });
+  const spec = textOffFaces({ locale: 'de-AT', slides: [s] }, 'Text links');
+  expect(spec.slides[0]!.background.kind).toBe('foto-oben');
 });
 
 it('never offers the model the focus', () => {

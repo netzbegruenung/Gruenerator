@@ -371,8 +371,12 @@ export async function draftSharepic(
     ownPhotos.length ? ownPhotosText(ownPhotos) : '',
     ...chapters.map(chapterText),
     chapters.includes('karussell') ? carouselSeitenText(locale, design) : '',
-    // A revision keeps the story it has.
-    current ? '' : form === 'karussell' || carouselToo ? CAROUSEL_STORY_TEXT : SINGLE_IMAGE_TEXT,
+    // A revision keeps the story it has, an interview its answers word for word.
+    current || form === 'interview'
+      ? ''
+      : form === 'karussell' || carouselToo
+        ? CAROUSEL_STORY_TEXT
+        : SINGLE_IMAGE_TEXT,
     examplesText(
       locale,
       [...new Set([...(recipe?.anlass ?? []), ...wanted.anlass])].slice(0, 3),
@@ -654,7 +658,8 @@ export async function draftSharepic(
   let hinweis: string | null = null;
   const bericht: SharepicBerichtEintrag[] = [];
   // A revision's request rarely repeats the order, so there is nothing to hold it against.
-  if (!current) {
+  // An interview's answers are the person's own wording and never rephrased.
+  if (!current && form !== 'interview') {
     const checked = await withoutInventedFirstPerson(spec, prompt);
     if (checked !== spec) {
       spec = checked;
@@ -894,7 +899,7 @@ export async function draftSharepic(
       ownPhotos,
       painters.loadPhoto
     );
-    spec = current ? focused : textOffFaces(focused);
+    spec = current ? focused : textOffFaces(focused, prompt);
   }
   // Unsplash counts a photo as used once it lands on a draft (API Terms).
   for (const name of new Set(photoNames(spec.slides))) {
