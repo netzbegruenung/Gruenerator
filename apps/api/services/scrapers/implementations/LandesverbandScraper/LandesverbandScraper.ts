@@ -68,7 +68,7 @@ import { staleDocumentsFilter } from './archiveFilter.js';
 import { ContentExtractor } from './extractors/ContentExtractor.js';
 import { DateExtractor } from './extractors/DateExtractor.js';
 import { isGenericLinkText, LinkExtractor } from './extractors/LinkExtractor.js';
-import { WpApiExtractor } from './extractors/WpApiExtractor.js';
+import { findUnknownWpCategories, WpApiExtractor } from './extractors/WpApiExtractor.js';
 import { SearchOperations } from './operations/SearchOperations.js';
 import { fetchPdfDocument } from './pdfResponse.js';
 import { DocumentProcessor } from './processors/DocumentProcessor.js';
@@ -669,6 +669,15 @@ export class LandesverbandScraper extends BaseScraper {
           this.log.bind(this),
           modifiedAfter
         );
+        if (!modifiedAfter) {
+          const unknown = await findUnknownWpCategories(
+            source.baseUrl,
+            contentPath.wpApi,
+            this.#fetchUrl.bind(this)
+          );
+          result.errors += unknown.length;
+          addErrorSamples(result, ...unknown);
+        }
       } else if (contentPath.sitemapUrls && contentPath.sitemapUrls.length > 0) {
         this.log(`Using sitemap extraction for ${contentPath.type}`);
         articleLinks = await this.linkExtractor.extractLinksFromSitemaps(

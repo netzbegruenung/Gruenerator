@@ -31,7 +31,11 @@ vi.mock('../../../services/friends/friendSignals.js', () => ({
   recordFriendTurnSignals: (a: unknown) => recordFriendTurnSignals(a),
 }));
 
-vi.mock('../services/confirmActionService.js', () => ({ emitConfirmAction: vi.fn() }));
+vi.mock('../services/confirmActionService.js', () => ({
+  emitConfirmAction: vi.fn(),
+  persistedConfirmCards: async (_threadId: string, cards: readonly unknown[]) =>
+    cards.map((card) => ({ ...(card as object), status: 'open' })),
+}));
 vi.mock('../services/createTurn.js', () => ({ buildCreateTurnContext: () => '' }));
 vi.mock('../services/threadPersistenceService.js', () => ({
   discardPendingAssistantIfEmpty: vi.fn(async () => {}),
@@ -58,7 +62,7 @@ function run(intent: string, extra: Record<string, unknown> = {}, agentIdentifie
     agentConfig: { identifier: agentIdentifier },
   };
   return runPersistStage({
-    sse: { send: vi.fn(), end: vi.fn(), isEnded: () => false },
+    sse: { send: vi.fn(), end: vi.fn(), isEnded: () => false, confirmCards: [] },
     req: {},
     finalState: state,
     classifiedState: state,
@@ -153,7 +157,7 @@ describe('persist stage — „Von selbst merken"', () => {
   it('writes only after the message was saved, and sends nothing to the client', async () => {
     const { run: memoryReviewRun, deps } = reviewRun();
     persistReturns({ ok: true, messageId: 'msg1' });
-    const sse = { send: vi.fn(), end: vi.fn(), isEnded: () => false };
+    const sse = { send: vi.fn(), end: vi.fn(), isEnded: () => false, confirmCards: [] };
     await run('universal', { sse, memoryReviewRun });
 
     await vi.waitFor(() => expect(deps.review.apply).toHaveBeenCalledWith('u1', null, 't1', OPS));
@@ -186,7 +190,7 @@ describe('persist stage — „Von selbst merken"', () => {
     });
     const { run: memoryReviewRun, deps } = reviewRun(pending);
     persistReturns({ ok: true, messageId: 'msg1' });
-    const sse = { send: vi.fn(), end: vi.fn(), isEnded: () => false };
+    const sse = { send: vi.fn(), end: vi.fn(), isEnded: () => false, confirmCards: [] };
     await run('universal', { sse, memoryReviewRun });
 
     expect(events(sse)).toContain('done');
@@ -202,7 +206,7 @@ describe('persist stage — „Von selbst merken"', () => {
       throw new Error('db down');
     });
     persistReturns({ ok: true, messageId: 'msg1' });
-    const sse = { send: vi.fn(), end: vi.fn(), isEnded: () => false };
+    const sse = { send: vi.fn(), end: vi.fn(), isEnded: () => false, confirmCards: [] };
     await expect(run('universal', { sse, memoryReviewRun })).resolves.toEqual({
       status: 200,
       body: undefined,

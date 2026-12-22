@@ -189,3 +189,50 @@ describe('ConfirmActionList — geteilter Chat (nur lesen)', () => {
     expect(screen.getByText('Abgebrochen')).toBeTruthy();
   });
 });
+
+describe('ConfirmActionCard — persistierter Stand nach einem Reload (#6838)', () => {
+  const persisted = (
+    status: ConfirmActionData['status'],
+    extra: Partial<ConfirmActionData> = {}
+  ): ConfirmActionData => ({
+    ...actionOf('save_as_doc'),
+    status,
+    ...extra,
+  });
+
+  it('zeigt die bestätigte Pille mit Ergebnis-Link statt der Knöpfe', () => {
+    renderCards([persisted('confirmed', { resultUrl: '/document/doc-1' })]);
+    expect(screen.getByRole('link', { name: /Dokument öffnen/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Anlegen' })).toBeNull();
+  });
+
+  it('zeigt „Aktion abgelaufen" bei einer abgelaufenen Karte', () => {
+    renderCards([persisted('expired')]);
+    expect(screen.getByText('Aktion abgelaufen')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Anlegen' })).toBeNull();
+  });
+
+  it('zeigt „Abgebrochen" bei einer abgelehnten Karte', () => {
+    renderCards([persisted('rejected')]);
+    expect(screen.getByText('Abgebrochen')).toBeTruthy();
+  });
+
+  it('lässt eine offene persistierte Karte entscheidbar und der Store hat Vorrang', async () => {
+    const { user } = renderCards([persisted('open')]);
+    await user.click(screen.getByRole('button', { name: 'Anlegen' }));
+    expect(confirmChatAction).toHaveBeenCalled();
+    // Nach der Live-Entscheidung zeigt die Pille aus dem Store, nicht mehr die Knöpfe.
+    expect(screen.getByRole('link', { name: /Dokument öffnen/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Anlegen' })).toBeNull();
+  });
+
+  it('zählt nur offene Karten für „Alle bestätigen"', () => {
+    renderCards([
+      persisted('open', { actionId: 'a1' }),
+      persisted('confirmed', { actionId: 'a2', resultUrl: '/document/doc-2' }),
+      persisted('expired', { actionId: 'a3' }),
+    ]);
+    expect(screen.queryByRole('button', { name: /Alle bestätigen/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Anlegen' })).toHaveLength(1);
+  });
+});

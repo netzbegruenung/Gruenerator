@@ -40,6 +40,7 @@ import { clientToolResumeRejection } from './agenticLoop/clientToolRegistry.js';
 import { runClientToolLoopResume } from './agenticLoop/clientToolResume.js';
 import { sharepicTurnText } from './artifactConfirmations.js';
 import { injectImageAttachments } from './attachmentProcessingService.js';
+import { persistedConfirmCards } from './confirmActionService.js';
 import { applyCompaction, pruneMessages } from './contextPruningService.js';
 import { imageVisibility } from './imageVisibility.js';
 import { executeIntentPipeline, reportUnavailableSources } from './intentExecutionService.js';
@@ -353,6 +354,7 @@ async function runChatGraphResumeUnlocked({
         userMessageId: requestContext.userMessageId ?? null,
         userText: lastUserText(requestContext.validMessages),
         sharepicVariants,
+        confirmActions: await persistedConfirmCards(threadId, sse.confirmCards),
       });
       if (artifactPersist.discarded) sendChatWarning(sse, 'turn_discarded');
       else if (!artifactPersist.ok) sendChatWarning(sse, 'persist_failed');
@@ -643,6 +645,7 @@ async function runChatGraphResumeUnlocked({
       userText,
       ...(resumeTraceId != null && { traceId: resumeTraceId }),
       pendingMessageId: pendingId,
+      confirmActions: await persistedConfirmCards(threadId, sse.confirmCards),
     });
     if (persistOutcome.discarded) sendChatWarning(sse, 'turn_discarded');
     else if (!persistOutcome.ok) sendChatWarning(sse, 'persist_failed');

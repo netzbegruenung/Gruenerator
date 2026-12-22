@@ -63,8 +63,8 @@ export const AI_LANES = {
    * reason; the fallthrough now lands somewhere that can satisfy the mode it
    * promises.
    *
-   * Seit 19.12.2026 die Route „Speed" (Mistral 5 Nano, Ausweich Gemma `:speed`
-   * und Cortecs) — Mistral Large 4 ist aus dem Routing.
+   * Seit 19.12.2026 die Route „Speed" (Mistral 5 Nano, Ausweich Gemma
+   * bei Cortecs und Melious) — Mistral Large 4 ist aus dem Routing.
    */
   default: SPEED_ROUTE,
 
@@ -83,7 +83,7 @@ export const AI_LANES = {
   //   `bundestag_read` auf `:speed` (Entscheidung 09.11.2026, #5581): dieselben Gewichte,
   //   Median je Fenster 2,9 s statt 10,3 s, Summe über 7 Dokumente 78 s statt 238 s;
   //   `:balanced` streute von 3 bis 78 s bei gleichen Tokens. Der Chat-Loop bleibt auf `:balanced`.
-  //   Seit 18.12.2026 die Route „Speed" (Mistral 5 Nano, Ausweich ebendieses `:speed`).
+  //   Seit 18.12.2026 die Route „Speed" (Mistral 5 Nano).
   bundestag_read: SPEED_ROUTE,
   bundestag_answer: {
     provider: GEMMA_31B_PRIMARY.provider,
@@ -101,7 +101,7 @@ export const AI_LANES = {
   //   Gestaltung (decideDesign.ts): Titel, Bauchbinde, Einblendungen auf die
   //   fertige Zeitleiste. Korrekturrunde (reviseEdl.ts): Feedback in eigenen
   //   Worten → feste Ops auf den aktuellen Plan, mit Reasoning wie Stufe A.
-  //   Seit 18.12.2026 die Route „Speed" (Mistral 5 Nano, Ausweich Gemma `:speed`).
+  //   Seit 18.12.2026 die Route „Speed" (Mistral 5 Nano).
   video_ai: SPEED_ROUTE,
   // Post-Texte zum fertig gerenderten KI-Schnitt-Video (render/postTexts.ts):
   // eine Antwort mit sechs Plattformtexten, gleiche Modellwahl wie `video_ai`.
@@ -336,21 +336,14 @@ export function providerForModel(modelName = ''): ProviderName {
 export const GENERIC_FALLBACK: readonly ModelRef[] = [
   { provider: BALANCED_ROUTE.provider, model: BALANCED_ROUTE.model },
   ...BALANCED_ROUTE.fallback,
-].filter(
-  // Eine Stufe je Vertragspartner: `:speed` bei Melious ist derselbe Anbieter
-  // wie der Primär (die Route führt es für sich, der Loop und die Siblings
-  // nehmen es), und ein zweites Modell dort teilt seinen Ausfall.
-  (stage, i, all) => all.findIndex((other) => other.provider === stage.provider) === i
-);
+];
 
 /**
  * Failover order after the primary. Eine Zeile mit eigener Kette (die Routen in
  * `tierRoutes.ts`) fährt sie, sonst `GENERIC_FALLBACK`. Every stage names its
  * model. Bei der generischen Kette entfällt der Anbieter des Primärs (ein
  * zweites Modell dort teilt seinen Ausfall); eine eigene Kette hat ihre
- * Stufen selbst gewählt — Balanced führt `:speed` bei Melious hinter
- * `:balanced` bewusst, anderer Upstream —, dort entfällt nur das Ziel des
- * Primärs selbst.
+ * Stufen selbst gewählt, dort entfällt nur das Ziel des Primärs selbst.
  */
 export function laneFallback(lane: LaneId): readonly ModelRef[] {
   const row: LaneConfig = AI_LANES[lane];
