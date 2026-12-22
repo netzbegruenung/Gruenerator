@@ -102,6 +102,11 @@ export const profileUpdateBodySchema = z.object({
    * der Nachweis nach Art. 7 Abs. 1 DSGVO nicht aus der Browseruhr stammt.
    */
   ai_consent: z.boolean().optional(),
+  /**
+   * Sharepics zur Qualitätskontrolle (Einwilligung). Den Zeitstempel setzt der
+   * Server; `false` löscht zugleich alle gespeicherten Kopien.
+   */
+  sharepic_quality_consent: z.boolean().optional(),
 });
 
 /** The exact set of profile columns a client may write. */
@@ -243,6 +248,14 @@ export const userProfileSchema = z.object({
     .union([z.string(), z.date()])
     .nullish()
     .transform((value) => (value instanceof Date ? value.toISOString() : value)),
+  /** Sharepics zur Qualitätskontrolle: null = noch nicht gefragt. */
+  sharepic_quality_consent: z.boolean().nullish(),
+  /** Optional im Ausgabetyp: handgebaute Profile (Dev-Bypass, Tests) brauchen ihn nicht. */
+  sharepic_quality_consent_at: z
+    .union([z.string(), z.date()])
+    .nullish()
+    .transform((value) => (value instanceof Date ? value.toISOString() : value))
+    .optional(),
   is_admin: z.boolean().optional(),
   groups_enabled: z.boolean().default(false),
   custom_generators: z.boolean().default(false),

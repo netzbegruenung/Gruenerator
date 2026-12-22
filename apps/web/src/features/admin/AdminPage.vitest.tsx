@@ -89,6 +89,7 @@ describe('AdminPage', () => {
       'Parteitage',
       'Statistik',
       'Energie je Turn',
+      'Sharepic-Qualität',
       'Friends',
       'App-Updates',
       'Sherpa-ID',
