@@ -1,11 +1,12 @@
 import { ThreadPrimitive, useAuiState } from '@assistant-ui/react';
 import { type NotebookMessageMetadata } from '@gruenerator/chat';
-import { Check, Copy, Mail, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { Check, Copy, Mail, Shapes, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { createContext, memo, useCallback, useContext, useState } from 'react';
 
 import { GruenOMatAssistantMessage } from '../components/GruenOMatAssistantMessage';
 
 import { BOT_CONTACT_LINK_ID, type BotConfig } from './botConfig';
+import { SIMPLER_PROMPT, withoutMarkers } from './botText';
 import { postToChatbot } from './visitorFetch';
 
 type Vote = 'helpful' | 'not_helpful';
@@ -21,9 +22,6 @@ const ICON_BUTTON =
 
 /** Follow-up chips under the newest answer: the owner's suggestions nobody asked yet. */
 const FOLLOW_UPS_MAX = 3;
-
-/** The answer as plain text for the clipboard: without the source markers `[1]`. */
-const withoutMarkers = (text: string) => text.replace(/\s?\[\d+\]/g, '').trim();
 
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
@@ -109,6 +107,20 @@ function ContactButton() {
   );
 }
 
+/** Asks the same question once more, in plain language; counts as a question. */
+function SimplerButton() {
+  return (
+    <ThreadPrimitive.Suggestion
+      prompt={SIMPLER_PROMPT}
+      send
+      className="ml-1 inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-sm text-foreground hover:bg-grey-100 dark:hover:bg-grey-800"
+    >
+      <Shapes className="size-4" aria-hidden="true" />
+      Einfacher erklären
+    </ThreadPrimitive.Suggestion>
+  );
+}
+
 function FollowUps({ config }: { config: BotConfig }) {
   // A selector must return a stable value: a fresh array each call loops React (#185), so the
   // asked questions travel as one string, one per line.
@@ -166,6 +178,7 @@ function BotAssistantMessageInner() {
           <CopyButton text={text} />
           <VoteButtons config={config} />
           {unanswered && config.hasContact && <ContactButton />}
+          {!unanswered && isLast && <SimplerButton />}
         </div>
       )}
       {finished && isLast && <FollowUps config={config} />}

@@ -83,6 +83,11 @@ const BLOCK_TEXT: Partial<Record<SiteBlockType, Record<string, number>>> = {
   contact: { title: SITE_SECTION_TITLE_MAX },
   socialFeed: { title: SITE_SECTION_TITLE_MAX },
   posts: { title: SITE_SECTION_TITLE_MAX, linkLabel: SITE_ACTION_TEXT_MAX },
+  chat: {
+    title: SITE_SECTION_TITLE_MAX,
+    text: SITE_TAGLINE_MAX,
+    buttonLabel: SITE_ACTION_TEXT_MAX,
+  },
   themes: { title: SITE_SECTION_TITLE_MAX },
   actions: { title: SITE_SECTION_TITLE_MAX },
 };

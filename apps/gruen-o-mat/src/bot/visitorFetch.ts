@@ -1,18 +1,40 @@
 import { toChatbotHistory } from '@gruenerator/chat/runtime/siteChatbotHistory';
 
 import { type BotConfig } from './botConfig';
+import { SIMPLER_PROMPT } from './botText';
 
 const FALLBACK_ERROR = 'Der Chatbot ist gerade nicht verfügbar.';
 
-/** The newest question and, before it, the turns the server may use to understand a follow-up. */
+type PayloadMessage = { role?: unknown; content?: unknown };
+
+const userText = (message: PayloadMessage | undefined) =>
+  message?.role === 'user' && typeof message.content === 'string' ? message.content : null;
+
+/**
+ * The newest question and, before it, the turns the server may use to understand a follow-up.
+ * „Einfacher erklären“ is no question of its own: the question it refers to (the newest real one)
+ * goes out again, flagged `simple`, with the turns before that one.
+ */
 function questionAndHistory(body: unknown) {
-  if (typeof body !== 'string') return { question: '', history: [] };
-  const payload = JSON.parse(body) as { messages?: Array<{ role?: unknown; content?: unknown }> };
+  if (typeof body !== 'string') return { question: '', history: [], simple: false };
+  const payload = JSON.parse(body) as { messages?: PayloadMessage[] };
   const messages = payload.messages ?? [];
-  const last = messages.at(-1);
+  const newest = userText(messages.at(-1)) ?? '';
+  if (newest === SIMPLER_PROMPT) {
+    let at = messages.length - 1;
+    while (at >= 0 && [null, SIMPLER_PROMPT].includes(userText(messages[at]))) at -= 1;
+    if (at >= 0) {
+      return {
+        question: userText(messages[at]) ?? '',
+        history: toChatbotHistory(messages.slice(0, at)),
+        simple: true,
+      };
+    }
+  }
   return {
-    question: last?.role === 'user' && typeof last.content === 'string' ? last.content : '',
+    question: newest,
     history: toChatbotHistory(messages.slice(0, -1)),
+    simple: false,
   };
 }
 

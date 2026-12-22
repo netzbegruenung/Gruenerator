@@ -408,6 +408,9 @@ const buildE2EBypassAuthData = (): AuthData => {
       // dauerhaft nichts mehr prüfen. Das Gate selbst deckt AiConsentGate.vitest
       // ab, wo die Einwilligung auch wirklich fehlen kann.
       ai_consent_at: '2026-01-01T00:00:00.000Z',
+      // Aus demselben Grund entschieden statt `null`: sonst stünde nach jedem
+      // Sharepic in E2E-Läufen die Frage nach der Qualitätskontrolle im Weg.
+      sharepic_quality_consent: false,
       groups_enabled: true,
       custom_generators: true,
       database_access: true,

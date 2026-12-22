@@ -112,9 +112,10 @@ export interface AvailableChatbot {
   systemNotebookIds: string[];
 }
 
-type Verdict = { ok: true; bot: AvailableChatbot } | { ok: false; problem: SiteChatbotProblem };
+export type Verdict =
+  { ok: true; bot: AvailableChatbot } | { ok: false; problem: SiteChatbotProblem };
 
-async function judge(row: ChatbotRow): Promise<Verdict> {
+async function judge(row: ChatbotRow, opts: { trial?: boolean } = {}): Promise<Verdict> {
   if (!env.SITE_CHATBOTS_ENABLED) return { ok: false, problem: 'instance_off' };
   const ownerId = row.owner_user_id;
   if (!ownerId) return { ok: false, problem: 'not_entitled' };
@@ -129,7 +130,7 @@ async function judge(row: ChatbotRow): Promise<Verdict> {
   if (notebookIds.length === 0 && systemNotebookIds.length === 0) {
     return { ok: false, problem: 'no_notebook' };
   }
-  if (row.site_id && !(await isPublished(row.site_id)))
+  if (!opts.trial && row.site_id && !(await isPublished(row.site_id)))
     return { ok: false, problem: 'not_published' };
   return { ok: true, bot: { row, ownerId, notebookIds, systemNotebookIds } };
 }
@@ -138,6 +139,14 @@ async function judge(row: ChatbotRow): Promise<Verdict> {
 export async function chatbotProblem(row: ChatbotRow): Promise<SiteChatbotProblem | null> {
   const verdict = await judge(row);
   return verdict.ok ? null : verdict.problem;
+}
+
+/**
+ * Für den Probelauf im Editor: wie für Besucher*innen, aber auch ausgeschaltet und vor dem
+ * Veröffentlichen der Website. Quellen, Freischaltung und Einwilligung gelten genauso.
+ */
+export async function trialChatbot(row: ChatbotRow): Promise<Verdict> {
+  return judge(row, { trial: true });
 }
 
 /** Der Chatbot, wenn er eingeschaltet und antwortbereit ist, sonst null. */

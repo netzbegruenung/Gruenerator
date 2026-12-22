@@ -72,7 +72,7 @@ const Datenschutz = () => {
   return (
     <div className="page-container">
       <h1>Datenschutzerklärung</h1>
-      <p>Stand: 19. Dezember 2026</p>
+      <p>Stand: 21. Dezember 2026</p>
 
       <h2>Einleitung</h2>
       <p>
@@ -162,6 +162,9 @@ const Datenschutz = () => {
         </li>
         <li>Kommunikation und Bearbeitung von Anfragen.</li>
         <li>Statistische Reichweitenmessung (nur nach Einwilligung).</li>
+        <li>
+          Qualitätskontrolle und Verbesserung der Sharepic-Erstellung (nur nach Einwilligung).
+        </li>
       </ul>
 
       <h2>Übersicht und Erklärung der Rechtsgrundlagen</h2>
@@ -437,6 +440,10 @@ const Datenschutz = () => {
               <td>30 Tage</td>
             </tr>
             <tr>
+              <td>Sharepics zur Qualitätskontrolle (nur nach Einwilligung)</td>
+              <td>90 Tage, früher bei Löschung des Sharepics oder Widerruf</td>
+            </tr>
+            <tr>
               <td>Echtzeit-Sprachdialog (Mikrofon-/TTS-Stream)</td>
               <td>Live-Stream ohne Persistierung</td>
             </tr>
@@ -561,7 +568,8 @@ const Datenschutz = () => {
         planen“ übermitteln wir Bild bzw. Prompt zusätzlich an Melious AI GmbH, wo das Sprachmodell
         Gemma 4 die Bildelemente erkennt bzw. den Bildaufbau plant. Wir speichern die Bilder nicht
         auf unseren Servern; eine Nutzung zum KI-Training findet nicht statt. Rechtsgrundlage ist
-        Art. 6 Abs. 1 lit. b DSGVO.
+        Art. 6 Abs. 1 lit. b DSGVO. Für die Qualitätskontrolle von Sharepics (siehe unten) werden
+        hochgeladene Bilder nie verwendet.
       </p>
 
       <h3>Audio- und Videotranskription (Reel-Grünerator, Sprachaufnahme)</h3>
@@ -803,6 +811,34 @@ const Datenschutz = () => {
         Antwort (Daumen hoch/runter). Eine Weitergabe an Dritte findet nicht statt, ebenso wenig
         eine Nutzung zum KI-Training. Löschung nach 30 Tagen. Rechtsgrundlage ist Art. 6 Abs. 1 lit.
         f DSGVO (berechtigtes Interesse an der Qualitätssicherung).
+      </p>
+
+      <h3 id="sharepic-qualitaet">Sharepics zur Qualitätskontrolle (nur nach Einwilligung)</h3>
+      <p>
+        Wenn Du es erlaubst, legen wir von Sharepics, die Du im Chat erstellst, eine Kopie ab, damit
+        unsere Administrator*innen die Qualität der Entwürfe prüfen und die Sharepic-Erstellung
+        verbessern können. Gespeichert wird nur der Aufbau des Sharepics (Texte, Layout, Farben und
+        Verweise auf die verwendeten Hintergrundbilder), kein Bild. Die Ansicht in der
+        Administration zeigt nicht, wer ein Sharepic erstellt hat; die Zuordnung zu Deinem Konto
+        speichern wir nur, damit wir die Kopien bei einem Widerruf löschen können.
+      </p>
+      <p>
+        Nicht gespeichert werden Sharepics mit eigenen Fotos, Fotos aus Vorlagen, freigestellten
+        Personen und Steckbriefen sowie Sharepics aus einem temporären Chat. Stock- und KI-Bilder
+        prüfen wir vor dem Speichern auf unseren eigenen Servern mit einem Gesichtserkennungsmodell
+        (YuNet); ist darauf ein Gesicht zu sehen oder lässt sich ein Bild nicht prüfen, legen wir
+        keine Kopie an. Dabei werden keine biometrischen Merkmale gespeichert und keine Personen
+        identifiziert; das Bild verlässt unsere Server nicht. Eine Weitergabe an Dritte oder eine
+        Nutzung zum KI-Training findet nicht statt.
+      </p>
+      <p>
+        Weil Sharepics politische Meinungen erkennen lassen können, beruht die Verarbeitung auf
+        Deiner ausdrücklichen Einwilligung (Art. 6 Abs. 1 lit. a, Art. 9 Abs. 2 lit. a DSGVO). Wir
+        fragen Dich danach beim ersten Sharepic im Chat; ohne Antwort speichern wir nichts. Du
+        kannst die Einwilligung jederzeit unter Einstellungen → Datenschutz widerrufen; dann löschen
+        wir sofort alle Kopien. Liegt ein Sharepic im Papierkorb, ist seine Kopie für die
+        Administration nicht mehr sichtbar; gelöscht wird sie mit dem endgültigen Löschen des
+        Sharepics oder Deines Kontos, spätestens aber nach 90 Tagen.
       </p>
 
       <h3>Interne Nutzungsstatistik</h3>

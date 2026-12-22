@@ -1,4 +1,4 @@
-import { type SiteChatbotResponse } from '@gruenerator/contracts';
+import { DEFAULT_SITE_CHATBOT_APPEARANCE, type SiteChatbotResponse } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const m = vi.hoisted(() => ({
@@ -226,6 +226,7 @@ describe('chatbot_einrichten', () => {
       use_site_content: true,
       faq: [],
       embed_origins: [],
+      appearance: DEFAULT_SITE_CHATBOT_APPEARANCE,
     });
     expect(out).toMatchObject({ ok: true, antwortet: true });
     expect(out.note).toMatch(/antwortet unter https:\/\/grsites\.test\/anna\/chat/);
@@ -245,9 +246,17 @@ describe('chatbot_einrichten', () => {
   });
 
   it('changes only the fields it names', async () => {
-    m.get.mockResolvedValue(response({ greeting: 'Hallo!', voice: 'first_person' }));
+    const look = {
+      ...DEFAULT_SITE_CHATBOT_APPEARANCE,
+      accent: 'klee' as const,
+      launcher_bubble: true,
+    };
+    m.get.mockResolvedValue(
+      response({ greeting: 'Hallo!', voice: 'first_person', appearance: look })
+    );
     await set({ site: 'anna', modell: 'bienenelfe' });
     expect(m.set.mock.calls[0]![2]).toMatchObject({
+      appearance: look,
       embed_origins: ['https://anna.de'],
       greeting: 'Hallo!',
       voice: 'first_person',

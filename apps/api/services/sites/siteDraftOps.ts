@@ -176,6 +176,8 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
         button: block.buttonLabel,
         link: block.buttonUrl,
       };
+    case 'chat':
+      return { ...base, title: block.title, text: block.text, button: block.buttonLabel };
     case 'posts':
       // Which articles it shows comes from the blog (`blog_lesen`), not from the block.
       return {

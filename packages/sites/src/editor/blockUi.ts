@@ -12,6 +12,7 @@ import {
   FiImage,
   FiInstagram,
   FiMail,
+  FiMessageCircle,
   FiMessageSquare,
   FiUser,
   FiZap,
@@ -55,6 +56,11 @@ export const SITE_BLOCK_UI: Record<
     label: 'Aktionen',
     description: 'Kacheln, die zum Mitmachen einladen',
     icon: FiFlag,
+  },
+  chat: {
+    label: 'Chat',
+    description: 'Ein Knopf, der deinen Chatbot öffnet',
+    icon: FiMessageCircle,
   },
   callout: {
     label: 'Aufruf-Band',

@@ -7,6 +7,7 @@ import {
   type SiteDomainProblem,
   type SiteDomainStatus,
   type SiteRole,
+  type SiteChatbotAppearance,
   type SiteChatbotFaqEntry,
   type SiteChatbotModel,
   type SiteChatbotVoice,
@@ -209,6 +210,8 @@ export const chatbots = pgTable(
     // Seiten und Blog der veröffentlichten Website als Quelle (nur Website-Chatbots).
     use_site_content: boolean('use_site_content').notNull().default(false),
     faq: jsonb('faq').$type<SiteChatbotFaqEntry[]>().notNull().default([]),
+    // Farbe, Knopf und Blase; `{}` oder fehlende Felder = Vorgaben (`chatbotAppearance`).
+    appearance: jsonb('appearance').$type<Partial<SiteChatbotAppearance>>().notNull().default({}),
     // Das Notebook der Inhaber*in, in das Website und feste Antworten eingelesen werden.
     source_notebook_id: text('source_notebook_id'),
     // Quelle → Dokument und Inhalts-Hash, damit ein Abgleich nur Geändertes neu einbettet.

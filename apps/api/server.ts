@@ -81,6 +81,7 @@ import {
   LV_SOCIAL_IMAGE_DIR,
   LV_SOCIAL_IMAGE_PATH,
 } from './services/scrapers/utils/lvSocialImages.js';
+import { startSharepicQualitySweeper } from './services/sharepicQuality/sharepicQuality.js';
 import { publicBlog } from './services/sites/blog/publicBlog.js';
 import {
   answerForBot,
@@ -150,6 +151,7 @@ if (skipCluster) {
   startNotebookLinkCleanup();
   startTrashPurge();
   startTemporaryThreadSweeper();
+  startSharepicQualitySweeper();
   startPushDeviceSweeper();
   startCustomDomainCheck();
   startNotificationCleanup();
@@ -237,6 +239,7 @@ if (skipCluster) {
   startNotebookLinkCleanup();
   startTrashPurge();
   startTemporaryThreadSweeper();
+  startSharepicQualitySweeper();
   startPushDeviceSweeper();
   startCustomDomainCheck();
   startNotificationCleanup();

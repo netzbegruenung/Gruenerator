@@ -118,6 +118,8 @@ export interface AuthStore {
    * es auf den Nachweis ankommt.
    */
   setAiConsent: (granted: boolean) => Promise<boolean>;
+  /** Sharepics zur Qualitätskontrolle; `false` deletes every stored copy on the server. */
+  setSharepicQualityConsent: (granted: boolean) => Promise<boolean>;
 }
 
 // Detect browser locale for unauthenticated default. Zeitzone vor Sprache, wie
@@ -908,6 +910,33 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       console.error('[AuthStore] Error updating AI consent:', errorMessage);
       toast.error('Einwilligung konnte nicht gespeichert werden.');
+      return false;
+    }
+  },
+
+  setSharepicQualityConsent: async (granted: boolean): Promise<boolean> => {
+    try {
+      const result = await getContractsClient().userProfile.updateProfile({
+        body: { sharepic_quality_consent: granted },
+      });
+      if (result.status !== 200) {
+        throw new ApiError(result.status, `HTTP ${result.status}`);
+      }
+      const profile = result.body.profile;
+      set((state) => ({
+        user: state.user
+          ? {
+              ...state.user,
+              sharepic_quality_consent: profile?.sharepic_quality_consent ?? granted,
+              sharepic_quality_consent_at: profile?.sharepic_quality_consent_at ?? null,
+            }
+          : null,
+      }));
+      return true;
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      console.error('[AuthStore] Error updating sharepic quality consent:', errorMessage);
+      toast.error('Die Einstellung konnte nicht gespeichert werden.');
       return false;
     }
   },

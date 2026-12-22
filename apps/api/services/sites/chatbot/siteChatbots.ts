@@ -13,6 +13,8 @@ import {
   normalizeEmbedOrigin,
   SITE_CHATBOT_LIMITS,
   type SiteChatbot,
+  type SiteChatbotAppearance,
+  siteChatbotAppearanceSchema,
   type SiteChatbotDayCount,
   type SiteChatbotProblem,
   type SiteChatbotResponse,
@@ -90,6 +92,12 @@ export async function chatbotBySlugSuffix(slug: string): Promise<ChatbotRow | nu
     .where(eq(chatbots.slug_suffix, suffix))
     .limit(1);
   return rows[0] ?? null;
+}
+
+/** Das Aussehen mit Vorgaben für alles, was die Zeile (noch) nicht trägt. */
+export function chatbotAppearance(row: Pick<ChatbotRow, 'appearance'>): SiteChatbotAppearance {
+  const parsed = siteChatbotAppearanceSchema.safeParse(row.appearance);
+  return parsed.success ? parsed.data : siteChatbotAppearanceSchema.parse({});
 }
 
 export function chatbotSlug(row: Pick<ChatbotRow, 'name' | 'slug_suffix'>): string {
@@ -202,6 +210,7 @@ async function toResponse(
     use_site_content: row.use_site_content,
     faq: row.faq,
     embed_origins: row.embed_origins,
+    appearance: chatbotAppearance(row),
     url: chatbotUrl(row, site),
     site,
     problem,
@@ -383,6 +392,7 @@ function valuesOf(userId: string, settings: SiteChatbotSettings, checked: Checke
     use_site_content: settings.use_site_content,
     faq: settings.faq,
     embed_origins: checked.embedOrigins,
+    appearance: settings.appearance,
     updated_at: new Date(),
   };
 }
@@ -552,17 +562,21 @@ export async function markChatbotUnanswered(chatbotId: string): Promise<void> {
 /**
  * Bucht einen Daumen auf den heutigen Tag. Nur der Zähler, nie ein Text oder Bezug zur Frage; eine
  * Zeile ohne Fragen ist möglich (Abstimmung über Mitternacht), sie zählt in keiner Summe als Frage.
+ * Gibt die Daumen des Tages nach dieser Buchung zurück.
  */
 export async function recordChatbotVote(
   chatbotId: string,
   ownerId: string,
   vote: 'helpful' | 'not_helpful'
-): Promise<void> {
+): Promise<{ helpful: number; not_helpful: number }> {
   const helpful = vote === 'helpful' ? 1 : 0;
-  await getDrizzleInstance().execute(sql`
+  const result = await getDrizzleInstance().execute(sql`
     INSERT INTO chatbot_usage_daily (chatbot_id, day, owner_user_id, helpful, not_helpful)
     VALUES (${chatbotId}::uuid, ${BERLIN_TODAY}, ${ownerId}::uuid, ${helpful}, ${1 - helpful})
     ON CONFLICT (chatbot_id, day) DO UPDATE
       SET helpful = chatbot_usage_daily.helpful + ${helpful},
-          not_helpful = chatbot_usage_daily.not_helpful + ${1 - helpful}`);
+          not_helpful = chatbot_usage_daily.not_helpful + ${1 - helpful}
+    RETURNING helpful, not_helpful`);
+  const row = result.rows[0] as { helpful?: number; not_helpful?: number } | undefined;
+  return { helpful: Number(row?.helpful ?? 0), not_helpful: Number(row?.not_helpful ?? 0) };
 }

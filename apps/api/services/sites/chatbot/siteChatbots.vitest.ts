@@ -75,6 +75,7 @@ const SETTINGS: SiteChatbotSettings = {
   use_site_content: false,
   faq: [],
   embed_origins: [],
+  appearance: { accent: null, launcher_label: '', launcher_side: 'right', launcher_bubble: false },
 };
 
 const ROW = {
@@ -94,6 +95,7 @@ const ROW = {
   contact_url: '',
   use_site_content: false,
   faq: [],
+  appearance: {},
   source_notebook_id: null as string | null,
   source_docs: {},
   suggestions: [] as string[],

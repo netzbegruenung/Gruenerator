@@ -200,6 +200,13 @@ const SAMPLES: { [K in SampleBlockType]: SiteBlockOf<K> } = {
   },
   contact: { id: 'beispiel', type: 'contact', title: 'Kontakt', backgroundImageUrl: '' },
   posts: { id: 'beispiel', type: 'posts', title: 'Neueste Artikel', count: 3 },
+  chat: {
+    id: 'beispiel',
+    type: 'chat',
+    title: 'Frag mich',
+    text: 'Stell deine Frage. Der Chatbot antwortet aus meinen Unterlagen, mit Quellen.',
+    buttonLabel: 'Frage stellen',
+  },
 };
 
 /**
