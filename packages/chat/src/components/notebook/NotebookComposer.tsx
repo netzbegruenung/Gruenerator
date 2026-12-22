@@ -71,6 +71,8 @@ interface NotebookComposerProps {
   recipe?: Mentionable | null;
   recipeGroups?: readonly NotebookRecipeGroup[];
   onRecipeChange?: (recipe: Mentionable | null) => void;
+  /** See `GrueneratorComposer`: a page anyone can open loads no account data. */
+  publicSurface?: boolean;
 }
 
 export function NotebookComposer({
@@ -91,6 +93,7 @@ export function NotebookComposer({
   recipe = null,
   recipeGroups,
   onRecipeChange,
+  publicSurface = false,
 }: NotebookComposerProps) {
   const isRunning = useAuiState((s) => s.thread.isRunning);
   // Without a manual handler there is nothing to choose: every question goes
@@ -136,6 +139,7 @@ export function NotebookComposer({
       }
       {...(searches ? { disclaimerCompact: 'Treffer direkt aus den Quellen, ohne KI.' } : {})}
       showMentions={false}
+      publicSurface={publicSurface}
       showPlusMenu={false}
       showToolToggles={false}
       // Zwei Regler mit denselben Namen (Klein/Mittel/Ultra) standen
