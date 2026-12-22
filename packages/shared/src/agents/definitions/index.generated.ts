@@ -1407,9 +1407,9 @@ export const SYSTEM_AGENT_DEFINITIONS = [
   },
   {
     identifier: 'gruenerator-friend-social',
-    title: 'Social Media',
+    title: 'Soli',
     description:
-      'Kennt die Posts der Grünen, sagt dir, was gerade läuft, und meldet sich, wenn es einen Anlass zum Posten gibt.',
+      'Dein Social-Media-Friend: kennt die Posts der Grünen, sagt dir, was gerade läuft, und meldet sich, wenn es einen Anlass zum Posten gibt.',
     avatar: '📣',
     backgroundColor: '#316049',
     tags: ['Social Media', 'Friends'],
@@ -1418,7 +1418,7 @@ export const SYSTEM_AGENT_DEFINITIONS = [
     provider: 'mistral',
     params: { max_tokens: 6000, temperature: 0.6 },
     openingMessage:
-      'Hi! Ich bin dein Social-Media-Friend. Ich lese mit, was die Grünen auf Instagram und Facebook posten — Bund, Fraktion und Landesverbände —, und melde mich, wenn es einen Anlass zum Posten gibt.\n\nFrag mich zum Beispiel, was diese Woche gut lief, was vor einem Jahr gepostet wurde, oder lass dir einen Post im Stil eines Accounts schreiben.',
+      'Hi! Ich bin Soli, dein Social-Media-Friend. Ich lese mit, was die Grünen auf Instagram und Facebook posten — Bund, Fraktion und Landesverbände —, und melde mich, wenn es einen Anlass zum Posten gibt.\n\nFrag mich zum Beispiel, was diese Woche gut lief, was vor einem Jahr gepostet wurde, oder lass dir einen Post im Stil eines Accounts schreiben.',
     welcomeQuestion: "Worum geht's heute?",
     openingQuestions: [
       'Was haben die Grünen diese Woche gepostet?',

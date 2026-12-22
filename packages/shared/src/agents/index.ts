@@ -166,6 +166,13 @@ export {
 } from './mcpProjection.js';
 
 export {
+  FRIEND_HOP_FIGURE,
+  FRIEND_HOP_VIEWBOX,
+  FRIEND_SVG_INNER,
+  friendSvgXml,
+} from './friendFigures.js';
+
+export {
   FRIENDS,
   friendForAgent,
   getFriend,

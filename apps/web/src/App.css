@@ -32,3 +32,75 @@
     transform: translateY(-20px);
   }
 }
+
+/* A friend's animal as loading icon (FriendLoadingIcon): hops and blinks. Here
+   for the same CSP reason as the cog above. */
+.friend-loading {
+  animation: friend-hop 1.3s infinite;
+}
+.friend-loading .friend-figure-body {
+  transform-origin: 60px 112px;
+  animation: friend-squash 1.3s ease-in-out infinite;
+}
+.friend-loading .friend-figure-eyes {
+  transform-origin: 60px 65px;
+  animation: friend-blink 3.2s linear infinite;
+}
+@keyframes friend-hop {
+  0%,
+  30% {
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  52% {
+    transform: translateY(-17px);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0);
+  }
+  72%,
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes friend-squash {
+  0%,
+  14%,
+  88%,
+  100% {
+    transform: scale(1, 1);
+  }
+  28% {
+    transform: scale(1.06, 0.92);
+  }
+  42%,
+  60% {
+    transform: scale(0.97, 1.04);
+  }
+  74% {
+    transform: scale(1.07, 0.92);
+  }
+}
+@keyframes friend-blink {
+  0%,
+  44%,
+  50%,
+  100% {
+    transform: scaleY(1);
+  }
+  47% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes friend-calm {
+  50% {
+    opacity: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .friend-loading {
+    animation: friend-calm 2.4s ease-in-out infinite;
+  }
+  .friend-loading .friend-figure-body,
+  .friend-loading .friend-figure-eyes {
+    animation: none;
+  }
+}

@@ -15,6 +15,8 @@ export interface FriendDefinition {
   /** System agent that answers in the friend thread (`definitions/<agentId>.md`). */
   agentId: string;
   title: string;
+  /** Was der Friend ist; steht überall beim Namen, wo er zuerst auftaucht. */
+  subtitle: string;
   description: string;
   iconKey: AgentIconKey;
 }
@@ -23,9 +25,10 @@ export const FRIENDS = [
   {
     id: 'social',
     agentId: 'gruenerator-friend-social',
-    title: 'Social Media',
+    title: 'Soli',
+    subtitle: 'Social-Media-Friend',
     description:
-      'Kennt die Posts der Grünen, sagt dir, was gerade läuft, und meldet sich, wenn es einen Anlass zum Posten gibt.',
+      'Dein Social-Media-Friend: kennt die Posts der Grünen, sagt dir, was gerade läuft, und meldet sich, wenn es einen Anlass zum Posten gibt.',
     iconKey: 'megaphone',
   },
 ] as const satisfies readonly FriendDefinition[];

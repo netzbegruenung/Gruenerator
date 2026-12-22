@@ -61,11 +61,21 @@ type UpdateShareLinkBody = z.infer<typeof updateShareLinkSchema>;
  * Meldet Nextcloud an der Wurzel der Freigabe Anlegen, Umbenennen und
  * Verschieben (`oc:permissions` mit C, K, N, V)? Sonst ist der Haken eine
  * Zusage, die jeder Schreibversuch bricht. `null` heißt: passt.
+ *
+ * Nicht lesbare Rechte (keine Antwort, Feld fehlt) lassen den Haken ebenfalls
+ * aus, sagen aber nicht „erlaubt kein Bearbeiten": das wäre geraten.
  */
 async function checkShareWritable(
   userId: string,
   shareLinkId: string
-): Promise<{ error: string; code: 'no_write_permission'; message: string } | null> {
+): Promise<{
+  status: 400 | 502;
+  body: {
+    error: string;
+    code: 'no_write_permission' | 'permissions_unreadable';
+    message: string;
+  };
+} | null> {
   const links = await NextcloudShareManager.getShareLinks(userId);
   const link = links.find((l) => l.id === shareLinkId);
   if (!link) return null; // updateShareLink meldet das fehlende Ziel selbst (404).
@@ -79,12 +89,26 @@ async function checkShareWritable(
   } catch (err) {
     log.warn('[NextcloudApi] reading share permissions failed', { error: (err as Error).message });
   }
+  if (permissions === null) {
+    return {
+      status: 502,
+      body: {
+        error: 'Share permissions unreadable',
+        code: 'permissions_unreadable',
+        message:
+          'Die Rechte dieser Freigabe ließen sich nicht abfragen. Teste die Verbindung oder versuche es später noch einmal.',
+      },
+    };
+  }
   if (permissionsAllowWriting(permissions)) return null;
   return {
-    error: 'Share is not editable',
-    code: 'no_write_permission',
-    message:
-      'Diese Freigabe erlaubt kein Bearbeiten. Teile den Ordner in Nextcloud mit „Bearbeiten erlauben“ und verbinde den neuen Link.',
+    status: 400,
+    body: {
+      error: 'Share is not editable',
+      code: 'no_write_permission',
+      message:
+        'Diese Freigabe erlaubt kein Bearbeiten. Teile den Ordner in Nextcloud mit „Bearbeiten erlauben“ und verbinde den neuen Link.',
+    },
   };
 }
 
@@ -514,7 +538,7 @@ router.put(
         if (write_enabled) {
           const refusal = await checkShareWritable(userId, shareLinkId);
           if (refusal) {
-            res.status(400).json(refusal);
+            res.status(refusal.status).json(refusal.body);
             return;
           }
         }
