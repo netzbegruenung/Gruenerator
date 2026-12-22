@@ -8,6 +8,7 @@ import {
   FieldError,
   Input,
   toast,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import {
   connectionErrorMessage,
@@ -30,6 +31,7 @@ import useDebounce from '@/components/hooks/useDebounce';
 const GUIDE_URL = 'https://doku.gruenerator.eu/docs/guides/verbinden/gruene-wolke-einbinden';
 
 function foundText(result: ConnectionTestResult): string {
+  if (!result.success) return 'Ordner gefunden. Er ist mit einem Passwort geschützt.';
   if (result.canWrite) return 'Ordner gefunden. Der Link erlaubt Lesen und Bearbeiten.';
   if (result.canWrite === false) return 'Ordner gefunden. Der Link erlaubt Lesen.';
   return 'Ordner gefunden.';
@@ -74,6 +76,12 @@ const WolkeLinkDialog = ({ renew, onClose, onCloseAutoFocus }: WolkeLinkDialogPr
   else if (result && !result.success && !needsPassword)
     linkError = connectionErrorMessage(result.errorCode);
   const passwordError = error?.field === 'password' ? error.text : null;
+
+  let statusText = '';
+  if (checking) statusText = 'Link wird geprüft …';
+  else if (!linkError && result && (result.success || needsPassword))
+    statusText = foundText(result);
+  useAnnouncement(statusText);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -167,23 +175,23 @@ const WolkeLinkDialog = ({ renew, onClose, onCloseAutoFocus }: WolkeLinkDialogPr
               aria-invalid={linkError ? true : undefined}
               aria-describedby={linkError ? `${id}-link-error` : `${id}-link-status`}
             />
-            <div id={`${id}-link-status`} role="status" className="text-sm">
+            <div id={`${id}-link-status`} className="text-sm">
               {checking && (
                 <span className="flex items-center gap-1.5 text-muted-foreground">
                   <FiLoader aria-hidden className="size-4 shrink-0 animate-spin" />
-                  Link wird geprüft …
+                  {statusText}
                 </span>
               )}
               {!checking && !linkError && result?.success && (
                 <span className="flex items-center gap-1.5 text-primary-600 dark:text-primary-400">
                   <FiCheck aria-hidden className="size-4 shrink-0" />
-                  {foundText(result)}
+                  {statusText}
                 </span>
               )}
               {!checking && !linkError && needsPassword && (
                 <span className="flex items-center gap-1.5 text-muted-foreground">
                   <FiLock aria-hidden className="size-4 shrink-0" />
-                  Ordner gefunden. Er ist mit einem Passwort geschützt.
+                  {statusText}
                 </span>
               )}
             </div>
