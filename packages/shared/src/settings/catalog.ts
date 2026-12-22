@@ -47,6 +47,9 @@
  * herausgewandert: Websites verbindest du direkt im Notebook (Hub →
  * WordPress). Der alte Pfad `/settings/websites` leitet dorthin um
  * (PAGE_REDIRECTS in apps/web … settings/SettingsRedirect.tsx).
+ *
+ * `briefe` ist am 21.12.2026 mit `reisekosten` zu „Reisen & Briefe" zusammengelegt;
+ * der Schlüssel bleibt `reisekosten`, `/settings/briefe` leitet dorthin.
  */
 export type SettingsTab =
   | 'onboarding'
@@ -58,7 +61,6 @@ export type SettingsTab =
   | 'personalisierung'
   | 'rollen'
   | 'landesverband'
-  | 'briefe'
   | 'reisekosten'
   | 'erinnerungen'
   | 'modelle'
@@ -450,6 +452,12 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     tab: 'reisekosten',
     title: 'Deine Abrechnungen',
     description: 'Alle gespeicherten Abrechnungen, auch die im Chat erstellten',
+  },
+  {
+    id: 'reisekosten.briefkoepfe',
+    tab: 'reisekosten',
+    title: 'Briefköpfe',
+    description: 'Absender, Versandweg und eigenes Briefpapier für den PDF-Export von Briefen',
   },
   {
     // Der Schalter auch in der App (#6709); die Liste der Erinnerungen und

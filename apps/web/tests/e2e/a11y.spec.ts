@@ -1093,7 +1093,7 @@ const EINSTELLUNGEN = [
   'erinnerungen',
   'friends',
   'benachrichtigungen',
-  'briefe',
+  'reisekosten',
   'konnektoren',
   'wolke',
   'datenschutz',

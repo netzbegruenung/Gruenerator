@@ -107,21 +107,14 @@ export const TAB_NOTES: TabNote[] = [
     ],
   },
   {
-    tab: 'briefe',
-    intro:
-      'Absenderangaben für den PDF-Export von Briefen. Du kannst mehrere Briefköpfe anlegen — etwa einen für den Kreisverband und einen für die Fraktion — und beim Export auswählen, welcher oben links erscheint.',
-    extras: [
-      'Genau ein Briefkopf ist der Standard; der Export schlägt ihn vor. Löschst du den Standard, rückt automatisch ein anderer nach.',
-    ],
-  },
-  {
     tab: 'reisekosten',
     intro:
-      'Die festen Angaben für deine Reisekostenabrechnungen: Funktion, Wahl oder Beschluss, Anschrift und Telefon. Sie gelten für jede Abrechnung, im Reisekosten-Grünerator wie im Chat, der damit das Formular ausfüllt, ohne nachzufragen.',
+      'Reisekosten (experimentell) und Briefköpfe an einem Ort. Jede Zeile zeigt nur, was hinterlegt ist; geändert wird über **Bearbeiten** in einem Dialog. Die festen Angaben für Reisekostenabrechnungen (Funktion, Wahl oder Beschluss, Anschrift, Telefon) gelten für jede Abrechnung, im Reisekosten-Grünerator wie im Chat, der damit das Formular ausfüllt, ohne nachzufragen.',
     extras: [
       'IBAN und BIC stehen unter **Bankverbindung** und bleiben nur in diesem Browser; der Grünerator speichert sie nie. In Dateien aus dem Chat bleibt das Feld deshalb frei zum Eintragen.',
       'Unter **Gliederung** (experimentell) wählst du deinen Landesverband oder den Bundesverband. Der Chat füllt dann dessen Formular aus und rechnet mit dessen Sätzen. Hat die Gliederung noch kein Formular hinterlegt, kannst du dein eigenes (PDF oder Excel) hochladen; die Sätze und die Zuordnung der Felder lassen sich prüfen und korrigieren. LV-Admins hinterlegen das Formular für alle unter **Landesverband**.',
-      'Unter **Abrechnungen** geht es zu allen gespeicherten Abrechnungen, auch zu denen, die der Chat angelegt hat.',
+      'Darunter stehen deine **Abrechnungen** als Kacheln, auch die, die der Chat angelegt hat; eine Kachel öffnet die Abrechnung, die letzte legt eine neue an.',
+      'Ganz unten die **Briefköpfe** für den PDF-Export von Briefen. Du kannst mehrere anlegen, etwa für Kreisverband und Fraktion, und beim Export auswählen, welcher oben links erscheint. Genau einer ist der Standard; löschst du ihn, rückt ein anderer nach.',
     ],
   },
   {

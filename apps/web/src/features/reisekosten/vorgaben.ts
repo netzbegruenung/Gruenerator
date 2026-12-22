@@ -4,6 +4,7 @@
  * person's own while the Gliederung has none).
  */
 import {
+  reisekostenVorgabenResponseSchema,
   type FormFieldKey,
   type ReisekostenProfil,
   type ReisekostenSaetze,
@@ -35,7 +36,11 @@ type Antwort = { status: number; body: unknown };
 
 function antwort(res: Antwort, fallback: string): ReisekostenVorgabenResponse {
   if (res.status !== 200) throw new Error(fehlerText(res.body, fallback));
-  return res.body as ReisekostenVorgabenResponse;
+  // The contracts client does not check the body; an unexpected one becomes an
+  // error state here instead of a crash in every view that reads the lists.
+  const parsed = reisekostenVorgabenResponseSchema.safeParse(res.body);
+  if (!parsed.success) throw new Error(fallback);
+  return parsed.data;
 }
 
 export function dateiUrl(ebene: VorgabeEbene, gliederung?: string): string {

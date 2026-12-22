@@ -1,4 +1,3 @@
-import { computeReisekosten, emptyReisekostenState } from '@gruenerator/shared/reisekosten';
 import {
   Button,
   Empty,
@@ -17,21 +16,8 @@ import PageContainer from '../../components/common/PageContainer';
 
 import { useAbrechnungen, useDeleteAbrechnung } from './api';
 import { ExperimentHinweis } from './components/ExperimentHinweis';
+import { auszahlung, zeitraum } from './utils/abrechnung';
 import { eur } from './utils/format';
-
-import type { Abrechnung } from '@gruenerator/contracts';
-
-function auszahlung(a: Abrechnung): number {
-  // Totals need no private data; the empty address/IBAN do not change them.
-  const leer = emptyReisekostenState().stammdaten;
-  return computeReisekosten({ ...a.state, stammdaten: { ...leer, ...a.state.stammdaten } })
-    .auszahlung;
-}
-
-function zeitraum(a: Abrechnung): string {
-  const d = a.state.reise.reisebeginn.slice(0, 10);
-  return d ? new Date(`${d}T12:00:00`).toLocaleDateString('de-DE') : 'ohne Datum';
-}
 
 function ReisekostenListPageInner() {
   const navigate = useNavigate();
