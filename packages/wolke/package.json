@@ -16,8 +16,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@gruenerator/ui": "workspace:*",
-    "motion": "^15.0.3",
     "react-icons": "^5.7.0"
   },
   "devDependencies": {
@@ -29,7 +27,6 @@
     "@gruenerator/shared": "workspace:*",
     "@tanstack/react-query": "^5.104.1",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "zustand": "^5.0.0"
+    "react-dom": "^19.0.0"
   }
 }

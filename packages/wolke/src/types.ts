@@ -31,6 +31,8 @@ export interface WolkeFileItem {
   fileExtension: string;
   isSupported: boolean;
   sizeFormatted: string;
+  /** Nur Ordner: Zahl der Einträge direkt darin, sofern die Wolke sie nennt. */
+  itemCount?: number;
   lastModifiedFormatted?: string;
 }
 
@@ -48,6 +50,10 @@ export interface ConnectionTestResult {
   success: boolean;
   message?: string;
   errorCode?: ConnectionErrorCode;
+  /** Erlaubt der Link „Bearbeiten"? `null`: die Wolke sagt es nicht. */
+  canWrite?: boolean | null;
+  /** Name des freigegebenen Ordners, sofern die Wolke ihn nennt. */
+  folderName?: string | null;
 }
 
 export interface ShareLinkValidationResult {
