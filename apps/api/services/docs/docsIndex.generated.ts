@@ -998,6 +998,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
     "pageTitle": "Sharepics erstellen und bearbeiten",
+    "heading": "Im Video",
+    "anchor": "#im-video",
+    "category": "Guides",
+    "text": "Du erstellst im Chat eine Einladung zur Fahrradtour und korrigierst den Treffpunkt. Im Studio gestaltest du mit einer Vorlage und einem Fahrradsymbol die zweite Folie zur Strecke. Für die Anmeldung duplizierst du die Folie und fügst einen QR-Code mit einem Beispiellink ein. Du siehst auch, wie du die Farben anpasst, alle drei Bilder als ZIP herunterlädst und nur die Einladung als Story im Format 9:16 kopierst. Das Video hat eingeblendete Untertitel und eine mit Grünerator Voice erzeugte KI-Stimme."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
     "heading": "In der App",
     "anchor": "#in-der-app",
     "category": "Guides",
@@ -1009,7 +1017,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Karussell-Seiten ordnen",
     "anchor": "#karussell-seiten-ordnen",
     "category": "Guides",
-    "text": "Verschiebe Seiten mit den Pfeilen oberhalb der Seite. Seite duplizieren übernimmt die Gestaltung, + ergänzt eine leere Seite und Seite löschen entfernt die ausgewählte Seite."
+    "text": "Für eine zweite Folie klicke links unter Vorlagen auf ein Layout. Es wird als neue Seite hinter der aktuellen eingefügt. Über die Miniaturen unten wechselst du zwischen den Seiten. Mit den Pfeilen oberhalb einer Seite verschiebst du sie. Seite duplizieren übernimmt die Gestaltung, + ergänzt eine leere Seite und Seite löschen entfernt die ausgewählte Seite."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -3041,7 +3049,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Videoguides",
     "anchor": "",
     "category": "Guides",
-    "text": "Jedes Video dauert etwa eine Minute und zeigt eine Funktion am echten Bildschirm. Die Videos haben eingeblendete Untertitel, die Stimme ist mit Grünerator Voice KI-generiert. Zum Guide Zum Guide Zum Guide Zum Guide"
+    "text": "Jedes Video dauert etwa eine Minute und zeigt eine Funktion am echten Bildschirm. Die Videos haben eingeblendete Untertitel, die Stimme ist mit Grünerator Voice KI-generiert. Zum Guide Zum Guide Zum Guide Zum Guide Zum Guide"
   },
   {
     "url": "/docs/guides/weitere-tools/text-vertonen",
