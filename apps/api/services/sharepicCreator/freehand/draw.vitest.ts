@@ -28,6 +28,7 @@ const png = await sharp({ create: { width: 8, height: 8, channels: 3, background
   .png()
   .toBuffer();
 const url = `data:image/png;base64,${png.toString('base64')}`;
+const textOf = (html: string) => /<p>(.*)<\/p>/.exec(html)![1];
 const finding = (text: string) => JSON.stringify({ befunde: [{ slide: 1, schwer: true, text }] });
 
 const order = (texte: string[][]) => ({
@@ -53,7 +54,7 @@ describe('drawFreehand', () => {
     renderHtmlDocument.mockImplementation(async ({ html }: { html: string }) => ({
       image: url,
       bare: url,
-      texts: [{ text: html.replace(/<[^>]+>/g, '') }],
+      texts: [{ text: textOf(html) }],
     }));
   });
 
@@ -64,7 +65,7 @@ describe('drawFreehand', () => {
       most = Math.max(most, ++running);
       await new Promise((resolve) => setTimeout(resolve, 5));
       running--;
-      return { image: url, bare: url, texts: [{ text: html.replace(/<[^>]+>/g, '') }] };
+      return { image: url, bare: url, texts: [{ text: textOf(html) }] };
     });
     answers(slides('A', 'B', 'C'), ['{"befunde":[]}']);
     const { images } = await drawFreehand(order([['A'], ['B'], ['C']]));
