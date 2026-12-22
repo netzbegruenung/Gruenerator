@@ -43,6 +43,11 @@
  * `antragsgruen` und `nuudel` sind am 03.12.2026 als Abschnitte in `wolke`
  * („Wolke & Grüne Tools") aufgegangen.
  *
+ * `websites` („Meine Websites") ist am 21.12.2026 aus den Einstellungen
+ * herausgewandert: Websites verbindest du direkt im Notebook (Hub →
+ * WordPress). Der alte Pfad `/settings/websites` leitet dorthin um
+ * (PAGE_REDIRECTS in apps/web … settings/SettingsRedirect.tsx).
+ *
  * `briefe` ist am 21.12.2026 mit `reisekosten` zu „Reisen & Briefe" zusammengelegt;
  * der Schlüssel bleibt `reisekosten`, `/settings/briefe` leitet dorthin.
  */
@@ -61,7 +66,6 @@ export type SettingsTab =
   | 'modelle'
   | 'benachrichtigungen'
   | 'wolke'
-  | 'websites'
   | 'konnektoren'
   | 'nutzung'
   | 'support';

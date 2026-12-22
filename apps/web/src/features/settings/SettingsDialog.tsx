@@ -17,7 +17,6 @@ import {
   FiChevronLeft,
   FiChevronRight,
   FiCloud,
-  FiGlobe,
   FiHelpCircle,
   FiSearch,
   FiServer,
@@ -131,7 +130,6 @@ const NAV: {
   // Antragsgrün und Umfragen (nuudel) stehen seit 03.12.2026 als Abschnitte in
   // diesem Bereich; ihre alten Schlüssel leiten über TAB_ALIASES hierher.
   { value: 'wolke', label: 'Wolke & Grüne Tools', icon: FiCloud, group: 'verbindungen' },
-  { value: 'websites', label: 'Meine Websites', icon: FiGlobe, group: 'verbindungen' },
   { value: 'nutzung', label: 'Nutzung', icon: FiBarChart2, group: 'uebersicht' },
   { value: 'support', label: 'Support', icon: FiHelpCircle, group: 'uebersicht' },
 ];

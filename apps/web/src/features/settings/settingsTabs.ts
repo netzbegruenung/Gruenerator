@@ -44,7 +44,6 @@ const LOADERS: Record<SettingsTab, () => Promise<SettingsTabModule>> = {
   reisekosten: () => import('./tabs/ReisekostenTab'),
   konnektoren: () => import('./tabs/ConnectorsTab'),
   wolke: () => import('./tabs/WolkeTab'),
-  websites: () => import('./tabs/WebsitesTab'),
   datenschutz: () => import('./tabs/PrivacyTab'),
   nutzung: () => import('./tabs/UsageTab'),
   support: () => import('./tabs/SupportTab'),
