@@ -17,7 +17,6 @@ import {
   FiChevronLeft,
   FiChevronRight,
   FiCloud,
-  FiGlobe,
   FiHelpCircle,
   FiSearch,
   FiServer,
@@ -31,7 +30,6 @@ import {
   PiBank,
   PiBrain,
   PiCpu,
-  PiEnvelopeSimple,
   PiIdentificationBadge,
   PiPaintBrushBroad,
   PiRobot,
@@ -122,8 +120,7 @@ const NAV: {
     group: 'gruenerator',
   },
   { value: 'modelle', label: 'KI-Modelle', icon: PiCpu, group: 'gruenerator' },
-  { value: 'briefe', label: 'Briefe', icon: PiEnvelopeSimple, group: 'gruenerator' },
-  { value: 'reisekosten', label: 'Reisekosten', icon: PiTrain, group: 'gruenerator' },
+  { value: 'reisekosten', label: 'Reisen & Briefe', icon: PiTrain, group: 'gruenerator' },
   {
     value: 'konnektoren',
     label: 'Konnektoren',
@@ -133,7 +130,6 @@ const NAV: {
   // Antragsgrün und Umfragen (nuudel) stehen seit 03.12.2026 als Abschnitte in
   // diesem Bereich; ihre alten Schlüssel leiten über TAB_ALIASES hierher.
   { value: 'wolke', label: 'Wolke & Grüne Tools', icon: FiCloud, group: 'verbindungen' },
-  { value: 'websites', label: 'Meine Websites', icon: FiGlobe, group: 'verbindungen' },
   { value: 'nutzung', label: 'Nutzung', icon: FiBarChart2, group: 'uebersicht' },
   { value: 'support', label: 'Support', icon: FiHelpCircle, group: 'uebersicht' },
 ];

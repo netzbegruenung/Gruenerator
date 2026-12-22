@@ -27,6 +27,7 @@ import path from 'path';
 import { sanitizeFilename } from '../../utils/validation/security.js';
 import { recordOperation } from '../usage/UsageTrackingService.js';
 
+import { NoTextExtractedError } from './errors.js';
 import { joinPagesWithMarkers, type PageMarkerOptions } from './pageMarkers.js';
 
 import type { ExtractionResult } from './types.js';
@@ -164,7 +165,7 @@ export async function extractTextWithMistralOCR(
     const allText = joinOcrPages(ocrResponse.pages, options);
 
     if (!allText.trim()) {
-      throw new Error('No text extracted from document');
+      throw new NoTextExtractedError();
     }
 
     const confidence = averagePageConfidence(ocrResponse.pages);
@@ -187,6 +188,7 @@ export async function extractTextWithMistralOCR(
       },
     };
   } catch (error) {
+    if (error instanceof NoTextExtractedError) throw error;
     const errorMessage = (error as Error).message;
     console.error('[OcrService] Mistral OCR failed:', errorMessage);
     // `cause` trägt den HTTP-Status — daran erkennt der Ingest-Worker einen
@@ -249,7 +251,7 @@ export async function extractBase64WithMistralOCR(
     const allText = joinOcrPages(ocrResponse.pages, options);
 
     if (!allText.trim()) {
-      throw new Error('No text extracted from document');
+      throw new NoTextExtractedError();
     }
 
     const confidence = averagePageConfidence(ocrResponse.pages);
@@ -272,6 +274,7 @@ export async function extractBase64WithMistralOCR(
       },
     };
   } catch (error) {
+    if (error instanceof NoTextExtractedError) throw error;
     const errorMessage = (error as Error).message;
     const safeFilename = sanitizeFilename(filename, 'unknown');
     console.error('[OcrService] Mistral OCR base64 failed for %s: %s', safeFilename, errorMessage);

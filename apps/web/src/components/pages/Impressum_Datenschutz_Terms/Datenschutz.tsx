@@ -52,13 +52,27 @@
  * `apps/mobile/services/errorReporting.ts`. Ebenso um den eigenen
  * Update-Server (`services/ota/`, `apps/mobile/app.config.js`); Apps bis 1.5.4
  * fragen noch bei Expo in den USA — offen in #3904.
+ *
+ * Am 09.11.2026 um die Push-Mitteilungen der App ergänzt (Opt-in, Zustellung
+ * direkt über APNs/FCM, Inhalt je Gerät verschlüsselt): was Apple und Google
+ * sehen, steht in `apps/api/services/push/` (Kopfkommentare der Sender und
+ * `pushCrypto.ts`), die Gerätezeile in `push_devices`.
+ *
+ * Am 21.12.2026 korrigiert (#6820): Apple Inc. ist NICHT nach dem DPF
+ * zertifiziert (Teilnehmerliste geprüft, Google LLC schon), und der
+ * Apple-Entwicklervertrag bietet für APNs weder Auftragsverarbeitungs- noch
+ * Standardvertragsklauseln (die gibt es dort nur für iCloud, Anlage 4 Ziff. 3.6).
+ * Grundlage für Apple ist deshalb Art. 49 Abs. 1 lit. a, zusammen mit Art. 9
+ * Abs. 2 lit. a eingeholt im Dialog vor dem Einschalten
+ * (`apps/mobile/components/settings/PushSettingsSection.tsx`). Der Text dort
+ * und der hier müssen zusammen geändert werden.
  */
 
 const Datenschutz = () => {
   return (
     <div className="page-container">
       <h1>Datenschutzerklärung</h1>
-      <p>Stand: 16. Dezember 2026</p>
+      <p>Stand: 21. Dezember 2026</p>
 
       <h2>Einleitung</h2>
       <p>
@@ -148,6 +162,9 @@ const Datenschutz = () => {
         </li>
         <li>Kommunikation und Bearbeitung von Anfragen.</li>
         <li>Statistische Reichweitenmessung (nur nach Einwilligung).</li>
+        <li>
+          Qualitätskontrolle und Verbesserung der Sharepic-Erstellung (nur nach Einwilligung).
+        </li>
       </ul>
 
       <h2>Übersicht und Erklärung der Rechtsgrundlagen</h2>
@@ -289,7 +306,8 @@ const Datenschutz = () => {
               </td>
               <td>Deutschland (EU)</td>
               <td>
-                KI-Textmodelle sowie Bildgenerierung (FLUX.2 [klein]);{' '}
+                KI-Textmodelle, Bildgenerierung (FLUX.2 [klein]) sowie das Ausrechnen von Tabellen
+                in der App;{' '}
                 <a href="https://melious.ai/de/legal/dpa" target="_blank" rel="noopener noreferrer">
                   Auftragsverarbeitungsvertrag
                 </a>
@@ -353,13 +371,16 @@ const Datenschutz = () => {
         bzw. des Europäischen Wirtschaftsraums statt (insbesondere Deutschland, Frankreich,
         Finnland, Italien, Luxemburg, die Niederlande, Österreich, Polen und Schweden). Eine
         Übermittlung personenbezogener Daten in Drittländer außerhalb der EU/des EWR findet nicht
-        statt, mit einer Ausnahme: Ist der EU-Endpunkt von Black Forest Labs (api.eu.bfl.ai) nicht
+        statt, mit zwei Ausnahmen: Ist der EU-Endpunkt von Black Forest Labs (api.eu.bfl.ai) nicht
         erreichbar, senden wir Bildanfragen an dessen globalen Endpunkt (api.bfl.ai), der auch
         Rechenzentren in den USA nutzt. Das geschieht nur, solange der EU-Endpunkt gar nicht
-        antwortet. Sollte künftig ausnahmsweise eine Drittlandübermittlung erfolgen, geschieht dies
-        nur auf Grundlage eines Angemessenheitsbeschlusses (Art. 45 DSGVO) oder geeigneter Garantien
-        wie der EU-Standardvertragsklauseln (Art. 46 DSGVO); wir informieren Dich hierüber
-        gesondert.
+        antwortet. Und schaltest Du in der GRÜNERATOR-App Push-Mitteilungen ein, stellen Apple bzw.
+        Google (USA) sie zu, mit verschlüsseltem Inhalt (siehe „Push-Mitteilungen der
+        GRÜNERATOR-App“; für Apple nur mit Deiner ausdrücklichen Einwilligung nach Art. 49 Abs. 1
+        lit. a DSGVO). Sollte künftig ausnahmsweise eine weitere Drittlandübermittlung erfolgen,
+        geschieht dies nur auf Grundlage eines Angemessenheitsbeschlusses (Art. 45 DSGVO) oder
+        geeigneter Garantien wie der EU-Standardvertragsklauseln (Art. 46 DSGVO); wir informieren
+        Dich hierüber gesondert.
       </p>
 
       <h2>Allgemeiner Hinweis zur Löschung von Daten</h2>
@@ -417,6 +438,10 @@ const Datenschutz = () => {
             <tr>
               <td>KI-Chat-Protokolle (Langfuse, Qualitätssicherung)</td>
               <td>30 Tage</td>
+            </tr>
+            <tr>
+              <td>Sharepics zur Qualitätskontrolle (nur nach Einwilligung)</td>
+              <td>90 Tage, früher bei Löschung des Sharepics oder Widerruf</td>
             </tr>
             <tr>
               <td>Echtzeit-Sprachdialog (Mikrofon-/TTS-Stream)</td>
@@ -543,7 +568,8 @@ const Datenschutz = () => {
         planen“ übermitteln wir Bild bzw. Prompt zusätzlich an Melious AI GmbH, wo das Sprachmodell
         Gemma 4 die Bildelemente erkennt bzw. den Bildaufbau plant. Wir speichern die Bilder nicht
         auf unseren Servern; eine Nutzung zum KI-Training findet nicht statt. Rechtsgrundlage ist
-        Art. 6 Abs. 1 lit. b DSGVO.
+        Art. 6 Abs. 1 lit. b DSGVO. Für die Qualitätskontrolle von Sharepics (siehe unten) werden
+        hochgeladene Bilder nie verwendet.
       </p>
 
       <h3>Audio- und Videotranskription (Reel-Grünerator, Sprachaufnahme)</h3>
@@ -590,6 +616,18 @@ const Datenschutz = () => {
         übrigen Dienstleistern speichert Staan die Suchanfragen 25 Monate. Schicke deshalb keine
         personenbezogenen Daten Dritter als Suchanfrage. Einzelne Webseiten, die für eine Antwort
         gelesen werden, ruft GreenPT ab. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b und lit. f DSGVO.
+      </p>
+
+      <h3 id="tabellen">Tabellen im Chat auswerten</h3>
+      <p>
+        Lässt Du eine angehängte Tabelle (Excel oder CSV) im Chat ausrechnen, erzeugt der GRÜNERATOR
+        dafür Python-Code und fragt Dich vorher um Erlaubnis. Im Browser und in der Desktop-App
+        läuft der Code auf Deinem Gerät; die Tabelle verlässt es dafür nicht. In der GRÜNERATOR-App
+        läuft er auf einem Server von Melious AI GmbH (Deutschland, Rechenzentrum in der EU): dafür
+        wird die ganze Tabelle zusammen mit dem Code dorthin übermittelt, in einer abgeschotteten
+        Umgebung ohne Netzzugang verarbeitet und mit dem Ergebnis zurückgegeben. Was dabei entsteht
+        (Ergebnis, Diagramme, erzeugte Dateien), speichern wir bei der Chat-Nachricht.
+        Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.
       </p>
 
       <h3 id="antragsgruen">Antragsgrün-Seiten (experimentell)</h3>
@@ -712,6 +750,58 @@ const Datenschutz = () => {
         Behebung von Fehlern und Sicherheitslücken).
       </p>
 
+      <h3 id="push-mitteilungen">Push-Mitteilungen der GRÜNERATOR-App</h3>
+      <p>
+        Push-Mitteilungen sind in der GRÜNERATOR-App für iOS und Android ausgeschaltet. Erst wenn Du
+        sie unter „Einstellungen → Benachrichtigungen“ einschaltest und der Übermittlung im
+        folgenden Hinweis ausdrücklich zustimmst, fragt die App nach der Erlaubnis des
+        Betriebssystems und meldet das Gerät bei uns an. Wir speichern dann ein Geräte-Token des
+        Zustelldienstes, die Plattform (iOS oder Android) und einen Schlüssel, den Dein Gerät selbst
+        erzeugt hat, verknüpft mit Deinem Konto und der Anmeldesitzung, mit der Du die Mitteilungen
+        eingeschaltet hast. Welche Arten von Mitteilungen Dich erreichen, legst Du in denselben
+        Einstellungen fest.
+      </p>
+      <p>
+        Zugestellt werden Push-Mitteilungen technisch zwingend über den Dienst des jeweiligen
+        Betriebssystemherstellers: bei iOS über den Apple Push Notification service (Apple Inc.,
+        USA), bei Android über Firebase Cloud Messaging (Google LLC, USA). Einen weiteren Vermittler
+        setzen wir nicht ein. Den Inhalt jeder Mitteilung (Titel, Text und Link) verschlüsseln wir
+        vor dem Versand mit dem Schlüssel Deines Geräts (AES-256-GCM); entschlüsseln kann ihn nur
+        Dein Gerät. Apple bzw. Google erhalten deshalb nur das Geräte-Token, den Zeitpunkt,
+        technische Zustellangaben (Priorität und Gültigkeitsdauer) und den verschlüsselten Inhalt,
+        bei iOS zusätzlich den gleichbleibenden Platzhaltertext „Neue Benachrichtigung“ und eine
+        Kennung zum Gruppieren, die für jedes Gerät anders gebildet wird. Erkennbar ist für sie
+        damit, dass und wann Dein Gerät eine Mitteilung der GRÜNERATOR-App erhält, nicht aber, was
+        darin steht oder von wem sie stammt. Auf Android erzeugt das Firebase-SDK der App beim
+        Einschalten zudem eine Installationskennung, die es an Google übermittelt; beim Ausschalten
+        löschen wir das Geräte-Token auch bei Google.
+      </p>
+      <p>
+        Rechtsgrundlage ist Deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Weil schon die Nutzung
+        der GRÜNERATOR-App auf eine politische Haltung schließen lassen kann, holen wir sie als
+        ausdrückliche Einwilligung ein (Art. 9 Abs. 2 lit. a DSGVO). Als Nachweis speichern wir zur
+        Geräte-Anmeldung den Zeitpunkt Deiner Zustimmung und die Fassung des Hinweistexts. Du kannst
+        sie jederzeit widerrufen, indem Du Push in der App wieder ausschaltest; die Rechtmäßigkeit
+        der bis dahin erfolgten Verarbeitung bleibt davon unberührt. Das Speichern des Geräte-Tokens
+        und des Schlüssels auf Deinem Gerät ist für die von Dir angeforderte Push-Funktion unbedingt
+        erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG).
+      </p>
+      <p>
+        Für die Übermittlung an Google LLC in die USA stützen wir uns auf den
+        Angemessenheitsbeschluss der EU-Kommission zum EU-US Data Privacy Framework (Art. 45 DSGVO),
+        nach dem Google LLC zertifiziert ist. Apple Inc. ist nach diesem Rahmen nicht zertifiziert,
+        und für den Apple Push Notification service bietet Apple keine Standardvertragsklauseln an.
+        Die Übermittlung an Apple stützen wir deshalb auf Deine ausdrückliche Einwilligung (Art. 49
+        Abs. 1 lit. a DSGVO), die die App vor dem Einschalten einholt. Dabei weisen wir Dich auf das
+        Risiko hin: In den USA ist kein dem EU-Recht gleichwertiges Schutzniveau gesichert,
+        US-Behörden können auf die bei Apple vorliegenden Angaben zugreifen, und wirksame
+        Rechtsbehelfe stehen Dir dort möglicherweise nicht zur Verfügung. Gering halten wir dieses
+        Risiko, indem Apple nur die oben genannten Angaben erhält und nie den Inhalt einer
+        Mitteilung. Die Anmeldung des Geräts löschen wir, sobald Du Push ausschaltest, Dich
+        abmeldest, Deine Anmeldesitzung endet, Du Dein Konto löschst oder Apple bzw. Google melden,
+        dass das Geräte-Token nicht mehr gültig ist.
+      </p>
+
       <h3 id="qualitaetssicherung">Qualitätssicherung der KI-Chat-Funktion (Langfuse)</h3>
       <p>
         Zur Fehleranalyse und Qualitätssicherung der Chat-Funktion nutzen wir die selbst gehostete
@@ -721,6 +811,34 @@ const Datenschutz = () => {
         Antwort (Daumen hoch/runter). Eine Weitergabe an Dritte findet nicht statt, ebenso wenig
         eine Nutzung zum KI-Training. Löschung nach 30 Tagen. Rechtsgrundlage ist Art. 6 Abs. 1 lit.
         f DSGVO (berechtigtes Interesse an der Qualitätssicherung).
+      </p>
+
+      <h3 id="sharepic-qualitaet">Sharepics zur Qualitätskontrolle (nur nach Einwilligung)</h3>
+      <p>
+        Wenn Du es erlaubst, legen wir von Sharepics, die Du im Chat erstellst, eine Kopie ab, damit
+        unsere Administrator*innen die Qualität der Entwürfe prüfen und die Sharepic-Erstellung
+        verbessern können. Gespeichert wird nur der Aufbau des Sharepics (Texte, Layout, Farben und
+        Verweise auf die verwendeten Hintergrundbilder), kein Bild. Die Ansicht in der
+        Administration zeigt nicht, wer ein Sharepic erstellt hat; die Zuordnung zu Deinem Konto
+        speichern wir nur, damit wir die Kopien bei einem Widerruf löschen können.
+      </p>
+      <p>
+        Nicht gespeichert werden Sharepics mit eigenen Fotos, Fotos aus Vorlagen, freigestellten
+        Personen und Steckbriefen sowie Sharepics aus einem temporären Chat. Stock- und KI-Bilder
+        prüfen wir vor dem Speichern auf unseren eigenen Servern mit einem Gesichtserkennungsmodell
+        (YuNet); ist darauf ein Gesicht zu sehen oder lässt sich ein Bild nicht prüfen, legen wir
+        keine Kopie an. Dabei werden keine biometrischen Merkmale gespeichert und keine Personen
+        identifiziert; das Bild verlässt unsere Server nicht. Eine Weitergabe an Dritte oder eine
+        Nutzung zum KI-Training findet nicht statt.
+      </p>
+      <p>
+        Weil Sharepics politische Meinungen erkennen lassen können, beruht die Verarbeitung auf
+        Deiner ausdrücklichen Einwilligung (Art. 6 Abs. 1 lit. a, Art. 9 Abs. 2 lit. a DSGVO). Wir
+        fragen Dich danach beim ersten Sharepic im Chat; ohne Antwort speichern wir nichts. Du
+        kannst die Einwilligung jederzeit unter Einstellungen → Datenschutz widerrufen; dann löschen
+        wir sofort alle Kopien. Liegt ein Sharepic im Papierkorb, ist seine Kopie für die
+        Administration nicht mehr sichtbar; gelöscht wird sie mit dem endgültigen Löschen des
+        Sharepics oder Deines Kontos, spätestens aber nach 90 Tagen.
       </p>
 
       <h3>Interne Nutzungsstatistik</h3>

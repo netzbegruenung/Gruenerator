@@ -34,8 +34,12 @@ vi.mock(
   })
 );
 
-const { deleteMessagesFrom, deleteTrailingAssistant } =
-  await import('./threadPersistenceService.js');
+const {
+  deleteMessagesFrom,
+  deleteTrailingAssistant,
+  finalizeAssistantMessage,
+  recordConfirmActionDecision,
+} = await import('./threadPersistenceService.js');
 
 const A = randomUUID();
 const B = randomUUID();
@@ -259,5 +263,56 @@ describe.skipIf(!url)('threadPersistenceService author rule gegen Postgres', () 
     await expect(deleteTrailingAssistant(t.id, A)).resolves.toBe(0);
     await expect(deleteMessagesFrom(t.id, t.ids[0], A)).resolves.toBe(0);
     expect(await count(t.id)).toBe(2);
+  });
+
+  describe('confirm cards (#6838)', () => {
+    const card = (actionId: string) => ({
+      actionId,
+      type: 'save_as_doc',
+      title: 'T',
+      status: 'open',
+    });
+    const metaOf = async (id: string) =>
+      (await pool.query('SELECT tool_results FROM chat_messages WHERE id = $1', [id])).rows[0]
+        .tool_results as { intent?: string; confirmActions?: Array<Record<string, unknown>> };
+
+    it('keeps the cards from before a pause when the resumed turn is saved', async () => {
+      const t = await thread([['assistant', A]]);
+      await finalizeAssistantMessage(t.ids[0], 'x', { confirmActions: [card('a1')] });
+      await finalizeAssistantMessage(t.ids[0], 'y', {
+        intent: 'agentic',
+        confirmActions: [card('a2')],
+      });
+      const meta = await metaOf(t.ids[0]);
+      expect(meta.intent).toBe('agentic');
+      expect(meta.confirmActions?.map((c) => c.actionId)).toEqual(['a1', 'a2']);
+    });
+
+    it('adds no list to a message without cards', async () => {
+      const t = await thread([['assistant', A]]);
+      await finalizeAssistantMessage(t.ids[0], 'x', { intent: 'direct' });
+      expect(await metaOf(t.ids[0])).not.toHaveProperty('confirmActions');
+    });
+
+    it('records a decision once, on that card only', async () => {
+      const t = await thread([['assistant', A]]);
+      await finalizeAssistantMessage(t.ids[0], 'x', { confirmActions: [card('a1'), card('a2')] });
+      await recordConfirmActionDecision(t.id, A, 'a1', {
+        status: 'confirmed',
+        resultUrl: '/document/d1',
+      });
+      await recordConfirmActionDecision(t.id, A, 'a1', { status: 'expired' });
+      expect((await metaOf(t.ids[0])).confirmActions).toEqual([
+        { ...card('a1'), status: 'confirmed', resultUrl: '/document/d1' },
+        card('a2'),
+      ]);
+    });
+
+    it("leaves another person's thread alone", async () => {
+      const t = await thread([['assistant', A]]);
+      await finalizeAssistantMessage(t.ids[0], 'x', { confirmActions: [card('a1')] });
+      await recordConfirmActionDecision(t.id, B, 'a1', { status: 'confirmed' });
+      expect((await metaOf(t.ids[0])).confirmActions).toEqual([card('a1')]);
+    });
   });
 });

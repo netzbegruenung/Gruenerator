@@ -55,7 +55,6 @@ beforeEach(() => {
       pressemitteilung_examples: true,
       research: true,
     },
-    reasoningOn: false,
   });
 });
 
@@ -83,24 +82,5 @@ describe('GrueneratorComposer — switched-off search tools', () => {
     useAgentStore.setState((s) => ({ enabledTools: { ...s.enabledTools, search: false } }));
     mount(false);
     expect(screen.queryByText('Ohne Dokumentensuche')).toBeNull();
-  });
-});
-
-describe('GrueneratorComposer — „Gründlich nachdenken“', () => {
-  it('names the switch while it is on, and the × turns it off', async () => {
-    useAgentStore.setState({ reasoningOn: true });
-    const user = userEvent.setup();
-    mount();
-
-    expect(screen.getByText('Gründlich nachdenken')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Gründlich nachdenken ausschalten' }));
-
-    expect(useAgentStore.getState().reasoningOn).toBe(false);
-    expect(screen.queryByText('Gründlich nachdenken')).toBeNull();
-  });
-
-  it('shows nothing while it is off', () => {
-    mount();
-    expect(screen.queryByText('Gründlich nachdenken')).toBeNull();
   });
 });

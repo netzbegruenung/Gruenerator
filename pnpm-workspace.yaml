@@ -298,10 +298,19 @@ allowBuilds:
 # for `ZodEffects`. 3.52.1 is the latest stable; 3.53.0-rc.1 (06/2025) drops
 # the zod peer but ships the same declarations (ts-rest#852, #871, #872), and
 # the repo has had no commit since 2025-06-02 (ts-rest#797, #866).
+#
+# `domutils@3.2.2` (GHSA-42h4-gpjh-8xhf, high): `removeSubsets()` ran in quadratic
+# time, and cheerio calls it on every `.find()`. The API reads outside HTML with
+# cheerio, so a crafted page could block the event loop. The fix exists only in
+# domutils 4.1.0; there is none for 3.x, and cheerio 1.2.0 does not work with 4.
+# The patch is the 4.1.2 function, copied unchanged into the CJS and ESM build.
+# Guard: apps/api/services/scrapers/utils/domutilsRemoveSubsets.vitest.ts. Drop once
+# cheerio ships on domutils >=4.1.0, together with the ignoreGhsas entry.
 patchedDependencies:
   '@blocknote/xl-ai@0.58.0': patches/@blocknote__xl-ai@0.58.0.patch
   '@expo/config-plugins@58.0.14': patches/@expo__config-plugins@58.0.14.patch
   '@ts-rest/core@3.52.1': patches/@ts-rest__core@3.52.1.patch
+  domutils@3.2.2: patches/domutils@3.2.2.patch
   expo@58.1.3: patches/expo@58.1.3.patch
   mdast-util-gfm-autolink-literal@2.0.1: patches/mdast-util-gfm-autolink-literal@2.0.1.patch
   react-native-markdown-display@7.0.2: patches/react-native-markdown-display@7.0.2.patch
@@ -441,11 +450,35 @@ auditConfig:
     # apps/web or services/hocuspocus. A floor is impossible (no fix). Re-check
     # 2026-12-02; drop once picomatch ships a fix.
     - GHSA-fc5q-39xc-vjpf
+    # plist <5.0.1 uncontrolled recursion in the binary parser (GHSA-rwwr-mcmf-whxp).
+    # Only apps/mobile build tooling carries plist 3.1.1: @expo/config-plugins →
+    # xcode → simple-plist (prebuild) and @react-native-vector-icons/common's
+    # `rnvi-update-plist` script. Both read the project's own Info.plist, never
+    # outside input, and no app bundle loads plist. plist 5 is ESM-only while
+    # both consumers `require()` ^3, so a floor would break prebuild. Re-check
+    # 2027-01-21; drop once Expo moves to plist 5.
+    - GHSA-rwwr-mcmf-whxp
+    # domutils <=4.0.2 quadratic removeSubsets() (GHSA-42h4-gpjh-8xhf). The 3.2.2 copy
+    # behind cheerio IS reachable with outside HTML and is fixed by
+    # patches/domutils@3.2.2.patch; audit compares versions, not file contents, so it
+    # still reports it. The 2.8.0 copy is unpatched: it sits in the Docusaurus build
+    # (html-webpack-plugin → pretty-error → renderkid) and only sees our own error
+    # templates. Re-check 2027-01-22; drop once cheerio is on domutils >=4.1.0.
+    - GHSA-42h4-gpjh-8xhf
+    # domutils <=4.0.2 getFeed() multiplies media of nested feed items
+    # (GHSA-67qx-9g9r-35qr, published 2026-12-22). Not reachable: only htmlparser2
+    # re-exports it (`getFeed`, `parseFeed`), and none of our code, cheerio, css-select,
+    # @crawlee or renderkid calls either. The Monitor reads RSS with rss-parser, which
+    # does not use domutils. No fix for 3.x, and cheerio 1.2.0 does not work with 4.
+    # Re-check 2027-01-22; drop together with the entry above.
+    - GHSA-67qx-9g9r-35qr
 
 # Moved here from package.json's `pnpm.overrides`. scripts/sync-pnpm-overrides.mjs
 # and scripts/check-override-ranges.mjs read this block.
 overrides:
+  papaparse: '>=5.7.1'
   adm-zip: '>=0.6.1'
+  es-toolkit: '>=1.53.1 <2'
   '@expo/dom-webview': ~58.0.2
   '@types/react': 19.3.0
   '@types/react-dom': ^19.3.0
@@ -466,7 +499,15 @@ overrides:
   jsdom: 31.0.1
   # jsdom 31 drives parse5-parser-stream with parse5 8.1's tokenizer
   # (`flushCharacters`); the stream package only asks for ^8.0.0 and got 8.0.1.
-  parse5@>=8 <9: '>=8.1.0 <9'
+  parse5@>=8 <9: '>=8.1.1 <9'
+  # parse5 <8.1.1 DoS (GHSA-wp8c-jm64-5g84) has no fix on the 7 line, and cheerio
+  # 1.2.0 (API scrapers parsing outside HTML, Docusaurus) still asks for ^7.3.0.
+  # Lifted out of cheerio's range on purpose: parse5 8 is ESM-only and cheerio's
+  # CJS build loads it through require(esm) (Node >= 22.12). The adapters follow
+  # parse5. Drop once cheerio ships parse5 8.
+  parse5@<8: '>=8.1.1 <9'
+  parse5-htmlparser2-tree-adapter@<8: '>=8.0.2 <9'
+  parse5-parser-stream@<8: '>=8.1.1 <9'
   rollup: '>=4.59.0'
   zod@>=4 <5: '>=4.6.6 <5'
   '@types/express-serve-static-core': ^5.0.0
@@ -516,7 +557,7 @@ overrides:
   lodash: '>=4.18.0'
   '@esbuild-kit/core-utils>esbuild': ^0.25.0
   axios: '>=1.21.1'
-  postcss: '>=8.5.33'
+  postcss: '>=8.5.35'
   uuid: '>=14.0.2'
   qs: '>=6.16.1'
   proxy-addr: '>=2.0.8'
@@ -566,13 +607,15 @@ overrides:
   '@blocknote/xl-ai': ^0.58.0
   '@blocknote/xl-docx-exporter': ^0.58.0
   '@blocknote/xl-odt-exporter': ^0.58.0
-  '@assistant-ui/core': ^0.3.38
-  '@assistant-ui/store': ^0.3.25
-  '@assistant-ui/react': ^0.15.38
-  '@assistant-ui/tap': ^0.9.27
-  '@assistant-ui/react-markdown': ^0.14.26
-  '@assistant-ui/react-streamdown': ^0.3.23
+  '@assistant-ui/core': ^0.3.43
+  '@assistant-ui/store': ^0.3.26
+  '@assistant-ui/react': ^0.15.42
+  '@assistant-ui/tap': ^0.9.29
+  '@assistant-ui/react-markdown': ^0.14.29
+  '@assistant-ui/react-streamdown': ^0.3.26
   '@assistant-ui/react-native': 0.1.53
+  assistant-stream: ^0.3.62
+  assistant-cloud: ^0.3.3
   '@tiptap/core': ^3.35.2
   '@tiptap/extension-bold': ^3.35.2
   '@tiptap/extension-code': ^3.35.2

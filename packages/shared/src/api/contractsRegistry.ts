@@ -11,6 +11,7 @@ import {
   adminOffboardingContract,
   adminReportsContract,
   adminRenderBenchmarkContract,
+  adminSharepicQualityContract,
   adminStatsContract,
   adminSupportContract,
   adminVorlagenContract,
@@ -28,6 +29,7 @@ import {
   briefingContract,
   startSuggestionsContract,
   friendsContract,
+  pushContract,
   bundestagQaContract,
   canvasContract,
   chatThreadSharingContract,
@@ -91,6 +93,7 @@ import {
   sharesReadContract,
   sheetsContract,
   siteBlogContract,
+  chatbotsContract,
   unsplashContract,
   sitesContract,
   skillPromptContract,
@@ -130,6 +133,7 @@ export type ContractRegistryName =
   | 'adminOffboardingContract'
   | 'adminReportsContract'
   | 'adminRenderBenchmarkContract'
+  | 'adminSharepicQualityContract'
   | 'adminStatsContract'
   | 'adminSupportContract'
   | 'adminVorlagenContract'
@@ -147,6 +151,7 @@ export type ContractRegistryName =
   | 'briefingContract'
   | 'startSuggestionsContract'
   | 'friendsContract'
+  | 'pushContract'
   | 'bundestagQaContract'
   | 'canvasContract'
   | 'chatThreadSharingContract'
@@ -210,6 +215,7 @@ export type ContractRegistryName =
   | 'sharesReadContract'
   | 'sheetsContract'
   | 'siteBlogContract'
+  | 'chatbotsContract'
   | 'unsplashContract'
   | 'sitesContract'
   | 'skillPromptContract'
@@ -245,6 +251,7 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   adminOffboardingContract,
   adminReportsContract,
   adminRenderBenchmarkContract,
+  adminSharepicQualityContract,
   adminStatsContract,
   adminSupportContract,
   adminVorlagenContract,
@@ -262,6 +269,7 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   briefingContract,
   startSuggestionsContract,
   friendsContract,
+  pushContract,
   bundestagQaContract,
   canvasContract,
   chatThreadSharingContract,
@@ -325,6 +333,7 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   sharesReadContract,
   sheetsContract,
   siteBlogContract,
+  chatbotsContract,
   unsplashContract,
   sitesContract,
   skillPromptContract,

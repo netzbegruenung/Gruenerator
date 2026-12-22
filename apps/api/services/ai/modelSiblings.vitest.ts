@@ -14,8 +14,6 @@ function markSlow(provider: string, model: string): void {
   recordSlowVerdict(provider, model, 'test');
 }
 
-const SPEED = 'gemma-4-31b:speed';
-
 describe('modelSiblings', () => {
   beforeEach(() => {
     _resetModelHealthForTests();
@@ -27,17 +25,8 @@ describe('modelSiblings', () => {
     expect(pickHealthyTarget('melious', 'gemma-4-31b:balanced')).toBeNull();
   });
 
-  it('ein zäher :balanced geht an :speed — dieselben Gewichte, anderer Upstream', () => {
+  it('ein zäher :balanced geht an Cortecs — dieselben Gewichte, anderer Host', () => {
     markSlow('melious', 'gemma-4-31b:balanced');
-    expect(pickHealthyTarget('melious', 'gemma-4-31b:balanced')).toEqual({
-      provider: 'melious',
-      model: SPEED,
-    });
-  });
-
-  it('ist :speed selbst zäh, greift die Kette: zuerst Cortecs', () => {
-    markSlow('melious', 'gemma-4-31b:balanced');
-    markSlow('melious', SPEED);
     expect(pickHealthyTarget('melious', 'gemma-4-31b:balanced')).toEqual({
       provider: 'cortecs',
       model: 'gemma-4-31b-it',
@@ -46,7 +35,6 @@ describe('modelSiblings', () => {
 
   it('ist auch Cortecs zäh, bleibt Mistral', () => {
     markSlow('melious', 'gemma-4-31b:balanced');
-    markSlow('melious', SPEED);
     markSlow('cortecs', 'gemma-4-31b-it');
     expect(pickHealthyTarget('melious', 'gemma-4-31b:balanced')).toEqual({
       provider: 'mistral',
@@ -71,7 +59,6 @@ describe('modelSiblings', () => {
   it('ein nicht konfigurierter Anbieter wird übersprungen', () => {
     configured.delete('cortecs');
     markSlow('melious', 'gemma-4-31b:balanced');
-    markSlow('melious', SPEED);
     expect(pickHealthyTarget('melious', 'gemma-4-31b:balanced')).toEqual({
       provider: 'mistral',
       model: 'mistral-5-nano',
@@ -80,7 +67,6 @@ describe('modelSiblings', () => {
 
   it('ist alles zäh, bleibt es beim Primär — langsam schlägt gar nicht', () => {
     markSlow('melious', 'gemma-4-31b:balanced');
-    markSlow('melious', SPEED);
     markSlow('cortecs', 'gemma-4-31b-it');
     markSlow('mistral', 'mistral-5-nano');
     expect(pickHealthyTarget('melious', 'gemma-4-31b:balanced')).toBeNull();

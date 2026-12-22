@@ -42,6 +42,7 @@ const ICON_MAP: Record<ConfirmActionData['type'], IoniconsIconName> = {
   create_antragsgruen_motion: 'clipboard-outline',
   set_antragsgruen_agenda: 'list-outline',
   edit_doc_text: 'create-outline',
+  wolke_reorganize: 'folder-open-outline',
 };
 
 /**
@@ -130,7 +131,7 @@ function ConfirmActionCard({
   onOutcome: ConfirmOutcomeHandler;
 }) {
   const router = useRouter();
-  const { status, url, error: errorMessage } = useConfirmCard(action.actionId);
+  const { status, url, error: errorMessage } = useConfirmCard(action);
   const decide = useConfirmActionStore((s) => s.decide);
   const reset = useConfirmActionStore((s) => s.reset);
   const resultUrl = status === 'confirmed' ? (url ?? null) : null;

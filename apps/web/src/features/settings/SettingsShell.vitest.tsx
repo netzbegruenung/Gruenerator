@@ -234,15 +234,15 @@ describe('Einstellungen schmal', () => {
     useSettingsDialogStore.getState().openSettings();
     renderWithProviders(<SettingsDialog />);
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Briefe' }));
-    expect(screen.getByRole('region', { name: 'Briefe' })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Reisen & Briefe' }));
+    expect(screen.getByRole('region', { name: 'Reisen & Briefe' })).toBeInTheDocument();
 
     expect(screen.getByRole('button', { name: 'Zurück zu allen Bereichen' })).toHaveFocus();
 
     await userEvent.click(screen.getByRole('button', { name: 'Zurück zu allen Bereichen' }));
     expect(screen.getByRole('navigation', { name: 'Bereiche' })).toBeVisible();
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Briefe' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Reisen & Briefe' })).toHaveFocus();
   });
 
   it('führt den Fokus nach, wenn ein Reiter selbst den Bereich wechselt', async () => {

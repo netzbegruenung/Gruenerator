@@ -48,6 +48,10 @@ export function toUserProfile(row: ProfileSelectModel): UserProfile {
       tts_voice_id: row.tts_voice_id as TtsVoiceId,
     }),
     ai_consent_at: row.ai_consent_at ? row.ai_consent_at.toISOString() : null,
+    sharepic_quality_consent: row.sharepic_quality_consent,
+    sharepic_quality_consent_at: row.sharepic_quality_consent_at
+      ? row.sharepic_quality_consent_at.toISOString()
+      : null,
     ...(row.custom_prompt != null && { custom_prompt: row.custom_prompt }),
 
     // Feature flags — all have DB defaults so they are non-null

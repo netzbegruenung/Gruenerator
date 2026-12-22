@@ -73,6 +73,7 @@ import { startExplainableImageWorker } from './services/explainables/explainable
 import { startFriendWorker } from './services/friends/friendWorker.js';
 import { startNotificationCleanup } from './services/notifications/notificationCleanupService.js';
 import { startPodcastWorker } from './services/podcasts/podcastWorker.js';
+import { startPushDeviceSweeper } from './services/push/pushDeviceSweeper.js';
 import { startRecurringTaskWorker } from './services/recurringTasks/recurringTaskWorker.js';
 import { startDeepResearchCleanup } from './services/research/deepAgent/resumableRuns.js';
 import { startContentSyncDispatcher } from './services/scrapers/contentSyncDispatcher.js';
@@ -80,7 +81,16 @@ import {
   LV_SOCIAL_IMAGE_DIR,
   LV_SOCIAL_IMAGE_PATH,
 } from './services/scrapers/utils/lvSocialImages.js';
+import { startSharepicQualitySweeper } from './services/sharepicQuality/sharepicQuality.js';
 import { publicBlog } from './services/sites/blog/publicBlog.js';
+import {
+  answerForBot,
+  answerForHandle,
+  botPageBySlug,
+  chatbotViewForHandle,
+  voteForBot,
+  voteForHandle,
+} from './services/sites/chatbot/publicChatbot.js';
 import {
   customHostnameForHandle,
   lookupCustomHost,
@@ -141,6 +151,8 @@ if (skipCluster) {
   startNotebookLinkCleanup();
   startTrashPurge();
   startTemporaryThreadSweeper();
+  startSharepicQualitySweeper();
+  startPushDeviceSweeper();
   startCustomDomainCheck();
   startNotificationCleanup();
   startDeepResearchCleanup();
@@ -227,6 +239,8 @@ if (skipCluster) {
   startNotebookLinkCleanup();
   startTrashPurge();
   startTemporaryThreadSweeper();
+  startSharepicQualitySweeper();
+  startPushDeviceSweeper();
   startCustomDomainCheck();
   startNotificationCleanup();
   startDeepResearchCleanup();
@@ -295,6 +309,14 @@ async function startWorker(): Promise<void> {
               blog: publicBlog,
               unsplashCredits,
               loadPreview: loadSitePreview,
+              chatbot: {
+                view: chatbotViewForHandle,
+                answer: answerForHandle,
+                bySlug: botPageBySlug,
+                answerBot: answerForBot,
+                vote: voteForHandle,
+                voteBot: voteForBot,
+              },
               // The web and desktop apps frame the draft preview on the overview tiles. ASCII
               // only: the list spells umlaut domains both ways, and a header carries punycode.
               previewFrameAncestors: getCorsOrigins(isDevelopment).filter((o) =>

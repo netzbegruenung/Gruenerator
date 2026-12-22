@@ -24,7 +24,8 @@ function setSession(next: Record<string, unknown>) {
   act(() => hoisted.listeners.forEach((l) => l()));
 }
 
-vi.mock('../hooks/useSite', () => ({
+vi.mock('../hooks/useSite', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   useSite: () => hoisted.site.current,
   useSiteByHandle: () => hoisted.site.current,
   useSiteLocale: () => 'de-DE',

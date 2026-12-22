@@ -32,6 +32,7 @@ export interface StoredShareLink {
   base_url: string | null;
   is_active: boolean;
   mcp_enabled?: boolean;
+  write_enabled?: boolean;
   created_at: string;
   updated_at?: string | undefined;
   share_link_enc: string;
@@ -46,6 +47,7 @@ interface PlainStoredShareLink {
   base_url: string | null;
   is_active: boolean;
   mcp_enabled?: boolean;
+  write_enabled?: boolean;
   created_at: string;
   updated_at?: string | undefined;
   share_link: string;
@@ -89,6 +91,7 @@ function decodeEntry(entry: RawEntry): NextcloudShareLink {
     password: entry.password_enc ? decryptOrNull(entry.password_enc) : plainOrNull(entry.password),
     is_active: entry.is_active ?? true,
     mcp_enabled: entry.mcp_enabled === true,
+    write_enabled: entry.write_enabled === true,
     created_at: entry.created_at ?? new Date(0).toISOString(),
     ...(entry.updated_at ? { updated_at: entry.updated_at } : {}),
   };
@@ -140,6 +143,7 @@ export function encodeShareLinks(links: NextcloudShareLink[], keep: unknown[] = 
       base_url: link.base_url,
       is_active: link.is_active,
       mcp_enabled: link.mcp_enabled,
+      write_enabled: link.write_enabled,
       created_at: link.created_at,
       ...(link.updated_at ? { updated_at: link.updated_at } : {}),
       share_link: link.share_link,
@@ -154,6 +158,7 @@ export function encodeShareLinks(links: NextcloudShareLink[], keep: unknown[] = 
     base_url: link.base_url,
     is_active: link.is_active,
     mcp_enabled: link.mcp_enabled,
+    write_enabled: link.write_enabled,
     created_at: link.created_at,
     ...(link.updated_at ? { updated_at: link.updated_at } : {}),
     share_link_enc: encryptCredential(link.share_link),

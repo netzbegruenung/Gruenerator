@@ -395,6 +395,9 @@ export const confirmActionTypeSchema = z.enum([
   // Karte des `edit_document_text`-Werkzeugs (12/2026), additiv: Vorher/Nachher mit
   // „Übernehmen"/„Verwerfen". Nur an Clients, die ihn in `confirmActions` melden.
   'edit_doc_text',
+  // Karte des `cloud_files`-Werkzeugs (12/2026), additiv: Wolke-Ordner umbenennen,
+  // verschieben und aufräumen, als Liste der Schritte. Nur an Clients, die ihn melden.
+  'wolke_reorganize',
 ]);
 export type ConfirmActionType = z.infer<typeof confirmActionTypeSchema>;
 
@@ -437,6 +440,21 @@ export const confirmActionEventSchema = z.object({
   threadId: z.string().optional(),
 });
 export type ConfirmActionEvent = z.infer<typeof confirmActionEventSchema>;
+
+/**
+ * Eine Bestätigungskarte, wie sie in `chat_messages.tool_results` liegt
+ * (`confirmActions`): die Wire-Form des SSE-Events plus der serverseitig
+ * geführte Entscheidungsstand. `open` heißt: der Redis-Eintrag kann noch
+ * leben (TTL 5 min) — abgelaufene Karten stempelt der Lesepfad beim Laden
+ * um (`messagesController`). Die Entscheidung selbst schreibt
+ * `confirmController` nach (#6838); der Client darf sie niemals selbst
+ * persistieren.
+ */
+export const persistedConfirmActionSchema = confirmActionEventSchema.extend({
+  status: z.enum(['open', 'confirmed', 'rejected', 'expired']),
+  resultUrl: z.string().nullable().optional(),
+});
+export type PersistedConfirmAction = z.infer<typeof persistedConfirmActionSchema>;
 
 export const documentCreatedEventSchema = z.object({
   documentId: z.string(),

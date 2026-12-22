@@ -158,11 +158,16 @@ interface AgentState {
    * thread body hold still while this is set. Written only by ChatThreadRouting.
    */
   threadRoutePending: boolean;
+  /**
+   * The thread the URL names could not be opened because of a network or
+   * server error — not because it is gone. The URL stays; the banner offers a
+   * retry. Written only by ChatThreadRouting.
+   */
+  threadRouteError: boolean;
+  /** Bumped to make ChatThreadRouting try the URL's thread again. */
+  threadRouteRetry: number;
   threadMode: ThreadMode;
   searchMode: SearchMode;
-  /** „Gründlich nachdenken“ im Composer (`REASONING_TOGGLE`). Nicht persistiert,
-   *  wie die Werkzeug-Schalter; die dauerhafte Wahl liegt in den Einstellungen. */
-  reasoningOn: boolean;
   /**
    * Notebook retrieval depth. A preference, not a filter: it says how much work
    * an answer is worth to you, which does not change per notebook, so unlike the
@@ -220,7 +225,6 @@ interface AgentState {
    *  an abandoned draft's pin out of unrelated pre-existing threads. */
   mintThreadFromDraft: (threadId: string) => void;
   toggleTool: (tool: ToolKey) => void;
-  setReasoningOn: (on: boolean) => void;
   setAllTools: (enabled: boolean) => void;
   setSelectedNotebook: (notebookId: string) => void;
   setPendingMessage: (message: string | null) => void;
@@ -231,6 +235,8 @@ interface AgentState {
   setPendingInitialAssistantMessage: (message: string | null) => void;
   setChatViewMode: (mode: 'overview' | 'thread') => void;
   setThreadRoutePending: (pending: boolean) => void;
+  setThreadRouteError: (failed: boolean) => void;
+  retryThreadRoute: () => void;
   setThreadMode: (mode: ThreadMode) => void;
   setSearchMode: (mode: SearchMode) => void;
   setNotebookDepth: (depth: NotebookDepth) => void;
@@ -319,9 +325,10 @@ export const useAgentStore = create<AgentState>()(
       pendingInitialAssistantMessage: null,
       chatViewMode: 'overview' as const,
       threadRoutePending: false,
+      threadRouteError: false,
+      threadRouteRetry: 0,
       threadMode: 'chat' as ThreadMode,
       searchMode: 'web' as SearchMode,
-      reasoningOn: false,
       notebookDepth: DEFAULT_NOTEBOOK_DEPTH,
       notebookSourceTiers: {},
       notebookAnswerMode: DEFAULT_NOTEBOOK_COMPOSER_MODE,
@@ -450,12 +457,13 @@ export const useAgentStore = create<AgentState>()(
 
       setChatViewMode: (mode) => set({ chatViewMode: mode }),
       setThreadRoutePending: (pending) => set({ threadRoutePending: pending }),
+      setThreadRouteError: (failed) => set({ threadRouteError: failed }),
+      retryThreadRoute: () =>
+        set((s) => ({ threadRouteError: false, threadRouteRetry: s.threadRouteRetry + 1 })),
 
       setThreadMode: (mode) => set({ threadMode: mode }),
 
       setSearchMode: (mode) => set({ searchMode: mode }),
-
-      setReasoningOn: (on) => set({ reasoningOn: on }),
 
       setNotebookDepth: (depth) => set({ notebookDepth: depth }),
       setNotebookSourceTier: (notebookId, tier) =>

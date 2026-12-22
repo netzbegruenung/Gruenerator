@@ -425,6 +425,7 @@ export async function streamAgenticResponse(
     clientToolGate = createClientToolGate(async (call) => {
       const clientTool = LOOP_CLIENT_TOOLS.get(call.toolName);
       if (!clientTool) return { error: `${call.toolName} läuft nicht im Browser.` };
+      if (clientTool.runsInClient && !clientTool.runsInClient(finalState)) return 'server';
       const resolved = await clientTool.resolve({
         threadId: threadId ?? null,
         state: finalState,
@@ -572,8 +573,19 @@ export async function streamAgenticResponse(
         ? buildGlossaryVocabularyNote()
         : '';
     const pinnedNote = buildPinnedToolNote(finalState.mentionPinnedTool ?? null, wrapped);
+    const recipeCatalogBlock = renderRecipeCatalog(recipeCatalog, {
+      remaining: recipeRegistry.remaining,
+      pinnedTitle: recipeRegistry.pinnedTitle,
+      projectRecipeIds: finalState.projectRecipeIds ?? [],
+    });
+    // Mit Turn-Kontext steht der Rezeptkatalog an dessen Ende, nicht im Prompt:
+    // er trägt Turn-Zustand (angeheftetes Rezept, verbleibende Ladungen) und
+    // bräche sonst den Präfix-Cache der ersten Nachricht. So bleibt er, wie vor
+    // der Teilung, das Letzte vor dem Gespräch. Die Rezeptwahl blieb dabei
+    // gleich (Rezept-Eval 21.12.2026 mit festem Modell, Basis und Branch
+    // gleichzeitig: identische Werte in allen vier Kategorien).
     const toolSystem = withInstructionHierarchy(
-      `${systemMessage}\n\n${buildToolUsageBlock(budget.maxSteps, researchBanned, Object.keys(wrapped), sourceRegistry.carriedSize > 0, promptNotebook, !!agentConfig.inlineSourceLinks)}${(finalState.notebookIds?.length ?? 0) > 0 ? NOTEBOOK_BARE_TOPIC_NOTE : ''}${pinnedNote}${mcpNote}${systemNote}${connectorCatalogNote}${carriedNote}${preLoopEditNotes}${glossaryNote}${renderRecipeCatalog(recipeCatalog, { remaining: recipeRegistry.remaining, pinnedTitle: recipeRegistry.pinnedTitle, projectRecipeIds: finalState.projectRecipeIds ?? [] })}`
+      `${systemMessage}\n\n${buildToolUsageBlock(budget.maxSteps, researchBanned, Object.keys(wrapped), sourceRegistry.carriedSize > 0, promptNotebook, !!agentConfig.inlineSourceLinks)}${(finalState.notebookIds?.length ?? 0) > 0 ? NOTEBOOK_BARE_TOPIC_NOTE : ''}${pinnedNote}${mcpNote}${systemNote}${connectorCatalogNote}${carriedNote}${preLoopEditNotes}${glossaryNote}${turnContext ? '' : recipeCatalogBlock}`
     );
     const { abortSignal, toolBudgetDeadline } = createTurnClocks(
       budget,
@@ -588,6 +600,7 @@ export async function streamAgenticResponse(
     const synthContext: SynthPromptContext = {
       state: finalState,
       systemMessage,
+      turnContext: turnContext ?? null,
       mcpNote,
       steps,
       tools,
@@ -616,9 +629,7 @@ export async function streamAgenticResponse(
     const lanes = resolveLoopLanes({
       resolution,
       modelId,
-      toolSystem,
       messages: turnMessages,
-      tools: wrapped,
     });
     synthName = lanes.laneName;
 
@@ -647,7 +658,7 @@ export async function streamAgenticResponse(
       tools: wrapped,
       toolActivity,
       toolSystem,
-      ...(turnContext ? { turnContext } : {}),
+      ...(turnContext ? { turnContext, turnRecipeCatalog: recipeCatalogBlock } : {}),
       // Der Katalog ist vollständig montiert; welcher Schritt was davon
       // mitschickt, entscheidet der Umfang (toolScope.ts). Getter, weil ein
       // Lader die Menge mitten im Lauf erweitern kann. Zuletzt fallen die

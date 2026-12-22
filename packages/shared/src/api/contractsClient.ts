@@ -284,6 +284,7 @@ const NAMESPACES = {
   contentReports: { contract: 'contentReportContract', opts: 'plain' },
   adminReports: { contract: 'adminReportsContract', opts: 'plain' },
   adminRenderBenchmark: { contract: 'adminRenderBenchmarkContract', opts: 'plain' },
+  adminSharepicQuality: { contract: 'adminSharepicQualityContract', opts: 'plain' },
   support: { contract: 'supportContract', opts: 'plain' },
   adminSupport: { contract: 'adminSupportContract', opts: 'plain' },
   adminContentSync: { contract: 'adminContentSyncContract', opts: 'plain' },
@@ -333,6 +334,7 @@ const NAMESPACES = {
   wrapped: { contract: 'wrappedContract', opts: 'plain' },
   sites: { contract: 'sitesContract', opts: 'plain' },
   siteBlog: { contract: 'siteBlogContract', opts: 'plain' },
+  chatbots: { contract: 'chatbotsContract', opts: 'plain' },
   unsplash: { contract: 'unsplashContract', opts: 'plain' },
   texte: { contract: 'texteContract', opts: 'plain' },
   subtitler: { contract: 'subtitlerContract', opts: 'validated' },
@@ -349,6 +351,7 @@ const NAMESPACES = {
   briefing: { contract: 'briefingContract', opts: 'plain' },
   startSuggestions: { contract: 'startSuggestionsContract', opts: 'plain' },
   friends: { contract: 'friendsContract', opts: 'plain' },
+  push: { contract: 'pushContract', opts: 'plain' },
 } as const satisfies Record<
   string,
   { contract: keyof ContractModule; opts: 'plain' | 'validated' }

@@ -173,8 +173,8 @@ describe('INTERMEDIATE_LANES fallback chains', () => {
     };
     expect(chain('standard')).toEqual([
       'mistral/mistral-5-nano',
-      'melious/gemma-4-31b:speed',
       'cortecs/gemma-4-31b-it',
+      'melious/gemma-4-31b:balanced',
     ]);
     expect(chain('trivial')).toEqual([
       'melious/gemma-4-31b:eco',

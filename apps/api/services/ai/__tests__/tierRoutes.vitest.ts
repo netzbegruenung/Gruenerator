@@ -22,7 +22,14 @@ import { INTERMEDIATE_LANES } from '../intermediateLanes.js';
 import { AI_LANES, GENERIC_FALLBACK, laneFallback, laneTarget, type LaneId } from '../lanes.js';
 import { MISTRAL_5_FLASH, MISTRAL_5_NANO } from '../models.js';
 import { getDefaultModel } from '../providers.js';
-import { BALANCED_ROUTE, ECO_ROUTE, PANDA_ROUTE, SPEED_ROUTE, ULTRA_ROUTE } from '../tierRoutes.js';
+import {
+  BALANCED_ROUTE,
+  ECO_ROUTE,
+  PANDA_ROUTE,
+  SPEED_ROUTE,
+  TEST_ROUTE,
+  ULTRA_ROUTE,
+} from '../tierRoutes.js';
 
 const LARGE = /mistral-large/;
 const ROUTES = { ULTRA_ROUTE, BALANCED_ROUTE, SPEED_ROUTE, ECO_ROUTE };
@@ -36,14 +43,20 @@ describe('the named routes', () => {
     expect(stages(ULTRA_ROUTE)).toEqual(['melious/gemma-4-31b:balanced', 'cortecs/gemma-4-31b-it']);
   });
 
-  it('Balanced is Gemma `:balanced`, then `:speed`, Cortecs and Nano last', () => {
+  it('Balanced is Gemma `:balanced`, then Cortecs and Nano last', () => {
     expect(BALANCED_ROUTE.provider).toBe(GEMMA_31B_PRIMARY.provider);
     expect(BALANCED_ROUTE.model).toBe(GEMMA_31B_PRIMARY.model);
     expect(stages(BALANCED_ROUTE)).toEqual([
-      'melious/gemma-4-31b:speed',
       'cortecs/gemma-4-31b-it',
       `mistral/${MISTRAL_5_NANO.model}`,
     ]);
+  });
+
+  // Melious rejects every `:speed` request since 22.12.2026 (#6876).
+  it('no route falls back to Gemma `:speed`', () => {
+    for (const [name, route] of Object.entries({ ...ROUTES, PANDA_ROUTE, TEST_ROUTE })) {
+      expect(stages(route), name).not.toContain('melious/gemma-4-31b:speed');
+    }
   });
 
   it('no route repeats a target within its own chain', () => {
@@ -128,37 +141,36 @@ describe('the loop chain follows the route (Cortecs is skipped, decision 05.11.2
   const chain = (route: { provider: string; model: string }) =>
     loopLaneTargets(route.provider, route.model).map((t) => `${t.provider}/${t.model}`);
 
-  it('Ultra: Flash, then Gemma `:balanced` — no longer the global `:speed`', () => {
+  it('Ultra: Flash, then Gemma `:balanced`', () => {
     expect(chain(ULTRA_ROUTE)).toEqual([
       `mistral/${MISTRAL_5_FLASH.model}`,
       'melious/gemma-4-31b:balanced',
     ]);
   });
 
-  it('Speed and Panda keep the chain they had before the routes were the source', () => {
+  it('Speed and Panda end on Gemma `:balanced`', () => {
     expect(chain(SPEED_ROUTE)).toEqual([
       `mistral/${MISTRAL_5_NANO.model}`,
-      'melious/gemma-4-31b:speed',
+      'melious/gemma-4-31b:balanced',
     ]);
     expect(chain(PANDA_ROUTE)).toEqual([
       `melious/${PANDA_ROUTE.model}`,
       'melious/glm-5.3',
-      'melious/gemma-4-31b:speed',
+      'melious/gemma-4-31b:balanced',
     ]);
   });
 
   it('the Gemma ladder is the Balanced route without its Cortecs stage', () => {
     expect(UNIFIED_GEMMA_CHAIN.map((s) => `${s.provider}/${s.model}`)).toEqual([
       'melious/gemma-4-31b:balanced',
-      'melious/gemma-4-31b:speed',
       `mistral/${MISTRAL_5_NANO.model}`,
     ]);
   });
 
-  it('a lane without a route of its own gets the shared `:speed` behind it', () => {
+  it('a lane without a route of its own gets the shared `:balanced` behind it', () => {
     expect(loopLaneTargets('cortecs', 'gemma-4-31b-it').map((t) => t.model)).toEqual([
       'gemma-4-31b-it',
-      'gemma-4-31b:speed',
+      'gemma-4-31b:balanced',
     ]);
   });
 

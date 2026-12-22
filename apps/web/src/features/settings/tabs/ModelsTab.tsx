@@ -1,10 +1,10 @@
 /**
  * Einstellungen → KI-Modelle: Standardmodell, je Stufe das Modell und ob sie im
- * Wähler steht, Bildmodell.
+ * Wähler steht, Sharepic-Modell, Bildmodell.
  *
  * Nichts hier pflegt eine eigene Liste: die Tiere kommen aus `MODEL_ANIMALS`,
- * die wählbaren Modelle je Stufe aus `TIER_VARIANTS`, die Bildmodelle aus dem
- * Katalog.
+ * die wählbaren Modelle je Stufe aus `TIER_VARIANTS`, die Sharepic-Modelle aus
+ * `SHAREPIC_MODELS`, die Bildmodelle aus dem Katalog.
  */
 import {
   AUTO_MODEL_ID,
@@ -16,9 +16,12 @@ import { type ReasoningPreference } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import {
   IMAGE_MODELS,
+  SHAREPIC_MODELS,
   TIER_VARIANTS,
   hasTierVariants,
+  sharepicModelFor,
   type ImageModelId,
+  type SharepicModelId,
   type TextModelId,
 } from '@gruenerator/shared/models';
 import {
@@ -77,6 +80,9 @@ export default function ModelsTab() {
   const setReasoning = useSetUserDefault<'chat', 'reasoning'>();
   const { value: tierModels } = useUserDefault<'chat', 'tierModels'>('chat', 'tierModels');
   const setTierModels = useSetUserDefault<'chat', 'tierModels'>();
+
+  const { value: sharepicModel } = useUserDefault<'sharepic', 'model'>('sharepic', 'model');
+  const setSharepicModel = useSetUserDefault<'sharepic', 'model'>();
 
   const imageModel = useQuery({ queryKey: IMAGE_KEY, queryFn: fetchImageModel });
   const sites = useQuery({ queryKey: SITES_KEY, queryFn: fetchSites, staleTime: 10 * 60 * 1000 });
@@ -272,6 +278,35 @@ export default function ModelsTab() {
           <ModelGradeGrid models={gradedModels} />
         </SettingsSection>
       )}
+
+      <SettingsSection title="Sharepics">
+        <SettingsRow id="modelle.sharepics">
+          <Select
+            value={sharepicModelFor(sharepicModel).id}
+            disabled={setSharepicModel.isPending}
+            onValueChange={(value) =>
+              setSharepicModel.mutate(
+                { generator: 'sharepic', key: 'model', value: value as SharepicModelId },
+                {
+                  onError: () =>
+                    toast.error('Das Sharepic-Modell konnte nicht gespeichert werden.'),
+                }
+              )
+            }
+          >
+            <SelectTrigger size="sm" aria-label="Sharepic-Modell">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SHAREPIC_MODELS.map((m) => (
+                <SelectItem key={m.id} value={m.id}>
+                  {m.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+      </SettingsSection>
 
       <SettingsSection title="Bildmodelle">
         <SettingsRow id="modelle.bilder">

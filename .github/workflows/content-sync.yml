@@ -69,10 +69,9 @@ jobs:
       lv_matrix: ${{ steps.set.outputs.lv_matrix }}
       source_matrix: ${{ steps.set.outputs.source_matrix }}
       # The single answer to "is this the full nightly run?". Three jobs need
-      # it — the source matrix here, the LV jobs' `recent` flag, the aggregate
-      # digest's --no-email. Three copies of one decision is how an edit
-      # silently demotes the nightly run in two of the three places and
-      # nothing turns red. Decided once, read everywhere.
+      # it — the source matrix here and the LV jobs' `recent` flag. Two copies
+      # of one decision is how an edit silently demotes the nightly run in one
+      # place and nothing turns red. Decided once, read everywhere.
       is_full_run: ${{ steps.set.outputs.is_full_run }}
       single_kind: ${{ steps.set.outputs.single_kind }}
       single_value: ${{ steps.set.outputs.single_value }}
@@ -333,7 +332,7 @@ jobs:
         if: steps.sync.outcome == 'failure'
         run: exit 1
 
-  # ─── Aggregate digest: one mail to admin covering ALL artifacts ─
+  # ─── Aggregate summaries of ALL artifacts (job summary, no mail) ─
   aggregate:
     name: Aggregate & Report
     needs: [setup, sync-lv, sync-source]
@@ -346,7 +345,7 @@ jobs:
         with:
           node-version: '22'
           cache: 'pnpm'
-      # The digest needs the API tree (email service), but never ffmpeg:
+      # The aggregation needs the API tree, but never ffmpeg:
       # ffmpeg-static's install script downloads ~80 MB from GitHub releases,
       # and a 504 there failed the whole run (#5452). `!` denies the build for
       # this install only.
@@ -361,29 +360,11 @@ jobs:
 
       - name: Aggregate summaries
         # pnpm --filter sets cwd to apps/api/, so pass an absolute path.
-        # Admin digest goes out on the daily run (and manual dispatch) only.
-        # Hourly runs are LV-only and the per-LV jobs send their own mails, so
-        # suppress the admin digest there to avoid hourly inbox spam.
+        # No mail from here: the API mails new findings (admin panel switch).
         env:
-          BREVO_SMTP_HOST: ${{ secrets.BREVO_SMTP_HOST }}
-          BREVO_SMTP_PORT: ${{ secrets.BREVO_SMTP_PORT }}
-          BREVO_SMTP_USER: ${{ secrets.BREVO_SMTP_USER }}
-          BREVO_SMTP_PASS: ${{ secrets.BREVO_SMTP_PASS }}
-          EMAIL_FROM: ${{ vars.EMAIL_FROM || 'Grünerator <info@gruenerator.eu>' }}
-          CONTENT_SYNC_EMAIL: ${{ vars.CONTENT_SYNC_EMAIL }}
-          # The digest asks the API whether mails are switched on (admin panel).
-          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
-          CONTENT_SYNC_API_URL: ${{ vars.NOTEBOOK_API_URL || 'https://gruenerator.eu' }}
           SYNC_SUMMARY_PATH: ${{ github.workspace }}/sync-summary.json
         run: |
-          ARGS="--dir ${{ github.workspace }}/summaries/"
-          # Digest on the full run only (and on manual dispatch). Hourly runs
-          # are LV-only and those jobs send their own mails. Decided in `setup`.
-          if [ "${{ needs.setup.outputs.is_full_run }}" != "true" ]; then
-            ARGS="$ARGS --no-email"
-          fi
-          echo "Running: pnpm --filter @gruenerator/api run sync:aggregate -- $ARGS"
-          pnpm --filter @gruenerator/api run sync:aggregate -- $ARGS
+          pnpm --filter @gruenerator/api run sync:aggregate -- --dir ${{ github.workspace }}/summaries/
 
       - name: Generate job summary
         if: always()

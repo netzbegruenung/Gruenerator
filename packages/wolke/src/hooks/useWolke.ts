@@ -8,6 +8,7 @@ import {
   fetchShareLinks,
   fetchSharedWithMe,
   setShareLinkMcpEnabled,
+  setShareLinkWriteEnabled,
   shareLinkWithGroup,
   testConnection,
   unshareLinkFromGroup,
@@ -98,6 +99,21 @@ export function useSetShareLinkMcpEnabled() {
         queryKey: wolkeKeys.shareLinks(),
       });
     },
+  });
+}
+
+export function useSetShareLinkWriteEnabled() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
+      setShareLinkWriteEnabled(id, enabled),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: wolkeKeys.shareLinks(),
+      });
+    },
+    // Die Karte zeigt den Grund selbst; der globale Toast riete daneben zum Wiederholen.
+    meta: { silent: true },
   });
 }
 

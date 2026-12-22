@@ -278,7 +278,7 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
         model: 'gemma-4-31b:balanced',
         reason: 'unified:provider_unavailable',
       },
-      { provider: 'melious', model: 'gemma-4-31b:speed', reason: 'unified:stall' },
+      { provider: 'mistral', model: 'mistral-5-nano', reason: 'unified:stall' },
     ]);
   });
 
@@ -304,7 +304,7 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
 
   it('vermerkt die Stufe des Index — ein Index ausserhalb der Leiter zählt nicht', async () => {
     // Ultra (Mistral 5 Flash) fährt die Kette seiner Route: Gemma :balanced
-    // dahinter (seit 19.12.2026; vorher die gemeinsame Gemma :speed). Lanes ohne
+    // dahinter (seit 19.12.2026). Lanes ohne
     // eigene Route bekommen UNIFIED_LANE_FALLBACKS.
     slowVerdicts.length = 0;
     const { sse } = fakeSse();
@@ -1057,6 +1057,37 @@ describe('streamAgenticResponse — turnContext', () => {
     const params = seen as LoopEngineParams | null;
     expect(params?.turnContext).toBe('## RÜCKBLICK');
     expect(params?.toolSystem).not.toContain('## RÜCKBLICK');
+  });
+
+  it('legt den Rezeptkatalog hinter den Rückblick statt in toolSystem (Präfix-Cache, Nähe)', async () => {
+    const { sse } = fakeSse();
+    let seen: LoopEngineParams | null = null;
+    const recipeCatalog = [
+      {
+        key: 'presse',
+        mention: 'presse',
+        title: 'Pressemitteilung',
+        description: 'Für Pressetexte.',
+        source: 'system',
+        origin: 'system',
+        id: null,
+      },
+    ];
+    const deps = fakeDeps({
+      onLoop: (p) => (seen = p),
+      assemble: (async () => ({
+        ...EMPTY_CATALOG,
+        recipeCatalog,
+        recipeRegistry: { ...EMPTY_CATALOG.recipeRegistry, remaining: 3, pinnedTitle: null },
+      })) as unknown as AgenticRespondDeps['assembleToolCatalog'],
+    });
+    await streamAgenticResponse(
+      { ...baseParams(fakeState(), 'x'.repeat(4000), 'Frage?'), sse, turnContext: '## RÜCKBLICK' },
+      deps
+    );
+    const params = seen as LoopEngineParams | null;
+    expect(params?.turnRecipeCatalog).toContain('Pressemitteilung');
+    expect(params?.toolSystem).not.toContain('Pressemitteilung');
   });
 });
 

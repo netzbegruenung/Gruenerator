@@ -407,6 +407,11 @@ export const AUSGENOMMEN: Record<string, Ausnahme> = {
     warum:
       'Nur das Handy des Website-Creators für die App; es ist dasselbe `CreatePhone`, das `sites.spec.ts` auf `/sites/erstellen` mit axe misst.',
   },
+  '/sites/chatbots/:slug': {
+    art: 'anderer-block',
+    warum:
+      'Der Chatbot-Editor ist das Formular `ChatbotSettings`, dasselbe wie unter Einstellungen → Chatbot im Website-Editor; `packages/sites/src/components/editor/settings/ChatbotSettings.vitest.tsx` misst es mit axe.',
+  },
   '/sites/:handle/*': {
     art: 'anderer-block',
     warum:

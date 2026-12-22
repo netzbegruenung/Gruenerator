@@ -372,6 +372,8 @@ const envSchema = z.object({
   // `false` switches reranking off (callers keep retrieval order) — a kill
   // switch that needs no code change, and the off arm of the retrieval eval.
   GREENPT_RERANK_ENABLED: boolFlag(true),
+  // Notschalter für alle Chatbots auf Websites (services/sites/chatbot/botAccess.ts).
+  SITE_CHATBOTS_ENABLED: boolFlag(true),
 
   // No DEEP_AGENT_* switches. Which lane the subagent runs on and whether the
   // lead delegates in parallel are RESEARCH decisions with measurements behind
@@ -466,6 +468,15 @@ const envSchema = z.object({
   BREVO_SMTP_PASS: z.string().trim().optional(),
   BREVO_API_KEY: z.string().trim().optional(),
   EMAIL_FROM: z.string().trim().optional(),
+
+  // ── App push (direct to APNs / FCM, never via Expo) ────────────────────
+  // Both secrets are base64 so they fit on one env line (a PEM and a JSON
+  // with embedded newlines do not survive every env-file parser). A missing
+  // set switches that platform off; the other keeps working.
+  APNS_KEY_P8_BASE64: z.string().trim().optional(),
+  APNS_KEY_ID: z.string().trim().optional(),
+  APNS_TEAM_ID: z.string().trim().optional(),
+  FCM_SERVICE_ACCOUNT_JSON_BASE64: z.string().trim().optional(),
 
   // ── Credential encryption ──────────────────────────────────────────────
   CREDENTIAL_ENCRYPTION_KEY: z.string().optional(),

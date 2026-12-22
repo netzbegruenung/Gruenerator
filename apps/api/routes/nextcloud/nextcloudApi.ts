@@ -6,6 +6,7 @@ import { validateBody, type TypedRequest } from '../../middleware/validateBody.j
 import NextcloudApiClient, {
   type ConnectionTestResult,
 } from '../../services/api-clients/nextcloudApiClient.js';
+import { permissionsAllowWriting } from '../../services/files/nextcloudShareWriter.js';
 import { toUserFacingMessage } from '../../utils/errors/index.js';
 import { NextcloudShareManager } from '../../utils/integrations/nextcloud/index.js';
 import { toPublicShareLink } from '../../utils/integrations/nextcloud/linkCodec.js';
@@ -43,6 +44,11 @@ const updateShareLinkSchema = z.object({
   is_active: z.boolean().nullish(),
   /** Darf ein MCP-Client (Claude, ChatGPT …) diese Freigabe lesen? */
   mcp_enabled: z.boolean().nullish(),
+  /**
+   * Darf der Grünerator hier ablegen, umbenennen und verschieben? Einschalten
+   * geht nur, wenn Nextcloud die Freigabe als bearbeitbar meldet.
+   */
+  write_enabled: z.boolean().nullish(),
   /** Ein String setzt das Passwort, `null` entfernt es, fehlend lässt es stehen. */
   password: z.string().max(512).nullable().optional(),
 });
@@ -50,6 +56,61 @@ const updateShareLinkSchema = z.object({
 type SaveShareLinkBody = z.infer<typeof saveShareLinkSchema>;
 type TestConnectionBody = z.infer<typeof testConnectionSchema>;
 type UpdateShareLinkBody = z.infer<typeof updateShareLinkSchema>;
+
+/**
+ * Meldet Nextcloud an der Wurzel der Freigabe Anlegen, Umbenennen und
+ * Verschieben (`oc:permissions` mit C, K, N, V)? Sonst ist der Haken eine
+ * Zusage, die jeder Schreibversuch bricht. `null` heißt: passt.
+ *
+ * Nicht lesbare Rechte (keine Antwort, Feld fehlt) lassen den Haken ebenfalls
+ * aus, sagen aber nicht „erlaubt kein Bearbeiten": das wäre geraten.
+ */
+async function checkShareWritable(
+  userId: string,
+  shareLinkId: string
+): Promise<{
+  status: 400 | 502;
+  body: {
+    error: string;
+    code: 'no_write_permission' | 'permissions_unreadable';
+    message: string;
+  };
+} | null> {
+  const links = await NextcloudShareManager.getShareLinks(userId);
+  const link = links.find((l) => l.id === shareLinkId);
+  if (!link) return null; // updateShareLink meldet das fehlende Ziel selbst (404).
+  let permissions: string | null = null;
+  try {
+    const client = await NextcloudApiClient.create({
+      shareLink: link.share_link,
+      password: link.password,
+    });
+    permissions = await client.readRootPermissions();
+  } catch (err) {
+    log.warn('[NextcloudApi] reading share permissions failed', { error: (err as Error).message });
+  }
+  if (permissions === null) {
+    return {
+      status: 502,
+      body: {
+        error: 'Share permissions unreadable',
+        code: 'permissions_unreadable',
+        message:
+          'Die Rechte dieser Freigabe ließen sich nicht abfragen. Teste die Verbindung oder versuche es später noch einmal.',
+      },
+    };
+  }
+  if (permissionsAllowWriting(permissions)) return null;
+  return {
+    status: 400,
+    body: {
+      error: 'Share is not editable',
+      code: 'no_write_permission',
+      message:
+        'Diese Freigabe erlaubt kein Bearbeiten. Teile den Ordner in Nextcloud mit „Bearbeiten erlauben“ und verbinde den neuen Link.',
+    },
+  };
+}
 
 const router: Router = Router();
 
@@ -451,7 +512,7 @@ router.put(
       }
 
       const shareLinkId = req.params.id;
-      const { label, is_active, mcp_enabled, password } = req.body;
+      const { label, is_active, mcp_enabled, write_enabled, password } = req.body;
 
       log.debug('[NextcloudApi] Updating share link', { userId, shareLinkId });
 
@@ -472,6 +533,16 @@ router.put(
       }
       if (password !== undefined) {
         updates.password = password || null;
+      }
+      if (typeof write_enabled === 'boolean') {
+        if (write_enabled) {
+          const refusal = await checkShareWritable(userId, shareLinkId);
+          if (refusal) {
+            res.status(refusal.status).json(refusal.body);
+            return;
+          }
+        }
+        updates.write_enabled = write_enabled;
       }
 
       if (Object.keys(updates).length === 0) {

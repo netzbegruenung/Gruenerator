@@ -11,6 +11,7 @@ import {
   FiGift,
   FiGlobe,
   FiGrid,
+  FiImage,
   FiInbox,
   FiKey,
   FiLayers,
@@ -215,6 +216,16 @@ export const ADMIN_SECTIONS = [
     ...lazySection(() => import('./tabs/EnergyTab')),
   },
   {
+    id: 'sharepic-qualitaet',
+    group: 'daten',
+    label: 'Sharepic-Qualität',
+    icon: FiImage,
+    title: 'Sharepic-Qualität',
+    description:
+      'Chat-Sharepics, die Personen zur Qualitätskontrolle freigegeben haben. Ohne Namen, ohne Gesichter, höchstens 90 Tage.',
+    ...lazySection(() => import('./tabs/SharepicQualityTab')),
+  },
+  {
     id: 'friends',
     group: 'daten',
     label: 'Friends',
@@ -251,7 +262,7 @@ export const ADMIN_SECTIONS = [
     icon: FiRefreshCw,
     title: 'Content-Sync',
     description:
-      'Die letzten 200 Läufe der Scraper: was neu kam, was fehlschlug. Die stündlichen Landesverband-Läufe stehen einzeln drin, aufbewahrt werden 90 Tage.',
+      'Was beim Einlesen der Quellen gerade schiefläuft: abgebrochene Läufe, Fehler, Quellen, die nichts mehr finden oder nichts Neues mehr speichern. Darunter der Verlauf aller Läufe der letzten 90 Tage.',
     // Der Sync läuft dort, wo Landesverbands-Inhalte geführt werden; die
     // stündlichen Läufe sind Landesverbands-Läufe.
     available: hasLandesverbaende,

@@ -154,6 +154,9 @@ export const UI_TOOL_NAMES = z.enum([
   'blog_artikel_schreiben',
   'blog_artikel_veroeffentlichen',
   'blog_artikel_loeschen',
+  'chatbot_lesen',
+  'chatbot_einrichten',
+  'chatbot_entfernen',
 ]);
 export type UiToolName = z.infer<typeof UI_TOOL_NAMES>;
 
@@ -1586,6 +1589,18 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   blog_artikel_loeschen: entry('blog_artikel_loeschen', 'text-note', (_a, r) => ({
     kind: 'text-note',
     text: getString(r, 'error') ?? getString(r, 'note') ?? 'Artikel gelöscht',
+  })),
+  chatbot_lesen: entry('chatbot_lesen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? 'Chatbot gelesen',
+  })),
+  chatbot_einrichten: entry('chatbot_einrichten', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'note') ?? getString(r, 'error') ?? 'Chatbot gespeichert',
+  })),
+  chatbot_entfernen: entry('chatbot_entfernen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Chatbot entfernt',
   })),
 };
 

@@ -9,6 +9,7 @@
 import {
   type ContentSyncRunStatus,
   type ContentSyncSource,
+  type ContentSyncSourceStat,
   type SyncArticleEventType,
   type SyncArticleSourceGroup,
 } from '@gruenerator/contracts';
@@ -108,6 +109,7 @@ export const contentSyncRuns = pgTable(
     run_url: text('run_url'),
     started_at: timestamp('started_at', { withTimezone: true, mode: 'string' }).notNull(),
     duration_ms: integer('duration_ms').notNull(),
+    sources: jsonb('sources').$type<ContentSyncSourceStat[]>().notNull().default([]),
   },
   (t) => [index('idx_content_sync_runs_started_at').on(t.started_at)]
 );
@@ -121,4 +123,6 @@ export const contentSyncSettings = pgTable('content_sync_settings', {
     .notNull()
     .defaultNow(),
   updated_by: uuid('updated_by'),
+  /** Finding keys last reported by mail; only a key not in here sends one. */
+  notified_findings: jsonb('notified_findings').$type<string[]>().notNull().default([]),
 });

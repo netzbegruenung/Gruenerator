@@ -42,7 +42,7 @@ cymem==2.0.16
     #   preshed
     #   spacy
     #   thinc
-fastapi==0.167.0
+fastapi==0.168.3
     # via gruenerator-nlp (pyproject.toml)
 h11==0.16.0
     # via
@@ -65,7 +65,7 @@ iniconfig==2.3.1
     # via pytest
 jinja2==3.1.6
     # via spacy
-markdown-it-py==4.3.0
+markdown-it-py==4.4.0
     # via rich
 markupsafe==3.0.4
     # via jinja2
@@ -81,7 +81,7 @@ numpy==2.5.5
     #   blis
     #   spacy
     #   thinc
-opentelemetry-api==1.46.1
+opentelemetry-api==1.46.2
     # via fastapi
 orjson==3.13.0
     # via gruenerator-nlp (pyproject.toml)
@@ -114,7 +114,7 @@ pytest==9.2.0
     # via gruenerator-nlp (pyproject.toml)
 python-dotenv==1.2.4
     # via uvicorn
-pyyaml==6.0.4
+pyyaml==6.0.5
     # via uvicorn
 requests==2.34.2
     # via
@@ -145,9 +145,9 @@ starlette==1.10.0
     # via fastapi
 thinc==8.3.14
     # via spacy
-tqdm==4.70.1
+tqdm==4.70.2
     # via spacy
-typer==0.29.3
+typer==0.29.4
     # via
     #   spacy
     #   weasel
@@ -163,9 +163,9 @@ typing-inspection==0.4.5
     # via
     #   fastapi
     #   pydantic
-urllib3==2.8.0
+urllib3==2.8.1
     # via requests
-uvicorn==0.56.0
+uvicorn==0.58.0
     # via gruenerator-nlp (pyproject.toml)
 uvloop==0.24.0
     # via uvicorn

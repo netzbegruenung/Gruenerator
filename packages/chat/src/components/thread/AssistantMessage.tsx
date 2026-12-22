@@ -2,7 +2,7 @@
 
 import { MessagePrimitive, useAuiState } from '@assistant-ui/react';
 import { FRIEND_PROACTIVE_INTENT } from '@gruenerator/contracts';
-import { type SkillIcon } from '@gruenerator/shared/agents';
+import { friendForAgent, type SkillIcon } from '@gruenerator/shared/agents';
 import { memo, useCallback, useMemo, useState } from 'react';
 
 import { CitationProvider, useFetchFullText } from '../../context/CitationContext';
@@ -22,7 +22,7 @@ import {
 } from '../../lib/toolStatusLine';
 import { cn } from '../../lib/utils';
 import { findRegistryAgent, useUserAgentsRegistry } from '../../stores/userAgentsRegistry';
-import { GrueneratorHomeIconLoading } from '../icons';
+import { FriendLoadingIcon, GrueneratorHomeIconLoading } from '../icons';
 import { ArtifactCard } from '../message-parts/ArtifactCard';
 import { BahnCard } from '../message-parts/BahnCard';
 import { CitationMarkdownText } from '../message-parts/CitationMarkdownText';
@@ -261,6 +261,17 @@ export const AssistantMessage = memo(function AssistantMessage() {
   // a Friend's own message; read it as a plain string.
   const persistedIntent: string | undefined = custom?.streamMetadata?.intent;
 
+  // A friend's chat waits with the friend's animal instead of the cog.
+  const friend = friendForAgent(agentId);
+  const loadingIconProps = {
+    loading: isStreaming,
+    width: isCompact ? 24 : 32,
+    height: isCompact ? 24 : 32,
+    className: 'flex-shrink-0',
+    style: { opacity: isStreaming ? 1 : 0, transition: 'opacity 0.3s ease' },
+    'aria-hidden': !isStreaming,
+  };
+
   return (
     <>
       <MessageDaySeparator />
@@ -302,14 +313,11 @@ export const AssistantMessage = memo(function AssistantMessage() {
               isCompact ? 'mr-2 w-6' : isStreaming ? 'mr-4 w-8' : 'mr-0 w-0 sm:mr-4 sm:w-8'
             )}
           >
-            <GrueneratorHomeIconLoading
-              loading={isStreaming}
-              width={isCompact ? 24 : 32}
-              height={isCompact ? 24 : 32}
-              className="flex-shrink-0"
-              style={{ opacity: isStreaming ? 1 : 0, transition: 'opacity 0.3s ease' }}
-              aria-hidden={!isStreaming}
-            />
+            {friend ? (
+              <FriendLoadingIcon friendId={friend.id} {...loadingIconProps} />
+            ) : (
+              <GrueneratorHomeIconLoading {...loadingIconProps} />
+            )}
           </div>
         )}
         {/* `relative`: `sr-only` ist `position: absolute`. Ohne positionierten

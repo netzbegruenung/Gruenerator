@@ -266,6 +266,7 @@ describe('connector directory criteria', () => {
     'search',
     'overview',
     'find',
+    'tree',
     'content',
     'feed',
     'aufgaben',

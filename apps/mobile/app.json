@@ -2,7 +2,7 @@
   "expo": {
     "name": "Grünerator",
     "slug": "gruenerator",
-    "version": "1.7.7",
+    "version": "1.7.9",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -14,6 +14,13 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "de.gruenerator.app",
+      "appleTeamId": "P74W7SGX8R",
+      "entitlements": {
+        "keychain-access-groups": [
+          "$(AppIdentifierPrefix)de.gruenerator.app",
+          "$(AppIdentifierPrefix)de.gruenerator.app.push"
+        ]
+      },
       "appStoreUrl": "https://apps.apple.com/app/id6740809955",
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true,
@@ -123,6 +130,8 @@
         }
       ],
       "expo-notifications",
+      "@bacons/apple-targets",
+      "./plugins/withFcmNoAutoInit.js",
       "expo-speech-recognition",
       "./plugins/withMediaCapabilities.js",
       "./plugins/withLargeHeap.js",

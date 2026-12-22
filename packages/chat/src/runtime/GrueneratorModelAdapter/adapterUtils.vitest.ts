@@ -148,14 +148,6 @@ describe('buildRequestBody', () => {
     expect(neither.activeSkillMention).toBeUndefined();
   });
 
-  it('„Gründlich nachdenken“ rides on the chat body only when switched on', () => {
-    const on = buildRequestBody(baseParams({ config: { ...baseConfig, reasoning: 'on' } }));
-    expect(on.reasoning).toBe('on');
-
-    const off = buildRequestBody(baseParams({}));
-    expect(off.reasoning).toBeUndefined();
-  });
-
   it('search mode → query + searchMode, no enabledTools', () => {
     const body = buildRequestBody(baseParams({ effectiveMode: 'search' }));
     expect(body.query).toBe('hallo');

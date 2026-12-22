@@ -9,29 +9,38 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "build:bot": "vite build --config vite.bot.config.ts",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@assistant-ui/react": "^0.15.40",
+    "@assistant-ui/react": "^0.15.42",
     "@gruenerator/chat": "workspace:*",
-    "lucide-react": "^1.89.0",
+    "@gruenerator/ui": "workspace:*",
+    "@tanstack/react-query": "^5.104.1",
+    "lucide-react": "^1.94.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-router-dom": "^7.18.7",
+    "react-router-dom": "^7.18.8",
     "zustand": "5.1.0"
   },
   "devDependencies": {
-    "@babel/core": "7.29.17",
+    "@babel/core": "7.29.20",
     "@gruenerator/eslint-config": "workspace:*",
     "@rolldown/plugin-babel": "^0.3.2",
     "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
     "@types/react": "19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9.39.5",
+    "jsdom": "31.3.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
-    "vite": "^8.4.2"
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "vitest-axe": "^0.1.0"
   }
 }

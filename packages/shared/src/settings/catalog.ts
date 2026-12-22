@@ -42,6 +42,14 @@
  *
  * `antragsgruen` und `nuudel` sind am 03.12.2026 als Abschnitte in `wolke`
  * („Wolke & Grüne Tools") aufgegangen.
+ *
+ * `websites` („Meine Websites") ist am 21.12.2026 aus den Einstellungen
+ * herausgewandert: Websites verbindest du direkt im Notebook (Hub →
+ * WordPress). Der alte Pfad `/settings/websites` leitet dorthin um
+ * (PAGE_REDIRECTS in apps/web … settings/SettingsRedirect.tsx).
+ *
+ * `briefe` ist am 21.12.2026 mit `reisekosten` zu „Reisen & Briefe" zusammengelegt;
+ * der Schlüssel bleibt `reisekosten`, `/settings/briefe` leitet dorthin.
  */
 export type SettingsTab =
   | 'onboarding'
@@ -53,13 +61,11 @@ export type SettingsTab =
   | 'personalisierung'
   | 'rollen'
   | 'landesverband'
-  | 'briefe'
   | 'reisekosten'
   | 'erinnerungen'
   | 'modelle'
   | 'benachrichtigungen'
   | 'wolke'
-  | 'websites'
   | 'konnektoren'
   | 'nutzung'
   | 'support';
@@ -181,6 +187,15 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     description:
       'Ausdrückliche Einwilligung nach Art. 9 DSGVO, weil sich aus deinen Eingaben politische Meinungen ergeben können',
     platforms: BOTH,
+  },
+  {
+    // Web-only for now: the question comes up in the web chat, so the place to
+    // change it is there too. The app neither asks nor changes it.
+    id: 'datenschutz.sharepic-qualitaet',
+    tab: 'datenschutz',
+    title: 'Sharepics zur Qualitätskontrolle',
+    description:
+      'Kopien deiner Chat-Sharepics ohne Gesichter, nur für die Admins sichtbar und ohne deinen Namen, 90 Tage lang. Ausschalten löscht alle Kopien',
   },
   // „Deine Daten": was gespeichert ist, was geteilt ist, und es mitnehmen
   // (Art. 15/20 DSGVO). Nur der Export auch in der App: wer nur die App nutzt,
@@ -439,6 +454,12 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     description: 'Alle gespeicherten Abrechnungen, auch die im Chat erstellten',
   },
   {
+    id: 'reisekosten.briefkoepfe',
+    tab: 'reisekosten',
+    title: 'Briefköpfe',
+    description: 'Absender, Versandweg und eigenes Briefpapier für den PDF-Export von Briefen',
+  },
+  {
     // Der Schalter auch in der App (#6709); die Liste der Erinnerungen und
     // „Von selbst merken" bleiben im Web, die App hat keine Verwaltung dafür.
     id: 'erinnerungen.gedaechtnis',
@@ -468,6 +489,13 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     title: 'Stufen',
     description:
       'Welches Modell hinter Supergrün, Speed und Ultra steht, ob es vor der Antwort nachdenkt und welche Tiere im Chat zur Wahl stehen. Automatisch denkt es bei Recherchen, Vergleichen und ausführlichen Aufträgen, Gründlich bei jeder Antwort (10 bis 30 Sekunden länger), Schnell so wenig wie möglich. Bienenelfe denkt nie, weil es sonst die Antwort nicht rechtzeitig schafft. Ausgewogen ist immer dabei; Panda und Test erscheinen nur nach Freischaltung.',
+  },
+  {
+    id: 'modelle.sharepics',
+    tab: 'modelle',
+    title: 'Sharepic-Modell',
+    description:
+      'Welches Modell deine Sharepics entwirft. Mistral 5 Flash ist die Vorgabe und meist schneller fertig.',
   },
   {
     id: 'modelle.bilder',

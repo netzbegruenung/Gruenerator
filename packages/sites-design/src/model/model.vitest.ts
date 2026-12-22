@@ -200,6 +200,7 @@ describe('copy, meta, grounds', () => {
       datenschutz: '/anna/datenschutz',
       page: expect.any(Function),
       sitemap: '/anna/sitemap.xml',
+      chat: '/anna/chat',
       blogPaths: {
         index: '/anna/blog',
         indexPage: expect.any(Function),

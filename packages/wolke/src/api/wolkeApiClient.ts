@@ -17,33 +17,37 @@ export async function fetchShareLinks(): Promise<ShareLink[]> {
   throw new Error('Failed to fetch share links');
 }
 
+/**
+ * Die Ablehnung trägt eine lesbare `message` (z. B. „Link auf eine einzelne
+ * Datei"), die sonst hinter axios' Statuszeile verschwindet. Bewusst im catch
+ * statt über `validateStatus`: ein durchgelassener 401 umginge die
+ * Session-Prüfung des globalen Interceptors.
+ */
+function throwWithServerMessage(error: unknown): never {
+  const response = (error as { response?: { status?: unknown; data?: { message?: unknown } } })
+    .response;
+  const message = response?.data?.message;
+  // Mit Status, sonst meldet `toastApiError` eine erwartete Ablehnung (409
+  // „schon gespeichert") als unklassifizierten Fehler an GlitchTip.
+  if (typeof message === 'string' && message && typeof response?.status === 'number') {
+    throw new ApiError(response.status, message);
+  }
+  throw error;
+}
+
 export async function addShareLink(
   url: string,
   label?: string,
   password?: string
 ): Promise<ShareLink> {
   const apiClient = getGlobalApiClient();
-  // Die Ablehnung trägt eine lesbare `message` (z. B. „Link auf eine einzelne
-  // Datei"), die sonst hinter axios' Statuszeile verschwindet. Bewusst im catch
-  // statt über `validateStatus`: ein durchgelassener 401 umginge die
-  // Session-Prüfung des globalen Interceptors.
   const response = await apiClient
     .post('/nextcloud/share-links', {
       shareLink: url.trim(),
       label: (label || '').trim(),
       ...(password ? { password } : {}),
     })
-    .catch((error: unknown) => {
-      const response = (error as { response?: { status?: unknown; data?: { message?: unknown } } })
-        .response;
-      const message = response?.data?.message;
-      // Mit Status, sonst meldet `toastApiError` eine erwartete Ablehnung (409
-      // „schon gespeichert") als unklassifizierten Fehler an GlitchTip.
-      if (typeof message === 'string' && message && typeof response?.status === 'number') {
-        throw new ApiError(response.status, message);
-      }
-      throw error;
-    });
+    .catch(throwWithServerMessage);
   if (response.data?.success && response.data.shareLink) {
     return response.data.shareLink;
   }
@@ -92,6 +96,19 @@ export async function updateShareLinkPassword(
 export async function setShareLinkMcpEnabled(id: string, enabled: boolean): Promise<ShareLink> {
   const apiClient = getGlobalApiClient();
   const response = await apiClient.put(`/nextcloud/share-links/${id}`, { mcp_enabled: enabled });
+  return response.data;
+}
+
+/**
+ * Erlaubt dem Grünerator, hier abzulegen und umzusortieren, oder nimmt es
+ * zurück. Der Server prüft beim Einschalten, ob der Link Bearbeiten erlaubt;
+ * sonst lehnt er mit 400 und dem Satz für die Person ab.
+ */
+export async function setShareLinkWriteEnabled(id: string, enabled: boolean): Promise<ShareLink> {
+  const apiClient = getGlobalApiClient();
+  const response = await apiClient
+    .put(`/nextcloud/share-links/${id}`, { write_enabled: enabled })
+    .catch(throwWithServerMessage);
   return response.data;
 }
 

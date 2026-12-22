@@ -312,6 +312,24 @@ export async function resolveToolGrant(
   }
 }
 
+export async function recordConfirmActionDecision(
+  threadId: string,
+  _userId: string,
+  actionId: string,
+  decision: { status: 'confirmed' | 'rejected' | 'expired'; resultUrl?: string | null }
+): Promise<void> {
+  for (const row of messagesOf(threadId)) {
+    const cards = (row.metadata as { confirmActions?: Array<Record<string, unknown>> } | undefined)
+      ?.confirmActions;
+    for (const c of cards ?? []) {
+      if (c.actionId === actionId && c.status === 'open') {
+        c.status = decision.status;
+        if (decision.resultUrl != null) c.resultUrl = decision.resultUrl;
+      }
+    }
+  }
+}
+
 export async function getKeptResearchForRetry(
   _threadId: string,
   _query: string

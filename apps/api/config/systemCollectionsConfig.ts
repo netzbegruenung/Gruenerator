@@ -799,7 +799,7 @@ export const SYSTEM_COLLECTIONS: Record<string, SystemCollectionConfig> = {
     name: 'Abgeordnetenhaus Berlin',
     demotedContentTypes: ['plenarprotokoll', 'ausschussprotokoll'],
     description:
-      'Drucksachen (Schriftliche Anfragen mit Antwort), Plenar- und Ausschussprotokolle der 19. Wahlperiode des Abgeordnetenhauses von Berlin. Drucksachen und Anfragen suchst du mit landtag',
+      'Drucksachen (Schriftliche Anfragen mit Antwort), Plenar- und Ausschussprotokolle der 19. und 20. Wahlperiode des Abgeordnetenhauses von Berlin. Drucksachen und Anfragen suchst du mit landtag',
     minQuality: 0.3,
     recallLimit: 60,
     filterableFields: [

@@ -37,7 +37,7 @@ import {
 import { type Response } from 'express';
 import { z } from 'zod';
 
-import { rateLimitMiddleware } from '../../middleware/rateLimitMiddleware.js';
+import { incrementRateLimit, rateLimitMiddleware } from '../../middleware/rateLimitMiddleware.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
 import { GEMMA_31B_ON_CORTECS, GEMMA_31B_ON_MELIOUS } from '../../services/ai/gemmaHosts.js';
 import { GREENPT_MISTRAL_MEDIUM, HETZNER_BIENENELFE } from '../../services/ai/models.js';
@@ -213,6 +213,9 @@ ${referenceContent.trim()}
 </reference_content>`
       : '';
 
+    // Erst hier zählen: abgelehnte Anfragen (401/403/500) kosten kein Modell.
+    await incrementRateLimit(req);
+
     const result = streamText({
       model,
       system:
@@ -265,7 +268,9 @@ ${referenceContent.trim()}
 
 router.post(
   '/ai',
-  rateLimitMiddleware('docs_ai', { autoIncrement: true }),
+  // Kein autoIncrement: der Endpunkt streamt und ruft nie res.json, die
+  // Middleware zählte deshalb nie (#6848). Gezählt wird im Handler.
+  rateLimitMiddleware('docs_ai'),
   validateBody(aiRequestBodySchema),
   handleAiRequest
 );

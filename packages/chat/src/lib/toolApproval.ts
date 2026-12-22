@@ -146,7 +146,8 @@ export function decidedApprovalPills(
 const INTERNAL_APPROVAL_DISPLAY: Record<string, { title: string; description: string }> = {
   tabelle_auswerten: {
     title: 'Tabelle auswerten',
-    description: 'Der Grünerator erzeugt dafür Python-Code und führt ihn in deinem Browser aus.',
+    description:
+      'Der Grünerator erzeugt dafür Python-Code und führt ihn in deinem Browser aus – in der App auf einem Server von Melious (EU), dorthin geht dann auch die Tabelle.',
   },
   nuudel_umfrage_anlegen: {
     title: 'nuudel-Umfrage anlegen',
@@ -182,6 +183,16 @@ const INTERNAL_APPROVAL_DISPLAY: Record<string, { title: string; description: st
     title: 'Artikel löschen',
     description:
       'Legt den Artikel in den Papierkorb; ein veröffentlichter ist sofort offline. Im Papierkorb lässt er sich 30 Tage lang wiederherstellen.',
+  },
+  chatbot_einrichten: {
+    title: 'Chatbot einrichten',
+    description:
+      'Richtet den Chatbot deiner Website ein oder ändert ihn. Alles in den freigegebenen Notebooks kann Besucher*innen als Quelle gezeigt werden, sobald die Website online ist.',
+  },
+  chatbot_entfernen: {
+    title: 'Chatbot entfernen',
+    description:
+      'Entfernt den Chatbot deiner Website samt Einstellungen und Zählern. Knopf und Chat-Seite sind sofort weg.',
   },
 };
 

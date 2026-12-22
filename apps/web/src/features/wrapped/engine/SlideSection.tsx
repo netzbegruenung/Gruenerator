@@ -7,6 +7,8 @@
 import { motion } from 'motion/react';
 import { use, type ReactNode } from 'react';
 
+import { Gear } from '../slides/shapes';
+
 import { STAGGER } from './motion';
 import { SlideActiveContext, StoryContext } from './StoryContext';
 import { slideRole, surfaceForSlide } from './surfaces';
@@ -39,6 +41,12 @@ export function SlideSection({ id, label, children }: SlideSectionProps) {
       }
       className="wr-section"
     >
+      {role === 'finale' && (
+        // Clipped to the visible slide, so the decoration never makes it scroll.
+        <div className="wr-backdrop" aria-hidden="true">
+          <Gear className="wr-outro-gear" />
+        </div>
+      )}
       <motion.div
         className="wr-section__inner"
         variants={STAGGER}

@@ -39,6 +39,8 @@ export const RESERVED_SITE_HANDLES: readonly string[] = [
   'ftp',
   'blog',
   'shop',
+  'bot',
+  'chatbots',
   'test',
   'dev',
   'staging',
@@ -284,6 +286,7 @@ export const siteBlockTypeSchema = z.enum([
   'faq',
   'milestones',
   'posts',
+  'chat',
 ]);
 export type SiteBlockType = z.infer<typeof siteBlockTypeSchema>;
 
@@ -318,6 +321,7 @@ export const SITE_BLOCK_TYPES = [
   { type: 'actions', max: null, itemMax: SITE_ACTIONS_MAX, pinned: false },
   { type: 'callout', max: null, itemMax: null, pinned: false },
   { type: 'posts', max: 1, itemMax: null, pinned: false },
+  { type: 'chat', max: 1, itemMax: null, pinned: false },
   { type: 'socialFeed', max: 1, itemMax: null, pinned: false },
   { type: 'contact', max: 1, itemMax: null, pinned: false },
 ] as const satisfies readonly {
@@ -513,6 +517,14 @@ export function siteBlockObjects(f: SiteBlockFields) {
       columns: f.columns,
       category: f.postsCategory,
     }),
+    // Opens the Website's Chatbot; the public page leaves it out while the Chatbot does not answer.
+    chat: z.object({
+      ...base,
+      type: z.literal('chat'),
+      title: f.sectionTitle,
+      text: f.bannerSubtitle,
+      buttonLabel: f.actionText,
+    }),
     socialFeed: z.object({
       ...base,
       type: z.literal('socialFeed'),
@@ -570,6 +582,7 @@ export const siteBlockSchema = z.discriminatedUnion('type', [
   ROW_BLOCKS.faq,
   ROW_BLOCKS.milestones,
   ROW_BLOCKS.posts,
+  ROW_BLOCKS.chat,
 ]);
 export type SiteBlock = z.infer<typeof siteBlockSchema>;
 export type SiteBlockOf<T extends SiteBlockType> = Extract<SiteBlock, { type: T }>;
@@ -781,6 +794,13 @@ export function defaultSiteBlock<T extends SiteBlockType>(
     }),
     contact: () => ({ id, type: 'contact', title: 'Kontakt', backgroundImageUrl: '' }),
     posts: () => ({ id, type: 'posts', title: 'Neueste Artikel', count: 3 }),
+    chat: () => ({
+      id,
+      type: 'chat',
+      title: 'Frag mich',
+      text: 'Stell deine Frage. Der Chatbot antwortet aus meinen Unterlagen, mit Quellen.',
+      buttonLabel: 'Frage stellen',
+    }),
   };
   // `type` reaches here from server-side site ops, too: only own keys, so a name
   // like `constructor` cannot dispatch to an Object.prototype method.
@@ -1076,6 +1096,7 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
     blockObjects.faq,
     blockObjects.milestones,
     blockObjects.posts,
+    blockObjects.chat,
   ]);
   const pageFields = {
     id: siteIdSchema,

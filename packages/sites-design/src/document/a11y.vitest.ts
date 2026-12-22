@@ -87,6 +87,8 @@ async function expectNoViolations(html: string) {
     window.document.documentElement
   );
   const result = await axe.run(window.document, {
+    // jsdom loads no frame; the chat inside is the Grün-O-Mat app, checked on its own.
+    iframes: false,
     runOnly: {
       type: 'tag',
       values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'],
@@ -108,6 +110,39 @@ describe('accessibility', () => {
     await expectNoViolations(
       render({ snapshot: fullSnapshot({ variant }), document: 'blog', blogView, hasBlog: true })
     );
+  });
+
+  const chat = {
+    name: 'Frag Anna',
+    greeting: 'Hallo! Was willst du wissen?',
+    suggestions: ['Was planst du für Radwege?', 'Wo finde ich dich?'],
+    launcher: true,
+    scriptSrc: '/_site/chat.js',
+  };
+
+  it('the chat page has no axe violations', async () => {
+    await expectNoViolations(render({ snapshot: fullSnapshot(), document: 'chat', chat }));
+  });
+
+  it('home with the open chat panel has no axe violations', async () => {
+    const html = render({ snapshot: fullSnapshot(), document: 'home', chat }).replace(
+      /(<div id="site-chat-panel"[^>]*?) hidden=""/,
+      '$1'
+    );
+    expect(html).toContain('id="site-chat-panel"');
+    expect(html).not.toMatch(/id="site-chat-panel"[^>]*hidden/);
+    await expectNoViolations(html);
+  });
+
+  it('home with a left launcher, its own label and the greeting bubble shown has no axe violations', async () => {
+    const html = render({
+      snapshot: fullSnapshot(),
+      document: 'home',
+      chat: { ...chat, launcherLabel: 'Frag mich', launcherSide: 'left', bubble: true },
+    }).replace(/(<div[^>]*data-chat-bubble(?:="")?[^>]*?) hidden=""/, '$1');
+    expect(html).toContain('Frag mich');
+    expect(html).not.toMatch(/data-chat-bubble(?:="")?[^>]*hidden/);
+    await expectNoViolations(html);
   });
 
   it('home with the posts block has no axe violations', async () => {

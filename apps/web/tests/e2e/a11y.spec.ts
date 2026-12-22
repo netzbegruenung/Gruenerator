@@ -28,6 +28,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import AxeBuilder from '@axe-core/playwright';
+import { type SettingsTab } from '@gruenerator/shared/settings';
 import { test, expect, type Page } from '@playwright/test';
 import { type Spec } from 'axe-core';
 import * as decoding from 'lib0/decoding';
@@ -1092,14 +1093,13 @@ const EINSTELLUNGEN = [
   'erinnerungen',
   'friends',
   'benachrichtigungen',
-  'briefe',
+  'reisekosten',
   'konnektoren',
   'wolke',
-  'websites',
   'datenschutz',
   'nutzung',
   'support',
-];
+] satisfies Exclude<SettingsTab, 'onboarding'>[];
 
 const ZUSTAENDE: Zustand[] = [
   ...EINSTELLUNGEN.map((bereich): Zustand => ({

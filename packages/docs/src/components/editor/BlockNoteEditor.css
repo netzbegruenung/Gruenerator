@@ -635,6 +635,53 @@
   font-weight: 600 !important;
 }
 
+/* BlockNote legt schon 18px Padding über jede Überschrift. Feste Werte statt
+   1.5em, damit nach einem Absatz sichtbar 48 / 40 / 32px bleiben. */
+.docs-page-flat .bn-block-content[data-content-type='heading'] {
+  margin-top: 2px;
+}
+
+.docs-page-flat .bn-block-content[data-content-type='heading']:not([data-level]),
+.docs-page-flat .bn-block-content[data-content-type='heading'][data-level='1'] {
+  margin-top: 18px;
+}
+
+.docs-page-flat .bn-block-content[data-content-type='heading'][data-level='2'] {
+  margin-top: 10px;
+}
+
+/* Zwei Überschriften direkt untereinander gehören zusammen: 16px. Das Minus
+   verrechnet BlockNotes Padding. `:last-child` = keine eingerückten Blöcke dazwischen. */
+.docs-page-flat
+  .bn-block-outer:has(
+    + .bn-block-outer > .bn-block > .bn-block-content[data-content-type='heading']
+  )
+  > .bn-block
+  > .bn-block-content[data-content-type='heading']:last-child {
+  margin-bottom: 0;
+}
+
+.docs-page-flat
+  .bn-block-outer:has(> .bn-block > .bn-block-content[data-content-type='heading']:last-child)
+  + .bn-block-outer
+  > .bn-block
+  > .bn-block-content[data-content-type='heading'] {
+  margin-top: -5px;
+}
+
+/* Der Abstand über einer Überschrift trennt Abschnitte. Über dem ersten Block
+   gibt es nichts zu trennen, dort reicht das Padding des Scrollbereichs.
+   Hängt an BlockNotes DOM-Verschachtelung: ändert ein Update sie, ist der
+   Abstand oben still wieder da. */
+.docs-page-flat
+  .bn-editor
+  > .bn-block-group
+  > .bn-block-outer:first-child
+  > .bn-block
+  > .bn-block-content[data-content-type='heading'] {
+  margin-top: 0;
+}
+
 @media (max-width: 767px) {
   .docs-page-flat .blocknote-wrapper {
     padding: 0;

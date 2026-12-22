@@ -21,8 +21,13 @@ import { ensureHtml } from '../../services/docs/contentNormalization.js';
 import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
 import { createLogger } from '../../utils/logger.js';
 
-import { pendingActionStore } from './services/pendingActionStore.js';
-import { getUser, createMessage, touchThread } from './services/threadPersistenceService.js';
+import { pendingActionStore, type ConfirmDecision } from './services/pendingActionStore.js';
+import {
+  getUser,
+  createMessage,
+  recordConfirmActionDecision,
+  touchThread,
+} from './services/threadPersistenceService.js';
 
 import type { PendingAction } from '../../agents/langgraph/ChatGraph/types.js';
 
@@ -296,9 +301,30 @@ export async function executeAction(
         label ?? ''
       );
       return {
-        message: `Wolke-Verbindung **„${saved.label || action.payload.host}"** wurde hinzugefügt. Der Grünerator liest daraus, schreibt aber nichts.`,
+        message: `Wolke-Verbindung **„${saved.label || action.payload.host}"** wurde hinzugefügt. Der Grünerator liest daraus; ablegen und umsortieren darf er erst, wenn du es unter Einstellungen → Wolke einschaltest.`,
         url: '/settings/wolke',
       };
+    }
+
+    case 'wolke_reorganize': {
+      const {
+        nextcloudShareProvider,
+        nextcloudShareWriter,
+        summarizeReorganize,
+        describeWriteError,
+      } = await import('../../services/files/index.js');
+      const p = action.payload;
+      // Die Verbindung frisch auflösen: zwischen Karte und Klick kann der Haken
+      // ausgeschaltet oder die Verbindung entfernt worden sein.
+      const roots = await nextcloudShareProvider.listRoots(action.userId);
+      const root = roots.find((r) => r.connectionId === p.connectionId && r.origin === 'own');
+      if (!root) throw new ConfirmActionRefusal('Diese Wolke-Verbindung gibt es nicht mehr.');
+      try {
+        const result = await nextcloudShareWriter.reorganize(root, p.operations);
+        return { message: summarizeReorganize(result, p.connectionLabel) };
+      } catch (err) {
+        throw new ConfirmActionRefusal(describeWriteError(err));
+      }
     }
 
     case 'attach_wolke_folder': {
@@ -583,6 +609,34 @@ export async function executeAction(
  * On confirm: executes the action and persists a result message in the thread.
  * On reject: deletes the pending action silently.
  */
+/**
+ * Den Entscheidungsstand der Karte festhalten, damit ein Reload ihn zeigt
+ * (#6838). Erst Redis, dann die Zeile: läuft die Antwort noch, gibt es die Zeile
+ * nicht, und das Speichern liest den Stand aus Redis. `expired` trifft jede
+ * Karte ohne Redis-Eintrag, auch eine längst entschiedene, und darf deren Stand
+ * nicht überschreiben — in der Zeile sorgt `status = 'open'` dafür. Scheitert
+ * das Nachschreiben, ist die Aktion trotzdem ausgeführt: nur warnen.
+ */
+async function settleCard(
+  threadId: string,
+  userId: string,
+  actionId: string,
+  decision: ConfirmDecision
+): Promise<void> {
+  try {
+    if (decision.status !== 'expired') {
+      await pendingActionStore.storeDecision(threadId, actionId, decision);
+    }
+  } catch (err) {
+    log.warn(`Failed to remember decision of confirm action ${actionId}:`, err);
+  }
+  try {
+    await recordConfirmActionDecision(threadId, userId, actionId, decision);
+  } catch (err) {
+    log.warn(`Failed to record decision of confirm action ${actionId}:`, err);
+  }
+}
+
 router.post('/', async (req, res) => {
   try {
     const { threadId, actionId, confirmed } = req.body as {
@@ -603,6 +657,12 @@ router.post('/', async (req, res) => {
 
     const action = await pendingActionStore.get(threadId, actionId);
     if (!action) {
+      // Der Redis-Eintrag ist weg (TTL abgelaufen oder die Karte wurde schon
+      // entschieden). Steht die Karte noch offen in der persistierten
+      // Nachricht, stempeln wir sie als abgelaufen um — der Reload zeigt dann
+      // "Aktion abgelaufen" statt der toten Knöpfe (#6838). Bei einer schon
+      // entschiedenen Karte ist der SQL-Guard (`status = 'open'`) eine No-op.
+      await settleCard(threadId, userId, actionId, { status: 'expired' });
       return res.status(404).json({
         error: 'Aktion abgelaufen oder nicht gefunden. Bitte versuche es erneut.',
       });
@@ -614,6 +674,7 @@ router.post('/', async (req, res) => {
 
     if (!confirmed) {
       await pendingActionStore.delete(threadId, actionId);
+      await settleCard(threadId, userId, actionId, { status: 'rejected' });
       log.info(`Action ${actionId} (${action.type}) rejected by user`);
       return res.json({ success: true, rejected: true });
     }
@@ -645,6 +706,11 @@ router.post('/', async (req, res) => {
       throw err;
     }
     await pendingActionStore.delete(threadId, actionId);
+
+    await settleCard(threadId, userId, actionId, {
+      status: 'confirmed',
+      resultUrl: result.url ?? null,
+    });
 
     if (threadId) {
       const resultMessage = result.url

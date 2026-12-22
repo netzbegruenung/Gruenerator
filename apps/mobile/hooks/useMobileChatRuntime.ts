@@ -69,7 +69,6 @@ export function readAdapterConfig(): GrueneratorAdapterConfig {
     notebookMode: notebookDepth,
     threadMode: agent.threadMode,
     searchMode: agent.searchMode,
-    ...(agent.reasoningOn && { reasoning: 'on' as const }),
     customSystemPrompt: agent.customSystemPrompt,
     customRoleName: agent.customRoleName,
     customRoleRef: agent.customRoleRef,

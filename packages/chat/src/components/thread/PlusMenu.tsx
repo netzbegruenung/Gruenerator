@@ -24,7 +24,6 @@ import {
   ExternalLink,
   FolderOpen,
   Library,
-  Lightbulb,
   MessageSquare,
   Paperclip,
   Plug,
@@ -43,7 +42,6 @@ import {
   COMPOSER_MODES_TITLE,
   COMPOSER_TOOLS,
   composerModeDef,
-  REASONING_TOGGLE,
   type ComposerIconKey,
 } from '../../lib/composerControls';
 import { connectorBrandIcon, legibleBrandColor } from '../../lib/connectorBrand';
@@ -270,8 +268,6 @@ export const PlusMenu = memo(function PlusMenu({
   const setPinnedConnector = useAgentStore((s) => s.setPinnedConnector);
   const enabledTools = useAgentStore((s) => s.enabledTools);
   const toggleTool = useAgentStore((s) => s.toggleTool);
-  const reasoningOn = useAgentStore((s) => s.reasoningOn);
-  const setReasoningOn = useAgentStore((s) => s.setReasoningOn);
 
   // Pin (not one-off insert) a connector so its MCP scope holds across
   // follow-ups; selecting the pinned one again unpins.
@@ -659,17 +655,6 @@ export const PlusMenu = memo(function PlusMenu({
             </DropdownMenuItem>
           );
         })}
-        <DropdownMenuSeparator />
-        <DropdownMenuCheckboxItem
-          indicatorSide="right"
-          checked={reasoningOn}
-          onCheckedChange={(checked) => setReasoningOn(checked === true)}
-          onSelect={(e) => e.preventDefault()}
-        >
-          <Lightbulb className="h-3.5 w-3.5" />
-          <span className="flex-1">{REASONING_TOGGLE.label}</span>
-          <Hint>{REASONING_TOGGLE.description}</Hint>
-        </DropdownMenuCheckboxItem>
       </DropdownMenuSubContent>
     </DropdownMenuSub>
   ) : null;
@@ -795,12 +780,6 @@ export const PlusMenu = memo(function PlusMenu({
               </ResponsiveMenuItem>
             );
           })}
-          <ResponsiveMenuToggle
-            icon={<Lightbulb />}
-            label={REASONING_TOGGLE.label}
-            checked={reasoningOn}
-            onCheckedChange={(checked) => setReasoningOn(checked)}
-          />
         </ResponsiveMenuSection>
       )}
 

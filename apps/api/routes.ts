@@ -16,6 +16,7 @@ import { mountAdminContentSyncContractRouter } from './routes/admin/adminContent
 import { mountAdminOffboardingContractRouter } from './routes/admin/adminOffboardingContractRouter.js';
 import { mountAdminRenderBenchmarkContractRouter } from './routes/admin/adminRenderBenchmarkContractRouter.js';
 import { mountAdminReportsContractRouter } from './routes/admin/adminReportsContractRouter.js';
+import { mountAdminSharepicQualityContractRouter } from './routes/admin/adminSharepicQualityContractRouter.js';
 import { mountAdminStatsContractRouter } from './routes/admin/adminStatsContractRouter.js';
 import { mountAdminSupportContractRouter } from './routes/admin/adminSupportContractRouter.js';
 import { mountAdminWrappedContractRouter } from './routes/admin/adminWrappedContractRouter.js';
@@ -121,6 +122,7 @@ import presentationExportRouter from './routes/presentations/presentationExportC
 import { mountPresentationsContractRouter } from './routes/presentations/presentationsContractRouter.js';
 import { createPreviewPageRouter } from './routes/preview/previewPageRouter.js';
 import { mountPrivacyContractRouter } from './routes/privacy/privacyContractRouter.js';
+import { mountPushContractRouter } from './routes/push/pushContractRouter.js';
 import { mountRecurringTasksContractRouter } from './routes/recurringTasks/recurringTasksContractRouter.js';
 import { mountReisekostenContractRouter } from './routes/reisekosten/reisekostenContractRouter.js';
 import { releasesRouter } from './routes/releases/index.js';
@@ -138,6 +140,7 @@ import { mountCampaignCanvasContractRouter } from './routes/sharepic/sharepic_ca
 import imagineLabelCanvasRoute from './routes/sharepic/sharepic_canvas/imagine_label_canvas.js';
 import { mountSharepicMailContractRouter } from './routes/sharepicMail/sharepicMailContractRouter.js';
 import { mountSheetsContractRouter } from './routes/sheets/sheetsContractRouter.js';
+import { mountChatbotsContractRouter } from './routes/sites/chatbotsContractRouter.js';
 import { mountSiteBlogContractRouter } from './routes/sites/siteBlogContractRouter.js';
 import { mountSitesContractRouter } from './routes/sites/sitesContractRouter.js';
 import { mountSkillPromptContractRouter } from './routes/skills/skillPromptContractRouter.js';
@@ -985,6 +988,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/briefing', requireAuth, standardMutationLimiter);
   app.use('/api/dev/briefing', requireAuth);
   mountBriefingContractRouter(app);
+  // App push devices — registration is rare (opt-in, token change, weekly heartbeat).
+  app.use('/api/push', requireAuth, standardMutationLimiter);
+  mountPushContractRouter(app);
 
   // Persönliche Vorschläge unter dem Start-Composer — reine Lesetür, das Modell
   // läuft im Hintergrund (services/startSuggestions/service.ts).
@@ -1041,6 +1047,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   mountAdminReportsContractRouter(app);
   app.use('/api/auth/admin/render-benchmark', requireAuth);
   mountAdminRenderBenchmarkContractRouter(app);
+  app.use('/api/auth/admin/sharepic-quality', requireAuth);
+  mountAdminSharepicQualityContractRouter(app);
   // Support-Chat, admin side: same pattern, requireInstanceAdmin per handler.
   app.use('/api/auth/admin/support', requireAuth);
   mountAdminSupportContractRouter(app);
@@ -1292,6 +1300,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/sites/generate', requireSitesAccess, aiGenerationLimiter, requireAiConsent);
   mountSitesContractRouter(app);
   mountSiteBlogContractRouter(app);
+  // The Chatbots of a person; each route gates itself (`mayUseChatbots`, 404 without).
+  app.use('/api/chatbots', standardMutationLimiter, requireAuth);
+  mountChatbotsContractRouter(app);
   app.use('/api/flux/green-edit', aiGenerationLimiter, fluxImageEditingRoute);
   // ts-rest contract router for image editing (multi-reference). requireAuth +
   // limiter run at the prefix because createExpressEndpoints registers

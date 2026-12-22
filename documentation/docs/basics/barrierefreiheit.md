@@ -5,14 +5,14 @@ sidebar_label: Barrierefreiheit
 laender: [de, at]
 sidebar_position: 6
 title: Barrierefreiheit
-description: 'Was im Grünerator mit Tastatur, Screenreader, Vergrößerung und auf dem Handy funktioniert, wo du auf Barrieren stößt und wie du sie umgehst. Stand: 11. Dezember 2026.'
+description: 'Was im Grünerator mit Tastatur, Screenreader, Vergrößerung und auf dem Handy funktioniert, wo du auf Barrieren stößt und wie du sie umgehst. Stand: 21. Dezember 2026.'
 ---
 
 # Barrierefreiheit
 
 Was im Grünerator mit Tastatur, Screenreader, Vergrößerung und auf dem Handy funktioniert, wo du auf Barrieren stößt und wie du sie umgehst.
 
-**Stand: 11. Dezember 2026.**
+**Stand: 21. Dezember 2026.**
 
 ## Kurz gesagt
 
@@ -45,6 +45,7 @@ Für die Werkzeuge mit Zeichenfläche gilt zusätzlich:
 - **Whiteboards:** Neben der Fläche steht eine Liste aller Elemente, dort setzt du Position, Größe und Verbindungen per Feld. Auf der Fläche verschieben die **Pfeiltasten** das gewählte Element, **Enter** bearbeitet seinen Text, **Entf** löscht es.
 - **Tabellen:** Ein Screenreader sagt Zelle und Inhalt an („B3, 42“). **F6** führt aus dem Raster hinaus.
 - **Boards:** Karten verschiebst du über den Ziehgriff oder die Menüpunkte „Nach oben“ und „Nach unten“.
+- **Chatbots auf Websites (Sites):** Der Knopf öffnet den Chat und setzt den Fokus ins Fragefeld. **Escape** schließt ihn und führt zurück zum Knopf. Ein Screenreader sagt an, dass eine Antwort geschrieben wird, und liest die fertige Antwort vor. Unter einer Antwort erklärt **„Einfacher erklären“** dasselbe noch einmal in einfacher Sprache.
 
 ## Bekannte Barrieren und Auswege
 

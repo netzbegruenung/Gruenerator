@@ -18,8 +18,6 @@ import {
   GEMMA_31B_ALTERNATE,
   GEMMA_31B_ON_CORTECS,
   GEMMA_31B_ON_MELIOUS,
-  GEMMA_31B_ON_MELIOUS_SPEED,
-  GEMMA_31B_ON_MELIOUS_SPEED_CONTEXT_WINDOW,
   GEMMA_31B_PRIMARY,
 } from '../../../services/ai/gemmaHosts.js';
 import { isVisionCapable } from '../../../services/ai/modelDiscovery.js';
@@ -298,7 +296,7 @@ const GEMMA_4_31B_CORTECS: ModelConfigSingle = {
  * beiden die Lane-Namen bedient, die der Chat tatsächlich benutzt.
  */
 // Die Route „Balanced" aus services/ai/tierRoutes.ts (Primär = GEMMA_31B_PRIMARY).
-// Der Stream-Ausweich bleibt der andere Gemma-Host, nicht `:speed`.
+// Der Stream-Ausweich ist der andere Gemma-Host.
 const GEMMA_ANSWER_LANE: ModelConfigSingle = {
   kind: 'single',
   provider: BALANCED_ROUTE.provider,
@@ -437,21 +435,13 @@ AVAILABLE_MODELS['gruenerator-ultra'] = {
 };
 // „Speed" (Hase), seit 18.12.2026: die Route „Speed" aus services/ai/tierRoutes.ts
 // (Mistral 5 Nano, im Loop-Vergleich vom 17.12.2026 rund dreimal so schnell wie
-// Gemma). Ausweich ist dort wie hier Gemma 4 `:speed`: im Einzeldurchlauf als
-// Stream-Sibling unten, im Loop über `UNIFIED_LANE_FALLBACKS`.
+// Gemma). Ausweich ist Gemma 4: im Einzeldurchlauf bei Cortecs (Stream-Sibling
+// unten), im Loop auf Melious `:balanced`.
 AVAILABLE_MODELS['gruenerator-speed'] = {
   kind: 'single',
   provider: TIER_ROUTES['gruenerator-speed'].provider,
   model: TIER_ROUTES['gruenerator-speed'].model,
   contextWindow: TIER_ROUTES['gruenerator-speed'].contextWindow,
-};
-/** Nur Ausweich von Speed, nicht im Wähler: Gemma 4 `:speed`, dahinter Gemma bei Cortecs. */
-AVAILABLE_MODELS['gemma-melious-speed'] = {
-  kind: 'single',
-  provider: GEMMA_31B_ON_MELIOUS_SPEED.provider,
-  model: GEMMA_31B_ON_MELIOUS_SPEED.model,
-  contextWindow: GEMMA_31B_ON_MELIOUS_SPEED_CONTEXT_WINDOW,
-  fallback: GEMMA_31B_ALTERNATE.laneId,
 };
 
 /**
@@ -516,6 +506,19 @@ for (const [tierId, route] of Object.entries(TIER_ROUTES)) {
   const target = route.streamFallback ?? route.fallback[0];
   if (config && target) config.fallback = laneIdFor(target);
 }
+
+/**
+ * Bienenelfe 1 (Aleph Alpha) bei Hetzner, fest — anders als `gruenerator-test`, dessen Modell mit
+ * jedem Test wechselt. Wählbar für den Chatbot einer Website (`SITE_CHATBOT_MODEL_LANES`), nicht im
+ * Modellwähler. Ausweich vor dem ersten Token: die Gemma-4-Route „Mittel".
+ */
+AVAILABLE_MODELS['hetzner-bienenelfe'] = {
+  kind: 'single',
+  provider: HETZNER_BIENENELFE.provider,
+  model: HETZNER_BIENENELFE.model,
+  contextWindow: HETZNER_BIENENELFE.contextWindow,
+  fallback: 'gruenerator-medium',
+};
 
 /**
  * Die wählbaren Modelle einer Stufe (Einstellungen → KI-Modelle), jedes als
@@ -733,37 +736,17 @@ function meliousFlavor(modelName: string): string {
  * `UNIFIED_GEMMA_CHAIN` minus the selected stage — a Gemma stage counts as the
  * selected one when it has the same Melious flavor (same upstream). Empty for
  * every other lane (Mistral keeps its own repair path only).
- *
- * `wireModelName`: what the selected stage really sends (`meliousWireModel` turns
- * a large `:balanced` request into `:speed`). Went the primary out as `:speed`,
- * a `:speed` stage would repeat the same request on the same upstream and only
- * add another first-response deadline before Mistral.
  */
 export function unifiedFallbackStages(
   provider: string,
-  modelName: string,
-  wireModelName: string | null = null
+  modelName: string
 ): (typeof UNIFIED_GEMMA_CHAIN)[number][] {
   if (!isUnifiedGemma(provider, modelName)) return [];
   return UNIFIED_GEMMA_CHAIN.filter(
-    (stage) => !reachesSameMeliousUpstream(stage, modelName, wireModelName)
+    (stage) =>
+      !isUnifiedGemma(stage.provider, stage.model) ||
+      meliousFlavor(stage.model) !== meliousFlavor(modelName)
   );
-}
-
-/**
- * Ob `stage` dieselbe Melious-Gemma mit demselben Flavor ist, die der laufende
- * Versuch schon erreicht hat — logisch (`modelName`) oder auf dem Draht
- * (`wireModelName`, den `meliousWireModel` bei grossen Bodies auf `:speed`
- * setzt). Eine solche Stufe wiederholte dieselbe Anfrage am selben Upstream.
- */
-function reachesSameMeliousUpstream(
-  stage: { provider: string; model: string },
-  modelName: string,
-  wireModelName: string | null
-): boolean {
-  if (!isUnifiedGemma(stage.provider, stage.model)) return false;
-  const sent = new Set([meliousFlavor(modelName), meliousFlavor(wireModelName ?? modelName)]);
-  return sent.has(meliousFlavor(stage.model));
 }
 
 /** Eine Stufe einer Lane-Kette: WER sie ist, damit ein Stillstand die Stufe
@@ -798,13 +781,12 @@ function stageModel(stage: { provider: Provider; model: string }): LaneStage {
  */
 export function loopLaneTargets(
   provider: string,
-  modelName: string,
-  wireModelName: string | null = null
+  modelName: string
 ): { provider: Provider; model: string }[] {
   if (isUnifiedGemma(provider, modelName)) {
     return [
       { provider: 'melious', model: modelName },
-      ...unifiedFallbackStages(provider, modelName, wireModelName),
+      ...unifiedFallbackStages(provider, modelName),
     ];
   }
   // Eine Lane mit eigener Route fährt deren Kette (Ultra, Speed, Panda, Test);
@@ -821,8 +803,8 @@ export function loopLaneTargets(
  * Die ganze Lane-Kette eines Unified-Gemma-Zuges: die gewählte Stufe, dahinter
  * `unifiedFallbackStages`. Zähe Stufen rücken ans Ende, nicht hinaus — ein
  * zähes Modell antwortet langsam, nicht falsch, und ist alles zäh, läuft der
- * Zug trotzdem. Ein zäh vermerkter `:balanced` startet so auf `:speed`, dann
- * Mistral Large 4 — und nicht, wie bis 06.11.2026 über den stillen Tausch in
+ * Zug trotzdem. Ein zäh vermerkter `:balanced` startet so auf Mistral
+ * 5 Nano — und nicht, wie bis 06.11.2026 über den stillen Tausch in
  * `getModel`, auf Cortecs, das diese Kette bewusst nicht führt.
  *
  * Jede andere Lane (Mistral, Panda, GreenPT, Cortecs) bekommt
@@ -832,19 +814,18 @@ export function loopLaneTargets(
  *
  * Panda bekommt davor seinen eigenen Ausweich (`PANDA_FALLBACK_MODEL`): wer die
  * chinesische Familie freigeschaltet gewählt hat, bleibt bei einem DeepSeek-
- * Ausfall in dieser Wahl. Gemma `:speed` bleibt dahinter als letzte Stufe.
+ * Ausfall in dieser Wahl. Gemma `:balanced` bleibt dahinter als letzte Stufe.
  */
 export function resolveLoopLaneChain(
   provider: string,
   modelName: string,
-  wireModelName: string | null = null,
   /** Die schon aufgelöste Instanz der gewählten Lane (`resolveModel`). Trägt
    *  die erste Stufe jeder Lane ausser Mistral und Melious-Gemma: deren Getter
    *  baut die Kette selbst, alle anderen Anbieter (Panda, GreenPT, Cortecs)
    *  fahren mit dem, was die Auflösung schon gebaut hat. */
   selected: LanguageModel | null = null
 ): LaneStage[] {
-  const declared = loopLaneTargets(provider, modelName, wireModelName);
+  const declared = loopLaneTargets(provider, modelName);
   if (!isUnifiedGemma(provider, modelName)) {
     const first: LaneStage =
       provider === 'mistral' || selected == null
@@ -870,7 +851,7 @@ const synthTargetAllowed = mayWriteAnswer;
  * Sibling lane for the repair writer (`repairAnswer`), tried once when the
  * writer accepts the request and then goes silent: the first stage of the
  * writer's own loop chain (`resolveLoopLaneChain`) that is a different model —
- * `:speed` behind a Gemma `:balanced`, `UNIFIED_LANE_FALLBACKS` behind any other
+ * Mistral 5 Nano behind a Gemma `:balanced`, `UNIFIED_LANE_FALLBACKS` behind any other
  * lane. Null when no such stage may write answers.
  */
 export function getRepairWriterFallback(writer: {
@@ -878,7 +859,7 @@ export function getRepairWriterFallback(writer: {
   name: string;
   model: LanguageModel;
 }): { model: LanguageModel; name: string; contextWindow: number } | null {
-  const sibling = resolveLoopLaneChain(writer.provider, writer.name, null, writer.model).find(
+  const sibling = resolveLoopLaneChain(writer.provider, writer.name, writer.model).find(
     (stage) => stage.model !== writer.name
   );
   if (!sibling || !synthTargetAllowed(sibling)) return null;

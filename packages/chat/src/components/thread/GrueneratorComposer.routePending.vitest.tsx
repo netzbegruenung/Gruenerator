@@ -45,6 +45,7 @@ function mount() {
 
 afterEach(() => {
   useAgentStore.getState().setThreadRoutePending(false);
+  useAgentStore.getState().setThreadRouteError(false);
 });
 
 describe('GrueneratorComposer — thread route pending (#5701)', () => {
@@ -63,5 +64,20 @@ describe('GrueneratorComposer — thread route pending (#5701)', () => {
     expect(input).toBeEnabled();
     await user.type(input, 'Welcher Anteil{Enter}');
     await waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+  });
+
+  it('stays closed while the linked thread failed to load, so nothing lands in a new thread', async () => {
+    useAgentStore.getState().setThreadRouteError(true);
+    const user = userEvent.setup();
+    const { run } = mount();
+
+    const input = screen.getByRole('textbox');
+    expect(input).toBeDisabled();
+    await user.type(input, 'Weiter im alten Chat{Enter}');
+    expect(run).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Nachricht senden' })).toBeDisabled();
+
+    act(() => useAgentStore.getState().retryThreadRoute());
+    expect(input).toBeEnabled();
   });
 });

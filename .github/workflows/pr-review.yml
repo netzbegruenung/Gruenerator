@@ -44,7 +44,7 @@ jobs:
     name: Claude Review
     # Drafts nicht — dort ist der Diff noch in Bewegung, und jeder Push kostet
     # einen vollen Lauf. `ready_for_review` holt sie nach.
-    # Bots nicht — Dependabot-PRs gehen ohnehin über dependabot-auto-merge.yml.
+    # Bots nicht — Dependabot-PRs laufen nach docs/CLAUDE-deps.md.
     # Forks nicht — dort hat der Job weder Secrets noch Schreibrechte, der Lauf
     # würde nur mit einem irreführenden Auth-Fehler enden.
     if: >-
@@ -64,15 +64,16 @@ jobs:
 
       # Jeder Lauf zieht vom Max-Abo-Kontingent — ein voller Sonnet-Review lag
       # bei ~2 $ API-Gegenwert, und eine Nacht davon hat das Kontingent geleert
-      # (#4819). Darum: was nur Lockfile, Generiertes, Snapshots oder Doku
-      # ändert, wird gar nicht reviewt; kleine Diffs bekommen Haiku; jeder Lauf
+      # (#4819). Darum: was nur Lockfile, Generiertes, Snapshots, Doku oder
+      # Bilder ändert, wird gar nicht reviewt (ein Bild hat keinen Patch, das
+      # Lese-Gate zählte es sonst als ungelesene Datei, #6869); kleine Diffs bekommen Haiku; jeder Lauf
       # hat einen Turn-Deckel, der mit der Dateizahl wächst. Ein Lauf am Deckel
       # endet rot, nicht grün.
       - name: Measure reviewable diff
         id: scope
         env:
           GH_TOKEN: ${{ github.token }}
-          SKIP_RE: '(^|/)pnpm-lock\.yaml$|(^|/)skills-lock\.json$|\.generated\.[^/]+$|^documentation/src/generated/|\.snap$|\.mdx?$|^\.agents/'
+          SKIP_RE: '(^|/)pnpm-lock\.yaml$|(^|/)skills-lock\.json$|\.generated\.[^/]+$|^documentation/src/generated/|\.snap$|\.mdx?$|^\.agents/|\.(png|jpe?g|gif|webp|avif|ico)$'
           SMALL_LINES: '150'
           LARGE_MODEL: ${{ vars.PR_REVIEW_MODEL || 'claude-sonnet-5' }}
         run: |
@@ -116,7 +117,7 @@ jobs:
       - name: Skip review
         if: steps.scope.outputs.skip == 'true'
         run: |
-          echo "Kein reviewbarer Code im Diff (nur Lockfile, Generiertes, Snapshots oder Doku) — Review übersprungen."
+          echo "Kein reviewbarer Code im Diff (nur Lockfile, Generiertes, Snapshots, Doku oder Bilder) — Review übersprungen."
           echo "## Claude Review übersprungen — kein reviewbarer Code im Diff." >> "$GITHUB_STEP_SUMMARY"
 
       # fetch-depth: 0, damit der Agent gegen den Basis-Branch diffen und

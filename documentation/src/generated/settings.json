@@ -49,12 +49,8 @@
       "label": "KI-Modelle"
     },
     {
-      "value": "briefe",
-      "label": "Briefe"
-    },
-    {
       "value": "reisekosten",
-      "label": "Reisekosten"
+      "label": "Reisen & Briefe"
     },
     {
       "value": "konnektoren",
@@ -63,10 +59,6 @@
     {
       "value": "wolke",
       "label": "Wolke & Grüne Tools"
-    },
-    {
-      "value": "websites",
-      "label": "Meine Websites"
     },
     {
       "value": "nutzung",
@@ -127,6 +119,11 @@
       "tab": "datenschutz",
       "title": "Einwilligung in die KI-Verarbeitung",
       "description": "Ausdrückliche Einwilligung nach Art. 9 DSGVO, weil sich aus deinen Eingaben politische Meinungen ergeben können"
+    },
+    "datenschutz.sharepic-qualitaet": {
+      "tab": "datenschutz",
+      "title": "Sharepics zur Qualitätskontrolle",
+      "description": "Kopien deiner Chat-Sharepics ohne Gesichter, nur für die Admins sichtbar und ohne deinen Namen, 90 Tage lang. Ausschalten löscht alle Kopien"
     },
     "datenschutz.export": {
       "tab": "datenschutz",
@@ -213,6 +210,11 @@
       "title": "Deine Abrechnungen",
       "description": "Alle gespeicherten Abrechnungen, auch die im Chat erstellten"
     },
+    "reisekosten.briefkoepfe": {
+      "tab": "reisekosten",
+      "title": "Briefköpfe",
+      "description": "Absender, Versandweg und eigenes Briefpapier für den PDF-Export von Briefen"
+    },
     "erinnerungen.gedaechtnis": {
       "tab": "erinnerungen",
       "title": "Gedächtnis",
@@ -232,6 +234,11 @@
       "tab": "modelle",
       "title": "Stufen",
       "description": "Welches Modell hinter Supergrün, Speed und Ultra steht, ob es vor der Antwort nachdenkt und welche Tiere im Chat zur Wahl stehen. Automatisch denkt es bei Recherchen, Vergleichen und ausführlichen Aufträgen, Gründlich bei jeder Antwort (10 bis 30 Sekunden länger), Schnell so wenig wie möglich. Bienenelfe denkt nie, weil es sonst die Antwort nicht rechtzeitig schafft. Ausgewogen ist immer dabei; Panda und Test erscheinen nur nach Freischaltung."
+    },
+    "modelle.sharepics": {
+      "tab": "modelle",
+      "title": "Sharepic-Modell",
+      "description": "Welches Modell deine Sharepics entwirft. Mistral 5 Flash ist die Vorgabe und meist schneller fertig."
     },
     "modelle.bilder": {
       "tab": "modelle",
@@ -569,6 +576,12 @@
         "key": "friend_attention",
         "label": "Friends: braucht dich",
         "description": "Wenn ein Friend nach Fehlern pausiert und du ihn wieder einschalten musst",
+        "group": "attention"
+      },
+      {
+        "key": "chatbot_attention",
+        "label": "Chatbot braucht dich",
+        "description": "Wenn ein Chatbot sein Tageslimit erreicht oder viele Antworten nicht geholfen haben",
         "group": "attention"
       },
       {

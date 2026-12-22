@@ -287,6 +287,30 @@ describe('renderSitePage: blog', () => {
     expect(page({ snapshot: withPosts })).not.toContain('data-block-type="posts"');
   });
 
+  it('shows the block „Chat“ only with a Chatbot, linking the chat page', () => {
+    const withChat = withBlocks(fullSnapshot(), [
+      ...homeBlocks(fullSnapshot()),
+      {
+        id: 'frag',
+        type: 'chat',
+        title: 'Frag mich',
+        text: 'Stell deine Frage.',
+        buttonLabel: 'Los',
+      },
+    ]);
+    const chat = {
+      name: 'Frag Anna',
+      greeting: 'Hallo!',
+      suggestions: [],
+      launcher: true,
+      scriptSrc: '/_site/chat.js',
+    };
+    const shown = page({ snapshot: withChat, chat });
+    expect(shown).toContain('data-block-type="chat"');
+    expect(shown).toMatch(/<a[^>]*href="\/anna\/chat"[^>]*data-chat-trigger/);
+    expect(page({ snapshot: withChat })).not.toContain('data-block-type="chat"');
+  });
+
   it('shows the own headings of themes and actions and the own link to all articles', () => {
     const blocks = [
       ...homeBlocks(fullSnapshot()),

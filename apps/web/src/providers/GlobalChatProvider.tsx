@@ -42,6 +42,8 @@ import {
   useNotebookChatStore,
 } from '../features/notebook/stores/notebookChatStore';
 import { useSettingsDialogStore } from '../features/settings/settingsDialogStore';
+import SharepicQualityConsentDialog from '../features/sharepic-quality/SharepicQualityConsentDialog';
+import { promptSharepicQualityConsent } from '../features/sharepic-quality/sharepicQualityPrompt';
 import { useTrashUndoToast } from '../features/trash/trashUndoToast';
 import { useSetUserDefault } from '../features/user-defaults/userDefaultsQueries';
 import { sessionDebug } from '../lib/sessionDebug';
@@ -413,12 +415,14 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
           m.openChatPdfInTab(args, tab)
         );
       },
-      saveSharepic: (variant: SharepicVariant, threadId: string) =>
-        mintChatSharepic(variant, threadId).catch((err: unknown) => {
+      saveSharepic: (variant: SharepicVariant, threadId: string) => {
+        promptSharepicQualityConsent();
+        return mintChatSharepic(variant, threadId).catch((err: unknown) => {
           // swallow-ok: the sharepic stays in the chat; „Im Studio öffnen" saves it later
           console.warn('[Sharepic] auto-save failed:', err);
           return null;
-        }),
+        });
+      },
       // The @mention list reads the same cache entry, so the endpoint runs once.
       // `chatConfig` is built once, so the user is read at call time.
       fetchUserNotebooks: () => {
@@ -548,6 +552,7 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         {children}
         <ChatPdfLetterheadExportHost />
         <ChatSourceReaderHost />
+        <SharepicQualityConsentDialog />
         <Suspense fallback={null}>
           <ArtifactShareBridge />
         </Suspense>

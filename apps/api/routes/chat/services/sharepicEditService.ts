@@ -65,6 +65,7 @@ import {
   resolveQuickEditPhoto,
   type QuickEditPhoto,
 } from '../../../services/sharepicCreator/quickEditPhoto.js';
+import { captureSharepicSample } from '../../../services/sharepicQuality/sharepicQuality.js';
 import { toUserFacingMessage } from '../../../utils/errors/index.js';
 import { createLogger } from '../../../utils/logger.js';
 import { sharepicCapabilitiesView } from '../../canvas/services/buildCanvasSuggestPrompt.js';
@@ -829,7 +830,8 @@ export async function mintCanvasForVariant(args: {
     }
   }
 
-  const bind = args.bindToThread && (await findVariants(threadId, variantId)).hits.length > 0;
+  const hit = args.bindToThread ? (await findVariants(threadId, variantId)).hits[0] : undefined;
+  const bind = hit !== undefined;
   const canvasId = await createSeededCanvas({
     userId,
     canvasType,
@@ -848,6 +850,8 @@ export async function mintCanvasForVariant(args: {
   }
   await setActiveThreadCanvas(threadId, variantId);
   log.info(`[SharepicMint] Minted canvas ${canvasId} for variant ${variantId}`);
+  // Not awaited: the person waits for the canvas, not for the consent and face checks.
+  void captureSharepicSample({ userId, threadId, canvasId, variant: hit.variant });
   return { canvasId, minted: true };
 }
 

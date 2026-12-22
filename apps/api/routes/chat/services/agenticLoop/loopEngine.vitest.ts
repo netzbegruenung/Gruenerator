@@ -29,6 +29,10 @@ import { APICallError, ToolChoiceViolationError, type ModelMessage } from 'ai';
 const { reportBackgroundError } = vi.hoisted(() => ({ reportBackgroundError: vi.fn() }));
 vi.mock('../../../../utils/reportBackgroundError.js', () => ({ reportBackgroundError }));
 
+/** Der Prompt-Teil bleibt je Schritt eine eigene Nachricht; Tests lesen den Gesamttext. */
+const flat = (system: string | Array<{ content: string }> | undefined): string =>
+  system == null ? '' : typeof system === 'string' ? system : system.map((m) => m.content).join('');
+
 // Kein Schritt verlangt einen Aufruf (11/2026): der Zwang wurde in ~30 % der
 // Fälle gebrochen, und Mistral Large 4 / Melious-Gemma schrieben danach endlos.
 describe('buildPrepareStep — kein erzwungener Aufruf', () => {
@@ -45,7 +49,10 @@ describe('buildPrepareStep — kein erzwungener Aufruf', () => {
     const prep = buildPrepareStep('sys', 'SUFF', 1, never);
     expect(prep({ stepNumber: 0 })).toEqual({
       toolChoice: 'none',
-      system: 'sysSUFF',
+      system: [
+        { role: 'system', content: 'sys' },
+        { role: 'system', content: 'SUFF' },
+      ],
       activeTools: [],
     });
   });
@@ -54,7 +61,10 @@ describe('buildPrepareStep — kein erzwungener Aufruf', () => {
     const prep = buildPrepareStep('sys', 'SUFF', 5, () => true);
     expect(prep({ stepNumber: 0 })).toEqual({
       toolChoice: 'none',
-      system: 'sysSUFF',
+      system: [
+        { role: 'system', content: 'sys' },
+        { role: 'system', content: 'SUFF' },
+      ],
       activeTools: [],
     });
   });
@@ -81,7 +91,10 @@ describe('buildPrepareStep — welche Werkzeuge mitgehen', () => {
     });
     expect(prep({ stepNumber: 0 })).toEqual({
       toolChoice: 'none',
-      system: 'sysSUFF',
+      system: [
+        { role: 'system', content: 'sys' },
+        { role: 'system', content: 'SUFF' },
+      ],
       activeTools: [],
     });
     // Der Getter läuft trotzdem: der Zusatzschritt zählt über ihn.
@@ -126,11 +139,11 @@ describe('buildPrepareStep — one retry after a step whose calls all failed', (
     const prep = buildPrepareStep('sys', 'suffix', 5, never);
     const out = prep({ stepNumber: 1, steps: [failedStep] });
     expect(out.toolChoice).toBeUndefined();
-    expect(out.system).toContain('sys');
-    expect(out.system).toContain('notebook_quellen');
-    expect(out.system).toContain(NO_NB);
-    expect(out.system).toMatch(/erneut/);
-    expect(out.system).toMatch(/Behaupte NIE/);
+    expect(flat(out.system)).toContain('sys');
+    expect(flat(out.system)).toContain('notebook_quellen');
+    expect(flat(out.system)).toContain(NO_NB);
+    expect(flat(out.system)).toMatch(/erneut/);
+    expect(flat(out.system)).toMatch(/Behaupte NIE/);
   });
 
   it('counts a thrown tool (tool-error part) as failed too', () => {
@@ -141,13 +154,13 @@ describe('buildPrepareStep — one retry after a step whose calls all failed', (
         { content: [{ type: 'tool-error', toolName: 'documents', error: new Error('boom') }] },
       ],
     });
-    expect(out.system).toContain('documents');
-    expect(out.system).toContain('boom');
+    expect(flat(out.system)).toContain('documents');
+    expect(flat(out.system)).toContain('boom');
   });
 
   it('only once per turn', () => {
     const prep = buildPrepareStep('sys', 'suffix', 5, never);
-    expect(prep({ stepNumber: 1, steps: [failedStep] }).system).toContain('notebook_quellen');
+    expect(flat(prep({ stepNumber: 1, steps: [failedStep] }).system)).toContain('notebook_quellen');
     expect(prep({ stepNumber: 2, steps: [failedStep, failedStep] })).toEqual({});
   });
 
@@ -181,7 +194,10 @@ describe('buildPrepareStep — one retry after a step whose calls all failed', (
     const prep = buildPrepareStep('sys', 'SUFF', 2, never);
     expect(prep({ stepNumber: 1, steps: [failedStep] })).toEqual({
       toolChoice: 'none',
-      system: 'sysSUFF',
+      system: [
+        { role: 'system', content: 'sys' },
+        { role: 'system', content: 'SUFF' },
+      ],
       activeTools: [],
     });
   });
@@ -476,7 +492,7 @@ describe('unified suffix — tool and writer rules', () => {
     // The unified model writes the answer — no tool-phase-only ban may reach it.
     expect(system).not.toContain('Schreibe in dieser Phase KEINE finale Antwort');
     // maxSteps=1 makes step 0 the force-finish step, which overrides `system`.
-    const override = seen!.prepareStep?.({ stepNumber: 0 }).system ?? '';
+    const override = flat(seen!.prepareStep?.({ stepNumber: 0 }).system);
     expect(override).toContain(TOOL_USE_RULES);
     expect(override).toContain(CAPABILITY_RULE);
     expect(override).toContain(FORCE_FINISH_SYSTEM_SUFFIX.trim().slice(0, 20));
@@ -866,8 +882,8 @@ describe('runAgenticLoop — force-finish (prepareStep)', () => {
     // Final step: toolChoice none + explicit "answer now" system override.
     const final = p!({ stepNumber: 5 });
     expect(final.toolChoice).toBe('none');
-    expect(final.system).toContain('TOOLSYS');
-    expect(final.system).toContain(FORCE_FINISH_SYSTEM_SUFFIX.trim().slice(0, 20));
+    expect(flat(final.system)).toContain('TOOLSYS');
+    expect(flat(final.system)).toContain(FORCE_FINISH_SYSTEM_SUFFIX.trim().slice(0, 20));
   });
 
   it('unified: forceFinish() trips the finish instruction on ANY step (e.g. image generated)', async () => {
@@ -882,7 +898,7 @@ describe('runAgenticLoop — force-finish (prepareStep)', () => {
     generated = true;
     const forced = p({ stepNumber: 1 });
     expect(forced.toolChoice).toBe('none');
-    expect(forced.system).toContain(FORCE_FINISH_SYSTEM_SUFFIX.trim().slice(0, 20));
+    expect(flat(forced.system)).toContain(FORCE_FINISH_SYSTEM_SUFFIX.trim().slice(0, 20));
   });
 
   it('maxSteps=1 force-finishes immediately (degenerate budget still answers)', async () => {
@@ -1274,14 +1290,36 @@ describe('runAgenticLoop — turnContext als zweite System-Nachricht', () => {
     const step = call.prepareStep!({ stepNumber: 2 });
     expect(Array.isArray(step.system)).toBe(true);
     const sys = step.system as Array<{ role: string; content: string }>;
-    expect(sys[0].content).toContain(FORCE_FINISH_SYSTEM_SUFFIX.trim().slice(0, 20));
+    expect(sys[0].content).toBe(`TOOLSYS${LOOP_SUFFIX}`);
     expect(sys[1]).toEqual({ role: 'system', content: RECALL });
+    expect(sys[2].content).toContain(FORCE_FINISH_SYSTEM_SUFFIX.trim().slice(0, 20));
   });
 
-  it('ohne turnContext bleibt system ein String', async () => {
+  it('hängt den Rezeptkatalog an den Rückblick, nur in der Werkzeugphase', async () => {
+    const seen: SysOpts[] = [];
+    const deps: LoopDeps = {
+      streamText: ((o: SysOpts) => {
+        seen.push(o);
+        return streamOf([{ type: 'text-delta', text: 'A' }]);
+      }) as unknown as LoopDeps['streamText'],
+      generateText: (() => Promise.resolve({})) as unknown as LoopDeps['generateText'],
+    };
+    await runAgenticLoop(
+      baseParams({ maxSteps: 3, turnContext: RECALL, turnRecipeCatalog: '\n\nVERFÜGBARE REZEPTE' }),
+      deps
+    );
+    expect(seen[0].system).toEqual([
+      { role: 'system', content: `TOOLSYS${LOOP_SUFFIX}` },
+      { role: 'system', content: `${RECALL}\n\nVERFÜGBARE REZEPTE` },
+    ]);
+  });
+
+  it('ohne turnContext bleibt der Aufruf-Prompt ein String, der Schlussschritt trägt Prompt + Zusatz', async () => {
     const [call] = await run(null);
     expect(call.system).toBe(`TOOLSYS${LOOP_SUFFIX}`);
-    expect(typeof call.prepareStep!({ stepNumber: 2 }).system).toBe('string');
+    const sys = call.prepareStep!({ stepNumber: 2 }).system as Array<{ content: string }>;
+    expect(sys).toHaveLength(2);
+    expect(sys[0].content).toBe(`TOOLSYS${LOOP_SUFFIX}`);
   });
 });
 

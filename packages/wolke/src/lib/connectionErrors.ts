@@ -24,6 +24,8 @@ export const CONNECTION_ERROR_MESSAGES: Record<ConnectionErrorCode, string> = {
     'Das ist eine Upload-Freigabe („Dateien ablegen") — der Grünerator kann daraus nichts lesen. Erstelle einen Freigabe-Link mit der Berechtigung „Nur anzeigen".',
   file_share:
     'Das ist ein Link auf eine einzelne Datei, nicht auf einen Ordner. Teile in der Wolke den Ordner, in dem die Datei liegt, und verbinde dessen Link.',
+  no_write_permission:
+    'Diese Freigabe erlaubt kein Bearbeiten. Teile den Ordner in der Nextcloud mit „Bearbeiten erlauben" und verbinde den neuen Link.',
   unknown: 'Die Verbindung ist fehlgeschlagen. Prüfe den Link oder versuche es später erneut.',
 };
 

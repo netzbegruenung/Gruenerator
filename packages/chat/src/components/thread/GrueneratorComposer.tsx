@@ -14,7 +14,7 @@ import { type SharepicVorlage } from '@gruenerator/contracts';
 import { useMobileKeyboardOffset } from '@gruenerator/shared/hooks';
 import { mcpBrandColor } from '@gruenerator/shared/utils';
 import { cn, useIsMobile, useMeasuredCornerReservation } from '@gruenerator/ui';
-import { ArrowUp, Lightbulb, Mic, Paperclip, Plug, Scan, Search, Square, X } from 'lucide-react';
+import { ArrowUp, Mic, Paperclip, Plug, Scan, Search, Square, X } from 'lucide-react';
 import {
   memo,
   startTransition,
@@ -31,7 +31,7 @@ import { useChatCollaborationContext } from '../../context/ChatCollaborationCont
 import { useMentionablesQuery } from '../../hooks/useMentionablesQuery';
 import { handleAttachmentAddError } from '../../lib/attachmentErrorHandler';
 import { getCaretCoords } from '../../lib/caretPosition';
-import { COMPOSER_TOOLS, REASONING_TOGGLE, showsSearchDepth } from '../../lib/composerControls';
+import { COMPOSER_TOOLS, showsSearchDepth } from '../../lib/composerControls';
 import { connectorBrandIcon } from '../../lib/connectorBrand';
 import {
   registerDocumentSlug,
@@ -89,6 +89,8 @@ interface GrueneratorComposerProps {
   onNavigate?: (path: string) => void;
   firstName?: string | null;
   placeholder?: string;
+  /** What a screen reader calls the input; a Chatbot on a Website is not the Grünerator. */
+  inputLabel?: string;
   disclaimer?: string;
   disclaimerCompact?: string;
   showMentions?: boolean;
@@ -157,6 +159,12 @@ interface GrueneratorComposerProps {
     sections: (query: string) => MentionSection[];
     onSelect: (mentionable: Mentionable) => void;
   };
+  /**
+   * For pages anyone can open (Chatbot, Grün-O-Mat): the account's agents,
+   * recipes, boards etc. are not loaded for `@`. Not derived from
+   * `showMentions`, because `mentionSource` still needs them.
+   */
+  publicSurface?: boolean;
 }
 
 const ROUND_BTN_BASE =
@@ -373,10 +381,12 @@ function ComposerButtons({
   const canQueue = useAuiState((s) => s.thread.capabilities.queue);
   const peerRunning = useChatCollaborationContext()?.peerRunning === true;
   const threadRoutePending = useAgentStore((s) => s.threadRoutePending);
+  const threadRouteError = useAgentStore((s) => s.threadRouteError);
 
-  // The linked thread is still opening: anything sent now would land in a new
-  // thread instead (#5701).
+  // The linked thread is still opening, or failed to: anything sent now would
+  // land in a new thread instead (#5701).
   if (threadRoutePending) return <DisabledSendButton title="Chat wird geöffnet…" />;
+  if (threadRouteError) return <DisabledSendButton title="Chat konnte nicht geladen werden" />;
   // Dictation now outranks the run: with a queue you may type (or dictate) the
   // next turn while one is still streaming, so a live dictation must keep its
   // stop button instead of being replaced by the run's cancel button.
@@ -463,6 +473,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   onNavigate,
   firstName,
   placeholder,
+  inputLabel = 'Nachricht an den Grünerator',
   disclaimer = 'KI-generierte Ergebnisse vor der Veröffentlichung prüfen — sie können fehlerhaft, unvollständig oder irreführend sein.',
   disclaimerCompact = AI_DISCLAIMER_COMPACT,
   showMentions = true,
@@ -479,6 +490,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   onChatSubmit,
   submitHint,
   mentionSource,
+  publicSurface = false,
 }: GrueneratorComposerProps) {
   const submitHintBaseId = useId();
   const submitHintId = submitHint ? submitHintBaseId : undefined;
@@ -513,12 +525,11 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   const setPinnedConnector = useAgentStore((s) => s.setPinnedConnector);
   const enabledTools = useAgentStore((s) => s.enabledTools);
   const toggleTool = useAgentStore((s) => s.toggleTool);
-  const reasoningOn = useAgentStore((s) => s.reasoningOn);
-  const setReasoningOn = useAgentStore((s) => s.setReasoningOn);
-  // Set while /chat/<slug> is still opening its thread; main is the draft until
-  // then, so typing or sending would start a new thread (#5701). The input's
-  // autoFocus re-runs once `disabled` drops.
-  const threadRoutePending = useAgentStore((s) => s.threadRoutePending);
+  // Set while /chat/<slug> is still opening its thread, or after it failed to
+  // load (the retry banner is up); main is the draft or lacks its history, so
+  // typing or sending would start a new thread or continue without it (#5701).
+  // The input's autoFocus re-runs once `disabled` drops.
+  const threadNotOpen = useAgentStore((s) => s.threadRoutePending || s.threadRouteError);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const uploadRef = useRef<HTMLButtonElement>(null);
   const [mention, setMention] = useState<MentionState>(INITIAL_MENTION_STATE);
@@ -560,7 +571,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
 
   // Composer mount drives lazy fetching of mentionable data (custom agents,
   // boards, docs). The query is deduplicated across consumers via React Query.
-  useMentionablesQuery();
+  useMentionablesQuery(!publicSurface);
 
   // AUI's file-input handler validates against the adapter's `accept` list and
   // throws a raw English error before our adapter's add() runs. Subscribe to
@@ -1153,19 +1164,6 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
           : []
       )
     : null;
-  // „Gründlich nachdenken“ hält wie ein Werkzeug-Schalter bis zum Neuladen —
-  // also hier sichtbar, mit × zum Abschalten.
-  if (disabledToolChips && reasoningOn) {
-    disabledToolChips.push(
-      <ComposerToken
-        key="reasoning"
-        icon={Lightbulb}
-        label={REASONING_TOGGLE.label}
-        removeLabel={`${REASONING_TOGGLE.label} ausschalten`}
-        onRemove={() => setReasoningOn(false)}
-      />
-    );
-  }
 
   const modelPickerNode = <>{showModelPicker ? <AnimalModelPicker /> : null}</>;
 
@@ -1175,9 +1173,9 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
       autoFocus={typeof window !== 'undefined' && !window.matchMedia('(pointer: coarse)').matches}
       placeholder={effectivePlaceholder}
       // Stable name: the placeholder disappears on input and differs on mobile.
-      aria-label="Nachricht an den Grünerator"
+      aria-label={inputLabel}
       aria-describedby={submitHintId}
-      disabled={threadRoutePending}
+      disabled={threadNotOpen}
       // Phones have no Shift+Enter: there Enter breaks the line and the send
       // button sends. Desktop keeps Enter = send, Shift+Enter = new line.
       unstable_insertNewlineOnTouchEnter
@@ -1216,7 +1214,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
         // uploading), the pills must not be dumped into the text either.
         onSubmit={(e) => {
           // preventDefault skips the Root's own send (composeEventHandlers).
-          if (threadRoutePending) {
+          if (threadNotOpen) {
             e.preventDefault();
             return;
           }

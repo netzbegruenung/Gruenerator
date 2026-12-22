@@ -10,7 +10,8 @@ import {
   type PublishedSiteSnapshot,
   publishedSiteSnapshotSchema,
 } from '@gruenerator/contracts';
-import express from 'express';
+import { type SiteChatView } from '@gruenerator/sites-design/server';
+import express, { type Request, type Response } from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const cacheDir = join(tmpdir(), `site-pages-thumb-cache-${process.pid}`);
@@ -133,6 +134,26 @@ const blog = {
   publicPostsUseUnsplash: vi.fn(),
 };
 const unsplashCredits = vi.fn();
+const chatbot = {
+  view: vi.fn<(handle: string) => Promise<SiteChatView | null>>(),
+  answer: vi.fn<(req: Request, res: Response, handle: string, title: string) => Promise<void>>(),
+  bySlug: vi.fn<
+    (slug: string) => Promise<{
+      view: SiteChatView;
+      slug: string;
+      embedOrigins: readonly string[];
+    } | null>
+  >(),
+  answerBot: vi.fn<(req: Request, res: Response, slug: string) => Promise<void>>(),
+  vote: vi.fn<(req: Request, res: Response, handle: string) => Promise<void>>(),
+  voteBot: vi.fn<(req: Request, res: Response, slug: string) => Promise<void>>(),
+};
+const BOT: SiteChatView = {
+  name: 'Frag Anna',
+  greeting: 'Hallo! Was willst du wissen?',
+  suggestions: ['Was ist dein Plan für Radwege?'],
+  launcher: true,
+};
 const UNSPLASH = 'https://images.unsplash.com/photo-1500000000000-abcdef123456?ixid=M3w1MDB8MHwx';
 
 let dir: string;
@@ -166,10 +187,20 @@ beforeAll(async () => {
   mkdirSync(join(dir, 'fonts'));
   writeFileSync(join(dir, 'site.css'), 'a{}');
   writeFileSync(join(dir, 'consent.js'), 'x');
+  writeFileSync(join(dir, 'chat.js'), 'c');
+  mkdirSync(join(dir, 'bot/.vite'), { recursive: true });
+  writeFileSync(join(dir, 'bot/main-abc.js'), 'b');
+  writeFileSync(join(dir, 'bot/main-abc.css'), 'b{}');
+  writeFileSync(
+    join(dir, 'bot/.vite/manifest.json'),
+    JSON.stringify({ 'src/bot/main.tsx': { file: 'main-abc.js', css: ['main-abc.css'] } })
+  );
   writeFileSync(join(dir, 'fonts/PTSans-Regular.woff2'), 'f');
   assets = createSiteAssets({
     css: join(dir, 'site.css'),
     consent: join(dir, 'consent.js'),
+    chat: join(dir, 'chat.js'),
+    botAppDir: join(dir, 'bot'),
     bundledFontsDir: join(dir, 'fonts'),
   });
 
@@ -193,6 +224,7 @@ beforeAll(async () => {
       customHostnameFor,
       loadPreview,
       previewFrameAncestors: FRAME_ANCESTORS,
+      chatbot,
     })
   );
   server = createServer(app);
@@ -222,6 +254,292 @@ beforeEach(() => {
   blog.publicBlogIndex.mockReset().mockResolvedValue({ posts: [], terms: [] });
   blog.publicPostsUseUnsplash.mockReset().mockResolvedValue(false);
   unsplashCredits.mockReset().mockResolvedValue({});
+  chatbot.view.mockReset().mockResolvedValue(null);
+  chatbot.answer.mockReset().mockImplementation(async (req, res) => {
+    res.json({ asked: (req.body as { question?: unknown }).question });
+  });
+  chatbot.bySlug.mockReset().mockResolvedValue(null);
+  chatbot.answerBot.mockReset().mockImplementation(async (req, res) => {
+    res.json({ asked: (req.body as { question?: unknown }).question });
+  });
+  chatbot.vote.mockReset().mockImplementation(async (_req, res) => {
+    res.status(204).end();
+  });
+  chatbot.voteBot.mockReset().mockImplementation(async (_req, res) => {
+    res.status(204).end();
+  });
+});
+
+describe('Chatbot', () => {
+  const ask = (path: string, body: string, headers: Record<string, string> = {}) =>
+    fetch(`${base}${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body,
+    });
+
+  it('a Website without an answering Chatbot shows nothing of it and may not fetch', async () => {
+    const res = await get('/anna');
+    const html = await res.text();
+    expect(html).not.toContain('data-site-chat');
+    expect(html).not.toContain(assets.chat.href);
+    expect(res.headers.get('content-security-policy')).not.toContain('connect-src');
+    expect(await (await get('/anna/datenschutz')).text()).not.toContain('>Chatbot<');
+    expect((await get('/anna/chat')).status).toBe(404);
+  });
+
+  it('every page carries the button, the script, a same-origin frame and the privacy paragraph', async () => {
+    chatbot.view.mockResolvedValue(BOT);
+    for (const path of ['/anna', '/anna/themen', '/anna/impressum']) {
+      const res = await get(path);
+      const html = await res.text();
+      expect(html, path).toContain('data-site-chat-launcher');
+      expect(html, path).toContain(`src="${assets.chat.href}"`);
+      expect(html, path).toContain('href="/anna/chat"');
+      expect(html, path).toContain('data-src="/anna/chat?embed=1"');
+      // The page itself asks nothing: the framed chat does, so no token and no connect-src here.
+      expect(html, path).not.toContain('sig');
+      const csp = res.headers.get('content-security-policy');
+      expect(csp, path).toContain("frame-src 'self' https://www.instagram.com;");
+      expect(csp, path).not.toContain('connect-src');
+    }
+    expect(await (await get('/anna/datenschutz')).text()).toContain('>Chatbot<');
+  });
+
+  it('without the button only the chat page frames the chat', async () => {
+    chatbot.view.mockResolvedValue({ ...BOT, launcher: false });
+    const home = await get('/anna');
+    expect(await home.text()).not.toContain(assets.chat.href);
+    expect(home.headers.get('content-security-policy')).toContain(
+      'frame-src https://www.instagram.com;'
+    );
+    const page = await get('/anna/chat');
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain('<iframe title="Frag Anna" src="/anna/chat?embed=1"');
+    expect(html).not.toContain(assets.chat.href);
+    expect(html).toContain(`href="${ORIGIN}/anna/chat"`);
+    expect(page.headers.get('content-security-policy')).toContain("frame-src 'self'");
+  });
+
+  it('the framed chat is the chat app with the token, framed only by the Website', async () => {
+    chatbot.view.mockResolvedValue({ ...BOT, token: '1800000000000.sig' });
+    const res = await get('/anna/chat?embed=1');
+    const html = await res.text();
+    expect(res.status).toBe(200);
+    expect(html).toContain(`src="${assets.botApp!.scriptSrc}"`);
+    expect(html).toContain('"chatPath":"/anna/chat"');
+    expect(html).toContain('href="/anna/datenschutz"');
+    expect(html).toContain('"token":"1800000000000.sig"');
+    // Without a colour of its own, the chat takes the Website's (de-DE: Tanne).
+    expect(html).toMatch(/<html[^>]*data-accent="tanne"/);
+    expect(res.headers.get('cache-control')).toBe('private, max-age=300');
+    const csp = res.headers.get('content-security-policy');
+    expect(csp).toContain("frame-ancestors 'self'");
+    expect(csp).toContain("connect-src 'self';");
+  });
+
+  it('the framed chat links the Website e-mail as contact, its own link first', async () => {
+    chatbot.view.mockResolvedValue({ ...BOT, token: '1800000000000.sig' });
+    loadSnapshot.mockResolvedValue(snapshot({ contact_email: 'anna@beispiel.de' }));
+    let html = await (await get('/anna/chat?embed=1')).text();
+    expect(html).toContain('id="bot-contact" href="mailto:anna@beispiel.de"');
+    expect(html).toContain('"hasContact":true');
+    expect(html).toContain('<base target="_blank"/>');
+
+    chatbot.view.mockResolvedValue({ ...BOT, token: 't', contact: 'https://anna.de/kontakt' });
+    html = await (await get('/anna/chat?embed=1')).text();
+    expect(html).toContain('id="bot-contact" href="https://anna.de/kontakt"');
+  });
+
+  it('serves the chat app files and nothing beside them', async () => {
+    const js = await get(assets.botApp!.scriptSrc);
+    expect(js.status).toBe(200);
+    expect(js.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    expect((await get('/_site/bot/manifest.json')).status).toBe(404);
+    expect((await get('/_site/bot/..%2Fsite.css')).status).toBe(404);
+  });
+
+  it('a page the Website already has at /chat keeps that path', async () => {
+    chatbot.view.mockResolvedValue(BOT);
+    loadSnapshot.mockResolvedValue(
+      snapshot({
+        sections: {
+          pages: [
+            { id: 'start', slug: '', title: '', blocks: [{ id: 'hero', type: 'hero' }] },
+            {
+              id: 'eigen',
+              slug: 'chat',
+              title: 'Mein Chat',
+              blocks: [{ id: 'q', type: 'quote', text: 'Eigene Seite', author: 'A', role: '' }],
+            },
+          ],
+        },
+      })
+    );
+    expect(await (await get('/anna/chat')).text()).toContain('Eigene Seite');
+  });
+
+  it('a question goes to the Chatbot with the handle and the Website title', async () => {
+    const res = await ask('/anna/chat', JSON.stringify({ question: 'Radwege?' }), {
+      'sec-fetch-site': 'same-origin',
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ asked: 'Radwege?' });
+    expect(chatbot.answer).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      'anna',
+      'Anna Beispiel'
+    );
+  });
+
+  it('refuses another site, an unknown Website and an oversized body without asking', async () => {
+    const cross = await ask('/anna/chat', '{"question":"x"}', { 'sec-fetch-site': 'cross-site' });
+    expect(cross.status).toBe(404);
+    loadSnapshot.mockResolvedValueOnce(null);
+    expect((await ask('/bert/chat', '{"question":"x"}')).status).toBe(404);
+    const big = await ask('/anna/chat', JSON.stringify({ question: 'x'.repeat(20_000) }));
+    expect(big.status).toBe(400);
+    expect(big.headers.get('cache-control')).toBe('no-store');
+    expect(chatbot.answer).not.toHaveBeenCalled();
+  });
+
+  describe('/bot/<slug>', () => {
+    const found = (embedOrigins: string[] = []) => ({
+      view: { ...BOT, token: '1800000000000.sig' },
+      slug: 'frag-anna-aB12cD',
+      embedOrigins,
+    });
+
+    it('renders the bare chat page with the token, no site chrome and a private cache', async () => {
+      chatbot.bySlug.mockResolvedValue(found());
+      const res = await get('/bot/frag-anna-aB12cD');
+      const html = await res.text();
+      expect(res.status).toBe(200);
+      expect(html).toContain('"token":"1800000000000.sig"');
+      expect(html).toContain('"chatPath":"/bot/frag-anna-aB12cD"');
+      expect(html).toContain('href="/bot/frag-anna-aB12cD/datenschutz"');
+      expect(html).toContain('<title>Frag Anna</title>');
+      expect(html).toContain(`src="${assets.botApp!.scriptSrc}"`);
+      expect(html).toContain(`href="${assets.botApp!.styleHref}"`);
+      expect(html).not.toContain(assets.chat.href);
+      expect(res.headers.get('cache-control')).toBe('private, max-age=300');
+    });
+
+    it('takes the colour and the theme of the embedding page', async () => {
+      chatbot.bySlug.mockResolvedValue({ ...found(), view: { ...found().view, accent: 'klee' } });
+      const dark = await (await get('/bot/frag-anna-aB12cD?theme=dark')).text();
+      expect(dark).toMatch(/<html[^>]*data-accent="klee"/);
+      expect(dark).toMatch(/<html[^>]*data-theme="dark"/);
+      const auto = await (await get('/bot/frag-anna-aB12cD?theme=auto')).text();
+      expect(auto).not.toContain('data-theme=');
+      expect(auto).toContain('"theme":"auto"');
+      expect(await (await get('/bot/frag-anna-aB12cD?theme=pink')).text()).toContain(
+        '"theme":"light"'
+      );
+    });
+
+    it('serves embed.js for other pages: settings baked in, loadable cross-origin', async () => {
+      chatbot.bySlug.mockResolvedValue(found(['https://anna.example', 'javascript:alert(1)']));
+      const res = await get('/bot/frag-anna-aB12cD/embed.js?theme=dark&open=1');
+      const js = await res.text();
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toContain('text/javascript');
+      expect(res.headers.get('cross-origin-resource-policy')).toBe('cross-origin');
+      expect(js).toContain(`"src":"${ORIGIN}/bot/frag-anna-aB12cD?theme=dark"`);
+      expect(js).toContain('"origins":["https://anna.example"]');
+      expect(js).toContain('"open":true');
+      expect(js).not.toContain('token');
+      chatbot.bySlug.mockResolvedValue(null);
+      const gone = await get('/bot/frag-anna-aB12cD/embed.js');
+      expect(gone.status).toBe(404);
+      expect(gone.headers.get('content-type')).toContain('text/javascript');
+    });
+
+    it('frames only from the listed origins, none without any', async () => {
+      chatbot.bySlug.mockResolvedValue(found());
+      const none = await get('/bot/frag-anna-aB12cD');
+      expect(none.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+      expect(none.headers.get('content-security-policy')).toContain("connect-src 'self';");
+      chatbot.bySlug.mockResolvedValue(
+        found(['https://anna.example', 'https://x.example:8443', 'javascript:alert(1)'])
+      );
+      const some = await get('/bot/frag-anna-aB12cD');
+      const csp = some.headers.get('content-security-policy')!;
+      expect(csp).toContain('frame-ancestors https://anna.example https://x.example:8443');
+      expect(csp).not.toContain('javascript');
+      expect(some.headers.get('x-frame-options')).toBeNull();
+    });
+
+    it('serves the privacy page as a draft with the chatbot section', async () => {
+      chatbot.bySlug.mockResolvedValue(found());
+      const html = await (await get('/bot/frag-anna-aB12cD/datenschutz')).text();
+      expect(html).toContain('>Chatbot<');
+      expect(html).toContain('Entwurf');
+      expect(html).toContain('href="/bot/frag-anna-aB12cD"');
+    });
+
+    it('redirects a non-canonical slug, 404s an unknown one and 503s a failing lookup', async () => {
+      chatbot.bySlug.mockResolvedValue(found());
+      const moved = await get('/bot/alter-name-ab12cd', {}, 'manual');
+      expect(moved.status).toBe(301);
+      expect(moved.headers.get('location')).toBe('/bot/frag-anna-aB12cD');
+      chatbot.bySlug.mockResolvedValue(null);
+      expect((await get('/bot/nope-zzzzzz')).status).toBe(404);
+      expect((await get('/bot/Gro%C3%9F')).status).toBe(404);
+      chatbot.bySlug.mockRejectedValue(new Error('db down'));
+      const down = await get('/bot/frag-anna-aB12cD');
+      expect(down.status).toBe(503);
+      expect(down.headers.get('cache-control')).toBe('no-store');
+    });
+
+    it('a question goes to the Chatbot by slug; another site is refused', async () => {
+      const ok = await ask('/bot/frag-anna-aB12cD', JSON.stringify({ question: 'Hi?' }), {
+        'sec-fetch-site': 'same-origin',
+      });
+      expect(await ok.json()).toEqual({ asked: 'Hi?' });
+      expect(chatbot.answerBot).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        'frag-anna-aB12cD'
+      );
+      const cross = await ask('/bot/frag-anna-aB12cD', '{"question":"x"}', {
+        'sec-fetch-site': 'cross-site',
+      });
+      expect(cross.status).toBe(404);
+      chatbot.answerBot.mockRejectedValueOnce(new Error('db down'));
+      expect((await ask('/bot/frag-anna-aB12cD', '{"question":"x"}')).status).toBe(503);
+    });
+  });
+
+  it('a thumb goes to the Chatbot of the Website or of the slug; another site is refused', async () => {
+    const own = await ask('/anna/chat/vote', '{"vote":"helpful"}', {
+      'sec-fetch-site': 'same-origin',
+    });
+    expect(own.status).toBe(204);
+    expect(chatbot.vote).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'anna');
+    const bot = await ask('/bot/frag-anna-aB12cD/vote', '{"vote":"not_helpful"}');
+    expect(bot.status).toBe(204);
+    expect(chatbot.voteBot).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      'frag-anna-aB12cD'
+    );
+    const cross = await ask('/anna/chat/vote', '{"vote":"helpful"}', {
+      'sec-fetch-site': 'cross-site',
+    });
+    expect(cross.status).toBe(404);
+    chatbot.voteBot.mockRejectedValueOnce(new Error('db down'));
+    expect((await ask('/bot/frag-anna-aB12cD/vote', '{"vote":"helpful"}')).status).toBe(503);
+    expect(chatbot.answer).not.toHaveBeenCalled();
+  });
+
+  it('serves the chat script under its version', async () => {
+    const res = await get(assets.chat.href);
+    expect(res.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
+    expect(await res.text()).toBe('c');
+  });
 });
 
 describe('Unsplash photos', () => {
@@ -655,5 +973,68 @@ describe('draft preview', () => {
   it('a published page keeps refusing every frame', async () => {
     const res = await get('/anna');
     expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+  });
+});
+
+describe('Chatbot without the chat app build', () => {
+  let noBotServer: Server;
+  let noBotBase = '';
+
+  beforeAll(async () => {
+    const noBotAssets = createSiteAssets({
+      css: join(dir, 'site.css'),
+      consent: join(dir, 'consent.js'),
+      chat: join(dir, 'chat.js'),
+      botAppDir: join(dir, 'missing-bot'),
+      bundledFontsDir: join(dir, 'fonts'),
+    });
+    expect(noBotAssets.botApp).toBeNull();
+    const app = express();
+    app.use(
+      createSitePagesRouter({
+        assets: noBotAssets,
+        origin: ORIGIN,
+        reportEmail: 'meldung@gruenerator.eu',
+        robots: 'noindex',
+        loadSnapshot,
+        blog,
+        unsplashCredits,
+        customHostnameFor,
+        loadPreview,
+        previewFrameAncestors: FRAME_ANCESTORS,
+        chatbot,
+      })
+    );
+    noBotServer = createServer(app);
+    await new Promise<void>((resolve) => noBotServer.listen(0, '127.0.0.1', resolve));
+    noBotBase = `http://127.0.0.1:${(noBotServer.address() as AddressInfo).port}`;
+  });
+
+  afterAll(async () => {
+    await new Promise<void>((resolve, reject) =>
+      noBotServer.close((err) => (err ? reject(err) : resolve()))
+    );
+  });
+
+  it('/bot/<slug> and the framed chat answer 503, uncached and with the bare CSP', async () => {
+    chatbot.view.mockResolvedValue(BOT);
+    chatbot.bySlug.mockResolvedValue({
+      view: { ...BOT, token: '1800000000000.sig' },
+      slug: 'frag-anna-aB12cD',
+      embedOrigins: [],
+    });
+    for (const path of ['/bot/frag-anna-aB12cD', '/anna/chat?embed=1']) {
+      const res = await fetch(`${noBotBase}${path}`);
+      expect(res.status, path).toBe(503);
+      expect(res.headers.get('cache-control'), path).toBe('no-store');
+      expect(res.headers.get('content-security-policy'), path).toBe(SITE_BARE_CSP);
+    }
+  });
+
+  it('the Website and its privacy page keep working', async () => {
+    chatbot.view.mockResolvedValue(BOT);
+    for (const path of ['/anna', '/anna/datenschutz']) {
+      expect((await fetch(`${noBotBase}${path}`)).status, path).toBe(200);
+    }
   });
 });

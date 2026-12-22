@@ -30,7 +30,7 @@ export function QuizChoice({ option, answered }: { option: QuizOption; answered:
       type="button"
       data-status={option.status}
       aria-disabled={answered || undefined}
-      className="wr-choice"
+      className="wr-choice wr-shaped"
       variants={ENTER.rise}
       animate={feedback}
       onPointerEnter={(event) => {

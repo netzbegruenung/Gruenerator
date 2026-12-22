@@ -983,11 +983,12 @@ describe('assembleToolCatalog — Montage-Reihenfolge', () => {
     );
 
     expect(order).toEqual(['intern', 'mcp', 'rezept']);
+    // Provider order (toolOrder.ts): core, native, connectors last.
     expect(Object.keys(assembled.tools)).toEqual([
       'web_search',
+      'rezept_laden',
       'geteilt',
       'sally_ticket',
-      'rezept_laden',
     ]);
     // Object.assign in Montage-Reihenfolge: der zuletzt montierte Namensvetter
     // gewinnt. Damit entscheidet die Reihenfolge, nicht der Zufall.

@@ -33,11 +33,11 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
-    "lucide-react": "^1.89.0",
-    "motion": "^15.0.2",
-    "radix-ui": "^1.8.4",
-    "react-day-picker": "^10.0.2",
-    "react-dropzone": "^20.2.1",
+    "lucide-react": "^1.94.0",
+    "motion": "^15.0.3",
+    "radix-ui": "^1.9.1",
+    "react-day-picker": "^10.0.3",
+    "react-dropzone": "^20.2.3",
     "react-icons": "^5.7.0",
     "recharts": "3.11.3",
     "sonner": "^2.0.8",
@@ -49,7 +49,7 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.76.0"
   },
   "peerDependencies": {
     "react": "^19.0.0",

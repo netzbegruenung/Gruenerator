@@ -48,14 +48,11 @@ export const modelPreferencesResponseSchema = z.object({
 });
 
 /**
- * Ob nachgedacht wird. Zweimal verwendet: als Einstellung je Modell
- * (Einstellungen → KI-Modelle, Map unter `profiles.user_defaults.chat.reasoning`,
- * Schlüssel `<stufe>:<variante>` bzw. die Stufe ohne Varianten, gelesen mit
- * `reasoningPreferenceOf`) und als Wahl pro Zug („Gründlich nachdenken“ im
- * Composer, `reasoning` am Stream-Body, angewendet in `applyReasoningPreference`).
- * F0: die Werte stehen in Profilen. `auto` oder fehlend = die Stufe und die
- * Auto-Regel entscheiden; `on` denkt auch bei Speed und hebt den Gemma-Pin im
- * Loop auf (nicht bei Bienenelfe, das bis an die Frist denkt); `off` denkt nie.
+ * Ob ein Modell nachdenkt (Einstellungen → KI-Modelle, je Modell gespeichert
+ * unter `profiles.user_defaults.chat.reasoning`, Schlüssel `<stufe>:<variante>`
+ * bzw. die Stufe, wenn sie nur ein Modell hat). F0: die Werte stehen in Profilen.
+ * `auto` = die Stufe und die Auto-Regel entscheiden; `on` denkt bei jeder
+ * Antwort; `off` so wenig wie möglich. Bienenelfe denkt nie.
  */
 export const reasoningPreferenceSchema = z.enum(['auto', 'on', 'off']);
 export type ReasoningPreference = z.infer<typeof reasoningPreferenceSchema>;

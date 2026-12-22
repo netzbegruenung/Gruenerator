@@ -1,9 +1,10 @@
 import { type FriendId } from '@gruenerator/contracts';
-import { FRIENDS } from '@gruenerator/shared/agents';
+import { FRIENDS, friendSvgXml } from '@gruenerator/shared/agents';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, View, Text, Pressable, StyleSheet } from 'react-native';
+import { SvgXml } from 'react-native-svg';
 
 import { FRIENDS_KEY, useFriends } from '../../hooks/useFriends';
 import { colors, spacing, borderRadius, BODY_FONT, chatType } from '../../theme';
@@ -63,7 +64,7 @@ export function FriendsSection({
               ? 'gestört'
               : 'still'
             : null;
-        const label = [friend.title, paused, unread ? 'neue Nachricht' : null]
+        const label = [friend.title, friend.subtitle, paused, unread ? 'neue Nachricht' : null]
           .filter(Boolean)
           .join(', ');
         return (
@@ -78,10 +79,15 @@ export function FriendsSection({
                 { backgroundColor: pressed ? theme.surface : 'transparent' },
               ]}
             >
-              <Ionicons name="megaphone-outline" size={20} color={theme.text} />
-              <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
-                {friend.title}
-              </Text>
+              <SvgXml xml={friendSvgXml(friend.id)} width={36} height={36} />
+              <View style={styles.names}>
+                <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
+                  {friend.title}
+                </Text>
+                <Text style={[styles.subtitle, { color: theme.textSecondary }]} numberOfLines={1}>
+                  {friend.subtitle}
+                </Text>
+              </View>
               {paused && (
                 <Text style={[styles.paused, { color: theme.textSecondary }]}>{paused}</Text>
               )}
@@ -124,7 +130,9 @@ const styles = StyleSheet.create({
   },
   paused: { ...chatType.chatLabel },
   settings: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  title: { ...chatType.chatBody, flex: 1, fontFamily: BODY_FONT },
+  names: { flex: 1 },
+  title: { ...chatType.chatBody, fontFamily: BODY_FONT },
+  subtitle: { ...chatType.chatLabel },
   dot: { width: 8, height: 8, borderRadius: 4 },
   divider: {
     height: StyleSheet.hairlineWidth,

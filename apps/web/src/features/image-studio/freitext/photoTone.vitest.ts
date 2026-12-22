@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { classifyTone, sideLuminance } from './photoTone';
+import { classifyTone, samplePlacement, sideLuminance } from './photoTone';
 
 const W = 10;
 const H = 10;
@@ -74,4 +74,15 @@ describe('photo tone', () => {
     );
     expect(stdev).toBeGreaterThan(0.4);
   });
+});
+
+it('samples the photo where the composer moves it for the faces', () => {
+  const wide = { width: 200, height: 100 };
+  const face = { x: 0.8, y: 0.3, w: 0.1, h: 0.2 };
+  const centred = samplePlacement(wide, 'unten', 68, null);
+  const moved = samplePlacement(wide, 'unten', 68, { foto: 'x', aspekt: 2, gesicht: face });
+  expect(centred.x).toBeCloseTo((54 - 136) / 2);
+  // The person at the right edge pulls the crop there, the photo still covers.
+  expect(moved.x).toBeLessThan(centred.x);
+  expect(moved.x + moved.width).toBeGreaterThanOrEqual(54);
 });
