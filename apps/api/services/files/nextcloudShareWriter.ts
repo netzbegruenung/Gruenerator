@@ -2,7 +2,7 @@
  * Schreiben in eine Wolke-Freigabe — nur, wo die Person es erlaubt hat.
  *
  * `CloudRoot.writable` ist die eine Erlaubnis: eigene, aktive Verbindung mit
- * eingeschaltetem „Grünerator darf hier ablegen und umsortieren". Jede Methode
+ * eingeschaltetem „Lesen und ablegen". Jede Methode
  * prüft sie zuerst; Chat, Bestätigungskarte und MCP gehen alle hier durch.
  *
  * Was es gibt: Ordner anlegen (mit fehlenden Zwischenordnern), eine neue Datei
@@ -137,7 +137,7 @@ export class NextcloudShareWriter {
       throw new CloudWriteForbiddenError(
         root.origin === 'group'
           ? 'Diese Verbindung ist über ein Projekt geteilt; dort schreiben darf nur, wem sie gehört.'
-          : 'Für diese Verbindung ist das Schreiben nicht eingeschaltet. Die Person schaltet es unter Einstellungen → Wolke mit „Grünerator darf hier ablegen und umsortieren" ein.'
+          : 'Für diese Verbindung ist das Schreiben nicht eingeschaltet. Die Person schaltet es unter Einstellungen → Wolke mit „Lesen und ablegen" ein.'
       );
     }
     return this.deps.createClient({ shareLink: root.secret, password: root.password ?? null });

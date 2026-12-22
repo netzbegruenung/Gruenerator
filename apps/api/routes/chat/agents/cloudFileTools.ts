@@ -6,8 +6,8 @@
  * jedes Aufrufs, sechs Einzelwerkzeuge wären der teuerste mögliche Zuschnitt.
  *
  * Lesen ist der Normalfall. Schreiben gibt es nur in einer EIGENEN
- * Wolke-Verbindung, an der die Person „Grünerator darf hier ablegen und
- * umsortieren" eingeschaltet hat (`CloudRoot.writable`); es läuft über
+ * Wolke-Verbindung, an der die Person „Lesen und
+ * ablegen" eingeschaltet hat (`CloudRoot.writable`); es läuft über
  * `NextcloudShareWriter`, der das selbst noch einmal prüft. Neues anlegen
  * (`create_folder`, `save`, `save_artifact`) geschieht direkt; Umbenennen,
  * Verschieben und Aufräumen (`rename`, `move`, `reorganize`) zeigen erst eine
@@ -178,7 +178,7 @@ const TREE_MAX_FOLDERS = 150;
 const TREE_FILES_PER_FOLDER = 8;
 
 const NO_WRITABLE_CONNECTION =
-  'Keine Verbindung erlaubt das Schreiben. Die Person schaltet es an einer eigenen Wolke-Verbindung unter Einstellungen → Wolke mit „Grünerator darf hier ablegen und umsortieren" ein; dafür muss der Ordner in Nextcloud mit „Bearbeiten erlauben" geteilt sein — sag ihr das.';
+  'Keine Verbindung erlaubt das Schreiben. Die Person schaltet es an einer eigenen Wolke-Verbindung unter Einstellungen → Wolke mit „Lesen und ablegen" ein; dafür muss der Ordner in Nextcloud mit „Bearbeiten erlauben" geteilt sein — sag ihr das.';
 
 const NO_SESSION = 'Keine Nutzer-Sitzung — diese Aktion braucht eine angemeldete Person.';
 const NO_CONNECTION =

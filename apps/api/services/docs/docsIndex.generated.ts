@@ -2449,15 +2449,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ablegen und umsortieren erlauben",
     "anchor": "#ablegen-und-umsortieren-erlauben",
     "category": "Guides",
-    "text": "Der Grünerator kann in einem verbundenen Ordner neue Ordner anlegen, Dokumente und Sharepics ablegen, Dateien umbenennen und verschieben. Dafür braucht es zwei Dinge: Der Ordner ist in der Nextcloud mit Bearbeiten erlauben geteilt. Hast du ihn mit Nur anzeigen verbunden, ändere die Freigabe in der Nextcloud oder verbinde einen neuen Link. Unter Einstellungen → Wolke & Grüne Tools schaltest du an der Verbindung Grünerator darf hier ablegen und umsortieren ein. Erlaubt der Link kein Bearbeiten, sagt dir die Einstellung das. Danach gilt: Neues entsteht direkt. Ordner und Dateien legt der Grünerator ohne Rückfrage an. Ist ein Dateiname schon vergeben, bekommt die neue Datei eine Nummer, zum Beispiel „Pressemitteilung (2).docx“. Umbenennen und Verschieben fragt vorher. Du siehst eine Karte mit allen geplanten Schritten und bestätigst sie selbst. Ein Aufräumen mit vielen Schritten ist eine Karte, nicht viele. Gelöscht und überschrieben wird nie. Was weg soll, löschst du selbst in der Nextcloud. Nur deine eigenen Verbindungen. Ordner, die andere mit deinem Projekt geteilt haben, bleiben auch mit der Erlaubnis lesend."
-  },
-  {
-    "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
-    "pageTitle": "Wie binde ich die Grüne Wolke ein?",
-    "heading": "Ablegen und umsortieren erlauben",
-    "anchor": "#ablegen-und-umsortieren-erlauben",
-    "category": "Guides",
-    "text": "Dokumente landen als Word-Datei (.docx), Sharepics als PNG, je Seite eine Datei."
+    "text": "Der Grünerator kann in einem verbundenen Ordner neue Ordner anlegen, Dokumente und Sharepics ablegen, Dateien umbenennen und verschieben. Dafür braucht es zwei Dinge: Der Ordner ist in der Nextcloud mit Bearbeiten erlauben geteilt. Hast du ihn mit Nur anzeigen verbunden, ändere die Freigabe in der Nextcloud. Unter Einstellungen → Wolke & Grüne Tools stellst du den Ordner in der Spalte Grünerator darf auf Lesen und ablegen. Erlaubt der Link kein Bearbeiten, ist die Auswahl gesperrt und nennt den Grund. Danach gilt: Neues entsteht direkt. Ordner und Dateien legt der Grünerator ohne Rückfrage an. Ist ein Dateiname schon vergeben, bekommt die neue Datei eine Nummer, zum Beispiel „Pressemitteilung (2).docx“. Umbenennen und Verschieben fragt vorher. Du siehst eine Karte mit allen geplanten Schritten und bestätigst sie selbst. Ein Aufräumen mit vielen Schritten ist eine Karte, nicht viele. Gelöscht und überschrieben wird nie. Was weg soll, löschst du selbst in der Nextcloud. Nur deine eigenen Verbindungen. Ordner, die andere mit deinem Projekt geteilt haben, bleiben auch mit der Erlaubnis lesend. Dokumente landen als Word-Datei (.docx), Sharepics als PNG, je Seite eine Datei."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2481,7 +2473,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "In Claude, ChatGPT und anderen KI-Apps",
     "anchor": "#in-claude-chatgpt-und-anderen-ki-apps",
     "category": "Guides",
-    "text": "Wenn du den Grünerator mit einem KI-Chat verbunden hast, kann dieser deine Wolke-Ordner lesen. Das ist für jeden Ordner erst einmal aus. Schalte es unter Einstellungen → Wolke & Grüne Tools an der Verbindung mit Über MCP abrufbar ein. Danach kann die KI-App den Ordner durchsehen, Dateien suchen und ihren Text lesen. Ist an der Verbindung zusätzlich Grünerator darf hier ablegen und umsortieren an, kann sie dort auch ablegen, umbenennen und verschieben. Umbenennen und Verschieben fragt sie vorher bei dir nach. Löschen kann sie nichts. Das Vorgehen dafür steht für die KI-App im Prompt wolke-ablage. Ordner, die andere mit deinem Projekt geteilt haben, bleiben für KI-Apps gesperrt. Bedenke, dass der Text der gelesenen Dateien an den Anbieter der KI-App geht. Schalte den Zugriff deshalb nur für Ordner ein, deren Inhalt dort hin darf."
+    "text": "Wenn du den Grünerator mit einem KI-Chat verbunden hast, kann dieser deine Wolke-Ordner lesen. Das ist für jeden Ordner erst einmal aus. Schalte es unter Einstellungen → Wolke & Grüne Tools in der Spalte KI-Apps ein, auf dem Handy mit Auch für andere KI-Apps. Danach kann die KI-App den Ordner durchsehen, Dateien suchen und ihren Text lesen. Steht der Ordner zusätzlich auf Lesen und ablegen, kann sie dort auch ablegen, umbenennen und verschieben. Umbenennen und Verschieben fragt sie vorher bei dir nach. Löschen kann sie nichts. Das Vorgehen dafür steht für die KI-App im Prompt wolke-ablage. Ordner, die andere mit deinem Projekt geteilt haben, bleiben für KI-Apps gesperrt. Bedenke, dass der Text der gelesenen Dateien an den Anbieter der KI-App geht. Schalte den Zugriff deshalb nur für Ordner ein, deren Inhalt dort hin darf."
+  },
+  {
+    "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
+    "pageTitle": "Wie binde ich die Grüne Wolke ein?",
+    "heading": "Ordner verwalten",
+    "anchor": "#ordner-verwalten",
+    "category": "Guides",
+    "text": "Ein Klick auf den Ordner zeigt seine Dateien. Alles andere steht im Menü mit den drei Punkten: umbenennen, mit Projekten teilen, Passwort ändern, Verbindung prüfen und trennen. Beim Trennen bleiben die Dateien in der Wolke. Hast du dich vertan, holst du den Ordner direkt danach mit Rückgängig samt allen Einstellungen zurück."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2505,7 +2505,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schritt 3: Link kopieren und verwenden",
     "anchor": "#schritt-3-link-kopieren-und-verwenden",
     "category": "Guides",
-    "text": "Kopiere den Freigabe-Link und öffne im Grünerator Einstellungen → Wolke & Grüne Tools. Beim ersten Ordner wählst du Einrichtung starten und gehst mit Weiter bis zum Feld Wolke-Link. Wenn du bereits einen Ordner verbunden hast, wähle Hinzufügen. Füge den Link ein. Bei einer geschützten Freigabe trägst du das Passwort im Passwortfeld ein. Du kannst dem Ordner optional eine Bezeichnung geben. Wähle Verbinden oder im manuellen Formular Hinzufügen. Die Verbindung erscheint anschließend unter Grüne Wolke."
+    "text": "Kopiere den Freigabe-Link und öffne im Grünerator Einstellungen → Wolke & Grüne Tools. Wähle dort Ordner verbinden. Füge den Link ein. Der Grünerator prüft ihn sofort und sagt dir, ob er den Ordner findet. Bei einer geschützten Freigabe trägst du zusätzlich das Passwort ein. Den Namen des Ordners übernimmt er aus der Wolke, du kannst ihn ändern. Wähle Verbinden. Der Ordner erscheint anschließend unter Grüne Wolke."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2537,7 +2537,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Der Grünerator fragt nach dem Passwort. Gib das Passwort der Ordnerfreigabe ein. Wenn es abgewiesen wird, prüfe es in der Wolke unter Teilen. Der Link ist abgelaufen oder der Ordner fehlt. Prüfe zuerst, ob der Ordner und die Freigabe in der Wolke noch vorhanden sind. Ist die Freigabe abgelaufen oder gelöscht, erstelle einen neuen Link und verbinde ihn erneut. Der Link erlaubt nur Uploads oder zeigt auf eine einzelne Datei. Erstelle für den Ordner einen Freigabe-Link mit Nur anzeigen. Dateien ablegen ist eine reine Upload-Freigabe."
+    "text": "Der Grünerator fragt nach dem Passwort. Gib das Passwort der Ordnerfreigabe ein. Wenn es abgewiesen wird, prüfe es in der Wolke unter Teilen. Der Link ist abgelaufen oder der Ordner fehlt. Prüfe zuerst, ob der Ordner und die Freigabe in der Wolke noch vorhanden sind. Ist die Freigabe abgelaufen oder gelöscht, erstelle einen neuen Link und wähle am Ordner Erneuern. Name, Rechte und Projekte bleiben dabei erhalten. Der Link erlaubt nur Uploads oder zeigt auf eine einzelne Datei. Erstelle für den Ordner einen Freigabe-Link mit Nur anzeigen. Dateien ablegen ist eine reine Upload-Freigabe."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2793,7 +2793,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Deine eigenen Inhalte",
     "anchor": "#deine-eigenen-inhalte",
     "category": "Guides",
-    "text": "Weil die Verbindung an deinem Konto hängt, erreicht dein Assistent auch das, was im Grünerator dir gehört: Dokumente, Tabellen und Präsentationen, Boards und Aufgaben, Notebooks, Projekte und Medien — je nachdem, wozu du beim Verbinden zugestimmt hast. „Liste meine Notebooks auf\" „Was steht in meinem Wahlkampf-Notebook zur Verkehrswende?\" „Welche Aufgaben sind bei mir noch offen?\" „Leg mir ein Dokument mit einer Rede zum Thema X an\" Beim Notebook bekommst du eine belegte Antwort samt Quellenliste zurück. Die Suche im Parteikorpus liefert dagegen die gefundenen Textstellen und keine fertig formulierte Antwort — die schreibt dein KI-Assistent selbst daraus. Das ist der Unterschied zum Grünerator-Chat, der die Synthese übernimmt. Wolke-Ordner liest dein Assistent nur, wenn du es für den Ordner unter Einstellungen → Wolke & Grüne Tools mit Über MCP abrufbar eingeschaltet hast (so geht's)."
+    "text": "Weil die Verbindung an deinem Konto hängt, erreicht dein Assistent auch das, was im Grünerator dir gehört: Dokumente, Tabellen und Präsentationen, Boards und Aufgaben, Notebooks, Projekte und Medien — je nachdem, wozu du beim Verbinden zugestimmt hast. „Liste meine Notebooks auf\" „Was steht in meinem Wahlkampf-Notebook zur Verkehrswende?\" „Welche Aufgaben sind bei mir noch offen?\" „Leg mir ein Dokument mit einer Rede zum Thema X an\" Beim Notebook bekommst du eine belegte Antwort samt Quellenliste zurück. Die Suche im Parteikorpus liefert dagegen die gefundenen Textstellen und keine fertig formulierte Antwort — die schreibt dein KI-Assistent selbst daraus. Das ist der Unterschied zum Grünerator-Chat, der die Synthese übernimmt. Wolke-Ordner liest dein Assistent nur, wenn du es für den Ordner unter Einstellungen → Wolke & Grüne Tools in der Spalte KI-Apps eingeschaltet hast (so geht's). „Was liegt in meinem Wolke-Ordner Anträge?\" Steht der Ordner außerdem auf Lesen und ablegen, kann er dort auch ablegen und aufräumen: „Räum meinen Wolke-Ordner Presse nach Jahren auf.\" Aktionen, die etwas löschen oder nach außen sichtbar machen, fragen immer zuerst nach."
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
@@ -2801,7 +2801,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Deine eigenen Inhalte",
     "anchor": "#deine-eigenen-inhalte",
     "category": "Guides",
-    "text": "„Was liegt in meinem Wolke-Ordner Anträge?\" Hast du an der Verbindung außerdem Grünerator darf hier ablegen und umsortieren eingeschaltet, kann er dort auch ablegen und aufräumen: „Räum meinen Wolke-Ordner Presse nach Jahren auf.\" Aktionen, die etwas löschen oder nach außen sichtbar machen, fragen immer zuerst nach. Erst nach deinem Ja werden sie ausgeführt."
+    "text": "Erst nach deinem Ja werden sie ausgeführt."
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",

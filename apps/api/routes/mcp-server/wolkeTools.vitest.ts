@@ -136,7 +136,7 @@ describe('wolke_dateien MCP tool', () => {
     mocks.listRoots.mockResolvedValue([root('privat')]);
     const res = await setup().h({ action: 'list_connections' });
     expect(res.isError).toBe(true);
-    expect(res.content[0].text).toContain('Über MCP abrufbar');
+    expect(res.content[0].text).toContain('„KI-Apps');
   });
 
   it('refuses a connection that is not switched on, even by id', async () => {
@@ -196,7 +196,7 @@ describe('wolke_dateien_write MCP tool', () => {
       path: 'X',
     });
     expect(res.isError).toBe(true);
-    expect(res.content[0].text).toContain('ablegen und umsortieren');
+    expect(res.content[0].text).toContain('„Lesen und ablegen');
   });
 
   it('asks before moving and moves after confirm=true', async () => {
