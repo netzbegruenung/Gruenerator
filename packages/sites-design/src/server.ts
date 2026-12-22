@@ -4,6 +4,7 @@ import {
   type PublishedSiteSnapshot,
   type SiteBlock,
   siteBlocksOf,
+  type SiteChatbotTheme,
   type UnsplashCredits,
 } from '@gruenerator/contracts';
 import { createElement } from 'react';
@@ -27,6 +28,7 @@ export { type SiteBlogView } from './model/meta.js';
 export { SITE_FAVICON_PATH, SITE_FAVICON_SVG } from './model/favicon.js';
 export { type SiteChatView } from './site/SiteChat.js';
 export { type BotAppAssets } from './document/BotDocument.js';
+export { botEmbedScript, type BotEmbedInput } from './document/botEmbedScript.js';
 
 export interface RenderSitePageInput {
   document: SiteDocumentKind;
@@ -162,6 +164,8 @@ export interface RenderBotPageInput {
   /** Required for `chat`. */
   app: BotAppAssets | null;
   robots: 'index' | 'noindex';
+  /** `?theme=` of the embedding page; absent: light. */
+  theme?: SiteChatbotTheme;
 }
 
 /** A Chatbot's chat on its own and its privacy policy (`/bot/<slug>`, `<Website>/chat?embed=1`). */
@@ -179,6 +183,7 @@ export function renderBotPage(input: RenderBotPageInput): { html: string } {
       fontUrl: input.fontUrl,
       app: input.app,
       robots: input.robots,
+      theme: input.theme ?? 'light',
     })
   );
   return { html: /^<!doctype html>/i.test(markup) ? markup : `<!DOCTYPE html>${markup}` };

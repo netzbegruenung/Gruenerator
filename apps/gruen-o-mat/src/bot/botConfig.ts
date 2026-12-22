@@ -12,6 +12,8 @@ export interface BotConfig {
   token: string;
   /** Whether the page's footer carries a contact link (`BOT_CONTACT_LINK_ID`). */
   hasContact: boolean;
+  /** `?theme=` of the embedding page: the server sets dark itself, the app resolves `auto`. */
+  theme: 'light' | 'dark' | 'auto';
 }
 
 /** Id of the server-rendered contact link in the footer (`BotDocument`). */
@@ -50,5 +52,6 @@ export function readBotConfig(doc: Document): BotConfig | null {
     chatPath,
     token,
     hasContact: data.hasContact === true,
+    theme: data.theme === 'dark' || data.theme === 'auto' ? data.theme : 'light',
   };
 }

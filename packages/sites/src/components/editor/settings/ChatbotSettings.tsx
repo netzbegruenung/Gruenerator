@@ -12,12 +12,14 @@ import {
   siteChatbotModelSchema,
   type SiteChatbotResponse,
   type SiteChatbotSettings,
+  type SiteChatbotTheme,
   siteChatbotVoiceSchema,
 } from '@gruenerator/contracts';
 import { Button, Checkbox, CopyLinkRow, Input, Label, Switch, Textarea } from '@gruenerator/ui';
 import { useId, useState } from 'react';
 import { FiCopy, FiX } from 'react-icons/fi';
 
+import { ChatbotAppearanceFields } from '../../../chatbots/ChatbotAppearanceFields';
 import { ChatbotTrial } from '../../../chatbots/ChatbotTrial';
 import { ChatbotUsage } from '../../../chatbots/ChatbotUsage';
 import { useSiteChatbot } from '../../../hooks/useSiteChatbot';
@@ -41,6 +43,8 @@ function initial(chatbot: SiteChatbot | null, siteTitle: string): SiteChatbotSet
   return defaultSiteChatbotSettings(siteTitle);
 }
 
+const themeQuery = (theme: SiteChatbotTheme) => (theme === 'light' ? '' : `?theme=${theme}`);
+
 /**
  * The form's key: it starts again from the saved settings whenever those change. After a save the
  * server's normalized values (contact link, domains) replace the typed ones, so the form is no
@@ -51,9 +55,71 @@ export function chatbotFormKey(chatbot: SiteChatbot | null): string {
 }
 
 /** The iframe snippet for pages that may embed the Chatbot. */
-export function embedCode(url: string, name: string): string {
+export function embedCode(url: string, name: string, theme: SiteChatbotTheme = 'light'): string {
   const title = name.replace(/"/g, '&quot;');
-  return `<iframe src="${url}" title="${title}" style="width:100%;height:600px;border:0" allow="clipboard-write" loading="lazy"></iframe>`;
+  return `<iframe src="${url}${themeQuery(theme)}" title="${title}" style="width:100%;height:600px;border:0" allow="clipboard-write" loading="lazy"></iframe>`;
+}
+
+/** The floating button for other pages (`/bot/<slug>/embed.js`); only a `/bot/` address has it. */
+export function embedScriptCode(
+  url: string,
+  theme: SiteChatbotTheme,
+  open: boolean
+): string | null {
+  if (!/\/bot\/[^/?#]+$/.test(url)) return null;
+  const params = [...(theme === 'light' ? [] : [`theme=${theme}`]), ...(open ? ['open=1'] : [])];
+  return `<script src="${url}/embed.js${params.length > 0 ? `?${params.join('&')}` : ''}" async></script>`;
+}
+
+const THEME_LABEL: Record<SiteChatbotTheme, string> = {
+  light: 'Hell',
+  dark: 'Dunkel',
+  auto: 'Wie das Gerät',
+};
+
+function CodeBlock({
+  id,
+  label,
+  hint,
+  code,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  code: string;
+}) {
+  const toast = useToast();
+  return (
+    <div className="grid gap-xs">
+      <Label htmlFor={id}>{label}</Label>
+      <p id={`${id}-hint`} className={HINT}>
+        {hint}
+      </p>
+      <Textarea
+        id={id}
+        aria-describedby={`${id}-hint`}
+        readOnly
+        rows={3}
+        value={code}
+        className="font-mono text-sm"
+      />
+      <div>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            void navigator.clipboard
+              .writeText(code)
+              .then(() => toast.success('Code kopiert'))
+              .catch(() => toast.error('Kopieren hat nicht geklappt'));
+          }}
+        >
+          <FiCopy aria-hidden="true" className="size-4" />
+          {`${label} kopieren`}
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 function EmbedFields({
@@ -85,7 +151,10 @@ function EmbedFields({
     setDraft('');
     if (!origins.includes(origin)) onChange([...origins, origin]);
   };
-  const code = url && origins.length > 0 ? embedCode(url, name) : null;
+  const [theme, setTheme] = useState<SiteChatbotTheme>('light');
+  const [startOpen, setStartOpen] = useState(false);
+  const ready = url !== null && origins.length > 0;
+  const script = ready ? embedScriptCode(url, theme, startOpen) : null;
 
   return (
     <fieldset className="grid gap-xs">
@@ -142,31 +211,45 @@ function EmbedFields({
           {error}
         </p>
       )}
-      {code && (
-        <div className="mt-xs grid gap-xs">
-          <Label htmlFor={`${id}-embed-code`}>Einbettungs-Code</Label>
-          <Textarea
+      {ready && (
+        <div className="mt-xs grid gap-sm">
+          <fieldset className="grid gap-xs">
+            <legend className="text-sm font-semibold text-foreground">Darstellung</legend>
+            <div className="flex flex-wrap gap-x-md gap-y-xs">
+              {(['light', 'dark', 'auto'] as const).map((option) => (
+                <label key={option} className="flex min-h-11 items-center gap-xs">
+                  <input
+                    type="radio"
+                    name={`${id}-theme`}
+                    className="size-4 accent-primary-600"
+                    checked={theme === option}
+                    onChange={() => setTheme(option)}
+                  />
+                  {THEME_LABEL[option]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {script && (
+            <>
+              <label className="flex min-h-11 items-center gap-xs">
+                <Checkbox checked={startOpen} onCheckedChange={(on) => setStartOpen(on === true)} />
+                Chat beim Laden gleich öffnen
+              </label>
+              <CodeBlock
+                id={`${id}-embed-script`}
+                label="Knopf-Code"
+                hint="Ein schwebender Knopf unten auf der Seite, wie auf einer Website: in den HTML-Code der Seite, am besten vor </body>."
+                code={script}
+              />
+            </>
+          )}
+          <CodeBlock
             id={`${id}-embed-code`}
-            readOnly
-            rows={3}
-            value={code}
-            className="font-mono text-sm"
+            label="Einbettungs-Code"
+            hint="Der Chat als Fläche mitten im Inhalt der Seite."
+            code={embedCode(url, name, theme)}
           />
-          <div>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                void navigator.clipboard
-                  .writeText(code)
-                  .then(() => toast.success('Code kopiert'))
-                  .catch(() => toast.error('Kopieren hat nicht geklappt'));
-              }}
-            >
-              <FiCopy aria-hidden="true" className="size-4" />
-              Code kopieren
-            </Button>
-          </div>
         </div>
       )}
     </fieldset>
@@ -521,6 +604,15 @@ export function ChatbotForm({
             />
           </div>
         )}
+
+        <ChatbotAppearanceFields
+          id={`${id}-look`}
+          value={form.appearance}
+          onChange={(appearance) => set('appearance', appearance)}
+          onSite={onSite}
+          name={form.name}
+          greeting={form.greeting}
+        />
 
         <EmbedFields
           id={id}

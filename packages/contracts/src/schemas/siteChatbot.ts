@@ -173,6 +173,50 @@ export const siteChatbotFaqEntrySchema = z.object({
 });
 export type SiteChatbotFaqEntry = z.infer<typeof siteChatbotFaqEntrySchema>;
 
+/**
+ * Akzentfarbe des Chats (Knöpfe, eigene Fragen, Fokus). Eine feste Auswahl, jede mit weißer Schrift
+ * mindestens 4,5:1 (`siteChatbotAppearance.vitest.ts` rechnet nach). Ohne Wahl folgt der Chatbot
+ * einer Website deren Farbe, ein eigenständiger nimmt die Grünerator-Farbe.
+ */
+export const siteChatbotAccentSchema = z.enum(['gruenerator', 'tanne', 'klee', 'dunkelgruen']);
+export type SiteChatbotAccent = z.infer<typeof siteChatbotAccentSchema>;
+
+export const SITE_CHATBOT_ACCENTS: Record<SiteChatbotAccent, { label: string; color: string }> = {
+  gruenerator: { label: 'Grünerator', color: '#316049' },
+  tanne: { label: 'Tanne', color: '#005538' },
+  klee: { label: 'Klee', color: '#008939' },
+  dunkelgruen: { label: 'Dunkelgrün', color: '#257639' },
+};
+
+/** Die Farbe, der der Chatbot einer Website ohne eigene Wahl folgt: die Hauptfarbe ihres Landes. */
+export const SITE_CHATBOT_LOCALE_ACCENT: Record<'de-DE' | 'de-AT', SiteChatbotAccent> = {
+  'de-DE': 'tanne',
+  'de-AT': 'dunkelgruen',
+};
+
+export const siteChatbotLauncherSideSchema = z.enum(['right', 'left']);
+export type SiteChatbotLauncherSide = z.infer<typeof siteChatbotLauncherSideSchema>;
+
+/** Hell, dunkel oder wie das Gerät: der Parameter `theme` des Einbettungs-Codes. */
+export const siteChatbotThemeSchema = z.enum(['light', 'dark', 'auto']);
+export type SiteChatbotTheme = z.infer<typeof siteChatbotThemeSchema>;
+
+export const SITE_CHATBOT_LAUNCHER_LABEL_MAX = 40;
+
+/** Aussehen: Farbe, Beschriftung und Seite des Knopfs, Begrüßungsblase. Jedes Feld hat einen Vorgabewert. */
+export const siteChatbotAppearanceSchema = z.object({
+  accent: siteChatbotAccentSchema.nullable().default(null),
+  /** Leer: der Knopf trägt den Namen des Chatbots. */
+  launcher_label: z.string().trim().max(SITE_CHATBOT_LAUNCHER_LABEL_MAX).default(''),
+  launcher_side: siteChatbotLauncherSideSchema.default('right'),
+  /** Die Begrüßung erscheint nach einigen Sekunden als Blase neben dem Knopf. */
+  launcher_bubble: z.boolean().default(false),
+});
+export type SiteChatbotAppearance = z.infer<typeof siteChatbotAppearanceSchema>;
+
+export const DEFAULT_SITE_CHATBOT_APPEARANCE: SiteChatbotAppearance =
+  siteChatbotAppearanceSchema.parse({});
+
 export const siteChatbotSettingsSchema = z.object({
   enabled: z.boolean(),
   name: z.string().trim().min(1).max(60),
@@ -208,6 +252,8 @@ export const siteChatbotSettingsSchema = z.object({
     .array(z.string().trim().max(200))
     .max(SITE_CHATBOT_LIMITS.embedOriginsMax)
     .default([]),
+  /** Fehlt das Feld, gelten die Vorgaben (ein Client, der es nicht kennt). */
+  appearance: siteChatbotAppearanceSchema.default(DEFAULT_SITE_CHATBOT_APPEARANCE),
 });
 export type SiteChatbotSettings = z.infer<typeof siteChatbotSettingsSchema>;
 
@@ -227,6 +273,7 @@ export function defaultSiteChatbotSettings(siteTitle: string): SiteChatbotSettin
     use_site_content: true,
     faq: [],
     embed_origins: [],
+    appearance: DEFAULT_SITE_CHATBOT_APPEARANCE,
   };
 }
 

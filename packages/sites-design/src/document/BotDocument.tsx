@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic @jsxImportSource react */
-import { DEFAULT_SITE_VARIANT } from '@gruenerator/contracts';
+import { DEFAULT_SITE_VARIANT, type SiteChatbotTheme } from '@gruenerator/contracts';
 
 import { withChatbot } from '../legal/de.js';
 import { LEGAL_DRAFT_NOTICE } from '../legal/types.js';
@@ -22,6 +22,8 @@ export interface BotDocumentProps {
   /** The chat app (`apps/gruen-o-mat`, entry `src/bot/main.tsx`); the privacy page needs none. */
   app: BotAppAssets | null;
   robots: 'index' | 'noindex';
+  /** Dark is set here; `auto` is resolved by the app from the device setting. */
+  theme: SiteChatbotTheme;
 }
 
 export interface BotAppAssets {
@@ -30,8 +32,14 @@ export interface BotAppAssets {
 }
 
 /** The app's start data; `<` escaped so no value can close the script element. */
-function botConfigJson(chat: SiteChatView, chatPath: string, hasContact: boolean): string {
+function botConfigJson(
+  chat: SiteChatView,
+  chatPath: string,
+  hasContact: boolean,
+  theme: SiteChatbotTheme
+): string {
   return JSON.stringify({
+    theme,
     name: chat.name,
     greeting: chat.greeting,
     suggestions: chat.suggestions,
@@ -69,13 +77,21 @@ export function BotDocument({
   fontUrl,
   app,
   robots,
+  theme,
 }: BotDocumentProps) {
   if (document === 'chat' && !app) throw new Error('the chat page needs the chat app');
   const title = document === 'chat' ? chat.name : `Datenschutz – ${chat.name}`;
   const contact = contactHref(chat.contact);
   const legal = withChatbot({ status: 'draft', title: 'Datenschutzerklärung', sections: [] });
   return (
-    <html lang="de" data-site-locale={LOCALE} data-site-variant={DEFAULT_SITE_VARIANT}>
+    <html
+      lang="de"
+      data-site-locale={LOCALE}
+      data-site-variant={DEFAULT_SITE_VARIANT}
+      // The chat app's colours (`apps/gruen-o-mat/src/bot/bot.css`): no inline style under the CSP.
+      {...(document === 'chat' && chat.accent ? { 'data-accent': chat.accent } : {})}
+      {...(document === 'chat' && theme === 'dark' ? { 'data-theme': 'dark' } : {})}
+    >
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -123,7 +139,7 @@ export function BotDocument({
               id="bot-config"
               type="application/json"
               dangerouslySetInnerHTML={{
-                __html: botConfigJson(chat, chatPath, contact !== null),
+                __html: botConfigJson(chat, chatPath, contact !== null, theme),
               }}
             />
             {/* Rendered here, not by the app: the link never passes through page data. The composer already says that answers can be wrong. */}
