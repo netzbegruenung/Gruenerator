@@ -215,11 +215,6 @@ export function WordpressPanel({ hub, groups, total }: WordpressPanelProps) {
     if (!ok) return;
     try {
       await deleteWebsite.mutateAsync(group.site.websiteId);
-      // Die Beiträge bleiben; nur die Verknüpfung aus diesem Notebook nehmen,
-      // damit dort keine tote Referenz auf die entfernte Website stehen bleibt.
-      await hub.saveMeta({
-        wordpress_sites: sites.filter((s) => s.websiteId !== group.site.websiteId),
-      });
       setSheet(null);
       toast.success('Website entfernt. Die importierten Beiträge bleiben in deinen Notebooks.');
     } catch (err) {

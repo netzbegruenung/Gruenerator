@@ -73,6 +73,11 @@ export function useDeleteUserWebsite() {
       if (result.status !== 200)
         throw new ApiError(result.status, 'Website konnte nicht entfernt werden.');
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: QUERY_KEY }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ['notebook', 'collection'] }),
+        queryClient.invalidateQueries({ queryKey: ['notebookCollections'] }),
+      ]),
   });
 }
