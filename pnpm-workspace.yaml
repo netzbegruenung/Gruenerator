@@ -310,6 +310,15 @@ patchedDependencies:
 # Moved here from package.json's `pnpm.auditConfig`.
 auditConfig:
   ignoreGhsas:
+    # plist <5.0.1 (GHSA-rwwr-mcmf-whxp). Only reached through apps/mobile build
+    # tooling: @expo/plist, simple-plist (xcode) and
+    # @react-native-vector-icons/common, all declaring plist ^3. They read
+    # Info.plist/entitlement files from our own repo at build time, never user
+    # input, and nothing in apps/api or apps/web loads plist. The fix exists only
+    # in plist 5, an ESM-only major; forcing it under CommonJS Expo tooling
+    # risks the decode-uri-component break (CLAUDE.md, patchedDependencies).
+    # Re-check at the next Expo SDK bump or 2027-03-01, whichever comes first.
+    - GHSA-rwwr-mcmf-whxp
     # image-size <=2.0.2 JXL/HEIF (GHSA-5p2g-fcmc-qvqq) and ICNS
     # (GHSA-w3rx-r6r6-pgpr) infinite loops. 2.0.3 fixes both and the
     # `image-size@>=2 <3` floor below lifts the Docusaurus copy. What remains is
@@ -467,7 +476,8 @@ overrides:
   jsdom: 31.0.1
   # jsdom 31 drives parse5-parser-stream with parse5 8.1's tokenizer
   # (`flushCharacters`); the stream package only asks for ^8.0.0 and got 8.0.1.
-  parse5@>=8 <9: '>=8.1.0 <9'
+  # 8.1.1 also fixes the low-surrogate DoS GHSA-wp8c-jm64-5g84.
+  parse5@>=8 <9: '>=8.1.1 <9'
   rollup: '>=4.59.0'
   zod@>=4 <5: '>=4.6.6 <5'
   '@types/express-serve-static-core': ^5.0.0
