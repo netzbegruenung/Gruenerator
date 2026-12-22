@@ -9,9 +9,12 @@
 import {
   type ChatbotListResponse,
   type ChatbotSummary,
+  normalizeChatbotContact,
   normalizeEmbedOrigin,
   SITE_CHATBOT_LIMITS,
   type SiteChatbot,
+  type SiteChatbotAppearance,
+  siteChatbotAppearanceSchema,
   type SiteChatbotDayCount,
   type SiteChatbotProblem,
   type SiteChatbotResponse,
@@ -30,6 +33,7 @@ import {
 import { getDrizzleInstance } from '../../../database/services/DrizzleService.js';
 import { NotebookQdrantHelper } from '../../../database/services/NotebookQdrantHelper.js';
 import { notTrashed } from '../../../database/trash.js';
+import { createLogger } from '../../../utils/logger.js';
 import { isUniqueViolation } from '../../trash/ownedRowTrash.js';
 import { getProfileService } from '../../user/ProfileService.js';
 import { customHostnameForHandle } from '../customDomainHosts.js';
@@ -43,6 +47,9 @@ import {
   releasableSystemNotebooks,
   type ReleaseAudience,
 } from './botNotebooks.js';
+import { removeChatbotSources, syncChatbotSources } from './botSources.js';
+
+const log = createLogger('siteChatbots');
 
 const BERLIN_TODAY = sql`(now() AT TIME ZONE 'Europe/Berlin')::date`;
 
@@ -85,6 +92,12 @@ export async function chatbotBySlugSuffix(slug: string): Promise<ChatbotRow | nu
     .where(eq(chatbots.slug_suffix, suffix))
     .limit(1);
   return rows[0] ?? null;
+}
+
+/** Das Aussehen mit Vorgaben für alles, was die Zeile (noch) nicht trägt. */
+export function chatbotAppearance(row: Pick<ChatbotRow, 'appearance'>): SiteChatbotAppearance {
+  const parsed = siteChatbotAppearanceSchema.safeParse(row.appearance);
+  return parsed.success ? parsed.data : siteChatbotAppearanceSchema.parse({});
 }
 
 export function chatbotSlug(row: Pick<ChatbotRow, 'name' | 'slug_suffix'>): string {
@@ -139,9 +152,19 @@ export async function recentChatbotUsage(chatbotId: string): Promise<SiteChatbot
 
 /** Die Notebooks, die `userId` freigeben kann: eigene, nicht gelöscht, nicht gesperrt. */
 async function releasableNotebooks(userId: string): Promise<{ id: string; name: string }[]> {
-  const own = await notebookHelper().getUserNotebookCollectionsLight(userId);
+  const [own, sourceNotebooks] = await Promise.all([
+    notebookHelper().getUserNotebookCollectionsLight(userId),
+    // The notebooks a Chatbot fills itself (`botSources.ts`) join its search on their own.
+    getDrizzleInstance()
+      .select({ id: chatbots.source_notebook_id })
+      .from(chatbots)
+      .where(
+        and(eq(chatbots.owner_user_id, userId), sql`${chatbots.source_notebook_id} IS NOT NULL`)
+      ),
+  ]);
+  const filled = new Set(sourceNotebooks.map((r) => r.id));
   return own
-    .filter((n) => n.moderation === 'ok')
+    .filter((n) => n.moderation === 'ok' && !filled.has(n.id))
     .map((n) => ({ id: n.id, name: n.name }))
     .sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
@@ -149,6 +172,12 @@ async function releasableNotebooks(userId: string): Promise<{ id: string; name: 
 /** Die Zielgruppe (DE/AT) der Person, die einstellt und zahlt: sie bestimmt die System-Notebooks. */
 async function audienceOf(userId: string): Promise<ReleaseAudience> {
   return audienceOfLocale((await getProfileService().getProfileById(userId))?.locale);
+}
+
+/** Gleicht die Quellen ab; die Antwort braucht den neuen Stand, sonst meldet sie `no_notebook`. */
+async function withSources(row: ChatbotRow): Promise<ChatbotRow> {
+  const state = await syncChatbotSources(row.id);
+  return state ? { ...row, ...state } : row;
 }
 
 async function toResponse(
@@ -177,7 +206,11 @@ async function toResponse(
     instructions: row.instructions,
     notebook_ids: row.notebook_ids,
     show_launcher: row.show_launcher,
+    contact_url: row.contact_url,
+    use_site_content: row.use_site_content,
+    faq: row.faq,
     embed_origins: row.embed_origins,
+    appearance: chatbotAppearance(row),
     url: chatbotUrl(row, site),
     site,
     problem,
@@ -355,7 +388,11 @@ function valuesOf(userId: string, settings: SiteChatbotSettings, checked: Checke
     instructions: settings.instructions,
     notebook_ids: checked.notebookIds,
     show_launcher: settings.show_launcher,
+    contact_url: normalizeChatbotContact(settings.contact_url) ?? '',
+    use_site_content: settings.use_site_content,
+    faq: settings.faq,
     embed_origins: checked.embedOrigins,
+    appearance: settings.appearance,
     updated_at: new Date(),
   };
 }
@@ -399,7 +436,7 @@ export async function createChatbot(
       ok: false,
       error: 'Der Chatbot konnte nicht angelegt werden. Versuch es noch einmal.',
     };
-  return { ok: true, response: await toResponse(row, userId, null) };
+  return { ok: true, response: await toResponse(await withSources(row), userId, null) };
 }
 
 /**
@@ -426,7 +463,9 @@ export async function saveChatbot(
     .returning();
   const saved = rows[0];
   if (!saved) return { ok: false, error: 'Der Chatbot existiert nicht mehr.' };
-  return { ok: true, response: await toResponse(saved, userId, await siteOf(saved.site_id)) };
+  // Einlesen vor der Antwort: sonst meldet sie „kein Notebook“, bis die Quellen da sind.
+  const synced = await withSources(saved);
+  return { ok: true, response: await toResponse(synced, userId, await siteOf(saved.site_id)) };
 }
 
 /** Legt den Chatbot einer Website an oder ersetzt ihn (Rolle `admin` hat der Aufrufer geprüft). */
@@ -448,7 +487,10 @@ export async function setSiteChatbot(
       ok: false,
       error: 'Der Chatbot konnte nicht angelegt werden. Versuch es noch einmal.',
     };
-  return { ok: true, response: await toResponse(row, userId, await siteOf(siteId)) };
+  return {
+    ok: true,
+    response: await toResponse(await withSources(row), userId, await siteOf(siteId)),
+  };
 }
 
 /**
@@ -457,6 +499,12 @@ export async function setSiteChatbot(
  */
 export async function removeChatbot(id: string): Promise<boolean> {
   const db = getDrizzleInstance();
+  const row = await chatbotById(id);
+  if (row) {
+    await removeChatbotSources(row).catch((err: unknown) =>
+      log.warn(`[siteChatbots] ${id}: sources not removed`, err)
+    );
+  }
   const removed = await db
     .delete(chatbots)
     .where(eq(chatbots.id, id))
@@ -514,17 +562,21 @@ export async function markChatbotUnanswered(chatbotId: string): Promise<void> {
 /**
  * Bucht einen Daumen auf den heutigen Tag. Nur der Zähler, nie ein Text oder Bezug zur Frage; eine
  * Zeile ohne Fragen ist möglich (Abstimmung über Mitternacht), sie zählt in keiner Summe als Frage.
+ * Gibt die Daumen des Tages nach dieser Buchung zurück.
  */
 export async function recordChatbotVote(
   chatbotId: string,
   ownerId: string,
   vote: 'helpful' | 'not_helpful'
-): Promise<void> {
+): Promise<{ helpful: number; not_helpful: number }> {
   const helpful = vote === 'helpful' ? 1 : 0;
-  await getDrizzleInstance().execute(sql`
+  const result = await getDrizzleInstance().execute(sql`
     INSERT INTO chatbot_usage_daily (chatbot_id, day, owner_user_id, helpful, not_helpful)
     VALUES (${chatbotId}::uuid, ${BERLIN_TODAY}, ${ownerId}::uuid, ${helpful}, ${1 - helpful})
     ON CONFLICT (chatbot_id, day) DO UPDATE
       SET helpful = chatbot_usage_daily.helpful + ${helpful},
-          not_helpful = chatbot_usage_daily.not_helpful + ${1 - helpful}`);
+          not_helpful = chatbot_usage_daily.not_helpful + ${1 - helpful}
+    RETURNING helpful, not_helpful`);
+  const row = result.rows[0] as { helpful?: number; not_helpful?: number } | undefined;
+  return { helpful: Number(row?.helpful ?? 0), not_helpful: Number(row?.not_helpful ?? 0) };
 }

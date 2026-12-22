@@ -577,6 +577,12 @@
         "group": "attention"
       },
       {
+        "key": "chatbot_attention",
+        "label": "Chatbot braucht dich",
+        "description": "Wenn ein Chatbot sein Tageslimit erreicht oder viele Antworten nicht geholfen haben",
+        "group": "attention"
+      },
+      {
         "key": "video_ai_ready",
         "label": "KI-Schnitt fertig",
         "description": "Wenn dein KI-Schnitt zur Vorschau bereitsteht",

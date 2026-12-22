@@ -21,6 +21,7 @@ import {
 } from 'react';
 
 import { useChatCollaborationContext } from '../../context/ChatCollaborationContext';
+import { useComposerDraftPersistence } from '../../hooks/useComposerDraftPersistence';
 import { setMentionLocale } from '../../lib/mentionables';
 import { useActiveAgentMeta } from '../../lib/useActiveAgentMeta';
 import { cn } from '../../lib/utils';
@@ -197,6 +198,7 @@ export function GrueneratorThread({
   const isEmpty = useAuiState((s) => s.thread.isEmpty);
   const examplePlaceholder = isEmpty ? (openingMessage?.example ?? null) : null;
   useRunAnnouncements(isRunning);
+  useComposerDraftPersistence();
   const messageComponents = useMemo(() => ({ UserMessage, AssistantMessage }), []);
   // The Viewport owns the scroll box AND the viewport context provider, which
   // is rendered inside it — a sibling above cannot read that context, but the

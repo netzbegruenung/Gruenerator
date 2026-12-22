@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 
 import { useUserGroups } from '../../hooks/useGroups';
-import { SITES_LIST_QUERY_KEY, useSiteList } from '../../hooks/useSites';
+import { CHATBOTS_QUERY_KEY, SITES_LIST_QUERY_KEY, useSiteList } from '../../hooks/useSites';
 import { useTheme } from '../../hooks/useTheme';
 import { openUrl } from '../../services/share';
 import { colors, spacing, typography } from '../../theme';
@@ -26,6 +26,7 @@ import { Button } from '../common/Button';
 import { ListRow } from '../common/ListRow';
 import { RecentItemsSection } from '../common/RecentItemsSection';
 
+import { ChatbotsSection } from './ChatbotsSection';
 import { siteLiveUrl, toSiteCard } from './siteCards';
 import { SiteStatusPill } from './SiteStatusPill';
 import { SiteThumbnail } from './SiteThumbnail';
@@ -50,13 +51,14 @@ export function SitesScreen() {
   const [active, setActive] = useState<SiteListItem | null>(null);
   const afterClose = useRef<(() => void) | null>(null);
 
-  // A site created or renamed in the web viewer is new or changed when the person comes back.
+  // A site or Chatbot created or changed in the web viewer is fresh when the person comes back.
   // The first focus is the mount, which loads anyway.
   const focusedBefore = useRef(false);
   useFocusEffect(
     useCallback(() => {
       if (focusedBefore.current) {
         void queryClient.invalidateQueries({ queryKey: SITES_LIST_QUERY_KEY });
+        void queryClient.invalidateQueries({ queryKey: CHATBOTS_QUERY_KEY });
       }
       focusedBefore.current = true;
     }, [queryClient])
@@ -87,6 +89,7 @@ export function SitesScreen() {
 
   const refresh = () => {
     setRefreshing(true);
+    void queryClient.invalidateQueries({ queryKey: CHATBOTS_QUERY_KEY });
     void list.refetch().finally(() => setRefreshing(false));
   };
 
@@ -197,6 +200,7 @@ export function SitesScreen() {
           {firstName ? `Deine Websites, ${firstName}` : 'Deine Websites'}
         </Text>
         {body}
+        <ChatbotsSection />
       </ScrollView>
 
       <BottomSheet

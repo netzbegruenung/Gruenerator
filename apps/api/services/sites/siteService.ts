@@ -477,5 +477,9 @@ export async function publishSiteFor(
 
   const row = result?.[0];
   if (!row) return { ok: false, code: 'not_found' };
+  // Its Chatbot reads the new state in (or drops it), without holding up the answer.
+  void import('./chatbot/botSources.js')
+    .then(({ syncSiteChatbotSources }) => syncSiteChatbotSources(siteId))
+    .catch((err: unknown) => log.error(`Chatbot sources of ${siteId} not synced:`, err));
   return { ok: true, site: toSite(row) };
 }

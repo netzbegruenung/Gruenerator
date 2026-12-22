@@ -22,17 +22,36 @@ export function signChatbotToken(chatbotId: string, now: number = Date.now()): s
   return `${expiresAt}.${mac(chatbotId, expiresAt)}`;
 }
 
+/**
+ * A genuine token that ran out at most this long ago is swapped for a fresh one instead of
+ * sending the visitor to reload: a reload hands out a fresh token anyway, so this costs no
+ * protection, and a tab left open overnight keeps working.
+ */
+export const CHATBOT_TOKEN_RENEW_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+
+export type ChatbotTokenCheck = 'valid' | 'renewable' | 'invalid';
+
+export function checkChatbotToken(
+  token: unknown,
+  chatbotId: string,
+  now: number = Date.now()
+): ChatbotTokenCheck {
+  if (typeof token !== 'string') return 'invalid';
+  const match = /^(\d{1,16})\.([A-Za-z0-9_-]{43})$/.exec(token);
+  if (!match) return 'invalid';
+  const [, expiresAt, given] = match as unknown as [string, string, string];
+  const expected = Buffer.from(mac(chatbotId, expiresAt));
+  const actual = Buffer.from(given);
+  if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return 'invalid';
+  const expires = Number(expiresAt);
+  if (expires > now) return 'valid';
+  return now - expires <= CHATBOT_TOKEN_RENEW_GRACE_MS ? 'renewable' : 'invalid';
+}
+
 export function verifyChatbotToken(
   token: unknown,
   chatbotId: string,
   now: number = Date.now()
 ): boolean {
-  if (typeof token !== 'string') return false;
-  const match = /^(\d{1,16})\.([A-Za-z0-9_-]{43})$/.exec(token);
-  if (!match) return false;
-  const [, expiresAt, given] = match as unknown as [string, string, string];
-  const expected = Buffer.from(mac(chatbotId, expiresAt));
-  const actual = Buffer.from(given);
-  if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return false;
-  return Number(expiresAt) > now;
+  return checkChatbotToken(token, chatbotId, now) === 'valid';
 }

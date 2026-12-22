@@ -134,6 +134,17 @@ describe('accessibility', () => {
     await expectNoViolations(html);
   });
 
+  it('home with a left launcher, its own label and the greeting bubble shown has no axe violations', async () => {
+    const html = render({
+      snapshot: fullSnapshot(),
+      document: 'home',
+      chat: { ...chat, launcherLabel: 'Frag mich', launcherSide: 'left', bubble: true },
+    }).replace(/(<div[^>]*data-chat-bubble(?:="")?[^>]*?) hidden=""/, '$1');
+    expect(html).toContain('Frag mich');
+    expect(html).not.toMatch(/data-chat-bubble(?:="")?[^>]*hidden/);
+    await expectNoViolations(html);
+  });
+
   it('home with the posts block has no axe violations', async () => {
     const snapshot = withBlocks(fullSnapshot(), [
       ...homeBlocks(fullSnapshot()),

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { fromThreadMessageLike } from '@assistant-ui/react';
 
 import { ATTACHMENT_META_PART_NAME } from '../lib/attachmentMeta';
 import { PASTED_TEXT_ATTACHMENT_NAME, PASTED_TEXT_PREVIEW_PART_NAME } from '../lib/pastedText';
@@ -1113,5 +1114,57 @@ describe('convertToThreadMessageLike — grant cards', () => {
       toolName: 'mcp_tool_grant',
       args: grant,
     });
+  });
+});
+
+// assistant-ui core 0.3.43 (#11433) verwirft beim Einlesen jeden Tool-Aufruf,
+// dessen `approval` nicht exakt die deklarierte Form hat — still, ohne Fehler.
+// Unser Speicherformat muss deshalb durch `fromThreadMessageLike` kommen, sonst
+// verschwindet nach dem Update jede gespeicherte Freigabe-Karte.
+describe('convertToThreadMessageLike — Freigaben überstehen fromThreadMessageLike', () => {
+  const call = {
+    toolCallId: 'call_mail',
+    toolName: 'mail__send',
+    args: { to: 'a@example.test' },
+    title: 'E-Mail senden',
+    serverName: 'Mail',
+  };
+
+  function toolPartsAfterImport(metadata: LoadedMessage['metadata']) {
+    const [like] = convertToThreadMessageLike([
+      { id: 'm1', role: 'assistant', content: 'Darf ich?', ...(metadata ? { metadata } : {}) },
+    ]);
+    const message = fromThreadMessageLike(like!, 'm1', { type: 'complete', reason: 'unknown' });
+    return message.content.filter((p) => p.type === 'tool-call');
+  }
+
+  it('keeps a stored pending tool approval as a valid approval part', () => {
+    const parts = toolPartsAfterImport({
+      pendingApproval: { approvalTurnId: 'appr-1', calls: [call] },
+    });
+    expect(parts).toHaveLength(1);
+    const part = parts[0]!;
+    expect(part.toolCallId).toBe('call_mail');
+    expect(typeof part.approval?.id).toBe('string');
+    expect(part.approval?.id).not.toBe('');
+    expect(part.approval?.approved).toBeUndefined();
+    expect(part.result).toBeUndefined();
+  });
+
+  it('keeps a stored decided approval pill', () => {
+    const parts = toolPartsAfterImport({
+      pendingApproval: {
+        approvalTurnId: 'appr-1',
+        calls: [call],
+        resolved: true,
+        decisions: [{ toolCallId: 'call_mail', approved: false, optionId: 'reject-once' }],
+      },
+    });
+    expect(parts).toEqual([
+      expect.objectContaining({
+        toolCallId: 'call_mail__approval',
+        approval: expect.objectContaining({ approved: false, optionId: 'reject-once' }),
+      }),
+    ]);
   });
 });
