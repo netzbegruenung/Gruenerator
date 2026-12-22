@@ -74,6 +74,7 @@ export default function ProjektScreen() {
   const hasRecurring = useScheduledTasksEnabled();
   const upload = useUploadGroupAvatar(project.id);
   const currentUserId = useAuthStore((s) => s.user?.id ?? null);
+  const notice = useNoticeStore((s) => s.show);
   const news = useProjectNews({
     groupId: project.id,
     isMember: !!membership && !!id,
@@ -159,7 +160,6 @@ export default function ProjektScreen() {
     );
   }
 
-  const notice = useNoticeStore.getState().show;
   const changePicture = async () => {
     const picked = await pickImageFromLibrary();
     if (!picked) return;
