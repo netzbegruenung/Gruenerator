@@ -48,7 +48,8 @@ describe('cheerio on the patched domutils', () => {
     const start = performance.now();
     const [i] = domutils.findAll((el) => el.name === 'i', children);
     const [u] = domutils.find((el) => 'name' in el && el.name === 'u', children, true, 1);
-    expect(domutils.compareDocumentPosition(i, u)).toBe(domutils.DocumentPosition.PRECEDING);
+    // DocumentPosition.PRECEDING, a const enum that isolatedModules cannot read.
+    expect(domutils.compareDocumentPosition(i, u)).toBe(2);
     expect(performance.now() - start).toBeLessThan(500);
   });
 });
