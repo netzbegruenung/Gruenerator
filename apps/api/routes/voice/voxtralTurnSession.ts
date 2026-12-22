@@ -8,7 +8,7 @@ import { createLogger } from '../../utils/logger.js';
 
 const log = createLogger('voiceTurns');
 
-export const TURN_MODEL = 'voxtral-mini-transcribe-realtime-3';
+export const TURN_MODEL = 'voxtral-mini-transcribe-realtime-3-1';
 
 /**
  * After `turn.end` the last words of the turn can still be on their way as

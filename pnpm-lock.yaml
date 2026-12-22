@@ -165,6 +165,7 @@ settings:
 overrides:
   papaparse: '>=5.7.1'
   adm-zip: '>=0.6.1'
+  es-toolkit: '>=1.53.1 <2'
   '@expo/dom-webview': ~58.0.2
   '@types/react': 19.3.0
   '@types/react-dom': ^19.3.0
@@ -315,6 +316,7 @@ patchedDependencies:
   '@blocknote/xl-ai@0.58.0': 1ba898f04848c15d447b0bf3e171c8a7d5296523629486264ff2e4e29cf53a4a
   '@expo/config-plugins@58.0.14': 572616ec32bb15b28f77cbc4f5da88febf511514b699725cb8131967493631e2
   '@ts-rest/core@3.52.1': 53da9425e3dd295de89f78e9cef156697540efd95c0c8045451ab2821fa1a9b7
+  domutils@3.2.2: e7c77cadc72bbb1cfc24961d01c52d92667325b0ed7e506e4ccbc36c6eb968ab
   expo@58.1.3: 728616083d9e711736538beeeb3e8a60369b9abb22e0eebc9c40455cbb27e649
   mdast-util-gfm-autolink-literal@2.0.1: 2f431426d0a77b1cf3ad1b3e4e3418fad391a3a68a8c63fc2154142a48e4f3e7
   react-native-markdown-display@7.0.2: df6b9969feed8d9cf06259bc57af750795bc8fec887fcc91f2075b84040c2da0
@@ -12948,8 +12950,8 @@ packages:
     resolution: {integrity: sha512-yPDz7wqpg1/mmHLmS3tcfTfbw5f1eryXvyghYBffGdERwe+mV7ZcWzTR8LR17Kvqt3qfPurjlonmnq3MKXIOXw==}
     engines: {node: '>= 0.4'}
 
-  es-toolkit@1.52.0:
-    resolution: {integrity: sha512-XTNEJQh1tY1ZJVcf6ayP/2n4ZPyaHlW2FWs7xvw5ddPuhUVjLD3olQVQS7kf58JbAB48iL0uL/jerTrjtV3lDA==}
+  es-toolkit@1.54.0:
+    resolution: {integrity: sha512-FJGi3boRWj37yPXkjLxSJnz0NZoDrBZbmWFz1EBu4bi57oeiOubUrucPwm4TEF4z5G4RIfD28utqMrXa/evTNQ==}
 
   esast-util-from-estree@2.0.0:
     resolution: {integrity: sha512-4CyanoAudUSBAn5K13H4JhsMH6L9ZP7XbLVe/dKybkxMO7eDyLsT8UHl9TRNrU2Gr9nz+FovfSIjuXWJ81uVwQ==}
@@ -21878,7 +21880,7 @@ snapshots:
   '@commitlint/ensure@21.3.0':
     dependencies:
       '@commitlint/types': 21.3.0
-      es-toolkit: 1.52.0
+      es-toolkit: 1.54.0
 
   '@commitlint/execute-rule@21.0.1': {}
 
@@ -21906,7 +21908,7 @@ snapshots:
       '@commitlint/resolve-extends': 21.3.0
       '@commitlint/types': 21.3.0
       cosmiconfig: 9.0.2(typescript@6.0.3)
-      es-toolkit: 1.52.0
+      es-toolkit: 1.54.0
       is-plain-obj: 4.1.0
       jiti: 2.7.0
       picocolors: 1.1.1
@@ -21935,7 +21937,7 @@ snapshots:
     dependencies:
       '@commitlint/config-validator': 21.3.0
       '@commitlint/types': 21.3.0
-      es-toolkit: 1.52.0
+      es-toolkit: 1.54.0
       global-directory: 5.0.0
       resolve-from: 5.0.0
 
@@ -31467,14 +31469,14 @@ snapshots:
       css-what: 6.2.2
       domelementtype: 2.3.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 3.2.2(patch_hash=e7c77cadc72bbb1cfc24961d01c52d92667325b0ed7e506e4ccbc36c6eb968ab)
 
   cheerio@1.0.0-rc.12:
     dependencies:
       cheerio-select: 2.1.0
       dom-serializer: 2.0.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 3.2.2(patch_hash=e7c77cadc72bbb1cfc24961d01c52d92667325b0ed7e506e4ccbc36c6eb968ab)
       htmlparser2: 8.0.2
       parse5: 8.1.1
       parse5-htmlparser2-tree-adapter: 8.0.2
@@ -31484,7 +31486,7 @@ snapshots:
       cheerio-select: 2.1.0
       dom-serializer: 2.0.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 3.2.2(patch_hash=e7c77cadc72bbb1cfc24961d01c52d92667325b0ed7e506e4ccbc36c6eb968ab)
       encoding-sniffer: 0.2.1
       htmlparser2: 10.1.0
       parse5: 8.1.1
@@ -31967,7 +31969,7 @@ snapshots:
       boolbase: 1.0.0
       css-what: 6.2.2
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 3.2.2(patch_hash=e7c77cadc72bbb1cfc24961d01c52d92667325b0ed7e506e4ccbc36c6eb968ab)
       nth-check: 2.1.1
 
   css-to-react-native@3.2.0:
@@ -32325,7 +32327,7 @@ snapshots:
       domelementtype: 2.3.0
       domhandler: 4.3.1
 
-  domutils@3.2.2:
+  domutils@3.2.2(patch_hash=e7c77cadc72bbb1cfc24961d01c52d92667325b0ed7e506e4ccbc36c6eb968ab):
     dependencies:
       dom-serializer: 2.0.0
       domelementtype: 2.3.0
@@ -32583,7 +32585,7 @@ snapshots:
       is-date-object: 1.1.0
       is-symbol: 1.1.1
 
-  es-toolkit@1.52.0: {}
+  es-toolkit@1.54.0: {}
 
   esast-util-from-estree@2.0.0:
     dependencies:
@@ -34312,7 +34314,7 @@ snapshots:
     dependencies:
       domelementtype: 2.3.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 3.2.2(patch_hash=e7c77cadc72bbb1cfc24961d01c52d92667325b0ed7e506e4ccbc36c6eb968ab)
       entities: 7.0.1
 
   htmlparser2@6.1.0:
@@ -34326,7 +34328,7 @@ snapshots:
     dependencies:
       domelementtype: 2.3.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 3.2.2(patch_hash=e7c77cadc72bbb1cfc24961d01c52d92667325b0ed7e506e4ccbc36c6eb968ab)
       entities: 4.5.0
 
   http-cache-semantics@4.3.0: {}
@@ -38923,7 +38925,7 @@ snapshots:
       '@reduxjs/toolkit': 2.12.0(react-redux@9.3.0(@types/react@19.3.0)(react@19.3.0)(redux@5.0.1))(react@19.3.0)
       clsx: 2.1.1
       decimal.js-light: 2.5.1
-      es-toolkit: 1.52.0
+      es-toolkit: 1.54.0
       eventemitter3: 5.0.4
       immer: 11.2.15
       react: 19.3.0
@@ -38942,7 +38944,7 @@ snapshots:
     dependencies:
       '@reduxjs/toolkit': 2.12.0(react-redux@9.3.0(@types/react@19.3.0)(react@19.3.0)(redux@5.0.1))(react@19.3.0)
       decimal.js-light: 2.5.1
-      es-toolkit: 1.52.0
+      es-toolkit: 1.54.0
       eventemitter3: 5.0.4
       immer: 11.2.15
       react: 19.3.0

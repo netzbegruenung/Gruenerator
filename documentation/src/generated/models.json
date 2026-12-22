@@ -203,9 +203,9 @@
       "task": "Untertitel & Transkription",
       "models": [
         {
-          "model": "voxtral-mini-transcribe-3",
-          "code": "voxtral-mini-transcribe-3",
-          "label": "Voxtral Mini Transcribe 3",
+          "model": "voxtral-mini-transcribe-3-1",
+          "code": "voxtral-mini-transcribe-3-1",
+          "label": "Voxtral Mini Transcribe 3.1",
           "provider": "voxtral",
           "host": "Mistral AI",
           "flag": "🇫🇷",
