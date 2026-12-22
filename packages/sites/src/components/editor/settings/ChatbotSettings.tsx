@@ -18,6 +18,8 @@ import { Button, Checkbox, CopyLinkRow, Input, Label, Switch, Textarea } from '@
 import { useId, useState } from 'react';
 import { FiCopy, FiX } from 'react-icons/fi';
 
+import { ChatbotTrial } from '../../../chatbots/ChatbotTrial';
+import { ChatbotUsage } from '../../../chatbots/ChatbotUsage';
 import { useSiteChatbot } from '../../../hooks/useSiteChatbot';
 import { useToast } from '../../../hooks/useToast';
 import { handleApiError } from '../../../utils/errorHandler';
@@ -39,21 +41,14 @@ function initial(chatbot: SiteChatbot | null, siteTitle: string): SiteChatbotSet
   return defaultSiteChatbotSettings(siteTitle);
 }
 
-/** „Heute 42 von 300 Fragen“: today's row is the newest, if there was a question today. */
-function todayLine(data: SiteChatbotResponse, today: string): string {
-  const row = data.usage.find((day) => day.day === today);
-  const asked = row?.questions ?? 0;
-  const week = data.usage.reduce((sum, day) => sum + day.questions, 0);
-  const open = data.usage.reduce((sum, day) => sum + day.unanswered, 0);
-  const helpful = data.usage.reduce((sum, day) => sum + day.helpful, 0);
-  const notHelpful = data.usage.reduce((sum, day) => sum + day.not_helpful, 0);
-  const votes =
-    helpful + notHelpful > 0 ? ` · ${helpful} hilfreich, ${notHelpful} nicht hilfreich` : '';
-  return `Heute ${asked} von ${data.limits.perBotPerDay} Fragen · 7 Tage: ${week} Fragen, ${open} ohne Antwort aus deinen Notebooks${votes}`;
+/**
+ * The form's key: it starts again from the saved settings whenever those change. After a save the
+ * server's normalized values (contact link, domains) replace the typed ones, so the form is no
+ * longer "unsaved" and the trial is open; a refetch with the same settings keeps typed edits.
+ */
+export function chatbotFormKey(chatbot: SiteChatbot | null): string {
+  return chatbot ? JSON.stringify(initial(chatbot, '')) : 'new';
 }
-
-const berlinToday = () =>
-  new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
 
 /** The iframe snippet for pages that may embed the Chatbot. */
 export function embedCode(url: string, name: string): string {
@@ -275,6 +270,12 @@ export function ChatbotForm({
   // The settings row of a Website has no Chatbot yet before the first save; only a saved one
   // without `site` stands alone (no launcher, no Website in the wording).
   const onSite = !chatbot || chatbot.site !== null;
+  // The trial asks the saved Chatbot; with unsaved changes it would answer from the old state.
+  const dirty =
+    !chatbot ||
+    JSON.stringify({ ...form, suggestions: [] }) !==
+      JSON.stringify({ ...initial(chatbot, siteTitle), suggestions: [] }) ||
+    suggestionText.trim() !== chatbot.suggestions.join('\n');
   const contactInvalid =
     form.contact_url.trim() !== '' && normalizeChatbotContact(form.contact_url) === null;
 
@@ -290,7 +291,7 @@ export function ChatbotForm({
           {SITE_CHATBOT_PROBLEM_MESSAGES[chatbot.problem]}
         </p>
       )}
-      {chatbot && <p className={HINT}>{todayLine(data, berlinToday())}</p>}
+      {chatbot && <ChatbotUsage data={data} enabled={chatbot.enabled} />}
       {chatbot?.url && chatbot.enabled && !chatbot.problem && (
         <CopyLinkRow value={chatbot.url} copyLabel="Link kopieren" copiedLabel="Kopiert" />
       )}
@@ -319,7 +320,8 @@ export function ChatbotForm({
           <legend className="mb-xs font-semibold text-foreground">Notebooks</legend>
           <p className={HINT}>
             Alles in diesen Notebooks kann Besucher*innen als Quelle gezeigt werden. Höchstens{' '}
-            {SITE_CHATBOT_LIMITS.notebooksMax}.
+            {SITE_CHATBOT_LIMITS.notebooksMax}. Quellen mit Internetadresse (Seiten deiner Website,
+            Programme, Beschlüsse) erscheinen als Link, eigene Uploads nur mit Titel und Zitat.
           </p>
           {data.notebooks.length === 0 ? (
             <p className={HINT}>
@@ -555,6 +557,7 @@ export function ChatbotForm({
             ))}
         </div>
       </form>
+      {chatbot && <ChatbotTrial chatbotId={chatbot.id} dirty={dirty} />}
     </div>
   );
 }
@@ -572,7 +575,7 @@ export function ChatbotSettings({ siteId, siteTitle }: { siteId: string; siteTit
 
   return (
     <ChatbotForm
-      key={data.chatbot ? 'set' : 'new'}
+      key={chatbotFormKey(data.chatbot)}
       data={data}
       siteTitle={siteTitle}
       busy={isBusy}

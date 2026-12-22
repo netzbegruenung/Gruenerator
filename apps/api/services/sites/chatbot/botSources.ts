@@ -96,6 +96,9 @@ export function blockMarkdown(block: SnapshotBlock): string {
         : '';
     case 'callout':
       return join([heading(2, block.title), block.text]);
+    // The button that opens the Chatbot: nothing a visitor could ask about.
+    case 'chat':
+      return '';
     case 'highlights':
     case 'milestones':
       return join([
