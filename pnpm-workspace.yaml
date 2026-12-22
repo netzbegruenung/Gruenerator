@@ -478,6 +478,17 @@ overrides:
   # (`flushCharacters`); the stream package only asks for ^8.0.0 and got 8.0.1.
   # 8.1.1 also fixes the low-surrogate DoS GHSA-wp8c-jm64-5g84.
   parse5@>=8 <9: '>=8.1.1 <9'
+  # GHSA-wp8c-jm64-5g84 has no 7.x fix, and cheerio (1.0.0-rc.12 via Docusaurus, 1.2.0 via
+  # crawlee/api), hast-util-raw/-from-html and @types/jsdom still declare parse5 ^7. These
+  # ranges deliberately point OUT of the declared ^7 (the decode-uri-component lesson), so the
+  # whole family moves together: the htmlparser2 tree adapter 8.0.0 keeps domhandler ^5 (8.0.2
+  # needs domhandler 6, which cheerio does not use) and parse5-parser-stream 7 gets 8.x.
+  # parse5 7 is already ESM-only, so the format does not change. Guarded by
+  # apps/api/services/scrapers/utils/cheerioParse5.vitest.ts. Re-check 2027-03-01 or once
+  # cheerio ships on parse5 8, then drop these four lines.
+  parse5@>=7 <8: '>=8.1.1 <9'
+  parse5-htmlparser2-tree-adapter@<8: 8.0.0
+  parse5-parser-stream@<8: '>=8.0.0 <9'
   rollup: '>=4.59.0'
   zod@>=4 <5: '>=4.6.6 <5'
   '@types/express-serve-static-core': ^5.0.0
