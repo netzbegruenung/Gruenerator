@@ -101,7 +101,8 @@ export const withoutPhotoFocus = (spec: SharepicSpec): SharepicSpec =>
  * `spec` with the focus of every background photo. A photo `previous` already
  * shows keeps what it had there, also nothing: measuring it now would move a
  * picture the person did not ask to change. A painted scene is made for its
- * text side and stays as painted.
+ * text side and stays as painted. A colour wash never stays on a known face,
+ * no matter which round asked for it.
  */
 export async function withPhotoFocus(
   spec: SharepicSpec,
@@ -135,7 +136,7 @@ export async function withPhotoFocus(
   return mapBackgrounds(spec, (bg) => {
     if (bg.kind === 'farbe') return bg;
     const fokus = focus.get(bg.filename) ?? null;
-    if (bg.kind === 'foto' && bg.toenung && fokus?.gesicht && open.has(bg.filename)) {
+    if (bg.kind === 'foto' && bg.toenung && fokus?.gesicht) {
       const { toenung: _wash, ...plain } = bg;
       return withFocus(plain, fokus);
     }

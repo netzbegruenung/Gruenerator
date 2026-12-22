@@ -64,7 +64,10 @@ vi.mock('../../services/sharepicCreator/mcpDraftStore.js', () => ({
   loadMcpSharepicDraft: async (userId: string, ref: string) =>
     drafts.get(`${userId}|${ref}`) ?? null,
 }));
-vi.mock('../../services/sharepicCreator/cutOut.js', () => ({ createCutOutPainter: () => null }));
+vi.mock('../../services/sharepicCreator/cutOut.js', () => ({
+  createCutOutPainter: () => null,
+  createPhotoLoader: () => async () => null,
+}));
 vi.mock('../../services/sharepicCreator/brandWords.js', () => ({ requestedBrand: () => null }));
 vi.mock('../../config/mcpServer.js', () => ({ APP_BASE_URL: 'https://app.test' }));
 
@@ -146,7 +149,7 @@ describe('registerSharepicApp', () => {
     expect(args[9]).toBe(true);
     expect(args[14]).toEqual(['1:1']);
     // No AI painting over MCP (connector directory): only the cut-out painter.
-    expect(Object.keys(args[4] as object)).toEqual(['cutOut']);
+    expect(Object.keys(args[4] as object)).toEqual(['cutOut', 'loadPhoto']);
     expect(res.content[0]!.text).toContain('„Klima schützen“');
     expect(res.structuredContent).toEqual({
       spec,
@@ -196,7 +199,7 @@ describe('registerSharepicApp', () => {
     const args = draftFromVorlage.mock.calls[0]![0] as Record<string, unknown>;
     expect((args.vorlage as { id: string }).id).toBe('zitat-de');
     expect(args.locale).toBe('de-DE');
-    expect(Object.keys(args.painters as object)).toEqual(['cutOut']);
+    expect(Object.keys(args.painters as object)).toEqual(['cutOut', 'loadPhoto']);
     expect(res.content[0]!.text).toContain('aus der Vorlage „Zitat“');
   });
 
@@ -236,7 +239,7 @@ describe('registerSharepicApp', () => {
     const args = draftSharepic.mock.calls[1]!;
     expect(args[0]).toBe('Kürzere Überschrift');
     expect(args[2]).toEqual(spec);
-    expect(Object.keys(args[4] as object)).toEqual(['cutOut']);
+    expect(Object.keys(args[4] as object)).toEqual(['cutOut', 'loadPhoto']);
     expect(args[13]).toBe(true);
     expect(res.content[0]!.text).toContain('Nicht umgesetzt: ein Foto vom Rathaus');
     expect(res.structuredContent).toMatchObject({
