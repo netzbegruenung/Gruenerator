@@ -7,6 +7,8 @@ import {
   type SiteDomainProblem,
   type SiteDomainStatus,
   type SiteRole,
+  type SiteChatbotAppearance,
+  type SiteChatbotFaqEntry,
   type SiteChatbotModel,
   type SiteChatbotVoice,
 } from '@gruenerator/contracts';
@@ -24,6 +26,9 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+
+/** Eine eingelesene Chatbot-Quelle: Schlüssel (`page:<id>`, `post:<id>`, `faq`) → Dokument. */
+export type ChatbotSourceDocs = Record<string, { documentId: string; hash: string }>;
 
 export const userSites = pgTable(
   'user_sites',
@@ -200,6 +205,17 @@ export const chatbots = pgTable(
     instructions: text('instructions').notNull().default(''),
     notebook_ids: text('notebook_ids').array().notNull().default([]),
     show_launcher: boolean('show_launcher').notNull().default(true),
+    // Kontakt-Knopf: https-Link oder mailto:; leer = E-Mail der Website bzw. kein Knopf.
+    contact_url: text('contact_url').notNull().default(''),
+    // Seiten und Blog der veröffentlichten Website als Quelle (nur Website-Chatbots).
+    use_site_content: boolean('use_site_content').notNull().default(false),
+    faq: jsonb('faq').$type<SiteChatbotFaqEntry[]>().notNull().default([]),
+    // Farbe, Knopf und Blase; `{}` oder fehlende Felder = Vorgaben (`chatbotAppearance`).
+    appearance: jsonb('appearance').$type<Partial<SiteChatbotAppearance>>().notNull().default({}),
+    // Das Notebook der Inhaber*in, in das Website und feste Antworten eingelesen werden.
+    source_notebook_id: text('source_notebook_id'),
+    // Quelle → Dokument und Inhalts-Hash, damit ein Abgleich nur Geändertes neu einbettet.
+    source_docs: jsonb('source_docs').$type<ChatbotSourceDocs>().notNull().default({}),
     created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

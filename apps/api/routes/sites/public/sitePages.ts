@@ -3,14 +3,19 @@ import { createHash } from 'node:crypto';
 import {
   checkSiteHandle,
   collectUnsplashUrls,
+  normalizeChatbotContact,
   type PublishedSiteSnapshot,
   SITE_BLOG_FEED_SIZE,
   SITE_BLOG_PAGE_SIZE,
+  SITE_CHATBOT_LOCALE_ACCENT,
   SITE_CHATBOT_MESSAGES,
+  type SiteChatbotTheme,
+  siteChatbotThemeSchema,
   type SiteTermKind,
   type UnsplashCredits,
 } from '@gruenerator/contracts';
 import {
+  botEmbedScript,
   renderBotPage,
   renderSitePage,
   SITE_FAVICON_PATH,
@@ -50,6 +55,12 @@ type SitePaths = ReturnType<typeof sitePaths>;
 /** `<name>-<suffix>` as the slug builder makes it; anything else is no Chatbot address. */
 const BOT_SLUG = /^[A-Za-z0-9-]{1,80}$/;
 const EMBED_ORIGIN = /^https?:\/\/[a-z0-9.-]+(:\d+)?$/;
+/** `?theme=` of an embedding page; anything else is light. */
+function themeOf(req: Request): SiteChatbotTheme {
+  const parsed = siteChatbotThemeSchema.safeParse(req.query.theme);
+  return parsed.success ? parsed.data : 'light';
+}
+
 const UNAVAILABLE_HTML =
   '<!DOCTYPE html><html lang="de"><meta charset="utf-8"><title>Nicht erreichbar</title><p>Der Chatbot ist gerade nicht verfügbar.</p></html>';
 
@@ -92,6 +103,15 @@ export interface SitePagesOptions {
 
 /** Set by the host gate on an own domain: the origin to render with (`https://www.anna.de`). */
 export const CUSTOM_ORIGIN_LOCAL = 'customSiteOrigin';
+
+/** The Website's own e-mail (contact block, else the legal notice) as the Chatbot's contact link. */
+export function siteContactHref(
+  snapshot: Pick<PublishedSiteSnapshot, 'contact_email' | 'legal'>
+): string | null {
+  return (
+    normalizeChatbotContact(snapshot.contact_email) ?? normalizeChatbotContact(snapshot.legal.email)
+  );
+}
 
 export function sendSiteNotFound(res: Response): void {
   res
@@ -431,7 +451,14 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
       }
       const { html } = renderBotPage({
         document: 'chat',
-        chat: view,
+        chat: {
+          ...view,
+          // Without a contact link of its own, the Chatbot of a Website offers the Website's e-mail.
+          contact: view.contact || siteContactHref(site.snapshot),
+          // Without a colour of its own, it takes the Website's.
+          accent: view.accent ?? SITE_CHATBOT_LOCALE_ACCENT[site.snapshot.locale],
+        },
+        theme: themeOf(req),
         chatPath: site.paths.chat,
         datenschutzPath: site.paths.datenschutz,
         origin: site.renderOrigin,
@@ -514,6 +541,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
         fontUrl: siteFontUrl,
         app,
         robots,
+        theme: themeOf(req),
       });
       // helmet's X-Frame-Options would forbid every frame; frame-ancestors names who may.
       res.removeHeader('X-Frame-Options');
@@ -531,6 +559,59 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
         })
         .send(html);
     };
+
+  /**
+   * `/bot/<slug>/embed.js`: the floating button for another page (`botEmbedScript`). The script
+   * runs only on the listed domains; the frame it opens is refused anywhere else by frame-ancestors.
+   */
+  const botEmbed: RequestHandler = async (req, res) => {
+    const slug = req.params.slug as string;
+    const sendScript = (status: number, body: string, cache: string) =>
+      res
+        .status(status)
+        .set({
+          'Cache-Control': cache,
+          // helmet's same-origin policy would keep every other page from loading the script.
+          'Cross-Origin-Resource-Policy': 'cross-origin',
+          'Content-Type': 'text/javascript; charset=utf-8',
+        })
+        .send(body);
+    const missing = '/* Diesen Chatbot gibt es nicht, oder er antwortet gerade nicht. */\n';
+    if (!chatbot || !BOT_SLUG.test(slug)) {
+      sendScript(404, missing, 'no-store');
+      return;
+    }
+    let found: Awaited<ReturnType<typeof chatbot.bySlug>>;
+    try {
+      found = await chatbot.bySlug(slug);
+    } catch (err) {
+      log.warn(`[sitePages] chatbot embed lookup for ${slug} failed`, err);
+      sendScript(503, missing, 'no-store');
+      return;
+    }
+    if (!found) {
+      sendScript(404, missing, 'public, max-age=60');
+      return;
+    }
+    const { view } = found;
+    sendScript(
+      200,
+      botEmbedScript({
+        name: view.name,
+        greeting: view.greeting,
+        chatUrl: `${origin}/bot/${found.slug}`,
+        origins: found.embedOrigins.filter((o) => EMBED_ORIGIN.test(o)),
+        accent: view.accent ?? null,
+        launcherLabel: view.launcherLabel ?? '',
+        launcherSide: view.launcherSide ?? 'right',
+        bubble: view.bubble ?? false,
+        theme: themeOf(req),
+        open: req.query.open === '1',
+      }),
+      // No token inside: the frame fetches its own. Settings show up within five minutes.
+      'public, max-age=300'
+    );
+  };
 
   const askBot: RequestHandler = async (req, res) => {
     const refuse = (status: number, error: string) =>
@@ -750,6 +831,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
   // `bot` is a reserved handle, so these never shadow a Website.
   router.get('/bot/:slug', botPage('chat'));
   router.get('/bot/:slug/datenschutz', botPage('datenschutz'));
+  router.get('/bot/:slug/embed.js', fileLimiter, botEmbed);
   router.post('/bot/:slug', askBot);
   router.post('/bot/:slug/vote', voteBot);
 

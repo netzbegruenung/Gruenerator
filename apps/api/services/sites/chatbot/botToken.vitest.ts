@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { CHATBOT_TOKEN_TTL_MS, signChatbotToken, verifyChatbotToken } from './botToken.js';
+import {
+  CHATBOT_TOKEN_RENEW_GRACE_MS,
+  CHATBOT_TOKEN_TTL_MS,
+  checkChatbotToken,
+  signChatbotToken,
+  verifyChatbotToken,
+} from './botToken.js';
 
 const NOW = 1_800_000_000_000;
 
@@ -25,5 +31,20 @@ describe('chatbot page token', () => {
     for (const bad of ['', 'x', '1.2', undefined, null, 5, `${expires}.`]) {
       expect(verifyChatbotToken(bad, 'bot-1', NOW)).toBe(false);
     }
+  });
+
+  it('a genuine token that ran out lately is renewable, an old or foreign one is not', () => {
+    const token = signChatbotToken('bot-1', NOW);
+    const expired = NOW + CHATBOT_TOKEN_TTL_MS;
+    expect(checkChatbotToken(token, 'bot-1', NOW)).toBe('valid');
+    expect(checkChatbotToken(token, 'bot-1', expired)).toBe('renewable');
+    expect(checkChatbotToken(token, 'bot-1', expired + CHATBOT_TOKEN_RENEW_GRACE_MS)).toBe(
+      'renewable'
+    );
+    expect(checkChatbotToken(token, 'bot-1', expired + CHATBOT_TOKEN_RENEW_GRACE_MS + 1)).toBe(
+      'invalid'
+    );
+    expect(checkChatbotToken(token, 'bot-2', expired)).toBe('invalid');
+    expect(checkChatbotToken('nope', 'bot-1', expired)).toBe('invalid');
   });
 });

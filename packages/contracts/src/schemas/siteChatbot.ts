@@ -22,6 +22,11 @@ export const SITE_CHATBOT_LIMITS = {
   perBotPerDay: 300,
   /** Fragen je Chatbot in einer Minute, von allen Besucher*innen zusammen. */
   perBotPerMinute: 30,
+  /** Antworten, die je Chatbot gleichzeitig laufen dürfen; jede weitere bekommt `botMinute`. */
+  runningPerBot: 5,
+  /** Probefragen im Editor je Person in einer Minute bzw. am Tag; zählen nie als Besucherfrage. */
+  trialsPerMinute: 10,
+  trialsPerDay: 100,
   /** Chatbots je Person (Website-Chatbots zählen mit). */
   perOwnerBots: 10,
   /** Domains, von denen ein Chatbot eingebettet werden darf. */
@@ -41,6 +46,10 @@ export const SITE_CHATBOT_LIMITS = {
   historyQuestionMaxChars: 300,
   historyAnswerMaxChars: 600,
   suggestionsMax: 4,
+  /** Feste Antworten je Chatbot, und wie lang Frage und Antwort sein dürfen. */
+  faqMax: 10,
+  faqQuestionMaxChars: 200,
+  faqAnswerMaxChars: 1000,
 } as const;
 
 /** `assistant`: „Ich bin der KI-Assistent der Website von …“; `first_person`: „Ich setze mich …“. */
@@ -81,6 +90,7 @@ export const SITE_CHATBOT_MESSAGES = {
   token: 'Die Seite ist zu lange offen. Lade sie neu und stell deine Frage noch einmal.',
   unavailable: 'Der Chatbot ist gerade nicht verfügbar.',
   voteLimit: 'Danke, das reicht für heute.',
+  trialLimit: 'Genug ausprobiert für den Moment. Versuch es gleich noch einmal oder morgen.',
 } as const;
 
 /**
@@ -107,6 +117,44 @@ export function normalizeEmbedOrigin(input: string): string | null {
   return `${url.protocol}//${host}${url.port ? `:${url.port}` : ''}`;
 }
 
+/** Characters no plain e-mail address carries here (one pass, no backtracking). */
+const NOT_IN_EMAIL = /[\s:/?#]/;
+
+/**
+ * `name@host.tld`: one `@` with something before it, and a dot inside the host with something on
+ * both sides. Checked without a regex over the parts: the old pattern backtracked polynomially on
+ * long dotted input (CodeQL js/polynomial-redos).
+ */
+function isContactEmail(value: string): boolean {
+  const at = value.indexOf('@');
+  if (at < 1 || at !== value.lastIndexOf('@') || NOT_IN_EMAIL.test(value)) return false;
+  return value.slice(at + 2, -1).includes('.');
+}
+
+/**
+ * Wohin der Kontakt-Knopf des Chatbots führt: eine E-Mail-Adresse (mit oder ohne `mailto:`) wird
+ * `mailto:<adresse>`, ein Link wird `https://…`; ohne Schema gilt `https://`. Alles andere
+ * (`http`, `javascript:`, Zugangsdaten im Link) ist `null`. Eine Quelle für Server, Web und
+ * Chat-Werkzeuge.
+ */
+export function normalizeChatbotContact(input: string): string | null {
+  const raw = input.trim();
+  if (!raw) return null;
+  const address = raw.replace(/^mailto:/i, '');
+  if (isContactEmail(address)) return `mailto:${address}`;
+  let url: URL;
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password) return null;
+  if (!url.hostname.includes('.')) return null;
+  return url.toString();
+}
+
+export const SITE_CHATBOT_CONTACT_MAX = 300;
+
 /**
  * Eine freigegebene Quelle: die Id eines eigenen Notebooks (UUID) oder einer Systemsammlung
  * (`gruene-de-system`, …). Welche Systemsammlungen die Inhaber*in freigeben darf, entscheidet der
@@ -116,6 +164,60 @@ export const siteChatbotNotebookIdSchema = z
   .string()
   .max(80)
   .regex(/^[a-z0-9][a-z0-9-]*$/i);
+
+/**
+ * Eine feste Antwort: die Inhaber*in legt fest, was der Chatbot auf diese Frage sagt (Termine,
+ * Sprechstunde, Mitgliedschaft). Sie wird wie eine Quelle eingelesen und gilt als maßgeblich.
+ */
+export const siteChatbotFaqEntrySchema = z.object({
+  question: z.string().trim().min(1).max(SITE_CHATBOT_LIMITS.faqQuestionMaxChars),
+  answer: z.string().trim().min(1).max(SITE_CHATBOT_LIMITS.faqAnswerMaxChars),
+});
+export type SiteChatbotFaqEntry = z.infer<typeof siteChatbotFaqEntrySchema>;
+
+/**
+ * Akzentfarbe des Chats (Knöpfe, eigene Fragen, Fokus). Eine feste Auswahl, jede mit weißer Schrift
+ * mindestens 4,5:1 (`siteChatbotAppearance.vitest.ts` rechnet nach). Ohne Wahl folgt der Chatbot
+ * einer Website deren Farbe, ein eigenständiger nimmt die Grünerator-Farbe.
+ */
+export const siteChatbotAccentSchema = z.enum(['gruenerator', 'tanne', 'klee', 'dunkelgruen']);
+export type SiteChatbotAccent = z.infer<typeof siteChatbotAccentSchema>;
+
+export const SITE_CHATBOT_ACCENTS: Record<SiteChatbotAccent, { label: string; color: string }> = {
+  gruenerator: { label: 'Grünerator', color: '#316049' },
+  tanne: { label: 'Tanne', color: '#005538' },
+  klee: { label: 'Klee', color: '#008939' },
+  dunkelgruen: { label: 'Dunkelgrün', color: '#257639' },
+};
+
+/** Die Farbe, der der Chatbot einer Website ohne eigene Wahl folgt: die Hauptfarbe ihres Landes. */
+export const SITE_CHATBOT_LOCALE_ACCENT: Record<'de-DE' | 'de-AT', SiteChatbotAccent> = {
+  'de-DE': 'tanne',
+  'de-AT': 'dunkelgruen',
+};
+
+export const siteChatbotLauncherSideSchema = z.enum(['right', 'left']);
+export type SiteChatbotLauncherSide = z.infer<typeof siteChatbotLauncherSideSchema>;
+
+/** Hell, dunkel oder wie das Gerät: der Parameter `theme` des Einbettungs-Codes. */
+export const siteChatbotThemeSchema = z.enum(['light', 'dark', 'auto']);
+export type SiteChatbotTheme = z.infer<typeof siteChatbotThemeSchema>;
+
+export const SITE_CHATBOT_LAUNCHER_LABEL_MAX = 40;
+
+/** Aussehen: Farbe, Beschriftung und Seite des Knopfs, Begrüßungsblase. Jedes Feld hat einen Vorgabewert. */
+export const siteChatbotAppearanceSchema = z.object({
+  accent: siteChatbotAccentSchema.nullable().default(null),
+  /** Leer: der Knopf trägt den Namen des Chatbots. */
+  launcher_label: z.string().trim().max(SITE_CHATBOT_LAUNCHER_LABEL_MAX).default(''),
+  launcher_side: siteChatbotLauncherSideSchema.default('right'),
+  /** Die Begrüßung erscheint nach einigen Sekunden als Blase neben dem Knopf. */
+  launcher_bubble: z.boolean().default(false),
+});
+export type SiteChatbotAppearance = z.infer<typeof siteChatbotAppearanceSchema>;
+
+export const DEFAULT_SITE_CHATBOT_APPEARANCE: SiteChatbotAppearance =
+  siteChatbotAppearanceSchema.parse({});
 
 export const siteChatbotSettingsSchema = z.object({
   enabled: z.boolean(),
@@ -127,11 +229,33 @@ export const siteChatbotSettingsSchema = z.object({
   instructions: z.string().trim().max(500),
   notebook_ids: z.array(siteChatbotNotebookIdSchema).max(SITE_CHATBOT_LIMITS.notebooksMax),
   show_launcher: z.boolean(),
+  /**
+   * Kontakt-Knopf: ein https-Link oder eine E-Mail-Adresse; leer heißt beim Chatbot einer Website
+   * „die E-Mail-Adresse der Website“, sonst kein Knopf. Der Server speichert die Form von
+   * `normalizeChatbotContact`.
+   */
+  contact_url: z
+    .string()
+    .trim()
+    .max(SITE_CHATBOT_CONTACT_MAX)
+    .refine((v) => v === '' || normalizeChatbotContact(v) !== null, {
+      message: 'Bitte einen https-Link oder eine E-Mail-Adresse eintragen.',
+    })
+    .default(''),
+  /**
+   * Nur beim Chatbot einer Website: Seiten und Blogartikel der veröffentlichten Website sind eine
+   * weitere Quelle (eingelesen beim Veröffentlichen). Fehlt das Feld, bleibt es aus: ein Client,
+   * der es nicht kennt, schaltet beim Speichern nichts ein.
+   */
+  use_site_content: z.boolean().default(false),
+  faq: z.array(siteChatbotFaqEntrySchema).max(SITE_CHATBOT_LIMITS.faqMax).default([]),
   /** Domains, von denen der Chatbot eingebettet werden darf; der Server normalisiert sie. */
   embed_origins: z
     .array(z.string().trim().max(200))
     .max(SITE_CHATBOT_LIMITS.embedOriginsMax)
     .default([]),
+  /** Fehlt das Feld, gelten die Vorgaben (ein Client, der es nicht kennt). */
+  appearance: siteChatbotAppearanceSchema.default(DEFAULT_SITE_CHATBOT_APPEARANCE),
 });
 export type SiteChatbotSettings = z.infer<typeof siteChatbotSettingsSchema>;
 
@@ -147,7 +271,11 @@ export function defaultSiteChatbotSettings(siteTitle: string): SiteChatbotSettin
     instructions: '',
     notebook_ids: [],
     show_launcher: true,
+    contact_url: '',
+    use_site_content: true,
+    faq: [],
     embed_origins: [],
+    appearance: DEFAULT_SITE_CHATBOT_APPEARANCE,
   };
 }
 
@@ -177,7 +305,8 @@ export type SiteChatbotProblem = z.infer<typeof siteChatbotProblemSchema>;
 
 export const SITE_CHATBOT_PROBLEM_MESSAGES: Record<SiteChatbotProblem, string> = {
   not_published: 'Der Chatbot erscheint, sobald die Website veröffentlicht ist.',
-  no_notebook: 'Wähle mindestens ein Notebook, aus dem der Chatbot antworten darf.',
+  no_notebook:
+    'Wähle mindestens ein Notebook, lege feste Antworten an oder nimm die Inhalte der Website als Quelle.',
   no_ai_consent: 'Der Chatbot braucht deine Einwilligung zur KI-Nutzung (Einstellungen).',
   not_entitled: 'Chatbots sind für dein Konto noch nicht freigeschaltet.',
   instance_off: 'Chatbots sind gerade für alle ausgeschaltet.',
@@ -258,9 +387,22 @@ export const publicSiteChatbotQuestionSchema = z.object({
     .array(publicSiteChatbotTurnSchema)
     .max(SITE_CHATBOT_LIMITS.historyPairsMax)
     .default([]),
+  /**
+   * „Einfacher erklären“: dieselbe Frage noch einmal, beantwortet in einfacher Sprache. Zählt wie
+   * jede Frage.
+   */
+  simple: z.boolean().default(false),
   /** Das signierte Zeichen der Seite (`data-token`); ohne gültiges antwortet der Chatbot nicht. */
   token: z.string().max(200),
 });
+
+/**
+ * Body von `POST /api/chatbots/:id/try`: eine Probefrage der Inhaber*in im Editor, mit den
+ * gespeicherten Einstellungen, auch vor dem Veröffentlichen und Einschalten. Ohne Seiten-Zeichen,
+ * die Sitzung genügt.
+ */
+export const siteChatbotTrialSchema = publicSiteChatbotQuestionSchema.omit({ token: true });
+export type SiteChatbotTrial = z.infer<typeof siteChatbotTrialSchema>;
 
 /** Body von `POST <Chat-Adresse>/vote`: Daumen unter einer Antwort, ohne Text und ohne Bezug zur Frage. */
 export const publicSiteChatbotVoteSchema = z.object({

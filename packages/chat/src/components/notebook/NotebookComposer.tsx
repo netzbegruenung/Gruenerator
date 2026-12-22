@@ -41,6 +41,8 @@ export { type CategoryFilterConfig, type SourceFilterConfig } from './NotebookSe
 
 interface NotebookComposerProps {
   placeholder?: string;
+  /** What a screen reader calls the input (default: the Grünerator's). */
+  inputLabel?: string;
   sourceFilters?: SourceFilterConfig;
   categoryFilters?: CategoryFilterConfig;
   mode?: NotebookDepth;
@@ -73,6 +75,7 @@ interface NotebookComposerProps {
 
 export function NotebookComposer({
   placeholder = 'Stell eine Frage …',
+  inputLabel,
   sourceFilters,
   categoryFilters,
   mode,
@@ -125,6 +128,7 @@ export function NotebookComposer({
       isRunning={isRunning}
       variant="pill"
       placeholder={placeholder}
+      {...(inputLabel ? { inputLabel } : {})}
       disclaimer={
         searches
           ? 'Treffer kommen direkt aus den Quellen, ohne KI.'

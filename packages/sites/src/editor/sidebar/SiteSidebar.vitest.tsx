@@ -6,6 +6,9 @@ import { axe } from 'vitest-axe';
 const assistant = vi.hoisted(() => ({
   current: null as null | { Provider: unknown; Panel: () => unknown },
 }));
+const chatbots = vi.hoisted(() => ({ available: false }));
+vi.mock('../../hooks/useChatbots', () => ({ useChatbots: () => chatbots }));
+
 vi.mock('../../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),
   useSitesAssistant: () => assistant.current,

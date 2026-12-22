@@ -132,6 +132,9 @@ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS show_skip_link BOOLEAN NOT NULL DE
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS show_page_elements BOOLEAN NOT NULL DEFAULT FALSE;
 -- Art. 9 Abs. 2 lit. a DSGVO: NULL = nicht erteilt bzw. widerrufen.
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS ai_consent_at TIMESTAMPTZ;
+-- Sharepics zur Qualitätskontrolle (zz_20261221b): NULL = noch nicht gefragt.
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS sharepic_quality_consent BOOLEAN;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS sharepic_quality_consent_at TIMESTAMPTZ;
 
 -- zz_20261117_parteitage.sql
 CREATE TABLE IF NOT EXISTS system_media (

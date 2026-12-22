@@ -104,10 +104,11 @@ function AngabenDialog({
 }) {
   const id = useId();
   const qc = useQueryClient();
-  const [werte, setWerte] = useState<ReisekostenProfil>(gespeichert);
+  const [entwurf, setEntwurf] = useState<Partial<ReisekostenProfil>>({});
   const [speichert, setSpeichert] = useState(false);
-  const set = (feld: Feld) => (v: string) => setWerte((w) => ({ ...w, [feld]: v }));
-  const geaendert = (Object.keys(werte) as Feld[]).some((k) => werte[k] !== gespeichert[k]);
+  const werte = { ...gespeichert, ...entwurf };
+  const set = (feld: Feld) => (v: string) => setEntwurf((w) => ({ ...w, [feld]: v }));
+  const geaendert = (Object.keys(entwurf) as Feld[]).some((k) => werte[k] !== gespeichert[k]);
 
   const speichern = async (e: React.FormEvent) => {
     e.preventDefault();

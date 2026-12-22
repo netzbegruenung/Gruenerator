@@ -25,7 +25,8 @@ export interface BgrFrame {
 }
 
 export interface YunetDetector {
-  detect(frame: BgrFrame): Promise<DetectedFace[]>;
+  /** `scoreThreshold` defaults to the tracking threshold (0.6). */
+  detect(frame: BgrFrame, opts?: { scoreThreshold?: number }): Promise<DetectedFace[]>;
 }
 
 export const YUNET_INPUT = 640;
@@ -157,14 +158,14 @@ export async function loadYunet(): Promise<YunetDetector | null> {
   if (!loaded) return null;
   const { ort, session } = loaded;
   return {
-    async detect(frame) {
+    async detect(frame, opts) {
       const { tensor, scale } = letterbox(frame);
       const result = await session.run({
         input: new ort.Tensor('float32', tensor, [1, 3, YUNET_INPUT, YUNET_INPUT]),
       });
       const outputs: Record<string, Float32Array> = {};
       for (const name of session.outputNames) outputs[name] = result[name].data as Float32Array;
-      return decodeYunet(outputs).map((f) => ({
+      return decodeYunet(outputs, opts).map((f) => ({
         x: f.x / scale,
         y: f.y / scale,
         w: f.w / scale,

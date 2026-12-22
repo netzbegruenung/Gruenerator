@@ -6,10 +6,11 @@
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { emptyReisekostenState } from '@gruenerator/shared/reisekosten';
 import { http, HttpResponse } from 'msw';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { server } from '../../../test/msw-server';
 import { renderWithProviders, screen, userEvent } from '../../../test-utils';
+import { reisekostenKeys } from '../../reisekosten/api';
 
 import ReisekostenTab from './ReisekostenTab';
 
@@ -39,6 +40,15 @@ const VORGABEN = {
 
 beforeAll(() => {
   setGlobalApiClient(createApiClient({ baseURL: 'http://localhost/api', authMode: 'cookie' }));
+});
+
+beforeEach(() => {
+  server.use(
+    http.get('http://localhost/api/reisekosten/abrechnungen', () =>
+      HttpResponse.json({ abrechnungen: [] })
+    ),
+    http.get('http://localhost/api/auth/letterheads', () => HttpResponse.json({ letterheads: [] }))
+  );
 });
 
 afterEach(() => {
@@ -99,6 +109,28 @@ describe('ReisekostenTab Gliederung', () => {
     expect(await screen.findByLabelText('Straße')).toHaveValue('Hauptstr.');
   });
 
+  it('shows a newly migrated address in the open dialog and preserves edits', async () => {
+    server.use(
+      http.get('http://localhost/api/reisekosten/profil', () => HttpResponse.json(PROFIL)),
+      http.get('http://localhost/api/reisekosten/vorgaben', () => HttpResponse.json(VORGABEN))
+    );
+    const { queryClient, user } = renderWithProviders(<ReisekostenTab />);
+
+    await user.click(await screen.findByRole('button', { name: 'Ausfüllen' }));
+    await user.type(screen.getByLabelText('Funktion'), 'Delegierte');
+
+    queryClient.setQueryData(reisekostenKeys.profil, {
+      ...PROFIL,
+      strasse: 'Hauptstr.',
+      hausnr: '1',
+      plz: '10115',
+      ort: 'Berlin',
+    });
+
+    expect(await screen.findByDisplayValue('Hauptstr.')).toBe(screen.getByLabelText('Straße'));
+    expect(screen.getByLabelText('Funktion')).toHaveValue('Delegierte');
+  });
+
   it('shows each claim as a tile and the letterheads below', async () => {
     const leer = emptyReisekostenState();
     const abrechnung = {
@@ -119,9 +151,6 @@ describe('ReisekostenTab Gliederung', () => {
       http.get('http://localhost/api/reisekosten/vorgaben', () => HttpResponse.json(VORGABEN)),
       http.get('http://localhost/api/reisekosten/abrechnungen', () =>
         HttpResponse.json({ abrechnungen: [abrechnung] })
-      ),
-      http.get('http://localhost/api/auth/letterheads', () =>
-        HttpResponse.json({ letterheads: [] })
       )
     );
     renderWithProviders(<ReisekostenTab />);

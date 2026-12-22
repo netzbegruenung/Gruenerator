@@ -11,6 +11,7 @@ import {
   chatbotListResponseSchema,
   siteChatbotResponseSchema,
   siteChatbotSettingsSchema,
+  siteChatbotTrialSchema,
 } from '../schemas/siteChatbot.js';
 import { sitesErrorSchema } from '../schemas/sites.js';
 
@@ -76,6 +77,29 @@ export const chatbotsContract = c.router({
       500: sitesErrorSchema,
     },
     summary: 'Change a Chatbot',
+  },
+
+  /**
+   * POST /api/chatbots/:id/try — eine Probefrage im Editor (SSE wie die Besucherseite, dazu der
+   * Notebook-Name je Quelle). Zählt gegen die Nutzung der Person, nie gegen die Besucherlimits.
+   */
+  tryChatbot: {
+    method: 'POST',
+    path: '/api/chatbots/:id/try',
+    pathParams: idParams,
+    body: siteChatbotTrialSchema,
+    responses: {
+      200: c.noBody(),
+      400: sitesErrorSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      409: sitesErrorSchema,
+      429: sitesErrorSchema,
+      500: sitesErrorSchema,
+      503: sitesErrorSchema,
+    },
+    summary: 'Try a Chatbot (SSE)',
   },
 
   removeChatbot: {

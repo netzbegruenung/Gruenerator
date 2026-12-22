@@ -84,15 +84,9 @@ export const DOCS_PAGES: readonly DocPage[] = [
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "title": "Wie erstelle ich ein Sharepic?",
+    "title": "Sharepics erstellen und bearbeiten",
     "category": "Guides",
-    "lead": "Erstelle ein einzelnes Bild oder ein Karussell im Grünen-Design. Im Chat beschreibst du dein Motiv und die Inhalte. Im Workplace kannst du das fertige Design weiterbearbeiten oder mit einer leeren Se…"
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "title": "Wie bearbeite ich Sharepics im Editor?",
-    "category": "Guides",
-    "lead": "Im Studio-Editor kannst du jede Seite eines Sharepics einzeln bearbeiten. Diese Anleitung zeigt die Bedienung im Browser. Die Screenshots zeigen ein österreichisches Beispiel-Karussell."
+    "lead": "Erstelle ein einzelnes Bild oder ein Karussell im deutschen oder österreichischen Grünen-Design. Im Chat beschreibst du deine Idee. Im Studio kannst du jede Seite selbst gestalten."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -415,7 +409,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Barrierefreiheit",
     "anchor": "",
     "category": "Basics",
-    "text": "Was im Grünerator mit Tastatur, Screenreader, Vergrößerung und auf dem Handy funktioniert, wo du auf Barrieren stößt und wie du sie umgehst. Stand: 11. Dezember 2026."
+    "text": "Was im Grünerator mit Tastatur, Screenreader, Vergrößerung und auf dem Handy funktioniert, wo du auf Barrieren stößt und wie du sie umgehst. Stand: 21. Dezember 2026."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -471,7 +465,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Tastatur",
     "anchor": "#tastatur",
     "category": "Basics",
-    "text": "Tab und Umschalt+Tab wandern durch die Bedienelemente, Enter und Leertaste lösen aus, Escape schließt Dialoge und Einblendungen. In Listen (Segmente, Ebenen, Folien) wechseln die Pfeiltasten innerhalb der Liste, Tab führt hinaus. Für die Werkzeuge mit Zeichenfläche gilt zusätzlich: Sharepic- und Canvas-Editor: Der Sprunglink „Zu den Ebenen“ öffnet eine Liste aller Elemente. Enter oder F2 bearbeitet Text oder tauscht ein Bild, Alt+Pfeiltaste verschiebt (mit Umschalt zehnmal so weit), Escape beendet die Bearbeitung. Drehen, Größe und Zuschnitt gehen über Zahlenfelder und Knöpfe. Whiteboards: Neben der Fläche steht eine Liste aller Elemente, dort setzt du Position, Größe und Verbindungen per Feld. Auf der Fläche verschieben die Pfeiltasten das gewählte Element, Enter bearbeitet seinen Text, Entf löscht es. Tabellen: Ein Screenreader sagt Zelle und Inhalt an („B3, 42“). F6 führt aus dem Raster hinaus. Boards: Karten verschiebst du über den Ziehgriff oder die Menüpunkte „Nach oben“ und „Nach unten“."
+    "text": "Tab und Umschalt+Tab wandern durch die Bedienelemente, Enter und Leertaste lösen aus, Escape schließt Dialoge und Einblendungen. In Listen (Segmente, Ebenen, Folien) wechseln die Pfeiltasten innerhalb der Liste, Tab führt hinaus. Für die Werkzeuge mit Zeichenfläche gilt zusätzlich: Sharepic- und Canvas-Editor: Der Sprunglink „Zu den Ebenen“ öffnet eine Liste aller Elemente. Enter oder F2 bearbeitet Text oder tauscht ein Bild, Alt+Pfeiltaste verschiebt (mit Umschalt zehnmal so weit), Escape beendet die Bearbeitung. Drehen, Größe und Zuschnitt gehen über Zahlenfelder und Knöpfe. Whiteboards: Neben der Fläche steht eine Liste aller Elemente, dort setzt du Position, Größe und Verbindungen per Feld. Auf der Fläche verschieben die Pfeiltasten das gewählte Element, Enter bearbeitet seinen Text, Entf löscht es. Tabellen: Ein Screenreader sagt Zelle und Inhalt an („B3, 42“). F6 führt aus dem Raster hinaus. Boards: Karten verschiebst du über den Ziehgriff oder die Menüpunkte „Nach oben“ und „Nach unten“. Chatbots auf Websites (Sites): Der Knopf öffnet den Chat und setzt den Fokus ins Fragefeld. Escape schließt ihn und führt zurück zum Knopf."
+  },
+  {
+    "url": "/docs/basics/barrierefreiheit",
+    "pageTitle": "Barrierefreiheit",
+    "heading": "Tastatur",
+    "anchor": "#tastatur",
+    "category": "Basics",
+    "text": "Ein Screenreader sagt an, dass eine Antwort geschrieben wird, und liest die fertige Antwort vor. Unter einer Antwort erklärt „Einfacher erklären“ dasselbe noch einmal in einfacher Sprache."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -919,7 +921,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Wie erstelle ich ein Sharepic? Kennzeichnungs-Guide Bildnachweise & Lizenzen"
+    "text": "Sharepics erstellen und bearbeiten Kennzeichnungs-Guide Bildnachweise & Lizenzen"
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -931,187 +933,115 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Wie erstelle ich ein Sharepic?",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
+    "heading": "Sharepics erstellen und bearbeiten",
     "anchor": "",
     "category": "Guides",
-    "text": "Erstelle ein einzelnes Bild oder ein Karussell im Grünen-Design. Im Chat beschreibst du dein Motiv und die Inhalte. Im Workplace kannst du das fertige Design weiterbearbeiten oder mit einer leeren Seite anfangen."
+    "text": "Erstelle ein einzelnes Bild oder ein Karussell im deutschen oder österreichischen Grünen-Design. Im Chat beschreibst du deine Idee. Im Studio kannst du jede Seite selbst gestalten. Sharepic erstellen · Bestehendes Sharepic bearbeiten · Herunterladen und teilen"
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Beispiele für gute Eingaben",
-    "anchor": "#beispiele-für-gute-eingaben",
-    "category": "Guides",
-    "text": "Sag möglichst konkret, welche Form, Zielgruppe, Kernaussage und Handlungsaufforderung du brauchst. Bei Zahlen oder Diagrammen gehören Quelle und Zeitraum in die Eingabe."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Direkt im Chat erstellen",
-    "anchor": "#direkt-im-chat-erstellen",
-    "category": "Guides",
-    "text": "Öffne den Chat und beschreibe dein Sharepic. Nenne die Form, die Zielgruppe und die Kernaussage. Wenn bereits ein Beitrag im Gespräch steht, genügt etwa „Mach daraus ein Karussell mit drei Folien“. Im Browser kannst du das Werkzeug auch über @sharepic auswählen. Möchtest du eigene Fotos einsetzen, hänge sie im Browser über + → Vom Gerät hochladen an. In der App öffnest du + → Fotos. Sag im Auftrag, wo das Foto hin soll, etwa „Nutze das angehängte Foto auf der ersten Folie als Hintergrund“. Pro Sharepic sind bis zu vier eigene Fotos möglich. Schicke den Auftrag ab. Der Entwurf erscheint in der Antwort. Bei einem Karussell kannst du die Folien einzeln ansehen. Wenn der Chat passende Vorlagen vorschlägt, setzt Mit meinem Text erstellen den Beitrag in das gewählte Design ein. Mit Kopie bearbeiten öffnest du eine Kopie der Vorlage."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
     "heading": "Form wählen",
     "anchor": "#form-wählen",
     "category": "Guides",
-    "text": "Nenne die Form im Chat-Auftrag. Die folgenden Formen gibt es im deutschen und im österreichischen Design. Was möchtest du zeigen? | Welche Form passt? | ------------------------------------------------ | -------------------------------------------------------------------------------------------- | Eine Aussage, ein Zitat oder ein Gespräch | Einzelbild, Zitat oder Interview | Mehrere Aussagen in einer Geschichte | Karussell mit zwei bis acht Folien | Einen Ablauf, eine Kennzahl oder ihre Berechnung | Infografik, Große Zahl oder Rechnung | Mehrere Werte oder ein Motiv mit Daten | Diagramm oder Faktenbild | Zwei Positionen oder verbreitete Behauptungen | Vergleich oder Faktencheck | Eine Meldung, ein Spiel oder einen Termin | Schlagzeile, Bingo, Veranstaltung für einen oder Termine für mehrere Termine | Eine Person oder ein Teammitglied | Vorstellung, zum Beispiel als Steckbrief | Die Beispiele zeigen dieselbe Diagrammform im deutschen und österreichischen Design. Die Werte sind erfunden."
+    "text": "Was möchtest du zeigen? | Welche Form passt? | ------------------------------------------------ | -------------------------------------------------------------------------------------------- | Eine Aussage, ein Zitat oder ein Gespräch | Einzelbild, Zitat oder Interview | Mehrere Aussagen in einer Geschichte | Karussell mit zwei bis acht Folien | Einen Ablauf, eine Kennzahl oder ihre Berechnung | Infografik, Große Zahl oder Rechnung | Mehrere Werte oder ein Motiv mit Daten | Diagramm oder Faktenbild | Zwei Positionen oder verbreitete Behauptungen | Vergleich oder Faktencheck | Eine Meldung, ein Spiel oder einen Termin | Schlagzeile, Bingo, Veranstaltung für einen oder Termine für mehrere Termine | Eine Person oder ein Teammitglied | Vorstellung, zum Beispiel als Steckbrief | Zwei Beispiele für den Chat Erstelle ein Karussell für Deutschland mit drei Gründen für mehr Radwege. Zeige pro Folie einen Vorteil für Familien. Nutze nur Farbflächen und schließe mit „Jetzt mitmachen“. Gestalte ein Einzelbild für Die Grünen Graz im österreichischen Design. Lade zum Nachbarschaftstreffen am 18. Oktober um 18 Uhr im Stadtteilzentrum ein. Verwende mein Foto als Hintergrund."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Im Chat überarbeiten",
-    "anchor": "#im-chat-überarbeiten",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
+    "heading": "Form wählen",
+    "anchor": "#form-wählen",
     "category": "Guides",
-    "text": "Öffne im Browser am Einzelbild Bearbeiten oder klicke auf das Bild. Beim Karussell wählst du Im Chat bearbeiten. Die Seitenleiste zeigt, welches Sharepic aktiv ist. Schreib dann zum Beispiel „Mach die Überschrift sachlicher“ oder „Tausche Folie 2 und 3“. Mit Bereich markieren kannst du der KI eine Stelle zeigen. Wähle bei einem Karussell vorher die passende Folie. Bei Einzelbildern stehen je nach Entwurf direkte Werkzeuge wie Text bearbeiten, Hintergrund tauschen und Größe ändern zur Verfügung. Wenn unter der Karte Als Story (9:16) oder Als Beitrag (4:5) angezeigt wird, kannst du die Größe direkt dort wechseln. Prüfe danach den Bildausschnitt und die Textumbrüche."
+    "text": "Gib bei Zahlen Quelle und Zeitraum an. Die Diagramme zeigen dieselben Beispieldaten im deutschen und österreichischen Design."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Im Editor weiterarbeiten",
-    "anchor": "#im-editor-weiterarbeiten",
-    "category": "Guides",
-    "text": "Wähle im Browser in der Seitenleiste Im Studio öffnen. Ein Karussell kannst du auch über Studio direkt an seiner Chat-Karte öffnen. Jede Folie wird zu einer eigenen Seite. Im Editor kannst du Texte, Größen, Anordnung und weitere Elemente einzeln ändern. Die Schritte mit Screenshots findest du in der Anleitung zum Sharepic-Editor. Direkt im Chat speicherst du im Browser ein einzelnes Sharepic über Herunterladen als PNG. Beim Karussell lädt Als ZIP an der Karte oder Alle als ZIP in der Seitenleiste die Folien gemeinsam herunter. Im Studio findest du deine Designs unter Deine Inhalte."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Im Workplace starten",
-    "anchor": "#im-workplace-starten",
-    "category": "Guides",
-    "text": "Öffne das Workplace und wähle ein Format wie Instagram-Beitrag (4:5), Facebook-Beitrag (1:1) oder Instagram-Story (9:16). Der Editor öffnet eine leere Seite mit dem Bereich Vorlagen. Wähle dort ein passendes Design oder füge der leeren Seite eigene Texte, Bilder und Formen hinzu."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "In der App",
-    "anchor": "#in-der-app",
-    "category": "Guides",
-    "text": "Starte das Sharepic im normalen Chat und wische bei einem Karussell durch die Folien. Tippe auf ein Bild, um es zu vergrößern. Halte das Bild oder eine Folie gedrückt. Wähle Teilen, um das angezeigte Bild weiterzugeben, oder In Galerie speichern, um es auf dem Gerät abzulegen. Im Studio bearbeiten öffnet das ganze Design."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Mit anderen teilen",
-    "anchor": "#mit-anderen-teilen",
-    "category": "Guides",
-    "text": "Im Editor kannst du Personen oder Projekten Zugriff geben."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Mit einer Vorlage beginnen",
-    "anchor": "#mit-einer-vorlage-beginnen",
-    "category": "Guides",
-    "text": "Öffne Vorlagen. In der Vorlagen-Datenbank kannst du im Browser nach einem Thema oder einer Form suchen, etwa „Einladung“ oder „Karussell“. Öffne eine Grünerator-Vorlage. In der Detailansicht siehst du die Seiten, das Land und die Form. Bei einem Unsplash-Foto steht der Fotonachweis dabei. Mit Kopie bearbeiten erhältst du eine eigene bearbeitbare Kopie. Im Browser kannst du auch Im Chat erstellen wählen oder eine Beispiel-Anfrage anklicken. Der Chat öffnet sich mit der Vorlage und einem Auftrag, den du vor dem Absenden anpassen kannst. In der App startet das Antippen eines Vorlagenbeispiels den Auftrag im Chat."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Vor dem Veröffentlichen prüfen",
-    "anchor": "#vor-dem-veröffentlichen-prüfen",
-    "category": "Guides",
-    "text": "Stimmen Zahlen, Namen, Daten, Zitate und politische Aussagen mit deinen Quellen überein? Darfst du eigene oder gefundene Fotos verwenden, und ist der nötige Fotonachweis dabei? Ist die sichtbare KI-Kennzeichnung korrekt? Lass sie auch bei Änderungen im Editor stehen. Sind alle Texte gut lesbar und auf jeder Folie vollständig? Hast du einen Alt-Text für die Veröffentlichung? In der Seitenleiste im Browser kannst du ihn für das Bild oder jede einzelne Folie vorschlagen lassen, prüfen und kopieren. Beispielrechnung ohne echte Messwerte, KI-generiert mit dem Grünerator. Im Chat steht bei neu erstellten Sharepics, woher die Bilder stammen. Dort siehst du etwa, ob ein eigenes Foto, ein Stockfoto oder ein KI-Bild verwendet wurde. Prüfe bei einem Stockfoto den angegebenen Fotonachweis."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Wie erstelle ich KI-Bilder? — eigene Bilder erzeugen und bearbeiten Kennzeichnungs-Guide — KI-Inhalte richtig kennzeichnen Bildnachweise & Lizenzen — Rechte und Quellen bei Bildern"
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
-    "pageTitle": "Wie erstelle ich ein Sharepic?",
-    "heading": "Welcher Einstieg passt zu mir?",
-    "anchor": "#welcher-einstieg-passt-zu-mir",
-    "category": "Guides",
-    "text": "Im Chat erstellen Du möchtest aus einem Thema oder einem vorhandenen Beitrag einen Entwurf machen. Vorlage verwenden Du hast ein passendes Design gefunden und willst Text und Bilder austauschen. Im Workplace starten Du möchtest die Größe zuerst festlegen und das Design selbst aufbauen."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
-    "heading": "Wie bearbeite ich Sharepics im Editor?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Im Studio-Editor kannst du jede Seite eines Sharepics einzeln bearbeiten. Diese Anleitung zeigt die Bedienung im Browser. Die Screenshots zeigen ein österreichisches Beispiel-Karussell."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
-    "heading": "Damit die Bearbeitung gelingt",
-    "anchor": "#damit-die-bearbeitung-gelingt",
-    "category": "Guides",
-    "text": "Alt-Texte für die Veröffentlichung. Unter Tools → Alt-Texte kannst du dir für die aktuelle Seite oder alle Seiten Beschreibungen vorschlagen lassen. Prüfe die Texte und kopiere sie beim Veröffentlichen in die Alternativtext-Felder. Seitenelemente per Tastatur erreichen. Aktiviere im Browser unter Einstellungen → Allgemein → Bedienungshilfen die Option Seitenelemente im Editor. Mit Alt + Umschalt + E öffnest du die Liste mit den Elementen der aktuellen Seite in Vorlesereihenfolge. Vor dem Veröffentlichen prüfen. Stimmen Namen, Zahlen und Zitate? Sind die Texte vollständig lesbar und die Bildnachweise korrekt? Erhalte die erforderliche KI-Kennzeichnung auch beim Export."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
     "heading": "Format ändern",
     "anchor": "#format-ändern",
     "category": "Guides",
-    "text": "Klicke oben auf Größe ändern und wähle das gewünschte Format, zum Beispiel Instagram-Story (9:16). Mit Die Größe dieses Designs anpassen änderst du alle Seiten des geöffneten Designs. Wählst du Kopieren & Größe ändern, entsteht ein zweites Design im neuen Format. Bei einem Karussell kannst du unter Seiten für die Kopie auswählen, welche Seiten in die Kopie übernommen werden. Prüfe danach Bildausschnitte und Textumbrüche."
+    "text": "Wähle unter Größe ändern das neue Format. Die Größe dieses Designs anpassen ändert alle Seiten. Mit Kopieren & Größe ändern bleibt das Original erhalten. Unter Seiten für die Kopie kannst du einzelne Seiten auswählen. Prüfe danach Bildausschnitte und Textumbrüche."
   },
   {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
+    "heading": "Häufige Probleme",
+    "anchor": "#häufige-probleme",
+    "category": "Guides",
+    "text": "Element lässt sich nicht bewegen? Löse das Schloss in der Werkzeugleiste. Bei Nur Ansicht brauchst du Bearbeitungsrechte. Versehentlich etwas geändert? Klicke oben auf den Rückwärtspfeil. Verbindung getrennt? Verbinde dich erneut und warte vor dem Schließen, bis alle Änderungen synchronisiert sind. Seitenelemente per Tastatur erreichen Aktiviere im Browser unter Einstellungen → Allgemein → Bedienungshilfen die Option Seitenelemente im Editor. Alt + Umschalt + E öffnet die Elemente der aktuellen Seite in Vorlesereihenfolge. Weiterlesen · KI-Bilder erstellen · Kennzeichnungs-Guide · Bildnachweise & Lizenzen"
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
     "heading": "Herunterladen",
     "anchor": "#herunterladen",
     "category": "Guides",
-    "text": "Öffne oben rechts Teilen → Download, wähle ein Format und klicke auf Herunterladen. Was brauchst du? | Einstellung | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | Ein einzelnes Bild | Wähle PNG, JPG oder WebP. Bei mehreren Seiten wählst du Aktuelle Seite. Du kannst die Auflösung 1× oder 2× wählen. PNG und WebP unterstützen auch einen transparenten Hintergrund. | Alle Folien als Bilddateien | Wähle das Bildformat und unter Seiten auswählen die Option Alle … Seiten (ZIP). Das ZIP enthält eine Datei pro Seite im gewählten Format. Die Schalter für Auflösung und Transparenz stehen bei diesem Bildexport nur für die aktuelle Seite zur Verfügung. | Ein Dokument zum Weitergeben | Wähle PDF. Alle Seiten stehen in einer Datei. | Eine skalierbare Grafik | Wähle SVG (Vektor). Bei mehreren Seiten kannst du die aktuelle Seite oder alle Seiten zusammen als ZIP exportieren. |"
+    "text": "Im Chat speicherst du ein Einzelbild über Herunterladen als PNG, ein Karussell über Als ZIP oder Alle als ZIP. Im Editor öffnest du Teilen → Download. Was brauchst du? | Was wählst du? | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | Einzelbild | PNG, JPG oder WebP und Aktuelle Seite. Nur hier kannst du die Auflösung wählen (1× oder 2×) und bei PNG oder WebP den Hintergrund transparent machen. | Alle Folien als Bilder | Bildformat und Seiten auswählen → Alle … Seiten (ZIP) | Alle Seiten in einer Datei | PDF | Skalierbare Grafik | SVG (Vektor) für die aktuelle Seite oder alle Seiten als ZIP |"
   },
   {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
+    "heading": "Im Chat überarbeiten",
+    "anchor": "#im-chat-überarbeiten",
+    "category": "Guides",
+    "text": "Klicke beim Einzelbild auf Bearbeiten, beim Karussell auf Im Chat bearbeiten. Die Seitenleiste zeigt den aktiven Entwurf. Schreib etwa „Tausche Folie 2 und 3“. Für eine gezielte Änderung wähle die Folie und zeige mit Bereich markieren die gewünschte Stelle. Bei Einzelbildern kannst du je nach Entwurf direkt Text bearbeiten, den Hintergrund tauschen oder die Größe ändern."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
+    "heading": "Im Editor weiterarbeiten",
+    "anchor": "#im-editor-weiterarbeiten",
+    "category": "Guides",
+    "text": "Öffne im Workplace unter Deine Inhalte dein Design. Aus dem Chat kommst du über Bearbeiten → Im Studio öffnen dorthin, beim Karussell direkt über Studio. Jede Folie wird zu einer Seite. Text ändern. Wähle unten die Seite und doppelklicke auf den Text. Klicke zum Abschließen außerhalb des Textfelds. Unter Text ergänzt du neue Textfelder. Gestaltung anpassen. Wähle ein Element, um Farbe oder Schriftgröße in der Werkzeugleiste zu ändern. Ziehe es an seinen Platz oder ändere die Größe an den Griffen. Bilder einfügen. Unter Elemente findest du Formen, Icons und Fotos, unter Uploads eigene Bilder. Per Rechtsklick änderst du die Reihenfolge überlappender Elemente."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
+    "heading": "In der App",
+    "anchor": "#in-der-app",
+    "category": "Guides",
+    "text": "Hänge Fotos im Chat über + → Fotos an. Tippst du auf ein Vorlagenbeispiel, startet der Auftrag sofort. Wische durch die Folien und halte ein Bild gedrückt. Wähle Teilen oder In Galerie speichern. Im Studio bearbeiten öffnet das ganze Design."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
     "heading": "Karussell-Seiten ordnen",
     "anchor": "#karussell-seiten-ordnen",
     "category": "Guides",
-    "text": "Unten wechselst du über die Miniaturen zwischen den Seiten. Mit den Pfeilen oberhalb einer Seite verschiebst du sie nach vorne oder hinten. Mit Seite duplizieren übernimmst du die Gestaltung einer Seite als Ausgangspunkt für die nächste. Über + unten fügst du eine Seite hinzu. Mit Seite löschen entfernst du eine Seite."
+    "text": "Verschiebe Seiten mit den Pfeilen oberhalb der Seite. Seite duplizieren übernimmt die Gestaltung, + ergänzt eine leere Seite und Seite löschen entfernt die ausgewählte Seite."
   },
   {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
     "heading": "Mit dem Chat bearbeiten",
     "anchor": "#mit-dem-chat-bearbeiten",
     "category": "Guides",
-    "text": "Öffne Chat, sofern der Chat für dein Design verfügbar ist. Beschreibe die Änderung möglichst konkret, etwa „Kürze die Überschrift auf Seite 2 und behalte die Farben bei.“ Prüfe den Vorschlag auf allen betroffenen Seiten und klicke Behalten oder Verwerfen."
+    "text": "Falls Chat verfügbar ist, beschreibe die Änderung, etwa „Kürze die Überschrift auf Seite 2 und behalte die Farben bei.“ Prüfe die betroffenen Seiten und wähle Behalten oder Verwerfen."
   },
   {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
+    "heading": "Sharepic erstellen",
+    "anchor": "#sharepic-erstellen",
     "category": "Guides",
-    "text": "Sharepic öffnen. Wähle im Workplace unter Deine Inhalte dein Design aus. Bei einem Sharepic aus dem Chat findest du den Einstieg unter Bearbeiten → Im Studio öffnen. Ein Karussell kannst du direkt an der Chat-Karte über Studio öffnen. Brauchst du zuerst einen Entwurf, beginne mit Sharepic erstellen. Text ändern. Wähle über die Miniaturen unten die Seite aus. Doppelklicke auf den Text auf der Leinwand und ändere ihn. Ein Klick außerhalb beendet die Eingabe. Über Text kannst du vorhandene Texte in der Seitenleiste bearbeiten oder ein Textfeld hinzufügen. Gestaltung anpassen. Wähle ein Element aus. In der Werkzeugleiste erscheinen passende Einstellungen, etwa für Schriftgröße, Farbe, Ausrichtung oder Deckkraft. Ziehe das Element an seinen Platz oder ändere seine Größe über die Griffe am Rahmen. Beim Schreiben kannst du auch einzelne Wörter markieren und formatieren. Bilder oder Elemente ergänzen. Unter Elemente findest du Formen, Icons und Fotos. Eigene Bilder fügst du über Uploads ein. Mit einem Rechtsklick änderst du die Reihenfolge übereinanderliegender Elemente über Ganz nach vorne oder Ganz nach hinten."
+    "text": "Öffne den Chat und nenne Form, Zielgruppe und Kernaussage. Steht dein Beitrag schon im Chat, genügt „Mach daraus ein Karussell mit drei Folien“. Im Browser kannst du das Werkzeug auch mit @sharepic auswählen. Hänge bei Bedarf bis zu vier Fotos über + → Vom Gerät hochladen an. Schreib dazu, wo sie erscheinen sollen. Schicke den Auftrag ab. Prüfe den Entwurf direkt in der Antwort, bei einem Karussell Folie für Folie. Mit einer Vorlage beginnen. Suche unter Vorlagen nach Thema oder Form. Kopie bearbeiten öffnet eine eigene Kopie. Über Im Chat erstellen kannst du den Auftrag vor dem Absenden anpassen. Schlägt der Chat eine Vorlage vor, wähle Mit meinem Text erstellen, um deinen Beitrag einzusetzen. Mit einer leeren Seite beginnen. Öffne das Workplace und wähle ein Format wie Instagram-Beitrag (4:5) oder Instagram-Story (9:16). Füge im Editor Texte, Bilder und Formen hinzu."
   },
   {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
     "heading": "Teilen",
     "anchor": "#teilen",
     "category": "Guides",
-    "text": "Wenn dir das Design gehört, verwaltest du den Zugriff direkt unter Teilen. Personen Zugriff geben. In der Zeile Link aus wählst du Ansehen oder Bearbeiten und klickst auf Link kopieren. Wer den Link angemeldet öffnet, erscheint in der Zugriffsliste. Dort kannst du die Rechte einzelner Personen ändern oder entziehen. Mit einem Projekt gemeinsam bearbeiten. Wähle unter Teilen → Projekt hinzufügen dein Projekt aus und bestimme in der Zugriffsliste, ob die Mitglieder das Design ansehen oder bearbeiten dürfen. Die aktuelle Seite im Projektfeed posten. Wähle Teilen → Ins Projekt, dann ein Team-Projekt. Mit Posten erscheint die aktuelle Seite als Bild im Feed. Du kannst einen Begleittext ergänzen. Die Bilder per E-Mail erhalten. Unter Teilen → Per Mail senden → An mich senden bekommst du alle Seiten einzeln als PNG an die E-Mail-Adresse deines Kontos. So kannst du die Bilder auch an Personen ohne Grünerator-Konto weitergeben. Eine wiederverwendbare Vorlage speichern. Öffne Teilen → Vorlage, gib einen Titel ein und wähle Für mich speichern. Du findest das Ergebnis unter Meine Vorlagen und kannst es anschließend teilen."
+    "text": "Gehört dir das Design, legst du unter Teilen fest, wer es ansehen oder bearbeiten darf. Ziel | So geht’s | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | Personen einladen | Bei Link aus die Berechtigung Ansehen oder Bearbeiten wählen und Link kopieren. Wer ihn angemeldet öffnet, erscheint in der Zugriffsliste. Dort kannst du Rechte ändern oder entziehen. | Gemeinsam am Design arbeiten | Projekt hinzufügen wählen und die Rechte für das Projekt festlegen. | Nur die aktuelle Seite als Bild posten | Ins Projekt wählen, ein Team-Projekt auswählen und auf Posten klicken. | Alle Seiten als PNG per E-Mail erhalten | Per Mail senden → An mich senden | Design wiederverwenden | Vorlage öffnen, Titel eingeben und Für mich speichern wählen. Das Design steht unter Meine Vorlagen bereit. |"
   },
   {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
+    "heading": "Vor dem Veröffentlichen prüfen",
+    "anchor": "#vor-dem-veröffentlichen-prüfen",
     "category": "Guides",
-    "text": "Eine Sharepic-Form wählen Kennzeichnungs-Guide Bildnachweise & Lizenzen"
-  },
-  {
-    "url": "/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten",
-    "pageTitle": "Wie bearbeite ich Sharepics im Editor?",
-    "heading": "Wenn etwas nicht klappt",
-    "anchor": "#wenn-etwas-nicht-klappt",
-    "category": "Guides",
-    "text": "Ein Objekt lässt sich nicht bewegen? Prüfe das Schloss in der Werkzeugleiste und entsperre das Element. Steht oben Nur Ansicht, brauchst du Bearbeitungsrechte für das Design. Eine Änderung war versehentlich? Nutze den Rückwärtspfeil oben. Die Verbindung ist getrennt? Verbinde dich erneut und warte, bis deine Änderungen synchronisiert sind, bevor du den Editor verlässt."
+    "text": "Stimmen Namen, Zahlen, Termine und Zitate mit deinen Quellen überein? Darfst du die Bilder verwenden? Prüfe Bildquelle und Fotonachweis im Chat. Ist die erforderliche KI-Kennzeichnung auch nach dem Export sichtbar? Sind alle Texte vollständig und gut lesbar? Hast du für jede Folie einen Alt-Text? Lass ihn in der Chat-Seitenleiste oder im Editor unter Tools → Alt-Texte vorschlagen. Prüfe ihn und kopiere ihn beim Veröffentlichen ins Alternativtext-Feld."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -1279,7 +1209,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Das Dokument mit dem Chat bearbeiten",
     "anchor": "#das-dokument-mit-dem-chat-bearbeiten",
     "category": "Guides",
-    "text": "Die Chat-Seitenleiste steht im Browser zur Verfügung. Du kannst sie auch in Dokumenten öffnen, die du direkt im Workplace angelegt hast. Der Chat rechts kennt den aktuellen Inhalt des geöffneten Dokuments. Er kann Fragen zum Text beantworten, Hintergründe recherchieren und auf Wunsch direkt Änderungen vorschlagen. Klicke oben rechts auf das Chat-Symbol. Wenn du Änderungen von der KI vorschlagen lassen willst, schalte Änderungen nachverfolgen vorher aus. Prüfe den Schalter mit dem Stift neben dem Eingabefeld: An: Der Chat darf Änderungen im Dokument vorschlagen. Diese Einstellung ist bei einem neuen Dokument vorausgewählt. Aus: Der Chat kann den Inhalt lesen und Fragen beantworten, darf ihn aber nicht bearbeiten. Wenn nur eine bestimmte Stelle geändert werden soll, markiere sie zuerst im Dokument. Über dem Eingabefeld erscheint dann „Auswahl: …“. Ohne Auswahl bezieht sich der Chat auf das gesamte Dokument. Schreibe möglichst genau, was passieren soll, zum Beispiel: „Formuliere den ausgewählten Absatz kürzer und klarer.“ Wenn der Chat die falsche Stelle bearbeitet, markiere den gewünschten Text erneut und prüfe „Auswahl: …“ über dem Eingabefeld."
+    "text": "Die Chat-Seitenleiste steht im Browser zur Verfügung. Du kannst sie auch in Dokumenten öffnen, die du direkt im Workplace angelegt hast. Der Chat rechts kennt den aktuellen Inhalt des geöffneten Dokuments. Er kann Fragen zum Text beantworten, Hintergründe recherchieren und auf Wunsch direkt Änderungen vorschlagen. Klicke unten links auf Chat. Wenn du Änderungen von der KI vorschlagen lassen willst, schalte Änderungen nachverfolgen vorher aus. Prüfe den Schalter mit dem Stift neben dem Eingabefeld: An: Der Chat darf Änderungen im Dokument vorschlagen. Diese Einstellung ist bei einem neuen Dokument vorausgewählt. Aus: Der Chat kann den Inhalt lesen und Fragen beantworten, darf ihn aber nicht bearbeiten. Wenn nur eine bestimmte Stelle geändert werden soll, markiere sie zuerst im Dokument. Über dem Eingabefeld erscheint dann „Auswahl: …“. Ohne Auswahl bezieht sich der Chat auf das gesamte Dokument. Schreibe möglichst genau, was passieren soll, zum Beispiel: „Formuliere den ausgewählten Absatz kürzer und klarer.“ Wenn der Chat die falsche Stelle bearbeitet, markiere den gewünschten Text erneut und prüfe „Auswahl: …“ über dem Eingabefeld."
   },
   {
     "url": "/docs/guides/chat/chat-antworten-exportieren",
@@ -1287,7 +1217,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ein bearbeitetes Dokument exportieren",
     "anchor": "#ein-bearbeitetes-dokument-exportieren",
     "category": "Guides",
-    "text": "Öffne im Dokument oben rechts Mehr Aktionen → Exportieren. Lade die aktuelle Fassung als Word (.docx), PDF (.pdf), ODT (.odt) für LibreOffice, Markdown (.md) oder Text (.txt) herunter. Für einen Absender oder einen Brief wählst du Als PDF mit Briefkopf oder Brief …. Wenn du einen passenden Dienst verbunden hast, findest du auch hier die Optionen für Google Drive, OneDrive, Teams und Slack. Wenn der Export wegen offener Änderungsvorschläge blockiert ist, übernimm oder verwirf einen offenen KI-Vorschlag und nimm alle offenen manuellen Vorschläge an oder lehne sie ab. Bei Lesezugriff kann eine Person mit Bearbeitungsrechten die Vorschläge prüfen."
+    "text": "Klicke im Dokument auf Exportieren. Lade die aktuelle Fassung als Word (.docx), PDF (.pdf), ODT (.odt) für LibreOffice, Markdown (.md) oder Text (.txt) herunter. Für einen Absender oder einen Brief wählst du Als PDF mit Briefkopf oder Brief …. Wenn du einen passenden Dienst verbunden hast, findest du auch hier die Optionen für Google Drive, OneDrive, Teams und Slack. Wenn der Export wegen offener Änderungsvorschläge blockiert ist, übernimm oder verwirf einen offenen KI-Vorschlag und nimm alle offenen manuellen Vorschläge an oder lehne sie ab. Bei Lesezugriff kann eine Person mit Bearbeitungsrechten die Vorschläge prüfen."
   },
   {
     "url": "/docs/guides/chat/chat-antworten-exportieren",
@@ -1431,7 +1361,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Android",
     "anchor": "#android",
     "category": "Guides",
-    "text": "Der Play Store prüft automatisch, ob dein Smartphone oder Tablet kompatibel ist. Store-Seite öffnen. Öffne auf deinem Android-Gerät die Seite Apps und tippe bei Android auf Bei Google Play. Du kannst auch direkt die Grünerator-App bei Google Play öffnen. App installieren. Prüfe, dass als App Grünerator und als Anbieter Moritz Wächter angezeigt werden. Tippe anschließend auf Installieren. Google Play lädt die passende Version und legt die App auf deinem Gerät ab. App öffnen und anmelden. Tippe nach der Installation auf Öffnen, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an. Bist du am Computer bei Google Play angemeldet, heißt die Schaltfläche Auf weiteren Geräten installieren. Wähle dort dein Android-Gerät aus. Dafür muss auf dem Gerät derselbe Google-Account verwendet werden; die Installation startet anschließend automatisch."
+    "text": "Der Play Store prüft automatisch, ob dein Smartphone oder Tablet kompatibel ist. Store-Seite öffnen. Öffne auf deinem Android-Gerät die Seite Apps und tippe auf Bei Google Play öffnen. Du kannst auch direkt die Grünerator-App bei Google Play öffnen. App installieren. Prüfe, dass als App Grünerator und als Anbieter Moritz Wächter angezeigt werden. Tippe anschließend auf Installieren. Google Play lädt die passende Version und legt die App auf deinem Gerät ab. App öffnen und anmelden. Tippe nach der Installation auf Öffnen, gehe durch die kurze Einführung und melde dich mit deinem Grünerator-Zugang an. Bist du am Computer bei Google Play angemeldet, heißt die Schaltfläche Auf weiteren Geräten installieren. Wähle dort dein Android-Gerät aus. Dafür muss auf dem Gerät derselbe Google-Account verwendet werden; die Installation startet anschließend automatisch."
   },
   {
     "url": "/docs/guides/einrichten/app-installieren",
@@ -1495,7 +1425,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie stelle ich gelöschte Inhalte wieder her?",
     "anchor": "",
     "category": "Guides",
-    "text": "Was du im Grünerator löschst, ist nicht sofort weg: Es liegt zunächst 30 Tage im Papierkorb. Bis dahin kannst du es wiederherstellen; danach wird es endgültig gelöscht. Du erreichst den Papierkorb über dein Konto-Menü unten in der Seitenleiste (Papierkorb), über Zuletzt auf der Startseite oder in den Einstellungen."
+    "text": "Was du im Grünerator löschst, ist nicht sofort weg: Es liegt zunächst 30 Tage im Papierkorb. Bis dahin kannst du es wiederherstellen; danach wird es endgültig gelöscht. Du erreichst den Papierkorb über dein Konto-Menü unten in der Seitenleiste (Papierkorb) oder über Einstellungen → Konto → Papierkorb."
   },
   {
     "url": "/docs/guides/einrichten/inhalte-wiederherstellen",
@@ -3879,7 +3809,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Beitrittsanfragen: Wenn jemand deinem öffentlichen Projekt beitreten möchte Beitritt angenommen: Wenn deine Beitrittsanfrage angenommen wird Beitritt abgelehnt: Wenn deine Beitrittsanfrage abgelehnt wird Gemeldete Inhalte: Wenn jemand einen Inhalt in einem Projekt meldet, das du verwaltest Transfer-Download: Wenn jemand deine geteilte Datei herunterlädt Notebook-Likes: Wenn jemand dein öffentliches Notebook mag Vorlagen-Likes: Wenn jemand deine veröffentlichte Vorlage mag Vorlage freigegeben: Wenn deine eingereichte Vorlage freigegeben wird Vorlage abgelehnt: Wenn deine eingereichte Vorlage abgelehnt wird Neue Wolke-Dateien: Neue Dateien in den Wolke-Ordnern deiner Notebooks Tagesbriefing: Deine Übersicht beim ersten Besuch des Tages Friends: Wenn dir ein Friend von sich aus schreibt Friends: braucht dich: Wenn ein Friend nach Fehlern pausiert und du ihn wieder einschalten musst KI-Schnitt fertig: Wenn dein KI-Schnitt zur Vorschau bereitsteht KI-Schnitt fehlgeschlagen: Wenn ein KI-Schnitt nicht erstellt werden konnte Support (Admin): Wenn jemand dem Support schreibt Antworten vom Support: Wenn der Support auf dein Anliegen antwortet Neue Avatare: Wenn neue Profil-Avatare verfügbar"
+    "text": "Beitrittsanfragen: Wenn jemand deinem öffentlichen Projekt beitreten möchte Beitritt angenommen: Wenn deine Beitrittsanfrage angenommen wird Beitritt abgelehnt: Wenn deine Beitrittsanfrage abgelehnt wird Gemeldete Inhalte: Wenn jemand einen Inhalt in einem Projekt meldet, das du verwaltest Transfer-Download: Wenn jemand deine geteilte Datei herunterlädt Notebook-Likes: Wenn jemand dein öffentliches Notebook mag Vorlagen-Likes: Wenn jemand deine veröffentlichte Vorlage mag Vorlage freigegeben: Wenn deine eingereichte Vorlage freigegeben wird Vorlage abgelehnt: Wenn deine eingereichte Vorlage abgelehnt wird Neue Wolke-Dateien: Neue Dateien in den Wolke-Ordnern deiner Notebooks Tagesbriefing: Deine Übersicht beim ersten Besuch des Tages Friends: Wenn dir ein Friend von sich aus schreibt Friends: braucht dich: Wenn ein Friend nach Fehlern pausiert und du ihn wieder einschalten musst Chatbot braucht dich: Wenn ein Chatbot sein Tageslimit erreicht oder viele Antworten nicht geholfen haben KI-Schnitt fertig: Wenn dein KI-Schnitt zur Vorschau bereitsteht KI-Schnitt fehlgeschlagen: Wenn ein KI-Schnitt nicht erstellt werden konnte Support (Admin): Wenn jemand dem Support schreibt Antworten"
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3887,7 +3817,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "sind Datenschutz. Die beiden Einwilligungen, die der Grünerator von dir einholt, und unter „Deine Daten\" alles, was du über deine gespeicherten Inhalte wissen und mitnehmen willst. Die Einwilligungen gelten mit Wirkung für die Zukunft und lassen sich jederzeit zurücknehmen — was bereits verarbeitet wurde, bleibt davon unberührt. Reichweitenmessung: Anonyme Statistik mit Umami (eigene Server, EU). Nur nach Einwilligung — jederzeit widerrufbar Einwilligung in die KI-Verarbeitung: Ausdrückliche Einwilligung nach Art. 9 DSGVO, weil sich aus deinen Eingaben politische Meinungen ergeben können Daten exportieren: Deine Chats, Erinnerungen, Dokumente, Agents, Rezepte und Vorlagen als ZIP. Medien lädst du in der Mediathek herunter Geteilte Inhalte: Alles, was du per Link oder öffentlich teilst. Hier kannst du jede Freigabe beenden Hochgeladene Dateien: Dateien, die du in Chats angehängt hast Gedächtnis: Was sich der Grünerator über dich merkt Konto: Gelöschtes aus dem Papierkorb zurückholen oder dein Konto mit allen Daten löschen Reichweitenmessung steuert die anonyme Statistik mit Umami, die wir auf eigenen Servern in der EU betreiben."
+    "text": "vom Support: Wenn der Support auf dein Anliegen antwortet Neue Avatare: Wenn neue Profil-Avatare verfügbar sind Datenschutz. Die Einwilligungen, die der Grünerator von dir einholt, und unter „Deine Daten\" alles, was du über deine gespeicherten Inhalte wissen und mitnehmen willst. Die Einwilligungen gelten mit Wirkung für die Zukunft und lassen sich jederzeit zurücknehmen — was bereits verarbeitet wurde, bleibt davon unberührt. Reichweitenmessung: Anonyme Statistik mit Umami (eigene Server, EU). Nur nach Einwilligung — jederzeit widerrufbar Einwilligung in die KI-Verarbeitung: Ausdrückliche Einwilligung nach Art. 9 DSGVO, weil sich aus deinen Eingaben politische Meinungen ergeben können Sharepics zur Qualitätskontrolle: Kopien deiner Chat-Sharepics ohne Gesichter, nur für die Admins sichtbar und ohne deinen Namen, 90 Tage lang. Ausschalten löscht alle Kopien Daten exportieren: Deine Chats, Erinnerungen, Dokumente, Agents, Rezepte und Vorlagen als ZIP. Medien lädst du in der Mediathek herunter Geteilte Inhalte: Alles, was du per Link oder öffentlich teilst."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3895,7 +3825,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Ohne deine Zustimmung wird das Skript gar nicht erst geladen; der Schalter gilt für den Browser, in dem du ihn umlegst. Einwilligung in die KI-Verarbeitung ist die ausdrückliche Einwilligung nach Art. 9 DSGVO: Weil über den Grünerator politische Inhalte entstehen, können sich aus deinen Eingaben politische Meinungen ergeben. Nimmst du sie zurück, fragen wir beim nächsten Aufruf der KI-Funktionen erneut. Daten exportieren lädt deine Chats, Erinnerungen, Dokumente, Agents, Rezepte, Vorlagen, Freigaben und deine Nutzung als ZIP herunter (Art. 15 und 20 DSGVO). Bilder, Videos und Audios stehen darin als Liste; die Dateien selbst lädst du in der Mediathek herunter. Geteilte Inhalte zeigt alles, was du per Link oder öffentlich teilst — Chats, Dokumente, Explainables, Notebooks, Datei-Transfers, Websites, Agents, Rezepte und Vorlagen — und beendet jede Freigabe mit einem Klick. Was du in Projekten teilst, siehst du im jeweiligen Projekt. Hochgeladene Dateien listet die Dateien, die du in Chats angehängt hast. Löschst du eine, verschwinden die Datei und ihr ausgelesener Text; Antworten, die der Grünerator schon daraus geschrieben hat, bleiben im Chat stehen. Anweisungen."
+    "text": "Hier kannst du jede Freigabe beenden Hochgeladene Dateien: Dateien, die du in Chats angehängt hast Gedächtnis: Was sich der Grünerator über dich merkt Konto: Gelöschtes aus dem Papierkorb zurückholen oder dein Konto mit allen Daten löschen Reichweitenmessung steuert die anonyme Statistik mit Umami, die wir auf eigenen Servern in der EU betreiben. Ohne deine Zustimmung wird das Skript gar nicht erst geladen; der Schalter gilt für den Browser, in dem du ihn umlegst. Einwilligung in die KI-Verarbeitung ist die ausdrückliche Einwilligung nach Art. 9 DSGVO: Weil über den Grünerator politische Inhalte entstehen, können sich aus deinen Eingaben politische Meinungen ergeben. Nimmst du sie zurück, fragen wir beim nächsten Aufruf der KI-Funktionen erneut. Sharepics zur Qualitätskontrolle erlaubt uns, Kopien deiner Chat-Sharepics aufzubewahren, damit die Admins die Qualität prüfen können — ohne deinen Namen, höchstens 90 Tage lang. Gespeichert wird nur der Aufbau des Sharepics, kein Bild; Sharepics mit eigenen Fotos oder Gesichtern bleiben außen vor. Gefragt wirst du nach deinem ersten Sharepic im Chat; schaltest du es aus, löschen wir sofort alle Kopien."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3903,7 +3833,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Dauerhafte Hinweise, die der Grünerator bei jeder Antwort mitdenkt — ohne dass du sie jedes Mal neu schreiben musst. Ein freies Textfeld für Vorlieben wie „Duze die Leserinnen und schreibe knapp.\" Rollen. Deine Ämter und Ebenen: Ebene (Bund, Land, Kommune), Bundesland und Funktion. Daraus weiß der Grünerator, aus welcher Perspektive du schreibst, und schlägt passende Quellen und Formulierungen vor. Rollen: Deine Ämter und Ebenen — der Grünerator richtet Ansprache und Inhalte danach aus. Anlegen und Ändern am Rechner. Landesverband. Der Bereich für deinen Landesverband. Er erscheint nur, wenn dir einer zugeteilt ist — über eine Rolle in der Landesgeschäftsstelle oder als Admin eines Landesverbands — und trägt dann dessen Namen. Oben führen drei Kacheln zu Notebook, Projekt und Rezepten deines Landesverbands. Der Schalter In der Seitenleiste blendet den Eintrag mit diesen drei Zielen in der linken Leiste ein oder aus."
+    "text": "Daten exportieren lädt deine Chats, Erinnerungen, Dokumente, Agents, Rezepte, Vorlagen, Freigaben und deine Nutzung als ZIP herunter (Art. 15 und 20 DSGVO). Bilder, Videos und Audios stehen darin als Liste; die Dateien selbst lädst du in der Mediathek herunter. Geteilte Inhalte zeigt alles, was du per Link oder öffentlich teilst — Chats, Dokumente, Explainables, Notebooks, Datei-Transfers, Websites, Agents, Rezepte und Vorlagen — und beendet jede Freigabe mit einem Klick. Was du in Projekten teilst, siehst du im jeweiligen Projekt. Hochgeladene Dateien listet die Dateien, die du in Chats angehängt hast. Löschst du eine, verschwinden die Datei und ihr ausgelesener Text; Antworten, die der Grünerator schon daraus geschrieben hat, bleiben im Chat stehen. Anweisungen. Dauerhafte Hinweise, die der Grünerator bei jeder Antwort mitdenkt — ohne dass du sie jedes Mal neu schreiben musst. Ein freies Textfeld für Vorlieben wie „Duze die Leserinnen und schreibe knapp.\" Rollen. Deine Ämter und Ebenen: Ebene (Bund, Land, Kommune), Bundesland und Funktion. Daraus weiß der Grünerator, aus welcher Perspektive du schreibst, und schlägt passende Quellen und Formulierungen vor."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3911,7 +3841,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Darunter folgt, nur für Admins des Landesverbands, die Verwaltung: wer im Landesvorsitz in Pressemitteilungen zitiert werden darf, die Lage im Land (Regierungschefin, Koalition, ob die Grünen im Landtag vertreten sind), die Rezepte des Landesverbands mit Vorgaben für alle, was für den ganzen Landesverband geteilt ist, und die Liste der Nutzerinnen. Erinnerungen. Was sich der Grünerator aus euren Gesprächen dauerhaft gemerkt hat. Du siehst jeden Eintrag, kannst suchen, einzelne löschen oder eigene hinzufügen. Gedächtnis: Der Grünerator merkt sich, was du ihm ausdrücklich sagst („merk dir …\") — und berücksichtigt es in jedem Chat. Aus: nichts wird gespeichert oder verwendet. Von selbst merken: Der Grünerator liest ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich. Anhänge und lange eingefügte Texte liest er dafür nicht. Was er behalten hat, findest du unten mit dem Filter „Automatisch“; dort kannst du es ändern oder löschen. Erinnerungen entstehen im Gespräch von selbst — dieser Bereich ist die Kontrolle darüber, nicht die einzige Quelle. Alles auf einmal löschen ist möglich und wird vorher abgefragt. KI-Modelle."
+    "text": "Rollen: Deine Ämter und Ebenen — der Grünerator richtet Ansprache und Inhalte danach aus. Anlegen und Ändern am Rechner. Landesverband. Der Bereich für deinen Landesverband. Er erscheint nur, wenn dir einer zugeteilt ist — über eine Rolle in der Landesgeschäftsstelle oder als Admin eines Landesverbands — und trägt dann dessen Namen. Oben führen drei Kacheln zu Notebook, Projekt und Rezepten deines Landesverbands. Der Schalter In der Seitenleiste blendet den Eintrag mit diesen drei Zielen in der linken Leiste ein oder aus. Darunter folgt, nur für Admins des Landesverbands, die Verwaltung: wer im Landesvorsitz in Pressemitteilungen zitiert werden darf, die Lage im Land (Regierungschefin, Koalition, ob die Grünen im Landtag vertreten sind), die Rezepte des Landesverbands mit Vorgaben für alle, was für den ganzen Landesverband geteilt ist, und die Liste der Nutzerinnen. Erinnerungen. Was sich der Grünerator aus euren Gesprächen dauerhaft gemerkt hat. Du siehst jeden Eintrag, kannst suchen, einzelne löschen oder eigene hinzufügen. Gedächtnis: Der Grünerator merkt sich, was du ihm ausdrücklich sagst („merk dir …\") — und berücksichtigt es in jedem Chat."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3919,7 +3849,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Welche KI-Modelle du im Chat nutzt. Du legst fest, mit welchem Tier ein neuer Chat startet, welches Modell hinter jedem Tier steht, welche Tiere im Modellwähler stehen und womit Bilder gemalt werden. Standardmodell: Mit welchem Tier ein neuer Chat startet. Eine Wahl im Chat gilt weiter, bis du die Seite neu lädst. Stufen: Welches Modell hinter Supergrün, Speed und Ultra steht, ob es vor der Antwort nachdenkt und welche Tiere im Chat zur Wahl stehen. Automatisch denkt es bei Recherchen, Vergleichen und ausführlichen Aufträgen, Gründlich bei jeder Antwort (10 bis 30 Sekunden länger), Schnell so wenig wie möglich. Bienenelfe denkt nie, weil es sonst die Antwort nicht rechtzeitig schafft. Ausgewogen ist immer dabei; Panda und Test erscheinen nur nach Freischaltung. Bildmodell: Womit der Grünerator Bilder malt, wenn du nichts anderes sagst. Jede Stufe bietet nur Modelle an, die zu ihrem Namen passen: Supergrün Gemma 4 (Eco) oder Bienenelfe bei Hetzner, Speed Mistral 5 Nano oder Gemma 4 (Speed), Ultra Mistral 5 Flash oder Amazon Ergo. Fällt das gewählte Modell aus, springt die Voreinstellung der Stufe ein. Die Wahl gilt im Chat und im Notebook."
+    "text": "Aus: nichts wird gespeichert oder verwendet. Von selbst merken: Der Grünerator liest ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich. Anhänge und lange eingefügte Texte liest er dafür nicht. Was er behalten hat, findest du unten mit dem Filter „Automatisch“; dort kannst du es ändern oder löschen. Erinnerungen entstehen im Gespräch von selbst — dieser Bereich ist die Kontrolle darüber, nicht die einzige Quelle. Alles auf einmal löschen ist möglich und wird vorher abgefragt. KI-Modelle. Welche KI-Modelle du im Chat nutzt. Du legst fest, mit welchem Tier ein neuer Chat startet, welches Modell hinter jedem Tier steht, welche Tiere im Modellwähler stehen und womit Bilder gemalt werden. Standardmodell: Mit welchem Tier ein neuer Chat startet. Eine Wahl im Chat gilt weiter, bis du die Seite neu lädst. Stufen: Welches Modell hinter Supergrün, Speed und Ultra steht, ob es vor der Antwort nachdenkt und welche Tiere im Chat zur Wahl stehen. Automatisch denkt es bei Recherchen, Vergleichen und ausführlichen Aufträgen, Gründlich bei jeder Antwort (10 bis 30 Sekunden länger), Schnell so wenig wie möglich."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3927,7 +3857,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Dokumente, Sharepics und die übrigen Funktionen haben feste Modelle. Reisen & Briefe. Reisekosten (experimentell) und Briefköpfe an einem Ort. Jede Zeile zeigt nur, was hinterlegt ist; geändert wird über Bearbeiten in einem Dialog. Die festen Angaben für Reisekostenabrechnungen (Funktion, Wahl oder Beschluss, Anschrift, Telefon) gelten für jede Abrechnung, im Reisekosten-Grünerator wie im Chat, der damit das Formular ausfüllt, ohne nachzufragen. Angaben für Abrechnungen: Funktion, Wahl/Beschluss, Anschrift und Telefon. Der Grünerator trägt sie in jede Reisekostenabrechnung ein, auch im Chat. Bankverbindung: IBAN und BIC bleiben nur in diesem Browser. Im Chat bleibt die IBAN leer und wird auf dem Ausdruck von Hand eingetragen. Deine Abrechnungen: Alle gespeicherten Abrechnungen, auch die im Chat erstellten Briefköpfe: Absender, Versandweg und eigenes Briefpapier für den PDF-Export von Briefen IBAN und BIC stehen unter Bankverbindung und bleiben nur in diesem Browser; der Grünerator speichert sie nie. In Dateien aus dem Chat bleibt das Feld deshalb frei zum Eintragen. Unter Gliederung (experimentell) wählst du deinen Landesverband oder den Bundesverband."
+    "text": "Bienenelfe denkt nie, weil es sonst die Antwort nicht rechtzeitig schafft. Ausgewogen ist immer dabei; Panda und Test erscheinen nur nach Freischaltung. Bildmodell: Womit der Grünerator Bilder malt, wenn du nichts anderes sagst. Jede Stufe bietet nur Modelle an, die zu ihrem Namen passen: Supergrün Gemma 4 (Eco) oder Bienenelfe bei Hetzner, Speed Mistral 5 Nano oder Gemma 4 (Speed), Ultra Mistral 5 Flash oder Amazon Ergo. Fällt das gewählte Modell aus, springt die Voreinstellung der Stufe ein. Die Wahl gilt im Chat und im Notebook. Dokumente, Sharepics und die übrigen Funktionen haben feste Modelle. Reisen & Briefe. Reisekosten (experimentell) und Briefköpfe an einem Ort. Jede Zeile zeigt nur, was hinterlegt ist; geändert wird über Bearbeiten in einem Dialog. Die festen Angaben für Reisekostenabrechnungen (Funktion, Wahl oder Beschluss, Anschrift, Telefon) gelten für jede Abrechnung, im Reisekosten-Grünerator wie im Chat, der damit das Formular ausfüllt, ohne nachzufragen. Angaben für Abrechnungen: Funktion, Wahl/Beschluss, Anschrift und Telefon. Der Grünerator trägt sie in jede Reisekostenabrechnung ein, auch im Chat. Bankverbindung: IBAN und BIC bleiben nur in diesem Browser."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3935,7 +3865,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Der Chat füllt dann dessen Formular aus und rechnet mit dessen Sätzen. Hat die Gliederung noch kein Formular hinterlegt, kannst du dein eigenes (PDF oder Excel) hochladen; die Sätze und die Zuordnung der Felder lassen sich prüfen und korrigieren. LV-Admins hinterlegen das Formular für alle unter Landesverband. Darunter stehen deine Abrechnungen als Kacheln, auch die, die der Chat angelegt hat; eine Kachel öffnet die Abrechnung, die letzte legt eine neue an. Ganz unten die Briefköpfe für den PDF-Export von Briefen. Du kannst mehrere anlegen, etwa für Kreisverband und Fraktion, und beim Export auswählen, welcher oben links erscheint. Genau einer ist der Standard; löschst du ihn, rückt ein anderer nach. Konnektoren. Externe Dienste, die der Chat mitbenutzen darf. Ist einer verbunden, kannst du ihn im Gespräch ansprechen — wie das im Detail geht, steht unter Konnektoren. Konnektoren: Verbundene Dienste, die im Chat als eigene Quelle ansprechbar sind Microsoft 365 (experimentell) verbindet dein OneDrive; danach wählst du Dateien im Chat über die Erwähnung aus. Google Workspace (experimentell) verbindet dein Google Drive."
+    "text": "Im Chat bleibt die IBAN leer und wird auf dem Ausdruck von Hand eingetragen. Deine Abrechnungen: Alle gespeicherten Abrechnungen, auch die im Chat erstellten Briefköpfe: Absender, Versandweg und eigenes Briefpapier für den PDF-Export von Briefen IBAN und BIC stehen unter Bankverbindung und bleiben nur in diesem Browser; der Grünerator speichert sie nie. In Dateien aus dem Chat bleibt das Feld deshalb frei zum Eintragen. Unter Gliederung (experimentell) wählst du deinen Landesverband oder den Bundesverband. Der Chat füllt dann dessen Formular aus und rechnet mit dessen Sätzen. Hat die Gliederung noch kein Formular hinterlegt, kannst du dein eigenes (PDF oder Excel) hochladen; die Sätze und die Zuordnung der Felder lassen sich prüfen und korrigieren. LV-Admins hinterlegen das Formular für alle unter Landesverband. Darunter stehen deine Abrechnungen als Kacheln, auch die, die der Chat angelegt hat; eine Kachel öffnet die Abrechnung, die letzte legt eine neue an. Ganz unten die Briefköpfe für den PDF-Export von Briefen. Du kannst mehrere anlegen, etwa für Kreisverband und Fraktion, und beim Export auswählen, welcher oben links erscheint."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3943,7 +3873,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Im Chat öffnet sich dafür die Dateiauswahl von Google; der Grünerator liest nur die Dateien, die du dort auswählst. Immer erlaubte Werkzeuge listet, was du im Chat mit „Immer erlauben\" freigegeben hast — diese Werkzeuge laufen ohne Rückfrage. Entfernst du eines, fragt der Chat vor der nächsten Ausführung wieder nach. Die Liste erscheint erst, wenn es eine solche Freigabe gibt. Wolke & Grüne Tools. Die Verbindung zur Grünen Wolke (Nextcloud) und die Grünen Tools, die der Grünerator für dich bedient. Über einen Freigabe-Link liest der Grünerator die Dateien eines Ordners — im Chat per Erwähnung, in Notebooks und im Docs-Editor. Er liest nur, er schreibt nichts zurück. Ein Assistent führt durch die Einrichtung. Antragsgrün (experimentell): die Seiten, die der Grünerator für dich auf antragsgruen.de angelegt hat. Solange er dort Admin ist, kann er im Chat Anträge einreichen und die Tagesordnung pflegen — jeweils erst, wenn du bestätigst. Der Abschnitt erscheint nur, wo der Grünerator Antragsgrün-Seiten anlegen kann oder du schon eine hast. Antragsgrün lässt den Grünerator sich nicht selbst austragen."
+    "text": "Genau einer ist der Standard; löschst du ihn, rückt ein anderer nach. Konnektoren. Externe Dienste, die der Chat mitbenutzen darf. Ist einer verbunden, kannst du ihn im Gespräch ansprechen — wie das im Detail geht, steht unter Konnektoren. Konnektoren: Verbundene Dienste, die im Chat als eigene Quelle ansprechbar sind Microsoft 365 (experimentell) verbindet dein OneDrive; danach wählst du Dateien im Chat über die Erwähnung aus. Google Workspace (experimentell) verbindet dein Google Drive. Im Chat öffnet sich dafür die Dateiauswahl von Google; der Grünerator liest nur die Dateien, die du dort auswählst. Immer erlaubte Werkzeuge listet, was du im Chat mit „Immer erlauben\" freigegeben hast — diese Werkzeuge laufen ohne Rückfrage. Entfernst du eines, fragt der Chat vor der nächsten Ausführung wieder nach. Die Liste erscheint erst, wenn es eine solche Freigabe gibt. Wolke & Grüne Tools. Die Verbindung zur Grünen Wolke (Nextcloud) und die Grünen Tools, die der Grünerator für dich bedient. Über einen Freigabe-Link liest der Grünerator die Dateien eines Ordners — im Chat per Erwähnung, in Notebooks und im Docs-Editor. Er liest nur, er schreibt nichts zurück."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3951,7 +3881,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Zugriff entziehen zeigt, welches Konto du in der Personenverwaltung deiner Seite entfernst, und prüft danach, ob der Zugriff weg ist. Aus der Liste entfernen löscht nur unseren Eintrag: Der Grünerator speichert danach nichts mehr über die Seite, die Seite selbst bleibt bestehen. Umfragen (experimentell): die Umfragen und Terminfindungen, die der Grünerator für dich auf nuudel.digitalcourage.de angelegt hat. Im Chat kann er ihr Ergebnis lesen und sie nach deiner Freigabe ändern oder löschen. Öffnen führt zur Umfrage, wie die Teilnehmenden sie sehen; Verwalten zur Admin-Seite bei nuudel. Bei Umfragen löscht Aus der Liste entfernen ebenfalls nur unseren Eintrag: Der Grünerator vergisst den Admin-Link, die Umfrage bleibt bei nuudel bestehen, bis sie abläuft. Meine Websites. Eigene Websites verbinden, damit ihre Beiträge in Notebooks zur Verfügung stehen — etwa die Seite deines Kreisverbands als Quelle für Recherche und Textentwürfe. Funktioniert mit WordPress-Websites, deren REST-Schnittstelle öffentlich erreichbar ist. Die Kategorien der Website werden einmal abgefragt und stehen danach überall zur Auswahl. Nutzung."
+    "text": "Ein Assistent führt durch die Einrichtung. Antragsgrün (experimentell): die Seiten, die der Grünerator für dich auf antragsgruen.de angelegt hat. Solange er dort Admin ist, kann er im Chat Anträge einreichen und die Tagesordnung pflegen — jeweils erst, wenn du bestätigst. Der Abschnitt erscheint nur, wo der Grünerator Antragsgrün-Seiten anlegen kann oder du schon eine hast. Antragsgrün lässt den Grünerator sich nicht selbst austragen. Zugriff entziehen zeigt, welches Konto du in der Personenverwaltung deiner Seite entfernst, und prüft danach, ob der Zugriff weg ist. Aus der Liste entfernen löscht nur unseren Eintrag: Der Grünerator speichert danach nichts mehr über die Seite, die Seite selbst bleibt bestehen. Umfragen (experimentell): die Umfragen und Terminfindungen, die der Grünerator für dich auf nuudel.digitalcourage.de angelegt hat. Im Chat kann er ihr Ergebnis lesen und sie nach deiner Freigabe ändern oder löschen. Öffnen führt zur Umfrage, wie die Teilnehmenden sie sehen; Verwalten zur Admin-Seite bei nuudel."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3959,7 +3889,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Dein Stand heute und was du mit dem Grünerator gemacht hast: oben die Bäume, darunter deine Werke über die gesamte Zeit und der KI-Verbrauch der letzten 7, 30 oder 90 Tage — Anfragen, Bilder, Transkriptionen, Web-Recherchen und Sprachausgabe. Bäume: Dein tägliches Kontingent für Bilder, Sprachausgabe, Übersetzungen und Tiefenrecherche Nutzung: Was du erstellt hast und wie viele Anfragen, Bilder und Recherchen auf dein Konto gehen Bäume sind dein tägliches Guthaben für alles, was spürbar Rechenleistung braucht: KI-Bilder, Grünerator Voice, den Übersetzer und die Tiefenrecherche. Jedes Konto hat 10 Bäume am Tag; sie werden um Mitternacht (UTC) zurückgesetzt, angezeigt in deiner Ortszeit. Wer den Grünerator-Newsletter abonniert hat, bekommt 5 Bäume mehr — 15 statt 10. Das zählt nur, wenn die abonnierte Adresse dieselbe ist wie die deines Grünerator-Kontos. Ein Baum entspricht einem KI-Bild mit dem Standardmodell (0,5 beim kleinen, 2 beim großen), 3 Minuten Sprachausgabe, 20.000 Zeichen Übersetzung (2,5 für ein ganzes Dokument) oder einer Tiefenrecherche. Auf manchen Instanzen (etwa bgst) ist das Kontingent unbegrenzt."
+    "text": "Bei Umfragen löscht Aus der Liste entfernen ebenfalls nur unseren Eintrag: Der Grünerator vergisst den Admin-Link, die Umfrage bleibt bei nuudel bestehen, bis sie abläuft. Meine Websites. Eigene Websites verbinden, damit ihre Beiträge in Notebooks zur Verfügung stehen — etwa die Seite deines Kreisverbands als Quelle für Recherche und Textentwürfe. Funktioniert mit WordPress-Websites, deren REST-Schnittstelle öffentlich erreichbar ist. Die Kategorien der Website werden einmal abgefragt und stehen danach überall zur Auswahl. Nutzung. Dein Stand heute und was du mit dem Grünerator gemacht hast: oben die Bäume, darunter deine Werke über die gesamte Zeit und der KI-Verbrauch der letzten 7, 30 oder 90 Tage — Anfragen, Bilder, Transkriptionen, Web-Recherchen und Sprachausgabe. Bäume: Dein tägliches Kontingent für Bilder, Sprachausgabe, Übersetzungen und Tiefenrecherche Nutzung: Was du erstellt hast und wie viele Anfragen, Bilder und Recherchen auf dein Konto gehen Bäume sind dein tägliches Guthaben für alles, was spürbar Rechenleistung braucht: KI-Bilder, Grünerator Voice, den Übersetzer und die Tiefenrecherche."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3967,7 +3897,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Der Vergleich mit ChatGPT zeigt, wie viel CO₂ und Strom dieselbe Textarbeit dort gekostet hätte; „So rechnen wir\" klappt die Herleitung auf. Welche Modelle und Anbieter dahinter arbeiten, steht auf der Transparenz-Seite, nicht hier. Hier gibt es nichts einzustellen — der Bereich zeigt nur an. Automatische Hintergrundprozesse zählen nicht mit. Der Link /settings/baeume führt weiterhin hierher. Support. Kontaktwege, wenn etwas klemmt oder dir etwas fehlt: der Chat-Kanal der Community und eine E-Mail-Adresse. Hier gibt es nichts einzustellen. Support: Wo du Hilfe bekommst und Rückmeldung loswirst"
+    "text": "Jedes Konto hat 10 Bäume am Tag; sie werden um Mitternacht (UTC) zurückgesetzt, angezeigt in deiner Ortszeit. Wer den Grünerator-Newsletter abonniert hat, bekommt 5 Bäume mehr — 15 statt 10. Das zählt nur, wenn die abonnierte Adresse dieselbe ist wie die deines Grünerator-Kontos. Ein Baum entspricht einem KI-Bild mit dem Standardmodell (0,5 beim kleinen, 2 beim großen), 3 Minuten Sprachausgabe, 20.000 Zeichen Übersetzung (2,5 für ein ganzes Dokument) oder einer Tiefenrecherche. Auf manchen Instanzen (etwa bgst) ist das Kontingent unbegrenzt. Der Vergleich mit ChatGPT zeigt, wie viel CO₂ und Strom dieselbe Textarbeit dort gekostet hätte; „So rechnen wir\" klappt die Herleitung auf. Welche Modelle und Anbieter dahinter arbeiten, steht auf der Transparenz-Seite, nicht hier. Hier gibt es nichts einzustellen — der Bereich zeigt nur an. Automatische Hintergrundprozesse zählen nicht mit. Der Link /settings/baeume führt weiterhin hierher. Support. Kontaktwege, wenn etwas klemmt oder dir etwas fehlt: der Chat-Kanal der Community und eine E-Mail-Adresse. Hier gibt es nichts einzustellen. Support: Wo du Hilfe bekommst und Rückmeldung loswirst"
   },
   {
     "url": "/docs/sonstiges/einstellungen",

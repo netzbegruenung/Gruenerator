@@ -21,6 +21,7 @@ import {
 import { AboutSection } from './sections/AboutSection.js';
 import { ActionsSection } from './sections/ActionsSection.js';
 import { CalloutSection } from './sections/CalloutSection.js';
+import { ChatSection } from './sections/ChatSection.js';
 import { ContactSection } from './sections/ContactSection.js';
 import { HeroImageSection } from './sections/HeroImageSection.js';
 import { HeroSection } from './sections/HeroSection.js';
@@ -97,10 +98,13 @@ export function SiteBody({
   edit,
   pageId,
   blog,
+  chatPath,
 }: {
   snapshot: PublishedSiteSnapshot;
   links: SiteLinks;
   mode: SiteRenderMode;
+  /** `<Website>/chat` while its Chatbot answers: where the block „Chat“ leads. */
+  chatPath?: string;
   /** The page to render; default and fallback for an unknown id: the home page. */
   pageId?: string;
   renderInstagram?: (username: string) => ReactNode;
@@ -128,6 +132,7 @@ export function SiteBody({
     liveAnchors: shown.map((block) => `#${anchors.get(block.id)}`),
     resolveLink: (raw) => resolveLink(raw, snapshot, links),
     edit: edit ?? null,
+    chatHref: chatPath ?? null,
     blog: blog ? { posts: blog.latest, links: links.blog } : null,
   };
   const seen = new Set<string>();
@@ -190,6 +195,7 @@ export function SiteBlockPreview({ snapshot }: { snapshot: PublishedSiteSnapshot
     liveAnchors: [`#${anchor}`],
     resolveLink: (raw) => resolveLink(raw, snapshot, null),
     edit: null,
+    chatHref: null,
     // An example card shows example articles; their links lead nowhere in the picker.
     blog:
       block.type === 'posts'
@@ -225,6 +231,8 @@ function renderBlock(
       return <QuoteSection ctx={ctx} place={place as Placement<'quote'>} />;
     case 'callout':
       return <CalloutSection ctx={ctx} place={place as Placement<'callout'>} />;
+    case 'chat':
+      return <ChatSection ctx={ctx} place={place as Placement<'chat'>} />;
     case 'highlights':
       return <HighlightsSection ctx={ctx} place={place as Placement<'highlights'>} />;
     case 'milestones':

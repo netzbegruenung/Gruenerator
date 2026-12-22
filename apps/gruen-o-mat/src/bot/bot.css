@@ -1,11 +1,51 @@
 @import '../styles/index.css';
 
-/* The „Vorschläge" menu comes from @gruenerator/ui, which the chat stylesheet does not scan. */
-@source "../../../../packages/ui/src/components/dropdown-menu.tsx";
 /* The footer and page frame are rendered by the server in BotDocument. */
 @source "../../../../packages/sites-design/src/document/BotDocument.tsx";
 
 /* The Grün-O-Mat's #root fills the viewport; here the server's footer shares it. */
 #root {
   min-height: 0;
+}
+
+/*
+ * Accent of a Chatbot (`SITE_CHATBOT_ACCENTS` in @gruenerator/contracts; its test checks that these
+ * values match). Set by the server as `data-accent` on <html>, light theme only: the dark theme
+ * keeps its own lighter greens for contrast on the dark ground.
+ */
+:root[data-accent='gruenerator']:not([data-theme='dark']) {
+  --bot-accent: #316049;
+}
+:root[data-accent='tanne']:not([data-theme='dark']) {
+  --bot-accent: #005538;
+}
+:root[data-accent='klee']:not([data-theme='dark']) {
+  --bot-accent: #008939;
+}
+:root[data-accent='dunkelgruen']:not([data-theme='dark']) {
+  --bot-accent: #257639;
+}
+:root[data-accent]:not([data-theme='dark']) {
+  --color-primary: var(--bot-accent);
+  --color-primary-500: var(--bot-accent);
+  --color-primary-600: var(--bot-accent);
+  --color-primary-700: color-mix(in srgb, var(--bot-accent) 85%, #000000);
+  --color-primary-50: color-mix(in srgb, var(--bot-accent) 7%, #ffffff);
+  --color-primary-100: color-mix(in srgb, var(--bot-accent) 14%, #ffffff);
+  --color-user-bubble: var(--color-primary-50);
+  /* Citation numbers. */
+  --color-secondary-600: var(--bot-accent);
+}
+
+/* iOS zooms into any field under 16px; on phones the composer stays at 16px. */
+@media (max-width: 639px) {
+  textarea,
+  input {
+    font-size: 16px !important;
+  }
+}
+
+/* Inside a phone's full-screen panel the composer keeps clear of the home indicator. */
+body {
+  padding-bottom: env(safe-area-inset-bottom);
 }
