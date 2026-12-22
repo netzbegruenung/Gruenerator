@@ -26,12 +26,12 @@ import {
   type SharepicQualityListResponse,
   type SharepicVariant,
 } from '@gruenerator/contracts';
-import sharp from 'sharp';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { createIntervalWorker } from '../../utils/intervalWorker.js';
 import { createLogger } from '../../utils/logger.js';
 import { loadSource } from '../sharepicCreator/cutOut.js';
+import { toBgr } from '../videoAi/faces/bgrFrame.js';
 import { loadYunet, type BgrFrame, type YunetDetector } from '../videoAi/faces/yunet.js';
 
 const log = createLogger('sharepicQuality');
@@ -102,24 +102,6 @@ export function photoRefs(initialProps: unknown): string[] {
   };
   visit(initialProps);
   return [...refs];
-}
-
-async function toBgr(image: Buffer): Promise<BgrFrame> {
-  const { data, info } = await sharp(image)
-    .rotate()
-    .removeAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  // sharp hands out greyscale as 3 channels too; anything else would be a garbled
-  // frame without a face in it, so it fails closed (photo_unreadable).
-  if (info.channels !== 3) throw new Error(`unexpected ${info.channels} channels`);
-  const bgr = new Uint8Array(data.length);
-  for (let i = 0; i < data.length; i += 3) {
-    bgr[i] = data[i + 2];
-    bgr[i + 1] = data[i + 1];
-    bgr[i + 2] = data[i];
-  }
-  return { data: bgr, width: info.width, height: info.height };
 }
 
 function crop(frame: BgrFrame, x: number, y: number, w: number, h: number): BgrFrame {

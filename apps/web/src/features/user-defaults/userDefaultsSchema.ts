@@ -1,6 +1,6 @@
 import { type SelectedModel, type UserRole } from '@gruenerator/chat';
 import { type ReasoningPreference, type RoleRef } from '@gruenerator/contracts';
-import { type TierWithVariants } from '@gruenerator/shared/models';
+import { type SharepicModelId, type TierWithVariants } from '@gruenerator/shared/models';
 
 export interface UserDefaultsRegistry {
   profile: {
@@ -38,6 +38,13 @@ export interface UserDefaultsRegistry {
      * Fehlend heißt `auto`. Gelesen wird serverseitig (`reasoningPreferenceOf`).
      */
     reasoning: Partial<Record<string, ReasoningPreference>>;
+  };
+  sharepic: {
+    /**
+     * Welches Modell Sharepics entwirft (Einstellungen → KI-Modelle). Fehlend
+     * heißt Voreinstellung. Gelesen wird serverseitig (`sharepicModelOf`).
+     */
+    model: SharepicModelId;
   };
   notifications: Record<string, boolean>;
   boards: Record<string, boolean>;

@@ -41,7 +41,7 @@ import { z } from 'zod';
 
 import { APP_BASE_URL } from '../../config/mcpServer.js';
 import { requestedBrand } from '../../services/sharepicCreator/brandWords.js';
-import { createCutOutPainter } from '../../services/sharepicCreator/cutOut.js';
+import { createCutOutPainter, createPhotoLoader } from '../../services/sharepicCreator/cutOut.js';
 import { DraftFailedError, draftSharepic } from '../../services/sharepicCreator/draftAgent.js';
 import { draftFailedBody } from '../../services/sharepicCreator/draftFailure.js';
 import { FORM_RECIPES } from '../../services/sharepicCreator/forms.js';
@@ -173,6 +173,7 @@ try {
  */
 const paintersFor = (userId: string) => ({
   cutOut: createCutOutPainter(userId),
+  loadPhoto: createPhotoLoader(userId),
 });
 
 /**

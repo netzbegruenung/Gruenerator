@@ -23,7 +23,10 @@ import {
   type SharepicVorlage,
 } from '@gruenerator/contracts';
 
-import { createCutOutPainter } from '../../../services/sharepicCreator/cutOut.js';
+import {
+  createCutOutPainter,
+  createPhotoLoader,
+} from '../../../services/sharepicCreator/cutOut.js';
 import {
   draftSharepic,
   type SharepicPainters,
@@ -168,6 +171,7 @@ export function paintersFor(userId: string | null): SharepicPainters {
         scene: createScenePainter(userId),
         illustrations: createIllustrationPainter(userId),
         cutOut: createCutOutPainter(userId),
+        loadPhoto: createPhotoLoader(userId),
       }
     : {};
 }

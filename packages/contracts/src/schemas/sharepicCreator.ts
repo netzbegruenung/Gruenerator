@@ -205,3 +205,12 @@ export type {
   SharepicReviewMode,
   SharepicReviewResponse,
 } from './sharepicCreator/api.js';
+
+export {
+  faceOnCanvas,
+  focusOfBackground,
+  placePhoto,
+  sharepicPhotoFocusSchema,
+  type PhotoBox,
+  type SharepicPhotoFocus,
+} from './sharepicCreator/photoFocus.js';

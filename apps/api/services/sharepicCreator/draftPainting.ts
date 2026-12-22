@@ -7,6 +7,7 @@ import {
 
 import { type CutOutPainter } from './cutOut.js';
 import { type IllustrationPainter } from './illustrations.js';
+import { type PhotoLoader } from './photoFocus.js';
 import { type ScenePainter } from './sceneBackground.js';
 
 /**
@@ -150,4 +151,6 @@ export interface SharepicPainters {
   illustrations?: IllustrationPainter;
   /** Cuts out a `freigestellt` bild's photo (rembg). */
   cutOut?: CutOutPainter;
+  /** The bytes of a background photo, to place it by the faces in it. */
+  loadPhoto?: PhotoLoader;
 }

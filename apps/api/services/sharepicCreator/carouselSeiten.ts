@@ -39,3 +39,34 @@ So bauen die Vorlagen die Slides zwischen Cover und Schluss. Wechsle die Art von
 
 ${lines.join('\n')}`;
 }
+
+/**
+ * What makes several slides one story. Without it the drafts set statement next
+ * to statement (compared on 22.12.2026). The rules on persons and connectives
+ * answer what the first version still got wrong: „sie“ before anyone was
+ * introduced, „Doch“ on two slides in a row, and a councillor who suddenly worked
+ * the night shift the order only spoke of.
+ */
+export const CAROUSEL_STORY_TEXT = `## Eine Geschichte über alle Slides
+
+- Erzähl EINE zusammenhängende Geschichte: Schreib zuerst alle Texte hintereinander, dann verteile sie auf die Slides.
+- Der Hook ist eine Frage oder ein Moment, keine Überschrift. Der Schluss löst ihn ein.
+- Jede Slide knüpft an die vorige an, keine wiederholt eine frühere. Wechsle die Verknüpfung (Frage und Antwort, „Doch …“, „Denn …“, „Deshalb …“) – nie zweimal hintereinander dieselbe.
+- Stell jede Person und jede Sache vor, bevor „sie“, „er“ oder „das“ auf sie verweist.
+- Schreib ganze, einfache Sätze statt Stichworte.
+- Verknüpfe keine Angaben, die der Auftrag nicht verknüpft, und erfinde nichts.
+- Schreib niemandem etwas zu, was der Auftrag nicht über genau diese Person sagt: Aus „Wer Spätschicht hat, …“ wird nie „Ich habe Spätschicht“, auch nicht neben einem Foto.
+- Nur die erste Slide braucht ein Foto, die übrigen dürfen reine Schrift sein.
+- Höchstens zwei Slides mit derselben Kombination von Elementen: nutze zahl, frage, absatz allein, liste, vergleich oder aufruf, wo der Stoff sie hergibt.`;
+
+/**
+ * What makes a single image work at a glance. Flash writes whole sentences into
+ * the headline, and the longest line sets the type size (compared on 22.12.2026).
+ */
+export const SINGLE_IMAGE_TEXT = `## Einzelbild: auf einen Blick
+
+- Die Überschrift ist kurz und groß: höchstens sechs Wörter auf zwei oder drei etwa gleich langen Zeilen, möglichst keine Zeile über 14 Zeichen. Die längste Zeile bestimmt die Schriftgröße für alle.
+- Sie sagt das Wichtigste zugespitzt: eine Haltung, eine Einladung oder die stärkste Zahl. Woher, wo und wie viel im Einzelnen gehört in den Text darunter.
+- Wörtlich vorgegebene Texte und Zitate bleiben, wie sie sind.
+- Keine Dachzeile, die nur Stimmung macht.
+- Auf einem Foto steht der Text unten oder oben über die ganze Breite. „links“ und „rechts“ nur, wenn sonst eine Person verdeckt wäre: Die Spalte ist schmal und macht die Schrift klein.`;
