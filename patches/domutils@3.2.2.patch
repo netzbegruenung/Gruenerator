@@ -1,0 +1,116 @@
+diff --git a/lib/esm/helpers.js b/lib/esm/helpers.js
+index f3a90d9..ddfdfcc 100644
+--- a/lib/esm/helpers.js
++++ b/lib/esm/helpers.js
+@@ -8,29 +8,33 @@ import { hasChildren } from "domhandler";
+  * @returns Remaining nodes that aren't contained by other nodes.
+  */
+ export function removeSubsets(nodes) {
+-    let idx = nodes.length;
+-    /*
+-     * Check if each node (or one of its ancestors) is already contained in the
+-     * array.
+-     */
+-    while (--idx >= 0) {
+-        const node = nodes[idx];
+-        /*
+-         * Remove the node if it is not unique.
+-         * We are going through the array from the end, so we only
+-         * have to check nodes that preceed the node under consideration in the array.
+-         */
+-        if (idx > 0 && nodes.lastIndexOf(node, idx - 1) >= 0) {
+-            nodes.splice(idx, 1);
+-            continue;
++    // A single node cannot be inside another member.
++    if (nodes.length < 2)
++        return nodes;
++    // Iterating the set also drops repeats, keeping the first occurrence.
++    const members = new Set(nodes);
++    // Ancestors already walked, and whether they are inside a member.
++    const known = new Map();
++    let kept = 0;
++    for (const node of members) {
++        let ancestor = node.parent;
++        while (ancestor && !members.has(ancestor) && !known.has(ancestor)) {
++            ancestor = ancestor.parent;
+         }
+-        for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) {
+-            if (nodes.includes(ancestor)) {
+-                nodes.splice(idx, 1);
+-                break;
+-            }
++        const isContained = ancestor !== null &&
++            (members.has(ancestor) || known.get(ancestor) === true);
++        for (let walked = node.parent; walked && walked !== ancestor; walked = walked.parent) {
++            known.set(walked, isContained);
++        }
++        if (!isContained) {
++            // Only write when the slot changes, so an unchanged input is never written to.
++            if (nodes[kept] !== node)
++                nodes[kept] = node;
++            kept++;
+         }
+     }
++    if (kept !== nodes.length)
++        nodes.length = kept;
+     return nodes;
+ }
+ /**
+diff --git a/lib/helpers.js b/lib/helpers.js
+index 4aec318..d5fc6ae 100644
+--- a/lib/helpers.js
++++ b/lib/helpers.js
+@@ -14,29 +14,33 @@ var domhandler_1 = require("domhandler");
+  * @returns Remaining nodes that aren't contained by other nodes.
+  */
+ function removeSubsets(nodes) {
+-    var idx = nodes.length;
+-    /*
+-     * Check if each node (or one of its ancestors) is already contained in the
+-     * array.
+-     */
+-    while (--idx >= 0) {
+-        var node = nodes[idx];
+-        /*
+-         * Remove the node if it is not unique.
+-         * We are going through the array from the end, so we only
+-         * have to check nodes that preceed the node under consideration in the array.
+-         */
+-        if (idx > 0 && nodes.lastIndexOf(node, idx - 1) >= 0) {
+-            nodes.splice(idx, 1);
+-            continue;
++    // A single node cannot be inside another member.
++    if (nodes.length < 2)
++        return nodes;
++    // Iterating the set also drops repeats, keeping the first occurrence.
++    const members = new Set(nodes);
++    // Ancestors already walked, and whether they are inside a member.
++    const known = new Map();
++    let kept = 0;
++    for (const node of members) {
++        let ancestor = node.parent;
++        while (ancestor && !members.has(ancestor) && !known.has(ancestor)) {
++            ancestor = ancestor.parent;
+         }
+-        for (var ancestor = node.parent; ancestor; ancestor = ancestor.parent) {
+-            if (nodes.includes(ancestor)) {
+-                nodes.splice(idx, 1);
+-                break;
+-            }
++        const isContained = ancestor !== null &&
++            (members.has(ancestor) || known.get(ancestor) === true);
++        for (let walked = node.parent; walked && walked !== ancestor; walked = walked.parent) {
++            known.set(walked, isContained);
++        }
++        if (!isContained) {
++            // Only write when the slot changes, so an unchanged input is never written to.
++            if (nodes[kept] !== node)
++                nodes[kept] = node;
++            kept++;
+         }
+     }
++    if (kept !== nodes.length)
++        nodes.length = kept;
+     return nodes;
+ }
+ /**

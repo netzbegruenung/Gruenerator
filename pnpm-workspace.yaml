@@ -298,10 +298,19 @@ allowBuilds:
 # for `ZodEffects`. 3.52.1 is the latest stable; 3.53.0-rc.1 (06/2025) drops
 # the zod peer but ships the same declarations (ts-rest#852, #871, #872), and
 # the repo has had no commit since 2025-06-02 (ts-rest#797, #866).
+#
+# `domutils@3.2.2` (GHSA-42h4-gpjh-8xhf, high): `removeSubsets()` ran in quadratic
+# time, and cheerio calls it on every `.find()`. The API reads outside HTML with
+# cheerio, so a crafted page could block the event loop. The fix exists only in
+# domutils 4.1.0; there is none for 3.x, and cheerio 1.2.0 does not work with 4.
+# The patch is the 4.1.2 function, copied unchanged into the CJS and ESM build.
+# Guard: apps/api/services/scrapers/utils/domutilsRemoveSubsets.vitest.ts. Drop once
+# cheerio ships on domutils >=4.1.0, together with the ignoreGhsas entry.
 patchedDependencies:
   '@blocknote/xl-ai@0.58.0': patches/@blocknote__xl-ai@0.58.0.patch
   '@expo/config-plugins@58.0.14': patches/@expo__config-plugins@58.0.14.patch
   '@ts-rest/core@3.52.1': patches/@ts-rest__core@3.52.1.patch
+  domutils@3.2.2: patches/domutils@3.2.2.patch
   expo@58.1.3: patches/expo@58.1.3.patch
   mdast-util-gfm-autolink-literal@2.0.1: patches/mdast-util-gfm-autolink-literal@2.0.1.patch
   react-native-markdown-display@7.0.2: patches/react-native-markdown-display@7.0.2.patch
@@ -449,12 +458,20 @@ auditConfig:
     # both consumers `require()` ^3, so a floor would break prebuild. Re-check
     # 2027-01-21; drop once Expo moves to plist 5.
     - GHSA-rwwr-mcmf-whxp
+    # domutils <=4.0.2 quadratic removeSubsets() (GHSA-42h4-gpjh-8xhf). The 3.2.2 copy
+    # behind cheerio IS reachable with outside HTML and is fixed by
+    # patches/domutils@3.2.2.patch; audit compares versions, not file contents, so it
+    # still reports it. The 2.8.0 copy is unpatched: it sits in the Docusaurus build
+    # (html-webpack-plugin → pretty-error → renderkid) and only sees our own error
+    # templates. Re-check 2027-01-22; drop once cheerio is on domutils >=4.1.0.
+    - GHSA-42h4-gpjh-8xhf
 
 # Moved here from package.json's `pnpm.overrides`. scripts/sync-pnpm-overrides.mjs
 # and scripts/check-override-ranges.mjs read this block.
 overrides:
   papaparse: '>=5.7.1'
   adm-zip: '>=0.6.1'
+  es-toolkit: '>=1.53.1 <2'
   '@expo/dom-webview': ~58.0.2
   '@types/react': 19.3.0
   '@types/react-dom': ^19.3.0
