@@ -13,6 +13,8 @@
  * optimization can pipe `post.content.rendered` directly into DocumentProcessor.
  */
 
+import { HttpStatusError } from '../../../base/BaseScraper.js';
+
 import type {
   LandesverbandSource,
   ContentPath,
@@ -35,6 +37,34 @@ export function buildWpApiUrl(
     ? `&categories_exclude=${excludeCategoryIds.join(',')}`
     : '';
   return `${baseUrl}/wp-json/wp/v2/posts?categories=${categories}&per_page=${perPage}&page=${page}&_fields=link${excludeQuery}${recentQuery}`;
+}
+
+/**
+ * One message per configured category the site no longer knows. WordPress answers
+ * a posts query for a deleted category with 200 and an empty list, so a relaunch
+ * that renumbers categories otherwise reads as "nothing new" (#6826). Only for
+ * full runs. Anything but a clean 404 says nothing about the category.
+ */
+export async function findUnknownWpCategories(
+  baseUrl: string,
+  wpApi: NonNullable<ContentPath['wpApi']>,
+  fetchUrl: (url: string) => Promise<Response>
+): Promise<string[]> {
+  const listed = wpApi.categoryIds?.length ? wpApi.categoryIds : [wpApi.categoryId];
+  const ids = new Set([...listed, ...(wpApi.excludeCategoryIds ?? [])]);
+  const messages: string[] = [];
+  for (const id of ids) {
+    if (id === undefined) continue;
+    const url = `${baseUrl}/wp-json/wp/v2/categories/${id}?_fields=id`;
+    try {
+      await fetchUrl(url);
+    } catch (error) {
+      if (error instanceof HttpStatusError && error.status === 404) {
+        messages.push(`WordPress category ${id} does not exist (${url}: HTTP 404)`);
+      }
+    }
+  }
+  return messages;
 }
 
 export class WpApiExtractor {
