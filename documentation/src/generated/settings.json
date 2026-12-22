@@ -124,6 +124,11 @@
       "title": "Einwilligung in die KI-Verarbeitung",
       "description": "Ausdrückliche Einwilligung nach Art. 9 DSGVO, weil sich aus deinen Eingaben politische Meinungen ergeben können"
     },
+    "datenschutz.sharepic-qualitaet": {
+      "tab": "datenschutz",
+      "title": "Sharepics zur Qualitätskontrolle",
+      "description": "Kopien deiner Chat-Sharepics ohne Gesichter, nur für die Admins sichtbar und ohne deinen Namen, 90 Tage lang. Ausschalten löscht alle Kopien"
+    },
     "datenschutz.export": {
       "tab": "datenschutz",
       "title": "Daten exportieren",
@@ -565,6 +570,12 @@
         "key": "friend_attention",
         "label": "Friends: braucht dich",
         "description": "Wenn ein Friend nach Fehlern pausiert und du ihn wieder einschalten musst",
+        "group": "attention"
+      },
+      {
+        "key": "chatbot_attention",
+        "label": "Chatbot braucht dich",
+        "description": "Wenn ein Chatbot sein Tageslimit erreicht oder viele Antworten nicht geholfen haben",
         "group": "attention"
       },
       {

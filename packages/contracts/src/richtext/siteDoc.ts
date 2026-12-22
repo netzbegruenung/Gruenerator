@@ -232,6 +232,7 @@ const OWN_SCALARS: { [T in SiteBlockType]: readonly string[] } = {
   socialFeed: ['title', 'instagramUsername'],
   contact: ['title', 'backgroundImageUrl', 'backgroundFocus'],
   posts: ['title', 'linkLabel', 'count', 'columns', 'category'],
+  chat: ['title', 'text', 'buttonLabel'],
 };
 
 /**
@@ -985,6 +986,7 @@ const BLOCK_OP_KEYS: { [T in SiteBlockType]: Partial<Record<string, OpTarget>> }
   socialFeed: { title: 'title', instagramUsername: 'instagramUsername' },
   contact: { title: 'title', image: 'backgroundImageUrl', image_focus: 'backgroundFocus' },
   posts: { title: 'title', button: 'linkLabel', columns: 'columns' },
+  chat: { title: 'title', text: 'text', button: 'buttonLabel' },
 };
 
 /** Card field → Y key; an action card's `title` is its button text. */

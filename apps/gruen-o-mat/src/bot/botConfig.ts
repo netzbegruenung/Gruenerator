@@ -8,9 +8,19 @@ export interface BotConfig {
   suggestions: string[];
   /** Where questions are posted: `/bot/<slug>` or `<Website>/chat`. */
   chatPath: string;
-  /** The page's signed token; the server answers only with it. */
+  /** The page's signed token; the server answers only with it. A refusal may renew it. */
   token: string;
+  /** Whether the page's footer carries a contact link (`BOT_CONTACT_LINK_ID`). */
+  hasContact: boolean;
+  /** `?theme=` of the embedding page: the server sets dark itself, the app resolves `auto`. */
+  theme: 'light' | 'dark' | 'auto';
 }
+
+/** Id of the server-rendered contact link in the footer (`BotDocument`). */
+export const BOT_CONTACT_LINK_ID = 'bot-contact';
+
+/** Id of the server-rendered privacy link in the footer; the note before the first question opens it. */
+export const BOT_PRIVACY_LINK_ID = 'bot-privacy';
 
 export const BOT_CONFIG_ID = 'bot-config';
 
@@ -44,5 +54,7 @@ export function readBotConfig(doc: Document): BotConfig | null {
       : [],
     chatPath,
     token,
+    hasContact: data.hasContact === true,
+    theme: data.theme === 'dark' || data.theme === 'auto' ? data.theme : 'light',
   };
 }

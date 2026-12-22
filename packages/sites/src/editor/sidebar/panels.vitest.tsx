@@ -10,6 +10,9 @@ import { screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+const chatbots = vi.hoisted(() => ({ available: false }));
+vi.mock('../../hooks/useChatbots', () => ({ useChatbots: () => chatbots }));
+
 vi.mock('../../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),
 }));
@@ -175,6 +178,24 @@ describe('BlocksPanel', () => {
     ];
     expect(names).toHaveLength(labels.length);
     labels.forEach((label, i) => expect(names[i]).toContain(label));
+  });
+
+  it('offers the block „Chat“ only where Chatbots are open', () => {
+    const list = () =>
+      within(screen.getByRole('list', { name: 'Baustein hinzufügen' }))
+        .getAllByRole('button')
+        .map((button) => button.textContent ?? '');
+    const first = renderWithDraft(<BlocksPanel selectedBlockId={null} onAdded={() => {}} />);
+    expect(list().some((name) => name.includes('Chat'))).toBe(false);
+    first.unmount();
+    chatbots.available = true;
+    try {
+      renderWithDraft(<BlocksPanel selectedBlockId={null} onAdded={() => {}} />);
+      const names = list();
+      expect(names[names.findIndex((n) => n.includes('Neueste Artikel')) + 1]).toContain('Chat');
+    } finally {
+      chatbots.available = false;
+    }
   });
 
   it('adds after the selected block and reports the new id', async () => {

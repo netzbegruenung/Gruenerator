@@ -10,6 +10,7 @@ import {
   type SiteChatbotModel,
   publicSiteChatbotQuestionSchema,
   publicSiteChatbotVoteSchema,
+  siteChatbotTrialSchema,
 } from '@gruenerator/contracts';
 import { type ModelMessage } from 'ai';
 
@@ -19,14 +20,25 @@ import {
   type SSEEventType,
   SSEWriter,
 } from '../../../routes/chat/services/sseHelpers.js';
-import { containsPromptLeakage, screenInput } from '../../../routes/gruenomat/topicGuard.js';
+import {
+  containsPromptLeakage,
+  LEAKAGE_MARKER_MAX_LENGTH,
+  screenInput,
+} from '../../../routes/gruenomat/topicGuard.js';
 import { createLogger } from '../../../utils/logger.js';
 import { runWithUsageContext } from '../../../utils/usageContext.js';
 
 import { type AvailableChatbot } from './botAccess.js';
-import { consumeVisitorQuestion, consumeVisitorVote } from './botLimits.js';
+import { mostlyUnhelpful, notifyChatbotAttention } from './botAttention.js';
+import {
+  acquireBotSlot,
+  consumeOwnerTrial,
+  consumeVisitorQuestion,
+  consumeVisitorVote,
+  releaseBotSlot,
+} from './botLimits.js';
 import { blockedMessage, buildBotSystemPrompt, noAnswerMessage } from './botPrompt.js';
-import { verifyChatbotToken } from './botToken.js';
+import { checkChatbotToken, signChatbotToken } from './botToken.js';
 import { claimChatbotQuestion, markChatbotUnanswered, recordChatbotVote } from './siteChatbots.js';
 
 import type { Request, Response } from 'express';
@@ -51,6 +63,22 @@ function reject(res: Response, status: number, error: string): void {
 }
 
 /**
+ * Only a page that carries a token for THIS Chatbot asks. A genuine token that ran out a short
+ * while ago is answered with a fresh one beside the refusal, so the visitor's page asks again
+ * instead of telling them to reload. Returns whether the request may go on.
+ */
+function acceptToken(req: Request, res: Response, chatbotId: string): boolean {
+  const check = checkChatbotToken(field(req.body, 'token'), chatbotId);
+  if (check === 'valid') return true;
+  const body =
+    check === 'renewable'
+      ? { error: CHATBOT_MESSAGES.token, token: signChatbotToken(chatbotId) }
+      : { error: CHATBOT_MESSAGES.token };
+  res.status(403).set('Cache-Control', 'no-store').json(body);
+  return false;
+}
+
+/**
  * A source as the visitor's page shows it, in the field names of a notebook citation so the
  * chat's own source cards read it (`notebookCitationSchema`).
  */
@@ -59,6 +87,8 @@ export interface VisitorCitation {
   document_title: string;
   cited_text: string;
   source_url: string | null;
+  /** Only in the owner's trial run: the notebook the source comes from. */
+  notebook?: string;
 }
 
 const QUOTE_MAX = 300;
@@ -82,43 +112,114 @@ function plainQuote(quote: string): string {
     .slice(0, QUOTE_MAX);
 }
 
-/** Title, quote and public link only: never document ids, file names or notebook names. */
-export function visitorCitations(citations: unknown): VisitorCitation[] {
+/**
+ * Title, quote and public link only: never document ids, file names or notebook names. The
+ * owner's trial run (`owner`) adds the notebook name, so she sees where an answer came from.
+ */
+export function visitorCitations(citations: unknown, owner = false): VisitorCitation[] {
   if (!Array.isArray(citations)) return [];
   return citations.map((c) => {
     const url = text(field(c, 'source_url'));
+    const notebook = text(field(c, 'collection_name'));
     return {
       index: text(field(c, 'index')),
       document_title: text(field(c, 'document_title')),
       cited_text: plainQuote(text(field(c, 'quote')) || text(field(c, 'cited_text'))),
       source_url: HTTP_URL.test(url) ? url : null,
+      ...(owner && notebook && { notebook }),
     };
   });
 }
 
+/** What the visitor's status line says while the Chatbot searches and writes. */
+export const VISITOR_PROGRESS = {
+  searching: 'Suche in den Unterlagen …',
+  writing: 'Schreibe Antwort …',
+} as const;
+
+/**
+ * A sentence ends at `.`, `!`, `?` or `…` — with closing quotes, brackets and the citation
+ * markers the prompt puts after the punctuation (`…ein.[1] `) — or at a line break.
+ */
+const SENTENCE_END = /[.!?…]["'“”»)]*(?:\[\d+\])*\s+|\n+/g;
+
+/** One or two digits right before the end of a string: `30`, `3`, never `2028`. */
+const ORDINAL_TAIL = /(?:^|\D)\d{1,2}$/;
+
+/**
+ * The end of the last whole sentence in `text[from, to)`, or `from` when there is none. A full
+ * stop after a one- or two-digit number is an ordinal (`30. Juni`, `3. Platz`), not the end of a
+ * sentence; after a year (`2028.`) it is.
+ */
+export function lastSentenceEnd(text: string, from: number, to: number): number {
+  let end = from;
+  SENTENCE_END.lastIndex = from;
+  for (let m = SENTENCE_END.exec(text); m && m.index < to; m = SENTENCE_END.exec(text)) {
+    const after = m.index + m[0].length;
+    if (after > to) break;
+    if (text[m.index] === '.' && ORDINAL_TAIL.test(text.slice(Math.max(0, m.index - 3), m.index)))
+      continue;
+    end = after;
+  }
+  return end;
+}
+
 /**
  * The stream a visitor receives. The notebook core reports search steps, queries, warnings and
- * the owner's raw sources; a public page gets the answer text, its sources cut down by
- * `visitorCitations`, and the error text. Everything else is dropped here, at the boundary.
+ * the owner's raw sources; a public page gets two fixed status lines, the answer text, its
+ * sources cut down by `visitorCitations`, and the error text. Everything else is dropped here,
+ * at the boundary.
+ *
+ * The answer goes out sentence by sentence, never a word the leak check has not seen: a stretch
+ * is released only when the whole text so far passes `containsPromptLeakage` AND at least
+ * `LEAKAGE_MARKER_MAX_LENGTH` characters follow it. A marker overlapping a released stretch would
+ * then lie wholly inside the checked text and would have stopped the release. After a hit nothing
+ * more goes out; the core's final check replaces the answer in `completion`.
  */
 export class VisitorSSE extends SSEWriter {
-  constructor(res: Response) {
+  private draft = '';
+  private released = 0;
+  private leaked = false;
+  private readonly owner: boolean;
+
+  constructor(res: Response, opts: { owner?: boolean } = {}) {
     SSEWriter.initHeaders(res);
     super(res);
+    this.owner = opts.owner ?? false;
+  }
+
+  private release(): void {
+    if (this.leaked) return;
+    if (containsPromptLeakage(this.draft)) {
+      this.leaked = true;
+      return;
+    }
+    const end = lastSentenceEnd(
+      this.draft,
+      this.released,
+      this.draft.length - LEAKAGE_MARKER_MAX_LENGTH
+    );
+    if (end <= this.released) return;
+    this.sendRaw('text_delta', { text: this.draft.slice(this.released, end) });
+    this.released = end;
   }
 
   override send<T extends SSEEventType>(event: T, data: SSEEventPayloads[T]): void {
-    if (event === 'text_delta') {
-      // Nothing streams to the visitor: a half-written answer could still carry a leaked
-      // instruction that only the final leak check catches. The deltas stay unsent; the checked
-      // final text goes out once, with `completion`.
-      return;
+    if (event === 'search_start') {
+      this.sendRaw(event, { message: VISITOR_PROGRESS.searching });
+    } else if (event === 'response_start') {
+      this.sendRaw(event, { message: VISITOR_PROGRESS.writing });
+    } else if (event === 'text_delta') {
+      this.draft += text(field(data, 'text'));
+      this.release();
     } else if (event === 'completion') {
       const answer = text(field(data, 'answer'));
-      if (answer !== '') this.sendRaw('text_delta', { text: answer });
+      // The page shows `completion.answer` in the end either way (with renumbered citations);
+      // a text delta is only owed when nothing went out before.
+      if (answer !== '' && this.released === 0) this.sendRaw('text_delta', { text: answer });
       this.sendRaw(event, {
         answer,
-        citations: visitorCitations(field(data, 'citations')),
+        citations: visitorCitations(field(data, 'citations'), this.owner),
       });
     } else if (event === 'error') {
       this.sendRaw(event, { error: text(field(data, 'error')) || CHATBOT_MESSAGES.unavailable });
@@ -127,9 +228,8 @@ export class VisitorSSE extends SSEWriter {
 }
 
 /** Eine fertige Antwort ohne Modell (abgewiesene Frage), im selben Format wie eine echte. */
-function answerWithoutModel(res: Response, answer: string): void {
-  const sse = new VisitorSSE(res);
-  sse.send('text_delta', { text: answer });
+function answerWithoutModel(res: Response, answer: string, owner = false): void {
+  const sse = new VisitorSSE(res, { owner });
   sse.send('completion', { answer, citations: [] });
   sse.end();
 }
@@ -161,13 +261,11 @@ export async function answerChatbotQuestion(
   bot: AvailableChatbot,
   siteTitle: string | null
 ): Promise<void> {
-  // First, before any limit or model work: only a page that carries a token for THIS Chatbot asks.
-  if (!verifyChatbotToken(field(req.body, 'token'), bot.row.id)) {
-    return reject(res, 403, CHATBOT_MESSAGES.token);
-  }
+  // First, before any limit or model work.
+  if (!acceptToken(req, res, bot.row.id)) return;
   const parsed = publicSiteChatbotQuestionSchema.safeParse(req.body);
   if (!parsed.success) return reject(res, 400, CHATBOT_MESSAGES.invalid);
-  const { question, history } = parsed.data;
+  const { question, history, simple } = parsed.data;
   const chatbotId = bot.row.id;
 
   const visitor = await consumeVisitorQuestion(chatbotId, req.ip ?? 'unknown');
@@ -183,10 +281,47 @@ export async function answerChatbotQuestion(
     return answerWithoutModel(res, blockedMessage(bot.row.voice));
   }
 
-  if (!(await claimChatbotQuestion(chatbotId, bot.ownerId))) {
-    return reject(res, 429, CHATBOT_MESSAGES.botDay);
-  }
+  // Before the daily claim: a question turned away for a full house costs no quota.
+  const slot = await acquireBotSlot(chatbotId);
+  if (slot === 'unavailable') return reject(res, 503, CHATBOT_MESSAGES.unavailable);
+  if (slot === 'busy') return reject(res, 429, CHATBOT_MESSAGES.botMinute);
+  try {
+    if (!(await claimChatbotQuestion(chatbotId, bot.ownerId))) {
+      void notifyChatbotAttention(bot, 'day_limit');
+      return reject(res, 429, CHATBOT_MESSAGES.botDay);
+    }
 
+    const result = await streamBotAnswer(req, res, bot, siteTitle, question, history, {
+      usageUserId: bot.ownerId,
+      simple,
+    });
+    // Without a single valid source the model did not answer from the notebooks, even when it
+    // wrote its own "kann ich nicht beantworten" instead of the fixed no-results message.
+    if (!result || result.citations.length === 0) {
+      await markChatbotUnanswered(chatbotId).catch((err: unknown) =>
+        log.warn('[siteChatbot] could not count an unanswered question', err)
+      );
+    }
+  } finally {
+    await releaseBotSlot(chatbotId);
+  }
+}
+
+/**
+ * Search and answer, the same for a visitor and the owner's trial run. Usage is booked to
+ * `usageUserId`: the owner for a visitor (who has no account), the person trying it in the editor.
+ * The notebooks are searched as the owner, who released them.
+ */
+async function streamBotAnswer(
+  req: Request,
+  res: Response,
+  bot: AvailableChatbot,
+  siteTitle: string | null,
+  question: string,
+  history: readonly PublicSiteChatbotTurn[],
+  opts: { usageUserId: string; owner?: boolean; simple: boolean }
+) {
+  const chatbotId = bot.row.id;
   const earlier = historyMessages(history);
   if (earlier.length === 0 && history.length > 0) {
     log.info(`[siteChatbot] ${chatbotId}: history dropped (blocked turn)`);
@@ -203,39 +338,57 @@ export async function answerChatbotQuestion(
           }),
         }
       : { collectionIds: bot.systemNotebookIds };
-  const noAnswer = noAnswerMessage(bot.row.voice);
-  // Usage is booked to the person who released the notebooks; the visitor has no account.
-  const result = await runWithUsageContext(
-    { req: { user: { id: bot.ownerId } }, feature: 'sites' },
-    () =>
-      handleNotebookStream({
-        req,
-        res,
-        messages: [...earlier, { role: 'user', content: question }],
-        ...sources,
-        userId: bot.ownerId,
-        mode: 'fast',
-        model: SITE_CHATBOT_MODEL_LANES[bot.row.model],
-        systemPromptOverride: buildBotSystemPrompt({
-          botName: bot.row.name,
-          siteTitle,
-          voice: bot.row.voice,
-          instructions: bot.row.instructions,
-        }),
-        noResultsMessage: noAnswer,
-        minResultsForGeneration: 2,
-        emitEvidenceWarning: false,
-        untraced: true,
-        sse: new VisitorSSE(res),
-      })
+  return runWithUsageContext({ req: { user: { id: opts.usageUserId } }, feature: 'sites' }, () =>
+    handleNotebookStream({
+      req,
+      res,
+      messages: [...earlier, { role: 'user', content: question }],
+      ...sources,
+      userId: bot.ownerId,
+      mode: 'fast',
+      model: SITE_CHATBOT_MODEL_LANES[bot.row.model],
+      systemPromptOverride: buildBotSystemPrompt({
+        botName: bot.row.name,
+        siteTitle,
+        voice: bot.row.voice,
+        instructions: bot.row.instructions,
+        simple: opts.simple,
+      }),
+      noResultsMessage: noAnswerMessage(bot.row.voice),
+      minResultsForGeneration: 2,
+      emitEvidenceWarning: false,
+      untraced: true,
+      noReasoning: true,
+      sse: new VisitorSSE(res, { owner: opts.owner ?? false }),
+    })
   );
-  // Without a single valid source the model did not answer from the notebooks, even when it wrote
-  // its own "kann ich nicht beantworten" instead of the fixed no-results message.
-  if (!result || result.citations.length === 0) {
-    await markChatbotUnanswered(chatbotId).catch((err: unknown) =>
-      log.warn('[siteChatbot] could not count an unanswered question', err)
-    );
-  }
+}
+
+/**
+ * Eine Probefrage der Inhaber*in im Editor (`POST /api/chatbots/:id/try`): dieselbe Antwort wie
+ * für Besucher*innen, aber ohne Seiten-Zeichen und ohne Besucherlimits; es zählt nur ein eigenes
+ * Kontingent je Person, und die Nutzung bucht auf sie. Nichts davon landet in den Tageszählern.
+ */
+export async function answerChatbotTrial(
+  req: Request,
+  res: Response,
+  bot: AvailableChatbot,
+  siteTitle: string | null,
+  userId: string
+): Promise<void> {
+  const parsed = siteChatbotTrialSchema.safeParse(req.body);
+  if (!parsed.success) return reject(res, 400, CHATBOT_MESSAGES.invalid);
+  const verdict = await consumeOwnerTrial(userId);
+  if (verdict === 'unavailable') return reject(res, 503, CHATBOT_MESSAGES.unavailable);
+  if (verdict !== 'ok') return reject(res, 429, CHATBOT_MESSAGES.trialLimit);
+  const { question, history, simple } = parsed.data;
+  const screen = screenInput(question);
+  if (screen.blocked) return answerWithoutModel(res, blockedMessage(bot.row.voice), true);
+  await streamBotAnswer(req, res, bot, siteTitle, question, history, {
+    usageUserId: userId,
+    owner: true,
+    simple,
+  });
 }
 
 /**
@@ -247,14 +400,14 @@ export async function recordChatbotVoteRequest(
   res: Response,
   bot: AvailableChatbot
 ): Promise<void> {
-  if (!verifyChatbotToken(field(req.body, 'token'), bot.row.id)) {
-    return reject(res, 403, CHATBOT_MESSAGES.token);
-  }
+  if (!acceptToken(req, res, bot.row.id)) return;
   const parsed = publicSiteChatbotVoteSchema.safeParse(req.body);
   if (!parsed.success) return reject(res, 400, CHATBOT_MESSAGES.invalid);
   const verdict = await consumeVisitorVote(bot.row.id, req.ip ?? 'unknown');
   if (verdict === 'unavailable') return reject(res, 503, CHATBOT_MESSAGES.unavailable);
   if (verdict === 'limit') return reject(res, 429, CHATBOT_MESSAGES.voteLimit);
-  await recordChatbotVote(bot.row.id, bot.ownerId, parsed.data.vote);
+  const today = await recordChatbotVote(bot.row.id, bot.ownerId, parsed.data.vote);
+  if (mostlyUnhelpful(today.helpful, today.not_helpful))
+    void notifyChatbotAttention(bot, 'unhelpful');
   res.status(204).set('Cache-Control', 'no-store').end();
 }

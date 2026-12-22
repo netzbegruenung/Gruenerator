@@ -41,7 +41,7 @@ export type CutOutPainter = (
  * from Unsplash's image host. An own upload (`upload:N`) is read through the
  * `url` the client sent with it — `loadOwnPhoto` checks it is the user's own.
  */
-async function loadSource(
+export async function loadSource(
   quelle: string,
   userId: string,
   ownPhotos: readonly SharepicOwnPhoto[]

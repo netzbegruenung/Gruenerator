@@ -16,7 +16,7 @@ import { FiArrowLeft, FiExternalLink, FiTrash2 } from 'react-icons/fi';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { LoadErrorState } from '../components/common/LoadErrorState';
-import { ChatbotForm } from '../components/editor/settings/ChatbotSettings';
+import { ChatbotForm, chatbotFormKey } from '../components/editor/settings/ChatbotSettings';
 import { useChatbot, useChatbots } from '../hooks/useChatbots';
 import { useToast } from '../hooks/useToast';
 import { useSitesPaths } from '../SitesContext';
@@ -106,7 +106,7 @@ export function ChatbotPage({ slug }: { slug: string }) {
           )}
         </header>
         <ChatbotForm
-          key={chatbot.id}
+          key={chatbotFormKey(chatbot)}
           data={data}
           siteTitle={chatbot.name}
           busy={isBusy}

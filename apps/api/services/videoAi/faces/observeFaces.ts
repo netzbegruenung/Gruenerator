@@ -3,11 +3,10 @@
  * the frame and how much their mouths moved over the next quarter second. One ffmpeg run at four
  * frames per second feeds it; frame 4k is A (detected), frame 4k+1 is B (mouth motion only).
  */
-import { spawn } from 'child_process';
 
 import { createLogger } from '../../../utils/logger.js';
 import { ffmpegPool } from '../../subtitler/ffmpegPool.js';
-import { ffmpegPath } from '../../subtitler/ffmpegWrapper.js';
+import { spawnFfmpeg } from '../../subtitler/ffmpegWrapper.js';
 import { FFMPEG_LIMITS_MS, settleWithin } from '../ffmpegAnalysis.js';
 
 import { isFrontal, isSignWindow, mouthMotion, reliableBox } from './faceRules.js';
@@ -146,7 +145,7 @@ export async function observeFaces(
     };
 
     await ffmpegPool.run(() => {
-      const proc = spawn(ffmpegPath, [
+      const proc = spawnFfmpeg([
         '-hide_banner',
         '-loglevel',
         'error',
