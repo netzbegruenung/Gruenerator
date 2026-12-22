@@ -65,6 +65,7 @@ import {
 } from './draftSchemas.js';
 import { fromZod, validateDraft } from './draftValidation.js';
 import { falsifiedFigureClaims, hasFigureClaims } from './figureClaims.js';
+import { withoutInventedFirstPerson } from './firstPersonClaims.js';
 import {
   ALTERNATIVES_NEED_MATERIAL,
   FORM_RECIPES,
@@ -99,6 +100,7 @@ import {
 } from './photoFocus.js';
 import { repairPhotoRefs } from './photoRefRepair.js';
 import { withoutLocale, KEEP_THE_REST, REPORT_UNMET, focusHint } from './revisionPrompt.js';
+import { quietHeadlineProblem } from './singleImage.js';
 import {
   driftProblems,
   restoreDroppedFields,
@@ -537,6 +539,9 @@ export async function draftSharepic(
           ? carouselLookProblems(holdCarouselSurface(checked.value))
           : null;
       if (look) return { ok: false, error: look };
+      // Once only: a dictated or plainly long line must not use up the repair turns.
+      const quiet = !current && attempt === 1 ? quietHeadlineProblem(checked.value, order) : null;
+      if (quiet) return { ok: false, error: quiet };
       // Live 05.11.2026: „Auf dem Bild soll ich (Anhang) …“ got a generic surfer. The last attempt passes; the net reports.
       // Only a photo of ONE person is that person: a crowd in a landscape is no one to paint in
       // (live 06.11.2026, a meadow behind a sunflower became a collage).
@@ -648,6 +653,17 @@ export async function draftSharepic(
     finalFormat && !sizes.includes(sharepicSizeLabel(finalFormat)) ? resized : restored;
   let hinweis: string | null = null;
   const bericht: SharepicBerichtEintrag[] = [];
+  // A revision's request rarely repeats the order, so there is nothing to hold it against.
+  if (!current) {
+    const checked = await withoutInventedFirstPerson(spec, prompt);
+    if (checked !== spec) {
+      spec = checked;
+      bericht.push({
+        art: 'gestaltung',
+        text: 'Einige Sätze in der Ich-Form habe ich neutral formuliert, weil der Auftrag das nicht über die sprechende Person sagt.',
+      });
+    }
+  }
   if (form) {
     bericht.push({
       art: 'form',

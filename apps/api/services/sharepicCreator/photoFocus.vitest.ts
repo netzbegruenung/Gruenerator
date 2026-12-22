@@ -126,6 +126,23 @@ describe('faces stay undyed', () => {
     const spec = await withPhotoFocus(washed, null, [], async () => photo(200, 200));
     expect(spec.slides[0]!.background).not.toHaveProperty('toenung');
   });
+
+  it('also when a revision washes a photo it already knew', async () => {
+    const background = {
+      kind: 'foto',
+      filename: 'upload:1',
+      textSeite: 'unten',
+      fokus: focus(0.1),
+    } as const;
+    const { fokus: _, ...plain } = background;
+    const spec = await withPhotoFocus(
+      deck(slide({ background: { ...plain, toenung: 'limette' } })),
+      deck(slide({ background })),
+      [],
+      async () => photo(200, 200)
+    );
+    expect(spec.slides[0]!.background).toEqual(background);
+  });
 });
 
 describe('textOffFaces', () => {
