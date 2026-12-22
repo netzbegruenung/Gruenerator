@@ -1,5 +1,5 @@
 import { requestDailyBriefingNow } from '@gruenerator/chat';
-import { FRIENDS } from '@gruenerator/shared/agents';
+import { FRIENDS, friendSvgXml } from '@gruenerator/shared/agents';
 import { GRUENERATOR_FRIENDS, getRobotAvatarUrl } from '@gruenerator/shared/avatar';
 import { useAuth } from '@gruenerator/shared/hooks';
 import { type UserRole } from '@gruenerator/shared/roles';
@@ -10,6 +10,7 @@ import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SvgXml } from 'react-native-svg';
 
 import { ProfileAvatar } from '../../components/common/ProfileAvatar';
 import { AppUpdateRow } from '../../components/settings/AppUpdateRow';
@@ -149,7 +150,7 @@ export default function EinstellungenScreen() {
               return (
                 <SettingsRow
                   key={friend.id}
-                  icon="megaphone-outline"
+                  leading={<SvgXml xml={friendSvgXml(friend.id)} width={32} height={32} />}
                   title={friend.title}
                   value={
                     summary?.proactive === false
