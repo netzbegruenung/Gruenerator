@@ -51,7 +51,8 @@ export async function findFriendThread(
 function greetingOf(friendId: FriendId): string {
   const friend = getFriend(friendId);
   return (
-    getSystemAgent(friend.agentId)?.openingMessage ?? `Hi! Ich bin dein ${friend.title}-Friend.`
+    getSystemAgent(friend.agentId)?.openingMessage ??
+    `Hi! Ich bin ${friend.title}, dein ${friend.subtitle}.`
   );
 }
 

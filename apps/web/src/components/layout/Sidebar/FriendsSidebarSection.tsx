@@ -1,5 +1,5 @@
 import { type FriendId, type FriendSummary } from '@gruenerator/contracts';
-import { FRIENDS } from '@gruenerator/shared/agents';
+import { FRIEND_SVG_INNER, FRIENDS } from '@gruenerator/shared/agents';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { buildChatThreadSlug } from '@gruenerator/shared/utils';
 import {
@@ -11,7 +11,7 @@ import {
   Switch,
 } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Activity, Megaphone, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { Activity, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
@@ -215,11 +215,16 @@ export function FriendsSidebarSection({ onNavigate }: { onNavigate: (path: strin
               aria-current={active ? 'page' : undefined}
               className={`${menuLinkClass(active)} !mx-0 w-full pr-9 text-left text-sm`}
             >
-              <Megaphone
-                className="h-4 w-4 shrink-0 text-grey-600 dark:text-grey-400"
-                aria-hidden
+              <svg
+                aria-hidden="true"
+                viewBox="8 2 104 116"
+                className="size-6 shrink-0"
+                dangerouslySetInnerHTML={{ __html: FRIEND_SVG_INNER[friend.id] }}
               />
-              <span className="flex-1 truncate">{friend.title}</span>
+              <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                <span className="truncate">{friend.title}</span>
+                <span className="truncate text-xs text-foreground-muted">{friend.subtitle}</span>
+              </span>
               {summary?.proactive === false && (
                 <span className="shrink-0 text-xs text-grey-500">
                   {summary.pausedReason === 'failures' ? 'gestört' : 'still'}

@@ -17,10 +17,12 @@ import {
 import { z } from 'zod';
 
 import { createLogger } from '../../utils/logger.js';
+import { getUsageUserId } from '../../utils/usageContext.js';
 import { aiObject } from '../ai/generate.js';
 import { listSharepicSeiten } from '../sharepicVorlagen/catalog.js';
+import { sharepicModelOf } from '../user/sharepicModelChoice.js';
 
-import { draftSharepic, PINNED } from './draftAgent.js';
+import { draftSharepic } from './draftAgent.js';
 import { fromZod } from './draftValidation.js';
 
 import type { SharepicPainters } from './draftPainting.js';
@@ -73,7 +75,7 @@ export async function pickSeite(
   const pick = z.object({ seite: z.enum(ids), grund: z.string().max(300) });
   const result = await aiObject({
     lane: 'sharepic_creator',
-    pinned: PINNED,
+    pinned: (await sharepicModelOf(getUsageUserId())).ref,
     // No party named: the same pick serves DE, AT and the Grüne Jugend.
     system:
       'Du baust Sharepic-Karussells. Du wählst die Seitenvorlage, mit der ein Karussell am besten weitergeht.',

@@ -7,7 +7,7 @@ import { sharepicCreatorContract, type UserProfile } from '@gruenerator/contract
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { requestedBrand } from '../../services/sharepicCreator/brandWords.js';
-import { createCutOutPainter } from '../../services/sharepicCreator/cutOut.js';
+import { createCutOutPainter, createPhotoLoader } from '../../services/sharepicCreator/cutOut.js';
 import { DraftFailedError, draftSharepic } from '../../services/sharepicCreator/draftAgent.js';
 import { draftFailedBody } from '../../services/sharepicCreator/draftFailure.js';
 import { createIllustrationPainter } from '../../services/sharepicCreator/illustrations.js';
@@ -30,6 +30,7 @@ const paintersFor = (userId: string) => ({
   scene: createScenePainter(userId),
   illustrations: createIllustrationPainter(userId),
   cutOut: createCutOutPainter(userId),
+  loadPhoto: createPhotoLoader(userId),
 });
 
 export const sharepicCreatorContractRouter = s.router(sharepicCreatorContract, {

@@ -112,6 +112,8 @@ export function useSetShareLinkWriteEnabled() {
         queryKey: wolkeKeys.shareLinks(),
       });
     },
+    // Die Karte zeigt den Grund selbst; der globale Toast riete daneben zum Wiederholen.
+    meta: { silent: true },
   });
 }
 
