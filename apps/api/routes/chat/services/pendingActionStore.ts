@@ -3,6 +3,7 @@ import { parseJSON } from '../../../utils/parseJSON.js';
 import redisClient from '../../../utils/redis/client.js';
 
 import type { PendingAction } from '../../../agents/langgraph/ChatGraph/types.js';
+import type { PersistedConfirmAction } from '@gruenerator/contracts';
 
 const log = createLogger('PendingActionStore');
 
@@ -16,12 +17,21 @@ const REDIS_PREFIX = 'pending_action:';
  */
 const CLAIM_TTL_SECONDS = 120;
 
+/** Longer than any answer streams: a card can be decided before its message is saved. */
+const DECISION_TTL_SECONDS = 30 * 60;
+
+export type ConfirmDecision = Pick<PersistedConfirmAction, 'status' | 'resultUrl'>;
+
 function key(threadId: string, actionId: string): string {
   return `${REDIS_PREFIX}${threadId}:${actionId}`;
 }
 
 function claimKey(threadId: string, actionId: string): string {
   return `${key(threadId, actionId)}:claim`;
+}
+
+function decisionKey(threadId: string, actionId: string): string {
+  return `${key(threadId, actionId)}:decision`;
 }
 
 export const pendingActionStore = {
@@ -52,6 +62,18 @@ export const pendingActionStore = {
   },
 
   /**
+   * Wie `get`, aber wirft bei Redis-Fehlern statt `null` zu liefern. Der
+   * Lesepfad (messagesController) muss einen Store-Ausfall von einem
+   * abgelaufenen Eintrag unterscheiden können — sonst stempelt er bei einem
+   * kurzen Redis-Aussetzer lebende Karten fälschlich als „abgelaufen" (#6838).
+   */
+  async getStrict(threadId: string, actionId: string): Promise<PendingAction | null> {
+    const raw = await redisClient.get(key(threadId, actionId));
+    if (!raw) return null;
+    return parseJSON<PendingAction>(raw);
+  },
+
+  /**
    * Take exclusive ownership of an action before executing it. Returns false
    * when someone else already holds it.
    *
@@ -79,6 +101,33 @@ export const pendingActionStore = {
       // execution, and refusing is the recoverable half of that trade.
       log.error(`Failed to claim pending action ${actionId}:`, err);
       return false;
+    }
+  },
+
+  /**
+   * Remember a decision outside the message row: a tool card is clickable while
+   * its answer still streams, so the row to update may not exist yet.
+   * `persistedConfirmCards` reads it when the message is saved (#6838).
+   */
+  async storeDecision(
+    threadId: string,
+    actionId: string,
+    decision: ConfirmDecision
+  ): Promise<void> {
+    await redisClient.setEx(
+      decisionKey(threadId, actionId),
+      DECISION_TTL_SECONDS,
+      JSON.stringify(decision)
+    );
+  },
+
+  async getDecision(threadId: string, actionId: string): Promise<ConfirmDecision | null> {
+    try {
+      const raw = await redisClient.get(decisionKey(threadId, actionId));
+      return raw ? parseJSON<ConfirmDecision>(raw) : null;
+    } catch (err) {
+      log.error(`Failed to get decision of action ${actionId}:`, err);
+      return null;
     }
   },
 

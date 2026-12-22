@@ -17,6 +17,7 @@ import {
 } from '../hooks/useChatGraphStream';
 import { ATTACHMENT_META_PART_NAME, type AttachmentMetaData } from '../lib/attachmentMeta';
 import { mapRawCitationsToChat } from '../lib/citationUtils';
+import { normalizePersistedConfirmAction } from '../lib/confirmAction';
 import { isPastedTextAttachment, PASTED_TEXT_PREVIEW_PART_NAME } from '../lib/pastedText';
 import {
   decidedApprovalPills,
@@ -118,6 +119,9 @@ export interface LoadedMessage {
       resolved?: boolean;
       answer?: string;
     };
+    /** Bestätigungskarten der Antwort, serverseitig persistiert (#6838) —
+     *  roh aus der Datenbank, validiert/normalisiert in `buildCustomMetadata`. */
+    confirmActions?: unknown[];
   };
 }
 
@@ -295,6 +299,16 @@ function buildCustomMetadata(metadata: LoadedMessage['metadata']): Record<string
   Object.assign(custom, buildToolDerivedCustom(metadata.toolCalls));
 
   if (metadata.sourceTier === 'documents-first') custom.sourceTier = metadata.sourceTier;
+
+  // Bestätigungskarten (#6838): nicht in PASSTHROUGH_METADATA_FIELDS, weil die
+  // DB-Form validiert und die Wire-Optionals mit Defaults gefüllt werden
+  // müssen — dieselbe Normalisierung wie die Live-Karte, nur aus der Zeile.
+  if (metadata.confirmActions?.length) {
+    const cards = metadata.confirmActions
+      .map(normalizePersistedConfirmAction)
+      .filter((c): c is NonNullable<typeof c> => c !== null);
+    if (cards.length > 0) custom.confirmActions = cards;
+  }
 
   // Derived: drives the message-action affordances (copy/regenerate context)
   // and the thumbs feedback button (traceId), so it must survive reload.

@@ -27,7 +27,12 @@ import { BERLIN_BEZIRKE } from './regions.js';
 
 export const LANDTAG_BERLIN_SOURCE = 'landtag-berlin';
 export const LANDTAG_BERLIN_COLLECTION = 'landtag_berlin_documents';
-export const WAHLPERIODE = 19;
+/**
+ * Neueste zuerst. Nach einem Wechsel bleibt die alte Wahlperiode dabei: PARDOK
+ * erschließt ihre letzten Antworten und Protokolle noch wochenlang (#6833).
+ * Die 20. begann am 29.10.2026.
+ */
+export const WAHLPERIODEN = [20, 19] as const;
 
 export const LANDTAG_BERLIN_PART_LABELS: Record<PardokPart, string> = {
   drucksache: 'Drucksache',
@@ -491,6 +496,7 @@ export interface UnitDescription {
   title: string;
   sourceUrl: string;
   documentNumber: string;
+  wahlperiode: number;
   publishedAt: string | null;
   entries: PardokEntry[];
   /** Sitzungsweite Ausschüsse, wenn die Einträge eines Punkts keine nennen. */
@@ -510,7 +516,7 @@ export function headerTextOf(unit: UnitDescription): string {
   const lines = [`# ${unit.title}`, ''];
   const datum = unit.publishedAt ? ` vom ${isoToGerman(unit.publishedAt)}` : '';
   lines.push(
-    `${LANDTAG_BERLIN_PART_LABELS[unit.part]} ${WAHLPERIODE}/${unit.documentNumber}${datum} (Abgeordnetenhaus Berlin)`
+    `${LANDTAG_BERLIN_PART_LABELS[unit.part]} ${unit.wahlperiode}/${unit.documentNumber}${datum} (Abgeordnetenhaus Berlin)`
   );
   const types = unique(unit.entries.map((e) => e.docType).filter(Boolean));
   if (types.length > 0) lines.push(types.join(', '));
@@ -551,7 +557,7 @@ export function documentPayloadOf(unit: UnitDescription, text: string): Record<s
     source_url: unit.sourceUrl,
     source: LANDTAG_BERLIN_SOURCE,
     country: 'DE',
-    wahlperiode: WAHLPERIODE,
+    wahlperiode: unit.wahlperiode,
     content_type: unit.part,
     doc_type: unique(unit.entries.map((e) => e.docType).filter(Boolean)),
     document_number: unit.documentNumber,

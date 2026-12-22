@@ -241,10 +241,12 @@ export const GEMMA_31B_ON_MELIOUS: GemmaHost = {
  * Dieselben Gewichte über Melious' `:speed`-Variante (infercom, DE). Gemessen am
  * 06.11.2026 mit einem echten Loop-Request (~10k Tokens): ~290 Tok/s statt ~37,
  * erstes Token 1,5–2 s ohne Prompt-Cache — und während einer Störung von
- * `:balanced` (erstes Token 34–88 s) unverändert schnell. Deshalb der erste
- * Ausweich für `:balanced`: in den Loop-Ketten (`autoPolicy.ts`) und als
- * Geschwister in `modelSiblings.ts`, über das jeder Einzel-Ziel-Aufrufer einen
- * zäh vermerkten `:balanced` überspringt.
+ * `:balanced` (erstes Token 34–88 s) unverändert schnell.
+ *
+ * Seit 22.12.2026 beantwortet Melious jede Anfrage an `:speed` mit HTTP 400
+ * („malformed“, auch einen Einzeiler, #6876) und steht deshalb in keiner
+ * Ausweichkette mehr. Es bleibt die wählbare Variante „Gemma 4 Speed“ und das
+ * Ziel grosser Bodies (`meliousThinkingFetch.ts`); beide weichen aus.
  *
  * Preis UNGEPRÜFT: der Kommentar vom 06.11.2026 nannte 0,20/0,35 € gegen
  * 0,10/0,30 € für `:balanced`, die Tabelle bei GEMMA_31B_ON_CORTECS (21.10.)

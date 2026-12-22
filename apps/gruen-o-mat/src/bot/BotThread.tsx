@@ -144,6 +144,7 @@ export function BotThread({ config }: { config: BotConfig }) {
               {/* As on /chat: no padding of its own, and the AI note stays for the answer view. */}
               <div className="[&>div]:px-0 [&>div]:pb-0! [&>div>p.text-center]:hidden [&_form.composer-root]:shadow-sm">
                 <NotebookComposer
+                  publicSurface
                   placeholder={PLACEHOLDER}
                   inputLabel={`Frage an ${config.name}`}
                 />
@@ -180,7 +181,11 @@ export function BotThread({ config }: { config: BotConfig }) {
               />
             </div>
             <div className="sticky bottom-0 w-full max-w-[48rem] bg-background px-4 pb-4 [&>div]:px-0 [&>div>p.text-center]:hidden">
-              <NotebookComposer placeholder={PLACEHOLDER} inputLabel={`Frage an ${config.name}`} />
+              <NotebookComposer
+                publicSurface
+                placeholder={PLACEHOLDER}
+                inputLabel={`Frage an ${config.name}`}
+              />
             </div>
           </ThreadPrimitive.Viewport>
         </AuiIf>

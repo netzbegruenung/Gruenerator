@@ -190,11 +190,10 @@ describe('laneFallback', () => {
   });
 
   it('drops the primary from the chain and keeps the rest in order', () => {
-    // Chains lead with the Gemma 4 primary (gemmaHosts.ts).
-    const gemma = GEMMA_31B_PRIMARY.provider;
-    expect(laneFallback('default')[0]?.provider).toBe(gemma); // mistral is primary, so dropped
+    // mistral is primary, so dropped
+    expect(laneFallback('default')[0]?.provider).toBe(GEMMA_31B_ALTERNATE.provider);
     // image_picker runs on the `standard` stage, the Speed route since
-    // 18.12.2026 — and carries its chain: Gemma `:speed` first.
+    // 18.12.2026 — and carries its chain.
     expect(laneFallback('image_picker')).toEqual(SPEED_ROUTE.fallback);
   });
 

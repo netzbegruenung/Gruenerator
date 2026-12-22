@@ -216,6 +216,61 @@ describe('convertToThreadMessageLike — reload reconstruction', () => {
     expect('sourceTier' in customOf({ intent: 'direct' })).toBe(false);
   });
 
+  it('rehydrates persisted confirm cards with their decision state (#6838)', () => {
+    const custom = customOf({
+      confirmActions: [
+        {
+          actionId: 'a1',
+          type: 'save_as_doc',
+          title: 'Dokument erstellen',
+          status: 'confirmed',
+          resultUrl: '/document/doc-1',
+          threadId: 't1',
+        },
+        { actionId: 'a2', type: 'modify_board', title: 'Board bearbeiten', status: 'expired' },
+        { actionId: 'a3', type: 'create_group', title: 'Projekt erstellen', status: 'open' },
+      ],
+    });
+    expect(custom.confirmActions).toEqual([
+      {
+        actionId: 'a1',
+        type: 'save_as_doc',
+        title: 'Dokument erstellen',
+        description: '',
+        icon: 'file-text',
+        metadata: [],
+        confirmLabel: 'Bestätigen',
+        cancelLabel: 'Abbrechen',
+        threadId: 't1',
+        status: 'confirmed',
+        resultUrl: '/document/doc-1',
+      },
+      expect.objectContaining({ actionId: 'a2', status: 'expired' }),
+      expect.objectContaining({ actionId: 'a3', status: 'open' }),
+    ]);
+  });
+
+  it('drops invalid persisted confirm cards and unsafe result urls (#6838)', () => {
+    const custom = customOf({
+      confirmActions: [
+        null,
+        { actionId: 42 },
+        {
+          actionId: 'a1',
+          type: 'save_as_doc',
+          title: 'X',
+          status: 'confirmed',
+          resultUrl: 'javascript:alert(1)',
+        },
+        { actionId: 'a2', type: 'save_as_doc', title: 'Y', status: 'bogus' },
+      ],
+    });
+    expect(custom.confirmActions).toEqual([
+      expect.objectContaining({ actionId: 'a1', status: 'confirmed' }),
+    ]);
+    expect((custom.confirmActions as Array<{ resultUrl?: string }>)[0]?.resultUrl).toBeUndefined();
+  });
+
   it('drops an interrupted assistant row that has neither text nor tool cards', () => {
     const result = convertToThreadMessageLike([
       { id: 'm1', role: 'assistant', content: '', metadata: { interrupted: true } },

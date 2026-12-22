@@ -99,12 +99,8 @@ const MODEL_SIBLINGS: Readonly<Record<string, ModelTarget>> = {
   // `laneId`, und ein `ModelTarget` mit Extra-Feldern reist von hier aus
   // ungefragt in jeden Aufrufer weiter.
   //
-  // Ein zäher `:balanced` geht zuerst an `:speed` — dieselben Gewichte bei
-  // Melious, anderer Upstream (infercom/DE), am 06.11.2026 während einer
-  // `:balanced`-Störung unverändert schnell (GEMMA_31B_ON_MELIOUS_SPEED). Ist
-  // auch `:speed` zäh, folgt FALLBACK_CHAIN: Cortecs, dann Mistral.
-  // `fallback[0]` der Route Balanced ist genau dieses `:speed`; der Test
-  // `modelSiblings.vitest.ts` hält fest, dass es dieselben Gewichte bleiben.
+  // Die beiden Hosts sind einander Geschwister: `fallback[0]` der Route Balanced
+  // ist Cortecs. `:speed` stand hier bis 22.12.2026 dazwischen (#6876).
   [`${BALANCED_ROUTE.provider}/${BALANCED_ROUTE.model}`]: toTarget(BALANCED_ROUTE.fallback[0]),
   [`${GEMMA_31B_ON_CORTECS.provider}/${GEMMA_31B_ON_CORTECS.model}`]: toTarget(BALANCED_ROUTE),
   // `cortecs/gemma-4-26b-a4b-it` stand hier bis zum 21.08.2026 und ist WEG,

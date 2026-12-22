@@ -161,7 +161,7 @@ describe('aiText', () => {
     );
     expect(new Set(targets).size).toBe(targets.length);
     expect(targets[0]).toBe('mistral/mistral-5-nano');
-    expect(targets[1]).toBe('melious/gemma-4-31b:speed');
+    expect(targets[1]).toBe('cortecs/gemma-4-31b-it');
   });
 
   it('reports the last provider error as the cause when everything fails', async () => {
@@ -449,10 +449,10 @@ describe('pinned targets', () => {
 
     // Seit 18.12.2026 nimmt ein gepinnter Aufruf die Kette seiner Stufe — auf
     // dem Fassaden-Weg dieselbe wie auf dem direkten (`getIntermediateModel`):
-    // hinter Nano Gemma `:speed`.
+    // hinter Nano Gemma bei Cortecs.
     expect(callAt(0).provider).toBe('mistral');
-    expect(callAt(1).provider).toBe('melious');
-    expect(callAt(1).data.options.model).toBe('gemma-4-31b:speed');
+    expect(callAt(1).provider).toBe('cortecs');
+    expect(callAt(1).data.options.model).toBe('gemma-4-31b-it');
   });
 
   it('fails over on the chain a pinned route carries', async () => {
@@ -462,7 +462,7 @@ describe('pinned targets', () => {
     await aiText({ lane: 'briefing', pinned: SPEED_ROUTE, prompt: 'x' });
 
     expect(callAt(0).data.options.model).toBe('mistral-5-nano');
-    expect(callAt(1).data.options.model).toBe('gemma-4-31b:speed');
+    expect(callAt(1).data.options.model).toBe('gemma-4-31b-it');
   });
 
   it('keeps the generic chain for a bare provider/model pin', async () => {

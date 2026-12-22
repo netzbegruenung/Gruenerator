@@ -10,7 +10,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useChatConfigStore } from '../stores/chatConfigStore';
 
-import { useDocsQuery, useSheetsQuery, useUserNotebooksQuery } from './useMentionablesQuery';
+import {
+  useDocsQuery,
+  useMentionablesQuery,
+  useSheetsQuery,
+  useUserNotebooksQuery,
+} from './useMentionablesQuery';
 
 afterEach(() => {
   useChatConfigStore.getState().configure(undefined);
@@ -46,6 +51,35 @@ describe('docs and sheets mentionables', () => {
     expect(spy).toHaveBeenCalledTimes(1);
     expect(result.current.docs.data?.map((d) => d.id)).toEqual(['a']);
     expect(result.current.sheets.data?.map((d) => d.id)).toEqual(['b']);
+  });
+});
+
+describe('useMentionablesQuery', () => {
+  const render = (enabled?: boolean) => {
+    const spy = vi.fn(() =>
+      Promise.resolve(
+        new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } })
+      )
+    );
+    useChatConfigStore.getState().configure({ fetch: spy });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderHook(() => useMentionablesQuery(enabled), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      ),
+    });
+    return { spy, queryClient };
+  };
+
+  it('requests no account data on a public surface', () => {
+    const { spy, queryClient } = render(false);
+    expect(queryClient.isFetching()).toBe(0);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('loads it everywhere else', async () => {
+    const { spy } = render();
+    await waitFor(() => expect(spy.mock.calls.length).toBeGreaterThanOrEqual(10));
   });
 });
 

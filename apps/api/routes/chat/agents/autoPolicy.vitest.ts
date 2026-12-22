@@ -571,24 +571,18 @@ describe('resolveAutoSelection — Pipeline-Agenten', () => {
 });
 
 describe('UNIFIED_GEMMA_CHAIN', () => {
-  it('is Gemma on Melious, then Melious :speed, then the Mistral writer — and no entry targets Cortecs', async () => {
-    const { UNIFIED_GEMMA_CHAIN, LOOP_SYNTH_FALLBACK, GEMMA_31B_ON_MELIOUS_SPEED } =
-      await import('./autoPolicy.js');
+  it('is Gemma on Melious, then the Mistral writer — and no entry targets Cortecs', async () => {
+    const { UNIFIED_GEMMA_CHAIN, LOOP_SYNTH_FALLBACK } = await import('./autoPolicy.js');
     const { GEMMA_31B_ON_MELIOUS } = await import('../../../services/ai/gemmaHosts.js');
     expect(UNIFIED_GEMMA_CHAIN[0]).toEqual({
       provider: GEMMA_31B_ON_MELIOUS.provider,
       model: GEMMA_31B_ON_MELIOUS.model,
     });
     expect(UNIFIED_GEMMA_CHAIN[1]).toEqual({
-      provider: GEMMA_31B_ON_MELIOUS_SPEED.provider,
-      model: GEMMA_31B_ON_MELIOUS_SPEED.model,
-    });
-    expect(GEMMA_31B_ON_MELIOUS_SPEED).toEqual({ provider: 'melious', model: 'gemma-4-31b:speed' });
-    expect(UNIFIED_GEMMA_CHAIN[2]).toEqual({
       provider: LOOP_SYNTH_FALLBACK.provider,
       model: LOOP_SYNTH_FALLBACK.model,
     });
-    expect(UNIFIED_GEMMA_CHAIN).toHaveLength(3);
+    expect(UNIFIED_GEMMA_CHAIN).toHaveLength(2);
     for (const entry of UNIFIED_GEMMA_CHAIN) expect(entry.provider).not.toBe('cortecs');
   });
 });
