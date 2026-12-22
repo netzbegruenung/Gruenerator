@@ -60,3 +60,39 @@ export const CANVAS_RENDER_ASSET_HEADER = 'x-canvas-render-asset-token';
  * inside the compose network (`http://nginx`) is on no CORS allowlist.
  */
 export const CANVAS_RENDER_SERVICE_HEADER = 'x-canvas-render-service-token';
+
+/**
+ * POST /render-html on the service: one self-contained HTML document, drawn with
+ * JavaScript disabled and every request but `data:` blocked. For markup a model
+ * wrote (free sharepics over MCP) — it must never run inside `/render-host`,
+ * whose requests carry a person's read rights. The document measures itself by
+ * convention: text is read from the element with id `slide`.
+ */
+export const canvasRenderHtmlRequestSchema = z.object({
+  html: z.string().min(1).max(4_800_000),
+  width: z.number().int().min(200).max(2000),
+  height: z.number().int().min(200).max(2000),
+});
+export type CanvasRenderHtmlRequest = z.infer<typeof canvasRenderHtmlRequestSchema>;
+
+/** One visible text node: what it says, in what colour and size, and where its lines sit. */
+export const canvasRenderTextSchema = z.object({
+  text: z.string(),
+  color: z.tuple([z.number(), z.number(), z.number()]),
+  size: z.number(),
+  /** Which block element it belongs to; two nodes of one paragraph share the number. */
+  block: z.number().int(),
+  boxes: z.array(z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() })),
+});
+export type CanvasRenderText = z.infer<typeof canvasRenderTextSchema>;
+
+/** `bare` is the same picture with all text invisible, for measuring contrast. */
+export const canvasRenderHtmlResultSchema = z.union([
+  z.object({
+    image: z.string().startsWith('data:image/png;base64,'),
+    bare: z.string().startsWith('data:image/png;base64,'),
+    texts: z.array(canvasRenderTextSchema),
+  }),
+  z.object({ error: z.string() }),
+]);
+export type CanvasRenderHtmlResult = z.infer<typeof canvasRenderHtmlResultSchema>;

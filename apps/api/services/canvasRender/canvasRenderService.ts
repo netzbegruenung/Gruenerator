@@ -15,7 +15,10 @@
  */
 
 import {
+  canvasRenderHtmlResultSchema,
   canvasRenderPageResultSchema,
+  type CanvasRenderHtmlRequest,
+  type CanvasRenderHtmlResult,
   type CanvasRenderJob,
   type CanvasRenderRequest,
   type SharepicChatProps,
@@ -47,18 +50,16 @@ export function isCanvasRenderConfigured(): boolean {
   return Boolean(env.CANVAS_RENDER_URL && env.CANVAS_RENDER_TOKEN && signRenderAssetToken('probe'));
 }
 
-async function render(job: CanvasRenderJob, userId: string): Promise<Buffer[]> {
+/** One POST to the service; transport failures and "not ready" become `Unavailable`. */
+async function post(path: string, body: unknown): Promise<Response> {
   const baseUrl = env.CANVAS_RENDER_URL;
   const token = env.CANVAS_RENDER_TOKEN;
-  const assetToken = signRenderAssetToken(userId);
-  if (!baseUrl || !token || !assetToken) {
+  if (!baseUrl || !token) {
     throw new CanvasRenderUnavailableError('canvas render service is not configured');
   }
-
-  const body: CanvasRenderRequest = { job, assetToken };
   let response: Response;
   try {
-    response = await fetch(new URL('/render', baseUrl), {
+    response = await fetch(new URL(path, baseUrl), {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-internal-token': token },
       body: JSON.stringify(body),
@@ -75,6 +76,17 @@ async function render(job: CanvasRenderJob, userId: string): Promise<Buffer[]> {
   if (response.status === 413) {
     throw new CanvasRenderFailedError('render job too large for the canvas render service');
   }
+  return response;
+}
+
+async function render(job: CanvasRenderJob, userId: string): Promise<Buffer[]> {
+  const assetToken = signRenderAssetToken(userId);
+  if (!assetToken) {
+    throw new CanvasRenderUnavailableError('canvas render service is not configured');
+  }
+
+  const body: CanvasRenderRequest = { job, assetToken };
+  const response = await post('/render', body);
   const parsed = canvasRenderPageResultSchema.safeParse(await response.json().catch(() => null));
   if (!parsed.success) {
     throw new CanvasRenderFailedError(`canvas render service answered ${response.status}`);
@@ -86,6 +98,33 @@ async function render(job: CanvasRenderJob, userId: string): Promise<Buffer[]> {
   return parsed.data.images.map((dataUrl) =>
     Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64')
   );
+}
+
+/** Needs no person: the document is self-contained and drawn without network. */
+export function isHtmlRenderConfigured(): boolean {
+  return Boolean(env.CANVAS_RENDER_URL && env.CANVAS_RENDER_TOKEN);
+}
+
+/**
+ * One self-contained HTML document as PNG, with its text boxes. A service that
+ * predates `/render-html` answers 404, which is `Unavailable` too.
+ */
+export async function renderHtmlDocument(
+  request: CanvasRenderHtmlRequest
+): Promise<Extract<CanvasRenderHtmlResult, { image: string }>> {
+  const response = await post('/render-html', request);
+  if (response.status === 404) {
+    throw new CanvasRenderUnavailableError('canvas render service has no /render-html');
+  }
+  const parsed = canvasRenderHtmlResultSchema.safeParse(await response.json().catch(() => null));
+  if (!parsed.success) {
+    throw new CanvasRenderFailedError(`canvas render service answered ${response.status}`);
+  }
+  if ('error' in parsed.data) {
+    log.warn('[canvasRender] html document failed: %s', parsed.data.error);
+    throw new CanvasRenderFailedError(parsed.data.error);
+  }
+  return parsed.data;
 }
 
 /** Jede Folie eines Creator-Entwurfs als PNG, in Folienreihenfolge. */

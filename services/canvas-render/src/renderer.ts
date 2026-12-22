@@ -9,6 +9,7 @@
  */
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
 
+import { renderHtmlDocument, type HtmlRenderInput, type HtmlRenderResult } from './htmlRender.js';
 import { JobQueue } from './jobQueue.js';
 import {
   type RenderPageResult,
@@ -99,6 +100,14 @@ export class Renderer {
     signal?: AbortSignal
   ): Promise<RenderPageResult> {
     return this.#queue.run(() => this.#run(job, assetToken), signal);
+  }
+
+  /** One model-written HTML document, in a context of its own; same queue as `render`. */
+  renderHtml(input: HtmlRenderInput, signal?: AbortSignal): Promise<HtmlRenderResult> {
+    return this.#queue.run(() => {
+      if (!this.#browser) throw new Error('browser not started');
+      return renderHtmlDocument(this.#browser, input, this.options.jobTimeoutMs);
+    }, signal);
   }
 
   /** Waits for the job in flight and those queued; `false` if `timeoutMs` passed first. */

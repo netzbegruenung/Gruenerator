@@ -18,6 +18,7 @@ const {
   CanvasRenderUnavailableError,
   renderCanvasDocument,
   renderCreatorSharepic,
+  renderHtmlDocument,
 } = await import('./canvasRenderService.js');
 const { verifyRenderAssetToken } = await import('./assetToken.js');
 
@@ -123,5 +124,25 @@ describe('renderCanvasDocument', () => {
       pages: [{ id: 'c1', configId: 'zitat', state: { quote: 'x' } }],
       formatId: null,
     });
+  });
+});
+
+describe('renderHtmlDocument', () => {
+  const request = { html: '<p>x</p>', width: 1080, height: 1350 };
+
+  it('posts the document without any asset token', async () => {
+    const drawn = { image: PNG, bare: PNG, texts: [] };
+    fetchMock.mockResolvedValue(answer(200, drawn));
+    await expect(renderHtmlDocument(request)).resolves.toEqual(drawn);
+    const [url] = fetchMock.mock.calls[0] as [URL];
+    expect(url.toString()).toBe('http://canvas-render:3020/render-html');
+    expect(sentBody()).toEqual(request);
+  });
+
+  it('is unavailable on a service without the endpoint, failed on a render error', async () => {
+    fetchMock.mockResolvedValueOnce(answer(404, { error: 'not found' }));
+    await expect(renderHtmlDocument(request)).rejects.toBeInstanceOf(CanvasRenderUnavailableError);
+    fetchMock.mockResolvedValueOnce(answer(422, { error: 'render timed out' }));
+    await expect(renderHtmlDocument(request)).rejects.toBeInstanceOf(CanvasRenderFailedError);
   });
 });

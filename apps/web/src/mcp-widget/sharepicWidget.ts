@@ -29,11 +29,19 @@ import { contactSheet, renderPreviews } from '../features/image-studio/freitext/
 
 import { APP_ORIGIN, installAppBase } from './appBase';
 import { loadFontFaces } from './fontFaces';
-import { runWidgetDraft, widgetDraftSchema, type WidgetResult } from './widgetFlow';
+import {
+  runWidgetDraft,
+  widgetDraftSchema,
+  widgetFreehandSchema,
+  type WidgetFreehand,
+  type WidgetResult,
+} from './widgetFlow';
 
 /** Review and save carry an image; the vision review alone can take half a minute. */
 const TOOL_TIMEOUT_MS = 120_000;
 const savedSchema = z.object({ canvasId: z.string(), studioUrl: z.string() });
+const picturesSchema = z.object({ bilder: z.array(z.string().startsWith('data:image/')).min(1) });
+const mediaSavedSchema = z.object({ mediathekUrl: z.string() });
 /** Enough for the review to read text and for a gallery card. */
 const IMAGE_MAX_WIDTH = 1080;
 
@@ -127,20 +135,65 @@ async function mount(root: HTMLElement): Promise<void> {
     return parsed.success ? parsed.data : null;
   };
 
-  const show = (result: WidgetResult) => {
-    const slides = el(
+  const gallery = (images: string[]) =>
+    el(
       'div',
       { className: 'gw-slides' },
-      result.previews.map((src, i) =>
+      images.map((src, i) =>
         el('img', {
           src,
           alt:
-            result.previews.length === 1
+            images.length === 1
               ? 'Das entworfene Sharepic'
-              : `Sharepic, Bild ${i + 1} von ${result.previews.length}`,
+              : `Sharepic, Bild ${i + 1} von ${images.length}`,
         })
       )
     );
+
+  /** A free sharepic arrives drawn; it is saved as pictures, not as a design. */
+  const showFreehand = async (draft: WidgetFreehand) => {
+    const loaded = picturesSchema.safeParse(
+      await callTool('sharepic_bild', { entwurf: draft.entwurf })
+    );
+    if (!loaded.success) throw new Error('Keine Bilder');
+    const save = el('button', { type: 'button', textContent: 'In der Mediathek speichern' });
+    const note = el('p', { className: 'gw-note' }, [
+      'Frei gestaltet: Gespeichert wird es als Bild in deiner Mediathek, nicht als bearbeitbares Design.',
+    ]);
+    note.setAttribute('role', 'status');
+    let mediathekUrl: string | null = null;
+    save.addEventListener('click', () => {
+      if (mediathekUrl) {
+        void app.openLink({ url: mediathekUrl });
+        return;
+      }
+      save.disabled = true;
+      note.textContent = 'Wird gespeichert …';
+      void (async () => {
+        try {
+          const saved = mediaSavedSchema.safeParse(
+            await callTool('sharepic_bild_speichern', { entwurf: draft.entwurf })
+          );
+          if (!saved.success) throw new Error('Keine Antwort');
+          mediathekUrl = saved.data.mediathekUrl;
+          save.textContent = 'Mediathek öffnen';
+          note.textContent = 'In der Mediathek gespeichert.';
+        } catch (err) {
+          note.textContent = `Speichern fehlgeschlagen: ${(err as Error).message}`;
+        } finally {
+          save.disabled = false;
+        }
+      })();
+    });
+    view.replaceChildren(
+      gallery(loaded.data.bilder),
+      el('div', { className: 'gw-actions' }, [save]),
+      note
+    );
+  };
+
+  const show = (result: WidgetResult) => {
+    const slides = gallery(result.previews);
     const save = el('button', { type: 'button', textContent: 'Speichern und im Workplace öffnen' });
     const note = el('p', { className: 'gw-note' }, [
       'Gespeichert wird es als Design in deinem Grünerator-Konto.',
@@ -175,6 +228,14 @@ async function mount(root: HTMLElement): Promise<void> {
   };
 
   app.ontoolresult = (params) => {
+    const free = widgetFreehandSchema.safeParse(params.structuredContent);
+    if (free.success) {
+      void showFreehand(free.data).catch((err: unknown) => {
+        console.error('[gruenerator] free sharepic widget', err);
+        fail('Das Sharepic konnte nicht geladen werden.');
+      });
+      return;
+    }
     const draft = widgetDraftSchema.safeParse(params.structuredContent);
     if (!draft.success) {
       fail(

@@ -9,7 +9,8 @@ vi.mock('../../utils/redis/client.js', () => ({
   },
 }));
 
-const { loadMcpSharepicDraft, storeMcpSharepicDraft } = await import('./mcpDraftStore.js');
+const { loadMcpFreehandDraft, loadMcpSharepicDraft, storeMcpFreehandDraft, storeMcpSharepicDraft } =
+  await import('./mcpDraftStore.js');
 
 const spec = {
   locale: 'de-DE',
@@ -36,5 +37,20 @@ describe('mcpDraftStore', () => {
     expect(await loadMcpSharepicDraft('u2', ref)).toBeNull();
     expect(await loadMcpSharepicDraft('u1', 'sharepic-draft:nope')).toBeNull();
     expect(await loadMcpSharepicDraft('u1', ref.replace('sharepic-draft:', ''))).toBeNull();
+  });
+
+  it('keeps a free draft apart from the spec drafts', async () => {
+    const draft = {
+      auftrag: 'Karte',
+      vorgaben: { texte: [['Frohes Fest']], motiv: 'Dorf' },
+      locale: 'de-AT' as const,
+      groesse: '1:1' as const,
+      slides: [{ html: '<p>Frohes Fest</p>', css: '', photos: { 'foto:1': 'a.jpg' } }],
+      images: ['QUJD'],
+    };
+    const ref = await storeMcpFreehandDraft('u1', draft);
+    expect(await loadMcpFreehandDraft('u1', ref)).toEqual(draft);
+    expect(await loadMcpFreehandDraft('u2', ref)).toBeNull();
+    expect(await loadMcpSharepicDraft('u1', ref)).toBeNull();
   });
 });
