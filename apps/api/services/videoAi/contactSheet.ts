@@ -5,12 +5,11 @@
  * person count, horizontal position and burned-in text 9/9, at about 530
  * prompt tokens and 3–4 s per sheet (spike 2026-11-10, section 3).
  */
-import { spawn } from 'child_process';
 
 import sharp from 'sharp';
 
 import { ffmpegPool } from '../subtitler/ffmpegPool.js';
-import { ffmpegPath } from '../subtitler/ffmpegWrapper.js';
+import { spawnFfmpeg } from '../subtitler/ffmpegWrapper.js';
 
 import { FFMPEG_LIMITS_MS, settleWithin } from './ffmpegAnalysis.js';
 
@@ -50,7 +49,7 @@ export function sampleTimes(duration: number, sceneCuts: readonly number[]): num
 
 function grabFrame(path: string, t: number): Promise<Buffer> {
   return ffmpegPool.run(() => {
-    const proc = spawn(ffmpegPath, [
+    const proc = spawnFfmpeg([
       '-hide_banner',
       '-loglevel',
       'error',
