@@ -30,6 +30,7 @@ import { createLogger } from '../../utils/logger.js';
 import { GEMMA_31B_ON_MELIOUS } from '../ai/gemmaHosts.js';
 import { aiObject } from '../ai/generate.js';
 
+import { repairPatchNumbers } from './numberStringRepair.js';
 import { paletteHint, paletteSubstitutions, withPaletteColors } from './paletteColors.js';
 import { basicsText } from './styleguide.js';
 import { toJpegBase64 } from './toJpegBase64.js';
@@ -438,9 +439,12 @@ export async function reviewSharepic(
       toolName: 'pruefung_abgeben',
       toolDescription: 'Gib das Prüfergebnis mit Problemen und Korrekturen ab.',
       schema: REVIEW_SCHEMA,
-      validate: (input, attempt, attempts) => {
+      validate: (rawInput, attempt, attempts) => {
+        const numbersFixed = repairPatchNumbers(rawInput);
+        if (numbersFixed.repairs.length)
+          log.info(`read quoted numbers: ${numbersFixed.repairs.join(', ')}`);
         const checked = validateReview(
-          withPaletteColors(input, spec.locale, spec.brand),
+          withPaletteColors(numbersFixed.input, spec.locale, spec.brand),
           spec.slides.map((slide) => slide.items.length),
           spec.slides
         );
