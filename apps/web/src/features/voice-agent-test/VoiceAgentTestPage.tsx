@@ -198,7 +198,7 @@ function PipelinePanel() {
         disabled={status !== 'idle'}
         options={[
           { value: 'kugel', label: 'KugelAudio' },
-          { value: 'voxtral', label: 'Voxtral TTS 3 (Heidi)' },
+          { value: 'voxtral', label: 'Voxtral TTS 3.1 (Heidi)' },
         ]}
       />
       <Choice
@@ -207,8 +207,8 @@ function PipelinePanel() {
         onChange={setTurnDetection}
         disabled={status !== 'idle'}
         options={[
-          { value: 'server', label: 'Voxtral 3 (Server)' },
-          { value: 'client', label: 'Voxtral 2 + Lautstärke' },
+          { value: 'server', label: 'Voxtral 3.1 (Server)' },
+          { value: 'client', label: 'Voxtral 3.1 + Lautstärke' },
         ]}
       />
       <div className="flex items-center gap-3">
