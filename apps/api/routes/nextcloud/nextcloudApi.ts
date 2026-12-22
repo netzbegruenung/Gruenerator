@@ -552,11 +552,17 @@ router.post(
           base_url: validation.baseUrl ?? null,
           share_token: validation.shareToken ?? null,
           password,
+          // Nicht lesbare Rechte lassen das Ablegen aus, wie in checkShareWritable.
           canWrite: test.canWrite === true,
         }
       );
 
-      res.json({ success: true, shareLink: toPublicShareLink(link), writeRevoked });
+      res.json({
+        success: true,
+        shareLink: toPublicShareLink(link),
+        writeRevoked,
+        canWrite: test.canWrite ?? null,
+      });
     } catch (error) {
       const err = error as Error;
       log.error('[NextcloudApi] Error renewing share link', { error: err.message });

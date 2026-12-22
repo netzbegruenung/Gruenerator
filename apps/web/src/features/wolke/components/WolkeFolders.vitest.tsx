@@ -290,6 +290,26 @@ describe('expired link', () => {
     expect(await screen.findByRole('button', { name: /^Grünerator darf in/ })).toBeInTheDocument();
   });
 
+  it.each([
+    [false, /Er erlaubt kein Bearbeiten/],
+    [null, /ließ sich nicht abfragen, deshalb ist Ablegen jetzt aus/],
+  ])('says why writing is off after renewing (canWrite: %s)', async (canWrite, message) => {
+    server.use(
+      http.post(`${LINKS}/a/renew`, () =>
+        HttpResponse.json({ success: true, shareLink: links[0], writeRevoked: true, canWrite })
+      )
+    );
+    const { user } = renderFolders();
+    await user.click(await screen.findByRole('button', { name: 'Erneuern' }));
+    const dialog = screen.getByRole('dialog', { name: 'Link erneuern' });
+    status = { success: true, canWrite };
+    await user.type(within(dialog).getByLabelText('Freigabe-Link aus der Wolke'), urlOf('neu99'));
+    const submit = within(dialog).getByRole('button', { name: 'Erneuern' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    await user.click(submit);
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+
   it('does not call a link expired when the Wolke just does not answer', async () => {
     status = { success: false, errorCode: 'unknown' };
     const { queryClient } = renderFolders();

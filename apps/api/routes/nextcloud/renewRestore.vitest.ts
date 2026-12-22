@@ -78,11 +78,26 @@ describe('renew', () => {
       success: true,
       shareLink: { id: 'a', has_password: true },
       writeRevoked: true,
+      canWrite: false,
     });
     expect(renewShareLink).toHaveBeenCalledExactlyOnceWith(
       'u1',
       'a',
       expect.objectContaining({ share_link: NEW_LINK, password: 'neu', canWrite: false })
+    );
+  });
+
+  it('switches writing off but does not claim a refusal when the rights are unreadable', async () => {
+    testConnection.mockResolvedValue({ success: true });
+    renewShareLink.mockResolvedValue({ link: { id: 'a' }, writeRevoked: true });
+    expect((await renew({ shareLink: NEW_LINK })).body).toMatchObject({
+      writeRevoked: true,
+      canWrite: null,
+    });
+    expect(renewShareLink).toHaveBeenCalledWith(
+      'u1',
+      'a',
+      expect.objectContaining({ canWrite: false })
     );
   });
 

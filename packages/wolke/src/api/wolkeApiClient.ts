@@ -77,13 +77,14 @@ export async function restoreShareLink(id: string): Promise<ShareLink> {
 
 /**
  * Tauscht den Freigabe-Link einer Verbindung; Name, Rechte und Projekte
- * bleiben. `writeRevoked`: der neue Link erlaubt nur noch Lesen.
+ * bleiben. `writeRevoked`: Ablegen ist jetzt aus, weil der neue Link es nicht
+ * erlaubt (`canWrite: false`) oder seine Rechte nicht lesbar waren (`null`).
  */
 export async function renewShareLink(
   id: string,
   url: string,
   password?: string
-): Promise<{ shareLink: ShareLink; writeRevoked: boolean }> {
+): Promise<{ shareLink: ShareLink; writeRevoked: boolean; canWrite: boolean | null }> {
   const apiClient = getGlobalApiClient();
   const response = await apiClient
     .post(`/nextcloud/share-links/${id}/renew`, {
@@ -94,6 +95,7 @@ export async function renewShareLink(
   return {
     shareLink: response.data.shareLink,
     writeRevoked: response.data.writeRevoked === true,
+    canWrite: response.data.canWrite ?? null,
   };
 }
 

@@ -95,14 +95,16 @@ const WolkeLinkDialog = ({ renew, onClose, onCloseAutoFocus }: WolkeLinkDialogPr
       }
       const secret = needsPassword ? password : undefined;
       if (renew) {
-        const { writeRevoked } = await renewLink.mutateAsync({
+        const { writeRevoked, canWrite } = await renewLink.mutateAsync({
           id: renew.id,
           url: trimmed,
           password: secret,
         });
         if (writeRevoked) {
           toast.warning(
-            'Link erneuert. Er erlaubt kein Bearbeiten, der Grünerator liest den Ordner deshalb nur noch.'
+            canWrite === null
+              ? 'Link erneuert. Ob er Bearbeiten erlaubt, ließ sich nicht abfragen, deshalb ist Ablegen jetzt aus. Schalte es am Ordner wieder ein.'
+              : 'Link erneuert. Er erlaubt kein Bearbeiten, der Grünerator liest den Ordner deshalb nur noch.'
           );
         } else {
           toast.success('Link erneuert');
