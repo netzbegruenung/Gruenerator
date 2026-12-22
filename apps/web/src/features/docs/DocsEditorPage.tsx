@@ -1124,7 +1124,7 @@ function EditorContent() {
           <div
             data-tour="docs-surface"
             className={`docs-page-flat flex-1 min-h-0 overflow-y-auto scrollbar-thin bg-background ${
-              showChrome ? 'pt-[116px] pb-[180px] max-md:pt-[88px]' : 'pt-4 pb-24'
+              showChrome ? 'pt-[88px] pb-[180px]' : 'pt-4 pb-24'
             }`}
           >
             {editorReady ? (
