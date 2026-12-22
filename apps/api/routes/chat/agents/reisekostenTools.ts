@@ -731,7 +731,7 @@ function chatFindings(
       level: 'info',
       field: 'stammdaten.strasse',
       message:
-        'Tipp für die Person: Anschrift und Funktion einmal unter Einstellungen → Reisekosten ' +
+        'Tipp für die Person: Anschrift und Funktion einmal unter Einstellungen → Reisen & Briefe ' +
         'hinterlegen, dann trägt der Chat sie in jede Abrechnung selbst ein.',
     });
   }
@@ -985,7 +985,7 @@ export function saetzeAnwenden(
   return vorgabe.saetzeStandard
     ? `Für ${vorgabe.name} sind noch keine Sätze hinterlegt; gerechnet ist mit den steuerfreien ` +
         'Pauschalen (0,30 €/km, 14/28 € Verpflegung). Die Sätze der Gliederung lassen sich in ' +
-        'Einstellungen → Reisekosten eintragen.'
+        'Einstellungen → Reisen & Briefe eintragen.'
     : null;
 }
 
@@ -1042,7 +1042,7 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
   return tool({
     description:
       'Reisekostenabrechnung nach den Sätzen der Gliederung der Person berechnen und prüfen ' +
-      '(gewählt in Einstellungen → Reisekosten; ohne Wahl Landesverband NRW, Formular ab ' +
+      '(gewählt in Einstellungen → Reisen & Briefe; ohne Wahl Landesverband NRW, Formular ab ' +
       '1.7.2025). Übergib alle bekannten Angaben aus Gespräch und Belegen; fehlende ' +
       'Pflichtangaben kommen als Befund zurück. Mit pdfErstellen=true und dem format, das die ' +
       'Person gewählt hat, entsteht das ausgefüllte Formular der Gliederung oder eine ' +
@@ -1233,7 +1233,7 @@ export function makeReisekostenTool(ctx: ReisekostenToolCtx): Tool {
             : ' (eine Aufstellung, nicht das Formular der Gliederung)') +
           (input.format && input.format !== 'pdf' && !formular
             ? '. Für die Gliederung ist kein Formular hinterlegt – sag das und dass es sich in ' +
-              'Einstellungen → Reisekosten hochladen lässt'
+              'Einstellungen → Reisen & Briefe hochladen lässt'
             : '') +
           '. Erwähne das kurz; für die Datei KEINEN Link ausgeben. Will die Person das andere ' +
           'Format, erneut mit pdfErstellen=true und dem anderen format aufrufen. ' +
