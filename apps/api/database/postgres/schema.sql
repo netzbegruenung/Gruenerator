@@ -250,7 +250,8 @@ CREATE TABLE IF NOT EXISTS groups (
     chats_shared_default BOOLEAN NOT NULL DEFAULT TRUE,
     share_policy TEXT NOT NULL DEFAULT 'members' CHECK (share_policy IN ('members', 'admins')),
     share_write_default BOOLEAN NOT NULL DEFAULT TRUE,
-    austausch_enabled BOOLEAN NOT NULL DEFAULT TRUE
+    austausch_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    default_widget_layout JSONB
 );
 
 -- Stable 6-char tail for Notion-style group URLs (`/gruppen/<name>-<suffix>`).

@@ -238,6 +238,11 @@ export const groupDetailSchema = z.object({
   share_policy: groupSharePolicySchema.default('members'),
   share_write_default: z.boolean().default(true),
   austausch_enabled: z.boolean().default(true),
+  // Widget layout for members who never arranged their own; null = built-in default.
+  // Read tolerantly: stored ids may outlive the enum.
+  default_widget_layout: z
+    .object({ main: z.array(z.string()), side: z.array(z.string()) })
+    .nullish(),
 });
 export type GroupDetailDto = z.infer<typeof groupDetailSchema>;
 
@@ -257,14 +262,23 @@ export const projectSidebarCardSchema = z.enum([
   // Added 2026-12 (additive, F0): activity feed and recent chats as widgets.
   'aktivitaet',
   'chats',
+  // Added 2026-12 with the widget page: shared contents, the project's AI context
+  // (instructions, context, recipes in one card) and the latest posts.
+  'workplace',
+  'projektwissen',
+  'austausch',
 ]);
 export type ProjectSidebarCard = z.infer<typeof projectSidebarCardSchema>;
-/** Widgets in the overview's wide main column by default; the rest sit in the sidebar. */
+/**
+ * Column default of `group_memberships.main_widgets`: what a member's row holds
+ * until they arrange the page. What the page shows by default is decided in
+ * `resolveWidgetLayout` (`@gruenerator/shared/groups`).
+ */
 export const DEFAULT_MAIN_WIDGETS: readonly ProjectSidebarCard[] = ['aktivitaet'];
 /**
- * Hidden until a member shows them: the member list is one click away in the
- * project menu; cloud sources and the board are niche. Mirrors the column
- * default of `group_memberships.hidden_sidebar_cards`.
+ * Column default of `group_memberships.hidden_sidebar_cards`. Not a choice of
+ * the person, so `resolveWidgetLayout` ignores these ids until the layout is
+ * customized.
  */
 export const DEFAULT_HIDDEN_SIDEBAR_CARDS: readonly ProjectSidebarCard[] = [
   'mitglieder',
@@ -283,6 +297,8 @@ export const projectViewSchema = z.enum([
   // Appended: replace `inhalte` as tabs (`inhalte` stays readable, F0).
   'office',
   'studio',
+  // Appended: Office and Studio merged into one view (both stay readable, F0).
+  'workplace',
 ]);
 export type ProjectView = z.infer<typeof projectViewSchema>;
 
@@ -330,6 +346,20 @@ export const createGroupBodySchema = z.object({
 });
 export type CreateGroupBody = z.infer<typeof createGroupBodySchema>;
 
+/**
+ * A widget list as a client writes it back. Read tolerantly (`string[]` in the
+ * membership), so an id this server doesn't know — written by a newer client,
+ * or retired since — is dropped instead of failing the whole update with 400.
+ */
+const projectCardListSchema = z
+  .array(z.string())
+  .max(20)
+  .transform((cards) => [
+    ...new Set(
+      cards.filter((c): c is ProjectSidebarCard => projectSidebarCardSchema.safeParse(c).success)
+    ),
+  ]);
+
 export const updateGroupInfoBodySchema = z.object({
   name: z.string().nullish(),
   description: z.string().nullish(),
@@ -347,6 +377,10 @@ export const updateGroupInfoBodySchema = z.object({
   sharePolicy: groupSharePolicySchema.optional(),
   shareWriteDefault: z.boolean().optional(),
   austauschEnabled: z.boolean().optional(),
+  // Widget layout for everyone without their own; null = back to the built-in default.
+  defaultWidgetLayout: z
+    .object({ main: projectCardListSchema, side: projectCardListSchema })
+    .nullish(),
 });
 export type UpdateGroupInfoBody = z.infer<typeof updateGroupInfoBodySchema>;
 
@@ -401,20 +435,6 @@ export const setGroupEmailNotificationsBodySchema = z.object({
   level: groupEmailNotificationsSchema,
 });
 export type SetGroupEmailNotificationsBody = z.infer<typeof setGroupEmailNotificationsBodySchema>;
-
-/**
- * A widget list as a client writes it back. Read tolerantly (`string[]` in the
- * membership), so an id this server doesn't know — written by a newer client,
- * or retired since — is dropped instead of failing the whole update with 400.
- */
-const projectCardListSchema = z
-  .array(z.string())
-  .max(20)
-  .transform((cards) => [
-    ...new Set(
-      cards.filter((c): c is ProjectSidebarCard => projectSidebarCardSchema.safeParse(c).success)
-    ),
-  ]);
 
 export const setGroupViewPrefsBodySchema = z.object({
   hiddenSidebarCards: projectCardListSchema.optional(),
