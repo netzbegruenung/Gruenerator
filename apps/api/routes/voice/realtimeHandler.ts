@@ -78,7 +78,7 @@ export function attachRealtimeWebSocket(server: http.Server): void {
 }
 
 async function handleRealtimeSession(clientWs: WsWebSocket, userId: string): Promise<void> {
-  const client = new RealtimeTranscription({ apiKey: MISTRAL_API_KEY });
+  const client = new RealtimeTranscription({ apiKey: MISTRAL_API_KEY, server: env.MISTRAL_REGION });
   let activeConnection: Awaited<ReturnType<typeof client.connect>> | null = null;
   let stopped = false;
   let clientDisconnected = false;
