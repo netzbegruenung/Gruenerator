@@ -278,7 +278,7 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
         model: 'gemma-4-31b:balanced',
         reason: 'unified:provider_unavailable',
       },
-      { provider: 'melious', model: 'gemma-4-31b:speed', reason: 'unified:stall' },
+      { provider: 'mistral', model: 'mistral-5-nano', reason: 'unified:stall' },
     ]);
   });
 
@@ -304,7 +304,7 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
 
   it('vermerkt die Stufe des Index — ein Index ausserhalb der Leiter zählt nicht', async () => {
     // Ultra (Mistral 5 Flash) fährt die Kette seiner Route: Gemma :balanced
-    // dahinter (seit 19.12.2026; vorher die gemeinsame Gemma :speed). Lanes ohne
+    // dahinter (seit 19.12.2026). Lanes ohne
     // eigene Route bekommen UNIFIED_LANE_FALLBACKS.
     slowVerdicts.length = 0;
     const { sse } = fakeSse();

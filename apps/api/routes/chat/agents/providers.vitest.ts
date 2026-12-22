@@ -30,7 +30,6 @@ import {
 import {
   LOOP_SYNTH_FALLBACK,
   LOOP_SYNTH_PRIMARY,
-  GEMMA_31B_ON_MELIOUS_SPEED,
   mayWriteAnswer,
   resolveAutoSelection,
 } from './autoPolicy.js';
@@ -420,29 +419,17 @@ describe('das Ausweich-Veto überlebt die zweite getModel-Tür', () => {
 });
 
 describe('unifiedFallbackStages', () => {
-  it('stellt hinter Melious :balanced erst :speed, dann Mistral 5 Nano', () => {
-    expect(unifiedFallbackStages('melious', 'gemma-4-31b:balanced')).toEqual([
-      GEMMA_31B_ON_MELIOUS_SPEED,
-      LOOP_SYNTH_FALLBACK,
-    ]);
+  it('stellt hinter Melious :balanced Mistral 5 Nano', () => {
+    expect(unifiedFallbackStages('melious', 'gemma-4-31b:balanced')).toEqual([LOOP_SYNTH_FALLBACK]);
   });
 
   it('behandelt den Namen ohne Variante wie :balanced', () => {
-    expect(unifiedFallbackStages('melious', 'gemma-4-31b')).toEqual([
-      GEMMA_31B_ON_MELIOUS_SPEED,
-      LOOP_SYNTH_FALLBACK,
-    ]);
+    expect(unifiedFallbackStages('melious', 'gemma-4-31b')).toEqual([LOOP_SYNTH_FALLBACK]);
   });
 
   it('läuft der Turn schon auf :speed, folgen :balanced und Mistral', () => {
     expect(unifiedFallbackStages('melious', 'gemma-4-31b:speed')).toEqual([
       { provider: GEMMA_31B_ON_MELIOUS.provider, model: GEMMA_31B_ON_MELIOUS.model },
-      LOOP_SYNTH_FALLBACK,
-    ]);
-  });
-
-  it('lässt :speed weg, wenn :balanced auf dem Draht ohnehin als :speed rausging', () => {
-    expect(unifiedFallbackStages('melious', 'gemma-4-31b:balanced', 'gemma-4-31b:speed')).toEqual([
       LOOP_SYNTH_FALLBACK,
     ]);
   });
@@ -457,51 +444,39 @@ describe('resolveLoopLaneChain', () => {
   const ids = (chain: ReturnType<typeof resolveLoopLaneChain>) =>
     chain.map((s) => `${s.provider}/${s.model}`);
 
-  it('gesund: die gewählte Stufe zuerst, dahinter :speed und Mistral 5 Nano', () => {
+  it('gesund: die gewählte Stufe zuerst, dahinter Mistral 5 Nano', () => {
     _resetModelHealthForTests();
     expect(ids(resolveLoopLaneChain('melious', 'gemma-4-31b:balanced'))).toEqual([
       'melious/gemma-4-31b:balanced',
-      'melious/gemma-4-31b:speed',
       `mistral/${LOOP_SYNTH_FALLBACK.model}`,
     ]);
   });
 
-  it('ein zäher :balanced rückt ans Ende — der Zug startet auf :speed, nie auf Cortecs', () => {
+  it('ein zäher :balanced rückt ans Ende — der Zug startet auf Mistral, nie auf Cortecs', () => {
     _resetModelHealthForTests();
     recordSlowVerdict('melious', 'gemma-4-31b:balanced', 'test');
     const chain = ids(resolveLoopLaneChain('melious', 'gemma-4-31b:balanced'));
-    expect(chain).toEqual([
-      'melious/gemma-4-31b:speed',
-      `mistral/${LOOP_SYNTH_FALLBACK.model}`,
-      'melious/gemma-4-31b:balanced',
-    ]);
+    expect(chain).toEqual([`mistral/${LOOP_SYNTH_FALLBACK.model}`, 'melious/gemma-4-31b:balanced']);
     expect(chain.some((id) => id.startsWith('cortecs/'))).toBe(false);
     _resetModelHealthForTests();
   });
 
-  it('ging :balanced auf dem Draht als :speed raus, fehlt die :speed-Stufe', () => {
-    _resetModelHealthForTests();
-    expect(
-      ids(resolveLoopLaneChain('melious', 'gemma-4-31b:balanced', 'gemma-4-31b:speed'))
-    ).toEqual(['melious/gemma-4-31b:balanced', `mistral/${LOOP_SYNTH_FALLBACK.model}`]);
-  });
-
   // Gilt für jede Lane ausser Melious-Gemma (Panda, GreenPT, Cortecs) — Mistral
   // steht hier, weil nur dessen Getter ohne Schlüssel baut.
-  it('Mistral: die gewählte Stufe, dahinter Gemma :speed', () => {
+  it('Mistral: die gewählte Stufe, dahinter Gemma :balanced', () => {
     _resetModelHealthForTests();
     expect(ids(resolveLoopLaneChain('mistral', 'mistral-5-nano'))).toEqual([
       'mistral/mistral-5-nano',
-      'melious/gemma-4-31b:speed',
+      'melious/gemma-4-31b:balanced',
     ]);
   });
 
-  it('Panda: DeepSeek, dahinter sein eigener Ausweich GLM-5.3, dann Gemma :speed', () => {
+  it('Panda: DeepSeek, dahinter sein eigener Ausweich GLM-5.3, dann Gemma :balanced', () => {
     _resetModelHealthForTests();
     expect(ids(resolveLoopLaneChain('melious', PANDA_LANE_MODEL))).toEqual([
       `melious/${PANDA_LANE_MODEL}`,
       `melious/${PANDA_FALLBACK_MODEL}`,
-      'melious/gemma-4-31b:speed',
+      'melious/gemma-4-31b:balanced',
     ]);
   });
 
@@ -538,8 +513,7 @@ describe("getRepairWriterFallback (sibling = next stage of the writer's lane cha
     getRepairWriterFallback({ provider, name, model: {} as LanguageModel });
 
   it.each([
-    ['melious', 'gemma-4-31b:balanced', 'gemma-4-31b:speed'],
-    ['mistral', 'mistral-5-nano', 'gemma-4-31b:speed'],
+    ['mistral', 'mistral-5-nano', 'gemma-4-31b:balanced'],
     ['melious', 'gemma-4-31b:speed', 'gemma-4-31b:balanced'],
   ])('%s/%s -> %s', (provider, name, expected) => {
     _resetModelHealthForTests();
@@ -555,16 +529,9 @@ describe("getRepairWriterFallback (sibling = next stage of the writer's lane cha
     expect(s?.contextWindow).toBe(513_000);
   });
 
-  it('a slow :balanced writer still gets :speed, not itself', () => {
+  it('a slow :balanced writer gets Mistral 5 Nano with its own window, not itself', () => {
     _resetModelHealthForTests();
     recordSlowVerdict('melious', 'gemma-4-31b:balanced', 'test');
-    expect(sibling('melious', 'gemma-4-31b:balanced')?.name).toBe('gemma-4-31b:speed');
-    _resetModelHealthForTests();
-  });
-
-  it(':speed slow behind :balanced -> Mistral 5 Nano with its own window', () => {
-    _resetModelHealthForTests();
-    recordSlowVerdict('melious', 'gemma-4-31b:speed', 'test');
     const s = sibling('melious', 'gemma-4-31b:balanced');
     expect(s?.name).toBe(LOOP_SYNTH_FALLBACK.model);
     expect(s?.contextWindow).toBe(262_144);

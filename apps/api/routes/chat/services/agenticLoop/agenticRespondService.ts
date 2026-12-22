@@ -628,9 +628,7 @@ export async function streamAgenticResponse(
     const lanes = resolveLoopLanes({
       resolution,
       modelId,
-      toolSystem,
       messages: turnMessages,
-      tools: wrapped,
     });
     synthName = lanes.laneName;
 

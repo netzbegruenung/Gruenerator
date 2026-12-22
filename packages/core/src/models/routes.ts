@@ -17,6 +17,10 @@
  * und `AiCall.pinned` lesen Primär UND Kette von hier.
  *
  * Jede Stufe ein anderer Vertragspartner (Regel 1 in intermediateLanes.ts).
+ *
+ * Gemma 4 `:speed` steht in keiner Ausweichkette: der Upstream lehnt seit
+ * 22.12.2026 jede Anfrage mit HTTP 400 ab (#6876). Wer es wieder einträgt,
+ * misst vorher mit einer einzeiligen Anfrage.
  */
 
 import {
@@ -24,7 +28,6 @@ import {
   GEMMA_31B_ON_CORTECS,
   GEMMA_31B_ON_MELIOUS,
   GEMMA_31B_ON_MELIOUS_ECO,
-  GEMMA_31B_ON_MELIOUS_SPEED,
   GEMMA_31B_PRIMARY,
 } from './gemmaHosts.js';
 import {
@@ -96,16 +99,12 @@ export const ULTRA_ROUTE: ModelRoute = {
 
 /**
  * „Balanced": Gemma 4 31B auf dem Primär-Host (Melious `:balanced`, siehe
- * `gemmaHosts.ts`), dahinter dieselben Gewichte auf `:speed` (anderer
- * Upstream), bei Cortecs und als letzte Stufe Mistral 5 Nano — eine andere
- * Modellfamilie, falls Gemma als Ganzes ausfällt. Bedient die Stufe „Mittel“
- * im Modellwähler.
+ * `gemmaHosts.ts`), dahinter dieselben Gewichte bei Cortecs und als letzte
+ * Stufe Mistral 5 Nano — eine andere Modellfamilie, falls Gemma als Ganzes
+ * ausfällt. Bedient die Stufe „Mittel“ im Modellwähler.
  */
 export const BALANCED_ROUTE: ModelRoute = {
   ...primaryOf(GEMMA_31B_PRIMARY),
-  // Der Einzeldurchlauf weicht auf den ANDEREN Host aus (anderer Vertragspartner,
-  // dieselben Gewichte), nicht auf `:speed` desselben Kontos.
-  streamFallback: { provider: GEMMA_31B_ALTERNATE.provider, model: GEMMA_31B_ALTERNATE.model },
   formerModels: [
     // Der Katalog führte „Mittel" bis 19.12.2026 als Cortecs-Gemma (die API
     // bediente es da schon über Melious); davor Regolo und die Verdigado-Namen.
@@ -115,15 +114,14 @@ export const BALANCED_ROUTE: ModelRoute = {
     { provider: 'litellm', model: 'gemma' },
   ],
   fallback: [
-    { provider: GEMMA_31B_ON_MELIOUS_SPEED.provider, model: GEMMA_31B_ON_MELIOUS_SPEED.model },
     { provider: GEMMA_31B_ON_CORTECS.provider, model: GEMMA_31B_ON_CORTECS.model },
     { provider: MISTRAL_5_NANO.provider, model: MISTRAL_5_NANO.model },
   ],
 };
 
 /**
- * „Speed": Mistral 5 Nano, dahinter Gemma 4 `:speed` (Melious) und dieselben
- * Gewichte bei Cortecs.
+ * „Speed": Mistral 5 Nano, dahinter Gemma 4 bei Cortecs und dieselben Gewichte
+ * auf Melious `:balanced`.
  *
  * Nano denkt immer mindestens `low` (`none` lehnt Mistral ab, siehe
  * `MISTRAL_LOWEST_REASONING`). Gemessen am 18.12.2026 mit einem Ja/Nein-
@@ -135,8 +133,8 @@ export const SPEED_ROUTE: ModelRoute = {
   ...primaryOf(MISTRAL_5_NANO),
   formerModels: [],
   fallback: [
-    { provider: GEMMA_31B_ON_MELIOUS_SPEED.provider, model: GEMMA_31B_ON_MELIOUS_SPEED.model },
     { provider: GEMMA_31B_ON_CORTECS.provider, model: GEMMA_31B_ON_CORTECS.model },
+    { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model },
   ],
 };
 
@@ -163,7 +161,7 @@ export const ECO_ROUTE: ModelRoute = {
 
 /**
  * „Panda": DeepSeek v4.1 Flash auf Melious, dahinter im Loop GLM-5.3 und
- * Gemma 4 `:speed`. Im Einzeldurchlauf springt Ultra ein (anderer
+ * Gemma 4 `:balanced`. Im Einzeldurchlauf springt Ultra ein (anderer
  * Vertragspartner, und der Wähler zeigt dieselbe Familie der Stufen).
  * Die China-Sperre und ihre Ausnahme (`PANDA_LANE_MODEL`) bleiben Policy in
  * apps/api (`textModelPolicy.ts`).
@@ -175,24 +173,21 @@ export const PANDA_ROUTE: ModelRoute = {
   formerModels: [],
   fallback: [
     { provider: PANDA_FALLBACK.provider, model: PANDA_FALLBACK.model },
-    { provider: GEMMA_31B_ON_MELIOUS_SPEED.provider, model: GEMMA_31B_ON_MELIOUS_SPEED.model },
+    { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model },
   ],
 };
 
 /**
  * „Test": die Testroute für neue Modelle (nur Admins und Dev-Bypass). Das
  * Modell dahinter wechselt mit dem Test, die Kennung bleibt. Im Loop folgt auf
- * den Primär Gemma `:speed` wie hinter jeder Lane ohne eigene Kette; im
- * Einzeldurchlauf springt Gemma `:balanced` ein, damit ein Ausfall als Ausweich
- * im Log steht und nicht als Fehler.
+ * den Primär Gemma `:balanced` wie hinter jeder Lane ohne eigene Kette, auch im
+ * Einzeldurchlauf — damit ein Ausfall als Ausweich im Log steht und nicht als
+ * Fehler.
  */
 export const TEST_ROUTE: ModelRoute = {
   ...primaryOf(HETZNER_BIENENELFE),
-  streamFallback: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model },
   formerModels: [],
-  fallback: [
-    { provider: GEMMA_31B_ON_MELIOUS_SPEED.provider, model: GEMMA_31B_ON_MELIOUS_SPEED.model },
-  ],
+  fallback: [{ provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model }],
 };
 
 /**
