@@ -8,14 +8,13 @@
  */
 
 import { type ReasoningPreference } from '@gruenerator/contracts';
-import { tierOfLaneId } from '@gruenerator/core/models';
+import { laneNeverThinks, tierOfLaneId } from '@gruenerator/core/models';
 import { streamText, type ModelMessage, type LanguageModel } from 'ai';
 
 import { GemmaChannelLoopError } from '../../../services/ai/gemmaChannelFilter.js';
 import { isReasoningCapable } from '../../../services/ai/modelDiscovery.js';
 import { recordSlowVerdict } from '../../../services/ai/modelHealth.js';
 import { clampToModelOutputLimit } from '../../../services/ai/modelOutputLimits.js';
-import { HETZNER_BIENENELFE } from '../../../services/ai/models.js';
 import { pickHealthyTarget } from '../../../services/ai/modelSiblings.js';
 import {
   isReasoningStreamModel,
@@ -228,37 +227,6 @@ const EXPLICIT_SELECTION_REASONING: ReasoningSetting = 'on';
 const POLICY_GRADED_SELECTIONS: ReadonlySet<string> = new Set(['gruenerator-ultra']);
 
 /**
- * Explicit selections that never think. „Speed" (Mistral 5 Nano) is the tier
- * that answers at once; the blanket `on` above sent it at `high`. On Mistral 5
- * `off` is `low`, the lowest step the API accepts (`MISTRAL_LOWEST_REASONING`).
- */
-// „Test" ebenso: Bienenelfe denkt sonst über Kleinigkeiten bis an die Frist
-// (19.12.2026, Sharepic-Entwurf mit `medium`: 30–40k Zeichen Denken).
-// Ebenso Bienenelfe als Wahl hinter Supergrün (Einstellungen → KI-Modelle).
-const NO_REASONING_SELECTIONS: ReadonlySet<string> = new Set([
-  'gruenerator-speed',
-  'gruenerator-test',
-  'gruenerator-small:bienenelfe',
-]);
-
-/**
- * Die Wahl der Person („Gründlich nachdenken“ im Composer) über der Regel oben.
- * `auto` oder nichts lässt die Regel stehen; `off` schaltet ab; `on` schaltet
- * ein — außer für Bienenelfe, die mit Denken bis an die Frist läuft (siehe
- * `NO_REASONING_SELECTIONS`). Am Modell geprüft, nicht an der Lane-Id: die
- * Tierstufen können Bienenelfe auch unter anderem Namen fahren.
- */
-export function applyReasoningPreference(
-  ruled: ReasoningSetting,
-  preference: ReasoningPreference | null | undefined,
-  modelName: string
-): ReasoningSetting {
-  if (preference === 'off') return 'off';
-  if (preference === 'on') return modelName === HETZNER_BIENENELFE.model ? 'off' : 'on';
-  return ruled;
-}
-
-/**
  * The Mistral wire value for a setting: `@ai-sdk/mistral` validates
  * reasoningEffort against `'high' | 'none'` and throws a ZodError on anything
  * else (verified live against the API).
@@ -319,7 +287,8 @@ export async function resolveModel(
     recipeMention?: string | null;
     /** For surfaces without a classifier (notebook) — see resolveAutoSelection. */
     surface?: 'notebook';
-    /** Die Wahl der Person — siehe {@link applyReasoningPreference}. */
+    /** The person's „Nachdenken“ level for this model; `auto`/null keeps the
+     *  rule. Ignored on lanes that never think (`laneNeverThinks`). */
     reasoningPreference?: ReasoningPreference | null;
   }
 ): Promise<ModelResolution> {
@@ -363,10 +332,9 @@ export async function resolveModel(
     if (requested.sibling) sibling = requested.sibling;
     if (modelId && POLICY_GRADED_SELECTIONS.has(tierOfLaneId(modelId))) {
       reasoningEffort = policySelection().reasoning;
-    } else if (
-      modelId &&
-      (NO_REASONING_SELECTIONS.has(modelId) || NO_REASONING_SELECTIONS.has(tierOfLaneId(modelId)))
-    ) {
+    } else if (laneNeverThinks(modelId)) {
+      // On Mistral 5 `off` is `low`, the lowest step the API accepts
+      // (`MISTRAL_LOWEST_REASONING`).
       reasoningEffort = 'off';
     }
     log.info(
@@ -453,16 +421,10 @@ export async function resolveModel(
     );
   }
 
-  // Zuletzt, am endgültigen Modell: die Vision-Weiche kann es oben noch tauschen.
   const preference = options?.reasoningPreference;
-  if (preference != null && preference !== 'auto') {
-    const ruled = reasoningEffort;
-    reasoningEffort = applyReasoningPreference(ruled, preference, modelName);
-    if (reasoningEffort !== ruled) {
-      log.info(
-        `[ChatGraph] reasoning ${ruled} → ${reasoningEffort} (Wahl der Person: ${preference})`
-      );
-    }
+  if (preference && preference !== 'auto' && !laneNeverThinks(modelId)) {
+    log.info(`[ChatGraph] reasoning ${reasoningEffort} → ${preference} (the person's setting)`);
+    reasoningEffort = preference;
   }
 
   const result: ModelResolution = {

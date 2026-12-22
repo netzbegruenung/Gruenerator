@@ -700,15 +700,15 @@ export async function streamAgenticResponse(
       // Thinking in the loop is a Mistral-only switch: the option reaches only
       // Mistral clients. Gemma in the loop never thinks, deliberately —
       // `meliousFetch` pins `reasoning_effort: 'none'`, and #5494 measured no
-      // quality gain for 15–25 s per turn (see `ReasoningSetting`).
+      // quality gain for 15–25 s per turn (see `ReasoningSetting`). The one
+      // exception is `reasoning` below.
       //
       // `promptCacheKey` keeps the thread's turns on one Mistral prompt cache
       // (cached input is billed at 10 %). Ignored by every non-Mistral client.
       ...(mistralOptions != null && { providerOptions: { mistral: mistralOptions } }),
-      // Ausnahme: „Gründlich nachdenken“ im Composer. Dann bekommt auch eine
-      // Nicht-Mistral-Lane `reasoning`, und `meliousFetch` lässt den gesetzten
-      // Wert stehen. Das Denken ist im Loop unsichtbar (der Chat-Completions-
-      // Parser liest `reasoning_content` nicht) und kostet ~4 s je Aufruf.
+      // The person chose „Gründlich“: `meliousFetch` keeps an explicit effort.
+      // The thinking stays invisible here (the chat-completions parser does not
+      // read `reasoning_content`) and costs about 4 s per step.
       ...(finalState.reasoningPreference === 'on' &&
         resolution.reasoningEffort === 'on' && { reasoning: 'medium' as const }),
       abortSignal,

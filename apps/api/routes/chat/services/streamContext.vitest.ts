@@ -36,7 +36,6 @@ const read = (rel: string): string =>
 const RENAMES: Record<string, string> = {
   webpageUrls: 'attachedWebpageUrls',
   platform: 'clientPlatform',
-  reasoning: 'reasoningPreference',
 };
 
 /**

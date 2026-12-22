@@ -743,9 +743,7 @@ export interface ChatGraphInput {
   /** Ausdrücklicher Landesverband des Projekts, in dem der Chat liegt. Siehe `ChatGraphState.projectLandesverband`. */
   projectLandesverband?: string | null | undefined;
   activeSkillMention?: string | undefined;
-  /** „Gründlich nachdenken“: Schalter aus dem Composer, sonst die gespeicherte
-   *  Einstellung der Lane (streamContext fällt auf `reasoningPreferenceOf` zurück).
-   *  Siehe `ChatGraphState.reasoningPreference`. */
+  /** Siehe `ChatGraphState.reasoningPreference`. */
   reasoningPreference?: ReasoningPreference | undefined;
   /** Gewählte Methoden-Rezepte (`skillRole === 'methode'`). Siehe `ChatGraphState.methodSkillMentions`. */
   methodSkillMentions?: string[] | undefined;
@@ -1108,9 +1106,9 @@ export interface ChatGraphState {
   // appends the skill's `skillSystemPrompt` as an additive section.
   activeSkillMention: string | null;
 
-  // Ob die Person für diesen Turn das Nachdenken verlangt (`on`), abgeschaltet
-  // (`off`) oder der Regel überlassen hat (`auto`/null). Gelesen nur von
-  // `resolveModel` (applyReasoningPreference) und der Loop-Lane.
+  // „Nachdenken“ der Person für das Modell dieses Turns (`reasoningPreferenceOf`):
+  // `on` verlangt es, `off` hält es kurz, `auto`/null überlässt es der Regel.
+  // Angewendet in `resolveModel` und in der Loop-Lane.
   reasoningPreference: ReasoningPreference | null;
 
   // Methoden-Rezepte des Turns (Bundestag-Recherche, Rechtsstand): sie regeln

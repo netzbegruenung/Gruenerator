@@ -362,7 +362,6 @@ async function buildStreamContextInner({
     activeRecipeId: rawActiveRecipeId,
     enabledTools,
     modelId: requestedModelId,
-    reasoning: requestedReasoning,
     attachments,
     documentIds: rawDocumentIds,
     textIds: rawTextIds,
@@ -1542,10 +1541,8 @@ async function buildStreamContextInner({
     // exklusiven Platz, Methoden-Rezepte (Bundestag-Recherche, Rechtsstand)
     // stapeln sich daneben.
     activeSkillMention: activeSkillMentionForTurn ?? undefined,
-    // „Gründlich nachdenken“: der Schalter im Composer schlägt die gespeicherte
-    // Einstellung der Lane (Einstellungen → KI-Modelle, `reasoningPreferenceOf`),
-    // ohne beides entscheidet die Regel. `auto` ist Ausgewogen (siehe `reasoningKeyOf`).
-    reasoningPreference: requestedReasoning ?? (await reasoningPreferenceOf(userId, modelId)),
+    // „Nachdenken“ aus dem Modellwähler bzw. Einstellungen → KI-Modelle.
+    reasoningPreference: await reasoningPreferenceOf(userId, modelId),
     methodSkillMentions: turnRecipes.methods,
     // Die Zeilen-id der gewählten Textform. Kein Token-Gegenstück: Mention-Tokens
     // nennen die Mention, die id kommt nur aus dem Body — und schlägt sie im

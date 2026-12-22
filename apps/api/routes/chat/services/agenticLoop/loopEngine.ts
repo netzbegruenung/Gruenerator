@@ -654,8 +654,8 @@ export interface LoopEngineParams {
    * because `@ai-sdk/mistral` takes the effort per request, not per client.
    */
   providerOptions?: Record<string, Record<string, string>>;
-  /** Denken auf jeder Lane, nicht nur Mistral — nur bei „Gründlich nachdenken“
-   *  (agenticRespondService). Fehlt es, gilt der Aus-Schalter des Anbieters. */
+  /** Thinking on every lane, not only Mistral — set when the person chose
+   *  „Gründlich“. Omitted, the provider's off switch applies. */
   reasoning?: AiReasoning;
   /** The absolute turn ceiling plus request and approval gates — never the
    *  soft tool budget, which ends tool work via `forceFinish` (loopBudget.ts). */
@@ -895,6 +895,9 @@ async function streamWithTools(
   const firstResponseMs = FIRST_RESPONSE_DEADLINE_MS + prefillMs;
   const shortFirstResponse =
     hasNextLane &&
+    // Gemma thinks without sending anything the parser reads. The deadline would
+    // drop the lane and mark it slow for everyone.
+    p.reasoning == null &&
     !NO_FIRST_RESPONSE_DEADLINE.has(`${providerOfModel(model)}/${modelNameOfModel(model)}`);
   let firstResponse: IdleDeadline | null = shortFirstResponse
     ? createIdleDeadline(firstResponseMs, () => new ToolPhaseStallError(firstResponseMs))

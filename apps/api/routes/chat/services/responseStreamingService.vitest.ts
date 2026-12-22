@@ -337,14 +337,17 @@ describe('resolveModel', () => {
   });
 
   describe('„Gründlich nachdenken“ (reasoningPreference)', () => {
-    it("'on' thinks where the rule would not: Speed, and an auto turn graded off", async () => {
+    it("'on' never makes Speed think, whichever model carries it", async () => {
       mockResolveModelTuple.mockResolvedValue({ provider: 'mistral', model: 'mistral-5-nano' });
-      const speed = await resolveModel(agentConfig, 'gruenerator-speed', 'req_test', {
-        intent: 'social_post',
-        reasoningPreference: 'on',
-      });
-      expect(speed.reasoningEffort).toBe('on');
+      for (const lane of ['gruenerator-speed', 'gruenerator-speed:gemma-speed']) {
+        const speed = await resolveModel(agentConfig, lane, 'req_test', {
+          reasoningPreference: 'on',
+        });
+        expect(speed.reasoningEffort).toBe('off');
+      }
+    });
 
+    it("'on' thinks on an auto turn the rule graded off", async () => {
       mockResolveModelTuple.mockResolvedValue({
         provider: 'melious',
         model: 'gemma-4-31b:balanced',
