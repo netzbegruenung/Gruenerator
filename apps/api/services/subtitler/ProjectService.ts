@@ -4,7 +4,7 @@
  * Manages video projects with subtitles, including file storage and database operations
  */
 
-import { spawn, type ChildProcess } from 'child_process';
+import { type ChildProcess } from 'child_process';
 import fs from 'fs/promises';
 import path from 'path';
 
@@ -25,7 +25,7 @@ import { getSystemMediaStorage } from '../systemMedia/storage.js';
 import { type TrashCursor, trashKeysetWhere, trashOrderBy } from '../trash/trashCursor.js';
 
 import { processSubtitleSegments } from './downloadUtils.js';
-import { ffmpegPath } from './ffmpegWrapper.js';
+import { spawnFfmpeg } from './ffmpegWrapper.js';
 
 import type {
   SubtitlerProject,
@@ -866,7 +866,7 @@ export class SubtitlerProjectService {
       // Scale to fit within 480px on the longest side, preserving original aspect ratio.
       // Portrait (9:16) videos → ~270x480, landscape (16:9) → 480x270.
       // No padding/letterboxing — the thumbnail matches the video's native shape.
-      const ffmpeg: ChildProcess = spawn(ffmpegPath, [
+      const ffmpeg: ChildProcess = spawnFfmpeg([
         '-y',
         '-i',
         videoPath,

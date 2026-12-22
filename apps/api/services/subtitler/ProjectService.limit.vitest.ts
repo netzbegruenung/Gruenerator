@@ -28,7 +28,7 @@ vi.mock('../../database/services/PostgresService.js', () => ({
 }));
 const getDrizzleInstance = vi.fn();
 vi.mock('../../database/services/DrizzleService.js', () => ({ getDrizzleInstance }));
-vi.mock('./ffmpegWrapper.js', () => ({ ffmpegPath: '/usr/bin/ffmpeg' }));
+vi.mock('./ffmpegWrapper.js', () => ({ ffmpegPath: '/usr/bin/ffmpeg', spawnFfmpeg: vi.fn() }));
 
 const { SubtitlerProjectService } = await import('./ProjectService.js');
 

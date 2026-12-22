@@ -6,10 +6,10 @@
  * Measured 2026-11-10 on an M5, 100 s of 1080×1920 (spike, section 2):
  * scene pass 1 s, sharpness at 2 fps 6 s.
  */
-import { spawn, type ChildProcess } from 'child_process';
+import { type ChildProcess } from 'child_process';
 
 import { ffmpegPool } from '../subtitler/ffmpegPool.js';
-import { ffmpegPath } from '../subtitler/ffmpegWrapper.js';
+import { spawnFfmpeg } from '../subtitler/ffmpegWrapper.js';
 
 export interface TimeRange {
   start: number;
@@ -155,7 +155,7 @@ export function settleWithin<T>(
 
 export function runCapture(args: string[], label: string, limitMs: number): Promise<string> {
   return ffmpegPool.run(() => {
-    const proc = spawn(ffmpegPath, ['-hide_banner', '-nostats', ...args]);
+    const proc = spawnFfmpeg(['-hide_banner', '-nostats', ...args]);
     return settleWithin<string>(proc, limitMs, label, (resolve, reject) => {
       let stderr = '';
       proc.stderr.on('data', (chunk: Buffer) => {
