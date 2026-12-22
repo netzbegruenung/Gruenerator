@@ -475,8 +475,10 @@ function composeSlide(
   // AT sets a photo strip in green monochrome, as the posts do; a full-bleed
   // photo carries the text and stays as shot.
   // A themed slide keeps its photo's colours: a green Pride flag says nothing.
+  // So does a photo with a face: people are never dyed green.
   if (
     brand.layout.tintPhotoStrip &&
+    !focus?.gesicht &&
     !sharepicTheme(thema)?.keepsPhotoColours &&
     (bg.kind === 'foto-oben' || bg.kind === 'foto-unten')
   ) {
