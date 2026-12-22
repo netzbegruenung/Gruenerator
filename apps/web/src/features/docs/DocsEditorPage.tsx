@@ -76,6 +76,7 @@ import {
 } from 'react';
 import {
   FiArrowLeft,
+  FiCheckSquare,
   FiClock,
   FiDownload,
   FiEdit3,
@@ -967,7 +968,7 @@ function EditorContent() {
     </>
   );
 
-  // Dictation, track changes, export.
+  // Dictation, track changes and their review, export.
   const documentTools = (
     <>
       {/* The app's WebView grants no microphone: there the app listens (`nativeDictation`). */}
@@ -985,6 +986,15 @@ function EditorContent() {
           onClick={toggleSuggestions}
         >
           <FiEdit3 />
+        </PillButton>
+      )}
+      {!isGuest && canEdit && suggestionModeEnabled && (
+        <PillButton
+          aria-label="Änderungen prüfen"
+          aria-expanded={effectivePanel === 'suggestions'}
+          onClick={() => togglePanel('suggestions')}
+        >
+          <FiCheckSquare />
         </PillButton>
       )}
       <DropdownMenu open={exportMenuOpen} onOpenChange={setExportMenuOpen}>
@@ -1159,7 +1169,7 @@ function EditorContent() {
           {showChrome && isMobile && (
             <>
               <MobileToolsCornerReservation chatOpen={effectivePanel === 'chat'} />
-              <div className="absolute z-20 right-3 bottom-4 flex gap-2">
+              <div className="absolute z-20 right-3 bottom-4 flex gap-2 max-[359px]:right-1 max-[359px]:gap-0.5">
                 {(isEditable || !isGuest) && (
                   <FloatingPill className="px-0.5">{historyTools}</FloatingPill>
                 )}
