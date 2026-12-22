@@ -636,7 +636,9 @@
 }
 
 /* Der Abstand über einer Überschrift trennt Abschnitte. Über dem ersten Block
-   gibt es nichts zu trennen, dort reicht das Padding des Scrollbereichs. */
+   gibt es nichts zu trennen, dort reicht das Padding des Scrollbereichs.
+   Hängt an BlockNotes DOM-Verschachtelung: ändert ein Update sie, ist der
+   Abstand oben still wieder da. */
 .docs-page-flat
   .bn-editor
   > .bn-block-group
