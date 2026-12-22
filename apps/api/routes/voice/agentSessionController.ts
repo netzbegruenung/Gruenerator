@@ -170,7 +170,7 @@ router.post('/', async (req: Request, res: Response) => {
           context_bias: buildVoiceContextBias(userLocale(req)),
           turn_detection: {},
         },
-        tts: { model: 'voxtral-mini-tts-3', voice_id: VOXTRAL_DEFAULT_VOICE_ID },
+        tts: { model: 'voxtral-mini-tts-3-1', voice_id: VOXTRAL_DEFAULT_VOICE_ID },
         // No welcome message: the person starts talking, cued by a tone on
         // the device once the agent has joined.
         instructions,
