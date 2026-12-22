@@ -46,14 +46,6 @@ export interface ShareLinkValidation {
 }
 
 /**
- * Share link deletion result
- */
-export interface ShareLinkDeletionResult {
-  success: boolean;
-  deletedId: string;
-}
-
-/**
  * Usage statistics
  */
 export interface UsageStats {

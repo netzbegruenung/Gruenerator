@@ -22,6 +22,8 @@
  *
  * `groupShareWriteGuard.vitest.ts` hält fest, dass niemand sonst schreibt.
  */
+import { z } from 'zod';
+
 import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { closeShareRoom } from '../collab/collabRooms.js';
@@ -249,4 +251,89 @@ export async function setGroupSharePermissions(
   );
   if (rows.length > 0) void deps.closeRoom(target.contentType, target.contentId);
   return rows.length > 0;
+}
+
+/**
+ * Everything that hangs on a content's project shares: the rows themselves and
+ * what the FK cascade takes along. Rows are `to_jsonb` images, so a restore
+ * puts back the same ids, timestamps, notes and pins.
+ */
+export const groupShareSnapshotSchema = z.object({
+  shares: z.array(z.looseObject({ group_id: z.string() })),
+  comments: z.array(z.looseObject({ group_id: z.string() })),
+  reactions: z.array(z.looseObject({})),
+});
+export type GroupShareSnapshot = z.infer<typeof groupShareSnapshotSchema>;
+
+/** Takes a content out of every project and returns what is needed to undo it. */
+export async function takeGroupShares(
+  target: { contentType: ShareContentType; contentId: string; sharedByUserId: string },
+  deps: Pick<GroupShareWriterDeps, 'postgres' | 'closeRoom'> = defaultDeps()
+): Promise<GroupShareSnapshot> {
+  // One statement, one snapshot: the CTEs read the rows the DELETE cascades away.
+  const [row] = await deps.postgres.query<GroupShareSnapshot>(
+    `WITH gone AS (
+        DELETE FROM group_content_shares
+         WHERE content_type = $1 AND content_id = $2 AND shared_by_user_id = $3
+         RETURNING *
+      ), comments AS (
+        SELECT c.* FROM group_share_comments c JOIN gone ON gone.id = c.share_id
+      ), reactions AS (
+        SELECT r.* FROM entity_reactions r
+         WHERE r.group_share_id IN (SELECT id FROM gone)
+            OR r.group_comment_id IN (SELECT id FROM comments)
+      )
+      SELECT COALESCE((SELECT jsonb_agg(to_jsonb(gone)) FROM gone), '[]') AS shares,
+             COALESCE((SELECT jsonb_agg(to_jsonb(comments)) FROM comments), '[]') AS comments,
+             COALESCE((SELECT jsonb_agg(to_jsonb(reactions)) FROM reactions), '[]') AS reactions`,
+    [target.contentType, target.contentId, target.sharedByUserId]
+  );
+  if (row.shares.length > 0) void deps.closeRoom(target.contentType, target.contentId);
+  return row;
+}
+
+/**
+ * Puts a snapshot from {@link takeGroupShares} back. Silent on purpose: nobody
+ * needs a „neu geteilt" for something that was there a minute ago. A project
+ * the person may no longer share into stays out. Returns the number restored.
+ */
+export async function restoreGroupShares(
+  userId: string,
+  snapshot: GroupShareSnapshot,
+  deps: Pick<GroupShareWriterDeps, 'postgres' | 'assertCanShare'> = defaultDeps()
+): Promise<number> {
+  const allowed = new Set<string>();
+  for (const { group_id } of snapshot.shares) {
+    try {
+      await deps.assertCanShare(group_id, userId);
+      allowed.add(group_id);
+    } catch {
+      // Left, archived or restricted in the meantime.
+    }
+  }
+  const shares = snapshot.shares.filter((share) => allowed.has(share.group_id));
+  if (shares.length === 0) return 0;
+  await deps.postgres.query(
+    `INSERT INTO group_content_shares
+      SELECT * FROM jsonb_populate_recordset(NULL::group_content_shares, $1::jsonb)
+      ON CONFLICT DO NOTHING`,
+    [JSON.stringify(shares)]
+  );
+  // The joins drop whatever lost its parent, instead of failing on the FK.
+  await deps.postgres.query(
+    `INSERT INTO group_share_comments
+      SELECT c.* FROM jsonb_populate_recordset(NULL::group_share_comments, $1::jsonb) c
+        JOIN group_content_shares s ON s.id = c.share_id
+      ON CONFLICT DO NOTHING`,
+    [JSON.stringify(snapshot.comments)]
+  );
+  await deps.postgres.query(
+    `INSERT INTO entity_reactions
+      SELECT r.* FROM jsonb_populate_recordset(NULL::entity_reactions, $1::jsonb) r
+       WHERE EXISTS (SELECT 1 FROM group_content_shares s WHERE s.id = r.group_share_id)
+          OR EXISTS (SELECT 1 FROM group_share_comments c WHERE c.id = r.group_comment_id)
+      ON CONFLICT DO NOTHING`,
+    [JSON.stringify(snapshot.reactions)]
+  );
+  return shares.length;
 }
