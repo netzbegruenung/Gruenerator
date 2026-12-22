@@ -6,7 +6,13 @@ const detect = vi.hoisted(() => vi.fn());
 vi.mock('../videoAi/faces/yunet.js', () => ({ loadYunet: async () => ({ detect }) }));
 
 import { BACKGROUND_VARIANTS } from './draftSchemas.js';
-import { mainFaces, textOffFaces, withoutPhotoFocus, withPhotoFocus } from './photoFocus.js';
+import {
+  mainFaces,
+  textOffFaces,
+  withoutGreenFaces,
+  withoutPhotoFocus,
+  withPhotoFocus,
+} from './photoFocus.js';
 
 const photo = (width: number, height: number, orientation?: number) => {
   const image = sharp({ create: { width, height, channels: 3, background: '#888888' } }).jpeg();
@@ -80,6 +86,48 @@ describe('withPhotoFocus', () => {
   });
 });
 
+describe('faces stay undyed', () => {
+  const FACE = [{ x: 40, y: 40, w: 40, h: 40 }];
+  const bild = deck(
+    slide({
+      background: { kind: 'farbe', color: 'tanne' },
+      items: [
+        { type: 'headline', lines: ['Mehr Busse'] },
+        { type: 'bild', quelle: 'upload:1', ausschnitt: 'kreis', filter: 'gruen' },
+      ],
+    })
+  );
+  const filterOf = async (previous: SharepicSpec | null = null) => {
+    const spec = await withoutGreenFaces(bild, previous, [], async () => photo(200, 200));
+    return spec.slides[0]!.items.find((i) => i.type === 'bild')!.filter;
+  };
+
+  it('in a tinted picture on the slide', async () => {
+    detect.mockResolvedValue(FACE);
+    expect(await filterOf()).toBe('original');
+    // The person's draft already showed it so and nobody asked to change it.
+    expect(await filterOf(bild)).toBe('gruen');
+    detect.mockResolvedValue([]);
+    expect(await filterOf()).toBe('gruen');
+  });
+
+  it('under a brand colour washed over the whole photo', async () => {
+    detect.mockResolvedValue(FACE);
+    const washed = deck(
+      slide({
+        background: {
+          kind: 'foto',
+          filename: 'upload:1',
+          textSeite: 'unten',
+          toenung: 'limette',
+        },
+      })
+    );
+    const spec = await withPhotoFocus(washed, null, [], async () => photo(200, 200));
+    expect(spec.slides[0]!.background).not.toHaveProperty('toenung');
+  });
+});
+
 describe('textOffFaces', () => {
   const after = (s: Slide) => textOffFaces(deck(s)).slides[0]!;
 
@@ -100,6 +148,34 @@ describe('textOffFaces', () => {
       background: { kind: 'foto-oben', filename: 'upload:1', panelColor: 'tanne' },
     });
   });
+});
+
+describe('a text column beside the photo', () => {
+  const beside = (fokus: SharepicPhotoFocus) =>
+    slide({
+      position: 'mitte',
+      background: { kind: 'foto', filename: 'upload:1', fokus, textSeite: 'rechts' },
+    });
+
+  it('becomes full-width text when no face needs the column', () => {
+    const spec = deck(beside({ foto: 'upload:1', aspekt: 1.5 }));
+    expect(textOffFaces(spec).slides[0]).toMatchObject({
+      position: 'unten',
+      background: { textSeite: 'unten' },
+    });
+  });
+
+  it('stays where a tall face leaves room only at its side', () => {
+    const spec = deck(beside({ ...focus(0.1, 0.8, 0.1, 0.25), aspekt: 0.8 }));
+    expect(textOffFaces(spec)).toEqual(spec);
+  });
+});
+
+it('keeps the photo large above a short quote', () => {
+  // A chin just past the middle: too low for a headline block, fine for a quote.
+  const items: Slide['items'] = [{ type: 'zitat', text: 'Ein Satz.', name: 'Maxi Mustergrün' }];
+  const s = { ...onPhoto({ ...focus(0, 0.68, 0.53, 0.22), aspekt: 2 }), items };
+  expect(textOffFaces(deck(s)).slides[0]).toEqual(s);
 });
 
 it('never offers the model the focus', () => {

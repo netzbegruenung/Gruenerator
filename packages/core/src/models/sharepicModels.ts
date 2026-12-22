@@ -5,9 +5,10 @@
  * Die Kennungen sind F0: sie stehen in `profiles.user_defaults.sharepic.model`.
  * Eine Kennung, die es nicht mehr gibt, liest sich als die Voreinstellung.
  *
- * Gemessen am 22.12.2026 mit neun Aufträgen: Flash braucht für ein Einzelbild
- * im Schnitt 15 s (Gemma 35 s) und für ein Karussell 33 s (Gemma 57 s), bei
- * etwa gleichen Kosten. Nur Flash schaffte alle neun.
+ * Gemessen am 22.12.2026 mit neun Aufträgen: Die beiden Entwurfsaufrufe dauern
+ * mit Flash für ein Einzelbild 5–8 s, mit Gemma 14–20 s; die Kosten sind etwa
+ * gleich. Gemma lief dabei über den Ausweich Cortecs, weil Melious die Anfragen
+ * ablehnte (#6876) — über Melious `:speed` ist der Abstand kleiner.
  */
 import { GEMMA_31B_ON_MELIOUS_SPEED } from './gemmaHosts.js';
 import { MISTRAL_5_FLASH, MISTRAL_5_NANO, type ModelRef } from './specs.js';

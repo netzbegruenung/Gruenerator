@@ -20,6 +20,7 @@ import {
   isSharepicUploadId,
   isSharepicVorlageRef,
   accentLines,
+  focusOfBackground,
   SHAREPIC_MARKER_PASSAGES,
   stripHandMarks,
   stripInlineMarks,
@@ -160,6 +161,20 @@ function rewritesAcceptedWording(op: PatchOp, slides: SharepicSlide[]): boolean 
       coreOf(before) === coreOf(after));
   if (dropped) log.info(`review op dropped, it rewrites accepted wording: ${JSON.stringify(op)}`);
   return dropped;
+}
+
+/**
+ * On a measured photo the program has placed the text by the faces, which the
+ * review only guesses from the picture. Live (22.12.2026) it answered a chin
+ * close to the text with a side column, and the scrim then lay over the face.
+ */
+function movesMeasuredText(op: PatchOp, slides: SharepicSlide[]): boolean {
+  if (op.op !== 'set_text_side' && op.op !== 'set_position') return false;
+  const bg = slides[op.slide ?? 0]?.background;
+  if (bg?.kind !== 'foto' || !focusOfBackground(bg)) return false;
+  const column =
+    op.op === 'set_text_side' && (op.textSeite === 'links' || op.textSeite === 'rechts');
+  return column || !!focusOfBackground(bg)?.gesicht;
 }
 
 /**
@@ -342,7 +357,10 @@ export function validateReview(
   const removed = new Set<string>();
   // Only a rewrite that survives the protections can contradict a removal.
   const kept = parsed.data.patch.filter(
-    (op) => !protectsZitat(op, slides, removed) && !rewritesAcceptedWording(op, slides)
+    (op) =>
+      !protectsZitat(op, slides, removed) &&
+      !rewritesAcceptedWording(op, slides) &&
+      !movesMeasuredText(op, slides)
   );
   const patch = keepsCarouselLook(
     kept.filter((op) => !removesRewritten(op, kept)),

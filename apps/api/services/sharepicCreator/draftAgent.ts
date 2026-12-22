@@ -45,7 +45,7 @@ import { sharepicModelOf } from '../user/sharepicModelChoice.js';
 
 import { weekdayId } from './briefFacts.js';
 import { carouselLookProblems, holdCarouselSurface } from './carouselLook.js';
-import { CAROUSEL_STORY_TEXT, carouselSeitenText } from './carouselSeiten.js';
+import { CAROUSEL_STORY_TEXT, carouselSeitenText, SINGLE_IMAGE_TEXT } from './carouselSeiten.js';
 import { findStockPhotos, stockPhotoCredit, type FoundPhoto } from './catalog.js';
 import { type DatumRepair, repairDatum } from './datumRepair.js';
 import { type DraftFailure, DraftFailedError, sameFailure } from './draftFailure.js';
@@ -91,7 +91,12 @@ import {
   withPaletteColors,
 } from './paletteColors.js';
 import { ownPhotosText } from './photoAnalysis.js';
-import { textOffFaces, withoutPhotoFocus, withPhotoFocus } from './photoFocus.js';
+import {
+  textOffFaces,
+  withoutGreenFaces,
+  withoutPhotoFocus,
+  withPhotoFocus,
+} from './photoFocus.js';
 import { repairPhotoRefs } from './photoRefRepair.js';
 import { withoutLocale, KEEP_THE_REST, REPORT_UNMET, focusHint } from './revisionPrompt.js';
 import {
@@ -365,7 +370,7 @@ export async function draftSharepic(
     ...chapters.map(chapterText),
     chapters.includes('karussell') ? carouselSeitenText(locale, design) : '',
     // A revision keeps the story it has.
-    !current && (form === 'karussell' || carouselToo) ? CAROUSEL_STORY_TEXT : '',
+    current ? '' : form === 'karussell' || carouselToo ? CAROUSEL_STORY_TEXT : SINGLE_IMAGE_TEXT,
     examplesText(
       locale,
       [...new Set([...(recipe?.anlass ?? []), ...wanted.anlass])].slice(0, 3),
@@ -867,7 +872,12 @@ export async function draftSharepic(
       .join(' ') || null;
   // Last, once every photo is settled: a revision keeps what its photos were placed by.
   if (painters.loadPhoto) {
-    const focused = await withPhotoFocus(spec, stored, ownPhotos, painters.loadPhoto);
+    const focused = await withPhotoFocus(
+      await withoutGreenFaces(spec, stored, ownPhotos, painters.loadPhoto),
+      stored,
+      ownPhotos,
+      painters.loadPhoto
+    );
     spec = current ? focused : textOffFaces(focused);
   }
   // Unsplash counts a photo as used once it lands on a draft (API Terms).
