@@ -81,6 +81,32 @@ describe('a photo placed by its focus', () => {
     expect(photo.x + photo.width).toBeGreaterThanOrEqual(W);
   });
 
+  it('leaves faces undyed in the Austrian strip', () => {
+    const tinted = (gesicht: boolean) =>
+      composeSharepic(
+        {
+          locale: 'de-AT',
+          slides: [
+            {
+              background: {
+                kind: 'foto-oben',
+                filename: 'upload:1',
+                panelColor: 'dunkelgruen',
+                fokus: gesicht ? fokus() : { foto: 'upload:1', aspekt: 1.5 },
+              },
+              position: 'unten',
+              align: 'links',
+              logo: false,
+              items: [{ type: 'headline', lines: ['Mehr Busse'] }],
+            },
+          ],
+        },
+        { photoSrc: (name) => name }
+      ).slides[0]!.shapeInstances.some((s) => s.id === 'sc-tint');
+    expect(tinted(true)).toBe(false);
+    expect(tinted(false)).toBe(true);
+  });
+
   it('ignores the focus of another photo', () => {
     const slide = compose({
       kind: 'foto',

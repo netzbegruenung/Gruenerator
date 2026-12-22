@@ -58,3 +58,15 @@ export const CAROUSEL_STORY_TEXT = `## Eine Geschichte über alle Slides
 - Schreib niemandem etwas zu, was der Auftrag nicht über genau diese Person sagt: Aus „Wer Spätschicht hat, …“ wird nie „Ich habe Spätschicht“, auch nicht neben einem Foto.
 - Nur die erste Slide braucht ein Foto, die übrigen dürfen reine Schrift sein.
 - Höchstens zwei Slides mit derselben Kombination von Elementen: nutze zahl, frage, absatz allein, liste, vergleich oder aufruf, wo der Stoff sie hergibt.`;
+
+/**
+ * What makes a single image work at a glance. Flash writes whole sentences into
+ * the headline, and the longest line sets the type size (compared on 22.12.2026).
+ */
+export const SINGLE_IMAGE_TEXT = `## Einzelbild: auf einen Blick
+
+- Die Überschrift ist kurz und groß: höchstens sechs Wörter auf zwei oder drei etwa gleich langen Zeilen, möglichst keine Zeile über 14 Zeichen. Die längste Zeile bestimmt die Schriftgröße für alle.
+- Sie sagt das Wichtigste zugespitzt: eine Haltung, eine Einladung oder die stärkste Zahl. Woher, wo und wie viel im Einzelnen gehört in den Text darunter.
+- Wörtlich vorgegebene Texte und Zitate bleiben, wie sie sind.
+- Keine Dachzeile, die nur Stimmung macht.
+- Auf einem Foto steht der Text unten oder oben über die ganze Breite. „links“ und „rechts“ nur, wenn sonst eine Person verdeckt wäre: Die Spalte ist schmal und macht die Schrift klein.`;

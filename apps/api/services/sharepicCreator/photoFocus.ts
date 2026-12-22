@@ -132,20 +132,76 @@ export async function withPhotoFocus(
       }
     })
   );
-  return mapBackgrounds(spec, (bg) =>
-    bg.kind === 'farbe' ? bg : withFocus(bg, focus.get(bg.filename) ?? null)
+  return mapBackgrounds(spec, (bg) => {
+    if (bg.kind === 'farbe') return bg;
+    const fokus = focus.get(bg.filename) ?? null;
+    if (bg.kind === 'foto' && bg.toenung && fokus?.gesicht && open.has(bg.filename)) {
+      const { toenung: _wash, ...plain } = bg;
+      return withFocus(plain, fokus);
+    }
+    return withFocus(bg, fokus);
+  });
+}
+
+/**
+ * People are never dyed green: a `bild` the draft wants tinted keeps its own
+ * colours when a face is in it. One `previous` already showed tinted stays.
+ */
+export async function withoutGreenFaces(
+  spec: SharepicSpec,
+  previous: SharepicSpec | null,
+  ownPhotos: readonly SharepicOwnPhoto[],
+  load: PhotoLoader
+): Promise<SharepicSpec> {
+  const tinted = (from: SharepicSpec | null) =>
+    new Set(
+      (from?.slides ?? []).flatMap((slide) =>
+        slide.items.flatMap((i) => (i.type === 'bild' && i.filter === 'gruen' ? [i.quelle] : []))
+      )
+    );
+  const kept = tinted(previous);
+  const faces = new Set<string>();
+  await Promise.all(
+    [...tinted(spec)]
+      .filter((quelle) => !kept.has(quelle))
+      .map(async (quelle) => {
+        try {
+          const image = await load(quelle, ownPhotos);
+          if (image && (await measurePhoto(image))?.gesicht) faces.add(quelle);
+        } catch (err) {
+          log.warn(`tint not checked: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      })
   );
+  if (!faces.size) return spec;
+  return {
+    ...spec,
+    slides: spec.slides.map((slide) => ({
+      ...slide,
+      items: slide.items.map((i) =>
+        i.type === 'bild' && i.filter === 'gruen' && faces.has(i.quelle)
+          ? { ...i, filter: 'original' as const }
+          : i
+      ),
+    })),
+  };
 }
 
 /** Every sharepic size is this wide. */
 const WIDTH = 1080;
 /** How far from its edge a text block reaches, as a share of the canvas: it fills about half. */
-const TEXT_SHARE = { unten: 0.52, oben: 0.52, links: 0.6, rechts: 0.6 } as const;
+/** A quote alone is lower: its type never grows into a headline's. */
+const QUOTE_SHARE = 0.44;
+const TEXT_SHARE = { unten: 0.48, oben: 0.48, links: 0.6, rechts: 0.6 } as const;
 
 /** Whether the faces stay clear of a text on `side` once the composer has moved the photo. */
-function facesClear(focus: SharepicPhotoFocus, height: number, side: SharepicTextSide): boolean {
+function facesClear(
+  focus: SharepicPhotoFocus,
+  height: number,
+  side: SharepicTextSide,
+  text: number = TEXT_SHARE[side]
+): boolean {
   const full = { x: 0, y: 0, width: WIDTH, height };
-  const text = TEXT_SHARE[side];
   const free = {
     unten: { ...full, height: height * (1 - text) },
     oben: { ...full, y: height * text, height: height * (1 - text) },
@@ -154,33 +210,45 @@ function facesClear(focus: SharepicPhotoFocus, height: number, side: SharepicTex
   }[side];
   const face = faceOnCanvas(focus, placePhoto(focus, full, free));
   if (!face) return true;
-  // The box has room for hair and chin; a tenth of it under the text hides no one.
-  const slackX = face.width / 10;
-  const slackY = face.height / 10;
+  // The box has room for hair and chin: this much of it may lie under the text.
+  // More at the chin, where the box also reaches onto the neck.
+  const hair = face.height * 0.1;
+  const chin = face.height * 0.2;
+  const slackX = face.width * 0.1;
   return (
     face.x >= free.x - slackX &&
-    face.y >= free.y - slackY &&
+    face.y >= free.y - hair &&
     face.x + face.width <= free.x + free.width + slackX &&
-    face.y + face.height <= free.y + free.height + slackY
+    face.y + face.height <= free.y + free.height + chin
   );
 }
 
 function slideOffFaces(slide: SharepicSlide, spec: SharepicSpec): SharepicSlide[] {
   const bg = slide.background;
-  if (bg.kind !== 'foto' || !bg.fokus?.gesicht) return [];
+  if (bg.kind !== 'foto' || !bg.fokus) return [];
   if (slide.items.some((i) => i.type === 'steckbrief')) return [];
   const brand = brandIdFor(spec.locale, spec.brand);
   const [across, down] = sharepicSizeLabel(spec.format).split(':').map(Number) as [number, number];
   const height = (WIDTH * down) / across;
+  const quote = slide.items.length === 1 && slide.items[0]!.type === 'zitat';
+  const clear = (side: SharepicTextSide) =>
+    facesClear(
+      bg.fokus!,
+      height,
+      side,
+      quote && (side === 'unten' || side === 'oben') ? QUOTE_SHARE : TEXT_SHARE[side]
+    );
   // Top or bottom text follows `position`, side text its column.
   const beside = bg.textSeite === 'links' || bg.textSeite === 'rechts';
   const now = beside ? bg.textSeite : slide.position === 'oben' ? 'oben' : 'unten';
-  if (facesClear(bg.fokus, height, now)) return [];
+  if (!beside && clear(now)) return [];
   // The Austrian poster quote always stands at the bottom.
   const poster = brand === 'gruene-at' && slide.items.some((i) => i.type === 'zitat');
   const sides = (['unten', 'oben'] as const).filter((s) => s !== now && !(poster && s === 'oben'));
-  const side = sides.find((s) => facesClear(bg.fokus!, height, s));
+  // Also for a column no face asks for: it is half as wide and sets the type small.
+  const side = sides.find(clear);
   if (side) return [{ ...slide, position: side, background: { ...bg, textSeite: side } }];
+  if (beside && clear(now)) return [];
   // No side is free: the photo gets the upper half to itself, the text a colour.
   const panelColor =
     spec.slides.flatMap(({ background: b }) =>
@@ -188,11 +256,13 @@ function slideOffFaces(slide: SharepicSlide, spec: SharepicSpec): SharepicSlide[
     )[0] ?? SHAREPIC_BRAND_COLORS[brand][0]!;
   const { zeilenboxen: _boxes, ...plain } = slide;
   const { filename, fokus } = bg;
-  return [{ ...plain, background: { kind: 'foto-oben', filename, fokus, panelColor } }];
+  // `unten` would leave the upper half of the panel empty; a date or place needs its foot.
+  const position = slide.datum || slide.ort ? 'oben' : 'mitte';
+  return [{ ...plain, position, background: { kind: 'foto-oben', filename, fokus, panelColor } }];
 }
 
 /**
- * A first draft's text off the faces: on the other side of the photo, or, where
+ * A first draft's text off the faces and out of a needless side column: on the other side of the photo, or, where
  * the people fill it, beside the photo. The model places the text from a
  * description of the photo and does not see where the heads are.
  */
