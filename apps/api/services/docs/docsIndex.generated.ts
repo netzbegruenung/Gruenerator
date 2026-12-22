@@ -1873,7 +1873,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ergebnisse im Projekt ablegen",
     "anchor": "#ergebnisse-im-projekt-ablegen",
     "category": "Guides",
-    "text": "Bitte im geteilten Projektchat zum Beispiel „Lege die Einladung als Doc an“. Das erstellte Doc erscheint im Chat und im Projekt. Im Beispiel steht die Einladung danach unter Dateien. Für Aufgaben kannst du fragen „Welche offenen Karten gibt es auf unseren Boards?“. Der Projektchat sucht dann in den offenen Aufgaben der Projekt-Boards."
+    "text": "Bitte im geteilten Projektchat zum Beispiel „Lege die Einladung als Doc an“. Das erstellte Doc erscheint im Chat und im Projekt. Im Beispiel steht die Einladung danach im Workplace. Für Aufgaben kannst du fragen „Welche offenen Karten gibt es auf unseren Boards?“. Der Projektchat sucht dann in den offenen Aufgaben der Projekt-Boards."
   },
   {
     "url": "/docs/guides/projekte/im-projekt-chatten",
@@ -1889,7 +1889,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Mit Projektwissen arbeiten",
     "anchor": "#mit-projektwissen-arbeiten",
     "category": "Guides",
-    "text": "Die Klima-AG hat ihre Beschlüsse als Notebook geteilt und ein Rezept für Einladungen hinterlegt. Eine mögliche Anfrage lautet: Fasse die Beschlüsse aus unserem Notebook „Klima-AG – Beschlüsse“ zusammen und entwirf daraus eine Einladung zum nächsten Treffen. Nenne die Quellen für die Beschlüsse. Du kannst das Notebook auch über @ und die Datei oder den gespeicherten Text über @docs („Dokument einfügen“) auswählen. Geteilte Notebooks findest du unter Notebooks → aus deinen Projekten. Bei einer fehlenden Quelle zeigt dir der Abschnitt Dateien, ob eine Datei bereits durchsuchbar ist. Wenn ein bestimmtes Rezept gelten soll, wähle es ausdrücklich per @. In einem Projekt mit eingestelltem Landesverband kannst du auch dessen Rezepte und Wissensdatenbank verwenden."
+    "text": "Die Klima-AG hat ihre Beschlüsse als Notebook geteilt und ein Rezept für Einladungen hinterlegt. Eine mögliche Anfrage lautet: Fasse die Beschlüsse aus unserem Notebook „Klima-AG – Beschlüsse“ zusammen und entwirf daraus eine Einladung zum nächsten Treffen. Nenne die Quellen für die Beschlüsse. Du kannst das Notebook auch über @ und die Datei oder den gespeicherten Text über @docs („Dokument einfügen“) auswählen. Geteilte Notebooks findest du unter Notebooks → aus deinen Projekten. Bei einer fehlenden Quelle zeigt dir der Kontext, ob eine Datei bereits durchsuchbar ist. Wenn ein bestimmtes Rezept gelten soll, wähle es ausdrücklich per @. In einem Projekt mit eingestelltem Landesverband kannst du auch dessen Rezepte und Wissensdatenbank verwenden."
   },
   {
     "url": "/docs/guides/projekte/im-projekt-chatten",
@@ -1913,7 +1913,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Austausch: Beiträge, Kommentare und Erwähnungen",
     "anchor": "#austausch-beiträge-kommentare-und-erwähnungen",
     "category": "Guides",
-    "text": "Sobald außer dir noch andere im Projekt sind oder es bereits etwas zu besprechen gibt, erscheint unter den Chats der Abschnitt Austausch. Dort schreibst du über + Beiträge, teilst Inhalte mit einer Notiz und kommentierst. Suchen kannst du im Austausch über „…“ → „Im Austausch suchen“. Klicke auf + neben Austausch. Der Beitragseditor öffnet sich. Schreibe deinen Text, hänge bei Bedarf über „Dateien“ Anhänge an und klicke auf „Posten“. Ein Beitrag darf bis zu 5.000 Zeichen und zehn Dateien mit jeweils höchstens 25 MiB enthalten; auch ein Beitrag nur mit Dateien ist möglich. Über „Aus meinen Inhalten“ hängst du einen vorhandenen Inhalt an deinen Entwurf. Mit „Posten“ veröffentlichst du ihn im Austausch. Über die Sprechblase unter einem Beitrag öffnest du die Kommentare. Schreibe ins Feld „Kommentieren …“ und klicke auf „Senden“. Auf vorhandene Kommentare kannst du antworten; Antworten werden als Thread zusammengefasst. Kommentare dürfen bis zu 2.000 Zeichen enthalten. Über das Stecknadel-Symbol können Admins bis zu drei Einträge anheften. Eine weitere Anheftung löst die älteste. Angeheftete Einträge stehen im Austausch oben."
+    "text": "Sobald außer dir noch andere im Projekt sind oder es bereits etwas zu besprechen gibt, erscheint auf der Projektseite das Widget Austausch. Dort schreibst du Beiträge, teilst Inhalte mit einer Notiz und kommentierst. Suchen kannst du im Austausch über „…“ → „Im Austausch suchen“. Klicke im Widget Austausch auf „Neuer Beitrag“. Der Beitragseditor öffnet sich. Schreibe deinen Text, hänge bei Bedarf über „Dateien“ Anhänge an und klicke auf „Posten“. Ein Beitrag darf bis zu 5.000 Zeichen und zehn Dateien mit jeweils höchstens 25 MiB enthalten; auch ein Beitrag nur mit Dateien ist möglich. Über „Aus meinen Inhalten“ hängst du einen vorhandenen Inhalt an deinen Entwurf. Mit „Posten“ veröffentlichst du ihn im Austausch. Über die Sprechblase unter einem Beitrag öffnest du die Kommentare. Schreibe ins Feld „Kommentieren …“ und klicke auf „Senden“. Auf vorhandene Kommentare kannst du antworten; Antworten werden als Thread zusammengefasst. Kommentare dürfen bis zu 2.000 Zeichen enthalten. Über das Stecknadel-Symbol können Admins bis zu drei Einträge anheften. Eine weitere Anheftung löst die älteste. Angeheftete Einträge stehen im Austausch oben."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -1929,7 +1929,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Cloud-Quellen verbinden (experimentell)",
     "anchor": "#cloud-quellen-verbinden-experimentell",
     "category": "Guides",
-    "text": "Als Admin eines Projekts kannst du Dateien aus einer Ablage mit dem Projekt verbinden. Sie erscheinen im Kontext und bleiben aktuell. Klicke in der Karte Cloud auf „Hinzufügen“ und wähle eine Quelle. Über „Wolke-Ordner …“ fügst du den Freigabelink eines Nextcloud-Ordners ein. Den Link bekommst du in der Wolke über „Teilen“ und „Link kopieren“. Neue Dateien im Ordner kommen von selbst dazu, gelöschte verschwinden aus dem Projekt. Pro Ordner werden höchstens 200 Dateien übernommen; bei einem großen Ordner kommen sie über mehrere Abgleiche herein. In der App heißt der Knopf „+ Ordner“. Über „Dateien aus Google Drive …“ wählst du im Google-Dateiwähler eine oder mehrere Dateien aus. Dafür muss Google Drive in den Einstellungen unter Konnektoren verbunden sein. Der Grünerator darf in Google Drive nur ausgewählte Dateien lesen, keine ganzen Ordner. Neue Dateien musst du deshalb selbst nachwählen. Geänderte Dateien liest er neu ein. Gelöschte Dateien und solche, die du ihm entziehst, verschwinden aus dem Projekt. Dieser Weg geht nur im Browser, nicht in der App. Der Grünerator gleicht jede Quelle einmal pro Stunde ab. Gelesen wird mit dem Zugang der Person, die die Quelle verbunden hat."
+    "text": "Als Admin eines Projekts kannst du Dateien aus einer Ablage mit dem Projekt verbinden. Sie erscheinen im Kontext und bleiben aktuell. Hole dafür über „Widgets anpassen“ das Widget Cloud auf die Seite, klicke dort auf „Hinzufügen“ und wähle eine Quelle. Über „Wolke-Ordner …“ fügst du den Freigabelink eines Nextcloud-Ordners ein. Den Link bekommst du in der Wolke über „Teilen“ und „Link kopieren“. Neue Dateien im Ordner kommen von selbst dazu, gelöschte verschwinden aus dem Projekt. Pro Ordner werden höchstens 200 Dateien übernommen; bei einem großen Ordner kommen sie über mehrere Abgleiche herein. In der App heißt der Knopf „+ Ordner“. Über „Dateien aus Google Drive …“ wählst du im Google-Dateiwähler eine oder mehrere Dateien aus. Dafür muss Google Drive in den Einstellungen unter Konnektoren verbunden sein. Der Grünerator darf in Google Drive nur ausgewählte Dateien lesen, keine ganzen Ordner. Neue Dateien musst du deshalb selbst nachwählen. Geänderte Dateien liest er neu ein. Gelöschte Dateien und solche, die du ihm entziehst, verschwinden aus dem Projekt. Dieser Weg geht nur im Browser, nicht in der App. Der Grünerator gleicht jede Quelle einmal pro Stunde ab."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -1937,7 +1937,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Cloud-Quellen verbinden (experimentell)",
     "anchor": "#cloud-quellen-verbinden-experimentell",
     "category": "Guides",
-    "text": "Verlässt sie das Projekt, pausiert der Abgleich, und die schon eingelesenen Dateien bleiben. Über das Menü an der Zeile kannst du „Jetzt abgleichen“ oder die Quelle „Trennen“. In der Wolke oder in Google Drive ändert keiner der beiden Schritte etwas."
+    "text": "Gelesen wird mit dem Zugang der Person, die die Quelle verbunden hat. Verlässt sie das Projekt, pausiert der Abgleich, und die schon eingelesenen Dateien bleiben. Über das Menü an der Zeile kannst du „Jetzt abgleichen“ oder die Quelle „Trennen“. In der Wolke oder in Google Drive ändert keiner der beiden Schritte etwas."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -1977,7 +1977,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Menschen einladen",
     "anchor": "#menschen-einladen",
     "category": "Guides",
-    "text": "Du kannst jederzeit einladen, auch wenn du das Projekt zunächst allein genutzt hast. Öffne oben rechts auf der Projektseite das Drei-Punkte-Menü „Projektoptionen“ und wähle „Per E-Mail einladen“. Den Eintrag sehen nur Admins. Gib im Dialog „Einladen“ E-Mail-Adressen ein (Platzhalter: name@beispiel.de) und bestätige jede mit Enter oder einem Komma. Eingeladene erhalten eine E-Mail mit einem Beitrittslink zu diesem Projekt. Klicke auf „Einladen“, um die E-Mails zu verschicken. Wenn du die Einladung selbst verschicken möchtest, öffne Projektoptionen → Einladungslink kopieren. Im selben Menü öffnet „Mitglieder (Anzahl)“ die Mitgliederliste. In einem archivierten Projekt kannst du nicht einladen."
+    "text": "Du kannst jederzeit einladen, auch wenn du das Projekt zunächst allein genutzt hast. Klicke oben rechts auf der Projektseite auf „Einladen“ und wähle „Per E-Mail einladen“. Den Knopf sehen nur Admins. Gib im Dialog „Einladen“ E-Mail-Adressen ein (Platzhalter: name@beispiel.de) und bestätige jede mit Enter oder einem Komma. Eingeladene erhalten eine E-Mail mit einem Beitrittslink zu diesem Projekt. Klicke auf „Einladen“, um die E-Mails zu verschicken. Wenn du die Einladung selbst verschicken möchtest, wähle Einladen → Einladungslink kopieren. Ein Klick auf die Profilbilder daneben öffnet die Mitgliederliste. In einem archivierten Projekt kannst du nicht einladen."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -2001,7 +2001,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was in einem Projekt liegt",
     "anchor": "#was-in-einem-projekt-liegt",
     "category": "Guides",
-    "text": "Auf der Projektseite stehen Chats, Anweisungen, Notebooks, Dateien und Rezepte. Austausch zeigt Beiträge und Kommentare. Wenn du Geplante Aufgaben unter Einstellungen → Allgemein aktiviert hast, findest du deine wiederkehrenden Aufgaben in der Karte Wiederkehrend. Über Hinzufügen legst du dort eine Aufgabe für das Projekt an."
+    "text": "Unter dem Feld für einen neuen Chat stehen die Bereiche des Projekts als Widgets. Workplace sammelt alles, was ihr gemeinsam erstellt habt: Dokumente, Tabellen, Präsentationen, Boards, Bilder und Videos. Aktivität zeigt, was zuletzt passiert ist. Projektwissen enthält Anweisungen, Kontext und Rezepte. Dazu kommen Austausch, Gedächtnis, Aufgaben und Chats. Ein Klick auf den Titel öffnet einen Bereich ganz; „Übersicht“ in der Kopfleiste führt zurück. Wenn du Geplante Aufgaben unter Einstellungen → Allgemein aktiviert hast, kannst du das Widget Wiederkehrend dazunehmen und dort über Hinzufügen eine Aufgabe für das Projekt anlegen."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -2017,7 +2017,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Kein „Einladen“-Knopf? Dann bist du kein Admin des Projekts, das Projekt ist archiviert, oder es ist das System-Projekt „Grünerator“. Kein Abschnitt „Austausch“? Er erscheint erst, wenn außer dir jemand im Projekt ist oder es Beiträge gibt. Lade zuerst jemanden ein. Notebooks fehlen im Auswahlfenster? Es zeigt nur Inhalte, die dir gehören. Erstelle dafür zuerst ein Notebook. „Hinzufügen“ fehlt? Im System-Projekt „Grünerator“ dürfen nur Instanz-Admins Inhalte teilen und Beiträge schreiben. In allen anderen Projekten dürfen Mitglieder Inhalte hinzufügen. Entfernen können sie ihre eigenen Freigaben. Projekt-Admins können auch Freigaben anderer entfernen."
+    "text": "Kein „Einladen“-Knopf? Dann bist du kein Admin des Projekts, das Projekt ist archiviert, oder es ist das System-Projekt „Grünerator“. Kein „Austausch“? Er erscheint erst, wenn außer dir jemand im Projekt ist oder es Beiträge gibt. Lade zuerst jemanden ein. Notebooks fehlen im Auswahlfenster? Es zeigt nur Inhalte, die dir gehören. Erstelle dafür zuerst ein Notebook. „Hinzufügen“ fehlt? Im System-Projekt „Grünerator“ dürfen nur Instanz-Admins Inhalte teilen und Beiträge schreiben. In allen anderen Projekten dürfen Mitglieder Inhalte hinzufügen. Entfernen können sie ihre eigenen Freigaben. Projekt-Admins können auch Freigaben anderer entfernen."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Widgets anpassen",
+    "anchor": "#widgets-anpassen",
+    "category": "Guides",
+    "text": "Am Computer ordnest du die Projektseite so an, wie du sie brauchst. Das gilt nur für dich; andere Mitglieder sehen weiter ihre eigene Anordnung. Auf dem Handy und in der App gilt dieselbe Reihenfolge. Klicke über den Widgets auf „Widgets anpassen“. Ziehe ein Widget an die gewünschte Stelle. Der grüne Pfeil schiebt es in die andere Spalte; mit den Pfeiltasten auf diesem Knopf geht es auch ohne Maus. Mit dem Minus entfernst du ein Widget, mit „Hinzufügen“ holst du es zurück. Der Inhalt bleibt dabei erhalten. Zur Auswahl stehen auch Cloud und Mitglieder. Klicke auf „Fertig“. Gespeichert wird jede Änderung sofort. „Standard wiederherstellen“ nimmt deine Anpassung zurück. Projekt-Admins können ihre Anordnung „Als Standard fürs Projekt speichern“. Sie gilt dann für alle, die selbst nichts angepasst haben."
   },
   {
     "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
