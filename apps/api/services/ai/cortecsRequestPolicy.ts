@@ -80,7 +80,13 @@ const log = createLogger('cortecsRequestPolicy');
  * Schalter (`enable_thinking`) setzt nur der Denk-Strom, Messreihe in
  * openAiReasoningStream.ts.
  */
-const REASONING_OFF_MODELS: ReadonlySet<string> = new Set(['gemma-4-26b-a4b-it', 'kolibri-1']);
+const REASONING_OFF_MODELS: ReadonlySet<string> = new Set([
+  'gemma-4-26b-a4b-it',
+  'kolibri-1',
+  // Denkt ungefragt; `none` nimmt Nebius an (22.12.2026: 0 Denk-Tokens, 0,5 s
+  // statt 1,0 s). Wer denken will, nimmt den Denk-Strom (openAiReasoningStream.ts).
+  'inkling-2-small',
+]);
 
 /**
  * Cortecs-Modelle, deren Unteranbieter `response_format: {type:'json_object'}`
@@ -102,6 +108,44 @@ const JSON_OBJECT_REJECTED_MODELS: ReadonlySet<string> = new Set(['kolibri-1']);
 const FORCED_TOOL_AS_JSON_SCHEMA_MODELS: ReadonlySet<string> = new Set(['kolibri-1']);
 
 /**
+ * Cortecs-Modelle, deren Unteranbieter je Zeichenkette nur EINE Art von Grenze
+ * annimmt. Nebius (xgrammar) antwortet sonst mit HTTP 400 auf die GANZE
+ * Anfrage: „constraints pattern, minLength/maxLength cannot be enforced
+ * together“, ebenso `format` mit `pattern` und `format` mit Länge (gemessen
+ * 22.12.2026). Im Katalog trifft das z. B. `site_bearbeiten.contact_email`.
+ */
+const SINGLE_STRING_CONSTRAINT_MODELS: ReadonlySet<string> = new Set(['inkling-2-small']);
+
+/** Felder, unter denen Daten stehen und kein Schema. */
+const SCHEMA_DATA_KEYS: ReadonlySet<string> = new Set(['enum', 'const', 'default', 'examples']);
+
+/**
+ * Lässt je Knoten nur eine Grenze stehen: `format` vor `pattern` vor Länge. Die
+ * gestrichenen prüft weiter das Zod-Schema des Werkzeugs beim Aufruf.
+ *
+ * Die Typprüfung ist nötig: unter `properties` sind `format` und `pattern`
+ * Feldnamen mit einem Schema dahinter, keine Grenzen.
+ */
+function keepOneStringConstraint(node: unknown): void {
+  if (Array.isArray(node)) {
+    node.forEach(keepOneStringConstraint);
+    return;
+  }
+  if (typeof node !== 'object' || node === null) return;
+  const schema = node as Record<string, unknown>;
+  const hasFormat = typeof schema.format === 'string';
+  const hasPattern = typeof schema.pattern === 'string';
+  if (hasFormat && hasPattern) delete schema.pattern;
+  if (hasFormat || hasPattern) {
+    if (typeof schema.minLength === 'number') delete schema.minLength;
+    if (typeof schema.maxLength === 'number') delete schema.maxLength;
+  }
+  for (const [key, value] of Object.entries(schema)) {
+    if (!SCHEMA_DATA_KEYS.has(key)) keepOneStringConstraint(value);
+  }
+}
+
+/**
  * Die Unterauftragnehmer, die Zero Data Retention führen UND in der EU/im EWR
  * ansässig und reguliert sind — nach der DPA-Tabelle vom 11.08.2026.
  *
@@ -109,7 +153,7 @@ const FORCED_TOOL_AS_JSON_SCHEMA_MODELS: ReadonlySet<string> = new Set(['kolibri
  * (Drittlandtransfer über das EU-US Data Privacy Framework).
  *
  * Die Kurznamen sind Cortecs' interne Kennungen, nicht die Firmennamen der
- * DPA. Belegt sind bislang `scaleway`, `mistral`, `infercom`, `ovh` (aus
+ * DPA. Belegt sind bislang `scaleway`, `mistral`, `infercom`, `ovh`, `nebius` (aus
  * Antwort-Headern) und `aki` (aus einer 404-Fehlermeldung); der Rest ist aus
  * dem Firmennamen abgeleitet. Ein daneben geratener Name ist für die ANFRAGE
  * folgenlos (Cortecs ignoriert ihn), für die PRÜFUNG aber nicht: taucht er im
@@ -223,6 +267,10 @@ export const cortecsFetchWithPolicy: typeof fetch = async (input, init) => {
           delete parsed.response_format;
         }
         if (isChat) forcedTool = forcedToolAsJsonSchema(parsed, FORCED_TOOL_AS_JSON_SCHEMA_MODELS);
+        if (isChat && SINGLE_STRING_CONSTRAINT_MODELS.has(parsed.model)) {
+          keepOneStringConstraint(parsed.tools);
+          keepOneStringConstraint(parsed.response_format);
+        }
         // Die dokumentierte Weisung nach DPA 2.11. `eu_native` und
         // `allow_zero_data_retention` sind Cortecs' eigene Filter, die
         // Positivliste ist die engere Aussage darüber.

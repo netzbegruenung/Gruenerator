@@ -355,6 +355,12 @@ const MODEL_ENERGY: Readonly<Record<string, EnergyCoefficients>> = {
   'mistral-5-nano': {
     ...BOUND_CEILING,
   },
+  // Wahl hinter Ultra seit 22.12.2026 (Cortecs → Nebius), ungemessen. `nebius`
+  // hat bewusst keine Netz- und PUE-Zeile: das Land ist nicht genannt, es gelten
+  // die europäischen Mittelwerte.
+  'inkling-2-small': {
+    ...BOUND_CEILING,
+  },
 };
 
 /**

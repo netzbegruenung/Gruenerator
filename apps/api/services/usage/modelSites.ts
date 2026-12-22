@@ -120,8 +120,8 @@ export const AI_PROVIDERS: readonly ProviderFacts[] = [
     ],
   },
   {
-    // `location: FR`, `provider_id: melious` für `:eco` (3 von 3), `:balanced`
-    // und `amazon-ergo` (gemessen 20.12.2026) — nicht Berget. In Frankreich vermittelt Melious an OVHcloud
+    // `location: FR`, `provider_id: melious` für `:eco` (3 von 3) und `:balanced`
+    // (gemessen 20.12.2026) — nicht Berget. In Frankreich vermittelt Melious an OVHcloud
     // (Roubaix, WUE 0,29) oder Scaleway (DC5, 0,214) — welcher, nennt es nicht.
     id: 'melious',
     name: 'Melious',
@@ -165,6 +165,27 @@ export const AI_PROVIDERS: readonly ProviderFacts[] = [
     wueKind: 'published',
     sources: ['https://infercom.ai/de/technology/', 'https://infercom.ai/de/trust/'],
   },
+  {
+    // Upstream von Cortecs (`x-cortecs-provider: nebius`, gemessen 22.12.2026).
+    // Welches Rechenzentrum rechnet, nennt weder Cortecs noch Nebius („Nebius
+    // places each model where it has capacity for it“). Die veröffentlichten
+    // Werte (PUE 1,13 und WUE 0,018) gelten nur für Finnland, also keine Note.
+    id: 'nebius',
+    name: 'Nebius',
+    seat: 'NL',
+    regions: [],
+    grid: null,
+    gridSource: 'Nebius nennt das Land nicht',
+    pue: null,
+    pueSource: null,
+    cooling: 'Außenluft und geschlossene Flüssigkühlung (eigene Rechenzentren)',
+    wue: null,
+    wueKind: 'unknown',
+    sources: [
+      'https://nebius.com/sustainability',
+      'https://docs.tokenfactory.nebius.com/public-serverless',
+    ],
+  },
 ];
 
 /** Welcher Anbieter je `<stufe>:<variante>` rechnet. */
@@ -175,7 +196,7 @@ export const MODEL_PROVIDER: Readonly<Record<string, string>> = {
   'gruenerator-speed:mistral-nano': 'mistral',
   'gruenerator-speed:gemma-speed': 'infercom',
   'gruenerator-ultra:mistral-flash': 'mistral',
-  'gruenerator-ultra:amazon-ergo': 'melious',
+  'gruenerator-ultra:inkling-small': 'nebius',
 };
 
 interface ComputeFacts {
@@ -260,14 +281,17 @@ export const MODEL_COMPUTE: Readonly<Record<string, ComputeFacts>> = {
     kind: 'unknown',
     sources: ['https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview'],
   },
-  // 1,1 Billionen, 55 Mrd. aktiv (256 Experten, 8 aktiv + 1 geteilt). Die
-  // Hugging-Face-Gewichte sind 8 Bit; was Melious serviert, nennt es nicht.
-  'gruenerator-ultra:amazon-ergo': {
-    activeB: 55,
-    totalB: 1100,
-    precision: 'FP8',
+  // MoE, „594B total, 17B active“ (384 Experten, 8 aktiv). Die Gewichte sind
+  // nativ NVFP4; was Nebius serviert, nennen weder Nebius noch Cortecs.
+  'gruenerator-ultra:inkling-small': {
+    activeB: 17,
+    totalB: 594,
+    precision: 'NVFP4',
     kind: 'assumed',
-    sources: ['https://huggingface.co/Amazon-FMR/Ergo', 'https://melious.ai/de/models/amazon-ergo'],
+    sources: [
+      'https://huggingface.co/thinkingmachines/Inkling-2-Small',
+      'https://cortecs.ai/models/inkling-2-small',
+    ],
   },
 };
 

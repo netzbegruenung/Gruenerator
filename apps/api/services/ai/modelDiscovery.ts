@@ -69,6 +69,10 @@ const MODEL_METADATA: Record<string, { name: string; reasoning: boolean; vision:
   // hat also ein anderes, ungenanntes Modell gelesen. Bild-Züge gehen an
   // VISION_MODEL.
   'deepseek-v4.1-flash': { name: 'DeepSeek V4.1 Flash', reasoning: true, vision: false },
+  // Ultra-Variante über Cortecs (Nebius). `reasoning: false` wie bei Gemma: der
+  // SDK-Pfad schaltet das Denken ab (cortecsRequestPolicy.ts). `vision: true`
+  // gemessen 22.12.2026, drei einfarbige PNG als data-URL, 3/3 richtig, 0,5 s.
+  'inkling-2-small': { name: 'Inkling 2 Small', reasoning: false, vision: true },
   // Gemma 4 als MoE mit 4B aktiven Parametern — früher die `heavy`-Stufe,
   // direkt bei Scaleway (als direkter Anbieter seit 01.10.2026 entfernt).
   // `reasoning: true`, weil es standardmässig denkt; Vision laut Modellkarte.
