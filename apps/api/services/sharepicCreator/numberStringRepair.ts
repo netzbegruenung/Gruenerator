@@ -8,6 +8,21 @@ const INDEX = /^\d+$/;
  */
 const FIGURE = /^-?\d+(?:,\d+|\.(?!\d{3}$)\d+)?$/;
 
+/** Reads a quoted number and notes its path; anything `pattern` does not match stays. */
+function readNumber(value: unknown, path: string, pattern: RegExp, repairs: string[]): unknown {
+  if (typeof value !== 'string') return value;
+  const text = value.trim();
+  if (!pattern.test(text)) return value;
+  repairs.push(path);
+  return Number(text.replace(',', '.'));
+}
+
+/** An accent is one line index or a list of them. */
+const readAkzent = (akzent: unknown, path: string, repairs: string[]): unknown =>
+  Array.isArray(akzent)
+    ? akzent.map((a: unknown, k) => readNumber(a, `${path}.${k}`, INDEX, repairs))
+    : readNumber(akzent, path, INDEX, repairs);
+
 /**
  * The model quotes a number the tool schema types as one: `"akzent": "1"`,
  * `"wert": "14,1"` (live 18.12.2026 on Cortecs, #6720). The validation error only
@@ -19,18 +34,11 @@ const FIGURE = /^-?\d+(?:,\d+|\.(?!\d{3}$)\d+)?$/;
 export function repairNumberStrings(input: unknown): { input: unknown; repairs: string[] } {
   if (!isRecord(input) || !Array.isArray(input.slides)) return { input, repairs: [] };
   const repairs: string[] = [];
-  const read = (value: unknown, path: string, pattern: RegExp): unknown => {
-    if (typeof value !== 'string') return value;
-    const text = value.trim();
-    if (!pattern.test(text)) return value;
-    repairs.push(path);
-    return Number(text.replace(',', '.'));
-  };
   const readEach = (list: unknown, path: string, key: string): unknown =>
     Array.isArray(list)
       ? list.map((entry: unknown, i) =>
           isRecord(entry) && key in entry
-            ? { ...entry, [key]: read(entry[key], `${path}.${i}.${key}`, FIGURE) }
+            ? { ...entry, [key]: readNumber(entry[key], `${path}.${i}.${key}`, FIGURE, repairs) }
             : entry
         )
       : list;
@@ -41,10 +49,7 @@ export function repairNumberStrings(input: unknown): { input: unknown; repairs: 
       if (!isRecord(item)) return item;
       const at = `slides.${s}.items.${i}`;
       if (item.type === 'headline' && 'akzent' in item) {
-        const akzent = Array.isArray(item.akzent)
-          ? item.akzent.map((a: unknown, k) => read(a, `${at}.akzent.${k}`, INDEX))
-          : read(item.akzent, `${at}.akzent`, INDEX);
-        return { ...item, akzent };
+        return { ...item, akzent: readAkzent(item.akzent, `${at}.akzent`, repairs) };
       }
       if (item.type === 'diagramm') {
         return { ...item, werte: readEach(item.werte, `${at}.werte`, 'wert') };
@@ -58,4 +63,23 @@ export function repairNumberStrings(input: unknown): { input: unknown; repairs: 
     return { ...slide, items };
   });
   return repairs.length ? { input: { ...input, slides }, repairs } : { input, repairs };
+}
+
+/**
+ * The same quoting in the review's patch (live 22.12.2026 on Cortecs, #6872):
+ * `"slide": "0"` cost the whole correction. A patch op holds indices only.
+ */
+export function repairPatchNumbers(input: unknown): { input: unknown; repairs: string[] } {
+  if (!isRecord(input) || !Array.isArray(input.patch)) return { input, repairs: [] };
+  const repairs: string[] = [];
+  const patch = input.patch.map((op: unknown, i) => {
+    if (!isRecord(op)) return op;
+    const read = { ...op };
+    for (const key of ['slide', 'item']) {
+      if (key in op) read[key] = readNumber(op[key], `patch.${i}.${key}`, INDEX, repairs);
+    }
+    if ('akzent' in op) read.akzent = readAkzent(op.akzent, `patch.${i}.akzent`, repairs);
+    return read;
+  });
+  return repairs.length ? { input: { ...input, patch }, repairs } : { input, repairs };
 }
