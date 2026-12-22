@@ -16,7 +16,13 @@ import { renderHtmlDocument } from '../../canvasRender/canvasRenderService.js';
 import { FREEHAND_HEIGHTS, FREEHAND_WIDTH, type FreehandVorgaben } from './brief.js';
 import { measureSlide } from './measure.js';
 import { addLogo, buildDocument, PALETTE, type FreehandLocale } from './page.js';
-import { findPhoto, loadStockPhoto, photoQueries, type FreehandPhoto } from './photos.js';
+import {
+  findPhoto,
+  loadStockPhoto,
+  photoQueries,
+  withoutQuery,
+  type FreehandPhoto,
+} from './photos.js';
 import { CHECK_SYSTEM, drawSystem } from './prompt.js';
 import { sanitizeSlide, type Sanitized } from './sanitize.js';
 import { checkTexts, textNotes } from './textCheck.js';
@@ -148,9 +154,7 @@ export async function drawFreehand(order: FreehandOrder): Promise<FreehandDrawin
           } else
             notes.push(`Kein Foto für „${query}“ gefunden: nimm andere Suchwörter oder keines`);
         }
-        for (const [, ref] of clean.html.matchAll(/src="(foto:\d)"/g)) {
-          if (!bytes[ref!] && !notes.length) notes.push(`${ref} hat keine Foto-Zeile`);
-        }
+        notes.push(...withoutQuery(clean.html, source).map((ref) => `${ref} hat keine Foto-Zeile`));
         const rendered = await renderHtmlDocument({
           html: await buildDocument(clean, order.locale, height, bytes),
           width: FREEHAND_WIDTH,

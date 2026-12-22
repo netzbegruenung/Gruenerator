@@ -17,7 +17,7 @@ vi.mock('../catalog.js', () => ({
 let bytes: Buffer;
 vi.mock('../cutOut.js', () => ({ loadSource: async () => bytes }));
 
-const { findPhoto } = await import('./photos.js');
+const { findPhoto, withoutQuery } = await import('./photos.js');
 
 beforeAll(async () => {
   bytes = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#888' } })
@@ -40,4 +40,9 @@ describe('findPhoto', () => {
     expect(await findPhoto('soup')).toBeNull();
     expect(trackDownload).not.toHaveBeenCalled();
   });
+});
+
+it('names every photo that has no line, each once', () => {
+  const html = '<img src="foto:1"><img src="foto:2"><img src="foto:3"><img src="foto:3">';
+  expect(withoutQuery(html, `<!-- foto 1: soup bowl -->${html}`)).toEqual(['foto:2', 'foto:3']);
 });

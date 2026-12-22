@@ -107,3 +107,10 @@ export async function photoCredits(filenames: readonly string[]): Promise<string
   );
   return [...new Set(credits.filter((c): c is string => c !== null))];
 }
+
+/** The photos a slide shows without a line that says what to look for. */
+export function withoutQuery(html: string, source: string): string[] {
+  const named = new Set([...photoQueries(source)].map(([ref]) => ref));
+  const shown = new Set([...html.matchAll(/src="(foto:\d)"/g)].map((m) => m[1]!));
+  return [...shown].filter((ref) => !named.has(ref));
+}
