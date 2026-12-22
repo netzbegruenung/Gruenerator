@@ -16,6 +16,7 @@ import { mountAdminContentSyncContractRouter } from './routes/admin/adminContent
 import { mountAdminOffboardingContractRouter } from './routes/admin/adminOffboardingContractRouter.js';
 import { mountAdminRenderBenchmarkContractRouter } from './routes/admin/adminRenderBenchmarkContractRouter.js';
 import { mountAdminReportsContractRouter } from './routes/admin/adminReportsContractRouter.js';
+import { mountAdminSharepicQualityContractRouter } from './routes/admin/adminSharepicQualityContractRouter.js';
 import { mountAdminStatsContractRouter } from './routes/admin/adminStatsContractRouter.js';
 import { mountAdminSupportContractRouter } from './routes/admin/adminSupportContractRouter.js';
 import { mountAdminWrappedContractRouter } from './routes/admin/adminWrappedContractRouter.js';
@@ -1046,6 +1047,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   mountAdminReportsContractRouter(app);
   app.use('/api/auth/admin/render-benchmark', requireAuth);
   mountAdminRenderBenchmarkContractRouter(app);
+  app.use('/api/auth/admin/sharepic-quality', requireAuth);
+  mountAdminSharepicQualityContractRouter(app);
   // Support-Chat, admin side: same pattern, requireInstanceAdmin per handler.
   app.use('/api/auth/admin/support', requireAuth);
   mountAdminSupportContractRouter(app);

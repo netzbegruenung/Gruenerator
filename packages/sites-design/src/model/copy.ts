@@ -19,6 +19,7 @@ export function siteCopy(locale: SupportedLocale) {
     textDefault: 'Textabschnitt',
     quoteHeading: 'Zitat',
     calloutDefault: 'Aufruf',
+    chatDefault: 'Frag mich',
     highlightsDefault: 'Wofür ich stehe',
     milestonesDefault: 'Was ich erreicht habe',
     faqDefault: 'Fragen und Antworten',

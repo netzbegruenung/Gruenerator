@@ -284,6 +284,13 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     icon: TriangleAlert,
     group: 'attention',
   },
+  chatbot_attention: {
+    label: 'Chatbot braucht dich',
+    description:
+      'Wenn ein Chatbot sein Tageslimit erreicht oder viele Antworten nicht geholfen haben',
+    icon: TriangleAlert,
+    group: 'attention',
+  },
   video_ai_ready: {
     label: 'KI-Schnitt fertig',
     description: 'Wenn dein KI-Schnitt zur Vorschau bereitsteht',

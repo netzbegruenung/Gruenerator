@@ -100,3 +100,57 @@ export async function consumeVisitorVote(
     return 'unavailable';
   }
 }
+
+/**
+ * Probefragen der Inhaber*in im Editor: je Person, nicht je Chatbot, damit mehrere Chatbots keine
+ * eigenen Kontingente ergeben. Wie bei Besucherfragen fail-closed ohne Redis.
+ */
+export async function consumeOwnerTrial(
+  userId: string,
+  now: Date = new Date()
+): Promise<'ok' | 'minute' | 'day' | 'unavailable'> {
+  if (!redisClient.isReady) return 'unavailable';
+  try {
+    const minute = Math.floor(now.getTime() / 60_000);
+    const perMinute = await bump(`chatbot:trial:${userId}:m:${minute}`, 65);
+    if (perMinute > SITE_CHATBOT_LIMITS.trialsPerMinute) return 'minute';
+    const perDay = await bump(`chatbot:trial:${userId}:d:${berlinDay(now)}`, 26 * 60 * 60);
+    return perDay > SITE_CHATBOT_LIMITS.trialsPerDay ? 'day' : 'ok';
+  } catch (err) {
+    log.warn('[siteChatbotLimits] Redis error, refusing trial:', err);
+    return 'unavailable';
+  }
+}
+
+/**
+ * Ein Platz unter den gleichzeitig laufenden Antworten eines Chatbots (`runningPerBot`). Wer einen
+ * bekommt, gibt ihn mit `releaseBotSlot` zurück, sobald die Antwort steht oder abbricht; der Zähler
+ * verfällt nach zwei Minuten von selbst, falls ein Prozess dazwischen stirbt. Fail-closed wie die
+ * übrigen Grenzen.
+ */
+const RUNNING_TTL_SECONDS = 120;
+
+const runningKey = (chatbotId: string) => `chatbot:${chatbotId}:running`;
+
+export async function acquireBotSlot(chatbotId: string): Promise<'ok' | 'busy' | 'unavailable'> {
+  if (!redisClient.isReady) return 'unavailable';
+  try {
+    const key = runningKey(chatbotId);
+    const running = await redisClient.incr(key);
+    await redisClient.expire(key, RUNNING_TTL_SECONDS);
+    if (running <= SITE_CHATBOT_LIMITS.runningPerBot) return 'ok';
+    await redisClient.decr(key);
+    return 'busy';
+  } catch (err) {
+    log.warn('[siteChatbotLimits] Redis error, refusing question:', err);
+    return 'unavailable';
+  }
+}
+
+export async function releaseBotSlot(chatbotId: string): Promise<void> {
+  try {
+    await redisClient.decr(runningKey(chatbotId));
+  } catch (err) {
+    log.warn('[siteChatbotLimits] could not release a running slot:', err);
+  }
+}

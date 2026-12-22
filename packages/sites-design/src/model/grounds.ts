@@ -31,6 +31,7 @@ const GROUNDS: Record<SitePart, Record<SiteVariant, SiteGround>> = {
   socialFeed: { dunkel: 'surface', hell: 'paper', leuchtend: 'surface' },
   contact: { dunkel: 'deep', hell: 'surface', leuchtend: 'vivid' },
   posts: { dunkel: 'surface', hell: 'surface', leuchtend: 'paper' },
+  chat: { dunkel: 'surface', hell: 'surface', leuchtend: 'paper' },
   footer: { dunkel: 'deeper', hell: 'deep', leuchtend: 'deeper' },
 };
 

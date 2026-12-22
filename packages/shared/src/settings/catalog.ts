@@ -182,6 +182,15 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
       'Ausdrückliche Einwilligung nach Art. 9 DSGVO, weil sich aus deinen Eingaben politische Meinungen ergeben können',
     platforms: BOTH,
   },
+  {
+    // Web-only for now: the question comes up in the web chat, so the place to
+    // change it is there too. The app neither asks nor changes it.
+    id: 'datenschutz.sharepic-qualitaet',
+    tab: 'datenschutz',
+    title: 'Sharepics zur Qualitätskontrolle',
+    description:
+      'Kopien deiner Chat-Sharepics ohne Gesichter, nur für die Admins sichtbar und ohne deinen Namen, 90 Tage lang. Ausschalten löscht alle Kopien',
+  },
   // „Deine Daten": was gespeichert ist, was geteilt ist, und es mitnehmen
   // (Art. 15/20 DSGVO). Nur der Export auch in der App: wer nur die App nutzt,
   // braucht einen Weg, seine Daten mitzunehmen (#6709).

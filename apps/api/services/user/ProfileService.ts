@@ -206,6 +206,11 @@ class ProfileService {
         const raw = updateData.ai_consent_at;
         setValues.ai_consent_at = raw ? new Date(raw as string) : null;
       }
+      // Nullable on purpose (null = not asked yet), so not in the boolean list above.
+      if (updateData.sharepic_quality_consent !== undefined) {
+        setValues.sharepic_quality_consent = updateData.sharepic_quality_consent as boolean | null;
+        setValues.sharepic_quality_consent_at = new Date();
+      }
 
       const rows = await db
         .update(profiles)

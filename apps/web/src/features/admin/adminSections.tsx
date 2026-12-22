@@ -11,6 +11,7 @@ import {
   FiGift,
   FiGlobe,
   FiGrid,
+  FiImage,
   FiInbox,
   FiKey,
   FiLayers,
@@ -213,6 +214,16 @@ export const ADMIN_SECTIONS = [
     description:
       'Was eine Chat-Frage an Strom und CO₂ kostet, wie viele Modellaufrufe sie auslöst und wie viel vom Prompt aus dem Cache kommt. Nur Summen, keine Personen.',
     ...lazySection(() => import('./tabs/EnergyTab')),
+  },
+  {
+    id: 'sharepic-qualitaet',
+    group: 'daten',
+    label: 'Sharepic-Qualität',
+    icon: FiImage,
+    title: 'Sharepic-Qualität',
+    description:
+      'Chat-Sharepics, die Personen zur Qualitätskontrolle freigegeben haben. Ohne Namen, ohne Gesichter, höchstens 90 Tage.',
+    ...lazySection(() => import('./tabs/SharepicQualityTab')),
   },
   {
     id: 'friends',

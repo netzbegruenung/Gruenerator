@@ -158,6 +158,14 @@ interface AgentState {
    * thread body hold still while this is set. Written only by ChatThreadRouting.
    */
   threadRoutePending: boolean;
+  /**
+   * The thread the URL names could not be opened because of a network or
+   * server error — not because it is gone. The URL stays; the banner offers a
+   * retry. Written only by ChatThreadRouting.
+   */
+  threadRouteError: boolean;
+  /** Bumped to make ChatThreadRouting try the URL's thread again. */
+  threadRouteRetry: number;
   threadMode: ThreadMode;
   searchMode: SearchMode;
   /**
@@ -227,6 +235,8 @@ interface AgentState {
   setPendingInitialAssistantMessage: (message: string | null) => void;
   setChatViewMode: (mode: 'overview' | 'thread') => void;
   setThreadRoutePending: (pending: boolean) => void;
+  setThreadRouteError: (failed: boolean) => void;
+  retryThreadRoute: () => void;
   setThreadMode: (mode: ThreadMode) => void;
   setSearchMode: (mode: SearchMode) => void;
   setNotebookDepth: (depth: NotebookDepth) => void;
@@ -315,6 +325,8 @@ export const useAgentStore = create<AgentState>()(
       pendingInitialAssistantMessage: null,
       chatViewMode: 'overview' as const,
       threadRoutePending: false,
+      threadRouteError: false,
+      threadRouteRetry: 0,
       threadMode: 'chat' as ThreadMode,
       searchMode: 'web' as SearchMode,
       notebookDepth: DEFAULT_NOTEBOOK_DEPTH,
@@ -445,6 +457,9 @@ export const useAgentStore = create<AgentState>()(
 
       setChatViewMode: (mode) => set({ chatViewMode: mode }),
       setThreadRoutePending: (pending) => set({ threadRoutePending: pending }),
+      setThreadRouteError: (failed) => set({ threadRouteError: failed }),
+      retryThreadRoute: () =>
+        set((s) => ({ threadRouteError: false, threadRouteRetry: s.threadRouteRetry + 1 })),
 
       setThreadMode: (mode) => set({ threadMode: mode }),
 

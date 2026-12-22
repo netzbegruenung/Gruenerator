@@ -4,10 +4,11 @@
  * Website's admins. Chatbots are gated (`mayUseChatbots`): without it every route answers 404 and
  * the web leaves its section out. routes.ts applies requireAuth for /api/chatbots.
  */
-import { chatbotsContract } from '@gruenerator/contracts';
+import { chatbotsContract, SITE_CHATBOT_PROBLEM_MESSAGES } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
-import { mayUseChatbots } from '../../services/sites/chatbot/botAccess.js';
+import { mayUseChatbots, trialChatbot } from '../../services/sites/chatbot/botAccess.js';
+import { answerChatbotTrial } from '../../services/sites/chatbot/botAnswer.js';
 import {
   accessChatbot,
   createChatbot,
@@ -97,6 +98,30 @@ export const chatbotsContractRouter = s.router(chatbotsContract, {
     } catch (error) {
       log.error('Error saving chatbot:', error);
       return { status: 500 as const, body: { error: 'Fehler beim Speichern des Chatbots' } };
+    }
+  },
+
+  tryChatbot: async ({ req, res, params }) => {
+    try {
+      const userId = userIdOf(req);
+      if (!userId) return UNAUTHENTICATED;
+      if (!(await mayUseChatbots(userId))) return NOT_AVAILABLE;
+      const access = await accessChatbot(params.id, userId);
+      if (!access.ok) return denied(access.reason);
+      const verdict = await trialChatbot(access.row);
+      if (!verdict.ok) {
+        return {
+          status: 409 as const,
+          body: { error: SITE_CHATBOT_PROBLEM_MESSAGES[verdict.problem] },
+        };
+      }
+      // Streams the answer itself (or a refusal); the empty 200 below is then a no-op.
+      await answerChatbotTrial(req, res, verdict.bot, access.site?.title ?? null, userId);
+      return { status: 200 as const, body: undefined };
+    } catch (error) {
+      log.error('Error trying chatbot:', error);
+      if (res.headersSent) return { status: 200 as const, body: undefined };
+      return { status: 500 as const, body: { error: 'Der Probelauf ist fehlgeschlagen' } };
     }
   },
 

@@ -63,6 +63,8 @@ export const notificationTypeSchema = z.enum([
   'video_ai_failed',
   'support_message',
   'support_reply',
+  // A Chatbot needs its owner: day limit reached, or most visitors found its answers unhelpful.
+  'chatbot_attention',
 ]);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
 
@@ -161,6 +163,7 @@ export const PUSH_NOTIFICATION_GROUPS = [
       'group_join_approved',
       'support_reply',
       'friend_attention',
+      'chatbot_attention',
     ],
   },
   {
