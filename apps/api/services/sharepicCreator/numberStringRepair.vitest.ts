@@ -1,7 +1,7 @@
 import { sharepicSpecSchema } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { repairNumberStrings } from './numberStringRepair.js';
+import { repairBooleanStrings, repairNumberStrings } from './numberStringRepair.js';
 
 const slide = (items: unknown[]) => ({ slides: [{ items }] });
 
@@ -108,5 +108,42 @@ describe('repairNumberStrings', () => {
     };
     expect(sharepicSpecSchema.safeParse(raw).success).toBe(false);
     expect(sharepicSpecSchema.safeParse(repairNumberStrings(raw).input).success).toBe(true);
+  });
+});
+
+describe('repairBooleanStrings', () => {
+  const spec = (betont: unknown, logo: unknown, pfeil: unknown) => ({
+    locale: 'de-DE',
+    pfeil,
+    slides: ['Erste Slide', 'Zweite Slide'].map((text) => ({
+      background: { kind: 'farbe', color: 'tanne' },
+      position: 'mitte',
+      align: 'links',
+      logo,
+      items: [
+        { type: 'headline', lines: [text] },
+        { type: 'absatz', text: 'Ein Satz.', betont },
+      ],
+    })),
+  });
+
+  it('turns a draft with quoted switches into one the schema accepts (#6875)', () => {
+    const raw = spec('true', 'true', 'false');
+    expect(sharepicSpecSchema.safeParse(raw).success).toBe(false);
+    const { input, repairs } = repairBooleanStrings(raw);
+    // "false" is false: `z.coerce.boolean()` would make it true.
+    expect(input).toEqual(spec(true, true, false));
+    expect(sharepicSpecSchema.safeParse(input).success).toBe(true);
+    expect(repairs).toContain('slides.0.items.1.betont');
+  });
+
+  it('leaves everything else for validation to reject', () => {
+    const raw = spec('ja', 1, 'True');
+    expect(repairBooleanStrings(raw)).toEqual({ input: raw, repairs: [] });
+  });
+
+  it('leaves the word "true" in a text alone', () => {
+    const raw = slide([{ type: 'absatz', text: 'true' }]);
+    expect(repairBooleanStrings(raw).input).toBe(raw);
   });
 });

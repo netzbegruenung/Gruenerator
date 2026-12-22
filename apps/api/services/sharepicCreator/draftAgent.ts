@@ -76,7 +76,7 @@ import {
   materialAsk,
   missingMaterial,
 } from './forms.js';
-import { repairNumberStrings } from './numberStringRepair.js';
+import { repairBooleanStrings, repairNumberStrings } from './numberStringRepair.js';
 import { repairOrt } from './ortRepair.js';
 import {
   hasOwnPhoto,
@@ -483,7 +483,10 @@ export async function draftSharepic(
       const numbersFixed = repairNumberStrings(input);
       if (numbersFixed.repairs.length)
         log.info(`read quoted numbers: ${numbersFixed.repairs.join(', ')}`);
-      const taken = takeScene(withPaletteColors(numbersFixed.input, locale, design), personable);
+      const flagsFixed = repairBooleanStrings(numbersFixed.input);
+      if (flagsFixed.repairs.length)
+        log.info(`read quoted booleans: ${flagsFixed.repairs.join(', ')}`);
+      const taken = takeScene(withPaletteColors(flagsFixed.input, locale, design), personable);
       if (!taken.ok) return taken;
       const datumFixed = repairDatum(taken.input, given, keptWeekdays);
       const ortFixed = repairOrt(datumFixed.input, given);
