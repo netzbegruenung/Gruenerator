@@ -25,7 +25,7 @@ const summary = (unread: boolean) => ({
   id: 'social',
   threadId: 't1',
   slugSuffix: 'abc123',
-  threadTitle: 'Social Media',
+  threadTitle: 'Soli',
   unread,
   lastMessageAt: null,
 });
@@ -55,11 +55,11 @@ describe('FriendsSection', () => {
     list.mockResolvedValue({ status: 200, body: { friends: [summary(true)] } });
     thread.mockResolvedValue({
       status: 200,
-      body: { threadId: 'thread-uuid', slugSuffix: 'abc123', threadTitle: 'Social Media' },
+      body: { threadId: 'thread-uuid', slugSuffix: 'abc123', threadTitle: 'Soli' },
     });
     await render(<FriendsSection theme={lightTheme} onOpen={onOpen} />, { wrapper });
 
-    const row = await screen.findByLabelText('Social Media, neue Nachricht');
+    const row = await screen.findByLabelText('Soli, Social-Media-Friend, neue Nachricht');
     await fireEvent.press(row);
 
     await waitFor(() =>
@@ -75,8 +75,8 @@ describe('FriendsSection', () => {
     list.mockResolvedValue({ status: 200, body: { friends: [summary(false)] } });
     await render(<FriendsSection theme={lightTheme} onOpen={onOpen} />, { wrapper });
 
-    expect(await screen.findByLabelText('Social Media')).toBeTruthy();
-    expect(screen.queryByLabelText('Social Media, neue Nachricht')).toBeNull();
+    expect(await screen.findByLabelText('Soli, Social-Media-Friend')).toBeTruthy();
+    expect(screen.queryByLabelText('Soli, Social-Media-Friend, neue Nachricht')).toBeNull();
   });
 
   it('renders nothing when the list answers 404 (no access)', async () => {
@@ -85,7 +85,7 @@ describe('FriendsSection', () => {
 
     await waitFor(() => expect(list).toHaveBeenCalled());
     expect(screen.queryByText('Friends')).toBeNull();
-    expect(screen.queryByLabelText('Social Media')).toBeNull();
+    expect(screen.queryByLabelText('Soli, Social-Media-Friend')).toBeNull();
   });
 
   it('caches "no access" as data instead of an error', async () => {
@@ -102,7 +102,7 @@ describe('FriendsSection', () => {
     thread.mockResolvedValue({ status: 500, body: {} });
     await render(<FriendsSection theme={lightTheme} onOpen={onOpen} />, { wrapper });
 
-    await fireEvent.press(await screen.findByLabelText('Social Media'));
+    await fireEvent.press(await screen.findByLabelText('Soli, Social-Media-Friend'));
 
     await waitFor(() =>
       expect(alert).toHaveBeenCalledWith(
@@ -121,8 +121,8 @@ describe('FriendsSection', () => {
     });
     await render(<FriendsSection theme={lightTheme} onOpen={onOpen} />, { wrapper });
 
-    expect(await screen.findByLabelText('Social Media, gestört')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Einstellungen von Social Media'));
+    expect(await screen.findByLabelText('Soli, Social-Media-Friend, gestört')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Einstellungen von Soli'));
 
     expect(openFriendSettings).toHaveBeenCalledWith('social');
   });
