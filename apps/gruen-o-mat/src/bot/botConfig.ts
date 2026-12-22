@@ -19,6 +19,9 @@ export interface BotConfig {
 /** Id of the server-rendered contact link in the footer (`BotDocument`). */
 export const BOT_CONTACT_LINK_ID = 'bot-contact';
 
+/** Id of the server-rendered privacy link in the footer; the note before the first question opens it. */
+export const BOT_PRIVACY_LINK_ID = 'bot-privacy';
+
 export const BOT_CONFIG_ID = 'bot-config';
 
 const str = (value: unknown): string | null => (typeof value === 'string' ? value : null);

@@ -11,6 +11,8 @@ const h = vi.hoisted(() => ({
   stream: vi.fn(),
   consumeVote: vi.fn(),
   consumeTrial: vi.fn(),
+  acquire: vi.fn(),
+  release: vi.fn(),
   attention: vi.fn(),
   record: vi.fn(),
   usageUser: null as string | null,
@@ -26,6 +28,8 @@ vi.mock('./botLimits.js', () => ({
   consumeVisitorQuestion: h.consume,
   consumeVisitorVote: h.consumeVote,
   consumeOwnerTrial: h.consumeTrial,
+  acquireBotSlot: h.acquire,
+  releaseBotSlot: h.release,
 }));
 vi.mock('./siteChatbots.js', () => ({
   claimChatbotQuestion: h.claim,
@@ -140,6 +144,8 @@ beforeEach(() => {
   h.stream.mockReset().mockResolvedValue({ answer: 'Ja.[1]', citations: [{ index: '1' }] });
   h.consumeVote.mockReset().mockResolvedValue('ok');
   h.consumeTrial.mockReset().mockResolvedValue('ok');
+  h.acquire.mockReset().mockResolvedValue('ok');
+  h.release.mockReset().mockResolvedValue(undefined);
   h.record.mockReset().mockResolvedValue({ helpful: 1, not_helpful: 0 });
   h.attention.mockReset().mockResolvedValue(undefined);
   h.usageUser = null;
@@ -253,6 +259,38 @@ describe('answerChatbotQuestion', () => {
     const { done } = ask({ question: 'Mondlandung?' });
     await done;
     expect(h.unanswered).toHaveBeenCalledWith('bot-1');
+  });
+
+  it('turns a question away while five answers run, before the day claim', async () => {
+    h.acquire.mockResolvedValue('busy');
+    const { res, done } = ask({ question: 'Radwege?' });
+    await done;
+    expect(res.statusCode).toBe(429);
+    expect(res.jsonBody).toEqual({ error: SITE_CHATBOT_MESSAGES.botMinute });
+    expect(h.claim).not.toHaveBeenCalled();
+    expect(h.stream).not.toHaveBeenCalled();
+    expect(h.release).not.toHaveBeenCalled();
+  });
+
+  it('gives the running slot back after the answer, also when it fails', async () => {
+    const { done } = ask({ question: 'Radwege?' });
+    await done;
+    expect(h.release).toHaveBeenCalledWith('bot-1');
+    h.release.mockClear();
+    h.stream.mockRejectedValue(new Error('model down'));
+    await expect(ask({ question: 'Radwege?' }).done).rejects.toThrow('model down');
+    expect(h.release).toHaveBeenCalledWith('bot-1');
+  });
+
+  it('„einfacher erklären“ asks for plain language, other questions do not', async () => {
+    await ask({ question: 'Radwege?', simple: true }).done;
+    await ask({ question: 'Radwege?' }).done;
+    const prompts = h.stream.mock.calls.map(
+      (call) => (call[0] as { systemPromptOverride: string }).systemPromptOverride
+    );
+    expect(prompts[0]).toContain('EINFACHER');
+    expect(prompts[1]).not.toContain('EINFACHER');
+    expect(h.claim).toHaveBeenCalledTimes(2);
   });
 
   it('counts an answer without any source as unanswered', async () => {

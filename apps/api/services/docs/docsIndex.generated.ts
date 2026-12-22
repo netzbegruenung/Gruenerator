@@ -409,7 +409,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Barrierefreiheit",
     "anchor": "",
     "category": "Basics",
-    "text": "Was im Grünerator mit Tastatur, Screenreader, Vergrößerung und auf dem Handy funktioniert, wo du auf Barrieren stößt und wie du sie umgehst. Stand: 11. Dezember 2026."
+    "text": "Was im Grünerator mit Tastatur, Screenreader, Vergrößerung und auf dem Handy funktioniert, wo du auf Barrieren stößt und wie du sie umgehst. Stand: 21. Dezember 2026."
   },
   {
     "url": "/docs/basics/barrierefreiheit",
@@ -465,7 +465,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Tastatur",
     "anchor": "#tastatur",
     "category": "Basics",
-    "text": "Tab und Umschalt+Tab wandern durch die Bedienelemente, Enter und Leertaste lösen aus, Escape schließt Dialoge und Einblendungen. In Listen (Segmente, Ebenen, Folien) wechseln die Pfeiltasten innerhalb der Liste, Tab führt hinaus. Für die Werkzeuge mit Zeichenfläche gilt zusätzlich: Sharepic- und Canvas-Editor: Der Sprunglink „Zu den Ebenen“ öffnet eine Liste aller Elemente. Enter oder F2 bearbeitet Text oder tauscht ein Bild, Alt+Pfeiltaste verschiebt (mit Umschalt zehnmal so weit), Escape beendet die Bearbeitung. Drehen, Größe und Zuschnitt gehen über Zahlenfelder und Knöpfe. Whiteboards: Neben der Fläche steht eine Liste aller Elemente, dort setzt du Position, Größe und Verbindungen per Feld. Auf der Fläche verschieben die Pfeiltasten das gewählte Element, Enter bearbeitet seinen Text, Entf löscht es. Tabellen: Ein Screenreader sagt Zelle und Inhalt an („B3, 42“). F6 führt aus dem Raster hinaus. Boards: Karten verschiebst du über den Ziehgriff oder die Menüpunkte „Nach oben“ und „Nach unten“."
+    "text": "Tab und Umschalt+Tab wandern durch die Bedienelemente, Enter und Leertaste lösen aus, Escape schließt Dialoge und Einblendungen. In Listen (Segmente, Ebenen, Folien) wechseln die Pfeiltasten innerhalb der Liste, Tab führt hinaus. Für die Werkzeuge mit Zeichenfläche gilt zusätzlich: Sharepic- und Canvas-Editor: Der Sprunglink „Zu den Ebenen“ öffnet eine Liste aller Elemente. Enter oder F2 bearbeitet Text oder tauscht ein Bild, Alt+Pfeiltaste verschiebt (mit Umschalt zehnmal so weit), Escape beendet die Bearbeitung. Drehen, Größe und Zuschnitt gehen über Zahlenfelder und Knöpfe. Whiteboards: Neben der Fläche steht eine Liste aller Elemente, dort setzt du Position, Größe und Verbindungen per Feld. Auf der Fläche verschieben die Pfeiltasten das gewählte Element, Enter bearbeitet seinen Text, Entf löscht es. Tabellen: Ein Screenreader sagt Zelle und Inhalt an („B3, 42“). F6 führt aus dem Raster hinaus. Boards: Karten verschiebst du über den Ziehgriff oder die Menüpunkte „Nach oben“ und „Nach unten“. Chatbots auf Websites (Sites): Der Knopf öffnet den Chat und setzt den Fokus ins Fragefeld. Escape schließt ihn und führt zurück zum Knopf."
+  },
+  {
+    "url": "/docs/basics/barrierefreiheit",
+    "pageTitle": "Barrierefreiheit",
+    "heading": "Tastatur",
+    "anchor": "#tastatur",
+    "category": "Basics",
+    "text": "Ein Screenreader sagt an, dass eine Antwort geschrieben wird, und liest die fertige Antwort vor. Unter einer Antwort erklärt „Einfacher erklären“ dasselbe noch einmal in einfacher Sprache."
   },
   {
     "url": "/docs/basics/barrierefreiheit",

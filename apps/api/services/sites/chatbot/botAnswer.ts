@@ -30,7 +30,13 @@ import { runWithUsageContext } from '../../../utils/usageContext.js';
 
 import { type AvailableChatbot } from './botAccess.js';
 import { mostlyUnhelpful, notifyChatbotAttention } from './botAttention.js';
-import { consumeOwnerTrial, consumeVisitorQuestion, consumeVisitorVote } from './botLimits.js';
+import {
+  acquireBotSlot,
+  consumeOwnerTrial,
+  consumeVisitorQuestion,
+  consumeVisitorVote,
+  releaseBotSlot,
+} from './botLimits.js';
 import { blockedMessage, buildBotSystemPrompt, noAnswerMessage } from './botPrompt.js';
 import { checkChatbotToken, signChatbotToken } from './botToken.js';
 import { claimChatbotQuestion, markChatbotUnanswered, recordChatbotVote } from './siteChatbots.js';
@@ -259,7 +265,7 @@ export async function answerChatbotQuestion(
   if (!acceptToken(req, res, bot.row.id)) return;
   const parsed = publicSiteChatbotQuestionSchema.safeParse(req.body);
   if (!parsed.success) return reject(res, 400, CHATBOT_MESSAGES.invalid);
-  const { question, history } = parsed.data;
+  const { question, history, simple } = parsed.data;
   const chatbotId = bot.row.id;
 
   const visitor = await consumeVisitorQuestion(chatbotId, req.ip ?? 'unknown');
@@ -275,20 +281,29 @@ export async function answerChatbotQuestion(
     return answerWithoutModel(res, blockedMessage(bot.row.voice));
   }
 
-  if (!(await claimChatbotQuestion(chatbotId, bot.ownerId))) {
-    void notifyChatbotAttention(bot, 'day_limit');
-    return reject(res, 429, CHATBOT_MESSAGES.botDay);
-  }
+  // Before the daily claim: a question turned away for a full house costs no quota.
+  const slot = await acquireBotSlot(chatbotId);
+  if (slot === 'unavailable') return reject(res, 503, CHATBOT_MESSAGES.unavailable);
+  if (slot === 'busy') return reject(res, 429, CHATBOT_MESSAGES.botMinute);
+  try {
+    if (!(await claimChatbotQuestion(chatbotId, bot.ownerId))) {
+      void notifyChatbotAttention(bot, 'day_limit');
+      return reject(res, 429, CHATBOT_MESSAGES.botDay);
+    }
 
-  const result = await streamBotAnswer(req, res, bot, siteTitle, question, history, {
-    usageUserId: bot.ownerId,
-  });
-  // Without a single valid source the model did not answer from the notebooks, even when it wrote
-  // its own "kann ich nicht beantworten" instead of the fixed no-results message.
-  if (!result || result.citations.length === 0) {
-    await markChatbotUnanswered(chatbotId).catch((err: unknown) =>
-      log.warn('[siteChatbot] could not count an unanswered question', err)
-    );
+    const result = await streamBotAnswer(req, res, bot, siteTitle, question, history, {
+      usageUserId: bot.ownerId,
+      simple,
+    });
+    // Without a single valid source the model did not answer from the notebooks, even when it
+    // wrote its own "kann ich nicht beantworten" instead of the fixed no-results message.
+    if (!result || result.citations.length === 0) {
+      await markChatbotUnanswered(chatbotId).catch((err: unknown) =>
+        log.warn('[siteChatbot] could not count an unanswered question', err)
+      );
+    }
+  } finally {
+    await releaseBotSlot(chatbotId);
   }
 }
 
@@ -304,7 +319,7 @@ async function streamBotAnswer(
   siteTitle: string | null,
   question: string,
   history: readonly PublicSiteChatbotTurn[],
-  opts: { usageUserId: string; owner?: boolean }
+  opts: { usageUserId: string; owner?: boolean; simple: boolean }
 ) {
   const chatbotId = bot.row.id;
   const earlier = historyMessages(history);
@@ -337,6 +352,7 @@ async function streamBotAnswer(
         siteTitle,
         voice: bot.row.voice,
         instructions: bot.row.instructions,
+        simple: opts.simple,
       }),
       noResultsMessage: noAnswerMessage(bot.row.voice),
       minResultsForGeneration: 2,
@@ -365,12 +381,13 @@ export async function answerChatbotTrial(
   const verdict = await consumeOwnerTrial(userId);
   if (verdict === 'unavailable') return reject(res, 503, CHATBOT_MESSAGES.unavailable);
   if (verdict !== 'ok') return reject(res, 429, CHATBOT_MESSAGES.trialLimit);
-  const { question, history } = parsed.data;
+  const { question, history, simple } = parsed.data;
   const screen = screenInput(question);
   if (screen.blocked) return answerWithoutModel(res, blockedMessage(bot.row.voice), true);
   await streamBotAnswer(req, res, bot, siteTitle, question, history, {
     usageUserId: userId,
     owner: true,
+    simple,
   });
 }
 
