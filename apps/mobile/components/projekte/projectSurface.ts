@@ -18,11 +18,14 @@ export function useProjectSurface() {
     /** Listen im Inhalt. */
     list: dark ? theme.card : '#F6F9F7',
     line: dark ? 'rgba(255,255,255,0.14)' : 'rgba(60,60,60,0.12)',
-    /** Fläche hinter einer Vorschau: Dokumente hell, alles andere kräftiger. */
+    /** Kachel im Workplace: Dokumente hell, alles andere kräftiger. */
     plate: dark ? theme.card : colors.primary[50],
     plateStrong: dark ? colors.primary[800] : colors.primary[100],
     /** Text und Symbol auf `plate` und `plateStrong`. */
     onPlate: dark ? colors.primary[100] : colors.primary[700],
+    /** Das angedeutete Blatt auf einer Dokument-Kachel. */
+    paper: dark ? colors.grey[700] : colors.white,
+    paperLine: dark ? colors.grey[500] : colors.grey[200],
     field: dark ? theme.card : '#F1F4F2',
     veil: dark ? 'rgba(38,38,38,0.72)' : 'rgba(255,255,255,0.72)',
     control: colors.primary[600],

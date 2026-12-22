@@ -1,7 +1,7 @@
 import { type GroupFeedItem, workplaceItems } from '@gruenerator/shared/groups';
-import { useContainerWidth } from '@gruenerator/ui';
-import { useContext, useRef } from 'react';
-import { PiSquaresFour } from 'react-icons/pi';
+import { cn, useContainerWidth } from '@gruenerator/ui';
+import { useContext, useId, useRef, useState } from 'react';
+import { PiCaretDown, PiSquaresFour } from 'react-icons/pi';
 
 import { ProjectAddMenu } from '../../ProjectAddMenu';
 import { ProjectCard, ProjectSectionTitle, WidgetPlacementContext } from '../../ProjectCardHeader';
@@ -11,13 +11,16 @@ import { useProject } from '../ProjectContext';
 import { type ProjectWidgetData } from './ProjectWidget';
 
 const TILE_MIN = 150;
+/** Mehr als fünf nebeneinander wirkt unruhig, auch wenn der Platz reicht. */
+const MAX_PER_ROW = 5;
+const EXPANDED_ROWS = 3;
 const GAP = 16;
 const EMPTY = 'Docs, Sheets, Boards, Sharepics und Videos, an denen ihr gemeinsam arbeitet.';
 
 /**
- * Widget „Workplace": das gemeinsam Erstellte als Vorschauen. Links zwei Reihen,
- * so breit wie der Platz; rechts vier in zwei Spalten; auf dem Handy ein
- * Streifen zum Wischen.
+ * Widget „Workplace": das gemeinsam Erstellte als Kacheln. Eine Reihe, links mit
+ * bis zu fünf, rechts mit zwei, und ausgeklappt mehr; auf dem Handy ein Streifen
+ * zum Wischen. Alles steht in der vollen Ansicht (Klick auf den Titel).
  */
 export function WorkplaceCard({ data, onOpen }: { data: ProjectWidgetData; onOpen: () => void }) {
   const p = useProject();
@@ -57,36 +60,52 @@ export function WorkplaceCard({ data, onOpen }: { data: ProjectWidgetData; onOpe
       {items.length === 0 ? (
         <p className="m-0 text-[15px] text-muted-foreground">{EMPTY}</p>
       ) : (
-        <TileGrid items={items} rows={2} columns={placement === 'side' ? 2 : null} />
+        <TileGrid items={items} columns={placement === 'side' ? 2 : null} />
       )}
     </ProjectCard>
   );
 }
 
-/** Volle Reihen: gezeigt wird, was in `rows` Reihen passt (`columns` fest oder nach Breite). */
-function TileGrid({
-  items,
-  rows,
-  columns,
-}: {
-  items: GroupFeedItem[];
-  rows: number;
-  columns: number | null;
-}) {
+/** Eine Reihe, ausklappbar auf `EXPANDED_ROWS` (`columns` fest oder nach Breite). */
+function TileGrid({ items, columns }: { items: GroupFeedItem[]; columns: number | null }) {
+  const [expanded, setExpanded] = useState(false);
+  const listId = useId();
   const ref = useRef<HTMLUListElement>(null);
   const width = useContainerWidth(ref);
-  const perRow = columns ?? Math.max(2, Math.floor((width + GAP) / (TILE_MIN + GAP)));
+  const perRow =
+    columns ?? Math.min(MAX_PER_ROW, Math.max(2, Math.floor((width + GAP) / (TILE_MIN + GAP))));
   return (
-    <ul
-      ref={ref}
-      style={{ gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))`, gap: GAP }}
-      className="m-0 grid list-none p-0 pt-1 pb-2"
-    >
-      {items.slice(0, perRow * rows).map((item) => (
-        <li key={item.key} className="min-w-0">
-          <WorkplaceTile item={item} size="widget" />
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul
+        id={listId}
+        ref={ref}
+        style={{ gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))`, gap: GAP }}
+        className="m-0 grid list-none p-0 pt-1"
+      >
+        {items.slice(0, perRow * (expanded ? EXPANDED_ROWS : 1)).map((item) => (
+          <li key={item.key} className="min-w-0">
+            <WorkplaceTile item={item} size="widget" />
+          </li>
+        ))}
+      </ul>
+      {items.length > perRow && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={listId}
+          onClick={() => setExpanded(!expanded)}
+          className="mx-auto mt-1 -mb-2 flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border-none bg-transparent px-4 font-[inherit] text-[15px] text-primary-600 hover:bg-background-alt dark:text-primary-400"
+        >
+          {expanded ? 'Weniger anzeigen' : 'Mehr anzeigen'}
+          <PiCaretDown
+            aria-hidden
+            className={cn(
+              'size-4 transition-transform motion-reduce:transition-none',
+              expanded && 'rotate-180'
+            )}
+          />
+        </button>
+      )}
+    </>
   );
 }

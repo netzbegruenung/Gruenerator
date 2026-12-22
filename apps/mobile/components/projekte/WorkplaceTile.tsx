@@ -5,8 +5,6 @@ import {
   type GroupFeedItem,
 } from '@gruenerator/shared/groups';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { Image } from 'expo-image';
-import { useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -18,15 +16,12 @@ import {
 } from 'react-native';
 
 import { canOpenInApp } from '../../hooks/useGroupContent';
-import { resolveWebUrl } from '../../services/webOrigin';
-import { BODY_FONT, colors } from '../../theme';
-import { DocPreview } from '../common/DocPreview';
-import { BoardPreviewBody, SlidesPreviewBody, TablePreviewBody } from '../common/SchematicPreviews';
+import { BODY_FONT } from '../../theme';
 
 import { FEED_KIND_ICONS } from './feedIcons';
 import { useProjectSurface } from './projectSurface';
 
-/** Ein Inhalt im Workplace: Vorschau, darunter der Titel. */
+/** Ein Inhalt im Workplace: Kachel, darunter der Titel. */
 export function WorkplaceTile({
   item,
   style,
@@ -65,10 +60,7 @@ export function WorkplaceTile({
   );
 }
 
-/**
- * Bilder und Videos füllen die Fläche, Dokumente liegen als Blatt darauf, mit
- * dem Abriss aus dem Inhalt, wo der Server einen kennt.
- */
+/** Dokumente als Blatt mit angedeuteten Zeilen, Bilder und Videos als Symbol. */
 export function WorkplacePreview({
   item,
   height,
@@ -79,14 +71,7 @@ export function WorkplacePreview({
   radius: number;
 }) {
   const surface = useProjectSurface();
-  const [failed, setFailed] = useState(false);
-  const icon = (
-    <Ionicons name={FEED_KIND_ICONS[feedItemDisplayKind(item)]} size={28} color={surface.onPlate} />
-  );
   const isDocument = projectAreaOf(item) === 'office';
-  const showImage = !!item.thumbnailUrl && !failed;
-  const sheet = isDocument && !showImage ? documentBody(item) : null;
-
   return (
     <View
       style={[
@@ -100,40 +85,22 @@ export function WorkplacePreview({
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      {showImage && item.thumbnailUrl ? (
-        <Image
-          source={{ uri: resolveWebUrl(item.thumbnailUrl) }}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          onError={() => setFailed(true)}
-          accessibilityIgnoresInvertColors
-        />
-      ) : isDocument ? (
-        <View style={[styles.paper, !sheet && styles.paperEmpty]}>{sheet ?? icon}</View>
+      {isDocument ? (
+        <View style={[styles.paper, { backgroundColor: surface.paper }]}>
+          <View style={[styles.heading, { backgroundColor: surface.icon }]} />
+          <View style={[styles.line, { backgroundColor: surface.paperLine }]} />
+          <View style={[styles.line, { backgroundColor: surface.paperLine }]} />
+          <View style={[styles.line, styles.lastLine, { backgroundColor: surface.paperLine }]} />
+        </View>
       ) : (
-        icon
+        <Ionicons
+          name={FEED_KIND_ICONS[feedItemDisplayKind(item)]}
+          size={28}
+          color={surface.onPlate}
+        />
       )}
     </View>
   );
-}
-
-function documentBody(item: GroupFeedItem) {
-  const kind = feedItemDisplayKind(item);
-  if (kind === 'board' && item.boardPreview) {
-    return (
-      <BoardPreviewBody
-        boardType={item.boardPreview.boardType}
-        preview={item.boardPreview.preview}
-        style={styles.fill}
-      />
-    );
-  }
-  if (!item.previewContent) return null;
-  if (kind === 'sheet')
-    return <TablePreviewBody content={item.previewContent} style={styles.fill} />;
-  if (kind === 'pres')
-    return <SlidesPreviewBody content={item.previewContent} style={styles.fill} />;
-  return kind === 'doc' ? <DocPreview content={item.previewContent} style={styles.fill} /> : null;
 }
 
 const styles = StyleSheet.create({
@@ -141,17 +108,19 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },
   title: { fontFamily: BODY_FONT, fontSize: 16, paddingHorizontal: 4 },
   plate: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  // Ein Blatt, das unten aus der Fläche läuft; es bleibt auch im dunklen Modus Papier.
+  // Ein Blatt, das unten aus der Fläche läuft.
   paper: {
     position: 'absolute',
     bottom: 0,
-    width: '64%',
-    height: '84%',
+    width: '62%',
+    height: '82%',
     borderTopLeftRadius: 6,
     borderTopRightRadius: 6,
-    overflow: 'hidden',
-    backgroundColor: colors.white,
+    paddingHorizontal: 12,
+    paddingTop: 14,
+    gap: 7,
   },
-  paperEmpty: { alignItems: 'center', justifyContent: 'center' },
-  fill: { flex: 1 },
+  heading: { height: 6, width: '70%', borderRadius: 3 },
+  line: { height: 4, borderRadius: 2 },
+  lastLine: { width: '60%' },
 });

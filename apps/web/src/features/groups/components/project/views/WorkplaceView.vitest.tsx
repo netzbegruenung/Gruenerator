@@ -76,26 +76,4 @@ describe('WorkplaceView', () => {
       '/studio/videoeditor/reel-Ab3xK9'
     );
   });
-
-  it('previews a doc by its heading and a board by its columns', () => {
-    renderWithProviders(
-      <WorkplaceView
-        filter="alle"
-        onFilter={noop}
-        action={null}
-        items={[
-          item('d', 'doc', { previewContent: '<h1>Radweg jetzt</h1><p>Wir fordern mehr.</p>' }),
-          item('b', 'board', {
-            boardPreview: {
-              boardType: 'kanban',
-              preview: { columns: [{ name: 'Zu erledigen', count: 3 }], notes: [] },
-            },
-          }),
-        ]}
-      />
-    );
-    expect(screen.getByText('Radweg jetzt')).toBeInTheDocument();
-    expect(screen.getByText('Wir fordern mehr.')).toBeInTheDocument();
-    expect(screen.getByText(/Zu erledigen/i)).toBeInTheDocument();
-  });
 });
