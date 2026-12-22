@@ -39,6 +39,8 @@ export function BottomComposerBar({
   minHeight,
   toolbarTone,
   submitOnEnter,
+  surface,
+  footer,
 }: {
   placeholder?: string;
   /** Return `false` to keep the text in the field (a search, not a send). */
@@ -63,6 +65,9 @@ export function BottomComposerBar({
   submitOnEnter?: ComposerProps['submitOnEnter'];
   /** Rides on top of the composer, up with the keyboard (filter chips, a hint). */
   header?: ReactNode;
+  surface?: ComposerProps['surface'];
+  /** Between the composer and the keyboard (settings of what is being typed). */
+  footer?: ReactNode;
 }) {
   const edge = useComposerEdge();
 
@@ -103,6 +108,7 @@ export function BottomComposerBar({
           minHeight={minHeight}
           toolbarTone={toolbarTone}
           submitOnEnter={submitOnEnter}
+          {...(surface && { surface })}
           testIDPrefix="tab-composer"
           placeholder={placeholder}
           onSubmit={onSend}
@@ -119,6 +125,7 @@ export function BottomComposerBar({
           accessoryBesideAction={accessoryBesideAction}
           accentColor={accentColor}
         />
+        {footer}
       </Animated.View>
     </KeyboardAvoidingView>
   );

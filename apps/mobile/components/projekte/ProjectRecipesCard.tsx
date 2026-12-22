@@ -52,7 +52,8 @@ export function ProjectRecipesCard({
 
   return (
     <ProjectKnowledgeList
-      title="Rezepte"
+      // Die Überschrift trägt die Seite.
+      title=""
       searchLabel="In Rezepten suchen"
       singleKind
       items={items}

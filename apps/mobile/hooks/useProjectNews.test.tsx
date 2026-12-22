@@ -3,9 +3,9 @@
    and only a `@jest/globals` require that already precedes them survives. */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { getContractsClient } from '@gruenerator/shared/api';
-import { type GroupFeedItem, type ProjectTab } from '@gruenerator/shared/groups';
+import { type GroupFeedItem } from '@gruenerator/shared/groups';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook } from '@testing-library/react-native';
+import { renderHook } from '@testing-library/react-native';
 
 import { useProjectNews } from './useProjectNews';
 
@@ -38,7 +38,6 @@ const base = {
   lastSeenAt: '2026-12-07T00:00:00Z' as string | null,
   items,
   currentUserId: 'me',
-  activeTab: 'uebersicht' as ProjectTab,
 };
 
 describe('useProjectNews', () => {
@@ -57,42 +56,26 @@ describe('useProjectNews', () => {
       wrapper,
       initialProps: { ...base, lastSeenAt: null },
     });
-    expect(result.current.news.latest).toEqual([]);
-    expect(result.current.dots).toEqual({});
+    expect(result.current.newKeys.size).toBe(0);
     expect(markGroupSeen).not.toHaveBeenCalled();
     await unmount();
     expect(markGroupSeen).toHaveBeenCalledTimes(1);
   });
 
-  it('only leaving the shell marks as seen, not a tab change or new items', async () => {
+  it('only leaving the project marks as seen, not new items', async () => {
     const { result, rerender, unmount } = await renderHook(
       (props: typeof base) => useProjectNews(props),
       { wrapper, initialProps: base }
     );
-    expect(result.current.news.latest).toHaveLength(2);
-    expect(result.current.dots).toEqual({ austausch: 1, office: 1 });
+    expect(result.current.newKeys).toEqual(new Set(['x:a', 'x:b']));
     await rerender({
       ...base,
-      activeTab: 'austausch',
       items: [...items, item('c', 'post', '2026-12-08T11:00:00Z')],
     });
     expect(markGroupSeen).not.toHaveBeenCalled();
-    // The visit's `since` is fixed: the new post counts, the visited tab loses its dot.
-    expect(result.current.news.posts).toHaveLength(2);
-    expect(result.current.dots.austausch).toBeUndefined();
+    // The visit's `since` is fixed: the new post counts too.
+    expect(result.current.newKeys.size).toBe(3);
     await unmount();
-    expect(markGroupSeen).toHaveBeenCalledTimes(1);
-  });
-
-  it('markAllRead hides the dots and the card', async () => {
-    const { result } = await renderHook((props: typeof base) => useProjectNews(props), {
-      wrapper,
-      initialProps: base,
-    });
-    expect(result.current.allRead).toBe(false);
-    await act(async () => result.current.markAllRead());
-    expect(result.current.allRead).toBe(true);
-    expect(result.current.dots).toEqual({});
     expect(markGroupSeen).toHaveBeenCalledTimes(1);
   });
 });

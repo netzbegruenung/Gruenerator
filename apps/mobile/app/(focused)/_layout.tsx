@@ -50,6 +50,9 @@ export default function FocusedLayout() {
       <Stack.Screen name="projekte/[id]/beitrag" options={formSheet(0.7)} />
       <Stack.Screen name="projekte/[id]/bearbeiten" options={formSheet(0.5)} />
       <Stack.Screen name="projekte/[id]/notiz" options={formSheet(0.45)} />
+      <Stack.Screen name="projekte/[id]/einladen" options={formSheet(0.45)} />
+      <Stack.Screen name="projekte/[id]/erinnerung" options={formSheet(0.6)} />
+      <Stack.Screen name="projekte/[id]/anweisungen-bearbeiten" options={formSheet(0.7)} />
       <Stack.Screen name="chat-conversation" options={{ headerShown: false }} />
       <Stack.Screen name="sites/erstellen" options={{ headerShown: false }} />
       <Stack.Screen name="grueneratoren" options={{ headerShown: false }} />
