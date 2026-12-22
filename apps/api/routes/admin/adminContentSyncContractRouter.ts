@@ -1,6 +1,6 @@
 /**
- * ts-rest router for the content-sync admin tab: run history and the mail
- * switch that decides whether sync reports still go out by mail.
+ * ts-rest router for the content-sync admin tab: findings, run history and the
+ * mail switch that decides whether new findings go out by mail.
  *
  * `requireAuth` sits at the prefix `/api/auth/admin/content-sync` (routes.ts);
  * every handler checks `requireInstanceAdmin` itself.
@@ -11,6 +11,7 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 import {
   isContentSyncEmailEnabled,
   listContentSyncRuns,
+  loadContentSyncHealth,
   setContentSyncEmailEnabled,
 } from '../../services/scrapers/contentSyncRunLog.js';
 import { requireInstanceAdmin } from '../../utils/adminAuthz.js';
@@ -40,10 +41,20 @@ async function adminId(req: Request): Promise<string | null> {
 }
 
 export const adminContentSyncContractRouter = s.router(adminContentSyncContract, {
+  getHealth: async ({ req }) => {
+    if (!(await adminId(req))) return FORBIDDEN;
+    try {
+      return { status: 200 as const, body: await loadContentSyncHealth() };
+    } catch (error) {
+      log.error('[adminContentSync.getHealth] failed:', error);
+      return serverError('Auffälligkeiten konnten nicht geladen werden.');
+    }
+  },
+
   listRuns: async ({ req, query }) => {
     if (!(await adminId(req))) return FORBIDDEN;
     try {
-      return { status: 200 as const, body: { runs: await listContentSyncRuns(query) } };
+      return { status: 200 as const, body: await listContentSyncRuns(query) };
     } catch (error) {
       log.error('[adminContentSync.listRuns] failed:', error);
       return serverError('Sync-Läufe konnten nicht geladen werden.');

@@ -1,3 +1,4 @@
+import { type ContentSyncFinding, describeContentSyncFinding } from '@gruenerator/contracts';
 import { escapeHtml } from '@gruenerator/shared/utils';
 
 import { BRAND, PRIMARY_URL } from '../../config/domains.js';
@@ -846,6 +847,56 @@ Diese Artikel sind jetzt im ${BRAND.name} durchsuchbar.
 --
 ${BRAND.name} — KI-Werkzeuge für Grüne
 ${PRIMARY_URL}`;
+
+  return { html: baseLayout(content), text };
+}
+
+export interface ContentSyncFindingsTemplateParams {
+  findings: ContentSyncFinding[];
+}
+
+/** New findings only; the admin panel has the rest and the history. */
+export function renderContentSyncFindingsTemplate(params: ContentSyncFindingsTemplateParams): {
+  html: string;
+  text: string;
+} {
+  const panelUrl = `${PRIMARY_URL}/admin/content-sync`;
+  const label = (f: ContentSyncFinding) =>
+    f.landesverband && f.kind !== 'systemic' ? `${f.title} (${f.landesverband})` : f.title;
+
+  const items = params.findings
+    .map(
+      (f) => `<li style="margin:0 0 12px 0;">
+        <strong>${escapeHtml(label(f))}</strong><br />
+        ${escapeHtml(describeContentSyncFinding(f))}
+        ${f.affected.length > 0 ? `<br /><span style="color:#666666;">${escapeHtml(f.affected.join(', '))}</span>` : ''}
+        ${f.samples.map((sample) => `<br /><code style="font-size:12px;color:#666666;word-break:break-all;">${escapeHtml(sample)}</code>`).join('')}
+      </li>`
+    )
+    .join('\n');
+
+  const content = `
+    <h1 style="margin:0 0 16px 0;font-size:20px;color:#333333;">Neue Auff&auml;lligkeiten im Content-Sync</h1>
+    <ul style="margin:0 0 24px 0;padding-left:20px;font-size:14px;color:#333333;line-height:1.5;">
+      ${items}
+    </ul>
+    ${renderCtaBlock(panelUrl, 'Im Admin-Panel ansehen')}`;
+
+  const lines = params.findings
+    .map((f) =>
+      [
+        `- ${label(f)}: ${describeContentSyncFinding(f)}`,
+        ...(f.affected.length > 0 ? [`  ${f.affected.join(', ')}`] : []),
+        ...f.samples.map((sample) => `  ${sample}`),
+      ].join('\n')
+    )
+    .join('\n');
+
+  const text = `Neue Auffälligkeiten im Content-Sync
+
+${lines}
+
+${panelUrl}`;
 
   return { html: baseLayout(content), text };
 }

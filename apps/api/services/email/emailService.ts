@@ -6,6 +6,7 @@ import { createLogger } from '../../utils/logger.js';
 
 import {
   renderBoardNotificationTemplate,
+  renderContentSyncFindingsTemplate,
   renderContentSyncTemplate,
   renderDocumentNotificationTemplate,
   renderDocumentShareTemplate,
@@ -13,6 +14,7 @@ import {
   renderGroupInviteTemplate,
   renderLvSyncNotificationTemplate,
   type BoardNotificationTemplateParams,
+  type ContentSyncFindingsTemplateParams,
   type ContentSyncTemplateParams,
   type DocumentNotificationTemplateParams,
   type DocumentShareTemplateParams,
@@ -256,6 +258,22 @@ export async function sendContentSyncEmail(
   const subject = hasFailures
     ? `${icon} Content Sync: ${params.totals.failed}/${params.totals.sources} Quellen fehlgeschlagen`
     : `${icon} Content Sync: +${params.totals.stored} neu, ${params.totals.updated} aktualisiert`;
+
+  return sendEmail({ to, subject, html, text });
+}
+
+export async function sendContentSyncFindingsEmail(
+  to: string,
+  params: ContentSyncFindingsTemplateParams
+): Promise<boolean> {
+  if (!isConfigured()) return false;
+
+  const { html, text } = renderContentSyncFindingsTemplate(params);
+  const count = params.findings.length;
+  const subject =
+    count === 1
+      ? `⚠️ Content-Sync: ${params.findings[0]!.title}`
+      : `⚠️ Content-Sync: ${count} neue Auffälligkeiten`;
 
   return sendEmail({ to, subject, html, text });
 }

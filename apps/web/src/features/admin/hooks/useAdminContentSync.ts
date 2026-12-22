@@ -1,18 +1,41 @@
-import { type ContentSyncRun, type ContentSyncRunFilter } from '@gruenerator/contracts';
+import {
+  type AdminContentSyncHealthResponse,
+  type AdminContentSyncRunsQuery,
+} from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+const HEALTH_KEY = ['admin-content-sync-health'] as const;
 const RUNS_KEY = ['admin-content-sync-runs'] as const;
 const SETTINGS_KEY = ['admin-content-sync-settings'] as const;
 
-export function useContentSyncRuns(filter: ContentSyncRunFilter) {
-  return useQuery<ContentSyncRun[]>({
-    queryKey: [...RUNS_KEY, filter],
+export function useContentSyncHealth() {
+  return useQuery<AdminContentSyncHealthResponse>({
+    queryKey: HEALTH_KEY,
     queryFn: async () => {
-      const result = await getContractsClient().adminContentSync.listRuns({ query: { filter } });
-      if (result.status !== 200) throw new Error('Sync-Läufe konnten nicht geladen werden.');
-      return result.body.runs;
+      const result = await getContractsClient().adminContentSync.getHealth();
+      if (result.status !== 200) throw new Error('Auffälligkeiten konnten nicht geladen werden.');
+      return result.body;
     },
+    staleTime: 30_000,
+  });
+}
+
+export type ContentSyncRunTarget = Pick<AdminContentSyncRunsQuery, 'sourceId' | 'landesverband'>;
+
+export function useContentSyncRuns(target: ContentSyncRunTarget | null) {
+  return useInfiniteQuery({
+    queryKey: [...RUNS_KEY, target?.sourceId ?? null, target?.landesverband ?? null],
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam }) => {
+      const result = await getContractsClient().adminContentSync.listRuns({
+        query: { ...target, ...(pageParam ? { before: pageParam } : {}) },
+      });
+      if (result.status !== 200) throw new Error('Sync-Läufe konnten nicht geladen werden.');
+      return result.body;
+    },
+    getNextPageParam: (page) =>
+      page.hasMore ? (page.runs[page.runs.length - 1]?.startedAt ?? null) : null,
     staleTime: 30_000,
   });
 }
