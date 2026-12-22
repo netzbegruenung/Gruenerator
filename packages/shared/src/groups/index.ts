@@ -150,17 +150,15 @@ export {
 } from './emailNotifications.js';
 
 export {
-  PROJECT_TAB_LABELS,
-  newCountsByTab,
   newSinceLabel,
   newSinceVisit,
-  resolveProjectTab,
+  resolveProjectView,
   summaryPrompt,
-  tabOfItem,
-  visibleProjectViews,
+  WORKPLACE_FILTERS,
+  workplaceItems,
   type NewSinceVisit,
-  type ProjectTab,
-  type ProjectTabFlags,
+  type ProjectPageView,
+  type WorkplaceFilter,
 } from './projectView.js';
 export {
   timelineEntries,
@@ -169,14 +167,20 @@ export {
   type TimelineSentence,
 } from './projectTimeline.js';
 export {
-  AI_CONTEXT_CARDS,
   PROJECT_SIDEBAR_CARD_LABELS,
+  PROJECT_WIDGET_DESCRIPTIONS,
+  RESET_WIDGET_PREFS,
   availableWidgets,
   isWidgetLayoutCustomized,
-  orderWidgets,
-  splitWidgetLayout,
-  toggleHiddenCard,
+  isMobileSection,
+  mobileWidgetGroups,
+  placeWidget,
+  removeWidget,
+  resolveWidgetLayout,
   widgetLayoutPrefs,
   type ProjectWidgetLayout,
+  type SavedWidgetPrefs,
   type WidgetAvailability,
+  type WidgetColumn,
+  type WidgetColumns,
 } from './widgetLayout.js';

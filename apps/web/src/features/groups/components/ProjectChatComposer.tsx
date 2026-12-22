@@ -1,3 +1,4 @@
+import { useMobileKeyboardOffset } from '@gruenerator/shared/hooks';
 import {
   cn,
   DropdownMenu,
@@ -6,30 +7,24 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
   Switch,
+  useIsMobile,
 } from '@gruenerator/ui';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { PiCaretDown, PiChatCircle } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import ChatInner from '../../workplace/components/ChatInner';
 
-import {
-  ChatAccessBadge,
-  chatHref,
-  formatRelativeDate,
-  PROJECT_CHAT_ROW_CONTROL,
-  SpaceChatsSection,
-  useProjectChats,
-} from './SpaceChatsSection';
+import { ChatAccessBadge, chatHref, formatRelativeDate, useProjectChats } from './projectChats';
+
+import './projectChatBar.css';
+
+/** Gemeinsamer Look der beiden Bedienelemente unter dem Composer (Teilen-Schalter, „Zuletzt"). */
+const PROJECT_CHAT_ROW_CONTROL =
+  'inline-flex h-8 items-center gap-xs rounded-full border-none bg-transparent px-3 font-[inherit] text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground';
 
 interface ProjectChatComposerProps {
   groupId: string;
-  /**
-   * Die Liste der bisherigen Chats darunter: eingeklappt (Standard), offen
-   * (Reiter „Chats") oder als Menü „Zuletzt" rechts neben dem Teilen-Schalter
-   * (Übersicht).
-   */
-  chatList?: 'collapsed' | 'open' | 'none';
   /** Startwert des Schalters „Im Projekt teilen" (Projekteinstellung). */
   sharedDefault?: boolean;
   /**
@@ -46,23 +41,29 @@ interface ProjectChatComposerProps {
  * bevor der erste Turn läuft — der liest den Projekt-Kontext zur Laufzeit.
  * Der Schalter „Im Projekt teilen" entscheidet nur, ob der Chat für die anderen
  * Mitglieder sichtbar ist; das Wissen des Projekts nutzt er auch privat.
+ *
+ * Auf dem Handy liegt er als eine Zeile fest am unteren Rand; Schalter und
+ * Modellwahl erscheinen, sobald man hineintippt.
  */
 export function ProjectChatComposer({
   groupId,
-  chatList = 'collapsed',
   sharedDefault = true,
   canShare = true,
 }: ProjectChatComposerProps) {
+  const isMobile = useIsMobile();
   const [sharedChoice, setShared] = useState(sharedDefault);
   const shared = canShare && sharedChoice;
   const hintId = useId();
   const titleId = useId();
   const switchId = useId();
+  // Kein `:focus-within`: iOS gibt Knöpfen beim Antippen keinen Fokus, die Zeile
+  // verschwände also unter dem Finger. Zu geht sie über den Schleier oder Escape.
+  const [active, setActive] = useState(false);
+  const barRef = useRef<HTMLElement>(null);
+  useMobileKeyboardOffset(barRef);
 
   const shareSwitch = (
-    // Allein unter dem Composer steht er links, wo der Blick nach dem Schreiben
-    // weitergeht; neben „Bisherige Chats" bleibt er rechts.
-    <div className={cn('flex flex-col', chatList === 'none' ? 'items-start' : 'items-end')}>
+    <div className="flex flex-col items-start">
       <label htmlFor={switchId} className={cn(PROJECT_CHAT_ROW_CONTROL, 'cursor-pointer')}>
         Im Projekt teilen
         <Switch
@@ -84,31 +85,55 @@ export function ProjectChatComposer({
     </div>
   );
 
+  if (isMobile) {
+    return (
+      <>
+        {active && (
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-hidden
+            onClick={() => setActive(false)}
+            className="fixed inset-0 z-20 cursor-default border-none bg-background/70"
+          />
+        )}
+        {/* Der Bereich ist selbst nicht bedienbar, er fängt nur Fokus und Escape seiner Felder ab. */}
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+        <section
+          ref={barRef}
+          aria-label="Neuen Chat im Projekt starten"
+          data-active={active}
+          onFocus={() => setActive(true)}
+          onKeyDown={(e) => e.key === 'Escape' && setActive(false)}
+          className="project-chat-bar fixed inset-x-0 bottom-[var(--mobile-keyboard-offset,0px)] z-20 border-t border-grey-200 bg-background px-3 pt-2.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] dark:border-grey-700"
+        >
+          <ChatInner projectId={groupId} teamShared={shared} />
+          {active && shareSwitch}
+        </section>
+      </>
+    );
+  }
+
   return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-xs">
-      <h2 id={titleId} className="m-0 text-[17px] font-semibold">
+    <section
+      ref={barRef}
+      aria-labelledby={titleId}
+      className="mx-auto w-full max-w-[800px] px-4 pt-6"
+    >
+      <h2 id={titleId} className="m-0 mb-5 text-center text-[28px] font-semibold">
         Neuen Chat im Projekt starten
       </h2>
       <ChatInner projectId={groupId} teamShared={shared} />
-      {chatList === 'none' ? (
-        <div className="-mx-3 flex flex-wrap items-start justify-between gap-sm">
-          {shareSwitch}
-          <RecentChatsMenu groupId={groupId} />
-        </div>
-      ) : (
-        <SpaceChatsSection
-          groupId={groupId}
-          defaultOpen={chatList === 'open'}
-          aside={shareSwitch}
-        />
-      )}
+      <div className="flex flex-wrap items-start justify-between gap-sm px-2 py-1">
+        {shareSwitch}
+        <RecentChatsMenu groupId={groupId} />
+      </div>
     </section>
   );
 }
 
 /**
- * „Zuletzt": die Chats des Projekts als Menü unter dem Composer — der Weg zu
- * ihnen, wenn der Reiter „Chats" ausgeblendet ist. Neueste zuerst.
+ * „Zuletzt": die Chats des Projekts als Menü unter dem Composer, neueste zuerst.
  */
 function RecentChatsMenu({ groupId }: { groupId: string }) {
   const { threads, loaded, isPending, refetch } = useProjectChats(groupId);

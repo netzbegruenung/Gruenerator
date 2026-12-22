@@ -1,7 +1,6 @@
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -10,7 +9,9 @@ import { shouldRetryQuery } from '../../../components/utils/queryRetry';
 import { server } from '../../../test/msw-server';
 import { axe, renderWithProviders } from '../../../test-utils';
 
-import { formatRelativeDate, SpaceChatsSection } from './SpaceChatsSection';
+import { ProjectRecentChats } from './project/overview/ProjectRecentChats';
+import { WidgetPlacementContext } from './ProjectCardHeader';
+import { formatRelativeDate } from './projectChats';
 
 beforeAll(() => {
   setGlobalApiClient(createApiClient({ baseURL: 'http://localhost/api', authMode: 'cookie' }));
@@ -48,7 +49,7 @@ describe('formatRelativeDate', () => {
   });
 });
 
-describe('SpaceChatsSection', () => {
+describe('ProjectRecentChats', () => {
   it('lists only this project’s chats, newest first, as links', async () => {
     server.use(
       http.get('http://localhost/api/chat-service/threads', () =>
@@ -59,10 +60,7 @@ describe('SpaceChatsSection', () => {
         ])
       )
     );
-    const { container, user } = renderWithProviders(<SpaceChatsSection groupId="g1" />);
-    // Eingeklappt: erst die Zeile, dann die Liste.
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: /Bisherige Chats\s*2/ }));
+    const { container } = renderWithProviders(<ProjectRecentChats groupId="g1" />);
     const links = await screen.findAllByRole('link');
     expect(links.map((l) => l.textContent)).toEqual([
       expect.stringContaining('Neuer Chat'),
@@ -74,43 +72,8 @@ describe('SpaceChatsSection', () => {
 
   it('shows one short line when there are no chats', async () => {
     server.use(http.get('http://localhost/api/chat-service/threads', () => HttpResponse.json([])));
-    const { user } = renderWithProviders(<SpaceChatsSection groupId="g1" />);
-    await user.click(screen.getByRole('button', { name: /Bisherige Chats/ }));
+    renderWithProviders(<ProjectRecentChats groupId="g1" />);
     expect(await screen.findByText(/Noch keine Chats/)).toBeInTheDocument();
-  });
-
-  it('marks team chats with author and „Privat" only on own private chats', async () => {
-    server.use(
-      http.get('http://localhost/api/chat-service/threads', () =>
-        HttpResponse.json([
-          thread('t1', 'Förderung klären', '2026-11-12T10:00:00Z', 'g1', {
-            teamShared: true,
-            accessType: 'group',
-            ownerName: 'Anna Beispiel',
-          }),
-          thread('t2', 'Mein Entwurf', '2026-11-11T10:00:00Z', 'g1', {
-            teamShared: false,
-            accessType: 'owner',
-            ownerName: 'Ich',
-          }),
-          thread('t3', 'Wärmeplan', '2026-11-10T10:00:00Z', 'g1', {
-            teamShared: true,
-            accessType: 'owner',
-            ownerName: 'Ich',
-          }),
-        ])
-      )
-    );
-    const { container, user } = renderWithProviders(<SpaceChatsSection groupId="g1" />);
-    await user.click(await screen.findByRole('button', { name: /Bisherige Chats\s*3/ }));
-    const items = await screen.findAllByRole('listitem');
-    expect(items[0]).toHaveTextContent('Team');
-    expect(items[0]).toHaveTextContent('Anna Beispiel');
-    expect(items[0]).not.toHaveTextContent('Privat');
-    expect(items[1]).toHaveTextContent('Privat');
-    expect(items[1]).not.toHaveTextContent('Team');
-    expect(items[2]).toHaveTextContent('Team');
-    expect(await axe(container)).toHaveNoViolations();
   });
 
   // App-Defaults (App.tsx): 5 min staleTime, 15 min gcTime. Ein Chat, der
@@ -127,17 +90,17 @@ describe('SpaceChatsSection', () => {
     const ui = (
       <QueryClientProvider client={client}>
         <MemoryRouter>
-          <SpaceChatsSection groupId="g1" />
+          <ProjectRecentChats groupId="g1" />
         </MemoryRouter>
       </QueryClientProvider>
     );
     const first = render(ui);
-    expect(await screen.findByRole('button', { name: /Bisherige Chats\s*1/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Alter Chat/ })).toBeInTheDocument();
     first.unmount();
 
     rows = [thread('t2', 'Neu im Projekt', '2026-11-12T10:00:00Z', 'g1'), ...rows];
     render(ui);
-    expect(await screen.findByRole('button', { name: /Bisherige Chats\s*2/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Neu im Projekt/ })).toBeInTheDocument();
   });
 
   it('does not claim „no chats" while the list is still loading', async () => {
@@ -147,10 +110,8 @@ describe('SpaceChatsSection', () => {
         return HttpResponse.json([]);
       })
     );
-    const { user } = renderWithProviders(<SpaceChatsSection groupId="g1" />);
-    const toggle = screen.getByRole('button', { name: /Bisherige Chats/ });
-    expect(toggle).not.toHaveTextContent(/\d/);
-    await user.click(toggle);
+    renderWithProviders(<ProjectRecentChats groupId="g1" />);
+    expect(await screen.findByText('Chats werden geladen …')).toBeInTheDocument();
     expect(screen.queryByText(/Noch keine Chats/)).not.toBeInTheDocument();
   });
 
@@ -160,8 +121,7 @@ describe('SpaceChatsSection', () => {
         HttpResponse.json({ error: 'boom' }, { status: 500 })
       )
     );
-    const { user } = renderWithProviders(<SpaceChatsSection groupId="g1" />);
-    await user.click(screen.getByRole('button', { name: /Bisherige Chats/ }));
+    renderWithProviders(<ProjectRecentChats groupId="g1" />);
     expect(await screen.findByText(/konnten nicht geladen werden/)).toBeInTheDocument();
     expect(screen.queryByText(/Noch keine Chats/)).not.toBeInTheDocument();
   });
@@ -182,32 +142,32 @@ describe('SpaceChatsSection', () => {
     render(
       <QueryClientProvider client={client}>
         <MemoryRouter>
-          <SpaceChatsSection groupId="g1" />
+          <ProjectRecentChats groupId="g1" />
         </MemoryRouter>
       </QueryClientProvider>
     );
-    await userEvent.click(screen.getByRole('button', { name: /Bisherige Chats/ }));
     expect(await screen.findByText(/konnten nicht geladen werden/)).toBeInTheDocument();
     expect(calls).toBe(1);
   });
 
-  it('shows five chats, then all of them on request', async () => {
+  it('shows as many as fit the column: four on the right, eight on the left', async () => {
     server.use(
       http.get('http://localhost/api/chat-service/threads', () =>
         HttpResponse.json(
-          Array.from({ length: 7 }, (_, i) =>
+          Array.from({ length: 9 }, (_, i) =>
             thread(`t${i}`, `Chat ${i}`, `2026-11-0${i + 1}T10:00:00Z`, 'g1')
           )
         )
       )
     );
-    const { user } = renderWithProviders(
-      <SpaceChatsSection groupId="g1" aside={<span>DANEBEN</span>} />
+    const chats = (placement: 'main' | 'side') => (
+      <WidgetPlacementContext value={placement}>
+        <ProjectRecentChats groupId="g1" />
+      </WidgetPlacementContext>
     );
-    expect(screen.getByText('DANEBEN')).toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: /Bisherige Chats\s*7/ }));
-    expect(await screen.findAllByRole('link')).toHaveLength(5);
-    await user.click(screen.getByRole('button', { name: 'Alle 7 Chats anzeigen' }));
-    expect(screen.getAllByRole('link')).toHaveLength(7);
+    const { rerender } = renderWithProviders(chats('side'));
+    expect(await screen.findAllByRole('link')).toHaveLength(4);
+    rerender(chats('main'));
+    expect(screen.getAllByRole('link')).toHaveLength(8);
   });
 });

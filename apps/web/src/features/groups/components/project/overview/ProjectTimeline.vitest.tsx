@@ -3,8 +3,8 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { axe, renderWithProviders } from '../../../../../test-utils';
+import { WidgetPlacementContext } from '../../ProjectCardHeader';
 
-import { ProjectOverview } from './ProjectOverview';
 import { ProjectTimeline } from './ProjectTimeline';
 
 const base = {
@@ -58,29 +58,6 @@ const full = (item: GroupFeedItem, onCollapse?: () => void) => (
   </div>
 );
 
-describe('ProjectOverview', () => {
-  it('puts composer, pinned items and the main widgets left, the sidebar right', () => {
-    const pinnedDoc = {
-      ...doc,
-      share: { ...post.share!, shareId: 's2', pinnedAt: '2026-12-08T10:00:00Z' },
-    } as GroupFeedItem;
-    const { container } = renderWithProviders(
-      <ProjectOverview
-        composer={<p>COMPOSER</p>}
-        newCard={null}
-        items={[post, pinnedDoc]}
-        main={<p>HAUPT</p>}
-        side={<p>SEITE</p>}
-      />
-    );
-    const text = container.textContent ?? '';
-    expect(text.indexOf('COMPOSER')).toBeLessThan(text.indexOf('Angeheftet'));
-    expect(text.indexOf('Angeheftet')).toBeLessThan(text.indexOf('HAUPT'));
-    expect(text.indexOf('HAUPT')).toBeLessThan(text.indexOf('SEITE'));
-    expect(screen.getByText('Pressemitteilung')).toBeInTheDocument();
-  });
-});
-
 describe('ProjectTimeline', () => {
   it('marks new entries, opens a post in place and a content item on its page', async () => {
     const onReadAll = vi.fn();
@@ -113,5 +90,28 @@ describe('ProjectTimeline', () => {
     expect(
       within(dialog).getByRole('link', { name: /„Pressemitteilung“ geteilt von/ })
     ).toBeVisible();
+  });
+
+  it('on a phone: a section whose rows open the item, a post already unfolded', async () => {
+    const { user, container } = renderWithProviders(
+      <WidgetPlacementContext value="list">
+        <ProjectTimeline
+          items={[post, doc]}
+          newKeys={new Set([post.key])}
+          onReadAll={null}
+          onSummarize={null}
+          renderPost={full}
+        />
+      </WidgetPlacementContext>
+    );
+    expect(screen.getByText(/neu · Neuer Beitrag von Lea Müller/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Pressemitteilung/ })).toHaveAttribute(
+      'href',
+      '/office/d1'
+    );
+    expect(await axe(container)).toHaveNoViolations();
+    await user.click(screen.getByRole('button', { name: /Entwurf Haushaltsrede/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Aktivität' });
+    expect(within(dialog).getByText('VOLLE KARTE Entwurf Haushaltsrede')).toBeInTheDocument();
   });
 });

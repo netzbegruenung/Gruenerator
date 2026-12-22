@@ -1,0 +1,30 @@
+/*
+ * Projektseite auf dem Handy: ruhend ist der Composer eine Zeile (Plus, Feld,
+ * Mikrofon). Seine eigene Anordnung unter `sm` — Feld oben, Regler darunter —
+ * kommt erst beim Hineintippen.
+ */
+.project-chat-bar[data-active='false'] form.composer-root > div:has(> textarea) {
+  flex-wrap: nowrap;
+}
+
+.project-chat-bar[data-active='false'] form.composer-root textarea {
+  order: 0;
+  flex: 1 1 0;
+  max-height: 3rem;
+  padding-block: 0.75rem;
+}
+
+.project-chat-bar[data-active='false'] form.composer-root textarea + span,
+.project-chat-bar[data-active='false'] form.composer-root .tierwahl-trigger {
+  display: none;
+}
+
+.project-chat-bar form.composer-root {
+  background: var(--color-secondary-50);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+[data-theme='dark'] .project-chat-bar form.composer-root {
+  background: var(--color-grey-800);
+}

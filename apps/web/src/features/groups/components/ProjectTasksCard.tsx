@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { useRecurringTasks } from '../../recurring-tasks/api';
 import { useScheduledTasksEnabled } from '../../recurring-tasks/useScheduledTasksEnabled';
 
-import { PROJECT_CARD_ACTION, ProjectCardHeader } from './ProjectCardHeader';
+import { PROJECT_CARD_ACTION, ProjectCard } from './ProjectCardHeader';
 
 const SHOWN = 3;
 
@@ -25,32 +25,31 @@ export function ProjectTasksCard({ groupId, archived }: { groupId: string; archi
   if (!useScheduledTasksEnabled()) return null;
 
   return (
-    <section
-      aria-labelledby="projekt-geplant-titel"
-      className="flex flex-col gap-xs rounded-[20px] bg-card px-md py-sm shadow-sm"
+    <ProjectCard
+      icon={PiClockCounterClockwise}
+      title="Wiederkehrend"
+      actions={
+        !archived && (
+          <Link
+            to={`/wiederkehrend/neu?projekt=${groupId}`}
+            aria-label="Wiederkehrende Aufgabe hinzufügen"
+            className={PROJECT_CARD_ACTION}
+          >
+            Hinzufügen
+          </Link>
+        )
+      }
     >
-      <ProjectCardHeader
-        icon={PiClockCounterClockwise}
-        title="Wiederkehrend"
-        titleId="projekt-geplant-titel"
-        actions={
-          !archived && (
-            <Link
-              to={`/wiederkehrend/neu?projekt=${groupId}`}
-              aria-label="Wiederkehrende Aufgabe hinzufügen"
-              className={PROJECT_CARD_ACTION}
-            >
-              Hinzufügen
-            </Link>
-          )
-        }
-      />
       {archived && own.length > 0 && (
         <p className="m-0 text-xs text-muted-foreground">
           Pausiert, solange das Projekt archiviert ist.
         </p>
       )}
-      {own.length === 0 ? null : (
+      {own.length === 0 ? (
+        <p className="m-0 text-[15px] text-muted-foreground">
+          Aufträge, die der Grünerator regelmäßig erledigt.
+        </p>
+      ) : (
         <ul className="m-0 flex list-none flex-col gap-xs p-0">
           {own.slice(0, SHOWN).map((task) => (
             <li key={task.id}>
@@ -75,6 +74,6 @@ export function ProjectTasksCard({ groupId, archived }: { groupId: string; archi
           )}
         </ul>
       )}
-    </section>
+    </ProjectCard>
   );
 }

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { PiChatCircle, PiPushPinFill } from 'react-icons/pi';
 
 import { FEED_KIND_ICONS } from '../../config/groupFeedPresentation';
-import { formatRelativeDate } from '../SpaceChatsSection';
+import { formatRelativeDate } from '../projectChats';
 
 import { GroupFeedCard, type GroupFeedCardProps } from './GroupFeedCard';
 
@@ -33,7 +33,7 @@ export function GroupFeedRow(props: GroupFeedCardProps) {
     item.title || item.post?.body.split('\n')[0]?.trim() || groupFeedKindMeta(item.kind).label;
 
   return (
-    <li {...(share && { id: `beitrag-${share.shareId}` })} className="scroll-mt-lg">
+    <li {...(share && { id: `beitrag-${share.shareId}` })} className="scroll-mt-24">
       <button
         type="button"
         aria-expanded={false}

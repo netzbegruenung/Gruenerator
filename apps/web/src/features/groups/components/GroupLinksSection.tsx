@@ -1,4 +1,3 @@
-import { CardGrid } from '@gruenerator/ui';
 import { memo, useState, useCallback } from 'react';
 import { HiOutlineTrash, HiPencil } from 'react-icons/hi';
 import { PiLink } from 'react-icons/pi';
@@ -6,7 +5,7 @@ import { PiLink } from 'react-icons/pi';
 import { getLinkIcon } from '../config/linkIcons';
 
 import GroupLinkDialog from './GroupLinkDialog';
-import { ProjectCardHeader } from './ProjectCardHeader';
+import { ProjectCard } from './ProjectCardHeader';
 
 import type { GroupLink } from '../hooks/useGroups';
 
@@ -34,9 +33,8 @@ const GroupLinksSection = memo(
     if (links.length === 0) return null;
 
     return (
-      <div>
-        <ProjectCardHeader icon={PiLink} title="Links" titleId="projekt-links-titel" />
-        <CardGrid columns="3">
+      <ProjectCard icon={PiLink} title="Links">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-sm">
           {links.map((link) => {
             const IconComponent = getLinkIcon(link.icon);
             return (
@@ -88,7 +86,7 @@ const GroupLinksSection = memo(
               </a>
             );
           })}
-        </CardGrid>
+        </div>
 
         {isAdmin && (
           <GroupLinkDialog
@@ -99,7 +97,7 @@ const GroupLinksSection = memo(
             link={editingLink}
           />
         )}
-      </div>
+      </ProjectCard>
     );
   }
 );

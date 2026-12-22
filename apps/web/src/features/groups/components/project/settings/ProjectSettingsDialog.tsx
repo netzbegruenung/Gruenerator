@@ -1,8 +1,7 @@
-import { type GroupEmailNotifications, type ProjectView } from '@gruenerator/contracts';
+import { type GroupEmailNotifications } from '@gruenerator/contracts';
 import {
   DEFAULT_GROUP_EMAIL_NOTIFICATIONS,
   GROUP_EMAIL_NOTIFICATION_OPTIONS,
-  PROJECT_TAB_LABELS,
   useUpdateGroupInfo,
 } from '@gruenerator/shared/groups';
 import { Button, cn, Switch } from '@gruenerator/ui';
@@ -12,12 +11,10 @@ import {
   SettingsDialog,
   SettingsRow as Row,
 } from '../../../../../components/common/SettingsDialog';
-import { useSetGroupEmailNotifications, useSetGroupViewPrefs } from '../../../hooks/useGroups';
+import { useSetGroupEmailNotifications } from '../../../hooks/useGroups';
 
 export const PROJECT_SETTINGS_SECTIONS = [
   { id: 'benachrichtigungen', label: 'Benachrichtigungen', scope: 'me' },
-  { id: 'ansicht', label: 'Ansicht', scope: 'me' },
-  { id: 'widgets', label: 'Widgets', scope: 'me' },
   { id: 'allgemein', label: 'Allgemein', scope: 'all' },
   { id: 'zusammenarbeit', label: 'Zusammenarbeit', scope: 'all' },
   { id: 'zugang', label: 'Mitglieder und Zugang', scope: 'all' },
@@ -38,7 +35,7 @@ export interface ProjectCollabSettings {
 
 interface ProjectSettingsDialogProps {
   open: boolean;
-  section: ProjectSettingsSection;
+  section: ProjectSettingsSection | null;
   onSection: (section: ProjectSettingsSection) => void;
   onOpenChange: (open: boolean) => void;
   groupId: string;
@@ -48,12 +45,6 @@ interface ProjectSettingsDialogProps {
   emailLevel: GroupEmailNotifications | null | undefined;
   /** Die Person bekommt Projekt-E-Mails nur, wenn noch jemand im Projekt ist. */
   showEmail: boolean;
-  startView: string | null | undefined;
-  views: readonly ProjectView[];
-  /** Der Reiter „Chats“ ist an; null, wo es im Projekt keine Chats gibt. */
-  showChatsTab: boolean | null;
-  /** Auswahl und Reihenfolge der Widgets (`ProjectWidgetsPane`); null ohne Widgets. */
-  widgets: ReactNode;
   collab: ProjectCollabSettings;
   /** Admin-Bereich „Allgemein": Landesverband, Rezepte, Farbe (fertige Bausteine). */
   general: ReactNode;
@@ -138,25 +129,20 @@ function SwitchRow({
  * `?einstellungen=`, damit ein Link direkt dorthin führt.
  */
 export function ProjectSettingsDialog(p: ProjectSettingsDialogProps) {
-  const startId = useId();
   const setEmail = useSetGroupEmailNotifications(p.groupId);
-  const setPrefs = useSetGroupViewPrefs(p.groupId);
   const updateInfo = useUpdateGroupInfo(p.groupId);
   const fail = (fallback: string) => (err: Error) => p.onErrorMessage?.(err.message || fallback);
 
   const sections = PROJECT_SETTINGS_SECTIONS.filter((s) => {
     if (s.id === 'benachrichtigungen') return p.showEmail;
-    if (s.id === 'widgets') return p.widgets !== null;
     if (s.id === 'allgemein') return p.isAdmin;
     if (s.id === 'zusammenarbeit' || s.id === 'zugang') return p.isAdmin && !p.isSystem;
     if (s.id === 'gefahr') return !p.isSystem && (p.isAdmin || !!p.onLeave);
-    return true;
+    return false;
   });
-  const active = sections.some((s) => s.id === p.section) ? p.section : 'ansicht';
+  // Ein Link auf einen Bereich, den es hier nicht gibt, landet im ersten vorhandenen.
+  const active = sections.find((s) => s.id === p.section)?.id ?? sections[0]?.id;
   const email = p.emailLevel ?? DEFAULT_GROUP_EMAIL_NOTIFICATIONS;
-  const startView = (p.views as readonly string[]).includes(p.startView ?? '')
-    ? (p.startView as ProjectView)
-    : 'uebersicht';
 
   const collab = (body: Parameters<typeof updateInfo.mutate>[0]) =>
     updateInfo.mutate(body, { onError: fail('Die Einstellung konnte nicht gespeichert werden.') });
@@ -179,52 +165,6 @@ export function ProjectSettingsDialog(p: ProjectSettingsDialogProps) {
         />
       </Row>
     );
-  } else if (active === 'ansicht') {
-    body = (
-      <>
-        {p.showChatsTab !== null && (
-          <SwitchRow
-            title="Reiter „Chats“"
-            description="Sonst findest du die Chats unter „Zuletzt“ neben „Im Projekt teilen“."
-            checked={p.showChatsTab}
-            onChange={(showChatsTab) =>
-              setPrefs.mutate(
-                { showChatsTab },
-                { onError: fail('Die Einstellung konnte nicht gespeichert werden.') }
-              )
-            }
-          />
-        )}
-        {p.views.length > 1 && (
-          <Row
-            title="Startreiter"
-            description="Welcher Reiter beim Öffnen kommt."
-            htmlFor={startId}
-          >
-            <select
-              id={startId}
-              value={startView}
-              onChange={(e) => {
-                const v = e.target.value as ProjectView;
-                setPrefs.mutate(
-                  { startView: v === 'uebersicht' ? null : v },
-                  { onError: fail('Der Startreiter konnte nicht gespeichert werden.') }
-                );
-              }}
-              className="h-9 rounded-[10px] border border-grey-200 bg-card px-2.5 text-sm text-foreground dark:border-grey-700"
-            >
-              {p.views.map((v) => (
-                <option key={v} value={v}>
-                  {PROJECT_TAB_LABELS[v]}
-                </option>
-              ))}
-            </select>
-          </Row>
-        )}
-      </>
-    );
-  } else if (active === 'widgets') {
-    body = p.widgets;
   } else if (active === 'allgemein') {
     body = (
       <>
@@ -345,6 +285,7 @@ export function ProjectSettingsDialog(p: ProjectSettingsDialogProps) {
   }
 
   const current = sections.find((s) => s.id === active);
+  if (!active) return null;
 
   return (
     <SettingsDialog

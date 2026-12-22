@@ -1,7 +1,7 @@
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useContext, useId } from 'react';
 import { type IconType } from 'react-icons';
 
-import { ProjectCardHeader } from '../../ProjectCardHeader';
+import { ProjectCardHeader, ProjectListRow, WidgetPlacementContext } from '../../ProjectCardHeader';
 
 interface ProjectSummaryRowProps {
   icon: IconType;
@@ -29,10 +29,15 @@ export function ProjectSummaryRow({
   addMenu,
 }: ProjectSummaryRowProps) {
   const titleId = useId();
+  if (useContext(WidgetPlacementContext) === 'list') {
+    return (
+      <ProjectListRow icon={icon} title={title} value={count > 0 ? count : null} onClick={onOpen} />
+    );
+  }
   return (
     <section
       aria-labelledby={titleId}
-      className="relative flex flex-col px-md py-sm hover:bg-background-alt"
+      className="relative flex flex-col px-5 py-1.5 hover:bg-background-alt"
     >
       <button
         type="button"

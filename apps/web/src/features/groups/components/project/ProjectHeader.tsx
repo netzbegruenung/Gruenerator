@@ -1,341 +1,440 @@
 import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-} from '@gruenerator/ui';
-import { type ComponentProps, type ReactNode, useRef, useState } from 'react';
+  FloatingPill,
+  PillButton,
+  PillMenuContent,
+  PillMenuItem,
+  PillMenuSeparator,
+} from '@gruenerator/shared/components/EditorChrome';
 import {
-  HiCheck,
+  cn,
+  DropdownMenu,
+  DropdownMenuTrigger,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  useIsMobile,
+} from '@gruenerator/ui';
+import { type ReactNode, useRef, useState } from 'react';
+import { type IconType } from 'react-icons';
+import {
   HiDotsVertical,
-  HiOutlineLink,
-  HiOutlineMail,
   HiOutlinePhotograph,
   HiOutlineTrash,
-  HiOutlineUserGroup,
+  HiOutlineUserAdd,
   HiPencil,
-  HiX,
 } from 'react-icons/hi';
-import { PiGear, PiMagnifyingGlass, PiPlus } from 'react-icons/pi';
+import { PiArrowLeft, PiCaretLeft, PiGear, PiMagnifyingGlass, PiPlus } from 'react-icons/pi';
 
 import { RobotAvatar } from '../../../../components/common/RobotAvatar';
+import SidebarToggle from '../../../../components/layout/SidebarToggle/SidebarToggle';
 import { resolveApiAssetUrl } from '../../../../utils/platform';
 import { getGroupInitials, type GroupMember } from '../../hooks/useGroups';
-import { ProjectAddMenu } from '../ProjectAddMenu';
 
 import { useProject } from './ProjectContext';
 
-export interface ProjectHeaderEditing {
-  active: boolean;
-  name: string;
-  setName: (name: string) => void;
-  description: string;
-  setDescription: (description: string) => void;
-  isSaving: boolean;
-  onSave: () => void;
-  onCancel: () => void;
+/** Kräftiges Grün mit weißer Schrift: 7:1, anders als der Marken-Knopf (4,1:1). */
+const PRIMARY =
+  'inline-flex cursor-pointer items-center whitespace-nowrap rounded-full border-none bg-primary-600 font-[inherit] font-bold text-white hover:bg-primary-600/90';
+
+export interface ProjectPeople {
+  members: GroupMember[];
+  onlineUserIds: Set<string> | undefined;
+  onShow: () => void;
+}
+
+export interface ProjectInvite {
+  onEmail: () => void;
+  /** null: das Projekt hat keinen Einladungslink. */
+  onCopyLink: (() => void) | null;
 }
 
 interface ProjectHeaderProps {
-  name: string | undefined;
-  description: string | undefined;
+  name: string;
+  description: string;
   hasAvatar: boolean;
-  editing: ProjectHeaderEditing;
+  /** Name der offenen Ansicht; null auf der Übersicht. */
+  viewTitle: string | null;
+  onBack: () => void;
   avatar: {
     onUpload: ((file: File) => void) | undefined;
     onDelete: (() => void) | undefined;
     isUploading: boolean;
   };
-  /** Wer gerade online ist (Team-Projekte); leer blendet die Reihe aus. */
-  onlineMembers: GroupMember[];
-  /** „Hinzufügen" mit Popover „Vorhandenes hinzufügen"; null: hier darf man nichts teilen. */
-  add: {
-    menuProps: Omit<ComponentProps<typeof ProjectAddMenu>, 'onPickExisting' | 'compact'>;
-    open: boolean;
-    onOpen: () => void;
-    onClose: () => void;
-    content: ReactNode;
-  } | null;
+  /** null im System-Projekt: dort bleiben Mitgliederinfos verborgen. */
+  people: ProjectPeople | null;
+  /** null: die Person darf niemanden einladen. */
+  invite: ProjectInvite | null;
+  /** Nur im System-Projekt: „Hinzufügen" für Instanz-Admins. */
+  onAdd: (() => void) | null;
+  /** Aktion der offenen Ansicht, auf dem Handy oben rechts statt der drei Punkte. */
+  mobileAction: ReactNode;
   /** Einträge im ⋮-Menü; null blendet den Eintrag aus. */
   menu: {
     onSearchAustausch: (() => void) | null;
-    onMembers: (() => void) | null;
-    memberCount: number;
-    onInvite: (() => void) | null;
-    onCopyLink: (() => void) | null;
-    joinLinkCopied: boolean;
     onEdit: (() => void) | null;
     onSettings: (() => void) | null;
   };
 }
 
-/** Kopf der Projektseite: Bild, Name, Beschreibung und die Projekt-Aktionen. */
-export function ProjectHeader({
-  name,
-  description,
-  hasAvatar,
-  editing,
-  avatar,
-  onlineMembers,
-  add,
-  menu,
-}: ProjectHeaderProps) {
-  const { groupId, isAdmin, isSystem } = useProject();
+interface MenuEntry {
+  icon: IconType;
+  label: string;
+  onSelect: () => void;
+}
+
+/**
+ * Kopf der Projektseite: auf dem Desktop zwei schwebende Kapseln wie in den Docs
+ * (links das Projekt, rechts Menschen und Menü), auf dem Handy eine Zeile.
+ */
+export function ProjectHeader(p: ProjectHeaderProps) {
+  const { groupId, isAdmin } = useProject();
+  const isMobile = useIsMobile();
   const avatarInputRef = useRef<HTMLInputElement>(null);
   // Neuer Zeitstempel nach dem Hochladen: sonst zeigt der Browser das alte Bild aus dem Cache.
-  const [avatarTimestamp, setAvatarTimestamp] = useState(Date.now());
-  const pickAvatar = () => avatarInputRef.current?.click();
-  const canEditAvatar = isAdmin && !!avatar.onUpload;
-  const hasMenu =
-    !!menu.onSearchAustausch ||
-    !!menu.onMembers ||
-    !!menu.onInvite ||
-    !!menu.onEdit ||
-    !!menu.onSettings;
-  const onlineCount = onlineMembers.length;
+  const [avatarTimestamp, setAvatarTimestamp] = useState(() => Date.now());
+  const canEditAvatar = isAdmin && !!p.avatar.onUpload && !p.avatar.isUploading;
+
+  const image = (
+    <span
+      className={cn(
+        'grid size-full place-items-center overflow-hidden rounded-full bg-primary-100 font-bold text-primary-700 dark:bg-primary-900 dark:text-primary-100',
+        p.avatar.isUploading && 'animate-pulse'
+      )}
+    >
+      {p.hasAvatar ? (
+        <img
+          src={resolveApiAssetUrl(`/api/auth/groups/${groupId}/avatar?t=${avatarTimestamp}`)}
+          alt=""
+          className="size-full object-cover"
+        />
+      ) : (
+        <span aria-hidden>{getGroupInitials(p.name)}</span>
+      )}
+    </span>
+  );
+
+  // Eine Liste je Gruppe; dazwischen steht ein Trenner.
+  const groups: MenuEntry[][] = [
+    p.menu.onSearchAustausch
+      ? [
+          {
+            icon: PiMagnifyingGlass,
+            label: 'Im Austausch suchen',
+            onSelect: p.menu.onSearchAustausch,
+          },
+        ]
+      : [],
+    [
+      ...(p.menu.onEdit ? [{ icon: HiPencil, label: 'Bearbeiten', onSelect: p.menu.onEdit }] : []),
+      ...(canEditAvatar
+        ? [
+            {
+              icon: HiOutlinePhotograph,
+              label: 'Bild ändern',
+              onSelect: () => avatarInputRef.current?.click(),
+            },
+          ]
+        : []),
+      ...(canEditAvatar && p.hasAvatar && p.avatar.onDelete
+        ? [{ icon: HiOutlineTrash, label: 'Bild entfernen', onSelect: p.avatar.onDelete }]
+        : []),
+    ],
+    p.menu.onSettings
+      ? [{ icon: PiGear, label: 'Einstellungen', onSelect: p.menu.onSettings }]
+      : [],
+  ].filter((g) => g.length > 0);
 
   return (
-    <div className="mb-lg flex flex-wrap items-center justify-between gap-md">
-      <div className="flex min-w-0 flex-1 items-center gap-md">
-        <div className="relative group/avatar shrink-0">
-          {hasAvatar ? (
-            <img
-              src={resolveApiAssetUrl(`/api/auth/groups/${groupId}/avatar?t=${avatarTimestamp}`)}
-              alt={name || 'Projekt'}
-              className="size-16 max-sm:size-12 rounded-full object-cover ring-2 ring-grey-200 dark:ring-grey-700"
-            />
-          ) : (
-            <div className="size-16 max-sm:size-12 rounded-full bg-primary-100 dark:bg-primary-900/30 ring-2 ring-grey-200 dark:ring-grey-700 flex items-center justify-center">
-              <span className="text-xl font-bold text-primary-600 dark:text-primary-400">
-                {getGroupInitials(name)}
-              </span>
-            </div>
+    <>
+      <input
+        ref={avatarInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file && p.avatar.onUpload) {
+            p.avatar.onUpload(file);
+            setAvatarTimestamp(Date.now());
+          }
+          e.target.value = '';
+        }}
+      />
+      {isMobile ? (
+        <MobileBar {...p} image={image} groups={groups} />
+      ) : (
+        <DesktopBar {...p} image={image} groups={groups} />
+      )}
+    </>
+  );
+}
+
+type BarProps = ProjectHeaderProps & { image: ReactNode; groups: MenuEntry[][] };
+
+function DesktopBar({
+  name,
+  description,
+  viewTitle,
+  onBack,
+  people,
+  invite,
+  onAdd,
+  image,
+  groups,
+}: BarProps) {
+  return (
+    <header className="pointer-events-none sticky top-0 z-20 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2.5 p-4 *:pointer-events-auto [.desktop-layout_&]:top-[var(--titlebar-height)]">
+      <FloatingPill className="max-w-full justify-self-start py-0! pr-5! pl-[7px]!">
+        <span className="size-[34px] shrink-0 text-sm">{image}</span>
+        <span className="ml-2 flex min-w-0 flex-col leading-tight">
+          <h1 className="m-0 truncate font-['PT_Sans',Arial,sans-serif] text-base font-bold tracking-normal text-foreground">
+            {name}
+          </h1>
+          {description && (
+            <span className="truncate text-[13px] text-muted-foreground" title={description}>
+              {description}
+            </span>
           )}
-          {canEditAvatar && (
+        </span>
+      </FloatingPill>
+      {viewTitle ? (
+        <FloatingPill className="px-1.5!">
+          <PillButton variant="label" onClick={onBack} aria-label="Zurück zur Übersicht">
+            <PiCaretLeft aria-hidden />
+            Übersicht
+          </PillButton>
+        </FloatingPill>
+      ) : (
+        <span aria-hidden />
+      )}
+      {(people || invite || onAdd || groups.length > 0) && (
+        <FloatingPill className="gap-1.5! justify-self-end">
+          {people && people.members.length > 0 && (
             <button
               type="button"
-              className="absolute inset-0 flex items-center justify-center rounded-full bg-black/0 group-hover/avatar:bg-black/40 group-focus-within/avatar:bg-black/40 transition-colors cursor-pointer border-none"
-              onClick={pickAvatar}
-              disabled={avatar.isUploading}
-              aria-label="Bild ändern"
+              onClick={people.onShow}
+              className="flex h-9 cursor-pointer items-center rounded-full border-none bg-transparent px-1 hover:bg-hover-alt"
             >
-              <HiOutlinePhotograph className="size-5 text-white opacity-0 group-hover/avatar:opacity-100 group-focus-within/avatar:opacity-100 transition-opacity" />
+              <span className="sr-only">Mitglieder anzeigen ({people.members.length})</span>
+              <Avatars people={people} size={32} />
             </button>
           )}
-          {avatar.isUploading && (
-            <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40">
-              <div className="size-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-            </div>
-          )}
-        </div>
-        <input
-          ref={avatarInputRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file && avatar.onUpload) {
-              avatar.onUpload(file);
-              setAvatarTimestamp(Date.now());
-            }
-            e.target.value = '';
-          }}
-        />
-
-        {editing.active ? (
-          <div className="flex flex-col gap-sm flex-1 min-w-0">
-            <input
-              type="text"
-              value={editing.name}
-              onChange={(e) => editing.setName(e.target.value)}
-              className="w-full rounded-md border-2 border-primary-500 bg-background px-sm py-xs text-2xl font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-primary-500/20"
-              placeholder="Name"
-              maxLength={100}
-              // eslint-disable-next-line jsx-a11y/no-autofocus -- inline name edit, opened by the user
-              autoFocus
-              aria-label="Name bearbeiten"
-            />
-            <textarea
-              value={editing.description}
-              onChange={(e) => editing.setDescription(e.target.value)}
-              className="w-full rounded-md border border-grey-300 dark:border-grey-600 bg-background px-sm py-xs text-sm resize-none overflow-hidden focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
-              placeholder="Beschreibung (optional)..."
-              maxLength={500}
-              disabled={editing.isSaving}
-              style={{ minHeight: 'auto' }}
-              onInput={(e) => {
-                const target = e.currentTarget;
-                target.style.height = 'auto';
-                target.style.height = target.scrollHeight + 2 + 'px';
-              }}
-            />
-            {editing.description.length >= 450 && (
-              <div className="text-xs text-foreground">
-                {editing.description.length}/500 Zeichen
-              </div>
-            )}
-            <div className="flex gap-xs">
-              <Button
-                variant="default"
-                size="icon-xs"
-                onClick={editing.onSave}
-                disabled={!editing.name.trim() || editing.isSaving}
-                title="Speichern"
-              >
-                <HiCheck />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon-xs"
-                onClick={editing.onCancel}
-                disabled={editing.isSaving}
-                title="Abbrechen"
-              >
-                <HiX />
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-col justify-center min-w-0">
-            <h1 className="text-3xl max-md:text-xl font-semibold text-foreground-heading m-0 truncate">
-              {name}
-            </h1>
-            {/* Unter dem Namen steht, worum es geht; die Mitglieder stehen im Menü. */}
-            {(isSystem || description) && (
-              <p className="m-0 mt-xs line-clamp-2 whitespace-pre-wrap text-[15px] text-muted-foreground">
-                {isSystem ? 'Für alle im Grünerator' : description}
-              </p>
-            )}
-          </div>
-        )}
-      </div>
-      <div className="flex shrink-0 items-center gap-sm">
-        {onlineCount > 0 && (
-          <span
-            className="hidden sm:inline-flex items-center -space-x-1.5"
-            aria-label={`${onlineCount} online`}
-          >
-            {onlineMembers.slice(0, 5).map((member) => (
-              <RobotAvatar
-                key={member.user_id}
-                robotId={member.avatar_robot_id}
-                userId={member.user_id}
-                sizePx={28}
-                className="size-7 ring-2 ring-background"
-                alt=""
-              />
-            ))}
-            {onlineCount > 5 && (
-              <span className="flex items-center justify-center size-7 rounded-full ring-2 ring-background bg-grey-200 dark:bg-grey-700 text-[0.6rem] font-semibold text-grey-600 dark:text-grey-300">
-                +{onlineCount - 5}
-              </span>
-            )}
-          </span>
-        )}
-        {add && (
-          <Popover open={add.open} onOpenChange={(open) => !open && add.onClose()}>
-            <PopoverAnchor asChild>
-              <div className="flex">
-                {isSystem ? (
-                  <Button
-                    variant="brand"
-                    onClick={add.onOpen}
-                    className="max-sm:size-9 max-sm:rounded-full max-sm:p-0"
-                  >
-                    <PiPlus aria-hidden />
-                    <span className="max-sm:sr-only">Hinzufügen</span>
-                  </Button>
-                ) : (
-                  <ProjectAddMenu {...add.menuProps} onPickExisting={add.onOpen} />
-                )}
-              </div>
-            </PopoverAnchor>
-            <PopoverContent
-              align="end"
-              sideOffset={8}
-              className="w-[min(500px,calc(100vw-2rem))] overflow-hidden rounded-xl p-0"
+          {onAdd && (
+            <button
+              type="button"
+              onClick={onAdd}
+              className={cn(PRIMARY, 'h-9 gap-1.5 px-4 text-sm')}
             >
-              {add.content}
-            </PopoverContent>
-          </Popover>
-        )}
-        {hasMenu && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon"
-                className="rounded-full"
-                aria-label="Projektoptionen"
-              >
-                <HiDotsVertical />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {menu.onSearchAustausch && (
-                <DropdownMenuItem onClick={menu.onSearchAustausch}>
-                  <PiMagnifyingGlass className="size-4 mr-xs" />
-                  Im Austausch suchen
-                </DropdownMenuItem>
-              )}
-              {menu.onMembers && (
-                <DropdownMenuItem onClick={menu.onMembers}>
-                  <HiOutlineUserGroup className="size-4 mr-xs" />
-                  Mitglieder ({menu.memberCount})
-                </DropdownMenuItem>
-              )}
-              {menu.onInvite && (
-                <DropdownMenuItem onClick={menu.onInvite}>
-                  <HiOutlineMail className="size-4 mr-xs" />
-                  Per E-Mail einladen
-                </DropdownMenuItem>
-              )}
-              {menu.onCopyLink && (
-                <DropdownMenuItem onClick={menu.onCopyLink}>
-                  <HiOutlineLink className="size-4 mr-xs" />
-                  {menu.joinLinkCopied ? 'Kopiert!' : 'Einladungslink kopieren'}
-                </DropdownMenuItem>
-              )}
-              {menu.onEdit && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={menu.onEdit} disabled={editing.isSaving}>
-                    <HiPencil className="size-4 mr-xs" />
-                    Bearbeiten
-                  </DropdownMenuItem>
-                  {canEditAvatar && (
-                    <DropdownMenuItem onClick={pickAvatar} disabled={avatar.isUploading}>
-                      <HiOutlinePhotograph className="size-4 mr-xs" />
-                      Bild ändern
-                    </DropdownMenuItem>
-                  )}
-                  {hasAvatar && avatar.onDelete && (
-                    <DropdownMenuItem onClick={avatar.onDelete} disabled={avatar.isUploading}>
-                      <HiOutlineTrash className="size-4 mr-xs" />
-                      Bild entfernen
-                    </DropdownMenuItem>
-                  )}
-                </>
-              )}
-              {menu.onSettings && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={menu.onSettings}>
-                    <PiGear className="size-4 mr-xs" />
-                    Einstellungen
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </div>
+              <PiPlus aria-hidden className="size-4" />
+              Hinzufügen
+            </button>
+          )}
+          {invite && (
+            <InviteMenu invite={invite}>
+              <button type="button" className={cn(PRIMARY, 'h-9 px-4 text-sm')}>
+                Einladen
+              </button>
+            </InviteMenu>
+          )}
+          {groups.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <PillButton aria-label="Projektoptionen">
+                  <HiDotsVertical aria-hidden />
+                </PillButton>
+              </DropdownMenuTrigger>
+              <PillMenuContent>
+                {groups.map((entries, i) => (
+                  <div key={entries[0]?.label} className="contents">
+                    {i > 0 && <PillMenuSeparator />}
+                    {entries.map(({ icon: Icon, label, onSelect }) => (
+                      <PillMenuItem key={label} onSelect={onSelect}>
+                        <Icon aria-hidden className="size-4" />
+                        {label}
+                      </PillMenuItem>
+                    ))}
+                  </div>
+                ))}
+              </PillMenuContent>
+            </DropdownMenu>
+          )}
+        </FloatingPill>
+      )}
+    </header>
+  );
+}
+
+const MOBILE_ICON =
+  'grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border-none bg-transparent p-0 text-foreground active:bg-hover-alt';
+
+function MobileBar({
+  name,
+  description,
+  viewTitle,
+  onBack,
+  onAdd,
+  mobileAction,
+  image,
+  groups,
+}: BarProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  return (
+    <header className="sticky top-0 z-20 flex h-14 items-center gap-1 bg-background px-1.5">
+      {viewTitle ? (
+        <>
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Zurück zur Übersicht"
+            className={MOBILE_ICON}
+          >
+            <PiArrowLeft aria-hidden className="size-[22px]" />
+          </button>
+          <h1 className="m-0 min-w-0 flex-1 truncate text-lg font-semibold">{viewTitle}</h1>
+          {mobileAction}
+        </>
+      ) : (
+        <>
+          <SidebarToggle variant="ghost" />
+          <h1 className="m-0 min-w-0 flex-1 truncate text-center text-lg font-semibold">{name}</h1>
+          {onAdd && (
+            <button type="button" onClick={onAdd} aria-label="Hinzufügen" className={MOBILE_ICON}>
+              <PiPlus aria-hidden className="size-[22px]" />
+            </button>
+          )}
+          {groups.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Projektoptionen"
+              aria-haspopup="dialog"
+              className={MOBILE_ICON}
+            >
+              <HiDotsVertical aria-hidden className="size-5" />
+            </button>
+          ) : (
+            // Hält den Namen in der Mitte.
+            !onAdd && <span aria-hidden className="size-11" />
+          )}
+        </>
+      )}
+      <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+        <SheetContent
+          side="bottom"
+          showCloseButton={false}
+          className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-[24px] px-5 pt-2.5 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+        >
+          <div aria-hidden className="mx-auto mb-4 h-1 w-9 shrink-0 rounded-full bg-grey-300" />
+          <div className="mb-3 flex items-center gap-3 border-b border-grey-200 pb-4 dark:border-grey-700">
+            <span className="size-11 shrink-0">{image}</span>
+            <span className="flex min-w-0 flex-col">
+              <SheetTitle className="m-0 font-['PT_Sans',Arial,sans-serif] text-base font-bold tracking-normal">
+                {name}
+              </SheetTitle>
+              <SheetDescription className={description ? 'm-0 text-sm' : 'sr-only'}>
+                {description || 'Projektoptionen'}
+              </SheetDescription>
+            </span>
+          </div>
+          {groups.flat().map(({ icon: Icon, label, onSelect }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                onSelect();
+              }}
+              className="flex min-h-[52px] w-full cursor-pointer items-center gap-4 border-none bg-transparent p-0 text-left font-[inherit] text-[17px] text-foreground"
+            >
+              <Icon aria-hidden className="size-[22px] shrink-0" />
+              {label}
+            </button>
+          ))}
+        </SheetContent>
+      </Sheet>
+    </header>
+  );
+}
+
+/** Mitglieder und „Einladen" als eigene Zeile oben auf der Handy-Übersicht. */
+export function ProjectPeopleRow({
+  people,
+  invite,
+}: {
+  people: ProjectPeople;
+  invite: ProjectInvite | null;
+}) {
+  const count = people.members.length;
+  return (
+    <div className="flex items-center gap-3 px-4">
+      <button
+        type="button"
+        onClick={people.onShow}
+        className="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-2.5 border-none bg-transparent p-0 text-left font-[inherit] text-base text-foreground"
+      >
+        <Avatars people={people} size={36} />
+        <span className="truncate">{count === 1 ? '1 Mitglied' : `${count} Mitglieder`}</span>
+      </button>
+      {invite && (
+        <InviteMenu invite={invite}>
+          <button type="button" className={cn(PRIMARY, 'h-12 gap-2.5 pr-5 pl-4 text-[17px]')}>
+            <HiOutlineUserAdd aria-hidden className="size-5" />
+            Einladen
+          </button>
+        </InviteMenu>
+      )}
     </div>
+  );
+}
+
+function InviteMenu({ invite, children }: { invite: ProjectInvite; children: ReactNode }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+      <PillMenuContent>
+        <PillMenuItem onSelect={invite.onEmail}>Per E-Mail einladen</PillMenuItem>
+        {invite.onCopyLink && (
+          <PillMenuItem onSelect={invite.onCopyLink}>Einladungslink kopieren</PillMenuItem>
+        )}
+      </PillMenuContent>
+    </DropdownMenu>
+  );
+}
+
+const AVATARS_SHOWN = 4;
+
+/** Wer im Projekt ist, wer gerade da ist zuerst und mit grünem Punkt. */
+function Avatars({ people, size }: { people: ProjectPeople; size: number }) {
+  const online = (m: GroupMember) => people.onlineUserIds?.has(m.user_id) ?? false;
+  const members = [...people.members].sort((a, b) => Number(online(b)) - Number(online(a)));
+  const rest = members.length - AVATARS_SHOWN;
+  return (
+    <span aria-hidden className="flex shrink-0 -space-x-2">
+      {members.slice(0, AVATARS_SHOWN).map((m) => (
+        <span key={m.user_id} className="relative" style={{ width: size, height: size }}>
+          <RobotAvatar
+            robotId={m.avatar_robot_id}
+            userId={m.user_id}
+            displayName={m.display_name || m.first_name}
+            sizePx={size}
+            className="size-full ring-2 ring-background"
+            fallbackClassName="text-xs"
+            alt=""
+          />
+          {online(m) && (
+            <span className="absolute right-0 bottom-0 size-2.5 rounded-full bg-primary-500 ring-2 ring-background" />
+          )}
+        </span>
+      ))}
+      {rest > 0 && (
+        <span
+          style={{ width: size, height: size }}
+          className="relative grid place-items-center rounded-full bg-secondary-100 text-xs font-bold text-secondary-800 ring-2 ring-background dark:bg-secondary-800 dark:text-secondary-100"
+        >
+          +{rest}
+        </span>
+      )}
+    </span>
   );
 }

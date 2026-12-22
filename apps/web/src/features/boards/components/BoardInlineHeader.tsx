@@ -41,6 +41,8 @@ interface BoardInlineHeaderProps extends Omit<
   provider: HocuspocusProvider | null;
   /** Whiteboard: the pills float over the endless surface instead of sitting above it. */
   floating?: boolean;
+  /** Embedded in another page, which brings its own way back. */
+  hideBack?: boolean;
   /** Title-menu entries of the board's views (kanban boards): switch, add, fields. */
   viewMenu?: (entriesOnly: boolean) => ReactNode;
   /** First in the tools pill: search and filter of the open view. */
@@ -57,6 +59,7 @@ export const BoardInlineHeader = memo(function BoardInlineHeader({
   isSynced,
   provider,
   floating,
+  hideBack,
   viewMenu,
   viewTools,
   ...options
@@ -180,7 +183,7 @@ export const BoardInlineHeader = memo(function BoardInlineHeader({
         start={
           <>
             <FloatingPill className="min-w-0">
-              {(isMobile || isEmbedded()) && (
+              {!hideBack && (isMobile || isEmbedded()) && (
                 <PillButton aria-label="Zurück zur Board-Liste" onClick={handleBack}>
                   <FiArrowLeft />
                 </PillButton>

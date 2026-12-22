@@ -30,6 +30,7 @@ import { useItemUsage, useRecordItemUsage } from '../../usage/useItemUsage';
 import { WorkplaceHero } from '../../workplace/components/WorkplaceHero';
 import GroupDetailSection from '../components/GroupDetailSection';
 import GroupsCreateSection, { type CreateGroupExtras } from '../components/GroupsCreateSection';
+import { ProjectNotice } from '../components/project/ProjectNotice';
 import { ProjekteComposer } from '../components/ProjekteComposer';
 import { ProjekteNotebooksSection } from '../components/ProjekteNotebooksSection';
 import { ProjekteRecentSection } from '../components/ProjekteRecentSection';
@@ -208,11 +209,16 @@ const ProjektePage = () => {
     />
   );
 
-  // Detail view — feed plus sidebar needs the wide shell.
+  // Detail view — the project page fills the window and brings its own header.
   if (idOrSlug) {
     return (
-      <PageContainer maxWidth="lg">
-        {banners}
+      <div className="min-h-dvh bg-background">
+        {banners && (
+          // Floats under the header: the page may be scrolled when a message arrives.
+          <div className="fixed inset-x-4 top-20 z-40 mx-auto max-w-xl rounded-md bg-background shadow-lg *:mb-0">
+            {banners}
+          </div>
+        )}
         {resolvedGroupId ? (
           <GroupDetailSection
             key={resolvedGroupId}
@@ -220,17 +226,17 @@ const ProjektePage = () => {
             onSuccessMessage={showSuccess}
             onErrorMessage={showError}
           />
-        ) : groupResolver.isLoading ? (
-          <p className="text-sm text-grey-500 dark:text-grey-400 py-lg text-center">
-            Projekt wird geladen…
-          </p>
         ) : (
-          <p className="text-sm text-grey-500 dark:text-grey-400 py-lg text-center">
-            Projekt „{idOrSlug}" nicht gefunden.
-          </p>
+          <ProjectNotice>
+            <p className="m-0 text-center text-muted-foreground">
+              {groupResolver.isLoading
+                ? 'Projekt wird geladen…'
+                : `Projekt „${idOrSlug}“ nicht gefunden.`}
+            </p>
+          </ProjectNotice>
         )}
         {createDialog}
-      </PageContainer>
+      </div>
     );
   }
 

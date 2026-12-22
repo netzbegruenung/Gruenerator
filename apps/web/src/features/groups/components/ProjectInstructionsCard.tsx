@@ -10,10 +10,15 @@ import {
   DialogTitle,
   Textarea,
 } from '@gruenerator/ui';
-import { useState } from 'react';
+import { useContext, useId, useState } from 'react';
 import { PiSlidersHorizontal } from 'react-icons/pi';
 
-import { PROJECT_CARD_ACTION, ProjectCardHeader } from './ProjectCardHeader';
+import {
+  PROJECT_CARD_ACTION,
+  ProjectCardHeader,
+  ProjectListRow,
+  WidgetPlacementContext,
+} from './ProjectCardHeader';
 
 interface ProjectInstructionsCardProps {
   groupId: string;
@@ -37,6 +42,8 @@ export function ProjectInstructionsCard({
   const save = useSetGroupInstructions(groupId);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
+  const titleId = useId();
+  const placement = useContext(WidgetPlacementContext);
 
   if (!instructions && !isAdmin) return null;
 
@@ -58,21 +65,27 @@ export function ProjectInstructionsCard({
 
   return (
     <>
-      <section
-        aria-labelledby="projekt-anweisungen-titel"
-        className="flex flex-col gap-xs px-md py-sm"
-      >
-        <ProjectCardHeader
+      {placement === 'list' ? (
+        <ProjectListRow
           icon={PiSlidersHorizontal}
           title="Anweisungen"
-          titleId="projekt-anweisungen-titel"
-          actions={
-            <button type="button" onClick={openDialog} className={PROJECT_CARD_ACTION}>
-              {isAdmin ? 'Anpassen' : 'Ansehen'}
-            </button>
-          }
+          value={null}
+          onClick={openDialog}
         />
-      </section>
+      ) : (
+        <section aria-labelledby={titleId} className="flex flex-col px-5 py-1.5">
+          <ProjectCardHeader
+            icon={PiSlidersHorizontal}
+            title="Anweisungen"
+            titleId={titleId}
+            actions={
+              <button type="button" onClick={openDialog} className={PROJECT_CARD_ACTION}>
+                {isAdmin ? 'Anpassen' : 'Ansehen'}
+              </button>
+            }
+          />
+        </section>
+      )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-[34rem]">

@@ -10,11 +10,11 @@ const member = (id: string, name: string): GroupMember =>
   ({ user_id: id, display_name: name, first_name: name, role: 'member' }) as GroupMember;
 
 describe('ProjectMembersCard', () => {
-  it('renders nothing for a single member', () => {
-    const { container } = renderWithProviders(
+  it('stays for a single member: the card was put there on purpose', () => {
+    renderWithProviders(
       <ProjectMembersCard members={[member('1', 'Moritz')]} onShowMembers={vi.fn()} />
     );
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.getByText('Moritz')).toBeInTheDocument();
   });
 
   it('lists members and keeps „Mitglieder verwalten“ reachable', async () => {

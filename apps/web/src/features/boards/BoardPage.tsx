@@ -74,14 +74,22 @@ import type { CellValue, Row, ViewLayout } from './types';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import type { Doc } from 'yjs';
 
+import { cn } from '@/utils/cn';
 import { startTabLink } from '@/utils/startpage';
 
 const LazyBoardAssistantPanel = lazy(() =>
   import('./BoardAssistantPanel').then((m) => ({ default: m.BoardAssistantPanel }))
 );
 
-function BoardContent() {
-  const { id } = useParams<{ id: string }>();
+interface BoardContentProps {
+  /** Eingebettet in eine andere Seite: das Board füllt deren Fläche statt des Fensters. */
+  embedded?: { boardId: string; onLeave: () => void };
+}
+
+function BoardContent({ embedded }: BoardContentProps) {
+  const params = useParams<{ id: string }>();
+  const id = embedded?.boardId ?? params.id;
+  const height = embedded ? 'h-full' : 'h-dvh';
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
   const location = useLocation();
@@ -92,7 +100,7 @@ function BoardContent() {
 
   const { data: board, isLoading } = useBoardDetail(id);
 
-  useDocumentTitle(board?.title);
+  useDocumentTitle(embedded ? null : board?.title);
 
   // useBoardsTyped mutations invalidate ['boards'], which prefix-matches and refreshes
   // this board's detail query (['boards', id]) too.
@@ -108,7 +116,8 @@ function BoardContent() {
   // "away" is depends on the host: in the app's WebView `/workplace` is not a
   // way out but a chrome-less dead end (`RouteComponent` forces `noChrome`
   // while embedded), reachable only via the host's own close button.
-  const leaveBoard = useHostAwareBack(startTabLink('arbeiten'));
+  const leavePage = useHostAwareBack(startTabLink('arbeiten'));
+  const leaveBoard = embedded?.onLeave ?? leavePage;
   const showTrashUndo = useTrashUndoToast();
   const handleDelete = useCallback(() => {
     if (!id) return;
@@ -189,7 +198,7 @@ function BoardContent() {
 
   if (isLoading) {
     return (
-      <div className="relative flex flex-col h-dvh bg-background">
+      <div className={cn('relative flex flex-col bg-background', height)}>
         <DottedBackground />
         <div className="z-10 p-md sm:p-lg">
           <Skeleton className="h-8 w-48 rounded-md bg-grey-200 dark:bg-grey-800 mb-lg" />
@@ -205,7 +214,7 @@ function BoardContent() {
 
   if (!board) {
     return (
-      <div className="relative flex items-center justify-center h-dvh bg-background">
+      <div className={cn('relative flex items-center justify-center bg-background', height)}>
         <DottedBackground />
         <span className="z-10 text-grey-500">Board nicht gefunden</span>
       </div>
@@ -231,10 +240,11 @@ function BoardContent() {
     onExport: isWhiteboard ? undefined : handleExport,
     description: board.description ?? '',
     onSaveDescription: isWhiteboard ? undefined : handleSaveDescription,
+    hideBack: !!embedded,
   };
 
   return (
-    <div className="relative flex flex-col h-dvh bg-background">
+    <div className={cn('relative flex flex-col bg-background', height)}>
       {!isWhiteboard && <DottedBackground />}
       {(offline || isWhiteboard) && <BoardInlineHeader {...headerProps} floating={isWhiteboard} />}
       {offline ? (
@@ -746,12 +756,17 @@ function BoardViewContent({
   );
 }
 
-function BoardPage() {
+/** Das Board als Teil einer anderen Seite (Projekt → Aufgaben); die Höhe gibt der Rahmen vor. */
+export function EmbeddedBoard(embedded: { boardId: string; onLeave: () => void }) {
+  return <BoardPage embedded={embedded} />;
+}
+
+function BoardPage({ embedded }: BoardContentProps) {
   return (
     <DocsProvider adapter={webAppDocsAdapter}>
       <ErrorBoundary>
         <ConfirmDialogProvider>
-          <BoardContent />
+          <BoardContent {...(embedded && { embedded })} />
         </ConfirmDialogProvider>
       </ErrorBoundary>
     </DocsProvider>

@@ -1,7 +1,7 @@
 import { personInitials, type GroupMember } from '@gruenerator/shared/groups';
 import { PiUsers } from 'react-icons/pi';
 
-import { ProjectCardHeader } from './ProjectCardHeader';
+import { ProjectCard } from './ProjectCardHeader';
 
 const MEMBER_PREVIEW = 4;
 
@@ -10,20 +10,9 @@ interface ProjectMembersCardProps {
   onShowMembers: () => void;
 }
 
-/** Nur für Gruppen mit mehr als einer Person — allein wäre die Karte Rauschen. */
 export function ProjectMembersCard({ members, onShowMembers }: ProjectMembersCardProps) {
-  if (members.length < 2) return null;
   return (
-    <section
-      aria-labelledby="projekt-mitglieder-titel"
-      className="flex flex-col gap-sm rounded-[20px] bg-card px-md py-sm shadow-sm"
-    >
-      <ProjectCardHeader
-        icon={PiUsers}
-        title="Mitglieder"
-        titleId="projekt-mitglieder-titel"
-        count={members.length}
-      />
+    <ProjectCard icon={PiUsers} title="Mitglieder" count={members.length} onTitle={onShowMembers}>
       <ul className="m-0 flex list-none flex-col gap-sm p-0">
         {members.slice(0, MEMBER_PREVIEW).map((m) => {
           const name = m.display_name || m.first_name || 'Mitglied';
@@ -52,6 +41,6 @@ export function ProjectMembersCard({ members, onShowMembers }: ProjectMembersCar
           ? `Alle ${members.length} anzeigen`
           : 'Mitglieder verwalten'}
       </button>
-    </section>
+    </ProjectCard>
   );
 }

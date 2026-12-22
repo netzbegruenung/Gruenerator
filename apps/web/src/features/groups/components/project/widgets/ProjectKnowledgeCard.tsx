@@ -1,7 +1,9 @@
 import { type GroupFeedItem } from '@gruenerator/shared/groups';
+import { useContext } from 'react';
 import { PiFiles } from 'react-icons/pi';
 
 import { ProjectAddMenu } from '../../ProjectAddMenu';
+import { PROJECT_CARD_FRAME, WidgetPlacementContext } from '../../ProjectCardHeader';
 import { ProjectInstructionsCard } from '../../ProjectInstructionsCard';
 import { ProjectRecipesCard } from '../../ProjectRecipesCard';
 import { useProject } from '../ProjectContext';
@@ -9,23 +11,28 @@ import { useProject } from '../ProjectContext';
 import { ProjectSummaryRow } from './ProjectSummaryRow';
 import { type ProjectWidgetData } from './ProjectWidget';
 
-interface ProjectFixedWidgetProps {
+interface ProjectKnowledgeCardProps {
   data: ProjectWidgetData;
   onDiscuss: ((item: GroupFeedItem) => void) | null;
 }
 
 /**
- * Das feste Widget „Projekt": Anweisungen, Kontext und Rezepte als Zeilen einer
- * Karte. Sie bestimmen, womit jeder Chat hier arbeitet, deshalb stehen sie
- * immer oben und lassen sich weder ausblenden noch verschieben — anders als
- * die Widgets darunter, die eigenen Inhalt zeigen.
+ * „Anweisungen, Kontext, Rezepte": drei Zeilen einer Karte. Sie bestimmen,
+ * womit jeder Chat hier arbeitet; jede Zeile öffnet ihren Dialog.
  */
-export function ProjectFixedWidget({ data, onDiscuss }: ProjectFixedWidgetProps) {
+export function ProjectKnowledgeCard({ data, onDiscuss }: ProjectKnowledgeCardProps) {
   const p = useProject();
+  const list = useContext(WidgetPlacementContext) === 'list';
   const canAdd = p.canShare && !p.isSystem;
   const showRecipes = !p.isSystem || p.canShare || data.recipeItems.length > 0;
   return (
-    <div className="flex flex-col divide-y divide-grey-100 overflow-hidden rounded-[20px] bg-card shadow-sm dark:divide-grey-800">
+    <div
+      className={
+        list
+          ? 'contents'
+          : `flex flex-col divide-y divide-grey-100 overflow-hidden dark:divide-grey-800 ${PROJECT_CARD_FRAME}`
+      }
+    >
       {!p.isSystem && (
         <ProjectInstructionsCard
           groupId={p.groupId}
@@ -44,8 +51,7 @@ export function ProjectFixedWidget({ data, onDiscuss }: ProjectFixedWidgetProps)
           canAdd ? (
             <ProjectAddMenu
               {...data.addMenuProps}
-              compact
-              // Kein Anker am Kopf-Knopf hier: der Picker kommt als Dialog.
+              newKinds={[]}
               onPickExisting={data.onPickExisting}
             />
           ) : null

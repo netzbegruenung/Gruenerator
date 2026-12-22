@@ -11,7 +11,7 @@ import { Plus, RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { PiBrain } from 'react-icons/pi';
 
-import { PROJECT_CARD_ACTION, ProjectCardHeader } from './ProjectCardHeader';
+import { PROJECT_CARD_ACTION, ProjectCard } from './ProjectCardHeader';
 
 import SegmentedControl from '@/features/settings/components/SegmentedControl';
 import {
@@ -75,29 +75,23 @@ export function ProjectMemoryCard({ groupId }: ProjectMemoryCardProps) {
   const full = projectMemories.length >= MEMORY_PROJECT_MAX_ENTRIES;
 
   return (
-    <section
-      aria-labelledby="projekt-gedaechtnis-titel"
-      className="flex flex-col gap-xs rounded-[20px] bg-card px-md py-sm shadow-sm"
+    <ProjectCard
+      icon={PiBrain}
+      title="Gedächtnis"
+      badge="Nur für dich"
+      actions={
+        <button
+          type="button"
+          aria-label="Erinnerung hinzufügen"
+          aria-expanded={showAddForm}
+          onClick={() => setShowAddForm(!showAddForm)}
+          disabled={full}
+          className={PROJECT_CARD_ACTION}
+        >
+          Hinzufügen
+        </button>
+      }
     >
-      <ProjectCardHeader
-        icon={PiBrain}
-        title="Gedächtnis"
-        titleId="projekt-gedaechtnis-titel"
-        badge="Nur für dich"
-        actions={
-          <button
-            type="button"
-            aria-label="Erinnerung hinzufügen"
-            aria-expanded={showAddForm}
-            onClick={() => setShowAddForm(!showAddForm)}
-            disabled={full}
-            className={PROJECT_CARD_ACTION}
-          >
-            Hinzufügen
-          </button>
-        }
-      />
-
       {showAddForm && (
         <div className="flex flex-col gap-sm py-2">
           <textarea
@@ -145,6 +139,6 @@ export function ProjectMemoryCard({ groupId }: ProjectMemoryCardProps) {
           empty="Sag im Chat „merk dir …“."
         />
       )}
-    </section>
+    </ProjectCard>
   );
 }
