@@ -491,6 +491,13 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
       'Welches Modell hinter Supergrün, Speed und Ultra steht, ob es vor der Antwort nachdenkt und welche Tiere im Chat zur Wahl stehen. Automatisch denkt es bei Recherchen, Vergleichen und ausführlichen Aufträgen, Gründlich bei jeder Antwort (10 bis 30 Sekunden länger), Schnell so wenig wie möglich. Bienenelfe denkt nie, weil es sonst die Antwort nicht rechtzeitig schafft. Ausgewogen ist immer dabei; Panda und Test erscheinen nur nach Freischaltung.',
   },
   {
+    id: 'modelle.sharepics',
+    tab: 'modelle',
+    title: 'Sharepic-Modell',
+    description:
+      'Welches Modell deine Sharepics entwirft. Mistral 5 Flash ist die Vorgabe und meist schneller fertig.',
+  },
+  {
     id: 'modelle.bilder',
     tab: 'modelle',
     title: 'Bildmodell',

@@ -165,7 +165,7 @@ describe('GrueneratorFriendsSettings', () => {
     server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
     renderWithProviders(<GrueneratorFriendsSettings />);
 
-    expect(await screen.findByRole('heading', { name: 'Social Media' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Soli' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /aufklappen|zuklappen/ })).not.toBeInTheDocument();
   });
 
@@ -190,9 +190,7 @@ describe('GrueneratorFriendsSettings', () => {
         'Nach mehreren Fehlschlägen an einem Tag hat er sich selbst abgeschaltet.'
       )
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('switch', { name: 'Social Media meldet sich von selbst' })
-    ).toBeEnabled();
+    expect(screen.getByRole('switch', { name: 'Soli meldet sich von selbst' })).toBeEnabled();
   });
 
   it('names the Uhrzeit, Projekt and Landesverband comboboxes by their row', async () => {
@@ -282,7 +280,7 @@ describe('GrueneratorFriendsSettings', () => {
     server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
     renderWithProviders(<GrueneratorFriendsSettings />);
 
-    await screen.findByRole('heading', { name: 'Social Media' });
+    await screen.findByRole('heading', { name: 'Soli' });
     expect(
       screen.queryByRole('heading', { name: /Vorgaben für das Projekt/ })
     ).not.toBeInTheDocument();

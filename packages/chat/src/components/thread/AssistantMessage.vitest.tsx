@@ -134,3 +134,23 @@ describe('AssistantMessage — memory stays out of the chat', () => {
     expect(screen.queryByRole('button', { name: /vergessen/i })).toBeNull();
   });
 });
+
+describe('AssistantMessage — loading icon', () => {
+  const animal = (root: HTMLElement) => root.querySelector('.friend-loading');
+
+  it("waits with the friend's animal in a friend's chat", () => {
+    const { container } = renderWith({ agentId: 'gruenerator-friend-social' }, { type: 'running' });
+    expect(animal(container)).not.toBeNull();
+  });
+
+  it('stops the animation once the answer is finished', () => {
+    const { container } = renderWith({ agentId: 'gruenerator-friend-social' });
+    expect(container.querySelector('.friend-figure')).not.toBeNull();
+    expect(animal(container)).toBeNull();
+  });
+
+  it('keeps the cog everywhere else', () => {
+    const { container } = renderWith({}, { type: 'running' });
+    expect(container.querySelector('.friend-figure')).toBeNull();
+  });
+});

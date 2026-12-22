@@ -465,6 +465,13 @@ auditConfig:
     # (html-webpack-plugin → pretty-error → renderkid) and only sees our own error
     # templates. Re-check 2027-01-22; drop once cheerio is on domutils >=4.1.0.
     - GHSA-42h4-gpjh-8xhf
+    # domutils <=4.0.2 getFeed() multiplies media of nested feed items
+    # (GHSA-67qx-9g9r-35qr, published 2026-12-22). Not reachable: only htmlparser2
+    # re-exports it (`getFeed`, `parseFeed`), and none of our code, cheerio, css-select,
+    # @crawlee or renderkid calls either. The Monitor reads RSS with rss-parser, which
+    # does not use domutils. No fix for 3.x, and cheerio 1.2.0 does not work with 4.
+    # Re-check 2027-01-22; drop together with the entry above.
+    - GHSA-67qx-9g9r-35qr
 
 # Moved here from package.json's `pnpm.overrides`. scripts/sync-pnpm-overrides.mjs
 # and scripts/check-override-ranges.mjs read this block.

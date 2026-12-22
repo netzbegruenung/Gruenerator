@@ -1,5 +1,5 @@
 import { isAiConsentRequiredBody, notebookSourceRefSchema } from '@gruenerator/contracts';
-import { getSystemAgent } from '@gruenerator/shared/agents';
+import { getSystemAgent, isFriendAgentId } from '@gruenerator/shared/agents';
 import { notifyAiConsentRequired, unauthorizedInfoFromResponse } from '@gruenerator/shared/api';
 import { buildMentionToken } from '@gruenerator/shared/utils';
 
@@ -11,7 +11,7 @@ import { useDocumentChatStore } from '../../stores/documentChatStore';
 import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
 import { useSocialPostLiveStore } from '../../stores/socialPostLiveStore';
 import { getClientToolExecutor } from '../clientTools';
-import { isThreadTemporary } from '../GrueneratorThreadListAdapter';
+import { getThreadAgentId, isThreadTemporary } from '../GrueneratorThreadListAdapter';
 import {
   cancelStream,
   isNetworkDrop,
@@ -949,6 +949,15 @@ export function createGrueneratorModelAdapter(
         })(),
       });
 
+      // A friend's thread always answers as its friend, whatever agent the client
+      // has selected (the server pins it). The waiting icon depends on that, and
+      // the first server event can take seconds, so name the friend right away.
+      const threadAgentId = config.threadId ? getThreadAgentId(config.threadId) : null;
+      const friendAgentId = isFriendAgentId(threadAgentId) ? threadAgentId : null;
+      if (friendAgentId) {
+        yield { metadata: { custom: { agentId: friendAgentId } } };
+      }
+
       let response: Response;
       try {
         response = await configFetch(endpoint, {
@@ -991,7 +1000,7 @@ export function createGrueneratorModelAdapter(
         },
         { once: true }
       );
-      const resolvedAgentId = effectiveAgentId || config.agentId;
+      const resolvedAgentId = friendAgentId || effectiveAgentId || config.agentId;
       const streamAgentInfo = resolvedAgentId
         ? { agentId: resolvedAgentId, agentMention: effectiveAgentMention }
         : undefined;

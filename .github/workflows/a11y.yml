@@ -184,7 +184,7 @@ jobs:
         # zweiter Chromium-Download fuer 1,4 Sekunden Test.
         # `blob` statt html/json: erst der Job `axe` fuegt die fünf Teile zu
         # einem Bericht zusammen, den der Zaehlschritt dann ganz sieht.
-        run: pnpm exec playwright test a11y.spec.ts a11y-structure.spec.ts notebook-card-click.spec.ts sites.spec.ts --shard=${{ matrix.shard }}/5 --reporter=github,blob
+        run: pnpm exec playwright test a11y.spec.ts a11y-structure.spec.ts notebook-card-click.spec.ts kanban-drag.spec.ts sites.spec.ts --shard=${{ matrix.shard }}/5 --reporter=github,blob
 
       - name: Teilbericht hochladen
         if: always()
