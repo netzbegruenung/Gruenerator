@@ -4,6 +4,7 @@ import {
   type PublishedSiteSnapshot,
   type SiteBlock,
   siteBlocksOf,
+  type SiteChatbotTheme,
   type UnsplashCredits,
 } from '@gruenerator/contracts';
 import { createElement } from 'react';
@@ -27,6 +28,7 @@ export { type SiteBlogView } from './model/meta.js';
 export { SITE_FAVICON_PATH, SITE_FAVICON_SVG } from './model/favicon.js';
 export { type SiteChatView } from './site/SiteChat.js';
 export { type BotAppAssets } from './document/BotDocument.js';
+export { botEmbedScript, type BotEmbedInput } from './document/botEmbedScript.js';
 
 export interface RenderSitePageInput {
   document: SiteDocumentKind;
@@ -61,13 +63,19 @@ export interface RenderSitePageInput {
 
 const ORIGIN = /^https?:\/\/[a-z0-9.-]+(:\d+)?$/;
 
-/** A posts block without articles to show would be an empty band: the page leaves it out. */
-function withoutEmptyPostsBlock(
+/**
+ * A posts block without articles to show would be an empty band, a chat block without a Chatbot
+ * that answers a button to nowhere: the page leaves both out.
+ */
+function withoutEmptyBlocks(
   snapshot: PublishedSiteSnapshot,
-  latest: readonly PublicSitePost[]
+  latest: readonly PublicSitePost[],
+  hasChat: boolean
 ): PublishedSiteSnapshot {
   const keep = (block: SiteBlock) =>
-    block.type !== 'posts' || selectBlockPosts(block, latest).length > 0;
+    block.type === 'posts'
+      ? selectBlockPosts(block, latest).length > 0
+      : block.type !== 'chat' || hasChat;
   if (siteBlocksOf(snapshot.sections.pages).every(keep)) return snapshot;
   return {
     ...snapshot,
@@ -92,7 +100,7 @@ export function renderSitePage(input: RenderSitePageInput): { html: string } {
   if (!ORIGIN.test(origin)) throw new Error('invalid origin');
 
   const latest = input.latestPosts ?? [];
-  const snapshot = withoutEmptyPostsBlock(input.snapshot, latest);
+  const snapshot = withoutEmptyBlocks(input.snapshot, latest, input.chat !== undefined);
   const {
     blogPaths,
     sitemap: _sitemap,
@@ -156,6 +164,8 @@ export interface RenderBotPageInput {
   /** Required for `chat`. */
   app: BotAppAssets | null;
   robots: 'index' | 'noindex';
+  /** `?theme=` of the embedding page; absent: light. */
+  theme?: SiteChatbotTheme;
 }
 
 /** A Chatbot's chat on its own and its privacy policy (`/bot/<slug>`, `<Website>/chat?embed=1`). */
@@ -173,6 +183,7 @@ export function renderBotPage(input: RenderBotPageInput): { html: string } {
       fontUrl: input.fontUrl,
       app: input.app,
       robots: input.robots,
+      theme: input.theme ?? 'light',
     })
   );
   return { html: /^<!doctype html>/i.test(markup) ? markup : `<!DOCTYPE html>${markup}` };

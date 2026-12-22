@@ -1,4 +1,4 @@
-import { type SiteChatbotResponse } from '@gruenerator/contracts';
+import { DEFAULT_SITE_CHATBOT_APPEARANCE, type SiteChatbotResponse } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const m = vi.hoisted(() => ({
@@ -103,6 +103,9 @@ function response(chatbot: Partial<NonNullable<SiteChatbotResponse['chatbot']>> 
       instructions: '',
       notebook_ids: [NB_KITA],
       show_launcher: true,
+      contact_url: '',
+      use_site_content: false,
+      faq: [],
       url: 'https://grsites.test/anna/chat',
       problem: null,
       ...chatbot,
@@ -219,16 +222,41 @@ describe('chatbot_einrichten', () => {
       instructions: '',
       notebook_ids: [NB_KITA, NB_RAD],
       show_launcher: true,
+      contact_url: '',
+      use_site_content: true,
+      faq: [],
       embed_origins: [],
+      appearance: DEFAULT_SITE_CHATBOT_APPEARANCE,
     });
     expect(out).toMatchObject({ ok: true, antwortet: true });
     expect(out.note).toMatch(/antwortet unter https:\/\/grsites\.test\/anna\/chat/);
   });
 
+  it('takes fixed answers and the Website switch in its own words', async () => {
+    await set({
+      site: 'anna',
+      notebooks: ['kita'],
+      website_als_quelle: false,
+      feste_antworten: [{ frage: 'Sprechstunde?', antwort: 'Dienstags 17 Uhr.' }],
+    });
+    expect(m.set.mock.calls[0]![2]).toMatchObject({
+      use_site_content: false,
+      faq: [{ question: 'Sprechstunde?', answer: 'Dienstags 17 Uhr.' }],
+    });
+  });
+
   it('changes only the fields it names', async () => {
-    m.get.mockResolvedValue(response({ greeting: 'Hallo!', voice: 'first_person' }));
+    const look = {
+      ...DEFAULT_SITE_CHATBOT_APPEARANCE,
+      accent: 'klee' as const,
+      launcher_bubble: true,
+    };
+    m.get.mockResolvedValue(
+      response({ greeting: 'Hallo!', voice: 'first_person', appearance: look })
+    );
     await set({ site: 'anna', modell: 'bienenelfe' });
     expect(m.set.mock.calls[0]![2]).toMatchObject({
+      appearance: look,
       embed_origins: ['https://anna.de'],
       greeting: 'Hallo!',
       voice: 'first_person',
@@ -343,7 +371,7 @@ describe('standalone chatbots and the chatbot parameter', () => {
     );
     expect(m.set).not.toHaveBeenCalled();
     expect(out.iframe).toBe(
-      '<iframe src="https://grsites.test/bot/neu-abc234" title="Frag die Kita" style="width:100%;height:600px;border:0" loading="lazy"></iframe>'
+      '<iframe src="https://grsites.test/bot/neu-abc234" title="Frag die Kita" style="width:100%;height:600px;border:0" allow="clipboard-write" loading="lazy"></iframe>'
     );
     expect(out.note).toContain('<iframe');
   });

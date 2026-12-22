@@ -127,6 +127,12 @@ export interface NotebookStreamOptions {
    * Modell. Für Fragen anonymer Besucher*innen (Chatbot einer Website), die nichts speichern.
    */
   untraced?: boolean;
+  /**
+   * Answer without thinking, even on a lane passed explicitly in `model` (an explicit lane
+   * otherwise thinks). The Chatbot of a Website picks its lane, but answers like the notebook
+   * surface's `auto`, which thinks `off` since #5494: same quality, 18.0 s → 12.7 s median.
+   */
+  noReasoning?: boolean;
   /** Shared SSE writer — if provided, used instead of creating one internally. */
   sse?: SSEWriter;
   /**
@@ -640,9 +646,12 @@ export async function handleNotebookStream(
     // (see resolveAutoSelection). The notebook pages pre-resolve it to Mittel
     // instead (resolveAutoModel); `auto` arrives only from Grün-O-Mat and
     // `/chat?mode=notebook`.
-    const primaryResolution = await resolveModel(defaultAgentConfig, model, notebookRequestId, {
+    const resolved = await resolveModel(defaultAgentConfig, model, notebookRequestId, {
       surface: 'notebook',
     });
+    const primaryResolution = options.noReasoning
+      ? { ...resolved, reasoningEffort: 'off' as const }
+      : resolved;
 
     if (!isProviderConfigured(primaryResolution.provider)) {
       sse.send('error', {

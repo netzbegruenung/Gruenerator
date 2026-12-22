@@ -310,15 +310,6 @@ patchedDependencies:
 # Moved here from package.json's `pnpm.auditConfig`.
 auditConfig:
   ignoreGhsas:
-    # plist <5.0.1 (GHSA-rwwr-mcmf-whxp). Only reached through apps/mobile build
-    # tooling: @expo/plist, simple-plist (xcode) and
-    # @react-native-vector-icons/common, all declaring plist ^3. They read
-    # Info.plist/entitlement files from our own repo at build time, never user
-    # input, and nothing in apps/api or apps/web loads plist. The fix exists only
-    # in plist 5, an ESM-only major; forcing it under CommonJS Expo tooling
-    # risks the decode-uri-component break (CLAUDE.md, patchedDependencies).
-    # Re-check at the next Expo SDK bump or 2027-03-01, whichever comes first.
-    - GHSA-rwwr-mcmf-whxp
     # image-size <=2.0.2 JXL/HEIF (GHSA-5p2g-fcmc-qvqq) and ICNS
     # (GHSA-w3rx-r6r6-pgpr) infinite loops. 2.0.3 fixes both and the
     # `image-size@>=2 <3` floor below lifts the Docusaurus copy. What remains is
@@ -450,6 +441,14 @@ auditConfig:
     # apps/web or services/hocuspocus. A floor is impossible (no fix). Re-check
     # 2026-12-02; drop once picomatch ships a fix.
     - GHSA-fc5q-39xc-vjpf
+    # plist <5.0.1 uncontrolled recursion in the binary parser (GHSA-rwwr-mcmf-whxp).
+    # Only apps/mobile build tooling carries plist 3.1.1: @expo/config-plugins →
+    # xcode → simple-plist (prebuild) and @react-native-vector-icons/common's
+    # `rnvi-update-plist` script. Both read the project's own Info.plist, never
+    # outside input, and no app bundle loads plist. plist 5 is ESM-only while
+    # both consumers `require()` ^3, so a floor would break prebuild. Re-check
+    # 2027-01-21; drop once Expo moves to plist 5.
+    - GHSA-rwwr-mcmf-whxp
 
 # Moved here from package.json's `pnpm.overrides`. scripts/sync-pnpm-overrides.mjs
 # and scripts/check-override-ranges.mjs read this block.
@@ -476,19 +475,15 @@ overrides:
   jsdom: 31.0.1
   # jsdom 31 drives parse5-parser-stream with parse5 8.1's tokenizer
   # (`flushCharacters`); the stream package only asks for ^8.0.0 and got 8.0.1.
-  # 8.1.1 also fixes the low-surrogate DoS GHSA-wp8c-jm64-5g84.
   parse5@>=8 <9: '>=8.1.1 <9'
-  # GHSA-wp8c-jm64-5g84 has no 7.x fix, and cheerio (1.0.0-rc.12 via Docusaurus, 1.2.0 via
-  # crawlee/api), hast-util-raw/-from-html and @types/jsdom still declare parse5 ^7. These
-  # ranges deliberately point OUT of the declared ^7 (the decode-uri-component lesson), so the
-  # whole family moves together: the htmlparser2 tree adapter 8.0.0 keeps domhandler ^5 (8.0.2
-  # needs domhandler 6, which cheerio does not use) and parse5-parser-stream 7 gets 8.x.
-  # parse5 7 is already ESM-only, so the format does not change. Guarded by
-  # apps/api/services/scrapers/utils/cheerioParse5.vitest.ts. Re-check 2027-03-01 or once
-  # cheerio ships on parse5 8, then drop these four lines.
-  parse5@>=7 <8: '>=8.1.1 <9'
-  parse5-htmlparser2-tree-adapter@<8: 8.0.0
-  parse5-parser-stream@<8: '>=8.0.0 <9'
+  # parse5 <8.1.1 DoS (GHSA-wp8c-jm64-5g84) has no fix on the 7 line, and cheerio
+  # 1.2.0 (API scrapers parsing outside HTML, Docusaurus) still asks for ^7.3.0.
+  # Lifted out of cheerio's range on purpose: parse5 8 is ESM-only and cheerio's
+  # CJS build loads it through require(esm) (Node >= 22.12). The adapters follow
+  # parse5. Drop once cheerio ships parse5 8.
+  parse5@<8: '>=8.1.1 <9'
+  parse5-htmlparser2-tree-adapter@<8: '>=8.0.2 <9'
+  parse5-parser-stream@<8: '>=8.1.1 <9'
   rollup: '>=4.59.0'
   zod@>=4 <5: '>=4.6.6 <5'
   '@types/express-serve-static-core': ^5.0.0

@@ -85,6 +85,8 @@ const TYPE_IMPORTANCE: Record<NotificationType, 1 | 2 | 3> = {
   // both deliver (incl. email) at every level. Bundled per unread burst.
   support_message: 1,
   support_reply: 1,
+  // Ein Chatbot braucht die Inhaber*in (Tageslimit, viele Daumen runter); höchstens einmal am Tag.
+  chatbot_attention: 2,
 };
 
 export type NotificationLevel = 'low' | 'medium' | 'high';

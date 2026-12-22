@@ -20,7 +20,7 @@ import { createLogger } from '../../../utils/logger.js';
 import { type AvailableChatbot, availableChatbot, availableChatbotRow } from './botAccess.js';
 import { answerChatbotQuestion, recordChatbotVoteRequest } from './botAnswer.js';
 import { signChatbotToken } from './botToken.js';
-import { chatbotBySlugSuffix, chatbotSlug } from './siteChatbots.js';
+import { chatbotAppearance, chatbotBySlugSuffix, chatbotSlug } from './siteChatbots.js';
 
 const log = createLogger('publicChatbot');
 
@@ -54,11 +54,17 @@ async function chatbotOfHandle(handle: string): Promise<AvailableChatbot | null>
 }
 
 function viewOf(bot: AvailableChatbot): SiteChatView {
+  const look = chatbotAppearance(bot.row);
   return {
     name: bot.row.name,
     greeting: bot.row.greeting,
     suggestions: bot.row.suggestions,
     launcher: bot.row.show_launcher,
+    contact: bot.row.contact_url || null,
+    accent: look.accent,
+    launcherLabel: look.launcher_label,
+    launcherSide: look.launcher_side,
+    bubble: look.launcher_bubble,
   };
 }
 

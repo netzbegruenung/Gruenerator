@@ -112,6 +112,9 @@ const LEAKAGE_MARKERS = [
   'notebookStreamCore',
 ];
 
+/** Length of the longest marker: text that far behind the end can still turn into one. */
+export const LEAKAGE_MARKER_MAX_LENGTH = Math.max(...LEAKAGE_MARKERS.map((m) => m.length));
+
 /**
  * Check if a generated response contains fragments of the system prompt
  * or internal code identifiers that should never appear in output.

@@ -331,10 +331,25 @@ describe('Chatbot', () => {
     expect(html).toContain('"chatPath":"/anna/chat"');
     expect(html).toContain('href="/anna/datenschutz"');
     expect(html).toContain('"token":"1800000000000.sig"');
+    // Without a colour of its own, the chat takes the Website's (de-DE: Tanne).
+    expect(html).toMatch(/<html[^>]*data-accent="tanne"/);
     expect(res.headers.get('cache-control')).toBe('private, max-age=300');
     const csp = res.headers.get('content-security-policy');
     expect(csp).toContain("frame-ancestors 'self'");
     expect(csp).toContain("connect-src 'self';");
+  });
+
+  it('the framed chat links the Website e-mail as contact, its own link first', async () => {
+    chatbot.view.mockResolvedValue({ ...BOT, token: '1800000000000.sig' });
+    loadSnapshot.mockResolvedValue(snapshot({ contact_email: 'anna@beispiel.de' }));
+    let html = await (await get('/anna/chat?embed=1')).text();
+    expect(html).toContain('id="bot-contact" href="mailto:anna@beispiel.de"');
+    expect(html).toContain('"hasContact":true');
+    expect(html).toContain('<base target="_blank"/>');
+
+    chatbot.view.mockResolvedValue({ ...BOT, token: 't', contact: 'https://anna.de/kontakt' });
+    html = await (await get('/anna/chat?embed=1')).text();
+    expect(html).toContain('id="bot-contact" href="https://anna.de/kontakt"');
   });
 
   it('serves the chat app files and nothing beside them', async () => {
@@ -410,6 +425,36 @@ describe('Chatbot', () => {
       expect(html).toContain(`href="${assets.botApp!.styleHref}"`);
       expect(html).not.toContain(assets.chat.href);
       expect(res.headers.get('cache-control')).toBe('private, max-age=300');
+    });
+
+    it('takes the colour and the theme of the embedding page', async () => {
+      chatbot.bySlug.mockResolvedValue({ ...found(), view: { ...found().view, accent: 'klee' } });
+      const dark = await (await get('/bot/frag-anna-aB12cD?theme=dark')).text();
+      expect(dark).toMatch(/<html[^>]*data-accent="klee"/);
+      expect(dark).toMatch(/<html[^>]*data-theme="dark"/);
+      const auto = await (await get('/bot/frag-anna-aB12cD?theme=auto')).text();
+      expect(auto).not.toContain('data-theme=');
+      expect(auto).toContain('"theme":"auto"');
+      expect(await (await get('/bot/frag-anna-aB12cD?theme=pink')).text()).toContain(
+        '"theme":"light"'
+      );
+    });
+
+    it('serves embed.js for other pages: settings baked in, loadable cross-origin', async () => {
+      chatbot.bySlug.mockResolvedValue(found(['https://anna.example', 'javascript:alert(1)']));
+      const res = await get('/bot/frag-anna-aB12cD/embed.js?theme=dark&open=1');
+      const js = await res.text();
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toContain('text/javascript');
+      expect(res.headers.get('cross-origin-resource-policy')).toBe('cross-origin');
+      expect(js).toContain(`"src":"${ORIGIN}/bot/frag-anna-aB12cD?theme=dark"`);
+      expect(js).toContain('"origins":["https://anna.example"]');
+      expect(js).toContain('"open":true');
+      expect(js).not.toContain('token');
+      chatbot.bySlug.mockResolvedValue(null);
+      const gone = await get('/bot/frag-anna-aB12cD/embed.js');
+      expect(gone.status).toBe(404);
+      expect(gone.headers.get('content-type')).toContain('text/javascript');
     });
 
     it('frames only from the listed origins, none without any', async () => {

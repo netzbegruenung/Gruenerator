@@ -282,6 +282,15 @@ export const NOTIFICATION_TYPES: Record<string, NotificationTypeConfig> = {
     group: 'attention',
     actions: (ctx) => [resumeFriendAction(ctx), openLinkAction('Chat öffnen')(ctx)],
   },
+  // Braucht dich: ein Chatbot hat sein Tageslimit erreicht oder hilft vielen nicht.
+  chatbot_attention: {
+    label: 'Chatbot braucht dich',
+    description:
+      'Wenn ein Chatbot sein Tageslimit erreicht oder viele Antworten nicht geholfen haben',
+    icon: TriangleAlert,
+    group: 'attention',
+    actions: (ctx) => [openLinkAction('Chatbot öffnen')(ctx)],
+  },
   new_avatars: {
     label: 'Neue Avatare',
     description: 'Wenn neue Profil-Avatare verfügbar sind',

@@ -11,13 +11,22 @@ const redis = vi.hoisted(() => {
         return counts.get(key)!;
       }),
       expire: vi.fn(async () => true),
+      decr: vi.fn(async (key: string) => {
+        counts.set(key, (counts.get(key) ?? 0) - 1);
+        return counts.get(key)!;
+      }),
     },
   };
 });
 vi.mock('../../../utils/redis/client.js', () => ({ redisClient: redis.client }));
 
-const { consumeVisitorQuestion, consumeVisitorVote, visitorAddress } =
-  await import('./botLimits.js');
+const {
+  acquireBotSlot,
+  consumeVisitorQuestion,
+  consumeVisitorVote,
+  releaseBotSlot,
+  visitorAddress,
+} = await import('./botLimits.js');
 
 describe('visitorAddress', () => {
   it.each([
@@ -114,5 +123,22 @@ describe('consumeVisitorVote', () => {
     expect(await consumeVisitorVote('s1', '203.0.113.5', later(200))).toBe('limit');
     redis.client.isReady = false;
     expect(await consumeVisitorVote('s2', '203.0.113.5', NOON)).toBe('unavailable');
+  });
+});
+
+describe('acquireBotSlot', () => {
+  it('lets five answers run at once per Chatbot and frees a slot on release', async () => {
+    for (let i = 0; i < 5; i += 1) expect(await acquireBotSlot('s1')).toBe('ok');
+    expect(await acquireBotSlot('s1')).toBe('busy');
+    expect(await acquireBotSlot('s2')).toBe('ok');
+    await releaseBotSlot('s1');
+    expect(await acquireBotSlot('s1')).toBe('ok');
+  });
+
+  it('a refused question leaves the count where it was, and nothing runs without Redis', async () => {
+    for (let i = 0; i < 6; i += 1) await acquireBotSlot('s1');
+    expect(redis.counts.get('chatbot:s1:running')).toBe(5);
+    redis.client.isReady = false;
+    expect(await acquireBotSlot('s3')).toBe('unavailable');
   });
 });
