@@ -57,12 +57,11 @@ function voxtralRequestFields(options: TranscriptionOptions): {
 }
 
 /**
- * Voxtral Mini Transcribe 3 (alias of `voxtral-mini-transcribe-3-0`), the
- * successor of the retired `voxtral-mini-2602`. Pinned to the `-3` alias rather
- * than `-latest`, so a generation change stays a deliberate edit here.
+ * Voxtral Mini Transcribe 3.1, a public preview since 2026-12-21. Mistral serves
+ * no alias for it (`-3` and `-latest` do not point here), so the ID is exact.
  */
-const VOXTRAL_TRANSCRIBE_MODEL = 'voxtral-mini-transcribe-3';
-const VOXTRAL_STREAM_MODEL = 'voxtral-mini-transcribe-3';
+const VOXTRAL_TRANSCRIBE_MODEL = 'voxtral-mini-transcribe-3-1';
+const VOXTRAL_STREAM_MODEL = 'voxtral-mini-transcribe-3-1';
 
 interface TranscriptionOptions {
   language?: string;
