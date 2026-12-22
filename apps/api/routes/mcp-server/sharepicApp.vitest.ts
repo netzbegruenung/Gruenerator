@@ -79,12 +79,24 @@ vi.mock('../../services/sharepicVorlagen/catalog.js', () => ({
 const drafts = new Map<string, unknown>();
 const freeDrafts = new Map<string, unknown>();
 const saveFreehandImages = vi.fn();
+const draftStore = { writable: true };
+const loadFreehandImage = vi.fn(async (): Promise<Buffer | null> => Buffer.from('jpg'));
+vi.mock('../../services/sharepicCreator/freehand/imageStore.js', () => ({
+  freehandImagePath: (id: string) => `/api/thumbs/sharepic-frei/${id}`,
+  loadFreehandImage: () => loadFreehandImage(),
+}));
 vi.mock('../../services/sharepicCreator/mcpDraftStore.js', () => ({
-  storeMcpFreehandDraft: async (userId: string, draft: unknown) => {
+  storeMcpFreehandDraft: async (
+    userId: string,
+    { images, ...draft }: { images: Buffer[] } & Record<string, unknown>
+  ) => {
+    if (!draftStore.writable) return null;
     const ref = `sharepic-draft:frei-${freeDrafts.size + 1}`;
-    freeDrafts.set(`${userId}|${ref}`, draft);
+    freeDrafts.set(`${userId}|${ref}`, { ...draft, imageIds: images.map((_, i) => `bild-${i}`) });
     return ref;
   },
+  loadSavedSlides: async () => ['t1'],
+  storeSavedSlides: async () => undefined,
   loadMcpFreehandDraft: async (userId: string, ref: string) =>
     freeDrafts.get(`${userId}|${ref}`) ?? null,
   storeMcpSharepicDraft: async (userId: string, draft: unknown) => {
@@ -465,6 +477,11 @@ describe('free design (gestaltung "frei")', () => {
     ['a Vorlage', { vorlage: 'zitat-de' }, 'nur für den Baukasten'],
     ['no vorgaben', { vorgaben: undefined }, 'braucht "vorgaben"'],
     ['the Grüne Jugend design', { auftrag: 'Karte der Grünen Jugend' }, 'Grünen Jugend'],
+    [
+      'the Grüne Jugend design as a wish',
+      { vorgaben: { ...vorgaben, stimmung: 'im Look der Grünen Jugend' } },
+      'Grünen Jugend',
+    ],
   ])('refuses %s', async (_name, args, message) => {
     const res = await create(args);
     expect(res.isError).toBe(true);
@@ -522,6 +539,33 @@ describe('free design (gestaltung "frei")', () => {
     });
   });
 
+  it('refuses the Grüne Jugend design in a revision and keeps the start of a long order', async () => {
+    const { tools } = build();
+    await tools
+      .get('create_sharepic')!
+      .handler({ auftrag: `Thema${'x'.repeat(1995)}`, gestaltung: 'frei', vorgaben });
+    const revise = (wunsch: string) =>
+      tools.get('sharepic_ueberarbeiten')!.handler({ entwurf: 'sharepic-draft:frei-1', wunsch });
+    expect((await revise('im Design der Grünen Jugend')).isError).toBe(true);
+    expect(drawFreehand).toHaveBeenCalledTimes(1);
+    await revise('ruhiger');
+    const { auftrag } = freeDrafts.get('user-1|sharepic-draft:frei-2') as { auftrag: string };
+    expect(auftrag).toHaveLength(2000);
+    expect(auftrag).toMatch(/^Thema.*\n\nÄnderung: ruhiger$/s);
+  });
+
+  it('names no draft when it could not be kept', async () => {
+    draftStore.writable = false;
+    try {
+      const res = await create({});
+      expect(res.isError).toBe(true);
+      expect(res.content[0]!.text).not.toContain('sharepic-draft:');
+      expect(res.structuredContent).toBeUndefined();
+    } finally {
+      draftStore.writable = true;
+    }
+  });
+
   it('refuses texte for a kit draft', async () => {
     draftSharepic.mockResolvedValue({ spec, attributions: [null], chapters: [] });
     const { tools } = build();
@@ -540,12 +584,18 @@ describe('free design (gestaltung "frei")', () => {
       .handler({ auftrag: 'Weihnachtskarte', gestaltung: 'frei', vorgaben });
     const loaded = await tools.get('sharepic_bild')!.handler({ entwurf: 'sharepic-draft:frei-1' });
     expect(loaded.structuredContent).toEqual({
-      bilder: [`data:image/jpeg;base64,${Buffer.from('jpg').toString('base64')}`],
+      bilder: ['https://app.test/api/thumbs/sharepic-frei/bild-0'],
     });
     const saved = await tools
       .get('sharepic_bild_speichern')!
       .handler({ entwurf: 'sharepic-draft:frei-1' });
-    expect(saveFreehandImages).toHaveBeenCalledWith('user-1', [Buffer.from('jpg')], vorgaben.texte);
+    expect(saveFreehandImages).toHaveBeenCalledWith(
+      'user-1',
+      [Buffer.from('jpg')],
+      vorgaben.texte,
+      ['t1'],
+      expect.any(Function)
+    );
     expect(saved.structuredContent).toEqual({ mediathekUrl: 'https://app.test/workplace' });
     const other = await tools.get('sharepic_bild')!.handler({ entwurf: 'sharepic-draft:nope' });
     expect(other.isError).toBe(true);

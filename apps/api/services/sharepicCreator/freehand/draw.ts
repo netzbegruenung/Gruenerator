@@ -1,7 +1,7 @@
 /**
  * The free sharepic: the model draws HTML, the program sanitises, renders and
- * measures it, one vision check looks at the pictures, and what was found goes
- * back to the model once. A draft whose texts still differ from the order
+ * measures it, a vision check looks at the pictures, and what was found goes
+ * back to the model once; the repaired pictures are looked at again. A draft whose texts still differ from the order
  * after that round is thrown away, never delivered.
  */
 import { type SharepicSize } from '@gruenerator/contracts';
@@ -14,7 +14,7 @@ import { MISTRAL_5_FLASH } from '../../ai/models.js';
 import { renderHtmlDocument } from '../../canvasRender/canvasRenderService.js';
 
 import { FREEHAND_HEIGHTS, FREEHAND_WIDTH, type FreehandVorgaben } from './brief.js';
-import { measureSlide } from './measure.js';
+import { hiddenTexts, measureSlide } from './measure.js';
 import { addLogo, buildDocument, PALETTE, type FreehandLocale } from './page.js';
 import {
   findPhoto,
@@ -131,8 +131,8 @@ export async function drawFreehand(order: FreehandOrder): Promise<FreehandDrawin
   };
 
   const evaluate = async (sources: string[]): Promise<Drawn> => {
-    const results = await Promise.all(
-      sources.map(async (source, i) => {
+    const prepared = await Promise.all(
+      sources.map(async (source) => {
         const clean: Sanitized = sanitizeSlide(source, palette);
         const used: Record<string, string> = {};
         const bytes: Record<string, Buffer> = {};
@@ -155,41 +155,42 @@ export async function drawFreehand(order: FreehandOrder): Promise<FreehandDrawin
             notes.push(`Kein Foto für „${query}“ gefunden: nimm andere Suchwörter oder keines`);
         }
         notes.push(...withoutQuery(clean.html, source).map((ref) => `${ref} hat keine Foto-Zeile`));
-        const rendered = await renderHtmlDocument({
-          html: await buildDocument(clean, order.locale, height, bytes),
-          width: FREEHAND_WIDTH,
-          height,
-        });
-        const decode = (url: string) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
-        const logo = await addLogo(decode(rendered.image), order.locale, height);
-        if (!logo.calm)
-          notes.push(
-            `Der Untergrund unten links hinter dem Logo ist zu unruhig: lass dort eine einfarbige Fläche (x 50–300, ab y = ${height - 190})`
-          );
-        notes.push(...(await measureSlide(rendered.texts, decode(rendered.bare), height)));
-        const violations = checkTexts(
-          order.vorgaben.texte[i]!,
-          rendered.texts.map((t) => t.text)
-        );
-        const at = (note: string) => `Slide ${i + 1}: ${note}`;
-        return {
-          slide: { html: clean.html, css: clean.css, photos: used },
-          image: logo.image,
-          textNotes: textNotes(violations).map(at),
-          notes: notes.map(at),
-          hints: clean.removed.length
-            ? [at(`Nicht erlaubt und entfernt: ${clean.removed.slice(0, 5).join(', ')}`)]
-            : [],
-        };
+        return { clean, used, bytes, notes };
       })
     );
-    return {
-      slides: results.map((r) => r.slide),
-      images: results.map((r) => r.image),
-      textNotes: results.flatMap((r) => r.textNotes),
-      notes: results.flatMap((r) => r.notes),
-      hints: results.flatMap((r) => r.hints),
-    };
+    const drawn: Drawn = { slides: [], images: [], textNotes: [], notes: [], hints: [] };
+    // One at a time: the render service takes few jobs and draws them in turn anyway.
+    for (const [i, { clean, used, bytes, notes }] of prepared.entries()) {
+      const rendered = await renderHtmlDocument({
+        html: await buildDocument(clean, order.locale, height, bytes),
+        width: FREEHAND_WIDTH,
+        height,
+      });
+      const decode = (url: string) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
+      const [image, bare] = [decode(rendered.image), decode(rendered.bare)];
+      const logo = await addLogo(image, order.locale, height);
+      if (!logo.calm)
+        notes.push(
+          `Der Untergrund unten links hinter dem Logo ist zu unruhig: lass dort eine einfarbige Fläche (x 50–300, ab y = ${height - 190})`
+        );
+      notes.push(...(await measureSlide(rendered.texts, bare, height)));
+      const violations = checkTexts(
+        order.vorgaben.texte[i]!,
+        rendered.texts.map((t) => t.text)
+      );
+      const hidden = (await hiddenTexts(rendered.texts, image, bare)).map(
+        (t) =>
+          `Dieser Text ist nicht ganz zu sehen (verdeckt, abgeschnitten oder in der Farbe des Grunds): „${t}“`
+      );
+      const at = (note: string) => `Slide ${i + 1}: ${note}`;
+      drawn.slides.push({ html: clean.html, css: clean.css, photos: used });
+      drawn.images.push(logo.image);
+      drawn.textNotes.push(...[...textNotes(violations), ...hidden].map(at));
+      drawn.notes.push(...notes.map(at));
+      if (clean.removed.length)
+        drawn.hints.push(at(`Nicht erlaubt und entfernt: ${clean.removed.slice(0, 5).join(', ')}`));
+    }
+    return drawn;
   };
 
   const messages: Messages = order.previous
@@ -216,9 +217,11 @@ export async function drawFreehand(order: FreehandOrder): Promise<FreehandDrawin
   const unmet = /^\s*Offen:\s*(.+)$/m.exec(answer)?.[1]?.trim() ?? null;
   let drawn = await evaluate(parseSlides(answer).slice(0, count));
 
-  const findings = await look(orderText(order), drawn.images);
-  const found = findings.map((f) => `Slide ${f.slide}: ${f.text}`);
-  let open = findings.filter((f) => f.schwer).map((f) => `Slide ${f.slide}: ${f.text}`);
+  const at = (f: Finding) => `Slide ${f.slide}: ${f.text}`;
+  const severe = (findings: Finding[]) => findings.filter((f) => f.schwer).map(at);
+  const findings = (await look(orderText(order), drawn.images)) ?? [];
+  const found = findings.map(at);
+  let open = severe(findings);
 
   if (drawn.textNotes.length || drawn.notes.length || drawn.hints.length || found.length) {
     const repaired = await repair(system, messages, answer, drawn, found, count, evaluate).catch(
@@ -235,7 +238,11 @@ export async function drawFreehand(order: FreehandOrder): Promise<FreehandDrawin
           repaired.notes.length <= drawn.notes.length))
     ) {
       drawn = repaired;
-      open = [];
+      // The repaired pictures are new ones; without an answer the old faults stand.
+      const again = await look(orderText(order), drawn.images);
+      open = again
+        ? severe(again)
+        : open.map((f) => `${f} (nach der Überarbeitung nicht noch einmal geprüft)`);
     }
   }
   if (drawn.textNotes.length) {
@@ -293,9 +300,10 @@ const preview = async (png: Buffer) => ({
 const findingsSchema = z.object({
   befunde: z.array(z.object({ slide: z.number(), schwer: z.boolean(), text: z.string() })),
 });
+type Finding = z.infer<typeof findingsSchema>['befunde'][number];
 
-/** One look at the finished pictures; a failed check never costs the draft. */
-async function look(order: string, images: Buffer[]) {
+/** One look at the finished pictures; null when it failed, which never costs the draft. */
+async function look(order: string, images: Buffer[]): Promise<Finding[] | null> {
   try {
     const answer = await aiText({
       lane: 'sharepic_creator_review',
@@ -320,6 +328,6 @@ async function look(order: string, images: Buffer[]) {
     return findingsSchema.parse(JSON.parse(json)).befunde;
   } catch (error) {
     log.warn(`vision check failed: ${(error as Error).message}`);
-    return [];
+    return null;
   }
 }

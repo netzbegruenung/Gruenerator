@@ -60,12 +60,18 @@ import {
   FreehandFailedError,
   type FreehandOrder,
 } from '../../services/sharepicCreator/freehand/draw.js';
+import {
+  freehandImagePath,
+  loadFreehandImage,
+} from '../../services/sharepicCreator/freehand/imageStore.js';
 import { photoCredits } from '../../services/sharepicCreator/freehand/photos.js';
 import {
   loadMcpFreehandDraft,
   loadMcpSharepicDraft,
+  loadSavedSlides,
   storeMcpFreehandDraft,
   storeMcpSharepicDraft,
+  storeSavedSlides,
 } from '../../services/sharepicCreator/mcpDraftStore.js';
 import { reviewSharepic } from '../../services/sharepicCreator/review.js';
 import {
@@ -276,6 +282,18 @@ const GESTALTUNG = z.enum(['baukasten', 'frei']);
 const FREI_HINWEIS =
   'Ein freies Sharepic ist ein fertiges Bild, kein Design: Das Widget zeigt es und speichert es in die Mediathek; im Studio lässt es sich nicht bearbeiten. Zeigt der Client kein Widget, ist es nicht zu sehen – sag der Person das.';
 
+/** The order plus what was changed, within the cap; the start holds the topic, so it stays. */
+function withChange(brief: string, wunsch: string): string {
+  const change = `\n\nÄnderung: ${wunsch}`;
+  return `${brief.slice(0, Math.max(0, BRIEF_MAX - change.length))}${change}`.slice(0, BRIEF_MAX);
+}
+
+const noGjFreehand = () =>
+  text(
+    'Für das Design der Grünen Jugend gibt es die freie Gestaltung nicht. Nimm den Baukasten (create_sharepic ohne gestaltung).',
+    true
+  );
+
 /** Draws a free sharepic, stores it and says what the model has to know. */
 async function freehandResult(
   userId: string,
@@ -304,13 +322,19 @@ async function freehandResult(
   );
   const { auftrag, vorgaben, locale, groesse, previous } = order;
   const ref = await storeMcpFreehandDraft(userId, {
-    auftrag: previous ? `${auftrag}\n\nÄnderung: ${previous.wunsch}`.slice(-BRIEF_MAX) : auftrag,
+    auftrag: previous ? withChange(auftrag, previous.wunsch) : auftrag,
     vorgaben,
     locale,
     groesse,
     slides: drawing.slides,
-    images: images.map((image) => image.toString('base64')),
+    images,
   });
+  if (!ref) {
+    return text(
+      'Das Sharepic ist gezeichnet, konnte aber nicht abgelegt werden und ist deshalb nicht zu sehen. Versuch es gleich noch einmal.',
+      true
+    );
+  }
   const credits = await photoCredits(drawing.slides.flatMap((s) => Object.values(s.photos)));
   const count = drawing.slides.length;
   const summary = [
@@ -457,11 +481,9 @@ export function registerSharepicApp(server: McpServer, opts: SharepicAppOptions)
             true
           );
         }
-        if (requestedBrand(auftrag)) {
-          return text(
-            'Für das Design der Grünen Jugend gibt es die freie Gestaltung nicht. Nimm den Baukasten (ohne gestaltung).',
-            true
-          );
+        const { motiv, stimmung, aufbau } = vorgaben;
+        if (requestedBrand([auftrag, motiv, stimmung, aufbau].filter(Boolean).join('\n'))) {
+          return noGjFreehand();
         }
         if (!isHtmlRenderConfigured()) {
           return text(
@@ -568,6 +590,7 @@ export function registerSharepicApp(server: McpServer, opts: SharepicAppOptions)
       if (!stored) {
         const free = await loadMcpFreehandDraft(userId, entwurf);
         if (!free) return gone();
+        if (requestedBrand(wunsch)) return noGjFreehand();
         return freehandResult(
           userId,
           appBase,
@@ -611,9 +634,9 @@ export function registerSharepicApp(server: McpServer, opts: SharepicAppOptions)
         return text(mcpDraftFailedText(err, 'Das Sharepic konnte nicht überarbeitet werden'), true);
       }
       // The review checks the result against everything asked for so far, within sharepic_review's cap.
-      const change = `\n\nÄnderung: ${wunsch}`;
-      const brief = `${stored.brief.slice(0, Math.max(0, BRIEF_MAX - change.length))}${change}`;
-      return draftResult(userId, appBase, draft, brief.slice(0, BRIEF_MAX), { revised: true });
+      return draftResult(userId, appBase, draft, withChange(stored.brief, wunsch), {
+        revised: true,
+      });
     })
   );
 
@@ -684,8 +707,11 @@ export function registerSharepicApp(server: McpServer, opts: SharepicAppOptions)
       const free = await loadMcpFreehandDraft(userId, entwurf);
       if (!free) return gone();
       return {
-        content: [{ type: 'text' as const, text: `${free.images.length} Bild(er)` }],
-        structuredContent: { bilder: free.images.map((i) => `data:image/jpeg;base64,${i}`) },
+        content: [{ type: 'text' as const, text: `${free.imageIds.length} Bild(er)` }],
+        // Addresses, not bytes: hosts cut a tool result at about 150k characters.
+        structuredContent: {
+          bilder: free.imageIds.map((i) => `${appBase}${freehandImagePath(i)}`),
+        },
       };
     })
   );
@@ -702,10 +728,16 @@ export function registerSharepicApp(server: McpServer, opts: SharepicAppOptions)
     guarded('sharepic_bild_speichern', async ({ entwurf }) => {
       const free = await loadMcpFreehandDraft(userId, entwurf);
       if (!free) return gone();
+      const images = (await Promise.all(free.imageIds.map(loadFreehandImage))).filter(
+        (image) => image !== null
+      );
+      if (images.length < free.imageIds.length) return gone();
       await saveFreehandImages(
         userId,
-        free.images.map((i) => Buffer.from(i, 'base64')),
-        free.vorgaben.texte
+        images,
+        free.vorgaben.texte,
+        await loadSavedSlides(userId, entwurf),
+        (tokens) => storeSavedSlides(userId, entwurf, tokens)
       );
       const mediathekUrl = `${appBase}/workplace`;
       return {

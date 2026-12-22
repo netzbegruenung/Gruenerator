@@ -79,6 +79,8 @@ export type CanvasRenderHtmlRequest = z.infer<typeof canvasRenderHtmlRequestSche
 export const canvasRenderTextSchema = z.object({
   text: z.string(),
   color: z.tuple([z.number(), z.number(), z.number()]),
+  /** How opaque the letters are: the colour's alpha times the opacity around it. */
+  alpha: z.number(),
   size: z.number(),
   /** Which block element it belongs to; two nodes of one paragraph share the number. */
   block: z.number().int(),

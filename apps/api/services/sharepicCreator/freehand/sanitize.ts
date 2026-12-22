@@ -95,7 +95,28 @@ function paletteOnly(value: string, palette: readonly string[]): string {
     });
 }
 
-/** `{`, `}` and `;` outside brackets and quotes. */
+/**
+ * Quotes closed on their own line, brackets paired, no braces. A browser reads
+ * anything else differently than `cssParts` does, and a rule could end early
+ * there and reach past the slide.
+ */
+function closed(css: string): boolean {
+  const open: string[] = [];
+  let quote = '';
+  for (const c of css) {
+    if (c === '{' || c === '}') return false;
+    if (quote) {
+      if (/[\n\r\f]/.test(c)) return false;
+      if (c === quote) quote = '';
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === '(') open.push(')');
+    else if (c === '[') open.push(']');
+    else if ((c === ')' || c === ']') && open.pop() !== c) return false;
+  }
+  return !quote && !open.length;
+}
+
+/** `{`, `}` and `;` outside brackets and quotes. A string ends at its line, as in a browser. */
 function cssParts(css: string): { text: string; end: '{' | '}' | ';' | '' }[] {
   const out: { text: string; end: '{' | '}' | ';' | '' }[] = [];
   let depth = 0;
@@ -104,7 +125,7 @@ function cssParts(css: string): { text: string; end: '{' | '}' | ';' | '' }[] {
   for (let i = 0; i < css.length; i++) {
     const c = css[i]!;
     if (quote) {
-      if (c === quote) quote = '';
+      if (c === quote || /[\n\r\f]/.test(c)) quote = '';
     } else if (c === '"' || c === "'") quote = c;
     else if (c === '(') depth++;
     else if (c === ')') depth--;
@@ -130,9 +151,12 @@ function declaration(raw: string, palette: readonly string[], removed: Set<strin
     removed.add(`CSS „${raw.trim().slice(0, 60)}“`);
     return null;
   };
-  if (!PROPERTY.test(property) || BAD_VALUE.test(value)) return drop();
-  // Generated text would slip past the text check.
-  if (property === 'content' && !/^(?:""|''|none)$/.test(value)) return drop();
+  if (!PROPERTY.test(property) || BAD_VALUE.test(value) || !closed(value)) return drop();
+  // Generated text would slip past the text check. Markers, emphasis and
+  // `text-overflow` draw strings too, also through a variable; only grid areas need one.
+  if (property === 'content') {
+    if (!/^(?:""|''|none)$/.test(value)) return drop();
+  } else if (/["']/.test(value) && !property.startsWith('grid')) return drop();
   if (property === 'font-family' && !FAMILY.test(value)) return drop();
   if (property === 'font' && !FONT_SHORTHAND.test(value)) return drop();
   if (/\b(?:hsla?|hwb|lab|lch|oklab|oklch|color)\s*\(/i.test(value)) return drop();
@@ -185,7 +209,7 @@ export function sanitizeSheet(
         continue;
       }
       const name = part.text.trim();
-      if (!name || BAD_SELECTOR.test(name)) {
+      if (!name || BAD_SELECTOR.test(name) || !closed(name)) {
         removed.add(`CSS-Regel „${name.slice(0, 60)}“`);
         skipped = 1;
       } else selector = name;

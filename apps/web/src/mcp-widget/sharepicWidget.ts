@@ -40,7 +40,7 @@ import {
 /** Review and save carry an image; the vision review alone can take half a minute. */
 const TOOL_TIMEOUT_MS = 120_000;
 const savedSchema = z.object({ canvasId: z.string(), studioUrl: z.string() });
-const picturesSchema = z.object({ bilder: z.array(z.string().startsWith('data:image/')).min(1) });
+const picturesSchema = z.object({ bilder: z.array(z.url()).min(1) });
 const mediaSavedSchema = z.object({ mediathekUrl: z.string() });
 /** Enough for the review to read text and for a gallery card. */
 const IMAGE_MAX_WIDTH = 1080;
@@ -185,11 +185,11 @@ async function mount(root: HTMLElement): Promise<void> {
         }
       })();
     });
-    view.replaceChildren(
-      gallery(loaded.data.bilder),
-      el('div', { className: 'gw-actions' }, [save]),
-      note
-    );
+    const slides = gallery(loaded.data.bilder);
+    for (const img of slides.querySelectorAll('img')) {
+      img.addEventListener('error', () => fail('Das Sharepic konnte nicht geladen werden.'));
+    }
+    view.replaceChildren(slides, el('div', { className: 'gw-actions' }, [save]), note);
   };
 
   const show = (result: WidgetResult) => {

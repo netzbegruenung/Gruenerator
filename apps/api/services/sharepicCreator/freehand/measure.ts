@@ -13,6 +13,7 @@ interface Line {
   w: number;
   h: number;
   color: [number, number, number];
+  alpha: number;
   size: number;
   block: number;
 }
@@ -25,6 +26,40 @@ const core = (l: Line) => ({
   y1: l.y + l.h * 0.8,
 });
 
+/**
+ * Texts the browser laid out but nobody can see: behind another element, cut off
+ * by a parent, or in the colour of the ground. The slide with and without its
+ * letters must differ at both ends of every line. A line cut through its
+ * middle is left to the vision check.
+ */
+export async function hiddenTexts(
+  texts: readonly CanvasRenderText[],
+  image: Buffer,
+  bare: Buffer
+): Promise<string[]> {
+  const raw = (png: Buffer) => sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const [{ data: a, info }, { data: b }] = await Promise.all([raw(image), raw(bare)]);
+  const inked = (x0: number, x1: number, y0: number, y1: number) => {
+    let n = 0;
+    for (let y = Math.max(0, Math.floor(y0)); y < Math.min(info.height, y1); y++)
+      for (let x = Math.max(0, Math.floor(x0)); x < Math.min(info.width, x1); x++) {
+        const o = (y * info.width + x) * 3;
+        const d = [0, 1, 2].reduce((sum, i) => sum + Math.abs(a[o + i]! - b[o + i]!), 0);
+        if (d > 24 && ++n >= 3) return true;
+      }
+    return false;
+  };
+  return texts
+    .filter((t) =>
+      t.boxes.some(({ x, y, w, h }) => {
+        // Two letters wide, so a trailing space is no gap.
+        const end = Math.min(w, t.size * 2);
+        return !inked(x, x + end, y, y + h) || !inked(x + w - end, x + w, y, y + h);
+      })
+    )
+    .map((t) => t.text.trim());
+}
+
 export async function measureSlide(
   texts: readonly CanvasRenderText[],
   bare: Buffer,
@@ -34,6 +69,7 @@ export async function measureSlide(
     t.boxes.map((box) => ({
       text: t.text.trim().slice(0, 40),
       color: t.color,
+      alpha: t.alpha,
       size: t.size,
       block: t.block,
       ...box,
@@ -77,7 +113,6 @@ export async function measureSlide(
     .raw()
     .toBuffer({ resolveWithObject: true });
   for (const l of lines) {
-    const ink = luminance(l.color);
     const c = core(l);
     let bad = 0;
     let n = 0;
@@ -85,8 +120,9 @@ export async function measureSlide(
       for (let x = Math.max(0, Math.round(c.x0)); x < Math.min(FREEHAND_WIDTH, c.x1); x += 4) {
         const o = (y * info.width + x) * 3;
         n++;
-        const ground = luminance([px[o]!, px[o + 1]!, px[o + 2]!]);
-        if (contrastRatio(ink, ground) < (l.size >= 32 ? 3 : 4.5)) bad++;
+        const ground = [px[o]!, px[o + 1]!, px[o + 2]!];
+        const ink = l.color.map((v, i) => v * l.alpha + ground[i]! * (1 - l.alpha));
+        if (contrastRatio(luminance(ink), luminance(ground)) < (l.size >= 32 ? 3 : 4.5)) bad++;
       }
     if (n && bad / n > 0.12) {
       out.push(

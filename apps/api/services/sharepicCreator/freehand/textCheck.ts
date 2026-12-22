@@ -4,7 +4,8 @@
  *
  * Both sides are reduced to their letters and digits, so line breaks, casing,
  * quotation marks and a list split over several elements do not count as a
- * change. Separators between digits stay: „1.5“ is not „15“.
+ * change. Separators between digits stay („1.5“ is not „15“), and so do a minus,
+ * `?` and `!`, which change what a text says.
  */
 const SEPARATOR = '\uE001';
 
@@ -14,10 +15,12 @@ export function skeleton(text: string): string {
       .normalize('NFC')
       .toLocaleUpperCase('de')
       .replace(/\u00ad/g, '')
-      .replace(/(?<=\d)\s*[–—-]\s*(?=\d)/g, '-')
-      // Letters, digits, currency, %, § and &; inside a number also . , : / and -.
-      .replace(/(?<=\d)([.,:/-])(?=\d)/g, '\uE002$1')
-      .replace(/(?<!\uE002)[^\p{L}\p{N}\p{Sc}%‰§&+°\uE002]/gu, '')
+      .replace(/(?<=\d)\s*[–—−-]\s*(?=\d)/g, '\uE002-')
+      .replace(/(?<![\p{L}\d\uE002])[–—−-](?=\d)/gu, '\uE002-')
+      // Letters, digits, ? ! % § & and currency; inside a number also . , : and /,
+      // even where a line breaks after them.
+      .replace(/(?<=\d)([.,:/])\s*(?=\d)/g, '\uE002$1')
+      .replace(/(?<!\uE002)[^\p{L}\p{N}\p{Sc}%‰§&+°?!\uE002]/gu, '')
       .replace(/\uE002/g, '')
   );
 }
@@ -28,6 +31,10 @@ export interface TextViolations {
   /** Drawn pieces that belong to no given text. */
   extra: string[];
 }
+
+/** Emojis, arrows, check marks: drawn as decoration, never as part of a given text. */
+const symbols = (texts: readonly string[]) =>
+  texts.join('\n').match(/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{So}\p{Sm}]/gu) ?? [];
 
 /** `drawn` are the visible text nodes of one slide, in document order. */
 export function checkTexts(expected: readonly string[], drawn: readonly string[]): TextViolations {
@@ -43,7 +50,16 @@ export function checkTexts(expected: readonly string[], drawn: readonly string[]
     if (at < 0) missing.push(text);
     else rest = `${rest.slice(0, at)}${SEPARATOR}${rest.slice(at + bare.length)}`;
   }
-  return { missing, extra: rest.split(SEPARATOR).filter(Boolean) };
+  const given = new Set(symbols(expected));
+  const foreign = symbols(drawn).filter((s) => !given.has(s) && !/[+°−]/.test(s));
+  return {
+    missing,
+    extra: [
+      // „24.12.“ above „19 Uhr“: the dot between two texts belongs to neither.
+      ...rest.split(SEPARATOR).filter((piece) => /[^.,:/]/.test(piece)),
+      ...new Set(foreign),
+    ],
+  };
 }
 
 export function textNotes({ missing, extra }: TextViolations): string[] {

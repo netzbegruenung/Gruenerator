@@ -81,18 +81,26 @@ export async function saveWidgetSharepic(
 
 /**
  * A free sharepic is finished pictures, not a canvas: they go into the person's
- * Mediathek as they are, marked as AI-made. Returns the share tokens.
+ * Mediathek as they are, marked as AI-made. `saved` holds the share token of
+ * every slide already there, so a retry after a failure adds only the missing
+ * ones; `onSaved` gets the list after each slide.
  */
 export async function saveFreehandImages(
   userId: string,
   images: readonly Buffer[],
-  texts: readonly (readonly string[])[]
-): Promise<string[]> {
-  const tokens: string[] = [];
+  texts: readonly (readonly string[])[],
+  saved: readonly (string | null)[],
+  onSaved: (tokens: readonly (string | null)[]) => Promise<void>
+): Promise<void> {
+  const media = getSharedMediaService();
+  const tokens = images.map((_, i) => saved[i] ?? null);
   for (const [i, image] of images.entries()) {
+    const earlier = tokens[i];
+    // Deleted from the Mediathek since: saving puts it back.
+    if (earlier && (await media.getShareByToken(earlier))) continue;
     const said = texts[i] ?? [];
     const page = images.length > 1 ? ` (${i + 1}/${images.length})` : '';
-    const share = await getSharedMediaService().uploadMediaFile(userId, {
+    const share = await media.uploadMediaFile(userId, {
       fileBuffer: await embedAiContentCredentials(image),
       originalFilename: `sharepic-frei-${i + 1}.jpg`,
       mimeType: 'image/jpeg',
@@ -100,7 +108,7 @@ export async function saveFreehandImages(
       altText: said.join(' · ').slice(0, 500) || null,
       uploadSource: 'ai_generated',
     });
-    tokens.push(share.shareToken);
+    tokens[i] = share.shareToken;
+    await onSaved(tokens);
   }
-  return tokens;
 }

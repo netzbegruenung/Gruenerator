@@ -130,6 +130,36 @@ describe('renderCanvasDocument', () => {
 describe('renderHtmlDocument', () => {
   const request = { html: '<p>x</p>', width: 1080, height: 1350 };
 
+  it('comes back when the queue is full, and gives up when it stays full', async () => {
+    vi.useFakeTimers();
+    try {
+      const full = () => new Response('{}', { status: 503, headers: { 'retry-after': '5' } });
+      const drawn = { image: PNG, bare: PNG, texts: [] };
+      fetchMock.mockResolvedValueOnce(full()).mockResolvedValueOnce(answer(200, drawn));
+      const job = renderHtmlDocument(request);
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(job).resolves.toEqual(drawn);
+
+      fetchMock.mockReset().mockImplementation(async () => full());
+      const stuck = expect(renderHtmlDocument(request)).rejects.toBeInstanceOf(
+        CanvasRenderUnavailableError
+      );
+      await vi.advanceTimersByTimeAsync(60_000);
+      await stuck;
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not wait for a service that is down', async () => {
+    fetchMock.mockResolvedValue(answer(503, {}));
+    await expect(renderHtmlDocument(request)).rejects.toBeInstanceOf(CanvasRenderUnavailableError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('posts the document without any asset token', async () => {
     const drawn = { image: PNG, bare: PNG, texts: [] };
     fetchMock.mockResolvedValue(answer(200, drawn));

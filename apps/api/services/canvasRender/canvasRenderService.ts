@@ -39,6 +39,8 @@ const RENDER_TIMEOUT_MS = 90_000;
 /** Kein Dienst konfiguriert oder erreichbar. */
 export class CanvasRenderUnavailableError extends Error {
   override name = 'CanvasRenderUnavailableError';
+  /** Set when the service only had too many jobs and named a time to come back. */
+  retryAfterMs: number | null = null;
 }
 
 /** Der Dienst hat geantwortet, aber kein Bild geliefert (fehlendes Foto, Schrift, kaputter Auftrag). */
@@ -71,7 +73,12 @@ async function post(path: string, body: unknown): Promise<Response> {
     );
   }
   if (response.status === 503 || response.status === 502) {
-    throw new CanvasRenderUnavailableError(`canvas render service not ready (${response.status})`);
+    const error = new CanvasRenderUnavailableError(
+      `canvas render service not ready (${response.status})`
+    );
+    const seconds = Number(response.headers.get('retry-after'));
+    if (seconds > 0) error.retryAfterMs = Math.min(seconds, 10) * 1000;
+    throw error;
   }
   if (response.status === 413) {
     throw new CanvasRenderFailedError('render job too large for the canvas render service');
@@ -105,6 +112,21 @@ export function isHtmlRenderConfigured(): boolean {
   return Boolean(env.CANVAS_RENDER_URL && env.CANVAS_RENDER_TOKEN);
 }
 
+/** A full queue empties within seconds, and by now a model has written the document. */
+const HTML_ATTEMPTS = 4;
+
+async function postHtml(request: CanvasRenderHtmlRequest): Promise<Response> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await post('/render-html', request);
+    } catch (err) {
+      const wait = err instanceof CanvasRenderUnavailableError ? err.retryAfterMs : null;
+      if (wait === null || attempt === HTML_ATTEMPTS) throw err;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+}
+
 /**
  * One self-contained HTML document as PNG, with its text boxes. A service that
  * predates `/render-html` answers 404, which is `Unavailable` too.
@@ -112,7 +134,7 @@ export function isHtmlRenderConfigured(): boolean {
 export async function renderHtmlDocument(
   request: CanvasRenderHtmlRequest
 ): Promise<Extract<CanvasRenderHtmlResult, { image: string }>> {
-  const response = await post('/render-html', request);
+  const response = await postHtml(request);
   if (response.status === 404) {
     throw new CanvasRenderUnavailableError('canvas render service has no /render-html');
   }

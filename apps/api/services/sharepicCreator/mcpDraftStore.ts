@@ -21,6 +21,7 @@ import { z } from 'zod';
 import { getCachedJson, setCachedJson } from '../../utils/redis/jsonCache.js';
 
 import { freehandVorgabenSchema } from './freehand/brief.js';
+import { storeFreehandImage } from './freehand/imageStore.js';
 
 const TTL_SECONDS = 24 * 60 * 60;
 const REF_PREFIX = 'sharepic-draft:';
@@ -58,8 +59,8 @@ export async function loadMcpSharepicDraft(
 }
 
 /**
- * A free draft (`gestaltung: 'frei'`): the finished pictures plus what a
- * revision needs. It has no spec, so it lives under a key of its own.
+ * A free draft (`gestaltung: 'frei'`): its finished pictures (`imageStore.ts`)
+ * plus what a revision needs. It has no spec, so it lives under a key of its own.
  */
 const storedFreehandSchema = z.object({
   auftrag: z.string(),
@@ -69,20 +70,31 @@ const storedFreehandSchema = z.object({
   slides: z.array(
     z.object({ html: z.string(), css: z.string(), photos: z.record(z.string(), z.string()) })
   ),
-  /** Base64 JPEG per slide, as shown and as saved. */
-  images: z.array(z.string()),
+  /** The id of each slide's picture in the image store. */
+  imageIds: z.array(z.string()),
 });
 export type StoredFreehandDraft = z.infer<typeof storedFreehandSchema>;
 
 const freehandKey = (userId: string, id: string) => `mcp:sharepic-freehand:${userId}:${id}`;
 
+/** Null when it could not be kept: the pictures exist nowhere else, so there is no draft then. */
 export async function storeMcpFreehandDraft(
   userId: string,
-  draft: StoredFreehandDraft
-): Promise<string> {
+  { images, ...draft }: Omit<StoredFreehandDraft, 'imageIds'> & { images: readonly Buffer[] }
+): Promise<string | null> {
+  const imageIds: string[] = [];
+  for (const image of images) {
+    const imageId = await storeFreehandImage(image, TTL_SECONDS);
+    if (!imageId) return null;
+    imageIds.push(imageId);
+  }
   const id = randomBytes(9).toString('base64url');
-  await setCachedJson(freehandKey(userId, id), draft, TTL_SECONDS);
-  return `${REF_PREFIX}${id}`;
+  const stored = await setCachedJson(
+    freehandKey(userId, id),
+    { ...draft, imageIds } satisfies StoredFreehandDraft,
+    TTL_SECONDS
+  );
+  return stored ? `${REF_PREFIX}${id}` : null;
 }
 
 export async function loadMcpFreehandDraft(
@@ -91,4 +103,21 @@ export async function loadMcpFreehandDraft(
 ): Promise<StoredFreehandDraft | null> {
   const id = idOf(ref);
   return id ? getCachedJson(freehandKey(userId, id), storedFreehandSchema) : null;
+}
+
+/** Which slides of a free draft are already in the Mediathek, by share token. */
+const savedKey = (userId: string, id: string) => `mcp:sharepic-freehand-saved:${userId}:${id}`;
+
+export async function loadSavedSlides(userId: string, ref: string): Promise<(string | null)[]> {
+  const id = idOf(ref);
+  return (id && (await getCachedJson(savedKey(userId, id), z.array(z.string().nullable())))) || [];
+}
+
+export async function storeSavedSlides(
+  userId: string,
+  ref: string,
+  tokens: readonly (string | null)[]
+): Promise<void> {
+  const id = idOf(ref);
+  if (id) await setCachedJson(savedKey(userId, id), tokens, TTL_SECONDS);
 }

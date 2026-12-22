@@ -18,6 +18,7 @@ export interface HtmlRenderInput {
 export interface RenderedText {
   text: string;
   color: [number, number, number];
+  alpha: number;
   size: number;
   block: number;
   boxes: { x: number; y: number; w: number; h: number }[];
@@ -59,6 +60,7 @@ function readTexts(): RenderedText[] {
     out.push({
       text: node.textContent,
       color: [rgba[0] ?? 0, rgba[1] ?? 0, rgba[2] ?? 0],
+      alpha: opacity * (rgba[3] ?? 1),
       size: parseFloat(style.fontSize),
       block: blocks.indexOf(block),
       boxes,

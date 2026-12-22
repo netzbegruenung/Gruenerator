@@ -102,6 +102,36 @@ describe('sanitizeSlide', () => {
     expect(out).not.toMatch(/import|font-face|--headline|display:none|opacity/);
   });
 
+  it.each([
+    '.a{--x:"\n}}body>div:last-child{opacity:0}#slide{.b{top:1px;--y:"}',
+    ".a{--x:'\r}}p{opacity:0}.b{--y:'}",
+    '.a{--x:(;}}p{opacity:0}',
+    '.a{--x:[}}p{opacity:0}',
+    '.a{--x:({)}}p{opacity:0}',
+    '.a[title="\n}}p{opacity:0}.b[title="]{top:1px}',
+  ])('lets no rule end early: %j', (css) => {
+    const out = sheet(css);
+    // What is left closes every string and brace in its own rule.
+    expect(out).not.toMatch(/["'[(]/);
+    for (const rule of out.split('\n').filter(Boolean)) expect(rule).toMatch(/^[^{}]+\{[^{}]*\}$/);
+    expect(out).not.toMatch(/^\s*body/m);
+  });
+
+  it.each([
+    'list-style-type:"Jetzt spenden "',
+    "list-style:inside 'Jetzt'",
+    'text-emphasis:"Jetzt"',
+    'text-overflow:"Jetzt"',
+    '--x:"Jetzt"',
+  ])('drops the drawn string in %s', (declaration) => {
+    expect(sheet(`.a{${declaration};top:1px}`)).toBe('.a{top:1px}');
+  });
+
+  it('keeps grid areas and plain list markers', () => {
+    const css = '.a{grid-template-areas:"a b" "c d";list-style-type:decimal;content:""}';
+    expect(sheet(css)).toBe(css);
+  });
+
   it('drops a nested block and a style tag that closes early', () => {
     expect(sheet('.a{color:var(--tanne);& .b{top:1px}left:2px}')).toBe(
       '.a{color:var(--tanne);left:2px}'

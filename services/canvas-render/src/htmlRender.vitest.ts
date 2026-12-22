@@ -107,6 +107,13 @@ describe.skipIf(!existsSync(executable))('renderHtmlDocument in Chromium', () =>
     ).toBe('safe');
   });
 
+  it('says how opaque a text is', async () => {
+    const { texts } = await draw(
+      '<p>a</p><div style="opacity:.5"><p style="color:rgba(0,0,0,.5)">b</p></div>'
+    );
+    expect(texts.map((t) => t.alpha)).toEqual([1, 0.25]);
+  });
+
   it('sends no request: images, styles, fonts, frames', async () => {
     await draw(
       `<link rel="stylesheet" href="${origin}/css">
