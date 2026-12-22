@@ -2,8 +2,11 @@ import '../canvasHost';
 import { type PhotoTone } from '@gruenerator/canvas-editor/composer';
 import { getCanvasFormatOrDefault } from '@gruenerator/canvas-editor/formats';
 import {
+  focusOfBackground,
+  placePhoto,
   shareCanvasPreviewUrl,
   type SharepicFormat,
+  type SharepicPhotoFocus,
   type SharepicSpec,
   type SharepicTextSide,
 } from '@gruenerator/contracts';
@@ -76,14 +79,55 @@ export const loadImage = (src: string) =>
 
 /** Measured tones only; a failed load is not cached, the next compose retries. */
 const cache = new Map<string, PhotoTone>();
-/** The crop, and so the tone, depends on the format's aspect. */
-const key = (filename: string, side: SharepicTextSide, sampleH: number) =>
-  `${filename}|${side}|${sampleH}`;
+/** The crop, and so the tone, depends on the format's aspect and on where the faces are. */
+const key = (
+  filename: string,
+  side: SharepicTextSide,
+  sampleH: number,
+  focus: SharepicPhotoFocus | null
+) => `${filename}|${side}|${sampleH}|${focus ? JSON.stringify(focus) : ''}`;
+
+/** The faces the composer moves this photo by; null where it centres it. */
+function faceFocus(spec: SharepicSpec, filename: string): SharepicPhotoFocus | null {
+  for (const { background: bg, items } of spec.slides) {
+    if (bg.kind !== 'foto' || bg.filename !== filename) continue;
+    if (items.some((i) => i.type === 'steckbrief')) continue;
+    const focus = focusOfBackground(bg);
+    if (focus?.gesicht) return focus;
+  }
+  return null;
+}
+
+/** Where the photo lies on the sample, as the composer places it on the canvas. */
+export function samplePlacement(
+  image: { width: number; height: number },
+  side: SharepicTextSide,
+  sampleH: number,
+  focus: SharepicPhotoFocus | null
+): { x: number; y: number; width: number; height: number } {
+  const full = { x: 0, y: 0, width: SAMPLE_W, height: sampleH };
+  if (focus) {
+    const text = SIDE_SHARE[side];
+    // The composer knows the text block's real height; its share is close enough for a tone.
+    const free = {
+      unten: { ...full, height: sampleH * (1 - text) },
+      oben: { ...full, y: sampleH * text, height: sampleH * (1 - text) },
+      links: { ...full, x: SAMPLE_W * text, width: SAMPLE_W * (1 - text) },
+      rechts: { ...full, width: SAMPLE_W * (1 - text) },
+    }[side];
+    return placePhoto(focus, full, free);
+  }
+  const scale = Math.max(SAMPLE_W / image.width, sampleH / image.height);
+  const width = image.width * scale;
+  const height = image.height * scale;
+  return { x: (SAMPLE_W - width) / 2, y: (sampleH - height) / 2, width, height };
+}
 
 async function measure(
   src: string,
   side: SharepicTextSide,
-  sampleH: number
+  sampleH: number,
+  focus: SharepicPhotoFocus | null
 ): Promise<PhotoTone | null> {
   let timer: ReturnType<typeof setTimeout> | null = null;
   try {
@@ -98,12 +142,10 @@ async function measure(
     canvas.height = sampleH;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx || !image.naturalWidth) return null;
-    // Cover crop, as the canvas places the photo.
-    const scale = Math.max(SAMPLE_W / image.naturalWidth, sampleH / image.naturalHeight);
-    const w = image.naturalWidth * scale;
-    const h = image.naturalHeight * scale;
+    const natural = { width: image.naturalWidth, height: image.naturalHeight };
+    const at = samplePlacement(natural, side, sampleH, focus);
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(image, (SAMPLE_W - w) / 2, (sampleH - h) / 2, w, h);
+    ctx.drawImage(image, at.x, at.y, at.width, at.height);
     const { data } = ctx.getImageData(0, 0, SAMPLE_W, sampleH);
     const { mean, stdev } = sideLuminance(data, SAMPLE_W, sampleH, side);
     return classifyTone(mean, stdev);
@@ -124,11 +166,12 @@ export async function primePhotoTones(
   for (const slide of spec.slides) {
     const bg = slide.background;
     if (bg.kind !== 'foto') continue;
-    const k = key(bg.filename, bg.textSeite, sampleH);
+    const focus = faceFocus(spec, bg.filename);
+    const k = key(bg.filename, bg.textSeite, sampleH, focus);
     if (cache.has(k) || jobs.has(k)) continue;
     jobs.set(
       k,
-      measure(toneSource(photoSrc(bg.filename)), bg.textSeite, sampleH).then((tone) => {
+      measure(toneSource(photoSrc(bg.filename)), bg.textSeite, sampleH, focus).then((tone) => {
         if (tone) cache.set(k, tone);
       })
     );
@@ -144,5 +187,6 @@ export function forgetUploadTones(): void {
 export const cachedPhotoTone = (
   filename: string,
   side: SharepicTextSide,
-  format?: SharepicFormat
-): PhotoTone | null => cache.get(key(filename, side, sampleHeight(format))) ?? null;
+  spec: SharepicSpec
+): PhotoTone | null =>
+  cache.get(key(filename, side, sampleHeight(spec.format), faceFocus(spec, filename))) ?? null;

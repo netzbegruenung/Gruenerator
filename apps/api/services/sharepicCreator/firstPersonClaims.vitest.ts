@@ -6,7 +6,8 @@ vi.mock('../ai/generate.js', () => ({ aiObject }));
 
 import { withoutInventedFirstPerson } from './firstPersonClaims.js';
 
-const SOURCE = 'Ich bin Lena Hoffmann. Wer im Krankenhaus Spätschicht hat, kommt nicht heim.';
+const SOURCE =
+  'Lena Hoffmann stellt sich vor. Wer im Krankenhaus Spätschicht hat, kommt nicht heim.';
 const slide = (...items: SharepicSpec['slides'][number]['items']) => ({
   background: { kind: 'farbe' as const, color: 'tanne' as const },
   position: 'oben' as const,
@@ -68,6 +69,20 @@ describe('withoutInventedFirstPerson', () => {
       .mockResolvedValueOnce(found(2))
       .mockResolvedValueOnce(written('500 Menschen haben Spätschicht.'));
     expect(await withoutInventedFirstPerson(spec, SOURCE)).toBe(spec);
+  });
+
+  it('breaks a headline at the spaced slash only', async () => {
+    aiObject
+      .mockResolvedValueOnce(found(1))
+      .mockResolvedValueOnce(written('Wer 24/7 pflegt, / braucht Hilfe.'));
+    const next = await withoutInventedFirstPerson(spec, `${SOURCE} 24/7`);
+    expect(texts(next)[1]).toEqual(['Wer 24/7 pflegt,', 'braucht Hilfe.']);
+  });
+
+  it('leaves a sentence alone that the order says word for word', async () => {
+    const order = 'Ich bin Lena Hoffmann! Im Krankenhaus habe ich  Spätschicht, sagt sie.';
+    expect(await withoutInventedFirstPerson(spec, order)).toBe(spec);
+    expect(aiObject).not.toHaveBeenCalled();
   });
 
   it('asks nothing when nobody speaks as „ich“, nor about a quote', async () => {
