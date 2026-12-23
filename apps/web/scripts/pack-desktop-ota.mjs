@@ -27,8 +27,8 @@ const ORIGIN = process.env.DESKTOP_OTA_ORIGIN ?? 'https://gruenerator.eu';
  */
 export function withNonces(html) {
   return html
-    .replace(/<script(?=[\s>])(?![^>]*\snonce=)/g, '<script nonce="__TAURI_SCRIPT_NONCE__"')
-    .replace(/<style(?=[\s>])(?![^>]*\snonce=)/g, '<style nonce="__TAURI_STYLE_NONCE__"');
+    .replace(/<script(?=[\s>])(?![^>]*\snonce=)/gi, '<script nonce="__TAURI_SCRIPT_NONCE__"')
+    .replace(/<style(?=[\s>])(?![^>]*\snonce=)/gi, '<style nonce="__TAURI_STYLE_NONCE__"');
 }
 
 function sign(file) {

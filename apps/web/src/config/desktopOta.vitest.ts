@@ -49,7 +49,7 @@ describe('desktop frontend packages', () => {
 
   it('gives every inline script and style the token Tauri swaps for a nonce', () => {
     const html = withNonces(read('apps/web/index.html'));
-    const tags = html.match(/<(script|style)[\s>][^>]*>?/g) ?? [];
+    const tags = html.match(/<(script|style)[\s>][^>]*>?/gi) ?? [];
     expect(tags.length).toBeGreaterThan(5);
     for (const tag of tags) expect(tag).toMatch(/nonce="__TAURI_(SCRIPT|STYLE)_NONCE__"/);
     expect(withNonces(html)).toBe(html);
