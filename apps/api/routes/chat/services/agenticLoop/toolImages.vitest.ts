@@ -187,9 +187,9 @@ describe('images in a real streamText loop', () => {
       'user assistant tool user',
       'user assistant tool user assistant tool',
     ]);
-    const files = prompts[2]
-      ?.flatMap((m) => (typeof m.content === 'string' ? [] : m.content))
-      .filter((part) => part.type === 'file');
+    const files = (prompts[2] ?? []).flatMap((m) =>
+      m.role === 'user' ? m.content.filter((part) => part.type === 'file') : []
+    );
     expect(files).toHaveLength(1);
   });
 });
