@@ -9,7 +9,7 @@ import {
   parseHostMessage,
   postToNativeHost,
 } from '@gruenerator/shared';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { isEmbedded } from '../utils/platform';
 
@@ -63,8 +63,11 @@ export interface NativeEditorBarOptions {
    * The page has a header that works on a phone (Docs, Boards): where the host
    * can hide its bar, it does, and the page shows that header instead, the
    * same as in a browser. Older hosts still get the native bar.
+   *
+   * `'loading'` while the page shows a placeholder (the host covers it with its own), false when
+   * it shows no header after all, e.g. an error: the native bar is then the way out.
    */
-  ownChrome?: boolean;
+  ownChrome?: boolean | 'loading';
 }
 
 /**
@@ -77,12 +80,17 @@ export interface NativeEditorBarOptions {
  * says what it has.
  */
 export function useNativeEditorBar(options: NativeEditorBarOptions): boolean {
-  const [pageChrome] = useState(() => options.ownChrome === true && hostHidesBarForPageChrome());
-  const [enabled] = useState(() => !pageChrome && hasNativeEditorBar());
+  const pageChrome = Boolean(options.ownChrome) && hostHidesBarForPageChrome();
+  const pageLoading = options.ownChrome === 'loading';
+  const enabled = !pageChrome && hasNativeEditorBar();
 
   useEffect(() => {
     if (!pageChrome) return;
-    postToNativeHost({ type: 'PAGE_CHROME', active: true });
+    postToNativeHost({ type: 'PAGE_CHROME', active: true, ...(pageLoading && { loading: true }) });
+  }, [pageChrome, pageLoading]);
+  // Apart from the report above: going from loading to loaded must not flash the native bar.
+  useEffect(() => {
+    if (!pageChrome) return;
     return () => postToNativeHost({ type: 'PAGE_CHROME', active: false });
   }, [pageChrome]);
   const { title, canEdit, history, onShare, onInsertText, actions = [], primaryAction } = options;

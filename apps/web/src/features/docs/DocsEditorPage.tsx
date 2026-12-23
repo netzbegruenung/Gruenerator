@@ -33,13 +33,11 @@ import {
   useSuggestionMode,
   hasPendingSuggestions,
   useVersionHistoryShortcut,
-  useDocsAdapter,
   useUpdateDocument,
   useDuplicateDocument,
   lazyWithRetry,
   highlightPassages,
   ErrorBoundary,
-  type Document,
 } from '@gruenerator/docs';
 import {
   FloatingEditorHeader,
@@ -57,7 +55,6 @@ import {
   DropdownMenu,
   DropdownMenuTrigger,
   Fab,
-  Skeleton,
   useIsMobile,
   useScreenCornerReservation,
   useAnnouncement,
@@ -94,6 +91,7 @@ import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
 import { useCanSeeSites } from '../../config/sitesGate';
 import { useAuth } from '../../hooks/useAuth';
 import { useCollaborationConfig } from '../../hooks/useCollaborationConfig';
+import { useHideOnScroll } from '../../hooks/useHideOnScroll';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
 import { useNativeDictation } from '../../hooks/useNativeDictation';
 import { useNativeEditorBar } from '../../hooks/useNativeEditorBar';
@@ -106,7 +104,9 @@ import { letterheadApi, LETTERHEADS_QUERY_KEY } from '../settings/letterheadApi'
 import { useTourAutostart } from '../tours/useTourAutostart';
 
 import { DocAiReviewBar } from './DocAiReviewBar';
+import { documentQueryOptions } from './docQuery';
 import { webAppDocsAdapter } from './docsAdapter';
+import { DocLinesSkeleton, DocsEditorSkeleton } from './DocsEditorSkeleton';
 import { GuestBadge, GUEST_ANIMALS } from './GuestBadge';
 import { getOrCreateGuestIdentity } from './guestIdentity';
 import { blockLines, detectRecipient, stripDetectedBlocks } from './letterDetection';
@@ -228,7 +228,6 @@ function EditorContent() {
   // `isEmbedded()` in utils/platform, which is the mobile WebView host and
   // uses `embedded=1` on the same query key.
   const isInlineEmbed = searchParams.get('embedded') === 'true';
-  const adapter = useDocsAdapter();
   const { user, isAuthResolved } = useAuth({ lazy: true });
   // Drives both the menu's availability hint and the chooser's options.
   const { data: letterheads = [] } = useQuery({
@@ -261,21 +260,7 @@ function EditorContent() {
     return null;
   }, [user, guestIdentity]);
 
-  const API_BASE = useMemo(() => adapter.getApiBaseUrl(), [adapter]);
-
-  const { data: docData, isLoading: docIsLoading } = useQuery<Document | null>({
-    queryKey: ['document', id],
-    queryFn: async () => {
-      const res = await platformFetch(`${API_BASE}/docs/resolve/${id}`, {
-        credentials: 'include',
-      });
-      if (!res.ok) return null;
-      return (await res.json()) as Document;
-    },
-    enabled: !!id,
-    retry: false,
-    staleTime: 30_000,
-  });
+  const { data: docData, isLoading: docIsLoading } = useQuery(documentQueryOptions(id));
 
   useDocumentTitle(docData?.title);
 
@@ -394,6 +379,10 @@ function EditorContent() {
   );
   // Tailwind max-md boundary — below it the sidebar is a full-screen overlay.
   const isMobile = useMediaQuery('(max-width: 767px)');
+  // On a phone the floating pills cover a good part of the text: out of the way while reading.
+  const { hidden: chromeHidden, onScroll: onSurfaceScroll } = useHideOnScroll(
+    isMobile && activeSidebar === null
+  );
   // BlockNote pins `bn-scroll-container` to the visual viewport, so the keyboard
   // shrinks the page instead of panning it, and the mobile toolbar stays on the
   // keyboard. Touch only: on desktop it would pin the page to a pinch zoom. Not
@@ -775,9 +764,16 @@ function EditorContent() {
   const nativeDictation = useNativeDictation(
     isEditable && editor ? (text) => editor.insertInlineContent(text) : null
   );
+  // Whether this page shows its own header; the error screens below have none.
+  const pageHeader = (() => {
+    if (docIsLoading || !isAuthResolved) return 'loading';
+    if (!docData || isGuest) return !!docData && !authError;
+    // Until the text itself stands there; without a connection its notice counts as that.
+    return !authError && syncGate !== 'unavailable' && !editor ? 'loading' : true;
+  })();
   // The app's native bar: the same actions as the bar below and its menu.
   const nativeBar = useNativeEditorBar({
-    ownChrome: true,
+    ownChrome: pageHeader,
     title: docData?.title ?? null,
     canEdit: isEditable,
     onRename: (title) => void handleTitleChange(title),
@@ -843,25 +839,10 @@ function EditorContent() {
 
   if (docIsLoading || !isAuthResolved) {
     return (
-      <div className="flex flex-col h-full">
-        {!nativeBar && (
-          <div className="flex items-center gap-sm px-md py-xs border-b border-grey-200 dark:border-grey-700">
-            <Skeleton className="h-5 w-48" />
-            <div className="ml-auto flex gap-xs">
-              <Skeleton className="h-8 w-8 rounded-md" />
-              <Skeleton className="h-8 w-8 rounded-md" />
-            </div>
-          </div>
-        )}
-        <div className="flex-1 max-w-[720px] mx-auto w-full px-md py-lg">
-          <Skeleton className="h-8 w-3/4 mb-md" />
-          <Skeleton className="h-4 w-full mb-sm" />
-          <Skeleton className="h-4 w-5/6 mb-sm" />
-          <Skeleton className="h-4 w-4/6 mb-md" />
-          <Skeleton className="h-4 w-full mb-sm" />
-          <Skeleton className="h-4 w-3/5" />
-        </div>
-      </div>
+      <DocsEditorSkeleton
+        header={!isInlineEmbed && !nativeBar}
+        onBack={isMobile || isEmbedded() ? handleBack : undefined}
+      />
     );
   }
 
@@ -1071,6 +1052,7 @@ function EditorContent() {
           {showChrome && (
             <FloatingEditorHeader
               dataTour="docs-topbar"
+              hidden={chromeHidden}
               start={
                 <>
                   <FloatingPill className="min-w-0">
@@ -1133,6 +1115,7 @@ function EditorContent() {
 
           <div
             data-tour="docs-surface"
+            onScroll={onSurfaceScroll}
             className={`docs-page-flat flex-1 min-h-0 overflow-y-auto scrollbar-thin bg-background ${
               showChrome ? 'pt-[88px] pb-[180px]' : 'pt-4 pb-24'
             }`}
@@ -1157,9 +1140,7 @@ function EditorContent() {
             ) : syncGate === 'unavailable' ? (
               <CollabUnavailable provider={provider} />
             ) : (
-              <div className="flex items-center justify-center h-[200px] text-grey-500 text-sm">
-                Verbinde mit Server...
-              </div>
+              <DocLinesSkeleton />
             )}
             <div className="sticky bottom-6 max-md:bottom-20 z-[150] flex justify-center px-6 pointer-events-none [&>*]:pointer-events-auto">
               <DocAiReviewBar documentId={id!} editor={editor} />
@@ -1169,7 +1150,10 @@ function EditorContent() {
           {showChrome && isMobile && (
             <>
               <MobileToolsCornerReservation chatOpen={effectivePanel === 'chat'} />
-              <div className="absolute z-20 right-3 bottom-4 flex gap-2 max-[359px]:right-1 max-[359px]:gap-0.5">
+              <div
+                data-hidden={chromeHidden}
+                className="ec-autohide absolute z-20 right-3 bottom-4 flex gap-2 max-[359px]:right-1 max-[359px]:gap-0.5"
+              >
                 {(isEditable || !isGuest) && (
                   <FloatingPill className="px-0.5">{historyTools}</FloatingPill>
                 )}
@@ -1184,7 +1168,8 @@ function EditorContent() {
               <ChatToggleCornerReservation />
               <PillButton
                 ref={chatToggleRef}
-                className="ec-pill ec-fab absolute z-20 left-4 bottom-3 max-md:left-3 max-md:bottom-4"
+                data-hidden={chromeHidden}
+                className="ec-pill ec-fab ec-autohide absolute z-20 left-4 bottom-3 max-md:left-3 max-md:bottom-4"
                 aria-label="Chat"
                 aria-expanded={effectivePanel === 'chat' || effectivePanel === 'legacy-chat'}
                 onClick={() => togglePanel('chat')}
