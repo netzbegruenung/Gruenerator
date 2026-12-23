@@ -18,9 +18,7 @@ import useAccessibility from './components/hooks/useAccessibility';
 import useDarkMode from './components/hooks/useDarkMode';
 import AuthBootstrap from './components/routing/AuthBootstrap';
 import AuthSplash from './components/routing/AuthSplash';
-import HomeRedirect from './components/routing/HomeRedirect';
 import LegacyGeneratorRedirect from './components/routing/LegacyGeneratorRedirect';
-import RequireAuth from './components/routing/RequireAuth';
 import RouteComponent from './components/routing/RouteComponent';
 import { useScrollRestoration } from './components/utils/commonFunctions';
 import { shouldRetryQuery } from './components/utils/queryRetry';
@@ -37,8 +35,6 @@ import { type User, useAuthStore } from './stores/authStore';
 import { cleanupDesktopAuth, type DesktopUser, initDesktopAuth } from './utils/desktopAuth';
 import { isDesktopApp, isEmbedded, isInlineEmbed } from './utils/platform';
 import { setWindowTheme } from './utils/tauriWindow';
-
-import type React from 'react';
 
 // Names pageload/navigation transactions by route template (see index.tsx).
 const Routes = Sentry.withSentryReactRouterV7Routing(RouterRoutes);
@@ -289,44 +285,23 @@ function App() {
                   {/* Legacy redirect: /generator/:slug -> /gruenerator/:slug */}
                   <Route path="/generator/:slug" element={<LegacyGeneratorRedirect />} />
 
-                  {/*
-                Single auth model: auth-required is the default. A route opts
-                out by setting `public: true` in routes.ts. The marketing
-                startpage at `/` additionally redirects authenticated users
-                to `/start` bzw. `/workplace` via <HomeRedirect>.
-              */}
-                  {routes.map(({ path, layoutMode, public: isPublic }) => {
-                    const routeElement = (
-                      <RouteComponent
-                        path={path}
-                        darkMode={darkMode}
-                        toggleDarkMode={toggleDarkMode}
-                        layoutMode={layoutMode}
-                      />
-                    );
-
-                    let element: React.ReactNode;
-                    if (path === '/' || path === '/startseite') {
-                      // Public but with a logged-in-redirect to /workplace.
-                      element = <HomeRedirect>{routeElement}</HomeRedirect>;
-                    } else if (isPublic) {
-                      element = routeElement;
-                    } else {
-                      // Wrap with RequireAuth via an index-route pattern so the
-                      // guard renders <Outlet /> on success.
-                      element = null;
-                    }
-
-                    if (element === null) {
-                      return (
-                        <Route key={path} element={<RequireAuth />}>
-                          <Route path={path} element={routeElement} />
-                        </Route>
-                      );
-                    }
-
-                    return <Route key={path} path={path} element={element} />;
-                  })}
+                  {/* RouteComponent carries the auth gate. Every route has the same element
+                      shape and no guard route around it, so React keeps the layout and the
+                      sidebar mounted across navigations. */}
+                  {routes.map(({ path, layoutMode }) => (
+                    <Route
+                      key={path}
+                      path={path}
+                      element={
+                        <RouteComponent
+                          path={path}
+                          darkMode={darkMode}
+                          toggleDarkMode={toggleDarkMode}
+                          layoutMode={layoutMode}
+                        />
+                      }
+                    />
+                  ))}
                 </Routes>
               </SuspenseWrapper>
             </GlobalChatProvider>

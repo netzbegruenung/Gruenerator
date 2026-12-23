@@ -39,6 +39,8 @@ interface PageLayoutProps {
   darkMode: boolean;
   toggleDarkMode: () => void;
   layoutMode?: LayoutMode;
+  /** A new key remounts `<main>` with its scroll position, and nothing around it. */
+  mainKey?: string;
 }
 
 const PageLayout = ({
@@ -46,6 +48,7 @@ const PageLayout = ({
   darkMode,
   toggleDarkMode,
   layoutMode = 'default',
+  mainKey,
 }: PageLayoutProps): JSX.Element => {
   const [showFooter, setShowFooter] = useState(false);
   const sidebarOpen = useSidebarStore((state) => state.isOpen);
@@ -66,7 +69,7 @@ const PageLayout = ({
 
   if (layoutMode === 'noChrome') {
     return (
-      <main id="main-content" className="min-h-dvh">
+      <main key={mainKey} id="main-content" className="min-h-dvh">
         {children}
       </main>
     );
@@ -102,6 +105,7 @@ const PageLayout = ({
           {/* Hidden, the sidebar stays mounted for ⌘K. */}
           <Sidebar isDesktop railHidden={railHidden} />
           <main
+            key={mainKey}
             id="main-content"
             className={cn(
               'ml-[var(--desktop-rail-width)] min-w-0 flex-1',
@@ -190,7 +194,7 @@ const PageLayout = ({
       ) : null}
       <Sidebar railHidden={sidebarRailHidden} />
       <div className={appContentClasses}>
-        <main id="main-content" className={mainClasses}>
+        <main key={mainKey} id="main-content" className={mainClasses}>
           {children}
         </main>
         {showPageFooter && (

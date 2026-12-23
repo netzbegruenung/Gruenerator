@@ -18,7 +18,7 @@ interface HomeRedirectProps {
  *
  * Splits responsibility cleanly: `RequireAuth` is "are you logged in or not,"
  * `HomeRedirect` is "where should logged-in users actually be." Keeps the
- * guard simple and the special case visible at the call site in App.tsx.
+ * guard simple and the special case visible at the call site in RouteComponent.
  */
 const HomeRedirect = ({ children }: HomeRedirectProps) => {
   const isLoggingOut = useAuthStore((s) => s.isLoggingOut);
