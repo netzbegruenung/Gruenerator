@@ -1,4 +1,9 @@
-import { isAiConsentRequiredBody, notebookSourceRefSchema } from '@gruenerator/contracts';
+import {
+  BROWSER_ACTION_TOOL,
+  COMPUTER_USE_MAX_CALLS,
+  isAiConsentRequiredBody,
+  notebookSourceRefSchema,
+} from '@gruenerator/contracts';
 import { getSystemAgent, isFriendAgentId } from '@gruenerator/shared/agents';
 import { notifyAiConsentRequired, unauthorizedInfoFromResponse } from '@gruenerator/shared/api';
 import { buildMentionToken } from '@gruenerator/shared/utils';
@@ -70,6 +75,9 @@ export type {
 // at most one client_tool interrupt per turn, but a misbehaving server must
 // never be able to keep the browser executing forever.
 const MAX_CLIENT_TOOL_ROUNDS = 3;
+// `browser_action` is one round per step; the desktop app enforces the same cap.
+const maxRoundsFor = (toolName: string): number =>
+  toolName === BROWSER_ACTION_TOOL ? COMPUTER_USE_MAX_CALLS : MAX_CLIENT_TOOL_ROUNDS;
 
 /**
  * Report a failure WITHOUT discarding what was already streamed.
@@ -227,9 +235,18 @@ async function* runClientToolResumes(params: {
   let current = params.outcome;
   let rounds = 0;
 
-  while (current.clientToolInterrupt && rounds < MAX_CLIENT_TOOL_ROUNDS) {
+  while (
+    current.clientToolInterrupt &&
+    rounds < maxRoundsFor(current.clientToolInterrupt.toolName)
+  ) {
     rounds++;
-    const { toolName, args, threadId: interruptThreadId } = current.clientToolInterrupt;
+    const {
+      toolName,
+      args,
+      threadId: interruptThreadId,
+      clientToolTurnId,
+      toolCallId,
+    } = current.clientToolInterrupt;
     const threadId = interruptThreadId ?? params.fallbackThreadId;
     const execute = getClientToolExecutor(toolName);
     if (!execute || !threadId) {
@@ -239,7 +256,11 @@ async function* runClientToolResumes(params: {
 
     let result: unknown;
     try {
-      result = await execute(args, { threadId });
+      result = await execute(args, {
+        threadId,
+        ...(toolCallId != null && { toolCallId }),
+        ...(params.abortSignal && { signal: params.abortSignal }),
+      });
     } catch (err) {
       result = { error: err instanceof Error ? err.message : String(err) };
     }
@@ -258,6 +279,7 @@ async function* runClientToolResumes(params: {
         threadId,
         toolName,
         result,
+        ...(clientToolTurnId != null && { clientToolTurnId }),
         // DE-Modellkosten-Regel: Resume trägt Modellwahl + Quelle mit, damit eine
         // pausierte Ultra-Nachricht beim Fortsetzen nicht auf Gemma fällt.
         modelId: params.modelId,

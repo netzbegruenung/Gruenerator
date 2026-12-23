@@ -78,6 +78,22 @@ export function headerKind(path: string): HeaderKind {
 }
 
 /**
+ * Whether the page is going to draw its own header (`PAGE_CHROME`), known before it loads: the
+ * screen then opens without the native bar, which would otherwise show for the seconds until the
+ * page reports it and jump away. Boards always do; `/office/` serves several editors, so the
+ * caller that knows it opens a text document says so (`chrome: 'page'`, see `doc-editor.tsx`).
+ *
+ * A guess, not a promise: the first report from the page decides, and without one the native bar
+ * comes back after `PAGE_READY_TIMEOUT_MS`.
+ */
+export function expectsPageChrome(path: string, chrome: string | undefined): boolean {
+  return chrome === 'page' || (path.split('?')[0] ?? '').startsWith('/boards/');
+}
+
+/** How long after its load a page may take to report before the host shows it as it is. */
+export const PAGE_READY_TIMEOUT_MS = 10_000;
+
+/**
  * How the bar's leading button leaves: a back arrow where the page was opened
  * from a native screen it belongs to, a close button everywhere else.
  *

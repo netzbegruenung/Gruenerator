@@ -94,6 +94,11 @@ export {
   type ModelAnimalFigure,
   type ModelAnimalId,
 } from './lib/modelAnimals';
+export {
+  reasoningForModel,
+  type ReasoningLevel,
+  type SavedModelSettings,
+} from './lib/reasoningLevels';
 
 // Notebook retrieval depth — shared registry for the notebook page's tier control
 export {
@@ -161,6 +166,8 @@ export {
   type VoiceSyncThread,
 } from './runtime/voiceThreadSync';
 export { GrueneratorAttachmentAdapter } from './runtime/GrueneratorAttachmentAdapter';
+export type { ComputerUseBridge } from './runtime/computerUseBridge';
+export { useComputerUseStore } from './stores/computerUseStore';
 export {
   createGrueneratorModelAdapter,
   resumeChatTurn,
@@ -193,6 +200,7 @@ export {
   resolveThreadBySlugSuffix,
   type ExternalThreadEntry,
 } from './runtime/GrueneratorThreadListAdapter';
+export { requestSavedThreadReload } from './runtime/savedThreadReload';
 export { requestThreadListReload, subscribeThreadListReload } from './runtime/threadListReload';
 export { mayReplaceTurn } from './hooks/mayReplaceTurn';
 export { buildThreadPath } from './lib/threadPath';
@@ -761,3 +769,4 @@ export {
 
 // Chat → studio handoff of a post into a Sharepic-Vorlage (/studio/vorlage/:id)
 export { stashVorlageBeitrag, takeVorlageBeitrag } from './lib/vorlageBeitragHandoff';
+export type { ReasoningSettings } from './context/ModelPreferencesContext';

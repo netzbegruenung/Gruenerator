@@ -41,10 +41,35 @@ interface ConfirmActionStoreState {
 
 const IDLE: ConfirmCardState = { status: 'idle' };
 
+/**
+ * Der effektive Karten-Zustand: der Session-Store hat Vorrang, solange er einen
+ * Eintrag kennt (Live-Entscheidung dieser Session). Danach greift der
+ * serverseitig persistierte Stand der Karte (#6838) — so überlebt die
+ * entschiedene Pille mit Ergebnis-Link und die „Aktion abgelaufen"-Marke einen
+ * Reload, statt dass die Karte verschwindet.
+ */
+export function effectiveConfirmCardState(
+  action: ConfirmActionData,
+  cards: Record<string, ConfirmCardState>
+): ConfirmCardState {
+  const stored = cards[action.actionId];
+  if (stored) return stored;
+  switch (action.status) {
+    case 'confirmed':
+      return { status: 'confirmed', url: action.resultUrl ?? null };
+    case 'rejected':
+      return { status: 'rejected' };
+    case 'expired':
+      return { status: 'expired' };
+    default:
+      return IDLE;
+  }
+}
+
 export const useConfirmActionStore = create<ConfirmActionStoreState>((set, get) => ({
   cards: {},
   decide: async (action, confirmed, onOutcome) => {
-    const current = get().cards[action.actionId]?.status ?? 'idle';
+    const current = effectiveConfirmCardState(action, get().cards).status;
     if (current !== 'idle') return;
     set((s) => ({ cards: { ...s.cards, [action.actionId]: { status: 'loading' } } }));
     const outcome = await confirmChatAction(action, confirmed);
@@ -61,15 +86,21 @@ export const useConfirmActionStore = create<ConfirmActionStoreState>((set, get) 
     // Nacheinander: mehrere Karten treffen oft dasselbe Board-Dokument, und
     // jede Bestätigung lädt und schreibt es einmal.
     for (const action of actions) {
-      if ((get().cards[action.actionId]?.status ?? 'idle') !== 'idle') continue;
+      if (effectiveConfirmCardState(action, get().cards).status !== 'idle') continue;
       await get().decide(action, true, onOutcome);
     }
   },
   reset: (actionId) => set((s) => ({ cards: { ...s.cards, [actionId]: IDLE } })),
 }));
 
-export function useConfirmCard(actionId: string): ConfirmCardState {
-  return useConfirmActionStore((s) => s.cards[actionId] ?? IDLE);
+const NO_STORE_ENTRIES: Record<string, ConfirmCardState> = {};
+
+export function useConfirmCard(action: ConfirmActionData): ConfirmCardState {
+  // Feingranularer Selektor wie bisher: nur der eigene Eintrag löst ein
+  // Re-Render aus, nicht jede Änderung irgend einer Karte. Der persistierte
+  // Stand (#6838) ist eine reine Funktion der Aktion und braucht keinen Store.
+  const stored = useConfirmActionStore((s) => s.cards[action.actionId]);
+  return stored ?? effectiveConfirmCardState(action, NO_STORE_ENTRIES);
 }
 
 /** Wie viele der Karten noch auf eine Entscheidung warten. */
@@ -77,5 +108,5 @@ export function countOpenConfirmCards(
   cards: Record<string, ConfirmCardState>,
   actions: ConfirmActionData[]
 ): number {
-  return actions.filter((a) => (cards[a.actionId]?.status ?? 'idle') === 'idle').length;
+  return actions.filter((a) => effectiveConfirmCardState(a, cards).status === 'idle').length;
 }

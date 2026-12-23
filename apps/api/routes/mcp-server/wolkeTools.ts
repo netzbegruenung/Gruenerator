@@ -4,14 +4,14 @@
  *
  * Dasselbe Werkzeug wie `cloud_files` im Chat, mit zwei Schranken:
  * - Sichtbar ist nur eine EIGENE Wolke-Verbindung, an der die Person unter
- *   Einstellungen → Wolke „Über MCP abrufbar" eingeschaltet hat
+ *   Einstellungen → Wolke „KI-Apps" eingeschaltet hat
  *   (`mcp_enabled`, Standard aus). Über ein Projekt geteilte Verbindungen,
  *   OneDrive und Google Drive bleiben draußen: ein MCP-Client trägt den Inhalt
  *   zu einem fremden Anbieter, das entscheidet nur, wem die Ablage gehört.
  * - Lesen: `list_connections`, `list`, `tree`, `find`, `read` — Verbinden und
  *   Link-Prüfung bleiben in den Einstellungen.
  * - Schreiben: ein eigenes Werkzeug, das nur Verbindungen sieht, an denen
- *   zusätzlich „Grünerator darf hier ablegen und umsortieren" an ist
+ *   zusätzlich „Lesen und ablegen" an ist
  *   (`write_enabled`). Umbenennen, Verschieben und Aufräumen verlangen den
  *   `confirm=true`-Zweischritt.
  */
@@ -55,10 +55,10 @@ export function listMcpWolkeWriteRoots(userId: string): Promise<CloudRoot[]> {
 }
 
 const NO_MCP_WRITE_CONNECTION =
-  'Keine Wolke-Verbindung erlaubt über MCP das Ablegen. Die Person schaltet unter Einstellungen → Wolke an einer eigenen Verbindung „Über MCP abrufbar" und „Grünerator darf hier ablegen und umsortieren" ein; der Ordner muss in Nextcloud mit „Bearbeiten erlauben" geteilt sein — sag ihr das.';
+  'Keine Wolke-Verbindung erlaubt über MCP das Ablegen. Die Person schaltet unter Einstellungen → Wolke an einer eigenen Verbindung „KI-Apps" und „Lesen und ablegen" ein; der Ordner muss in Nextcloud mit „Bearbeiten erlauben" geteilt sein — sag ihr das.';
 
 export const NO_MCP_CONNECTION =
-  'Keine Wolke-Verbindung ist für MCP freigegeben. Die Person schaltet das je Verbindung unter Einstellungen → Wolke mit „Über MCP abrufbar" ein — sag ihr das.';
+  'Keine Wolke-Verbindung ist für MCP freigegeben. Die Person schaltet das je Verbindung unter Einstellungen → Wolke mit „KI-Apps" ein — sag ihr das.';
 
 /**
  * `read` erdet im Chat über die Quellen-Registry; hier IST der Text das
@@ -114,7 +114,7 @@ export function registerWolkeTools(
 
   registerAiTool(server, WOLKE_MCP_TOOL, tool, {
     title: 'Wolke-Ordner lesen',
-    description: `Die Nextcloud-Ordner (Grüne Wolke oder jede andere Nextcloud), die die Person für MCP freigegeben hat, lesend: freigegebene Verbindungen auflisten (list_connections, mit den Notebooks, an denen Ordner hängen), Ordnerinhalt ansehen (list, mit recursive auch Unterordner), die Ordnerstruktur auf einen Blick (tree — nur Ordner mit Dateianzahl), Dateien über Namen oder Endung finden (find, mit path ab einem Unterordner), Stichwörter im Inhalt der Dateien suchen (search mit query — liest bis zu 50 Dateien ohne Texterkennung und liefert Fundstellen, Scans nicht) und den Text einer Datei lesen (read). connectionId und Pfade stammen aus einer vorherigen Antwort, nie raten. Freigegeben wird je Verbindung unter Einstellungen → Wolke („Über MCP abrufbar"); fehlt eine Verbindung, ist sie nicht freigegeben. Ablegen und umsortieren geht mit ${WOLKE_MCP_WRITE_TOOL}; wie man eine Ablage ordnet, steht in gruenerator://wolke.`,
+    description: `Die Nextcloud-Ordner (Grüne Wolke oder jede andere Nextcloud), die die Person für MCP freigegeben hat, lesend: freigegebene Verbindungen auflisten (list_connections, mit den Notebooks, an denen Ordner hängen), Ordnerinhalt ansehen (list, mit recursive auch Unterordner), die Ordnerstruktur auf einen Blick (tree — nur Ordner mit Dateianzahl), Dateien über Namen oder Endung finden (find, mit path ab einem Unterordner), Stichwörter im Inhalt der Dateien suchen (search mit query — liest bis zu 50 Dateien ohne Texterkennung und liefert Fundstellen, Scans nicht) und den Text einer Datei lesen (read). connectionId und Pfade stammen aus einer vorherigen Antwort, nie raten. Freigegeben wird je Verbindung unter Einstellungen → Wolke („KI-Apps"); fehlt eine Verbindung, ist sie nicht freigegeben. Ablegen und umsortieren geht mit ${WOLKE_MCP_WRITE_TOOL}; wie man eine Ablage ordnet, steht in gruenerator://wolke.`,
     actions: ['list_connections', 'list', 'tree', 'find', 'search', 'read'],
     readOnly: true,
     openWorld: true,
@@ -135,7 +135,7 @@ export function registerWolkeTools(
   };
   registerAiTool(server, WOLKE_MCP_WRITE_TOOL, writeTool, {
     title: 'In Wolke-Ordnern ablegen und umsortieren',
-    description: `Legt in den Nextcloud-Ordnern der Person ab und räumt sie auf — nur in Verbindungen, an denen sie unter Einstellungen → Wolke „Über MCP abrufbar" UND „Grünerator darf hier ablegen und umsortieren" eingeschaltet hat. Ordner anlegen, auch verschachtelt (create_folder mit path), Text als Datei ablegen (save mit path = Zielordner, name, content), ein Grünerator-Dokument oder Sharepic ablegen (save_artifact mit artifactKind + artifactId aus read_artifact/documents/media; Dokument → .docx, Sharepic → PNG). Umbenennen (rename mit path + newName), verschieben (move mit path + targetPath) und mehrere Schritte auf einmal (reorganize mit operations, höchstens 50; erst Ordner anlegen, dann verschieben) verlangen das zweistufige Protokoll: erster Aufruf ohne confirm liefert die Rückfrage mit allen Schritten, erst nach Zustimmung der Person mit confirm=true erneut aufrufen. Vorher mit ${WOLKE_MCP_TOOL} action="tree" die Struktur ansehen. Belegte Namen werden nie überschrieben (eine Datei bekommt „ (2)"), gelöscht wird nichts. Vorgehen: gruenerator://wolke bzw. Prompt wolke-ablage.`,
+    description: `Legt in den Nextcloud-Ordnern der Person ab und räumt sie auf — nur in Verbindungen, an denen sie unter Einstellungen → Wolke „KI-Apps" UND „Lesen und ablegen" eingeschaltet hat. Ordner anlegen, auch verschachtelt (create_folder mit path), Text als Datei ablegen (save mit path = Zielordner, name, content), ein Grünerator-Dokument oder Sharepic ablegen (save_artifact mit artifactKind + artifactId aus read_artifact/documents/media; Dokument → .docx, Sharepic → PNG). Umbenennen (rename mit path + newName), verschieben (move mit path + targetPath) und mehrere Schritte auf einmal (reorganize mit operations, höchstens 50; erst Ordner anlegen, dann verschieben) verlangen das zweistufige Protokoll: erster Aufruf ohne confirm liefert die Rückfrage mit allen Schritten, erst nach Zustimmung der Person mit confirm=true erneut aufrufen. Vorher mit ${WOLKE_MCP_TOOL} action="tree" die Struktur ansehen. Belegte Namen werden nie überschrieben (eine Datei bekommt „ (2)"), gelöscht wird nichts. Vorgehen: gruenerator://wolke bzw. Prompt wolke-ablage.`,
     actions: ['create_folder', 'save', 'save_artifact', 'rename', 'move', 'reorganize'],
     extraShape: {
       confirm: z

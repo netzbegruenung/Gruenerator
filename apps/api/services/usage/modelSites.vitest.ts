@@ -11,6 +11,8 @@ import {
   MODEL_PROVIDER,
   buildModelSites,
   computeLevel,
+  gradeModel,
+  impactOf,
 } from './modelSites.js';
 
 describe('MODEL_PROVIDER', () => {
@@ -35,14 +37,17 @@ describe('impact and grades', () => {
   });
 
   it('charges a bigger model more on the same servers', async () => {
-    const { models } = await buildModelSites();
-    const ergo = models.find((m) => m.variant === 'amazon-ergo')!;
+    const { models, providers } = await buildModelSites();
     const eco = models.find((m) => m.variant === 'gemma-eco')!;
-    expect(ergo.impact.co2!.high).toBeGreaterThan(eco.impact.co2!.high);
-    expect(ergo.grades.overall!).toBeGreaterThan(eco.grades.overall!);
+    const servers = providers.find((p) => p.id === eco.provider)!;
+    const bigger = { ...eco.compute, activeB: 55 };
+    const impact = impactOf(servers, bigger);
+    const grades = gradeModel(servers, bigger, impact);
+    expect(impact.co2!.high).toBeGreaterThan(eco.impact.co2!.high);
+    expect(grades.overall!).toBeGreaterThan(eco.grades.overall!);
     // die Einzelnoten gehören dem Rechenzentrum, nicht dem Modell
-    expect(ergo.grades.co2).toBe(eco.grades.co2);
-    expect(ergo.grades.water).toBe(eco.grades.water);
+    expect(grades.co2).toBe(eco.grades.co2);
+    expect(grades.water).toBe(eco.grades.water);
   });
 
   it('shows both ends when the country is open and grades the mean', async () => {
@@ -102,10 +107,11 @@ describe('compute level', () => {
     expect(computeLevel(30.7)).toBe('high');
     expect(computeLevel(55)).toBe('very_high');
     const { models } = await buildModelSites();
-    const ergo = models.find((m) => m.variant === 'amazon-ergo');
+    const inkling = models.find((m) => m.variant === 'inkling-small');
     const gemma = models.find((m) => m.variant === 'gemma-speed');
     const flash = models.find((m) => m.variant === 'mistral-flash');
-    expect(ergo!.compute.level).toBe('very_high');
+    expect(inkling!.compute.level).toBe('medium');
+    expect(inkling!.grades.overall).toBeNull();
     expect(gemma!.compute.level).toBe('high');
     expect(flash!.compute).toMatchObject({ precision: null, level: 'medium', kind: 'unknown' });
     expect(flash!.grades.overall).toBeNull();

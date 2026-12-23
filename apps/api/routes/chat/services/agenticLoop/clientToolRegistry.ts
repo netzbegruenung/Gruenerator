@@ -9,6 +9,7 @@
  * lesen nur diese Tabelle — ein neues Browser-Werkzeug ist ein neuer Eintrag.
  */
 import { createLogger } from '../../../../utils/logger.js';
+import { browserActionClientTool } from '../../agents/computerUseClientTool.js';
 import {
   CHECK_SHAREPIC_TOOL,
   RENDER_SHAREPIC_CLIENT_TOOL,
@@ -93,7 +94,10 @@ const checkSharepic: LoopClientTool = {
 };
 
 export const LOOP_CLIENT_TOOLS: ReadonlyMap<string, LoopClientTool> = new Map(
-  [checkSharepic, tabelleAuswertenClientTool].map((t) => [t.loopToolName, t])
+  [checkSharepic, tabelleAuswertenClientTool, browserActionClientTool].map((t) => [
+    t.loopToolName,
+    t,
+  ])
 );
 
 export function loopClientToolForClientName(name: string): LoopClientTool | null {

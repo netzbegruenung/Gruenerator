@@ -15,6 +15,7 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  BROWSER_ACTION_TOOL,
   CONFIRM_ACTION_TYPES_APP_1_7_0,
   type chatGraphContract,
   isVisualBlockKind,
@@ -70,7 +71,10 @@ import { recordItemUsageSafe } from '../../../services/usage/ItemUsageService.js
 import { gatePandaModelId } from '../../../services/user/pandaEntitlement.js';
 import { isUserSitesEntitled } from '../../../services/user/sitesEntitlement.js';
 import { gateTestModelId } from '../../../services/user/testLaneEntitlement.js';
-import { applyTierModelChoice } from '../../../services/user/tierModelChoice.js';
+import {
+  applyTierModelChoice,
+  reasoningPreferenceOf,
+} from '../../../services/user/tierModelChoice.js';
 import { NextcloudShareManager } from '../../../utils/integrations/nextcloud/shareManager.js';
 import { createLogger } from '../../../utils/logger.js';
 import { captureSseError } from '../../../utils/observability/captureSseError.js';
@@ -81,6 +85,7 @@ import { getPipelineAgent, recipePipelineAgentId } from '../agents/pipelines/ind
 import { clientCanUseTabularToolFrom } from '../agents/tabelleAuswertenTool.js';
 
 import { priorLookups, priorTurnRetrievalFailed } from './agenticLoop/catalogAssembly.js';
+import { isComputerUseEnabled } from './agenticLoop/flags.js';
 import { getAtlassianConnections } from './atlassianConnectionContext.js';
 import {
   getThreadAttachmentDocumentIds,
@@ -367,6 +372,7 @@ async function buildStreamContextInner({
     sheetIds: rawSheetIds,
     threadId,
     clientTools,
+    computerUse: rawComputerUse,
     regenerate: rawRegenerate,
     replaceFromMessageId: rawReplaceFromMessageId,
     webpageUrls: rawWebpageUrls,
@@ -1458,6 +1464,10 @@ async function buildStreamContextInner({
     clientCanRunPython: clientTools?.includes('run_python') ?? false,
     clientCanUseTabularTool: clientCanUseTabularToolFrom(clientTools),
     clientCanRenderSharepic: clientTools?.includes('render_sharepic') ?? false,
+    computerUse:
+      clientTools?.includes(BROWSER_ACTION_TOOL) && isComputerUseEnabled()
+        ? (rawComputerUse ?? undefined)
+        : undefined,
     computedResult: rawComputedResult ?? undefined,
     notebookIds: notebookIds.length > 0 ? notebookIds : undefined,
     notebookDocumentIds: notebookDocumentIds.length > 0 ? notebookDocumentIds : undefined,
@@ -1538,6 +1548,8 @@ async function buildStreamContextInner({
     // exklusiven Platz, Methoden-Rezepte (Bundestag-Recherche, Rechtsstand)
     // stapeln sich daneben.
     activeSkillMention: activeSkillMentionForTurn ?? undefined,
+    // „Nachdenken“ aus dem Modellwähler bzw. Einstellungen → KI-Modelle.
+    reasoningPreference: await reasoningPreferenceOf(userId, modelId),
     methodSkillMentions: turnRecipes.methods,
     // Die Zeilen-id der gewählten Textform. Kein Token-Gegenstück: Mention-Tokens
     // nennen die Mention, die id kommt nur aus dem Body — und schlägt sie im

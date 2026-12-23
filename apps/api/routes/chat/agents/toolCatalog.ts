@@ -91,6 +91,7 @@ import { makeAtlassianTool } from './atlassianTools.js';
 import { makeBriefingLesenTool } from './briefingLesenTool.js';
 import { makeWebsiteErkundenTool } from './browserAgentTool.js';
 import { makeCloudFilesTool } from './cloudFileTools.js';
+import { isComputerUseTurn, makeBrowserActionTool } from './computerUseClientTool.js';
 import { makeEditDocumentTextTool, makeReadDocumentTool } from './documentLoopTools.js';
 import {
   makeAbgeordnetenwatchTool,
@@ -1479,6 +1480,11 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
       tools.tabelle_auswerten = makeTabelleAuswertenTool(
         tabelleRunsInClient(state) ? undefined : { state, sse, threadId: loop.threadId }
       );
+    }
+    if (loop.threadId && isComputerUseTurn(state)) {
+      tools.browser_action = makeBrowserActionTool();
+      // Zwei Browser im selben Zug: das Modell nähme sonst den ohne Anmeldungen.
+      delete tools.website_erkunden;
     }
     // Reisekostenabrechnung (Beta). Nur in Reisekosten-Turns: das Eingabeschema
     // ist gross und zählte sonst gegen das Katalogbudget jedes Recherche-Turns.

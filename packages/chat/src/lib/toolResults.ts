@@ -904,6 +904,12 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     iconKey: 'image',
     accent: 'create',
   },
+  browser_action: {
+    label: 'Chrome bedient',
+    activeLabel: 'Bediene Chrome',
+    iconKey: 'globe',
+    accent: 'neutral',
+  },
   tabelle_auswerten: {
     label: 'Tabelle ausgewertet',
     activeLabel: 'Werte die Tabelle aus',

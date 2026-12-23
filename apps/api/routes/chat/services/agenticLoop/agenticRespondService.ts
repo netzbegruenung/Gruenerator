@@ -86,6 +86,7 @@ import { createToolActivity } from './toolActivity.js';
 import { createToolApprovalGate, type ToolApprovalGate } from './toolApprovalGate.js';
 import { loadAllowlist } from './toolApprovalRepo.js';
 import { createToolCostLedger } from './toolCostLedger.js';
+import { createToolImages } from './toolImages.js';
 import { toolResultBudget } from './toolResultBudgets.js';
 import { type ToolScope } from './toolScope.js';
 import { buildToolUsageBlock, NOTEBOOK_BARE_TOPIC_NOTE } from './toolUsageBlock.js';
@@ -311,6 +312,7 @@ export async function streamAgenticResponse(
         ...(finalState.complexity != null && { complexity: finalState.complexity }),
         ...(finalState.taskShape != null && { taskShape: finalState.taskShape }),
         materialChars: carriedMaterialChars,
+        reasoningPreference: finalState.reasoningPreference,
       }
     );
 
@@ -393,6 +395,7 @@ export async function streamAgenticResponse(
     // die Stillstands-Uhr der Werkzeugphase liest sie. Ohne diese eine Instanz
     // müsste das Stille-Fenster über dem längsten Aufruf-Timeout (90 s) liegen.
     const toolActivity = createToolActivity();
+    const toolImages = createToolImages();
     // Einmal pro Zug gelesen; ein Ausfall liefert die leere Menge, also „fragen".
     const approvalUserId = agentConfig.userId ?? null;
     // `disableMcp` (headless): ohne Connectoren kann das Gate nicht feuern —
@@ -447,6 +450,7 @@ export async function streamAgenticResponse(
       recordStep: (step) => steps.push(step),
       perCallTimeoutMs: budget.perCallTimeoutMs,
       toolActivity,
+      toolImages,
       toolLabels,
       approvalGate,
       askGate,
@@ -628,9 +632,7 @@ export async function streamAgenticResponse(
     const lanes = resolveLoopLanes({
       resolution,
       modelId,
-      toolSystem,
       messages: turnMessages,
-      tools: wrapped,
     });
     synthName = lanes.laneName;
 
@@ -658,6 +660,7 @@ export async function streamAgenticResponse(
       onRepairWriterUnhealthy: lanes.onRepairWriterUnhealthy,
       tools: wrapped,
       toolActivity,
+      toolImages,
       toolSystem,
       ...(turnContext ? { turnContext, turnRecipeCatalog: recipeCatalogBlock } : {}),
       // Der Katalog ist vollständig montiert; welcher Schritt was davon
@@ -701,11 +704,19 @@ export async function streamAgenticResponse(
       // Thinking in the loop is a Mistral-only switch: the option reaches only
       // Mistral clients. Gemma in the loop never thinks, deliberately —
       // `meliousFetch` pins `reasoning_effort: 'none'`, and #5494 measured no
-      // quality gain for 15–25 s per turn (see `ReasoningSetting`).
+      // quality gain for 15–25 s per turn (see `ReasoningSetting`). The one
+      // exception is `reasoning` below.
       //
       // `promptCacheKey` keeps the thread's turns on one Mistral prompt cache
       // (cached input is billed at 10 %). Ignored by every non-Mistral client.
       ...(mistralOptions != null && { providerOptions: { mistral: mistralOptions } }),
+      // The person chose „Gründlich“ or „Maximal“: `meliousFetch` keeps an explicit effort.
+      // The thinking stays invisible here (the chat-completions parser does not
+      // read `reasoning_content`) and costs about 4 s per step.
+      ...(finalState.reasoningPreference === resolution.reasoningEffort &&
+        resolution.reasoningEffort !== 'off' && {
+          reasoning: resolution.reasoningEffort === 'max' ? ('high' as const) : ('medium' as const),
+        }),
       abortSignal,
       ensureOwedTools,
       forceFinish: () =>

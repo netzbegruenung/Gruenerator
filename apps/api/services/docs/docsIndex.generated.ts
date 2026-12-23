@@ -505,7 +505,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Unsere europäischen Partner",
     "anchor": "#unsere-europäischen-partner",
     "category": "Basics",
-    "text": "50 KI-VO Black Forest Labs (Freiburg, Deutschland) — Bilderzeugung und -bearbeitung mit FLUX 3 (flux-3-image, seit Oktober 2026 anstelle von FLUX 2 Pro/Max) und FLUX 2 Klein, über den EU-Endpunkt api.eu.bfl.ai — nur wenn dieser gar nicht erreichbar ist, über den globalen Endpunkt api.bfl.ai, der auch in den USA rechnet; die Websuche des Modells (grounding) ist abgeschaltet Cortecs (Vermittler, EU) — vermittelt Gemma 4 (gemma-4-31b-it) an Infercom SCS (Luxemburg, Verarbeitung in Deutschland). Von August bis Oktober 2026 der Hauptweg für Gemma 4, seit dem 28.10.2026 der Ausweichweg, wenn Melious nicht antwortet; außerdem wertet Gemma 4 hier hochgeladene Flyer für Websites aus."
+    "text": "50 KI-VO Black Forest Labs (Freiburg, Deutschland) — Bilderzeugung und -bearbeitung mit FLUX 3 (flux-3-image, seit Oktober 2026 anstelle von FLUX 2 Pro/Max) und FLUX 2 Klein, über den EU-Endpunkt api.eu.bfl.ai — nur wenn dieser gar nicht erreichbar ist, über den globalen Endpunkt api.bfl.ai, der auch in den USA rechnet; die Websuche des Modells (grounding) ist abgeschaltet Cortecs (Vermittler, EU) — vermittelt Gemma 4 (gemma-4-31b-it) an Infercom SCS (Luxemburg, Verarbeitung in Deutschland). Von August bis Oktober 2026 der Hauptweg für Gemma 4, seit dem 28.10.2026 der Ausweichweg, wenn Melious nicht antwortet; außerdem wertet Gemma 4 hier hochgeladene Flyer für Websites aus. Seit Dezember 2026 vermittelt Cortecs auch Inkling 2 Small (inkling-2-small) an Nebius (Niederlande; den Serverstandort nennt Nebius nicht), wenn du es in den Einstellungen für die Stufe Ultra auswählst."
   },
   {
     "url": "/docs/basics/gruenerator-pro-eu",
@@ -1481,7 +1481,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So geht's",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Einstellungen öffnen. Klicke unten in der Seitenleiste auf dein Profilbild und wähle Einstellungen. Wähle links in der Gruppe Dein Grünerator den Bereich KI-Modelle. Direkt geht es über /settings/modelle. Standardmodell wählen. Unter Chat legst du fest, mit welcher Stufe ein neuer Chat startet. Wählst du im Chat eine andere Stufe, gilt sie, bis du die Seite neu lädst. Modell je Stufe wählen. Unter Stufen wählst du in der ersten Auswahl jeder Zeile das Modell, das auf dieser Stufe antwortet: Stufe | Modelle zur Wahl | ---------- | ----------------------------- | Supergrün | Gemma 4 Eco, Bienenelfe 1 | Ausgewogen | Gemma 4 Balanced (fest) | Speed | Mistral 5 Nano, Gemma 4 Speed | Ultra | Mistral 5 Flash, Amazon Ergo | Nachdenken je Modell einstellen. Die zweite Auswahl gilt für das Modell, das gerade in dieser Zeile steht: Automatisch: Das Modell denkt bei Recherchen, Vergleichen und ausführlichen Aufträgen nach, bei einfachen Fragen nicht. Gründlich: Das Modell denkt vor jeder Antwort nach. Eine Antwort dauert dann 10 bis 30 Sekunden länger. Schnell: Das Modell denkt so wenig wie möglich. Mistral-Modelle denken auch dann noch kurz, ganz abschalten lässt es sich bei ihnen nicht."
+    "text": "Einstellungen öffnen. Klicke unten in der Seitenleiste auf dein Profilbild und wähle Einstellungen. Wähle links in der Gruppe Dein Grünerator den Bereich KI-Modelle. Direkt geht es über /settings/modelle. Standardmodell wählen. Unter Chat legst du fest, mit welcher Stufe ein neuer Chat startet. Wählst du im Chat eine andere Stufe, gilt sie, bis du die Seite neu lädst. Modell je Stufe wählen. Unter Stufen wählst du in der ersten Auswahl jeder Zeile das Modell, das auf dieser Stufe antwortet: Stufe | Modelle zur Wahl | ---------- | -------------------------------- | Supergrün | Gemma 4 Eco, Bienenelfe 1 | Ausgewogen | Gemma 4 Balanced (fest) | Speed | Mistral 5 Nano, Gemma 4 Speed | Ultra | Mistral 5 Flash, Inkling 2 Small | Nachdenken je Modell einstellen. Die zweite Auswahl gilt für das Modell, das gerade in dieser Zeile steht: Automatisch: Das Modell denkt bei Recherchen, Vergleichen und ausführlichen Aufträgen nach, bei einfachen Fragen nicht. Gründlich: Das Modell denkt vor jeder Antwort nach. Eine Antwort dauert dann 10 bis 30 Sekunden länger. Maximal: Das Modell denkt so lange nach, wie es kann. Schwierige Aufgaben dauern damit noch einmal deutlich länger als mit Gründlich."
   },
   {
     "url": "/docs/guides/einrichten/ki-modelle-einstellen",
@@ -1489,7 +1489,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So geht's",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Wechselst du das Modell einer Stufe, behält jedes Modell seine eigene Einstellung. Bei Bienenelfe 1 steht statt der Auswahl „denkt nie“: Mit Nachdenken schafft es die Antwort nicht rechtzeitig. Stufen im Chat zeigen oder ausblenden. Mit dem Schalter am Ende jeder Zeile legst du fest, ob die Stufe im Modellwähler des Chats erscheint. Ausgewogen ist immer dabei. Bildmodell wählen. Ganz unten, unter Bildmodelle, legst du fest, womit der Grünerator Bilder malt, wenn du im Auftrag nichts anderes sagst. Daneben steht, wie offen der Anbieter über Standort, Strom und Kühlung berichtet. ![Der Abschnitt Bildmodelle mit dem Bildmodell FLUX.2 [klein] und der Transparenz-Note 3−](/img/guides/einrichten/ki-modelle-bildmodelle.webp) Alle Änderungen werden sofort gespeichert und gelten auf allen Geräten, auf denen du angemeldet bist."
+    "text": "Diese Stufe gibt es nur bei Ultra und Panda, denn die anderen Modelle kennen keinen Unterschied zu Gründlich. Kurz: Das Modell denkt so wenig wie möglich. Mistral-Modelle denken auch dann noch kurz, ganz abschalten lässt es sich bei ihnen nicht. Wechselst du das Modell einer Stufe, behält jedes Modell seine eigene Einstellung. Bei Speed und Bienenelfe 1 steht statt der Auswahl „denkt nie“: Speed soll sofort antworten, und Bienenelfe 1 schafft die Antwort mit Nachdenken nicht rechtzeitig. Dieselbe Einstellung findest du auch direkt im Chat: Öffne die Modellauswahl unter dem Eingabefeld und wähle Nachdenken. In der App steht Nachdenken im +-Menü. Stufen im Chat zeigen oder ausblenden. Mit dem Schalter am Ende jeder Zeile legst du fest, ob die Stufe im Modellwähler des Chats erscheint. Ausgewogen ist immer dabei. Bildmodell wählen. Ganz unten, unter Bildmodelle, legst du fest, womit der Grünerator Bilder malt, wenn du im Auftrag nichts anderes sagst. Daneben steht, wie offen der Anbieter über Standort, Strom und Kühlung berichtet."
+  },
+  {
+    "url": "/docs/guides/einrichten/ki-modelle-einstellen",
+    "pageTitle": "Wie stelle ich die KI-Modelle ein?",
+    "heading": "So geht's",
+    "anchor": "#so-gehts",
+    "category": "Guides",
+    "text": "![Der Abschnitt Bildmodelle mit dem Bildmodell FLUX.2 [klein] und der Transparenz-Note 3−](/img/guides/einrichten/ki-modelle-bildmodelle.webp) Alle Änderungen werden sofort gespeichert und gelten auf allen Geräten, auf denen du angemeldet bist."
   },
   {
     "url": "/docs/guides/einrichten/ki-modelle-einstellen",
@@ -1505,7 +1513,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was bedeuten die Noten?",
     "anchor": "#was-bedeuten-die-noten",
     "category": "Guides",
-    "text": "Über das i neben dem Modellnamen siehst du, woraus die Note entsteht: Kühlung, Strom am Chip, PUE (der Faktor, um den das Rechenzentrum mehr Strom braucht als die Chips), Strommix sowie CO₂ und Wasser je 1000 Wörter. Darunter stehen die Quellen. Für kurze Texte und einfache Fragen reicht Supergrün oder Speed meist aus. Stell das Nachdenken dort auf Automatisch oder Schnell. Gründlich lohnt sich für die Stufe, mit der du recherchierst oder lange Texte schreibst."
+    "text": "Über das i neben dem Modellnamen siehst du, woraus die Note entsteht: Kühlung, Strom am Chip, PUE (der Faktor, um den das Rechenzentrum mehr Strom braucht als die Chips), Strommix sowie CO₂ und Wasser je 1000 Wörter. Darunter stehen die Quellen. Für kurze Texte und einfache Fragen reicht Supergrün oder Speed meist aus. Stell das Nachdenken bei Supergrün auf Automatisch oder Kurz. Gründlich lohnt sich für die Stufe, mit der du recherchierst oder lange Texte schreibst."
   },
   {
     "url": "/docs/guides/einrichten/ki-modelle-einstellen",
@@ -1529,7 +1537,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Einen Landesverband fürs Projekt einstellen",
     "anchor": "#einen-landesverband-fürs-projekt-einstellen",
     "category": "Guides",
-    "text": "Die Geschäftsstellen-Rolle schaltet Inhalte für dein persönliches Profil frei. Wenn ihr dieselben Rezepte und Quellen im Team verwenden wollt, kann ein Projekt-Admin auf der Projektseite Projektoptionen → Bearbeiten öffnen und den Landesverband einstellen. Die Rezepte und das Notebook stehen dann in Projektchats auch Mitgliedern ohne Geschäftsstellen-Rolle zur Verfügung. Der Landesverband des Projekts hat dort Vorrang vor der aktiven Profilrolle. Für Österreich heißt der Eintrag im selben Menü Österreich. Mehr dazu unter Im Projekt chatten."
+    "text": "Die Geschäftsstellen-Rolle schaltet Inhalte für dein persönliches Profil frei. Wenn ihr dieselben Rezepte und Quellen im Team verwenden wollt, kann ein Projekt-Admin auf der Projektseite Rezepte → Erweiterte Einstellungen öffnen und den Landesverband einstellen. Die Rezepte und das Notebook stehen dann in Projektchats auch Mitgliedern ohne Geschäftsstellen-Rolle zur Verfügung. Der Landesverband des Projekts hat dort Vorrang vor der aktiven Profilrolle. Für Österreich heißt der Eintrag in derselben Auswahl Österreich. Mehr dazu unter Im Projekt chatten."
   },
   {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
@@ -1553,7 +1561,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schritt 1: Deine Rolle eintragen",
     "anchor": "#schritt-1-deine-rolle-eintragen",
     "category": "Guides",
-    "text": "Öffne die Einstellungen — über dein Profilbild unten in der Seitenleiste oder direkt über /settings. Öffne Rollen. Wenn du den Grünerator zum ersten Mal benutzt, kannst du deine Rolle auch im ersten Schritt der Einrichtung angeben. Klicke auf Hinzufügen. Wähle nacheinander: Ebene: Land Bundesland: dein Landesverband Rolle: Mitarbeiter*in Landesgeschäftsstelle (in Österreich: Mitarbeiter*in Landesorganisation) Der Assistent zeigt dir zum Schluss die freigeschalteten Rezepte und das Notebook deines Landesverbands. Speichere die Rolle. Danach steht unter deinen Rollen ein Knopf „Zu deinem Landesverband“, der den Marktplatz direkt bei deinem Landesverband öffnet. Im eigenen Profil schaltet die Geschäftsstellen-Rolle die Rezepte und das Notebook des Landesverbands frei. Für gemeinsame Chats kann ein Projekt-Admin den Landesverband fürs Projekt einstellen. Du kannst mehrere Rollen anlegen (etwa Landesgeschäftsstelle und Kreisverband). Im Chat wählst du dann über das + links im Eingabefeld aus, in welcher Rolle du gerade schreibst; das Kürzel der aktiven Rolle steht als Chip daneben (z. B. LGS)."
+    "text": "Öffne die Einstellungen — über dein Profilbild unten in der Seitenleiste oder direkt über /settings. Öffne Rollen. Wenn du den Grünerator zum ersten Mal benutzt, kannst du deine Rolle auch im ersten Schritt der Einrichtung angeben. Klicke auf Hinzufügen. Wähle nacheinander: Ebene: Land Bundesland: dein Landesverband Rolle: Mitarbeiter*in Landesgeschäftsstelle (in Österreich: Mitarbeiter*in Landesorganisation) Der Assistent zeigt dir zum Schluss die freigeschalteten Rezepte und das Notebook deines Landesverbands. Speichere die Rolle. Danach steht unter deinen Rollen ein Knopf „Zu deinem Landesverband“, der in den Einstellungen den Reiter deines Landesverbands öffnet (bei Hessen „Grüne Hessen“). Von dort kommst du zum Notebook, zu den Projekten und zu den Rezepten. Im eigenen Profil schaltet die Geschäftsstellen-Rolle die Rezepte und das Notebook des Landesverbands frei. Für gemeinsame Chats kann ein Projekt-Admin den Landesverband fürs Projekt einstellen. Du kannst mehrere Rollen anlegen (etwa Landesgeschäftsstelle und Kreisverband)."
+  },
+  {
+    "url": "/docs/guides/einrichten/landesverband-einrichten",
+    "pageTitle": "Wie richte ich den Grünerator für meinen Landesverband ein?",
+    "heading": "Schritt 1: Deine Rolle eintragen",
+    "anchor": "#schritt-1-deine-rolle-eintragen",
+    "category": "Guides",
+    "text": "Im Chat wählst du dann über das + links im Eingabefeld aus, in welcher Rolle du gerade schreibst; das Kürzel der aktiven Rolle steht als Chip daneben (z. B. LGS)."
   },
   {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
@@ -1569,7 +1585,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schritt 2: Was du jetzt hast",
     "anchor": "#schritt-2-was-du-jetzt-hast",
     "category": "Guides",
-    "text": "Das gilt im normalen Chat genauso wie dann, wenn du gerade in einer Rolle aus der Auswahlliste schreibst. Rollen, die du selbst formuliert hast, statt sie aus der Liste zu wählen, bringen ihre eigene Beschreibung mit — und die hat dann Vorrang vor der Automatik. Solange so eine Rolle im Chat aktiv ist, schlägt der Grünerator von sich aus keine Vorlage vor, auch nicht die allgemeine. Erwähnst du eine ausdrücklich (@presse-hessen-partei), gilt sie trotzdem. Wenn du die Automatik willst, wählst du eine Rolle aus der Liste — oder „Chat“ ganz ohne Rolle. Unter der fertigen Antwort steht dann, welches Rezept gewirkt hat: Wo es zwei Presse-Rezepte gibt, schreibt das eine für den Landesverband, das andere für die Landtagsfraktion. Die Automatik nimmt die Partei-Variante. Willst du den Fraktionsstil, erwähne das Rezept ausdrücklich (@presse-hessen-fraktion) — eine ausdrückliche Wahl wird nie übersteuert."
+    "text": "Das gilt im normalen Chat genauso wie dann, wenn du gerade in einer Rolle aus der Auswahlliste schreibst. Rollen, die du selbst formuliert hast, statt sie aus der Liste zu wählen, bringen ihre eigene Beschreibung mit — und die hat dann Vorrang vor der Automatik. Solange so eine Rolle im Chat aktiv ist, schlägt der Grünerator von sich aus keine Vorlage vor, auch nicht die allgemeine. Erwähnst du eine ausdrücklich (@presse-hessen-partei), gilt sie trotzdem. Wenn du die Automatik willst, wählst du eine Rolle aus der Liste — oder „Ohne Rolle“. Unter der fertigen Antwort steht dann, welches Rezept gewirkt hat: Wo es zwei Presse-Rezepte gibt, schreibt das eine für den Landesverband, das andere für die Landtagsfraktion. Die Automatik nimmt die Partei-Variante. Willst du den Fraktionsstil, erwähne das Rezept ausdrücklich (@presse-hessen-fraktion) — eine ausdrückliche Wahl wird nie übersteuert."
   },
   {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
@@ -1641,7 +1657,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ein eigenes Notebook anlegen",
     "anchor": "#ein-eigenes-notebook-anlegen",
     "category": "Guides",
-    "text": "Notebook anlegen. Öffne im Bereich Arbeiten das Menü Neu erstellen neben Zuletzt und wähle Notebook. Der Grünerator legt ein leeres Unbenanntes Notebook an und öffnet es direkt im Editor. Unter Projekte → Deine Notebooks findest du es später wieder. Name, Beschreibung und Labels bearbeiten. Gib dem Notebook oben einen Namen. Darunter kannst du eine Beschreibung und bis zu zehn Labels hinzufügen, damit du das Notebook leichter wiederfindest. Dateien hinzufügen. Ziehe im Tab Upload deine Dateien in die Ablagefläche oder klicke auf Dateien auswählen. Der Upload startet direkt nach der Auswahl. Der Editor zeigt dir den Fortschritt. Angenommen werden PDF, DOCX, PPTX, TXT, MD, Tabellen (CSV, XLSX, XLS, ODS) und Bilder (PNG, JPG, AVIF), bis 50 MB pro Datei. Ältere Formate wie .doc oder .odt speicherst du vorher einmal als PDF. Pro Notebook kannst du bis zu 1.000 Dokumente aufnehmen. Tabellen werden bis zu 20.000 Zeilen eingelesen, ausgeblendete Blätter bleiben außen vor. Bilder werden per Texterkennung verarbeitet. Nach dem Upload liest der Grünerator den Inhalt im Hintergrund ein."
+    "text": "Notebook anlegen. Öffne im Bereich Arbeiten das Menü Neu erstellen neben Zuletzt und wähle Notebook. Der Grünerator legt ein leeres Unbenanntes Notebook an und öffnet es direkt im Editor. Unter Projekte → Notebooks findest du es später wieder. Name, Beschreibung und Labels bearbeiten. Gib dem Notebook oben einen Namen. Darunter kannst du eine Beschreibung und bis zu zehn Labels hinzufügen, damit du das Notebook leichter wiederfindest. Dateien hinzufügen. Ziehe im Tab Upload deine Dateien in die Ablagefläche oder klicke auf Dateien auswählen. Der Upload startet direkt nach der Auswahl. Der Editor zeigt dir den Fortschritt. Angenommen werden PDF, DOCX, ODT, PPTX, TXT, MD, Tabellen (CSV, XLSX, XLS, ODS) und Bilder (PNG, JPG, AVIF), bis 50 MB pro Datei. Ältere Formate wie .doc speicherst du vorher einmal als PDF. Pro Notebook kannst du bis zu 1.000 Dokumente aufnehmen. Tabellen werden bis zu 20.000 Zeilen eingelesen, ausgeblendete Blätter bleiben außen vor. Bilder werden per Texterkennung verarbeitet. Nach dem Upload liest der Grünerator den Inhalt im Hintergrund ein. Solange eine Datei den Status Wird indexiert hat, kannst du das Notebook schon öffnen und weitere Quellen hinzufügen."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
@@ -1649,7 +1665,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ein eigenes Notebook anlegen",
     "anchor": "#ein-eigenes-notebook-anlegen",
     "category": "Guides",
-    "text": "Solange eine Datei den Status Wird indexiert hat, kannst du das Notebook schon öffnen und weitere Quellen hinzufügen. Sobald die Datei Bereit ist, kann der Chat ihren Inhalt durchsuchen. Beim Erstellen gehört das Notebook nur dir. Du kannst die Sichtbarkeit später ändern."
+    "text": "Sobald die Datei Bereit ist, kann der Chat ihren Inhalt durchsuchen. Beim Erstellen gehört das Notebook nur dir. Du kannst die Sichtbarkeit später ändern."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
@@ -1657,7 +1673,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Im Marktplatz listen",
     "anchor": "#im-marktplatz-listen",
     "category": "Guides",
-    "text": "Schalte im Modus Mit Anmeldung zusätzlich Auf „Öffentlich“ listen ein. Bestätige, dass du die Daten besitzt oder die Rechte zur Veröffentlichung hast oder dass die Inhalte öffentlich verfügbar sind. Der Eintrag ist anschließend im Marktplatz auffindbar. Du kannst stattdessen im Marktplatz über + → Element hinzufügen beginnen. Gemerkte, geteilte und eigene Notebooks findest du unter Projekte → Deine Notebooks wieder. Im Chat wählst du geteilte Notebooks mit @ aus."
+    "text": "Schalte im Modus Mit Anmeldung zusätzlich Auf „Öffentlich“ listen ein. Bestätige, dass du die Daten besitzt oder die Rechte zur Veröffentlichung hast oder dass die Inhalte öffentlich verfügbar sind. Der Eintrag ist anschließend im Marktplatz auffindbar. Du kannst stattdessen im Marktplatz über + → Element hinzufügen beginnen. Gemerkte, geteilte und eigene Notebooks findest du unter Projekte → Notebooks wieder. Im Chat wählst du geteilte Notebooks mit @ aus."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
@@ -1665,7 +1681,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Notebook teilen",
     "anchor": "#notebook-teilen",
     "category": "Guides",
-    "text": "Nach dem Anlegen gehört das Notebook dir. Du kannst es einem Team zur Verfügung stellen oder es für angemeldete Personen deines Landes freigeben. Öffne im Browser Projekte → Deine Notebooks. Klicke im Drei-Punkte-Menü des eigenen Notebooks auf Bearbeiten. Klicke oben rechts auf Teilen. Hier stellst du die Sichtbarkeit ein. Über das Teilen-Menü direkt an der Notebook-Karte kannst du alternativ den Link kopieren oder das Notebook zu einem Projekt hinzufügen. Wähle Privat, Mit Projekten geteilt oder Mit Anmeldung. Bei Mit Anmeldung ist das Notebook für eingeloggte Personen aus deinem Land sichtbar. Bei einer Projektfreigabe wählst du die Projekte und legst fest, wer das Notebook bearbeiten darf. Das kannst du auf dich, auf die Projekt-Admins oder auf alle Mitglieder der ausgewählten Projekte begrenzen."
+    "text": "Nach dem Anlegen gehört das Notebook dir. Du kannst es einem Team zur Verfügung stellen oder es für angemeldete Personen deines Landes freigeben. Öffne im Browser Projekte → Notebooks. Klicke im Drei-Punkte-Menü des eigenen Notebooks auf Bearbeiten. Klicke oben rechts auf Teilen. Hier stellst du die Sichtbarkeit ein. Über das Teilen-Menü direkt an der Notebook-Karte kannst du alternativ den Link kopieren oder das Notebook zu einem Projekt hinzufügen. Wähle Privat, Mit Projekten geteilt oder Mit Anmeldung. Bei Mit Anmeldung ist das Notebook für eingeloggte Personen aus deinem Land sichtbar. Bei einer Projektfreigabe wählst du die Projekte und legst fest, wer das Notebook bearbeiten darf. Das kannst du auf dich, auf die Projekt-Admins oder auf alle Mitglieder der ausgewählten Projekte begrenzen."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
@@ -1921,7 +1937,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Austausch: Beiträge, Kommentare und Erwähnungen",
     "anchor": "#austausch-beiträge-kommentare-und-erwähnungen",
     "category": "Guides",
-    "text": "Die anderen Mitglieder bekommen eine Benachrichtigung, wenn jemand einen Beitrag schreibt oder einen Inhalt teilt. Tippe @ und wähle eine Person aus der Liste, um sie gezielt anzusprechen. Sie bekommt eine eigene Benachrichtigung. Mit @alle benachrichtigst du alle Mitglieder des Projekts. Antwortest du auf einen Kommentar, ist die Person, der du antwortest, schon erwähnt. Wie viele Benachrichtigungen du bekommst und welche auch per E-Mail kommen, stellst du in den Einstellungen unter Benachrichtigungen ein. Für ein einzelnes Projekt öffnest du Projektoptionen → Einstellungen → Benachrichtigungen. Unter E-Mails aus diesem Projekt wählst du Nur Erwähnungen, Alle Neuigkeiten oder Keine E-Mails. In der Glocke erscheinen die Benachrichtigungen weiterhin."
+    "text": "Die anderen Mitglieder bekommen eine Benachrichtigung, wenn jemand einen Beitrag schreibt oder einen Inhalt teilt. Tippe @ und wähle eine Person aus der Liste, um sie gezielt anzusprechen. Sie bekommt eine eigene Benachrichtigung. Mit @alle benachrichtigst du alle Mitglieder des Projekts. Antwortest du auf einen Kommentar, ist die Person, der du antwortest, schon erwähnt. Wie viele Benachrichtigungen du bekommst und welche auch per E-Mail kommen, stellst du in den Einstellungen unter Benachrichtigungen ein. Für ein einzelnes Projekt öffnest du dort Mitglieder und wählst unter E-Mails aus dem Projekt Nur Erwähnungen, Alle Neuigkeiten oder Keine E-Mails. In der Glocke erscheinen die Benachrichtigungen weiterhin."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -1977,7 +1993,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Menschen einladen",
     "anchor": "#menschen-einladen",
     "category": "Guides",
-    "text": "Du kannst jederzeit einladen, auch wenn du das Projekt zunächst allein genutzt hast. Klicke oben rechts auf der Projektseite auf „Einladen“ und wähle „Per E-Mail einladen“. Den Knopf sehen nur Admins. Gib im Dialog „Einladen“ E-Mail-Adressen ein (Platzhalter: name@beispiel.de) und bestätige jede mit Enter oder einem Komma. Eingeladene erhalten eine E-Mail mit einem Beitrittslink zu diesem Projekt. Klicke auf „Einladen“, um die E-Mails zu verschicken. Wenn du die Einladung selbst verschicken möchtest, wähle Einladen → Einladungslink kopieren. Ein Klick auf die Profilbilder daneben öffnet die Mitgliederliste. In einem archivierten Projekt kannst du nicht einladen."
+    "text": "Du kannst jederzeit einladen, auch wenn du das Projekt zunächst allein genutzt hast. Klicke auf der Projektseite in der Zeile Mitglieder auf „Einladen“ und wähle „Per E-Mail einladen“. Den Knopf sehen nur Admins. Auf dem Handy und in der App tippst du erst auf Mitglieder; „Einladen“ steht dann oben rechts. Gib im Dialog „Einladen“ E-Mail-Adressen ein (Platzhalter: name@beispiel.de) und bestätige jede mit Enter oder einem Komma. Eingeladene erhalten eine E-Mail mit einem Beitrittslink zu diesem Projekt. Klicke auf „Einladen“, um die E-Mails zu verschicken. Wenn du die Einladung selbst verschicken möchtest, wähle Einladen → Einladungslink kopieren. Ein Klick auf die Zeile Mitglieder öffnet die Mitgliederliste. In einem archivierten Projekt kannst du nicht einladen."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -1993,7 +2009,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Projekt archivieren oder verlassen",
     "anchor": "#projekt-archivieren-oder-verlassen",
     "category": "Guides",
-    "text": "Öffne Projektoptionen → Einstellungen → Archivieren und Löschen. Als Projekt-Admin kannst du das Projekt dort Archivieren oder Wiederherstellen. Wenn dir Projekt verlassen angezeigt wird, klicke auf Verlassen. Archivierte Projekte stehen auf der Seite Projekte unter Archiviert. Du kannst ihre Inhalte lesen. Wiederkehrende Aufgaben des Projekts pausieren bis zur Wiederherstellung. Projekt-Admins können ein Projekt auch unter Öffentliche Projekte auffindbar machen, damit Interessierte eine Beitrittsanfrage stellen können."
+    "text": "Als Projekt-Admin klickst du auf den Namen des Projekts. Unter Erweiterte Einstellungen kannst du es Archivieren oder Löschen. In einem archivierten Projekt steht oben Wiederherstellen. Um ein Projekt zu verlassen, öffne Mitglieder und klicke auf Projekt verlassen. Wer das Projekt angelegt hat, kann es nicht verlassen, nur löschen. Archivierte Projekte stehen auf der Seite Projekte unter Archiviert. Du kannst ihre Inhalte lesen. Wiederkehrende Aufgaben des Projekts pausieren bis zur Wiederherstellung. Projekt-Admins können ein Projekt auch unter Mitglieder → Erweiterte Einstellungen → Sichtbarkeit öffentlich machen, damit Interessierte eine Beitrittsanfrage stellen können."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -2001,7 +2017,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was in einem Projekt liegt",
     "anchor": "#was-in-einem-projekt-liegt",
     "category": "Guides",
-    "text": "Unter dem Feld für einen neuen Chat stehen die Bereiche des Projekts als Widgets. Workplace sammelt alles, was ihr gemeinsam erstellt habt: Dokumente, Tabellen, Präsentationen, Boards, Bilder und Videos. Aktivität zeigt, was zuletzt passiert ist. Projektwissen enthält Anweisungen, Kontext und Rezepte. Dazu kommen Austausch, Gedächtnis, Aufgaben und Chats. Ein Klick auf den Titel öffnet einen Bereich ganz; „Übersicht“ in der Kopfleiste führt zurück. Wenn du Geplante Aufgaben unter Einstellungen → Allgemein aktiviert hast, kannst du das Widget Wiederkehrend dazunehmen und dort über Hinzufügen eine Aufgabe für das Projekt anlegen."
+    "text": "Unter dem Feld für einen neuen Chat stehen die Bereiche des Projekts als Widgets. Workplace sammelt alles, was ihr gemeinsam erstellt habt: Dokumente, Tabellen, Präsentationen, Boards, Bilder und Videos. Aktivität zeigt, was zuletzt passiert ist. Eine Karte enthält Mitglieder, Anweisungen, Kontext und Rezepte. Dazu kommen Austausch, Aufgaben und Chats. Ein Klick auf den Titel öffnet einen Bereich ganz; „Übersicht“ in der Kopfleiste führt zurück. Wenn du Geplante Aufgaben unter Einstellungen → Allgemein aktiviert hast, kannst du das Widget Wiederkehrend dazunehmen und dort über Hinzufügen eine Aufgabe für das Projekt anlegen."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -2025,7 +2041,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Widgets anpassen",
     "anchor": "#widgets-anpassen",
     "category": "Guides",
-    "text": "Am Computer ordnest du die Projektseite so an, wie du sie brauchst. Das gilt nur für dich; andere Mitglieder sehen weiter ihre eigene Anordnung. Auf dem Handy und in der App gilt dieselbe Reihenfolge. Klicke über den Widgets auf „Widgets anpassen“. Ziehe ein Widget an die gewünschte Stelle. Der grüne Pfeil schiebt es in die andere Spalte; mit den Pfeiltasten auf diesem Knopf geht es auch ohne Maus. Mit dem Minus entfernst du ein Widget, mit „Hinzufügen“ holst du es zurück. Der Inhalt bleibt dabei erhalten. Zur Auswahl stehen auch Cloud und Mitglieder. Klicke auf „Fertig“. Gespeichert wird jede Änderung sofort. „Standard wiederherstellen“ nimmt deine Anpassung zurück. Projekt-Admins können ihre Anordnung „Als Standard fürs Projekt speichern“. Sie gilt dann für alle, die selbst nichts angepasst haben."
+    "text": "Am Computer ordnest du die Projektseite so an, wie du sie brauchst. Das gilt nur für dich; andere Mitglieder sehen weiter ihre eigene Anordnung. Auf dem Handy und in der App gilt dieselbe Reihenfolge. Klicke über den Widgets auf „Widgets anpassen“. Ziehe ein Widget an die gewünschte Stelle. Der grüne Pfeil schiebt es in die andere Spalte; mit den Pfeiltasten auf diesem Knopf geht es auch ohne Maus. Mit dem Minus entfernst du ein Widget, mit „Hinzufügen“ holst du es zurück. Der Inhalt bleibt dabei erhalten. Nur die Karte mit Mitglieder, Anweisungen, Kontext und Rezepte bleibt immer auf der Seite. Zur Auswahl stehen auch Cloud und Mitglieder. Klicke auf „Fertig“. Gespeichert wird jede Änderung sofort. „Standard wiederherstellen“ nimmt deine Anpassung zurück. Projekt-Admins können ihre Anordnung „Als Standard fürs Projekt speichern“. Sie gilt dann für alle, die selbst nichts angepasst haben."
   },
   {
     "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
@@ -2457,15 +2473,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ablegen und umsortieren erlauben",
     "anchor": "#ablegen-und-umsortieren-erlauben",
     "category": "Guides",
-    "text": "Der Grünerator kann in einem verbundenen Ordner neue Ordner anlegen, Dokumente und Sharepics ablegen, Dateien umbenennen und verschieben. Dafür braucht es zwei Dinge: Der Ordner ist in der Nextcloud mit Bearbeiten erlauben geteilt. Hast du ihn mit Nur anzeigen verbunden, ändere die Freigabe in der Nextcloud oder verbinde einen neuen Link. Unter Einstellungen → Wolke & Grüne Tools schaltest du an der Verbindung Grünerator darf hier ablegen und umsortieren ein. Erlaubt der Link kein Bearbeiten, sagt dir die Einstellung das. Danach gilt: Neues entsteht direkt. Ordner und Dateien legt der Grünerator ohne Rückfrage an. Ist ein Dateiname schon vergeben, bekommt die neue Datei eine Nummer, zum Beispiel „Pressemitteilung (2).docx“. Umbenennen und Verschieben fragt vorher. Du siehst eine Karte mit allen geplanten Schritten und bestätigst sie selbst. Ein Aufräumen mit vielen Schritten ist eine Karte, nicht viele. Gelöscht und überschrieben wird nie. Was weg soll, löschst du selbst in der Nextcloud. Nur deine eigenen Verbindungen. Ordner, die andere mit deinem Projekt geteilt haben, bleiben auch mit der Erlaubnis lesend."
-  },
-  {
-    "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
-    "pageTitle": "Wie binde ich die Grüne Wolke ein?",
-    "heading": "Ablegen und umsortieren erlauben",
-    "anchor": "#ablegen-und-umsortieren-erlauben",
-    "category": "Guides",
-    "text": "Dokumente landen als Word-Datei (.docx), Sharepics als PNG, je Seite eine Datei."
+    "text": "Der Grünerator kann in einem verbundenen Ordner neue Ordner anlegen, Dokumente und Sharepics ablegen, Dateien umbenennen und verschieben. Dafür braucht es zwei Dinge: Der Ordner ist in der Nextcloud mit Bearbeiten erlauben geteilt. Hast du ihn mit Nur anzeigen verbunden, ändere die Freigabe in der Nextcloud. Unter Einstellungen → Wolke & Grüne Tools stellst du den Ordner in der Spalte Grünerator darf auf Lesen und ablegen. Erlaubt der Link kein Bearbeiten, ist die Auswahl gesperrt und nennt den Grund. Danach gilt: Neues entsteht direkt. Ordner und Dateien legt der Grünerator ohne Rückfrage an. Ist ein Dateiname schon vergeben, bekommt die neue Datei eine Nummer, zum Beispiel „Pressemitteilung (2).docx“. Umbenennen und Verschieben fragt vorher. Du siehst eine Karte mit allen geplanten Schritten und bestätigst sie selbst. Ein Aufräumen mit vielen Schritten ist eine Karte, nicht viele. Gelöscht und überschrieben wird nie. Was weg soll, löschst du selbst in der Nextcloud. Nur deine eigenen Verbindungen. Ordner, die andere mit deinem Projekt geteilt haben, bleiben auch mit der Erlaubnis lesend. Dokumente landen als Word-Datei (.docx), Sharepics als PNG, je Seite eine Datei."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2489,7 +2497,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "In Claude, ChatGPT und anderen KI-Apps",
     "anchor": "#in-claude-chatgpt-und-anderen-ki-apps",
     "category": "Guides",
-    "text": "Wenn du den Grünerator mit einem KI-Chat verbunden hast, kann dieser deine Wolke-Ordner lesen. Das ist für jeden Ordner erst einmal aus. Schalte es unter Einstellungen → Wolke & Grüne Tools an der Verbindung mit Über MCP abrufbar ein. Danach kann die KI-App den Ordner durchsehen, Dateien suchen und ihren Text lesen. Ist an der Verbindung zusätzlich Grünerator darf hier ablegen und umsortieren an, kann sie dort auch ablegen, umbenennen und verschieben. Umbenennen und Verschieben fragt sie vorher bei dir nach. Löschen kann sie nichts. Das Vorgehen dafür steht für die KI-App im Prompt wolke-ablage. Ordner, die andere mit deinem Projekt geteilt haben, bleiben für KI-Apps gesperrt. Bedenke, dass der Text der gelesenen Dateien an den Anbieter der KI-App geht. Schalte den Zugriff deshalb nur für Ordner ein, deren Inhalt dort hin darf."
+    "text": "Wenn du den Grünerator mit einem KI-Chat verbunden hast, kann dieser deine Wolke-Ordner lesen. Das ist für jeden Ordner erst einmal aus. Schalte es unter Einstellungen → Wolke & Grüne Tools in der Spalte KI-Apps ein, auf dem Handy mit Auch für andere KI-Apps. Danach kann die KI-App den Ordner durchsehen, Dateien suchen und ihren Text lesen. Steht der Ordner zusätzlich auf Lesen und ablegen, kann sie dort auch ablegen, umbenennen und verschieben. Umbenennen und Verschieben fragt sie vorher bei dir nach. Löschen kann sie nichts. Das Vorgehen dafür steht für die KI-App im Prompt wolke-ablage. Ordner, die andere mit deinem Projekt geteilt haben, bleiben für KI-Apps gesperrt. Bedenke, dass der Text der gelesenen Dateien an den Anbieter der KI-App geht. Schalte den Zugriff deshalb nur für Ordner ein, deren Inhalt dort hin darf."
+  },
+  {
+    "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
+    "pageTitle": "Wie binde ich die Grüne Wolke ein?",
+    "heading": "Ordner verwalten",
+    "anchor": "#ordner-verwalten",
+    "category": "Guides",
+    "text": "Ein Klick auf den Ordner zeigt seine Dateien. Alles andere steht im Menü mit den drei Punkten: umbenennen, mit Projekten teilen, Passwort ändern, Verbindung prüfen und trennen. Beim Trennen bleiben die Dateien in der Wolke. Hast du dich vertan, holst du den Ordner direkt danach mit Rückgängig samt allen Einstellungen zurück."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2513,7 +2529,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schritt 3: Link kopieren und verwenden",
     "anchor": "#schritt-3-link-kopieren-und-verwenden",
     "category": "Guides",
-    "text": "Kopiere den Freigabe-Link und öffne im Grünerator Einstellungen → Wolke & Grüne Tools. Beim ersten Ordner wählst du Einrichtung starten und gehst mit Weiter bis zum Feld Wolke-Link. Wenn du bereits einen Ordner verbunden hast, wähle Hinzufügen. Füge den Link ein. Bei einer geschützten Freigabe trägst du das Passwort im Passwortfeld ein. Du kannst dem Ordner optional eine Bezeichnung geben. Wähle Verbinden oder im manuellen Formular Hinzufügen. Die Verbindung erscheint anschließend unter Grüne Wolke."
+    "text": "Kopiere den Freigabe-Link und öffne im Grünerator Einstellungen → Wolke & Grüne Tools. Wähle dort Ordner verbinden. Füge den Link ein. Der Grünerator prüft ihn sofort und sagt dir, ob er den Ordner findet. Bei einer geschützten Freigabe trägst du zusätzlich das Passwort ein. Den Namen des Ordners übernimmt er aus der Wolke, du kannst ihn ändern. Wähle Verbinden. Der Ordner erscheint anschließend unter Grüne Wolke."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2545,7 +2561,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Der Grünerator fragt nach dem Passwort. Gib das Passwort der Ordnerfreigabe ein. Wenn es abgewiesen wird, prüfe es in der Wolke unter Teilen. Der Link ist abgelaufen oder der Ordner fehlt. Prüfe zuerst, ob der Ordner und die Freigabe in der Wolke noch vorhanden sind. Ist die Freigabe abgelaufen oder gelöscht, erstelle einen neuen Link und verbinde ihn erneut. Der Link erlaubt nur Uploads oder zeigt auf eine einzelne Datei. Erstelle für den Ordner einen Freigabe-Link mit Nur anzeigen. Dateien ablegen ist eine reine Upload-Freigabe."
+    "text": "Der Grünerator fragt nach dem Passwort. Gib das Passwort der Ordnerfreigabe ein. Wenn es abgewiesen wird, prüfe es in der Wolke unter Teilen. Der Link ist abgelaufen oder der Ordner fehlt. Prüfe zuerst, ob der Ordner und die Freigabe in der Wolke noch vorhanden sind. Ist die Freigabe abgelaufen oder gelöscht, erstelle einen neuen Link und wähle am Ordner Erneuern. Name, Rechte und Projekte bleiben dabei erhalten. Der Link erlaubt nur Uploads oder zeigt auf eine einzelne Datei. Erstelle für den Ordner einen Freigabe-Link mit Nur anzeigen. Dateien ablegen ist eine reine Upload-Freigabe."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2801,7 +2817,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Deine eigenen Inhalte",
     "anchor": "#deine-eigenen-inhalte",
     "category": "Guides",
-    "text": "Weil die Verbindung an deinem Konto hängt, erreicht dein Assistent auch das, was im Grünerator dir gehört: Dokumente, Tabellen und Präsentationen, Boards und Aufgaben, Notebooks, Projekte und Medien — je nachdem, wozu du beim Verbinden zugestimmt hast. „Liste meine Notebooks auf\" „Was steht in meinem Wahlkampf-Notebook zur Verkehrswende?\" „Welche Aufgaben sind bei mir noch offen?\" „Leg mir ein Dokument mit einer Rede zum Thema X an\" Beim Notebook bekommst du eine belegte Antwort samt Quellenliste zurück. Die Suche im Parteikorpus liefert dagegen die gefundenen Textstellen und keine fertig formulierte Antwort — die schreibt dein KI-Assistent selbst daraus. Das ist der Unterschied zum Grünerator-Chat, der die Synthese übernimmt. Wolke-Ordner liest dein Assistent nur, wenn du es für den Ordner unter Einstellungen → Wolke & Grüne Tools mit Über MCP abrufbar eingeschaltet hast (so geht's)."
+    "text": "Weil die Verbindung an deinem Konto hängt, erreicht dein Assistent auch das, was im Grünerator dir gehört: Dokumente, Tabellen und Präsentationen, Boards und Aufgaben, Notebooks, Projekte und Medien — je nachdem, wozu du beim Verbinden zugestimmt hast. „Liste meine Notebooks auf\" „Was steht in meinem Wahlkampf-Notebook zur Verkehrswende?\" „Welche Aufgaben sind bei mir noch offen?\" „Leg mir ein Dokument mit einer Rede zum Thema X an\" Beim Notebook bekommst du eine belegte Antwort samt Quellenliste zurück. Die Suche im Parteikorpus liefert dagegen die gefundenen Textstellen und keine fertig formulierte Antwort — die schreibt dein KI-Assistent selbst daraus. Das ist der Unterschied zum Grünerator-Chat, der die Synthese übernimmt. Wolke-Ordner liest dein Assistent nur, wenn du es für den Ordner unter Einstellungen → Wolke & Grüne Tools in der Spalte KI-Apps eingeschaltet hast (so geht's). „Was liegt in meinem Wolke-Ordner Anträge?\" Steht der Ordner außerdem auf Lesen und ablegen, kann er dort auch ablegen und aufräumen: „Räum meinen Wolke-Ordner Presse nach Jahren auf.\" Aktionen, die etwas löschen oder nach außen sichtbar machen, fragen immer zuerst nach."
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
@@ -2809,7 +2825,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Deine eigenen Inhalte",
     "anchor": "#deine-eigenen-inhalte",
     "category": "Guides",
-    "text": "„Was liegt in meinem Wolke-Ordner Anträge?\" Hast du an der Verbindung außerdem Grünerator darf hier ablegen und umsortieren eingeschaltet, kann er dort auch ablegen und aufräumen: „Räum meinen Wolke-Ordner Presse nach Jahren auf.\" Aktionen, die etwas löschen oder nach außen sichtbar machen, fragen immer zuerst nach. Erst nach deinem Ja werden sie ausgeführt."
+    "text": "Erst nach deinem Ja werden sie ausgeführt."
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
@@ -3873,7 +3889,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Bienenelfe denkt nie, weil es sonst die Antwort nicht rechtzeitig schafft. Ausgewogen ist immer dabei; Panda und Test erscheinen nur nach Freischaltung. Sharepic-Modell: Welches Modell deine Sharepics entwirft. Mistral 5 Flash ist die Vorgabe und meist schneller fertig. Bildmodell: Womit der Grünerator Bilder malt, wenn du nichts anderes sagst. Jede Stufe bietet nur Modelle an, die zu ihrem Namen passen: Supergrün Gemma 4 (Eco) oder Bienenelfe bei Hetzner, Speed Mistral 5 Nano oder Gemma 4 (Speed), Ultra Mistral 5 Flash oder Amazon Ergo. Fällt das gewählte Modell aus, springt die Voreinstellung der Stufe ein. Die Wahl gilt im Chat und im Notebook. Dokumente, Sharepics und die übrigen Funktionen haben feste Modelle. Reisen & Briefe. Reisekosten (experimentell) und Briefköpfe an einem Ort. Jede Zeile zeigt nur, was hinterlegt ist; geändert wird über Bearbeiten in einem Dialog. Die festen Angaben für Reisekostenabrechnungen (Funktion, Wahl oder Beschluss, Anschrift, Telefon) gelten für jede Abrechnung, im Reisekosten-Grünerator wie im Chat, der damit das Formular ausfüllt, ohne nachzufragen. Angaben für Abrechnungen: Funktion, Wahl/Beschluss, Anschrift und Telefon."
+    "text": "Bienenelfe denkt nie, weil es sonst die Antwort nicht rechtzeitig schafft. Ausgewogen ist immer dabei; Panda und Test erscheinen nur nach Freischaltung. Sharepic-Modell: Welches Modell deine Sharepics entwirft. Mistral 5 Flash ist die Vorgabe und meist schneller fertig. Bildmodell: Womit der Grünerator Bilder malt, wenn du nichts anderes sagst. Jede Stufe bietet nur Modelle an, die zu ihrem Namen passen: Supergrün Gemma 4 (Eco) oder Bienenelfe bei Hetzner, Speed Mistral 5 Nano oder Gemma 4 (Speed), Ultra Mistral 5 Flash oder Inkling 2 Small. Fällt das gewählte Modell aus, springt die Voreinstellung der Stufe ein. Die Wahl gilt im Chat und im Notebook. Dokumente, Sharepics und die übrigen Funktionen haben feste Modelle. Reisen & Briefe. Reisekosten (experimentell) und Briefköpfe an einem Ort. Jede Zeile zeigt nur, was hinterlegt ist; geändert wird über Bearbeiten in einem Dialog. Die festen Angaben für Reisekostenabrechnungen (Funktion, Wahl oder Beschluss, Anschrift, Telefon) gelten für jede Abrechnung, im Reisekosten-Grünerator wie im Chat, der damit das Formular ausfüllt, ohne nachzufragen. Angaben für Abrechnungen: Funktion, Wahl/Beschluss, Anschrift und Telefon."
   },
   {
     "url": "/docs/sonstiges/einstellungen",

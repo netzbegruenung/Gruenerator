@@ -167,6 +167,28 @@ describe('runHeadlessAgenticTurn', () => {
     expect(call.systemMessage).not.toContain('Spalte: In Arbeit');
   });
 
+  it('setzt einen Verlauf vor die Anweisung und klassifiziert nur die Anweisung', async () => {
+    const { deps, streamCalls } = makeDeps({});
+    await runHeadlessAgenticTurn(
+      {
+        ...baseParams,
+        history: {
+          messages: [{ role: 'user', content: 'Lass Sport weg.' }],
+          systemSuffix: 'ZUSAMMENFASSUNG',
+          note: 'HINWEIS',
+        },
+      },
+      deps
+    );
+    const call = streamCalls[0]!;
+    expect(call.messages).toEqual([
+      { role: 'user', content: 'Lass Sport weg.' },
+      { role: 'user', content: 'Fasse die Woche zusammen.\n\nHINWEIS' },
+    ]);
+    expect(call.systemMessage).toMatch(/ZUSAMMENFASSUNG$/);
+    expect(vi.mocked(deps.prepareAgentState).mock.calls[0]![0]).toBe('Fasse die Woche zusammen.');
+  });
+
   it('nimmt einen übergebenen Zustand, ohne neu zu klassifizieren oder ihn zu verändern', async () => {
     const { deps, streamCalls } = makeDeps({});
     const prepared = await deps.prepareAgentState('x', 'de-DE');

@@ -8,6 +8,7 @@ import {
   visibleComposerModels,
   SEARCH_DEPTHS,
   showsSearchDepth,
+  reasoningForModel,
   quickSkillMentionables,
   functionMentionables,
   connectorMentionables,
@@ -37,6 +38,7 @@ import { useShallow } from 'zustand/shallow';
 
 import { useUserLibrary } from '../../hooks/agents/useUserLibrary';
 import { useEnabledModelIds } from '../../hooks/useEnabledModelIds';
+import { useReasoningSettings } from '../../hooks/useReasoningSettings';
 import { useTheme } from '../../hooks/useTheme';
 import { spacing, borderRadius, chatType, colors, HEADING_FONT_BOLD } from '../../theme';
 import { route } from '../../types/routes';
@@ -63,7 +65,7 @@ const DEPTH_ICONS: Record<SearchDepthIconKey, IoniconsIconName> = {
 };
 
 /** Which detail list the sheet is showing; `null` is the root. */
-type Detail = 'mode' | 'skills' | 'functions' | 'depth' | 'model' | 'connectors';
+type Detail = 'mode' | 'skills' | 'functions' | 'depth' | 'model' | 'reasoning' | 'connectors';
 
 const DETAIL_TITLES: Record<Detail, string> = {
   mode: COMPOSER_MODES_TITLE,
@@ -71,6 +73,7 @@ const DETAIL_TITLES: Record<Detail, string> = {
   functions: 'Funktionen',
   depth: 'Recherchetiefe',
   model: 'Modell',
+  reasoning: 'Nachdenken',
   connectors: 'Konnektoren',
 };
 
@@ -166,8 +169,9 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
       visibleModelAnimals(new Set<string>(visibleComposerModels(enabledModelIds).map((m) => m.id))),
     [enabledModelIds]
   );
-  const selectedAnimal = animalForModel(animals, selectedModel).id;
-  const activeModel = animalForModel(animals, selectedModel).name;
+  const activeAnimal = animalForModel(animals, selectedModel);
+  const { settings: reasoningSettings, save: saveReasoning } = useReasoningSettings(visible);
+  const reasoning = reasoningSettings && reasoningForModel(activeAnimal.modelId, reasoningSettings);
   const activeDepth = SEARCH_DEPTHS.find((d) => d.mode === searchMode) ?? SEARCH_DEPTHS[0];
   // Web disables "Eigener Chat" without a custom prompt to fall back on; mobile
   // never populates one (`useUserProfileStore` is hydrated web-only), so the
@@ -319,8 +323,25 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
             setSelectedModel(animal.modelId);
             setDetail(null);
           }}
-          selected={selectedAnimal === animal.id}
+          selected={activeAnimal.id === animal.id}
           last={i === animals.length - 1}
+        />
+      ));
+    }
+    if (detail === 'reasoning' && reasoning) {
+      return reasoning.levels.map((level, i) => (
+        <ListRow
+          key={level.value}
+          icon="bulb-outline"
+          title={level.label}
+          {...(level.recommended ? { titleBadge: 'Empfohlen' } : {})}
+          value={level.description}
+          onPress={() => {
+            saveReasoning(reasoning.key, level.value);
+            setDetail(null);
+          }}
+          selected={reasoning.level?.value === level.value}
+          last={i === reasoning.levels.length - 1}
         />
       ));
     }
@@ -436,10 +457,20 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
               <ListRow
                 icon="hardware-chip-outline"
                 title="Modell"
-                value={activeModel}
+                value={activeAnimal.name}
                 onPress={() => setDetail('model')}
-                last
+                last={!reasoning}
               />
+              {reasoning && (
+                <ListRow
+                  icon="bulb-outline"
+                  title="Nachdenken"
+                  value={reasoning.level?.label ?? 'Aus'}
+                  disabled={!reasoning.level}
+                  onPress={() => setDetail('reasoning')}
+                  last
+                />
+              )}
             </ListGroup>
 
             {connectors.length > 0 && (

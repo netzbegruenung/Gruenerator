@@ -228,6 +228,11 @@ export {
   type ModelAnimalFigure,
   type ModelAnimalId,
 } from './lib/modelAnimals';
+export {
+  reasoningForModel,
+  type ReasoningLevel,
+  type SavedModelSettings,
+} from './lib/reasoningLevels';
 
 // Notebook retrieval depth — shared registry for the notebook page's tier control
 export {

@@ -21,7 +21,7 @@ In etwa zehn Minuten legst du ein eigenes Notebook an, das eure Dokumente bünde
 
 3. **Dateien hinzufügen.** Ziehe im Tab **Upload** deine Dateien in die Ablagefläche oder klicke auf **Dateien auswählen**. Der Upload startet direkt nach der Auswahl. Der Editor zeigt dir den Fortschritt.
 
-   Angenommen werden **PDF, DOCX, PPTX, TXT, MD**, Tabellen (**CSV, XLSX, XLS, ODS**) und Bilder (**PNG, JPG, AVIF**), bis 50 MB pro Datei. Ältere Formate wie `.doc` oder `.odt` speicherst du vorher einmal als PDF. Pro Notebook kannst du bis zu 1.000 Dokumente aufnehmen. Tabellen werden bis zu 20.000 Zeilen eingelesen, ausgeblendete Blätter bleiben außen vor. Bilder werden per Texterkennung verarbeitet.
+   Angenommen werden **PDF, DOCX, ODT, PPTX, TXT, MD**, Tabellen (**CSV, XLSX, XLS, ODS**) und Bilder (**PNG, JPG, AVIF**), bis 50 MB pro Datei. Ältere Formate wie `.doc` speicherst du vorher einmal als PDF. Pro Notebook kannst du bis zu 1.000 Dokumente aufnehmen. Tabellen werden bis zu 20.000 Zeilen eingelesen, ausgeblendete Blätter bleiben außen vor. Bilder werden per Texterkennung verarbeitet.
 
 :::tip[Wann Quellen durchsuchbar sind]
 Nach dem Upload liest der Grünerator den Inhalt im Hintergrund ein. Solange eine Datei den Status **Wird indexiert** hat, kannst du das Notebook schon öffnen und weitere Quellen hinzufügen. Sobald die Datei **Bereit** ist, kann der Chat ihren Inhalt durchsuchen.

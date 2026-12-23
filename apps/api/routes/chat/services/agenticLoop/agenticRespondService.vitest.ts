@@ -103,6 +103,7 @@ import { UNIFIED_GEMMA_CHAIN } from '../../agents/autoPolicy.js';
 import { streamAgenticResponse, type AgenticRespondDeps } from './agenticRespondService.js';
 import { assembleToolCatalog, wrapAssembledTools, type CatalogDeps } from './catalogAssembly.js';
 import { createToolActivity, type ToolActivity } from './toolActivity.js';
+import { createToolImages } from './toolImages.js';
 import { createAnswerValidator } from './synthVerdicts.js';
 import {
   SYNTH_CUTOFF_RETRY_SUFFIX,
@@ -278,7 +279,7 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
         model: 'gemma-4-31b:balanced',
         reason: 'unified:provider_unavailable',
       },
-      { provider: 'melious', model: 'gemma-4-31b:speed', reason: 'unified:stall' },
+      { provider: 'mistral', model: 'mistral-5-nano', reason: 'unified:stall' },
     ]);
   });
 
@@ -304,7 +305,7 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
 
   it('vermerkt die Stufe des Index — ein Index ausserhalb der Leiter zählt nicht', async () => {
     // Ultra (Mistral 5 Flash) fährt die Kette seiner Route: Gemma :balanced
-    // dahinter (seit 19.12.2026; vorher die gemeinsame Gemma :speed). Lanes ohne
+    // dahinter (seit 19.12.2026). Lanes ohne
     // eigene Route bekommen UNIFIED_LANE_FALLBACKS.
     slowVerdicts.length = 0;
     const { sse } = fakeSse();
@@ -874,6 +875,7 @@ describe('wrapAssembledTools — Zeitgrenze der Erstellungs-Werkzeuge', () => {
       recordStep: (s) => steps.push(s),
       perCallTimeoutMs: 20_000,
       toolActivity,
+      toolImages: createToolImages(),
       toolLabels: new Map(),
       getTextOffset: () => 0,
     });

@@ -65,6 +65,7 @@ import {
 import { toMcpWidgetOutput } from './mcpWidgetOutput';
 import { MESSAGE_QUEUE_ENABLED } from './messageQueueFlag';
 import { splitLiveTurn } from './resumableStream';
+import { subscribeSavedThreadReload } from './savedThreadReload';
 import { useShimEffect, useShimMemo, useShimRef } from './tapReactShim';
 import { ThreadDataSyncEffect } from './ThreadDataSyncEffect';
 import { ThreadListReloadListener } from './ThreadListReloadListener';
@@ -441,6 +442,20 @@ function useGrueneratorThreadRuntime() {
   useEffect(() => {
     runtimeRef.current = runtime;
   }, [runtime]);
+
+  // Rows the server added to this thread on its own (a recurring task). Not
+  // while a turn runs here: importing would drop the answer being streamed.
+  useEffect(
+    () =>
+      subscribeSavedThreadReload((threadId) => {
+        if (aui.threadListItem.getState().remoteId !== threadId) return;
+        if (runtimeRef.current?.thread.getState().isRunning !== false) return;
+        voiceThread.reload().catch((err: unknown) => {
+          console.warn('[chat] reloading the thread after a server-side message failed', err);
+        });
+      }),
+    [aui, voiceThread]
+  );
 
   // Per thread, not around the thread list: this hook runs once per thread
   // runtime, so `modelAdapter`, `runtime` and the queue being emptied all belong

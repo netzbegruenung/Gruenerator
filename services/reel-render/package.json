@@ -17,7 +17,7 @@
   "license": "MIT",
   "dependencies": {
     "gsap": "3.15.1",
-    "hyperframes": "0.10.46",
+    "hyperframes": "0.10.54",
     "redis": "^6.4.0"
   },
   "devDependencies": {

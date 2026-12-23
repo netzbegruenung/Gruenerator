@@ -40,6 +40,7 @@ import { clientToolResumeRejection } from './agenticLoop/clientToolRegistry.js';
 import { runClientToolLoopResume } from './agenticLoop/clientToolResume.js';
 import { sharepicTurnText } from './artifactConfirmations.js';
 import { injectImageAttachments } from './attachmentProcessingService.js';
+import { persistedConfirmCards } from './confirmActionService.js';
 import { applyCompaction, pruneMessages } from './contextPruningService.js';
 import { imageVisibility } from './imageVisibility.js';
 import { executeIntentPipeline, reportUnavailableSources } from './intentExecutionService.js';
@@ -195,6 +196,9 @@ async function runChatGraphResumeUnlocked({
         threadId,
         userId: clientToolUser.id,
         result: resumeInput.result,
+        ...(resumeInput.clientToolTurnId != null && {
+          clientToolTurnId: resumeInput.clientToolTurnId,
+        }),
         fail: (message, code) => ({
           handled: true as const,
           ...sseFail(sse, message, { code }),
@@ -353,6 +357,7 @@ async function runChatGraphResumeUnlocked({
         userMessageId: requestContext.userMessageId ?? null,
         userText: lastUserText(requestContext.validMessages),
         sharepicVariants,
+        confirmActions: await persistedConfirmCards(threadId, sse.confirmCards),
       });
       if (artifactPersist.discarded) sendChatWarning(sse, 'turn_discarded');
       else if (!artifactPersist.ok) sendChatWarning(sse, 'persist_failed');
@@ -531,6 +536,7 @@ async function runChatGraphResumeUnlocked({
       ...(finalState.complexity != null && { complexity: finalState.complexity }),
       ...(finalState.taskShape != null && { taskShape: finalState.taskShape }),
       materialChars: turnMaterialChars(finalState),
+      reasoningPreference: finalState.reasoningPreference ?? null,
     });
     if (resolution2.unknownModelId) {
       sse.send('warning', {
@@ -643,6 +649,7 @@ async function runChatGraphResumeUnlocked({
       userText,
       ...(resumeTraceId != null && { traceId: resumeTraceId }),
       pendingMessageId: pendingId,
+      confirmActions: await persistedConfirmCards(threadId, sse.confirmCards),
     });
     if (persistOutcome.discarded) sendChatWarning(sse, 'turn_discarded');
     else if (!persistOutcome.ok) sendChatWarning(sse, 'persist_failed');

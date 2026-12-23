@@ -70,7 +70,7 @@ export function FirstRunWizard({ onComplete, onLogin }: FirstRunWizardProps) {
             )}
           >
             <img
-              className="w-[clamp(180px,25vw,300px)] max-w-[80%] mb-[clamp(20px,3vw,30px)] animate-[logoFloat_3s_ease-in-out_infinite]"
+              className="w-[clamp(180px,25vw,300px)] max-w-[80%] mx-auto mb-[clamp(20px,3vw,30px)] animate-[logoFloat_3s_ease-in-out_infinite]"
               src="/images/Logo_Grün.svg"
               alt="Grünerator"
             />

@@ -125,6 +125,7 @@ export const PROVIDER_LABELS: Record<string, string> = {
   // falsch behaupten.
   infercom: 'infercom',
   berget: 'Berget',
+  nebius: 'Nebius',
   litellm: 'verdigado',
   regolo: 'Regolo (eingestellt)',
   greenpt: 'GreenPT',

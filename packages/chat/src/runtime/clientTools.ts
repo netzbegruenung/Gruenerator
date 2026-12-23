@@ -22,12 +22,17 @@ import { createChatApiClient } from '../context/ChatContext';
 import { type PythonFile, useChatConfigStore } from '../stores/chatConfigStore';
 import { useAgentStore } from '../stores/chatStore';
 import { useComputeExportStore } from '../stores/computeExportStore';
+import { useComputerUseStore } from '../stores/computerUseStore';
 import { useLastComputeStore } from '../stores/lastComputeStore';
 import { fetchThreadTabularFiles, usePythonFileStore } from '../stores/pythonFileStore';
 
 /** What the turn knows about where the tool runs. */
 export interface ClientToolContext {
   threadId: string;
+  /** The held server call — the same id again means the same delivery. */
+  toolCallId?: string;
+  /** Aborted when the person stops the answer or leaves the chat. */
+  signal?: AbortSignal;
 }
 
 export type ClientToolExecutor = (
@@ -110,6 +115,11 @@ const CLIENT_TOOLS: Record<string, ClientToolEntry> = {
         return { error: error instanceof Error ? error.message : String(error) };
       }
     },
+  },
+  // One step in the person's Chrome, executed by the desktop app.
+  browser_action: {
+    isAvailable: () => useComputerUseStore.getState().runId != null,
+    execute: (args, ctx) => useComputerUseStore.getState().execute(args, ctx),
   },
   // `check_sharepic` des Loops: der Server kann Creator-Sharepics nicht zeichnen,
   // der Browser liefert das Bild für die Prüfung.

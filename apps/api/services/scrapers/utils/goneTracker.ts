@@ -31,6 +31,22 @@ type GoneReason = 'gone_marked' | 'gone_deleted' | 'gone_delete_deferred';
 export type GoneSkipReasons = Partial<Record<GoneReason, { count: number; examples: string[] }>>;
 
 const MAX_EXAMPLES = 5;
+const MAX_DEAD_LINK_SAMPLES = 25;
+/**
+ * A sitemap that lists some pages the site no longer serves is upstream's stale
+ * index (gruene.de: 30 of 402). Beyond this share it is a relaunch or an outage
+ * and has to show up as an error.
+ */
+const MAX_DEAD_LINK_SHARE = 0.25;
+
+/** The counters `settle` fills on a crawl result. */
+export interface DeadLinkTarget {
+  errors: number;
+  errorSamples?: string[];
+  /** Links upstream still lists but answers with 404/410. */
+  deadLinks: number;
+  deadLinkSamples: string[];
+}
 
 /** What the tracker needs of the Qdrant service: the collection's client, per call. */
 export interface GoneTrackerQdrant {
@@ -41,6 +57,7 @@ export interface GoneTrackerQdrant {
 export class GoneTracker {
   readonly skipReasons: GoneSkipReasons = {};
   readonly failures: string[] = [];
+  readonly #deadLinks: string[] = [];
   readonly #deletes: string[] = [];
 
   constructor(
@@ -70,16 +87,41 @@ export class GoneTracker {
     return false;
   }
 
-  /** A fetch that rejected; only a clean 404/410 counts, everything else is transient. */
-  async rejected(url: string, reason: unknown): Promise<void> {
-    if (!(reason instanceof HttpStatusError)) return;
+  /**
+   * A fetch that rejected; only a clean 404/410 counts, everything else is
+   * transient. True for a dead link: `settle` accounts for it, so the caller
+   * must not count an error.
+   */
+  async rejected(url: string, reason: unknown): Promise<boolean> {
+    if (!(reason instanceof HttpStatusError)) return false;
     const outcome = classifyFetch({
       requestedUrl: url,
       status: reason.status,
       finalUrl: null,
       listingPaths: [],
     });
-    if (outcome === 'gone') await this.#gone(url, outcome);
+    if (outcome !== 'gone') return false;
+    this.#deadLinks.push(`${url}: ${reason.message}`);
+    await this.#gone(url, outcome);
+    return true;
+  }
+
+  /** Reports the dead links apart from errors, unless too many of `fetched` are dead. */
+  settle(result: DeadLinkTarget, fetched: number): void {
+    const count = this.#deadLinks.length;
+    if (count === 0) return;
+    const samples = this.#deadLinks.slice(0, MAX_DEAD_LINK_SAMPLES);
+    if (count > fetched * MAX_DEAD_LINK_SHARE) {
+      result.errors += count;
+      result.errorSamples = [
+        `${count} of ${fetched} links answer 404/410`,
+        ...samples,
+        ...(result.errorSamples ?? []),
+      ].slice(0, MAX_DEAD_LINK_SAMPLES);
+      return;
+    }
+    result.deadLinks = count;
+    result.deadLinkSamples = samples;
   }
 
   async #gone(url: string, outcome: FetchOutcome, now = Date.now()): Promise<void> {

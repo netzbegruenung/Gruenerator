@@ -166,7 +166,7 @@ export interface IntermediateLaneConfig extends LaneTarget {
 /**
  * Die beiden kleinen Stufen fahren seit 18.12.2026 die benannten Routen aus
  * `tierRoutes.ts`: `standard` die Route „Speed" (Mistral 5 Nano, Ausweich
- * Gemma 4 `:speed`), `trivial` die Route „Eco" (Gemma 4 `:eco`). Primär und
+ * Gemma 4 bei Cortecs), `trivial` die Route „Eco" (Gemma 4 `:eco`). Primär und
  * Kette stehen dort, die Messungen auch.
  *
  * Geschichte von `standard`, kurzer Auswahl-Prompt (Ziel-Erkennung), je 8 Läufe:

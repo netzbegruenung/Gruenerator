@@ -129,6 +129,7 @@ function AgentEditor({
             delivery: schedule.delivery,
             emailNotify: schedule.emailNotify,
             allowWrites: schedule.allowWrites,
+            continueThread: schedule.continueThread,
             timezone: schedule.timezone,
           },
         });

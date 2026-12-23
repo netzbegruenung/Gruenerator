@@ -375,8 +375,7 @@ async function runChain(
     target,
     // Nur das Ziel des Primärs selbst entfällt: `fallbackFor` hat den Anbieter
     // dort schon herausgenommen, wo die generische Kette gilt, und eine eigene
-    // Kette (Balanced: `:speed` hinter `:balanced`) führt denselben Anbieter mit
-    // Absicht.
+    // Kette darf denselben Anbieter zweimal führen.
     ...fallbackFor(call).filter(
       (stage) => !(stage.provider === target.provider && stage.model === target.model)
     ),

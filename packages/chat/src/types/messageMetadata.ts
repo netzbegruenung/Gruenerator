@@ -37,6 +37,15 @@ export interface ConfirmActionData {
   confirmLabel: string;
   cancelLabel: string;
   threadId: string;
+  /**
+   * Serverseitig persistierter Entscheidungsstand (#6838) — nur auf der
+   * Reload-Hälfte gesetzt (aus `chat_messages.tool_results.confirmActions`),
+   * nie auf der Live-SSE-Karte. Der Session-Store hat Vorrang, solange er
+   * einen Eintrag kennt; danach rendert die Karte aus diesem Feld.
+   */
+  status?: 'open' | 'confirmed' | 'rejected' | 'expired';
+  /** Ergebnis-Link einer bestätigten Karte (Reload-Hälfte, #6838). */
+  resultUrl?: string | null;
 }
 
 export type DocumentCreatedData = DocumentCreatedEvent;

@@ -58,12 +58,15 @@ export const TIER_VARIANTS = {
   'gruenerator-ultra': [
     primary('gruenerator-ultra', 'mistral-flash', 'Mistral 5 Flash'),
     {
-      id: 'amazon-ergo',
-      name: 'Amazon Ergo',
-      provider: 'melious',
-      model: 'amazon-ergo',
-      // Melious nennt kein Fenster (`/v1/models` 20.12.2026); 128k ist gesetzt,
-      // nicht gemessen. Werkzeugaufruf geprüft: 2/2 richtig, ~1 s, denkt kurz.
+      // Seit 22.12.2026 anstelle von `amazon-ergo`, das Melious nicht mehr
+      // führt. Cortecs vermittelt es nur an Nebius.
+      id: 'inkling-small',
+      name: 'Inkling 2 Small',
+      provider: 'cortecs',
+      model: 'inkling-2-small',
+      // Der Katalog nennt 1M. Gemessen 22.12.2026: 130.043 Tokens in ~9 s, die
+      // Nadel gefunden; mehr trägt das Modell (evals/models/results-2026-11-27.md),
+      // aber mit Minuten Wartezeit.
       contextWindow: 128_000,
     },
   ],
@@ -90,4 +93,56 @@ export function tierVariantLaneId(tier: TierWithVariants, variantId: unknown): s
 export function tierOfLaneId(id: string): string {
   const colon = id.indexOf(':');
   return colon === -1 ? id : id.slice(0, colon);
+}
+
+/** Die Lane, die „Ausgewogen“ (`auto`) oder eine leere Wahl beantwortet. */
+function answeringLane(laneId: string | null | undefined): string {
+  return !laneId || laneId === 'auto' ? 'gruenerator-medium' : laneId;
+}
+
+/**
+ * Unter welchem Schlüssel die Nachdenk-Einstellung eines Modells steht
+ * (`profiles.user_defaults.chat.reasoning`, F0): `<stufe>:<variante>`, auch für
+ * die Voreinstellung der Stufe (die als bloße Stufe läuft, siehe
+ * `tierVariantLaneId`); eine Stufe ohne Varianten (Panda, Test) heißt wie sie
+ * selbst.
+ */
+export function reasoningKeyOf(laneId: string | null | undefined): string {
+  const lane = answeringLane(laneId);
+  return hasTierVariants(lane) ? `${lane}:${TIER_VARIANTS[lane][0].id}` : lane;
+}
+
+/**
+ * Lanes ohne Nachdenken, egal was gespeichert ist: Speed soll sofort antworten,
+ * Bienenelfe (auch hinter „Test“) denkt sonst über Kleinigkeiten bis an die
+ * Frist (19.12.2026, Sharepic-Entwurf: 30–40k Zeichen).
+ */
+export function laneNeverThinks(laneId: string | null | undefined): boolean {
+  const lane = answeringLane(laneId);
+  const tier = tierOfLaneId(lane);
+  return (
+    tier === 'gruenerator-speed' ||
+    tier === 'gruenerator-test' ||
+    lane === 'gruenerator-small:bienenelfe'
+  );
+}
+
+/**
+ * Lanes mit einer echten Stufe über „Gründlich“. Gemessen 23.12.2026 an einem
+ * Logikrätsel, je 3 Läufe, erzeugte Tokens im Mittel:
+ *
+ *   Mistral 5 Flash   low 780   high 1.480             max 2.990
+ *   Inkling 2 Small   low 830   medium 1.030   high 2.430   max 1.800
+ *   DeepSeek v4.1     low 840   medium 970     high 1.410   max 1.700 (streut)
+ *
+ * Gemma 4 kennt nur an und aus (Messreihe in openAiReasoningStream.ts, apps/api).
+ */
+const MAX_REASONING_LANES: ReadonlySet<string> = new Set([
+  'gruenerator-ultra',
+  'gruenerator-ultra:inkling-small',
+  'gruenerator-panda',
+]);
+
+export function laneHasMaxReasoning(laneId: string | null | undefined): boolean {
+  return MAX_REASONING_LANES.has(answeringLane(laneId));
 }

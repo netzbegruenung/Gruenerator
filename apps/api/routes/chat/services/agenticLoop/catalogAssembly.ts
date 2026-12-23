@@ -90,6 +90,7 @@ import type {
   SearchResult,
 } from '../../../../agents/langgraph/ChatGraph/types.js';
 import type { ToolActivity } from './toolActivity.js';
+import type { ToolImages } from './toolImages.js';
 import type { ModelMessage, ToolSet } from 'ai';
 import type { Request } from 'express';
 
@@ -1577,6 +1578,8 @@ export function wrapAssembledTools(
     /** Rückfrage-Gate für `ask_human`. Nicht gesetzt ⇒ das Tool tut nichts. */
     askGate?: Pick<AskHumanGate, 'hold'>;
     clientToolGate?: Pick<ClientToolGate, 'hold'>;
+    /** Shared with the loop engine, which hands the images to the model. */
+    toolImages: ToolImages;
     /** Length of the answer streamed so far — the per-tool offset. */
     getTextOffset: () => number;
     /** Beobachtungspunkt um die Werkzeugausführung — heute die Kostenrechnung
@@ -1601,6 +1604,7 @@ export function wrapAssembledTools(
     recordStep: ctx.recordStep,
     perCallTimeoutMs: ctx.perCallTimeoutMs,
     toolActivity: ctx.toolActivity,
+    toolImages: ctx.toolImages,
     perCallTimeoutFor: (name: string) => toolCallTimeoutMs(name, ctx.toolLabels),
     nearDuplicateExemptTools: NEAR_DUPLICATE_EXEMPT_TOOLS,
     getTextOffset: ctx.getTextOffset,

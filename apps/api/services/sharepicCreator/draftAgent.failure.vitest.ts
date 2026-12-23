@@ -345,3 +345,21 @@ describe('the story rules', () => {
     expect(await systemFor('karussell', current)).not.toContain(CAROUSEL_STORY_TEXT);
   });
 });
+
+it('accepts a draft whose switches came as strings (#6875)', async () => {
+  const quoted = {
+    slides: [
+      {
+        ...GOOD.slides[0]!,
+        logo: 'true',
+        items: [
+          ...GOOD.slides[0]!.items,
+          { type: 'absatz', text: 'Der Bus kommt öfter.', betont: 'true' },
+        ],
+      },
+    ],
+  };
+  aiObject.mockResolvedValueOnce(needs).mockImplementation(answer(quoted));
+  const { spec } = await draftSharepic('Sharepic zu mehr Bussen', 'de-DE');
+  expect(spec.slides[0]).toMatchObject({ logo: true, items: [{}, { betont: true }] });
+});

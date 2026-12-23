@@ -239,7 +239,7 @@ export type DocumentContentResponse = z.infer<typeof documentContentResponseSche
  * The formats the extraction pipeline can actually read. Single source of truth
  * for the file dialog's `accept` list, the client-side drop check and the
  * server-side guard on POST /documents/upload-only — those three drifted apart
- * before: the UI advertised DOC/ODT/RTF, which `extractTextFromFile` has never
+ * before: the UI advertised DOC/RTF, which `extractTextFromFile` has never
  * supported, and the resulting failure was invisible.
  *
  * `kind` mirrors the branch taken in
@@ -263,6 +263,12 @@ export const DOCUMENT_UPLOAD_FORMATS = [
     extension: '.pptx',
     label: 'PPTX',
     mimeTypes: ['application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+    kind: 'ocr',
+  },
+  {
+    extension: '.odt',
+    label: 'ODT',
+    mimeTypes: ['application/vnd.oasis.opendocument.text'],
     kind: 'ocr',
   },
   { extension: '.txt', label: 'TXT', mimeTypes: ['text/plain'], kind: 'text' },

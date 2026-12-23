@@ -2,7 +2,7 @@
 /**
  * Erstbefüllung des Abgeordnetenhaus-Notebooks (`landtag_berlin_documents`):
  * Drucksachen (Schriftliche Anfragen nur mit Antwort), Plenar- und
- * Ausschussprotokolle der 19. Wahlperiode.
+ * Ausschussprotokolle der 19. und 20. Wahlperiode.
  *
  * Läuft lokal gegen das Qdrant aus `.env`. Fortsetzbar ohne Stand-Datei: nach
  * einem Abbruch denselben Befehl erneut starten — er listet PARDOK neu (rund

@@ -159,6 +159,12 @@ interface GrueneratorComposerProps {
     sections: (query: string) => MentionSection[];
     onSelect: (mentionable: Mentionable) => void;
   };
+  /**
+   * For pages anyone can open (Chatbot, Grün-O-Mat): the account's agents,
+   * recipes, boards etc. are not loaded for `@`. Not derived from
+   * `showMentions`, because `mentionSource` still needs them.
+   */
+  publicSurface?: boolean;
 }
 
 const ROUND_BTN_BASE =
@@ -484,6 +490,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   onChatSubmit,
   submitHint,
   mentionSource,
+  publicSurface = false,
 }: GrueneratorComposerProps) {
   const submitHintBaseId = useId();
   const submitHintId = submitHint ? submitHintBaseId : undefined;
@@ -564,7 +571,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
 
   // Composer mount drives lazy fetching of mentionable data (custom agents,
   // boards, docs). The query is deduplicated across consumers via React Query.
-  useMentionablesQuery();
+  useMentionablesQuery(!publicSurface);
 
   // AUI's file-input handler validates against the adapter's `accept` list and
   // throws a raw English error before our adapter's add() runs. Subscribe to

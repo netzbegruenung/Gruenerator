@@ -36,6 +36,7 @@ import {
   requestPdfLetterheadExport,
 } from '../features/chat/ChatPdfLetterheadExport';
 import { ChatSourceReaderHost, requestChatSourceReader } from '../features/chat/ChatSourceReader';
+import { computerUseBridge } from '../features/desktop/computerUseBridge';
 import { useModelPreferences } from '../features/models/hooks/useModelPreferences';
 import {
   type NotebookChat,
@@ -46,6 +47,7 @@ import SharepicQualityConsentDialog from '../features/sharepic-quality/SharepicQ
 import { promptSharepicQualityConsent } from '../features/sharepic-quality/sharepicQualityPrompt';
 import { useTrashUndoToast } from '../features/trash/trashUndoToast';
 import { useSetUserDefault } from '../features/user-defaults/userDefaultsQueries';
+import { useReasoningSettings } from '../features/user-defaults/useReasoningSettings';
 import { sessionDebug } from '../lib/sessionDebug';
 import { runPython } from '../services/pythonInterpreter';
 import { useAuthStore } from '../stores/authStore';
@@ -142,6 +144,7 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { enabledModelIds } = useModelPreferences({ enabled: !!userId });
+  const reasoningSettings = useReasoningSettings();
 
   // The Mistral voice adapter is for instance admins only; loaded on demand so
   // it stays out of the entry's static closure (#5891).
@@ -346,6 +349,7 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
       reviewSharepic: async (input: Parameters<NonNullable<ChatConfig['reviewSharepic']>>[0]) =>
         (await import('../features/image-studio/freitext/creatorRender')).reviewChatSharepic(input),
       runPython,
+      ...(isDesktopApp() && { computerUse: computerUseBridge }),
       onEditSharepic: (variant: SharepicVariant, opts?: { threadId: string | null }) => {
         // Already a real canvas document → open it directly.
         if (variant.canvasId) {
@@ -545,6 +549,7 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
       onExternalThreadClick={handleExternalClick}
       activePath={location.pathname}
       enabledModelIds={enabledModelIds}
+      reasoningSettings={reasoningSettings}
       threadListPortalSlotId={PORTAL_SLOT_ID}
       onNavigate={handleChatNavigate}
     >

@@ -36,7 +36,7 @@ import {
 } from '@gruenerator/shared/agents';
 import { type ChatIntentId, intentsWithDisposition } from '@gruenerator/shared/chat-intents';
 
-import { GEMMA_31B_PRIMARY, GEMMA_31B_ON_MELIOUS_SPEED } from '../../../services/ai/gemmaHosts.js';
+import { GEMMA_31B_PRIMARY } from '../../../services/ai/gemmaHosts.js';
 import { MISTRAL_5_NANO } from '../../../services/ai/models.js';
 import { BALANCED_ROUTE } from '../../../services/ai/tierRoutes.js';
 
@@ -45,11 +45,12 @@ import { getPipelineAgent } from './pipelines/index.js';
 import type { AutoRoutingHint, SearchIntent } from '@gruenerator/contracts';
 
 /**
- * Whether the turn thinks. Two values because every lane the resolver can
- * return is binary on the wire (#5494):
- *   - Mistral: `@ai-sdk/mistral` accepts `reasoningEffort` 'high' | 'none' only
- *     (anything else is a ZodError). Mistral 5 thinks a little even at `none`,
- *     which `MISTRAL_LOWEST_REASONING` writes as `low` on the wire.
+ * Whether the turn thinks. The policy only decides `off` or `on`; `max` comes
+ * from the person's setting alone, on lanes with a real step above `on`
+ * (`laneHasMaxReasoning`). On the wire:
+ *   - Mistral 5: `low` (written for `off` by `MISTRAL_LOWEST_REASONING`),
+ *     `high` for `on`, `max` for `max`.
+ *   - Inkling, DeepSeek: `none`, `medium`, `high`.
  *   - Gemma on Melious: low/medium/high produced the same 380–590 reasoning
  *     tokens (measured 09.11.2026), so only on/off is real.
  *   - Gemma on Cortecs: `chat_template_kwargs.enable_thinking`, a boolean.
@@ -68,6 +69,9 @@ import type { AutoRoutingHint, SearchIntent } from '@gruenerator/contracts';
  *     in `resolveModel`).
  */
 export type ReasoningSetting = 'off' | 'on';
+
+/** What a lane is told: the policy's answer, or the person's „Maximal“. */
+export type ReasoningEffort = ReasoningSetting | 'max';
 
 export type Complexity = 'simple' | 'moderate' | 'complex';
 
@@ -544,10 +548,6 @@ export const LOOP_SYNTH_FALLBACK = {
   model: MISTRAL_5_NANO.model,
 };
 
-/** Wohnt in `gemmaHosts.ts` neben den anderen Gemma-Hosts — von dort zieht
- *  auch `modelSiblings.ts` ihn. Hier re-exportiert für die Ketten unten. */
-export { GEMMA_31B_ON_MELIOUS_SPEED };
-
 /**
  * Die Stufen einer Route, die der Loop fährt: alle ausser Cortecs. Das Gemma
  * der Loop-Leiter läuft über Melious (Entscheidung 05.11.2026); Cortecs bleibt
@@ -559,10 +559,10 @@ export function loopStages<T extends { provider: string }>(stages: readonly T[])
 }
 
 /**
- * Lane ladder for a unified Gemma turn: Gemma 4 31B on Melious, then the same
- * weights on Melious' `:speed` upstream, then Mistral 5 Nano (another model
- * family) — each step taken if the lane before rejects or goes silent before
- * any tool call or output (`runLaneChain`). Deliberately no Cortecs stage —
+ * Lane ladder for a unified Gemma turn: Gemma 4 31B on Melious, then Mistral 5
+ * Nano (another model family) — taken if the lane before rejects or goes silent
+ * before any tool call or output (`runLaneChain`). Without Melious' `:speed`
+ * since 22.12.2026: it rejects every request (#6876). Deliberately no Cortecs stage —
  * Gemma runs via Melious (decision 05.11.2026).
  */
 export const UNIFIED_GEMMA_CHAIN = [
@@ -575,11 +575,12 @@ export const UNIFIED_GEMMA_CHAIN = [
  * Mistral 5 Flash, Panda, GreenPT, Cortecs Gemma): the mirror of the Gemma ladder above,
  * which ends on Mistral. Taken only if the lane rejects or stays silent before
  * any tool call or output (`runLaneChain`); a stream that hangs that way
- * otherwise sat until the hard cap (#5422 pattern). `:speed` because it is the
- * fast Gemma upstream and takes wide bodies. Until the split mode went (#5441)
+ * otherwise sat until the hard cap (#5422 pattern). Until the split mode went (#5441)
  * the non-Mistral lanes had the planner ladder behind their tool phase instead.
  */
-export const UNIFIED_LANE_FALLBACKS = [GEMMA_31B_ON_MELIOUS_SPEED] as const;
+export const UNIFIED_LANE_FALLBACKS = [
+  { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model },
+] as const;
 
 /** Models that must NEVER write the loop answer: reasoning/"think" lanes (slow),
  *  gpt-oss (verified tool-call fail / reasoning leak) und die chinesisch

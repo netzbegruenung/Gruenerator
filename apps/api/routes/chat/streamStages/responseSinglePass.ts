@@ -209,6 +209,7 @@ export async function runSinglePassAnswer({
       // turn need a bigger lane", and pruning is exactly the loss we
       // want to avoid by answering it.
       ...(finalState.complexity != null && { complexity: finalState.complexity }),
+      reasoningPreference: finalState.reasoningPreference,
     });
     if (resolution.unknownModelId) {
       sse.send('warning', {

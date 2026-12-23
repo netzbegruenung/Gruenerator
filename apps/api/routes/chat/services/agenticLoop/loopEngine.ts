@@ -23,6 +23,7 @@ import {
 
 import { GEMMA_31B_ON_MELIOUS } from '../../../../services/ai/gemmaHosts.js';
 import { PANDA_LANE_MODEL } from '../../../../services/ai/textModelPolicy.js';
+import { type AiReasoning } from '../../../../services/ai/types.js';
 import { classifyProviderError } from '../../../../services/providers/providerErrors.js';
 import { buildAiTelemetry } from '../../../../services/telemetry/langfuseTelemetry.js';
 import { recordDecision } from '../../../../utils/decisionJournal.js';
@@ -50,6 +51,7 @@ import { reportMidWordEnd } from './midWordEnd.js';
 import { toolsForProvider } from './providerTools.js';
 import { findSourceEchoCut } from './sourceRegistry.js';
 import { ANSWER_CONCRETELY_RULE } from './synthPrompt.js';
+import { type ToolImages } from './toolImages.js';
 import { DEFAULT_LOOP_BUDGET, TOOL_TIMEOUT_OVERRIDES_MS } from './types.js';
 
 import type { LanguageModel, ModelMessage, SystemModelMessage, ToolSet } from 'ai';
@@ -626,6 +628,8 @@ export interface LoopEngineParams {
    * through `buildRepairSystem` — the caller owns that side.
    */
   getRecipeBlock?: () => string;
+  /** Images from connector results, added per step (toolImages.ts). */
+  toolImages?: Pick<ToolImages, 'attach'>;
   messages: ModelMessage[];
   /** The message list the tool-less repair writer writes over. Defaults to
    *  `messages`. The caller passes the history WITHOUT the cross-turn tool
@@ -653,6 +657,9 @@ export interface LoopEngineParams {
    * because `@ai-sdk/mistral` takes the effort per request, not per client.
    */
   providerOptions?: Record<string, Record<string, string>>;
+  /** Thinking on every lane, not only Mistral — set when the person chose
+   *  „Gründlich“. Omitted, the provider's off switch applies. */
+  reasoning?: AiReasoning;
   /** The absolute turn ceiling plus request and approval gates — never the
    *  soft tool budget, which ends tool work via `forceFinish` (loopBudget.ts). */
   abortSignal: AbortSignal;
@@ -891,6 +898,9 @@ async function streamWithTools(
   const firstResponseMs = FIRST_RESPONSE_DEADLINE_MS + prefillMs;
   const shortFirstResponse =
     hasNextLane &&
+    // Gemma thinks without sending anything the parser reads. The deadline would
+    // drop the lane and mark it slow for everyone.
+    p.reasoning == null &&
     !NO_FIRST_RESPONSE_DEADLINE.has(`${providerOfModel(model)}/${modelNameOfModel(model)}`);
   let firstResponse: IdleDeadline | null = shortFirstResponse
     ? createIdleDeadline(firstResponseMs, () => new ToolPhaseStallError(firstResponseMs))
@@ -903,6 +913,7 @@ async function streamWithTools(
     p.getRecipeBlock,
     p.activeTools
   );
+  const prepareStepWithContext = withTurnContextOnSteps(prepareStep, toolTurnContext);
   const result = deps.streamText({
     model,
     system: withTurnContext(unifiedSystem, toolTurnContext),
@@ -912,6 +923,7 @@ async function streamWithTools(
     temperature: p.temperature,
     ...(p.maxOutputTokens != null && { maxOutputTokens: p.maxOutputTokens }),
     ...(p.providerOptions != null && { providerOptions: p.providerOptions }),
+    ...(p.reasoning != null && { reasoning: p.reasoning }),
     // Kombiniert, damit eine verstummte Lane wirklich abgebaut wird statt nur
     // verlassen.
     abortSignal: AbortSignal.any([
@@ -919,7 +931,10 @@ async function streamWithTools(
       idle.signal,
       ...(firstResponse ? [firstResponse.signal] : []),
     ]),
-    prepareStep: withTurnContextOnSteps(prepareStep, toolTurnContext),
+    prepareStep: ({ messages, ...step }) => ({
+      ...prepareStepWithContext(step),
+      ...(p.toolImages && { messages: p.toolImages.attach(messages, model) }),
+    }),
     experimental_repairToolCall: repairToolCall,
     ...phaseTelemetry('unified'),
     onError: logStreamError('unified'),
@@ -1269,6 +1284,7 @@ async function writeRepair(p: LoopEngineParams, deps: LoopDeps): Promise<string>
       temperature: p.temperature,
       ...(p.maxOutputTokens != null && { maxOutputTokens: p.maxOutputTokens }),
       ...(p.providerOptions != null && { providerOptions: p.providerOptions }),
+      ...(p.reasoning != null && { reasoning: p.reasoning }),
       // Combined so a stalled provider call is torn down, not just abandoned.
       abortSignal: AbortSignal.any([p.abortSignal, idle.signal]),
       ...phaseTelemetry('synth'),

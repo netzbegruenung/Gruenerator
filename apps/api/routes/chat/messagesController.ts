@@ -8,11 +8,13 @@ import {
   notebookResolvedAnswerModeSchema,
   notebookSourceRefSchema,
   notebookSourceTierSchema,
+  persistedConfirmActionSchema,
   recipesUsedSchema,
   type NotebookAnswerModeReason,
   type NotebookResolvedAnswerMode,
   type RecipeUsed,
   type NotebookSourceTier,
+  type PersistedConfirmAction,
 } from '@gruenerator/contracts';
 import { z } from 'zod';
 
@@ -24,6 +26,7 @@ import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { ThreadId, UserId } from '../../utils/types/branded.js';
 
+import { pendingActionStore } from './services/pendingActionStore.js';
 import { withImageProxy } from './services/searchImagePayload.js';
 import { dropDeadCanvasStamps } from './services/sharepicCanvasStamps.js';
 import { canAccessThread, isThreadOwner } from './services/threadAccessService.js';
@@ -100,6 +103,33 @@ function rehydrateSearchImages(raw: unknown[]): unknown[] {
     });
   }
   return images.map(withImageProxy);
+}
+
+/**
+ * Offene Bestätigungskarten, deren Redis-Eintrag weg ist, in der Antwort als
+ * `expired` stempeln (#6838) — sonst zeigt der Reload eine Karte, deren Knöpfe
+ * ins Leere führen. Bewusst nur ein Lesezeit-Stempel in der Antwort, kein
+ * DB-Schreibzugriff im GET: klickt die Person trotzdem auf die Karte, stempelt
+ * der 404-Pfad des confirmController durable nach. Ein Redis-Aussetzer
+ * (getStrict wirft) lässt die Karte offen, statt sie fälschlich abzulaufen.
+ */
+async function stampExpiredConfirmActions(
+  messages: Array<{ metadata?: { confirmActions?: PersistedConfirmAction[] } }>,
+  threadId: string
+): Promise<void> {
+  const open: PersistedConfirmAction[] = [];
+  for (const message of messages) {
+    for (const card of message.metadata?.confirmActions ?? []) {
+      if (card.status === 'open') open.push(card);
+    }
+  }
+  if (open.length === 0) return;
+  const lookups = await Promise.all(
+    open.map((card) => pendingActionStore.getStrict(threadId, card.actionId).catch(() => undefined))
+  );
+  open.forEach((card, i) => {
+    if (lookups[i] === null) card.status = 'expired';
+  });
 }
 
 router.get('/', async (req, res) => {
@@ -282,6 +312,7 @@ router.get('/', async (req, res) => {
             sourceTier?: NotebookSourceTier;
             followUpSuggestions?: string[];
             briefing?: Record<string, unknown>;
+            confirmActions?: PersistedConfirmAction[];
           }
         | undefined;
       let resultsMap = new Map<string, unknown>();
@@ -309,6 +340,11 @@ router.get('/', async (req, res) => {
           const answerModeReason = notebookAnswerModeReasonSchema.safeParse(meta.answerModeReason);
           const sourceTier = notebookSourceTierSchema.safeParse(meta.sourceTier);
           const recipesUsed = recipesUsedSchema.safeParse(meta.recipesUsed);
+          // Bestätigungskarten (#6838) — validiert, siehe Allowlist-Eintrag unten.
+          const confirmActionsParse = persistedConfirmActionSchema
+            .array()
+            .safeParse(meta.confirmActions);
+          const parsedConfirmActions = confirmActionsParse.success ? confirmActionsParse.data : [];
           metadata = {
             ...(typeof meta.intent === 'string' && { intent: meta.intent }),
             ...(typeof meta.searchCount === 'number' && { searchCount: meta.searchCount }),
@@ -390,6 +426,11 @@ router.get('/', async (req, res) => {
             ...(meta.briefing && typeof meta.briefing === 'object'
               ? { briefing: meta.briefing as Record<string, unknown> }
               : {}),
+            // Bestätigungskarten (#6838): ohne das Feld sind die Karten nach
+            // einem Reload weg. Validiert statt gecastet — die Zeilen können
+            // von älteren Builds stammen, und eine kaputte Karte dürfte nie
+            // einen Link rendern.
+            ...(parsedConfirmActions.length > 0 ? { confirmActions: parsedConfirmActions } : {}),
           };
           if (Array.isArray(meta.toolCalls)) {
             embeddedToolCalls = meta.toolCalls as EmbeddedToolCall[];
@@ -475,6 +516,9 @@ router.get('/', async (req, res) => {
         },
       };
     });
+
+    // Offene Bestätigungskarten ohne Redis-Eintrag als abgelaufen stempeln (#6838).
+    await stampExpiredConfirmActions(formattedMessages, threadId);
 
     res.json(formattedMessages);
   } catch (error) {

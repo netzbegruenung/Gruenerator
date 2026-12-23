@@ -95,6 +95,60 @@ describe('cortecs text lane', () => {
     expect(parsed.reasoning_effort).toBe('low');
   });
 
+  it('schaltet Inkling das ungefragte Denken ab', async () => {
+    const sent = await sentBody({ model: 'inkling-2-small', messages: [], max_tokens: 20 });
+    expect(JSON.parse(String(sent))).toMatchObject({ reasoning_effort: 'none' });
+  });
+
+  it('lässt Inkling eine ausdrücklich gesetzte Stufe, Kolibri nicht', async () => {
+    const effortOf = async (model: string) => {
+      const sent = await sentBody({ model, messages: [], reasoning_effort: 'medium' });
+      return (JSON.parse(String(sent)) as Record<string, unknown>).reasoning_effort;
+    };
+    expect(await effortOf('inkling-2-small')).toBe('medium');
+    expect(await effortOf('kolibri-1')).toBe('none');
+  });
+
+  it('lässt für Inkling je Zeichenkette nur eine Grenze stehen', async () => {
+    // Nebius lehnt sonst die ganze Anfrage mit HTTP 400 ab (22.12.2026).
+    const parameters = {
+      type: 'object',
+      properties: {
+        mail: { anyOf: [{ type: 'string', format: 'email', pattern: '^.+@', maxLength: 9 }] },
+        phone: { type: 'string', pattern: '^[0-9]+$', minLength: 3, maxLength: 9 },
+        title: { type: 'string', minLength: 1, maxLength: 9 },
+        // Feldnamen, keine Grenzen
+        format: { type: 'string' },
+        pattern: { type: 'string' },
+        maxLength: { type: 'number' },
+      },
+    };
+    const payload = (model: string) => ({
+      model,
+      messages: [],
+      tools: [{ type: 'function', function: { name: 't', parameters } }],
+      response_format: { type: 'json_schema', json_schema: { name: 't', schema: parameters } },
+    });
+    const relaxed = {
+      ...parameters,
+      properties: {
+        ...parameters.properties,
+        mail: { anyOf: [{ type: 'string', format: 'email' }] },
+        phone: { type: 'string', pattern: '^[0-9]+$' },
+      },
+    };
+    const inkling = JSON.parse(String(await sentBody(payload('inkling-2-small')))) as ReturnType<
+      typeof payload
+    >;
+    expect(inkling.tools[0]!.function.parameters).toEqual(relaxed);
+    expect(inkling.response_format.json_schema.schema).toEqual(relaxed);
+
+    const gemma = JSON.parse(String(await sentBody(payload('gemma-4-31b-it')))) as ReturnType<
+      typeof payload
+    >;
+    expect(gemma.tools[0]!.function.parameters).toEqual(parameters);
+  });
+
   it('lässt Nicht-Chat-Bodies unangetastet', async () => {
     expect(await sentBody('nicht-json', 'https://example.invalid/files')).toBe('nicht-json');
   });

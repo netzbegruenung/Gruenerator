@@ -10,10 +10,18 @@
  * stores nothing about the site and never acts on it again.
  */
 import { type AntragsgruenSite, type AntragsgruenSiteAccess } from '@gruenerator/contracts';
-import { Button, FieldError, Input } from '@gruenerator/ui';
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  FieldError,
+  Input,
+} from '@gruenerator/ui';
 import { type QueryClient } from '@tanstack/react-query';
-import { useId, useState, type FormEvent } from 'react';
-import { HiClipboardList, HiExternalLink } from 'react-icons/hi';
+import { useId, useRef, useState, type FormEvent } from 'react';
+import { FiFileText, FiMoreHorizontal } from 'react-icons/fi';
 
 import { SettingsCardsSkeleton } from '../components/SettingsSkeleton';
 import {
@@ -48,7 +56,7 @@ const ACCESS_LABEL: Record<AntragsgruenSiteAccess, string> = {
 
 function AccessLine({ access }: { access: AntragsgruenSiteAccess | 'checking' }) {
   return (
-    <span className="flex items-center gap-1.5 text-xs text-grey-500">
+    <span className="flex items-center gap-1.5">
       <span
         aria-hidden
         className={cn(
@@ -72,67 +80,95 @@ interface SiteCardProps {
   checking: boolean;
 }
 
-// One flat list row per site (settings list pattern: no card, hairline between
-// rows). The revoke and forget steps open underneath the row they belong to.
+const MENU_ITEM =
+  'min-h-[38px] rounded-lg px-2.5 text-[15px] pointer-coarse:min-h-11 sm:min-h-[38px]';
+
+// One flat list row per site, matching the Wolke folders above. The revoke and forget steps open underneath the row they belong to.
 function SiteRow({ site, access, botAccount, onCheck, checking }: SiteCardProps) {
   const forget = useForgetAntragsgruenSite();
   const [revoking, setRevoking] = useState(false);
   const [confirmForget, setConfirmForget] = useState(false);
   const stillAdmin = access !== 'removed';
+  // Der gewählte Schritt öffnet unter der Zeile; dorthin geht auch der Fokus.
+  const stepsRef = useRef<HTMLDivElement>(null);
+  const focusSteps = useRef(false);
 
   return (
-    <li className="@container flex flex-col gap-sm py-3">
-      {/* Icon and text always side by side; in a narrow row (measured on the row, not the window: the settings pane
-          is only ~480px wide on a 768px tablet) the actions
-          wrap below, indented under the text instead of under the icon. */}
-      <div className="grid grid-cols-[30px_minmax(0,1fr)] items-center gap-x-md gap-y-sm @xl:grid-cols-[30px_minmax(0,1fr)_auto]">
-        <span
+    <li className="flex flex-col gap-sm py-3">
+      <div className="flex items-center gap-3">
+        <FiFileText
           aria-hidden
-          className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg bg-primary-100 text-primary-700 dark:bg-primary-950 dark:text-primary-200"
-        >
-          <HiClipboardList size={16} />
-        </span>
-        <div className="min-w-0">
-          <div className="truncate text-sm text-foreground" title={site.url}>
+          className="size-5 shrink-0 text-primary-600 dark:text-primary-400"
+        />
+        <div className="min-w-0 flex-1">
+          <a
+            href={site.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={site.url}
+            className="block truncate rounded text-base text-foreground no-underline outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary-500"
+          >
             {site.title}
-          </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-sm gap-y-0.5 text-xs text-grey-500">
+          </a>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-sm gap-y-0.5 text-sm text-muted-foreground">
             <span>
               {hostOf(site.url)} · {formatCreated(site)}
             </span>
             <AccessLine access={access} />
           </div>
         </div>
-        <div className="col-start-2 flex flex-wrap items-center gap-xs @xl:col-start-3">
-          <Button asChild variant="outline" size="sm">
-            <a href={site.url} target="_blank" rel="noopener noreferrer">
-              <HiExternalLink size={12} aria-hidden />
-              Öffnen
-            </a>
-          </Button>
-          {stillAdmin ? (
-            <Button
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
               type="button"
-              variant="ghost"
-              size="sm"
-              aria-expanded={revoking}
-              onClick={() => {
-                setRevoking((v) => !v);
-                setConfirmForget(false);
+              aria-label={`Weitere Aktionen für ${site.title}`}
+              className="grid size-[38px] shrink-0 place-items-center rounded-lg outline-none hover:bg-hover-alt focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 max-md:size-11 pointer-coarse:size-11"
+            >
+              <FiMoreHorizontal aria-hidden className="size-[18px] text-muted-foreground" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            className="min-w-[210px] rounded-xl p-1.5"
+            onCloseAutoFocus={(event) => {
+              if (!focusSteps.current) return;
+              focusSteps.current = false;
+              event.preventDefault();
+              stepsRef.current?.focus();
+            }}
+          >
+            <DropdownMenuItem asChild className={MENU_ITEM}>
+              <a
+                href={site.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-foreground no-underline"
+              >
+                Öffnen
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className={MENU_ITEM}
+              onSelect={() => {
+                focusSteps.current = true;
+                setRevoking(stillAdmin);
+                setConfirmForget(!stillAdmin);
               }}
             >
-              Zugriff entziehen
-            </Button>
-          ) : (
-            <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmForget(true)}>
-              Aus der Liste entfernen
-            </Button>
-          )}
-        </div>
+              {stillAdmin ? 'Zugriff entziehen' : 'Aus der Liste entfernen'}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       {revoking && stillAdmin && !confirmForget && (
-        <div className="flex flex-col gap-sm rounded-lg bg-background-alt p-sm text-xs text-grey-600 dark:text-grey-300">
+        <div
+          ref={stepsRef}
+          tabIndex={-1}
+          role="group"
+          aria-label={`${site.title}: Zugriff entziehen`}
+          className="flex flex-col gap-sm rounded-lg bg-background-alt p-sm text-sm outline-none text-grey-600 dark:text-grey-300"
+        >
           <p className="m-0">
             Antragsgrün lässt den Grünerator sich nicht selbst austragen. Das machst du als
             Seiten-Admin:
@@ -166,15 +202,20 @@ function SiteRow({ site, access, botAccount, onCheck, checking }: SiteCardProps)
             <Button type="button" variant="link" size="sm" onClick={() => setConfirmForget(true)}>
               Nur aus der Liste entfernen
             </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setRevoking(false)}>
+              Schließen
+            </Button>
           </div>
         </div>
       )}
 
       {confirmForget && (
         <div
+          ref={stepsRef}
+          tabIndex={-1}
           role="group"
           aria-label={`${site.title} aus der Liste entfernen`}
-          className="flex flex-col gap-sm rounded-lg bg-background-alt p-sm text-xs text-grey-600 dark:text-grey-300"
+          className="flex flex-col gap-sm rounded-lg bg-background-alt p-sm text-sm outline-none text-grey-600 dark:text-grey-300"
         >
           <p className="m-0">
             Der Grünerator speichert danach nichts mehr über diese Seite und bearbeitet sie nicht
@@ -198,7 +239,15 @@ function SiteRow({ site, access, botAccount, onCheck, checking }: SiteCardProps)
             >
               {forget.isPending ? 'Wird entfernt …' : 'Entfernen'}
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmForget(false)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setConfirmForget(false);
+                setRevoking(false);
+              }}
+            >
               Abbrechen
             </Button>
           </div>
@@ -232,8 +281,14 @@ function ConnectSite({ botAccount }: { botAccount: string | null }) {
 
   if (!open) {
     return (
-      <div className="border-t border-grey-200 pt-sm dark:border-grey-800">
-        <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
+      <div>
+        <Button
+          type="button"
+          variant="brand-outline"
+          size="brand-sm"
+          className="pointer-coarse:h-11"
+          onClick={() => setOpen(true)}
+        >
           Bestehende Seite verbinden
         </Button>
       </div>
@@ -244,10 +299,10 @@ function ConnectSite({ botAccount }: { botAccount: string | null }) {
     <form
       onSubmit={submit}
       aria-label="Bestehende Antragsgrün-Seite verbinden"
-      className="flex flex-col gap-sm border-t border-grey-200 pt-sm text-sm dark:border-grey-800"
+      className="flex flex-col gap-sm text-sm"
     >
       <h3 className="m-0 text-sm font-semibold text-foreground">Bestehende Seite verbinden</h3>
-      <ol className="m-0 flex max-w-[64ch] list-decimal flex-col gap-1 pl-md text-xs text-grey-600 dark:text-grey-300">
+      <ol className="m-0 flex max-w-[64ch] list-decimal flex-col gap-1 pl-md text-sm text-grey-600 dark:text-grey-300">
         <li>
           Öffne auf deiner Seite <em>Einstellungen → Registrierte Benutzer*innen</em> und trage das
           Konto{' '}
@@ -309,45 +364,35 @@ export default function AntragsgruenTab() {
 
   return (
     // Settings design: no tab title, the section heading carries the name.
-    <div className="flex flex-col">
-      <div className="flex flex-wrap items-baseline gap-x-sm gap-y-xs pb-1">
-        <h2 className="m-0 font-[Raleway] text-[15px] font-semibold text-foreground-heading">
+    <section aria-labelledby="antragsgruen-seiten" className="flex flex-col gap-2.5">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <h2
+          id="antragsgruen-seiten"
+          className="m-0 font-[Raleway] text-xl font-semibold text-foreground-heading"
+        >
           Antragsgrün
         </h2>
-        <span className="self-center rounded-full bg-primary-100 px-2 py-0.5 text-[11px] font-semibold text-primary-700 dark:bg-primary-950 dark:text-primary-200">
+        <span className="rounded-full bg-primary-100 px-2.5 py-0.5 text-[13px] text-primary-700 dark:bg-primary-950 dark:text-primary-200">
           Experimentell
         </span>
         {data && createdCount > 0 && (
-          <span className="text-sm tabular-nums text-grey-500">
+          <span className="ml-auto text-sm tabular-nums text-muted-foreground">
             {createdCount} von {data.limit} Seiten
           </span>
         )}
       </div>
 
-      <div className="flex max-w-[64ch] flex-col gap-xs pb-sm text-sm text-grey-500">
-        <p className="m-0">
-          Antragsgrün-Seiten, die der Grünerator für dich auf antragsgruen.de angelegt hat oder die
-          du mit ihm verbunden hast. Solange er dort Admin ist, kann er im Chat Anträge einreichen
-          und die Tagesordnung pflegen – jeweils erst, wenn du bestätigst.
-        </p>
-        <p className="m-0 text-xs">
-          Beim Anlegen gehen dein Name und deine E-Mail-Adresse an antragsgruen.de, dort bekommst du
-          ein eigenes Konto. Der Grünerator speichert nur Titel und Adresse der Seite. Die Funktion
-          ist noch in Erprobung.
-        </p>
-      </div>
-
       {isError ? (
-        <p className="m-0 border-t border-grey-200 py-md text-sm text-grey-500 dark:border-grey-800">
+        <p className="m-0 border-t border-grey-200 py-md text-[15px] text-muted-foreground dark:border-grey-800">
           Antragsgrün-Seiten konnten nicht geladen werden.
         </p>
       ) : !hasSites ? (
-        <p className="m-0 border-t border-grey-200 py-md text-sm text-grey-500 dark:border-grey-800">
+        <p className="m-0 border-t border-grey-200 py-md text-[15px] text-muted-foreground dark:border-grey-800">
           Noch keine Seite. Schreib im Chat zum Beispiel: „Leg mir eine Antragsgrün-Seite für unsere
           Kreismitgliederversammlung an.“
         </p>
       ) : (
-        <ul className="m-0 list-none divide-y divide-grey-200 border-t border-grey-200 p-0 dark:divide-grey-800 dark:border-grey-800">
+        <ul className="m-0 list-none divide-y divide-grey-200 border-y border-grey-200 p-0 dark:divide-grey-800 dark:border-grey-800">
           {data?.sites.map((site) => (
             <SiteRow
               key={site.id}
@@ -361,7 +406,18 @@ export default function AntragsgruenTab() {
         </ul>
       )}
 
+      <div className="flex flex-col gap-1.5 text-sm text-muted-foreground">
+        <p className="m-0">
+          Anträge einreichen und Tagesordnung pflegen: immer erst, wenn du bestätigst. Das geht,
+          solange der Grünerator auf der Seite Admin ist.
+        </p>
+        <p className="m-0">
+          Beim Anlegen gehen dein Name und deine E-Mail-Adresse an antragsgruen.de, dort bekommst du
+          ein eigenes Konto. Der Grünerator speichert nur Titel und Adresse der Seite.
+        </p>
+      </div>
+
       {data?.enabled && <ConnectSite botAccount={data.botAccount} />}
-    </div>
+    </section>
   );
 }

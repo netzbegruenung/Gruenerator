@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpStatusError } from '../base/BaseScraper.js';
 
 import { GONE_CONFIRM_AFTER_MS } from './goneState.js';
-import { GONE_SINCE_FIELD, GoneTracker } from './goneTracker.js';
+import { type DeadLinkTarget, GONE_SINCE_FIELD, GoneTracker } from './goneTracker.js';
 
 const PAGE = 'https://www.gruene.de/artikel/klimaschutz-jetzt';
 const now = Date.UTC(2026, 9, 2, 12);
@@ -81,6 +81,31 @@ describe('GoneTracker — 404', () => {
   });
 });
 
+describe('GoneTracker — tote Links zählen', () => {
+  const result = () => ({ errors: 0, deadLinks: 0, deadLinkSamples: [] as string[] });
+
+  it('zählt 404/410 getrennt und lässt alles andere dem Aufrufer als Fehler', async () => {
+    const { tracker } = fakeClient({});
+    expect(await tracker.rejected(PAGE, new HttpStatusError(404))).toBe(true);
+    expect(await tracker.rejected(PAGE, new HttpStatusError(410))).toBe(true);
+    expect(await tracker.rejected(PAGE, new HttpStatusError(503))).toBe(false);
+    expect(await tracker.rejected(PAGE, new Error('socket hang up'))).toBe(false);
+    const target = result();
+    tracker.settle(target, 100);
+    expect(target).toMatchObject({ errors: 0, deadLinks: 2 });
+    expect(target.deadLinkSamples[0]).toContain(PAGE);
+  });
+
+  it('meldet einen Sprung toter Links als Fehler', async () => {
+    const { tracker } = fakeClient({});
+    for (let i = 0; i < 30; i++) await tracker.rejected(`${PAGE}-${i}`, new HttpStatusError(404));
+    const target: DeadLinkTarget = result();
+    tracker.settle(target, 100);
+    expect(target).toMatchObject({ errors: 30, deadLinks: 0 });
+    expect(target.errorSamples?.[0]).toBe('30 of 100 links answer 404/410');
+  });
+});
+
 describe('GoneTracker — Weiterleitungen', () => {
   it('lässt eine Antwort an derselben Adresse durch', async () => {
     const { client, tracker } = fakeClient({ [PAGE]: { title: 'x' } });
@@ -119,7 +144,7 @@ describe('GoneTracker — Schutzschalter und Fehler', () => {
   it('wirft bei einem Qdrant-Fehler nicht, sondern sammelt ihn', async () => {
     const { client, tracker } = fakeClient({ [PAGE]: { title: 'x' } });
     client.setPayload.mockRejectedValueOnce(new Error('qdrant down'));
-    await expect(tracker.rejected(PAGE, new HttpStatusError(404))).resolves.toBeUndefined();
+    await expect(tracker.rejected(PAGE, new HttpStatusError(404))).resolves.toBe(true);
     expect(tracker.failures).toHaveLength(1);
     expect(tracker.skipReasons.gone_marked).toBeUndefined();
   });

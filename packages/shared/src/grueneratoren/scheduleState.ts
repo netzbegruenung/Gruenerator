@@ -47,6 +47,8 @@ export interface ScheduleState {
    * lack of a confirmable thread. Deletes/shares stay refused.
    */
   allowWrites: boolean;
+  /** Delivery 'thread' only: every run continues the same chat (default: new chat). */
+  continueThread: boolean;
 }
 
 export const DEFAULT_SCHEDULE: ScheduleState = {
@@ -59,6 +61,7 @@ export const DEFAULT_SCHEDULE: ScheduleState = {
   timezone: 'Europe/Berlin',
   emailNotify: true,
   allowWrites: false,
+  continueThread: false,
 };
 
 /** ScheduleState → the wire recurrence (omitting the fields the frequency ignores). */
@@ -76,7 +79,10 @@ export function scheduleToRecurrence(s: ScheduleState): ScheduleRecurrence {
 
 /** A saved task → editable ScheduleState (for the builder's edit mode). */
 export function recurrenceToSchedule(
-  task: Pick<RecurringTask, 'recurrence' | 'delivery' | 'timezone' | 'emailNotify' | 'allowWrites'>
+  task: Pick<
+    RecurringTask,
+    'recurrence' | 'delivery' | 'timezone' | 'emailNotify' | 'allowWrites' | 'continueThread'
+  >
 ): ScheduleState {
   const r = task.recurrence;
   return {
@@ -90,6 +96,7 @@ export function recurrenceToSchedule(
     timezone: task.timezone,
     emailNotify: task.emailNotify,
     allowWrites: task.allowWrites ?? false,
+    continueThread: task.continueThread ?? false,
   };
 }
 

@@ -7,7 +7,8 @@
  * - Streaming text via SSE with first-token deadline + cross-provider fallback
  */
 
-import { tierOfLaneId } from '@gruenerator/core/models';
+import { type ReasoningPreference } from '@gruenerator/contracts';
+import { laneHasMaxReasoning, laneNeverThinks, tierOfLaneId } from '@gruenerator/core/models';
 import { streamText, type ModelMessage, type LanguageModel } from 'ai';
 
 import { GemmaChannelLoopError } from '../../../services/ai/gemmaChannelFilter.js';
@@ -25,7 +26,7 @@ import {
   mayWriteAnswer,
   resolveAutoSelection,
   type Complexity,
-  type ReasoningSetting,
+  type ReasoningEffort,
   type TaskShape,
 } from '../agents/autoPolicy.js';
 import {
@@ -194,7 +195,7 @@ interface ModelResolution {
   unknownModelId?: string;
   /** Reasoning strength for this turn, from the auto policy (or the default
    *  for an explicit user selection). `off` means do not think at all. */
-  reasoningEffort: ReasoningSetting;
+  reasoningEffort: ReasoningEffort;
   /** True when the auto policy — not the user — picked this model. The loop
    *  uses it to know a deliberate choice was already made for the synth slot. */
   fromAutoPolicy: boolean;
@@ -207,7 +208,7 @@ interface ModelResolution {
 
 /** Explicit user selections keep the previous behaviour: think when the model
  *  can. Only `auto` turns are graded by intent + complexity. */
-const EXPLICIT_SELECTION_REASONING: ReasoningSetting = 'on';
+const EXPLICIT_SELECTION_REASONING: ReasoningEffort = 'on';
 
 /**
  * Explicit selections whose reasoning is graded by the auto policy (intent +
@@ -223,31 +224,21 @@ const EXPLICIT_SELECTION_REASONING: ReasoningSetting = 'on';
  * 3 of 3 runs. On this lane `off` is the model's lowest step, not silence
  * (`MISTRAL_LOWEST_REASONING`).
  */
-const POLICY_GRADED_SELECTIONS: ReadonlySet<string> = new Set(['gruenerator-ultra']);
-
-/**
- * Explicit selections that never think. „Speed" (Mistral 5 Nano) is the tier
- * that answers at once; the blanket `on` above sent it at `high`. On Mistral 5
- * `off` is `low`, the lowest step the API accepts (`MISTRAL_LOWEST_REASONING`).
- */
-// „Test" ebenso: Bienenelfe denkt sonst über Kleinigkeiten bis an die Frist
-// (19.12.2026, Sharepic-Entwurf mit `medium`: 30–40k Zeichen Denken).
-// Ebenso Bienenelfe als Wahl hinter Supergrün (Einstellungen → KI-Modelle).
-const NO_REASONING_SELECTIONS: ReadonlySet<string> = new Set([
-  'gruenerator-speed',
-  'gruenerator-test',
-  'gruenerator-small:bienenelfe',
+const POLICY_GRADED_SELECTIONS: ReadonlySet<string> = new Set([
+  'gruenerator-ultra',
+  // Thinking costs Gemma `:eco` about 8 s before the first word (23.12.2026).
+  'gruenerator-small',
 ]);
 
 /**
- * The Mistral wire value for a setting: `@ai-sdk/mistral` validates
- * reasoningEffort against `'high' | 'none'` and throws a ZodError on anything
- * else (verified live against the API).
+ * The Mistral wire value for a setting. Mistral 5 accepts `low`, `high` and
+ * `max`, everything else is an HTTP 400 (23.12.2026).
  *
  * Returns null when no provider option should be sent at all.
  */
-export function mistralReasoningOption(setting: ReasoningSetting): 'high' | null {
-  return setting === 'on' ? 'high' : null;
+export function mistralReasoningOption(setting: ReasoningEffort): 'high' | 'max' | null {
+  if (setting === 'off') return null;
+  return setting === 'max' ? 'max' : 'high';
 }
 
 /**
@@ -261,7 +252,7 @@ export function mistralReasoningOption(setting: ReasoningSetting): 'high' | null
 export function thinksOnThisLane(
   provider: string,
   modelName: string,
-  setting: ReasoningSetting
+  setting: ReasoningEffort
 ): boolean {
   if (setting === 'off') return false;
   return provider !== 'mistral' || isReasoningCapable(modelName);
@@ -300,6 +291,9 @@ export async function resolveModel(
     recipeMention?: string | null;
     /** For surfaces without a classifier (notebook) — see resolveAutoSelection. */
     surface?: 'notebook';
+    /** The person's „Nachdenken“ level for this model; `auto`/null keeps the
+     *  rule. Ignored on lanes that never think (`laneNeverThinks`). */
+    reasoningPreference?: ReasoningPreference | null;
   }
 ): Promise<ModelResolution> {
   // Last resort only: both branches below replace it with a registry pair.
@@ -308,7 +302,7 @@ export async function resolveModel(
   let sibling: ModelResolution['sibling'];
   let resolvedId: string | undefined;
   let unknownModelId: string | undefined;
-  let reasoningEffort: ReasoningSetting = EXPLICIT_SELECTION_REASONING;
+  let reasoningEffort: ReasoningEffort = EXPLICIT_SELECTION_REASONING;
   let fromAutoPolicy = false;
   let contextWindow: number | undefined;
 
@@ -342,10 +336,9 @@ export async function resolveModel(
     if (requested.sibling) sibling = requested.sibling;
     if (modelId && POLICY_GRADED_SELECTIONS.has(tierOfLaneId(modelId))) {
       reasoningEffort = policySelection().reasoning;
-    } else if (
-      modelId &&
-      (NO_REASONING_SELECTIONS.has(modelId) || NO_REASONING_SELECTIONS.has(tierOfLaneId(modelId)))
-    ) {
+    } else if (laneNeverThinks(modelId)) {
+      // On Mistral 5 `off` is `low`, the lowest step the API accepts
+      // (`MISTRAL_LOWEST_REASONING`).
       reasoningEffort = 'off';
     }
     log.info(
@@ -430,6 +423,17 @@ export async function resolveModel(
     log.info(
       `[ChatGraph] Images present — fallback ${sibling ? `is ${VISION_MODEL.model}` : 'dropped'}, the lane's sibling lacks vision`
     );
+  }
+
+  const preference = options?.reasoningPreference;
+  if (
+    preference &&
+    preference !== 'auto' &&
+    !laneNeverThinks(modelId) &&
+    (preference !== 'max' || laneHasMaxReasoning(modelId))
+  ) {
+    log.info(`[ChatGraph] reasoning ${reasoningEffort} → ${preference} (the person's setting)`);
+    reasoningEffort = preference;
   }
 
   const result: ModelResolution = {
@@ -933,6 +937,7 @@ async function streamAndAccumulateWithReasoningOrThrow(params: {
   messages: Array<{ role: string; content: string | unknown[] }>;
   maxTokens?: number;
   temperature: number;
+  maxReasoning?: boolean;
   sse: SSEWriter;
   signal?: AbortSignal;
   /** Die Turn-Decke (turnDeadline.ts). Getrennt von `signal`, weil `abortCause`
@@ -949,6 +954,7 @@ async function streamAndAccumulateWithReasoningOrThrow(params: {
     messages,
     maxTokens,
     temperature,
+    maxReasoning = false,
     sse,
     signal,
     turnSignal,
@@ -992,6 +998,7 @@ async function streamAndAccumulateWithReasoningOrThrow(params: {
     messages: messages as ModelMessage[],
     ...(maxTokens != null && { maxTokens }),
     temperature,
+    maxReasoning,
     signal: composed,
   };
 
@@ -1363,6 +1370,7 @@ export async function streamForResolution(params: {
     const args: Parameters<typeof streamAndAccumulateWithReasoningOrThrow>[0] = {
       provider: thinkProvider,
       modelName: thinkModel,
+      maxReasoning: resolution.reasoningEffort === 'max',
       messages,
       ...(cappedMaxTokens != null && { maxTokens: cappedMaxTokens }),
       temperature,

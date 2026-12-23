@@ -270,6 +270,9 @@ export interface SSEEventPayloads {
     // client_tool only: which tool the client must run + its arguments.
     toolName?: string;
     args?: Record<string, unknown>;
+    // client_tool only: die Pause und der zurückgehaltene Aufruf.
+    clientToolTurnId?: string;
+    toolCallId?: string;
     threadId?: string;
     // tool_approval only: die zurückgehaltenen Aufrufe dieses Model-Steps.
     approvalTurnId?: string;
@@ -502,6 +505,13 @@ export class SSEWriter {
   // verliert die übrigen still (live 10.12.2026: 13 Karten, eine kam an).
   private confirmActionList = true;
   private confirmCardsSent = 0;
+  // Die confirm_action-Karten dieses Turns in Sendereihenfolge. Die Persistenz
+  // (persistStage, die Suspend-Stages, resumePipeline) liest sie hier ab und
+  // schreibt sie als `confirmActions` in die Nachrichten-Metadaten, damit die
+  // Karten einen Reload überleben (#6838). Gesammelt wird am einzigen
+  // Emissionspunkt `send`, den sowohl `emitConfirmAction` als auch
+  // `emitToolConfirmAction` durchlaufen.
+  private confirmCardLog: ConfirmActionEvent[] = [];
 
   constructor(res: Response, opts: { recordable?: boolean } = {}) {
     this.res = res;
@@ -552,6 +562,11 @@ export class SSEWriter {
     return this.confirmActionTypes === null || this.confirmActionTypes.has(type);
   }
 
+  /** Die in diesem Turn gesendeten confirm_action-Karten (für die Persistenz, #6838). */
+  get confirmCards(): readonly ConfirmActionEvent[] {
+    return this.confirmCardLog;
+  }
+
   /** Register (or clear) the turn-persistence text tap. */
   setTextListener(fn?: (kind: 'delta' | 'completion', text: string) => void): void {
     this.textListener = fn;
@@ -587,7 +602,10 @@ export class SSEWriter {
         if (typeof t === 'string') this.textListener('completion', t);
       }
     }
-    if (event === 'confirm_action') this.confirmCardsSent += 1;
+    if (event === 'confirm_action') {
+      this.confirmCardsSent += 1;
+      this.confirmCardLog.push(data as ConfirmActionEvent);
+    }
     if (this.ended) return;
     const frame = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
     // Recorded before the writable guard, like the text tap: a client that

@@ -89,6 +89,7 @@ describe('Drucksachen', () => {
         title: pair[0].title,
         sourceUrl: pair[0].pdfUrls[0].url,
         documentNumber: pair[0].documentNumber,
+        wahlperiode: 19,
         publishedAt: latestDateOf(pair),
         entries: pair,
       },
@@ -198,13 +199,16 @@ describe('Ausschussprotokolle', () => {
       title: matched[0].title,
       sourceUrl: top.sourceUrl,
       documentNumber: '78',
+      wahlperiode: 20,
       publishedAt: matched[0].publishedAt,
       entries: matched,
       segment: { protocolId: 'agh-bem19-078', index: 3, count: 9 },
     };
+    expect(headerTextOf(unit)).toContain('Ausschussprotokoll 20/78');
     expect(headerTextOf(unit)).toContain('Ausschuss für Bundes- und Europaangelegenheiten, Medien');
     expect(documentPayloadOf(unit, top.text)).toMatchObject({
       gremium: ['Ausschuss für Bundes- und Europaangelegenheiten, Medien'],
+      wahlperiode: 20,
       protocol_id: 'agh-bem19-078',
       segment_index: 3,
       segment_count: 9,

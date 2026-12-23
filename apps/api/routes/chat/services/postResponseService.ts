@@ -20,6 +20,7 @@ import { notifyTeamChatTurn } from '../../../services/notifications/groupChatNot
 import { withRetry } from '../../../services/search/searchRetryStrategy.js';
 import { createLogger } from '../../../utils/logger.js';
 import { reportBackgroundError } from '../../../utils/reportBackgroundError.js';
+import { withoutPageContent } from '../agents/computerUseClientTool.js';
 
 import { MAX_SOURCES } from './agenticLoop/loopGuards.js';
 import { documentContextKind } from './artifactGeneration.js';
@@ -53,7 +54,7 @@ import type { PersistedStep } from './agenticLoop/types.js';
 import type { ProcessedAttachmentMeta } from './attachmentProcessingService.js';
 import type { StoredRequestContext } from './pipelineStateStore.js';
 import type { SharepicVariant } from './sharepicVariantHelpers.js';
-import type { SocialPostToolResult } from '@gruenerator/contracts';
+import type { PersistedConfirmAction, SocialPostToolResult } from '@gruenerator/contracts';
 import type { ModelMessage } from 'ai';
 
 const log = createLogger('PostResponse');
@@ -268,6 +269,10 @@ export interface PersistParams {
    *  (`pendingClarification` bzw. `pendingApproval` mit `resolved`), aus der
    *  der Client nach dem Reload die entschiedene Karte rendert. */
   resolvedPause?: Record<string, unknown>;
+  /** Die Bestätigungskarten des Turns (SSE-Wire-Form + `status: 'open'`),
+   *  damit sie einen Reload überleben (#6838). Die Entscheidung schreibt
+   *  confirmController später in dieselbe Liste nach. */
+  confirmActions?: PersistedConfirmAction[];
 }
 
 /**
@@ -453,6 +458,7 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
     pendingMessageId,
     userMessageId,
     resolvedPause,
+    confirmActions,
   } = params;
 
   if (
@@ -480,7 +486,7 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
     // instead of fabricating tool calls from the intent.
     const toolCalls =
       agenticSteps && agenticSteps.length > 0
-        ? agenticSteps
+        ? withoutPageContent(agenticSteps)
         : buildToolCalls(classifiedState, finalState, generatedImage, sharepicVariants);
     const metadata: Record<string, unknown> = {
       intent: finalState.intent,
@@ -536,6 +542,8 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
         !!generatedImage || sharepicVariants.length > 0 || !!createdDocument
       ),
       ...resolvedPause,
+      // Bestätigungskarten des Turns — Reload-Hälfte der Live-Karten (#6838).
+      ...(confirmActions?.length ? { confirmActions } : {}),
       toolCalls,
     };
 
@@ -767,6 +775,11 @@ export async function persistResumedResponse(params: {
   userMessageId?: string | null;
   /** The paused turn's user text — seeds the title if the thread is unnamed. */
   userText?: string | null;
+  /** Bestätigungskarten des fortgesetzten Turns (#6838) — dieselbe Form wie
+   *  im Normalweg. Karten von VOR der Pause stehen schon in der Zeile und
+   *  überlebt das finalize durch die confirmActions-Merge in
+   *  `finalizeAssistantMessage`. */
+  confirmActions?: PersistedConfirmAction[];
 }): Promise<PersistOutcome> {
   const {
     threadId,
@@ -813,6 +826,7 @@ export async function persistResumedResponse(params: {
         finalState.computedResultFresh && { computeData: finalState.computedResult }),
       ...(finalState.usedRecipes?.length && { recipesUsed: finalState.usedRecipes }),
       ...(finalState.toolGrants?.length && { toolGrants: finalState.toolGrants }),
+      ...(params.confirmActions?.length ? { confirmActions: params.confirmActions } : {}),
       ...recordedOffer(
         finalState,
         fullText,

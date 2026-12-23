@@ -35,9 +35,13 @@ Melde dich in der Grünen Wolke an und wähle den Ordner aus, dessen Inhalte du 
 
 ### Schritt 3: Link kopieren und verwenden
 
-1. Kopiere den Freigabe-Link und öffne im Grünerator **Einstellungen → Wolke & Grüne Tools**. Beim ersten Ordner wählst du **Einrichtung starten** und gehst mit **Weiter** bis zum Feld **Wolke-Link**. Wenn du bereits einen Ordner verbunden hast, wähle **Hinzufügen**.
-2. Füge den Link ein. Bei einer geschützten Freigabe trägst du das Passwort im Passwortfeld ein. Du kannst dem Ordner optional eine Bezeichnung geben.
-3. Wähle **Verbinden** oder im manuellen Formular **Hinzufügen**. Die Verbindung erscheint anschließend unter **Grüne Wolke**.
+1. Kopiere den Freigabe-Link und öffne im Grünerator **Einstellungen → Wolke & Grüne Tools**. Wähle dort **Ordner verbinden**.
+2. Füge den Link ein. Der Grünerator prüft ihn sofort und sagt dir, ob er den Ordner findet. Bei einer geschützten Freigabe trägst du zusätzlich das Passwort ein. Den Namen des Ordners übernimmt er aus der Wolke, du kannst ihn ändern.
+3. Wähle **Verbinden**. Der Ordner erscheint anschließend unter **Grüne Wolke**.
+
+### Ordner verwalten
+
+Ein Klick auf den Ordner zeigt seine Dateien. Alles andere steht im Menü mit den drei Punkten: umbenennen, mit Projekten teilen, Passwort ändern, Verbindung prüfen und trennen. Beim Trennen bleiben die Dateien in der Wolke. Hast du dich vertan, holst du den Ordner direkt danach mit **Rückgängig** samt allen Einstellungen zurück.
 
 ## Wichtige Hinweise
 
@@ -46,15 +50,15 @@ Die Verbindung dient zum Lesen. Schreiben ist für jeden Ordner aus, bis du es e
 ## Wenn etwas nicht klappt
 
 - **Der Grünerator fragt nach dem Passwort.** Gib das Passwort der Ordnerfreigabe ein. Wenn es abgewiesen wird, prüfe es in der Wolke unter **Teilen**.
-- **Der Link ist abgelaufen oder der Ordner fehlt.** Prüfe zuerst, ob der Ordner und die Freigabe in der Wolke noch vorhanden sind. Ist die Freigabe abgelaufen oder gelöscht, erstelle einen neuen Link und verbinde ihn erneut.
+- **Der Link ist abgelaufen oder der Ordner fehlt.** Prüfe zuerst, ob der Ordner und die Freigabe in der Wolke noch vorhanden sind. Ist die Freigabe abgelaufen oder gelöscht, erstelle einen neuen Link und wähle am Ordner **Erneuern**. Name, Rechte und Projekte bleiben dabei erhalten.
 - **Der Link erlaubt nur Uploads oder zeigt auf eine einzelne Datei.** Erstelle für den Ordner einen Freigabe-Link mit **Nur anzeigen**. **Dateien ablegen** ist eine reine Upload-Freigabe.
 
 ## Ablegen und umsortieren erlauben
 
 Der Grünerator kann in einem verbundenen Ordner neue Ordner anlegen, Dokumente und Sharepics ablegen, Dateien umbenennen und verschieben. Dafür braucht es zwei Dinge:
 
-1. Der Ordner ist in der Nextcloud mit **Bearbeiten erlauben** geteilt. Hast du ihn mit **Nur anzeigen** verbunden, ändere die Freigabe in der Nextcloud oder verbinde einen neuen Link.
-2. Unter **Einstellungen → Wolke & Grüne Tools** schaltest du an der Verbindung **Grünerator darf hier ablegen und umsortieren** ein. Erlaubt der Link kein Bearbeiten, sagt dir die Einstellung das.
+1. Der Ordner ist in der Nextcloud mit **Bearbeiten erlauben** geteilt. Hast du ihn mit **Nur anzeigen** verbunden, ändere die Freigabe in der Nextcloud.
+2. Unter **Einstellungen → Wolke & Grüne Tools** stellst du den Ordner in der Spalte **Grünerator darf** auf **Lesen und ablegen**. Erlaubt der Link kein Bearbeiten, ist die Auswahl gesperrt und nennt den Grund.
 
 Danach gilt:
 
@@ -73,7 +77,7 @@ Du kannst einen Freigabe-Link auch in eine Chat-Nachricht einfügen oder mit `@l
 
 ## In Claude, ChatGPT und anderen KI-Apps
 
-Wenn du den [Grünerator mit einem KI-Chat verbunden](./gruenerator-mit-ki-chat-verbinden.md) hast, kann dieser deine Wolke-Ordner lesen. Das ist für jeden Ordner erst einmal aus. Schalte es unter **Einstellungen → Wolke & Grüne Tools** an der Verbindung mit **Über MCP abrufbar** ein. Danach kann die KI-App den Ordner durchsehen, Dateien suchen und ihren Text lesen. Ist an der Verbindung zusätzlich **Grünerator darf hier ablegen und umsortieren** an, kann sie dort auch ablegen, umbenennen und verschieben. Umbenennen und Verschieben fragt sie vorher bei dir nach. Löschen kann sie nichts. Das Vorgehen dafür steht für die KI-App im Prompt `wolke-ablage`. Ordner, die andere mit deinem Projekt geteilt haben, bleiben für KI-Apps gesperrt.
+Wenn du den [Grünerator mit einem KI-Chat verbunden](./gruenerator-mit-ki-chat-verbinden.md) hast, kann dieser deine Wolke-Ordner lesen. Das ist für jeden Ordner erst einmal aus. Schalte es unter **Einstellungen → Wolke & Grüne Tools** in der Spalte **KI-Apps** ein, auf dem Handy mit **Auch für andere KI-Apps**. Danach kann die KI-App den Ordner durchsehen, Dateien suchen und ihren Text lesen. Steht der Ordner zusätzlich auf **Lesen und ablegen**, kann sie dort auch ablegen, umbenennen und verschieben. Umbenennen und Verschieben fragt sie vorher bei dir nach. Löschen kann sie nichts. Das Vorgehen dafür steht für die KI-App im Prompt `wolke-ablage`. Ordner, die andere mit deinem Projekt geteilt haben, bleiben für KI-Apps gesperrt.
 
 Bedenke, dass der Text der gelesenen Dateien an den Anbieter der KI-App geht. Schalte den Zugriff deshalb nur für Ordner ein, deren Inhalt dort hin darf.
 

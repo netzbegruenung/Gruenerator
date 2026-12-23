@@ -4,6 +4,8 @@
  *   POST /render   header `x-internal-token`, body `{ job, assetToken }`
  *                  → 200 `{ images }` | 422 `{ error }` | 413 body too large
  *                  | 503 not ready, queue full or shutting down
+ *   POST /render-html  same header, body `{ html, width, height }`
+ *                  → 200 `{ image, bare, texts }` | 422 `{ error }` (see `htmlRender.ts`)
  *   GET  /health   → 200 once the render page has loaded with its fonts
  *
  * Callers: only the API (`apps/api/services/canvasRender/`). Never expose it:
@@ -14,7 +16,12 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 
 import { JobAbortedError, QueueFullError } from './jobQueue.js';
 import { Renderer } from './renderer.js';
-import { BodyTooLargeError, parseRenderRequest, readJsonBody } from './request.js';
+import {
+  BodyTooLargeError,
+  parseHtmlRenderRequest,
+  parseRenderRequest,
+  readJsonBody,
+} from './request.js';
 
 const token = process.env.CANVAS_RENDER_TOKEN;
 if (!token) throw new Error('CANVAS_RENDER_TOKEN is not set');
@@ -72,7 +79,8 @@ const server = createServer((req, res) => {
       send(res, ready ? 200 : 503, { ready });
       return;
     }
-    if (req.method !== 'POST' || req.url !== '/render') {
+    const isHtml = req.url === '/render-html';
+    if (req.method !== 'POST' || (req.url !== '/render' && !isHtml)) {
       send(res, 404, { error: 'not found' });
       return;
     }
@@ -84,11 +92,9 @@ const server = createServer((req, res) => {
       send(res, 503, { error: 'shutting down' });
       return;
     }
-    let request: ReturnType<typeof parseRenderRequest>;
+    let body: unknown;
     try {
-      request = parseRenderRequest(
-        await readJsonBody(req as AsyncIterable<Buffer>, req.headers['content-length'])
-      );
+      body = await readJsonBody(req as AsyncIterable<Buffer>, req.headers['content-length']);
     } catch (err) {
       // Stop reading: the rest of an oversized body is not worth receiving.
       const tooLarge = err instanceof BodyTooLargeError;
@@ -100,8 +106,12 @@ const server = createServer((req, res) => {
       );
       return;
     }
-    if (!request) {
-      send(res, 400, { error: 'expected { job, assetToken }' });
+    const request = isHtml ? null : parseRenderRequest(body);
+    const htmlRequest = isHtml ? parseHtmlRenderRequest(body) : null;
+    if (!request && !htmlRequest) {
+      send(res, 400, {
+        error: isHtml ? 'expected { html, width, height }' : 'expected { job, assetToken }',
+      });
       return;
     }
     // `close` before the answer is finished means the caller went away.
@@ -111,14 +121,17 @@ const server = createServer((req, res) => {
     });
     const started = Date.now();
     try {
-      const result = await renderer.render(request.job, request.assetToken, gone.signal);
+      const result = htmlRequest
+        ? await renderer.renderHtml(htmlRequest, gone.signal)
+        : await renderer.render(request!.job, request!.assetToken, gone.signal);
       const ms = Date.now() - started;
       if ('error' in result) {
         console.warn(`[canvas-render] job failed after ${ms} ms: ${result.error}`);
         send(res, 422, result);
         return;
       }
-      console.log(`[canvas-render] rendered ${result.images.length} image(s) in ${ms} ms`);
+      const count = 'images' in result ? result.images.length : 1;
+      console.log(`[canvas-render] rendered ${count} image(s) in ${ms} ms`);
       send(res, 200, result);
     } catch (err) {
       if (err instanceof JobAbortedError) {

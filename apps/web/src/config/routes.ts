@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { Navigate, useLocation, useParams } from 'react-router-dom';
 
+import { loadCollabDocRoute } from '../features/docs/officeEditors';
 import { CanvasEditorRouteSkeleton } from '../features/image-studio/CanvasEditorRouteSkeleton';
 import { loadCanvasStudioPage } from '../features/image-studio/routeChunks';
 import { type BriefingCardId } from '../features/monitor/briefing/BriefingCard';
@@ -456,7 +457,7 @@ const MonitorTransparenzPage = lazy(
   () => import('../features/monitor/pages/MonitorTransparenzPage')
 );
 const ExperimentsIndexPage = lazy(() => import('../features/experiments/ExperimentsIndexPage'));
-const CollabDocRoute = lazy(() => import('../features/docs/CollabDocRoute'));
+const CollabDocRoute = lazy(loadCollabDocRoute);
 const SitesEditPage = lazy(async () => {
   const { default: Page } = await import('../features/sites/SitesEditPage');
   return { default: withSitesGate(Page) };

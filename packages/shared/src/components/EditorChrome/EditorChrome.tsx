@@ -30,15 +30,26 @@ export function FloatingEditorHeader({
   end,
   dataTour,
   inline,
+  hidden,
 }: {
   start?: ReactNode;
   end?: ReactNode;
   dataTour?: string;
   /** In the page flow instead of floating over the surface. */
   inline?: boolean;
+  /** Out of the way while the person scrolls down (`useHideOnScroll`). */
+  hidden?: boolean;
 }) {
   return (
-    <header className={join('ec-header', inline && 'ec-header--inline')} data-tour={dataTour}>
+    <header
+      className={join(
+        'ec-header',
+        inline && 'ec-header--inline',
+        hidden !== undefined && 'ec-autohide'
+      )}
+      data-hidden={hidden}
+      data-tour={dataTour}
+    >
       {start}
       <div className="ec-header__spacer" />
       {end}

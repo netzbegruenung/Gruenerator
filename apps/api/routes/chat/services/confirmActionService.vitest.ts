@@ -6,10 +6,20 @@ const query = vi.hoisted(() => vi.fn(async (..._a: unknown[]) => [{ title: 'Antr
 vi.mock('../../../database/services/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query }),
 }));
-vi.mock('./pendingActionStore.js', () => ({ pendingActionStore: { store: vi.fn() } }));
+const getDecision = vi.fn(async (_threadId: string, _actionId: string): Promise<unknown> => null);
+vi.mock('./pendingActionStore.js', () => ({
+  pendingActionStore: {
+    store: vi.fn(),
+    getDecision: (threadId: string, actionId: string) => getDecision(threadId, actionId),
+  },
+}));
 
-const { buildPendingAction, emitConfirmAction, MIN_MODIFY_DOC_CONTENT_CHARS } =
-  await import('./confirmActionService.js');
+const {
+  buildPendingAction,
+  emitConfirmAction,
+  persistedConfirmCards,
+  MIN_MODIFY_DOC_CONTENT_CHARS,
+} = await import('./confirmActionService.js');
 
 const base = {
   threadId: 'thread-1',
@@ -150,5 +160,59 @@ describe('emitToolConfirmAction — several cards in one answer', () => {
     const result = awaitingConfirmation('Bestätigung angefordert.', { fileCount: 2 });
     expect(result).toMatchObject({ ok: true, needsConfirmation: true, fileCount: 2 });
     expect(String(result.note)).toContain('Noch NICHT ausgeführt');
+  });
+});
+
+describe('persistedConfirmCards — die Reload-Hälfte der Karten (#6838)', () => {
+  it('stamps every collected wire card as open, without touching the payload', async () => {
+    const cards = await persistedConfirmCards('thread-1', [
+      {
+        actionId: 'action-1',
+        type: 'save_as_doc',
+        title: 'Dokument erstellen',
+        threadId: 'thread-1',
+      },
+      { actionId: 'action-2', type: 'modify_board', title: 'Board bearbeiten' },
+    ]);
+    expect(cards).toEqual([
+      {
+        actionId: 'action-1',
+        type: 'save_as_doc',
+        title: 'Dokument erstellen',
+        threadId: 'thread-1',
+        status: 'open',
+      },
+      { actionId: 'action-2', type: 'modify_board', title: 'Board bearbeiten', status: 'open' },
+    ]);
+  });
+
+  it('collects the cards a turn emitted through the SSE writer', async () => {
+    const { createNullSSE } = await import('./sseHelpers.js');
+    const { emitToolConfirmAction } = await import('./confirmActionService.js');
+    const sse = createNullSSE();
+    const pending = (n: number): PendingAction => ({
+      actionId: `action-${n}`,
+      threadId: 'thread-1',
+      userId: 'user-1',
+      title: 'Karte hinzufügen',
+      preview: `Karte ${n}`,
+      createdAt: 0,
+      type: 'modify_board',
+      payload: { boardId: 'board-1', rows: [], responseText: '' },
+    });
+    await emitToolConfirmAction(sse, pending(1), []);
+    await emitToolConfirmAction(sse, pending(2), []);
+    expect(sse.confirmCards.map((c) => c.actionId)).toEqual(['action-1', 'action-2']);
+    const stored = await persistedConfirmCards('thread-1', sse.confirmCards);
+    expect(stored.map((c) => c.status)).toEqual(['open', 'open']);
+  });
+
+  it('keeps a decision made while the answer was still streaming', async () => {
+    getDecision.mockResolvedValueOnce({ status: 'confirmed', resultUrl: '/document/d1' });
+    const cards = await persistedConfirmCards('thread-1', [
+      { actionId: 'action-1', type: 'save_as_doc', title: 'Dokument erstellen' },
+    ]);
+    expect(getDecision).toHaveBeenLastCalledWith('thread-1', 'action-1');
+    expect(cards[0]).toMatchObject({ status: 'confirmed', resultUrl: '/document/d1' });
   });
 });

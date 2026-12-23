@@ -9,8 +9,11 @@
  * des zurückgehaltenen Aufrufs wird, entscheidet der Registry-Eintrag
  * (`toToolResult`, bei `check_sharepic` die Prüfung am Bild).
  */
+import { BROWSER_ACTION_TOOL } from '@gruenerator/contracts';
+
 import { buildTurnPrompt } from '../../../../agents/langgraph/ChatGraph/index.js';
 import { createLogger } from '../../../../utils/logger.js';
+import { withoutPageContent } from '../../agents/computerUseClientTool.js';
 import { suspendForLoopClarification } from '../../streamStages/clarificationLoopSuspend.js';
 import { suspendForLoopClientTool } from '../../streamStages/clientToolLoopSuspend.js';
 import { finishResumedLoopTurn } from '../../streamStages/loopResumeEnd.js';
@@ -42,9 +45,11 @@ export async function runClientToolLoopResume(params: {
   threadId: string;
   userId: string;
   result: unknown;
+  /** Die Pause, die der Client beantwortet; ältere Clients senden sie nicht. */
+  clientToolTurnId?: string;
   fail: (message: string, code: 'invalid_request' | 'unauthorized') => ClientToolResumeResult;
 }): Promise<ClientToolResumeResult> {
-  const { req, sse, threadId, userId, result, fail } = params;
+  const { req, sse, threadId, userId, result, clientToolTurnId, fail } = params;
 
   const stored = await loopClientToolStateStore.get(threadId);
   if (!stored) {
@@ -55,6 +60,15 @@ export async function runClientToolLoopResume(params: {
   }
   if (stored.requestContext.userId !== userId) {
     return fail('Nicht berechtigt.', 'unauthorized');
+  }
+
+  // Eine verspätete Antwort darf keine neuere Pause desselben Threads fortsetzen.
+  // Wer `browser_action` ausführt, sendet die Kennung immer.
+  const answersThisPause =
+    clientToolTurnId === stored.clientToolTurnId ||
+    (clientToolTurnId == null && stored.toolName !== BROWSER_ACTION_TOOL);
+  if (!answersThisPause) {
+    return fail('Dieser Schritt gehört zu einer früheren Anfrage.', 'invalid_request');
   }
 
   // Genau eine Fortsetzung: ein zweiter Tab darf denselben Zug nicht zweimal
@@ -89,7 +103,7 @@ export async function runClientToolLoopResume(params: {
     // Karten-Kontinuität wie in der Rückfrage-Fortsetzung: die Vorkarten UND
     // die jetzt abgeschlossene Prüfung gehen in den Resume-Stream (der Client
     // dedupliziert über stepId).
-    for (const step of [...stored.priorSteps, answeredStep]) {
+    for (const step of withoutPageContent([...stored.priorSteps, answeredStep])) {
       sse.send('tool_step_start', {
         stepId: step.toolCallId,
         toolName: step.toolName,
