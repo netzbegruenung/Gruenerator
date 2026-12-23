@@ -43,9 +43,8 @@ export function useDocSession(
 
   const live = useDocSessionsStore((state) =>
     keptFor
-      ? state.sessions.find(
-          (s) => s.visible && s.documentId === documentId && s.userId === keptFor
-        )?.live
+      ? state.sessions.find((s) => s.visible && s.documentId === documentId && s.userId === keptFor)
+          ?.live
       : null
   );
 
