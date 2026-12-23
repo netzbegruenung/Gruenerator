@@ -1,4 +1,3 @@
-
 body {
   min-height: 100dvh;
   display: flex;
@@ -25,4 +24,24 @@ main {
      titlebar that is the window minus the bar, or the editor's bottom bar
      ends below the window edge (#5248). */
   --editor-height: calc(100dvh - var(--titlebar-height));
+  --desktop-rail-width: 72px;
+}
+
+/* Pages sized to the window end below its edge under the titlebar. */
+.desktop-content-area .h-dvh {
+  height: var(--editor-height);
+}
+
+.desktop-content-area .min-h-dvh {
+  min-height: var(--editor-height);
+}
+
+/* A page's own ground also runs behind the transparent rail and tab bar; the
+   padding keeps the content where it is. */
+.desktop-rail-main > .page-surface {
+  margin-top: calc(-1 * var(--titlebar-height));
+  margin-left: calc(-1 * var(--desktop-rail-width));
+  min-height: 100dvh;
+  padding-top: var(--titlebar-height);
+  padding-left: var(--desktop-rail-width);
 }

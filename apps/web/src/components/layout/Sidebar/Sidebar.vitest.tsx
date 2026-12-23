@@ -54,3 +54,24 @@ describe('Sidebar favourites in the collapsed rail', () => {
     expect(screen.queryByRole('link', { name: 'Projekte' })).not.toBeInTheDocument();
   });
 });
+
+describe('Sidebar of the desktop app', () => {
+  beforeEach(() => {
+    useSidebarStore.setState({ isOpen: false, forceExpanded: false });
+    useSidebarFavouritesStore.setState({ favouriteIds: ['projekte'] });
+  });
+
+  it('lists every area directly, without „Mehr“ and without repeating a starred one', () => {
+    renderWithProviders(<Sidebar isDesktop />);
+    for (const name of ['Workplace', 'Projekte', 'Marktplatz', 'Briefing']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
+    expect(screen.queryByRole('button', { name: 'Mehr' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Admin' })).not.toBeInTheDocument();
+  });
+
+  it('is gone inside a content tab', () => {
+    renderWithProviders(<Sidebar isDesktop railHidden />);
+    expect(document.querySelector('aside')).toHaveClass('hidden');
+  });
+});

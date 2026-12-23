@@ -61,7 +61,7 @@ export function FirstRunWizard({ onComplete }: FirstRunWizardProps) {
   return (
     <>
       <div className="lp-page-sunrise" aria-hidden="true" />
-      <DesktopTitlebar tabs={false} />
+      <DesktopTitlebar />
 
       <main className="lp-hero">
         <div className="lp-topbar">

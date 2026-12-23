@@ -23,6 +23,9 @@
         "fullscreen": false,
         "center": true,
         "decorations": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 12, "y": 22 },
         "transparent": false,
         "visible": false
       },

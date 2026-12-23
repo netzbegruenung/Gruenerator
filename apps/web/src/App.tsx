@@ -35,7 +35,7 @@ import { startServerRestartNotice } from './lib/serverRestartNotice';
 import { GlobalChatProvider } from './providers/GlobalChatProvider';
 import { type User, useAuthStore } from './stores/authStore';
 import { cleanupDesktopAuth, type DesktopUser, initDesktopAuth } from './utils/desktopAuth';
-import { isDesktopApp, isEmbedded } from './utils/platform';
+import { isDesktopApp, isEmbedded, isInlineEmbed } from './utils/platform';
 
 import type React from 'react';
 
@@ -46,6 +46,8 @@ function UserProfileHydrationBridge() {
   useHydrateUserProfile();
   return null;
 }
+
+const DesktopTabsSync = lazy(() => import('./features/desktop/components/DesktopTabsSync'));
 
 // Lazy-load FirstRunWizard (desktop-only component)
 const FirstRunWizard = lazy(() =>
@@ -243,6 +245,11 @@ function App() {
             <AuthBootstrap />
             <ScrollToTop />
             <RouteLogger />
+            {isDesktopApp() && !isInlineEmbed() && (
+              <Suspense fallback={null}>
+                <DesktopTabsSync />
+              </Suspense>
+            )}
             <RouteTitle />
             {/* Chat runtime mounts ONCE here (inside Router so useNavigate/
                 useLocation work), wrapping all routes — not per-page in

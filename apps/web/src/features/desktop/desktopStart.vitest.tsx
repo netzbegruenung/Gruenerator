@@ -4,7 +4,6 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import HomeRedirect from '../../components/routing/HomeRedirect';
-import { useDesktopTabsStore } from '../../stores/desktopTabsStore';
 import { axe, render, renderWithProviders, screen } from '../../test-utils';
 import LoginPage from '../auth/pages/LoginPage';
 
@@ -41,13 +40,9 @@ beforeEach(() => vi.stubGlobal('__TAURI__', {}));
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Start der Desktop-App', () => {
-  it('öffnet angemeldet den Workplace, auch in neuen Tabs', async () => {
+  it('öffnet angemeldet den Workplace', async () => {
     renderAt('/', true);
     expect(await screen.findByLabelText('Adresse')).toHaveTextContent('/workplace');
-    expect(useDesktopTabsStore.getState().tabs[0]).toMatchObject({
-      route: '/workplace',
-      title: 'Workplace',
-    });
   });
 
   it('bleibt im Web bei /start', async () => {

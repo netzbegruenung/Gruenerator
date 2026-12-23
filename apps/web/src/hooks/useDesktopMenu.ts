@@ -2,15 +2,19 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import { useDesktopTabNavigation } from '../features/desktop/hooks/useDesktopTabNavigation';
 import { useSettingsDialogStore } from '../features/settings/settingsDialogStore';
+import { useDesktopTabsStore } from '../stores/desktopTabsStore';
 import { useDesktopUpdateStore } from '../stores/desktopUpdateStore';
 import { listenToDesktopMenu } from '../utils/desktopMenu';
 import { getCurrentVersion, manualCheckForUpdates } from '../utils/desktopUpdater';
 import { isDesktopApp } from '../utils/platform';
+import { closeWindow } from '../utils/tauriWindow';
 
 /** Wires the native desktop menu (Einstellungen…, Neuer Text, Zoom …) to the app. Needs the router. */
 export function useDesktopMenu(): void {
   const navigate = useNavigate();
+  const { closeTab } = useDesktopTabNavigation();
 
   useEffect(() => {
     if (!isDesktopApp()) return;
@@ -20,6 +24,11 @@ export function useDesktopMenu(): void {
 
     void listenToDesktopMenu({
       newChat: () => void navigate('/chat'),
+      closeTabOrWindow: async () => {
+        const { activeTabId } = useDesktopTabsStore.getState();
+        if (activeTabId) closeTab(activeTabId);
+        else await closeWindow();
+      },
       openSettings: () => useSettingsDialogStore.getState().openSettings(),
       reload: () => window.location.reload(),
       setZoom: async (scale) => {
@@ -49,5 +58,5 @@ export function useDesktopMenu(): void {
       cancelled = true;
       unlisten?.();
     };
-  }, [navigate]);
+  }, [navigate, closeTab]);
 }

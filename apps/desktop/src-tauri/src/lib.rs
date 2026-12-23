@@ -133,6 +133,8 @@ fn handle_menu_event(app: &tauri::AppHandle, id: &str) {
     };
     match id {
         "new" => emit("menu-new", ""),
+        // The frontend closes the open content tab, or hides the window on the Start tab.
+        "close" => emit("menu-close", ""),
         "settings" => emit("menu-settings", ""),
         "reload" => emit("menu-reload", ""),
         "zoom_in" => emit("menu-zoom", "in"),
@@ -230,7 +232,7 @@ pub fn run() {
                     &[
                         &MenuItem::with_id(app, "new", "Neuer Text", true, Some("CmdOrCtrl+N"))?,
                         &PredefinedMenuItem::separator(app)?,
-                        &PredefinedMenuItem::close_window(app, Some("Fenster schließen"))?,
+                        &MenuItem::with_id(app, "close", "Schließen", true, Some("CmdOrCtrl+W"))?,
                     ],
                 )?;
 
@@ -244,7 +246,7 @@ pub fn run() {
                         &PredefinedMenuItem::separator(app)?,
                         &MenuItem::with_id(app, "settings", "Einstellungen...", true, Some("CmdOrCtrl+,"))?,
                         &PredefinedMenuItem::separator(app)?,
-                        &PredefinedMenuItem::close_window(app, Some("Schließen"))?,
+                        &MenuItem::with_id(app, "close", "Schließen", true, Some("CmdOrCtrl+W"))?,
                         &PredefinedMenuItem::quit(app, Some("Beenden"))?,
                     ],
                 )?;

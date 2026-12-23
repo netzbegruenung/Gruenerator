@@ -471,7 +471,7 @@ const LoginPage = ({
   return (
     <>
       <div className="lp-page-sunrise" aria-hidden="true" />
-      <DesktopTitlebar tabs={false} />
+      <DesktopTitlebar />
 
       <section className="lp-hero">
         <div className="lp-topbar">

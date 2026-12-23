@@ -15,7 +15,7 @@ import { useEffect, useMemo, useCallback, useRef, useState, memo, lazy, Suspense
 import { type IconType } from 'react-icons';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
-import { getFavouriteItemsById } from '../../../config/sidebarFavouritesConfig';
+import { getFavouriteItemsById, getMoreMenuItems } from '../../../config/sidebarFavouritesConfig';
 import { useCanSeeSites } from '../../../config/sitesGate';
 import { useUserAgents } from '../../../features/agents/api';
 import { useNotebookCollections } from '../../../features/auth/hooks/useProfileData';
@@ -58,6 +58,7 @@ import {
   PiStarFill,
 } from '@/config/shellIcons.generated';
 import { cn } from '@/utils/cn';
+import { isMacDesktop } from '@/utils/platform';
 import { isWorkplaceSurface, startTabLink } from '@/utils/startpage';
 import '../../../assets/styles/components/layout/sidebar.css';
 
@@ -67,12 +68,11 @@ const GlobalSearchDialog = lazy(() => import('../../../features/global-search/Gl
 
 interface SidebarProps {
   isDesktop?: boolean;
-  onNavigate?: (path: string, title: string) => void;
   /** The rail is slid off-screen (`.sidebar-hidden`) while closed: take it out of tab order and AT. */
   railHidden?: boolean;
 }
 
-const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarProps) => {
+const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { isOpen, close, open, toggle, forceExpanded } = useSidebarStore();
@@ -203,15 +203,11 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
   );
 
   const handleLinkClick = useCallback(
-    (path: string, title: string = '') => {
-      if (onNavigate) {
-        onNavigate(path, title);
-      } else {
-        void navigate(path);
-      }
+    (path: string) => {
+      void navigate(path);
       close();
     },
-    [navigate, close, onNavigate]
+    [navigate, close]
   );
 
   const handleChatClick = useCallback(() => {
@@ -221,12 +217,8 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
     if (location.pathname === '/chat') {
       return;
     }
-    if (onNavigate) {
-      onNavigate('/chat', 'Chat');
-    } else {
-      void navigate('/chat');
-    }
-  }, [navigate, onNavigate, location.pathname]);
+    void navigate('/chat');
+  }, [navigate, location.pathname]);
 
   const handleMouseLeave = useCallback(
     (e: React.MouseEvent) => {
@@ -274,6 +266,19 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
     (item) =>
       !START_IDS.includes(item.id) && item.id !== 'startseite' && item.id !== 'grueneratoren'
   );
+  // The desktop app lists what the web keeps in the „Mehr“ menu.
+  const isAdmin = user?.is_admin === true;
+  const areaItems = useMemo<MenuItemType[]>(
+    () =>
+      isDesktop
+        ? getMoreMenuItems({ canSeeSites, isAdmin }).map((item) => ({
+            ...item,
+            description: item.title,
+            activePaths: [item.path],
+          }))
+        : [],
+    [isDesktop, canSeeSites, isAdmin]
+  );
   // The Chat logo is a filled mark with air around it: a touch larger (and
   // square, its own size is 1.1em × 1.1em) so it weighs like the outline icons.
   const navIconClass = (item: MenuItemType) =>
@@ -292,9 +297,7 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
     ) : isDesktop ? (
       <NavTooltip key={item.id} label={item.title} collapsed={!sidebarExpanded}>
         <button
-          onClick={() =>
-            item.id === 'chat' ? handleChatClick() : handleLinkClick(item.path!, item.title)
-          }
+          onClick={() => (item.id === 'chat' ? handleChatClick() : handleLinkClick(item.path!))}
           className={menuLinkClass(
             isActive(item.path!, item.activePaths, item.activeQuery, item.exactActivePaths),
             false,
@@ -332,9 +335,7 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
             ? 'page'
             : undefined
         }
-        onClick={() =>
-          item.id === 'chat' ? handleChatClick() : handleLinkClick(item.path!, item.title)
-        }
+        onClick={() => (item.id === 'chat' ? handleChatClick() : handleLinkClick(item.path!))}
       >
         {item.icon && <item.icon aria-hidden="true" className={navIconClass(item)} />}
         <span className={titleClass}>{item.title}</span>
@@ -352,8 +353,8 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
       {/* Logo - desktop (Tauri) only */}
       {isDesktop && (
         <button
-          className="flex items-center gap-3 py-3 px-4 m-0 bg-transparent border-none rounded-none cursor-pointer transition-colors w-full border-b border-grey-200 dark:border-grey-700 hover:bg-hover-alt"
-          onClick={() => handleLinkClick('/', 'Start')}
+          className="flex shrink-0 items-center gap-3 py-2 px-3 m-0 bg-transparent border-none rounded-md cursor-pointer transition-colors w-full hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+          onClick={() => handleLinkClick('/')}
           type="button"
           title="Zur Startseite"
         >
@@ -416,7 +417,7 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
               <Link
                 to={startTabLink('chat')}
                 className="mr-auto flex min-w-0 items-center"
-                onClick={() => handleLinkClick(startTabLink('chat'), 'Start')}
+                onClick={() => handleLinkClick(startTabLink('chat'))}
               >
                 <img
                   src="/images/gruenerator_logo_gruen.svg"
@@ -510,10 +511,15 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
           <div className="flex flex-col gap-0 p-0">{restItems.map(renderNavItem)}</div>
         )}
 
+        {areaItems.length > 0 && (
+          <div className="flex flex-col gap-0 p-0">{areaItems.map(renderNavItem)}</div>
+        )}
+
         {/* Favourites: what was starred here or on a tile, also in the collapsed rail */}
         <SidebarFavourites
           isOpen={isOpen}
           isDesktop={isDesktop}
+          listed={areaItems}
           onLinkClick={handleLinkClick}
           isActive={isActive}
           forceExpanded={forceExpanded}
@@ -532,12 +538,14 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
         )}
 
         {/* Everything else, each row with its star */}
-        <SidebarMoreMenu
-          openRef={moreMenuOpenRef}
-          titleClass={titleClass}
-          collapsed={!sidebarExpanded}
-          onNavigate={handleLinkClick}
-        />
+        {!isDesktop && (
+          <SidebarMoreMenu
+            openRef={moreMenuOpenRef}
+            titleClass={titleClass}
+            collapsed={!sidebarExpanded}
+            onNavigate={handleLinkClick}
+          />
+        )}
       </nav>
 
       {/* Scroll region: chat threads */}
@@ -586,7 +594,7 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
           <Link
             to="/impressum"
             className="hover:text-primary-500 hover:underline transition-colors"
-            onClick={() => handleLinkClick('/impressum', 'Impressum')}
+            onClick={() => handleLinkClick('/impressum')}
           >
             Impressum
           </Link>
@@ -595,7 +603,7 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
           <Link
             to="/datenschutz"
             className="hover:text-primary-500 hover:underline transition-colors"
-            onClick={() => handleLinkClick('/datenschutz', 'Datenschutz')}
+            onClick={() => handleLinkClick('/datenschutz')}
           >
             Datenschutz
           </Link>
@@ -655,11 +663,15 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
                   ? 'supports-[backdrop-filter]:bg-background/70 backdrop-blur-2xl'
                   : 'supports-[backdrop-filter]:bg-background/70 backdrop-blur-xl'),
             !isDesktop && sidebarExpanded && 'md:w-[288px]',
-            // Tauri desktop mode — keep native bar background, no blur
+            // Desktop app: the page's background runs behind the collapsed rail and the
+            // window's top edge; opened, the rail lies over the page and needs its glass.
+            isDesktop && 'px-2',
+            isDesktop && isMacDesktop() && 'pt-10',
+            isDesktop && !sidebarExpanded && 'w-[72px]',
             isDesktop &&
-              'top-[var(--titlebar-height)] h-[calc(100dvh-var(--titlebar-height))] bg-[var(--bar-background)]',
-            isDesktop && !isOpen && 'w-16',
-            isDesktop && isOpen && 'w-[220px]'
+              sidebarExpanded &&
+              'w-[236px] bg-background/85 supports-[backdrop-filter]:bg-background/70 backdrop-blur-xl',
+            isDesktop && railHidden && 'hidden'
           )}
           aria-label="Hauptnavigation"
           // Slid off-screen at width 0 while closed (.sidebar-hidden): without
@@ -678,19 +690,24 @@ const Sidebar = ({ isDesktop = false, onNavigate, railHidden = false }: SidebarP
 const SidebarFavourites = memo(function SidebarFavourites({
   isOpen,
   isDesktop,
+  listed,
   onLinkClick,
   isActive,
   forceExpanded,
 }: {
   isOpen: boolean;
   isDesktop: boolean;
+  /** Entries the sidebar shows anyway: a star on them must not list them twice. */
+  listed: MenuItemType[];
   onLinkClick: (path: string, title: string) => void;
   isActive: (path: string, activePaths?: string[], activeQuery?: Record<string, string>) => boolean;
   forceExpanded: boolean;
 }) {
   const favouriteIds = useSidebarFavouritesStore((s) => s.favouriteIds);
   const removeFavourite = useSidebarFavouritesStore((s) => s.removeFavourite);
-  const configItems = getFavouriteItemsById(favouriteIds);
+  const configItems = getFavouriteItemsById(favouriteIds).filter(
+    (item) => !listed.some(({ id }) => id === item.id)
+  );
   // Projekte in den Favoriten (`projekt:<id>`): aufgelöst über die eigene
   // Projektliste (dieselbe Abfrage wie der Projekte-Abschnitt). Ein Projekt,
   // das man verlassen hat oder das gelöscht ist, fällt still heraus.

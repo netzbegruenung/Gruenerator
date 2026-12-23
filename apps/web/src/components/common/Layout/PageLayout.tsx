@@ -1,9 +1,17 @@
-import { type JSX, useEffect, Suspense, lazy, useState, type ReactNode, useCallback } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  type CSSProperties,
+  type JSX,
+  useEffect,
+  Suspense,
+  lazy,
+  useState,
+  type ReactNode,
+} from 'react';
+import { useLocation } from 'react-router-dom';
 
-import { useDesktopTabsStore } from '../../../stores/desktopTabsStore';
+import { contentTabId, useDesktopTabsStore } from '../../../stores/desktopTabsStore';
 import useSidebarStore from '../../../stores/sidebarStore';
-import { isDesktopApp } from '../../../utils/platform';
+import { hasDesktopTitlebar, isDesktopApp, isInlineEmbed } from '../../../utils/platform';
 import { Sidebar } from '../../layout/Sidebar';
 import SidebarToggle from '../../layout/SidebarToggle';
 
@@ -18,6 +26,8 @@ const DesktopTitlebar = lazy(() => import('../../layout/DesktopTitlebar/DesktopT
 const UpdateNotification = lazy(
   () => import('../../desktop/UpdateNotification/UpdateNotification')
 );
+
+const NO_TITLEBAR_STYLE = { '--titlebar-height': '0px' } as CSSProperties;
 
 interface PageLayoutProps {
   children: ReactNode;
@@ -36,10 +46,9 @@ const PageLayout = ({
   const sidebarOpen = useSidebarStore((state) => state.isOpen);
   const hideAppSidebar = useSidebarStore((state) => state.hideAppSidebar);
   const hideAppHeader = useSidebarStore((state) => state.hideAppHeader);
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   const isHomePage = pathname === '/';
-  const { createTab, navigateTab, activeTabId } = useDesktopTabsStore();
+  const hasTabs = useDesktopTabsStore((state) => state.tabs.length > 0);
 
   useEffect(() => {
     const footerTimeout = setTimeout(() => {
@@ -49,27 +58,6 @@ const PageLayout = ({
     return () => clearTimeout(footerTimeout);
   }, []);
 
-  const handleDesktopNavigation = useCallback(
-    (path: string, title: string) => {
-      // Compare against the ACTUAL current URL, not the stored tab route — the
-      // tab's route can go stale when navigation happens outside the sidebar
-      // (e.g. opening a document via a link), which would otherwise make a
-      // sidebar click a no-op (clicking "Workplace" from a doc did nothing).
-      if (pathname !== path) {
-        // Navigate WITHIN the current tab. New tabs are opened only manually
-        // (the "+" button / ⌘T); sidebar navigation must not spawn one each
-        // time, or every click piles up another tab.
-        if (activeTabId) {
-          navigateTab(activeTabId, path, title);
-        } else {
-          createTab(path, title);
-        }
-        void navigate(path);
-      }
-    },
-    [pathname, activeTabId, navigateTab, createTab, navigate]
-  );
-
   if (layoutMode === 'noChrome') {
     return (
       <main id="main-content" className="min-h-dvh">
@@ -78,13 +66,18 @@ const PageLayout = ({
     );
   }
 
-  const isDesktop = isDesktopApp();
-
-  if (isDesktop) {
+  // The chat's docked preview iframe shows a bare page, like on the web.
+  if (isDesktopApp() && !isInlineEmbed()) {
+    const inContentTab = contentTabId(pathname) !== null;
+    // From the path, not only the store: the store follows one render later.
+    const showTabs = hasTabs || inContentTab;
     return (
-      <div className="desktop-layout">
+      <div
+        className="desktop-layout"
+        style={hasDesktopTitlebar(showTabs) ? undefined : NO_TITLEBAR_STYLE}
+      >
         <Suspense fallback={null}>
-          <DesktopTitlebar />
+          <DesktopTitlebar tabs={showTabs} besideSidebar={!inContentTab} />
         </Suspense>
         <Suspense fallback={null}>
           <UpdateNotification />
@@ -93,10 +86,16 @@ const PageLayout = ({
             at the app root (App.tsx), wrapping all routes — not here, which
             would re-mount on every navigation. */}
         <div className="desktop-content-area">
-          <Sidebar isDesktop={true} onNavigate={handleDesktopNavigation} />
+          {/* A content tab is only the editor. The sidebar stays mounted for ⌘K. */}
+          <Sidebar isDesktop railHidden={inContentTab} />
           <main
             id="main-content"
-            className="ml-14 min-h-[calc(100vh-var(--titlebar-height))] min-w-0 flex-1 flex flex-col items-stretch transition-[margin-left] duration-200"
+            className={cn(
+              'min-w-0 flex-1',
+              inContentTab
+                ? 'relative h-[var(--editor-height)] overflow-y-auto'
+                : 'desktop-rail-main ml-[var(--desktop-rail-width)] min-h-[var(--editor-height)] flex flex-col items-stretch'
+            )}
           >
             {children}
           </main>
