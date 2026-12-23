@@ -1,10 +1,10 @@
 /**
  * Desktop Secure Storage Wrapper
  *
- * Uses Tauri's store plugin for secure token storage on desktop.
- * Falls back to localStorage when not running in Tauri (for development).
+ * The desktop app keeps the session in a file it alone picks (`session.rs`); the page
+ * hands over contents, never a path. Outside Tauri (for development) it is localStorage.
  *
- * The store file is saved in the app's data directory:
+ * The file is `auth.json` in the app's data directory:
  * - macOS: ~/Library/Application Support/de.gruenerator.desktop/
  * - Windows: %APPDATA%/de.gruenerator.desktop/
  * - Linux: ~/.local/share/de.gruenerator.desktop/
@@ -13,24 +13,7 @@
  * plus the user and a hard-expiry timestamp.
  */
 
-import { type Store, type StoreOptions } from '@tauri-apps/plugin-store';
-
 import { isDesktopApp } from './platform';
-
-interface TauriStoreModule {
-  Store: {
-    load(path: string, options?: StoreOptions): Promise<Store>;
-    new (): Store;
-  };
-}
-
-const STORE_NAME = 'auth.json';
-const ACCESS_TOKEN_KEY = 'access_token';
-// Legacy key — no longer written (bearer model has no refresh token). Still
-// cleared on logout so old installs don't keep a stale refresh token around.
-const REFRESH_TOKEN_KEY = 'refresh_token';
-const USER_KEY = 'user';
-const TOKEN_EXPIRY_KEY = 'token_expiry';
 
 interface StoredUser {
   id: string;
@@ -42,16 +25,21 @@ interface StoredUser {
   [key: string]: unknown;
 }
 
+/** The file's keys, see `Session` in `session.rs`. */
+interface SessionFile {
+  access_token: string | null;
+  user: StoredUser | null;
+  /** ms epoch */
+  token_expiry: number | null;
+}
+
 interface StoredSession {
   token: string | null;
   /** Hard expiry (ms epoch), or null if none stored. */
   expiry: number | null;
 }
 
-let storeInstance: Store | null = null;
-let storeLoadFailed = false;
-
-// Every request needs the token, and each store read is a round trip to the Tauri
+// Every request needs the token, and each read of the file is a round trip to the Tauri
 // process. Set by the first read that finds a token and by every save and clear.
 let session: StoredSession | null = null;
 let pendingRead: Promise<StoredSession> | null = null;
@@ -62,40 +50,9 @@ function setSession(next: StoredSession): void {
   pendingRead = null;
 }
 
-/**
- * Get or create the Tauri store instance
- */
-async function getStore(): Promise<Store | null> {
-  if (!isDesktopApp()) {
-    return null;
-  }
-
-  // Don't retry if we already know it failed
-  if (storeLoadFailed) {
-    return null;
-  }
-
-  if (storeInstance) {
-    return storeInstance;
-  }
-
-  try {
-    // Dynamic import with error handling for when module doesn't exist
-    const storeModule = (await import('@tauri-apps/plugin-store').catch(
-      () => null
-    )) as TauriStoreModule | null;
-    if (!storeModule || !storeModule.Store) {
-      console.warn('[SecureStorage] Tauri store plugin not available');
-      storeLoadFailed = true;
-      return null;
-    }
-    storeInstance = await storeModule.Store.load(STORE_NAME);
-    return storeInstance;
-  } catch (error) {
-    console.error('[SecureStorage] Failed to load Tauri store:', error);
-    storeLoadFailed = true;
-    return null;
-  }
+async function loadFile(): Promise<SessionFile | null> {
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<SessionFile | null>('session_load');
 }
 
 /**
@@ -116,17 +73,17 @@ export async function saveSession(
 
   if (isDesktopApp()) {
     try {
-      const store = await getStore();
-      if (store) {
-        await store.set(ACCESS_TOKEN_KEY, token);
-        if (user) await store.set(USER_KEY, user);
-        if (hasExpiry) await store.set(TOKEN_EXPIRY_KEY, expiryMs);
-        await store.save();
-        return;
-      }
+      const { invoke } = await import('@tauri-apps/api/core');
+      const file: SessionFile = {
+        access_token: token,
+        user: user ?? null,
+        token_expiry: hasExpiry ? expiryMs : null,
+      };
+      await invoke('session_save', { session: file });
     } catch (error) {
-      console.error('[SecureStorage] Failed to save session to Tauri store:', error);
+      console.error('[SecureStorage] Failed to save session:', error);
     }
+    return;
   }
 
   localStorage.setItem('gruenerator_access_token', token);
@@ -141,16 +98,11 @@ export async function saveSession(
 async function readSession(): Promise<StoredSession> {
   if (isDesktopApp()) {
     try {
-      const store = await getStore();
-      if (store) {
-        const [token, expiry] = await Promise.all([
-          store.get<string>(ACCESS_TOKEN_KEY),
-          store.get<number>(TOKEN_EXPIRY_KEY),
-        ]);
-        return { token: token || null, expiry: expiry || null };
-      }
+      const file = await loadFile();
+      return { token: file?.access_token || null, expiry: file?.token_expiry || null };
     } catch (error) {
-      console.error('[SecureStorage] Failed to read session from Tauri store:', error);
+      console.error('[SecureStorage] Failed to read session:', error);
+      return { token: null, expiry: null };
     }
   }
 
@@ -185,13 +137,10 @@ export async function getStoredSession(): Promise<StoredSession> {
 export async function getStoredUser(): Promise<StoredUser | null> {
   if (isDesktopApp()) {
     try {
-      const store = await getStore();
-      if (store) {
-        const user = (await store.get(USER_KEY)) as StoredUser | undefined;
-        return user || null;
-      }
+      return (await loadFile())?.user ?? null;
     } catch (error) {
-      console.error('[SecureStorage] Failed to get user from Tauri store:', error);
+      console.error('[SecureStorage] Failed to read user:', error);
+      return null;
     }
   }
 
@@ -215,19 +164,12 @@ export async function clearTokens(): Promise<void> {
 
   if (isDesktopApp()) {
     try {
-      const store = await getStore();
-      if (store) {
-        await store.delete(ACCESS_TOKEN_KEY);
-        await store.delete(REFRESH_TOKEN_KEY);
-        await store.delete(USER_KEY);
-        await store.delete(TOKEN_EXPIRY_KEY);
-        await store.save();
-        console.log('[SecureStorage] Tokens cleared from Tauri store');
-        return;
-      }
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('session_clear');
     } catch (error) {
-      console.error('[SecureStorage] Failed to clear Tauri store:', error);
+      console.error('[SecureStorage] Failed to clear session:', error);
     }
+    return;
   }
 
   // Fallback to localStorage

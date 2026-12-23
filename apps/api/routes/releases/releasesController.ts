@@ -93,10 +93,14 @@ async function fetchReleases(): Promise<GithubRelease[]> {
   }
 }
 
-const latestStable = (releases: GithubRelease[]): GithubRelease | null =>
-  releases.find((r) => !r.draft && !r.prerelease) ?? null;
-const latestBeta = (releases: GithubRelease[]): GithubRelease | null =>
-  releases.find((r) => !r.draft && r.prerelease) ?? null;
+// The repository can also hold releases that are not the desktop app.
+const isDesktopRelease = (r: GithubRelease): boolean =>
+  !r.draft && r.tag_name.startsWith('desktop-v');
+
+export const latestStable = (releases: GithubRelease[]): GithubRelease | null =>
+  releases.find((r) => isDesktopRelease(r) && !r.prerelease) ?? null;
+export const latestBeta = (releases: GithubRelease[]): GithubRelease | null =>
+  releases.find((r) => isDesktopRelease(r) && r.prerelease) ?? null;
 
 // --- Per-channel download manifest -----------------------------------------
 // Map end-user installer assets (macOS DMGs, Linux AppImage/deb — not the

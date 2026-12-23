@@ -5,7 +5,7 @@ vi.mock('../../utils/redis/jsonCache.js', () => ({
   setCachedJson: vi.fn(async () => undefined),
 }));
 
-import { buildUpdaterConfig } from './releasesController.js';
+import { buildUpdaterConfig, latestBeta, latestStable } from './releasesController.js';
 
 const url = (name: string) => `https://github.example/download/${name}`;
 
@@ -43,6 +43,23 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
 });
 afterEach(() => vi.unstubAllGlobals());
+
+describe('latestStable and latestBeta', () => {
+  it('see published desktop releases only', () => {
+    const tagged = (tag_name: string, extra = {}) => ({ ...release([]), tag_name, ...extra });
+    const releases = [
+      tagged('v9.0.0'),
+      tagged('mobile-v2.0.0', { prerelease: true }),
+      tagged('desktop-v1.5.0', { draft: true }),
+      tagged('desktop-v1.4.0-beta.1', { prerelease: true }),
+      tagged('desktop-v1.3.0'),
+    ];
+
+    expect(latestStable(releases)?.tag_name).toBe('desktop-v1.3.0');
+    expect(latestBeta(releases)?.tag_name).toBe('desktop-v1.4.0-beta.1');
+    expect(latestStable(releases.slice(0, 2))).toBeNull();
+  });
+});
 
 describe('buildUpdaterConfig', () => {
   it('gives every installer kind its own artifact', async () => {

@@ -52,6 +52,10 @@ fn serve(clicks: Arc<std::sync::atomic::AtomicUsize>) -> String {
                         head = format!("302 Found\r\nLocation: {elsewhere}/zweite");
                         String::new()
                     }
+                    "/heraus" => {
+                        head = format!("302 Found\r\nLocation: {elsewhere}/geklickt");
+                        String::new()
+                    }
                     "/lang" => format!("<main>{}</main>", (1..=120).map(|i| format!("<p>Absatz {i}</p>")).collect::<String>()),
                     _ => CALENDAR.into(),
                 };
@@ -132,6 +136,21 @@ fn only_web_addresses_have_a_site() {
 }
 
 #[test]
+fn dialogs_show_foreign_text_on_one_plain_line() {
+    assert_eq!(plain("Weiter\n\nAlles\u{202e} gut\u{200b}\t!", 50), "Weiter Alles gut !");
+    assert_eq!(plain("abcdef", 4), "abcd … (und 2 weitere Zeichen)");
+    assert_eq!(shown("https://bücher.de/a\nb?q=ü"), "https://xn--bcher-kva.de/ab?q=%C3%BC");
+}
+
+#[test]
+fn parameters_and_credentials_count_as_data() {
+    assert_eq!(carries_data("https://a.de/x#y"), None);
+    for url in ["https://a.de/?x=1", "https://name@a.de/", "https://a.de/?"] {
+        assert!(carries_data(url).is_some(), "{url}");
+    }
+}
+
+#[test]
 fn an_observation_stays_within_its_limits() {
     let elements = (0..200)
         .map(|i| Element { backend_id: i, role: "text".into(), name: "ä".repeat(240), href: None })
@@ -182,11 +201,39 @@ async fn a_refusal_holds_and_nothing_is_clicked() {
         assert_eq!(run.step(id, click(&seen, "Nächste Woche")).await["status"], "denied");
     }
     assert_eq!((page.clicks(), page.questions()), (0, 2));
-    // Weiterleitung auf eine nicht freigegebene Website: geöffnet, aber nicht gelesen.
-    let elsewhere = run.step("4", navigate(format!("{}/weiter", page.base))).await;
-    assert_eq!(elsewhere["status"], "denied");
+    // Weiterleitung auf eine nicht freigegebene Website: sie wird nicht einmal angefragt.
+    let elsewhere = run.step("4", navigate(format!("{}/heraus", page.base))).await;
+    assert_eq!(elsewhere["status"], "denied", "{elsewhere}");
     assert!(elsewhere["elements"].is_null());
+    assert_eq!((page.clicks(), page.questions()), (0, 3));
     assert_eq!(run.step("5", navigate("file:///etc/hosts".into())).await["status"], "denied");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "startet Chrome"]
+async fn an_approved_redirect_is_followed() {
+    let (page, run) = start(|_| true).await;
+    let seen = run.step("1", navigate(format!("{}/weiter", page.base))).await;
+    assert_eq!(seen["elements"][0]["text"], "Zweite Seite", "{seen}");
+    assert_eq!(page.questions(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "startet Chrome"]
+async fn a_new_address_with_parameters_is_shown_first() {
+    let (page, run) = start(|q| !matches!(q, Question::OpenAddress { url, .. } if url.ends_with("?b"))).await;
+    // Die erste Adresse steht schon im Dialog zur Website, danach fragt jede neue einmal.
+    for (id, path, status, questions) in [
+        ("1", "/?a", "observed", 1),
+        ("2", "/?a#x", "observed", 1),
+        ("3", "/lang", "observed", 1),
+        ("4", "/?b", "denied", 2),
+        ("5", "/?b", "denied", 2),
+        ("6", "/?c", "observed", 3),
+    ] {
+        let seen = run.step(id, navigate(format!("{}{path}", page.base))).await;
+        assert_eq!((seen["status"].as_str(), page.questions()), (Some(status), questions), "{path}: {seen}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

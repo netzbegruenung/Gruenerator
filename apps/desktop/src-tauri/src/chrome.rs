@@ -6,8 +6,11 @@
 //!
 //! Die App öffnet einen eigenen Tab und spricht nur mit diesem. Was hier an
 //! Protokollbefehlen steht, ist alles, was der Chat auslösen kann.
+//!
+//! Chrome legt der App jeden Seitenaufruf des Tabs vor, auch jede Weiterleitung.
+//! Eine Website, die nicht freigegeben ist, wird gar nicht erst angefragt.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -17,6 +20,7 @@ use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
 use tokio::sync::{mpsc, oneshot};
 use tokio_tungstenite::tungstenite::{protocol::WebSocketConfig, Message};
+use url::Url;
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(15);
 /// Die Person muss die Nachfrage in Chrome erst sehen und bestätigen.
@@ -29,7 +33,46 @@ const NOT_ENABLED: &str = "Chrome ist noch nicht freigegeben. Öffne in Chrome d
 
 type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<Result<Value, String>>>>>;
 
+/// Ein Seitenaufruf, den die App angehalten hat.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Blocked {
+    pub url: String,
+    pub method: String,
+}
+
+/// Welche Websites der Tab laden darf.
+#[derive(Default)]
+struct Gate {
+    /// Der Hauptrahmen des Tabs trägt dieselbe Kennung wie der Tab. Eingebettete Rahmen laufen durch.
+    tab: String,
+    allowed: HashSet<String>,
+    blocked: Option<Blocked>,
+}
+
+impl Gate {
+    /// Die Antwort auf einen angehaltenen Aufruf. „Aborted“ lässt die bisherige Seite stehen.
+    fn answer(&mut self, event: &Value) -> Option<Value> {
+        if event["method"] != "Fetch.requestPaused" {
+            return None;
+        }
+        let paused = &event["params"];
+        let url = paused["request"]["url"].as_str().unwrap_or_default();
+        let allowed = web_origin(url).is_some_and(|origin| self.allowed.contains(&origin));
+        let (method, mut params) = if allowed || paused["frameId"] != self.tab.as_str() {
+            ("Fetch.continueRequest", json!({}))
+        } else {
+            let method = paused["request"]["method"].as_str().unwrap_or_default();
+            self.blocked = Some(Blocked { url: url.into(), method: method.into() });
+            ("Fetch.failRequest", json!({ "errorReason": "Aborted" }))
+        };
+        params["requestId"] = paused["requestId"].clone();
+        // Auf die Kennung 0 wartet niemand.
+        Some(json!({ "id": 0, "sessionId": event["sessionId"], "method": method, "params": params }))
+    }
+}
+
 struct Cdp {
+    gate: Arc<Mutex<Gate>>,
     outgoing: mpsc::UnboundedSender<Message>,
     pending: Pending,
     next_id: AtomicU64,
@@ -60,6 +103,8 @@ impl Cdp {
         let (outgoing, mut queue) = mpsc::unbounded_channel::<Message>();
         let pending: Pending = Arc::default();
         let waiting = pending.clone();
+        let gate: Arc<Mutex<Gate>> = Arc::default();
+        let guard = gate.clone();
         let task = tokio::spawn(async move {
             loop {
                 tokio::select! {
@@ -68,7 +113,11 @@ impl Cdp {
                         None => break,
                     },
                     frame = socket.next() => match frame {
-                        Some(Ok(Message::Text(text))) => deliver(&waiting, text.as_str()),
+                        Some(Ok(Message::Text(text))) => {
+                            if let Some(answer) = deliver(&waiting, &guard, text.as_str()) {
+                                if socket.send(Message::text(answer.to_string())).await.is_err() { break }
+                            }
+                        }
                         Some(Ok(_)) => {}
                         _ => break,
                     },
@@ -79,7 +128,7 @@ impl Cdp {
             drop(queue);
             waiting.lock().unwrap().clear();
         });
-        Ok(Self { outgoing, pending, next_id: AtomicU64::new(1), task })
+        Ok(Self { gate, outgoing, pending, next_id: AtomicU64::new(1), task })
     }
 
     async fn call(&self, session: Option<&str>, method: &str, params: Value) -> Result<Value, String> {
@@ -105,14 +154,22 @@ impl Cdp {
     }
 }
 
-fn deliver(pending: &Pending, text: &str) {
-    let Ok(mut message) = serde_json::from_str::<Value>(text) else { return };
-    let Some(id) = message["id"].as_u64() else { return };
-    let Some(reply) = pending.lock().unwrap().remove(&id) else { return };
+/// Gibt eine Antwort an den Aufruf, der darauf wartet. Für ein Ereignis kommt zurück, was Chrome hören muss.
+fn deliver(pending: &Pending, gate: &Mutex<Gate>, text: &str) -> Option<Value> {
+    let mut message = serde_json::from_str::<Value>(text).ok()?;
+    let Some(id) = message["id"].as_u64() else { return gate.lock().unwrap().answer(&message) };
+    let reply = pending.lock().unwrap().remove(&id)?;
     let _ = reply.send(match message["error"]["message"].as_str() {
         Some(error) => Err(error.to_string()),
         None => Ok(message["result"].take()),
     });
+    None
+}
+
+/// Schema, Host und Port einer Webseite, sonst nichts.
+pub fn web_origin(url: &str) -> Option<String> {
+    let url = Url::parse(url).ok().filter(|u| matches!(u.scheme(), "http" | "https"))?;
+    Some(url.origin().ascii_serialization())
 }
 
 /// Die geladene Seite: `loader_id` wechselt mit jedem neuen Dokument.
@@ -157,9 +214,25 @@ impl ChromeTab {
             .call(None, "Target.attachToTarget", json!({ "targetId": target["targetId"], "flatten": true }))
             .await?;
         let session = attached["sessionId"].as_str().ok_or("Chrome hat keinen Tab geöffnet.")?.to_string();
+        cdp.gate.lock().unwrap().tab = target["targetId"].as_str().unwrap_or_default().to_string();
         let tab = Self { cdp, session };
         tab.call("Page.enable", json!({})).await?;
+        tab.call("Fetch.enable", json!({ "patterns": [{ "urlPattern": "*", "resourceType": "Document" }] })).await?;
         Ok(tab)
+    }
+
+    /// Ab jetzt darf der Tab Seiten dieser Website laden.
+    pub fn allow(&self, origin: String) {
+        self.cdp.gate.lock().unwrap().allowed.insert(origin);
+    }
+
+    pub fn allows(&self, origin: &str) -> bool {
+        self.cdp.gate.lock().unwrap().allowed.contains(origin)
+    }
+
+    /// Der letzte angehaltene Aufruf, höchstens einmal.
+    pub fn take_blocked(&self) -> Option<Blocked> {
+        self.cdp.gate.lock().unwrap().blocked.take()
     }
 
     async fn call(&self, method: &str, params: Value) -> Result<Value, String> {
@@ -176,9 +249,10 @@ impl ChromeTab {
     }
 
     pub async fn navigate(&self, url: &str) -> Result<(), String> {
+        self.take_blocked();
         let result = self.call("Page.navigate", json!({ "url": url })).await?;
         match result["errorText"].as_str() {
-            // Ein Download bricht die Navigation ab, die alte Seite bleibt stehen.
+            // Ein Download oder ein angehaltener Aufruf bricht die Navigation ab, die alte Seite bleibt stehen.
             None | Some("") | Some("net::ERR_ABORTED") => Ok(()),
             Some(error) => Err(format!("Die Seite lädt nicht ({error}).")),
         }
@@ -225,6 +299,7 @@ impl ChromeTab {
 
     /// Klickt genau dieses Element, unabhängig davon, was an seiner Stelle darüber liegt.
     pub async fn click(&self, element: &Element) -> Result<(), String> {
+        self.take_blocked();
         let node = self.call("DOM.resolveNode", json!({ "backendNodeId": element.backend_id })).await?;
         self.call(
             "Runtime.callFunctionOn",
@@ -360,6 +435,26 @@ mod tests {
 
     fn lines(nodes: &[Value]) -> Vec<String> {
         outline(nodes).iter().map(|e| format!("{}: {}", e.role, e.name)).collect()
+    }
+
+    #[test]
+    fn only_allowed_websites_are_requested() {
+        let mut gate = Gate { tab: "tab".into(), ..Gate::default() };
+        gate.allowed.insert("https://a.de".into());
+        let mut ask = |frame: &str, url: &str| {
+            let event = json!({
+                "method": "Fetch.requestPaused", "sessionId": "s",
+                "params": { "requestId": "r", "frameId": frame, "request": { "url": url, "method": "GET" } },
+            });
+            let answer = gate.answer(&event).unwrap();
+            assert_eq!((&answer["sessionId"], &answer["params"]["requestId"]), (&json!("s"), &json!("r")));
+            (answer["method"] == "Fetch.continueRequest", gate.blocked.take().map(|b| b.url))
+        };
+        assert_eq!(ask("tab", "https://a.de/x"), (true, None));
+        assert_eq!(ask("tab", "https://a.de.b.de/"), (false, Some("https://a.de.b.de/".into())));
+        assert_eq!(ask("tab", "http://a.de/"), (false, Some("http://a.de/".into())));
+        assert_eq!(ask("embedded", "https://b.de/"), (true, None));
+        assert_eq!(gate.answer(&json!({ "method": "Page.loadEventFired" })), None);
     }
 
     #[test]
