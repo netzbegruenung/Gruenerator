@@ -11,10 +11,8 @@ import {
 } from '@gruenerator/chat';
 import {
   CollabUnavailable,
-  useCollaboration,
   useCollaborators,
   useDelayedConnectionStatus,
-  useSyncGate,
   getAuthErrorMessage,
 } from '@gruenerator/collab';
 import {
@@ -112,6 +110,7 @@ import { getOrCreateGuestIdentity } from './guestIdentity';
 import { blockLines, detectRecipient, stripDetectedBlocks } from './letterDetection';
 import { PdfExportDialog, type PdfExportSubmit } from './PdfExportDialog';
 import { type BlogArticleDraft, PublishToBlogDialog } from './PublishToBlogDialog';
+import { useDocSession } from './useDocSession';
 
 import type { LetterheadChoice } from './LetterheadChooser';
 import type { Block, BlockNoteEditor } from '@blocknote/core';
@@ -334,7 +333,7 @@ function EditorContent() {
   const [versionsPortalTarget, setVersionsPortalTarget] = useState<HTMLElement | null>(null);
 
   const collabConfig = useCollaborationConfig();
-  const { ydoc, provider, isConnected, isSynced, isLocalLoaded, authError } = useCollaboration({
+  const session = useDocSession({
     documentId: isAuthResolved ? id || '' : '',
     user: isGuest
       ? null
@@ -346,11 +345,11 @@ function EditorContent() {
     guestId: guestIdentity?.guestId,
     guestName: guestIdentity?.guestName,
   });
+  const { ydoc, provider, isConnected, isSynced, isLocalLoaded, authError, syncGate } = session;
   const collaborators = useCollaborators(provider);
   // Gate the editor mount until the initial Yjs sync completes (or times out).
   // Binding the y-prosemirror view to a not-yet-synced doc crashes with
   // "nodeSize undefined" when the first server state restructures the doc.
-  const syncGate = useSyncGate(provider, isSynced, ydoc, isLocalLoaded);
   const editorReady = syncGate === 'ready';
 
   // Not embedded: the tour paints a full-viewport overlay with its own controls
