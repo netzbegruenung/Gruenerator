@@ -11,7 +11,8 @@
  * `nativeApi` in compat.json: apps built with another number do not see it.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,6 +31,35 @@ export function withNonces(html) {
     .replace(/<style(?=[\s>])(?![^>]*\snonce=)/g, '<style nonce="__TAURI_STYLE_NONCE__"');
 }
 
+function sign(file) {
+  execFileSync('pnpm', ['tauri', 'signer', 'sign', file], {
+    cwd: path.resolve(WEB, '../desktop'),
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
+}
+
+/**
+ * The app checks this list at every start and each file against it before serving it:
+ * the signature of the archive only covers the download, and latest.json is not signed.
+ */
+export function writeFileList(dir, channel, sequence) {
+  const list = path.join(dir, 'ota-files.json');
+  rmSync(list, { force: true });
+  rmSync(`${list}.sig`, { force: true });
+  const files = {};
+  for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    const name = path.relative(dir, file).split(path.sep).join('/');
+    // Python stays in the app: it is most of the size and only changes with a new
+    // runtime, which counts as a native change (compat.json).
+    if (name.startsWith('pyodide/')) continue;
+    files[name] = createHash('sha256').update(readFileSync(file)).digest('base64');
+  }
+  writeFileSync(list, JSON.stringify({ channel, sequence, files }));
+  sign(list);
+}
+
 function pack(outDir) {
   const { nativeApi } = JSON.parse(readFileSync(path.join(WEB, 'desktop-ota/compat.json'), 'utf8'));
   // Commit time: grows with every deploy, and an app release built from the same
@@ -42,17 +72,13 @@ function pack(outDir) {
 
   const index = path.join(BUILD, 'index.html');
   writeFileSync(index, withNonces(readFileSync(index, 'utf8')));
-  // Python stays in the app: it is most of the size and only changes with a new
-  // runtime, which counts as a native change (compat.json).
+  writeFileList(BUILD, channel, sequence);
   execFileSync('tar', ['--exclude=./pyodide', '-czf', file, '-C', BUILD, '.'], {
     env: { ...process.env, COPYFILE_DISABLE: '1' },
     stdio: 'inherit',
   });
 
-  execFileSync('pnpm', ['tauri', 'signer', 'sign', file], {
-    cwd: path.resolve(WEB, '../desktop'),
-    stdio: ['ignore', 'ignore', 'inherit'],
-  });
+  sign(file);
   const signature = readFileSync(`${file}.sig`, 'utf8').trim();
   rmSync(`${file}.sig`);
 

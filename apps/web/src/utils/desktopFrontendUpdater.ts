@@ -4,7 +4,7 @@
  * to a package that does not start, is in apps/desktop/src-tauri/src/ota.rs.
  */
 
-import { hasLeaveWarning } from '@gruenerator/shared/utils';
+import { hasLeaveWarning } from '@gruenerator/shared/utils/leaveWarning';
 
 import { useDesktopUpdateStore } from '../stores/desktopUpdateStore';
 

@@ -112,7 +112,7 @@ describe('desktop frontend updater', () => {
 
   it('asks before leaving unsaved work and leaves the page alone on "Abbrechen"', async () => {
     const { loadNewFrontend } = await start();
-    const { warnBeforeLeaving } = await import('@gruenerator/shared/utils');
+    const { warnBeforeLeaving } = await import('@gruenerator/shared/utils/leaveWarning');
     const liftWarning = warnBeforeLeaving();
     try {
       await loadNewFrontend();
