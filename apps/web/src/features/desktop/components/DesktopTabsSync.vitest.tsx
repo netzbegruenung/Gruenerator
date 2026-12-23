@@ -58,6 +58,15 @@ describe('DesktopTabsSync', () => {
     expect(internalRoute('/office/a?present=1&print-pdf')).toBeNull();
     expect(internalRoute('/erklaert/klima-x1')).toBe('/erklaert/klima-x1');
   });
+
+  it('öffnet jeden Artikel der Doku in einem eigenen Tab', () => {
+    const { visit } = useDesktopTabsStore.getState();
+    for (const path of ['/docs/guides/a', '/docs/guides/a/', '/docs/guides/b#c']) {
+      const route = new URL(internalRoute(`https://doku.gruenerator.eu${path}`)!, 'http://x');
+      visit(route.pathname, route.hash, false);
+    }
+    expect(tabs()).toEqual(['/doku/docs/guides/a/', '/doku/docs/guides/b#c']);
+  });
 });
 
 describe('useDocumentTitle', () => {

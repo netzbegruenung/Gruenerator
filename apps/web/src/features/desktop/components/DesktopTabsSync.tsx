@@ -1,3 +1,4 @@
+import { DOKU_URL } from '@gruenerator/shared/links';
 import { useEffect } from 'react';
 import { NavigationType, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 
@@ -19,6 +20,7 @@ export function internalRoute(href: string): string | null {
   // The deck's print view needs a window of its own.
   if (url.searchParams.has('print-pdf')) return null;
   const route = url.pathname + url.search + url.hash;
+  if (url.origin === DOKU_URL) return `/doku${route}`;
   if (url.host === window.location.host && url.protocol === window.location.protocol) {
     const isFileOrApi = url.pathname.startsWith('/api/') || /\.[a-z0-9]+$/i.test(url.pathname);
     return isFileOrApi ? null : route;

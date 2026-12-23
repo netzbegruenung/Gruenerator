@@ -447,6 +447,7 @@ const PodcastPage = lazy(() => import('../features/podcasts/PodcastPage'));
 const CollabCanvasStudioPage = lazy(loadCanvasStudioPage);
 const GruenOMatDemoPage = lazy(() => import('../features/gruen-o-mat/GruenOMatDemoPage'));
 const TestsommerPage = lazy(() => import('../features/testsommer/TestsommerPage'));
+const DokuPage = lazy(() => import('../features/desktop/pages/DokuPage'));
 const WrappedPage = lazy(() => import('../features/wrapped/WrappedPage'));
 const LvWrappedPage = lazy(() => import('../features/wrapped/LvWrappedPage'));
 const MonitorBriefingPage = lazy(() => import('../features/monitor/pages/MonitorBriefingPage'));
@@ -1098,6 +1099,11 @@ const standardRoutes: RouteConfig[] = [
   { path: '/sites/edit', component: SitesLegacyRedirect, layoutMode: 'sidebarOnly' },
   { path: '*', component: NotFound, public: true },
 ];
+
+// The docs as a tab of the desktop app; on the web their links open a browser tab.
+if (isDesktopApp()) {
+  standardRoutes.push({ path: '/doku/*', component: DokuPage, public: true });
+}
 
 // Mobile editor is noChrome — added as standard route
 standardRoutes.push({

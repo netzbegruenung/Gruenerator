@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import { internalRoute } from '../features/desktop/components/DesktopTabsSync';
 import { useDesktopTabNavigation } from '../features/desktop/hooks/useDesktopTabNavigation';
 import { useSettingsDialogStore } from '../features/settings/settingsDialogStore';
 import { useDesktopTabsStore } from '../stores/desktopTabsStore';
@@ -36,6 +37,11 @@ export function useDesktopMenu(): void {
         await getCurrentWebview().setZoom(scale);
       },
       openUrl: async (url) => {
+        const route = internalRoute(url);
+        if (route !== null) {
+          void navigate(route);
+          return;
+        }
         const { openUrl } = await import('@tauri-apps/plugin-opener');
         await openUrl(url);
       },

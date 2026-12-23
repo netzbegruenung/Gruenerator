@@ -20,6 +20,8 @@ export interface ContentTab {
 type ActiveTabId = string | null;
 
 const CONTENT_ROUTES: { pattern: RegExp; title: string }[] = [
+  // One tab per article of the docs, with or without the slash at the end.
+  { pattern: /^\/doku(?:\/[^/]+)*(?=\/?$)/, title: 'Doku' },
   { pattern: /^\/office\/[^/]+/, title: 'Dokument' },
   { pattern: /^\/boards\/(?!public(?:\/|$))[^/]+/, title: 'Board' },
   { pattern: /^\/studio\/canvas\/[^/]+/, title: 'Design' },
