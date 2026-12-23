@@ -1,3 +1,4 @@
+import { useAnnouncement } from '@gruenerator/ui';
 import { useEffect } from 'react';
 
 import {
@@ -51,18 +52,20 @@ export function UpdateNotification({ onDismiss }: UpdateNotificationProps) {
     await checkForUpdates();
   };
 
+  // An app update brings its own frontend, so its banner goes first.
+  const noAppUpdate =
+    isUpdateDismissed || status === 'idle' || status === 'checking' || status === 'up-to-date';
+  const offersNewFrontend = isDesktopApp() && noAppUpdate && isNewFrontendReady;
+  useAnnouncement(offersNewFrontend ? 'Neue Version verfügbar' : '');
+
   if (!isDesktopApp()) {
     return null;
   }
 
-  // An app update brings its own frontend, so its banner goes first.
-  if (isUpdateDismissed || status === 'idle' || status === 'checking' || status === 'up-to-date') {
+  if (noAppUpdate) {
     if (!isNewFrontendReady) return null;
     return (
-      <div
-        role="status"
-        className="fixed top-8 left-1/2 -translate-x-1/2 z-[9999] min-w-[320px] max-w-[520px] bg-background border border-grey-200 dark:border-grey-700 rounded-xl shadow-lg p-md animate-[slideDown_0.3s_ease-out]"
-      >
+      <div className="fixed top-8 left-1/2 -translate-x-1/2 z-[9999] min-w-[320px] max-w-[520px] bg-background border border-grey-200 dark:border-grey-700 rounded-xl shadow-lg p-md animate-[slideDown_0.3s_ease-out]">
         <div className="flex items-center gap-sm">
           <span className="flex-1 min-w-0 text-sm font-semibold text-foreground leading-[1.4]">
             Neue Version verfügbar

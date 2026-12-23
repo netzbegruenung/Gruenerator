@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { Announcer } from '@gruenerator/ui';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -22,7 +23,7 @@ describe('UpdateNotification for a new frontend', () => {
 
   it('offers to reload and does nothing on its own', async () => {
     render(<UpdateNotification />);
-    expect(screen.getByRole('status')).toHaveTextContent('Neue Version verfügbar');
+    expect(screen.getByText('Neue Version verfügbar')).toBeVisible();
     expect(loadNewFrontend).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole('button', { name: 'Neu laden' }));
@@ -32,7 +33,23 @@ describe('UpdateNotification for a new frontend', () => {
   it('goes away on "Später"', async () => {
     render(<UpdateNotification />);
     await userEvent.click(screen.getByRole('button', { name: 'Später' }));
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Neu laden' })).toBeNull();
+  });
+
+  it('is announced when it appears', async () => {
+    store.setNewFrontendReady(false);
+    render(
+      <>
+        <Announcer />
+        <UpdateNotification />
+      </>
+    );
+    act(() => store.setNewFrontendReady(true));
+    await waitFor(() =>
+      expect(document.querySelector('[data-announcer="polite"]')).toHaveTextContent(
+        'Neue Version verfügbar'
+      )
+    );
   });
 
   it('gives way to an update of the app itself', () => {
