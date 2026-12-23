@@ -123,6 +123,43 @@ describe.skipIf(!url)('chatHistorySource.fetchRecentTypedMessages', () => {
     expect(await texts()).toEqual(['privat']);
   });
 
+  it('reads a kept „Temporärer Chat" only from the moment it was kept', async () => {
+    const id = await thread('vorher', { columns: { kept_at: new Date(Date.now() + 60_000) } });
+    expect(await texts()).toEqual([]);
+    await pool.query(
+      `INSERT INTO chat_messages (thread_id, role, user_id, content, created_at)
+       VALUES ($1, 'user', $2, 'nachher', now() + interval '2 minutes')`,
+      [id, person]
+    );
+    expect(await texts()).toEqual(['nachher']);
+  });
+
+  it('counts for the review only own turns written with memory allowed', async () => {
+    const { countReviewableTurns } =
+      await import('../../routes/chat/streamStages/memoryReviewStage.js');
+    const say = async (id: string, by: string | null, minutes: number): Promise<void> => {
+      await pool.query(
+        `INSERT INTO chat_messages (thread_id, role, user_id, content, created_at)
+         VALUES ($1, 'user', $2, 'x', now() + ($3 || ' minutes')::interval)`,
+        [id, by, String(minutes)]
+      );
+    };
+    const kept = await thread('vorher', { columns: { kept_at: new Date(Date.now() + 60_000) } });
+    expect(await countReviewableTurns(kept, person)).toBe(0);
+    await say(kept, person, 2);
+    expect(await countReviewableTurns(kept, person)).toBe(1);
+
+    // A copy: the turns of somebody else end what may be read.
+    const copy = await thread('meins');
+    await say(copy, other, 1);
+    expect(await countReviewableTurns(copy, person)).toBe(0);
+    await say(copy, person, 2);
+    await say(copy, person, 3);
+    expect(await countReviewableTurns(copy, person)).toBe(2);
+    await say(copy, null, 4);
+    expect(await countReviewableTurns(copy, person)).toBe(0);
+  });
+
   it('leaves out a project chat', async () => {
     await thread('privat');
     await thread('projekt', { columns: { group_id: groupId } });

@@ -16,6 +16,8 @@ import {
   getThreadSlugSuffix,
   isThreadCollaborative,
   isThreadTemporary,
+  markThreadKept,
+  subscribeThreadTags,
   lookupThreadBySlugSuffix,
   resolveThreadBySlugSuffix,
 } from './GrueneratorThreadListAdapter';
@@ -275,6 +277,15 @@ describe('temporary threads after a reload', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith('/api/chat-service/threads?threadId=temp-reload');
     expect(isThreadTemporary('temp-reload')).toBe(true);
+
+    // „Chat behalten": the mark is gone and the banner is told once.
+    const listener = vi.fn();
+    const stop = subscribeThreadTags(listener);
+    markThreadKept('temp-reload');
+    markThreadKept('temp-reload');
+    stop();
+    expect(isThreadTemporary('temp-reload')).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 
   it('resetChatContext clears the draft flag', () => {

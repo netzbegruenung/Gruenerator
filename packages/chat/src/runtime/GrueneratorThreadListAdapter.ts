@@ -162,6 +162,12 @@ export function isThreadTemporary(remoteId: string): boolean {
   return temporaryThreadCache.has(remoteId);
 }
 
+/** „Chat behalten" went through: from now on a regular thread. The caller
+ *  reloads the list, which brings the new title. */
+export function markThreadKept(remoteId: string): void {
+  if (temporaryThreadCache.delete(remoteId)) tagListeners.forEach((l) => l());
+}
+
 // Tagesbriefing threads that were not opened yet; drives the "Neu" badge.
 const unreadBriefingCache = new Set<string>();
 

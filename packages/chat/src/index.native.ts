@@ -110,6 +110,7 @@ export {
   isThreadTeamChat,
   isThreadCollaborative,
   isThreadTemporary,
+  markThreadKept,
   markThreadTeamShared,
   setThreadGroupId,
   subscribeThreadTags,
