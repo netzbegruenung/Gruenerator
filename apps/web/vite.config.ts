@@ -30,7 +30,6 @@ const tauriPackages = [
   '@tauri-apps/plugin-shell',
   '@tauri-apps/plugin-updater',
   '@tauri-apps/plugin-process',
-  '@tauri-apps/plugin-store',
 ];
 
 // Build-only plugin: inject <link rel="preload"> for the fonts on the

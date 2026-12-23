@@ -1,5 +1,6 @@
 mod chrome;
 mod computer_use;
+mod session;
 
 use tauri::{Emitter, Manager, Theme};
 use tauri::menu::{Menu, MenuItem, Submenu, PredefinedMenuItem};
@@ -167,9 +168,9 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_store::Builder::new().build())
         // Managed here, not in `setup`: the config's windows exist before `setup` runs.
         .manage(StartReveal::new(std::env::args()))
+        .manage(session::ReceivedCallback::default())
         .invoke_handler(tauri::generate_handler![
             app_rendered,
             get_autostart_enabled,
@@ -177,6 +178,11 @@ pub fn run() {
             get_system_theme,
             set_window_theme,
             get_app_version,
+            session::session_load,
+            session::session_save,
+            session::session_clear,
+            session::login_start,
+            session::login_take_callback,
             computer_use::computer_use_start,
             computer_use::computer_use_action,
             computer_use::computer_use_stop
@@ -377,12 +383,16 @@ pub fn run() {
                 let handle = app.handle().clone();
                 app.deep_link().on_open_url(move |event| {
                     for url in event.urls() {
-                        let url_str = url.to_string();
-                        if url_str.starts_with("gruenerator://auth/callback") {
-                            let _ = handle.emit("deep-link-auth", url_str);
-                        }
+                        session::receive_callback(&handle, &url);
                     }
                 });
+                // On Windows and Linux the callback may be what started the app. The plugin
+                // has read that argument before the listener above existed.
+                if let Ok(Some(urls)) = app.deep_link().get_current() {
+                    for url in urls {
+                        session::receive_callback(app.handle(), &url);
+                    }
+                }
 
                 if let Some(main_window) = app.get_webview_window("main") {
                     #[cfg(debug_assertions)]
