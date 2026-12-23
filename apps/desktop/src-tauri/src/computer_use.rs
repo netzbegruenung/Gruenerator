@@ -391,8 +391,45 @@ fn ask_in_dialog(window: tauri::WebviewWindow) -> Ask {
             .show(move |approved| {
                 let _ = reply.send(approved);
             });
-        Box::pin(async move { answer.await.unwrap_or(false) })
+        let open = OpenDialog(Some(window.clone()));
+        Box::pin(async move {
+            let approved = answer.await.unwrap_or(false);
+            open.answered();
+            approved
+        })
     })
+}
+
+/// Nimmt eine offene Rückfrage vom Bildschirm, wenn der Auftrag endet, bevor jemand antwortet.
+/// Nur macOS: Unter Windows und Linux gibt das Dialog-Plugin keinen Weg dafür her, dort bleibt
+/// der Dialog stehen, seine Antwort läuft ins Leere.
+struct OpenDialog(Option<tauri::WebviewWindow>);
+
+impl OpenDialog {
+    fn answered(mut self) {
+        self.0 = None;
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl Drop for OpenDialog {
+    fn drop(&mut self) {
+        use objc2::{runtime::NSObjectProtocol, ClassType};
+        use objc2_app_kit::{NSSavePanel, NSWindow};
+
+        let Some(window) = self.0.take() else { return };
+        let _ = window.clone().run_on_main_thread(move || {
+            let Ok(handle) = window.ns_window() else { return };
+            // SAFETY: Tauri liefert den NSWindow-Zeiger des lebenden Fensters, wir sind im Main-Thread.
+            let window = unsafe { &*handle.cast::<NSWindow>() };
+            // Die eigene Rückfrage ist das jüngste Blatt. Einen Dateidialog fasst das nie an.
+            if let Some(sheet) = window.sheets().lastObject() {
+                if !sheet.isKindOfClass(NSSavePanel::class()) {
+                    window.endSheet(&sheet);
+                }
+            }
+        });
+    }
 }
 
 /// Öffnet einen eigenen Tab im laufenden Chrome und beendet einen früheren Auftrag.
