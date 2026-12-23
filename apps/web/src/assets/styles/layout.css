@@ -29,6 +29,10 @@ main {
   --desktop-rail-width: 236px;
 }
 
+.desktop-layout.rail-hidden {
+  --desktop-rail-width: 0px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .desktop-layout {
     transition: none;
@@ -62,4 +66,23 @@ main {
   min-height: 100dvh;
   padding-top: var(--titlebar-height);
   padding-left: var(--desktop-rail-width);
+}
+
+/* macOS: the window carries the system's sidebar material beneath the webview. Everything
+   beside the sidebar is painted, up to the window's top edge; the sidebar stays clear. */
+body:has(.desktop-vibrancy) {
+  background-color: transparent;
+}
+
+.desktop-vibrancy .desktop-content-area {
+  background: linear-gradient(
+    to right,
+    transparent var(--desktop-rail-width),
+    var(--background-color) var(--desktop-rail-width)
+  );
+}
+
+.desktop-vibrancy .desktop-rail-main > .page-surface {
+  margin-left: 0;
+  padding-left: 0;
 }

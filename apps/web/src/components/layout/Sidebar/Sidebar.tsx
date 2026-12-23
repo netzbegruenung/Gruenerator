@@ -11,7 +11,7 @@ import {
   TooltipTrigger,
   useIsMobile,
 } from '@gruenerator/ui';
-import { useEffect, useMemo, useCallback, useRef, useState, memo, lazy, Suspense } from 'react';
+import { useEffect, useMemo, useCallback, useState, memo, lazy, Suspense } from 'react';
 import { type IconType } from 'react-icons';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
@@ -19,6 +19,7 @@ import { getFavouriteItemsById, getMoreMenuItems } from '../../../config/sidebar
 import { useCanSeeSites } from '../../../config/sitesGate';
 import { useUserAgents } from '../../../features/agents/api';
 import { useNotebookCollections } from '../../../features/auth/hooks/useProfileData';
+import { useTrafficLights } from '../../../features/desktop/hooks/useTrafficLights';
 import { useGroups } from '../../../features/groups/hooks/useGroups';
 import { useSharedNotebookCollections } from '../../../features/notebook/hooks/useSharedNotebookCollections';
 import { useItemUsage } from '../../../features/usage/useItemUsage';
@@ -131,6 +132,7 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
   );
   const searchItem = directMenuItems[GLOBAL_SEARCH_ITEM_ID];
   const sidebarExpanded = isOpen || forceExpanded;
+  const trafficLights = useTrafficLights();
   // The rail carries its own header row: toggle, and search while expanded. On the web
   // with the wordmark; the desktop app goes without it. Phones (Sheet) have a row of
   // their own (see below).
@@ -364,7 +366,9 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
       {hasHeaderRow && (
         <div
           className={cn(
-            'flex h-12 shrink-0 items-center',
+            'flex shrink-0 items-center',
+            // The app has no wordmark here: as high as the window's top edge, no empty row.
+            isDesktop ? 'h-10' : 'h-12',
             sidebarExpanded ? 'justify-end gap-1 pl-4 pr-2' : 'justify-center'
           )}
         >
@@ -441,7 +445,7 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
       <nav
         aria-label="Hauptnavigation"
         data-tour="sidebar-nav"
-        className={cn('min-h-0 shrink overflow-x-hidden overflow-y-auto pb-sm', 'pt-1')}
+        className="min-h-0 shrink overflow-x-hidden overflow-y-auto pt-1 pb-sm"
       >
         {startItems.length > 0 && (
           <div className="flex flex-col gap-0 p-0">{startItems.map(renderNavItem)}</div>
@@ -599,10 +603,14 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
                   ? 'supports-[backdrop-filter]:bg-background/70 backdrop-blur-2xl'
                   : 'supports-[backdrop-filter]:bg-background/70 backdrop-blur-xl'),
             !isDesktop && sidebarExpanded && 'md:w-[288px]',
-            // Desktop app: transparent, the page's background runs behind it and its
-            // content moves aside. The width comes from the layout, which animates it.
+            // Desktop app: transparent, its content moves aside. Behind it is the system's
+            // sidebar material on macOS, elsewhere the page's background. The width comes
+            // from the layout, which animates it.
             isDesktop && 'w-[var(--desktop-rail-width)] px-2 transition-none',
-            isDesktop && isMacDesktop() && 'pt-10',
+            // The collapsed rail is as wide as the traffic lights, so its toggle sits below them;
+            // opened, toggle and search share their row.
+            isDesktop && trafficLights && !sidebarExpanded && 'pt-10',
+            isDesktop && isMacDesktop() && 'border-r border-border',
             isDesktop && railHidden && 'hidden'
           )}
           aria-label="Hauptnavigation"

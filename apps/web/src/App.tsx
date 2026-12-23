@@ -36,6 +36,7 @@ import { GlobalChatProvider } from './providers/GlobalChatProvider';
 import { type User, useAuthStore } from './stores/authStore';
 import { cleanupDesktopAuth, type DesktopUser, initDesktopAuth } from './utils/desktopAuth';
 import { isDesktopApp, isEmbedded, isInlineEmbed } from './utils/platform';
+import { setWindowTheme } from './utils/tauriWindow';
 
 import type React from 'react';
 
@@ -167,7 +168,7 @@ const RouteTitle = () => {
 function App() {
   useScrollRestoration();
   useAccessibility();
-  const [darkMode, toggleDarkMode] = useDarkMode();
+  const [darkMode, toggleDarkMode, themePreference] = useDarkMode();
   const { isFirstRun, completeFirstRun } = useFirstRun();
   const setAuthState = useAuthStore((s) => s.setAuthState);
   const reduceMotion = useAuthStore((s) => s.user?.reduce_motion ?? false);
@@ -180,6 +181,11 @@ function App() {
     root.setAttribute('data-reduce-motion', String(reduceMotion));
     root.setAttribute('data-reduce-transparency', String(reduceTransparency));
   }, [reduceMotion, reduceTransparency]);
+
+  // The window's own material and traffic lights follow the theme chosen in the app.
+  useEffect(() => {
+    void setWindowTheme(themePreference);
+  }, [themePreference]);
 
   // Desktop (Tauri) OAuth callback: register the deep-link listener once on
   // startup so the gruenerator://auth/callback round-trip actually completes.

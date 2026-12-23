@@ -12,12 +12,11 @@ function commitOpenInput() {
 export function useDesktopTabNavigation() {
   const navigate = useNavigate();
 
-  /** `null` is the Start tab. */
   const openTab = useCallback(
-    (id: string | null) => {
-      const { tabs, activeTabId, startRoute } = useDesktopTabsStore.getState();
+    (id: string) => {
+      const { tabs, activeTabId } = useDesktopTabsStore.getState();
       if (id === activeTabId) return;
-      const route = id === null ? startRoute : tabs.find((tab) => tab.id === id)?.route;
+      const route = tabs.find((tab) => tab.id === id)?.route;
       if (route) void navigate(route);
     },
     [navigate]

@@ -1,9 +1,11 @@
 import { Suspense, lazy, Component, type ReactNode } from 'react';
 
+import { useTrafficLights } from '../../../features/desktop/hooks/useTrafficLights';
 import { useWindowDrag } from '../../../features/desktop/hooks/useWindowDrag';
 import { cn } from '../../../utils/cn';
 import { getDesktopOS, isDesktopApp } from '../../../utils/platform';
 import { minimizeWindow, toggleMaximizeWindow, closeWindow } from '../../../utils/tauriWindow';
+import SidebarToggle from '../SidebarToggle';
 
 const TabBar = lazy(() => import('../DesktopTabs/TabBar').catch(() => ({ default: () => null })));
 
@@ -75,7 +77,8 @@ const CaptionControls = () => (
 interface DesktopTitlebarProps {
   /** Whether there are tabs to show; without them only Windows draws its caption controls. */
   tabs?: boolean;
-  /** The sidebar runs up to the window's top edge, the tabs sit beside it. */
+  /** The sidebar runs up to the window's top edge, the tabs sit beside it. Without it, the
+   *  bar carries the button that opens it. */
   besideSidebar?: boolean;
 }
 
@@ -83,6 +86,7 @@ interface DesktopTitlebarProps {
  *  of its own on macOS (traffic lights only) and Windows (frameless). */
 const DesktopTitlebar = ({ tabs = false, besideSidebar = false }: DesktopTitlebarProps) => {
   useWindowDrag();
+  const trafficLights = useTrafficLights();
   if (!isDesktopApp()) return null;
 
   const os = getDesktopOS();
@@ -91,16 +95,17 @@ const DesktopTitlebar = ({ tabs = false, besideSidebar = false }: DesktopTitleba
       {tabs && (
         <div
           className={cn(
-            'fixed top-0 right-0 z-[1000] flex h-[var(--titlebar-height)] items-center pr-2 select-none',
+            'fixed top-0 right-0 z-[1000] flex h-[var(--titlebar-height)] items-center border-b border-border pr-2 select-none',
             // Beside the rail the page scrolls beneath the tabs: glass, so both stay readable.
             besideSidebar
               ? 'left-[var(--desktop-rail-width)] bg-background/25 pl-2 backdrop-blur-xl'
-              : os === 'macos'
-                ? 'left-0 pl-[84px]'
-                : 'left-0 pl-2',
+              : trafficLights
+                ? 'left-0 gap-1 pl-[84px]'
+                : 'left-0 gap-1 pl-2',
             os === 'windows' && 'pr-[146px]'
           )}
         >
+          {!besideSidebar && <SidebarToggle variant="ghost" />}
           <TabBarErrorBoundary>
             <Suspense fallback={null}>
               <TabBar />

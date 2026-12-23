@@ -32,20 +32,24 @@ beforeEach(() => {
 });
 
 describe('TabBar', () => {
-  it('zeigt den festen Start-Tab vor den Inhalten', async () => {
+  it('zeigt nur die Inhalte, ohne eigenen Tab für Start', async () => {
     const { container } = renderBar();
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Start', 'Rede', 'Plan']);
-    // Start hat kein ×.
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Rede', 'Plan']);
     expect(screen.getAllByTitle('Schließen')).toHaveLength(2);
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('wechselt zu Start, wo man zuletzt war, und zurück in einen Inhalt', async () => {
+  it('wechselt in einen Inhalt', async () => {
     const { user } = renderBar();
-    await user.click(screen.getByRole('tab', { name: 'Start' }));
-    expect(screen.getByLabelText('Adresse')).toHaveTextContent('/projekte');
     await user.click(screen.getByRole('tab', { name: /Rede/ }));
     expect(screen.getByLabelText('Adresse')).toHaveTextContent('/office/a');
+  });
+
+  it('bleibt mit der Tab-Taste erreichbar, wenn kein Inhalt offen ist', async () => {
+    useDesktopTabsStore.getState().visit('/projekte', '', false);
+    const { user } = renderBar();
+    await user.tab();
+    expect(screen.getByRole('tab', { name: /Rede/ })).toHaveFocus();
   });
 
   it('schließt mit Entf und mit dem × und öffnet den zuletzt benutzten Tab', async () => {
@@ -61,21 +65,19 @@ describe('TabBar', () => {
 
   it('erreicht jeden Tab mit den Pfeiltasten, Pos1 und Ende', async () => {
     const { user } = renderBar();
-    const start = screen.getByRole('tab', { name: 'Start' });
-    start.focus();
-    await user.keyboard('{ArrowRight}');
-    expect(screen.getByRole('tab', { name: /Rede/ })).toHaveFocus();
+    const first = screen.getByRole('tab', { name: /Rede/ });
+    first.focus();
     await user.keyboard('{End}');
     expect(screen.getByRole('tab', { name: /Plan/ })).toHaveFocus();
     await user.keyboard('{ArrowRight}');
-    expect(start).toHaveFocus();
+    expect(first).toHaveFocus();
     await user.keyboard('{ArrowLeft}');
     expect(screen.getByRole('tab', { name: /Plan/ })).toHaveFocus();
     await user.keyboard('{Home}');
-    expect(start).toHaveFocus();
+    expect(first).toHaveFocus();
   });
 
-  it('verschiebt den fokussierten Tab mit Strg+Umschalt+Pfeil, nie vor Start', async () => {
+  it('verschiebt den fokussierten Tab mit Strg+Umschalt+Pfeil, nie über den Rand', async () => {
     const { user } = renderBar();
     screen.getByRole('tab', { name: /Plan/ }).focus();
     await user.keyboard('{Control>}{Shift>}{ArrowLeft}{/Shift}{/Control}');

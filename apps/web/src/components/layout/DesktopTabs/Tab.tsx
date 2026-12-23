@@ -17,6 +17,8 @@ interface TabProps {
   index: number;
   count: number;
   isActive: boolean;
+  /** The one tab the Tab key reaches; arrows move on from there. */
+  isTabStop: boolean;
   isDragging: boolean;
   onDragStart: (e: React.DragEvent, tabId: string, index: number) => void;
   onDragOver: (e: React.DragEvent, index: number) => void;
@@ -33,6 +35,7 @@ const Tab: React.FC<TabProps> = ({
   index,
   count,
   isActive,
+  isTabStop,
   isDragging,
   onDragStart,
   onDragOver,
@@ -78,7 +81,7 @@ const Tab: React.FC<TabProps> = ({
           )}
           role="tab"
           aria-selected={isActive}
-          tabIndex={isActive ? 0 : -1}
+          tabIndex={isTabStop ? 0 : -1}
           aria-keyshortcuts="Delete Control+Shift+ArrowLeft Control+Shift+ArrowRight"
           draggable
           onClick={() => openTab(tab.id)}

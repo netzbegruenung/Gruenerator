@@ -9,10 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { useDesktopTabNavigation } from '../../../features/desktop/hooks/useDesktopTabNavigation';
 import { useDesktopTabsStore } from '../../../stores/desktopTabsStore';
-import { cn } from '../../../utils/cn';
-import GrueneratorHomeIcon from '../../icons/GrueneratorHomeIcon';
 
 import Tab from './Tab';
 
@@ -47,7 +44,6 @@ const TabBarContent: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const { tabs, activeTabId, reorderTabs } = useDesktopTabsStore();
-  const { openTab } = useDesktopTabNavigation();
   const [draggedTabId, setDraggedTab] = useState<string | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   // Moving a tab re-orders the DOM, which can drop focus from the moved tab.
@@ -68,7 +64,7 @@ const TabBarContent: React.FC = () => {
       if (!moved || target < 0 || target >= tabs.length) return;
       if (refocus) refocusTabId.current = moved.id;
       reorderTabs(index, target);
-      announce(`„${moved.title}“ ist jetzt Tab ${target + 2} von ${tabs.length + 1}.`);
+      announce(`„${moved.title}“ ist jetzt Tab ${target + 1} von ${tabs.length}.`);
     },
     [tabs, reorderTabs]
   );
@@ -80,12 +76,11 @@ const TabBarContent: React.FC = () => {
       const tabEls = Array.from(
         containerRef.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? []
       );
-      // Position in the row, where the fixed Start tab comes first.
       const index = tabEls.indexOf(e.currentTarget);
       const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
       if (step !== 0 && e.ctrlKey && e.shiftKey) {
         e.preventDefault();
-        moveTab(index - 1, step, { refocus: true });
+        moveTab(index, step, { refocus: true });
         return;
       }
 
@@ -159,22 +154,6 @@ const TabBarContent: React.FC = () => {
         onWheel={handleWheel}
       >
         <div className="flex items-center h-full gap-1">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTabId === null}
-            tabIndex={activeTabId === null ? 0 : -1}
-            onClick={() => openTab(null)}
-            onKeyDown={handleTabKeyDown}
-            className={cn(
-              'flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md border-none bg-transparent px-3.5 text-[13px] font-medium text-grey-600 transition-colors duration-150 hover:bg-black/[0.04] dark:text-grey-400 dark:hover:bg-white/[0.06]',
-              activeTabId === null &&
-                'bg-black/[0.07] font-semibold text-foreground dark:bg-white/[0.1] dark:text-grey-100'
-            )}
-          >
-            <GrueneratorHomeIcon aria-hidden="true" className="size-4" />
-            Start
-          </button>
           {tabs.map((tab, index) => (
             <Tab
               key={tab.id}
@@ -182,6 +161,8 @@ const TabBarContent: React.FC = () => {
               index={index}
               count={tabs.length}
               isActive={tab.id === activeTabId}
+              // Outside the contents no tab is active; the first one then takes the Tab key.
+              isTabStop={activeTabId === null ? index === 0 : tab.id === activeTabId}
               isDragging={tab.id === draggedTabId}
               onDragStart={handleDragStart}
               onDragOver={handleDragOver}

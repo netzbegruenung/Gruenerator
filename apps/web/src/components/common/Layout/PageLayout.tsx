@@ -11,7 +11,12 @@ import { useLocation } from 'react-router-dom';
 
 import { contentTabId, useDesktopTabsStore } from '../../../stores/desktopTabsStore';
 import useSidebarStore from '../../../stores/sidebarStore';
-import { hasDesktopTitlebar, isDesktopApp, isInlineEmbed } from '../../../utils/platform';
+import {
+  hasDesktopTitlebar,
+  isDesktopApp,
+  isInlineEmbed,
+  isMacDesktop,
+} from '../../../utils/platform';
 import { Sidebar } from '../../layout/Sidebar';
 import SidebarToggle from '../../layout/SidebarToggle';
 
@@ -72,13 +77,20 @@ const PageLayout = ({
     const inContentTab = contentTabId(pathname) !== null;
     // From the path, not only the store: the store follows one render later.
     const showTabs = hasTabs || inContentTab;
+    // A content tab is only the editor, until someone opens the sidebar from the tab bar.
+    const railHidden = inContentTab && !sidebarExpanded;
     return (
       <div
-        className={cn('desktop-layout', sidebarExpanded && 'sidebar-open')}
+        className={cn(
+          'desktop-layout',
+          isMacDesktop() && 'desktop-vibrancy',
+          sidebarExpanded && 'sidebar-open',
+          railHidden && 'rail-hidden'
+        )}
         style={hasDesktopTitlebar(showTabs) ? undefined : NO_TITLEBAR_STYLE}
       >
         <Suspense fallback={null}>
-          <DesktopTitlebar tabs={showTabs} besideSidebar={!inContentTab} />
+          <DesktopTitlebar tabs={showTabs} besideSidebar={!railHidden} />
         </Suspense>
         <Suspense fallback={null}>
           <UpdateNotification />
@@ -87,15 +99,15 @@ const PageLayout = ({
             at the app root (App.tsx), wrapping all routes — not here, which
             would re-mount on every navigation. */}
         <div className="desktop-content-area">
-          {/* A content tab is only the editor. The sidebar stays mounted for ⌘K. */}
-          <Sidebar isDesktop railHidden={inContentTab} />
+          {/* Hidden, the sidebar stays mounted for ⌘K. */}
+          <Sidebar isDesktop railHidden={railHidden} />
           <main
             id="main-content"
             className={cn(
-              'min-w-0 flex-1',
+              'ml-[var(--desktop-rail-width)] min-w-0 flex-1',
               inContentTab
                 ? 'relative h-[var(--editor-height)] overflow-y-auto'
-                : 'desktop-rail-main ml-[var(--desktop-rail-width)] min-h-[var(--editor-height)] flex flex-col items-stretch'
+                : 'desktop-rail-main min-h-[var(--editor-height)] flex flex-col items-stretch'
             )}
           >
             {children}

@@ -400,6 +400,21 @@ pub fn run() {
                         let _ = main_window.set_decorations(false);
                     }
 
+                    // The system's sidebar material (NSVisualEffectView, blending with what is
+                    // behind the window). It lies under the whole webview; the page is opaque
+                    // everywhere but in the sidebar (`.desktop-vibrancy` in layout.css).
+                    #[cfg(target_os = "macos")]
+                    {
+                        use tauri::window::{Color, Effect, EffectState, EffectsBuilder};
+                        let _ = main_window.set_background_color(Some(Color(0, 0, 0, 0)));
+                        let _ = main_window.set_effects(
+                            EffectsBuilder::new()
+                                .effect(Effect::Sidebar)
+                                .state(EffectState::FollowsWindowActiveState)
+                                .build(),
+                        );
+                    }
+
                     let window_clone = main_window.clone();
                     main_window.on_window_event(move |event| match event {
                         // The app lives in the tray: closing the window (red button /
