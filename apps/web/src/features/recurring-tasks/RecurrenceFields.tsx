@@ -135,6 +135,21 @@ export function RecurrenceFields({ value, onChange }: RecurrenceFieldsProps) {
         </label>
       </div>
 
+      {value.delivery === 'thread' && (
+        <label className="flex items-center gap-sm text-sm font-medium">
+          <input
+            type="checkbox"
+            className="h-4 w-4"
+            checked={value.continueThread}
+            onChange={(e) => patch({ continueThread: e.target.checked })}
+          />
+          <span>
+            Immer im selben Chat weiterschreiben. Der nächste Lauf liest mit, was du dort antwortest
+            (z. B. „Lass Sport ab jetzt weg“).
+          </span>
+        </label>
+      )}
+
       <label className="flex items-center gap-sm text-sm font-medium">
         <input
           type="checkbox"

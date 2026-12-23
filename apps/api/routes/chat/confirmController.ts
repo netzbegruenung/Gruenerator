@@ -465,7 +465,7 @@ export async function executeAction(
     case 'create_recurring_task': {
       const { createRecurringTask } =
         await import('../../services/recurringTasks/recurringTasksRepository.js');
-      const { describeRecurrence, DELIVERY_LABELS_DE, formatNextRun } =
+      const { describeRecurrence, deliveryLabel, formatNextRun } =
         await import('../../services/recurringTasks/recurringTaskLabels.js');
       const { agentTitle: _agentTitle, ...body } = action.payload;
       const task = await createRecurringTask(action.userId, body);
@@ -479,7 +479,7 @@ export async function executeAction(
       return {
         message:
           `Wiederkehrende Aufgabe **„${task.title}"** eingerichtet — läuft ${describeRecurrence(task.recurrence)}, ` +
-          `${DELIVERY_LABELS_DE[task.delivery]}. Nächste Ausführung: ${formatNextRun(task.nextRunAt, task.locale)}.`,
+          `${deliveryLabel(task)}. Nächste Ausführung: ${formatNextRun(task.nextRunAt, task.locale)}.`,
         url: '/wiederkehrend',
       };
     }

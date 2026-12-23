@@ -43,7 +43,7 @@ import {
   getThreadProjectId,
 } from '../../../services/groups/projectRunContext.js';
 import {
-  DELIVERY_LABELS_DE,
+  deliveryLabel,
   describeRecurrence,
   formatNextRun,
 } from '../../../services/recurringTasks/recurringTaskLabels.js';
@@ -152,7 +152,7 @@ export function makeRecurringTasksTool(ctx: RecurringTaskToolCtx): Tool {
   return tool({
     description: `Zugriff auf die wiederkehrenden Aufgaben der Person: ein Grünerator-Agent läuft von selbst in einem festen Takt — täglich, wöchentlich, monatlich — und liefert jedes Mal ein Ergebnis als Dokument, als neuen Chat oder als Benachrichtigung.
 
-NUTZE FÜR: bestehende Aufgaben auflisten (list), Details samt letzten Läufen ansehen (get mit taskId), eine neue Aufgabe einrichten — „erinnere mich jeden Montag um 9 an …", „schick mir täglich eine Übersicht zu …" (create mit title, instruction, recurrence; optional delivery, agentIdentifier, emailNotify, timezone), Titel/Anweisung/Takt/Zustellung ändern (update), pausieren (pause) und fortsetzen (resume), einmal sofort laufen lassen (run_now), löschen (delete mit confirm=true nach Zustimmung).
+NUTZE FÜR: bestehende Aufgaben auflisten (list), Details samt letzten Läufen ansehen (get mit taskId), eine neue Aufgabe einrichten — „erinnere mich jeden Montag um 9 an …", „schick mir täglich eine Übersicht zu …" (create mit title, instruction, recurrence; optional delivery, continueThread, agentIdentifier, emailNotify, timezone), Titel/Anweisung/Takt/Zustellung ändern (update), pausieren (pause) und fortsetzen (resume), einmal sofort laufen lassen (run_now), löschen (delete mit confirm=true nach Zustimmung).
 
 NICHT für: Aufgaben oder Karten auf einem Kanban-Board (dafür 'boards_tasks'), einen Grünerator-Agent anlegen oder ändern (dafür 'user_agents'; neue Agents gibt es nicht mehr), einmalige Aufträge, die jetzt erledigt werden sollen (die führst du selbst aus).
 
@@ -178,6 +178,12 @@ Für create formulierst du instruction als vollständige Arbeitsanweisung an den
         .optional()
         .describe(
           'Zustellung (create; update): document = als Dokument (Standard), thread = als neuer Chat, summary = nur Benachrichtigung/E-Mail'
+        ),
+      continueThread: z
+        .boolean()
+        .optional()
+        .describe(
+          'true = jeder Lauf schreibt im selben Chat weiter und beachtet, was die Person dort antwortet, statt einen neuen Chat anzulegen (create, Standard false; update). Setzt delivery thread.'
         ),
       agentIdentifier: z
         .string()
@@ -217,7 +223,7 @@ Für create formulierst du instruction als vollständige Arbeitsanweisung an den
             t.title,
             RECURRING_TASKS_URL,
             'Wiederkehrende Aufgabe',
-            `${describeRecurrence(t.recurrence)} · ${DELIVERY_LABELS_DE[t.delivery]} · ${statusLabel(t)} · nächste Ausführung ${formatNextRun(t.nextRunAt, locale)}`,
+            `${describeRecurrence(t.recurrence)} · ${deliveryLabel(t)} · ${statusLabel(t)} · nächste Ausführung ${formatNextRun(t.nextRunAt, locale)}`,
             t.id
           )
         );
@@ -271,7 +277,7 @@ Für create formulierst du instruction als vollständige Arbeitsanweisung an den
           groundNote(sourceRegistry, 'Läuft bereits', busy);
           return { ok: true, note: busy };
         }
-        const note = `Aufgabe „${task.title}" wurde gestartet — das Ergebnis kommt ${DELIVERY_LABELS_DE[task.delivery]}, sobald der Lauf fertig ist.`;
+        const note = `Aufgabe „${task.title}" wurde gestartet — das Ergebnis kommt ${deliveryLabel(task)}, sobald der Lauf fertig ist.`;
         groundNote(sourceRegistry, 'Aufgabe gestartet', note);
         return { ok: true, note };
       }
@@ -314,6 +320,7 @@ Für create formulierst du instruction als vollständige Arbeitsanweisung an den
       instruction?: string | undefined;
       recurrence?: z.infer<typeof scheduleRecurrenceSchema> | undefined;
       delivery?: z.infer<typeof recurringTaskDeliverySchema> | undefined;
+      continueThread?: boolean | undefined;
       agentIdentifier?: string | undefined;
       emailNotify?: boolean | undefined;
       timezone?: string | undefined;
@@ -352,6 +359,8 @@ Für create formulierst du instruction als vollständige Arbeitsanweisung an den
       instruction: args.instruction.trim(),
       recurrence: args.recurrence,
       ...(args.delivery ? { delivery: args.delivery } : {}),
+      ...(args.continueThread !== undefined ? { continueThread: args.continueThread } : {}),
+      ...(args.continueThread ? { delivery: 'thread' as const } : {}),
       ...(args.emailNotify !== undefined ? { emailNotify: args.emailNotify } : {}),
       agentIdentifier,
       ...(groupId ? { groupId } : {}),
@@ -365,7 +374,7 @@ Für create formulierst du instruction als vollständige Arbeitsanweisung an den
     }
     const body = validated.data;
     const takt = describeRecurrence(body.recurrence);
-    const zustellung = DELIVERY_LABELS_DE[body.delivery];
+    const zustellung = deliveryLabel(body);
     const agentTitle = agent.title;
 
     const pending: PendingAction = {
@@ -411,7 +420,7 @@ Für create formulierst du instruction als vollständige Arbeitsanweisung an den
     const agent = await resolveAgentTitle(userId, task.agentIdentifier);
     const agentTitle = 'title' in agent ? agent.title : null;
     const takt = describeRecurrence(task.recurrence);
-    const zustellung = DELIVERY_LABELS_DE[task.delivery];
+    const zustellung = deliveryLabel(task);
     const lines = [
       `Wiederkehrende Aufgabe „${task.title}" — ${RECURRING_TASKS_URL}`,
       `Anweisung: ${task.instruction}`,
@@ -444,6 +453,7 @@ Für create formulierst du instruction als vollständige Arbeitsanweisung an den
         recurrence: task.recurrence,
         recurrenceLabel: takt,
         delivery: task.delivery,
+        continueThread: task.continueThread ?? false,
         deliveryLabel: zustellung,
         emailNotify: task.emailNotify,
         agentIdentifier: task.agentIdentifier,
@@ -475,6 +485,7 @@ Für create formulierst du instruction als vollständige Arbeitsanweisung an den
       instruction?: string | undefined;
       recurrence?: z.infer<typeof scheduleRecurrenceSchema> | undefined;
       delivery?: z.infer<typeof recurringTaskDeliverySchema> | undefined;
+      continueThread?: boolean | undefined;
       agentIdentifier?: string | undefined;
       emailNotify?: boolean | undefined;
       timezone?: string | undefined;
@@ -498,7 +509,19 @@ Für create formulierst du instruction als vollständige Arbeitsanweisung an den
     }
     if (args.delivery) {
       patch.delivery = args.delivery;
-      changes.push(`Zustellung ${DELIVERY_LABELS_DE[args.delivery]}`);
+    }
+    if (args.continueThread !== undefined) {
+      // Den Chat fortsetzen setzt die Zustellung in den Chat voraus.
+      patch.continueThread = args.continueThread;
+      if (args.continueThread) patch.delivery = 'thread';
+    }
+    if (patch.delivery !== undefined || patch.continueThread !== undefined) {
+      changes.push(
+        `Zustellung ${deliveryLabel({
+          delivery: patch.delivery ?? task.delivery,
+          continueThread: patch.continueThread ?? task.continueThread,
+        })}`
+      );
     }
     if (args.emailNotify !== undefined) {
       patch.emailNotify = args.emailNotify;
@@ -519,7 +542,7 @@ Für create formulierst du instruction als vollständige Arbeitsanweisung an den
     if (changes.length === 0) {
       return {
         error:
-          'update braucht mindestens eines von title, instruction, recurrence, delivery, agentIdentifier, emailNotify, timezone.',
+          'update braucht mindestens eines von title, instruction, recurrence, delivery, continueThread, agentIdentifier, emailNotify, timezone.',
       };
     }
     const updated = await deps.updateRecurringTask(userId, task.id, patch);
