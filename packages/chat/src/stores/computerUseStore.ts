@@ -1,78 +1,107 @@
 /**
- * Zustand des aktiven Computer-Use-Laufs im Chat-Client.
- *
- * Phase 2: Der „Computer bedienen“-Toggle (Composer-Toolbar, nur Desktop-App)
- * startet über die injizierte Bridge einen Lauf in Tauri (`computer_use_start`)
- * und legt `runId` + Ziele hier ab. `buildRequestBody` hängt den Lauf als
- * `computerUse`-Block an jeden Stream-Request; `clientTools` führt Interrupts
- * über die Bridge aus. Stoppen beendet den Lauf lokal in der App.
+ * „Computer bedienen“: the one run the desktop app has open, and the chat it
+ * belongs to. The run ends when the person stops it, stops the answer, leaves
+ * that chat, or when the app reports it over.
  */
+import { COMPUTER_USE_MAX_RUN_MS, COMPUTER_USE_VERSION } from '@gruenerator/contracts';
 import { create } from 'zustand';
 
-import { COMPUTER_USE_DEFAULT_TARGETS } from '../runtime/computerUseBridge';
-
 import { useChatConfigStore } from './chatConfigStore';
+import { useAgentStore } from './chatStore';
 
-import type { ComputerUseRequest, ComputerUseTarget } from '@gruenerator/contracts';
+import type { ClientToolContext } from '../runtime/clientTools';
+import type {
+  ComputerUseAction,
+  ComputerUseRequest,
+  ComputerUseResult,
+} from '@gruenerator/contracts';
 
 interface ComputerUseState {
-  /** Ein Lauf ist freigegeben und läuft in der Desktop-App. */
-  active: boolean;
   runId: string | null;
-  targets: ComputerUseTarget[];
-  error: string | null;
+  /** `null` while the run belongs to a chat that has no server thread yet. */
+  threadId: string | null;
   starting: boolean;
-  /** Startet den Lauf mit den Default-Zielen (Phase 2: Chrome-Profil). */
-  start: (targets?: ComputerUseTarget[]) => Promise<void>;
-  /** Stoppt den Lauf lokal und räumt auf. */
-  stop: () => Promise<void>;
-  /** computerUse-Block für den Stream-Request — undefined wenn inaktiv. */
-  requestPayload: () => ComputerUseRequest | undefined;
+  /** Rejects with the app's own message, e.g. how to enable access in Chrome. */
+  start: () => Promise<void>;
+  stop: () => void;
+  /** The draft the run was started in just became this thread. */
+  bindDraft: (threadId: string) => void;
+  /** The `computerUse` block for a request from this chat. */
+  requestFor: (threadId: string | null | undefined) => ComputerUseRequest | undefined;
+  execute: (args: Record<string, unknown>, ctx?: ClientToolContext) => Promise<ComputerUseResult>;
 }
 
+const OFF = { runId: null, threadId: null };
+
 export const useComputerUseStore = create<ComputerUseState>((set, get) => ({
-  active: false,
-  runId: null,
-  targets: [],
-  error: null,
+  ...OFF,
   starting: false,
 
-  start: async (targets = COMPUTER_USE_DEFAULT_TARGETS) => {
+  start: async () => {
     const bridge = useChatConfigStore.getState().computerUse;
-    if (!bridge) {
-      set({ error: 'Computer-Use ist in dieser App nicht verfügbar.' });
-      return;
-    }
-    if (get().active) return;
-    set({ starting: true, error: null });
+    if (!bridge || get().starting) return;
+    const threadId = useAgentStore.getState().currentThreadId;
+    set({ starting: true });
     try {
-      const runId = await bridge.startRun(targets);
-      set({ active: true, runId, targets, starting: false, error: null });
-    } catch (err) {
-      set({
-        starting: false,
-        active: false,
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-  },
-
-  stop: async () => {
-    const { runId, active } = get();
-    if (runId && active) {
-      const bridge = useChatConfigStore.getState().computerUse;
-      try {
-        await bridge?.stop(runId);
-      } catch {
-        // Stop ist best-effort: der Lauf sperrt lokal sowieso ab.
+      const runId = await bridge.start();
+      // Chrome asks the person first; meanwhile they may have opened another chat.
+      if (useAgentStore.getState().currentThreadId !== threadId) {
+        void bridge.stop(runId);
+        return;
       }
+      set({ runId, threadId });
+      setTimeout(() => {
+        if (get().runId === runId) get().stop();
+      }, COMPUTER_USE_MAX_RUN_MS);
+    } finally {
+      set({ starting: false });
     }
-    set({ active: false, runId: null, targets: [], error: null });
   },
 
-  requestPayload: () => {
-    const { active, runId, targets } = get();
-    if (!active || !runId || targets.length === 0) return undefined;
-    return { version: 1, runId, targets };
+  stop: () => {
+    const { runId } = get();
+    if (!runId) return;
+    set(OFF);
+    void useChatConfigStore.getState().computerUse?.stop(runId);
+  },
+
+  bindDraft: (threadId) => {
+    if (get().runId && get().threadId === null) set({ threadId });
+  },
+
+  requestFor: (threadId) => {
+    const { runId, threadId: owner } = get();
+    if (!runId || owner !== (threadId ?? null)) return undefined;
+    return { version: COMPUTER_USE_VERSION, runId };
+  },
+
+  execute: async (args, ctx) => {
+    const { runId, threadId } = get();
+    const bridge = useChatConfigStore.getState().computerUse;
+    if (
+      !bridge ||
+      !runId ||
+      args.runId !== runId ||
+      !ctx?.toolCallId ||
+      ctx.threadId !== threadId
+    ) {
+      return { status: 'cancelled', note: 'Der Zugriff auf Chrome ist beendet.' };
+    }
+    const stop = () => get().stop();
+    ctx.signal?.addEventListener('abort', stop, { once: true });
+    try {
+      // The server validated the action; the app checks it again before acting.
+      const result = await bridge.execute(runId, ctx.toolCallId, args.action as ComputerUseAction);
+      if (result.status === 'cancelled') stop();
+      return result;
+    } finally {
+      ctx.signal?.removeEventListener('abort', stop);
+    }
   },
 }));
+
+useAgentStore.subscribe((state, previous) => {
+  if (state.currentThreadId === previous.currentThreadId) return;
+  const { runId, threadId, stop } = useComputerUseStore.getState();
+  if (runId && state.currentThreadId !== threadId) stop();
+});

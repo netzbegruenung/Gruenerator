@@ -1,5 +1,7 @@
 # Grünerator Desktop – Chrome und native Apps per Chat steuern
 
+> **Stand 23.12.2026:** Der Chrome-Teil ist umgesetzt, aber anders als hier geplant: Die App spricht direkt mit Chrome statt über Browser MCP. Es gilt die [Entscheidung](../decisions/2026-12-15-computer-use-scope.md). Native Apps und Texteingaben (K7, K8) sind offen. Der Abschnitt „Stand von PR #6638“ beschreibt die erste Fassung.
+
 **Implementierungsplan · 15. Dezember 2026** · [Stand von PR #6638](#stand-von-pr-6638) · [Nächste Änderungen](#nächste-änderungen-in-reihenfolge) · [Nachrichten und Zustände](#nachrichten-und-zustände) · [Abnahmetests](#abnahmetests)
 
 Eine Person gibt dem Grünerator-Chat einen Auftrag und wählt die dafür erlaubten Ziele. Der Chat liest die Oberfläche, entscheidet über den nächsten Schritt, führt ihn auf dem Gerät aus und prüft das Ergebnis. Der gesamte Ablauf bleibt in derselben Chatnachricht sichtbar und lässt sich jederzeit stoppen.

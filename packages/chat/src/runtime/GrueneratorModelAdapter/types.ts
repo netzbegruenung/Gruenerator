@@ -164,11 +164,9 @@ export interface StreamOutcome {
     toolName: string;
     args: Record<string, unknown>;
     threadId?: string;
-    /** Additiv (12/2026), nur Computer-Use: Kennungen aus dem Interrupt-Event —
-     *  `runId` bindet den Schritt an die lokale Freigabe, `clientToolTurnId` an
-     *  die wartende Serverpause; beide gehen unverändert in den Resume-Body. */
-    runId?: string;
+    /** The pause this call belongs to; goes back unchanged with the result. */
     clientToolTurnId?: string;
+    /** The held call — lets an executor recognise a repeated delivery. */
     toolCallId?: string;
   };
   /** Werkzeug-Freigabe: der Zug pausiert, bis die Person entschieden hat. Die

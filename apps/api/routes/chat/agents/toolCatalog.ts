@@ -91,11 +91,7 @@ import { makeAtlassianTool } from './atlassianTools.js';
 import { makeBriefingLesenTool } from './briefingLesenTool.js';
 import { makeWebsiteErkundenTool } from './browserAgentTool.js';
 import { makeCloudFilesTool } from './cloudFileTools.js';
-import {
-  isComputerUseMountable,
-  makeBrowserActionTool,
-  makeDesktopActionTool,
-} from './computerUseClientTool.js';
+import { isComputerUseTurn, makeBrowserActionTool } from './computerUseClientTool.js';
 import { makeEditDocumentTextTool, makeReadDocumentTool } from './documentLoopTools.js';
 import {
   makeAbgeordnetenwatchTool,
@@ -1485,14 +1481,10 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
         tabelleRunsInClient(state) ? undefined : { state, sse, threadId: loop.threadId }
       );
     }
-    // Computer-Use (12/2026): nur wenn der Client einen Lauf mit freigegebenen
-    // lokalen Zielen gemeldet hat — Web/Mobile/Voice ohne Desktop-Session sehen
-    // die Werkzeuge nie (ADR 2026-12-15, computer-use-scope).
-    if (loop.threadId && isComputerUseMountable(state, 'browser')) {
+    if (loop.threadId && isComputerUseTurn(state)) {
       tools.browser_action = makeBrowserActionTool();
-    }
-    if (loop.threadId && isComputerUseMountable(state, 'desktop')) {
-      tools.desktop_action = makeDesktopActionTool();
+      // Zwei Browser im selben Zug: das Modell nähme sonst den ohne Anmeldungen.
+      delete tools.website_erkunden;
     }
     // Reisekostenabrechnung (Beta). Nur in Reisekosten-Turns: das Eingabeschema
     // ist gross und zählte sonst gegen das Katalogbudget jedes Recherche-Turns.

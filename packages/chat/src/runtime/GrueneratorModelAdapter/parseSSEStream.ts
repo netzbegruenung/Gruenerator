@@ -1321,8 +1321,6 @@ async function* parseStream(
               args?: Record<string, unknown>;
               threadId?: string;
               approvalTurnId?: string;
-              // Additiv (12/2026), nur Computer-Use-Interrupts.
-              runId?: string;
               clientToolTurnId?: string;
               toolCallId?: string;
               calls?: Array<{
@@ -1339,7 +1337,6 @@ async function* parseStream(
                 toolName: payload.toolName,
                 args: payload.args ?? {},
                 ...(payload.threadId != null && { threadId: payload.threadId }),
-                ...(payload.runId != null && { runId: payload.runId }),
                 ...(payload.clientToolTurnId != null && {
                   clientToolTurnId: payload.clientToolTurnId,
                 }),

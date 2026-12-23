@@ -128,9 +128,9 @@ impl Run {
             biased;
             _ = stopped.wait_for(|s| *s) => interrupted("Der Auftrag wurde gestoppt."),
             _ = tokio::time::sleep_until(self.deadline) => interrupted("Die Zeit für diesen Auftrag ist abgelaufen."),
-            result = self.step_once(call_id, action.clone()) => return result,
+            result = self.step_once(call_id, action) => return result,
         };
-        result(&action, status, &note)
+        result(status, &note)
     }
 
     async fn step_once(&self, call_id: &str, action: Value) -> Value {
@@ -138,21 +138,18 @@ impl Run {
         if let Some((known, outcome)) = progress.done.get(call_id) {
             return match *known == action {
                 true => outcome.clone(),
-                false => result(&action, "denied", "Diese Schrittkennung gehört zu einer anderen Aktion."),
+                false => result("denied", "Diese Schrittkennung gehört zu einer anderen Aktion."),
             };
         }
         if progress.calls >= MAX_CALLS {
-            return result(&action, "cancelled", "Die Schritte für diesen Auftrag sind aufgebraucht.");
+            return result("cancelled", "Die Schritte für diesen Auftrag sind aufgebraucht.");
         }
         progress.calls += 1;
         self.touched.store(false, Ordering::SeqCst);
 
         let outcome = match self.perform(&mut progress, &action).await {
-            Ok(mut observation) => {
-                observation["targetId"] = action["targetId"].clone();
-                observation
-            }
-            Err(refusal) => result(&action, refusal.status, &refusal.note),
+            Ok(observation) => observation,
+            Err(refusal) => result(refusal.status, &refusal.note),
         };
         progress.done.insert(call_id.to_string(), (action, outcome.clone()));
         outcome
@@ -245,7 +242,7 @@ impl Run {
             self.tab.settle().await?;
             let document = self.tab.document().await?;
             if document.url == "about:blank" {
-                return refuse("needs_user", "Der Tab ist noch leer. Öffne zuerst mit navigate eine Seite.");
+                return refuse("stale_target", "Der Tab ist noch leer. Öffne zuerst mit navigate eine Seite.");
             }
             // Auch nach Weiterleitung oder Klick: gelesen wird nur, was freigegeben ist.
             self.allow_site(progress, &document.url).await?;
@@ -298,8 +295,8 @@ impl Progress {
     }
 }
 
-fn result(action: &Value, status: &str, note: &str) -> Value {
-    json!({ "status": status, "targetId": action["targetId"].as_str().unwrap_or("chrome"), "note": note })
+fn result(status: &str, note: &str) -> Value {
+    json!({ "status": status, "note": note })
 }
 
 fn web_origin(url: &str) -> Option<String> {
@@ -330,6 +327,12 @@ impl ComputerUseState {
     fn replace(&self, run: Option<Arc<Run>>) {
         if let Some(old) = std::mem::replace(&mut *self.0.lock().unwrap(), run) {
             old.stopped.send_replace(true);
+        }
+    }
+
+    fn stop(&self, run_id: &str) {
+        if self.current(run_id).is_some() {
+            self.replace(None);
         }
     }
 }
@@ -400,10 +403,17 @@ pub async fn computer_use_start(
 ) -> Result<String, String> {
     only_main(&window)?;
     state.replace(None);
-    let tab = ChromeTab::open(&chrome_profile_dir(window.app_handle())?).await?;
+    let app = window.app_handle().clone();
+    let tab = ChromeTab::open(&chrome_profile_dir(&app)?).await?;
     let run = Arc::new(Run::new(tab, ask_in_dialog(window)));
     let id = run.id.clone();
     state.replace(Some(run));
+    // Danach ist auch die Verbindung zu Chrome zu, nicht nur der nächste Schritt gesperrt.
+    let expired = id.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(MAX_RUN_TIME).await;
+        app.state::<ComputerUseState>().stop(&expired);
+    });
     Ok(id)
 }
 
@@ -418,7 +428,7 @@ pub async fn computer_use_action(
     only_main(&window)?;
     match state.current(&run_id) {
         Some(run) => Ok(run.step(&tool_call_id, action).await),
-        None => Ok(result(&action, "cancelled", "Dieser Auftrag ist beendet.")),
+        None => Ok(result("cancelled", "Dieser Auftrag ist beendet.")),
     }
 }
 
@@ -429,9 +439,7 @@ pub fn computer_use_stop(
     run_id: String,
 ) -> Result<(), String> {
     only_main(&window)?;
-    if state.current(&run_id).is_some() {
-        state.replace(None);
-    }
+    state.stop(&run_id);
     Ok(())
 }
 

@@ -93,16 +93,16 @@ async fn start(answer: fn(&Question) -> bool) -> (Fixture, Arc<Run>) {
 }
 
 fn navigate(url: String) -> Value {
-    json!({ "action": "navigate", "targetId": "chrome", "url": url })
+    json!({ "action": "navigate", "url": url })
 }
 
 fn observe() -> Value {
-    json!({ "action": "observe", "targetId": "chrome" })
+    json!({ "action": "observe" })
 }
 
 fn click(seen: &Value, text: &str) -> Value {
     let element = seen["elements"].as_array().unwrap().iter().find(|e| e["text"] == text).expect(text);
-    json!({ "action": "click", "targetId": "chrome", "snapshotId": seen["snapshotId"], "ref": element["ref"] })
+    json!({ "action": "click", "snapshotId": seen["snapshotId"], "ref": element["ref"] })
 }
 
 impl Fixture {
@@ -176,7 +176,7 @@ async fn an_ignored_click_shows_the_old_week() {
 #[ignore = "startet Chrome"]
 async fn a_refusal_holds_and_nothing_is_clicked() {
     let (page, run) = start(|q| matches!(q, Question::OpenSite { origin, .. } if origin.contains("127.0.0.1"))).await;
-    assert_eq!(run.step("0", observe()).await["status"], "needs_user");
+    assert_eq!(run.step("0", observe()).await["status"], "stale_target");
     let seen = run.step("1", navigate(page.base.clone())).await;
     for id in ["2", "3"] {
         assert_eq!(run.step(id, click(&seen, "Nächste Woche")).await["status"], "denied");
@@ -205,7 +205,7 @@ async fn links_on_an_allowed_site_need_no_question_but_anchors_do() {
 async fn scroll_reads_on_and_the_budget_ends_the_run() {
     let (page, run) = start(|_| true).await;
     let first = run.step("1", navigate(format!("{}/lang", page.base))).await;
-    let scroll = json!({ "action": "scroll", "targetId": "chrome" });
+    let scroll = json!({ "action": "scroll" });
     let second = run.step("2", scroll.clone()).await;
     let third = run.step("3", scroll).await;
     assert_eq!(first["elements"][49]["text"], "Absatz 50");

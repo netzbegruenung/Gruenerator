@@ -1,89 +1,109 @@
-/**
- * Tests für den Computer-Use-Store (Phase 2): Start/Stop gegen eine gemockte
- * Bridge, requestPayload-Form, und Gating der clientTools.
- */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ComputerUseBridge } from '../runtime/computerUseBridge';
+import { getAvailableClientTools } from '../runtime/clientTools';
+
 import { useChatConfigStore } from './chatConfigStore';
+import { useAgentStore } from './chatStore';
 import { useComputerUseStore } from './computerUseStore';
-import { getAvailableClientTools, getClientToolExecutor } from '../runtime/clientTools';
 
-function mockBridge() {
-  const bridge = {
-    startRun: vi.fn(async () => 'run-abc'),
-    execute: vi.fn(async () => ({ status: 'observed', targetId: 'chrome', snapshotId: 's1' })),
-    stop: vi.fn(async () => undefined),
-  } as unknown as ComputerUseBridge & {
-    startRun: ReturnType<typeof vi.fn>;
-    execute: ReturnType<typeof vi.fn>;
-    stop: ReturnType<typeof vi.fn>;
-  };
+import type { ComputerUseResult } from '@gruenerator/contracts';
+
+const observed: ComputerUseResult = { status: 'observed', snapshotId: 's1', elements: [] };
+const bridge = { start: vi.fn(), execute: vi.fn(), stop: vi.fn() };
+const store = () => useComputerUseStore.getState();
+const openThread = (id: string | null) => useAgentStore.setState({ currentThreadId: id });
+const observe = { runId: 'run-1', action: { action: 'observe' } };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  bridge.start.mockResolvedValue('run-1');
+  bridge.execute.mockResolvedValue(observed);
+  bridge.stop.mockResolvedValue(undefined);
+  openThread('t1');
   useChatConfigStore.setState({ computerUse: bridge });
-  return bridge;
-}
+});
+
+afterEach(() => {
+  store().stop();
+});
 
 describe('computerUseStore', () => {
-  beforeEach(() => {
-    useChatConfigStore.setState({ computerUse: undefined });
-    useComputerUseStore.setState({
-      active: false,
-      runId: null,
-      targets: [],
-      error: null,
-      starting: false,
-    });
-  });
-
-  it('start aktiviert den Lauf mit runId und Zielen', async () => {
-    const bridge = mockBridge();
-    await useComputerUseStore.getState().start();
-    const s = useComputerUseStore.getState();
-    expect(s.active).toBe(true);
-    expect(s.runId).toBe('run-abc');
-    expect(bridge.startRun).toHaveBeenCalledOnce();
-    expect(s.requestPayload()).toEqual({
-      version: 1,
-      runId: 'run-abc',
-      targets: s.targets,
-    });
-  });
-
-  it('start ohne Bridge setzt error und bleibt inaktiv', async () => {
-    await useComputerUseStore.getState().start();
-    expect(useComputerUseStore.getState().active).toBe(false);
-    expect(useComputerUseStore.getState().error).toContain('nicht verfügbar');
-    expect(useComputerUseStore.getState().requestPayload()).toBeUndefined();
-  });
-
-  it('stop ruft bridge.stop mit runId und räumt auf', async () => {
-    const bridge = mockBridge();
-    await useComputerUseStore.getState().start();
-    await useComputerUseStore.getState().stop();
-    expect(bridge.stop).toHaveBeenCalledWith('run-abc');
-    expect(useComputerUseStore.getState().active).toBe(false);
-    expect(useComputerUseStore.getState().requestPayload()).toBeUndefined();
-  });
-
-  it('clientTools meldet browser_action nur mit Bridge', () => {
+  it('offers the run only to the chat it was started in', async () => {
     expect(getAvailableClientTools()).not.toContain('browser_action');
-    mockBridge();
+    await store().start();
     expect(getAvailableClientTools()).toContain('browser_action');
-    expect(getAvailableClientTools()).toContain('desktop_action');
+    expect(store().requestFor('t1')).toEqual({ version: 1, runId: 'run-1' });
+    expect(store().requestFor('t2')).toBeUndefined();
   });
 
-  it('Executor ruft die Bridge mit runId/toolCallId/action auf', async () => {
-    const bridge = mockBridge();
-    const execute = getClientToolExecutor('browser_action');
-    expect(execute).toBeTruthy();
-    const result = await execute?.(
-      { runId: 'run-abc', toolCallId: 'step-1', action: { action: 'observe', targetId: 'chrome' } },
-      { threadId: 't-1' }
-    );
-    expect(bridge.execute).toHaveBeenCalledWith('run-abc', 'step-1', {
-      action: 'observe',
-      targetId: 'chrome',
+  it('follows a draft into its thread', async () => {
+    openThread(null);
+    await store().start();
+    store().bindDraft('t9');
+    openThread('t9');
+    expect(store().requestFor('t9')).toBeDefined();
+    expect(bridge.stop).not.toHaveBeenCalled();
+  });
+
+  it('ends when the person opens another chat, also from a draft', async () => {
+    openThread(null);
+    await store().start();
+    openThread('t2');
+    expect(store().runId).toBeNull();
+    expect(bridge.stop).toHaveBeenCalledWith('run-1');
+  });
+
+  it('drops a run that was granted after the person left the chat', async () => {
+    bridge.start.mockImplementation(async () => {
+      openThread('t2');
+      return 'run-1';
     });
-    expect(result).toEqual({ status: 'observed', targetId: 'chrome', snapshotId: 's1' });
+    await store().start();
+    expect(store().runId).toBeNull();
+    expect(bridge.stop).toHaveBeenCalledWith('run-1');
+  });
+
+  it('passes on why Chrome is not available', async () => {
+    bridge.start.mockRejectedValue('Chrome ist noch nicht freigegeben.');
+    await expect(store().start()).rejects.toBe('Chrome ist noch nicht freigegeben.');
+    expect(store()).toMatchObject({ runId: null, starting: false });
+  });
+
+  it('runs a step with its call id', async () => {
+    await store().start();
+    const result = await store().execute(observe, { threadId: 't1', toolCallId: 'c1' });
+    expect(result).toEqual(observed);
+    expect(bridge.execute).toHaveBeenCalledWith('run-1', 'c1', { action: 'observe' });
+  });
+
+  it('refuses steps of another run or chat', async () => {
+    await store().start();
+    const foreignRun = { ...observe, runId: 'run-0' };
+    for (const [args, threadId] of [
+      [foreignRun, 't1'],
+      [observe, 't2'],
+    ] as const) {
+      const result = await store().execute(args, { threadId, toolCallId: 'c1' });
+      expect(result.status).toBe('cancelled');
+    }
+    expect(bridge.execute).not.toHaveBeenCalled();
+  });
+
+  it('ends with the answer the person stops', async () => {
+    await store().start();
+    const answer = new AbortController();
+    bridge.execute.mockImplementation(async () => {
+      answer.abort();
+      return observed;
+    });
+    await store().execute(observe, { threadId: 't1', toolCallId: 'c1', signal: answer.signal });
+    expect(bridge.stop).toHaveBeenCalledWith('run-1');
+  });
+
+  it('switches off when the app says the run is over', async () => {
+    await store().start();
+    bridge.execute.mockResolvedValue({ status: 'cancelled' });
+    await store().execute(observe, { threadId: 't1', toolCallId: 'c1' });
+    expect(store().runId).toBeNull();
   });
 });

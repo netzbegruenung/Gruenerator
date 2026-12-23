@@ -250,10 +250,7 @@ export const chatStreamBodySchema = z.object({
   // 'tabelle_auswerten' = this client resumes a client tool after an approval
   // (older bundles send only 'run_python' and would stall).
   clientTools: z.array(z.string()).nullish(),
-  // Additiv (12/2026): Computer-Use-Auftrag der Desktop-App — versionierter Lauf
-  // (`runId`, erzeugt von Tauri) mit den freigegebenen lokalen Zielen. Nur gesetzt,
-  // wenn der Client zugleich `browser_action`/`desktop_action` in `clientTools`
-  // meldet; Web/Mobile/Voice senden nichts und der Server ignoriert das Feld.
+  // „Computer bedienen“: der laufende Auftrag der Desktop-App. Andere Clients senden nichts.
   computerUse: computerUseRequestSchema.nullish(),
   platform: clientPlatformSchema.nullish(),
   // Visual-block fence kinds this client draws as components (```bars, …, see
@@ -391,11 +388,7 @@ export const chatResumeBodySchema = z.object({
   // ask_human flow is untouched.
   toolName: z.string().optional(),
   result: z.unknown().optional(),
-  // Additiv (12/2026): Computer-Use-Resume — die Kennungen binden das Ergebnis
-  // an genau eine lokale Freigabe und eine wartende Serverpause. Ältere Clients
-  // senden sie nicht; der Server prüft sie nur, wenn `computerUse` im Stream-Body
-  // des ursprünglichen Requests stand.
-  runId: z.string().max(64).nullish(),
+  // Die Pause, zu der `result` gehört (12/2026). Ältere Clients senden sie nicht.
   clientToolTurnId: z.string().nullish(),
   // Werkzeug-Freigabe: die Entscheidungen zu den zurückgehaltenen Aufrufen.
   approvalTurnId: z.string().optional(),

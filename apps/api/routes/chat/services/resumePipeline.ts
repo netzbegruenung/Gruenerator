@@ -196,6 +196,9 @@ async function runChatGraphResumeUnlocked({
         threadId,
         userId: clientToolUser.id,
         result: resumeInput.result,
+        ...(resumeInput.clientToolTurnId != null && {
+          clientToolTurnId: resumeInput.clientToolTurnId,
+        }),
         fail: (message, code) => ({
           handled: true as const,
           ...sseFail(sse, message, { code }),

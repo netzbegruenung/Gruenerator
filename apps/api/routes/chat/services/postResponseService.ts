@@ -20,6 +20,7 @@ import { notifyTeamChatTurn } from '../../../services/notifications/groupChatNot
 import { withRetry } from '../../../services/search/searchRetryStrategy.js';
 import { createLogger } from '../../../utils/logger.js';
 import { reportBackgroundError } from '../../../utils/reportBackgroundError.js';
+import { withoutPageContent } from '../agents/computerUseClientTool.js';
 
 import { MAX_SOURCES } from './agenticLoop/loopGuards.js';
 import { documentContextKind } from './artifactGeneration.js';
@@ -485,7 +486,7 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
     // instead of fabricating tool calls from the intent.
     const toolCalls =
       agenticSteps && agenticSteps.length > 0
-        ? agenticSteps
+        ? withoutPageContent(agenticSteps)
         : buildToolCalls(classifiedState, finalState, generatedImage, sharepicVariants);
     const metadata: Record<string, unknown> = {
       intent: finalState.intent,

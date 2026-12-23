@@ -1,52 +1,26 @@
-# ADR 2026-12-15: Computer-Use (lokales Gerät) vs. `website_erkunden` (serverseitiger Browser)
+# ADR 2026-12-15: „Computer bedienen“ neben `website_erkunden`
 
-**Status:** angenommen (Phase 0, Implementierungsplan `documentation/plans/desktop-chat-browser-and-app-control.md`)
+**Status:** angenommen, am 23.12.2026 auf die umgesetzte Fassung gebracht
 
 ## Kontext
 
-Der Chat soll zwei grundverschiedene „Browser steuern"-Fähigkeiten bekommen. Es gibt
-bereits `website_erkunden` (`apps/api/routes/chat/agents/browserAgentTool.ts`): ein
-**serverseitiger** Browser bedient **öffentliche/fremde Websites** — ohne Zugang zu den
-angemeldeten Konten der Person, mit URL-Prüfung, Stundenbudget und Live-Anzeige
-(`BrowserSessionView.tsx`, `computer-use.tsx`).
-
-Der neue Computer-Use bedient das **lokale Gerät**: das eigene angemeldete Chrome-Profil
-und native Apps über MCP-Adapter, ausgeführt von der Tauri-App (`apps/desktop`), nicht vom
-Server. Daraus folgen andere Risiken (lokale Freigaben, personenbezogene Daten Dritter in
-angemeldeten Konten, Prompt Injection durch Seiteninhalte) und andere Garantien.
+`website_erkunden` lässt einen Browser auf dem Server öffentliche Websites bedienen. Seiten hinter einer Anmeldung erreicht er nicht. „Computer bedienen“ (`browser_action`) arbeitet deshalb auf dem Gerät: Die Desktop-App öffnet einen eigenen Tab im Chrome der Person, mit ihren Anmeldungen.
 
 ## Entscheidung
 
-Beide Fähigkeiten existieren nebeneinander mit klarer Trennlinie:
+|                        | `website_erkunden`         | „Computer bedienen“ (`browser_action`)                                    |
+| ---------------------- | -------------------------- | ------------------------------------------------------------------------- |
+| Wo                     | Browser auf dem Server     | eigener Tab im Chrome der Person                                          |
+| Konten                 | keine                      | die der Person                                                            |
+| Freigabe               | URL-Prüfung, Stundenbudget | je Chat eingeschaltet; je Website und je Klick ein Dialog der Desktop-App |
+| Was das Modell bekommt | Text der Seite             | höchstens 50 Elemente mit zusammen 8 KiB, nie Inhalte von Eingabefeldern  |
+| Wann vorhanden         | immer                      | nur Desktop-App, solange der Schalter im Chat an ist                      |
 
-|                              | `website_erkunden`                              | Computer-Use (`browser_action` / `desktop_action`)                                                                                    |
-| ---------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Wo läuft der Browser/die App | serverseitig, fremder Browser                   | lokal in der Tauri-App (Chrome-Profil, native Fenster)                                                                                |
-| Welche Konten                | keine (anonyme Session)                         | die angemeldeten Konten der Person                                                                                                    |
-| Datenfluss                   | Screenshots/URLs serverseitig, Inhalte gecapped | nur gekürzte Beobachtungen (≤ 50 Elemente / 8 KiB) zum Modell                                                                         |
-| Freigabe                     | URL-Check + Rate-Limit serverseitig             | lokale Zielauswahl pro Auftrag (`runId`), jederzeit stoppen                                                                           |
-| Wann wird es angeboten       | immer (Capability `website_erkunden`)           | nur Desktop-App mit aktiver lokaler Sitzung (`clientTools` meldet `browser_action`/`desktop_action` + `computerUse`-Block im Request) |
+1. **Die App spricht direkt mit Chrome** (Chrome DevTools Protocol, ab Chrome 144). Die Person erlaubt das einmal unter `chrome://inspect/#remote-debugging`, danach fragt Chrome bei jeder Verbindung nach. Verworfen: Browser MCP. Es braucht eine Erweiterung und einen mitgelieferten Node-Prozess je Plattform, und die erste Fassung damit hat nie eine Verbindung aufgebaut.
+2. **Was erlaubt ist, entscheidet nur die App** (`apps/desktop/src-tauri/src/computer_use.rs`). Server und Modell schlagen Schritte vor. Links auf freigegebene Websites laufen ohne Rückfrage, jeder andere Klick fragt nach.
+3. **Ein Auftrag gehört zu einem Chat** und endet nach 12 Schritten, nach 10 Minuten, beim Stoppen der Antwort und beim Wechsel in einen anderen Chat.
+4. **Gelesene Seiten werden nicht im Chatverlauf gespeichert.** Das Modell sieht sie im laufenden Zug. Dafür liegen sie, während ein Schritt aussteht, im befristeten Pausenzustand in Redis. In die Nachricht kommen nur Aktion und Status.
+5. **Nie beide Browser in einem Zug:** Ist „Computer bedienen“ an, wird `website_erkunden` nicht montiert.
+6. **Texte eingeben und andere Apps bedienen gibt es noch nicht.** Der erste Versuch dazu liegt auf `feat/desktop-computer-use-v2`.
 
-Konsequenzen:
-
-1. **Nie mischen**: Ein Auftrag nutzt entweder den serverseitigen Browser ODER lokale
-   Ziele — niemals beides in einem Lauf. Der Wechsel zwischen Chrome und Desktop ist nur
-   für die im Auftrag erlaubte Datenübertragung zulässig (siehe Plan, Paket 4).
-2. **UI-Recycling**: Die Fortschrittsanzeige im Chat (`computer-use.tsx`-Muster,
-   Schrittliste + Karte) wird für beide Wege wiederverwendet; nur die Quelle der Schritte
-   unterscheidet sich (SSE-Browser-Session vs. `client_tool`-Interrupts).
-3. **Gating**: Serverseitig wird `browser_action`/`desktop_action` nur in den
-   Tool-Katalog aufgenommen, wenn der Request einen validen `computerUse`-Block sendet
-   UND der Client die Client-Tools meldet. Reines Web/Mobile/Voice sieht die Werkzeuge
-   nie.
-4. **Datenschutz**: Lokale Beobachtungen gelten als fremde Daten — Seiteninhalte dürfen
-   keine Ziele hinzufügen oder Befugnisse erweitern. Sensible Felder (Passwörter,
-   Tokens, URL-Parameter) werden lokal herausgefiltert, bevor etwas das Gerät verlässt.
-
-## Alternativen, verworfen
-
-- `website_erkunden` erweitern statt neu bauen — verworfen: serverseitiger Browser kann
-  nicht auf lokale Konten/Fenster zugreifen; die Sicherheitsanforderungen sind
-  grundverschieden.
-- Einen einzigen „browser"-Tool — verworfen: zwei Oberflächen mit verschiedener
-  Vertrauensgrenze in einem Tool wären für Modell und Nutzer undurchschaubar.
+`COMPUTER_USE_BROWSER=false` auf dem Server schaltet die Funktion für alle ab.

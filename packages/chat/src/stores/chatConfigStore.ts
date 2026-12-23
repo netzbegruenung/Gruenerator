@@ -192,12 +192,8 @@ export interface ChatConfig {
   saveSharepic?: (variant: SharepicVariant, threadId: string) => Promise<string | null>;
   /** Runs Python in a browser Pyodide worker (in-chat code execution). */
   runPython?: RunPython;
-  /** Computer-Use-Bridge der Host-App (nur Tauri-Desktop injiziert sie) — ohne
-   *  sie meldet der Client keine `browser_action`/`desktop_action`-Tools. */
+  /** „Computer bedienen“: only the desktop app injects it. */
   computerUse?: ComputerUseBridge;
-  /** Host-Entscheidung für Schreibzugriffe (fill): bekommt runId, toolCallId und
-   *  die Aktion (inkl. Text-Vorschau) und liefert true = bestätigen. Nur Desktop. */
-  confirmComputerUse?: (runId: string, toolCallId: string, action: unknown) => Promise<boolean>;
   /**
    * The user's notebooks for the @mention list, from the host's own cache. Web
    * hands in its `notebookCollections` query so `GET /api/auth/notebook-collections`
@@ -464,7 +460,6 @@ interface ChatConfigStore extends ResolvedChatConfig {
   saveSharepic?: ChatConfig['saveSharepic'];
   runPython?: RunPython;
   computerUse?: ChatConfig['computerUse'];
-  confirmComputerUse?: ChatConfig['confirmComputerUse'];
   fetchUserNotebooks?: ChatConfig['fetchUserNotebooks'];
   fetchSharepicState?: ChatConfig['fetchSharepicState'];
   fetchSharepicVersions?: ChatConfig['fetchSharepicVersions'];

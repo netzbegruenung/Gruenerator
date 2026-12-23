@@ -434,11 +434,7 @@ export async function streamAgenticResponse(
       });
       return 'error' in resolved
         ? resolved
-        : {
-            clientToolName: clientTool.clientToolName,
-            clientArgs: resolved.clientArgs,
-            ...(resolved.runId ? { runId: resolved.runId } : {}),
-          };
+        : { clientToolName: clientTool.clientToolName, clientArgs: resolved.clientArgs };
     });
     // Zwei Beobachter am selben Haken: die Kostenrechnung zählt JEDEN Aufruf,
     // die Rerank-Warnung feuert höchstens einmal je Turn. `composeToolHooks`

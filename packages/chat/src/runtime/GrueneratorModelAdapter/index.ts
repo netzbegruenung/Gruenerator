@@ -1,4 +1,9 @@
-import { isAiConsentRequiredBody, notebookSourceRefSchema } from '@gruenerator/contracts';
+import {
+  BROWSER_ACTION_TOOL,
+  COMPUTER_USE_MAX_CALLS,
+  isAiConsentRequiredBody,
+  notebookSourceRefSchema,
+} from '@gruenerator/contracts';
 import { getSystemAgent, isFriendAgentId } from '@gruenerator/shared/agents';
 import { notifyAiConsentRequired, unauthorizedInfoFromResponse } from '@gruenerator/shared/api';
 import { buildMentionToken } from '@gruenerator/shared/utils';
@@ -70,6 +75,9 @@ export type {
 // at most one client_tool interrupt per turn, but a misbehaving server must
 // never be able to keep the browser executing forever.
 const MAX_CLIENT_TOOL_ROUNDS = 3;
+// `browser_action` is one round per step; the desktop app enforces the same cap.
+const maxRoundsFor = (toolName: string): number =>
+  toolName === BROWSER_ACTION_TOOL ? COMPUTER_USE_MAX_CALLS : MAX_CLIENT_TOOL_ROUNDS;
 
 /**
  * Report a failure WITHOUT discarding what was already streamed.
@@ -227,14 +235,17 @@ async function* runClientToolResumes(params: {
   let current = params.outcome;
   let rounds = 0;
 
-  while (current.clientToolInterrupt && rounds < MAX_CLIENT_TOOL_ROUNDS) {
+  while (
+    current.clientToolInterrupt &&
+    rounds < maxRoundsFor(current.clientToolInterrupt.toolName)
+  ) {
     rounds++;
     const {
       toolName,
       args,
       threadId: interruptThreadId,
-      runId,
       clientToolTurnId,
+      toolCallId,
     } = current.clientToolInterrupt;
     const threadId = interruptThreadId ?? params.fallbackThreadId;
     const execute = getClientToolExecutor(toolName);
@@ -244,32 +255,14 @@ async function* runClientToolResumes(params: {
     }
 
     let result: unknown;
-    // Additiv (12/2026): Computer-Use-Interrupts tragen die toolCallId als
-    // eigenes Event-Feld — der lokale Executor (Idempotenz) bekommt sie mit.
-    const execArgs =
-      current.clientToolInterrupt.toolCallId != null
-        ? { ...args, toolCallId: current.clientToolInterrupt.toolCallId }
-        : args;
     try {
-      result = await execute(execArgs, { threadId });
+      result = await execute(args, {
+        threadId,
+        ...(toolCallId != null && { toolCallId }),
+        ...(params.abortSignal && { signal: params.abortSignal }),
+      });
     } catch (err) {
       result = { error: err instanceof Error ? err.message : String(err) };
-    }
-
-    // Phase 3: `needs_user` (Schreibzugriff/fill) — die Host-App bestätigt den
-    // konkreten Aufruf, danach wird derselbe Schritt erneut ausgeführt.
-    if (
-      result != null &&
-      typeof result === 'object' &&
-      (result as { status?: string }).status === 'needs_user'
-    ) {
-      const { runId, toolCallId } = current.clientToolInterrupt;
-      const { computerUse, confirmComputerUse } = useChatConfigStore.getState();
-      if (computerUse?.confirm && confirmComputerUse && runId != null && toolCallId != null) {
-        const approved = await confirmComputerUse(runId, toolCallId, args);
-        const confirmed = await computerUse.confirm(runId, toolCallId, approved);
-        result = approved ? await execute(execArgs, { threadId }) : confirmed;
-      }
     }
 
     // Carry the turn's tool-call parts into the resumed stream (so the
@@ -286,8 +279,6 @@ async function* runClientToolResumes(params: {
         threadId,
         toolName,
         result,
-        // Additiv (12/2026), nur Computer-Use: Kennungen zurück an die Pause.
-        ...(runId != null && { runId }),
         ...(clientToolTurnId != null && { clientToolTurnId }),
         // DE-Modellkosten-Regel: Resume trägt Modellwahl + Quelle mit, damit eine
         // pausierte Ultra-Nachricht beim Fortsetzen nicht auf Gemma fällt.

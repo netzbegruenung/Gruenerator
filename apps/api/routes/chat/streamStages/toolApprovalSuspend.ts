@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { createLogger } from '../../../utils/logger.js';
+import { withoutPageContent } from '../agents/computerUseClientTool.js';
 import { persistedConfirmCards } from '../services/confirmActionService.js';
 import { persistSuspendedTurnAttachments } from '../services/postResponseService.js';
 import {
@@ -117,7 +118,7 @@ export async function suspendForToolApproval({
     searchCount: 0,
     citations: [],
     ...carried,
-    toolCalls: priorSteps,
+    toolCalls: withoutPageContent(priorSteps),
     ...(confirmActions.length > 0 ? { confirmActions } : {}),
     pendingApproval: {
       approvalTurnId,

@@ -73,6 +73,8 @@ export const UNCAPPED_READ_TOOLS: readonly string[] = [
   // Briefing: begrenzt in Meldungen (höchstens 8 je Bereich), nicht in Zeichen; der
   // Quellenblock ist von der Kürzung ausgenommen und liesse sonst den Wortlisten keinen Platz.
   'briefing_lesen',
+  // Seite in der Desktop-App: höchstens 50 Elemente mit zusammen 8 KiB.
+  'browser_action',
 ];
 
 /** Konnektor-Ergebnisse: die Kappe des Katalogs, der sie liefert. */

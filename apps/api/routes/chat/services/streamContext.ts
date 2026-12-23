@@ -15,7 +15,7 @@
 import { randomUUID } from 'node:crypto';
 
 import {
-  COMPUTER_USE_CLIENT_TOOLS,
+  BROWSER_ACTION_TOOL,
   CONFIRM_ACTION_TYPES_APP_1_7_0,
   type chatGraphContract,
   isVisualBlockKind,
@@ -85,7 +85,7 @@ import { getPipelineAgent, recipePipelineAgentId } from '../agents/pipelines/ind
 import { clientCanUseTabularToolFrom } from '../agents/tabelleAuswertenTool.js';
 
 import { priorLookups, priorTurnRetrievalFailed } from './agenticLoop/catalogAssembly.js';
-import { isComputerUseBrowserEnabled, isComputerUseDesktopEnabled } from './agenticLoop/flags.js';
+import { isComputerUseEnabled } from './agenticLoop/flags.js';
 import { getAtlassianConnections } from './atlassianConnectionContext.js';
 import {
   getThreadAttachmentDocumentIds,
@@ -1464,19 +1464,9 @@ async function buildStreamContextInner({
     clientCanRunPython: clientTools?.includes('run_python') ?? false,
     clientCanUseTabularTool: clientCanUseTabularToolFrom(clientTools),
     clientCanRenderSharepic: clientTools?.includes('render_sharepic') ?? false,
-    clientCanComputerUse: COMPUTER_USE_CLIENT_TOOLS.some((t) => clientTools?.includes(t) ?? false),
-    // Computer-Use-Ziele auf die serverseitig freigeschalteten Adapter
-    // (Kill-Switch-Flags) begrenzen; bleibt keines übrig, fällt der Block weg.
-    ...(rawComputerUse
-      ? (() => {
-          const targets = rawComputerUse.targets.filter(
-            (t) =>
-              (t.kind === 'browser' && isComputerUseBrowserEnabled()) ||
-              (t.kind === 'desktop' && isComputerUseDesktopEnabled())
-          );
-          return targets.length > 0 ? { computerUse: { ...rawComputerUse, targets } } : {};
-        })()
-      : {}),
+    ...(rawComputerUse &&
+      clientTools?.includes(BROWSER_ACTION_TOOL) &&
+      isComputerUseEnabled() && { computerUse: rawComputerUse }),
     computedResult: rawComputedResult ?? undefined,
     notebookIds: notebookIds.length > 0 ? notebookIds : undefined,
     notebookDocumentIds: notebookDocumentIds.length > 0 ? notebookDocumentIds : undefined,

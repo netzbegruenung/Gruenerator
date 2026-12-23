@@ -22,12 +22,13 @@ export interface ToolApprovalDecision {
 export type ResumeInput =
   | { kind: 'tool_approval'; approvalTurnId?: string; decisions: ToolApprovalDecision[] }
   | { kind: 'ask_human'; answer: string }
-  | { kind: 'client_tool'; toolName: string; result: unknown };
+  | { kind: 'client_tool'; toolName: string; result: unknown; clientToolTurnId?: string };
 
 export function resolveResumeInput(body: {
   resume?: string | undefined;
   toolName?: string | undefined;
   result?: unknown;
+  clientToolTurnId?: string | null | undefined;
   approvalTurnId?: string | undefined;
   toolApprovals?: ToolApprovalDecision[] | undefined;
 }): ResumeInput | null {
@@ -39,7 +40,12 @@ export function resolveResumeInput(body: {
     };
   }
   if (typeof body.toolName === 'string' && body.toolName.length > 0) {
-    return { kind: 'client_tool', toolName: body.toolName, result: body.result };
+    return {
+      kind: 'client_tool',
+      toolName: body.toolName,
+      result: body.result,
+      ...(body.clientToolTurnId != null && { clientToolTurnId: body.clientToolTurnId }),
+    };
   }
   if (typeof body.resume === 'string') {
     return { kind: 'ask_human', answer: body.resume };

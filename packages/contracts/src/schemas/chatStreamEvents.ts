@@ -1005,11 +1005,7 @@ export const chatStreamEventSchemas: Record<string, z.ZodTypeAny> = {
       args: flexibleRecord.optional(),
       threadId: z.string().optional(),
       approvalTurnId: z.string().optional(),
-      // Additiv (12/2026), nur bei Computer-Use (`browser_action`/`desktop_action`):
-      // `runId` bindet den Schritt an die lokale Freigabe des Laufs, `toolCallId`
-      // an den zurückgehaltenen Loop-Aufruf (Idempotenz), `clientToolTurnId` an die
-      // wartende Serverpause. Ältere Server senden sie nicht; alte Clients ignorieren sie.
-      runId: z.string().max(64).optional(),
+      // Bei `client_tool` (12/2026): die wartende Pause und der zurückgehaltene Aufruf.
       clientToolTurnId: z.string().optional(),
       toolCallId: z.string().optional(),
       calls: z

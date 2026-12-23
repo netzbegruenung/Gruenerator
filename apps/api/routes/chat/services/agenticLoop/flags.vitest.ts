@@ -11,8 +11,7 @@ import {
   isAgenticLoopEnabled,
   isLoopRerankEnabled,
   isToolScopeEnforced,
-  isComputerUseBrowserEnabled,
-  isComputerUseDesktopEnabled,
+  isComputerUseEnabled,
 } from './flags.js';
 
 const originalRerank = process.env.LOOP_RERANK_ENABLED;
@@ -70,20 +69,14 @@ describe('isToolScopeEnforced', () => {
   });
 });
 
-describe('Computer-Use-Adapter-Flags (Kill-Switch, Pilot default AUS)', () => {
-  it('beide Adapter sind default aus', () => {
+describe('isComputerUseEnabled', () => {
+  afterEach(() => {
     delete process.env.COMPUTER_USE_BROWSER;
-    delete process.env.COMPUTER_USE_DESKTOP;
-    expect(isComputerUseBrowserEnabled()).toBe(false);
-    expect(isComputerUseDesktopEnabled()).toBe(false);
   });
 
-  it('jeder Adapter schaltet getrennt', () => {
-    process.env.COMPUTER_USE_BROWSER = 'true';
-    process.env.COMPUTER_USE_DESKTOP = 'false';
-    expect(isComputerUseBrowserEnabled()).toBe(true);
-    expect(isComputerUseDesktopEnabled()).toBe(false);
-    delete process.env.COMPUTER_USE_BROWSER;
-    delete process.env.COMPUTER_USE_DESKTOP;
+  it('is on unless switched off', () => {
+    expect(isComputerUseEnabled()).toBe(true);
+    process.env.COMPUTER_USE_BROWSER = 'false';
+    expect(isComputerUseEnabled()).toBe(false);
   });
 });

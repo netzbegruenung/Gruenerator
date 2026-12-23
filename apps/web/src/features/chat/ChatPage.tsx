@@ -535,7 +535,6 @@ function ChatPage() {
               firstName={firstName}
               requireProfileHydration
               enableSearch
-              // Computer-Use (Phase 2): nur in der Desktop-App sichtbar.
               toolbarExtra={isDesktopApp() ? <ComputerUseToggle /> : undefined}
               // `neutral` promises "kein Verlauf — nur der Seitenhintergrund", so
               // it gets no band either. Every other preset does: the band is the

@@ -7,8 +7,7 @@ const log = createLogger('clientToolGate');
 type HeldCall = { toolName: string; stepId: string; args: Record<string, unknown> };
 
 export type ClientToolRequest =
-  | { clientToolName: string; clientArgs: Record<string, unknown>; runId?: string }
-  | { error: string };
+  { clientToolName: string; clientArgs: Record<string, unknown> } | { error: string };
 
 /** `'server'`: dieser Client führt das Werkzeug nicht aus — nicht halten. */
 export type ClientToolRequestResolver = (call: HeldCall) => Promise<ClientToolRequest | 'server'>;
@@ -70,7 +69,6 @@ export function createClientToolGate(resolve: ClientToolRequestResolver): Client
         args: call.args,
         clientToolName: resolved.clientToolName,
         clientArgs: resolved.clientArgs,
-        ...(resolved.runId ? { runId: resolved.runId } : {}),
       };
       log.info(
         `[Client-Tool] ${call.toolName} zurückgehalten, Browser führt ${held.clientToolName} aus`
