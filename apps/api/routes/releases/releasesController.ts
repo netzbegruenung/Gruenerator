@@ -145,43 +145,46 @@ function buildManifest(release: GithubRelease): ReleaseManifest {
 }
 
 // --- Tauri updater manifest (built from the latest stable release) ---------
-// Each updater target maps to its bundle asset + a sibling `<asset>.sig` whose
-// contents are the minisign signature. Tauri v2 omits the version from the
-// macOS `.app.tar.gz` name.
-const UPDATER_TARGETS: ReadonlyArray<{ key: string; matches: (name: string) => boolean }> = [
-  { key: 'darwin-aarch64', matches: (n) => /_aarch64\.app\.tar\.gz$/i.test(n) },
-  { key: 'darwin-x86_64', matches: (n) => /_x64\.app\.tar\.gz$/i.test(n) },
-  {
-    key: 'linux-x86_64',
-    matches: (n) => /\.AppImage\.tar\.gz$/i.test(n) || /amd64\.AppImage$/i.test(n),
-  },
-  { key: 'windows-x86_64', matches: (n) => /-setup\.nsis\.zip$/i.test(n) },
+// Each artifact has a sibling `<asset>.sig` whose contents are the minisign
+// signature. The updater looks up `<os>-<arch>-<installer>` first and falls back
+// to `<os>-<arch>`. An installer can only be updated by its own kind (a .deb
+// install rejects an AppImage), so every kind gets its own key; the plain key
+// serves builds that do not know how they were installed.
+const UPDATER_ARTIFACTS: ReadonlyArray<{ keys: readonly string[]; pattern: RegExp }> = [
+  { keys: ['darwin-aarch64'], pattern: /_aarch64\.app\.tar\.gz$/i },
+  { keys: ['darwin-x86_64'], pattern: /_x64\.app\.tar\.gz$/i },
+  { keys: ['linux-x86_64-appimage', 'linux-x86_64'], pattern: /_amd64\.AppImage$/i },
+  { keys: ['linux-x86_64-deb'], pattern: /_amd64\.deb$/i },
+  { keys: ['linux-x86_64-rpm'], pattern: /\.x86_64\.rpm$/i },
+  { keys: ['linux-aarch64-appimage', 'linux-aarch64'], pattern: /_aarch64\.AppImage$/i },
+  { keys: ['linux-aarch64-deb'], pattern: /_arm64\.deb$/i },
+  { keys: ['linux-aarch64-rpm'], pattern: /\.aarch64\.rpm$/i },
+  { keys: ['windows-x86_64-nsis', 'windows-x86_64'], pattern: /_x64-setup\.exe$/i },
+  { keys: ['windows-x86_64-msi'], pattern: /_x64_[a-z-]+\.msi$/i },
 ];
 
-async function fetchSignature(url: string): Promise<string | null> {
-  try {
-    const res = await fetch(url, { headers: { 'User-Agent': 'gruenerator-releases' } });
-    if (!res.ok) return null;
-    return (await res.text()).trim();
-  } catch {
-    return null;
-  }
+// Throws instead of skipping the artifact: without its own key an .msi install
+// would fall back to the plain one and be handed the NSIS installer.
+async function fetchSignature(url: string): Promise<string> {
+  const res = await fetch(url, { headers: { 'User-Agent': 'gruenerator-releases' } });
+  if (!res.ok) throw new Error(`Updater signature ${url} responded ${res.status}`);
+  const signature = (await res.text()).trim();
+  if (!signature) throw new Error(`Updater signature ${url} is empty`);
+  return signature;
 }
 
-async function buildUpdaterConfig(release: GithubRelease): Promise<UpdaterConfig | null> {
-  const platforms: UpdaterConfig['platforms'] = {};
-  for (const target of UPDATER_TARGETS) {
-    const artifact = release.assets.find((a) => !a.name.endsWith('.sig') && target.matches(a.name));
-    if (!artifact) continue;
-    const sigAsset = release.assets.find((a) => a.name === `${artifact.name}.sig`);
-    if (!sigAsset) continue;
-    const signature = await fetchSignature(sigAsset.browser_download_url);
-    if (!signature) {
-      log.warn(`Updater signature missing/empty for ${artifact.name}; skipping ${target.key}`);
-      continue;
-    }
-    platforms[target.key] = { signature, url: artifact.browser_download_url };
-  }
+export async function buildUpdaterConfig(release: GithubRelease): Promise<UpdaterConfig | null> {
+  const entries = await Promise.all(
+    UPDATER_ARTIFACTS.map(async ({ keys, pattern }) => {
+      const artifact = release.assets.find((a) => pattern.test(a.name));
+      const sigAsset = artifact && release.assets.find((a) => a.name === `${artifact.name}.sig`);
+      if (!sigAsset) return [];
+      const signature = await fetchSignature(sigAsset.browser_download_url);
+      const platform = { signature, url: artifact.browser_download_url };
+      return keys.map((key) => [key, platform] as const);
+    })
+  );
+  const platforms: UpdaterConfig['platforms'] = Object.fromEntries(entries.flat());
   if (Object.keys(platforms).length === 0) return null;
   return {
     version: versionFromTag(release.tag_name),

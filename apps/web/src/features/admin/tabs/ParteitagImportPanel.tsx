@@ -1,3 +1,4 @@
+import { warnBeforeLeaving } from '@gruenerator/shared/utils';
 import { Alert, AlertDescription, Button, Input, useAnnouncement } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -48,12 +49,7 @@ export function ParteitagImportPanel() {
   );
 
   // Leaving the page stops the upload; the next run resumes, but say so before it happens.
-  useEffect(() => {
-    if (!running) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [running]);
+  useEffect(() => (running ? warnBeforeLeaving() : undefined), [running]);
 
   const start = async () => {
     const controller = new AbortController();

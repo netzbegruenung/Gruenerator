@@ -5,10 +5,8 @@ use tauri::{Emitter, Manager, Theme};
 use tauri::menu::{Menu, MenuItem, Submenu, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri_plugin_autostart::MacosLauncher;
-use tauri_plugin_updater::UpdaterExt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
-use serde::Serialize;
 
 /// Whether the main window, created hidden, still has to be shown for this start.
 /// Shown once, by whichever comes first: the page's first render or the timeout.
@@ -80,41 +78,6 @@ async fn set_window_theme(window: tauri::Window, theme: String) -> Result<(), St
     window.set_theme(tauri_theme).map_err(|e| e.to_string())
 }
 
-#[derive(Clone, Serialize)]
-struct UpdateCheckResult {
-    available: bool,
-    version: Option<String>,
-    current_version: String,
-    body: Option<String>,
-}
-
-#[tauri::command]
-async fn check_for_update(app: tauri::AppHandle) -> Result<UpdateCheckResult, String> {
-    let current_version = app.package_info().version.to_string();
-
-    let updater = app.updater_builder().build().map_err(|e| e.to_string())?;
-
-    match updater.check().await {
-        Ok(Some(update)) => {
-            Ok(UpdateCheckResult {
-                available: true,
-                version: Some(update.version.clone()),
-                current_version,
-                body: update.body.clone(),
-            })
-        }
-        Ok(None) => {
-            Ok(UpdateCheckResult {
-                available: false,
-                version: None,
-                current_version,
-                body: None,
-            })
-        }
-        Err(e) => Err(e.to_string()),
-    }
-}
-
 #[tauri::command]
 async fn get_app_version(app: tauri::AppHandle) -> String {
     app.package_info().version.to_string()
@@ -131,7 +94,6 @@ fn toggle_window_visibility(app: &tauri::AppHandle) {
     }
 }
 
-#[cfg(target_os = "macos")]
 fn show_main_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
@@ -174,11 +136,11 @@ fn handle_menu_event(app: &tauri::AppHandle, id: &str) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // On Windows and Linux the login callback (`gruenerator://auth/callback?…`) starts a
+        // second instance with the URL as its argument. The plugin's `deep-link` feature hands
+        // that argument to `on_open_url` below before this callback runs.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
+            show_main_window(app);
         }))
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
@@ -214,7 +176,6 @@ pub fn run() {
             set_autostart_enabled,
             get_system_theme,
             set_window_theme,
-            check_for_update,
             get_app_version,
             computer_use::computer_use_start,
             computer_use::computer_use_action,
@@ -400,6 +361,18 @@ pub fn run() {
                         }
                     })
                     .build(app)?;
+
+                // The installers register the scheme; an AppImage has none, so it registers
+                // itself. On every start, because the user may have moved the file.
+                #[cfg(target_os = "linux")]
+                if app.env().appimage.is_some() {
+                    let handle = app.handle().clone();
+                    std::thread::spawn(move || {
+                        if let Err(e) = handle.deep_link().register_all() {
+                            eprintln!("could not register the gruenerator:// scheme: {e}");
+                        }
+                    });
+                }
 
                 let handle = app.handle().clone();
                 app.deep_link().on_open_url(move |event| {
