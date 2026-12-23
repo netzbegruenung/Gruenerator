@@ -1,0 +1,58 @@
+name: CodeQL
+
+# Replaces GitHub's default setup, which cannot be told to skip master pushes:
+# it analysed every merge, 20 minutes of JavaScript each, 58 times in two days
+# (21 and 22 Dec 2026), out of the 20 job slots the whole organisation shares.
+#
+# Pull requests are analysed as before. Master is analysed once a day, and that
+# run is load-bearing: it writes the overlay base database to the Actions cache.
+# Pull requests restore it and analyse only their own changes (6 instead of 20
+# minutes). GitHub evicts a cache nobody read for 7 days, so do not make the
+# schedule weekly.
+#
+# Default setup has to stay off (Settings > Advanced Security). While it is on,
+# GitHub rejects the results uploaded here.
+
+on:
+  pull_request:
+    branches: [master]
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, javascript-typescript, python]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # No `queries` or `config`: overlay analysis only runs with the default
+      # query suite, the one default setup used.
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+
+      # Same category as default setup, so existing alerts keep their state.
+      - name: Analyze
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: '/language:${{ matrix.language }}'

@@ -82,7 +82,13 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build web
-        run: pnpm build:web
+        # Dieser Build ersetzt auf PRs den Job `Build web` in ci.yml. Deshalb
+        # `build:check`: sein Ergebnis liegt danach unter dem Hash im Turbo-Cache,
+        # den der Plan-Job auf master abfragt. Der Task legt nur sein Log ab, ein
+        # Treffer bringt also kein Bundle mit; dann baut `build:web` es.
+        run: |
+          pnpm turbo run build:check --filter=@gruenerator/web
+          [ -f apps/web/build/index.html ] || pnpm build:web
 
       # HOME=/root: Firefox verweigert den Start, wenn HOME einem anderen
       # Nutzer gehoert als dem, der den Container fuehrt (Playwright-Doku, CI).

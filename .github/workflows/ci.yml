@@ -229,6 +229,13 @@ jobs:
           while read -r entry; do
             app=$(jq -r .app <<< "$entry")
             run=$(needed "$(jq -r .task <<< "$entry")" "--filter=@gruenerator/$app")
+            # cross-browser-smoke.yml builds the same bundle for these paths and
+            # stores the result under this task's hash, so a master push still
+            # finds a hit. Keep the pattern equal to that workflow's `paths`.
+            if [ "$app" = web ] && [ "$EVENT" = pull_request ] &&
+              [ "$(touched '^apps/web/|^packages/|^pnpm-lock\.yaml$|^\.github/workflows/cross-browser-smoke\.yml$')" = true ]; then
+              run=false
+            fi
             echo "Build $app: needed=$run"
             [ "$run" = false ] || BUILDS=$(jq -c --argjson e "$entry" '. + [$e]' <<< "$BUILDS")
           done < <(jq -c '.[]' <<< "$APPS")
