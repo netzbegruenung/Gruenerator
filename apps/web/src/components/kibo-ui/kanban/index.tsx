@@ -157,6 +157,7 @@ export const KanbanBoard = ({
         )}
         style={style}
         ref={setNodeRef}
+        data-kanban-column={id}
       >
         {children}
       </div>

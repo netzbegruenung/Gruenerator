@@ -3,7 +3,11 @@ import { Popover, PopoverContent, PopoverTrigger } from '@gruenerator/ui';
 import { memo, type ReactNode, useEffect, useRef, useState } from 'react';
 import { FiArchive, FiFilter, FiSearch, FiX } from 'react-icons/fi';
 
+import { useBoardEmbedded } from '../../context/BoardEmbedContext';
+
 import type { QuickFilter } from '../../hooks/useViewData';
+
+import { cn } from '@/utils/cn';
 
 const QUICK_FILTERS: { id: QuickFilter; label: string }[] = [
   { id: 'mine', label: 'Meine' },
@@ -188,11 +192,17 @@ export const BoardActiveFilters = memo(function BoardActiveFilters({
   BoardQuickFilterState,
   'quickFilters' | 'onToggleQuickFilter' | 'includeArchived' | 'onToggleArchived'
 > & { ruleCount: number; onClearRules: () => void }) {
+  const embedded = useBoardEmbedded();
   if (quickFilters.length === 0 && !includeArchived && ruleCount === 0) return null;
   const labels = new Map(QUICK_FILTERS.map((f) => [f.id, f.label]));
 
   return (
-    <div className="z-10 flex flex-wrap items-center gap-1.5 px-md sm:px-lg pb-xs">
+    <div
+      className={cn(
+        'z-10 flex flex-wrap items-center gap-1.5 pb-xs',
+        embedded ? 'px-4 md:px-6 xl:px-8' : 'px-md sm:px-lg'
+      )}
+    >
       {quickFilters.map((id) => (
         <button
           key={id}

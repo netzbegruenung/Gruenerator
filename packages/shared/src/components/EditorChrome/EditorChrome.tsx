@@ -7,7 +7,7 @@ import {
   DropdownMenuTrigger,
 } from '@gruenerator/ui';
 import { forwardRef, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { FiChevronDown } from 'react-icons/fi';
+import { FiChevronDown, FiMoreHorizontal } from 'react-icons/fi';
 
 import './EditorChrome.css';
 
@@ -90,6 +90,7 @@ export function PillTitle({
   leadingItems,
   extraItems,
   onMenuCloseAutoFocus,
+  iconOnly,
 }: {
   title: string;
   editable?: boolean;
@@ -109,6 +110,8 @@ export function PillTitle({
    * opens it here and calls `preventDefault()`: opened earlier, the focus return closes it again.
    */
   onMenuCloseAutoFocus?: (event: Event) => void;
+  /** „⋯“ statt des Titels, der dann als Überschrift im Menü steht (eingebettetes Editor-Chrome). */
+  iconOnly?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(title);
@@ -152,10 +155,14 @@ export function PillTitle({
     return <h1 className="ec-title">{shown}</h1>;
   }
 
-  return (
-    <h1 className="ec-title-heading">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
+  const menu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        {iconOnly ? (
+          <PillButton aria-label={`${shown}, ${menuLabel}`} title={menuLabel}>
+            <FiMoreHorizontal aria-hidden="true" />
+          </PillButton>
+        ) : (
           <button
             type="button"
             className="ec-title ec-title--menu"
@@ -164,37 +171,39 @@ export function PillTitle({
             <span className="ec-title__text">{shown}</span>
             <FiChevronDown aria-hidden="true" className="ec-title__caret" />
           </button>
-        </DropdownMenuTrigger>
-        <PillMenuContent
-          align="start"
-          onCloseAutoFocus={(e) => {
-            if (renamingRef.current) {
-              e.preventDefault();
-              renamingRef.current = false;
-              return;
-            }
-            onMenuCloseAutoFocus?.(e);
-          }}
-        >
-          {canRename && (
-            <PillMenuItem
-              onSelect={() => {
-                renamingRef.current = true;
-                setValue(title);
-                setEditing(true);
-              }}
-            >
-              Umbenennen
-            </PillMenuItem>
-          )}
-          {onDuplicate && <PillMenuItem onSelect={onDuplicate}>Duplizieren</PillMenuItem>}
-          {leadingItems}
-          {extraItems && (canRename || onDuplicate || leadingItems) && <PillMenuSeparator />}
-          {extraItems}
-        </PillMenuContent>
-      </DropdownMenu>
-    </h1>
+        )}
+      </DropdownMenuTrigger>
+      <PillMenuContent
+        align={iconOnly ? 'end' : 'start'}
+        onCloseAutoFocus={(e) => {
+          if (renamingRef.current) {
+            e.preventDefault();
+            renamingRef.current = false;
+            return;
+          }
+          onMenuCloseAutoFocus?.(e);
+        }}
+      >
+        {iconOnly && <PillMenuLabel>{shown}</PillMenuLabel>}
+        {canRename && (
+          <PillMenuItem
+            onSelect={() => {
+              renamingRef.current = true;
+              setValue(title);
+              setEditing(true);
+            }}
+          >
+            Umbenennen
+          </PillMenuItem>
+        )}
+        {onDuplicate && <PillMenuItem onSelect={onDuplicate}>Duplizieren</PillMenuItem>}
+        {leadingItems}
+        {extraItems && (canRename || onDuplicate || leadingItems) && <PillMenuSeparator />}
+        {extraItems}
+      </PillMenuContent>
+    </DropdownMenu>
   );
+  return iconOnly ? menu : <h1 className="ec-title-heading">{menu}</h1>;
 }
 
 /** Menüfläche im Pillen-Stil; Wurzel und Auslöser kommen aus `@gruenerator/ui` (`DropdownMenu`). */

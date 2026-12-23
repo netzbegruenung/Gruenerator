@@ -6,11 +6,12 @@ import {
   DropdownMenuTrigger,
 } from '@gruenerator/ui';
 import { memo, useState, useCallback, useEffect, useMemo } from 'react';
-import { FiPlus, FiZap } from 'react-icons/fi';
+import { FiEye, FiPlus, FiZap } from 'react-icons/fi';
 import { useShallow } from 'zustand/react/shallow';
 
 import { AiColumnDialog } from '../aiColumns/AiColumnDialog';
 import { BoardAwarenessProvider } from '../context/BoardAwarenessContext';
+import { useBoardEmbedded } from '../context/BoardEmbedContext';
 import { useBoardReadOnly } from '../context/BoardReadOnlyContext';
 import { useBoardAwareness } from '../hooks/useBoardAwareness';
 import { FIELD_IDS } from '../types';
@@ -22,6 +23,7 @@ import { BoardCursorLayer } from './BoardCursorLayer';
 import { CardContent } from './CardContent';
 import { CardDetailPanel } from './CardDetailPanel';
 import { ColumnHeader } from './ColumnHeader';
+import { ColumnTabs } from './ColumnTabs';
 
 import type {
   Field,
@@ -44,6 +46,17 @@ import {
   KanbanCard,
 } from '@/components/kibo-ui/kanban';
 import { useAuthStore } from '@/stores/authStore';
+import { cn } from '@/utils/cn';
+
+/**
+ * Embedded columns follow the board's own width, not the window's: they share it
+ * (260 to 420px each), scroll sideways once 260px no longer fit, and take the
+ * whole width in a narrow board, where `ColumnTabs` switches between them.
+ */
+const EMBEDDED_COLUMN =
+  'group/kanban-column w-auto max-w-[420px] min-w-[260px] shrink-0 grow basis-0 snap-start rounded-[20px] bg-secondary-50/60 sm:w-auto dark:bg-white/[0.03] @max-xl:max-w-none @max-xl:grow-0 @max-xl:basis-[calc(100cqw-2rem)]';
+const EMBEDDED_CARD =
+  'rounded-[14px] border-0 bg-card shadow-sm hover:shadow-md dark:border-0 dark:bg-card';
 
 // Adapter: kibo-ui Kanban expects items with `id`, `name`, `column` + Record<string, unknown>
 type KanbanItem = {
@@ -180,9 +193,15 @@ const ColumnBoard = memo(function ColumnBoard({
     return !!options.find((o) => o.id === groupId)?.aiTask;
   }, [statusField, groupId]);
 
+  const embedded = useBoardEmbedded();
+
   return (
-    <KanbanBoard id={groupId} draggable={isRealColumn}>
-      <KanbanHeader>
+    <KanbanBoard
+      id={groupId}
+      draggable={isRealColumn}
+      {...(embedded && { className: EMBEDDED_COLUMN })}
+    >
+      <KanbanHeader {...(embedded && { className: '@max-xl:py-1' })}>
         <ColumnHeader
           column={column}
           columnId={groupId}
@@ -204,7 +223,11 @@ const ColumnBoard = memo(function ColumnBoard({
       </KanbanHeader>
       <KanbanCards<KanbanItem> id={groupId}>
         {(item) => (
-          <KanbanCard<KanbanItem> key={item.id} {...item}>
+          <KanbanCard<KanbanItem>
+            key={item.id}
+            {...item}
+            {...(embedded && { className: EMBEDDED_CARD })}
+          >
             <CardContent
               row={item.row}
               fields={fields}
@@ -269,6 +292,7 @@ export function PlannerKanban({
   onDeepLinkConsumed,
 }: PlannerKanbanProps) {
   const readOnly = useBoardReadOnly();
+  const embedded = useBoardEmbedded();
   const { userName, userAvatarRobotId } = useAuthStore(
     useShallow((s) => ({
       userName: s.user?.display_name ?? '',
@@ -729,6 +753,38 @@ export function PlannerKanban({
     return map;
   }, [statusField, hiddenGroupIds]);
 
+  const addColumnMenu = (hiddenInMenu: RowGroup[], className: string) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          className={cn(
+            'flex items-center justify-center rounded-lg bg-transparent text-grey-400 hover:text-foreground hover:bg-grey-200 dark:hover:bg-[#2a2a2a] cursor-pointer transition-colors border-none',
+            className
+          )}
+          title="Spalte hinzufügen"
+          aria-label="Spalte hinzufügen"
+        >
+          <FiPlus size={16} />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuItem onClick={handleAddColumn}>
+          <FiPlus className="mr-2" size={14} />
+          Neue Spalte
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={openAiDialogForNew}>
+          <FiZap className="mr-2" size={14} />
+          Neue Grünerator-Spalte
+        </DropdownMenuItem>
+        {hiddenInMenu.map((g) => (
+          <DropdownMenuItem key={g.groupId} onClick={() => handleShowGroup(g.groupId)}>
+            <FiEye className="mr-2" size={14} />„{g.groupName}“ einblenden
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   const renderBoard = (
     laneGroups: RowGroup[],
     laneValue: string | null,
@@ -753,32 +809,18 @@ export function PlannerKanban({
         onDragCancel={handleDragEnd}
         renderOverlay={renderOverlay}
         disabled={readOnly}
-        className="items-start"
+        // The trailing spacer stands in for the end padding, which a scroller drops:
+        // without it the last column could not snap to the same edge as the others.
+        className={cn(
+          'items-start',
+          embedded &&
+            "@max-xl:after:h-px @max-xl:after:w-1 @max-xl:after:shrink-0 @max-xl:after:content-['']"
+        )}
         after={
           showColumnTools && !readOnly ? (
-            <div className="flex items-start gap-2 shrink-0">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    className="flex items-center justify-center w-8 h-8 mt-2 rounded-lg bg-transparent text-grey-400 hover:text-foreground hover:bg-grey-200 dark:hover:bg-[#2a2a2a] cursor-pointer transition-colors border-none"
-                    title="Spalte hinzufügen"
-                    aria-label="Spalte hinzufügen"
-                  >
-                    <FiPlus size={16} />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  <DropdownMenuItem onClick={handleAddColumn}>
-                    <FiPlus className="mr-2" size={14} />
-                    Neue Spalte
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={openAiDialogForNew}>
-                    <FiZap className="mr-2" size={14} />
-                    Neue Grünerator-Spalte
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              {laneHiddenGroups.length > 0 && (
+            <div className={cn('flex items-start gap-2 shrink-0', tabbed && '@max-xl:hidden')}>
+              {addColumnMenu(embedded ? laneHiddenGroups : [], 'w-8 h-8 mt-2')}
+              {!embedded && laneHiddenGroups.length > 0 && (
                 <div className="mt-2 flex flex-col gap-1">
                   <button
                     onClick={handleShowAllGroups}
@@ -843,39 +885,62 @@ export function PlannerKanban({
     );
   };
 
+  // Lanes repeat the columns, so one set of tabs could not point at them.
+  const tabbed = embedded && !swimlanes;
+
   return (
     <BoardAwarenessProvider value={remoteActivities}>
-      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- passive cursor-presence tracking, not a control */}
-      <div
-        ref={containerRef}
-        className={`relative z-10 flex-1 overflow-auto p-sm sm:p-lg ${dragging ? '' : 'max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-sm'}`}
-        onMouseMove={onMouseMove}
-        onMouseLeave={onMouseLeave}
-      >
-        <BoardCursorLayer cursors={remoteCursors} containerRef={containerRef} />
-        {swimlanes ? (
-          <div className="flex flex-col gap-5">
-            {swimlanes.map((lane, i) => (
-              <div key={lane.laneId}>
-                <div className="flex items-center gap-2 mb-1.5 px-1">
-                  {lane.laneColor !== 'transparent' && (
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: lane.laneColor }}
-                    />
-                  )}
-                  <span className="text-sm font-semibold text-foreground">{lane.laneName}</span>
-                  <span className="text-xs text-grey-400">
-                    {lane.groups.reduce((n, g) => n + g.rows.length, 0)}
-                  </span>
-                </div>
-                {renderBoard(lane.groups, lane.laneId, i === 0, [])}
-              </div>
-            ))}
-          </div>
-        ) : (
-          renderBoard(visibleGroups, null, true, hiddenGroups)
+      <div className="@container flex min-h-0 min-w-0 flex-1 flex-col">
+        {tabbed && (
+          <ColumnTabs
+            columns={visibleGroups.map((g) => ({
+              id: g.groupId,
+              name: g.groupName,
+              count: g.rows.length,
+            }))}
+            scrollerRef={containerRef}
+            after={readOnly ? null : addColumnMenu(hiddenGroups, 'size-11 shrink-0')}
+          />
         )}
+        {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- passive cursor-presence tracking, not a control */}
+        <div
+          ref={containerRef}
+          className={cn(
+            'relative z-10 flex-1 overflow-auto',
+            embedded ? 'px-4 pt-2 pb-20 md:px-6 xl:px-8' : 'p-sm sm:p-lg',
+            !dragging &&
+              (embedded
+                ? '@max-xl:snap-x @max-xl:snap-mandatory @max-xl:scroll-px-4'
+                : 'max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-sm')
+          )}
+          onMouseMove={onMouseMove}
+          onMouseLeave={onMouseLeave}
+        >
+          <BoardCursorLayer cursors={remoteCursors} containerRef={containerRef} />
+          {swimlanes ? (
+            <div className="flex flex-col gap-5">
+              {swimlanes.map((lane, i) => (
+                <div key={lane.laneId}>
+                  <div className="flex items-center gap-2 mb-1.5 px-1">
+                    {lane.laneColor !== 'transparent' && (
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: lane.laneColor }}
+                      />
+                    )}
+                    <span className="text-sm font-semibold text-foreground">{lane.laneName}</span>
+                    <span className="text-xs text-grey-400">
+                      {lane.groups.reduce((n, g) => n + g.rows.length, 0)}
+                    </span>
+                  </div>
+                  {renderBoard(lane.groups, lane.laneId, i === 0, [])}
+                </div>
+              ))}
+            </div>
+          ) : (
+            renderBoard(visibleGroups, null, true, hiddenGroups)
+          )}
+        </div>
       </div>
 
       <AiColumnDialog

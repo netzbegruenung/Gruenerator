@@ -48,6 +48,7 @@ import { PlannerKanban } from './components/PlannerKanban';
 import { ViewSwitcher } from './components/ViewSwitcher';
 import { ViewToolbar } from './components/ViewToolbar';
 import { WhiteboardView } from './components/WhiteboardView';
+import { BoardEmbedContext } from './context/BoardEmbedContext';
 import { BoardReadOnlyContext } from './context/BoardReadOnlyContext';
 import { TaskDoneProvider, type TaskDoneValue } from './context/TaskDoneContext';
 import { useBoardActivityFeed } from './hooks/useBoardActivityFeed';
@@ -81,9 +82,16 @@ const LazyBoardAssistantPanel = lazy(() =>
   import('./BoardAssistantPanel').then((m) => ({ default: m.BoardAssistantPanel }))
 );
 
+interface EmbeddedBoardProps {
+  boardId: string;
+  onLeave: () => void;
+  /** Hier zeigt das Board Suche, Filter und Menü; null, bis das Element steht. */
+  toolsSlot: HTMLElement | null;
+}
+
 interface BoardContentProps {
   /** Eingebettet in eine andere Seite: das Board füllt deren Fläche statt des Fensters. */
-  embedded?: { boardId: string; onLeave: () => void };
+  embedded?: EmbeddedBoardProps;
 }
 
 function BoardContent({ embedded }: BoardContentProps) {
@@ -199,7 +207,7 @@ function BoardContent({ embedded }: BoardContentProps) {
   if (isLoading) {
     return (
       <div className={cn('relative flex flex-col bg-background', height)}>
-        <DottedBackground />
+        {!embedded && <DottedBackground />}
         <div className="z-10 p-md sm:p-lg">
           <Skeleton className="h-8 w-48 rounded-md bg-grey-200 dark:bg-grey-800 mb-lg" />
           <div className="flex gap-5">
@@ -215,7 +223,7 @@ function BoardContent({ embedded }: BoardContentProps) {
   if (!board) {
     return (
       <div className={cn('relative flex items-center justify-center bg-background', height)}>
-        <DottedBackground />
+        {!embedded && <DottedBackground />}
         <span className="z-10 text-grey-500">Board nicht gefunden</span>
       </div>
     );
@@ -240,12 +248,12 @@ function BoardContent({ embedded }: BoardContentProps) {
     onExport: isWhiteboard ? undefined : handleExport,
     description: board.description ?? '',
     onSaveDescription: isWhiteboard ? undefined : handleSaveDescription,
-    hideBack: !!embedded,
+    ...(embedded && { toolsSlot: embedded.toolsSlot }),
   };
 
   return (
     <div className={cn('relative flex flex-col bg-background', height)}>
-      {!isWhiteboard && <DottedBackground />}
+      {!isWhiteboard && !embedded && <DottedBackground />}
       {(offline || isWhiteboard) && <BoardInlineHeader {...headerProps} floating={isWhiteboard} />}
       {offline ? (
         <CollabUnavailable provider={provider} />
@@ -757,8 +765,12 @@ function BoardViewContent({
 }
 
 /** Das Board als Teil einer anderen Seite (Projekt → Aufgaben); die Höhe gibt der Rahmen vor. */
-export function EmbeddedBoard(embedded: { boardId: string; onLeave: () => void }) {
-  return <BoardPage embedded={embedded} />;
+export function EmbeddedBoard(embedded: EmbeddedBoardProps) {
+  return (
+    <BoardEmbedContext value={true}>
+      <BoardPage embedded={embedded} />
+    </BoardEmbedContext>
+  );
 }
 
 function BoardPage({ embedded }: BoardContentProps) {
