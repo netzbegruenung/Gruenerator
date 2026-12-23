@@ -107,9 +107,7 @@ test.describe('Accessibility-Tree bleibt stabil', () => {
   // Die Verzweigung selbst ist in `localeCountry.spec.ts` geprüft.
   test.use({ timezoneId: 'Europe/Berlin' });
 
-  test.beforeAll(() => {
-    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
-  });
+  test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
 
   for (const route of ROUTES) {
     test(`${route}`, async ({ page }) => {

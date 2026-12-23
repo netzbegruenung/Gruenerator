@@ -431,6 +431,8 @@
         // Removing it grants nothing: analytics stays off until accepted.
         var embedded = /(^|[?&])embedded=1(&|$)/.test(location.search);
         if (noChrome || embedded) document.documentElement.classList.add('no-shell');
+        // The app lays the page out below the status bar (see EditorChrome.css).
+        if (embedded) document.documentElement.setAttribute('data-embedded', '');
         if (dismissed || noChrome || embedded) {
           banner.remove();
           return;

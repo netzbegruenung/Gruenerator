@@ -22,7 +22,7 @@ export const WORKPLACE_SECTION_IDS = [
   'library',
   'vorlagen-categories',
   'vorlagen-popular',
-  /** Canva templates (web only so far). */
+  /** „Oder lieber mit Canva?“: the most liked Canva templates of the Marktplatz. */
   'vorlagen-canva',
 ] as const;
 
