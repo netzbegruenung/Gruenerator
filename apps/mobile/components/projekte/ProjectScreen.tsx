@@ -12,6 +12,14 @@ import { useProjectSurface } from './projectSurface';
 
 import type { SFSymbol } from 'sf-symbols-typescript';
 
+interface HeaderButton {
+  icon: IoniconsIconName;
+  sfSymbol: SFSymbol;
+  /** Zugänglicher Name des Knopfs. */
+  label: string;
+  onPress: () => void;
+}
+
 interface HeaderMenu {
   icon: IoniconsIconName;
   sfSymbol: SFSymbol;
@@ -25,19 +33,21 @@ interface HeaderMenu {
 }
 
 /**
- * Eine Seite im Projekt: native Kopfzeile, weißer Grund und rechts höchstens ein
+ * Eine Seite im Projekt: native Kopfzeile, weißer Grund und rechts Knöpfe oder ein
  * Menü. Auf iOS klappt es aus dem Knopf der Leiste auf (Liquid Glass), auf
  * Android öffnet es das Blatt, das die App überall für Menüs nimmt.
  */
 export function ProjectScreen({
   title,
   menu = null,
+  buttons = [],
   search,
   children,
 }: {
   title: string;
   menu?: HeaderMenu | null;
-  search?: { placeholder: string; onChange: (query: string) => void };
+  buttons?: readonly HeaderButton[];
+  search?: { placeholder: string; focus?: boolean; onChange: (query: string) => void };
   children: ReactNode;
 }) {
   const theme = useTheme();
@@ -56,7 +66,21 @@ export function ProjectScreen({
       pageColor={page}
       {...(search && { search })}
       headerRight={
-        menu && !ios ? (
+        ios ? null : buttons.length > 0 ? (
+          <View style={styles.buttons}>
+            {buttons.map((button) => (
+              <Pressable
+                key={button.label}
+                onPress={button.onPress}
+                accessibilityRole="button"
+                accessibilityLabel={button.label}
+                style={styles.button}
+              >
+                <Ionicons name={button.icon} size={24} color={theme.text} />
+              </Pressable>
+            ))}
+          </View>
+        ) : menu ? (
           <Pressable
             onPress={only ? runOnly : () => setOpen(true)}
             disabled={menu.disabled}
@@ -70,6 +94,18 @@ export function ProjectScreen({
       }
     >
       {children}
+      {ios && buttons.length > 0 ? (
+        <Stack.Toolbar placement="right">
+          {buttons.map((button) => (
+            <Stack.Toolbar.Button
+              key={button.label}
+              icon={button.sfSymbol}
+              accessibilityLabel={button.label}
+              onPress={button.onPress}
+            />
+          ))}
+        </Stack.Toolbar>
+      ) : null}
       {menu && ios ? (
         <Stack.Toolbar placement="right">
           {only ? (
@@ -116,5 +152,6 @@ export function ProjectScreen({
 }
 
 const styles = StyleSheet.create({
+  buttons: { flexDirection: 'row' },
   button: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
 });

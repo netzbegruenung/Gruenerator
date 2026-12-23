@@ -14,8 +14,10 @@ import { useNoticeStore } from '../../../stores/noticeStore';
 import { BODY_FONT } from '../../../theme';
 import { roleLabel } from '../../../utils/groups';
 import { MenuActionSheet } from '../../chat/MenuActionSheet';
-import { ListGroup, ListRow, SkeletonRows } from '../../common';
+import { ListRow, SkeletonRows } from '../../common';
 import { ProfileAvatar } from '../../common/ProfileAvatar';
+import { ProjectCard } from '../ProjectList';
+import { MemberSettings } from '../settings/MemberSettings';
 import {
   buildMemberActions,
   canChangeMemberRole,
@@ -25,7 +27,7 @@ import {
 
 const nameOf = (m: GroupMember) => m.display_name ?? m.first_name ?? m.email ?? 'Mitglied';
 
-/** Wer im Projekt ist; Admins ändern Rollen und entfernen. */
+/** Wer im Projekt ist (Admins ändern Rollen und entfernen), darunter die Einstellungen dazu. */
 export function MembersArea({ project }: { project: ProjectPageData }) {
   const theme = useTheme();
   const currentUserId = useAuthStore((s) => s.user?.id ?? null);
@@ -66,7 +68,7 @@ export function MembersArea({ project }: { project: ProjectPageData }) {
   }
   return (
     <>
-      <ListGroup>
+      <ProjectCard>
         {project.members.map((member, i) => (
           <ListRow
             key={member.user_id}
@@ -94,7 +96,8 @@ export function MembersArea({ project }: { project: ProjectPageData }) {
             })}
           />
         ))}
-      </ListGroup>
+      </ProjectCard>
+      {project.group ? <MemberSettings project={project} group={project.group} /> : null}
       <MenuActionSheet
         visible={menuMember !== null}
         theme={theme}

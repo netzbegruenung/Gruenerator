@@ -5,7 +5,6 @@ export const PROJECT_AREA_TITLES = {
   anweisungen: 'Anweisungen',
   kontext: 'Kontext',
   rezepte: 'Rezepte',
-  gedaechtnis: 'Gedächtnis',
   chats: 'Chats',
   wiederkehrend: 'Wiederkehrend',
   links: 'Links',

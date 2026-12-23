@@ -4,7 +4,6 @@ import { projectWidgetGroups } from './projectWidgets';
 
 const all = {
   isSystem: false,
-  isTeam: true,
   hasTasks: true,
   hasChats: true,
   hasLinks: true,
@@ -18,7 +17,9 @@ describe('projectWidgetGroups', () => {
     expect(projectWidgetGroups(all, nothingSaved, null)).toEqual([
       ['workplace'],
       ['aktivitaet'],
-      ['austausch', 'projektwissen', 'aufgaben', 'chats', 'links'],
+      ['austausch', 'projektwissen'],
+      ['aufgaben'],
+      ['chats', 'links'],
     ]);
   });
 
@@ -33,12 +34,12 @@ describe('projectWidgetGroups', () => {
         },
         { main: ['aktivitaet'], side: [] }
       )
-    ).toEqual([['chats'], ['workplace'], ['cloud']]);
+    ).toEqual([['chats'], ['workplace'], ['projektwissen', 'cloud']]);
   });
 
   it('falls back to the default of the project', () => {
     expect(
       projectWidgetGroups(all, nothingSaved, { main: ['aktivitaet'], side: ['chats'] })
-    ).toEqual([['aktivitaet'], ['chats']]);
+    ).toEqual([['aktivitaet'], ['projektwissen', 'chats']]);
   });
 });

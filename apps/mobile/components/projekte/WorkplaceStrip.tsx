@@ -52,11 +52,14 @@ export function WorkplaceStrip({ items, onOpen }: WorkplaceStripProps) {
   );
 }
 
-const LARGE = 188;
-const MEDIUM = 116;
-const SMALL = 48;
+// Schmal genug, dass auch auf 360 dp die dritte Kachel noch hervorschaut.
+const LARGE = 168;
+const MEDIUM = 96;
+const SMALL = 40;
 const GAP = 8;
-const EDGE = 16;
+const EDGE = 20;
+/** Seitenrand und Rahmen der Karte, in der das Karussell liegt. */
+const CARD_INSET = 2 * 17;
 const STEP = LARGE + GAP;
 
 /**
@@ -80,7 +83,7 @@ function WorkplaceCarousel({ items, onOpen }: WorkplaceStripProps) {
       scrollEventThrottle={16}
       snapToInterval={STEP}
       decelerationRate="fast"
-      contentContainerStyle={[styles.carousel, { width: lastStep * STEP + width }]}
+      contentContainerStyle={[styles.carousel, { width: lastStep * STEP + width - CARD_INSET }]}
     >
       {items.map((item, index) => (
         <CarouselTile key={item.key} item={item} index={index} offset={offset} onOpen={onOpen} />
@@ -115,7 +118,7 @@ function CarouselTile({
         accessibilityRole="button"
         accessibilityLabel={item.title}
       >
-        <WorkplacePreview item={item} height={168} radius={28} />
+        <WorkplacePreview item={item} height={168} radius={20} />
         <Animated.View style={[styles.carouselLabel, { backgroundColor: surface.page }, label]}>
           <Text style={[styles.carouselTitle, { color: surface.text }]} numberOfLines={1}>
             {item.title}
@@ -127,10 +130,10 @@ function CarouselTile({
 }
 
 const styles = StyleSheet.create({
-  strip: { paddingHorizontal: 20, gap: 12 },
+  strip: { paddingHorizontal: 20, paddingBottom: 18, gap: 12 },
   stripTile: { width: 140 },
-  carousel: { paddingHorizontal: EDGE, gap: GAP },
-  carouselTile: { overflow: 'hidden', borderRadius: 28 },
+  carousel: { paddingHorizontal: EDGE, paddingBottom: 20, gap: GAP },
+  carouselTile: { overflow: 'hidden', borderRadius: 20 },
   carouselLabel: {
     position: 'absolute',
     left: 10,
@@ -140,5 +143,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  carouselTitle: { fontFamily: BODY_FONT, fontSize: 15, fontWeight: '700' },
+  carouselTitle: { fontFamily: BODY_FONT, fontSize: 15 },
 });

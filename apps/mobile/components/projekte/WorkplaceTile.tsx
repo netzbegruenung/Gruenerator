@@ -1,7 +1,6 @@
 import {
   feedItemDisplayKind,
   groupFeedKindMeta,
-  projectAreaOf,
   type GroupFeedItem,
 } from '@gruenerator/shared/groups';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
@@ -60,7 +59,7 @@ export function WorkplaceTile({
   );
 }
 
-/** Dokumente als Blatt mit angedeuteten Zeilen, Bilder und Videos als Symbol. */
+/** Die Kachel selbst: eine Fläche und das Symbol der Art, für alle Inhalte gleich. */
 export function WorkplacePreview({
   item,
   height,
@@ -71,34 +70,13 @@ export function WorkplacePreview({
   radius: number;
 }) {
   const surface = useProjectSurface();
-  const isDocument = projectAreaOf(item) === 'office';
   return (
     <View
-      style={[
-        styles.plate,
-        {
-          height,
-          borderRadius: radius,
-          backgroundColor: isDocument ? surface.plate : surface.plateStrong,
-        },
-      ]}
+      style={[styles.plate, { height, borderRadius: radius, backgroundColor: surface.plate }]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      {isDocument ? (
-        <View style={[styles.paper, { backgroundColor: surface.paper }]}>
-          <View style={[styles.heading, { backgroundColor: surface.icon }]} />
-          <View style={[styles.line, { backgroundColor: surface.paperLine }]} />
-          <View style={[styles.line, { backgroundColor: surface.paperLine }]} />
-          <View style={[styles.line, styles.lastLine, { backgroundColor: surface.paperLine }]} />
-        </View>
-      ) : (
-        <Ionicons
-          name={FEED_KIND_ICONS[feedItemDisplayKind(item)]}
-          size={28}
-          color={surface.onPlate}
-        />
-      )}
+      <Ionicons name={FEED_KIND_ICONS[feedItemDisplayKind(item)]} size={28} color={surface.muted} />
     </View>
   );
 }
@@ -108,19 +86,4 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },
   title: { fontFamily: BODY_FONT, fontSize: 16, paddingHorizontal: 4 },
   plate: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  // Ein Blatt, das unten aus der Fläche läuft.
-  paper: {
-    position: 'absolute',
-    bottom: 0,
-    width: '62%',
-    height: '82%',
-    borderTopLeftRadius: 6,
-    borderTopRightRadius: 6,
-    paddingHorizontal: 12,
-    paddingTop: 14,
-    gap: 7,
-  },
-  heading: { height: 6, width: '70%', borderRadius: 3 },
-  line: { height: 4, borderRadius: 2 },
-  lastLine: { width: '60%' },
 });

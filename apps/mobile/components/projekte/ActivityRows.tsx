@@ -41,18 +41,19 @@ export function ActivityRows({
   }
   return (
     <View style={styles.list}>
-      {entries.map(({ item, isNew }, i) => {
+      {entries.map(({ item, isNew }) => {
         const line = activityLine(item, isNew);
         return (
           <ProjectListItem
             key={item.key}
-            index={i}
-            count={entries.length}
             onPress={() => onOpen(item)}
             accessibilityLabel={`${item.title}, ${line}`}
           >
             <View style={styles.row}>
-              <Text style={[styles.title, { color: surface.text }]} numberOfLines={1}>
+              <Text
+                style={[styles.title, isNew && styles.isNew, { color: surface.text }]}
+                numberOfLines={1}
+              >
                 {item.title}
               </Text>
               <Text style={[styles.line, { color: surface.muted }]} numberOfLines={1}>
@@ -67,9 +68,10 @@ export function ActivityRows({
 }
 
 const styles = StyleSheet.create({
-  list: { marginHorizontal: 16 },
+  list: { paddingBottom: 10 },
   row: { paddingVertical: 7, gap: 2 },
-  title: { fontFamily: BODY_FONT, fontSize: 16, fontWeight: '700' },
+  title: { fontFamily: BODY_FONT, fontSize: 16 },
+  isNew: { fontWeight: '700' },
   line: { fontFamily: BODY_FONT, fontSize: 14 },
-  empty: { fontFamily: BODY_FONT, fontSize: 15, paddingHorizontal: 20 },
+  empty: { fontFamily: BODY_FONT, fontSize: 15, paddingHorizontal: 20, paddingBottom: 20 },
 });

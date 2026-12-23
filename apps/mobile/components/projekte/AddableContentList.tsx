@@ -6,9 +6,10 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAddableContent } from '../../hooks/useAddableContent';
 import { useTheme } from '../../hooks/useTheme';
 import { BODY_FONT, spacing, typography } from '../../theme';
-import { ListGroup, ListRow, SkeletonRows } from '../common';
+import { ListRow, SkeletonRows } from '../common';
 
 import { FEED_KIND_ICONS } from './feedIcons';
+import { ProjectCard } from './ProjectList';
 
 interface AddableContentListProps {
   /** `addableKey`s der gewählten Inhalte. */
@@ -66,7 +67,7 @@ export function AddableContentList({ selected, onToggle, alreadyShared }: Addabl
             >
               {section.title}
             </Text>
-            <ListGroup>
+            <ProjectCard>
               {section.items.map((item, i) => {
                 const key = addableKey(item);
                 const shared = alreadyShared.has(key);
@@ -83,7 +84,7 @@ export function AddableContentList({ selected, onToggle, alreadyShared }: Addabl
                   />
                 );
               })}
-            </ListGroup>
+            </ProjectCard>
           </View>
         ))
       )}

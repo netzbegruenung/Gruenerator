@@ -11,7 +11,7 @@ import { formatRelativeDate } from '../../utils/date';
 import { threadRoute } from '../../utils/threadRoute';
 import { SkeletonRows } from '../common';
 
-import { useProjectSurface } from './projectSurface';
+import { ProjectCard, ProjectListItem } from './ProjectList';
 
 /** So viele stehen da, bevor „Alle N Chats anzeigen“ den Rest zeigt. */
 export const CHATS_SHOWN = 20;
@@ -24,7 +24,6 @@ export const CHATS_SHOWN = 20;
 export function ProjectChatList({ groupId }: { groupId: string }) {
   const router = useRouter();
   const theme = useTheme();
-  const surface = useProjectSurface();
   const { data: threads = [], isPending, isError, refetch } = useProjectChats(groupId);
   const [showAll, setShowAll] = useState(false);
 
@@ -46,8 +45,8 @@ export function ProjectChatList({ groupId }: { groupId: string }) {
     );
   }
   return (
-    <View accessibilityLabel="Chats in diesem Projekt" style={styles.list}>
-      {(showAll ? threads : threads.slice(0, CHATS_SHOWN)).map((t) => {
+    <ProjectCard>
+      {(showAll ? threads : threads.slice(0, CHATS_SHOWN)).map((t, i) => {
         const isTeam = t.teamShared === true || t.accessType === 'group';
         const isOwn = !t.accessType || t.accessType === 'owner';
         const title = t.title || 'Neue Unterhaltung';
@@ -59,8 +58,9 @@ export function ProjectChatList({ groupId }: { groupId: string }) {
           .filter(Boolean)
           .join(' · ');
         return (
-          <Pressable
+          <ProjectListItem
             key={t.id}
+            divider={i > 0}
             onPress={() => {
               const { href, withAnchor } = threadRoute({
                 id: t.id,
@@ -70,24 +70,21 @@ export function ProjectChatList({ groupId }: { groupId: string }) {
               });
               router.push(href, { withAnchor });
             }}
-            accessibilityRole="button"
             accessibilityLabel={`${title}, ${meta}`}
-            style={({ pressed }) => [
-              styles.row,
-              { backgroundColor: surface.list, opacity: pressed ? 0.85 : 1 },
-            ]}
           >
-            <Ionicons name="chatbubble-outline" size={20} color={surface.icon} />
-            <View style={styles.text}>
-              <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
-                {title}
-              </Text>
-              <Text style={[styles.meta, { color: theme.textSecondary }]} numberOfLines={1}>
-                {meta}
-              </Text>
+            <View style={styles.row}>
+              <Ionicons name="chatbubble-outline" size={20} color={theme.textSecondary} />
+              <View style={styles.text}>
+                <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
+                  {title}
+                </Text>
+                <Text style={[styles.meta, { color: theme.textSecondary }]} numberOfLines={1}>
+                  {meta}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={theme.textSecondary} />
             </View>
-            <Ionicons name="chevron-forward" size={16} color={theme.textSecondary} />
-          </Pressable>
+          </ProjectListItem>
         );
       })}
       {threads.length > CHATS_SHOWN ? (
@@ -101,25 +98,22 @@ export function ProjectChatList({ groupId }: { groupId: string }) {
           </Text>
         </Pressable>
       ) : null}
-    </View>
+    </ProjectCard>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: 8 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 14,
     paddingVertical: 12,
-    borderRadius: 14,
-    minHeight: 52,
+    minHeight: 60,
   },
   text: { flex: 1, minWidth: 0, gap: 2 },
-  title: { fontFamily: BODY_FONT, fontSize: 15, fontWeight: '600' },
+  title: { fontFamily: BODY_FONT, fontSize: 15 },
   meta: { fontFamily: BODY_FONT, fontSize: 12 },
   note: { fontFamily: BODY_FONT, fontSize: 15, paddingHorizontal: 4 },
-  more: { alignSelf: 'flex-start', paddingVertical: 8, paddingHorizontal: 4 },
+  more: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 20 },
   moreText: { fontFamily: BODY_FONT, fontSize: 14 },
 });

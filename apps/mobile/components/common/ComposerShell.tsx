@@ -103,7 +103,7 @@ interface ComposerShellProps {
   /** `card` only. Height of the box at rest; defaults to `COMPOSER_CARD_MIN_HEIGHT`. */
   minHeight?: number;
   /** `bar` only. `floating`: the bar lies over scrolling content on a white page —
-   *  Liquid Glass on iOS, a tinted opaque field on Android. */
+   *  Liquid Glass on iOS, a raised white field on Android. */
   surface?: 'plate' | 'floating';
   /**
    * Style for the wrapper around the box. The shell deliberately adds no outer
@@ -154,7 +154,7 @@ export function ComposerShell({
       {isBar ? (
         // No border and no shadow: the bar sits on the sunrise gradient, and the
         // surface fill alone carries enough contrast to read as a distinct surface.
-        surface === 'floating' && Platform.OS === 'ios' ? (
+        surface === 'floating' ? (
           <GlassSurface style={styles.bar}>
             {leading}
             {toolbarExtra}
@@ -163,12 +163,7 @@ export function ComposerShell({
             {action}
           </GlassSurface>
         ) : (
-          <View
-            style={[
-              styles.bar,
-              { backgroundColor: surface === 'floating' && !dark ? '#F1F4F2' : fill },
-            ]}
-          >
+          <View style={[styles.bar, { backgroundColor: fill }]}>
             {leading}
             {toolbarExtra}
             {input}

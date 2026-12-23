@@ -5,7 +5,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../hooks/useTheme';
 import { openUrl } from '../../services/share';
 import { BODY_FONT } from '../../theme';
-import { ListGroup, ListRow } from '../common';
+import { ListRow } from '../common';
+
+import { ProjectCard } from './ProjectList';
 
 const LINK_ICONS: Record<string, IoniconsIconName> = {
   link: 'link',
@@ -32,7 +34,7 @@ export function ProjectLinks({ links }: { links: ProjectLink[] }) {
       <Text style={[styles.title, { color: theme.textSecondary }]} accessibilityRole="header">
         Links
       </Text>
-      <ListGroup>
+      <ProjectCard>
         {links.map((link, i) => (
           <ListRow
             key={link.id}
@@ -43,7 +45,7 @@ export function ProjectLinks({ links }: { links: ProjectLink[] }) {
             last={i === links.length - 1}
           />
         ))}
-      </ListGroup>
+      </ProjectCard>
     </View>
   );
 }
@@ -53,7 +55,6 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: BODY_FONT,
     fontSize: 12,
-    fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.6,
     paddingHorizontal: 4,

@@ -1,5 +1,7 @@
-import { Stack } from 'expo-router';
-import { type ReactElement, type ReactNode } from 'react';
+import { Stack, useNavigation } from 'expo-router';
+import { useEffect, useRef, type ReactElement, type ReactNode } from 'react';
+import { Platform } from 'react-native';
+import { type SearchBarCommands } from 'react-native-screens';
 
 import { useTheme } from '../../hooks/useTheme';
 
@@ -24,7 +26,8 @@ import { useTheme } from '../../hooks/useTheme';
  * Android the toolbar's search action. The page filters on what it reports.
  * With a search bar iOS lays the header over the page, so the page's scroll
  * view needs `contentInsetAdjustmentBehavior="automatic"` — without it the
- * first rows sat under the bar (measured: frame y 0, bar 62–116).
+ * first rows sat under the bar (measured: frame y 0, bar 62–116). `focus`
+ * opens the field with the keyboard as soon as the page is there.
  */
 export function SubpageScreen({
   title,
@@ -36,11 +39,24 @@ export function SubpageScreen({
   title: string;
   headerRight?: ReactElement | null;
   pageColor?: string;
-  search?: { placeholder: string; onChange: (query: string) => void };
+  search?: { placeholder: string; focus?: boolean; onChange: (query: string) => void };
   children: ReactNode;
 }) {
   const theme = useTheme();
   const background = pageColor ?? theme.background;
+  const searchBar = useRef<SearchBarCommands>(null);
+  const navigation = useNavigation();
+  const focusSearch = Platform.OS === 'ios' && search?.focus === true;
+  useEffect(() => {
+    if (!focusSearch) return;
+    // iOS öffnet das Feld erst, wenn die Seite steht; Android hat dafür `autoFocus`.
+    // Nur einmal: beim Verlassen und Zurückkommen meldet sich das Ereignis wieder.
+    const stop = navigation.addListener('transitionEnd' as never, () => {
+      stop();
+      searchBar.current?.focus();
+    });
+    return stop;
+  }, [focusSearch, navigation]);
   return (
     <>
       <Stack.Screen
@@ -50,6 +66,8 @@ export function SubpageScreen({
           contentStyle: { backgroundColor: background },
           headerRight: headerRight ? () => headerRight : undefined,
           headerSearchBarOptions: search && {
+            ref: searchBar,
+            ...(search.focus && { autoFocus: true }),
             placeholder: search.placeholder,
             placement: 'integratedButton',
             allowToolbarIntegration: false,

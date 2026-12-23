@@ -1,6 +1,5 @@
 import { landesverbandTitle } from '@gruenerator/shared/agents';
 import { type GroupFeedItem } from '@gruenerator/shared/groups';
-import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
@@ -16,7 +15,7 @@ interface ProjectRecipesCardProps {
   groupId: string;
   /** Rezepte dieses Projekts (Feed-Einträge der Art `recipe`). */
   items: GroupFeedItem[];
-  /** Darf die Person hier etwas ablegen? Sonst kein „+ Rezept“. */
+  /** Darf die Person hier etwas ablegen? Sonst kein „Hinzufügen“. */
   canAdd: boolean;
   /** Der Landesverband des Projekts: seine Rezepte gelten hier von selbst. */
   landesverband: string | null;
@@ -76,11 +75,10 @@ export function ProjectRecipesCard({
             }
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel="Neues Rezept für dieses Projekt"
+            accessibilityLabel="Rezept hinzufügen"
             style={styles.add}
           >
-            <Ionicons name="add" size={18} color={tone.accent} />
-            <Text style={[styles.addText, { color: tone.accent }]}>Rezept</Text>
+            <Text style={[styles.addText, { color: theme.textSecondary }]}>Hinzufügen</Text>
           </Pressable>
         ) : null
       }
@@ -108,7 +106,7 @@ export function ProjectRecipesCard({
 }
 
 const styles = StyleSheet.create({
-  add: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 36, paddingLeft: 4 },
-  addText: { fontFamily: BODY_FONT, fontSize: 15, fontWeight: '600' },
+  add: { justifyContent: 'center', minHeight: 44, paddingLeft: 4 },
+  addText: { fontFamily: BODY_FONT, fontSize: 15 },
   lv: { fontFamily: BODY_FONT, fontSize: 14, lineHeight: 20, paddingTop: 4 },
 });
