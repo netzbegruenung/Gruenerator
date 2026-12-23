@@ -19,7 +19,7 @@ interface ProjectMobileOverviewProps {
 /** Die Übersicht auf dem Handy: dieselben Widgets, reduziert; Zeilen hintereinander bilden eine Liste. */
 export function ProjectMobileOverview({ people, layout, render }: ProjectMobileOverviewProps) {
   return (
-    <div className="flex flex-col gap-6 pt-2 pb-6">
+    <div className="flex flex-col gap-7 pt-3 pb-8">
       {people}
       <WidgetPlacementContext value="list">
         {mobileWidgetGroups(layout).map((group) =>

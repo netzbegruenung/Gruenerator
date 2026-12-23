@@ -99,7 +99,7 @@ export function ProjectBoardTasksCard({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="rounded-full"
+                className="-mr-2 rounded-full"
                 aria-label="Optionen für Aufgaben"
                 title="Optionen"
               >
@@ -225,12 +225,12 @@ function TaskList({
             <li key={task.cardId}>
               <Link
                 to={`/boards/${boardId}?card=${encodeURIComponent(task.cardId)}`}
-                className="-mx-1.5 flex items-center gap-sm rounded-md px-1.5 py-1.5 hover:bg-muted"
+                className="-mx-2 flex min-h-11 items-center gap-md rounded-[12px] px-2 text-foreground no-underline hover:bg-background-alt"
               >
-                <span className="min-w-0 flex-1 truncate text-sm">{task.title}</span>
+                <span className="min-w-0 flex-1 truncate text-[15px]">{task.title}</span>
                 {due && (
                   <span
-                    className={`shrink-0 text-[13px] ${due.late ? 'text-error' : 'text-muted-foreground'}`}
+                    className={`shrink-0 text-sm ${due.late ? 'text-error' : 'text-muted-foreground'}`}
                   >
                     {due.text}
                   </span>
@@ -243,7 +243,7 @@ function TaskList({
       {total > SHOWN && (
         <Link
           to={`/boards/${boardId}`}
-          className="text-[13px] text-muted-foreground no-underline hover:text-foreground"
+          className="text-sm text-muted-foreground no-underline hover:text-foreground"
         >
           Alle {total} im Board
         </Link>

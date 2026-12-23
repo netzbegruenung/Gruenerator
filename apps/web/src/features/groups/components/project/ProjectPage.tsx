@@ -17,7 +17,7 @@ import {
   useSetGroupArchived,
   useUpdateGroupInfo,
 } from '@gruenerator/shared/groups';
-import { StatusBanner, useIsMobile } from '@gruenerator/ui';
+import { cn, StatusBanner, useIsMobile } from '@gruenerator/ui';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -31,6 +31,7 @@ import { GroupColorPicker } from '../GroupColorPicker';
 import GroupJoinRequestsSection from '../GroupJoinRequestsSection';
 import GroupVisibilityDialog from '../GroupVisibilityDialog';
 import { ProjectAddMenu } from '../ProjectAddMenu';
+import { PROJECT_GUTTER } from '../ProjectCardHeader';
 import { ProjectChatComposer } from '../ProjectChatComposer';
 import { ProjectLandesverbandSelect } from '../ProjectLandesverbandSelect';
 import { ProjectRecipesExclusiveSwitch } from '../ProjectRecipesExclusiveSwitch';
@@ -544,7 +545,7 @@ const ProjectPage = memo(
                 />
               </div>
             ) : (
-              <div className="px-4 pt-2 pb-12">
+              <div className={cn('mx-auto w-full max-w-[1384px] pt-8 pb-16', PROJECT_GUTTER)}>
                 <WidgetBoard
                   layout={widgets.layout}
                   render={renderWidget}

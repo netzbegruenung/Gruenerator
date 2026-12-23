@@ -2,6 +2,7 @@ import { GROUP_INSTRUCTIONS_MAX } from '@gruenerator/contracts';
 import { useGroupInstructions, useSetGroupInstructions } from '@gruenerator/shared/groups';
 import {
   Button,
+  cn,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -14,6 +15,7 @@ import { useContext, useId, useState } from 'react';
 import { PiSlidersHorizontal } from 'react-icons/pi';
 
 import {
+  cardPadding,
   PROJECT_CARD_ACTION,
   ProjectCardHeader,
   ProjectListRow,
@@ -73,7 +75,10 @@ export function ProjectInstructionsCard({
           onClick={openDialog}
         />
       ) : (
-        <section aria-labelledby={titleId} className="flex flex-col px-5 py-1.5">
+        <section
+          aria-labelledby={titleId}
+          className={cn('flex flex-col py-2', cardPadding(placement))}
+        >
           <ProjectCardHeader
             icon={PiSlidersHorizontal}
             title="Anweisungen"

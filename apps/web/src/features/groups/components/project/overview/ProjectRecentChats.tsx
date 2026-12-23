@@ -43,7 +43,9 @@ export function ProjectRecentChats({ groupId }: { groupId: string }) {
                 to={chatHref(t)}
                 className="-mx-2 flex min-h-11 items-center justify-between gap-md rounded-[12px] px-2 text-foreground no-underline hover:bg-background-alt"
               >
-                <span className="min-w-0 truncate">{t.title || 'Neue Unterhaltung'}</span>
+                <span className="min-w-0 truncate text-[15px]">
+                  {t.title || 'Neue Unterhaltung'}
+                </span>
                 <span className="shrink-0 text-sm text-muted-foreground">{day(t.updatedAt)}</span>
               </Link>
             </li>

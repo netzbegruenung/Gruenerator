@@ -118,13 +118,13 @@ export function ProjectChatComposer({
     <section
       ref={barRef}
       aria-labelledby={titleId}
-      className="mx-auto w-full max-w-[800px] px-4 pt-6"
+      className="mx-auto w-full max-w-[816px] px-6 pt-10 lg:pt-14"
     >
-      <h2 id={titleId} className="m-0 mb-5 text-center text-[28px] font-semibold">
+      <h2 id={titleId} className="m-0 mb-7 text-center text-[28px] font-semibold">
         Neuen Chat im Projekt starten
       </h2>
       <ChatInner projectId={groupId} teamShared={shared} />
-      <div className="flex flex-wrap items-start justify-between gap-sm px-2 py-1">
+      <div className="flex flex-wrap items-start justify-between gap-sm px-2 pt-2">
         {shareSwitch}
         <RecentChatsMenu groupId={groupId} />
       </div>

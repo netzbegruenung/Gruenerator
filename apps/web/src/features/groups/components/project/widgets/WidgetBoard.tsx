@@ -198,7 +198,7 @@ export function WidgetBoard({
     <div ref={rootRef} className="@container">
       {onChange && (
         <div
-          className={cn('flex min-h-11 flex-wrap items-center gap-2', editing ? 'mb-6' : 'mb-1')}
+          className={cn('flex min-h-11 flex-wrap items-center gap-2', editing ? 'mb-7' : 'mb-2')}
         >
           {editing ? (
             <>
@@ -262,7 +262,7 @@ export function WidgetBoard({
               }}
               className={cn(
                 PILL,
-                'ml-auto bg-transparent text-primary-600 hover:bg-background-alt dark:text-primary-400'
+                'ml-auto bg-transparent text-[15px] font-semibold text-muted-foreground hover:bg-background-alt hover:text-foreground'
               )}
             >
               <PiSquaresFour aria-hidden className="size-4" />
@@ -282,9 +282,9 @@ export function WidgetBoard({
       >
         <div
           className={cn(
-            'grid @min-[844px]:grid-cols-[minmax(480px,1fr)_348px]',
+            'grid @min-[864px]:grid-cols-[minmax(480px,1fr)_360px]',
             // Im Modus mehr Luft: die Knöpfe ragen über die Karten hinaus.
-            editing ? 'gap-7' : 'gap-4'
+            editing ? 'gap-8' : 'gap-6'
           )}
         >
           {COLUMNS.map((column) => (
@@ -359,7 +359,7 @@ function Column({
       <section
         ref={setNodeRef}
         aria-label={COLUMN_LABEL[column]}
-        className={cn('flex min-w-0 flex-col', editing ? 'gap-7' : 'gap-4')}
+        className={cn('flex min-w-0 flex-col', editing ? 'gap-8' : 'gap-6')}
       >
         <WidgetPlacementContext value={column}>{children}</WidgetPlacementContext>
       </section>

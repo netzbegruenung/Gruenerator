@@ -7,6 +7,7 @@ import {
 import { cn, useIsMobile } from '@gruenerator/ui';
 import { type ReactNode } from 'react';
 
+import { PROJECT_GUTTER } from '../../ProjectCardHeader';
 import { WorkplaceTile } from '../../WorkplaceTile';
 
 interface WorkplaceViewProps {
@@ -22,10 +23,10 @@ export function WorkplaceView({ items, filter, onFilter, action }: WorkplaceView
   const isMobile = useIsMobile();
   const shown = workplaceItems(items, filter);
   return (
-    <div className="px-4 pt-1 pb-8 md:pt-2 md:pb-12">
-      <div className="mb-[18px] flex flex-wrap items-center gap-2 md:mb-5">
+    <div className={cn('pt-2 pb-8 md:pt-6 md:pb-16', PROJECT_GUTTER)}>
+      <div className="mb-[18px] flex flex-wrap items-center gap-2 md:mb-7">
         {/* Auf dem Handy steht der Titel im Kopf der Seite. */}
-        {!isMobile && <h2 className="m-0 mr-3 ml-1 text-2xl font-semibold">Workplace</h2>}
+        {!isMobile && <h2 className="m-0 mr-4 text-2xl font-semibold">Workplace</h2>}
         <div
           role="group"
           aria-label="Filter"
@@ -59,7 +60,7 @@ export function WorkplaceView({ items, filter, onFilter, action }: WorkplaceView
             );
           })}
         </div>
-        {!isMobile && action && <div className="mr-2.5 ml-auto">{action}</div>}
+        {!isMobile && action && <div className="ml-auto">{action}</div>}
       </div>
       {shown.length === 0 ? (
         <p className="m-0 py-2xl text-center text-muted-foreground">
@@ -72,7 +73,7 @@ export function WorkplaceView({ items, filter, onFilter, action }: WorkplaceView
       ) : (
         <ul
           aria-label="Inhalte im Workplace"
-          className="m-0 grid list-none grid-cols-2 gap-x-3 gap-y-[18px] p-0 md:grid-cols-[repeat(auto-fill,minmax(208px,1fr))] md:gap-x-5 md:gap-y-7"
+          className="m-0 grid list-none grid-cols-2 gap-x-3 gap-y-[18px] p-0 md:grid-cols-[repeat(auto-fill,minmax(208px,1fr))] md:gap-x-6 md:gap-y-9"
         >
           {shown.map((item) => (
             <li key={item.key} className="min-w-0">

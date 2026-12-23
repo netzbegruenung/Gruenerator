@@ -30,6 +30,7 @@ import { RobotAvatar } from '../../../../components/common/RobotAvatar';
 import SidebarToggle from '../../../../components/layout/SidebarToggle/SidebarToggle';
 import { resolveApiAssetUrl } from '../../../../utils/platform';
 import { getGroupInitials, type GroupMember } from '../../hooks/useGroups';
+import { PROJECT_GUTTER } from '../ProjectCardHeader';
 
 import { useProject } from './ProjectContext';
 
@@ -184,7 +185,12 @@ function DesktopBar({
   groups,
 }: BarProps) {
   return (
-    <header className="pointer-events-none sticky top-0 z-20 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2.5 p-4 *:pointer-events-auto [.desktop-layout_&]:top-[var(--titlebar-height)]">
+    <header
+      className={cn(
+        'pointer-events-none sticky top-0 z-20 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2.5 py-4 *:pointer-events-auto [.desktop-layout_&]:top-[var(--titlebar-height)]',
+        PROJECT_GUTTER
+      )}
+    >
       <FloatingPill className="max-w-full justify-self-start py-0! pr-5! pl-[7px]!">
         <span className="size-[34px] shrink-0 text-sm">{image}</span>
         <span className="ml-2 flex min-w-0 flex-col leading-tight">

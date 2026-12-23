@@ -1,7 +1,13 @@
+import { cn } from '@gruenerator/ui';
 import { type ReactNode, useContext, useId } from 'react';
 import { type IconType } from 'react-icons';
 
-import { ProjectCardHeader, ProjectListRow, WidgetPlacementContext } from '../../ProjectCardHeader';
+import {
+  cardPadding,
+  ProjectCardHeader,
+  ProjectListRow,
+  WidgetPlacementContext,
+} from '../../ProjectCardHeader';
 
 interface ProjectSummaryRowProps {
   icon: IconType;
@@ -29,7 +35,8 @@ export function ProjectSummaryRow({
   addMenu,
 }: ProjectSummaryRowProps) {
   const titleId = useId();
-  if (useContext(WidgetPlacementContext) === 'list') {
+  const placement = useContext(WidgetPlacementContext);
+  if (placement === 'list') {
     return (
       <ProjectListRow icon={icon} title={title} value={count > 0 ? count : null} onClick={onOpen} />
     );
@@ -37,7 +44,7 @@ export function ProjectSummaryRow({
   return (
     <section
       aria-labelledby={titleId}
-      className="relative flex flex-col px-5 py-1.5 hover:bg-background-alt"
+      className={cn('relative flex flex-col py-2 hover:bg-background-alt', cardPadding(placement))}
     >
       <button
         type="button"

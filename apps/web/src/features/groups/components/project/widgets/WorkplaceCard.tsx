@@ -80,7 +80,7 @@ function TileGrid({ items, columns }: { items: GroupFeedItem[]; columns: number 
         id={listId}
         ref={ref}
         style={{ gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))`, gap: GAP }}
-        className="m-0 grid list-none p-0 pt-1"
+        className="m-0 grid list-none p-0 pt-1.5"
       >
         {items.slice(0, perRow * (expanded ? EXPANDED_ROWS : 1)).map((item) => (
           <li key={item.key} className="min-w-0">

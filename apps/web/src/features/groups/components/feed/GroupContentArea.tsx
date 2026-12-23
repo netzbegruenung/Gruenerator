@@ -162,7 +162,7 @@ export function GroupContentArea({
   const austauschSection = (
     <section
       aria-labelledby="projekt-austausch-titel"
-      className="mx-auto flex w-full max-w-[800px] flex-col gap-sm px-4 pt-2 pb-12"
+      className="mx-auto flex w-full max-w-[800px] flex-col gap-md px-4 pt-2 pb-12 md:pt-6 md:pb-16"
     >
       <div className="flex items-center gap-sm">
         <h2

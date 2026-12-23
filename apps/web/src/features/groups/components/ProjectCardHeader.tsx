@@ -29,9 +29,19 @@ interface ProjectCardHeaderProps {
 export const PROJECT_CARD_ACTION =
   '-mr-2.5 inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-[14px] border-none bg-transparent px-2.5 font-[inherit] text-base text-primary-600 no-underline hover:bg-background-alt dark:text-primary-400 disabled:cursor-default disabled:opacity-50';
 
+/** Seitenrand der Projektseite: Kopfleiste, Übersicht und Ansichten beginnen auf einer Linie. */
+export const PROJECT_GUTTER = 'px-4 md:px-6 xl:px-8';
+
 /** Rahmen aller Widgets der Projektseite. */
 export const PROJECT_CARD_FRAME =
   'rounded-[24px] border border-black/8 bg-card shadow-[0_4px_12px_rgba(0,0,0,0.06)] dark:border-white/10';
+
+/**
+ * Seitlicher Innenabstand eines Widgets; er richtet Symbole und Aktionen einer Spalte
+ * aus. Stehen die Spalten untereinander (`WidgetBoard`), haben beide denselben.
+ */
+export const cardPadding = (placement: WidgetPlacement) =>
+  placement === 'main' ? 'px-6' : 'px-5 @max-[864px]:px-6';
 
 /** Der eine Kopf aller Widgets: eine Zeile, 44px hoch. */
 export function ProjectCardHeader({
@@ -186,14 +196,10 @@ export function ProjectCard({
   return (
     <section
       aria-labelledby={titleId}
-      className={cn(
-        'flex flex-col',
-        PROJECT_CARD_FRAME,
-        placement === 'main' ? 'px-5 py-1.5' : 'px-[18px] py-1.5'
-      )}
+      className={cn('flex flex-col py-2.5', PROJECT_CARD_FRAME, cardPadding(placement))}
     >
       <ProjectCardHeader titleId={titleId} {...header} />
-      <div className="flex flex-col gap-xs pb-2.5 empty:hidden">{children}</div>
+      <div className="flex flex-col gap-xs pt-1 pb-2.5 empty:hidden">{children}</div>
     </section>
   );
 }
