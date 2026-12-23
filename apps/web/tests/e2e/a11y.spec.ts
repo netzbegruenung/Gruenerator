@@ -43,6 +43,7 @@ import {
   KARTEN,
   OFFICE_EDITOREN,
   PDF_FIXTURE_ID,
+  PROFIL_BENUTZERNAME,
   boardState,
   installApiFixtures,
   pdfEdits,
@@ -1188,6 +1189,13 @@ const ZUSTAENDE: Zustand[] = [
       // Der Bereich wird nachgeladen; erst sein Inhalt ist die Aussage.
       await page.waitForLoadState('load');
       await page.waitForTimeout(1000);
+      if (bereich === 'konto') {
+        // Den Benutzernamen kennt nur die Profil-Antwort. Das `<dl>` allein stünde
+        // auch kurz aus `placeholderData` da, bevor „Erneut laden" es ersetzt.
+        await expect(page.locator('[role="dialog"] dl')).toContainText(`@${PROFIL_BENUTZERNAME}`, {
+          timeout: 15_000,
+        });
+      }
     },
   })),
   {
