@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   embeddedSurfaceShape,
+  expectsPageChrome,
   fallbackTitle,
   headerKind,
   leaveAction,
@@ -68,6 +69,19 @@ describe('headerKind', () => {
     expect(headerKind('/boards-admin/abc')).toBe('plain');
     expect(headerKind('/office-intern/abc')).toBe('plain');
     expect(headerKind('/studio/canvas-archiv/abc')).toBe('plain');
+  });
+});
+
+describe('expectsPageChrome', () => {
+  it('opens boards and text documents without the native bar', () => {
+    expect(expectsPageChrome('/boards/abc?tab=archiv', undefined)).toBe(true);
+    expect(expectsPageChrome('/office/abc', 'page')).toBe(true);
+  });
+
+  it('keeps it for everything else, other office editors included', () => {
+    expect(expectsPageChrome('/office/abc', undefined)).toBe(false);
+    expect(expectsPageChrome('/studio/canvas/abc', undefined)).toBe(false);
+    expect(expectsPageChrome('/boards-admin/abc', undefined)).toBe(false);
   });
 });
 

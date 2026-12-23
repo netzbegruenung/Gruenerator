@@ -7,7 +7,11 @@ export interface AnimalPickerProps {
   current: ModelAnimal;
   onPick: (animal: ModelAnimal) => void;
   /** Fehlt, solange die Einstellungen nicht geladen sind; `level: null` = denkt nie. */
-  reasoning: { level: ReasoningLevel | null; onChange: (level: ReasoningLevel) => void } | null;
+  reasoning: {
+    level: ReasoningLevel | null;
+    levels: readonly ReasoningLevel[];
+    onChange: (level: ReasoningLevel) => void;
+  } | null;
 }
 
 /** Die Geste eines Tiers: 850 ms, danach wieder Ruhe. */

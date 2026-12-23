@@ -17,6 +17,10 @@ const {
   createMessageMock,
   consent,
   loadProject,
+  findThread,
+  loadConversation,
+  appendToThread,
+  rememberThread,
 } = vi.hoisted(() => ({
   finishRun: vi.fn(async () => {}),
   setEmptyCount: vi.fn(async () => {}),
@@ -28,6 +32,10 @@ const {
   createMessageMock: vi.fn(async () => ({})),
   consent: vi.fn(async () => true),
   loadProject: vi.fn(async (): Promise<unknown> => null),
+  findThread: vi.fn(async (): Promise<unknown> => null),
+  loadConversation: vi.fn(async (): Promise<unknown> => null),
+  appendToThread: vi.fn(async () => true),
+  rememberThread: vi.fn(async () => {}),
 }));
 
 vi.mock('./recurringTasksRepository.js', () => ({
@@ -43,6 +51,13 @@ vi.mock('../../routes/chat/services/threadPersistenceService.js', () => ({
   createMessage: createMessageMock,
 }));
 
+vi.mock('./recurringTaskThread.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  findTaskThread: findThread,
+  loadTaskConversation: loadConversation,
+  appendToTaskThread: appendToThread,
+  rememberTaskThread: rememberThread,
+}));
 vi.mock('../groups/projectRunContext.js', () => ({ loadProjectRunContext: loadProject }));
 vi.mock('../../middleware/requireAiConsent.js', () => ({ hasAiConsent: consent }));
 
@@ -415,5 +430,73 @@ describe('runRecurringTask — letzter Lauf vor `ends_at`', () => {
     await runRecurringTask(task({ rrule: DAILY, ends_at: null }), RUN_ID, deps);
     const params = deps.runTurnMock.mock.calls[0]![0] as { instruction: string };
     expect(params.instruction).toBe('Fasse die Woche zusammen.');
+  });
+});
+
+describe('runRecurringTask — im selben Chat weiter (#6913)', () => {
+  const continuing = (over: Partial<RecurringTask> = {}) =>
+    task({ delivery: 'thread', continue_thread: true, ...over });
+  const THREAD = { id: 'thread-alt', archived: false };
+
+  it('erster Lauf: neuer Chat, und die Aufgabe merkt ihn sich', async () => {
+    const deps = makeDeps({ turns: [turn()] });
+    await runRecurringTask(continuing(), RUN_ID, deps);
+
+    expect(deps.runTurnMock.mock.calls[0]![0]).not.toHaveProperty('history');
+    expect(createThreadMock).toHaveBeenCalledTimes(1);
+    expect(rememberThread).toHaveBeenCalledWith('t1', 'thread-1');
+  });
+
+  it('Folgelauf: liest den Verlauf, hängt an, und der Link führt in denselben Chat', async () => {
+    const history = { messages: [], systemSuffix: '', note: 'N' };
+    findThread.mockResolvedValueOnce(THREAD).mockResolvedValueOnce(THREAD);
+    loadConversation.mockResolvedValueOnce({ history, ownerMessages: ['Lass Sport weg.'] });
+    const deps = makeDeps({ turns: [turn()] });
+    await runRecurringTask(continuing(), RUN_ID, deps);
+
+    expect(deps.runTurnMock.mock.calls[0]![0]).toMatchObject({ history });
+    // Sonst schriebe die Reparatur-Runde das Abbestellte wieder hinein.
+    expect(deps.verifyMock.mock.calls[0]![0].instruction).toContain('Lass Sport weg.');
+    expect(createThreadMock).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ actionUrl: '/chat/thread-alt' }));
+  });
+
+  it('Chat während des Laufs gelöscht: das Ergebnis kommt in einen neuen, gemerkten Chat', async () => {
+    findThread.mockResolvedValueOnce(THREAD).mockResolvedValueOnce(THREAD);
+    appendToThread.mockResolvedValueOnce(false);
+    await runRecurringTask(continuing(), RUN_ID, makeDeps({ turns: [turn()] }));
+
+    expect(rememberThread).toHaveBeenCalledWith('t1', 'thread-1');
+    expect(finishRun).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'completed', resultUrl: '/chat/thread-1' })
+    );
+  });
+
+  it('leerer Lauf schreibt nichts in den Chat', async () => {
+    findThread.mockResolvedValueOnce(THREAD);
+    await runRecurringTask(
+      continuing(),
+      RUN_ID,
+      makeDeps({ turns: [turn({ text: '', degraded: 'no_answer' })] })
+    );
+    expect(appendToThread).not.toHaveBeenCalled();
+    expect(finishRun).toHaveBeenCalledWith(expect.objectContaining({ status: 'empty' }));
+  });
+
+  it('Projekt gerade nicht ladbar: der Ausweich-Chat wird nicht gemerkt', async () => {
+    loadProject.mockRejectedValueOnce(new Error('db weg'));
+    await runRecurringTask(continuing({ group_id: 'g1' }), RUN_ID, makeDeps({ turns: [turn()] }));
+    expect(createThreadMock).toHaveBeenCalledTimes(1);
+    expect(rememberThread).not.toHaveBeenCalled();
+  });
+
+  it('gilt nur für die Zustellung in den Chat', async () => {
+    await runRecurringTask(
+      continuing({ delivery: 'document' }),
+      RUN_ID,
+      makeDeps({ turns: [turn()] })
+    );
+    expect(findThread).not.toHaveBeenCalled();
+    expect(createDoc).toHaveBeenCalled();
   });
 });

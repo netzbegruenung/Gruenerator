@@ -30,12 +30,14 @@ import { LOOP_CLIENT_TOOLS } from './clientToolRegistry.js';
 import { truncateResultForModel, wasShortened } from './truncate.js';
 import { readMcpResult, TURN_ABORTABLE_TOOLS, type PersistedStep } from './types.js';
 
+import type { McpResultImage } from '../../../../services/mcp/UserMCPClient.js';
 import type { SSEWriter } from '../sseHelpers.js';
 import type { AskHumanGate } from './askHumanGate.js';
 import type { ClientToolGate } from './clientToolGate.js';
 import type { ToolLoopGuards } from './loopGuards.js';
 import type { ToolActivity } from './toolActivity.js';
 import type { ToolApprovalGate } from './toolApprovalGate.js';
+import type { ToolImages } from './toolImages.js';
 import type { ToolSet } from 'ai';
 
 const log = createLogger('agenticTools');
@@ -124,6 +126,15 @@ export function stripInternalFields<T>(output: T): T {
   const copy = { ...record } as T;
   for (const field of INTERNAL_RESULT_FIELDS) delete (copy as Record<string, unknown>)[field];
   return copy;
+}
+
+/** Splits the images off a connector result: they must reach neither the card nor the persisted step. */
+function detachModelImages(output: unknown): { output: unknown; images: McpResultImage[] } {
+  if (!output || typeof output !== 'object' || !('modelImages' in output)) {
+    return { output, images: [] };
+  }
+  const { modelImages, ...rest } = output as { modelImages: McpResultImage[] };
+  return { output: rest, images: modelImages };
 }
 
 /**
@@ -289,6 +300,8 @@ export interface WrapToolsContext {
   /** Gate für Browser-Werkzeuge (`check_sharepic`). Nicht gesetzt ⇒ der Aufruf
    *  läuft als gewöhnliches Tool (und liefert nur den defensiven Stub). */
   clientToolGate?: Pick<ClientToolGate, 'hold'>;
+  /** Collects images of a connector result for the model. Nicht gesetzt ⇒ sie entfallen. */
+  toolImages?: Pick<ToolImages, 'add'>;
 }
 
 function isErrorResult(value: unknown): boolean {
@@ -704,6 +717,9 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
           ctx.toolActivity?.end();
         }
       }
+      const { output: withoutImages, images } = detachModelImages(output);
+      output = withoutImages;
+      if (images.length > 0) await ctx.toolImages?.add(options.toolCallId, toolName, images);
       const durationMs = Date.now() - startedAt;
 
       ctx.guards.noteCompletion(toolName);

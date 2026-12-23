@@ -64,6 +64,7 @@ async function findChats(userId: string, q: string, limit: number): Promise<Glob
     limit,
     ownedOnly: true,
     includeArchived: true,
+    matchAllWords: true,
   });
 
   return hits.map((hit) => ({

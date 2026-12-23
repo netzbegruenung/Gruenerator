@@ -8,7 +8,6 @@ import {
   visibleComposerModels,
   SEARCH_DEPTHS,
   showsSearchDepth,
-  REASONING_LEVELS,
   reasoningForModel,
   quickSkillMentionables,
   functionMentionables,
@@ -330,7 +329,7 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
       ));
     }
     if (detail === 'reasoning' && reasoning) {
-      return REASONING_LEVELS.map((level, i) => (
+      return reasoning.levels.map((level, i) => (
         <ListRow
           key={level.value}
           icon="bulb-outline"
@@ -342,7 +341,7 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
             setDetail(null);
           }}
           selected={reasoning.level?.value === level.value}
-          last={i === REASONING_LEVELS.length - 1}
+          last={i === reasoning.levels.length - 1}
         />
       ));
     }

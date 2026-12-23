@@ -396,6 +396,9 @@ jobs:
       - name: Claude Review read gate
         run: node --test .github/scripts/review-read-gate.test.mjs
 
+      - name: axe lane trigger
+        run: node --test .github/scripts/a11y-scope.test.mjs
+
       # A file copied by a Dockerfile but missing from that image's
       # paths-filter means a change to it builds nothing: the workflow runs,
       # every job is skipped, and the merged change never ships. Nothing turns

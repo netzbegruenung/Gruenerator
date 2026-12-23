@@ -210,6 +210,9 @@ export function parseWebViewMessage(raw: unknown): WebViewOutboundMessage | null
   if (type === 'PRESENTING' || type === 'CLOSE_HANDLER' || type === 'PAGE_CHROME') {
     const active = (candidate as { active?: unknown }).active;
     if (typeof active !== 'boolean') return null;
+    if (type === 'PAGE_CHROME' && (candidate as { loading?: unknown }).loading === true) {
+      return { type, active, loading: true };
+    }
     return { type, active };
   }
   if (type === 'EDITOR_STATE') {

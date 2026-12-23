@@ -65,6 +65,12 @@
     right: 12px;
     gap: 8px;
   }
+
+  /* The app already lays its WebView out below the status bar, but Android reports the inset to
+     the page all the same: adding it again left a gap above the header. */
+  :root[data-embedded] .ec-header:not(.ec-header--inline) {
+    top: 12px;
+  }
 }
 
 .ec-btn {
@@ -354,4 +360,32 @@
 .ec-pill--people [data-slot='avatar'] {
   width: 30px;
   height: 30px;
+}
+
+/* Floating chrome that steps aside while reading (`useHideOnScroll`). It stays in the tab order,
+   and keyboard focus brings it back. */
+.ec-autohide {
+  transition:
+    transform 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.ec-autohide[data-hidden='true']:not(:has(:focus-visible)):not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(24px);
+}
+
+.ec-autohide[data-hidden='true']:not(:has(:focus-visible)):not(:focus-visible) * {
+  pointer-events: none;
+}
+
+.ec-header.ec-autohide[data-hidden='true']:not(:has(:focus-visible)) {
+  transform: translateY(-24px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ec-autohide {
+    transition: none;
+  }
 }

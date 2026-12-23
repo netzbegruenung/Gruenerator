@@ -1,38 +1,40 @@
-import { type Document } from '@gruenerator/docs';
-import { Skeleton } from '@gruenerator/ui';
+import { postToNativeHost } from '@gruenerator/shared/platform';
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { useAuth } from '../../hooks/useAuth';
+import { hostHidesBarForPageChrome } from '../../hooks/useNativeEditorBar';
 import useSidebarStore from '../../stores/sidebarStore';
 import { isEmbedded } from '../../utils/platform';
-import { platformFetch } from '../../utils/platformFetch';
 
-import { webAppDocsAdapter } from './docsAdapter';
+import { documentQueryOptions } from './docQuery';
+import { DocsEditorSkeleton } from './DocsEditorSkeleton';
+import {
+  loadDocsEditor,
+  loadPdfEditor,
+  loadPresentationsEditor,
+  loadSheetsEditor,
+} from './officeEditors';
 
-const DocsEditorPage = lazy(() => import('./DocsEditorPage'));
-const SheetsEditorPage = lazy(() => import('../sheets/SheetsEditorPage'));
-const PresentationsEditorPage = lazy(() => import('../presentations/PresentationsEditorPage'));
-const PdfEditorPage = lazy(() => import('../pdf-editor/PdfEditorPage'));
+const DocsEditorPage = lazy(loadDocsEditor);
+const SheetsEditorPage = lazy(loadSheetsEditor);
+const PresentationsEditorPage = lazy(loadPresentationsEditor);
+const PdfEditorPage = lazy(loadPdfEditor);
 const PdfPublicViewer = lazy(() => import('../pdf-editor/PdfPublicViewer'));
 
-const EditorSkeleton = () => (
-  <div className="flex flex-col h-full">
-    <div className="flex items-center gap-sm px-md py-xs border-b border-grey-200 dark:border-grey-700">
-      <Skeleton className="h-5 w-48" />
-      <div className="ml-auto flex gap-xs">
-        <Skeleton className="h-8 w-8 rounded-md" />
-        <Skeleton className="h-8 w-8 rounded-md" />
-      </div>
-    </div>
-    <div className="flex-1 max-w-[720px] mx-auto w-full px-md py-lg">
-      <Skeleton className="h-8 w-3/4 mb-md" />
-      <Skeleton className="h-4 w-full mb-sm" />
-      <Skeleton className="h-4 w-5/6 mb-sm" />
-    </div>
-  </div>
-);
+const EditorSkeleton = () => {
+  // In the app the host shows the header until the editor takes over.
+  const skeleton = <DocsEditorSkeleton header={!isEmbedded()} />;
+  return isEmbedded() ? <div className="h-dvh">{skeleton}</div> : skeleton;
+};
+
+const TYPES_WITH_HOST_BAR: ReadonlySet<string> = new Set([
+  'sheets',
+  'presentations',
+  'pdf',
+  'canvas',
+]);
 
 /**
  * `/office/:id` dispatcher: resolves the document once (same query key the
@@ -42,22 +44,9 @@ const EditorSkeleton = () => (
  */
 export default function CollabDocRoute() {
   const { id } = useParams<{ id: string }>();
-  const API_BASE = webAppDocsAdapter.getApiBaseUrl();
   const { user, isAuthResolved } = useAuth({ lazy: true });
 
-  const { data: docData, isLoading } = useQuery<Document | null>({
-    queryKey: ['document', id],
-    queryFn: async () => {
-      const res = await platformFetch(`${API_BASE}/docs/resolve/${id}`, {
-        credentials: 'include',
-      });
-      if (!res.ok) return null;
-      return (await res.json()) as Document;
-    },
-    enabled: !!id,
-    retry: false,
-    staleTime: 30_000,
-  });
+  const { data: docData, isLoading } = useQuery(documentQueryOptions(id));
 
   const subtype = docData?.document_subtype;
   // The route shows the app's icon rail (`rail` layout) for the text editor
@@ -76,6 +65,15 @@ export default function CollabDocRoute() {
     requestHideSidebar('collab-doc-route');
     return () => releaseHideSidebar('collab-doc-route');
   }, [hideRail, requestHideSidebar, releaseHideSidebar]);
+
+  // The app opens documents without its native bar, since the text editor draws its own header.
+  // The other editors have none in the app: ask for the bar as soon as the kind is known.
+  const needsHostBar = !!docData && TYPES_WITH_HOST_BAR.has(subtype ?? '');
+  useEffect(() => {
+    if (needsHostBar && hostHidesBarForPageChrome()) {
+      postToNativeHost({ type: 'PAGE_CHROME', active: false });
+    }
+  }, [needsHostBar]);
 
   if (isLoading) return <EditorSkeleton />;
 

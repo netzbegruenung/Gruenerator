@@ -94,6 +94,7 @@ function taskFields(s: AgentEditorSession) {
     delivery: s.schedule.delivery,
     emailNotify: s.schedule.emailNotify,
     allowWrites: s.schedule.allowWrites,
+    continueThread: s.schedule.continueThread,
     timezone: s.schedule.timezone,
   };
 }

@@ -52,9 +52,11 @@ export const modelPreferencesResponseSchema = z.object({
  * unter `profiles.user_defaults.chat.reasoning`, Schlüssel `<stufe>:<variante>`
  * bzw. die Stufe, wenn sie nur ein Modell hat). F0: die Werte stehen in Profilen.
  * `auto` = die Stufe und die Auto-Regel entscheiden; `on` denkt bei jeder
- * Antwort; `off` so wenig wie möglich. Bienenelfe denkt nie.
+ * Antwort; `off` so wenig wie möglich. Bienenelfe denkt nie. `max` (additiv seit
+ * 23.12.2026) denkt am längsten und gilt nur für Modelle mit einer Stufe über
+ * `on` (`laneHasMaxReasoning` in @gruenerator/core/models), sonst wie `auto`.
  */
-export const reasoningPreferenceSchema = z.enum(['auto', 'on', 'off']);
+export const reasoningPreferenceSchema = z.enum(['auto', 'on', 'off', 'max']);
 export type ReasoningPreference = z.infer<typeof reasoningPreferenceSchema>;
 
 export const updateModelPreferenceBodySchema = z.object({

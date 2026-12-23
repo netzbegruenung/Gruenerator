@@ -377,6 +377,7 @@ describe('autoPolicy — Mistral has a binary dial', () => {
   it('maps the setting to what the SDK actually validates', () => {
     expect(mistralReasoningOption('off')).toBeNull();
     expect(mistralReasoningOption('on')).toBe('high');
+    expect(mistralReasoningOption('max')).toBe('max');
   });
 
   it('never yields a value the Mistral SDK would reject', () => {

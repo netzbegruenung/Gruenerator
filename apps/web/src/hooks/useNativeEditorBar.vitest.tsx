@@ -3,6 +3,7 @@ import {
   HOST_CAPABILITY_EDITOR_CHROME,
   HOST_CAPABILITY_EDITOR_DICTATION,
   HOST_CAPABILITY_EDITOR_PRIMARY_ACTION,
+  HOST_CAPABILITY_PAGE_CHROME,
 } from '@gruenerator/shared';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -60,6 +61,25 @@ describe('useNativeEditorBar', () => {
     const { hook } = setup();
     expect(hook.result.current).toBe(false);
     expect(posted).toEqual([]);
+  });
+
+  it('goes from loading to its own header without asking for the bar in between', () => {
+    win[HOST_CAPABILITIES_GLOBAL] = [HOST_CAPABILITY_EDITOR_CHROME, HOST_CAPABILITY_PAGE_CHROME];
+    const { hook, options } = setup({ ownChrome: 'loading' });
+    hook.rerender({ ...options, ownChrome: true });
+    expect(hook.result.current).toBe(false);
+    expect(posted).toEqual([
+      { type: 'PAGE_CHROME', active: true, loading: true },
+      { type: 'PAGE_CHROME', active: true },
+    ]);
+  });
+
+  it('asks for the native bar when the page ends up without a header', () => {
+    win[HOST_CAPABILITIES_GLOBAL] = [HOST_CAPABILITY_EDITOR_CHROME, HOST_CAPABILITY_PAGE_CHROME];
+    const { hook, options } = setup({ ownChrome: 'loading', title: null });
+    hook.rerender({ ...options, ownChrome: false });
+    expect(hook.result.current).toBe(true);
+    expect(posted.at(-1)).toEqual({ type: 'PAGE_CHROME', active: false });
   });
 
   it('reports nothing until the title is known', () => {

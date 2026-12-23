@@ -1,4 +1,4 @@
-import { requestThreadListReload } from '@gruenerator/chat';
+import { requestSavedThreadReload, requestThreadListReload } from '@gruenerator/chat';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useCallback } from 'react';
 
@@ -36,6 +36,7 @@ interface SSENotificationData {
   type?: string;
   title?: string;
   body?: string;
+  action_url?: string | null;
 }
 
 type OnNotificationCallback = (data: SSENotificationData) => void;
@@ -108,6 +109,12 @@ export function useNotificationSSE(onNotification?: OnNotificationCallback): voi
       try {
         const data = JSON.parse((event as MessageEvent<string>).data) as SSENotificationData;
         if (data.type === 'daily_briefing') {
+          requestThreadListReload();
+        }
+        // A recurring task may have continued a chat that is open in this tab.
+        const chatId = /^\/chat\/([^/?#]+)$/.exec(data.action_url ?? '')?.[1];
+        if (data.type === 'agent_task_completed' && chatId) {
+          requestSavedThreadReload(chatId);
           requestThreadListReload();
         }
         // Friend threads stay out of the thread list; the sidebar section reads its own query.

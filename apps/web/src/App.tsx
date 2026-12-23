@@ -121,6 +121,14 @@ if (directCanvasId) {
   );
 }
 
+// The same for a document: every open in the app is a direct visit.
+const directDocumentId = window.location.pathname.match(/^\/office\/([^/]+)/)?.[1];
+if (directDocumentId) {
+  void import('./features/docs/docQuery').then(({ prefetchOfficeDocument }) =>
+    prefetchOfficeDocument(queryClient, directDocumentId)
+  );
+}
+
 // Umami SPA Page View Tracking
 const RouteLogger = () => {
   const location = useLocation();
