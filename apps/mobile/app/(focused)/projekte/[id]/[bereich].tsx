@@ -1,5 +1,6 @@
 import {
   austauschItems,
+  buildGroupInviteUrl,
   newSinceVisit,
   summaryPrompt,
   newSinceLabel,
@@ -7,6 +8,7 @@ import {
   type GroupFeedItem,
 } from '@gruenerator/shared/groups';
 import { useAuthStore } from '@gruenerator/shared/stores';
+import * as Clipboard from 'expo-clipboard';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
@@ -19,7 +21,6 @@ import { SkeletonRows } from '../../../../components/common';
 import { ActivityRows } from '../../../../components/projekte/ActivityRows';
 import { buildAddActions } from '../../../../components/projekte/addMenu';
 import { MembersArea } from '../../../../components/projekte/areas/MembersArea';
-import { MemoryArea } from '../../../../components/projekte/areas/MemoryArea';
 import { AustauschFeed } from '../../../../components/projekte/AustauschFeed';
 import { GroupCommentsSheet } from '../../../../components/projekte/GroupCommentsSheet';
 import { notebookItems } from '../../../../components/projekte/knowledgeMenu';
@@ -36,14 +37,19 @@ import {
 import { ProjectCloudSourcesCard } from '../../../../components/projekte/ProjectCloudSourcesCard';
 import { ProjectKnowledgeList } from '../../../../components/projekte/ProjectKnowledgeList';
 import { ProjectLinks } from '../../../../components/projekte/ProjectLinks';
+import { ProjectCard } from '../../../../components/projekte/ProjectList';
 import { ProjectRecipesCard } from '../../../../components/projekte/ProjectRecipesCard';
 import { ProjectScreen } from '../../../../components/projekte/ProjectScreen';
 import { useProjectSurface } from '../../../../components/projekte/projectSurface';
 import { ProjectTasksCard } from '../../../../components/projekte/ProjectTasksCard';
+import { RecipeSettings } from '../../../../components/projekte/settings/RecipeSettings';
+import { canShareInviteLink } from '../../../../components/projekte/settingsRules';
+import { shareProjectInvite } from '../../../../components/projekte/shareInvite';
 import { useBearerToken } from '../../../../hooks/useGroupContent';
 import { useProjectAddActions } from '../../../../hooks/useProjectAddActions';
 import { useProjectPage } from '../../../../hooks/useProjectPage';
 import { usePullToRefresh } from '../../../../hooks/usePullToRefresh';
+import { useNoticeStore } from '../../../../stores/noticeStore';
 import { BODY_FONT, spacing } from '../../../../theme';
 import { CONTENT_MAX_WIDTH } from '../../../../theme/layout';
 
@@ -59,7 +65,7 @@ export default function ProjektBereichScreen() {
 }
 
 function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
-  const { beitrag } = useLocalSearchParams<{ beitrag?: string }>();
+  const { beitrag, suche } = useLocalSearchParams<{ beitrag?: string; suche?: string }>();
   const router = useRouter();
   const surface = useProjectSurface();
   const project = useProjectPage(id);
@@ -75,10 +81,7 @@ function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
   const { data: instructions = '' } = useGroupInstructions(area === 'anweisungen' ? id : null);
 
   const push = (
-    pathname:
-      | '/(focused)/projekte/[id]/beitrag'
-      | '/(focused)/projekte/[id]/anweisungen-bearbeiten'
-      | '/(focused)/projekte/[id]/erinnerung'
+    pathname: '/(focused)/projekte/[id]/beitrag' | '/(focused)/projekte/[id]/anweisungen-bearbeiten'
   ) => router.push({ pathname, params: { id } });
   const openPost = (shareId: string) =>
     router.push({
@@ -111,6 +114,20 @@ function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
     );
   };
 
+  const notice = useNoticeStore((s) => s.show);
+  const invite = (action: string) => {
+    if (!group) return;
+    if (action === 'mail') {
+      router.push({ pathname: '/(focused)/projekte/[id]/einladen', params: { id } });
+    } else if (action === 'share') {
+      shareProjectInvite(group, (e) => notice('error', e.message));
+    } else if (group.join_token) {
+      void Clipboard.setStringAsync(buildGroupInviteUrl(group.join_token)).then(() =>
+        notice('success', 'Einladungslink kopiert.')
+      );
+    }
+  };
+
   const plus = (
     label: string,
     actions: HeaderMenu['actions'],
@@ -134,10 +151,6 @@ function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
               push('/(focused)/projekte/[id]/beitrag')
             )
           : null;
-      case 'gedaechtnis':
-        return plus('Hinzufügen', [{ id: 'memory', title: 'Neue Erinnerung' }], () =>
-          push('/(focused)/projekte/[id]/erinnerung')
-        );
       case 'anweisungen':
         return project.isAdmin && !project.isArchived
           ? {
@@ -147,6 +160,21 @@ function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
               heading: 'Anweisungen',
               actions: [{ id: 'edit', title: 'Anpassen' }],
               onSelect: () => push('/(focused)/projekte/[id]/anweisungen-bearbeiten'),
+            }
+          : null;
+      case 'mitglieder':
+        return group && !project.isSystem && canShareInviteLink(group, project.isAdmin)
+          ? {
+              icon: 'person-add-outline',
+              sfSymbol: 'person.badge.plus',
+              label: 'Einladen',
+              heading: 'Einladen',
+              actions: [
+                { id: 'mail', title: 'Per E-Mail einladen' },
+                { id: 'copy', title: 'Einladungslink kopieren' },
+                { id: 'share', title: 'Einladungslink teilen' },
+              ],
+              onSelect: invite,
             }
           : null;
       default:
@@ -183,7 +211,7 @@ function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
         );
       case 'aktivitaet':
         return (
-          <View style={styles.wide}>
+          <View>
             {project.showChats && news.length >= 2 ? (
               <Pressable onPress={summarize} accessibilityRole="button" style={styles.summarize}>
                 <Text style={[styles.text, styles.bold, { color: surface.icon }]}>
@@ -191,16 +219,20 @@ function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
                 </Text>
               </Pressable>
             ) : null}
-            <ActivityRows
-              items={project.items}
-              newKeys={new Set(news.map((i) => i.key))}
-              limit={project.items.length}
-              onOpen={(item) =>
-                item.kind === 'post' && item.share
-                  ? openPost(item.share.shareId)
-                  : project.open(item)
-              }
-            />
+            <ProjectCard>
+              <View style={styles.activity}>
+                <ActivityRows
+                  items={project.items}
+                  newKeys={new Set(news.map((i) => i.key))}
+                  limit={project.items.length}
+                  onOpen={(item) =>
+                    item.kind === 'post' && item.share
+                      ? openPost(item.share.shareId)
+                      : project.open(item)
+                  }
+                />
+              </View>
+            </ProjectCard>
           </View>
         );
       case 'anweisungen':
@@ -245,18 +277,19 @@ function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
       }
       case 'rezepte':
         return (
-          <ProjectRecipesCard
-            groupId={id}
-            items={project.recipes}
-            canAdd={project.canAdd}
-            landesverband={group.landesverband ?? null}
-            onOpen={project.open}
-            shareActions={project.shareActions}
-            onDiscuss={onDiscuss}
-          />
+          <>
+            <ProjectRecipesCard
+              groupId={id}
+              items={project.recipes}
+              canAdd={project.canAdd}
+              landesverband={group.landesverband ?? null}
+              onOpen={project.open}
+              shareActions={project.shareActions}
+              onDiscuss={onDiscuss}
+            />
+            {project.isAdmin ? <RecipeSettings groupId={id} group={group} /> : null}
+          </>
         );
-      case 'gedaechtnis':
-        return <MemoryArea groupId={id} />;
       case 'chats':
         return <ProjectChatList groupId={id} />;
       case 'wiederkehrend':
@@ -281,7 +314,11 @@ function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
       title={PROJECT_AREA_TITLES[area]}
       menu={menu}
       {...(area === 'austausch' && {
-        search: { placeholder: 'Im Austausch suchen', onChange: setQuery },
+        search: {
+          placeholder: 'Im Austausch suchen',
+          focus: suche === '1',
+          onChange: setQuery,
+        },
       })}
     >
       <KeyboardAwareScrollView
@@ -306,6 +343,7 @@ function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
 }
 
 const styles = StyleSheet.create({
+  activity: { paddingTop: 10 },
   content: {
     width: '100%',
     maxWidth: CONTENT_MAX_WIDTH,
@@ -315,9 +353,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxlarge * 2,
     gap: 14,
   },
-  // Die Zeilenliste bringt ihren Rand selbst mit.
-  wide: { marginHorizontal: -spacing.medium },
-  summarize: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 20 },
+  summarize: { minHeight: 44, justifyContent: 'center' },
   text: { fontFamily: BODY_FONT, fontSize: 16, lineHeight: 23 },
   bold: { fontWeight: '700' },
 });

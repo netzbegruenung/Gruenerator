@@ -1,17 +1,17 @@
 import { type ProjectSidebarCard } from '@gruenerator/contracts';
 import {
-  buildGroupInviteUrl,
+  groupTaskBoardKey,
   resolveProjectView,
   useGroupInstructions,
-  useUploadGroupAvatar,
+  useSetGroupArchived,
   workplaceItems,
   type GroupFeedItem,
 } from '@gruenerator/shared/groups';
 import { useAuthStore } from '@gruenerator/shared/stores';
 import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
-import * as Clipboard from 'expo-clipboard';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { SkeletonBar, SkeletonGroup, SkeletonRows } from '../../../../components/common';
@@ -21,12 +21,11 @@ import {
   type ProjectArea,
 } from '../../../../components/projekte/projectAreas';
 import { ProjectChatComposer } from '../../../../components/projekte/ProjectChatComposer';
-import { ProjectAreaRow, ProjectSectionTitle } from '../../../../components/projekte/ProjectList';
-import { ProjectPeopleRow } from '../../../../components/projekte/ProjectPeopleRow';
+import { ProjectAreaRow, ProjectCard } from '../../../../components/projekte/ProjectList';
 import { ProjectScreen } from '../../../../components/projekte/ProjectScreen';
 import { useProjectSurface } from '../../../../components/projekte/projectSurface';
 import { projectWidgetGroups } from '../../../../components/projekte/projectWidgets';
-import { canShareInviteLink } from '../../../../components/projekte/settingsRules';
+import { TaskRows } from '../../../../components/projekte/TaskRows';
 import { WorkplaceStrip } from '../../../../components/projekte/WorkplaceStrip';
 import { useRecordItemUsage } from '../../../../hooks/useItemUsage';
 import { useProjectChats } from '../../../../hooks/useProjectChats';
@@ -34,7 +33,6 @@ import { useProjectNews } from '../../../../hooks/useProjectNews';
 import { useProjectPage } from '../../../../hooks/useProjectPage';
 import { usePullToRefresh } from '../../../../hooks/usePullToRefresh';
 import { useScheduledTasksEnabled } from '../../../../hooks/useScheduledTasksEnabled';
-import { pickImageFromLibrary } from '../../../../services/documentPicker';
 import { useNoticeStore } from '../../../../stores/noticeStore';
 import { BODY_FONT, colors, spacing } from '../../../../theme';
 import { CONTENT_MAX_WIDTH } from '../../../../theme/layout';
@@ -44,14 +42,13 @@ const ACTIVITY_SHOWN = 3;
 interface AreaRow {
   icon: IoniconsIconName;
   title: string;
-  value: string | null;
   onPress: () => void;
 }
 
 /**
- * Ein Projekt in der App: oben wer dabei ist, dann die Widgets der Person in
+ * Ein Projekt in der App: die Widgets der Person in
  * derselben Reihenfolge wie im Web (angepasst wird nur dort), unten die Eingabe.
- * Workplace und Aktivität zeigen Inhalt, alles andere ist eine Zeile und öffnet
+ * Workplace, Aktivität und Aufgaben zeigen Inhalt, alles andere ist eine Zeile und öffnet
  * seine Seite (`[bereich].tsx`); Hinzufügen und Anpassen liegen dort.
  */
 export default function ProjektScreen() {
@@ -72,7 +69,7 @@ export default function ProjektScreen() {
   const chats = useProjectChats(id, project.showChats);
   const { data: instructions = '' } = useGroupInstructions(project.isSystem ? null : id);
   const hasRecurring = useScheduledTasksEnabled();
-  const upload = useUploadGroupAvatar(project.id);
+  const archive = useSetGroupArchived(project.id);
   const currentUserId = useAuthStore((s) => s.user?.id ?? null);
   const notice = useNoticeStore((s) => s.show);
   const news = useProjectNews({
@@ -84,7 +81,7 @@ export default function ProjektScreen() {
   });
 
   const boardId = project.taskBoard?.board?.id ?? null;
-  const openArea = (bereich: ProjectArea, params: { beitrag?: string } = {}) =>
+  const openArea = (bereich: ProjectArea, params: { beitrag?: string; suche?: string } = {}) =>
     router.push({
       pathname: '/(focused)/projekte/[id]/[bereich]',
       params: { id: project.id, bereich, ...params },
@@ -94,13 +91,23 @@ export default function ProjektScreen() {
       pathname: '/(focused)/projekte/[id]/workplace',
       params: { id: project.id, ...(filter && { art: filter }) },
     });
-  const openBoard = () => {
+  const openBoard = (cardId: string | null = null) => {
     if (!boardId) return;
     router.push({
       pathname: '/(fullscreen)/web-viewer',
-      params: { path: `/boards/${boardId}`, title: 'Aufgaben' },
+      params: {
+        path: `/boards/${boardId}${cardId ? `?card=${encodeURIComponent(cardId)}` : ''}`,
+        title: 'Aufgaben',
+      },
     });
   };
+  // Zurück aus dem Board: erledigte Aufgaben sollen nicht stehen bleiben.
+  const queryClient = useQueryClient();
+  useFocusEffect(
+    useCallback(() => {
+      void queryClient.invalidateQueries({ queryKey: groupTaskBoardKey(id) });
+    }, [queryClient, id])
+  );
   const openActivity = (item: GroupFeedItem) => {
     if (item.kind === 'post' && item.share) openArea('austausch', { beitrag: item.share.shareId });
     else project.open(item);
@@ -160,98 +167,60 @@ export default function ProjektScreen() {
     );
   }
 
-  const changePicture = async () => {
-    const picked = await pickImageFromLibrary();
-    if (!picked) return;
-    const form = new FormData();
-    // React Native nimmt statt eines Blobs die Datei-Beschreibung.
-    form.append('avatar', {
-      uri: picked.uri,
-      name: picked.name,
-      type: picked.mimeType,
-    } as unknown as Blob);
-    upload.mutate(form, {
-      onSuccess: () => notice('success', 'Bild geändert.'),
-      onError: (e: Error) => notice('error', e.message || 'Bild konnte nicht geändert werden.'),
-    });
-  };
-  const copyInviteLink = async () => {
-    if (!group.join_token) return;
-    await Clipboard.setStringAsync(buildGroupInviteUrl(group.join_token));
-    notice('success', 'Einladungslink kopiert.');
-  };
+  const buttons = [
+    ...(project.hasAustausch
+      ? [
+          {
+            icon: 'search-outline' as const,
+            sfSymbol: 'magnifyingglass' as const,
+            label: 'Im Austausch suchen',
+            onPress: () => openArea('austausch', { suche: '1' }),
+          },
+        ]
+      : []),
+    ...(project.isAdmin
+      ? [
+          {
+            icon: 'create-outline' as const,
+            sfSymbol: 'square.and.pencil' as const,
+            label: 'Projekt bearbeiten',
+            onPress: () =>
+              router.push({
+                pathname: '/(focused)/projekte/[id]/bearbeiten',
+                params: { id: project.id },
+              }),
+          },
+        ]
+      : []),
+  ];
 
-  const menu = {
-    icon: 'ellipsis-vertical' as const,
-    sfSymbol: 'ellipsis' as const,
-    label: 'Projektmenü',
-    heading: [group.name, group.description].filter(Boolean).join('\n'),
-    actions: [
-      ...(project.isAdmin
-        ? [
-            { id: 'edit', title: 'Bearbeiten' },
-            { id: 'picture', title: 'Bild ändern' },
-          ]
-        : []),
-      { id: 'settings', title: 'Einstellungen' },
-    ],
-    onSelect: (action: string) => {
-      if (action === 'picture') void changePicture();
-      else {
-        router.push({
-          pathname:
-            action === 'edit'
-              ? '/(focused)/projekte/[id]/bearbeiten'
-              : '/(focused)/projekte/[id]/info',
-          params: { id: project.id },
-        });
-      }
-    },
-  };
-
-  const count = (n: number) => (n > 0 ? String(n) : null);
-  const area = (bereich: ProjectArea, icon: IoniconsIconName, value: string | null): AreaRow => ({
+  const area = (bereich: ProjectArea, icon: IoniconsIconName): AreaRow => ({
     icon,
     title: PROJECT_AREA_TITLES[bereich],
-    value,
     onPress: () => openArea(bereich),
   });
   const rowsOf = (card: ProjectSidebarCard): AreaRow[] => {
     switch (card) {
       case 'austausch':
-        return [area('austausch', 'chatbox-ellipses-outline', null)];
+        return [area('austausch', 'chatbox-ellipses-outline')];
       case 'projektwissen':
         return [
+          ...(project.isSystem ? [] : [area('mitglieder', 'people-outline')]),
           // Im System-Projekt gibt es keine Anweisungen; andere sehen sie erst, wenn welche da sind.
           ...(!project.isSystem && (project.isAdmin || instructions.trim())
-            ? [area('anweisungen', 'options-outline', null)]
+            ? [area('anweisungen', 'options-outline')]
             : []),
-          area('kontext', 'documents-outline', count(project.context.length)),
-          area('rezepte', 'reader-outline', count(project.recipes.length)),
+          area('kontext', 'documents-outline'),
+          area('rezepte', 'reader-outline'),
         ];
-      case 'gedaechtnis':
-        return [area('gedaechtnis', 'bulb-outline', 'Nur für dich')];
-      case 'aufgaben': {
-        const open = project.taskBoard?.openCount ?? 0;
-        return [
-          {
-            icon: 'checkbox-outline',
-            title: 'Aufgaben',
-            value: open > 0 ? `${open} offen` : 'Nichts offen',
-            onPress: openBoard,
-          },
-        ];
-      }
       case 'chats':
-        return [area('chats', 'chatbubbles-outline', count(chats.data?.length ?? 0))];
+        return [area('chats', 'chatbubbles-outline')];
       case 'wiederkehrend':
-        return [area('wiederkehrend', 'repeat-outline', null)];
+        return [area('wiederkehrend', 'repeat-outline')];
       case 'links':
-        return [area('links', 'link-outline', count(group.links?.length ?? 0))];
+        return [area('links', 'link-outline')];
       case 'cloud':
-        return [area('cloud', 'cloud-outline', null)];
-      case 'mitglieder':
-        return [area('mitglieder', 'people-outline', count(project.members.length))];
+        return [area('cloud', 'cloud-outline')];
       default:
         return [];
     }
@@ -260,7 +229,6 @@ export default function ProjektScreen() {
   const groups = projectWidgetGroups(
     {
       isSystem: project.isSystem,
-      isTeam: !project.isSystem && project.hasOthers,
       // Ein Board verknüpft man im Web; ohne Board gibt es hier keine Zeile.
       hasTasks: boardId !== null,
       hasChats: project.showChats,
@@ -281,10 +249,10 @@ export default function ProjektScreen() {
     const first = cards[0]!;
     if (first === 'workplace') {
       return (
-        <View key={first}>
-          <ProjectSectionTitle title="Workplace" onPress={() => openWorkplace()} />
+        <ProjectCard key={first}>
+          <ProjectAreaRow icon="grid-outline" title="Workplace" onPress={() => openWorkplace()} />
           {project.feed.isPending ? (
-            <SkeletonRows count={1} leading={44} />
+            <SkeletonRows count={1} leading={44} on="card" style={styles.skeleton} />
           ) : files.length > 0 ? (
             <WorkplaceStrip items={files} onOpen={project.open} />
           ) : (
@@ -292,19 +260,23 @@ export default function ProjektScreen() {
               Noch nichts da. Gemeinsame Dokumente, Bilder und Videos stehen hier.
             </Text>
           )}
-        </View>
+        </ProjectCard>
       );
     }
     if (first === 'aktivitaet') {
       return (
-        <View key={first}>
-          <ProjectSectionTitle title="Aktivität" onPress={() => openArea('aktivitaet')} />
+        <ProjectCard key={first}>
+          <ProjectAreaRow
+            icon="pulse-outline"
+            title="Aktivität"
+            onPress={() => openArea('aktivitaet')}
+          />
           {project.feed.isError ? (
             <Text style={[styles.empty, { color: surface.text }]}>
               Inhalte konnten nicht geladen werden. Zum Wiederholen nach unten ziehen.
             </Text>
           ) : project.feed.isPending ? (
-            <SkeletonRows count={ACTIVITY_SHOWN} leading={0} />
+            <SkeletonRows count={ACTIVITY_SHOWN} leading={0} on="card" style={styles.skeleton} />
           ) : (
             <ActivityRows
               items={project.items}
@@ -313,21 +285,26 @@ export default function ProjektScreen() {
               onOpen={openActivity}
             />
           )}
-        </View>
+        </ProjectCard>
       );
+    }
+    if (first === 'aufgaben') {
+      return project.taskBoard ? (
+        <TaskRows key={first} board={project.taskBoard} onOpen={openBoard} />
+      ) : null;
     }
     const rows = cards.flatMap(rowsOf);
     return (
-      <View key={first} style={styles.rows}>
+      <ProjectCard key={first}>
         {rows.map((row, i) => (
-          <ProjectAreaRow key={row.title} {...row} index={i} count={rows.length} />
+          <ProjectAreaRow key={row.title} {...row} divider={i > 0} />
         ))}
-      </View>
+      </ProjectCard>
     );
   };
 
   return (
-    <ProjectScreen title={group.name} menu={menu}>
+    <ProjectScreen title={group.name} buttons={buttons}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[
@@ -337,23 +314,29 @@ export default function ProjektScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl {...refresh} />}
       >
-        {!project.isSystem && project.members.length > 0 ? (
-          <ProjectPeopleRow
-            members={project.members}
-            onShowMembers={() => openArea('mitglieder')}
-            invite={
-              canShareInviteLink(group, project.isAdmin)
-                ? {
-                    onMail: () =>
-                      router.push({
-                        pathname: '/(focused)/projekte/[id]/einladen',
-                        params: { id: project.id },
-                      }),
-                    onCopyLink: () => void copyInviteLink(),
-                  }
-                : null
-            }
-          />
+        {project.isArchived ? (
+          <View style={[styles.archived, { backgroundColor: surface.list }]}>
+            <Text style={[styles.archivedText, { color: surface.text }]}>
+              Dieses Projekt ist archiviert. Alles bleibt lesbar, Neues geht nicht.
+            </Text>
+            {project.isAdmin && !project.isSystem ? (
+              <Pressable
+                onPress={() =>
+                  archive.mutate(false, {
+                    onSuccess: () => notice('success', 'Projekt wiederhergestellt.'),
+                    onError: (e: Error) => notice('error', e.message),
+                  })
+                }
+                disabled={archive.isPending}
+                accessibilityRole="button"
+                style={styles.restore}
+              >
+                <Text style={[styles.archivedText, styles.restoreText, { color: surface.icon }]}>
+                  Wiederherstellen
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
         ) : null}
         {groups.map(renderGroup)}
       </ScrollView>
@@ -375,12 +358,17 @@ const styles = StyleSheet.create({
     maxWidth: CONTENT_MAX_WIDTH,
     alignSelf: 'center',
     paddingTop: spacing.xsmall,
-    gap: 20,
+    paddingHorizontal: 16,
+    gap: 16,
   },
   aboveComposer: { paddingBottom: 140 },
   bottom: { paddingBottom: 48 },
-  rows: { marginHorizontal: 16 },
-  empty: { fontFamily: BODY_FONT, fontSize: 15, paddingHorizontal: 20 },
+  archived: { borderRadius: 20, paddingHorizontal: 18, paddingVertical: 14 },
+  archivedText: { fontFamily: BODY_FONT, fontSize: 15, lineHeight: 21 },
+  restore: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  restoreText: { fontWeight: '600' },
+  empty: { fontFamily: BODY_FONT, fontSize: 15, paddingHorizontal: 20, paddingBottom: 20 },
+  skeleton: { paddingHorizontal: 20, paddingBottom: 16 },
   loading: { padding: spacing.medium, gap: 14 },
   centered: {
     flex: 1,
