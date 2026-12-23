@@ -1,5 +1,6 @@
 mod chrome;
 mod computer_use;
+mod ota;
 
 use tauri::{Emitter, Manager, Theme};
 use tauri::menu::{Menu, MenuItem, Submenu, PredefinedMenuItem};
@@ -135,7 +136,8 @@ fn handle_menu_event(app: &tauri::AppHandle, id: &str) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let (builder, context) = ota::install(tauri::Builder::default(), tauri::generate_context!());
+    builder
         // On Windows and Linux the login callback (`gruenerator://auth/callback?…`) starts a
         // second instance with the URL as its argument. The plugin's `deep-link` feature hands
         // that argument to `on_open_url` below before this callback runs.
@@ -444,7 +446,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|_app_handle, _event| {
             // Reopen the window when the Dock icon is clicked (macOS) after it was

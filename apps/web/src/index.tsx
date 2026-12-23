@@ -14,6 +14,7 @@ import App from './App';
 import { installBrandFonts } from './assets/styles/common/brandFonts';
 import { trackFocusModality } from './components/utils/focusModality';
 import { DesktopRenderSignal } from './features/desktop/components/DesktopRenderSignal';
+import { FrontendReadySignal } from './features/desktop/components/FrontendReadySignal';
 import { reportKilledTab } from './lib/observability/reportKilledTab';
 import { isDesktopApp } from './utils/platform';
 import { registerServiceWorker } from './utils/registerServiceWorker';
@@ -186,6 +187,7 @@ void whenAppCssReady().then(() =>
         )}
       >
         <App />
+        <FrontendReadySignal />
       </Sentry.ErrorBoundary>
       <DesktopRenderSignal />
     </>

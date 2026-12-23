@@ -115,6 +115,11 @@ RUN NGINX_VERSION=$(nginx -v 2>&1 | grep -oE '[0-9.]+$') && \
 # =============================================================================
 # Stage 3: Production nginx server
 # =============================================================================
+# Signed frontend packages for the installed desktop app (scripts/pack-desktop-ota.mjs).
+# The image build in CI replaces this empty stage with them through a build
+# context of the same name; any other build ships none, and apps find no update.
+FROM scratch AS desktop-ota
+
 FROM nginx:alpine AS production
 
 # OCI Image Labels
@@ -339,6 +344,14 @@ server {
         include /etc/nginx/snippets/mcp-app-cors.conf;
     }
 
+    # Frontend packages of the desktop app. A real 404 instead of the app shell:
+    # that is how an app learns that there is nothing for it.
+    location /desktop-ota/ {
+        add_header Cache-Control "no-cache";
+        include /etc/nginx/snippets/security-headers.conf;
+        try_files $uri =404;
+    }
+
     # The link-preview image. Messengers fetch it for every shared link; the
     # generic no-cache rule below would make each of those a revalidation.
     location = /og-image.png {
@@ -419,6 +432,7 @@ EOF
 
 # Copy built frontend
 COPY --from=builder /app/apps/web/build /usr/share/nginx/html
+COPY --from=desktop-ota / /usr/share/nginx/html/desktop-ota/
 
 # Verify build output
 RUN ls -la /usr/share/nginx/html/

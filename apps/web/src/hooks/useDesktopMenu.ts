@@ -7,6 +7,7 @@ import { useDesktopTabNavigation } from '../features/desktop/hooks/useDesktopTab
 import { useSettingsDialogStore } from '../features/settings/settingsDialogStore';
 import { useDesktopTabsStore } from '../stores/desktopTabsStore';
 import { useDesktopUpdateStore } from '../stores/desktopUpdateStore';
+import { checkForNewFrontend } from '../utils/desktopFrontendUpdater';
 import { listenToDesktopMenu } from '../utils/desktopMenu';
 import { getCurrentVersion, manualCheckForUpdates } from '../utils/desktopUpdater';
 import { isDesktopApp } from '../utils/platform';
@@ -50,8 +51,10 @@ export function useDesktopMenu(): void {
       },
       checkForUpdates: async () => {
         await manualCheckForUpdates();
+        const hasNewFrontend = await checkForNewFrontend();
+        if (hasNewFrontend) useDesktopUpdateStore.getState().setNewFrontendReady(true);
         // Only an available update or an error shows the update banner; say so when there is nothing to do.
-        if (useDesktopUpdateStore.getState().status === 'up-to-date') {
+        if (!hasNewFrontend && useDesktopUpdateStore.getState().status === 'up-to-date') {
           toast('Grünerator ist auf dem neuesten Stand.');
         }
       },
