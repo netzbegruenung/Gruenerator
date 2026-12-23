@@ -9,7 +9,6 @@ import {
 } from '../../../stores/desktopUpdateStore';
 import {
   initAutoUpdater,
-  cleanupAutoUpdater,
   downloadUpdate,
   installUpdate,
   checkForUpdates,
@@ -28,13 +27,7 @@ export function UpdateNotification({ onDismiss }: UpdateNotificationProps) {
   const isUpdateDismissed = useDesktopUpdateStore((state) => state.isUpdateDismissed);
 
   useEffect(() => {
-    if (!isDesktopApp()) return;
-
-    void initAutoUpdater();
-
-    return () => {
-      cleanupAutoUpdater();
-    };
+    initAutoUpdater();
   }, []);
 
   const handleDismiss = () => {

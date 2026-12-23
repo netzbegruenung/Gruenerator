@@ -83,7 +83,7 @@ The sandboxed build must drop two things the App Store rejects. Plan: a Cargo fe
 - [ ] **Cargo.toml**: add `[features] appstore = []`.
 - [ ] **src/lib.rs**: gate the updater + LaunchAgent autostart behind
       `#[cfg(not(feature = "appstore"))]` (updater plugin, autostart plugin, the
-      `check_for_update`/autostart commands). Autostart, if needed in MAS, must be
+      autostart commands). Autostart, if needed in MAS, must be
       reimplemented via `SMAppService` (macOS 13+) — deferred; v1 MAS can ship without it.
 - [ ] **MAS Tauri config overlay** (`tauri.appstore.conf.json`): set
       `bundle.macOS.entitlements = "Entitlements.appstore.plist"`,
