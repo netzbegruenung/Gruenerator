@@ -5,7 +5,7 @@
  * gewählten Stufe die Lane macht — für den Chat und das Notebook.
  */
 import { type ReasoningPreference, reasoningPreferenceSchema } from '@gruenerator/contracts';
-import { TIER_VARIANTS, hasTierVariants, tierVariantLaneId } from '@gruenerator/core/models';
+import { hasTierVariants, reasoningKeyOf, tierVariantLaneId } from '@gruenerator/core/models';
 
 import { createLogger } from '../../utils/logger.js';
 
@@ -28,17 +28,6 @@ export async function applyTierModelChoice<T extends string | null | undefined>(
     log.warn(`Modellwahl der Stufe ${modelId} nicht lesbar, nehme die Voreinstellung:`, err);
     return modelId;
   }
-}
-
-/**
- * Unter welchem Schlüssel die Nachdenk-Einstellung eines Modells steht:
- * `<stufe>:<variante>`, auch für die Voreinstellung der Stufe (die als bloße
- * Stufe läuft, siehe `tierVariantLaneId`); `auto` ist Ausgewogen; eine Stufe
- * ohne Varianten (Panda, Test) heißt wie sie selbst.
- */
-export function reasoningKeyOf(laneId: string | null | undefined): string {
-  const lane = !laneId || laneId === 'auto' ? 'gruenerator-medium' : laneId;
-  return hasTierVariants(lane) ? `${lane}:${TIER_VARIANTS[lane][0]!.id}` : lane;
 }
 
 /**

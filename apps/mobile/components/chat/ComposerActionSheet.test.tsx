@@ -86,6 +86,11 @@ jest.mock('@gruenerator/chat', () => {
     visibleComposerModels: () => [],
     SEARCH_DEPTHS: [{ mode: 'fast', label: 'Schnell', icon: 'fast' }],
     showsSearchDepth: () => false,
+    REASONING_LEVELS: [
+      { value: 'off', label: 'Kurz', description: '', recommended: false },
+      { value: 'auto', label: 'Automatisch', description: '', recommended: true },
+    ],
+    reasoningForModel: () => mockReasoning,
     quickSkillMentionables: () => [],
     functionMentionables: () => [],
     connectorMentionables: () => [],
@@ -96,6 +101,14 @@ jest.mock('@gruenerator/chat', () => {
 });
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: () => {} }) }));
 jest.mock('../../hooks/agents/useUserLibrary', () => ({ useUserLibrary: () => ({ items: [] }) }));
+const mockReasoning: { key: string; level: { value: string; label: string } | null } = {
+  key: 'gruenerator-medium:gemma-balanced',
+  level: { value: 'auto', label: 'Automatisch' },
+};
+const mockSave = jest.fn();
+jest.mock('../../hooks/useReasoningSettings', () => ({
+  useReasoningSettings: () => ({ settings: { reasoning: {}, tierModels: {} }, save: mockSave }),
+}));
 jest.mock('../../hooks/useEnabledModelIds', () => ({ useEnabledModelIds: () => [] }));
 
 function Harness({ onPickFile }: { onPickFile: () => void }) {
@@ -135,5 +148,22 @@ describe('ComposerActionSheet attach tiles', () => {
   it('announces its close button as a button (#6271)', async () => {
     await render(<Harness onPickFile={() => {}} />);
     expect(screen.getByRole('button', { name: 'Schließen' })).toBeTruthy();
+  });
+});
+
+describe('ComposerActionSheet „Nachdenken“', () => {
+  it('saves the picked level under the key of the selected model', async () => {
+    await render(<Harness onPickFile={() => {}} />);
+    await fireEvent.press(screen.getByText('Nachdenken'));
+    await fireEvent.press(screen.getByText('Kurz'));
+    expect(mockSave).toHaveBeenCalledWith('gruenerator-medium:gemma-balanced', 'off');
+  });
+
+  it('shows „Aus“ and opens nothing for a model that never thinks', async () => {
+    mockReasoning.level = null;
+    await render(<Harness onPickFile={() => {}} />);
+    expect(screen.getByText('Aus')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Nachdenken'));
+    expect(screen.queryByText('Kurz')).toBeNull();
   });
 });

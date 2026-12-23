@@ -84,9 +84,16 @@ const REASONING_OFF_MODELS: ReadonlySet<string> = new Set([
   'gemma-4-26b-a4b-it',
   'kolibri-1',
   // Denkt ungefragt; `none` nimmt Nebius an (22.12.2026: 0 Denk-Tokens, 0,5 s
-  // statt 1,0 s). Wer denken will, nimmt den Denk-Strom (openAiReasoningStream.ts).
+  // statt 1,0 s). Denken: Denk-Strom oder `EXPLICIT_EFFORT_MODELS`.
   'inkling-2-small',
 ]);
+
+/**
+ * Hier bleibt eine ausdrücklich gesetzte Stufe stehen („Gründlich“ im
+ * Werkzeug-Loop). Gemessen 23.12.2026 mit Werkzeugen: `medium` → 2/2 richtige
+ * Aufrufe, 105 und 175 Zeichen Denken, 1,3 bis 1,5 s; `none` → kein Denken.
+ */
+const EXPLICIT_EFFORT_MODELS: ReadonlySet<string> = new Set(['inkling-2-small']);
 
 /**
  * Cortecs-Modelle, deren Unteranbieter `response_format: {type:'json_object'}`
@@ -256,7 +263,9 @@ export const cortecsFetchWithPolicy: typeof fetch = async (input, init) => {
       const isChat = 'messages' in parsed;
       if (typeof parsed.model === 'string' && (isChat || 'input' in parsed)) {
         requestedModel = parsed.model;
-        if (isChat && REASONING_OFF_MODELS.has(parsed.model)) {
+        const keepsEffort =
+          parsed.reasoning_effort != null && EXPLICIT_EFFORT_MODELS.has(parsed.model);
+        if (isChat && REASONING_OFF_MODELS.has(parsed.model) && !keepsEffort) {
           parsed.reasoning_effort = 'none';
         }
         if (

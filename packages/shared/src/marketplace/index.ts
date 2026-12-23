@@ -43,6 +43,7 @@ export {
   type MarketplaceKindParams,
   type MarketplaceSectionsParams,
 } from './useMarketplace.js';
+export { CANVA_VORLAGEN_QUERY_KEY, useCanvaVorlagen } from './useCanvaVorlagen.js';
 export { useCollectionSubscriptions, useSubscribedContents } from './useCollectionSubscriptions.js';
 export {
   likeToggled,

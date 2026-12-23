@@ -335,6 +335,63 @@ describe('resolveModel', () => {
     });
     expect(resolution.reasoningEffort).toBe('on');
   });
+
+  describe('„Gründlich nachdenken“ (reasoningPreference)', () => {
+    it("'on' never makes Speed think, whichever model carries it", async () => {
+      mockResolveModelTuple.mockResolvedValue({ provider: 'mistral', model: 'mistral-5-nano' });
+      for (const lane of ['gruenerator-speed', 'gruenerator-speed:gemma-speed']) {
+        const speed = await resolveModel(agentConfig, lane, 'req_test', {
+          reasoningPreference: 'on',
+        });
+        expect(speed.reasoningEffort).toBe('off');
+      }
+    });
+
+    it("'on' thinks on an auto turn the rule graded off", async () => {
+      mockResolveModelTuple.mockResolvedValue({
+        provider: 'melious',
+        model: 'gemma-4-31b:balanced',
+      });
+      const auto = await resolveModel(agentConfig, 'auto', 'req_test', {
+        intent: 'agentic',
+        reasoningPreference: 'on',
+      });
+      expect(auto.reasoningEffort).toBe('on');
+    });
+
+    it("'on' never makes Bienenelfe think, whichever lane carries it", async () => {
+      mockResolveModelTuple.mockResolvedValue({
+        provider: 'hetzner',
+        model: 'Aleph-Alpha/Bienenelfe-1',
+      });
+      const resolution = await resolveModel(agentConfig, 'gruenerator-test', 'req_test', {
+        reasoningPreference: 'on',
+      });
+      expect(resolution.reasoningEffort).toBe('off');
+    });
+
+    it("'off' silences an explicit selection that thinks by default", async () => {
+      mockResolveModelTuple.mockResolvedValue({
+        provider: 'melious',
+        model: 'gemma-4-31b:balanced',
+      });
+      const resolution = await resolveModel(agentConfig, 'gemma-4', 'req_test', {
+        intent: 'produktion',
+        reasoningPreference: 'off',
+      });
+      expect(resolution.reasoningEffort).toBe('off');
+    });
+
+    it("'auto' and no preference leave the rule alone", async () => {
+      mockResolveModelTuple.mockResolvedValue({ provider: 'mistral', model: 'mistral-5-nano' });
+      for (const reasoningPreference of ['auto', null] as const) {
+        const resolution = await resolveModel(agentConfig, 'gruenerator-speed', 'req_test', {
+          reasoningPreference,
+        });
+        expect(resolution.reasoningEffort).toBe('off');
+      }
+    });
+  });
 });
 
 // ─── Fallback lane with a smaller window (#4198) ─────────────────────────────

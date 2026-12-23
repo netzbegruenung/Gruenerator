@@ -533,6 +533,7 @@ async function runChatGraphResumeUnlocked({
       ...(finalState.complexity != null && { complexity: finalState.complexity }),
       ...(finalState.taskShape != null && { taskShape: finalState.taskShape }),
       materialChars: turnMaterialChars(finalState),
+      reasoningPreference: finalState.reasoningPreference ?? null,
     });
     if (resolution2.unknownModelId) {
       sse.send('warning', {
