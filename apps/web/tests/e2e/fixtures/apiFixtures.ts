@@ -36,6 +36,7 @@ import {
   type PollData,
   type ResolveSharedThreadResponse,
   type TrashListResponse,
+  type UserProfile,
   type VideoAiProjectDto,
   type WrappedIndexResponse,
   type WrappedLv,
@@ -43,6 +44,48 @@ import {
   type WhatHappenedResult,
 } from '@gruenerator/contracts';
 import { type Page, type Route } from '@playwright/test';
+
+/** Steht nur in der Profil-Antwort, nicht in der Sitzung des Dev-Bypass. */
+export const PROFIL_BENUTZERNAME = 'pruef.nutzer';
+
+/** Dieselbe Person wie die Bypass-Sitzung (`buildE2EBypassAuthData` in `useAuth.ts`). */
+const eigenesProfil = {
+  success: true,
+  user: {
+    id: '00000000-0000-4000-a000-000000000001',
+    email: 'dev@gruenerator.de',
+    username: PROFIL_BENUTZERNAME,
+    display_name: 'Test User',
+    avatar_robot_id: 1,
+    beta_features: { workplace: true },
+    user_defaults: {},
+    locale: 'de-DE',
+    default_startpage: 'chat',
+    start_layout: 'combined',
+    feedback_button: 'text',
+    reduce_motion: false,
+    reduce_transparency: false,
+    show_skip_link: true,
+    show_page_elements: false,
+    ai_consent_at: '2026-01-01T00:00:00.000Z',
+    sharepic_quality_consent: false,
+    groups_enabled: true,
+    custom_generators: true,
+    database_access: true,
+    collab: true,
+    notebook: true,
+    sharepic: true,
+    anweisungen: true,
+    labor_enabled: true,
+    sites_enabled: true,
+    chat: true,
+    interactive_antrag_enabled: true,
+    vorlagen: true,
+    video_editor: true,
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-01-01T00:00:00.000Z',
+  },
+} satisfies { success: true; user: UserProfile };
 
 /** Das PDF-Dokument der Lane: zwei leere Seiten, ein Textfeld. */
 export const PDF_FIXTURE_ID = '55555555-5555-4555-8555-555555555555';
@@ -1346,6 +1389,8 @@ export async function installApiFixtures(page: Page): Promise<void> {
     // ts-rest, `res.body.agents`.
     '/api/user-agents': { agents: [] },
     '/api/user-agents/public': { agents: [] },
+    // `getProfile` liest `res.body.user`; ohne Eintrag zeigte „Konto" den Fehlerzustand.
+    '/api/auth/profile': eigenesProfil,
     '/api/auth/groups': { groups: [] },
     '/api/auth/notebook-collections': { success: true, collections: [] },
     '/api/auth/notebook-collections/public': { success: true, collections: [] },
