@@ -1,10 +1,8 @@
 import { EditorChatPanel } from '@gruenerator/chat';
 import {
   CollabUnavailable,
-  useCollaboration,
   useCollaborators,
   useDelayedConnectionStatus,
-  useSyncGate,
   getAuthErrorMessage,
 } from '@gruenerator/collab';
 import { type Slide } from '@gruenerator/contracts';
@@ -44,6 +42,7 @@ import { platformFetch } from '../../utils/platformFetch';
 import { webAppDocsAdapter } from '../docs/docsAdapter';
 import { GuestBadge, GUEST_ANIMALS } from '../docs/GuestBadge';
 import { getOrCreateGuestIdentity } from '../docs/guestIdentity';
+import { useDocSession } from '../docs/useDocSession';
 import { useTourAutostart } from '../tours/useTourAutostart';
 
 import { PresentationExportMenu, usePresentationExport } from './PresentationExportMenu';
@@ -149,7 +148,7 @@ function PresentationsEditorContent() {
   }, [chatOpen, hasOpenedChat]);
 
   const collabConfig = useCollaborationConfig();
-  const { ydoc, provider, isConnected, isSynced, isLocalLoaded, authError } = useCollaboration({
+  const session = useDocSession({
     documentId: isAuthResolved ? id || '' : '',
     user: isGuest
       ? null
@@ -161,8 +160,8 @@ function PresentationsEditorContent() {
     guestId: guestIdentity?.guestId,
     guestName: guestIdentity?.guestName,
   });
+  const { ydoc, provider, isConnected, isLocalLoaded, authError, syncGate } = session;
   const collaborators = useCollaborators(provider);
-  const syncGate = useSyncGate(provider, isSynced, ydoc, isLocalLoaded);
   const editorReady = syncGate === 'ready';
   const connectionStatus = useDelayedConnectionStatus(isConnected, isLocalLoaded);
 

@@ -1,9 +1,10 @@
 import { DOKU_URL } from '@gruenerator/shared/links';
-import { useEffect } from 'react';
+import { type ComponentType, useEffect, useState } from 'react';
 import { NavigationType, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 
 import { contentTabId, useDesktopTabsStore } from '../../../stores/desktopTabsStore';
 import { getPublicAppOrigin } from '../../../utils/platform';
+import { useDocSessionsStore } from '../../docs/docSessions';
 
 /**
  * The in-app route of a link that asks for a new browser tab, or null when it leads elsewhere.
@@ -33,6 +34,18 @@ export default function DesktopTabsSync() {
   const { pathname, search, hash } = useLocation();
   const navigationType = useNavigationType();
   const navigate = useNavigate();
+  const hasDocSessions = useDocSessionsStore((state) => state.sessions.length > 0);
+  const [DocSessionHost, setDocSessionHost] = useState<ComponentType | null>(null);
+
+  // Brings the collaboration code along, which the app's start does without. Not `lazy`: the
+  // page's own Suspense fallback has just gone, and React holds back the next reveal for
+  // 300 ms, which would delay the connection of the first document by as much.
+  useEffect(() => {
+    if (!hasDocSessions || DocSessionHost) return;
+    void import('../../docs/DocSessionHost')
+      .then((module) => setDocSessionHost(() => module.default))
+      .catch(console.error);
+  }, [hasDocSessions, DocSessionHost]);
 
   useEffect(() => {
     const { visit, reset } = useDesktopTabsStore.getState();
@@ -66,5 +79,5 @@ export default function DesktopTabsSync() {
     };
   }, [navigate]);
 
-  return null;
+  return hasDocSessions && DocSessionHost ? <DocSessionHost /> : null;
 }
