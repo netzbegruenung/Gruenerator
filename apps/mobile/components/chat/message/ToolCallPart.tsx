@@ -131,6 +131,14 @@ function ToolCallBody(props: ToolCallProps) {
   if (toolName === 'run_python') {
     return <RunPythonCard args={args} result={result} theme={theme} />;
   }
+  // The drawing and then the picture say it (AssistantMessage), as on web; only
+  // a failed call keeps its card.
+  if (
+    toolName === 'sharepic' &&
+    (result === undefined || toolOutcome(result, 'result') !== 'error')
+  ) {
+    return null;
+  }
   // Still running: the same shimmering line the streaming stage uses. It was a
   // bordered card with a spinner, a sparkle and its own label table whose
   // fallback was the RAW tool name — which is how an internal stage id ended up

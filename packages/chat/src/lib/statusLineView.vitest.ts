@@ -49,6 +49,15 @@ describe('selectStatusLineView', () => {
     expect(selectStatusLineView({ ...detail, stepAfterText: true })).toBe('progress');
   });
 
+  it('stands for the whole stretch a sharepic is on its way', () => {
+    const pending = { ...base, stage: 'generating_image', sharepicPending: true } as const;
+    expect(selectStatusLineView(pending)).toBe('progress');
+    expect(selectStatusLineView({ ...pending, hasText: true })).toBe('progress');
+    expect(selectStatusLineView({ ...pending, hasText: true, hasOwnDetail: true })).toBe(
+      'progress'
+    );
+  });
+
   it('still needs a concrete stage once a step follows the text', () => {
     // `generating_image` stays out: the sharepic card already says it.
     expect(

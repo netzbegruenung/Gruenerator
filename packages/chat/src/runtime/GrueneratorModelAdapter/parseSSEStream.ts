@@ -273,6 +273,10 @@ async function* parseStream(
   let receivedCitations: Citation[] = [];
   let receivedImage: GeneratedImage | null = null;
   let receivedSharepicData: SharepicData | null = null;
+  // See `ChatProgress.sharepicPending`.
+  let sharepicPending = false;
+  /** The stage a turn falls back to between steps: drawing while a sharepic is owed. */
+  const restingStage = (): ProgressStage => (sharepicPending ? 'generating_image' : 'generating');
   // Sharepics of this live stream, reviewed in the browser once `done` names the thread.
   const sharepicsToReview: Array<{
     variants: SharepicVariant[];
@@ -410,7 +414,11 @@ async function* parseStream(
     }
 
     const custom: GrueneratorMessageMetadata = {
-      progress: { ...currentProgress, steps: [...progressSteps] },
+      progress: {
+        ...currentProgress,
+        steps: [...progressSteps],
+        ...(sharepicPending && { sharepicPending }),
+      },
     };
     if (receivedSearchResults.length > 0) custom.searchResults = receivedSearchResults;
     if (receivedSearchImages.length > 0) custom.searchImages = receivedSearchImages;
@@ -574,6 +582,7 @@ async function* parseStream(
             if (intent === 'sharepic' || intent === 'social_post') {
               useChatConfigStore.getState().preloadSharepicRenderer?.();
             } else if (intent === 'summary') stage = 'summarizing';
+            sharepicPending = intent === 'sharepic';
             transitionStep(stage);
             currentProgress = { stage, message, intent, reasoning };
 
@@ -957,6 +966,7 @@ async function* parseStream(
                 };
               }
             }
+            sharepicPending = false;
             transitionStep(payload.error ? 'error' : 'generating');
             currentProgress = {
               ...currentProgress,
@@ -1016,6 +1026,7 @@ async function* parseStream(
             // Validated by the contract gate above — canvasType is guaranteed
             // canonical, so junk template types can never enter the live store.
             const payload = data as SharepicUpdatedEvent;
+            sharepicPending = false;
             applySharepicUpdate(payload);
             break;
           }
@@ -1023,6 +1034,7 @@ async function* parseStream(
           case 'sharepic_edit_error': {
             const { error } = data as { variantId?: string; error: string };
             console.warn('[GrueneratorModelAdapter] sharepic_edit_error:', error);
+            sharepicPending = false;
             toastError('Sharepic konnte nicht bearbeitet werden', error);
             break;
           }
@@ -1063,9 +1075,13 @@ async function* parseStream(
             // A generation tool gets its own stage — see ARTIFACT_TOOL_NAMES. The
             // step is also transitioned so the tracker stops showing the previous
             // stage as still running while a 90s generation goes on beneath it.
+            // A second call after the picture is a no-op on the server.
+            if (toolName === 'sharepic' && !receivedSharepicData) sharepicPending = true;
             const toolStage: ProgressStage = ARTIFACT_TOOL_NAMES.has(toolName)
               ? 'generating_artifact'
-              : 'searching';
+              : toolName === 'sharepic'
+                ? restingStage()
+                : 'searching';
             if (toolStage !== currentProgress.stage) transitionStep(toolStage);
             currentProgress = { stage: toolStage, message: title, pendingNarration: [] };
             yield buildResult();
@@ -1076,6 +1092,8 @@ async function* parseStream(
             const resultData = data as ToolStepResultData;
             const { stepId } = resultData;
             const pending = toolStepsById.get(stepId);
+            // A call that failed before drafting sends no `sharepic_complete`.
+            if (pending?.toolName === 'sharepic') sharepicPending = false;
             if (pending) {
               // Stamp the rich per-tool result so the tool-ui card renders
               // mid-stream from the real tool output (see applyToolStepResult).
@@ -1103,8 +1121,8 @@ async function* parseStream(
             if (stepStillOpen) {
               currentProgress = { ...currentProgress, message };
             } else {
-              transitionStep('generating');
-              currentProgress = { stage: 'generating', message };
+              transitionStep(restingStage());
+              currentProgress = { stage: restingStage(), message };
             }
             yield buildResult();
             break;
@@ -1115,8 +1133,8 @@ async function* parseStream(
             // not a continuation of the planner's.
             breakReasoningBlock();
             const { message } = data as { message: string };
-            transitionStep('generating');
-            currentProgress = { ...currentProgress, stage: 'generating', message };
+            transitionStep(restingStage());
+            currentProgress = { ...currentProgress, stage: restingStage(), message };
             yield buildResult();
             break;
           }
