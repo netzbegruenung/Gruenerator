@@ -108,7 +108,6 @@ fn toggle_window_visibility(app: &tauri::AppHandle) {
     }
 }
 
-#[cfg(target_os = "macos")]
 fn show_main_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
@@ -151,11 +150,11 @@ fn handle_menu_event(app: &tauri::AppHandle, id: &str) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // On Windows and Linux the login callback (`gruenerator://auth/callback?…`) starts a
+        // second instance with the URL as its argument. The plugin's `deep-link` feature hands
+        // that argument to `on_open_url` below before this callback runs.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
+            show_main_window(app);
         }))
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
@@ -375,6 +374,18 @@ pub fn run() {
                         }
                     })
                     .build(app)?;
+
+                // The installers register the scheme; an AppImage has none, so it registers
+                // itself. On every start, because the user may have moved the file.
+                #[cfg(target_os = "linux")]
+                if app.env().appimage.is_some() {
+                    let handle = app.handle().clone();
+                    std::thread::spawn(move || {
+                        if let Err(e) = handle.deep_link().register_all() {
+                            eprintln!("could not register the gruenerator:// scheme: {e}");
+                        }
+                    });
+                }
 
                 let handle = app.handle().clone();
                 app.deep_link().on_open_url(move |event| {
