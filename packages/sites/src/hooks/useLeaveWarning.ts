@@ -1,4 +1,4 @@
-import { warnBeforeLeaving } from '@gruenerator/shared/utils';
+import { warnBeforeLeaving } from '@gruenerator/shared/utils/leaveWarning';
 import { useEffect } from 'react';
 
 export function useLeaveWarning(active: boolean): void {
