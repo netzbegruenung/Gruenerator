@@ -77,20 +77,26 @@ describe('desktop updater', () => {
     check.mockResolvedValue(update);
     const { checkAndDownloadUpdate, installUpdate, store } = await load();
     await checkAndDownloadUpdate();
-    const guard = (event: Event) => event.preventDefault();
-    window.addEventListener('beforeunload', guard);
+    const { warnBeforeLeaving } = await import('@gruenerator/shared/utils');
+    const liftWarning = warnBeforeLeaving();
+    // Listeners like this clean up for a page that is going away (the subtitler deletes
+    // its upload), so asking must not trigger them.
+    const cleanup = vi.fn();
+    window.addEventListener('beforeunload', cleanup);
 
     try {
       await installUpdate();
       expect(ask).toHaveBeenCalledOnce();
       expect(update.install).not.toHaveBeenCalled();
+      expect(cleanup).not.toHaveBeenCalled();
       expect(store.getState().status).toBe('ready');
 
       ask.mockResolvedValueOnce(true);
       await installUpdate();
       expect(update.install).toHaveBeenCalledOnce();
     } finally {
-      window.removeEventListener('beforeunload', guard);
+      liftWarning();
+      window.removeEventListener('beforeunload', cleanup);
     }
   });
 

@@ -3,6 +3,8 @@
  * Handles background checking, downloading, and installing of app updates
  */
 
+import { hasLeaveWarning } from '@gruenerator/shared/utils';
+
 import { useDesktopUpdateStore, type UpdateInfo } from '../stores/desktopUpdateStore';
 
 import { isDesktopApp } from './platform';
@@ -119,14 +121,8 @@ export async function downloadUpdate(): Promise<boolean> {
   }
 }
 
-/**
- * Quitting for an update never fires `beforeunload`, so ask the pages that guard
- * unsaved work through that event ourselves.
- */
 async function confirmLeavingUnsavedWork(): Promise<boolean> {
-  const event = new Event('beforeunload', { cancelable: true });
-  window.dispatchEvent(event);
-  if (!event.defaultPrevented) return true;
+  if (!hasLeaveWarning()) return true;
 
   const { ask } = await import('@tauri-apps/plugin-dialog');
   return ask('Deine letzten Änderungen sind noch nicht gespeichert. Trotzdem neu starten?', {
