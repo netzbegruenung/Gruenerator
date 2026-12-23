@@ -6,16 +6,23 @@ import {
 import { useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
-import {
-  isProjectSettingsSection,
-  type ProjectSettingsSection,
-} from '../settings/ProjectSettingsDialog';
+/** Ältere Links auf den früheren Einstellungsdialog (`?einstellungen=`) und wo das heute steht. */
+const OLD_SETTINGS = {
+  benachrichtigungen: 'members',
+  allgemein: 'edit',
+  zusammenarbeit: 'members',
+  zugang: 'members',
+  gefahr: 'edit',
+} as const;
+export type LinkedDialog = (typeof OLD_SETTINGS)[keyof typeof OLD_SETTINGS];
+
+export const linkedDialog = (section: string | null): LinkedDialog | null =>
+  Object.entries(OLD_SETTINGS).find(([key]) => key === section)?.[1] ?? null;
 
 /**
  * Was in der Adresse steht: die offene Ansicht (`?ansicht=`), der Filter im
- * Workplace (`?art=`), ein Beitrags-Link (`?beitrag=`) und der offene
- * Einstellungsbereich (`?einstellungen=`). Eine Ansicht zu öffnen ist ein
- * eigener Schritt im Verlauf, „Zurück" führt also zur Übersicht.
+ * Workplace (`?art=`) und ein Beitrags-Link (`?beitrag=`). Eine Ansicht zu
+ * öffnen ist ein eigener Schritt im Verlauf, „Zurück" führt also zur Übersicht.
  */
 export function useProjectView(available: { austausch: boolean; aufgaben: boolean }) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -61,18 +68,5 @@ export function useProjectView(available: { austausch: boolean; aufgaben: boolea
     [update]
   );
 
-  const settingsParam = searchParams.get('einstellungen');
-  const settingsSection: ProjectSettingsSection | null = isProjectSettingsSection(settingsParam)
-    ? settingsParam
-    : null;
-  const openSettings = useCallback(
-    (section: ProjectSettingsSection | null) =>
-      update((next) => {
-        if (section) next.set('einstellungen', section);
-        else next.delete('einstellungen');
-      }, true),
-    [update]
-  );
-
-  return { view, filter, openView, setFilter, settingsSection, openSettings };
+  return { view, filter, openView, setFilter };
 }

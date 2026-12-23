@@ -1,12 +1,17 @@
 import { type GroupFeedItem } from '@gruenerator/shared/groups';
 import { useContext } from 'react';
-import { PiFiles } from 'react-icons/pi';
+import { PiFiles, PiUsers } from 'react-icons/pi';
 
 import { ProjectAddMenu } from '../../ProjectAddMenu';
-import { PROJECT_CARD_FRAME, WidgetPlacementContext } from '../../ProjectCardHeader';
+import {
+  PROJECT_CARD_ACTION,
+  PROJECT_CARD_FRAME,
+  WidgetPlacementContext,
+} from '../../ProjectCardHeader';
 import { ProjectInstructionsCard } from '../../ProjectInstructionsCard';
 import { ProjectRecipesCard } from '../../ProjectRecipesCard';
 import { useProject } from '../ProjectContext';
+import { InviteMenu } from '../ProjectHeader';
 
 import { ProjectSummaryRow } from './ProjectSummaryRow';
 import { type ProjectWidgetData } from './ProjectWidget';
@@ -17,14 +22,14 @@ interface ProjectKnowledgeCardProps {
 }
 
 /**
- * „Anweisungen, Kontext, Rezepte": drei Zeilen einer Karte. Sie bestimmen,
- * womit jeder Chat hier arbeitet; jede Zeile öffnet ihren Dialog.
+ * „Mitglieder, Anweisungen, Kontext, Rezepte": die Zeilen einer Karte, jede
+ * öffnet ihren Dialog. Das System-Projekt verbirgt seine Mitglieder.
  */
 export function ProjectKnowledgeCard({ data, onDiscuss }: ProjectKnowledgeCardProps) {
   const p = useProject();
   const list = useContext(WidgetPlacementContext) === 'list';
   const canAdd = p.canShare && !p.isSystem;
-  const showRecipes = !p.isSystem || p.canShare || data.recipeItems.length > 0;
+  const showRecipes = !p.isSystem || p.canShare || data.recipeItems.length > 0 || p.isAdmin;
   return (
     <div
       className={
@@ -33,6 +38,23 @@ export function ProjectKnowledgeCard({ data, onDiscuss }: ProjectKnowledgeCardPr
           : `flex flex-col divide-y divide-grey-100 overflow-hidden dark:divide-grey-800 ${PROJECT_CARD_FRAME}`
       }
     >
+      {!p.isSystem && (
+        <ProjectSummaryRow
+          icon={PiUsers}
+          title="Mitglieder"
+          openLabel="Mitglieder ansehen"
+          onOpen={data.onShowMembers}
+          action={
+            data.invite ? (
+              <InviteMenu invite={data.invite}>
+                <button type="button" className={PROJECT_CARD_ACTION}>
+                  Einladen
+                </button>
+              </InviteMenu>
+            ) : null
+          }
+        />
+      )}
       {!p.isSystem && (
         <ProjectInstructionsCard
           groupId={p.groupId}
@@ -45,9 +67,8 @@ export function ProjectKnowledgeCard({ data, onDiscuss }: ProjectKnowledgeCardPr
         icon={PiFiles}
         title="Kontext"
         openLabel="Kontext ansehen"
-        count={data.fileItems.length}
         onOpen={data.onOpenContents}
-        addMenu={
+        action={
           canAdd ? (
             <ProjectAddMenu
               {...data.addMenuProps}
@@ -65,6 +86,7 @@ export function ProjectKnowledgeCard({ data, onDiscuss }: ProjectKnowledgeCardPr
           canAdd={p.canShare}
           actions={p.shareActions}
           onDiscuss={onDiscuss}
+          settings={data.recipeSettings}
         />
       )}
     </div>

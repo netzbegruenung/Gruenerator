@@ -1,16 +1,16 @@
 import { type LandesverbandId, type ProjectSidebarCard } from '@gruenerator/contracts';
-import { type GroupFeedItem } from '@gruenerator/shared/groups';
+import { type GroupFeedItem, type ProjectToggles } from '@gruenerator/shared/groups';
 import { type ComponentProps, type ReactNode } from 'react';
 
-import { type GroupLink, type GroupMember } from '../../../hooks/useGroups';
+import { type GroupLink } from '../../../hooks/useGroups';
 import GroupLinksSection from '../../GroupLinksSection';
 import { type ProjectAddMenu } from '../../ProjectAddMenu';
 import { ProjectBoardTasksCard } from '../../ProjectBoardTasksCard';
 import { ProjectCloudSourcesCard } from '../../ProjectCloudSourcesCard';
-import { ProjectMembersCard } from '../../ProjectMembersCard';
 import { ProjectTasksCard } from '../../ProjectTasksCard';
 import { ProjectRecentChats } from '../overview/ProjectRecentChats';
 import { useProject } from '../ProjectContext';
+import { type ProjectInvite } from '../ProjectHeader';
 
 import { AustauschCard } from './AustauschCard';
 import { ProjectKnowledgeCard } from './ProjectKnowledgeCard';
@@ -24,6 +24,10 @@ export interface ProjectWidgetData {
   /** Kontext für Chats: Dateien, Texte, Notebooks … */
   fileItems: GroupFeedItem[];
   landesverband: LandesverbandId | null | undefined;
+  /** Für Admins: Landesverband und „Nur Projekt-Rezepte". */
+  recipeSettings: ReactNode;
+  /** Schalter für alle im „…" ihres Widgets; null: die Person ist kein Admin. */
+  toggles: Pick<ProjectToggles, 'chats' | 'workplace'> | null;
   addMenuProps: Omit<
     ComponentProps<typeof ProjectAddMenu>,
     'onPickExisting' | 'trigger' | 'newKinds'
@@ -36,8 +40,9 @@ export interface ProjectWidgetData {
     onDelete: NonNullable<ComponentProps<typeof GroupLinksSection>['onDeleteLink']>;
     isUpdating: boolean;
   } | null;
-  members: GroupMember[];
   onShowMembers: () => void;
+  /** null: die Person darf niemanden einladen. */
+  invite: ProjectInvite | null;
   /** Öffnet den Kontext. */
   onOpenContents: () => void;
   onOpenWorkplace: () => void;
@@ -61,6 +66,7 @@ export function ProjectWidget({
   switch (card) {
     // Keine eigenen Widgets (`availableWidgets`).
     case 'gedaechtnis':
+    case 'mitglieder':
     case 'anweisungen':
     case 'inhalte':
     case 'rezepte':
@@ -75,7 +81,7 @@ export function ProjectWidget({
     case 'aktivitaet':
       return data.activity;
     case 'chats':
-      return <ProjectRecentChats groupId={p.groupId} />;
+      return <ProjectRecentChats groupId={p.groupId} toggle={data.toggles?.chats ?? null} />;
     case 'wiederkehrend':
       return <ProjectTasksCard groupId={p.groupId} archived={p.isArchived} />;
     case 'aufgaben':
@@ -101,7 +107,5 @@ export function ProjectWidget({
           isUpdatingLink={data.links.isUpdating}
         />
       ) : null;
-    case 'mitglieder':
-      return <ProjectMembersCard members={data.members} onShowMembers={data.onShowMembers} />;
   }
 }

@@ -1,9 +1,11 @@
+import { type ProjectToggle } from '@gruenerator/shared/groups';
 import { useContext } from 'react';
 import { PiChatsCircle } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { ProjectCard, WidgetPlacementContext } from '../../ProjectCardHeader';
 import { chatHref, useProjectChats } from '../../projectChats';
+import { ProjectOptionsMenu } from '../settings/ProjectOptionsMenu';
 
 const SHOWN = { main: 8, side: 4, list: 30, sheet: 30 } as const;
 
@@ -11,14 +13,25 @@ const day = (iso: string) =>
   new Date(iso).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
 
 /** Widget „Chats": die letzten Chats im Projekt — Titel links, Datum rechts. */
-export function ProjectRecentChats({ groupId }: { groupId: string }) {
+export function ProjectRecentChats({
+  groupId,
+  toggle = null,
+}: {
+  groupId: string;
+  /** „Neue Chats im Projekt teilen"; auf dem Handy steht es bei den Mitgliedern. */
+  toggle?: ProjectToggle | null;
+}) {
   const placement = useContext(WidgetPlacementContext);
   const { threads, loaded, isPending, refetch } = useProjectChats(groupId);
   return (
     <ProjectCard
       icon={PiChatsCircle}
       title="Chats"
-      listValue={threads.length > 0 ? String(threads.length) : null}
+      actions={
+        toggle && placement !== 'sheet' ? (
+          <ProjectOptionsMenu label="Optionen für Chats" toggle={toggle} />
+        ) : null
+      }
     >
       {isPending ? (
         <p className="m-0 text-[15px] text-muted-foreground">Chats werden geladen …</p>

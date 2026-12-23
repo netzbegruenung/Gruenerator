@@ -4,9 +4,15 @@ import { useContext, useId, useRef, useState } from 'react';
 import { PiCaretDown, PiSquaresFour } from 'react-icons/pi';
 
 import { ProjectAddMenu } from '../../ProjectAddMenu';
-import { ProjectCard, ProjectSectionTitle, WidgetPlacementContext } from '../../ProjectCardHeader';
+import {
+  PROJECT_LIST_FRAME,
+  ProjectCard,
+  ProjectListRow,
+  WidgetPlacementContext,
+} from '../../ProjectCardHeader';
 import { WorkplaceTile } from '../../WorkplaceTile';
 import { useProject } from '../ProjectContext';
+import { ProjectOptionsMenu } from '../settings/ProjectOptionsMenu';
 
 import { type ProjectWidgetData } from './ProjectWidget';
 
@@ -29,12 +35,12 @@ export function WorkplaceCard({ data, onOpen }: { data: ProjectWidgetData; onOpe
 
   if (placement === 'list') {
     return (
-      <section>
-        <ProjectSectionTitle title="Workplace" onClick={onOpen} />
+      <section aria-label="Workplace" className={PROJECT_LIST_FRAME}>
+        <ProjectListRow icon={PiSquaresFour} title="Workplace" value={null} onClick={onOpen} />
         {items.length === 0 ? (
-          <p className="m-0 px-4 text-[15px] text-muted-foreground">{EMPTY}</p>
+          <p className="m-0 px-5 pb-5 text-[15px] text-muted-foreground">{EMPTY}</p>
         ) : (
-          <ul className="m-0 flex list-none gap-3 overflow-x-auto px-4 pt-1 pb-0 [scrollbar-width:none]">
+          <ul className="m-0 flex list-none gap-3 overflow-x-auto px-5 pt-0 pb-5 [scrollbar-width:none]">
             {items.slice(0, 6).map((item) => (
               <li key={item.key} className="w-[132px] shrink-0">
                 <WorkplaceTile item={item} size="strip" />
@@ -52,9 +58,14 @@ export function WorkplaceCard({ data, onOpen }: { data: ProjectWidgetData; onOpe
       title="Workplace"
       onTitle={onOpen}
       actions={
-        p.canShare && !p.isSystem ? (
-          <ProjectAddMenu {...data.addMenuProps} onPickExisting={data.onPickExisting} />
-        ) : null
+        <>
+          {p.canShare && !p.isSystem && (
+            <ProjectAddMenu {...data.addMenuProps} onPickExisting={data.onPickExisting} />
+          )}
+          {data.toggles && (
+            <ProjectOptionsMenu label="Optionen für Workplace" toggle={data.toggles.workplace} />
+          )}
+        </>
       }
     >
       {items.length === 0 ? (

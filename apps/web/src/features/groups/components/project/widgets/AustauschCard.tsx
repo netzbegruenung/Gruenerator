@@ -22,7 +22,6 @@ export function AustauschCard({ items, onOpen, onWrite }: AustauschCardProps) {
       icon={PiChatText}
       title="Austausch"
       onTitle={() => onOpen(null)}
-      listValue={posts.length > 0 ? String(posts.length) : null}
       actions={
         onWrite && (
           <button type="button" onClick={onWrite} className={PROJECT_CARD_ACTION}>

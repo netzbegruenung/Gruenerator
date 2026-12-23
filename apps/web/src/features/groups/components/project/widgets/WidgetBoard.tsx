@@ -22,6 +22,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { type ProjectSidebarCard } from '@gruenerator/contracts';
 import {
+  isFixedWidget,
   placeWidget,
   PROJECT_SIDEBAR_CARD_LABELS,
   type ProjectWidgetLayout,
@@ -431,16 +432,18 @@ function BoardWidget({
         <div inert={editing}>{children}</div>
         {editing && (
           <>
-            <button
-              type="button"
-              onClick={() => onRemove(card)}
-              aria-label={`${name} entfernen`}
-              className="absolute -top-4 -left-3.5 grid size-11 cursor-pointer place-items-center rounded-full border-none bg-transparent p-0"
-            >
-              <span className="grid size-[30px] place-items-center rounded-full bg-grey-600 text-white shadow-md">
-                <PiMinusBold aria-hidden className="size-4" />
-              </span>
-            </button>
+            {!isFixedWidget(card) && (
+              <button
+                type="button"
+                onClick={() => onRemove(card)}
+                aria-label={`${name} entfernen`}
+                className="absolute -top-4 -left-3.5 grid size-11 cursor-pointer place-items-center rounded-full border-none bg-transparent p-0"
+              >
+                <span className="grid size-[30px] place-items-center rounded-full bg-grey-600 text-white shadow-md">
+                  <PiMinusBold aria-hidden className="size-4" />
+                </span>
+              </button>
+            )}
             <button
               type="button"
               data-move={card}

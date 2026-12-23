@@ -111,6 +111,16 @@ describe('WidgetBoard', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('lets the fixed widget move but not go', async () => {
+    const { user } = setup({}, { ...START, side: ['projektwissen', 'chats'] });
+    await user.click(screen.getByRole('button', { name: 'Widgets anpassen' }));
+    const name = 'Anweisungen, Kontext, Rezepte';
+    expect(screen.queryByRole('button', { name: `${name} entfernen` })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: `${name} nach links verschieben` })
+    ).toBeInTheDocument();
+  });
+
   it('says when every widget is already on the page', async () => {
     const { user } = setup({}, { ...START, removed: [] });
     await user.click(screen.getByRole('button', { name: 'Widgets anpassen' }));

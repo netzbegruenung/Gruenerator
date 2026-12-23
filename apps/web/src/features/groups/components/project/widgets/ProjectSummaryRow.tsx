@@ -12,34 +12,29 @@ import {
 interface ProjectSummaryRowProps {
   icon: IconType;
   title: string;
-  /** Wie viele Einträge hinter der Zeile liegen. */
-  count: number;
   /** Zugänglicher Name der Zeile, z. B. „Kontext ansehen". */
   openLabel: string;
-  /** Öffnet die Liste. */
+  /** Öffnet den Dialog. */
   onOpen: () => void;
-  /** „Hinzufügen"; null, wo die Person nichts hinzufügen darf. */
-  addMenu: ReactNode;
+  /** „Hinzufügen", „Einladen" …; null, wo die Person das nicht darf. */
+  action: ReactNode;
 }
 
 /**
- * Ein Bereich des Projekts als eine Zeile: nur die Zahl, kein Inhalt. Die ganze
- * Zeile öffnet die Liste; „Hinzufügen" liegt darüber und bleibt ein eigener Knopf.
+ * Ein Bereich des Projekts als eine Zeile: nur der Name, kein Inhalt. Die ganze
+ * Zeile öffnet ihren Dialog; die Aktion liegt darüber und bleibt ein eigener Knopf.
  */
 export function ProjectSummaryRow({
   icon,
   title,
-  count,
   openLabel,
   onOpen,
-  addMenu,
+  action,
 }: ProjectSummaryRowProps) {
   const titleId = useId();
   const placement = useContext(WidgetPlacementContext);
   if (placement === 'list') {
-    return (
-      <ProjectListRow icon={icon} title={title} value={count > 0 ? count : null} onClick={onOpen} />
-    );
+    return <ProjectListRow icon={icon} title={title} value={null} onClick={onOpen} />;
   }
   return (
     <section
@@ -57,8 +52,7 @@ export function ProjectSummaryRow({
           icon={icon}
           title={title}
           titleId={titleId}
-          count={count > 0 ? count : null}
-          actions={addMenu ? <span className="pointer-events-auto">{addMenu}</span> : null}
+          actions={action ? <span className="pointer-events-auto">{action}</span> : null}
         />
       </div>
     </section>

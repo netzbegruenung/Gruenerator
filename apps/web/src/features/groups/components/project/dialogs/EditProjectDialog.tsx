@@ -1,32 +1,47 @@
-import { useUpdateGroupInfo } from '@gruenerator/shared/groups';
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Input,
-  Label,
-  Textarea,
-} from '@gruenerator/ui';
-import { type FormEvent, useId, useState } from 'react';
+import { type GroupColor } from '@gruenerator/contracts';
+import { resolveGroupColor, useUpdateGroupInfo } from '@gruenerator/shared/groups';
+import { Button, Dialog, DialogFooter, Input, Label, Textarea } from '@gruenerator/ui';
+import { type FormEvent, useId, useRef, useState } from 'react';
 
+import { GroupColorPicker } from '../../GroupColorPicker';
 import { useProject } from '../ProjectContext';
+import { ProjectImage } from '../ProjectImage';
+import { AdvancedSettings, SettingRow } from '../settings/SettingRow';
+
+import { ProjectDialogFrame } from './ProjectDialogFrame';
 
 interface EditProjectDialogProps {
   name: string;
   description: string;
+  color: string | null | undefined;
+  avatar: {
+    url: string | null;
+    onUpload: ((file: File) => void) | undefined;
+    onDelete: (() => void) | undefined;
+    isPending: boolean;
+  };
+  /** Archivieren oder wiederherstellen; null im System-Projekt. */
+  onArchive: (() => void) | null;
+  onDelete: (() => void) | null;
   onClose: () => void;
 }
 
-/** Name und Beschreibung in einem Schritt. Wird beim Öffnen eingehängt, startet also mit dem Stand. */
-export function EditProjectDialog({ name, description, onClose }: EditProjectDialogProps) {
-  const { groupId, onSuccessMessage, onErrorMessage } = useProject();
+/** Wie das Projekt heißt und aussieht. Das Bild speichert sofort, der Rest mit „Speichern". Wird beim Öffnen eingehängt, startet also mit dem Stand. */
+export function EditProjectDialog({
+  name,
+  description,
+  color,
+  avatar,
+  onArchive,
+  onDelete,
+  onClose,
+}: EditProjectDialogProps) {
+  const { groupId, isSystem, isArchived, onSuccessMessage, onErrorMessage } = useProject();
   const update = useUpdateGroupInfo(groupId);
   const [nextName, setNextName] = useState(name);
   const [nextDescription, setNextDescription] = useState(description);
+  const [nextColor, setNextColor] = useState<GroupColor | null>(() => resolveGroupColor(color));
+  const fileRef = useRef<HTMLInputElement>(null);
   const nameId = useId();
   const descriptionId = useId();
 
@@ -34,7 +49,12 @@ export function EditProjectDialog({ name, description, onClose }: EditProjectDia
     e.preventDefault();
     if (!nextName.trim()) return;
     update.mutate(
-      { name: nextName.trim(), description: nextDescription },
+      {
+        name: nextName.trim(),
+        description: nextDescription,
+        // Das System-Projekt hat keine eigene Farbe.
+        ...(!isSystem && { color: nextColor }),
+      },
       {
         onSuccess: () => {
           onSuccessMessage?.('Projekt gespeichert.');
@@ -48,12 +68,57 @@ export function EditProjectDialog({ name, description, onClose }: EditProjectDia
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[34rem]">
+      <ProjectDialogFrame
+        title="Projekt bearbeiten"
+        description="Das sehen alle im Projekt."
+        className="sm:max-w-[34rem]"
+      >
         <form onSubmit={submit} className="flex flex-col gap-md">
-          <DialogHeader>
-            <DialogTitle>Projekt bearbeiten</DialogTitle>
-            <DialogDescription>Name und Beschreibung sehen alle im Projekt.</DialogDescription>
-          </DialogHeader>
+          {avatar.onUpload && (
+            <div className="flex items-center gap-md">
+              <span className="size-16 shrink-0 text-xl">
+                <ProjectImage
+                  groupId={groupId}
+                  name={name}
+                  avatarUrl={avatar.url}
+                  pending={avatar.isPending}
+                />
+              </span>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) avatar.onUpload?.(file);
+                  e.target.value = '';
+                }}
+              />
+              <div className="flex flex-wrap gap-xs">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={avatar.isPending}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  Bild ändern
+                </Button>
+                {avatar.url && avatar.onDelete && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={avatar.isPending}
+                    onClick={avatar.onDelete}
+                  >
+                    Bild entfernen
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
           <div className="flex flex-col gap-xs">
             <Label htmlFor={nameId}>Name</Label>
             <Input
@@ -74,6 +139,53 @@ export function EditProjectDialog({ name, description, onClose }: EditProjectDia
               maxLength={500}
             />
           </div>
+          {!isSystem && (
+            <div className="flex flex-col gap-xs">
+              <span className="text-sm font-medium">Farbe</span>
+              <GroupColorPicker value={nextColor} onChange={setNextColor} />
+            </div>
+          )}
+          {(onArchive || onDelete) && (
+            <AdvancedSettings active={[]}>
+              {onArchive && (
+                <SettingRow
+                  title={isArchived ? 'Projekt wiederherstellen' : 'Projekt archivieren'}
+                  description="Archivierte Projekte bleiben lesbar, nehmen aber nichts Neues an."
+                >
+                  {({ labelledby, describedby }) => (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-describedby={`${labelledby} ${describedby ?? ''}`}
+                      onClick={onArchive}
+                    >
+                      {isArchived ? 'Wiederherstellen' : 'Archivieren'}
+                    </Button>
+                  )}
+                </SettingRow>
+              )}
+              {onDelete && (
+                <SettingRow
+                  title="Projekt löschen"
+                  description="Liegt danach 30 Tage im Papierkorb."
+                >
+                  {({ labelledby, describedby }) => (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="text-red-700 dark:text-red-300"
+                      aria-describedby={`${labelledby} ${describedby ?? ''}`}
+                      onClick={onDelete}
+                    >
+                      Löschen
+                    </Button>
+                  )}
+                </SettingRow>
+              )}
+            </AdvancedSettings>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Abbrechen
@@ -87,7 +199,7 @@ export function EditProjectDialog({ name, description, onClose }: EditProjectDia
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
+      </ProjectDialogFrame>
     </Dialog>
   );
 }

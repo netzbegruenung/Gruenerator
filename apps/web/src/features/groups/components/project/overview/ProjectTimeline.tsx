@@ -10,7 +10,12 @@ import { PiPulse } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { feedItemHref } from '../../../config/groupFeedPresentation';
-import { ProjectCard, ProjectSectionTitle, WidgetPlacementContext } from '../../ProjectCardHeader';
+import {
+  PROJECT_LIST_FRAME,
+  ProjectCard,
+  ProjectListRow,
+  WidgetPlacementContext,
+} from '../../ProjectCardHeader';
 import { formatRelativeDate } from '../../projectChats';
 
 interface ProjectTimelineProps {
@@ -73,14 +78,14 @@ export function ProjectTimeline({
 
   if (placement === 'list') {
     return (
-      <section>
-        <ProjectSectionTitle title="Aktivität" onClick={openAll} />
+      <section aria-label="Aktivität" className={PROJECT_LIST_FRAME}>
+        <ProjectListRow icon={PiPulse} title="Aktivität" value={null} onClick={openAll} />
         {items.length === 0 ? (
-          <p className="m-0 px-4 text-[15px] text-muted-foreground">
+          <p className="m-0 px-5 pb-5 text-[15px] text-muted-foreground">
             Noch ist hier nichts passiert.
           </p>
         ) : (
-          <ul className="m-0 flex list-none flex-col px-4 py-0">
+          <ul className="m-0 flex list-none flex-col px-5 pt-0 pb-3">
             {timelineEntries(items, newKeys, 3).map(({ item, isNew }) => {
               const href = feedItemHref(item);
               const row = (
