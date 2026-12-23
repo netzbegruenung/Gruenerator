@@ -501,6 +501,7 @@ export async function quietEditorChrome(page: Page): Promise<void> {
       'gruenerator-tour-sheets-v1',
       'gruenerator-tour-presentations-v1',
       'gruenerator-tour-canvas-v1',
+      'gruenerator-tour-projekte-v1',
       'gruenerator-tour-studio-v1',
     ]) {
       localStorage.setItem(key, 'done');

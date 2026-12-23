@@ -101,6 +101,7 @@ export function ProjectChatComposer({
         <section
           ref={barRef}
           aria-label="Neuen Chat im Projekt starten"
+          data-tour="project-composer"
           data-active={active}
           onFocus={() => setActive(true)}
           onKeyDown={(e) => e.key === 'Escape' && setActive(false)}
@@ -121,6 +122,7 @@ export function ProjectChatComposer({
     <section
       ref={barRef}
       aria-label="Neuen Chat im Projekt starten"
+      data-tour="project-composer"
       className="mx-auto w-full max-w-[816px] px-6 pt-6"
     >
       <ChatInner projectId={groupId} teamShared={shared} />

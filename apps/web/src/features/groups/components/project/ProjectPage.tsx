@@ -22,7 +22,9 @@ import { cn, StatusBanner, useIsMobile } from '@gruenerator/ui';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
+import { isEmbedded } from '../../../../utils/platform';
 import { useScheduledTasksEnabled } from '../../../recurring-tasks/useScheduledTasksEnabled';
+import { useProjekteTour } from '../../../tours/useProjekteTour';
 import { type GroupAudience } from '../../hooks/useGroupRequests';
 import { useCloneCanvasTemplate, useGroupMembers, type GroupLink } from '../../hooks/useGroups';
 import { AddLinkDialog } from '../AddLinkDialog';
@@ -354,6 +356,20 @@ const ProjectPage = memo(
       });
     };
     const updateInfo = useUpdateGroupInfo(groupId);
+    // Nicht über einem Dialog und erst, wenn alles steht, worauf die Tour zeigt.
+    const dialogOpen =
+      membersOpen || editOpen || contextOpen || invite.open || linkOpen || deleteOpen || leaveOpen;
+    useProjekteTour(
+      isTeam &&
+        isMember &&
+        !isArchived &&
+        view === 'uebersicht' &&
+        !dialogOpen &&
+        !isLoadingMembers &&
+        !isLoadingSharedContent &&
+        !taskBoard.isPending &&
+        !isEmbedded()
+    );
     const projectToggles = useProjectToggles({
       groupId,
       chatsShared: info?.chats_shared_default !== false,

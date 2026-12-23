@@ -261,14 +261,14 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   },
   {
     // Web-only: this resets the driver.js tours through Workplace, Dokumente,
-    // Tabellen, Präsentationen und Sharepic-Studio — surfaces the app doesn't
+    // Tabellen, Präsentationen, Projekte und Sharepic-Studio — surfaces the app doesn't
     // have. The app's "Einführung erneut ansehen" opens its own onboarding and is
     // a different thing, not this row.
     id: 'allgemein.touren',
     tab: 'allgemein',
     title: 'Einführungs-Touren zurücksetzen',
     description:
-      'Zeigt die Touren durch Workplace, Dokumente, Tabellen, Präsentationen und das Sharepic-Studio beim nächsten Öffnen wieder an.',
+      'Zeigt die Touren durch Workplace, Dokumente, Tabellen, Präsentationen, Projekte und das Sharepic-Studio beim nächsten Öffnen wieder an.',
   },
   {
     // Web-only: der Schalter steht in Allgemein; die Aufgaben selbst laufen unabhängig davon.

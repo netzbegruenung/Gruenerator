@@ -257,6 +257,7 @@ export function WidgetBoard({
             <button
               type="button"
               data-mode
+              data-tour="project-customize"
               onClick={() => {
                 focusNext.current = '[data-mode]';
                 setEditing(true);
@@ -408,6 +409,7 @@ function BoardWidget({
   return (
     <div
       ref={setNodeRef}
+      data-tour={`project-widget-${card}`}
       {...(editing && listeners)}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(

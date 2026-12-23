@@ -21,13 +21,13 @@ export function ProjectMobileOverview({ layout, render }: ProjectMobileOverviewP
       <WidgetPlacementContext value="list">
         {mobileWidgetGroups(layout).map((group) =>
           isMobileSection(group[0]!) ? (
-            <div key={group[0]} className="empty:hidden">
+            <div key={group[0]} data-tour={`project-widget-${group[0]}`} className="empty:hidden">
               {render(group[0]!)}
             </div>
           ) : (
             <div key={group[0]} className={`${PROJECT_LIST_FRAME} empty:hidden`}>
               {group.map((card) => (
-                <div key={card} className="contents">
+                <div key={card} data-tour={`project-widget-${card}`} className="contents">
                   {render(card)}
                 </div>
               ))}
