@@ -505,6 +505,16 @@ const ProjectPage = memo(
                 />
               )}
             </div>
+            {!isMobile && (
+              <h1
+                className={cn(
+                  'm-0 text-center text-[28px] font-medium text-balance',
+                  PROJECT_GUTTER
+                )}
+              >
+                {info?.name ?? 'Projekt'}
+              </h1>
+            )}
             {composer}
           </>
         )}
@@ -545,7 +555,7 @@ const ProjectPage = memo(
                 />
               </div>
             ) : (
-              <div className={cn('mx-auto w-full max-w-[1384px] pt-8 pb-16', PROJECT_GUTTER)}>
+              <div className={cn('mx-auto w-full max-w-[1384px] pt-2 pb-16', PROJECT_GUTTER)}>
                 <WidgetBoard
                   layout={widgets.layout}
                   render={renderWidget}

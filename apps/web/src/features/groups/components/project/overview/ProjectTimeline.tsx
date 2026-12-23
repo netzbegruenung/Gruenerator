@@ -85,7 +85,7 @@ export function ProjectTimeline({
               const href = feedItemHref(item);
               const row = (
                 <>
-                  <span className="truncate font-bold">{item.title}</span>
+                  <span className="truncate">{item.title}</span>
                   <span className="truncate text-sm text-muted-foreground">
                     {isNew ? 'neu · ' : ''}
                     {timelineSentence(item).lead || 'Geteilt'} von {item.sharedByName ?? 'jemandem'}
@@ -186,10 +186,9 @@ function TimelineList({
         const sentence = (
           <>
             {s.lead ? `${s.lead} ` : null}
-            {s.object ? <span className="font-semibold">„{s.object}“</span> : null}
+            {s.object ? `„${s.object}“` : null}
             {s.after ? ` ${s.after}` : null}
-            {s.object ? ' ' : ''}von{' '}
-            <span className="font-semibold">{item.sharedByName ?? 'jemandem'}</span>
+            {s.object ? ' ' : ''}von {item.sharedByName ?? 'jemandem'}
           </>
         );
         // Die ganze Zeile ist der Klickbereich.
@@ -230,7 +229,7 @@ function TimelineList({
                 <span>{sentence}</span>
               )}
               {s.quote ? (
-                <span className="line-clamp-2 text-[13.5px] text-muted-foreground">{s.quote}</span>
+                <span className="line-clamp-2 text-sm text-muted-foreground">{s.quote}</span>
               ) : null}
             </span>
             <span className="shrink-0 text-right text-sm text-muted-foreground">
@@ -249,4 +248,4 @@ function TimelineList({
 }
 
 const FOOT =
-  'min-h-11 cursor-pointer border-none bg-transparent px-0.5 font-[inherit] text-[15px] font-semibold text-primary-700 hover:underline dark:text-primary-300';
+  'min-h-11 cursor-pointer border-none bg-transparent px-0.5 font-[inherit] text-[15px] text-muted-foreground hover:text-foreground';

@@ -41,7 +41,7 @@ export function ProjectTasksCard({ groupId, archived }: { groupId: string; archi
       }
     >
       {archived && own.length > 0 && (
-        <p className="m-0 text-xs text-muted-foreground">
+        <p className="m-0 text-sm text-muted-foreground">
           Pausiert, solange das Projekt archiviert ist.
         </p>
       )}
@@ -57,7 +57,7 @@ export function ProjectTasksCard({ groupId, archived }: { groupId: string; archi
                 to={`/wiederkehrend?task=${task.id}`}
                 className="-mx-2 flex min-h-14 flex-col justify-center rounded-[12px] px-2 py-2 text-foreground no-underline hover:bg-background-alt"
               >
-                <span className="truncate text-[15px] font-semibold">{task.title}</span>
+                <span className="truncate text-[15px]">{task.title}</span>
                 <span className="truncate text-sm text-muted-foreground">
                   {describeRecurrence(task.recurrence)}
                   {task.enabled && !archived ? '' : ' · pausiert'}

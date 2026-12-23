@@ -17,7 +17,7 @@ interface ProjectCardHeaderProps {
   titleId: string;
   /** Zahl oder Kurztext hinter dem Titel, z. B. die Anzahl der Mitglieder. */
   count?: string | number | null;
-  /** Kurzer Hinweis als Abzeichen hinter dem Titel, z. B. „Nur für dich“. */
+  /** Kurzer Hinweis als Abzeichen hinter dem Titel, z. B. „3 neu“. */
   badge?: string | null;
   /** Aktionen rechts vom Titel (Hinzufügen, Optionen …). */
   actions?: ReactNode;
@@ -27,14 +27,20 @@ interface ProjectCardHeaderProps {
 
 /** Die Aktion im Kartenkopf als Text („Hinzufügen", „Anpassen"): jedes Widget hat höchstens eine. */
 export const PROJECT_CARD_ACTION =
-  '-mr-2.5 inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-[14px] border-none bg-transparent px-2.5 font-[inherit] text-base text-primary-600 no-underline hover:bg-background-alt dark:text-primary-400 disabled:cursor-default disabled:opacity-50';
+  '-mr-2.5 inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-[14px] border-none bg-transparent px-2.5 font-[inherit] text-[15px] text-muted-foreground no-underline hover:bg-background-alt hover:text-foreground disabled:cursor-default disabled:opacity-50';
 
 /** Seitenrand der Projektseite: Kopfleiste, Übersicht und Ansichten beginnen auf einer Linie. */
 export const PROJECT_GUTTER = 'px-4 md:px-6 xl:px-8';
 
+/**
+ * Titel eines Widgets: PT Sans ohne Fettung, Raleway trägt nur die eine große Überschrift der Seite.
+ * Nicht durch `cn`: es hält Schriftart und `font-normal` für dasselbe und streicht eins.
+ */
+const PROJECT_CARD_TITLE = "font-['PT_Sans',Arial,sans-serif] font-normal tracking-normal";
+
 /** Rahmen aller Widgets der Projektseite. */
 export const PROJECT_CARD_FRAME =
-  'rounded-[24px] border border-black/8 bg-card shadow-[0_4px_12px_rgba(0,0,0,0.06)] dark:border-white/10';
+  'rounded-[24px] border border-black/8 bg-card dark:border-white/10';
 
 /**
  * Seitlicher Innenabstand eines Widgets; er richtet Symbole und Aktionen einer Spalte
@@ -53,10 +59,9 @@ export function ProjectCardHeader({
   actions,
   onTitle,
 }: ProjectCardHeaderProps) {
-  const placement = useContext(WidgetPlacementContext);
   const label = (
     <>
-      <Icon aria-hidden className="size-5 shrink-0 text-primary-600 dark:text-primary-400" />
+      <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
       <span className="min-w-0 truncate">{title}</span>
     </>
   );
@@ -64,26 +69,19 @@ export function ProjectCardHeader({
     <div className="flex min-h-11 items-center gap-2">
       <h2
         id={titleId}
-        className={cn(
-          'm-0 flex min-w-0 flex-1 font-semibold leading-tight',
-          placement === 'side' ? 'text-[17px]' : 'text-xl'
-        )}
+        className={`m-0 flex min-w-0 flex-1 text-[17px] leading-tight ${PROJECT_CARD_TITLE}`}
       >
         {onTitle ? (
           <button
             type="button"
             onClick={onTitle}
-            className="-ml-2 flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-[14px] border-none bg-transparent px-2 font-[inherit] text-[length:inherit] font-semibold text-inherit hover:bg-background-alt"
+            className="-ml-2 flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-[14px] border-none bg-transparent px-2 font-[inherit] text-[length:inherit] font-normal text-inherit hover:bg-background-alt"
           >
             {label}
             <PiCaretRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           </button>
         ) : (
-          <span
-            className={cn('flex min-w-0 items-center', placement === 'side' ? 'gap-2.5' : 'gap-3')}
-          >
-            {label}
-          </span>
+          <span className="flex min-w-0 items-center gap-3">{label}</span>
         )}
       </h2>
       {count != null && count !== '' && (
@@ -102,11 +100,11 @@ export function ProjectCardHeader({
 /** Überschrift eines Abschnitts der Handy-Übersicht; sie öffnet den Bereich. */
 export function ProjectSectionTitle({ title, onClick }: { title: string; onClick: () => void }) {
   return (
-    <h2 className="m-0 text-xl font-semibold">
+    <h2 className={`m-0 text-lg ${PROJECT_CARD_TITLE}`}>
       <button
         type="button"
         onClick={onClick}
-        className="flex min-h-11 cursor-pointer items-center gap-1.5 border-none bg-transparent px-4 py-0 font-[inherit] text-[length:inherit] font-semibold text-inherit"
+        className="flex min-h-11 cursor-pointer items-center gap-1.5 border-none bg-transparent px-4 py-0 font-[inherit] text-[length:inherit] font-normal text-inherit"
       >
         {title}
         <PiCaretRight aria-hidden className="size-[18px] text-muted-foreground" />
@@ -133,7 +131,7 @@ export function ProjectListRow({
       onClick={onClick}
       className="flex min-h-[52px] w-full cursor-pointer items-center gap-3.5 border-none bg-transparent py-0 pr-3.5 pl-4 text-left font-[inherit] text-base text-foreground active:bg-hover-alt"
     >
-      <Icon aria-hidden className="size-5 shrink-0 text-primary-600 dark:text-primary-400" />
+      <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1 truncate">{title}</span>
       {value !== null && (
         <span className="shrink-0 text-[15px] text-muted-foreground">{value}</span>

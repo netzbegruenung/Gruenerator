@@ -8,7 +8,6 @@ import { type ProjectAddMenu } from '../../ProjectAddMenu';
 import { ProjectBoardTasksCard } from '../../ProjectBoardTasksCard';
 import { ProjectCloudSourcesCard } from '../../ProjectCloudSourcesCard';
 import { ProjectMembersCard } from '../../ProjectMembersCard';
-import { ProjectMemoryCard } from '../../ProjectMemoryCard';
 import { ProjectTasksCard } from '../../ProjectTasksCard';
 import { ProjectRecentChats } from '../overview/ProjectRecentChats';
 import { useProject } from '../ProjectContext';
@@ -60,7 +59,8 @@ export function ProjectWidget({
 }) {
   const p = useProject();
   switch (card) {
-    // Zeilen von `projektwissen`, keine eigenen Widgets (`availableWidgets`).
+    // Keine eigenen Widgets (`availableWidgets`).
+    case 'gedaechtnis':
     case 'anweisungen':
     case 'inhalte':
     case 'rezepte':
@@ -76,8 +76,6 @@ export function ProjectWidget({
       return data.activity;
     case 'chats':
       return <ProjectRecentChats groupId={p.groupId} />;
-    case 'gedaechtnis':
-      return <ProjectMemoryCard groupId={p.groupId} />;
     case 'wiederkehrend':
       return <ProjectTasksCard groupId={p.groupId} archived={p.isArchived} />;
     case 'aufgaben':

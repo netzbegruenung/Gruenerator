@@ -262,7 +262,7 @@ export function WidgetBoard({
               }}
               className={cn(
                 PILL,
-                'ml-auto bg-transparent text-[15px] font-semibold text-muted-foreground hover:bg-background-alt hover:text-foreground'
+                'ml-auto bg-transparent text-[15px] font-normal text-muted-foreground hover:bg-background-alt hover:text-foreground'
               )}
             >
               <PiSquaresFour aria-hidden className="size-4" />
@@ -411,6 +411,8 @@ function BoardWidget({
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
         'relative motion-reduce:transition-none!',
+        // Ein Widget ohne Inhalt (lädt noch) belegt sonst einen Abstand der Spalte.
+        !editing && 'has-[>div>div:empty]:hidden',
         editing && 'cursor-grab touch-manipulation select-none [-webkit-touch-callout:none]',
         isDragging && 'opacity-0'
       )}

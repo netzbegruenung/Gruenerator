@@ -12,7 +12,7 @@ import { WIDGET_ICONS } from './widgetIcons';
 
 const START: ProjectWidgetLayout = {
   main: ['workplace', 'aktivitaet'],
-  side: ['gedaechtnis', 'chats'],
+  side: ['mitglieder', 'chats'],
   removed: ['cloud'],
 };
 
@@ -73,13 +73,13 @@ describe('WidgetBoard', () => {
     await user.click(screen.getByRole('button', { name: 'Aktivität nach rechts verschieben' }));
     expect(onChange).toHaveBeenLastCalledWith({
       main: ['workplace'],
-      side: ['gedaechtnis', 'aktivitaet', 'chats'],
+      side: ['mitglieder', 'aktivitaet', 'chats'],
       removed: ['cloud'],
     });
     expect(screen.getByRole('button', { name: 'Aktivität nach links verschieben' })).toHaveFocus();
 
     await user.keyboard('{ArrowUp}');
-    expect(onChange.mock.lastCall?.[0].side).toEqual(['aktivitaet', 'gedaechtnis', 'chats']);
+    expect(onChange.mock.lastCall?.[0].side).toEqual(['aktivitaet', 'mitglieder', 'chats']);
     // Am Rand passiert nichts, auch kein Speichern.
     const calls = onChange.mock.calls.length;
     await user.keyboard('{ArrowUp}');
@@ -96,7 +96,7 @@ describe('WidgetBoard', () => {
     await user.click(screen.getByRole('button', { name: 'Chats entfernen' }));
     expect(onChange).toHaveBeenLastCalledWith({
       ...START,
-      side: ['gedaechtnis'],
+      side: ['mitglieder'],
       removed: ['cloud', 'chats'],
     });
     await user.click(screen.getByRole('button', { name: 'Widget hinzufügen, Linke Spalte' }));
@@ -105,7 +105,7 @@ describe('WidgetBoard', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Chats hinzufügen' }));
     expect(onChange).toHaveBeenLastCalledWith({
       main: ['workplace', 'aktivitaet', 'chats'],
-      side: ['gedaechtnis'],
+      side: ['mitglieder'],
       removed: ['cloud'],
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

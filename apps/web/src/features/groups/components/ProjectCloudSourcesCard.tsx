@@ -196,7 +196,7 @@ export function ProjectCloudSourcesCard({
         }
       >
         {archived && sources.length > 0 && (
-          <p className="m-0 text-xs text-muted-foreground">
+          <p className="m-0 text-sm text-muted-foreground">
             Pausiert, solange das Projekt archiviert ist.
           </p>
         )}
@@ -211,12 +211,12 @@ export function ProjectCloudSourcesCard({
                 <li key={source.id} className="flex items-start gap-xs">
                   <Icon aria-hidden className="mt-1.5 size-4 shrink-0 text-muted-foreground" />
                   <div className="flex min-w-0 flex-1 flex-col py-1">
-                    <span className="truncate text-sm font-medium">{source.name}</span>
+                    <span className="truncate text-[15px]">{source.name}</span>
                     <span
                       className={
                         source.lastError && !syncing
-                          ? 'text-xs text-pretty text-red-700 dark:text-red-400'
-                          : 'truncate text-xs text-muted-foreground'
+                          ? 'text-sm text-pretty text-red-700 dark:text-red-400'
+                          : 'truncate text-sm text-muted-foreground'
                       }
                     >
                       {syncing
@@ -224,7 +224,7 @@ export function ProjectCloudSourcesCard({
                         : cloudSourceStatusParts(source, (iso) => formatRelativeTime(iso))}
                     </span>
                     {source.attachedByName && (
-                      <span className="truncate text-xs text-muted-foreground">
+                      <span className="truncate text-sm text-muted-foreground">
                         {source.provider === 'wolke' ? 'über die Wolke' : 'über das Google Drive'}{' '}
                         von {source.attachedByName}
                       </span>

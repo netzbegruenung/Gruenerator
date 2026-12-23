@@ -54,7 +54,6 @@ export function ProjectChatComposer({
   const [sharedChoice, setShared] = useState(sharedDefault);
   const shared = canShare && sharedChoice;
   const hintId = useId();
-  const titleId = useId();
   const switchId = useId();
   // Kein `:focus-within`: iOS gibt Knöpfen beim Antippen keinen Fokus, die Zeile
   // verschwände also unter dem Finger. Zu geht sie über den Schleier oder Escape.
@@ -117,12 +116,9 @@ export function ProjectChatComposer({
   return (
     <section
       ref={barRef}
-      aria-labelledby={titleId}
-      className="mx-auto w-full max-w-[816px] px-6 pt-10 lg:pt-14"
+      aria-label="Neuen Chat im Projekt starten"
+      className="mx-auto w-full max-w-[816px] px-6 pt-6"
     >
-      <h2 id={titleId} className="m-0 mb-7 text-center text-[28px] font-semibold">
-        Neuen Chat im Projekt starten
-      </h2>
       <ChatInner projectId={groupId} teamShared={shared} />
       <div className="flex flex-wrap items-start justify-between gap-sm px-2 pt-2">
         {shareSwitch}

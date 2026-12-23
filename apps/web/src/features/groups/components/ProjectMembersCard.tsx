@@ -25,9 +25,7 @@ export function ProjectMembersCard({ members, onShowMembers }: ProjectMembersCar
                 {personInitials(name)}
               </span>
               <span className="min-w-0 flex-1 truncate text-[15px]">{name}</span>
-              {m.role === 'admin' && (
-                <span className="text-[13px] text-muted-foreground">Admin</span>
-              )}
+              {m.role === 'admin' && <span className="text-sm text-muted-foreground">Admin</span>}
             </li>
           );
         })}
@@ -35,7 +33,7 @@ export function ProjectMembersCard({ members, onShowMembers }: ProjectMembersCar
       <button
         type="button"
         onClick={onShowMembers}
-        className="cursor-pointer self-start border-none bg-transparent p-0 text-sm font-bold text-primary-700 hover:underline dark:text-primary-300"
+        className="cursor-pointer self-start border-none bg-transparent p-0 text-[15px] text-muted-foreground hover:text-foreground"
       >
         {members.length > MEMBER_PREVIEW
           ? `Alle ${members.length} anzeigen`

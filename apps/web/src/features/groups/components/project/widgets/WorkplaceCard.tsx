@@ -94,7 +94,7 @@ function TileGrid({ items, columns }: { items: GroupFeedItem[]; columns: number 
           aria-expanded={expanded}
           aria-controls={listId}
           onClick={() => setExpanded(!expanded)}
-          className="mx-auto mt-1 -mb-2 flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border-none bg-transparent px-4 font-[inherit] text-[15px] text-primary-600 hover:bg-background-alt dark:text-primary-400"
+          className="mx-auto mt-1 -mb-2 flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border-none bg-transparent px-4 font-[inherit] text-[15px] text-muted-foreground hover:bg-background-alt hover:text-foreground"
         >
           {expanded ? 'Weniger anzeigen' : 'Mehr anzeigen'}
           <PiCaretDown

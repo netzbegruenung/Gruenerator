@@ -165,7 +165,7 @@ export function ProjectHeader(p: ProjectHeaderProps) {
       {isMobile ? (
         <MobileBar {...p} image={image} groups={groups} />
       ) : (
-        <DesktopBar {...p} image={image} groups={groups} />
+        <DesktopBar {...p} groups={groups} />
       )}
     </>
   );
@@ -175,15 +175,13 @@ type BarProps = ProjectHeaderProps & { image: ReactNode; groups: MenuEntry[][] }
 
 function DesktopBar({
   name,
-  description,
   viewTitle,
   onBack,
   people,
   invite,
   onAdd,
-  image,
   groups,
-}: BarProps) {
+}: Omit<BarProps, 'image'>) {
   return (
     <header
       className={cn(
@@ -191,28 +189,23 @@ function DesktopBar({
         PROJECT_GUTTER
       )}
     >
-      <FloatingPill className="max-w-full justify-self-start py-0! pr-5! pl-[7px]!">
-        <span className="size-[34px] shrink-0 text-sm">{image}</span>
-        <span className="ml-2 flex min-w-0 flex-col leading-tight">
-          <h1 className="m-0 truncate font-['PT_Sans',Arial,sans-serif] text-base font-bold tracking-normal text-foreground">
-            {name}
-          </h1>
-          {description && (
-            <span className="truncate text-[13px] text-muted-foreground" title={description}>
-              {description}
-            </span>
-          )}
-        </span>
-      </FloatingPill>
+      {/* Auf der Übersicht steht der Name groß über dem Composer (`ProjectPage`). */}
       {viewTitle ? (
-        <FloatingPill className="px-1.5!">
-          <PillButton variant="label" onClick={onBack} aria-label="Zurück zur Übersicht">
-            <PiCaretLeft aria-hidden />
-            Übersicht
-          </PillButton>
-        </FloatingPill>
+        <>
+          <FloatingPill className="max-w-full justify-self-start px-5!">
+            <h1 className="m-0 truncate font-['PT_Sans',Arial,sans-serif] text-base font-normal tracking-normal text-foreground">
+              {name}
+            </h1>
+          </FloatingPill>
+          <FloatingPill className="px-1.5!">
+            <PillButton variant="label" onClick={onBack} aria-label="Zurück zur Übersicht">
+              <PiCaretLeft aria-hidden />
+              Übersicht
+            </PillButton>
+          </FloatingPill>
+        </>
       ) : (
-        <span aria-hidden />
+        <span aria-hidden className="col-span-2" />
       )}
       {(people || invite || onAdd || groups.length > 0) && (
         <FloatingPill className="gap-1.5! justify-self-end">

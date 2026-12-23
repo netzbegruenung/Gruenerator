@@ -49,7 +49,7 @@ export function AustauschCard({ items, onOpen, onWrite }: AustauschCardProps) {
                   {personInitials(item.sharedByName ?? '?')}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col leading-snug">
-                  <span className="truncate font-semibold">{item.sharedByName ?? 'Jemand'}</span>
+                  <span className="truncate">{item.sharedByName ?? 'Jemand'}</span>
                   <span className="truncate text-muted-foreground">
                     {item.share?.note || item.title}
                   </span>
