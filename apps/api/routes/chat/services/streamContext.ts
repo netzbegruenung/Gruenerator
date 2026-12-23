@@ -1464,9 +1464,10 @@ async function buildStreamContextInner({
     clientCanRunPython: clientTools?.includes('run_python') ?? false,
     clientCanUseTabularTool: clientCanUseTabularToolFrom(clientTools),
     clientCanRenderSharepic: clientTools?.includes('render_sharepic') ?? false,
-    ...(rawComputerUse &&
-      clientTools?.includes(BROWSER_ACTION_TOOL) &&
-      isComputerUseEnabled() && { computerUse: rawComputerUse }),
+    computerUse:
+      clientTools?.includes(BROWSER_ACTION_TOOL) && isComputerUseEnabled()
+        ? (rawComputerUse ?? undefined)
+        : undefined,
     computedResult: rawComputedResult ?? undefined,
     notebookIds: notebookIds.length > 0 ? notebookIds : undefined,
     notebookDocumentIds: notebookDocumentIds.length > 0 ? notebookDocumentIds : undefined,

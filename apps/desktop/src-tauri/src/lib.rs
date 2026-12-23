@@ -138,8 +138,8 @@ fn handle_menu_event(app: &tauri::AppHandle, id: &str) {
         "zoom_in" => emit("menu-zoom", "in"),
         "zoom_out" => emit("menu-zoom", "out"),
         "zoom_reset" => emit("menu-zoom", "reset"),
-        "docs" => emit("menu-open-url", "https://gruenerator.de/"),
-        "feedback" => emit("menu-open-url", "https://gitlab.com/Netzbegruenung/gruenerator/-/issues"),
+        "docs" => emit("menu-open-url", "https://doku.gruenerator.eu/"),
+        "feedback" => emit("menu-open-url", "https://github.com/netzbegruenung/Gruenerator/issues"),
         "about" => emit("menu-about", ""),
         "check_updates" => emit("menu-check-updates", ""),
         _ => {}
