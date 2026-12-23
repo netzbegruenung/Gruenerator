@@ -1961,7 +1961,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dateien und Notebooks hinzufügen",
     "anchor": "#dateien-und-notebooks-hinzufügen",
     "category": "Guides",
-    "text": "Über „Kontext ansehen“ öffnest du den Dialog Kontext. Dort stehen Dateien, Texte, Docs und Notebooks in einer gemeinsamen Liste. Über die Lupe oben im Dialog suchst du nach Namen. Geteilte Rezepte haben ihren eigenen Abschnitt Rezepte. Wie der Chat darauf zugreift, zeigt der Artikel Im Projekt chatten. Klicke in der Zeile Kontext auf „Hinzufügen“. Im System-Projekt „Grünerator“ finden Instanz-Admins „Hinzufügen“ oben rechts auf der Projektseite. Wähle „Vorhandenes hinzufügen …“, um etwas aus deinen eigenen Inhalten zu übernehmen, zum Beispiel ein Notebook. Wähle im Auswahlfenster das Notebook aus, das du freigeben möchtest. Mitglieder des Projekts können das Notebook danach öffnen und lesen; durch das Hinzufügen erhalten sie keine Schreibrechte. Über das Menü in der Zeile Kontext kannst du auch eine Datei hochladen, Text einfügen oder als Admin einen Link hinzufügen. Dort kannst du außerdem direkt im Projekt Inhalte anlegen, etwa über „Neues Doc“ oder „Neues Board“. Unten im Dialog Kontext siehst du den Stand der Suche, zum Beispiel „3 von 4 durchsuchbar“. Ein Punkt am Dateinamen zeigt dir den Status, wenn eine Datei etwa noch eingelesen wird."
+    "text": "Über „Kontext ansehen“ öffnest du den Dialog Kontext. Dort stehen Dateien, Texte, Links und Notebooks in einer gemeinsamen Liste. Docs, Tabellen, Präsentationen und Boards findest du im Workplace. Über die Lupe oben im Dialog suchst du nach Namen. Geteilte Rezepte haben ihren eigenen Abschnitt Rezepte. Wie der Chat darauf zugreift, zeigt der Artikel Im Projekt chatten. Klicke in der Zeile Kontext auf „Hinzufügen“. Im System-Projekt „Grünerator“ finden Instanz-Admins „Hinzufügen“ oben rechts auf der Projektseite. Wähle „Vorhandenes hinzufügen …“, um etwas aus deinen eigenen Inhalten zu übernehmen, zum Beispiel ein Notebook. Wähle im Auswahlfenster das Notebook aus, das du freigeben möchtest. Mitglieder des Projekts können das Notebook danach öffnen und lesen; durch das Hinzufügen erhalten sie keine Schreibrechte. Über das Menü in der Zeile Kontext kannst du auch eine Datei hochladen, Text einfügen oder als Admin einen Link hinzufügen. Neue Inhalte legst du im Widget Workplace über „Hinzufügen“ direkt im Projekt an, etwa mit „Neues Doc“ oder „Neues Board“. Unten im Dialog Kontext siehst du den Stand der Suche, zum Beispiel „3 von 4 durchsuchbar“."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Dateien und Notebooks hinzufügen",
+    "anchor": "#dateien-und-notebooks-hinzufügen",
+    "category": "Guides",
+    "text": "Ein Punkt am Dateinamen zeigt dir den Status, wenn eine Datei etwa noch eingelesen wird."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -1985,7 +1993,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Inhalte wieder entfernen",
     "anchor": "#inhalte-wieder-entfernen",
     "category": "Guides",
-    "text": "Die Einträge im Dialog Kontext haben je nach deinen Berechtigungen ein Menü „Weitere Aktionen für …“. Mit „Aus dem Projekt entfernen“ hebst du die Freigabe eines Notebooks für dieses Projekt auf. Bei geteilten Docs, Sheets, Präsentationen und Boards kannst du über das Menü einstellen, ob Mitglieder den Inhalt „Bearbeiten“ oder „Nur lesen“ dürfen."
+    "text": "Die Einträge im Dialog Kontext haben je nach deinen Berechtigungen ein Menü „Weitere Aktionen für …“. Mit „Aus dem Projekt entfernen“ hebst du die Freigabe eines Notebooks für dieses Projekt auf. Ein Doc öffnest du im Workplace und klickst auf „Teilen“. Unter Projekte stellst du ein, ob Mitglieder es „Bearbeiten“ oder „Nur lesen“ dürfen, oder nimmst es mit dem Papierkorb-Symbol aus dem Projekt."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
