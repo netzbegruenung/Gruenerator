@@ -1,9 +1,8 @@
-import { marketplaceHref } from '@gruenerator/shared/marketplace';
+import { marketplaceHref, useCanvaVorlagen } from '@gruenerator/shared/marketplace';
 import { type JSX } from 'react';
 import { Link } from 'react-router-dom';
 
 import { templateImageSrc } from '../../marketplace/kindViews';
-import { useCanvaVorlagen } from '../hooks/useCanvaVorlagen';
 
 const ROW_LIMIT = 10;
 
