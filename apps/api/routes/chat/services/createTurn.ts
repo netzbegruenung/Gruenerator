@@ -341,12 +341,13 @@ export async function runCreateTurn<T>(
     });
 
     if (actualThreadId) {
-      await createMessage(
+      const messageId = await createMessage(
         actualThreadId,
         'assistant',
         responseText,
         spec.persistMetadata?.(result)
       );
+      sse.send('message_saved', { messageId });
       await touchThread(actualThreadId);
       const contextKind =
         typeof spec.contextKind === 'function' ? spec.contextKind(result) : spec.contextKind;

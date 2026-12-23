@@ -44,6 +44,9 @@ export type GrueneratorMessageMetadata = {
   evidenceWeak?: string;
   /** Wall time of the turn in ms, measured from the first byte to `done`. */
   turnDurationMs?: number;
+  /** Row id of the finished answer in `chat_messages`, for actions that point
+   *  the server at it (Explainable, „Ab hier neuer Chat"). */
+  persistedMessageId?: string;
   [key: string]: unknown;
 };
 
