@@ -9,6 +9,8 @@
 import {
   AUTO_MODEL_ID,
   MODEL_ANIMALS,
+  REASONING_LEVELS,
+  reasoningForModel,
   visibleModelAnimals,
   type SelectedModel,
 } from '@gruenerator/chat';
@@ -43,15 +45,9 @@ import { ImageTransparencyPill, ModelGradeGrid, type GradedModel } from './Model
 
 import { useModelPreferences } from '@/features/models/hooks/useModelPreferences';
 import { useSetUserDefault, useUserDefault } from '@/features/user-defaults/userDefaultsQueries';
+import { useReasoningSettings } from '@/features/user-defaults/useReasoningSettings';
 
 const IMAGE_KEY = ['image-model-preference'];
-
-/** Die Drahtwerte sind F0 (`reasoningPreferenceSchema`), die Beschriftung nicht. */
-const REASONING_OPTIONS: { value: ReasoningPreference; label: string }[] = [
-  { value: 'auto', label: 'Automatisch' },
-  { value: 'on', label: 'Gründlich' },
-  { value: 'off', label: 'Schnell' },
-];
 const SITES_KEY = ['model-sites'];
 
 async function fetchSites() {
@@ -76,8 +72,7 @@ export default function ModelsTab() {
   const { preferences, available, enabledModelIds, toggleModel, isSaving } = useModelPreferences();
   const { value: storedDefault } = useUserDefault<'chat', 'defaultModel'>('chat', 'defaultModel');
   const setDefault = useSetUserDefault<'chat', 'defaultModel'>();
-  const { value: reasoning } = useUserDefault<'chat', 'reasoning'>('chat', 'reasoning');
-  const setReasoning = useSetUserDefault<'chat', 'reasoning'>();
+  const reasoningSettings = useReasoningSettings();
   const { value: tierModels } = useUserDefault<'chat', 'tierModels'>('chat', 'tierModels');
   const setTierModels = useSetUserDefault<'chat', 'tierModels'>();
 
@@ -190,10 +185,10 @@ export default function ModelsTab() {
           const variants = hasTierVariants(tier) ? TIER_VARIANTS[tier] : null;
           const stored = hasTierVariants(tier) ? tierModels?.[tier] : undefined;
           const picked = variants?.find((v) => v.id === stored) ?? variants?.[0];
-          // Schlüssel wie `reasoningKeyOf` auf dem Server: je Modell, nicht je Stufe.
-          const reasoningKey = picked ? `${tier}:${picked.id}` : tier;
-          // Bienenelfe denkt nie (bis an die Frist), Test fährt Bienenelfe.
-          const neverThinks = picked?.id === 'bienenelfe' || tier === 'gruenerator-test';
+          const { key: reasoningKey, level } = reasoningForModel(tier, {
+            reasoning: reasoningSettings?.reasoning ?? {},
+            tierModels: tierModels ?? {},
+          });
           return (
             <Fragment key={animal.id}>
               <SettingsRowLayout id={`modelle.stufe.${animal.id}`} title={animal.name}>
@@ -219,25 +214,14 @@ export default function ModelsTab() {
                       </SelectContent>
                     </Select>
                   )}
-                  {neverThinks ? (
+                  {!level ? (
                     <span className="text-sm text-grey-500 dark:text-grey-400">denkt nie</span>
                   ) : (
                     <Select
-                      value={reasoning?.[reasoningKey] ?? 'auto'}
+                      value={level.value}
+                      disabled={!reasoningSettings}
                       onValueChange={(value) =>
-                        setReasoning.mutate(
-                          {
-                            generator: 'chat',
-                            key: 'reasoning',
-                            value: { ...reasoning, [reasoningKey]: value as ReasoningPreference },
-                          },
-                          {
-                            onError: () =>
-                              toast.error(
-                                'Die Einstellung zum Nachdenken konnte nicht gespeichert werden.'
-                              ),
-                          }
-                        )
+                        reasoningSettings?.save(reasoningKey, value as ReasoningPreference)
                       }
                     >
                       <SelectTrigger
@@ -247,7 +231,7 @@ export default function ModelsTab() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {REASONING_OPTIONS.map((o) => (
+                        {REASONING_LEVELS.map((o) => (
                           <SelectItem key={o.value} value={o.value}>
                             {o.label}
                           </SelectItem>

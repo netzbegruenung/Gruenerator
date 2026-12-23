@@ -46,6 +46,7 @@ import type {
   CreateRecurringTaskBody,
   McpToolGrant,
   BrowserSessionMeta,
+  ReasoningPreference,
 } from '@gruenerator/contracts';
 import type { SlideDeckOperation } from '@gruenerator/contracts/slides';
 import type { RoleLandesverbandInput } from '@gruenerator/shared/agents';
@@ -742,6 +743,8 @@ export interface ChatGraphInput {
   /** Ausdrücklicher Landesverband des Projekts, in dem der Chat liegt. Siehe `ChatGraphState.projectLandesverband`. */
   projectLandesverband?: string | null | undefined;
   activeSkillMention?: string | undefined;
+  /** Siehe `ChatGraphState.reasoningPreference`. */
+  reasoningPreference?: ReasoningPreference | undefined;
   /** Gewählte Methoden-Rezepte (`skillRole === 'methode'`). Siehe `ChatGraphState.methodSkillMentions`. */
   methodSkillMentions?: string[] | undefined;
   /** Zeilen-id der gewählten Textform. Schlägt die Mention beim Nachschlag. */
@@ -1102,6 +1105,11 @@ export interface ChatGraphState {
   // Mention key of the active skill (e.g. 'instagram'). When set, respondNode
   // appends the skill's `skillSystemPrompt` as an additive section.
   activeSkillMention: string | null;
+
+  // „Nachdenken“ der Person für das Modell dieses Turns (`reasoningPreferenceOf`):
+  // `on` verlangt es, `off` hält es kurz, `auto`/null überlässt es der Regel.
+  // Angewendet in `resolveModel` und in der Loop-Lane.
+  reasoningPreference: ReasoningPreference | null;
 
   // Methoden-Rezepte des Turns (Bundestag-Recherche, Rechtsstand): sie regeln
   // Recherche, Belege und Zitierweise und belegen NICHT den exklusiven

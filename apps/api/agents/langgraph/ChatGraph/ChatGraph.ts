@@ -268,6 +268,7 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
 
     // Active skill (drives platform-specific prompt fragment in respondNode)
     activeSkillMention: input.activeSkillMention || null,
+    reasoningPreference: input.reasoningPreference ?? null,
     methodSkillMentions: input.methodSkillMentions ?? [],
     // Die Zeile dazu, falls die Oberfläche eine id mitschickt — sie schlägt die
     // Mention im Nachschlag (`resolveRecipeBody`).

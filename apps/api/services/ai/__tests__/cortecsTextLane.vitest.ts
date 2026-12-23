@@ -100,6 +100,15 @@ describe('cortecs text lane', () => {
     expect(JSON.parse(String(sent))).toMatchObject({ reasoning_effort: 'none' });
   });
 
+  it('lässt Inkling eine ausdrücklich gesetzte Stufe, Kolibri nicht', async () => {
+    const effortOf = async (model: string) => {
+      const sent = await sentBody({ model, messages: [], reasoning_effort: 'medium' });
+      return (JSON.parse(String(sent)) as Record<string, unknown>).reasoning_effort;
+    };
+    expect(await effortOf('inkling-2-small')).toBe('medium');
+    expect(await effortOf('kolibri-1')).toBe('none');
+  });
+
   it('lässt für Inkling je Zeichenkette nur eine Grenze stehen', async () => {
     // Nebius lehnt sonst die ganze Anfrage mit HTTP 400 ab (22.12.2026).
     const parameters = {

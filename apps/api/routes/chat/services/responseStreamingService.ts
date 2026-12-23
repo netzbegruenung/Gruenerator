@@ -7,7 +7,8 @@
  * - Streaming text via SSE with first-token deadline + cross-provider fallback
  */
 
-import { tierOfLaneId } from '@gruenerator/core/models';
+import { type ReasoningPreference } from '@gruenerator/contracts';
+import { laneNeverThinks, tierOfLaneId } from '@gruenerator/core/models';
 import { streamText, type ModelMessage, type LanguageModel } from 'ai';
 
 import { GemmaChannelLoopError } from '../../../services/ai/gemmaChannelFilter.js';
@@ -226,20 +227,6 @@ const EXPLICIT_SELECTION_REASONING: ReasoningSetting = 'on';
 const POLICY_GRADED_SELECTIONS: ReadonlySet<string> = new Set(['gruenerator-ultra']);
 
 /**
- * Explicit selections that never think. „Speed" (Mistral 5 Nano) is the tier
- * that answers at once; the blanket `on` above sent it at `high`. On Mistral 5
- * `off` is `low`, the lowest step the API accepts (`MISTRAL_LOWEST_REASONING`).
- */
-// „Test" ebenso: Bienenelfe denkt sonst über Kleinigkeiten bis an die Frist
-// (19.12.2026, Sharepic-Entwurf mit `medium`: 30–40k Zeichen Denken).
-// Ebenso Bienenelfe als Wahl hinter Supergrün (Einstellungen → KI-Modelle).
-const NO_REASONING_SELECTIONS: ReadonlySet<string> = new Set([
-  'gruenerator-speed',
-  'gruenerator-test',
-  'gruenerator-small:bienenelfe',
-]);
-
-/**
  * The Mistral wire value for a setting: `@ai-sdk/mistral` validates
  * reasoningEffort against `'high' | 'none'` and throws a ZodError on anything
  * else (verified live against the API).
@@ -300,6 +287,9 @@ export async function resolveModel(
     recipeMention?: string | null;
     /** For surfaces without a classifier (notebook) — see resolveAutoSelection. */
     surface?: 'notebook';
+    /** The person's „Nachdenken“ level for this model; `auto`/null keeps the
+     *  rule. Ignored on lanes that never think (`laneNeverThinks`). */
+    reasoningPreference?: ReasoningPreference | null;
   }
 ): Promise<ModelResolution> {
   // Last resort only: both branches below replace it with a registry pair.
@@ -342,10 +332,9 @@ export async function resolveModel(
     if (requested.sibling) sibling = requested.sibling;
     if (modelId && POLICY_GRADED_SELECTIONS.has(tierOfLaneId(modelId))) {
       reasoningEffort = policySelection().reasoning;
-    } else if (
-      modelId &&
-      (NO_REASONING_SELECTIONS.has(modelId) || NO_REASONING_SELECTIONS.has(tierOfLaneId(modelId)))
-    ) {
+    } else if (laneNeverThinks(modelId)) {
+      // On Mistral 5 `off` is `low`, the lowest step the API accepts
+      // (`MISTRAL_LOWEST_REASONING`).
       reasoningEffort = 'off';
     }
     log.info(
@@ -430,6 +419,12 @@ export async function resolveModel(
     log.info(
       `[ChatGraph] Images present — fallback ${sibling ? `is ${VISION_MODEL.model}` : 'dropped'}, the lane's sibling lacks vision`
     );
+  }
+
+  const preference = options?.reasoningPreference;
+  if (preference && preference !== 'auto' && !laneNeverThinks(modelId)) {
+    log.info(`[ChatGraph] reasoning ${reasoningEffort} → ${preference} (the person's setting)`);
+    reasoningEffort = preference;
   }
 
   const result: ModelResolution = {

@@ -430,6 +430,29 @@ describe('runAgenticLoop — unified lane chain', () => {
     }
   });
 
+  it('waits past that window when the person asked the lane to think', async () => {
+    vi.useFakeTimers();
+    try {
+      const { deps, calls } = chainDeps(hang);
+      const onLaneUnhealthy = vi.fn();
+      const pending = runAgenticLoop(
+        params({
+          onLaneUnhealthy,
+          reasoning: 'medium',
+          abortSignal: new AbortController().signal,
+        }),
+        deps
+      );
+      await vi.advanceTimersByTimeAsync(16_000);
+      expect(calls).toEqual(['synth']);
+      expect(onLaneUnhealthy).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect((await pending).text).toBe('FALLBACK_ANSWER');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('(d) does not switch after a tool call, even if nothing else came out', async () => {
     const { deps, calls } = chainDeps(() =>
       streamOf([{ type: 'tool-call' }, { type: 'error', error: rejected() }])
