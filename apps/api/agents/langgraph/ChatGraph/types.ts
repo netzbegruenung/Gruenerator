@@ -47,6 +47,7 @@ import type {
   McpToolGrant,
   BrowserSessionMeta,
   ReasoningPreference,
+  ComputerUseRequest,
 } from '@gruenerator/contracts';
 import type { SlideDeckOperation } from '@gruenerator/contracts/slides';
 import type { RoleLandesverbandInput } from '@gruenerator/shared/agents';
@@ -658,6 +659,9 @@ export interface ChatGraphInput {
   /** The client declared the `render_sharepic` client tool — it can render a
    *  chat sharepic to an image for `check_sharepic`. Mobile/voice cannot. */
   clientCanRenderSharepic?: boolean | undefined;
+  /** „Computer bedienen“ is on for this chat: the desktop app's run, which
+   *  `browser_action` executes against. Absent on every other client. */
+  computerUse?: ComputerUseRequest | undefined;
   /**
    * A spreadsheet result the client already computed in the browser (Pyodide).
    * Injected via formatComputedResultContext so the model treats it as ground
@@ -968,6 +972,7 @@ export interface ChatGraphState {
   clientCanRunPython: boolean;
   clientCanUseTabularTool: boolean;
   clientCanRenderSharepic: boolean;
+  computerUse?: ComputerUseRequest | undefined;
 
   // Notebook scoping (from @notebook mentions)
   notebookIds: string[];

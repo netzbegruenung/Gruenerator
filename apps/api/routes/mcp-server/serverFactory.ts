@@ -1021,7 +1021,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     if (contentWrite) {
       registerAiTool(server, 'recurring_tasks_write', recurringTool, {
         title: 'Wiederkehrende Aufgabe einrichten oder ändern',
-        description: `Wiederkehrende Aufgaben der Person einrichten und steuern: einrichten (create mit title, instruction, recurrence {frequency, hour, minute, byweekday?, bymonthday?}; optional delivery, agentIdentifier, emailNotify, timezone), ändern (update), pausieren (pause), fortsetzen (resume), einmal sofort laufen lassen (run_now). create arbeitet zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück. Die taskId stammt aus recurring_tasks action="list" (Feld ref).`,
+        description: `Wiederkehrende Aufgaben der Person einrichten und steuern: einrichten (create mit title, instruction, recurrence {frequency, hour, minute, byweekday?, bymonthday?}; optional delivery, continueThread (jeder Lauf schreibt im selben Chat weiter), agentIdentifier, emailNotify, timezone), ändern (update), pausieren (pause), fortsetzen (resume), einmal sofort laufen lassen (run_now). create arbeitet zweistufig: ohne confirm=true kommt nur eine Rückfrage zurück. Die taskId stammt aus recurring_tasks action="list" (Feld ref).`,
         actions: ['create', 'update', 'pause', 'resume', 'run_now'],
         overrides: { create: (args) => createRecurringTaskMcp(userId, args) },
       });

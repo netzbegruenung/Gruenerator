@@ -103,6 +103,7 @@ import { UNIFIED_GEMMA_CHAIN } from '../../agents/autoPolicy.js';
 import { streamAgenticResponse, type AgenticRespondDeps } from './agenticRespondService.js';
 import { assembleToolCatalog, wrapAssembledTools, type CatalogDeps } from './catalogAssembly.js';
 import { createToolActivity, type ToolActivity } from './toolActivity.js';
+import { createToolImages } from './toolImages.js';
 import { createAnswerValidator } from './synthVerdicts.js';
 import {
   SYNTH_CUTOFF_RETRY_SUFFIX,
@@ -874,6 +875,7 @@ describe('wrapAssembledTools — Zeitgrenze der Erstellungs-Werkzeuge', () => {
       recordStep: (s) => steps.push(s),
       perCallTimeoutMs: 20_000,
       toolActivity,
+      toolImages: createToolImages(),
       toolLabels: new Map(),
       getTextOffset: () => 0,
     });

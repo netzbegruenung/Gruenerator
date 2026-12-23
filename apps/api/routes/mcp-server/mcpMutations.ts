@@ -28,7 +28,7 @@ import {
   previewWolkeFolder,
 } from '../../services/notebook/notebookWolkeAttach.js';
 import {
-  DELIVERY_LABELS_DE,
+  deliveryLabel,
   describeRecurrence,
   formatNextRun,
 } from '../../services/recurringTasks/recurringTaskLabels.js';
@@ -627,6 +627,8 @@ export async function createRecurringTaskMcp(
     instruction: args.instruction,
     recurrence: args.recurrence,
     ...(args.delivery !== undefined ? { delivery: args.delivery } : {}),
+    ...(args.continueThread !== undefined ? { continueThread: args.continueThread } : {}),
+    ...(args.continueThread === true ? { delivery: 'thread' } : {}),
     ...(args.emailNotify !== undefined ? { emailNotify: args.emailNotify } : {}),
     agentIdentifier,
     timezone:
@@ -644,7 +646,7 @@ export async function createRecurringTaskMcp(
   }
   const body = validated.data;
   const takt = describeRecurrence(body.recurrence);
-  const zustellung = DELIVERY_LABELS_DE[body.delivery];
+  const zustellung = deliveryLabel(body);
   if (args.confirm !== true) {
     return {
       needsConfirmation: true,

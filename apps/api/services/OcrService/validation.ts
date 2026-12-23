@@ -5,6 +5,8 @@
 
 import { promises as fs } from 'fs';
 
+import { ODT_MIME_TYPE } from './odtTableHeaders.js';
+
 import type { DocumentLimits } from './types.js';
 
 /**
@@ -71,6 +73,7 @@ export function getMediaType(ext: string): string {
   if (e === '.avif') return 'image/avif';
   if (e === '.docx')
     return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  if (e === '.odt') return ODT_MIME_TYPE;
   if (e === '.pptx')
     return 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
   if (e === '.xlsx') return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';

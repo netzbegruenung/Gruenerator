@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { createLogger } from '../../../utils/logger.js';
+import { withoutPageContent } from '../agents/computerUseClientTool.js';
 import { persistedConfirmCards } from '../services/confirmActionService.js';
 import {
   loopClientToolStateStore,
@@ -102,7 +103,7 @@ export async function suspendForLoopClientTool({
     searchCount: 0,
     citations: [],
     ...resolvedPause,
-    toolCalls: priorSteps,
+    toolCalls: withoutPageContent(priorSteps),
     ...(confirmActions.length > 0 ? { confirmActions } : {}),
   };
 
@@ -122,6 +123,10 @@ export async function suspendForLoopClientTool({
     toolName: pendingClientTool.clientToolName,
     args: pendingClientTool.clientArgs,
     threadId,
+    // Bindet die Antwort an diese Pause und lässt den Client einen doppelt
+    // zugestellten Aufruf erkennen.
+    clientToolTurnId: payload.clientToolTurnId,
+    toolCallId: pendingClientTool.toolCallId,
   });
 
   sse.send('done', {

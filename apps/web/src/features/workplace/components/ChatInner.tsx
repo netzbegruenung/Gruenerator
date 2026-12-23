@@ -11,12 +11,14 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { useFirstName } from '../../../hooks/useFirstName';
 import { ADOPT_OPEN_THREAD_STATE } from '../../chat/adoptOpenThread';
+import { ComputerUseToggle } from '../../desktop/components/ComputerUseToggle';
 
 import { StartSuggestionsMenu } from './StartSuggestionsMenu';
 
 import type React from 'react';
 
 import { cn } from '@/utils/cn';
+import { isDesktopApp } from '@/utils/platform';
 
 export function NavigateToChatOnSend() {
   const navigate = useNavigate();
@@ -177,6 +179,7 @@ const ChatInnerReady: React.FC<ChatInnerProps> = ({
         onNavigate={handleNavigate}
         firstName={firstName}
         requireProfileHydration
+        toolbarExtra={isDesktopApp() ? <ComputerUseToggle /> : undefined}
         enablePastedTextAttachments
       />
       {/* Der KI-Hinweis des Composers ist hier ausgeblendet (s. o.): er steht im Chat. */}

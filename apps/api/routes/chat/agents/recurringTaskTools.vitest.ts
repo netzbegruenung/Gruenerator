@@ -290,6 +290,15 @@ describe('recurring_tasks: create (card)', () => {
     });
   });
 
+  it('continueThread puts the choice on the card and implies delivery into a chat', async () => {
+    stored.mockClear();
+    const { run, sseEvents } = makeCtx();
+    await run({ ...CREATE_ARGS, continueThread: true });
+    const pending = stored.mock.calls[0][0] as { payload: Record<string, unknown> };
+    expect(pending.payload).toMatchObject({ delivery: 'thread', continueThread: true });
+    expect(JSON.stringify(sseEvents)).toContain('immer im selben Chat');
+  });
+
   it('defaults the task project to the project of the chat', async () => {
     stored.mockClear();
     const PROJECT = '6f1c2d3e-0000-4000-8000-0000000000aa';
@@ -359,6 +368,21 @@ describe('recurring_tasks: update / pause / resume', () => {
     });
     expect(notes[0][1]).toContain('läuft täglich um 08:30 Uhr');
     expect(notes[0][1]).toContain('ohne E-Mail');
+  });
+
+  it('update switches a task to one chat and back', async () => {
+    const { run, deps, notes } = makeCtx();
+    await run({ action: 'update', taskId: 't1', continueThread: true });
+    expect(deps.updateRecurringTask).toHaveBeenLastCalledWith('user-1', 't1', {
+      continueThread: true,
+      delivery: 'thread',
+    });
+    expect(notes[0][1]).toContain('immer im selben Chat');
+
+    await run({ action: 'update', taskId: 't1', continueThread: false });
+    expect(deps.updateRecurringTask).toHaveBeenLastCalledWith('user-1', 't1', {
+      continueThread: false,
+    });
   });
 
   it('update validates a new agent', async () => {

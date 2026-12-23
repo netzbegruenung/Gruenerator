@@ -1006,6 +1006,9 @@ export const chatStreamEventSchemas: Record<string, z.ZodTypeAny> = {
       args: flexibleRecord.optional(),
       threadId: z.string().optional(),
       approvalTurnId: z.string().optional(),
+      // Bei `client_tool` (12/2026): die wartende Pause und der zurückgehaltene Aufruf.
+      clientToolTurnId: z.string().optional(),
+      toolCallId: z.string().optional(),
       calls: z
         .array(
           z.object({

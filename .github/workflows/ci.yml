@@ -236,6 +236,11 @@ jobs:
               [ "$(touched '^apps/web/|^packages/|^pnpm-lock\.yaml$|^\.github/workflows/cross-browser-smoke\.yml$')" = true ]; then
               run=false
             fi
+            # The API build is plain `tsc`; Typecheck runs the same config with
+            # --noEmit, so on a PR it reports the same errors.
+            if [ "$app" = api ] && [ "$EVENT" = pull_request ]; then
+              run=false
+            fi
             echo "Build $app: needed=$run"
             [ "$run" = false ] || BUILDS=$(jq -c --argjson e "$entry" '. + [$e]' <<< "$BUILDS")
           done < <(jq -c '.[]' <<< "$APPS")
@@ -390,6 +395,9 @@ jobs:
       # pin both directions (#4854).
       - name: Claude Review read gate
         run: node --test .github/scripts/review-read-gate.test.mjs
+
+      - name: axe lane trigger
+        run: node --test .github/scripts/a11y-scope.test.mjs
 
       # A file copied by a Dockerfile but missing from that image's
       # paths-filter means a change to it builds nothing: the workflow runs,

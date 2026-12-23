@@ -139,6 +139,24 @@ describe('AnimalModelPicker', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  // Per Tastatur: ohne Maße schließt Radix das Untermenü, sobald die Maus hinüberfährt.
+  it('offers „Maximal“ on Ultra but not on Ausgewogen', async () => {
+    const user = userEvent.setup();
+    render(<WithAccount />);
+    await user.click(trigger());
+    await user.click(reasoningRow());
+    await waitFor(() => expect(levels()).toBeInTheDocument());
+    expect(screen.queryByRole('menuitemradio', { name: 'Maximal' })).toBeNull();
+
+    await user.click(model('Ultra'));
+    act(() => reasoningRow().focus());
+    await user.keyboard('{ArrowRight}');
+    await waitFor(() => expect(model('Maximal')).toBeInTheDocument());
+    await user.keyboard('{End}{Enter}');
+    expect(save).toHaveBeenLastCalledWith('gruenerator-ultra:mistral-flash', 'max');
+    expect(trigger()).toHaveAccessibleName('Modell Ultra Nachdenken Maximal');
+  });
+
   it('has no axe violations with both menus open', async () => {
     const user = userEvent.setup();
     const { baseElement } = render(<WithAccount />);

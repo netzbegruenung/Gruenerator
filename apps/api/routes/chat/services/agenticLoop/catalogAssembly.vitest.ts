@@ -28,6 +28,7 @@ import {
 import { createToolLoopGuards } from './loopGuards.js';
 import { createSourceRegistry } from './sourceRegistry.js';
 import { createToolActivity } from './toolActivity.js';
+import { createToolImages } from './toolImages.js';
 import { type PersistedStep } from './types.js';
 
 import type { ChatGraphState } from '../../../../agents/langgraph/ChatGraph/types.js';
@@ -1010,6 +1011,7 @@ describe('wrapAssembledTools — Labels der Verbindungs-Werkzeuge', () => {
         recordStep: (s) => steps.push(s),
         perCallTimeoutMs: 20_000,
         toolActivity: createToolActivity(),
+        toolImages: createToolImages(),
         toolLabels,
         getTextOffset: () => 0,
       }

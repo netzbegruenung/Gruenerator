@@ -38,8 +38,24 @@ describe('reasoningForModel', () => {
     expect(reasoningForModel(tier, { reasoning: {}, tierModels }).level).toBeNull();
   });
 
+  it.each([
+    ['gruenerator-ultra', {}, true],
+    ['gruenerator-ultra', { 'gruenerator-ultra': 'inkling-small' }, true],
+    ['gruenerator-panda', {}, true],
+    ['auto', {}, false],
+    ['gruenerator-small', {}, false],
+  ])('%s with %j offers „Maximal“: %s', (tier, tierModels, offered) => {
+    const { levels } = reasoningForModel(tier, { reasoning: {}, tierModels });
+    expect(levels.map((l) => l.label)).toEqual([
+      'Kurz',
+      'Automatisch',
+      'Gründlich',
+      ...(offered ? ['Maximal'] : []),
+    ]);
+  });
+
   it('falls back to „Automatisch“ on a value it does not know', () => {
-    const saved = { reasoning: { 'gruenerator-panda': 'max' as 'on' }, tierModels: {} };
+    const saved = { reasoning: { 'gruenerator-panda': 'later' as 'on' }, tierModels: {} };
     expect(reasoningForModel('gruenerator-panda', saved).level?.value).toBe('auto');
   });
 });

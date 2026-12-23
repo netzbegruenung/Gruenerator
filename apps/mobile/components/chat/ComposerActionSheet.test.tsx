@@ -86,10 +86,6 @@ jest.mock('@gruenerator/chat', () => {
     visibleComposerModels: () => [],
     SEARCH_DEPTHS: [{ mode: 'fast', label: 'Schnell', icon: 'fast' }],
     showsSearchDepth: () => false,
-    REASONING_LEVELS: [
-      { value: 'off', label: 'Kurz', description: '', recommended: false },
-      { value: 'auto', label: 'Automatisch', description: '', recommended: true },
-    ],
     reasoningForModel: () => mockReasoning,
     quickSkillMentionables: () => [],
     functionMentionables: () => [],
@@ -101,7 +97,15 @@ jest.mock('@gruenerator/chat', () => {
 });
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: () => {} }) }));
 jest.mock('../../hooks/agents/useUserLibrary', () => ({ useUserLibrary: () => ({ items: [] }) }));
-const mockReasoning: { key: string; level: { value: string; label: string } | null } = {
+const mockReasoning: {
+  key: string;
+  level: { value: string; label: string } | null;
+  levels: { value: string; label: string; description: string; recommended: boolean }[];
+} = {
+  levels: [
+    { value: 'off', label: 'Kurz', description: '', recommended: false },
+    { value: 'auto', label: 'Automatisch', description: '', recommended: true },
+  ],
   key: 'gruenerator-medium:gemma-balanced',
   level: { value: 'auto', label: 'Automatisch' },
 };

@@ -21,6 +21,7 @@ import {
 import { addressesThreadImage } from '../../../agents/langgraph/ChatGraph/nodes/fastPathGuards.js';
 import { SYSTEM_TOOL_INTENTS } from '../../../services/mcp/connectorAdapters.js';
 import { createLogger } from '../../../utils/logger.js';
+import { isComputerUseTurn } from '../agents/computerUseClientTool.js';
 import { getPipelineAgent } from '../agents/pipelines/index.js';
 import { isTabelleAuswertenMountable } from '../agents/tabelleAuswertenTool.js';
 import { isAgenticLoopEnabled } from '../services/agenticLoop/flags.js';
@@ -164,6 +165,7 @@ export function runRoutingStage({
     // Loop, und eine Tabellenfrage landet oft als `compute` im Einzeldurchlauf.
     // Dasselbe Prädikat wie Katalog und Prompt (Person, Schalter, Client-Fähigkeit).
     isTabularAnalysisTurn: isTabelleAuswertenMountable(classifiedState),
+    isComputerUseTurn: isComputerUseTurn(classifiedState),
     classifierContradictedResearch: classifiedState.classifierContradictedResearch === true,
     // Same question the classifier's Tier 3.5 asks, asked again here because a
     // turn can reach this gate without having passed that tier (confident

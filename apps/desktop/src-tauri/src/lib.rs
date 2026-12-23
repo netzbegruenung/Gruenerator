@@ -1,3 +1,6 @@
+mod chrome;
+mod computer_use;
+
 use tauri::{Emitter, Manager, Theme};
 use tauri::menu::{Menu, MenuItem, Submenu, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -135,8 +138,8 @@ fn handle_menu_event(app: &tauri::AppHandle, id: &str) {
         "zoom_in" => emit("menu-zoom", "in"),
         "zoom_out" => emit("menu-zoom", "out"),
         "zoom_reset" => emit("menu-zoom", "reset"),
-        "docs" => emit("menu-open-url", "https://gruenerator.de/"),
-        "feedback" => emit("menu-open-url", "https://gitlab.com/Netzbegruenung/gruenerator/-/issues"),
+        "docs" => emit("menu-open-url", "https://doku.gruenerator.eu/"),
+        "feedback" => emit("menu-open-url", "https://github.com/netzbegruenung/Gruenerator/issues"),
         "about" => emit("menu-about", ""),
         "check_updates" => emit("menu-check-updates", ""),
         _ => {}
@@ -185,9 +188,13 @@ pub fn run() {
             get_system_theme,
             set_window_theme,
             check_for_update,
-            get_app_version
+            get_app_version,
+            computer_use::computer_use_start,
+            computer_use::computer_use_action,
+            computer_use::computer_use_stop
         ])
         .setup(|app| {
+            app.manage(computer_use::ComputerUseState::default());
             #[cfg(desktop)]
             {
                 use tauri_plugin_deep_link::DeepLinkExt;

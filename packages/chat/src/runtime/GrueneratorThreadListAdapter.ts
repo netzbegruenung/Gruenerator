@@ -11,6 +11,7 @@ import { createAssistantStream } from 'assistant-stream';
 
 import { notifyWarning } from '../lib/notify';
 import { useAgentStore } from '../stores/chatStore';
+import { useComputerUseStore } from '../stores/computerUseStore';
 
 import type { ChatApiClient } from '../context/ChatContext';
 import type { RemoteThreadListAdapter, ThreadMessage } from '@assistant-ui/react';
@@ -590,6 +591,7 @@ export function createGrueneratorThreadListAdapter(
         if (callbacks?.isMainThread?.(localId) === false) {
           return { remoteId: result.id, externalId: undefined };
         }
+        useComputerUseStore.getState().bindDraft(result.id);
         useAgentStore.getState().mintThreadFromDraft(result.id);
         // Der Produktionspfad der Rollen-Promotion: das Backend sendet
         // `thread_created` (und damit `onThreadCreated`) nur für Threads, die
