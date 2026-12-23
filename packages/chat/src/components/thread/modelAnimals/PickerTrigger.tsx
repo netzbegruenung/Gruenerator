@@ -27,11 +27,12 @@ export function PickerTrigger({
       )}
     >
       {/* Der Name für Screenreader entsteht aus dem sichtbaren Text und den
-          Zusätzen: „Modell Ausgewogen, Nachdenken Automatisch“. Bei 320 px passt
+          Zusätzen: „Modell Ausgewogen Nachdenken Automatisch“. Ohne Komma, weil
+          Chrome vor versteckten Text ein Leerzeichen setzt. Bei 320 px passt
           „Ausgewogen“ nicht neben Diktat und Senden, dann kürzt sich der Text. */}
       <span className="truncate">
-        <span className="sr-only">Modell</span> {current.name}
-        {reasoning && <span className="sr-only">, Nachdenken</span>}{' '}
+        <span className="sr-only">Modell</span> {current.name}{' '}
+        {reasoning && <span className="sr-only">Nachdenken</span>}{' '}
         {/* Sichtbar nur die Abweichung: „Automatisch“ machte den Knopf breiter,
             und das Tier rückte über die Begrüßung. */}
         {level && level.value !== 'auto' ? (

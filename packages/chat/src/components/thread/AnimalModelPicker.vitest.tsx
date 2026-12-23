@@ -96,7 +96,7 @@ describe('AnimalModelPicker', () => {
   it('saves a level by keyboard, keeps both menus open and names it on the button', async () => {
     const user = userEvent.setup();
     render(<WithAccount />);
-    expect(trigger()).toHaveAccessibleName('Modell Ausgewogen, Nachdenken Automatisch');
+    expect(trigger()).toHaveAccessibleName('Modell Ausgewogen Nachdenken Automatisch');
     expect(within(trigger()).getByText('Automatisch')).toHaveClass('sr-only');
 
     act(() => trigger().focus());
@@ -111,7 +111,7 @@ describe('AnimalModelPicker', () => {
     await user.keyboard('{End}{Enter}');
     expect(save).toHaveBeenLastCalledWith('gruenerator-medium:gemma-balanced', 'on');
     expect(model('Gründlich')).toBeChecked();
-    expect(trigger()).toHaveAccessibleName('Modell Ausgewogen, Nachdenken Gründlich');
+    expect(trigger()).toHaveAccessibleName('Modell Ausgewogen Nachdenken Gründlich');
     expect(within(trigger()).getByText('Gründlich')).not.toHaveClass('sr-only');
 
     await user.keyboard('{ArrowLeft}');
@@ -131,10 +131,10 @@ describe('AnimalModelPicker', () => {
     expect(levels()).toBeNull();
     expect(reasoningRow()).toHaveTextContent('Aus');
     expect(reasoningRow()).toHaveAttribute('aria-disabled', 'true');
-    expect(trigger()).toHaveAccessibleName('Modell Speed, Nachdenken aus');
+    expect(trigger()).toHaveAccessibleName('Modell Speed Nachdenken aus');
 
     await user.click(model('Ausgewogen'));
-    expect(trigger()).toHaveAccessibleName('Modell Ausgewogen, Nachdenken Gründlich');
+    expect(trigger()).toHaveAccessibleName('Modell Ausgewogen Nachdenken Gründlich');
     expect(levels()).toBeNull();
     expect(save).not.toHaveBeenCalled();
   });
