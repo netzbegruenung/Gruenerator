@@ -29,6 +29,7 @@ import { toastApiError } from './components/utils/toastError';
 import { routes } from './config/routes';
 import { useFirstRun } from './features/desktop/hooks/useFirstRun';
 import SettingsDialogHost from './features/settings/SettingsDialogHost';
+import { authStatusQueryOptions } from './hooks/useAuth';
 import { useHydrateUserProfile } from './hooks/useHydrateUserProfile';
 import { startServerRestartNotice } from './lib/serverRestartNotice';
 import { GlobalChatProvider } from './providers/GlobalChatProvider';
@@ -165,8 +166,8 @@ function App() {
   useScrollRestoration();
   useAccessibility();
   const [darkMode, toggleDarkMode] = useDarkMode();
-  const { isFirstRun, requireLogin, completeFirstRun } = useFirstRun();
-  const { login, setAuthState } = useAuthStore();
+  const { isFirstRun, completeFirstRun } = useFirstRun();
+  const setAuthState = useAuthStore((s) => s.setAuthState);
   const reduceMotion = useAuthStore((s) => s.user?.reduce_motion ?? false);
   const reduceTransparency = useAuthStore((s) => s.user?.reduce_transparency ?? false);
 
@@ -187,6 +188,9 @@ function App() {
     void initDesktopAuth(
       (user: DesktopUser) => {
         setAuthState({ user: user as unknown as User, isAuthenticated: true });
+        // The route guards read the query, not the store: without this the app
+        // would stay on /login after coming back from the browser.
+        void queryClient.invalidateQueries({ queryKey: authStatusQueryOptions.queryKey });
         completeFirstRun();
       },
       (error: string) => {
@@ -222,11 +226,7 @@ function App() {
     return (
       <ErrorBoundary>
         <Suspense fallback={<AuthSplash />}>
-          <FirstRunWizard
-            requireLogin={requireLogin}
-            onComplete={completeFirstRun}
-            onLogin={login}
-          />
+          <FirstRunWizard onComplete={completeFirstRun} />
         </Suspense>
       </ErrorBoundary>
     );

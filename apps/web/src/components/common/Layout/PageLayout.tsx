@@ -96,7 +96,7 @@ const PageLayout = ({
           <Sidebar isDesktop={true} onNavigate={handleDesktopNavigation} />
           <main
             id="main-content"
-            className="ml-14 min-h-[calc(100vh-var(--titlebar-height))] flex-1 flex flex-col items-stretch transition-[margin-left] duration-200"
+            className="ml-14 min-h-[calc(100vh-var(--titlebar-height))] min-w-0 flex-1 flex flex-col items-stretch transition-[margin-left] duration-200"
           >
             {children}
           </main>

@@ -1,7 +1,9 @@
-import type React from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { useDesktopTabsStore } from '../../../stores/desktopTabsStore';
+import { DESKTOP_HOME_PATH } from '../../../utils/startpage';
+
+import type React from 'react';
 
 const NewTabButton: React.FC = () => {
   const navigate = useNavigate();
@@ -11,8 +13,8 @@ const NewTabButton: React.FC = () => {
     if (tabs.length >= maxTabs) {
       return;
     }
-    createTab('/', 'Start');
-    void navigate('/');
+    createTab();
+    void navigate(DESKTOP_HOME_PATH);
   };
 
   const isDisabled = tabs.length >= maxTabs;

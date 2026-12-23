@@ -3,6 +3,8 @@ import { create } from 'zustand';
 import { subscribeWithSelector } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 
+import { DESKTOP_HOME_PATH } from '../utils/startpage';
+
 export interface Tab {
   id: string;
   title: string;
@@ -39,8 +41,8 @@ interface TabsActions {
   getSerializableState: () => { tabs: Tab[]; activeTabId: string | null };
 }
 
-const DEFAULT_TAB_ROUTE = '/';
-const DEFAULT_TAB_TITLE = 'Start';
+const DEFAULT_TAB_ROUTE = DESKTOP_HOME_PATH;
+const DEFAULT_TAB_TITLE = 'Workplace';
 const MAX_TABS = 20;
 
 const createDefaultTab = (): Tab => ({

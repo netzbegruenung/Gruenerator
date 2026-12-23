@@ -1,5 +1,6 @@
 import { Suspense, lazy, Component, type ReactNode } from 'react';
 
+import { cn } from '../../../utils/cn';
 import { getDesktopOS, isDesktopApp } from '../../../utils/platform';
 import { minimizeWindow, toggleMaximizeWindow, closeWindow } from '../../../utils/tauriWindow';
 
@@ -96,10 +97,17 @@ const CaptionControls = () => (
   </div>
 );
 
-const DesktopTitlebar = () => {
+interface DesktopTitlebarProps {
+  /** `false` on full-bleed screens without tabs (login, first run): only the frameless
+   *  Windows window still needs the row, for dragging and its caption controls. */
+  tabs?: boolean;
+}
+
+const DesktopTitlebar = ({ tabs = true }: DesktopTitlebarProps) => {
   if (!isDesktopApp()) return null;
 
   const hasCustomCaption = getDesktopOS() === 'windows';
+  if (!tabs && !hasCustomCaption) return null;
 
   const handleDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
@@ -112,7 +120,10 @@ const DesktopTitlebar = () => {
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Doppelklick zum Maximieren wie bei nativen Fensterleisten; per Tastatur über den Maximieren-Button in CaptionControls erreichbar
     <div
-      className="fixed top-0 left-0 right-0 h-[var(--titlebar-height)] bg-[var(--bar-background)] flex items-center justify-between z-[9999] select-none"
+      className={cn(
+        'fixed top-0 left-0 right-0 h-[var(--titlebar-height)] flex items-center z-[9999] select-none',
+        tabs ? 'justify-between bg-[var(--bar-background)]' : 'justify-end'
+      )}
       style={{
         ...appRegionDrag,
         // macOS and Linux keep the native title bar; this row holds the tabs beneath
@@ -124,11 +135,13 @@ const DesktopTitlebar = () => {
       data-tauri-drag-region
       onDoubleClick={handleDoubleClick}
     >
-      <TabBarErrorBoundary>
-        <Suspense fallback={<TitlebarFallback />}>
-          <TabBar />
-        </Suspense>
-      </TabBarErrorBoundary>
+      {tabs && (
+        <TabBarErrorBoundary>
+          <Suspense fallback={<TitlebarFallback />}>
+            <TabBar />
+          </Suspense>
+        </TabBarErrorBoundary>
+      )}
 
       {hasCustomCaption && <CaptionControls />}
     </div>

@@ -85,7 +85,7 @@ export const getDirectMenuItems = ({
   };
 
   // No `path`: the sidebar opens the global search palette instead of
-  // navigating. Consumers that render nav targets (DesktopHome, featureIndex)
+  // navigating. Consumers that render nav targets (featureIndex)
   // already skip path-less entries.
   items.globalSearch = {
     id: GLOBAL_SEARCH_ITEM_ID,
