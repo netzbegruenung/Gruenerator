@@ -301,7 +301,7 @@ export async function executeAction(
         label ?? ''
       );
       return {
-        message: `Wolke-Verbindung **„${saved.label || action.payload.host}"** wurde hinzugefügt. Der Grünerator liest daraus; ablegen und umsortieren darf er erst, wenn du es unter Einstellungen → Wolke einschaltest.`,
+        message: `Wolke-Verbindung **„${saved.label || action.payload.host}"** wurde hinzugefügt. Der Grünerator liest daraus; ablegen und umsortieren darf er erst, wenn du den Ordner unter Einstellungen → Wolke auf „Lesen und ablegen“ stellst.`,
         url: '/settings/wolke',
       };
     }

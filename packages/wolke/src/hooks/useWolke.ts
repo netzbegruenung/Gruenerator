@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import {
   addShareLink,
@@ -7,6 +7,9 @@ import {
   fetchLinkGroupShares,
   fetchShareLinks,
   fetchSharedWithMe,
+  renameShareLink,
+  renewShareLink,
+  restoreShareLink,
   setShareLinkMcpEnabled,
   setShareLinkWriteEnabled,
   shareLinkWithGroup,
@@ -15,13 +18,14 @@ import {
   updateShareLinkPassword,
   type ConnectionTestTarget,
 } from '../api/wolkeApiClient';
-import { type LinkGroupShare, type SharedWithMeLink } from '../types';
+import { type LinkGroupShare, type SharedWithMeLink, type ShareLink } from '../types';
 
 export const wolkeKeys = {
   all: ['wolke'] as const,
   shareLinks: () => ['wolke', 'share-links'] as const,
   files: (shareLinkId: string) => ['wolke', 'files', shareLinkId] as const,
   browse: (shareLinkId: string, path: string) => ['wolke', 'browse', shareLinkId, path] as const,
+  status: (shareLinkId: string) => ['wolke', 'status', shareLinkId] as const,
   sharedWithMe: () => ['wolke', 'share-links', 'shared-with-me'] as const,
   linkGroupShares: (shareLinkId: string) =>
     ['wolke', 'share-links', shareLinkId, 'groups'] as const,
@@ -55,24 +59,144 @@ export function useAddShareLink() {
         queryKey: wolkeKeys.shareLinks(),
       });
     },
+    meta: { silent: true },
   });
+}
+
+/**
+ * Live-Zustand einer gespeicherten Verbindung: erreichbar, abgelaufen,
+ * passwortgeschützt, und ob der Link Ablegen erlaubt.
+ */
+export function useShareLinkStatus(shareLinkId: string) {
+  return useQuery({
+    queryKey: wolkeKeys.status(shareLinkId),
+    queryFn: () => testConnection({ shareLinkId }),
+    staleTime: 60_000,
+    // Die Ansicht bleibt ohne Antwort benutzbar; ein globaler Hinweis wäre Lärm.
+    meta: { silent: true },
+  });
+}
+
+/** Prüft einen noch nicht gespeicherten Link. Passwörter gehen über `useTestConnection`, nie in den Cache. */
+export function useShareLinkCheck(url: string | null) {
+  return useQuery({
+    queryKey: ['wolke', 'check', url] as const,
+    queryFn: () => testConnection({ shareLink: url! }),
+    enabled: !!url,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    meta: { silent: true },
+  });
+}
+
+/** Alles, was an einem anderen Link oder Passwort hängt, neu laden. */
+function refreshConnection(queryClient: QueryClient, id: string) {
+  void queryClient.invalidateQueries({ queryKey: wolkeKeys.shareLinks() });
+  void queryClient.invalidateQueries({ queryKey: wolkeKeys.status(id) });
+  void queryClient.invalidateQueries({ queryKey: ['wolke', 'browse', id] });
+}
+
+/**
+ * Setzt ein Feld sofort in der Liste und nimmt genau dieses Feld zurück, wenn
+ * der Server ablehnt. Die Fehler zeigt die Ansicht selbst, deshalb `silent`.
+ */
+function useShareLinkPatch<V extends { id: string }>(
+  mutationFn: (variables: V) => Promise<unknown>,
+  patchOf: (variables: V) => Partial<ShareLink>
+) {
+  const queryClient = useQueryClient();
+  const apply = (id: string, patch: Partial<ShareLink>) =>
+    queryClient.setQueryData<ShareLink[]>(wolkeKeys.shareLinks(), (links) =>
+      links?.map((link) => (link.id === id ? { ...link, ...patch } : link))
+    );
+  return useMutation({
+    mutationFn,
+    onMutate: async (variables: V) => {
+      await queryClient.cancelQueries({ queryKey: wolkeKeys.shareLinks(), exact: true });
+      const patch = patchOf(variables);
+      const before = queryClient
+        .getQueryData<ShareLink[]>(wolkeKeys.shareLinks())
+        ?.find((link) => link.id === variables.id);
+      apply(variables.id, patch);
+      return Object.fromEntries(
+        Object.keys(patch).map((key) => [key, before?.[key as keyof ShareLink]])
+      ) as Partial<ShareLink>;
+    },
+    onError: (_error, variables, previous) => {
+      if (previous) apply(variables.id, previous);
+      void queryClient.invalidateQueries({ queryKey: wolkeKeys.status(variables.id) });
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: wolkeKeys.shareLinks(), exact: true });
+    },
+    meta: { silent: true },
+  });
+}
+
+export function useRenameShareLink() {
+  return useShareLinkPatch(
+    ({ id, label }: { id: string; label: string }) => renameShareLink(id, label),
+    ({ label }) => ({ label })
+  );
+}
+
+export function useSetShareLinkMcpEnabled() {
+  return useShareLinkPatch(
+    ({ id, enabled }: { id: string; enabled: boolean }) => setShareLinkMcpEnabled(id, enabled),
+    ({ enabled }) => ({ mcp_enabled: enabled })
+  );
+}
+
+export function useSetShareLinkWriteEnabled() {
+  return useShareLinkPatch(
+    ({ id, enabled }: { id: string; enabled: boolean }) => setShareLinkWriteEnabled(id, enabled),
+    ({ enabled }) => ({ write_enabled: enabled })
+  );
 }
 
 export function useDeleteShareLink() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteShareLink(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: wolkeKeys.shareLinks(),
-      });
+    onSuccess: (_result, id) => {
+      queryClient.setQueryData<ShareLink[]>(wolkeKeys.shareLinks(), (links) =>
+        links?.filter((link) => link.id !== id)
+      );
     },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: wolkeKeys.shareLinks() });
+    },
+    meta: { silent: true },
+  });
+}
+
+export function useRestoreShareLink() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => restoreShareLink(id),
+    // Der Schlüssel schließt die Projekt-Freigaben mit ein.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: wolkeKeys.shareLinks() });
+    },
+    meta: { silent: true },
+  });
+}
+
+export function useRenewShareLink() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, url, password }: { id: string; url: string; password?: string }) =>
+      renewShareLink(id, url, password),
+    onSuccess: (_result, { id }) => refreshConnection(queryClient, id),
+    meta: { silent: true },
   });
 }
 
 export function useTestConnection() {
   return useMutation({
     mutationFn: (target: ConnectionTestTarget) => testConnection(target),
+    meta: { silent: true },
   });
 }
 
@@ -81,38 +205,7 @@ export function useUpdateShareLinkPassword() {
   return useMutation({
     mutationFn: ({ id, password }: { id: string; password: string | null }) =>
       updateShareLinkPassword(id, password),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: wolkeKeys.shareLinks(),
-      });
-    },
-  });
-}
-
-export function useSetShareLinkMcpEnabled() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
-      setShareLinkMcpEnabled(id, enabled),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: wolkeKeys.shareLinks(),
-      });
-    },
-  });
-}
-
-export function useSetShareLinkWriteEnabled() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
-      setShareLinkWriteEnabled(id, enabled),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: wolkeKeys.shareLinks(),
-      });
-    },
-    // Die Karte zeigt den Grund selbst; der globale Toast riete daneben zum Wiederholen.
+    onSuccess: (_link, { id }) => refreshConnection(queryClient, id),
     meta: { silent: true },
   });
 }
@@ -146,6 +239,7 @@ export function useShareLinkWithGroup(shareLinkId: string) {
         queryKey: wolkeKeys.linkGroupShares(shareLinkId),
       });
     },
+    meta: { silent: true },
   });
 }
 
@@ -158,5 +252,6 @@ export function useUnshareLinkFromGroup(shareLinkId: string) {
         queryKey: wolkeKeys.linkGroupShares(shareLinkId),
       });
     },
+    meta: { silent: true },
   });
 }

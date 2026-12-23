@@ -15,6 +15,9 @@ export {
   fetchShareLinks,
   addShareLink,
   deleteShareLink,
+  restoreShareLink,
+  renewShareLink,
+  renameShareLink,
   testConnection,
   updateShareLinkPassword,
   setShareLinkMcpEnabled,
@@ -43,7 +46,12 @@ export {
   useShareLinks,
   useWolkeBrowse,
   useAddShareLink,
+  useShareLinkStatus,
+  useShareLinkCheck,
   useDeleteShareLink,
+  useRestoreShareLink,
+  useRenewShareLink,
+  useRenameShareLink,
   useTestConnection,
   useUpdateShareLinkPassword,
   useSetShareLinkMcpEnabled,
@@ -53,12 +61,3 @@ export {
   useShareLinkWithGroup,
   useUnshareLinkFromGroup,
 } from './hooks/useWolke';
-
-// Zustand store
-export { default as useWolkePreferencesStore } from './stores/wolkePreferencesStore';
-export type { WolkeFavouriteFolder } from './stores/wolkePreferencesStore';
-
-// UI Components
-export { default as WolkeFolderBrowser } from './components/WolkeFolderBrowser';
-export { default as WolkeTreeBrowser } from './components/WolkeTreeBrowser';
-export { default as FolderStarButton } from './components/FolderStarButton';

@@ -54,12 +54,57 @@ export async function addShareLink(
   throw new Error(response.data?.message || 'Failed to add share link');
 }
 
-export async function deleteShareLink(id: string): Promise<void> {
+/** Trennt die Verbindung sofort; `undoable` sagt, ob `restoreShareLink` sie zurückholen kann. */
+export async function deleteShareLink(id: string): Promise<{ undoable: boolean }> {
   const apiClient = getGlobalApiClient();
-  const response = await apiClient.delete(`/nextcloud/share-links/${id}`);
+  const response = await apiClient
+    .delete(`/nextcloud/share-links/${id}`)
+    .catch(throwWithServerMessage);
   if (!response.data?.success) {
     throw new Error(response.data?.message || 'Failed to delete share link');
   }
+  return { undoable: response.data.undoable === true };
+}
+
+/** Macht ein Trennen rückgängig, samt Rechten, Passwort und Projekten. */
+export async function restoreShareLink(id: string): Promise<ShareLink> {
+  const apiClient = getGlobalApiClient();
+  const response = await apiClient
+    .post(`/nextcloud/share-links/${id}/restore`)
+    .catch(throwWithServerMessage);
+  return response.data.shareLink;
+}
+
+/**
+ * Tauscht den Freigabe-Link einer Verbindung; Name, Rechte und Projekte
+ * bleiben. `writeRevoked`: Ablegen ist jetzt aus, weil der neue Link es nicht
+ * erlaubt (`canWrite: false`) oder seine Rechte nicht lesbar waren (`null`).
+ */
+export async function renewShareLink(
+  id: string,
+  url: string,
+  password?: string
+): Promise<{ shareLink: ShareLink; writeRevoked: boolean; canWrite: boolean | null }> {
+  const apiClient = getGlobalApiClient();
+  const response = await apiClient
+    .post(`/nextcloud/share-links/${id}/renew`, {
+      shareLink: url.trim(),
+      ...(password ? { password } : {}),
+    })
+    .catch(throwWithServerMessage);
+  return {
+    shareLink: response.data.shareLink,
+    writeRevoked: response.data.writeRevoked === true,
+    canWrite: response.data.canWrite ?? null,
+  };
+}
+
+export async function renameShareLink(id: string, label: string): Promise<ShareLink> {
+  const apiClient = getGlobalApiClient();
+  const response = await apiClient
+    .put(`/nextcloud/share-links/${id}`, { label })
+    .catch(throwWithServerMessage);
+  return response.data;
 }
 
 /**
@@ -88,14 +133,18 @@ export async function updateShareLinkPassword(
   password: string | null
 ): Promise<ShareLink> {
   const apiClient = getGlobalApiClient();
-  const response = await apiClient.put(`/nextcloud/share-links/${id}`, { password });
+  const response = await apiClient
+    .put(`/nextcloud/share-links/${id}`, { password })
+    .catch(throwWithServerMessage);
   return response.data;
 }
 
 /** Gibt die Verbindung für MCP-Clients frei oder nimmt die Freigabe zurück. */
 export async function setShareLinkMcpEnabled(id: string, enabled: boolean): Promise<ShareLink> {
   const apiClient = getGlobalApiClient();
-  const response = await apiClient.put(`/nextcloud/share-links/${id}`, { mcp_enabled: enabled });
+  const response = await apiClient
+    .put(`/nextcloud/share-links/${id}`, { mcp_enabled: enabled })
+    .catch(throwWithServerMessage);
   return response.data;
 }
 

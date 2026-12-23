@@ -1,7 +1,11 @@
 import { type ReactNode } from 'react';
 
+import { cn } from '@/utils/cn';
+
 interface SettingsSectionProps {
   title: string;
+  /** 20px heading, for tabs that group several independent areas. */
+  large?: boolean;
   description?: ReactNode;
   /** Right side of the heading line, e.g. a count or a button. */
   aside?: ReactNode;
@@ -10,11 +14,22 @@ interface SettingsSectionProps {
 
 // One heading, an optional description and the rows underneath, separated by
 // hairlines. Sections replace the old cards.
-const SettingsSection = ({ title, description, aside, children }: SettingsSectionProps) => {
+const SettingsSection = ({
+  title,
+  large = false,
+  description,
+  aside,
+  children,
+}: SettingsSectionProps) => {
   return (
     <div className="flex flex-col">
       <div className="flex items-baseline gap-sm pb-1">
-        <h2 className="m-0 font-[Raleway] text-[15px] font-semibold text-foreground-heading">
+        <h2
+          className={cn(
+            'm-0 font-[Raleway] font-semibold text-foreground-heading',
+            large ? 'text-xl' : 'text-[15px]'
+          )}
+        >
           {title}
         </h2>
         {aside && <div className="ml-auto flex items-center gap-xs">{aside}</div>}

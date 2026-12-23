@@ -9,7 +9,7 @@
  *
  * **Lesen ist der Normalfall, und dieser Typ kann nur lesen.** Schreiben gibt
  * es seit 12/2026 nur für Wolke-Freigaben, an denen die Person unter
- * Einstellungen → Wolke „Grünerator darf hier ablegen und umsortieren"
+ * Einstellungen → Wolke „Lesen und ablegen"
  * eingeschaltet hat (`CloudRoot.writable`), und es läuft über einen eigenen
  * Typ: `NextcloudShareWriter` in `nextcloudShareWriter.ts`. Der kann Ordner
  * anlegen, neue Dateien ablegen, umbenennen und verschieben — nie löschen, nie
