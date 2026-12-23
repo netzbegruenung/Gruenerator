@@ -86,6 +86,7 @@ import { createToolActivity } from './toolActivity.js';
 import { createToolApprovalGate, type ToolApprovalGate } from './toolApprovalGate.js';
 import { loadAllowlist } from './toolApprovalRepo.js';
 import { createToolCostLedger } from './toolCostLedger.js';
+import { createToolImages } from './toolImages.js';
 import { toolResultBudget } from './toolResultBudgets.js';
 import { type ToolScope } from './toolScope.js';
 import { buildToolUsageBlock, NOTEBOOK_BARE_TOPIC_NOTE } from './toolUsageBlock.js';
@@ -394,6 +395,7 @@ export async function streamAgenticResponse(
     // die Stillstands-Uhr der Werkzeugphase liest sie. Ohne diese eine Instanz
     // müsste das Stille-Fenster über dem längsten Aufruf-Timeout (90 s) liegen.
     const toolActivity = createToolActivity();
+    const toolImages = createToolImages();
     // Einmal pro Zug gelesen; ein Ausfall liefert die leere Menge, also „fragen".
     const approvalUserId = agentConfig.userId ?? null;
     // `disableMcp` (headless): ohne Connectoren kann das Gate nicht feuern —
@@ -448,6 +450,7 @@ export async function streamAgenticResponse(
       recordStep: (step) => steps.push(step),
       perCallTimeoutMs: budget.perCallTimeoutMs,
       toolActivity,
+      toolImages,
       toolLabels,
       approvalGate,
       askGate,
@@ -657,6 +660,7 @@ export async function streamAgenticResponse(
       onRepairWriterUnhealthy: lanes.onRepairWriterUnhealthy,
       tools: wrapped,
       toolActivity,
+      toolImages,
       toolSystem,
       ...(turnContext ? { turnContext, turnRecipeCatalog: recipeCatalogBlock } : {}),
       // Der Katalog ist vollständig montiert; welcher Schritt was davon

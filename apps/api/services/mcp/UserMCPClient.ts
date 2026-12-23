@@ -127,6 +127,39 @@ export const CALL_TIMEOUT_MS = 30_000;
 /** Untrusted servers can return huge blobs; cap what we feed back to the model. */
 export const MAX_TOOL_RESULT_CHARS = 20_000;
 
+/**
+ * One content block as text for the model. Binary data becomes a placeholder:
+ * base64 is unreadable for a model and pushed the blocks behind it out of the
+ * cap (#6906). Images travel separately in `McpCallResult.images`.
+ */
+function blockToText(block: unknown): string {
+  const b = block as {
+    type?: string;
+    text?: string;
+    mimeType?: string;
+    resource?: { uri?: string; mimeType?: string; blob?: string };
+  };
+  if (b.type === 'text' && typeof b.text === 'string') return b.text;
+  if (b.type === 'image') {
+    // Says so itself: after a suspended turn the result is replayed without the image.
+    return `[Bild, ${b.mimeType ?? 'unbekanntes Format'}, nur sichtbar, wenn angehängt]`;
+  }
+  if (b.type === 'audio') return `[Audio, ${b.mimeType ?? 'unbekanntes Format'}]`;
+  if (b.type === 'resource' && b.resource?.blob != null) {
+    return `[Datei ${b.resource.uri ?? ''}, ${b.resource.mimeType ?? 'unbekanntes Format'}]`;
+  }
+  return JSON.stringify(block);
+}
+
+function extractResultImages(blocks: unknown[]): McpResultImage[] {
+  return blocks.flatMap((block) => {
+    const b = block as { type?: string; data?: unknown; mimeType?: string };
+    return b.type === 'image' && typeof b.data === 'string'
+      ? [{ data: b.data, mimeType: b.mimeType ?? 'image/png' }]
+      : [];
+  });
+}
+
 export interface McpConnectionConfig {
   /** Registry row id — used to namespace tools as `${id}__${toolName}`. */
   id: string;
@@ -188,6 +221,12 @@ export interface McpResultResource {
   blob?: string;
 }
 
+/** An `image` block of a tool result, base64 as the server sent it. */
+export interface McpResultImage {
+  data: string;
+  mimeType: string;
+}
+
 export interface McpCallResult {
   ok: boolean;
   /** Stringified tool output (text blocks joined), capped. */
@@ -199,6 +238,8 @@ export interface McpCallResult {
   meta?: Record<string, unknown>;
   /** Embedded / linked resources from the result (`ui://…` widget refs). */
   resources?: McpResultResource[];
+  /** Image blocks. `content` only carries a placeholder for each. */
+  images?: McpResultImage[];
 }
 
 /** A resource listed by / read from an MCP server (`resources/list`, `resources/read`). */
@@ -469,11 +510,7 @@ export class UserMCPClient {
       });
       const blocks = Array.isArray(result.content) ? result.content : [];
       const text = blocks
-        .map((b) => {
-          const block = b as { type?: string; text?: string };
-          if (block.type === 'text' && typeof block.text === 'string') return block.text;
-          return JSON.stringify(b);
-        })
+        .map(blockToText)
         .join('\n')
         .slice(0, opts?.maxChars ?? MAX_TOOL_RESULT_CHARS);
       const isError = (result as { isError?: boolean }).isError === true;
@@ -492,6 +529,7 @@ export class UserMCPClient {
       // MCP-Apps widgets render from `structuredContent` and locate their HTML
       // via result `_meta` / embedded `ui://` resource blocks.
       const resources = extractResultResources(blocks);
+      const images = extractResultImages(blocks);
       const structuredContent = (result as { structuredContent?: Record<string, unknown> })
         .structuredContent;
       const meta = (result as { _meta?: Record<string, unknown> })._meta;
@@ -501,6 +539,7 @@ export class UserMCPClient {
         ...(structuredContent ? { structuredContent } : {}),
         ...(meta ? { meta } : {}),
         ...(resources.length > 0 ? { resources } : {}),
+        ...(images.length > 0 ? { images } : {}),
       };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

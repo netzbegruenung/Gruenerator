@@ -280,7 +280,10 @@ export async function loadMcpCatalog(params: {
               );
               // Error-as-result: the loop feeds this back so the model self-corrects.
               return result.ok
-                ? { content: result.content }
+                ? {
+                    content: result.content,
+                    ...(result.images ? { modelImages: result.images } : {}),
+                  }
                 : { error: result.content || 'Fehler beim Tool-Aufruf.' };
             },
           });
