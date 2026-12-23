@@ -63,9 +63,10 @@ jobs:
       - name: Check platform filter
         id: check
         shell: bash
+        env:
+          SELECTED: ${{ github.event.inputs.platforms }}
+          OS_TYPE: ${{ matrix.os_type }}
         run: |
-          SELECTED="${{ github.event.inputs.platforms }}"
-          OS_TYPE="${{ matrix.os_type }}"
           if [[ "$SELECTED" == "all" || "$SELECTED" == "" || "$SELECTED" == "$OS_TYPE" ]]; then
             echo "should_run=true" >> $GITHUB_OUTPUT
           else
@@ -75,7 +76,7 @@ jobs:
 
       - name: Checkout repository
         if: steps.check.outputs.should_run == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Linux dependencies
         if: steps.check.outputs.should_run == 'true' && matrix.os_type == 'linux'
@@ -85,30 +86,32 @@ jobs:
             libwebkit2gtk-4.1-dev \
             libayatana-appindicator3-dev \
             librsvg2-dev \
+            libssl-dev \
             patchelf \
             xdg-utils \
             file
 
       - name: Setup pnpm
         if: steps.check.outputs.should_run == 'true'
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Setup Node.js
         if: steps.check.outputs.should_run == 'true'
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
 
       - name: Setup Rust
         if: steps.check.outputs.should_run == 'true'
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
+          toolchain: stable
           targets: ${{ matrix.target }}
 
       - name: Rust cache
         if: steps.check.outputs.should_run == 'true'
-        uses: swatinem/rust-cache@v2
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: apps/desktop/src-tauri -> target
 
@@ -142,7 +145,7 @@ jobs:
 
       - name: Build Tauri app
         if: steps.check.outputs.should_run == 'true'
-        uses: tauri-apps/tauri-action@v1
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Tauri auto-updater signing (verifies update payloads — NOT Apple code signing)

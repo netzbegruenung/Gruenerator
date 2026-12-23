@@ -4,12 +4,14 @@
  * Uses system browser + deep-link callback for OAuth, mirroring the mobile app.
  *
  * Flow:
- * 1. User picks a provider → system browser opens to /auth/login?source=...
+ * 1. User picks a provider → the app opens a login (`login_start` in session.rs) and the
+ *    system browser goes to /auth/login?source=...&code_challenge=... (PKCE)
  * 2. User authenticates with Keycloak (via Better Auth)
  * 3. Backend /auth/app-callback redirects to gruenerator://auth/callback?code=<jwt>
- * 4. Tauri receives the deep-link and emits the `deep-link-auth` event
- * 5. We exchange the one-shot code at /auth/v2/token-exchange-code for a Better
- *    Auth bearer session token, stored via the Tauri store plugin
+ * 4. Tauri receives the deep-link, drops it unless a login is open here, and emits
+ *    `login-callback`
+ * 5. We exchange the one-shot code together with the login's verifier at
+ *    /auth/v2/token-exchange-code for a Better Auth bearer session token
  *
  * The bearer token is sent as `Authorization: Bearer <token>` by apiClient
  * (which calls getDesktopToken). There is no refresh token — the bearer session
@@ -60,6 +62,13 @@ export interface DesktopUser {
   [key: string]: unknown;
 }
 
+/** `LoginCallback` in session.rs. */
+interface LoginCallback {
+  code: string | null;
+  error: string | null;
+  verifier: string;
+}
+
 let deepLinkCleanup: (() => void) | null = null;
 
 /**
@@ -76,28 +85,27 @@ export async function initDesktopAuth(
   if (!isDesktopApp()) return;
 
   try {
-    const { listen } = await import('@tauri-apps/api/event');
+    const [{ listen }, { invoke }] = await Promise.all([
+      import('@tauri-apps/api/event'),
+      import('@tauri-apps/api/core'),
+    ]);
 
-    const unlisten = await listen<string>('deep-link-auth', async (event) => {
-      const url = event.payload;
-      console.log('[DesktopAuth] Received deep-link:', url);
-
+    const handleCallback = async () => {
       try {
-        const parsedUrl = new URL(url);
-        const code = parsedUrl.searchParams.get('code');
-        const error = parsedUrl.searchParams.get('error');
+        const callback = await invoke<LoginCallback | null>('login_take_callback');
+        if (!callback) return;
 
-        if (error) {
-          onAuthError(error);
+        if (callback.error) {
+          onAuthError(callback.error);
           return;
         }
 
-        if (!code) {
+        if (!callback.code) {
           onAuthError('No authentication code received');
           return;
         }
 
-        const result = await exchangeCodeForToken(code);
+        const result = await exchangeCodeForToken(callback.code, callback.verifier);
         if (result.success && result.user && result.accessToken) {
           onAuthSuccess(result.user);
         } else {
@@ -107,13 +115,17 @@ export async function initDesktopAuth(
         console.error('[DesktopAuth] Error handling callback:', err);
         onAuthError(err instanceof Error ? err.message : 'Unknown error');
       }
-    });
+    };
+
+    const unlisten = await listen('login-callback', () => void handleCallback());
 
     deepLinkCleanup = unlisten;
     console.log('[DesktopAuth] Deep-link listener initialized');
 
     // Check for existing auth on startup
     await restoreSession(onSessionRestored);
+    // The callback can arrive before this listener, e.g. when it started the app.
+    await handleCallback();
   } catch (error) {
     console.error('[DesktopAuth] Failed to initialize:', error);
   }
@@ -165,11 +177,14 @@ export async function openDesktopLogin(source: AuthSource = 'gruenerator-login')
   }
 
   try {
-    const { open } = await import('@tauri-apps/plugin-shell');
+    const [{ open }, { invoke }] = await Promise.all([
+      import('@tauri-apps/plugin-shell'),
+      import('@tauri-apps/api/core'),
+    ]);
+    const challenge = await invoke<string>('login_start');
     const authUrl = toAbsoluteUrl(
-      `${API_BASE_URL}/auth/login?source=${source}&redirectTo=${encodeURIComponent(REDIRECT_URI)}`
+      `${API_BASE_URL}/auth/login?source=${source}&redirectTo=${encodeURIComponent(REDIRECT_URI)}&code_challenge=${challenge}`
     );
-    console.log('[DesktopAuth] Opening browser:', authUrl);
     await open(authUrl);
   } catch (error) {
     console.error('[DesktopAuth] Failed to open browser:', error);
@@ -185,7 +200,10 @@ export async function openDesktopLogin(source: AuthSource = 'gruenerator-login')
  * never completed). Returns an opaque session token used as the Bearer; there
  * is no separate refresh token. Mirrors apps/mobile.
  */
-async function exchangeCodeForToken(code: string): Promise<{
+async function exchangeCodeForToken(
+  code: string,
+  codeVerifier: string
+): Promise<{
   success: boolean;
   user?: DesktopUser;
   accessToken?: string;
@@ -197,7 +215,7 @@ async function exchangeCodeForToken(code: string): Promise<{
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ code }),
+      body: JSON.stringify({ code, codeVerifier }),
     });
 
     const data = (await response.json().catch(() => ({}))) as {
