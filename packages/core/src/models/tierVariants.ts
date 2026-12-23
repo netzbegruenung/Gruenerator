@@ -94,3 +94,35 @@ export function tierOfLaneId(id: string): string {
   const colon = id.indexOf(':');
   return colon === -1 ? id : id.slice(0, colon);
 }
+
+/** Die Lane, die „Ausgewogen“ (`auto`) oder eine leere Wahl beantwortet. */
+function answeringLane(laneId: string | null | undefined): string {
+  return !laneId || laneId === 'auto' ? 'gruenerator-medium' : laneId;
+}
+
+/**
+ * Unter welchem Schlüssel die Nachdenk-Einstellung eines Modells steht
+ * (`profiles.user_defaults.chat.reasoning`, F0): `<stufe>:<variante>`, auch für
+ * die Voreinstellung der Stufe (die als bloße Stufe läuft, siehe
+ * `tierVariantLaneId`); eine Stufe ohne Varianten (Panda, Test) heißt wie sie
+ * selbst.
+ */
+export function reasoningKeyOf(laneId: string | null | undefined): string {
+  const lane = answeringLane(laneId);
+  return hasTierVariants(lane) ? `${lane}:${TIER_VARIANTS[lane][0].id}` : lane;
+}
+
+/**
+ * Lanes ohne Nachdenken, egal was gespeichert ist: Speed soll sofort antworten,
+ * Bienenelfe (auch hinter „Test“) denkt sonst über Kleinigkeiten bis an die
+ * Frist (19.12.2026, Sharepic-Entwurf: 30–40k Zeichen).
+ */
+export function laneNeverThinks(laneId: string | null | undefined): boolean {
+  const lane = answeringLane(laneId);
+  const tier = tierOfLaneId(lane);
+  return (
+    tier === 'gruenerator-speed' ||
+    tier === 'gruenerator-test' ||
+    lane === 'gruenerator-small:bienenelfe'
+  );
+}

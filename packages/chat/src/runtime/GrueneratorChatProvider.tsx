@@ -5,7 +5,10 @@ import { type TextModelId } from '@gruenerator/shared/models';
 import { type ReactNode, lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 
 import { type ChatNavigateOptions } from '../context/ChatNavigationContext';
-import { ModelPreferencesProvider } from '../context/ModelPreferencesContext';
+import {
+  ModelPreferencesProvider,
+  type ReasoningSettings,
+} from '../context/ModelPreferencesContext';
 import { useChatConfigStore, type ChatConfig } from '../stores/chatConfigStore';
 
 import { type ExternalThreadEntry } from './GrueneratorThreadListAdapter';
@@ -63,6 +66,8 @@ interface GrueneratorChatProviderProps {
   onExternalThreadClick?: (externalId: string) => void;
   activePath?: string;
   enabledModelIds?: ReadonlySet<TextModelId> | null;
+  /** „Nachdenken“ je Modell aus dem Konto; ohne den Wert fehlt die Zeile im Modellwähler. */
+  reasoningSettings?: ReasoningSettings | null;
   /**
    * DOM id of the slot the global thread-list portal renders into. When set, the
    * runtime renders the thread list itself (inside AssistantRuntimeProvider), so
@@ -91,6 +96,7 @@ export function GrueneratorChatProvider({
   onExternalThreadClick,
   activePath,
   enabledModelIds,
+  reasoningSettings,
   threadListPortalSlotId,
   onNavigate,
 }: GrueneratorChatProviderProps) {
@@ -145,7 +151,10 @@ export function GrueneratorChatProvider({
 
   if (!userId) {
     return (
-      <ModelPreferencesProvider enabledModelIds={enabledModelIds}>
+      <ModelPreferencesProvider
+        enabledModelIds={enabledModelIds}
+        reasoningSettings={reasoningSettings}
+      >
         {children}
       </ModelPreferencesProvider>
     );
@@ -157,7 +166,10 @@ export function GrueneratorChatProvider({
   // re-suspends. Runtime-dependent chrome (the thread-list portal) is rendered
   // INSIDE the runtime via threadListPortalSlotId, never as fallback children.
   return (
-    <ModelPreferencesProvider enabledModelIds={enabledModelIds}>
+    <ModelPreferencesProvider
+      enabledModelIds={enabledModelIds}
+      reasoningSettings={reasoningSettings}
+    >
       <Suspense fallback={children}>
         <GrueneratorChatRuntimeProvider
           userId={userId}

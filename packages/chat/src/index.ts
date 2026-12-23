@@ -94,6 +94,12 @@ export {
   type ModelAnimalFigure,
   type ModelAnimalId,
 } from './lib/modelAnimals';
+export {
+  REASONING_LEVELS,
+  reasoningForModel,
+  type ReasoningLevel,
+  type SavedModelSettings,
+} from './lib/reasoningLevels';
 
 // Notebook retrieval depth — shared registry for the notebook page's tier control
 export {
@@ -761,3 +767,4 @@ export {
 
 // Chat → studio handoff of a post into a Sharepic-Vorlage (/studio/vorlage/:id)
 export { stashVorlageBeitrag, takeVorlageBeitrag } from './lib/vorlageBeitragHandoff';
+export type { ReasoningSettings } from './context/ModelPreferencesContext';
