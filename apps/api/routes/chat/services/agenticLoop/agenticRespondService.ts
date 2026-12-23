@@ -706,11 +706,13 @@ export async function streamAgenticResponse(
       // `promptCacheKey` keeps the thread's turns on one Mistral prompt cache
       // (cached input is billed at 10 %). Ignored by every non-Mistral client.
       ...(mistralOptions != null && { providerOptions: { mistral: mistralOptions } }),
-      // The person chose „Gründlich“: `meliousFetch` keeps an explicit effort.
+      // The person chose „Gründlich“ or „Maximal“: `meliousFetch` keeps an explicit effort.
       // The thinking stays invisible here (the chat-completions parser does not
       // read `reasoning_content`) and costs about 4 s per step.
-      ...(finalState.reasoningPreference === 'on' &&
-        resolution.reasoningEffort === 'on' && { reasoning: 'medium' as const }),
+      ...(finalState.reasoningPreference === resolution.reasoningEffort &&
+        resolution.reasoningEffort !== 'off' && {
+          reasoning: resolution.reasoningEffort === 'max' ? ('high' as const) : ('medium' as const),
+        }),
       abortSignal,
       ensureOwedTools,
       forceFinish: () =>

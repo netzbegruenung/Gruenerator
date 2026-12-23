@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { type ModelAnimal } from '../../../lib/modelAnimals';
-import { REASONING_LEVELS } from '../../../lib/reasoningLevels';
 
 import { AnimalWindow } from './AnimalWindow';
 import { PickerTrigger } from './PickerTrigger';
@@ -169,7 +168,7 @@ export function AnimalSheet({ choices, current, onPick, reasoning }: AnimalPicke
                     <span className="sr-only">Zurück von</span> Nachdenken
                   </button>
                   <div role="group" aria-label="Nachdenken">
-                    {REASONING_LEVELS.map((l) => (
+                    {reasoning.levels.map((l) => (
                       <button
                         key={l.value}
                         type="button"

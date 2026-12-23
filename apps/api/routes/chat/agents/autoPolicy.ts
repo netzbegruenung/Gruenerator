@@ -45,11 +45,12 @@ import { getPipelineAgent } from './pipelines/index.js';
 import type { AutoRoutingHint, SearchIntent } from '@gruenerator/contracts';
 
 /**
- * Whether the turn thinks. Two values because every lane the resolver can
- * return is binary on the wire (#5494):
- *   - Mistral: `@ai-sdk/mistral` accepts `reasoningEffort` 'high' | 'none' only
- *     (anything else is a ZodError). Mistral 5 thinks a little even at `none`,
- *     which `MISTRAL_LOWEST_REASONING` writes as `low` on the wire.
+ * Whether the turn thinks. The policy only decides `off` or `on`; `max` comes
+ * from the person's setting alone, on lanes with a real step above `on`
+ * (`laneHasMaxReasoning`). On the wire:
+ *   - Mistral 5: `low` (written for `off` by `MISTRAL_LOWEST_REASONING`),
+ *     `high` for `on`, `max` for `max`.
+ *   - Inkling, DeepSeek: `none`, `medium`, `high`.
  *   - Gemma on Melious: low/medium/high produced the same 380–590 reasoning
  *     tokens (measured 09.11.2026), so only on/off is real.
  *   - Gemma on Cortecs: `chat_template_kwargs.enable_thinking`, a boolean.
@@ -68,6 +69,9 @@ import type { AutoRoutingHint, SearchIntent } from '@gruenerator/contracts';
  *     in `resolveModel`).
  */
 export type ReasoningSetting = 'off' | 'on';
+
+/** What a lane is told: the policy's answer, or the person's „Maximal“. */
+export type ReasoningEffort = ReasoningSetting | 'max';
 
 export type Complexity = 'simple' | 'moderate' | 'complex';
 

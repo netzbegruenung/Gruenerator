@@ -318,6 +318,22 @@ describe('resolveModel', () => {
     expect(editing.reasoningEffort).toBe('on');
   });
 
+  it('grades the reasoning of a Klein selection like auto does', async () => {
+    mockResolveModelTuple.mockResolvedValue({ provider: 'melious', model: 'gemma-4-31b:eco' });
+    const direct = await resolveModel(agentConfig, 'gruenerator-small', 'req_test', {
+      intent: 'direct',
+      complexity: 'simple',
+    });
+    expect(direct.reasoningEffort).toBe('off');
+
+    const thorough = await resolveModel(agentConfig, 'gruenerator-small', 'req_test', {
+      intent: 'direct',
+      complexity: 'simple',
+      reasoningPreference: 'on',
+    });
+    expect(thorough.reasoningEffort).toBe('on');
+  });
+
   it('never thinks on a Speed selection, whatever the task', async () => {
     mockResolveModelTuple.mockResolvedValue({ provider: 'mistral', model: 'mistral-5-nano' });
     const resolution = await resolveModel(agentConfig, 'gruenerator-speed', 'req_test', {
@@ -368,6 +384,24 @@ describe('resolveModel', () => {
         reasoningPreference: 'on',
       });
       expect(resolution.reasoningEffort).toBe('off');
+    });
+
+    it("'max' reaches only the lanes with a step above 'on'", async () => {
+      mockResolveModelTuple.mockResolvedValue({ provider: 'mistral', model: 'mistral-5-flash' });
+      for (const [lane, setting] of [
+        ['gruenerator-ultra', 'max'],
+        ['gruenerator-ultra:inkling-small', 'max'],
+        ['gruenerator-panda', 'max'],
+        ['gruenerator-small', 'off'],
+        ['auto', 'off'],
+        ['gruenerator-speed', 'off'],
+      ]) {
+        const resolution = await resolveModel(agentConfig, lane, 'req_test', {
+          intent: 'direct',
+          reasoningPreference: 'max',
+        });
+        expect(resolution.reasoningEffort, lane).toBe(setting);
+      }
     });
 
     it("'off' silences an explicit selection that thinks by default", async () => {
