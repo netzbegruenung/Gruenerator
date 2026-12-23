@@ -170,7 +170,7 @@ overrides:
   '@types/react': 19.3.0
   '@types/react-dom': ^19.3.0
   '@hocuspocus/provider': ^4.9.0
-  '@base-ui/react': ~1.9.0
+  '@base-ui/react': ~1.10.0
   '@blocknote/shadcn>@base-ui/react': 1.6.0
   y-prosemirror: ^1.3.7
   diff: '>=5.2.2'
@@ -287,32 +287,32 @@ overrides:
   '@blocknote/xl-odt-exporter': ^0.58.0
   '@assistant-ui/core': ^0.3.43
   '@assistant-ui/store': ^0.3.26
-  '@assistant-ui/react': ^0.15.42
+  '@assistant-ui/react': ^0.15.43
   '@assistant-ui/tap': ^0.9.29
   '@assistant-ui/react-markdown': ^0.14.29
   '@assistant-ui/react-streamdown': ^0.3.26
   '@assistant-ui/react-native': 0.1.53
   assistant-stream: ^0.3.62
   assistant-cloud: ^0.3.3
-  '@tiptap/core': ^3.35.2
-  '@tiptap/extension-bold': ^3.35.2
-  '@tiptap/extension-code': ^3.35.2
-  '@tiptap/extension-collaboration': ^3.35.2
-  '@tiptap/extension-document': ^3.35.2
-  '@tiptap/extension-hard-break': ^3.35.2
-  '@tiptap/extension-heading': ^3.35.2
-  '@tiptap/extension-image': ^3.35.2
-  '@tiptap/extension-italic': ^3.35.2
-  '@tiptap/extension-list': ^3.35.2
-  '@tiptap/extension-paragraph': ^3.35.2
-  '@tiptap/extension-strike': ^3.35.2
-  '@tiptap/extension-table': ^3.35.2
-  '@tiptap/extension-text': ^3.35.2
-  '@tiptap/extension-underline': ^3.35.2
-  '@tiptap/extensions': ^3.35.2
-  '@tiptap/pm': ^3.35.2
-  '@tiptap/react': ^3.35.2
-  '@tiptap/static-renderer': ^3.35.2
+  '@tiptap/core': ^3.35.3
+  '@tiptap/extension-bold': ^3.35.3
+  '@tiptap/extension-code': ^3.35.3
+  '@tiptap/extension-collaboration': ^3.35.3
+  '@tiptap/extension-document': ^3.35.3
+  '@tiptap/extension-hard-break': ^3.35.3
+  '@tiptap/extension-heading': ^3.35.3
+  '@tiptap/extension-image': ^3.35.3
+  '@tiptap/extension-italic': ^3.35.3
+  '@tiptap/extension-list': ^3.35.3
+  '@tiptap/extension-paragraph': ^3.35.3
+  '@tiptap/extension-strike': ^3.35.3
+  '@tiptap/extension-table': ^3.35.3
+  '@tiptap/extension-text': ^3.35.3
+  '@tiptap/extension-underline': ^3.35.3
+  '@tiptap/extensions': ^3.35.3
+  '@tiptap/pm': ^3.35.3
+  '@tiptap/react': ^3.35.3
+  '@tiptap/static-renderer': ^3.35.3
   '@babel/core': 7.29.13
 
 patchedDependencies:
@@ -762,7 +762,7 @@ importers:
   apps/gruen-o-mat:
     dependencies:
       '@assistant-ui/react':
-        specifier: ^0.15.42
+        specifier: ^0.15.43
         version: 0.15.43(@opentelemetry/api@1.9.1)(@opentelemetry/exporter-trace-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(ai@7.0.130(zod@4.6.7))(immer@11.2.15)(ioredis@5.11.1(supports-color@11.0.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(redis@5.12.1(@opentelemetry/api@1.9.1))(use-sync-external-store@1.6.0(react@19.3.0))
       '@gruenerator/chat':
         specifier: workspace:*
@@ -1169,7 +1169,7 @@ importers:
   apps/web:
     dependencies:
       '@assistant-ui/react':
-        specifier: ^0.15.42
+        specifier: ^0.15.43
         version: 0.15.43(@opentelemetry/api@1.9.1)(@opentelemetry/exporter-trace-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(ai@7.1.5(zod@4.6.7))(immer@11.2.15)(ioredis@5.11.1(supports-color@11.0.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(redis@5.12.1(@opentelemetry/api@1.9.1))(use-sync-external-store@1.6.0(react@19.3.0))
       '@blocknote/core':
         specifier: ^0.58.0
@@ -1280,13 +1280,13 @@ importers:
         specifier: ^2.14.1
         version: 2.14.1
       '@tiptap/extensions':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3)
       '@tiptap/markdown':
         specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3)
       '@tiptap/react':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@floating-ui/dom@1.8.0)(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@tiptap/starter-kit':
         specifier: ^3.35.3
@@ -1618,19 +1618,19 @@ importers:
         specifier: ^5.108.4
         version: 5.108.9(@types/react@19.3.0)(react@19.3.0)
       '@tiptap/core':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/pm@3.35.3)
       '@tiptap/extension-document':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/extension-paragraph':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/extension-text':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/pm':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3
       fflate:
         specifier: ^0.8.4
@@ -1724,7 +1724,7 @@ importers:
         specifier: ^0.3.43
         version: 0.3.43(@assistant-ui/store@0.3.26(@assistant-ui/tap@0.9.29(@types/react@19.3.0)(react@19.3.0))(@types/react@19.3.0)(react@19.3.0))(@assistant-ui/tap@0.9.29(@types/react@19.3.0)(react@19.3.0))(@opentelemetry/api@1.9.1)(@opentelemetry/exporter-trace-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@types/react@19.3.0)(ai@7.0.130(zod@4.6.7))(ioredis@5.11.1(supports-color@11.0.0))(react@19.3.0)(redis@5.12.1(@opentelemetry/api@1.9.1))
       '@assistant-ui/react':
-        specifier: ^0.15.42
+        specifier: ^0.15.43
         version: 0.15.43(@opentelemetry/api@1.9.1)(@opentelemetry/exporter-trace-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(ai@7.0.130(zod@4.6.7))(immer@11.2.15)(ioredis@5.11.1(supports-color@11.0.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(redis@5.12.1(@opentelemetry/api@1.9.1))(use-sync-external-store@1.6.0(react@19.3.0))
       '@assistant-ui/react-markdown':
         specifier: ^0.14.29
@@ -1918,49 +1918,49 @@ importers:
         specifier: workspace:*
         version: link:../core
       '@tiptap/core':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/pm@3.35.3)
       '@tiptap/extension-bold':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/extension-document':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/extension-hard-break':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/extension-heading':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/extension-image':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/extension-italic':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/extension-link':
         specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3)
       '@tiptap/extension-list':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3)
       '@tiptap/extension-paragraph':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/extension-table':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3)
       '@tiptap/extension-text':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/extension-underline':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/pm':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3
       '@tiptap/static-renderer':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@ts-rest/core':
         specifier: ^3.52.1
@@ -2042,7 +2042,7 @@ importers:
         specifier: ^5.108.4
         version: 5.108.9(@types/react@19.3.0)(react@19.3.0)
       '@tiptap/core':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/pm@3.35.3)
       ai:
         specifier: ^7.1.4
@@ -2166,13 +2166,13 @@ importers:
         specifier: ^5.108.4
         version: 5.108.9(@types/react@19.3.0)(react@19.3.0)
       '@tiptap/extension-collaboration':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3)(@tiptap/y-tiptap@3.0.9(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.4)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33)
       '@tiptap/pm':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3
       '@tiptap/react':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@floating-ui/dom@1.8.0)(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       katex:
         specifier: ^0.19.0
@@ -2454,22 +2454,22 @@ importers:
         specifier: ^5.108.4
         version: 5.108.9(@types/react@19.3.0)(react@19.3.0)
       '@tiptap/core':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/pm@3.35.3)
       '@tiptap/extension-collaboration':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3)(@tiptap/y-tiptap@3.0.9(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.4)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33)
       '@tiptap/extension-list':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3)
       '@tiptap/extensions':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3)
       '@tiptap/pm':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3
       '@tiptap/react':
-        specifier: ^3.35.2
+        specifier: ^3.35.3
         version: 3.35.3(@floating-ui/dom@1.8.0)(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       axios:
         specifier: '>=1.21.1'
@@ -2588,8 +2588,8 @@ importers:
   packages/ui:
     dependencies:
       '@base-ui/react':
-        specifier: ~1.9.0
-        version: 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        specifier: ~1.10.0
+        version: 1.10.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       blurhash:
         specifier: ^2.0.5
         version: 2.0.5
@@ -2664,7 +2664,7 @@ importers:
         specifier: ^0.3.43
         version: 0.3.43(@assistant-ui/store@0.3.26(@assistant-ui/tap@0.9.29(@types/react@19.3.0)(react@19.3.0))(@types/react@19.3.0)(react@19.3.0))(@assistant-ui/tap@0.9.29(@types/react@19.3.0)(react@19.3.0))(@opentelemetry/api@1.9.1)(@opentelemetry/exporter-trace-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@types/react@19.3.0)(ai@7.0.130(zod@4.6.7))(ioredis@5.11.1(supports-color@11.0.0))(react@19.3.0)(redis@5.12.1(@opentelemetry/api@1.9.1))
       '@assistant-ui/react':
-        specifier: ^0.15.42
+        specifier: ^0.15.43
         version: 0.15.43(@opentelemetry/api@1.9.1)(@opentelemetry/exporter-trace-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(ai@7.0.130(zod@4.6.7))(immer@11.2.15)(ioredis@5.11.1(supports-color@11.0.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(redis@5.12.1(@opentelemetry/api@1.9.1))(use-sync-external-store@1.6.0(react@19.3.0))
       '@gruenerator/shared':
         specifier: workspace:*
@@ -3117,7 +3117,7 @@ packages:
   '@assistant-ui/react-markdown@0.14.29':
     resolution: {integrity: sha512-O9BphxFlMcQN6S2692HA66e6fjBdkEKxM4XLLXUtg+78YPRj/E532v51IJaVCfHPPI6eKCEQiqzcrzytaj3lUw==}
     peerDependencies:
-      '@assistant-ui/react': ^0.15.42
+      '@assistant-ui/react': ^0.15.43
       '@types/react': 19.3.0
       react: ^18 || ^19
     peerDependenciesMeta:
@@ -3137,7 +3137,7 @@ packages:
   '@assistant-ui/react-streamdown@0.3.26':
     resolution: {integrity: sha512-/+0eMRAj/gxFuzKiXdddXvHBvn5NFYGRTAc1MNMZRve3h4lG4AwU1MdznoFpkkHHBtcU3U5sBJucOTYWUBwr7w==}
     peerDependencies:
-      '@assistant-ui/react': ^0.15.42
+      '@assistant-ui/react': ^0.15.43
       '@streamdown/cjk': ^1.0.0
       '@streamdown/code': ^1.0.0 || ^2.0.0
       '@streamdown/math': ^1.0.0
@@ -3906,9 +3906,8 @@ packages:
   '@bacons/xcode@1.0.0-alpha.32':
     resolution: {integrity: sha512-OGpH7+yMbWC2cgYZon5B+VVadH9HsB2V/abtEiplA65XnSuV4GAYAVixOCDc5k182WkfoakfdM0zW6U9cbcsbw==}
 
-  '@base-ui/react@1.6.0':
-    resolution: {integrity: sha512-/jzjTWJYXhRFO45Bev9lc3cHbmjzCMpUqbMZ2AgKy/z25mY9B6shGSNcXcjQar9n5doM0KYW1W8fcFv2jZBuMw==}
-    engines: {node: '>=14.0.0'}
+  '@base-ui/react@1.10.0':
+    resolution: {integrity: sha512-2Q9d8oJc8kLosXENpQrEknEKWq21CRn/Ow9IPR1JeCWryZAse3mnfzLnKIhH4qbePSenfFP8rUuSG8lhCknBBg==}
     peerDependencies:
       '@date-fns/tz': ^1.2.0
       '@types/react': 19.3.0
@@ -3923,8 +3922,8 @@ packages:
       date-fns:
         optional: true
 
-  '@base-ui/react@1.9.0':
-    resolution: {integrity: sha512-S8CSYosASBKtpL8SWUfS78rFElfLijiCgA7oHOK22jCJ95FULsYyKwBNFOgudt0RA+/7yNc7F81bOvQnRgbBiQ==}
+  '@base-ui/react@1.6.0':
+    resolution: {integrity: sha512-/jzjTWJYXhRFO45Bev9lc3cHbmjzCMpUqbMZ2AgKy/z25mY9B6shGSNcXcjQar9n5doM0KYW1W8fcFv2jZBuMw==}
     engines: {node: '>=14.0.0'}
     peerDependencies:
       '@date-fns/tz': ^1.2.0
@@ -3950,8 +3949,8 @@ packages:
       '@types/react':
         optional: true
 
-  '@base-ui/utils@0.5.0':
-    resolution: {integrity: sha512-dYGGcEttjkYiMoa5nHm8vLaJ2UcuTWxo3BFAwOYXeRg/q7UVVvA6cacEIXEs3FgBfK1CGtW1ptElqs7wsx+t9A==}
+  '@base-ui/utils@0.6.0':
+    resolution: {integrity: sha512-zLmpsv3so/UFg9AwCFWKUHKQFwltkotaozIlfOYgSqlyIwTyaMwHijpcLZicXcuxiz5hxeeIVBA4IGjoRQ/vhQ==}
     peerDependencies:
       '@types/react': 19.3.0
       react: ^17 || ^18 || ^19
@@ -9795,161 +9794,161 @@ packages:
   '@tiptap/core@3.35.3':
     resolution: {integrity: sha512-19yPUOZOP9lw3Jyok97qTHFM4mFgan7RoNmT8HXo4aPiH66opOzTSPDMwKhCkUBnDuS5/GEH9kjD8E8AFThXRQ==}
     peerDependencies:
-      '@tiptap/pm': ^3.35.2
+      '@tiptap/pm': ^3.35.3
 
   '@tiptap/extension-blockquote@3.35.3':
     resolution: {integrity: sha512-qkdphFSgYENgiBF1o8YQ514b70v7Dj5DC7eZXInnkxORl76iKBc0Oz2/Hqj3JfLsAJR1dqwVRAwo/s5j6P26LA==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
-      '@tiptap/pm': ^3.35.2
+      '@tiptap/core': ^3.35.3
+      '@tiptap/pm': ^3.35.3
 
   '@tiptap/extension-bold@3.35.3':
     resolution: {integrity: sha512-462Ltz2x7UarED5Zr+mKc4oa4Jk6UrPsPdjvv0RrnhGwvIc76cLULMojZFfuagPXeIGjAGV5boRWmeSVNr1ggA==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
+      '@tiptap/core': ^3.35.3
 
   '@tiptap/extension-bubble-menu@3.35.3':
     resolution: {integrity: sha512-U7PSIwF7g/S/IjaxffPixFXch5amy0vrusM8E8Mb4hjJeLbT/ONv0R3Q+rj+3Woql7wcD6DE3kAAM/gY1jwM3A==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
-      '@tiptap/pm': ^3.35.2
+      '@tiptap/core': ^3.35.3
+      '@tiptap/pm': ^3.35.3
 
   '@tiptap/extension-bullet-list@3.35.3':
     resolution: {integrity: sha512-BAFJVagHT/SOLi/7qWQCpS6urOD3+ZvccKVOZ7YEBD9bmYE8MqtRDCu274J/WefTxHtiM1NzmHICnA/OFyFevg==}
     peerDependencies:
-      '@tiptap/extension-list': ^3.35.2
+      '@tiptap/extension-list': ^3.35.3
 
   '@tiptap/extension-code-block@3.35.3':
     resolution: {integrity: sha512-jRv53z5KjR9OvQSLMhBWGmYcSasAU2DIGCH3B0mAl/YR7dfvooo2djrbbsaV5w2X2uQGge61sXMYsVgseBgP8w==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
-      '@tiptap/pm': ^3.35.2
+      '@tiptap/core': ^3.35.3
+      '@tiptap/pm': ^3.35.3
 
-  '@tiptap/extension-code@3.35.2':
-    resolution: {integrity: sha512-Sho3xUIXIisthI5IoGG03HaX1x0yHhKw4VjM5xW7CWogOWqrHA+2WKBSckgB9VT5nE93NCfeJINGfNrorg0iaA==}
+  '@tiptap/extension-code@3.35.3':
+    resolution: {integrity: sha512-EHo7wJ0Jlzf/4pmBRtzB22F2cPshuzinZdIwPaezUq+em7JWLDjHewYH2tKg+nyph5QvrBLBrz1OjYt4SVMVjQ==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
+      '@tiptap/core': ^3.35.3
 
   '@tiptap/extension-collaboration@3.35.3':
     resolution: {integrity: sha512-DjRGttpt7ALjV2Nee/7YNniRWcqe4884uE9G9mzeZIok3Sc2jzAxpcxwJTjkDsfr5dH89UsHO3uP7lorPRRKXQ==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
-      '@tiptap/pm': ^3.35.2
+      '@tiptap/core': ^3.35.3
+      '@tiptap/pm': ^3.35.3
       '@tiptap/y-tiptap': ^3.0.7
       yjs: ^13
 
   '@tiptap/extension-document@3.35.3':
     resolution: {integrity: sha512-vfWnaRDLfMWyc4L4FeqN9zsbXIXkUVnlpMzJ4bWuwS/awYveYIO1XIMxwpcRNHSdCyfc5DxNcIN1lS5Cny+Vhw==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
+      '@tiptap/core': ^3.35.3
 
   '@tiptap/extension-dropcursor@3.35.3':
     resolution: {integrity: sha512-H8LJSLc/ytGH50Dv09hYILe6Dbjkw2lqtgA89SPodS8MFcZhfESWF7vS/ymxYU8bYl53o3/jrCLaO+hC9hz+fQ==}
     peerDependencies:
-      '@tiptap/extensions': ^3.35.2
+      '@tiptap/extensions': ^3.35.3
 
   '@tiptap/extension-floating-menu@3.35.3':
     resolution: {integrity: sha512-Lu8Y91DPQ8VwuoGmyB3eNOFRQVKEBNoIN+oEjLtCgp/FwYbredTpWxYRFUYTpWP5gdyd2dSPBO9v5slE25Ly0w==}
     peerDependencies:
       '@floating-ui/dom': ^1.0.0
-      '@tiptap/core': ^3.35.2
-      '@tiptap/pm': ^3.35.2
+      '@tiptap/core': ^3.35.3
+      '@tiptap/pm': ^3.35.3
 
   '@tiptap/extension-gapcursor@3.35.3':
     resolution: {integrity: sha512-IJFgGC8P+VYa9e2gawTJmoK477GGQPkCeSQg7LGiamK4NHsmRlu/T6qKeeFxpm6r3wmReZGAb19mDhn0t58h6Q==}
     peerDependencies:
-      '@tiptap/extensions': ^3.35.2
+      '@tiptap/extensions': ^3.35.3
 
   '@tiptap/extension-hard-break@3.35.3':
     resolution: {integrity: sha512-P/v1e305qLrpDjMlT+p3SiapSfC4Kf9cdvytga+du5IE6QNNu1BvpYCjoPzn2+a/nbOIsGMGWLRA9ccTw1FKLQ==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
+      '@tiptap/core': ^3.35.3
 
   '@tiptap/extension-heading@3.35.3':
     resolution: {integrity: sha512-Uxnnt2k0yDU+n7t7Ir9ph3qqFmEIAskJTwNc4e4iB3RjxRMuv+Jcc304YIZW8LXXT68v78VA9uq94qKK1QpEAw==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
+      '@tiptap/core': ^3.35.3
 
   '@tiptap/extension-horizontal-rule@3.35.3':
     resolution: {integrity: sha512-UVbduWvA3tqhu/fQqHrfEG8VrC9YxhKXj5tZjHM/hxhL2kCNEajP3l25KW5BL80Tb3JK5wf+83Jtv9zWGo2BjA==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
-      '@tiptap/pm': ^3.35.2
+      '@tiptap/core': ^3.35.3
+      '@tiptap/pm': ^3.35.3
 
   '@tiptap/extension-image@3.35.3':
     resolution: {integrity: sha512-7nEwvMGTmLEkhTHP0SVLhL8e8uS0VIFjbNcE6YUhif96tOS95AVYitlyqBb0LB7Inl8f7Juhm6hzSTvZr5c3+g==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
+      '@tiptap/core': ^3.35.3
 
   '@tiptap/extension-italic@3.35.3':
     resolution: {integrity: sha512-22dQ/mK6wa81lICPfJnd8XRXjZUix+uZDrOo7B6eg3G9enuPbwEhXVvKr97vcN25Fqa1XitV6L4KgpMnEsKkXQ==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
+      '@tiptap/core': ^3.35.3
 
   '@tiptap/extension-link@3.35.3':
     resolution: {integrity: sha512-Yb9l2EqH0Mu475m/bvnUVBWXo/ZQrmi3ZAco0jAOlVflwZ03/XHIQs3i5n43UUufuYSAyiiKdYDYy02tiQ0JoQ==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
-      '@tiptap/pm': ^3.35.2
+      '@tiptap/core': ^3.35.3
+      '@tiptap/pm': ^3.35.3
 
   '@tiptap/extension-list-item@3.35.3':
     resolution: {integrity: sha512-2oPpCjmjjEwZBP6TQCQkws7BIEFILoH16E1c8q9ngTTAq34Vo5p1USi/MMM4Kp4tI6K+97GDXgQOEb89x7YO9A==}
     peerDependencies:
-      '@tiptap/extension-list': ^3.35.2
+      '@tiptap/extension-list': ^3.35.3
 
   '@tiptap/extension-list-keymap@3.35.3':
     resolution: {integrity: sha512-9woalZJOHSyD+Zpe9UD7VjxTgmFdyMhsC6TnaHLkNqJnL/Mmp7wt1WkjJE82HXQzElBSQKuzcp3wtVXMUC/9JQ==}
     peerDependencies:
-      '@tiptap/extension-list': ^3.35.2
+      '@tiptap/extension-list': ^3.35.3
 
   '@tiptap/extension-list@3.35.3':
     resolution: {integrity: sha512-+RbNb7rUN6lPBQSudFlTlCjr+uY0aWF37mnCRBQ6hKmHW/k5zUZzXmOBOu/nPnSUSpJyMVR6aHBkBC0tU6E6PA==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
-      '@tiptap/pm': ^3.35.2
+      '@tiptap/core': ^3.35.3
+      '@tiptap/pm': ^3.35.3
 
   '@tiptap/extension-ordered-list@3.35.3':
     resolution: {integrity: sha512-GPU2HCYJgH+HwcMwX2AVMlKwZQi9tmT8HGI0kohAcF3rEDX0mKOSQX0MWGljJDyYV9YFpw/hYD77Zjof62DqDg==}
     peerDependencies:
-      '@tiptap/extension-list': ^3.35.2
+      '@tiptap/extension-list': ^3.35.3
 
   '@tiptap/extension-paragraph@3.35.3':
     resolution: {integrity: sha512-k1WtcSDCNqnSI2ceuIaXdnQqirQ/My4bajCfynVKL1Jpjr4Tm0Wk/C9+ul7yQeolcr1nYJRAXp3Dyh9q3HX8Ew==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
+      '@tiptap/core': ^3.35.3
 
-  '@tiptap/extension-strike@3.35.2':
-    resolution: {integrity: sha512-lDdhjOIUuCEYbSEZp6O0IbqI7N0HXTlY4ttFCB93u8z1hEBdyv0AF0UIJ9YDYHecpgxT5g80nEdcpr4hF9vp1w==}
+  '@tiptap/extension-strike@3.35.3':
+    resolution: {integrity: sha512-w+sAF+0DKTTYpigcSysjCeZ6/aw6RLexIybp9NUJg/hKugOU5Xb05ZpeUyFCWl1OkZICsqkTPPnL/kTmNtKhnA==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
+      '@tiptap/core': ^3.35.3
 
   '@tiptap/extension-table@3.35.3':
     resolution: {integrity: sha512-4egBl/+g5c3+QVNtH0r2X+U6WflDEEB/Or0FDs+48JXa4zwUi0wL+108y6gPHqYYZz5FyWop1Kg8NmaFOkC9qg==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
-      '@tiptap/pm': ^3.35.2
+      '@tiptap/core': ^3.35.3
+      '@tiptap/pm': ^3.35.3
 
   '@tiptap/extension-text@3.35.3':
     resolution: {integrity: sha512-WpF8yYta1vI1S7EooFEbfh1A+OMmxfnLBogVOg0oMpvdF7joxikUb0RdMQ7A20tiFTERvzdhPx9irPXMSFvr6g==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
+      '@tiptap/core': ^3.35.3
 
   '@tiptap/extension-underline@3.35.3':
     resolution: {integrity: sha512-1lP5TZil1Kbf4PmHYFKgKdCt0HguHUxaDtOot7IFJp5SY1iuyVowuamvx2EwAdSU+QYt3AzW6xK8JmaDFYPCMg==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
+      '@tiptap/core': ^3.35.3
 
   '@tiptap/extensions@3.35.3':
     resolution: {integrity: sha512-BE1WnssGBAmpRmJjsigauAImV29TQu8Fm9ovZrQv9MFLCg894Tefc7kPanhCvHfKm/gAP1ulHh7erynynCYgsw==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
-      '@tiptap/pm': ^3.35.2
+      '@tiptap/core': ^3.35.3
+      '@tiptap/pm': ^3.35.3
 
   '@tiptap/markdown@3.35.3':
     resolution: {integrity: sha512-rnNin+LBMgZBk1mT3iQ9SLs9K7NK7X704iq1YTkLLJ/wDQsSiShBv0ZO8L9JLt1BEnO0fRZcTc3imZllEpyjNg==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
-      '@tiptap/pm': ^3.35.2
+      '@tiptap/core': ^3.35.3
+      '@tiptap/pm': ^3.35.3
 
   '@tiptap/pm@3.35.3':
     resolution: {integrity: sha512-4zKEl6cjLywBCx0cgoEIswka2DzSFJLdYITWdcuGFJGo+kgIt+FqVaNgN/IUesW9Qbfl669JNEdELKsbzFwaHg==}
@@ -9957,8 +9956,8 @@ packages:
   '@tiptap/react@3.35.3':
     resolution: {integrity: sha512-PQ8bCpfEddvU9rbJG24N9Pr0ijOV8vsh2Qm2qvOSO9Ppn8DxWrmLzCNI5HqYVv/anjPrOQZ5cCbnwHs7XTsbdA==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
-      '@tiptap/pm': ^3.35.2
+      '@tiptap/core': ^3.35.3
+      '@tiptap/pm': ^3.35.3
       '@types/react': 19.3.0
       '@types/react-dom': ^19.3.0
       react: ^17.0.0 || ^18.0.0 || ^19.0.0
@@ -9970,8 +9969,8 @@ packages:
   '@tiptap/static-renderer@3.35.3':
     resolution: {integrity: sha512-G1dlm1+eFZ+aoYlaTajpNiHbs2jzYQxHddubmKrXR9xLstiHq+Fa/h/1yCWQ++kmHSqgWVM3LrZPv0juXI+mEg==}
     peerDependencies:
-      '@tiptap/core': ^3.35.2
-      '@tiptap/pm': ^3.35.2
+      '@tiptap/core': ^3.35.3
+      '@tiptap/pm': ^3.35.3
       '@types/react': 19.3.0
       react: ^17.0.0 || ^18.0.0 || ^19.0.0
       react-dom: ^17.0.0 || ^18.0.0 || ^19.0.0
@@ -21430,10 +21429,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@base-ui/react@1.6.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@base-ui/react@1.10.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@babel/runtime': 7.29.7
-      '@base-ui/utils': 0.3.1(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@base-ui/utils': 0.6.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@floating-ui/react-dom': 2.1.9(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@floating-ui/utils': 0.2.12
       react: 19.3.0
@@ -21444,10 +21443,10 @@ snapshots:
       '@types/react': 19.3.0
       date-fns: 4.4.0
 
-  '@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@base-ui/react@1.6.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@babel/runtime': 7.29.7
-      '@base-ui/utils': 0.5.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@base-ui/utils': 0.3.1(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@floating-ui/react-dom': 2.1.9(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@floating-ui/utils': 0.2.12
       react: 19.3.0
@@ -21469,7 +21468,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.0
 
-  '@base-ui/utils@0.5.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@base-ui/utils@0.6.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@babel/runtime': 7.29.7
       '@floating-ui/utils': 0.2.12
@@ -21618,9 +21617,9 @@ snapshots:
       '@shikijs/types': 4.6.1
       '@tiptap/core': 3.35.3(@tiptap/pm@3.35.3)
       '@tiptap/extension-bold': 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
-      '@tiptap/extension-code': 3.35.2(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
+      '@tiptap/extension-code': 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/extension-italic': 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
-      '@tiptap/extension-strike': 3.35.2(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
+      '@tiptap/extension-strike': 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/extension-text': 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/extension-underline': 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/extensions': 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3)
@@ -28822,7 +28821,7 @@ snapshots:
       '@tiptap/core': 3.35.3(@tiptap/pm@3.35.3)
       '@tiptap/pm': 3.35.3
 
-  '@tiptap/extension-code@3.35.2(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))':
+  '@tiptap/extension-code@3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))':
     dependencies:
       '@tiptap/core': 3.35.3(@tiptap/pm@3.35.3)
 
@@ -28900,7 +28899,7 @@ snapshots:
     dependencies:
       '@tiptap/core': 3.35.3(@tiptap/pm@3.35.3)
 
-  '@tiptap/extension-strike@3.35.2(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))':
+  '@tiptap/extension-strike@3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))':
     dependencies:
       '@tiptap/core': 3.35.3(@tiptap/pm@3.35.3)
 
@@ -28967,7 +28966,7 @@ snapshots:
       '@tiptap/extension-blockquote': 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3)
       '@tiptap/extension-bold': 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/extension-bullet-list': 3.35.3(@tiptap/extension-list@3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3))
-      '@tiptap/extension-code': 3.35.2(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
+      '@tiptap/extension-code': 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/extension-code-block': 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3)
       '@tiptap/extension-document': 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/extension-dropcursor': 3.35.3(@tiptap/extensions@3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3))
@@ -28982,7 +28981,7 @@ snapshots:
       '@tiptap/extension-list-keymap': 3.35.3(@tiptap/extension-list@3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3))
       '@tiptap/extension-ordered-list': 3.35.3(@tiptap/extension-list@3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3))
       '@tiptap/extension-paragraph': 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
-      '@tiptap/extension-strike': 3.35.2(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
+      '@tiptap/extension-strike': 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/extension-text': 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/extension-underline': 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))
       '@tiptap/extensions': 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3)
