@@ -42,8 +42,25 @@ interface StoredUser {
   [key: string]: unknown;
 }
 
+interface StoredSession {
+  token: string | null;
+  /** Hard expiry (ms epoch), or null if none stored. */
+  expiry: number | null;
+}
+
 let storeInstance: Store | null = null;
 let storeLoadFailed = false;
+
+// Every request needs the token, and each store read is a round trip to the Tauri
+// process. Set by the first read that finds a token and by every save and clear.
+let session: StoredSession | null = null;
+let pendingRead: Promise<StoredSession> | null = null;
+
+/** Also detaches a read still under way: what it brings back is older than `next`. */
+function setSession(next: StoredSession): void {
+  session = next;
+  pendingRead = null;
+}
 
 /**
  * Get or create the Tauri store instance
@@ -95,6 +112,8 @@ export async function saveSession(
   const expiryMs = expiresAt ? Date.parse(expiresAt) : NaN;
   const hasExpiry = !Number.isNaN(expiryMs);
 
+  setSession({ token, expiry: hasExpiry ? expiryMs : null });
+
   if (isDesktopApp()) {
     try {
       const store = await getStore();
@@ -119,24 +138,45 @@ export async function saveSession(
   }
 }
 
-/**
- * Get the access (bearer) token from secure storage
- */
-export async function getAccessToken(): Promise<string | null> {
+async function readSession(): Promise<StoredSession> {
   if (isDesktopApp()) {
     try {
       const store = await getStore();
       if (store) {
-        const token = (await store.get(ACCESS_TOKEN_KEY)) as string | undefined;
-        return token || null;
+        const [token, expiry] = await Promise.all([
+          store.get<string>(ACCESS_TOKEN_KEY),
+          store.get<number>(TOKEN_EXPIRY_KEY),
+        ]);
+        return { token: token || null, expiry: expiry || null };
       }
     } catch (error) {
-      console.error('[SecureStorage] Failed to get access token from Tauri store:', error);
+      console.error('[SecureStorage] Failed to read session from Tauri store:', error);
     }
   }
 
   // Fallback to localStorage
-  return localStorage.getItem('gruenerator_access_token');
+  const expiry = localStorage.getItem('gruenerator_token_expiry');
+  return {
+    token: localStorage.getItem('gruenerator_access_token'),
+    expiry: expiry ? parseInt(expiry, 10) : null,
+  };
+}
+
+/**
+ * Get the bearer token and its expiry, from memory once they are known.
+ */
+export async function getStoredSession(): Promise<StoredSession> {
+  if (session) return session;
+
+  const read = (pendingRead ??= readSession());
+  const found = await read;
+  // Saved or cleared while reading: only the newer state counts.
+  if (session) return session;
+
+  if (pendingRead === read) pendingRead = null;
+  // "No token" is not kept: a failed read looks the same and must not last.
+  if (found.token) session = found;
+  return found;
 }
 
 /**
@@ -168,30 +208,11 @@ export async function getStoredUser(): Promise<StoredUser | null> {
 }
 
 /**
- * Get token expiry timestamp (ms epoch), or null if none stored
- */
-export async function getTokenExpiry(): Promise<number | null> {
-  if (isDesktopApp()) {
-    try {
-      const store = await getStore();
-      if (store) {
-        const expiry = (await store.get(TOKEN_EXPIRY_KEY)) as number | undefined;
-        return expiry || null;
-      }
-    } catch (error) {
-      console.error('[SecureStorage] Failed to get token expiry from Tauri store:', error);
-    }
-  }
-
-  // Fallback to localStorage
-  const expiry = localStorage.getItem('gruenerator_token_expiry');
-  return expiry ? parseInt(expiry, 10) : null;
-}
-
-/**
  * Clear all tokens from secure storage
  */
 export async function clearTokens(): Promise<void> {
+  setSession({ token: null, expiry: null });
+
   if (isDesktopApp()) {
     try {
       const store = await getStore();

@@ -127,13 +127,12 @@ async function restoreSession(onSessionRestored: (user: DesktopUser) => void): P
     const storage = await getSecureStorage();
     if (!storage) return;
 
-    const token = await storage.getAccessToken();
     const user = await storage.getStoredUser();
+    const { token, expiry } = await storage.getStoredSession();
     if (!token || !user) return;
 
     // Drop the session only once it's definitively past expiry; otherwise
     // restore optimistically (server validates on the next request).
-    const expiry = await storage.getTokenExpiry();
     if (expiry && Date.now() > expiry) {
       await storage.clearTokens();
       return;
@@ -240,13 +239,20 @@ export async function getValidAccessToken(): Promise<string | null> {
   const storage = await getSecureStorage();
   if (!storage) return null;
 
-  const token = await storage.getAccessToken();
-  if (!token) return null;
-
-  const expiry = await storage.getTokenExpiry();
+  const { token, expiry } = await storage.getStoredSession();
   if (expiry && Date.now() > expiry) return null;
 
   return token;
+}
+
+/**
+ * Forget the stored session, in memory at once and on disk. Without this a logout
+ * would leave the token behind for the next request and the next start.
+ */
+export async function clearDesktopSession(): Promise<void> {
+  if (!isDesktopApp()) return;
+  const storage = await getSecureStorage();
+  await storage?.clearTokens();
 }
 
 /**

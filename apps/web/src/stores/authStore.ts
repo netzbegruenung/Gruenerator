@@ -26,7 +26,7 @@ import { INSTANT_AUTH_CACHE, LOGIN_INTENT, LOGOUT_TIMESTAMP } from '../features/
 import { clearCreatorSession } from '../features/image-studio/freitext/creatorSessionStorage';
 import { authClient } from '../lib/authClient';
 import { sessionDebug } from '../lib/sessionDebug';
-import { openDesktopLogin, type AuthSource } from '../utils/desktopAuth';
+import { clearDesktopSession, openDesktopLogin, type AuthSource } from '../utils/desktopAuth';
 import { isDesktopApp } from '../utils/platform';
 
 // =============================================================================
@@ -266,6 +266,9 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       source.startsWith('delete-account')
     ) {
       clearAllDrafts();
+      // Not for 'authq-guest': that answer may predate a login that has just
+      // stored a new token.
+      void clearDesktopSession();
     }
 
     // Clear React Query cache to prevent stale auth data
