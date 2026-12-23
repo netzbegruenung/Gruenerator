@@ -1,4 +1,5 @@
 import { isWorkplaceSectionId, type WorkplaceSectionId } from '@gruenerator/contracts';
+import { CANVA_VORLAGEN_QUERY_KEY } from '@gruenerator/shared/marketplace';
 import { WORKPLACE_MANIFEST_QUERY_KEY } from '@gruenerator/shared/media-library';
 import { useDebouncedSearch } from '@gruenerator/shared/studio-assets';
 import { useQueryClient } from '@tanstack/react-query';
@@ -16,7 +17,7 @@ import { useShareToken } from '../studio-assets/useShareToken';
 import { FormatStrip } from './FormatStrip';
 import { LibrarySection } from './LibrarySection';
 import { useAppWorkplace } from './studioFormatsApp';
-import { PopularVorlagenRow, VorlagenCategories } from './VorlagenShelves';
+import { CanvaVorlagenRow, PopularVorlagenRow, VorlagenCategories } from './VorlagenShelves';
 
 /**
  * Web's `/workplace` on the phone, the Workplace tab (route `/studio`, kept for
@@ -61,9 +62,10 @@ export function WorkplaceScreen() {
         return search ? null : <VorlagenCategories token={token} />;
       case 'vorlagen-popular':
         return search ? null : <PopularVorlagenRow token={token} />;
+      case 'vorlagen-canva':
+        return search ? null : <CanvaVorlagenRow />;
       // Web only so far.
       case 'collections':
-      case 'vorlagen-canva':
         return null;
     }
   };
@@ -73,6 +75,7 @@ export function WorkplaceScreen() {
     void Promise.all([
       queryClient.invalidateQueries({ queryKey: ['content'] }),
       queryClient.invalidateQueries({ queryKey: ['vorlagen-popular'] }),
+      queryClient.invalidateQueries({ queryKey: CANVA_VORLAGEN_QUERY_KEY }),
       queryClient.invalidateQueries({ queryKey: WORKPLACE_MANIFEST_QUERY_KEY }),
     ]).finally(() => setRefreshing(false));
   };
