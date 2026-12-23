@@ -3,30 +3,16 @@
  * Handles background checking, downloading, and installing of app updates
  */
 
+import { hasLeaveWarning } from '@gruenerator/shared/utils/leaveWarning';
+
 import { useDesktopUpdateStore, type UpdateInfo } from '../stores/desktopUpdateStore';
 
 import { isDesktopApp } from './platform';
 
-type Update = {
-  available: boolean;
-  version?: string;
-  currentVersion: string;
-  date?: string;
-  body?: string;
-  download: () => Promise<void>;
-  downloadAndInstall: (onEvent?: (event: DownloadEvent) => void) => Promise<void>;
-};
-
-type DownloadEvent = {
-  event: 'Started' | 'Progress' | 'Finished';
-  data: {
-    contentLength?: number;
-    chunkLength?: number;
-  };
-};
+import type { Update } from '@tauri-apps/plugin-updater';
 
 let updateInstance: Update | null = null;
-let checkIntervalId: ReturnType<typeof setInterval> | null = null;
+let isAutoUpdaterRunning = false;
 
 const CHECK_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
 const STARTUP_DELAY_MS = 10 * 1000; // 10 seconds after app start
@@ -53,8 +39,10 @@ export async function checkForUpdates(silent = false): Promise<boolean> {
 
     store.setLastCheckTime(Date.now());
 
-    if (update?.available && update.version) {
-      updateInstance = update as Update;
+    if (update) {
+      // Release the download of an earlier attempt.
+      void updateInstance?.close().catch(() => {});
+      updateInstance = update;
 
       const updateInfo: UpdateInfo = {
         version: update.version,
@@ -85,7 +73,8 @@ export async function checkForUpdates(silent = false): Promise<boolean> {
 }
 
 /**
- * Download the available update in the background
+ * Download the available update in the background. Installing is a separate step
+ * (`installUpdate`): on Windows it closes the app at once.
  */
 export async function downloadUpdate(): Promise<boolean> {
   if (!isDesktopApp() || !updateInstance) {
@@ -101,14 +90,14 @@ export async function downloadUpdate(): Promise<boolean> {
   let downloadedBytes = 0;
 
   try {
-    await updateInstance.downloadAndInstall((event) => {
+    await updateInstance.download((event) => {
       switch (event.event) {
         case 'Started':
           totalBytes = event.data.contentLength || 0;
           console.log(`[Updater] Download started: ${(totalBytes / 1024 / 1024).toFixed(2)} MB`);
           break;
         case 'Progress':
-          downloadedBytes += event.data.chunkLength || 0;
+          downloadedBytes += event.data.chunkLength;
           const progress = totalBytes > 0 ? (downloadedBytes / totalBytes) * 100 : 0;
           store.setDownloadProgress(Math.round(progress));
           break;
@@ -120,6 +109,8 @@ export async function downloadUpdate(): Promise<boolean> {
     });
 
     store.setStatus('ready');
+    // A dismissed error banner must not hide the retry that succeeded.
+    useDesktopUpdateStore.setState({ isUpdateDismissed: false });
     console.log('[Updater] Update ready to install');
     return true;
   } catch (error) {
@@ -130,16 +121,31 @@ export async function downloadUpdate(): Promise<boolean> {
   }
 }
 
+async function confirmLeavingUnsavedWork(): Promise<boolean> {
+  if (!hasLeaveWarning()) return true;
+
+  const { ask } = await import('@tauri-apps/plugin-dialog');
+  return ask('Deine letzten Änderungen sind noch nicht gespeichert. Trotzdem neu starten?', {
+    title: 'Update installieren',
+    kind: 'warning',
+    okLabel: 'Neu starten',
+    cancelLabel: 'Abbrechen',
+  });
+}
+
 /**
- * Install the downloaded update (will restart the app on Windows)
+ * Install the downloaded update and restart. On Windows `install()` never
+ * returns: it exits the app and the installer starts the new version.
  */
 export async function installUpdate(): Promise<void> {
-  if (!isDesktopApp()) return;
+  if (!isDesktopApp() || !updateInstance) return;
 
   const store = useDesktopUpdateStore.getState();
-  store.setStatus('installing');
 
   try {
+    if (!(await confirmLeavingUnsavedWork())) return;
+    store.setStatus('installing');
+    await updateInstance.install();
     const { relaunch } = await import('@tauri-apps/plugin-process');
     await relaunch();
   } catch (error) {
@@ -160,41 +166,22 @@ export async function checkAndDownloadUpdate(): Promise<void> {
 }
 
 /**
- * Initialize the auto-updater with periodic background checks
+ * Start the periodic background checks. Runs once per app start; later calls
+ * (the banner remounts with the page layout) do nothing, so a downloaded update
+ * survives navigation.
  */
-export async function initAutoUpdater(): Promise<void> {
-  if (!isDesktopApp()) return;
+export function initAutoUpdater(): void {
+  if (!isDesktopApp() || isAutoUpdaterRunning) return;
+  isAutoUpdaterRunning = true;
 
-  console.log('[Updater] Initializing auto-updater...');
-
-  setTimeout(async () => {
-    await checkAndDownloadUpdate();
-  }, STARTUP_DELAY_MS);
-
-  if (checkIntervalId) {
-    clearInterval(checkIntervalId);
-  }
-
-  checkIntervalId = setInterval(async () => {
-    const store = useDesktopUpdateStore.getState();
-    if (store.status === 'idle' || store.status === 'up-to-date') {
-      await checkAndDownloadUpdate();
+  const tick = () => {
+    const { status } = useDesktopUpdateStore.getState();
+    if (status === 'idle' || status === 'up-to-date' || status === 'error') {
+      void checkAndDownloadUpdate();
     }
-  }, CHECK_INTERVAL_MS);
-
-  console.log('[Updater] Auto-updater initialized');
-}
-
-/**
- * Clean up the auto-updater
- */
-export function cleanupAutoUpdater(): void {
-  if (checkIntervalId) {
-    clearInterval(checkIntervalId);
-    checkIntervalId = null;
-  }
-  updateInstance = null;
-  console.log('[Updater] Auto-updater cleaned up');
+  };
+  setTimeout(tick, STARTUP_DELAY_MS);
+  setInterval(tick, CHECK_INTERVAL_MS);
 }
 
 /**
@@ -220,6 +207,12 @@ export async function manualCheckForUpdates(): Promise<void> {
 
   const store = useDesktopUpdateStore.getState();
 
+  // Already under way: show the banner again instead of starting a second download.
+  if (['downloading', 'ready', 'installing'].includes(store.status)) {
+    useDesktopUpdateStore.setState({ isUpdateDismissed: false });
+    return;
+  }
+
   // Reset state to allow notification to show
   store.reset();
 
@@ -229,26 +222,5 @@ export async function manualCheckForUpdates(): Promise<void> {
   if (hasUpdate) {
     // Automatically start downloading
     await downloadUpdate();
-  }
-}
-
-/**
- * Check for updates using Rust command (alternative method)
- */
-export async function checkForUpdateViaRust(): Promise<{
-  available: boolean;
-  version?: string;
-  currentVersion: string;
-}> {
-  if (!isDesktopApp()) {
-    return { available: false, currentVersion: 'web' };
-  }
-
-  try {
-    const { invoke } = await import('@tauri-apps/api/core');
-    return await invoke('check_for_update');
-  } catch (error) {
-    console.error('[Updater] Rust check failed:', error);
-    return { available: false, currentVersion: 'unknown' };
   }
 }

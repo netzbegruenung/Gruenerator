@@ -70,6 +70,12 @@
       "import": "./dist/utils/fileToBase64.js",
       "default": "./dist/utils/fileToBase64.js"
     },
+    "./utils/leaveWarning": {
+      "development": "./src/utils/leaveWarning.ts",
+      "types": "./src/utils/leaveWarning.ts",
+      "import": "./dist/utils/leaveWarning.js",
+      "default": "./dist/utils/leaveWarning.js"
+    },
     "./platform": {
       "development": "./src/platform/index.ts",
       "types": "./src/platform/index.ts",
