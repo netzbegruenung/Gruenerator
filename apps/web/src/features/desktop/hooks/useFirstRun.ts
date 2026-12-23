@@ -38,12 +38,6 @@ export function useFirstRun(): UseFirstRunReturn {
     localStorage.setItem(FIRST_RUN_CONFIG.STORAGE_KEY, 'true');
     localStorage.setItem(FIRST_RUN_CONFIG.VERSION_KEY, '1.0.0');
     setIsFirstRun(false);
-
-    if (typeof window !== 'undefined' && '__TAURI__' in window) {
-      void import('@tauri-apps/api/core').then(({ invoke }) => {
-        invoke('close_splashscreen').catch(console.error);
-      });
-    }
   }, []);
 
   const resetFirstRun = useCallback(() => {

@@ -28,19 +28,6 @@
         "trafficLightPosition": { "x": 12, "y": 22 },
         "transparent": false,
         "visible": false
-      },
-      {
-        "label": "splashscreen",
-        "title": "Grünerator",
-        "url": "splashscreen.html",
-        "width": 400,
-        "height": 300,
-        "resizable": false,
-        "fullscreen": false,
-        "center": true,
-        "decorations": false,
-        "transparent": true,
-        "alwaysOnTop": true
       }
     ],
     "security": {

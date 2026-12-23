@@ -6,17 +6,40 @@ use tauri::menu::{Menu, MenuItem, Submenu, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri_plugin_autostart::MacosLauncher;
 use tauri_plugin_updater::UpdaterExt;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use serde::Serialize;
 
+/// Whether the main window, created hidden, still has to be shown for this start.
+/// Shown once, by whichever comes first: the page's first render or the timeout.
+/// Later calls (page reload, late timeout) must not bring back a window the person
+/// has hidden, and a `--minimized` start (autostart) stays in the tray.
+struct StartReveal(AtomicBool);
+
+impl StartReveal {
+    fn new(mut args: impl Iterator<Item = String>) -> Self {
+        Self(AtomicBool::new(!args.any(|arg| arg == "--minimized")))
+    }
+
+    /// True for the first call only, and never on a minimized start.
+    fn take(&self) -> bool {
+        self.0.swap(false, Ordering::SeqCst)
+    }
+}
+
+fn reveal_on_start(app: &tauri::AppHandle) {
+    if !app.state::<StartReveal>().take() {
+        return;
+    }
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+    }
+}
+
+/// Sent by the page once React has rendered for the first time.
 #[tauri::command]
-async fn close_splashscreen(window: tauri::Window) {
-    if let Some(splashscreen) = window.get_webview_window("splashscreen") {
-        let _ = splashscreen.close();
-    }
-    if let Some(main_window) = window.get_webview_window("main") {
-        let _ = main_window.show();
-    }
+async fn app_rendered(app: tauri::AppHandle) {
+    reveal_on_start(&app);
 }
 
 #[tauri::command]
@@ -170,7 +193,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(
             // Restore only geometry. Crucially NOT decorations (would clobber the
-            // native macOS title bar / traffic lights) and NOT visibility (the splash
+            // native macOS title bar / traffic lights) and NOT visibility (`StartReveal`
             // + tray manage when the main window is shown).
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(
@@ -183,8 +206,10 @@ pub fn run() {
         )
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_store::Builder::new().build())
+        // Managed here, not in `setup`: the config's windows exist before `setup` runs.
+        .manage(StartReveal::new(std::env::args()))
         .invoke_handler(tauri::generate_handler![
-            close_splashscreen,
+            app_rendered,
             get_autostart_enabled,
             set_autostart_enabled,
             get_system_theme,
@@ -437,21 +462,11 @@ pub fn run() {
                     });
                 }
 
-                // Honour the `--minimized` flag passed by the autostart LaunchAgent:
-                // start quietly in the tray without surfacing the main window.
-                let start_minimized = std::env::args().any(|arg| arg == "--minimized");
-
+                // Fallback for a page that never reports its first render.
                 let app_handle = app.handle().clone();
                 std::thread::spawn(move || {
                     std::thread::sleep(Duration::from_secs(3));
-                    if let Some(splashscreen) = app_handle.get_webview_window("splashscreen") {
-                        let _ = splashscreen.close();
-                    }
-                    if !start_minimized {
-                        if let Some(main_window) = app_handle.get_webview_window("main") {
-                            let _ = main_window.show();
-                        }
-                    }
+                    reveal_on_start(&app_handle);
                 });
             }
             Ok(())
@@ -466,4 +481,25 @@ pub fn run() {
                 show_main_window(_app_handle);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::StartReveal;
+
+    fn started_with(args: &[&str]) -> StartReveal {
+        StartReveal::new(args.iter().map(|arg| arg.to_string()))
+    }
+
+    #[test]
+    fn reveals_the_window_once() {
+        let reveal = started_with(&["gruenerator"]);
+        assert!(reveal.take());
+        assert!(!reveal.take());
+    }
+
+    #[test]
+    fn stays_in_the_tray_when_started_minimized() {
+        assert!(!started_with(&["gruenerator", "--minimized"]).take());
+    }
 }
