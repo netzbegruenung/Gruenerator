@@ -404,6 +404,7 @@ export async function loadManagedMcpCatalog(params: {
                 };
               }
               const shaped = postProcess(source, t.name, result.content, params);
+              if (result.images) shaped.modelImages = result.images;
               // Managed-only widget detection: attach a lightweight pointer when
               // the tool ships an MCP-Apps / OpenAI-Apps-SDK `ui://` widget. This
               // file is first-party connectors only, so producing a pointer here

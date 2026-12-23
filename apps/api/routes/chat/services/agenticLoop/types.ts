@@ -6,6 +6,7 @@
  * itself (agenticRespondService, Phase 1) builds on top of these.
  */
 import type { ChatGraphState } from '../../../../agents/langgraph/ChatGraph/types.js';
+import type { McpResultImage } from '../../../../services/mcp/UserMCPClient.js';
 
 /**
  * One executed tool step, persisted on the assistant message as `toolCalls` and
@@ -110,7 +111,13 @@ export interface PendingClientToolRequest {
  * with "there is no content field" — the exact ambiguity behind a synth that
  * falsely claims "kein Zugriff" after a tool ran OK.
  */
-export type McpToolResult = { content: string } | { error: string };
+export type McpToolResult =
+  | {
+      content: string;
+      /** Taken off by `wrapToolsForLoop` before card and persistence, see toolImages.ts. */
+      modelImages?: McpResultImage[];
+    }
+  | { error: string };
 
 /** Normalized read of a persisted step's result as an MCP outcome. */
 export interface McpResultView {

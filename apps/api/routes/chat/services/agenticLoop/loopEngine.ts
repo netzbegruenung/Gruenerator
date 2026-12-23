@@ -51,6 +51,7 @@ import { reportMidWordEnd } from './midWordEnd.js';
 import { toolsForProvider } from './providerTools.js';
 import { findSourceEchoCut } from './sourceRegistry.js';
 import { ANSWER_CONCRETELY_RULE } from './synthPrompt.js';
+import { type ToolImages } from './toolImages.js';
 import { DEFAULT_LOOP_BUDGET, TOOL_TIMEOUT_OVERRIDES_MS } from './types.js';
 
 import type { LanguageModel, ModelMessage, SystemModelMessage, ToolSet } from 'ai';
@@ -627,6 +628,8 @@ export interface LoopEngineParams {
    * through `buildRepairSystem` — the caller owns that side.
    */
   getRecipeBlock?: () => string;
+  /** Images from connector results, added per step (toolImages.ts). */
+  toolImages?: Pick<ToolImages, 'attach'>;
   messages: ModelMessage[];
   /** The message list the tool-less repair writer writes over. Defaults to
    *  `messages`. The caller passes the history WITHOUT the cross-turn tool
@@ -910,6 +913,7 @@ async function streamWithTools(
     p.getRecipeBlock,
     p.activeTools
   );
+  const prepareStepWithContext = withTurnContextOnSteps(prepareStep, toolTurnContext);
   const result = deps.streamText({
     model,
     system: withTurnContext(unifiedSystem, toolTurnContext),
@@ -927,7 +931,10 @@ async function streamWithTools(
       idle.signal,
       ...(firstResponse ? [firstResponse.signal] : []),
     ]),
-    prepareStep: withTurnContextOnSteps(prepareStep, toolTurnContext),
+    prepareStep: ({ messages, ...step }) => ({
+      ...prepareStepWithContext(step),
+      ...(p.toolImages && { messages: p.toolImages.attach(messages, model) }),
+    }),
     experimental_repairToolCall: repairToolCall,
     ...phaseTelemetry('unified'),
     onError: logStreamError('unified'),
