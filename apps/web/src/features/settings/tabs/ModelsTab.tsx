@@ -9,7 +9,6 @@
 import {
   AUTO_MODEL_ID,
   MODEL_ANIMALS,
-  REASONING_LEVELS,
   reasoningForModel,
   visibleModelAnimals,
   type SelectedModel,
@@ -185,7 +184,11 @@ export default function ModelsTab() {
           const variants = hasTierVariants(tier) ? TIER_VARIANTS[tier] : null;
           const stored = hasTierVariants(tier) ? tierModels?.[tier] : undefined;
           const picked = variants?.find((v) => v.id === stored) ?? variants?.[0];
-          const { key: reasoningKey, level } = reasoningForModel(tier, {
+          const {
+            key: reasoningKey,
+            level,
+            levels,
+          } = reasoningForModel(tier, {
             reasoning: reasoningSettings?.reasoning ?? {},
             tierModels: tierModels ?? {},
           });
@@ -231,7 +234,7 @@ export default function ModelsTab() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {REASONING_LEVELS.map((o) => (
+                        {levels.map((o) => (
                           <SelectItem key={o.value} value={o.value}>
                             {o.label}
                           </SelectItem>

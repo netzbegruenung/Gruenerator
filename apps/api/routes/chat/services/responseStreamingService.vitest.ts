@@ -386,6 +386,24 @@ describe('resolveModel', () => {
       expect(resolution.reasoningEffort).toBe('off');
     });
 
+    it("'max' reaches only the lanes with a step above 'on'", async () => {
+      mockResolveModelTuple.mockResolvedValue({ provider: 'mistral', model: 'mistral-5-flash' });
+      for (const [lane, setting] of [
+        ['gruenerator-ultra', 'max'],
+        ['gruenerator-ultra:inkling-small', 'max'],
+        ['gruenerator-panda', 'max'],
+        ['gruenerator-small', 'off'],
+        ['auto', 'off'],
+        ['gruenerator-speed', 'off'],
+      ]) {
+        const resolution = await resolveModel(agentConfig, lane, 'req_test', {
+          intent: 'direct',
+          reasoningPreference: 'max',
+        });
+        expect(resolution.reasoningEffort, lane).toBe(setting);
+      }
+    });
+
     it("'off' silences an explicit selection that thinks by default", async () => {
       mockResolveModelTuple.mockResolvedValue({
         provider: 'melious',

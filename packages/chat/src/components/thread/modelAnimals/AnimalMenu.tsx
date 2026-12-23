@@ -15,7 +15,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom';
 
 import { type ModelAnimalId } from '../../../lib/modelAnimals';
-import { REASONING_LEVELS } from '../../../lib/reasoningLevels';
 
 import { AnimalFigure } from './AnimalFigure';
 import { AnimalWindow } from './AnimalWindow';
@@ -28,7 +27,7 @@ const WINDOW_HEIGHT = 104;
 const ROW_HEIGHT = 48;
 const FRAME = 14;
 const SEPARATOR_HEIGHT = 13;
-const LEVELS_HEIGHT = REASONING_LEVELS.length * 44 + FRAME;
+const LEVEL_HEIGHT = 44;
 
 interface Layout {
   windowLeft: number;
@@ -178,18 +177,18 @@ export function AnimalMenu({ choices, current, onPick, reasoning }: AnimalPicker
                     className="tierwahl-menue tierwahl-stufen"
                     // 6 px neben dem Menü, Unterkanten bündig: die Zeile sitzt 7 px im Menü.
                     sideOffset={MENU_GAP}
-                    alignOffset={ROW_HEIGHT + FRAME / 2 - LEVELS_HEIGHT}
+                    alignOffset={ROW_HEIGHT - FRAME / 2 - reasoning.levels.length * LEVEL_HEIGHT}
                     collisionPadding={8}
                   >
                     <DropdownMenuRadioGroup
                       aria-label="Nachdenken"
                       value={level.value}
                       onValueChange={(value) => {
-                        const next = REASONING_LEVELS.find((l) => l.value === value);
+                        const next = reasoning.levels.find((l) => l.value === value);
                         if (next) reasoning.onChange(next);
                       }}
                     >
-                      {REASONING_LEVELS.map((l) => (
+                      {reasoning.levels.map((l) => (
                         <DropdownMenuRadioItem
                           key={l.value}
                           value={l.value}

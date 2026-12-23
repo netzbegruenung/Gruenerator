@@ -126,3 +126,23 @@ export function laneNeverThinks(laneId: string | null | undefined): boolean {
     lane === 'gruenerator-small:bienenelfe'
   );
 }
+
+/**
+ * Lanes mit einer echten Stufe über „Gründlich“. Gemessen 23.12.2026 an einem
+ * Logikrätsel, je 3 Läufe, erzeugte Tokens im Mittel:
+ *
+ *   Mistral 5 Flash   low 780   high 1.480             max 2.990
+ *   Inkling 2 Small   low 830   medium 1.030   high 2.430   max 1.800
+ *   DeepSeek v4.1     low 840   medium 970     high 1.410   max 1.700 (streut)
+ *
+ * Gemma 4 kennt nur an und aus (Messreihe in openAiReasoningStream.ts, apps/api).
+ */
+const MAX_REASONING_LANES: ReadonlySet<string> = new Set([
+  'gruenerator-ultra',
+  'gruenerator-ultra:inkling-small',
+  'gruenerator-panda',
+]);
+
+export function laneHasMaxReasoning(laneId: string | null | undefined): boolean {
+  return MAX_REASONING_LANES.has(answeringLane(laneId));
+}

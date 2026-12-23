@@ -421,3 +421,41 @@ describe('streamWithReasoning — Melious bucht Tokens samt Cache-Anteil', () =>
     );
   });
 });
+
+describe('streamWithReasoning — thinking switch on the wire', () => {
+  const ORIGINAL_ENV = { ...process.env };
+  afterEach(() => {
+    process.env = { ...ORIGINAL_ENV };
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['melious', 'deepseek-v4.1-flash', false, { reasoning_effort: 'medium' }],
+    ['melious', 'deepseek-v4.1-flash', true, { reasoning_effort: 'high' }],
+    ['cortecs', 'inkling-2-small', false, { reasoning_effort: 'medium' }],
+    ['cortecs', 'inkling-2-small', true, { reasoning_effort: 'high' }],
+    ['cortecs', 'gemma-4-31b-it', false, { chat_template_kwargs: { enable_thinking: true } }],
+  ])('%s/%s, max=%s', async (provider, model, maxReasoning, expected) => {
+    vi.resetModules();
+    process.env.MELIOUS_API_KEY = 'test-key';
+    process.env.CORTECS_API_KEY = 'test-key';
+    const { streamWithReasoning: freshStream } = await import('../openAiReasoningStream.js');
+    const fetchMock = vi.fn(
+      async (_url: string, _init: RequestInit) => new Response('data: [DONE]\n')
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const stream = freshStream({
+      provider,
+      model,
+      messages: [{ role: 'user', content: 'x' }],
+      temperature: 0,
+      maxReasoning,
+    });
+    for await (const _ of stream) void _;
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1].body)) as Record<string, unknown>;
+    expect({
+      ...(body.reasoning_effort != null && { reasoning_effort: body.reasoning_effort }),
+      ...(body.chat_template_kwargs != null && { chat_template_kwargs: body.chat_template_kwargs }),
+    }).toEqual(expected);
+  });
+});

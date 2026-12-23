@@ -42,8 +42,8 @@ export const AnimalModelPicker = memo(function AnimalModelPicker() {
 
   let reasoning: AnimalPickerProps['reasoning'] = null;
   if (reasoningSettings) {
-    const { key, level } = reasoningForModel(current.modelId, reasoningSettings);
-    reasoning = { level, onChange: (next) => reasoningSettings.save(key, next.value) };
+    const { key, level, levels } = reasoningForModel(current.modelId, reasoningSettings);
+    reasoning = { level, levels, onChange: (next) => reasoningSettings.save(key, next.value) };
   }
 
   const Picker = isMobile ? AnimalSheet : AnimalMenu;
