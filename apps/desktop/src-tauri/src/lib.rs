@@ -133,6 +133,8 @@ fn handle_menu_event(app: &tauri::AppHandle, id: &str) {
     };
     match id {
         "new" => emit("menu-new", ""),
+        // The frontend closes the open content tab, or hides the window on the Start tab.
+        "close" => emit("menu-close", ""),
         "settings" => emit("menu-settings", ""),
         "reload" => emit("menu-reload", ""),
         "zoom_in" => emit("menu-zoom", "in"),
@@ -230,7 +232,7 @@ pub fn run() {
                     &[
                         &MenuItem::with_id(app, "new", "Neuer Text", true, Some("CmdOrCtrl+N"))?,
                         &PredefinedMenuItem::separator(app)?,
-                        &PredefinedMenuItem::close_window(app, Some("Fenster schließen"))?,
+                        &MenuItem::with_id(app, "close", "Schließen", true, Some("CmdOrCtrl+W"))?,
                     ],
                 )?;
 
@@ -244,7 +246,7 @@ pub fn run() {
                         &PredefinedMenuItem::separator(app)?,
                         &MenuItem::with_id(app, "settings", "Einstellungen...", true, Some("CmdOrCtrl+,"))?,
                         &PredefinedMenuItem::separator(app)?,
-                        &PredefinedMenuItem::close_window(app, Some("Schließen"))?,
+                        &MenuItem::with_id(app, "close", "Schließen", true, Some("CmdOrCtrl+W"))?,
                         &PredefinedMenuItem::quit(app, Some("Beenden"))?,
                     ],
                 )?;
@@ -396,6 +398,21 @@ pub fn run() {
                     #[cfg(target_os = "windows")]
                     {
                         let _ = main_window.set_decorations(false);
+                    }
+
+                    // The system's sidebar material (NSVisualEffectView, blending with what is
+                    // behind the window). It lies under the whole webview; the page is opaque
+                    // everywhere but in the sidebar (`.desktop-vibrancy` in layout.css).
+                    #[cfg(target_os = "macos")]
+                    {
+                        use tauri::window::{Color, Effect, EffectState, EffectsBuilder};
+                        let _ = main_window.set_background_color(Some(Color(0, 0, 0, 0)));
+                        let _ = main_window.set_effects(
+                            EffectsBuilder::new()
+                                .effect(Effect::Sidebar)
+                                .state(EffectState::FollowsWindowActiveState)
+                                .build(),
+                        );
                     }
 
                     let window_clone = main_window.clone();

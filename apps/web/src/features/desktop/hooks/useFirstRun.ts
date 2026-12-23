@@ -1,14 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 
 const FIRST_RUN_CONFIG = {
-  REQUIRE_LOGIN: false,
   STORAGE_KEY: 'gruenerator_desktop_first_run_completed',
   VERSION_KEY: 'gruenerator_desktop_version',
 };
 
 interface UseFirstRunReturn {
   isFirstRun: boolean;
-  requireLogin: boolean;
   completeFirstRun: () => void;
   resetFirstRun: () => void;
 }
@@ -56,7 +54,6 @@ export function useFirstRun(): UseFirstRunReturn {
 
   return {
     isFirstRun,
-    requireLogin: FIRST_RUN_CONFIG.REQUIRE_LOGIN,
     completeFirstRun,
     resetFirstRun,
   };

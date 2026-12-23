@@ -185,8 +185,9 @@
     <!-- Umami Analytics (GDPR-compliant with consent) -->
     <script>
       (function () {
-        // Only load Umami if consent is given
-        if (localStorage.getItem('analyticsConsent') === 'true') {
+        // Only load Umami if consent is given, and never in the desktop app:
+        // its CSP allows no script from another host.
+        if (!('__TAURI__' in window) && localStorage.getItem('analyticsConsent') === 'true') {
           var script = document.createElement('script');
           script.defer = true;
           script.src = 'https://umami-f0s4w04kg4oww8cg44ssg4w8.moritz-waechter.de/script.js';
@@ -430,10 +431,13 @@
         // the easiest way out of a WebView meant to show exactly one page.
         // Removing it grants nothing: analytics stays off until accepted.
         var embedded = /(^|[?&])embedded=1(&|$)/.test(location.search);
+        // Nothing to consent to in the desktop app: no analytics, and it signs in
+        // with a token instead of a session cookie.
+        var desktop = '__TAURI__' in window;
         if (noChrome || embedded) document.documentElement.classList.add('no-shell');
         // The app lays the page out below the status bar (see EditorChrome.css).
         if (embedded) document.documentElement.setAttribute('data-embedded', '');
-        if (dismissed || noChrome || embedded) {
+        if (dismissed || noChrome || embedded || desktop) {
           banner.remove();
           return;
         }

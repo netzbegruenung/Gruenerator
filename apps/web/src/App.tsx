@@ -29,12 +29,14 @@ import { toastApiError } from './components/utils/toastError';
 import { routes } from './config/routes';
 import { useFirstRun } from './features/desktop/hooks/useFirstRun';
 import SettingsDialogHost from './features/settings/SettingsDialogHost';
+import { authStatusQueryOptions } from './hooks/useAuth';
 import { useHydrateUserProfile } from './hooks/useHydrateUserProfile';
 import { startServerRestartNotice } from './lib/serverRestartNotice';
 import { GlobalChatProvider } from './providers/GlobalChatProvider';
 import { type User, useAuthStore } from './stores/authStore';
 import { cleanupDesktopAuth, type DesktopUser, initDesktopAuth } from './utils/desktopAuth';
-import { isDesktopApp, isEmbedded } from './utils/platform';
+import { isDesktopApp, isEmbedded, isInlineEmbed } from './utils/platform';
+import { setWindowTheme } from './utils/tauriWindow';
 
 import type React from 'react';
 
@@ -45,6 +47,8 @@ function UserProfileHydrationBridge() {
   useHydrateUserProfile();
   return null;
 }
+
+const DesktopTabsSync = lazy(() => import('./features/desktop/components/DesktopTabsSync'));
 
 // Lazy-load FirstRunWizard (desktop-only component)
 const FirstRunWizard = lazy(() =>
@@ -164,9 +168,9 @@ const RouteTitle = () => {
 function App() {
   useScrollRestoration();
   useAccessibility();
-  const [darkMode, toggleDarkMode] = useDarkMode();
-  const { isFirstRun, requireLogin, completeFirstRun } = useFirstRun();
-  const { login, setAuthState } = useAuthStore();
+  const [darkMode, toggleDarkMode, themePreference] = useDarkMode();
+  const { isFirstRun, completeFirstRun } = useFirstRun();
+  const setAuthState = useAuthStore((s) => s.setAuthState);
   const reduceMotion = useAuthStore((s) => s.user?.reduce_motion ?? false);
   const reduceTransparency = useAuthStore((s) => s.user?.reduce_transparency ?? false);
 
@@ -178,6 +182,11 @@ function App() {
     root.setAttribute('data-reduce-transparency', String(reduceTransparency));
   }, [reduceMotion, reduceTransparency]);
 
+  // The window's own material and traffic lights follow the theme chosen in the app.
+  useEffect(() => {
+    void setWindowTheme(themePreference);
+  }, [themePreference]);
+
   // Desktop (Tauri) OAuth callback: register the deep-link listener once on
   // startup so the gruenerator://auth/callback round-trip actually completes.
   // Must run above the isFirstRun early-return below — the wizard renders
@@ -187,6 +196,9 @@ function App() {
     void initDesktopAuth(
       (user: DesktopUser) => {
         setAuthState({ user: user as unknown as User, isAuthenticated: true });
+        // The route guards read the query, not the store: without this the app
+        // would stay on /login after coming back from the browser.
+        void queryClient.invalidateQueries({ queryKey: authStatusQueryOptions.queryKey });
         completeFirstRun();
       },
       (error: string) => {
@@ -222,11 +234,7 @@ function App() {
     return (
       <ErrorBoundary>
         <Suspense fallback={<AuthSplash />}>
-          <FirstRunWizard
-            requireLogin={requireLogin}
-            onComplete={completeFirstRun}
-            onLogin={login}
-          />
+          <FirstRunWizard onComplete={completeFirstRun} />
         </Suspense>
       </ErrorBoundary>
     );
@@ -243,6 +251,11 @@ function App() {
             <AuthBootstrap />
             <ScrollToTop />
             <RouteLogger />
+            {isDesktopApp() && !isInlineEmbed() && (
+              <Suspense fallback={null}>
+                <DesktopTabsSync />
+              </Suspense>
+            )}
             <RouteTitle />
             {/* Chat runtime mounts ONCE here (inside Router so useNavigate/
                 useLocation work), wrapping all routes — not per-page in

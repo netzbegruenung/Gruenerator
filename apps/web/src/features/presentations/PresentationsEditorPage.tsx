@@ -39,7 +39,7 @@ import { useCollaborationConfig } from '../../hooks/useCollaborationConfig';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
 import { useNativeEditorBar } from '../../hooks/useNativeEditorBar';
 import { useAuthStore } from '../../stores/authStore';
-import { isEmbedded } from '../../utils/platform';
+import { isDesktopApp, isEmbedded } from '../../utils/platform';
 import { platformFetch } from '../../utils/platformFetch';
 import { webAppDocsAdapter } from '../docs/docsAdapter';
 import { GuestBadge, GUEST_ANIMALS } from '../docs/GuestBadge';
@@ -300,7 +300,7 @@ function PresentationsEditorContent() {
         <EditorTopBar
           title={docData.title}
           connectionStatus={connectionStatus}
-          onBack={isGuest ? undefined : handleBack}
+          onBack={isGuest || isDesktopApp() ? undefined : handleBack}
           editable={isEditable}
           onTitleChange={handleTitleChange}
           overflowActions={

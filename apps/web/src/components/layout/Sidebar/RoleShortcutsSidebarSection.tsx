@@ -8,7 +8,7 @@ import {
   DropdownMenuTrigger,
   useIsMobile,
 } from '@gruenerator/ui';
-import { type MutableRefObject, memo, useCallback, useRef, useState } from 'react';
+import { memo, useCallback, useRef, useState } from 'react';
 
 import { NavTooltip } from './NavTooltip';
 import { type RoleShortcut, type RoleShortcutLink } from './roleShortcuts';
@@ -19,7 +19,6 @@ import { PiChatCircle } from '@/config/shellIcons.generated';
 interface RoleShortcutsSidebarSectionProps {
   /** Ein Eintrag je Rolle mit eigener Schnellauswahl (Landesverband, Grüne Jugend). */
   shortcuts: readonly RoleShortcut[];
-  openRef: MutableRefObject<boolean>;
   titleClass: string;
   collapsed: boolean;
   onNavigate: (path: string, title: string) => void;
@@ -37,7 +36,6 @@ interface RoleShortcutsSidebarSectionProps {
  */
 export const RoleShortcutsSidebarSection = memo(function RoleShortcutsSidebarSection({
   shortcuts,
-  openRef,
   titleClass,
   collapsed,
   onNavigate,
@@ -48,14 +46,9 @@ export const RoleShortcutsSidebarSection = memo(function RoleShortcutsSidebarSec
 
   const handleOpenChange = useCallback(
     (key: string, isOpen: boolean) => {
-      const next = isOpen ? key : openKey === key ? null : openKey;
-      setOpenKey(next);
-      // Synchron setzen (nicht per Effekt und nicht im Updater, der erst beim
-      // Rendern läuft), damit der Hover-Collapse-Guard der Seitenleiste den
-      // frischen Wert im selben Tick liest.
-      openRef.current = next !== null;
+      setOpenKey(isOpen ? key : openKey === key ? null : openKey);
     },
-    [openRef, openKey]
+    [openKey]
   );
 
   // Nach einer Navigation den Fokus NICHT an den Trigger zurückgeben: in der
@@ -67,11 +60,10 @@ export const RoleShortcutsSidebarSection = memo(function RoleShortcutsSidebarSec
     (path: string, title: string) => {
       navigatedRef.current = true;
       setOpenKey(null);
-      openRef.current = false;
       onNavigate(path, title);
       onClose();
     },
-    [onNavigate, onClose, openRef]
+    [onNavigate, onClose]
   );
 
   const startRoleChat = useCallback(

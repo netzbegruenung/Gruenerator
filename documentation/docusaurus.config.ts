@@ -66,6 +66,8 @@ const config: Config = {
     localeConfigs: { en: { htmlLang: 'de' } },
   },
 
+  clientModules: [require.resolve('./src/embedded.ts')],
+
   presets: [
     [
       'classic',
