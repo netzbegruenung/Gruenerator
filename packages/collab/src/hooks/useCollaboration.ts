@@ -30,6 +30,18 @@ export interface UseCollaborationOptions {
   guestName?: string;
 }
 
+/** How a signed-in person appears to the others in a document. */
+export function toCollaborationUser(
+  user: NonNullable<UseCollaborationOptions['user']>
+): CollaborationUser {
+  return {
+    id: user.id,
+    name: user.display_name || user.email || 'Anonymous',
+    color: generateUserColor(),
+    avatarRobotId: user.avatar_robot_id ?? 1,
+  };
+}
+
 /**
  * The Grünerator's collaboration session: the neutral `@ggraphic/collab` hook
  * with the F0 cache names, the room kinds of `services/hocuspocus` and its
@@ -53,12 +65,12 @@ export const useCollaboration = ({
     if (isGuest || !hasUser) {
       return { id: guestId || 'guest', name: guestName || 'Gast', color: generateUserColor() };
     }
-    return {
+    return toCollaborationUser({
       id: userId!,
-      name: displayName || email || 'Anonymous',
-      color: generateUserColor(),
-      avatarRobotId: avatarRobotId ?? 1,
-    };
+      display_name: displayName,
+      email,
+      avatar_robot_id: avatarRobotId,
+    });
   }, [isGuest, hasUser, userId, displayName, email, avatarRobotId, guestId, guestName]);
 
   return useCollaborationSession({
