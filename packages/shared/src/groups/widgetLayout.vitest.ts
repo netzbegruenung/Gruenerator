@@ -18,7 +18,6 @@ import {
 
 const team = {
   isSystem: false,
-  isTeam: true,
   hasTasks: true,
   hasChats: true,
   hasLinks: false,
@@ -44,7 +43,6 @@ describe('availableWidgets', () => {
       availableWidgets({
         ...team,
         isSystem: true,
-        isTeam: false,
         hasChats: false,
         hasAustausch: true,
       })
@@ -57,7 +55,7 @@ describe('resolveWidgetLayout', () => {
     expect(resolveWidgetLayout(available, untouched)).toEqual({
       main: ['workplace', 'aktivitaet'],
       side: ['projektwissen', 'aufgaben', 'chats'],
-      removed: ['wiederkehrend', 'mitglieder', 'cloud'],
+      removed: ['wiederkehrend', 'cloud'],
     });
   });
 
@@ -74,7 +72,7 @@ describe('resolveWidgetLayout', () => {
     const projectDefault = { main: ['chats', 'chats', 'zukunft'], side: ['workplace', 'chats'] };
     const layout = resolveWidgetLayout(available, untouched, projectDefault);
     expect(layout.main).toEqual(['chats']);
-    expect(layout.side).toEqual(['workplace']);
+    expect(layout.side).toEqual(['projektwissen', 'workplace']);
     expect(layout.removed).toContain('aktivitaet');
 
     const own = asSaved(widgetLayoutPrefs(removeWidget(layout, 'chats'), untouched));
@@ -84,7 +82,7 @@ describe('resolveWidgetLayout', () => {
   it('shows Cloud once the server un-hid it, and respects a card hidden in the app', () => {
     const layout = resolveWidgetLayout(available, {
       ...untouched,
-      hidden: ['mitglieder', 'aufgaben', 'chats', 'aktivitaet'],
+      hidden: ['aufgaben', 'chats', 'aktivitaet'],
     });
     expect(layout.side).toEqual(['projektwissen', 'aufgaben', 'chats', 'cloud']);
     expect(layout.removed).toContain('aktivitaet');
@@ -101,7 +99,7 @@ describe('resolveWidgetLayout', () => {
       main: ['workplace', 'chats', 'austausch'],
       // „gedaechtnis“ ist kein Widget mehr; eine gespeicherte Anordnung überlebt das.
       side: ['projektwissen', 'aktivitaet'],
-      removed: ['aufgaben', 'wiederkehrend', 'mitglieder', 'cloud'],
+      removed: ['aufgaben', 'wiederkehrend', 'cloud'],
     });
   });
 
@@ -114,13 +112,15 @@ describe('resolveWidgetLayout', () => {
 });
 
 describe('widgetLayoutPrefs', () => {
-  it('survives saving and loading, with every widget removed too', () => {
+  it('survives saving and loading; only the fixed widget comes back when all are removed', () => {
     let layout = resolveWidgetLayout(available, untouched);
     for (const card of available) layout = removeWidget(layout, card);
     const loaded = resolveWidgetLayout(available, asSaved(widgetLayoutPrefs(layout, untouched)));
     expect(loaded.main).toEqual([]);
-    expect(loaded.side).toEqual([]);
-    expect(new Set(loaded.removed)).toEqual(new Set(available));
+    expect(loaded.side).toEqual(['projektwissen']);
+    expect(new Set(loaded.removed)).toEqual(
+      new Set(available.filter((card) => card !== 'projektwissen'))
+    );
   });
 
   it('keeps the place of a widget the project lacks right now', () => {
@@ -168,9 +168,9 @@ describe('mobileWidgetGroups', () => {
     expect(
       mobileWidgetGroups({
         main: ['chats', 'workplace', 'austausch'],
-        side: ['links', 'aktivitaet'],
+        side: ['links', 'aktivitaet', 'aufgaben'],
       })
-    ).toEqual([['chats'], ['workplace'], ['austausch', 'links'], ['aktivitaet']]);
+    ).toEqual([['chats'], ['workplace'], ['austausch', 'links'], ['aktivitaet'], ['aufgaben']]);
     expect(mobileWidgetGroups({ main: [], side: [] })).toEqual([]);
   });
 });

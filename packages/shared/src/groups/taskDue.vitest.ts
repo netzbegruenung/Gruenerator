@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dueLabel, localDay } from './boardTaskDue';
+import { dueLabel, localDay } from './taskDue.js';
 
 // 2026-12-04 ist ein Freitag.
 const TODAY = '2026-12-04';

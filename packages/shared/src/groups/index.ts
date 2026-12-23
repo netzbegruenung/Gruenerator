@@ -63,6 +63,8 @@ export {
   useUpdateGroupName,
   useRemoveGroupMember,
   useSetGroupArchived,
+  useSetGroupVisibility,
+  PUBLIC_GROUPS_QUERY_KEY,
   useUpdateMemberRole,
   useUploadGroupAvatar,
   useUserGroups,
@@ -81,7 +83,14 @@ export {
   useSyncGroupCloudSource,
 } from './cloudSources.js';
 export { groupTaskBoardKey, useGroupTaskBoard, useSetGroupTaskBoard } from './taskBoard.js';
+export { dueLabel, localDay, MOBILE_TASKS_SHOWN } from './taskDue.js';
 export { type GroupPostUploadFile, type NativeUploadFile } from './postFormData.js';
+export {
+  PUBLIC_VISIBILITY_OPTIONS,
+  useProjectToggles,
+  type ProjectToggle,
+  type ProjectToggles,
+} from './projectSettings.js';
 export { landesverbandOptions, type LandesverbandOption } from './landesverbandOptions.js';
 
 export {
@@ -142,8 +151,6 @@ export {
   type CreateInProjectKind,
 } from './createInProject.js';
 
-export { pickRecentEntries, type RecentEntry } from './recentEntries.js';
-
 export {
   DEFAULT_GROUP_EMAIL_NOTIFICATIONS,
   GROUP_EMAIL_NOTIFICATION_OPTIONS,
@@ -177,6 +184,7 @@ export {
   placeWidget,
   removeWidget,
   resolveWidgetLayout,
+  isFixedWidget,
   widgetLayoutPrefs,
   type ProjectWidgetLayout,
   type SavedWidgetPrefs,
@@ -184,3 +192,4 @@ export {
   type WidgetColumn,
   type WidgetColumns,
 } from './widgetLayout.js';
+export { pickRecentEntries, type RecentEntry } from './recentEntries.js';

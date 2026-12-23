@@ -5,6 +5,7 @@ import {
   type GroupShareComment,
   type ProjectSidebarCard,
   type ProjectView,
+  type SetGroupVisibilityBody,
   type UpdateGroupInfoBody,
 } from '@gruenerator/contracts';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -169,7 +170,8 @@ export const useUpdateGroupInfo = (groupId: string) => {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
-      void qc.invalidateQueries({ queryKey: groupDetailsKey(groupId) });
+      // Pending until the new state is loaded, so a switch does not jump back.
+      return qc.invalidateQueries({ queryKey: groupDetailsKey(groupId) });
     },
   });
 };
@@ -187,6 +189,24 @@ export const useUpdateGroupName = (groupId: string) => {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: groupDetailsKey(groupId) });
+    },
+  });
+};
+
+export const PUBLIC_GROUPS_QUERY_KEY = ['publicGroups'] as const;
+
+/** Admins: who finds the project (`is_public`) and in which country (`audience`). */
+export const useSetGroupVisibility = (groupId: string) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: SetGroupVisibilityBody) => {
+      const res = await getContractsClient().groups.setVisibility({ params: { groupId }, body });
+      if (res.status !== 200)
+        throw apiErrorFromResponse(res, 'Sichtbarkeit konnte nicht geändert werden.');
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: groupDetailsKey(groupId) });
+      void qc.invalidateQueries({ queryKey: PUBLIC_GROUPS_QUERY_KEY });
     },
   });
 };

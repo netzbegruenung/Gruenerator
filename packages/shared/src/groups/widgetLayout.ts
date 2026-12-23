@@ -8,8 +8,6 @@ import {
 /** Was ein Projekt anbietet; welche Widgets es darin gibt, folgt daraus. */
 export interface WidgetAvailability {
   isSystem: boolean;
-  /** Mehr als eine Person, und man darf sehen, wer (nicht im System-Projekt). */
-  isTeam: boolean;
   /** Aufgaben-Widget: ein Board ist verknüpft, oder die Person kann eins verknüpfen. */
   hasTasks: boolean;
   /** Chats-Widget: wer hier Chats starten darf. */
@@ -51,7 +49,6 @@ export const PROJECT_WIDGET_DESCRIPTIONS: Partial<Record<ProjectSidebarCard, str
   chats: 'Die letzten Chats im Projekt',
   wiederkehrend: 'Aufträge, die regelmäßig laufen',
   links: 'Die Links des Projekts',
-  mitglieder: 'Wer im Projekt ist',
   cloud: 'Verbundene Ordner und Dateien',
 };
 
@@ -82,8 +79,14 @@ const BUILT_IN: WidgetColumns = {
 };
 
 /**
- * Welche Widgets es in diesem Projekt gibt. Anweisungen, Kontext, Rezepte und
- * Notebooks sind keine eigenen Widgets: sie stehen zusammen in `projektwissen`.
+ * Dieses Widget lässt sich verschieben, aber nicht entfernen: darin stehen die
+ * Mitglieder und „Einladen“.
+ */
+export const isFixedWidget = (card: ProjectSidebarCard): boolean => card === 'projektwissen';
+
+/**
+ * Welche Widgets es in diesem Projekt gibt. Mitglieder, Anweisungen, Kontext,
+ * Rezepte und Notebooks sind keine eigenen Widgets: sie stehen zusammen in `projektwissen`.
  * Das Projekt-Gedächtnis steht nur in Einstellungen → Erinnerungen.
  * Die Kennungen bleiben (F0, gespeicherte Reihenfolgen).
  */
@@ -98,7 +101,7 @@ export function availableWidgets(a: WidgetAvailability): ProjectSidebarCard[] {
     chats: a.hasChats,
     wiederkehrend: a.hasRecurring && !a.isSystem,
     links: a.hasLinks,
-    mitglieder: a.isTeam,
+    mitglieder: false,
     cloud: !a.isSystem,
     anweisungen: false,
     inhalte: false,
@@ -116,7 +119,8 @@ export const isWidgetLayoutCustomized = (saved: SavedWidgetPrefs): boolean =>
  * Was wo steht: die eigene Anordnung der Person, sonst die Vorgabe des
  * Projekts, sonst der eingebaute Standard. Unbekannte Kennungen fallen heraus,
  * doppelte zählen einmal. Was es gibt, aber nirgends steht, liegt in der
- * Auswahl — ein neues Widget drängt sich niemandem auf.
+ * Auswahl — ein neues Widget drängt sich niemandem auf. Ein festes
+ * (`isFixedWidget`), das früher entfernt wurde, steht wieder oben rechts.
  */
 export function resolveWidgetLayout(
   available: readonly ProjectSidebarCard[],
@@ -152,12 +156,13 @@ export function resolveWidgetLayout(
     const base = projectDefault ?? BUILT_IN;
     // Umgekehrt: eine Karte, die der Spaltenstandard ausblendet, hier aber sichtbar
     // ist, wurde eingeblendet (der Server zeigt „Cloud“ nach dem ersten Verbinden).
-    const unhidden = (['mitglieder', 'cloud'] as const).filter((id) => !saved.hidden.includes(id));
+    const unhidden = saved.hidden.includes('cloud') ? [] : ['cloud'];
     columns = {
       main: pick(base.main.filter((id) => !chosenHidden(id))),
       side: pick([...base.side.filter((id) => !chosenHidden(id)), ...unhidden]),
     };
   }
+  columns.side.unshift(...pick(available.filter(isFixedWidget)));
   return { ...columns, removed: available.filter((c) => !taken.has(c)) };
 }
 
@@ -221,8 +226,8 @@ export function removeWidget(
   };
 }
 
-/** Diese beiden zeigen auf dem Handy Inhalt; alle anderen sind dort eine Zeile. */
-const MOBILE_SECTIONS: readonly ProjectSidebarCard[] = ['workplace', 'aktivitaet'];
+/** Diese zeigen auf dem Handy Inhalt; alle anderen sind dort eine Zeile. */
+const MOBILE_SECTIONS: readonly ProjectSidebarCard[] = ['workplace', 'aktivitaet', 'aufgaben'];
 export const isMobileSection = (card: ProjectSidebarCard): boolean =>
   MOBILE_SECTIONS.includes(card);
 

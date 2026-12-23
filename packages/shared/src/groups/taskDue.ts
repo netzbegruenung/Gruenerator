@@ -1,4 +1,7 @@
-/** Fälligkeiten der Aufgaben-Karte im Projekt (`ProjectBoardTasksCard`). */
+/** Fälligkeiten der Aufgaben im Projekt (Web: `ProjectBoardTasksCard`, App: `TaskRows`). */
+
+/** So viele Aufgaben zeigt die Übersicht auf dem Handy; der Rest steht im Board. */
+export const MOBILE_TASKS_SHOWN = 3;
 
 const WEEKDAY = new Intl.DateTimeFormat('de-DE', { weekday: 'short' });
 
