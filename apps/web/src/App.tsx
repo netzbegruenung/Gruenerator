@@ -27,6 +27,7 @@ import { shouldRetryQuery } from './components/utils/queryRetry';
 import ScrollToTop from './components/utils/ScrollToTop';
 import { toastApiError } from './components/utils/toastError';
 import { routes } from './config/routes';
+import { seedRestoredSession } from './features/auth/restoredSession';
 import { useFirstRun } from './features/desktop/hooks/useFirstRun';
 import SettingsDialogHost from './features/settings/SettingsDialogHost';
 import { authStatusQueryOptions } from './hooks/useAuth';
@@ -199,6 +200,10 @@ function App() {
         // The route guards read the query, not the store: without this the app
         // would stay on /login after coming back from the browser.
         void queryClient.invalidateQueries({ queryKey: authStatusQueryOptions.queryKey });
+        completeFirstRun();
+      },
+      (user: DesktopUser) => {
+        seedRestoredSession(queryClient, user);
         completeFirstRun();
       },
       (error: string) => {

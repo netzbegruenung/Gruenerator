@@ -63,10 +63,14 @@ export interface DesktopUser {
 let deepLinkCleanup: (() => void) | null = null;
 
 /**
- * Initialize desktop auth listener (call once on app start)
+ * Initialize desktop auth listener (call once on app start).
+ *
+ * `onAuthSuccess` follows a login the server has just confirmed;
+ * `onSessionRestored` gets what was stored at the last login, unconfirmed.
  */
 export async function initDesktopAuth(
-  onAuthSuccess: (user: DesktopUser, token: string) => void,
+  onAuthSuccess: (user: DesktopUser) => void,
+  onSessionRestored: (user: DesktopUser) => void,
   onAuthError: (error: string) => void
 ): Promise<void> {
   if (!isDesktopApp()) return;
@@ -95,7 +99,7 @@ export async function initDesktopAuth(
 
         const result = await exchangeCodeForToken(code);
         if (result.success && result.user && result.accessToken) {
-          onAuthSuccess(result.user, result.accessToken);
+          onAuthSuccess(result.user);
         } else {
           onAuthError(result.error || 'Authentication failed');
         }
@@ -109,7 +113,7 @@ export async function initDesktopAuth(
     console.log('[DesktopAuth] Deep-link listener initialized');
 
     // Check for existing auth on startup
-    await restoreSession(onAuthSuccess);
+    await restoreSession(onSessionRestored);
   } catch (error) {
     console.error('[DesktopAuth] Failed to initialize:', error);
   }
@@ -118,9 +122,7 @@ export async function initDesktopAuth(
 /**
  * Restore session from secure storage on app start
  */
-async function restoreSession(
-  onAuthSuccess: (user: DesktopUser, token: string) => void
-): Promise<void> {
+async function restoreSession(onSessionRestored: (user: DesktopUser) => void): Promise<void> {
   try {
     const storage = await getSecureStorage();
     if (!storage) return;
@@ -138,7 +140,7 @@ async function restoreSession(
     }
 
     console.log('[DesktopAuth] Session restored from secure storage');
-    onAuthSuccess(user as DesktopUser, token);
+    onSessionRestored(user as DesktopUser);
   } catch (error) {
     console.error('[DesktopAuth] Error restoring session:', error);
   }
