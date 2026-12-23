@@ -1157,8 +1157,8 @@ importers:
         specifier: ^30.5.2
         version: 30.5.2(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(supports-color@11.0.0)
       jest-expo:
-        specifier: ~58.0.17
-        version: 58.0.17(@babel/core@7.29.13(supports-color@11.0.0))(@napi-rs/canvas@1.2.1)(@noble/hashes@2.4.0)(@react-native/jest-preset@0.88.0(@babel/core@7.29.13(supports-color@11.0.0))(react@19.3.0)(supports-color@11.0.0))(@types/react@19.3.0)(expo@58.1.3)(jest@30.5.2(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(supports-color@11.0.0))(react-native@0.88.2(@babel/core@7.29.13(supports-color@11.0.0))(@react-native/metro-config@0.84.1(@babel/core@7.29.13(supports-color@11.0.0))(supports-color@11.0.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@11.0.0))(react@19.3.0)(supports-color@11.0.0)
+        specifier: ~59.0.2
+        version: 59.0.2(@babel/core@7.29.13(supports-color@11.0.0))(@napi-rs/canvas@1.2.1)(@noble/hashes@2.4.0)(@react-native/jest-preset@0.88.0(@babel/core@7.29.13(supports-color@11.0.0))(react@19.3.0)(supports-color@11.0.0))(@types/react@19.3.0)(expo@58.1.3)(jest@30.5.2(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(supports-color@11.0.0))(react-native@0.88.2(@babel/core@7.29.13(supports-color@11.0.0))(@react-native/metro-config@0.84.1(@babel/core@7.29.13(supports-color@11.0.0))(supports-color@11.0.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@11.0.0))(react@19.3.0)(supports-color@11.0.0)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -14906,11 +14906,11 @@ packages:
     resolution: {integrity: sha512-Ciz4KgTGIbojxSKpuFImgWJj5EyqfE8xMq9NxWmOXnQywHHS03H9Mv+vaCB29J5pr3JBrY27WbRV18rBdjh8Dg==}
     engines: {node: ^18.14.0 || ^20.0.0 || ^22.0.0 || >=24.0.0}
 
-  jest-expo@58.0.17:
-    resolution: {integrity: sha512-E9KhzXY5IcnlQIge9h5DR0gVIjm7fdTGhVob/BSWtSfuz4UetAiE2iCnOeY5+uxvbpZg3QVbPCL14rfbZI7www==}
+  jest-expo@59.0.2:
+    resolution: {integrity: sha512-Lgy98L2tvwOboSkXDbUAJvNt2uSZWIA6k0C8lu9tBo2kPuyHP2/5CyLBftv/Ukym+5wiYTFEczlUBw+0woYHlQ==}
     hasBin: true
     peerDependencies:
-      '@react-native/jest-preset': ^0.88.2
+      '@react-native/jest-preset': ^0.89.1
       expo: '*'
       jest: ^29.0.0 || ^30.0.0
       react-native: '*'
@@ -16606,9 +16606,6 @@ packages:
 
   parse5-htmlparser2-tree-adapter@8.0.2:
     resolution: {integrity: sha512-yI71yUFLajGC0ffjGUKuiAQR0lqG4rGhI1hUwdUOAj1SdDUR40e00tlJVD9khLMynuhR68LPGIU2aQs7sTIU5A==}
-
-  parse5-parser-stream@8.1.0:
-    resolution: {integrity: sha512-58MPfNTA+DsIzro41rU94xghnu/h2N4yEPdPdGPlZVHM/QvA5jlVGYVo7IzlHbFLHYx3cZUnr9s9HBrA0tEYyw==}
 
   parse5-parser-stream@8.1.1:
     resolution: {integrity: sha512-hMcVbbUJcQmP8rURWUdYrT1flRiBiBVjq/RYGguJpDUgIXSqdYKlE0CxthmdMWoSlBAuL5bUBa73g0pttSy7Hw==}
@@ -35003,7 +35000,7 @@ snapshots:
       jest-util: 30.5.1
       jest-validate: 30.5.1
 
-  jest-expo@58.0.17(@babel/core@7.29.13(supports-color@11.0.0))(@napi-rs/canvas@1.2.1)(@noble/hashes@2.4.0)(@react-native/jest-preset@0.88.0(@babel/core@7.29.13(supports-color@11.0.0))(react@19.3.0)(supports-color@11.0.0))(@types/react@19.3.0)(expo@58.1.3)(jest@30.5.2(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(supports-color@11.0.0))(react-native@0.88.2(@babel/core@7.29.13(supports-color@11.0.0))(@react-native/metro-config@0.84.1(@babel/core@7.29.13(supports-color@11.0.0))(supports-color@11.0.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@11.0.0))(react@19.3.0)(supports-color@11.0.0):
+  jest-expo@59.0.2(@babel/core@7.29.13(supports-color@11.0.0))(@napi-rs/canvas@1.2.1)(@noble/hashes@2.4.0)(@react-native/jest-preset@0.88.0(@babel/core@7.29.13(supports-color@11.0.0))(react@19.3.0)(supports-color@11.0.0))(@types/react@19.3.0)(expo@58.1.3)(jest@30.5.2(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(supports-color@11.0.0))(react-native@0.88.2(@babel/core@7.29.13(supports-color@11.0.0))(@react-native/metro-config@0.84.1(@babel/core@7.29.13(supports-color@11.0.0))(supports-color@11.0.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@11.0.0))(react@19.3.0)(supports-color@11.0.0):
     dependencies:
       '@jest/create-cache-key-function': 30.5.1
       '@jest/globals': 30.5.2(supports-color@11.0.0)
@@ -35381,7 +35378,7 @@ snapshots:
       is-potential-custom-element-name: 1.0.1
       lru-cache: 11.5.3
       parse5: 8.1.1
-      parse5-parser-stream: 8.1.0
+      parse5-parser-stream: 8.1.1
       saxes: 6.0.0
       tough-cookie: 6.1.0
       undici: 8.14.1
@@ -37509,10 +37506,6 @@ snapshots:
   parse5-htmlparser2-tree-adapter@8.0.2:
     dependencies:
       domhandler: 6.0.1
-      parse5: 8.1.1
-
-  parse5-parser-stream@8.1.0:
-    dependencies:
       parse5: 8.1.1
 
   parse5-parser-stream@8.1.1:
