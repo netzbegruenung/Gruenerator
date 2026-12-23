@@ -1541,6 +1541,8 @@ ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;
 -- Temporärer Chat (zz_20261203c_chat_threads_is_temporary.sql).
 ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS is_temporary BOOLEAN NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS idx_chat_threads_temporary ON chat_threads (created_at) WHERE is_temporary = true;
+-- „Chat behalten“ (zz_20261223_chat_threads_kept_at.sql).
+ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS kept_at TIMESTAMPTZ NULL;
 ALTER TABLE documents ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;
 ALTER TABLE shared_media ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;
 ALTER TABLE subtitler_projects ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;

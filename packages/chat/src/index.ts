@@ -194,6 +194,7 @@ export {
   isThreadTeamChat,
   isThreadCollaborative,
   isThreadTemporary,
+  markThreadKept,
   markThreadTeamShared,
   setThreadGroupId,
   subscribeThreadTags,
@@ -269,6 +270,7 @@ export {
   ReadonlyThreadProvider,
   type ReadonlyThreadProviderProps,
 } from './components/shared/ReadonlyThreadProvider';
+export { ForkFromMessageProvider, type ForkFromMessage } from './context/ForkFromMessageContext';
 export { ReadonlyThreadView } from './components/shared/ReadonlyThreadView';
 export { SharepicArtifactPanel } from './components/SharepicArtifactPanel';
 export { ArtifactPanel } from './components/ArtifactPanel';

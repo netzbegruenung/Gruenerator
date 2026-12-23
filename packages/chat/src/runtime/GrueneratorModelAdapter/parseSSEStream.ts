@@ -364,6 +364,11 @@ async function* parseStream(
   // — seed them up front so they precede any streamed prose (cards-first, as before).
   for (const tc of allToolCalls) orderPushCard(tc);
 
+  // Row id of this answer when the turn stored one of its own (`message_saved`).
+  let savedMessageId: string | null = null;
+  // Set once the turn is over: only a finished answer names its stored row.
+  let persistedMessageId: string | null = null;
+
   function buildResult(): ChatModelRunResult {
     const content: Array<
       | { type: 'text'; text: string }
@@ -446,6 +451,7 @@ async function* parseStream(
     if (receivedBrowserSession) custom.browserSession = receivedBrowserSession;
     if (evidenceWeakAccum) custom.evidenceWeak = evidenceWeakAccum;
     if (turnDurationMs != null) custom.turnDurationMs = turnDurationMs;
+    if (persistedMessageId) custom.persistedMessageId = persistedMessageId;
     if (agentInfo?.agentId) {
       custom.agentId = agentInfo.agentId;
       if (agentInfo.agentMention) custom.agentMention = agentInfo.agentMention;
@@ -547,6 +553,10 @@ async function* parseStream(
         }
 
         switch (event) {
+          case 'message_saved': {
+            savedMessageId = (data as { messageId: string }).messageId;
+            break;
+          }
           case 'stream_started': {
             outcome.streamId = (data as { streamId: string }).streamId;
             break;
@@ -1720,6 +1730,9 @@ async function* parseStream(
     );
   }
 
+  if (sawTerminalEvent && !interruptPending && !clientToolPending) {
+    persistedMessageId = savedMessageId ?? outcome.streamId ?? null;
+  }
   const finalResult = buildResult();
   outcome.lastResult = finalResult;
   yield finalResult;

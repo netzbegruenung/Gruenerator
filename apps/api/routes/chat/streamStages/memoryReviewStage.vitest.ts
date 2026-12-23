@@ -41,6 +41,7 @@ function deps(over: Partial<MemoryReviewDeps> = {}): MemoryReviewDeps {
       apply: vi.fn(async () => [ADDED]),
     },
     isSharedThread: vi.fn(async () => false),
+    countReviewableTurns: vi.fn(async () => 1),
     ...over,
   };
 }
@@ -100,6 +101,36 @@ describe('startMemoryReview', () => {
     const run = start(d)!;
     await expect(run.settled).resolves.toEqual([]);
     expect(d.review.plan).not.toHaveBeenCalled();
+  });
+
+  it('reads nothing when no turn may be read (chat just kept)', async () => {
+    const d = deps({ countReviewableTurns: vi.fn(async () => 0) });
+    await expect(start(d)!.settled).resolves.toEqual([]);
+    expect(d.countReviewableTurns).toHaveBeenCalledWith('t1', 'u1');
+    expect(d.review.plan).not.toHaveBeenCalled();
+  });
+
+  it('hands over only the turns that may be read', async () => {
+    const d = deps();
+    const run = startMemoryReview(
+      {
+        userId: 'u1',
+        threadId: 't1',
+        groupId: null,
+        messages: [
+          { role: 'user', content: 'temporär' },
+          { role: 'assistant', content: 'Antwort' },
+          { role: 'user', content: 'danach' },
+        ],
+        lastIsPaste: false,
+        gate: gate({ userTurn: 4 }),
+      },
+      d
+    );
+    await run!.settled;
+    expect(vi.mocked(d.review.plan).mock.calls[0]![0].messages).toEqual([
+      { role: 'user', content: 'danach' },
+    ]);
   });
 
   it('settles a failed review as „nothing", never rejects', async () => {

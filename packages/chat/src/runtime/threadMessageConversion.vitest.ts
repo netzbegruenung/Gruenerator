@@ -511,9 +511,13 @@ describe('convertToThreadMessageLike — reload reconstruction', () => {
     expect(custom.streamMetadata).toEqual({ intent: 'research', searchCount: 3 });
   });
 
-  it('emits no custom metadata for a bare message (nothing to rehydrate)', () => {
-    const [msg] = convertToThreadMessageLike([{ id: 'm1', role: 'assistant', content: 'hi' }]);
-    expect(msg?.metadata).toBeUndefined();
+  it('emits no custom metadata for a bare message but the stored row of an answer', () => {
+    const [question, answer] = convertToThreadMessageLike([
+      { id: 'm0', role: 'user', content: 'hey' },
+      { id: 'm1', role: 'assistant', content: 'hi' },
+    ]);
+    expect(question?.metadata).toBeUndefined();
+    expect(answer?.metadata).toEqual({ custom: { persistedMessageId: 'm1' } });
   });
 
   it('carries the persisted timestamp as a Date (day separators need it on reload)', () => {
