@@ -424,7 +424,7 @@ The sections under `docs/` are deliberately not listed here: they are defined on
 
 ### Keeping Docs (and this README) Fresh
 
-A weekly CI workflow (`docs-freshness.yml`) runs a read-only AI audit that checks every documentation article — and this README — against the current source code, and files an issue when claims have drifted. PRs that touch related source get the same audit via `docs-freshness-pr.yml`.
+A weekly CI workflow (`docs-freshness.yml`) runs a read-only AI audit that checks every documentation article — and this README — against the current source code, and files an issue when claims have drifted. Adding the `docs-check` label to a PR runs the same audit for the docs it affects (`docs-freshness-pr.yml`).
 
 ---
 
