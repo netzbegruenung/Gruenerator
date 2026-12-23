@@ -286,6 +286,15 @@ describe('page chrome', () => {
       type: 'PAGE_CHROME',
       active: true,
     });
+    expect(parseWebViewMessage({ type: 'PAGE_CHROME', active: true, loading: true })).toEqual({
+      type: 'PAGE_CHROME',
+      active: true,
+      loading: true,
+    });
+    expect(parseWebViewMessage({ type: 'PAGE_CHROME', active: true, loading: 'x' })).toEqual({
+      type: 'PAGE_CHROME',
+      active: true,
+    });
     expect(parseWebViewMessage({ type: 'PAGE_CHROME', active: 'yes' })).toBeNull();
     expect(parseWebViewMessage({ type: 'PAGE_CHROME' })).toBeNull();
   });

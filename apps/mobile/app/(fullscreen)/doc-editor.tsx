@@ -21,7 +21,7 @@ export default function DocEditorScreen() {
     <Redirect
       href={{
         pathname: '/(fullscreen)/web-viewer',
-        params: { path: `/office/${id}`, title: title ?? 'Dokument' },
+        params: { path: `/office/${id}`, title: title ?? 'Dokument', chrome: 'page' },
       }}
     />
   );

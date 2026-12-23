@@ -303,6 +303,11 @@ export type WebViewOutboundMessage =
        */
       type: 'PAGE_CHROME';
       active: boolean;
+      /**
+       * The page still shows a placeholder: the host keeps its own over the page until a
+       * `PAGE_CHROME` without it. Hosts from before this field show the page at once.
+       */
+      loading?: true;
     }
   | {
       /**

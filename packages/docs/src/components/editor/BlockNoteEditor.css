@@ -597,6 +597,11 @@
   font-size: 1.125rem;
 }
 
+/* BlockNotes eigener Grund ist im Dunkeln heller als die Seite und zeichnet das Blatt wieder. */
+.docs-page-flat .bn-container .bn-editor {
+  background: transparent;
+}
+
 .docs-page-flat .bn-block-content[data-content-type='paragraph'] {
   line-height: 1.55;
 }
