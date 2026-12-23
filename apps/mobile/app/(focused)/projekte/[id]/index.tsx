@@ -93,10 +93,11 @@ export default function ProjektScreen() {
     });
   const openBoard = (cardId: string | null = null) => {
     if (!boardId) return;
+    const query = cardId ? `?card=${encodeURIComponent(cardId)}` : '';
     router.push({
       pathname: '/(fullscreen)/web-viewer',
       params: {
-        path: `/boards/${boardId}${cardId ? `?card=${encodeURIComponent(cardId)}` : ''}`,
+        path: `/boards/${boardId}${query}`,
         title: 'Aufgaben',
       },
     });
