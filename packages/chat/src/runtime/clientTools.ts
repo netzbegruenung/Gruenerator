@@ -21,8 +21,8 @@ import { capComputeFiles, capFigures, parseComputeResult } from '@gruenerator/sh
 import { createChatApiClient } from '../context/ChatContext';
 import { type PythonFile, useChatConfigStore } from '../stores/chatConfigStore';
 import { useAgentStore } from '../stores/chatStore';
-import { useComputerUseStore } from '../stores/computerUseStore';
 import { useComputeExportStore } from '../stores/computeExportStore';
+import { useComputerUseStore } from '../stores/computerUseStore';
 import { useLastComputeStore } from '../stores/lastComputeStore';
 import { fetchThreadTabularFiles, usePythonFileStore } from '../stores/pythonFileStore';
 

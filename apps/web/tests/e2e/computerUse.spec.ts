@@ -9,10 +9,13 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import { installApiFixtures } from './fixtures/apiFixtures.js';
 import { dismissCookieBanner, preSeedCookieConsent } from './fixtures/pageHelpers.js';
 
+// Ohne TAURI_ENV_PLATFORM ersetzt Vite `@tauri-apps/*` durch Attrappen.
 test.skip(
-  process.env.VITE_E2E_AUTH_BYPASS !== 'true',
-  'Requires VITE_E2E_AUTH_BYPASS=true (web env)'
+  process.env.VITE_E2E_AUTH_BYPASS !== 'true' || !process.env.TAURI_ENV_PLATFORM,
+  'Requires VITE_E2E_AUTH_BYPASS=true and TAURI_ENV_PLATFORM=desktop (test and dev server)'
 );
+
+const THREAD_ID = 'e6f5c656-2abb-40d9-8592-6e437e274b70';
 
 type Body = Record<string, unknown>;
 type Call = [command: string, args: Body];
@@ -20,9 +23,13 @@ type Call = [command: string, args: Body];
 /** Die Desktop-App: ein Kalender, dessen Knopf „Nächste Woche“ die Überschrift wechselt. */
 async function installDesktopApp(page: Page): Promise<void> {
   await page.addInitScript(() => {
+    localStorage.setItem('gruenerator_desktop_first_run_completed', 'true');
+    localStorage.setItem('gruenerator_desktop_version', '1.0.0');
     const calls: unknown[] = [];
     let heading = '14.–20. Dezember 2026';
     const invoke = async (command: string, args: { action?: { action: string } } = {}) => {
+      // Der leere Schlüsselspeicher antwortet mit [Wert, vorhanden].
+      if (command === 'plugin:store|get') return [null, false];
       if (!command.startsWith('computer_use_')) return null;
       calls.push([command, args]);
       if (command === 'computer_use_start') return 'run-1';
@@ -40,6 +47,7 @@ async function installDesktopApp(page: Page): Promise<void> {
     Object.assign(window, {
       __TAURI__: {},
       __TAURI_INTERNALS__: { invoke, transformCallback: () => 0, metadata: {} },
+      __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => {} },
       __computerUseCalls: calls,
     });
   });
@@ -71,11 +79,25 @@ async function installChat(page: Page, requests: Body[]): Promise<void> {
   ];
 
   await page.route(
+    (url) => url.pathname === '/api/chat-service/threads',
+    (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      return route.fulfill({
+        status: 201,
+        json: { id: THREAD_ID, title: null, slugSuffix: 'PEg8qK' },
+      });
+    }
+  );
+  await page.route(
+    (url) => url.pathname === '/api/chat-service/summarize',
+    (route) => route.fulfill({ json: { compactionState: { summary: null } } })
+  );
+  await page.route(
     (url) => /^\/api\/chat-graph\/(stream|resume)$/.test(url.pathname),
     async (route) => {
       const body = route.request().postDataJSON() as Body;
       requests.push(body);
-      const threadId = body.threadId ?? 't1';
+      const threadId = body.threadId ?? THREAD_ID;
       const result = body.result as { snapshotId: string; elements: { text: string }[] } | null;
       if (!result) return reply(route, step(threadId, 1, { action: 'observe' }));
       if (body.clientToolTurnId === 'pause-1') {

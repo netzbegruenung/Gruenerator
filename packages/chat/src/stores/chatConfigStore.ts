@@ -616,6 +616,7 @@ export const useChatConfigStore = create<ChatConfigStore>((set, get) => ({
       reviewSharepic: config?.reviewSharepic,
       saveSharepic: config?.saveSharepic,
       runPython: config?.runPython,
+      computerUse: config?.computerUse,
       fetchUserNotebooks: config?.fetchUserNotebooks,
       fetchSharepicState: config?.fetchSharepicState,
       fetchSharepicVersions: config?.fetchSharepicVersions,

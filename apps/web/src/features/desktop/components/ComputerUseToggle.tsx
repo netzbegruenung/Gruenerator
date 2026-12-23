@@ -10,12 +10,16 @@ export function ComputerUseToggle() {
   const toggle = () => {
     const { start, stop } = useComputerUseStore.getState();
     if (active) return stop();
-    toast.promise(start(), {
-      loading: 'Bestätige den Zugriff in Chrome.',
-      success: 'Der Chat kann jetzt Chrome bedienen.',
+    const waiting = toast.loading('Bestätige den Zugriff in Chrome.');
+    start().then(
+      () => {
+        // No run: the person opened another chat while Chrome was asking.
+        if (useComputerUseStore.getState().runId == null) toast.dismiss(waiting);
+        else toast.success('Der Chat kann jetzt Chrome bedienen.', { id: waiting });
+      },
       // Tauri rejects with the plain message of the Rust command.
-      error: (reason) => ({ message: String(reason), duration: 15_000 }),
-    });
+      (reason) => toast.error(String(reason), { id: waiting, duration: 15_000 })
+    );
   };
 
   const label = active ? 'Computer bedienen beenden' : 'Computer bedienen';
