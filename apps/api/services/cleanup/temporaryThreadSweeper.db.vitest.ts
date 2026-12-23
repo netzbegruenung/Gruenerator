@@ -34,14 +34,23 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', async (imp
 vi.mock('../chat/threadRecallEmbeddingService.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   deleteThreadRecallPoint: vi.fn(async () => undefined),
+  upsertThreadRecallPoint: vi.fn(async () => undefined),
+}));
+vi.mock('../ai/generate.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  aiText: vi.fn(async () => 'Radwege in Köln ausbauen'),
 }));
 vi.mock('../../routes/chat/services/attachmentPersistenceService.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   deleteAttachmentVectors: vi.fn(async () => undefined),
 }));
 
+const { upsertThreadRecallPoint } = await import('../chat/threadRecallEmbeddingService.js');
+const { TEMPORARY_THREAD_TITLE } = await import('../../routes/chat/services/temporaryThread.js');
 const { sweepTemporaryThreads } = await import('./temporaryThreadSweeper.js');
-const { trashThread } = await import('../../routes/chat/services/threadTrashService.js');
+const { trashThread, purgeTemporaryThread } =
+  await import('../../routes/chat/services/threadTrashService.js');
+const { keepTemporaryThread } = await import('../../routes/chat/services/temporaryThreadKeep.js');
 
 const A = randomUUID();
 
@@ -87,7 +96,7 @@ describe.skipIf(!url)('temporaryThreadSweeper gegen Postgres', () => {
       A,
       `${A}@example.invalid`,
     ]);
-  });
+  }, 120_000);
   afterAll(async () => {
     await pool?.end();
     await admin.query(`DROP DATABASE IF EXISTS ${dbName}`);
@@ -124,5 +133,99 @@ describe.skipIf(!url)('temporaryThreadSweeper gegen Postgres', () => {
     const t = await thread({ temporary: true, ageHours: 1, msgAgesHours: [1] });
     await expect(trashThread(t, A)).resolves.toBe('deleted');
     expect(await exists(t)).toBe(false);
+  });
+
+  describe('„Chat behalten"', () => {
+    const row = async (id: string) =>
+      (
+        await pool.query<{ is_temporary: boolean; kept_at: Date | null; title: string | null }>(
+          'SELECT is_temporary, kept_at, title FROM chat_threads WHERE id = $1',
+          [id]
+        )
+      ).rows[0];
+
+    it('a kept thread survives the sweep, however old it is', async () => {
+      const id = await thread({ temporary: true, ageHours: 50, msgAgesHours: [30] });
+      await expect(keepTemporaryThread(id, A)).resolves.toMatchObject({ status: 'kept' });
+      await sweepTemporaryThreads(new Date(Date.now() + 1000));
+      expect(await row(id)).toMatchObject({ is_temporary: false });
+      expect((await row(id))?.kept_at).toBeInstanceOf(Date);
+    });
+
+    it('answers not_found once the sweeper was faster', async () => {
+      const id = await thread({ temporary: true, ageHours: 50, msgAgesHours: [30] });
+      await sweepTemporaryThreads();
+      await expect(keepTemporaryThread(id, A)).resolves.toEqual({ status: 'not_found' });
+    });
+
+    it('a sweep that already picked the thread waits for the keep and then spares it', async () => {
+      const id = await thread({ temporary: true, ageHours: 50, msgAgesHours: [30] });
+      const keeper = await pool.connect();
+      try {
+        // The keep holds the row lock, not committed yet; the DELETE starts now
+        // and still sees `is_temporary = true` in its snapshot.
+        await keeper.query('BEGIN');
+        await keeper.query(
+          `UPDATE chat_threads SET is_temporary = false, kept_at = now()
+            WHERE id = $1 AND is_temporary = true AND deleted_at IS NULL`,
+          [id]
+        );
+        const purge = purgeTemporaryThread(id, new Date());
+        await vi.waitFor(async () => {
+          const waiting = await pool.query(
+            `SELECT 1 FROM pg_stat_activity
+              WHERE datname = current_database() AND wait_event_type = 'Lock'`
+          );
+          expect(waiting.rows).toHaveLength(1);
+        });
+        await keeper.query('COMMIT');
+        await expect(purge).resolves.toBe(false);
+      } finally {
+        keeper.release();
+      }
+      expect(await exists(id)).toBe(true);
+    });
+
+    it('is owner only and idempotent', async () => {
+      const id = await thread({ temporary: true, ageHours: 1, msgAgesHours: [1] });
+      await expect(keepTemporaryThread(id, randomUUID())).resolves.toEqual({
+        status: 'not_found',
+      });
+      expect((await row(id))?.is_temporary).toBe(true);
+
+      await keepTemporaryThread(id, A);
+      const first = (await row(id))?.kept_at;
+      await expect(keepTemporaryThread(id, A)).resolves.toMatchObject({ status: 'kept' });
+      expect((await row(id))?.kept_at).toEqual(first);
+    });
+
+    it('replaces the fixed title by one from the conversation, then embeds for recall', async () => {
+      const id = await thread({ temporary: true, ageHours: 1, msgAgesHours: [1] });
+      await pool.query(`UPDATE chat_threads SET title = $2 WHERE id = $1`, [
+        id,
+        TEMPORARY_THREAD_TITLE,
+      ]);
+      await pool.query(
+        `UPDATE chat_messages SET content = 'Schreib mir etwas über Radwege in Köln' WHERE thread_id = $1`,
+        [id]
+      );
+      await pool.query(
+        `INSERT INTO chat_messages (thread_id, role, content) VALUES ($1, 'assistant', 'Radwege …')`,
+        [id]
+      );
+      const kept = await keepTemporaryThread(id, A);
+      expect(kept).toMatchObject({ status: 'kept', title: expect.stringContaining('Radwege') });
+      await vi.waitFor(() => expect(upsertThreadRecallPoint).toHaveBeenCalledWith(id));
+      expect((await row(id))?.title).not.toBe(TEMPORARY_THREAD_TITLE);
+    });
+
+    it('keeps a title the person gave the chat', async () => {
+      const id = await thread({ temporary: true, ageHours: 1, msgAgesHours: [1] });
+      await pool.query(`UPDATE chat_threads SET title = 'Mein Name' WHERE id = $1`, [id]);
+      await expect(keepTemporaryThread(id, A)).resolves.toEqual({
+        status: 'kept',
+        title: 'Mein Name',
+      });
+    });
   });
 });

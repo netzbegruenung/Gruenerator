@@ -1281,7 +1281,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Temporärer Chat",
     "anchor": "#temporärer-chat",
     "category": "Guides",
-    "text": "Wähle im Browser unter dem Eingabefeld eines neuen Chats Temporärer Chat. Der Hinweis über dem Chat zeigt dir, dass der Modus aktiv ist. Der Grünerator verwendet in diesem Chat keine Erinnerungen und legt keine neuen an. Der Chat bleibt außerhalb von Verlauf und Suche. Er lässt sich nicht teilen. Frühestens 24 Stunden nach der letzten Nachricht löscht der Grünerator den Chat automatisch und endgültig. Separat gespeicherte Ergebnisse bleiben erhalten. Ein im Chat erstelltes Dokument oder Sharepic findest du weiterhin an der gewohnten Stelle. Wenn du es entfernen willst, lösche es dort."
+    "text": "Wähle im Browser unter dem Eingabefeld eines neuen Chats Temporärer Chat. Der Hinweis über dem Chat zeigt dir, dass der Modus aktiv ist. Der Grünerator verwendet in diesem Chat keine Erinnerungen und legt keine neuen an. Der Chat bleibt außerhalb von Verlauf und Suche. Er lässt sich nicht teilen. Frühestens 24 Stunden nach der letzten Nachricht löscht der Grünerator den Chat automatisch und endgültig. Willst du den Chat doch aufheben, klicke im Hinweis über dem Chat auf Chat behalten. Er bekommt einen Titel und steht ab dann wie jeder andere Chat in deinem Verlauf. Was du bis dahin geschrieben hast, wertet der Grünerator weiterhin nicht für Erinnerungen aus. Separat gespeicherte Ergebnisse bleiben erhalten. Ein im Chat erstelltes Dokument oder Sharepic findest du weiterhin an der gewohnten Stelle. Wenn du es entfernen willst, lösche es dort."
   },
   {
     "url": "/docs/guides/chat/erinnerungen-erstellen",
@@ -1346,6 +1346,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#social-media-beitrag-schreiben",
     "category": "Guides",
     "text": "Plattform und Anlass nennen. Schreib direkt in deinen Auftrag, ob du etwa einen Instagram-Beitrag, einen Post für Facebook, LinkedIn oder X oder einen Text für ein Reel brauchst. Gib an, wen du erreichen willst. Bei einer Einladung helfen Datum, Uhrzeit, Adresse und Programm. Entwurf verfeinern. „Kürzer“, „weniger Emojis“ oder „anderer Einstieg“ genügt. Die Angaben aus dem Auftrag musst du im selben Chat nicht wiederholen. Bei Bedarf ein Sharepic erstellen. Schreib „Mach ein Sharepic daraus“. Das Bild erscheint im Chat. Wähle Bearbeiten, um es zu ändern, oder Im Studio öffnen, um die Elemente einzeln anzupassen. Die Sharepic-Anleitung zeigt die Schritte. Prüfe vor dem Veröffentlichen vor allem Termine, Namen, Zahlen und Zitate. Wie du KI-generierte Beiträge kennzeichnest, steht im Kennzeichnungs-Guide. In Chats von vor August 2026 können Social-Media-Beiträge als Karte mit der Kennzeichnung Experimentell erscheinen. Diese Karten kannst du weiterhin im Chat überarbeiten. Neue Beiträge erscheinen als gewöhnliche Chat-Antwort."
+  },
+  {
+    "url": "/docs/guides/chat/texte-im-chat-schreiben",
+    "pageTitle": "Texte im Chat schreiben",
+    "heading": "Von einer Antwort aus neu ansetzen",
+    "anchor": "#von-einer-antwort-aus-neu-ansetzen",
+    "category": "Guides",
+    "text": "Willst du eine zweite Richtung ausprobieren, ohne den bisherigen Verlauf zu verändern, klicke im Browser unter der Antwort auf Ab hier neuer Chat. Es öffnet sich eine Kopie mit allem bis einschließlich dieser Antwort. Angehängte Dateien und das Projekt kommen mit, der ursprüngliche Chat bleibt, wie er ist."
   },
   {
     "url": "/docs/guides/chat/texte-im-chat-schreiben",

@@ -29,7 +29,7 @@ import { toIsoString } from '../../utils/toIsoString.js';
 import { ThreadId, UserId } from '../../utils/types/branded.js';
 
 import { getThreadAccessLevel, isThreadOwner } from './services/threadAccessService.js';
-import { insertThreadWithSlugRetry } from './services/threadPersistenceService.js';
+import { forkThread } from './services/threadForkService.js';
 
 import type { UserProfile } from '../../services/user/types.js';
 import type { Application, Request } from 'express';
@@ -310,7 +310,7 @@ export const chatThreadSharingContractRouter = s.router(chatThreadSharingContrac
 
       const db = getPostgresInstance();
       const sourceRows = await db.query(
-        `SELECT title, agent_id, COALESCE(thread_type, 'chat') AS thread_type, is_temporary, friend_id
+        `SELECT title, is_temporary, friend_id
          FROM chat_threads WHERE id = $1 AND deleted_at IS NULL`,
         [threadId]
       );
@@ -325,38 +325,14 @@ export const chatThreadSharingContractRouter = s.router(chatThreadSharingContrac
         return { status: 403 as const, body: { error: FRIEND_NOT_SHAREABLE } };
       }
 
-      const title = `Kopie von ${(source.title as string) || 'Chat'}`.slice(0, 255);
-
-      // One atomic statement: thread insert + transcript copy. Copies role,
-      // content, tool_calls, tool_results and created_at verbatim (reload
-      // rendering — citations, tool cards — reads them); per-message user_id
-      // keeps attribution the viewer already saw in the shared view; status
-      // is forced to 'complete' (a copied 'streaming' row is just an
-      // interrupted turn's text). NOT copied (v1 limitations): attachments
-      // (their Qdrant document_ids belong to the source user), the owner's
-      // custom_system_prompt/role_ref/custom_enabled_tools, compaction
-      // state, tags and the home-space group_id.
-      const created = (await insertThreadWithSlugRetry((slugSuffix) =>
-        db.query(
-          `WITH new_thread AS (
-             INSERT INTO chat_threads (user_id, agent_id, title, thread_type, slug_suffix, created_via)
-             VALUES ($1, $2, $3, $4, $5, 'copy')
-             RETURNING id, slug_suffix, title
-           ), copied AS (
-             INSERT INTO chat_messages (thread_id, role, user_id, content, tool_calls, tool_results, status, created_at)
-             SELECT nt.id, cm.role, cm.user_id, cm.content, cm.tool_calls, cm.tool_results, 'complete', cm.created_at
-             FROM chat_messages cm, new_thread nt
-             WHERE cm.thread_id = $6
-           )
-           SELECT id, slug_suffix, title FROM new_thread`,
-          [userId, source.agent_id, title, source.thread_type, slugSuffix, threadId]
-        )
-      )) as Array<{ id: string; slug_suffix: string | null; title: string | null }>;
-
-      const thread = created[0];
-      if (!thread) {
-        return { status: 500 as const, body: { error: 'Failed to fork thread' } };
-      }
+      const thread = await forkThread({
+        sourceThreadId: threadId,
+        userId,
+        ownChat: level === 'owner',
+        title: `Kopie von ${(source.title as string) || 'Chat'}`.slice(0, 255),
+        upToMessageId: args.body.upToMessageId ?? null,
+      });
+      if (!thread) return { status: 404 as const, body: { error: 'Message not found' } };
 
       return {
         status: 200 as const,
