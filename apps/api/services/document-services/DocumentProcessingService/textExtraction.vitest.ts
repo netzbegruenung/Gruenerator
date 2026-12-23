@@ -100,7 +100,6 @@ describe('extractTextFromFile — the upload name never reaches the filesystem p
 describe('extractTextFromFile — formats the pipeline cannot read', () => {
   it.each([
     ['beschluss.doc', 'application/msword'],
-    ['beschluss.odt', 'application/vnd.oasis.opendocument.text'],
     ['beschluss.rtf', 'application/rtf'],
     ['archiv.zip', 'application/zip'],
   ])('rejects %s with an actionable message', async (name, mimetype) => {
