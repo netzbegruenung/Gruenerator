@@ -2,7 +2,8 @@
 //! der Person. Hier liegt die Entscheidung, was davon ausgeführt wird; der Server
 //! und das Modell gelten als nicht vertrauenswürdig, der Seiteninhalt erst recht.
 //!
-//! - Jede neue Website bestätigt die Person in einem nativen Dialog.
+//! - Jede neue Website bestätigt die Person in einem nativen Dialog, bevor Chrome sie anfragt.
+//! - Eine Adresse mit Parametern, die der Chat selbst nennt, bestätigt sie auch auf freigegebenen Websites.
 //! - Einem Link folgt die App selbst, alles andere Anklickbare bestätigt die Person.
 //! - Ein Schritt mit bekannter Kennung läuft kein zweites Mal.
 //! - Stoppen beendet auch einen Schritt, der gerade läuft.
@@ -23,7 +24,7 @@ use tokio::sync::{oneshot, watch, Mutex};
 use tokio::time::Instant;
 use url::Url;
 
-use crate::chrome::{is_clickable, ChromeTab, Document, Element};
+use crate::chrome::{is_clickable, web_origin, ChromeTab, Document, Element};
 
 // Gleich den Grenzen in packages/contracts/src/schemas/computerUse.ts.
 const MAX_CALLS: usize = 12;
@@ -53,6 +54,7 @@ type Ask = Box<dyn Fn(Question) -> Pin<Box<dyn Future<Output = bool> + Send>> + 
 #[derive(Clone, Debug, PartialEq)]
 enum Question {
     OpenSite { origin: String, url: String },
+    OpenAddress { origin: String, url: String },
     Click { name: String, origin: String },
 }
 
@@ -87,7 +89,9 @@ struct Progress {
     calls: usize,
     snapshots: usize,
     snapshot: Option<Snapshot>,
-    allowed: HashSet<String>,
+    /// Adressen mit Parametern, die die Person gesehen und freigegeben hat.
+    addresses: HashSet<String>,
+    /// Abgelehnte Websites und Adressen.
     refused: HashSet<String>,
     refused_clicks: HashSet<(String, i64)>,
     done: HashMap<String, (Value, Value)>,
@@ -167,7 +171,10 @@ impl Run {
                     let _ = self.tab.scroll_to(element).await;
                 }
             }
-            Action::Navigate { url } => self.go_to(progress, &url).await?,
+            Action::Navigate { url } => {
+                self.allow_address(progress, &url).await?;
+                self.go_to(progress, &url).await?
+            }
             Action::Click { snapshot_id, reference } => self.click(progress, &snapshot_id, &reference).await?,
         }
         self.read(progress, after).await
@@ -184,17 +191,51 @@ impl Run {
         let Some(origin) = web_origin(url) else {
             return refuse("denied", "Nur Webseiten mit http oder https lassen sich öffnen.");
         };
-        if progress.allowed.contains(&origin) {
+        if self.tab.allows(&origin) {
             return Ok(());
         }
         let question = Question::OpenSite { origin: origin.clone(), url: url.to_string() };
         if !progress.refused.contains(&origin) && (self.ask)(question).await {
-            progress.allowed.insert(origin);
+            self.tab.allow(origin);
             return Ok(());
         }
         let note = format!("Die Person hat {origin} für diesen Auftrag nicht freigegeben.");
         progress.refused.insert(origin);
         refuse("denied", note)
+    }
+
+    /// Eine Adresse, die der Chat nennt, kann in ihren Parametern Angaben an die Website übertragen.
+    /// Auch auf einer freigegebenen Website sieht die Person sie deshalb vorher.
+    async fn allow_address(&self, progress: &mut Progress, url: &str) -> Result<(), Refusal> {
+        let new_site = web_origin(url).is_none_or(|origin| !self.tab.allows(&origin));
+        if new_site {
+            self.allow_site(progress, url).await?;
+        }
+        let Some(address) = carries_data(url) else { return Ok(()) };
+        if progress.addresses.contains(&address) {
+            return Ok(());
+        }
+        let question =
+            Question::OpenAddress { origin: web_origin(url).unwrap_or_default(), url: address.clone() };
+        // Wer die Website gerade freigegeben hat, hat die Adresse im selben Dialog gesehen.
+        if new_site || (!progress.refused.contains(&address) && (self.ask)(question).await) {
+            progress.addresses.insert(address);
+            return Ok(());
+        }
+        progress.refused.insert(address);
+        refuse("denied", "Die Person hat diese Adresse nicht freigegeben.")
+    }
+
+    /// Hat Chrome auf dem Weg eine Website angehalten, entscheidet jetzt die Person darüber.
+    async fn follow_blocked(&self, progress: &mut Progress) -> Result<bool, Refusal> {
+        let Some(blocked) = self.tab.take_blocked() else { return Ok(false) };
+        self.allow_site(progress, &blocked.url).await?;
+        // Ein abgesendetes Formular lässt sich nicht als einfacher Aufruf nachholen.
+        if blocked.method != "GET" {
+            return refuse("stale_target", "Die Website ist jetzt freigegeben. Lies die Seite mit observe neu und wiederhole den Schritt.");
+        }
+        self.tab.navigate(&blocked.url).await?;
+        Ok(true)
     }
 
     async fn click(&self, progress: &mut Progress, snapshot_id: &str, reference: &str) -> Result<(), Refusal> {
@@ -238,13 +279,17 @@ impl Run {
     }
 
     async fn read(&self, progress: &mut Progress, after: Option<i64>) -> Result<Value, Refusal> {
-        for _ in 0..3 {
+        // Eine Anmeldung kann über mehrere Websites führen, jede davon hält einmal an.
+        for _ in 0..6 {
             self.tab.settle().await?;
+            if self.follow_blocked(progress).await? {
+                continue;
+            }
             let document = self.tab.document().await?;
             if document.url == "about:blank" {
                 return refuse("stale_target", "Der Tab ist noch leer. Öffne zuerst mit navigate eine Seite.");
             }
-            // Auch nach Weiterleitung oder Klick: gelesen wird nur, was freigegeben ist.
+            // Zweite Prüfung nach der in `chrome.rs`: gelesen wird nur, was freigegeben ist.
             self.allow_site(progress, &document.url).await?;
             let elements = self.tab.elements().await?;
             // Hat die Seite beim Lesen gewechselt, gehört der Inhalt zu keiner geprüften Adresse.
@@ -299,9 +344,32 @@ fn result(status: &str, note: &str) -> Value {
     json!({ "status": status, "note": note })
 }
 
-fn web_origin(url: &str) -> Option<String> {
-    let url = Url::parse(url).ok().filter(|u| matches!(u.scheme(), "http" | "https"))?;
-    Some(url.origin().ascii_serialization())
+/// Die Adresse ohne Sprungmarke, wenn sie neben dem Pfad etwas mitschickt.
+fn carries_data(url: &str) -> Option<String> {
+    let mut url = Url::parse(url).ok()?;
+    url.set_fragment(None);
+    let extra = url.query().is_some() || !url.username().is_empty() || url.password().is_some();
+    extra.then(|| url.to_string())
+}
+
+/// Fremder Text für einen Dialog: eine Zeile, ohne Zeichen, die unsichtbar sind oder die
+/// Leserichtung drehen. Was nicht mehr passt, wird gezählt statt verschwiegen.
+fn plain(text: &str, max: usize) -> String {
+    let hidden = |c: char| {
+        matches!(c, '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}'
+            | '\u{2060}'..='\u{206f}' | '\u{feff}' | '\u{fff9}'..='\u{fffb}' | '\u{e0000}'..='\u{e007f}')
+    };
+    let line: String = text.chars().filter(|c| !hidden(*c)).map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
+    match line.chars().count().saturating_sub(max) {
+        0 => line,
+        more => format!("{} … (und {more} weitere Zeichen)", line.chars().take(max).collect::<String>()),
+    }
+}
+
+/// So zeigt ein Dialog eine Adresse: in der Form, in der Chrome sie aufruft.
+fn shown(url: &str) -> String {
+    plain(Url::parse(url).map(String::from).as_deref().unwrap_or(url), 300)
 }
 
 /// Führt der Link auf eine andere Seite? Sprungmarken und `javascript:` tun es
@@ -337,7 +405,7 @@ impl ComputerUseState {
     }
 }
 
-/// `external-*`-Fenster zeigen fremde Seiten und dürfen nichts davon auslösen.
+/// Nur das Hauptfenster darf etwas davon auslösen.
 fn only_main(window: &tauri::WebviewWindow) -> Result<(), String> {
     match window.label() {
         "main" => Ok(()),
@@ -363,17 +431,19 @@ fn chrome_profile_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
 fn ask_in_dialog(window: tauri::WebviewWindow) -> Ask {
     Box::new(move |question| {
         let (title, text, yes) = match question {
-            Question::OpenSite { origin, url } => {
-                let url: String = url.chars().take(300).collect();
-                (
-                    "Website freigeben?",
-                    format!("Der Chat möchte {origin} in deinem Chrome öffnen und lesen, mit deinen Anmeldungen dort.\n\n{url}\n\nGelesener Text geht zur Verarbeitung an den Grünerator."),
-                    "Freigeben",
-                )
-            }
+            Question::OpenSite { origin, url } => (
+                "Website freigeben?",
+                format!("Der Chat möchte {origin} in deinem Chrome öffnen und lesen, mit deinen Anmeldungen dort.\n\n{}\n\nGelesener Text geht zur Verarbeitung an den Grünerator.", shown(&url)),
+                "Freigeben",
+            ),
+            Question::OpenAddress { origin, url } => (
+                "Adresse öffnen?",
+                format!("Der Chat möchte auf {origin} diese Adresse öffnen:\n\n{}\n\nWas darin steht, geht an die Website.", shown(&url)),
+                "Öffnen",
+            ),
             Question::Click { name, origin } => (
                 "Klick erlauben?",
-                format!("Der Chat möchte auf {origin} dieses Element anklicken:\n\n„{name}“\n\nDas kann etwas absenden oder ändern."),
+                format!("Der Chat möchte auf {origin} dieses Element anklicken:\n\n„{}“\n\nDas kann etwas absenden oder ändern.", plain(&name, 240)),
                 "Anklicken",
             ),
         };
