@@ -1,3 +1,4 @@
+mod chrome;
 mod computer_use;
 
 use tauri::{Emitter, Manager, Theme};
@@ -190,25 +191,10 @@ pub fn run() {
             get_app_version,
             computer_use::computer_use_start,
             computer_use::computer_use_action,
-            computer_use::computer_use_confirm,
-            computer_use::computer_use_stop,
-            computer_use::computer_use_status
+            computer_use::computer_use_stop
         ])
         .setup(|app| {
-            // Computer-Use: MCP-Server-Binary als Sidecar/Env — in Phase 1 nur
-            // konfigurierbar, damit keine Shell-Annahmen hartkodiert sind.
-            app.manage(computer_use::ComputerUseState::new(
-                computer_use::sidecar_bin(
-                    std::env::var("GRUENERATOR_BROWSER_MCP_BIN").ok(),
-                    app.handle(),
-                    "browser-mcp",
-                ),
-                computer_use::sidecar_bin(
-                    std::env::var("GRUENERATOR_AGENT_DESKTOP_BIN").ok(),
-                    app.handle(),
-                    "agent-desktop",
-                ),
-            ));
+            app.manage(computer_use::ComputerUseState::default());
             #[cfg(desktop)]
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
