@@ -175,6 +175,13 @@ export const generateTitleResponseSchema = z.object({
 
 export type GenerateTitleResponse = z.infer<typeof generateTitleResponseSchema>;
 
+/** „Chat behalten": the thread as the sidebar should show it from now on. */
+export const keepThreadResponseSchema = z.object({
+  threadId: z.string(),
+  title: z.string().nullable(),
+});
+export type KeepThreadResponse = z.infer<typeof keepThreadResponseSchema>;
+
 export const errorResponseSchema = z.object({
   error: z.string(),
 });

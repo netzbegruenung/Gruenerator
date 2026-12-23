@@ -581,6 +581,8 @@ export function convertToThreadMessageLike(messages: LoadedMessage[]): ThreadMes
       }
 
       const custom = buildCustomMetadata(m.metadata);
+      // The live half sets it on a finished turn (parseSSEStream).
+      if (m.role === 'assistant') custom.persistedMessageId = m.id;
       // All persisted attachments come back as display-only history data — the
       // model adapter ignores data parts, while the backend re-injects
       // persisted attachments itself. Pasted text keeps its dedicated preview

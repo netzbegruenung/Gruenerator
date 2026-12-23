@@ -28,13 +28,13 @@ const TURN = [
   { event: 'done', data: { threadId: 't1' } },
 ];
 
-async function run(replay: boolean) {
+async function run(replay: boolean, turn = TURN) {
   notifyWarning.mockClear();
   const callbacks: GrueneratorAdapterCallbacks = { onThreadCreated: vi.fn() };
   const outcome: StreamOutcome = { interrupted: false, indexedDocumentIds: [] };
   let last: unknown;
   for await (const r of parseSSEStream(
-    sseResponse(TURN),
+    sseResponse(turn),
     callbacks,
     outcome,
     undefined,
@@ -57,6 +57,23 @@ describe('parseSSEStream replay', () => {
 
   it('records the stream id from stream_started', async () => {
     expect((await run(false)).outcome.streamId).toBe('s-1');
+  });
+
+  const storedRow = (last: unknown) =>
+    (last as { metadata: { custom: { persistedMessageId?: string } } }).metadata.custom
+      .persistedMessageId;
+
+  it('names the stored row of a finished answer', async () => {
+    expect(storedRow((await run(false)).last)).toBe('s-1');
+  });
+
+  it('takes the row a turn wrote itself over the announced one', async () => {
+    const turn = [...TURN, { event: 'message_saved', data: { messageId: 'row-2' } }];
+    expect(storedRow((await run(false, turn as typeof TURN)).last)).toBe('row-2');
+  });
+
+  it('names no row when the stream broke off', async () => {
+    expect(storedRow((await run(false, TURN.slice(0, 3))).last)).toBeUndefined();
   });
 
   it('runs side effects live but not on a replay', async () => {

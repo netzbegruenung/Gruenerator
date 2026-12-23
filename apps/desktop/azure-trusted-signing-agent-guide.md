@@ -42,20 +42,22 @@ missing rights), and hands **Part B** (repo/CI) to a developer.
 | Identity type                                  | **Organization** — validating Moritz Wächter's Einzelunternehmen. _(Individual is NOT offered in the EU — only USA & Canada.)_ |
 | Publisher shown in Windows                     | **Moritz Wächter** (the validated business name)                                                                               |
 | Region                                         | **West Europe** — endpoint `https://weu.codesigning.azure.net/`                                                                |
-| Azure subscription                             | `cc4836eb-72cc-4145-a8ab-29fbccc7992b` (Pay-As-You-Go)                                                                         |
+| Azure subscription                             | `<OPERATOR: AZURE SUBSCRIPTION ID>` (Pay-As-You-Go)                                                                            |
 | CI signing method                              | **`azure/trusted-signing-action`**                                                                                             |
 | The agent also requests the **D-U-N-S number** | yes (Phase 0)                                                                                                                  |
 
 ### Identity / contact values
 
-| Field                                          | Value                                       |
-| ---------------------------------------------- | ------------------------------------------- |
-| Business name (must match D-U-N-S **exactly**) | `Moritz Wächter`                            |
-| Business address (must match D-U-N-S exactly)  | `Villestr. 6-8, 53347 Alfter`               |
-| Country                                        | `Germany`                                   |
-| Contact email                                  | `moritz-waechter@outlook.de`                |
-| Contact phone                                  | `+49 162 9830496` (national `0162 9830496`) |
-| D-U-N-S number                                 | `<FILL: D-U-N-S>` — obtained in Phase 0     |
+This repository is public: ask the operator for every `<OPERATOR: …>` value and never write it here.
+
+| Field                                          | Value                                   |
+| ---------------------------------------------- | --------------------------------------- |
+| Business name (must match D-U-N-S **exactly**) | `Moritz Wächter`                        |
+| Business address (must match D-U-N-S exactly)  | `<OPERATOR: ADDRESS>`                   |
+| Country                                        | `Germany`                               |
+| Contact email                                  | `<OPERATOR: EMAIL>`                     |
+| Contact phone                                  | `<OPERATOR: PHONE>`                     |
+| D-U-N-S number                                 | `<FILL: D-U-N-S>` — obtained in Phase 0 |
 
 ### Status so far (done — do not redo)
 
@@ -63,7 +65,7 @@ missing rights), and hands **Part B** (repo/CI) to a developer.
 - ✅ Trusted Signing account **`gruenerator-signing`** created (West Europe, Basic, ~$10/mo).
 - ✅ Subscription ID captured.
 - ✅ **Phase 1 role done** — `Artifact Signing Identity Verifier` assigned to Moritz Wächter
-  (Object ID `585205a5-b0a4-491a-a32e-b60beb2d0aec`). "+ New identity validation" is now enabled.
+  (Object ID `<OPERATOR: OBJECT ID>`). "+ New identity validation" is now enabled.
 - 🟡 **Phase 0 D-U-N-S** — form pre-filled on the Apple tool but **not submitted**; operator must
   finish (see Phase 0 notes). Once issued, fill `<FILL: D-U-N-S>`.
 - ⬜ Open: **D-U-N-S submit/wait** → **Org identity validation (Phase 3)** → **cert profile** → **CI app + role** → **record values**.
@@ -88,12 +90,12 @@ in parallel.
 2. Enter and **search**:
    - **Legal entity name:** `Moritz Wächter`
    - **Country/region:** `Germany`
-   - address fields from `Villestr. 6-8, 53347 Alfter`
+   - address fields from `<OPERATOR: ADDRESS>`
 3. **If a D-U-N-S already exists**, the tool shows it → **record it** into `<FILL: D-U-N-S>` and
    **skip to Phase 1** (no waiting needed).
 4. **If none exists**, complete the request form:
-   - Legal entity name `Moritz Wächter`, address `Villestr. 6-8, 53347 Alfter`, country `Germany`
-   - Contact name `Moritz Wächter`, email `moritz-waechter@outlook.de`, phone `+49 162 9830496`
+   - Legal entity name `Moritz Wächter`, address `<OPERATOR: ADDRESS>`, country `Germany`
+   - Contact name `Moritz Wächter`, email `<OPERATOR: EMAIL>`, phone `<OPERATOR: PHONE>`
    - Website: leave blank unless the operator provides one.
    - Submit the request.
 5. **🛑 Stop and report.** A new D-U-N-S arrives **by email in days–weeks**. Do not wait in-session.
@@ -125,7 +127,7 @@ No D-U-N-S needed for this — do it immediately while Phase 0 is pending.
 2. Search **`gruenerator-signing`** and open it. _(The account already exists — do not create one.)_
 3. Left menu → **Access control (IAM)** → **+ Add** → **Add role assignment**.
 4. Role: **`Artifact Signing Identity Verifier`** (search by name).
-   - **Members:** user `moritz-waechter@outlook.de`. → **Review + assign**.
+   - **Members:** user `<OPERATOR: EMAIL>`. → **Review + assign**.
    - This is required even though the user is subscription **Owner**; without it the
      **+ New identity** button in Phase 3 stays greyed out. Allow ~1 min to propagate.
    - 🛑 If the agent lacks rights to assign roles (IAM error) → stop, ask an admin.
@@ -145,10 +147,10 @@ that D&B registered, because Phase 3 must match them **character-for-character**
 2. Type **Organization**; enter — **matching the D-U-N-S record exactly**:
    - **Organization / business name:** `Moritz Wächter`
    - **D-U-N-S number:** `<FILL: D-U-N-S>`
-   - **Address:** `Villestr. 6-8, 53347 Alfter`
+   - **Address:** `<OPERATOR: ADDRESS>`
    - **Country:** `Germany`
-   - **Contact email:** `moritz-waechter@outlook.de`
-   - **Phone:** `+49 162 9830496`
+   - **Contact email:** `<OPERATOR: EMAIL>`
+   - **Phone:** `<OPERATOR: PHONE>`
 3. Submit.
 4. **🛑 Stop and report.** Status shows **`In progress`**; Phase 4 needs **`Completed`**. If
    **`rejected`** (e.g. Gewerbe < ~3 years, or D-U-N-S name/address mismatch) → report the exact
@@ -190,7 +192,7 @@ Trusted Signing setup — report
   Account name:                 gruenerator-signing
   Certificate profile:          gruenerator-public-trust
   Endpoint URI:                 https://weu.codesigning.azure.net/
-  Subscription ID:              cc4836eb-72cc-4145-a8ab-29fbccc7992b
+  Subscription ID:              <OPERATOR: AZURE SUBSCRIPTION ID>
   Tenant ID (AZURE_TENANT_ID):  <guid>
   CI client ID (AZURE_CLIENT_ID): <guid>
   Identity validation status:   Completed | In progress | rejected (+message)
@@ -208,7 +210,7 @@ The agent's job ends here. Below is Part B (a developer).
 
 Settings → Secrets and variables → Actions:
 
-- `AZURE_SUBSCRIPTION_ID` = `cc4836eb-72cc-4145-a8ab-29fbccc7992b`
+- `AZURE_SUBSCRIPTION_ID` = `<OPERATOR: AZURE SUBSCRIPTION ID>`
 - `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` (from Phase 5)
 - `TRUSTED_SIGNING_ENDPOINT` = `https://weu.codesigning.azure.net/`
 - `TRUSTED_SIGNING_ACCOUNT` = `gruenerator-signing`

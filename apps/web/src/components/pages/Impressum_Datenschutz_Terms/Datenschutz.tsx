@@ -425,7 +425,9 @@ const Datenschutz = () => {
             </tr>
             <tr>
               <td>Temporärer Chat</td>
-              <td>24 Stunden nach der letzten Nachricht</td>
+              <td>
+                24 Stunden nach der letzten Nachricht; wenn Du ihn behältst, wie jeder andere Chat
+              </td>
             </tr>
             <tr>
               <td>KI-Anfragen bei KI-Dienstleistern</td>
@@ -548,10 +550,12 @@ const Datenschutz = () => {
         Einen Chat kannst Du als temporären Chat beginnen. Er erscheint nicht in Deinem Verlauf und
         nicht in der Suche, nutzt das Gedächtnis nicht, legt keine Erinnerungen an und lässt sich
         nicht teilen. 24 Stunden nach der letzten Nachricht löschen wir ihn samt seinen Nachrichten
-        endgültig, ohne Umweg über den Papierkorb. Inhalte, die Du in einem temporären Chat
-        erstellst (z. B. Dokumente oder Sharepics), bleiben erhalten, bis Du sie selbst löschst.
-        Auch im temporären Chat werden Deine Eingaben zur Bearbeitung an die KI-Dienstleister
-        übermittelt; die dort und bei der{' '}
+        endgültig, ohne Umweg über den Papierkorb. Entscheidest Du Dich mit „Chat behalten“ dagegen,
+        wird daraus ein normaler Chat mit Titel in Verlauf und Suche, für den die Fristen Deiner
+        übrigen Chats gelten; was Du bis dahin geschrieben hast, wird weiterhin nicht für das
+        Gedächtnis ausgewertet. Inhalte, die Du in einem temporären Chat erstellst (z. B. Dokumente
+        oder Sharepics), bleiben erhalten, bis Du sie selbst löschst. Auch im temporären Chat werden
+        Deine Eingaben zur Bearbeitung an die KI-Dienstleister übermittelt; die dort und bei der{' '}
         <a href="#qualitaetssicherung">Qualitätssicherung der Chat-Funktion</a> genannten Fristen
         gelten unverändert.
       </p>

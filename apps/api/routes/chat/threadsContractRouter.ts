@@ -37,6 +37,7 @@ import {
   saveReviewedCreatorSpec,
 } from './services/sharepicEditService.js';
 import { TEMPORARY_THREAD_TITLE } from './services/temporaryThread.js';
+import { keepTemporaryThread, TEMPORARY_THREAD_GONE } from './services/temporaryThreadKeep.js';
 import {
   canWriteThread,
   getThreadAccessLevel,
@@ -715,6 +716,26 @@ export const threadsContractRouter = s.router(threadsContract, {
     } catch (error) {
       log.error('Error generating thread title:', error);
       return { status: 500 as const, body: { error: 'Failed to generate title' } };
+    }
+  },
+
+  keep: async (args) => {
+    try {
+      const userId = getUserId(args.req);
+      const result = await keepTemporaryThread(args.params.threadId, userId);
+      if (result.status === 'not_found') {
+        return { status: 404 as const, body: { error: TEMPORARY_THREAD_GONE } };
+      }
+      if (result.status === 'forbidden') {
+        return { status: 403 as const, body: { error: 'Forbidden' } };
+      }
+      return {
+        status: 200 as const,
+        body: { threadId: args.params.threadId, title: result.title },
+      };
+    } catch (error) {
+      log.error('Error keeping temporary thread:', error);
+      return { status: 500 as const, body: { error: 'Failed to keep thread' } };
     }
   },
 
