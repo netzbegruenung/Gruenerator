@@ -56,7 +56,7 @@ describe('resolveWidgetLayout', () => {
   it('shows the built-in default; the rest waits in the picker', () => {
     expect(resolveWidgetLayout(available, untouched)).toEqual({
       main: ['workplace', 'aktivitaet'],
-      side: ['projektwissen', 'gedaechtnis', 'aufgaben', 'chats'],
+      side: ['projektwissen', 'aufgaben', 'chats'],
       removed: ['wiederkehrend', 'mitglieder', 'cloud'],
     });
   });
@@ -84,10 +84,10 @@ describe('resolveWidgetLayout', () => {
   it('shows Cloud once the server un-hid it, and respects a card hidden in the app', () => {
     const layout = resolveWidgetLayout(available, {
       ...untouched,
-      hidden: ['mitglieder', 'aufgaben', 'chats', 'gedaechtnis'],
+      hidden: ['mitglieder', 'aufgaben', 'chats', 'aktivitaet'],
     });
     expect(layout.side).toEqual(['projektwissen', 'aufgaben', 'chats', 'cloud']);
-    expect(layout.removed).toContain('gedaechtnis');
+    expect(layout.removed).toContain('aktivitaet');
   });
 
   it('keeps a layout from before the widget page and adds the former tabs', () => {
@@ -99,7 +99,8 @@ describe('resolveWidgetLayout', () => {
       })
     ).toEqual({
       main: ['workplace', 'chats', 'austausch'],
-      side: ['projektwissen', 'aktivitaet', 'gedaechtnis'],
+      // „gedaechtnis“ ist kein Widget mehr; eine gespeicherte Anordnung überlebt das.
+      side: ['projektwissen', 'aktivitaet'],
       removed: ['aufgaben', 'wiederkehrend', 'mitglieder', 'cloud'],
     });
   });

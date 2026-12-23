@@ -18,7 +18,7 @@ describe('projectWidgetGroups', () => {
     expect(projectWidgetGroups(all, nothingSaved, null)).toEqual([
       ['workplace'],
       ['aktivitaet'],
-      ['austausch', 'projektwissen', 'gedaechtnis', 'aufgaben', 'chats', 'links'],
+      ['austausch', 'projektwissen', 'aufgaben', 'chats', 'links'],
     ]);
   });
 

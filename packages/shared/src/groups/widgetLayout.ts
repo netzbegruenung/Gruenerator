@@ -47,7 +47,6 @@ export const PROJECT_WIDGET_DESCRIPTIONS: Partial<Record<ProjectSidebarCard, str
   aktivitaet: 'Was im Projekt zuletzt passiert ist',
   austausch: 'Die neuesten Beiträge im Projekt',
   projektwissen: 'Was der Grünerator im Projekt weiß',
-  gedaechtnis: 'Nur für dich sichtbar',
   aufgaben: 'Was im Board offen ist',
   chats: 'Die letzten Chats im Projekt',
   wiederkehrend: 'Aufträge, die regelmäßig laufen',
@@ -79,13 +78,14 @@ export interface SavedWidgetPrefs {
 /** Standard ohne eigene Anordnung und ohne Vorgabe des Projekts. */
 const BUILT_IN: WidgetColumns = {
   main: ['workplace', 'aktivitaet', 'austausch'],
-  side: ['projektwissen', 'gedaechtnis', 'aufgaben', 'chats', 'links'],
+  side: ['projektwissen', 'aufgaben', 'chats', 'links'],
 };
 
 /**
  * Welche Widgets es in diesem Projekt gibt. Anweisungen, Kontext, Rezepte und
  * Notebooks sind keine eigenen Widgets: sie stehen zusammen in `projektwissen`.
- * Ihre Kennungen bleiben (F0, gespeicherte Reihenfolgen).
+ * Das Projekt-Gedächtnis steht nur in Einstellungen → Erinnerungen.
+ * Die Kennungen bleiben (F0, gespeicherte Reihenfolgen).
  */
 export function availableWidgets(a: WidgetAvailability): ProjectSidebarCard[] {
   const available: Record<ProjectSidebarCard, boolean> = {
@@ -93,7 +93,7 @@ export function availableWidgets(a: WidgetAvailability): ProjectSidebarCard[] {
     aktivitaet: true,
     austausch: a.hasAustausch,
     projektwissen: true,
-    gedaechtnis: !a.isSystem,
+    gedaechtnis: false,
     aufgaben: a.hasTasks && !a.isSystem,
     chats: a.hasChats,
     wiederkehrend: a.hasRecurring && !a.isSystem,
