@@ -24,7 +24,7 @@ describe('SidebarAccount notifications', () => {
 
   // The list is a lazy chunk since #5891: it has to arrive when the popover opens.
   it('loads the notification list when the bell opens', async () => {
-    renderWithProviders(<SidebarAccount sidebarExpanded openRef={{ current: false }} />);
+    renderWithProviders(<SidebarAccount sidebarExpanded />);
     expect(screen.queryByText('notification list')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Benachrichtigungen: 1 ungelesen' }));
     expect(await screen.findByText('notification list')).toBeInTheDocument();

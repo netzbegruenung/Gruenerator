@@ -44,6 +44,7 @@ const PageLayout = ({
 }: PageLayoutProps): JSX.Element => {
   const [showFooter, setShowFooter] = useState(false);
   const sidebarOpen = useSidebarStore((state) => state.isOpen);
+  const sidebarExpanded = useSidebarStore((state) => state.isOpen || state.forceExpanded);
   const hideAppSidebar = useSidebarStore((state) => state.hideAppSidebar);
   const hideAppHeader = useSidebarStore((state) => state.hideAppHeader);
   const { pathname } = useLocation();
@@ -73,7 +74,7 @@ const PageLayout = ({
     const showTabs = hasTabs || inContentTab;
     return (
       <div
-        className="desktop-layout"
+        className={cn('desktop-layout', sidebarExpanded && 'sidebar-open')}
         style={hasDesktopTitlebar(showTabs) ? undefined : NO_TITLEBAR_STYLE}
       >
         <Suspense fallback={null}>

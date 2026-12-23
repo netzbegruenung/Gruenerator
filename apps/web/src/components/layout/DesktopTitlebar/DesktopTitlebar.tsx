@@ -94,7 +94,7 @@ const DesktopTitlebar = ({ tabs = false, besideSidebar = false }: DesktopTitleba
             'fixed top-0 right-0 z-[1000] flex h-[var(--titlebar-height)] items-center pr-2 select-none',
             // Beside the rail the page scrolls beneath the tabs: glass, so both stay readable.
             besideSidebar
-              ? 'left-[72px] bg-background/25 pl-2 backdrop-blur-xl'
+              ? 'left-[var(--desktop-rail-width)] bg-background/25 pl-2 backdrop-blur-xl'
               : os === 'macos'
                 ? 'left-0 pl-[84px]'
                 : 'left-0 pl-2',

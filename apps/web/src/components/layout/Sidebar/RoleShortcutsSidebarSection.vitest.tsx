@@ -36,19 +36,17 @@ const gjAt = { ebene: 'gruene-jugend', rolle: 'Bundesorganisation Grüne Jugend'
 const roles: UserRole[] = [{ ebene: 'kreisverband', rolle: 'Vorstand' }, lgsBerlin, gjVorOrt];
 
 function renderSection(shortcuts: RoleShortcut[], collapsed = false) {
-  const openRef = { current: false };
   const onNavigate = vi.fn();
   const view = renderWithProviders(
     <RoleShortcutsSidebarSection
       shortcuts={shortcuts}
-      openRef={openRef}
       titleClass={collapsed ? 'sr-only' : ''}
       collapsed={collapsed}
       onNavigate={onNavigate}
       onClose={vi.fn()}
     />
   );
-  return { ...view, openRef, onNavigate };
+  return { ...view, onNavigate };
 }
 
 const lvShortcut = () => landesverbandShortcut(berlin, roles, 'de-DE', 'production');
@@ -67,14 +65,12 @@ describe('RoleShortcutsSidebarSection — Landesverband', () => {
 
   it('starts a new chat with the LV role active', async () => {
     const user = userEvent.setup();
-    const { onNavigate, openRef } = renderSection([lvShortcut()]);
+    const { onNavigate } = renderSection([lvShortcut()]);
     await user.click(screen.getByRole('button', { name: berlin.name }));
-    expect(openRef.current).toBe(true);
 
     await user.click(screen.getByRole('menuitem', { name: 'Neuer Chat mit deiner Rolle' }));
 
     expect(onNavigate).toHaveBeenCalledWith('/chat', 'Chat');
-    expect(openRef.current).toBe(false);
     // Die LGS-Rolle — nicht die erste Rolle der Liste — ist jetzt aktiv …
     expect(useUserProfileStore.getState().activeRole).toEqual({
       ebene: lgsBerlin.ebene,

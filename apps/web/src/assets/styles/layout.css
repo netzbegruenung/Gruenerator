@@ -10,10 +10,29 @@ main {
 }
 
 /* Desktop app layout (Tauri) */
+
+/* Registered, so the rail, the page beside it and the tab bar move together. */
+@property --desktop-rail-width {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 72px;
+}
+
 .desktop-layout {
+  transition: --desktop-rail-width 200ms ease;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+}
+
+.desktop-layout.sidebar-open {
+  --desktop-rail-width: 236px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desktop-layout {
+    transition: none;
+  }
 }
 
 .desktop-content-area {
@@ -24,7 +43,6 @@ main {
      titlebar that is the window minus the bar, or the editor's bottom bar
      ends below the window edge (#5248). */
   --editor-height: calc(100dvh - var(--titlebar-height));
-  --desktop-rail-width: 72px;
 }
 
 /* Pages sized to the window end below its edge under the titlebar. */

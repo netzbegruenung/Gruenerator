@@ -98,9 +98,6 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
   // rides on this low value once the blur is gone.
   const isWorkplaceRoute = isWorkplaceSurface(location.pathname);
 
-  const accountMenuOpenRef = useRef(false);
-  const roleMenuOpenRef = useRef(false);
-  const moreMenuOpenRef = useRef(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
   // Schnellauswahl je Rolle: Landesverbände (Landesgeschäftsstelle /
@@ -134,13 +131,10 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
   );
   const searchItem = directMenuItems[GLOBAL_SEARCH_ITEM_ID];
   const sidebarExpanded = isOpen || forceExpanded;
-  // Web desktop rail: the sidebar carries its own header row (wordmark, search, toggle).
-  // Search shows only in the expanded sidebar: there it sits in that row as a
-  // tool; the collapsed rail has no search entry. Phones (Sheet) have a row of their
-  // own with search in it (see below); Tauri has no header row and keeps search in
-  // the list while open.
-  const hasHeaderRow = !isDesktop && !isMobile;
-  const showSearchInList = isDesktop && sidebarExpanded;
+  // The rail carries its own header row: toggle, and search while expanded. On the web
+  // with the wordmark; the desktop app goes without it. Phones (Sheet) have a row of
+  // their own (see below).
+  const hasHeaderRow = isDesktop || !isMobile;
 
   // Close sidebar on route change
   useEffect(() => {
@@ -219,26 +213,6 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
     }
     void navigate('/chat');
   }, [navigate, location.pathname]);
-
-  const handleMouseLeave = useCallback(
-    (e: React.MouseEvent) => {
-      // WebKit (the Tauri desktop webview) dispatches spurious `mouseleave`
-      // events while the aside is mid `transition-[width]`: as the animating
-      // edge sweeps across a stationary cursor it re-resolves the hover target
-      // each frame and emits leave/enter pairs whose `relatedTarget` is a
-      // DESCENDANT of the aside (a thread row, title, the More button…). Acting
-      // on those collapses the sidebar, which immediately re-expands on the
-      // paired enter → an open/close flicker loop while hovering threads.
-      // Honor only genuine exits, where the pointer actually moved to something
-      // outside the sidebar (main content, or the window).
-      const rt = e.relatedTarget;
-      if (rt instanceof Node && e.currentTarget.contains(rt)) return;
-      if (!accountMenuOpenRef.current && !roleMenuOpenRef.current && !moreMenuOpenRef.current) {
-        close();
-      }
-    },
-    [close]
-  );
 
   // Eingeklappt: `sr-only` statt `hidden`. `hidden` ist display:none und nimmt
   // das Label aus dem Accessibility-Tree — dann hat jeder Sidebar-Eintrag gar
@@ -350,23 +324,6 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
   // Shared sidebar content rendered in both mobile Sheet and desktop aside
   const sidebarInner = (
     <>
-      {/* Logo - desktop (Tauri) only */}
-      {isDesktop && (
-        <button
-          className="flex shrink-0 items-center gap-3 py-2 px-3 m-0 bg-transparent border-none rounded-md cursor-pointer transition-colors w-full hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
-          onClick={() => handleLinkClick('/')}
-          type="button"
-          title="Zur Startseite"
-        >
-          <img src="/images/logo-square.png" alt="Grünerator" className="w-8 h-8 shrink-0" />
-          {isOpen && (
-            <span className="font-semibold text-base whitespace-nowrap text-primary-600 dark:text-primary-400">
-              Grünerator
-            </span>
-          )}
-        </button>
-      )}
-
       {/* Phones: the panel opens over the page header (z-1010 over z-1002), so it
           brings its own row, as in the ChatGPT app: the wordmark, then search and close. */}
       {isMobile && !isDesktop && (
@@ -408,28 +365,30 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
         <div
           className={cn(
             'flex h-12 shrink-0 items-center',
-            sidebarExpanded ? 'gap-1 pl-4 pr-2' : 'justify-center'
+            sidebarExpanded ? 'justify-end gap-1 pl-4 pr-2' : 'justify-center'
           )}
         >
           {sidebarExpanded ? (
             <>
-              {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Link ist auf 'a' gemappt, jsx-a11y prüft dabei nur href statt to; echte, tastaturzugängliche Navigation ist bereits vorhanden */}
-              <Link
-                to={startTabLink('chat')}
-                className="mr-auto flex min-w-0 items-center"
-                onClick={() => handleLinkClick(startTabLink('chat'))}
-              >
-                <img
-                  src="/images/gruenerator_logo_gruen.svg"
-                  alt="Grünerator"
-                  className="h-7 w-auto shrink-0 dark:hidden"
-                />
-                <img
-                  src="/images/gruenerator_logo_weiss.svg"
-                  alt="Grünerator"
-                  className="hidden h-7 w-auto shrink-0 dark:block"
-                />
-              </Link>
+              {!isDesktop && (
+                // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Link ist auf 'a' gemappt, jsx-a11y prüft dabei nur href statt to; echte, tastaturzugängliche Navigation ist bereits vorhanden
+                <Link
+                  to={startTabLink('chat')}
+                  className="mr-auto flex min-w-0 items-center"
+                  onClick={() => handleLinkClick(startTabLink('chat'))}
+                >
+                  <img
+                    src="/images/gruenerator_logo_gruen.svg"
+                    alt="Grünerator"
+                    className="h-7 w-auto shrink-0 dark:hidden"
+                  />
+                  <img
+                    src="/images/gruenerator_logo_weiss.svg"
+                    alt="Grünerator"
+                    className="hidden h-7 w-auto shrink-0 dark:block"
+                  />
+                </Link>
+              )}
               {searchItem?.icon && (
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -482,29 +441,10 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
       <nav
         aria-label="Hauptnavigation"
         data-tour="sidebar-nav"
-        className={cn(
-          'min-h-0 shrink overflow-x-hidden overflow-y-auto pb-sm',
-          isDesktop ? 'pt-3' : 'pt-1'
-        )}
+        className={cn('min-h-0 shrink overflow-x-hidden overflow-y-auto pb-sm', 'pt-1')}
       >
         {startItems.length > 0 && (
           <div className="flex flex-col gap-0 p-0">{startItems.map(renderNavItem)}</div>
-        )}
-
-        {showSearchInList && searchItem && (
-          <div className="flex flex-col gap-0 p-0">
-            <NavTooltip label={searchItem.title} collapsed={!sidebarExpanded}>
-              <button
-                onClick={() => setSearchOpen(true)}
-                className={menuLinkClass(false, false, !sidebarExpanded)}
-                type="button"
-                aria-haspopup="dialog"
-              >
-                {searchItem.icon && <searchItem.icon aria-hidden="true" className={iconClass} />}
-                <span className={titleClass}>{searchItem.title}</span>
-              </button>
-            </NavTooltip>
-          </div>
         )}
 
         {restItems.length > 0 && (
@@ -529,7 +469,6 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
         {roleShortcuts.length > 0 && (
           <RoleShortcutsSidebarSection
             shortcuts={roleShortcuts}
-            openRef={roleMenuOpenRef}
             titleClass={titleClass}
             collapsed={!sidebarExpanded}
             onNavigate={handleLinkClick}
@@ -540,7 +479,6 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
         {/* Everything else, each row with its star */}
         {!isDesktop && (
           <SidebarMoreMenu
-            openRef={moreMenuOpenRef}
             titleClass={titleClass}
             collapsed={!sidebarExpanded}
             onNavigate={handleLinkClick}
@@ -567,8 +505,7 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
       {user ? (
         <SidebarAccount
           sidebarExpanded={sidebarExpanded}
-          openRef={accountMenuOpenRef}
-          // The collapsed web rail has search at the bottom, above the bell.
+          // The collapsed rail has search at the bottom, above the bell.
           onSearch={hasHeaderRow ? () => setSearchOpen(true) : undefined}
         />
       ) : (
@@ -641,7 +578,6 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
 
       {/* Desktop: fixed aside */}
       {(!isMobile || isDesktop) && (
-        // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Hover-Erweiterung nur für die Maus; Tastatur nutzt Strg/Cmd+B zum Umschalten
         <aside
           data-tour="app-sidebar"
           className={cn(
@@ -663,22 +599,16 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
                   ? 'supports-[backdrop-filter]:bg-background/70 backdrop-blur-2xl'
                   : 'supports-[backdrop-filter]:bg-background/70 backdrop-blur-xl'),
             !isDesktop && sidebarExpanded && 'md:w-[288px]',
-            // Desktop app: the page's background runs behind the collapsed rail and the
-            // window's top edge; opened, the rail lies over the page and needs its glass.
-            isDesktop && 'px-2',
+            // Desktop app: transparent, the page's background runs behind it and its
+            // content moves aside. The width comes from the layout, which animates it.
+            isDesktop && 'w-[var(--desktop-rail-width)] px-2 transition-none',
             isDesktop && isMacDesktop() && 'pt-10',
-            isDesktop && !sidebarExpanded && 'w-[72px]',
-            isDesktop &&
-              sidebarExpanded &&
-              'w-[236px] bg-background/85 supports-[backdrop-filter]:bg-background/70 backdrop-blur-xl',
             isDesktop && railHidden && 'hidden'
           )}
           aria-label="Hauptnavigation"
           // Slid off-screen at width 0 while closed (.sidebar-hidden): without
           // `inert` its links stay tabbable and focus lands off-screen.
           inert={railHidden && !sidebarExpanded}
-          onMouseEnter={isDesktop ? open : undefined}
-          onMouseLeave={isDesktop && !forceExpanded ? handleMouseLeave : undefined}
         >
           {sidebarInner}
         </aside>

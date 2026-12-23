@@ -70,6 +70,16 @@ describe('Sidebar of the desktop app', () => {
     expect(screen.queryByRole('button', { name: 'Admin' })).not.toBeInTheDocument();
   });
 
+  it('opens with the toggle of the web, not by hovering, and carries no logo', async () => {
+    const { user } = renderWithProviders(<Sidebar isDesktop />);
+    expect(screen.queryByAltText('Grünerator')).not.toBeInTheDocument();
+    await user.hover(screen.getByRole('button', { name: 'Projekte' }));
+    expect(useSidebarStore.getState().isOpen).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Menü öffnen' }));
+    expect(screen.getByRole('button', { name: 'Menü schließen' })).toBeInTheDocument();
+    expect(screen.queryByAltText('Grünerator')).not.toBeInTheDocument();
+  });
+
   it('is gone inside a content tab', () => {
     renderWithProviders(<Sidebar isDesktop railHidden />);
     expect(document.querySelector('aside')).toHaveClass('hidden');
