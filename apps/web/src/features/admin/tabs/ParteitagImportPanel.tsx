@@ -1,4 +1,4 @@
-import { warnBeforeLeaving } from '@gruenerator/shared/utils';
+import { warnBeforeLeaving } from '@gruenerator/shared/utils/leaveWarning';
 import { Alert, AlertDescription, Button, Input, useAnnouncement } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';

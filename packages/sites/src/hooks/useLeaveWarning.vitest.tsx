@@ -1,4 +1,4 @@
-import { hasLeaveWarning } from '@gruenerator/shared/utils';
+import { hasLeaveWarning } from '@gruenerator/shared/utils/leaveWarning';
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 

@@ -3,7 +3,7 @@
  * Handles background checking, downloading, and installing of app updates
  */
 
-import { hasLeaveWarning } from '@gruenerator/shared/utils';
+import { hasLeaveWarning } from '@gruenerator/shared/utils/leaveWarning';
 
 import { useDesktopUpdateStore, type UpdateInfo } from '../stores/desktopUpdateStore';
 

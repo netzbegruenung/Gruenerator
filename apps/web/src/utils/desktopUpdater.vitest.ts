@@ -77,7 +77,7 @@ describe('desktop updater', () => {
     check.mockResolvedValue(update);
     const { checkAndDownloadUpdate, installUpdate, store } = await load();
     await checkAndDownloadUpdate();
-    const { warnBeforeLeaving } = await import('@gruenerator/shared/utils');
+    const { warnBeforeLeaving } = await import('@gruenerator/shared/utils/leaveWarning');
     const liftWarning = warnBeforeLeaving();
     // Listeners like this clean up for a page that is going away (the subtitler deletes
     // its upload), so asking must not trigger them.
