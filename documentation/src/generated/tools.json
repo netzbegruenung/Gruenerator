@@ -273,6 +273,7 @@
     "/boards/public/:id",
     "/datenschutz",
     "/docs/:id",
+    "/doku/*",
     "/e/:token",
     "/impressum",
     "/ki-transparenz",
