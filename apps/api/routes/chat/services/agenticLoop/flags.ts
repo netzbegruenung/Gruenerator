@@ -81,3 +81,8 @@ export function isLoopRerankEnabled(): boolean {
 export function isToolScopeEnforced(): boolean {
   return process.env.LOOP_TOOL_SCOPE_ENFORCE !== 'false';
 }
+
+/** „Computer bedienen“ (`browser_action`): `COMPUTER_USE_BROWSER=false` sperrt es ohne Deploy. */
+export function isComputerUseEnabled(): boolean {
+  return process.env.COMPUTER_USE_BROWSER !== 'false';
+}

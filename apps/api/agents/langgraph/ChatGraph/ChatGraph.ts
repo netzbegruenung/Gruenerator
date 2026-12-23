@@ -195,6 +195,7 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
     clientCanRunPython: input.clientCanRunPython ?? false,
     clientCanUseTabularTool: input.clientCanUseTabularTool ?? false,
     clientCanRenderSharepic: input.clientCanRenderSharepic ?? false,
+    computerUse: input.computerUse,
 
     // Notebook scoping
     notebookIds: input.notebookIds || [],

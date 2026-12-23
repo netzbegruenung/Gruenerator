@@ -270,6 +270,9 @@ export interface SSEEventPayloads {
     // client_tool only: which tool the client must run + its arguments.
     toolName?: string;
     args?: Record<string, unknown>;
+    // client_tool only: die Pause und der zurückgehaltene Aufruf.
+    clientToolTurnId?: string;
+    toolCallId?: string;
     threadId?: string;
     // tool_approval only: die zurückgehaltenen Aufrufe dieses Model-Steps.
     approvalTurnId?: string;

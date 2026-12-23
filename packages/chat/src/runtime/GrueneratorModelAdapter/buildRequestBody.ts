@@ -7,6 +7,7 @@ import {
 
 import { DEFAULT_NOTEBOOK_DEPTH } from '../../lib/notebookDepth';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
+import { useComputerUseStore } from '../../stores/computerUseStore';
 import { useLastComputeStore } from '../../stores/lastComputeStore';
 import { getAvailableClientTools } from '../clientTools';
 
@@ -322,6 +323,7 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
       const available = getAvailableClientTools();
       return available.length > 0 ? available : undefined;
     })(),
+    computerUse: useComputerUseStore.getState().requestFor(config.threadId),
     platform: useChatConfigStore.getState().platform,
     // Every client of this adapter (web, editor sidebars, mobile) draws all of
     // them; see VisualBlock.tsx and the app's visual-blocks renderers.

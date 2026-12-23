@@ -2,6 +2,7 @@ import { type RealtimeVoiceAdapter } from '@assistant-ui/react';
 import { create } from 'zustand';
 
 import type { SharepicVariant } from '../hooks/useChatGraphStream';
+import type { ComputerUseBridge } from '../runtime/computerUseBridge';
 import type {
   CanvasAiOperation,
   CanvasTemplateType,
@@ -191,6 +192,8 @@ export interface ChatConfig {
   saveSharepic?: (variant: SharepicVariant, threadId: string) => Promise<string | null>;
   /** Runs Python in a browser Pyodide worker (in-chat code execution). */
   runPython?: RunPython;
+  /** „Computer bedienen“: only the desktop app injects it. */
+  computerUse?: ComputerUseBridge;
   /**
    * The user's notebooks for the @mention list, from the host's own cache. Web
    * hands in its `notebookCollections` query so `GET /api/auth/notebook-collections`
@@ -456,6 +459,7 @@ interface ChatConfigStore extends ResolvedChatConfig {
   reviewSharepic?: ChatConfig['reviewSharepic'];
   saveSharepic?: ChatConfig['saveSharepic'];
   runPython?: RunPython;
+  computerUse?: ChatConfig['computerUse'];
   fetchUserNotebooks?: ChatConfig['fetchUserNotebooks'];
   fetchSharepicState?: ChatConfig['fetchSharepicState'];
   fetchSharepicVersions?: ChatConfig['fetchSharepicVersions'];
@@ -612,6 +616,7 @@ export const useChatConfigStore = create<ChatConfigStore>((set, get) => ({
       reviewSharepic: config?.reviewSharepic,
       saveSharepic: config?.saveSharepic,
       runPython: config?.runPython,
+      computerUse: config?.computerUse,
       fetchUserNotebooks: config?.fetchUserNotebooks,
       fetchSharepicState: config?.fetchSharepicState,
       fetchSharepicVersions: config?.fetchSharepicVersions,

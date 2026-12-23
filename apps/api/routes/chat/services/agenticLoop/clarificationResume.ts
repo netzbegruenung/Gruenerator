@@ -12,6 +12,7 @@
  */
 import { buildTurnPrompt } from '../../../../agents/langgraph/ChatGraph/index.js';
 import { createLogger } from '../../../../utils/logger.js';
+import { withoutPageContent } from '../../agents/computerUseClientTool.js';
 import { suspendForLoopClarification } from '../../streamStages/clarificationLoopSuspend.js';
 import { suspendForLoopClientTool } from '../../streamStages/clientToolLoopSuspend.js';
 import { finishResumedLoopTurn } from '../../streamStages/loopResumeEnd.js';
@@ -93,7 +94,7 @@ export async function runClarificationLoopResume(params: {
     // Antwort aus der Blase verschwinden. Die beantwortete Frage selbst wird
     // NICHT re-emittiert: eine ask_human-Karte ohne Ergebnis wäre wieder
     // beantwortbar und blockierte den nächsten Zug.
-    for (const step of stored.priorSteps) {
+    for (const step of withoutPageContent(stored.priorSteps)) {
       sse.send('tool_step_start', {
         stepId: step.toolCallId,
         toolName: step.toolName,
