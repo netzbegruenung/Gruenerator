@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { createAuthEndpoint } from 'better-auth/api';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 
@@ -38,6 +40,26 @@ const LOCALE_MAP: Record<string, 'de-DE' | 'de-AT'> = {
   'gruene-oesterreich-login': 'de-AT',
   'gruenes-netz-login': 'de-DE',
 };
+
+interface LoginCodePayload {
+  sub?: string;
+  token_use?: string;
+  jti?: string;
+  code_challenge?: string;
+}
+
+/**
+ * PKCE (S256). Clients that sent no challenge at the login keep working without a
+ * verifier; a verifier for a code without a challenge means the code belongs to
+ * another login.
+ */
+function verifierMatches(challenge: string | null, verifier: unknown): boolean {
+  if (verifier === undefined) return challenge === null;
+  return (
+    typeof verifier === 'string' &&
+    createHash('sha256').update(verifier).digest('base64url') === challenge
+  );
+}
 
 export const mobileTokenExchange = () => {
   return {
@@ -170,7 +192,7 @@ export const mobileTokenExchange = () => {
           requireHeaders: false,
         },
         async (ctx) => {
-          const { code } = ctx.body as { code?: string };
+          const { code, codeVerifier } = ctx.body as { code?: string; codeVerifier?: unknown };
           if (!code) {
             log.warn('[TokenExchangeCode] Request missing code');
             throw new Error('code is required');
@@ -178,16 +200,12 @@ export const mobileTokenExchange = () => {
 
           // Outside the try: a missing secret is a server fault, not a bad code.
           const secret = getAuthTokenSecret();
-          let payload: { sub?: string; token_use?: string; jti?: string };
+          let payload: LoginCodePayload;
           try {
-            const verified = await jwtVerify<{ sub?: string; token_use?: string; jti?: string }>(
-              code,
-              secret,
-              {
-                issuer: 'gruenerator-auth',
-                audience: 'gruenerator-app-login-code',
-              }
-            );
+            const verified = await jwtVerify<LoginCodePayload>(code, secret, {
+              issuer: 'gruenerator-auth',
+              audience: 'gruenerator-app-login-code',
+            });
             payload = verified.payload;
           } catch (err) {
             log.warn(
@@ -213,6 +231,12 @@ export const mobileTokenExchange = () => {
               hasJti: Boolean(payload.jti),
             });
             throw new Error('Invalid token payload');
+          }
+
+          // Before the code is consumed, so a wrong attempt cannot use up a real one.
+          if (!verifierMatches(payload.code_challenge ?? null, codeVerifier)) {
+            log.warn('[TokenExchangeCode] Code verifier does not match');
+            throw new Error('Login code is invalid or expired');
           }
 
           // `getDel` is the single-use gate. The signature alone would let the
