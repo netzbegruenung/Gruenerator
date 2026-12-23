@@ -318,6 +318,22 @@ describe('resolveModel', () => {
     expect(editing.reasoningEffort).toBe('on');
   });
 
+  it('grades the reasoning of a Klein selection like auto does', async () => {
+    mockResolveModelTuple.mockResolvedValue({ provider: 'melious', model: 'gemma-4-31b:eco' });
+    const direct = await resolveModel(agentConfig, 'gruenerator-small', 'req_test', {
+      intent: 'direct',
+      complexity: 'simple',
+    });
+    expect(direct.reasoningEffort).toBe('off');
+
+    const thorough = await resolveModel(agentConfig, 'gruenerator-small', 'req_test', {
+      intent: 'direct',
+      complexity: 'simple',
+      reasoningPreference: 'on',
+    });
+    expect(thorough.reasoningEffort).toBe('on');
+  });
+
   it('never thinks on a Speed selection, whatever the task', async () => {
     mockResolveModelTuple.mockResolvedValue({ provider: 'mistral', model: 'mistral-5-nano' });
     const resolution = await resolveModel(agentConfig, 'gruenerator-speed', 'req_test', {

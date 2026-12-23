@@ -1,3 +1,9 @@
+import {
+  TIER_VARIANTS,
+  type TierWithVariants,
+  laneNeverThinks,
+  tierVariantLaneId,
+} from '@gruenerator/core/models';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { isReasoningStreamModel, streamWithReasoning } from '../openAiReasoningStream.js';
@@ -40,6 +46,16 @@ describe('isReasoningStreamModel', () => {
   // Melious' Gemma ist der Ausweich der Antwortlane. Ohne diesen Zweig liefe ein
   // Denk-Zug nach dem Ausweich über das SDK, wo meliousThinkingFetch `none`
   // setzt — das Denken wäre still weg.
+  it('covers every tier model that may think and has no Mistral switch', () => {
+    for (const [tier, variants] of Object.entries(TIER_VARIANTS)) {
+      for (const { id, provider, model } of variants) {
+        const lane = tierVariantLaneId(tier as TierWithVariants, id);
+        if (provider === 'mistral' || laneNeverThinks(lane)) continue;
+        expect(isReasoningStreamModel(provider, model), `${lane} → ${model}`).toBe(true);
+      }
+    }
+  });
+
   it('returns true for gemma-4-31b:balanced on melious', () => {
     expect(isReasoningStreamModel('melious', 'gemma-4-31b:balanced')).toBe(true);
     expect(isReasoningStreamModel('melious', 'deepseek-v4.1-flash')).toBe(true);

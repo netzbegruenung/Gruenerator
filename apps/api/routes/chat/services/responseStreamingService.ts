@@ -224,7 +224,11 @@ const EXPLICIT_SELECTION_REASONING: ReasoningSetting = 'on';
  * 3 of 3 runs. On this lane `off` is the model's lowest step, not silence
  * (`MISTRAL_LOWEST_REASONING`).
  */
-const POLICY_GRADED_SELECTIONS: ReadonlySet<string> = new Set(['gruenerator-ultra']);
+const POLICY_GRADED_SELECTIONS: ReadonlySet<string> = new Set([
+  'gruenerator-ultra',
+  // Thinking costs Gemma `:eco` about 8 s before the first word (23.12.2026).
+  'gruenerator-small',
+]);
 
 /**
  * The Mistral wire value for a setting: `@ai-sdk/mistral` validates
