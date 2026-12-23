@@ -16,7 +16,7 @@ describe('reasoningForModel', () => {
     const saved = {
       reasoning: {
         'gruenerator-ultra:mistral-flash': 'on',
-        'gruenerator-ultra:amazon-ergo': 'off',
+        'gruenerator-ultra:inkling-small': 'off',
       },
       tierModels: {},
     } as const;
@@ -24,7 +24,7 @@ describe('reasoningForModel', () => {
     expect(
       reasoningForModel('gruenerator-ultra', {
         ...saved,
-        tierModels: { 'gruenerator-ultra': 'amazon-ergo' },
+        tierModels: { 'gruenerator-ultra': 'inkling-small' },
       }).level?.label
     ).toBe('Kurz');
   });

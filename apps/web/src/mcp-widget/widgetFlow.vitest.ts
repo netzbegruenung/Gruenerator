@@ -8,6 +8,8 @@ import {
   widgetPhotoSrc,
   type WidgetDraft,
   type WidgetFlowDeps,
+  widgetDraftSchema,
+  widgetFreehandSchema,
 } from './widgetFlow';
 
 const specOf = (n: number) => ({ n }) as unknown as SharepicSpec;
@@ -39,6 +41,15 @@ function deps<O extends Partial<WidgetFlowDeps>>(over: O = {} as O) {
   };
   return { ...base, ...over } satisfies WidgetFlowDeps;
 }
+
+describe('widgetFreehandSchema', () => {
+  it('reads a free draft and not a kit draft', () => {
+    const free = { gestaltung: 'frei', entwurf: 'sharepic-draft:x', appBase: 'https://app.test' };
+    expect(widgetFreehandSchema.safeParse(free).success).toBe(true);
+    expect(widgetFreehandSchema.safeParse({ spec: {}, entwurf: 'x' }).success).toBe(false);
+    expect(widgetDraftSchema.safeParse(free).success).toBe(false);
+  });
+});
 
 describe('widgetPhotoSrc', () => {
   it('maps a signed ref to its url and an unsigned one to no photo', () => {

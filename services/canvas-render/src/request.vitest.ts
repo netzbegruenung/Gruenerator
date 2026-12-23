@@ -1,6 +1,7 @@
 import {
   CANVAS_RENDER_ASSET_HEADER,
   CANVAS_RENDER_SERVICE_HEADER,
+  canvasRenderHtmlRequestSchema,
   canvasRenderRequestSchema,
   type CanvasRenderRequest,
 } from '@gruenerator/contracts';
@@ -13,6 +14,7 @@ import {
   BodyTooLargeError,
   SERVICE_TOKEN_HEADER,
   isRenderPageResult,
+  parseHtmlRenderRequest,
   parseRenderRequest,
   readJsonBody,
 } from './request.js';
@@ -71,5 +73,25 @@ describe('readJsonBody', () => {
 
   it('lets malformed JSON through as a SyntaxError', async () => {
     await expect(readJsonBody(body('{nope'), undefined, 100)).rejects.toBeInstanceOf(SyntaxError);
+  });
+});
+
+describe('html render request', () => {
+  const html = { html: '<p>x</p>', width: 1080, height: 1350 };
+
+  it('accepts what the contract accepts and refuses the rest', () => {
+    for (const value of [
+      html,
+      { ...html, width: 100 },
+      { ...html, height: 9000 },
+      { ...html, width: 1080.5 },
+      { ...html, html: '' },
+      { width: 1080, height: 1350 },
+    ]) {
+      expect(parseHtmlRenderRequest(value) !== null).toBe(
+        canvasRenderHtmlRequestSchema.safeParse(value).success
+      );
+    }
+    expect(parseHtmlRenderRequest(html)).toEqual(html);
   });
 });

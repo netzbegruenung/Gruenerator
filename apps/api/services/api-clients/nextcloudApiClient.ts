@@ -56,6 +56,10 @@ export interface ConnectionTestResult {
   success: boolean;
   message: string;
   errorCode?: ConnectionErrorCode;
+  /** `oc:permissions` of the share root; `null` when the server leaves them out. */
+  permissions?: string | null;
+  /** Name of the shared folder in the owner's cloud, when the server tells it. */
+  folderName?: string | null;
 }
 
 export interface NextcloudFile {
@@ -65,6 +69,8 @@ export interface NextcloudFile {
   lastModified: Date | null;
   etag: string | null;
   isDirectory?: boolean;
+  /** Direct children of a folder; absent for files and servers that don't count. */
+  itemCount?: number;
 }
 
 export interface ShareInfo {
@@ -215,6 +221,27 @@ const COLLECTION_RE = /<(?:[A-Za-z][\w.-]*:)?collection(?![\w.-])\s*\/?>/;
 const MULTISTATUS_RE = /<(?:[A-Za-z][\w.-]*:)?multistatus(?![\w.-])/;
 
 const PERMISSIONS_RE = webdavTag('permissions', 's');
+const FOLDER_COUNT_RE = webdavTag('contained-folder-count', 's');
+const FILE_COUNT_RE = webdavTag('contained-file-count', 's');
+
+/** sabre/dav escapes text nodes: „Anträge & Beschlüsse“ arrives as `&amp;`. */
+function decodeXmlText(text: string): string {
+  return text
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+/** Nextcloud's own child counts, so a listing needs no PROPFIND per subfolder. */
+function parseItemCount(responseXml: string): number | null {
+  const folders = FOLDER_COUNT_RE.exec(responseXml)?.[1];
+  const files = FILE_COUNT_RE.exec(responseXml)?.[1];
+  if (!folders || !files) return null;
+  const total = Number(folders) + Number(files);
+  return Number.isInteger(total) ? total : null;
+}
 
 /** `oc:permissions` aus einer PROPFIND-Antwort (erster Eintrag), sonst `null`. */
 export function parsePermissions(xmlData: string): string | null {
@@ -271,11 +298,13 @@ export function parseWebDAVResponse(xmlData: string, requestPath?: string): Next
       const etagMatch = responseXml.match(ETAG_RE);
 
       // For directories, extract name from href (trailing slash)
-      let name = displayNameMatch ? displayNameMatch[1].trim() : '';
+      let name = displayNameMatch ? decodeXmlText(displayNameMatch[1]).trim() : '';
       if (!name) {
         const segments = href.replace(/\/$/, '').split('/');
         name = decodeURIComponent(segments.pop() || '');
       }
+
+      const itemCount = isDirectory ? parseItemCount(responseXml) : null;
 
       files.push({
         href,
@@ -284,6 +313,7 @@ export function parseWebDAVResponse(xmlData: string, requestPath?: string): Next
         lastModified: lastModifiedMatch ? new Date(lastModifiedMatch[1]) : null,
         etag: normalizeWebdavEtag(etagMatch?.[1]),
         isDirectory,
+        ...(itemCount === null ? {} : { itemCount }),
       });
     } catch (error) {
       const err = error as Error;
@@ -413,12 +443,11 @@ class NextcloudApiClient {
           'Content-Type': 'application/xml',
         },
         data: `<?xml version="1.0" encoding="utf-8" ?>
-               <propfind xmlns="DAV:">
+               <propfind xmlns="DAV:" xmlns:oc="http://owncloud.org/ns">
                    <prop>
                        <resourcetype/>
-                       <getcontentlength/>
-                       <getlastmodified/>
-                       <getetag/>
+                       <displayname/>
+                       <oc:permissions/>
                    </prop>
                </propfind>`,
       });
@@ -434,7 +463,8 @@ class NextcloudApiClient {
       // Eine Verbindung ist ein Ordner. Ein Link auf eine einzelne Datei ist
       // fast immer ein Versehen beim Teilen — lesbar, aber als Wolke-Ordner
       // nutzlos. Notebooks hängen ihn trotzdem an: sie testen nicht.
-      if (!COLLECTION_RE.test(String(response.data ?? ''))) {
+      const xml = String(response.data ?? '');
+      if (!COLLECTION_RE.test(xml)) {
         return {
           success: false,
           message: 'This link shares a single file, not a folder',
@@ -446,6 +476,8 @@ class NextcloudApiClient {
       return {
         success: true,
         message: 'Connection successful',
+        permissions: parsePermissions(xml),
+        folderName: this.folderNameFrom(xml),
       };
     } catch (error) {
       const err = error as Error;
@@ -476,6 +508,16 @@ class NextcloudApiClient {
         errorCode: 'unknown',
       };
     }
+  }
+
+  /**
+   * Measured 22.12.2026 on wolke.netzbegruenung.de: the root's `displayname`
+   * is the folder name. A server that answers with the token or the endpoint
+   * instead gave us no name.
+   */
+  private folderNameFrom(xml: string): string | null {
+    const name = decodeXmlText(DISPLAYNAME_RE.exec(xml)?.[1] ?? '').trim();
+    return name && name !== this.shareToken && name !== 'webdav' ? name : null;
   }
 
   /**
@@ -531,13 +573,15 @@ class NextcloudApiClient {
           'Content-Type': 'application/xml',
         },
         data: `<?xml version="1.0" encoding="utf-8" ?>
-               <propfind xmlns="DAV:">
+               <propfind xmlns="DAV:" xmlns:nc="http://nextcloud.org/ns">
                    <prop>
                        <resourcetype/>
                        <getcontentlength/>
                        <getlastmodified/>
                        <displayname/>
                        <getetag/>
+                       <nc:contained-folder-count/>
+                       <nc:contained-file-count/>
                    </prop>
                </propfind>`,
       });

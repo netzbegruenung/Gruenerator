@@ -89,7 +89,9 @@ const LITELLM_REASONING_MODELS = new Set<string>();
  * `:speed` und DeepSeek v4.1 Flash (Lane „Panda") folgen Melious' Hebel
  * (gemessen 06.11. bzw. 01.10.2026). Das Denken kommt als `reasoning_content`.
  */
-const CORTECS_REASONING_MODELS = new Set(['gemma-4-31b-it']);
+// `inkling-2-small` (Nebius) denkt ohne Hebel und nimmt `enable_thinking`
+// widerspruchslos an; das Denken kommt als `reasoning_content` (22.12.2026, 2/2).
+const CORTECS_REASONING_MODELS = new Set(['gemma-4-31b-it', 'inkling-2-small']);
 
 const MELIOUS_REASONING_MODELS = new Set([
   'gemma-4-31b:balanced',

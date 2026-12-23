@@ -400,7 +400,7 @@ async function previewOrError(
     if (roots.length === 0) return { error: NO_MCP_CONNECTION };
     if (folder.connectionId && !roots.some((r) => r.connectionId === folder.connectionId)) {
       return {
-        error: `Die Wolke-Verbindung "${folder.connectionId}" ist nicht für MCP freigegeben. Freigegebene Verbindungen nennt wolke_dateien action="list_connections"; freigeben kann nur die Person unter Einstellungen → Wolke („Über MCP abrufbar") — sag ihr das.`,
+        error: `Die Wolke-Verbindung "${folder.connectionId}" ist nicht für MCP freigegeben. Freigegebene Verbindungen nennt wolke_dateien action="list_connections"; freigeben kann nur die Person unter Einstellungen → Wolke („KI-Apps") — sag ihr das.`,
       };
     }
     return await previewWolkeFolder(

@@ -41,7 +41,7 @@ describe('createNotebookMcp with a wolke folder', () => {
   beforeEach(() => vi.clearAllMocks());
 
   // Ein importierter Ordner ist über notebook_quellen lesbar — ohne diese
-  // Schranke wäre der Schalter „Über MCP abrufbar" wirkungslos.
+  // Schranke wäre der Schalter „KI-Apps" wirkungslos.
   it('refuses a connection the person did not open for MCP', async () => {
     wolke.listMcpWolkeRoots.mockResolvedValue([{ connectionId: 'freigegeben' }]);
     const result = await createNotebookMcp('u1', {

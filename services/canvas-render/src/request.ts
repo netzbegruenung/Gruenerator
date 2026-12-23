@@ -5,6 +5,7 @@
  * `@gruenerator/contracts` `canvasRender.ts`, held equal by `request.vitest.ts`
  * (the image builds without the workspace packages, like reel-render).
  */
+import { type HtmlRenderInput } from './htmlRender.js';
 
 export interface RenderRequest {
   job: Record<string, unknown>;
@@ -55,6 +56,16 @@ export function parseRenderRequest(value: unknown): RenderRequest | null {
     return null;
   }
   return { job: job as Record<string, unknown>, assetToken };
+}
+
+/** Mirrors `canvasRenderHtmlRequestSchema`. */
+export function parseHtmlRenderRequest(value: unknown): HtmlRenderInput | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { html, width, height } = value as Record<string, unknown>;
+  const side = (n: unknown): n is number =>
+    typeof n === 'number' && Number.isInteger(n) && n >= 200 && n <= 2000;
+  if (typeof html !== 'string' || html.length === 0 || html.length > 4_800_000) return null;
+  return side(width) && side(height) ? { html, width, height } : null;
 }
 
 export function isRenderPageResult(value: unknown): value is RenderPageResult {

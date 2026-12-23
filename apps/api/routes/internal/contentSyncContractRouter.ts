@@ -725,7 +725,7 @@ export const contentSyncContractRouter = s.router(contentSyncContract, {
 
       // Await the last beat before the final write, or a beat still in
       // flight could land after it and flip `completed` back to `running`.
-      let lastBeat: Promise<void> = Promise.resolve();
+      let lastBeat: Promise<unknown> = Promise.resolve();
       const heartbeat = setInterval(() => {
         lastBeat = setCachedJson(
           jobKey(jobId),
