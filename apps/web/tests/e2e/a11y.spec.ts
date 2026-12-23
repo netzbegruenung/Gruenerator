@@ -476,9 +476,7 @@ const OVERLAYS = [
 ];
 
 test.describe('Barrierefreiheit: Überlagerungen', () => {
-  test.beforeAll(() => {
-    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
-  });
+  test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
 
   // Auch die Überlagerungen laufen in beiden Farbmodi. Sie sind der Ort, an dem
   // ein einseitiges Farbtoken am ehesten durchrutscht: ein Menü liegt über der
@@ -596,12 +594,10 @@ misst axe einen Leer- oder Fehlerzustand und meldet ihn als sauber.`,
 }
 
 test.describe('Barrierefreiheit (WCAG 2.2 AA)', () => {
-  test.beforeAll(() => {
-    test.skip(
-      !BYPASS_AKTIV,
-      'VITE_E2E_AUTH_BYPASS ist nicht gesetzt — ohne das Flag im Dev-Server prüft die Lane 19× die Loginseite.'
-    );
-  });
+  test.skip(
+    !BYPASS_AKTIV,
+    'VITE_E2E_AUTH_BYPASS ist nicht gesetzt — ohne das Flag im Dev-Server prüft die Lane 19× die Loginseite.'
+  );
 
   for (const theme of THEMES) {
     test.describe(modusName(theme), () => {
@@ -659,9 +655,7 @@ const ZIELE = [
 ].filter((re) => re.source !== '^.*$');
 
 test.describe('Barrierefreiheit: Weiterleitungen', () => {
-  test.beforeAll(() => {
-    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
-  });
+  test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
 
   for (const [muster, ausnahme] of Object.entries(AUSGENOMMEN)) {
     if (ausnahme.art !== 'weiterleitung') continue;
@@ -689,9 +683,7 @@ test.describe('Barrierefreiheit: Weiterleitungen', () => {
  * keinen Bedarf für einen Pause-Schalter nach 2.2.2.
  */
 test.describe('Barrierefreiheit: Wrapped, jede Folie', () => {
-  test.beforeAll(() => {
-    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
-  });
+  test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
 
   // Hell und dunkel, Desktop und Handy: jede Folie in jeder Kombination (#6271).
   for (const theme of THEMES) {
@@ -747,9 +739,7 @@ test.describe('Barrierefreiheit: Wrapped, jede Folie', () => {
 const STRUKTUR_REGELN = ['landmark-one-main', 'landmark-no-duplicate-main', 'landmark-unique'];
 
 test.describe('Barrierefreiheit: Seitenstruktur', () => {
-  test.beforeAll(() => {
-    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
-  });
+  test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
   test.use({ colorScheme: 'light' });
 
   for (const { url: route, inhalt } of ROUTES) {
@@ -814,9 +804,7 @@ async function openCanvasEditor(page: Page, theme: Theme): Promise<void> {
 }
 
 test.describe('Barrierefreiheit: Canvas-Editor', () => {
-  test.beforeAll(() => {
-    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
-  });
+  test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
 
   for (const [name, viewport] of [
     ['Desktop', { width: 1400, height: 900 }],
@@ -968,9 +956,7 @@ async function ueberstand(
 }
 
 test.describe('Barrierefreiheit: Umbruch bei 320 px und Textabstände', () => {
-  test.beforeAll(() => {
-    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
-  });
+  test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
   // UTC, nicht die Zeitzone der Maschine: `/login` fragt außerhalb deutscher
   // und österreichischer Zeitzonen nach dem Land und zeigt zwei Knöpfe statt
   // einem. Das ist die breitere Fassung, und nur sie lief in CI über den Rand.
@@ -1005,9 +991,7 @@ test.describe('Barrierefreiheit: Umbruch bei 320 px und Textabstände', () => {
  * in einer festen Höhe abgeschnitten wird, sieht auch diese Messung nicht.
  */
 test.describe('Barrierefreiheit: 200 % Zoom', () => {
-  test.beforeAll(() => {
-    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
-  });
+  test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
   test.use({ colorScheme: 'light', viewport: { width: 640, height: 360 }, timezoneId: 'UTC' });
 
   for (const { url: route, inhalt } of ROUTES) {
@@ -1214,9 +1198,7 @@ const ZUSTAENDE: Zustand[] = [
 ];
 
 test.describe('Barrierefreiheit: Zustände', () => {
-  test.beforeAll(() => {
-    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
-  });
+  test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
 
   for (const theme of THEMES) {
     test.describe(modusName(theme), () => {
@@ -1265,9 +1247,7 @@ leere Auswahl prüfen und null Verstöße melden.`
  * `.not-found-container` hätte die Prüfung eine andere Seite gemessen.
  */
 test.describe('Barrierefreiheit: Nicht-gefunden-Seite', () => {
-  test.beforeAll(() => {
-    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
-  });
+  test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
 
   for (const theme of THEMES) {
     test.describe(modusName(theme), () => {
@@ -1390,9 +1370,7 @@ async function hocuspocusErsatz(page: Page, doc: Y.Doc): Promise<Mitleser> {
 }
 
 test.describe('Barrierefreiheit: Board mit Karten', () => {
-  test.beforeAll(() => {
-    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
-  });
+  test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
 
   for (const theme of THEMES) {
     test.describe(modusName(theme), () => {
@@ -1455,9 +1433,7 @@ function officeYDoc(subtype: string): Y.Doc {
 }
 
 test.describe('Barrierefreiheit: Office-Editoren', () => {
-  test.beforeAll(() => {
-    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
-  });
+  test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
 
   for (const theme of THEMES) {
     test.describe(modusName(theme), () => {
@@ -1600,9 +1576,7 @@ test.describe('Barrierefreiheit: Office-Editoren', () => {
  * Seiten ohne Ziehen erreichbar (die Leiste ist dort `hidden`).
  */
 test.describe('Barrierefreiheit: PDF-Editor', () => {
-  test.beforeAll(() => {
-    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
-  });
+  test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
 
   async function oeffnePdf(page: Page): Promise<void> {
     await hocuspocusErsatz(page, officeYDoc('pdf'));
@@ -1766,9 +1740,7 @@ async function verdeckteFokusStopps(
 }
 
 test.describe('Barrierefreiheit: Fokus nicht verdeckt (2.4.11)', () => {
-  test.beforeAll(() => {
-    test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
-  });
+  test.skip(!BYPASS_AKTIV, 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.');
 
   const FORMATE = [
     { name: 'Desktop', viewport: { width: 1400, height: 900 } },
