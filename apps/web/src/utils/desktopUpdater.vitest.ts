@@ -1,0 +1,127 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const check = vi.hoisted(() => vi.fn());
+const relaunch = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+const ask = vi.hoisted(() => vi.fn(() => Promise.resolve(false)));
+vi.mock('@tauri-apps/plugin-updater', () => ({ check }));
+vi.mock('@tauri-apps/plugin-process', () => ({ relaunch }));
+vi.mock('@tauri-apps/plugin-dialog', () => ({ ask }));
+vi.mock('@tauri-apps/api/app', () => ({ getVersion: () => Promise.resolve('1.2.0') }));
+vi.mock('./platform', () => ({ isDesktopApp: () => true }));
+
+const HOUR = 60 * 60 * 1000;
+
+function fakeUpdate() {
+  return {
+    version: '1.3.0',
+    download: vi.fn(() => Promise.resolve()),
+    install: vi.fn(() => Promise.resolve()),
+    downloadAndInstall: vi.fn(() => Promise.resolve()),
+    close: vi.fn(() => Promise.resolve()),
+  };
+}
+
+// The updater keeps its timers and the downloaded update in module state.
+async function load() {
+  vi.resetModules();
+  const updater = await import('./desktopUpdater');
+  const { useDesktopUpdateStore: store } = await import('../stores/desktopUpdateStore');
+  return { ...updater, store };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.clearAllMocks();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(() => vi.useRealTimers());
+
+describe('desktop updater', () => {
+  it('only downloads in the background and never installs on its own', async () => {
+    const update = fakeUpdate();
+    check.mockResolvedValue(update);
+    const { initAutoUpdater, store } = await load();
+
+    initAutoUpdater();
+    await vi.advanceTimersByTimeAsync(3 * HOUR);
+
+    expect(store.getState().status).toBe('ready');
+    expect(update.download).toHaveBeenCalledOnce();
+    expect(update.install).not.toHaveBeenCalled();
+    expect(update.downloadAndInstall).not.toHaveBeenCalled();
+    expect(relaunch).not.toHaveBeenCalled();
+  });
+
+  it('installs and restarts on click, also after the banner remounted', async () => {
+    const update = fakeUpdate();
+    check.mockResolvedValue(update);
+    const { initAutoUpdater, installUpdate } = await load();
+    initAutoUpdater();
+    await vi.advanceTimersByTimeAsync(HOUR);
+    initAutoUpdater();
+    await vi.advanceTimersByTimeAsync(HOUR);
+
+    await installUpdate();
+
+    expect(update.download).toHaveBeenCalledOnce();
+    expect(update.install).toHaveBeenCalledOnce();
+    expect(update.install.mock.invocationCallOrder[0]).toBeLessThan(
+      relaunch.mock.invocationCallOrder[0]
+    );
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('asks before installing over unsaved work', async () => {
+    const update = fakeUpdate();
+    check.mockResolvedValue(update);
+    const { checkAndDownloadUpdate, installUpdate, store } = await load();
+    await checkAndDownloadUpdate();
+    const guard = (event: Event) => event.preventDefault();
+    window.addEventListener('beforeunload', guard);
+
+    try {
+      await installUpdate();
+      expect(ask).toHaveBeenCalledOnce();
+      expect(update.install).not.toHaveBeenCalled();
+      expect(store.getState().status).toBe('ready');
+
+      ask.mockResolvedValueOnce(true);
+      await installUpdate();
+      expect(update.install).toHaveBeenCalledOnce();
+    } finally {
+      window.removeEventListener('beforeunload', guard);
+    }
+  });
+
+  it('retries a failed download at the next hourly check and shows the result', async () => {
+    const failing = fakeUpdate();
+    failing.download.mockRejectedValueOnce(new Error('offline'));
+    const working = fakeUpdate();
+    check.mockResolvedValueOnce(failing).mockResolvedValue(working);
+    const { initAutoUpdater, store } = await load();
+
+    initAutoUpdater();
+    await vi.advanceTimersByTimeAsync(HOUR - 1);
+    expect(store.getState().status).toBe('error');
+    store.getState().dismissUpdate();
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(store.getState().status).toBe('ready');
+    expect(store.getState().isUpdateDismissed).toBe(false);
+    expect(failing.close).toHaveBeenCalledOnce();
+  });
+
+  it('does not download again when asked for updates while one is ready', async () => {
+    const update = fakeUpdate();
+    check.mockResolvedValue(update);
+    const { checkAndDownloadUpdate, manualCheckForUpdates, store } = await load();
+    await checkAndDownloadUpdate();
+    store.getState().dismissUpdate();
+
+    await manualCheckForUpdates();
+
+    expect(update.download).toHaveBeenCalledOnce();
+    expect(store.getState()).toMatchObject({ status: 'ready', isUpdateDismissed: false });
+  });
+});
