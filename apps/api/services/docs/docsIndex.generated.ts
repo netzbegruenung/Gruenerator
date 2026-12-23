@@ -1265,7 +1265,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Projekt-Gedächtnis",
     "anchor": "#projekt-gedächtnis",
     "category": "Guides",
-    "text": "Öffne im Projekt die Karte Gedächtnis und wähle Hinzufügen. Du kannst auch im Projektchat „Merk dir, dass …“ schreiben. So gespeicherte Einträge gelten standardmäßig nur in diesem Projekt und sind nur für dich sichtbar. Wenn du im Chat ausdrücklich um Geltung überall bittest, speichert der Grünerator die Information als persönliche Erinnerung. In der Karte Gedächtnis kannst du deine Einträge bearbeiten und löschen. Wenn du das Projekt verlässt, löscht der Grünerator deine Einträge für dieses Projekt."
+    "text": "Schreibe im Projektchat „Merk dir, dass …“. So gespeicherte Einträge gelten standardmäßig nur in diesem Projekt und sind nur für dich sichtbar. Wenn du im Chat ausdrücklich um Geltung überall bittest, speichert der Grünerator die Information als persönliche Erinnerung. In den Einstellungen unter Erinnerungen kannst du deine Einträge bearbeiten und löschen. Wenn du das Projekt verlässt, löscht der Grünerator deine Einträge für dieses Projekt."
   },
   {
     "url": "/docs/guides/chat/erinnerungen-erstellen",
@@ -1881,7 +1881,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Im Projekt chatten",
     "anchor": "#im-projekt-chatten",
     "category": "Guides",
-    "text": "Öffne dein Projekt und klicke auf Neuen Chat im Projekt starten. Die Projektanweisungen laufen mit. Entscheide vor dem Senden, wer das Gespräch sehen darf. Stelle eine Frage oder gib einen Schreibauftrag. Wähle bei Bedarf das genaue Notebook oder Rezept per @. Prüfe die Fundstellen und lege das Ergebnis bei Bedarf im Projekt ab."
+    "text": "Öffne dein Projekt und klicke in das Eingabefeld unter dem Projektnamen. Die Projektanweisungen laufen mit. Entscheide vor dem Senden, wer das Gespräch sehen darf. Stelle eine Frage oder gib einen Schreibauftrag. Wähle bei Bedarf das genaue Notebook oder Rezept per @. Prüfe die Fundstellen und lege das Ergebnis bei Bedarf im Projekt ab."
   },
   {
     "url": "/docs/guides/projekte/im-projekt-chatten",
