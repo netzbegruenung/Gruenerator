@@ -115,6 +115,11 @@ RUN NGINX_VERSION=$(nginx -v 2>&1 | grep -oE '[0-9.]+$') && \
 # =============================================================================
 # Stage 3: Production nginx server
 # =============================================================================
+# Signed frontend packages for the installed desktop app (scripts/pack-desktop-ota.mjs).
+# The image build in CI replaces this empty stage with them through a build
+# context of the same name; any other build ships none, and apps find no update.
+FROM scratch AS desktop-ota
+
 FROM nginx:alpine AS production
 
 # OCI Image Labels
@@ -162,7 +167,9 @@ EOF
 # canvas images from here; module scripts, @font-face and crossOrigin images
 # all need Access-Control-Allow-Origin. Only the two sandbox domains get it
 # ($mcp_app_origin is empty otherwise, and nginx omits the header). Mirrors
-# MCP_APP_SANDBOX_ORIGIN in apps/api/config/mcpAppCors.ts.
+# MCP_APP_SANDBOX_ORIGIN in apps/api/config/mcpAppCors.ts. The desktop app's two
+# webview origins get it as well: its build leaves /emoji/ and /illustrations/
+# out and draws them from here (features/image-studio/hostedArt.ts).
 COPY <<'EOF' /etc/nginx/snippets/mcp-app-cors.conf
 add_header Access-Control-Allow-Origin $mcp_app_origin always;
 add_header Vary Origin always;
@@ -199,6 +206,8 @@ map $request_uri $frame_ancestors {
 map $http_origin $mcp_app_origin {
     default "";
     "~^https://[a-z0-9-]+\.(claudemcpcontent\.com|web-sandbox\.oaiusercontent\.com)$" $http_origin;
+    "tauri://localhost" $http_origin;
+    "http://tauri.localhost" $http_origin;
 }
 
 # Path of the request without its query string, for the canonical link and
@@ -335,6 +344,14 @@ server {
         include /etc/nginx/snippets/mcp-app-cors.conf;
     }
 
+    # Frontend packages of the desktop app. A real 404 instead of the app shell:
+    # that is how an app learns that there is nothing for it.
+    location /desktop-ota/ {
+        add_header Cache-Control "no-cache";
+        include /etc/nginx/snippets/security-headers.conf;
+        try_files $uri =404;
+    }
+
     # The link-preview image. Messengers fetch it for every shared link; the
     # generic no-cache rule below would make each of those a revalidation.
     location = /og-image.png {
@@ -415,6 +432,7 @@ EOF
 
 # Copy built frontend
 COPY --from=builder /app/apps/web/build /usr/share/nginx/html
+COPY --from=desktop-ota / /usr/share/nginx/html/desktop-ota/
 
 # Verify build output
 RUN ls -la /usr/share/nginx/html/

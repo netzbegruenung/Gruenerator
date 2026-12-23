@@ -25,6 +25,8 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
     const image = new Image();
     image.onload = () => resolve(image);
     image.onerror = () => resolve(null);
+    // The desktop app loads emoji from the web server; without CORS they would taint the export.
+    if (src.startsWith('http')) image.crossOrigin = 'anonymous';
     image.src = src;
   });
 }

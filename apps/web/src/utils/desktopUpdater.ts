@@ -14,8 +14,8 @@ import type { Update } from '@tauri-apps/plugin-updater';
 let updateInstance: Update | null = null;
 let isAutoUpdaterRunning = false;
 
-const CHECK_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
-const STARTUP_DELAY_MS = 10 * 1000; // 10 seconds after app start
+export const CHECK_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
+export const STARTUP_DELAY_MS = 10 * 1000; // 10 seconds after app start
 
 /**
  * Check for available updates
@@ -121,7 +121,7 @@ export async function downloadUpdate(): Promise<boolean> {
   }
 }
 
-async function confirmLeavingUnsavedWork(): Promise<boolean> {
+export async function confirmLeavingUnsavedWork(): Promise<boolean> {
   if (!hasLeaveWarning()) return true;
 
   const { ask } = await import('@tauri-apps/plugin-dialog');

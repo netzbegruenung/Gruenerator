@@ -86,6 +86,7 @@ jobs:
             libwebkit2gtk-4.1-dev \
             libayatana-appindicator3-dev \
             librsvg2-dev \
+            libssl-dev \
             patchelf \
             xdg-utils \
             file
@@ -133,6 +134,14 @@ jobs:
           if [[ "$RUNNER_OS" == "Windows" && "$VERSION" == *-* ]]; then
             echo "args=--bundles nsis" >> "$GITHUB_OUTPUT"
           fi
+
+      # Age of the frontend inside this app: it only takes newer packages from the
+      # web server (apps/desktop/src-tauri/src/ota.rs). Without it the app never
+      # updates its frontend.
+      - name: Set the frontend sequence
+        if: steps.check.outputs.should_run == 'true'
+        shell: bash
+        run: echo "GRUENERATOR_OTA_SEQUENCE=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
 
       - name: Build Tauri app
         if: steps.check.outputs.should_run == 'true'

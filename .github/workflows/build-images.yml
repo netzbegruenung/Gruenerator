@@ -266,19 +266,85 @@ jobs:
             doku:
               - 'documentation/**'
               - *install
-  build-web:
+  # The same frontend as a signed package for the installed desktop app
+  # (apps/web/scripts/pack-desktop-ota.mjs). Its own job, so the signing key never comes
+  # near an image layer. Master only: that is what gets deployed.
+  desktop-ota:
     needs: detect-changes
     if: >
-      needs.detect-changes.outputs.web == 'true' ||
-      github.event.inputs.force_all == 'true' ||
-      github.event_name == 'schedule' ||
-      github.event.inputs.build_web == 'true'
+      github.ref == 'refs/heads/master' && (
+        needs.detect-changes.outputs.web == 'true' ||
+        github.event.inputs.force_all == 'true' ||
+        github.event_name == 'schedule' ||
+        github.event.inputs.build_web == 'true'
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter @gruenerator/desktop... --filter @gruenerator/web...
+
+      # The build the app itself embeds (beforeBuildCommand in tauri.conf.json).
+      - name: Build the desktop frontend
+        env:
+          TAURI_ENV_PLATFORM: desktop
+          VITE_API_BASE_URL: https://gruenerator.eu/api
+        run: pnpm --filter @gruenerator/web build:app
+
+      - name: Pack and sign
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_KEY_PASSWORD }}
+        run: node apps/web/scripts/pack-desktop-ota.mjs "$RUNNER_TEMP/desktop-ota"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-ota
+          path: ${{ runner.temp }}/desktop-ota
+          retention-days: 1
+          compression-level: 0
+
+  build-web:
+    needs: [detect-changes, desktop-ota]
+    # Also without a desktop package: a failed one must not hold back the web app.
+    if: >
+      !cancelled() && (
+        needs.detect-changes.outputs.web == 'true' ||
+        github.event.inputs.force_all == 'true' ||
+        github.event_name == 'schedule' ||
+        github.event.inputs.build_web == 'true'
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@v7
+
+      # Empty on PRs and when the job above failed: the image then carries no
+      # package, and installed apps keep the frontend they have.
+      - name: Prepare the desktop package directory
+        run: mkdir -p "$RUNNER_TEMP/desktop-ota"
+
+      - name: Fetch the desktop package
+        if: needs.desktop-ota.result == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: desktop-ota
+          path: ${{ runner.temp }}/desktop-ota
 
       - name: Login to Docker Hub
         # Dependabot PRs see only Dependabot secrets; they pull anonymously.
@@ -317,6 +383,7 @@ jobs:
         with:
           context: .
           file: apps/web/Dockerfile
+          build-contexts: desktop-ota=${{ runner.temp }}/desktop-ota
           load: true
           tags: smoke-web:ci
           cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}-web:buildcache
@@ -352,6 +419,7 @@ jobs:
         with:
           context: .
           file: apps/web/Dockerfile
+          build-contexts: desktop-ota=${{ runner.temp }}/desktop-ota
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
