@@ -162,7 +162,9 @@ EOF
 # canvas images from here; module scripts, @font-face and crossOrigin images
 # all need Access-Control-Allow-Origin. Only the two sandbox domains get it
 # ($mcp_app_origin is empty otherwise, and nginx omits the header). Mirrors
-# MCP_APP_SANDBOX_ORIGIN in apps/api/config/mcpAppCors.ts.
+# MCP_APP_SANDBOX_ORIGIN in apps/api/config/mcpAppCors.ts. The desktop app's two
+# webview origins get it as well: its build leaves /emoji/ and /illustrations/
+# out and draws them from here (features/image-studio/hostedArt.ts).
 COPY <<'EOF' /etc/nginx/snippets/mcp-app-cors.conf
 add_header Access-Control-Allow-Origin $mcp_app_origin always;
 add_header Vary Origin always;
@@ -199,6 +201,8 @@ map $request_uri $frame_ancestors {
 map $http_origin $mcp_app_origin {
     default "";
     "~^https://[a-z0-9-]+\.(claudemcpcontent\.com|web-sandbox\.oaiusercontent\.com)$" $http_origin;
+    "tauri://localhost" $http_origin;
+    "http://tauri.localhost" $http_origin;
 }
 
 # Path of the request without its query string, for the canonical link and
