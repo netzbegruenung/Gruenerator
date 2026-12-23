@@ -58,12 +58,15 @@ export const TIER_VARIANTS = {
   'gruenerator-ultra': [
     primary('gruenerator-ultra', 'mistral-flash', 'Mistral 5 Flash'),
     {
-      id: 'amazon-ergo',
-      name: 'Amazon Ergo',
-      provider: 'melious',
-      model: 'amazon-ergo',
-      // Melious nennt kein Fenster (`/v1/models` 20.12.2026); 128k ist gesetzt,
-      // nicht gemessen. Werkzeugaufruf geprüft: 2/2 richtig, ~1 s, denkt kurz.
+      // Seit 22.12.2026 anstelle von `amazon-ergo`, das Melious nicht mehr
+      // führt. Cortecs vermittelt es nur an Nebius.
+      id: 'inkling-small',
+      name: 'Inkling 2 Small',
+      provider: 'cortecs',
+      model: 'inkling-2-small',
+      // Der Katalog nennt 1M. Gemessen 22.12.2026: 130.043 Tokens in ~9 s, die
+      // Nadel gefunden; mehr trägt das Modell (evals/models/results-2026-11-27.md),
+      // aber mit Minuten Wartezeit.
       contextWindow: 128_000,
     },
   ],
