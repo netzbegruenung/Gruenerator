@@ -14,9 +14,9 @@ import { projektFavouriteId } from '../../../stores/sidebarFavouritesStore';
 import { resolveApiAssetUrl } from '../../../utils/platform';
 
 import { FavouriteMenuItem } from './FavouriteMenuItem';
-import { TileCard } from './TileCard';
+import { OverviewCard } from './OverviewCard';
 
-/** Nur, was die Kachel unterscheidet: archiviert oder das System-Projekt. Keine Mitgliederzahl. */
+/** Nur, was die Karte unterscheidet: archiviert oder das System-Projekt. Keine Mitgliederzahl. */
 function projektMeta(projekt: GroupSummary): string | null {
   if (projekt.archived_at) return 'Archiviert';
   if (projekt.is_system) return 'Für alle';
@@ -24,44 +24,26 @@ function projektMeta(projekt: GroupSummary): string | null {
 }
 
 /**
- * Projekt-Kachel (`TileCard`): Avatar oder Initialen, Name und Beschreibung; oben rechts das „…"-Menü. Eine gewählte
- * Projektfarbe tauscht den ganzen Tonsatz.
+ * Projekt-Karte (`OverviewCard`): Bild oder Initialen, Name und Beschreibung.
+ * Eine gewählte Projektfarbe färbt nur das runde Abzeichen.
  */
-export function ProjektTile({
-  projekt,
-  extraMeta = [],
-}: {
-  projekt: GroupSummary;
-  /** Steht vor der eigenen Meta-Zeile, z. B. „Projekt · vor 2 Std." in „Zuletzt". */
-  extraMeta?: string[];
-}) {
-  const base = getToolTheme('projekte');
+export function ProjektCard({ projekt }: { projekt: GroupSummary }) {
   const colorKey = resolveGroupColor(projekt.color);
   const palette = colorKey ? GROUP_COLOR_STYLES[colorKey] : null;
+  const base = getToolTheme('projekte');
   const setArchived = useSetGroupArchived(projekt.id);
-  // A chosen colour swaps the whole tone set (background, title, description, icon) so the
-  // contrast pairs stay the audited ones, in both modes.
-  const tone = palette
-    ? {
-        tile: 'bg-(--tile-bg) dark:bg-(--tile-bg-dark)',
-        icon: 'text-(--tile-title) dark:text-(--tile-title-dark)',
-        title: 'text-(--tile-title) dark:text-(--tile-title-dark)',
-        desc: 'text-(--tile-desc) dark:text-(--tile-desc-dark)',
-      }
-    : (base ?? {
-        tile: 'bg-grey-50 dark:bg-grey-800/40',
-        icon: 'text-secondary-600 dark:text-secondary-400',
-        title: 'text-foreground-heading',
-        desc: 'text-muted-foreground',
-      });
+  // Fläche und Schrift stammen aus demselben geprüften Farbsatz, in beiden Modi.
+  const badgeTone = palette
+    ? 'bg-(--tile-bg) text-(--tile-title) dark:bg-(--tile-bg-dark) dark:text-(--tile-title-dark)'
+    : base
+      ? `${base.tile} ${base.title}`
+      : 'bg-grey-50 text-foreground dark:bg-grey-800/40';
   const toneVars = palette
     ? ({
         '--tile-bg': palette.light.bg,
         '--tile-bg-dark': palette.dark.bg,
         '--tile-title': palette.light.title,
         '--tile-title-dark': palette.dark.title,
-        '--tile-desc': palette.light.desc,
-        '--tile-desc-dark': palette.dark.desc,
       } as React.CSSProperties)
     : undefined;
 
@@ -74,28 +56,30 @@ export function ProjektTile({
     });
 
   return (
-    <TileCard
+    <OverviewCard
       href={buildGroupPath(projekt)}
       title={projekt.name}
-      tone={tone}
-      style={toneVars}
-      description={projekt.description}
+      detail={[projektMeta(projekt), projekt.description]}
       badge={
-        projekt.avatar_url ? (
-          // avatar_url is the stored filename, not a URL; it changes on every
-          // upload, so it doubles as the cache-buster.
-          <img
-            src={resolveApiAssetUrl(
-              `/api/auth/groups/${projekt.id}/avatar?v=${encodeURIComponent(projekt.avatar_url)}`
-            )}
-            alt=""
-            className="size-full object-cover"
-          />
-        ) : (
-          <span className="text-sm font-bold">{getGroupInitials(projekt.name)}</span>
-        )
+        <span
+          style={toneVars}
+          className={`flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full ${badgeTone}`}
+        >
+          {projekt.avatar_url ? (
+            // avatar_url is the stored filename, not a URL; it changes on every
+            // upload, so it doubles as the cache-buster.
+            <img
+              src={resolveApiAssetUrl(
+                `/api/auth/groups/${projekt.id}/avatar?v=${encodeURIComponent(projekt.avatar_url)}`
+              )}
+              alt=""
+              className="size-full object-cover"
+            />
+          ) : (
+            <span className="text-[13px]">{getGroupInitials(projekt.name)}</span>
+          )}
+        </span>
       }
-      meta={[...extraMeta, projektMeta(projekt)].filter((line): line is string => !!line)}
       menu={
         <>
           <FavouriteMenuItem favouriteId={projektFavouriteId(projekt.id)} />

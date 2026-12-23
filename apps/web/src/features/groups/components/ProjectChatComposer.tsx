@@ -104,7 +104,11 @@ export function ProjectChatComposer({
           data-active={active}
           onFocus={() => setActive(true)}
           onKeyDown={(e) => e.key === 'Escape' && setActive(false)}
-          className="project-chat-bar fixed inset-x-0 bottom-[var(--mobile-keyboard-offset,0px)] z-20 border-t border-grey-200 bg-background px-3 pt-2.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] dark:border-grey-700"
+          className={cn(
+            'project-chat-bar fixed inset-x-0 bottom-[var(--mobile-keyboard-offset,0px)] z-20 px-4 pt-5 pb-[max(0.875rem,env(safe-area-inset-bottom))]',
+            // Ruhend läuft die Seite weich darunter aus; beim Tippen deckend.
+            active ? 'bg-background' : 'bg-linear-to-t from-background from-75% to-transparent'
+          )}
         >
           <ChatInner projectId={groupId} teamShared={shared} />
           {active && shareSwitch}

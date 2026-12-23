@@ -20,21 +20,11 @@ vi.mock('./ProjekteNotebooksSection', () => ({
     loading: false,
     failed: false,
   }),
-  NotebookTile: ({
-    collection,
-    extraMeta,
-  }: {
-    collection: { name: string };
-    extraMeta: string[];
-  }) => (
-    <a href="#nb">
-      {collection.name} {extraMeta.join(' ')}
-    </a>
+  NotebookCard: ({ collection }: { collection: { name: string } }) => (
+    <a href="#nb">{collection.name}</a>
   ),
-  SystemNotebookTile: ({ entry, extraMeta }: { entry: { title: string }; extraMeta: string[] }) => (
-    <a href="#system">
-      {entry.title} {extraMeta.join(' ')}
-    </a>
+  SystemNotebookCard: ({ entry }: { entry: { title: string } }) => (
+    <a href="#system">{entry.title}</a>
   ),
 }));
 
@@ -72,7 +62,7 @@ describe('ProjekteRecentSection', () => {
     const names = screen.getAllByRole('link').map((l) => l.textContent ?? '');
     expect(names).toHaveLength(3);
     expect(names[0]).toMatch(/Neu/);
-    expect(names[1]).toMatch(/Haushalt.*Notebook ·/);
+    expect(names[1]).toMatch(/Haushalt/);
     expect(names[2]).toMatch(/Alt/);
     expect(screen.queryByText(/Unbenutzt|Nie geöffnet/)).not.toBeInTheDocument();
   });
@@ -86,7 +76,7 @@ describe('ProjekteRecentSection', () => {
     renderWithProviders(<ProjekteRecentSection projekte={[]} />);
     const names = screen.getAllByRole('link').map((l) => l.textContent ?? '');
     expect(names).toHaveLength(2);
-    expect(names[0]).toMatch(/Bayern.*Notebook ·/);
+    expect(names[0]).toMatch(/Bayern/);
     expect(names[1]).toMatch(/Haushalt/);
     expect(screen.queryByText(/Hessen/)).not.toBeInTheDocument();
   });

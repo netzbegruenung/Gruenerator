@@ -15,8 +15,6 @@ interface ProjectCardHeaderProps {
   icon: IconType;
   title: string;
   titleId: string;
-  /** Zahl oder Kurztext hinter dem Titel, z. B. die Anzahl der Mitglieder. */
-  count?: string | number | null;
   /** Kurzer Hinweis als Abzeichen hinter dem Titel, z. B. „3 neu“. */
   badge?: string | null;
   /** Aktionen rechts vom Titel (Hinzufügen, Optionen …). */
@@ -36,11 +34,10 @@ export const PROJECT_GUTTER = 'px-4 md:px-6 xl:px-8';
  * Titel eines Widgets: PT Sans ohne Fettung, Raleway trägt nur die eine große Überschrift der Seite.
  * Nicht durch `cn`: es hält Schriftart und `font-normal` für dasselbe und streicht eins.
  */
-const PROJECT_CARD_TITLE = "font-['PT_Sans',Arial,sans-serif] font-normal tracking-normal";
+export const PROJECT_CARD_TITLE = "font-['PT_Sans',Arial,sans-serif] font-normal tracking-normal";
 
-/** Rahmen aller Widgets der Projektseite. */
-export const PROJECT_CARD_FRAME =
-  'rounded-[24px] border border-black/8 bg-card dark:border-white/10';
+/** Fläche aller Karten auf Projektseite und `/projekte`: weicher Schatten statt Rand. */
+export const PROJECT_CARD_FRAME = 'rounded-[24px] border-0 bg-card shadow-sm';
 
 /**
  * Seitlicher Innenabstand eines Widgets; er richtet Symbole und Aktionen einer Spalte
@@ -54,7 +51,6 @@ export function ProjectCardHeader({
   icon: Icon,
   title,
   titleId,
-  count,
   badge,
   actions,
   onTitle,
@@ -84,9 +80,6 @@ export function ProjectCardHeader({
           <span className="flex min-w-0 items-center gap-3">{label}</span>
         )}
       </h2>
-      {count != null && count !== '' && (
-        <span className="shrink-0 text-[15px] text-muted-foreground">{count}</span>
-      )}
       {badge && (
         <span className="shrink-0 rounded-full bg-primary-100 px-2 py-0.5 text-xs font-bold text-primary-700 dark:bg-primary-900 dark:text-primary-100">
           {badge}
@@ -97,21 +90,8 @@ export function ProjectCardHeader({
   );
 }
 
-/** Überschrift eines Abschnitts der Handy-Übersicht; sie öffnet den Bereich. */
-export function ProjectSectionTitle({ title, onClick }: { title: string; onClick: () => void }) {
-  return (
-    <h2 className={`m-0 text-lg ${PROJECT_CARD_TITLE}`}>
-      <button
-        type="button"
-        onClick={onClick}
-        className="flex min-h-11 cursor-pointer items-center gap-1.5 border-none bg-transparent px-4 py-0 font-[inherit] text-[length:inherit] font-normal text-inherit"
-      >
-        {title}
-        <PiCaretRight aria-hidden className="size-[18px] text-muted-foreground" />
-      </button>
-    </h2>
-  );
-}
+/** Karte auf der Handy-Übersicht: derselbe Rahmen wie am Desktop. */
+export const PROJECT_LIST_FRAME = `mx-4 overflow-hidden ${PROJECT_CARD_FRAME}`;
 
 /** Eine Zeile der Handy-Übersicht: Symbol, Name, Wert. */
 export function ProjectListRow({
@@ -122,14 +102,15 @@ export function ProjectListRow({
 }: {
   icon: IconType;
   title: string;
-  value: string | number | null;
+  value: string | null;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-[52px] w-full cursor-pointer items-center gap-3.5 border-none bg-transparent py-0 pr-3.5 pl-4 text-left font-[inherit] text-base text-foreground active:bg-hover-alt"
+      // Trennlinie über jeder Zeile; die der ersten liegt unter dem Kartenrand.
+      className="relative -top-px flex min-h-[60px] w-full cursor-pointer items-center gap-3 border-0 border-t border-solid border-grey-100 bg-transparent px-5 py-0 text-left font-[inherit] text-[17px] text-foreground active:bg-hover-alt dark:border-grey-800"
     >
       <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1 truncate">{title}</span>
@@ -148,11 +129,8 @@ export function ProjectListRow({
  */
 export function ProjectCard({
   children,
-  listValue = null,
   ...header
 }: Omit<ProjectCardHeaderProps, 'titleId'> & {
-  /** Was in der Listenzeile rechts steht; Vorgabe: Anzahl oder Abzeichen. */
-  listValue?: string | null;
   children?: ReactNode;
 }) {
   const titleId = useId();
@@ -165,7 +143,7 @@ export function ProjectCard({
         <ProjectListRow
           icon={header.icon}
           title={header.title}
-          value={listValue ?? header.count ?? header.badge ?? null}
+          value={header.badge ?? null}
           onClick={header.onTitle ?? (() => setSheetOpen(true))}
         />
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>

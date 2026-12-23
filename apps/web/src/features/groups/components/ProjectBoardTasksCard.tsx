@@ -1,6 +1,9 @@
 import { type ProjectBoardTask } from '@gruenerator/contracts';
 import {
   createInProject,
+  dueLabel,
+  localDay,
+  MOBILE_TASKS_SHOWN,
   useGroupTaskBoard,
   useSetGroupTaskBoard,
 } from '@gruenerator/shared/groups';
@@ -18,13 +21,17 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@gruenerator/ui';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { PiArrowSquareOut, PiDotsThree, PiKanban, PiPlus } from 'react-icons/pi';
 import { Link, useNavigate } from 'react-router-dom';
 
-import { dueLabel, localDay } from '../utils/boardTaskDue';
-
-import { PROJECT_CARD_ACTION, ProjectCard } from './ProjectCardHeader';
+import {
+  PROJECT_CARD_ACTION,
+  ProjectCard,
+  PROJECT_LIST_FRAME,
+  ProjectListRow,
+  WidgetPlacementContext,
+} from './ProjectCardHeader';
 
 /** So viele Aufgaben zeigt die Karte; der Rest steht im Board. */
 const SHOWN = 5;
@@ -41,6 +48,7 @@ interface ProjectBoardTasksCardProps {
 /**
  * „Aufgaben": die offenen Karten des verknüpften Boards, die fälligsten zuerst.
  * Ohne Board sehen nur Admins die Karte — sie verknüpfen eins oder legen es an.
+ * Auf dem Handy eine Liste mit den nächsten Aufgaben, ohne Optionen.
  */
 export function ProjectBoardTasksCard({
   groupId,
@@ -51,6 +59,7 @@ export function ProjectBoardTasksCard({
   const { data } = useGroupTaskBoard(groupId);
   const setBoard = useSetGroupTaskBoard(groupId);
   const navigate = useNavigate();
+  const placement = useContext(WidgetPlacementContext);
   const [mineOnly, setMineOnly] = useState(false);
   const [creating, setCreating] = useState(false);
 
@@ -86,6 +95,52 @@ export function ProjectBoardTasksCard({
       Board anlegen
     </DropdownMenuItem>
   );
+
+  const chooseBoard = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className={PROJECT_CARD_ACTION} disabled={busy}>
+          {busy ? 'Wird verknüpft …' : 'Board wählen'}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        {boards.map((b) => (
+          <DropdownMenuItem key={b.id} disabled={busy} onSelect={() => link(b.id)}>
+            <span className="truncate">{b.title}</span>
+          </DropdownMenuItem>
+        ))}
+        {boards.length > 0 && <DropdownMenuSeparator />}
+        {newBoardItem}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
+  if (placement === 'list') {
+    return (
+      <section aria-label="Aufgaben" className={PROJECT_LIST_FRAME}>
+        {board && onOpen ? (
+          <ProjectListRow icon={PiKanban} title="Aufgaben" value={null} onClick={onOpen} />
+        ) : (
+          <div className="flex min-h-[60px] items-center gap-3 px-5 text-[17px]">
+            <PiKanban aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+            <span className="flex-1">Aufgaben</span>
+            {!board && chooseBoard}
+          </div>
+        )}
+        {board && (
+          <div className="px-5 pb-3">
+            <TaskList
+              boardId={board.id}
+              tasks={data.tasks}
+              openCount={data.openCount}
+              mineOnly={false}
+              shown={MOBILE_TASKS_SHOWN}
+            />
+          </div>
+        )}
+      </section>
+    );
+  }
 
   return (
     <ProjectCard
@@ -164,22 +219,7 @@ export function ProjectBoardTasksCard({
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button type="button" className={PROJECT_CARD_ACTION} disabled={busy}>
-                {busy ? 'Wird verknüpft …' : 'Board wählen'}
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              {boards.map((b) => (
-                <DropdownMenuItem key={b.id} disabled={busy} onSelect={() => link(b.id)}>
-                  <span className="truncate">{b.title}</span>
-                </DropdownMenuItem>
-              ))}
-              {boards.length > 0 && <DropdownMenuSeparator />}
-              {newBoardItem}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          chooseBoard
         )
       }
     >
@@ -200,12 +240,14 @@ function TaskList({
   tasks,
   openCount,
   mineOnly,
+  shown = SHOWN,
 }: {
   boardId: string;
   tasks: readonly ProjectBoardTask[];
   /** Alle offenen Karten des Boards; `null` beim Filter „Nur meine“. */
   openCount: number | null;
   mineOnly: boolean;
+  shown?: number;
 }) {
   if (tasks.length === 0) {
     return (
@@ -219,7 +261,7 @@ function TaskList({
   return (
     <>
       <ul className="m-0 flex list-none flex-col p-0">
-        {tasks.slice(0, SHOWN).map((task) => {
+        {tasks.slice(0, shown).map((task) => {
           const due = task.dueDate ? dueLabel(task.dueDate, today) : null;
           return (
             <li key={task.cardId}>
@@ -230,7 +272,7 @@ function TaskList({
                 <span className="min-w-0 flex-1 truncate text-[15px]">{task.title}</span>
                 {due && (
                   <span
-                    className={`shrink-0 text-sm ${due.late ? 'text-error' : 'text-muted-foreground'}`}
+                    className={`shrink-0 text-sm ${due.late ? 'text-error dark:text-red-300' : 'text-muted-foreground'}`}
                   >
                     {due.text}
                   </span>
@@ -240,10 +282,10 @@ function TaskList({
           );
         })}
       </ul>
-      {total > SHOWN && (
+      {total > shown && (
         <Link
           to={`/boards/${boardId}`}
-          className="text-sm text-muted-foreground no-underline hover:text-foreground"
+          className="inline-flex items-center text-sm text-muted-foreground no-underline hover:text-foreground max-md:min-h-11"
         >
           Alle {total} im Board
         </Link>

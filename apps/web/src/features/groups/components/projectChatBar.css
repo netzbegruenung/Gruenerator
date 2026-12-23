@@ -18,13 +18,3 @@
 .project-chat-bar[data-active='false'] form.composer-root .tierwahl-trigger {
   display: none;
 }
-
-.project-chat-bar form.composer-root {
-  background: var(--color-secondary-50);
-  border-color: transparent;
-  box-shadow: none;
-}
-
-[data-theme='dark'] .project-chat-bar form.composer-root {
-  background: var(--color-grey-800);
-}
