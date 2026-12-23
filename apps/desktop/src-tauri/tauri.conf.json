@@ -4,7 +4,7 @@
   "version": "1.2.0",
   "identifier": "de.gruenerator.desktop",
   "build": {
-    "beforeBuildCommand": "cd ../.. && pnpm exec cross-env TAURI_ENV_PLATFORM=desktop VITE_API_BASE_URL=https://gruenerator.eu/api pnpm --filter @gruenerator/web build",
+    "beforeBuildCommand": "cd ../.. && pnpm exec cross-env TAURI_ENV_PLATFORM=desktop VITE_API_BASE_URL=https://gruenerator.eu/api pnpm --filter @gruenerator/web build:app",
     "beforeDevCommand": "",
     "devUrl": "http://localhost:3000",
     "frontendDist": "../../../apps/web/build"
@@ -28,19 +28,6 @@
         "trafficLightPosition": { "x": 12, "y": 22 },
         "transparent": false,
         "visible": false
-      },
-      {
-        "label": "splashscreen",
-        "title": "Grünerator",
-        "url": "splashscreen.html",
-        "width": 400,
-        "height": 300,
-        "resizable": false,
-        "fullscreen": false,
-        "center": true,
-        "decorations": false,
-        "transparent": true,
-        "alwaysOnTop": true
       }
     ],
     "security": {
