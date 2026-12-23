@@ -65,6 +65,44 @@ export function repairNumberStrings(input: unknown): { input: unknown; repairs: 
   return repairs.length ? { input: { ...input, slides }, repairs } : { input, repairs };
 }
 
+/** Reads "true"/"false" for the given fields; anything else stays, `Boolean("false")` would be true. */
+function readFlags(
+  record: Record<string, unknown>,
+  keys: readonly string[],
+  path: string,
+  repairs: string[]
+): Record<string, unknown> {
+  const read = { ...record };
+  for (const key of keys) {
+    if (read[key] !== 'true' && read[key] !== 'false') continue;
+    read[key] = read[key] === 'true';
+    repairs.push(`${path}${key}`);
+  }
+  return read;
+}
+
+/**
+ * The same quoting for the spec's switches: `"betont": "true"` came back in all
+ * three attempts and cost the whole draft (live 22.12.2026, #6875).
+ */
+export function repairBooleanStrings(input: unknown): { input: unknown; repairs: string[] } {
+  if (!isRecord(input) || !Array.isArray(input.slides)) return { input, repairs: [] };
+  const repairs: string[] = [];
+  const slides = input.slides.map((slide: unknown, s) => {
+    if (!isRecord(slide)) return slide;
+    const read = readFlags(slide, ['logo', 'zeilenboxen', 'blume'], `slides.${s}.`, repairs);
+    if (!Array.isArray(slide.items)) return read;
+    const items = slide.items.map((item: unknown, i) =>
+      isRecord(item) && item.type === 'absatz'
+        ? readFlags(item, ['betont', 'klein'], `slides.${s}.items.${i}.`, repairs)
+        : item
+    );
+    return { ...read, items };
+  });
+  const spec = readFlags({ ...input, slides }, ['pfeil'], '', repairs);
+  return repairs.length ? { input: spec, repairs } : { input, repairs };
+}
+
 /**
  * The same quoting in the review's patch (live 22.12.2026 on Cortecs, #6872):
  * `"slide": "0"` cost the whole correction. A patch op holds indices only.
