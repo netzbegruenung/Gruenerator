@@ -72,7 +72,7 @@ const Datenschutz = () => {
   return (
     <div className="page-container">
       <h1>Datenschutzerklärung</h1>
-      <p>Stand: 21. Dezember 2026</p>
+      <p>Stand: 23. Dezember 2026</p>
 
       <h2>Einleitung</h2>
       <p>
@@ -876,7 +876,8 @@ const Datenschutz = () => {
         Abs. 1 TDDDG i. V. m. Art. 6 Abs. 1 lit. a DSGVO. Speicherdauer 13 Monate. Deine
         Einwilligung kannst Du jederzeit mit Wirkung für die Zukunft widerrufen – über die
         Datenschutz-Einstellungen der Plattform oder durch Löschen des Eintrags „analyticsConsent"
-        in Deinen Browser-Einstellungen.
+        in Deinen Browser-Einstellungen. In der Desktop-App findet keine Reichweitenmessung statt;
+        dort fragen wir deshalb auch keine Einwilligung dafür ab.
       </p>
 
       <h2>Rechte der betroffenen Personen</h2>
