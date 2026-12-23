@@ -1,9 +1,13 @@
 import { DOKU_URL } from '@gruenerator/shared/links';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { NavigationType, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 
 import { contentTabId, useDesktopTabsStore } from '../../../stores/desktopTabsStore';
 import { getPublicAppOrigin } from '../../../utils/platform';
+import { useDocSessionsStore } from '../../docs/docSessions';
+
+// Brings the collaboration code along, which the app's start does without.
+const DocSessionHost = lazy(() => import('../../docs/DocSessionHost'));
 
 /**
  * The in-app route of a link that asks for a new browser tab, or null when it leads elsewhere.
@@ -33,6 +37,7 @@ export default function DesktopTabsSync() {
   const { pathname, search, hash } = useLocation();
   const navigationType = useNavigationType();
   const navigate = useNavigate();
+  const hasDocSessions = useDocSessionsStore((state) => state.sessions.length > 0);
 
   useEffect(() => {
     const { visit, reset } = useDesktopTabsStore.getState();
@@ -66,5 +71,10 @@ export default function DesktopTabsSync() {
     };
   }, [navigate]);
 
-  return null;
+  if (!hasDocSessions) return null;
+  return (
+    <Suspense fallback={null}>
+      <DocSessionHost />
+    </Suspense>
+  );
 }
