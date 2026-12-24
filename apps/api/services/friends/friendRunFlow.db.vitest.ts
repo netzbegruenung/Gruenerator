@@ -73,6 +73,11 @@ vi.mock('../skills/internalPrompts.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getInternalFriendPrompt,
 }));
+const loadPersonalOccasions = vi.fn();
+vi.mock('./personalOccasions.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  loadPersonalOccasions,
+}));
 vi.mock('../chat/threadRunLock.js', () => ({
   acquireThreadRun: vi.fn(async () => ({ release: async () => {} })),
 }));
@@ -196,6 +201,7 @@ describe.skipIf(!url)('Solis Tageslauf gegen Postgres', () => {
     );
     aiObject.mockResolvedValue({ ok: true, data: DECISION });
     draftFriendSharepic.mockResolvedValue(VARIANT);
+    loadPersonalOccasions.mockResolvedValue([]);
   });
 
   it('schreibt Nachricht, Ledger, Glocke und Mail', async () => {
@@ -328,5 +334,37 @@ describe.skipIf(!url)('Solis Tageslauf gegen Postgres', () => {
         metadata: { friendId: 'social', paused: true },
       }),
     ]);
+  });
+
+  it('scheitert für alle, wenn die Sammlung nicht lesbar ist, auch beim fünften Mal', async () => {
+    await fourFailures();
+    readSocialPosts.mockRejectedValue(new Error('Qdrant weg'));
+
+    expect(await runFriendProactive(USER, 'social', { now: NOW })).toEqual({
+      outcome: 'failed',
+      reason: 'Post-Sammlung nicht lesbar (Qdrant weg)',
+      shared: true,
+    });
+    expect(await run()).toMatchObject({ outcome: 'failed', attempts: 5 });
+    expect(await prefs()).toBeUndefined();
+    expect(await notes()).toEqual([]);
+  });
+
+  it('hält einen Vorschlag aus eigenen Inhalten aus Galerie und Mail heraus', async () => {
+    const title = 'Karte „Infostand planen“, fällig 2026-12-11';
+    loadPersonalOccasions.mockResolvedValue([
+      { key: 'card:1', kind: 'karte', text: title, label: title, url: '/boards/1?card=2' },
+    ]);
+    aiObject.mockResolvedValue({ ok: true, data: { ...DECISION, refs: ['K1'] } });
+    await updateFriendPrefs(USER, 'social', { email: true, sharepic: true });
+
+    expect(await runFriendProactive(USER, 'social', { now: NOW })).toMatchObject({
+      outcome: 'posted',
+    });
+    expect(await run()).toMatchObject({ outcome: 'posted', kind: 'eigenes' });
+    expect(draftFriendSharepic).toHaveBeenCalledTimes(1);
+    expect(await rows(`SELECT 1 FROM friend_sharepics WHERE user_id = $1`)).toEqual([]);
+    expect(sendNotificationEmail).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(sendNotificationEmail.mock.calls[0])).not.toContain('Infostand');
   });
 });

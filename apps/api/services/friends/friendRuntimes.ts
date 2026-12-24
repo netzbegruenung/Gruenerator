@@ -6,6 +6,5 @@ import { composeSocial } from './social/composeSocial.js';
 import type { FriendCompose } from './friendRun.types.js';
 
 export const FRIEND_RUNTIMES: Record<FriendId, { compose: FriendCompose }> = {
-  // Erst beim Aufruf auflösen: `composeSocial` importiert den Rahmen zurück.
-  social: { compose: (ctx) => composeSocial(ctx) },
+  social: { compose: composeSocial },
 };

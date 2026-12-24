@@ -38,6 +38,7 @@ import { shiftDay } from '../../briefing/time.js';
 import { loadProjectRunContext } from '../../groups/projectRunContext.js';
 import { getInternalFriendPrompt } from '../../skills/internalPrompts.js';
 import { aktionstageOn, type Aktionstag } from '../aktionstage.js';
+import { loadMemoryLines, loadThreadTail, type ThreadTail } from '../friendInputs.js';
 import { previousRunDay, loadSeen, SharedOutage } from '../friendLedger.js';
 import { getFriendPrefs } from '../friendPrefs.js';
 import { friendThreadProjectId, getFriendProjectDefaults } from '../friendProject.js';
@@ -50,7 +51,6 @@ import {
   OCCASION_TAG,
   type PersonalOccasion,
 } from '../personalOccasions.js';
-import { loadMemoryLines, loadThreadTail } from '../proactiveRun.js';
 import {
   loadReactionRates,
   REACTION_WINDOW_DAYS,
@@ -103,8 +103,7 @@ export interface Inputs {
   aktionstage: Aktionstag[];
   /** Neues aus eigenen Inhalten, soweit eingeschaltet. */
   personal: PersonalOccasion[];
-  /** `ownContent`: eine frühere Nachricht des Friends mit `kind = 'eigenes'`. */
-  threadTail: Array<{ role: string; content: string; ownContent?: boolean }>;
+  threadTail: ThreadTail;
   memoryLines: string;
   /** Eigene zugestellte Vorschläge, neueste zuerst: wie weit sie kamen und was die Person bewertete. */
   history: Array<{

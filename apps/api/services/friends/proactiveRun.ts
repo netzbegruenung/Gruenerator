@@ -27,8 +27,6 @@ import { getPostgresInstance } from '../../database/services/PostgresService.js'
 import { createLogger } from '../../utils/logger.js';
 import { berlinDay } from '../briefing/time.js';
 import { acquireThreadRun } from '../chat/threadRunLock.js';
-import { numberMemories, renderMemoryLines } from '../memory/memoryPrompt.js';
-import { loadTurnMemories } from '../memory/memoryRetrieval.js';
 import { createNotification } from '../notifications/NotificationService.js';
 
 import {
@@ -47,51 +45,8 @@ import { FRIEND_RUNTIMES } from './friendRuntimes.js';
 import { FRIEND_PROACTIVE_INTENT, findFriendThread, type FriendThread } from './friendThread.js';
 
 import type { FriendPost } from './friendRun.types.js';
-import type { Inputs } from './social/composeSocial.js';
 
 const log = createLogger('friends:proactive');
-
-const THREAD_TAIL = 8;
-const THREAD_MESSAGE_MAX = 600;
-
-// ── Eingaben ────────────────────────────────────────────────────────────────
-
-export async function loadThreadTail(threadId: string): Promise<{
-  tail: Inputs['threadTail'];
-  lastMessageId: string | null;
-}> {
-  const rows = (await getPostgresInstance().query(
-    `SELECT m.id, m.role, m.content,
-            EXISTS (SELECT 1 FROM friend_runs r
-                     WHERE r.message_id = m.id AND r.kind = 'eigenes') AS own_content
-     FROM chat_messages m
-     WHERE m.thread_id = $1 AND m.content IS NOT NULL
-     ORDER BY m.created_at DESC LIMIT ${THREAD_TAIL}`,
-    [threadId]
-  )) as Array<{ id: string; role: string; content: string; own_content: boolean }>;
-  return {
-    tail: rows.reverse().map((r) => ({
-      role: r.role,
-      content: r.content.slice(0, THREAD_MESSAGE_MAX),
-      ownContent: r.own_content,
-    })),
-    lastMessageId: rows.length > 0 ? (rows[rows.length - 1]?.id ?? null) : null,
-  };
-}
-
-export async function loadMemoryLines(
-  userId: string,
-  topic: string,
-  groupId: string | null
-): Promise<string> {
-  const rows = (await getPostgresInstance().query(
-    `SELECT memory_enabled FROM profiles WHERE id = $1`,
-    [userId]
-  )) as Array<{ memory_enabled: boolean | null }>;
-  if (rows[0]?.memory_enabled === false) return '';
-  const turn = await loadTurnMemories(userId, topic, { groupId });
-  return renderMemoryLines(numberMemories(turn));
-}
 
 // ── Lauf ────────────────────────────────────────────────────────────────────
 
@@ -238,7 +193,9 @@ export async function runFriendProactive(
       log.warn(`friend notification failed user=${userId}: ${(error as Error).message}`);
     });
 
-    log.info(`friend message posted user=${userId} friend=${friendId} refs=${outcome.refs.length}`);
+    log.info(
+      `friend message posted user=${userId} friend=${friendId} refCount=${outcome.refs.length}`
+    );
     return { outcome: 'posted', reason: outcome.reason, shared: false };
   } catch (error) {
     log.error(`friend run failed user=${userId} friend=${friendId}: ${(error as Error).message}`);
