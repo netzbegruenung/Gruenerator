@@ -77,11 +77,12 @@ export const resumableStreams = {
    * may run on another worker; the loop reads it once per step boundary.
    */
   setWrapUp: async (streamId: string, requested: boolean): Promise<void> => {
-    await guarded('stream wrap-up', () =>
-      requested
-        ? redisClient.set(wrapUpKey(streamId), '1', { PX: STREAM_TTL_MS })
-        : redisClient.del(wrapUpKey(streamId))
-    );
+    const key = wrapUpKey(streamId);
+    if (requested) {
+      await guarded('stream wrap-up', () => redisClient.set(key, '1', { PX: STREAM_TTL_MS }));
+    } else {
+      await guarded('stream wrap-up', () => redisClient.del(key));
+    }
   },
   /** Never throws: without Redis the turn simply runs to its end. */
   wrapUpRequested: async (streamId: string): Promise<boolean> => {
