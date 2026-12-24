@@ -24,6 +24,7 @@ import { CURRENT_INSTANCE } from '../config/instance';
 import { getCachedAuthEntry } from '../features/auth/instantAuthCache';
 import { INSTANT_AUTH_CACHE, LOGIN_INTENT, LOGOUT_TIMESTAMP } from '../features/auth/storageKeys';
 import { clearCreatorSession } from '../features/image-studio/freitext/creatorSessionStorage';
+import { clearBrowserRecordings } from '../features/meetings/recorder/browserRecorder';
 import { useLastTranscriptionStore } from '../features/transkription/stores/lastTranscriptionStore';
 import { authClient } from '../lib/authClient';
 import { sessionDebug } from '../lib/sessionDebug';
@@ -268,6 +269,8 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     ) {
       clearAllDrafts();
       useLastTranscriptionStore.getState().clear();
+      // Only the copies in this browser; the Mac app keeps its own recordings.
+      void clearBrowserRecordings().catch(console.error);
       // Not for 'authq-guest': that answer may predate a login that has just
       // stored a new token.
       void clearDesktopSession();

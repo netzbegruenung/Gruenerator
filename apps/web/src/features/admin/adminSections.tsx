@@ -3,6 +3,7 @@ import { isToolOfferedIn } from '@gruenerator/shared/instances';
 import { type ComponentType, lazy } from 'react';
 import { type IconType } from 'react-icons';
 import {
+  FiActivity,
   FiBarChart2,
   FiBookOpen,
   FiCpu,
@@ -267,6 +268,16 @@ export const ADMIN_SECTIONS = [
     // stündlichen Läufe sind Landesverbands-Läufe.
     available: hasLandesverbaende,
     ...lazySection(() => import('./tabs/ContentSyncTab')),
+  },
+  {
+    id: 'speicher',
+    group: 'daten',
+    label: 'Speicher',
+    icon: FiActivity,
+    title: 'Arbeitsspeicher der API',
+    description:
+      'Wie viel Arbeitsspeicher jeder API-Worker belegt, minütlich gemessen und 14 Tage aufgehoben. Content-Syncs und Neustarts sind markiert.',
+    ...lazySection(() => import('./tabs/ServerMemoryTab')),
   },
   {
     id: 'wrapped',

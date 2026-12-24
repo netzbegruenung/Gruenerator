@@ -72,6 +72,7 @@ import { startDocumentIngestWorker } from './services/document-services/Document
 import { startDocumentMetaWorker } from './services/documentMeta/documentMetaWorker.js';
 import { startExplainableImageWorker } from './services/explainables/explainableImageWorker.js';
 import { startFriendWorker } from './services/friends/friendWorker.js';
+import { startMeetingWorker } from './services/meetings/meetingWorker.js';
 import { startNotificationCleanup } from './services/notifications/notificationCleanupService.js';
 import { startPodcastWorker } from './services/podcasts/podcastWorker.js';
 import { startPushDeviceSweeper } from './services/push/pushDeviceSweeper.js';
@@ -82,6 +83,7 @@ import {
   LV_SOCIAL_IMAGE_DIR,
   LV_SOCIAL_IMAGE_PATH,
 } from './services/scrapers/utils/lvSocialImages.js';
+import { startMemoryRecorder } from './services/serverMemory/memoryRecorder.js';
 import { startSharepicQualitySweeper } from './services/sharepicQuality/sharepicQuality.js';
 import { publicBlog } from './services/sites/blog/publicBlog.js';
 import {
@@ -109,7 +111,6 @@ import { startVideoAiRenderWorker } from './services/videoAi/render/renderWorker
 import { startVideoAiWorker } from './services/videoAi/videoAiWorker.js';
 import { getCorsOrigins, PRIMARY_DOMAIN } from './utils/domainUtils.js';
 import { createLogger } from './utils/logger.js';
-import { startMemoryLog } from './utils/memoryLog.js';
 import redisClient, { ensureConnected, checkRedisHealth } from './utils/redis/client.js';
 import {
   createMasterShutdownHandler,
@@ -272,7 +273,7 @@ if (skipCluster) {
 }
 
 async function startWorker(): Promise<void> {
-  startMemoryLog();
+  startMemoryRecorder();
 
   const app: Express = express();
   const config = getServerConfig();
@@ -457,6 +458,8 @@ async function startWorker(): Promise<void> {
   startExplainableImageWorker();
   // Writes and voices queued podcasts. Same cluster-safe claim.
   startPodcastWorker();
+  // Transcribes and analyses uploaded meetings. Same cluster-safe claim.
+  startMeetingWorker();
   // Analyses and cuts queued KI-Schnitt projects. Same cluster-safe claim.
   startVideoAiWorker();
   // Renders finished KI-Schnitt videos (ffmpeg, Mediathek, post texts). Same claim.

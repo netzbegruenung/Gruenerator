@@ -28,13 +28,13 @@ export async function discardMeetingsBeforeSignOut(): Promise<boolean> {
     });
     if (!isConfirmed) return false;
 
-    // Claimed, or the recorder would start to evaluate the one that stops here.
-    useMeetingStore.setState({ evaluatingId: 'sign-out' });
+    // Otherwise the one that stops here would be sent off for evaluation.
+    useMeetingStore.setState({ isSigningOut: true });
     try {
       if (isRunning) await meetingBridge.stop();
       for (const { id } of await meetingBridge.unfinished()) await meetingBridge.discard(id);
     } finally {
-      useMeetingStore.setState({ finishedId: null, evaluatingId: null });
+      useMeetingStore.setState({ finishedId: null, isSigningOut: false });
     }
     return true;
   } catch (error) {

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useAuthStore } from '../../../stores/authStore';
 import { axe, renderWithProviders, screen } from '../../../test-utils';
-import MeetingRecorder from '../../transkription/components/MeetingRecorder';
+import { RecordDialog } from '../../meetings/components/RecordDialog';
 import { useMeetingSettingsStore } from '../stores/meetingSettingsStore';
 import { useMeetingStore } from '../stores/meetingStore';
 
@@ -15,6 +15,12 @@ const invoke = vi.hoisted(() =>
   vi.fn<(command: string, args?: Record<string, unknown>) => Promise<unknown>>()
 );
 const native = vi.hoisted(() => ({ emit: {} as Record<string, (payload?: unknown) => void> }));
+const submitRecording = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<void>>());
+vi.mock('../../meetings/recorder/submissions', () => ({ submitRecording }));
+vi.mock('../../../utils/platform', async (original) => ({
+  ...(await original<object>()),
+  isDesktopApp: () => true,
+}));
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('@tauri-apps/api/event', () => ({
   listen: (event: string, listener: (event: { payload: unknown }) => void) => {
@@ -35,7 +41,7 @@ const calls = (command: string) =>
   invoke.mock.calls.filter(([name]) => name === command).map(([, args]) => args);
 
 function Path() {
-  return <output>{useLocation().pathname}</output>;
+  return <output data-testid="path">{useLocation().pathname}</output>;
 }
 
 async function mount(route = '/chat') {
@@ -74,27 +80,26 @@ beforeEach(() => {
 });
 
 /** The app with the page the recorder is on. */
-async function mountApp(onRecording = vi.fn(() => Promise.resolve('done' as const))) {
+async function mountApp() {
   renderWithProviders(
     <>
       <MeetingIndicator />
       <Path />
       <Routes>
         <Route path="/chat" element={null} />
-        <Route path="/vertonen" element={<MeetingRecorder isReady onRecording={onRecording} />} />
+        <Route path="/meetings" element={<RecordDialog onClose={() => {}} />} />
       </Routes>
     </>,
     { route: '/chat' }
   );
   await act(async () => {});
-  return onRecording;
 }
 
 describe('the meeting shortcut', () => {
   it('opens the recorder with the focus on the consent and starts nothing', async () => {
     await mountApp();
     await act(async () => native.emit['meeting-open']());
-    expect(screen.getByRole('status')).toHaveTextContent('/vertonen');
+    expect(screen.getByTestId('path')).toHaveTextContent('/meetings');
     await waitFor(() =>
       expect(screen.getByRole('checkbox', { name: /einverstanden/ })).toHaveFocus()
     );
@@ -103,14 +108,26 @@ describe('the meeting shortcut', () => {
 
   it('evaluates a recording it stopped once, also when the recorder was closed', async () => {
     status = RUNNING;
-    const onRecording = await mountApp();
+    await mountApp();
     status = IDLE;
     await act(async () => {
       native.emit['meeting-changed']();
       native.emit['meeting-changed']();
     });
-    await waitFor(() => expect(calls('meeting_discard')).toEqual([{ id: 'm1' }]));
-    expect(onRecording).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(submitRecording).toHaveBeenCalledTimes(1));
+    expect(submitRecording.mock.calls[0][1]).toMatchObject({ source: 'mac', id: 'm1' });
+    expect(screen.getByTestId('path')).toHaveTextContent('/meetings');
+  });
+
+  it('keeps a recording until somebody who may evaluate it is signed in', async () => {
+    status = RUNNING;
+    await mountApp();
+    await act(async () => useAuthStore.setState({ user: null }));
+    status = IDLE;
+    await act(async () => native.emit['meeting-changed']());
+    expect(submitRecording).not.toHaveBeenCalled();
+    await act(async () => signIn(true));
+    await waitFor(() => expect(submitRecording).toHaveBeenCalledTimes(1));
   });
 
   it('belongs to instance admins and goes with the sign-out', async () => {
@@ -206,14 +223,14 @@ describe('the question during a call', () => {
 describe('MeetingIndicator', () => {
   it('lets a signed-out person stop, by button and by shortcut', async () => {
     status = RUNNING;
-    await mount('/vertonen?modus=audio-zu-text');
+    await mount('/meetings?aufnehmen=1');
     await act(async () => useAuthStore.setState({ user: null }));
     expect(calls('meeting_shortcut').at(-1)).toEqual({ enabled: true });
     invoke.mockImplementationOnce(() => {
       status = IDLE;
       return Promise.resolve('m1');
     });
-    await act(async () => screen.getByRole('button', { name: 'Aufnahme stoppen' }).click());
+    await act(async () => screen.getByRole('button', { name: 'Aufnahme beenden' }).click());
     expect(calls('meeting_stop')).toHaveLength(1);
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(calls('meeting_shortcut').at(-1)).toEqual({ enabled: false });
@@ -246,7 +263,7 @@ describe('MeetingIndicator', () => {
     const { container } = await mount();
     expect(screen.getByRole('link', { name: /Aufnahme läuft\s*1:05/ })).toHaveAttribute(
       'href',
-      '/vertonen?modus=audio-zu-text'
+      '/meetings?aufnehmen=1'
     );
     expect(await axe(container)).toHaveNoViolations();
   });
@@ -278,9 +295,9 @@ describe('MeetingIndicator', () => {
     }
   });
 
-  it('leaves the transcription page to the recorder', async () => {
+  it('leaves the open dialog to show the recording', async () => {
     status = RUNNING;
-    const { container } = await mount('/vertonen?modus=audio-zu-text');
+    const { container } = await mount('/meetings?aufnehmen=1');
     expect(container).toBeEmptyDOMElement();
   });
 

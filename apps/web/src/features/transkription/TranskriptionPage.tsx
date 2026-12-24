@@ -13,7 +13,7 @@ import {
   toast,
   useAnnouncement,
 } from '@gruenerator/ui';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { HiDocumentText, HiDownload } from 'react-icons/hi';
 import { IoCopyOutline } from 'react-icons/io5';
 import { PiCheckSquare, PiKanban, PiMicrophone, PiNotePencil, PiUsersThree } from 'react-icons/pi';
@@ -26,7 +26,6 @@ import { copyFormattedContent } from '../../components/utils/commonFunctions';
 import { useContentActions } from '../../hooks/useContentActions';
 import { useExportStore } from '../../stores/core/exportStore';
 import { downloadFile } from '../../utils/downloadFile';
-import { isDesktopApp } from '../../utils/platform';
 
 import AudioVisualizer from './components/AudioVisualizer';
 import TranscriptionResult from './components/TranscriptionResult';
@@ -34,18 +33,15 @@ import UploadZone from './components/UploadZone';
 import { formatElapsed, useElapsedTime } from './hooks/useElapsedTime';
 import { useProtokoll } from './hooks/useProtokoll';
 import { useTranscription } from './hooks/useTranscription';
-import { useLastTranscriptionStore, type LastTranscription } from './stores/lastTranscriptionStore';
+import { useLastTranscriptionStore } from './stores/lastTranscriptionStore';
 import { transcriptToMarkdown } from './utils/formatTranscript';
 import { readMediaDurationSeconds } from './utils/mediaDuration';
 import { isVideoUpload } from './utils/mediaType';
 
-import type { MeetingResult } from './components/MeetingRecorder';
 import type { ProtokollTyp } from './hooks/useProtokoll';
 import type { TranscriptionOptions } from './hooks/useTranscription';
 
 import { cn } from '@/utils/cn';
-
-const MeetingRecorder = lazy(() => import('./components/MeetingRecorder'));
 
 const LANGUAGES = [
   { value: 'de', label: 'Deutsch' },
@@ -105,7 +101,6 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
   });
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   // Written down during a recorded meeting; they guide the Protokoll.
-  const [notes, setNotes] = useState('');
   const [copied, setCopied] = useState(false);
   const [selectedProtokollTyp, setSelectedProtokollTyp] = useState<ProtokollTyp | null>(null);
   // Which of the two results is on screen. Switching used to *discard* the
@@ -120,12 +115,7 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
   const [recoveryDismissed, setRecoveryDismissed] = useState(false);
   const isVideo = selectedFile ? isVideoUpload(selectedFile) : false;
 
-  const {
-    last: lastTranscription,
-    earlierMeetings,
-    save: saveLast,
-    removeEarlier,
-  } = useLastTranscriptionStore();
+  const { last: lastTranscription, save: saveLast, patch: patchLast } = useLastTranscriptionStore();
 
   const generateDOCX = useExportStore((s) => s.generateDOCX);
   const generatePDF = useExportStore((s) => s.generatePDF);
@@ -178,7 +168,6 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
       return;
     }
     setSelectedFile(file);
-    setNotes('');
     setDurationWarning(null);
     void readMediaDurationSeconds(file).then((seconds) => {
       if (seconds != null && seconds > MAX_AUDIO_MINUTES * 60) {
@@ -197,48 +186,12 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
     // `text.trim()` rather than `text`: an empty-but-present transcript would
     // otherwise spend an AI call producing a Protokoll of nothing.
     if (text?.trim() && selectedProtokollTyp) {
-      void formatAsProtokoll(text, selectedProtokollTyp, notes);
+      void formatAsProtokoll(text, selectedProtokollTyp);
     }
-  }, [selectedFile, transcribe, options, selectedProtokollTyp, formatAsProtokoll, notes]);
-
-  const handleMeeting = useCallback(
-    async (file: File, meetingNotes: string): Promise<MeetingResult> => {
-      setSelectedFile(file);
-      setNotes(meetingNotes);
-      // Several people talk, so the speakers matter. Only Voxtral tells them apart.
-      const result = await transcribe(file, {
-        diarize: true,
-        timestamps: true,
-        language: options.language,
-        ecoMode: false,
-      });
-      if (result?.text.trim()) {
-        // Saved here, not by the effect below: the page may be closed by now, and
-        // after `done` the recording is deleted.
-        setSpeakerOverrides({});
-        saveLast({
-          ...result,
-          speakerOverrides: {},
-          fileName: file.name,
-          notes: meetingNotes,
-          isMeeting: true,
-          protokoll: '',
-          protokollTyp: null,
-          savedAt: new Date().toISOString(),
-        });
-        return 'done';
-      }
-      // The recorder offers the recording again, not the form for uploads.
-      setSelectedFile(null);
-      if (!result) return 'failed';
-      reset();
-      return 'empty';
-    },
-    [transcribe, reset, saveLast, options.language]
-  );
+  }, [selectedFile, transcribe, options, selectedProtokollTyp, formatAsProtokoll]);
 
   // Persist whenever a finished result changes, so a reload or a crash is no
-  // longer fatal. One slot, except for meetings — the durable archive is Docs.
+  // longer fatal. One slot, not a list — the durable archive is Docs.
   useEffect(() => {
     if (state.status !== 'done' || !state.text) return;
     try {
@@ -249,7 +202,6 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
         speakerMap: state.speakerMap,
         speakerOverrides,
         fileName: selectedFile?.name ?? '',
-        notes,
         protokoll: protokollState.status === 'done' ? protokollState.result : '',
         protokollTyp: protokollState.status === 'done' ? protokollState.typ : null,
         savedAt: new Date().toISOString(),
@@ -266,44 +218,44 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
     state.speakerMap,
     speakerOverrides,
     selectedFile,
-    notes,
     protokollState.status,
     protokollState.result,
     protokollState.typ,
     saveLast,
   ]);
 
-  const handleRecover = useCallback(
-    (saved: LastTranscription) => {
-      restore({
-        text: saved.text,
-        segments: saved.segments,
-        hasTimestamps: saved.hasTimestamps,
-        speakerMap: saved.speakerMap,
-      });
-      setSpeakerOverrides(saved.speakerOverrides ?? {});
-      setNotes(saved.notes ?? '');
-      if (saved.protokoll && saved.protokollTyp) {
-        restoreProtokoll(saved.protokoll, saved.protokollTyp);
-      }
-      setRecoveryDismissed(true);
-    },
-    [restore, restoreProtokoll]
-  );
-
-  const handleRenameSpeaker = useCallback((speakerId: string, currentLabel: string) => {
-    const next = window.prompt('Name der sprechenden Person', currentLabel);
-    if (next == null) return;
-    const trimmed = next.trim();
-    setSpeakerOverrides((prev) => {
-      // An emptied field means "drop my correction", not "blank name".
-      if (!trimmed) {
-        const { [speakerId]: _removed, ...rest } = prev;
-        return rest;
-      }
-      return { ...prev, [speakerId]: trimmed };
+  const handleRecoverLast = useCallback(() => {
+    if (!lastTranscription) return;
+    restore({
+      text: lastTranscription.text,
+      segments: lastTranscription.segments,
+      hasTimestamps: lastTranscription.hasTimestamps,
+      speakerMap: lastTranscription.speakerMap,
     });
-  }, []);
+    setSpeakerOverrides(lastTranscription.speakerOverrides ?? {});
+    if (lastTranscription.protokoll && lastTranscription.protokollTyp) {
+      restoreProtokoll(lastTranscription.protokoll, lastTranscription.protokollTyp);
+    }
+    setRecoveryDismissed(true);
+  }, [lastTranscription, restore, restoreProtokoll]);
+
+  const handleRenameSpeaker = useCallback(
+    (speakerId: string, currentLabel: string) => {
+      const next = window.prompt('Name der sprechenden Person', currentLabel);
+      if (next == null) return;
+      const trimmed = next.trim();
+      setSpeakerOverrides((prev) => {
+        // An emptied field means "drop my correction", not "blank name".
+        if (!trimmed) {
+          const { [speakerId]: _removed, ...rest } = prev;
+          return rest;
+        }
+        return { ...prev, [speakerId]: trimmed };
+      });
+      patchLast({ speakerOverrides: { ...speakerOverrides, [speakerId]: trimmed } });
+    },
+    [patchLast, speakerOverrides]
+  );
 
   const handleCopy = useCallback(async () => {
     await copyFormattedContent(getActiveContent(), () => {
@@ -365,16 +317,15 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
     (typ: ProtokollTyp) => {
       setShowOriginal(false);
       // With names: long texts are read in sections, and a marker says nothing there.
-      void formatAsProtokoll(transcriptToMarkdown(state.text, effectiveSpeakerMap), typ, notes);
+      void formatAsProtokoll(transcriptToMarkdown(state.text, effectiveSpeakerMap), typ);
     },
-    [formatAsProtokoll, state.text, effectiveSpeakerMap, notes]
+    [formatAsProtokoll, state.text, effectiveSpeakerMap]
   );
 
   const handleReset = useCallback(() => {
     reset();
     resetProtokoll();
     setSelectedFile(null);
-    setNotes('');
     setCopied(false);
     setSelectedProtokollTyp(null);
     setShowOriginal(false);
@@ -435,10 +386,7 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
   );
 
   const showRipple = state.status === 'idle' && !selectedFile;
-  const recoverable =
-    lastTranscription?.text && !recoveryDismissed
-      ? [lastTranscription, ...earlierMeetings]
-      : earlierMeetings;
+  const canRecover = !!lastTranscription?.text && !recoveryDismissed;
   const [isHovering, setIsHovering] = useState(false);
 
   return (
@@ -449,39 +397,31 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
         maxWidth="md"
         embedded={embedded}
       >
-        {showRipple &&
-          recoverable.map((saved) => {
-            const isLast = saved === lastTranscription;
-            return (
-              <div
-                key={saved.text}
-                className="mb-lg rounded-lg border border-grey-300 dark:border-grey-600 bg-background-pure p-md flex flex-wrap items-center justify-between gap-md"
+        {showRipple && canRecover && (
+          <div className="mb-lg rounded-lg border border-grey-300 dark:border-grey-600 bg-background-pure p-md flex flex-wrap items-center justify-between gap-md">
+            <p className="text-sm text-foreground m-0">
+              Letzte Transkription
+              {lastTranscription?.fileName ? ` (${lastTranscription.fileName})` : ''} ist noch
+              gespeichert.
+            </p>
+            <div className="flex items-center gap-sm">
+              <button
+                type="button"
+                onClick={handleRecoverLast}
+                className="px-md py-sm text-sm rounded-md bg-primary-600 text-white hover:bg-primary-500 transition-colors cursor-pointer border-none"
               >
-                <p className="text-sm text-foreground m-0">
-                  {isLast ? 'Letzte Transkription' : 'Frühere Meeting-Aufnahme'}
-                  {saved.fileName ? ` (${saved.fileName})` : ''} ist noch gespeichert.
-                </p>
-                <div className="flex items-center gap-sm">
-                  <button
-                    type="button"
-                    onClick={() => handleRecover(saved)}
-                    className="px-md py-sm text-sm rounded-md bg-primary-600 text-white hover:bg-primary-500 transition-colors cursor-pointer border-none"
-                  >
-                    Wiederherstellen
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      isLast ? setRecoveryDismissed(true) : removeEarlier(saved.text)
-                    }
-                    className="px-md py-sm text-sm rounded-md border border-grey-300 dark:border-grey-600 bg-background text-foreground hover:bg-grey-50 dark:hover:bg-grey-800 transition-colors cursor-pointer"
-                  >
-                    {isLast ? 'Verwerfen' : 'Löschen'}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+                Wiederherstellen
+              </button>
+              <button
+                type="button"
+                onClick={() => setRecoveryDismissed(true)}
+                className="px-md py-sm text-sm rounded-md border border-grey-300 dark:border-grey-600 bg-background text-foreground hover:bg-grey-50 dark:hover:bg-grey-800 transition-colors cursor-pointer"
+              >
+                Verwerfen
+              </button>
+            </div>
+          </div>
+        )}
 
         {showRipple && (
           <div className="relative">
@@ -496,12 +436,6 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
             </div>
             <UploadZone onFileSelected={handleFileSelected} onHoverChange={setIsHovering} />
           </div>
-        )}
-
-        {isDesktopApp() && (
-          <Suspense fallback={null}>
-            <MeetingRecorder isReady={showRipple} onRecording={handleMeeting} />
-          </Suspense>
         )}
 
         {state.status === 'idle' && selectedFile && (
