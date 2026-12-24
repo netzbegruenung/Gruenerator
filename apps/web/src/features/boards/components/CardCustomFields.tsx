@@ -111,7 +111,7 @@ function CustomFieldRow({
       editor =
         options.length === 0 ? (
           <span className="text-sm text-muted-foreground">
-            Noch keine Optionen – in den Board-Einstellungen anlegen.
+            Noch keine Optionen – im Menü unter „Felder&nbsp;…“ anlegen.
           </span>
         ) : (
           <div role="group" aria-labelledby={`${id}-label`} className="flex flex-wrap gap-1.5">
