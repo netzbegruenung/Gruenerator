@@ -4,6 +4,7 @@
  */
 
 import { hasLeaveWarning } from '@gruenerator/shared/utils/leaveWarning';
+import { toast } from '@gruenerator/ui';
 
 import { useDesktopUpdateStore, type UpdateInfo } from '../stores/desktopUpdateStore';
 
@@ -126,6 +127,16 @@ export async function downloadUpdate(): Promise<boolean> {
   }
 }
 
+/** A restart would cut the recording short. Says so and returns true. */
+export async function isKeptByMeeting(): Promise<boolean> {
+  const { meetingBridge } = await import('../features/desktop/meetingBridge');
+  // Installed apps from before the feature reject the command.
+  const status = await meetingBridge.status().catch(() => null);
+  if (!status || status.phase === 'idle') return false;
+  toast.error('Bitte beende zuerst die Meeting-Aufnahme.');
+  return true;
+}
+
 export async function confirmLeavingUnsavedWork(): Promise<boolean> {
   if (!hasLeaveWarning()) return true;
 
@@ -148,6 +159,7 @@ export async function installUpdate(): Promise<void> {
   const store = useDesktopUpdateStore.getState();
 
   try {
+    if (await isKeptByMeeting()) return;
     if (!(await confirmLeavingUnsavedWork())) return;
     store.setStatus('installing');
     await updateInstance.install();
