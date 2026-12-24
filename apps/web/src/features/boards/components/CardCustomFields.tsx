@@ -1,10 +1,8 @@
 import { type ReactNode, memo, useId, useMemo } from 'react';
 
-import { FIELD_IDS } from '../types';
+import { SYSTEM_FIELD_IDS } from './board-overview/settings/fieldHelpers';
 
 import type { CellValue, Field, Row, SelectOption } from '../types';
-
-const SYSTEM_FIELD_IDS = new Set<string>(Object.values(FIELD_IDS));
 
 /** Fields a person added in the board settings (or a template/import brought). */
 export function customFieldsOf(fields: Field[]): Field[] {
@@ -111,7 +109,7 @@ function CustomFieldRow({
       editor =
         options.length === 0 ? (
           <span className="text-sm text-muted-foreground">
-            Noch keine Optionen – in den Board-Einstellungen anlegen.
+            Noch keine Optionen – im Menü unter „Felder&nbsp;…“ anlegen.
           </span>
         ) : (
           <div role="group" aria-labelledby={`${id}-label`} className="flex flex-wrap gap-1.5">

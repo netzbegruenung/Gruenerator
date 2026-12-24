@@ -35,7 +35,8 @@ interface ViewSwitcherProps {
 
 /**
  * „Ansicht: Kanban ›“ in the title menu: the submenu switches, adds and deletes
- * views and opens the fields every view shows. Text only, like the whole menu.
+ * views. „Felder …“ sits next to it, not inside: fields belong to the board, not
+ * to one view. Text only, like the whole menu.
  */
 export const ViewSwitcher = memo(function ViewSwitcher({
   views,
@@ -52,6 +53,8 @@ export const ViewSwitcher = memo(function ViewSwitcher({
   const addable = (Object.keys(VIEW_LABELS) as ViewLayout[]).filter(
     (layout) => !existingLayouts.has(layout)
   );
+
+  const fieldsItem = onEditFields && <PillMenuItem onSelect={onEditFields}>Felder …</PillMenuItem>;
 
   const entries = (
     <>
@@ -71,8 +74,8 @@ export const ViewSwitcher = memo(function ViewSwitcher({
           ))}
         </>
       )}
-      {(onEditFields || views.length > 1) && <PillMenuSeparator />}
-      {onEditFields && <PillMenuItem onSelect={onEditFields}>Felder …</PillMenuItem>}
+      {((entriesOnly && fieldsItem) || views.length > 1) && <PillMenuSeparator />}
+      {entriesOnly && fieldsItem}
       {views.length > 1 && (
         <PillMenuItem className="ec-menu-item--danger" onSelect={() => onDeleteView(active.id)}>
           „{active.name}“ entfernen
@@ -83,11 +86,14 @@ export const ViewSwitcher = memo(function ViewSwitcher({
   if (entriesOnly) return entries;
 
   return (
-    <DropdownMenuSub>
-      <DropdownMenuSubTrigger className="ec-menu-item">
-        Ansicht: {active.name}
-      </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className="ec-menu">{entries}</DropdownMenuSubContent>
-    </DropdownMenuSub>
+    <>
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger className="ec-menu-item">
+          Ansicht: {active.name}
+        </DropdownMenuSubTrigger>
+        <DropdownMenuSubContent className="ec-menu">{entries}</DropdownMenuSubContent>
+      </DropdownMenuSub>
+      {fieldsItem}
+    </>
   );
 });

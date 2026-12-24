@@ -10,7 +10,8 @@ import {
   ADDABLE_TYPES,
   HIDDEN_FIELD_IDS,
   TYPE_LABEL,
-  isSystemField,
+  isDeletableField,
+  isLockedField,
   rand,
   slug,
 } from './fieldHelpers';
@@ -71,7 +72,8 @@ export const FieldsSection = memo(function FieldsSection({
             <FieldRow
               key={field.id}
               field={field}
-              locked={isSystemField(field)}
+              locked={isLockedField(field)}
+              deletable={isDeletableField(field)}
               onRename={(name) => updateField(field.id, { name })}
               onDelete={() => removeField(field.id)}
               onOptionsChange={(opts) => handleOptionChange(field, opts)}
@@ -116,6 +118,7 @@ export const FieldsSection = memo(function FieldsSection({
 interface FieldRowProps {
   field: Field;
   locked: boolean;
+  deletable: boolean;
   onRename: (name: string) => void;
   onDelete: () => void;
   onOptionsChange: (options: SelectOption[]) => void;
@@ -124,6 +127,7 @@ interface FieldRowProps {
 const FieldRow = memo(function FieldRow({
   field,
   locked,
+  deletable,
   onRename,
   onDelete,
   onOptionsChange,
@@ -165,7 +169,7 @@ const FieldRow = memo(function FieldRow({
         <span className="text-[10px] uppercase tracking-wide text-grey-400">
           {TYPE_LABEL[field.type] ?? field.type}
         </span>
-        {locked ? (
+        {!deletable ? (
           <FiLock size={12} className="text-muted-foreground" title="Systemfeld" />
         ) : (
           <button
