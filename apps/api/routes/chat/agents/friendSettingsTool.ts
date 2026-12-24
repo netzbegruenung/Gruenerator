@@ -189,13 +189,20 @@ function changeSchema(friendId: FriendId) {
   return z.object(shape);
 }
 
+/** Beispielsätze je Friend: nur was es bei ihm auch gibt. */
+const EXAMPLES: Record<FriendId, string> = {
+  social: '„meld dich von selbst“, „erst ab 9 Uhr“, „ohne Sharepic“, „schreib sachlicher“',
+  assistenz:
+    '„Schalte das Tagesbriefing ein“, „erst ab 9 Uhr“, „nur montags“, „schreib sachlicher“',
+};
+
 function toolDescription(friendId: FriendId): string {
   const { title } = getFriend(friendId);
   return [
     `Liest und ändert deine eigenen Einstellungen als ${title} (${chatKeys(friendId)
       .map((key) => settingLabel(friendId, key))
       .join(', ')}).`,
-    'Nutze es, wenn die Person an DIR etwas umstellen will, z. B. „Schalte das Tagesbriefing ein“, „erst ab 9 Uhr“, „nur montags“, „schreib sachlicher“ — nicht für wiederkehrende Aufgaben.',
+    `Nutze es, wenn die Person an DIR etwas umstellen will, z. B. ${EXAMPLES[friendId]} — nicht für wiederkehrende Aufgaben.`,
     '`aendern` zeigt nur eine Bestätigungskarte mit alt und neu; gespeichert wird erst nach dem Klick. Gib nur die Felder an, die sich ändern sollen.',
     `Ordner, Konnektor und Projekt wählt die Person selbst unter ${FRIENDS_LINK}; Kalender und Konnektoren verbindet sie unter ${CONNECTORS_LINK}.`,
   ].join(' ');
