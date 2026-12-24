@@ -1,9 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, resolve } from 'node:path';
 
+import { ENGINE_WHEEL_FILES } from '@gruenerator/chat/pyodide';
 import { describe, expect, it } from 'vitest';
 
-import { HOSTED_FOR_DESKTOP, NOT_IN_DESKTOP_BUILD } from '../../desktopPublicFilesPlugin';
+import {
+  HOSTED_FOR_DESKTOP,
+  hostedWheels,
+  NOT_IN_DESKTOP_BUILD,
+} from '../../desktopPublicFilesPlugin';
 
 const root = resolve(__dirname, '../../../..');
 const registry = readFileSync(
@@ -25,8 +31,9 @@ describe('files left out of the desktop build', () => {
     expect(missing).toEqual([]);
   });
 
-  // Without CORS the emoji and illustrations load but taint every canvas export.
-  it.each(HOSTED_FOR_DESKTOP)('/%s/ is served with CORS for the webview', (dir) => {
+  // Without CORS the emoji and illustrations load but taint every canvas export,
+  // and the Python wheels do not load at all.
+  it.each([...HOSTED_FOR_DESKTOP, 'pyodide'])('/%s/ is served with CORS for the webview', (dir) => {
     const nginx = readFileSync(resolve(root, 'apps/web/Dockerfile'), 'utf8');
     const start = nginx.indexOf(`location /${dir}/ {`);
     expect(start).toBeGreaterThan(-1);
@@ -34,5 +41,13 @@ describe('files left out of the desktop build', () => {
     for (const origin of ['tauri://localhost', 'http://tauri.localhost']) {
       expect(nginx).toContain(`"${origin}" $http_origin;`);
     }
+  });
+
+  it('hosts the wheels Pyodide can check and keeps the spreadsheet engines', async () => {
+    const pyodide = dirname(createRequire(import.meta.url).resolve('pyodide/package.json'));
+    const wheels = await hostedWheels(pyodide);
+    expect(wheels.some((file) => file.startsWith('pandas-'))).toBe(true);
+    const engines: string[] = Object.values(ENGINE_WHEEL_FILES).flat();
+    expect(wheels.filter((file) => engines.includes(file))).toEqual([]);
   });
 });
