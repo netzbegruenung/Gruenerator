@@ -1,25 +1,15 @@
 import { Button, toast, useAnnouncement } from '@gruenerator/ui';
-import { useEffect, useRef, useState } from 'react';
-import { PiRecordFill } from 'react-icons/pi';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import { useCanSeeAdminTools } from '../../../config/adminToolsGate';
-import { useAuthStore } from '../../../stores/authStore';
-import { formatElapsed } from '../../transkription/hooks/useElapsedTime';
+import { RECORD_PATH, RecordingPill } from '../../meetings/components/RecordingPill';
+import { submitRecording } from '../../meetings/recorder/submissions';
+import { useIsRecordDialogOpen } from '../../meetings/recorder/useIsRecordDialogOpen';
 import { meetingBridge, meetingError } from '../meetingBridge';
 import { useMeetingSettingsStore } from '../stores/meetingSettingsStore';
 import { useMeetingStore } from '../stores/meetingStore';
-
-/** Where `MeetingRecorder` shows the recording itself. Signed out, that page asks to sign in. */
-function useIsRecorderOpen(): boolean {
-  const isSignedIn = useAuthStore((store) => !!store.user);
-  const { pathname, search } = useLocation();
-  return (
-    isSignedIn &&
-    pathname === '/vertonen' &&
-    new URLSearchParams(search).get('modus') === 'audio-zu-text'
-  );
-}
 
 /** What this computer and this person may do. */
 function useMeetingAccess() {
@@ -61,30 +51,18 @@ function useCallQuestion({ isSupported, canRecord }: MeetingAccess): [boolean, (
   return [isAsking && isOn, () => setIsAsking(false)];
 }
 
-/** Opens the recorder when the shortcut asks for it, or when it has a recording to evaluate. */
-function useOpenRecorder(isRecorderOpen: boolean) {
+/** Opens the dialog when the shortcut asks for it, and says so when a recording ended on its own. */
+function useNativeEvents() {
   const navigate = useNavigate();
-  const isOpen = useRef(isRecorderOpen);
   useEffect(() => {
-    isOpen.current = isRecorderOpen;
-  }, [isRecorderOpen]);
-
-  useEffect(() => {
-    const open = () => {
-      if (!isOpen.current) void navigate('/transkription');
-    };
-    const listening = meetingBridge.onOpen(() => {
-      useMeetingStore.setState({ isRequested: true });
-      open();
-    });
-    const unsubscribe = useMeetingStore.subscribe(({ finishedId, phase, error }, previous) => {
+    const listening = meetingBridge.onOpen(() => void navigate(RECORD_PATH));
+    const unsubscribe = useMeetingStore.subscribe(({ phase, error }, previous) => {
       if (error && phase === 'idle' && previous.phase !== 'idle') {
         toast.error('Die Meeting-Aufnahme wurde beendet.', {
           description: error,
           duration: Infinity,
         });
       }
-      if (finishedId && finishedId !== previous.finishedId) open();
     });
     return () => {
       unsubscribe();
@@ -93,17 +71,34 @@ function useOpenRecorder(isRecorderOpen: boolean) {
   }, [navigate]);
 }
 
-/** Keeps a running meeting recording in sight on every other page. Mounted once, in the desktop app. */
+/** Sends a recording off that was stopped, by whichever button or key. Signed out, it waits. */
+function useSubmitFinished({ canRecord }: MeetingAccess) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const finishedId = useMeetingStore((store) => store.finishedId);
+  useEffect(() => {
+    if (!finishedId || !canRecord) return;
+    const id = useMeetingStore.getState().takeFinished();
+    void navigate('/meetings');
+    void meetingBridge.unfinished().then(async (recordings) => {
+      const recording = recordings.find((candidate) => candidate.id === id);
+      if (recording) await submitRecording(queryClient, { source: 'mac', ...recording });
+    }, console.error);
+  }, [finishedId, canRecord, navigate, queryClient]);
+}
+
+/** The Mac app's side of recording: shortcut, call question, running recording. Mounted once. */
 export default function MeetingIndicator() {
   const navigate = useNavigate();
-  const isRecorderOpen = useIsRecorderOpen();
+  const isDialogOpen = useIsRecordDialogOpen();
   const setAsksInCalls = useMeetingSettingsStore((settings) => settings.setAsksInCalls);
   const { phase, seconds, interrupted, sync, stop } = useMeetingStore();
-  const isVisible = phase !== 'idle' && !isRecorderOpen;
+  const isVisible = phase !== 'idle' && !isDialogOpen;
   const access = useMeetingAccess();
   useMeetingShortcut(access);
   const [isAsking, closeQuestion] = useCallQuestion(access);
-  useOpenRecorder(isRecorderOpen);
+  useNativeEvents();
+  useSubmitFinished(access);
 
   useEffect(() => {
     // Installed apps from before the feature reject the command.
@@ -125,7 +120,7 @@ export default function MeetingIndicator() {
     return (
       <section
         aria-label="Gespräch erkannt"
-        className="fixed top-12 right-4 z-[9998] flex max-w-sm flex-col gap-sm rounded-lg border border-grey-300 bg-background p-md text-sm text-foreground shadow-lg dark:border-grey-600"
+        className="fixed top-20 right-4 z-[9998] flex max-w-sm flex-col gap-sm rounded-lg border border-grey-300 bg-background p-md text-sm text-foreground shadow-lg dark:border-grey-600"
       >
         <p className="m-0">Du bist in einem Gespräch. Aufnehmen?</p>
         <div className="flex flex-wrap gap-xs">
@@ -134,8 +129,7 @@ export default function MeetingIndicator() {
             onClick={() => {
               closeQuestion();
               // Starts nothing: first everybody has to agree.
-              useMeetingStore.setState({ isRequested: true });
-              void navigate('/transkription');
+              void navigate(RECORD_PATH);
             }}
           >
             Aufnehmen
@@ -160,27 +154,16 @@ export default function MeetingIndicator() {
 
   if (!isVisible) return null;
   return (
-    <div className="fixed top-12 right-4 z-[9998] flex items-center gap-sm rounded-full border border-grey-300 bg-background py-xs pr-xs pl-md text-sm text-foreground shadow-lg dark:border-grey-600">
-      <Link
-        to="/transkription"
-        className="flex items-center gap-xs text-foreground no-underline hover:underline"
-      >
-        <PiRecordFill aria-hidden className="text-red-600 dark:text-red-400" />
-        {phase === 'paused'
+    <RecordingPill
+      label={
+        phase === 'paused'
           ? 'Aufnahme pausiert'
           : interrupted
             ? 'Aufnahme unterbrochen'
-            : 'Aufnahme läuft'}{' '}
-        <span className="tabular-nums">{formatElapsed(seconds)}</span>
-      </Link>
-      <Button
-        size="sm"
-        variant="outline"
-        aria-label="Aufnahme stoppen"
-        onClick={() => void stop().catch((error: unknown) => toast.error(meetingError(error)))}
-      >
-        Stoppen
-      </Button>
-    </div>
+            : 'Aufnahme läuft'
+      }
+      seconds={seconds}
+      onStop={() => void stop().catch((error: unknown) => toast.error(meetingError(error)))}
+    />
   );
 }

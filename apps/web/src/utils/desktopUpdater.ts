@@ -132,7 +132,11 @@ export async function isKeptByMeeting(): Promise<boolean> {
   const { meetingBridge } = await import('../features/desktop/meetingBridge');
   // Installed apps from before the feature reject the command.
   const status = await meetingBridge.status().catch(() => null);
-  if (!status || status.phase === 'idle') return false;
+  // Where the app cannot record itself, its window does it as a browser would.
+  const { useBrowserRecorder } = await import('../features/meetings/recorder/browserRecorder');
+  const isRecording =
+    (!!status && status.phase !== 'idle') || useBrowserRecorder.getState().phase !== 'idle';
+  if (!isRecording) return false;
   toast.error('Bitte beende zuerst die Meeting-Aufnahme.');
   return true;
 }

@@ -13,7 +13,7 @@ import {
   toast,
   useAnnouncement,
 } from '@gruenerator/ui';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { HiDocumentText, HiDownload } from 'react-icons/hi';
 import { IoCopyOutline } from 'react-icons/io5';
 import { PiCheckSquare, PiKanban, PiMicrophone, PiNotePencil, PiUsersThree } from 'react-icons/pi';
@@ -26,7 +26,6 @@ import { copyFormattedContent } from '../../components/utils/commonFunctions';
 import { useContentActions } from '../../hooks/useContentActions';
 import { useExportStore } from '../../stores/core/exportStore';
 import { downloadFile } from '../../utils/downloadFile';
-import { isDesktopApp } from '../../utils/platform';
 
 import AudioVisualizer from './components/AudioVisualizer';
 import TranscriptionResult from './components/TranscriptionResult';
@@ -39,13 +38,10 @@ import { transcriptToMarkdown } from './utils/formatTranscript';
 import { readMediaDurationSeconds } from './utils/mediaDuration';
 import { isVideoUpload } from './utils/mediaType';
 
-import type { MeetingResult } from './components/MeetingRecorder';
 import type { ProtokollTyp } from './hooks/useProtokoll';
 import type { TranscriptionOptions } from './hooks/useTranscription';
 
 import { cn } from '@/utils/cn';
-
-const MeetingRecorder = lazy(() => import('./components/MeetingRecorder'));
 
 const LANGUAGES = [
   { value: 'de', label: 'Deutsch' },
@@ -105,7 +101,6 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
   });
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   // Written down during a recorded meeting; they guide the Protokoll.
-  const [notes, setNotes] = useState('');
   const [copied, setCopied] = useState(false);
   const [selectedProtokollTyp, setSelectedProtokollTyp] = useState<ProtokollTyp | null>(null);
   // Which of the two results is on screen. Switching used to *discard* the
@@ -173,7 +168,6 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
       return;
     }
     setSelectedFile(file);
-    setNotes('');
     setDurationWarning(null);
     void readMediaDurationSeconds(file).then((seconds) => {
       if (seconds != null && seconds > MAX_AUDIO_MINUTES * 60) {
@@ -191,44 +185,9 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
     // `text.trim()` rather than `text`: an empty-but-present transcript would
     // otherwise spend an AI call producing a Protokoll of nothing.
     if (text?.trim() && selectedProtokollTyp) {
-      void formatAsProtokoll(text, selectedProtokollTyp, notes);
+      void formatAsProtokoll(text, selectedProtokollTyp);
     }
-  }, [selectedFile, transcribe, options, selectedProtokollTyp, formatAsProtokoll, notes]);
-
-  const handleMeeting = useCallback(
-    async (file: File, meetingNotes: string): Promise<MeetingResult> => {
-      setSelectedFile(file);
-      setNotes(meetingNotes);
-      // Several people talk, so the speakers matter. Only Voxtral tells them apart.
-      const result = await transcribe(file, {
-        diarize: true,
-        timestamps: true,
-        language: options.language,
-        ecoMode: false,
-      });
-      if (result?.text.trim()) {
-        // Saved here, not by the effect below: the page may be closed by now, and
-        // after `done` the recording is deleted.
-        setSpeakerOverrides({});
-        saveLast({
-          ...result,
-          speakerOverrides: {},
-          fileName: file.name,
-          notes: meetingNotes,
-          protokoll: '',
-          protokollTyp: null,
-          savedAt: new Date().toISOString(),
-        });
-        return 'done';
-      }
-      // The recorder offers the recording again, not the form for uploads.
-      setSelectedFile(null);
-      if (!result) return 'failed';
-      reset();
-      return 'empty';
-    },
-    [transcribe, reset, saveLast, options.language]
-  );
+  }, [selectedFile, transcribe, options, selectedProtokollTyp, formatAsProtokoll]);
 
   // Persist whenever a finished result changes, so a reload or a crash is no
   // longer fatal. One slot, not a list — the durable archive is Docs.
@@ -241,7 +200,6 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
       speakerMap: state.speakerMap,
       speakerOverrides,
       fileName: selectedFile?.name ?? '',
-      notes,
       protokoll: protokollState.status === 'done' ? protokollState.result : '',
       protokollTyp: protokollState.status === 'done' ? protokollState.typ : null,
       savedAt: new Date().toISOString(),
@@ -254,7 +212,6 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
     state.speakerMap,
     speakerOverrides,
     selectedFile,
-    notes,
     protokollState.status,
     protokollState.result,
     protokollState.typ,
@@ -270,7 +227,6 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
       speakerMap: lastTranscription.speakerMap,
     });
     setSpeakerOverrides(lastTranscription.speakerOverrides ?? {});
-    setNotes(lastTranscription.notes ?? '');
     if (lastTranscription.protokoll && lastTranscription.protokollTyp) {
       restoreProtokoll(lastTranscription.protokoll, lastTranscription.protokollTyp);
     }
@@ -354,16 +310,15 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
   const handleFormatProtokoll = useCallback(
     (typ: ProtokollTyp) => {
       setShowOriginal(false);
-      void formatAsProtokoll(state.text, typ, notes);
+      void formatAsProtokoll(state.text, typ);
     },
-    [formatAsProtokoll, state.text, notes]
+    [formatAsProtokoll, state.text]
   );
 
   const handleReset = useCallback(() => {
     reset();
     resetProtokoll();
     setSelectedFile(null);
-    setNotes('');
     setCopied(false);
     setSelectedProtokollTyp(null);
     setShowOriginal(false);
@@ -474,12 +429,6 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
             </div>
             <UploadZone onFileSelected={handleFileSelected} onHoverChange={setIsHovering} />
           </div>
-        )}
-
-        {isDesktopApp() && (
-          <Suspense fallback={null}>
-            <MeetingRecorder isReady={showRipple} onRecording={handleMeeting} />
-          </Suspense>
         )}
 
         {state.status === 'idle' && selectedFile && (
