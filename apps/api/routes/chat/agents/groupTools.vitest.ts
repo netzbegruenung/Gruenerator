@@ -621,4 +621,31 @@ describe('groups — add_text', () => {
     const out = await makeCtx().run({ action: 'add_text', title: 'Notiz', text: 'x' });
     expect(out.error).toMatch(/groupId oder groupName/);
   });
+
+  it('stellt die neuesten Beiträge mit Text und Link voran', () => {
+    const post = (n: number) => ({
+      id: `p${n}`,
+      body: `Beitrag ${n}`,
+      author_id: 'owner-9',
+      created_at: new Date(Date.UTC(2026, 11, n)),
+      shared_by_name: 'Kim',
+      share: { shareId: `s${n}` },
+    });
+    const rows = groupContentRows(
+      emptyBuckets({
+        group_posts: [1, 2, 3, 4, 5, 6].map(post),
+        texts: [{ id: 't1', title: 'Rede' }],
+      }),
+      '/gruppen/x'
+    );
+    expect(rows[0]).toEqual({
+      title: 'Beitrag von Kim, 2026-12-06',
+      url: '/gruppen/x?beitrag=s6',
+      type: 'Beitrag',
+      snippet: 'Beitrag 6',
+    });
+    expect(rows.filter((r) => r.type === 'Beitrag')).toHaveLength(5);
+    expect(rows.at(-1)?.title).toBe('Rede');
+    expect(JSON.stringify(rows)).not.toContain('owner-9');
+  });
 });
