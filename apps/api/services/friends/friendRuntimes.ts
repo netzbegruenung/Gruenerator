@@ -6,8 +6,19 @@ import { composeSocial } from './social/composeSocial.js';
 
 import type { FriendCompose } from './friendRun.types.js';
 
-export const FRIEND_RUNTIMES: Record<FriendId, { compose: FriendCompose; scheduled: boolean }> = {
-  social: { compose: composeSocial, scheduled: true },
+interface FriendRuntime {
+  compose: FriendCompose;
+  scheduled: boolean;
+  /**
+   * `occasion`: schreibt nur bei Anlass, in einen Chat, den die Person geöffnet
+   * hat. `daily`: ein Briefing je Tag — der Rahmen legt den Chat an, ersetzt die
+   * unbeantwortete Nachricht und wartet einen laufenden Turn ab.
+   */
+  rhythm: 'occasion' | 'daily';
+}
+
+export const FRIEND_RUNTIMES: Record<FriendId, FriendRuntime> = {
+  social: { compose: composeSocial, scheduled: true, rhythm: 'occasion' },
   // Der Takt lässt Groala noch aus; ein Lauf von Hand schreibt das Briefing schon.
-  assistenz: { compose: composeAssistenz, scheduled: false },
+  assistenz: { compose: composeAssistenz, scheduled: false, rhythm: 'daily' },
 };

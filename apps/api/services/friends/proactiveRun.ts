@@ -3,7 +3,7 @@
  * konkreten Anlass gibt, der Person zu schreiben — und sonst schweigen.
  * Was ein Friend dafür liest und schreibt, steht in seinem `compose`
  * (`friendRuntimes.ts`); hier stehen Profil, Einwilligung, Thread, Claim,
- * Abschluss, Benachrichtigung, Mail und Pause.
+ * Abschluss, Benachrichtigung, Push, Mail und Pause.
  *
  * Gelernt aus ChatGPT dots (#6246): ein Fund muss neu, aktuell und konkret
  * nützlich sein; Schweigen ist der Normalfall.
@@ -31,6 +31,7 @@ import { createNotification } from '../notifications/NotificationService.js';
 
 import {
   claim,
+  deferRun,
   finish,
   FINISH_SQL,
   finishParams,
@@ -40,15 +41,50 @@ import {
   type FriendRunResult,
 } from './friendLedger.js';
 import { mailFriendMessage } from './friendMail.js';
+import { getFriendPrefs } from './friendPrefs.js';
 import { loadFriendProfile } from './friendProfile.js';
 import { FRIEND_RUNTIMES } from './friendRuntimes.js';
-import { FRIEND_PROACTIVE_INTENT, findFriendThread, type FriendThread } from './friendThread.js';
+import {
+  ensureFriendThread,
+  findFriendThread,
+  FRIEND_PROACTIVE_INTENT,
+  type FriendThread,
+} from './friendThread.js';
 
 import type { FriendPost } from './friendRun.types.js';
+import type { PoolClient } from 'pg';
 
 const log = createLogger('friends:proactive');
 
 // ── Lauf ────────────────────────────────────────────────────────────────────
+
+/**
+ * Die früheren Nachrichten des Friends wegräumen, die die Person weder
+ * beantwortet noch bewertet hat, samt ihren Glocken. Nur in diesem Thread; die
+ * Ledger-Zeilen bleiben (`message_id` wird per FK leer). `rated` steht an der
+ * Nachricht, weil ein erzwungener Lauf seine Ledger-Zeile samt Bewertung löscht.
+ */
+async function removeUnanswered(
+  client: PoolClient,
+  userId: string,
+  threadId: string,
+  keepId: string
+): Promise<void> {
+  const removed = await client.query<{ id: string }>(
+    `DELETE FROM chat_messages m
+     WHERE m.thread_id = $1 AND m.id <> $2 AND m.tool_results->>'intent' = 'friend_proactive'
+       AND m.created_at > COALESCE((SELECT max(u.created_at) FROM chat_messages u
+                                     WHERE u.thread_id = $1 AND u.role = 'user'), '-infinity')
+       AND m.tool_results->>'rated' IS NULL
+     RETURNING m.id::text AS id`,
+    [threadId, keepId]
+  );
+  if (removed.rows.length === 0) return;
+  await client.query(
+    `DELETE FROM notifications WHERE user_id = $1 AND metadata->>'messageId' = ANY($2::text[])`,
+    [userId, removed.rows.map((r) => r.id)]
+  );
+}
 
 /**
  * Nachricht anhängen — nur wenn seit dem Lesen niemand im Thread geschrieben
@@ -103,6 +139,9 @@ export async function appendMessage({
         [threadId, userId]
       );
       const messageId = (inserted.rows[0] as { id: string }).id;
+      if (FRIEND_RUNTIMES[friendId].rhythm === 'daily') {
+        await removeUnanswered(client, userId, threadId, messageId);
+      }
       await client.query(
         FINISH_SQL,
         finishParams(userId, friendId, day, 'posted', post.reason, {
@@ -135,10 +174,15 @@ export async function runFriendProactive(
 
   const profile = await loadFriendProfile(userId);
   if (!profile || !profile.hasConsent) return null;
-  const thread = await findFriendThread(userId, friendId);
-  if (!thread) return null;
+  const daily = FRIEND_RUNTIMES[friendId].rhythm === 'daily';
+  const existing = await findFriendThread(userId, friendId);
+  // Ein Briefing bringt seinen Chat selbst mit, sofern es eingeschaltet ist.
+  if (!existing && !(daily && (await getFriendPrefs(userId, friendId)).proactive)) return null;
   const attempt = await claim(userId, friendId, day, opts.force === true);
   if (attempt === null) return null;
+  // Erst nach dem Claim: sonst legte jeder weitere Aufruf am selben Tag einen
+  // gelöschten Chat wieder an.
+  const thread = existing ?? (await ensureFriendThread(userId, friendId));
 
   const fail = async (reason: string, shared = false): Promise<FriendRunResult> => {
     const result = await finish(userId, friendId, day, 'failed', reason);
@@ -167,6 +211,11 @@ export async function runFriendProactive(
 
     const messageId = await appendMessage({ thread, userId, friendId, day, post: outcome });
     if (!messageId) {
+      // Das Briefing soll nicht ausfallen, weil die Person gerade schreibt.
+      if (daily) {
+        await deferRun(userId, friendId, day);
+        return null;
+      }
       // `seen` bleibt leer: die Posts hat die Person nie zu sehen bekommen.
       return await finish(
         userId,
@@ -188,7 +237,10 @@ export async function runFriendProactive(
       body: notice.body,
       actionUrl,
       groupKey: `friend-${friendId}-${day}`,
-      metadata: { threadId: thread.threadId, friendId, day },
+      // Über `messageId` geht die Glocke mit, wenn die Nachricht ersetzt wird.
+      metadata: { threadId: thread.threadId, friendId, day, ...(daily && { messageId }) },
+      // Nur abschalten: `push: true` überginge die Einstellung der Person.
+      ...(!notice.push && { channelOverride: { push: false } }),
     }).catch((error: unknown) => {
       log.warn(`friend notification failed user=${userId}: ${(error as Error).message}`);
     });

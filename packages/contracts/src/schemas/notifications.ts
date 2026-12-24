@@ -185,6 +185,12 @@ export const PUSH_NOTIFICATION_GROUPS = [
     types: ['board_due_date_reminder'],
   },
   {
+    id: 'briefing',
+    label: 'Tagesbriefing',
+    priority: 'high',
+    types: ['daily_briefing'],
+  },
+  {
     id: 'activity',
     label: 'Aktivität in Projekten',
     priority: 'normal',

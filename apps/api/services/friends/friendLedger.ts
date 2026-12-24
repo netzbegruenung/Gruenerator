@@ -143,6 +143,18 @@ export async function finish(
   return { outcome, reason, shared: false };
 }
 
+/**
+ * Den Lauf zurücklegen, weil gerade ein Turn läuft: der Claim bleibt `pending`,
+ * zählt nicht als Versuch und ist nach `STALE_CLAIM_INTERVAL` wieder fällig.
+ */
+export async function deferRun(userId: string, friendId: FriendId, day: string): Promise<void> {
+  await getPostgresInstance().query(
+    `UPDATE friend_runs SET attempts = GREATEST(attempts - 1, 0), updated_at = NOW()
+     WHERE user_id = $1 AND friend_id = $2 AND day = $3 AND outcome = 'pending'`,
+    [userId, friendId, day]
+  );
+}
+
 /** Nach dem letzten erlaubten Fehlschlag: abschalten und es der Person einmal sagen. */
 export async function pauseAfterFailures(
   userId: string,

@@ -221,10 +221,19 @@ export const friendsContractRouter = s.router(friendsContract, {
   feedback: async (args) => {
     try {
       // Nur eine Nachricht, die ein Friend dieser Person von selbst geschrieben hat.
+      // `rated` an der Nachricht schützt sie vor dem Ersetzen durch das nächste Briefing.
       const rows = await getPostgresInstance().query(
-        `UPDATE friend_runs SET feedback = $3
-         WHERE user_id = $1 AND message_id = $2
-         RETURNING day`,
+        `WITH run AS (
+           UPDATE friend_runs SET feedback = $3
+           WHERE user_id = $1 AND message_id = $2
+           RETURNING day, message_id
+         ), message AS (
+           UPDATE chat_messages m
+           SET tool_results = CASE WHEN $3::text IS NULL THEN m.tool_results - 'rated'
+                 ELSE m.tool_results || '{"rated": true}'::jsonb END
+           FROM run WHERE m.id = run.message_id
+         )
+         SELECT day FROM run`,
         [getAuthedUser(args.req).id, args.body.messageId, args.body.value]
       );
       if (rows.length === 0) {
