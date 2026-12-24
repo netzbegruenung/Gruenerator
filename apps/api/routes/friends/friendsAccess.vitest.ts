@@ -1,14 +1,18 @@
 import { friendsContract } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { isInstanceAdmin, listFriendSummaries, runFriendProactive } = vi.hoisted(() => ({
-  isInstanceAdmin: vi.fn(),
-  runFriendProactive: vi.fn(),
-  listFriendSummaries: vi.fn(),
-}));
+const { isInstanceAdmin, listFriendSummaries, runFriendProactive, visitFriends } = vi.hoisted(
+  () => ({
+    visitFriends: vi.fn(),
+    isInstanceAdmin: vi.fn(),
+    runFriendProactive: vi.fn(),
+    listFriendSummaries: vi.fn(),
+  })
+);
 
 vi.mock('../../utils/adminAuthz.js', () => ({ isInstanceAdmin }));
 vi.mock('../../services/friends/proactiveRun.js', () => ({ runFriendProactive }));
+vi.mock('../../services/friends/friendVisit.js', () => ({ visitFriends }));
 vi.mock('../../services/friends/friendThread.js', () => ({
   listFriendSummaries,
   ensureFriendThread: vi.fn(),
@@ -98,5 +102,26 @@ describe('Zugang je Friend', () => {
     isInstanceAdmin.mockResolvedValue(true);
     expect(await listedIds({})).toEqual(['social']);
     expect(await listedIds({ known: 'social,assistenz' })).toEqual(['social', 'assistenz']);
+  });
+
+  it('wartet beim Besuch auf den Lauf und gibt seinen Stand zurück', async () => {
+    visitFriends.mockResolvedValueOnce('too_early');
+    expect(await call('visit')).toEqual({ status: 200, body: { status: 'too_early' } });
+    expect(visitFriends).toHaveBeenCalledWith({ id: 'u1', email: 'a@b.de' });
+  });
+
+  it('nimmt Projekt-Vorgaben nur für Soli an', async () => {
+    isInstanceAdmin.mockResolvedValue(true);
+    const projectDefaults = handler('projectDefaults');
+    expect(
+      await projectDefaults({
+        req: {},
+        params: { friendId: 'assistenz' },
+        body: { projectId: 'p1' },
+      })
+    ).toEqual({
+      status: 400,
+      body: { message: 'Projekt-Vorgaben gibt es nur für Soli.' },
+    });
   });
 });

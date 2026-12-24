@@ -28,6 +28,7 @@ import {
   friendSettingsResponseSchema,
   friendsListResponseSchema,
   friendThreadResponseSchema,
+  friendVisitResponseSchema,
   socialImportBodySchema,
   socialImportParamsSchema,
   socialImportStatusResponseSchema,
@@ -55,6 +56,17 @@ export const friendsContract = c.router(
       query: friendsListQuerySchema,
       responses: { 200: friendsListResponseSchema, ...errors },
       summary: 'List friends',
+    },
+    /**
+     * The person opened the Grünerator: friends with a daily rhythm write now
+     * instead of at their chosen hour. Answers after the run.
+     */
+    visit: {
+      method: 'POST',
+      path: '/api/friends/visit',
+      body: c.noBody(),
+      responses: { 200: friendVisitResponseSchema, ...errors },
+      summary: 'Visit the friends',
     },
     /** The person's thread with this friend; created with a greeting on first open. */
     thread: {
@@ -104,7 +116,7 @@ export const friendsContract = c.router(
       path: '/api/friends/:friendId/project-defaults',
       pathParams: friendParamsSchema,
       body: friendProjectDefaultsBodySchema,
-      responses: { 200: friendSettingsResponseSchema, ...errors },
+      responses: { 200: friendSettingsResponseSchema, 400: friendErrorResponseSchema, ...errors },
       summary: 'Change the project defaults of a friend',
     },
     /** 👍/👎 on a message the friend wrote on its own; the next run reads it. */

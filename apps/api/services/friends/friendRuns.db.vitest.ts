@@ -55,7 +55,7 @@ vi.mock('../chat/threadRunLock.js', () => ({
 const { appendMessage } = await import('./proactiveRun.js');
 const { claim, MAX_ATTEMPTS } = await import('./friendLedger.js');
 const { logFriendSharepic } = await import('./friendSharepicLog.js');
-const { dueCandidates } = await import('./friendWorker.js');
+const { dueOccasionRuns } = await import('./friendWorker.js');
 const { getFriendPrefs, updateFriendPrefs, FRIEND_PREF_DEFAULTS } =
   await import('./friendPrefs.js');
 
@@ -80,8 +80,8 @@ async function age(
   );
 }
 
-const isDue = async (): Promise<boolean> =>
-  (await dueCandidates(DAY, 12)).some((row) => row.user_id === USER);
+const isDue = async (hour = 12): Promise<boolean> =>
+  (await dueOccasionRuns('social', DAY, hour, 25)).includes(USER);
 
 describe.skipIf(!url)('friend_runs gegen Postgres', () => {
   // A database of its own: migrations.db.vitest.ts needs the shared one empty.
@@ -299,21 +299,16 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
   });
 
   it('nimmt ohne gewählte Uhrzeit den Beginn des Friends', async () => {
-    const at = async (hour: number) =>
-      (await dueCandidates(DAY, hour)).some((row) => row.user_id === USER);
-    expect(await at(7)).toBe(false);
-    expect(await at(8)).toBe(true);
+    expect(await isDue(7)).toBe(false);
+    expect(await isDue(8)).toBe(true);
   });
 
-  it('wählt Groala nicht aus, solange es nichts zu bauen gibt', async () => {
+  it('nennt je Friend nur dessen Chats', async () => {
     await pool.query(
       `INSERT INTO chat_threads (user_id, title, friend_id) VALUES ($1, 'G', 'assistenz')`,
       [USER]
     );
-    const due = await dueCandidates(DAY, 12);
-    expect(due.filter((row) => row.user_id === USER).map((row) => row.friend_id)).toEqual([
-      'social',
-    ]);
+    expect(await dueOccasionRuns('social', DAY, 12, 25)).toEqual([USER]);
     await pool.query(`DELETE FROM chat_threads WHERE user_id = $1 AND friend_id = 'assistenz'`, [
       USER,
     ]);
@@ -321,10 +316,8 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
 
   it('waits for the chosen hour', async () => {
     await updateFriendPrefs(USER, 'social', { runHour: 14 });
-    expect(await dueCandidates(DAY, 13)).not.toContainEqual(
-      expect.objectContaining({ user_id: USER })
-    );
-    expect((await dueCandidates(DAY, 14)).some((row) => row.user_id === USER)).toBe(true);
+    expect(await isDue(13)).toBe(false);
+    expect(await isDue(14)).toBe(true);
   });
 });
 /** Wohin `appendMessage` schreibt: der Thread des Tests. */

@@ -428,6 +428,11 @@ export type FriendProjectDefaultsBody = z.infer<typeof friendProjectDefaultsBody
 
 export const friendErrorResponseSchema = z.object({ message: z.string() });
 
+/** `too_early`: before the friend's first hour, the client asks again later. */
+export const friendVisitStatusSchema = z.enum(['posted', 'none', 'too_early']);
+export type FriendVisitStatus = z.infer<typeof friendVisitStatusSchema>;
+export const friendVisitResponseSchema = z.object({ status: friendVisitStatusSchema });
+
 /** Locale of a suggestion (`profile.locale` of the run); Austria has its own rows. */
 export const friendInsightsLocaleSchema = z.enum(['de-DE', 'de-AT']);
 export type FriendInsightsLocale = z.infer<typeof friendInsightsLocaleSchema>;

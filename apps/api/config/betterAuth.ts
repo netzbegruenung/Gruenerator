@@ -580,6 +580,11 @@ export const auth = betterAuth({
           // zeigt — gleiche Sperre und Frische-Regel wie der Lese-Endpoint.
           const { warmStartSuggestions } = await import('../services/startSuggestions/service.js');
           void warmStartSuggestions(session.userId);
+          // Der Login ist ein Besuch: Groalas Briefing entsteht sofort
+          // (services/friends/friendVisit.ts). Weder abgewartet noch geworfen.
+          void import('../services/friends/friendVisit.js')
+            .then(({ visitFriends }) => visitFriends({ id: session.userId }))
+            .catch((err: Error) => log.warn(`[Session] friend visit failed: ${err.message}`));
         },
       },
       // Rolling refresh (updateAge: 24h) touches the session at most once per

@@ -32,6 +32,7 @@ import {
 import { recordSignal, recordVariantSignal } from '../../services/friends/friendSignals.js';
 import { listFriendSources } from '../../services/friends/friendSources.js';
 import { ensureFriendThread, listFriendSummaries } from '../../services/friends/friendThread.js';
+import { visitFriends } from '../../services/friends/friendVisit.js';
 import {
   deleteSocialImport,
   importSocialPosts,
@@ -93,6 +94,12 @@ export const friendsContractRouter = s.router(friendsContract, {
       log.error('[friends.list] Error:', error);
       return { status: 500 as const, body: INTERNAL };
     }
+  },
+
+  visit: async (args) => {
+    // Wirft nie; ohne Zugang heißt es `none`.
+    const status = await visitFriends(getAuthedUser(args.req));
+    return { status: 200 as const, body: { status } };
   },
 
   thread: async (args) => {
@@ -208,6 +215,12 @@ export const friendsContractRouter = s.router(friendsContract, {
     try {
       const user = getAuthedUser(args.req);
       if (!(await canUseFriend(user, args.params.friendId))) return NOT_FOUND;
+      if (args.params.friendId !== 'social') {
+        return {
+          status: 400 as const,
+          body: { message: 'Projekt-Vorgaben gibt es nur für Soli.' },
+        };
+      }
       const userId = user.id;
       const { projectId, ...values } = args.body;
       const saved = await setFriendProjectDefaults(userId, args.params.friendId, projectId, values);
