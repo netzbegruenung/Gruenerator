@@ -119,7 +119,8 @@ describe('composeBriefing', () => {
     );
     const lines = (re: RegExp) => result.markdown.split('\n').filter((l) => re.test(l));
     expect(lines(/^- \*\*Karte/)).toHaveLength(3);
-    expect(result.markdown).toContain('[und 4 weitere](/boards)');
+    // Ohne Leerzeile hängt Markdown die Zeile an den letzten Listenpunkt.
+    expect(result.markdown).toContain('\n\n[und 4 weitere](/boards)');
     expect(lines(/^- 1\d:00 Termin/)).toHaveLength(3);
     expect(lines(/^- \[Beitrag/)).toHaveLength(3);
     expect(lines(/Schlagzeile/)).toHaveLength(4);
@@ -209,7 +210,7 @@ describe('composeBriefing', () => {
     // Teilweise gelesen: die Karten stehen da, der Hinweis auch.
     const partly = compose({ cards: [card('a', null)], unreadable: ['boards'] });
     expect(partly.markdown).toContain('**a**');
-    expect(partly.markdown).toContain('Nicht alle deine Boards konnte ich heute lesen.');
+    expect(partly.markdown).toContain('\n\nNicht alle deine Boards konnte ich heute lesen.');
   });
 
   it('entschärft Titel mit Markdown und Umbruch', () => {

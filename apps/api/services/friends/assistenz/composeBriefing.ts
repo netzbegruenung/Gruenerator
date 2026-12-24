@@ -301,13 +301,14 @@ export function composeBriefing(
       }
     }
     const rest = tasks.length - shownTasks.length;
-    if (rest > 0) taskBlock.push(`[und ${rest} weitere](/boards)`);
+    // Leerzeile davor, sonst gehört die Zeile zum letzten Listenpunkt.
+    if (rest > 0) taskBlock.push('', `[und ${rest} weitere](/boards)`);
   }
   if (unreadable.includes('boards')) {
     taskBlock.push(
-      tasks.length > 0
-        ? 'Nicht alle deine Boards konnte ich heute lesen.'
-        : 'Deine Boards konnte ich heute nicht lesen.'
+      ...(tasks.length > 0
+        ? ['', 'Nicht alle deine Boards konnte ich heute lesen.']
+        : ['Deine Boards konnte ich heute nicht lesen.'])
     );
   }
   if (taskBlock.length > 0) blocks.push(taskBlock.join('\n'));
@@ -321,9 +322,9 @@ export function composeBriefing(
   }
   if (unreadable.includes('kalender')) {
     eventBlock.push(
-      events.length > 0
-        ? 'Nicht alle deine Kalender konnte ich heute lesen.'
-        : 'Deinen Kalender konnte ich heute nicht lesen.'
+      ...(events.length > 0
+        ? ['', 'Nicht alle deine Kalender konnte ich heute lesen.']
+        : ['Deinen Kalender konnte ich heute nicht lesen.'])
     );
   }
   if (eventBlock.length > 0) blocks.push(eventBlock.join('\n'));
