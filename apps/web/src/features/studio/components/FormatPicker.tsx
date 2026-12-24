@@ -8,6 +8,7 @@ import {
   SheetContent,
   SheetTitle,
   SheetTrigger,
+  useAnnouncement,
   useIsMobile,
 } from '@gruenerator/ui';
 import { useId, useRef, useState, type JSX, type ReactNode, type TouchEvent } from 'react';
@@ -123,7 +124,13 @@ function Fan({ formats, compact }: { formats: PickerFormat[]; compact: boolean }
   const size = compact ? 48 : 62;
   const side = [-1, 1, 0];
   return (
-    <span aria-hidden className={cn('relative block w-full', compact ? 'h-[58px]' : 'h-[88px]')}>
+    <span
+      aria-hidden
+      className={cn(
+        'relative block w-full',
+        compact ? 'h-[58px]' : 'h-[88px] min-w-[112px] scale-[.84] @min-[1290px]:scale-100'
+      )}
+    >
       {formats.map((format, index) => (
         <span
           key={format.id}
@@ -166,15 +173,12 @@ function GroupDropdown({
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger ref={triggerRef} className={cn(GROUP, 'rounded-2xl px-1 py-3')}>
         <Fan formats={group.fan} compact={false} />
-        <span className="mt-3 flex items-center gap-1 text-base font-bold whitespace-nowrap">
+        <span className="mt-3 flex items-center gap-1 text-base font-bold @min-[1130px]:whitespace-nowrap">
           <span id={labelId}>{group.title}</span>
           <PiCaretDownBold
             aria-hidden
             className="size-3.5 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none"
           />
-        </span>
-        <span className="mt-0.5 text-[15px] whitespace-nowrap text-grey-600 dark:text-grey-400">
-          {group.detail}
         </span>
       </PopoverTrigger>
       <PopoverContent
@@ -341,16 +345,22 @@ function PhoneFormats({ model, ...start }: StartProps & { model: FormatPickerMod
       <hr className="my-5 border-0 border-t border-grey-200 dark:border-grey-700" />
       <h2 className={cn(HEADING, 'mb-3')}>Alle Formate</h2>
       <div className="grid grid-cols-3 gap-y-3">
-        {model.groups.map((group) => (
-          <GroupSheet
-            key={group.id}
-            group={group}
-            open={sheet.openId === group.id}
-            onOpenChange={(open) => sheet.onOpenChange(group.id, open)}
-            onStart={sheet.onStart}
-            {...start}
-          />
-        ))}
+        {model.groups.map((group) =>
+          group.formats.length === 1 ? (
+            <div key={group.id} className="py-1.5">
+              <FormatTile format={group.formats[0]} size={52} bold {...start} />
+            </div>
+          ) : (
+            <GroupSheet
+              key={group.id}
+              group={group}
+              open={sheet.openId === group.id}
+              onOpenChange={(open) => sheet.onOpenChange(group.id, open)}
+              onStart={sheet.onStart}
+              {...start}
+            />
+          )
+        )}
         {model.importTile && (
           <div className="py-1.5">
             <FormatTile format={model.importTile} size={52} bold {...start} />
@@ -361,36 +371,51 @@ function PhoneFormats({ model, ...start }: StartProps & { model: FormatPickerMod
   );
 }
 
+/** The tiles share the full width: in columns while the two sections stand on top of each other. */
+const ROW =
+  'grid grid-cols-4 gap-y-4 @min-[880px]:grid-cols-7 @min-[1130px]:flex @min-[1130px]:gap-0';
+
 function DesktopFormats({
   model,
   ...start
 }: StartProps & { model: FormatPickerModel }): JSX.Element {
   const [openId, setOpenId] = useState<string | null>(null);
   return (
-    <div className="mx-auto flex w-fit max-w-full flex-col gap-7 @min-[1250px]:flex-row @min-[1250px]:gap-0">
-      <section className="@min-[1250px]:pr-5">
-        <h2 className={cn(HEADING, 'mb-2 ml-3')}>Für dich</h2>
-        <div className="flex flex-wrap pt-3">
+    <div className="flex flex-col gap-7 @min-[1130px]:flex-row @min-[1130px]:gap-0">
+      <section style={{ flexGrow: model.forYou.length }} className="@min-[1130px]:pr-4">
+        <h2 className={cn(HEADING, 'mb-2')}>Für dich</h2>
+        <div className={cn(ROW, 'pt-3')}>
           {model.forYou.map((format) => (
-            <div key={format.id} className="w-[136px]">
+            <div key={format.id} className="grow">
               <FormatTile format={format} size={97} {...start} />
             </div>
           ))}
         </div>
       </section>
-      <section className="border-grey-200 dark:border-grey-700 @min-[1250px]:border-l @min-[1250px]:pl-5">
-        <h2 className={cn(HEADING, 'mb-2 ml-3')}>Alle Formate</h2>
-        <div className="flex flex-wrap">
+      <section
+        style={{ flexGrow: model.groups.length }}
+        className="border-grey-200 dark:border-grey-700 @min-[1130px]:border-l @min-[1130px]:pl-4"
+      >
+        <h2 className={cn(HEADING, 'mb-2')}>Alle Formate</h2>
+        <div className={ROW}>
           {model.groups.map((group) => (
-            <div key={group.id} className="w-40">
-              <GroupDropdown
-                group={group}
-                open={openId === group.id}
-                onOpenChange={(open) =>
-                  setOpenId((current) => (open ? group.id : current === group.id ? null : current))
-                }
-                {...start}
-              />
+            <div key={group.id} className="grow">
+              {group.formats.length === 1 ? (
+                <div className="py-3">
+                  <FormatTile format={group.formats[0]} size={89} bold {...start} />
+                </div>
+              ) : (
+                <GroupDropdown
+                  group={group}
+                  open={openId === group.id}
+                  onOpenChange={(open) =>
+                    setOpenId((current) =>
+                      open ? group.id : current === group.id ? null : current
+                    )
+                  }
+                  {...start}
+                />
+              )}
             </div>
           ))}
         </div>
@@ -445,16 +470,14 @@ export function FormatPicker({
   const searching = query.trim() !== '';
   const results = searchFormats(model.groups, query);
   const start = { onAction, busy };
+  const found = results.length === 1 ? '1 Format gefunden' : `${results.length} Formate gefunden`;
+  useAnnouncement(searching ? found : '');
 
   return (
     <nav aria-label="Neu erstellen" className="@container">
-      <p aria-live="polite" className="sr-only">
-        {searching &&
-          (results.length === 1 ? '1 Format gefunden' : `${results.length} Formate gefunden`)}
-      </p>
       {searching ? (
         // As high as the groups it replaces, so the library below stays put while typing.
-        <div className="md:min-h-[404px] @min-[1250px]:md:min-h-[203px]">
+        <div className="md:min-h-[399px] @min-[1130px]:md:min-h-[176px]">
           <SearchResults results={results} phone={phone} {...start} />
         </div>
       ) : phone ? (

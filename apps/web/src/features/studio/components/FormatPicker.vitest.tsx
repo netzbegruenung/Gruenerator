@@ -9,16 +9,17 @@ import { FormatPicker } from './FormatPicker';
 
 import { axe, renderWithProviders, userEvent } from '@/test-utils';
 
-const model = buildFormatPicker(
-  buildWorkplaceManifest({ instance: 'production', isAdmin: true }).tiles
-);
+const modelFor = (isAdmin: boolean) =>
+  buildFormatPicker(
+    buildWorkplaceManifest({ instance: 'production', isAdmin, hasSites: isAdmin }).tiles
+  );
 
 function BackGesture() {
   const navigate = useNavigate();
   return <button onClick={() => void navigate(-1)}>Zurück</button>;
 }
 
-function setup({ phone = false } = {}) {
+function setup({ phone = false, isAdmin = true } = {}) {
   Object.defineProperty(window, 'innerWidth', { value: phone ? 390 : 1440, configurable: true });
   const onAction = vi.fn();
   const view = renderWithProviders(
@@ -27,7 +28,7 @@ function setup({ phone = false } = {}) {
         path="/workplace"
         element={
           <>
-            <FormatPicker model={model} query="" onAction={onAction} />
+            <FormatPicker model={modelFor(isAdmin)} query="" onAction={onAction} />
             <BackGesture />
           </>
         }
@@ -52,26 +53,26 @@ describe('FormatPicker on a desktop', () => {
 
     await user.click(group(/^Social Media/));
     const social = within(await screen.findByRole('dialog', { name: 'Social Media' }));
-    expect(social.getAllByRole('link')).toHaveLength(6);
+    expect(social.getAllByRole('link')).toHaveLength(5);
     expect(group(/^Social Media/)).toHaveAttribute('aria-expanded', 'true');
 
-    await user.click(group(/^Planung/));
-    expect(await screen.findByRole('dialog', { name: 'Planung' })).toBeInTheDocument();
+    await user.click(group(/^Office/));
+    expect(await screen.findByRole('dialog', { name: 'Office' })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Social Media' })).toBeNull());
 
-    await user.click(group(/^Planung/));
+    await user.click(group(/^Office/));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('works by keyboard and gives the focus back to the group', async () => {
     const { user, onAction } = setup();
-    group(/^Dokumente/).focus();
+    group(/^Office/).focus();
 
     await user.keyboard('{Enter}');
-    const panel = await screen.findByRole('dialog', { name: 'Dokumente' });
+    const panel = await screen.findByRole('dialog', { name: 'Office' });
     await waitFor(() => expect(panel).toContainElement(document.activeElement as HTMLElement));
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(group(/^Dokumente/)).toHaveFocus());
+    await waitFor(() => expect(group(/^Office/)).toHaveFocus());
     expect(screen.queryByRole('dialog')).toBeNull();
 
     await user.keyboard('{Enter}');
@@ -92,20 +93,27 @@ describe('FormatPicker on a desktop', () => {
 
   it('has no axe violations with a group open', async () => {
     const { user, baseElement } = setup();
-    await user.click(group(/^Web & Newsletter/));
+    await user.click(group(/^Weitere/));
     await screen.findByRole('dialog');
     // The panel is portalled beside the page's landmarks.
     expect(await axe(baseElement, { rules: { region: { enabled: false } } })).toHaveNoViolations();
   });
 });
 
+describe('a group with a single format', () => {
+  it.each([{ phone: false }, { phone: true }])('is the format itself ($phone)', ({ phone }) => {
+    setup({ phone, isAdmin: false });
+    expect(screen.queryByRole('button', { name: /^Video/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Video' })).toHaveAttribute('href', '/video');
+  });
+});
+
 describe('FormatPicker on a phone', () => {
-  it('shows „Importieren" beside the five groups', async () => {
+  it('shows „Importieren" beside the groups', async () => {
     const { user, onAction } = setup({ phone: true });
     await user.click(group(/^Importieren/));
     expect(onAction).toHaveBeenCalledExactlyOnceWith('import');
     expect(group(/^Social Media/)).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(screen.queryByText('Beitrag, Story, Sticker')).toBeNull();
   });
 
   it('opens a sheet that the close button and the back gesture close', async () => {
@@ -116,8 +124,8 @@ describe('FormatPicker on a phone', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(group(/^Social Media/)).toHaveFocus());
 
-    await user.click(group(/^Planung/));
-    await screen.findByRole('dialog', { name: 'Planung' });
+    await user.click(group(/^Office/));
+    await screen.findByRole('dialog', { name: 'Office' });
     fireEvent.click(screen.getByText('Zurück'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
@@ -140,7 +148,7 @@ describe('FormatPicker on a phone', () => {
 
   it('closes on the choice of a format', async () => {
     const { user, onAction } = setup({ phone: true });
-    await user.click(group(/^Planung/));
+    await user.click(group(/^Office/));
     await user.click(await screen.findByRole('button', { name: 'Whiteboard' }));
     expect(onAction).toHaveBeenCalledExactlyOnceWith('whiteboard');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { buildFormatPicker, FORMAT_GROUPS, searchFormats } from './formatGroups';
 
 const picker = (isAdmin = true) =>
-  buildFormatPicker(buildWorkplaceManifest({ instance: 'production', isAdmin }).tiles);
+  buildFormatPicker(
+    buildWorkplaceManifest({ instance: 'production', isAdmin, hasSites: isAdmin }).tiles
+  );
 
 const find = (query: string, isAdmin = true) =>
   searchFormats(picker(isAdmin).groups, query).map((f) => f.title);
@@ -21,25 +23,25 @@ describe('FORMAT_GROUPS', () => {
 });
 
 describe('buildFormatPicker', () => {
-  it('groups the 16 formats and keeps where they lead', () => {
+  it('groups the 21 formats and keeps where they lead', () => {
     const { groups, forYou, importTile } = picker();
-    expect(groups.map((g) => [g.title, g.detail, g.formats.map((f) => f.title)])).toEqual([
+    expect(groups.map((g) => [g.title, g.formats.map((f) => f.title)])).toEqual([
       [
         'Social Media',
-        'Beitrag, Story, Sticker',
         [
           'Instagram-Beitrag',
           'Instagram-Story',
           'Facebook-Beitrag',
           'LinkedIn-Beitrag',
           'Titelbild',
-          'Sticker',
         ],
       ],
-      ['Video', 'Editor, KI-Schnitt', ['Video', 'KI-Schnitt']],
-      ['Dokumente', 'Text, Tabelle, PDF', ['Dokument', 'Tabelle', 'Präsentation', 'PDF öffnen']],
-      ['Planung', 'Board, Whiteboard', ['Board', 'Whiteboard']],
-      ['Web & Newsletter', 'Header, Banner', ['Newsletter-Header', 'Website-Banner']],
+      ['Profilbild & Sticker', ['Profilbild', 'Sticker']],
+      ['Video', ['Video', 'KI-Schnitt']],
+      ['Office', ['Dokument', 'Tabelle', 'Präsentation', 'PDF öffnen', 'Board', 'Whiteboard']],
+      ['Print', ['Visitenkarte', 'Plakat', 'Flyer']],
+      ['Website', ['Website']],
+      ['Weitere', ['Newsletter-Header', 'Website-Banner']],
     ]);
     expect(forYou.map((f) => f.title)).toEqual(['Dokument', 'Instagram-Beitrag', 'Video']);
     expect(importTile?.action).toBe('import');
@@ -53,6 +55,7 @@ describe('buildFormatPicker', () => {
       'Facebook-Beitrag': '/studio/sharepic/neu?format=profile-square',
       'LinkedIn-Beitrag': '/studio/sharepic/neu?format=post-landscape',
       Titelbild: '/studio/sharepic/neu?format=cover-wide',
+      Profilbild: '/studio/profilbild',
       Sticker: '/studio/sticker/neu',
       Video: '/video',
       'KI-Schnitt': '/studio/ki-schnitt',
@@ -62,15 +65,20 @@ describe('buildFormatPicker', () => {
       'PDF öffnen': 'pdf',
       Board: 'board',
       Whiteboard: 'whiteboard',
+      Visitenkarte: '/vorlagen?cat=print&druck=visitenkarte',
+      Plakat: '/vorlagen?cat=print&druck=plakat',
+      Flyer: '/vorlagen?cat=print&druck=flyer',
+      Website: '/sites',
       'Newsletter-Header': '/studio/sharepic/neu?format=newsletter-header',
       'Website-Banner': '/studio/sharepic/neu?format=web-banner',
     });
   });
 
-  it('names nothing under a group that the person does not have', () => {
+  it('leaves a format out that the person does not have', () => {
     const video = picker(false).groups.find((g) => g.id === 'video');
     expect(video?.formats.map((f) => f.title)).toEqual(['Video']);
-    expect(video?.detail).toBe('Editor');
+    // Video now stands open under „Alle Formate", so „Für dich" drops it.
+    expect(picker(false).forYou.map((f) => f.title)).toEqual(['Dokument', 'Instagram-Beitrag']);
     expect(video?.columns).toBe(1);
   });
 

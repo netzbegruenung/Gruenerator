@@ -5,6 +5,7 @@ import {
 } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { type MediaItem } from '@gruenerator/shared/media-library';
+import { Announcer } from '@gruenerator/ui';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router-dom';
@@ -304,6 +305,7 @@ function renderPage(route = '/studio') {
         path="/studio"
         element={
           <>
+            <Announcer />
             <WorkplacePage />
             <Where />
           </>
@@ -342,7 +344,7 @@ describe('WorkplacePage', () => {
     );
     expect(tiles.getByRole('link', { name: 'Video' })).toHaveAttribute('href', '/video');
     expect(tiles.getByRole('button', { name: 'Dokument' })).toBeInTheDocument();
-    for (const name of [/^Social Media/, /^Video/, /^Dokumente/, /^Planung/, /^Web & Newsletter/]) {
+    for (const name of [/^Social Media/, /^Profilbild & Sticker/, /^Office/, /^Weitere/]) {
       expect(tiles.getByRole('button', { name })).toHaveAttribute('aria-expanded', 'false');
     }
     expect((await library()).getByRole('button', { name: 'Importieren' })).toBeInTheDocument();
@@ -387,8 +389,7 @@ describe('WorkplacePage', () => {
     renderPage();
 
     const formats = within(await screen.findByRole('navigation', { name: 'Neu erstellen' }));
-    await userEvent.click(await formats.findByRole('button', { name: 'Weitere' }));
-    expect(await screen.findByRole('link', { name: 'Flyer' })).toHaveAttribute(
+    expect(await formats.findByRole('link', { name: 'Flyer' })).toHaveAttribute(
       'href',
       '/studio/flyer/neu'
     );
@@ -424,7 +425,7 @@ describe('WorkplacePage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: /^Planung/ }));
+    await user.click(screen.getByRole('button', { name: /^Office/ }));
     await user.click(await screen.findByRole('button', { name: 'Whiteboard' }));
     expect(await screen.findByText('Whiteboard-Editor')).toBeInTheDocument();
   });
@@ -489,7 +490,11 @@ describe('WorkplacePage', () => {
       'Instagram-Beitrag',
       'Instagram-Story',
     ]);
-    expect(screen.getByText('2 Formate gefunden')).toHaveAttribute('aria-live', 'polite');
+    await waitFor(() =>
+      expect(document.querySelector('[data-announcer="polite"]')).toHaveTextContent(
+        '2 Formate gefunden'
+      )
+    );
     expect(screen.queryByRole('heading', { name: 'Für dich' })).toBeNull();
 
     await user.clear(field);

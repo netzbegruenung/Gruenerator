@@ -18,8 +18,6 @@ interface FormatEntry {
   tiles: readonly [StudioFormatId, ...StudioFormatId[]];
   /** Lower case, as the search compares them. */
   keywords: readonly string[];
-  /** Its word in the line under the group's name; that line names no format the person lacks. */
-  detail?: string;
   /** Overrides for an entry that stands for more than one tile. */
   title?: string;
   href?: string;
@@ -35,6 +33,9 @@ interface FormatGroupDef {
   formats: readonly FormatEntry[];
 }
 
+/** Also takes in the tiles this build does not know. */
+const MORE_GROUP = 'weitere';
+
 export const FORMAT_GROUPS: readonly FormatGroupDef[] = [
   {
     id: 'social',
@@ -45,18 +46,29 @@ export const FORMAT_GROUPS: readonly FormatGroupDef[] = [
     formats: [
       {
         tiles: ['sharepic'],
-        detail: 'Beitrag',
         keywords: ['instagram-beitrag', 'insta', 'post', 'sharepic', 'social'],
       },
       {
         tiles: ['story'],
-        detail: 'Story',
         keywords: ['instagram-story', 'insta', 'sharepic', 'social'],
       },
       { tiles: ['quadrat'], keywords: ['facebook-beitrag', 'post', 'sharepic', 'social'] },
       { tiles: ['post-landscape'], keywords: ['linkedin-beitrag', 'post', 'sharepic', 'social'] },
       { tiles: ['cover-wide'], keywords: ['titelbild', 'cover', 'header', 'profil', 'social'] },
-      { tiles: ['sticker'], detail: 'Sticker', keywords: ['sticker', 'aufkleber'] },
+    ],
+  },
+  {
+    id: 'profil',
+    title: 'Profilbild & Sticker',
+    columns: 2,
+    align: 'center',
+    fan: ['sticker', 'profilbild'],
+    formats: [
+      {
+        tiles: ['profilbild'],
+        keywords: ['profilbild', 'avatar', 'porträt', 'foto', 'freistellen'],
+      },
+      { tiles: ['sticker'], keywords: ['sticker', 'aufkleber'] },
     ],
   },
   {
@@ -71,59 +83,59 @@ export const FORMAT_GROUPS: readonly FormatGroupDef[] = [
         tiles: ['reel', 'untertitel'],
         title: 'Video',
         href: '/video',
-        detail: 'Editor',
         keywords: ['video', 'reel', 'tiktok', 'untertitel'],
       },
       {
         tiles: ['ki-schnitt'],
-        detail: 'KI-Schnitt',
         keywords: ['ki-schnitt', 'video', 'reel', 'schneiden'],
       },
     ],
   },
   {
-    id: 'dokumente',
-    title: 'Dokumente',
-    columns: 4,
+    id: 'office',
+    title: 'Office',
+    columns: 3,
     align: 'center',
-    fan: ['tabelle', 'pdf', 'dokument'],
+    fan: ['tabelle', 'board', 'dokument'],
     formats: [
-      {
-        tiles: ['dokument'],
-        detail: 'Text',
-        keywords: ['dokument', 'text', 'word', 'brief', 'antrag'],
-      },
-      { tiles: ['tabelle'], detail: 'Tabelle', keywords: ['tabelle', 'excel'] },
+      { tiles: ['dokument'], keywords: ['dokument', 'text', 'word', 'brief', 'antrag'] },
+      { tiles: ['tabelle'], keywords: ['tabelle', 'excel'] },
       { tiles: ['praesentation'], keywords: ['präsentation', 'folien', 'powerpoint'] },
-      { tiles: ['pdf'], detail: 'PDF', keywords: ['pdf', 'öffnen', 'formular', 'unterschrift'] },
+      { tiles: ['pdf'], keywords: ['pdf', 'öffnen', 'formular', 'unterschrift'] },
+      { tiles: ['board'], keywords: ['board', 'aufgaben', 'kanban', 'planung'] },
+      { tiles: ['whiteboard'], keywords: ['whiteboard', 'brainstorming', 'planung'] },
     ],
   },
   {
-    id: 'planung',
-    title: 'Planung',
-    columns: 2,
-    align: 'center',
-    fan: ['whiteboard', 'board'],
+    id: 'print',
+    title: 'Print',
+    columns: 3,
+    align: 'end',
+    fan: ['flyer', 'visitenkarte', 'plakat'],
     formats: [
-      { tiles: ['board'], detail: 'Board', keywords: ['board', 'aufgaben', 'kanban', 'planung'] },
-      {
-        tiles: ['whiteboard'],
-        detail: 'Whiteboard',
-        keywords: ['whiteboard', 'brainstorming', 'planung'],
-      },
+      { tiles: ['visitenkarte'], keywords: ['visitenkarte', 'druck', 'print'] },
+      { tiles: ['plakat'], keywords: ['plakat', 'poster', 'druck', 'print'] },
+      { tiles: ['flyer'], keywords: ['flyer', 'faltblatt', 'druck', 'print'] },
     ],
   },
   {
-    id: 'web',
-    title: 'Web & Newsletter',
+    id: 'website',
+    title: 'Website',
+    columns: 1,
+    align: 'end',
+    fan: ['website'],
+    formats: [{ tiles: ['website'], keywords: ['website', 'webseite', 'homepage', 'sites'] }],
+  },
+  {
+    id: MORE_GROUP,
+    title: 'Weitere',
     columns: 2,
     align: 'end',
     fan: ['web-banner', 'newsletter-header'],
     formats: [
-      { tiles: ['newsletter-header'], detail: 'Header', keywords: ['newsletter-header', 'mail'] },
+      { tiles: ['newsletter-header'], keywords: ['newsletter-header', 'mail'] },
       {
         tiles: ['web-banner'],
-        detail: 'Banner',
         keywords: ['website-banner', 'webseite', 'header'],
       },
     ],
@@ -151,7 +163,6 @@ export interface PickerFormat {
 export interface PickerGroup {
   id: string;
   title: string;
-  detail: string;
   columns: number;
   align: 'start' | 'center' | 'end';
   fan: PickerFormat[];
@@ -186,48 +197,45 @@ export function buildFormatPicker(tiles: readonly WorkplaceTile[]): FormatPicker
   const byId = new Map(tiles.map((tile) => [tile.id, tile]));
   const placed = new Set<string>([IMPORT_TILE]);
 
-  const groups = FORMAT_GROUPS.map((group): PickerGroup => {
+  const sorted = FORMAT_GROUPS.map((group) => {
     const formats: PickerFormat[] = [];
-    const details: string[] = [];
     for (const entry of group.formats) {
       entry.tiles.forEach((id) => placed.add(id));
       const tile = entry.tiles.map((id) => byId.get(id)).find((t) => t !== undefined);
       const format = tile && toPickerFormat(tile, entry);
-      if (!format) continue;
-      formats.push(format);
-      if (entry.detail) details.push(entry.detail);
+      if (format) formats.push(format);
     }
-    return {
-      id: group.id,
-      title: group.title,
-      detail: details.join(', '),
-      columns: Math.min(group.columns, formats.length),
-      align: group.align,
-      fan: group.fan.flatMap((id) => formats.filter((f) => f.id === id)),
-      formats,
-    };
-  }).filter((group) => group.formats.length > 0);
-
+    return { group, formats };
+  });
   // A tile the server sends before this build sorts it still has to be reachable.
   const unsorted = tiles
     .filter((tile) => !placed.has(tile.id))
     .flatMap((tile) => toPickerFormat(tile) ?? []);
-  if (unsorted.length > 0) {
-    groups.push({
-      id: 'weitere',
-      title: 'Weitere',
-      detail: '',
-      columns: Math.min(3, unsorted.length),
-      align: 'end',
-      fan: unsorted.slice(0, 3),
-      formats: unsorted,
-    });
-  }
 
-  const all = groups.flatMap((group) => group.formats);
+  const groups = sorted.flatMap(({ group, formats: own }): PickerGroup[] => {
+    const formats = group.id === MORE_GROUP ? [...own, ...unsorted] : own;
+    if (formats.length === 0) return [];
+    const fan = group.fan.flatMap((id) => formats.filter((f) => f.id === id));
+    return [
+      {
+        id: group.id,
+        title: group.title,
+        columns: Math.min(
+          unsorted.length > 0 && group.id === MORE_GROUP ? 3 : group.columns,
+          formats.length
+        ),
+        align: group.align,
+        fan: fan.length > 0 ? fan : formats.slice(0, 3),
+        formats,
+      },
+    ];
+  });
+
+  // A group with one format stands open as that format already, so „Für dich" does not repeat it.
+  const folded = groups.filter((g) => g.formats.length > 1).flatMap((g) => g.formats);
   const importTile = byId.get(IMPORT_TILE);
   return {
-    forYou: FOR_YOU.flatMap((id) => all.filter((format) => format.id === id)),
+    forYou: FOR_YOU.flatMap((id) => folded.filter((format) => format.id === id)),
     groups,
     importTile: importTile ? toPickerFormat(importTile) : null,
   };

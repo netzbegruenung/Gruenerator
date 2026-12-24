@@ -29,6 +29,7 @@ import { ShareMediaModal } from '../../components/common/ShareMediaModal';
 import { useCanSeeAdminTools } from '../../config/adminToolsGate';
 import { getIcon } from '../../config/icons';
 import { CURRENT_INSTANCE } from '../../config/instance';
+import { useCanSeeSites } from '../../config/sitesGate';
 import { useOptimizedAuth } from '../../hooks/useAuth';
 import { useGridColumns } from '../../hooks/useGridColumns';
 import { webAppDocsAdapter } from '../docs/docsAdapter';
@@ -131,7 +132,11 @@ function Workplace(): JSX.Element {
   const { queue, progress, enqueue, dismiss } = useUploadQueue();
   const workplace = useWorkplaceActions();
   const canSeeAdminTools = useCanSeeAdminTools();
-  const manifest = useWorkplaceManifest({ instance: CURRENT_INSTANCE, isAdmin: canSeeAdminTools });
+  const manifest = useWorkplaceManifest({
+    instance: CURRENT_INSTANCE,
+    isAdmin: canSeeAdminTools,
+    hasSites: useCanSeeSites(),
+  });
   const picker = useMemo(() => buildFormatPicker(manifest.tiles), [manifest.tiles]);
   // A dropped PDF opens in the PDF-Editor, as on the former Office page; the rest goes into the Mediathek.
   const handleDrop = useCallback(

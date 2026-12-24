@@ -6,6 +6,8 @@ import {
   type WideFormatId,
 } from '@gruenerator/contracts';
 
+import { PRINT_PRODUCTS, type PrintProductId } from './printProducts.js';
+
 /**
  * The Workplace's format strip, shared by web and app. Which tiles a person sees
  * (admin-only pages, tools an instance switches off, what a phone can open) is
@@ -49,6 +51,8 @@ interface StudioFormatDef {
   newTitle?: string;
   /** Instance admins only for now; web's `adminToolsGate` gates the page itself. */
   adminOnly?: boolean;
+  /** Only accounts unlocked for Sites; `sitesEntitlement.ts` in the API decides. */
+  sitesOnly?: boolean;
   target: StudioFormatTarget;
 }
 
@@ -61,7 +65,21 @@ const wide = (id: WideFormatId): StudioFormatDef => ({
   target: { kind: 'canvas', format: id },
 });
 
-/** The format strip of the Workplace, in its order: designs, office, video, the wide formats. */
+/** Print is not started from an empty page: its tile opens the catalogue on that product. */
+const print = <Id extends PrintProductId>(
+  id: Id,
+  detail: string,
+  ratio: readonly [number, number]
+) =>
+  ({
+    id,
+    title: PRINT_PRODUCTS.find((product) => product.id === id)?.label ?? id,
+    detail,
+    ratio,
+    target: { kind: 'path', path: `/vorlagen?cat=print&druck=${id}`, toolId: 'vorlagen' },
+  }) as const satisfies StudioFormatDef;
+
+/** The format strip of the Workplace, in its order: designs, office, video, wide formats, print. */
 export const STUDIO_FORMATS = [
   {
     id: 'sharepic',
@@ -170,11 +188,29 @@ export const STUDIO_FORMATS = [
   wide('cover-wide'),
   wide('web-banner'),
   {
+    id: 'profilbild',
+    title: 'Profilbild',
+    detail: 'freigestellt',
+    ratio: [1, 1],
+    target: { kind: 'path', path: '/studio/profilbild' },
+  },
+  {
     id: 'sticker',
     title: 'Sticker',
     detail: 'freigestellt',
     ratio: [1, 1],
     target: { kind: 'path', path: '/studio/sticker/neu' },
+  },
+  print('visitenkarte', 'Druck', [85, 55]),
+  print('plakat', 'Druck', [70, 99]),
+  print('flyer', 'Druck', [4, 3]),
+  {
+    id: 'website',
+    title: 'Website',
+    detail: 'Sites',
+    ratio: [4, 3],
+    sitesOnly: true,
+    target: { kind: 'path', path: '/sites', toolId: 'sites' },
   },
 ] as const satisfies readonly StudioFormatDef[];
 
