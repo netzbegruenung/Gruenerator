@@ -41,7 +41,8 @@ export function injectHtmlIntoFragment(fragment: Y.XmlFragment, html: string): v
       for (const item of items) {
         if (item.isCheckbox) {
           addBlock(group, 'checkListItem', item.html, {
-            checked: item.checked ? 'true' : 'false',
+            // A boolean: the editor reads the string 'false' as ticked.
+            checked: item.checked,
           });
         } else {
           addBlock(group, 'bulletListItem', item.html, {});
@@ -134,7 +135,7 @@ function addBlock(
   group: Y.XmlElement,
   type: string,
   inlineHtml: string,
-  attrs: Record<string, string>
+  attrs: Record<string, string | boolean>
 ): void {
   const container = new Y.XmlElement('blockContainer');
   container.setAttribute('id', randomUUID());
@@ -144,7 +145,8 @@ function addBlock(
 
   const block = new Y.XmlElement(type);
   for (const [key, value] of Object.entries(attrs)) {
-    block.setAttribute(key, value);
+    // Yjs stores any JSON value; its default typing only knows strings.
+    block.setAttribute(key, value as string);
   }
   block.setAttribute('backgroundColor', 'default');
   block.setAttribute('textAlignment', 'left');

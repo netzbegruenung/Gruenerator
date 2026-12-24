@@ -32,7 +32,8 @@ Regeln:
 - content muss valides HTML sein, geeignet für einen Texteditor
 - Erlaubte HTML-Tags: h1, h2, h3, p, ul, ol, li, blockquote, strong, em, hr, br, input
 - Beginne das Dokument IMMER mit einer Überschrift als <h1> (z. B. die Schlagzeile einer Pressemitteilung). Verwende NIEMALS fettgedruckten Text (<strong>) als Ersatz für eine Überschrift
-- Für Checklisten/Todo-Listen verwende IMMER: <ul><li><input type="checkbox">Aufgabe</li></ul>
+- Für Checklisten/Todo-Listen verwende IMMER: <ul><li><input type='checkbox'>Aufgabe</li></ul>
+- HTML-Attribute IMMER in einfachen Anführungszeichen: ein doppeltes beendet den JSON-String und schneidet das Dokument ab
 - Erstelle realistische, vollständige Platzhalterinhalte (Musterstadt, Maxi Mustermensch, etc.)
 - Schreibe auf Deutsch mit geschlechtergerechter Sprache (Genderstern *)
 ${CURRENT_PRODUCT.partyMembership ? '- Orientiere dich inhaltlich an den Themen und Werten der Grünen' : '- Bleib bei dem, was die Beschreibung sagt: keine Werte, Positionen oder Schwerpunkte ergänzen, die dort nicht stehen'}
