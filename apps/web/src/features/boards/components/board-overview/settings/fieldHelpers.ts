@@ -25,6 +25,10 @@ export const HIDDEN_FIELD_IDS = new Set<string>([
   FIELD_IDS.LINKED_DOCS,
 ]);
 
+// Fields the board itself works with. By id, not by a flag: existing boards store
+// their own copy of the field definitions.
+export const SYSTEM_FIELD_IDS = new Set<string>(Object.values(FIELD_IDS));
+
 export function slug(name: string): string {
   return (
     name
@@ -40,6 +44,11 @@ export function rand(): string {
   return Math.random().toString(36).slice(2, 7);
 }
 
-export function isSystemField(field: Field): boolean {
+/** Fully locked: neither rename, options nor delete. */
+export function isLockedField(field: Field): boolean {
   return field.typeOptions.isSystem === true;
+}
+
+export function isDeletableField(field: Field): boolean {
+  return !SYSTEM_FIELD_IDS.has(field.id) && !isLockedField(field);
 }
