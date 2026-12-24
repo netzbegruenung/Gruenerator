@@ -270,9 +270,21 @@ export function setMentionInstance(instanceId: InstanceId): void {
 const mentionProduct = (): ProductDefinition =>
   getProduct(getInstance(getMentionInstance()).product);
 
-/** Lists of things only the unrestricted product has: boards, Wolke, connectors … */
+/** Lists of things only the unrestricted product has: Wolke, connectors, templates … */
 const fullProductOnly = (list: Mentionable[]): Mentionable[] =>
   mentionProduct().chatTools === null ? list : [];
+
+/** `list` where the product has the tool that serves it. */
+const withTool = (tool: string, list: Mentionable[]): Mentionable[] =>
+  isAllowed(mentionProduct().chatTools, tool) ? list : [];
+
+/** The entries that create something and live outside the intent registry. */
+export const surfaceCreationMentionables = (): Mentionable[] => [
+  ...docToolMentionables.filter((m) => m.identifier === ARTIFACT_CREATE_TOKENS.document),
+  ...withTool('create_sheet', sheetToolMentionables),
+  ...withTool('create_presentation', presentationToolMentionables),
+  ...withTool('create_board', boardToolMentionables),
+];
 
 /**
  * A restricted product's own recipes. `agentsList` leaves them out, because
@@ -1192,13 +1204,13 @@ export function getAllMentionables(): Mentionable[] {
     ...visibleNotebookMentionables(),
     ...visibleToolMentionables(),
     ...fullProductOnly(dynamicMcpServerMentionables),
-    ...fullProductOnly(boardToolMentionables),
-    ...fullProductOnly(dynamicBoardMentionables),
+    ...withTool('create_board', boardToolMentionables),
+    ...withTool('create_board', dynamicBoardMentionables),
     ...docToolMentionables,
     ...dynamicDocMentionables,
-    ...fullProductOnly(sheetToolMentionables),
-    ...fullProductOnly(dynamicSheetMentionables),
-    ...fullProductOnly(presentationToolMentionables),
+    ...withTool('create_sheet', sheetToolMentionables),
+    ...withTool('create_sheet', dynamicSheetMentionables),
+    ...withTool('create_presentation', presentationToolMentionables),
     ...documentMentionables,
     ...fullProductOnly(wolkeMentionables),
     ...fullProductOnly(connectMentionables),
@@ -1245,8 +1257,12 @@ function rebuildMentionableMap(): void {
           textformMentionables,
           dynamicUserNotebookMentionables,
           visibleToolMentionables(),
+          withTool('create_board', boardToolMentionables),
+          withTool('create_board', dynamicBoardMentionables),
           docToolMentionables,
           dynamicDocMentionables,
+          withTool('create_sheet', sheetToolMentionables),
+          withTool('create_sheet', dynamicSheetMentionables),
           documentMentionables,
           webpageMentionables,
         ];
@@ -1288,15 +1304,15 @@ export function filterMentionables(query: string): {
   connect: Mentionable[];
   vorlagen: Mentionable[];
 } {
-  const allBoards = fullProductOnly([...boardToolMentionables, ...dynamicBoardMentionables]);
+  const allBoards = withTool('create_board', [
+    ...boardToolMentionables,
+    ...dynamicBoardMentionables,
+  ]);
   const allDocs = [
     ...docToolMentionables,
     ...dynamicDocMentionables,
-    ...fullProductOnly([
-      ...sheetToolMentionables,
-      ...dynamicSheetMentionables,
-      ...presentationToolMentionables,
-    ]),
+    ...withTool('create_sheet', [...sheetToolMentionables, ...dynamicSheetMentionables]),
+    ...withTool('create_presentation', presentationToolMentionables),
   ];
   const mcpServers = fullProductOnly(dynamicMcpServerMentionables);
   const wolke = fullProductOnly(wolkeMentionables);

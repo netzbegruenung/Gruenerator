@@ -1,5 +1,5 @@
 import { getInstance } from '@gruenerator/shared/instances';
-import { getProduct } from '@gruenerator/shared/products';
+import { getProduct, isAllowed } from '@gruenerator/shared/products';
 import { matchPath } from 'react-router-dom';
 
 import { CURRENT_INSTANCE } from './instance';
@@ -8,6 +8,12 @@ export const CURRENT_PRODUCT = getProduct(getInstance(CURRENT_INSTANCE).product)
 
 /** For what only the Grünerator has and no allowlist of the registry names. */
 export const IS_GRUENERATOR = CURRENT_PRODUCT.id === 'gruenerator';
+
+/** Whether boards can hand cards to the AI agent: only where its worker runs. */
+export const HAS_BOARD_AGENT = isAllowed(CURRENT_PRODUCT.jobs, 'boardAgent');
+
+/** Whether dictation and reading aloud are served; both are billed per use. */
+export const HAS_VOICE = isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/voice');
 
 /**
  * Whether this product serves the page a link points at. Tiles, search entries,

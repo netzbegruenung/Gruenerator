@@ -49,6 +49,7 @@ import { HiOutlineArrowLeft, HiOutlineArrowPath, HiOutlineTrash, HiPlus } from '
 
 import { roleHasSidebarShortcut } from '../../../components/layout/Sidebar/roleShortcuts';
 import { CURRENT_INSTANCE } from '../../../config/instance';
+import { IS_GRUENERATOR } from '../../../config/product';
 import { QUERY_KEYS } from '../../../features/auth/hooks/useProfileData';
 import { profileApiService, type Profile } from '../../../features/auth/services/profileApiService';
 import { useAuthStore } from '../../../stores/authStore';
@@ -853,7 +854,9 @@ export default function RolesSection() {
                 <Input
                   value={wizCustomRolle}
                   onChange={(e) => setWizCustomRolle(e.target.value)}
-                  placeholder="z.B. Fraktionsgeschäftsführer*in"
+                  placeholder={
+                    IS_GRUENERATOR ? 'z.B. Fraktionsgeschäftsführer*in' : 'z.B. Geschäftsführer*in'
+                  }
                   className="flex-1"
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') handleWizCustomRolleSubmit();
@@ -893,7 +896,7 @@ export default function RolesSection() {
               onChange={(e) => setWizInstructions(e.target.value)}
               className="w-full rounded-lg border border-grey-500 bg-input-bg p-md text-sm leading-relaxed text-foreground resize-vertical placeholder:text-grey-400 focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 dark:border-grey-500"
               rows={4}
-              placeholder="z.B. Schreibe Pressemitteilungen immer mit Zitat des Fraktionsvorsitzenden."
+              placeholder={`z.B. Schreibe Pressemitteilungen immer mit Zitat ${IS_GRUENERATOR ? 'des Fraktionsvorsitzenden' : 'aus dem Vorstand'}.`}
               ref={instructionsRef}
             />
             {wizAngebot && (

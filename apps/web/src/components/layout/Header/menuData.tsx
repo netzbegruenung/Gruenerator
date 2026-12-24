@@ -132,9 +132,9 @@ export const getDirectMenuItems = ({
       id: 'dokumente',
       path: '/docs',
       title: 'Dokumente',
-      description: 'Deine Dokumente',
+      description: 'Dokumente, Tabellen und Boards',
       icon: getIcon('navigation', 'desk'),
-      activePaths: ['/docs', '/office', '/document'],
+      activePaths: ['/docs', '/office', '/document', '/boards'],
     },
     {
       id: 'notebooks',

@@ -274,7 +274,7 @@ export default memo(function MemoriesSection() {
               placeholder={
                 newKind === 'anweisung'
                   ? 'z.B. „Immer in der Sie-Form schreiben."'
-                  : 'z.B. „Ich bin Kreisverbandsvorstand in Berlin-Mitte."'
+                  : `z.B. „Ich bin ${IS_GRUENERATOR ? 'Kreisverbandsvorstand' : 'im Vereinsvorstand'} in Berlin-Mitte."`
               }
               aria-label="Neue Erinnerung"
               className={memoryTextareaClass}

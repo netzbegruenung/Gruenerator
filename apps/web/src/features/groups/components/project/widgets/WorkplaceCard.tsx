@@ -3,6 +3,7 @@ import { cn, useContainerWidth } from '@gruenerator/ui';
 import { useContext, useId, useRef, useState } from 'react';
 import { PiCaretDown, PiSquaresFour } from 'react-icons/pi';
 
+import { IS_GRUENERATOR } from '../../../../../config/product';
 import { ProjectAddMenu } from '../../ProjectAddMenu';
 import {
   PROJECT_LIST_FRAME,
@@ -21,7 +22,7 @@ const TILE_MIN = 150;
 const MAX_PER_ROW = 5;
 const EXPANDED_ROWS = 3;
 const GAP = 16;
-const EMPTY = 'Docs, Sheets, Boards, Sharepics und Videos, an denen ihr gemeinsam arbeitet.';
+const EMPTY = `Docs, Sheets${IS_GRUENERATOR ? ', Boards, Sharepics und Videos' : ' und Boards'}, an denen ihr gemeinsam arbeitet.`;
 
 /**
  * Widget „Workplace": das gemeinsam Erstellte als Kacheln. Eine Reihe, links mit

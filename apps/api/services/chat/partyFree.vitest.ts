@@ -36,11 +36,14 @@ const { createSourceRegistry } =
   await import('../../routes/chat/services/agenticLoop/sourceRegistry.js');
 const { buildToolUsageBlock } =
   await import('../../routes/chat/services/agenticLoop/toolUsageBlock.js');
-const { getInternalSkillPrompt } = await import('../skills/internalPrompts.js');
+const { getInternalAgentPrompt, getInternalSkillPrompt } =
+  await import('../skills/internalPrompts.js');
 const { buildProductKnowledgeBlock } = await import('./productKnowledge.js');
 const { buildGlossaryDefinitionsNote, buildGlossaryVocabularyNote } =
   await import('./productGlossary.js');
 const { DOCUMENT_GENERATION_PROMPT } = await import('../docs/DocGenerationService.js');
+const { SHEET_GENERATION_PROMPT } = await import('../sheets/SheetGenerationService.js');
+const { BOARD_GENERATION_PROMPT } = await import('../boards/BoardService.js');
 const { CHAT_SYSTEM } = await import('../memory/memoryImport.js');
 const { REVIEW_SYSTEM } = await import('../memory/memoryReview.js');
 const { productVoice } = await import('./productVoice.js');
@@ -229,8 +232,14 @@ describe.each(['de-DE', 'de-AT'] as const)('%s is party-free', (locale) => {
     expect(partyLines(JSON.stringify(prompts, null, 1))).toEqual([]);
   });
 
-  it('document and memory prompts', () => {
-    const prompts = [DOCUMENT_GENERATION_PROMPT, CHAT_SYSTEM, REVIEW_SYSTEM];
+  it('artefact and memory prompts', () => {
+    const prompts = [
+      DOCUMENT_GENERATION_PROMPT,
+      SHEET_GENERATION_PROMPT,
+      BOARD_GENERATION_PROMPT,
+      CHAT_SYSTEM,
+      REVIEW_SYSTEM,
+    ];
     expect(partyLines(prompts.join('\n'))).toEqual([]);
   });
 
@@ -243,8 +252,11 @@ describe.each(['de-DE', 'de-AT'] as const)('%s is party-free', (locale) => {
     expect(partyLines(block)).toEqual([]);
   });
 
-  it('agent role', async () => {
-    const agent = await getAgent('gruenerator-universal');
+  it.each(CURRENT_PRODUCT.agentIds ?? [])('agent role %s', async (id) => {
+    const agent = await getAgent(id);
+    // Without a file in the content directory a generic role steps in.
+    expect(getInternalAgentPrompt(id)).toBeTruthy();
+    expect(agent?.systemRole).toBe(getInternalAgentPrompt(id));
     const { identifier: _identifier, ...shown } = agent ?? { identifier: '' };
     expect(partyLines(JSON.stringify(shown, null, 1))).toEqual([]);
   });

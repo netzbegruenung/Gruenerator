@@ -56,7 +56,7 @@ import { ProjectWidget, type ProjectWidgetData } from './widgets/ProjectWidget';
 import { useProjectWidgetLayout } from './widgets/useProjectWidgetLayout';
 import { WidgetBoard } from './widgets/WidgetBoard';
 
-const GRUENERATOR_WIDGETS: ReadonlySet<string> = new Set(['aufgaben', 'wiederkehrend', 'cloud']);
+const GRUENERATOR_WIDGETS: ReadonlySet<string> = new Set(['wiederkehrend', 'cloud']);
 
 export interface GroupInfo {
   id?: string;
@@ -191,8 +191,7 @@ const ProjectPage = memo(
     const austauschEnabled = info?.austausch_enabled !== false;
     const hasAustausch =
       isSystem || (austauschEnabled && hasOthers) || hasAustauschContent(feedItems);
-    const hasBoards = IS_GRUENERATOR && !isSystem;
-    const taskBoard = useGroupTaskBoard(hasBoards ? groupId : null);
+    const taskBoard = useGroupTaskBoard(isSystem ? null : groupId);
     const boardId = taskBoard.data?.board?.id ?? null;
     const hasRecurring = useScheduledTasksEnabled();
     const groupLinks = info?.links ?? [];
@@ -268,7 +267,7 @@ const ProjectPage = memo(
     // ein direkter Link zeigt sonst kurz die Übersicht.
     const { view, filter, openView, setFilter } = useProjectView({
       austausch: hasAustausch || isLoadingMembers || isLoadingSharedContent,
-      aufgaben: hasBoards && (boardId !== null || taskBoard.isPending),
+      aufgaben: !isSystem && (boardId !== null || taskBoard.isPending),
     });
     const goHome = () => openView('uebersicht');
     const read = useProjectReadState({

@@ -33,6 +33,7 @@ import {
 } from '@gruenerator/contracts';
 import * as Y from 'yjs';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { collaborative_documents_init } from '../../database/schema/collaborative.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
@@ -44,7 +45,7 @@ const log = createLogger('SheetGeneration');
 
 const SHEETS_SUBTYPE = 'sheets';
 
-export const SHEET_GENERATION_PROMPT = `Du bist ein Tabellen-Assistent für die Grünen. Erstelle eine vollständige Tabelle (Spreadsheet) basierend auf der Beschreibung.
+export const SHEET_GENERATION_PROMPT = `Du bist ein Tabellen-Assistent ${CURRENT_PRODUCT.partyMembership ? 'für die Grünen' : 'für Vereine, Verbände und gemeinnützige Organisationen'}. Erstelle eine vollständige Tabelle (Spreadsheet) basierend auf der Beschreibung.
 
 Antworte NUR mit einem JSON-Objekt in exakt diesem Format:
 {

@@ -86,7 +86,7 @@ import { useBeforeUnload, useNavigate, useParams, useSearchParams } from 'react-
 
 import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars';
 import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
-import { productPath } from '../../config/product';
+import { HAS_VOICE, productPath } from '../../config/product';
 import { useCanSeeSites } from '../../config/sitesGate';
 import { useAuth } from '../../hooks/useAuth';
 import { useCollaborationConfig } from '../../hooks/useCollaborationConfig';
@@ -956,7 +956,7 @@ function EditorContent() {
       {isEditable && editor && nativeDictation && (
         <DictationPill dictating={nativeDictation.listening} onToggle={nativeDictation.toggle} />
       )}
-      {isEditable && editor && !nativeDictation && !hasNativeHost() && (
+      {HAS_VOICE && isEditable && editor && !nativeDictation && !hasNativeHost() && (
         <BrowserDictationPill editor={editor} />
       )}
       {!isGuest && canEdit && (

@@ -6,8 +6,8 @@ import { createSlideDeck } from '../docs/createSlideDeck';
 
 export type NewInProjectKind = 'doc' | 'sheet' | 'pres' | 'board' | 'sharepic' | 'video';
 
-// Outside the Grünerator only what opens in the document editor can be created.
-const offered = (kind: NewInProjectKind) => IS_GRUENERATOR || kind === 'doc' || kind === 'sheet';
+const offered = (kind: NewInProjectKind) =>
+  IS_GRUENERATOR || kind === 'doc' || kind === 'sheet' || kind === 'board';
 
 export const NEW_IN_PROJECT: { kind: NewInProjectKind; label: string }[] = (
   [

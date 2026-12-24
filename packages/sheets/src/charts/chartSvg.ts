@@ -1,4 +1,5 @@
 import { type SheetChartData } from '../ai/buildChartData.js';
+import { chartColors } from '../lib/brandColors.js';
 
 /**
  * Draws a chart as a self-contained SVG string. The sheet inserts charts as
@@ -16,8 +17,7 @@ export interface ChartSize {
 /** Default chart size in CSS px (the image is rasterised at 2×). */
 export const CHART_SIZE: ChartSize = { width: 480, height: 320 };
 
-/** Grünerator brand palette (same order as SheetChartFloat / packages/ui chart.tsx). */
-const COLORS = ['#005538', '#57ab27', '#8AC9B0', '#46962b', '#e6007e', '#f5a623', '#2b6cb0'];
+const COLORS = chartColors();
 
 /** System font only: an SVG drawn as an image cannot load web fonts. */
 const FONT = 'Arial, Helvetica, sans-serif';

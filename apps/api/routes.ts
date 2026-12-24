@@ -3,6 +3,7 @@
  * Central routing setup for all API endpoints
  */
 
+import { isAllowed } from '@gruenerator/shared/products';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 
 import { env } from './config/env.js';
@@ -1154,9 +1155,10 @@ export async function setupRoutes(app: Application): Promise<void> {
     ],
     requireAiConsent
   );
+  meterAi('/api/boards/generate');
   mountBoardsContractRouter(app);
   mountBoardCommentsContractRouter(app);
-  mountBoardAgentContractRouter(app);
+  if (isAllowed(CURRENT_PRODUCT.jobs, 'boardAgent')) mountBoardAgentContractRouter(app);
   mountBoardActivityContractRouter(app);
   mountBoardSubscriptionsContractRouter(app);
   mountBoardSchedulesContractRouter(app);
@@ -1168,6 +1170,7 @@ export async function setupRoutes(app: Application): Promise<void> {
   // Sheets (Univer): only the AI planning route — CRUD/share run via /api/docs/*.
   app.use('/api/sheets', requireAuth, authenticatedReadLimiter);
   app.use('/api/sheets/:id/ai', requireAiConsent);
+  meterAi('/api/sheets/:id/ai');
   mountSheetsContractRouter(app);
   // Presentations (reveal.js): AI planning route + PPTX export — CRUD/share via /api/docs/*.
   app.use('/api/presentations', requireAuth, authenticatedReadLimiter);

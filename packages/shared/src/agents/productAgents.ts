@@ -26,8 +26,28 @@ const GREENDESK_UNIVERSAL: Partial<Agent> = {
   author: 'Greendesk',
 };
 
+/** The editor agents keep their title and tools; their examples name the party. */
+const GREENDESK_EDITOR: Partial<Agent> = {
+  plugins: [],
+  localized: {},
+  fewShotExamples: [],
+  author: 'Greendesk',
+};
+
+const GREENDESK_AGENTS: Readonly<Record<string, Partial<Agent>>> = {
+  'gruenerator-universal': GREENDESK_UNIVERSAL,
+  'gruenerator-docs-editor': {
+    ...GREENDESK_EDITOR,
+    openingQuestions: [
+      'Fass das Dokument kurz zusammen',
+      'Was haben wir hier konkret beschlossen?',
+      'Kürze den ersten Absatz',
+    ],
+  },
+  'gruenerator-sheets-editor': GREENDESK_EDITOR,
+  'gruenerator-boards-editor': GREENDESK_EDITOR,
+};
+
 export function agentForProduct<T extends Agent>(agent: T, productId: ProductId): T {
-  return productId === 'greendesk' && agent.identifier === 'gruenerator-universal'
-    ? { ...agent, ...GREENDESK_UNIVERSAL }
-    : agent;
+  return productId === 'greendesk' ? { ...agent, ...GREENDESK_AGENTS[agent.identifier] } : agent;
 }

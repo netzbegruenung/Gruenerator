@@ -14,7 +14,7 @@
  * undefined at module-init time.
  */
 import { DEFAULT_INSTANCE_ID, getInstance, type InstanceId } from '@gruenerator/shared/instances';
-import { getProduct } from '@gruenerator/shared/products';
+import { getProduct, isAllowed } from '@gruenerator/shared/products';
 
 let mentionInstance: InstanceId = DEFAULT_INSTANCE_ID;
 
@@ -40,8 +40,12 @@ export function getMessageInputLabel(): string {
   return `Nachricht an ${product.id === 'gruenerator' ? 'den Grünerator' : product.name}`;
 }
 
-/** Dictation needs the voice API, which not every product serves. */
-export function hasDictation(): boolean {
-  const { apiPrefixes } = currentProduct();
-  return apiPrefixes === null || apiPrefixes.includes('/api/voice');
+/** Dictation and reading aloud need the voice API, which not every product serves. */
+export function hasVoiceApi(): boolean {
+  return isAllowed(currentProduct().apiPrefixes, '/api/voice');
+}
+
+/** Whether files can come from a connected cloud. */
+export function hasCloudFiles(): boolean {
+  return isAllowed(currentProduct().apiPrefixes, '/api/nextcloud');
 }

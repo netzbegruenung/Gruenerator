@@ -1026,9 +1026,12 @@ async function startWorker(): Promise<void> {
 
   // Attach realtime voice WebSocket handler
   try {
-    const { attachRealtimeWebSocket } = await import('./routes/voice/realtimeHandler.js');
-    attachRealtimeWebSocket(server);
-    log.debug('Realtime voice WebSocket handler attached');
+    // An upgrade never passes the product gate, which is Express middleware.
+    if (isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/voice')) {
+      const { attachRealtimeWebSocket } = await import('./routes/voice/realtimeHandler.js');
+      attachRealtimeWebSocket(server);
+      log.debug('Realtime voice WebSocket handler attached');
+    }
   } catch (error) {
     log.warn(`Realtime voice WebSocket init failed: ${(error as Error).message}`);
   }

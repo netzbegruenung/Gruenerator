@@ -31,7 +31,7 @@ const PLACEHOLDERS_SHORT = ['Projekt anlegen …', 'Projekt suchen …'];
 
 function ProjektIcon() {
   return (
-    <span className="flex h-[26px] w-[26px] flex-none items-center justify-center rounded-lg bg-[#D6EBE8] text-[#12504A] dark:bg-[#112423] dark:text-[#9AD6CF]">
+    <span className="flex h-[26px] w-[26px] flex-none items-center justify-center rounded-lg bg-[var(--projekte-icon-bg,#D6EBE8)] text-[var(--projekte-icon,#12504A)] dark:bg-[var(--projekte-icon-bg,#112423)] dark:text-[var(--projekte-icon,#9AD6CF)]">
       <LuFolderCog className="h-[15px] w-[15px]" />
     </span>
   );
@@ -78,7 +78,7 @@ export function ProjekteComposer({ projekte, isCreating, onCreate }: ProjekteCom
       <div className="flex w-full min-w-0 items-center gap-3">
         <ProjektIcon />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium text-[#22382E] dark:text-foreground">
+          <div className="truncate text-sm font-medium text-[var(--projekte-text,#22382E)] dark:text-foreground">
             {s.name}
           </div>
           <div className="text-xs text-muted-brand">Projekt öffnen</div>
@@ -96,7 +96,7 @@ export function ProjekteComposer({ projekte, isCreating, onCreate }: ProjekteCom
             <div className="flex w-full min-w-0 items-center gap-3">
               <ProjektIcon />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold text-[#22382E] dark:text-foreground">
+                <div className="truncate text-sm font-semibold text-[var(--projekte-text,#22382E)] dark:text-foreground">
                   {`„${query}" als Projekt erstellen`}
                 </div>
                 <div className="text-xs text-muted-brand">Allein oder mit anderen</div>
@@ -136,7 +136,7 @@ export function ProjekteComposer({ projekte, isCreating, onCreate }: ProjekteCom
 
   return (
     <div className="relative mx-auto mt-10 w-full max-w-[760px]">
-      <div className="flex items-center gap-3 rounded-full border border-[#DFE8E2] bg-white py-[9px] pl-[22px] pr-[9px] shadow-[0_4px_22px_rgba(31,63,51,.07)] transition-colors focus-within:border-grey-400 max-sm:gap-2 max-sm:pl-4 dark:border-grey-700 dark:bg-grey-800 dark:focus-within:border-grey-500">
+      <div className="flex items-center gap-3 rounded-full border border-[var(--projekte-border,#DFE8E2)] bg-white py-[9px] pl-[22px] pr-[9px] shadow-[0_4px_22px_rgb(var(--projekte-shadow,31_63_51)/.07)] transition-colors focus-within:border-grey-400 max-sm:gap-2 max-sm:pl-4 dark:border-grey-700 dark:bg-grey-800 dark:focus-within:border-grey-500">
         <div className="relative min-w-0 flex-1">
           {query.length === 0 && (
             <TypingAnimation
@@ -162,7 +162,7 @@ export function ProjekteComposer({ projekte, isCreating, onCreate }: ProjekteCom
             }}
             onKeyDown={onKeyDown}
             aria-label="Projekt erstellen oder suchen"
-            className="w-full min-w-0 border-0 bg-transparent py-[9px] text-base text-[#22382E] outline-none placeholder:text-muted-brand dark:text-foreground"
+            className="w-full min-w-0 border-0 bg-transparent py-[9px] text-base text-[var(--projekte-text,#22382E)] outline-none placeholder:text-muted-brand dark:text-foreground"
           />
         </div>
 
@@ -172,7 +172,7 @@ export function ProjekteComposer({ projekte, isCreating, onCreate }: ProjekteCom
           onClick={submit}
           disabled={!selectedOption || isCreating}
           aria-label="Auswahl bestätigen"
-          className="flex h-[42px] w-[42px] flex-none items-center justify-center rounded-full bg-[#4C8A6E] text-white transition-[background,transform] hover:bg-[#3E7A5F] active:scale-95 disabled:opacity-50"
+          className="flex h-[42px] w-[42px] flex-none items-center justify-center rounded-full bg-[var(--projekte-accent,#4C8A6E)] text-white transition-[background,transform] hover:bg-[var(--projekte-accent-hover,#3E7A5F)] active:scale-95 disabled:opacity-50"
         >
           {isCreating ? (
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
@@ -196,7 +196,7 @@ export function ProjekteComposer({ projekte, isCreating, onCreate }: ProjekteCom
       {showDropdown && (
         // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- onMouseDown only preserves focus for the click below; the options themselves are real buttons
         <div
-          className="absolute left-0 right-0 top-full z-20 mt-2 max-h-[360px] overflow-y-auto overflow-x-hidden rounded-2xl border border-[#E1E9E4] bg-white p-1.5 shadow-[0_20px_50px_rgba(31,63,51,.18)] dark:border-grey-700 dark:bg-grey-800"
+          className="absolute left-0 right-0 top-full z-20 mt-2 max-h-[360px] overflow-y-auto overflow-x-hidden rounded-2xl border border-[var(--projekte-border,#E1E9E4)] bg-white p-1.5 shadow-[0_20px_50px_rgb(var(--projekte-shadow,31_63_51)/.18)] dark:border-grey-700 dark:bg-grey-800"
           onMouseDown={(e) => {
             e.preventDefault();
             if (blurTimer.current) clearTimeout(blurTimer.current);
@@ -215,8 +215,8 @@ export function ProjekteComposer({ projekte, isCreating, onCreate }: ProjekteCom
               onClick={opt.onSelect}
               className={`flex w-full min-w-0 items-center rounded-xl px-3 py-2.5 text-left transition-colors ${
                 i === selected
-                  ? 'bg-[#F2F6F3] dark:bg-grey-700/60'
-                  : 'hover:bg-[#F2F6F3] dark:hover:bg-grey-700/60'
+                  ? 'bg-[var(--projekte-hover,#F2F6F3)] dark:bg-grey-700/60'
+                  : 'hover:bg-[var(--projekte-hover,#F2F6F3)] dark:hover:bg-grey-700/60'
               }`}
             >
               {opt.render()}

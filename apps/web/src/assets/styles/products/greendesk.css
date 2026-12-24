@@ -41,6 +41,16 @@
   --color-background-dark-val: var(--primary-900);
   --color-muted-brand-val: #66747f;
   --color-ring-val: var(--primary-500);
+
+  /* Project search on /projekte, which falls back to green literals. */
+  --projekte-icon-bg: var(--primary-100);
+  --projekte-icon: var(--primary-700);
+  --projekte-text: var(--secondary-900);
+  --projekte-accent: var(--primary-600);
+  --projekte-accent-hover: var(--primary-700);
+  --projekte-border: var(--secondary-100);
+  --projekte-hover: var(--secondary-50);
+  --projekte-shadow: 18 52 77;
 }
 
 /* Both dark paths, as in variables.css. */
@@ -49,6 +59,8 @@
   --color-background-secondary-val: var(--dark-elevation-1);
   --color-muted-brand-val: #9aa8b4;
   --color-ring-val: var(--primary-400);
+  --projekte-icon-bg: var(--primary-950);
+  --projekte-icon: var(--primary-300);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -57,5 +69,7 @@
     --color-background-secondary-val: var(--dark-elevation-1);
     --color-muted-brand-val: #9aa8b4;
     --color-ring-val: var(--primary-400);
+    --projekte-icon-bg: var(--primary-950);
+    --projekte-icon: var(--primary-300);
   }
 }

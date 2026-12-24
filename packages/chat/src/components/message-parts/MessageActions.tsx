@@ -65,6 +65,7 @@ import { useRegenerateMessage } from '../../hooks/useRegenerateMessage';
 import { notifyCloudExportResult, uploadToCloud } from '../../lib/cloudExport';
 import { notifyConnectorSendResult, sendToConnector } from '../../lib/connectorSend';
 import { downloadBlob } from '../../lib/downloadBlob';
+import { hasVoiceApi } from '../../lib/instanceState';
 import {
   buildDocumentActions,
   canCreateExplainable,
@@ -515,7 +516,7 @@ export const MessageActions = memo(function MessageActions({
           to={<Check className="h-4 w-4" />}
         />
       </button>
-      <MessageTTSButton content={content} />
+      {hasVoiceApi() && <MessageTTSButton content={content} />}
       {/*
         One document button, four destinations. Download and "im Editor
         bearbeiten" used to be two glyphs side by side, which left no room for

@@ -4,6 +4,8 @@ import { Button, Dialog, DialogFooter, Textarea } from '@gruenerator/ui';
 import { useState } from 'react';
 import { PiSlidersHorizontal } from 'react-icons/pi';
 
+import { IS_GRUENERATOR } from '../../../config/product';
+
 import { ProjectDialogFrame } from './project/dialogs/ProjectDialogFrame';
 import { ProjectSummaryRow } from './project/widgets/ProjectSummaryRow';
 import { PROJECT_CARD_ACTION } from './ProjectCardHeader';
@@ -80,7 +82,7 @@ export function ProjectInstructionsCard({
                 rows={8}
                 maxLength={GROUP_INSTRUCTIONS_MAX}
                 aria-label="Anweisungen für Chats in diesem Projekt"
-                placeholder="Zum Beispiel: Schreibe im Du, in kurzen Sätzen, für Neumitglieder im Ortsverband."
+                placeholder={`Zum Beispiel: Schreibe im Du, in kurzen Sätzen, für Neumitglieder${IS_GRUENERATOR ? ' im Ortsverband' : ''}.`}
                 disabled={save.isPending}
               />
               <p className="m-0 text-right text-sm text-muted-foreground">

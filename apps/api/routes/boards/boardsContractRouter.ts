@@ -16,8 +16,10 @@ import {
   type BoardDocument,
   type BoardState,
 } from '@gruenerator/contracts';
+import { isAllowed } from '@gruenerator/shared/products';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { aiText } from '../../services/ai/generate.js';
 import {
@@ -203,6 +205,10 @@ export const boardsContractRouter = s.router(boardsContract, {
       }
 
       const members = await listAssignableMembers(id);
+
+      if (!isAllowed(CURRENT_PRODUCT.jobs, 'boardAgent')) {
+        return { status: 200 as const, body: members };
+      }
 
       // Surface the async agent first so it's easy to delegate a task to it.
       const withBot = [

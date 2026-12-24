@@ -340,6 +340,7 @@ const HIDDEN_FROM_PREFS: ReadonlySet<NotificationType> = new Set<NotificationTyp
 const OTHER_PRODUCT_GROUPS: ReadonlySet<NotificationGroup> = new Set<NotificationGroup>([
   'documents',
   'groups',
+  'board',
 ]);
 
 /** Raw types grouped by category, in group order, for the expert table. */
@@ -351,7 +352,7 @@ export function getRawTypesByGroup(): {
   const byGroup = new Map<NotificationGroup, NotificationType[]>();
   for (const [type, meta] of Object.entries(RAW_TYPE_META) as [NotificationType, RawTypeMeta][]) {
     if (HIDDEN_FROM_PREFS.has(type)) continue;
-    // Boards, automations and the other system messages are Grünerator features.
+    // Automations and the other system messages are Grünerator features.
     if (!IS_GRUENERATOR && !OTHER_PRODUCT_GROUPS.has(meta.group) && type !== 'support_reply') {
       continue;
     }

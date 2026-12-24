@@ -73,7 +73,7 @@ Single workspace: `pnpm --filter @gruenerator/api test`, `pnpm --filter @gruener
 
 ### Produkte: Grünerator und Greendesk
 
-**Ein Repo, zwei Produkte.** „Greendesk“ ist der Grünerator ohne Parteibezug, für NGOs und Verbände (Chat, Dokumente, Projekte, Notebooks; eine gemeinsame Instanz, in der sich alle selbst anmelden). Was ein Produkt ausliefert, steht an genau einer Stelle: `packages/shared/src/products/index.ts`. Jede Instanz (`shared/instances`) gehört zu einem Produkt.
+**Ein Repo, zwei Produkte.** „Greendesk“ ist der Grünerator ohne Parteibezug, für NGOs und Verbände (Chat, Dokumente, Tabellen, Boards, Projekte, Notebooks; noch nicht: Sharepics, Präsentationen, Sprache, Konnektoren, Cloud, KI-Spalten in Boards; eine gemeinsame Instanz, in der sich alle selbst anmelden). Was ein Produkt ausliefert, steht an genau einer Stelle: `packages/shared/src/products/index.ts`. Jede Instanz (`shared/instances`) gehört zu einem Produkt.
 
 - **Freigabelisten, keine Sperrlisten.** `null` heißt „keine Einschränkung“ (Grünerator), Greendesk nennt jeden API-Präfix, Webpfad, Job, Intent und jedes Chat-Werkzeug, das es führt. Neues ist dort also erst einmal nicht da. Wer es dort haben will, trägt es ein.
 - **Gelesen** wird das Produkt über `CURRENT_PRODUCT` (`apps/api/config/product.ts` aus `PRODUCT`, `apps/web/src/config/product.ts` aus der Instanz), im Chat-Paket über `lib/instanceState.ts`. Verzweigt wird nach Eigenschaft (`partyMembership`, `publicContent`, `metered`), nicht nach der Produkt-Id.

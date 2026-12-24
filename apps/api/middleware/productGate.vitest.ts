@@ -31,7 +31,7 @@ async function get(product: ProductId, url: string): Promise<{ status: number; b
 }
 
 describe('createProductGate', () => {
-  it.each(['/api/docs', '/api/docs/abc', '/api/auth/groups', '/health'])(
+  it.each(['/api/docs', '/api/docs/abc', '/api/auth/groups', '/api/boards/public/x', '/health'])(
     'passes %s',
     async (url) => {
       expect((await get('greendesk', url)).status).toBe(200);
@@ -42,6 +42,8 @@ describe('createProductGate', () => {
     '/api/sites',
     '/API/Sites',
     '/api/docsx',
+    '/api/board-schedules/x',
+    '/api/voice/tts/stream',
     '/api/auth/admin/users',
     '/api/mcp-server',
     '/.well-known/oauth-authorization-server',

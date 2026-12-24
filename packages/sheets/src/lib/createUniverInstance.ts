@@ -26,6 +26,7 @@ import { UniverSheetsCrosshairHighlightPlugin } from '@univerjs/sheets-crosshair
 import '@univerjs/sheets-crosshair-highlight/facade';
 import UniverSheetsCrosshairHighlightDeDE from '@univerjs/sheets-crosshair-highlight/locale/de-DE';
 
+import { sheetTheme } from './brandColors.js';
 import { gruenatorUniverTheme } from './univerTheme.js';
 
 import type { FUniver, Univer } from '@univerjs/presets';
@@ -131,7 +132,7 @@ export function createUniverInstance({
         UniverSheetsCrosshairHighlightDeDE
       ),
     },
-    theme: gruenatorUniverTheme,
+    theme: sheetTheme(gruenatorUniverTheme),
     darkMode,
     presets: [
       UniverSheetsCorePreset({
