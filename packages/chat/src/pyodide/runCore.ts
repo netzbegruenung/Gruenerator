@@ -20,7 +20,10 @@ import type { CodeExecutionResult, PythonFile } from '../stores/chatConfigStore'
 // the no-unsafe-* lint rules. One boundary cast at the caller keeps call
 // sites typed.
 export interface PyRuntime {
-  loadPackage(names: string[]): Promise<unknown>;
+  loadPackage(
+    names: string[],
+    options?: { checkIntegrity: true; errorCallback: (message: string) => void }
+  ): Promise<unknown>;
   FS: { writeFile(path: string, data: Uint8Array): void };
   setStdout(opts: { batched: (s: string) => void }): void;
   setStderr(opts: { batched: (s: string) => void }): void;
@@ -53,6 +56,26 @@ export interface RunCoreOptions {
 // recreated runtime (e.g. after a timeout kill) installs them again.
 const installedEnginesByRuntime = new WeakMap<PyRuntime, Set<SpreadsheetEngine>>();
 
+// Pyodide resolves loadPackage() even when a download failed and only reports it,
+// so the run would die later on a misleading ModuleNotFoundError.
+async function loadPackages(py: PyRuntime, names: string[]): Promise<void> {
+  const failed: string[] = [];
+  await py.loadPackage(names, {
+    // The default only without an options object. Leaving it out here would load
+    // the wheels without checking them against the lock file.
+    checkIntegrity: true,
+    errorCallback: (message) => {
+      const name = /^The following error occurred while loading (.+):$/.exec(message)?.[1];
+      if (name) failed.push(name);
+    },
+  });
+  if (failed.length) {
+    throw new Error(
+      `Python-Pakete konnten nicht geladen werden (${failed.join(', ')}). Prüfe die Internetverbindung und ob ein Update bereitsteht.`
+    );
+  }
+}
+
 async function ensureSpreadsheetEngine(
   py: PyRuntime,
   engine: SpreadsheetEngine,
@@ -65,7 +88,7 @@ async function ensureSpreadsheetEngine(
   }
   if (installed.has(engine)) return;
   opts.onProgress?.('Tabellen-Unterstützung wird geladen …');
-  await py.loadPackage(['micropip']);
+  await loadPackages(py, ['micropip']);
   const wheels = ENGINE_WHEEL_FILES[engine].map((f) => `'${opts.resolveWheelUrl(f)}'`).join(',');
   await py.runPythonAsync(`import micropip\nawait micropip.install([${wheels}], deps=False)`);
   installed.add(engine);
@@ -269,7 +292,7 @@ export async function runPythonCore(
     if (/\bopenpyxl\b/.test(code) && !packages.includes('pillow')) packages.push('pillow');
     if (packages.length) {
       opts.onProgress?.('Pakete werden geladen …');
-      await py.loadPackage(packages);
+      await loadPackages(py, packages);
     }
 
     // Spreadsheet engines are loadPackage-incompatible → install via micropip

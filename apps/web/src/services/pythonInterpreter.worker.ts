@@ -3,8 +3,9 @@
  * Pyodide worker — runs LLM-generated Python (pandas/matplotlib) off the main
  * thread. Loads the runtime + wheels lazily from the self-hosted /pyodide/
  * directory (see scripts/setup-pyodide.mjs), so nothing is fetched from a CDN.
+ * The desktop app carries the runtime and loads the wheels from our web server.
  *
- * Protocol: main thread posts { id, code, files }; worker replies
+ * Protocol: main thread posts { id, code, files, packageBaseUrl }; worker replies
  * { id, progress } (zero or more) then exactly one { id, result }.
  *
  * The actual run logic (sanitize → packages → engines → harness) lives in
@@ -42,29 +43,34 @@ interface RunMessage {
   id: number;
   code: string;
   files: PythonFile[];
+  /** Absolute URL of the directory with the wheels of pyodide-lock.json. */
+  packageBaseUrl: string;
 }
 
 let pyodidePromise: Promise<PyRuntime> | null = null;
 
 // Loads only the Pyodide core (no packages) — packages are loaded per run.
-function getPyodide(onProgress: (msg: string) => void): Promise<PyRuntime> {
+function getPyodide(packageBaseUrl: string, onProgress: (msg: string) => void): Promise<PyRuntime> {
   if (!pyodidePromise) {
     pyodidePromise = (async () => {
       onProgress('Python-Laufzeit wird geladen …');
-      return (await loadPyodide({ indexURL: '/pyodide/' })) as unknown as PyRuntime;
+      return (await loadPyodide({
+        indexURL: '/pyodide/',
+        packageBaseUrl,
+      })) as unknown as PyRuntime;
     })();
   }
   return pyodidePromise;
 }
 
 self.onmessage = async (event: MessageEvent<RunMessage>) => {
-  const { id, code, files } = event.data;
+  const { id, code, files, packageBaseUrl } = event.data;
   const post = (msg: Record<string, unknown>) =>
     (self as DedicatedWorkerGlobalScope).postMessage({ id, ...msg });
   const onProgress = (message: string) => post({ progress: message });
 
   try {
-    const py = await getPyodide(onProgress);
+    const py = await getPyodide(packageBaseUrl, onProgress);
     const result = await runPythonCore(py, code, files ?? [], {
       onProgress,
       resolveWheelUrl: (fileName) => `/pyodide/${fileName}`,
