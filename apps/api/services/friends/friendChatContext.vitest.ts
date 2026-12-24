@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../database/services/PostgresService.js', () => ({ getPostgresInstance: vi.fn() }));
+const listMyOpenCards = vi.hoisted(() => vi.fn());
 
-import { formatFriendContext } from './friendChatContext.js';
+vi.mock('../../database/services/PostgresService.js', () => ({ getPostgresInstance: vi.fn() }));
+vi.mock('../boards/myOpenCards.js', () => ({ listMyOpenCards }));
+
+import { formatFriendContext, loadFriendChatContext } from './friendChatContext.js';
 
 const card = {
   boardId: 'b1',
@@ -68,5 +71,14 @@ describe('formatFriendContext', () => {
     const without = formatFriendContext({ ...groala, hasSocial: false });
     expect(without).toContain('## POSTS FÜR SOCIAL MEDIA');
     expect(without).not.toContain('Soli');
+  });
+});
+
+describe('loadFriendChatContext', () => {
+  it('zählt dieselben Karten wie die Tagesnachricht: auch datierte ohne Zuständige', async () => {
+    listMyOpenCards.mockResolvedValue([card]);
+    const context = await loadFriendChatContext('u1', 'assistenz');
+    expect(listMyOpenCards).toHaveBeenCalledWith('u1', { ownUnassigned: true });
+    expect(context.cards).toEqual([card]);
   });
 });

@@ -52,7 +52,7 @@ export async function loadFriendChatContext(
 ): Promise<FriendChatContext> {
   const [cards, folders, connectorId, hasSocial] = await Promise.all([
     safe<MyOpenCard[]>('cards', [], async () =>
-      (await listMyOpenCards(userId)).slice(0, CARDS_MAX)
+      (await listMyOpenCards(userId, { ownUnassigned: true })).slice(0, CARDS_MAX)
     ),
     safe<string[]>('folders', [], async () =>
       (await listAllCloudRoots(userId))
