@@ -328,7 +328,7 @@ beforeEach(() => {
 });
 
 describe('WorkplacePage', () => {
-  it('shows the format strip and the library under one page heading', async () => {
+  it('shows the formats and the library under one page heading', async () => {
     serve();
     const { container } = renderPage();
 
@@ -340,32 +340,12 @@ describe('WorkplacePage', () => {
       'href',
       '/studio/sharepic/neu?format=post-portrait'
     );
-    expect(tiles.getByRole('link', { name: /Story/ })).toHaveAttribute(
-      'href',
-      '/studio/sharepic/neu?format=story-portrait'
-    );
-    expect(tiles.getByRole('link', { name: /Newsletter-Header/ })).toHaveAttribute(
-      'href',
-      '/studio/sharepic/neu?format=newsletter-header'
-    );
-    const video = tiles.getByRole('link', { name: 'Video' });
-    expect(within(tiles.getAllByRole('listitem')[0]).getByRole('link')).toBe(video);
-    expect(video).toHaveAttribute('href', '/video');
-    expect(tiles.queryByRole('link', { name: 'Video-Editor' })).toBeNull();
-    expect(tiles.queryByRole('link', { name: 'Auto-Untertitel' })).toBeNull();
-    expect(tiles.queryByRole('button', { name: 'Vorlagen' })).toBeNull();
-    expect(tiles.queryByRole('link', { name: 'KI-Schnitt' })).toBeNull();
-    for (const name of [
-      /Dokument/,
-      /Tabelle/,
-      /^Board/,
-      /Whiteboard/,
-      /PDF öffnen/,
-      /Importieren/,
-    ]) {
-      expect(tiles.getByRole('button', { name })).toBeInTheDocument();
+    expect(tiles.getByRole('link', { name: 'Video' })).toHaveAttribute('href', '/video');
+    expect(tiles.getByRole('button', { name: 'Dokument' })).toBeInTheDocument();
+    for (const name of [/^Social Media/, /^Video/, /^Dokumente/, /^Planung/, /^Web & Newsletter/]) {
+      expect(tiles.getByRole('button', { name })).toHaveAttribute('aria-expanded', 'false');
     }
-    expect(tiles.queryByRole('link', { name: /Flyer|A4|Plakat/ })).toBeNull();
+    expect((await library()).getByRole('button', { name: 'Importieren' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sticker & Hintergründe' })).toHaveAttribute(
       'href',
       '/studio/sticker'
@@ -406,13 +386,14 @@ describe('WorkplacePage', () => {
     );
     renderPage();
 
-    const strip = within(await screen.findByRole('navigation', { name: 'Neu erstellen' }));
-    expect(await strip.findByRole('link', { name: 'Flyer' })).toHaveAttribute(
+    const formats = within(await screen.findByRole('navigation', { name: 'Neu erstellen' }));
+    await userEvent.click(await formats.findByRole('button', { name: 'Weitere' }));
+    expect(await screen.findByRole('link', { name: 'Flyer' })).toHaveAttribute(
       'href',
       '/studio/flyer/neu'
     );
-    expect(strip.queryByRole('link', { name: 'Instagram-Beitrag' })).toBeNull();
-    // „Deine Inhalte" now comes before the strip; the Vorlagen sections are gone.
+    expect(formats.queryByRole('link', { name: 'Instagram-Beitrag' })).toBeNull();
+    // „Deine Inhalte" now comes before the formats; the Vorlagen sections are gone.
     const library = screen.getByRole('heading', { level: 2, name: 'Deine Inhalte' });
     expect(
       library.compareDocumentPosition(screen.getByRole('navigation', { name: 'Neu erstellen' })) &
@@ -443,7 +424,8 @@ describe('WorkplacePage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: /Whiteboard/ }));
+    await user.click(screen.getByRole('button', { name: /^Planung/ }));
+    await user.click(await screen.findByRole('button', { name: 'Whiteboard' }));
     expect(await screen.findByText('Whiteboard-Editor')).toBeInTheDocument();
   });
 
@@ -488,11 +470,51 @@ describe('WorkplacePage', () => {
     renderPage();
     await screen.findByRole('button', { name: 'Bild a' });
 
-    await user.type(screen.getByRole('searchbox', { name: 'Workplace durchsuchen' }), 'rede');
+    await user.type(screen.getByRole('searchbox', { name: 'Format oder Inhalt suchen' }), 'rede');
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Bild a' })).toBeNull());
     expect(listQueries.at(-1)?.get('search')).toBe('rede');
     expect(screen.getByRole('button', { name: 'Rede' })).toBeInTheDocument();
+  });
+
+  it('puts matching formats in place of the groups while typing', async () => {
+    serve();
+    const user = userEvent.setup();
+    renderPage();
+    const field = screen.getByRole('searchbox', { name: 'Format oder Inhalt suchen' });
+
+    await user.type(field, 'insta');
+    const results = within(screen.getByRole('list', { name: 'Passende Formate' }));
+    expect(results.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Instagram-Beitrag',
+      'Instagram-Story',
+    ]);
+    expect(screen.getByText('2 Formate gefunden')).toHaveAttribute('aria-live', 'polite');
+    expect(screen.queryByRole('heading', { name: 'Für dich' })).toBeNull();
+
+    await user.clear(field);
+    await user.type(field, 'xyz');
+    expect(
+      screen.getByText('Kein Format gefunden. Drück Enter, um deine Inhalte zu durchsuchen.')
+    ).toBeInTheDocument();
+
+    await user.clear(field);
+    expect(screen.getByRole('heading', { name: 'Für dich' })).toBeInTheDocument();
+  });
+
+  it('goes on to the own content on Enter', async () => {
+    serve();
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole('button', { name: 'Bild a' });
+
+    await user.type(
+      screen.getByRole('searchbox', { name: 'Format oder Inhalt suchen' }),
+      'rede{Enter}'
+    );
+
+    expect(screen.getByRole('heading', { name: 'Deine Inhalte' })).toHaveFocus();
+    await waitFor(() => expect(listQueries.at(-1)?.get('search')).toBe('rede'));
   });
 
   it('says so and offers the way back when a filter finds nothing', async () => {
