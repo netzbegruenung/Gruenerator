@@ -22,8 +22,8 @@ export function BoardFieldsDialog({ open, onOpenChange, ...fields }: BoardFields
         <DialogHeader>
           <DialogTitle>Felder</DialogTitle>
           <DialogDescription>
-            Was jede Karte trägt. Systemfelder sind gesperrt; Auswahlfelder haben benannte, farbige
-            Optionen.
+            Was jede Karte trägt. Systemfelder lassen sich nicht löschen; Auswahlfelder haben
+            benannte, farbige Optionen.
           </DialogDescription>
         </DialogHeader>
         <FieldsSection {...fields} />

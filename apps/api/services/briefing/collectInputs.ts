@@ -10,6 +10,7 @@ import { getCollectionDefaultFilter } from '../../config/systemCollectionsConfig
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
 import { listMyOpenCards, type MyOpenCard } from '../boards/myOpenCards.js';
+import { NOT_VORLAGE_SNAPSHOT } from '../canvas/canvasRepository.js';
 import { getRecentLvArticlesFor } from '../monitor/ContentSyncEventsService.js';
 
 import { getLagebild } from './lagebild.js';
@@ -99,7 +100,7 @@ function asTags(raw: unknown): string[] {
   return Array.isArray(raw) ? raw.filter((t): t is string => typeof t === 'string') : [];
 }
 
-async function loadRecentWork(userId: string): Promise<RecentWorkItem[]> {
+export async function loadRecentWork(userId: string): Promise<RecentWorkItem[]> {
   const db = getPostgresInstance();
   const [chats, docs] = await Promise.all([
     db.query(
@@ -122,6 +123,7 @@ async function loadRecentWork(userId: string): Promise<RecentWorkItem[]> {
        FROM collaborative_documents cd
        WHERE cd.created_by = $1 AND cd.is_deleted = false AND cd.deleted_at IS NULL
          AND COALESCE(cd.document_subtype, '') NOT IN ('boards', 'video')
+         AND ${NOT_VORLAGE_SNAPSHOT}
          AND cd.title IS NOT NULL AND btrim(cd.title) <> ''
          AND cd.updated_at > now() - make_interval(days => $2)
        ORDER BY cd.updated_at DESC

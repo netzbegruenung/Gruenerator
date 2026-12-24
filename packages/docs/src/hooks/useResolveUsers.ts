@@ -11,8 +11,7 @@ interface BlockNoteUser {
 
 interface ApiUser {
   id: string;
-  email?: string;
-  display_name?: string;
+  display_name?: string | null;
   avatar_url?: string;
   avatar_robot_id?: number;
 }
@@ -61,7 +60,7 @@ export const useResolveUsers = () => {
         for (const dbUser of users) {
           const blockNoteUser: BlockNoteUser = {
             id: dbUser.id,
-            username: dbUser.display_name || dbUser.email?.split('@')[0] || 'Unbekannt',
+            username: dbUser.display_name?.trim() || 'Unbekannt',
             avatarUrl: `${adapter.getApiBaseUrl()}${getUserAvatarApiPath(dbUser.id)}`,
           };
 

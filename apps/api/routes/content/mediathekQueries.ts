@@ -9,7 +9,11 @@ import {
 import { buildVideoProjectSlug } from '@gruenerator/shared/utils';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
-import { CANVAS_SUBTYPE, slideCanvasExists } from '../../services/canvas/canvasRepository.js';
+import {
+  CANVAS_SUBTYPE,
+  NOT_VORLAGE_SNAPSHOT,
+  slideCanvasExists,
+} from '../../services/canvas/canvasRepository.js';
 import { LIBRARY_ITEM_CLAUSE } from '../../services/sharedMediaFilters.js';
 import { VIDEO_SUBTYPE } from '../../services/videoProjects/videoProjectRepository.js';
 import { createLogger } from '../../utils/logger.js';
@@ -94,7 +98,7 @@ export async function listMediathek(
        FROM collaborative_documents cd
        WHERE ${docsAccessWhere(`$${params.length}`, '$1')}
          AND (cd.document_subtype <> 'canvas'
-              OR (cd.created_by <> $1 AND ${slideCanvasExists('cd')}))
+              OR (cd.created_by <> $1 AND ${slideCanvasExists('cd')} AND ${NOT_VORLAGE_SNAPSHOT}))
          AND ${NOT_ARCHIVED_BOARD}`;
   }
   let searchWhere = 'TRUE';
@@ -134,6 +138,7 @@ export async function listMediathek(
        FROM collaborative_documents cd
        INNER JOIN canvas_documents cdoc ON cdoc.document_id = cd.id
        WHERE cd.created_by = $1 AND cd.document_subtype = $2 AND cd.is_deleted = false
+         AND ${NOT_VORLAGE_SNAPSHOT}
        UNION ALL
        -- Every editor visit creates a project; only edited ones (with Yjs state) count.
        SELECT 'videoProject', cd.id::text, cd.updated_at, cd.title, NULL, 'video', NULL, NULL,

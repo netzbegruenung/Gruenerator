@@ -83,7 +83,8 @@ const batchSchema = z.object({
 
 /**
  * @route   POST /api/users/batch
- * @desc    Get user profiles by IDs (for BlockNote resolveUsers)
+ * @desc    Get public profile data by IDs (for BlockNote resolveUsers). Never
+ *          return the email here: any logged-in user may ask for any id.
  * @access  Private
  */
 router.post(
@@ -105,7 +106,7 @@ router.post(
       }
 
       const users = await db.query(
-        `SELECT id, email, display_name, avatar_url, avatar_robot_id
+        `SELECT id, display_name, avatar_url, avatar_robot_id
        FROM profiles
        WHERE id = ANY($1::uuid[])`,
         [limitedIds]
