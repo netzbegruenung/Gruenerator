@@ -296,7 +296,7 @@ export function composeBriefing(
     for (const card of shownTasks) {
       taskBlock.push(taskLine(card, today, locale));
       if (card === ask) {
-        taskBlock.push('  Der liegt schon länger. Verschieben, abgeben oder streichen?');
+        taskBlock.push('  Die Karte liegt schon länger. Verschieben, abgeben oder streichen?');
       }
     }
     const rest = tasks.length - shownTasks.length;
@@ -359,7 +359,7 @@ export function composeBriefing(
   return {
     title: briefingTitle(today, locale),
     markdown: blocks.join('\n\n'),
-    counts: counts.join(' · ') || 'Neues für dich',
+    counts: counts.join(' · ') || (recap ? 'Dein Rückblick' : 'Nicht alles war lesbar'),
     followUpSuggestions: suggestions,
     seen: [
       ...shownTasks.map((c) => `stand:karte:${cardKey(c)}`),

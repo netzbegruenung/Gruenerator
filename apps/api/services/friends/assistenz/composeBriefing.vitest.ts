@@ -149,7 +149,7 @@ describe('composeBriefing', () => {
       'frage:karte:b1:alt',
     ]);
     expect(result.markdown).toContain(
-      '\n  Der liegt schon länger. Verschieben, abgeben oder streichen?'
+      '\n  Die Karte liegt schon länger. Verschieben, abgeben oder streichen?'
     );
   });
 
@@ -201,6 +201,7 @@ describe('composeBriefing', () => {
     const boards = compose({ cards: null, unreadable: ['boards'] });
     expect(boards.markdown).toContain('Deine Boards konnte ich heute nicht lesen.');
     expect(boards.markdown).not.toMatch(/nichts offen/);
+    expect(boards.counts).toBe('Nicht alles war lesbar');
     const calendar = compose({ events: null, unreadable: ['kalender'] });
     expect(calendar.markdown).toContain('Deinen Kalender konnte ich heute nicht lesen.');
     expect(calendar.markdown).not.toMatch(/keine Termine/);
