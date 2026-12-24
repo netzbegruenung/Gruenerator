@@ -7,6 +7,8 @@ interface MeetingStore extends MeetingStatus {
   systemHeardAt: number;
   /** The recording that just ended and is to be evaluated. */
   finishedId: string | null;
+  /** The recordings of this Mac are being deleted: one that stops now is not sent off. */
+  isSigningOut: boolean;
   /** Why the keyboard shortcut does not work. */
   shortcutError: string | null;
   /** Takes over the state of the native side. */
@@ -29,6 +31,7 @@ export const useMeetingStore = create<MeetingStore>()((set, get) => ({
   error: null,
   systemHeardAt: 0,
   finishedId: null,
+  isSigningOut: false,
   shortcutError: null,
 
   sync: async () => {

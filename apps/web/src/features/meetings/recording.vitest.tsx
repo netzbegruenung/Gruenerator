@@ -443,6 +443,19 @@ describe('recording in the Mac app', () => {
     expect(calls('meeting_discard')).toHaveLength(0);
   });
 
+  it('sends nothing off that stops because of the sign-out', async () => {
+    native.files = [MAC_FILE];
+    await mount('/chat');
+    await tick(RUNNING);
+    act(() => useMeetingStore.setState({ isSigningOut: true }));
+    await tick(IDLE);
+    expect(useMeetingStore.getState().finishedId).toBe('m1');
+    act(() => useMeetingStore.setState({ finishedId: null, isSigningOut: false }));
+    await act(async () => {});
+    expect(uploadAudio).not.toHaveBeenCalled();
+    expect(path()).toBe('/chat');
+  });
+
   it('deletes copy and notes once there is a transcript', async () => {
     native.files = [MAC_FILE];
     useMeetingNotesStore.getState().write('m1', 'Radweg');

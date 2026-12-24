@@ -94,7 +94,8 @@ export function PendingRecordings() {
       </h2>
       {recordings.some(({ source }) => source === 'mac') && (
         <p className="m-0 text-sm">
-          Aufnahmen der Mac-App liegen nur auf deinem Mac und werden nach 7 Tagen gelöscht.
+          Aufnahmen der Mac-App liegen nur auf deinem Mac. Sie werden nach 7 Tagen und beim Abmelden
+          gelöscht.
         </p>
       )}
       {recordings.some(({ source }) => source === 'browser') && (

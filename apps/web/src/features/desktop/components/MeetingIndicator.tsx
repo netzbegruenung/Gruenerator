@@ -84,7 +84,7 @@ function useNativeEvents() {
 function useSubmitFinished({ canRecord }: MeetingAccess) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const finishedId = useMeetingStore((store) => store.finishedId);
+  const finishedId = useMeetingStore((store) => (store.isSigningOut ? null : store.finishedId));
   useEffect(() => {
     if (!finishedId || !canRecord) return;
     const id = useMeetingStore.getState().takeFinished();
