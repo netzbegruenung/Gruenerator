@@ -13,7 +13,7 @@ import {
   toast,
   useAnnouncement,
 } from '@gruenerator/ui';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { HiDocumentText, HiDownload } from 'react-icons/hi';
 import { IoCopyOutline } from 'react-icons/io5';
 import { PiCheckSquare, PiKanban, PiMicrophone, PiNotePencil, PiUsersThree } from 'react-icons/pi';
@@ -26,6 +26,7 @@ import { copyFormattedContent } from '../../components/utils/commonFunctions';
 import { useContentActions } from '../../hooks/useContentActions';
 import { useExportStore } from '../../stores/core/exportStore';
 import { downloadFile } from '../../utils/downloadFile';
+import { isDesktopApp } from '../../utils/platform';
 
 import AudioVisualizer from './components/AudioVisualizer';
 import TranscriptionResult from './components/TranscriptionResult';
@@ -38,10 +39,13 @@ import { transcriptToMarkdown } from './utils/formatTranscript';
 import { readMediaDurationSeconds } from './utils/mediaDuration';
 import { isVideoUpload } from './utils/mediaType';
 
+import type { MeetingResult } from './components/MeetingRecorder';
 import type { ProtokollTyp } from './hooks/useProtokoll';
 import type { TranscriptionOptions } from './hooks/useTranscription';
 
 import { cn } from '@/utils/cn';
+
+const MeetingRecorder = lazy(() => import('./components/MeetingRecorder'));
 
 const LANGUAGES = [
   { value: 'de', label: 'Deutsch' },
@@ -187,6 +191,26 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
       void formatAsProtokoll(text, selectedProtokollTyp);
     }
   }, [selectedFile, transcribe, options, selectedProtokollTyp, formatAsProtokoll]);
+
+  const handleMeeting = useCallback(
+    async (file: File): Promise<MeetingResult> => {
+      setSelectedFile(file);
+      // Several people talk, so the speakers matter. Only Voxtral tells them apart.
+      const text = await transcribe(file, {
+        diarize: true,
+        timestamps: true,
+        language: options.language,
+        ecoMode: false,
+      });
+      if (text?.trim()) return 'done';
+      // The recorder offers the recording again, not the form for uploads.
+      setSelectedFile(null);
+      if (text === null) return 'failed';
+      reset();
+      return 'empty';
+    },
+    [transcribe, reset, options.language]
+  );
 
   // Persist whenever a finished result changes, so a reload or a crash is no
   // longer fatal. One slot, not a list — the durable archive is Docs.
@@ -428,6 +452,12 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
             </div>
             <UploadZone onFileSelected={handleFileSelected} onHoverChange={setIsHovering} />
           </div>
+        )}
+
+        {isDesktopApp() && (
+          <Suspense fallback={null}>
+            <MeetingRecorder isReady={showRipple} onRecording={handleMeeting} />
+          </Suspense>
         )}
 
         {state.status === 'idle' && selectedFile && (
