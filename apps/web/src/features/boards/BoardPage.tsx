@@ -48,6 +48,7 @@ import { PlannerKanban } from './components/PlannerKanban';
 import { ViewSwitcher } from './components/ViewSwitcher';
 import { ViewToolbar } from './components/ViewToolbar';
 import { WhiteboardView } from './components/WhiteboardView';
+import { BoardEmbedContext } from './context/BoardEmbedContext';
 import { BoardReadOnlyContext } from './context/BoardReadOnlyContext';
 import { TaskDoneProvider, type TaskDoneValue } from './context/TaskDoneContext';
 import { useBoardActivityFeed } from './hooks/useBoardActivityFeed';
@@ -74,14 +75,29 @@ import type { CellValue, Row, ViewLayout } from './types';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import type { Doc } from 'yjs';
 
+import { cn } from '@/utils/cn';
 import { startTabLink } from '@/utils/startpage';
 
 const LazyBoardAssistantPanel = lazy(() =>
   import('./BoardAssistantPanel').then((m) => ({ default: m.BoardAssistantPanel }))
 );
 
-function BoardContent() {
-  const { id } = useParams<{ id: string }>();
+interface EmbeddedBoardProps {
+  boardId: string;
+  onLeave: () => void;
+  /** Hier zeigt das Board Suche, Filter und Menü; null, bis das Element steht. */
+  toolsSlot: HTMLElement | null;
+}
+
+interface BoardContentProps {
+  /** Eingebettet in eine andere Seite: das Board füllt deren Fläche statt des Fensters. */
+  embedded?: EmbeddedBoardProps;
+}
+
+function BoardContent({ embedded }: BoardContentProps) {
+  const params = useParams<{ id: string }>();
+  const id = embedded?.boardId ?? params.id;
+  const height = embedded ? 'h-full' : 'h-dvh';
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
   const location = useLocation();
@@ -92,7 +108,7 @@ function BoardContent() {
 
   const { data: board, isLoading } = useBoardDetail(id);
 
-  useDocumentTitle(board?.title);
+  useDocumentTitle(embedded ? null : board?.title);
 
   // useBoardsTyped mutations invalidate ['boards'], which prefix-matches and refreshes
   // this board's detail query (['boards', id]) too.
@@ -108,7 +124,8 @@ function BoardContent() {
   // "away" is depends on the host: in the app's WebView `/workplace` is not a
   // way out but a chrome-less dead end (`RouteComponent` forces `noChrome`
   // while embedded), reachable only via the host's own close button.
-  const leaveBoard = useHostAwareBack(startTabLink('arbeiten'));
+  const leavePage = useHostAwareBack(startTabLink('arbeiten'));
+  const leaveBoard = embedded?.onLeave ?? leavePage;
   const showTrashUndo = useTrashUndoToast();
   const handleDelete = useCallback(() => {
     if (!id) return;
@@ -189,8 +206,8 @@ function BoardContent() {
 
   if (isLoading) {
     return (
-      <div className="relative flex flex-col h-dvh bg-background">
-        <DottedBackground />
+      <div className={cn('relative flex flex-col bg-background', height)}>
+        {!embedded && <DottedBackground />}
         <div className="z-10 p-md sm:p-lg">
           <Skeleton className="h-8 w-48 rounded-md bg-grey-200 dark:bg-grey-800 mb-lg" />
           <div className="flex gap-5">
@@ -205,8 +222,8 @@ function BoardContent() {
 
   if (!board) {
     return (
-      <div className="relative flex items-center justify-center h-dvh bg-background">
-        <DottedBackground />
+      <div className={cn('relative flex items-center justify-center bg-background', height)}>
+        {!embedded && <DottedBackground />}
         <span className="z-10 text-grey-500">Board nicht gefunden</span>
       </div>
     );
@@ -231,11 +248,12 @@ function BoardContent() {
     onExport: isWhiteboard ? undefined : handleExport,
     description: board.description ?? '',
     onSaveDescription: isWhiteboard ? undefined : handleSaveDescription,
+    ...(embedded && { toolsSlot: embedded.toolsSlot }),
   };
 
   return (
-    <div className="relative flex flex-col h-dvh bg-background">
-      {!isWhiteboard && <DottedBackground />}
+    <div className={cn('relative flex flex-col bg-background', height)}>
+      {!isWhiteboard && !embedded && <DottedBackground />}
       {(offline || isWhiteboard) && <BoardInlineHeader {...headerProps} floating={isWhiteboard} />}
       {offline ? (
         <CollabUnavailable provider={provider} />
@@ -746,12 +764,21 @@ function BoardViewContent({
   );
 }
 
-function BoardPage() {
+/** Das Board als Teil einer anderen Seite (Projekt → Aufgaben); die Höhe gibt der Rahmen vor. */
+export function EmbeddedBoard(embedded: EmbeddedBoardProps) {
+  return (
+    <BoardEmbedContext value={true}>
+      <BoardPage embedded={embedded} />
+    </BoardEmbedContext>
+  );
+}
+
+function BoardPage({ embedded }: BoardContentProps) {
   return (
     <DocsProvider adapter={webAppDocsAdapter}>
       <ErrorBoundary>
         <ConfirmDialogProvider>
-          <BoardContent />
+          <BoardContent {...(embedded && { embedded })} />
         </ConfirmDialogProvider>
       </ErrorBoundary>
     </DocsProvider>

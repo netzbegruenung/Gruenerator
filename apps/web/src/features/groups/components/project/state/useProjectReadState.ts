@@ -5,9 +5,7 @@ import {
   type GroupFeedItem,
   newSinceLabel,
   newSinceVisit,
-  type ProjectTab,
   summaryPrompt,
-  tabOfItem,
 } from '@gruenerator/shared/groups';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -25,8 +23,6 @@ interface ReadStateInput {
   items: GroupFeedItem[];
   currentUserId: string | null;
   projectName: string;
-  /** Offener Reiter: ein besuchter Reiter verliert seinen Punkt. */
-  view: ProjectTab;
   onErrorMessage: ((msg: string) => void) | undefined;
 }
 
@@ -42,7 +38,6 @@ export function useProjectReadState({
   items,
   currentUserId,
   projectName,
-  view,
   onErrorMessage,
 }: ReadStateInput) {
   const navigate = useNavigate();
@@ -136,25 +131,5 @@ export function useProjectReadState({
     void navigate('/chat');
   }, [groupId, projectName, newLabel, news.latest, navigate]);
 
-  // Ein besuchter Reiter verliert seinen Punkt; der Lesestand selbst bleibt bis zum Verlassen.
-  // Schlüssel mit groupId: ein Projektwechsel ohne Neumontage startet frisch.
-  const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<string>>(new Set());
-  const visited = (tab: ProjectTab) => visitedTabs.has(`${groupId}:${tab}`);
-  useEffect(() => {
-    const key = `${groupId}:${view}`;
-    if (!visitedTabs.has(key)) setVisitedTabs((prev) => new Set(prev).add(key));
-  }, [groupId, view, visitedTabs]);
-  const newCounts = allRead
-    ? {}
-    : {
-        austausch: visited('austausch') ? 0 : news.posts.length,
-        office: visited('office')
-          ? 0
-          : news.contents.filter((i) => tabOfItem(i) === 'office').length,
-        studio: visited('studio')
-          ? 0
-          : news.contents.filter((i) => tabOfItem(i) === 'studio').length,
-      };
-
-  return { visitSince, news, newLabel, allRead, markAllRead, summarizeNews, newCounts };
+  return { news, allRead, markAllRead, summarizeNews };
 }

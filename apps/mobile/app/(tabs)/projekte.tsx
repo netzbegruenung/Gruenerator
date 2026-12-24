@@ -1,7 +1,8 @@
 import { useUserLandesverbaende } from '@gruenerator/chat';
 import { LANDESVERBAENDE } from '@gruenerator/shared/agents';
 import { pickRecentEntries, sortGroups, splitArchivedGroups } from '@gruenerator/shared/groups';
-import { Ionicons } from '@react-native-vector-icons/ionicons';
+import { sortByUsage } from '@gruenerator/shared/utils';
+import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
 import { useRouter, useScrollToTop } from 'expo-router';
 import { Children, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -12,23 +13,21 @@ import {
   useColorScheme,
   Pressable,
   RefreshControl,
-  useWindowDimensions,
   type ScrollViewInstance,
 } from 'react-native';
 
-import { Button } from '../../components/common/Button';
-import { useNeutralPageColor } from '../../components/common/NeutralBackdrop';
 import { SkeletonBar, SkeletonGroup } from '../../components/common/Skeleton';
 import { ScreenScaffold } from '../../components/navigation/ScreenScaffold';
-import { useProjekteTone } from '../../components/projekte/projekteTone';
-import { ProjektTile } from '../../components/projekte/ProjektTile';
+import { groupColorTone } from '../../components/projekte/groupColorTone';
+import { ProjectCard, ProjectListItem } from '../../components/projekte/ProjectList';
+import { useProjectSurface } from '../../components/projekte/projectSurface';
+import { GroupAvatar } from '../../components/workplace/GroupAvatar';
 import { MOBILE_SYSTEM_NOTEBOOKS } from '../../config/notebooksConfig';
 import { useAddedRecipes } from '../../hooks/agents/useAddedRecipes';
 import { useOwnRecipes } from '../../hooks/agents/useOwnRecipes';
 import { useUserGroups, type GroupSummary } from '../../hooks/useGroups';
 import { useItemUsage } from '../../hooks/useItemUsage';
 import { useNotebookCollections } from '../../hooks/useNotebookCollections';
-import { useTheme } from '../../hooks/useTheme';
 import {
   colors,
   spacing,
@@ -37,11 +36,9 @@ import {
   lightTheme,
   darkTheme,
   BODY_FONT,
-  HEADING_FONT_BOLD,
 } from '../../theme';
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
 import { routeWithParams } from '../../types/routes';
-import { formatRelativeDate } from '../../utils/date';
 
 /**
  * Projekte — die mobile Ansicht dessen, was das Web Gruppen nennt.
@@ -52,22 +49,19 @@ import { formatRelativeDate } from '../../utils/date';
  * Projekte, Beitrittsanfragen und Sichtbarkeit. Ein Einladungslink funktioniert
  * weiter; `app/gruppen-join/[token]` fängt ihn ab.
  *
- * Die Suche ist ein runder Knopf unten rechts (wie im Workplace) und öffnet ihr
- * Feld dort, wo auf Start der Composer sitzt. Sie filtert Projekte, Notebooks
- * und Rezepte nach Namen; solange gesucht wird, fällt „Zuletzt“ weg. Die
- * Projekte selbst tragen keine Überschrift: das ist schon der Seitentitel.
- * Jeder Abschnitt öffnet mit zwei Reihen (wie „Deine Inhalte“ im Workplace),
- * „Mehr anzeigen“ zeigt den Rest; beim Suchen steht jeder Treffer da.
+ * Der Aufbau ist der der Web-Übersicht im Handy-Browser: „Zuletzt“, Projekte,
+ * Notebooks und Rezepte untereinander, je Eintrag eine Karte. Ein Abschnitt zeigt
+ * die ersten Karten, „Alle … anzeigen“ den Rest. Die Suche oben rechts filtert nach
+ * Namen; dabei steht jeder Treffer da, und „Zuletzt“ tritt zurück.
  */
 export default function ProjekteScreen() {
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
   const router = useRouter();
-  const tone = useProjekteTone();
+  const surface = useProjectSurface();
   // A second tap on the tab scrolls back to the top (Android; iOS does it natively).
   const scrollRef = useRef<ScrollViewInstance>(null);
   useScrollToTop(scrollRef);
-  const pageColor = useNeutralPageColor();
 
   const [showArchived, setShowArchived] = useState(false);
   const [query, setQuery] = useState('');
@@ -75,7 +69,7 @@ export default function ProjekteScreen() {
   const searching = needle.length > 0;
   const matches = (name: string) => !searching || name.toLocaleLowerCase('de').includes(needle);
   const { data: groups = [], isPending, isRefetching, error, refetch } = useUserGroups();
-  const { data: projectUsage } = useItemUsage('project');
+  const { data: projectUsage, isLoading: usageLoading } = useItemUsage('project');
   const { data: notebookUsage } = useItemUsage('notebook');
   const { collections: notebooks, isLoading: notebooksLoading } = useNotebookCollections();
   // Die Notebooks der eigenen Landesverbände kommen über die Rolle, ohne Merken
@@ -106,27 +100,40 @@ export default function ProjekteScreen() {
   }, [own.data, added.skills, added.forms]);
   const recipesLoaded = own.isSuccess && (added.loaded || added.failed);
   const recipesFailed = own.isError;
+  // Eigene und die der Landesverbände, zuletzt Genutztes vorn.
+  const notebookRows = useMemo(
+    () =>
+      sortByUsage(
+        [
+          ...notebooks.map((c) => ({ id: c.id, title: c.name, detail: c.description ?? '' })),
+          ...lvNotebooks.map((nb) => ({
+            id: nb.id,
+            title: nb.title,
+            detail: 'Dein Landesverband',
+          })),
+        ],
+        (row) => row.id,
+        notebookUsage ?? {}
+      ),
+    [notebooks, lvNotebooks, notebookUsage]
+  );
   // Eigene und System-Notebooks: der Chat und der Notebook-Bildschirm verbuchen
-  // beide (UUID bzw. Registry-Id), und `/notebook/[id]` öffnet beide.
+  // beide (UUID bzw. Registry-Id).
   const recent = useMemo(
     () =>
       pickRecentEntries(
-        groups,
+        groups.filter((g) => !g.archived_at),
         [
-          ...notebooks.map((c) => ({ id: c.id, name: c.name })),
-          ...MOBILE_SYSTEM_NOTEBOOKS.map((nb) => ({ id: nb.id, name: nb.title })),
+          ...notebooks.map((c) => ({ id: c.id, title: c.name, detail: c.description ?? '' })),
+          ...MOBILE_SYSTEM_NOTEBOOKS.map((nb) => ({ id: nb.id, title: nb.title, detail: '' })),
         ],
         projectUsage,
         notebookUsage
       ),
     [groups, notebooks, projectUsage, notebookUsage]
   );
-  // Web's grid: two squares across on a phone, three from tablet width.
-  const { width } = useWindowDimensions();
-  const inner = Math.min(width, CONTENT_MAX_WIDTH) - spacing.medium * 2;
-  const columns = inner >= 560 ? 3 : 2;
-  const tile = Math.floor((inner - GAP * (columns - 1)) / columns);
-  const limit = searching ? Infinity : columns * COLLAPSED_ROWS;
+
+  const limit = searching ? Infinity : SHOWN;
 
   const openGroup = useCallback(
     (groupId: string) => router.push(`/(focused)/projekte/${groupId}`),
@@ -147,19 +154,46 @@ export default function ProjekteScreen() {
   const metaFor = (group: GroupSummary): string =>
     group.archived_at ? 'Archiviert' : group.is_system ? 'Für alle' : '';
 
-  const shownNotebooks = notebooks.filter((c) => matches(c.name));
-  const shownLvNotebooks = lvNotebooks.filter((nb) => matches(nb.title));
+  const shownNotebooks = notebookRows.filter((row) => matches(row.title));
   const shownRecipes = recipes.filter((r) => matches(r.title));
 
+  const renderProject = (group: GroupSummary) => {
+    const tone = groupColorTone(group.color, colorScheme === 'dark');
+    return (
+      <EntryCard
+        key={group.id}
+        title={group.name}
+        detail={[metaFor(group), group.description]}
+        badge={
+          <GroupAvatar
+            groupId={group.id}
+            name={group.name}
+            avatarUrl={group.avatar_url}
+            size={40}
+            {...(tone ? { colors: { fill: tone.bg, ink: tone.title } } : {})}
+          />
+        }
+        onPress={() => openGroup(group.id)}
+      />
+    );
+  };
+  const renderNotebook = (nb: { id: string; title: string; detail: string }) => (
+    <EntryCard
+      key={nb.id}
+      title={nb.title}
+      detail={[nb.detail]}
+      badge={<IconBadge icon="library-outline" />}
+      onPress={() => openNotebook(nb.id, nb.title)}
+    />
+  );
+
   let body: ReactNode;
-  if (isPending) {
-    // The rows below, in outline: the same card, the same 44-dp avatar, the
-    // same two lines of text. Five of them, which fills a phone screen without
-    // claiming to know how many projects there are.
+  if (isPending || usageLoading) {
+    // The cards below, in outline, without claiming to know how many there are.
     body = (
-      <SkeletonGroup style={styles.grid}>
-        {[0, 1, 2, 3].map((i) => (
-          <SkeletonBar key={i} width={tile} height={tile} radius={20} />
+      <SkeletonGroup style={styles.cards}>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <SkeletonBar key={i} width="100%" height={76} radius={24} />
         ))}
       </SkeletonGroup>
     );
@@ -176,7 +210,7 @@ export default function ProjekteScreen() {
           onPress={() => void refetch()}
           style={({ pressed }) => [
             styles.retryButton,
-            { backgroundColor: tone.accent, opacity: pressed ? 0.85 : 1 },
+            { backgroundColor: surface.control, opacity: pressed ? 0.85 : 1 },
           ]}
           accessibilityRole="button"
         >
@@ -198,47 +232,34 @@ export default function ProjekteScreen() {
     const split = splitArchivedGroups(groups.filter((g) => matches(g.name)));
     const active = sortGroups(split.active, 'recommended', projectUsage ?? {});
     const archived = split.archived;
-    const renderTiles = (list: GroupSummary[]) => (
-      <TileGrid limit={limit}>
-        {list.map((group) => (
-          <ProjektTile
-            key={group.id}
-            group={group}
-            meta={metaFor(group)}
-            size={tile}
-            onPress={() => openGroup(group.id)}
-          />
-        ))}
-      </TileGrid>
-    );
     body = (
       <>
-        {active.length > 0
-          ? renderTiles(active)
-          : searching && (
-              <Text style={[styles.emptyLine, { color: theme.textSecondary }]}>
-                Kein Projekt passt zu „{query.trim()}“.
-              </Text>
-            )}
+        {active.length > 0 ? (
+          <Cards limit={searching ? Infinity : PROJECTS_SHOWN}>{active.map(renderProject)}</Cards>
+        ) : (
+          searching && <Note>Kein Projekt passt zu „{query.trim()}“.</Note>
+        )}
         {archived.length > 0 && (
-          <View style={styles.archived}>
+          <>
             <Pressable
               onPress={() => setShowArchived((v) => !v)}
               accessibilityRole="button"
               accessibilityState={{ expanded: showArchived }}
-              style={styles.archivedHeader}
+              style={styles.footer}
             >
-              <Ionicons
-                name={showArchived ? 'chevron-down' : 'chevron-forward'}
-                size={16}
-                color={theme.textSecondary}
-              />
-              <Text style={[styles.centeredText, { color: theme.textSecondary }]}>
+              <Text style={[styles.footerText, { color: surface.muted }]}>
                 Archiviert ({archived.length})
               </Text>
+              <Ionicons
+                name={showArchived ? 'chevron-up' : 'chevron-down'}
+                size={16}
+                color={surface.muted}
+              />
             </Pressable>
-            {(showArchived || searching) && renderTiles(archived)}
-          </View>
+            {(showArchived || searching) && (
+              <Cards limit={Infinity}>{archived.map(renderProject)}</Cards>
+            )}
+          </>
         )}
       </>
     );
@@ -246,206 +267,184 @@ export default function ProjekteScreen() {
 
   return (
     <ScreenScaffold
-      pageColor={pageColor}
+      pageColor={surface.page}
       title="Projekte"
       search={{ value: query, placeholder: 'Projekte durchsuchen …', onChange: setQuery }}
     >
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={[styles.column, styles.scrollContent]}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />
         }
       >
-        {!searching && recent.length > 0 && (
-          <View style={styles.section}>
-            <SectionTitle title="Zuletzt" />
-            <TileGrid limit={limit}>
+        {!searching && !usageLoading && recent.length > 0 && (
+          <Section title="Zuletzt">
+            <Cards limit={Infinity}>
               {recent.map((e) =>
-                e.kind === 'project' ? (
-                  <ProjektTile
-                    key={e.key}
-                    group={e.item}
-                    meta={`Projekt · ${formatRelativeDate(new Date(e.usedAt))}`}
-                    size={tile}
-                    onPress={() => openGroup(e.item.id)}
-                  />
-                ) : (
-                  <InfoTile
-                    key={e.key}
-                    size={tile}
-                    icon="library-outline"
-                    title={e.item.name}
-                    meta={`Notebook · ${formatRelativeDate(new Date(e.usedAt))}`}
-                    onPress={() => openNotebook(e.item.id, e.item.name)}
-                  />
-                )
+                e.kind === 'project' ? renderProject(e.item) : renderNotebook(e.item)
               )}
-            </TileGrid>
-          </View>
+            </Cards>
+          </Section>
         )}
-        <View style={styles.section}>{body}</View>
-        <View style={styles.section}>
-          <SectionTitle title="Deine Notebooks" />
-          {shownNotebooks.length + shownLvNotebooks.length > 0 ? (
-            <TileGrid limit={limit}>
-              {shownNotebooks.map((c) => (
-                <InfoTile
-                  key={c.id}
-                  size={tile}
-                  icon="library-outline"
-                  title={c.name}
-                  meta={c.description ?? ''}
-                  onPress={() => openNotebook(c.id, c.name)}
-                />
-              ))}
-              {shownLvNotebooks.map((nb) => (
-                <InfoTile
-                  key={nb.id}
-                  size={tile}
-                  icon="library-outline"
-                  title={nb.title}
-                  meta="Dein Landesverband"
-                  onPress={() => openNotebook(nb.id, nb.title)}
-                />
-              ))}
-            </TileGrid>
+        <Section title="Projekte">{body}</Section>
+        <Section title="Notebooks">
+          {shownNotebooks.length > 0 ? (
+            <Cards limit={limit}>{shownNotebooks.map(renderNotebook)}</Cards>
           ) : (
             !notebooksLoading && (
-              <Text style={[styles.emptyLine, { color: theme.textSecondary }]}>
+              <Note>
                 {searching ? `Kein Notebook passt zu „${query.trim()}“.` : 'Noch keine Notebooks.'}
-              </Text>
+              </Note>
             )
           )}
-        </View>
-        <View style={styles.section}>
-          <SectionTitle title="Deine Rezepte" />
+        </Section>
+        <Section title="Rezepte">
           {shownRecipes.length > 0 ? (
-            <TileGrid limit={limit}>
+            <Cards limit={limit}>
               {shownRecipes.map((r) => (
-                <InfoTile
+                <EntryCard
                   key={r.key}
-                  size={tile}
-                  icon="restaurant-outline"
                   title={r.title}
-                  meta={r.meta}
+                  detail={[r.meta]}
+                  badge={<IconBadge icon="reader-outline" />}
                   onPress={() => openRecipe(r.mention)}
                 />
               ))}
-            </TileGrid>
+            </Cards>
           ) : recipesFailed ? (
-            <Text style={[styles.emptyLine, { color: theme.textSecondary }]}>
-              Deine Rezepte konnten nicht geladen werden.
-            </Text>
+            <Note>Deine Rezepte konnten nicht geladen werden.</Note>
           ) : (
             recipesLoaded && (
-              <Text style={[styles.emptyLine, { color: theme.textSecondary }]}>
+              <Note>
                 {searching ? `Kein Rezept passt zu „${query.trim()}“.` : 'Noch keine Rezepte.'}
-              </Text>
+              </Note>
             )
           )}
-        </View>
+        </Section>
       </ScrollView>
     </ScreenScaffold>
   );
 }
 
-const GAP = spacing.small;
-/** Rows a section opens on; „Mehr anzeigen“ shows the rest. */
-const COLLAPSED_ROWS = 2;
+/** So viele Karten zeigt ein Abschnitt wie im Web; der Rest auf Wunsch. */
+const PROJECTS_SHOWN = 8;
+const SHOWN = 6;
 
-/** A section's tiles, cut to `limit` until the person asks for the rest. */
-function TileGrid({ limit, children }: { limit: number; children: ReactNode }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const surface = useProjectSurface();
+  return (
+    <View>
+      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: surface.text }]}>
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+/** Die Karten eines Abschnitts, auf `limit` gekürzt, bis die Person den Rest will. */
+function Cards({ limit, children }: { limit: number; children: ReactNode }) {
+  const surface = useProjectSurface();
   const [expanded, setExpanded] = useState(false);
-  const tiles = Children.toArray(children);
-  const shown = expanded ? tiles : tiles.slice(0, limit);
+  const cards = Children.toArray(children);
   return (
     <>
-      <View style={styles.grid}>{shown}</View>
-      {shown.length < tiles.length && (
-        <Button variant="outline" onPress={() => setExpanded(true)} style={styles.more}>
-          Mehr anzeigen
-        </Button>
+      <View style={styles.cards}>{expanded ? cards : cards.slice(0, limit)}</View>
+      {cards.length > limit && (
+        <Pressable
+          onPress={() => setExpanded((v) => !v)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          style={styles.footer}
+        >
+          <Text style={[styles.footerText, { color: surface.muted }]}>
+            {expanded ? 'Weniger anzeigen' : `Alle ${cards.length} anzeigen`}
+          </Text>
+        </Pressable>
       )}
     </>
   );
 }
 
-function SectionTitle({ title }: { title: string }) {
-  const theme = useTheme();
+function Note({ children }: { children: ReactNode }) {
+  const surface = useProjectSurface();
+  return <Text style={[styles.note, { color: surface.muted }]}>{children}</Text>;
+}
+
+/** Rundes Symbol für alles, was kein eigenes Bild hat (Notebooks, Rezepte). */
+function IconBadge({ icon }: { icon: IoniconsIconName }) {
+  const surface = useProjectSurface();
   return (
-    <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>
-      {title}
-    </Text>
+    <View style={[styles.iconBadge, { backgroundColor: surface.plate }]}>
+      <Ionicons name={icon} size={20} color={surface.muted} />
+    </View>
   );
 }
 
-/** Square tile for notebooks and recipes in the Projekte tone, as on web. */
-function InfoTile({
-  size,
-  icon,
+/** Eine Karte: Bild oder Symbol, Name, darunter die Beschreibung in Grau. */
+function EntryCard({
   title,
-  meta,
+  detail,
+  badge,
   onPress,
 }: {
-  size: number;
-  icon: 'library-outline' | 'restaurant-outline';
   title: string;
-  meta: string;
+  detail: readonly (string | null | undefined)[];
+  badge: ReactNode;
   onPress(): void;
 }) {
-  const tone = useProjekteTone();
+  const surface = useProjectSurface();
+  const detailText = detail.filter(Boolean).join(' · ');
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={meta ? `${title}, ${meta}` : title}
-      style={({ pressed }) => [
-        styles.infoTile,
-        {
-          width: size,
-          height: size,
-          backgroundColor: tone.soft,
-          opacity: pressed ? 0.8 : 1,
-        },
-      ]}
-    >
-      <Ionicons name={icon} size={22} color={tone.accent} />
-      <View>
-        <Text style={[styles.infoName, { color: tone.strong }]} numberOfLines={2}>
-          {title}
-        </Text>
-        {meta ? (
-          <Text style={[styles.infoMeta, { color: tone.desc }]} numberOfLines={1}>
-            {meta}
-          </Text>
-        ) : null}
-      </View>
-    </Pressable>
+    <ProjectCard>
+      <ProjectListItem
+        onPress={onPress}
+        accessibilityLabel={detailText ? `${title}, ${detailText}` : title}
+      >
+        <View style={styles.entry}>
+          {badge}
+          <View style={styles.entryText}>
+            <Text style={[styles.entryTitle, { color: surface.text }]} numberOfLines={1}>
+              {title}
+            </Text>
+            {detailText ? (
+              <Text style={[styles.entryDetail, { color: surface.muted }]} numberOfLines={1}>
+                {detailText}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+      </ProjectListItem>
+    </ProjectCard>
   );
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
-  more: { alignSelf: 'center', marginTop: spacing.medium },
-  section: { marginBottom: spacing.large },
-  sectionTitle: { fontFamily: HEADING_FONT_BOLD, fontSize: 18, marginBottom: spacing.small },
-  emptyLine: { fontFamily: BODY_FONT, fontSize: 14, lineHeight: 20 },
-  infoTile: {
+  sectionTitle: { fontFamily: BODY_FONT, fontSize: 20, lineHeight: 26, marginBottom: 12 },
+  cards: { gap: 12 },
+  entry: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76 },
+  entryText: { flex: 1 },
+  entryTitle: { fontFamily: BODY_FONT, fontSize: 16, lineHeight: 22 },
+  entryDetail: { fontFamily: BODY_FONT, fontSize: 14, lineHeight: 19 },
+  iconBadge: {
+    width: 40,
+    height: 40,
     borderRadius: 20,
-    padding: 16,
-    justifyContent: 'space-between',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  infoName: { fontFamily: HEADING_FONT_BOLD, fontSize: 16, lineHeight: 20 },
-  infoMeta: { fontFamily: BODY_FONT, fontSize: 13, marginTop: 2 },
-  archived: { marginTop: spacing.large, gap: GAP },
-  archivedHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsmall },
+  footer: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48 },
+  footerText: { fontFamily: BODY_FONT, fontSize: 14 },
+  note: { fontFamily: BODY_FONT, fontSize: 15, lineHeight: 21 },
   // Reading measure on a tablet; a phone is narrower than the cap anyway.
   column: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center' },
   scrollContent: {
     paddingHorizontal: spacing.medium,
     paddingTop: spacing.xsmall,
+    gap: 32,
     paddingBottom: spacing.xxlarge * 2,
   },
   centered: {

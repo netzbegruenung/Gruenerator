@@ -6,65 +6,80 @@ import {
 import {
   isWidgetLayoutCustomized,
   type ProjectWidgetLayout,
-  splitWidgetLayout,
+  RESET_WIDGET_PREFS,
+  resolveWidgetLayout,
+  type SavedWidgetPrefs,
   widgetLayoutPrefs,
 } from '@gruenerator/shared/groups';
-import { useCallback } from 'react';
+import { useRef, useState } from 'react';
 
 import { useSetGroupViewPrefs } from '../../../hooks/useGroups';
+
+const NOTHING_SAVED: SavedWidgetPrefs = {
+  order: RESET_WIDGET_PREFS.widgetOrder,
+  hidden: RESET_WIDGET_PREFS.hiddenSidebarCards,
+  main: RESET_WIDGET_PREFS.mainWidgets,
+};
 
 interface WidgetLayoutInput {
   groupId: string;
   /** Was es im Projekt gibt (`availableWidgets`). */
   available: readonly ProjectSidebarCard[];
-  /** Gespeichert je Person; ohne Mitgliedschaft gilt der Standard neuer Mitglieder. */
+  /** Gespeichert je Person; ohne Mitgliedschaft gilt der Standard. */
   savedHidden: readonly string[] | undefined;
   savedOrder: readonly string[] | undefined;
   savedMain: readonly string[] | undefined;
+  /** Vorgabe der Projekt-Admins für alle ohne eigene Anordnung. */
+  projectDefault: { main: readonly string[]; side: readonly string[] } | null | undefined;
   onErrorMessage: ((msg: string) => void) | undefined;
 }
 
-/** Welche Widgets eine Person wo sieht, in ihrer Reihenfolge — und wie sie das ändert. */
+/** Welche Widgets eine Person wo sieht und wie sie das ändert (sofort sichtbar, dann gespeichert). */
 export function useProjectWidgetLayout({
   groupId,
   available,
   savedHidden,
   savedOrder,
   savedMain,
+  projectDefault,
   onErrorMessage,
 }: WidgetLayoutInput) {
-  const hidden = savedHidden ?? DEFAULT_HIDDEN_SIDEBAR_CARDS;
-  const order = savedOrder ?? [];
-  const main = savedMain ?? DEFAULT_MAIN_WIDGETS;
-  const setViewPrefs = useSetGroupViewPrefs(groupId);
-  const failed = useCallback(
-    (err: Error) =>
-      onErrorMessage?.(err.message || 'Die Widgets konnten nicht gespeichert werden.'),
-    [onErrorMessage]
-  );
+  const saved: SavedWidgetPrefs = {
+    order: savedOrder ?? [],
+    hidden: savedHidden ?? DEFAULT_HIDDEN_SIDEBAR_CARDS,
+    main: savedMain ?? DEFAULT_MAIN_WIDGETS,
+  };
+  const { mutateAsync } = useSetGroupViewPrefs(groupId);
+  // Solange etwas gespeichert wird, gilt der letzte Stand der Person: der Cache
+  // springt sonst zurück, wenn von zwei schnellen Änderungen die erste scheitert.
+  const [draft, setDraft] = useState<ProjectWidgetLayout | null>(null);
+  const pending = useRef(0);
 
-  const layout = splitWidgetLayout(available, { order, hidden, main });
-  const shown = (c: ProjectSidebarCard) => !layout.hidden.includes(c);
-
-  const save = (next: ProjectWidgetLayout) =>
-    setViewPrefs.mutate(widgetLayoutPrefs(next, hidden, available), { onError: failed });
-  const reset = isWidgetLayoutCustomized(order, hidden, main)
-    ? () =>
-        setViewPrefs.mutate(
-          {
-            widgetOrder: [],
-            mainWidgets: [...DEFAULT_MAIN_WIDGETS],
-            hiddenSidebarCards: [...DEFAULT_HIDDEN_SIDEBAR_CARDS],
-          },
-          { onError: failed }
-        )
-    : null;
+  const write = async (next: ProjectWidgetLayout, prefs: Parameters<typeof mutateAsync>[0]) => {
+    setDraft(next);
+    pending.current += 1;
+    try {
+      await mutateAsync(prefs);
+    } catch (err) {
+      onErrorMessage?.(
+        (err instanceof Error && err.message) || 'Die Widgets konnten nicht gespeichert werden.'
+      );
+    } finally {
+      pending.current -= 1;
+      if (pending.current === 0) setDraft(null);
+    }
+  };
 
   return {
-    layout,
-    mainCards: layout.main.filter(shown),
-    sideCards: layout.side.filter(shown),
-    save,
-    reset,
+    layout: draft ?? resolveWidgetLayout(available, saved, projectDefault),
+    save: (next: ProjectWidgetLayout) => void write(next, widgetLayoutPrefs(next, saved)),
+    /** null: nichts angepasst, also nichts zurückzusetzen. */
+    reset: isWidgetLayoutCustomized(saved)
+      ? () =>
+          void write(
+            resolveWidgetLayout(available, NOTHING_SAVED, projectDefault),
+            RESET_WIDGET_PREFS
+          )
+      : null,
   };
 }

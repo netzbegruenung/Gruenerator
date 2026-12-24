@@ -328,7 +328,8 @@ export const coreRoutes = {
                 g.id, g.name, g.description, g.created_at, g.created_by, g.join_token,
                 g.settings, g.avatar_url, g.links, g.is_public, g.audience, g.slug_suffix,
                 g.group_type, g.is_system, g.landesverband, g.recipes_exclusive, g.archived_at, g.color,
-                g.chats_shared_default, g.share_policy, g.share_write_default, g.austausch_enabled
+                g.chats_shared_default, g.share_policy, g.share_write_default, g.austausch_enabled,
+                g.default_widget_layout
            FROM group_memberships gm
            JOIN groups g ON g.id = gm.group_id
           WHERE gm.group_id = $1 AND gm.user_id = $2 AND g.deleted_at IS NULL`,
@@ -366,6 +367,7 @@ export const coreRoutes = {
         share_policy: GroupSharePolicy | null;
         share_write_default: boolean | null;
         austausch_enabled: boolean | null;
+        default_widget_layout: { main: string[]; side: string[] } | null;
       } | null;
 
       if (!row) {
@@ -407,6 +409,7 @@ export const coreRoutes = {
             share_policy: row.share_policy ?? 'members',
             share_write_default: row.share_write_default ?? true,
             austausch_enabled: row.austausch_enabled ?? true,
+            default_widget_layout: row.default_widget_layout ?? null,
           },
           membership: {
             role: row.role,
@@ -436,6 +439,7 @@ export const coreRoutes = {
     const { groupId } = args.params;
     const { name, description, settings, landesverband, recipesExclusive, color } = args.body;
     const { chatsSharedDefault, sharePolicy, shareWriteDefault, austauschEnabled } = args.body;
+    const { defaultWidgetLayout } = args.body;
     try {
       const userId = getUserId(args.req);
       const outcome = await updateGroupInfo(groupId, userId, {
@@ -449,6 +453,7 @@ export const coreRoutes = {
         ...(sharePolicy !== undefined ? { sharePolicy } : {}),
         ...(shareWriteDefault !== undefined ? { shareWriteDefault } : {}),
         ...(austauschEnabled !== undefined ? { austauschEnabled } : {}),
+        ...(defaultWidgetLayout !== undefined ? { defaultWidgetLayout } : {}),
       });
       switch (outcome.status) {
         case 200:

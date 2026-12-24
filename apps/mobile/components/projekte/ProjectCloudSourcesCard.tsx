@@ -20,7 +20,7 @@ import { MenuActionSheet } from '../chat/MenuActionSheet';
 import { SHEET_HANDOFF_MS } from '../common/sheetHandoff';
 
 import { buildCloudSourceActions, DETACH_SOURCE_ID, SYNC_SOURCE_ID } from './cloudSourcesMenu';
-import { useProjekteTone } from './projekteTone';
+import { ProjectCard } from './ProjectList';
 
 interface ProjectCloudSourcesCardProps {
   groupId: string;
@@ -49,7 +49,6 @@ export function ProjectCloudSourcesCard({
   archived,
 }: ProjectCloudSourcesCardProps) {
   const theme = useTheme();
-  const tone = useProjekteTone();
   const router = useRouter();
   const { data: sources = [] } = useGroupCloudSources(groupId);
   const sync = useSyncGroupCloudSource(groupId);
@@ -105,9 +104,9 @@ export function ProjectCloudSourcesCard({
   const actions = buildCloudSourceActions(isAdmin, archived);
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.card }]}>
+    <ProjectCard style={styles.card}>
       <View style={styles.head}>
-        <Ionicons name="cloud-outline" size={18} color={tone.accent} />
+        <Ionicons name="cloud-outline" size={18} color={theme.textSecondary} />
         <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
           Wolke & Drive
         </Text>
@@ -121,12 +120,11 @@ export function ProjectCloudSourcesCard({
               router.push({ pathname: '/(focused)/projekte/[id]/wolke', params: { id: groupId } })
             }
             accessibilityRole="button"
-            accessibilityLabel="Wolke-Ordner verbinden"
+            accessibilityLabel="Wolke-Ordner hinzufügen"
             hitSlop={8}
             style={styles.add}
           >
-            <Ionicons name="add" size={18} color={tone.accent} />
-            <Text style={[styles.addText, { color: tone.accent }]}>Ordner</Text>
+            <Text style={[styles.addText, { color: theme.textSecondary }]}>Hinzufügen</Text>
           </Pressable>
         ) : null}
       </View>
@@ -195,14 +193,14 @@ export function ProjectCloudSourcesCard({
         onSelect={handleSelect}
         onClose={() => setMenuFor(null)}
       />
-    </View>
+    </ProjectCard>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 16, padding: 16, gap: 8 },
+  card: { paddingHorizontal: 20, paddingVertical: 12, gap: 8 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { fontFamily: BODY_FONT, fontSize: 17, fontWeight: '700' },
+  title: { fontFamily: BODY_FONT, fontSize: 17 },
   badge: {
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 999,
@@ -211,11 +209,11 @@ const styles = StyleSheet.create({
   },
   badgeText: { fontFamily: BODY_FONT, fontSize: 11 },
   flex: { flex: 1 },
-  add: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44 },
-  addText: { fontFamily: BODY_FONT, fontSize: 15, fontWeight: '600' },
+  add: { justifyContent: 'center', minHeight: 44 },
+  addText: { fontFamily: BODY_FONT, fontSize: 15 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   rowIcon: { marginTop: 3 },
-  name: { fontFamily: BODY_FONT, fontSize: 15, fontWeight: '600' },
+  name: { fontFamily: BODY_FONT, fontSize: 15 },
   status: { fontFamily: BODY_FONT, fontSize: 12, marginTop: 2 },
   more: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginTop: -10 },
   hint: { fontFamily: BODY_FONT, fontSize: 12 },

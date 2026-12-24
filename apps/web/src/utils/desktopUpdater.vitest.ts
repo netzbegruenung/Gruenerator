@@ -100,7 +100,7 @@ describe('desktop updater', () => {
     }
   });
 
-  it('retries a failed download at the next hourly check and shows the result', async () => {
+  it('stays silent about a failed background download and retries it at the next hourly check', async () => {
     const failing = fakeUpdate();
     failing.download.mockRejectedValueOnce(new Error('offline'));
     const working = fakeUpdate();
@@ -109,13 +109,42 @@ describe('desktop updater', () => {
 
     initAutoUpdater();
     await vi.advanceTimersByTimeAsync(HOUR - 1);
-    expect(store.getState().status).toBe('error');
-    store.getState().dismissUpdate();
+    expect(store.getState()).toMatchObject({ status: 'idle', error: null });
 
     await vi.advanceTimersByTimeAsync(1);
     expect(store.getState().status).toBe('ready');
     expect(store.getState().isUpdateDismissed).toBe(false);
     expect(failing.close).toHaveBeenCalledOnce();
+  });
+
+  it('shows a failed download to someone who asked for updates', async () => {
+    const failing = fakeUpdate();
+    failing.download.mockRejectedValue(new Error('offline'));
+    check.mockResolvedValue(failing);
+    const { manualCheckForUpdates, store } = await load();
+
+    await manualCheckForUpdates();
+
+    expect(store.getState()).toMatchObject({ status: 'error', error: 'offline' });
+  });
+
+  it('shows the failure when someone asks while the background download runs', async () => {
+    const failing = fakeUpdate();
+    let fail = (_error: Error) => {};
+    failing.download.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    check.mockResolvedValue(failing);
+    const { checkAndDownloadUpdate, manualCheckForUpdates, store } = await load();
+
+    const background = checkAndDownloadUpdate();
+    await vi.waitFor(() => expect(store.getState().status).toBe('downloading'));
+    expect(store.getState().isBackgroundUpdate).toBe(true);
+    await manualCheckForUpdates();
+    expect(store.getState().isBackgroundUpdate).toBe(false);
+    fail(new Error('offline'));
+    await background;
+
+    expect(failing.download).toHaveBeenCalledOnce();
+    expect(store.getState().status).toBe('error');
   });
 
   it('does not download again when asked for updates while one is ready', async () => {

@@ -18,6 +18,7 @@ import {
   useAnnouncement,
 } from '@gruenerator/ui';
 import { Fragment, memo, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { FiActivity, FiArrowLeft, FiCheck, FiColumns, FiShare2 } from 'react-icons/fi';
 import { PiStar, PiStarFill } from 'react-icons/pi';
 
@@ -41,6 +42,11 @@ interface BoardInlineHeaderProps extends Omit<
   provider: HocuspocusProvider | null;
   /** Whiteboard: the pills float over the endless surface instead of sitting above it. */
   floating?: boolean;
+  /**
+   * Embedded in another page: search, filter and one menu move into this element
+   * of its title row (null until it is mounted); people and the way back are that page's.
+   */
+  toolsSlot?: HTMLElement | null;
   /** Title-menu entries of the board's views (kanban boards): switch, add, fields. */
   viewMenu?: (entriesOnly: boolean) => ReactNode;
   /** First in the tools pill: search and filter of the open view. */
@@ -57,6 +63,7 @@ export const BoardInlineHeader = memo(function BoardInlineHeader({
   isSynced,
   provider,
   floating,
+  toolsSlot,
   viewMenu,
   viewTools,
   ...options
@@ -111,7 +118,8 @@ export const BoardInlineHeader = memo(function BoardInlineHeader({
 
   // On a phone only search and filter stay in the tools pill; activity and the
   // star move into the title menu.
-  const toolsInMenu = isMobile;
+  const embedded = toolsSlot !== undefined;
+  const toolsInMenu = isMobile || embedded;
 
   const item = (id: BoardActionId, className?: string) => {
     const action = actions[id];
@@ -169,6 +177,42 @@ export const BoardInlineHeader = memo(function BoardInlineHeader({
       {group}
     </Fragment>
   ));
+
+  if (embedded) {
+    return (
+      <>
+        {dialogs}
+        {toolsSlot &&
+          createPortal(
+            <>
+              {(status || readOnly) && (
+                <span className="px-2 text-sm text-muted-foreground max-md:sr-only">
+                  {status ?? 'Nur Ansicht'}
+                </span>
+              )}
+              {viewTools}
+              <PillTitle
+                iconOnly
+                title={title}
+                editable={!readOnly}
+                onTitleChange={onRename}
+                onDuplicate={actions.duplicate?.run}
+                menuLabel="Board-Menü"
+                inputLabel="Board-Name"
+                leadingItems={
+                  <>
+                    {leadingItems}
+                    {item('share')}
+                  </>
+                }
+                extraItems={titleMenuItems}
+              />
+            </>,
+            toolsSlot
+          )}
+      </>
+    );
+  }
 
   const hasTools = viewTools || (!toolsInMenu && (actions.activity || actions.favourite));
 

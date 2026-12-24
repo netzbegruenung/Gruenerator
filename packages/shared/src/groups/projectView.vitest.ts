@@ -2,13 +2,11 @@ import { type GroupFeedItem } from './feed.js';
 import { describe, expect, it } from 'vitest';
 
 import {
-  newCountsByTab,
   newSinceLabel,
   newSinceVisit,
-  resolveProjectTab,
+  resolveProjectView,
   summaryPrompt,
-  tabOfItem,
-  visibleProjectViews,
+  workplaceItems,
 } from './projectView.js';
 
 const item = (
@@ -40,71 +38,69 @@ const item = (
         : null,
   }) as GroupFeedItem;
 
-describe('visibleProjectViews', () => {
-  it('personal project: overview, chats, contents only', () => {
-    expect(
-      visibleProjectViews({
-        showChats: true,
-        showAustausch: false,
-        hasOffice: true,
-        hasStudio: true,
-        hasBoard: false,
-      })
-    ).toEqual(['uebersicht', 'chats', 'office', 'studio']);
+describe('resolveProjectView', () => {
+  const all = { austausch: true, aufgaben: true };
+  const at = (ansicht: string | null, rest: { art?: string; beitrag?: string } = {}) => ({
+    ansicht,
+    art: rest.art ?? null,
+    beitrag: rest.beitrag ?? null,
   });
 
-  it('team with board: all tabs in the fixed order', () => {
-    expect(
-      visibleProjectViews({
-        showChats: true,
-        showAustausch: true,
-        hasOffice: true,
-        hasStudio: true,
-        hasBoard: true,
-      })
-    ).toEqual(['uebersicht', 'chats', 'austausch', 'office', 'studio', 'aufgaben']);
-  });
-});
-
-describe('resolveProjectTab', () => {
-  const visible = ['uebersicht', 'chats', 'austausch'] as const;
-
-  it('?ansicht= wins over start view and post link', () => {
-    expect(resolveProjectTab('chats', true, 'austausch', visible)).toBe('chats');
+  it('opens the overview without a parameter and for unknown values', () => {
+    expect(resolveProjectView(at(null), all)).toEqual({ view: 'uebersicht', filter: 'alle' });
+    expect(resolveProjectView(at('mitglieder'), all).view).toBe('uebersicht');
   });
 
-  it('a post link opens the Austausch', () => {
-    expect(resolveProjectTab(null, true, 'chats', visible)).toBe('austausch');
+  it('reads the Workplace filter from the address', () => {
+    expect(resolveProjectView(at('workplace', { art: 'medien' }), all)).toEqual({
+      view: 'workplace',
+      filter: 'medien',
+    });
+    expect(resolveProjectView(at('workplace', { art: 'x' }), all).filter).toBe('alle');
   });
 
-  it('the retired Kontext tab opens the Office, as link or as stored start view', () => {
-    const withOffice = ['uebersicht', 'office', 'studio'] as const;
-    expect(resolveProjectTab('inhalte', false, null, withOffice)).toBe('office');
-    expect(resolveProjectTab(null, false, 'inhalte', withOffice)).toBe('office');
-    expect(resolveProjectTab('inhalte', false, 'inhalte', visible)).toBe('uebersicht');
+  it('sends links to the former tabs to their new place', () => {
+    const doc = { view: 'workplace', filter: 'dokumente' };
+    expect(resolveProjectView(at('office'), all)).toEqual(doc);
+    expect(resolveProjectView(at('inhalte'), all)).toEqual(doc);
+    expect(resolveProjectView(at('studio'), all)).toEqual({ view: 'workplace', filter: 'medien' });
+    expect(resolveProjectView(at('chats'), all).view).toBe('uebersicht');
+    expect(resolveProjectView(at('aufgaben'), all).view).toBe('aufgaben');
   });
 
-  it('falls back to the start view, then the overview', () => {
-    expect(resolveProjectTab(null, false, 'chats', visible)).toBe('chats');
-    expect(resolveProjectTab(null, false, 'aufgaben', visible)).toBe('uebersicht');
-    expect(resolveProjectTab('mitglieder', false, null, visible)).toBe('uebersicht');
+  it('a post link opens the Austausch, where there is one', () => {
+    const link = at(null, { beitrag: 'p1' });
+    expect(resolveProjectView(link, all).view).toBe('austausch');
+    expect(resolveProjectView(link, { ...all, austausch: false }).view).toBe('uebersicht');
+  });
+
+  it('falls back to the overview for a view the project lacks', () => {
+    const none = { austausch: false, aufgaben: false };
+    expect(resolveProjectView(at('austausch'), none).view).toBe('uebersicht');
+    expect(resolveProjectView(at('aufgaben'), none).view).toBe('uebersicht');
   });
 });
 
-describe('tabOfItem', () => {
+describe('workplaceItems', () => {
   const at = '2026-12-08T10:00:00Z';
-  it('sends posts to the Austausch and creations to their tab', () => {
-    expect(tabOfItem(item('a', 'post', at))).toBe('austausch');
-    expect(tabOfItem(item('b', 'sheet', at))).toBe('office');
-    expect(tabOfItem(item('c', 'pdf', at))).toBe('office');
-    expect(tabOfItem(item('d', 'video', at))).toBe('studio');
-    expect(tabOfItem(item('e', 'sharepic', at))).toBe('studio');
-    expect(tabOfItem({ ...item('f', 'sharepic', at), format: 'slide-16-9' })).toBe('office');
-  });
+  const items = [
+    item('a', 'post', at),
+    item('b', 'sheet', at),
+    item('c', 'pdf', at),
+    item('d', 'video', at),
+    item('e', 'sharepic', at),
+    { ...item('f', 'sharepic', at), format: 'slide-16-9' } as GroupFeedItem,
+    item('g', 'document', at),
+    item('h', 'recipe', at),
+  ];
+  const ids = (list: GroupFeedItem[]) => list.map((i) => i.id).join('');
 
-  it('has no tab for context and recipes', () => {
-    expect(tabOfItem(item('g', 'document', at))).toBeNull();
-    expect(tabOfItem(item('h', 'recipe', at))).toBeNull();
+  it('holds shared creations, not posts, context or recipes', () => {
+    expect(ids(workplaceItems(items))).toBe('bcdef');
+  });
+  it('splits into documents and media, slides count as documents', () => {
+    expect(ids(workplaceItems(items, 'dokumente'))).toBe('bcf');
+    expect(ids(workplaceItems(items, 'medien'))).toBe('de');
   });
 });
 
@@ -147,22 +143,5 @@ describe('summaryPrompt', () => {
     expect(text).toContain('Neu seit Montag im Projekt „OV Musterstadt“');
     expect(text).toContain('Lea Müller schreibt: Hallo @Jonas, bitte lesen.');
     expect(text).toContain('Lea Müller hat „Titel b“ geteilt');
-  });
-});
-
-describe('newCountsByTab', () => {
-  const at = '2026-12-08T10:00:00Z';
-  const news = newSinceVisit(
-    [item('a', 'post', at), item('b', 'post', at), item('c', 'doc', at), item('d', 'sharepic', at)],
-    '2026-12-07T00:00:00Z',
-    'me'
-  );
-
-  it('counts posts for austausch and contents by their tab', () => {
-    expect(newCountsByTab(news, new Set())).toEqual({ austausch: 2, office: 1, studio: 1 });
-  });
-
-  it('a visited tab counts 0', () => {
-    expect(newCountsByTab(news, new Set(['office'])).office).toBe(0);
   });
 });

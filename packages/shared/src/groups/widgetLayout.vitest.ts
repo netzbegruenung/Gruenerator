@@ -1,114 +1,176 @@
-import { projectSidebarCardSchema } from '@gruenerator/contracts';
+import {
+  DEFAULT_HIDDEN_SIDEBAR_CARDS,
+  DEFAULT_MAIN_WIDGETS,
+  setGroupViewPrefsBodySchema,
+} from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
 
 import {
   availableWidgets,
-  isWidgetLayoutCustomized,
-  orderWidgets,
-  splitWidgetLayout,
-  toggleHiddenCard,
+  mobileWidgetGroups,
+  placeWidget,
+  removeWidget,
+  RESET_WIDGET_PREFS,
+  resolveWidgetLayout,
+  type SavedWidgetPrefs,
   widgetLayoutPrefs,
 } from './widgetLayout.js';
 
 const team = {
   isSystem: false,
-  isTeam: true,
+  hasTasks: true,
   hasChats: true,
   hasLinks: false,
+  hasAustausch: false,
+  hasRecurring: true,
 };
+const available = availableWidgets(team);
+/** Zeile eines Mitglieds, das nie etwas eingerichtet hat (Spaltenstandard). */
+const untouched: SavedWidgetPrefs = {
+  order: [],
+  hidden: DEFAULT_HIDDEN_SIDEBAR_CARDS,
+  main: DEFAULT_MAIN_WIDGETS,
+};
+const asSaved = (prefs: ReturnType<typeof widgetLayoutPrefs>): SavedWidgetPrefs => ({
+  order: prefs.widgetOrder,
+  hidden: prefs.hiddenSidebarCards,
+  main: prefs.mainWidgets,
+});
 
 describe('availableWidgets', () => {
-  it('offers every widget but links in a project', () => {
-    // Anweisungen, Kontext und Rezepte stehen fest im Widget „Projekt".
-    expect(availableWidgets(team)).toEqual([
-      'aktivitaet',
-      'gedaechtnis',
-      'wiederkehrend',
-      'aufgaben',
-      'cloud',
-      'mitglieder',
-      'chats',
-    ]);
-  });
-
   it('keeps the system project to what is there', () => {
     expect(
       availableWidgets({
         ...team,
         isSystem: true,
-        isTeam: false,
         hasChats: false,
+        hasAustausch: true,
       })
-    ).toEqual(['aktivitaet']);
+    ).toEqual(['workplace', 'aktivitaet', 'austausch', 'projektwissen']);
   });
 });
 
-describe('orderWidgets', () => {
-  it('puts the saved order first, drops unknown ids, appends new ones', () => {
-    expect(orderWidgets(['a', 'b', 'c', 'd'], ['c', 'x', 'a', 'c'])).toEqual(['c', 'a', 'b', 'd']);
-    expect(orderWidgets(['a', 'b'], [])).toEqual(['a', 'b']);
+describe('resolveWidgetLayout', () => {
+  it('shows the built-in default; the rest waits in the picker', () => {
+    expect(resolveWidgetLayout(available, untouched)).toEqual({
+      main: ['workplace', 'aktivitaet'],
+      side: ['projektwissen', 'aufgaben', 'chats'],
+      removed: ['wiederkehrend', 'cloud'],
+    });
   });
-});
 
-describe('isWidgetLayoutCustomized', () => {
-  const hidden = ['mitglieder', 'cloud', 'aufgaben', 'chats'];
-  it('is false for the default and true once order, selection or columns differ', () => {
-    expect(isWidgetLayoutCustomized([], hidden, ['aktivitaet'])).toBe(false);
-    expect(isWidgetLayoutCustomized([], [...hidden].reverse(), ['aktivitaet'])).toBe(false);
-    expect(isWidgetLayoutCustomized(['cloud'], hidden, ['aktivitaet'])).toBe(true);
-    expect(isWidgetLayoutCustomized([], ['mitglieder'], ['aktivitaet'])).toBe(true);
-    expect(isWidgetLayoutCustomized([], hidden, ['aktivitaet', 'chats'])).toBe(true);
+  it('adds Austausch and links where the project has them', () => {
+    const layout = resolveWidgetLayout(
+      availableWidgets({ ...team, hasLinks: true, hasAustausch: true }),
+      untouched
+    );
+    expect(layout.main).toEqual(['workplace', 'aktivitaet', 'austausch']);
+    expect(layout.side.at(-1)).toBe('links');
   });
-});
 
-describe('splitWidgetLayout', () => {
-  it('puts the main widgets left in their saved order and the rest in the sidebar', () => {
+  it('uses the project default until the person arranges the page', () => {
+    const projectDefault = { main: ['chats', 'chats', 'zukunft'], side: ['workplace', 'chats'] };
+    const layout = resolveWidgetLayout(available, untouched, projectDefault);
+    expect(layout.main).toEqual(['chats']);
+    expect(layout.side).toEqual(['projektwissen', 'workplace']);
+    expect(layout.removed).toContain('aktivitaet');
+
+    const own = asSaved(widgetLayoutPrefs(removeWidget(layout, 'chats'), untouched));
+    expect(resolveWidgetLayout(available, own, projectDefault).main).toEqual([]);
+  });
+
+  it('shows Cloud once the server un-hid it, and respects a card hidden in the app', () => {
+    const layout = resolveWidgetLayout(available, {
+      ...untouched,
+      hidden: ['aufgaben', 'chats', 'aktivitaet'],
+    });
+    expect(layout.side).toEqual(['projektwissen', 'aufgaben', 'chats', 'cloud']);
+    expect(layout.removed).toContain('aktivitaet');
+  });
+
+  it('keeps a layout from before the widget page and adds the former tabs', () => {
     expect(
-      splitWidgetLayout(['aktivitaet', 'gedaechtnis', 'cloud', 'chats'], {
-        order: ['chats', 'aktivitaet'],
+      resolveWidgetLayout(availableWidgets({ ...team, hasAustausch: true }), {
+        order: ['aktivitaet', 'chats', 'gedaechtnis', 'cloud'],
         hidden: ['cloud'],
-        main: ['aktivitaet', 'chats'],
+        main: ['chats'],
       })
     ).toEqual({
-      main: ['chats', 'aktivitaet'],
-      side: ['gedaechtnis', 'cloud'],
-      hidden: ['cloud'],
+      main: ['workplace', 'chats', 'austausch'],
+      // „gedaechtnis“ ist kein Widget mehr; eine gespeicherte Anordnung überlebt das.
+      side: ['projektwissen', 'aktivitaet'],
+      removed: ['aufgaben', 'wiederkehrend', 'cloud'],
     });
+  });
+
+  it('offers a new widget only in the picker of a customized page', () => {
+    const own = asSaved(widgetLayoutPrefs(resolveWidgetLayout(available, untouched), untouched));
+    const later = resolveWidgetLayout([...available, 'links'], own);
+    expect(later.removed).toContain('links');
+    expect(later.side).not.toContain('links');
   });
 });
 
 describe('widgetLayoutPrefs', () => {
-  it('saves columns, order and selection and keeps hidden widgets the project lacks', () => {
-    expect(
-      widgetLayoutPrefs(
-        { main: ['aktivitaet'], side: ['cloud', 'gedaechtnis'], hidden: ['cloud'] },
-        ['links', 'cloud'],
-        ['aktivitaet', 'gedaechtnis', 'cloud']
-      )
-    ).toEqual({
-      widgetOrder: ['aktivitaet', 'cloud', 'gedaechtnis'],
-      mainWidgets: ['aktivitaet'],
-      hiddenSidebarCards: ['cloud', 'links'],
+  it('survives saving and loading; only the fixed widget comes back when all are removed', () => {
+    let layout = resolveWidgetLayout(available, untouched);
+    for (const card of available) layout = removeWidget(layout, card);
+    const loaded = resolveWidgetLayout(available, asSaved(widgetLayoutPrefs(layout, untouched)));
+    expect(loaded.main).toEqual([]);
+    expect(loaded.side).toEqual(['projektwissen']);
+    expect(new Set(loaded.removed)).toEqual(
+      new Set(available.filter((card) => card !== 'projektwissen'))
+    );
+  });
+
+  it('keeps the place of a widget the project lacks right now', () => {
+    const withLinks = [...available, 'links' as const];
+    const first = placeWidget(resolveWidgetLayout(withLinks, untouched), 'links', 'main', 9);
+    const saved = asSaved(widgetLayoutPrefs(first, untouched));
+    const without = resolveWidgetLayout(available, saved);
+    const again = asSaved(widgetLayoutPrefs(removeWidget(without, 'chats'), saved));
+    expect(resolveWidgetLayout(withLinks, again).main).toContain('links');
+  });
+
+  it('fits the server schema', () => {
+    const prefs = widgetLayoutPrefs(resolveWidgetLayout(available, untouched), {
+      order: ['zukunft'],
+      hidden: ['zukunft'],
+      main: [],
     });
+    expect(setGroupViewPrefsBodySchema.parse(prefs)).toEqual(prefs);
+    expect(setGroupViewPrefsBodySchema.parse(RESET_WIDGET_PREFS)).toEqual(RESET_WIDGET_PREFS);
   });
 });
 
-describe('toggleHiddenCard', () => {
-  it('hides a card, dropping stored ids this client does not know', () => {
-    expect(toggleHiddenCard(['mitglieder', 'zukunftskarte'], 'cloud', true)).toEqual([
-      'mitglieder',
-      'cloud',
+describe('placeWidget', () => {
+  it('moves across columns, into an empty one and clamps the index', () => {
+    const layout = {
+      main: ['workplace' as const, 'aktivitaet' as const],
+      side: [],
+      removed: ['chats' as const],
+    };
+    expect(placeWidget(layout, 'workplace', 'side', 5)).toEqual({
+      main: ['aktivitaet'],
+      side: ['workplace'],
+      removed: ['chats'],
+    });
+    expect(placeWidget(layout, 'chats', 'main', 1).main).toEqual([
+      'workplace',
+      'chats',
+      'aktivitaet',
     ]);
   });
-  it('shows a card again', () => {
-    expect(toggleHiddenCard(['mitglieder', 'cloud'], 'cloud', false)).toEqual(['mitglieder']);
-  });
-  it('never duplicates a card hidden twice', () => {
-    expect(toggleHiddenCard(['cloud'], 'cloud', true)).toEqual(['cloud']);
-  });
-  it('always yields something the server schema accepts', () => {
-    const result = toggleHiddenCard(['mitglieder', 'zukunftskarte', 'cloud'], 'links', true);
-    expect(() => z.array(projectSidebarCardSchema).parse(result)).not.toThrow();
+});
+
+describe('mobileWidgetGroups', () => {
+  it('keeps the order, left column first, and joins consecutive rows into one list', () => {
+    expect(
+      mobileWidgetGroups({
+        main: ['chats', 'workplace', 'austausch'],
+        side: ['links', 'aktivitaet', 'aufgaben'],
+      })
+    ).toEqual([['chats'], ['workplace'], ['austausch', 'links'], ['aktivitaet'], ['aufgaben']]);
+    expect(mobileWidgetGroups({ main: [], side: [] })).toEqual([]);
   });
 });

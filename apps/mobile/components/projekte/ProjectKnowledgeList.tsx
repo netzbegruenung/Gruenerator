@@ -19,7 +19,7 @@ import { SHEET_HANDOFF_MS } from '../common/sheetHandoff';
 
 import { FEED_KIND_ICONS } from './feedIcons';
 import { buildKnowledgeActions, DISCUSS_ID, KNOWLEDGE_SHOWN } from './knowledgeMenu';
-import { useProjekteTone } from './projekteTone';
+import { ProjectCard } from './ProjectList';
 import { projectRoleLabel } from './shareMenu';
 
 interface ProjectKnowledgeListProps {
@@ -63,7 +63,6 @@ export function ProjectKnowledgeList({
   showSearchable = true,
 }: ProjectKnowledgeListProps) {
   const theme = useTheme();
-  const tone = useProjekteTone();
   const [query, setQuery] = useState('');
   // Suche über die Lupe im Kopf, nicht als stehendes Feld.
   const [searchOpen, setSearchOpen] = useState(false);
@@ -98,7 +97,7 @@ export function ProjectKnowledgeList({
   const summary = searchSummary(items);
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.card }]}>
+    <ProjectCard style={styles.card}>
       <View style={styles.head}>
         {title ? (
           <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
@@ -188,7 +187,11 @@ export function ProjectKnowledgeList({
                     accessibilityHint={menu ? 'Gedrückt halten für weitere Optionen' : undefined}
                     style={styles.rowMain}
                   >
-                    <Ionicons name={FEED_KIND_ICONS[displayKind]} size={20} color={tone.accent} />
+                    <Ionicons
+                      name={FEED_KIND_ICONS[displayKind]}
+                      size={20}
+                      color={theme.textSecondary}
+                    />
                     <View style={styles.rowText}>
                       <Text style={[styles.rowTitle, { color: theme.text }]} numberOfLines={1}>
                         {item.title}
@@ -251,14 +254,14 @@ export function ProjectKnowledgeList({
         }}
         onClose={() => setMenuItem(null)}
       />
-    </View>
+    </ProjectCard>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 16, padding: 16, gap: 4 },
+  card: { paddingHorizontal: 20, paddingVertical: 12, gap: 4 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  title: { flex: 1, fontFamily: BODY_FONT, fontSize: 17, fontWeight: '700' },
+  title: { flex: 1, fontFamily: BODY_FONT, fontSize: 17 },
   searchToggle: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   showAll: { alignSelf: 'flex-start', paddingVertical: 8 },
   showAllText: { fontFamily: BODY_FONT, fontSize: 14 },

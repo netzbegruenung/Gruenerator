@@ -1,13 +1,12 @@
 import { type GroupSummary, pickRecentEntries } from '@gruenerator/shared/groups';
-import { SectionHeader } from '@gruenerator/ui';
 import { useMemo } from 'react';
 
-import { formatRelativeDate } from '../../../utils/dateFormatter';
 import { SYSTEM_NOTEBOOKS, type NotebookConfigEntry } from '../../notebook/config/notebooksConfig';
 import { useItemUsage } from '../../usage/useItemUsage';
 
-import { NotebookTile, SystemNotebookTile, useMyNotebooks } from './ProjekteNotebooksSection';
-import { ProjektTile } from './ProjektTile';
+import { OverviewGrid, OverviewSection } from './OverviewCard';
+import { ProjektCard } from './ProjektCard';
+import { NotebookCard, SystemNotebookCard, useMyNotebooks } from './ProjekteNotebooksSection';
 
 import type { NotebookCollection } from '@/types/notebook';
 
@@ -39,33 +38,24 @@ export function ProjekteRecentSection({ projekte }: { projekte: GroupSummary[] }
   if (entries.length === 0) return null;
 
   return (
-    <section aria-label="Zuletzt" className="mb-xl">
-      <SectionHeader title="Zuletzt" />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(240px,1fr))] sm:gap-4">
+    <OverviewSection title="Zuletzt">
+      <OverviewGrid>
         {entries.map((e) => {
-          const when = formatRelativeDate(new Date(e.usedAt));
           if (e.kind === 'project') {
-            return <ProjektTile key={e.key} projekt={e.item} extraMeta={[`Projekt · ${when}`]} />;
+            return <ProjektCard key={e.key} projekt={e.item} />;
           }
           if (e.item.source === 'system') {
-            return (
-              <SystemNotebookTile
-                key={e.key}
-                entry={e.item.entry}
-                extraMeta={[`Notebook · ${when}`]}
-              />
-            );
+            return <SystemNotebookCard key={e.key} entry={e.item.entry} />;
           }
           return (
-            <NotebookTile
+            <NotebookCard
               key={e.key}
               collection={e.item.collection}
               isOwn={e.item.source === 'own'}
-              extraMeta={[`Notebook · ${when}`]}
             />
           );
         })}
-      </div>
-    </section>
+      </OverviewGrid>
+    </OverviewSection>
   );
 }

@@ -140,6 +140,8 @@ export interface ComposerProps {
   style?: StyleProp<ViewStyle>;
   /** `card` only. Height of the box at rest. */
   minHeight?: number;
+  /** `bar` only. How the bar sits on its page, see `ComposerShell`. */
+  surface?: 'plate' | 'floating';
   /** `@`-mentions. On by default; off for surfaces where a mention is meaningless. */
   showMentions?: boolean;
   /** Left toolbar "+" button opening `ComposerActionSheet`. Under the `runtime`
@@ -647,6 +649,7 @@ function ComposerBody({
             }
           />
         }
+        {...(props.surface && { surface: props.surface })}
         leading={leading}
         toolbarExtra={
           isCard && accessoryPill && !props.accessoryBesideAction

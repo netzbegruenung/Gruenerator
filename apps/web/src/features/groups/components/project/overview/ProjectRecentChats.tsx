@@ -1,67 +1,70 @@
-import { cn } from '@gruenerator/ui';
-import { useId } from 'react';
+import { type ProjectToggle } from '@gruenerator/shared/groups';
+import { useContext } from 'react';
 import { PiChatsCircle } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
-import { ProjectCardHeader } from '../../ProjectCardHeader';
-import { chatHref, useProjectChats } from '../../SpaceChatsSection';
+import { ProjectCard, WidgetPlacementContext } from '../../ProjectCardHeader';
+import { chatHref, useProjectChats } from '../../projectChats';
+import { ProjectOptionsMenu } from '../settings/ProjectOptionsMenu';
 
-const SHOWN = { main: 8, side: 4 } as const;
+const SHOWN = { main: 8, side: 4, list: 30, sheet: 30 } as const;
 
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
 
-/**
- * Widget „Chats": die letzten Chats im Projekt als schlichte Liste — Titel
- * links, Datum rechts, eine Linie dazwischen. Im Hauptbereich ohne Kasten,
- * in der Seitenleiste als Karte wie die übrigen Widgets.
- */
+/** Widget „Chats": die letzten Chats im Projekt — Titel links, Datum rechts. */
 export function ProjectRecentChats({
   groupId,
-  placement,
+  toggle = null,
 }: {
   groupId: string;
-  placement: 'main' | 'side';
+  /** „Neue Chats im Projekt teilen"; auf dem Handy steht es bei den Mitgliedern. */
+  toggle?: ProjectToggle | null;
 }) {
-  const side = placement === 'side';
-  const titleId = useId();
-  const { threads, loaded } = useProjectChats(groupId);
-  if (!loaded) return null;
+  const placement = useContext(WidgetPlacementContext);
+  const { threads, loaded, isPending, refetch } = useProjectChats(groupId);
   return (
-    <section
-      aria-labelledby={titleId}
-      className={cn('flex flex-col', side && 'gap-xs rounded-[20px] bg-card px-md py-sm shadow-sm')}
+    <ProjectCard
+      icon={PiChatsCircle}
+      title="Chats"
+      actions={
+        toggle && placement !== 'sheet' ? (
+          <ProjectOptionsMenu label="Optionen für Chats" toggle={toggle} />
+        ) : null
+      }
     >
-      {side ? (
-        <ProjectCardHeader icon={PiChatsCircle} title="Chats" titleId={titleId} />
-      ) : (
-        <h2 id={titleId} className="m-0 pb-2 text-[15px] font-normal text-muted-foreground">
-          Chats
-        </h2>
-      )}
-      {threads.length === 0 ? (
-        <p className="m-0 py-sm text-[15px] text-muted-foreground">Noch keine Chats im Projekt.</p>
+      {isPending ? (
+        <p className="m-0 text-[15px] text-muted-foreground">Chats werden geladen …</p>
+      ) : !loaded ? (
+        <p className="m-0 text-[15px] text-muted-foreground">
+          Die Chats konnten nicht geladen werden.{' '}
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="cursor-pointer border-none bg-transparent p-0 font-[inherit] text-[15px] text-foreground underline"
+          >
+            Erneut versuchen
+          </button>
+        </p>
+      ) : threads.length === 0 ? (
+        <p className="m-0 text-[15px] text-muted-foreground">Noch keine Chats im Projekt.</p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {threads.slice(0, SHOWN[placement]).map((t) => (
-            <li
-              key={t.id}
-              className="border-b border-grey-200 last:border-b-0 dark:border-grey-700"
-            >
+            <li key={t.id}>
               <Link
                 to={chatHref(t)}
-                className={cn(
-                  'flex items-baseline justify-between gap-md text-foreground no-underline hover:underline',
-                  side ? 'py-2 text-sm' : 'py-3.5 text-[15px]'
-                )}
+                className="-mx-2 flex min-h-11 items-center justify-between gap-md rounded-[12px] px-2 text-foreground no-underline hover:bg-background-alt"
               >
-                <span className="min-w-0 truncate">{t.title || 'Neue Unterhaltung'}</span>
-                <span className="shrink-0 text-muted-foreground">{day(t.updatedAt)}</span>
+                <span className="min-w-0 truncate text-[15px]">
+                  {t.title || 'Neue Unterhaltung'}
+                </span>
+                <span className="shrink-0 text-sm text-muted-foreground">{day(t.updatedAt)}</span>
               </Link>
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </ProjectCard>
   );
 }

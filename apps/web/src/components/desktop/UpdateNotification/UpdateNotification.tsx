@@ -27,6 +27,7 @@ export function UpdateNotification({ onDismiss }: UpdateNotificationProps) {
   const updateInfo = useUpdateInfo();
   const dismissUpdate = useDesktopUpdateStore((state) => state.dismissUpdate);
   const isUpdateDismissed = useDesktopUpdateStore((state) => state.isUpdateDismissed);
+  const isBackgroundUpdate = useDesktopUpdateStore((state) => state.isBackgroundUpdate);
   const isNewFrontendReady = useDesktopUpdateStore((state) => state.isNewFrontendReady);
   const setNewFrontendReady = useDesktopUpdateStore((state) => state.setNewFrontendReady);
 
@@ -54,7 +55,11 @@ export function UpdateNotification({ onDismiss }: UpdateNotificationProps) {
 
   // An app update brings its own frontend, so its banner goes first.
   const noAppUpdate =
-    isUpdateDismissed || status === 'idle' || status === 'checking' || status === 'up-to-date';
+    isUpdateDismissed ||
+    status === 'idle' ||
+    status === 'checking' ||
+    status === 'up-to-date' ||
+    (isBackgroundUpdate && (status === 'available' || status === 'downloading'));
   const offersNewFrontend = isDesktopApp() && noAppUpdate && isNewFrontendReady;
   useAnnouncement(offersNewFrontend ? 'Neue Version verfügbar' : '');
 
