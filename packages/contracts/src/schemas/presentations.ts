@@ -93,8 +93,8 @@ export const presentationOperationSchema = z.discriminatedUnion('type', [
     type: z.literal('add_slide'),
     layout: slideLayoutSchema,
     title: z.string(),
-    /** Markdown body. Use '- ' bullet lists for content slides. */
-    body: z.string(),
+    /** Markdown body. Use '- ' bullet lists for content slides. A title slide may have none. */
+    body: z.string().default(''),
     notes: z.string().nullish(),
     /** 1-based insert position; appended to the end when omitted. */
     at: z.number().int().positive().nullish(),

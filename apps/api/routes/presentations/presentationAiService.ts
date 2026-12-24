@@ -139,6 +139,9 @@ export async function generatePresentationOperations(opts: {
         `rawOpsCount=${Array.isArray(rawOps) ? rawOps.length : 'n/a'}, dropped=${dropped.length}, ` +
         `contextChars=${presentationContext.length}`
     );
+    // An empty list means „nothing to change“ to the callers; a change that was
+    // planned and lost is a failure.
+    if (dropped.length > 0) throw new Error('No valid presentation operation in the plan');
   }
 
   log.info(`[PresentationAI] Planned ${captured.length} operation(s) for prompt: "${userPrompt}"`);
