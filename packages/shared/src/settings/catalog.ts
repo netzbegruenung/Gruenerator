@@ -39,8 +39,8 @@ import { type FriendId } from '@gruenerator/contracts';
  *
  * `baeume` ist in `nutzung` aufgegangen (das Kontingent steht über dem
  * Verbrauch, der es aufbraucht). `tagesbriefing` war vom 11.11. bis 03.12.2026
- * ein eigener Bereich und ist jetzt eine Zeile in `allgemein` („Funktionen");
- * die Zeilen-id `tagesbriefing.schalter` bleibt, die App liest sie.
+ * ein eigener Bereich, dann eine Zeile in `allgemein`; seit 24.12.2026 schreibt
+ * Groala das Briefing, eingestellt wird es bei den Friends.
  *
  * `antragsgruen` und `nuudel` sind am 03.12.2026 als Abschnitte in `wolke`
  * („Wolke & Grüne Tools") aufgegangen.
@@ -539,14 +539,6 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     tab: 'modelle',
     title: 'Bildmodell',
     description: 'Womit der Grünerator Bilder malt, wenn du nichts anderes sagst.',
-  },
-  {
-    id: 'tagesbriefing.schalter',
-    tab: 'allgemein',
-    title: 'Tagesbriefing im Chat',
-    platforms: BOTH,
-    description:
-      'Wenn du es einschaltest, schreibt dir der Grünerator beim ersten Besuch des Tages als neuer Chat eine kurze Übersicht: deine offenen Aufgaben, Schlagzeilen aus Partei und Welt mit Quelle, woran du zuletzt gearbeitet hast, und Ideen für heute.',
   },
   {
     // Die Id stammt aus der Zeit, als die Rollen unter „Personalisierung“

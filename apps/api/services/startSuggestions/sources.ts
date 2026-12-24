@@ -68,6 +68,7 @@ export async function loadSuggestionSources(userId: string): Promise<SuggestionS
          AND COALESCE(t.status, 'regular') = 'regular'
          AND COALESCE(t.thread_type, 'chat') = 'chat' AND t.doc_id IS NULL AND t.site_id IS NULL
          AND t.is_temporary = false
+         AND t.friend_id IS NULL
          AND t.title IS NOT NULL AND btrim(t.title) <> ''
          AND t.updated_at > now() - make_interval(days => $2)
          AND EXISTS (SELECT 1 FROM chat_messages m WHERE m.thread_id = t.id AND m.role = 'user')

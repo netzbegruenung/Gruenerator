@@ -205,8 +205,8 @@ export { requestSavedThreadReload } from './runtime/savedThreadReload';
 export { requestThreadListReload, subscribeThreadListReload } from './runtime/threadListReload';
 export { mayReplaceTurn } from './hooks/mayReplaceTurn';
 export { buildThreadPath } from './lib/threadPath';
-export { requestDailyBriefingNow, useDailyBriefing } from './hooks/useDailyBriefing';
 export { useFriendOpened } from './hooks/useFriendOpened';
+export { requestFriendVisit, requestFriendVisitNow, useFriendVisit } from './hooks/useFriendVisit';
 
 // External Thread Context
 export { ExternalThreadProvider, useExternalThread } from './context/ExternalThreadContext';

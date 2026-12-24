@@ -1,4 +1,3 @@
-import { requestDailyBriefingNow } from '@gruenerator/chat';
 import { FRIENDS, friendSvgXml } from '@gruenerator/shared/agents';
 import { GRUENERATOR_FRIENDS, getRobotAvatarUrl } from '@gruenerator/shared/avatar';
 import { useAuth, useFriends } from '@gruenerator/shared/hooks';
@@ -9,7 +8,7 @@ import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import { ProfileAvatar } from '../../components/common/ProfileAvatar';
@@ -48,7 +47,6 @@ function accessibilitySummary(reduceMotion?: boolean, reduceTransparency?: boole
 
 export default function EinstellungenScreen() {
   const { user } = useAuth();
-  const updateProfile = useAuthStore((s) => s.updateProfile);
   const themeMode = usePreferencesStore((s) => s.themeMode);
   const chatBackground = useChatBackground();
   // Rows only for the friends the server lists for this person.
@@ -121,50 +119,31 @@ export default function EinstellungenScreen() {
         ) : null}
       </SettingsSection>
 
-      <SettingsSection
-        title="Im Chat"
-        note={IOS ? 'Das Tagesbriefing erscheint beim ersten Besuch am Tag.' : null}
-      >
-        <SettingsRow
-          icon="sunny-outline"
-          title={getSettingsEntry('tagesbriefing.schalter').title}
-          value={IOS ? null : 'Beim ersten Besuch am Tag'}
-          control={{
-            kind: 'switch',
-            value: user.proactive_briefing_enabled === true,
-            onChange: (value) => {
-              void updateProfile({ proactive_briefing_enabled: value })
-                .then(() => {
-                  if (value) requestDailyBriefingNow();
-                })
-                .catch(() => {
-                  Alert.alert('Fehler', 'Einstellung konnte nicht gespeichert werden.');
-                });
-            },
-          }}
-        />
-        {FRIENDS.map((friend) => {
-          const summary = friends.find((f) => f.id === friend.id);
-          if (!summary) return null;
-          return (
-            <SettingsRow
-              key={friend.id}
-              leading={<SvgXml xml={friendSvgXml(friend.id)} width={32} height={32} />}
-              title={friend.title}
-              value={
-                summary.proactive === false
-                  ? IOS
-                    ? 'Aus'
-                    : 'Meldet sich nicht von selbst'
-                  : IOS
-                    ? 'Automatisch'
-                    : 'Meldet sich automatisch'
-              }
-              onPress={() => router.push(friendSettingsHref(friend.id))}
-            />
-          );
-        })}
-      </SettingsSection>
+      {friends.length > 0 ? (
+        <SettingsSection title="Im Chat">
+          {FRIENDS.map((friend) => {
+            const summary = friends.find((f) => f.id === friend.id);
+            if (!summary) return null;
+            return (
+              <SettingsRow
+                key={friend.id}
+                leading={<SvgXml xml={friendSvgXml(friend.id)} width={32} height={32} />}
+                title={friend.title}
+                value={
+                  summary.proactive === false
+                    ? IOS
+                      ? 'Aus'
+                      : 'Meldet sich nicht von selbst'
+                    : IOS
+                      ? 'Automatisch'
+                      : 'Meldet sich automatisch'
+                }
+                onPress={() => router.push(friendSettingsHref(friend.id))}
+              />
+            );
+          })}
+        </SettingsSection>
+      ) : null}
 
       <SettingsSection title="App">
         <SettingsRow

@@ -38,8 +38,8 @@ import { ChatNavigationProvider, type ChatNavigateOptions } from '../context/Cha
 import { ChatRuntimeReadyProvider } from '../context/ChatRuntimeReadyContext';
 import { CurrentUserContext } from '../context/CurrentUserContext';
 import { ExternalThreadProvider } from '../context/ExternalThreadContext';
-import { useDailyBriefing } from '../hooks/useDailyBriefing';
 import { useFriendOpened } from '../hooks/useFriendOpened';
+import { useFriendVisit } from '../hooks/useFriendVisit';
 import { useInterruptSignal, useQueueInterruptGuard } from '../hooks/useQueueInterruptGuard';
 import { useQueueWrapUp } from '../hooks/useQueueWrapUp';
 import { adoptRejection } from '../lib/adoptRejection';
@@ -547,8 +547,8 @@ function FriendOpenedBridge({ activePath }: { activePath: string | null }) {
   return useContext(QueryClientContext) ? <FriendOpenedEffect activePath={activePath} /> : null;
 }
 
-function DailyBriefingEffect() {
-  useDailyBriefing();
+function FriendVisitEffect() {
+  useFriendVisit();
   return null;
 }
 
@@ -737,7 +737,7 @@ export function GrueneratorChatRuntimeProvider({
             <ThreadListReloadListener />
             <BriefingOpenedEffect />
             <FriendOpenedBridge activePath={activePath ?? null} />
-            <DailyBriefingEffect />
+            <FriendVisitEffect />
             {threadListPortalSlotId && <ChatThreadListPortal slotId={threadListPortalSlotId} />}
             <CurrentUserContext.Provider value={userId}>
               <ChatCollaborationBridge userId={userId} userName={userName} runtime={runtime}>

@@ -1,14 +1,14 @@
 /**
- * Zod schemas for the daily briefing ("Tagesbriefing"): the proactive assistant
- * message a person finds in the chat sidebar on their first visit of the day.
- *
- * The briefing itself is an ordinary chat thread; these schemas only describe
- * the trigger endpoint, the read marker, and the field the thread list carries.
+ * Zod schemas for the old daily briefing ("Tagesbriefing"): one chat thread per
+ * day. Groala writes the briefing now (`/api/friends/visit`); these stay for
+ * shipped apps and old briefing threads: the trigger endpoint, the read marker,
+ * and the field the thread list carries.
  */
 import { z } from 'zod';
 
 /**
- * What `POST /api/briefing/today` did.
+ * What `POST /api/briefing/today` did. The server only answers `disabled` or,
+ * before the earliest briefing hour, `pending`.
  * - `created`: today's thread was just written.
  * - `exists`: today's briefing was already handled (thread or deliberate skip).
  * - `pending`: another tab/device/worker is building it right now.

@@ -981,8 +981,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/privacy/export', requireAuth, dataExportLimiter);
   app.use('/api/privacy', requireAuth, authenticatedReadLimiter, standardMutationLimiter);
   mountPrivacyContractRouter(app);
-  // Tagesbriefing (alt) — `today` antwortet nur noch `disabled`, `opened` markiert
-  // alte Briefing-Threads.
+  // Tagesbriefing (alt) — `today` zählt nur noch als Besuch bei den Friends,
+  // `opened` markiert alte Briefing-Threads.
   app.use('/api/briefing', requireAuth, standardMutationLimiter);
   mountBriefingContractRouter(app);
   // App push devices — registration is rare (opt-in, token change, weekly heartbeat).

@@ -2,10 +2,12 @@
  * ts-rest contract router for the daily briefing (`/api/briefing`). Auth sits on
  * the prefix in routes.ts.
  */
-import { briefingContract } from '@gruenerator/contracts';
+import { briefingContract, FRIEND_RUN_HOURS } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { markBriefingOpened } from '../../services/briefing/oldBriefings.js';
+import { berlinHour } from '../../services/briefing/time.js';
+import { visitFriends } from '../../services/friends/friendVisit.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
@@ -20,12 +22,22 @@ const NOT_FOUND = { message: 'Briefing nicht gefunden.' };
 const s = initServer();
 
 export const briefingContractRouter = s.router(briefingContract, {
-  // Alte Clients fragen beim App-Start noch: hier entsteht nichts mehr, das
-  // Briefing schreibt Groala im eigenen Chat.
-  today: async () => ({
-    status: 200 as const,
-    body: { status: 'disabled' as const, threadId: null, slugSuffix: null },
-  }),
+  // Alte Clients fragen beim App-Start noch: das zählt als Besuch, das Briefing
+  // schreibt Groala im eigenen Chat. Nicht abgewartet, sonst hängt ihr Start.
+  // `disabled` hakt dort den Tag ab; vor dem frühesten Beginn heißt es deshalb
+  // `pending`, dann fragen sie wieder.
+  today: async (args) => {
+    void visitFriends(getAuthedUser(args.req));
+    const tooEarly = berlinHour(new Date()) < FRIEND_RUN_HOURS.assistenz.first;
+    return {
+      status: 200 as const,
+      body: {
+        status: tooEarly ? ('pending' as const) : ('disabled' as const),
+        threadId: null,
+        slugSuffix: null,
+      },
+    };
+  },
 
   opened: async (args) => {
     try {
