@@ -253,6 +253,31 @@ describe('assembleToolCatalog — ausgefallener MCP-Dienst', () => {
     );
   });
 
+  describe('fester Konnektor eines Friends', () => {
+    const friendContext = { cards: [], folders: [], connectorId: 'fest' };
+    const scopeFor = async (over: Record<string, unknown> = {}) => {
+      const loadMcpCatalog = vi.fn(async () =>
+        mcpCatalog({ labels: new Map([['t', {}]]) as unknown as McpCatalog['labels'] })
+      );
+      await assemble(fakeState({ friendContext, ...over }), deps({ loadMcpCatalog }), {
+        threadId: 't1',
+      });
+      expect(loadMcpCatalog).toHaveBeenCalledTimes(1);
+      return (loadMcpCatalog.mock.calls as unknown as [{ scope: string }][])[0]![0].scope;
+    };
+
+    it('füllt die Lücke und wird nicht zum Klebe-Scope', async () => {
+      expect(await scopeFor()).toBe('fest');
+      expect(setThreadLastMcpServer).not.toHaveBeenCalled();
+    });
+
+    it('tritt hinter Erwähnung und Klebe-Scope zurück', async () => {
+      getThreadLastMcpServer.mockResolvedValue('zuletzt');
+      expect(await scopeFor()).toBe('zuletzt');
+      expect(await scopeFor({ mcpServerScope: 'genannt' })).toBe('genannt');
+    });
+  });
+
   it('montiert ohne Scope nichts', async () => {
     const loadMcpCatalog = vi.fn(async () => mcpCatalog());
 
@@ -1267,7 +1292,8 @@ describe('assembleToolCatalog — Notebook des Agenten bleibt sichtbar', () => {
 describe('assembleToolCatalog — Projekt-Werkzeuge bleiben im Projekt-Chat sichtbar', () => {
   const visibleFor = async (
     project: { id: string; documentIds: string[] } | null,
-    projectTaskBoard: ChatGraphState['projectTaskBoard'] = null
+    projectTaskBoard: ChatGraphState['projectTaskBoard'] = null,
+    friendContext: ChatGraphState['friendContext'] = null
   ) => {
     const buildChatToolCatalog = vi.fn(() => ({
       tools: {
@@ -1285,6 +1311,7 @@ describe('assembleToolCatalog — Projekt-Werkzeuge bleiben im Projekt-Chat sich
           lastUserTextNoMentions: 'Fasse das Protokoll zusammen',
           project,
           projectTaskBoard,
+          friendContext,
         }),
         sourceRegistry: createSourceRegistry(),
         sse: fakeSse().sse,
@@ -1311,6 +1338,12 @@ describe('assembleToolCatalog — Projekt-Werkzeuge bleiben im Projekt-Chat sich
       { board: { id: 'b1', title: 'Wahlkampf' }, tasks: [], openCount: 0 }
     );
     expect(visible).toContain('boards_tasks');
+  });
+
+  it('im Chat mit einem Friend sind Karten und Projekt ohne Projekt sichtbar', async () => {
+    const visible = await visibleFor(null, null, { cards: [], folders: [], connectorId: null });
+    expect(visible).toEqual(expect.arrayContaining(['read_artifact', 'groups', 'boards_tasks']));
+    expect(visible).not.toContain('media');
   });
 
   it('außerhalb von Projekten bleiben sie hinter dem Lader', async () => {

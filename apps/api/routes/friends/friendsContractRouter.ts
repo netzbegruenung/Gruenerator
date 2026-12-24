@@ -27,6 +27,7 @@ import {
   loadSharepicTrends,
 } from '../../services/friends/friendSharepicLog.js';
 import { recordSignal, recordVariantSignal } from '../../services/friends/friendSignals.js';
+import { listFriendSources, ownsConnector } from '../../services/friends/friendSources.js';
 import { ensureFriendThread, listFriendSummaries } from '../../services/friends/friendThread.js';
 import {
   deleteSocialImport,
@@ -53,7 +54,7 @@ const PROJECT_REFUSED = {
   archived: 'Dieses Projekt ist archiviert.',
 } as const;
 
-/** Die Einstellungen samt Rollen-Vorschlägen, verknüpftem Projekt und Projektauswahl. */
+/** Die Einstellungen samt Rollen-Vorschlägen, Projekt und dem, was sich auswählen lässt. */
 async function settingsBody(userId: string, friendId: FriendId): Promise<FriendSettingsResponse> {
   const [prefs, roles, project, projectOptions] = await Promise.all([
     getFriendPrefs(userId, [friendId]),
@@ -61,8 +62,10 @@ async function settingsBody(userId: string, friendId: FriendId): Promise<FriendS
     readFriendProject(userId, friendId),
     listFriendProjectOptions(userId),
   ]);
+  const own = prefs.get(friendId)!;
   return {
-    ...prefs.get(friendId)!,
+    ...own,
+    sources: await listFriendSources(userId, own.cloudFolders),
     suggestions: suggestionsFromRoles(roles),
     project,
     projectOptions,
@@ -166,6 +169,12 @@ export const friendsContractRouter = s.router(friendsContract, {
     try {
       const userId = getAuthedUser(args.req).id;
       const { projectId, ...patch } = args.body;
+      if (patch.connectorId && !(await ownsConnector(userId, patch.connectorId))) {
+        return {
+          status: 400 as const,
+          body: { message: 'Diesen Konnektor hast du nicht (mehr) verbunden.' },
+        };
+      }
       if (projectId !== undefined) {
         const linked = await setFriendProject(userId, args.params.friendId, projectId);
         if (linked !== 'ok') {

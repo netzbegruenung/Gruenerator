@@ -71,12 +71,15 @@ export function matchPostedSuggestion(
   return null;
 }
 
+/** So beginnt jede Zeile der Belegliste (`composeMessage`); ohne Link nur Dateien und Termine. */
+const EVIDENCE_LINE = /^- (\[|Datei „|Termin „)/;
+
 /**
  * Nur der Vorschlag selbst: `composeMessage` hängt an die Nachricht den Hinweis
  * auf ein gescheitertes Sharepic und die Belegliste an (Zitate fremder Posts).
  * Beides gehört nicht zum Vorschlag und drückt die Ähnlichkeit zum Posting.
  * Die Nachricht selbst enthält keine Links (`validateDecision`), eine Zeile
- * „- [“ ist also immer ein Beleg.
+ * „- [“ ist also immer ein Beleg. Belege ohne Link erkennt `EVIDENCE_LINE`.
  */
 export function suggestionText(content: string): string {
   return content
@@ -84,7 +87,7 @@ export function suggestionText(content: string): string {
     .filter(
       (part) =>
         part.trim() !== SHAREPIC_FAILED_NOTE &&
-        !part.split('\n').every((line) => line.startsWith('- ['))
+        !part.split('\n').every((line) => EVIDENCE_LINE.test(line))
     )
     .join('\n\n');
 }

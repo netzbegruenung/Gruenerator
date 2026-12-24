@@ -290,6 +290,11 @@ export async function assembleToolCatalog(
         scope = null;
       }
     }
+    // The chat with a friend has one fixed connector from its settings. It only
+    // fills the gap: a mention and the sticky server come first. It is the
+    // person's own by construction (`ownsConnector` on save).
+    const friendConnector = !scope ? (state.friendContext?.connectorId ?? null) : null;
+    scope ??= friendConnector;
     if (scope) {
       // One loader for every connector — a known one (Bahn, Wetter, …) is a
       // row like any other, and a legacy `system-<key>` scope resolves to it.
@@ -312,7 +317,14 @@ export async function assembleToolCatalog(
       // A server waiting on a grant counts too: the card promises its tools
       // "ab der nächsten Nachricht", and a fully withheld server mounts no
       // labels this turn.
-      if (threadId && scope && (mcpCatalog.labels.size > 0 || grants.length > 0)) {
+      // The friend's fixed connector is a setting, not a use: made sticky, it
+      // would outlive a change of that setting.
+      if (
+        threadId &&
+        scope &&
+        !friendConnector &&
+        (mcpCatalog.labels.size > 0 || grants.length > 0)
+      ) {
         // Fire-and-forget must not reject: an unhandled rejection here ends the
         // API process, not just this turn.
         // The resolved row id, not the scope: a pinned connector still sends
@@ -608,6 +620,10 @@ export async function assembleToolCatalog(
       // verweist für Änderungen auf `boards_tasks` — „Setz die Plakate auf
       // erledigt" trifft den Hinweis von „meine Inhalte" nicht.
       ...(state.projectTaskBoard?.board ? ['boards_tasks'] : []),
+      // Der Chat mit einem Friend soll aus den Inhalten der Person schöpfen; sein
+      // Prompt nennt ihre Karten. „Was könnte ich posten?" trifft den Hinweis von
+      // „meine Inhalte" nicht.
+      ...(state.friendContext ? ['boards_tasks', 'groups', 'find_content', 'read_artifact'] : []),
       // In der KI-Seitenleiste des Sites-Editors ist jeder Turn eine Website-Bitte:
       // die Website-Werkzeuge warten dort nicht hinter dem Lader.
       ...(state.siteScope
