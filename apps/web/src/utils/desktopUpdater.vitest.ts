@@ -4,6 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const check = vi.hoisted(() => vi.fn());
 const relaunch = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 const ask = vi.hoisted(() => vi.fn(() => Promise.resolve(false)));
+const invoke = vi.hoisted(() => vi.fn<(command: string) => Promise<unknown>>());
+const error = vi.hoisted(() => vi.fn());
+vi.mock('@gruenerator/ui', () => ({ toast: { error } }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke }));
+vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
 vi.mock('@tauri-apps/plugin-updater', () => ({ check }));
 vi.mock('@tauri-apps/plugin-process', () => ({ relaunch }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ ask }));
@@ -34,6 +39,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  // An app from before meeting recordings.
+  invoke.mockRejectedValue('command not found');
 });
 afterEach(() => vi.useRealTimers());
 
@@ -70,6 +77,26 @@ describe('desktop updater', () => {
       relaunch.mock.invocationCallOrder[0]
     );
     expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('does not install while a meeting is recorded', async () => {
+    const update = fakeUpdate();
+    check.mockResolvedValue(update);
+    const { checkAndDownloadUpdate, installUpdate, store } = await load();
+    await checkAndDownloadUpdate();
+
+    for (const phase of ['recording', 'paused']) {
+      invoke.mockResolvedValue({ phase });
+      await installUpdate();
+      expect(error).toHaveBeenLastCalledWith('Bitte beende zuerst die Meeting-Aufnahme.');
+    }
+    expect(update.install).not.toHaveBeenCalled();
+    expect(relaunch).not.toHaveBeenCalled();
+    expect(store.getState().status).toBe('ready');
+
+    invoke.mockResolvedValue({ phase: 'idle' });
+    await installUpdate();
+    expect(update.install).toHaveBeenCalledOnce();
   });
 
   it('asks before installing over unsaved work', async () => {

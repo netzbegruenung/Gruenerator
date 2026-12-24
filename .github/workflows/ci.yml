@@ -493,7 +493,9 @@ jobs:
 
       - name: ESLint
         # Not `pnpm lint`, same reason as in the typecheck job.
-        run: pnpm turbo run lint
+        # Two at a time: web and api may take 6 GB each. When a shared package changes,
+        # turbo has no cache for either and the runner was killed (exit 137).
+        run: pnpm turbo run lint --concurrency=2
 
   format:
     name: Format & Generated

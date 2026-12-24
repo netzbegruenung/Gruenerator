@@ -141,6 +141,10 @@ export const AI_LANES = {
   //   Seit 18.12.2026 über die Route „Eco" (`tierRoutes.ts`), gleiches Modell.
   website: ECO_ROUTE,
 
+  // — Meeting transcripts → notes, protocol, task list. Measured 24.12.2026,
+  //   see transcriptReader.ts: `:eco` found every task in sections of 12k.
+  protokoll: ECO_ROUTE,
+
   // — Flyer text → structured analysis. Gemma 4 on Cortecs since 25.11.2026, named
   //   by host on purpose, not via GEMMA_31B_ALTERNATE: Melious (`:eco` and
   //   `:balanced`) answered this tool call with HTTP 503 for every flyer without

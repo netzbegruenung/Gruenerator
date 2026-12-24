@@ -1,4 +1,4 @@
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
 import { VoiceRedirect, TranskriptionRedirect } from './legacyRedirects';
@@ -55,6 +55,21 @@ describe('VertonenPage', () => {
     renderAt('/vertonen?modus=audio-zu-text');
     expect(screen.getByText('TRANSKRIPTION-BODY')).toBeVisible();
     expect(screen.queryByText('VOICE-BODY')).toBeNull();
+  });
+
+  it('keeps a mode that a link opened', () => {
+    useAuthStore.setState({ user: { id: 'u1' } } as never);
+    renderWithProviders(
+      <>
+        <Link to="/vertonen?modus=audio-zu-text">Aufnahme</Link>
+        <VertonenPage />
+      </>,
+      { route: '/vertonen' }
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'Aufnahme' }));
+    expect(screen.getByText('VOICE-BODY')).not.toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /Text vertonen/ }));
+    expect(screen.getByText('TRANSKRIPTION-BODY')).not.toBeVisible();
   });
 
   it('keeps the old routes working', () => {

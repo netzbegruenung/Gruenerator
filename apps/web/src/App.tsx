@@ -46,6 +46,7 @@ function UserProfileHydrationBridge() {
 }
 
 const DesktopTabsSync = lazy(() => import('./features/desktop/components/DesktopTabsSync'));
+const MeetingIndicator = lazy(() => import('./features/desktop/components/MeetingIndicator'));
 
 // Lazy-load FirstRunWizard (desktop-only component)
 const FirstRunWizard = lazy(() =>
@@ -255,6 +256,7 @@ function App() {
             {isDesktopApp() && !isInlineEmbed() && (
               <Suspense fallback={null}>
                 <DesktopTabsSync />
+                <MeetingIndicator />
               </Suspense>
             )}
             <RouteTitle />
