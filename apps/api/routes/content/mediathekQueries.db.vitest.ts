@@ -27,16 +27,23 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', async (imp
 }));
 
 const { listMediathek } = await import('./mediathekQueries.js');
+const { fetchCanvases } = await import('./contentQueries.js');
+const { listOffice } = await import('./officeQueries.js');
 const { CANVAS_SUBTYPE } = await import('../../services/canvas/canvasRepository.js');
 
 const owner = randomUUID();
 
-async function newCanvas(title: string, format: string, trashed = false): Promise<string> {
+async function newCanvas(
+  title: string,
+  format: string,
+  trashed = false,
+  createdBy: string = owner
+): Promise<string> {
   const rows = await pool.query<{ id: string }>(
     `INSERT INTO collaborative_documents
        (title, created_by, last_edited_by, document_subtype, is_public, is_deleted, deleted_at)
      VALUES ($1, $2, $2, $3, false, $4, CASE WHEN $4 THEN NOW() END) RETURNING id`,
-    [title, owner, CANVAS_SUBTYPE, trashed]
+    [title, createdBy, CANVAS_SUBTYPE, trashed]
   );
   const id = rows.rows[0]!.id;
   await pool.query(
@@ -45,6 +52,27 @@ async function newCanvas(title: string, format: string, trashed = false): Promis
     [id, format]
   );
   return id;
+}
+
+/** What `fromCanvas` leaves behind: a frozen copy, and a Vorlage pointing at it. */
+async function saveAsVorlage(
+  canvasId: string,
+  title: string,
+  format: string,
+  createdBy: string
+): Promise<string> {
+  const snapshot = await newCanvas(`${title} (Vorlage)`, format, false, createdBy);
+  await pool.query(
+    `INSERT INTO user_templates (user_id, type, title, template_type, content_data, metadata)
+     VALUES ($1, 'template', $2, 'gruenerator', $3, $4)`,
+    [
+      createdBy,
+      title,
+      JSON.stringify({ canvasId: snapshot, canvasType: 'freeform', format }),
+      JSON.stringify({ source_canvas_id: canvasId }),
+    ]
+  );
+  return snapshot;
 }
 
 async function newOffice(title: string, subtype: string, trashed = false): Promise<string> {
@@ -128,5 +156,61 @@ describe.skipIf(!url)('listMediathek gegen Postgres', () => {
       (await listMediathek(owner, { office: '1', typ: 'sheet' })).items.map((i) => i.id)
     ).toEqual([sheet]);
     expect((await listMediathek(owner, { office: '1', search: 'radweg' })).total).toBe(1);
+  });
+
+  describe('with designs saved as a Vorlage', () => {
+    const author = randomUUID();
+    const reader = randomUUID();
+    let sharepic: string;
+    let deck: string;
+
+    beforeAll(async () => {
+      await pool.query('INSERT INTO profiles (id, display_name) VALUES ($1, $2), ($3, $4)', [
+        author,
+        'Grace',
+        reader,
+        'Joan',
+      ]);
+      sharepic = await newCanvas('Danke', 'post-portrait', false, author);
+      deck = await newCanvas('Vortrag', 'slide-16-9', false, author);
+      const snapshots = [
+        await saveAsVorlage(sharepic, 'Danke', 'post-portrait', author),
+        await saveAsVorlage(deck, 'Vortrag', 'slide-16-9', author),
+      ];
+      await pool.query(
+        `UPDATE collaborative_documents SET permissions = $2::jsonb WHERE id = ANY($1::uuid[])`,
+        [[deck, ...snapshots], JSON.stringify({ [reader]: { level: 'viewer' } })]
+      );
+    });
+
+    it('lists the originals, not the frozen snapshots', async () => {
+      for (const query of [{}, { office: '1' }, { typ: 'design' }] as const) {
+        const res = await listMediathek(author, query);
+        expect(res.items.map((item) => item.id).sort()).toEqual([sharepic, deck].sort());
+        expect(res).toMatchObject({ total: 2, hasMore: false });
+      }
+      expect(await listMediathek(author, { limit: '1', offset: '1' })).toMatchObject({
+        total: 2,
+        hasMore: false,
+      });
+      expect((await listMediathek(author, { search: 'Vorlage' })).total).toBe(0);
+    });
+
+    it('hides a shared deck snapshot from the person it is shared with', async () => {
+      const res = await listMediathek(reader, { office: '1' });
+      expect(res.items.map((item) => item.id)).toEqual([deck]);
+      expect(res.total).toBe(1);
+    });
+
+    it('keeps the snapshots out of the content feed and the office library too', async () => {
+      expect((await fetchCanvases(author, 10, null)).map((item) => item.id).sort()).toEqual(
+        [sharepic, deck].sort()
+      );
+      for (const user of [author, reader]) {
+        const res = await listOffice(user, { typ: 'pres' });
+        expect(res.items.map((item) => item.id)).toEqual([deck]);
+        expect(res.total).toBe(1);
+      }
+    });
   });
 });
