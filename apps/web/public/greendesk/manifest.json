@@ -1,0 +1,9 @@
+{
+  "name": "Greendesk",
+  "short_name": "Greendesk",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1f5f8b",
+  "icons": [{ "src": "/greendesk/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

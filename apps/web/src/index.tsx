@@ -10,9 +10,11 @@ import {
 } from 'react-router-dom';
 
 import './assets/styles/index.css';
+import './assets/styles/products/greendesk.css';
 import App from './App';
 import { installBrandFonts } from './assets/styles/common/brandFonts';
 import { trackFocusModality } from './components/utils/focusModality';
+import { IS_GRUENERATOR } from './config/product';
 import { DesktopRenderSignal } from './features/desktop/components/DesktopRenderSignal';
 import { FrontendReadySignal } from './features/desktop/components/FrontendReadySignal';
 import { reportKilledTab } from './lib/observability/reportKilledTab';
@@ -23,7 +25,8 @@ import { registerServiceWorker } from './utils/registerServiceWorker';
 // to be on <html> ahead of the first paint.
 trackFocusModality();
 
-installBrandFonts();
+// The party's house fonts are the Grünerator's alone.
+if (IS_GRUENERATOR) installBrandFonts();
 
 // The canvas editor's host data (stickers, emoji, logos, brand packs) is
 // registered by features/image-studio/canvasHost.ts, which every canvas entry
