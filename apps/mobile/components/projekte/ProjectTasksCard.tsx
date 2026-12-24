@@ -1,5 +1,4 @@
 import { describeRecurrence, useRecurringTasks } from '@gruenerator/shared/grueneratoren';
-import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -7,14 +6,14 @@ import { useScheduledTasksEnabled } from '../../hooks/useScheduledTasksEnabled';
 import { useTheme } from '../../hooks/useTheme';
 import { BODY_FONT } from '../../theme';
 
-import { useProjekteTone } from './projekteTone';
+import { ProjectCard } from './ProjectList';
 
 const SHOWN = 3;
 
 /**
  * „Wiederkehrend“ wie im Web (`ProjectTasksCard`): die wiederkehrenden Aufgaben der
  * Person in diesem Projekt — die Aufgabe gehört der Person, nicht dem Projekt,
- * andere Mitglieder sehen ihre eigenen. „+ Aufgabe“ öffnet den Editor mit
+ * andere Mitglieder sehen ihre eigenen. „Hinzufügen“ öffnet den Editor mit
  * vorgewähltem Projekt. Experimentell und standardmäßig aus
  * (`profiles.scheduled_tasks_enabled`, Web: Einstellungen → Experimentell).
  *
@@ -24,14 +23,13 @@ const SHOWN = 3;
 export function ProjectTasksCard({ groupId, archived }: { groupId: string; archived: boolean }) {
   const router = useRouter();
   const theme = useTheme();
-  const tone = useProjekteTone();
   const enabled = useScheduledTasksEnabled();
   const { data: tasks = [] } = useRecurringTasks(enabled);
   if (!enabled) return null;
   const own = tasks.filter((t) => t.groupId === groupId);
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.card }]}>
+    <ProjectCard style={styles.card}>
       <View style={styles.head}>
         <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
           Wiederkehrend
@@ -46,11 +44,10 @@ export function ProjectTasksCard({ groupId, archived }: { groupId: string; archi
             }
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel="Neue Aufgabe für dieses Projekt"
+            accessibilityLabel="Aufgabe hinzufügen"
             style={styles.add}
           >
-            <Ionicons name="add" size={18} color={tone.accent} />
-            <Text style={[styles.addText, { color: tone.accent }]}>Aufgabe</Text>
+            <Text style={[styles.addText, { color: theme.textSecondary }]}>Hinzufügen</Text>
           </Pressable>
         )}
       </View>
@@ -99,16 +96,16 @@ export function ProjectTasksCard({ groupId, archived }: { groupId: string; archi
           ) : null}
         </>
       )}
-    </View>
+    </ProjectCard>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 16, padding: 16, gap: 4 },
+  card: { paddingHorizontal: 20, paddingVertical: 12, gap: 4 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  title: { flex: 1, fontFamily: BODY_FONT, fontSize: 17, fontWeight: '700' },
-  add: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 36, paddingLeft: 4 },
-  addText: { fontFamily: BODY_FONT, fontSize: 15, fontWeight: '600' },
+  title: { flex: 1, fontFamily: BODY_FONT, fontSize: 17 },
+  add: { justifyContent: 'center', minHeight: 44, paddingLeft: 4 },
+  addText: { fontFamily: BODY_FONT, fontSize: 15 },
   note: { fontFamily: BODY_FONT, fontSize: 15, paddingVertical: 4 },
   row: { minHeight: 44, justifyContent: 'center', paddingVertical: 6 },
   rowTitle: { fontFamily: BODY_FONT, fontSize: 15 },

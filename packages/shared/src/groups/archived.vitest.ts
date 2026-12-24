@@ -60,6 +60,18 @@ describe('sortGroups', () => {
     ]);
   });
 
+  it("'recent' ranks used projects by last use, then falls back to activity", () => {
+    const usage = {
+      a: { useCount: 5, lastUsedAt: '2026-11-01T00:00:00Z' },
+      z: { useCount: 2, lastUsedAt: '2026-11-22T00:00:00Z' },
+    };
+    expect(sortGroups(groups, 'recent', usage).map((g) => g.name)).toEqual([
+      'Zebra',
+      'Apfel',
+      'Mango',
+    ]);
+  });
+
   it("'recommended' without usage equals activity order", () => {
     expect(sortGroups(groups, 'recommended').map((g) => g.name)).toEqual([
       'Mango',

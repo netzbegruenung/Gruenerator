@@ -5,12 +5,13 @@ import {
   landesverbandTitle,
 } from '@gruenerator/shared/agents';
 import { type GroupFeedItem } from '@gruenerator/shared/groups';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@gruenerator/ui';
-import { lazy, Suspense, useState } from 'react';
-import { PiNotebook, PiX } from 'react-icons/pi';
+import { Dialog } from '@gruenerator/ui';
+import { lazy, type ReactNode, Suspense, useState } from 'react';
+import { PiNotebook } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { KnowledgeRow } from './KnowledgeRow';
+import { ProjectDialogFrame } from './project/dialogs/ProjectDialogFrame';
 import { ProjectSummaryRow } from './project/widgets/ProjectSummaryRow';
 import { PROJECT_CARD_ACTION } from './ProjectCardHeader';
 import { type ShareActions } from './shareActions';
@@ -38,12 +39,14 @@ interface ProjectRecipesCardProps {
   onDiscuss: ((item: GroupFeedItem) => void) | null;
   /** Der Landesverband des Projekts: seine Rezepte gelten hier von selbst. */
   landesverband?: LandesverbandId | null | undefined;
+  /** Einstellungen am Ende des Dialogs; null für alle, die sie nicht ändern dürfen. */
+  settings: ReactNode;
 }
 
 /**
  * „Rezepte": die ins Projekt geteilten Rezepte. Chats im Projekt laden sie
- * vorab (`services/groups/projectRecipes.ts`). Wie der Kontext eine Zeile mit
- * Zahl; die Liste öffnet sich im Dialog. „Hinzufügen" legt im Dialog ein neues
+ * vorab (`services/groups/projectRecipes.ts`). Wie der Kontext eine Zeile;
+ * die Liste öffnet sich im Dialog. „Hinzufügen" legt im Dialog ein neues
  * an und teilt es gleich hierher; ein Rezept gehört aber der Person und bleibt
  * auch ohne Projekt bestehen.
  */
@@ -54,6 +57,7 @@ export function ProjectRecipesCard({
   actions,
   onDiscuss,
   landesverband,
+  settings,
 }: ProjectRecipesCardProps) {
   const [dialog, setDialog] = useState<RecipeDialogState | null>(null);
   const [listOpen, setListOpen] = useState(false);
@@ -84,81 +88,67 @@ export function ProjectRecipesCard({
         icon={PiNotebook}
         title="Rezepte"
         openLabel="Rezepte ansehen"
-        count={items.length + lvRecipes.length}
         onOpen={() => setListOpen(true)}
-        addMenu={addButton}
+        action={addButton}
       />
       <Dialog open={listOpen} onOpenChange={setListOpen}>
-        <DialogContent
-          showCloseButton={false}
-          className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl sm:rounded-[24px]"
+        <ProjectDialogFrame
+          title="Rezepte"
+          description="Rezepte, die Chats in diesem Projekt vorab laden."
+          hideDescription
+          actions={addButton}
+          className="sm:max-w-xl"
         >
-          <div className="flex items-center gap-xs px-lg pt-lg pb-sm">
-            <DialogTitle className="m-0 min-w-0 flex-1 text-2xl font-semibold">Rezepte</DialogTitle>
-            <DialogDescription className="sr-only">
-              Rezepte, die Chats in diesem Projekt vorab laden.
-            </DialogDescription>
-            {addButton}
-            <button
-              type="button"
-              onClick={() => setListOpen(false)}
-              aria-label="Schließen"
-              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-[10px] border-none bg-transparent text-foreground hover:bg-muted"
-            >
-              <PiX aria-hidden className="size-5" />
-            </button>
-          </div>
-          <div className="flex min-h-0 flex-1 flex-col gap-sm overflow-y-auto px-md pb-lg">
-            {items.length === 0 && lvRecipes.length === 0 && (
-              <p className="m-0 py-xl text-center text-[15px] text-muted-foreground">
-                Noch keine Rezepte im Projekt.
-              </p>
-            )}
-            {items.length > 0 && (
-              <ul className="m-0 flex list-none flex-col p-0">
-                {items.map((item) => {
-                  // Ein geteiltes eigenes Rezept ist ein Verweis auf die Zeile der
-                  // teilenden Person — nur sie darf es ändern, Projekt-Admins nicht.
-                  // Mitgelieferte Rezepte (`system_recipes`) teilt man, besitzt sie
-                  // aber nicht: dort sagt `sharedById` nichts über das Ändern.
-                  const editMention =
-                    item.contentType === 'user_text_forms' && userId && item.sharedById === userId
-                      ? item.slug
-                      : null;
-                  return (
-                    <KnowledgeRow
-                      key={item.key}
-                      item={item}
-                      onUseTemplate={() => {}}
-                      actions={actions}
-                      onDiscuss={onDiscuss}
-                      onEdit={
-                        editMention ? () => setDialog({ kind: 'edit', mention: editMention }) : null
-                      }
-                      hideKind
-                    />
-                  );
-                })}
-              </ul>
-            )}
-            {lvRecipes.length > 0 && (
-              <p className="m-0 text-sm text-muted-foreground">
-                {`Vom Landesverband ${lvTitle ?? ''}: `}
-                {lvRecipes.map((recipe, i) => (
-                  <span key={recipe.mention}>
-                    {i > 0 && ', '}
-                    <Link
-                      to={`/agentura/rezept/${encodeURIComponent(recipe.mention)}`}
-                      className="text-primary-600 hover:underline dark:text-primary-400"
-                    >
-                      {recipe.title}
-                    </Link>
-                  </span>
-                ))}
-              </p>
-            )}
-          </div>
-        </DialogContent>
+          {items.length === 0 && lvRecipes.length === 0 && (
+            <p className="m-0 py-xl text-center text-[15px] text-muted-foreground">
+              Noch keine Rezepte im Projekt.
+            </p>
+          )}
+          {items.length > 0 && (
+            <ul className="m-0 flex list-none flex-col p-0">
+              {items.map((item) => {
+                // Ein geteiltes eigenes Rezept ist ein Verweis auf die Zeile der
+                // teilenden Person — nur sie darf es ändern, Projekt-Admins nicht.
+                // Mitgelieferte Rezepte (`system_recipes`) teilt man, besitzt sie
+                // aber nicht: dort sagt `sharedById` nichts über das Ändern.
+                const editMention =
+                  item.contentType === 'user_text_forms' && userId && item.sharedById === userId
+                    ? item.slug
+                    : null;
+                return (
+                  <KnowledgeRow
+                    key={item.key}
+                    item={item}
+                    onUseTemplate={() => {}}
+                    actions={actions}
+                    onDiscuss={onDiscuss}
+                    onEdit={
+                      editMention ? () => setDialog({ kind: 'edit', mention: editMention }) : null
+                    }
+                    hideKind
+                  />
+                );
+              })}
+            </ul>
+          )}
+          {lvRecipes.length > 0 && (
+            <p className="m-0 text-sm text-muted-foreground">
+              {`Vom Landesverband ${lvTitle ?? ''}: `}
+              {lvRecipes.map((recipe, i) => (
+                <span key={recipe.mention}>
+                  {i > 0 && ', '}
+                  <Link
+                    to={`/agentura/rezept/${encodeURIComponent(recipe.mention)}`}
+                    className="text-primary-600 hover:underline dark:text-primary-400"
+                  >
+                    {recipe.title}
+                  </Link>
+                </span>
+              ))}
+            </p>
+          )}
+          {settings}
+        </ProjectDialogFrame>
       </Dialog>
       {dialog !== null && (
         <Suspense fallback={null}>

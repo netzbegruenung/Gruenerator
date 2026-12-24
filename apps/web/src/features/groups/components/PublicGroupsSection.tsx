@@ -1,19 +1,19 @@
-import { getGroupInitials } from '@gruenerator/shared/groups';
-import { Badge, Button, SectionHeader } from '@gruenerator/ui';
+import { Input } from '@gruenerator/ui';
 import { memo, useMemo, useState } from 'react';
-import { HiUserGroup } from 'react-icons/hi';
+import { PiGlobe } from 'react-icons/pi';
 
-import { getToolTheme } from '../../../config/toolTheme';
 import { useDiscoverPublicGroups, useRequestToJoin } from '../hooks/useGroupRequests';
 
-import { TileCard, type TileTone } from './TileCard';
+import {
+  OverviewCard,
+  OverviewGrid,
+  OverviewIcon,
+  OverviewNote,
+  OverviewSection,
+} from './OverviewCard';
+import { PROJECT_CARD_ACTION } from './ProjectCardHeader';
 
-const FALLBACK_TONE: TileTone = {
-  tile: 'bg-grey-50 dark:bg-grey-800/40',
-  icon: 'text-secondary-600 dark:text-secondary-400',
-  title: 'text-foreground-heading',
-  desc: 'text-muted-foreground',
-};
+const SHOWN = 6;
 
 interface PublicGroupsSectionProps {
   onSuccessMessage: (msg: string) => void;
@@ -26,7 +26,6 @@ const PublicGroupsSection = memo(
     const requestToJoin = useRequestToJoin();
     const [search, setSearch] = useState('');
     const [pendingId, setPendingId] = useState<string | null>(null);
-    const tone = getToolTheme('projekte') ?? FALLBACK_TONE;
 
     const filtered = useMemo(() => {
       const groups = publicGroups ?? [];
@@ -47,56 +46,59 @@ const PublicGroupsSection = memo(
     };
 
     return (
-      <div className="mt-xl">
-        <SectionHeader
-          title="Öffentliche Projekte"
-          searchQuery={search}
-          onSearchChange={setSearch}
-        />
+      <OverviewSection
+        title="Öffentliche Projekte"
+        actions={
+          publicGroups.length > SHOWN && (
+            <Input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              aria-label="Öffentliche Projekte durchsuchen"
+              placeholder="Suchen …"
+              className="h-9 w-32 rounded-full sm:w-48"
+            />
+          )
+        }
+      >
         {filtered.length === 0 ? (
-          <p className="text-sm text-grey-500 dark:text-grey-400 py-md text-center">
-            Keine öffentlichen Projekte gefunden.
-          </p>
+          <OverviewNote>Keine öffentlichen Projekte gefunden.</OverviewNote>
         ) : (
-          // Dasselbe Raster und dieselbe Kachel wie „Deine Rezepte". Ohne Link:
-          // ein fremdes Projekt hat keine Seite, die man vor dem Beitritt öffnen kann.
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(240px,1fr))] sm:gap-4">
+          // Ohne Link: ein fremdes Projekt hat keine Seite, die man vor dem Beitritt öffnen kann.
+          <OverviewGrid limit={SHOWN}>
             {filtered.map((group) => {
-              const isPending = group.request_status === 'pending';
-              const wasDenied = group.request_status === 'denied';
               const isSubmitting = pendingId === group.id && requestToJoin.isPending;
               return (
-                <TileCard
+                <OverviewCard
                   key={group.id}
                   title={group.name}
-                  tone={tone}
-                  badge={<span className="text-sm font-bold">{getGroupInitials(group.name)}</span>}
-                  meta={[`${group.member_count} Mitglied${group.member_count === 1 ? '' : 'er'}`]}
-                  description={group.description}
+                  badge={<OverviewIcon icon={PiGlobe} />}
+                  detail={[
+                    `${group.member_count} Mitglied${group.member_count === 1 ? '' : 'er'}`,
+                    group.description,
+                  ]}
                   action={
-                    isPending ? (
-                      <Badge variant="outline" className="rounded-full">
-                        Anfrage gesendet
-                      </Badge>
+                    group.request_status === 'pending' ? (
+                      <span className="text-sm text-muted-foreground">Anfrage gesendet</span>
                     ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="rounded-full border-0 bg-white/80 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20"
+                      <button
+                        type="button"
+                        className={PROJECT_CARD_ACTION}
                         disabled={isSubmitting}
                         onClick={() => handleRequest(group.id)}
                       >
-                        <HiUserGroup className="size-4" />
-                        {wasDenied ? 'Erneut anfragen' : 'Beitritt anfragen'}
-                      </Button>
+                        {group.request_status === 'denied'
+                          ? 'Erneut anfragen'
+                          : 'Beitritt anfragen'}
+                      </button>
                     )
                   }
                 />
               );
             })}
-          </div>
+          </OverviewGrid>
         )}
-      </div>
+      </OverviewSection>
     );
   }
 );

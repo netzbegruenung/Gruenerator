@@ -1,5 +1,4 @@
 import {
-  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -38,8 +37,8 @@ interface ProjectAddMenuProps {
   onFileAdded: (count: number) => void;
   onTextAdded: () => void;
   onError: (message: string) => void;
-  /** Runder Icon-Knopf statt „Hinzufügen“ — für Kartenköpfe wie „Wissen“. */
-  compact?: boolean;
+  /** Text „Hinzufügen“ (Kartenköpfe) oder ein Plus (Kopfzeile auf dem Handy). */
+  trigger?: 'text' | 'icon';
   /** Welche „Neu“-Einträge das Menü führt; Vorgabe: alle. Leer: nur Vorhandenes, Datei, Text, Link. */
   newKinds?: readonly NewInProjectKind[];
 }
@@ -65,7 +64,7 @@ export function ProjectAddMenu({
   onFileAdded,
   onTextAdded,
   onError,
-  compact = false,
+  trigger = 'text',
   newKinds,
 }: ProjectAddMenuProps) {
   const fileRef = useRef<ProjectFileUploadHandle>(null);
@@ -99,19 +98,19 @@ export function ProjectAddMenu({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          {compact ? (
-            <button type="button" disabled={uploading || creating} className={PROJECT_CARD_ACTION}>
-              {busyLabel ?? 'Hinzufügen'}
+          {trigger === 'icon' ? (
+            <button
+              type="button"
+              disabled={busyLabel !== null}
+              aria-label={busyLabel ?? 'Hinzufügen'}
+              className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border-none bg-transparent text-foreground hover:bg-background-alt"
+            >
+              <PiPlus aria-hidden className="size-[22px]" />
             </button>
           ) : (
-            <Button
-              variant="brand"
-              disabled={uploading || creating}
-              className="max-sm:size-9 max-sm:rounded-full max-sm:p-0"
-            >
-              <PiPlus aria-hidden />
-              <span className="max-sm:sr-only">{busyLabel ?? 'Hinzufügen'}</span>
-            </Button>
+            <button type="button" disabled={busyLabel !== null} className={PROJECT_CARD_ACTION}>
+              {busyLabel ?? 'Hinzufügen'}
+            </button>
           )}
         </DropdownMenuTrigger>
         <DropdownMenuContent

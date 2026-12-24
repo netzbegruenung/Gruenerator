@@ -1,12 +1,11 @@
 import { requestThreadListReload } from '@gruenerator/chat';
 import { type TrashKind } from '@gruenerator/contracts';
-import { GROUPS_QUERY_KEY } from '@gruenerator/shared/groups';
+import { GROUPS_QUERY_KEY, PUBLIC_GROUPS_QUERY_KEY } from '@gruenerator/shared/groups';
 import { MENTION_RECIPES_KEY } from '@gruenerator/shared/grueneratoren';
 import { MEDIA_LIBRARY_QUERY_KEY } from '@gruenerator/shared/media-library';
 import { type QueryClient, type QueryKey } from '@tanstack/react-query';
 
 import { BOARDS_QUERY_KEY } from '../../hooks/useBoardsTyped';
-import { PUBLIC_GROUPS_QUERY_KEY } from '../groups/hooks/useGroupRequests';
 import { LETTERHEADS_QUERY_KEY } from '../settings/letterheadApi';
 
 const ALWAYS: readonly QueryKey[] = [['recent-activity'], ['content'], ['trash']];

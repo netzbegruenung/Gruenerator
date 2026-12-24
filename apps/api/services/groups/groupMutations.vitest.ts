@@ -312,6 +312,32 @@ describe('updateGroupInfo colour', () => {
   });
 });
 
+describe('updateGroupInfo default widget layout', () => {
+  const postgres = { exec: (...a: unknown[]) => exec(...a) };
+  const layout = { main: ['workplace' as const], side: ['chats' as const] };
+
+  beforeEach(() => {
+    exec.mockResolvedValue({ changes: 1 });
+  });
+
+  it('stores the layout as JSON and clears it with null', async () => {
+    checkMembership.mockResolvedValue({ postgres, isAdmin: true });
+    await updateGroupInfo('g1', 'u1', { defaultWidgetLayout: layout });
+    expect(exec.mock.calls[0][0]).toContain('default_widget_layout = $1::jsonb');
+    expect(exec.mock.calls[0][1]).toEqual([JSON.stringify(layout), 'g1']);
+    await updateGroupInfo('g1', 'u1', { defaultWidgetLayout: null });
+    expect(exec.mock.calls[1][1]).toEqual([null, 'g1']);
+  });
+
+  it('refuses members who are not admins', async () => {
+    checkMembership.mockResolvedValue({ postgres, isAdmin: false });
+    expect(await updateGroupInfo('g1', 'u1', { defaultWidgetLayout: layout })).toMatchObject({
+      status: 403,
+    });
+    expect(exec).not.toHaveBeenCalled();
+  });
+});
+
 describe('regenerateJoinToken', () => {
   it('writes a fresh 32-hex token outside the system project and returns it', async () => {
     queryOne.mockImplementation(async (_sql: string, params: unknown[]) => ({

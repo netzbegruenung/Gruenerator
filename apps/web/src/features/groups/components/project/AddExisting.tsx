@@ -15,12 +15,11 @@ import { AddExistingPicker, type PickerItem } from '../AddExistingPicker';
 import { ShareNoteDialog } from '../ShareNoteDialog';
 
 /**
- * Wie „Vorhandenes hinzufügen" aufgeht: am Hinzufügen-Knopf verankert (`menu`,
- * teilt sofort), aus dem „+" bei Dateien und Notebooks als Dialog (`dialog`,
- * teilt sofort), aus dem Feed-Composer ebenfalls als Dialog (`composer`, wählt
- * nur aus; der Composer teilt beim Posten). Auf dem Handy kommen alle als Sheet.
+ * „Vorhandenes hinzufügen" als Dialog, auf dem Handy als Sheet: aus den
+ * „Hinzufügen"-Menüs (`dialog`, teilt sofort) oder aus dem Feed-Composer
+ * (`composer`, wählt nur aus; der Composer teilt beim Posten).
  */
-type PickerMode = 'menu' | 'dialog' | 'composer';
+type PickerMode = 'dialog' | 'composer';
 
 /** Ein Hook der Seite selbst, darum ohne `useProject()`: er läuft oberhalb ihres Providers. */
 export function useAddExisting({
@@ -94,13 +93,9 @@ export function useAddExisting({
     ? (items.find((i) => i.key === noteKey)?.share?.shareId ?? null)
     : null;
 
-  /** Dialog und Sheet; das Popover am Kopf-Knopf rendert der Kopf selbst mit `content`. */
   const overlays = (
     <>
-      <Dialog
-        open={(mode === 'composer' || mode === 'dialog') && !isMobile}
-        onOpenChange={(open) => !open && close()}
-      >
+      <Dialog open={mode !== null && !isMobile} onOpenChange={(open) => !open && close()}>
         <DialogContent
           showCloseButton={false}
           className="gap-0 overflow-hidden p-0 sm:max-w-[500px]"
@@ -129,13 +124,8 @@ export function useAddExisting({
   );
 
   return {
-    /** Popover am Kopf-Knopf offen (nur breit; schmal kommt das Sheet). */
-    menuOpen: mode === 'menu' && !isMobile,
-    openMenu: () => setMode('menu'),
     openDialog: () => setMode('dialog'),
     openForComposer,
-    close,
-    content,
     overlays,
   };
 }

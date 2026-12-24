@@ -51,10 +51,10 @@ describe('ProjectTasksCard', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('stays a bare header with its add link when the project has no task yet', () => {
+  it('says what belongs here, with its add link, when the project has no task yet', () => {
     tasks.value = [task('b', 'g2')];
     renderWithProviders(<ProjectTasksCard groupId="g1" archived={false} />);
-    expect(screen.queryByText(/regelmäßig erledigt/)).not.toBeInTheDocument();
+    expect(screen.getByText(/regelmäßig erledigt/)).toBeInTheDocument();
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Aufgabe hinzufügen$/ })).toBeInTheDocument();
   });

@@ -1,25 +1,37 @@
 import { type LandesverbandId, type ProjectSidebarCard } from '@gruenerator/contracts';
-import { type GroupFeedItem } from '@gruenerator/shared/groups';
+import { type GroupFeedItem, type ProjectToggles } from '@gruenerator/shared/groups';
 import { type ComponentProps, type ReactNode } from 'react';
 
-import { type GroupLink, type GroupMember } from '../../../hooks/useGroups';
+import { type GroupLink } from '../../../hooks/useGroups';
 import GroupLinksSection from '../../GroupLinksSection';
 import { type ProjectAddMenu } from '../../ProjectAddMenu';
 import { ProjectBoardTasksCard } from '../../ProjectBoardTasksCard';
 import { ProjectCloudSourcesCard } from '../../ProjectCloudSourcesCard';
-import { ProjectMembersCard } from '../../ProjectMembersCard';
-import { ProjectMemoryCard } from '../../ProjectMemoryCard';
 import { ProjectTasksCard } from '../../ProjectTasksCard';
 import { ProjectRecentChats } from '../overview/ProjectRecentChats';
 import { useProject } from '../ProjectContext';
+import { type ProjectInvite } from '../ProjectHeader';
+
+import { AustauschCard } from './AustauschCard';
+import { ProjectKnowledgeCard } from './ProjectKnowledgeCard';
+import { WorkplaceCard } from './WorkplaceCard';
 
 /** Was die Widgets aus der Seite brauchen und nicht im Projekt-Kontext steht. */
 export interface ProjectWidgetData {
+  /** Alles, was im Projekt geteilt ist. */
+  items: GroupFeedItem[];
   recipeItems: GroupFeedItem[];
+  /** Kontext für Chats: Dateien, Texte, Notebooks … */
   fileItems: GroupFeedItem[];
   landesverband: LandesverbandId | null | undefined;
-  /** Dieselben Einträge wie am Kopf-Knopf „Hinzufügen". */
-  addMenuProps: Omit<ComponentProps<typeof ProjectAddMenu>, 'onPickExisting' | 'compact'>;
+  /** Für Admins: Landesverband und „Nur Projekt-Rezepte". */
+  recipeSettings: ReactNode;
+  /** Schalter für alle im „…" ihres Widgets; null: die Person ist kein Admin. */
+  toggles: Pick<ProjectToggles, 'chats' | 'workplace'> | null;
+  addMenuProps: Omit<
+    ComponentProps<typeof ProjectAddMenu>,
+    'onPickExisting' | 'trigger' | 'newKinds'
+  >;
   /** „Vorhandenes hinzufügen" als Dialog. */
   onPickExisting: () => void;
   links: {
@@ -28,39 +40,48 @@ export interface ProjectWidgetData {
     onDelete: NonNullable<ComponentProps<typeof GroupLinksSection>['onDeleteLink']>;
     isUpdating: boolean;
   } | null;
-  members: GroupMember[];
   onShowMembers: () => void;
+  /** null: die Person darf niemanden einladen. */
+  invite: ProjectInvite | null;
   /** Öffnet den Kontext. */
   onOpenContents: () => void;
-  /** Das Widget „Aktivität“ (`ProjectTimeline`), je Spalte. */
-  activity: (placement: WidgetPlacement) => ReactNode;
+  onOpenWorkplace: () => void;
+  onOpenTasks: () => void;
+  austausch: Omit<ComponentProps<typeof AustauschCard>, 'items'>;
+  /** Holt ein Element in den Austausch; null: es gibt keinen. */
+  onDiscuss: ((item: GroupFeedItem) => void) | null;
+  /** Das Widget „Aktivität“ (`ProjectTimeline`). */
+  activity: ReactNode;
 }
 
-export type WidgetPlacement = 'main' | 'side';
-
-interface ProjectWidgetProps {
+/** Ein Widget nach seiner Kennung; wo es steht, liest es aus `WidgetPlacementContext`. */
+export function ProjectWidget({
+  card,
+  data,
+}: {
   card: ProjectSidebarCard;
   data: ProjectWidgetData;
-  /** Breit im Hauptbereich oder schmal in der Seitenleiste. */
-  placement: WidgetPlacement;
-}
-
-/** Ein Widget nach seiner Kennung — dieselbe Darstellung in Seitenleiste und Raster. */
-export function ProjectWidget({ card, data, placement }: ProjectWidgetProps) {
+}) {
   const p = useProject();
   switch (card) {
-    // Fest im Widget „Projekt“ (`ProjectFixedWidget`), keine eigenen Widgets.
+    // Keine eigenen Widgets (`availableWidgets`).
+    case 'gedaechtnis':
+    case 'mitglieder':
     case 'anweisungen':
     case 'inhalte':
     case 'rezepte':
     case 'notebooks':
       return null;
+    case 'workplace':
+      return <WorkplaceCard data={data} onOpen={data.onOpenWorkplace} />;
+    case 'projektwissen':
+      return <ProjectKnowledgeCard data={data} onDiscuss={data.onDiscuss} />;
+    case 'austausch':
+      return <AustauschCard items={data.items} {...data.austausch} />;
     case 'aktivitaet':
-      return data.activity(placement);
+      return data.activity;
     case 'chats':
-      return <ProjectRecentChats groupId={p.groupId} placement={placement} />;
-    case 'gedaechtnis':
-      return <ProjectMemoryCard groupId={p.groupId} />;
+      return <ProjectRecentChats groupId={p.groupId} toggle={data.toggles?.chats ?? null} />;
     case 'wiederkehrend':
       return <ProjectTasksCard groupId={p.groupId} archived={p.isArchived} />;
     case 'aufgaben':
@@ -68,6 +89,7 @@ export function ProjectWidget({ card, data, placement }: ProjectWidgetProps) {
         <ProjectBoardTasksCard
           groupId={p.groupId}
           canLink={p.isAdmin && !p.isArchived}
+          onOpen={data.onOpenTasks}
           onErrorMessage={p.onErrorMessage}
         />
       );
@@ -77,17 +99,13 @@ export function ProjectWidget({ card, data, placement }: ProjectWidgetProps) {
       );
     case 'links':
       return data.links ? (
-        <div id="abschnitt-links" className="scroll-mt-lg">
-          <GroupLinksSection
-            links={data.links.items}
-            isAdmin={p.isAdmin}
-            onUpdateLink={data.links.onUpdate}
-            onDeleteLink={data.links.onDelete}
-            isUpdatingLink={data.links.isUpdating}
-          />
-        </div>
+        <GroupLinksSection
+          links={data.links.items}
+          isAdmin={p.isAdmin}
+          onUpdateLink={data.links.onUpdate}
+          onDeleteLink={data.links.onDelete}
+          isUpdatingLink={data.links.isUpdating}
+        />
       ) : null;
-    case 'mitglieder':
-      return <ProjectMembersCard members={data.members} onShowMembers={data.onShowMembers} />;
   }
 }

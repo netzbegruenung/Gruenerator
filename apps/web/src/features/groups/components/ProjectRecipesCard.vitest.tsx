@@ -61,6 +61,7 @@ describe('ProjectRecipesCard', () => {
         canAdd
         actions={adminActions}
         onDiscuss={null}
+        settings={null}
       />
     );
 
