@@ -14,6 +14,7 @@ import {
   syncProjectCloudSourceNow,
 } from '../../../../services/groups/projectCloudSources.js';
 import { toUserFacingMessage } from '../../../../utils/errors/index.js';
+import { productText } from '../../../../utils/productText.js';
 
 import { getUserId, groupErrorResponse, s } from './shared.js';
 
@@ -59,7 +60,7 @@ export const cloudSourceRoutes = {
         knownError(error, [400, 409] as const) ??
         groupErrorResponse(
           'attachGroupWolkeFolder',
-          'Der Wolke-Ordner ließ sich nicht anhängen.',
+          productText('Der Wolke-Ordner ließ sich nicht anhängen.'),
           error
         )
       );

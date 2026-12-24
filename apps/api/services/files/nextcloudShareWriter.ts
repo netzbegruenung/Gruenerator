@@ -11,6 +11,7 @@
  * überschreiben. Ein belegter Dateiname bekommt „ (2)", „ (3)" …; ein belegtes
  * Ziel beim Verschieben ist ein Fehler, damit nichts still woanders landet.
  */
+import { productText } from '../../utils/productText.js';
 import { CloudPathError, assertRootRelativePath } from '../../utils/validation/cloudPaths.js';
 import { NextcloudHttpError, statusOf } from '../api-clients/nextcloudApiClient.js';
 import { NextcloudWriteClient, type WriteOutcome } from '../api-clients/nextcloudWriteClient.js';
@@ -131,13 +132,15 @@ export class NextcloudShareWriter {
 
   private async clientFor(root: CloudRoot): Promise<WriteClientLike> {
     if (root.providerId !== 'nextcloud-share') {
-      throw new CloudWriteForbiddenError('Schreiben gibt es nur für Wolke-Freigaben.');
+      throw new CloudWriteForbiddenError(productText('Schreiben gibt es nur für Wolke-Freigaben.'));
     }
     if (root.writable !== true || root.origin !== 'own') {
       throw new CloudWriteForbiddenError(
         root.origin === 'group'
           ? 'Diese Verbindung ist über ein Projekt geteilt; dort schreiben darf nur, wem sie gehört.'
-          : 'Für diese Verbindung ist das Schreiben nicht eingeschaltet. Die Person schaltet es unter Einstellungen → Wolke mit „Lesen und ablegen" ein.'
+          : productText(
+              'Für diese Verbindung ist das Schreiben nicht eingeschaltet. Die Person schaltet es unter Einstellungen → Wolke mit „Lesen und ablegen" ein.'
+            )
       );
     }
     return this.deps.createClient({ shareLink: root.secret, password: root.password ?? null });

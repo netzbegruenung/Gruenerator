@@ -27,6 +27,7 @@ import { and, eq } from 'drizzle-orm';
 import { documents } from '../../database/schema/index.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
+import { productText } from '../../utils/productText.js';
 import { listAllCloudRoots } from '../files/index.js';
 import { insertPendingFiles } from '../sync/wolkePendingFiles.js';
 import { getWolkeSyncService, type WolkeSyncService } from '../sync/WolkeSyncService.js';
@@ -256,8 +257,9 @@ export function pickOwnRoot(
   const usable = roots.filter((r) => r.isActive && r.origin === 'own');
   if (usable.length === 0) {
     return {
-      error:
-        'Für dieses Konto ist keine eigene Wolke verbunden — anhängen lässt sich nur eine eigene Verbindung (Einstellungen → Wolke oder cloud_files action="add_connection").',
+      error: productText(
+        'Für dieses Konto ist keine eigene Wolke verbunden — anhängen lässt sich nur eine eigene Verbindung (Einstellungen → Wolke oder cloud_files action="add_connection").'
+      ),
     };
   }
   if (!connectionId) {

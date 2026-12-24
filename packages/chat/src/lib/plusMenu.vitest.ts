@@ -130,6 +130,17 @@ describe('a product with fewer tools', () => {
     }
   });
 
+  it('calls the Nextcloud entry by its neutral name and keeps the mention', () => {
+    setMentionInstance('greendesk-local');
+    try {
+      expect(filterMentionables('cloud').wolke.map((m) => m.title)).toEqual(['Cloud']);
+      expect(resolveMentionable('wolke')?.title).toBe('Cloud');
+    } finally {
+      setMentionInstance(DEFAULT_INSTANCE_ID);
+    }
+    expect(resolveMentionable('wolke')?.title).toBe('Wolke');
+  });
+
   it('finds and resolves a connected server', () => {
     setMentionInstance('greendesk-local');
     setMcpServerMentionables([{ id: 's1', name: 'Notion' }]);

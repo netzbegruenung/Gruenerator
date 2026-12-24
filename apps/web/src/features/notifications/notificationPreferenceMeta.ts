@@ -32,6 +32,8 @@ import {
   Users,
 } from 'lucide-react';
 
+import { productText } from '../../config/product';
+
 import { NOTIFICATION_GROUPS, type NotificationGroup } from './types';
 
 import type { NotificationType } from '@gruenerator/contracts';
@@ -263,8 +265,8 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     group: 'system',
   },
   wolke_new_files: {
-    label: 'Neue Wolke-Dateien',
-    description: 'Neue Dateien in den Wolke-Ordnern deiner Notebooks',
+    label: productText('Neue Wolke-Dateien'),
+    description: productText('Neue Dateien in den Wolke-Ordnern deiner Notebooks'),
     icon: CloudDownload,
     group: 'system',
   },
@@ -353,7 +355,12 @@ export function getRawTypesByGroup(): {
   for (const [type, meta] of Object.entries(RAW_TYPE_META) as [NotificationType, RawTypeMeta][]) {
     if (HIDDEN_FROM_PREFS.has(type)) continue;
     // Automations and the other system messages are Grünerator features.
-    if (!IS_GRUENERATOR && !OTHER_PRODUCT_GROUPS.has(meta.group) && type !== 'support_reply') {
+    if (
+      !IS_GRUENERATOR &&
+      !OTHER_PRODUCT_GROUPS.has(meta.group) &&
+      type !== 'support_reply' &&
+      type !== 'wolke_new_files'
+    ) {
       continue;
     }
     const existing = byGroup.get(meta.group) ?? [];

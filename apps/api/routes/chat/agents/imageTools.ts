@@ -22,6 +22,7 @@ import { z } from 'zod';
 
 import { visionService, type VisionService } from '../../../services/vision/VisionService.js';
 import { createLogger } from '../../../utils/logger.js';
+import { productText } from '../../../utils/productText.js';
 import { type SourceRegistry } from '../services/agenticLoop/sourceRegistry.js';
 import { type TurnImage } from '../services/turnImages.js';
 
@@ -42,7 +43,7 @@ export function makeBildAnsehenTool(ctx: ImageToolCtx): Tool {
   const { images, sourceRegistry } = ctx;
   const vision = ctx.vision ?? visionService;
   return tool({
-    description: `Sieht sich ein Bild an, das der*die Nutzer*in an DIESE Nachricht angehängt oder aus der Wolke gewählt hat, und beantwortet eine Frage dazu. Enthält das Bild Text (Beleg, Screenshot, Plakat), kommt der erkannte Text wörtlich mit.
+    description: productText`Sieht sich ein Bild an, das der*die Nutzer*in an DIESE Nachricht angehängt oder aus der Wolke gewählt hat, und beantwortet eine Frage dazu. Enthält das Bild Text (Beleg, Screenshot, Plakat), kommt der erkannte Text wörtlich mit.
 
 NUTZE WENN: du für die Aufgabe wissen musst, was auf einem angehängten Bild zu sehen ist oder steht — bevor du etwas über seinen Inhalt sagst. Frag gezielt nach dem, was du brauchst (z. B. „Welche Personen sind zu sehen, und steht ihr Name dabei?“, „Betrag, Datum und Anbieter des Belegs“).
 

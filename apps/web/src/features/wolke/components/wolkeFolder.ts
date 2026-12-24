@@ -12,6 +12,8 @@ import {
   type ShareLink,
 } from '@gruenerator/wolke';
 
+import { productText } from '../../../config/product';
+
 export type WolkeAccess = 'read' | 'write';
 
 export const ACCESS_LABEL: Record<WolkeAccess, string> = {
@@ -102,7 +104,7 @@ export function useWolkeFolder(link: ShareLink) {
     check: async () => {
       const { data } = await status.refetch();
       if (data?.success) toast.success('Verbindung in Ordnung');
-      else toast.error(data ? connectionErrorMessage(data.errorCode) : FALLBACK_ERROR);
+      else toast.error(data ? productText(connectionErrorMessage(data.errorCode)) : FALLBACK_ERROR);
     },
   };
 }

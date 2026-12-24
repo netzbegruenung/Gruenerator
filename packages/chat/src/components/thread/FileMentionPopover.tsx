@@ -18,6 +18,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useFileMentionData } from '../../hooks/useFileMentionData';
 import { useConnectProvidersQuery, useDocMentionables } from '../../hooks/useMentionablesQuery';
 import { documentToSlug, splitByOrigin } from '../../lib/documentMentionables';
+import { productText } from '../../lib/instanceState';
 
 import { MentionFloatingPanel } from './MentionFloatingPanel';
 
@@ -290,7 +291,7 @@ export function FileMentionPopover({
                         className="flex items-center gap-2"
                       >
                         <Cloud className="h-4 w-4 flex-shrink-0" />
-                        <span className="truncate text-sm">Wolke</span>
+                        <span className="truncate text-sm">{productText('Wolke')}</span>
                       </CommandItem>
                       {DRIVE_ROWS.filter((d) =>
                         connectedDrives?.some((c) => c.provider === d.provider)

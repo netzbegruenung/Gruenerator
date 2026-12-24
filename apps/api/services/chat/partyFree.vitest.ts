@@ -62,7 +62,10 @@ const usedExceptions = new Set<string>();
 
 /** Tool names and ids are on the wire, nobody reads them. */
 function visible(text: string): string {
-  let out = text.replace(/\bgruenerator[-_][a-z0-9_-]+/g, '').replace(/@gruenerator\/[a-z-]+/g, '');
+  let out = text
+    .replace(/\bgruenerator[-_][a-z0-9_-]+/g, '')
+    .replace(/@gruenerator\/[a-z-]+/g, '')
+    .replace(/\b(add_wolke_folder|wolkeFolders?)\b/g, '');
   for (const exception of EXCEPTIONS) {
     if (!out.includes(exception.text)) continue;
     usedExceptions.add(exception.text);
@@ -173,7 +176,7 @@ async function makeState(locale: Locale, overrides: Record<string, unknown> = {}
 }
 
 async function mountedTools(locale: Locale) {
-  const state = await makeState(locale, { intent: 'agentic' });
+  const state = await makeState(locale, { intent: 'agentic', cloudConnectionCount: 1 });
   const assembled = await assembleToolCatalog(
     {
       state,
@@ -277,7 +280,9 @@ describe.each(['de-DE', 'de-AT'] as const)('%s is party-free', (locale) => {
 
   it('mounted tool descriptions', async () => {
     const found: string[] = [];
-    for (const [name, mounted] of Object.entries(await mountedTools(locale))) {
+    const tools = await mountedTools(locale);
+    expect(tools).toHaveProperty('cloud_files');
+    for (const [name, mounted] of Object.entries(tools)) {
       const { description, inputSchema } = mounted as Tool;
       const schema = await asSchema(inputSchema as never).jsonSchema;
       const text = `${description ?? ''}\n${JSON.stringify(schema, null, 1)}`;

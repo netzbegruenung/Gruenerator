@@ -7,6 +7,7 @@
 
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
 import { createLogger } from '../../../utils/logger.js';
+import { productText } from '../../../utils/productText.js';
 import { EndgueltigerWerkzeugFehler, werkzeugFehler } from '../agents/toolFailure.js';
 
 import { pendingActionStore } from './pendingActionStore.js';
@@ -82,13 +83,13 @@ export const CONFIRM_ACTION_CONFIG: Record<
     confirmLabel: 'Beitreten',
   },
   add_cloud_connection: {
-    title: 'Wolke-Verbindung hinzufügen',
+    title: productText('Wolke-Verbindung hinzufügen'),
     description: 'Der Freigabe-Link wird deinem Konto hinzugefügt — lesend.',
     icon: 'cloud',
     confirmLabel: 'Verbinden',
   },
   attach_wolke_folder: {
-    title: 'Wolke-Ordner ins Notebook übernehmen',
+    title: productText('Wolke-Ordner ins Notebook übernehmen'),
     description:
       'Der Ordner wird ans Notebook gehängt; die ersten Dateien werden sofort ausgelesen (OCR), der Rest erscheint im Notebook unter „Neue Dateien".',
     icon: 'folder-input',
@@ -129,14 +130,15 @@ export const CONFIRM_ACTION_CONFIG: Record<
     confirmLabel: 'Einrichten',
   },
   create_user_agent: {
-    title: 'Grünerator-Agent anlegen',
-    description:
-      'Der Agent wird mit der entworfenen Rolle angelegt und ist danach unter „Grüneratoren" nutzbar. Rolle, Werkzeuge und Notebooks lassen sich jederzeit dort oder im Chat ändern.',
+    title: productText('Grünerator-Agent anlegen'),
+    description: productText(
+      'Der Agent wird mit der entworfenen Rolle angelegt und ist danach unter „Grüneratoren" nutzbar. Rolle, Werkzeuge und Notebooks lassen sich jederzeit dort oder im Chat ändern.'
+    ),
     icon: 'bot',
     confirmLabel: 'Anlegen',
   },
   share_user_agent: {
-    title: 'Grünerator-Agent teilen',
+    title: productText('Grünerator-Agent teilen'),
     description:
       'Der Agent wird mit dem Projekt geteilt — die Mitglieder können ihn im Chat benutzen, aber nicht bearbeiten.',
     icon: 'share-2',
@@ -151,15 +153,17 @@ export const CONFIRM_ACTION_CONFIG: Record<
   },
   create_antragsgruen_site: {
     title: 'Antragsgrün-Seite anlegen (Experimentell)',
-    description:
-      'Der Grünerator legt die Seite auf antragsgruen.de an und trägt dich mit der E-Mail-Adresse deines Kontos als Seiten-Admin ein. Antragsgrün schickt dir dazu eine Mail mit deinen Zugangsdaten. Die Seite ist danach noch nicht öffentlich; das Grünerator-Konto bleibt dort Mit-Admin.',
+    description: productText(
+      'Der Grünerator legt die Seite auf antragsgruen.de an und trägt dich mit der E-Mail-Adresse deines Kontos als Seiten-Admin ein. Antragsgrün schickt dir dazu eine Mail mit deinen Zugangsdaten. Die Seite ist danach noch nicht öffentlich; das Grünerator-Konto bleibt dort Mit-Admin.'
+    ),
     icon: 'clipboard-list',
     confirmLabel: 'Anlegen',
   },
   create_antragsgruen_motion: {
     title: 'Antrag bei Antragsgrün einreichen (Experimentell)',
-    description:
-      'Der Grünerator reicht den Antrag auf deiner Antragsgrün-Seite ein, mit dir als Antragsteller*in. Er steht danach als „Eingereicht (ungeprüft)" in der Antragsliste; veröffentlicht wird er erst, wenn ihr ihn als Admins freischaltet.',
+    description: productText(
+      'Der Grünerator reicht den Antrag auf deiner Antragsgrün-Seite ein, mit dir als Antragsteller*in. Er steht danach als „Eingereicht (ungeprüft)" in der Antragsliste; veröffentlicht wird er erst, wenn ihr ihn als Admins freischaltet.'
+    ),
     icon: 'clipboard-list',
     confirmLabel: 'Einreichen',
   },
@@ -171,7 +175,7 @@ export const CONFIRM_ACTION_CONFIG: Record<
     confirmLabel: 'Übernehmen',
   },
   wolke_reorganize: {
-    title: 'Wolke-Ordner umsortieren',
+    title: productText('Wolke-Ordner umsortieren'),
     description:
       'Die Schritte laufen der Reihe nach. Nichts wird gelöscht oder überschrieben; ein belegtes Ziel hält den Lauf an.',
     icon: 'folder-input',

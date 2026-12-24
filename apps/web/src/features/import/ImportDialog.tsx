@@ -13,6 +13,7 @@ import { useCallback, useState } from 'react';
 import { FiFileText, FiType, FiUpload } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
+import { productText } from '../../config/product';
 import { useBoardsTyped } from '../../hooks/useBoardsTyped';
 import { useAuthStore } from '../../stores/authStore';
 import {
@@ -170,7 +171,9 @@ export default function ImportDialog({
       try {
         if (route.kind === 'unsupported') {
           throw new Error(
-            'Diese Datei kann der Grünerator nicht importieren. Möglich sind Dokumente (PDF, Word, ODT, PowerPoint, Text), Tabellen (Excel, CSV, ODS) und Board-Exporte (Trello, Nextcloud Deck, Wekan).'
+            productText(
+              'Diese Datei kann der Grünerator nicht importieren. Möglich sind Dokumente (PDF, Word, ODT, PowerPoint, Text), Tabellen (Excel, CSV, ODS) und Board-Exporte (Trello, Nextcloud Deck, Wekan).'
+            )
           );
         }
         if (route.kind === 'pdf') {
@@ -235,7 +238,7 @@ export default function ImportDialog({
               {(
                 [
                   ['device', 'Vom Gerät'],
-                  ['wolke', 'Aus Wolke'],
+                  ['wolke', productText('Aus Wolke')],
                 ] as const
               ).map(([id, label]) => (
                 <button

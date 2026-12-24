@@ -78,6 +78,7 @@ import {
 import { NextcloudShareManager } from '../../../utils/integrations/nextcloud/shareManager.js';
 import { createLogger } from '../../../utils/logger.js';
 import { captureSseError } from '../../../utils/observability/captureSseError.js';
+import { productText } from '../../../utils/productText.js';
 import { ThreadId, UserId } from '../../../utils/types/branded.js';
 import { withTimeout } from '../../../utils/withTimeout.js';
 import { notebookIdFromSteps } from '../agents/notebookSourceTools.js';
@@ -931,7 +932,7 @@ async function buildStreamContextInner({
         log.warn(`[ChatGraph] Dropped ${dropped} stale wolkeFiles ref(s) for user ${userId}`);
         sse.send('warning', {
           code: 'wolke_refs_dropped',
-          message: `${dropped} Wolke-Datei(en) nicht mehr verfügbar — Antwort ohne diese Dateien.`,
+          message: productText`${dropped} Wolke-Datei(en) nicht mehr verfügbar — Antwort ohne diese Dateien.`,
         });
       }
     } catch (err) {
@@ -939,7 +940,9 @@ async function buildStreamContextInner({
       wolkeFiles = undefined;
       sse.send('warning', {
         code: 'wolke_check_failed',
-        message: 'Wolke-Dateien konnten nicht geprüft werden — Antwort ohne diese Dateien.',
+        message: productText(
+          'Wolke-Dateien konnten nicht geprüft werden — Antwort ohne diese Dateien.'
+        ),
       });
     }
   }

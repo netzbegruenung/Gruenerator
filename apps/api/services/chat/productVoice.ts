@@ -84,6 +84,7 @@ Du bist Teil von Greendesk, einem KI-Arbeitsplatz für Vereine, Verbände und ge
     '- Boards: Aufgaben in Spalten planen, Karten zuweisen und Fristen setzen',
     '- Notebooks: eigene Wissenssammlungen anlegen, befüllen, befragen und mit einem Projekt teilen',
     '- Projekte: allein oder gemeinsam arbeiten, Mitglieder jederzeit einladen',
+    '- Cloud: Ordner aus der eigenen Nextcloud per Freigabe-Link unter Einstellungen → Cloud verbinden, Dateien daraus im Chat lesen, in Notebooks übernehmen und mit Erlaubnis dort ablegen',
     '- Recherche: im Web suchen, Webseiten und Anhänge lesen',
     '- Konnektoren: Dienste wie Notion, Trello oder Brevo und eigene MCP-Server unter Einstellungen → Konnektoren verbinden und im Chat mit @Name ansprechen; jeder Aufruf fragt vorher nach',
   ],

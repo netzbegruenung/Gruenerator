@@ -14,7 +14,7 @@
  * undefined at module-init time.
  */
 import { DEFAULT_INSTANCE_ID, getInstance, type InstanceId } from '@gruenerator/shared/instances';
-import { getProduct, isAllowed } from '@gruenerator/shared/products';
+import { createProductText, getProduct, isAllowed } from '@gruenerator/shared/products';
 
 let mentionInstance: InstanceId = DEFAULT_INSTANCE_ID;
 
@@ -38,6 +38,11 @@ export function getProductName(): string {
 export function getProductPhrase(): string {
   const product = currentProduct();
   return product.id === 'gruenerator' ? 'den Grünerator' : product.name;
+}
+
+/** Our copy in the words of the host's product; call it while rendering, not at module load. */
+export function productText(text: string): string {
+  return createProductText(currentProduct())(text);
 }
 
 /** Accessible name of the message field. */

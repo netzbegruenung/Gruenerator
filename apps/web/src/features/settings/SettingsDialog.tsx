@@ -39,7 +39,7 @@ import {
 } from 'react-icons/pi';
 
 import { useCanSeeAdminTools } from '../../config/adminToolsGate';
-import { CURRENT_PRODUCT } from '../../config/product';
+import { CURRENT_PRODUCT, IS_GRUENERATOR, productText } from '../../config/product';
 
 import { SettingsTabSkeleton } from './components/SettingsSkeleton';
 import { useLandesverbandTabAvailability } from './hooks/useLandesverbandTabAvailability';
@@ -131,7 +131,12 @@ const NAV: {
   },
   // Antragsgrün und Umfragen (nuudel) stehen seit 03.12.2026 als Abschnitte in
   // diesem Bereich; ihre alten Schlüssel leiten über TAB_ALIASES hierher.
-  { value: 'wolke', label: 'Wolke & Grüne Tools', icon: FiCloud, group: 'verbindungen' },
+  {
+    value: 'wolke',
+    label: IS_GRUENERATOR ? 'Wolke & Grüne Tools' : productText('Wolke'),
+    icon: FiCloud,
+    group: 'verbindungen',
+  },
   { value: 'nutzung', label: 'Nutzung', icon: FiBarChart2, group: 'uebersicht' },
   { value: 'support', label: 'Support', icon: FiHelpCircle, group: 'uebersicht' },
 ];

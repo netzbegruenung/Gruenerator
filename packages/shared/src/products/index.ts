@@ -91,6 +91,8 @@ export const PRODUCTS = [
       '/api/voice/tts',
       '/api/mcp',
       '/api/mcp-apps',
+      '/api/nextcloud',
+      '/api/internal/wolke-watch',
       '/api/documents',
       '/api/docs',
       '/api/sheets',
@@ -181,6 +183,7 @@ export const PRODUCTS = [
       'benachrichtigungen',
       'datenschutz',
       'konnektoren',
+      'wolke',
       'support',
     ],
     chatTools: [
@@ -207,6 +210,7 @@ export const PRODUCTS = [
       'groups',
       'notebooks',
       'notebook_quellen',
+      'cloud_files',
       'memory',
       'recipes',
       'rezept_laden',
@@ -254,4 +258,43 @@ export function getProduct(id: ProductId): ProductDefinition {
 
 export function isAllowed(list: readonly string[] | null, value: string): boolean {
   return list === null || list.includes(value);
+}
+
+/** Neutral words for a product outside the party. „Wolke“ and „Cloud“ are both feminine. */
+const NEUTRAL_WORDS: readonly (readonly [RegExp, string])[] = [
+  [/\bwolke\.netzbegruenung\.de\b/g, 'cloud.example.org'],
+  [/\bGrünen? Wolke\b/g, 'Nextcloud'],
+  [/\bWolke\b/g, 'Cloud'],
+];
+
+const BARE_PREPOSITION: Record<string, string> = { im: 'in', zum: 'zu', beim: 'bei' };
+
+/**
+ * A text written for the Grünerator, in the words of `product`. Its own text
+ * stays as it is. Only for our copy: a file name or a person's text must not
+ * pass through, which is why the tagged form leaves the inserted values alone.
+ */
+export function inProductWords(product: ProductDefinition, text: string): string {
+  if (product.partyMembership) return text;
+  const { name } = product;
+  return NEUTRAL_WORDS.reduce((out, [word, neutral]) => out.replace(word, neutral), text)
+    .replace(
+      /\b(im|zum|beim) Grünerator\b/g,
+      (_, prep: string) => `${BARE_PREPOSITION[prep]} ${name}`
+    )
+    .replace(/\b(vom|des) Grünerators?\b/g, `von ${name}`)
+    .replace(/\b(?:[Dd](?:er|en|em)) Grünerator\b/g, name)
+    .replace(/\bGrünerator\b/g, name);
+}
+
+/** The function and template tag a host builds for its product. */
+export function createProductText(product: ProductDefinition) {
+  return (text: string | TemplateStringsArray, ...values: unknown[]): string =>
+    typeof text === 'string'
+      ? inProductWords(product, text)
+      : text.reduce(
+          (out, part, i) =>
+            `${out}${i > 0 ? String(values[i - 1]) : ''}${inProductWords(product, part)}`,
+          ''
+        );
 }

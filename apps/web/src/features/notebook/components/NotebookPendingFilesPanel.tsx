@@ -3,6 +3,7 @@ import { Badge, Button, SectionHeader, Switch } from '@gruenerator/ui';
 import { useState } from 'react';
 import { HiCheck, HiCloud, HiX } from 'react-icons/hi';
 
+import { productText } from '../../../config/product';
 import {
   usePendingWolkeFiles,
   useAddPendingFile,
@@ -59,7 +60,7 @@ const NotebookPendingFilesPanel = ({ collectionId, wolkeFolders, autoSync }: Pro
   return (
     <section>
       <SectionHeader
-        title="Neue Dateien aus der Wolke"
+        title={productText('Neue Dateien aus der Wolke')}
         actions={
           <div className="flex items-center gap-sm">
             {ExperimentalBadge}
@@ -76,7 +77,9 @@ const NotebookPendingFilesPanel = ({ collectionId, wolkeFolders, autoSync }: Pro
             Stündlich auf neue Dateien prüfen
           </p>
           <p className="m-0 text-xs text-grey-500">
-            Wir benachrichtigen dich, wenn in deinen Wolke-Ordnern neue Dateien auftauchen.
+            {productText(
+              'Wir benachrichtigen dich, wenn in deinen Wolke-Ordnern neue Dateien auftauchen.'
+            )}
           </p>
         </div>
         <Switch

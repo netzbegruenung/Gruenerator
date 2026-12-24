@@ -7,6 +7,7 @@
 
 import { AiProviderError } from '../../../services/providers/providerErrors.js';
 import { captureSseError } from '../../../utils/observability/captureSseError.js';
+import { productText } from '../../../utils/productText.js';
 
 import type {
   SearchIntent,
@@ -861,7 +862,7 @@ export const CHAT_WARNINGS = {
     attribution: 'provider',
   },
   wolke_refs_dropped: {
-    message: 'Einige Wolke-Verweise konnten nicht aufgelöst werden.',
+    message: productText('Einige Wolke-Verweise konnten nicht aufgelöst werden.'),
     severity: 'warning',
     attribution: 'user',
   },
@@ -887,7 +888,7 @@ export const CHAT_WARNINGS = {
     attribution: 'user',
   },
   wolke_check_failed: {
-    message: 'Die Wolke-Verbindung konnte nicht geprüft werden.',
+    message: productText('Die Wolke-Verbindung konnte nicht geprüft werden.'),
     severity: 'warning',
     attribution: 'provider',
   },
