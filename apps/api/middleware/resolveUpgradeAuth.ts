@@ -7,14 +7,13 @@
  * MCP-Server: eine ausdrückliche Prüfung dort, wo die Middleware-Kette nicht
  * hinreicht.
  *
- * Im Browser trägt der Handshake die Anmeldung im Cookie: `new WebSocket(url)` erlaubt
+ * Der Handshake trägt die Anmeldung im Cookie: `new WebSocket(url)` erlaubt
  * keine eigenen Kopfzeilen, aber der Browser hängt bei gleichem Ursprung die
- * `ba.session_token`-Cookies an — und alle Browser-Aufrufer von `/api/voice/realtime`
+ * `ba.session_token`-Cookies an — und alle Aufrufer von `/api/voice/realtime`
  * sind Web-Oberflächen mit gleichem Ursprung (`@gruenerator/voice` ist aus dem
  * Native-Einstieg von `packages/chat` ausgenommen, Mobile diktiert über den
- * OS-Erkenner). Die Meeting-Aufnahme der Mac-App verbindet sich aus Rust, hat
- * kein Cookie und setzt `Authorization: Bearer …` selbst; das `bearer()`-Plugin
- * in `betterAuth.ts` macht daraus die Sitzung.
+ * OS-Erkenner). Ein Bearer-Token über `Sec-WebSocket-Protocol` wäre die
+ * Erweiterung, sobald ein Client ohne Cookie dazukommt.
  */
 
 import { fromNodeHeaders } from 'better-auth/node';
