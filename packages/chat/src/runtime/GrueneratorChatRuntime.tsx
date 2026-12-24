@@ -38,6 +38,7 @@ import { CurrentUserContext } from '../context/CurrentUserContext';
 import { ExternalThreadProvider } from '../context/ExternalThreadContext';
 import { useDailyBriefing } from '../hooks/useDailyBriefing';
 import { useInterruptSignal, useQueueInterruptGuard } from '../hooks/useQueueInterruptGuard';
+import { useQueueWrapUp } from '../hooks/useQueueWrapUp';
 import { adoptRejection } from '../lib/adoptRejection';
 import { getDefaultAgent } from '../lib/agents';
 import { handleDictationError } from '../lib/dictationErrorHandler';
@@ -462,6 +463,7 @@ function useGrueneratorThreadRuntime() {
   // to the same thread. An interrupt on a thread the user has since left leaves
   // the visible thread's queue alone.
   useQueueInterruptGuard(runtime, interruptSignal);
+  useQueueWrapUp(runtime);
 
   return runtime;
 }

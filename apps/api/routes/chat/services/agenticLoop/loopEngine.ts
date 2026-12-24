@@ -712,6 +712,13 @@ export interface LoopEngineParams {
    * entscheidet.
    */
   suspended?: () => boolean;
+  /**
+   * The person's next message is waiting: end after the current step. Asked at
+   * each step boundary where the loop would go on, never mid-step — finished
+   * tool results and artifacts stay, and an answer already being written is
+   * written to its end. Must not throw.
+   */
+  wrapUpRequested?: () => Promise<boolean>;
 }
 
 /** Der Zug endet, weil eine Freigabe aussteht — kein Fehler, sondern eine Pause. */
@@ -751,6 +758,9 @@ export interface LoopResult {
    * the streamed answer (`completion` event); the turn summary names it.
    */
   replacement?: AnswerReplacement;
+  /** The loop stopped between steps because of `wrapUpRequested`; `text` is
+   *  what it had written until then, possibly nothing. */
+  wrappedUp?: true;
 }
 
 export type UnifiedRepairReason =
@@ -844,6 +854,9 @@ export async function runAgenticLoop(
   );
   const result: StreamWithToolsResult = { ...streamed, finishReason };
   if (p.suspended?.()) throw new TurnSuspendedError();
+  // Neither the owed artifact nor a rewritten answer: both would keep the
+  // waiting message waiting.
+  if (streamed.wrappedUp) return streamed;
   // The artifact/edit guarantees run AFTER the stream (idempotent — the hooks
   // no-op when the model already created/edited).
   if (p.ensureOwedTools) await p.ensureOwedTools();
@@ -914,12 +927,19 @@ async function streamWithTools(
     p.activeTools
   );
   const prepareStepWithContext = withTurnContextOnSteps(prepareStep, toolTurnContext);
+  let wrappedUp = false as boolean;
+  // The SDK asks only when the step made tool calls and the loop would go on,
+  // so a `true` here means the turn really was cut short.
+  const wrapUp = async (): Promise<boolean> => {
+    wrappedUp = (await p.wrapUpRequested?.()) ?? false;
+    return wrappedUp;
+  };
   const result = deps.streamText({
     model,
     system: withTurnContext(unifiedSystem, toolTurnContext),
     messages: p.messages,
     tools: toolsForProvider(p.tools),
-    stopWhen: isStepCount(p.maxSteps),
+    stopWhen: [isStepCount(p.maxSteps), wrapUp],
     temperature: p.temperature,
     ...(p.maxOutputTokens != null && { maxOutputTokens: p.maxOutputTokens }),
     ...(p.providerOptions != null && { providerOptions: p.providerOptions }),
@@ -1016,7 +1036,7 @@ async function streamWithTools(
     return { text, finishReason, replacement: 'unified_source_echo' };
   }
   reportMidWordEnd(text, finishReason, modelLabel(model), 'unified');
-  return { text, finishReason };
+  return { text, finishReason, ...(wrappedUp && { wrappedUp }) };
 }
 
 /** One attempt on one lane; never throws. */

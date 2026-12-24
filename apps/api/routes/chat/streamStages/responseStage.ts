@@ -218,6 +218,7 @@ export async function runResponseStage({
       buildTurnTrace,
       turnSignal,
       ...(cancelSignal && { cancelSignal }),
+      streamId: pendingId,
     });
     ({
       finalState,

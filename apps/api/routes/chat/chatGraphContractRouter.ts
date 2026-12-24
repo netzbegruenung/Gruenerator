@@ -558,15 +558,8 @@ export const chatGraphContractRouter = s.router(chatGraphContract, {
   },
 
   cancelStream: async ({ req, params }) => {
-    // Write access: a reader of a shared thread must not stop the owner's turn.
-    const denied = await checkStreamAccess(req, params.streamId, 'write');
+    const denied = await checkStreamSender(req, params.streamId);
     if (denied) return denied;
-    // And only the sender stops their own answer: a teammate who can write the
-    // thread sees it run but cannot cancel it. 404, like no access at all.
-    const userId = getUser(req)?.id;
-    if (!userId || !(await isStreamTurnSender(params.streamId, userId))) {
-      return { status: 404 as const, body: { error: 'Stream not found' } };
-    }
     // Deleting the stream makes the producer's next append fail as `missing`,
     // which aborts the turn on whichever worker runs it (resumableStreams.ts).
     await resumableStreams.delete(params.streamId).catch((err: unknown) => {
@@ -574,7 +567,32 @@ export const chatGraphContractRouter = s.router(chatGraphContract, {
     });
     return { status: 204 as const, body: undefined };
   },
+
+  wrapUpStream: async ({ req, params, body }) => {
+    const denied = await checkStreamSender(req, params.streamId);
+    if (denied) return denied;
+    await resumableStreams.setWrapUp(params.streamId, body.requested).catch((err: unknown) => {
+      log.warn(`[wrapUpStream] ${params.streamId} not updated:`, err);
+    });
+    return { status: 204 as const, body: undefined };
+  },
 });
+
+/** Who may end a running turn. */
+async function checkStreamSender(
+  req: Request,
+  streamId: string
+): Promise<{ status: 401 | 404; body: { error: string } } | null> {
+  // Write access: a reader of a shared thread must not stop the owner's turn.
+  const denied = await checkStreamAccess(req, streamId, 'write');
+  if (denied) return denied;
+  // And only the sender stops their own answer: a teammate who can write the
+  // thread sees it run but cannot end it. 404, like no access at all.
+  const userId = getUser(req)?.id;
+  return userId && (await isStreamTurnSender(streamId, userId))
+    ? null
+    : { status: 404, body: { error: 'Stream not found' } };
+}
 
 async function checkStreamAccess(
   req: Request,
