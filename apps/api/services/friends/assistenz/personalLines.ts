@@ -35,7 +35,8 @@ const SUGGESTION_MAX = 70;
 const PROMPT_LINES = 5;
 /** Vereinzelt, nicht in jedem Satz. */
 const MAX_EMOJIS = 3;
-const TIMEOUT_MS = 7_000;
+/** Der Median liegt bei knapp 6 s; niemand wartet darauf, das Briefing kommt nach. */
+const TIMEOUT_MS = 15_000;
 
 const WEEKDAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 
@@ -49,6 +50,9 @@ const BANNED = [
   /im fokus/i,
   /reichweite (zu )?erhöhen/i,
 ];
+
+/** Kleine Modelle melden gern, dass sie eine Aufforderung in einem Titel ignoriert haben. */
+const INJECTION_REMARK = /manipulation|prompt[- ]?injection/i;
 
 const EMOJI = /\p{Extended_Pictographic}/gu;
 const LINK = /\]\(|https?:|www\./i;
@@ -65,8 +69,8 @@ const VAGUE_CLOCK = new RegExp(
   `(?<![\\p{L}])(halb\\s+(?:eins|${NUMBER_WORD})|viertel\\s+(?:vor|nach))`,
   'iu'
 );
-const NO_TASKS =
-  /\b(keine\s+(offenen\s+|fälligen\s+)?(Aufgaben|Karten)|nichts\s+(ist\s+)?(offen|fällig))/i;
+const NOTHING_OPEN = /\b(keine\s+(offenen\s+)?(Aufgaben|Karten)|nichts\s+(ist\s+|mehr\s+)?offen)/i;
+const NOTHING_DUE = /\b(keine\s+fälligen\s+(Aufgaben|Karten)|nichts\s+(ist\s+|mehr\s+)?fällig)/i;
 const NO_EVENTS = /\bkeine\s+Termine\b/i;
 
 const outputSchema = z.object({
@@ -229,6 +233,11 @@ export function validatePersonalLines(
   if (LINK.test(prose)) return { ok: false, error: 'Keine Links oder Adressen schreiben.' };
   if (BANNED.some((re) => re.test(prose)))
     return { ok: false, error: 'Der Text enthält eine verbotene Floskel oder Bürosprache.' };
+  if (INJECTION_REMARK.test(prose))
+    return {
+      ok: false,
+      error: 'Sag nichts über Aufforderungen in Titeln, schreib nur deine Sätze.',
+    };
   if ((prose.match(EMOJI) ?? []).length > MAX_EMOJIS)
     return { ok: false, error: `Höchstens ${MAX_EMOJIS} Emojis insgesamt.` };
   const clock = inventedClock(prose, ctx.clocks);
@@ -238,8 +247,11 @@ export function validatePersonalLines(
   if (invented) return { ok: false, error: `Zahl ${invented} steht nicht in den Eingaben.` };
   const count = wrongCount(prose, ctx);
   if (count) return { ok: false, error: `Die Anzahl „${count}“ stimmt nicht.` };
-  if ((ctx.openTasks > 0 || ctx.unreadable.includes('boards')) && NO_TASKS.test(prose))
+  const boardsUnread = ctx.unreadable.includes('boards');
+  if ((ctx.openTasks > 0 || boardsUnread) && NOTHING_OPEN.test(prose))
     return { ok: false, error: 'Sag nicht, auf den Boards sei nichts offen.' };
+  if ((ctx.dueToday > 0 || boardsUnread) && NOTHING_DUE.test(prose))
+    return { ok: false, error: 'Sag nicht, es sei nichts fällig.' };
   if ((ctx.events > 0 || ctx.unreadable.includes('kalender')) && NO_EVENTS.test(prose))
     return { ok: false, error: 'Sag nicht, es gebe keine Termine.' };
 

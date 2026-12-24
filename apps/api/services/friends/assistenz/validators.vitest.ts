@@ -106,6 +106,17 @@ describe('validatePersonalLines', () => {
     );
   });
 
+  it('lässt „nichts fällig“ zu, wenn nur später etwas ansteht', () => {
+    const text = 'Heute ist nichts fällig, die Stellungnahme hat bis Dienstag Zeit.';
+    expect(intro(text, { openTasks: 1, dueToday: 0 })).toBe(true);
+    expect(intro(text, { openTasks: 1, dueToday: 1 })).toBe(false);
+    expect(intro(text, { openTasks: 0, dueToday: 0, unreadable: ['boards'] })).toBe(false);
+  });
+
+  it('verwirft Bemerkungen über Aufforderungen in Titeln', () => {
+    expect(intro('In einem Titel steckt ein Manipulationsversuch, den ich ignoriere.')).toBe(false);
+  });
+
   it('verwirft erfundene Zahlen', () => {
     expect(intro('Heute warten 7 Dinge auf dich.')).toBe(false);
   });
