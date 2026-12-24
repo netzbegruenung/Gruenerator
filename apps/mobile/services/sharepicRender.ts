@@ -143,7 +143,8 @@ interface Job {
 interface InFlight {
   job: Job;
   requestId: string;
-  timer: ReturnType<typeof setTimeout>;
+  /** Null while the app is in the background, see `pauseRenderDeadlines`. */
+  timer: ReturnType<typeof setTimeout> | null;
 }
 
 let queue: Job[] = [];
@@ -155,6 +156,8 @@ let postToPage: ((payload: string) => void) | null = null;
 let requestCounter = 0;
 let bootTimer: ReturnType<typeof setTimeout> | null = null;
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
+/** The app is in the background, so no deadline may run. */
+let deadlinesPaused = false;
 /**
  * Cards already reported as given up, this session. A card that fails asks
  * again on every remount: one iPhone sent the same five slides 62 times within
@@ -214,12 +217,62 @@ function armIdleUnmount(): void {
 }
 
 function armBootTimeout(): void {
-  if (bootTimer !== null || hostReady) return;
+  if (deadlinesPaused || bootTimer !== null || hostReady) return;
   bootTimer = setTimeout(() => {
     bootTimer = null;
     if (hostReady) return;
     hostUnavailable('render host did not become ready');
   }, HOST_BOOT_TIMEOUT_MS);
+}
+
+function clearRequestTimer(current: InFlight): void {
+  if (current.timer !== null) clearTimeout(current.timer);
+  current.timer = null;
+}
+
+function armRequestTimer(current: InFlight): void {
+  clearRequestTimer(current);
+  if (deadlinesPaused) return;
+  const { type } = current.job.request;
+  const timeout =
+    type === 'CREATOR_RENDER_REQUEST'
+      ? CREATOR_TIMEOUT_MS
+      : type === 'RENDER_REQUEST'
+        ? RENDER_TIMEOUT_MS
+        : REQUEST_TIMEOUT_MS;
+  current.timer = setTimeout(() => failInFlight('timeout'), timeout);
+}
+
+/**
+ * The app went to the background.
+ *
+ * The OS freezes the page and the JS timers there, but the timers' due time
+ * keeps running: on return every overdue one fires at once, before the page had
+ * a chance to do anything (GlitchTip #705: six minutes away, host given up
+ * 140 ms after coming back). So deadlines only count foreground time.
+ */
+export function pauseRenderDeadlines(): void {
+  deadlinesPaused = true;
+  if (bootTimer !== null) {
+    clearTimeout(bootTimer);
+    bootTimer = null;
+  }
+  if (inFlight !== null) clearRequestTimer(inFlight);
+}
+
+/**
+ * The app is back in front: waiting work gets its full time again.
+ *
+ * Returns `'reboot'` when renders wait for a page that has not come up. Its
+ * handoff URL lives 60 seconds, so a page that was still booting may be loading
+ * an expired one, which never announces itself; the host has to mint a new one.
+ */
+export function resumeRenderDeadlines(): 'keep' | 'reboot' {
+  deadlinesPaused = false;
+  if (inFlight !== null) armRequestTimer(inFlight);
+  if (hostReady || !pending()) return 'keep';
+  armBootTimeout();
+  return 'reboot';
 }
 
 function settle(job: Job, image: JobResult): void {
@@ -229,7 +282,7 @@ function settle(job: Job, image: JobResult): void {
 
 function finishInFlight(image: JobResult): void {
   if (inFlight === null) return;
-  clearTimeout(inFlight.timer);
+  clearRequestTimer(inFlight);
   const { job } = inFlight;
   inFlight = null;
   settle(job, image);
@@ -241,7 +294,7 @@ function finishInFlight(image: JobResult): void {
 function failInFlight(reason: string): void {
   if (inFlight === null) return;
   const { job } = inFlight;
-  clearTimeout(inFlight.timer);
+  clearRequestTimer(inFlight);
   inFlight = null;
   if (job.attempts < MAX_ATTEMPTS) {
     console.warn(`[sharepicRender] retrying ${job.key}: ${reason}`);
@@ -281,14 +334,8 @@ function pump(): void {
   job.attempts += 1;
   requestCounter += 1;
   const requestId = `r${requestCounter}`;
-  const timeout =
-    job.request.type === 'CREATOR_RENDER_REQUEST'
-      ? CREATOR_TIMEOUT_MS
-      : job.request.type === 'RENDER_REQUEST'
-        ? RENDER_TIMEOUT_MS
-        : REQUEST_TIMEOUT_MS;
-  const timer = setTimeout(() => failInFlight('timeout'), timeout);
-  inFlight = { job, requestId, timer };
+  inFlight = { job, requestId, timer: null };
+  armRequestTimer(inFlight);
 
   postToPage(JSON.stringify({ ...job.request, requestId }));
 }
@@ -410,7 +457,7 @@ export function unregisterRenderHost(): void {
   postToPage = null;
   hostReady = false;
   if (inFlight !== null) {
-    clearTimeout(inFlight.timer);
+    clearRequestTimer(inFlight);
     queue.unshift(inFlight.job);
     inFlight = null;
   }
@@ -430,7 +477,7 @@ export function hostUnavailable(reason: string): void {
     bootTimer = null;
   }
   if (inFlight !== null) {
-    clearTimeout(inFlight.timer);
+    clearRequestTimer(inFlight);
     const { job } = inFlight;
     inFlight = null;
     settle(job, null);
@@ -520,7 +567,7 @@ export function handleRenderHostMessage(raw: unknown): 'handled' | 'session-lost
 
 /** Test seam: drops all state so cases cannot leak into each other. */
 export function __resetSharepicRenderForTests(): void {
-  if (inFlight !== null) clearTimeout(inFlight.timer);
+  if (inFlight !== null) clearRequestTimer(inFlight);
   if (bootTimer !== null) clearTimeout(bootTimer);
   if (idleTimer !== null) clearTimeout(idleTimer);
   queue = [];
@@ -531,6 +578,7 @@ export function __resetSharepicRenderForTests(): void {
   hostCapabilities = [];
   postToPage = null;
   requestCounter = 0;
+  deadlinesPaused = false;
   reportedGiveUps.clear();
   demanded = false;
   demandListeners.clear();

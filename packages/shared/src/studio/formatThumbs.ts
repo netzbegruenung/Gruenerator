@@ -283,6 +283,19 @@ export const FORMAT_THUMBS: Record<StudioFormatId, FormatThumbDrawing> = {
       circle({ cx: '78', cy: '22', r: '7' }, 'mid'),
     ],
   },
+  // A cut-out portrait on a round background, in a ring.
+  profilbild: {
+    width: 100,
+    height: 100,
+    shapes: [
+      rect({ width: '100', height: '100' }, 'pale'),
+      circle({ cx: '50', cy: '50', r: '39' }, 'white'),
+      circle({ cx: '50', cy: '50', r: '34' }, 'dark'),
+      path('M27 75a23 21 0 0 1 46 0a34 34 0 0 1-46 0z', 'soft'),
+      circle({ cx: '50', cy: '41', r: '12' }, 'soft'),
+      circle({ cx: '77', cy: '25', r: '7' }, 'accent'),
+    ],
+  },
   // A sticker with a peeled corner.
   sticker: {
     width: 100,
@@ -298,6 +311,69 @@ export const FORMAT_THUMBS: Record<StudioFormatId, FormatThumbDrawing> = {
         stroke: 'white',
         attrs: { strokeWidth: '4', strokeLinecap: 'round' },
       }),
+    ],
+  },
+  // A business card: a sunflower dot, name and contact lines.
+  visitenkarte: {
+    width: 100,
+    height: 65,
+    shapes: [
+      rect({ width: '100', height: '65' }, 'white'),
+      rect({ width: '30', height: '65' }, 'dark'),
+      circle({ cx: '15', cy: '32.500', r: '7' }, 'accent'),
+      rect({ x: '39', y: '14', width: '40', height: '7', rx: '2' }, 'dark'),
+      rect({ x: '39', y: '26', width: '28', height: '4', rx: '2' }, 'mid'),
+      rect({ x: '39', y: '41', width: '48', height: '3.500', rx: '1.750' }, 'pale'),
+      rect({ x: '39', y: '48', width: '36', height: '3.500', rx: '1.750' }, 'pale'),
+    ],
+  },
+  // A poster: a big headline over a hilly motif.
+  plakat: {
+    width: 70,
+    height: 99,
+    shapes: [
+      rect({ width: '70', height: '99' }, 'dark'),
+      rect({ x: '9', y: '12', width: '50', height: '9', rx: '2' }, 'white'),
+      rect({ x: '9', y: '25', width: '38', height: '9', rx: '2' }, 'accent'),
+      circle({ cx: '52', cy: '52', r: '8' }, 'soft'),
+      path('M0 74L22 52L42 74L54 62L70 76V99H0Z', 'mid'),
+      rect({ x: '9', y: '88', width: '24', height: '4', rx: '2' }, 'white'),
+    ],
+  },
+  // A folded flyer, its three panels side by side.
+  flyer: {
+    width: 100,
+    height: 75,
+    shapes: [
+      path('M4 8L34 16V71L4 63Z', 'mid'),
+      path('M34 16L66 8V63L34 71Z', 'white'),
+      path('M66 8L96 16V71L66 63Z', 'light'),
+      path('M9 17L28 22V28L9 23Z', 'white'),
+      path('M40 24L60 19V23L40 28Z', 'dark'),
+      path('M40 34L60 29V32L40 37Z', 'soft'),
+      path('M40 42L60 37V40L40 45Z', 'soft'),
+      path('M40 50L52 47V50L40 53Z', 'soft'),
+      circle({ cx: '81', cy: '37', r: '8' }, 'dark'),
+    ],
+  },
+  // A website: browser bar, a hero with its button, three cards.
+  website: {
+    width: 100,
+    height: 75,
+    shapes: [
+      rect({ width: '100', height: '75' }, 'white'),
+      rect({ width: '100', height: '10' }, 'soft'),
+      circle({ cx: '6', cy: '5', r: '1.800' }, 'dark'),
+      circle({ cx: '12', cy: '5', r: '1.800' }, 'mid'),
+      circle({ cx: '18', cy: '5', r: '1.800' }, 'white'),
+      rect({ y: '10', width: '100', height: '36' }, 'dark'),
+      rect({ x: '9', y: '18', width: '38', height: '6', rx: '2' }, 'white'),
+      rect({ x: '9', y: '27', width: '28', height: '3.500', rx: '1.750' }, 'mid'),
+      rect({ x: '9', y: '35', width: '18', height: '6', rx: '3' }, 'accent'),
+      circle({ cx: '75', cy: '28', r: '12' }, 'light'),
+      rect({ x: '9', y: '53', width: '24', height: '15', rx: '2' }, 'pale'),
+      rect({ x: '38', y: '53', width: '24', height: '15', rx: '2' }, 'pale'),
+      rect({ x: '67', y: '53', width: '24', height: '15', rx: '2' }, 'pale'),
     ],
   },
   // A page with a folded corner: headline, text lines, one marked passage.

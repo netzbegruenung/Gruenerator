@@ -3,7 +3,7 @@ import { InteractiveCard } from '@gruenerator/ui';
 import { Bookmark, ExternalLink, Heart, Image as ImageIcon } from 'lucide-react';
 import { memo, useState, type JSX, type ReactNode } from 'react';
 
-import { galleryCard, overlayAction, overlayRow } from './parts';
+import { cardName, galleryCard, overlayAction, overlayRow } from './parts';
 import { getTemplateFormat, ratioLabelFromSize } from './templateFormat';
 
 import { cn } from '@/utils/cn';
@@ -227,13 +227,10 @@ const VorlagenCard = memo(
 
         {/* Meta row: name, then source tool + format in one line. */}
         <div className="flex flex-col gap-2.5 px-4 pb-4 pt-3.5">
-          <h3
-            className="truncate text-[0.9375rem] font-semibold text-foreground-heading"
-            title={title}
-          >
+          <h3 className={cardName} title={title}>
             {title}
           </h3>
-          <div className="flex min-w-0 items-center gap-2 text-sm text-grey-600 dark:text-grey-400">
+          <div className="flex min-w-0 items-center gap-2 text-[13px] text-grey-600 dark:text-grey-400">
             {/* Plain text like the media cards; a phone card drops the source and keeps the format. */}
             <span className="min-w-0 truncate">
               <span className="max-sm:hidden">{format.tool} · </span>

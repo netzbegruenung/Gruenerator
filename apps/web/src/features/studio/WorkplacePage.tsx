@@ -5,6 +5,7 @@ import { Button } from '@gruenerator/ui';
 import {
   Fragment,
   useCallback,
+  useMemo,
   useRef,
   useState,
   type DragEvent,
@@ -28,6 +29,7 @@ import { ShareMediaModal } from '../../components/common/ShareMediaModal';
 import { useCanSeeAdminTools } from '../../config/adminToolsGate';
 import { getIcon } from '../../config/icons';
 import { CURRENT_INSTANCE } from '../../config/instance';
+import { useCanSeeSites } from '../../config/sitesGate';
 import { useOptimizedAuth } from '../../hooks/useAuth';
 import { useGridColumns } from '../../hooks/useGridColumns';
 import { webAppDocsAdapter } from '../docs/docsAdapter';
@@ -47,10 +49,11 @@ import { CanvaVorlagenRow } from '../vorlagen/components/CanvaVorlagenRow';
 import { PopularVorlagenRow } from '../vorlagen/components/PopularVorlagenRow';
 import { WorkplaceHero } from '../workplace/components/WorkplaceHero';
 
-import { FormatStrip } from './components/FormatStrip';
+import { FormatPicker } from './components/FormatPicker';
 import { OfficeEntryCard } from './components/OfficeEntryCard';
 import { VorlagenCategories } from './components/VorlagenCategories';
 import { WorkplaceSearchHero } from './components/WorkplaceSearchHero';
+import { buildFormatPicker } from './formatGroups';
 import { useEntryActions } from './useEntryActions';
 import { useWorkplaceActions } from './useWorkplaceActions';
 
@@ -129,7 +132,12 @@ function Workplace(): JSX.Element {
   const { queue, progress, enqueue, dismiss } = useUploadQueue();
   const workplace = useWorkplaceActions();
   const canSeeAdminTools = useCanSeeAdminTools();
-  const manifest = useWorkplaceManifest({ instance: CURRENT_INSTANCE, isAdmin: canSeeAdminTools });
+  const manifest = useWorkplaceManifest({
+    instance: CURRENT_INSTANCE,
+    isAdmin: canSeeAdminTools,
+    hasSites: useCanSeeSites(),
+  });
+  const picker = useMemo(() => buildFormatPicker(manifest.tiles), [manifest.tiles]);
   // A dropped PDF opens in the PDF-Editor, as on the former Office page; the rest goes into the Mediathek.
   const handleDrop = useCallback(
     (files: FileList) => {
@@ -206,6 +214,14 @@ function Workplace(): JSX.Element {
     [handleDeleteEntry]
   );
 
+  // Enter goes on to the own content: the formats that match stand above it.
+  const libraryHeadingRef = useRef<HTMLHeadingElement>(null);
+  const handleSearchSubmit = () => {
+    if (!filters.searchInput.trim()) return;
+    filters.submitSearch();
+    libraryHeadingRef.current?.focus();
+  };
+
   const settled = !isLoading;
   // The grid's own element: the hook reads its columns (keyed by size, so a size switch re-measures).
   const [gridEl, setGridEl] = useState<HTMLElement | null>(null);
@@ -225,10 +241,26 @@ function Workplace(): JSX.Element {
 
       <section aria-labelledby="studio-inhalte" className="flex flex-col gap-md">
         <div className="mt-md flex flex-wrap items-center justify-between gap-x-lg gap-y-sm">
-          <h2 id="studio-inhalte" className="text-xl font-semibold text-foreground-heading">
+          <h2
+            id="studio-inhalte"
+            ref={libraryHeadingRef}
+            tabIndex={-1}
+            className="scroll-mt-md text-lg font-semibold text-foreground-heading outline-none"
+          >
             Deine Inhalte
           </h2>
           <div className="flex items-center gap-1 text-grey-500">
+            {picker.importTile && (
+              // On a phone it stands among the formats above.
+              <Button
+                variant="outline"
+                className="mr-2 text-[13px] max-md:hidden"
+                onClick={() => workplace.run('import')}
+              >
+                <HiArrowUpTray aria-hidden />
+                Importieren
+              </Button>
+            )}
             <MediaToolbar filters={filters} gridSize={gridSize} onToggleGridSize={toggleGridSize} />
             <Button asChild variant="ghost" size="icon" className="touch-target">
               <Link
@@ -327,7 +359,11 @@ function Workplace(): JSX.Element {
             )}
 
             {canExpand && (
-              <Button variant="outline" className="self-center" onClick={() => setExpanded(true)}>
+              <Button
+                variant="outline"
+                className="self-center text-[13px]"
+                onClick={() => setExpanded(true)}
+              >
                 Mehr anzeigen
               </Button>
             )}
@@ -335,7 +371,7 @@ function Workplace(): JSX.Element {
             {hasMore && !collapsed && (
               <Button
                 variant="outline"
-                className="self-center"
+                className="self-center text-[13px]"
                 onClick={() => void loadMore()}
                 disabled={isFetchingNextPage}
               >
@@ -352,8 +388,9 @@ function Workplace(): JSX.Element {
   const searching = Boolean(filters.search);
   const sections: Record<WorkplaceSectionId, ReactNode> = {
     formats: (
-      <FormatStrip
-        tiles={manifest.tiles}
+      <FormatPicker
+        model={picker}
+        query={filters.searchInput}
         onAction={workplace.run}
         busy={workplace.pdfUploading ? 'pdf' : null}
       />
@@ -367,11 +404,13 @@ function Workplace(): JSX.Element {
 
   return (
     <PageContainer noPadTop className="max-w-none">
-      <div className="relative flex flex-col gap-lg" {...dropProps}>
+      {/* One size for every section title, also those of the shared Vorlagen rows. */}
+      <div className="relative flex flex-col gap-lg [&_h2]:text-lg" {...dropProps}>
         <WorkplaceSearchHero
           title={HERO_TITLE}
           search={filters.searchInput}
           onSearch={filters.setSearchInput}
+          onSubmit={handleSearchSubmit}
         />
 
         {manifest.sections.filter(isWorkplaceSectionId).map((id) => (
@@ -425,7 +464,7 @@ function Workplace(): JSX.Element {
 }
 
 /**
- * „/workplace": the Workplace, formerly Studio and Office. One strip starts
+ * „/workplace": the Workplace, formerly Studio and Office. One picker starts
  * anything (designs, documents, sheets, boards, video), one library lists
  * everything the person made or was given, one field searches it.
  */

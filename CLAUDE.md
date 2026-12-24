@@ -430,7 +430,7 @@ Konsequenzen:
 
   ```bash
   pnpm check:internal && pnpm check:overlays   # ~5 s, nicht weglassen
-  pnpm typecheck                                # turbo, --concurrency=3
+  pnpm typecheck                                # turbo, --concurrency=1 (CI: 3)
   pnpm lint
   pnpm test
   pnpm format:check

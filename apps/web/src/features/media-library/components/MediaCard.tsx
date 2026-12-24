@@ -20,7 +20,13 @@ import {
 } from 'lucide-react';
 import { memo, type JSX } from 'react';
 
-import { galleryCard, overlayAction, overlayRow } from '../../../components/common/Gallery/parts';
+import {
+  cardMeta,
+  cardName,
+  galleryCard,
+  overlayAction,
+  overlayRow,
+} from '../../../components/common/Gallery/parts';
 import { useSharedMediaUrlOptions } from '../../../components/common/SharedMediaImage';
 import { formatMediaDate, mediaKindLabel, mediaTitle } from '../mediaFormat';
 
@@ -143,13 +149,10 @@ export const MediaCard = memo(function MediaCard({
       </div>
 
       <div className="flex flex-col gap-1 px-4 pt-3.5 pb-4">
-        <h3
-          className="truncate text-[0.9375rem] font-semibold text-foreground-heading"
-          title={title}
-        >
+        <h3 className={cardName} title={title}>
           {title}
         </h3>
-        <p className="m-0 truncate text-sm text-grey-600 dark:text-grey-400">
+        <p className={cardMeta}>
           {mediaKindLabel(item)} · {formatMediaDate(item.createdAt)}
         </p>
       </div>

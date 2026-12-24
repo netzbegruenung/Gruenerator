@@ -26,6 +26,8 @@ export interface MediaLibraryFilters {
   setSort: (sort: SortOrder) => void;
   setFormat: (format: CanvasFormatId | null) => void;
   setSearchInput: (value: string) => void;
+  /** Searches for what is typed at once, without waiting for the debounce. */
+  submitSearch: () => void;
   reset: () => void;
   /** Anything narrower than „all media, newest first". */
   isFiltered: boolean;
@@ -51,6 +53,8 @@ export function useMediaLibraryFilters(): MediaLibraryFilters {
     const timer = setTimeout(() => setSearch(searchInput.trim()), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [searchInput]);
+
+  const submitSearch = useCallback(() => setSearch(searchInput.trim()), [searchInput]);
 
   const setParam = useCallback(
     (key: string, value: string | null) =>
@@ -113,6 +117,7 @@ export function useMediaLibraryFilters(): MediaLibraryFilters {
     setSort,
     setFormat,
     setSearchInput,
+    submitSearch,
     reset,
     isFiltered: type !== 'all' || sort !== 'newest' || searchInput.trim() !== '',
   };

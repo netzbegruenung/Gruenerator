@@ -5,12 +5,19 @@ import { STUDIO_FORMATS } from './formats';
 import { buildWorkplaceManifest, knownStudioFormat, workplaceFormats } from './workplace';
 
 const ids = (instance: 'production' | 'bgst', isAdmin: boolean) =>
-  workplaceFormats({ instance, isAdmin }).map((f) => f.id);
+  workplaceFormats({ instance, isAdmin, hasSites: isAdmin }).map((f) => f.id);
 
 describe('workplaceFormats', () => {
   it('shows the admin-only KI-Schnitt to instance admins alone', () => {
     expect(ids('production', false)).not.toContain('ki-schnitt');
     expect(ids('production', true)).toContain('ki-schnitt');
+  });
+
+  it('shows the Website tile to accounts unlocked for Sites alone', () => {
+    const shown = (hasSites: boolean) =>
+      workplaceFormats({ instance: 'production', isAdmin: false, hasSites }).map((f) => f.id);
+    expect(shown(false)).not.toContain('website');
+    expect(shown(true)).toContain('website');
   });
 
   it('shows the same tiles on every instance while none hides a tool', () => {
@@ -30,14 +37,19 @@ describe('workplaceFormats', () => {
 
 describe('buildWorkplaceManifest', () => {
   it('answers in the shape of the contract', () => {
-    const manifest = buildWorkplaceManifest({ instance: 'production', isAdmin: true });
+    const manifest = buildWorkplaceManifest({
+      instance: 'production',
+      isAdmin: true,
+      hasSites: true,
+    });
     expect(workplaceManifestSchema.safeParse(manifest).success).toBe(true);
     expect(manifest.sections[0]).toBe('formats');
   });
 
   it('marks a tile embeddable only where the predicate licenses its page', () => {
-    const manifest = buildWorkplaceManifest({ instance: 'production', isAdmin: true }, (href) =>
-      href.startsWith('/studio/sharepic/neu')
+    const manifest = buildWorkplaceManifest(
+      { instance: 'production', isAdmin: true, hasSites: true },
+      (href) => href.startsWith('/studio/sharepic/neu')
     );
     const byId = new Map(manifest.tiles.map((t) => [t.id, t]));
     expect(byId.get('sharepic')).toMatchObject({
@@ -50,7 +62,11 @@ describe('buildWorkplaceManifest', () => {
   });
 
   it('licenses nothing without a predicate', () => {
-    const manifest = buildWorkplaceManifest({ instance: 'production', isAdmin: false });
+    const manifest = buildWorkplaceManifest({
+      instance: 'production',
+      isAdmin: false,
+      hasSites: false,
+    });
     expect(manifest.tiles.every((t) => !t.embeddable)).toBe(true);
   });
 });
