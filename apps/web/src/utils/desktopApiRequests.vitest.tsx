@@ -32,6 +32,7 @@ beforeEach(() => {
 afterEach(() => {
   Object.defineProperty(proto, 'src', nativeSrc);
   delete (proto as Partial<HTMLImageElement>).setAttribute;
+  delete (proto as Partial<HTMLImageElement>).removeAttribute;
   globalThis.fetch = nativeFetch;
 });
 
@@ -46,8 +47,9 @@ describe('installDesktopApiRequests', () => {
     expect(url).toBe(`https://api.example${PHOTO}`);
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token');
 
+    // The export reads the picture again after it has loaded.
     image.dispatchEvent(new Event('load'));
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:photo-1');
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
   });
 
   it('covers the attribute React sets, with one request for attribute plus property', async () => {
@@ -72,6 +74,19 @@ describe('installDesktopApiRequests', () => {
     finishOld(new Response('old'));
     await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalled());
     expect(image.src).toBe('data:image/png;base64,AA');
+  });
+
+  it('stays empty when the source is removed while the picture loads', async () => {
+    let finish: (r: Response) => void = () => undefined;
+    server.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    installDesktopApiRequests();
+    const image = new Image();
+    image.src = PHOTO;
+    await vi.waitFor(() => expect(server).toHaveBeenCalledTimes(1));
+    image.removeAttribute('src');
+    finish(new Response('late'));
+    await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalled());
+    expect(image.hasAttribute('src')).toBe(false);
   });
 
   it('sets the plain API URL when the request fails, so the element reports the error', async () => {

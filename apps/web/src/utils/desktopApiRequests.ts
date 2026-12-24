@@ -27,8 +27,11 @@ export function installDesktopApiRequests(): void {
   if (!src?.set) return;
   const setSrc = src.set;
   const nativeSetAttribute = Element.prototype.setAttribute;
+  const nativeRemoveAttribute = Element.prototype.removeAttribute;
   /** The API path each element is waiting for; a newer `src` replaces it. */
   const pending = new WeakMap<HTMLImageElement, string>();
+  /** Not revoked on `load`: the PDF and SVG export reads the picture again from `img.src`. */
+  const blobUrls = new FinalizationRegistry<string>((url) => URL.revokeObjectURL(url));
 
   const load = async (image: HTMLImageElement, path: string) => {
     // React sets the attribute and then the property.
@@ -46,12 +49,7 @@ export function installDesktopApiRequests(): void {
       return;
     }
     pending.delete(image);
-    if (url) {
-      const blobUrl = url;
-      const release = () => URL.revokeObjectURL(blobUrl);
-      image.addEventListener('load', release, { once: true });
-      image.addEventListener('error', release, { once: true });
-    }
+    if (url) blobUrls.register(image, url);
     setSrc.call(image, url ?? resolveApiAssetUrl(path));
   };
 
@@ -70,6 +68,10 @@ export function installDesktopApiRequests(): void {
   proto.setAttribute = function (this: HTMLImageElement, name: string, value: string) {
     if (name.toLowerCase() === 'src') this.src = value;
     else nativeSetAttribute.call(this, name, value);
+  };
+  proto.removeAttribute = function (this: HTMLImageElement, name: string) {
+    if (name.toLowerCase() === 'src') pending.delete(this);
+    nativeRemoveAttribute.call(this, name);
   };
 }
 
