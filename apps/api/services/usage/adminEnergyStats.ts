@@ -110,12 +110,13 @@ function add(
 }
 
 // UTC days, matching UsageTrackingService's booking day. Temporary chats count:
-// their model calls are in user_usage_daily as well. Counts only, trashed
-// threads included.
+// their model calls are in user_usage_daily as well. Copied messages
+// do not: their calls ran in the original. Counts only, trashed threads included.
 const TURNS_SQL = `
   SELECT to_char(m.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day, count(*)::int AS turns
-    FROM chat_messages m
+    FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id
    WHERE m.role = 'user' AND m.created_at >= $1::date::timestamp AT TIME ZONE 'UTC'
+     AND NOT chat_message_is_copied(t.created_via, t.created_at, m.created_at)
    GROUP BY 1
 `;
 
