@@ -30,7 +30,10 @@ describe('useNotificationSSE', () => {
   beforeEach(() => vi.stubGlobal('EventSource', FakeEventSource));
   afterEach(() => vi.unstubAllGlobals());
 
-  it('lädt den offenen Chat beim neuen Briefing neu', () => {
+  it.each([
+    ['daily_briefing', 'assistenz'],
+    ['friend_message', 'social'],
+  ])('lädt den offenen Friend-Chat bei %s neu', (type, friendId) => {
     const client = new QueryClient();
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     renderHook(() => useNotificationSSE(), {
@@ -41,13 +44,13 @@ describe('useNotificationSSE', () => {
 
     listeners.get('notification')!({
       data: JSON.stringify({
-        type: 'daily_briefing',
-        action_url: '/chat/groala-abc123',
-        metadata: { threadId: 'thread-uuid', friendId: 'assistenz' },
+        type,
+        action_url: '/chat/friend-abc123',
+        metadata: { threadId: `thread-${friendId}`, friendId },
       }),
     });
 
-    expect(requestSavedThreadReload).toHaveBeenCalledWith('thread-uuid');
+    expect(requestSavedThreadReload).toHaveBeenCalledWith(`thread-${friendId}`);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['friends'] });
   });
 });
