@@ -5,7 +5,7 @@
  */
 import {
   FRIEND_RUN_HOURS,
-  friendSettingsResponseSchemas,
+  friendSettableSchemas,
   type FriendId,
   type FriendPrefsOf,
   type FriendSettingsBody,
@@ -38,11 +38,16 @@ export async function saveFriendSettings(
   if (!(await canUseFriend(user, friendId))) {
     return { ok: false, status: 404, message: 'Nicht gefunden.' };
   }
-  const { projectId, ...patch } = body;
-  const known = friendSettingsResponseSchemas[friendId].shape;
-  if (Object.entries(patch).some(([key, value]) => value !== undefined && !(key in known))) {
-    return refused('Diese Einstellung gibt es bei diesem Friend nicht.');
+  // Auch ohne die Route davor (Chat): Unbekanntes und Ungültiges wird nicht gespeichert.
+  const parsed = friendSettableSchemas[friendId].safeParse(body);
+  if (!parsed.success) {
+    return refused(
+      parsed.error.issues.some((issue) => issue.code === 'unrecognized_keys')
+        ? 'Diese Einstellung gibt es bei diesem Friend nicht.'
+        : 'Dieser Wert ist für die Einstellung nicht möglich.'
+    );
   }
+  const { projectId, ...patch } = parsed.data;
   const { first, last } = FRIEND_RUN_HOURS[friendId];
   if (typeof patch.runHour === 'number' && (patch.runHour < first || patch.runHour > last)) {
     return refused(`Die Uhrzeit muss zwischen ${first} und ${last} Uhr liegen.`);

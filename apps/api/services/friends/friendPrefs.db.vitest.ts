@@ -172,6 +172,16 @@ describe.skipIf(!url)('friend_prefs gegen Postgres', () => {
     expect((await getFriendPrefs(USER, 'social')).runHour).toBeNull();
   });
 
+  it('lehnt ungültige Werte ab und lässt die Zeile, wie sie war', async () => {
+    await updateFriendPrefs(USER, 'social', { platforms: ['instagram'] });
+    for (const body of [{ platforms: [] }, { tone: 'laut' }, { pausedReason: null }]) {
+      expect(
+        await saveFriendSettings({ id: USER }, 'social', body as unknown as FriendSettingsBody)
+      ).toMatchObject({ ok: false, status: 400 });
+    }
+    expect((await getFriendPrefs(USER, 'social')).platforms).toEqual(['instagram']);
+  });
+
   it('nimmt den Body der ausgelieferten App', async () => {
     expect(await saveFriendSettings({ id: USER }, 'social', { proactive: false })).toEqual({
       ok: true,

@@ -253,14 +253,30 @@ export const friendProjectDefaultsSchema = z.object({
 });
 export type FriendProjectDefaults = z.infer<typeof friendProjectDefaultsSchema>;
 
+/** The one project the friend works in (its thread's project); `null` unlinks. */
+const friendProjectIdField = z.string().uuid().nullable();
+
+/**
+ * What can be set for each friend, and nothing else. The route's body is the
+ * union of all of them; saving checks against the friend's own.
+ */
+export const friendSettableSchemas = {
+  social: z
+    .strictObject({
+      ...friendSharedFields,
+      ...socialOwnSettingsSchema.shape,
+      projectId: friendProjectIdField,
+    })
+    .partial(),
+} satisfies Record<FriendId, z.ZodType<object>>;
+
 /** Any subset; older clients send only `{ proactive }`. */
 export const friendSettingsBodySchema = z
   .object({
     ...friendSharedFields,
     ...friendRhythmFields,
     ...socialOwnSettingsSchema.shape,
-    /** The one project the friend works in (its thread's project); `null` unlinks. */
-    projectId: z.string().uuid().nullable(),
+    projectId: friendProjectIdField,
   })
   .partial();
 export type FriendSettingsBody = z.infer<typeof friendSettingsBodySchema>;
