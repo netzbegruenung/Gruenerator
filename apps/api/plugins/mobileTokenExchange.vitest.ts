@@ -9,8 +9,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 const envMock = vi.hoisted(() => ({
   NODE_ENV: 'test' as string,
   SESSION_SECRET: 'test-session-secret' as string | null,
-  KEYCLOAK_BASE_URL: 'https://keycloak.invalid',
-  KEYCLOAK_REALM: 'test',
   DISABLE_RATE_LIMITS: true,
 }));
 
@@ -111,6 +109,14 @@ async function finishLogin(nonce: string): Promise<string> {
   expect(code).toBeTruthy();
   return code ?? '';
 }
+
+describe('native session exchange', () => {
+  it('offers the one-time login code as the only way in', () => {
+    const paths = Object.values(mobileTokenExchange().endpoints).map((endpoint) => endpoint.path);
+
+    expect(paths).toEqual(['/token-exchange-code']);
+  });
+});
 
 describe('app login code', () => {
   it('exchanges a freshly minted code for a session', async () => {
