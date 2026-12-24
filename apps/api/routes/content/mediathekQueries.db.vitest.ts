@@ -29,6 +29,7 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', async (imp
 const { listMediathek } = await import('./mediathekQueries.js');
 const { fetchCanvases } = await import('./contentQueries.js');
 const { listOffice } = await import('./officeQueries.js');
+const { searchOfficeContent } = await import('../docs/docsSearch.js');
 const { CANVAS_SUBTYPE } = await import('../../services/canvas/canvasRepository.js');
 
 const owner = randomUUID();
@@ -211,6 +212,11 @@ describe.skipIf(!url)('listMediathek gegen Postgres', () => {
         expect(res.items.map((item) => item.id)).toEqual([deck]);
         expect(res.total).toBe(1);
       }
+    });
+
+    it('finds the original in the chat search, not its snapshot', async () => {
+      const hits = await searchOfficeContent(author, 'Danke', { subtypes: [CANVAS_SUBTYPE] });
+      expect(hits.map((hit) => hit.id)).toEqual([sharepic]);
     });
   });
 });
