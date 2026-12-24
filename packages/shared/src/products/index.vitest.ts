@@ -3,12 +3,23 @@ import { describe, expect, it } from 'vitest';
 import { getProduct, isAllowed } from './index.js';
 
 describe('product registry', () => {
-  it('leaves the Grünerator unrestricted', () => {
-    expect(getProduct('gruenerator').webPaths).toBeNull();
+  const LISTS = [
+    'loginProviderIds',
+    'apiPrefixes',
+    'jobs',
+    'webPaths',
+    'settingsTabs',
+    'chatTools',
+    'chatIntents',
+    'agentIds',
+  ] as const;
+
+  it.each(LISTS)('leaves the Grünerator unrestricted: %s', (list) => {
+    expect(getProduct('gruenerator')[list]).toBeNull();
   });
 
-  it('restricts Greendesk', () => {
-    expect(getProduct('greendesk').webPaths).not.toBeNull();
+  it.each(LISTS)('restricts Greendesk: %s', (list) => {
+    expect(getProduct('greendesk')[list]?.length).toBeGreaterThan(0);
   });
 });
 

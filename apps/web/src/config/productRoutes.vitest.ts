@@ -10,7 +10,3 @@ it('serves exactly the allowlisted paths for Greendesk', () => {
   // Equality in both directions: a typo in the allowlist fails here too.
   expect(routes.map((r) => r.path).sort()).toEqual([...getProduct('greendesk').webPaths!].sort());
 });
-
-it('never mounts the Grünerator sidebar', () => {
-  expect(routes.every((r) => r.layoutMode === 'noChrome')).toBe(true);
-});

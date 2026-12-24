@@ -255,6 +255,13 @@ const envSchema = z.object({
   INSTANCE_ID: z.string().optional(),
   /** Baked into the image; checked against INSTANCE_ID at boot (`config/product.ts`). */
   PRODUCT: z.enum(['gruenerator', 'greendesk']).default('gruenerator'),
+  /** Who may create an account on a product without party login. */
+  SIGNUP_MODE: z.enum(['allowlist', 'open']).default('allowlist'),
+  /** Comma-separated e-mail addresses, read when SIGNUP_MODE is `allowlist`. */
+  SIGNUP_ALLOWED_EMAILS: z.string().default(''),
+  /** Per account and day, for products with `metered` (`@gruenerator/shared/products`). */
+  DAILY_AI_REQUESTS: z.coerce.number().int().positive().default(50),
+  STORAGE_LIMIT_MB: z.coerce.number().int().positive().default(500),
 
   // External: Abgeordnetenwatch API (public, no key). Override only for testing.
   ABGEORDNETENWATCH_BASE_URL: z.string().default('https://www.abgeordnetenwatch.de/api/v2'),
