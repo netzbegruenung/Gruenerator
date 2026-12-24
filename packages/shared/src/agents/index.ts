@@ -142,9 +142,8 @@ export {
   skillPolicyOffers,
   type SkillInstanceView,
 } from './skillInstances.js';
-export { isProductRecipe, isSkillOfProduct } from './productRecipes.js';
+export { isProductRecipe, isRestrictedProduct, isSkillOfProduct } from './productRecipes.js';
 export { agentForProduct } from './productAgents.js';
-export { isProductRecipe, isSkillOfProduct } from './productRecipes.js';
 
 export {
   selectOfficialCatalog,

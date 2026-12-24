@@ -25,6 +25,8 @@
 
 import { searchIntentSchema, type SearchIntent } from '@gruenerator/contracts';
 
+import type { ProductDefinition } from '../products/index.js';
+
 /** An intent id. Alias of the wire enum — the enum stays the root. */
 export type ChatIntentId = SearchIntent;
 
@@ -1000,6 +1002,15 @@ export function isIntentAllowedForLocale(
 ): boolean {
   const audience = CHAT_INTENTS[id].audience;
   return audience === 'all' || audience === (locale ?? 'de-DE');
+}
+
+/**
+ * The intent a turn takes in this product. One the product does not serve falls
+ * back to `web` if it was a search, and to `agentic` otherwise.
+ */
+export function intentForProduct(id: ChatIntentId, product: ProductDefinition): ChatIntentId {
+  if (product.chatIntents === null || product.chatIntents.includes(id)) return id;
+  return CHAT_INTENTS[id].category === 'retrieval' ? 'web' : 'agentic';
 }
 
 /** Where a locale-mismatched turn should go instead (undefined = leave as is). */
