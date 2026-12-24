@@ -13,6 +13,7 @@ import { buildChatThreadSlug } from '@gruenerator/shared/utils';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
+import { berlinDay } from '../briefing/time.js';
 import { createNotification } from '../notifications/NotificationService.js';
 
 import { setFriendProactive } from './friendPrefs.js';
@@ -153,6 +154,44 @@ export async function deferRun(userId: string, friendId: FriendId, day: string):
      WHERE user_id = $1 AND friend_id = $2 AND day = $3 AND outcome = 'pending'`,
     [userId, friendId, day]
   );
+}
+
+/**
+ * Die Person hat den Chat geöffnet (oder geantwortet): alle zugestellten Läufe
+ * bis heute und ihre Glocken. `updated_at` bleibt, es ist die Zeit der
+ * Aktivität; die Glocke zur Pause bleibt, sie braucht eine Entscheidung.
+ */
+export async function markFriendOpened(userId: string, friendId: FriendId): Promise<void> {
+  const db = getPostgresInstance();
+  await db.query(
+    `UPDATE friend_runs SET opened_at = NOW()
+     WHERE user_id = $1 AND friend_id = $2 AND outcome = 'posted' AND opened_at IS NULL
+       AND day <= $3`,
+    [userId, friendId, berlinDay(new Date())]
+  );
+  await db.query(
+    `UPDATE notifications SET is_read = true, read_at = NOW()
+     WHERE user_id = $1 AND is_read = false AND type IN ('friend_message', 'daily_briefing')
+       AND metadata->>'friendId' = $2`,
+    [userId, friendId]
+  );
+}
+
+/** Wie viele Nachrichten vor `day` in Folge ungeöffnet blieben. */
+export async function unopenedStreak(
+  userId: string,
+  friendId: FriendId,
+  day: string
+): Promise<number> {
+  const rows = (await getPostgresInstance().query(
+    `SELECT count(*)::int AS streak FROM friend_runs
+     WHERE user_id = $1 AND friend_id = $2 AND outcome = 'posted' AND day < $3::date
+       AND day > COALESCE((SELECT max(o.day) FROM friend_runs o
+                            WHERE o.user_id = $1 AND o.friend_id = $2 AND o.day < $3::date
+                              AND o.opened_at IS NOT NULL), '-infinity'::date)`,
+    [userId, friendId, day]
+  )) as Array<{ streak: number }>;
+  return rows[0]?.streak ?? 0;
 }
 
 /** Nach dem letzten erlaubten Fehlschlag: abschalten und es der Person einmal sagen. */

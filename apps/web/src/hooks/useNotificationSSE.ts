@@ -37,6 +37,7 @@ interface SSENotificationData {
   title?: string;
   body?: string;
   action_url?: string | null;
+  metadata?: { threadId?: string } | null;
 }
 
 type OnNotificationCallback = (data: SSENotificationData) => void;
@@ -108,8 +109,11 @@ export function useNotificationSSE(onNotification?: OnNotificationCallback): voi
 
       try {
         const data = JSON.parse((event as MessageEvent<string>).data) as SSENotificationData;
+        // Groala wrote: its chat may be open in this tab. The URL only carries
+        // the slug, the reload wants the thread id.
         if (data.type === 'daily_briefing') {
           requestThreadListReload();
+          if (data.metadata?.threadId) requestSavedThreadReload(data.metadata.threadId);
         }
         // A recurring task may have continued a chat that is open in this tab.
         const chatId = /^\/chat\/([^/?#]+)$/.exec(data.action_url ?? '')?.[1];
@@ -118,7 +122,11 @@ export function useNotificationSSE(onNotification?: OnNotificationCallback): voi
           requestThreadListReload();
         }
         // Friend threads stay out of the thread list; the sidebar section reads its own query.
-        if (data.type === 'friend_message' || data.type === 'friend_attention') {
+        if (
+          data.type === 'friend_message' ||
+          data.type === 'friend_attention' ||
+          data.type === 'daily_briefing'
+        ) {
           void queryClient.invalidateQueries({ queryKey: ['friends'] });
         }
         if (data.type === 'support_reply' || data.type === 'support_message') {

@@ -12,6 +12,8 @@ vi.mock('../friendPrefs.js', () => ({ getFriendPrefs }));
 vi.mock('../friendInputs.js', () => ({
   loadThreadTail: vi.fn(async () => ({ tail: [], lastMessageId: 'm1' })),
 }));
+const unopenedStreak = vi.fn();
+vi.mock('../friendLedger.js', () => ({ unopenedStreak }));
 const aiObject = vi.fn();
 vi.mock('../../ai/generate.js', () => ({ aiObject }));
 const getInternalFriendPrompt = vi.fn();
@@ -54,9 +56,17 @@ beforeEach(() => {
   getFriendPrefs.mockResolvedValue({ push: true, email: true });
   collectBriefingInputs.mockResolvedValue(inputs());
   getInternalFriendPrompt.mockReturnValue('Auftrag');
+  unopenedStreak.mockResolvedValue(0);
 });
 
 describe('composeAssistenz', () => {
+  it('fragt nach fünf ungeöffneten Briefings, ob es seltener sein soll', async () => {
+    unopenedStreak.mockResolvedValue(5);
+    aiObject.mockRejectedValue(new Error('down'));
+    expect(await run()).toHaveProperty('content', expect.stringContaining('seltener schreiben'));
+    expect(unopenedStreak).toHaveBeenCalledWith('u1', 'assistenz', '2027-01-07');
+  });
+
   it('schreibt ohne Auftrag oder Modell mit festen Sätzen und meldet nur Anzahlen', async () => {
     getInternalFriendPrompt.mockReturnValueOnce(null);
     aiObject.mockRejectedValue(new Error('down'));

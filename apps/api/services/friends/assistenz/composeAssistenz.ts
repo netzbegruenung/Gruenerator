@@ -6,6 +6,7 @@
  */
 import { runWithUsageContext } from '../../../utils/usageContext.js';
 import { loadThreadTail } from '../friendInputs.js';
+import { unopenedStreak } from '../friendLedger.js';
 import { getFriendPrefs } from '../friendPrefs.js';
 
 import { composeBriefing, recapAllowed } from './composeBriefing.js';
@@ -18,10 +19,12 @@ const NOTHING = { outcome: 'silent', reason: 'Nichts zu berichten' } as const;
 
 export const composeAssistenz: FriendCompose = async ({ userId, day, now, profile, thread }) => {
   const prefs = await getFriendPrefs(userId, 'assistenz');
-  const [inputs, tail] = await Promise.all([
+  const [collected, tail, streak] = await Promise.all([
     collectBriefingInputs({ userId, profile, prefs, day, now }),
     loadThreadTail(thread.threadId),
+    unopenedStreak(userId, 'assistenz', day),
   ]);
+  const inputs = { ...collected, unopenedStreak: streak };
   // Ohne Fakten und ohne Rückblick gibt es nichts zu schreiben — kein Modell.
   if (!composeBriefing(inputs, null, now) && !recapAllowed(inputs)) return NOTHING;
   const personal = await runWithUsageContext(

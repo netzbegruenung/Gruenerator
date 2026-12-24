@@ -403,6 +403,8 @@ export const friendFeedbackBodySchema = z.object({
 });
 export const friendFeedbackResponseSchema = z.object({ ok: z.literal(true) });
 
+export const friendOpenedResponseSchema = z.object({ ok: z.literal(true) });
+
 /** Ein Client-Signal zu einem Vorschlag: an die Nachricht oder (Editor) an die Sharepic-Variante. */
 export const friendSignalBodySchema = z
   .object({

@@ -17,6 +17,7 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { berlinDay, shiftDay } from '../../services/briefing/time.js';
 import { accessibleFriends, canUseFriend } from '../../services/friends/friendAccess.js';
+import { markFriendOpened } from '../../services/friends/friendLedger.js';
 import { getFriendPrefs } from '../../services/friends/friendPrefs.js';
 import {
   listFriendProjectOptions,
@@ -110,6 +111,18 @@ export const friendsContractRouter = s.router(friendsContract, {
       return { status: 200 as const, body: thread };
     } catch (error) {
       log.error('[friends.thread] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  opened: async (args) => {
+    try {
+      const user = getAuthedUser(args.req);
+      if (!(await canUseFriend(user, args.params.friendId))) return NOT_FOUND;
+      await markFriendOpened(user.id, args.params.friendId);
+      return { status: 200 as const, body: { ok: true as const } };
+    } catch (error) {
+      log.error('[friends.opened] Error:', error);
       return { status: 500 as const, body: INTERNAL };
     }
   },

@@ -1,17 +1,18 @@
 import { friendsContract } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { isInstanceAdmin, listFriendSummaries, runFriendProactive, visitFriends } = vi.hoisted(
-  () => ({
+const { isInstanceAdmin, listFriendSummaries, markFriendOpened, runFriendProactive, visitFriends } =
+  vi.hoisted(() => ({
+    markFriendOpened: vi.fn(),
     visitFriends: vi.fn(),
     isInstanceAdmin: vi.fn(),
     runFriendProactive: vi.fn(),
     listFriendSummaries: vi.fn(),
-  })
-);
+  }));
 
 vi.mock('../../utils/adminAuthz.js', () => ({ isInstanceAdmin }));
 vi.mock('../../services/friends/proactiveRun.js', () => ({ runFriendProactive }));
+vi.mock('../../services/friends/friendLedger.js', () => ({ markFriendOpened }));
 vi.mock('../../services/friends/friendVisit.js', () => ({ visitFriends }));
 vi.mock('../../services/friends/friendThread.js', () => ({
   listFriendSummaries,
@@ -66,6 +67,15 @@ describe('Zugang je Friend', () => {
       expect([name, res.status]).toEqual([name, 404]);
       expect(res.body).toEqual({ message: 'Nicht gefunden.' });
     }
+  });
+
+  it('merkt sich das Öffnen nur mit Zugang', async () => {
+    markFriendOpened.mockReset();
+    expect((await call('opened')).status).toBe(404);
+    expect(markFriendOpened).not.toHaveBeenCalled();
+    isInstanceAdmin.mockResolvedValue(true);
+    expect(await call('opened')).toEqual({ status: 200, body: { ok: true } });
+    expect(markFriendOpened).toHaveBeenCalledWith('u1', 'social');
   });
 
   it('antwortet ohne known mit 404, wenn Soli gesperrt ist', async () => {

@@ -126,16 +126,24 @@ export async function listFriendSummaries(
 ): Promise<FriendSummary[]> {
   const rows = (await getPostgresInstance().query(
     `SELECT t.id, t.slug_suffix, t.title, t.friend_id,
-            m.tool_results->>'intent' AS last_intent, m.created_at AS last_at
+            m.tool_results->>'intent' AS last_intent, m.created_at AS last_at,
+            EXISTS (SELECT 1 FROM friend_runs r
+                    WHERE r.user_id = t.user_id AND r.friend_id = t.friend_id
+                      AND r.message_id = m.id AND r.opened_at IS NOT NULL) AS opened
      FROM chat_threads t
      LEFT JOIN LATERAL (
-       SELECT tool_results, created_at FROM chat_messages
+       SELECT id, tool_results, created_at FROM chat_messages
        WHERE thread_id = t.id ORDER BY created_at DESC LIMIT 1
      ) m ON true
      WHERE t.user_id = $1 AND t.friend_id IS NOT NULL AND t.deleted_at IS NULL`,
     [userId]
   )) as Array<
-    ThreadRow & { friend_id: string; last_intent: string | null; last_at: Date | string | null }
+    ThreadRow & {
+      friend_id: string;
+      last_intent: string | null;
+      last_at: Date | string | null;
+      opened: boolean;
+    }
   >;
   const byFriend = new Map(rows.map((r) => [r.friend_id, r]));
   const prefs = new Map(
@@ -149,9 +157,9 @@ export async function listFriendSummaries(
       threadId: row?.id ?? null,
       slugSuffix: row?.slug_suffix ?? null,
       threadTitle: row?.title ?? null,
-      // "Unread" = the friend wrote on its own and the person has not answered
-      // yet. There is no separate read marker: an answer is the acknowledgement.
-      unread: row?.last_intent === FRIEND_PROACTIVE_INTENT,
+      // "Unread" = the friend wrote on its own and the person has neither opened
+      // the chat nor answered since.
+      unread: row?.last_intent === FRIEND_PROACTIVE_INTENT && !row.opened,
       lastMessageAt: lastAt,
       proactive: prefs.get(id)?.proactive ?? true,
       pausedReason: prefs.get(id)?.pausedReason ?? null,

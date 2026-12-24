@@ -14,6 +14,7 @@ import {
   friendFeedbackResponseSchema,
   friendInsightsQuerySchema,
   friendInsightsResponseSchema,
+  friendOpenedResponseSchema,
   friendParamsSchema,
   friendProjectDefaultsBodySchema,
   friendRunBodySchema,
@@ -76,6 +77,15 @@ export const friendsContract = c.router(
       body: c.noBody(),
       responses: { 200: friendThreadResponseSchema, ...errors },
       summary: 'Ensure the friend thread',
+    },
+    /** The person has the friend chat on screen: clears the dot and its bell entries. */
+    opened: {
+      method: 'POST',
+      path: '/api/friends/:friendId/opened',
+      pathParams: friendParamsSchema,
+      body: c.noBody(),
+      responses: { 200: friendOpenedResponseSchema, ...errors },
+      summary: 'Mark the friend chat as opened',
     },
     /** The last proactive runs: what the friend looked at and why it wrote or stayed silent. */
     activity: {
