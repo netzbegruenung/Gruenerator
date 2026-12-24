@@ -7,6 +7,8 @@ interface MeetingStore extends MeetingStatus {
   systemHeardAt: number;
   /** The recording that just ended and is to be evaluated, by whoever shows the recorder. */
   finishedId: string | null;
+  /** The recording being evaluated. That goes on when the page is left. */
+  evaluatingId: string | null;
   /** Someone asked for the recorder; it takes the focus once it shows. */
   isRequested: boolean;
   /** Why the keyboard shortcut does not work. */
@@ -27,9 +29,11 @@ export const useMeetingStore = create<MeetingStore>()((set, get) => ({
   seconds: 0,
   micLevel: 0,
   systemLevel: 0,
+  interrupted: false,
   error: null,
   systemHeardAt: 0,
   finishedId: null,
+  evaluatingId: null,
   isRequested: false,
   shortcutError: null,
 

@@ -64,6 +64,15 @@ describe('extractTodoList', () => {
     expect(result.truncated).toBe(false);
   });
 
+  it.each(['### Aufgaben', '## Aufgaben:', '## **Aufgaben**'])(
+    'finds the tasks under "%s", whatever the list looks like',
+    async (heading) => {
+      aiText.mockResolvedValueOnce(`## Verlauf\n- Beitrag\n\n${heading}\n1. Eins\n• Zwei\n- Drei`);
+      const { content } = await extractTodoList(FILLER);
+      expect(content.match(/(?<=checkbox">)\w+/g)).toEqual(['Eins', 'Zwei', 'Drei']);
+    }
+  );
+
   it('fails as a whole when one section cannot be read', async () => {
     aiText.mockRejectedValueOnce(new Error('provider down'));
     await expect(extractTodoList(longText(30_000))).rejects.toThrow('provider down');

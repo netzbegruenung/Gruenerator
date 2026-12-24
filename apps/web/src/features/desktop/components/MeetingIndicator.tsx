@@ -1,18 +1,24 @@
-import { Button, useAnnouncement } from '@gruenerator/ui';
+import { Button, toast, useAnnouncement } from '@gruenerator/ui';
 import { useEffect, useRef, useState } from 'react';
 import { PiRecordFill } from 'react-icons/pi';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { useCanSeeAdminTools } from '../../../config/adminToolsGate';
+import { useAuthStore } from '../../../stores/authStore';
 import { formatElapsed } from '../../transkription/hooks/useElapsedTime';
 import { meetingBridge, meetingError } from '../meetingBridge';
 import { useMeetingSettingsStore } from '../stores/meetingSettingsStore';
 import { useMeetingStore } from '../stores/meetingStore';
 
-/** Where `MeetingRecorder` shows the recording itself. */
+/** Where `MeetingRecorder` shows the recording itself. Signed out, that page asks to sign in. */
 function useIsRecorderOpen(): boolean {
+  const isSignedIn = useAuthStore((store) => !!store.user);
   const { pathname, search } = useLocation();
-  return pathname === '/vertonen' && new URLSearchParams(search).get('modus') === 'audio-zu-text';
+  return (
+    isSignedIn &&
+    pathname === '/vertonen' &&
+    new URLSearchParams(search).get('modus') === 'audio-zu-text'
+  );
 }
 
 /** What this computer and this person may do. */
@@ -27,9 +33,11 @@ type MeetingAccess = ReturnType<typeof useMeetingAccess>;
 
 // Both hooks also switch off explicitly: the native side outlives a page reload.
 
-/** Registers ⌃⌥⌘M for as long as the person may record. */
+/** Registers ⌃⌥⌘M for as long as the person may record, or somebody has to be able to stop. */
 function useMeetingShortcut({ isSupported, canRecord }: MeetingAccess) {
-  const isOn = useMeetingSettingsStore((settings) => settings.isShortcutOn) && canRecord;
+  const isRunning = useMeetingStore((store) => store.phase !== 'idle');
+  const isOn =
+    useMeetingSettingsStore((settings) => settings.isShortcutOn) && (canRecord || isRunning);
   useEffect(() => {
     if (!isSupported) return;
     meetingBridge.setShortcut(isOn).then(
@@ -69,7 +77,13 @@ function useOpenRecorder(isRecorderOpen: boolean) {
       useMeetingStore.setState({ isRequested: true });
       open();
     });
-    const unsubscribe = useMeetingStore.subscribe(({ finishedId }, previous) => {
+    const unsubscribe = useMeetingStore.subscribe(({ finishedId, phase, error }, previous) => {
+      if (error && phase === 'idle' && previous.phase !== 'idle') {
+        toast.error('Die Meeting-Aufnahme wurde beendet.', {
+          description: error,
+          duration: Infinity,
+        });
+      }
       if (finishedId && finishedId !== previous.finishedId) open();
     });
     return () => {
@@ -84,7 +98,7 @@ export default function MeetingIndicator() {
   const navigate = useNavigate();
   const isRecorderOpen = useIsRecorderOpen();
   const setAsksInCalls = useMeetingSettingsStore((settings) => settings.setAsksInCalls);
-  const { phase, seconds, sync } = useMeetingStore();
+  const { phase, seconds, interrupted, sync, stop } = useMeetingStore();
   const isVisible = phase !== 'idle' && !isRecorderOpen;
   const access = useMeetingAccess();
   useMeetingShortcut(access);
@@ -146,13 +160,27 @@ export default function MeetingIndicator() {
 
   if (!isVisible) return null;
   return (
-    <Link
-      to="/transkription"
-      className="fixed top-12 right-4 z-[9998] flex items-center gap-xs rounded-full border border-grey-300 bg-background px-md py-xs text-sm text-foreground no-underline shadow-lg hover:bg-hover-alt dark:border-grey-600"
-    >
-      <PiRecordFill aria-hidden className="text-red-600 dark:text-red-400" />
-      {phase === 'paused' ? 'Aufnahme pausiert' : 'Aufnahme läuft'}{' '}
-      <span className="tabular-nums">{formatElapsed(seconds)}</span>
-    </Link>
+    <div className="fixed top-12 right-4 z-[9998] flex items-center gap-sm rounded-full border border-grey-300 bg-background py-xs pr-xs pl-md text-sm text-foreground shadow-lg dark:border-grey-600">
+      <Link
+        to="/transkription"
+        className="flex items-center gap-xs text-foreground no-underline hover:underline"
+      >
+        <PiRecordFill aria-hidden className="text-red-600 dark:text-red-400" />
+        {phase === 'paused'
+          ? 'Aufnahme pausiert'
+          : interrupted
+            ? 'Aufnahme unterbrochen'
+            : 'Aufnahme läuft'}{' '}
+        <span className="tabular-nums">{formatElapsed(seconds)}</span>
+      </Link>
+      <Button
+        size="sm"
+        variant="outline"
+        aria-label="Aufnahme stoppen"
+        onClick={() => void stop().catch((error: unknown) => toast.error(meetingError(error)))}
+      >
+        Stoppen
+      </Button>
+    </div>
   );
 }

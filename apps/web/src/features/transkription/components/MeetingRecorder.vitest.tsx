@@ -219,6 +219,32 @@ describe('MeetingRecorder', () => {
     await waitFor(() => expect(useMeetingNotesStore.getState().notes).toEqual({}));
   });
 
+  it('does not evaluate a recording twice when the page was left meanwhile', async () => {
+    const user = userEvent.setup();
+    native.files = [MEETING];
+    let finish: (result: MeetingResult) => void = () => {};
+    onRecording.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const view = await mount();
+    await user.click(screen.getByRole('button', { name: 'Auswerten' }));
+    view.unmount();
+    await mount();
+    expect(screen.getByRole('button', { name: 'Wird ausgewertet …' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Löschen' })).toBeDisabled();
+
+    await act(async () => finish('done'));
+    await waitFor(() =>
+      expect(screen.queryByText('Noch nicht ausgewertet')).not.toBeInTheDocument()
+    );
+    expect(onRecording).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so when the microphone is gone', async () => {
+    native.status = { ...RUNNING, interrupted: true };
+    await mount();
+    expect(screen.getByText('Aufnahme unterbrochen')).toBeInTheDocument();
+    expect(screen.getByText(/Mikrofon liefert keinen Ton/)).toBeInTheDocument();
+  });
+
   it('keeps a recording without speech', async () => {
     const user = userEvent.setup();
     native.files = [MEETING];

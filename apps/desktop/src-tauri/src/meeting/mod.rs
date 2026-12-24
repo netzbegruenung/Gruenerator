@@ -29,6 +29,8 @@ pub const TRAY_ID: &str = "main";
 /// ⌃⌥⌘M. Global, so it also works during the call.
 const SHORTCUT: &str = "Control+Alt+Super+KeyM";
 const SAMPLES_PER_SECOND: u64 = 16_000;
+/// Longer than switching to other headphones takes.
+const INTERRUPTED_AFTER: Duration = Duration::from_secs(5);
 const NO_SPACE: &str = "Der Speicherplatz reicht nicht. Mach Platz frei und versuch es noch einmal.";
 
 /// 200 ms of the call: 16 kHz, mono, 16 bit.
@@ -60,6 +62,8 @@ pub struct MeetingStatus {
     seconds: u64,
     mic_level: f32,
     system_level: f32,
+    /// No audio arrives, for example because the microphone was unplugged.
+    interrupted: bool,
     /// Why the last recording ended on its own.
     error: Option<String>,
 }
@@ -70,6 +74,7 @@ struct Live {
     spool: Option<Spool>,
     samples: u64,
     levels: (f32, f32),
+    last_audio: Option<Instant>,
     error: Option<String>,
 }
 
@@ -121,10 +126,13 @@ impl Meeting {
             }
             live.samples += chunk.samples.len() as u64;
             live.levels = (chunk.mic_level, chunk.system_level);
+            live.last_audio = Some(Instant::now());
         };
         match open(Box::new(on_audio)) {
             Ok(opened) => {
                 *source = Some(opened);
+                // Not earlier: opening may wait for a permission dialog.
+                lock(&self.live).last_audio.get_or_insert_with(Instant::now);
                 Ok(id)
             }
             Err(error) => {
@@ -140,6 +148,7 @@ impl Meeting {
         if live.phase != Phase::Idle {
             live.phase = if paused { Phase::Paused } else { Phase::Recording };
             live.levels = (0.0, 0.0);
+            live.last_audio = Some(Instant::now());
         }
     }
 
@@ -155,12 +164,16 @@ impl Meeting {
 
     fn status(&self) -> MeetingStatus {
         let live = lock(&self.live);
+        let interrupted = live.phase == Phase::Recording
+            && live.last_audio.is_some_and(|heard| heard.elapsed() >= INTERRUPTED_AFTER);
+        let levels = if interrupted { (0.0, 0.0) } else { live.levels };
         MeetingStatus {
             phase: live.phase,
             id: live.spool.as_ref().map(|spool| spool.id().to_owned()),
             seconds: live.samples / SAMPLES_PER_SECOND,
-            mic_level: live.levels.0,
-            system_level: live.levels.1,
+            mic_level: levels.0,
+            system_level: levels.1,
+            interrupted,
             error: live.error.clone(),
         }
     }
@@ -317,8 +330,12 @@ fn ask_to_record(app: &AppHandle) {
         false => "Öffne den Grünerator.",
     };
     let body = format!("Du bist in einem Gespräch. Aufnehmen? {how}");
+    notify(app, &body);
+}
+
+fn notify(app: &AppHandle, body: &str) {
     if let Err(error) = app.notification().builder().title("Meeting-Aufnahme").body(body).show() {
-        eprintln!("could not ask about the call: {error}");
+        eprintln!("could not notify about the meeting recording: {error}");
     }
 }
 
@@ -365,7 +382,13 @@ pub fn meeting_start(app: AppHandle, window: WebviewWindow, meeting: State<Meeti
     // Not from the audio thread: `changed` waits for the main thread.
     let on_failure = move || {
         let app = failed.clone();
-        thread::spawn(move || changed(&app));
+        thread::spawn(move || {
+            changed(&app);
+            // The window may be hidden during the call.
+            if let Some(error) = app.state::<Meeting>().status().error {
+                notify(&app, &format!("Die Aufnahme wurde beendet. {error}"));
+            }
+        });
     };
     let id = meeting.start(&dir, user_id.as_deref(), now(), on_failure, |on_audio| {
         let capture = capture::Capture::start(on_audio)?;
@@ -522,6 +545,29 @@ mod tests {
         assert_eq!(start(&meeting, &dir).err().unwrap(), "Es läuft schon eine Aufnahme.");
         meeting.stop().unwrap();
         let _speak = start(&meeting, &dir).unwrap();
+    }
+
+    #[test]
+    fn says_when_no_audio_arrives() {
+        let (meeting, dir) = (Meeting::default(), Dir::new());
+        let mut speak = start(&meeting, &dir).unwrap();
+        speak(chunk());
+        assert!(!meeting.status().interrupted);
+
+        let long_ago = Instant::now() - Duration::from_secs(6);
+        lock(&meeting.live).last_audio = Some(long_ago);
+        let status = meeting.status();
+        assert!(status.interrupted);
+        assert_eq!((status.mic_level, status.system_level), (0.0, 0.0));
+        speak(chunk());
+        assert!(!meeting.status().interrupted);
+
+        // A pause is no interruption, and neither is the moment after it.
+        lock(&meeting.live).last_audio = Some(long_ago);
+        meeting.pause(true);
+        assert!(!meeting.status().interrupted);
+        meeting.pause(false);
+        assert!(!meeting.status().interrupted);
     }
 
     #[test]

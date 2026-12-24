@@ -1,3 +1,4 @@
+import { Toaster } from '@gruenerator/ui';
 import { act, waitFor } from '@testing-library/react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -193,6 +194,43 @@ describe('the question during a call', () => {
 });
 
 describe('MeetingIndicator', () => {
+  it('lets a signed-out person stop, by button and by shortcut', async () => {
+    status = RUNNING;
+    await mount('/vertonen?modus=audio-zu-text');
+    await act(async () => useAuthStore.setState({ user: null }));
+    expect(calls('meeting_shortcut').at(-1)).toEqual({ enabled: true });
+    invoke.mockImplementationOnce(() => {
+      status = IDLE;
+      return Promise.resolve('m1');
+    });
+    await act(async () => screen.getByRole('button', { name: 'Aufnahme stoppen' }).click());
+    expect(calls('meeting_stop')).toHaveLength(1);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(calls('meeting_shortcut').at(-1)).toEqual({ enabled: false });
+  });
+
+  it('says so when a recording ends on its own', async () => {
+    status = RUNNING;
+    renderWithProviders(
+      <>
+        <Toaster />
+        <MeetingIndicator />
+      </>,
+      { route: '/chat' }
+    );
+    await act(async () => {});
+    status = { ...IDLE, error: 'Der Speicherplatz reicht nicht.' };
+    await act(async () => native.emit['meeting-changed']());
+    expect(await screen.findByText('Die Meeting-Aufnahme wurde beendet.')).toBeInTheDocument();
+    expect(screen.getByText('Der Speicherplatz reicht nicht.')).toBeInTheDocument();
+  });
+
+  it('shows an interruption', async () => {
+    status = { ...RUNNING, interrupted: true };
+    await mount();
+    expect(screen.getByRole('link', { name: /Aufnahme unterbrochen/ })).toBeInTheDocument();
+  });
+
   it('shows a recording that already runs and leads to it', async () => {
     status = RUNNING;
     const { container } = await mount();

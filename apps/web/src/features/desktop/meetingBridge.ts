@@ -10,6 +10,8 @@ export interface MeetingStatus {
   /** Peaks between 0 and 1. */
   micLevel: number;
   systemLevel: number;
+  /** The microphone delivers nothing. The recording goes on once it is back. */
+  interrupted: boolean;
   /** Why the last recording ended on its own. */
   error: string | null;
 }

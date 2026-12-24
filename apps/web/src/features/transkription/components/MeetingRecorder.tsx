@@ -90,7 +90,6 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
   const [unfinished, setUnfinished] = useState<UnfinishedMeeting[]>([]);
   const [failedId, setFailedId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const isEvaluating = useRef(false);
   const {
     phase,
     id,
@@ -99,7 +98,9 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
     systemLevel,
     systemHeardAt,
     error,
+    interrupted,
     finishedId,
+    evaluatingId,
     isRequested,
     shortcutError,
   } = useMeetingStore();
@@ -143,8 +144,8 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
 
   const evaluate = useCallback(
     async (recording: UnfinishedMeeting) => {
-      if (isEvaluating.current) return;
-      isEvaluating.current = true;
+      if (useMeetingStore.getState().evaluatingId) return;
+      useMeetingStore.setState({ evaluatingId: recording.id });
       setFailedId(null);
       await run(async () => {
         if (recording.seconds < MIN_SECONDS) {
@@ -162,20 +163,20 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
         else setFailedId(recording.id);
         if (result === 'empty') setMessage('In der Aufnahme wurde keine Sprache erkannt.');
       });
-      isEvaluating.current = false;
-      await refresh();
+      // Whoever shows the recorder by now reads the list again.
+      useMeetingStore.setState({ evaluatingId: null });
     },
-    [onRecording, refresh, run]
+    [onRecording, run]
   );
 
   useEffect(() => {
     if (!isSupported || !isIdle || !isReady) return;
-    const id = finishedId && !isEvaluating.current ? takeFinished() : null;
+    const id = finishedId && !evaluatingId ? takeFinished() : null;
     void refresh().then((recordings) => {
       const recording = recordings.find((candidate) => candidate.id === id);
       if (recording) void evaluate(recording);
     });
-  }, [isSupported, isIdle, isReady, finishedId, takeFinished, refresh, evaluate]);
+  }, [isSupported, isIdle, isReady, finishedId, evaluatingId, takeFinished, refresh, evaluate]);
 
   const isStartVisible = isSupported && isIdle && canStart && isReady;
   useEffect(() => {
@@ -184,7 +185,9 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
     useMeetingStore.setState({ isRequested: false });
   }, [isRequested, isStartVisible]);
 
-  useAnnouncement(phase === 'recording' ? 'Aufnahme läuft' : phase === 'paused' ? 'Pausiert' : '');
+  const phaseLabel =
+    phase === 'paused' ? 'Pausiert' : interrupted ? 'Aufnahme unterbrochen' : 'Aufnahme läuft';
+  useAnnouncement(isIdle ? '' : phaseLabel);
   useAnnouncement(message ?? error ?? '', 'assertive');
 
   // A running recording can always be seen and stopped, whoever is signed in by now.
@@ -262,11 +265,15 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
       ) : (
         <>
           <p className="m-0 text-sm">
-            <strong className="font-medium">
-              {phase === 'paused' ? 'Pausiert' : 'Aufnahme läuft'}
-            </strong>{' '}
+            <strong className="font-medium">{phaseLabel}</strong>{' '}
             <span className="tabular-nums">{formatElapsed(seconds)}</span>
           </p>
+          {interrupted && (
+            <p className="m-0 text-sm">
+              Dein Mikrofon liefert keinen Ton, deshalb wird gerade nichts aufgenommen. Sobald ein
+              Mikrofon da ist, geht es von selbst weiter.
+            </p>
+          )}
           <Level label="Mikrofon" value={micLevel} />
           <Level label="Systemton" value={systemLevel} />
           {isSystemSilent && phase === 'recording' && (
@@ -325,13 +332,21 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
                 <span className="mr-auto">
                   {formatStart(recording.startedAt)}, {formatElapsed(recording.seconds)}
                 </span>
-                <Button size="sm" disabled={isWorking} onClick={() => void evaluate(recording)}>
-                  {recording.id === failedId ? 'Erneut versuchen' : 'Auswerten'}
+                <Button
+                  size="sm"
+                  disabled={isWorking || !!evaluatingId}
+                  onClick={() => void evaluate(recording)}
+                >
+                  {recording.id === evaluatingId
+                    ? 'Wird ausgewertet …'
+                    : recording.id === failedId
+                      ? 'Erneut versuchen'
+                      : 'Auswerten'}
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={isWorking}
+                  disabled={isWorking || recording.id === evaluatingId}
                   onClick={() => void handleDelete(recording)}
                 >
                   Löschen

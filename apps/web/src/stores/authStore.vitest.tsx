@@ -4,6 +4,7 @@ import {
   loadCreatorSession,
   saveCreatorSession,
 } from '../features/image-studio/freitext/creatorSession';
+import { useLastTranscriptionStore } from '../features/transkription/stores/lastTranscriptionStore';
 
 import { useAuthStore } from './authStore';
 
@@ -32,6 +33,15 @@ describe('authStore.clearAuth', () => {
     useAuthStore.getState().clearAuth('logout');
 
     expect(localStorage.getItem(key)).toBeNull();
+  });
+
+  it('drops the last transcription, so it never reaches the next account', () => {
+    useLastTranscriptionStore.setState({ last: { text: 'Vertraulich' } as never });
+    useAuthStore.getState().clearAuth('authq-guest');
+    expect(useLastTranscriptionStore.getState().last).not.toBeNull();
+    useAuthStore.getState().clearAuth('logout');
+    expect(useLastTranscriptionStore.getState().last).toBeNull();
+    expect(localStorage.getItem('gruenerator-transkription')).not.toContain('Vertraulich');
   });
 
   it('keeps unsent chat drafts when the session merely expired', () => {

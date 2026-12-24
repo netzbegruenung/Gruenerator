@@ -130,7 +130,7 @@ function tasksToHtml(tasks: string, title: string): string {
   };
   for (const line of tasks.split('\n')) {
     const topic = /^#+\s+(.+)$/.exec(line)?.[1];
-    const task = /^\s*[-*]\s+(.+)$/.exec(line)?.[1];
+    const task = /^\s*(?:[-*•]|\d+[.)])\s+(.+)$/.exec(line)?.[1];
     if (topic) {
       closeList();
       html.push(`<h2>${escapeHtml(topic)}</h2>`);

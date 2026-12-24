@@ -1,3 +1,4 @@
+import { act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,7 +11,10 @@ import type * as Platform from '../../utils/platform';
 
 const TEXT = '[speaker_0] Hallo zusammen.';
 const post = vi.hoisted(() => vi.fn());
-const transcription = vi.hoisted(() => ({ state: {} as Record<string, unknown> }));
+const transcription = vi.hoisted(() => ({
+  state: {} as Record<string, unknown>,
+  pending: Promise.resolve(),
+}));
 
 vi.mock('../../components/common/LoginRequired/withAuthRequired', () => ({
   default: (Component: unknown) => Component,
@@ -36,9 +40,10 @@ vi.mock('./components/MeetingRecorder', () => ({
 vi.mock('./hooks/useTranscription', () => ({
   useTranscription: () => ({
     state: transcription.state,
-    transcribe: () => {
+    transcribe: async () => {
+      await transcription.pending;
       transcription.state = DONE;
-      return Promise.resolve(TEXT);
+      return { text: TEXT, segments: [], hasTimestamps: false, speakerMap: { speaker_0: 'Ada' } };
     },
     reset: () => {
       transcription.state = { status: 'idle', error: null };
@@ -65,7 +70,7 @@ async function writeProtokoll(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('menuitem', { name: /Ergebnisprotokoll/ }));
 }
 
-describe('the notes of a meeting', () => {
+describe('a recorded meeting', () => {
   beforeEach(() => {
     localStorage.clear();
     useLastTranscriptionStore.setState({ last: null });
@@ -73,7 +78,25 @@ describe('the notes of a meeting', () => {
     post.mockReset().mockResolvedValue({ data: { content: '# Protokoll' } });
   });
 
-  it('go into the protocol, also after a reload', async () => {
+  it('is saved when the page was left during the transcription', async () => {
+    let finish = () => {};
+    transcription.pending = new Promise((resolve) => {
+      finish = resolve;
+    });
+    const user = userEvent.setup();
+    const view = renderWithProviders(<TranskriptionPage />);
+    await user.click(await screen.findByRole('button', { name: 'Aufnahme fertig' }));
+    view.unmount();
+    await act(async () => finish());
+    expect(useLastTranscriptionStore.getState().last).toMatchObject({
+      text: TEXT,
+      speakerMap: { speaker_0: 'Ada' },
+      fileName: 'm.m4a',
+      notes: 'Radweg',
+    });
+  });
+
+  it('brings its notes into the protocol, also after a reload', async () => {
     const user = userEvent.setup();
     const view = renderWithProviders(<TranskriptionPage />);
     await user.click(await screen.findByRole('button', { name: 'Aufnahme fertig' }));

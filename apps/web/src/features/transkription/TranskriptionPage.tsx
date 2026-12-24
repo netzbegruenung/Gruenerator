@@ -187,7 +187,7 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
 
   const handleStart = useCallback(async () => {
     if (!selectedFile) return;
-    const text = await transcribe(selectedFile, options);
+    const text = (await transcribe(selectedFile, options))?.text;
     // `text.trim()` rather than `text`: an empty-but-present transcript would
     // otherwise spend an AI call producing a Protokoll of nothing.
     if (text?.trim() && selectedProtokollTyp) {
@@ -200,20 +200,34 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
       setSelectedFile(file);
       setNotes(meetingNotes);
       // Several people talk, so the speakers matter. Only Voxtral tells them apart.
-      const text = await transcribe(file, {
+      const result = await transcribe(file, {
         diarize: true,
         timestamps: true,
         language: options.language,
         ecoMode: false,
       });
-      if (text?.trim()) return 'done';
+      if (result?.text.trim()) {
+        // Saved here, not by the effect below: the page may be closed by now, and
+        // after `done` the recording is deleted.
+        setSpeakerOverrides({});
+        saveLast({
+          ...result,
+          speakerOverrides: {},
+          fileName: file.name,
+          notes: meetingNotes,
+          protokoll: '',
+          protokollTyp: null,
+          savedAt: new Date().toISOString(),
+        });
+        return 'done';
+      }
       // The recorder offers the recording again, not the form for uploads.
       setSelectedFile(null);
-      if (text === null) return 'failed';
+      if (!result) return 'failed';
       reset();
       return 'empty';
     },
-    [transcribe, reset, options.language]
+    [transcribe, reset, saveLast, options.language]
   );
 
   // Persist whenever a finished result changes, so a reload or a crash is no

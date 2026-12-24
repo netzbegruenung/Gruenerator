@@ -24,6 +24,7 @@ import { CURRENT_INSTANCE } from '../config/instance';
 import { getCachedAuthEntry } from '../features/auth/instantAuthCache';
 import { INSTANT_AUTH_CACHE, LOGIN_INTENT, LOGOUT_TIMESTAMP } from '../features/auth/storageKeys';
 import { clearCreatorSession } from '../features/image-studio/freitext/creatorSessionStorage';
+import { useLastTranscriptionStore } from '../features/transkription/stores/lastTranscriptionStore';
 import { authClient } from '../lib/authClient';
 import { sessionDebug } from '../lib/sessionDebug';
 import { clearDesktopSession, openDesktopLogin, type AuthSource } from '../utils/desktopAuth';
@@ -266,6 +267,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       source.startsWith('delete-account')
     ) {
       clearAllDrafts();
+      useLastTranscriptionStore.getState().clear();
       // Not for 'authq-guest': that answer may predate a login that has just
       // stored a new token.
       void clearDesktopSession();
