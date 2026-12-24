@@ -103,6 +103,9 @@ const NO_PROJECT_CHAT =
   'Gezielt suchen geht nur in einem Chat, der in einem Projekt liegt — sonst groups action="content" und read_artifact.';
 /** Was eine Karte vom Text vorab zeigt. */
 const ADD_TEXT_PREVIEW_CHARS = 240;
+/** So viele Beiträge aus dem Austausch stehen vor den Inhalten, die neuesten zuerst. */
+const POSTS_MAX = 5;
+const POST_PREVIEW_CHARS = 600;
 /** Obergrenze für einen Text, den der Chat ins Projekt legt. */
 const ADD_TEXT_MAX_CHARS = 100_000;
 
@@ -121,6 +124,9 @@ function str(item: Record<string, unknown>, key: string): string | null {
   return typeof v === 'string' && v ? v : null;
 }
 
+const postTime = (item: Record<string, unknown>) =>
+  new Date(item.created_at as string | Date).getTime();
+
 /**
  * Die Buckets der Gruppenseite als klickbare Zeilen. Jede Zeile trägt nur
  * Titel, URL, Typ und Snippet — was ein Bucket sonst noch mitbringt (Inhalt,
@@ -134,6 +140,22 @@ export function groupContentRows(buckets: GroupContentBuckets, projectUrl: strin
     return name && name !== 'Unknown User' ? `geteilt von ${name}` : null;
   };
 
+  // Ein Beitrag hat keine Seite, die `read_artifact` öffnen könnte: sein Text steht hier.
+  const posts = [...buckets.group_posts]
+    .sort((a, b) => postTime(b) - postTime(a))
+    .slice(0, POSTS_MAX);
+  for (const item of posts) {
+    const share = item.share as { shareId?: string } | null;
+    const day = new Date(postTime(item)).toISOString().slice(0, 10);
+    rows.push(
+      makeRow(
+        `Beitrag von ${str(item, 'shared_by_name') ?? 'einem Mitglied'}, ${day}`,
+        share?.shareId ? `${projectUrl}?beitrag=${share.shareId}` : projectUrl,
+        'Beitrag',
+        str(item, 'body')?.slice(0, POST_PREVIEW_CHARS)
+      )
+    );
+  }
   for (const item of buckets.collaborative_documents) {
     const id = str(item, 'id');
     if (!id) continue;
@@ -277,7 +299,7 @@ export function makeGroupsTool(ctx: GroupToolCtx): Tool {
   return tool({
     description: `Zugriff auf die Projekte der Person — Arbeitsbereiche, allein oder gemeinsam mit anderen, in denen Chats, Dokumente, Notebooks und Agents gebündelt und geteilt werden. Es gibt nur eine Art Projekt; Mitglieder lassen sich jederzeit einladen.
 
-NUTZE FÜR: eigene Projekte auflisten (list), ein Projekt per Name finden (find mit query), Details eines Projekts — Beschreibung, Rolle, Mitgliederzahl, Sichtbarkeit, Anzahl geteilter Inhalte — ansehen (get), die geteilten Inhalte eines Projekts mit Links auflisten (content — „was liegt im Projekt X?"), ein neues Projekt anlegen (create, braucht name), per Einladungslink/-token beitreten (join, braucht joinToken), Name oder Beschreibung ändern (update, nur Admins), ein Projekt öffentlich listen oder privat stellen (set_visibility mit isPublic, nur Admins), in den Dateien und Docs des Projekts DIESES Chats gezielt nach einem Begriff oder einer Frage suchen (search mit query — wenn die vorab gefundenen Stellen nicht reichen), einen Text als Datei in ein Projekt legen (add_text mit title und text — nur wenn die Person das ausdrücklich will, z. B. „speichere das im Projekt").
+NUTZE FÜR: eigene Projekte auflisten (list), ein Projekt per Name finden (find mit query), Details eines Projekts — Beschreibung, Rolle, Mitgliederzahl, Sichtbarkeit, Anzahl geteilter Inhalte — ansehen (get), die geteilten Inhalte eines Projekts mit Links auflisten, voran die neuesten Beiträge der Mitglieder im Wortlaut (content — „was liegt im Projekt X?", „was haben die anderen im Projekt geschrieben?"), ein neues Projekt anlegen (create, braucht name), per Einladungslink/-token beitreten (join, braucht joinToken), Name oder Beschreibung ändern (update, nur Admins), ein Projekt öffentlich listen oder privat stellen (set_visibility mit isPublic, nur Admins), in den Dateien und Docs des Projekts DIESES Chats gezielt nach einem Begriff oder einer Frage suchen (search mit query — wenn die vorab gefundenen Stellen nicht reichen), einen Text als Datei in ein Projekt legen (add_text mit title und text — nur wenn die Person das ausdrücklich will, z. B. „speichere das im Projekt").
 
 NICHT für: Inhalte MIT einem Projekt teilen (dafür 'documents' action=share_to_group bzw. 'notebooks' action=share_to_group), den Inhalt eines geteilten Dokuments oder einer Datei lesen (dafür 'read_artifact' mit kind und id aus content bzw. search), ein geteiltes Notebook befragen (dafür 'notebooks' action=search). Mitglieder einladen, entfernen oder Rollen ändern ist im Chat nicht möglich — dafür auf die Projektseite verweisen.
 

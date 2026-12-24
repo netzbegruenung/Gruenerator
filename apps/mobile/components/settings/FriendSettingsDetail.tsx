@@ -3,11 +3,12 @@
  * im Web (`GrueneratorFriendsSettings`). Laden, Speichern und woher ein leerer
  * Wert kommt, teilen beide über `useFriendSettings`.
  *
- * Uhrzeit, Projekt und Landesverband sind eigene Seiten (`pane`), die nach der
- * Wahl zurückführen. Die Vorgaben für alle im Projekt bleiben am Rechner: sie
+ * Uhrzeit, Projekt, Landesverband und Konnektor sind eigene Seiten (`pane`), die
+ * nach der Wahl zurückführen; bei den Ordnern wählt man mehrere und bleibt. Die Vorgaben für alle im Projekt bleiben am Rechner: sie
  * gelten für andere Personen, und die App zeigt sie nur an.
  */
 import {
+  FRIEND_CLOUD_FOLDERS_MAX,
   FRIEND_LANDESVERBAND_LABELS,
   FRIEND_RUN_HOURS,
   type FriendId,
@@ -17,7 +18,7 @@ import {
   type FriendSettingsResponse,
   type FriendTone,
 } from '@gruenerator/contracts';
-import { friendFallbacks, useFriendSettings } from '@gruenerator/shared/hooks';
+import { friendFallbacks, friendFolderKey, useFriendSettings } from '@gruenerator/shared/hooks';
 import { getSettingsEntry } from '@gruenerator/shared/settings';
 import { useState, type ReactNode } from 'react';
 import {
@@ -155,6 +156,58 @@ export function FriendSettingsDetail({
     );
   }
 
+  if (pane === 'ordner') {
+    const options = data.sources?.cloudFolders ?? [];
+    const chosen = new Set(data.cloudFolders.map(friendFolderKey));
+    return (
+      <SettingsSection note={description('friends.social.ordner')}>
+        {options.length === 0 && <SettingsRow title="Kein Ordner verbunden" disabled />}
+        {options.map(({ connectionId, path, label }) => {
+          const key = friendFolderKey({ connectionId, path });
+          const checked = chosen.has(key);
+          return (
+            <SettingsRow
+              key={key}
+              title={label}
+              control={{
+                kind: 'switch',
+                value: checked,
+                disabled: !checked && chosen.size >= FRIEND_CLOUD_FOLDERS_MAX,
+                onChange: (next) =>
+                  set({
+                    cloudFolders: next
+                      ? [...data.cloudFolders, { connectionId, path }]
+                      : data.cloudFolders.filter((f) => friendFolderKey(f) !== key),
+                  }),
+              }}
+            />
+          );
+        })}
+      </SettingsSection>
+    );
+  }
+
+  if (pane === 'konnektor') {
+    const options = data.sources?.connectors ?? [];
+    return (
+      <SettingsSection note={description('friends.social.konnektor')}>
+        <SettingsRow
+          title={options.length === 0 ? 'Kein Konnektor verbunden' : 'Keiner'}
+          control={{ kind: 'radio', selected: data.connectorId === null }}
+          onPress={() => pick({ connectorId: null })}
+        />
+        {options.map((option) => (
+          <SettingsRow
+            key={option.id}
+            title={option.name}
+            control={{ kind: 'radio', selected: data.connectorId === option.id }}
+            onPress={() => pick({ connectorId: option.id })}
+          />
+        ))}
+      </SettingsSection>
+    );
+  }
+
   return <FriendSettingsMain settings={data} set={set} onOpenPane={onOpenPane} />;
 }
 
@@ -173,6 +226,8 @@ function FriendSettingsMain({
   const projectOptions = settings.projectOptions ?? [];
   const suggestions = settings.suggestions?.postsFor ?? [];
   const lv = settings.landesverband ?? fallback.landesverband;
+  // Fehlt bei einem älteren Server.
+  const sources = settings.sources ?? null;
 
   const switchOf = (value: boolean, onChange: (next: boolean) => void, disabled = false) =>
     ({ kind: 'switch', value, onChange, disabled }) as const;
@@ -317,6 +372,51 @@ function FriendSettingsMain({
           control={switchOf(settings.anniversaries, (anniversaries) => set({ anniversaries }))}
         />
       </SettingsSection>
+
+      {sources && (
+        <SettingsSection title="Eigene Inhalte">
+          <SettingsRow
+            icon="albums-outline"
+            title={title('friends.social.boards')}
+            subtitle={description('friends.social.boards')}
+            control={switchOf(settings.readBoards, (readBoards) => set({ readBoards }), off)}
+          />
+          <SettingsRow
+            icon="cloud-outline"
+            title={title('friends.social.ordner')}
+            value={
+              settings.cloudFolders.length > 0
+                ? `${settings.cloudFolders.length} ausgewählt`
+                : sources.cloudFolders.length === 0
+                  ? 'Kein Ordner verbunden'
+                  : 'Keine'
+            }
+            disabled={off || sources.cloudFolders.length === 0}
+            onPress={() => onOpenPane('ordner')}
+          />
+          <SettingsRow
+            icon="calendar-number-outline"
+            title={title('friends.social.kalender')}
+            subtitle={
+              sources.calendarConnected
+                ? description('friends.social.kalender')
+                : 'Noch kein Kalender verbunden'
+            }
+            control={switchOf(
+              settings.readCalendar,
+              (readCalendar) => set({ readCalendar }),
+              off || (!sources.calendarConnected && !settings.readCalendar)
+            )}
+          />
+          <SettingsRow
+            icon="extension-puzzle-outline"
+            title={title('friends.social.konnektor')}
+            value={sources.connectors.find((c) => c.id === settings.connectorId)?.name ?? 'Keiner'}
+            disabled={sources.connectors.length === 0 && !settings.connectorId}
+            onPress={() => onOpenPane('konnektor')}
+          />
+        </SettingsSection>
+      )}
 
       <SettingsSection title={title('friends.social.ton')} note={description('friends.social.ton')}>
         {TONES.map((tone) => (
