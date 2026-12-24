@@ -111,6 +111,15 @@ describe('silence', () => {
     expect((await listen()).segments).toHaveLength(1);
   });
 
+  it.each([
+    ['the second', '', 'Hallo'],
+    ['the first', 'Hallo', ''],
+  ])('is not what %s provider heard words in', async (_which, first, second) => {
+    transcribeFromBuffer.mockResolvedValue({ text: first, segments: [] });
+    listenWithGreenpt.mockResolvedValue({ text: second, words: [] });
+    await expect(listen()).rejects.toThrow('no timestamps');
+  });
+
   it('leaves text without timestamps a failure', async () => {
     transcribeFromBuffer.mockResolvedValue({ text: 'Hallo', segments: [] });
     listenWithGreenpt.mockRejectedValue(new Error('down'));
