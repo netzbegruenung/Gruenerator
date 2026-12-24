@@ -72,16 +72,28 @@ function parse(relFile) {
   );
 }
 
+/** The docs describe the Grünerator: read through the code that words a text per product. */
+function gruenerText(node) {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  if (ts.isConditionalExpression(node) && node.condition.getText() === 'IS_GRUENERATOR') {
+    return gruenerText(node.whenTrue);
+  }
+  if (ts.isCallExpression(node) && node.expression.getText() === 'productText') {
+    return gruenerText(node.arguments[0]);
+  }
+  return undefined;
+}
+
 function stringProp(obj, name) {
   for (const p of obj.properties) {
     if (
       ts.isPropertyAssignment(p) &&
       p.name &&
       (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) &&
-      p.name.text === name &&
-      (ts.isStringLiteral(p.initializer) || ts.isNoSubstitutionTemplateLiteral(p.initializer))
+      p.name.text === name
     ) {
-      return p.initializer.text;
+      const text = gruenerText(p.initializer);
+      if (text !== undefined) return text;
     }
   }
   return undefined;
