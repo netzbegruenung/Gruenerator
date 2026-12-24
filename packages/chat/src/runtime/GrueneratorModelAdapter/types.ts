@@ -47,6 +47,9 @@ export type GrueneratorMessageMetadata = {
   /** Row id of the finished answer in `chat_messages`, for actions that point
    *  the server at it (Explainable, „Ab hier neuer Chat"). */
   persistedMessageId?: string;
+  /** Id of the server stream this turn runs under, set while it is still being
+   *  written (`useQueueWrapUp` asks that stream to finish early). */
+  streamId?: string;
   [key: string]: unknown;
 };
 

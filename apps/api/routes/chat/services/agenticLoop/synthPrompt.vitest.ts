@@ -506,6 +506,19 @@ describe('buildConnectorNotes — Dienst-Lage', () => {
     expect(out.mcpNote).not.toContain('explizit angesprochen');
   });
 
+  it('bietet den festen Konnektor eines Friends an, ohne andere Tools zu verbieten', () => {
+    const out = notes(
+      fakeState({
+        mcpServerScope: null,
+        friendContext: { cards: [], folders: [], connectorId: 'fest' },
+      }),
+      { mcpCatalog: mcpCatalog({ labels: sallyLabels }) }
+    );
+    expect(out.mcpNote).toContain('zusätzlich die Tools des Dienstes Sally');
+    expect(out.mcpNote).not.toContain('zuletzt');
+    expect(out.mcpNote).not.toContain('nicht mit einem anderen');
+  });
+
   it('zählt bei einer Fähigkeitsfrage genau die montierten Tools auf', () => {
     const out = notes(fakeState({ mcpServerScope: 'sally' }), {
       mcpCatalog: mcpCatalog({ labels: sallyLabels }),

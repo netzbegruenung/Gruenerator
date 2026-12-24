@@ -43,16 +43,19 @@ interface TotalsRow {
 
 // chat_messages has no index on user_id (its user_id on assistant rows is the
 // thread owner anyway), so messages are reached through the owner's threads.
+// chat_message_is_copied: what a copied chat brought along was not written here.
 const TOTALS_SQL = `
   SELECT
     (SELECT created_at FROM profiles WHERE id = $1) AS member_since,
     (SELECT count(*)::int FROM chat_threads WHERE user_id = $1) AS chats,
     (SELECT count(*)::int
        FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id
-      WHERE t.user_id = $1 AND m.role = 'user') AS user_messages,
+      WHERE t.user_id = $1 AND m.role = 'user'
+        AND NOT chat_message_is_copied(t.created_via, t.created_at, m.created_at)) AS user_messages,
     (SELECT coalesce(sum(array_length(regexp_split_to_array(btrim(m.content), '\\s+'), 1)), 0)::float8
        FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id
-      WHERE t.user_id = $1 AND m.role = 'assistant' AND btrim(m.content) <> '') AS assistant_words,
+      WHERE t.user_id = $1 AND m.role = 'assistant' AND btrim(m.content) <> ''
+        AND NOT chat_message_is_copied(t.created_via, t.created_at, m.created_at)) AS assistant_words,
     (SELECT count(*)::int FROM collaborative_documents
       WHERE created_by = $1
         AND coalesce(document_subtype, 'docs') NOT IN ${NON_DOCUMENT_SUBTYPES}) AS documents,
@@ -80,11 +83,13 @@ const WINDOW_TOTALS_SQL = `
     (SELECT count(*)::int
        FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id, w
       WHERE t.user_id = $1 AND m.role = 'user'
-        AND m.created_at >= w.lo AND m.created_at < w.hi) AS user_messages,
+        AND m.created_at >= w.lo AND m.created_at < w.hi
+        AND NOT chat_message_is_copied(t.created_via, t.created_at, m.created_at)) AS user_messages,
     (SELECT coalesce(sum(array_length(regexp_split_to_array(btrim(m.content), '\\s+'), 1)), 0)::float8
        FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id, w
       WHERE t.user_id = $1 AND m.role = 'assistant' AND btrim(m.content) <> ''
-        AND m.created_at >= w.lo AND m.created_at < w.hi) AS assistant_words,
+        AND m.created_at >= w.lo AND m.created_at < w.hi
+        AND NOT chat_message_is_copied(t.created_via, t.created_at, m.created_at)) AS assistant_words,
     (SELECT count(*)::int FROM collaborative_documents, w
       WHERE created_by = $1
         AND coalesce(document_subtype, 'docs') NOT IN ('canvas', 'boards', 'video')
@@ -117,6 +122,7 @@ const HEATMAP_SQL = `
     SELECT m.created_at
       FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id
      WHERE t.user_id = $1 AND m.role = 'user' AND m.created_at >= now() - interval '365 days'
+       AND NOT chat_message_is_copied(t.created_via, t.created_at, m.created_at)
     UNION ALL
     SELECT created_at FROM collaborative_documents
      WHERE created_by = $1 AND coalesce(document_subtype, 'docs') <> 'video' AND created_at >= now() - interval '365 days'

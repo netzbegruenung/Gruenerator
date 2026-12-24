@@ -1,9 +1,9 @@
 import { type GroupFeedItem } from '@gruenerator/shared/groups';
+import { WidgetPlacementContext } from '@gruenerator/ui';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { axe, renderWithProviders } from '../../../../../test-utils';
-import { WidgetPlacementContext } from '../../ProjectCardHeader';
 
 import { ProjectTimeline } from './ProjectTimeline';
 

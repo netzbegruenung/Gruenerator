@@ -29,11 +29,12 @@ import {
   Input,
   toast,
   useConfirm,
+  widgetAction,
+  WidgetCard,
+  WidgetNote,
 } from '@gruenerator/ui';
 import { useState } from 'react';
 import { PiCloud, PiDotsThreeVertical, PiGoogleDriveLogo } from 'react-icons/pi';
-
-import { PROJECT_CARD_ACTION, ProjectCard } from './ProjectCardHeader';
 
 interface ProjectCloudSourcesCardProps {
   groupId: string;
@@ -162,7 +163,7 @@ export function ProjectCloudSourcesCard({
 
   return (
     <>
-      <ProjectCard
+      <WidgetCard
         icon={PiCloud}
         title="Cloud"
         actions={
@@ -175,7 +176,7 @@ export function ProjectCloudSourcesCard({
                     type="button"
                     disabled={busy}
                     aria-label={busy ? 'Wird eingelesen …' : 'Quelle hinzufügen'}
-                    className={PROJECT_CARD_ACTION}
+                    className={widgetAction}
                   >
                     {busy ? 'Wird eingelesen …' : 'Hinzufügen'}
                   </button>
@@ -201,7 +202,7 @@ export function ProjectCloudSourcesCard({
           </p>
         )}
         {sources.length === 0 ? (
-          <p className="m-0 text-[15px] text-muted-foreground">Noch nichts verbunden.</p>
+          <WidgetNote>Noch nichts verbunden.</WidgetNote>
         ) : (
           <ul className="m-0 flex list-none flex-col gap-xs p-0">
             {sources.map((source) => {
@@ -211,7 +212,7 @@ export function ProjectCloudSourcesCard({
                 <li key={source.id} className="flex items-start gap-xs">
                   <Icon aria-hidden className="mt-1.5 size-4 shrink-0 text-muted-foreground" />
                   <div className="flex min-w-0 flex-1 flex-col py-1">
-                    <span className="truncate text-[15px]">{source.name}</span>
+                    <span className="truncate text-widget">{source.name}</span>
                     <span
                       className={
                         source.lastError && !syncing
@@ -259,7 +260,7 @@ export function ProjectCloudSourcesCard({
             })}
           </ul>
         )}
-      </ProjectCard>
+      </WidgetCard>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-[30rem]">

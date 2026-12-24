@@ -33,6 +33,10 @@ const body = (over: Partial<FriendSettingsResponse> = {}): FriendSettingsRespons
   tone: 'locker',
   postsFor: null,
   account: null,
+  readBoards: false,
+  cloudFolders: [],
+  readCalendar: false,
+  connectorId: null,
   pausedReason: null,
   suggestions: { landesverband: 'BY', postsFor: ['Ortsverband Alfter'] },
   project: null,
@@ -142,6 +146,82 @@ describe('GrueneratorFriendsSettings', () => {
         landesverband: 'NRW',
       })
     );
+  });
+
+  it('hides the own-content rows on an older server', async () => {
+    server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
+    renderWithProviders(<GrueneratorFriendsSettings />);
+
+    await screen.findByRole('switch', { name: 'Sharepic-Entwurf mitschicken' });
+    expect(screen.queryByRole('switch', { name: 'Boards und Projekt lesen' })).toBeNull();
+  });
+
+  it('adds a folder without its label, and says when no calendar is connected', async () => {
+    let sent: unknown = null;
+    const sources = {
+      cloudFolders: [
+        { connectionId: 'w1', path: '', label: 'Kampagne' },
+        { connectionId: 'od', path: 'Presse', label: 'OneDrive: Presse' },
+      ],
+      calendarConnected: false,
+      connectors: [{ id: HENNEF, name: 'Typeform' }],
+    };
+    const chosen = [{ connectionId: 'w1', path: '' }];
+    server.use(
+      http.get(SETTINGS, () => HttpResponse.json(body({ sources, cloudFolders: chosen }))),
+      http.put(SETTINGS, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(body({ sources }));
+      })
+    );
+    const { user, container } = renderWithProviders(<GrueneratorFriendsSettings />);
+
+    expect(await screen.findByText(/Noch kein Kalender verbunden/)).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Kalender lesen' })).toBeDisabled();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(screen.getByText('OneDrive: Presse'));
+    await waitFor(() =>
+      expect(sent).toEqual({ cloudFolders: [...chosen, { connectionId: 'od', path: 'Presse' }] })
+    );
+  });
+
+  it('keeps folders picked while an earlier save is still running', async () => {
+    const folder = (path: string) => ({ connectionId: 'od', path });
+    const sources = {
+      cloudFolders: ['A', 'B', 'C'].map((p) => ({ ...folder(p), label: `Ordner ${p}` })),
+      calendarConnected: false,
+      connectors: [],
+    };
+    const sent: string[][] = [];
+    const answers: Array<() => void> = [];
+    server.use(
+      http.get(SETTINGS, () => HttpResponse.json(body({ sources }))),
+      // The answer to a save carries no `sources`, as on the server.
+      http.put(SETTINGS, async ({ request }) => {
+        const patch = (await request.json()) as Pick<FriendSettingsResponse, 'cloudFolders'>;
+        sent.push(patch.cloudFolders.map((f) => f.path));
+        await new Promise<void>((resolve) => answers.push(resolve));
+        return HttpResponse.json(body(patch));
+      })
+    );
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Ordner A' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Ordner B' }));
+    await waitFor(() => expect(answers).toHaveLength(1));
+    answers[0]!();
+    // The second save starts only now, and the first answer did not undo its click.
+    await waitFor(() => expect(answers).toHaveLength(2));
+    expect(screen.getByRole('checkbox', { name: 'Ordner B' })).toBeChecked();
+    await user.click(screen.getByRole('checkbox', { name: 'Ordner C' }));
+    answers[1]!();
+    await waitFor(() => expect(answers).toHaveLength(3));
+    answers[2]!();
+
+    expect(sent).toEqual([['A'], ['A', 'B'], ['A', 'B', 'C']]);
+    for (const name of ['Ordner A', 'Ordner B', 'Ordner C'])
+      await waitFor(() => expect(screen.getByRole('checkbox', { name })).toBeChecked());
   });
 
   it('rolls a failed save back and says so as a toast', async () => {

@@ -29,7 +29,7 @@ import {
   removeWidget,
   type WidgetColumn,
 } from '@gruenerator/shared/groups';
-import { announce, cn } from '@gruenerator/ui';
+import { announce, cn, WidgetPlacementContext } from '@gruenerator/ui';
 import { useReducedMotion } from 'motion/react';
 import {
   type CSSProperties,
@@ -46,8 +46,6 @@ import {
   PiPlusBold,
   PiSquaresFour,
 } from 'react-icons/pi';
-
-import { WidgetPlacementContext } from '../../ProjectCardHeader';
 
 import { AddWidgetDialog } from './AddWidgetDialog';
 
@@ -264,7 +262,7 @@ export function WidgetBoard({
               }}
               className={cn(
                 PILL,
-                'ml-auto bg-transparent text-[15px] font-normal text-muted-foreground hover:bg-background-alt hover:text-foreground'
+                'ml-auto bg-transparent text-widget font-normal text-muted-foreground hover:bg-background-alt hover:text-foreground'
               )}
             >
               <PiSquaresFour aria-hidden className="size-4" />
@@ -310,7 +308,7 @@ export function WidgetBoard({
                   data-add={column}
                   onClick={() => setAddTo(column)}
                   aria-label={`Widget hinzufügen, ${COLUMN_LABEL[column]}`}
-                  className="flex min-h-16 cursor-pointer items-center justify-center gap-2 rounded-[24px] border-2 border-dashed border-primary-300 bg-transparent font-[inherit] text-base font-bold text-primary-700 hover:bg-primary-50 dark:border-primary-700 dark:text-primary-300 dark:hover:bg-primary-900/40"
+                  className="flex min-h-16 cursor-pointer items-center justify-center gap-2 rounded-widget border-2 border-dashed border-primary-300 bg-transparent font-[inherit] text-base font-bold text-primary-700 hover:bg-primary-50 dark:border-primary-700 dark:text-primary-300 dark:hover:bg-primary-900/40"
                 >
                   <PiPlusBold aria-hidden className="size-4" />
                   Widget hinzufügen

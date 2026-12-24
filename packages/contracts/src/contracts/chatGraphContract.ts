@@ -16,6 +16,7 @@ import {
   chatResumeBodySchema,
   chatGraphErrorResponseSchema,
   chatStreamIdParamsSchema,
+  chatStreamWrapUpBodySchema,
 } from '../schemas/chatGraph.js';
 
 const c = initContract();
@@ -99,6 +100,24 @@ export const chatGraphContract = c.router(
         404: chatGraphErrorResponseSchema,
       },
       summary: 'Stop a running chat turn',
+    },
+
+    /**
+     * POST /api/chat-service/streams/:streamId/wrap-up
+     * A message is waiting: the turn ends regularly after its current step and
+     * keeps its tool results and artifacts. A single-pass answer ignores it.
+     */
+    wrapUpStream: {
+      method: 'POST',
+      path: '/api/chat-service/streams/:streamId/wrap-up',
+      pathParams: chatStreamIdParamsSchema,
+      body: chatStreamWrapUpBodySchema,
+      responses: {
+        204: c.noBody(),
+        401: chatGraphErrorResponseSchema,
+        404: chatGraphErrorResponseSchema,
+      },
+      summary: 'End a running chat turn after its current step',
     },
   },
   { pathPrefix: '' }

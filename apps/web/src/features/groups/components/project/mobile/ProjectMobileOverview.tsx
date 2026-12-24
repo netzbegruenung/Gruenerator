@@ -4,9 +4,8 @@ import {
   mobileWidgetGroups,
   type WidgetColumns,
 } from '@gruenerator/shared/groups';
+import { WidgetPlacementContext, widgetListFrame } from '@gruenerator/ui';
 import { type ReactNode } from 'react';
-
-import { PROJECT_LIST_FRAME, WidgetPlacementContext } from '../../ProjectCardHeader';
 
 interface ProjectMobileOverviewProps {
   /** Die Widgets der Person. */
@@ -25,7 +24,7 @@ export function ProjectMobileOverview({ layout, render }: ProjectMobileOverviewP
               {render(group[0]!)}
             </div>
           ) : (
-            <div key={group[0]} className={`${PROJECT_LIST_FRAME} empty:hidden`}>
+            <div key={group[0]} className={`${widgetListFrame} empty:hidden`}>
               {group.map((card) => (
                 <div key={card} data-tour={`project-widget-${card}`} className="contents">
                   {render(card)}

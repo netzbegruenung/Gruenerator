@@ -101,7 +101,11 @@ const LIVE_SOURCES: Record<Exclude<AdminStatsKind, 'notebooks'>, string> = {
   chats: `SELECT created_at AS ts,
       chat_thread_creation_subtype(created_via, doc_id, thread_type) AS subtype,
       user_id AS owner FROM chat_threads`,
-  chat_messages: `SELECT created_at AS ts, '' AS subtype, user_id AS owner FROM chat_messages WHERE role = 'user'`,
+  // Messages a copied chat brought along do not count again, as in the trigger
+  // (zz_20261224_copied_chat_messages.sql).
+  chat_messages: `SELECT m.created_at AS ts, '' AS subtype, m.user_id AS owner
+      FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id
+      WHERE m.role = 'user' AND NOT chat_message_is_copied(t.created_via, t.created_at, m.created_at)`,
   documents: `SELECT created_at AS ts,
       document_creation_subtype(created_via, document_subtype) AS subtype, created_by AS owner
       FROM collaborative_documents WHERE coalesce(document_subtype, 'docs') <> 'canvas'`,

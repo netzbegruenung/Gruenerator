@@ -37,8 +37,20 @@ export function dueDay(raw: unknown): string | null {
   return match ? match[1] : null;
 }
 
-/** Die offenen, dieser Person zugewiesenen Karten eines geladenen Boards. */
-export function openCardsAssignedTo(board: BoardState, userId: string): MyOpenCard[] {
+/** Leere Zuständigkeit. Ein nackter Name oder ein Agent ist eine Zuweisung. */
+function isUnassigned(raw: unknown): boolean {
+  return typeof raw !== 'string' || ['', '[]', 'null'].includes(raw.trim());
+}
+
+/**
+ * Die offenen, dieser Person zugewiesenen Karten eines geladenen Boards; mit
+ * `includeUnassigned` auch die, für die niemand eingetragen ist.
+ */
+export function openCardsAssignedTo(
+  board: BoardState,
+  userId: string,
+  includeUnassigned = false
+): MyOpenCard[] {
   if (board.boardType === 'whiteboard') return [];
   const doneId = getBoardDoneStatusId(board.fields);
   const cards: MyOpenCard[] = [];
@@ -46,7 +58,11 @@ export function openCardsAssignedTo(board: BoardState, userId: string): MyOpenCa
     if (row.archivedAt) continue;
     const status = row.cells[FIELD_IDS.STATUS];
     if (doneId !== null && status === doneId) continue;
-    if (!boardAssigneeUserIds(row.cells[FIELD_IDS.ASSIGNEE]).includes(userId)) continue;
+    const assignee = row.cells[FIELD_IDS.ASSIGNEE];
+    const mine =
+      boardAssigneeUserIds(assignee).includes(userId) ||
+      (includeUnassigned && isUnassigned(assignee));
+    if (!mine) continue;
     const title = row.cells[FIELD_IDS.TITLE];
     if (typeof title !== 'string' || !title.trim()) continue;
     cards.push({
@@ -73,8 +89,15 @@ export function sortByDue<T extends { dueDate: string | null }>(cards: readonly 
 /**
  * Alle offenen, zugewiesenen Karten über die zuletzt bearbeiteten Boards der
  * Person. Ein Board, das nicht lädt, fehlt — es bricht nicht das Ganze.
+ *
+ * `ownUnassigned`: dazu Karten ohne Zuständige auf Boards, die der Person
+ * gehören. Wer allein arbeitet, weist sich selten selbst zu; auf geteilten
+ * Boards wären es die Aufgaben anderer.
  */
-export async function listMyOpenCards(userId: string): Promise<MyOpenCard[]> {
+export async function listMyOpenCards(
+  userId: string,
+  { ownUnassigned = false }: { ownUnassigned?: boolean } = {}
+): Promise<MyOpenCard[]> {
   const boards = await listUserBoards(userId, MY_OPEN_CARDS_MAX_BOARDS);
   const loaded = await Promise.all(
     boards.map((b) =>
@@ -84,6 +107,8 @@ export async function listMyOpenCards(userId: string): Promise<MyOpenCard[]> {
       })
     )
   );
-  const cards = loaded.flatMap((board) => (board ? openCardsAssignedTo(board, userId) : []));
+  const cards = loaded.flatMap((board, i) =>
+    board ? openCardsAssignedTo(board, userId, ownUnassigned && boards[i].is_own === true) : []
+  );
   return sortByDue(cards);
 }

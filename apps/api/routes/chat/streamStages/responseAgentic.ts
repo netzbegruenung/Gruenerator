@@ -11,6 +11,7 @@ import {
   buildTurnPrompt,
   restoreAttachmentsDroppedWithHistory,
 } from '../../../agents/langgraph/ChatGraph/index.js';
+import { resumableStreams } from '../../../services/chat/resumableStreams.js';
 import { withLangfuseTrace } from '../../../services/telemetry/langfuseTelemetry.js';
 import { streamAgenticResponse } from '../services/agenticLoop/agenticRespondService.js';
 import { applyCompaction, pruneMessages } from '../services/contextPruningService.js';
@@ -53,6 +54,9 @@ export interface AgenticAnswerParams {
   /** Der Stopp-Knopf (`…/streams/:id/cancel`), getrennt von der Decke: ein
    *  Stopp ist ein Abbruch durch den Aufrufer, kein Timeout. */
   cancelSignal?: AbortSignal;
+  /** The turn's stream id — where a waiting message leaves its wrap-up request
+   *  (`…/streams/:id/wrap-up`). Null for a turn without a placeholder row. */
+  streamId: string | null;
 }
 
 export interface AgenticAnswer {
@@ -88,6 +92,7 @@ export async function runAgenticAnswer({
   buildTurnTrace,
   turnSignal,
   cancelSignal,
+  streamId,
 }: AgenticAnswerParams): Promise<AgenticAnswer> {
   // Captured inside withLangfuseTrace so the final `done` event can hand the
   // chat-turn trace id to the client for feedback scoring. undefined when
@@ -170,6 +175,7 @@ export async function runAgenticAnswer({
         // Null heisst nur „nicht vorgelesen" — der Loop liest dann selbst.
         toolHistory: threadToolHistory,
         reqSignal: cancelSignal ? AbortSignal.any([turnSignal, cancelSignal]) : turnSignal,
+        ...(streamId && { wrapUpRequested: () => resumableStreams.wrapUpRequested(streamId) }),
       });
       trace.update({ input: lastUserText, output: result.fullText });
       return result;

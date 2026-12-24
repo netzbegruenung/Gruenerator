@@ -1,9 +1,9 @@
 import { type ProjectToggle } from '@gruenerator/shared/groups';
+import { WidgetCard, WidgetPlacementContext, WidgetNote, WidgetRow } from '@gruenerator/ui';
 import { useContext } from 'react';
 import { PiChatsCircle } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
-import { ProjectCard, WidgetPlacementContext } from '../../ProjectCardHeader';
 import { chatHref, useProjectChats } from '../../projectChats';
 import { ProjectOptionsMenu } from '../settings/ProjectOptionsMenu';
 
@@ -24,7 +24,7 @@ export function ProjectRecentChats({
   const placement = useContext(WidgetPlacementContext);
   const { threads, loaded, isPending, refetch } = useProjectChats(groupId);
   return (
-    <ProjectCard
+    <WidgetCard
       icon={PiChatsCircle}
       title="Chats"
       actions={
@@ -34,37 +34,34 @@ export function ProjectRecentChats({
       }
     >
       {isPending ? (
-        <p className="m-0 text-[15px] text-muted-foreground">Chats werden geladen …</p>
+        <WidgetNote>Chats werden geladen …</WidgetNote>
       ) : !loaded ? (
-        <p className="m-0 text-[15px] text-muted-foreground">
+        <WidgetNote>
           Die Chats konnten nicht geladen werden.{' '}
           <button
             type="button"
             onClick={() => void refetch()}
-            className="cursor-pointer border-none bg-transparent p-0 font-[inherit] text-[15px] text-foreground underline"
+            className="cursor-pointer border-none bg-transparent p-0 font-[inherit] text-widget text-foreground underline"
           >
             Erneut versuchen
           </button>
-        </p>
+        </WidgetNote>
       ) : threads.length === 0 ? (
-        <p className="m-0 text-[15px] text-muted-foreground">Noch keine Chats im Projekt.</p>
+        <WidgetNote>Noch keine Chats im Projekt.</WidgetNote>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {threads.slice(0, SHOWN[placement]).map((t) => (
             <li key={t.id}>
-              <Link
-                to={chatHref(t)}
-                className="-mx-2 flex min-h-11 items-center justify-between gap-md rounded-[12px] px-2 text-foreground no-underline hover:bg-background-alt"
-              >
-                <span className="min-w-0 truncate text-[15px]">
-                  {t.title || 'Neue Unterhaltung'}
-                </span>
-                <span className="shrink-0 text-sm text-muted-foreground">{day(t.updatedAt)}</span>
-              </Link>
+              <WidgetRow asChild className="justify-between">
+                <Link to={chatHref(t)}>
+                  <span className="min-w-0 truncate">{t.title || 'Neue Unterhaltung'}</span>
+                  <span className="shrink-0 text-sm text-muted-foreground">{day(t.updatedAt)}</span>
+                </Link>
+              </WidgetRow>
             </li>
           ))}
         </ul>
       )}
-    </ProjectCard>
+    </WidgetCard>
   );
 }

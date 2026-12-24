@@ -17,7 +17,8 @@ import {
 import { RobotAvatar } from '../../../../components/common/RobotAvatar';
 import SidebarToggle from '../../../../components/layout/SidebarToggle/SidebarToggle';
 import { type GroupMember } from '../../hooks/useGroups';
-import { PROJECT_GUTTER } from '../ProjectCardHeader';
+
+import { PROJECT_GUTTER } from './projectGutter';
 
 /** Kräftiges Grün mit weißer Schrift: 7:1, anders als der Marken-Knopf (4,1:1). */
 const PRIMARY =
@@ -71,7 +72,7 @@ export function ProjectName({ name, onEdit }: { name: string; onEdit: (() => voi
       type="button"
       onClick={onEdit}
       title="Projekt bearbeiten"
-      className="group inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-[14px] border-none bg-transparent px-3 py-0 font-[inherit] text-[length:inherit] text-inherit hover:bg-background-alt"
+      className="group inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-control border-none bg-transparent px-3 py-0 font-[inherit] text-[length:inherit] text-inherit hover:bg-background-alt"
     >
       <span className="min-w-0 max-md:truncate">{name}</span>
       <PiPencilSimple
@@ -95,7 +96,7 @@ function DesktopBar({ name, viewTitle, onBack, people, onAdd, onSearch }: Projec
       {viewTitle ? (
         <>
           <FloatingPill className="max-w-full justify-self-start px-5!">
-            <h1 className="m-0 truncate font-['PT_Sans',Arial,sans-serif] text-base font-normal tracking-normal text-foreground">
+            <h1 className="m-0 truncate font-body text-base font-normal tracking-normal text-foreground">
               {name}
             </h1>
           </FloatingPill>

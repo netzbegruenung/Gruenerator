@@ -1,20 +1,20 @@
-import { Button, DropdownMenuItem } from '@gruenerator/ui';
+import {
+  Button,
+  DropdownMenuItem,
+  overviewAction,
+  OverviewGrid,
+  OverviewIcon,
+  OverviewSection,
+  WidgetNote,
+} from '@gruenerator/ui';
 import { PiMinusCircle, PiNotebook, PiPencilSimple, PiPlus, PiShareNetwork } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
+import { OverviewCard } from '../../../components/common/OverviewCard';
 import { servesPath } from '../../../config/product';
 import { useMarketCards } from '../../agentura/hooks/useMarketCards';
 import { useMyRecipes } from '../../agentura/hooks/useMyRecipes';
 import { sortBy, type MarketItem } from '../../agentura/lib/marketItems';
-
-import {
-  OVERVIEW_ACTION,
-  OverviewCard,
-  OverviewGrid,
-  OverviewIcon,
-  OverviewNote,
-  OverviewSection,
-} from './OverviewCard';
 
 /** Drei Reihen; der Rest auf Wunsch. */
 const SHOWN = 6;
@@ -42,7 +42,7 @@ export function ProjekteRecipesSection() {
       asChild
       variant="ghost"
       size="icon-sm"
-      className={`-mr-2 ${OVERVIEW_ACTION}`}
+      className={`-mr-2 ${overviewAction}`}
       title="Neues Rezept"
     >
       <Link to="/projekte/rezept/neu" aria-label="Neues Rezept">
@@ -99,13 +99,13 @@ export function ProjekteRecipesSection() {
         </OverviewGrid>
       ) : (
         // „Noch keine" nur aus einer bestätigt leeren Liste.
-        <OverviewNote>
+        <WidgetNote>
           {recipes.failed
             ? 'Deine Rezepte konnten nicht geladen werden.'
             : !recipes.settled
               ? 'Rezepte werden geladen…'
               : 'Noch keine Rezepte. Ein Rezept hält fest, wie eine Textsorte gelingt – du kannst es allein nutzen oder in Projekte teilen.'}
-        </OverviewNote>
+        </WidgetNote>
       )}
       {shareDialog}
     </OverviewSection>

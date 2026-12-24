@@ -32,6 +32,7 @@ import { ChatCollaborationProvider } from '../context/ChatCollaborationContext';
 import { ChatSurfaceProvider, createChatSurfaceStore } from '../context/ChatSurfaceContext';
 import { useChatCollaboration } from '../hooks/useChatCollaboration';
 import { useInterruptSignal, useQueueInterruptGuard } from '../hooks/useQueueInterruptGuard';
+import { useQueueWrapUp } from '../hooks/useQueueWrapUp';
 import { GrueneratorAttachmentAdapter } from '../runtime/GrueneratorAttachmentAdapter';
 import {
   createGrueneratorModelAdapter,
@@ -290,6 +291,7 @@ function EditorAssistantHost({
     },
   });
   useQueueInterruptGuard(runtime, interruptSignal);
+  useQueueWrapUp(runtime);
 
   const importedRef = useRef(false);
   useEffect(() => {
