@@ -212,13 +212,13 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
     "title": "Wie erstelle und exportiere ich eine Präsentation?",
     "category": "Guides",
-    "lead": "Erstelle einen Foliensatz mit Sprechernotizen, um ihn vorzutragen oder zu exportieren. Du kannst im Chat mit einem Entwurf beginnen oder im Workplace in der Leiste oben eine neue „Präsentation“ anleg…"
+    "lead": "Erstelle einen Foliensatz mit Sprechernotizen, um ihn vorzutragen oder zu exportieren. Du kannst im Chat mit einem Entwurf beginnen oder im Workplace unter „Dokumente“ eine neue „Präsentation“ anlege…"
   },
   {
     "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
     "title": "Wie bearbeite und exportiere ich eine Tabelle?",
     "category": "Guides",
-    "lead": "Lege eine Tabelle an, prüfe deine Daten und lade sie als Excel-Datei herunter. Du kannst im Workplace in der Leiste oben mit „Tabelle“ anfangen oder im Chat mit einem Entwurf starten. In der App öffn…"
+    "lead": "Lege eine Tabelle an, prüfe deine Daten und lade sie als Excel-Datei herunter. Du kannst im Workplace unter „Dokumente“ mit „Tabelle“ anfangen oder im Chat mit einem Entwurf starten. In der App öffne…"
   },
   {
     "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
@@ -1033,7 +1033,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Sharepic erstellen",
     "anchor": "#sharepic-erstellen",
     "category": "Guides",
-    "text": "Öffne den Chat und nenne Form, Zielgruppe und Kernaussage. Steht dein Beitrag schon im Chat, genügt „Mach daraus ein Karussell mit drei Folien“. Im Browser kannst du das Werkzeug auch mit @sharepic auswählen. Hänge bei Bedarf bis zu vier Fotos über + → Vom Gerät hochladen an. Schreib dazu, wo sie erscheinen sollen. Schicke den Auftrag ab. Prüfe den Entwurf direkt in der Antwort, bei einem Karussell Folie für Folie. Mit einer Vorlage beginnen. Suche unter Vorlagen nach Thema oder Form. Kopie bearbeiten öffnet eine eigene Kopie. Über Im Chat erstellen kannst du den Auftrag vor dem Absenden anpassen. Schlägt der Chat eine Vorlage vor, wähle Mit meinem Text erstellen, um deinen Beitrag einzusetzen. Mit einer leeren Seite beginnen. Öffne das Workplace und wähle ein Format wie Instagram-Beitrag (4:5) oder Instagram-Story (9:16). Füge im Editor Texte, Bilder und Formen hinzu."
+    "text": "Öffne den Chat und nenne Form, Zielgruppe und Kernaussage. Steht dein Beitrag schon im Chat, genügt „Mach daraus ein Karussell mit drei Folien“. Im Browser kannst du das Werkzeug auch mit @sharepic auswählen. Hänge bei Bedarf bis zu vier Fotos über + → Vom Gerät hochladen an. Schreib dazu, wo sie erscheinen sollen. Schicke den Auftrag ab. Prüfe den Entwurf direkt in der Antwort, bei einem Karussell Folie für Folie. Mit einer Vorlage beginnen. Suche unter Vorlagen nach Thema oder Form. Kopie bearbeiten öffnet eine eigene Kopie. Über Im Chat erstellen kannst du den Auftrag vor dem Absenden anpassen. Schlägt der Chat eine Vorlage vor, wähle Mit meinem Text erstellen, um deinen Beitrag einzusetzen. Mit einer leeren Seite beginnen. Öffne das Workplace und wähle unter „Social Media“ ein Format wie Instagram-Beitrag (4:5) oder Instagram-Story (9:16). Füge im Editor Texte, Bilder und Formen hinzu."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -2129,7 +2129,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So geht’s",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Klicke im Workplace in der Leiste oben auf „Board“. Ein neues Board hat schon die Spalten Zu erledigen, In Arbeit und Erledigt. Den Namen änderst du per Doppelklick auf den Titel. Lege für jede Aufgabe über Karte hinzufügen eine Karte an. Ein Klick auf eine Karte öffnet sie. Ergänze eine Beschreibung, unter Zuständig wer sich kümmert und unter Termin bis wann. Ändert sich der Stand, ziehst du die Karte in die passende Spalte."
+    "text": "Klicke im Workplace auf „Planung“ und dann auf „Board“. Ein neues Board hat schon die Spalten Zu erledigen, In Arbeit und Erledigt. Den Namen änderst du per Doppelklick auf den Titel. Lege für jede Aufgabe über Karte hinzufügen eine Karte an. Ein Klick auf eine Karte öffnet sie. Ergänze eine Beschreibung, unter Zuständig wer sich kümmert und unter Termin bis wann. Ändert sich der Stand, ziehst du die Karte in die passende Spalte."
   },
   {
     "url": "/docs/guides/texte-dokumente/board-importieren",
@@ -2201,7 +2201,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dateien einlesen",
     "anchor": "#dateien-einlesen",
     "category": "Guides",
-    "text": "Aus einer Datei wird im Browser ein neues, bearbeitbares Dokument. Klicke im Workplace in der Leiste oben auf „Importieren“. Das geht mit PDF-, Word-, ODT-, PowerPoint-, Text- und Markdown-Dateien. Bei gescannten Seiten wird der Text erkannt. Dateien aus der Grünen Wolke holst du im selben Dialog über „Aus Wolke“."
+    "text": "Aus einer Datei wird im Browser ein neues, bearbeitbares Dokument. Klicke im Workplace neben „Deine Inhalte“ auf „Importieren“. Das geht mit PDF-, Word-, ODT-, PowerPoint-, Text- und Markdown-Dateien. Bei gescannten Seiten wird der Text erkannt. Dateien aus der Grünen Wolke holst du im selben Dialog über „Aus Wolke“."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -2209,7 +2209,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dokument anlegen",
     "anchor": "#dokument-anlegen",
     "category": "Guides",
-    "text": "Öffne den Workplace und klicke in der Leiste oben auf „Dokument“. Daneben legst du Tabellen, Präsentationen und Boards an. Unter „Vorlagen“ findest du Vorlagen, etwa für Protokolle oder Einladungen. In der App findest du Dokumente ebenfalls im Workplace."
+    "text": "Öffne den Workplace und klicke oben auf „Dokument“. Unter „Alle Formate“ legst du auch Tabellen, Präsentationen und Boards an. Unter „Vorlagen“ findest du Vorlagen, etwa für Protokolle oder Einladungen. In der App findest du Dokumente ebenfalls im Workplace."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -2265,7 +2265,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie erstelle und exportiere ich eine Präsentation?",
     "anchor": "",
     "category": "Guides",
-    "text": "Erstelle einen Foliensatz mit Sprechernotizen, um ihn vorzutragen oder zu exportieren. Du kannst im Chat mit einem Entwurf beginnen oder im Workplace in der Leiste oben eine neue „Präsentation“ anlegen. In der App öffnest du deine Präsentation im Workplace."
+    "text": "Erstelle einen Foliensatz mit Sprechernotizen, um ihn vorzutragen oder zu exportieren. Du kannst im Chat mit einem Entwurf beginnen oder im Workplace unter „Dokumente“ eine neue „Präsentation“ anlegen. In der App öffnest du deine Präsentation im Workplace."
   },
   {
     "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
@@ -2329,7 +2329,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie bearbeite und exportiere ich eine Tabelle?",
     "anchor": "",
     "category": "Guides",
-    "text": "Lege eine Tabelle an, prüfe deine Daten und lade sie als Excel-Datei herunter. Du kannst im Workplace in der Leiste oben mit „Tabelle“ anfangen oder im Chat mit einem Entwurf starten. In der App öffnet sich die Tabelle aus dem Workplace im eingebetteten Editor."
+    "text": "Lege eine Tabelle an, prüfe deine Daten und lade sie als Excel-Datei herunter. Du kannst im Workplace unter „Dokumente“ mit „Tabelle“ anfangen oder im Chat mit einem Entwurf starten. In der App öffnet sich die Tabelle aus dem Workplace im eingebetteten Editor."
   },
   {
     "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
