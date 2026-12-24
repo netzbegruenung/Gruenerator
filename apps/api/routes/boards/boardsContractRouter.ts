@@ -20,6 +20,7 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { aiText } from '../../services/ai/generate.js';
+import { ECO_ROUTE } from '../../services/ai/tierRoutes.js';
 import {
   BOARD_GENERATION_PROMPT,
   createBoardDocument,
@@ -264,6 +265,7 @@ export const boardsContractRouter = s.router(boardsContract, {
 
       const generated = await aiText({
         lane: 'board_generation',
+        pinned: ECO_ROUTE,
         system: BOARD_GENERATION_PROMPT,
         prompt: description.trim(),
         temperature: 0.7,
