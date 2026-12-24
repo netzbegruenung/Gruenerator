@@ -13,7 +13,7 @@ export const FRIEND_ACCESS: Record<FriendId, 'admins' | 'alle'> = { social: 'adm
 /** Ohne `email` entscheidet die Adresse aus dem Profil. */
 export interface FriendUser {
   id: string;
-  email?: string | null;
+  email?: string | null | undefined;
 }
 
 export async function canUseFriend(user: FriendUser, friendId: FriendId): Promise<boolean> {
