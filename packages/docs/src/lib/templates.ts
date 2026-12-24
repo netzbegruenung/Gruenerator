@@ -1,3 +1,6 @@
+import { getInstance, resolveInstance } from '@gruenerator/shared/instances';
+import { NEUTRAL_TEMPLATES } from '@gruenerator/shared/neutral-templates';
+
 export type TemplateType =
   | 'blank'
   | 'antrag'
@@ -18,7 +21,7 @@ export interface DocumentTemplate {
   content: string;
 }
 
-export const templates: DocumentTemplate[] = [
+const PARTY_TEMPLATES: DocumentTemplate[] = [
   {
     id: 'blank',
     name: 'Leeres Dokument',
@@ -334,6 +337,15 @@ Maxi Mustermensch<br>
 `,
   },
 ];
+
+// The web build names its instance; the product follows from it.
+const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
+const { product } = getInstance(resolveInstance({ explicitId: env?.VITE_INSTANCE_ID ?? null }));
+
+export const templates: DocumentTemplate[] =
+  product === 'greendesk'
+    ? PARTY_TEMPLATES.map((template) => ({ ...template, ...NEUTRAL_TEMPLATES[template.id] }))
+    : PARTY_TEMPLATES;
 
 export function getTemplateContent(subtype: string): string {
   const template = templates.find((t) => t.id === subtype);

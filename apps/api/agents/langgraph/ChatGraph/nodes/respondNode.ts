@@ -10,6 +10,7 @@
 import { SKILLS, canonicalSkillMention } from '@gruenerator/shared/agents';
 import { type ChatIntentId, isGroundableProse } from '@gruenerator/shared/chat-intents';
 
+import { CURRENT_PRODUCT } from '../../../../config/product.js';
 import { roleAwareDefaultRecipeMention } from '../../../../routes/chat/agents/lvRecipePreference.js';
 import { getPipelineAgent } from '../../../../routes/chat/agents/pipelines/index.js';
 import { isTabelleAuswertenMountable } from '../../../../routes/chat/agents/tabelleAuswertenTool.js';
@@ -62,6 +63,7 @@ import {
   buildProductKnowledgeBlock,
   isProductMetaQuestion,
 } from '../../../../services/chat/productKnowledge.js';
+import { productVoice } from '../../../../services/chat/productVoice.js';
 import { CONTENT_INTEGRITY_ANSWER_RULE } from '../../../../services/contentPolicy.js';
 import { buildDocsPageMap } from '../../../../services/docs/docsIndex.js';
 import { formatProjectDocs } from '../../../../services/groups/projectCollabDocs.js';
@@ -639,8 +641,7 @@ const NOT_VISIBLE_REASON: Record<Exclude<ImageVisibility, 'visible' | 'tool'>, s
   // Unerreichbar — der Block unten steht hinter der Leerprüfung. Der Typ
   // verlangt den Fall, und ein leerer Satz wäre die stillere Lüge.
   none: 'Die Bilder sind NICHT in der Nachricht sichtbar.',
-  vision_off:
-    'Die Bildanalyse ist für diesen Grünerator ausgeschaltet — die Bilder sind NICHT in der Nachricht sichtbar.',
+  vision_off: `Die Bildanalyse ist für diesen ${CURRENT_PRODUCT.partyMembership ? 'Grünerator' : 'Assistenten'} ausgeschaltet — die Bilder sind NICHT in der Nachricht sichtbar.`,
   image_edit:
     'Die Bilder sind NICHT in der Nachricht sichtbar — bei einer Bildbearbeitung bleiben die Rohbytes bewusst draußen.',
 };
@@ -1161,8 +1162,7 @@ function formatLocaleContext(userLocale: string | undefined): string {
 
 Der Nutzer ist in Österreich. Beachte:
 - "Hauptstadt" = Wien, "Parlament" = Nationalrat, "Bundesregierung" = österreichische Bundesregierung
-- "Die Grünen" bezieht sich auf Die Grünen – Die Grüne Alternative (Österreich), nicht auf Bündnis 90/Die Grünen (Deutschland)
-- Verwende österreichische Begriffe wenn passend (z.B. "Landeshauptmann" statt "Ministerpräsident")
+${CURRENT_PRODUCT.partyMembership ? '- "Die Grünen" bezieht sich auf Die Grünen – Die Grüne Alternative (Österreich), nicht auf Bündnis 90/Die Grünen (Deutschland)\n' : ''}- Verwende österreichische Begriffe wenn passend (z.B. "Landeshauptmann" statt "Ministerpräsident")
 - Politische Referenzen beziehen sich auf österreichische Politik, sofern nicht anders angegeben`;
   }
   return '';
@@ -1186,7 +1186,7 @@ function formatPlatformContext(platform: string | undefined): string {
 
 ## PLATTFORMKONTEXT: APP
 
-Der*die Nutzer*in schreibt aus der Grünerator-App (Mobil). Dort sind einige Funktionen nicht verfügbar:
+Der*die Nutzer*in schreibt aus der ${CURRENT_PRODUCT.name}-App (Mobil). Dort sind einige Funktionen nicht verfügbar:
 - PDF-Formulare ausfüllen geht auch hier; die fertige Datei wird über „Teilen" bereitgestellt (keinen Link ausgeben)
 - Excel-/CSV-Vorlagen ausfüllen geht NICHT in der App (dafür braucht es den Browser-Interpreter der Web-Version)
 - Wenn danach gefragt wird: kurz erklären, dass das in der App noch nicht geht, und auf die Web-Version verweisen
@@ -1314,7 +1314,7 @@ const ARTIFACT_GUIDANCE = `\nDer*die Nutzer*in möchte ein darstellbares Artefak
 Regeln:
 - Nur EIN Code-Block, vollständig und eigenständig lauffähig.
 - Keine externen CSS-/JS-/Bild-Links und keine Netzwerkzugriffe (\`fetch\`, \`XHR\`, externe \`<img src="https://...">\`) — die Sandbox blockiert sie ohnehin. Nur Inline-\`<style>\`/\`<script>\` und \`data:\`-Bilder funktionieren.
-- Nutze wo passend die Grünen-Markenfarbe (#005538) und klares, barrierearmes Layout.`;
+- Nutze ${CURRENT_PRODUCT.partyMembership ? 'wo passend die Grünen-Markenfarbe (#005538) und ' : ''}klares, barrierearmes Layout.`;
 
 // Compute guidance is state-aware (mirrors image/image_edit): when a
 // deterministic result exists it is ALSO rendered as a card, so the model must
@@ -1386,8 +1386,7 @@ const DIRECT_HONESTY_NOTE = `\nWICHTIG: In diesem Turn wurde NICHTS recherchiert
  * The last sentence is the point. A ban alone leaves the user with a refusal
  * and no door; the product HAS a door, and it is one sentence wide.
  */
-const NO_HANDMADE_FILE_NOTE =
-  '\nDu kannst eine Datei nicht selbst in die Antwort schreiben. Gib deshalb NIEMALS einen `data:`-Block, Base64, einen Datei-Inhalt zum Selbst-Abspeichern oder einen ausgedachten Pfad/Link (`/office/…`, `/docs/…`) aus — nichts davon ergibt eine Datei, die sich öffnen lässt. Präsentationen, Dokumente, Tabellen und PDFs entstehen im Grünerator ausschließlich über die Erstellungsfunktion und erscheinen dann als Karte im Chat. Fehlt sie hier, sag das offen und biete an, sie anzulegen — als eine Frage am Schluss, die die Art nennt (z. B. „Soll ich daraus eine Präsentation machen?"). Will jemand nur deine Antwort als Datei (Text, Markdown, Word, PDF, eine Tabelle darin als CSV), schreibe den Inhalt als Antwort und sag, dass er sich über das Dokument-Menü unter der Antwort herunterladen lässt — nicht, dass das nicht geht.';
+const NO_HANDMADE_FILE_NOTE = `\nDu kannst eine Datei nicht selbst in die Antwort schreiben. Gib deshalb NIEMALS einen \`data:\`-Block, Base64, einen Datei-Inhalt zum Selbst-Abspeichern oder einen ausgedachten Pfad/Link (\`/office/…\`, \`/docs/…\`) aus — nichts davon ergibt eine Datei, die sich öffnen lässt. Präsentationen, Dokumente, Tabellen und PDFs entstehen ${CURRENT_PRODUCT.partyMembership ? 'im Grünerator' : `bei ${CURRENT_PRODUCT.name}`} ausschließlich über die Erstellungsfunktion und erscheinen dann als Karte im Chat. Fehlt sie hier, sag das offen und biete an, sie anzulegen — als eine Frage am Schluss, die die Art nennt (z. B. „Soll ich daraus eine Präsentation machen?"). Will jemand nur deine Antwort als Datei (Text, Markdown, Word, PDF, eine Tabelle darin als CSV), schreibe den Inhalt als Antwort und sag, dass er sich über das Dokument-Menü unter der Antwort herunterladen lässt — nicht, dass das nicht geht.`;
 
 // Same turn-outcome honesty, minus the citation ban: on a carried-source turn
 // the sources ARE real, persisted and chip-backed, so [N] is not a lie — only
@@ -1424,7 +1423,7 @@ function getForbiddenActionNote(state: ChatGraphState): string {
   const family = state.forbiddenArtifactAction;
   if (!family) return '';
   const noun = ARTIFACT_NOUN[family];
-  return `\nWICHTIG: Diese Nachricht verlangt „${noun}" und untersagt im selben Zug, so etwas anzulegen. Der Grünerator hält sich an das Verbot — in diesem Turn wurde KEIN Artefakt erstellt, und es wird auch keins erscheinen. Sag das in einem Satz, bevor du inhaltlich lieferst, und schreibe den Inhalt danach direkt in den Chat.`;
+  return `\nWICHTIG: Diese Nachricht verlangt „${noun}" und untersagt im selben Zug, so etwas anzulegen. ${CURRENT_PRODUCT.partyMembership ? 'Der Grünerator' : CURRENT_PRODUCT.name} hält sich an das Verbot — in diesem Turn wurde KEIN Artefakt erstellt, und es wird auch keins erscheinen. Sag das in einem Satz, bevor du inhaltlich lieferst, und schreibe den Inhalt danach direkt in den Chat.`;
 }
 
 const SEARCH_GUIDANCE =
@@ -1530,8 +1529,7 @@ function geltungsstandNote(state: ChatGraphState): string {
  * Gemma 4 and, less often, Mistral Medium), which is why it belongs in the
  * prompt rather than in the model choice.
  */
-const ARTEFACT_CAPABILITY_NOTE =
-  '\nWICHTIG: Der Grünerator legt Dokumente selbst an, ändert und teilt sie — das passiert automatisch, direkt nachdem du geantwortet hast. Behaupte deshalb NIEMALS, du könntest keine Dokumente oder Dateien erstellen, speichern oder teilen, und verweise NICHT auf Kopieren/Einfügen, ein Dateisystem oder einen Umweg über ein anderes Menü.';
+const ARTEFACT_CAPABILITY_NOTE = `\nWICHTIG: ${CURRENT_PRODUCT.partyMembership ? 'Der Grünerator' : CURRENT_PRODUCT.name} legt Dokumente selbst an, ändert und teilt sie — das passiert automatisch, direkt nachdem du geantwortet hast. Behaupte deshalb NIEMALS, du könntest keine Dokumente oder Dateien erstellen, speichern oder teilen, und verweise NICHT auf Kopieren/Einfügen, ein Dateisystem oder einen Umweg über ein anderes Menü.`;
 
 /**
  * save_as_doc / share_doc / modify_board: the answer text is NOT the artefact.
@@ -2233,7 +2231,7 @@ async function buildPromptBlockContext(state: ChatGraphState, opts: SystemMessag
     citationInstruction = `
 5. Du hast genau ${sourceCount} Quelle(n). Verwende NUR [1] bis [${sourceCount}] als Quellenverweise. Höhere Nummern existieren NICHT.
 6. Zitiere 1-2 Quellen pro Kernaussage — nicht jeder Satz braucht eine Referenz.
-7. Setze die Referenz direkt nach der Aussage, z.B.: "Die Grünen fordern ein Tempolimit [1]." Stützen mehrere Quellen dieselbe Aussage, fasse sie in EINER Klammer zusammen: [1, 3].
+7. Setze die Referenz direkt nach der Aussage, z.B.: "${productVoice(CURRENT_PRODUCT, 'de-DE').citationExample}" Stützen mehrere Quellen dieselbe Aussage, fasse sie in EINER Klammer zusammen: [1, 3].
 8. Erfinde KEINE zusätzlichen Quellen oder Quellenverweise über [${sourceCount}] hinaus.
 9. ${SOURCE_HEDGING_RULE}
 10. ${sourceLinkRule(agentConfig.inlineSourceLinks)}`;

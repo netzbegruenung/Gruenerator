@@ -25,6 +25,7 @@ import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
 import { isUserNotebookId } from '../../../config/notebookCollectionMap.js';
+import { CURRENT_PRODUCT } from '../../../config/product.js';
 import { NotebookQdrantHelper } from '../../../database/services/NotebookQdrantHelper.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
 import { getQdrantInstance } from '../../../database/services/QdrantService/index.js';
@@ -641,7 +642,7 @@ NUTZE FÜR: Quellen ordnen nach Relevanz, Treffern, Datum, Länge, Seiten (rank)
 NUTZE FÜR: ein Zitat prüfen (zitat) oder Belege für eine Behauptung finden (claim) (cite).
 exhaustive=false: nicht alles gelesen — Zahlen nie als Gesamtzahl nennen.
 
-NICHT für: Notebooks auflisten/anlegen/teilen (dafür 'notebooks'), die grüne Inhaltsdatenbank (dafür 'gruenerator_search').
+NICHT für: Notebooks auflisten/anlegen/teilen (dafür 'notebooks')${CURRENT_PRODUCT.partyMembership ? ", die grüne Inhaltsdatenbank (dafür 'gruenerator_search')" : ''}.
 
 NUTZE FÜR (direkt, umkehrbar): Quellen aus dem Notebook entfernen (remove — sie bleiben in der Bibliothek), in ein anderes Notebook verschieben oder kopieren (move/copy mit targetNotebookId), eigene Uploads umbenennen (rename) oder verschlagworten (tag), eine Notiz anlegen (add_note) und EINE Webseite importieren (add_url — eine Seite, keine ganze Website; erzeugt Einbettungen, kostet).
 

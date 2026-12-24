@@ -334,6 +334,12 @@
       "import": "./dist/instances/index.js",
       "default": "./dist/instances/index.js"
     },
+    "./neutral-templates": {
+      "development": "./src/neutral-templates/index.ts",
+      "types": "./src/neutral-templates/index.ts",
+      "import": "./dist/neutral-templates/index.js",
+      "default": "./dist/neutral-templates/index.js"
+    },
     "./products": {
       "development": "./src/products/index.ts",
       "types": "./src/products/index.ts",
