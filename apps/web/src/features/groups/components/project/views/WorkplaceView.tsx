@@ -7,8 +7,8 @@ import {
 import { cn, useIsMobile } from '@gruenerator/ui';
 import { type ReactNode } from 'react';
 
-import { PROJECT_GUTTER } from '../../ProjectCardHeader';
 import { WorkplaceTile } from '../../WorkplaceTile';
+import { PROJECT_GUTTER } from '../projectGutter';
 
 interface WorkplaceViewProps {
   items: readonly GroupFeedItem[];
@@ -30,7 +30,7 @@ export function WorkplaceView({ items, filter, onFilter, action }: WorkplaceView
         <div
           role="group"
           aria-label="Filter"
-          className="flex gap-2 max-md:w-full max-md:gap-0 max-md:rounded-[14px] max-md:bg-secondary-50 max-md:p-[3px] dark:max-md:bg-grey-800"
+          className="flex gap-2 max-md:w-full max-md:gap-0 max-md:rounded-control max-md:bg-secondary-50 max-md:p-[3px] dark:max-md:bg-grey-800"
         >
           {WORKPLACE_FILTERS.map((f) => {
             const on = f.id === filter;

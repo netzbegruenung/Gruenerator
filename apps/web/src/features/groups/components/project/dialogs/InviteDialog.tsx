@@ -1,12 +1,10 @@
 import { useRegenerateJoinToken } from '@gruenerator/shared/groups';
-import { Button, Dialog, DialogFooter, useAnnouncement } from '@gruenerator/ui';
+import { Button, Dialog, DialogFooter, DialogFrame, useAnnouncement } from '@gruenerator/ui';
 import { useState } from 'react';
 import { HiOutlineLink, HiX } from 'react-icons/hi';
 
 import { useInviteToGroup } from '../../../hooks/useGroups';
 import { useProject } from '../ProjectContext';
-
-import { ProjectDialogFrame } from './ProjectDialogFrame';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -92,7 +90,7 @@ export function InviteDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <ProjectDialogFrame
+      <DialogFrame
         title="Einladen"
         description="Eingeladene erhalten eine E-Mail mit einem Beitrittslink zu diesem Projekt."
         className="sm:max-w-[28rem]"
@@ -183,7 +181,7 @@ export function InviteDialog({
             {inviteToGroup.isPending ? 'Wird gesendet...' : 'Einladen'}
           </Button>
         </DialogFooter>
-      </ProjectDialogFrame>
+      </DialogFrame>
     </Dialog>
   );
 }

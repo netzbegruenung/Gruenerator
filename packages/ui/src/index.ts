@@ -256,6 +256,32 @@ export { PreviewImage, type PreviewImageProps } from './components/preview-image
 export { FeatureCard, type FeatureCardProps } from './components/feature-card';
 export { InteractiveCard, interactiveCardControl } from './components/interactive-card';
 export {
+  WidgetCard,
+  WidgetCardHeader,
+  WidgetListRow,
+  WidgetNote,
+  WidgetPlacementContext,
+  WidgetRow,
+  WidgetSummaryRow,
+  widgetAction,
+  widgetFrame,
+  widgetListFrame,
+  widgetPadding,
+  widgetRowVariants,
+  widgetTitle,
+  type WidgetPlacement,
+} from './components/widget-card';
+export {
+  OverviewCard,
+  OverviewGrid,
+  OverviewIcon,
+  OverviewSection,
+  overviewAction,
+  type OverviewCardProps,
+} from './components/overview-card';
+export { DialogFrame } from './components/dialog-frame';
+export { AdvancedSettings, SettingRow } from './components/setting-row';
+export {
   ShowcaseCard,
   ShowcaseCardIcons,
   ShowcaseCardImage,

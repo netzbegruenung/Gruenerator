@@ -1,7 +1,7 @@
 import { cn, LoadingSection, useIsMobile } from '@gruenerator/ui';
 import { lazy, Suspense, useState } from 'react';
 
-import { PROJECT_GUTTER } from '../../ProjectCardHeader';
+import { PROJECT_GUTTER } from '../projectGutter';
 
 const EmbeddedBoard = lazy(() =>
   import('../../../../boards/BoardPage').then((m) => ({ default: m.EmbeddedBoard }))
