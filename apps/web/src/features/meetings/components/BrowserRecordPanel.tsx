@@ -1,6 +1,6 @@
 import { useConfirm } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useState, type Ref } from 'react';
 
 import { useAuthStore } from '../../../stores/authStore';
 import { useBrowserRecorder } from '../recorder/browserRecorder';
@@ -11,15 +11,19 @@ import { Consent } from './Consent';
 import { ErrorText } from './ErrorText';
 import { RecordingClock } from './RecordingClock';
 
-export function BrowserRecordPanel({ onClose }: { onClose: () => void }) {
+export function BrowserRecordPanel({
+  consentRef,
+  onClose,
+}: {
+  consentRef: Ref<HTMLButtonElement>;
+  onClose: () => void;
+}) {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
   const userId = useAuthStore((store) => store.user?.id ?? null);
   const { phase, seconds, error, start, stop, discard } = useBrowserRecorder();
   const [hasConsent, setHasConsent] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
-  const consentRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => consentRef.current?.focus(), []);
 
   if (phase === 'recording') {
     const finish = async () => {

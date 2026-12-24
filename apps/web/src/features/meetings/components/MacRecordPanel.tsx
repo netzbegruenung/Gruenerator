@@ -1,6 +1,6 @@
 import { MAX_PROTOKOLL_NOTES_CHARS } from '@gruenerator/contracts';
 import { Switch, Textarea } from '@gruenerator/ui';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useState, type Ref } from 'react';
 import { PiCopy, PiPause, PiPlay } from 'react-icons/pi';
 
 import { meetingError } from '../../desktop/meetingBridge';
@@ -42,22 +42,22 @@ function Level({ label, value }: { label: string; value: number }) {
 
 /** Before the start: consent, the notice for the others, and the two settings. */
 function Ready({
+  consentRef,
   onStart,
   isWorking,
   onClose,
 }: {
+  consentRef: Ref<HTMLButtonElement>;
   onStart: () => void;
   isWorking: boolean;
   onClose: () => void;
 }) {
   const shortcutId = useId();
   const callsId = useId();
-  const consentRef = useRef<HTMLButtonElement>(null);
   const [hasConsent, setHasConsent] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
   const shortcutError = useMeetingStore((store) => store.shortcutError);
   const { isShortcutOn, setShortcutOn, asksInCalls, setAsksInCalls } = useMeetingSettingsStore();
-  useEffect(() => consentRef.current?.focus(), []);
 
   const copyNotice = async () => {
     await navigator.clipboard.writeText(NOTICE);
@@ -109,7 +109,13 @@ function Ready({
  * The recorder of the Mac app. Rust owns the recording, this only shows it;
  * `MeetingIndicator` sends it off once it has ended.
  */
-export function MacRecordPanel({ onClose }: { onClose: () => void }) {
+export function MacRecordPanel({
+  consentRef,
+  onClose,
+}: {
+  consentRef: Ref<HTMLButtonElement>;
+  onClose: () => void;
+}) {
   const notesId = useId();
   const notesHintId = useId();
   const [isWorking, setIsWorking] = useState(false);
@@ -146,7 +152,12 @@ export function MacRecordPanel({ onClose }: { onClose: () => void }) {
     return (
       <>
         {alert}
-        <Ready isWorking={isWorking} onStart={() => void run(start)} onClose={onClose} />
+        <Ready
+          consentRef={consentRef}
+          isWorking={isWorking}
+          onStart={() => void run(start)}
+          onClose={onClose}
+        />
       </>
     );
   }

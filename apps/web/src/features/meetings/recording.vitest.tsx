@@ -195,6 +195,7 @@ describe('recording in the browser', () => {
     await user.click(await consent());
     expect(await button('Starten')).toBeEnabled();
     await user.click(await button('Abbrechen'));
+    await waitFor(async () => expect(await button('Aufnehmen')).toHaveFocus());
     await user.click(await button('Aufnehmen'));
     expect(await consent()).not.toBeChecked();
     expect(FakeMediaRecorder.last?.state).not.toBe('recording');

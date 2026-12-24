@@ -28,7 +28,7 @@ function MeetingsPage() {
   useAnnouncement(search && meetings ? `${meetings.length} Treffer` : '');
 
   return (
-    <PageContainer maxWidth="md" bgClassName="bg-background" className="max-md:pb-32">
+    <PageContainer maxWidth="md" bgClassName="bg-background" className="max-md:pt-14 max-md:pb-32">
       <header className="mb-4 flex items-center gap-2">
         <h1 className="m-0 mr-auto text-[32px] leading-tight font-bold max-md:text-[28px]">
           Meetings

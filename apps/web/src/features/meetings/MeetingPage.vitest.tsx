@@ -251,12 +251,14 @@ describe('the meeting page', () => {
     await user.click(await item('Umbenennen'));
     const name = await screen.findByRole('textbox', { name: 'Name' });
     expect(name).toHaveValue('Fraktionssitzung');
-    await user.clear(name);
-    await user.type(name, 'Haushaltsrunde{Enter}');
+    // Typing right away replaces the old name.
+    expect(name).toHaveFocus();
+    await user.keyboard('Haushaltsrunde{Enter}');
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Haushaltsrunde')
     );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(async () => expect(await button('Mehr')).toHaveFocus());
   });
 
   it('asks before it goes to the Papierkorb, then shows the list', async () => {

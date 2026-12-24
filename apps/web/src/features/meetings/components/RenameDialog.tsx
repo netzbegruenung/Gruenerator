@@ -1,6 +1,6 @@
 import { MEETING_TITLE_MAX, type Meeting } from '@gruenerator/contracts';
 import { Dialog, DialogFrame } from '@gruenerator/ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { messageOf, useRenameMeeting } from '../useMeetings';
 
@@ -10,9 +10,10 @@ import { ErrorText } from './ErrorText';
 export function RenameDialog({ meeting, onClose }: { meeting: Meeting; onClose: () => void }) {
   const [title, setTitle] = useState(meeting.title);
   const rename = useRenameMeeting(meeting.id);
+  const nameRef = useRef<HTMLInputElement>(null);
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <DialogFrame title="Meeting umbenennen" className="sm:max-w-[440px]">
+      <DialogFrame title="Meeting umbenennen" className="sm:max-w-[440px]" initialFocus={nameRef}>
         <form
           className="flex flex-col gap-4"
           onSubmit={(event) => {
@@ -23,6 +24,8 @@ export function RenameDialog({ meeting, onClose }: { meeting: Meeting; onClose: 
           <label className="flex flex-col gap-1">
             Name
             <input
+              ref={nameRef}
+              onFocus={(event) => event.target.select()}
               type="text"
               value={title}
               maxLength={MEETING_TITLE_MAX}

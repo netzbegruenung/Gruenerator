@@ -135,7 +135,7 @@ export function MeetingHeader(props: MeetingHeaderProps) {
   }
 
   return (
-    <header className="pointer-events-none sticky top-0 z-20 grid grid-cols-[minmax(0,1fr)_minmax(200px,520px)_minmax(0,1fr)] items-center gap-2.5 py-4 *:pointer-events-auto [.desktop-layout_&]:top-[var(--titlebar-height)]">
+    <header className="pointer-events-none sticky top-0 z-20 grid grid-cols-[minmax(0,1fr)_minmax(180px,240px)_auto] lg:grid-cols-[minmax(0,1fr)_minmax(200px,520px)_minmax(0,1fr)] items-center gap-2.5 py-4 *:pointer-events-auto [.desktop-layout_&]:top-[var(--titlebar-height)]">
       <FloatingPill className="h-[52px]! max-w-full justify-self-start rounded-full! pr-5! pl-1!">
         <BackLink />
         <div className="min-w-0">
