@@ -29,3 +29,9 @@ export {
   type TtsVoiceReading,
 } from './ttsVoices.js';
 export { NOTIFICATION_LEVEL_OPTIONS, type NotificationLevelOption } from './notificationLevels.js';
+export {
+  FRIEND_WEEKDAYS,
+  friendStatus,
+  friendWeekdaysLabel,
+  toggleFriendWeekday,
+} from './friendSettingsText.js';

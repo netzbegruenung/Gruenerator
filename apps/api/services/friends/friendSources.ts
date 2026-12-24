@@ -67,6 +67,12 @@ async function folderOptions(root: CloudRoot): Promise<FolderOption[]> {
 
 const folderKey = (f: FriendCloudFolder) => `${f.connectionId}|${f.path}`;
 
+export async function hasConnectedCalendar(userId: string): Promise<boolean> {
+  return (await ConnectionService.listConnections(userId)).some(
+    (c) => c.connected && FRIEND_CALENDAR_PROVIDERS.some((p) => p === c.provider)
+  );
+}
+
 export async function listFriendSources(
   userId: string,
   chosen: readonly FriendCloudFolder[]
@@ -81,11 +87,7 @@ export async function listFriendSources(
       );
       return lists.flat();
     }),
-    safe('calendars', false, async () =>
-      (await ConnectionService.listConnections(userId)).some(
-        (c) => c.connected && FRIEND_CALENDAR_PROVIDERS.some((p) => p === c.provider)
-      )
-    ),
+    safe('calendars', false, () => hasConnectedCalendar(userId)),
     safe<FriendSources['connectors']>('connectors', [], async () =>
       (await McpServerRegistry.list(userId))
         .filter((server) => server.enabled)

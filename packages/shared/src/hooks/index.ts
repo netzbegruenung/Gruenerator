@@ -18,5 +18,5 @@ export {
   friendStatus,
   friendWeekdaysLabel,
   toggleFriendWeekday,
-} from './friendSettingsText.js';
+} from '../settings/friendSettingsText.js';
 export { useFriends } from './useFriends.js';

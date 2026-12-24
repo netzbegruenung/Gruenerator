@@ -57,6 +57,15 @@ export type FriendRunResult = FriendRunResponse & { shared: boolean };
 
 // ── Ledger ──────────────────────────────────────────────────────────────────
 
+/** Ob es für diesen Tag schon einen Lauf gibt, gleich mit welchem Ausgang. */
+export async function hasRun(userId: string, friendId: FriendId, day: string): Promise<boolean> {
+  const rows = (await getPostgresInstance().query(
+    `SELECT 1 FROM friend_runs WHERE user_id = $1 AND friend_id = $2 AND day = $3`,
+    [userId, friendId, day]
+  )) as unknown[];
+  return rows.length > 0;
+}
+
 /** Den Lauf von heute beanspruchen; gibt die Nummer dieses Versuchs zurück, sonst null. */
 export async function claim(
   userId: string,

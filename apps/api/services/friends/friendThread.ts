@@ -35,7 +35,7 @@ const DEFAULT_AGENT = 'gruenerator-universal';
 
 /** Steht nur da, solange Groalas Tagesbriefing aus ist. */
 const BRIEFING_OFFER =
-  'Wenn du magst, schreibe ich dir morgens ein Tagesbriefing: was auf deinen Boards fällig ist und was gerade los ist. Einschalten kannst du es in den Einstellungen unter „Friends“.';
+  'Wenn du magst, schreibe ich dir morgens ein Tagesbriefing: was auf deinen Boards fällig ist und was gerade los ist. Sag einfach „Schalte das Tagesbriefing ein“ oder schalte es in den Einstellungen unter „Friends“ ein.';
 
 export interface FriendThread {
   threadId: string;

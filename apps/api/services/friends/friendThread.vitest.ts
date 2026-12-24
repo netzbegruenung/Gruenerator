@@ -52,6 +52,8 @@ describe('Groalas Begrüßung', () => {
     const off = await greeting();
     expect(off).toContain('Ich bin Groala');
     expect(off).toContain('Tagesbriefing');
+    expect(off).toContain('„Schalte das Tagesbriefing ein“');
+    expect(off).toContain('Einstellungen unter „Friends“');
     answer({ briefing: true });
     const on = await greeting();
     expect(on).toContain('Ich bin Groala');
