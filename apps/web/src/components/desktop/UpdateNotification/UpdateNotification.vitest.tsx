@@ -58,3 +58,22 @@ describe('UpdateNotification for a new frontend', () => {
     expect(screen.queryByRole('button', { name: 'Neu laden' })).toBeNull();
   });
 });
+
+describe('UpdateNotification for an app update', () => {
+  beforeEach(() => store.reset());
+
+  it('shows the progress only of a download someone asked for', () => {
+    useDesktopUpdateStore.setState({ status: 'downloading', isBackgroundUpdate: true });
+    render(<UpdateNotification />);
+    expect(screen.queryByText(/Update wird heruntergeladen/)).toBeNull();
+
+    act(() => useDesktopUpdateStore.setState({ isBackgroundUpdate: false }));
+    expect(screen.getByText(/Update wird heruntergeladen/)).toBeVisible();
+  });
+
+  it('offers a background download once it is ready', () => {
+    useDesktopUpdateStore.setState({ status: 'ready', isBackgroundUpdate: true });
+    render(<UpdateNotification />);
+    expect(screen.getByRole('button', { name: 'Jetzt neu starten' })).toBeVisible();
+  });
+});

@@ -116,7 +116,12 @@ export async function downloadUpdate(): Promise<boolean> {
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Download failed';
     console.error('[Updater] Download failed:', errorMessage);
-    store.setError(errorMessage);
+    // Read now: someone may have asked for updates while this was downloading.
+    if (useDesktopUpdateStore.getState().isBackgroundUpdate) {
+      store.setStatus('idle');
+    } else {
+      store.setError(errorMessage);
+    }
     return false;
   }
 }
@@ -156,9 +161,11 @@ export async function installUpdate(): Promise<void> {
 }
 
 /**
- * Check and download update automatically (fire-and-forget)
+ * Check and download update automatically (fire-and-forget). Shows nothing until
+ * the update is ready; a failure is retried at the next check.
  */
 export async function checkAndDownloadUpdate(): Promise<void> {
+  useDesktopUpdateStore.setState({ isBackgroundUpdate: true });
   const hasUpdate = await checkForUpdates(true);
   if (hasUpdate) {
     await downloadUpdate();
@@ -209,7 +216,7 @@ export async function manualCheckForUpdates(): Promise<void> {
 
   // Already under way: show the banner again instead of starting a second download.
   if (['downloading', 'ready', 'installing'].includes(store.status)) {
-    useDesktopUpdateStore.setState({ isUpdateDismissed: false });
+    useDesktopUpdateStore.setState({ isUpdateDismissed: false, isBackgroundUpdate: false });
     return;
   }
 
