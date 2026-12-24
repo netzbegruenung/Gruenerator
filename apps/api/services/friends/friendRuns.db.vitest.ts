@@ -14,6 +14,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import { runMigrations } from '../../database/services/PostgresService/migrations.js';
 
+import type { FriendPost } from './friendRun.types.js';
+
 const url = process.env.MIGRATIONS_TEST_DATABASE_URL;
 let pool: pg.Pool;
 
@@ -50,7 +52,9 @@ vi.mock('../chat/threadRunLock.js', () => ({
   acquireThreadRun: vi.fn(async () => ({ release: async () => {} })),
 }));
 
-const { appendMessage, claim, MAX_ATTEMPTS } = await import('./proactiveRun.js');
+const { appendMessage } = await import('./proactiveRun.js');
+const { claim, MAX_ATTEMPTS } = await import('./friendLedger.js');
+const { logFriendSharepic } = await import('./friendSharepicLog.js');
 const { dueCandidates } = await import('./friendWorker.js');
 const { getFriendPrefs, updateFriendPrefs, FRIEND_PREF_DEFAULTS } =
   await import('./friendPrefs.js');
@@ -171,20 +175,10 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
 
   it('marks the run posted together with the message', async () => {
     await claim(USER, 'social', DAY, false);
-    const messageId = await appendMessage(
-      threadId,
-      USER,
-      'social',
-      null,
-      'Hallo',
-      ['https://x/a'],
-      {
-        day: DAY,
-        reason: 'Anlass',
-        seen: ['https://x/a', 'https://x/b'],
-        ...TRAITS,
-      }
-    );
+    const messageId = await appendMessage({
+      ...target(),
+      post: post({ refs: ['https://x/a'], seen: ['https://x/a', 'https://x/b'] }),
+    });
     const run = await pool.query(
       `SELECT outcome, message_id::text AS message_id, seen FROM friend_runs
        WHERE user_id = $1 AND day = $2`,
@@ -201,11 +195,9 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
   it('leaves no message behind when the ledger cannot be written', async () => {
     await claim(USER, 'social', DAY, false);
     await expect(
-      appendMessage(threadId, USER, 'social', null, 'Hallo', [], {
-        day: 'kein-datum',
-        reason: 'Anlass',
-        seen: [],
-        ...TRAITS,
+      appendMessage({
+        ...target('kein-datum'),
+        post: post(),
       })
     ).rejects.toThrow();
     expect(await messageCount()).toBe(0);
@@ -230,33 +222,21 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
         },
       },
     } satisfies SharepicVariant;
+    const logSharepic = (day: string) => (client: pg.PoolClient) =>
+      logFriendSharepic(client, { userId: USER, friendId: 'social', day }, variant);
     await claim(USER, 'social', DAY, false);
     await expect(
-      appendMessage(
-        threadId,
-        USER,
-        'social',
-        null,
-        'Hallo',
-        [],
-        { day: 'kein-datum', reason: 'A', seen: [], ...TRAITS },
-        null,
-        variant
-      )
+      appendMessage({
+        ...target('kein-datum'),
+        post: post({ onInsert: logSharepic('kein-datum') }),
+      })
     ).rejects.toThrow();
     expect((await pool.query(`SELECT 1 FROM friend_sharepics`)).rows).toHaveLength(0);
 
-    await appendMessage(
-      threadId,
-      USER,
-      'social',
-      null,
-      'Hallo',
-      [],
-      { day: DAY, reason: 'A', seen: [], ...TRAITS },
-      null,
-      variant
-    );
+    await appendMessage({
+      ...target(),
+      post: post({ onInsert: logSharepic(DAY) }),
+    });
     const rows = (await pool.query(`SELECT variant_id, text FROM friend_sharepics`)).rows;
     expect(rows).toEqual([{ variant_id: 'sv1', text: 'Busse statt Stau' }]);
   });
@@ -268,11 +248,9 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
     );
     await claim(USER, 'social', DAY, false);
     expect(
-      await appendMessage(threadId, USER, 'social', null, 'Hallo', [], {
-        day: DAY,
-        reason: 'Anlass',
-        seen: [],
-        ...TRAITS,
+      await appendMessage({
+        ...target(),
+        post: post(),
       })
     ).toBeNull();
     expect(await messageCount()).toBe(1);
@@ -321,6 +299,25 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
     );
     expect((await dueCandidates(DAY, 14)).some((row) => row.user_id === USER)).toBe(true);
   });
+});
+/** Wohin `appendMessage` schreibt: der Thread des Tests. */
+const target = (day = DAY) => ({
+  thread: { threadId, slugSuffix: 's', threadTitle: 'S' },
+  userId: USER,
+  friendId: 'social' as const,
+  day,
+});
+/** Eine Nachricht des Friends, die den Thread leer vorgefunden hat. */
+const post = (over: Partial<FriendPost> = {}): FriendPost => ({
+  outcome: 'posted',
+  reason: 'Anlass',
+  content: 'Hallo',
+  refs: [],
+  seen: [],
+  expectedLast: null,
+  traits: TRAITS,
+  notice: { type: 'friend_message', title: 'S', body: 'Hallo', push: false, mail: null },
+  ...over,
 });
 /** Merkmale eines Vorschlags, die diese Tests nicht prüfen. */
 const TRAITS = {

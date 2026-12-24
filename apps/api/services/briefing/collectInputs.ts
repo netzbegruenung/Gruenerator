@@ -4,13 +4,14 @@
  * nur ihren Abschnitt kostet und nicht das Briefing.
  */
 import { LANDESVERBAENDE, landesverbandIdsForRoles } from '@gruenerator/shared/agents';
-import { type UserRole, mdbOfficeContext } from '@gruenerator/shared/roles';
+import { type UserRole } from '@gruenerator/shared/roles';
 
 import { getCollectionDefaultFilter } from '../../config/systemCollectionsConfig.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
 import { listMyOpenCards, type MyOpenCard } from '../boards/myOpenCards.js';
 import { NOT_VORLAGE_SNAPSHOT } from '../canvas/canvasRepository.js';
+import { roleContextLine, type FriendProfile } from '../friends/friendProfile.js';
 import { getRecentLvArticlesFor } from '../monitor/ContentSyncEventsService.js';
 
 import { getLagebild } from './lagebild.js';
@@ -35,57 +36,13 @@ const LV_NEWS_DAYS = 3;
 const LV_NEWS_LIMIT = 2;
 const PARTY_NEWS_LIMIT = 1;
 
-export interface BriefingProfile {
-  firstName: string | null;
-  locale: BriefingLocale;
-  enabled: boolean;
-  hasConsent: boolean;
-  roles: UserRole[];
-}
-
-/** Der Vorname: `first_name`, sonst das erste Wort des Anzeigenamens. */
-export function firstNameOf(firstName: string | null, displayName: string | null): string | null {
-  const own = firstName?.trim();
-  if (own) return own;
-  const first = displayName?.trim().split(/\s+/)[0];
-  return first || null;
-}
-
-export async function loadBriefingProfile(userId: string): Promise<BriefingProfile | null> {
-  const rows = (await getPostgresInstance().query(
-    `SELECT first_name, display_name, locale, ai_consent_at, proactive_briefing_enabled,
-            user_defaults->'profile'->'roles' AS roles
-     FROM profiles WHERE id = $1`,
-    [userId]
-  )) as Array<{
-    first_name: string | null;
-    display_name: string | null;
-    locale: string | null;
-    ai_consent_at: Date | string | null;
-    proactive_briefing_enabled: boolean | null;
-    roles: unknown;
-  }>;
-  const row = rows[0];
-  if (!row) return null;
-  return {
-    firstName: firstNameOf(row.first_name, row.display_name),
-    locale: row.locale === 'de-AT' ? 'de-AT' : 'de-DE',
-    enabled: row.proactive_briefing_enabled === true,
-    hasConsent: row.ai_consent_at != null,
-    roles: Array.isArray(row.roles) ? (row.roles as UserRole[]) : [],
-  };
-}
-
-/** „Mitarbeiter*in MdB-Büro, Kreisverband Köln, Nordrhein-Westfalen" — oder null. */
-export function roleContextLine(role: UserRole | undefined): string | null {
-  if (!role?.rolle) return null;
-  const parts = [role.rolle];
-  if (role.gliederung) parts.push(role.gliederung);
-  if (role.bundesland) parts.push(role.bundesland);
-  const office = mdbOfficeContext(role);
-  if (office) parts.push(office);
-  return parts.join(', ');
-}
+// Das Profil liegt beim Friend-Gerüst; hier unter den Namen des Briefings.
+export {
+  firstNameOf,
+  loadFriendProfile as loadBriefingProfile,
+  roleContextLine,
+  type FriendProfile as BriefingProfile,
+} from '../friends/friendProfile.js';
 
 async function safe<T>(label: string, fallback: T, run: () => Promise<T>): Promise<T> {
   try {
@@ -189,7 +146,7 @@ async function loadLvNews(lv: { codes: string[] } | null): Promise<LvNewsItem[]>
 
 export async function collectBriefingInputs(
   userId: string,
-  profile: BriefingProfile
+  profile: FriendProfile
 ): Promise<BriefingInputs> {
   const lv = lvForRoles(profile.roles, profile.locale);
   const [cards, lagebild, lvNews, partyNews, recent] = await Promise.all([

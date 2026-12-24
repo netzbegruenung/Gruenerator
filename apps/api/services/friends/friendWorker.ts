@@ -2,7 +2,7 @@
  * Der Takt der proaktiven Friend-Läufe: alle zehn Minuten nachsehen, wer heute
  * noch keinen Lauf hatte, und den Lauf starten — erst ab 08:00 Europe/Berlin,
  * also nach dem nächtlichen Social-Sync (03:00 UTC) und nicht mitten in der
- * Nacht. Der Claim im Ledger (`proactiveRun.ts`) hält auch, wenn mehrere
+ * Nacht. Der Claim im Ledger (`friendLedger.ts`) hält auch, wenn mehrere
  * Cluster-Worker dieselbe Liste sehen.
  *
  * Kandidat ist, wer einen Friend-Thread hat, die KI-Einwilligung gegeben hat und
@@ -27,8 +27,9 @@ import { createLogger } from '../../utils/logger.js';
 import { berlinDay, berlinHour } from '../briefing/time.js';
 
 import { FRIENDS_ADMIN_ONLY } from './adminOnlyGate.js';
+import { runRetryDue } from './friendLedger.js';
 import { detectPostedSuggestions } from './postedDetection.js';
-import { runFriendProactive, runRetryDue } from './proactiveRun.js';
+import { runFriendProactive } from './proactiveRun.js';
 
 const log = createLogger('FriendWorker');
 
