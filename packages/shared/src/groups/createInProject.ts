@@ -1,6 +1,6 @@
 import { getContractsClient } from '../api/index.js';
 
-export type CreateInProjectKind = 'doc' | 'sheet' | 'board' | 'whiteboard';
+export type CreateInProjectKind = 'doc' | 'sheet' | 'pres' | 'board' | 'whiteboard';
 
 export const CREATE_IN_PROJECT_FALLBACK = 'Konnte nicht angelegt werden.';
 
@@ -14,8 +14,8 @@ function fail(res: { status: number; body: unknown }): never {
 /**
  * Legt ein leeres Doc, Sheet, Board oder Whiteboard an und liefert die ID; mit `groupId`
  * direkt im Projekt (Inhalt und Freigabe entstehen auf dem Server in einer
- * Transaktion). Die Route dorthin kennt jede Plattform selbst. Präsentationen
- * brauchen den Canvas-Editor und bleiben deshalb beim Web.
+ * Transaktion). Die Route dorthin kennt jede Plattform selbst. `pres` ist die
+ * Präsentation ohne Parteidesign; die des Grünerators legt das Web als Canvas an.
  */
 export async function createOfficeItem(
   kind: CreateInProjectKind,
@@ -37,7 +37,9 @@ export async function createOfficeItem(
     body:
       kind === 'sheet'
         ? { title: 'Neue Tabelle', document_subtype: 'sheets', ...scope }
-        : { title: 'Neues Dokument', document_subtype: 'blank', ...scope },
+        : kind === 'pres'
+          ? { title: 'Neue Präsentation', document_subtype: 'presentations', ...scope }
+          : { title: 'Neues Dokument', document_subtype: 'blank', ...scope },
   });
   if (res.status !== 201) fail(res);
   return res.body.id;

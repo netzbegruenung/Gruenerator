@@ -7,7 +7,7 @@ import { createSlideDeck } from '../docs/createSlideDeck';
 export type NewInProjectKind = 'doc' | 'sheet' | 'pres' | 'board' | 'sharepic' | 'video';
 
 const offered = (kind: NewInProjectKind) =>
-  IS_GRUENERATOR || kind === 'doc' || kind === 'sheet' || kind === 'board';
+  IS_GRUENERATOR || kind === 'doc' || kind === 'sheet' || kind === 'pres' || kind === 'board';
 
 export const NEW_IN_PROJECT: { kind: NewInProjectKind; label: string }[] = (
   [
@@ -31,7 +31,7 @@ export async function createInProject(
   groupId: string,
   locale: string | null
 ): Promise<string> {
-  if (kind === 'pres') {
+  if (kind === 'pres' && IS_GRUENERATOR) {
     const deck = await createSlideDeck(locale, groupId);
     return `/studio/canvas/${deck.id}`;
   }

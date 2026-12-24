@@ -96,6 +96,10 @@ export const PRODUCTS = [
       '/api/documents',
       '/api/docs',
       '/api/sheets',
+      '/api/presentations',
+      // Images on slides: upload, library and the file itself.
+      '/api/media',
+      '/api/share',
       '/api/boards',
       '/api/board-comments',
       '/api/board-activity',
@@ -203,6 +207,9 @@ export const PRODUCTS = [
       'create_sheet',
       'read_sheet',
       'edit_sheet',
+      'create_presentation',
+      'read_presentation',
+      'edit_presentation',
       'tabelle_auswerten',
       'create_board',
       'boards_tasks',
@@ -229,6 +236,7 @@ export const PRODUCTS = [
       'share_doc',
       'create_sheet',
       'edit_sheet',
+      'create_presentation',
       'modify_board',
       'edit_current_board',
       'artifact',
@@ -237,11 +245,12 @@ export const PRODUCTS = [
       'greeting',
       'agentic',
     ],
-    // The three editor agents answer in the side chat of an open document.
+    // The editor agents answer in the side chat of an open document.
     agentIds: [
       'gruenerator-universal',
       'gruenerator-docs-editor',
       'gruenerator-sheets-editor',
+      'gruenerator-presentations-editor',
       'gruenerator-boards-editor',
     ],
   },

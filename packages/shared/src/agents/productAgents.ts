@@ -45,6 +45,7 @@ const GREENDESK_AGENTS: Readonly<Record<string, Partial<Agent>>> = {
     ],
   },
   'gruenerator-sheets-editor': GREENDESK_EDITOR,
+  'gruenerator-presentations-editor': GREENDESK_EDITOR,
   'gruenerator-boards-editor': GREENDESK_EDITOR,
 };
 

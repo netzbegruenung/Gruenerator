@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { localeSchema } from './userProfile.js';
+import { PRESENTATION_BRAND_IDS } from '../presentationBrand.js';
 
 /**
  * Presentations (reveal.js decks, collaborative_documents subtype
@@ -16,6 +16,8 @@ import { localeSchema } from './userProfile.js';
  */
 
 export const slideLayoutSchema = z.enum(['title', 'content', 'split', 'quote', 'image', 'code']);
+
+export const presentationBrandSchema = z.enum(PRESENTATION_BRAND_IDS);
 
 export type SlideLayout = z.infer<typeof slideLayoutSchema>;
 
@@ -168,7 +170,7 @@ export const presentationAiRequestBodySchema = z.object({
   presentationContext: z.string(),
   referenceContent: z.string().nullish(),
   /** Deck country brand — steers the accent palette the planner may pick. */
-  brand: localeSchema.nullish(),
+  brand: presentationBrandSchema.nullish(),
 });
 
 export type PresentationAiRequestBody = z.infer<typeof presentationAiRequestBodySchema>;
@@ -196,7 +198,7 @@ export const presentationContentResponseSchema = z.object({
   slides: z.array(slideSchema),
   accentColor: z.string().nullable(),
   /** Country CI; legacy decks resolve to the requesting user's locale. */
-  brand: localeSchema.nullable(),
+  brand: presentationBrandSchema.nullable(),
   showLogo: z.boolean(),
 });
 

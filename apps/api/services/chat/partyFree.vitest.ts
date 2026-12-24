@@ -47,6 +47,9 @@ const { buildGlossaryDefinitionsNote, buildGlossaryVocabularyNote } =
   await import('./productGlossary.js');
 const { DOCUMENT_GENERATION_PROMPT } = await import('../docs/DocGenerationService.js');
 const { SHEET_GENERATION_PROMPT } = await import('../sheets/SheetGenerationService.js');
+const { PRESENTATION_GENERATION_PROMPT } =
+  await import('../presentations/PresentationGenerationService.js');
+const { buildStrictPrompt } = await import('../../routes/presentations/presentationAiService.js');
 const { BOARD_GENERATION_PROMPT } = await import('../boards/BoardService.js');
 const { CHAT_SYSTEM } = await import('../memory/memoryImport.js');
 const { REVIEW_SYSTEM } = await import('../memory/memoryReview.js');
@@ -54,7 +57,7 @@ const { productVoice } = await import('./productVoice.js');
 const { CURRENT_PRODUCT } = await import('../../config/product.js');
 
 const PARTY =
-  /gr(ü|ue)nerator|bündnis\s*90|\bdie grünen\b|\bgrüne[nrms]?\b|landesverb|sonnenblume|antragsgrün|wolke|gruenerator\.eu|#005538/i;
+  /gr(ü|ue)nerator|bündnis\s*90|\bdie grünen\b|\bgrüne[nrms]?\b|landesverb|sonnenblume|antragsgrün|wolke|gruenerator\.eu|grün-töne|#005538/i;
 
 /** Matches that stay, each with its reason. An unused entry fails the test. */
 const EXCEPTIONS: ReadonlyArray<{ text: string; reason: string }> = [];
@@ -243,11 +246,14 @@ describe.each(['de-DE', 'de-AT'] as const)('%s is party-free', (locale) => {
     const prompts = [
       DOCUMENT_GENERATION_PROMPT,
       SHEET_GENERATION_PROMPT,
+      PRESENTATION_GENERATION_PROMPT,
+      buildStrictPrompt('neutral'),
       BOARD_GENERATION_PROMPT,
       CHAT_SYSTEM,
       REVIEW_SYSTEM,
     ];
     expect(partyLines(prompts.join('\n'))).toEqual([]);
+    expect(buildStrictPrompt('neutral')).not.toContain('#316049');
   });
 
   it('product_knowledge', async () => {

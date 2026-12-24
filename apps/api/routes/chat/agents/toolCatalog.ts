@@ -1604,11 +1604,13 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
     // das Sharepic, und das Modell meldete die Präsentation als erstellt (#5957).
     // Grenze: Sobald ein Artefakt steht, nimmt `forceFinish` alle Werkzeuge weg; beide
     // entstehen nur, wenn das Modell sie im selben Schritt ruft.
-    // Ein Produkt mit eigener Werkzeugliste führt keine Präsentationen; dort hängen
-    // so seine drei Erstell-Werkzeuge: „Lege ein Board an“ trägt kein erkanntes Verb.
+    // Ein Produkt mit eigener Werkzeugliste hat keine Agents mit eigenem Zuschnitt; dort
+    // hängen so alle Erstell-Werkzeuge: „Lege ein Board an“ trägt kein erkanntes Verb.
     if (loop.req && !editorSurface) {
       const kinds: readonly ArtifactKindId[] =
-        CURRENT_PRODUCT.chatTools === null ? ['presentation'] : ['document', 'sheet', 'board'];
+        CURRENT_PRODUCT.chatTools === null
+          ? ['presentation']
+          : ['document', 'sheet', 'presentation', 'board'];
       for (const kind of kinds) {
         const { loopToolName } = artifactKind(kind);
         if (tools[loopToolName] || state.enabledTools?.[loopToolName] === false) continue;

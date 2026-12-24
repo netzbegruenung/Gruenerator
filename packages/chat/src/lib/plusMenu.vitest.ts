@@ -113,17 +113,22 @@ describe('a product with fewer tools', () => {
     setMentionInstance('greendesk-local');
     try {
       const got = mentions(creationMentionables());
-      for (const slug of ['dokument-erstellen', 'tabelle-erstellen', 'board-erstellen']) {
+      for (const slug of [
+        'dokument-erstellen',
+        'tabelle-erstellen',
+        'praesentation-erstellen',
+        'board-erstellen',
+      ]) {
         expect(got).toContain(slug);
         expect(resolveMentionable(slug)).not.toBeNull();
       }
-      expect(got).not.toContain('praesentation-erstellen');
-      expect(resolveMentionable('praesentation-erstellen')).toBeNull();
+      expect(got).not.toContain('sharepic');
       const { boards, docs } = filterMentionables('erstellen');
       expect(mentions([...boards, ...docs])).toEqual([
         'board-erstellen',
         'dokument-erstellen',
         'tabelle-erstellen',
+        'praesentation-erstellen',
       ]);
     } finally {
       setMentionInstance(DEFAULT_INSTANCE_ID);

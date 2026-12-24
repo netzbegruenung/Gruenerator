@@ -1175,6 +1175,7 @@ export async function setupRoutes(app: Application): Promise<void> {
   // Presentations (reveal.js): AI planning route + PPTX export — CRUD/share via /api/docs/*.
   app.use('/api/presentations', requireAuth, authenticatedReadLimiter);
   app.use('/api/presentations/:id/ai', requireAiConsent);
+  meterAi('/api/presentations/:id/ai');
   mountPresentationsContractRouter(app);
   app.use('/api/presentations', presentationExportRouter);
   // Before the authenticated mount: the profile picture is public by profile id.

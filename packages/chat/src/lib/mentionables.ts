@@ -1285,6 +1285,7 @@ function rebuildMentionableMap(): void {
           dynamicDocMentionables,
           withTool('create_sheet', sheetToolMentionables),
           withTool('create_sheet', dynamicSheetMentionables),
+          withTool('create_presentation', presentationToolMentionables),
           documentMentionables,
           cloudMentionables(),
           webpageMentionables,
