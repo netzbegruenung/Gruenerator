@@ -17,6 +17,8 @@
  * with THIS script (apps/web/Dockerfile, pinned by pythonInterpreterCsp.vitest.ts):
  * a dedicated worker enforces the policy of its own response, and that policy
  * allows network access to /pyodide/ only — no /api, no third party, no eval.
+ * In the desktop app python_worker.rs sends it, there with the web server's
+ * /pyodide/ for the wheels.
  * The Vite dev server sends no such header. runCore's import guard is defence
  * in depth on top, not the boundary.
  */
