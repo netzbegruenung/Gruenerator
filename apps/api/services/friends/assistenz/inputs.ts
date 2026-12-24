@@ -188,11 +188,11 @@ async function loadCardHistory(userId: string, day: string): Promise<Map<string,
   return history;
 }
 
-/** Die offenen, zugewiesenen Karten; `cards: null`, wenn nichts davon lesbar war. */
+/** Die eigenen offenen Karten; `cards: null`, wenn nichts davon lesbar war. */
 async function loadCards(userId: string) {
   let failed = false;
   const cards = await safe('boards', null, () =>
-    listMyOpenCards(userId, { onBoardError: () => (failed = true) })
+    listMyOpenCards(userId, { ownUnassigned: true, onBoardError: () => (failed = true) })
   );
   const unreadable = failed || cards === null;
   return { cards: unreadable && !cards?.length ? null : cards, unreadable };

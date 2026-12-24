@@ -321,7 +321,6 @@ describe.skipIf(!url)('Besuch und Vorausrechnen gegen Postgres', () => {
     expect(await due('06:20')).toBe(false);
     await age(16);
     expect(await due('06:20')).toBe(true);
-    expect(await due('20:30')).toBe(true);
 
     await on({ proactive: false });
     expect(await due('06:20')).toBe(false);
@@ -342,11 +341,12 @@ describe.skipIf(!url)('Besuch und Vorausrechnen gegen Postgres', () => {
     expect(await dueDailyRuns('assistenz', berlin('09:00'), 0)).toEqual([]);
   });
 
-  it('schreibt im Takt und vor 5 Uhr nichts', async () => {
+  it('schreibt im Takt vor 5 und ab 20 Uhr nichts', async () => {
     await on();
     await claim(USER, 'assistenz', DAY, false);
     await age(16, 'failed');
     expect(await runFriendTick('assistenz', berlin('04:59'))).toBe(0);
+    expect(await runFriendTick('assistenz', berlin('20:00'))).toBe(0);
     expect(await runFriendTick('assistenz', berlin('05:00'))).toBe(1);
     expect(await runs()).toEqual(['posted']);
     expect(detectPostedSuggestions).not.toHaveBeenCalled();

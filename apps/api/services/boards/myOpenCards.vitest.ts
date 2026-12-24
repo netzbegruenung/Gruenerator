@@ -80,6 +80,23 @@ describe('openCardsAssignedTo', () => {
     expect(openCardsAssignedTo(b, ME).map((c) => c.title)).toEqual(['Mine open']);
   });
 
+  it('adds unassigned cards only with a due date, and only on request', () => {
+    const b = board(
+      [{ id: 'status-todo', name: 'Offen' }],
+      [
+        { [FIELD_IDS.TITLE]: 'Dated', [FIELD_IDS.DUE_DATE]: '2026-11-06' },
+        { [FIELD_IDS.TITLE]: 'Idea' },
+        {
+          [FIELD_IDS.TITLE]: 'Theirs',
+          [FIELD_IDS.DUE_DATE]: '2026-11-06',
+          [FIELD_IDS.ASSIGNEE]: assignee(OTHER),
+        },
+      ]
+    );
+    expect(openCardsAssignedTo(b, ME)).toEqual([]);
+    expect(openCardsAssignedTo(b, ME, true).map((c) => c.title)).toEqual(['Dated']);
+  });
+
   it('myOpenCards skips archived', () => {
     const b = board(
       [{ id: 'status-todo', name: 'Offen' }],
@@ -150,6 +167,7 @@ describe('listMyOpenCards', () => {
     const rows = [undefined, '', '[]', assignee(ME), assignee(OTHER), 'Moritz'].map((who, i) => ({
       [FIELD_IDS.TITLE]: `Karte ${i}`,
       [FIELD_IDS.STATUS]: 's',
+      [FIELD_IDS.DUE_DATE]: '2026-11-06',
       ...(who === undefined ? {} : { [FIELD_IDS.ASSIGNEE]: who }),
     }));
     listUserBoards.mockResolvedValue([

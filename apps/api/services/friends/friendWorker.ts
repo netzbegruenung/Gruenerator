@@ -15,7 +15,7 @@
  * mit Push samt angemeldetem Gerät, die den Chat in den letzten 14 Tagen
  * geöffnet oder beschrieben haben. Alle anderen bekommen das Briefing beim
  * ersten Besuch (`friendVisit.ts`). Gescheiterte und zurückgelegte Läufe holt
- * der Takt für alle nach, ab dem frühesten Beginn des Friends.
+ * der Takt für alle nach, vom frühesten Beginn des Friends bis 19 Uhr.
  *
  * Gemeinsam: nur mit KI-Einwilligung; Friends, die `FRIEND_ACCESS` nicht für
  * alle öffnet, nur für Instanz-Admins (dieselbe Regel wie `isInstanceAdmin`:
@@ -178,8 +178,9 @@ export async function runFriendTick(friendId: FriendId, now = new Date()): Promi
   const daily = FRIEND_RUNTIMES[friendId].rhythm === 'daily';
   const hour = berlinHour(now);
   const { first, last } = FRIEND_RUN_HOURS[friendId];
-  // Nachts keine Läufe; täglich bleibt es nach `last` bei den Wiederholungen.
-  if (hour < first || (!daily && hour > last)) return 0;
+  // Abends auch keine Wiederholung mehr: sonst klingelt das Handy um 23 Uhr. Der
+  // nächste Besuch versucht es trotzdem.
+  if (hour < first || hour > last) return 0;
   const { batch, concurrency } = FRIEND_QUEUES[friendId];
   const due = daily
     ? await dueDailyRuns(friendId, now, batch)
