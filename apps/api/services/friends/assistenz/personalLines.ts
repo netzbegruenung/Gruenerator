@@ -19,7 +19,15 @@ import { BRIEFING_LANE, BRIEFING_MODEL } from '../../briefing/model.js';
 import { berlinDay, weekdayOf } from '../../briefing/time.js';
 import { getInternalFriendPrompt } from '../../skills/internalPrompts.js';
 
-import { countWord, dueLabel, oneLine, recapAllowed } from './composeBriefing.js';
+import {
+  countWord,
+  dueLabel,
+  MAX_EVENT_LINES,
+  MAX_PROJECT_LINES,
+  MAX_TASK_LINES,
+  oneLine,
+  recapAllowed,
+} from './composeBriefing.js';
 import { orderTasks } from './tasks.js';
 
 import type { StructuredValidation } from '../../ai/structuredParsing.js';
@@ -31,8 +39,6 @@ const INTRO_MAX = 320;
 const LEAD_MAX = 180;
 const RECAP_MAX = 360;
 const SUGGESTION_MAX = 70;
-/** So viele Zeilen je Liste liest das Modell. */
-const PROMPT_LINES = 5;
 /** Vereinzelt, nicht in jedem Satz. */
 const MAX_EMOJIS = 3;
 /** Der Median liegt bei knapp 6 s; niemand wartet darauf, das Briefing kommt nach. */
@@ -299,7 +305,8 @@ function block(heading: string, lines: readonly string[]): string[] {
 }
 
 /** Der Nutzerteil des Prompts — alles Persönliche steht hier, der Systemteil bleibt gleich (Prompt-Cache). */
-function personalPrompt(inputs: BriefingInputs, now: Date): string {
+/** Nur was auch im Briefing steht: sonst nennt das Modell eine Aufgabe, die unten fehlt. */
+export function personalPrompt(inputs: BriefingInputs, now: Date): string {
   const today = berlinDay(now);
   const { cards, events, unreadable } = inputs;
   const tasks = orderTasks(cards ?? [], today);
@@ -327,21 +334,21 @@ function personalPrompt(inputs: BriefingInputs, now: Date): string {
   lines.push(
     ...block(
       'Aufgaben',
-      tasks.slice(0, PROMPT_LINES).map((c) => {
+      tasks.slice(0, MAX_TASK_LINES).map((c) => {
         const due = dueLabel(c.dueDate, today, inputs.locale);
         return `- ${oneLine(c.title)}${due ? ` (${due})` : ''}`;
       })
     ),
     ...block(
       'Termine',
-      (events ?? []).slice(0, PROMPT_LINES).map((e) => {
+      (events ?? []).slice(0, MAX_EVENT_LINES).map((e) => {
         if (e.running) return `- läuft noch: ${oneLine(e.title)}`;
         return `- ${e.day === today ? 'heute' : 'morgen'} ${e.clock ?? 'ganztägig'}: ${oneLine(e.title)}`;
       })
     ),
     ...block(
       'Neu in Projekten und Ordnern',
-      inputs.projectNews.slice(0, PROMPT_LINES).map((n) => `- ${oneLine(n.text)}`)
+      inputs.projectNews.slice(0, MAX_PROJECT_LINES).map((n) => `- ${oneLine(n.text)}`)
     ),
     ...block('Schlagzeilen', [
       ...(inputs.lagebild?.items ?? []).map((i) => `- ${oneLine(i.text)}`),

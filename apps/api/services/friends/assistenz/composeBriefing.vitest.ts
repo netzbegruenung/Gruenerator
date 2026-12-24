@@ -7,6 +7,7 @@ import {
   fallbackIntro,
   greetingLine,
 } from './composeBriefing.js';
+import { personalPrompt } from './personalLines.js';
 
 import type { BriefingEvent, BriefingInputs, BriefingNews, PersonalLines } from './types.js';
 
@@ -298,5 +299,15 @@ describe('fallbackIntro', () => {
     expect(fallbackIntro(inputs({ cards: [card('a', null), card('b', null)] }), '2027-01-07')).toBe(
       'Auf deinen Boards sind zwei Aufgaben offen.'
     );
+  });
+});
+
+describe('personalPrompt', () => {
+  it('nennt dem Modell nur die Aufgaben, die auch im Briefing stehen', () => {
+    const cards = ['Eins', 'Zwei', 'Drei', 'Vier'].map((title) => card(title, '2027-01-07'));
+    const prompt = personalPrompt(inputs({ cards }), NOW);
+    const { markdown } = composeBriefing(inputs({ cards }), null, NOW)!;
+    for (const { title } of cards) expect(prompt.includes(title)).toBe(markdown.includes(title));
+    expect(prompt).toContain('Offene Aufgaben insgesamt: 4');
   });
 });

@@ -18,9 +18,9 @@ import type { MyOpenCard } from '../../boards/myOpenCards.js';
 import type { BriefingLocale, LagebildItem } from '../../briefing/types.js';
 import type { BriefingEvent, BriefingInputs, BriefingNews, PersonalLines } from './types.js';
 
-const MAX_TASK_LINES = 3;
-const MAX_EVENT_LINES = 3;
-const MAX_PROJECT_LINES = 3;
+export const MAX_TASK_LINES = 3;
+export const MAX_EVENT_LINES = 3;
+export const MAX_PROJECT_LINES = 3;
 const MAX_NEWS_LINES = 4;
 const MAX_SUGGESTIONS = 2;
 /** Ab so vielen eigenen Chats/Dokumenten gibt es einen Rückblick. */
