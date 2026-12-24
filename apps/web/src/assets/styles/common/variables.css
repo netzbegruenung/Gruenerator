@@ -125,10 +125,11 @@
     /* Desktop app bar backgrounds */
     --bar-background: var(--secondary-50);
 
-    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.05);
-    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
-    --shadow-lg: 0 6px 16px rgba(0, 0, 0, 0.12);
-    --shadow-xl: 0 8px 24px rgba(0, 0, 0, 0.15);
+    /* Nur die Farbe: Maße stehen in `@theme` (index.css), dort gewinnt sonst immer Hell. */
+    --shadow-sm-color: rgba(0, 0, 0, 0.05);
+    --shadow-md-color: rgba(0, 0, 0, 0.08);
+    --shadow-lg-color: rgba(0, 0, 0, 0.12);
+    --shadow-xl-color: rgba(0, 0, 0, 0.15);
     --border-subtle: 1px solid rgba(0, 0, 0, 0.1);
 
     /* Overlay variables */
@@ -423,10 +424,10 @@
     /* Desktop app bar backgrounds */
     --bar-background: var(--dark-elevation-0);
 
-    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
-    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 6px 16px rgba(0, 0, 0, 0.5);
-    --shadow-xl: 0 8px 24px rgba(0, 0, 0, 0.6);
+    --shadow-sm-color: rgba(0, 0, 0, 0.3);
+    --shadow-md-color: rgba(0, 0, 0, 0.4);
+    --shadow-lg-color: rgba(0, 0, 0, 0.5);
+    --shadow-xl-color: rgba(0, 0, 0, 0.6);
     --border-subtle: 1px solid rgba(255, 255, 255, 0.1);
 
     --interactive-accent-color: var(--white);
@@ -612,10 +613,10 @@
         /* Desktop app bar backgrounds */
         --bar-background: var(--dark-elevation-0);
 
-        --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
-        --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
-        --shadow-lg: 0 6px 16px rgba(0, 0, 0, 0.5);
-        --shadow-xl: 0 8px 24px rgba(0, 0, 0, 0.6);
+        --shadow-sm-color: rgba(0, 0, 0, 0.3);
+        --shadow-md-color: rgba(0, 0, 0, 0.4);
+        --shadow-lg-color: rgba(0, 0, 0, 0.5);
+        --shadow-xl-color: rgba(0, 0, 0, 0.6);
         --border-subtle: 1px solid rgba(255, 255, 255, 0.1);
 
         --interactive-accent-color: var(--white);

@@ -9,12 +9,12 @@ import {
 import { DropdownMenuItem, toast } from '@gruenerator/ui';
 import { HiOutlineArchive } from 'react-icons/hi';
 
+import { OverviewCard } from '../../../components/common/OverviewCard';
 import { getToolTheme } from '../../../config/toolTheme';
 import { projektFavouriteId } from '../../../stores/sidebarFavouritesStore';
 import { resolveApiAssetUrl } from '../../../utils/platform';
 
 import { FavouriteMenuItem } from './FavouriteMenuItem';
-import { OverviewCard } from './OverviewCard';
 
 /** Nur, was die Karte unterscheidet: archiviert oder das System-Projekt. Keine Mitgliederzahl. */
 function projektMeta(projekt: GroupSummary): string | null {

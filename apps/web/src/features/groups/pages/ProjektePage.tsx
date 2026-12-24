@@ -14,7 +14,11 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
+  overviewAction,
+  OverviewGrid,
+  OverviewSection,
   StatusBanner,
+  WidgetNote,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
@@ -29,12 +33,6 @@ import { useItemUsage, useRecordItemUsage } from '../../usage/useItemUsage';
 import { WorkplaceHero } from '../../workplace/components/WorkplaceHero';
 import GroupDetailSection from '../components/GroupDetailSection';
 import GroupsCreateSection, { type CreateGroupExtras } from '../components/GroupsCreateSection';
-import {
-  OVERVIEW_ACTION,
-  OverviewGrid,
-  OverviewNote,
-  OverviewSection,
-} from '../components/OverviewCard';
 import { ProjectNotice } from '../components/project/ProjectNotice';
 import { ProjektCard } from '../components/ProjektCard';
 import { ProjekteComposer } from '../components/ProjekteComposer';
@@ -257,7 +255,7 @@ const ProjektePage = () => {
             <Button
               variant="ghost"
               size="icon-sm"
-              className={OVERVIEW_ACTION}
+              className={overviewAction}
               aria-label={`Projekte sortieren: ${SORT_LABELS[sort]}`}
               title={`Sortieren: ${SORT_LABELS[sort]}`}
             >
@@ -278,7 +276,7 @@ const ProjektePage = () => {
       <Button
         variant="ghost"
         size="icon-sm"
-        className={OVERVIEW_ACTION}
+        className={overviewAction}
         aria-label="Neues Projekt"
         title="Neues Projekt"
         onClick={() => openCreate()}
@@ -294,7 +292,10 @@ const ProjektePage = () => {
     <PageContainer maxWidth="lg" noPadTop bgClassName="bg-background">
       {banners}
 
-      <WorkplaceHero title={firstName ? `Deine Projekte, ${firstName}` : 'Deine Projekte'}>
+      <WorkplaceHero
+        titleClassName="font-medium"
+        title={firstName ? `Deine Projekte, ${firstName}` : 'Deine Projekte'}
+      >
         <ProjekteComposer
           projekte={activeGroups}
           isCreating={isCreatingGroup}
@@ -314,18 +315,18 @@ const ProjektePage = () => {
                 Ladezustand ist, steht am Hook. */}
         {/* Auch die Nutzung abwarten, sonst springt die Reihenfolge nach dem ersten Bild. */}
         {isLoadingGroups || usageLoading ? (
-          <OverviewNote>Projekte werden geladen…</OverviewNote>
+          <WidgetNote>Projekte werden geladen…</WidgetNote>
         ) : isErrorGroups ? (
           <div className="flex flex-col items-start gap-sm">
-            <OverviewNote>Deine Projekte konnten nicht geladen werden.</OverviewNote>
+            <WidgetNote>Deine Projekte konnten nicht geladen werden.</WidgetNote>
             <Button variant="outline" size="sm" onClick={() => void refetchGroups()}>
               Erneut versuchen
             </Button>
           </div>
         ) : activeGroups.length === 0 && archivedGroups.length === 0 ? (
-          <OverviewNote>
+          <WidgetNote>
             Noch keine Projekte vorhanden. Erstelle dein erstes Projekt über das Feld oben.
-          </OverviewNote>
+          </WidgetNote>
         ) : (
           <OverviewGrid limit={PROJECTS_SHOWN}>
             {activeGroups.map((g) => (

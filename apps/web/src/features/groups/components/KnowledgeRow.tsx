@@ -44,7 +44,7 @@ export function KnowledgeRow({
   const content: ReactNode = (
     <>
       <Icon aria-hidden className="size-[18px] shrink-0 text-primary-600 dark:text-primary-400" />
-      <span className="min-w-0 flex-1 truncate text-[15px]">{item.title}</span>
+      <span className="min-w-0 flex-1 truncate text-widget">{item.title}</span>
       {item.searchState && item.searchState !== 'ready' && (
         // Nur der Punkt: die Zahl steht über der Liste, der Titel braucht die Breite.
         <span

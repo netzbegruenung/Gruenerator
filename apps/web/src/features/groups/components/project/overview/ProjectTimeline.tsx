@@ -4,18 +4,22 @@ import {
   timelineEntries,
   timelineSentence,
 } from '@gruenerator/shared/groups';
-import { cn, Dialog, DialogContent, DialogDescription, DialogTitle } from '@gruenerator/ui';
+import {
+  cn,
+  Dialog,
+  WidgetCard,
+  widgetListFrame,
+  WidgetListRow,
+  WidgetPlacementContext,
+  WidgetNote,
+  widgetRowVariants,
+  DialogFrame,
+} from '@gruenerator/ui';
 import { type ReactNode, useContext, useMemo, useState } from 'react';
 import { PiPulse } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { feedItemHref } from '../../../config/groupFeedPresentation';
-import {
-  PROJECT_LIST_FRAME,
-  ProjectCard,
-  ProjectListRow,
-  WidgetPlacementContext,
-} from '../../ProjectCardHeader';
 import { formatRelativeDate } from '../../projectChats';
 
 interface ProjectTimelineProps {
@@ -50,40 +54,33 @@ export function ProjectTimeline({
 
   const dialog = (
     <Dialog open={all !== null} onOpenChange={(open) => !open && setAll(null)}>
-      <DialogContent className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl sm:rounded-[24px]">
-        <div className="px-lg pt-lg pb-sm">
-          <DialogTitle className="m-0 text-2xl font-semibold">Aktivität</DialogTitle>
-          <DialogDescription className="sr-only">
-            Alles, was im Projekt passiert ist, neueste zuerst.
-          </DialogDescription>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-md pb-lg">
-          {items.length === 0 ? (
-            <p className="m-0 px-1.5 text-sm text-muted-foreground">
-              Noch ist hier nichts passiert.
-            </p>
-          ) : (
-            <TimelineList
-              items={items}
-              newKeys={newKeys}
-              limit={items.length}
-              renderPost={renderPost}
-              initialPost={all?.post ?? null}
-            />
-          )}
-        </div>
-      </DialogContent>
+      <DialogFrame
+        title="Aktivität"
+        description="Alles, was im Projekt passiert ist, neueste zuerst."
+        hideDescription
+        className="sm:max-w-2xl"
+      >
+        {items.length === 0 ? (
+          <WidgetNote>Noch ist hier nichts passiert.</WidgetNote>
+        ) : (
+          <TimelineList
+            items={items}
+            newKeys={newKeys}
+            limit={items.length}
+            renderPost={renderPost}
+            initialPost={all?.post ?? null}
+          />
+        )}
+      </DialogFrame>
     </Dialog>
   );
 
   if (placement === 'list') {
     return (
-      <section aria-label="Aktivität" className={PROJECT_LIST_FRAME}>
-        <ProjectListRow icon={PiPulse} title="Aktivität" value={null} onClick={openAll} />
+      <section aria-label="Aktivität" className={widgetListFrame}>
+        <WidgetListRow icon={PiPulse} title="Aktivität" onClick={openAll} />
         {items.length === 0 ? (
-          <p className="m-0 px-5 pb-5 text-[15px] text-muted-foreground">
-            Noch ist hier nichts passiert.
-          </p>
+          <WidgetNote className="px-5 pb-5">Noch ist hier nichts passiert.</WidgetNote>
         ) : (
           <ul className="m-0 flex list-none flex-col px-5 pt-0 pb-3">
             {timelineEntries(items, newKeys, 3).map(({ item, isNew }) => {
@@ -126,14 +123,14 @@ export function ProjectTimeline({
   }
 
   return (
-    <ProjectCard
+    <WidgetCard
       icon={PiPulse}
       title="Aktivität"
       onTitle={openAll}
       badge={newCount > 0 ? `${newCount} neu` : null}
     >
       {items.length === 0 ? (
-        <p className="m-0 text-[15px] text-muted-foreground">Noch ist hier nichts passiert.</p>
+        <WidgetNote>Noch ist hier nichts passiert.</WidgetNote>
       ) : (
         <TimelineList
           items={items}
@@ -157,7 +154,7 @@ export function ProjectTimeline({
         </div>
       )}
       {dialog}
-    </ProjectCard>
+    </WidgetCard>
   );
 }
 
@@ -198,13 +195,16 @@ function TimelineList({
         );
         // Die ganze Zeile ist der Klickbereich.
         const open =
-          'text-inherit no-underline after:absolute after:inset-0 after:rounded-[12px] after:content-[""]';
+          'text-inherit no-underline after:absolute after:inset-0 after:rounded-md after:content-[""]';
         return (
           <li
             key={item.key}
             className={cn(
-              'relative -mx-2 flex min-h-14 items-center gap-3 rounded-[12px] px-2 py-2',
-              (href || item.kind === 'post') && 'hover:bg-background-alt'
+              widgetRowVariants({
+                size: 'lg',
+                interactive: item.kind === 'post' || Boolean(href),
+              }),
+              'relative'
             )}
           >
             <span
@@ -213,7 +213,7 @@ function TimelineList({
             >
               {personInitials(item.sharedByName ?? '?')}
             </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-[15px] leading-snug">
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5 leading-snug">
               {item.kind === 'post' ? (
                 <button
                   type="button"
@@ -221,7 +221,7 @@ function TimelineList({
                   onClick={() => setOpenPost(item.key)}
                   className={cn(
                     open,
-                    'cursor-pointer border-none bg-transparent p-0 text-left font-[inherit] text-[15px] leading-snug'
+                    'cursor-pointer border-none bg-transparent p-0 text-left font-[inherit] text-widget leading-snug'
                   )}
                 >
                   {sentence}
@@ -253,4 +253,4 @@ function TimelineList({
 }
 
 const FOOT =
-  'min-h-11 cursor-pointer border-none bg-transparent px-0.5 font-[inherit] text-[15px] text-muted-foreground hover:text-foreground';
+  'min-h-11 cursor-pointer border-none bg-transparent px-0.5 font-[inherit] text-widget text-muted-foreground hover:text-foreground';

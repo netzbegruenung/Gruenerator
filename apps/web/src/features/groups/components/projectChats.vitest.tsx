@@ -1,4 +1,5 @@
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
+import { WidgetPlacementContext } from '@gruenerator/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
@@ -10,7 +11,6 @@ import { server } from '../../../test/msw-server';
 import { axe, renderWithProviders } from '../../../test-utils';
 
 import { ProjectRecentChats } from './project/overview/ProjectRecentChats';
-import { WidgetPlacementContext } from './ProjectCardHeader';
 import { formatRelativeDate } from './projectChats';
 
 beforeAll(() => {

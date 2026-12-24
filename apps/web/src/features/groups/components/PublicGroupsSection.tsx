@@ -1,17 +1,16 @@
-import { Input } from '@gruenerator/ui';
+import {
+  Input,
+  OverviewGrid,
+  OverviewIcon,
+  OverviewSection,
+  widgetAction,
+  WidgetNote,
+} from '@gruenerator/ui';
 import { memo, useMemo, useState } from 'react';
 import { PiGlobe } from 'react-icons/pi';
 
+import { OverviewCard } from '../../../components/common/OverviewCard';
 import { useDiscoverPublicGroups, useRequestToJoin } from '../hooks/useGroupRequests';
-
-import {
-  OverviewCard,
-  OverviewGrid,
-  OverviewIcon,
-  OverviewNote,
-  OverviewSection,
-} from './OverviewCard';
-import { PROJECT_CARD_ACTION } from './ProjectCardHeader';
 
 const SHOWN = 6;
 
@@ -62,7 +61,7 @@ const PublicGroupsSection = memo(
         }
       >
         {filtered.length === 0 ? (
-          <OverviewNote>Keine öffentlichen Projekte gefunden.</OverviewNote>
+          <WidgetNote>Keine öffentlichen Projekte gefunden.</WidgetNote>
         ) : (
           // Ohne Link: ein fremdes Projekt hat keine Seite, die man vor dem Beitritt öffnen kann.
           <OverviewGrid limit={SHOWN}>
@@ -83,7 +82,7 @@ const PublicGroupsSection = memo(
                     ) : (
                       <button
                         type="button"
-                        className={PROJECT_CARD_ACTION}
+                        className={widgetAction}
                         disabled={isSubmitting}
                         onClick={() => handleRequest(group.id)}
                       >

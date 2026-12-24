@@ -5,7 +5,7 @@ import {
   type GroupMember,
   type ProjectPageView,
 } from '@gruenerator/shared/groups';
-import { Button, LoadingSection } from '@gruenerator/ui';
+import { Button, LoadingSection, WidgetNote } from '@gruenerator/ui';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { PiMagnifyingGlass, PiPlus, PiX } from 'react-icons/pi';
 import { useSearchParams } from 'react-router-dom';
@@ -147,16 +147,14 @@ export function GroupContentArea({
   const empty = hasQuery ? (
     <div className="flex flex-col items-center gap-1.5 py-2xl text-center">
       <h2 className="m-0 text-xl font-semibold">Nichts gefunden</h2>
-      <p className="m-0 text-[15px] text-muted-foreground">
-        Kein Beitrag passt zu „{query.trim()}“.
-      </p>
+      <WidgetNote>Kein Beitrag passt zu „{query.trim()}“.</WidgetNote>
     </div>
   ) : (
-    <p className="m-0 py-xl text-center text-[15px] text-muted-foreground">
+    <WidgetNote className="py-xl text-center">
       {onPickExisting
         ? 'Noch nichts im Austausch. Schreib etwas an das Projekt oder teile einen Inhalt mit einer Notiz.'
         : 'Noch keine Beiträge.'}
-    </p>
+    </WidgetNote>
   );
 
   const austauschSection = (
@@ -190,9 +188,9 @@ export function GroupContentArea({
         )}
       </div>
       {!austauschEnabled && (
-        <p className="m-0 text-[15px] text-muted-foreground">
+        <WidgetNote>
           Der Austausch ist in diesem Projekt ausgeschaltet. Bisheriges bleibt lesbar.
-        </p>
+        </WidgetNote>
       )}
       {(searchOpen || hasQuery) && (
         <div className="flex h-[38px] w-full items-center gap-xs rounded-full border border-grey-200 bg-card pl-3.5 pr-1 text-muted-foreground focus-within:border-primary-500 dark:border-grey-700">

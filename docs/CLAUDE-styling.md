@@ -53,7 +53,7 @@ Prefer Tailwind utilities over `var(--)`. Only use variables confirmed in `varia
 
 ## Design System Building Blocks (`@gruenerator/ui`)
 
-**Do NOT hand-roll page chrome, buttons, inputs, cards, or section headers.** Reach for the shared components first — match the patterns `apps/web/src/features/workplace/WorkplacePage.tsx` and `apps/web/src/features/agents/*` use. Hand-rolled `<button className="rounded bg-primary-600 …">`, raw `<input className="border …">`, or bespoke `<h2>+count` headers are a smell; reviewers push back.
+**Do NOT hand-roll page chrome, buttons, inputs, cards, or section headers.** Reach for the shared components first — match the patterns `apps/web/src/features/groups/components/` (widget cards) and `apps/web/src/features/agents/*` use. Hand-rolled `<button className="rounded bg-primary-600 …">`, raw `<input className="border …">`, or bespoke `<h2>+count` headers are a smell; reviewers push back.
 
 | Need | Use | Notes |
 |------|-----|-------|
@@ -62,16 +62,41 @@ Prefer Tailwind utilities over `var(--)`. Only use variables confirmed in `varia
 | Buttons | `Button` from `@gruenerator/ui` | Variants: `brand` (primary pill), `brand-outline`, `brand-ghost`, `brand-danger`, plus `default`/`outline`/`ghost`/`destructive`/`link`. Sizes `sm`/`default`/`lg`/`icon`. |
 | Text / number fields | `Input` from `@gruenerator/ui` | Forwards all `<input>` props. `bg-input-bg`, h-11. |
 | Multi-line | `Textarea` from `@gruenerator/ui` | |
-| Cards | `Card` / `CardGrid` / `CardActionsMenu` | Card list items: clickable card + hover-lift + `DropdownMenu` kebab (see `features/workplace/components/TextCard.tsx`, `features/agents/AgentCard.tsx`). |
+| Cards | `Card` / `CardGrid` / `CardActionsMenu` | Card list items: clickable card + hover-lift + `DropdownMenu` kebab (see `features/agents/AgentCard.tsx`). |
 | Dialogs | `Dialog` + `DialogContent`/`DialogHeader`/`DialogTitle`/`DialogDescription`/`DialogFooter` | Confirm/edit modals. |
+| Widget cards, overview pages | `WidgetCard`, `OverviewCard`, `DialogFrame`, `SettingRow` … | The calm card look of the project pages, see _Widget cards_ below. |
 | Dropdown menus | `DropdownMenu*` | Card actions; `DropdownMenuItem variant="destructive"` for delete. |
 | AI prompt box | `AIPromptInput` | One-shot "describe it" entry points; pass `useDictation={useVoxtralDictation}` + `examples`. |
-| Multi-step form | `MultiStepForm` + `MultiStepForm.Step` | Wizards (see `features/agents/AgentBuilderForm.tsx`). |
+| Multi-step form | `MultiStepForm` + `MultiStepForm.Step` | Wizards. |
 | Avatars / icons | `Avatar`; agent icons via the Phosphor picker pattern (`features/agents/icons/`) | |
 
 Native `<select>` is acceptable when the shadcn `Select` is overkill — style it to match `Input`: `h-11 w-full rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none focus-visible:ring-[3px] focus-visible:ring-ring` (the `selectCls` convention in the agents feature). For a richer/searchable select, use `Select` from `@gruenerator/ui`.
 
-Reference implementation for a full feature using these: the agent creator/editor at `apps/web/src/features/agents/` (`AgentStartScreen`, `AgentBuilderForm`, `AgentSettingsPage`, `AgentCard`).
+Reference implementation for a full feature using these: the agent editor at `apps/web/src/features/agents/` (`AgentSettingsPage`, `AgentCard`).
+
+### Widget cards (the look of the project pages)
+
+White cards with a soft shadow instead of a border, PT Sans titles without bold, one text action per card, no counters. Raleway carries only the one big page heading. Used by `/projekte` and the project page; other pages keep their own card styles, so nothing is converted just because it could be.
+
+| Need | Use |
+|------|-----|
+| A card with icon, title, action, content | `WidgetCard` (`onTitle` opens the full view, `badge` for "3 neu"). `WidgetPlacementContext` decides the form: `main`/`side` column, `list` row on phones (opens a bottom sheet), `sheet`. |
+| A clickable row inside a card | `WidgetRow` (`size="lg"` for two lines or a leading picture; `asChild` around a router `Link`). For rows that hold a stretched link plus buttons: `widgetRowVariants`. |
+| Loading, empty, failed | `WidgetNote` |
+| Text action in the card head | class `widgetAction` on a button or `Link` |
+| Several areas in one card, each opening a dialog | `WidgetSummaryRow` inside a `widgetFrame` container |
+| Phone list that is built by hand | `widgetListFrame` + `WidgetListRow` |
+| Overview page | `OverviewSection` + `OverviewGrid` + `OverviewCard` (+ `OverviewIcon`, class `overviewAction`). In `apps/web` import the card from `@/components/common/OverviewCard`; it navigates through the router. |
+| Dialog that belongs to such a card | `DialogFrame` inside `Dialog` (bottom sheet on phones) |
+| A setting in such a dialog | `SettingRow`, collapsed ones in `AdvancedSettings` |
+
+Tokens (`@theme` in `index.css`): `rounded-widget` (24px, cards and dialogs), `rounded-control` (14px, buttons in the card head, tiles), `rounded-md` (12px, rows), `text-widget-title` (17px), `text-widget` (15px), `font-body` (PT Sans; headings are Raleway by default). A new custom `text-*`/`rounded-*`/`font-*` token also has to be registered in `packages/ui/src/lib/cn.ts` and `apps/web/src/utils/cn.ts`, otherwise tailwind-merge takes `text-widget` for a colour and silently drops it next to `text-foreground`.
+
+The draggable grid itself (`WidgetBoard`) stays in `features/groups`: it is tied to the project's card ids and storage.
+
+### Shadows and dark mode
+
+`shadow-sm` to `shadow-xl` get their geometry from `@theme` and their colour from `--shadow-*-color` in `variables.css` (light and dark). Never put a whole shadow into the dark block: the `theme` layer beats `legacy`, so the override is ignored.
 
 ## shadcn/ui Components
 

@@ -1,14 +1,21 @@
 import { type GroupColor } from '@gruenerator/contracts';
 import { resolveGroupColor, useUpdateGroupInfo } from '@gruenerator/shared/groups';
-import { Button, Dialog, DialogFooter, Input, Label, Textarea } from '@gruenerator/ui';
+import {
+  AdvancedSettings,
+  Button,
+  Dialog,
+  DialogFooter,
+  DialogFrame,
+  Input,
+  Label,
+  SettingRow,
+  Textarea,
+} from '@gruenerator/ui';
 import { type FormEvent, useId, useRef, useState } from 'react';
 
 import { GroupColorPicker } from '../../GroupColorPicker';
 import { useProject } from '../ProjectContext';
 import { ProjectImage } from '../ProjectImage';
-import { AdvancedSettings, SettingRow } from '../settings/SettingRow';
-
-import { ProjectDialogFrame } from './ProjectDialogFrame';
 
 interface EditProjectDialogProps {
   name: string;
@@ -68,7 +75,7 @@ export function EditProjectDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <ProjectDialogFrame
+      <DialogFrame
         title="Projekt bearbeiten"
         description="Das sehen alle im Projekt."
         className="sm:max-w-[34rem]"
@@ -146,7 +153,7 @@ export function EditProjectDialog({
             </div>
           )}
           {(onArchive || onDelete) && (
-            <AdvancedSettings active={[]}>
+            <AdvancedSettings hint="Gilt für alle im Projekt." active={[]}>
               {onArchive && (
                 <SettingRow
                   title={isArchived ? 'Projekt wiederherstellen' : 'Projekt archivieren'}
@@ -199,7 +206,7 @@ export function EditProjectDialog({
             </Button>
           </DialogFooter>
         </form>
-      </ProjectDialogFrame>
+      </DialogFrame>
     </Dialog>
   );
 }
