@@ -9,7 +9,7 @@
  * nur, wo sie es in den Einstellungen eingeschaltet hat, und nur lesend
  * (`personalOccasions.ts`) — keine MCP-Konnektoren, kein Postfach.
  *
- * Was aus eigenen Inhalten entsteht (`kind = 'eigenes'`), bleibt bei der
+ * Was ein Lauf schreibt, dem eigene Inhalte vorlagen (`kind = 'eigenes'`), bleibt bei der
  * Person: es zählt nicht in die Reaktionsquoten, sein Sharepic geht nicht in
  * die Admin-Galerie, und die Mail nennt den Anlass nicht.
  *
@@ -102,9 +102,9 @@ const SHAREPIC_BRIEF_MAX = 600;
 /** So viel vom Post steht in der Belegzeile unter der Nachricht. */
 const REF_EXCERPT_MAX = 90;
 const TIMEOUT_MS = 30_000;
-/** Statt der Nachricht in der Mail, wenn der Anlass aus eigenen Inhalten kommt. */
+/** Statt der Nachricht in der Mail, wenn der Lauf eigene Inhalte gelesen hat. */
 const PRIVATE_MAIL_TEXT =
-  'Es gibt einen Anlass aus deinen eigenen Inhalten. Worum es geht, steht im Chat.';
+  'Es gibt einen neuen Vorschlag. Weil dafür auch deine eigenen Inhalte gelesen wurden, steht er nur im Chat.';
 /** Ab so vielen Fehlschlägen an einem Tag schaltet sich der Friend ab. */
 export const MAX_ATTEMPTS = 5;
 /** So weit zurück zählt, was ein Lauf schon vorgelegt hat. */
@@ -161,7 +161,8 @@ export interface Inputs {
   aktionstage: Aktionstag[];
   /** Neues aus eigenen Inhalten, soweit eingeschaltet. */
   personal: PersonalOccasion[];
-  threadTail: Array<{ role: string; content: string }>;
+  /** `ownContent`: eine frühere Nachricht des Friends mit `kind = 'eigenes'`. */
+  threadTail: Array<{ role: string; content: string; ownContent?: boolean }>;
   memoryLines: string;
   /** Eigene zugestellte Vorschläge, neueste zuerst: wie weit sie kamen und was die Person bewertete. */
   history: Array<{
@@ -353,19 +354,24 @@ async function previousRunDay(
 // ── Eingaben ────────────────────────────────────────────────────────────────
 
 async function loadThreadTail(threadId: string): Promise<{
-  tail: Array<{ role: string; content: string }>;
+  tail: Inputs['threadTail'];
   lastMessageId: string | null;
 }> {
   const rows = (await getPostgresInstance().query(
-    `SELECT id, role, content FROM chat_messages
-     WHERE thread_id = $1 AND content IS NOT NULL
-     ORDER BY created_at DESC LIMIT ${THREAD_TAIL}`,
+    `SELECT m.id, m.role, m.content,
+            EXISTS (SELECT 1 FROM friend_runs r
+                     WHERE r.message_id = m.id AND r.kind = 'eigenes') AS own_content
+     FROM chat_messages m
+     WHERE m.thread_id = $1 AND m.content IS NOT NULL
+     ORDER BY m.created_at DESC LIMIT ${THREAD_TAIL}`,
     [threadId]
-  )) as Array<{ id: string; role: string; content: string }>;
+  )) as Array<{ id: string; role: string; content: string; own_content: boolean }>;
   return {
-    tail: rows
-      .reverse()
-      .map((r) => ({ role: r.role, content: r.content.slice(0, THREAD_MESSAGE_MAX) })),
+    tail: rows.reverse().map((r) => ({
+      role: r.role,
+      content: r.content.slice(0, THREAD_MESSAGE_MAX),
+      ownContent: r.own_content,
+    })),
     lastMessageId: rows.length > 0 ? (rows[rows.length - 1]?.id ?? null) : null,
   };
 }
@@ -654,19 +660,23 @@ export function validateDecision(
   };
 }
 
-const PERSONAL_LETTERS: ReadonlySet<string> = new Set(Object.values(OCCASION_TAG));
-
 /**
- * Art des Vorschlags aus den Verweisen (Nummerierung wie in `buildPrompt`):
- * ein Anlass aus eigenen Inhalten gewinnt immer (sonst verließe er über Quoten,
- * Galerie oder Mail die Person), dann ein Jahrestags-Post oder Aktionstag, dann ein Post eines LV- oder Fraktionskontos,
+ * Art des Vorschlags. Lagen dem Modell eigene Inhalte vor, ist er `eigenes`,
+ * auch wenn es sie nicht als Beleg nennt: auf seine Verweise ist kein Verlass,
+ * und sonst verließe der Anlass über Quoten, Galerie oder Mail die Person. Das
+ * gilt auch für den Chatverlauf, in dem ein früherer solcher Vorschlag steht.
+ *
+ * Sonst entscheiden die Verweise (Nummerierung wie in `buildPrompt`): ein
+ * Jahrestags-Post oder Aktionstag, dann ein Post eines LV- oder Fraktionskontos,
  * sonst Bund.
  */
 export function suggestionKind(
   refs: string[],
-  material: { recent: SocialPost[]; anniversary: SocialPost[] }
+  material: Pick<Inputs, 'recent' | 'personal' | 'threadTail'>
 ): FriendSuggestionKind {
-  if (refs.some((r) => PERSONAL_LETTERS.has(r.charAt(0)))) return 'eigenes';
+  if (material.personal.length > 0 || material.threadTail.some((m) => m.ownContent)) {
+    return 'eigenes';
+  }
   // Ein Aktionstag ist ein wiederkehrender Anlass wie ein Jahrestag; `kind` ist F0.
   if (refs.some((r) => r.startsWith('J') || r.startsWith('A'))) return 'jahrestag';
   const fromRegion = refs.some((r) => {

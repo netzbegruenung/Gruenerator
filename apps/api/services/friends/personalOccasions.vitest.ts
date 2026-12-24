@@ -129,6 +129,11 @@ describe('loadPersonalOccasions', () => {
     expect(JSON.stringify(found)).not.toContain('GEHEIM');
   });
 
+  it('leaves the file cap to the provider: it cuts by listing order, not by date', async () => {
+    await load();
+    expect(list.mock.calls[0]![2]).not.toHaveProperty('maxFiles');
+  });
+
   it('does not open a folder of a connection the person no longer has', async () => {
     listAllCloudRoots.mockResolvedValue([root('andere'), root('w1', { isActive: false })]);
     expect(await load()).toEqual([]);

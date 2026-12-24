@@ -657,24 +657,22 @@ describe('readSocialPosts ordering', () => {
 });
 
 describe('suggestionKind', () => {
-  const none = { recent: [], anniversary: [] };
+  const material = (recent: SocialPost[] = []) => ({ recent, personal: [], threadTail: [] });
 
   it('any J ref is jahrestag', () => {
-    expect(suggestionKind(['N1', 'J1'], { recent: [post()], anniversary: [post()] })).toBe(
-      'jahrestag'
-    );
+    expect(suggestionKind(['N1', 'J1'], material([post()]))).toBe('jahrestag');
   });
 
   it('an N ref to an LV or Fraktion account is landesverband', () => {
     const lv = post({ accountKind: 'landesverband', landesverband: 'HE' });
-    expect(suggestionKind(['N1'], { recent: [lv], anniversary: [] })).toBe('landesverband');
+    expect(suggestionKind(['N1'], material([lv]))).toBe('landesverband');
     const fraktion = post({ accountKind: 'fraktion' });
-    expect(suggestionKind(['N1'], { recent: [fraktion], anniversary: [] })).toBe('landesverband');
+    expect(suggestionKind(['N1'], material([fraktion]))).toBe('landesverband');
   });
 
   it('a federal account or no refs is bund', () => {
-    expect(suggestionKind(['N1'], { recent: [post()], anniversary: [] })).toBe('bund');
-    expect(suggestionKind([], none)).toBe('bund');
+    expect(suggestionKind(['N1'], material([post()]))).toBe('bund');
+    expect(suggestionKind([], material())).toBe('bund');
   });
 });
 
@@ -764,7 +762,7 @@ describe('Aktionstage', () => {
   });
 
   it('counts an Aktionstag suggestion as jahrestag', () => {
-    expect(suggestionKind(['A1'], { recent: [], anniversary: [] })).toBe('jahrestag');
+    expect(suggestionKind(['A1'], { recent: [], personal: [], threadTail: [] })).toBe('jahrestag');
   });
 
   it('shows no belegzeile for an [A] ref', () => {
@@ -819,9 +817,21 @@ describe('eigene Inhalte', () => {
     expect(buildPrompt(inputs([]), '2026-12-24')).not.toContain('eigenen Inhalten der Person');
   });
 
-  it('keeps any suggestion that touches own content out of the shared kinds', () => {
-    expect(suggestionKind(['N1', 'K1'], { recent: [post()], anniversary: [] })).toBe('eigenes');
-    expect(suggestionKind(['J1', 'T2'], { recent: [], anniversary: [post()] })).toBe('eigenes');
+  // Der Beleg ist die Wahl des Modells: es kann über den Termin schreiben und
+  // nur den Post nennen.
+  it('keeps a suggestion private once own content was in the prompt, cited or not', () => {
+    expect(suggestionKind(['K1'], inputs([card]))).toBe('eigenes');
+    expect(suggestionKind(['N1'], inputs([card]))).toBe('eigenes');
+    expect(suggestionKind(['J1'], inputs([file]))).toBe('eigenes');
+  });
+
+  it('keeps it private while an earlier private suggestion is still in the chat history', () => {
+    const tail = (ownContent: boolean) => ({
+      ...inputs([]),
+      threadTail: [{ role: 'assistant', content: 'Morgen ist euer Infostand.', ownContent }],
+    });
+    expect(suggestionKind(['N1'], tail(true))).toBe('eigenes');
+    expect(suggestionKind(['N1'], tail(false))).toBe('bund');
   });
 
   it('links a card inside the app and names a file without a link', () => {

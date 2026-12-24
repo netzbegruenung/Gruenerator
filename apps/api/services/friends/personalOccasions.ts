@@ -37,7 +37,6 @@ const TIMEOUT_MS = 20_000;
 const TEXT_MAX = 300;
 const NAME_MAX = 120;
 const FOLDER_DEPTH = 2;
-const FOLDER_FILES = 300;
 
 /** Kennbuchstabe im Prompt. `N`, `J` und `A` gehören Posts und Aktionstagen. */
 export const OCCASION_TAG = { karte: 'K', beitrag: 'B', datei: 'D', termin: 'T' } as const;
@@ -159,8 +158,14 @@ async function fileOccasions(q: OccasionQuery): Promise<PersonalOccasion[]> {
           const listing = await getCloudProvider(root.providerId).list(root, folder.path, {
             recursive: true,
             maxDepth: FOLDER_DEPTH,
-            maxFiles: FOLDER_FILES,
           });
+          // Der Anbieter zählt in Listenreihenfolge, nicht nach Datum: was über
+          // seine Obergrenze hinausgeht, kann gerade das Neue sein.
+          if (listing.truncated) {
+            log.warn(
+              `folder listing cut at ${listing.entries.length} entries, new files may be missing`
+            );
+          }
           const where = clean(
             [cloudRootLabel(root), folder.path].filter(Boolean).join('/'),
             NAME_MAX
