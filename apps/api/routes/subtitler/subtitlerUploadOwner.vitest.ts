@@ -8,6 +8,7 @@ import { randomBytes } from 'crypto';
 import fs from 'fs/promises';
 
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Server } from 'node:http';
@@ -62,6 +63,8 @@ beforeAll(async () => {
     Object.assign(req, { user: { id: String(req.headers['x-test-user']), locale: 'de-DE' } });
     next();
   });
+  // Limited like in routes.ts, only high enough for the whole file.
+  app.use('/api/subtitler', rateLimit({ windowMs: 60_000, limit: 1000 }));
   app.post('/api/subtitler/upload-binary', (req, res) => void handleBinaryUpload(req, res));
   app.use(express.json());
   mountSubtitlerContractRouter(app);
