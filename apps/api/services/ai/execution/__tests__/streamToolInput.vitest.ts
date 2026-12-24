@@ -5,7 +5,13 @@
  * it returns must be the same `AiResult` the generate path builds, because the
  * fallback chain, validation and repair turn above it are unchanged.
  */
+import { inspect } from 'node:util';
+
+import { convertArrayToReadableStream, MockLanguageModelV4 } from 'ai/test';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+import ToolHandler from '../../../tools/index.js';
+import { getModel } from '../../providers.js';
 
 vi.mock('../../providers.js', () => ({
   getModel: vi.fn(() => ({ modelId: 'm' })),
@@ -98,6 +104,49 @@ describe('execute with onToolInputText', () => {
         streamText,
       } as unknown as Deps)
     ).rejects.toThrow('503 server_error');
+  });
+
+  // The real `streamText`: the leak was the SDK's default `onError`, which prints
+  // the whole error, and a `ToolChoiceViolationError` carries the answer (#6957).
+  it('keeps the answer out of the log when the model answers in prose', async () => {
+    const answer = 'Lena Hoffmann kandidiert in Musterstadt';
+    vi.mocked(ToolHandler.prepareToolsPayload).mockReturnValueOnce({
+      tools: [{ name: 'create_site_content', description: 'x', input_schema: { type: 'object' } }],
+      tool_choice: 'required',
+    } as never);
+    vi.mocked(getModel).mockReturnValueOnce(
+      new MockLanguageModelV4({
+        doStream: {
+          stream: convertArrayToReadableStream([
+            { type: 'stream-start', warnings: [] },
+            { type: 'text-start', id: 't' },
+            { type: 'text-delta', id: 't', delta: answer },
+            { type: 'text-end', id: 't' },
+            {
+              type: 'finish',
+              finishReason: { unified: 'stop', raw: 'stop' },
+              usage: {
+                inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+                outputTokens: { total: 1, text: 1, reasoning: 0 },
+              },
+            },
+          ]),
+        },
+      })
+    );
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      await expect(
+        execute('melious', 'req', { ...request, onToolInputText: () => {} })
+      ).rejects.toMatchObject({ name: 'AI_ToolChoiceViolationError' });
+
+      expect(inspect(consoleError.mock.calls, { depth: null })).not.toContain(answer);
+      // The failure itself is still reported, once.
+      expect(consoleError).toHaveBeenCalledTimes(1);
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it('keeps generating when the listener throws', async () => {
