@@ -5,7 +5,7 @@
 import { getInstance, type InstanceId } from '../instances/index.js';
 import { getProduct, type ProductId } from '../products/index.js';
 
-type RecipeView = { instances?: readonly string[] };
+type RecipeView = { mention: string; instances?: readonly string[] };
 
 /** A product with an agent allowlist carries only what is released for it. */
 export function isRestrictedProduct(productId: ProductId): boolean {

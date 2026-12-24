@@ -392,8 +392,12 @@ export const auth = betterAuth({
     // we operate, and `trustedProviders` is restricted to exactly those realms.
     accountLinking: {
       enabled: true,
-      requireLocalEmailVerified: false,
-      trustedProviders: loginConfigs.map((c) => c.providerId),
+      // Open sign-up: only a verified address may join an existing account, or
+      // anyone could take one over by registering its address.
+      requireLocalEmailVerified: !CURRENT_PRODUCT.partyMembership,
+      trustedProviders: CURRENT_PRODUCT.partyMembership
+        ? loginConfigs.map((c) => c.providerId)
+        : [],
     },
   },
 

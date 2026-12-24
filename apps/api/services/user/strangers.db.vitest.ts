@@ -37,7 +37,11 @@ const adapter = {
 // Read at call time by everything but `textFormRepository`, which therefore
 // keeps the Greendesk rule for the whole file.
 const product = vi.hoisted(() => ({ publicContent: false }));
-vi.mock('../../config/product.js', () => ({ CURRENT_PRODUCT: product }));
+vi.mock('../../config/product.js', async () => {
+  const { getProduct } = await import('@gruenerator/shared/products');
+  Object.assign(product, getProduct('greendesk'));
+  return { CURRENT_PRODUCT: product };
+});
 vi.mock('../../database/services/PostgresService/PostgresService.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getPostgresInstance: () => adapter,

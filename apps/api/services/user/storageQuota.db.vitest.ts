@@ -22,7 +22,10 @@ vi.mock('../../database/services/PostgresService.js', () => ({
   getPostgresInstance: () => adapter,
 }));
 
-vi.stubEnv('STORAGE_LIMIT_MB', '1');
+// Hoisted: the imports above already load and parse the environment.
+vi.hoisted(() => {
+  process.env.STORAGE_LIMIT_MB = '1';
+});
 const { assertStorageAvailable, StorageQuotaError } = await import('./storageQuota.js');
 
 const USER = randomUUID();

@@ -25,7 +25,6 @@ export const GreendeskAuthButton = ({
     setState('redirecting');
     setLoginIntent();
     // TODO(greendesk merge): the provider comes with the accounts branch; drop the disable then.
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
     void signInWithProvider(GREENDESK_LOGIN_PROVIDER, redirectTo, AUTH_BASE_URL).catch(
       (error: unknown) => {
         console.error('[Greendesk] Sign-in failed:', error);

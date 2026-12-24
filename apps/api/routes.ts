@@ -584,6 +584,14 @@ export async function setupRoutes(app: Application): Promise<void> {
   // CRUD router so they match before the :id CRUD routes.
   mountWolkePendingContractRouter(app);
   mountNotebookCollectionsContractRouter(app);
+  // Daily quota of metered products: one counter for every AI entry point
+  // such a product serves. Mounts nothing otherwise. Each call sits after auth
+  // and consent, so a rejected request costs no slot, and before the contract.
+  const meterAi = createAiMeter(app, CURRENT_PRODUCT, {
+    redis: redisClient,
+    limit: env.DAILY_AI_REQUESTS,
+    now: () => new Date(),
+  });
   // Mixed-auth contract: `optionalAuth` populates req.user without rejecting,
   // so per-handler `requireAuthUser()` gates the writes and the public/:token
   // routes still work.
@@ -591,6 +599,7 @@ export async function setupRoutes(app: Application): Promise<void> {
   // Öffentliche Notebooks fragen oft anonym — die lässt requireAiConsent
   // durch, angemeldete Aufrufe nicht.
   app.use('/api/auth/notebook/public/:token/ask', requireAiConsent);
+  meterAi('/api/auth/notebook/public/:token/ask');
   mountNotebookContractRouter(app);
   // External API for partner integrations (MCP / programmatic access).
   // Auth: per-route Bearer API key middleware (requireApiKey). Rate-limited
@@ -774,17 +783,11 @@ export async function setupRoutes(app: Application): Promise<void> {
   // (large payloads: base64 image attachments).
   app.use('/api/chat-graph', jsonBody('50mb'));
   app.use('/api/chat-graph', aiGenerationLimiter);
-  // Daily quota of metered products: one counter for chat, notebook and docs.
-  // Mounts nothing otherwise. After auth and consent, so a rejected request
-  // costs no slot; before the contract mounts.
-  const meterAi = createAiMeter(app, CURRENT_PRODUCT, {
-    redis: redisClient,
-    limit: env.DAILY_AI_REQUESTS,
-    now: () => new Date(),
-  });
   meterAi('/api/chat-graph/stream');
   // This prefix has no auth of its own; the router checks it, but too late.
   meterAi('/api/chat-service/notebook/stream', requireAuth, requireAiConsent);
+  meterAi('/api/chat-service/summarize', requireAuth, requireAiConsent);
+  meterAi('/api/chat-service/generate-system-prompt', requireAuth, requireAiConsent);
   // Dev-only: bind a decision journal per turn and dump it to CHAT_DECISION_LOG_DIR
   // so the live eval lane can render a decision map. Returns null — and mounts
   // nothing — unless NODE_ENV is development AND the directory is configured.
@@ -857,6 +860,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   // synthesizes a recipe — same reasoning as /api/user-agents/draft above.
   app.use('/api/text-forms/analyze', aiGenerationLimiter, requireAiConsent);
   app.use('/api/text-forms/draft', aiGenerationLimiter, requireAiConsent);
+  meterAi('/api/text-forms/analyze');
+  meterAi('/api/text-forms/draft');
+  meterAi('/api/text-forms/describe');
   mountUserTextFormsContractRouter(app);
   // EXPERIMENTAL: recurring agent tasks. Scheduler worker lives in server.ts.
   app.use('/api/recurring-tasks', requireAuth, authenticatedReadLimiter);
@@ -990,6 +996,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   // Explicit user memory — auth and limiter on the prefix, because
   // createExpressEndpoints registers handlers straight on `app`.
   app.use('/api/memory', requireAuth, standardMutationLimiter);
+  meterAi('/api/memory/import/preview');
+  meterAi('/api/memory/import/from-chats');
   mountMemoryContractRouter(app);
   // "Deine Daten" in the Datenschutz settings. The export is a POST and gets
   // its own tight limiter on top; reads ride the authenticated read limiter.
@@ -1114,6 +1122,7 @@ export async function setupRoutes(app: Application): Promise<void> {
     requireAiConsent
   );
   meterAi('/api/docs/ai');
+  meterAi('/api/docs/generate');
   mountDocsContractRouter(app);
   // The version history used to live in docsRouter and inherited its limiter;
   // the contract mount registers on `app`, so it gets the same limiter here.

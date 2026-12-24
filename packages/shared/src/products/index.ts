@@ -109,7 +109,6 @@ export const PRODUCTS = [
       '/api/content',
       '/api/content-reports',
       '/api/support',
-      '/api/uploads',
       '/api/rate-limit',
       '/api/usage',
     ],
