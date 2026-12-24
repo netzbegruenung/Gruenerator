@@ -9,6 +9,7 @@ import {
 import { memo, useCallback, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
+import { IS_GRUENERATOR } from '../../../config/product';
 import { useFirstName } from '../../../hooks/useFirstName';
 import { ADOPT_OPEN_THREAD_STATE } from '../../chat/adoptOpenThread';
 import { ComputerUseToggle } from '../../desktop/components/ComputerUseToggle';
@@ -185,7 +186,7 @@ const ChatInnerReady: React.FC<ChatInnerProps> = ({
       {/* Der KI-Hinweis des Composers ist hier ausgeblendet (s. o.): er steht im Chat. */}
       {!projectId && (
         <div className="mt-1 flex items-center justify-between gap-2 empty:hidden">
-          <StartSuggestionsMenu />
+          {IS_GRUENERATOR && <StartSuggestionsMenu />}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-1 empty:hidden">
             <ComposerProjectPicker onCreateProject={handleCreateProject} />
             {besideProjectPicker}

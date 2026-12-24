@@ -12,7 +12,7 @@ export type {
   CollabShareApiClient,
 } from './types.js';
 
-export { SHARE_MODE_OPTIONS, PERMISSION_LEVEL_LABELS } from './constants.js';
+export { SHARE_MODE_OPTIONS, PERMISSION_LEVEL_LABELS, setPublicSharing } from './constants.js';
 
 export {
   useDocumentSharing as useCollabDocSharing,

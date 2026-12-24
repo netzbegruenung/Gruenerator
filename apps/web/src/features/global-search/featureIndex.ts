@@ -25,6 +25,8 @@ import type { IconType } from '../../config/icons';
 import type { Agent } from '@gruenerator/shared/agents';
 import type { ComponentType } from 'react';
 
+import { servesPath } from '@/config/product';
+
 export interface FeatureHit {
   /**
    * Unique across the whole index. Ids alone can collide across the sources
@@ -80,6 +82,7 @@ export function buildFeatureIndex({
   const push = (source: FeatureSource) => {
     if (!canSeeAdminTools && isAdminOnlyPath(source.path)) return;
     if (!canSeeSites && isSitesPath(source.path)) return;
+    if (!servesPath(source.path)) return;
     const key = `${source.id}:${source.path}`;
     if (seen.has(key)) return;
     seen.add(key);

@@ -15,6 +15,8 @@ import { Dialog, DialogContent, DialogTitle } from '@gruenerator/ui';
 import { ArrowUp, ImageIcon, Loader2 } from 'lucide-react';
 import { useCallback, useMemo, useState, type JSX, type ReactNode } from 'react';
 
+import { CURRENT_PRODUCT } from '../../config/product';
+
 import { useSupportAttachment } from './supportQueries';
 
 import { cn } from '@/utils/cn';
@@ -71,7 +73,7 @@ function convert(viewer: SupportViewer, starts: ReadonlySet<string>) {
     const labelled = !own && m.role === 'admin' && starts.has(m.id);
     const custom: MessageCustom = {
       attachmentId: m.attachmentId,
-      senderLabel: labelled ? (m.senderName ?? 'Grünerator-Support') : null,
+      senderLabel: labelled ? (m.senderName ?? `${CURRENT_PRODUCT.name}-Support`) : null,
       pageLabel: viewer === 'admin' && m.pageContext ? m.pageContext.pathname : null,
       continued: !starts.has(m.id),
     };

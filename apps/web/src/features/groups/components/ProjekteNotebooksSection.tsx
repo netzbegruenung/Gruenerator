@@ -11,6 +11,7 @@ import { useMemo } from 'react';
 import { PiBookmarkSimple, PiBooks, PiPlus, PiStorefront } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
+import { servesPath } from '../../../config/product';
 import { getToolTheme } from '../../../config/toolTheme';
 import { notebookFavouriteId } from '../../../stores/sidebarFavouritesStore';
 import { useNotebookCollections } from '../../auth/hooks/useProfileData';
@@ -207,11 +208,13 @@ export function ProjekteNotebooksSection() {
 
   const actions = (
     <>
-      <Button asChild variant="ghost" size="icon" title="Marktplatz">
-        <Link to={marketplaceHref({ tab: 'notebooks' })} aria-label="Notebooks im Marktplatz">
-          <PiStorefront aria-hidden className="size-[18px]" />
-        </Link>
-      </Button>
+      {servesPath('/marktplatz') && (
+        <Button asChild variant="ghost" size="icon" title="Marktplatz">
+          <Link to={marketplaceHref({ tab: 'notebooks' })} aria-label="Notebooks im Marktplatz">
+            <PiStorefront aria-hidden className="size-[18px]" />
+          </Link>
+        </Button>
+      )}
       <Button asChild variant="ghost" size="icon" title="Neues Notebook">
         <Link to="/notebooks/neu" aria-label="Neues Notebook">
           <PiPlus aria-hidden className="size-[18px]" />

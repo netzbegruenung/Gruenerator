@@ -46,6 +46,7 @@ import { ARTIFACT_PANEL_MIN_WIDTH, resolvePanelWidth } from './artifactPanelWidt
 import withAuthRequired from '@/components/common/LoginRequired/withAuthRequired';
 import { useDocumentTitle } from '@/components/hooks/useDocumentTitle';
 import { CURRENT_INSTANCE } from '@/config/instance';
+import { CURRENT_PRODUCT } from '@/config/product';
 import { usePublicUserAgents, useSharedUserAgents, useUserAgents } from '@/features/agents/api';
 import { isAdoptOpenThreadState } from '@/features/chat/adoptOpenThread';
 import ChatHero from '@/features/chat/ChatHero';
@@ -295,7 +296,10 @@ function ChatPage() {
   // Mit Instanz: ohne sie fällt der Standardwert auf `production` zurück, und
   // eine Instanz, die einen Landesverband wirklich sperrt, bekäme seine Landing
   // samt drei funktionsfähiger Agenten trotzdem.
-  const hub = slug ? getLandesverbandHubBySlug(slug, CURRENT_INSTANCE) : null;
+  const hub =
+    slug && CURRENT_PRODUCT.partyMembership
+      ? getLandesverbandHubBySlug(slug, CURRENT_INSTANCE)
+      : null;
   // Path-based /agents/:slug is the canonical form; ?agent= is legacy but
   // still wins when explicitly set so old deep links keep their behavior.
   const agentParam = hub

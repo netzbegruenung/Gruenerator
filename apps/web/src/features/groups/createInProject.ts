@@ -1,23 +1,29 @@
 import { getContractsClient } from '@gruenerator/shared/api';
 import { createInProject as createSharedInProject } from '@gruenerator/shared/groups';
 
+import { IS_GRUENERATOR } from '../../config/product';
 import { createSlideDeck } from '../docs/createSlideDeck';
 
 export type NewInProjectKind = 'doc' | 'sheet' | 'pres' | 'board' | 'sharepic' | 'video';
 
-export const NEW_IN_PROJECT: { kind: NewInProjectKind; label: string }[] = [
-  { kind: 'doc', label: 'Neues Doc' },
-  { kind: 'sheet', label: 'Neues Sheet' },
-  { kind: 'pres', label: 'Neue Präsentation' },
-  { kind: 'board', label: 'Neues Board' },
-  { kind: 'sharepic', label: 'Neues Sharepic' },
-  { kind: 'video', label: 'Neues Video' },
-];
+// Outside the Grünerator only what opens in the document editor can be created.
+const offered = (kind: NewInProjectKind) => IS_GRUENERATOR || kind === 'doc' || kind === 'sheet';
+
+export const NEW_IN_PROJECT: { kind: NewInProjectKind; label: string }[] = (
+  [
+    { kind: 'doc', label: 'Neues Doc' },
+    { kind: 'sheet', label: 'Neues Sheet' },
+    { kind: 'pres', label: 'Neue Präsentation' },
+    { kind: 'board', label: 'Neues Board' },
+    { kind: 'sharepic', label: 'Neues Sharepic' },
+    { kind: 'video', label: 'Neues Video' },
+  ] satisfies { kind: NewInProjectKind; label: string }[]
+).filter((entry) => offered(entry.kind));
 
 /** Office: was Mitglieder gemeinsam schreiben, rechnen und planen. */
-export const NEW_IN_OFFICE: readonly NewInProjectKind[] = ['doc', 'sheet', 'pres', 'board'];
+export const NEW_IN_OFFICE = (['doc', 'sheet', 'pres', 'board'] as const).filter(offered);
 /** Studio: was Mitglieder gemeinsam gestalten. */
-export const NEW_IN_STUDIO: readonly NewInProjectKind[] = ['sharepic', 'video'];
+export const NEW_IN_STUDIO = (['sharepic', 'video'] as const).filter(offered);
 
 const FALLBACK = 'Konnte nicht angelegt werden.';
 

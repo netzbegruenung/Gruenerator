@@ -1,6 +1,7 @@
 import { type StartPage } from '@gruenerator/contracts';
 
 import { getIcon, getIconById as getIconFromRegistry } from '../../../config/icons';
+import { IS_GRUENERATOR, servesPath } from '../../../config/product';
 import { START_PATH, startTabPath } from '../../../utils/startpage';
 
 import type { BadgeType } from '../../common/StatusBadge';
@@ -114,7 +115,41 @@ export const getDirectMenuItems = ({
     };
   }
 
-  return items;
+  if (IS_GRUENERATOR) return items;
+
+  // Other products serve neither `/start` nor `/marktplatz`, so their areas
+  // need entries of their own. Whatever the product does not serve drops out.
+  const areas: MenuItemType[] = [
+    {
+      id: 'chat',
+      path: '/chat',
+      title: 'Chat',
+      description: 'Fragen stellen und Texte schreiben',
+      icon: getIcon('navigation', 'messenger'),
+      activePaths: ['/chat'],
+    },
+    {
+      id: 'dokumente',
+      path: '/docs',
+      title: 'Dokumente',
+      description: 'Deine Dokumente',
+      icon: getIcon('navigation', 'desk'),
+      activePaths: ['/docs', '/office', '/document'],
+    },
+    {
+      id: 'notebooks',
+      path: '/notebooks',
+      title: 'Notebooks',
+      description: 'Quellen sammeln und befragen',
+      icon: getIcon('navigation', 'notebooks'),
+      activePaths: ['/notebooks'],
+    },
+  ];
+  return Object.fromEntries(
+    [...areas, ...Object.values(items)]
+      .filter((item) => !item.path || servesPath(item.path))
+      .map((item) => [item.id, item])
+  );
 };
 
 // Mobile-only Menüpunkte (nur im NavMenu angezeigt)
@@ -123,7 +158,10 @@ export const getMobileOnlyMenuItems = (): DirectMenuItemsResult => {
 };
 
 // Footer links for sidebar bottom
-export const getFooterLinks = (): MenuItemType[] => [
+export const getFooterLinks = (): MenuItemType[] =>
+  FOOTER_LINKS.filter((link) => !link.path || servesPath(link.path));
+
+const FOOTER_LINKS: MenuItemType[] = [
   {
     id: 'apps',
     path: '/apps',

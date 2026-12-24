@@ -24,6 +24,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
 import PageContainer from '../../../components/common/PageContainer';
+import { CURRENT_PRODUCT } from '../../../config/product';
 import { useFirstName } from '../../../hooks/useFirstName';
 import { useDocumentsStore } from '../../../stores/documentsStore';
 import { useItemUsage, useRecordItemUsage } from '../../usage/useItemUsage';
@@ -335,7 +336,9 @@ const ProjektePage = () => {
       )}
       <ProjekteNotebooksSection />
       <ProjekteRecipesSection />
-      <PublicGroupsSection onSuccessMessage={showSuccess} onErrorMessage={showError} />
+      {CURRENT_PRODUCT.publicContent && (
+        <PublicGroupsSection onSuccessMessage={showSuccess} onErrorMessage={showError} />
+      )}
 
       {createDialog}
     </PageContainer>
